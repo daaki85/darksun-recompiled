@@ -47,8 +47,13 @@ static int game_code(unsigned lin)
 
 static void note_miss(unsigned lin)
 {
+    /* Something built on the stack (Borland's int86x thunk, on the program's own stack, SS its data
+     * segment): not a function. A stack of a code segment's own is no sign: the sound library's
+     * timer handler runs on a stack in its code segment (SS = CS, DS the game's) and far-calls its
+     * timers' routines there, one of them the chain to the BIOS's timer (the clock at 0040:006C,
+     * which then never moved: the mod's helper times its keys and waits by it). */
     unsigned stack = (g_cpu->ss & 0xFFFF) << 4;
-    if (lin >= stack && lin < stack + 0x10000) return;   /* something built on the stack: not a function */
+    if (g_cpu->ss == g_cpu->ds && lin >= stack && lin < stack + 0x10000) return;
     /* With the mod's helper, a return into the middle of the game's code is
      * the helper sending the game on (recomp_return), not an entry point:
      * recorded, it would be lifted as a function and called as one. */
