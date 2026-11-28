@@ -58,6 +58,11 @@ static void note_miss(unsigned lin)
      * the helper sending the game on (recomp_return), not an entry point:
      * recorded, it would be lifted as a function and called as one. */
     if (g_game->tsr_cs && game_code(lin) && inside_function(lin)) return;
+    /* In the helper, the code after a near CALL, inside a lifted function, is a way back from a
+     * routine that left by a pushed address and RETF (DSCLOG's TAIL_CALL, TAIL_GO): the caller's
+     * resume block carries on there (inside.txt). Lifted as a function of its own it was called as
+     * one, and Shattered Lands' fight went astray (2026-11-28: BCC0E, after `call build_dark`). */
+    if (g_game->tsr_cs && !game_code(lin) && lin >= 3 && g_cpu->mem[lin - 3] == 0xE8 && inside_function(lin)) return;
     for (int i = 0; i < g_nmiss; i++)
         if (g_miss[i] == lin) return;
     if (g_nmiss < MAXMISS) g_miss[g_nmiss++] = lin;
