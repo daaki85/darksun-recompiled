@@ -1,0 +1,39 @@
+# helper 60d2a250, loaded at B010h (tools/entries_carry.py)
+misses 083FC
+misses 08487
+misses 0899B
+misses 09E3A
+misses 09F6D
+misses 0B78B
+misses 0D109
+misses 0D453
+misses 0E9AD
+misses 0EED0
+misses 17B4E
+misses 1CD00
+misses 1D08D
+misses 1D93E
+misses 1D94D
+misses 2E47E
+misses 2E502
+misses 382FF
+misses 3BF5C
+misses 3C069
+misses 3F88A
+misses 48E37
+misses 4A135
+misses 5B76C
+misses 66616
+misses 69F92
+misses @probe_heap.orig+2.a1a6
+misses @probe_rs_click.tail+0.0000
+misses @probe_adnd_slots.back+0.0000
+misses @probe_rs_click.back+0.0000
+misses @probe_text+1.a12e
+misses @floor_post+0.0000
+misses @probe_msg+1.a12e
+inside 09333 09331 0965C 37BB2 2142F 1D221 08100
+inside 09229 09227 37C3C 2142F 1D221 08100
+inside 3D581 2DB4A 2DB17 1D221 08100
+inside @end+27575h @end+27573h @end+17326h 0E025 0C698 0C571 0C4D1 23A37 233BD 1F0C4 1F4B3 1F761 1D221 08100
+inside @end+2340h @end+233Eh 1DD97 1E048 1E9C3 31320 30E14 2DD75 1D221 08100

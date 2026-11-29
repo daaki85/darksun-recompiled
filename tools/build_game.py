@@ -42,6 +42,7 @@ GAMES = {            # tag: (the file it is made from, the game's command tail, 
     'ds2o': ('DSUNLOG2.EXE', '-W0 -L', 'ds2'),
 }
 HELPERS = {'ds1o': 'DSCLOG.EXE', 'ds2o': 'DSCLOG2.EXE'}
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)      # (the compiler's runs: no console of their own on Windows)
 SIZES = {'ds1': 611408, 'ds2': 634416, 'ct': 24761}
 
 
@@ -108,13 +109,34 @@ def entries_name(tag, mod_dos):
     return tag
 
 
-def seed(out, name):
+def seed(out, name, mod_dos=None):
+    """The repository's lists for this build merged into the build folder's: 'known'. For a mod
+    build whose helper release has none (a release of the mod newer than this program), every
+    earlier release's lists carried onto this helper (tools/entries_carry.py): 'carried'; with
+    nothing to carry, 'missing'."""
     e = os.path.join(ROOT, 'entries', name)
     if not os.path.isdir(e):
+        tag = name.split('-')[0]
+        if mod_dos and tag in HELPERS:
+            nasm_on_path()
+            import entries_carry
+            files = entries_carry.carry_files(os.path.join(ROOT, 'entries'), tag)
+            if files:
+                load = json.load(open(os.path.join(out, 'layout.json')))['tsr']['load']
+                try:
+                    got, kept, lost = entries_carry.resolve(files, mod_dos, tag, load)
+                except SystemExit as why:           # (no nasm, or the helper's source not beside it)
+                    say(f'      the earlier releases\' entry points were not carried: {why}')
+                    got = None
+                if got:
+                    entries_carry.merge_into(out, got)
+                    say(f'      {name} is newer than this release of Dark Sun Recompiled: {kept} entry points '
+                        f'carried from {len(files)} earlier releases of the helper ({lost} no longer apply)')
+                    return 'carried'
         say(f'      no saved entry points for {name}: this release of Dark Sun Recompiled predates that '
             f'release of the Obsidian Edition, and the game may stop where it reaches a routine the '
             f'build missed (a newer Dark Sun Recompiled knows it)')
-        return False
+        return 'missing'
     for f in ('misses.txt', 'inside.txt'):
         src = os.path.join(e, f)
         if not os.path.exists(src):
@@ -127,7 +149,7 @@ def seed(out, name):
             if w and w[0] not in seen:
                 seen.add(w[0]); keep.append(line)
         open(dst, 'w').write(''.join(x + '\n' for x in keep))
-    return True
+    return 'known'
 
 
 # ---- the mod's builds: what tools/build_mod.sh does between the image and the finder -------------
@@ -170,12 +192,17 @@ def mod_lists(out, plain_dir):
         open(m, 'a').write(''.join(x + '\n' for x in add if x not in have))
 
 
-def helper_seeds(out, helper):
-    """The helper's routines the finder can't follow to, from its source (build_mod.sh)."""
+def nasm_on_path():
+    """The release's NASM first on the PATH (the helper's source is assembled to read its labels)."""
     sys.path.insert(0, TOOLS)
     nasm_dir = os.path.join(ROOT, 'nasm')
-    if os.path.isdir(nasm_dir):
+    if os.path.isdir(nasm_dir) and nasm_dir not in os.environ.get('PATH', ''):
         os.environ['PATH'] = nasm_dir + os.pathsep + os.environ.get('PATH', '')
+
+
+def helper_seeds(out, helper):
+    """The helper's routines the finder can't follow to, from its source (build_mod.sh)."""
+    nasm_on_path()
     import helper_symbols
     asm = os.path.join(os.path.dirname(helper), os.path.basename(helper).lower().replace('.exe', '.asm'))
     offs = helper_symbols.code_labels(asm, helper) if os.path.exists(asm) else None
@@ -192,20 +219,33 @@ def helper_seeds(out, helper):
 
 # ---- the compiler -----------------------------------------------------------------------------------
 def compiler(want=None):
-    """[command, kind]: the TinyCC the release carries, else $CC, else tcc or cc on the PATH."""
+    """[command, kind]: --cc, else $CC, else the release's GCC (builder/gcc: the faster game, built in a
+    couple of minutes), else its TinyCC (builder/tcc: built in seconds, the game about half as
+    fast), else cc, gcc or tcc on the PATH. kind is 'cc' (GCC's options) or 'tcc'."""
+    def kind_of(cmd):
+        return 'tcc' if 'tcc' in os.path.basename(cmd).lower() else 'cc'
     if want:
-        return [want], 'tcc' if 'tcc' in os.path.basename(want).lower() else 'cc'
-    for p in (os.path.join(ROOT, 'tcc', 'tcc.exe'), os.path.join(ROOT, 'tcc', 'tcc')):
-        if os.path.exists(p):
-            return [p], 'tcc'
+        return want.split(), kind_of(want.split()[0])
     if os.environ.get('CC'):
-        return os.environ['CC'].split(), 'tcc' if 'tcc' in os.environ['CC'] else 'cc'
-    for name in ('tcc', 'cc', 'gcc'):
+        return os.environ['CC'].split(), kind_of(os.environ['CC'].split()[0])
+    for p in (os.path.join(ROOT, 'gcc', 'mingw64', 'bin', 'gcc.exe'), os.path.join(ROOT, 'tcc', 'tcc.exe'),
+              os.path.join(ROOT, 'tcc', 'tcc')):
+        if os.path.exists(p):
+            return [p], kind_of(p)
+    for name in ('cc', 'gcc', 'tcc'):
         p = shutil.which(name)
         if p:
-            return [p], 'tcc' if name == 'tcc' else 'cc'
+            return [p], kind_of(name)
     raise BuildError('no C compiler: the release carries TinyCC in builder/tcc (unzip it again, whole), '
                      'or set CC')
+
+
+def fallback_tcc():
+    """The release's TinyCC, or tcc on the PATH: what a failed GCC build falls back on."""
+    for p in (os.path.join(ROOT, 'tcc', 'tcc.exe'), os.path.join(ROOT, 'tcc', 'tcc'), shutil.which('tcc')):
+        if p and os.path.exists(p):
+            return p
+    return None
 
 
 def compile_module(out, tag, cc=None):
@@ -217,23 +257,82 @@ def compile_module(out, tag, cc=None):
     target = os.path.join(out, name)
     tmp = target + '.new'
     cmd, kind = compiler(cc)
-    flags = ['-shared', '-w', f'-DDS_MODULE', f'-DDS_MODULE_GAME={tag}_game',
+    flags = ['-w', '-DDS_MODULE', f'-DDS_MODULE_GAME={tag}_game',
              '-I' + os.path.join(ROOT, 'runtime'),
              '-I' + os.path.join(ROOT, 'third_party', 'pcrecomp', 'runtime', 'recomp16'), '-I' + gen]
-    if kind == 'cc':
-        flags += ['-fPIC', '-O1', '-fno-strict-aliasing']
-    if os.name != 'nt' and kind == 'tcc':
+    if os.name != 'nt':
         flags += ['-fPIC']
-    p = subprocess.run(cmd + flags + ['-o', tmp] + srcs, cwd=out, stdout=subprocess.PIPE,
-                       stderr=subprocess.STDOUT, text=True, errors='replace')
-    if LOG and p.stdout.strip():
-        LOG.write(p.stdout); LOG.flush()
-    if p.returncode != 0 or not os.path.exists(tmp):
-        raise BuildError('the compiler stopped:\n' + '\n'.join(p.stdout.splitlines()[-15:]))
+    try:
+        if kind == 'cc':
+            compile_gcc(out, cmd, flags, srcs, tmp)
+        else:
+            run_compiler(out, cmd + ['-shared'] + flags + ['-o', tmp] + srcs)
+    except BuildError as e:
+        t = fallback_tcc()
+        if kind == 'tcc' or not t:
+            raise
+        say(f'      {os.path.basename(cmd[0])} failed; TinyCC instead (the game will run slower):')
+        say('      ' + str(e).splitlines()[-1][:200])
+        cmd, kind = [t], 'tcc'
+        run_compiler(out, cmd + ['-shared'] + flags + ['-o', tmp] + srcs)
     if os.path.exists(target):
         os.remove(target)
     os.replace(tmp, target)
     return target, os.path.basename(cmd[0])
+
+
+def compiler_env(cmd):
+    """The compiler's own folder first on the PATH: GCC finds as and ld there (builder/gcc/bin)."""
+    env = dict(os.environ)
+    env['PATH'] = os.path.dirname(os.path.abspath(cmd[0])) + os.pathsep + env.get('PATH', '')
+    return env
+
+
+def run_compiler(cwd, argv):
+    p = subprocess.run(argv, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                       errors='replace', creationflags=NO_WINDOW, env=compiler_env(argv))
+    if LOG and p.stdout.strip():
+        LOG.write(p.stdout); LOG.flush()
+    if p.returncode != 0:
+        raise BuildError('the compiler stopped:\n' + '\n'.join(p.stdout.splitlines()[-15:]))
+
+
+def compile_gcc(out, cmd, flags, srcs, tmp):
+    """GCC: each file on its own, as many at once as the machine has cores, then the link."""
+    obj = os.path.join(out, 'obj')
+    shutil.rmtree(obj, ignore_errors=True)
+    os.makedirs(obj)
+    opt = ['-O1', '-fno-strict-aliasing']
+    jobs = max(1, min(os.cpu_count() or 1, 16))
+    pending, running, objs, done = list(srcs), [], [], 0
+    say(f'      GCC, {jobs} at a time: {len(srcs)} files')
+    t0 = time.time()
+    while pending or running:
+        while pending and len(running) < jobs:
+            src = pending.pop(0)
+            o = os.path.join(obj, os.path.splitext(os.path.basename(src))[0] + '.o')
+            objs.append(o)
+            log = open(o + '.log', 'w')
+            running.append((subprocess.Popen(cmd + ['-c'] + opt + flags + ['-o', o, src], cwd=out, stdout=log,
+                                             stderr=subprocess.STDOUT, creationflags=NO_WINDOW,
+                                             env=compiler_env(cmd)), log, o))
+        time.sleep(0.2)
+        for r in list(running):
+            if r[0].poll() is None:
+                continue
+            running.remove(r); r[1].close()
+            text = open(r[2] + '.log', errors='replace').read()
+            if LOG and text.strip():
+                LOG.write(text); LOG.flush()
+            if r[0].returncode != 0:
+                for x in running:
+                    x[0].kill()
+                raise BuildError('the compiler stopped:\n' + '\n'.join(text.splitlines()[-15:]))
+            done += 1
+            if done % 8 == 0 or done == len(srcs):
+                say(f'      {done} of {len(srcs)} compiled ({int(time.time() - t0)} s)')
+    run_compiler(out, cmd + ['-shared', '-o', tmp] + objs)
+    shutil.rmtree(obj, ignore_errors=True)
 
 
 # ---- one game -----------------------------------------------------------------------------------------
@@ -250,6 +349,16 @@ def build(tag, game, out, mod_dos=None, cc=None):
     # (misses.txt and inside.txt stay: what the game reached in play that the last build missed goes
     # into this one, as in a developer's rebuild; the mod's builds keep only their part below the
     # video memory, which a new helper does not move, mod_lists)
+    # A rebuild for the same helper (a run found routines the last build missed: the program asks
+    # for it) keeps the whole lists, the helper's part too: kept here, merged back after mod_lists.
+    same_helper = {}
+    if plain and mod_dos:
+        bf, h = os.path.join(out, 'built-from.txt'), find(mod_dos, HELPERS[tag])
+        if h and os.path.exists(bf) and f'helper={stamp_of(h)}' in open(bf).read().splitlines():
+            for f in ('misses', 'inside'):
+                p = os.path.join(out, f + '.txt')
+                if os.path.exists(p):
+                    same_helper[f] = open(p).read().splitlines()
     for stale in ('gen', 'functions.json', 'built-from.txt'):
         p = os.path.join(out, stale)
         shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else (os.path.exists(p) and os.remove(p))
@@ -275,7 +384,11 @@ def build(tag, game, out, mod_dos=None, cc=None):
         run(['build_image.py', src, '--out', out, '--args', args, '--tsr', helper, '--mod', mod_root], True)
         step('The plain game\'s entry points, moved to the mod\'s places')
         mod_lists(out, plain_lists(out, tag, plain, game))
-        known = seed(out, entries_name(tag, mod_dos))
+        known = seed(out, entries_name(tag, mod_dos), mod_dos)
+        if same_helper:
+            sys.path.insert(0, TOOLS)
+            import entries_carry
+            entries_carry.merge_into(out, same_helper)
         step('The helper\'s own routines, from its source')
         say(f'      {helper_seeds(out, helper)} of the helper\'s routines seeded')
     else:
@@ -285,7 +398,7 @@ def build(tag, game, out, mod_dos=None, cc=None):
         if tag in SIZES and os.path.getsize(src) != SIZES[tag]:
             raise BuildError(f'{src} is {os.path.getsize(src)} bytes, not the GOG release\'s {SIZES[tag]}: '
                              f'this builder knows only that one')
-        known = True
+        known = 'known'
         step('Reading the game\'s program into memory')
         if tag == 'ct':
             unpacked = os.path.join(out, 'CHARTRAN.EXE')
@@ -313,7 +426,9 @@ def build(tag, game, out, mod_dos=None, cc=None):
         f.write(f'format={FORMAT}\ntag={tag}\nsource={stamp_of(src)}\n')
         if plain:
             f.write(f'patched={stamp_of(src)}\nhelper={stamp_of(helper)}\n')
-        f.write(f'entries={"known" if known else "missing"}\n')
+        f.write(f'entries={known}\n')
+        m = os.path.join(out, 'misses.txt')        # (a run that finds more has the program build it again)
+        f.write(f'misses={len(open(m).read().split()) if os.path.exists(m) else 0}\n')
         f.write(f'built={time.strftime("%Y-%m-%d %H:%M:%S")}\n')
     return target
 
