@@ -69,6 +69,9 @@ for p in gcc gcc-libs binutils crt-git headers-git winpthreads-git gmp mpfr mpc 
 done
 pacman -Q $(pacman -Qq | grep '^mingw-w64-x86_64-' ) 2>/dev/null | grep -E 'gcc|binutils|crt|headers|winpthreads|gmp|mpfr|mpc|isl|zlib|zstd|libiconv|gettext' > "$OUT/packages.txt" || true
 printf 'GCC %s for 64-bit Windows, cut down from MSYS2'"'"'s MinGW-w64 packages (packages.txt) to what\r\nthe builder uses. GCC and binutils: GPL 3 (the GCC Runtime Library Exception for libgcc);\r\nMinGW-w64: its own licences; GMP, MPFR, MPC: LGPL 3; licences in licenses\\.\r\nTheir source: the same package versions at https://repo.msys2.org/mingw/sources/\r\n' "$V" > "$OUT/SOURCE.txt"
+echo "kept, by folder:"; (cd "$OUT" && find . -type f | sed 's|/[^/]*$||' | sort | uniq -c)
+echo "the original's include search:"; gcc -v -E -x c /dev/null 2>&1 | sed -n '/#include <...>/,/End of search/p'
+echo "the copy's:"; PATH="$OUT/bin:/c/Windows/system32" "$OUT/bin/gcc.exe" -v -E -x c NUL 2>&1 | sed -n '/#include <...>/,/End of search/p'
 # it must work alone: the cut-down copy, with nothing else on the PATH, compiles and links the same
 ( cd "$T0" && PATH="$(cygpath -u "$OUT")/bin:/c/Windows/system32" "$OUT/bin/gcc.exe" -w -O1 -DDS_MODULE \
     -DDS_MODULE_GAME=standin_game -I"$(cygpath -w "$OLDPWD/runtime")" \
