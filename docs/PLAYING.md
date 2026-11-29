@@ -17,22 +17,28 @@ saves work in both (see [Saving and loading](#saving-and-loading)).
 1. Install *Dark Sun: Shattered Lands* and/or *Wake of the Ravager* from
    GOG, as you would to play them in DOSBox.
 2. Unzip `darksun-recompiled-windows-x64.zip` anywhere.
-3. Double-click `dsun.exe`. It finds the games where GOG put them and
-   starts the one it finds; with more than one thing to start it asks with
-   a box of buttons: *Shattered Lands*, *Wake of the Ravager*, *Transfer a
-   party*. If it finds no game, it asks for the game's folder once.
+3. Double-click `dsun.exe`. It opens a window with a button for each thing
+   it can start: **Shattered Lands** and **Wake of the Ravager** with the
+   Obsidian Edition (the buttons marked OBSIDIAN EDITION, at the top), the
+   same two games as GOG ships them, and **Transfer a party** when both
+   games are installed. Click one, or press its number and Return. A game
+   it hasn't found says *Not found yet*: click it and show the program the
+   game's GOG folder (the one with DSUN.EXE), once.
 
 **With the Obsidian Edition mod:**
 
-1. Install the mod as its own README says, and start it once with its
-   *Start Obsidian Edition.bat* (its Loader prepares the mod's files).
+1. Install the mod as its own README says (it needs Python; its *Start
+   Obsidian Edition.bat* offers to install it).
 2. Unzip `darksun-recompiled-windows-x64.zip` **into the mod's folder**
    (the one with *Start Obsidian Edition.bat*), or next to it.
-3. From then on, *Start Obsidian Edition.bat* runs the mod on this program
-   instead of DOSBox, with its dice log and window as before. And
-   `dsun.exe` double-clicked offers *Shattered Lands with the Obsidian
-   Edition* among its buttons, and *Wake of the Ravager with the Obsidian
-   Edition* too when the sequel is installed.
+3. Double-click `dsun.exe` and click a button marked OBSIDIAN EDITION. The
+   picker hands the start to the mod's Loader, which prepares the mod's
+   files and starts the game on this program with everything switched on:
+   kits, the mod's rules, outfits and shadows on the map, dust, scrolling
+   with the middle button, the dice log. The game window's title then ends
+   in *(Obsidian Edition)*. *Start Obsidian Edition.bat* still works too:
+   its Play buttons use this program when it is in or beside the mod's
+   folder.
 
 Windows may warn that the program is unsigned ("Windows protected your
 PC"): click **More info**, then **Run anyway**.
@@ -135,10 +141,10 @@ beside itself and beside the folder it was started from; the folder
 remembered in `dsun.ini` beside the program; GOG's usual install folders
 (on Windows `GOG Games`, `GOG Galaxy\Games` and `Games` on drives C to H; on
 Linux `~/GOG Games`, `~/.wine/drive_c/GOG Games` and `~/Games`). When it
-finds both games it asks with a message box which to start (or takes the
-environment variable `DS_GAME=ds1` or `ds2`). When it finds neither it
-opens a folder picker (on Linux, zenity's or kdialog's, when one is
-installed) and remembers the folder you choose.
+shows its picker (or takes the environment variable `DS_GAME=ds1` or
+`ds2`); a game not found is asked for with a folder picker (on Linux,
+zenity's or kdialog's, when one is installed) when its button is clicked,
+and the folder you choose is remembered.
 
 Each game needs its memory image, `build/ds1/image.bin` or
 `build/ds2/image.bin`, found the same way (beside the program or the
@@ -276,14 +282,19 @@ mod's folder (or next to it). Two ways to play from then on:
   DOSBox, with its dice log and window attached as usual. `dsloader launch
   --dosbox` goes back to DOSBox, `dsloader launch --recompiled
   "C:\path\to\dsun.exe"` names a program kept elsewhere.
-- **The program alone** (`dsun.exe` double-clicked): when it finds the
-  mod's prepared folder, in or beside its own folder (or remembered in
-  `dsun.ini` as `mod=`), its box of buttons offers *Shattered Lands with
-  the Obsidian Edition*, and *Wake of the Ravager with the Obsidian
-  Edition* when the sequel is found too. From a command prompt, `dsun.exe --mod
-  "C:\path\to\obsidian-edition"` names the mod's folder. Without the
-  Loader there is no dice log or combat log; the mod's rules and content
-  are in the game.
+- **From the program's picker** (`dsun.exe` double-clicked): its buttons
+  marked OBSIDIAN EDITION hand the start to the Loader (its `play`, with no
+  window of its own, naming this program with `--recompiled`, which wins
+  over the engine chosen on the Options tab for that start), so the game
+  runs exactly as through the Loader. The picker finds the mod's folder in
+  or beside its own folder (or remembered in `dsun.ini` as `mod=`).
+
+Started without its Loader the mod's game has only its files: the helper's
+rules (kits, the creation screen's picks), the shadows, the dust, the
+outfits on the map and the middle button's scrolling are all the Loader's
+to switch on. `dsun.exe --mod "C:\path\to\obsidian-edition"` still starts
+it that way, for tests (`DS_RULES=<hex>` sets the rules); so does the
+picker with `DS_NO_LOADER=1`.
 
 Two things to know. The mod's game in this program was built with the
 mod's patches as its settings have them by default; the content choices in
