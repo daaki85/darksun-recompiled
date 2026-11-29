@@ -62,6 +62,15 @@ if os.path.exists(f'build/{g}/misses.txt') and os.path.exists(f'build/{g}/layout
     open(f'build/{b}/misses.txt', 'a').write(''.join(x + '\n' for x in add if x not in have))
 PY
 sh tools/entries.sh seed build/$B "$MOD"
+# A helper with no lists saved: every saved release's lists carried onto it by the helper's labels
+# (tools/entries_carry.py), as the player's builder does (build_game.py). Without them a newer
+# helper lost the interior entries in its own code (inside.txt: RECALL, the arena) and the game
+# ended with "Stack overflow!" (2026-11-29, a helper only 16 bytes longer); the convergence runs
+# find misses, not those.
+if [ ! -d "entries/$B-$(md5sum "$MOD/dos/$HELPER" | cut -c1-8)" ]; then
+  python3 tools/entries_carry.py resolve entries/$B-*/carry.txt --mod-dos "$MOD/dos" --tag $B --out build/$B \
+    --tsr-load "$(python3 -c "import json,sys; print('%X' % json.load(open(sys.argv[1]))['tsr']['load'])" build/$B/layout.json)"
+fi
 # The helper's routines the finder can't follow to (DSCLOG2's install reaches them through a segment
 # it works out; both helpers' handlers go into the vectors at run time, and their tails' code is
 # reached through TAIL_CALL and PL_CALL): their labels (tools/helper_symbols.py, code_labels) are
