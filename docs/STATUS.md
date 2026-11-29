@@ -536,6 +536,16 @@ room for the game's overlay buffer" shows here and not in DOSBox: the
 overlays fill the upper memory in this layout, so the helper cannot
 reserve its 33 KB buffer there and the game's heap is that much smaller.
 
+Lifted again the same evening against the mod's helpers after its #338 and
+DSCLOG2's FAR_NEAR fix (`entries/ds1o-f5ac075c`, `entries/ds2o-d4476dff`),
+with two faults fixed: the sequel's clock stood still (the AIL timer routine
+at 40A39h that chains to the BIOS's INT 8 runs on a stack in its own code
+segment, and `note_miss` dropped any address in the stack's segment as code
+built on the stack; now only when SS is the data segment), so the mod's M map
+never closed; and the helper's ways back after a near CALL to a routine that
+leaves by a pushed address (TAIL_CALL, TAIL_GO) are resume blocks, not
+functions (lifted as functions, the fountain fight went astray at its start).
+
 Not seen yet: the creation screen (the CREATE script finds no miss, but
 nobody has looked at its pictures), the mod's sequel screens (quest list,
 map controls) on this program.
