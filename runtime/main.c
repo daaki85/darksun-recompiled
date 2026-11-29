@@ -13,6 +13,7 @@
  * in place (tools/build_image.py).
  */
 #include "runtime.h"
+#include "xms.h"
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -709,6 +710,6 @@ int main(int argc, char **argv)
 
 int cpu_alloc_mem(CPU *cpu)
 {
-    cpu->mem = calloc(1, MEM_SIZE);
+    cpu->mem = calloc(1, MEM_SIZE + (size_t)XMS_KB * 1024);   /* the guest's memory, and past it the XMS pool (bios.c) */
     return cpu->mem ? 0 : -1;
 }

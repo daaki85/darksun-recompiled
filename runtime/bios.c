@@ -10,6 +10,7 @@
  * correct without knowing what the game hooks.
  */
 #include "runtime.h"
+#include "xms.h"
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
@@ -671,10 +672,16 @@ void mouse_poll(CPU *cpu)
 }
 
 /* ---- XMS driver ------------------------------------------------------------------ */
-#define XMS_KB (16 * 1024)
 #define XMS_HANDLES 64
-static struct { uint32_t kb; uint8_t *mem; int locks; int used; } g_xms[XMS_HANDLES];
+/* The XMS blocks are carved from one pool just past the guest's memory (main.c's cpu_alloc_mem
+ * makes them one allocation), as DOSBox keeps its extended memory with the rest: the mod's Loader
+ * finds the game's paged pictures there (the creation screen's figure, creationfigure.py, scans
+ * past 1 MB of the guest's memory for them), and blocks of their own were out of its sight
+ * (2026-11-29: the class's outfit never reached the creation screen's small figure). */
+static struct { uint32_t kb, at; int locks; int used; } g_xms[XMS_HANDLES];   /* at: KB into the pool */
 static unsigned g_xms_used_kb;
+
+static uint8_t *xms_mem(CPU *cpu, int h) { return cpu->mem + MEM_SIZE + (size_t)g_xms[h].at * 1024u; }
 
 static uint8_t *xms_ptr(CPU *cpu, uint16_t h, uint32_t off, uint32_t len)
 {
@@ -684,7 +691,21 @@ static uint8_t *xms_ptr(CPU *cpu, uint16_t h, uint32_t off, uint32_t len)
     }
     if (h >= XMS_HANDLES || !g_xms[h].used) return NULL;
     if (off + len > g_xms[h].kb * 1024u) return NULL;
-    return g_xms[h].mem + off;
+    return xms_mem(cpu, h) + off;
+}
+
+/* the first gap of KB kilobytes in the pool, leaving out handle SKIP's block; -1 if none */
+static long xms_gap(unsigned kb, int skip)
+{
+    unsigned at = 0;
+    for (;;) {
+        int moved = 0;
+        for (int h = 1; h < XMS_HANDLES; h++)
+            if (h != skip && g_xms[h].used && at < g_xms[h].at + g_xms[h].kb && g_xms[h].at < at + (kb ? kb : 1)) {
+                at = g_xms[h].at + g_xms[h].kb; moved = 1;
+            }
+        if (!moved) return at + kb <= XMS_KB ? (long)at : -1;
+    }
 }
 
 /* Who has the HMA: 0 nobody, 1 XMS's holder (function 01h), 2 the DOS upper-memory allocator
@@ -713,8 +734,10 @@ void xms_service(CPU *cpu)
         unsigned kb = cpu->dx;
         if (g_xms_used_kb + kb > XMS_KB) { cpu->ax = 0; cpu->bl = 0xA0; break; }
         for (int h = 1; h < XMS_HANDLES; h++) if (!g_xms[h].used) {
-            g_xms[h].used = 1; g_xms[h].kb = kb; g_xms[h].locks = 0;
-            g_xms[h].mem = calloc(kb ? kb : 1, 1024);
+            long at = xms_gap(kb, 0);
+            if (at < 0) { cpu->ax = 0; cpu->bl = 0xA0; return; }
+            g_xms[h].used = 1; g_xms[h].kb = kb; g_xms[h].at = (uint32_t)at; g_xms[h].locks = 0;
+            memset(xms_mem(cpu, h), 0, kb * 1024u);
             g_xms_used_kb += kb;
             cpu->ax = 1; cpu->dx = (uint16_t)h;
             trace("[xms] allocated %u KB as handle %d\n", kb, h);
@@ -725,7 +748,7 @@ void xms_service(CPU *cpu)
     case 0x0A: {
         uint16_t h = cpu->dx;
         if (h && h < XMS_HANDLES && g_xms[h].used) {
-            free(g_xms[h].mem); g_xms_used_kb -= g_xms[h].kb; memset(&g_xms[h], 0, sizeof g_xms[h]);
+            g_xms_used_kb -= g_xms[h].kb; memset(&g_xms[h], 0, sizeof g_xms[h]);
             cpu->ax = 1;
         } else { cpu->ax = 0; cpu->bl = 0xA2; }
         break; }
@@ -752,10 +775,18 @@ void xms_service(CPU *cpu)
     case 0x0F: {
         uint16_t h = cpu->dx; unsigned kb = cpu->bx;
         if (!h || h >= XMS_HANDLES || !g_xms[h].used) { cpu->ax = 0; cpu->bl = 0xA2; break; }
-        uint8_t *n = realloc(g_xms[h].mem, (kb ? kb : 1) * 1024u);
-        if (kb > g_xms[h].kb) memset(n + g_xms[h].kb * 1024u, 0, (kb - g_xms[h].kb) * 1024u);
+        unsigned keep = kb < g_xms[h].kb ? kb : g_xms[h].kb, own = g_xms[h].at;
+        int fits = own + kb <= XMS_KB;                 /* (its own place first, when it fits there) */
+        for (int o = 1; o < XMS_HANDLES && fits; o++)
+            if (o != h && g_xms[o].used && own < g_xms[o].at + g_xms[o].kb && g_xms[o].at < own + (kb ? kb : 1)) fits = 0;
+        long at = fits ? (long)own : xms_gap(kb, h);
+        if (at < 0) { cpu->ax = 0; cpu->bl = 0xA0; break; }
+        uint8_t *from = xms_mem(cpu, h);
+        g_xms[h].at = (uint32_t)at;
+        memmove(xms_mem(cpu, h), from, keep * 1024u);
+        if (kb > keep) memset(xms_mem(cpu, h) + keep * 1024u, 0, (kb - keep) * 1024u);
         g_xms_used_kb += kb - g_xms[h].kb;
-        g_xms[h].mem = n; g_xms[h].kb = kb; cpu->ax = 1;
+        g_xms[h].kb = kb; cpu->ax = 1;
         break; }
     case 0x10: cpu->ax = 0; cpu->bl = 0xB1; cpu->dx = 0; break;   /* no UMBs */
     default:
