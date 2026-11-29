@@ -46,9 +46,9 @@ def assemble(asm_path):
         return open(mp, encoding='latin-1').read(), open(out, 'rb').read()
 
 
-def symbols(asm_path, exe_path=None, needed=NEEDED):
-    """{symbol: image offset} for the symbols of NEEDED and OPTIONAL the helper has, or None
-    when one of NEEDED is missing. With exe_path, the assembled bytes must equal the EXE (the
+def symbols(asm_path, exe_path=None, needed=NEEDED, extra=()):
+    """{symbol: image offset} for the symbols of NEEDED, OPTIONAL and extra the helper has, or
+    None when one of NEEDED is missing. With exe_path, the assembled bytes must equal the EXE (the
     source and the EXE belong together)."""
     text, image = assemble(asm_path)
     if text is None:
@@ -58,7 +58,7 @@ def symbols(asm_path, exe_path=None, needed=NEEDED):
     if image[:2] != b'MZ':
         return None
     hdr = struct.unpack_from('<H', image, 8)[0] * 16
-    want = set(needed) | set(OPTIONAL)
+    want = set(needed) | set(OPTIONAL) | set(extra)
     found = {}
     # "-- Symbols --" lines: `Real  Virtual  Name` (hex, the file's place first)
     for m in re.finditer(r'^\s*([0-9A-Fa-f]+)\s+([0-9A-Fa-f]+)\s+(\w+)\s*$', text, re.M):
@@ -82,6 +82,32 @@ def sections(asm_path, exe_path=None):
         start, length, name = int(m.group(1), 16), int(m.group(2), 16), m.group(3)
         if name not in ('.text', 'mz') and length:
             out[name] = (start - hdr, length)
+    return out
+
+
+# Tables of the game's code words the helper rewrites at run time, (start label, end label), each
+# entry `dw segment, offset` relative to the game's load segment: DSCLOG2's WW_SETUP points 7 of
+# the game's `mov ax, <segment>`, and the overlays' selector 3D0h in the segment table, at its own
+# copy of the areas' table (Whirlwind's). The lifter bakes immediates into the C, and the image
+# builder the overlays' selectors, so tools/build_image.py lists both for reading at run time.
+CODE_REFS = (('ww_refs', 'ww_refs_end'),)
+
+
+def code_refs(asm_path, exe_path):
+    """[(segment, offset)] of the game's words the helper's CODE_REFS tables rewrite, relative
+    to the game's load segment; [] for a helper with none, None without nasm or with an EXE that
+    does not match."""
+    names = [n for pair in CODE_REFS for n in pair]
+    syms = symbols(asm_path, exe_path, needed=(), extra=names)
+    if syms is None:
+        return None
+    exe = open(exe_path, 'rb').read()
+    hdr = struct.unpack_from('<H', exe, 8)[0] * 16
+    out = []
+    for start, end in CODE_REFS:
+        if start in syms and end in syms:
+            for at in range(syms[start], syms[end], 4):
+                out.append(struct.unpack_from('<HH', exe, hdr + at))
     return out
 
 

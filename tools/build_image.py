@@ -256,6 +256,24 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         if seg_space is not None:
             for sel, paras in HELPER_MOVED.items():
                 seg_override[sel] = TSR_PSP_SEG + 0x10 + seg_space // 16 + paras
+    # The game's words the helper rewrites at run time (helper_symbols.CODE_REFS: DSCLOG2's WW_SETUP points
+    # 7 of the code's `mov ax, <segment>` and the overlays' selector 3D0h at its copy of the areas' table,
+    # Whirlwind's). The lifter bakes an immediate into the C, and this builder bakes the overlays'
+    # selectors into their code, so neither rewrite took effect (Whirlwind cast and did nothing,
+    # 2026-11-29): smc_words, the code's words the lifted code reads from memory instead, and
+    # smc_reads, the overlays' words fixed up from a rewritten selector, read from the selector's
+    # word in the segment table at run time, as the overlay manager would have fixed them up.
+    smc_words, smc_reads, watched = [], {}, set()
+    if asm and os.path.exists(asm):
+        refs = helper_symbols.code_refs(asm, tsr_path)
+        if refs is None and sequel:
+            raise ImageError(f'the helper\'s code rewrites were not read from {asm}')
+        for seg, off in refs or []:
+            lin = (load + seg) * 16 + off
+            if segtab_lin and segtab_lin <= lin < segtab_lin + 0x10000 and (lin - segtab_lin) % 8 == 0:
+                watched.add(lin - segtab_lin)
+            else:
+                smc_words.append(f'{lin:05X}')
     moved = 0
     modules = []
     tsr = load_tsr(mem, tsr_path) if tsr_path else None
@@ -313,6 +331,8 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
             v = u16(mem, lin + e)
             if v & 1:
                 raise ImageError(f'module {m["index"]}: marker-form relocation at +{e:X}')
+            if (v & ~7) in watched:
+                smc_reads[f'{lin + e:05X}'] = f'{segtab_lin + (v & ~7):05X}'
             if (v & ~7) in seg_override:
                 struct.pack_into('<H', mem, lin + e, seg_override[v & ~7])
                 moved += 1
@@ -435,6 +455,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         disk_size=os.path.getsize(original) if original else len(exe),
         tsr=tsr, mod=dict(dir=os.path.abspath(mod_dir), patches=applied, vectors=vectors) if mod_dir else None,
         int_sites=sites, int_originals=originals, real_returns=real_returns, interior_entries=interior_entries,
+        smc_words=smc_words, smc_reads=smc_reads,
         psp_seg=PSP_SEG, load_seg=load, env_seg=ENV_SEG, top_of_dos=top_of_dos,
         resident=[base, res_end],
         entry=dict(cs=(mz['cs'] + load) & 0xFFFF, ip=mz['ip']),
