@@ -73,7 +73,8 @@ it. CREATE CHARACTERS opens the roster (VIEW CHARACTER).
   sequel's roster by the translated CHARTRAN.EXE and by the original under
   DOSBox 0.74 gives the same `CHARSAVE.GFF`, byte for byte, and the same
   exit code (211, the utility's own).
-- Ten scripted regression tests (`tests/run.py`): intro, menu, start, walk,
+- Fifteen scripted regression tests (`tests/run.py`; the first ten here,
+  the mod's four and `mt32-port` besides): intro, menu, start, walk,
   create (a character rolled on CREATE CHARACTERS, kept, and the game started
   with it),
   save1-write and save2-load (Esc at the arena opens "Exit: save game?";
@@ -102,7 +103,8 @@ it. CREATE CHARACTERS opens the roster (VIEW CHARACTER).
   the mouse fix awaits the owner's confirmation. Sound through a real
   device is still unheard; the audio callback path, run here through
   SDL's disk driver, gives continuous music.
-- Wake of the Ravager: further into Tyr; CD volume through the mixer.
+- Wake of the Ravager: past Fayina's key (the mod's build reached it,
+  29 November); CD volume through the mixer.
 - MT-32 music (7 November): built. Munt's mt32emu is a submodule
   (third_party/munt, LGPL 2.1), built in as a static library with its C
   interface; runtime/mpu.c is an MPU-401 in UART mode at port 330h that
