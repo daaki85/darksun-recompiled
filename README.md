@@ -3,15 +3,15 @@
 A static recompilation of SSI's *Dark Sun: Shattered Lands* (1993) for modern
 Windows and Linux: the game's own 16-bit DOS code, translated once to C and
 compiled natively, on a small emulated PC (DOS, BIOS, VGA, timer, mouse, XMS)
-instead of DOSBox. *Wake of the Ravager* (1994) runs on the same engine and is
-planned for the same program, and the
-[Obsidian Edition](https://github.com/daaki85/darksun-obsidian-edition) mod is
-to be carried over.
+instead of DOSBox. *Wake of the Ravager* (1994) and SSI's party transfer utility run in the same
+program, and so do both games with the
+[Obsidian Edition](https://github.com/daaki85/darksun-obsidian-edition) mod built in, its Loader
+attached as it is to DOSBox.
 
-**Status: prototype, in play.** The intro, the main menu, START GAME, the
-first scene in the arena of Draj with its scripted fight, and walking the
-party run, with FM music and digital speech from the game's own translated
-sound drivers. See [docs/STATUS.md](docs/STATUS.md).
+**Status: prototype, in play.** Both games play from their intros through the opening areas
+(Shattered Lands' arena and slave pens; Wake of the Ravager's Tyr, with the mod as far as Fayina),
+with FM music (MT-32 with the player's own ROMs), digital speech and the sequel's CD audio; saves and the mod's dice log
+match DOSBox's. Past that is untested. See [docs/STATUS.md](docs/STATUS.md).
 
 ![The arena's opening scene, drawn by the recompiled game](docs/img/arena-opening.png)
  See [docs/DESIGN.md](docs/DESIGN.md) for how it works and

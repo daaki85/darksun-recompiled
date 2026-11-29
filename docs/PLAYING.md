@@ -7,9 +7,9 @@ to do when something goes wrong. How the program works inside is in
 
 **Read this first.** The project is a prototype. What has been played
 through on it is the start of each game: the intro, the menus, character
-creation, the first fight in the arena of Draj with saving and loading, and
-the opening of *Wake of the Ravager* in Tyr. Everything past that is
-untested and may stop with an error. Keep your DOSBox installation; your
+creation, the arena of Draj and the slave pens' first fights with saving and
+loading, and *Wake of the Ravager* in Tyr (with the mod, as far as Fayina's
+key). Everything past that is untested and may stop with an error. Keep your DOSBox installation; your
 saves work in both (see [Saving and loading](#saving-and-loading)).
 
 ## Quick start
@@ -288,11 +288,9 @@ mod's folder (or next to it). Two ways to play from then on:
 Two things to know. The mod's game in this program was built with the
 mod's patches as its settings have them by default; the content choices in
 the Loader's settings (Kalzith, the items) are in the data files and are
-honoured, but a patch switched off in the settings stays on here. And that
-part of the Loader is in the mod repository's main branch (its pull
-request 78, after 2.12.3), not yet in a release; a Loader from an older
-release starts DOSBox, and `dsun.exe` on its own is the way. Through the
-Loader, everything of the mod's has been seen
+honoured, but a patch switched off in the settings stays on here. A Loader
+older than the mod's 2.12.4 starts DOSBox only; with it, `dsun.exe` on its
+own is the way. Through the Loader, everything of the mod's has been seen
 working on this program: its window's party panel and dice log, and the
 combat log in the game (L on the map).
 
@@ -343,12 +341,14 @@ image as the plain sequel does (drive F:, from GOG's `game.gog`).
 
 ## What is not there yet
 
-- Play past the opening of either game: untested. Expect errors and report
-  them.
+- Play past the opening areas of either game: untested. Expect errors and
+  report them.
 - A CRT look: none. The display settings are three lines in `dsun.ini`
   (see [While you play](#while-you-play)); the window's size and full screen
   are remembered from the last run.
 - MT-32 music needs the MT-32's ROMs, which are not free to ship (see
   [Sound](#sound)); without them the music is the games' FM music.
 - Party transfer with the Obsidian Edition's additions to a party (its
-  own items): the utility is SSI's, and knows the original game's items.
+  own items, kits and weapon specs): the utility is SSI's, and knows the
+  original game's items. For a mod party, use the mod Loader's **Take the
+  party to Wake of the Ravager...** instead.

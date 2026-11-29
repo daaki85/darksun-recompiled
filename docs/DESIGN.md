@@ -401,17 +401,21 @@ rendering.
 ## Plans recorded so far
 
 - **Wake of the Ravager** uses the same Borland overlay format and engine;
-  `build_image.py` and the finder take its DSUN.EXE as they are. Its CD audio
-  becomes playing the OGG tracks GOG ships.
+  `build_image.py` and the finder take its DSUN.EXE as they are, and its CD
+  audio plays from the OGG tracks GOG ships (done: [Both games in one
+  program](#both-games-in-one-program)).
 - **Figures.** Where *Wake of the Ravager* has an equivalent of a figure (a
   character's on-map sprite) from *Shattered Lands*, the client should be able
   to draw the *Shattered Lands* figure in its place, per the owner's
   preference. The sequel's figures are larger, so this needs a mapping table
   (sprite id to sprite id) and handling of the size difference; it belongs to
   the resource-loading layer, once both games run. The data side is examined
-  in [FIGURES.md](FIGURES.md).
-- **The Obsidian Edition** patches DSUN.EXE in 185 places with `INT nn`
-  instructions its DOS helper (DSCLOG) answers. The first route is to
-  translate the patched EXE and the helper together; the second is to move
-  each patch into a C hook, shared between the two games where their data
-  structures agree.
+  in [FIGURES.md](FIGURES.md). The mod's Loader has since done it for
+  DOSBox, by rewriting the sequel's picture files (its `ravfigures`), and so
+  for this program too.
+- **The Obsidian Edition** patches DSUN.EXE in several hundred places with
+  `INT nn` instructions its DOS helper (DSCLOG) answers. The first route,
+  translating the patched EXE and the helper together, is the one built
+  (`ds1o`, `ds2o`: [The mod](#the-mod-obsidian-edition)); the second is to
+  move each patch into a C hook, shared between the two games where their
+  data structures agree.

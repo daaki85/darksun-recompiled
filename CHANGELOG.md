@@ -62,10 +62,13 @@ What changed, newest first. The dates are the commits'.
 - In the mod's helper, the code after a near CALL inside a lifted function is a way back from a
   routine that left by a pushed address (TAIL_CALL, TAIL_GO), not a function of its own (lifted
   as one, Shattered Lands' fountain fight went astray at its start).
+- Whirlwind on the mod's sequel cast and did nothing: DSCLOG2 rewrites the game's words at start-up
+  to point at its copy of the areas' table, and the lifter had baked the old ones into the C; those
+  words are now read from memory (`smc_words`, `smc_reads`), and Whirlwind does as in DOSBox (#16).
 - Windows: files opened in binary mode, a temp file where tmpfile() fails, the mouse not scaled
   twice.
 
 **Tooling**
 - `tools/build_all.sh`, `tools/entries.sh` (the converged entry lists kept per build and per
   helper release), `tools/converge_mod.sh`, `tools/package_windows.sh`, a regression suite
-  (`tests/run.py`, fourteen cases, the mod's included) and a GitHub workflow for it.
+  (`tests/run.py`, fifteen cases, the mod's included) and a GitHub workflow for it.
