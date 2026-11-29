@@ -7,6 +7,7 @@
  * memory, as DOS keeps them, because Borland's start-up and heap read them.
  */
 #include "runtime.h"
+#include "ivt.h"
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
@@ -469,7 +470,7 @@ void dos_service(CPU *cpu)
                cpu->es = mem_read16(cpu, 0, (uint16_t)(cpu->al * 4 + 2));
                /* A user vector (60h up) nobody took is free: DOS leaves those
                 * null, and the mod's helper refuses to load otherwise. */
-               if (cpu->al >= 0x60 && cpu->es == BIOS_SEG && cpu->bx == BIOS_VEC_OFF + cpu->al) { cpu->es = 0; cpu->bx = 0; }
+               if (cpu->al >= 0x60 && cpu->es == IVT_STUB_SEG(cpu->al) && cpu->bx == IVT_STUB_OFF(cpu->al)) { cpu->es = 0; cpu->bx = 0; }
                break;
     case 0x36: cpu->ax = 64; cpu->bx = 0x7FFF; cpu->cx = 512; cpu->dx = 0xFFFF; break;
     case 0x1B: case 0x1C:                          /* allocation info: 64 sectors a cluster */

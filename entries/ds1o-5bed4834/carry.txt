@@ -827,6 +827,14 @@ misses @probe_rs_click.tail+0.0000
 misses @worn_scan.item+0.0000
 misses @spread_tick+20.fa84
 misses @probe_rs_click.back+0.0000
+misses @page_setup+5h=2228
+misses @build_dark+5h=078d
+misses @probe_grace_ability+Bh=ba91
+misses 7100A
+misses 10E807
+misses 797FF
+misses 1095E4
+misses 4351F
 inside 09333 09331 0965C 37BB2 2142F 1D221 08100
 inside 09229 09227 37C3C 2142F 1D221 08100
 inside 17161 @label_put.w+1h=a53d @mouse_event.give+3h=3e7d 1F761 1D221 08100
@@ -843,3 +851,8 @@ inside @save_label.state+3.3bba @save_label+0.0000 @probe_win+0.0000 2E5D8 @end+
 inside @save_label.done+0.0000 @save_label+0.0000 @probe_win+0.0000 2E5D8 @end+1F47Dh @end+1F250h @end+227E0h 2DB4A 2DB17 1D221 08100
 inside @our_key+1.a12e @our_key+0.0000 @int16+0.0000 382FF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 1D221 08100
 inside @panel_tick+8.b022 @panel_tick+0.0000 @probe_scroll+0.0000 1F761 1D221 08100
+inside @page_setup+5h=2228 @shadow_pass+0.0000 @floor_post+0.0000 213E1 1F8F3 @end+1F81Ah 2DB4A 2DB17 1D221 08100
+inside @build_dark+5h=078d @page_setup+0.0000 @shadow_pass+0.0000 @floor_post+0.0000 213E1 1F8F3 @end+1F81Ah 2DB4A 2DB17 1D221 08100
+inside @shadow_pass.build+2.7e47 @page_setup+0.0000 @shadow_pass+0.0000 @floor_post+0.0000 213E1 1F8F3 @end+1F81Ah 2DB4A 2DB17 1D221 08100
+inside @floor_post+6.931a @floor_post+0.0000 213E1 1F8F3 @end+1F81Ah 2DB4A 2DB17 1D221 08100
+inside @probe_grace_ability+Bh=ba91 @end+26198h @end+21392h 2AC74 2ABD1 2AAF2 2AAB8 1F761 1D221 08100
