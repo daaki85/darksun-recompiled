@@ -228,7 +228,7 @@ def compiler(want=None):
         return want.split(), kind_of(want.split()[0])
     if os.environ.get('CC'):
         return os.environ['CC'].split(), kind_of(os.environ['CC'].split()[0])
-    for p in (os.path.join(ROOT, 'gcc', 'bin', 'gcc.exe'), os.path.join(ROOT, 'tcc', 'tcc.exe'),
+    for p in (os.path.join(ROOT, 'gcc', 'mingw64', 'bin', 'gcc.exe'), os.path.join(ROOT, 'tcc', 'tcc.exe'),
               os.path.join(ROOT, 'tcc', 'tcc')):
         if os.path.exists(p):
             return [p], kind_of(p)

@@ -11,7 +11,9 @@
 set -e
 OUT=${1:?usage: pack_gcc.sh OUT}
 cd "$(dirname "$0")/.."
-mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
+mkdir -p "$OUT"; TOP=$(cd "$OUT" && pwd)
+# MSYS2's GCC finds the system headers and libraries at bin/../../mingw64/: the copy keeps that name
+OUT=$TOP/mingw64
 M=$(cd "$(dirname "$(command -v gcc)")/.." && pwd)                 # /mingw64
 V=$(gcc -dumpversion)
 CC1=$(cygpath -u "$(gcc -print-prog-name=cc1)"); COLLECT2=$(cygpath -u "$(gcc -print-prog-name=collect2)")
@@ -35,7 +37,7 @@ I="-Iruntime -Ithird_party/pcrecomp/runtime/recomp16"
 gcc -w -O1 -DDS_MODULE -DDS_MODULE_GAME=standin_game $I -MD -MF "$T0/a.d" -c "$T0/standin.c" -o "$T0/a.o"
 gcc -w -O1 -DDS_MODULE -DDS_MODULE_GAME=standin_game $I -MD -MF "$T0/b.d" -c runtime/module_stubs.c -o "$T0/b.o"
 gcc -shared -o "$T0/t.dll" "$T0/a.o" "$T0/b.o" -Wl,--trace > "$T0/trace.txt"
-rm -rf "$OUT"/*
+rm -rf "$TOP"/*; mkdir -p "$OUT"
 keep() {                       # keep FILE (a path under $M, in any of the spellings the tools print)
   f=$(cygpath -u "$1" 2>/dev/null || echo "$1")
   f=$(realpath -m "$f")
@@ -63,12 +65,12 @@ for d in include include-fixed; do
     [ -f "$GCCLIB/$d/$f" ] && keep "$GCCLIB/$d/$f"; done
 done
 # the licences, and where the source is
-mkdir -p "$OUT/licenses"
+mkdir -p "$TOP/licenses"
 for p in gcc gcc-libs binutils crt-git headers-git winpthreads-git gmp mpfr mpc isl zlib zstd libiconv gettext-runtime; do
-  [ -d "$M/share/licenses/$p" ] && cp -r "$M/share/licenses/$p" "$OUT/licenses/$p"
+  [ -d "$M/share/licenses/$p" ] && cp -r "$M/share/licenses/$p" "$TOP/licenses/$p"
 done
-pacman -Q $(pacman -Qq | grep '^mingw-w64-x86_64-' ) 2>/dev/null | grep -E 'gcc|binutils|crt|headers|winpthreads|gmp|mpfr|mpc|isl|zlib|zstd|libiconv|gettext' > "$OUT/packages.txt" || true
-printf 'GCC %s for 64-bit Windows, cut down from MSYS2'"'"'s MinGW-w64 packages (packages.txt) to what\r\nthe builder uses. GCC and binutils: GPL 3 (the GCC Runtime Library Exception for libgcc);\r\nMinGW-w64: its own licences; GMP, MPFR, MPC: LGPL 3; licences in licenses\\.\r\nTheir source: the same package versions at https://repo.msys2.org/mingw/sources/\r\n' "$V" > "$OUT/SOURCE.txt"
+pacman -Q $(pacman -Qq | grep '^mingw-w64-x86_64-' ) 2>/dev/null | grep -E 'gcc|binutils|crt|headers|winpthreads|gmp|mpfr|mpc|isl|zlib|zstd|libiconv|gettext' > "$TOP/packages.txt" || true
+printf 'GCC %s for 64-bit Windows, cut down from MSYS2'"'"'s MinGW-w64 packages (packages.txt) to what\r\nthe builder uses. GCC and binutils: GPL 3 (the GCC Runtime Library Exception for libgcc);\r\nMinGW-w64: its own licences; GMP, MPFR, MPC: LGPL 3; licences in licenses\\.\r\nTheir source: the same package versions at https://repo.msys2.org/mingw/sources/\r\n' "$V" > "$TOP/SOURCE.txt"
 echo "kept, by folder:"; (cd "$OUT" && find . -type f | sed 's|/[^/]*$||' | sort | uniq -c)
 echo "the original's include search:"; gcc -v -E -x c /dev/null 2>&1 | sed -n '/#include <...>/,/End of search/p'
 echo "the copy's:"; PATH="$OUT/bin:/c/Windows/system32" "$OUT/bin/gcc.exe" -v -E -x c NUL 2>&1 | sed -n '/#include <...>/,/End of search/p'
@@ -78,4 +80,4 @@ echo "the copy's:"; PATH="$OUT/bin:/c/Windows/system32" "$OUT/bin/gcc.exe" -v -E
     -I"$(cygpath -w "$OLDPWD/third_party/pcrecomp/runtime/recomp16")" -shared -o alone.dll standin.c \
     "$(cygpath -w "$OLDPWD/runtime/module_stubs.c")" ) || { echo "the cut-down GCC does not work alone"; exit 1; }
 echo "cc1: $CC1"
-echo "GCC $V packed: $(du -sh "$OUT" | cut -f1) in $OUT"
+echo "GCC $V packed: $(du -sh "$TOP" | cut -f1) in $TOP"
