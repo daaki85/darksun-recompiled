@@ -4,6 +4,14 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased (October to November 2026)
 
+**Code audit, round four** (29 November; the mod's report: `reports/code-audit-2026-11-29-round-four.md`
+in darksun-obsidian-edition)
+- `runtime/main.c` had grown past 1,000 lines with the player-side builder (625 before #20, 1,013
+  after #24). The modules' list and the builder (`KNOWN`, `built-from.txt`'s stamps, `games_init`,
+  `run_builder`, `build_module`) are now `runtime/build.c`, with `runtime/build.h`; `main.c` keeps
+  finding and starting the games (744 lines). Nothing else changes.
+- On Windows, `DS_BUILD_ARGS` now goes after a space, as on Linux (it ran into the `--out` path's quote).
+
 **The game built on the player's machine: faster, and ready for the mod's next release** (29 November)
 - The builder compiles with GCC, which the zip now carries (cut down from MSYS2's MinGW-w64 GCC,
   `tools/pack_gcc.sh`), a file to each core: the game runs faster than a developer's build
