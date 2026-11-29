@@ -37,6 +37,9 @@ What changed, newest first. The dates are the commits'.
   show here too, in both games.
 - The mouse: SDL's logical coordinates, a queue with a 60 ms hold for the games' polling, the
   middle button for the mod's map drag; keys; F11 for full screen.
+- Lifted against the mod's helpers of 28 November, after its #338 and DSCLOG2's FAR_NEAR fix
+  (`entries/ds1o-f5ac075c`, `entries/ds2o-d4476dff`); a Shattered Lands fight and inventory
+  played with the Loader attached, which `converge_mod.sh` does not reach.
 - A text error screen that waits for a key; `dsun.log` beside the program; a crash handler that
   writes the call chain and the addresses for the next build.
 
@@ -52,6 +55,13 @@ What changed, newest first. The dates are the commits'.
 - The mod's helper spans the text screen; the text-mode support no longer clears it.
 - The helper's jumps into the middle of a routine (RECALL) enter it there; the call sites it
   reads return addresses from push real ones (the party in view after a fight).
+- Wake of the Ravager's clock stood still: the sound library's timer routine that chains to the
+  BIOS's INT 8 was taken for code built on the stack and never lifted, so the mod's M map never
+  closed (its keys and waits are timed by the clock). The stack test now applies only when SS is
+  the data segment.
+- In the mod's helper, the code after a near CALL inside a lifted function is a way back from a
+  routine that left by a pushed address (TAIL_CALL, TAIL_GO), not a function of its own (lifted
+  as one, Shattered Lands' fountain fight went astray at its start).
 - Windows: files opened in binary mode, a temp file where tmpfile() fails, the mouse not scaled
   twice.
 
