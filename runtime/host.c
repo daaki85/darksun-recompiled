@@ -295,7 +295,9 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         int ww = g_window_w > 0 ? g_window_w : 960, wh = g_window_h > 0 ? g_window_h : 720;
         full = g_fullscreen;
         SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, g_scale_linear ? "linear" : "nearest");
-        win = SDL_CreateWindow("Dark Sun Recompiled", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+        char title[200];                             /* (the game's title: "... (Obsidian Edition)" with the mod) */
+        snprintf(title, sizeof title, "Dark Sun Recompiled - %s", g_game ? g_game->title : "");
+        win = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                ww, wh, SDL_WINDOW_RESIZABLE | (full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
         ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_PRESENTVSYNC);
         SDL_RenderSetLogicalSize(ren, 320, 240);

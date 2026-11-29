@@ -65,6 +65,8 @@ typedef struct {
     const uint16_t (*umb)[2]; int numb;                 /* upper memory blocks (segment, paragraphs) for the helper */
 } GameDesc;
 extern const GameDesc *g_game;                /* the one running */
+typedef struct { const char *label, *note; int mod; } PickEntry;   /* a button of the start-up picker (mod: the Obsidian Edition's) */
+int picker_choose(const PickEntry *e, int n, int first);            /* picker.c: the one chosen, -1 none */
 extern const GameDesc *const g_games[];       /* the ones built in (games.c, written by CMake) */
 extern const int g_ngames;
 extern int g_in_int;                          /* depth of guest interrupt handlers running */

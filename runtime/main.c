@@ -405,6 +405,145 @@ static const GameDesc *transfer_setup(const char *ds1, const char *ds2, int head
     return ct;
 }
 
+/* ---- the mod through its Loader -------------------------------------------------
+ * The Obsidian Edition is more than its patched game: its Loader (dsloader, Python) switches the
+ * helper's rules on (kits, the creation screen's picks, class portraits), keeps the shadows, the
+ * dust, the outfits on the map and the middle button's scrolling going, and reads the dice. It
+ * starts this program itself (--game <game> --cd <mod>/dos) and stays with it. So the picker's
+ * Obsidian Edition hands the start to the Loader (its "play": no window of its own), naming this
+ * program (--recompiled), and goes; started alone the mod would have only its files (2026-11-29:
+ * a player's game had outfits on the creation screen but no kits, shadows, dust or scrolling).
+ * 0 when the mod's folder has no Loader (or it can't be started): the mod then runs without it. */
+static const char *find_mod_root(void)      /* the mod's folder with its Loader (dsloader), or NULL */
+{
+    static const char *rels[] = { "mod", "obsidian-edition", "darksun-obsidian-edition/obsidian-edition",
+                                  "..", "../obsidian-edition", "../darksun-obsidian-edition/obsidian-edition",
+                                  "../..", "../../obsidian-edition" };
+    static char buf[1300];
+    const char *r = remembered("mod");
+    for (size_t i = 0; ; i++) {
+        if (r) {
+            snprintf(buf, sizeof buf, "%s/dsloader/__main__.py", r);
+            FILE *f = fopen(buf, "r");
+            if (f) { fclose(f); snprintf(buf, sizeof buf, "%s", r); remember("mod", buf); return buf; }
+        }
+        if (i == sizeof rels / sizeof *rels) return NULL;
+        r = find_dir(rels[i]);
+    }
+}
+
+static int loader_start(const char *root_rel, int sequel, const char *game_rel)
+{
+    if (!root_rel || !game_rel) return 0;
+    char root[1300], game[1300];                  /* (whole paths: the Loader runs from the mod's folder) */
+#ifdef _WIN32
+    if (!_fullpath(root, root_rel, sizeof root) || !_fullpath(game, game_rel, sizeof game)) return 0;
+#else
+    char *r = realpath(root_rel, NULL), *g = realpath(game_rel, NULL);
+    if (r) snprintf(root, sizeof root, "%s", r);
+    if (g) snprintf(game, sizeof game, "%s", g);
+    free(r); free(g);
+    if (!r || !g) return 0;
+#endif
+#ifdef _WIN32
+    char self[MAX_PATH], tmp[MAX_PATH], bat[MAX_PATH + 40];
+    if (!GetModuleFileNameA(NULL, self, sizeof self) || !GetTempPathA(sizeof tmp, tmp)) return 0;
+    snprintf(bat, sizeof bat, "%sdsun-start-mod.bat", tmp);
+    FILE *b = fopen(bat, "w");
+    if (!b) return 0;
+    fprintf(b, "@echo off\r\nrem Dark Sun Recompiled: the Obsidian Edition through its Loader\r\n"
+               "pushd \"%s\"\r\ncall \"%s\\dsloader\\find-python.bat\"\r\nif errorlevel 1 exit /b 1\r\n"
+               "start \"\" %%PYW%% -m dsloader play %s \"%s\" --recompiled \"%s\"\r\n",
+            root, root, sequel ? "--ravager" : "--game-dir", game, self);
+    fclose(b);
+    char cmd[MAX_PATH * 2];
+    snprintf(cmd, sizeof cmd, "cmd.exe /c \"\"%s\"\"", bat);
+    STARTUPINFOA si = { sizeof si }; PROCESS_INFORMATION pi;
+    si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = SW_SHOWMINNOACTIVE;   /* (its console only asks if Python is missing) */
+    if (!CreateProcessA(NULL, cmd, NULL, NULL, FALSE, CREATE_NEW_CONSOLE, NULL, root, &si, &pi)) return 0;
+    CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+#else
+    char self[1200];
+    ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
+    if (n <= 0) return 0;
+    self[n] = 0;
+    pid_t pid = fork();
+    if (pid < 0) return 0;
+    if (pid == 0) {
+        setsid();
+        if (chdir(root) != 0) _exit(127);
+        const char *py = getenv("PYTHON") ? getenv("PYTHON") : "python3";
+        execlp(py, py, "-m", "dsloader", "play", sequel ? "--ravager" : "--game-dir", game, "--recompiled", self, (char *)NULL);
+        _exit(127);
+    }
+#endif
+    fprintf(stderr, "[main] the Obsidian Edition handed to its Loader in %s\n", root);
+    return 1;
+}
+
+/* The start-up picker's choices, always all four (each game, with the Obsidian Edition or as GOG
+ * ships it) and the party transfer when both games are there: one that can't start yet says why,
+ * and clicking it asks for the game's folder or says where the mod must be. The mod goes through
+ * its Loader (loader_start). The last choice is lit at the next start (dsun.ini's pick=). */
+static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs, int n)
+{
+    static const char SL[] = "Dark Sun: Shattered Lands", WR[] = "Dark Sun: Wake of the Ravager";
+    for (;;) {
+        const char *dir[2] = { NULL, NULL };            /* each game's folder: Shattered Lands, Wake of the Ravager */
+        for (int i = 0; i < n; i++) dir[!strcmp(found[i]->tag, "ds2")] = dirs[i];
+        const char *root = find_mod_root();
+        PickEntry e[5]; int k = 0;
+        for (int sequel = 0; sequel < 2; sequel++)       /* 0, 1: the mod's; 2, 3: the plain games */
+            e[k++] = (PickEntry){ sequel ? WR : SL,
+                !dir[sequel] ? (sequel ? "Not found yet: click to show where Wake of the Ravager is"
+                                       : "Not found yet: click to show where Shattered Lands is")
+                : !by_tag(sequel ? "ds2o" : "ds1o") ? "This program was built without it"
+                : !root ? "The mod's folder not found: click to see where it goes"
+                : "The whole mod: kits, outfits, shadows, dust", 1 };
+        for (int sequel = 0; sequel < 2; sequel++)
+            e[k++] = (PickEntry){ sequel ? WR : SL,
+                dir[sequel] ? "The game as GOG ships it, without the mod"
+                            : (sequel ? "Not found yet: click to show where Wake of the Ravager is"
+                                      : "Not found yet: click to show where Shattered Lands is"), 0 };
+        int with_ct = dir[0] && dir[1] && by_tag("ct");
+        if (with_ct) e[k++] = (PickEntry){ "Transfer a party", "From Shattered Lands to Wake of the Ravager", 0 };
+        const char *last = remembered("pick");
+        int lit = last ? atoi(last) : 0;
+        if (lit < 0 || lit >= k) lit = 0;
+        int id = picker_choose(e, k, lit);
+        if (id < 0) return NULL;                         /* (closed, or Escape: nothing started) */
+        char num[16]; snprintf(num, sizeof num, "%d", id); remember("pick", num);
+        if (id == 4) return transfer_setup(NULL, NULL, 0);
+        int sequel = id & 1, mod = id < 2;
+        if (!dir[sequel]) {                              /* the game's folder, asked for */
+            const char *d = pick_folder();
+            if (!d) continue;
+            const GameDesc *g = game_in(d);
+            if (!g || !strcmp(g->tag, "ct")) {
+                char msg[1500];
+                snprintf(msg, sizeof msg, "%s has no DSUN.EXE this program knows. Pick the GOG folder of %s, the one with DSUN.EXE in it.", d, sequel ? WR : SL);
+                say(0, msg);
+                continue;
+            }
+            remember(g->tag, d);
+            if (n < 8) { found[n] = g; dirs[n++] = strdup(d); }
+            continue;                                    /* (the picker again, with the game found) */
+        }
+        if (!mod) { g_game_dir = dir[sequel]; return by_tag(sequel ? "ds2" : "ds1"); }
+        if (!by_tag(sequel ? "ds2o" : "ds1o")) {
+            say(0, "This copy of Dark Sun Recompiled was built without that game's Obsidian Edition: a newer one is needed.");
+            continue;
+        }
+        if (!root) {
+            say(0, "The Obsidian Edition's folder was not found. Put this program's folder (the one with dsun.exe) inside the mod's obsidian-edition folder, or beside it, and start it again. The mod is started through its Loader, which needs Python (its Start Obsidian Edition.bat offers to install it).");
+            continue;
+        }
+        if (!getenv("DS_NO_LOADER") && loader_start(root, sequel, dir[sequel])) exit(0);
+        g_game_dir = NULL;                               /* (no Loader to be had: the mod's files alone) */
+        return mod_setup_game(NULL, sequel, 0);
+    }
+}
+
 static const GameDesc *choose_game(int headless)
 {
     const GameDesc *found[8]; const char *dirs[8]; int n = 0;
@@ -413,19 +552,8 @@ static const GameDesc *choose_game(int headless)
         const char *d = locate(g_games[g]);
         if (d) { found[n] = g_games[g]; dirs[n++] = d; }
     }
-    if (n == 0 && !headless) {
-        const char *d = pick_folder();
-        if (d) {
-            const GameDesc *g = game_in(d);
-            if (g) { remember(g->tag, d); found[n] = g; dirs[n++] = strdup(d); }
-            else {
-                char msg[1500];
-                snprintf(msg, sizeof msg, "%s has no DSUN.EXE this program knows. Pick the GOG folder of Dark Sun: Shattered Lands or Wake of the Ravager, the one with DSUN.EXE in it.", d);
-                say(headless, msg);
-                return NULL;
-            }
-        }
-    }
+    const char *want = getenv("DS_GAME");
+    if (!headless && !want) return pick_and_start(found, dirs, n);
     if (n == 0) {
         char msg[2000];
         int k = snprintf(msg, sizeof msg, "No game found. Install Dark Sun from GOG, or start this program with --game <folder> (the folder with DSUN.EXE), or put the game in game/ds1 (Shattered Lands) or game/ds2 (Wake of the Ravager) beside it. This program has:\n");
@@ -435,49 +563,10 @@ static const GameDesc *choose_game(int headless)
         return NULL;
     }
     int pick = 0;
-    const char *want = getenv("DS_GAME");
     if (want) for (int i = 0; i < n; i++) if (!strcmp(found[i]->tag, want)) pick = i;
     if (want && !strcmp(want, "ct")) return transfer_setup(NULL, NULL, headless);
     if (want && !strcmp(want, "ds1o")) return mod_setup_game(NULL, 0, headless);
     if (want && !strcmp(want, "ds2o")) return mod_setup_game(NULL, 1, headless);
-    /* With more than one thing to start, ask: the games found, the mod's
-     * build when its prepared folder is found beside Shattered Lands, and the
-     * transfer utility when both games are there. */
-    int has_ds1 = 0, has_ds2 = 0;
-    for (int i = 0; i < n; i++) { if (!strcmp(found[i]->tag, "ds1")) has_ds1 = 1; if (!strcmp(found[i]->tag, "ds2")) has_ds2 = 1; }
-    int with_mod = has_ds1 && by_tag("ds1o") && find_mod() != NULL;
-    int with_mod2 = has_ds2 && by_tag("ds2o") && find_mod_for(1) != NULL;
-    int with_ct = n > 1 && by_tag("ct") != NULL;
-    int nb = n + with_mod + with_mod2 + with_ct;
-    static const char MOD1[] = "Shattered Lands with the Obsidian Edition", MOD2[] = "Wake of the Ravager with the Obsidian Edition";
-    if (nb > 1 && !want && !headless) {
-        SDL_MessageBoxButtonData buttons[10];
-        const char *texts[10];
-        int k = 0;
-        for (int i = 0; i < n; i++) {
-            texts[k++] = found[i]->title;
-            if (with_mod && !strcmp(found[i]->tag, "ds1")) texts[k++] = MOD1;
-            if (with_mod2 && !strcmp(found[i]->tag, "ds2")) texts[k++] = MOD2;
-        }
-        if (with_ct) texts[k++] = "Transfer a party (Shattered Lands to Wake)";
-        for (int i = 0; i < k; i++) {
-            buttons[i].flags = i == 0 ? SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT : 0;
-            buttons[i].buttonid = i; buttons[i].text = texts[i];
-        }
-        SDL_MessageBoxData box = { SDL_MESSAGEBOX_INFORMATION, NULL, "Dark Sun Recompiled", "Which game?", k, buttons, NULL };
-        int id = 0;
-        SDL_Init(SDL_INIT_VIDEO);
-        if (SDL_ShowMessageBox(&box, &id) == 0 && id >= 0 && id < k) pick = id; else pick = 0;
-        if (with_ct && pick == k - 1) return transfer_setup(NULL, NULL, headless);
-        if (texts[pick] == MOD1) { g_game_dir = NULL; return mod_setup_game(NULL, 0, headless); }
-        if (texts[pick] == MOD2) { g_game_dir = NULL; return mod_setup_game(NULL, 1, headless); }
-        for (int i = 0, j = 0; i < n; i++) {        /* back from a button to the game */
-            if (j == pick) { pick = i; break; }
-            j++;
-            if (with_mod && !strcmp(found[i]->tag, "ds1")) { if (j == pick) { pick = i; break; } j++; }
-            if (with_mod2 && !strcmp(found[i]->tag, "ds2")) { if (j == pick) { pick = i; break; } j++; }
-        }
-    }
     g_game_dir = dirs[pick];
     return found[pick];
 }

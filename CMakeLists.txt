@@ -66,7 +66,7 @@ string(APPEND GAMES_SRC " };\nconst int g_ngames = ${NGAMES};\n")
 file(WRITE "${GAMES_C}.new" "${GAMES_SRC}")
 configure_file("${GAMES_C}.new" "${GAMES_C}" COPYONLY)
 add_executable(dsun
-    runtime/main.c runtime/host.c runtime/bios.c runtime/dos.c runtime/vga.c
+    runtime/main.c runtime/picker.c runtime/host.c runtime/bios.c runtime/dos.c runtime/vga.c
     runtime/dispatch.c runtime/aildrv.c runtime/opl.c runtime/audio.c runtime/sb.c runtime/cd.c runtime/iso.c runtime/mpu.c
     third_party/nuked-opl3/opl3.c ${GAMES_C} ${GEN_SOURCES})
 target_include_directories(dsun PRIVATE

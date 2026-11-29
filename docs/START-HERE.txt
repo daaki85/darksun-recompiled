@@ -1,0 +1,28 @@
+DARK SUN RECOMPILED - HOW TO START
+
+1. Install Dark Sun: Shattered Lands and/or Wake of the Ravager from GOG.
+
+2. For the Obsidian Edition mod: unzip this folder INTO the mod's
+   obsidian-edition folder (the one with "Start Obsidian Edition.bat"),
+   or next to it. The mod needs Python; its "Start Obsidian Edition.bat"
+   offers to install it.
+
+3. Double-click dsun.exe. A window opens with one button for each choice:
+
+   1  Dark Sun: Shattered Lands      [OBSIDIAN EDITION]  with the mod
+   2  Dark Sun: Wake of the Ravager  [OBSIDIAN EDITION]  with the mod
+   3  Dark Sun: Shattered Lands      as GOG ships it, no mod
+   4  Dark Sun: Wake of the Ravager  as GOG ships it, no mod
+   5  Transfer a party               (when both games are installed)
+
+   Click one, or press its number and Return. Escape closes the window.
+
+   - A game marked "Not found yet": click it and choose the game's GOG
+     folder (the one with DSUN.EXE). It is remembered.
+   - The Obsidian Edition buttons start the game through the mod's Loader,
+     which switches on everything of the mod's (kits, rules, outfits,
+     shadows, dust, middle-button scrolling, the dice log). The game
+     window's title ends in "(Obsidian Edition)" when the mod is running.
+
+Windows may say "Windows protected your PC": click More info, Run anyway.
+PLAYING.md has the rest: keys, saves, sound, what to do when things go wrong.
