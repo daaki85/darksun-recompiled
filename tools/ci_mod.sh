@@ -10,9 +10,12 @@ OUT=${1:?usage: ci_mod.sh OUT_DIR}
 [ -d "$OUT/.git" ] || git clone -q --filter=blob:none -b obsidian-edition https://github.com/daaki85/darksun-obsidian-edition "$OUT" \
   || git clone -q --filter=blob:none https://github.com/daaki85/darksun-obsidian-edition "$OUT"
 md5() { git -C "$OUT" show "$1:obsidian-edition/dos/$2" 2>/dev/null | md5sum | cut -c1-8; }
+newest=
 for c in $(git -C "$OUT" log --format=%h -300 -- obsidian-edition/dos/DSCLOG.EXE obsidian-edition/dos/DSCLOG2.EXE); do
+  [ -n "$newest" ] || newest=$c
   if [ -d "entries/ds1o-$(md5 "$c" DSCLOG.EXE)" ] && [ -d "entries/ds2o-$(md5 "$c" DSCLOG2.EXE)" ]; then
     git -C "$OUT" checkout -q --detach "$c"
+    [ "$c" = "$newest" ] || echo "::warning::the mod's newest helpers ($newest: DSCLOG $(md5 "$newest" DSCLOG.EXE), DSCLOG2 $(md5 "$newest" DSCLOG2.EXE)) have no saved entry lists here: converge them (tools/converge_mod.sh) and save (tools/entries.sh save). The suite checks the mod at $c."
     echo "the mod at $c ($(git -C "$OUT" log -1 --format='%cs %s' "$c" | cut -c1-80)): both helpers' lists saved"
     exit 0
   fi
