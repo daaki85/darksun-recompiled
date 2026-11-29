@@ -77,6 +77,12 @@ jobs:
         with: { name: builder-gcc, path: build/builder-tools/gcc }
       - name: The zip
         run: sh tools/package_release.sh
+      # Never published with SSI's code: the release check's own test (it refuses each kind of game code
+      # planted in a zip), then the packed zip itself (no lifted code, no game file, dsun.exe built with none)
+      - name: No game code in the release
+        run: |
+          python3 tools/check_release.py --self-test
+          python3 tools/check_release.py build/release/darksun-recompiled-windows-x64.zip
       - uses: actions/upload-artifact@v4
         with: { name: darksun-recompiled-windows-x64, path: build/package/release }
 

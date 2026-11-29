@@ -11,7 +11,8 @@
 # translated code is compiled against, the entry-point lists in entries/, TinyCC, NASM and an
 # embeddable Python). On the player's machine the program finds their games and, the first time
 # it starts each one, builds its module from their own DSUN.EXE into build/<tag> beside itself.
-# Nothing made from a game is in the zip: the script refuses to pack one.
+# Nothing made from a game is in the zip: the script refuses to pack one, and tools/check_release.py
+# refuses the zip itself (run here and by CI's release job before the zip is uploaded).
 #
 # (tools/package_windows.sh still makes the private test zip with the games built in.)
 set -e
@@ -67,3 +68,5 @@ find "$OUT" -name __pycache__ -type d -prune -exec rm -rf {} +
 mkdir -p build/release
 (cd build/package/release && rm -f ../../release/darksun-recompiled-windows-x64.zip && zip -qr ../../release/darksun-recompiled-windows-x64.zip "$NAME")
 ls -la build/release/darksun-recompiled-windows-x64.zip
+# The zip as a player gets it, read again: no game code, no game file, dsun.exe built with no game
+python3 tools/check_release.py build/release/darksun-recompiled-windows-x64.zip

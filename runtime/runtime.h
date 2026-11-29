@@ -85,6 +85,7 @@ extern const GameDesc *g_games[];             /* the ones this program can start
 extern int g_ngames;
 extern const GameDesc *const g_builtin_games[];   /* the ones linked in (games.c, written by CMake; none in a release) */
 extern const int g_nbuiltin_games;
+extern const char g_builtin_marker[];          /* "DSUN_BUILTIN_GAMES=none" in a release (tools/check_release.py) */
 extern int g_in_int;                          /* depth of guest interrupt handlers running */
 void dispatch_reset_depth(void);
 void recomp_return(CPU *cpu, unsigned seg, unsigned off);

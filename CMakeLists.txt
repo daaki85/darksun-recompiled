@@ -65,6 +65,13 @@ foreach(T ${GAME_TAGS})
 endforeach()
 list(LENGTH GAME_TAGS NGAMES)
 string(APPEND GAMES_SRC " NULL };\nconst int g_nbuiltin_games = ${NGAMES};\n")
+# the games linked in, said in the program itself, for tools/check_release.py: a release's must say none
+if(GAME_TAGS)
+    list(JOIN GAME_TAGS "," MARK_TAGS)
+else()
+    set(MARK_TAGS "none")
+endif()
+string(APPEND GAMES_SRC "const char g_builtin_marker[] = \"DSUN_BUILTIN_GAMES=${MARK_TAGS}\";\n")
 file(WRITE "${GAMES_C}.new" "${GAMES_SRC}")
 configure_file("${GAMES_C}.new" "${GAMES_C}" COPYONLY)
 add_executable(dsun

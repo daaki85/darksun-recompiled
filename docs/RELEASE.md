@@ -17,7 +17,10 @@ others can run and report on. Nothing here is automatic yet; the checklist is th
 Nothing made from a game is shipped (the owner's decision, 29 November 2026): the translated code
 and the memory images are SSI's program in another form, so each player's program builds them from
 their own GOG copy the first time it starts each game (docs/DESIGN.md, "Built on the player's
-machine"). `package_release.sh` refuses to pack an image, a module, generated C or a game file.
+machine"). `package_release.sh` refuses to pack an image, a module, generated C or a game file, and
+`tools/check_release.py` then reads the finished zip and refuses it if it holds any of those, lifted code under
+any name, or a `dsun.exe` built with games in it (its `DSUN_BUILTIN_GAMES=` marker must say none; CI runs
+the check, and its self-test, before the zip is uploaded).
 `tools/package_windows.sh`, which builds the games in, is for private test builds only.
 
 ## Before tagging
