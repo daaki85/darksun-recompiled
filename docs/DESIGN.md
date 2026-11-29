@@ -70,6 +70,42 @@ only ever looks at `g_game`. A game folder is recognised by the size of its
 looks for `game/ds1` and `game/ds2` beside itself and asks when both are
 there (SDL's message box, which needs no drawing code of our own).
 
+### Built on the player's machine: the games as modules
+
+A release carries none of the games: the translated code is SSI's program in another form, so it is
+made on the player's machine from their own copy, as the mod's Loader patches the player's own files.
+The release's `dsun.exe` is built with no game linked in (`GAME_BUILDS=none`); beside it,
+`builder/` holds `tools/build_game.py` with the tools it runs (a small copy of this repository's
+layout: `tools/`, `runtime/`'s headers, pcrecomp's decoder and lifter, `entries/`), TinyCC, NASM
+and an embeddable Python (`tools/setup_builder_tools.sh` makes or fetches the three,
+`tools/package_release.sh` packs the zip and refuses to pack anything made from a game).
+
+`build_game.py <tag> --game <folder> --out build/<tag>` does for one game what
+`tools/build_all.sh` and `tools/build_mod.sh` do (the image, the kept entry-point lists, the
+finder, the lifter, the drivers; for the mod's builds, the plain game's lists moved to the mod's
+places and the helper's routines read with NASM), so its `gen/` and `image.bin` are byte for byte
+a developer's, and then compiles `gen/` with `runtime/module_stubs.c` into a module,
+`build/<tag>/game.dll` (`game.so`), with TinyCC: about a second for a game, against GCC's minutes.
+It writes `built-from.txt`: the builder's format and the sizes and CRC-32s of the files it read.
+
+A module can't link against the program on every system, so the program hands it a table when it
+loads it (`runtime/dsmodule.h`, `runtime/modules.c`): the two dozen runtime functions the
+translated code calls (the interrupts, the ports, dispatch, the memory hooks, the tick, `trace`)
+and pointers to the three variables it reads (`g_drv_seg`, `g_recomp_tick_budget`,
+`recomp_enter_ip`, which `runtime.h` turns into reads through those pointers under `DS_MODULE`).
+The stubs in the module forward through the table; one X-macro list makes both sides. The module
+checks the table's version and the sizes of `CPU` and `GameDesc`, and refuses another program's.
+
+`main.c` starts with the games linked in, adds the modules it finds in `build/<tag>` (beside the
+current folder or the program) whose `built-from.txt` has the current format, and stands in for
+the rest with what it knows of each (`KNOWN`: its tag, files and sizes), so the games are found as
+before. When the chosen game is a stand-in, or a mod build whose helper or patched game is not the
+one its `built-from.txt` names, it asks, runs the builder in a window of its own and waits, loads
+the new module and goes on (`--build-only` stops there; the mod's Loader needs nothing more, since
+it attaches whenever the game comes up; `--rebuild` builds again). A game linked in is never
+rebuilt. The builder warns, and the program says, when the entry-point lists for the mod's helper
+are not in `entries/` (a mod newer than the release): the build may miss routines a run would find.
+
 ### The character transfer utility
 
 `CHARTRAN.EXE` (Wake of the Ravager's folder) is a third program in the

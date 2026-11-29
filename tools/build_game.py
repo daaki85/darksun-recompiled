@@ -1,0 +1,348 @@
+#!/usr/bin/env python3
+"""Build one game's module on the player's machine: from their own copy of the game to
+build/<tag>/game.dll (game.so on Linux), which the program loads (runtime/dsmodule.h).
+
+    python3 tools/build_game.py ds1  --game <Shattered Lands' folder>        --out build/ds1
+    python3 tools/build_game.py ds2  --game <Wake of the Ravager's folder>   --out build/ds2
+    python3 tools/build_game.py ct   --game <Wake of the Ravager's folder>   --out build/ct
+    python3 tools/build_game.py ds1o --game <Shattered Lands' folder>        --out build/ds1o --mod-dos <mod>/dos
+    python3 tools/build_game.py ds2o --game <Wake of the Ravager's folder>   --out build/ds2o --mod-dos <mod>/dos
+
+The program runs it itself when a game's module is missing, or was made from another release of
+the mod's helper (dsun --build-only makes it and stops; the mod's Loader does that before starting
+the program). It does what tools/build_all.sh and tools/build_mod.sh do for one game (the image,
+the entry-point lists the repository keeps in entries/, the function finder, the lifter, the
+sound drivers), then compiles the translated code with the TinyCC the release carries
+(builder/tcc), or $CC. Nothing it makes leaves the machine: the module, the image and the
+generated C stay in the output folder.
+
+The mod's builds (ds1o, ds2o) take the files the mod's Loader prepares in its dos folder
+(DSUNLOG.EXE or DSUNLOG2.EXE, the helper, and its sources: the helper's routines are read from
+them with nasm, which the release carries too) and the mod's dsloader beside that folder.
+"""
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import zlib
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the repository, or the release's builder folder
+TOOLS = os.path.join(ROOT, 'tools')
+FORMAT = 1           # built-from.txt's format: runtime/main.c's DS_BUILD_FORMAT
+
+GAMES = {            # tag: (the file it is made from, the game's command tail, the plain game's tag)
+    'ds1': ('DSUN.EXE', '', None),
+    'ds2': ('DSUN.EXE', '-W0 -L', None),
+    'ct': ('CHARTRAN.EXE', '', None),
+    'ds1o': ('DSUNLOG.EXE', '', 'ds1'),
+    'ds2o': ('DSUNLOG2.EXE', '-W0 -L', 'ds2'),
+}
+HELPERS = {'ds1o': 'DSCLOG.EXE', 'ds2o': 'DSCLOG2.EXE'}
+SIZES = {'ds1': 611408, 'ds2': 634416, 'ct': 24761}
+
+
+class BuildError(Exception):
+    pass
+
+
+LOG = None
+
+
+def say(text):
+    try:
+        print(text, flush=True)
+    except (OSError, ValueError):            # (no console to write to: the log has it all)
+        sys.stdout = open(os.devnull, 'w')
+    if LOG:
+        LOG.write(text + '\n'); LOG.flush()
+
+
+def find(folder, name):
+    """folder/name in whatever case the folder has it."""
+    if not folder or not os.path.isdir(folder):
+        return None
+    for f in os.listdir(folder):
+        if f.lower() == name.lower():
+            return os.path.join(folder, f)
+    return None
+
+
+def run(args, step=None):
+    """One of the tools, with this Python; its output goes to the log (the last lines shown)."""
+    # (run through runpy with tools/ put on the path by hand: the release's embeddable Python
+    # does not put a script's own folder on it, and the tools import each other)
+    cmd = [sys.executable, '-c', 'import runpy, sys; sys.path.insert(0, sys.argv[1]); sys.argv = sys.argv[2:]; '
+           'runpy.run_path(sys.argv[0], run_name="__main__")', TOOLS, os.path.join(TOOLS, args[0])] + list(args[1:])
+    env = dict(os.environ)
+    nasm_dir = os.path.join(ROOT, 'nasm')
+    if os.path.isdir(nasm_dir):
+        env['PATH'] = nasm_dir + os.pathsep + env.get('PATH', '')
+    p = subprocess.run(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    out = p.stdout.strip()
+    if LOG and out:
+        LOG.write(out + '\n'); LOG.flush()
+    if p.returncode != 0:
+        tail = '\n'.join(out.splitlines()[-15:])
+        raise BuildError(f'{args[0]} stopped (code {p.returncode}):\n{tail}')
+    last = out.splitlines()[-1] if out else ''
+    if step and last:
+        say('      ' + last[:150])
+    return out
+
+
+def stamp_of(path):
+    """'<size> <crc-32>': what runtime/main.c compares (crc32_file)."""
+    data = open(path, 'rb').read()
+    return f'{len(data)} {zlib.crc32(data) & 0xFFFFFFFF:08x}'
+
+
+# ---- the entry-point lists (tools/entries.sh seed) ------------------------------------------------
+def entries_name(tag, mod_dos):
+    if tag in HELPERS:
+        helper = find(mod_dos, HELPERS[tag])
+        return f'{tag}-{hashlib.md5(open(helper, "rb").read()).hexdigest()[:8]}'
+    return tag
+
+
+def seed(out, name):
+    e = os.path.join(ROOT, 'entries', name)
+    if not os.path.isdir(e):
+        say(f'      no saved entry points for {name}: this release of Dark Sun Recompiled predates that '
+            f'release of the Obsidian Edition, and the game may stop where it reaches a routine the '
+            f'build missed (a newer Dark Sun Recompiled knows it)')
+        return False
+    for f in ('misses.txt', 'inside.txt'):
+        src = os.path.join(e, f)
+        if not os.path.exists(src):
+            continue
+        dst = os.path.join(out, f)
+        lines = open(src).read().split('\n') + (open(dst).read().split('\n') if os.path.exists(dst) else [])
+        seen, keep = set(), []
+        for line in lines:
+            w = line.split()
+            if w and w[0] not in seen:
+                seen.add(w[0]); keep.append(line)
+        open(dst, 'w').write(''.join(x + '\n' for x in keep))
+    return True
+
+
+# ---- the mod's builds: what tools/build_mod.sh does between the image and the finder -------------
+def plain_lists(out, tag, plain, game):
+    """The plain game's build beside this one, for its lists and its layout: the player's own build
+    of it when there is one, else its image alone (seeded with its lists), made here."""
+    d = os.path.join(os.path.dirname(out), plain)
+    if os.path.exists(os.path.join(d, 'layout.json')):
+        return d
+    d = os.path.join(os.path.dirname(out), f'.{plain}-for-{tag}')
+    shutil.rmtree(d, ignore_errors=True)
+    exe = find(game, 'DSUN.EXE')
+    run(['build_image.py', exe, '--out', d] + (['--args', GAMES[plain][1]] if GAMES[plain][1] else []))
+    seed(d, plain)
+    return d
+
+
+def mod_lists(out, plain_dir):
+    """build_mod.sh's two steps: the plain game's routines below the video memory merged in, and its
+    overlays' entries moved to where the mod's build has each module."""
+    m, i = os.path.join(out, 'misses.txt'), os.path.join(out, 'inside.txt')
+    keep = set(x for x in open(m).read().split() if int(x, 16) < 0xA0000) if os.path.exists(m) else set()
+    pm = os.path.join(plain_dir, 'misses.txt')
+    if os.path.exists(pm):
+        keep |= set(x for x in open(pm).read().split() if int(x, 16) < 0xA0000)
+    open(m, 'w').write('\n'.join(sorted(keep, key=lambda x: int(x, 16))) + '\n')
+    if os.path.exists(i):
+        lines = [l for l in open(i).read().splitlines() if l.split() and int(l.split()[0], 16) < 0xA0000]
+        open(i, 'w').write(''.join(l + '\n' for l in lines))
+    if os.path.exists(pm) and os.path.exists(os.path.join(plain_dir, 'layout.json')):
+        mods = {x['index']: x for x in json.load(open(os.path.join(plain_dir, 'layout.json')))['modules'] if x['seg'] is not None}
+        ours = {x['index']: x for x in json.load(open(os.path.join(out, 'layout.json')))['modules'] if x['seg'] is not None}
+        have = open(m).read().split()
+        add = []
+        for x in open(pm).read().split():
+            a = int(x, 16)
+            for k, mm in mods.items():
+                if mm['seg'] * 16 <= a < mm['seg'] * 16 + mm['size'] and k in ours:
+                    add.append(f"{a - mm['seg'] * 16 + ours[k]['seg'] * 16:05X}")
+        open(m, 'a').write(''.join(x + '\n' for x in add if x not in have))
+
+
+def helper_seeds(out, helper):
+    """The helper's routines the finder can't follow to, from its source (build_mod.sh)."""
+    sys.path.insert(0, TOOLS)
+    nasm_dir = os.path.join(ROOT, 'nasm')
+    if os.path.isdir(nasm_dir):
+        os.environ['PATH'] = nasm_dir + os.pathsep + os.environ.get('PATH', '')
+    import helper_symbols
+    asm = os.path.join(os.path.dirname(helper), os.path.basename(helper).lower().replace('.exe', '.asm'))
+    offs = helper_symbols.code_labels(asm, helper) if os.path.exists(asm) else None
+    if offs is None:
+        raise BuildError(f"the helper's routines were not read from {asm} (nasm is needed, and the "
+                         f"mod's sources beside its helper)")
+    load = json.load(open(os.path.join(out, 'layout.json')))['tsr']['load']
+    m = os.path.join(out, 'misses.txt')
+    have = set(open(m).read().split())
+    new = [f'{load * 16 + o:05X}' for o in offs]
+    open(m, 'a').write(''.join(x + '\n' for x in new if x not in have))
+    return len(offs)
+
+
+# ---- the compiler -----------------------------------------------------------------------------------
+def compiler(want=None):
+    """[command, kind]: the TinyCC the release carries, else $CC, else tcc or cc on the PATH."""
+    if want:
+        return [want], 'tcc' if 'tcc' in os.path.basename(want).lower() else 'cc'
+    for p in (os.path.join(ROOT, 'tcc', 'tcc.exe'), os.path.join(ROOT, 'tcc', 'tcc')):
+        if os.path.exists(p):
+            return [p], 'tcc'
+    if os.environ.get('CC'):
+        return os.environ['CC'].split(), 'tcc' if 'tcc' in os.environ['CC'] else 'cc'
+    for name in ('tcc', 'cc', 'gcc'):
+        p = shutil.which(name)
+        if p:
+            return [p], 'tcc' if name == 'tcc' else 'cc'
+    raise BuildError('no C compiler: the release carries TinyCC in builder/tcc (unzip it again, whole), '
+                     'or set CC')
+
+
+def compile_module(out, tag, cc=None):
+    gen = os.path.join(out, 'gen')
+    srcs = sorted(os.path.join(gen, f) for f in os.listdir(gen)
+                  if f.endswith('.c') and (f.startswith('recomp_') or f.startswith('drv_')))
+    srcs.append(os.path.join(ROOT, 'runtime', 'module_stubs.c'))
+    name = 'game.dll' if os.name == 'nt' else 'game.so'
+    target = os.path.join(out, name)
+    tmp = target + '.new'
+    cmd, kind = compiler(cc)
+    flags = ['-shared', '-w', f'-DDS_MODULE', f'-DDS_MODULE_GAME={tag}_game',
+             '-I' + os.path.join(ROOT, 'runtime'),
+             '-I' + os.path.join(ROOT, 'third_party', 'pcrecomp', 'runtime', 'recomp16'), '-I' + gen]
+    if kind == 'cc':
+        flags += ['-fPIC', '-O1', '-fno-strict-aliasing']
+    if os.name != 'nt' and kind == 'tcc':
+        flags += ['-fPIC']
+    p = subprocess.run(cmd + flags + ['-o', tmp] + srcs, cwd=out, stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, text=True, errors='replace')
+    if LOG and p.stdout.strip():
+        LOG.write(p.stdout); LOG.flush()
+    if p.returncode != 0 or not os.path.exists(tmp):
+        raise BuildError('the compiler stopped:\n' + '\n'.join(p.stdout.splitlines()[-15:]))
+    if os.path.exists(target):
+        os.remove(target)
+    os.replace(tmp, target)
+    return target, os.path.basename(cmd[0])
+
+
+# ---- one game -----------------------------------------------------------------------------------------
+def build(tag, game, out, mod_dos=None, cc=None):
+    if tag not in GAMES:
+        raise BuildError(f'no game {tag}: one of {", ".join(GAMES)}')
+    exe_name, args, plain = GAMES[tag]
+    out = os.path.abspath(out)
+    game = os.path.abspath(game) if game else game
+    mod_dos = os.path.abspath(mod_dos) if mod_dos else mod_dos
+    os.makedirs(out, exist_ok=True)
+    if os.path.basename(os.path.normpath(out)) != tag:
+        raise BuildError(f'the output folder must be named {tag} (the lifter names the build after it): {out}')
+    # (misses.txt and inside.txt stay: what the game reached in play that the last build missed goes
+    # into this one, as in a developer's rebuild; the mod's builds keep only their part below the
+    # video memory, which a new helper does not move, mod_lists)
+    for stale in ('gen', 'functions.json', 'built-from.txt'):
+        p = os.path.join(out, stale)
+        shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else (os.path.exists(p) and os.remove(p))
+    steps = 6 + (2 if plain else 0)
+    n = [0]
+
+    def step(text):
+        n[0] += 1
+        say(f'[{n[0]}/{steps}] {text}')
+
+    if plain:
+        if not mod_dos:
+            raise BuildError(f'{tag} is the Obsidian Edition\'s build: give the mod\'s dos folder (--mod-dos)')
+        src = find(mod_dos, exe_name)
+        helper = find(mod_dos, HELPERS[tag])
+        if not src or not helper:
+            raise BuildError(f'{mod_dos} has no {exe_name} and {HELPERS[tag]}: start the mod once with its '
+                             f'Loader, which prepares them')
+        mod_root = os.path.dirname(os.path.abspath(mod_dos))
+        if not os.path.exists(os.path.join(mod_root, 'dsloader', 'launch.py')):
+            raise BuildError(f'{mod_root} is not the mod\'s obsidian-edition folder (no dsloader beside {mod_dos})')
+        step('Reading the mod\'s game and its helper into memory')
+        run(['build_image.py', src, '--out', out, '--args', args, '--tsr', helper, '--mod', mod_root], True)
+        step('The plain game\'s entry points, moved to the mod\'s places')
+        mod_lists(out, plain_lists(out, tag, plain, game))
+        known = seed(out, entries_name(tag, mod_dos))
+        step('The helper\'s own routines, from its source')
+        say(f'      {helper_seeds(out, helper)} of the helper\'s routines seeded')
+    else:
+        src = find(game, exe_name)
+        if not src:
+            raise BuildError(f'{game} has no {exe_name}')
+        if tag in SIZES and os.path.getsize(src) != SIZES[tag]:
+            raise BuildError(f'{src} is {os.path.getsize(src)} bytes, not the GOG release\'s {SIZES[tag]}: '
+                             f'this builder knows only that one')
+        known = True
+        step('Reading the game\'s program into memory')
+        if tag == 'ct':
+            unpacked = os.path.join(out, 'CHARTRAN.EXE')
+            run(['unlzexe.py', src, unpacked])
+            run(['build_image.py', unpacked, '--out', out, '--original', src], True)
+            os.remove(unpacked)
+        else:
+            run(['build_image.py', src, '--out', out] + (['--args', args] if args else []), True)
+        known = seed(out, tag)
+    step('Finding the game\'s routines')
+    run(['find_funcs.py', out], True)
+    step('Translating them to C (the longest step)')
+    run(['lift.py', out], True)
+    step('Translating the sound drivers')
+    res = find(game, 'RESOURCE.GFF')
+    if not res:
+        raise BuildError(f'{game} has no RESOURCE.GFF')
+    run(['lift_drivers.py', res, out], True)
+    step('Compiling')
+    target, used = compile_module(out, tag, cc)
+    say(f'      {os.path.basename(target)}, {os.path.getsize(target) // 1024} KB ({used})')
+    step('Done')
+    with open(os.path.join(out, 'built-from.txt'), 'w') as f:
+        f.write(f'# Dark Sun Recompiled: what {os.path.basename(target)} here was made from, on this machine\n')
+        f.write(f'format={FORMAT}\ntag={tag}\nsource={stamp_of(src)}\n')
+        if plain:
+            f.write(f'patched={stamp_of(src)}\nhelper={stamp_of(helper)}\n')
+        f.write(f'entries={"known" if known else "missing"}\n')
+        f.write(f'built={time.strftime("%Y-%m-%d %H:%M:%S")}\n')
+    return target
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('tag', choices=sorted(GAMES))
+    ap.add_argument('--game', required=True, help="the game's folder (Wake of the Ravager's for ct and ds2o)")
+    ap.add_argument('--out', required=True, help='the build folder, named after the tag (build/<tag> beside the program)')
+    ap.add_argument('--mod-dos', help="the mod's dos folder, as its Loader prepares it (ds1o, ds2o)")
+    ap.add_argument('--cc', help='the C compiler (default: the release\'s TinyCC, $CC, tcc or cc)')
+    ap.add_argument('--no-pause', action='store_true', help='on a failure, do not wait for Enter')
+    a = ap.parse_args(argv)
+    global LOG
+    os.makedirs(a.out, exist_ok=True)
+    LOG = open(os.path.join(a.out, 'build.log'), 'w')
+    t0 = time.time()
+    say(f'Dark Sun Recompiled: building {a.tag} from {a.game}' + (f' and {a.mod_dos}' if a.mod_dos else ''))
+    say('Everything is made here, from your own copy of the game, and stays in ' + os.path.abspath(a.out))
+    try:
+        build(a.tag, a.game, a.out, a.mod_dos, a.cc)
+    except BuildError as e:
+        say(f'\nThe build stopped: {e}\n(The whole log is {os.path.join(os.path.abspath(a.out), "build.log")}.)')
+        if os.name == 'nt' and not a.no_pause and sys.stdin and sys.stdin.isatty():
+            input('Press Enter to close this window.')
+        return 1
+    say(f'Built in {time.time() - t0:.0f} seconds.')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

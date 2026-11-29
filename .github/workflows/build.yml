@@ -13,7 +13,7 @@ jobs:
       - name: Packages
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q cmake ninja-build libsdl2-dev python3-pil
+          sudo apt-get install -y -q cmake ninja-build libsdl2-dev python3-pil tcc
       - name: The games
         env: { URL: "${{ secrets.GAME_ARCHIVE_URL }}" }
         run: |
@@ -28,7 +28,35 @@ jobs:
         run: |
           [ -f build/cmake/dsun ] || exit 0
           python3 tests/run.py
+      - name: The program with no game in it, building Shattered Lands' module as a player's does
+        run: |
+          [ -f build/cmake/dsun ] || exit 0
+          cmake -S . -B build/cmake-modules -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME_BUILDS=none >/dev/null
+          cmake --build build/cmake-modules
+          ./build/cmake-modules/dsun --headless --build-only --game game/ds1
+          DSUN=$PWD/build/cmake-modules/dsun python3 tests/run.py menu create
       - name: Keep the logs of failed cases
         if: failure()
         uses: actions/upload-artifact@v4
         with: { name: test-logs, path: build/tests/*/log.txt }
+
+  # The public release: this project's code and the free tools it builds with, and none of the
+  # games (tools/package_release.sh refuses to pack anything made from one). No secret needed.
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - name: Packages
+        run: |
+          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get update -q
+          sudo apt-get install -y -q cmake ninja-build mingw-w64 zip unzip
+      - name: SDL2 for MinGW, and the builder's TinyCC, NASM and Python
+        run: |
+          sudo sh tools/setup_mingw_sdl.sh
+          sh tools/setup_builder_tools.sh
+      - name: The zip
+        run: sh tools/package_release.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: darksun-recompiled-windows-x64, path: build/package/release }

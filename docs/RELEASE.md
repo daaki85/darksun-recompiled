@@ -5,23 +5,30 @@ others can run and report on. Nothing here is automatic yet; the checklist is th
 
 ## What is shipped
 
-- `darksun-recompiled-windows-x64.zip` (tools/package_windows.sh): `dsun.exe`, `SDL2.dll`, the
-  memory images (`build/<game>/image.bin`, one per program built in), the licences of what is
-  linked in (SDL2, Nuked OPL3, stb_vorbis, Spleen), `README.md`, `PLAYING.md`, `run.bat`.
-- The source, tagged. Linux users build it (README.md, `tools/build_all.sh`).
+- `darksun-recompiled-windows-x64.zip` (`tools/package_release.sh`; the GitHub workflow builds it
+  on every push): `dsun.exe` with no game linked in, `SDL2.dll`, `builder/` (the player-side
+  builder, `tools/build_game.py` and the tools it runs, the entry-point lists in `entries/`, and
+  TinyCC, NASM and an embeddable Python, with their licences), the licences of what is linked in
+  (SDL2, Nuked OPL3, stb_vorbis, Spleen, mt32emu), `README.md`, `PLAYING.md`.
+- The source, tagged. Linux users build it (README.md, `tools/build_all.sh`, or the program alone
+  with `-DGAME_BUILDS=none`, which builds the games as on Windows).
 
-The images are made from the games' own DSUN.EXE and CHARTRAN.EXE, and carry their code
-rearranged: a release ships SSI's code, as a DOSBox save ships it. The licence under which this
-project's own files go out, and whether the images may be shipped at all or must be built by
-each player from a GOG copy, is the owner's decision and is not made here.
+Nothing made from a game is shipped (the owner's decision, 29 November 2026): the translated code
+and the memory images are SSI's program in another form, so each player's program builds them from
+their own GOG copy the first time it starts each game (docs/DESIGN.md, "Built on the player's
+machine"). `package_release.sh` refuses to pack an image, a module, generated C or a game file.
+`tools/package_windows.sh`, which builds the games in, is for private test builds only.
 
 ## Before tagging
 
 1. `python3 tests/run.py` passes alone (not beside a compile: the cases are timed).
-2. The mod's build is lifted from the mod release the zip is meant for (`tools/build_mod.sh`,
-   `tools/converge_mod.sh`, `tools/entries.sh save build/ds1o`, the lists committed).
-3. The Windows zip rebuilt after the last change (`tools/package_windows.sh`), and run once under
-   Wine (the window, the pointer at three sizes, a game started).
+2. The entry-point lists for every mod release the zip is meant for are in `entries/`
+   (`tools/build_mod.sh`, `tools/converge_mod.sh`, `tools/entries.sh save build/ds1o`, the lists
+   committed): the player's builder takes them from there, and a helper it has no lists for
+   builds with a warning and may miss routines.
+3. The release zip rebuilt after the last change (`tools/package_release.sh`, or the workflow's
+   artifact), unzipped into an empty folder and run once under Wine or Windows: each game built
+   from a GOG folder on its first start (the window, the pointer at three sizes, a game started).
 4. docs/STATUS.md says what was played through on this build, and what was not.
 5. CHANGELOG.md has the release's section.
 

@@ -115,7 +115,7 @@ static uint8_t planar_read(uint16_t a)
 }
 
 /* DS_WATCH=<linear hex>: report writes to one address, with who made them */
-static uint32_t g_watch = 0xFFFFFFFFu;
+uint32_t g_watch = 0xFFFFFFFFu;               /* (a game module reads it too: dsmodule.h) */
 void mem_watch_init(void)
 {
     const char *e = getenv("DS_WATCH");

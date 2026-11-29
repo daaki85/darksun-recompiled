@@ -4,6 +4,17 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased (October to November 2026)
 
+**Built on the player's machine** (29 November)
+- A release carries none of the games: `dsun.exe` is built with no game in it, and the first time
+  it starts a game it builds that game's code from the player's own copy, with the builder the zip
+  carries (`builder/`: `tools/build_game.py`, TinyCC, NASM and an embeddable Python), into
+  `build/<tag>/game.dll` beside itself, and loads it (`runtime/dsmodule.h`, `runtime/modules.c`).
+  A game takes 2 to 25 seconds; its translated code and image are byte for byte a developer's.
+- The mod's builds are made again by themselves after a new release of its helper (`built-from.txt`
+  records what each was made from); `--build-only` and `--rebuild`.
+- `tools/package_release.sh` (with `tools/setup_builder_tools.sh`) makes the public zip and
+  refuses to pack anything made from a game; the workflow builds it on every push.
+
 **The program**
 - Shattered Lands, Wake of the Ravager and the character transfer utility run as one native
   program on Linux and Windows: the games' code lifted to C (pcrecomp's lifter, with this

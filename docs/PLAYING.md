@@ -16,7 +16,7 @@ saves work in both (see [Saving and loading](#saving-and-loading)).
 
 1. Install *Dark Sun: Shattered Lands* and/or *Wake of the Ravager* from
    GOG, as you would to play them in DOSBox.
-2. Unzip `darksun-recompiled-windows-x64.zip` anywhere.
+2. Unzip `darksun-recompiled-windows-x64.zip` anywhere you can write to.
 3. Double-click `dsun.exe`. It opens a window with a button for each thing
    it can start: **Shattered Lands** and **Wake of the Ravager** with the
    Obsidian Edition (the buttons marked OBSIDIAN EDITION, at the top), the
@@ -24,6 +24,10 @@ saves work in both (see [Saving and loading](#saving-and-loading)).
    games are installed. Click one, or press its number and Return. A game
    it hasn't found says *Not found yet*: click it and show the program the
    game's GOG folder (the one with DSUN.EXE), once.
+4. The first time it starts each game it says it will build it from your
+   copy: click **Build it**. A window shows the steps; it takes from a few
+   seconds to a minute or two, once, and the game starts when it is done.
+   See [The first start: building the game](#the-first-start-building-the-game).
 
 **With the Obsidian Edition mod:**
 
@@ -38,7 +42,8 @@ saves work in both (see [Saving and loading](#saving-and-loading)).
    with the middle button, the dice log. The game window's title then ends
    in *(Obsidian Edition)*. *Start Obsidian Edition.bat* still works too:
    its Play buttons use this program when it is in or beside the mod's
-   folder.
+   folder. The first start of each game with the mod, and the first after
+   each update of the mod, builds the mod's game first: click **Build it**.
 
 Windows may warn that the program is unsigned ("Windows protected your
 PC"): click **More info**, then **Run anyway**.
@@ -49,6 +54,7 @@ PC"): click **More info**, then **Run anyway**.
 - [What you need](#what-you-need)
 - [Installing on Windows](#installing-on-windows)
 - [Installing on Linux](#installing-on-linux)
+- [The first start: building the game](#the-first-start-building-the-game)
 - [Starting a game](#starting-a-game)
 - [Wake of the Ravager's CD](#wake-of-the-ravagers-cd)
 - [While you play](#while-you-play)
@@ -71,19 +77,25 @@ small world around the game (DOS, the BIOS, the VGA, the timer, the mouse,
 the sound card), not the game itself. The game plays its own rules, with its
 own dice; nothing of the game has been rewritten.
 
-One program, `dsun`, holds both games. It reads your own copy of the game's
-data files, from your GOG installation.
+One program, `dsun`, runs both games. It carries none of either: the
+first time it starts a game it translates that game from your own copy
+(your GOG installation's `DSUN.EXE`) on your computer, and keeps the
+result beside itself (see
+[The first start](#the-first-start-building-the-game)). It reads the
+game's data files from your GOG installation as it plays.
 
 ## What you need
 
 - **The games from GOG**: *Dark Sun: Shattered Lands* and/or *Dark Sun:
   Wake of the Ravager*, installed, or their installers unpacked. The program
-  contains none of the games' data. Each game is recognised by the size of
+  contains none of the games' code or data. Each game is recognised by the size of
   its `DSUN.EXE` (611,408 bytes for Shattered Lands, 634,416 for Wake of the
   Ravager, GOG's versions).
 - **Windows 10 or 11, 64-bit**, or a Linux with SDL2. There is no macOS
   build.
 - A mouse. The games are played with the mouse and a few keys.
+- About 150 MB free beside the program for the games it builds (some 40 MB
+  for each game, more for the mod's).
 
 For *Wake of the Ravager* the program unpacks the CD's files from GOG's
 `game.gog` by itself the first time, see
@@ -94,11 +106,12 @@ For *Wake of the Ravager* the program unpacks the CD's files from GOG's
 1. Download `darksun-recompiled-windows-x64.zip` and unzip it anywhere, for
    example `C:\Games\DarkSunRecompiled`. It holds:
    - `dsun.exe`, the program, and `SDL2.dll`, which it needs beside it;
-   - `build\ds1\image.bin` and `build\ds2\image.bin`, the games' memory
-     images, one per game, `build\ds1o\image.bin` and `build\ds2o\image.bin`,
-     the Obsidian Edition's two games, and `build\ct\image.bin`, the character transfer utility's;
-   - `run.bat`, a starter that takes your game folder as its argument;
+   - `builder`, the builder that makes each game from your copy of it the
+     first time (see [The first start](#the-first-start-building-the-game));
    - this guide and the licences of the libraries used.
+
+   Unzip it somewhere you can write to (not `C:\Program Files`): the games
+   it builds go into a `build` folder beside `dsun.exe`.
 2. Double-click `dsun.exe`. It looks for the games where GOG installs them
    (`C:\GOG Games\...`, `...\GOG Galaxy\Games\...`, on drives C to H) and
    starts the one it finds; with more than one thing to start it asks
@@ -108,9 +121,11 @@ For *Wake of the Ravager* the program unpacks the CD's files from GOG's
    the program, so the next start needs no asking.
 
    Other ways, when you want them:
-   - Drag the game folder onto `run.bat`.
    - Open a command prompt in the unzipped folder and run
      `dsun.exe --game "C:\GOG Games\Dark Sun Shattered Lands"`.
+   - Open a command prompt in the unzipped folder and run
+     `dsun.exe --game "C:\GOG Games\Dark Sun Shattered Lands" --build-only`
+     to build a game without starting it.
    - Make a shortcut to `dsun.exe` and add
      ` --game "C:\GOG Games\Dark Sun Shattered Lands"` to its target, after
      the closing quote of the program's path.
@@ -121,17 +136,46 @@ For *Wake of the Ravager* the program unpacks the CD's files from GOG's
 
 ## Installing on Linux
 
-There is no prebuilt Linux program: the program is built from your own copy
-of the game, which takes about an hour the first time. The steps are in the
-[README](../README.md#building); in short: clone the repository, unpack the
-GOG installer with `innoextract` into `game/ds1`, run the four tools that
-make the memory image and the translated code, and build with CMake. You
-need Python 3, GCC, CMake, Ninja, SDL2's development package, and
-`innoextract`. The result is `build/cmake/dsun`, started as on Windows:
+There is no Linux zip yet. Either build the whole program from your own copy
+of the game as the [README](../README.md#building) says (clone the
+repository, unpack the GOG installer with `innoextract` into `game/ds1`,
+`tools/build_all.sh`), or build the program with no game in it and let it
+build each game the first time, as on Windows:
 
 ```sh
+git clone --recursive https://github.com/daaki85/darksun-recompiled
+cd darksun-recompiled && tools/apply_patches.sh
+cmake -S . -B build/cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME_BUILDS=none
+cmake --build build/cmake
 ./build/cmake/dsun --game ~/GOG\ Games/Dark\ Sun\ Shattered\ Lands
 ```
+
+You need Python 3, a C compiler (TinyCC, `tcc`, when it is installed, else
+`cc`), CMake, Ninja, SDL2's development package and, for the mod, `nasm`.
+The games it builds go into `build/cmake/build/<game>`.
+
+## The first start: building the game
+
+The program you download is this project's own code and nothing of the
+games. Each game's code is made on your computer, from your own copy, the
+first time you start that game:
+
+1. A box says the game will be built from your copy. Click **Build it**
+   (**Cancel** stops, and nothing is made).
+2. A window shows the builder's steps: it reads the game's `DSUN.EXE`,
+   finds its routines, translates them to C, translates the sound drivers,
+   and compiles the result with the small C compiler the zip carries
+   (TinyCC). Each game takes from a few seconds to a minute or two.
+3. The game starts. Next time it starts at once.
+
+What it makes goes into `build\<game>` beside `dsun.exe` (`ds1`, `ds2`, `ct`
+for the party transfer, and `ds1o` and `ds2o` for the Obsidian Edition):
+the memory image, the translated code, and `game.dll`, the game's code
+compiled. Nothing is downloaded and nothing is sent anywhere. The mod's two
+games are built again by themselves when the mod is updated to a new
+release of its helper. To build a game again by hand, delete its folder, or
+start `dsun.exe --rebuild` once. Each folder's `build.log` says what its
+build did.
 
 ## Starting a game
 
@@ -146,9 +190,9 @@ shows its picker (or takes the environment variable `DS_GAME=ds1` or
 zenity's or kdialog's, when one is installed) when its button is clicked,
 and the folder you choose is remembered.
 
-Each game needs its memory image, `build/ds1/image.bin` or
-`build/ds2/image.bin`, found the same way (beside the program or the
-current folder) or named with `--build <folder>`. The Windows zip has both.
+Each game needs what the builder made for it, `build/ds1` or `build/ds2`
+(its memory image and its compiled code), found the same way (beside the
+program or the current folder); the program builds it when it is missing.
 
 The program writes a log of what it does to its standard error. To keep
 it, start it from a command prompt and redirect:
@@ -269,13 +313,15 @@ mod for *Shattered Lands* and *Wake of the Ravager*, run through its Loader. It 
 program and adds a resident helper that answers the patched code; the
 Loader reads the helper's records to show a dice log and a combat log.
 
-The mod's game is built into this program as well (the patched game and
-the helper, translated together, beside the plain game). What the program
-cannot carry is the mod's data files: the Loader makes them from your own
-copy of the game, into the mod's `dos` folder, the first time it starts the
-game. So, as in the quick start: install the mod, start it once through
-its own *Start Obsidian Edition.bat*, then unzip this program into the
-mod's folder (or next to it). Two ways to play from then on:
+The mod's game is built by this program as well (the patched game and
+the helper, translated together, beside the plain game), from the files the
+mod's Loader makes from your own copy of the game into the mod's `dos`
+folder the first time it starts the game. So, as in the quick start:
+install the mod, start it once through its own *Start Obsidian Edition.bat*,
+then unzip this program into the mod's folder (or next to it). The first
+start of the mod's game on this program builds it (a minute or two), and so
+does the first start after you update the mod to a release with a new
+helper. Two ways to play from then on:
 
 - **Through the Loader** (*Start Obsidian Edition.bat*, as before): it
   finds `dsun.exe` in or beside its folder and starts that instead of
@@ -296,7 +342,10 @@ to switch on. `dsun.exe --mod "C:\path\to\obsidian-edition"` still starts
 it that way, for tests (`DS_RULES=<hex>` sets the rules); so does the
 picker with `DS_NO_LOADER=1`.
 
-Two things to know. The mod's game in this program was built with the
+Three things to know. Each release of this program knows the mod's
+releases up to its own: with a newer mod it still builds the mod's game,
+says so, and the game may stop where it reaches a routine that release's
+build did not find; a newer Dark Sun Recompiled fixes that. The mod's game in this program is built with the
 mod's patches as its settings have them by default; the content choices in
 the Loader's settings (Kalzith, the items) are in the data files and are
 honoured, but a patch switched off in the settings stays on here. A Loader
@@ -308,7 +357,7 @@ combat log in the game (L on the map).
 **Wake of the Ravager with the mod** is newer: the mod's patched sequel
 (`DSUNLOG2.EXE`) and its own helper (`DSCLOG2.EXE`) are built in the same
 way (`build\ds2o`). The Loader starts it on this program when the program
-has that build, and DOSBox otherwise; the Loader prepares the sequel's copies
+has that build or can make it (its `builder` folder), and DOSBox otherwise; the Loader prepares the sequel's copies
 (its widened character sheets included) before each start, as for DOSBox.
 It is seen headless from the title to Tyr; the mod's sequel needs its CD
 image as the plain sequel does (drive F:, from GOG's `game.gog`).
@@ -321,9 +370,16 @@ image as the plain sequel does (drive F:, from GOG's `game.gog`).
   `--game`, or write it into `dsun.ini`. A `DSUN.EXE` of another size
   (another release, or a patched one) is not recognised, and the log
   names the size it saw.
-- **"cannot find build/ds1 (the folder with image.bin ...)"**: the memory
-  image is missing. On Windows, keep the `build` folder from the zip beside
-  `dsun.exe`, or give it with `--build`.
+- **"... could not be built"**: the builder stopped. Its window says why,
+  and so does `build.log` in the game's folder under `build` beside
+  `dsun.exe`. A game folder the program can't read, a `build` folder it
+  can't write (unzip the program somewhere other than `Program Files`), or
+  a `builder` folder left out of the unzip are the usual causes. For the
+  mod's game: start the mod once through its Loader first, so its `dos`
+  folder is prepared. Report the `build.log` if it is none of those.
+- **"... is not built yet, and the builder ... is not beside this program"**:
+  the `builder` folder was not unzipped with `dsun.exe`. Unzip the release
+  again, whole.
 - **The CD's files are missing** (Wake of the Ravager): the game folder
   has no `cd` folder and no `game.gog` to make it from, or the folder could
   not be written. See [Wake of the Ravager's CD](#wake-of-the-ravagers-cd).
@@ -333,8 +389,8 @@ image as the plain sequel does (drive F:, from GOG's `game.gog`).
   [Starting a game](#starting-a-game)). Do what you did again and keep
   that file. Lines saying `no function at ...` mean the game
   reached code that has not been translated yet; the addresses are also
-  written to `misses.txt` in the build folder, and the next build of the
-  program includes them. Report the log, what you were doing, and which
+  written to `misses.txt` in the game's build folder, and building the game
+  again (`dsun.exe --rebuild`) includes them. Report the log, what you were doing, and which
   game, in the project's issue tracker.
 - **No sound**: the program uses the system's default sound device through
   SDL. On Linux, `SDL_AUDIODRIVER=pulseaudio` (or `alsa`) can pick a driver
