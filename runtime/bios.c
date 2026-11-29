@@ -11,6 +11,7 @@
  */
 #include "runtime.h"
 #include "xms.h"
+#include "ivt.h"
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,7 +28,7 @@ static uint32_t ivt_get(CPU *cpu, int vec)
 static int ivt_is_default(CPU *cpu, int vec)
 {
     uint32_t v = ivt_get(cpu, vec);
-    return (v >> 16) == BIOS_SEG && (v & 0xFFFF) == BIOS_VEC_OFF + (unsigned)vec;
+    return (v >> 16) == IVT_STUB_SEG(vec) && (v & 0xFFFF) == IVT_STUB_OFF(vec);
 }
 
 static int g_in_irq;
@@ -326,8 +327,8 @@ void port_out16(CPU *cpu, uint16_t port, uint16_t val)
 void bios_init(CPU *cpu)
 {
     for (int v = 0; v < 256; v++) {
-        mem_write16(cpu, 0, (uint16_t)(v * 4), (uint16_t)(BIOS_VEC_OFF + v));
-        mem_write16(cpu, 0, (uint16_t)(v * 4 + 2), BIOS_SEG);
+        mem_write16(cpu, 0, (uint16_t)(v * 4), (uint16_t)IVT_STUB_OFF(v));
+        mem_write16(cpu, 0, (uint16_t)(v * 4 + 2), (uint16_t)IVT_STUB_SEG(v));
         cpu->mem[BIOS_LIN(BIOS_VEC_OFF) + v] = 0xCF;     /* iret, for anyone who looks */
     }
     /* Marks the mod's Loader can find this memory by: DOSBox's BIOS date at
