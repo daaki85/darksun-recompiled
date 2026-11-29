@@ -63,6 +63,10 @@ What changed, newest first. The dates are the commits'.
 - Lifted against the mod's helpers of 28 November, after its #338 and DSCLOG2's FAR_NEAR fix
   (`entries/ds1o-f5ac075c`, `entries/ds2o-d4476dff`); a Shattered Lands fight and inventory
   played with the Loader attached, which `converge_mod.sh` does not reach.
+- Lifted against the mod's sequel helper with Shattered Lands' brief message box (its pull
+  request 372: `entries/ds2o-549de858`, converged in three rounds); played: a notice's wait 0.04 s,
+  on screen 0.05 to 0.06 s (F5's GAME SAVED), the options' MESSAGE DELAY slider adding its time
+  (50: 3.05 s), Space and a click closing it at once.
 - A text error screen that waits for a key; `dsun.log` beside the program; a crash handler that
   writes the call chain and the addresses for the next build.
 
