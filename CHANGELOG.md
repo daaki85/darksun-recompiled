@@ -136,6 +136,12 @@ in darksun-obsidian-edition)
 - Many colours were one shade below DOSBox's (64 for its 65, 165 for its 166): the DAC's 6-bit
   values went to 8 bits as `v * 255 / 63`. Now `v << 2 | v >> 4`, DOSBox's own conversion, and a
   picture of the same scene matches DOSBox's pixel for pixel but for what moves (#30).
+- Shattered Lands with the mod quit with "Stack overflow!" at the cahulaks' tangle in a fight: the
+  helper's REC_FRAME pops its caller's return address and comes back by `jmp dx`, which was lifted as
+  a dispatch to an address no function starts at, CS:IP left as the last callee had them, so the
+  caller took it for a return elsewhere. A helper's jump through a register now sets CS:IP to its
+  target first, as a `ret` would leave them (`tools/lift.py`; the lists of the helper it was found
+  on: `entries/ds1o-c195dd63`) (#31).
 - Windows: files opened in binary mode, a temp file where tmpfile() fails, the mouse not scaled
   twice.
 

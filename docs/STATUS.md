@@ -501,6 +501,16 @@ slave pens' grate, with the Loader attached:
   the game flashes for about 7 ms where DOSBox takes 27 to 40: the Loader
   now notes each one as it is flashed (the mod's pull request 390).
 
+**The cahulaks' tangle** (29 November, #31). In a fight the program quit
+with "Stack overflow!" at the cahulaks' tangle. The helper's REC_FRAME
+pops its caller's return address and comes back by `jmp dx`; lifted, the
+jump dispatched to an address no function starts at and left CS:IP as the
+last callee had them, so the caller took it for a return elsewhere. A
+helper's jump through a register now sets CS:IP to its target before the
+dispatch, as a `ret` would leave them (`tools/lift.py`), and the caller's
+check finds its own way back. The lists of the helper it was found on are
+saved (`entries/ds1o-c195dd63`).
+
 ## Wake of the Ravager with the Obsidian Edition mod
 
 `tools/build_mod.sh <mod> ravager` builds the mod's sequel, `DSUNLOG2.EXE`
