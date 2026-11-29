@@ -116,14 +116,12 @@ jobs:
         if: steps.games.outputs.have
         uses: actions/checkout@v4
         with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false }
-      - name: innoextract
+      - name: The games (innoextract 1.9, its own Windows build, as Linux's)
         if: steps.games.outputs.have
-        uses: msys2/setup-msys2@v2
-        with: { msystem: MINGW64, update: false, install: mingw-w64-x86_64-innoextract, path-type: inherit }
-      - name: The games
-        if: steps.games.outputs.have
-        shell: "msys2 {0}"
-        run: sh tools/ci_games.sh install game && rm -rf install
+        run: |
+          curl -sSL -o ie.zip https://github.com/dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip
+          7z x -y -oie ie.zip >/dev/null
+          PATH="$PWD/ie:$PATH" sh tools/ci_games.sh install game && rm -rf install ie ie.zip
       - name: Build and play Shattered Lands with GCC, then with TinyCC
         if: steps.games.outputs.have
         run: |
