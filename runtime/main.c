@@ -272,6 +272,24 @@ static const char *builder_root(void)
     return NULL;
 }
 
+/* A message box's text: Windows' boxes wrap their lines, SDL's own (Linux) don't, so there each
+ * line is broken at a space before 72 characters. */
+static const char *box_text(const char *text)
+{
+#ifdef _WIN32
+    return text;
+#else
+    static char buf[2048];
+    snprintf(buf, sizeof buf, "%s", text);
+    for (char *line = buf, *space = NULL, *p = buf; *p; p++) {
+        if (*p == '\n') { line = p + 1; space = NULL; continue; }
+        if (*p == ' ') space = p;
+        if (p - line >= 72 && space) { *space = '\n'; line = space + 1; space = NULL; }
+    }
+    return buf;
+#endif
+}
+
 static void say(int headless, const char *text);
 static int ask(int headless, const char *text)               /* OK (1) or Cancel (0); headless: OK */
 {
@@ -281,7 +299,7 @@ static int ask(int headless, const char *text)               /* OK (1) or Cancel
     const SDL_MessageBoxButtonData buttons[] = {
         { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Build it" },
         { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Cancel" } };
-    SDL_MessageBoxData box = { SDL_MESSAGEBOX_INFORMATION, NULL, "Dark Sun Recompiled", text, 2, buttons, NULL };
+    SDL_MessageBoxData box = { SDL_MESSAGEBOX_INFORMATION, NULL, "Dark Sun Recompiled", box_text(text), 2, buttons, NULL };
     int id = 0;
     return SDL_ShowMessageBox(&box, &id) == 0 && id == 1;
 }
@@ -528,7 +546,7 @@ static const char *pick_folder(void)                   /* zenity or kdialog, whe
 static void say(int headless, const char *text)
 {
     fputs(text, stderr); fputc('\n', stderr);
-    if (!headless) { SDL_Init(SDL_INIT_VIDEO); SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Dark Sun Recompiled", text, NULL); }
+    if (!headless) { SDL_Init(SDL_INIT_VIDEO); SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Dark Sun Recompiled", box_text(text), NULL); }
 }
 
 static const char *locate(const GameDesc *g)           /* the game's folder, by the search order above */
