@@ -16,8 +16,11 @@ s=$(date +%s)
 if "$DSUN" --headless --build-only --rebuild --game "$G" > "$T/build.txt" 2>&1; then :; else
   cat "$T/build.txt"; exit 1; fi
 b=$(( $(date +%s) - s ))
+rm -f dsun.log
 DS_TRACE_MOUSE=1 "$DSUN" --headless --seconds 28 --game "$G" > "$T/run.txt" 2>&1 || true
+[ -f dsun.log ] && cat dsun.log >> "$T/run.txt" && rm -f dsun.log   # (Windows: the program's log goes to dsun.log)
 p=$(grep "tick polls" "$T/run.txt" | sed -n '18,24p' | awk '{s+=$2; n++} END {printf "%d", n ? s/n : 0}')
+[ "$p" -gt 0 ] || tail -20 "$T/run.txt"
 rm -rf "$T"
 line="$L: built in $b s, $p polls/s on the title screen"
 echo "$line"

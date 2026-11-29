@@ -1,0 +1,20 @@
+#!/bin/sh
+# ci_mod.sh OUT_DIR: the Obsidian Edition mod (its public repository) in OUT_DIR, at its newest
+# commit whose two helpers (dos/DSCLOG.EXE, dos/DSCLOG2.EXE) both have entry lists saved in
+# entries/ (ds1o-<md5>, ds2o-<md5>: tools/entries.sh save). The suite's mod cases are checked
+# against the helpers this repository has converged for; a newer helper is played on carried lists
+# (entries_carry.py), which the suite does not judge. Prints the commit it chose.
+set -e
+cd "$(dirname "$0")/.."
+OUT=${1:?usage: ci_mod.sh OUT_DIR}
+[ -d "$OUT/.git" ] || git clone -q --filter=blob:none -b obsidian-edition https://github.com/daaki85/darksun-obsidian-edition "$OUT" \
+  || git clone -q --filter=blob:none https://github.com/daaki85/darksun-obsidian-edition "$OUT"
+md5() { git -C "$OUT" show "$1:obsidian-edition/dos/$2" 2>/dev/null | md5sum | cut -c1-8; }
+for c in $(git -C "$OUT" log --format=%h -300 -- obsidian-edition/dos/DSCLOG.EXE obsidian-edition/dos/DSCLOG2.EXE); do
+  if [ -d "entries/ds1o-$(md5 "$c" DSCLOG.EXE)" ] && [ -d "entries/ds2o-$(md5 "$c" DSCLOG2.EXE)" ]; then
+    git -C "$OUT" checkout -q --detach "$c"
+    echo "the mod at $c ($(git -C "$OUT" log -1 --format='%cs %s' "$c" | cut -c1-80)): both helpers' lists saved"
+    exit 0
+  fi
+done
+echo "no mod commit in the last 300 helper changes has both helpers' lists saved in entries/"; exit 1

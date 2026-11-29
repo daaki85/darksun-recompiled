@@ -28,23 +28,26 @@ jobs:
       - name: The games
         if: steps.games.outputs.have
         run: sh tools/ci_games.sh install game && rm -rf install
+      - name: The mod (public), at its newest helpers with saved lists, for the suite's cases with it
+        if: steps.games.outputs.have
+        run: sh tools/ci_mod.sh mod
       - name: Build
         run: |
           [ -f game/ds1/DSUN.EXE ] || exit 0
-          sh tools/build_all.sh
+          sh tools/build_all.sh "$PWD/mod/obsidian-edition"
       - name: The mod's entry lists carry to its next helper (each saved release has its carry.txt)
         run: python3 tools/entries_carry.py check
       - name: Regression suite
         run: |
           [ -f build/cmake/dsun ] || exit 0
-          python3 tests/run.py
+          DS_MOD=$PWD/mod/obsidian-edition python3 tests/run.py
       - name: The program with no game in it, building Shattered Lands' module as a player's does
         run: |
           [ -f build/cmake/dsun ] || exit 0
           cmake -S . -B build/cmake-modules -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME_BUILDS=none >/dev/null
           cmake --build build/cmake-modules
           ./build/cmake-modules/dsun --headless --build-only --game game/ds1
-          DSUN=$PWD/build/cmake-modules/dsun python3 tests/run.py menu create
+          DSUN=$PWD/build/cmake-modules/dsun DS_MOD=$PWD/mod/obsidian-edition python3 tests/run.py menu create
       - name: How fast the game runs on Linux (as the windows job measures it)
         run: |
           [ -f build/cmake/dsun ] || exit 0
