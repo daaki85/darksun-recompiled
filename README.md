@@ -59,8 +59,11 @@ entry-point lists the repository keeps in `entries/` (`tools/entries.sh`: the
 addresses the finder cannot see statically, found by runs and saved after a
 convergence; the mod's lists are kept per helper release, by its md5). The
 GitHub workflow (`.github/workflows/build.yml`) does the same and runs the
-regression suite, given the game folders at a private URL in the secret
-`GAME_ARCHIVE_URL`.
+regression suite, and measures how fast the game runs on Linux and on Windows
+(`tools/bench_title.sh`, in the run's summary). It gets the games from the owner's
+private repository of GOG installers, read with the secret `INSTALL_FILES_TOKEN` (a
+fine-grained token that can only read that repository's contents) and unpacked by
+`tools/ci_games.sh`; nothing made from them goes into an artifact.
 
 **Wake of the Ravager** goes through the same steps with `game/ds2` and
 `build/ds2` (its starting saves too: `cp -n game/ds2/__support/save/* game/ds2/`), plus its command line and its CD: GOG starts it as `DSUN -W0 -L`,
