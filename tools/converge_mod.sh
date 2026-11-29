@@ -11,7 +11,7 @@
 # miss only: one to three addresses in eight minutes; 2.17.1's helper needed 170.)
 #
 # RAVAGER=1 (or "ravager" after MOD): Wake of the Ravager's mod build (build/ds2o) instead, with its
-# own scripts (START GAME to Tyr's opening talk, CREATE CHARACTERS), each on a copy of game/ds2 whose
+# own scripts (START GAME to Tyr's opening talk, CREATE CHARACTERS, LOAD SAVED GAME's page buttons), each on a copy of game/ds2 whose
 # roster and saves the mod's Loader has widened (its sheets 48h bytes: dsloader.ravager.widen_files),
 # the big files (the CD image, its files, the music, the films) linked, not copied. Its helper's
 # segment and tail run past C0000h.
@@ -21,11 +21,14 @@ MOD=$(cd "$MOD" && pwd)
 S=$R/build/converge; [ -n "$RAVAGER" ] && S=$R/build/converge2
 mkdir -p $S; cd $R
 G=ds1; B=ds1o; RUNS="recall arena done spread pens"
-[ -n "$RAVAGER" ] && { G=ds2; B=ds2o; RUNS="start create"; }
+[ -n "$RAVAGER" ] && { G=ds2; B=ds2o; RUNS="start create load"; }
 # (the helper's code that stays: its segment and its tail, whose routines run with CS the tail's
 # segment, past C0000h; the layout has where it ends)
 HLO=0xB0000; HHI=$(python3 -c "import json; t=json.load(open('build/$B/layout.json'))['tsr']; print(hex(t.get('end') or 0xC0000))")
 START2="6:key=LSHIFT/500 12:move=150,75 13:click=150,75 80:click=160,150 84:click=160,150 88:click=160,150"   # (Tyr: the talk's boxes clicked on)
+# (LOAD SAVED GAME: the helper's page buttons (PAGE 2, QUICK, PAGE 1 clicked), PgDn and PgUp, then EXIT;
+# 2026-11-29 its page buttons crashed the program on a stack-popping return no run had reached)
+LOAD2="6:key=LSHIFT/500 12:move=150,105 13:click=150,105 24:click=253,106 27:click=253,166 30:click=253,86 33:key=PageDown 36:key=PageUp 39:key=PageDown 42:key=ESC"
 CREATE2="6:key=LSHIFT/500 12:move=150,90 13:click=150,90 24:rclick=65,55 27:move=130,57 29:click=130,57 38:click=270,182 44:click=72,46 50:click=123,62"
 RECALL="20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,90 41:click=160,90 50:rclick=65,55 53:move=130,57 55:click=130,57 64:click=113,192 66:click=155,96 70:click=172,192"
 ARENA="20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,76 41:click=160,76 90:click=160,40 100:click=160,160 115:click=160,170 130:click=170,150"
@@ -70,7 +73,7 @@ run() {  # NAME SECONDS SCRIPT, in the background
 for round in $(seq 1 40); do
   rm -f $S/*.log
   if [ -n "$RAVAGER" ]; then
-    prep start; prep create; run start 100 "$START2"; run create 70 "$CREATE2"
+    prep start; prep create; prep load; run start 100 "$START2"; run create 70 "$CREATE2"; run load 50 "$LOAD2"
   else
   prep recall; prep arena; prep done; prep spread; run recall 80 "$RECALL"; run arena 150 "$ARENA"; run done 96 "$DONE"; run spread 134 "$SPREAD"
   if [ -f "$SAVE/SAVE01.SAV" ]; then
