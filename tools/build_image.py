@@ -274,6 +274,11 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
                 watched.add(lin - segtab_lin)
             else:
                 smc_words.append(f'{lin:05X}')
+        # ... and DSCLOG's SEG_MOVE: the selectors whose segments it moves into its own memory (3A8h, the
+        # spells' ground pictures with SL's four new spells' entries; 3B8h, 3C0h, which HELPER_MOVED's
+        # overrides also give the build) rewritten in the segment table the same way (2026-11-29).
+        if segtab_lin:
+            watched |= helper_symbols.moved_selectors(asm)
     moved = 0
     modules = []
     tsr = load_tsr(mem, tsr_path) if tsr_path else None
