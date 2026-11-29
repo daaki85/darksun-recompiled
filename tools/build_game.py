@@ -108,13 +108,34 @@ def entries_name(tag, mod_dos):
     return tag
 
 
-def seed(out, name):
+def seed(out, name, mod_dos=None):
+    """The repository's lists for this build merged into the build folder's: 'known'. For a mod
+    build whose helper release has none (a release of the mod newer than this program), every
+    earlier release's lists carried onto this helper (tools/entries_carry.py): 'carried'; with
+    nothing to carry, 'missing'."""
     e = os.path.join(ROOT, 'entries', name)
     if not os.path.isdir(e):
+        tag = name.split('-')[0]
+        if mod_dos and tag in HELPERS:
+            nasm_on_path()
+            import entries_carry
+            files = entries_carry.carry_files(os.path.join(ROOT, 'entries'), tag)
+            if files:
+                load = json.load(open(os.path.join(out, 'layout.json')))['tsr']['load']
+                try:
+                    got, kept, lost = entries_carry.resolve(files, mod_dos, tag, load)
+                except SystemExit as why:           # (no nasm, or the helper's source not beside it)
+                    say(f'      the earlier releases\' entry points were not carried: {why}')
+                    got = None
+                if got:
+                    entries_carry.merge_into(out, got)
+                    say(f'      {name} is newer than this release of Dark Sun Recompiled: {kept} entry points '
+                        f'carried from {len(files)} earlier releases of the helper ({lost} no longer apply)')
+                    return 'carried'
         say(f'      no saved entry points for {name}: this release of Dark Sun Recompiled predates that '
             f'release of the Obsidian Edition, and the game may stop where it reaches a routine the '
             f'build missed (a newer Dark Sun Recompiled knows it)')
-        return False
+        return 'missing'
     for f in ('misses.txt', 'inside.txt'):
         src = os.path.join(e, f)
         if not os.path.exists(src):
@@ -127,7 +148,7 @@ def seed(out, name):
             if w and w[0] not in seen:
                 seen.add(w[0]); keep.append(line)
         open(dst, 'w').write(''.join(x + '\n' for x in keep))
-    return True
+    return 'known'
 
 
 # ---- the mod's builds: what tools/build_mod.sh does between the image and the finder -------------
@@ -170,12 +191,17 @@ def mod_lists(out, plain_dir):
         open(m, 'a').write(''.join(x + '\n' for x in add if x not in have))
 
 
-def helper_seeds(out, helper):
-    """The helper's routines the finder can't follow to, from its source (build_mod.sh)."""
+def nasm_on_path():
+    """The release's NASM first on the PATH (the helper's source is assembled to read its labels)."""
     sys.path.insert(0, TOOLS)
     nasm_dir = os.path.join(ROOT, 'nasm')
-    if os.path.isdir(nasm_dir):
+    if os.path.isdir(nasm_dir) and nasm_dir not in os.environ.get('PATH', ''):
         os.environ['PATH'] = nasm_dir + os.pathsep + os.environ.get('PATH', '')
+
+
+def helper_seeds(out, helper):
+    """The helper's routines the finder can't follow to, from its source (build_mod.sh)."""
+    nasm_on_path()
     import helper_symbols
     asm = os.path.join(os.path.dirname(helper), os.path.basename(helper).lower().replace('.exe', '.asm'))
     offs = helper_symbols.code_labels(asm, helper) if os.path.exists(asm) else None
@@ -250,6 +276,16 @@ def build(tag, game, out, mod_dos=None, cc=None):
     # (misses.txt and inside.txt stay: what the game reached in play that the last build missed goes
     # into this one, as in a developer's rebuild; the mod's builds keep only their part below the
     # video memory, which a new helper does not move, mod_lists)
+    # A rebuild for the same helper (a run found routines the last build missed: the program asks
+    # for it) keeps the whole lists, the helper's part too: kept here, merged back after mod_lists.
+    same_helper = {}
+    if plain and mod_dos:
+        bf, h = os.path.join(out, 'built-from.txt'), find(mod_dos, HELPERS[tag])
+        if h and os.path.exists(bf) and f'helper={stamp_of(h)}' in open(bf).read().splitlines():
+            for f in ('misses', 'inside'):
+                p = os.path.join(out, f + '.txt')
+                if os.path.exists(p):
+                    same_helper[f] = open(p).read().splitlines()
     for stale in ('gen', 'functions.json', 'built-from.txt'):
         p = os.path.join(out, stale)
         shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else (os.path.exists(p) and os.remove(p))
@@ -275,7 +311,11 @@ def build(tag, game, out, mod_dos=None, cc=None):
         run(['build_image.py', src, '--out', out, '--args', args, '--tsr', helper, '--mod', mod_root], True)
         step('The plain game\'s entry points, moved to the mod\'s places')
         mod_lists(out, plain_lists(out, tag, plain, game))
-        known = seed(out, entries_name(tag, mod_dos))
+        known = seed(out, entries_name(tag, mod_dos), mod_dos)
+        if same_helper:
+            sys.path.insert(0, TOOLS)
+            import entries_carry
+            entries_carry.merge_into(out, same_helper)
         step('The helper\'s own routines, from its source')
         say(f'      {helper_seeds(out, helper)} of the helper\'s routines seeded')
     else:
@@ -285,7 +325,7 @@ def build(tag, game, out, mod_dos=None, cc=None):
         if tag in SIZES and os.path.getsize(src) != SIZES[tag]:
             raise BuildError(f'{src} is {os.path.getsize(src)} bytes, not the GOG release\'s {SIZES[tag]}: '
                              f'this builder knows only that one')
-        known = True
+        known = 'known'
         step('Reading the game\'s program into memory')
         if tag == 'ct':
             unpacked = os.path.join(out, 'CHARTRAN.EXE')
@@ -313,7 +353,9 @@ def build(tag, game, out, mod_dos=None, cc=None):
         f.write(f'format={FORMAT}\ntag={tag}\nsource={stamp_of(src)}\n')
         if plain:
             f.write(f'patched={stamp_of(src)}\nhelper={stamp_of(helper)}\n')
-        f.write(f'entries={"known" if known else "missing"}\n')
+        f.write(f'entries={known}\n')
+        m = os.path.join(out, 'misses.txt')        # (a run that finds more has the program build it again)
+        f.write(f'misses={len(open(m).read().split()) if os.path.exists(m) else 0}\n')
         f.write(f'built={time.strftime("%Y-%m-%d %H:%M:%S")}\n')
     return target
 

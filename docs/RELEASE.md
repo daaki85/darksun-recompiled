@@ -24,8 +24,9 @@ machine"). `package_release.sh` refuses to pack an image, a module, generated C 
 1. `python3 tests/run.py` passes alone (not beside a compile: the cases are timed).
 2. The entry-point lists for every mod release the zip is meant for are in `entries/`
    (`tools/build_mod.sh`, `tools/converge_mod.sh`, `tools/entries.sh save build/ds1o`, the lists
-   committed): the player's builder takes them from there, and a helper it has no lists for
-   builds with a warning and may miss routines.
+   committed, with the `carry.txt` that `save` writes; CI's `entries_carry.py check` fails without
+   it): the player's builder takes them from there, and carries every release's lists onto a
+   helper it has none for.
 3. The release zip rebuilt after the last change (`tools/package_release.sh`, or the workflow's
    artifact), unzipped into an empty folder and run once under Wine or Windows: each game built
    from a GOG folder on its first start (the window, the pointer at three sizes, a game started).

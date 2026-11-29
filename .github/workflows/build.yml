@@ -24,6 +24,8 @@ jobs:
         run: |
           [ -f game/ds1/DSUN.EXE ] || exit 0
           sh tools/build_all.sh
+      - name: The mod's entry lists carry to its next helper (each saved release has its carry.txt)
+        run: python3 tools/entries_carry.py check
       - name: Regression suite
         run: |
           [ -f build/cmake/dsun ] || exit 0

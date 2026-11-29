@@ -103,8 +103,18 @@ before. When the chosen game is a stand-in, or a mod build whose helper or patch
 one its `built-from.txt` names, it asks, runs the builder in a window of its own and waits, loads
 the new module and goes on (`--build-only` stops there; the mod's Loader needs nothing more, since
 it attaches whenever the game comes up; `--rebuild` builds again). A game linked in is never
-rebuilt. The builder warns, and the program says, when the entry-point lists for the mod's helper
-are not in `entries/` (a mod newer than the release): the build may miss routines a run would find.
+rebuilt.
+
+A mod release newer than the program has no lists of its own in `entries/`. Each saved mod list has
+a `carry.txt` beside it (`tools/entries_carry.py`, written by `tools/entries.sh save`): its addresses
+in the helper written as a label of nasm's map plus a count of instructions with a checksum of
+them, the game's overlays (loaded after the helper, all moved alike) as an offset past the
+helper's image, and the game's own code as it is. The builder reads every release's `carry.txt`
+against the player's helper and keeps what still matches (`entries=carried`); on today's helpers
+that held every routine a full convergence found. A run that still reaches a routine the build
+missed adds it to `misses.txt`, and the next start, seeing more there than `built-from.txt`
+counted (`misses=`), builds again with it (the lists of the same helper kept whole). With nothing
+to carry (no nasm, no helper source) the builder warns, and the program says so.
 
 ### The character transfer utility
 

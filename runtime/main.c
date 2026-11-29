@@ -224,6 +224,22 @@ static const char *stamp_value(const char *dir, const char *key)   /* built-from
     return hit;
 }
 
+/* A run of the module that reached routines its build missed adds them to misses.txt
+ * (dispatch_dump_misses): more of them than built-from.txt counted means a build would have them. */
+static int found_more(const char *dir)
+{
+    const char *v = stamp_value(dir, "misses");
+    if (!v) return 0;                                   /* (a build from before the count was kept) */
+    long built = atol(v), now = 0;
+    char path[1400]; snprintf(path, sizeof path, "%s/misses.txt", dir);
+    FILE *f = fopen(path, "r");
+    if (!f) return 0;
+    unsigned x;
+    while (fscanf(f, "%x", &x) == 1) now++;
+    fclose(f);
+    return now > built;
+}
+
 static int stamp_matches_file(const char *dir, const char *key, const char *path)   /* the file is the one the module was made from */
 {
     const char *v = stamp_value(dir, key);
@@ -370,9 +386,11 @@ static const GameDesc *build_module(const GameDesc *g, int headless, int force)
         snprintf(patched, sizeof patched, "%s/%s", g_cd_dir, !strcmp(g->tag, "ds2o") ? "DSUNLOG2.EXE" : "DSUNLOG.EXE");
     }
     const char *dir = module_dir(g->tag);
-    int stale = 0;
+    int stale = 0, more = 0;
     if (!is_unbuilt(g) && mod && dir)
         stale = !stamp_matches_file(dir, "helper", helper) || !stamp_matches_file(dir, "patched", patched);
+    if (!is_unbuilt(g) && !stale && dir) more = found_more(dir);
+    stale |= more;
     if (!is_unbuilt(g) && !stale && !force) return g;
     const char *root = builder_root();
     if (!root) {
@@ -384,7 +402,8 @@ static const GameDesc *build_module(const GameDesc *g, int headless, int force)
     const char *why = builder_python_missing(root);
     if (why) { say(headless, why); return NULL; }
     char msg[1600];
-    snprintf(msg, sizeof msg, stale ? "%s was made from another release of the Obsidian Edition. Dark Sun Recompiled will make it again from the mod's files now: a few minutes, once. A window shows how far it has got."
+    if (more) snprintf(msg, sizeof msg, "Last time %s reached routines its build had missed. Dark Sun Recompiled will make it again with them now: under a minute, once.", g->title);
+    else snprintf(msg, sizeof msg, stale ? "%s was made from another release of the Obsidian Edition. Dark Sun Recompiled will make it again from the mod's files now: a few minutes, once. A window shows how far it has got."
                                     : "Dark Sun Recompiled makes %s from your own copy of the game the first time it starts it: a few minutes, once. A window shows how far it has got. Nothing is sent anywhere.", g->title);
     if (!ask(headless, msg)) return NULL;
     if (!is_unbuilt(g)) {                         /* (the old module is loaded: let it go before it is overwritten) */
@@ -913,7 +932,12 @@ int main(int argc, char **argv)
       if (!linked) {                          /* a release's game: its module, made first if need be */
           g_game = build_module(g_game, headless, rebuild);
           if (!g_game) return 1;
-          if (!g_build_dir) g_build_dir = strdup(module_dir(g_game->tag));
+          /* its image.bin is the module's own: one from another --build folder (another release of
+           * the helper) would not match the code it runs */
+          const char *mine = module_dir(g_game->tag);
+          if (g_build_dir && strcmp(g_build_dir, mine))
+              fprintf(stderr, "[main] %s: the build beside its module (%s), not %s\n", g_game->tag, mine, g_build_dir);
+          g_build_dir = strdup(mine);
       } else if (rebuild) fprintf(stderr, "[main] %s is linked into this program: --rebuild does nothing (tools/build_all.sh)\n", g_game->tag);
       if (build_only) { fprintf(stderr, "[main] %s is built\n", g_game->title); return 0; } }
     char build_rel[64], cd_rel[1200];
