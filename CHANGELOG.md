@@ -4,6 +4,40 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased (October to November 2026)
 
+**Docs caught up (the mod's seventh docs review)** (29 November; the mod's report:
+`reports/docs-review-2026-11-29-round-seven.md` in darksun-obsidian-edition)
+- The changelog had no entry for #19, #20, #22, #26, #27, #29, #30 and #31; they are added, with STATUS's
+  sections on the picture check, the sewers, the sequel's windows and the cahulaks' tangle.
+- One wording for the first start, the program's own: the built program is never published; a release
+  carries the project's code and a compiler and builds each game from the player's own copy at its first
+  start, which takes a few minutes, once.
+- PLAYING no longer says MT-32 is not supported above its own MT-32 section, nor that a missed routine
+  needs a newer release; TEST-SESSION describes the zip and the picker as they are. PLAYING and DESIGN
+  give TinyCC's speed as the workflow measures it: about a third of GCC's (they said about half).
+- No code changed.
+
+**The games in CI, and the speed measured on Windows and Linux** (29 November, #29)
+- The workflow gets the games from the owner's private repository of GOG installers, read with the
+  secret `INSTALL_FILES_TOKEN` (a fine-grained token that can only read that repository's contents) and
+  unpacked by `tools/ci_games.sh`; the secret `GAME_ARCHIVE_URL`, a no-login URL to an archive of the
+  games, is no longer wanted. Nothing unpacked or built from a game goes into an artifact, and the
+  windows job deletes the games and its builds at its end. Without the secret every job still passes
+  and builds nothing from a game.
+- `tools/bench_title.sh` measures the same thing on both systems: the time the module's build takes,
+  then how often a second the title screen's waiting loop gets round to the runtime's tick, over
+  seconds 18 to 24 of a 28-second run with no window. The windows job measures the release zip as a
+  player gets it, with GCC and with TinyCC; the linux job the linked developer build and both modules.
+  Each line goes to the run's summary page.
+- Measured on GitHub's machines that day, in three runs (the machines differ from run to run). Windows,
+  GCC: the build 2 to 3.7 minutes, then 95,100 to 121,900 polls a second; TinyCC: 8 to 13 seconds,
+  then 28,000 to 41,000. Linux, GCC: 103,500 to 138,700 polls a second; TinyCC: 36,700 to 50,700 (the
+  linked developer build 85,000 in the run of the 138,700). A tick is 2,000 of the loop's backward jumps,
+  so against the 35,000 cycles the mod's Loader gives DOSBox (35 million instructions a second) that is
+  at least 5.4 to 7 times as much work done with GCC on Windows, and 1.6 to 2.3 times with TinyCC. It is
+  the title screen with no window, not a game played.
+- The suite's mod cases run in CI against the public mod at its newest commit whose two helpers both
+  have saved entry lists (`tools/ci_mod.sh`, which warns when the mod's newest helpers have none).
+
 **Code audit, round four** (29 November; the mod's report: `reports/code-audit-2026-11-29-round-four.md`
 in darksun-obsidian-edition)
 - `runtime/main.c` had grown past 1,000 lines with the player-side builder (625 before #20, 1,013

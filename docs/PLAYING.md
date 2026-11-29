@@ -169,7 +169,8 @@ first time you start that game:
    and compiles the result with the C compiler the zip carries (GCC).
    Each game takes a few minutes, depending on the computer. (When
    GCC can't, the small TinyCC compiler the zip also carries builds it in
-   seconds instead; the game then runs about half as fast.)
+   seconds instead; the game's code then runs at about a third of the speed,
+   which is still more than DOSBox gives it at the mod's setting.)
 3. The game starts. Next time it starts at once.
 
 What it makes goes into `build\<game>` beside `dsun.exe` (`ds1`, `ds2`, `ct`
