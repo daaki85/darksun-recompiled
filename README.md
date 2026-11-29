@@ -9,7 +9,8 @@ program, and so do both games with the
 attached as it is to DOSBox.
 
 **Status: prototype, in play.** Both games play from their intros through the opening areas
-(Shattered Lands' arena and slave pens; Wake of the Ravager's Tyr, with the mod as far as Fayina),
+(Shattered Lands' arena and slave pens and, with the mod, from a save at the pens' grate into the sewers
+as far as the Tari warren; Wake of the Ravager's Tyr, with the mod as far as Fayina),
 with FM music (MT-32 with the player's own ROMs), digital speech and the sequel's CD audio; saves and the mod's dice log
 match DOSBox's. Past that is untested. See [docs/STATUS.md](docs/STATUS.md).
 
@@ -22,7 +23,7 @@ match DOSBox's. Past that is untested. See [docs/STATUS.md](docs/STATUS.md).
 games and asks which to start (the mod and the party transfer among the
 buttons, when they are there). The zip carries none of the games: the first
 time it starts each one, it builds it from your own copy, on your computer,
-with the builder beside it (a minute or so, once; nothing is downloaded or
+with the builder beside it (a few minutes, once; nothing is downloaded or
 sent). [docs/PLAYING.md](docs/PLAYING.md) is the
 how-to: what you need, installing on Windows or Linux, starting each game
 and the Obsidian Edition, the window and the keys, saves, sound, and what
@@ -101,7 +102,7 @@ the size of its `DSUN.EXE`: `--game <folder>` names one; without it, the
 program looks for `game/ds1` and `game/ds2` beside the current folder and
 beside itself, then in `dsun.ini` beside itself, then in GOG's usual
 install folders, and last asks with a folder picker (remembering the
-answer in `dsun.ini`); it asks with a message box when it finds both games
+answer in `dsun.ini`); it asks with its picker when it finds both games
 (or takes `DS_GAME=ds1|ds2`). `--build` defaults to `build/<tag>` beside
 the current folder or the program.
 

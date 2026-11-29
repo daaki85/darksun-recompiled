@@ -6,7 +6,7 @@ the Ravager, both games in one program. Each phase ends with a test it must
 pass. STATUS.md says where the work stands.
 
 Where each phase stands (29 November 2026; the detail in STATUS.md): 0 done; 1 in progress (the arena,
-the pens' fights, saves; the walk out of the pens not yet scripted); 2 in progress (the difference tester
+the pens' fights, saves, and with the mod the sewers' first stretch from a save; the walk out of the pens not yet scripted); 2 in progress (the difference tester
 and the dice against DOSBox done, no whole-game playthrough); 3 built (FM, digital, MT-32), awaiting
 listening on real devices; 4 in progress (the Windows zip; no release yet, see RELEASE.md); 5 route A
 built (`ds1o`); 6 built and in play to Fayina, with the mod (`ds2o`); 7 one program built, the transfer

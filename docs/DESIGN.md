@@ -88,7 +88,7 @@ finder, the lifter, the drivers; for the mod's builds, the plain game's lists mo
 places and the helper's routines read with NASM), so its `gen/` and `image.bin` are byte for byte
 a developer's, and then compiles `gen/` with `runtime/module_stubs.c` into a module,
 `build/<tag>/game.dll` (`game.so`). With GCC (`-O1`, a file to each core: about two minutes on four
-cores) the game runs faster than a developer's own build; with TinyCC (seconds) at about half that,
+cores) the game runs faster than a developer's own build; with TinyCC (seconds) at about a third of GCC's speed,
 so TinyCC is what the builder falls back on when GCC fails, or is not there (`--cc` picks one). The
 translated code calls `runtime/module_fast.h`'s inline helpers for the memory, the stack and the
 flags rather than `cpu.h`'s functions: written for a compiler that doesn't optimise (no branch for
