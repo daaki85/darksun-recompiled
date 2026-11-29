@@ -1,7 +1,9 @@
-# Builds the program and runs the regression suite. The games are not in the repository: the
-# workflow needs an archive of the game folders (game/ds1, and game/ds2 with its game.gog) at a
-# private URL in the secret GAME_ARCHIVE_URL (a tar.gz; curl must get it with no login), and
-# builds nothing without it, since every line of the lifted program comes from DSUN.EXE.
+# Builds the program and runs the regression suite. The games are not in this repository: the
+# workflow checks out the owner's private repository of GOG installers (daaki85/darksun-installation-
+# files) with the secret INSTALL_FILES_TOKEN (a fine-grained token that can only read that one
+# repository) and unpacks them (tools/ci_games.sh). Without the secret it builds nothing made from
+# a game, since every line of the lifted program comes from DSUN.EXE. Nothing unpacked or built from
+# a game goes into an artifact: this repository and its artifacts are public.
 name: build
 on: [push, pull_request, workflow_dispatch]
 jobs:
@@ -13,30 +15,46 @@ jobs:
       - name: Packages
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q cmake ninja-build libsdl2-dev python3-pil tcc
-      - name: The games
-        env: { URL: "${{ secrets.GAME_ARCHIVE_URL }}" }
+          sudo apt-get install -y -q cmake ninja-build libsdl2-dev python3-pil tcc innoextract nasm
+      - name: Is the installers' token set?
+        id: games
+        env: { TOKEN: "${{ secrets.INSTALL_FILES_TOKEN }}" }
         run: |
-          if [ -z "$URL" ]; then echo "no GAME_ARCHIVE_URL secret: the build needs the games"; exit 0; fi
-          mkdir -p game && curl -sSL "$URL" | tar -xz -C game
-          ls game/ds1/DSUN.EXE
+          if [ -n "$TOKEN" ]; then echo "have=1" >> "$GITHUB_OUTPUT"; else echo "no INSTALL_FILES_TOKEN secret: the build needs the games"; fi
+      - name: The installers (private)
+        if: steps.games.outputs.have
+        uses: actions/checkout@v4
+        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false }
+      - name: The games
+        if: steps.games.outputs.have
+        run: sh tools/ci_games.sh install game && rm -rf install
+      - name: The mod (public), at its newest helpers with saved lists, for the suite's cases with it
+        if: steps.games.outputs.have
+        run: sh tools/ci_mod.sh mod
       - name: Build
         run: |
           [ -f game/ds1/DSUN.EXE ] || exit 0
-          sh tools/build_all.sh
+          sh tools/build_all.sh "$PWD/mod/obsidian-edition"
       - name: The mod's entry lists carry to its next helper (each saved release has its carry.txt)
         run: python3 tools/entries_carry.py check
       - name: Regression suite
         run: |
           [ -f build/cmake/dsun ] || exit 0
-          python3 tests/run.py
+          DS_MOD=$PWD/mod/obsidian-edition python3 tests/run.py
       - name: The program with no game in it, building Shattered Lands' module as a player's does
         run: |
           [ -f build/cmake/dsun ] || exit 0
           cmake -S . -B build/cmake-modules -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME_BUILDS=none >/dev/null
           cmake --build build/cmake-modules
           ./build/cmake-modules/dsun --headless --build-only --game game/ds1
-          DSUN=$PWD/build/cmake-modules/dsun python3 tests/run.py menu create
+          DSUN=$PWD/build/cmake-modules/dsun DS_MOD=$PWD/mod/obsidian-edition python3 tests/run.py menu create
+      - name: How fast the game runs on Linux (as the windows job measures it)
+        run: |
+          [ -f build/cmake/dsun ] || exit 0
+          echo "### Linux" >> "$GITHUB_STEP_SUMMARY"
+          sh tools/bench_title.sh build/cmake/dsun game/ds1 "linux, game linked in (developer build)"
+          sh tools/bench_title.sh build/cmake-modules/dsun game/ds1 "linux, module built with gcc -O1"
+          DS_BUILD_ARGS="--cc tcc" sh tools/bench_title.sh build/cmake-modules/dsun game/ds1 "linux, module built with TinyCC"
       - name: Keep the logs of failed cases
         if: failure()
         uses: actions/upload-artifact@v4
@@ -81,31 +99,41 @@ jobs:
         with: { name: darksun-recompiled-windows-x64, path: build/package/release }
 
   # The release on Windows, as a player has it: each compiler builds Shattered Lands' module from
-  # the game, and the game runs; how fast each runs goes to the log. Nothing made from the game is
-  # kept (no artifact). Needs the GAME_ARCHIVE_URL secret; without it, only the GCC's own check.
+  # the game, and the game runs; how fast each runs goes to the log and the run's summary
+  # (tools/bench_title.sh, as the linux job measures it). Nothing made from the game is kept (no
+  # artifact). Needs the INSTALL_FILES_TOKEN secret; without it, only the GCC's own check.
   windows:
     runs-on: windows-latest
     needs: release
     defaults: { run: { shell: bash } }
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: darksun-recompiled-windows-x64, path: rel }
-      - name: The games
-        env: { URL: "${{ secrets.GAME_ARCHIVE_URL }}" }
+      - name: Is the installers' token set?
+        id: games
+        env: { TOKEN: "${{ secrets.INSTALL_FILES_TOKEN }}" }
         run: |
-          if [ -z "$URL" ]; then echo "no GAME_ARCHIVE_URL secret: nothing to build"; exit 0; fi
-          mkdir -p game && curl -sSL "$URL" | tar -xz -C game
+          if [ -n "$TOKEN" ]; then echo "have=1" >> "$GITHUB_OUTPUT"; else echo "no INSTALL_FILES_TOKEN secret: nothing to build"; fi
+      - name: The installers (private)
+        if: steps.games.outputs.have
+        uses: actions/checkout@v4
+        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false }
+      - name: The games (innoextract 1.9, its own Windows build, as Linux's)
+        if: steps.games.outputs.have
+        run: |
+          curl -sSL -o ie.zip https://github.com/dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip
+          7z x -y -oie ie.zip >/dev/null
+          PATH="$PWD/ie:$PATH" sh tools/ci_games.sh install game && rm -rf install ie ie.zip
       - name: Build and play Shattered Lands with GCC, then with TinyCC
+        if: steps.games.outputs.have
         run: |
-          [ -f game/ds1/DSUN.EXE ] || exit 0
           cd rel/darksun-recompiled
           G=$(cygpath -w "$GITHUB_WORKSPACE/game/ds1")
-          for cc in gcc tcc; do
-            if [ $cc = tcc ]; then export DS_BUILD_ARGS="--cc $(cygpath -w "$PWD/builder/tcc/tcc.exe")"; fi
-            s=$(date +%s)
-            ./dsun.exe --headless --build-only --rebuild --game "$G" > build-$cc.txt 2>&1 || { cat build-$cc.txt; cat build/ds1/build.log; exit 1; }
-            echo "$cc: built in $(( $(date +%s) - s )) s"; grep -h "KB (" build/ds1/build.log || true
-            DS_TRACE_MOUSE=1 ./dsun.exe --headless --seconds 28 --game "$G" > run-$cc.txt 2>&1 || true
-            grep "tick polls" run-$cc.txt | sed -n '18,24p' | awk -v c=$cc '{s+=$2; n++} END {print c ": " (n ? s/n : 0) " polls/s on the title screen"}'
-          done
+          echo "### Windows ($(nproc) cores)" >> "$GITHUB_STEP_SUMMARY"
+          sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's gcc -O1" || { cat build/ds1/build.log; exit 1; }
+          DS_BUILD_ARGS="--cc $(cygpath -w "$PWD/builder/tcc/tcc.exe")" sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's TinyCC"
           rm -rf build
+      - name: Nothing made from the game left behind
+        if: always()
+        run: rm -rf game install rel/darksun-recompiled/build
