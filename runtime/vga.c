@@ -252,7 +252,11 @@ void vga_render(uint32_t *rgba, int *w, int *h)
     int lc_line = (int)(lc + 1) / (dbl > 0 ? dbl : 1);
     uint32_t pal[256];
     for (int i = 0; i < 256; i++) {
-        uint32_t r = g_dac[i][0] * 255u / 63, g = g_dac[i][1] * 255u / 63, b = g_dac[i][2] * 255u / 63;
+        /* 6-bit DAC to 8 bits as DOSBox does (v << 2 | v >> 4): a rounding of v * 255 / 63 puts
+           many colours one shade below DOSBox's, so pictures could not be compared exactly. */
+#define DAC8(v) ((((uint32_t)(v) & 63u) << 2) | (((uint32_t)(v) & 63u) >> 4))
+        uint32_t r = DAC8(g_dac[i][0]), g = DAC8(g_dac[i][1]), b = DAC8(g_dac[i][2]);
+#undef DAC8
         pal[i] = 0xFF000000u | (r << 16) | (g << 8) | b;
     }
     for (int y = 0; y < H; y++) {

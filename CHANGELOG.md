@@ -13,6 +13,40 @@ What changed, newest first. The dates are the commits'.
   say none. `package_release.sh` runs it on the zip, and CI's release job runs its self-test (each kind
   of game code planted in a zip, refused) and the check before the zip is uploaded.
 
+**Docs caught up (the mod's seventh docs review)** (29 November; the mod's report:
+`reports/docs-review-2026-11-29-round-seven.md` in darksun-obsidian-edition)
+- The changelog had no entry for #19, #20, #22, #26, #27, #29, #30 and #31; they are added, with STATUS's
+  sections on the picture check, the sewers, the sequel's windows and the cahulaks' tangle.
+- One wording for the first start, the program's own: the built program is never published; a release
+  carries the project's code and a compiler and builds each game from the player's own copy at its first
+  start, which takes a few minutes, once.
+- PLAYING no longer says MT-32 is not supported above its own MT-32 section, nor that a missed routine
+  needs a newer release; TEST-SESSION describes the zip and the picker as they are. PLAYING and DESIGN
+  give TinyCC's speed as the workflow measures it: about a third of GCC's (they said about half).
+- No code changed.
+
+**The games in CI, and the speed measured on Windows and Linux** (29 November, #29)
+- The workflow gets the games from the owner's private repository of GOG installers, read with the
+  secret `INSTALL_FILES_TOKEN` (a fine-grained token that can only read that repository's contents) and
+  unpacked by `tools/ci_games.sh`; the secret `GAME_ARCHIVE_URL`, a no-login URL to an archive of the
+  games, is no longer wanted. Nothing unpacked or built from a game goes into an artifact, and the
+  windows job deletes the games and its builds at its end. Without the secret every job still passes
+  and builds nothing from a game.
+- `tools/bench_title.sh` measures the same thing on both systems: the time the module's build takes,
+  then how often a second the title screen's waiting loop gets round to the runtime's tick, over
+  seconds 18 to 24 of a 28-second run with no window. The windows job measures the release zip as a
+  player gets it, with GCC and with TinyCC; the linux job the linked developer build and both modules.
+  Each line goes to the run's summary page.
+- Measured on GitHub's machines that day, in three runs (the machines differ from run to run). Windows,
+  GCC: the build 2 to 3.7 minutes, then 95,100 to 121,900 polls a second; TinyCC: 8 to 13 seconds,
+  then 28,000 to 41,000. Linux, GCC: 103,500 to 138,700 polls a second; TinyCC: 36,700 to 50,700 (the
+  linked developer build 85,000 in the run of the 138,700). A tick is 2,000 of the loop's backward jumps,
+  so against the 35,000 cycles the mod's Loader gives DOSBox (35 million instructions a second) that is
+  at least 5.4 to 7 times as much work done with GCC on Windows, and 1.6 to 2.3 times with TinyCC. It is
+  the title screen with no window, not a game played.
+- The suite's mod cases run in CI against the public mod at its newest commit whose two helpers both
+  have saved entry lists (`tools/ci_mod.sh`, which warns when the mod's newest helpers have none).
+
 **Code audit, round four** (29 November; the mod's report: `reports/code-audit-2026-11-29-round-four.md`
 in darksun-obsidian-edition)
 - `runtime/main.c` had grown past 1,000 lines with the player-side builder (625 before #20, 1,013
@@ -50,9 +84,17 @@ in darksun-obsidian-edition)
   project's finder, overlay handling and runtime), SDL2 for the window, sound through an OPL3
   emulation and the games' own AIL drivers, Wake's CD from its GOG image.
 - Saves identical to DOSBox's; the transfer utility's CHARSAVE.GFF byte for byte DOSBox's.
-- A choice box at start when more than one program can run; the games found where GOG put them;
-  `dsun.ini` remembers the folders, the mod's folder, the window's size and full screen
-  (`window=`, `fullscreen=`, `scale=`).
+- A picker at start, a window of its own (`runtime/picker.c`; it was SDL's message box, whose
+  buttons Windows cut short): each game with the Obsidian Edition (marked) or as GOG ships it, and
+  the party transfer; a game not found says so and asks for its folder when clicked, and the last
+  choice is lit at the next start. The games are found where GOG put them; `dsun.ini` remembers
+  the folders, the mod's folder, the window's size and full screen (`window=`, `fullscreen=`,
+  `scale=`). Message boxes on Linux break long lines at a space (SDL's own don't wrap).
+- The picker's Obsidian Edition buttons hand the start to the mod's Loader (`dsloader play
+  --recompiled <this program>`): started alone the mod has only its files, with the kits, the
+  rules, the shadows, the dust, the outfits on the map and the middle button's scrolling off, all
+  the Loader's to switch on (`DS_NO_LOADER=1` keeps the old way). The window's title names the
+  game, with "(Obsidian Edition)" for the mod's (#20).
 - The Obsidian Edition mod built in (`build/ds1o`): the mod's patched game and its resident
   helper lifted together; its Loader starts the program and reads it; its dice match DOSBox's.
 - Lifted against the mod's 2.17.1 helper (`entries/ds1o-11675dcf`): the psionic picks at
@@ -84,8 +126,17 @@ in darksun-obsidian-edition)
   request 372, with 374's save pages: `entries/ds2o-ce01bc40`, converged in three rounds); played:
   a notice's wait 0.04 s, on screen 0.04 to 0.06 s (ONLY ACTIVE CHAR CAN CAST on the USE screen,
   F5's GAME SAVED), the options' MESSAGE DELAY slider adding its time (50: 3.06 s), Space and a
-  click closing it at once. Not yet working: the sequel's LOAD SAVED GAME window with 374's page
-  buttons (no function at 48396 from its page_buttons, then a stack overflow).
+  click closing it at once. The sequel's LOAD SAVED GAME window with 374's page buttons crashed the
+  program at first (no function at 48396 from its page_buttons, then a stack overflow: a popped way
+  back that no convergence run reached); the mod's pull request 377 returns with plain RETs, and
+  `converge_mod.sh`'s Ravager runs now open the window, turn its pages and close it
+  (`entries/ds2o-7c659eb7`, #26).
+- Lifted against the mod's helpers of 29 November, both games, each converged again (#19:
+  `entries/ds1o-1d0ee614`, `entries/ds2o-2c2446d1`; #22, after the mod's pull request 368:
+  `entries/ds1o-5bed4834`, `entries/ds2o-f81f7893`).
+- Shattered Lands with the mod from the slave pens' grate into the sewers, as far as the Tari
+  warren, side by side with DOSBox (the mod's play test): the helper routines reached only with the
+  Loader attached are added to `entries/ds1o-5bed4834` (#27).
 - A text error screen that waits for a key; `dsun.log` beside the program; a crash handler that
   writes the call chain and the addresses for the next build.
 
@@ -111,6 +162,29 @@ in darksun-obsidian-edition)
 - Whirlwind on the mod's sequel cast and did nothing: DSCLOG2 rewrites the game's words at start-up
   to point at its copy of the areas' table, and the lifter had baked the old ones into the C; those
   words are now read from memory (`smc_words`, `smc_reads`), and Whirlwind does as in DOSBox (#16).
+  The same in Shattered Lands with the mod: DSCLOG moves a third segment (3A8h, the spells' ground
+  pictures) that the image builder did not know, so 109 overlay words kept the old copy's place;
+  every `SEL_` name in the helper's source is now read, and Whirlwind hits, sweeps and draws its
+  funnel (#19).
+- The creation screen's small figure never took the class's outfit: the mod's Loader writes it
+  into the game's paged memory, an XMS block it finds by looking through the guest's memory past
+  1 MB, and each block here was an allocation of its own, out of its sight. The guest's memory and
+  a 16 MB pool are now one allocation, and the XMS driver cuts its blocks from the pool (#20).
+- Going down the slave pens' grate into the sewers hung on PLEASE WAIT, with the mod or without:
+  leaving a region, the game plays a party figure's animation to its last frame, and with the
+  animation's pointer null it walks the interrupt table for a frame whose third byte (a vector's
+  segment's low byte) has bit 1 set. Under DOS one soon has; the program's unused vectors all named
+  F000, so the walk never ended. Vectors 20h and up now name their stubs as F002:FDE0+V, the same
+  bytes; the first 32 keep F000, which the Loader looks for to find the guest's memory (#27).
+- Many colours were one shade below DOSBox's (64 for its 65, 165 for its 166): the DAC's 6-bit
+  values went to 8 bits as `v * 255 / 63`. Now `v << 2 | v >> 4`, DOSBox's own conversion, and a
+  picture of the same scene matches DOSBox's pixel for pixel but for what moves (#30).
+- Shattered Lands with the mod quit with "Stack overflow!" at the cahulaks' tangle in a fight: the
+  helper's REC_FRAME pops its caller's return address and comes back by `jmp dx`, which was lifted as
+  a dispatch to an address no function starts at, CS:IP left as the last callee had them, so the
+  caller took it for a return elsewhere. A helper's jump through a register now sets CS:IP to its
+  target first, as a `ret` would leave them (`tools/lift.py`; the lists of the helper it was found
+  on: `entries/ds1o-c195dd63`) (#31).
 - Windows: files opened in binary mode, a temp file where tmpfile() fails, the mouse not scaled
   twice.
 

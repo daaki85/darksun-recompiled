@@ -3,13 +3,15 @@
 A how-to for players. It covers what you need, how to install and start the
 program, how it behaves while you play, the Obsidian Edition mod, and what
 to do when something goes wrong. How the program works inside is in
-[DESIGN.md](DESIGN.md); where the project stands is in [STATUS.md](STATUS.md).
+[DESIGN.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/DESIGN.md); where the project stands is in
+[STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md).
 
 **Read this first.** The project is a prototype. What has been played
 through on it is the start of each game: the intro, the menus, character
 creation, the arena of Draj and the slave pens' first fights with saving and
-loading, and *Wake of the Ravager* in Tyr (with the mod, as far as Fayina's
-key). Everything past that is untested and may stop with an error. Keep your DOSBox installation; your
+loading, with the mod the first stretch of the sewers from a save at the pens'
+grate (as far as the Tari warren), and *Wake of the Ravager* in Tyr (with the
+mod, as far as Fayina's key). Everything past that is untested and may stop with an error. Keep your DOSBox installation; your
 saves work in both (see [Saving and loading](#saving-and-loading)).
 
 ## Quick start
@@ -25,8 +27,8 @@ saves work in both (see [Saving and loading](#saving-and-loading)).
    it hasn't found says *Not found yet*: click it and show the program the
    game's GOG folder (the one with DSUN.EXE), once.
 4. The first time it starts each game it says it will build it from your
-   copy: click **Build it**. A window shows the steps; it takes from a few
-   seconds to a minute or two, once, and the game starts when it is done.
+   copy: click **Build it**. A window shows the steps; it takes a few
+   minutes, once, and the game starts when it is done.
    See [The first start: building the game](#the-first-start-building-the-game).
 
 **With the Obsidian Edition mod:**
@@ -137,7 +139,7 @@ For *Wake of the Ravager* the program unpacks the CD's files from GOG's
 ## Installing on Linux
 
 There is no Linux zip yet. Either build the whole program from your own copy
-of the game as the [README](../README.md#building) says (clone the
+of the game as the [README](https://github.com/daaki85/darksun-recompiled#building) says (clone the
 repository, unpack the GOG installer with `innoextract` into `game/ds1`,
 `tools/build_all.sh`), or build the program with no game in it and let it
 build each game the first time, as on Windows:
@@ -165,9 +167,10 @@ first time you start that game:
 2. A window shows the builder's steps: it reads the game's `DSUN.EXE`,
    finds its routines, translates them to C, translates the sound drivers,
    and compiles the result with the C compiler the zip carries (GCC).
-   Each game takes a minute or a few, depending on the computer. (When
+   Each game takes a few minutes, depending on the computer. (When
    GCC can't, the small TinyCC compiler the zip also carries builds it in
-   seconds instead; the game then runs about half as fast.)
+   seconds instead; the game's code then runs at about a third of the speed,
+   which is still more than DOSBox gives it at the mod's setting.)
 3. The game starts. Next time it starts at once.
 
 What it makes goes into `build\<game>` beside `dsun.exe` (`ds1`, `ds2`, `ct`
@@ -186,9 +189,9 @@ the program looks, for each game, in this order: `game/ds1` or `game/ds2`
 beside itself and beside the folder it was started from; the folder
 remembered in `dsun.ini` beside the program; GOG's usual install folders
 (on Windows `GOG Games`, `GOG Galaxy\Games` and `Games` on drives C to H; on
-Linux `~/GOG Games`, `~/.wine/drive_c/GOG Games` and `~/Games`). When it
-shows its picker (or takes the environment variable `DS_GAME=ds1` or
-`ds2`); a game not found is asked for with a folder picker (on Linux,
+Linux `~/GOG Games`, `~/.wine/drive_c/GOG Games` and `~/Games`). With more
+than one thing to start it shows its picker (or takes the environment
+variable `DS_GAME=ds1` or `ds2`); a game not found is asked for with a folder picker (on Linux,
 zenity's or kdialog's, when one is installed) when its button is clicked,
 and the folder you choose is remembered.
 
@@ -254,9 +257,10 @@ Music plays through the game's own translated AdLib driver on an emulated
 OPL3 chip, and speech and effects through an emulated Sound Blaster, as the
 game would with that hardware. *Wake of the Ravager*'s music is CD audio,
 played from GOG's OGG files. There are no sound settings: the game's own
-`SOUND.CFG` is ignored and AdLib plus Sound Blaster are always chosen (GOG's
+`SOUND.CFG` is ignored and AdLib plus Sound Blaster are chosen (GOG's
 Shattered Lands copy selects an MT-32 whose instrument file GOG does not
-ship, which is why). MT-32 and General MIDI are not supported.
+ship, which is why), unless the program is given an MT-32's ROMs
+([MT-32 music](#mt-32-music)). General MIDI is not supported.
 
 On Linux, ALSA may print a few configuration errors at start when no sound
 device is configured; they are harmless.
@@ -283,8 +287,7 @@ Without the line, or with the files missing, the FM music plays as before.
 save. SSI's utility for that, `CHARTRAN.EXE` in the *Wake of the Ravager*
 folder, is built into the program too. Start it with both games installed
 where the program finds them (see [Starting a game](#starting-a-game)):
-when it finds both, the message box asking which game offers **Transfer a
-party** as well. Or from a command prompt:
+when it finds both, its picker offers **Transfer a party** as well. Or from a command prompt:
 
 ```
 dsun.exe --transfer
@@ -321,7 +324,7 @@ mod's Loader makes from your own copy of the game into the mod's `dos`
 folder the first time it starts the game. So, as in the quick start:
 install the mod, start it once through its own *Start Obsidian Edition.bat*,
 then unzip this program into the mod's folder (or next to it). The first
-start of the mod's game on this program builds it (a minute or two), and so
+start of the mod's game on this program builds it (a few minutes), and so
 does the first start after you update the mod to a release with a new
 helper. Two ways to play from then on:
 
@@ -346,8 +349,9 @@ picker with `DS_NO_LOADER=1`.
 
 Three things to know. Each release of this program knows the mod's
 releases up to its own: with a newer mod it still builds the mod's game,
-says so, and the game may stop where it reaches a routine that release's
-build did not find; a newer Dark Sun Recompiled fixes that. The mod's game in this program is built with the
+says so, and the game may stop where it reaches a routine that build did
+not find: the next start then builds the game again with that routine in it
+(it asks first; under a minute). The mod's game in this program is built with the
 mod's patches as its settings have them by default; the content choices in
 the Loader's settings (Kalzith, the items) are in the data files and are
 honoured, but a patch switched off in the settings stays on here. A Loader
@@ -361,8 +365,10 @@ combat log in the game (L on the map).
 way (`build\ds2o`). The Loader starts it on this program when the program
 has that build or can make it (its `builder` folder), and DOSBox otherwise; the Loader prepares the sequel's copies
 (its widened character sheets included) before each start, as for DOSBox.
-It is seen headless from the title to Tyr; the mod's sequel needs its CD
-image as the plain sequel does (drive F:, from GOG's `game.gog`).
+It has been played in Tyr as far as Fayina's key and compared with DOSBox
+there (a fight, saves both ways, the inventory, a level up); the mod's
+sequel needs its CD image as the plain sequel does (drive F:, from GOG's
+`game.gog`).
 
 ## When something goes wrong
 
@@ -391,8 +397,9 @@ image as the plain sequel does (drive F:, from GOG's `game.gog`).
   [Starting a game](#starting-a-game)). Do what you did again and keep
   that file. Lines saying `no function at ...` mean the game
   reached code that has not been translated yet; the addresses are also
-  written to `misses.txt` in the game's build folder, and building the game
-  again (`dsun.exe --rebuild`) includes them. Report the log, what you were doing, and which
+  written to `misses.txt` in the game's build folder, and the next start
+  offers to build the game again with them (`dsun.exe --rebuild` does it
+  at once). Report the log, what you were doing, and which
   game, in the project's issue tracker.
 - **No sound**: the program uses the system's default sound device through
   SDL. On Linux, `SDL_AUDIODRIVER=pulseaudio` (or `alsa`) can pick a driver

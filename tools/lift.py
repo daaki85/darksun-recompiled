@@ -156,6 +156,28 @@ class SiteLifter(Lifter):
                 new[j] = code.rstrip() + f' if (_rp) recomp_real_return_pop_to(0x{ret_lin:05X}); }}' + (sep + comment if sep else '')
                 self.output[n0:] = new
             return
+        if (self.real_returns and inst.mnemonic == 'jmp' and inst.op1 and inst.op1.type == OpType.REG16
+                and not getattr(self, 'jump_tables', {}).get(inst.address)):
+            # `pop dx ... jmp dx`: a helper routine that came back by hand to the real return address
+            # its caller pushed (DSCLOG's REC_FRAME, under MN_REC and the other records). That
+            # address is in the middle of the caller's lifted code, no function's entry: the
+            # dispatch finds none and leaves CS:IP as they were (the last callee's way back), so the
+            # caller took it for a return elsewhere and the game went astray (the cahulaks' tangle
+            # in a fight, 2026-11-29). CS:IP set to the target first, as a ret would leave them: the
+            # caller's check then finds its own way back and carries on.
+            n0 = len(self.output)
+            super().lift_instruction(inst, func_start)
+            new = self.output[n0:]
+            for i, l in enumerate(new):
+                code, sep, comment = l.partition(' /*')
+                if code.strip().startswith('recomp_dispatch(cpu, ') and code.rstrip().endswith('return;'):
+                    args = code.strip()[len('recomp_dispatch(cpu, '):-len('); return;')]
+                    seg, _, target = args.partition(', ')
+                    indent = code[:len(code) - len(code.lstrip())]
+                    new[i] = (f'{indent}{{ uint16_t _t = {target}; cpu->cs = {seg}; cpu->ip = _t; '
+                              f'recomp_dispatch(cpu, {seg}, _t); return; }}' + (sep + comment if sep else ''))
+            self.output[n0:] = new
+            return
         if self.real_returns and inst.mnemonic == 'ret':
             # the real return address popped: the caller checks it
             self._emit_label(inst.address)

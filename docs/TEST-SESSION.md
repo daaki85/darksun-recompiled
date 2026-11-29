@@ -9,14 +9,18 @@ been tried on Windows itself since the last fix.
 
 1. Unzip `darksun-recompiled-windows-x64.zip` into the mod's folder (the
    one with *Start Obsidian Edition.bat*) or next to it. The zip holds
-   `dsun.exe`, `SDL2.dll` and a `build` folder; keep them together.
+   `dsun.exe`, `SDL2.dll` and a `builder` folder; keep them together. It
+   carries none of the games: the first start of each one builds it from
+   your own copy (click **Build it**; a few minutes, once), into a `build`
+   folder beside `dsun.exe`.
 2. Start the mod once with *Start Obsidian Edition.bat*. The Loader's window
    should say the game runs as Dark Sun Recompiled, not DOSBox. If it says
    DOSBox, the Loader did not find the program: run
    `python -m dsloader launch --recompiled <path to dsun.exe>` once.
-3. For the plain game, double-click `dsun.exe`: a box of buttons offers
-   *Shattered Lands*, *with the Obsidian Edition*, *Wake of the Ravager*,
-   *Transfer a party*.
+3. For the plain game, double-click `dsun.exe`: its picker offers the two
+   games with the Obsidian Edition (the buttons marked OBSIDIAN EDITION,
+   which start them through the mod's Loader), the same two games as GOG
+   ships them, and *Transfer a party*.
 
 ## The mouse, first
 
