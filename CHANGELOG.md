@@ -41,9 +41,17 @@ in darksun-obsidian-edition)
   project's finder, overlay handling and runtime), SDL2 for the window, sound through an OPL3
   emulation and the games' own AIL drivers, Wake's CD from its GOG image.
 - Saves identical to DOSBox's; the transfer utility's CHARSAVE.GFF byte for byte DOSBox's.
-- A choice box at start when more than one program can run; the games found where GOG put them;
-  `dsun.ini` remembers the folders, the mod's folder, the window's size and full screen
-  (`window=`, `fullscreen=`, `scale=`).
+- A picker at start, a window of its own (`runtime/picker.c`; it was SDL's message box, whose
+  buttons Windows cut short): each game with the Obsidian Edition (marked) or as GOG ships it, and
+  the party transfer; a game not found says so and asks for its folder when clicked, and the last
+  choice is lit at the next start. The games are found where GOG put them; `dsun.ini` remembers
+  the folders, the mod's folder, the window's size and full screen (`window=`, `fullscreen=`,
+  `scale=`). Message boxes on Linux break long lines at a space (SDL's own don't wrap).
+- The picker's Obsidian Edition buttons hand the start to the mod's Loader (`dsloader play
+  --recompiled <this program>`): started alone the mod has only its files, with the kits, the
+  rules, the shadows, the dust, the outfits on the map and the middle button's scrolling off, all
+  the Loader's to switch on (`DS_NO_LOADER=1` keeps the old way). The window's title names the
+  game, with "(Obsidian Edition)" for the mod's (#20).
 - The Obsidian Edition mod built in (`build/ds1o`): the mod's patched game and its resident
   helper lifted together; its Loader starts the program and reads it; its dice match DOSBox's.
 - Lifted against the mod's 2.17.1 helper (`entries/ds1o-11675dcf`): the psionic picks at
@@ -75,8 +83,17 @@ in darksun-obsidian-edition)
   request 372, with 374's save pages: `entries/ds2o-ce01bc40`, converged in three rounds); played:
   a notice's wait 0.04 s, on screen 0.04 to 0.06 s (ONLY ACTIVE CHAR CAN CAST on the USE screen,
   F5's GAME SAVED), the options' MESSAGE DELAY slider adding its time (50: 3.06 s), Space and a
-  click closing it at once. Not yet working: the sequel's LOAD SAVED GAME window with 374's page
-  buttons (no function at 48396 from its page_buttons, then a stack overflow).
+  click closing it at once. The sequel's LOAD SAVED GAME window with 374's page buttons crashed the
+  program at first (no function at 48396 from its page_buttons, then a stack overflow: a popped way
+  back that no convergence run reached); the mod's pull request 377 returns with plain RETs, and
+  `converge_mod.sh`'s Ravager runs now open the window, turn its pages and close it
+  (`entries/ds2o-7c659eb7`, #26).
+- Lifted against the mod's helpers of 29 November, both games, each converged again (#19:
+  `entries/ds1o-1d0ee614`, `entries/ds2o-2c2446d1`; #22, after the mod's pull request 368:
+  `entries/ds1o-5bed4834`, `entries/ds2o-f81f7893`).
+- Shattered Lands with the mod from the slave pens' grate into the sewers, as far as the Tari
+  warren, side by side with DOSBox (the mod's play test): the helper routines reached only with the
+  Loader attached are added to `entries/ds1o-5bed4834` (#27).
 - A text error screen that waits for a key; `dsun.log` beside the program; a crash handler that
   writes the call chain and the addresses for the next build.
 
@@ -102,6 +119,23 @@ in darksun-obsidian-edition)
 - Whirlwind on the mod's sequel cast and did nothing: DSCLOG2 rewrites the game's words at start-up
   to point at its copy of the areas' table, and the lifter had baked the old ones into the C; those
   words are now read from memory (`smc_words`, `smc_reads`), and Whirlwind does as in DOSBox (#16).
+  The same in Shattered Lands with the mod: DSCLOG moves a third segment (3A8h, the spells' ground
+  pictures) that the image builder did not know, so 109 overlay words kept the old copy's place;
+  every `SEL_` name in the helper's source is now read, and Whirlwind hits, sweeps and draws its
+  funnel (#19).
+- The creation screen's small figure never took the class's outfit: the mod's Loader writes it
+  into the game's paged memory, an XMS block it finds by looking through the guest's memory past
+  1 MB, and each block here was an allocation of its own, out of its sight. The guest's memory and
+  a 16 MB pool are now one allocation, and the XMS driver cuts its blocks from the pool (#20).
+- Going down the slave pens' grate into the sewers hung on PLEASE WAIT, with the mod or without:
+  leaving a region, the game plays a party figure's animation to its last frame, and with the
+  animation's pointer null it walks the interrupt table for a frame whose third byte (a vector's
+  segment's low byte) has bit 1 set. Under DOS one soon has; the program's unused vectors all named
+  F000, so the walk never ended. Vectors 20h and up now name their stubs as F002:FDE0+V, the same
+  bytes; the first 32 keep F000, which the Loader looks for to find the guest's memory (#27).
+- Many colours were one shade below DOSBox's (64 for its 65, 165 for its 166): the DAC's 6-bit
+  values went to 8 bits as `v * 255 / 63`. Now `v << 2 | v >> 4`, DOSBox's own conversion, and a
+  picture of the same scene matches DOSBox's pixel for pixel but for what moves (#30).
 - Windows: files opened in binary mode, a temp file where tmpfile() fails, the mouse not scaled
   twice.
 

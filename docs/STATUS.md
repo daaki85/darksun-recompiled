@@ -83,6 +83,11 @@ it. CREATE CHARACTERS opens the roster (VIEW CHARACTER).
   Wake of the Ravager cases, and transfer (the utility carries the arena
   party into the sequel's roster, its three screens checked against
   references).
+- The picture against DOSBox (29 November, #30): the DAC's 6-bit values
+  go to 8 bits as DOSBox takes them (`v << 2 | v >> 4`; `v * 255 / 63` put
+  many colours one below DOSBox's, 64 for its 65, 165 for its 166), so a
+  grab of the same scene matches DOSBox's pixel for pixel but for what
+  moves (the sewers' views: the animated water and the pointer).
 
 ## Next
 
@@ -473,6 +478,29 @@ The program was lifted again on 28 November against the mod's
 - **Convergence**: clean after nine rounds on the five scripts, five of them after the interrupt fix
   (`entries/ds1o-704822a3`).
 
+**Into the sewers** (29 November, #27; the mod's play test,
+`playtest/logs/2026-11-29-recompiled-sewers.md` there). From a save at the
+slave pens' grate, with the Loader attached:
+
+- **Loading stopped on three helper routines** no headless run reaches
+  (`no function at B6BCD`, then BCBBE and BD4FE); three rounds of lifting
+  cleared them (`entries/ds1o-5bed4834`).
+- **Going down the grate hung on PLEASE WAIT**, with the mod or without.
+  Leaving a region the game removes each map object, and for a party figure
+  it first plays the figure's animation to its last frame: 8-byte frames
+  from the animation's far pointer until one's third byte has bit 1 set.
+  That pointer is null just then, so the frames are the interrupt table.
+  Under DOS the walk ends at once (vector 8's segment); here every unused
+  vector named F000 (low byte 00), and it never ended. Vectors 20h and up
+  now name their stubs as F002:FDE0+V, the same bytes; the first 32 keep
+  F000, which the Loader looks for to find the guest's memory.
+- **Played on**, the program and DOSBox side by side: the sewers' first
+  rooms, west to Mikquetzl's temple gate, the Tari guard and the Warren
+  Chief, the same lines and the same pictures in both (after the palette
+  fix above). The Loader's talk log missed some chosen replies here, which
+  the game flashes for about 7 ms where DOSBox takes 27 to 40: the Loader
+  now notes each one as it is flashed (the mod's pull request 390).
+
 ## Wake of the Ravager with the Obsidian Edition mod
 
 `tools/build_mod.sh <mod> ravager` builds the mod's sequel, `DSUNLOG2.EXE`
@@ -573,6 +601,16 @@ built on the stack; now only when SS is the data segment), so the mod's M map
 never closed; and the helper's ways back after a near CALL to a routine that
 leaves by a pushed address (TAIL_CALL, TAIL_GO) are resume blocks, not
 functions (lifted as functions, the fountain fight went astray at its start).
+
+Lifted again on 29 November against the sequel's helper with Shattered
+Lands' brief message box and the save pages (the mod's pull requests 372
+and 374; `entries/ds2o-ce01bc40`): a notice's wait 0.04 s, the options'
+MESSAGE DELAY slider adding its time, Space and a click closing it at
+once. The LOAD SAVED GAME window's page buttons crashed the program at
+first (a popped way back no convergence run reached); the mod's pull
+request 377 returns with plain RETs, and `converge_mod.sh`'s Ravager runs
+now open the window, turn its pages and close it (#26,
+`entries/ds2o-7c659eb7`).
 
 Not seen yet: the creation screen (the CREATE script finds no miss, but
 nobody has looked at its pictures), the mod's sequel screens (quest list,
