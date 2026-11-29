@@ -4,6 +4,18 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased (October to November 2026)
 
+**The game built on the player's machine: faster, and ready for the mod's next release** (29 November)
+- The builder compiles with GCC, which the zip now carries (cut down from MSYS2's MinGW-w64 GCC,
+  `tools/pack_gcc.sh`), a file to each core: the game runs faster than a developer's build
+  (about 1.4 to 1.5 times, against TinyCC's 0.35). TinyCC stays for when GCC fails.
+- TinyCC's code about 40% faster: the translated code's memory, stack and flag helpers written
+  without branches (`runtime/module_fast.h`), checked against `cpu.h`'s.
+- A mod release newer than the program builds with every earlier release's entry lists carried onto
+  its helper by label (`tools/entries_carry.py`, `entries/*/carry.txt`): on the helpers of 29
+  November that held every routine a full convergence found. A run that reaches a routine the build
+  missed makes the next start build again with it. CI checks each saved list can be carried.
+- A module game reads its image from beside its module, not from `--build`.
+
 **Built on the player's machine** (29 November)
 - A release carries none of the games: `dsun.exe` is built with no game in it, and the first time
   it starts a game it builds that game's code from the player's own copy, with the builder the zip

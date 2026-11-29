@@ -76,16 +76,24 @@ A release carries none of the games: the translated code is SSI's program in ano
 made on the player's machine from their own copy, as the mod's Loader patches the player's own files.
 The release's `dsun.exe` is built with no game linked in (`GAME_BUILDS=none`); beside it,
 `builder/` holds `tools/build_game.py` with the tools it runs (a small copy of this repository's
-layout: `tools/`, `runtime/`'s headers, pcrecomp's decoder and lifter, `entries/`), TinyCC, NASM
-and an embeddable Python (`tools/setup_builder_tools.sh` makes or fetches the three,
-`tools/package_release.sh` packs the zip and refuses to pack anything made from a game).
+layout: `tools/`, `runtime/`'s headers, pcrecomp's decoder and lifter, `entries/`), GCC, TinyCC,
+NASM and an embeddable Python (`tools/setup_builder_tools.sh` makes or fetches the last three, CI's
+`gcc-pack` job cuts MSYS2's MinGW-w64 GCC down to what a module's compile reads,
+`tools/pack_gcc.sh`; `tools/package_release.sh` packs the zip and refuses to pack anything made
+from a game).
 
 `build_game.py <tag> --game <folder> --out build/<tag>` does for one game what
 `tools/build_all.sh` and `tools/build_mod.sh` do (the image, the kept entry-point lists, the
 finder, the lifter, the drivers; for the mod's builds, the plain game's lists moved to the mod's
 places and the helper's routines read with NASM), so its `gen/` and `image.bin` are byte for byte
 a developer's, and then compiles `gen/` with `runtime/module_stubs.c` into a module,
-`build/<tag>/game.dll` (`game.so`), with TinyCC: about a second for a game, against GCC's minutes.
+`build/<tag>/game.dll` (`game.so`). With GCC (`-O1`, a file to each core: about two minutes on four
+cores) the game runs faster than a developer's own build; with TinyCC (seconds) at about half that,
+so TinyCC is what the builder falls back on when GCC fails, or is not there (`--cc` picks one). The
+translated code calls `runtime/module_fast.h`'s inline helpers for the memory, the stack and the
+flags rather than `cpu.h`'s functions: written for a compiler that doesn't optimise (no branch for
+a flag, one load or store for a word, the rare cases in `module_stubs.c`), and checked against
+`cpu.h`'s on every 8- and 16-bit input and millions of 32-bit ones.
 It writes `built-from.txt`: the builder's format and the sizes and CRC-32s of the files it read.
 
 A module can't link against the program on every system, so the program hands it a table when it

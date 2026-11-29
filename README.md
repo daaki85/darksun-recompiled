@@ -124,7 +124,7 @@ since its pull request 78, after 2.12.3).
 
 **Releases** carry this project's code and the free tools it builds with, and none of the games:
 `tools/setup_mingw_sdl.sh` and `tools/setup_builder_tools.sh` once (TinyCC, NASM and Python for
-Windows), then `tools/package_release.sh` makes `build/release/darksun-recompiled-windows-x64.zip`:
+Windows; the GCC the zip also carries is made on Windows by the workflow, `tools/pack_gcc.sh`), then `tools/package_release.sh` makes `build/release/darksun-recompiled-windows-x64.zip`:
 `dsun.exe` with no game linked in, and `builder/`, which makes each game's module
 (`build/<tag>/game.dll`) from the player's own copy the first time the program starts that game
 (`tools/build_game.py`; docs/DESIGN.md, "Built on the player's machine"). The GitHub workflow

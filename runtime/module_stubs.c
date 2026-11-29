@@ -29,6 +29,36 @@ void ds_mem_write8_slow(CPU *cpu, uint32_t a, uint8_t v)
 {
     if (!ds_rt->recomp_mem_write8(cpu, a, v)) cpu->mem[a] = v;
 }
+/* module_fast.h's words that wrap at the segment's end or touch a hooked byte: byte by byte, as
+ * cpu.h's mem_read16/mem_write16 do with the hook (VGA reads hooked; writes to the VGA and to the
+ * watched word). A 32-bit access is two 16-bit ones, the second at offset+2 (wrapping as cpu.h's). */
+static uint8_t rd8(CPU *cpu, uint32_t a)
+{
+    return ((uint32_t)(a - 0xA0000u) < 0x10000u) ? ds_mem_read8_slow(cpu, a) : cpu->mem[a];
+}
+static void wr8(CPU *cpu, uint32_t a, uint8_t v)
+{
+    if ((uint32_t)(a - 0xA0000u) < 0x10000u || ((a ^ *ds_watch) & ~1u) == 0) ds_mem_write8_slow(cpu, a, v);
+    else cpu->mem[a] = v;
+}
+uint16_t ds_mem_read16_slow(CPU *cpu, uint16_t s, uint16_t o)
+{
+    return (uint16_t)(rd8(cpu, SEG_OFF(s, o)) | (rd8(cpu, SEG_OFF(s, (uint16_t)(o + 1))) << 8));
+}
+void ds_mem_write16_slow(CPU *cpu, uint16_t s, uint16_t o, uint16_t v)
+{
+    wr8(cpu, SEG_OFF(s, o), (uint8_t)(v & 0xFF));
+    wr8(cpu, SEG_OFF(s, (uint16_t)(o + 1)), (uint8_t)(v >> 8));
+}
+uint32_t ds_mem_read32_slow(CPU *cpu, uint16_t s, uint16_t o)
+{
+    return ds_mem_read16_slow(cpu, s, o) | ((uint32_t)ds_mem_read16_slow(cpu, s, (uint16_t)(o + 2)) << 16);
+}
+void ds_mem_write32_slow(CPU *cpu, uint16_t s, uint16_t o, uint32_t v)
+{
+    ds_mem_write16_slow(cpu, s, o, (uint16_t)(v & 0xFFFF));
+    ds_mem_write16_slow(cpu, s, (uint16_t)(o + 2), (uint16_t)(v >> 16));
+}
 
 #define DS_STUB(ret, name, params, args) ret name params { return ds_rt->name args; }
 #define DS_VSTUB(name, params, args) void name params { ds_rt->name args; }

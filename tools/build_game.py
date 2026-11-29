@@ -42,6 +42,7 @@ GAMES = {            # tag: (the file it is made from, the game's command tail, 
     'ds2o': ('DSUNLOG2.EXE', '-W0 -L', 'ds2'),
 }
 HELPERS = {'ds1o': 'DSCLOG.EXE', 'ds2o': 'DSCLOG2.EXE'}
+NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)      # (the compiler's runs: no console of their own on Windows)
 SIZES = {'ds1': 611408, 'ds2': 634416, 'ct': 24761}
 
 
@@ -218,20 +219,33 @@ def helper_seeds(out, helper):
 
 # ---- the compiler -----------------------------------------------------------------------------------
 def compiler(want=None):
-    """[command, kind]: the TinyCC the release carries, else $CC, else tcc or cc on the PATH."""
+    """[command, kind]: --cc, else $CC, else the release's GCC (builder/gcc: the faster game, built in a
+    couple of minutes), else its TinyCC (builder/tcc: built in seconds, the game about half as
+    fast), else cc, gcc or tcc on the PATH. kind is 'cc' (GCC's options) or 'tcc'."""
+    def kind_of(cmd):
+        return 'tcc' if 'tcc' in os.path.basename(cmd).lower() else 'cc'
     if want:
-        return [want], 'tcc' if 'tcc' in os.path.basename(want).lower() else 'cc'
-    for p in (os.path.join(ROOT, 'tcc', 'tcc.exe'), os.path.join(ROOT, 'tcc', 'tcc')):
-        if os.path.exists(p):
-            return [p], 'tcc'
+        return want.split(), kind_of(want.split()[0])
     if os.environ.get('CC'):
-        return os.environ['CC'].split(), 'tcc' if 'tcc' in os.environ['CC'] else 'cc'
-    for name in ('tcc', 'cc', 'gcc'):
+        return os.environ['CC'].split(), kind_of(os.environ['CC'].split()[0])
+    for p in (os.path.join(ROOT, 'gcc', 'bin', 'gcc.exe'), os.path.join(ROOT, 'tcc', 'tcc.exe'),
+              os.path.join(ROOT, 'tcc', 'tcc')):
+        if os.path.exists(p):
+            return [p], kind_of(p)
+    for name in ('cc', 'gcc', 'tcc'):
         p = shutil.which(name)
         if p:
-            return [p], 'tcc' if name == 'tcc' else 'cc'
+            return [p], kind_of(name)
     raise BuildError('no C compiler: the release carries TinyCC in builder/tcc (unzip it again, whole), '
                      'or set CC')
+
+
+def fallback_tcc():
+    """The release's TinyCC, or tcc on the PATH: what a failed GCC build falls back on."""
+    for p in (os.path.join(ROOT, 'tcc', 'tcc.exe'), os.path.join(ROOT, 'tcc', 'tcc'), shutil.which('tcc')):
+        if p and os.path.exists(p):
+            return p
+    return None
 
 
 def compile_module(out, tag, cc=None):
@@ -243,23 +257,82 @@ def compile_module(out, tag, cc=None):
     target = os.path.join(out, name)
     tmp = target + '.new'
     cmd, kind = compiler(cc)
-    flags = ['-shared', '-w', f'-DDS_MODULE', f'-DDS_MODULE_GAME={tag}_game',
+    flags = ['-w', '-DDS_MODULE', f'-DDS_MODULE_GAME={tag}_game',
              '-I' + os.path.join(ROOT, 'runtime'),
              '-I' + os.path.join(ROOT, 'third_party', 'pcrecomp', 'runtime', 'recomp16'), '-I' + gen]
-    if kind == 'cc':
-        flags += ['-fPIC', '-O1', '-fno-strict-aliasing']
-    if os.name != 'nt' and kind == 'tcc':
+    if os.name != 'nt':
         flags += ['-fPIC']
-    p = subprocess.run(cmd + flags + ['-o', tmp] + srcs, cwd=out, stdout=subprocess.PIPE,
-                       stderr=subprocess.STDOUT, text=True, errors='replace')
-    if LOG and p.stdout.strip():
-        LOG.write(p.stdout); LOG.flush()
-    if p.returncode != 0 or not os.path.exists(tmp):
-        raise BuildError('the compiler stopped:\n' + '\n'.join(p.stdout.splitlines()[-15:]))
+    try:
+        if kind == 'cc':
+            compile_gcc(out, cmd, flags, srcs, tmp)
+        else:
+            run_compiler(out, cmd + ['-shared'] + flags + ['-o', tmp] + srcs)
+    except BuildError as e:
+        t = fallback_tcc()
+        if kind == 'tcc' or not t:
+            raise
+        say(f'      {os.path.basename(cmd[0])} failed; TinyCC instead (the game will run slower):')
+        say('      ' + str(e).splitlines()[-1][:200])
+        cmd, kind = [t], 'tcc'
+        run_compiler(out, cmd + ['-shared'] + flags + ['-o', tmp] + srcs)
     if os.path.exists(target):
         os.remove(target)
     os.replace(tmp, target)
     return target, os.path.basename(cmd[0])
+
+
+def compiler_env(cmd):
+    """The compiler's own folder first on the PATH: GCC finds as and ld there (builder/gcc/bin)."""
+    env = dict(os.environ)
+    env['PATH'] = os.path.dirname(os.path.abspath(cmd[0])) + os.pathsep + env.get('PATH', '')
+    return env
+
+
+def run_compiler(cwd, argv):
+    p = subprocess.run(argv, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                       errors='replace', creationflags=NO_WINDOW, env=compiler_env(argv))
+    if LOG and p.stdout.strip():
+        LOG.write(p.stdout); LOG.flush()
+    if p.returncode != 0:
+        raise BuildError('the compiler stopped:\n' + '\n'.join(p.stdout.splitlines()[-15:]))
+
+
+def compile_gcc(out, cmd, flags, srcs, tmp):
+    """GCC: each file on its own, as many at once as the machine has cores, then the link."""
+    obj = os.path.join(out, 'obj')
+    shutil.rmtree(obj, ignore_errors=True)
+    os.makedirs(obj)
+    opt = ['-O1', '-fno-strict-aliasing']
+    jobs = max(1, min(os.cpu_count() or 1, 16))
+    pending, running, objs, done = list(srcs), [], [], 0
+    say(f'      GCC, {jobs} at a time: {len(srcs)} files')
+    t0 = time.time()
+    while pending or running:
+        while pending and len(running) < jobs:
+            src = pending.pop(0)
+            o = os.path.join(obj, os.path.splitext(os.path.basename(src))[0] + '.o')
+            objs.append(o)
+            log = open(o + '.log', 'w')
+            running.append((subprocess.Popen(cmd + ['-c'] + opt + flags + ['-o', o, src], cwd=out, stdout=log,
+                                             stderr=subprocess.STDOUT, creationflags=NO_WINDOW,
+                                             env=compiler_env(cmd)), log, o))
+        time.sleep(0.2)
+        for r in list(running):
+            if r[0].poll() is None:
+                continue
+            running.remove(r); r[1].close()
+            text = open(r[2] + '.log', errors='replace').read()
+            if LOG and text.strip():
+                LOG.write(text); LOG.flush()
+            if r[0].returncode != 0:
+                for x in running:
+                    x[0].kill()
+                raise BuildError('the compiler stopped:\n' + '\n'.join(text.splitlines()[-15:]))
+            done += 1
+            if done % 8 == 0 or done == len(srcs):
+                say(f'      {done} of {len(srcs)} compiled ({int(time.time() - t0)} s)')
+    run_compiler(out, cmd + ['-shared', '-o', tmp] + objs)
+    shutil.rmtree(obj, ignore_errors=True)
 
 
 # ---- one game -----------------------------------------------------------------------------------------

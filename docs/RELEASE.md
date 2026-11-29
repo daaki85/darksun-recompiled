@@ -8,7 +8,8 @@ others can run and report on. Nothing here is automatic yet; the checklist is th
 - `darksun-recompiled-windows-x64.zip` (`tools/package_release.sh`; the GitHub workflow builds it
   on every push): `dsun.exe` with no game linked in, `SDL2.dll`, `builder/` (the player-side
   builder, `tools/build_game.py` and the tools it runs, the entry-point lists in `entries/`, and
-  TinyCC, NASM and an embeddable Python, with their licences), the licences of what is linked in
+  GCC (the workflow's gcc-pack job, `tools/pack_gcc.sh`), TinyCC, NASM and an embeddable Python,
+  with their licences and where their source is), the licences of what is linked in
   (SDL2, Nuked OPL3, stb_vorbis, Spleen, mt32emu), `README.md`, `PLAYING.md`.
 - The source, tagged. Linux users build it (README.md, `tools/build_all.sh`, or the program alone
   with `-DGAME_BUILDS=none`, which builds the games as on Windows).

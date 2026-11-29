@@ -150,8 +150,8 @@ cmake --build build/cmake
 ./build/cmake/dsun --game ~/GOG\ Games/Dark\ Sun\ Shattered\ Lands
 ```
 
-You need Python 3, a C compiler (TinyCC, `tcc`, when it is installed, else
-`cc`), CMake, Ninja, SDL2's development package and, for the mod, `nasm`.
+You need Python 3, a C compiler (`cc`, or TinyCC, `tcc`, when there is no
+other), CMake, Ninja, SDL2's development package and, for the mod, `nasm`.
 The games it builds go into `build/cmake/build/<game>`.
 
 ## The first start: building the game
@@ -164,8 +164,10 @@ first time you start that game:
    (**Cancel** stops, and nothing is made).
 2. A window shows the builder's steps: it reads the game's `DSUN.EXE`,
    finds its routines, translates them to C, translates the sound drivers,
-   and compiles the result with the small C compiler the zip carries
-   (TinyCC). Each game takes from a few seconds to a minute or two.
+   and compiles the result with the C compiler the zip carries (GCC).
+   Each game takes a minute or a few, depending on the computer. (When
+   GCC can't, the small TinyCC compiler the zip also carries builds it in
+   seconds instead; the game then runs about half as fast.)
 3. The game starts. Next time it starts at once.
 
 What it makes goes into `build\<game>` beside `dsun.exe` (`ds1`, `ds2`, `ct`

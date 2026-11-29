@@ -55,7 +55,10 @@ cp third_party/pcrecomp/runtime/recomp16/cpu.h "$B/third_party/pcrecomp/runtime/
 cp third_party/pcrecomp/LICENSE "$B/third_party/pcrecomp/LICENSE.txt"
 cp -r entries "$B/entries"
 cp -r "$TOOLS_DIR/tcc" "$TOOLS_DIR/nasm" "$TOOLS_DIR/python" "$B/"
-printf 'This folder is the builder: the first time dsun.exe starts a game it runs\r\npython\\python.exe tools\\build_game.py, which makes the game'"'"'s module (build\\<game>\\game.dll\r\nbeside dsun.exe) from your own copy of the game, with tcc\\tcc.exe. Nothing it makes is sent anywhere.\r\n' > "$B/README.txt"
+# GCC (tools/pack_gcc.sh, made on Windows by CI's gcc-pack job): when it is there the builder uses it
+# (the game about three times as fast as with TinyCC), else TinyCC alone
+if [ -f "$TOOLS_DIR/gcc/bin/gcc.exe" ]; then cp -r "$TOOLS_DIR/gcc" "$B/"; else echo "no GCC in $TOOLS_DIR/gcc: the release builds with TinyCC only"; fi
+printf 'This folder is the builder: the first time dsun.exe starts a game it runs\r\npython\\python.exe tools\\build_game.py, which makes the game'"'"'s module (build\\<game>\\game.dll\r\nbeside dsun.exe) from your own copy of the game, with gcc\\bin\\gcc.exe (or tcc\\tcc.exe when GCC fails).\r\nNothing it makes is sent anywhere.\r\n' > "$B/README.txt"
 # Nothing of a game: no image, no translated code, no module, no game file.
 bad=$(find "$OUT" \( -iname 'image.bin' -o -iname 'game.dll' -o -iname 'game.so' -o -iname 'recomp_*.c' -o -iname 'drv_*.c' \
                     -o -iname '*.gff' -o -iname 'dsun.exe' -path '*/builder/*' -o -iname 'functions.json' -o -iname 'layout.json' \) -print)

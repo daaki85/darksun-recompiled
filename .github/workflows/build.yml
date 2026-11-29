@@ -42,10 +42,25 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: test-logs, path: build/tests/*/log.txt }
 
+  # The GCC a release carries (tools/pack_gcc.sh): MSYS2's MinGW-w64 GCC cut down to what a
+  # module's compile uses, checked to work on its own.
+  gcc-pack:
+    runs-on: windows-latest
+    defaults: { run: { shell: "msys2 {0}" } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - uses: msys2/setup-msys2@v2
+        with: { msystem: MINGW64, update: false, install: mingw-w64-x86_64-gcc }
+      - run: sh tools/pack_gcc.sh build/builder-tools/gcc
+      - uses: actions/upload-artifact@v4
+        with: { name: builder-gcc, path: build/builder-tools/gcc }
+
   # The public release: this project's code and the free tools it builds with, and none of the
   # games (tools/package_release.sh refuses to pack anything made from one). No secret needed.
   release:
     runs-on: ubuntu-24.04
+    needs: gcc-pack
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
@@ -58,7 +73,39 @@ jobs:
         run: |
           sudo sh tools/setup_mingw_sdl.sh
           sh tools/setup_builder_tools.sh
+      - uses: actions/download-artifact@v4
+        with: { name: builder-gcc, path: build/builder-tools/gcc }
       - name: The zip
         run: sh tools/package_release.sh
       - uses: actions/upload-artifact@v4
         with: { name: darksun-recompiled-windows-x64, path: build/package/release }
+
+  # The release on Windows, as a player has it: each compiler builds Shattered Lands' module from
+  # the game, and the game runs; how fast each runs goes to the log. Nothing made from the game is
+  # kept (no artifact). Needs the GAME_ARCHIVE_URL secret; without it, only the GCC's own check.
+  windows:
+    runs-on: windows-latest
+    needs: release
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: darksun-recompiled-windows-x64, path: rel }
+      - name: The games
+        env: { URL: "${{ secrets.GAME_ARCHIVE_URL }}" }
+        run: |
+          if [ -z "$URL" ]; then echo "no GAME_ARCHIVE_URL secret: nothing to build"; exit 0; fi
+          mkdir -p game && curl -sSL "$URL" | tar -xz -C game
+      - name: Build and play Shattered Lands with GCC, then with TinyCC
+        run: |
+          [ -f game/ds1/DSUN.EXE ] || exit 0
+          cd rel/darksun-recompiled
+          G=$(cygpath -w "$GITHUB_WORKSPACE/game/ds1")
+          for cc in gcc tcc; do
+            if [ $cc = tcc ]; then export DS_BUILD_ARGS="--cc $(cygpath -w "$PWD/builder/tcc/tcc.exe")"; fi
+            s=$(date +%s)
+            ./dsun.exe --headless --build-only --rebuild --game "$G" > build-$cc.txt 2>&1 || { cat build-$cc.txt; cat build/ds1/build.log; exit 1; }
+            echo "$cc: built in $(( $(date +%s) - s )) s"; grep -h "KB (" build/ds1/build.log || true
+            DS_TRACE_MOUSE=1 ./dsun.exe --headless --seconds 28 --game "$G" > run-$cc.txt 2>&1 || true
+            grep "tick polls" run-$cc.txt | sed -n '18,24p' | awk -v c=$cc '{s+=$2; n++} END {print c ": " (n ? s/n : 0) " polls/s on the title screen"}'
+          done
+          rm -rf build
