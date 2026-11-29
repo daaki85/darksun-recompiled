@@ -695,6 +695,17 @@ static uint8_t *xms_ptr(CPU *cpu, uint16_t h, uint32_t off, uint32_t len)
     return xms_mem(cpu, h) + off;
 }
 
+/* handle 0's seg:off inside video memory (A000h-AFFFh) for LEN bytes: its linear address in *LIN */
+static int xms_vga(uint16_t h, uint32_t off, uint32_t len, uint32_t *lin)
+{
+    if (h) return 0;
+    *lin = ((off >> 16) << 4) + (off & 0xFFFF);
+    return *lin >= 0xA0000 && *lin + len <= 0xB0000;
+}
+
+int recomp_mem_read8(CPU *cpu, uint32_t addr, uint8_t *out);
+int recomp_mem_write8(CPU *cpu, uint32_t addr, uint8_t val);
+
 /* the first gap of KB kilobytes in the pool, leaving out handle SKIP's block; -1 if none */
 static long xms_gap(unsigned kb, int skip)
 {
@@ -760,6 +771,22 @@ void xms_service(CPU *cpu)
         uint32_t so = mem_read32(cpu, ds, (uint16_t)(si + 6));
         uint16_t dh = mem_read16(cpu, ds, (uint16_t)(si + 10));
         uint32_t dof = mem_read32(cpu, ds, (uint16_t)(si + 12));
+        uint32_t sv, dv;
+        int s_vga = xms_vga(sh, so, len, &sv), d_vga = xms_vga(dh, dof, len, &dv);
+        if (s_vga || d_vga) {
+            /* video memory (A000h-AFFFh) through the VGA, as a real driver's copy reads and writes it:
+             * the read map and the map mask choose the plane (the mod's helpers keep the creation screen
+             * in a block this way, a plane at a time, before each of DONE's pick windows: SCR_KEEP) */
+            uint8_t *sp = s_vga ? NULL : xms_ptr(cpu, sh, so, len), *dp = d_vga ? NULL : xms_ptr(cpu, dh, dof, len);
+            if ((!s_vga && !sp) || (!d_vga && !dp) || (len & 1)) { cpu->ax = 0; cpu->bl = 0xA7; break; }
+            for (uint32_t i = 0; i < len; i++) {
+                uint8_t v;
+                if (s_vga) recomp_mem_read8(cpu, sv + i, &v); else v = sp[i];
+                if (d_vga) recomp_mem_write8(cpu, dv + i, v); else dp[i] = v;
+            }
+            cpu->ax = 1;
+            break;
+        }
         uint8_t *s = xms_ptr(cpu, sh, so, len), *d = xms_ptr(cpu, dh, dof, len);
         if (!s || !d || (len & 1)) { cpu->ax = 0; cpu->bl = 0xA7; break; }
         memmove(d, s, len);
