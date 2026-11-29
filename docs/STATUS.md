@@ -518,6 +518,19 @@ routines; four rounds on the helper of the same day). What it took, beyond the d
   from the segment table's word before the instruction reads them, as the
   overlay manager would have fixed them up after WW_SETUP. Whirlwind then
   logged the same lines as in DOSBox and drew its funnel.
+- **The same blind spot in Shattered Lands** (29 November): DSCLOG's SEG_MOVE moves
+  the segments of selectors 3A8h (the spells' ground pictures, with the mod's
+  new entries for Blade Barrier, Wall of Thorns, Fire Seeds and Whirlwind),
+  3B8h and 3C0h into its own memory and rewrites their segment-table words.
+  3B8h and 3C0h were known to the image builder; 3A8h was not, so 109 overlay
+  words still pointed at the old copy (a diff of the running program's segment
+  table against image.bin found it). The image builder now takes every
+  `SEL_<name> equ` the helper's source names (`helper_symbols.moved_selectors`)
+  and reads those overlay words from the segment table at run time, as for
+  WW_SETUP. Whirlwind cast in the fountain fight then logged its damage,
+  saves and sweeps and drew its funnel. Both mod builds' entry lists were
+  saved for the helpers of the 29th (DSCLOG's TAIL_GO and TAIL_CALL ways back
+  at `.back`, its FAR_GAME returns and WORN_ALL's `.item` visit added).
 - The Loader (mod PR, `dsloader/launch.py`) starts the sequel on this
   program when it has `build/ds2o`, after preparing the sequel's files
   and widening its sheets as for DOSBox; DOSBox-X chosen in its settings

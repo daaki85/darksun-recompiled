@@ -111,6 +111,23 @@ def code_refs(asm_path, exe_path):
     return out
 
 
+def moved_selectors(asm_path):
+    """The overlay selectors the helper's source names (`SEL_<name> equ 0x...`: DSCLOG's SEG_MOVE moves
+    the segments of 3A8h, 3B8h and 3C0h into its own memory and rewrites their segment-table words at
+    start-up, and checks 3B0h's). The image builder has the overlays read each of these selectors'
+    segments from the segment table at run time, as the overlay manager would have fixed them up."""
+    out = set()
+    folder = os.path.dirname(os.path.abspath(asm_path))
+    files = [os.path.basename(asm_path)]
+    for f in files:
+        text = open(os.path.join(folder, f), encoding='latin-1').read()
+        for inc in re.findall(r'^\s*%include\s+"([^"]+)"', text, re.M):
+            if inc not in files and os.path.exists(os.path.join(folder, inc)):
+                files.append(inc)
+        out |= {int(v, 16) for v in re.findall(r'^SEL_\w+\s+equ\s+0x([0-9A-Fa-f]+)', text, re.M)}
+    return out
+
+
 CODE_RE = re.compile(r'^([A-Za-z_][\w]*):\s*(?:;.*)?$')
 DATA_WORDS = ('db', 'dw', 'dd', 'dq', 'times', 'resb', 'resw', 'resd', 'equ', 'incbin', 'align', '%')
 
