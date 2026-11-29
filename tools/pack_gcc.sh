@@ -11,8 +11,11 @@
 set -e
 OUT=${1:?usage: pack_gcc.sh OUT}
 cd "$(dirname "$0")/.."
+mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
 M=$(cd "$(dirname "$(command -v gcc)")/.." && pwd)                 # /mingw64
-V=$(gcc -dumpversion); T=$(gcc -dumpmachine)
+V=$(gcc -dumpversion)
+CC1=$(cygpath -u "$(gcc -print-prog-name=cc1)"); COLLECT2=$(cygpath -u "$(gcc -print-prog-name=collect2)")
+LIBEXEC=$(dirname "$CC1"); GCCLIB=$(dirname "$(cygpath -u "$(gcc -print-libgcc-file-name)")")
 T0=$(mktemp -d)
 trap 'rm -rf "$T0"' EXIT
 cat > "$T0/standin.c" <<'EOF'
@@ -32,7 +35,7 @@ I="-Iruntime -Ithird_party/pcrecomp/runtime/recomp16"
 gcc -w -O1 -DDS_MODULE -DDS_MODULE_GAME=standin_game $I -MD -MF "$T0/a.d" -c "$T0/standin.c" -o "$T0/a.o"
 gcc -w -O1 -DDS_MODULE -DDS_MODULE_GAME=standin_game $I -MD -MF "$T0/b.d" -c runtime/module_stubs.c -o "$T0/b.o"
 gcc -shared -o "$T0/t.dll" "$T0/a.o" "$T0/b.o" -Wl,--trace > "$T0/trace.txt"
-rm -rf "$OUT"; mkdir -p "$OUT"
+rm -rf "$OUT"/*
 keep() {                       # keep FILE (a path under $M, in any of the spellings the tools print)
   f=$(cygpath -u "$1" 2>/dev/null || echo "$1")
   f=$(realpath -m "$f")
@@ -46,8 +49,8 @@ cat "$T0/a.d" "$T0/b.d" | tr ' \\' '\n\n' | grep -E '\.h$' | while read -r h; do
 # the libraries and start-up objects the link read ("(x)y" and plain paths)
 sed -e 's/^.*(\(.*\))\(.*\)$/\1/' -e 's/^[ \t]*//' "$T0/trace.txt" | grep -E '\.(a|o)$' | while read -r l; do keep "$l"; done
 # the programs, and the DLLs they load
-PROGS="$M/bin/gcc.exe $M/bin/as.exe $M/bin/ld.exe $M/libexec/gcc/$T/$V/cc1.exe $M/libexec/gcc/$T/$V/collect2.exe"
-[ -f "$M/libexec/gcc/$T/$V/liblto_plugin.dll" ] && PROGS="$PROGS $M/libexec/gcc/$T/$V/liblto_plugin.dll"
+PROGS="$M/bin/gcc.exe $M/bin/as.exe $M/bin/ld.exe $CC1 $COLLECT2"
+[ -f "$LIBEXEC/liblto_plugin.dll" ] && PROGS="$PROGS $LIBEXEC/liblto_plugin.dll"
 [ -f "$M/bin/ld.bfd.exe" ] && PROGS="$PROGS $M/bin/ld.bfd.exe"
 for p in $PROGS; do
   keep "$p"
@@ -55,8 +58,8 @@ for p in $PROGS; do
 done
 # the specs-less driver looks for its own include-fixed and limits headers beside its version
 for d in include include-fixed; do
-  [ -d "$M/lib/gcc/$T/$V/$d" ] && for f in limits.h syslimits.h stddef.h stdarg.h stdint.h stdint-gcc.h; do
-    [ -f "$M/lib/gcc/$T/$V/$d/$f" ] && keep "$M/lib/gcc/$T/$V/$d/$f"; done
+  [ -d "$GCCLIB/$d" ] && for f in limits.h syslimits.h stddef.h stdarg.h stdint.h stdint-gcc.h; do
+    [ -f "$GCCLIB/$d/$f" ] && keep "$GCCLIB/$d/$f"; done
 done
 # the licences, and where the source is
 mkdir -p "$OUT/licenses"
@@ -70,4 +73,5 @@ printf 'GCC %s for 64-bit Windows, cut down from MSYS2'"'"'s MinGW-w64 packages 
     -DDS_MODULE_GAME=standin_game -I"$(cygpath -w "$OLDPWD/runtime")" \
     -I"$(cygpath -w "$OLDPWD/third_party/pcrecomp/runtime/recomp16")" -shared -o alone.dll standin.c \
     "$(cygpath -w "$OLDPWD/runtime/module_stubs.c")" ) || { echo "the cut-down GCC does not work alone"; exit 1; }
+echo "cc1: $CC1"
 echo "GCC $V packed: $(du -sh "$OUT" | cut -f1) in $OUT"
