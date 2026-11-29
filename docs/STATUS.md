@@ -503,6 +503,19 @@ routines; four rounds on the helper of the same day). What it took, beyond the d
   went nowhere. The finder now reads such a table (a `call [di+X]` with a
   `mov cx,N` and a `repne` before it: N words at X), which gives ds2 and
   ds2o ten functions, ds1 and ds1o nine; nothing else changed.
+- **Whirlwind cast and did nothing** (29 November; DOSBox: 2d8 to each
+  creature in the funnel, saves, "swept off its feet"). DSCLOG2's WW_SETUP
+  rewrites the game at start-up to point at its own copy of the areas'
+  table: 7 `mov ax, <segment>` in the resident code and the overlays'
+  selector 3D0h in the segment table. The lifter baked the 7 immediates
+  into the C, and the image builder baked the selector into the 63 overlay
+  words fixed up from it, so the game never saw the copy. The helper's
+  table (`ww_refs`, read through `tools/helper_symbols.py`'s CODE_REFS) now
+  goes into the layout: `smc_words`, code words the lifted code reads from
+  memory (lift16's `smc_imm`), and `smc_reads`, overlay words refreshed
+  from the segment table's word before the instruction reads them, as the
+  overlay manager would have fixed them up after WW_SETUP. Whirlwind then
+  logged the same lines as in DOSBox and drew its funnel.
 - The Loader (mod PR, `dsloader/launch.py`) starts the sequel on this
   program when it has `build/ds2o`, after preparing the sequel's files
   and widening its sheets as for DOSBox; DOSBox-X chosen in its settings

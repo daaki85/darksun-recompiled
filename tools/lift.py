@@ -89,6 +89,16 @@ class SiteLifter(Lifter):
         self.real_returns = real_returns
 
     def lift_instruction(self, inst, func_start):
+        at = inst.offset + inst.length - 2
+        src = getattr(self, 'smc_reads', {}).get(at)
+        if src is not None and inst.length >= 2:
+            # An overlay's word fixed up from a selector the helper rewrites (tools/build_image.py,
+            # smc_reads): the selector's word now in the segment table copied over it, as the
+            # overlay manager would have fixed it up, and the instruction reads it (smc_imm).
+            self._emit_label(inst.address)
+            self._emit(f'mem_write16(cpu, SEG_{self.seg:04X}, 0x{(at - self.seg * 16) & 0xFFFF:04X}, '
+                       f'mem_read16(cpu, 0x{src >> 4:04X}, 0x{src & 0xF:X}));',
+                       'a selector the helper rewrites: its segment now')
         if (inst.mnemonic == 'call' and inst.op1 and inst.op1.type == OpType.REL16
                 and (inst.op1.disp & 0xFFFF) == ((inst.address + inst.length) & 0xFFFF)):
             # `call .here / .here: pop si`: the mod's least-scores patch (dos/least_scores.asm)
@@ -247,6 +257,12 @@ def main(argv=None):
                 inside[owner[0]].append(at - funcs[owner[0]]['cs'] * 16)
         else:
             print(f'  interior entry {at:05X} (the layout) is in no function, skipped')
+    smc = set()                                 # (tools/build_image.py, smc_words)
+    for x in img.layout.get('smc_words', []):
+        smc |= {int(x, 16), int(x, 16) + 1}
+    smc_reads = {int(k, 16): int(v, 16) for k, v in img.layout.get('smc_reads', {}).items()}
+    for x in smc_reads:
+        smc |= {x, x + 1}
     entry_wrappers = {}                         # lin -> wrapper name (extra dispatch entries)
     for stub, target in img.stub_target.items():
         if target in known:
@@ -330,6 +346,8 @@ def main(argv=None):
         # the check return from them early.
         lf.unwind_sp = cs not in img.tsr_segs
         lift16._CODE_SEG = f'{cs:04X}'
+        lf.smc_imm = smc                            # (code words the helper rewrites: read from memory)
+        lf.smc_reads = smc_reads
         lf.jump_tables = {int(ip): [cs * 16 + arm for arm in arms]
                           for ip, arms in f['tables'].items()}
         resumes = bool(sites_here) or cs in img.tsr_segs      # (the helper's near calls check their return too)
