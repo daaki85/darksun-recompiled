@@ -15,7 +15,7 @@ jobs:
       - name: Packages
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q cmake ninja-build libsdl2-dev python3-pil tcc innoextract
+          sudo apt-get install -y -q cmake ninja-build libsdl2-dev python3-pil tcc innoextract nasm
       - name: Is the installers' token set?
         id: games
         env: { TOKEN: "${{ secrets.INSTALL_FILES_TOKEN }}" }
