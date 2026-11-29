@@ -104,7 +104,7 @@ and pointers to the three variables it reads (`g_drv_seg`, `g_recomp_tick_budget
 The stubs in the module forward through the table; one X-macro list makes both sides. The module
 checks the table's version and the sizes of `CPU` and `GameDesc`, and refuses another program's.
 
-`main.c` starts with the games linked in, adds the modules it finds in `build/<tag>` (beside the
+`main.c` (with `build.c`, which holds the modules' list and the builder) starts with the games linked in, adds the modules it finds in `build/<tag>` (beside the
 current folder or the program) whose `built-from.txt` has the current format, and stands in for
 the rest with what it knows of each (`KNOWN`: its tag, files and sizes), so the games are found as
 before. When the chosen game is a stand-in, or a mod build whose helper or patched game is not the
