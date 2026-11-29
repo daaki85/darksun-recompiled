@@ -45,7 +45,8 @@ keep() {                       # keep FILE (a path under $M, in any of the spell
   mkdir -p "$OUT/$(dirname "$r")" && cp -n "$f" "$OUT/$r"
 }
 # the headers (the .d files' names, a line each after the first)
-cat "$T0/a.d" "$T0/b.d" | tr ' \\' '\n\n' | grep -E '\.h$' | while read -r h; do keep "$h"; done
+sed -e 's/\\$//' "$T0/a.d" "$T0/b.d" | tr ' \t' '\n\n' | grep -E '\.h$' | while read -r h; do keep "$h"; done
+n=$(find "$OUT" -name '*.h' | wc -l); echo "$n headers kept"; [ "$n" -gt 10 ] || { echo "too few headers: the .d files"; cat "$T0/b.d"; exit 1; }
 # the libraries and start-up objects the link read ("(x)y" and plain paths)
 sed -e 's/^.*(\(.*\))\(.*\)$/\1/' -e 's/^[ \t]*//' "$T0/trace.txt" | grep -E '\.(a|o)$' | while read -r l; do keep "$l"; done
 # the programs, and the DLLs they load
