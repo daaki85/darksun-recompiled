@@ -20,14 +20,18 @@ match DOSBox's. Past that is untested. See [docs/STATUS.md](docs/STATUS.md).
 **Players:** install the games from GOG, unzip
 `darksun-recompiled-windows-x64.zip`, double-click `dsun.exe`: it finds the
 games and asks which to start (the mod and the party transfer among the
-buttons, when they are there). [docs/PLAYING.md](docs/PLAYING.md) is the
+buttons, when they are there). The zip carries none of the games: the first
+time it starts each one, it builds it from your own copy, on your computer,
+with the builder beside it (a minute or so, once; nothing is downloaded or
+sent). [docs/PLAYING.md](docs/PLAYING.md) is the
 how-to: what you need, installing on Windows or Linux, starting each game
 and the Obsidian Edition, the window and the keys, saves, sound, and what
 to do when something goes wrong.
 
-**This repository contains no game data or code.** You need the GOG release of
-the game; everything made from it (the memory image, the generated C, the
-program built from it) is made on your machine and stays out of git.
+**This repository contains no game data or code, and neither does a release.** You need
+the GOG release of the game; everything made from it (the memory image, the generated C, the
+program or module built from it) is made on your machine and stays out of git and out of the
+release zip (see "Releases" below).
 
 ## Building
 
@@ -118,7 +122,15 @@ folder, or named once with `dsloader launch --recompiled <path to dsun>`,
 and attaches its dice log and window to it (in the mod's main branch
 since its pull request 78, after 2.12.3).
 
-**Windows** (cross-built from Linux): `tools/setup_mingw_sdl.sh` once, then
+**Releases** carry this project's code and the free tools it builds with, and none of the games:
+`tools/setup_mingw_sdl.sh` and `tools/setup_builder_tools.sh` once (TinyCC, NASM and Python for
+Windows), then `tools/package_release.sh` makes `build/release/darksun-recompiled-windows-x64.zip`:
+`dsun.exe` with no game linked in, and `builder/`, which makes each game's module
+(`build/<tag>/game.dll`) from the player's own copy the first time the program starts that game
+(`tools/build_game.py`; docs/DESIGN.md, "Built on the player's machine"). The GitHub workflow
+builds that zip on every push, with no game anywhere near it.
+
+**Windows, with the games built in** (a private test build; cross-built from Linux): `tools/setup_mingw_sdl.sh` once, then
 `tools/package_windows.sh` makes `build/darksun-recompiled-windows-x64.zip`
 with `dsun.exe` and `SDL2.dll`. The translated code is the same; only the
 runtime is compiled for Windows.

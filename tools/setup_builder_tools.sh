@@ -1,0 +1,64 @@
+#!/bin/sh
+# setup_builder_tools.sh: the three programs a release carries for the player-side builder
+# (tools/build_game.py), made or fetched once into build/builder-tools/ for tools/package_release.sh:
+#
+#   tcc/     TinyCC for 64-bit Windows (LGPL 2.1), built here from its source at a pinned commit:
+#            it compiles each game's translated code into its module on the player's machine.
+#   nasm/    NASM for Windows (BSD 2-clause), built here from Ubuntu's source package: the mod's
+#            builds read the helper's routines from its source with it.
+#   python/  Python's embeddable package for Windows (PSF licence): runs the builder.
+#
+# Needs git, MinGW-w64 (x86_64-w64-mingw32-gcc), a C compiler, make, curl, unzip, and apt's source
+# packages (deb-src) for nasm. PYTHON_ZIP=<a python-X.Y.Z-embed-amd64.zip> skips the download.
+set -e
+cd "$(dirname "$0")/.."
+OUT=$PWD/build/builder-tools
+TCC_REPO=https://github.com/TinyCC/tinycc.git
+TCC_COMMIT=e23dabed154a8495f3ac1ff3cc9d04fa1c207893     # mob, 2026-10-16
+PY_VERSION=3.12.8
+mkdir -p "$OUT"
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+
+if [ ! -f "$OUT/tcc/tcc.exe" ]; then
+  echo "TinyCC $TCC_COMMIT"
+  git clone -q "$TCC_REPO" "$T/tcc-src"
+  git -C "$T/tcc-src" checkout -q "$TCC_COMMIT"
+  # its library for the Windows target, made by a cross compiler built for this machine
+  cp -r "$T/tcc-src" "$T/tcc-cross"
+  (cd "$T/tcc-cross" && ./configure >/dev/null && make -s cross-x86_64-win32 >/dev/null 2>&1)
+  # tcc.exe itself, by MinGW (its build runs c2str on this machine, so that one is made here first)
+  (cd "$T/tcc-src" && ./configure --cpu=x86_64 --targetos=WIN32 --cross-prefix=x86_64-w64-mingw32- >/dev/null \
+     && cc -DC2STR conftest.c -o c2str.exe && make -s tcc.exe >/dev/null 2>&1)
+  rm -rf "$OUT/tcc" && mkdir -p "$OUT/tcc/lib" "$OUT/tcc/include"
+  cp "$T/tcc-src/tcc.exe" "$T/tcc-src/libtcc.dll" "$OUT/tcc/"
+  x86_64-w64-mingw32-strip "$OUT/tcc/tcc.exe" "$OUT/tcc/libtcc.dll"
+  cp "$T/tcc-cross/x86_64-win32-libtcc1.a" "$OUT/tcc/lib/libtcc1.a"
+  cp "$T/tcc-src"/win32/lib/*.def "$OUT/tcc/lib/"
+  cp -r "$T/tcc-src"/win32/include/* "$OUT/tcc/include/"
+  cp "$T/tcc-src"/include/*.h "$OUT/tcc/include/"
+  cp "$T/tcc-src/COPYING" "$OUT/tcc/COPYING.txt"
+  printf 'TinyCC, built from %s at commit %s (LGPL 2.1, COPYING.txt).\r\nIts source: that repository at that commit.\r\n' "$TCC_REPO" "$TCC_COMMIT" > "$OUT/tcc/SOURCE.txt"
+fi
+
+if [ ! -f "$OUT/nasm/nasm.exe" ]; then
+  echo "NASM (Ubuntu's source package)"
+  (cd "$T" && apt-get source -qq nasm >/dev/null 2>&1) || { echo "apt-get source nasm failed: deb-src lines are needed in apt's sources"; exit 1; }
+  N=$(ls -d "$T"/nasm-*/ | head -1)
+  (cd "$N" && ./configure --host=x86_64-w64-mingw32 >/dev/null && make -s nasm.exe >/dev/null 2>&1)
+  mkdir -p "$OUT/nasm"
+  cp "$N/nasm.exe" "$OUT/nasm/" && x86_64-w64-mingw32-strip "$OUT/nasm/nasm.exe"
+  cp "$N/LICENSE" "$OUT/nasm/LICENSE.txt"
+  printf 'NASM %s, built from Ubuntu'"'"'s source package (BSD 2-clause, LICENSE.txt).\r\n' "$(basename "$N" | sed 's/nasm-//')" > "$OUT/nasm/SOURCE.txt"
+fi
+
+if [ ! -f "$OUT/python/python.exe" ]; then
+  echo "Python $PY_VERSION (embeddable package)"
+  Z=${PYTHON_ZIP:-$T/python.zip}
+  [ -f "$Z" ] || curl -sSfL -o "$Z" "https://www.python.org/ftp/python/$PY_VERSION/python-$PY_VERSION-embed-amd64.zip"
+  rm -rf "$OUT/python" && mkdir -p "$OUT/python" && unzip -q "$Z" -d "$OUT/python"
+  # The embeddable package ignores PYTHONPATH and the script's folder unless its ._pth says so:
+  # the builder's tools import each other from their own folder (they put it on sys.path
+  # themselves), so the default ._pth (the zip of the standard library, and this folder) is kept.
+fi
+du -sh "$OUT"/*

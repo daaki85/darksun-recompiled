@@ -49,7 +49,9 @@ foreach(B ${GAME_BUILDS})
     endif()
 endforeach()
 if(NOT GAME_TAGS)
-    message(FATAL_ERROR "no gen/ in any of GAME_BUILDS (${GAME_BUILDS}): run tools/lift.py first")
+    # No game linked in: the release's program, which loads each game's module (build/<tag>/game.dll,
+    # made on the player's machine by tools/build_game.py; runtime/dsmodule.h).
+    message(STATUS "no gen/ in any of GAME_BUILDS: a program with no game built in (the games come from their modules)")
 endif()
 # games.c: the table of the games built in
 set(GAMES_C "${CMAKE_BINARY_DIR}/games.c")
@@ -57,17 +59,17 @@ set(GAMES_SRC "#include \"runtime.h\"\n")
 foreach(T ${GAME_TAGS})
     string(APPEND GAMES_SRC "extern const GameDesc ${T}_game;\n")
 endforeach()
-string(APPEND GAMES_SRC "const GameDesc *const g_games[] = {")
+string(APPEND GAMES_SRC "const GameDesc *const g_builtin_games[] = {")
 foreach(T ${GAME_TAGS})
     string(APPEND GAMES_SRC " &${T}_game,")
 endforeach()
 list(LENGTH GAME_TAGS NGAMES)
-string(APPEND GAMES_SRC " };\nconst int g_ngames = ${NGAMES};\n")
+string(APPEND GAMES_SRC " NULL };\nconst int g_nbuiltin_games = ${NGAMES};\n")
 file(WRITE "${GAMES_C}.new" "${GAMES_SRC}")
 configure_file("${GAMES_C}.new" "${GAMES_C}" COPYONLY)
 add_executable(dsun
     runtime/main.c runtime/picker.c runtime/host.c runtime/bios.c runtime/dos.c runtime/vga.c
-    runtime/dispatch.c runtime/aildrv.c runtime/opl.c runtime/audio.c runtime/sb.c runtime/cd.c runtime/iso.c runtime/mpu.c
+    runtime/dispatch.c runtime/modules.c runtime/aildrv.c runtime/opl.c runtime/audio.c runtime/sb.c runtime/cd.c runtime/iso.c runtime/mpu.c
     third_party/nuked-opl3/opl3.c ${GAMES_C} ${GEN_SOURCES})
 target_include_directories(dsun PRIVATE
     runtime third_party/pcrecomp/runtime/recomp16 third_party/nuked-opl3 third_party/stb)
@@ -84,6 +86,7 @@ set_source_files_properties(${GEN_SOURCES} PROPERTIES COMPILE_OPTIONS
 target_compile_options(dsun PRIVATE -fno-strict-aliasing -g1)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_options(dsun PRIVATE -rdynamic)   # names in backtraces
+    target_link_libraries(dsun PRIVATE ${CMAKE_DL_LIBS})   # the games' modules (runtime/modules.c)
 endif()
 if(WIN32)
     target_link_options(dsun PRIVATE -static)

@@ -16,8 +16,20 @@
 #define RECOMP_IRQ 1           /* timer and keyboard interrupts */
 #define RECOMP_TRACE 1         /* remember the last functions entered */
 
-#include "cpu.h"
 #include <stdint.h>
+#ifdef DS_MODULE
+/* Compiled into a module (dsmodule.h): the runtime's variables the translated code reads are the
+ * program's, reached through the pointers its table hands the module. */
+extern int *ds_tick_budget;
+extern uint16_t *ds_drv_seg, *ds_enter_ip;
+#define g_recomp_tick_budget (*ds_tick_budget)
+#define recomp_enter_ip (*ds_enter_ip)
+#define g_drv_seg ds_drv_seg
+#endif
+#include "cpu.h"
+#ifdef DS_MODULE
+#include "module_fast.h"      /* cpu.h's hottest helpers inline: TinyCC inlines nothing */
+#endif
 #include <stdio.h>
 
 /* ---- calls the generated code makes -------------------------------------- */
@@ -45,7 +57,9 @@ typedef struct { unsigned addr; recomp_fn fn; } DispEntry;
 typedef struct { unsigned off; recomp_fn fn; } DrvEntry;
 typedef struct { int id; uint32_t crc; unsigned size; const DrvEntry *fns; } DrvImage;
 #define SIG_LEN 256
+#ifndef DS_MODULE
 extern uint16_t g_drv_seg[64];
+#endif
 
 /* One translated game (tools/lift.py writes one of these per game). */
 typedef struct {
@@ -67,8 +81,10 @@ typedef struct {
 extern const GameDesc *g_game;                /* the one running */
 typedef struct { const char *label, *note; int mod; } PickEntry;   /* a button of the start-up picker (mod: the Obsidian Edition's) */
 int picker_choose(const PickEntry *e, int n, int first);            /* picker.c: the one chosen, -1 none */
-extern const GameDesc *const g_games[];       /* the ones built in (games.c, written by CMake) */
-extern const int g_ngames;
+extern const GameDesc *g_games[];             /* the ones this program can start: built in, from modules, or to be built (main.c) */
+extern int g_ngames;
+extern const GameDesc *const g_builtin_games[];   /* the ones linked in (games.c, written by CMake; none in a release) */
+extern const int g_nbuiltin_games;
 extern int g_in_int;                          /* depth of guest interrupt handlers running */
 void dispatch_reset_depth(void);
 void recomp_return(CPU *cpu, unsigned seg, unsigned off);
