@@ -4,6 +4,17 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased (October to November 2026)
 
+**The mod's missile rates, the gythka's thrust and the 2.20.0 tip** (30 November)
+- Entry lists for the helpers with the mod's missile rules (DSCLOG ddb53a78, DSCLOG2 066ad5cb; mod obsidian-edition
+  07c2e29d: #472, every missile at least once a turn and the sequel's darts 2 a round; #476, the rates of fire by
+  Combat & Tactics and Thri-Kreen of Athas), then again at the mod's tip with the gythka's piercing first attack
+  (DSCLOG f860ad9e, DSCLOG2 83bd3765; obsidian-edition dd8451d3, #475). Each time both games converged clean in one
+  round. On the program, with the Loader's dice log: Shattered Lands' ambush fought out and a rest at the fire
+  room's ring; the sequel's thieves fought out and a rest at the Roost's ring (the druid's cures, then the night);
+  no "no function" in dsun.log. Then once more at the tip the 2.20.0 release is made from (obsidian-edition
+  30d0e537: #480 to #485, thieves' read languages, the glows, the five weapons by class; DSCLOG f26095d5, DSCLOG2
+  e435b624): both clean in one round, a fight and a rest played in each game, no missed code.
+
 **A ranger's cures at a rest, and the helper's calls into the game** (30 November)
 - Entry lists for the mod's helpers with a ranger's cures at a rest (DSCLOG 32c3721f, DSCLOG2 22c15c3d), the
   mod at obsidian-edition cc477317 (#447 to #459): both games converged clean in one round.
