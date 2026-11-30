@@ -2,6 +2,19 @@
 
 What changed, newest first. The dates are the commits'.
 
+## Unreleased
+
+**Windows Defender and the release** (30 November)
+- Windows Defender removed the 0.1 alpha's zip as a "Trojan" on a player's PC; the release was taken
+  down. Scanned file by file with Defender's signatures (CI's windows job, now on every run) every
+  program in it was clean, so the verdict was Defender's cloud and reputation check on a new,
+  unsigned download.
+- `dsun.exe` no longer writes a batch file to the temp folder and runs it through `cmd.exe` to hand
+  the Obsidian Edition to its Loader: it starts the Loader's Python itself (the Python launcher's
+  64-bit 3, `pythonw` on PATH, or python.org's per-user install, as the mod's `find-python.bat`
+  looks), with no console. That is the pattern a virus scanner reads as a dropper. The builder's
+  check for a developer's Python launcher looks `py.exe` up instead of running it through `cmd.exe`.
+
 ## 0.1 alpha (30 November 2026; for Obsidian Edition 2.20.0)
 
 **Every game's first start from the release zip, checked on Windows** (30 November)

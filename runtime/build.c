@@ -215,7 +215,8 @@ static const char *builder_python_missing(const char *root)
     char py[1400]; struct stat st;
     snprintf(py, sizeof py, "%spython\\python.exe", root);
     if (stat(py, &st) == 0) return NULL;
-    if (system("py -3 -c \"\" >nul 2>nul") == 0) return NULL;
+    char found[MAX_PATH];                                  /* (a developer's: the Python launcher, looked up, not run through cmd.exe) */
+    if (SearchPathA(NULL, "py.exe", NULL, sizeof found, found, NULL)) return NULL;
     return "The builder's Python is missing from this program's builder folder: unzip the release again, whole.";
 #else
     char c[200]; snprintf(c, sizeof c, "'%s' -c '' >/dev/null 2>&1", getenv("PYTHON") ? getenv("PYTHON") : "python3");

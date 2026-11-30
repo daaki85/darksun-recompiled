@@ -466,22 +466,32 @@ static int loader_start(const char *root_rel, int sequel, const char *game_rel)
     if (!r || !g) return 0;
 #endif
 #ifdef _WIN32
-    char self[MAX_PATH], tmp[MAX_PATH], bat[MAX_PATH + 40];
-    if (!GetModuleFileNameA(NULL, self, sizeof self) || !GetTempPathA(sizeof tmp, tmp)) return 0;
-    snprintf(bat, sizeof bat, "%sdsun-start-mod.bat", tmp);
-    FILE *b = fopen(bat, "w");
-    if (!b) return 0;
-    fprintf(b, "@echo off\r\nrem Dark Sun Recompiled: the Obsidian Edition through its Loader\r\n"
-               "pushd \"%s\"\r\ncall \"%s\\dsloader\\find-python.bat\"\r\nif errorlevel 1 exit /b 1\r\n"
-               "start \"\" %%PYW%% -m dsloader play %s \"%s\" --recompiled \"%s\"\r\n",
-            root, root, sequel ? "--ravager" : "--game-dir", game, self);
-    fclose(b);
-    char cmd[MAX_PATH * 2];
-    snprintf(cmd, sizeof cmd, "cmd.exe /c \"\"%s\"\"", bat);
-    STARTUPINFOA si = { sizeof si }; PROCESS_INFORMATION pi;
-    si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = SW_SHOWMINNOACTIVE;   /* (its console only asks if Python is missing) */
-    if (!CreateProcessA(NULL, cmd, NULL, NULL, FALSE, CREATE_NEW_CONSOLE, NULL, root, &si, &pi)) return 0;
-    CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    /* The Loader's Python started straight, with no console: as the mod's own find-python.bat looks for
+     * it (the Python launcher's 64-bit 3, pythonw on PATH, then python.org's per-user install). No
+     * batch file and no cmd.exe: a program that writes a .bat to the temp folder and runs it is what
+     * a virus scanner takes for a dropper (Windows Defender flagged the 0.1 alpha's zip, 2026-11-30). */
+    char self[MAX_PATH];
+    if (!GetModuleFileNameA(NULL, self, sizeof self)) return 0;
+    char userpy[MAX_PATH] = "";
+    const char *lad = getenv("LOCALAPPDATA");
+    if (lad) snprintf(userpy, sizeof userpy, "\"%s\\Programs\\Python\\Python312\\pythonw.exe\"", lad);
+    const char *pys[] = { "pyw.exe -3-64", "pythonw.exe", userpy };
+    int started = 0;
+    for (size_t i = 0; i < sizeof pys / sizeof *pys && !started; i++) {
+        if (!pys[i][0]) continue;
+        char cmd[MAX_PATH * 4];
+        snprintf(cmd, sizeof cmd, "%s -m dsloader play %s \"%s\" --recompiled \"%s\"",
+                 pys[i], sequel ? "--ravager" : "--game-dir", game, self);
+        STARTUPINFOA si = { sizeof si }; PROCESS_INFORMATION pi;
+        if (CreateProcessA(NULL, cmd, NULL, NULL, FALSE, DETACHED_PROCESS, NULL, root, &si, &pi)) {
+            CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+            started = 1;
+        }
+    }
+    if (!started) {
+        fprintf(stderr, "[main] no Python found for the mod's Loader (pyw, pythonw, or python.org's in %%LOCALAPPDATA%%)\n");
+        return 0;
+    }
 #else
     char self[1200];
     ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);

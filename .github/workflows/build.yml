@@ -126,12 +126,17 @@ jobs:
         with: { name: darksun-recompiled-windows-x64, path: rel }
       # Windows Defender on the zip as a player downloads it, and on each program in it, with today's
       # signatures: the 0.1 alpha's zip was removed as a "Trojan" on a player's PC (2026-11-30). Each
-      # file's verdict goes to the log and the run's summary; a detection fails the job.
+      # file's verdict goes to the log and the run's summary; a detection fails the job. (This is the
+      # signatures alone: the runner's Defender has no cloud lookup and the files carry no download
+      # mark, so a cloud or reputation verdict on a player's PC is not reproduced here. The alpha's
+      # files were all clean by signature.)
       - name: Windows Defender on the release
         shell: pwsh
         run: |
           $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
           & $mp -SignatureUpdate | Out-Host
+          Get-MpComputerStatus | Select-Object AntivirusSignatureVersion, RealTimeProtectionEnabled, IsTamperProtected | Format-List | Out-Host
+          Get-MpPreference | Select-Object MAPSReporting, SubmitSamplesConsent, CloudBlockLevel | Format-List | Out-Host
           Compress-Archive -Path rel\darksun-recompiled -DestinationPath defender-check.zip -Force
           $files = @((Resolve-Path defender-check.zip).Path) + (Get-ChildItem rel\darksun-recompiled -Recurse -File -Include *.exe,*.dll,*.pyd | ForEach-Object FullName)
           $bad = 0
@@ -139,7 +144,7 @@ jobs:
           foreach ($f in $files) {
             $out = & $mp -Scan -ScanType 3 -File $f -DisableRemediation 2>&1 | Out-String
             $rel = $f.Replace("$PWD\", "")
-            if ($LASTEXITCODE -eq 2 -or $out -match 'Threat') { $bad++; $t = ($out -split "`n" | Select-String 'Threat').Line -join '; '; "- $rel : FLAGGED $t" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY | Out-Host }
+            if ($LASTEXITCODE -eq 2 -or $out -match 'found [1-9]\d* threat') { $bad++; $t = ($out -split "`n" | Select-String 'Threat').Line -join '; '; "- $rel : FLAGGED $t" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY | Out-Host }
             else { "$rel : clean" | Out-Host }
           }
           if ($bad) { Get-MpThreatDetection | Format-List | Out-Host; exit 1 }
