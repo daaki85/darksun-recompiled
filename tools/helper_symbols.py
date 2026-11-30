@@ -129,6 +129,8 @@ def moved_selectors(asm_path):
 
 
 CODE_RE = re.compile(r'^([A-Za-z_][\w]*):\s*(?:;.*)?$')
+GLOBAL_RE = re.compile(r'^([A-Za-z_]\w*):')
+STORED_RE = re.compile(r'^mov\s+word\s+\[(?:cs|gs):\w+\]\s*,\s*(\.?[A-Za-z_][\w.]*)\s*$', re.I)
 DATA_WORDS = ('db', 'dw', 'dd', 'dq', 'times', 'resb', 'resw', 'resd', 'equ', 'incbin', 'align', '%')
 
 
@@ -144,13 +146,14 @@ def code_labels(asm_path, exe_path=None):
         return None
     hdr = struct.unpack_from('<H', image, 8)[0] * 16
     places = {}
-    for m in re.finditer(r'^\s*([0-9A-Fa-f]+)\s+([0-9A-Fa-f]+)\s+(\w+)\s*$', text, re.M):
+    for m in re.finditer(r'^\s*([0-9A-Fa-f]+)\s+([0-9A-Fa-f]+)\s+([\w.]+)\s*$', text, re.M):
         places.setdefault(m.group(3), int(m.group(1), 16) - hdr)
     secs = sections(asm_path)
     if not secs or 'image' not in secs:
         return None
     kept = [secs[k] for k in ('image', 'tail') if k in secs]       # (the code that stays: the segment and the tail's)
     names = []
+    stored = []
     folder = os.path.dirname(os.path.abspath(asm_path))
     files = [os.path.basename(asm_path)]
     for f in files:
@@ -159,10 +162,19 @@ def code_labels(asm_path, exe_path=None):
             if inc not in files:
                 files.append(inc)
         pending = None
+        owner = None                # (the global label a local one belongs to)
         for line in lines:
             body = line.split(';', 1)[0].strip()
             if not body:
                 continue
+            g = GLOBAL_RE.match(body)
+            if g:
+                owner = g.group(1)
+            # a routine whose address is stored for a later call (`mov word [cs:we_visit], .item`:
+            # WORN_ALL's visit; the finder sees the store, not the call through it)
+            r = STORED_RE.search(body)
+            if r and owner:
+                stored.append(owner + r.group(1) if r.group(1).startswith('.') else r.group(1))
             m = CODE_RE.match(line.strip())
             if m:
                 pending = m.group(1)
@@ -172,6 +184,9 @@ def code_labels(asm_path, exe_path=None):
                 if not word.startswith(DATA_WORDS) and not word.endswith(':') and not word.startswith('.'):
                     names.append(pending)
                 pending = None
+    # (a stored local label is a routine; a stored global one only when it is code: a text's
+    # label is stored the same way, `mov word [cs:show_text], look_full`)
+    names += [n for n in stored if '.' in n or n in names]
     out = sorted({places[n] for n in names if n in places and any(a <= places[n] < a + l for a, l in kept)})
     return out
 

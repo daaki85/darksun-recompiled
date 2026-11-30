@@ -246,9 +246,14 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         sequel = len(exe) == WOTR_SIZE
         asm = os.path.join(os.path.dirname(os.path.abspath(tsr_path)), 'dsclog2.asm' if sequel else 'dsclog.asm')
         need = helper_symbols.NEEDED_RAVAGER if sequel else helper_symbols.NEEDED
-        syms = helper_symbols.symbols(asm, tsr_path, need) if os.path.exists(asm) else None
+        syms = helper_symbols.symbols(asm, tsr_path, need, extra=('tail_go',)) if os.path.exists(asm) else None
         if syms:
             inline_args = {syms[k]: 1 for k in ('kit_is_b', 'cr_is', 'cb_is') if k in syms}
+            # DSCLOG's `call tail_go / dw ROUTINE` (since the mod's #425): the routine's word is data,
+            # and tail_go returns past it; each such stub's way back was otherwise found only by a
+            # run that reached it (BD2FD, PAGE_SETUP's, first loading fountain-user, 2026-11-30)
+            if 'tail_go' in syms:
+                inline_args[syms['tail_go']] = 2
             plain_sites = {syms['cr_is_back'] - 3}          # cr_is's `call kit_is_b`, right before cr_is_back
             seg_space = syms.get('seg_space')
         elif sequel:
