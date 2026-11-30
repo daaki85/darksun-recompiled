@@ -269,6 +269,13 @@ holding `DSUNLOG.EXE`):
   (`text_enter`) pops its return address, saves registers and jumps back
   through it, so the rest of its caller has already run (to the `iret` at
   its end) by the time the C call returns, and must not run again.
+- DSCLOG's calls into the game (`push cs / call far_game / dw SEG, OFF`, its
+  GAME_FAR macro, and `th_far` built on it) come back by another way: FAR_GAME
+  RETFs to the game's routine, and that routine's RETF lands past the two
+  words, a place no call the finder follows leads to. `helper_symbols.
+  code_labels` seeds every such way back, found in the assembled segment by
+  the call's bytes; before it (2026-11-30) a rest's pass crashed the program
+  on two the convergence runs had never reached.
 - An `INT` standing in for `mov cx, N` (the creation screen's click routine,
   whose handler does the mov itself) hides the size of the Borland switch
   that follows it from the finder, which then lifts the `jmp cs:[bx+table]`

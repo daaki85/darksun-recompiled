@@ -187,7 +187,26 @@ def code_labels(asm_path, exe_path=None):
     # (a stored local label is a routine; a stored global one only when it is code: a text's
     # label is stored the same way, `mov word [cs:show_text], look_full`)
     names += [n for n in stored if '.' in n or n in names]
-    out = sorted({places[n] for n in names if n in places and any(a <= places[n] < a + l for a, l in kept)})
+    out = {places[n] for n in names if n in places and any(a <= places[n] < a + l for a, l in kept)}
+    out |= set(far_game_returns(image[hdr:], places, secs))
+    return sorted(out)
+
+
+def far_game_returns(body, places, secs):
+    """The ways back of DSCLOG's GAME_FAR sites (`push cs / call far_game / dw SEG, OFF`, th_far's
+    too): FAR_GAME RETFs to the game's routine, which returns past the two words, so the code there
+    is reached by no call the finder follows. Found in the assembled segment by the call's bytes
+    (0Eh E8h and a rel16 to far_game), each site's address + 8. A rest's pass (RP_PASS's two
+    th_far, 2026-11-30) was the first a convergence run never reached."""
+    if 'far_game' not in places or 'image' not in secs:
+        return []
+    a, l = secs['image']
+    fg = places['far_game'] - a
+    out = []
+    for p in range(a, a + l - 8):
+        if body[p] == 0x0E and body[p + 1] == 0xE8 and \
+                (p - a + 4 + struct.unpack_from('<h', body, p + 2)[0]) & 0xFFFF == fg:
+            out.append(p + 8)
     return out
 
 
