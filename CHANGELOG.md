@@ -2,7 +2,13 @@
 
 What changed, newest first. The dates are the commits'.
 
-## Unreleased (October to November 2026)
+## 0.1 alpha (30 November 2026; for Obsidian Edition 2.20.0)
+
+**Every game's first start from the release zip, checked on Windows** (30 November)
+- CI's windows job built and started only Shattered Lands from the zip. `tools/release_smoke.sh` now
+  builds Wake of the Ravager and both games with the Obsidian Edition from the same zip (the mod's
+  folder prepared by its own Loader, as on a player's machine), runs each 30 seconds and fails on the
+  faults the suite looks for.
 
 **Gravis UltraSound music** (30 November; issue #1)
 - Shattered Lands' GUS music: `runtime/gus.c` stands in for Gravis's UltraMID (the text at FFE1:0103,

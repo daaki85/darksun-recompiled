@@ -11,7 +11,7 @@ through on it is the start of each game: the intro, the menus, character
 creation, the arena of Draj and the slave pens' first fights with saving and
 loading, with the mod the first stretch of the sewers from a save at the pens'
 grate (as far as the Tari warren), and *Wake of the Ravager* in Tyr (with the
-mod, as far as Fayina's key). Everything past that is untested and may stop with an error. Keep your DOSBox installation; your
+mod, through the Templar quarter to Kalaobuta's fight). Everything past that is untested and may stop with an error. Keep your DOSBox installation; your
 saves work in both (see [Saving and loading](#saving-and-loading)).
 
 ## Quick start
@@ -396,7 +396,7 @@ combat log in the game (L on the map).
 way (`build\ds2o`). The Loader starts it on this program when the program
 has that build or can make it (its `builder` folder), and DOSBox otherwise; the Loader prepares the sequel's copies
 (its widened character sheets included) before each start, as for DOSBox.
-It has been played in Tyr as far as Fayina's key and compared with DOSBox
+It has been played in Tyr through the Templar quarter to Kalaobuta's fight and compared with DOSBox
 there (a fight, saves both ways, the inventory, a level up); the mod's
 sequel needs its CD image as the plain sequel does (drive F:, from GOG's
 `game.gog`).

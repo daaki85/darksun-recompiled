@@ -140,6 +140,43 @@ jobs:
           sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's gcc -O1" || { cat build/ds1/build.log; exit 1; }
           DS_BUILD_ARGS="--cc $(cygpath -w "$PWD/builder/tcc/tcc.exe")" sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's TinyCC"
           rm -rf build
+      # The rest of a player's first starts from the same zip: Wake of the Ravager, and both games with
+      # the mod (public), its dos folder prepared by its own Loader as on a player's machine.
+      - name: Build and start Wake of the Ravager, and both games with the Obsidian Edition
+        if: steps.games.outputs.have
+        run: |
+          sh tools/ci_mod.sh mod
+          M=$(cygpath -w "$GITHUB_WORKSPACE/mod/obsidian-edition")
+          G1=$(cygpath -w "$GITHUB_WORKSPACE/game/ds1"); G2=$(cygpath -w "$GITHUB_WORKSPACE/game/ds2")
+          python -c "
+          import sys; sys.path.insert(0, sys.argv[1])
+          from dsloader import launch, ravager
+          sys.exit(launch.prepare_patched_game(sys.argv[2]) or ravager.prepare(sys.argv[3], sys.argv[1] + '\\\\dos', launch.load_settings(), sys.argv[2]) and 1 or 0)
+          " "$M" "$G1" "$G2"
+          cd rel/darksun-recompiled
+          sh "$GITHUB_WORKSPACE/tools/release_smoke.sh" ./dsun.exe "$G1" "$G2" "$M"
       - name: Nothing made from the game left behind
         if: always()
-        run: rm -rf game install rel/darksun-recompiled/build
+        run: rm -rf game install mod rel/darksun-recompiled/build
+
+  # A pushed tag vX.Y (or vX.Y-alpha, a pre-release) publishes its GitHub release: the zip the release
+  # job built and checked from the tagged commit, once the windows job has built and started every
+  # game from it, with docs/releases/<tag>.md as its text (docs/RELEASE.md).
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    needs: [release, windows]
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: darksun-recompiled-windows-x64, path: rel }
+      - name: The zip, checked again, on the release
+        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ github.ref_name }}" }
+        run: |
+          (cd rel && zip -qr ../darksun-recompiled-windows-x64.zip darksun-recompiled)
+          python3 tools/check_release.py darksun-recompiled-windows-x64.zip
+          [ -f "docs/releases/$TAG.md" ] || { echo "no docs/releases/$TAG.md"; exit 1; }
+          case "$TAG" in *-*) PRE=--prerelease;; *) PRE=;; esac
+          gh release create "$TAG" darksun-recompiled-windows-x64.zip --verify-tag $PRE \
+            --title "Dark Sun Recompiled $(echo "${TAG#v}" | tr - ' ')" --notes-file "docs/releases/$TAG.md"

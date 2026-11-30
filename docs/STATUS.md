@@ -1,5 +1,18 @@
 # Status
 
+## The 0.1 alpha (30 November 2026, for Obsidian Edition 2.20.0)
+
+Checked on this build, as a player's program has it (`-DGAME_BUILDS=none`, each game built from
+its GOG folder by `--build-only`, the builder with GCC -O1, Linux): Shattered Lands 129 s, Wake of
+the Ravager 117 s, Shattered Lands with the mod 216 s, the sequel with the mod 310 s, the transfer
+utility 46 s; then the whole suite on those builds, all sixteen cases passed (the mod at its 2.20.0
+helpers, DSCLOG f26095d5 and DSCLOG2 e435b624). On Windows, CI's windows job builds and starts each
+of the four from the release zip itself (`tools/bench_title.sh`, `tools/release_smoke.sh`).
+Played through on the program and compared with DOSBox, the latest stretches: Shattered Lands with the
+mod into the sewers as far as the Tari warren, a rest and a fight at the fountain (the mod's
+playtest logs of 29 and 30 November); the sequel with the mod through the Templar quarter to
+Kalaobuta's fight (30 November). Past those, untested.
+
 ## Shattered Lands (GOG 1.10, DSUN.EXE 611,408 bytes)
 
 **The game is in play.** The intro (SSI logo, AD&D screen, title card,
