@@ -9,6 +9,7 @@
 # relift and build, until a round finds none. Then `tools/entries.sh save build/ds1o` keeps the
 # lists in the repository. (Up to 2.16 the runs went one after another and kept each run's first
 # miss only: one to three addresses in eight minutes; 2.17.1's helper needed 170.)
+# It gives up (exit 2) after ROUNDS rounds (12), or after three relifts in a row that keep no new address.
 #
 # RAVAGER=1 (or "ravager" after MOD): Wake of the Ravager's mod build (build/ds2o) instead, with its
 # own scripts (START GAME to Tyr's opening talk, CREATE CHARACTERS, LOAD SAVED GAME's page buttons), each on a copy of game/ds2 whose
@@ -29,10 +30,10 @@ START2="6:key=LSHIFT/500 12:move=150,75 13:click=150,75 80:click=160,150 84:clic
 # (LOAD SAVED GAME: the helper's page buttons (PAGE 2, QUICK, PAGE 1 clicked), PgDn and PgUp, then EXIT;
 # 2026-11-29 its page buttons crashed the program on a stack-popping return no run had reached)
 LOAD2="6:key=LSHIFT/500 12:move=150,105 13:click=150,105 24:click=253,106 27:click=253,166 30:click=253,86 33:key=PageDown 36:key=PageUp 39:key=PageDown 42:key=ESC"
-CREATE2="6:key=LSHIFT/500 12:move=150,90 13:click=150,90 24:rclick=65,55 27:move=130,57 29:click=130,57 38:click=270,182 44:click=72,46 50:click=123,62"
+CREATE2="6:key=LSHIFT/500 12:move=150,90 13:click=150,90 24:rclick=65,55 27:move=130,57 29:click=130,57 38:click=270,182 44:click=123,62 50:click=72,46"
 RECALL="20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,90 41:click=160,90 50:rclick=65,55 53:move=130,57 55:click=130,57 64:click=113,192 66:click=155,96 70:click=172,192"
 ARENA="20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,76 41:click=160,76 90:click=160,40 100:click=160,160 115:click=160,170 130:click=170,150"
-DONE="20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,90 41:click=160,90 50:rclick=65,55 53:move=130,57 55:click=130,57 64:click=270,182 70:click=72,46 76:click=123,62 80:click=123,62 84:click=123,62 88:click=123,62"   # (2.17: DONE, the weapon window, PICK A PSIONIC POWER's four picks)
+DONE="20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,90 41:click=160,90 50:rclick=65,55 53:move=130,57 55:click=130,57 64:click=270,182 70:click=123,62 74:click=123,62 78:click=123,62 82:click=123,62 88:click=72,46"   # (DONE, PICK A PSIONIC POWER's four picks, then the weapon window: the order since 2026-11-29)
 SPREAD="20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,76 41:click=160,76 90:click=160,40 100:click=160,20 104:click=160,20 108:click=160,20 124:mdrag=160,60,160,150"   # (the suite's mod-spread: the announcer's box clicked away, the scripted bout to its end, the gate)
 PENS="20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,106 41:click=160,106 50:click=130,55 56:click=250,48 90:key=u 93:click=60,125 96:click=180,60 99:click=160,104 102:key=ESC 105:click=160,104 110:key=u 114:key=ESC 117:click=157,92 121:key=u"
 SAVE=${PENS_SAVE:-$MOD/../playtest/saves/pens-kurzak-door}
@@ -70,7 +71,8 @@ run() {  # NAME SECONDS SCRIPT, in the background
     timeout $(( $2 + 60 )) $DSUN --mod $MOD --game $S/g_$1 --build $S/b_$1 --headless --seconds $2 --input "$3" > $S/$1.log 2>&1 &
   fi
 }
-for round in $(seq 1 40); do
+stall=0
+for round in $(seq 1 ${ROUNDS:-12}); do
   rm -f $S/*.log
   if [ -n "$RAVAGER" ]; then
     prep start; prep create; prep load; run start 100 "$START2"; run create 70 "$CREATE2"; run load 50 "$LOAD2"
@@ -111,9 +113,14 @@ for n in os.environ['RUNS'].split():
             open(f'build/{B}/inside.txt', 'a').write(''.join(l + '\n' for l in add)); print(f"  {n}: {len(add)} interior")
 open(f'build/{B}/misses.txt', 'w').write('\n'.join(before + new) + '\n')
 print('new', len(new), new, '' if not seen else f'({seen} miss(es) in all: a relift)')
+open(f'{S}/newkept', 'w').write(str(len(new)))
 open(f'{S}/newcount', 'w').write(str(seen))     # (a miss already on the list, noted by a run outside this loop, still wants the relift)
 PY
   [ "$(cat $S/newcount)" = 0 ] && { echo "clean after round $round"; break; }
+  # (misses that a relift doesn't cure, three rounds running, are no missing entry: a run gone astray,
+  #  a fault in the helper or the program; 2026-11-29, 34 rounds of the same jump to 0:05EF)
+  if [ "$(cat $S/newkept)" = 0 ]; then stall=$((stall + 1)); else stall=0; fi
+  [ $stall -ge 3 ] && { echo "NOT CONVERGING: the same misses after $stall relifts (see $S/*.log): a fault, not a missing entry"; exit 2; }
   # (one relift and build at a time: the two games' convergences may share the program's build)
   CM=$(dirname $DSUN)
   flock build/.relift.lock sh -c "python3 tools/find_funcs.py build/$B | sed -n 1p
@@ -121,4 +128,5 @@ PY
     cmake -S . -B $CM >/dev/null && cmake --build $CM 2>&1 | grep -E 'error|FAILED'"
   echo "round $round relifted"
 done
+[ "$(cat $S/newcount)" = 0 ] || { echo "NOT CONVERGED after ${ROUNDS:-12} rounds (ROUNDS=N for more)"; exit 2; }
 echo CONVERGE_DONE
