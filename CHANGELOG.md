@@ -2,7 +2,7 @@
 
 What changed, newest first. The dates are the commits'.
 
-## Unreleased
+## 0.1.1 alpha (30 November 2026; the 0.1 alpha rebuilt, for Obsidian Edition 2.20.0)
 
 **Windows Defender and the release** (30 November)
 - Windows Defender removed the 0.1 alpha's zip as a "Trojan" on a player's PC; the release was taken
