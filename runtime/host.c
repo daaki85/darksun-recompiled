@@ -266,6 +266,7 @@ void host_exit(int code)
     { extern void opl_report(void); opl_report(); }
     { extern void ail_report(void); ail_report(); }
     { extern void mpu_report(void); mpu_report(); }
+    { extern void gus_report(void); gus_report(); }
     extern void dispatch_dump_misses(const char *);
     extern const char *g_build_dir;
     char p[1024];

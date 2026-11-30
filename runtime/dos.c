@@ -265,9 +265,17 @@ static const uint8_t SOUND_CFG_MT32[] = {
     0,0,0,'s','b','p','d','i','g','.','a','d','v',0,0,0,
     0,0x04,0x00,0x03,0x00,0x08,0x00,0x02,0x00,0x00,
 };
-extern int mpu_available(void);
-#define SOUND_CFG_BYTES (mpu_available() ? SOUND_CFG_MT32 : SOUND_CFG)
-#define SOUND_CFG_LEN   (mpu_available() ? sizeof SOUND_CFG_MT32 : sizeof SOUND_CFG)
+/* The same with the Gravis UltraSound's music driver (ADV 17), which plays through UltraMID,
+ * chosen when the player's GUS patches are there (runtime/gus.c). */
+static const uint8_t SOUND_CFG_GUS[] = {
+    0x40,0x02,0x0b,0x00,0x01,0x00,0x01,0x00,0x78,0x00,0x20,0x02,0x05,0x00,0x01,0x00,
+    0x01,0x00,0x7b,0x00,0x01,0x00,'g','u','s','m','i','d','i','.','a','d','v',
+    0,0,0,'s','b','p','d','i','g','.','a','d','v',0,0,0,
+    0,0x04,0x00,0x03,0x00,0x08,0x00,0x11,0x00,0x00,
+};
+extern int mpu_available(void), gus_available(void);
+#define SOUND_CFG_BYTES (mpu_available() ? SOUND_CFG_MT32 : gus_available() ? SOUND_CFG_GUS : SOUND_CFG)
+#define SOUND_CFG_LEN   (mpu_available() ? sizeof SOUND_CFG_MT32 : gus_available() ? sizeof SOUND_CFG_GUS : sizeof SOUND_CFG)
 
 static int is_builtin(const char *name)
 {

@@ -4,6 +4,16 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased (October to November 2026)
 
+**Gravis UltraSound music** (30 November; issue #1)
+- Shattered Lands' GUS music: `runtime/gus.c` stands in for Gravis's UltraMID (the text at FFE1:0103,
+  vector 78h, the seven calls the GUS music driver, ADV 17, makes) and plays the driver's MIDI with a
+  small wavetable synthesizer from the player's own GUS patches. `guspatches=` in dsun.ini (or
+  DS_GUS_PATCHES) names Gravis's patch folder, read by the game's UltraMID map (UM206A/UM206/UM200.INI),
+  or a TiMidity configuration (eawpats, freepats); with patches the SOUND.CFG stand-in chooses ADV 17.
+  Nothing of Gravis's is shipped. New test: `gus-port`.
+- `mt32roms=` in dsun.ini was read after the sound had started, so only DS_MT32_ROMS took effect; the
+  sound settings are now read first.
+
 **A ranger's cures at a rest, and the helper's calls into the game** (30 November)
 - Entry lists for the mod's helpers with a ranger's cures at a rest (DSCLOG 32c3721f, DSCLOG2 22c15c3d), the
   mod at obsidian-edition cc477317 (#447 to #459): both games converged clean in one round.
