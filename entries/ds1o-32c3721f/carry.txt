@@ -954,6 +954,32 @@ misses @kreen_dx+0.0000
 misses @kreen_race+0.0000
 misses @rp_ranger+0.0000
 misses @aoo_bare.item+0.0000
+misses @pick_spells.one+Eh=49d1
+misses @th_hit.diff+1Dh=897c
+misses @th_hit.part+17h=c940
+misses @tu_site.done+47h=f84e
+misses @rainbow_hurt.free+28h=44cd
+misses @chill_undead+4Fh=b06a
+misses @shadow_drain.drain+5Ah=718c
+misses @djinn_turn+79h=227e
+misses @djinn_turn+9Dh=fc9d
+misses @rp_pass.level+16h=cb8c
+misses @rp_pass.level+22h=e4a8
+misses @rp_cast_at+71h=448e
+misses @stink_hit+4Ch=05f5
+misses @stink_hit+90h=4e05
+misses @stink_hit+C4h=e34e
+misses @reach_line+38h=3d22
+misses @aoo_near.each+4Bh=e935
+misses @aoo_near.each+5Ah=f6b7
+misses @aoo_near.each+71h=7f45
+misses @aoo_near.each+81h=544e
+misses @ns_blow.rolled+35h=09ea
+misses @box_put.fresh+27h=96aa
+misses @ns_npp+3Ah=77d7
+misses @fig_draws+10h=8b55
+misses @fig_draws+2Bh=d15a
+misses @fig_draws+3Eh=5f19
 inside 09333 09331 0965C 37BB2 2142F 1D221 08100
 inside 09229 09227 37C3C 2142F 1D221 08100
 inside 383F7 37E78 @end+3B373h @end+3AC80h @end+364Eh @end+D108h 1D221 08100
