@@ -4,6 +4,15 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased (October to November 2026)
 
+**A release can't carry the games' code** (29 November)
+- `tools/check_release.py` reads the packed zip as a player gets it and refuses it if anything in it is
+  made from a game: the builder's or a build's files (image.bin, game.dll, recomp_*.c, drv_*.c, the
+  lift's lists), the games' own files, a text file defining a lifted routine, a program or library
+  holding a lifted routine's symbol, or a `dsun.exe` built with games in it. The program now says which
+  games it has linked in (CMake's games.c: `DSUN_BUILTIN_GAMES=`, `dsun --built-in`), and a release's must
+  say none. `package_release.sh` runs it on the zip, and CI's release job runs its self-test (each kind
+  of game code planted in a zip, refused) and the check before the zip is uploaded.
+
 **Docs caught up (the mod's seventh docs review)** (29 November; the mod's report:
 `reports/docs-review-2026-11-29-round-seven.md` in darksun-obsidian-edition)
 - The changelog had no entry for #19, #20, #22, #26, #27, #29, #30 and #31; they are added, with STATUS's

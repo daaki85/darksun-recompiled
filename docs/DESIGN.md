@@ -80,7 +80,7 @@ layout: `tools/`, `runtime/`'s headers, pcrecomp's decoder and lifter, `entries/
 NASM and an embeddable Python (`tools/setup_builder_tools.sh` makes or fetches the last three, CI's
 `gcc-pack` job cuts MSYS2's MinGW-w64 GCC down to what a module's compile reads,
 `tools/pack_gcc.sh`; `tools/package_release.sh` packs the zip and refuses to pack anything made
-from a game).
+from a game, and `tools/check_release.py` refuses the finished zip if it holds any).
 
 `build_game.py <tag> --game <folder> --out build/<tag>` does for one game what
 `tools/build_all.sh` and `tools/build_mod.sh` do (the image, the kept entry-point lists, the

@@ -3,6 +3,7 @@
  *
  *   dsun [--game DIR] [--build DIR] [--headless] [--seconds N] [--shots DIR]
  *        [--input "SECONDS:ACTION ..."]
+ *   dsun --built-in      (DSUN_BUILTIN_GAMES=none, or the games linked in)
  *
  * --game is the folder with the game's data files; the game is recognised by
  * the size of its DSUN.EXE. --build is the folder with image.bin and
@@ -605,6 +606,7 @@ int main(int argc, char **argv)
     signal(SIGSEGV, crashed);
     signal(SIGILL, crashed);
     signal(SIGFPE, crashed);
+    if (argc == 2 && !strcmp(argv[1], "--built-in")) { puts(g_builtin_marker); return 0; }   /* the games linked in: none in a release */
 #ifndef _WIN32
     signal(SIGBUS, crashed);
 #endif
