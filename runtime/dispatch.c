@@ -282,6 +282,8 @@ int recomp_dispatch(CPU *cpu, unsigned seg, unsigned off)
     recomp_fn fn = lookup(lin);
     if (!fn) {
         extern int ail_driver_call(CPU *, unsigned, unsigned);
+        extern int gus_call(CPU *, unsigned, unsigned);
+        if (gus_call(cpu, seg, off)) return 1;
         if (ail_driver_call(cpu, seg, off)) return 1;
         /* Inside an interrupt handler, a jump into the middle of the game's
          * code is the mod's helper sending the game on from the INT it came

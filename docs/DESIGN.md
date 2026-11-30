@@ -453,6 +453,20 @@ the card:
   (`--wav`), and always rendered even without a device, since the DMA clock
   and its interrupts live in that rendering.
 
+- `mpu.c`: an MPU-401 in UART mode at port 330h, feeding the MT-32 driver's
+  MIDI to Munt's mt32emu (the player's ROMs).
+- `gus.c`: Gravis's UltraMID, as far as the GUS music driver (ADV 17) uses
+  it. The driver looks for "ULTRAMID" at offset 0103h of the segments that
+  vectors 78h-7Fh point to and far-calls that vector with a function number
+  in AX: 10h sends a MIDI byte (CL), 16h asks whether the music may be served
+  now (nonzero: yes) and 17h ends that, 1Ah and 1Bh start and stop, 0Bh
+  passes a sequence's event list and 0Eh comes with its start. The stand-in is
+  the text at FFE1:0103 (F000:FF13), vector 78h at FFE1:0120, and
+  `dispatch.c` answers calls there. The MIDI is queued with its time and
+  played by a small wavetable synthesizer from Gravis-format patches (.pat),
+  the player's own, found by the game's UltraMID map (UM206A.INI, UM206.INI,
+  UM200.INI) or a TiMidity configuration.
+
 - `cd.c`: the CD-ROM's audio side for Wake of the Ravager. MSCDEX's "send
   device request" (INT 2Fh AX=1510h) arrives with a device request block;
   IOCTL reads answer the table of contents (built from the lengths of GOG's

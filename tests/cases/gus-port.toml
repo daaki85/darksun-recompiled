@@ -1,0 +1,11 @@
+# The Gravis UltraSound path without patches: DS_GUS_PORT puts the stand-in for Gravis's UltraMID on
+# vector 78h with nothing behind it, the runtime's SOUND.CFG stand-in then chooses the game's GUS music
+# driver (ADV 17), which must find UltraMID and send the intro's music through it as MIDI (counted at
+# exit). The patches themselves are the player's; they never reach a test.
+seconds = 45
+input = "20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC"
+env = { DS_GUS_PORT = "1" }
+log_has = ["UltraMID's stand-in on INT 78h", "MIDI bytes"]
+screen = [
+  { at = 40, min_colours = 40 },
+]
