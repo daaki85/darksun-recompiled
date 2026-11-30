@@ -9,6 +9,7 @@
  * are not drawn.
  */
 #include "runtime.h"
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -238,6 +239,62 @@ static void render_text(uint32_t *rgba)
         }
 }
 
+/* sRGB, D65 white point. Only the 256 display palette entries pass
+ * through Lab; VGA memory and DAC port reads retain the game's values. */
+int g_ravager_grade = 1;
+
+static double linear_channel(unsigned byte)
+{
+    double s = byte / 255.0;
+    return s <= 0.04045 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4);
+}
+
+static unsigned display_channel(double linear)
+{
+    linear = fmax(0, fmin(1, linear));
+    double s = linear <= 0.0031308 ? 12.92 * linear : 1.055 * pow(linear, 1 / 2.4) - 0.055;
+    return (unsigned)(255 * s + 0.5);
+}
+
+static double lab_f(double t)
+{
+    return t > 216.0 / 24389 ? cbrt(t) : (903.296296 * t + 16) / 116;
+}
+
+static double lab_inverse(double f)
+{
+    return f > 6.0 / 29 ? f * f * f : (116 * f - 16) / 903.296296;
+}
+
+static double medium_lightness(double l)
+{
+    static const double in[] = {0, 15, 47, 85, 100};
+    static const double out[] = {8, 28, 60, 89, 100};
+    for (int i = 1; i < 5; ++i)
+        if (l <= in[i])
+            return out[i-1] + (l - in[i-1]) * (out[i] - out[i-1]) / (in[i] - in[i-1]);
+    return 100;
+}
+
+static uint32_t ravager_colour(unsigned red, unsigned green, unsigned blue)
+{
+    double r = linear_channel(red), g = linear_channel(green), b = linear_channel(blue);
+    double fx = lab_f((0.4124564*r + 0.3575761*g + 0.1804375*b) / 0.95047);
+    double fy = lab_f(0.2126729*r + 0.7151522*g + 0.0721750*b);
+    double fz = lab_f((0.0193339*r + 0.1191920*g + 0.9503041*b) / 1.08883);
+    double a = 500 * (fx - fy), lab_b = 200 * (fy - fz);
+    /* Ease the warmth in near neutral, reaching +6 b* at chroma 24. */
+    lab_b += 6 * fmin(1, hypot(a, lab_b) / 24);
+    fy = (medium_lightness(116*fy - 16) + 16) / 116;
+    double x = 0.95047 * lab_inverse(fy + a/500);
+    double y = lab_inverse(fy);
+    double z = 1.08883 * lab_inverse(fy - lab_b/200);
+    red   = display_channel( 3.2404542*x - 1.5371385*y - 0.4985314*z);
+    green = display_channel(-0.9692660*x + 1.8760108*y + 0.0415560*z);
+    blue  = display_channel( 0.0556434*x - 0.2040259*y + 1.0572252*z);
+    return 0xFF000000u | (red << 16) | (green << 8) | blue;
+}
+
 void vga_render(uint32_t *rgba, int *w, int *h)
 {
     int W = 320, H = 200;
@@ -250,6 +307,7 @@ void vga_render(uint32_t *rgba, int *w, int *h)
     if (H > 240 || H < 100) H = 200;
     unsigned lc = g_crtc[0x18] | ((g_crtc[0x07] & 0x10) << 4) | ((g_crtc[0x09] & 0x40) << 3);
     int lc_line = (int)(lc + 1) / (dbl > 0 ? dbl : 1);
+    int grade = g_ravager_grade && !strcmp(g_game->tag, "ds2o");
     uint32_t pal[256];
     for (int i = 0; i < 256; i++) {
         /* 6-bit DAC to 8 bits as DOSBox does (v << 2 | v >> 4): a rounding of v * 255 / 63 puts
@@ -257,7 +315,7 @@ void vga_render(uint32_t *rgba, int *w, int *h)
 #define DAC8(v) ((((uint32_t)(v) & 63u) << 2) | (((uint32_t)(v) & 63u) >> 4))
         uint32_t r = DAC8(g_dac[i][0]), g = DAC8(g_dac[i][1]), b = DAC8(g_dac[i][2]);
 #undef DAC8
-        pal[i] = 0xFF000000u | (r << 16) | (g << 8) | b;
+        pal[i] = grade ? ravager_colour(r, g, b) : 0xFF000000u | (r << 16) | (g << 8) | b;
     }
     for (int y = 0; y < H; y++) {
         unsigned row = (y >= lc_line) ? (unsigned)(y - lc_line) * pitch : start + (unsigned)y * pitch;

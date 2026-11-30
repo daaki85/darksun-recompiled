@@ -149,6 +149,28 @@ for Shattered Lands' interface greys.
 - **Not covered:** the look of the sequel's map art itself (its clean whites
   and crisp reds). No palette change reaches that.
 
+### Implementation notes for the interface layer (after visual review and Phase 6)
+
+- Trace the lifted BMP/ICON decoders and their opaque and transparent blitters
+  from inventory, portrait and dialogue draws. Start with the preloaded
+  picture draw at 5F0h:0098h, the figure draw at 1D40h:3BECh (FIG_KEEP),
+  and the helper’s panel_blit. Verify coverage on each screen. Identify
+  imports from the mod’s ravui resource mapping and retain their original
+  SL indices before its nearest-colour conversion. Mark only pixels the blitter actually
+  writes. Tile, figure, text and fill routines must set the destination tag too.
+- Keep tags beside the indices on work surfaces and all four VGA planes.
+  Carry them through clipped blits, save/restore, scrolling and VGA latch
+  copies. Page flips select the matching tag page. Transparent pixels keep
+  the destination tag.
+- Load SL PAL 1000 from the player's installation. Keep area and interface
+  display tables separate. Trace the fade and cycle routines so fades apply
+  to both tables from their own base colours and cycles update the owning
+  palette. Select the table at scanout; apply the tone grade to area pixels.
+- For dust and shadows, read the destination tag before remapping its index.
+  Build each effect's remap in its own palette and keep the source pixel's
+  tag with the new index. Check panel save/restore over a cycling or shadowed
+  background, a page flip and a full fade in both directions.
+
 ## Risks
 
 - Subtle translation bugs across ~180,000 instructions (Phase 2).

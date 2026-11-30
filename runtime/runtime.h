@@ -127,6 +127,7 @@ void irq_poll(CPU *cpu);                         /* deliver what is pending */
 void irq_if_on(CPU *cpu);                        /* deliver what is pending, if interrupts are on */
 
 /* VGA */
+extern int g_ravager_grade;
 void vga_init(void);
 uint8_t vga_port_in(uint16_t port);
 void vga_port_out(uint16_t port, uint8_t val);
