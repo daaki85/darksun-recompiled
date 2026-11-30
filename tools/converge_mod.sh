@@ -9,6 +9,7 @@
 # relift and build, until a round finds none. Then `tools/entries.sh save build/ds1o` keeps the
 # lists in the repository. (Up to 2.16 the runs went one after another and kept each run's first
 # miss only: one to three addresses in eight minutes; 2.17.1's helper needed 170.)
+# It gives up (exit 2) after ROUNDS rounds (12), or after three relifts in a row that keep no new address.
 #
 # RAVAGER=1 (or "ravager" after MOD): Wake of the Ravager's mod build (build/ds2o) instead, with its
 # own scripts (START GAME to Tyr's opening talk, CREATE CHARACTERS, LOAD SAVED GAME's page buttons), each on a copy of game/ds2 whose
@@ -70,7 +71,8 @@ run() {  # NAME SECONDS SCRIPT, in the background
     timeout $(( $2 + 60 )) $DSUN --mod $MOD --game $S/g_$1 --build $S/b_$1 --headless --seconds $2 --input "$3" > $S/$1.log 2>&1 &
   fi
 }
-for round in $(seq 1 40); do
+stall=0
+for round in $(seq 1 ${ROUNDS:-12}); do
   rm -f $S/*.log
   if [ -n "$RAVAGER" ]; then
     prep start; prep create; prep load; run start 100 "$START2"; run create 70 "$CREATE2"; run load 50 "$LOAD2"
@@ -111,9 +113,14 @@ for n in os.environ['RUNS'].split():
             open(f'build/{B}/inside.txt', 'a').write(''.join(l + '\n' for l in add)); print(f"  {n}: {len(add)} interior")
 open(f'build/{B}/misses.txt', 'w').write('\n'.join(before + new) + '\n')
 print('new', len(new), new, '' if not seen else f'({seen} miss(es) in all: a relift)')
+open(f'{S}/newkept', 'w').write(str(len(new)))
 open(f'{S}/newcount', 'w').write(str(seen))     # (a miss already on the list, noted by a run outside this loop, still wants the relift)
 PY
   [ "$(cat $S/newcount)" = 0 ] && { echo "clean after round $round"; break; }
+  # (misses that a relift doesn't cure, three rounds running, are no missing entry: a run gone astray,
+  #  a fault in the helper or the program; 2026-11-29, 34 rounds of the same jump to 0:05EF)
+  if [ "$(cat $S/newkept)" = 0 ]; then stall=$((stall + 1)); else stall=0; fi
+  [ $stall -ge 3 ] && { echo "NOT CONVERGING: the same misses after $stall relifts (see $S/*.log): a fault, not a missing entry"; exit 2; }
   # (one relift and build at a time: the two games' convergences may share the program's build)
   CM=$(dirname $DSUN)
   flock build/.relift.lock sh -c "python3 tools/find_funcs.py build/$B | sed -n 1p
@@ -121,4 +128,5 @@ PY
     cmake -S . -B $CM >/dev/null && cmake --build $CM 2>&1 | grep -E 'error|FAILED'"
   echo "round $round relifted"
 done
+[ "$(cat $S/newcount)" = 0 ] || { echo "NOT CONVERGED after ${ROUNDS:-12} rounds (ROUNDS=N for more)"; exit 2; }
 echo CONVERGE_DONE
