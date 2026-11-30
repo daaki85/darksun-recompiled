@@ -47,6 +47,10 @@ git tag -a vX.Y -m "Dark Sun Recompiled X.Y"
 git push origin vX.Y
 ```
 
+or, where a tag can't be pushed (a cloud session), start the workflow by hand on `main` with the tag
+as its `release_tag` (`gh api repos/daaki85/darksun-recompiled/actions/workflows/build.yml/dispatches
+-f ref=main -f inputs[release_tag]=vX.Y`): the release then makes the tag on that commit.
+
 The workflow's `publish` job then makes the GitHub release on the tag: the zip its release job built
 and checked from the tagged commit, once its windows job has built and started every game from it,
 with `docs/releases/<tag>.md` as its text (write it, and merge it, before tagging). An alpha is
