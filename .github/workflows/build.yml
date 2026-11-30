@@ -5,7 +5,15 @@
 # a game, since every line of the lifted program comes from DSUN.EXE. Nothing unpacked or built from
 # a game goes into an artifact: this repository and its artifacts are public.
 name: build
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Publish a release: the tag to make on this commit (vX.Y, or vX.Y-alpha for a pre-release); empty for a plain run"
+        required: false
+        default: ""
 jobs:
   linux:
     runs-on: ubuntu-24.04
@@ -159,11 +167,12 @@ jobs:
         if: always()
         run: rm -rf game install mod rel/darksun-recompiled/build
 
-  # A pushed tag vX.Y (or vX.Y-alpha, a pre-release) publishes its GitHub release: the zip the release
-  # job built and checked from the tagged commit, once the windows job has built and started every
+  # A pushed tag vX.Y (or vX.Y-alpha, a pre-release), or a run started by hand with release_tag on a
+  # branch (the tag is then made on that run's commit), publishes its GitHub release: the zip the
+  # release job built and checked from that commit, once the windows job has built and started every
   # game from it, with docs/releases/<tag>.md as its text (docs/RELEASE.md).
   publish:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     runs-on: ubuntu-24.04
     needs: [release, windows]
     permissions: { contents: write }
@@ -172,11 +181,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: darksun-recompiled-windows-x64, path: rel }
       - name: The zip, checked again, on the release
-        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ github.ref_name }}" }
+        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ inputs.release_tag || github.ref_name }}" }
         run: |
           (cd rel && zip -qr ../darksun-recompiled-windows-x64.zip darksun-recompiled)
           python3 tools/check_release.py darksun-recompiled-windows-x64.zip
           [ -f "docs/releases/$TAG.md" ] || { echo "no docs/releases/$TAG.md"; exit 1; }
           case "$TAG" in *-*) PRE=--prerelease;; *) PRE=;; esac
-          gh release create "$TAG" darksun-recompiled-windows-x64.zip --verify-tag $PRE \
+          case "$TAG" in v[0-9]*) ;; *) echo "not a release tag: $TAG"; exit 1;; esac
+          if [ "$GITHUB_REF_NAME" = "$TAG" ]; then AT=--verify-tag; else AT="--target $GITHUB_SHA"; fi
+          gh release create "$TAG" darksun-recompiled-windows-x64.zip $AT $PRE \
             --title "Dark Sun Recompiled $(echo "${TAG#v}" | tr - ' ')" --notes-file "docs/releases/$TAG.md"
