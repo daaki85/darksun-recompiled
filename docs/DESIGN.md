@@ -256,8 +256,10 @@ holding `DSUNLOG.EXE`):
   the builder found none of them once the mod's code audit made them shared
   (2026-11-27) and fell back to the old table without a word; the build now
   prints where it put the inline-argument routines.
-- Three of the helper's routines are called as `call X / db ARG`: they read
-  the byte after the call through their return address and return past it,
+- Three of the helper's routines are called as `call X / db ARG`, and
+  DSCLOG's `tail_go` (since the mod's code audit, #425) as `call tail_go /
+  dw ROUTINE`: they read the bytes after the call through their return
+  address and return past them,
   and one recognises its caller by that address. The decoder lengthens
   such calls by the argument (not the one call the recognised caller makes,
   which has none), and every near call in the helper pushes its real return
@@ -344,7 +346,12 @@ differs from Shattered Lands':
   layout has the resident segment (`code_cs`, `GameDesc.tsr_code`) beside the
   start (`tsr_cs`), and the routines' labels (every label of its own line
   followed by an instruction, `helper_symbols.code_labels`) seed the finder:
-  722 of them, where a run would find one at a time. The tail (and its
+  722 of them, where a run would find one at a time. The seeds also take
+  the routines whose address is stored for a later call (`mov word
+  [cs:we_visit], .item`, WORN_ALL's visit; a local label as nasm's map names
+  it, `aoo_bare.item`): the finder sees the store, not the call, and the
+  attacks of opportunity's AOO_BARE visit was first reached in a fight
+  (2026-11-30, no convergence run fights). The tail (and its
   buffers, `tailz`) is a code segment too, for both helpers: TAIL_CALL and
   PL_CALL run routines there with CS the tail's segment, so the layout keeps
   every helper segment (`tsr.segs`) and its end (`GameDesc.tsr_end`), and

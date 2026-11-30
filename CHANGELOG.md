@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased (October to November 2026)
 
+**The mod's attacks of opportunity** (30 November)
+- Entry lists for the helpers with attacks of opportunity (DSCLOG 581705f4, DSCLOG2 61f3e097).
+- Two kinds of helper routine the convergence runs never reach are now found from the helper's source: the
+  way back from DSCLOG's `call tail_go / dw ROUTINE` stubs (an inline argument of two bytes, as `kit_is_b`'s
+  one), and routines stored for a later call (`mov word [cs:we_visit], .item`). Loading the `fountain-user`
+  save stopped at PAGE_SETUP's way back, and the first fight missed AOO_BARE's visit.
+
 **A release can't carry the games' code** (29 November)
 - `tools/check_release.py` reads the packed zip as a player gets it and refuses it if anything in it is
   made from a game: the builder's or a build's files (image.bin, game.dll, recomp_*.c, drv_*.c, the
