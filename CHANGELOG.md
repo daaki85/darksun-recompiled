@@ -11,6 +11,8 @@ What changed, newest first. The dates are the commits'.
   found from the helper's source: FAR_GAME returns through the game's routine, past the two words, so no
   convergence run reaches the code there unless it calls that site. 26 of the 42 were in no list; the first rest
   in Shattered Lands crashed the program on two of them (RP_PASS's, B8A85 and B8A91: "Stack overflow!").
+- The same lists re-saved after the mod's #469 and #470 (the helpers unchanged; the game's patches for the
+  halfling's sling): both games converged clean in one round, and DSCLOG's list now carries its 26 GAME_FAR ways back.
 
 **The mod's attacks of opportunity** (30 November)
 - Entry lists for the helpers with attacks of opportunity (DSCLOG 581705f4, DSCLOG2 61f3e097).
