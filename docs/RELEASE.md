@@ -34,6 +34,9 @@ the check, and its self-test, before the zip is uploaded).
 3. The release zip rebuilt after the last change (`tools/package_release.sh`, or the workflow's
    artifact), unzipped into an empty folder and run once under Wine or Windows: each game built
    from a GOG folder on its first start (the window, the pointer at three sizes, a game started).
+   CI's windows job does the building and starting for all four games from the zip itself
+   (`tools/bench_title.sh` for Shattered Lands, `tools/release_smoke.sh` for the sequel and both
+   games with the mod); the window and the pointer still want a person.
 4. docs/STATUS.md says what was played through on this build, and what was not.
 5. CHANGELOG.md has the release's section.
 
@@ -44,7 +47,10 @@ git tag -a vX.Y -m "Dark Sun Recompiled X.Y"
 git push origin vX.Y
 ```
 
-Then a GitHub release on the tag, with the zip attached and the changelog section as its text.
+Then a GitHub release on the tag, with the zip attached (the workflow's artifact from the tagged
+commit, the one its windows job built and started the games from) and the changelog section as its
+text. An alpha is tagged `vX.Y-alpha` and its release marked as a pre-release; its text names the
+mod release it was made for and states its known issues plainly.
 
 ## Numbering
 

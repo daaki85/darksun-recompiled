@@ -1,0 +1,43 @@
+#!/bin/sh
+# release_smoke.sh DSUN SL_DIR RAV_DIR [MOD]: a release's first starts, as a player has them. DSUN is a
+# program built with no game in it (-DGAME_BUILDS=none; on Windows the release's dsun.exe). Each game
+# is built from the game's own folder (dsun --build-only, the player's "Build it"), then run 30 s
+# headless, and its log read for the faults the suite looks for: Wake of the Ravager, and with MOD
+# (the mod's obsidian-edition folder, its dos folder prepared by the mod's Loader) Shattered Lands
+# and Wake of the Ravager with the Obsidian Edition, as the Loader starts them. (Shattered Lands
+# alone is tools/bench_title.sh's.) One line a game goes to the output and to $GITHUB_STEP_SUMMARY;
+# the exit status is 1 when any game failed. Nothing made from a game is kept: the builds stay beside
+# DSUN (build/<tag>), for the caller to delete.
+DSUN=${1:?usage: release_smoke.sh DSUN SL_DIR RAV_DIR [MOD]}; SL=${2:?}; RAV=${3:?}; MOD=$4
+T=$(mktemp -d)
+fail=0
+one() {   # one LABEL ARGS...: build, run, read the log
+  L=$1; shift
+  s=$(date +%s)
+  if "$DSUN" --headless --build-only "$@" > "$T/build.txt" 2>&1; then b=$(( $(date +%s) - s ))
+  else
+    [ -f dsun.log ] && cat dsun.log >> "$T/build.txt"
+    tail -30 "$T/build.txt"; line="$L: NOT BUILT"; fail=1
+    echo "$line"; [ -z "$GITHUB_STEP_SUMMARY" ] || echo "- $line" >> "$GITHUB_STEP_SUMMARY"
+    rm -f dsun.log; return
+  fi
+  rm -f dsun.log
+  "$DSUN" --headless --seconds 30 "$@" > "$T/run.txt" 2>&1; rc=$?
+  [ -f dsun.log ] && cat dsun.log >> "$T/run.txt" && rm -f dsun.log   # (Windows: the program's log goes to dsun.log)
+  bad=
+  for pat in 'no function at' 'unhandled' 'fatal:' 'is not code' 'Stack overflow' 'not the one this build was lifted from'; do
+    n=$(grep -c -F "$pat" "$T/run.txt")
+    [ "$n" -eq 0 ] || bad="$bad $n x \"$pat\";"
+  done
+  if [ "$rc" -ne 0 ] || [ -n "$bad" ]; then
+    tail -30 "$T/run.txt"; line="$L: built in $b s, then FAILED (exit $rc;$bad)"; fail=1
+  else line="$L: built in $b s, ran 30 s clean"; fi
+  echo "$line"; [ -z "$GITHUB_STEP_SUMMARY" ] || echo "- $line" >> "$GITHUB_STEP_SUMMARY"
+}
+one "Wake of the Ravager" --game "$RAV"
+if [ -n "$MOD" ]; then
+  one "Shattered Lands, Obsidian Edition" --game "$SL" --mod "$MOD"
+  one "Wake of the Ravager, Obsidian Edition" --game "$RAV" --cd "$MOD/dos"
+fi
+rm -rf "$T"
+exit $fail

@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased (October to November 2026)
 
+**Every game's first start from the release zip, checked on Windows** (30 November)
+- CI's windows job built and started only Shattered Lands from the zip. `tools/release_smoke.sh` now
+  builds Wake of the Ravager and both games with the Obsidian Edition from the same zip (the mod's
+  folder prepared by its own Loader, as on a player's machine), runs each 30 seconds and fails on the
+  faults the suite looks for.
+
 **The mod's missile rates, the gythka's thrust and the 2.20.0 tip** (30 November)
 - Entry lists for the helpers with the mod's missile rules (DSCLOG ddb53a78, DSCLOG2 066ad5cb; mod obsidian-edition
   07c2e29d: #472, every missile at least once a turn and the sequel's darts 2 a round; #476, the rates of fire by
