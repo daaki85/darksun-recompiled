@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased (October to November 2026)
 
+**The mod's missile rates** (30 November)
+- Entry lists for the helpers with the mod's missile rules (DSCLOG ddb53a78, DSCLOG2 066ad5cb), the mod at
+  obsidian-edition 07c2e29d (#472: every missile at least once a turn, the sequel's darts 2 a round; #476: the rates
+  of fire by Combat & Tactics and Thri-Kreen of Athas): both games converged clean in one round. On the program, with
+  the Loader's dice log: Shattered Lands' ambush fought out and a rest at the fire room's ring; the sequel's thieves
+  fought out and a rest at the Roost's ring (the druid's cures, then the night); no "no function" in dsun.log.
+
 **A ranger's cures at a rest, and the helper's calls into the game** (30 November)
 - Entry lists for the mod's helpers with a ranger's cures at a rest (DSCLOG 32c3721f, DSCLOG2 22c15c3d), the
   mod at obsidian-edition cc477317 (#447 to #459): both games converged clean in one round.
