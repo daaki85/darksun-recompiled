@@ -44,6 +44,9 @@ TOP_OF_DOS = 0xA000          # end of conventional memory
 BIOS_STUBS_SEG = 0xFFE0      # the interrupt vectors' stubs (F000:FE00): the overlays and upper memory end below
 UMB_WANT = 0x200             # upper memory DSCLOG2 asks for beside the overlays (its see-through
                              # figures' block is 160h paragraphs)
+UMB_WANT_SL = 0x680          # and DSCLOG's: its music pool (2EFh paragraphs) and see-through tables
+                             # (375h), each with its memory block's header, after its overlay buffer
+                             # (80Eh, best fit) finds no room: that one stays in conventional memory
 TSR_PSP_SEG = 0xB000         # a resident helper (the mod's DSCLOG.EXE) lives in B000-BFFF,
                              # which nothing else uses in mode 13h
 WOTR_SIZE = 634416           # Wake of the Ravager's DSUN.EXE (GOG 1.1): its mod's patches are the
@@ -296,8 +299,9 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         for r in (r for r in records if r['cls'] == 3):
             d = base + r['para'] * 16
             sizes.append((u16(mem, d + 8) + 15) >> 4)
-        # (Shattered Lands' DSCLOG takes what is left, 91h paragraphs for its ring: nothing moves)
-        short = seg_next + sum(sizes) + (UMB_WANT if len(exe) == WOTR_SIZE else 0) - BIOS_STUBS_SEG
+        # (Shattered Lands' DSCLOG: the 8Ch paragraphs left with nothing moved gave its pool and its
+        # see-through tables nothing, 2026-11-29)
+        short = seg_next + sum(sizes) + (UMB_WANT if len(exe) == WOTR_SIZE else UMB_WANT_SL) - BIOS_STUBS_SEG
         if short > 0:
             fits = sorted((n, i) for i, n in enumerate(sizes) if n >= short)
             if fits:
