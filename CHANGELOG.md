@@ -4,6 +4,14 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased (October to November 2026)
 
+**A ranger's cures at a rest, and the helper's calls into the game** (30 November)
+- Entry lists for the mod's helpers with a ranger's cures at a rest (DSCLOG 32c3721f, DSCLOG2 22c15c3d), the
+  mod at obsidian-edition cc477317 (#447 to #459): both games converged clean in one round.
+- The way back of every GAME_FAR site in DSCLOG (`push cs / call far_game / dw SEG, OFF`, `th_far`'s too) is now
+  found from the helper's source: FAR_GAME returns through the game's routine, past the two words, so no
+  convergence run reaches the code there unless it calls that site. 26 of the 42 were in no list; the first rest
+  in Shattered Lands crashed the program on two of them (RP_PASS's, B8A85 and B8A91: "Stack overflow!").
+
 **The mod's attacks of opportunity** (30 November)
 - Entry lists for the helpers with attacks of opportunity (DSCLOG 581705f4, DSCLOG2 61f3e097).
 - Two kinds of helper routine the convergence runs never reach are now found from the helper's source: the
