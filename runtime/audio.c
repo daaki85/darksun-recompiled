@@ -50,7 +50,8 @@ static void render(int16_t *out, int frames)
         { extern int16_t sb_sample(unsigned); int16_t d = sb_sample(RATE);
           extern void cd_sample(unsigned, int *, int *); int cl, cr; cd_sample(RATE, &cl, &cr);
           extern void mpu_sample(unsigned, int *, int *); int ml, mr; mpu_sample(RATE, &ml, &mr);
-          int l = out[2 * i] + d + cl + ml, r = out[2 * i + 1] + d + cr + mr;
+          extern void gus_sample(uint64_t, int *, int *); int gl, gr; gus_sample(t, &gl, &gr);
+          int l = out[2 * i] + d + cl + ml + gl, r = out[2 * i + 1] + d + cr + mr + gr;
           out[2 * i] = (int16_t)(l > 32767 ? 32767 : l < -32768 ? -32768 : l);
           out[2 * i + 1] = (int16_t)(r > 32767 ? 32767 : r < -32768 ? -32768 : r); }
     }
@@ -120,6 +121,10 @@ void audio_close(void)
 int audio_init(void)
 {
     { extern void mpu_init(const char *, int); extern const char *g_mt32_roms; mpu_init(g_mt32_roms, RATE); }
+    { extern void gus_init(const char *, int); extern void gus_install(CPU *); extern int mpu_available(void);
+      extern const char *g_gus_patches;
+      if (g_gus_patches && mpu_available()) fprintf(stderr, "[gus] the MT-32 plays the music: guspatches= is left unused\n");
+      else { gus_init(g_gus_patches, RATE); gus_install(g_cpu); } }
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) {
         trace("[audio] no audio: %s\n", SDL_GetError());
         return 0;

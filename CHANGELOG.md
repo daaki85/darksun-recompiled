@@ -2,13 +2,23 @@
 
 What changed, newest first. The dates are the commits'.
 
-## Unreleased (October to November 2026)
+## 0.1 alpha (30 November 2026; for Obsidian Edition 2.20.0)
 
 **Every game's first start from the release zip, checked on Windows** (30 November)
 - CI's windows job built and started only Shattered Lands from the zip. `tools/release_smoke.sh` now
   builds Wake of the Ravager and both games with the Obsidian Edition from the same zip (the mod's
   folder prepared by its own Loader, as on a player's machine), runs each 30 seconds and fails on the
   faults the suite looks for.
+
+**Gravis UltraSound music** (30 November; issue #1)
+- Shattered Lands' GUS music: `runtime/gus.c` stands in for Gravis's UltraMID (the text at FFE1:0103,
+  vector 78h, the seven calls the GUS music driver, ADV 17, makes) and plays the driver's MIDI with a
+  small wavetable synthesizer from the player's own GUS patches. `guspatches=` in dsun.ini (or
+  DS_GUS_PATCHES) names Gravis's patch folder, read by the game's UltraMID map (UM206A/UM206/UM200.INI),
+  or a TiMidity configuration (eawpats, freepats); with patches the SOUND.CFG stand-in chooses ADV 17.
+  Nothing of Gravis's is shipped. New test: `gus-port`.
+- `mt32roms=` in dsun.ini was read after the sound had started, so only DS_MT32_ROMS took effect; the
+  sound settings are now read first.
 
 **The mod's missile rates, the gythka's thrust and the 2.20.0 tip** (30 November)
 - Entry lists for the helpers with the mod's missile rules (DSCLOG ddb53a78, DSCLOG2 066ad5cb; mod obsidian-edition

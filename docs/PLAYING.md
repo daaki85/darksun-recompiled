@@ -260,7 +260,9 @@ played from GOG's OGG files. There are no sound settings: the game's own
 `SOUND.CFG` is ignored and AdLib plus Sound Blaster are chosen (GOG's
 Shattered Lands copy selects an MT-32 whose instrument file GOG does not
 ship, which is why), unless the program is given an MT-32's ROMs
-([MT-32 music](#mt-32-music)). General MIDI is not supported.
+([MT-32 music](#mt-32-music)) or a Gravis UltraSound's patches
+([Gravis UltraSound music](#gravis-ultrasound-music)). A General MIDI
+synthesizer or MIDI device on the computer is not used.
 
 On Linux, ALSA may print a few configuration errors at start when no sound
 device is configured; they are harmless.
@@ -280,6 +282,35 @@ ROMs, which are Roland's and not shipped here:
    music comes from the MT-32; the game's own SOUND.CFG is still never read.
 
 Without the line, or with the files missing, the FM music plays as before.
+
+### Gravis UltraSound music
+
+Shattered Lands also came with music for the Gravis UltraSound, General MIDI
+played from the card's instrument patches through Gravis's UltraMID. The
+program stands in for the card and UltraMID and plays that music from GUS
+patch files (`.pat`) you supply; none are shipped here. Either kind works:
+
+- **Gravis's own patches**, the `MIDI` folder of an UltraSound install
+  (`ULTRASND\MIDI`, with `acpiano.pat` and the rest). The instruments are
+  found by the game's own UltraMID map (`UM206A.INI`, `UM206.INI` or
+  `UM200.INI` in the game's folder, the one the game's `SOUND.BAT` would pick
+  for those files).
+- **A patch set with a TiMidity configuration**, such as eawpats or freepats:
+  name its `.cfg` file, or a folder holding `timidity.cfg`, `gravis.cfg`,
+  `freepats.cfg` or `ultrasnd.cfg`. The `dir`, `source`, `bank 0`,
+  `drumset 0` lines and the instruments' `amp=` and `note=` are read.
+
+1. Add a line to `dsun.ini` beside the program:
+   `guspatches=C:\ULTRASND\MIDI` (the folder, or the `.cfg` file).
+2. Start the program: the log's `[gus]` line says which patches were taken
+   and the music comes from them. A patch missing from the folder is played
+   with the stand-in the UltraMID map gives it (as a card with less memory
+   would), or another instrument of its family.
+
+With an MT-32's ROMs given as well, the MT-32 plays. *Wake of the Ravager*'s
+music is CD audio, so the line changes nothing there. The synthesizer plays a
+patch's samples, loops and volume envelope; it has no vibrato, tremolo, reverb
+or chorus.
 
 ## Taking a party to Wake of the Ravager
 

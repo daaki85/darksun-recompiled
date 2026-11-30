@@ -47,10 +47,11 @@ git tag -a vX.Y -m "Dark Sun Recompiled X.Y"
 git push origin vX.Y
 ```
 
-Then a GitHub release on the tag, with the zip attached (the workflow's artifact from the tagged
-commit, the one its windows job built and started the games from) and the changelog section as its
-text. An alpha is tagged `vX.Y-alpha` and its release marked as a pre-release; its text names the
-mod release it was made for and states its known issues plainly.
+The workflow's `publish` job then makes the GitHub release on the tag: the zip its release job built
+and checked from the tagged commit, once its windows job has built and started every game from it,
+with `docs/releases/<tag>.md` as its text (write it, and merge it, before tagging). An alpha is
+tagged `vX.Y-alpha` and published as a pre-release; its text names the mod release it was made for
+and states its known issues plainly.
 
 ## Numbering
 

@@ -86,8 +86,8 @@ it. CREATE CHARACTERS opens the roster (VIEW CHARACTER).
   sequel's roster by the translated CHARTRAN.EXE and by the original under
   DOSBox 0.74 gives the same `CHARSAVE.GFF`, byte for byte, and the same
   exit code (211, the utility's own).
-- Fifteen scripted regression tests (`tests/run.py`; the first ten here,
-  the mod's four and `mt32-port` besides): intro, menu, start, walk,
+- Sixteen scripted regression tests (`tests/run.py`; the first ten here,
+  the mod's four, `mt32-port` and `gus-port` besides): intro, menu, start, walk,
   create (a character rolled on CREATE CHARACTERS, kept, and the game started
   with it),
   save1-write and save2-load (Esc at the arena opens "Exit: save game?";
@@ -132,6 +132,17 @@ it. CREATE CHARACTERS opens the roster (VIEW CHARACTER).
   game's MT-32 driver detects the port and runs its timer (seen with
   DS_MT32_PORT=1, the port with nothing behind it). Unheard here: no ROMs in
   this container, and no sound device; the first listening is the owner's.
+- Gravis UltraSound music (30 November; issue #1): runtime/gus.c stands in
+  for UltraMID (vector 78h, the calls the GUS music driver, ADV 17, makes) and
+  plays its MIDI from the player's GUS patches (`guspatches=` in dsun.ini, or
+  DS_GUS_PATCHES: Gravis's patch folder by the game's UM*.INI map, or a
+  TiMidity .cfg). With them the SOUND.CFG stand-in chooses ADV 17. The
+  intro's 2,247 messages and 364 notes rendered to a WAV with freepats (as
+  a .cfg, and named as Gravis's patches by UM206A.INI), level with the FM
+  music; `gus-port` (DS_GUS_PORT=1, the stand-in with no patches) checks the
+  driver finds it and sends its MIDI. Not heard through a real device here.
+  Reading dsun.ini's `mt32roms=` came after the sound started, so only
+  DS_MT32_ROMS worked; both settings are now read first.
 
 Character creation turned up a mouse-driver bug: INT 33h functions 5 and 6
 (button press and release information) answered with the button state

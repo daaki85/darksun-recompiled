@@ -205,10 +205,16 @@ void host_remember_window(int w, int h) { char v[32]; snprintf(v, sizeof v, "%dx
 void host_remember_fullscreen(int on) { remember("fullscreen", on ? "1" : "0"); }
 
 const char *g_mt32_roms;                                /* dsun.ini: mt32roms=<folder with the MT-32's ROMs> (or DS_MT32_ROMS) */
+const char *g_gus_patches;                              /* dsun.ini: guspatches=<GUS patches' folder, or a TiMidity .cfg> (or DS_GUS_PATCHES) */
+
+static void sound_settings(void)                         /* read before audio_init, which uses them */
+{
+    { const char *r = getenv("DS_MT32_ROMS"); if (!r) r = remembered("mt32roms"); if (r && *r) g_mt32_roms = strdup(r); }
+    { const char *r = getenv("DS_GUS_PATCHES"); if (!r) r = remembered("guspatches"); if (r && *r) g_gus_patches = strdup(r); }
+}
 
 static void display_settings(void)                       /* dsun.ini: window=WxH, fullscreen=0|1, scale=nearest|linear */
 {
-    { const char *r = getenv("DS_MT32_ROMS"); if (!r) r = remembered("mt32roms"); if (r && *r) g_mt32_roms = strdup(r); }
     extern int g_window_w, g_window_h, g_fullscreen, g_scale_linear;
     const char *v = remembered("window");
     if (v && sscanf(v, "%dx%d", &g_window_w, &g_window_h) != 2) g_window_w = g_window_h = 0;
@@ -733,6 +739,7 @@ int main(int argc, char **argv)
     vga_init();
     { extern void cd_init(void); cd_init(); }
     { extern int audio_init(void); extern int audio_wav_open(const char *);
+      sound_settings();
       if (!getenv("DS_NO_AUDIO")) audio_init();
       if (wav && !audio_wav_open(wav)) fprintf(stderr, "cannot write %s\n", wav); }
     display_settings();

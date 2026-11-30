@@ -11,7 +11,7 @@ attached as it is to DOSBox.
 **Status: prototype, in play.** Both games play from their intros through the opening areas
 (Shattered Lands' arena and slave pens and, with the mod, from a save at the pens' grate into the sewers
 as far as the Tari warren; Wake of the Ravager's Tyr, with the mod through the Templar quarter to Kalaobuta's fight),
-with FM music (MT-32 with the player's own ROMs), digital speech and the sequel's CD audio; saves and the mod's dice log
+with FM music (MT-32 with the player's own ROMs, or Gravis UltraSound with their own patches), digital speech and the sequel's CD audio; saves and the mod's dice log
 match DOSBox's. Past that is untested. See [docs/STATUS.md](docs/STATUS.md).
 
 ![The arena's opening scene, drawn by the recompiled game](docs/img/arena-opening.png)
