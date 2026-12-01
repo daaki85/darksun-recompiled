@@ -35,6 +35,11 @@ What changed, newest first. The dates are the commits'.
   virtual machine, a remote desktop) gets SDL's software one. The log names the renderer.
 - `log=full` in `dsun.ini` (or `DS_LOG=full`) keeps every log line (each place otherwise writes 300).
 
+**Branch cleanup** (1 December)
+- A workflow deletes stale branches every day and after every push to `main`: a merged pull request's
+  branch, a closed one's after two days, one already in `main` after three; never `main`, release
+  branches or a branch with an open pull request. Run by hand it is a dry run unless told otherwise.
+
 **Entry lists for the mod's #507 and #528** (1 December)
 - The mod's #507 (DSCLOG2's attacks of opportunity: one shared pair test) and #528 (the sequel's Chitinward arm
   piece counted as armour) changed DSCLOG2: lists for DSCLOG2 a862c382 (obsidian-edition branch
