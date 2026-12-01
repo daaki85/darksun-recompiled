@@ -33,7 +33,8 @@ static int sample_space(const CPU *cpu, Space *heap, Space *dos)
     unsigned vars = (g_game->psp + 0x10) * 16 + HEAP_VARS;
     unsigned first = word_at(cpu, vars), last = word_at(cpu, vars + 2);
     unsigned rover = word_at(cpu, vars + 4), seg = rover;
-    if (end > 0xA000 || first > last || last >= end) return 0;
+    if (end > 0xA000 || first > last || last >= end || (!first && last) ||
+        (first && first < g_game->psp)) return 0;
     if (rover) {
         unsigned steps = 0;
         do {
@@ -66,19 +67,20 @@ static FILE *profile_log(void)
             out = fopen(path, "w");
             if (!out) { perror(path); exit(EXIT_FAILURE); }
             setvbuf(out, NULL, _IOLBF, 0);
-            fputs("us,op,size,old,result,map,region,valid,heap_free,heap_largest,pieces,dos_free,dos_largest,callers\n", out);
+            fputs("us,op,size,old,old_block_bytes,result,map,region,combat,valid,heap_free,heap_largest,pieces,dos_free,dos_largest,callers\n", out);
         }
     }
     return out;
 }
 
 static void record_call(FILE *out, CPU *cpu, const char *event, uint32_t size,
-                        uint32_t old, uint32_t result, const char *probe)
+                        uint32_t old, unsigned old_bytes, uint32_t result, const char *probe)
 {
     Space heap = {0}, dos = {0};
     int valid = sample_space(cpu, &heap, &dos);
-    fprintf(out, "%" PRIu64 ",%s,%" PRIu32 ",%08" PRIX32 ",%08" PRIX32 ",%u,%u,%d,%u,%u,%u,%u,%u,",
-            host_us(), event, size, old, result, cpu->mem[MAP_FLAG], word_at(cpu, REGION), valid, heap.total, heap.largest,
+    fprintf(out, "%" PRIu64 ",%s,%" PRIu32 ",%08" PRIX32 ",%u,%08" PRIX32 ",%u,%u,%u,%d,%u,%u,%u,%u,%u,",
+            host_us(), event, size, old, old_bytes, result, cpu->mem[MAP_FLAG], word_at(cpu, REGION),
+            word_at(cpu, FIGHT_STATE), valid, heap.total, heap.largest,
             heap.pieces, dos.total, dos.largest);
     /* Normal guest calls push FFFF as their return IP. Use the lifted functions on
      * the host stack to identify the callers, including the client of a guard wrapper. */
@@ -105,11 +107,17 @@ static void profile_call(CPU *cpu, enum heap_op op, const char *probe, void (*or
     if (op == OP_FREE || op == OP_REALLOC) old = mem_read32(cpu, cpu->ss, (uint16_t)(cpu->sp + 4));
     if (op == OP_ALLOC || op == OP_OPEN || op == OP_REALLOC)
         size = mem_read32(cpu, cpu->ss, (uint16_t)(cpu->sp + (op == OP_REALLOC ? 8 : 4)));
+    unsigned old_bytes = 0;
+    if (old) {
+        /* The guarded wrappers read this same size at pointer minus four. */
+        unsigned header = (old >> 16) * 16 + (uint16_t)(old - 4);
+        old_bytes = word_at(cpu, header) * 16;
+    }
     int before = cpu->mem[MAP_FLAG];
     if (op == OP_CLOSE && before == 1)
-        record_call(out, cpu, "before_close", 0, 0, 0, probe);
+        record_call(out, cpu, "before_close", 0, 0, 0, 0, probe);
     original(cpu);
     if ((op == OP_OPEN || op == OP_CLOSE) && before == cpu->mem[MAP_FLAG]) return;
     uint32_t result = (op == OP_ALLOC || op == OP_REALLOC) ? ((uint32_t)cpu->dx << 16) | cpu->ax : 0;
-    record_call(out, cpu, names[op], size, old, result, probe);
+    record_call(out, cpu, names[op], size, old, old_bytes, result, probe);
 }

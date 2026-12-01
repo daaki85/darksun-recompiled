@@ -1,0 +1,19 @@
+# ravager-oberhan-done and its companion GFFs, restored to the original slot.
+tags = ["ds2o"]
+slot = 4
+
+[[phase]]
+settle = 12
+region = 0x32
+combat = false
+
+[[phase]]
+# Switch to Look. Use the cabinet twice, enter its portal, dismiss the dialogue.
+input = """
+0:rclick=135,20 2:rclick=135,20 4:move=135,20 5:click=135,20
+8:move=229,69 9:click=229,69 14:move=135,20 15:click=135,20
+18:move=229,69 19:click=229,69 23:key=1 30:key=SPC 34:key=SPC
+"""
+settle = 12
+region = 0x32
+combat = true

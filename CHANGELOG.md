@@ -4,6 +4,8 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+- Added an opt-in Linux developer trace for the far heap and a headless soak that counts completed map reopenings. [Findings and commands](docs/HEAP-PROFILE.md)
+
 **The game loaded low: 34 KB more free memory in Shattered Lands, 37 KB in the sequel** (1 December)
 - The game's PSP is at 0090h (load segment 00A0h), as DOS places a program (DOSBox: 0192h), not 0800h, and the
   overlay modules that don't fit above the video memory are the ones closest to the room missing (build_image.py

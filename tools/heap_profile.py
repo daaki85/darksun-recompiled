@@ -25,6 +25,8 @@ def write_wrappers(out, layout, profile, name_of):
         f.write(f'#define HEAP_VARS {0xFE7 if sl else 0x135B}\n')
         f.write(f'#define MAP_FLAG {layout["dgroup"] * 16 + (0x1F82 if sl else 0x265C)}\n')
         f.write(f'#define REGION {layout["dgroup"] * 16 + (0x117C if sl else 0x140C)}\n')
+        fight_seg = layout['load_seg'] + (0x377E if sl else 0x3C10)
+        f.write(f'#define FIGHT_STATE {fight_seg * 16 + 0x19}\n')
         f.write('#include "heap_profile.h"\n')
         for address, op in profile.items():
             name = name_of(address)
