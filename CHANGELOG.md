@@ -4,6 +4,27 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The game loaded low: 30 KB more free memory in both games** (1 December)
+- The game's PSP is at 0090h (load segment 00A0h), as DOS places a program (DOSBox: 0192h), not 0800h. Free memory
+  with the map open: Shattered Lands 30,464 -> 61,952 bytes at the slave pens (DOSBox 96,960; its two overlay
+  modules below the video memory are the rest of the gap), Wake of the Ravager 45,840 -> 76,304 after the ambush
+  (DOSBox 69,312). "Out of memory in OEOpenGraph" (the map's 60,000 bytes in one piece) is that much further off.
+- The Loader's "upper memory had no room for the game's overlay buffer" was a false alarm here: the program answers
+  the overlay manager's start itself, so the game never makes the buffer (its heap is DOSBox's, block for block).
+- Every saved entry list moved down with it (`tools/entries_rebase.py`: the addresses from the old load segment to
+  the low overlay modules, less 7700h; 8 to 16 addresses below the game, junk a wild jump once noted, dropped);
+  the tables that named game addresses (lift.py's NATIVE and SP_OK, find_funcs.py's NEAR_TABLES) are now from the
+  load segment; runtime/dos.c makes the memory chain from the game's PSP.
+- Found on the way: the mod's "ghost" site (INT 80h, a NOP, then the far call's segment the helper returns past)
+  was lifted right only because the old segment's two bytes decoded as one instruction ending there. Every patch
+  over a far call's first 3 bytes now has its segment stepped over (build_image.py FAR_CUT_SKIP); with the game
+  loaded low, a save's load hung there. Borland's near start-up routines (type 0) are seeded in the start-up's
+  segment, not at their offset alone.
+- Checked: all five builds lift as before (the same functions but a few false entries the finder's heuristics
+  found in data, in either layout); the regression suite; on the program with the Loader's dice log, Shattered
+  Lands' fountain ambush fought out, a rest at the ring and the inventory opened and closed, and the sequel's
+  thieves fought; no "no function" in dsun.log.
+
 **Entry lists for the mod's #535** (1 December)
 - The mod's #535 (the party follows its leader through doors again: the formation marks skip objects such as
   a door's leaves, both helpers) changed DSCLOG and DSCLOG2: lists for DSCLOG 56c42fad and DSCLOG2 8ed805d4

@@ -622,9 +622,12 @@ the mod's Tab line included (the Tab target comes from the Loader, so
 the helper's code for it runs only with the Loader attached and
 `converge_mod.sh`'s runs never reach it: its misses came from attached
 plays, a manual dsun run appending them to the build's lists). Left: the Loader's note "upper memory had no
-room for the game's overlay buffer" shows here and not in DOSBox: the
-overlays fill the upper memory in this layout, so the helper cannot
-reserve its 33 KB buffer there and the game's heap is that much smaller.
+room for the game's overlay buffer" shows here and not in DOSBox. It is
+a false alarm here (found 1 December): the program answers VROOMM's
+start-up itself (tools/lift.py's NATIVE), so the game never makes an
+overlay buffer and its heap is the same as under DOSBox, block for block.
+What did leave the game less memory was its load segment, 0800h; since 1
+December the PSP is at 0090h (below DOSBox's 0192h).
 
 Lifted again the same evening against the mod's helpers after its #338 and
 DSCLOG2's FAR_NEAR fix (`entries/ds1o-f5ac075c`, `entries/ds2o-d4476dff`),

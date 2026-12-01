@@ -1,34 +1,33 @@
 # helper 3b5c1e04, loaded at B010h (tools/entries_carry.py)
-misses 01302
-misses 083FC
-misses 08487
-misses 0899B
-misses 09E3A
-misses 09F6D
-misses 0B78B
-misses 0D109
-misses 0D453
-misses 0E9AD
-misses 0EED0
-misses 17B4E
-misses 1CD00
-misses 1D08D
-misses 1D93E
-misses 1D94D
-misses 2E47E
-misses 2E502
-misses 382FF
-misses 3BF5C
-misses 3C069
-misses 3F88A
-misses 48E37
-misses 4A135
-misses 5B76C
-misses 66616
-misses 69F92
-misses 74FE3
-misses 768F0
-misses 8AEF0
+misses 00CFC
+misses 00D87
+misses 0129B
+misses 0273A
+misses 0286D
+misses 0408B
+misses 05A09
+misses 05D53
+misses 072AD
+misses 077D0
+misses 1044E
+misses 15600
+misses 1598D
+misses 1623E
+misses 1624D
+misses 26D7E
+misses 26E02
+misses 30BFF
+misses 3485C
+misses 34969
+misses 3818A
+misses 41737
+misses 42A35
+misses 5406C
+misses 5EF16
+misses 62892
+misses 6D8E3
+misses 6F1F0
+misses 837F0
 misses @hdr+0.0000
 misses @int_rand+0.0000
 misses @stub+0.0000
@@ -845,35 +844,35 @@ misses @tint_far.back+0.0000
 misses @ring_points_far+1.a12e
 misses @missile_rate+5h=da7c
 misses @probe_attacks.missile+9.9961
-inside 09333 09331 0965C 37BB2 2142F 1D221 08100
-inside 09229 09227 37C3C 2142F 1D221 08100
-inside 383F7 37E78 @end+3B3E3h @end+3ACF0h @end+36BEh @end+D178h 1D221 08100
-inside 1F7AE 1D221 08100
-inside 17161 @panel_draw_other+1Eh=3158 @dust_nudge.cam+4.8305 1F761 1D221 08100
-inside 2E8AB @sp_now.find+6h=fe54 @save_label+5.64ab @sp_now.find+6h=fe54 @save_label+5.64ab @sp_now.find+6h=fe54 @save_label+5.64ab @sp_now.find+6h=fe54 @save_label+5.64ab @sp_now.find+6h=fe54 @sp_button_id+4h=b8dc @probe_use+5.a098 2E5D8 @end+1F4EDh @end+1F2C0h @end+22850h
-inside 1F7B1 @dust_nudge.cam+13h=f047 1F761 1D221 08100
-inside @kept_end+520.b009 @int16+0.0000 382FF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 1D221 08100
-inside @kept_end+652.0d81 @int16+0.0000 382FF 3E075 22812 @end+229E8h 1D221 08100
-inside @loot_key+5h=ee4d @our_key+0.0000 @int16+0.0000 382FF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 1D221 08100
-inside @end+1CA10h 1F761 1D221 08100
-inside @end+1CA13h 1F761 1D221 08100
-inside @save_label.state+3.3bba @save_label+0.0000 @probe_win+0.0000 2E5D8 @end+1F47Dh @end+1F250h @end+227E0h 2DB4A 2DB17 1D221 08100
-inside @save_label.done+0.0000 @save_label+0.0000 @probe_win+0.0000 2E5D8 @end+1F47Dh @end+1F250h @end+227E0h 2DB4A 2DB17 1D221 08100
-inside @kit_psp_of+5h=7174 @kit_psp+0.0000 @probe_psp_table+0.0000 @end+9170h @end+33276h @end+318C0h 2E5D8 @end+31B75h @end+1C4A3h 1E4DE 2DB4A 2DB17 1D221 08100
-inside @our_key+1.a12e @our_key+0.0000 @int16+0.0000 382FF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 1D221 08100
-inside @end+27575h @end+27573h @end+17326h 0E025 0C698 0C571 0C4D1 23A37 233BD 1F0C4 1F4B3 1F761 1D221 08100
-inside @panel_tick+8.b022 @panel_tick+0.0000 @probe_scroll+0.0000 1F761 1D221 08100
-inside @probe_win+11.bffd @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label+0.0000 @probe_win+0.0000 2E5D8 @end+1F47Dh @end+1F250h
-inside @kit_psp+11.b2bc @kit_psp+0.0000 @probe_psp_table+0.0000 @end+9170h @end+33276h @end+318C0h 2E5D8 @end+31B75h @end+1C4A3h 1E4DE 2DB4A 2DB17 1D221 08100
-inside @int16.peek+7.ba83 @our_key+0.0000 @int16+0.0000 382FF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 1D221 08100
-inside @int16.again+7.4c9c @our_key+0.0000 @int16+0.0000 382FF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 1D221 08100
-inside @probe_scroll.panel+1.a12e @panel_tick+0.0000 @probe_scroll+0.0000 1F761 1D221 08100
-inside @probe_psp_table+6.1e08 @kit_psp+0.0000 @probe_psp_table+0.0000 @end+9170h @end+33276h @end+318C0h 2E5D8 @end+31B75h @end+1C4A3h 1E4DE 2DB4A 2DB17 1D221 08100
-inside @end+2340h @end+233Eh 1DD97 1E048 1E9C3 31320 30E14 2DD75 1D221 08100
-inside 3835C @int16+0.0000 382FF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 1D221 08100
-inside 38368 @int16+0.0000 382FF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 1D221 08100
-inside @end+9205h @probe_psp_table+0.0000 @end+9170h @end+33276h @end+318C0h 2E5D8 @end+31B75h @end+1C4A3h 1E4DE 2DB4A 2DB17 1D221 08100
-inside @ring_points_far+1.a12e @shadow_pass+0.0000 @floor_post+0.0000 213E1 21571 @centre_on+0.0000 @view_again+0.0000 @probe_scroll+0.0000 1F761 1D221 08100
-inside @missile_rate+5h=da7c @probe_attacks+0.0000 @end+54EAh @end+4CC9h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @probe_attacks.missile+9.9961 @probe_attacks+0.0000 @end+54EAh @end+4CC9h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @end+5544h @end+54EAh @end+4CC9h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
+inside 01C33 01C31 01F5C 304B2 19D2F 15B21 00A00
+inside 01B29 01B27 3053C 19D2F 15B21 00A00
+inside 30CF7 30778 @end+3B3E3h @end+3ACF0h @end+36BEh @end+D178h 15B21 00A00
+inside 180AE 15B21 00A00
+inside 0FA61 @panel_draw_other+1Eh=3158 @dust_nudge.cam+4.8305 18061 15B21 00A00
+inside 271AB @sp_now.find+6h=fe54 @save_label+5.64ab @sp_now.find+6h=fe54 @save_label+5.64ab @sp_now.find+6h=fe54 @save_label+5.64ab @sp_now.find+6h=fe54 @save_label+5.64ab @sp_now.find+6h=fe54 @sp_button_id+4h=b8dc @probe_use+5.a098 26ED8 @end+1F4EDh @end+1F2C0h @end+22850h
+inside 180B1 @dust_nudge.cam+13h=f047 18061 15B21 00A00
+inside @kept_end+520.b009 @int16+0.0000 30BFF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 15B21 00A00
+inside @kept_end+652.0d81 @int16+0.0000 30BFF 36975 1B112 @end+229E8h 15B21 00A00
+inside @loot_key+5h=ee4d @our_key+0.0000 @int16+0.0000 30BFF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 15B21 00A00
+inside @end+1CA10h 18061 15B21 00A00
+inside @end+1CA13h 18061 15B21 00A00
+inside @save_label.state+3.3bba @save_label+0.0000 @probe_win+0.0000 26ED8 @end+1F47Dh @end+1F250h @end+227E0h 2644A 26417 15B21 00A00
+inside @save_label.done+0.0000 @save_label+0.0000 @probe_win+0.0000 26ED8 @end+1F47Dh @end+1F250h @end+227E0h 2644A 26417 15B21 00A00
+inside @kit_psp_of+5h=7174 @kit_psp+0.0000 @probe_psp_table+0.0000 @end+9170h @end+33276h @end+318C0h 26ED8 @end+31B75h @end+1C4A3h 16DDE 2644A 26417 15B21 00A00
+inside @our_key+1.a12e @our_key+0.0000 @int16+0.0000 30BFF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 15B21 00A00
+inside @end+27575h @end+27573h @end+17326h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @panel_tick+8.b022 @panel_tick+0.0000 @probe_scroll+0.0000 18061 15B21 00A00
+inside @probe_win+11.bffd @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label+0.0000 @probe_win+0.0000 26ED8 @end+1F47Dh @end+1F250h
+inside @kit_psp+11.b2bc @kit_psp+0.0000 @probe_psp_table+0.0000 @end+9170h @end+33276h @end+318C0h 26ED8 @end+31B75h @end+1C4A3h 16DDE 2644A 26417 15B21 00A00
+inside @int16.peek+7.ba83 @our_key+0.0000 @int16+0.0000 30BFF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 15B21 00A00
+inside @int16.again+7.4c9c @our_key+0.0000 @int16+0.0000 30BFF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 15B21 00A00
+inside @probe_scroll.panel+1.a12e @panel_tick+0.0000 @probe_scroll+0.0000 18061 15B21 00A00
+inside @probe_psp_table+6.1e08 @kit_psp+0.0000 @probe_psp_table+0.0000 @end+9170h @end+33276h @end+318C0h 26ED8 @end+31B75h @end+1C4A3h 16DDE 2644A 26417 15B21 00A00
+inside @end+2340h @end+233Eh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
+inside 30C5C @int16+0.0000 30BFF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 15B21 00A00
+inside 30C68 @int16+0.0000 30BFF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 15B21 00A00
+inside @end+9205h @probe_psp_table+0.0000 @end+9170h @end+33276h @end+318C0h 26ED8 @end+31B75h @end+1C4A3h 16DDE 2644A 26417 15B21 00A00
+inside @ring_points_far+1.a12e @shadow_pass+0.0000 @floor_post+0.0000 19CE1 19E71 @centre_on+0.0000 @view_again+0.0000 @probe_scroll+0.0000 18061 15B21 00A00
+inside @missile_rate+5h=da7c @probe_attacks+0.0000 @end+54EAh @end+4CC9h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @probe_attacks.missile+9.9961 @probe_attacks+0.0000 @end+54EAh @end+4CC9h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @end+5544h @end+54EAh @end+4CC9h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00

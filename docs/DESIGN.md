@@ -3,8 +3,9 @@
 ## The pipeline
 
 1. **`tools/build_image.py`** builds the guest's memory as DOS would leave it
-   at the program's first instruction: the PSP at 0800, the resident image at
-   0810 with its 4,853 MZ relocations applied, and **every overlay module
+   at the program's first instruction: the PSP at 0090 (low, as DOS puts a
+   program: DOSBox has it at 0192), the resident image at 00A0 with its 4,853
+   MZ relocations applied, and **every overlay module
    loaded at once**, from C000 up (52 modules, 247 KB, ending at FDE3). For each
    module it does what Borland's overlay manager (VROOMM) does when it loads
    one: copy the code, apply the module's relocation table (segment-table byte
@@ -59,7 +60,7 @@
 
 ### Both games in one program
 
-`tools/lift.py` names every function with its game's tag (`ds1_fn_08100`)
+`tools/lift.py` names every function with its game's tag (`ds1_fn_00A00`)
 and ends `recomp_dispatch.c` with a `GameDesc`: title, EXE name and size,
 load segment, entry point, stack, the dispatch table, the drivers
 (`lift_drivers.py` writes `drv_table.c` with `ds1_drivers`), and whether
@@ -369,7 +370,7 @@ differs from Shattered Lands':
   paragraphs) at the top of conventional memory, below the video memory,
   and the game's memory ends there (its PSP's "first segment past ours",
   which `dos.c`'s memory chain now follows). The game took at most 8240h
-  paragraphs from 0800h in play; the area starts at 9BEAh. The helper's
+  paragraphs from its PSP in play; the area starts at 9BEAh. The helper's
   segment runs past `C0000`, so "the game's code" in dispatch is everything
   outside the helper's own 64 KB rather than outside `B0000-BFFFF`.
 - **Drives**: the mod's folder is D: as for Shattered Lands, and the CD is

@@ -1,32 +1,32 @@
 # helper efc01457, loaded at B010h (tools/entries_carry.py)
-misses 083FC
-misses 08487
-misses 0899B
-misses 09E3A
-misses 09F6D
-misses 0B78B
-misses 0D109
-misses 0D453
-misses 0E9AD
-misses 0EED0
-misses 136A8
-misses 17B4E
-misses 1CD00
-misses 1D08D
-misses 1D93E
-misses 1D94D
-misses 2E47E
-misses 2E502
-misses 382FF
-misses 3BF5C
-misses 3C069
-misses 3F88A
-misses 48E37
-misses 4A135
-misses 5B76C
-misses 66616
-misses 69F92
-misses 74FE3
+misses 00CFC
+misses 00D87
+misses 0129B
+misses 0273A
+misses 0286D
+misses 0408B
+misses 05A09
+misses 05D53
+misses 072AD
+misses 077D0
+misses 0BFA8
+misses 1044E
+misses 15600
+misses 1598D
+misses 1623E
+misses 1624D
+misses 26D7E
+misses 26E02
+misses 30BFF
+misses 3485C
+misses 34969
+misses 3818A
+misses 41737
+misses 42A35
+misses 5406C
+misses 5EF16
+misses 62892
+misses 6D8E3
 misses @hdr+0.0000
 misses @shadow_of+0.0000
 misses @war_hit+0.0000
@@ -841,17 +841,14 @@ misses @tail_call.back+0.0000
 misses @probe_adnd_slots.back+0.0000
 misses @sp_button_id+9.60fb
 misses @probe_rs_click.tail+0.0000
-misses 000E2
 misses @worn_scan.item+0.0000
-misses 0300F
 misses @spread_tick+20.fa84
-misses 0381F
 misses @probe_rs_click.back+0.0000
-inside 239E5 1F0C4 1F4B3 1F761 1D221 08100
-inside 17161 @panel_draw.seg+2h=d7b1 @dust_tick.thing+5Fh=6dda 1F761 1D221 08100
-inside @large_bits+16.63fa @int16+0.0000 382FF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 1D221 08100
-inside @ticks+59.e5de @int16+0.0000 382FF 3E075 22812 @end+229E8h 1D221 08100
-inside @end+1D903h 1F761 1D221 08100
-inside @save_label.state+3.3bba @save_label+0.0000 @probe_win+0.0000 2E5D8 @end+1F47Dh @end+1F250h @end+227E0h 2DB4A 2DB17 1D221 08100
-inside @save_label.done+0.0000 @save_label+0.0000 @probe_win+0.0000 2E5D8 @end+1F47Dh @end+1F250h @end+227E0h 2DB4A 2DB17 1D221 08100
-inside @panel_tick+8.b022 @panel_tick+0.0000 @probe_scroll+0.0000 1F761 1D221 08100
+inside 1C2E5 179C4 17DB3 18061 15B21 00A00
+inside 0FA61 @panel_draw.seg+2h=d7b1 @dust_tick.thing+5Fh=6dda 18061 15B21 00A00
+inside @large_bits+16.63fa @int16+0.0000 30BFF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 15B21 00A00
+inside @ticks+59.e5de @int16+0.0000 30BFF 36975 1B112 @end+229E8h 15B21 00A00
+inside @end+1D903h 18061 15B21 00A00
+inside @save_label.state+3.3bba @save_label+0.0000 @probe_win+0.0000 26ED8 @end+1F47Dh @end+1F250h @end+227E0h 2644A 26417 15B21 00A00
+inside @save_label.done+0.0000 @save_label+0.0000 @probe_win+0.0000 26ED8 @end+1F47Dh @end+1F250h @end+227E0h 2644A 26417 15B21 00A00
+inside @panel_tick+8.b022 @panel_tick+0.0000 @probe_scroll+0.0000 18061 15B21 00A00
