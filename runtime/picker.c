@@ -7,6 +7,7 @@
  * and Return), or -1 when the window is closed or Escape is pressed. FIRST is the one lit at the start. */
 #include <SDL.h>
 #include <string.h>
+#include <stdio.h>
 #include "runtime.h"
 #include "font8x16.h"
 
@@ -73,23 +74,31 @@ int picker_choose(const PickEntry *e, int n, int first)
 {
     if (n <= 0) return -1;
     if (n > 9) n = 9;
-    SDL_Init(SDL_INIT_VIDEO);
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) fprintf(stderr, "[picker] SDL's video: %s\n", SDL_GetError());
     int h = HEAD_H + n * ROW_H + PAD - 10;
     SDL_Window *w = SDL_CreateWindow("Dark Sun Recompiled", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                      PICK_W, h, SDL_WINDOW_ALLOW_HIGHDPI);
-    if (!w) return first;                            /* (no window to be had: the first, as before) */
+    if (!w) { fprintf(stderr, "[picker] no window (%s): the first entry\n", SDL_GetError()); return first; }
     SDL_Renderer *r = SDL_CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
-    if (!r) { SDL_DestroyWindow(w); return first; }
+    if (!r) { fprintf(stderr, "[picker] no renderer (%s): the first entry\n", SDL_GetError()); SDL_DestroyWindow(w); return first; }
+    fprintf(stderr, "[picker] up, %d entries (video driver %s)\n", n, SDL_GetCurrentVideoDriver());
     SDL_RenderSetLogicalSize(r, PICK_W, h);
     int lit = first, chosen = -2;
     draw(r, e, n, lit);
     while (chosen == -2) {
         SDL_Event ev;
-        if (!SDL_WaitEvent(&ev)) { chosen = -1; break; }
+        /* SDL_WaitEvent can come back with no event and no error at once (on a player's Windows,
+         * SDL 2.30, issue #49): that closed the picker as it opened. A wait with a timeout, again
+         * after an empty one; the window's close and Escape still end it. */
+        if (!SDL_WaitEventTimeout(&ev, 250)) {
+            static int said;
+            if (!said++) fprintf(stderr, "[picker] a wait with no event (%s): waiting again\n", SDL_GetError());
+            continue;
+        }
         switch (ev.type) {
-        case SDL_QUIT: chosen = -1; break;
+        case SDL_QUIT: fprintf(stderr, "[picker] closed (a quit event)\n"); chosen = -1; break;
         case SDL_WINDOWEVENT:
-            if (ev.window.event == SDL_WINDOWEVENT_CLOSE) chosen = -1;
+            if (ev.window.event == SDL_WINDOWEVENT_CLOSE) { fprintf(stderr, "[picker] its window closed\n"); chosen = -1; }
             break;
         case SDL_MOUSEMOTION: case SDL_MOUSEBUTTONUP: {
             int x = ev.type == SDL_MOUSEMOTION ? ev.motion.x : ev.button.x;
@@ -104,7 +113,7 @@ int picker_choose(const PickEntry *e, int n, int first)
             break; }
         case SDL_KEYDOWN: {
             SDL_Keycode k = ev.key.keysym.sym;
-            if (k == SDLK_ESCAPE) chosen = -1;
+            if (k == SDLK_ESCAPE) { fprintf(stderr, "[picker] Escape\n"); chosen = -1; }
             else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) chosen = lit;
             else if (k == SDLK_UP) lit = (lit + n - 1) % n;
             else if (k == SDLK_DOWN || k == SDLK_TAB) lit = (lit + 1) % n;
@@ -117,5 +126,6 @@ int picker_choose(const PickEntry *e, int n, int first)
     SDL_DestroyRenderer(r);
     SDL_DestroyWindow(w);
     SDL_PumpEvents();
+    if (chosen >= 0) fprintf(stderr, "[picker] chose %d: %s (%s)\n", chosen + 1, e[chosen].label, e[chosen].note);
     return chosen;
 }

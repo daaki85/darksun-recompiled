@@ -621,13 +621,20 @@ ambush (the playtest kit's `fountain-user`, `fightout.sh`) the same,
 the mod's Tab line included (the Tab target comes from the Loader, so
 the helper's code for it runs only with the Loader attached and
 `converge_mod.sh`'s runs never reach it: its misses came from attached
-plays, a manual dsun run appending them to the build's lists). Left: the Loader's note "upper memory had no
-room for the game's overlay buffer" shows here and not in DOSBox. It is
-a false alarm here (found 1 December): the program answers VROOMM's
-start-up itself (tools/lift.py's NATIVE), so the game never makes an
-overlay buffer and its heap is the same as under DOSBox, block for block.
-What did leave the game less memory was its load segment, 0800h; since 1
-December the PSP is at 0090h (below DOSBox's 0192h).
+plays, a manual dsun run appending them to the build's lists). The Loader's note "upper memory had no
+room for the game's overlay buffer" showed here and not in DOSBox, but
+was wrong here: the overlay manager's init, which asks for that buffer,
+is answered natively (`NATIVE` in `tools/lift.py`), so the game takes no
+buffer at all and its heap is the same as under DOSBox, block for block;
+the mod's Loader leaves the note out on this program (the mod's #533,
+1 December). What did leave Shattered Lands with the mod less memory
+here was the program's load segment, 0800h, and the overlay modules the
+helper's upper memory leaves no room for, moved below the video memory
+(9872h): the dice log's "Memory is in pieces" showed from the arena on
+(1 December: 44 KB spare with the map open, the largest piece 45,824
+bytes). Since 1 December the PSP is at 0090h (below DOSBox's 0192h) and
+the modules below the video memory are only the room missing (9973h):
+65,040 bytes free in one piece with the map open at the slave pens.
 
 Lifted again the same evening against the mod's helpers after its #338 and
 DSCLOG2's FAR_NEAR fix (`entries/ds1o-f5ac075c`, `entries/ds2o-d4476dff`),

@@ -41,11 +41,13 @@ void trace(const char *fmt, ...)
     static int quiet = -1;
     if (quiet < 0) quiet = getenv("DS_QUIET") != NULL;
     if (quiet) return;
+    static int full = -1;                    /* DS_LOG=full (or dsun.ini's log=full): every line, no cap */
+    if (full < 0) { extern int g_log_full; full = g_log_full; }
     static const char *sites[512]; static unsigned counts[512];
     unsigned h = (unsigned)((uintptr_t)fmt >> 3) & 511;
     for (int probe = 0; probe < 8; probe++, h = (h + 1) & 511) {
         if (sites[h] == fmt) {
-            if (++counts[h] > TRACE_CAP) {
+            if (++counts[h] > TRACE_CAP && !full) {
                 if (counts[h] == TRACE_CAP + 1) fprintf(stderr, "%8.3f (more lines like the last from this place are left out)\n", host_us() / 1e6);
                 return;
             }
@@ -262,6 +264,7 @@ void host_exit(int code)
         for (;;) SDL_Delay(1000);
     }
     g_exit_code = code;
+    fprintf(stderr, "[host] the game ended (code %d)\n", code);
     { extern void audio_close(void); audio_close(); }
     { extern void opl_report(void); opl_report(); }
     { extern void ail_report(void); ail_report(); }
@@ -300,12 +303,31 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         snprintf(title, sizeof title, "Dark Sun Recompiled - %s", g_game ? g_game->title : "");
         win = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                ww, wh, SDL_WINDOW_RESIZABLE | (full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
+        if (!win) {                              /* (said, not a window that comes and goes: issue #49) */
+            char m[600]; snprintf(m, sizeof m, "The game's window could not be made: %s", SDL_GetError());
+            extern void say(int, const char *); say(0, m);
+            return 1;
+        }
         ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_PRESENTVSYNC);
-        SDL_RenderSetLogicalSize(ren, 320, 240);
-        tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 640, 400);
+        if (!ren) {                              /* no graphics driver for it (a virtual machine, a remote desktop) */
+            fprintf(stderr, "[host] no accelerated renderer (%s): the software one\n", SDL_GetError());
+            ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
+        }
+        if (ren) {
+            SDL_RendererInfo ri;
+            if (SDL_GetRendererInfo(ren, &ri) == 0) fprintf(stderr, "[host] renderer %s, video driver %s\n", ri.name, SDL_GetCurrentVideoDriver());
+            SDL_RenderSetLogicalSize(ren, 320, 240);
+            tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 640, 400);
+        }
+        if (!ren || !tex) {
+            char m[600]; snprintf(m, sizeof m, "The game's picture could not be drawn: %s", SDL_GetError());
+            extern void say(int, const char *); say(0, m);
+            return 1;
+        }
         SDL_ShowCursor(SDL_DISABLE);
     }
     g_game_thread = SDL_CreateThreadWithStackSize(game_main, "game", 256u << 20, NULL);
+    if (!g_game_thread) { fprintf(stderr, "[host] the game's thread could not be started: %s\n", SDL_GetError()); return 1; }
     static uint32_t px[640 * 400];       /* mode 13h's 320x200 (or 240), or text mode's 640x400 */
     static int pw = 320, ph = 200;       /* the picture as last drawn, shown in a 4:3 logical area pw x pw*3/4 */
     double next_shot = 1.0;
