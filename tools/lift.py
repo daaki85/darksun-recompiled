@@ -231,6 +231,11 @@ def dice_return_sites(img, funcs):
     return {r for t in hooked | callers for r in sites.get(t, ())}
 
 
+# tsr.host_panel's keys in the order of runtime.h's HP_* (the GameDesc's table)
+HOST_PANEL_ORDER = ('panel_blit', 'panel_shown', 'panel_pseg', 'panel_page', 'pointer_ds', 'panel_off',
+                    'panel_seg', 'panel_top', 'panel_rows', 'panel_x0', 'panel_w', 'panel_h_most',
+                    'shown_page', 'screen_is', 'pointer_hide', 'pointer_was', 'pointer_kind', 'pointer')
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('build', nargs='?', default='build/ds1')
@@ -297,6 +302,14 @@ def main(argv=None):
             os.remove(os.path.join(out, f))
 
     lift16.DIV0_FN = 'recomp_div0'
+    # The combat log's panel drawn by the program (runtime/panel.c; tools/build_image.py's
+    # tsr.host_panel): the helper's copy of the picture into video memory returns at once when the
+    # program draws it, and the game's routine putting its pointer on says when it starts and ends,
+    # so what it draws is kept over the program's panel.
+    hp = (img.layout.get('tsr') or {}).get('host_panel')
+    hp_vals = [int(hp[k], 16) if isinstance(hp[k], str) else hp[k] for k in HOST_PANEL_ORDER] if hp else None
+    hp_blit = hp_vals[0] if hp_vals else None
+    hp_pointer = hp_vals[-1] if hp_vals else None
     bodies, calls, segs, failed, unhandled, overlaps = [], set(), set(), 0, 0, 0
     ranges = []                                 # [start, end) of each function's code
     real_ret = {int(x, 16) for x in img.layout.get('real_returns', [])}
@@ -385,6 +398,9 @@ def main(argv=None):
                     f'void {name}(CPU *cpu) {{ recomp_unlifted(cpu, 0x{lin:05X}); }}')
         unhandled += body.count('UNHANDLED') + body.count('/* FPU:')
         body = body.replace('(CPU *cpu)\n{', f'(CPU *cpu)\n{{\n    cpu->cs = 0x{cs:04X};', 1)
+        if lin == hp_blit:                          # (a near routine: its RET's way back)
+            body = body.replace(f'    cpu->cs = 0x{cs:04X};',
+                                f'    cpu->cs = 0x{cs:04X};\n    if (port_in8(cpu, PORT_HOST_PANEL)) {{ cpu->sp += 2; return; }}  /* the program draws the panel */', 1)
         if lin in inside:
             cases = ''.join(f'        case 0x{ip:04X}: recomp_enter_ip = 0; goto L_{name}_{ip:06X};\n' for ip in sorted(inside[lin]))
             k = body.rfind('\n', 0, body.index(f'L_{name}_')) + 1   # the line of the first instruction (or of the goto to a secondary entry)
@@ -427,6 +443,11 @@ def main(argv=None):
             body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__body(CPU *cpu)', 1)
             body += (f'\nvoid {name}(CPU *cpu) {{ uint16_t _s = cpu->sp, _ss = cpu->ss, _bp = cpu->bp; '
                      f'{name}__body(cpu); recomp_sp_check(0x{lin:05X}, _s, _ss, _bp, cpu); }}')
+        if lin == hp_pointer:
+            body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__pointer(CPU *cpu)', 1)
+            body += (f'\n/* the game putting its pointer on: what it draws is kept over the program\'s panel */'
+                     f'\nvoid {name}(CPU *cpu) {{ port_out8(cpu, PORT_POINTER_TAG, 1); {name}__pointer(cpu); '
+                     f'port_out8(cpu, PORT_POINTER_TAG, 0); }}')
         if lin in syms:
             body = f'/* {syms[lin]["name"]} ({syms[lin]["confidence"]}, OpenDS) */\n' + body
         bodies.append(body)
@@ -490,6 +511,8 @@ def main(argv=None):
         tsr = lay.get('tsr') or dict(psp=0, cs=0, ip=0, ss=0, sp=0)
         if mod:
             title += ' (Obsidian Edition)'
+        if hp_vals:
+            fh.write(f'static const unsigned host_panel[HP_COUNT] = {{\n' + ''.join(f'  0x{v:05X},  /* {k} */\n' for k, v in zip(HOST_PANEL_ORDER, hp_vals)) + '};\n\n')
         fh.write(f'const GameDesc {TAG}_game = {{\n'
                  f'    "{TAG}", "{title}", "{lay["exe"]}", {lay.get("disk_size", exe_size)},\n'
                  f'    0x{lay["psp_seg"]:04X}, 0x{lay["entry"]["cs"]:04X}, 0x{lay["entry"]["ip"]:04X}, '
@@ -500,6 +523,7 @@ def main(argv=None):
                  f'    0x{tsr.get("code_cs", tsr["cs"]):04X}, "{tsr.get("exe", "")}", 0x{tsr.get("end", 0):05X},\n'
                  f'    ranges, {len(ranges)},\n'
                  f'    umb, {len(umb)},\n'
+                 f'    {"host_panel" if hp_vals else "NULL"},\n'
                  f'}};\n\n')
         for s in stubs:
             # A call to something no function covers: say so at run time,

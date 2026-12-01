@@ -1,0 +1,104 @@
+/*
+ * panel.c - the mod's combat log panel, drawn by the program over the game's picture.
+ *
+ * The mod's helper (DSCLOG, DSCLOG2) shows the Loader's combat log as a panel over the map: it
+ * copies the panel's picture into video memory, and many hooks put it back after the game draws
+ * over it, scrolls it (which left copies of the panel on the map) or flips its two screens (which
+ * made it flicker). Here the program draws the panel instead, on top of each picture it shows, so
+ * the panel is never in the game's video memory: the first step of the interface as a layer of its
+ * own (a wider map under an interface of the same size).
+ *
+ * The helper keeps everything else: whether the panel is on (the Loader's word), its place and
+ * size, its clicks (kept from the game), and the bookkeeping of the screen it was last put on,
+ * which says whether it is on screen now. Only its copy into video memory (PANEL_BLIT) returns at
+ * once, by a guard the lifter puts there (tools/lift.py: `in PORT_HOST_PANEL`). The places come
+ * from the helper's source at build time (tools/build_image.py, GameDesc.host_panel).
+ *
+ * The game draws its pointer into video memory: over the panel it would be hidden. The lifter has
+ * the game's routine putting the pointer on say when it runs (`out PORT_POINTER_TAG`), video
+ * memory marks what it draws (vga.c, vga_tag), and those pixels are left over the panel.
+ *
+ * DS_HOST_PANEL=0 leaves the panel to the helper, as before.
+ */
+#include "runtime.h"
+#include <stdlib.h>
+#include <string.h>
+
+static int g_pointer_depth;
+
+static const unsigned *hp(void)
+{
+    return g_game ? g_game->host_panel : NULL;
+}
+
+int panel_host(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char *e = getenv("DS_HOST_PANEL");
+        on = !(e && *e == '0');
+        trace("[panel] the combat log's panel is drawn by %s\n", on && hp() ? "the program" : "the helper");
+    }
+    return on && hp() != NULL;
+}
+
+/* the ports of runtime.h (bios.c's port_in8 and port_out8 come here) */
+int panel_port_in(uint16_t port, uint8_t *v)
+{
+    if (port != PORT_HOST_PANEL) return 0;
+    *v = (uint8_t)panel_host();
+    return 1;
+}
+
+int panel_port_out(uint16_t port, uint8_t v)
+{
+    if (port != PORT_POINTER_TAG) return 0;
+    g_pointer_depth += v ? 1 : -1;
+    if (g_pointer_depth < 0) g_pointer_depth = 0;
+    vga_tag(g_pointer_depth > 0);
+    return 1;
+}
+
+static unsigned rd16(unsigned lin) { return g_cpu->mem[lin & 0xFFFFF] | (g_cpu->mem[(lin + 1) & 0xFFFFF] << 8); }
+
+/* What the helper's PANEL_LIVE says (shared_routines.inc): shown, the screen on show the one it
+ * was last put on (not while a window the game draws on the other screen is up), and the game on
+ * the map (SCREEN_IS 1: no full screen over it). */
+static int panel_live(const unsigned *t)
+{
+    const uint8_t *m = g_cpu->mem;
+    if (!m[t[HP_SHOWN]]) return 0;
+    unsigned pseg = rd16(t[HP_PSEG]);
+    if (!pseg || rd16(pseg * 16u + t[HP_SHOWN_PAGE]) != rd16(t[HP_PAGE])) return 0;
+    unsigned ds = rd16(t[HP_POINTER_DS]);
+    return ds && rd16(ds * 16u + t[HP_SCREEN_IS]) == 1;
+}
+
+/* The panel's picture (the Loader's, combatlog.py: PANEL_W pixels a row, each row its four planes'
+ * bytes in turn) over the picture shown, from its top for its rows (kept within the screen as
+ * PANEL_BLIT keeps them), the game's pointer left over it. */
+void panel_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal)
+{
+    const unsigned *t = hp();
+    if (!panel_host() || !g_cpu || !panel_live(t)) return;
+    unsigned seg = rd16(t[HP_SEG]), off = rd16(t[HP_OFF]);
+    int top = (int)rd16(t[HP_TOP]), rows = (int)rd16(t[HP_ROWS]);
+    int x0 = (int)t[HP_X0], pw = (int)t[HP_W], w4 = pw / 4;
+    if (!seg || top < 0 || top >= h) return;
+    if (rows > (int)t[HP_H_MOST]) rows = (int)t[HP_H_MOST];
+    if (rows > h - top) rows = h - top;
+    unsigned ds = rd16(t[HP_POINTER_DS]);
+    int pointer = ds && rd16(ds * 16u + t[HP_POINTER_HIDE]) == 0 && rd16(ds * 16u + t[HP_POINTER_KIND]) != 0xFFFF;
+    unsigned at = seg * 16u + off;                 /* (the HMA's, FFFF:xxxx, often: the memory goes past 1 MB) */
+    if (at + (unsigned)(rows * pw) > MEM_SIZE) return;
+    const uint8_t *pic = g_cpu->mem + at;
+    for (int r = 0; r < rows; r++) {
+        int y = top + r;
+        for (int x = x0; x < x0 + pw && x < w; x++) {
+            if (pointer && vga_pointer_at(x, y)) continue;
+            int i = x - x0;
+            uint8_t c = pic[r * pw + (i & 3) * w4 + (i >> 2)];
+            rgba[y * w + x] = pal[c];
+        }
+    }
+}

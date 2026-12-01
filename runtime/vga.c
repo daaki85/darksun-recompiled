@@ -14,6 +14,13 @@
 
 static uint8_t g_plane[4][65536];
 static uint8_t g_latch[4];
+/* Which bytes of the planes the game's pointer routine drew last (panel.c keeps them over the
+ * program's panel): set by a write while the routine runs (vga_tag), cleared by any other, and
+ * carried by a copy through the latches (the pointer copied from one screen to the other). */
+static uint8_t g_tag[4][65536];
+static uint8_t g_latch_tag[4];
+static int g_tag_on;
+void vga_tag(int on) { g_tag_on = on; }
 static uint8_t g_seq[8], g_seq_i;
 static uint8_t g_gc[16], g_gc_i;
 static uint8_t g_crtc[32], g_crtc_i;
@@ -70,7 +77,7 @@ static void planar_write(uint16_t a, uint8_t val)
     uint8_t mask = g_seq[2] & 0x0F;
     int wm = g_gc[5] & 3;
     if (wm == 1) {                                     /* latch copy */
-        for (int p = 0; p < 4; p++) if (mask & (1 << p)) g_plane[p][a] = g_latch[p];
+        for (int p = 0; p < 4; p++) if (mask & (1 << p)) { g_plane[p][a] = g_latch[p]; g_tag[p][a] = g_tag_on ? 1 : g_latch_tag[p]; }
         return;
     }
     uint8_t bitmask = g_gc[8];
@@ -93,12 +100,13 @@ static void planar_write(uint16_t a, uint8_t val)
             v = (uint8_t)((v & bm) | (g_latch[p] & ~bm));
         }
         g_plane[p][a] = v;
+        g_tag[p][a] = (uint8_t)g_tag_on;
     }
 }
 
 static uint8_t planar_read(uint16_t a)
 {
-    for (int p = 0; p < 4; p++) g_latch[p] = g_plane[p][a];
+    for (int p = 0; p < 4; p++) { g_latch[p] = g_plane[p][a]; g_latch_tag[p] = g_tag[p][a]; }
     if (g_gc[5] & 0x08) {                              /* colour compare */
         uint8_t r = 0;
         for (int bit = 0; bit < 8; bit++) {
@@ -273,6 +281,15 @@ void vga_render(uint32_t *rgba, int *w, int *h)
         }
     }
     *w = W; *h = H;
+    if (!chain4()) panel_overlay(rgba, W, H, pal);
+}
+
+/* For panel.c: whether the byte of the planes at screen pixel (x, y) of the page shown is the
+ * game's pointer's (vga_tag) */
+int vga_pointer_at(int x, int y)
+{
+    unsigned start = ((unsigned)g_crtc[0x0C] << 8) | g_crtc[0x0D], pitch = g_crtc[0x13] * 2u;
+    return g_tag[x & 3][(start + (unsigned)y * pitch + (unsigned)(x >> 2)) & 0xFFFF];
 }
 
 void vga_save_bmp(const char *path)

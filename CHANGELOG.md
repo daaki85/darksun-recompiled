@@ -4,6 +4,15 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The combat log's panel drawn by the program** (1 December; widescreen phase 1, both games)
+- The mod's combat log panel is now drawn by the program on top of the picture, not copied into
+  the game's video memory by the helper: no more copies of the panel left on the map when the view
+  scrolls, and no flicker when the game flips its screens. The game's pointer stays over the panel.
+  The helper still decides when the panel shows and takes its clicks; a helper too old to say where
+  its panel is draws it itself, as before. `DS_HOST_PANEL=0` gives the old way back.
+- The game modules' interface goes to 2 (the game's description has the panel's places): a module
+  built by an older program is built again.
+
 **The picker closing as it opens** (1 December, issue #49)
 - The cause: on some Windows PCs SDL's wait for an event comes back at once with no event and no
   error, and the picker took that for its window being closed, so the program ended with nothing

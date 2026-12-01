@@ -104,6 +104,16 @@ def parse_mz(exe):
                 relocs=relocs)
 
 
+# The helper's (DSCLOG's, DSCLOG2's) routine and variables for the combat log's panel drawn by this
+# program (runtime/panel.c), and the game's places it names by `equ` (pointer: the game's routine
+# putting its pointer on; SCREEN_IS and the pointer's words in the game's DS; SHOWN_PAGE in the page
+# routines' segment, whose value panel_pseg holds).
+HOST_PANEL_SYMS = ('panel_blit', 'panel_shown', 'panel_pseg', 'panel_page', 'pointer_ds',
+                   'panel_off', 'panel_seg', 'panel_top', 'panel_rows')
+HOST_PANEL_EQUS = ('PANEL_X0', 'PANEL_W', 'PANEL_H_MOST', 'SHOWN_PAGE', 'SCREEN_IS', 'POINTER_SEG',
+                   'POINTER_ON', 'POINTER_HIDE', 'POINTER_WAS', 'POINTER_KIND')
+
+
 def load_tsr(mem, path):
     """Load a resident helper's EXE at TSR_PSP_SEG the way DOS would (PSP,
     environment, image at PSP+10h), and return where it starts."""
@@ -462,6 +472,19 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         else:
             code_segs.append(dict(seg=tsr['cs'], size=tsr['image'][1] - tsr['image'][0], tsr=True))
         tsr['segs'] = [s['seg'] for s in code_segs if s.get('tsr')]
+        # The combat log's panel, drawn by this program over the game's picture rather than by the
+        # helper into video memory (runtime/panel.c): the lifter (tools/lift.py) has the helper's
+        # copy of the picture into video memory (panel_blit) skip when the program draws it, and
+        # marks what the game's pointer routine draws, to be kept over the panel; the helper keeps
+        # all else (when the panel is on, its clicks, its bookkeeping). Linear addresses; nothing
+        # without the symbols (an older helper: it draws the panel itself, as before).
+        hp = helper_symbols.symbols(asm, tsr_path, needed=HOST_PANEL_SYMS) if asm and os.path.exists(asm) else None
+        eq = helper_symbols.equs(asm, HOST_PANEL_EQUS) if hp else {}
+        if hp and all(k in eq for k in HOST_PANEL_EQUS):
+            hpd = {k: f'{tsr["load"] * 16 + v:05X}' for k, v in hp.items() if k in HOST_PANEL_SYMS}
+            hpd.update({k.lower(): eq[k] for k in HOST_PANEL_EQUS if k not in ('POINTER_SEG', 'POINTER_ON')})
+            hpd['pointer'] = f'{(load + eq["POINTER_SEG"]) * 16 + eq["POINTER_ON"]:05X}'
+            tsr['host_panel'] = hpd
     sites, vectors, applied, originals = mod_sites(mod_dir, exe, hdr, base, modules) if mod_dir else ({}, [], 0, {})
 
     layout = dict(

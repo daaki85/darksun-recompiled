@@ -128,6 +128,24 @@ def moved_selectors(asm_path):
     return out
 
 
+def equs(asm_path, names):
+    """{name: value} of the helper's `NAME equ <number>` lines (hex 0x.., or decimal) for the names
+    asked, in the source and the files it includes; the first of each name. A name whose value is
+    an expression (`FAR_PANEL equ FAR_RING + ...`) is left out."""
+    want, out = set(names), {}
+    folder = os.path.dirname(os.path.abspath(asm_path))
+    files = [os.path.basename(asm_path)]
+    for f in files:
+        text = open(os.path.join(folder, f), encoding='latin-1').read()
+        for inc in re.findall(r'^\s*%include\s+"([^"]+)"', text, re.M):
+            if inc not in files and os.path.exists(os.path.join(folder, inc)):
+                files.append(inc)
+        for m in re.finditer(r'^(\w+)\s+equ\s+(0x[0-9A-Fa-f]+|\d+)\s*(?:;.*)?$', text, re.M):
+            if m.group(1) in want and m.group(1) not in out:
+                out[m.group(1)] = int(m.group(2), 0)
+    return out
+
+
 CODE_RE = re.compile(r'^([A-Za-z_][\w]*):\s*(?:;.*)?$')
 GLOBAL_RE = re.compile(r'^([A-Za-z_]\w*):')
 STORED_RE = re.compile(r'^mov\s+word\s+\[(?:cs|gs):\w+\]\s*,\s*(\.?[A-Za-z_][\w.]*)\s*$', re.I)
