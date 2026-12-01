@@ -21,8 +21,9 @@ DARK SUN RECOMPILED - HOW TO START
      folder (the one with DSUN.EXE). It is remembered.
    - The Obsidian Edition buttons start the game through the mod's Loader,
      which switches on everything of the mod's (kits, rules, outfits,
-     shadows, dust, middle-button scrolling, the dice log). The game
-     window's title ends in "(Obsidian Edition)" when the mod is running.
+     shadows, dust, middle-button scrolling, the dice log), and the
+     Loader's window opens beside the game. The game window's title ends
+     in "(Obsidian Edition)" when the mod is running.
 
 Windows may say "Windows protected your PC": click More info, Run anyway.
 PLAYING.md has the rest: keys, saves, sound, what to do when things go wrong.

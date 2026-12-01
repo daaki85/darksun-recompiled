@@ -4,6 +4,37 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The picker closing as it opens** (1 December, issue #49)
+- The cause: on some Windows PCs SDL's wait for an event comes back at once with no event and no
+  error, and the picker took that for its window being closed, so the program ended with nothing
+  said (Daaki's PC with the 0.1.1 alpha, and the issue's reporter). It now waits with a timeout and
+  waits again; only the window's close or Escape end it. The picker writes to the log what ended it.
+- The mod's first start (the build, then the game) ended at once with code 1 when started through
+  its Loader: the Loader, already waiting through the build, found the helper's header in the memory
+  image and attached before the helper had started, and the helper's start broke ("DSCLOG loaded."
+  garbled). The header's signature is now hidden until the helper stays resident, as under DOS
+  (both helpers, DSCLOG and DSCLOG2). A second start had always worked.
+- The picker's OBSIDIAN EDITION buttons now open the Loader's window beside the game (its `launch`, with
+  `--recompiled`: the dice log, the Options tab with its engine choices greyed for this program), not the
+  windowless `play`, which left the Loader unseen (Daaki's choice).
+- Shattered Lands is also found in GOG Galaxy's own folder for it, `GOG Galaxy\Games\Dark Sun`, as
+  the mod's Loader finds it.
+
+**Logs for a start that ends at once** (1 December, issue #49)
+- On Windows `dsun.log` is now always beside `dsun.exe` (it went to the folder the program was started
+  from) and is written line by line: Windows' C library buffers whole blocks for a "line buffered" file,
+  so a program that died at once left an empty log. The run before is kept as `dsun-previous.log`.
+- A crash Windows reports to no signal handler (another thread, a stack overflow) writes its exception
+  code and module to the log.
+- The picker's Obsidian Edition: the Loader's Python's own output goes to `loader.log` beside `dsun.exe`
+  (pythonw has no console, so it was lost), and the picker's log to `dsun-picker.log`. A Python that ends
+  with an error within six seconds (the py launcher with no 64-bit Python 3, a Python the Loader can't
+  run in) is followed by the next one; when none starts, a message says so and where to look. Before,
+  the picker closed and nothing came.
+- No window, or no renderer: said in a message box, and a computer with no accelerated renderer (a
+  virtual machine, a remote desktop) gets SDL's software one. The log names the renderer.
+- `log=full` in `dsun.ini` (or `DS_LOG=full`) keeps every log line (each place otherwise writes 300).
+
 **Entry lists for the mod's #535** (1 December)
 - The mod's #535 (the party follows its leader through doors again: the formation marks skip objects such as
   a door's leaves, both helpers) changed DSCLOG and DSCLOG2: lists for DSCLOG 56c42fad and DSCLOG2 8ed805d4

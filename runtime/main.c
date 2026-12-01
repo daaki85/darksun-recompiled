@@ -52,12 +52,30 @@ void host_tsr_done(void)                   /* INT 21h AH=31h: the helper stays, 
     host_exit(0);
 }
 
+/* The mod's helper's header signature ("DSCLOG..." at the image's start, past the PSP) is hidden from
+ * the moment the image is read, before bios_init leaves this program's name for the Loader to find,
+ * and shown again only when the helper stays resident. The memory image holds the helper and the
+ * patched game from the first moment, where DOS would load and start them in an instant; a Loader
+ * already waiting on this program (the first start, after the build) found the signature and attached
+ * before the helper had started, and its writes broke the helper's start: "DSCLOG loaded." came out
+ * garbled and the game ended with code 1 (issue #49, Daaki's PC). Hidden first in the game thread,
+ * it was still there for a Loader polling while the sound, window and renderer started (Codex's
+ * review of #51). */
+static uint8_t *g_tsr_sig, g_tsr_sig_kept;
+
+static void hide_tsr_sig(CPU *cpu)
+{
+    g_tsr_sig = cpu->mem + (((uint32_t)g_game->tsr_psp + 0x10) << 4);
+    if (!memcmp(g_tsr_sig, "DSCLOG", 6)) { g_tsr_sig_kept = g_tsr_sig[0]; g_tsr_sig[0] = 0; }
+}
+
 int game_main(void *arg)
 {
     (void)arg;
     CPU *cpu = g_cpu;
     if (g_game->tsr_cs) {
         /* the mod's helper first, as `lh dsclog.exe` would run it */
+        /* (its header's signature hidden since the image was read: hide_tsr_sig) */
         g_tsr_running = 1;
         dos_set_psp(g_game->tsr_psp);
         if (setjmp(g_tsr_jmp) == 0) {
@@ -69,7 +87,8 @@ int game_main(void *arg)
             if (!recomp_dispatch(cpu, g_game->tsr_cs, g_game->tsr_ip))
                 fatal("no function at the helper's entry point");
             fprintf(stderr, "[main] the helper returned without staying resident\n");
-        }
+        } else if (g_tsr_sig_kept)
+            g_tsr_sig[0] = g_tsr_sig_kept;         /* (resident: the Loader may find it now) */
         g_tsr_running = 0;
         dispatch_reset_depth();
         /* DS_RULES=<hex>: the mod's rule switches (its Loader's game.RULE_*, all 32 bits), written
@@ -173,7 +192,8 @@ static const char *find_dir(const char *rel)   /* rel, or rel beside the program
  * folders remembered in dsun.ini beside the program (one line per game,
  * `ds1=<folder>`); GOG's usual install folders; and, with a display, a folder
  * picker. A folder found by the last two is remembered in dsun.ini. */
-static const char *GOG_NAMES[] = { "Dark Sun Shattered Lands", "Dark Sun Wake of the Ravager" };
+/* (GOG Galaxy installs Shattered Lands as "Dark Sun": the mod's Loader looks there too, launch.GOG_SUBDIRS) */
+static const char *GOG_NAMES[][2] = { { "Dark Sun Shattered Lands", "Dark Sun" }, { "Dark Sun Wake of the Ravager", NULL } };
 #ifdef _WIN32
 static const char *GOG_ROOTS[] = { "GOG Games", "Program Files (x86)\\GOG Galaxy\\Games", "Program Files\\GOG Galaxy\\Games",
                                    "GOG Galaxy\\Games", "Games" };
@@ -206,6 +226,8 @@ void host_remember_fullscreen(int on) { remember("fullscreen", on ? "1" : "0"); 
 
 const char *g_mt32_roms;                                /* dsun.ini: mt32roms=<folder with the MT-32's ROMs> (or DS_MT32_ROMS) */
 const char *g_gus_patches;                              /* dsun.ini: guspatches=<GUS patches' folder, or a TiMidity .cfg> (or DS_GUS_PATCHES) */
+
+int g_log_full;                                         /* DS_LOG=full or dsun.ini's log=full: host.c's trace keeps every line */
 
 static void sound_settings(void)                         /* read before audio_init, which uses them */
 {
@@ -246,7 +268,9 @@ static void remember(const char *tag, const char *dir)   /* dsun.ini: this game'
 static const char *gog_folder(const GameDesc *g)       /* the game in one of GOG's usual places */
 {
     static char buf[1300];
-    const char *name = !strcmp(g->tag, "ds2") ? GOG_NAMES[1] : GOG_NAMES[0];
+    for (int k = 0; k < 2; k++) {
+    const char *name = GOG_NAMES[!strcmp(g->tag, "ds2")][k];
+    if (!name) break;
     for (size_t r = 0; r < sizeof GOG_ROOTS / sizeof *GOG_ROOTS; r++) {
 #ifdef _WIN32
         for (char drive = 'C'; drive <= 'H'; drive++) {
@@ -259,6 +283,7 @@ static const char *gog_folder(const GameDesc *g)       /* the game in one of GOG
         snprintf(buf, sizeof buf, "%s/%s/%s", home, GOG_ROOTS[r], name);
         if (game_in(buf) == g) return buf;
 #endif
+    }
     }
     return NULL;
 }
@@ -430,9 +455,11 @@ static const GameDesc *transfer_setup(const char *ds1, const char *ds2, int head
  * helper's rules on (kits, the creation screen's picks, class portraits), keeps the shadows, the
  * dust, the outfits on the map and the middle button's scrolling going, and reads the dice. It
  * starts this program itself (--game <game> --cd <mod>/dos) and stays with it. So the picker's
- * Obsidian Edition hands the start to the Loader (its "play": no window of its own), naming this
- * program (--recompiled), and goes; started alone the mod would have only its files (2026-11-29:
- * a player's game had outfits on the creation screen but no kits, shadows, dust or scrolling).
+ * Obsidian Edition hands the start to the Loader (its "launch": the game, then the Loader's window with
+ * its dice log and Options tab, the tab's engine choices greyed for this program; Daaki's choice,
+ * 2026-12-01, where the windowless "play" before left players thinking the Loader was not there),
+ * naming this program (--recompiled), and goes; started alone the mod would have only its files
+ * (2026-11-29: a player's game had outfits on the creation screen but no kits, shadows, dust or scrolling).
  * 0 when the mod's folder has no Loader (or it can't be started): the mod then runs without it. */
 static const char *find_mod_root(void)      /* the mod's folder with its Loader (dsloader), or NULL */
 {
@@ -468,6 +495,7 @@ static int loader_python_ok(const char *py, const char *root)
     CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     return code == 0;
 }
+static void log_move_to(const char *name);
 #endif
 
 static int loader_start(const char *root_rel, int sequel, const char *game_rel)
@@ -492,24 +520,64 @@ static int loader_start(const char *root_rel, int sequel, const char *game_rel)
      * a virus scanner takes for a dropper (Windows Defender flagged the 0.1 alpha's zip, 2026-11-30). */
     char self[MAX_PATH];
     if (!GetModuleFileNameA(NULL, self, sizeof self)) return 0;
+    fprintf(stderr, "[main] the Obsidian Edition goes to its Loader; the game's own log is dsun.log\n");
+    log_move_to("dsun-picker.log");
     char userpy[MAX_PATH] = "";
     const char *lad = getenv("LOCALAPPDATA");
     if (lad) snprintf(userpy, sizeof userpy, "\"%s\\Programs\\Python\\Python312\\pythonw.exe\"", lad);
     const char *pys[] = { "pyw.exe -3-64", "pythonw.exe", userpy };
+    /* What the Loader's Python says goes to loader.log beside dsun.exe (pythonw has no console, so it
+     * was lost). A Python that stops within a few seconds with an error (the launcher with no 64-bit
+     * Python 3, a Python too old for the Loader) did not start the game: the next one is tried, and
+     * when none does, the player is told where to look. Before, the picker closed and nothing came
+     * (issue #49). */
+    char loader_log[MAX_PATH + 32];
+    { char *slash; snprintf(loader_log, sizeof loader_log, "%s", self);
+      slash = strrchr(loader_log, '\\'); if (slash) slash[1] = 0; else loader_log[0] = 0;
+      strncat(loader_log, "loader.log", sizeof loader_log - strlen(loader_log) - 1); }
+    SECURITY_ATTRIBUTES sa = { sizeof sa, NULL, TRUE };
+    HANDLE out = CreateFileA(loader_log, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     int started = 0;
+    DWORD code = 0; const char *last = NULL;
     for (size_t i = 0; i < sizeof pys / sizeof *pys && !started; i++) {
         if (!pys[i][0] || !loader_python_ok(pys[i], root)) continue;
         char cmd[MAX_PATH * 4];
-        snprintf(cmd, sizeof cmd, "%s -m dsloader play %s \"%s\" --recompiled \"%s\"",
+        snprintf(cmd, sizeof cmd, "%s -m dsloader launch %s \"%s\" --recompiled \"%s\"",
                  pys[i], sequel ? "--ravager" : "--game-dir", game, self);
-        STARTUPINFOA si = { sizeof si }; PROCESS_INFORMATION pi;
-        if (CreateProcessA(NULL, cmd, NULL, NULL, FALSE, DETACHED_PROCESS, NULL, root, &si, &pi)) {
-            CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
-            started = 1;
+        if (out != INVALID_HANDLE_VALUE) {
+            SYSTEMTIME t; GetLocalTime(&t);
+            char head[MAX_PATH * 4 + 80]; DWORD w;
+            int k = snprintf(head, sizeof head, "\r\n%04d-%02d-%02d %02d:%02d:%02d %s (in %s)\r\n",
+                             t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, cmd, root);
+            if (k > 0) WriteFile(out, head, (DWORD)k, &w, NULL);
         }
+        STARTUPINFOA si = { sizeof si }; PROCESS_INFORMATION pi;
+        if (out != INVALID_HANDLE_VALUE) {
+            si.dwFlags = STARTF_USESTDHANDLES;
+            si.hStdInput = NULL; si.hStdOutput = out; si.hStdError = out;
+        }
+        if (!CreateProcessA(NULL, cmd, NULL, NULL, out != INVALID_HANDLE_VALUE, DETACHED_PROCESS, NULL, root, &si, &pi)) {
+            fprintf(stderr, "[main] the Loader not started with %s (error %lu)\n", pys[i], (unsigned long)GetLastError());
+            continue;
+        }
+        CloseHandle(pi.hThread);
+        if (WaitForSingleObject(pi.hProcess, 6000) == WAIT_OBJECT_0 && GetExitCodeProcess(pi.hProcess, &code) && code != 0) {
+            fprintf(stderr, "[main] the Loader stopped at once with %s (code %lu): see loader.log\n", pys[i], (unsigned long)code);
+            last = pys[i];
+        } else started = 1;
+        CloseHandle(pi.hProcess);
     }
+    if (out != INVALID_HANDLE_VALUE) CloseHandle(out);
     if (!started) {
-        fprintf(stderr, "[main] no Python found for the mod's Loader (pyw, pythonw, or python.org's in %%LOCALAPPDATA%%)\n");
+        char msg[MAX_PATH * 3 + 600];
+        if (last)
+            snprintf(msg, sizeof msg, "The Obsidian Edition's Loader stopped as it started (its Python, %s, ended with code %lu). "
+                     "What it said is in %s. The mod's Start Obsidian Edition.bat checks its Python and offers to install one.", last, (unsigned long)code, loader_log);
+        else
+            snprintf(msg, sizeof msg, "No Python that can run the Obsidian Edition's Loader was found (3.8 or later, 64-bit, with tkinter: pyw, pythonw, or python.org's in %%LOCALAPPDATA%%). "
+                     "The mod's Start Obsidian Edition.bat offers to install it.");
+        strncat(msg, " The game now starts with the mod's files alone, without the Loader's additions (kits, shadows, dust, scrolling).", sizeof msg - strlen(msg) - 1);
+        say(0, msg);
         return 0;
     }
 #else
@@ -523,7 +591,7 @@ static int loader_start(const char *root_rel, int sequel, const char *game_rel)
         setsid();
         if (chdir(root) != 0) _exit(127);
         const char *py = getenv("PYTHON") ? getenv("PYTHON") : "python3";
-        execlp(py, py, "-m", "dsloader", "play", sequel ? "--ravager" : "--game-dir", game, "--recompiled", self, (char *)NULL);
+        execlp(py, py, "-m", "dsloader", "launch", sequel ? "--ravager" : "--game-dir", game, "--recompiled", self, (char *)NULL);
         _exit(127);
     }
 #endif
@@ -561,7 +629,7 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         int lit = last ? atoi(last) : 0;
         if (lit < 0 || lit >= k) lit = 0;
         int id = picker_choose(e, k, lit);
-        if (id < 0) return NULL;                         /* (closed, or Escape: nothing started) */
+        if (id < 0) { fprintf(stderr, "[main] nothing chosen: the program ends\n"); return NULL; }   /* (closed, or Escape) */
         char num[16]; snprintf(num, sizeof num, "%d", id); remember("pick", num);
         if (id == 4) return transfer_setup(NULL, NULL, 0);
         int sequel = id & 1, mod = id < 2;
@@ -637,6 +705,75 @@ static void crashed(int sig)
     _exit(128 + sig);
 }
 
+#ifdef _WIN32
+/* The log on Windows: dsun.log beside dsun.exe, whatever folder the program was started from (a
+ * shortcut's or the Loader's), with the last run's kept as dsun-previous.log (the picker's start of
+ * the mod is one run, the game the Loader starts is the next). Not buffered: Windows' C library
+ * has no line buffering (_IOLBF buffers whole blocks), so a program that died at once left an empty
+ * log (issue #49). %TEMP%\dsun.log when the program's folder can't be written. */
+static char g_log_path[MAX_PATH + 32];
+static void open_log(void)
+{
+    char dir[MAX_PATH];
+    DWORD n = GetModuleFileNameA(NULL, dir, sizeof dir);
+    char *slash = n && n < sizeof dir ? strrchr(dir, '\\') : NULL;
+    if (slash) slash[1] = 0; else dir[0] = 0;
+    char old[MAX_PATH + 40];
+    snprintf(g_log_path, sizeof g_log_path, "%sdsun.log", dir);
+    snprintf(old, sizeof old, "%sdsun-previous.log", dir);
+    MoveFileExA(g_log_path, old, MOVEFILE_REPLACE_EXISTING);
+    if (!freopen(g_log_path, "w", stderr)) {
+        const char *t = getenv("TEMP");
+        snprintf(g_log_path, sizeof g_log_path, "%s\\dsun.log", t ? t : ".");
+        if (!freopen(g_log_path, "w", stderr)) g_log_path[0] = 0;
+    }
+    setvbuf(stderr, NULL, _IONBF, 0);
+    SetHandleInformation((HANDLE)_get_osfhandle(_fileno(stderr)), HANDLE_FLAG_INHERIT, 0);   /* (not the Loader's to hold) */
+    SYSTEMTIME t; GetLocalTime(&t);
+    char cwd[MAX_PATH]; if (!GetCurrentDirectoryA(sizeof cwd, cwd)) cwd[0] = 0;
+    fprintf(stderr, "[main] Dark Sun Recompiled, started %04d-%02d-%02d %02d:%02d:%02d\n[main] command line: %s\n[main] started in %s\n",
+            t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, GetCommandLineA(), cwd);
+}
+
+/* The picker's run, handing the mod to its Loader, moves its log to dsun-picker.log beside dsun.exe:
+ * the game the Loader starts writes dsun.log while the picker may still be waiting on the Loader. */
+static void log_move_to(const char *name)
+{
+    if (!g_log_path[0]) return;
+    char to[MAX_PATH + 40];
+    snprintf(to, sizeof to, "%s", g_log_path);
+    char *slash = strrchr(to, '\\');
+    snprintf(slash ? slash + 1 : to, sizeof to - (slash ? (size_t)(slash + 1 - to) : 0), "%s", name);
+    if (!freopen("NUL", "w", stderr)) return;
+    MoveFileExA(g_log_path, to, MOVEFILE_REPLACE_EXISTING);
+    if (!freopen(to, "a", stderr)) return;
+    setvbuf(stderr, NULL, _IONBF, 0);
+    SetHandleInformation((HANDLE)_get_osfhandle(_fileno(stderr)), HANDLE_FLAG_INHERIT, 0);
+    snprintf(g_log_path, sizeof g_log_path, "%s", to);
+}
+
+/* A crash Windows reports to no signal handler (one in another thread, a stack overflow, an
+ * exception the C library does not map): its code and the module it happened in, then on to the
+ * C library's own filter (which raises the signal, see crashed()). Written with WriteFile and a
+ * small buffer, as little stack as can be: a stack overflow comes here too. */
+static LPTOP_LEVEL_EXCEPTION_FILTER g_crt_filter;
+static LONG WINAPI unhandled(EXCEPTION_POINTERS *x)
+{
+    char line[400], mod[MAX_PATH] = "?";
+    void *at = x->ExceptionRecord->ExceptionAddress;
+    HMODULE m = NULL;
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)at, &m) && m)
+        GetModuleFileNameA(m, mod, sizeof mod);
+    int k = snprintf(line, sizeof line, "[host] Windows stopped the program: exception %08lX at %p (%s + %llX), thread %lu\n",
+                     (unsigned long)x->ExceptionRecord->ExceptionCode, at, mod,
+                     (unsigned long long)((char *)at - (char *)m), (unsigned long)GetCurrentThreadId());
+    DWORD w; WriteFile(GetStdHandle(STD_ERROR_HANDLE), line, k > 0 ? (DWORD)k : 0, &w, NULL);
+    HANDLE h = (HANDLE)_get_osfhandle(_fileno(stderr));
+    if (h != INVALID_HANDLE_VALUE && h != GetStdHandle(STD_ERROR_HANDLE)) WriteFile(h, line, k > 0 ? (DWORD)k : 0, &w, NULL);
+    return g_crt_filter ? g_crt_filter(x) : EXCEPTION_CONTINUE_SEARCH;
+}
+#endif
+
 int main(int argc, char **argv)
 {
     signal(SIGSEGV, crashed);
@@ -647,8 +784,9 @@ int main(int argc, char **argv)
     signal(SIGBUS, crashed);
 #endif
 #ifdef _WIN32
-    freopen("dsun.log", "w", stderr);        /* no terminal: the log goes to a file */
-    setvbuf(stderr, NULL, _IOLBF, 0);
+    open_log();                              /* no terminal: the log goes to a file */
+    g_crt_filter = SetUnhandledExceptionFilter(unhandled);
+    { ULONG keep = 64 << 10; SetThreadStackGuarantee(&keep); }   /* (room for unhandled() after a stack overflow) */
 #endif
     int headless = 0;
     double seconds = 0;
@@ -678,6 +816,9 @@ int main(int argc, char **argv)
 #endif
     }
     { char *b = SDL_GetBasePath(); if (b) { snprintf(g_base, sizeof g_base, "%s", b); SDL_free(b); } }
+    { const char *l = getenv("DS_LOG"); if (!l) l = remembered("log");
+      g_log_full = l && !strcmp(l, "full");
+      if (g_log_full) fprintf(stderr, "[main] the full log (log=full): every line, no limit per place\n"); }
     games_init();
     if (transfer) g_game = transfer_setup(ds1, ds2, headless);
     else if (mod) g_game = mod_setup(mod, headless);
@@ -764,6 +905,7 @@ int main(int argc, char **argv)
     }
     fclose(f);
     if (n != MEM_SIZE) { fprintf(stderr, "%s is short\n", path); return 1; }
+    if (g_game->tsr_cs) hide_tsr_sig(g_cpu);    /* (before bios_init's name for the Loader) */
     bios_init(g_cpu);
     dos_init(g_cpu);
     vga_init();
