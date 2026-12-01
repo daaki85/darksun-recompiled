@@ -14,6 +14,9 @@ What changed, newest first. The dates are the commits'.
   image and attached before the helper had started, and the helper's start broke ("DSCLOG loaded."
   garbled). The header's signature is now hidden until the helper stays resident, as under DOS
   (both helpers, DSCLOG and DSCLOG2). A second start had always worked.
+- The picker's OBSIDIAN EDITION buttons now open the Loader's window beside the game (its `launch`, with
+  `--recompiled`: the dice log, the Options tab with its engine choices greyed for this program), not the
+  windowless `play`, which left the Loader unseen (Daaki's choice).
 - Shattered Lands is also found in GOG Galaxy's own folder for it, `GOG Galaxy\Games\Dark Sun`, as
   the mod's Loader finds it.
 

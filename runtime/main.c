@@ -445,9 +445,11 @@ static const GameDesc *transfer_setup(const char *ds1, const char *ds2, int head
  * helper's rules on (kits, the creation screen's picks, class portraits), keeps the shadows, the
  * dust, the outfits on the map and the middle button's scrolling going, and reads the dice. It
  * starts this program itself (--game <game> --cd <mod>/dos) and stays with it. So the picker's
- * Obsidian Edition hands the start to the Loader (its "play": no window of its own), naming this
- * program (--recompiled), and goes; started alone the mod would have only its files (2026-11-29:
- * a player's game had outfits on the creation screen but no kits, shadows, dust or scrolling).
+ * Obsidian Edition hands the start to the Loader (its "launch": the game, then the Loader's window with
+ * its dice log and Options tab, the tab's engine choices greyed for this program; Daaki's choice,
+ * 2026-12-01, where the windowless "play" before left players thinking the Loader was not there),
+ * naming this program (--recompiled), and goes; started alone the mod would have only its files
+ * (2026-11-29: a player's game had outfits on the creation screen but no kits, shadows, dust or scrolling).
  * 0 when the mod's folder has no Loader (or it can't be started): the mod then runs without it. */
 static const char *find_mod_root(void)      /* the mod's folder with its Loader (dsloader), or NULL */
 {
@@ -530,7 +532,7 @@ static int loader_start(const char *root_rel, int sequel, const char *game_rel)
     for (size_t i = 0; i < sizeof pys / sizeof *pys && !started; i++) {
         if (!pys[i][0] || !loader_python_ok(pys[i], root)) continue;
         char cmd[MAX_PATH * 4];
-        snprintf(cmd, sizeof cmd, "%s -m dsloader play %s \"%s\" --recompiled \"%s\"",
+        snprintf(cmd, sizeof cmd, "%s -m dsloader launch %s \"%s\" --recompiled \"%s\"",
                  pys[i], sequel ? "--ravager" : "--game-dir", game, self);
         if (out != INVALID_HANDLE_VALUE) {
             SYSTEMTIME t; GetLocalTime(&t);
@@ -579,7 +581,7 @@ static int loader_start(const char *root_rel, int sequel, const char *game_rel)
         setsid();
         if (chdir(root) != 0) _exit(127);
         const char *py = getenv("PYTHON") ? getenv("PYTHON") : "python3";
-        execlp(py, py, "-m", "dsloader", "play", sequel ? "--ravager" : "--game-dir", game, "--recompiled", self, (char *)NULL);
+        execlp(py, py, "-m", "dsloader", "launch", sequel ? "--ravager" : "--game-dir", game, "--recompiled", self, (char *)NULL);
         _exit(127);
     }
 #endif

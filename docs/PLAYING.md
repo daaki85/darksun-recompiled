@@ -41,7 +41,8 @@ saves work in both (see [Saving and loading](#saving-and-loading)).
    picker hands the start to the mod's Loader, which prepares the mod's
    files and starts the game on this program with everything switched on:
    kits, the mod's rules, outfits and shadows on the map, dust, scrolling
-   with the middle button, the dice log. The game window's title then ends
+   with the middle button, the dice log; the Loader's window opens beside
+   the game, as it does in DOSBox. The game window's title then ends
    in *(Obsidian Edition)*. *Start Obsidian Edition.bat* still works too:
    its Play buttons use this program when it is in or beside the mod's
    folder. The first start of each game with the mod, and the first after
@@ -370,10 +371,11 @@ helper. Two ways to play from then on:
   --dosbox` goes back to DOSBox, `dsloader launch --recompiled
   "C:\path\to\dsun.exe"` names a program kept elsewhere.
 - **From the program's picker** (`dsun.exe` double-clicked): its buttons
-  marked OBSIDIAN EDITION hand the start to the Loader (its `play`, with no
-  window of its own, naming this program with `--recompiled`, which wins
-  over the engine chosen on the Options tab for that start), so the game
-  runs exactly as through the Loader. The picker finds the mod's folder in
+  marked OBSIDIAN EDITION hand the start to the Loader (its `launch`,
+  naming this program with `--recompiled`, which wins over the engine
+  chosen on the Options tab for that start): the game starts, and the
+  Loader's window opens beside it with its dice log and Options tab, as
+  through the Loader. The picker finds the mod's folder in
   or beside its own folder (or remembered in `dsun.ini` as `mod=`).
 
 Started without its Loader the mod's game has only its files: the helper's
