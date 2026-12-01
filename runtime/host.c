@@ -189,30 +189,35 @@ void host_mouse_set(int x, int y) { g_mx = x; g_my = y; }
 
 /* ---- scripted input ---------------------------------------------------------------- */
 typedef struct { double t; char what[64]; int a, b, c, d; } Act;
-static Act g_acts[256]; static int g_nacts, g_next_act;
+static const char *g_remaining_input;
+static Act g_next_act;
+static int g_have_act;
 
-static void parse_input(const char *s)
+static void next_action(void)
 {
-    while (s && *s && g_nacts < 256) {
-        while (*s == ' ') s++;
-        Act *a = &g_acts[g_nacts];
+    const char *s = g_remaining_input;
+    while (s && *s == ' ') s++;
+    g_have_act = 0;
+    if (s && *s) {
+        Act *a = &g_next_act;
+        *a = (Act){0};
         char what[64];
-        if (sscanf(s, "%lf:%63[^ ]", &a->t, what) != 2) break;
+        if (sscanf(s, "%lf:%63[^ ]", &a->t, what) != 2) return;
         if (!strncmp(what, "key=", 4)) { snprintf(a->what, sizeof a->what, "%s", what + 4); a->a = -1; }
         else if (sscanf(what, "click=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@click");
         else if (sscanf(what, "rclick=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@rclick");
         else if (sscanf(what, "rdrag=%d,%d,%d,%d", &a->a, &a->b, &a->c, &a->d) == 4) strcpy(a->what, "@rdrag");
         else if (sscanf(what, "mdrag=%d,%d,%d,%d", &a->a, &a->b, &a->c, &a->d) == 4) strcpy(a->what, "@mdrag");
         else if (sscanf(what, "move=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@move");
-        g_nacts++;
-        s = strchr(s, ' ');
+        g_have_act = 1;
+        g_remaining_input = strchr(s, ' ');
     }
 }
 
 static void run_actions(double now)
 {
-    while (g_next_act < g_nacts && g_acts[g_next_act].t <= now) {
-        Act *a = &g_acts[g_next_act++];
+    while (g_have_act && g_next_act.t <= now) {
+        Act *a = &g_next_act;
         fprintf(stderr, "[input] %.1fs %s\n", now, a->what);
         if (!strcmp(a->what, "@click")) {
             g_mx = a->a; g_my = a->b; g_mb = 1; SDL_Delay(120); g_mb = 0;
@@ -242,6 +247,7 @@ static void run_actions(double now)
             if (!strcmp(nm, "ALT")) s = SDL_SCANCODE_LALT;
             key(s, 1); SDL_Delay(hold); key(s, 0);
         }
+        next_action();
     }
 }
 
@@ -290,7 +296,8 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         return 1;
     }
     g_lock = SDL_CreateMutex();
-    parse_input(input);
+    g_remaining_input = input;
+    next_action();
     SDL_Window *win = NULL; SDL_Renderer *ren = NULL; SDL_Texture *tex = NULL;
     static int full;                                /* full screen now (F11, or dsun.ini's fullscreen=1) */
     if (!headless) {

@@ -238,6 +238,8 @@ def main(argv=None):
     ap.add_argument('build', nargs='?', default='build/ds1')
     ap.add_argument('--spcheck', action='store_true',
                     help='wrap every function to report the ones that leave the guest stack unbalanced')
+    ap.add_argument('--heap-profile', action='store_true',
+                    help='trace the far heap and map view in a Linux developer build')
     a = ap.parse_args(argv)
     img = Image(a.build)
     funcs = {int(k, 16): v for k, v in
@@ -250,6 +252,15 @@ def main(argv=None):
         TAG += 'o'                    # the mod's build of the game: its own entry beside the plain one
     res_base = img.layout['load_seg'] * 16
     native = {res_base + off: v for off, v in NATIVE.get(exe_size, {}).items()}
+    profile = {}
+    if a.heap_profile and a.spcheck:
+        ap.error('choose one of --heap-profile and --spcheck')
+    if a.heap_profile:
+        from heap_profile import probes
+        profile = probes(img.layout)
+        missing = profile.keys() - funcs.keys()
+        if missing:
+            ap.error(f'heap profile entries missing from functions.json: {sorted(missing)}')
     sp_ok = {res_base + off for off in SP_OK.get(exe_size, ())}
     known = {lin: name_of(lin) for lin in funcs}
     syms = load_syms(a.build)          # OpenDS's names (tools/syms.py), as comments only
@@ -427,6 +438,8 @@ def main(argv=None):
                      f'    return;\n')
             k = body.rfind('\n}')
             body = body[:k + 1] + block + body[k + 1:]
+        if lin in profile:
+            body = body.replace(f'void {name}(CPU *cpu)', f'void {name}_original(CPU *cpu)', 1)
         if a.spcheck and lin not in sp_ok:
             body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__body(CPU *cpu)', 1)
             body += (f'\nvoid {name}(CPU *cpu) {{ uint16_t _s = cpu->sp, _ss = cpu->ss, _bp = cpu->bp; '
@@ -443,6 +456,10 @@ def main(argv=None):
     for i in range(0, len(bodies), CHUNK):
         with open(os.path.join(out, f'recomp_{i // CHUNK:03d}.c'), 'w') as fh:
             fh.write('#include "recomp_all.h"\n\n' + '\n\n'.join(bodies[i:i + CHUNK]) + '\n')
+
+    if profile:
+        from heap_profile import write_wrappers
+        write_wrappers(out, img.layout, profile, name_of)
 
     with open(os.path.join(out, 'recomp_all.h'), 'w') as fh:
         fh.write('#ifndef RECOMP_ALL_H\n#define RECOMP_ALL_H\n#include "runtime.h"\n\n')
