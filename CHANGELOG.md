@@ -8,7 +8,10 @@ What changed, newest first. The dates are the commits'.
 - The mod's #492 (attacks of opportunity: a seventeenth striker no longer refused, both helpers) changed DSCLOG
   and DSCLOG2: lists for DSCLOG b53a9d20 and DSCLOG2 58231cb9 (obsidian-edition 0d5c964e with #500 on top,
   the 2.20.1 release branch). Both games converged clean in round 1; no new misses, only the helper's own
-  inside addresses moved (4 in Shattered Lands, 2 in the sequel).
+  inside addresses moved (4 in Shattered Lands, 2 in the sequel). On the program with the Loader's dice log:
+  Shattered Lands' ambush fought out (`fountain-user`, 12 passes) and a rest at the fire room's ring; the
+  sequel's thieves fought out (4 rounds, 4 kills) and a rest at the Roost's ring (the druid's cures, then the
+  night); no "no function" in dsun.log.
 
 ## 0.1 alpha (30 November 2026; for Obsidian Edition 2.20.0)
 
