@@ -32,7 +32,8 @@ import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the repository, or the release's builder folder
 TOOLS = os.path.join(ROOT, 'tools')
-FORMAT = 2           # built-from.txt's format: runtime/build.c's DS_BUILD_FORMAT; it goes up when the
+FORMAT = 2           # built-from.txt's format: runtime/build.c's DS_BUILD_FORMAT, and build_image.py's
+                     # LAYOUT_FORMAT (layout.json's layout_format, for a folder whose build stopped); it goes up when the
                      # image's layout moves (2: the game at 00A0h, not 0810h, 2026-12-01), and a build
                      # folder of another format has its lists and layout dropped (same_layout)
 
@@ -156,13 +157,20 @@ def seed(out, name, mod_dos=None):
 
 # ---- the mod's builds: what tools/build_mod.sh does between the image and the finder -------------
 def same_layout(d):
-    """Whether the build folder D was made by a builder of this FORMAT: its lists' addresses are
-    where this builder puts the game. A folder without built-from.txt (never built, or a build that
-    stopped) counts as the same: what it holds came from this builder's image."""
+    """Whether the build folder D holds lists for this builder's layout: its built-from.txt of this
+    FORMAT, or, without one (a build that stopped: the builder removes it first), its layout.json of
+    this layout_format (tools/build_image.py's LAYOUT_FORMAT, absent before 2). A folder with
+    neither (never built) has nothing old in it."""
     bf = os.path.join(d, 'built-from.txt')
-    if not os.path.exists(bf):
-        return True
-    return f'format={FORMAT}' in open(bf).read().splitlines()
+    if os.path.exists(bf):
+        return f'format={FORMAT}' in open(bf).read().splitlines()
+    lay = os.path.join(d, 'layout.json')
+    if os.path.exists(lay):
+        try:
+            return json.load(open(lay)).get('layout_format') == FORMAT
+        except ValueError:
+            return False
+    return not any(os.path.exists(os.path.join(d, f)) for f in ('misses.txt', 'inside.txt'))
 
 
 def drop_layout(d):

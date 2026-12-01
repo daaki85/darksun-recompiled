@@ -43,6 +43,10 @@ PSP_SEG = 0x0090             # program segment prefix; the image follows it. Low
                              # OEOpenGraph" nearer); the entry lists were moved down with it
                              # (tools/entries_rebase.py). Below it only the interrupt vectors, the BIOS's
                              # data and its environment; runtime/dos.c makes the MCBs from it.
+LAYOUT_FORMAT = 2            # layout.json's layout_format, up whenever the image's addresses move (the
+                             # entry lists' addresses with them): 2 since the game loads at 00A0h and the
+                             # modules below the video memory fit the room missing (2026-12-01); none before.
+                             # tools/build_game.py drops a build folder's lists made for another.
 ENV_SEG = PSP_SEG - 0x20     # the environment block, just below the PSP (1Fh paragraphs and the PSP's MCB)
 OVL_FIRST_SEG = 0xC000       # overlay modules from here up (no EMS page frame)
 TOP_OF_DOS = 0xA000          # end of conventional memory
@@ -492,7 +496,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         tsr=tsr, mod=dict(dir=os.path.abspath(mod_dir), patches=applied, vectors=vectors) if mod_dir else None,
         int_sites=sites, int_originals=originals, real_returns=real_returns, interior_entries=interior_entries,
         smc_words=smc_words, smc_reads=smc_reads,
-        psp_seg=PSP_SEG, load_seg=load, env_seg=ENV_SEG, top_of_dos=top_of_dos,
+        layout_format=LAYOUT_FORMAT, psp_seg=PSP_SEG, load_seg=load, env_seg=ENV_SEG, top_of_dos=top_of_dos,
         resident=[base, res_end],
         entry=dict(cs=(mz['cs'] + load) & 0xFFFF, ip=mz['ip']),
         stack=dict(ss=(mz['ss'] + load) & 0xFFFF, sp=mz['sp']),
