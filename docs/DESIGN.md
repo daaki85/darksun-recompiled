@@ -366,11 +366,17 @@ differs from Shattered Lands':
   dispatch counts all of `[tsr_code, tsr_end)` as the helper's.
 - **Memory**: the sequel's 49 overlay modules (3F29h paragraphs) and DSCLOG2
   (1253h) don't fit together between `B000` and the BIOS stubs, so the
-  builder puts the fewest modules that make room (one, module 4, 416h
-  paragraphs) at the top of conventional memory, below the video memory,
-  and the game's memory ends there (its PSP's "first segment past ours",
-  which `dos.c`'s memory chain now follows). The game took at most 8240h
-  paragraphs from its PSP in play; the area starts at 9BEAh. The helper's
+  builder puts some modules at the top of conventional memory, below the
+  video memory, and the game's memory ends there (its PSP's "first segment
+  past ours", which `dos.c`'s memory chain now follows). Shattered Lands'
+  DSCLOG with its upper-memory blocks (`UMB_WANT_SL`) is short of room the
+  same way. `low_modules` picks the modules closest to the shortfall
+  (every paragraph there is one the game's heap loses): three in each game
+  since 2026-12-01, exactly the 68Dh (Shattered Lands) and 62Bh (the
+  sequel) paragraphs missing, where the two biggest had taken 101h and 1A2h
+  more. The area starts at 9973h and 99D5h; the game took at most 8240h
+  paragraphs from its PSP in play. `tools/entries_remap.py` moves saved
+  entry lists when the modules move. The helper's
   segment runs past `C0000`, so "the game's code" in dispatch is everything
   outside the helper's own 64 KB rather than outside `B0000-BFFFF`.
 - **Drives**: the mod's folder is D: as for Shattered Lands, and the CD is

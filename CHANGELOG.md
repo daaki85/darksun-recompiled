@@ -4,11 +4,15 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-**The game loaded low: 30 KB more free memory in both games** (1 December)
-- The game's PSP is at 0090h (load segment 00A0h), as DOS places a program (DOSBox: 0192h), not 0800h. Free memory
-  with the map open: Shattered Lands 30,464 -> 61,952 bytes at the slave pens (DOSBox 96,960; its two overlay
-  modules below the video memory are the rest of the gap), Wake of the Ravager 45,840 -> 76,304 after the ambush
-  (DOSBox 69,312). "Out of memory in OEOpenGraph" (the map's 60,000 bytes in one piece) is that much further off.
+**The game loaded low: 34 KB more free memory in Shattered Lands, 37 KB in the sequel** (1 December)
+- The game's PSP is at 0090h (load segment 00A0h), as DOS places a program (DOSBox: 0192h), not 0800h, and the
+  overlay modules that don't fit above the video memory are the ones closest to the room missing (build_image.py
+  `low_modules`: 68Dh and 62Bh paragraphs, where the two biggest took 101h and 1A2h more). Free memory with the map
+  open: Shattered Lands 30,464 -> 65,040 bytes at the slave pens, in one piece, the same after 24 trips to the
+  inventory and the USE screen, a fight and a rest (DOSBox 96,960: under DOS the overlays share one 33 KB buffer,
+  here every module is in place); Wake of the Ravager 45,840 -> 82,992 after the ambush (DOSBox 69,312).
+  "Out of memory in OEOpenGraph" (the map's 60,000 bytes in one piece) is that much further off.
+- The mod's saved entry lists moved with the modules (`tools/entries_remap.py`), converged clean in one round.
 - The Loader's "upper memory had no room for the game's overlay buffer" was a false alarm here: the program answers
   the overlay manager's start itself, so the game never makes the buffer (its heap is DOSBox's, block for block).
 - Every saved entry list moved down with it (`tools/entries_rebase.py`: the addresses from the old load segment to

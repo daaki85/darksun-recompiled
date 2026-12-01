@@ -211,6 +211,22 @@ def cut_skip(pt, exe, skip):
     return end - 2 if end > len(pt.replacement) else skip
 
 
+def low_modules(sizes, short):
+    """The modules to put below the video memory: the fewest paragraphs that are at least SHORT
+    (then the fewest modules), as every paragraph there is one the game's heap doesn't get. Until
+    2026-12-01 the smallest module big enough or the biggest ones, 101h paragraphs more than needed
+    in Shattered Lands with the mod, 1A2h in the sequel."""
+    best = {0: ()}                                    # total paragraphs -> the modules making it
+    for i, n in enumerate(sizes):
+        if n == 0:
+            continue
+        for total, mods in sorted(best.items(), reverse=True):
+            t = total + n
+            if total < short and (t not in best or len(mods) + 1 < len(best[t])):
+                best[t] = mods + (i,)
+    return set(best[min(t for t in best if t >= short)])
+
+
 def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original=None):
     exe = open(exe_path, 'rb').read()
     mz = parse_mz(exe)
@@ -321,14 +337,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         # see-through tables nothing, 2026-11-29)
         short = seg_next + sum(sizes) + (UMB_WANT if len(exe) == WOTR_SIZE else UMB_WANT_SL) - BIOS_STUBS_SEG
         if short > 0:
-            fits = sorted((n, i) for i, n in enumerate(sizes) if n >= short)
-            if fits:
-                low = {fits[0][1]}
-            else:                                         # (the biggest, until they are enough)
-                for n, i in sorted(((n, i) for i, n in enumerate(sizes)), reverse=True):
-                    low.add(i)
-                    if sum(sizes[j] for j in low) >= short:
-                        break
+            low = low_modules(sizes, short)
             top_of_dos = TOP_OF_DOS - sum(sizes[j] for j in low)
     low_next = top_of_dos
     for r in (r for r in records if r['cls'] == 3):
