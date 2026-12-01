@@ -32,7 +32,9 @@ import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the repository, or the release's builder folder
 TOOLS = os.path.join(ROOT, 'tools')
-FORMAT = 1           # built-from.txt's format: runtime/main.c's DS_BUILD_FORMAT
+FORMAT = 2           # built-from.txt's format: runtime/build.c's DS_BUILD_FORMAT; it goes up when the
+                     # image's layout moves (2: the game at 00A0h, not 0810h, 2026-12-01), and a build
+                     # folder of another format has its lists and layout dropped (same_layout)
 
 GAMES = {            # tag: (the file it is made from, the game's command tail, the plain game's tag)
     'ds1': ('DSUN.EXE', '', None),
@@ -153,11 +155,30 @@ def seed(out, name, mod_dos=None):
 
 
 # ---- the mod's builds: what tools/build_mod.sh does between the image and the finder -------------
+def same_layout(d):
+    """Whether the build folder D was made by a builder of this FORMAT: its lists' addresses are
+    where this builder puts the game. A folder without built-from.txt (never built, or a build that
+    stopped) counts as the same: what it holds came from this builder's image."""
+    bf = os.path.join(d, 'built-from.txt')
+    if not os.path.exists(bf):
+        return True
+    return f'format={FORMAT}' in open(bf).read().splitlines()
+
+
+def drop_layout(d):
+    """A build folder of another layout: its lists (the addresses a run found, in the old layout)
+    and its image go, so nothing old is merged into the new build; the saved lists are seeded again."""
+    for f in ('misses.txt', 'inside.txt', 'layout.json', 'image.bin', 'built-from.txt'):
+        p = os.path.join(d, f)
+        if os.path.exists(p):
+            os.remove(p)
+
+
 def plain_lists(out, tag, plain, game):
     """The plain game's build beside this one, for its lists and its layout: the player's own build
     of it when there is one, else its image alone (seeded with its lists), made here."""
     d = os.path.join(os.path.dirname(out), plain)
-    if os.path.exists(os.path.join(d, 'layout.json')):
+    if os.path.exists(os.path.join(d, 'layout.json')) and same_layout(d):
         return d
     d = os.path.join(os.path.dirname(out), f'.{plain}-for-{tag}')
     shutil.rmtree(d, ignore_errors=True)
@@ -351,6 +372,10 @@ def build(tag, game, out, mod_dos=None, cc=None):
     # video memory, which a new helper does not move, mod_lists)
     # A rebuild for the same helper (a run found routines the last build missed: the program asks
     # for it) keeps the whole lists, the helper's part too: kept here, merged back after mod_lists.
+    # A folder an older builder made (another layout) keeps nothing.
+    if not same_layout(out):
+        say(f'      {out} was made by an older builder: its lists are dropped and made again')
+        drop_layout(out)
     same_helper = {}
     if plain and mod_dos:
         bf, h = os.path.join(out, 'built-from.txt'), find(mod_dos, HELPERS[tag])
