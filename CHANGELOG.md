@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Entry lists for the mod's #507 and #528** (1 December)
+- The mod's #507 (DSCLOG2's attacks of opportunity: one shared pair test) and #528 (the sequel's Chitinward arm
+  piece counted as armour) changed DSCLOG2: lists for DSCLOG2 a862c382 (obsidian-edition branch
+  `claude/aoo-pair-helper`, d0489627). DSCLOG is unchanged (b53a9d20). The sequel converged clean in round 1.
+  On the program with the Loader's dice log: the sequel's thieves fought out (4 rounds, 4 kills) and a rest at the
+  Roost (the druid's cures, then the night); no "no function" in dsun.log.
+
 **Entry lists for Obsidian Edition 2.20.1** (1 December)
 - The mod's #492 (attacks of opportunity: a seventeenth striker no longer refused, both helpers) changed DSCLOG
   and DSCLOG2: lists for DSCLOG b53a9d20 and DSCLOG2 58231cb9 (obsidian-edition 0d5c964e with #500 on top,
