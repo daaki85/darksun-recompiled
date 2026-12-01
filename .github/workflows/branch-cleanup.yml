@@ -1,0 +1,41 @@
+# Deletes stale branches: a merged or closed pull request's branch, or one already in a base branch.
+# Cloud sessions can make branches but not delete them, and GitHub's own auto-delete only covers
+# merged pull requests. Never touches the default branch, release branches,
+# KEEP_BRANCHES, or a branch with an open pull request. The rules: .github/scripts/branch_cleanup.py.
+# A run by hand is a dry run (a list in the run's summary) unless "dry_run" is unticked.
+name: Branch cleanup
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "List only, delete nothing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: branch-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Delete stale branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+          KEEP_BRANCHES: ""
+        run: python3 .github/scripts/branch_cleanup.py
