@@ -4,6 +4,14 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Entry lists for the mod's #535** (1 December)
+- The mod's #535 (the party follows its leader through doors again: the formation marks skip objects such as
+  a door's leaves, both helpers) changed DSCLOG and DSCLOG2: lists for DSCLOG 56c42fad and DSCLOG2 8ed805d4
+  (obsidian-edition branch `claude/party-door-follow`). Both games converged clean in round 1. On the program with
+  the Loader's dice log: the slave pens' fire-room door walked through both ways (the members followed out; one
+  sometimes lingers going in, as in DOSBox: the game's own walk), and Shattered Lands' ambush fought out
+  (`fountain-user`, 11 passes); no "no function" in dsun.log.
+
 **Branch cleanup** (1 December)
 - A workflow deletes stale branches every day and after every push to `main`: a merged pull request's
   branch, a closed one's after two days, one already in `main` after three; never `main`, release
