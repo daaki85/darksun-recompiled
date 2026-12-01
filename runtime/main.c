@@ -173,7 +173,8 @@ static const char *find_dir(const char *rel)   /* rel, or rel beside the program
  * folders remembered in dsun.ini beside the program (one line per game,
  * `ds1=<folder>`); GOG's usual install folders; and, with a display, a folder
  * picker. A folder found by the last two is remembered in dsun.ini. */
-static const char *GOG_NAMES[] = { "Dark Sun Shattered Lands", "Dark Sun Wake of the Ravager" };
+/* (GOG Galaxy installs Shattered Lands as "Dark Sun": the mod's Loader looks there too, launch.GOG_SUBDIRS) */
+static const char *GOG_NAMES[][2] = { { "Dark Sun Shattered Lands", "Dark Sun" }, { "Dark Sun Wake of the Ravager", NULL } };
 #ifdef _WIN32
 static const char *GOG_ROOTS[] = { "GOG Games", "Program Files (x86)\\GOG Galaxy\\Games", "Program Files\\GOG Galaxy\\Games",
                                    "GOG Galaxy\\Games", "Games" };
@@ -248,7 +249,9 @@ static void remember(const char *tag, const char *dir)   /* dsun.ini: this game'
 static const char *gog_folder(const GameDesc *g)       /* the game in one of GOG's usual places */
 {
     static char buf[1300];
-    const char *name = !strcmp(g->tag, "ds2") ? GOG_NAMES[1] : GOG_NAMES[0];
+    for (int k = 0; k < 2; k++) {
+    const char *name = GOG_NAMES[!strcmp(g->tag, "ds2")][k];
+    if (!name) break;
     for (size_t r = 0; r < sizeof GOG_ROOTS / sizeof *GOG_ROOTS; r++) {
 #ifdef _WIN32
         for (char drive = 'C'; drive <= 'H'; drive++) {
@@ -261,6 +264,7 @@ static const char *gog_folder(const GameDesc *g)       /* the game in one of GOG
         snprintf(buf, sizeof buf, "%s/%s/%s", home, GOG_ROOTS[r], name);
         if (game_in(buf) == g) return buf;
 #endif
+    }
     }
     return NULL;
 }
@@ -586,7 +590,7 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         int lit = last ? atoi(last) : 0;
         if (lit < 0 || lit >= k) lit = 0;
         int id = picker_choose(e, k, lit);
-        if (id < 0) return NULL;                         /* (closed, or Escape: nothing started) */
+        if (id < 0) { fprintf(stderr, "[main] nothing chosen: the program ends\n"); return NULL; }   /* (closed, or Escape) */
         char num[16]; snprintf(num, sizeof num, "%d", id); remember("pick", num);
         if (id == 4) return transfer_setup(NULL, NULL, 0);
         int sequel = id & 1, mod = id < 2;

@@ -4,6 +4,14 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The picker closing as it opens** (1 December, issue #49)
+- The cause: on some Windows PCs SDL's wait for an event comes back at once with no event and no
+  error, and the picker took that for its window being closed, so the program ended with nothing
+  said (Daaki's PC with the 0.1.1 alpha, and the issue's reporter). It now waits with a timeout and
+  waits again; only the window's close or Escape end it. The picker writes to the log what ended it.
+- Shattered Lands is also found in GOG Galaxy's own folder for it, `GOG Galaxy\Games\Dark Sun`, as
+  the mod's Loader finds it.
+
 **Logs for a start that ends at once** (1 December, issue #49)
 - On Windows `dsun.log` is now always beside `dsun.exe` (it went to the folder the program was started
   from) and is written line by line: Windows' C library buffers whole blocks for a "line buffered" file,

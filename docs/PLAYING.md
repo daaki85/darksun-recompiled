@@ -188,7 +188,7 @@ build did.
 the program looks, for each game, in this order: `game/ds1` or `game/ds2`
 beside itself and beside the folder it was started from; the folder
 remembered in `dsun.ini` beside the program; GOG's usual install folders
-(on Windows `GOG Games`, `GOG Galaxy\Games` and `Games` on drives C to H; on
+(on Windows `GOG Games`, `GOG Galaxy\Games` and `Games` on drives C to H, with GOG Galaxy's `Dark Sun` for Shattered Lands too; on
 Linux `~/GOG Games`, `~/.wine/drive_c/GOG Games` and `~/Games`). With more
 than one thing to start it shows its picker (or takes the environment
 variable `DS_GAME=ds1` or `ds2`); a game not found is asked for with a folder picker (on Linux,
