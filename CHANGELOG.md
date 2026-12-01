@@ -12,6 +12,11 @@ What changed, newest first. The dates are the commits'.
   sometimes lingers going in, as in DOSBox: the game's own walk), and Shattered Lands' ambush fought out
   (`fountain-user`, 11 passes); no "no function" in dsun.log.
 
+**Branch cleanup** (1 December)
+- A workflow deletes stale branches every day and after every push to `main`: a merged pull request's
+  branch, a closed one's after two days, one already in `main` after three; never `main`, release
+  branches or a branch with an open pull request. Run by hand it is a dry run unless told otherwise.
+
 **Entry lists for the mod's #507 and #528** (1 December)
 - The mod's #507 (DSCLOG2's attacks of opportunity: one shared pair test) and #528 (the sequel's Chitinward arm
   piece counted as armour) changed DSCLOG2: lists for DSCLOG2 a862c382 (obsidian-edition branch
