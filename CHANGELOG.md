@@ -2,7 +2,7 @@
 
 What changed, newest first. The dates are the commits'.
 
-## Unreleased
+## 0.1.2 alpha (1 December 2026; for Obsidian Edition 2.20.2)
 
 **The picker closing as it opens** (1 December, issue #49)
 - The cause: on some Windows PCs SDL's wait for an event comes back at once with no event and no
