@@ -14,6 +14,12 @@ saying what the work is (`claude/vga-planar-writes`, `claude/sound-driver-relift
 the first reply. If the user names a branch, or the work continues an existing branch, use that
 one.
 
+**Stale branches.** The Branch cleanup workflow (`.github/workflows/branch-cleanup.yml`, daily and after
+every push to `main`) deletes a branch once its pull request is merged, two days after one is closed
+unmerged, or three days after its tip is already in `main`; never one with an open pull request. A
+branch with no pull request and commits of its own stays, so open a pull request for work worth
+keeping, and start a new branch rather than pushing to one whose pull request has merged.
+
 **Game files.** This repository holds no game data or code (README.md): never commit the game's
 files, anything made from them, or a link to a copy of them. They come from the user's private
 repository `daaki85/darksun-installation-files`.
