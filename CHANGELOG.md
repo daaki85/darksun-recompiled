@@ -4,6 +4,21 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Logs for a start that ends at once** (1 December, issue #49)
+- On Windows `dsun.log` is now always beside `dsun.exe` (it went to the folder the program was started
+  from) and is written line by line: Windows' C library buffers whole blocks for a "line buffered" file,
+  so a program that died at once left an empty log. The run before is kept as `dsun-previous.log`.
+- A crash Windows reports to no signal handler (another thread, a stack overflow) writes its exception
+  code and module to the log.
+- The picker's Obsidian Edition: the Loader's Python's own output goes to `loader.log` beside `dsun.exe`
+  (pythonw has no console, so it was lost), and the picker's log to `dsun-picker.log`. A Python that ends
+  with an error within six seconds (the py launcher with no 64-bit Python 3, a Python the Loader can't
+  run in) is followed by the next one; when none starts, a message says so and where to look. Before,
+  the picker closed and nothing came.
+- No window, or no renderer: said in a message box, and a computer with no accelerated renderer (a
+  virtual machine, a remote desktop) gets SDL's software one. The log names the renderer.
+- `log=full` in `dsun.ini` (or `DS_LOG=full`) keeps every log line (each place otherwise writes 300).
+
 **Entry lists for Obsidian Edition 2.20.1** (1 December)
 - The mod's #492 (attacks of opportunity: a seventeenth striker no longer refused, both helpers) changed DSCLOG
   and DSCLOG2: lists for DSCLOG b53a9d20 and DSCLOG2 58231cb9 (obsidian-edition 0d5c964e with #500 on top,

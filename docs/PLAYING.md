@@ -199,12 +199,17 @@ Each game needs what the builder made for it, `build/ds1` or `build/ds2`
 (its memory image and its compiled code), found the same way (beside the
 program or the current folder); the program builds it when it is missing.
 
-The program writes a log of what it does to its standard error. To keep
-it, start it from a command prompt and redirect:
+The program writes a log of what it does. On Windows it is `dsun.log`
+beside `dsun.exe`, written on every start (the start before is kept as
+`dsun-previous.log`). On Linux it is the standard error; to keep it,
+redirect it:
 
 ```
-dsun.exe --game "C:\GOG Games\Dark Sun Shattered Lands" 2> log.txt
+./dsun --game ~/"GOG Games/Dark Sun Shattered Lands" 2> log.txt
 ```
+
+`log=full` in `dsun.ini` (or the environment variable `DS_LOG=full`) keeps
+every line: otherwise each place in the program writes at most 300.
 
 ## Wake of the Ravager's CD
 
@@ -422,6 +427,12 @@ sequel needs its CD image as the plain sequel does (drive F:, from GOG's
 - **The CD's files are missing** (Wake of the Ravager): the game folder
   has no `cd` folder and no `game.gog` to make it from, or the folder could
   not be written. See [Wake of the Ravager's CD](#wake-of-the-ravagers-cd).
+- **The window opens and closes at once**: on Windows, send the logs
+  beside `dsun.exe`: `dsun.log`, and for the Obsidian Edition from the
+  picker also `dsun-picker.log` (the picker's part) and `loader.log` (what
+  the Loader's Python said), with `play.log` from the mod's
+  `obsidian-edition` folder. A Python that can't run the Loader is said in
+  a message box; the mod's `Start Obsidian Edition.bat` checks its Python.
 - **The game stops or the screen goes wrong**: on Windows the program's
   log is `dsun.log`, written beside `dsun.exe` on every start (on Linux,
   redirect its standard error to a file, see
