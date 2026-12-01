@@ -32,6 +32,12 @@ Every intermediate pre-inventory sample matched the plateau after trip 1. The ma
 
 Fragmentation was real *between* checkpoints. The free ring reached three pieces in each build. In SL as many as 68,752 spare bytes lay outside the largest piece across the ring and DOS. In the sequel that number reached 42,240. At every settled inventory checkpoint the ring was empty again. Recording only total free memory, only DOS resizes, or only a screenshot at the end would lose this distinction.
 
+## Region changes and encounters
+
+In one continuous plain SL process, the party ripped open the slave-pens grate, descended into the sewers (region 29h to 28h) and answered the Tari toll. A measured inventory loop there completed **184 round trips** with 85,728 bytes at every pre-close checkpoint. From inside the game, F2 loaded the fountain save back in the pens. Dismissing Pehtucl's speech started the fight. Two more measured loops on a party turn completed **252 and 120 round trips**, each at 87,776 bytes. In those three windows farmalloc and farfree counts balanced exactly (24,020, 39,149 and 19,800 calls of each kind). The new region and encounter changed the working set. The observed workload did not accumulate a new hole with each trip.
+
+Ravager's cabinet portal provides a different test. It moves the party from the east wing to Kalaobuta's meeting room and triggers dialogue and combat, all within region 32h. In the mod build, the first pre-close sample in the fight was 84,016 bytes. Subsequent combat samples settled at 90,160. A short replay of each itinerary checked both the region and the game's combat word at the inventory checkpoint. These measurements include loading, dialogue, area transitions, and an active player turn. Repeated inventory visits on one turn do not measure the cost of playing hundreds of combat rounds.
+
 ## What a selector trial would have to change
 
 The three Borland entry points in SL are resident offsets 1231h (malloc), 1127h (free) and 138Eh (realloc). Their sequel equivalents are 15A5h, 149Bh and 1702h. SL's 34FA4h guarded allocation and 34F3Ch free are **EXE file offsets**. Subtract the 5400h MZ header for resident offsets 2FBA4h and 2FB3Ch. The equivalents in the sequel are 345BAh and 34552h in its resident image. The wrappers read the heap header at pointer minus four and place or check 77h at the end of the paragraph-rounded block.
