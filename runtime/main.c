@@ -52,20 +52,30 @@ void host_tsr_done(void)                   /* INT 21h AH=31h: the helper stays, 
     host_exit(0);
 }
 
+/* The mod's helper's header signature ("DSCLOG..." at the image's start, past the PSP) is hidden from
+ * the moment the image is read, before bios_init leaves this program's name for the Loader to find,
+ * and shown again only when the helper stays resident. The memory image holds the helper and the
+ * patched game from the first moment, where DOS would load and start them in an instant; a Loader
+ * already waiting on this program (the first start, after the build) found the signature and attached
+ * before the helper had started, and its writes broke the helper's start: "DSCLOG loaded." came out
+ * garbled and the game ended with code 1 (issue #49, Daaki's PC). Hidden first in the game thread,
+ * it was still there for a Loader polling while the sound, window and renderer started (Codex's
+ * review of #51). */
+static uint8_t *g_tsr_sig, g_tsr_sig_kept;
+
+static void hide_tsr_sig(CPU *cpu)
+{
+    g_tsr_sig = cpu->mem + (((uint32_t)g_game->tsr_psp + 0x10) << 4);
+    if (!memcmp(g_tsr_sig, "DSCLOG", 6)) { g_tsr_sig_kept = g_tsr_sig[0]; g_tsr_sig[0] = 0; }
+}
+
 int game_main(void *arg)
 {
     (void)arg;
     CPU *cpu = g_cpu;
     if (g_game->tsr_cs) {
         /* the mod's helper first, as `lh dsclog.exe` would run it */
-        /* Its header's signature ("DSCLOG..." at the image's start, past the PSP) is hidden until it
-         * stays resident. The memory image holds the helper and the patched game from the first
-         * moment, where DOS would load and start them in an instant; a Loader already waiting on
-         * this program (the first start, after the build) found the signature and attached before
-         * the helper had started, and its writes broke the helper's start: "DSCLOG loaded." came
-         * out garbled and the game ended with code 1 (issue #49, Daaki's PC). */
-        uint8_t *sig = cpu->mem + (((uint32_t)g_game->tsr_psp + 0x10) << 4), sig_kept = 0;
-        if (!memcmp(sig, "DSCLOG", 6)) { sig_kept = sig[0]; sig[0] = 0; }
+        /* (its header's signature hidden since the image was read: hide_tsr_sig) */
         g_tsr_running = 1;
         dos_set_psp(g_game->tsr_psp);
         if (setjmp(g_tsr_jmp) == 0) {
@@ -77,9 +87,9 @@ int game_main(void *arg)
             if (!recomp_dispatch(cpu, g_game->tsr_cs, g_game->tsr_ip))
                 fatal("no function at the helper's entry point");
             fprintf(stderr, "[main] the helper returned without staying resident\n");
-        }
+        } else if (g_tsr_sig_kept)
+            g_tsr_sig[0] = g_tsr_sig_kept;         /* (resident: the Loader may find it now) */
         g_tsr_running = 0;
-        if (sig_kept) sig[0] = sig_kept;           /* (resident: the Loader may find it now) */
         dispatch_reset_depth();
         /* DS_RULES=<hex>: the mod's rule switches (its Loader's game.RULE_*, all 32 bits), written
          * into the helper's header as the Loader does when it attaches (+170 the low word, +270 the
@@ -895,6 +905,7 @@ int main(int argc, char **argv)
     }
     fclose(f);
     if (n != MEM_SIZE) { fprintf(stderr, "%s is short\n", path); return 1; }
+    if (g_game->tsr_cs) hide_tsr_sig(g_cpu);    /* (before bios_init's name for the Loader) */
     bios_init(g_cpu);
     dos_init(g_cpu);
     vga_init();
