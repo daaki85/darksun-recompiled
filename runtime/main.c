@@ -452,6 +452,24 @@ static const char *find_mod_root(void)      /* the mod's folder with its Loader 
     }
 }
 
+#ifdef _WIN32
+/* find-python.bat's :try, without cmd.exe: does this Python run, and is it 3.8 or later, 64-bit, with
+ * tkinter (the Loader's window)? Run with no window; an answer within 20 seconds, or it is passed over. */
+static int loader_python_ok(const char *py, const char *root)
+{
+    char cmd[MAX_PATH * 2];
+    snprintf(cmd, sizeof cmd, "%s -c \"import sys, struct, tkinter; "
+             "sys.exit(sys.version_info < (3, 8) or struct.calcsize('P') != 8)\"", py);
+    STARTUPINFOA si = { sizeof si }; PROCESS_INFORMATION pi;
+    if (!CreateProcessA(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, root, &si, &pi)) return 0;
+    DWORD code = 1;
+    if (WaitForSingleObject(pi.hProcess, 20000) != WAIT_OBJECT_0 || !GetExitCodeProcess(pi.hProcess, &code))
+        code = 1;
+    CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    return code == 0;
+}
+#endif
+
 static int loader_start(const char *root_rel, int sequel, const char *game_rel)
 {
     if (!root_rel || !game_rel) return 0;
@@ -467,7 +485,9 @@ static int loader_start(const char *root_rel, int sequel, const char *game_rel)
 #endif
 #ifdef _WIN32
     /* The Loader's Python started straight, with no console: as the mod's own find-python.bat looks for
-     * it (the Python launcher's 64-bit 3, pythonw on PATH, then python.org's per-user install). No
+     * it (the Python launcher's 64-bit 3, pythonw on PATH, then python.org's per-user install), and
+     * each one first passes find-python.bat's own check (3.8 or later, 64-bit, with tkinter), so an old,
+     * 32-bit or tkinter-less Python on PATH is passed over rather than started to fail unseen. No
      * batch file and no cmd.exe: a program that writes a .bat to the temp folder and runs it is what
      * a virus scanner takes for a dropper (Windows Defender flagged the 0.1 alpha's zip, 2026-11-30). */
     char self[MAX_PATH];
@@ -478,7 +498,7 @@ static int loader_start(const char *root_rel, int sequel, const char *game_rel)
     const char *pys[] = { "pyw.exe -3-64", "pythonw.exe", userpy };
     int started = 0;
     for (size_t i = 0; i < sizeof pys / sizeof *pys && !started; i++) {
-        if (!pys[i][0]) continue;
+        if (!pys[i][0] || !loader_python_ok(pys[i], root)) continue;
         char cmd[MAX_PATH * 4];
         snprintf(cmd, sizeof cmd, "%s -m dsloader play %s \"%s\" --recompiled \"%s\"",
                  pys[i], sequel ? "--ravager" : "--game-dir", game, self);

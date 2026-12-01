@@ -14,6 +14,9 @@ What changed, newest first. The dates are the commits'.
   64-bit 3, `pythonw` on PATH, or python.org's per-user install, as the mod's `find-python.bat`
   looks), with no console. That is the pattern a virus scanner reads as a dropper. The builder's
   check for a developer's Python launcher looks `py.exe` up instead of running it through `cmd.exe`.
+- Each of those Pythons first passes `find-python.bat`'s own check (3.8 or later, 64-bit, with
+  tkinter), run with no window, so an old, 32-bit or tkinter-less Python on PATH is passed over
+  instead of started to fail with nothing on screen.
 
 ## 0.1 alpha (30 November 2026; for Obsidian Edition 2.20.0)
 
