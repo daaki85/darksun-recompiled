@@ -58,6 +58,14 @@ int game_main(void *arg)
     CPU *cpu = g_cpu;
     if (g_game->tsr_cs) {
         /* the mod's helper first, as `lh dsclog.exe` would run it */
+        /* Its header's signature ("DSCLOG..." at the image's start, past the PSP) is hidden until it
+         * stays resident. The memory image holds the helper and the patched game from the first
+         * moment, where DOS would load and start them in an instant; a Loader already waiting on
+         * this program (the first start, after the build) found the signature and attached before
+         * the helper had started, and its writes broke the helper's start: "DSCLOG loaded." came
+         * out garbled and the game ended with code 1 (issue #49, Daaki's PC). */
+        uint8_t *sig = cpu->mem + (((uint32_t)g_game->tsr_psp + 0x10) << 4), sig_kept = 0;
+        if (!memcmp(sig, "DSCLOG", 6)) { sig_kept = sig[0]; sig[0] = 0; }
         g_tsr_running = 1;
         dos_set_psp(g_game->tsr_psp);
         if (setjmp(g_tsr_jmp) == 0) {
@@ -71,6 +79,7 @@ int game_main(void *arg)
             fprintf(stderr, "[main] the helper returned without staying resident\n");
         }
         g_tsr_running = 0;
+        if (sig_kept) sig[0] = sig_kept;           /* (resident: the Loader may find it now) */
         dispatch_reset_depth();
         /* DS_RULES=<hex>: the mod's rule switches (its Loader's game.RULE_*, all 32 bits), written
          * into the helper's header as the Loader does when it attaches (+170 the low word, +270 the

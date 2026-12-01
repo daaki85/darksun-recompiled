@@ -9,6 +9,11 @@ What changed, newest first. The dates are the commits'.
   error, and the picker took that for its window being closed, so the program ended with nothing
   said (Daaki's PC with the 0.1.1 alpha, and the issue's reporter). It now waits with a timeout and
   waits again; only the window's close or Escape end it. The picker writes to the log what ended it.
+- The mod's first start (the build, then the game) ended at once with code 1 when started through
+  its Loader: the Loader, already waiting through the build, found the helper's header in the memory
+  image and attached before the helper had started, and the helper's start broke ("DSCLOG loaded."
+  garbled). The header's signature is now hidden until the helper stays resident, as under DOS
+  (both helpers, DSCLOG and DSCLOG2). A second start had always worked.
 - Shattered Lands is also found in GOG Galaxy's own folder for it, `GOG Galaxy\Games\Dark Sun`, as
   the mod's Loader finds it.
 
