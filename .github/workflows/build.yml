@@ -171,7 +171,8 @@ jobs:
           cd rel/darksun-recompiled
           G=$(cygpath -w "$GITHUB_WORKSPACE/game/ds1")
           echo "### Windows ($(nproc) cores)" >> "$GITHUB_STEP_SUMMARY"
-          sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's gcc -O1" || { cat build/ds1/build.log; exit 1; }
+          DS_BUILD_TIMINGS=1 sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's gcc -O1" || { cat build/ds1/build.log; exit 1; }
+          cat build/ds1/timings.json
           DS_BUILD_ARGS="--cc $(cygpath -w "$PWD/builder/tcc/tcc.exe")" sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's TinyCC"
           rm -rf build
       # The rest of a player's first starts from the same zip: Wake of the Ravager, and both games with
@@ -188,7 +189,10 @@ jobs:
           sys.exit(launch.prepare_patched_game(sys.argv[2]) or ravager.prepare(sys.argv[3], sys.argv[1] + '\\\\dos', launch.load_settings(), sys.argv[2]) and 1 or 0)
           " "$M" "$G1" "$G2"
           cd rel/darksun-recompiled
+          export DS_BUILD_TIMINGS=1
+          builder/python/python.exe builder/tools/build_game.py ct --game "$G2" --out build/ct --no-pause
           sh "$GITHUB_WORKSPACE/tools/release_smoke.sh" ./dsun.exe "$G1" "$G2" "$M"
+          for tag in ds2 ds1o ds2o; do cat "build/$tag/timings.json"; done
       - name: Nothing made from the game left behind
         if: always()
         run: rm -rf game install mod rel/darksun-recompiled/build

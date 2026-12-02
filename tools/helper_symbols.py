@@ -25,6 +25,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 
 NEEDED = ('kit_is_b', 'cr_is', 'cr_is_back', 'cb_is', 'seg_space')   # (DSCLOG's)
 NEEDED_RAVAGER = ('kit_is_b', 'cr_is', 'cr_is_back')                  # (DSCLOG2's)
@@ -36,9 +37,13 @@ def assemble(asm_path):
     with tempfile.TemporaryDirectory() as d:
         mp, out = os.path.join(d, 'a.map'), os.path.join(d, 'a.bin')
         try:
+            start = time.perf_counter()
             r = subprocess.run(['nasm', '--before', f'[map all {mp}]', '-f', 'bin', '-o', out,
                                 os.path.basename(asm_path)],
                                cwd=os.path.dirname(os.path.abspath(asm_path)), capture_output=True, text=True)
+            if os.environ.get('DS_NASM_TIMES'):
+                with open(os.environ['DS_NASM_TIMES'], 'a') as times:
+                    print(time.perf_counter() - start, file=times)
         except FileNotFoundError:
             return None, None
         if r.returncode != 0 or not os.path.exists(mp):
