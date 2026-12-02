@@ -59,6 +59,8 @@ class BuildError(Exception):
 
 
 LOG = None
+# Optional developer profile. Child Python tools append NASM time to a side file.
+PROFILE = None
 
 
 def say(text):
@@ -90,7 +92,11 @@ def run(args, step=None):
     nasm_dir = os.path.join(ROOT, 'nasm')
     if os.path.isdir(nasm_dir):
         env['PATH'] = nasm_dir + os.pathsep + env.get('PATH', '')
+    start = time.perf_counter()
     p = subprocess.run(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    if PROFILE is not None:
+        stages = PROFILE['tools']
+        stages[args[0]] = stages.get(args[0], 0) + time.perf_counter() - start
     out = p.stdout.strip()
     if LOG and out:
         LOG.write(out + '\n'); LOG.flush()
@@ -340,7 +346,7 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
     jobs = max(1, min(os.cpu_count() or 1, 16))
     pending, running, objs, done = list(srcs), [], [], 0
     say(f'      GCC, {jobs} at a time: {len(srcs)} files')
-    t0 = time.time()
+    t0 = time.perf_counter()
     while pending or running:
         while pending and len(running) < jobs:
             src = pending.pop(0)
@@ -349,11 +355,13 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
             log = open(o + '.log', 'w')
             running.append((subprocess.Popen(cmd + ['-c'] + opt + flags + ['-o', o, src], cwd=out, stdout=log,
                                              stderr=subprocess.STDOUT, creationflags=NO_WINDOW,
-                                             env=compiler_env(cmd)), log, o))
+                                             env=compiler_env(cmd)), log, o, time.perf_counter()))
         time.sleep(0.2)
         for r in list(running):
             if r[0].poll() is None:
                 continue
+            if PROFILE is not None:
+                PROFILE['files'][os.path.basename(r[2])[:-2] + '.c'] = time.perf_counter() - r[3]
             running.remove(r); r[1].close()
             text = open(r[2] + '.log', errors='replace').read()
             if LOG and text.strip():
@@ -364,8 +372,11 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
                 raise BuildError('the compiler stopped:\n' + '\n'.join(text.splitlines()[-15:]))
             done += 1
             if done % 8 == 0 or done == len(srcs):
-                say(f'      {done} of {len(srcs)} compiled ({int(time.time() - t0)} s)')
+                say(f'      {done} of {len(srcs)} compiled ({int(time.perf_counter() - t0)} s)')
+    link = time.perf_counter()
     run_compiler(out, cmd + ['-shared', '-o', tmp] + objs)
+    if PROFILE is not None:
+        PROFILE.update(jobs=jobs, compile=link-t0, link=time.perf_counter()-link)
     shutil.rmtree(obj, ignore_errors=True)
 
 
@@ -485,10 +496,16 @@ def main(argv=None):
     ap.add_argument('--cc', help='the C compiler (default: the release\'s TinyCC, $CC, tcc or cc)')
     ap.add_argument('--no-pause', action='store_true', help='on a failure, do not wait for Enter')
     a = ap.parse_args(argv)
-    global LOG
+    global LOG, PROFILE
     os.makedirs(a.out, exist_ok=True)
     LOG = open(os.path.join(a.out, 'build.log'), 'w')
-    t0 = time.time()
+    profile = os.environ.get('DS_BUILD_TIMINGS')
+    if profile:
+        PROFILE = dict(tag=a.tag, tools={}, files={})
+        nasm_times = os.path.abspath(os.path.join(a.out, 'nasm-times.txt'))
+        open(nasm_times, 'w').close()
+        os.environ['DS_NASM_TIMES'] = nasm_times
+    t0 = time.perf_counter()
     say(f'Dark Sun Recompiled: building {a.tag} from {a.game}' + (f' and {a.mod_dos}' if a.mod_dos else ''))
     say('Everything is made here, from your own copy of the game, and stays in ' + os.path.abspath(a.out))
     try:
@@ -498,7 +515,15 @@ def main(argv=None):
         if os.name == 'nt' and not a.no_pause and sys.stdin and sys.stdin.isatty():
             input('Press Enter to close this window.')
         return 1
-    say(f'Built in {time.time() - t0:.0f} seconds.')
+    total = time.perf_counter() - t0
+    if profile and 'compile' in PROFILE:
+        with open(nasm_times) as f:
+            PROFILE.update(total=total, nasm=sum(float(line) for line in f))
+        os.remove(nasm_times)
+        with open(os.path.join(a.out, 'timings.json'), 'w') as f:
+            json.dump(PROFILE, f, indent=2)
+        print('GCC profile ' + json.dumps(PROFILE), flush=True)
+    say(f'Built in {total:.0f} seconds.')
     return 0
 
 
