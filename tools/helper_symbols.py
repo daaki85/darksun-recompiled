@@ -185,7 +185,13 @@ def code_labels(asm_path, exe_path=None):
                 pending = m.group(1)
                 continue
             if pending:
-                word = body.split()[0].lower()
+                words = body.lower().split()
+                word = words[0]
+                # NASM also accepts named data without a colon: tail_sig db, lbl_slots times,
+                # and RESIDENT_PARAS equ all follow standalone labels in the helpers.
+                if len(words) > 1 and words[1] in DATA_WORDS:
+                    pending = None
+                    continue
                 if not word.startswith(DATA_WORDS) and not word.endswith(':') and not word.startswith('.'):
                     names.append(pending)
                 pending = None
