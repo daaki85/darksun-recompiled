@@ -67,7 +67,7 @@ static FILE *profile_log(void)
             out = fopen(path, "w");
             if (!out) { perror(path); exit(EXIT_FAILURE); }
             setvbuf(out, NULL, _IOLBF, 0);
-            fputs("us,op,size,old,old_block_bytes,result,map,region,combat,valid,heap_free,heap_largest,pieces,dos_free,dos_largest,callers\n", out);
+            fputs("us,op,size,old,old_block_bytes,result,map,region,combat,valid,heap_free,heap_largest,pieces,dos_free,dos_largest,dos_pieces,callers\n", out);
         }
     }
     return out;
@@ -78,10 +78,10 @@ static void record_call(FILE *out, CPU *cpu, const char *event, uint32_t size,
 {
     Space heap = {0}, dos = {0};
     int valid = sample_space(cpu, &heap, &dos);
-    fprintf(out, "%" PRIu64 ",%s,%" PRIu32 ",%08" PRIX32 ",%u,%08" PRIX32 ",%u,%u,%u,%d,%u,%u,%u,%u,%u,",
+    fprintf(out, "%" PRIu64 ",%s,%" PRIu32 ",%08" PRIX32 ",%u,%08" PRIX32 ",%u,%u,%u,%d,%u,%u,%u,%u,%u,%u,",
             host_us(), event, size, old, old_bytes, result, cpu->mem[MAP_FLAG], word_at(cpu, REGION),
             word_at(cpu, FIGHT_STATE), valid, heap.total, heap.largest,
-            heap.pieces, dos.total, dos.largest);
+            heap.pieces, dos.total, dos.largest, dos.pieces);
     /* Normal guest calls push FFFF as their return IP. Use the lifted functions on
      * the host stack to identify the callers, including the client of a guard wrapper. */
     void *frames[20];

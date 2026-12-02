@@ -4,6 +4,8 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+- The production runtime now reads scripted inputs one action at a time, lifting the 256-action limit on long headless routes.
+
 - Added an opt-in Linux developer trace for the far heap and a headless soak that counts completed map reopenings. [Findings and commands](docs/HEAP-PROFILE.md)
 
 **The game loaded low: 34 KB more free memory in Shattered Lands, 37 KB in the sequel** (1 December)
