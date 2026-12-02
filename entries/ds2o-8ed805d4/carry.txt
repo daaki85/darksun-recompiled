@@ -754,7 +754,6 @@ misses @ammo_turn+0.0000
 misses @ammo_okay+0.0000
 misses @save_sum+0.0000
 misses @save_nat+0.0000
-misses @tail_sig+0.0000
 misses @res_copy+0.0000
 misses @far_near_t+0.0000
 misses @seg_call+0.0000
