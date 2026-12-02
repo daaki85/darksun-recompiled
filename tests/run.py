@@ -147,6 +147,17 @@ def run_case(path, update):
                 d = differs(shot, ref, 24)
                 if d > chk.get('tolerance', 0.02):
                     problems.append(f'{at} s: {d:.1%} of the screen differs from {os.path.basename(ref)}')
+    if window := case.get('colour_window'):
+        start, end = window['start'], window['end']
+        counts = []
+        for second in range(start, end + 1):
+            frame = os.path.join(shots, f'shot_{second:03d}.bmp')
+            if os.path.isfile(frame):
+                counts.append(colours(frame))
+            else:
+                problems.append(f'no screenshot at {second} s')
+        if counts and max(counts) < window['min_colours']:
+            problems.append(f'{start}–{end} s: peak of {max(counts)} colours, wanted {window["min_colours"]}')
     for pattern in case.get('writes', []):
         if not glob.glob(os.path.join(game_dir, pattern)):
             problems.append(f'the game did not write {pattern}')
