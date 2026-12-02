@@ -281,7 +281,7 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force)
     char msg[1600];
     if (text) snprintf(msg, sizeof msg, "The translation's %s beside %s has changed since %s was made. Dark Sun Recompiled will make it again with it now: a few minutes, once. A window shows how far it has got.",
                        STRINGS_FILE, g->exe, g->title);
-    else if (more) snprintf(msg, sizeof msg, "Last time %s reached routines its build had missed. Dark Sun Recompiled will make it again with them now: under a minute, once.", g->title);
+    else if (more) snprintf(msg, sizeof msg, "Last time %s reached routines its build had missed. Dark Sun Recompiled will build it again with those routines. A window shows its progress.", g->title);
     else snprintf(msg, sizeof msg, stale ? "%s was made from another release of the Obsidian Edition. Dark Sun Recompiled will make it again from the mod's files now: a few minutes, once. A window shows how far it has got."
                                     : "Dark Sun Recompiled makes %s from your own copy of the game the first time it starts it: a few minutes, once. A window shows how far it has got. Nothing is sent anywhere.", g->title);
     if (!ask(headless, msg)) return NULL;

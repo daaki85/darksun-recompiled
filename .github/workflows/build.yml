@@ -77,7 +77,7 @@ jobs:
           [ -f build/cmake/dsun ] || exit 0
           echo "### Linux" >> "$GITHUB_STEP_SUMMARY"
           sh tools/bench_title.sh build/cmake/dsun game/ds1 "linux, game linked in (developer build)"
-          sh tools/bench_title.sh build/cmake-modules/dsun game/ds1 "linux, module built with gcc -O1"
+          sh tools/bench_title.sh build/cmake-modules/dsun game/ds1 "linux, module built with GCC"
           DS_BUILD_ARGS="--cc tcc" sh tools/bench_title.sh build/cmake-modules/dsun game/ds1 "linux, module built with TinyCC"
       - name: Keep the logs of failed cases
         if: failure()
@@ -200,7 +200,7 @@ jobs:
           cd rel/darksun-recompiled
           G=$(cygpath -w "$GITHUB_WORKSPACE/game/ds1")
           echo "### Windows ($(nproc) cores)" >> "$GITHUB_STEP_SUMMARY"
-          DS_BUILD_TIMINGS=1 sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's gcc -O1" || { cat build/ds1/build.log; exit 1; }
+          DS_BUILD_TIMINGS=1 sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's GCC" || { cat build/ds1/build.log; exit 1; }
           cat build/ds1/timings.json
           DS_BUILD_ARGS="--cc $(cygpath -w "$PWD/builder/tcc/tcc.exe")" sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's TinyCC"
           rm -rf build

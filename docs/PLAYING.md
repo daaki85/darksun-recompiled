@@ -170,11 +170,18 @@ first time you start that game:
 2. A window shows the builder's steps: it reads the game's `DSUN.EXE`,
    finds its routines, translates them to C, translates the sound drivers,
    and compiles the result with the C compiler the zip carries (GCC).
-   Each game takes a few minutes, depending on the computer. (When
-   GCC can't, the small TinyCC compiler the zip also carries builds it in
-   seconds instead; the game's code then runs at about a third of the speed,
-   which is still more than DOSBox gives it at the mod's setting.)
+   If GCC fails, the builder tries TinyCC. It builds in seconds, and the resulting game
+   runs at about a third of GCC's speed. On a slow PC it can be slower than DOSBox.
 3. The game starts. Next time it starts at once.
+
+These are the times from starting the builder to finishing the module on GitHub's
+Windows machines. Your computer and the version of the mod affect the time.
+
+| Build | First build with GCC |
+| --- | ---: |
+| Either game, plain | 147–205 s |
+| Either game with the Obsidian Edition | 214–338 s |
+| Character transfer | 44–59 s |
 
 What it makes goes into `build\<game>` beside `dsun.exe` (`ds1`, `ds2`, `ct`
 for the party transfer, and `ds1o` and `ds2o` for the Obsidian Edition):
@@ -390,9 +397,8 @@ picker with `DS_NO_LOADER=1`.
 Three things to know. Each release of this program knows the mod's
 releases up to its own: with a newer mod it still builds the mod's game,
 says so, and the game may stop where it reaches a routine that build did
-not find: the next start then builds the game again with that routine in it
-(it asks first; under a minute). The mod's game in this program is built with the
-mod's patches as its settings have them by default; the content choices in
+not find. On the next start it asks to build the game again with that
+routine in it. The mod's game in this program is built with the mod's patches as its settings have them by default; the content choices in
 the Loader's settings (Kalzith, the items) are in the data files and are
 honoured, but a patch switched off in the settings stays on here. A Loader
 older than the mod's 2.12.4 starts DOSBox only; with it, `dsun.exe` on its

@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Faster first-start builds** (2 December, #63)
+- GCC starts large files first and spends less time compiling unused sound drivers and the
+  Ravager mod helper's tail. See the [Windows build times](docs/releases/unreleased.md).
+
 **Translations: the program's text from a file, any length, and 8-bit script text** (2 December)
 - `DSUN_STRINGS.TXT` beside a game's `DSUN.EXE` replaces the program's own strings (English, a tab,
   the translation, as raw 8-bit bytes). A longer translation moves to room made after the game's
