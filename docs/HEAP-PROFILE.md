@@ -1,5 +1,9 @@
 # The far heap during play
 
+SL addresses 34FA4h, 34F3Ch, 265FDh, 262C3h and 26224h in the mod notes are EXE file offsets. Subtract the 5400h MZ header for loaded-image offsets.
+
+The [Phase 0 addendum](HEAP-AREAS.md) covers the full save set, the DOSBox comparison, the picture-size limits and the options for review.
+
 ## What the inventory loop shows
 
 At the slave pens, closing the inventory and reopening the map did not consume any lasting conventional memory in either Shattered Lands build. The same held in Wake of the Ravager after the opening ambush. Its Obsidian Edition build **gained 1,024 bytes** on the first round trip. These paths did not reproduce the out-of-memory report from a 97-minute DOSBox session.
@@ -46,13 +50,7 @@ The SL picture allocator at file offset 265FDh calls load:0586h. Compaction at 2
 
 The Loader also follows live picture pointers, including during outfit changes. The driver's DMA buffers, VGA window and XMS picture store have separate consumers. No change to the renderer or the widescreen work is needed for these measurements.
 
-| Option for Daaki | Likely effect | Estimated work and risk |
-| --- | --- | --- |
-| Capture the failing campaign with these probes, then repair a retained allocation if found | Can identify the owner and lifetime. A game-side repair could also benefit DOSBox | A reproducible route or a trace from a failing session is needed. Allow 1–2 days of investigation once available. Lowest compatibility risk |
-| Prototype host backing for this specific pool | Up to roughly 60 KB of conventional headroom in the measured SL scene and 38 KB in the sequel, before selector reservation and metadata | Several days for a prototype, then cross-game and Loader validation. High risk in pointer normalization, overlapping copies, guest file/XMS transfers and Loader reads |
-| Generalize host backing by size | Higher theoretical capacity. A size does not identify DMA, normalized pointer use or Loader visibility | At least another week of caller audits and testing after the narrow prototype. Highest compatibility risk |
-
-**Recommendation for the decision:** pursue the failing campaign trace and authorize a narrowly scoped picture-pool prototype if the objective is more headroom independent of that failure. Use the pool owner and lifetime to select it. First prove normalized arithmetic, guard/header access, compaction and Loader reads on both games. Then measure the recovered headroom and title-screen speed before selecting any other caller. A size-only allocator replacement has no supporting evidence from this workload.
+The [pointer audit and decision table](HEAP-AREAS.md#decision-for-daaki) supersede the initial selector proposal.
 
 ## Reproducing the measurements
 
@@ -76,4 +74,4 @@ On a busy machine increase `--delay`, or allow additional attempts with `--extra
 
 For a specific encounter, set `DS_HEAP_LOG` to a new local CSV path before starting a profiled executable with the usual game, build and mod arguments. Normal play needs no profiler. Catch the interval around a failure, including the in-game action, the failing allocation's size and the caller chain. Keep generated files and game data local.
 
-Time is host microseconds. Pointers in the CSV are hexadecimal segment:offset packed into 32 bits. The size is the request size in bytes, and `old_block_bytes` is the freed or resized block's size including its Borland header. `callers` contains lifted guest function entries, nearest first. Sample the Borland ring using the first/last/rover words at load:0FE7h or load:135Bh and the actual PSP MCB chain. `largest` in the curve is the greater of the largest ring piece and largest free conventional DOS block, the same gross measure the Loader reports. The allocator may need its header, alignment and DOS growth rounding. The trace records free and realloc nested inside another allocator call as separate operations if executed. The `before_close` event captures the current view before teardown. An `open` or `close` event requires the game's map flag to change across the original routine.
+Time is host microseconds. Pointers in the CSV are hexadecimal segment:offset packed into 32 bits. The size is the request size in bytes, and `old_block_bytes` is the freed or resized block's size including its Borland header. `callers` contains lifted guest function entries, nearest first. Sample the Borland ring using the first/last/rover words at load:0FE7h or load:135Bh and the actual PSP MCB chain. `largest` in the curve is the greater of the largest ring piece and largest free conventional DOS block, the same gross measure the Loader reports. The allocator may need its header, alignment and DOS growth rounding. In the raw trace, `pieces` counts free Borland blocks and `dos_pieces` counts free conventional DOS MCBs. Add the two for the total piece count. The trace records free and realloc nested inside another allocator call as separate operations if executed. The `before_close` event captures the current view before teardown. An `open` or `close` event requires the game's map flag to change across the original routine.
