@@ -287,8 +287,9 @@ def apply(build, path, log=None):
     mem, dg = g.mem, g.dg
     report = [f'{os.path.basename(path)}: {len(entries)} strings; DGROUP {g.dseg:04X}, its data to {g.bss:04X}h, '
               f'BSS to {g.end:04X}h']
-    moves = []                                        # (offset, new text, refs)
-    kept = 0
+    # Every line is looked up in the game as it was, before any is written: a translation that
+    # is another line's English (QUIT -> NO, then NO -> X) must not be found and replaced again.
+    writes, moves, done = [], [], {}                  # (offset, length, text); (offset, text, refs)
     for n, key, new in entries:
         what = f'line {n}' + (f' (@{key:04X})' if isinstance(key, int) else f' ({key.decode("latin-1")[:40]})')
         offs = g.find(key)
@@ -296,11 +297,14 @@ def apply(build, path, log=None):
             report.append(f'{what}: not in the game (the text must be a whole string, exactly)')
             continue
         for off in offs:
+            if off in done:
+                report.append(f'{what} at {off:04X}: already translated by line {done[off]}, left as that')
+                continue
+            done[off] = n
             old = len(bytes(mem[dg + off:dg + g.bss]).split(b'\0')[0])
             if len(new) <= old:
-                mem[dg + off:dg + off + old + 1] = new + b'\0' * (old + 1 - len(new))
+                writes.append((off, old, new))
                 report.append(f'{what} at {off:04X}: in place')
-                kept += 1
                 continue
             found, doubts = g.refs(off, starts)
             if not found:
@@ -311,10 +315,13 @@ def apply(build, path, log=None):
             report.append(f'{what} at {off:04X}: {len(new)} bytes for {old}, moved; '
                           + ', '.join(f'{k} {lin:05X}' for k, lin in found)
                           + (f' ({"; ".join(doubts)})' if doubts else ''))
+    kept = len(writes)
     need = sum(len(new) + 1 for _, new, _ in moves)
     need = (need + 15) & ~15
     if need > g.room():
         raise StringsError(f'the longer strings need {need} bytes, and DGROUP has room for {g.room()}')
+    for off, old, new in writes:
+        mem[dg + off:dg + off + old + 1] = new + b'\0' * (old + 1 - len(new))
     at = g.end
     for off, new, found in moves:
         mem[dg + at:dg + at + len(new) + 1] = new + b'\0'

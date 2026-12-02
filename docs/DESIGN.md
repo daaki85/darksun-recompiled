@@ -418,7 +418,9 @@ per-function constant.)
   spell names). Shattered Lands has 19,252 bytes of room; of its ~720 strings, 58 have nothing
   found pointing at them (mostly the start-up's and the library's error messages). The builder
   stamps the file's size and CRC in `built-from.txt` (`strings=`), and `runtime/build.c` builds
-  the game again when it changes.
+  the game again when it changes. Every line is looked up in the game as it was before any is
+  written, so a translation that is another line's English is not translated again
+  (`tests/unit/test_game_strings.py`, on a built game: `python3 -m unittest discover tests/unit`).
 - **8-bit text** (`build_image.py`, both games): the scripts' kind-2 string reader's `shl dl, 2`
   becomes NOPs (`GPL_KIND2`), so kind 2 is a byte a character. The font's routines in the graphics
   library and the game's text windows took the character through `cbw`, which made every code

@@ -34,7 +34,8 @@ EXIT GAME?	ВЫЙТИ ИЗ ИГРЫ?
 ```
 
 - The English on the left, then a **tab**, then the translation. Every string of the game that is
-  exactly the left side (a whole string, not part of one) is replaced. When the same English
+  exactly the left side (a whole string, not part of one) is replaced, as the game has it: a
+  translation that happens to be another line's English is not translated again. When the same English
   stands for two things that need different words, `@` and the string's offset (hexadecimal, in
   the game's data segment: `strings.log` gives them) name one of them.
 - The file is **raw bytes**, not Unicode: each byte is the font's code for the letter drawn. Save
