@@ -197,13 +197,17 @@ first time you start that game:
 3. The game starts. Next time it starts at once.
 
 These are the times from starting the builder to finishing the module on GitHub's
-Windows machines. Your computer and the version of the mod affect the time.
+Windows machines with the bundled GCC and Obsidian Edition 2.20.3. The builder skips
+the helper data buffers it used to compile as routines. Your computer and the version
+of the mod affect the time.
 
 | Build | First build with GCC |
 | --- | ---: |
-| Either game, plain | 147–205 s |
-| Either game with the Obsidian Edition | 214–338 s |
-| Character transfer | 44–59 s |
+| Shattered Lands | 111–202 s |
+| Wake of the Ravager | 120–222 s |
+| Shattered Lands with Obsidian Edition | 207–334 s |
+| Wake of the Ravager with Obsidian Edition | 158–275 s |
+| Character transfer | 37–59 s |
 
 What it makes goes into `build\<game>` beside `dsun.exe` (`ds1`, `ds2`, `ct`
 for the party transfer, and `ds1o` and `ds2o` for the Obsidian Edition):
@@ -425,8 +429,8 @@ In both games, the release uses the patches the Loader selected. Changing
 next start, the program checks both saved builds for that game. If either
 matches, it starts immediately. Otherwise choose **Build it** to make the new
 selection. After building Steady pace both ways you can switch between them
-without another build while the other inputs stay the same. Measured full
-builds took about 6–21 minutes with GCC and about 30 seconds with TinyCC.
+without another build while the other inputs stay the same. The Windows GCC times for each game appear in [The first start](#the-first-start-building-the-game).
+Earlier full mod builds took about 30 seconds with TinyCC.
 Choices stored entirely in the data files take effect as soon as the Loader
 prepares them. If an older release built the game while you were changing
 settings and the switch still seems stuck, rebuild that
