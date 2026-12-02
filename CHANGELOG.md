@@ -2,7 +2,7 @@
 
 What changed, newest first. The dates are the commits'.
 
-## 0.1.2 alpha (1 December 2026; for Obsidian Edition 2.20.2)
+## 0.1.2 alpha (2 December 2026; for Obsidian Edition 2.20.2)
 
 **The game loaded low: 34 KB more free memory in Shattered Lands, 37 KB in the sequel** (1 December)
 - The game's PSP is at 0090h (load segment 00A0h), as DOS places a program (DOSBox: 0192h), not 0800h, and the
