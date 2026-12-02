@@ -740,7 +740,6 @@ misses @ammo_turn+0.0000
 misses @ammo_okay+0.0000
 misses @save_sum+0.0000
 misses @save_nat+0.0000
-misses @tail_sig+0.0000
 misses @site_table+0.0000
 misses @thief_table+0.0000
 misses @pl_feet_far+0.0000
