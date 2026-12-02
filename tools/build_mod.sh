@@ -92,6 +92,7 @@ open(f'build/{b}/misses.txt', 'a').write(''.join(x + '\n' for x in new if x not 
 print(f'{len(offs)} of the helper\'s routines seeded')
 PY
 python3 tools/find_funcs.py build/$B | sed -n 1p
+sh tools/game_strings.sh build/$B game/$G                # (a translation's DSUN_STRINGS.TXT in the game's folder)
 python3 tools/lift.py build/$B | cut -c1-120
 python3 tools/lift_drivers.py game/$G/RESOURCE.GFF build/$B | cut -c1-60
 [ -n "$SKIP_CMAKE" ] && exit 0                      # (tools/build_all.sh configures and compiles itself)

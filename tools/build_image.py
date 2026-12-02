@@ -95,6 +95,83 @@ HELPER_INLINE_PLAIN_SITES = {0x30F9}      # image offsets of such calls with no 
 HELPER_MOVED = {0x3B8: 0, 0x3C0: 6}       # selector -> paragraphs into seg_space
 
 
+# The scripts' text (GPL, in GPLDATA.GFF) is a string term: a kind byte, then 1 (a name the game
+# fills in), 5 (seven bits a character, packed) or 2 (a byte a character, each turned by a routine
+# that shifts it two bits left and loses its top two: six bits). Neither game's scripts use kind 2.
+# Without the shift kind 2 is plain 8-bit text, ending with 03h like the others, which a
+# translation drawing letters past 7Fh needs (seven bits reach none of them): the routine's
+# `shl dl, 2` becomes three NOPs. Its bytes, the same in both games:
+#     mov bl, dl / and bl, 3 / shl dl, 2 / shr bl, 6 / or dl, bl
+GPL_KIND2 = bytes.fromhex('8ADA80E303C0E202C0EB060AD3')
+GPL_KIND2_SHL = 5                                   # where the shl is in it
+
+
+def script_text_8bit(mem):
+    """Make the scripts' kind-2 strings 8-bit text (GPL_KIND2). Returns the shl's linear address,
+    or None when the routine is not there exactly once (it is in both games)."""
+    found, i = [], mem.find(GPL_KIND2)
+    while i >= 0:
+        found.append(i)
+        i = mem.find(GPL_KIND2, i + 1)
+    if len(found) != 1:
+        return None
+    at = found[0] + GPL_KIND2_SHL
+    mem[at:at + 3] = b'\x90\x90\x90'
+    return f'{at:05X}'
+
+
+# The font's routines (the graphics library's character width and draw-a-character, the same in
+# both games) take the character as a word and index the font's 256 entries with it. The game's
+# code hands them a byte of text through `mov al, es:[bx] / cbw / push ax`, and CBW makes a
+# character past 7Fh negative: the width came out of whatever lay before the table (a line broke
+# at each such letter) and the draw routine, finding the number past its 256, drew nothing. So
+# the routines read only the word's low byte. The width routine has room once its needless
+# `push di / pop di` go (DI is not used there); the draw routine compares AL with 0Ah instead of
+# AX, and keeps the zero-extended character in SI for its table, which reads it again from the
+# stack. The game's own text windows read the font's table too, in a character's width and a
+# string's width, each from `cbw / shl ax, 1`: those loads become `movzx`, the same four bytes.
+# Each piece is found by its bytes, there once in each game (the game's loads twice).
+FONT_8BIT = (
+    # width: push di / les si, cs:[font] / lds bx, es:[si+6] / mov si, [bp+6] / shl si, 1 / ...
+    (re.compile(rb'\x57(\x2E\xC4\x36..\x26\xC5\x5C\x06)\x8B\x76\x06'
+                rb'(\xD1\xE6\x03\xF3\x8B\xB4\x08\x01\x03\xF3\x8B\x04)\x5F', re.S),
+     lambda m: m.group(1) + b'\x0F\xB6\x76\x06' + m.group(2) + b'\x90'),
+    # draw: mov ax, [bp+6] / cmp ax, 0Ah  ->  movzx ax, byte [bp+6] / cmp al, 0Ah
+    (re.compile(rb'\x8B\x46\x06\x3D\x0A\x00(?=\x75\x03\xE9..\x3D\x0D\x00)', re.S),
+     lambda m: b'\x0F\xB6\x46\x06\x3C\x0A'),
+    # draw: mov ax, [bx+2] / mov cs:[x], ax / mov si, [bp+6] / shl si, 1 / add si, bx
+    #   ->  mov si, ax / (the same two) / shl si, 1 / add si, bx / nop
+    (re.compile(rb'(\x8B\x47\x02\x2E\xA3..)\x8B\x76\x06(\xD1\xE6\x03\xF3)(?=\x8B\xB4\x08\x01)', re.S),
+     lambda m: b'\x8B\xF0' + m.group(1) + m.group(2) + b'\x90'),
+)
+# The game's: mov al, [bp+6] or es:[bx] / cbw, then shl ax, 1 / les bx, [font] / add bx, ax /
+# mov ax, .. / mov dx, .. / add dx, es:[bx+108h]
+FONT_8BIT_GAME = re.compile(rb'(\x8A\x46\x06|\x26\x8A\x07)\x98'
+                            rb'(?=\xD1\xE0\xC4\x1E..\x03\xD8\xA1..\x8B\x16..\x26\x03\x97\x08\x01)', re.S)
+FONT_ZX = {b'\x8A\x46\x06': b'\x0F\xB6\x46\x06', b'\x26\x8A\x07': b'\x26\x0F\xB6\x07'}
+
+
+def font_8bit(mem):
+    """Make the font's routines take characters past 7Fh (FONT_8BIT). Returns the patched
+    places' linear addresses, or None (nothing changed) unless every piece is there once."""
+    found = []
+    for pat, _ in FONT_8BIT:
+        hits = list(pat.finditer(mem))
+        if len(hits) != 1:
+            return None
+        found.append(hits[0])
+    game = list(FONT_8BIT_GAME.finditer(mem))
+    if len(game) != 2:
+        return None
+    for m in game:
+        mem[m.start():m.end()] = FONT_ZX[m.group(1)]
+    for (pat, sub), m in zip(FONT_8BIT, found):
+        new = sub(m)
+        assert len(new) == m.end() - m.start()
+        mem[m.start():m.end()] = new
+    return [f'{m.start():05X}' for m in found + game]
+
+
 class ImageError(Exception):
     pass
 
@@ -489,13 +566,15 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
             code_segs.append(dict(seg=tsr['cs'], size=tsr['image'][1] - tsr['image'][0], tsr=True))
         tsr['segs'] = [s['seg'] for s in code_segs if s.get('tsr')]
     sites, vectors, applied, originals = mod_sites(mod_dir, exe, hdr, base, modules) if mod_dir else ({}, [], 0, {})
+    gpl_8bit = script_text_8bit(mem)
+    font_at = font_8bit(mem)
 
     layout = dict(
         exe=os.path.basename(original or exe_path), exe_size=len(exe),
         disk_size=os.path.getsize(original) if original else len(exe),
         tsr=tsr, mod=dict(dir=os.path.abspath(mod_dir), patches=applied, vectors=vectors) if mod_dir else None,
         int_sites=sites, int_originals=originals, real_returns=real_returns, interior_entries=interior_entries,
-        smc_words=smc_words, smc_reads=smc_reads,
+        smc_words=smc_words, smc_reads=smc_reads, gpl_8bit=gpl_8bit, font_8bit=font_at,
         layout_format=LAYOUT_FORMAT, psp_seg=PSP_SEG, load_seg=load, env_seg=ENV_SEG, top_of_dos=top_of_dos,
         resident=[base, res_end],
         entry=dict(cs=(mz['cs'] + load) & 0xFFFF, ip=mz['ip']),
@@ -538,6 +617,9 @@ def main(argv=None):
         print(f"  {len(lows)} of them below the video memory, from {lay['top_of_dos']:04X}0 (modules "
               f"{', '.join(str(m['index']) for m in lows)}): the game's memory ends there")
     print(f"  {len(lay['code_segments'])} code segments")
+    print(f"  the scripts' kind-2 strings are 8-bit text (the shift at {lay['gpl_8bit']} taken out)" if lay['gpl_8bit']
+          else "  the scripts' kind-2 strings left as the game has them (its routine was not found)")
+    print("  the font's routines take letters past 7Fh" if lay['font_8bit'] else "  the font's routines left as they are (not found)")
     if lay['tsr']:
         t = lay['tsr']
         print(f"  helper {t['exe']} at {t['psp']:04X}, entry {t['cs']:04X}:{t['ip']:04X}; "

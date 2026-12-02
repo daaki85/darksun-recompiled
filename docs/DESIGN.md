@@ -401,6 +401,32 @@ registers, the five arithmetic flags and a hash of memory. (`mov r, cs` is
 reported because the probe has no code segment; in a real build CS is a
 per-function constant.)
 
+## Translations of the game's text
+
+[TRANSLATING.md](TRANSLATING.md) is the translator's side; this is how.
+
+- **The program's strings** (`tools/game_strings.py`, after `find_funcs.py` and before `lift.py`,
+  when `DSUN_STRINGS.TXT` is beside the game's `DSUN.EXE`): a translation that fits is written in
+  place; a longer one goes after the game's data, which grows by the bytes needed. Borland's
+  start-up sizes DGROUP from its BSS's end, a constant in its code (`add di, END`, `mov cx, END`)
+  and in two words of its own (DS:9Ah and 9Ch, the near heap's start and the stack check's
+  limit): raising the three moves the stack up, and the new text sits between the BSS and it,
+  where the start-up never clears. Every reference to a moved string then points at its new
+  place: 16-bit immediates in code with DS, SS or DGROUP's segment named within 12 instructions
+  (functions that load DS themselves, the graphics library's, are left out), far pointers in
+  data (the offset, then DGROUP), and near pointers in tables found by their neighbours (the
+  spell names). Shattered Lands has 19,252 bytes of room; of its ~720 strings, 58 have nothing
+  found pointing at them (mostly the start-up's and the library's error messages). The builder
+  stamps the file's size and CRC in `built-from.txt` (`strings=`), and `runtime/build.c` builds
+  the game again when it changes.
+- **8-bit text** (`build_image.py`, both games): the scripts' kind-2 string reader's `shl dl, 2`
+  becomes NOPs (`GPL_KIND2`), so kind 2 is a byte a character. The font's routines in the graphics
+  library and the game's text windows took the character through `cbw`, which made every code
+  past 7Fh negative: the width came from before the table (each such letter broke the line) and
+  the draw routine drew nothing. The library's width and draw routines now read the low byte only,
+  and the game's own two width loads are `movzx` (`FONT_8BIT`, `FONT_8BIT_GAME`). Each piece is
+  found by its bytes, once in each game, or nothing is changed.
+
 ## Debugging aids
 
 - `--headless --seconds N --shots DIR` and scripted `--input`.

@@ -68,6 +68,8 @@ PC"): click **More info**, then **Run anyway**.
 - [When something goes wrong](#when-something-goes-wrong)
 - [What is not there yet](#what-is-not-there-yet)
 
+A translation of the games: [TRANSLATING.md](TRANSLATING.md).
+
 ## What it is
 
 *Dark Sun: Shattered Lands* (1993) and *Dark Sun: Wake of the Ravager*

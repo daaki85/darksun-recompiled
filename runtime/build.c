@@ -6,8 +6,10 @@
 #include "runtime.h"
 #include "dsmodule.h"
 #include "build.h"
+#include <dirent.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #ifdef _WIN32
 #include <windows.h>        /* (the builder's process) */
@@ -73,6 +75,25 @@ static const char *stamp_value(const char *dir, const char *key)   /* built-from
     }
     fclose(f);
     return hit;
+}
+
+/* A translation's text for the game's program (tools/game_strings.py), beside its DSUN.EXE: the
+ * build took it in, so one made with another (or none) is made again. built-from.txt has
+ * strings=none, or the file's size and CRC-32; a build from before the key had none. */
+#define STRINGS_FILE "DSUN_STRINGS.TXT"
+static int strings_changed(const char *dir)
+{
+    char path[1400] = "", want[64] = "none";
+    if (g_game_dir) {
+        DIR *d = opendir(g_game_dir);
+        struct dirent *e;
+        while (d && (e = readdir(d)))
+            if (!strcasecmp(e->d_name, STRINGS_FILE)) { snprintf(path, sizeof path, "%s/%s", g_game_dir, e->d_name); break; }
+        if (d) closedir(d);
+    }
+    if (path[0]) { long size; unsigned long crc = crc32_file(path, &size); if (size >= 0) snprintf(want, sizeof want, "%ld %08lx", size, crc); }
+    const char *v = stamp_value(dir, "strings");
+    return strcmp(v ? v : "none", want) != 0;
 }
 
 /* A run of the module that reached routines its build missed adds them to misses.txt
@@ -240,9 +261,11 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force)
         snprintf(patched, sizeof patched, "%s/%s", g_cd_dir, !strcmp(g->tag, "ds2o") ? "DSUNLOG2.EXE" : "DSUNLOG.EXE");
     }
     const char *dir = module_dir(g->tag);
-    int stale = 0, more = 0;
+    int stale = 0, more = 0, text = 0;
     if (!is_unbuilt(g) && mod && dir)
         stale = !stamp_matches_file(dir, "helper", helper) || !stamp_matches_file(dir, "patched", patched);
+    if (!is_unbuilt(g) && !stale && dir && strcmp(g->tag, "ct"))
+        stale = text = strings_changed(dir);
     if (!is_unbuilt(g) && !stale && dir) more = found_more(dir);
     stale |= more;
     if (!is_unbuilt(g) && !stale && !force) return g;
@@ -256,7 +279,9 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force)
     const char *why = builder_python_missing(root);
     if (why) { say(headless, why); return NULL; }
     char msg[1600];
-    if (more) snprintf(msg, sizeof msg, "Last time %s reached routines its build had missed. Dark Sun Recompiled will make it again with them now: under a minute, once.", g->title);
+    if (text) snprintf(msg, sizeof msg, "The translation's %s beside %s has changed since %s was made. Dark Sun Recompiled will make it again with it now: a few minutes, once. A window shows how far it has got.",
+                       STRINGS_FILE, g->exe, g->title);
+    else if (more) snprintf(msg, sizeof msg, "Last time %s reached routines its build had missed. Dark Sun Recompiled will make it again with them now: under a minute, once.", g->title);
     else snprintf(msg, sizeof msg, stale ? "%s was made from another release of the Obsidian Edition. Dark Sun Recompiled will make it again from the mod's files now: a few minutes, once. A window shows how far it has got."
                                     : "Dark Sun Recompiled makes %s from your own copy of the game the first time it starts it: a few minutes, once. A window shows how far it has got. Nothing is sent anywhere.", g->title);
     if (!ask(headless, msg)) return NULL;
