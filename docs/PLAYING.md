@@ -394,13 +394,14 @@ not find: the next start then builds the game again with that routine in it
 
 In both games, the release uses the patches the Loader selected. Changing
 **Steady pace**, for example, changes the game the Loader prepares. On the
-next start, choose **Build it** to rebuild that game with the new setting.
-On the Windows release runner, a full GCC build took about 7 minutes for
-Shattered Lands and 16 minutes for Wake of the Ravager. The sequel can
-take over 20 minutes on another machine. Later starts reuse the build until
-its inputs change. Choices stored entirely in the data files take effect
-as soon as the Loader prepares them. If an older release built the game while
-you were changing settings and the switch still seems stuck, rebuild that
+next start, the program checks both saved builds for that game. If either
+matches, it starts immediately. Otherwise choose **Build it** to make the new
+selection. After building Steady pace both ways you can switch between them
+without another build while the other inputs stay the same. Measured full
+builds took about 6–21 minutes with GCC and about 30 seconds with TinyCC.
+Choices stored entirely in the data files take effect as soon as the Loader
+prepares them. If an older release built the game while you were changing
+settings and the switch still seems stuck, rebuild that
 copy once with `dsun.exe --game "<game folder>" --mod "<mod folder>" --rebuild`.
 
 A Loader older than the mod's 2.12.4 starts DOSBox only; with it, `dsun.exe` on its

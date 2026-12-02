@@ -187,10 +187,16 @@ def drop_layout(d):
             os.remove(p)
 
 
+def build_root(out):
+    """The two mod slots share the plain game's entries and one lock per tag."""
+    parent = os.path.dirname(os.path.abspath(out))
+    return os.path.dirname(parent) if os.path.basename(parent) == 'previous' else parent
+
+
 def plain_lists(out, tag, plain, game):
     """The plain game's build beside this one, for its lists and its layout: the player's own build
     of it when there is one, else its image alone (seeded with its lists), made here."""
-    d = os.path.join(os.path.dirname(out), plain)
+    d = os.path.join(build_root(out), plain)
     if os.path.exists(os.path.join(d, 'layout.json')) and same_layout(d):
         return d
     d = os.path.join(os.path.dirname(out), f'.{plain}-for-{tag}')
@@ -477,6 +483,8 @@ def build(tag, game, out, mod_dos=None, cc=None):
         f.write(f'format={FORMAT}\ntag={tag}\nsource={source_stamp}\n')
         if plain:
             f.write(f'patched={patched_stamp}\nhelper={helper_stamp}\n')
+            if layout['mod']['other_pace']:
+                f.write(f"other_pace={layout['mod']['other_pace']}\n")
         f.write(f'strings={stamp_of(strings) if strings else "none"}\n')
         f.write(f'entries={known}\n')
         m = os.path.join(out, 'misses.txt')        # (a run that finds more has the program build it again)
@@ -499,7 +507,9 @@ def main(argv=None):
     os.makedirs(a.out, exist_ok=True)
     # Two Loader starts can select different patches for the same output folder.
     # The OS releases the lock even if the builder is interrupted.
-    with open(os.path.join(a.out, 'build.lock'), 'a+b') as lock:
+    lock_dir = os.path.join(build_root(a.out), a.tag) if a.tag in HELPERS else a.out
+    os.makedirs(lock_dir, exist_ok=True)
+    with open(os.path.join(lock_dir, 'build.lock'), 'a+b') as lock:
         try:
             if os.name == 'nt':
                 import msvcrt

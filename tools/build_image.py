@@ -235,6 +235,28 @@ def load_tsr(mem, path):
                 image=[base, base + len(image)], next_seg=env_seg + ((len(env) + 15) >> 4))
 
 
+def other_pace_stamp(exe, patches, names):
+    """Fingerprint the opposite Steady pace selection only if every site is recognised."""
+    sites = [p for p in patches if p.name in names]
+    if not sites or {p.name for p in sites} != set(names):
+        return None
+    original = [p.original for p in sites]
+    patched = [p.replacement for p in sites]
+    if any(len(a) != len(b) for a, b in zip(original, patched)):
+        return None
+    actual = [exe[p.offset:p.offset + len(p.original)] for p in sites]
+    if actual == original:
+        opposite = patched
+    elif actual == patched:
+        opposite = original
+    else:
+        return None
+    other = bytearray(exe)
+    for p, data in zip(sites, opposite):
+        other[p.offset:p.offset + len(data)] = data
+    return input_stamp(other)
+
+
 def mod_sites(mod_dir, exe, hdr, base, modules):
     """The mod's INT sites in the patched EXE as linear addresses, with the
     bytes after each INT its handler steps over, and the vectors it uses."""
@@ -254,7 +276,8 @@ def mod_sites(mod_dir, exe, hdr, base, modules):
         return None
 
     sites, vectors, applied, originals = {}, set(), 0, {}
-    for pt in (rav.PATCHES if ravager else gamepatch.PATCHES):
+    patches = rav.PATCHES if ravager else gamepatch.PATCHES
+    for pt in patches:
         here = exe[pt.offset:pt.offset + len(pt.original)]
         if here == pt.replacement and pt.replacement != pt.original:
             applied += 1
@@ -278,7 +301,9 @@ def mod_sites(mod_dir, exe, hdr, base, modules):
         originals[f'{lin:05X}'] = pt.original.hex()     # (the finder reads a `mov cx, N` an INT replaced: a switch's size)
     if not applied:
         raise ImageError(f'{mod_dir}: none of the mod\'s patches is in this EXE (give DSUNLOG.EXE, or DSUNLOG2.EXE for Wake of the Ravager)')
-    return sites, sorted(vectors), applied, originals
+    mod = dict(dir=os.path.abspath(mod_dir), stamp=input_stamp(exe), patches=applied, vectors=sorted(vectors),
+               other_pace=other_pace_stamp(exe, patches, getattr(gamepatch, 'STEADY_PACE', ())))
+    return sites, mod, originals
 
 
 def cut_skip(pt, exe, skip):
@@ -571,14 +596,14 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         else:
             code_segs.append(dict(seg=tsr['cs'], size=tsr['image'][1] - tsr['image'][0], tsr=True))
         tsr['segs'] = [s['seg'] for s in code_segs if s.get('tsr')]
-    sites, vectors, applied, originals = mod_sites(mod_dir, exe, hdr, base, modules) if mod_dir else ({}, [], 0, {})
+    sites, mod, originals = mod_sites(mod_dir, exe, hdr, base, modules) if mod_dir else ({}, None, {})
     gpl_8bit = script_text_8bit(mem)
     font_at = font_8bit(mem)
 
     layout = dict(
         exe=os.path.basename(original or exe_path), exe_size=len(exe),
         disk_size=os.path.getsize(original) if original else len(exe),
-        tsr=tsr, mod=dict(dir=os.path.abspath(mod_dir), stamp=input_stamp(exe), patches=applied, vectors=vectors) if mod_dir else None,
+        tsr=tsr, mod=mod,
         int_sites=sites, int_originals=originals, real_returns=real_returns, interior_entries=interior_entries,
         smc_words=smc_words, smc_reads=smc_reads, gpl_8bit=gpl_8bit, font_8bit=font_at,
         layout_format=LAYOUT_FORMAT, psp_seg=PSP_SEG, load_seg=load, env_seg=ENV_SEG, top_of_dos=top_of_dos,
