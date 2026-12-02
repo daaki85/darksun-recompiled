@@ -187,10 +187,16 @@ def drop_layout(d):
             os.remove(p)
 
 
+def build_root(out):
+    """The two mod slots share the plain game's entries and one lock per tag."""
+    parent = os.path.dirname(os.path.abspath(out))
+    return os.path.dirname(parent) if os.path.basename(parent) == 'previous' else parent
+
+
 def plain_lists(out, tag, plain, game):
     """The plain game's build beside this one, for its lists and its layout: the player's own build
     of it when there is one, else its image alone (seeded with its lists), made here."""
-    d = os.path.join(os.path.dirname(out), plain)
+    d = os.path.join(build_root(out), plain)
     if os.path.exists(os.path.join(d, 'layout.json')) and same_layout(d):
         return d
     d = os.path.join(os.path.dirname(out), f'.{plain}-for-{tag}')
@@ -420,6 +426,11 @@ def build(tag, game, out, mod_dos=None, cc=None):
             raise BuildError(f'{mod_root} is not the mod\'s obsidian-edition folder (no dsloader beside {mod_dos})')
         step('Reading the mod\'s game and its helper into memory')
         run(['build_image.py', src, '--out', out, '--args', args, '--tsr', helper, '--mod', mod_root], True)
+        # The Loader can prepare a different selection while the compiler is running.
+        with open(os.path.join(out, 'layout.json')) as f:
+            layout = json.load(f)
+        patched_stamp = layout['mod']['stamp']
+        helper_stamp = layout['tsr']['stamp']
         step('The plain game\'s entry points, moved to the mod\'s places')
         mod_lists(out, plain_lists(out, tag, plain, game))
         known = seed(out, entries_name(tag, mod_dos), mod_dos)
@@ -462,17 +473,25 @@ def build(tag, game, out, mod_dos=None, cc=None):
     step('Compiling')
     target, used = compile_module(out, tag, cc)
     say(f'      {os.path.basename(target)}, {os.path.getsize(target) // 1024} KB ({used})')
-    step('Done')
-    with open(os.path.join(out, 'built-from.txt'), 'w') as f:
+    if plain and (stamp_of(src) != patched_stamp or stamp_of(helper) != helper_stamp):
+        raise BuildError("The Loader's patched game or helper changed during this build. "
+                         "Start the game again to build with the current settings.")
+    source_stamp = patched_stamp if plain else stamp_of(src)
+    stamp = os.path.join(out, 'built-from.txt')
+    with open(stamp + '.new', 'w') as f:
         f.write(f'# Dark Sun Recompiled: what {os.path.basename(target)} here was made from, on this machine\n')
-        f.write(f'format={FORMAT}\ntag={tag}\nsource={stamp_of(src)}\n')
+        f.write(f'format={FORMAT}\ntag={tag}\nsource={source_stamp}\n')
         if plain:
-            f.write(f'patched={stamp_of(src)}\nhelper={stamp_of(helper)}\n')
+            f.write(f'patched={patched_stamp}\nhelper={helper_stamp}\n')
+            if layout['mod']['other_pace']:
+                f.write(f"other_pace={layout['mod']['other_pace']}\n")
         f.write(f'strings={stamp_of(strings) if strings else "none"}\n')
         f.write(f'entries={known}\n')
         m = os.path.join(out, 'misses.txt')        # (a run that finds more has the program build it again)
         f.write(f'misses={len(open(m).read().split()) if os.path.exists(m) else 0}\n')
         f.write(f'built={time.strftime("%Y-%m-%d %H:%M:%S")}\n')
+    os.replace(stamp + '.new', stamp)
+    step('Done')
     return target
 
 
@@ -485,8 +504,28 @@ def main(argv=None):
     ap.add_argument('--cc', help='the C compiler (default: the release\'s TinyCC, $CC, tcc or cc)')
     ap.add_argument('--no-pause', action='store_true', help='on a failure, do not wait for Enter')
     a = ap.parse_args(argv)
-    global LOG
     os.makedirs(a.out, exist_ok=True)
+    # Two Loader starts can select different patches for the same output folder.
+    # The OS releases the lock even if the builder is interrupted.
+    lock_dir = os.path.join(build_root(a.out), a.tag) if a.tag in HELPERS else a.out
+    os.makedirs(lock_dir, exist_ok=True)
+    with open(os.path.join(lock_dir, 'build.lock'), 'a+b') as lock:
+        try:
+            if os.name == 'nt':
+                import msvcrt
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as e:
+            say(f'Cannot lock {a.out} for building ({e}). If another build is running, let it finish and start the game again.')
+            return 1
+        return build_with_log(a)
+
+
+def build_with_log(a):
+    global LOG
     LOG = open(os.path.join(a.out, 'build.log'), 'w')
     t0 = time.time()
     say(f'Dark Sun Recompiled: building {a.tag} from {a.game}' + (f' and {a.mod_dos}' if a.mod_dos else ''))

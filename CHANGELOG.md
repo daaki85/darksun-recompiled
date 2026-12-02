@@ -2,6 +2,15 @@
 
 What changed, newest first. The dates are the commits'.
 
+## Unreleased
+
+**Loader patch switches in both games**
+- Shattered Lands and Wake of the Ravager use the Loader’s selected patches.
+  Each game keeps two builds. Switching Steady pace back reuses its matching
+  build. A new selection prompts with the measured rebuild times.
+- A settings change during compilation can no longer stamp the previous selection
+  as current. Starting from another folder prefers the build beside the program.
+
 ## 0.1.3 alpha (2 December 2026; for Obsidian Edition 2.20.3)
 
 **Entry lists for Obsidian Edition 2.20.3** (2 December, #59)

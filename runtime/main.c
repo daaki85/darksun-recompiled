@@ -840,11 +840,11 @@ int main(int argc, char **argv)
     { int linked = 0;
       for (int i = 0; i < g_nbuiltin_games; i++) if (g_builtin_games[i] == g_game) linked = 1;
       if (!linked) {                          /* a release's game: its module, made first if need be */
-          g_game = build_module(g_game, headless, rebuild);
+          const char *mine = NULL;
+          g_game = build_module(g_game, headless, rebuild, &mine);
           if (!g_game) return 1;
           /* its image.bin is the module's own: one from another --build folder (another release of
            * the helper) would not match the code it runs */
-          const char *mine = module_dir(g_game->tag);
           if (g_build_dir && strcmp(g_build_dir, mine))
               fprintf(stderr, "[main] %s: the build beside its module (%s), not %s\n", g_game->tag, mine, g_build_dir);
           g_build_dir = strdup(mine);

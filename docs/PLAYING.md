@@ -387,15 +387,24 @@ to switch on. `dsun.exe --mod "C:\path\to\obsidian-edition"` still starts
 it that way, for tests (`DS_RULES=<hex>` sets the rules); so does the
 picker with `DS_NO_LOADER=1`.
 
-Three things to know. Each release of this program knows the mod's
-releases up to its own: with a newer mod it still builds the mod's game,
+Each release of this program knows the mod's releases up to its own: with a newer mod it still builds the mod's game,
 says so, and the game may stop where it reaches a routine that build did
 not find: the next start then builds the game again with that routine in it
-(it asks first; under a minute). The mod's game in this program is built with the
-mod's patches as its settings have them by default; the content choices in
-the Loader's settings (Kalzith, the items) are in the data files and are
-honoured, but a patch switched off in the settings stays on here. A Loader
-older than the mod's 2.12.4 starts DOSBox only; with it, `dsun.exe` on its
+(it asks first; under a minute).
+
+In both games, the release uses the patches the Loader selected. Changing
+**Steady pace**, for example, changes the game the Loader prepares. On the
+next start, the program checks both saved builds for that game. If either
+matches, it starts immediately. Otherwise choose **Build it** to make the new
+selection. After building Steady pace both ways you can switch between them
+without another build while the other inputs stay the same. Measured full
+builds took about 6–21 minutes with GCC and about 30 seconds with TinyCC.
+Choices stored entirely in the data files take effect as soon as the Loader
+prepares them. If an older release built the game while you were changing
+settings and the switch still seems stuck, rebuild that
+copy once with `dsun.exe --game "<game folder>" --mod "<mod folder>" --rebuild`.
+
+A Loader older than the mod's 2.12.4 starts DOSBox only; with it, `dsun.exe` on its
 own is the way. Through the Loader, everything of the mod's has been seen
 working on this program: its window's party panel and dice log, and the
 combat log in the game (L on the map).
