@@ -54,7 +54,9 @@ as its `release_tag` (`gh api repos/daaki85/darksun-recompiled/actions/workflows
 The workflow's `publish` job then makes the GitHub release on the tag: the zip its release job built
 and checked from the tagged commit, once its windows job has built and started every game from it,
 with `docs/releases/<tag>.md` as its text (write it, and merge it, before tagging). An alpha is
-tagged `vX.Y-alpha` and published as a pre-release; its text names the mod release it was made for
+tagged `vX.Y-alpha` and published as a full release, made the latest (GitHub's repository page shows
+only a release that isn't a pre-release: 0.1.1 and 0.1.2 alpha were, and the page showed none); the
+"alpha" in its title, and its text, say what it is: the text names the mod release it was made for
 and states its known issues plainly.
 
 ## Numbering
