@@ -625,13 +625,16 @@ plays, a manual dsun run appending them to the build's lists). The Loader's note
 room for the game's overlay buffer" showed here and not in DOSBox, but
 was wrong here: the overlay manager's init, which asks for that buffer,
 is answered natively (`NATIVE` in `tools/lift.py`), so the game takes no
-buffer at all; the mod's Loader leaves the note out on this program
-(the mod's #533, 1 December). What is true: Shattered Lands with the
-mod has less of its own memory here than in DOSBox (the program at
-0800h, and the overlay modules the helper's upper memory leaves no room
-for moved below the video memory, 9872h), so the dice log's "Memory is
-in pieces" can show from the arena on (seen 1 December: 44 KB spare
-with the map open, the largest piece 45,824 bytes).
+buffer at all and its heap is the same as under DOSBox, block for block;
+the mod's Loader leaves the note out on this program (the mod's #533,
+1 December). What did leave Shattered Lands with the mod less memory
+here was the program's load segment, 0800h, and the overlay modules the
+helper's upper memory leaves no room for, moved below the video memory
+(9872h): the dice log's "Memory is in pieces" showed from the arena on
+(1 December: 44 KB spare with the map open, the largest piece 45,824
+bytes). Since 1 December the PSP is at 0090h (below DOSBox's 0192h) and
+the modules below the video memory are only the room missing (9973h):
+65,040 bytes free in one piece with the map open at the slave pens.
 
 Lifted again the same evening against the mod's helpers after its #338 and
 DSCLOG2's FAR_NEAR fix (`entries/ds1o-f5ac075c`, `entries/ds2o-d4476dff`),

@@ -32,12 +32,12 @@ STOP = {'ret', 'retf', 'iret', 'hlt'}
 
 
 # Tables of near function pointers in DGROUP, per game (by EXE size): offset,
-# count and the code segment the handlers run in. Nothing in the code names
+# count and the code segment the handlers run in (paragraphs from the load segment). Nothing in the code names
 # these as code (a near pointer has no segment), so they are listed. DS1: the
 # GPL script interpreter's opcode handlers (OpenDS, dispatch-table-ds1.md).
 NEAR_TABLES = {
-    611408: [(0xC0, 0x81, 0x0C4D)],
-    634416: [(0x30A, 0x81, 0x0F3C)],     # DS2: DGROUP:30A, handlers in paragraph 72C + load
+    611408: [(0xC0, 0x81, 0x043D)],      # (paragraphs from the load segment)
+    634416: [(0x30A, 0x81, 0x072C)],     # DS2: DGROUP:30A, handlers in paragraph 72C + load
 }
 
 
@@ -95,7 +95,8 @@ class Finder:
         self.seed_data_pointers()
         self.seed_stack_checks()
         dg = lay['dgroup'] * 16
-        for off, count, cs in NEAR_TABLES.get(lay['exe_size'], []):
+        for off, count, para in NEAR_TABLES.get(lay['exe_size'], []):
+            cs = lay['load_seg'] + para
             for i in range(count):
                 self.seed(cs * 16 + self.img.u16(dg + off + 2 * i), cs, 'near-table')
         return n
@@ -151,7 +152,13 @@ class Finder:
                 if ctype == 0xFF:
                     continue
                 off, seg = self.img.u16(r + 2), self.img.u16(r + 4)
-                self.seed(self.far_lin(seg, off), None, 'init-table')
+                if ctype == 0:
+                    # a near routine (type 0): called in the start-up's own code segment, its segment word
+                    # nothing (read as one, the offset alone was a "function" in the PSP's paragraphs once
+                    # the game loaded low, 2026-12-01)
+                    self.seed(cs * 16 + off, cs, 'init-table')
+                else:
+                    self.seed(self.far_lin(seg, off), None, 'init-table')
 
     def seed_data_pointers(self):
         code = {s['seg'] for s in self.img.segs}

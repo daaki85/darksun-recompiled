@@ -13,6 +13,31 @@ What changed, newest first. The dates are the commits'.
 - The game modules' interface goes to 2 (the game's description has the panel's places): a module
   built by an older program is built again.
 
+**The game loaded low: 34 KB more free memory in Shattered Lands, 37 KB in the sequel** (1 December)
+- The game's PSP is at 0090h (load segment 00A0h), as DOS places a program (DOSBox: 0192h), not 0800h, and the
+  overlay modules that don't fit above the video memory are the ones closest to the room missing (build_image.py
+  `low_modules`: 68Dh and 62Bh paragraphs, where the two biggest took 101h and 1A2h more). Free memory with the map
+  open: Shattered Lands 30,464 -> 65,040 bytes at the slave pens, in one piece, the same after 24 trips to the
+  inventory and the USE screen, a fight and a rest (DOSBox 96,960: under DOS the overlays share one 33 KB buffer,
+  here every module is in place); Wake of the Ravager 45,840 -> 82,992 after the ambush (DOSBox 69,312).
+  "Out of memory in OEOpenGraph" (the map's 60,000 bytes in one piece) is that much further off.
+- The mod's saved entry lists moved with the modules (`tools/entries_remap.py`), converged clean in one round.
+- The Loader's "upper memory had no room for the game's overlay buffer" was a false alarm here: the program answers
+  the overlay manager's start itself, so the game never makes the buffer (its heap is DOSBox's, block for block).
+- Every saved entry list moved down with it (`tools/entries_rebase.py`: the addresses from the old load segment to
+  the low overlay modules, less 7700h; 8 to 16 addresses below the game, junk a wild jump once noted, dropped);
+  the tables that named game addresses (lift.py's NATIVE and SP_OK, find_funcs.py's NEAR_TABLES) are now from the
+  load segment; runtime/dos.c makes the memory chain from the game's PSP.
+- Found on the way: the mod's "ghost" site (INT 80h, a NOP, then the far call's segment the helper returns past)
+  was lifted right only because the old segment's two bytes decoded as one instruction ending there. Every patch
+  over a far call's first 3 bytes now has its segment stepped over (build_image.py FAR_CUT_SKIP); with the game
+  loaded low, a save's load hung there. Borland's near start-up routines (type 0) are seeded in the start-up's
+  segment, not at their offset alone.
+- Checked: all five builds lift as before (the same functions but a few false entries the finder's heuristics
+  found in data, in either layout); the regression suite; on the program with the Loader's dice log, Shattered
+  Lands' fountain ambush fought out, a rest at the ring and the inventory opened and closed, and the sequel's
+  thieves fought; no "no function" in dsun.log.
+
 **The picker closing as it opens** (1 December, issue #49)
 - The cause: on some Windows PCs SDL's wait for an event comes back at once with no event and no
   error, and the picker took that for its window being closed, so the program ended with nothing

@@ -37,8 +37,17 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import helper_symbols  # noqa: E402
 
 MEM_SIZE = 0x110000          # 1 MB + the HMA, as runtime/cpu.h allocates
-PSP_SEG = 0x0800             # program segment prefix; the image follows it
-ENV_SEG = 0x07E0             # the environment block, just below the PSP
+PSP_SEG = 0x0090             # program segment prefix; the image follows it. Low, as DOS puts a program
+                             # (DOSBox: 0192h): everything above it is the game's. It was 0800h to
+                             # 2026-12-01, which left the game 30 KB less than DOSBox's ("Out of memory in
+                             # OEOpenGraph" nearer); the entry lists were moved down with it
+                             # (tools/entries_rebase.py). Below it only the interrupt vectors, the BIOS's
+                             # data and its environment; runtime/dos.c makes the MCBs from it.
+LAYOUT_FORMAT = 2            # layout.json's layout_format, up whenever the image's addresses move (the
+                             # entry lists' addresses with them): 2 since the game loads at 00A0h and the
+                             # modules below the video memory fit the room missing (2026-12-01); none before.
+                             # tools/build_game.py drops a build folder's lists made for another.
+ENV_SEG = PSP_SEG - 0x20     # the environment block, just below the PSP (1Fh paragraphs and the PSP's MCB)
 OVL_FIRST_SEG = 0xC000       # overlay modules from here up (no EMS page frame)
 TOP_OF_DOS = 0xA000          # end of conventional memory
 BIOS_STUBS_SEG = 0xFFE0      # the interrupt vectors' stubs (F000:FE00): the overlays and upper memory end below
@@ -54,9 +63,15 @@ WOTR_SIZE = 634416           # Wake of the Ravager's DSUN.EXE (GOG 1.1): its mod
 
 # The mod's patches that put data after the INT, which the helper's handler
 # steps over: how many bytes, so the decoder does too. VEC_CR_SPELLS sites
-# carry a site number; "scroll" replaces the first 3 bytes of a far call and
-# the helper returns past the segment that stays.
+# carry a site number; a patch over the first 3 bytes of a far call ("scroll",
+# "ghost", "pace_pass", "pace_draw": INT, vector and a filler byte) leaves the
+# call's segment, and the helper returns past it (mod_sites: FAR_CUT_SKIP). The
+# filler is A9h (`test ax, <segment>`) in most, which decodes the same whatever
+# the segment, but "ghost"'s is a NOP: its segment's two bytes then decoded as
+# whatever instruction they made, and with the game loaded at 00A0h they made
+# one running past the way back (a load from the save hung there, 2026-12-01).
 MOD_SITE_SKIP = {'scroll': 3}
+FAR_CUT_SKIP = 3
 # Wake of the Ravager's helper's SITE (INT F5h): the byte after the INT is the site's number in its
 # SITE_TABLE (the mod's ravager._site), stepped over as VEC_CR_SPELLS' is in Shattered Lands.
 RAV_VEC_SITE = 0xF5
@@ -178,6 +193,8 @@ def mod_sites(mod_dir, exe, hdr, base, modules):
         site_vec = RAV_VEC_SITE if ravager else gamepatch.VEC_CR_SPELLS
         skip = MOD_SITE_SKIP.get(pt.name, 1 if pt.replacement[1] == site_vec
                                  and len(pt.replacement) > 2 and (ravager or pt.replacement[2] != 0x90) else 0)
+        if not ravager and pt.original[:1] == b'\x9A' and len(pt.original) == len(pt.replacement) == 3:
+            skip = FAR_CUT_SKIP                         # (the first 3 bytes of a far call: past its segment)
         if ravager and skip == 1 and pt.replacement[1] == site_vec:
             skip = cut_skip(pt, exe, skip)
         lin = linear(pt.offset)
@@ -206,6 +223,22 @@ def cut_skip(pt, exe, skip):
     # 5-byte compare, and its patch goes on to change the jump after it, so its bytes run past the
     # compare: counted as a cut there, the game came back mid-instruction and the first fight stalled)
     return end - 2 if end > len(pt.replacement) else skip
+
+
+def low_modules(sizes, short):
+    """The modules to put below the video memory: the fewest paragraphs that are at least SHORT
+    (then the fewest modules), as every paragraph there is one the game's heap doesn't get. Until
+    2026-12-01 the smallest module big enough or the biggest ones, 101h paragraphs more than needed
+    in Shattered Lands with the mod, 1A2h in the sequel."""
+    best = {0: ()}                                    # total paragraphs -> the modules making it
+    for i, n in enumerate(sizes):
+        if n == 0:
+            continue
+        for total, mods in sorted(best.items(), reverse=True):
+            t = total + n
+            if total < short and (t not in best or len(mods) + 1 < len(best[t])):
+                best[t] = mods + (i,)
+    return set(best[min(t for t in best if t >= short)])
 
 
 def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original=None):
@@ -306,7 +339,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
     # a buffer of conventional memory under DOS): a few modules go below the video memory instead,
     # at the top of conventional memory, which the game's then ends below (its PSP's "first
     # segment past ours", which runtime/dos.c's memory chain follows). The game took at most
-    # 8240h paragraphs from 0800h in play, under 8A40h: the low area is far above that.
+    # 8240h paragraphs from its PSP in play, under 8A40h: the low area is far above that.
     low = set()
     top_of_dos = TOP_OF_DOS
     if tsr:
@@ -318,14 +351,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         # see-through tables nothing, 2026-11-29)
         short = seg_next + sum(sizes) + (UMB_WANT if len(exe) == WOTR_SIZE else UMB_WANT_SL) - BIOS_STUBS_SEG
         if short > 0:
-            fits = sorted((n, i) for i, n in enumerate(sizes) if n >= short)
-            if fits:
-                low = {fits[0][1]}
-            else:                                         # (the biggest, until they are enough)
-                for n, i in sorted(((n, i) for i, n in enumerate(sizes)), reverse=True):
-                    low.add(i)
-                    if sum(sizes[j] for j in low) >= short:
-                        break
+            low = low_modules(sizes, short)
             top_of_dos = TOP_OF_DOS - sum(sizes[j] for j in low)
     low_next = top_of_dos
     for r in (r for r in records if r['cls'] == 3):
@@ -493,7 +519,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         tsr=tsr, mod=dict(dir=os.path.abspath(mod_dir), patches=applied, vectors=vectors) if mod_dir else None,
         int_sites=sites, int_originals=originals, real_returns=real_returns, interior_entries=interior_entries,
         smc_words=smc_words, smc_reads=smc_reads,
-        psp_seg=PSP_SEG, load_seg=load, env_seg=ENV_SEG, top_of_dos=top_of_dos,
+        layout_format=LAYOUT_FORMAT, psp_seg=PSP_SEG, load_seg=load, env_seg=ENV_SEG, top_of_dos=top_of_dos,
         resident=[base, res_end],
         entry=dict(cs=(mz['cs'] + load) & 0xFFFF, ip=mz['ip']),
         stack=dict(ss=(mz['ss'] + load) & 0xFFFF, sp=mz['sp']),

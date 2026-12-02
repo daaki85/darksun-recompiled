@@ -30,37 +30,39 @@ GAMES = {
 }
 TAG = 'ds1'
 
-# Routines answered by a few lines of C instead of being lifted, by linear
-# entry and by the EXE's size (one table per game). Each is
+# Routines answered by a few lines of C instead of being lifted, by their place in the
+# resident image (the linear entry less the load segment's, so the table holds wherever
+# tools/build_image.py loads the game) and by the EXE's size (one table per game). Each is
 # (C body, why). Far routines end in `cpu->sp += 4`: the caller pushed CS:IP.
 NATIVE = {
     611408: {   # Shattered Lands, GOG 1.10
-        0x3F35A: ('cpu->ax = 0; cpu->sp += 4;',
-                  'VROOMM init (3E63:0D2A, from _INIT_): every module is already '
+        0x3725A: ('cpu->ax = 0; cpu->sp += 4;',
+                  'VROOMM init (load+3653:0D2A, from _INIT_): every module is already '
                   'in place and its stubs patched, so the manager must not install '
                   'INT 3Fh or take over the descriptors'),
-        0x3EF1E: ('cpu->ax = 0; cpu->sp += 4;',
+        0x36E1E: ('cpu->ax = 0; cpu->sp += 4;',
                   'VROOMM: cache overlays in expanded/extended memory -- nothing to cache'),
-        0x3F0E8: ('cpu->ax = 0; cpu->sp += 4;',
+        0x36FE8: ('cpu->ax = 0; cpu->sp += 4;',
                   'VROOMM: the other memory-cache set-up, same reason'),
     },
     634416: {   # Wake of the Ravager, GOG 1.1: the same three routines, found by their bytes
-        0x43C77: ('cpu->ax = 0; cpu->sp += 4;', 'VROOMM init (from _INIT_)'),
-        0x4383B: ('cpu->ax = 0; cpu->sp += 4;', 'VROOMM: cache overlays in EMS/XMS'),
-        0x43A05: ('cpu->ax = 0; cpu->sp += 4;', 'VROOMM: the other memory-cache set-up'),
+        0x3BB77: ('cpu->ax = 0; cpu->sp += 4;', 'VROOMM init (from _INIT_)'),
+        0x3B73B: ('cpu->ax = 0; cpu->sp += 4;', 'VROOMM: cache overlays in EMS/XMS'),
+        0x3B905: ('cpu->ax = 0; cpu->sp += 4;', 'VROOMM: the other memory-cache set-up'),
     },
 }
 
 
-# Functions that move the stack on purpose, left out of the --spcheck audit.
+# Functions that move the stack on purpose, left out of the --spcheck audit (places in the
+# resident image, as NATIVE's).
 SP_OK = {
     611408: {
-        0x08799,   # Borland's struct-by-value push: makes room below its return address
-        0x09E3A, 0x08320,   # the start-up's argv/env builders
+        0x00699,   # Borland's struct-by-value push: makes room below its return address
+        0x01D3A, 0x00220,   # the start-up's argv/env builders
     },
     634416: {               # Wake of the Ravager: the same run-time
-        0x08799,
-        0x0A977, 0x08320,
+        0x00699,
+        0x02877, 0x00220,
     },
 }
 
@@ -251,7 +253,9 @@ def main(argv=None):
     TAG, title = GAMES.get(exe_size, (f'x{exe_size}', os.path.basename(img.layout['exe'])))
     if img.layout.get('mod'):
         TAG += 'o'                    # the mod's build of the game: its own entry beside the plain one
-    native = NATIVE.get(exe_size, {})
+    res_base = img.layout['load_seg'] * 16
+    native = {res_base + off: v for off, v in NATIVE.get(exe_size, {}).items()}
+    sp_ok = {res_base + off for off in SP_OK.get(exe_size, ())}
     known = {lin: name_of(lin) for lin in funcs}
     syms = load_syms(a.build)          # OpenDS's names (tools/syms.py), as comments only
     # Addresses the game is entered at in the middle of a function (the mod's
@@ -439,7 +443,7 @@ def main(argv=None):
                      f'    return;\n')
             k = body.rfind('\n}')
             body = body[:k + 1] + block + body[k + 1:]
-        if a.spcheck and lin not in SP_OK.get(img.layout['exe_size'], ()):
+        if a.spcheck and lin not in sp_ok:
             body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__body(CPU *cpu)', 1)
             body += (f'\nvoid {name}(CPU *cpu) {{ uint16_t _s = cpu->sp, _ss = cpu->ss, _bp = cpu->bp; '
                      f'{name}__body(cpu); recomp_sp_check(0x{lin:05X}, _s, _ss, _bp, cpu); }}')

@@ -1,17 +1,16 @@
 # helper 70434fad, loaded at B010h (tools/entries_carry.py)
-misses 005EF
-misses 08487
-misses 08986
-misses 092C1
-misses 0A977
-misses 0AAAA
-misses 0C014
-misses 20D5E
-misses 20D6D
-misses 3CD15
-misses 4092C
-misses 40A39
-misses 441A7
+misses 00D87
+misses 01286
+misses 01BC1
+misses 03277
+misses 033AA
+misses 04914
+misses 1965E
+misses 1966D
+misses 35615
+misses 3922C
+misses 39339
+misses 3CAA7
 misses @end+2F703h
 misses @hdr+0.0000
 misses @int_rand+0.0000
@@ -802,7 +801,7 @@ misses @pl_feet_far+1.a12e
 misses @pace_pass+1.a12e
 misses @pace_draw+1.a12e
 misses @probe_text+1.a12e
-misses 1A27E
+misses 12B7E
 misses @pg_saved+0.0000
 misses @pg_aim+0.0000
 misses @pg_button_id+0.0000
@@ -866,9 +865,9 @@ misses @rs_sync+0.0000
 misses @rs_weapon+0.0000
 misses @rw_slot+0.0000
 misses @page_now_t+0.0000
-inside 249BB 24961 @end+D611h @dual_sphere.air+4.8d05 @camera_walk+8h=71c6 230B2 1F8D4 08100
-inside 249FF 24961 @end+D611h @dual_sphere.air+4.8d05 @camera_walk+8h=71c6 230B2 1F8D4 08100
-inside 274AF 22BD1 22C6B 230B2 1F8D4 08100
-inside @pl_feet_far+1.a12e @fig_keep+0.0000 2D18F 29CAE 24829 @end+D247h @end+23080h 32562 3252F 1F8D4 08100
-inside @end+29493h @end+29490h @end+17367h 10B02 0F54F 0F461 0F3CC 2757E 26E7A 22BD1 22C6B 230B2 1F8D4 08100
-inside @end+25923h @end+25920h @end+17367h 10B02 0F54F 0F461 0F3CC 2757E 26E7A 22BD1 22C6B 230B2 1F8D4 08100
+inside 1D2BB 1D261 @end+D611h @dual_sphere.air+4.8d05 @camera_walk+8h=71c6 1B9B2 181D4 00A00
+inside 1D2FF 1D261 @end+D611h @dual_sphere.air+4.8d05 @camera_walk+8h=71c6 1B9B2 181D4 00A00
+inside 1FDAF 1B4D1 1B56B 1B9B2 181D4 00A00
+inside @pl_feet_far+1.a12e @fig_keep+0.0000 25A8F 225AE 1D129 @end+D247h @end+23080h 2AE62 2AE2F 181D4 00A00
+inside @end+29493h @end+29490h @end+17367h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
+inside @end+25923h @end+25920h @end+17367h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
