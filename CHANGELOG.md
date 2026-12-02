@@ -2,7 +2,12 @@
 
 What changed, newest first. The dates are the commits'.
 
-## Unreleased
+## 0.1.3 alpha (2 December 2026; for Obsidian Edition 2.20.3)
+
+**Entry lists for Obsidian Edition 2.20.3** (2 December, #59)
+- The mod's #546 (a shop's stack offered and paid at its total, both games) changed DSCLOG and DSCLOG2: lists for
+  DSCLOG 523ca5f2 and DSCLOG2 d68cd5a3. Both games converged clean in round 1; on the program a fight and a rest in
+  each game, with no "no function" in dsun.log.
 
 **Translations: the program's text from a file, any length, and 8-bit script text** (2 December)
 - `DSUN_STRINGS.TXT` beside a game's `DSUN.EXE` replaces the program's own strings (English, a tab,

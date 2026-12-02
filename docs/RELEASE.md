@@ -54,12 +54,13 @@ or, where a tag can't be pushed (a cloud session), start the workflow by hand on
 as its `release_tag` (`gh api repos/daaki85/darksun-recompiled/actions/workflows/build.yml/dispatches
 -f ref=main -f inputs[release_tag]=vX.Y`): the release then makes the tag on that commit.
 
-The workflow's `publish` job then makes the GitHub release on the tag: the Windows zip and Linux tarball
-from the tagged commit, after their smoke jobs pass,
-with `docs/releases/<tag>.md` as its text (include the notes in `docs/releases/unreleased.md`
-and merge the tag-specific file before tagging). An alpha is
-tagged `vX.Y-alpha` and published as a pre-release; its text names the mod release it was made for
-and states its known issues plainly.
+After both smoke jobs pass, the workflow's `publish` job publishes the Windows zip and Linux
+tarball from the tagged commit. It uses `docs/releases/<tag>.md` as the release text. Include the
+notes from `docs/releases/unreleased.md` and merge the tag-specific file before tagging.
+
+An alpha uses the tag `vX.Y-alpha` and is published as a full release marked latest so it appears
+on the repository page. The title and release text identify it as an alpha. The text names the
+mod release it was made for and states its known issues plainly.
 
 ## Numbering
 

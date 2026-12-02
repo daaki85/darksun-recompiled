@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Publish a release: the tag to make on this commit (vX.Y, or vX.Y-alpha for a pre-release); empty for a plain run"
+        description: "Publish a release: the tag to make on this commit (vX.Y, or vX.Y-alpha); empty for a plain run"
         required: false
         default: ""
 jobs:
@@ -238,10 +238,11 @@ jobs:
         if: always()
         run: rm -rf game install mod rel/darksun-recompiled/build
 
-  # A pushed tag vX.Y (or vX.Y-alpha, a pre-release), or a run started by hand with release_tag on a
+  # A pushed tag vX.Y (or vX.Y-alpha), or a run started by hand with release_tag on a
   # branch (the tag is then made on that run's commit), publishes its GitHub release: the zip the
   # release job built and checked from that commit, once the windows job has built and started every
-  # game from it, with docs/releases/<tag>.md as its text (docs/RELEASE.md).
+  # game from it, with docs/releases/<tag>.md as its text (docs/RELEASE.md). Every release, an alpha
+  # too, is a full release made the latest, so the repository's page shows it (a pre-release isn't).
   publish:
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     runs-on: ubuntu-24.04
@@ -261,8 +262,7 @@ jobs:
           linux=rel-linux/darksun-recompiled-linux-x64.tar.gz
           python3 tools/check_release.py "$linux"
           [ -f "docs/releases/$TAG.md" ] || { echo "no docs/releases/$TAG.md"; exit 1; }
-          case "$TAG" in *-*) PRE=--prerelease;; *) PRE=;; esac
           case "$TAG" in v[0-9]*) ;; *) echo "not a release tag: $TAG"; exit 1;; esac
           if [ "$GITHUB_REF_NAME" = "$TAG" ]; then AT=--verify-tag; else AT="--target $GITHUB_SHA"; fi
-          gh release create "$TAG" darksun-recompiled-windows-x64.zip "$linux" $AT $PRE \
+          gh release create "$TAG" darksun-recompiled-windows-x64.zip "$linux" $AT --latest \
             --title "Dark Sun Recompiled $(echo "${TAG#v}" | tr - ' ')" --notes-file "docs/releases/$TAG.md"
