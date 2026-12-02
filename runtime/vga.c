@@ -20,6 +20,7 @@ static uint8_t g_latch[4];
 static uint8_t g_tag[4][65536];
 static uint8_t g_latch_tag[4];
 static int g_tag_on;
+static unsigned g_row_at[240];                  /* (each row's address in the last render: vga_pointer_at) */
 void vga_tag(int on) { g_tag_on = on; }
 static uint8_t g_seq[8], g_seq_i;
 static uint8_t g_gc[16], g_gc_i;
@@ -269,6 +270,7 @@ void vga_render(uint32_t *rgba, int *w, int *h)
     }
     for (int y = 0; y < H; y++) {
         unsigned row = (y >= lc_line) ? (unsigned)(y - lc_line) * pitch : start + (unsigned)y * pitch;
+        g_row_at[y] = row;
         for (int x = 0; x < W; x++) {
             uint8_t c;
             if (chain4()) {
@@ -284,30 +286,11 @@ void vga_render(uint32_t *rgba, int *w, int *h)
     if (!chain4()) panel_overlay(rgba, W, H, pal);
 }
 
-/* For panel.c: whether the byte of the planes at screen pixel (x, y) of the page shown is the
- * game's pointer's (vga_tag) */
+/* For panel.c: whether the byte of the planes at screen pixel (x, y) of the picture vga_render
+ * just made is the game's pointer's (vga_tag): the row's address as the render took it (the start
+ * address, or 0 below the line compare's split) */
 int vga_pointer_at(int x, int y)
 {
-    unsigned start = ((unsigned)g_crtc[0x0C] << 8) | g_crtc[0x0D], pitch = g_crtc[0x13] * 2u;
-    return g_tag[x & 3][(start + (unsigned)y * pitch + (unsigned)(x >> 2)) & 0xFFFF];
-}
-
-void vga_save_bmp(const char *path)
-{
-    static uint32_t px[640 * 400];
-    int w, h;
-    vga_render(px, &w, &h);
-    FILE *f = fopen(path, "wb");
-    if (!f) return;
-    uint32_t sz = 54 + (uint32_t)(w * h * 3);
-    uint8_t hd[54] = {'B', 'M'};
-    memcpy(hd + 2, &sz, 4); hd[10] = 54; hd[14] = 40;
-    int32_t ww = w, hh = -h; memcpy(hd + 18, &ww, 4); memcpy(hd + 22, &hh, 4);
-    hd[26] = 1; hd[28] = 24;
-    fwrite(hd, 1, 54, f);
-    for (int i = 0; i < w * h; i++) {
-        uint8_t b[3] = {(uint8_t)px[i], (uint8_t)(px[i] >> 8), (uint8_t)(px[i] >> 16)};
-        fwrite(b, 1, 3, f);
-    }
-    fclose(f);
+    if (y < 0 || y >= 240) return 0;
+    return g_tag[x & 3][(g_row_at[y] + (unsigned)(x >> 2)) & 0xFFFF];
 }
