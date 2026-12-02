@@ -153,9 +153,7 @@ jobs:
         if: steps.games.outputs.have
         run: |
           sh tools/ci_games.sh install game
-          export DSUN="$RUNNER_TEMP/darksun-recompiled/dsun"
-          "$DSUN" --headless --build-only --game "$PWD/game/ds1"
-          /usr/bin/python3 tests/run.py intro
+          /usr/bin/python3 tests/release_title.py "$RUNNER_TEMP/darksun-recompiled/dsun" game/ds1
 
   # The release on Windows, as a player has it: each compiler builds Shattered Lands' module from
   # the game, and the game runs; how fast each runs goes to the log and the run's summary
