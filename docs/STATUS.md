@@ -1,5 +1,7 @@
 # Status
 
+The inventory round-trip traces now cover both games and both Obsidian Edition builds. The SL view asks for 60,000 bytes at the pens, and the sequel for 37,600 after the ambush. The long-session failure remains open. [Phase 0 report](HEAP-PROFILE.md)
+
 ## The 0.1 alpha (30 November 2026, for Obsidian Edition 2.20.0)
 
 Checked on this build, as a player's program has it (`-DGAME_BUILDS=none`, each game built from

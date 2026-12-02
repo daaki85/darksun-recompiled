@@ -1,0 +1,22 @@
+# Start in grate-user. F2 later loads fountain-user into the same process.
+tags = ["ds1", "ds1o"]
+
+[slots]
+2 = "fountain-user"
+
+[[phase]]
+# Rip open the grate, descend, answer the Tari's toll, and leave the conversation.
+input = """
+0:move=61,49 1:click=61,49 5:key=Y 8:key=1 11:key=SPC 15:click=61,49
+19:key=Y 23:key=SPC 53:key=2 57:key=2 60:key=SPC 64:key=3 67:key=SPC
+"""
+settle = 10
+region = 0x28
+combat = false
+
+[[phase]]
+# Load slot two, dismiss Pehtucl's speech and wait for the player's combat turn.
+input = "0:key=F2 4:move=124,57 5:click=124,57 8:move=252,47 9:click=252,47 30:click=157,30 34:click=157,30"
+settle = 18
+region = 0x29
+combat = true

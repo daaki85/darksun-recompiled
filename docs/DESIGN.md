@@ -1,5 +1,9 @@
 # How it works
 
+## Measuring the conventional heap
+
+A Linux developer lift can observe the original Borland allocator, its free ring, the DOS MCB chain and completed map opens. The probe runs on the game thread at allocation and view boundaries. The normal lifter and player modules use the original guest address calculation. [Memory measurements and reproduction](HEAP-PROFILE.md)
+
 ## The pipeline
 
 1. **`tools/build_image.py`** builds the guest's memory as DOS would leave it

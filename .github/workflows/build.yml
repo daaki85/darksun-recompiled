@@ -20,6 +20,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
+      - name: Heap soak verifier
+        run: python3 tests/test_heap_soak.py
       - name: Packages
         run: |
           sudo apt-get update -q
