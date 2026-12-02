@@ -26,8 +26,10 @@ static int is_unbuilt(const GameDesc *g) { return g->dispatch == NULL; }   /* a 
 /* ---- the modules --------------------------------------------------------------
  * build/<tag>, beside the current folder or the program, holds a game's image and, in a release,
  * its module and built-from.txt: the builder's format and the files it was made from (their
- * sizes and CRC-32s), so a module made from another release of the mod's helper is made again. */
-#define DS_BUILD_FORMAT 1
+ * sizes and CRC-32s), so a module made from another release of the mod's helper is made again.
+ * The format goes up when the image's layout changes, so a module made by an older builder is made
+ * again rather than run: 2 since the game loads at 00A0h (it was 0810h; 2026-12-01). */
+#define DS_BUILD_FORMAT 2
 
 const char *module_dir(const char *tag)          /* the build folder with this game's module, or NULL */
 {

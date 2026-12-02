@@ -1,51 +1,43 @@
 # helper f860ad9e, loaded at B010h (tools/entries_carry.py)
-misses 00001
-misses 00002
-misses 000BA
-misses 000E2
-misses 004BD
-misses 01302
-misses 0300F
-misses 0381F
-misses 083FC
-misses 08487
-misses 0899B
-misses 09E3A
-misses 09F6D
-misses 0B78B
-misses 0D109
-misses 0D453
-misses 0E9AD
-misses 0EED0
-misses 11CBE
-misses 136A8
-misses 17B4E
-misses 1CD00
-misses 1D08D
-misses 1D93E
-misses 1D94D
-misses 2E47E
-misses 2E502
-misses 382FF
-misses 3BF5C
-misses 3C069
-misses 3F88A
-misses 4351F
-misses 48E37
-misses 4A135
-misses 5B76C
-misses 66616
-misses 68505
-misses 69F92
-misses 6C931
-misses 6C9A5
-misses 7100A
-misses 7145D
-misses 73662
-misses 74FE3
-misses 768F0
-misses 797FF
-misses 8AEF0
+misses 00CFC
+misses 00D87
+misses 0129B
+misses 0273A
+misses 0286D
+misses 0408B
+misses 05A09
+misses 05D53
+misses 072AD
+misses 077D0
+misses 0A5BE
+misses 0BFA8
+misses 1044E
+misses 15600
+misses 1598D
+misses 1623E
+misses 1624D
+misses 26D7E
+misses 26E02
+misses 30BFF
+misses 3485C
+misses 34969
+misses 3818A
+misses 3BE1F
+misses 41737
+misses 42A35
+misses 5406C
+misses 5EF16
+misses 60E05
+misses 62892
+misses 65231
+misses 652A5
+misses 6990A
+misses 69D5D
+misses 6BF62
+misses 6D8E3
+misses 6F1F0
+misses 720FF
+misses 837F0
 misses 9D00C
 misses @probe_heap+0.0000
 misses @probe_heap.orig+2.a1a6
@@ -987,115 +979,115 @@ misses @fig_draws+3Eh=4896
 misses @pierce_swing_far+0.0000
 misses @pierce_find_far+0.0000
 misses @pierce_find_t+0.0000
-inside 09333 09331 0965C 37BB2 2142F 1D221 08100
-inside 09229 09227 37C3C 2142F 1D221 08100
-inside 383F7 37E78 @end+3B143h @end+3AA50h @end+341Eh @end+CED8h 1D221 08100
-inside 1F7AE 1D221 08100
-inside 3835C @tint_pass+9h=8758 382FF @end+3B7A1h @end+3AD10h @end+36DEh @end+D198h 1D221 08100
-inside 38368 @tint_pass+9h=8758 382FF @end+3B7A1h @end+3AD10h @end+36DEh @end+D198h 1D221 08100
-inside 2E8AB @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label+0.0000 @probe_win+0.0000 2E5D8 @end+1F24Dh @end+1F020h @end+225B0h
-inside @end+3950h @end+D108h 1D221 08100
-inside @mouse_init+0.0000 37E78 @end+3B373h @end+3AC80h @end+364Eh @end+D108h 1D221 08100
-inside @cine_end+0.0000 @end+D108h 1D221 08100
-inside @cine_step+0.0000 @end+3AC80h @end+364Eh @end+D108h 1D221 08100
-inside @mouse_set+0.0000 @end+D108h 1D221 08100
-inside @pic_full+0.0000 27343 1F8F3 @end+227E0h 2DB4A 2DB17 1D221 08100
-inside @cr_open+0.0000 @end+1BE81h @end+34064h 2DB4A 2DB17 1D221 08100
-inside @pic_place+0.0000 27343 1F8F3 @end+227E0h 2DB4A 2DB17 1D221 08100
-inside @pic_fail+0.0000 28BFF 282E2 27187 2658A @end+E85Ch @end+E51Eh 1F8F3 @end+227E0h 2DB4A 2DB17 1D221 08100
-inside @cr_name+0.0000 @end+1BE81h @end+34064h 2DB4A 2DB17 1D221 08100
-inside @pic_count+0.0000 27343 1F8F3 @end+227E0h 2DB4A 2DB17 1D221 08100
-inside @draw_site+0.0000 213E1 1F8F3 @end+1F81Ah 2DB4A 2DB17 1D221 08100
-inside @cr_hp+0.0000 @end+11B1Fh @end+1BE81h @end+34064h 2DB4A 2DB17 1D221 08100
-inside @rl_try+0.0000 @end+1169Bh @end+FD75h @end+11B1Fh @end+1BE81h @end+34064h 2DB4A 2DB17 1D221 08100
-inside @rl_roll+0.0000 @end+FD75h @end+11B1Fh @end+1BE81h @end+34064h 2DB4A 2DB17 1D221 08100
-inside @spread_gather+0.0000 1F8F3 @end+227E0h 2DB4A 2DB17 1D221 08100
-inside @req_site+0.0000 0D678 0C698 0C571 0C4D1 0BAD0 1F8F3 @end+227E0h 2DB4A 2DB17 1D221 08100
-inside @reach_site+0.0000 233BD 1F0C4 1F4B3 1F761 1D221 08100
-inside @area_site+0.0000 1D221 08100
-inside @rl_sum+0.0000 @end+1169Bh @end+FD75h @end+11B1Fh @end+1BE81h @end+34064h 2DB4A 2DB17 1D221 08100
-inside @end+27575h @end+27573h @end+17326h 0E025 0C698 0C571 0C4D1 23A37 233BD 1F0C4 1F4B3 1F761 1D221 08100
-inside @acid_round+0.0000 @end+3E17h 1F4B3 1F761 1D221 08100
-inside @cr_age+0.0000 @end+FD75h @end+11B1Fh @end+1BE81h @end+34064h 2DB4A 2DB17 1D221 08100
-inside @cast_site+0.0000 @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @flame_site+0.0000 @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @area_dmg+0.0000 @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @heat_site+0.0000 @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @end+2340h @end+233Eh 1DD97 1E048 1E9C3 31320 30E14 2DD75 1D221 08100
-inside @stink_site+0.0000 @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @th_hit+0.0000 @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @acid_use+0.0000 @end+24BFFh @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @wander_dmg+0.0000 @end+24BFFh @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @amulet_mr+0.0000 @end+24605h @end+24BFFh @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @cloud_kill+0.0000 @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @cah_swing+0.0000 @end+4CC9h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @acid_once+0.0000 @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @hd_save+0.0000 @end+244B1h @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @save_sum+0.0000 @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @acid_rounds+0.0000 @end+21191h @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @blur_save+0.0000 @end+244B1h @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @save_nat+0.0000 @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @rainbow_hurt+0.0000 @end+24441h @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @lowres_site+0.0000 @end+24605h @end+24BFFh @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @bio_site+0.0000 @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @held_hit+0.0000 @end+4CC9h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @fshield_save+0.0000 @end+244B1h @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @spray_site+0.0000 @end+244B1h @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @stab_roll+0.0000 @end+4CC9h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @held_damage+0.0000 @end+4CC9h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @rg_two+0.0000 @end+4CC9h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @regen_site+0.0000 1D221 08100
-inside @shadow_drain+0.0000 @end+24F79h @end+23659h @end+235E8h @end+54EAh @end+4CC9h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @tari_bite+0.0000 @end+23659h @end+235E8h @end+54EAh @end+4CC9h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @cah_hit+0.0000 @end+4CC9h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @cah_two+0.0000 @end+4CC9h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @cr_name3+0.0000 @end+1237Ch @end+120EEh 2DB4A 2DB17 1D221 08100
-inside @pk_hover+0.0000 @lv_ask+0.0000 @lv_check+0.0000 @cr_weapons+0.0000 @end+1237Ch @end+120EEh 2DB4A 2DB17 1D221 08100
-inside @shadow_pass.build+2.7e47 @page_setup+0.0000 @shadow_pass+0.0000 @floor_post+0.0000 213E1 1F8F3 @end+1F81Ah 2DB4A 2DB17 1D221 08100
-inside @floor_post+6.931a @floor_post+0.0000 213E1 1F8F3 @end+1F81Ah 2DB4A 2DB17 1D221 08100
-inside @feet_far+1.a12e @page_setup+0.0000 @shadow_pass+0.0000 @floor_post+0.0000 213E1 21571 @centre_on+0.0000 @view_again+0.0000 @probe_scroll+0.0000 1F761 1D221 08100
-inside 212F0 @probe_scroll+0.0000 1F761 1D221 08100
-inside @save_label.state+3.3bba @save_label+0.0000 @probe_win+0.0000 2E5D8 @end+1F47Dh @end+1F250h @end+227E0h 2DB4A 2DB17 1D221 08100
-inside @save_label.done+0.0000 @save_label+0.0000 @probe_win+0.0000 2E5D8 @end+1F47Dh @end+1F250h @end+227E0h 2DB4A 2DB17 1D221 08100
-inside @ring_points_far+1.a12e @page_setup+0.0000 @shadow_pass+0.0000 @floor_post+0.0000 213E1 21571 @centre_on+0.0000 @view_again+0.0000 @probe_scroll+0.0000 1F761 1D221 08100
-inside 29382 @probe_scroll+0.0000 1F761 1D221 08100
-inside @probe_attacks.missile+9.9961 @probe_attacks+0.0000 @end+54EAh @end+4CC9h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @our_key+1.a12e @our_key+0.0000 @int16+0.0000 382FF 215E4 1F761 1D221 08100
-inside 17161 @panel_draw_other+1Eh=3158 @dust_nudge.cam+4.8305 1F761 1D221 08100
-inside @ticks+63.0456 @int16+0.0000 382FF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 1D221 08100
-inside @seg_space+78h @int16+0.0000 382FF 3E075 22812 @end+229E8h 1D221 08100
-inside @end+1CA10h 1F761 1D221 08100
-inside @end+1CA13h 1F761 1D221 08100
-inside @panel_tick+8.b022 @panel_tick+0.0000 @probe_scroll+0.0000 1F761 1D221 08100
-inside @probe_win+11.bffd @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label+0.0000 @probe_win+0.0000 2E5D8 @end+1F47Dh @end+1F250h
-inside @kit_psp+11.b2bc @kit_psp+0.0000 @probe_psp_table+0.0000 @end+9170h @end+33276h @end+318C0h 2E5D8 @end+31B75h @end+1C4A3h 1E4DE 2DB4A 2DB17 1D221 08100
-inside @int16.peek+7.ba83 @our_key+0.0000 @int16+0.0000 382FF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 1D221 08100
-inside @int16.again+7.4c9c @our_key+0.0000 @int16+0.0000 382FF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 1D221 08100
-inside @probe_scroll.panel+1.a12e @panel_tick+0.0000 @probe_scroll+0.0000 1F761 1D221 08100
-inside @probe_psp_table+6.1e08 @kit_psp+0.0000 @probe_psp_table+0.0000 @end+9170h @end+33276h @end+318C0h 2E5D8 @end+31B75h @end+1C4A3h 1E4DE 2DB4A 2DB17 1D221 08100
-inside @end+9205h @probe_psp_table+0.0000 @end+9170h @end+33276h @end+318C0h 2E5D8 @end+31B75h @end+1C4A3h 1E4DE 2DB4A 2DB17 1D221 08100
-inside @end+5544h @end+54EAh @end+4CC9h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @end+1D51Fh 1F761 1D221 08100
-inside @end+1D51Eh 1F761 1D221 08100
-inside 3D581 2DB4A 2DB17 1D221 08100
-inside @end+213E0h 1F761 1D221 08100
-inside @end+213E2h 1F761 1D221 08100
-inside 1F7B1 @probe_scroll+0.0000 1F761 1D221 08100
-inside @ammo_okay+0.0000 @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @filt+16.94f7 @cr_weapons+0.0000 @end+1237Ch @end+120EEh 2DB4A 2DB17 1D221 08100
-inside @ammo_turn+0.0000 @end+4CC9h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @cloud_save+0.0000 @end+244B1h @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 1F4B3 1F761 1D221 08100
-inside @end+1D6B7h 1F761 1D221 08100
-inside @end+1D6C1h 1F761 1D221 08100
-inside @end+1D09Fh 1F761 1D221 08100
-inside @end+1D0F1h 1F761 1D221 08100
-inside @probe_missile_line.held+15.9741 @probe_missile_line+0.0000 @end+1DBBFh @end+1D9FCh @end+1AD53h @end+175BCh 2E5D8 @end+179CBh @end+1C4A3h 1E4DE 2DB4A 2DB17 1D221 08100
-inside @sq_aoo+63.0456 @int16+0.0000 382FF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 1D221 08100
-inside @look_full+3.518e @int16+0.0000 382FF 3E075 22812 @end+229E8h 1D221 08100
-inside @look_full+67.d04f @int16+0.0000 382FF 3E075 22812 @end+229E8h 1D221 08100
-inside 239E5 1F0C4 1F4B3 1F761 1D221 08100
-inside @large_bits+16.63fa @int16+0.0000 382FF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 1D221 08100
-inside @ticks+59.e5de @int16+0.0000 382FF 3E075 22812 @end+229E8h 1D221 08100
-inside @end+1D903h 1F761 1D221 08100
-inside @end+238B5h @end+238B3h @end+17326h 0E025 0C698 0C571 0C4D1 23A37 233BD 1F0C4 1F4B3 1F761 1D221 08100
-inside @our_key+2.6899 @our_key+0.0000 @int16+0.0000 382FF @end+33E31h @end+333A0h @end+364Eh @end+D108h 1D221 08100
+inside 01C33 01C31 01F5C 304B2 19D2F 15B21 00A00
+inside 01B29 01B27 3053C 19D2F 15B21 00A00
+inside 30CF7 30778 @end+3B143h @end+3AA50h @end+341Eh @end+CED8h 15B21 00A00
+inside 180AE 15B21 00A00
+inside 30C5C @tint_pass+9h=8758 30BFF @end+3B7A1h @end+3AD10h @end+36DEh @end+D198h 15B21 00A00
+inside 30C68 @tint_pass+9h=8758 30BFF @end+3B7A1h @end+3AD10h @end+36DEh @end+D198h 15B21 00A00
+inside 271AB @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label+0.0000 @probe_win+0.0000 26ED8 @end+1F24Dh @end+1F020h @end+225B0h
+inside @end+3950h @end+D108h 15B21 00A00
+inside @mouse_init+0.0000 30778 @end+3B373h @end+3AC80h @end+364Eh @end+D108h 15B21 00A00
+inside @cine_end+0.0000 @end+D108h 15B21 00A00
+inside @cine_step+0.0000 @end+3AC80h @end+364Eh @end+D108h 15B21 00A00
+inside @mouse_set+0.0000 @end+D108h 15B21 00A00
+inside @pic_full+0.0000 1FC43 181F3 @end+227E0h 2644A 26417 15B21 00A00
+inside @cr_open+0.0000 @end+1BE81h @end+34064h 2644A 26417 15B21 00A00
+inside @pic_place+0.0000 1FC43 181F3 @end+227E0h 2644A 26417 15B21 00A00
+inside @pic_fail+0.0000 214FF 20BE2 1FA87 1EE8A @end+E85Ch @end+E51Eh 181F3 @end+227E0h 2644A 26417 15B21 00A00
+inside @cr_name+0.0000 @end+1BE81h @end+34064h 2644A 26417 15B21 00A00
+inside @pic_count+0.0000 1FC43 181F3 @end+227E0h 2644A 26417 15B21 00A00
+inside @draw_site+0.0000 19CE1 181F3 @end+1F81Ah 2644A 26417 15B21 00A00
+inside @cr_hp+0.0000 @end+11B1Fh @end+1BE81h @end+34064h 2644A 26417 15B21 00A00
+inside @rl_try+0.0000 @end+1169Bh @end+FD75h @end+11B1Fh @end+1BE81h @end+34064h 2644A 26417 15B21 00A00
+inside @rl_roll+0.0000 @end+FD75h @end+11B1Fh @end+1BE81h @end+34064h 2644A 26417 15B21 00A00
+inside @spread_gather+0.0000 181F3 @end+227E0h 2644A 26417 15B21 00A00
+inside @req_site+0.0000 05F78 04F98 04E71 04DD1 043D0 181F3 @end+227E0h 2644A 26417 15B21 00A00
+inside @reach_site+0.0000 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @area_site+0.0000 15B21 00A00
+inside @rl_sum+0.0000 @end+1169Bh @end+FD75h @end+11B1Fh @end+1BE81h @end+34064h 2644A 26417 15B21 00A00
+inside @end+27575h @end+27573h @end+17326h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @acid_round+0.0000 @end+3E17h 17DB3 18061 15B21 00A00
+inside @cr_age+0.0000 @end+FD75h @end+11B1Fh @end+1BE81h @end+34064h 2644A 26417 15B21 00A00
+inside @cast_site+0.0000 @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @flame_site+0.0000 @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @area_dmg+0.0000 @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @heat_site+0.0000 @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @end+2340h @end+233Eh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
+inside @stink_site+0.0000 @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @th_hit+0.0000 @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @acid_use+0.0000 @end+24BFFh @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @wander_dmg+0.0000 @end+24BFFh @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @amulet_mr+0.0000 @end+24605h @end+24BFFh @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @cloud_kill+0.0000 @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @cah_swing+0.0000 @end+4CC9h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @acid_once+0.0000 @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @hd_save+0.0000 @end+244B1h @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @save_sum+0.0000 @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @acid_rounds+0.0000 @end+21191h @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @blur_save+0.0000 @end+244B1h @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @save_nat+0.0000 @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @rainbow_hurt+0.0000 @end+24441h @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @lowres_site+0.0000 @end+24605h @end+24BFFh @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @bio_site+0.0000 @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @held_hit+0.0000 @end+4CC9h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @fshield_save+0.0000 @end+244B1h @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @spray_site+0.0000 @end+244B1h @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @stab_roll+0.0000 @end+4CC9h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @held_damage+0.0000 @end+4CC9h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @rg_two+0.0000 @end+4CC9h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @regen_site+0.0000 15B21 00A00
+inside @shadow_drain+0.0000 @end+24F79h @end+23659h @end+235E8h @end+54EAh @end+4CC9h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @tari_bite+0.0000 @end+23659h @end+235E8h @end+54EAh @end+4CC9h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @cah_hit+0.0000 @end+4CC9h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @cah_two+0.0000 @end+4CC9h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @cr_name3+0.0000 @end+1237Ch @end+120EEh 2644A 26417 15B21 00A00
+inside @pk_hover+0.0000 @lv_ask+0.0000 @lv_check+0.0000 @cr_weapons+0.0000 @end+1237Ch @end+120EEh 2644A 26417 15B21 00A00
+inside @shadow_pass.build+2.7e47 @page_setup+0.0000 @shadow_pass+0.0000 @floor_post+0.0000 19CE1 181F3 @end+1F81Ah 2644A 26417 15B21 00A00
+inside @floor_post+6.931a @floor_post+0.0000 19CE1 181F3 @end+1F81Ah 2644A 26417 15B21 00A00
+inside @feet_far+1.a12e @page_setup+0.0000 @shadow_pass+0.0000 @floor_post+0.0000 19CE1 19E71 @centre_on+0.0000 @view_again+0.0000 @probe_scroll+0.0000 18061 15B21 00A00
+inside 19BF0 @probe_scroll+0.0000 18061 15B21 00A00
+inside @save_label.state+3.3bba @save_label+0.0000 @probe_win+0.0000 26ED8 @end+1F47Dh @end+1F250h @end+227E0h 2644A 26417 15B21 00A00
+inside @save_label.done+0.0000 @save_label+0.0000 @probe_win+0.0000 26ED8 @end+1F47Dh @end+1F250h @end+227E0h 2644A 26417 15B21 00A00
+inside @ring_points_far+1.a12e @page_setup+0.0000 @shadow_pass+0.0000 @floor_post+0.0000 19CE1 19E71 @centre_on+0.0000 @view_again+0.0000 @probe_scroll+0.0000 18061 15B21 00A00
+inside 21C82 @probe_scroll+0.0000 18061 15B21 00A00
+inside @probe_attacks.missile+9.9961 @probe_attacks+0.0000 @end+54EAh @end+4CC9h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @our_key+1.a12e @our_key+0.0000 @int16+0.0000 30BFF 19EE4 18061 15B21 00A00
+inside 0FA61 @panel_draw_other+1Eh=3158 @dust_nudge.cam+4.8305 18061 15B21 00A00
+inside @ticks+63.0456 @int16+0.0000 30BFF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 15B21 00A00
+inside @seg_space+78h @int16+0.0000 30BFF 36975 1B112 @end+229E8h 15B21 00A00
+inside @end+1CA10h 18061 15B21 00A00
+inside @end+1CA13h 18061 15B21 00A00
+inside @panel_tick+8.b022 @panel_tick+0.0000 @probe_scroll+0.0000 18061 15B21 00A00
+inside @probe_win+11.bffd @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label+0.0000 @probe_win+0.0000 26ED8 @end+1F47Dh @end+1F250h
+inside @kit_psp+11.b2bc @kit_psp+0.0000 @probe_psp_table+0.0000 @end+9170h @end+33276h @end+318C0h 26ED8 @end+31B75h @end+1C4A3h 16DDE 2644A 26417 15B21 00A00
+inside @int16.peek+7.ba83 @our_key+0.0000 @int16+0.0000 30BFF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 15B21 00A00
+inside @int16.again+7.4c9c @our_key+0.0000 @int16+0.0000 30BFF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 15B21 00A00
+inside @probe_scroll.panel+1.a12e @panel_tick+0.0000 @probe_scroll+0.0000 18061 15B21 00A00
+inside @probe_psp_table+6.1e08 @kit_psp+0.0000 @probe_psp_table+0.0000 @end+9170h @end+33276h @end+318C0h 26ED8 @end+31B75h @end+1C4A3h 16DDE 2644A 26417 15B21 00A00
+inside @end+9205h @probe_psp_table+0.0000 @end+9170h @end+33276h @end+318C0h 26ED8 @end+31B75h @end+1C4A3h 16DDE 2644A 26417 15B21 00A00
+inside @end+5544h @end+54EAh @end+4CC9h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @end+1D51Fh 18061 15B21 00A00
+inside @end+1D51Eh 18061 15B21 00A00
+inside 35E81 2644A 26417 15B21 00A00
+inside @end+213E0h 18061 15B21 00A00
+inside @end+213E2h 18061 15B21 00A00
+inside 180B1 @probe_scroll+0.0000 18061 15B21 00A00
+inside @ammo_okay+0.0000 @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @filt+16.94f7 @cr_weapons+0.0000 @end+1237Ch @end+120EEh 2644A 26417 15B21 00A00
+inside @ammo_turn+0.0000 @end+4CC9h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @cloud_save+0.0000 @end+244B1h @end+23659h @end+1FECBh @end+1FE90h @end+A625h @end+22055h @end+6CF0h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @end+1D6B7h 18061 15B21 00A00
+inside @end+1D6C1h 18061 15B21 00A00
+inside @end+1D09Fh 18061 15B21 00A00
+inside @end+1D0F1h 18061 15B21 00A00
+inside @probe_missile_line.held+15.9741 @probe_missile_line+0.0000 @end+1DBBFh @end+1D9FCh @end+1AD53h @end+175BCh 26ED8 @end+179CBh @end+1C4A3h 16DDE 2644A 26417 15B21 00A00
+inside @sq_aoo+63.0456 @int16+0.0000 30BFF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 15B21 00A00
+inside @look_full+3.518e @int16+0.0000 30BFF 36975 1B112 @end+229E8h 15B21 00A00
+inside @look_full+67.d04f @int16+0.0000 30BFF 36975 1B112 @end+229E8h 15B21 00A00
+inside 1C2E5 179C4 17DB3 18061 15B21 00A00
+inside @large_bits+16.63fa @int16+0.0000 30BFF @end+3B711h @end+3AC80h @end+364Eh @end+D108h 15B21 00A00
+inside @ticks+59.e5de @int16+0.0000 30BFF 36975 1B112 @end+229E8h 15B21 00A00
+inside @end+1D903h 18061 15B21 00A00
+inside @end+238B5h @end+238B3h @end+17326h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @our_key+2.6899 @our_key+0.0000 @int16+0.0000 30BFF @end+33E31h @end+333A0h @end+364Eh @end+D108h 15B21 00A00
