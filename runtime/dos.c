@@ -82,7 +82,7 @@ static void fail(CPU *cpu, uint16_t err)
 }
 
 /* ---- memory control blocks -------------------------------------------------- */
-#define FIRST_MCB 0x07DF
+static uint16_t g_first_mcb;   /* the environment's MCB, the chain's first: 21h paragraphs below the game's PSP */
 
 static void mcb_set(CPU *cpu, uint16_t seg, char sig, uint16_t owner, uint16_t paras)
 {
@@ -93,7 +93,7 @@ static void mcb_set(CPU *cpu, uint16_t seg, char sig, uint16_t owner, uint16_t p
 
 static void mcb_merge(CPU *cpu)
 {
-    uint16_t s = FIRST_MCB;
+    uint16_t s = g_first_mcb;
     for (;;) {
         char sig = (char)cpu->mem[s * 16];
         uint16_t own = mem_read16(cpu, s, 1), sz = mem_read16(cpu, s, 3);
@@ -110,7 +110,7 @@ static void mcb_merge(CPU *cpu)
 
 static void mem_alloc(CPU *cpu)
 {
-    uint16_t want = cpu->bx, best = 0, s = FIRST_MCB, biggest = 0;
+    uint16_t want = cpu->bx, best = 0, s = g_first_mcb, biggest = 0;
     mcb_merge(cpu);
     for (;;) {
         char sig = (char)cpu->mem[s * 16];
@@ -386,14 +386,15 @@ void dos_init(CPU *cpu)
     for (int h = 0; h < MAXF; h++) g_files[h] = -1;
     g_files[0] = 0; g_files[1] = 2; g_files[2] = 2;      /* DOS's console goes to stderr */
     g_files[3] = 2; g_files[4] = 2;
-    g_psp = 0x0800;
-    mcb_set(cpu, FIRST_MCB, 'M', g_psp, 0x1F);                 /* environment */
+    g_psp = g_game->psp;                       /* (tools/build_image.py's PSP_SEG: low, where DOS puts a program) */
+    g_first_mcb = (uint16_t)(g_psp - 0x21);
+    mcb_set(cpu, g_first_mcb, 'M', g_psp, 0x1F);               /* environment (the image's ENV_SEG) */
     /* (the top of the game's memory as the image's PSP says it, the "first segment past ours":
      * A000h, or lower where the image keeps overlay modules below the video memory,
      * tools/build_image.py's low_area for Wake of the Ravager with the mod) */
     uint16_t top = mem_read16(cpu, g_psp, 2);
     if (top <= g_psp || top > 0xA000) top = 0xA000;
-    mcb_set(cpu, 0x07FF, 'Z', g_psp, (uint16_t)(top - 0x0800 - 1));
+    mcb_set(cpu, (uint16_t)(g_psp - 1), 'Z', g_psp, (uint16_t)(top - g_psp - 1));
     g_dta_seg = g_psp; g_dta_off = 0x80;
 }
 

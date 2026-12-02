@@ -1,30 +1,30 @@
 # helper 704822a3, loaded at B010h (tools/entries_carry.py)
-misses 083FC
-misses 08487
-misses 0899B
-misses 09E3A
-misses 09F6D
-misses 0B78B
-misses 0D109
-misses 0D453
-misses 0E9AD
-misses 0EED0
-misses 17B4E
-misses 1CD00
-misses 1D08D
-misses 1D93E
-misses 1D94D
-misses 2E47E
-misses 2E502
-misses 382FF
-misses 3BF5C
-misses 3C069
-misses 3F88A
-misses 48E37
-misses 4A135
-misses 5B76C
-misses 66616
-misses 69F92
+misses 00CFC
+misses 00D87
+misses 0129B
+misses 0273A
+misses 0286D
+misses 0408B
+misses 05A09
+misses 05D53
+misses 072AD
+misses 077D0
+misses 1044E
+misses 15600
+misses 1598D
+misses 1623E
+misses 1624D
+misses 26D7E
+misses 26E02
+misses 30BFF
+misses 3485C
+misses 34969
+misses 3818A
+misses 41737
+misses 42A35
+misses 5406C
+misses 5EF16
+misses 62892
 misses @hdr+0.0000
 misses @int_rand+0.0000
 misses @stub+0.0000
@@ -805,11 +805,10 @@ misses @save_label.state+3.3bba
 misses @save_label.done+0.0000
 misses @probe_win+11.bffd
 misses @tail_call.back+0.0000
-misses 74FE3
+misses 6D8E3
 misses @probe_adnd_slots.back+0.0000
-misses 01302
-misses 768F0
-misses 8AEF0
+misses 6F1F0
+misses 837F0
 misses @probe_rs_click.tail+0.0000
 misses @probe_text+1.a12e
 misses @spread_tick+20.fa84
@@ -817,19 +816,19 @@ misses @probe_msg+1.a12e
 misses @probe_rs_click.back+0.0000
 misses @panel_tick+8.b022
 misses @probe_scroll.panel+1.a12e
-inside 09333 09331 0965C 37BB2 2142F 1D221 08100
-inside 09229 09227 37C3C 2142F 1D221 08100
-inside 383F7 37E78 @end+3B373h @end+3AC80h @end+364Eh @end+D108h 1D221 08100
-inside 1F7AE 1D221 08100
-inside 17161 @panel_pseg+1h=0610 @mouse_event.give+Eh=94c6 1F761 1D221 08100
-inside 2E8AB @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label+0.0000 @probe_win+0.0000 2E5D8 @end+1F47Dh @end+1F250h @end+227E0h
-inside @save_label.state+3.3bba @save_label+0.0000 @probe_win+0.0000 2E5D8 @end+1F47Dh @end+1F250h @end+227E0h 2DB4A 2DB17 1D221 08100
-inside @save_label.done+0.0000 @save_label+0.0000 @probe_win+0.0000 2E5D8 @end+1F47Dh @end+1F250h @end+227E0h 2DB4A 2DB17 1D221 08100
-inside @probe_win+11.bffd @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label+0.0000 @probe_win+0.0000 2E5D8 @end+1F47Dh @end+1F250h
-inside @end+213E0h 1F761 1D221 08100
-inside @end+213E2h 1F761 1D221 08100
-inside @end+27575h @end+27573h @end+17326h 0E025 0C698 0C571 0C4D1 23A37 233BD 1F0C4 1F4B3 1F761 1D221 08100
-inside @panel_tick+8.b022 @panel_tick+0.0000 @probe_scroll+0.0000 1F761 1D221 08100
-inside @end+2340h @end+233Eh 1DD97 1E048 1E9C3 31320 30E14 2DD75 1D221 08100
-inside @probe_scroll.panel+1.a12e @panel_tick+0.0000 @probe_scroll+0.0000 1F761 1D221 08100
-inside 1F7B1 @probe_scroll+0.0000 1F761 1D221 08100
+inside 01C33 01C31 01F5C 304B2 19D2F 15B21 00A00
+inside 01B29 01B27 3053C 19D2F 15B21 00A00
+inside 30CF7 30778 @end+3B373h @end+3AC80h @end+364Eh @end+D108h 15B21 00A00
+inside 180AE 15B21 00A00
+inside 0FA61 @panel_pseg+1h=0610 @mouse_event.give+Eh=94c6 18061 15B21 00A00
+inside 271AB @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label+0.0000 @probe_win+0.0000 26ED8 @end+1F47Dh @end+1F250h @end+227E0h
+inside @save_label.state+3.3bba @save_label+0.0000 @probe_win+0.0000 26ED8 @end+1F47Dh @end+1F250h @end+227E0h 2644A 26417 15B21 00A00
+inside @save_label.done+0.0000 @save_label+0.0000 @probe_win+0.0000 26ED8 @end+1F47Dh @end+1F250h @end+227E0h 2644A 26417 15B21 00A00
+inside @probe_win+11.bffd @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label+0.0000 @probe_win+0.0000 26ED8 @end+1F47Dh @end+1F250h
+inside @end+213E0h 18061 15B21 00A00
+inside @end+213E2h 18061 15B21 00A00
+inside @end+27575h @end+27573h @end+17326h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @panel_tick+8.b022 @panel_tick+0.0000 @probe_scroll+0.0000 18061 15B21 00A00
+inside @end+2340h @end+233Eh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
+inside @probe_scroll.panel+1.a12e @panel_tick+0.0000 @probe_scroll+0.0000 18061 15B21 00A00
+inside 180B1 @probe_scroll+0.0000 18061 15B21 00A00
