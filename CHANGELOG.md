@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Loader patch switches in both games**
+- Shattered Lands and Wake of the Ravager use the Loader’s selected patches.
+  Changing Steady pace prompts for a full rebuild on the next start. The game
+  reuses that build while the prepared executable and other inputs stay the same.
+- A settings change during compilation can no longer stamp the previous selection
+  as current. Starting from another folder prefers the build beside the program.
+
 **Translations: the program's text from a file, any length, and 8-bit script text** (2 December)
 - `DSUN_STRINGS.TXT` beside a game's `DSUN.EXE` replaces the program's own strings (English, a tab,
   the translation, as raw 8-bit bytes). A longer translation moves to room made after the game's

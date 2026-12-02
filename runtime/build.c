@@ -36,7 +36,9 @@ static int is_unbuilt(const GameDesc *g) { return g->dispatch == NULL; }   /* a 
 const char *module_dir(const char *tag)          /* the build folder with this game's module, or NULL */
 {
     static char buf[2200];
-    const char *rels[2] = { "", g_base };
+    /* A rebuild writes beside the program. Prefer its matching module and image even
+     * when the working directory also contains a build of this tag. */
+    const char *rels[2] = { g_base, "" };
     for (int i = 0; i < 2; i++) {
         snprintf(buf, sizeof buf, "%sbuild/%s/%s", rels[i], tag, module_file());
         struct stat st;
@@ -282,7 +284,7 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force)
     if (text) snprintf(msg, sizeof msg, "The translation's %s beside %s has changed since %s was made. Dark Sun Recompiled will make it again with it now: a few minutes, once. A window shows how far it has got.",
                        STRINGS_FILE, g->exe, g->title);
     else if (more) snprintf(msg, sizeof msg, "Last time %s reached routines its build had missed. Dark Sun Recompiled will make it again with them now: under a minute, once.", g->title);
-    else snprintf(msg, sizeof msg, stale ? "%s was made from another release of the Obsidian Edition. Dark Sun Recompiled will make it again from the mod's files now: a few minutes, once. A window shows how far it has got."
+    else snprintf(msg, sizeof msg, stale ? "The Loader's patched game or helper has changed since %s was built. Build it again to play with the current patches? A full build with GCC can take several minutes."
                                     : "Dark Sun Recompiled makes %s from your own copy of the game the first time it starts it: a few minutes, once. A window shows how far it has got. Nothing is sent anywhere.", g->title);
     if (!ask(headless, msg)) return NULL;
     if (!is_unbuilt(g)) {                         /* (the old module is loaded: let it go before it is overwritten) */

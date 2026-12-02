@@ -32,6 +32,7 @@ import os
 import re
 import struct
 import sys
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import helper_symbols  # noqa: E402
@@ -196,6 +197,11 @@ def parse_mz(exe):
                 relocs=relocs)
 
 
+def input_stamp(data):
+    """The size and CRC of the exact executable bytes used for the image."""
+    return f'{len(data)} {zlib.crc32(data):08x}'
+
+
 def load_tsr(mem, path):
     """Load a resident helper's EXE at TSR_PSP_SEG the way DOS would (PSP,
     environment, image at PSP+10h), and return where it starts."""
@@ -224,7 +230,7 @@ def load_tsr(mem, path):
     mem[p + 0x81] = 0x0D
     for k in range(20):
         mem[p + 0x18 + k] = k if k < 5 else 0xFF
-    return dict(exe=os.path.basename(path).upper(), psp=TSR_PSP_SEG, load=load, env=env_seg,
+    return dict(exe=os.path.basename(path).upper(), stamp=input_stamp(exe), psp=TSR_PSP_SEG, load=load, env=env_seg,
                 cs=(mz['cs'] + load) & 0xFFFF, code_cs=load, ip=mz['ip'], ss=ss, sp=sp,
                 image=[base, base + len(image)], next_seg=env_seg + ((len(env) + 15) >> 4))
 
@@ -572,7 +578,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
     layout = dict(
         exe=os.path.basename(original or exe_path), exe_size=len(exe),
         disk_size=os.path.getsize(original) if original else len(exe),
-        tsr=tsr, mod=dict(dir=os.path.abspath(mod_dir), patches=applied, vectors=vectors) if mod_dir else None,
+        tsr=tsr, mod=dict(dir=os.path.abspath(mod_dir), stamp=input_stamp(exe), patches=applied, vectors=vectors) if mod_dir else None,
         int_sites=sites, int_originals=originals, real_returns=real_returns, interior_entries=interior_entries,
         smc_words=smc_words, smc_reads=smc_reads, gpl_8bit=gpl_8bit, font_8bit=font_at,
         layout_format=LAYOUT_FORMAT, psp_seg=PSP_SEG, load_seg=load, env_seg=ENV_SEG, top_of_dos=top_of_dos,
