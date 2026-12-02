@@ -311,7 +311,7 @@ def compile_module(out, tag, cc=None):
         flags += ['-fPIC']
     try:
         if kind == 'cc':
-            compile_gcc(out, cmd, flags, srcs, tmp, tag)
+            compile_gcc(out, cmd, flags, srcs, tmp)
         else:
             run_compiler(out, cmd + ['-shared'] + flags + ['-o', tmp] + srcs)
     except BuildError as e:
@@ -364,37 +364,11 @@ def cpu_times():
     return None
 
 
-def helper_tail_flags(out, obj, tag):
-    """GCC takes minutes optimizing a routine lifted from DSCLOG2's tail signature and buffers."""
-    if tag != 'ds2o':
-        return []
-    with open(os.path.join(out, 'layout.json')) as f:
-        segments = json.load(f)['code_segments']
-    for segment in segments:
-        if not segment.get('tail'):
-            continue
-        start = segment['seg'] * 16
-        signature = b'DSCLOG2 TAIL'
-        with open(os.path.join(out, 'image.bin'), 'rb') as image:
-            image.seek(start)
-            if image.read(len(signature)) != signature:
-                continue
-        # Name the one routine in a temporary compiler header. Keep all actual
-        # helper routines in the same C file at -O1, and gen/ as the lifter wrote it.
-        header = os.path.join(obj, 'tail-options.h')
-        with open(header, 'w') as f:
-            f.write('#if defined(__GNUC__) && !defined(__clang__)\n#include "recomp_all.h"\n')
-            f.write(f'void {tag}_fn_{start:05X}(CPU *cpu) __attribute__((optimize("O0")));\n#endif\n')
-        return ['-include', header]
-    return []
-
-
-def compile_gcc(out, cmd, flags, srcs, tmp, tag):
+def compile_gcc(out, cmd, flags, srcs, tmp):
     """GCC: each file on its own, as many at once as the machine has cores, then the link."""
     obj = os.path.join(out, 'obj')
     shutil.rmtree(obj, ignore_errors=True)
     os.makedirs(obj)
-    tail_flags = helper_tail_flags(out, obj, tag)
     # runtime/dos.c supplies SOUND.CFG: MT-32, SB Pro FM or GUS music,
     # always with SB Pro digital sound. Keep all selectable drivers at -O1.
     sound_drivers = {'drv_02.c', 'drv_08.c', 'drv_11.c', 'drv_17.c'}
@@ -415,8 +389,7 @@ def compile_gcc(out, cmd, flags, srcs, tmp, tag):
             o = objects[src]
             log = open(o + '.log', 'w')
             started = time.perf_counter()
-            extra = tail_flags if name.startswith('recomp_') else []
-            argv = cmd + ['-c', opt, '-fno-strict-aliasing'] + flags + extra + ['-o', o, src]
+            argv = cmd + ['-c', opt, '-fno-strict-aliasing'] + flags + ['-o', o, src]
             process = subprocess.Popen(argv, cwd=out, stdout=log, stderr=subprocess.STDOUT,
                                        creationflags=NO_WINDOW, env=compiler_env(cmd))
             running.append((process, log, o, started))

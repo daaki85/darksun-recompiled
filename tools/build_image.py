@@ -391,7 +391,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         syms = None
         if os.path.exists(asm):
             assembled = helper_symbols.assemble(asm)
-            syms = helper_symbols.symbols(asm, tsr_path, need, extra=('tail_go',), assembled=assembled)
+            syms = helper_symbols.symbols(asm, tsr_path, need, extra=('tail_go', 'tail_sig', 'lbl_slots'), assembled=assembled)
         if syms:
             inline_args = {syms[k]: 1 for k in ('kit_is_b', 'cr_is', 'cb_is') if k in syms}
             # DSCLOG's `call tail_go / dw ROUTINE` (since the mod's #425): the routine's word is data,
@@ -592,6 +592,10 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
                 t_off = secs['tail'][0]
                 t_len = sum(secs[k][1] for k in ('tail', 'tailz') if k in secs)
                 code_segs.append(dict(seg=tsr['load'] + t_off // 16, size=t_len, tsr=True, tail=True))
+                # Old saved and carried misses include tail_start in both helpers.
+                # Confirm its data alias against the matching binary before discarding it.
+                if syms and t_off in (syms.get('tail_sig'), syms.get('lbl_slots')):
+                    tsr['tail_data_start'] = tsr['load'] * 16 + t_off
                 tsr['end'] = tsr['load'] * 16 + t_off + t_len
             if tsr['cs'] != tsr['load']:
                 code_segs.append(dict(seg=tsr['cs'], size=tsr['image'][1] - tsr['cs'] * 16, tsr=True, install=True))
