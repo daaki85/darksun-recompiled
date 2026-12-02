@@ -357,9 +357,10 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         sequel = len(exe) == WOTR_SIZE
         asm = os.path.join(os.path.dirname(os.path.abspath(tsr_path)), 'dsclog2.asm' if sequel else 'dsclog.asm')
         need = helper_symbols.NEEDED_RAVAGER if sequel else helper_symbols.NEEDED
+        syms = None
         if os.path.exists(asm):
             assembled = helper_symbols.assemble(asm)
-        syms = helper_symbols.symbols(asm, tsr_path, need, extra=('tail_go',), assembled=assembled) if assembled else None
+            syms = helper_symbols.symbols(asm, tsr_path, need, extra=('tail_go',), assembled=assembled)
         if syms:
             inline_args = {syms[k]: 1 for k in ('kit_is_b', 'cr_is', 'cb_is') if k in syms}
             # DSCLOG's `call tail_go / dw ROUTINE` (since the mod's #425): the routine's word is data,
