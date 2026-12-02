@@ -17,6 +17,7 @@ tools/apply_patches.sh >/dev/null 2>&1 || true
 python3 tools/build_image.py game/ds1/DSUN.EXE --out build/ds1 | tail -1
 sh tools/entries.sh seed build/ds1
 python3 tools/find_funcs.py build/ds1 | head -1
+sh tools/game_strings.sh build/ds1 game/ds1   # (a translation's DSUN_STRINGS.TXT in the game's folder)
 names ds1 ds1
 python3 tools/lift.py build/ds1 | tail -1
 python3 tools/lift_drivers.py game/ds1/RESOURCE.GFF build/ds1 | tail -1
@@ -25,6 +26,7 @@ if [ -f game/ds2/DSUN.EXE ]; then
   python3 tools/build_image.py game/ds2/DSUN.EXE --out build/ds2 --args "-W0 -L" | tail -1
   sh tools/entries.sh seed build/ds2
   python3 tools/find_funcs.py build/ds2 | head -1
+  sh tools/game_strings.sh build/ds2 game/ds2   # (a translation's DSUN_STRINGS.TXT in the game's folder)
   names ds2 ds2
   python3 tools/lift.py build/ds2 | tail -1
   python3 tools/lift_drivers.py game/ds2/RESOURCE.GFF build/ds2 | tail -1

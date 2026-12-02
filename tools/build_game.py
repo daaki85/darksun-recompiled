@@ -16,6 +16,9 @@ sound drivers), then compiles the translated code with the TinyCC the release ca
 (builder/tcc), or $CC. Nothing it makes leaves the machine: the module, the image and the
 generated C stay in the output folder.
 
+A translation's DSUN_STRINGS.TXT beside the game's DSUN.EXE goes into every build of that game, the mod's
+too (tools/game_strings.py), and the program builds again when the file changes.
+
 The mod's builds (ds1o, ds2o) take the files the mod's Loader prepares in its dos folder
 (DSUNLOG.EXE or DSUNLOG2.EXE, the helper, and its sources: the helper's routines are read from
 them with nasm, which the release carries too) and the mod's dsloader beside that folder.
@@ -47,6 +50,8 @@ GAMES = {            # tag: (the file it is made from, the game's command tail, 
 HELPERS = {'ds1o': 'DSCLOG.EXE', 'ds2o': 'DSCLOG2.EXE'}
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)      # (the compiler's runs: no console of their own on Windows)
 SIZES = {'ds1': 611408, 'ds2': 634416, 'ct': 24761}
+STRINGS_FILE = 'DSUN_STRINGS.TXT'   # a translation's text for the game's program, beside its DSUN.EXE
+                                    # (tools/game_strings.py; runtime/build.c builds again when it changes)
 
 
 class BuildError(Exception):
@@ -443,6 +448,10 @@ def build(tag, game, out, mod_dos=None, cc=None):
         known = seed(out, tag)
     step('Finding the game\'s routines')
     run(['find_funcs.py', out], True)
+    strings = find(game, STRINGS_FILE) if tag != 'ct' else None
+    if strings:                                     # a translation's text (tools/game_strings.py: before the lifter)
+        say(f'      the translation\'s text from {strings}')
+        run(['game_strings.py', out, strings], True)
     step('Translating them to C (the longest step)')
     run(['lift.py', out], True)
     step('Translating the sound drivers')
@@ -459,6 +468,7 @@ def build(tag, game, out, mod_dos=None, cc=None):
         f.write(f'format={FORMAT}\ntag={tag}\nsource={stamp_of(src)}\n')
         if plain:
             f.write(f'patched={stamp_of(src)}\nhelper={stamp_of(helper)}\n')
+        f.write(f'strings={stamp_of(strings) if strings else "none"}\n')
         f.write(f'entries={known}\n')
         m = os.path.join(out, 'misses.txt')        # (a run that finds more has the program build it again)
         f.write(f'misses={len(open(m).read().split()) if os.path.exists(m) else 0}\n')

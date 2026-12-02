@@ -29,6 +29,9 @@ how-to: what you need, installing on Windows or Linux, starting each game
 and the Obsidian Edition, the window and the keys, saves, sound, and what
 to do when something goes wrong.
 
+**Translators:** [docs/TRANSLATING.md](docs/TRANSLATING.md): the program's own text from a file,
+longer than the English, and 8-bit script text, in both games.
+
 **This repository contains no game data or code, and neither does a release.** You need
 the GOG release of the game; everything made from it (the memory image, the generated C, the
 program or module built from it) is made on your machine and stays out of git and out of the

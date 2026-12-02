@@ -2,6 +2,20 @@
 
 What changed, newest first. The dates are the commits'.
 
+## Unreleased
+
+**Translations: the program's text from a file, any length, and 8-bit script text** (2 December)
+- `DSUN_STRINGS.TXT` beside a game's `DSUN.EXE` replaces the program's own strings (English, a tab,
+  the translation, as raw 8-bit bytes). A longer translation moves to room made after the game's
+  data, with every reference to it changed (`tools/game_strings.py`; `strings.log` in the build
+  folder says what became of each line). The program builds the game again when the file changes.
+- Script strings of kind 2 (`GPLDATA.GFF`) are a byte a character: the reader's shift is taken out.
+- Letters past 127 draw, and wrap, everywhere: the font's routines and the game's text windows
+  read the character unsigned (it was sign-extended: such letters vanished, and in the dialogue
+  each broke its line).
+- Both games: checked on Shattered Lands' character screen and arena dialogue, and Wake of the
+  Ravager's first conversation and exit box. How-to for translators: docs/TRANSLATING.md.
+
 ## 0.1.2 alpha (2 December 2026; for Obsidian Edition 2.20.2)
 
 **Entry lists for Obsidian Edition 2.20.2** (2 December, #58)
