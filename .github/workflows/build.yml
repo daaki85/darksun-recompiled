@@ -181,19 +181,38 @@ jobs:
           curl -sSL -o ie.zip https://github.com/dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip
           7z x -y -oie ie.zip >/dev/null
           PATH="$PWD/ie:$PATH" sh tools/ci_games.sh install game && rm -rf install ie ie.zip
-      - name: Reference GCC title screen on the same Windows runner
+      - name: Compare the baseline, all-O1 drivers and candidate on the same Windows runner
         if: inputs.profile_first_start && steps.games.outputs.have
         run: |
           git fetch --unshallow --no-tags origin main
           base=$(git merge-base HEAD FETCH_HEAD)
-          ref=$(mktemp -d)
-          trap 'cd "$GITHUB_WORKSPACE"; rm -rf "$ref"' EXIT
-          cp -R rel/darksun-recompiled/. "$ref/"
-          for tool in build_game.py build_image.py helper_symbols.py; do
-            git show "$base:tools/$tool" > "$ref/builder/tools/$tool"
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          for variant in baseline all-O1 candidate; do
+            cp -R rel/darksun-recompiled "$tmp/$variant"
           done
-          cd "$ref"
-          sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$(cygpath -w "$GITHUB_WORKSPACE/game/ds1")" "windows, reference builder $base"
+          for tool in build_game.py build_image.py helper_symbols.py find_funcs.py; do
+            git show "$base:tools/$tool" > "$tmp/baseline/builder/tools/$tool"
+          done
+          # Change only the unused drivers' flag in this disposable release copy.
+          python - "$tmp/all-O1/builder/tools/build_game.py" <<'PYTHON'
+          from pathlib import Path
+          import sys
+          p = Path(sys.argv[1])
+          source = p.read_bytes()
+          flag = b"'-Og'"
+          assert source.count(flag) == 1
+          p.write_bytes(source.replace(flag, b"'-O1'"))
+          PYTHON
+          bench="$PWD/tools/bench_title.sh"
+          game=$(cygpath -w "$PWD/game/ds1")
+          for variant in baseline all-O1 candidate; do
+            (cd "$tmp/$variant" && sh "$bench" ./dsun.exe "$game" "windows cold $variant")
+          done
+          # Four title samples per module, with the order reversed between blocks.
+          for variant in baseline all-O1 candidate candidate all-O1 baseline candidate baseline all-O1 all-O1 baseline candidate; do
+            (cd "$tmp/$variant" && sh "$bench" ./dsun.exe "$game" "windows paired $variant" --reuse)
+          done
       - name: Build and play Shattered Lands with GCC, then with TinyCC
         if: steps.games.outputs.have
         run: |
