@@ -345,6 +345,26 @@ def run_compiler(cwd, argv):
         raise BuildError('the compiler stopped:\n' + '\n'.join(p.stdout.splitlines()[-15:]))
 
 
+def cpu_times():
+    """Busy and total host CPU ticks for the optional compile profile."""
+    if os.name == 'nt':
+        import ctypes
+        from ctypes import wintypes
+        idle, kernel, user = (wintypes.FILETIME() for _ in range(3))
+        if ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user)):
+            idle, kernel, user = ((t.dwHighDateTime << 32) + t.dwLowDateTime for t in (idle, kernel, user))
+            return kernel + user - idle, kernel + user
+    elif sys.platform.startswith('linux'):
+        try:
+            with open('/proc/stat') as stat:
+                # user, nice, system, idle, iowait, irq, softirq, steal.
+                ticks = list(map(int, stat.readline().split()[1:9]))
+            return sum(ticks[:3] + ticks[5:7]), sum(ticks)
+        except OSError:
+            pass
+    return None
+
+
 def compile_gcc(out, cmd, flags, srcs, tmp):
     """GCC: each file on its own, as many at once as the machine has cores, then the link."""
     obj = os.path.join(out, 'obj')
@@ -360,6 +380,7 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
     pending = sorted(srcs, key=os.path.getsize)
     running, done = [], 0
     say(f'      GCC, {jobs} at a time: {len(srcs)} files')
+    initial_cpu = cpu_times() if PROFILE is not None else None
     t0 = time.perf_counter()
     while pending or running:
         while pending and len(running) < jobs:
@@ -392,6 +413,10 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
             if done % 8 == 0 or done == len(srcs):
                 say(f'      {done} of {len(srcs)} compiled ({int(time.perf_counter() - t0)} s)')
     link = time.perf_counter()
+    if initial_cpu is not None:
+        end_cpu = cpu_times()
+        if end_cpu and end_cpu[1] > initial_cpu[1]:
+            PROFILE['cpu_percent'] = 100 * (end_cpu[0] - initial_cpu[0]) / (end_cpu[1] - initial_cpu[1])
     run_compiler(out, cmd + ['-shared', '-o', tmp] + list(objects.values()))
     if PROFILE is not None:
         PROFILE.update(jobs=jobs, compile=link - t0, link=time.perf_counter() - link,
