@@ -2,7 +2,9 @@
 
 SL addresses 34FA4h, 34F3Ch, 265FDh, 262C3h and 26224h in the mod notes are EXE file offsets. Subtract the 5400h MZ header for loaded-image offsets.
 
-The [Phase 0 addendum](HEAP-AREAS.md) covers the full save set, the DOSBox comparison, the picture-size limits and the options for review.
+## Phase 0 review
+
+All 34 playtest saves loaded. With Obsidian Edition, the smallest settled largest piece was 64,016 bytes in SL and 82,992 in Ravager. In a separate 61½-minute SL route the low was 62,992 bytes, with no failed allocation. The pens deficit against DOSBox reconciles to low overlay placement, the lower PSP and the selected sound driver. Both games use a fixed pool size. The compactor and mod helpers rebase picture pointers directly, ruling out the proposed three-hook selector. [Per-save measurements](HEAP-SAVES.md) · [Audit, long route and options for Daaki](HEAP-AREAS.md)
 
 ## What the inventory loop shows
 

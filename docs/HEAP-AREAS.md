@@ -15,7 +15,7 @@ Each ranked value is the lower of the two map-open readings, in bytes. Ties are 
 | DOSBox SL + OE | legcrusher-fountain-user (93,888) | daughter-freed (95,936) | doorway-blocked-user (95,936) | mikquetzl-dead (95,936) | sewers-entry (95,936) | 6 |
 | DOSBox Ravager + OE | after-ambush (69,312) | arslan (70,336) | aurumvorax (70,336) | fayina (70,336) | fayina-key (70,336) | 1 |
 
-The playtest save directory at mod revision `34082fdd` has identical fixture contents to the CI helper revision `7bb5f968`. Each case used a fresh process and its own copies of the saved slot and companion GFFs. The native run used the [heap soak](HEAP-PROFILE.md#reproducing-the-measurements) with two verified inventory trips. The pre-close probe before the second trip measures the map after the first. In DOSBox, the Loader's heap sampler read the Borland ring and the PSP MCB chain with the map flag set, and the inventory trip had to clear and restore that flag. Ravager uses load:135Bh for the heap words. Its Oberhan save uses slot four. The fountain and skull-temple saves needed their scripted dialogue dismissed before inventory was available. The gross headroom is measured while the pool is live. Closing the view returns its storage, so a small difference between that headroom and 60,000 does not by itself predict an open failure.
+The playtest save directory at mod revision `34082fdd` has identical fixture contents to the CI helper revision `7bb5f968`. [Fixture inventory](https://github.com/daaki85/darksun-obsidian-edition/tree/34082fdd5c470ce0598256d18608b99309cd87ac/playtest/saves) Each case used a fresh process and its own copies of the saved slot and companion GFFs. The native run used the [heap soak](HEAP-PROFILE.md#reproducing-the-measurements) with two verified inventory trips. The pre-close probe before the second trip measures the map after the first. In DOSBox, the Loader's heap sampler read the Borland ring and the PSP MCB chain with the map flag set, and the inventory trip had to clear and restore that flag. Ravager uses load:135Bh for the heap words. Its Oberhan save uses slot four. The fountain and skull-temple saves needed their scripted dialogue dismissed before inventory was available. The gross headroom is measured while the pool is live. Closing the view returns its storage, so a small difference between that headroom and 60,000 does not by itself predict an open failure.
 
 ## Why Shattered Lands has 31,920 fewer bytes at the pens
 
@@ -75,6 +75,25 @@ The proposed selector would keep a stable segment and a 16-bit offset. In both g
 | External Loader | `picstore.slots` and `Dresser._slots` form `seg * 16 + off` for guest reads, including matching live bytes to XMS and refreshing outfits. A host-backed pool would need to stay readable and writable through that interface, or publish a resolver that the Loader uses for every affected read and write. |
 
 The audit covered the lifted slot creation, allocation, eviction, slot move and compaction routines, the large move they call, and the mod helpers' frame readers. Outside that path a broader scan also finds two general far-pointer normalizers (SL image 303CCh and 312BAh, Ravager 34DE2h and 35CD4h), an inline DS:SI rebase (SL 34D90h, Ravager 39760h), a relocation-table reader (SL 3695Fh, Ravager 3B27Ch), and a Ravager overlay 27 record walker that rebuilds a far pointer at 00F6h. Their reachability from live pool slots is unproven. The directly observed compactor, helper and Loader operations already rule out the three-hook proposal. A normalized segment can cease to identify its host block before the next hook sees it.
+
+## A 61½-minute route in Shattered Lands + OE
+
+One process ran for 3,690 seconds, delivered all 442 scheduled actions and verified 127 inventory returns from guest close/open transitions. The route started at the slave-pens grate, descended into the sewers, answered the Tari toll, then used the game's load menu to visit the merchant, fire ring, temple gate, warren gate, worshipper and fountain fight. These are different encounters in regions 28h and 29h. Loading fixtures can release memory that an uninterrupted playthrough would keep.
+
+| Map-open checkpoint | Verified inventory returns | Largest piece, first → last (bytes) |
+| --- | ---: | ---: |
+| Sewers after the toll | 15 | 62,992 → 64,016 |
+| Kalzith’s shop, back on the map | 15 | 66,064 |
+| After resting at the fire ring | 16 | 65,040 |
+| Temple gate | 20 | 64,016 |
+| Warren gate | 19 | 64,016 |
+| Sewers worshipper | 19 | 64,016 |
+| Fountain, on a combat turn | 17 | 65,040 → 66,064 |
+| Back on the map after reloading slot eight | 6 | 64,016 → 65,040 |
+
+The merchant's trace matched all 240 selected shop allocation/free events in the earlier screen-verified visit, in the same order and sizes. The rest handler ran once per party member, matching the four-member reference. The game wrote slot eight at 57:46 and recreated the active game data on load at 58:29. The reloaded bytes matched only slot eight of the eight saves on disk.
+
+Across all actions the probe counted 24,577 allocations and 24,530 frees, zero failed nonzero requests and zero invalid heap samples. The largest piece reached a low of 62,992 bytes, and the free memory occupied up to 6 pieces including transitions. The final map was open with 65,040 bytes in its largest piece. The reported 97-minute failure remains unreproduced.
 
 ## Decision for Daaki
 
