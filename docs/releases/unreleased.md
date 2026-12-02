@@ -10,3 +10,5 @@ The Obsidian Edition needs NASM and a Python with Tkinter for its Loader window.
 Steam libraries on another drive and custom Heroic locations may need an explicit
 `--game` path. See [Installing on Linux](https://github.com/daaki85/darksun-recompiled/blob/main/docs/PLAYING.md#installing-on-linux)
 for Ubuntu, Fedora and rootless Steam Deck setup.
+
+Steam Deck Desktop Mode has not yet been play-tested on Steam Deck hardware.
