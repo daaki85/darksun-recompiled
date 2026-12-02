@@ -294,3 +294,23 @@ int vga_pointer_at(int x, int y)
     if (y < 0 || y >= 240) return 0;
     return g_tag[x & 3][(g_row_at[y] + (unsigned)(x >> 2)) & 0xFFFF];
 }
+
+void vga_save_bmp(const char *path)
+{
+    static uint32_t px[640 * 400];
+    int w, h;
+    vga_render(px, &w, &h);
+    FILE *f = fopen(path, "wb");
+    if (!f) return;
+    uint32_t sz = 54 + (uint32_t)(w * h * 3);
+    uint8_t hd[54] = {'B', 'M'};
+    memcpy(hd + 2, &sz, 4); hd[10] = 54; hd[14] = 40;
+    int32_t ww = w, hh = -h; memcpy(hd + 18, &ww, 4); memcpy(hd + 22, &hh, 4);
+    hd[26] = 1; hd[28] = 24;
+    fwrite(hd, 1, 54, f);
+    for (int i = 0; i < w * h; i++) {
+        uint8_t b[3] = {(uint8_t)px[i], (uint8_t)(px[i] >> 8), (uint8_t)(px[i] >> 16)};
+        fwrite(b, 1, 3, f);
+    }
+    fclose(f);
+}
