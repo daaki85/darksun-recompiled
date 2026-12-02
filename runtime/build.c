@@ -284,7 +284,7 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force)
     if (text) snprintf(msg, sizeof msg, "The translation's %s beside %s has changed since %s was made. Dark Sun Recompiled will make it again with it now: a few minutes, once. A window shows how far it has got.",
                        STRINGS_FILE, g->exe, g->title);
     else if (more) snprintf(msg, sizeof msg, "Last time %s reached routines its build had missed. Dark Sun Recompiled will make it again with them now: under a minute, once.", g->title);
-    else snprintf(msg, sizeof msg, stale ? "The Loader's patched game or helper has changed since %s was built. Build it again to play with the current patches? A full build with GCC can take several minutes."
+    else snprintf(msg, sizeof msg, stale ? "The Loader's patched game or helper has changed since %s was built. Build it again to play with the current patches? Allow several minutes with GCC. A full build can take over 20 minutes on some machines."
                                     : "Dark Sun Recompiled makes %s from your own copy of the game the first time it starts it: a few minutes, once. A window shows how far it has got. Nothing is sent anywhere.", g->title);
     if (!ask(headless, msg)) return NULL;
     if (!is_unbuilt(g)) {                         /* (the old module is loaded: let it go before it is overwritten) */

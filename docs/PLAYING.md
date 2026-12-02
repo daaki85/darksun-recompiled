@@ -395,7 +395,9 @@ not find: the next start then builds the game again with that routine in it
 In both games, the release uses the patches the Loader selected. Changing
 **Steady pace**, for example, changes the game the Loader prepares. On the
 next start, choose **Build it** to rebuild that game with the new setting.
-A full build with GCC can take several minutes. Later starts reuse it until
+On the Windows release runner, a full GCC build took about 7 minutes for
+Shattered Lands and 16 minutes for Wake of the Ravager. The sequel can
+take over 20 minutes on another machine. Later starts reuse the build until
 its inputs change. Choices stored entirely in the data files take effect
 as soon as the Loader prepares them. If an older release built the game while
 you were changing settings and the switch still seems stuck, rebuild that
