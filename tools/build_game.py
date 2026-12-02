@@ -342,18 +342,25 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
     obj = os.path.join(out, 'obj')
     shutil.rmtree(obj, ignore_errors=True)
     os.makedirs(obj)
-    opt = ['-O1', '-fno-strict-aliasing']
+    # runtime/dos.c supplies SOUND.CFG: MT-32, SB Pro FM or GUS music,
+    # always with SB Pro digital sound. Keep all selectable drivers at -O1.
+    sound_drivers = {'drv_02.c', 'drv_08.c', 'drv_11.c', 'drv_17.c'}
+    objects = {src: os.path.join(obj, os.path.splitext(os.path.basename(src))[0] + '.o')
+               for src in srcs}
     jobs = max(1, min(os.cpu_count() or 1, 16))
-    pending, running, objs, done = list(srcs), [], [], 0
+    # Start large files first, but keep the original link order.
+    pending = sorted(srcs, key=os.path.getsize)
+    running, done = [], 0
     say(f'      GCC, {jobs} at a time: {len(srcs)} files')
     t0 = time.perf_counter()
     while pending or running:
         while pending and len(running) < jobs:
-            src = pending.pop(0)
-            o = os.path.join(obj, os.path.splitext(os.path.basename(src))[0] + '.o')
-            objs.append(o)
+            src = pending.pop()
+            name = os.path.basename(src)
+            opt = '-Og' if name.startswith('drv_') and name not in sound_drivers else '-O1'
+            o = objects[src]
             log = open(o + '.log', 'w')
-            running.append((subprocess.Popen(cmd + ['-c'] + opt + flags + ['-o', o, src], cwd=out, stdout=log,
+            running.append((subprocess.Popen(cmd + ['-c', opt, '-fno-strict-aliasing'] + flags + ['-o', o, src], cwd=out, stdout=log,
                                              stderr=subprocess.STDOUT, creationflags=NO_WINDOW,
                                              env=compiler_env(cmd)), log, o, time.perf_counter()))
         time.sleep(0.2)
@@ -374,7 +381,7 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
             if done % 8 == 0 or done == len(srcs):
                 say(f'      {done} of {len(srcs)} compiled ({int(time.perf_counter() - t0)} s)')
     link = time.perf_counter()
-    run_compiler(out, cmd + ['-shared', '-o', tmp] + objs)
+    run_compiler(out, cmd + ['-shared', '-o', tmp] + list(objects.values()))
     if PROFILE is not None:
         PROFILE.update(jobs=jobs, compile=link-t0, link=time.perf_counter()-link)
     shutil.rmtree(obj, ignore_errors=True)
@@ -463,7 +470,7 @@ def build(tag, game, out, mod_dos=None, cc=None):
     if strings:                                     # a translation's text (tools/game_strings.py: before the lifter)
         say(f'      the translation\'s text from {strings}')
         run(['game_strings.py', out, strings], True)
-    step('Translating them to C (the longest step)')
+    step('Translating them to C')
     run(['lift.py', out], True)
     step('Translating the sound drivers')
     res = find(game, 'RESOURCE.GFF')
