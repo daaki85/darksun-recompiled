@@ -112,6 +112,48 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: darksun-recompiled-windows-x64, path: build/package/release }
 
+  linux-release:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - run: sudo apt-get update -q && sudo apt-get install -y ninja-build libsdl2-dev
+      - run: python3 tools/check_release.py --self-test && sh tools/package_linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: darksun-recompiled-linux-x64
+          path: build/release/darksun-recompiled-linux-x64.tar.gz
+          if-no-files-found: error
+
+  linux-release-smoke:
+    runs-on: ubuntu-24.04
+    needs: linux-release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: darksun-recompiled-linux-x64, path: rel }
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y libsdl2-2.0-0 gcc nasm innoextract python3-pil
+          tar -xzf rel/darksun-recompiled-linux-x64.tar.gz -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          if ./darksun-recompiled/dsun --headless 2>startup.log; then exit 1; fi
+          grep -F "No game found." startup.log
+      - id: games
+        env: { TOKEN: "${{ secrets.INSTALL_FILES_TOKEN }}" }
+        run: |
+          if [ -n "$TOKEN" ]; then echo "have=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.games.outputs.have
+        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false }
+      - name: First build and Shattered Lands' title screen from the extracted release
+        if: steps.games.outputs.have
+        run: |
+          sh tools/ci_games.sh install game
+          export DSUN="$RUNNER_TEMP/darksun-recompiled/dsun"
+          "$DSUN" --headless --build-only --game "$PWD/game/ds1"
+          /usr/bin/python3 tests/run.py intro
+
   # The release on Windows, as a player has it: each compiler builds Shattered Lands' module from
   # the game, and the game runs; how fast each runs goes to the log and the run's summary
   # (tools/bench_title.sh, as the linux job measures it). Nothing made from the game is kept (no
@@ -200,20 +242,24 @@ jobs:
   publish:
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     runs-on: ubuntu-24.04
-    needs: [release, windows]
+    needs: [release, windows, linux-release-smoke]
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: darksun-recompiled-windows-x64, path: rel }
-      - name: The zip, checked again, on the release
+      - uses: actions/download-artifact@v4
+        with: { name: darksun-recompiled-linux-x64, path: rel-linux }
+      - name: The checked downloads on the release
         env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ inputs.release_tag || github.ref_name }}" }
         run: |
           (cd rel && zip -qr ../darksun-recompiled-windows-x64.zip darksun-recompiled)
           python3 tools/check_release.py darksun-recompiled-windows-x64.zip
+          linux=rel-linux/darksun-recompiled-linux-x64.tar.gz
+          python3 tools/check_release.py "$linux"
           [ -f "docs/releases/$TAG.md" ] || { echo "no docs/releases/$TAG.md"; exit 1; }
           case "$TAG" in *-*) PRE=--prerelease;; *) PRE=;; esac
           case "$TAG" in v[0-9]*) ;; *) echo "not a release tag: $TAG"; exit 1;; esac
           if [ "$GITHUB_REF_NAME" = "$TAG" ]; then AT=--verify-tag; else AT="--target $GITHUB_SHA"; fi
-          gh release create "$TAG" darksun-recompiled-windows-x64.zip $AT $PRE \
+          gh release create "$TAG" darksun-recompiled-windows-x64.zip "$linux" $AT $PRE \
             --title "Dark Sun Recompiled $(echo "${TAG#v}" | tr - ' ')" --notes-file "docs/releases/$TAG.md"

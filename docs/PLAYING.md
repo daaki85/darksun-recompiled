@@ -18,8 +18,8 @@ saves work in both (see [Saving and loading](#saving-and-loading)).
 
 1. Install *Dark Sun: Shattered Lands* and/or *Wake of the Ravager* from
    GOG, as you would to play them in DOSBox.
-2. Unzip `darksun-recompiled-windows-x64.zip` anywhere you can write to.
-3. Double-click `dsun.exe`. It opens a window with a button for each thing
+2. On Linux, follow [Installing on Linux](#installing-on-linux). On Windows, unzip `darksun-recompiled-windows-x64.zip` anywhere you can write to.
+3. Start `./dsun` on Linux or double-click `dsun.exe` on Windows. It opens a window with a button for each thing
    it can start: **Shattered Lands** and **Wake of the Ravager** with the
    Obsidian Edition (the buttons marked OBSIDIAN EDITION, at the top), the
    same two games as GOG ships them, and **Transfer a party** when both
@@ -141,23 +141,45 @@ For *Wake of the Ravager* the program unpacks the CD's files from GOG's
 
 ## Installing on Linux
 
-There is no Linux zip yet. Either build the whole program from your own copy
-of the game as the [README](https://github.com/daaki85/darksun-recompiled#building) says (clone the
-repository, unpack the GOG installer with `innoextract` into `game/ds1`,
-`tools/build_all.sh`), or build the program with no game in it and let it
-build each game the first time, as on Windows:
+Download `darksun-recompiled-linux-x64.tar.gz` on an x86-64 desktop. The launcher uses SDL2.
+The builder uses Python 3 and GCC with the C development headers. The Obsidian Edition also
+uses NASM and its Python Loader uses Tkinter. TinyCC is an optional fallback and runs the
+game at about a third of GCC's speed.
+
+- Ubuntu 22.04 or newer: `sudo apt install libsdl2-2.0-0 python3 build-essential nasm python3-tk`.
+- Fedora: `sudo dnf install 'libSDL2-2.0.so.0()(64bit)' python3 gcc glibc-devel nasm python3-tkinter`.
+- Steam Deck Desktop Mode, or any of these desktops without administrator access: use
+  the Linux x86-64 [Miniforge installer](https://github.com/conda-forge/miniforge/releases)
+  in your home folder. In Konsole, with the default installation location:
+
+  ```sh
+  source ~/miniforge3/bin/activate
+  conda create -y -n darksun -c conda-forge python=3.12 tk gcc_linux-64 nasm sdl2
+  conda activate darksun
+  ```
+
+Extract the whole archive into a writable folder and start the picker from the terminal:
 
 ```sh
-git clone --recursive https://github.com/daaki85/darksun-recompiled
-cd darksun-recompiled && tools/apply_patches.sh
-cmake -S . -B build/cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME_BUILDS=none
-cmake --build build/cmake
-./build/cmake/dsun --game ~/GOG\ Games/Dark\ Sun\ Shattered\ Lands
+cd ~
+tar -xzf ~/Downloads/darksun-recompiled-linux-x64.tar.gz
+cd darksun-recompiled
+./dsun
 ```
 
-You need Python 3, a C compiler (`cc`, or TinyCC, `tcc`, when there is no
-other), CMake, Ninja, SDL2's development package and, for the mod, `nasm`.
-The games it builds go into `build/cmake/build/<game>`.
+With Miniforge, activate the environment each time and start with
+`LD_LIBRARY_PATH="$CONDA_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ./dsun`
+so the launcher can find its SDL2. GCC comes from the activated environment's `CC`.
+The first build writes `build/<game>/game.so` beside the launcher. The archive needs
+neither FUSE nor changes to the Steam Deck's read-only system partition.
+
+Install your own supported games first. For another Steam library or a custom Heroic
+location, pass `./dsun --game "/path/to/folder containing DSUN.EXE"`. For the mod,
+extract beside or inside its `obsidian-edition` directory and select an Obsidian button.
+The picker starts `python3 -m dsloader launch` in that directory with the selected
+game and the absolute path to this launcher. Set `PYTHON` to choose another interpreter.
+Run `python3 -m tkinter` to check that it opens a window. The separate `--mod` option
+starts the mod's already-prepared files directly; use the picker for the Loader window.
 
 ## The first start: building the game
 
@@ -169,7 +191,7 @@ first time you start that game:
    (**Cancel** stops, and nothing is made).
 2. A window shows the builder's steps: it reads the game's `DSUN.EXE`,
    finds its routines, translates them to C, translates the sound drivers,
-   and compiles the result with the C compiler the zip carries (GCC).
+   and compiles the result with GCC (from your environment on Linux, bundled on Windows).
    Each game takes a few minutes, depending on the computer. (When
    GCC can't, the small TinyCC compiler the zip also carries builds it in
    seconds instead; the game's code then runs at about a third of the speed,
@@ -192,7 +214,7 @@ the program looks, for each game, in this order: `game/ds1` or `game/ds2`
 beside itself and beside the folder it was started from; the folder
 remembered in `dsun.ini` beside the program; GOG's usual install folders
 (on Windows `GOG Games`, `GOG Galaxy\Games` and `Games` on drives C to H, with GOG Galaxy's `Dark Sun` for Shattered Lands too; on
-Linux `~/GOG Games`, `~/.wine/drive_c/GOG Games` and `~/Games`). With more
+Linux `~/GOG Games`, `~/Games/Heroic`, `~/.local/share/Steam/steamapps/common`, `~/.wine/drive_c/GOG Games` and `~/Games`). With more
 than one thing to start it shows its picker (or takes the environment
 variable `DS_GAME=ds1` or `ds2`); a game not found is asked for with a folder picker (on Linux,
 zenity's or kdialog's, when one is installed) when its button is clicked,

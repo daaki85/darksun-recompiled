@@ -11,8 +11,11 @@ others can run and report on. Nothing here is automatic yet; the checklist is th
   GCC (the workflow's gcc-pack job, `tools/pack_gcc.sh`), TinyCC, NASM and an embeddable Python,
   with their licences and where their source is), the licences of what is linked in
   (SDL2, Nuked OPL3, stb_vorbis, Spleen, mt32emu), `README.md`, `PLAYING.md`.
-- The source, tagged. Linux users build it (README.md, `tools/build_all.sh`, or the program alone
-  with `-DGAME_BUILDS=none`, which builds the games as on Windows).
+- `darksun-recompiled-linux-x64.tar.gz` (`tools/package_linux.sh`), with the native launcher,
+  builder sources and notices. The linux-release job targets Ubuntu 22.04 and checks the tarball.
+  The smoke job extracts it on Ubuntu 24.04 and, with the installers' secret, builds Shattered
+  Lands and compares its title screen against the regression reference.
+- The tagged source.
 
 Nothing made from a game is shipped (the owner's decision, 29 November 2026): the translated code
 and the memory images are SSI's program in another form, so each player's program builds them from
@@ -51,8 +54,8 @@ or, where a tag can't be pushed (a cloud session), start the workflow by hand on
 as its `release_tag` (`gh api repos/daaki85/darksun-recompiled/actions/workflows/build.yml/dispatches
 -f ref=main -f inputs[release_tag]=vX.Y`): the release then makes the tag on that commit.
 
-The workflow's `publish` job then makes the GitHub release on the tag: the zip its release job built
-and checked from the tagged commit, once its windows job has built and started every game from it,
+The workflow's `publish` job then makes the GitHub release on the tag: the Windows zip and Linux tarball
+from the tagged commit, after their smoke jobs pass,
 with `docs/releases/<tag>.md` as its text (write it, and merge it, before tagging). An alpha is
 tagged `vX.Y-alpha` and published as a pre-release; its text names the mod release it was made for
 and states its known issues plainly.

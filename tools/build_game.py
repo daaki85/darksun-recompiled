@@ -27,6 +27,7 @@ import argparse
 import hashlib
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -266,10 +267,12 @@ def compiler(want=None):
               os.path.join(ROOT, 'tcc', 'tcc')):
         if os.path.exists(p):
             return [p], kind_of(p)
-    for name in ('cc', 'gcc', 'tcc'):
+    for name in ('gcc', 'cc', 'tcc'):
         p = shutil.which(name)
         if p:
             return [p], kind_of(name)
+    if os.name != 'nt':
+        raise BuildError('install GCC and the C development headers, or activate the Linux environment in PLAYING.md')
     raise BuildError('no C compiler: the release carries TinyCC in builder/tcc (unzip it again, whole), '
                      'or set CC')
 
@@ -484,6 +487,8 @@ def main(argv=None):
     ap.add_argument('--mod-dos', help="the mod's dos folder, as its Loader prepares it (ds1o, ds2o)")
     ap.add_argument('--cc', help='the C compiler (default: the release\'s TinyCC, $CC, tcc or cc)')
     ap.add_argument('--no-pause', action='store_true', help='on a failure, do not wait for Enter')
+    if argv is None and os.name != 'nt':
+        argv = sys.argv[1:] + shlex.split(os.environ.get('DS_BUILD_ARGS', ''))
     a = ap.parse_args(argv)
     global LOG
     os.makedirs(a.out, exist_ok=True)

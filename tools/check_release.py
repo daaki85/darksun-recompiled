@@ -23,6 +23,7 @@ import io
 import os
 import re
 import sys
+import tarfile
 import zipfile
 
 MADE = re.compile(r"^(image\.bin|game\.(dll|so)|recomp_.*\.c|drv_.*\.c|recomp_all\.h|layout\.h|drivers\.h"
@@ -33,44 +34,61 @@ LIFTED_SYMBOL = re.compile(rb"(ds1o?|ds2o?|ct)_fn_[0-9A-F]{5}\x00")
 MARKER = re.compile(rb"DSUN_BUILTIN_GAMES=([A-Za-z0-9_,]*)")
 TEXT = (".c", ".h", ".py", ".txt", ".md", ".json", ".toml", ".sh", ".bat", ".cmake", ".inc", ".asm")
 BINARY = (".exe", ".dll", ".so", ".pyd")
-PROGRAM = "dsun.exe"
 
 
-def problems(zip_bytes: bytes) -> list:
-    """What in the zip is made from a game (an empty list: none)."""
+def archive_members(stream, linux):
+    if linux:
+        with tarfile.open(fileobj=stream, mode="r:gz") as archive:
+            for member in archive:
+                if not (member.isfile() or member.isdir()):
+                    raise ValueError(f"unexpected release member: {member.name}")
+                if member.isdir() and "gen" in member.name.split("/"):
+                    yield member.name, lambda: b""
+                if member.isfile():
+                    yield member.name, lambda: archive.extractfile(member).read()
+    else:
+        with zipfile.ZipFile(stream) as archive:
+            for member in archive.infolist():
+                if not member.is_dir():
+                    yield member.filename, lambda: archive.read(member)
+
+
+def problems(archive_bytes: bytes) -> list:
+    linux = archive_bytes.startswith(b"\x1f\x8b")
+    program = "dsun" if linux else "dsun.exe"
     out = []
     programs = 0
-    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as z:
-        for info in z.infolist():
-            if info.is_dir():
-                continue
-            name = info.filename
-            base = os.path.basename(name)
-            parts = name.split("/")
-            if base.lower() == PROGRAM and len(parts) == 2:
-                programs += 1  # (the release's own program, at the zip's top folder: checked below)
-            elif MADE.match(base):
-                out.append(f"{name}: made from a game by the builder or a build")
-                continue
-            elif GAME_FILES.search(base):
-                out.append(f"{name}: a game's file")
-                continue
-            low = base.lower()
-            if not low.endswith(TEXT + BINARY):
-                continue
-            data = z.read(info)
-            if low.endswith(TEXT) and LIFTED_TEXT.search(data):
-                out.append(f"{name}: defines a lifted routine")
-            if low.endswith(BINARY):
-                if LIFTED_SYMBOL.search(data):
-                    out.append(f"{name}: holds a lifted routine's symbol")
-                for m in MARKER.finditer(data):
-                    if m.group(1) != b"none":
-                        out.append(f"{name}: built with games in it (DSUN_BUILTIN_GAMES={m.group(1).decode()})")
-                if low == PROGRAM and len(parts) == 2 and not MARKER.search(data):
-                    out.append(f"{name}: no DSUN_BUILTIN_GAMES marker: not a program this check knows has no game")
+    for name, read in archive_members(io.BytesIO(archive_bytes), linux):
+        base = os.path.basename(name)
+        parts = name.split("/")
+        if base.lower() == program and len(parts) == 2:
+            programs += 1  # (the release's own program, at the zip's top folder: checked below)
+        elif "gen" in parts or MADE.match(base):
+            out.append(f"{name}: made from a game by the builder or a build")
+            continue
+        elif GAME_FILES.search(base):
+            out.append(f"{name}: a game's file")
+            continue
+        low = base.lower()
+        binary = low.endswith(BINARY) or low == program
+        if linux and low != program and not low.endswith((".py", ".c", ".h", ".md", ".txt")):
+            out.append(f"{name}: unexpected file in the Linux launcher and builder sources")
+            continue
+        if not low.endswith(TEXT) and not binary:
+            continue
+        data = read()
+        if low.endswith(TEXT) and LIFTED_TEXT.search(data):
+            out.append(f"{name}: defines a lifted routine")
+        if binary:
+            if LIFTED_SYMBOL.search(data):
+                out.append(f"{name}: holds a lifted routine's symbol")
+            for m in MARKER.finditer(data):
+                if m.group(1) != b"none":
+                    out.append(f"{name}: built with games in it (DSUN_BUILTIN_GAMES={m.group(1).decode()})")
+            if low == program and len(parts) == 2 and not MARKER.search(data):
+                out.append(f"{name}: no DSUN_BUILTIN_GAMES marker: not a program this check knows has no game")
     if programs != 1:
-        out.append(f"the zip has {programs} {PROGRAM} at its top folder, not one")
+        out.append(f"the archive has {programs} {program} at its top folder, not one")
     return out
 
 
@@ -106,6 +124,21 @@ def self_test() -> None:
     unmarked = problems(_zip({**clean, "r/dsun.exe": b"MZ..."}))
     assert unmarked and "no DSUN_BUILTIN_GAMES" in unmarked[0], unmarked
     assert problems(_zip({k: v for k, v in clean.items() if k != "r/dsun.exe"}))
+    def linux_archive(files):
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w:gz") as archive:
+            for name, data in files.items():
+                member = tarfile.TarInfo(name)
+                member.size = len(data)
+                archive.addfile(member, io.BytesIO(data))
+        return buf.getvalue()
+
+    launcher = {"r/dsun": b"ELF...DSUN_BUILTIN_GAMES=none\x00"}
+    assert not problems(linux_archive(launcher))
+    for name, data in {**planted, "r/build/game.so": b"ELF", "r/gen/x.txt": b"x",
+                       "r/title.png": b"x", "r/dsun": b"ELF...DSUN_BUILTIN_GAMES=ds1"}.items():
+        assert problems(linux_archive({**launcher, name: data})), name
+    assert problems(linux_archive({"r/dsun": b"ELF"}))
     print("check_release: self-test passed")
 
 
@@ -123,7 +156,7 @@ def main(argv) -> int:
         for line in found:
             print("  " + line, file=sys.stderr)
         return 1
-    print(f"{argv[1]}: no game code, no game file, its dsun.exe built with no game")
+    print(f"{argv[1]}: no game code, no game file, its launcher built with no game")
     return 0
 
 
