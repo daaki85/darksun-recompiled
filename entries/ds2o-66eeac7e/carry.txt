@@ -1,4 +1,4 @@
-# helper 15551282, loaded at B010h (tools/entries_carry.py)
+# helper 66eeac7e, loaded at B010h (tools/entries_carry.py)
 misses 00D87
 misses 01286
 misses 01BC1
@@ -24,7 +24,7 @@ misses 3CD15
 misses 4092C
 misses 40A39
 misses 441A7
-misses @end+305D3h
+misses @end+2F2E3h
 misses @end+2F703h
 misses @hdr+0.0000
 misses @int_rand+0.0000
@@ -904,6 +904,7 @@ misses @kreen_only_dx+0.0000
 misses @kreen_race+0.0000
 misses @rs_click.tail+0.0000
 misses @missile_floor+0.0000
+misses @end+305D3h
 misses @end+30EB3h
 misses @pierce_swing+0.0000
 misses @pierce_hit+0.0000
@@ -915,11 +916,14 @@ misses @night_draw+0.0000
 misses @end+30E43h
 misses @night_site+0.0000
 misses @dual_bars+0.0000
-misses @light_collect+0.0000
 misses @light_row+0.0000
 misses @light_dirty+0.0000
-inside 1D2BB 1D261 @end+D691h @pace_draw.lost+Dh=3f56 @int33.gone+0.0000 1B9B2 181D4 00A00
-inside 1D2FF 1D261 @end+D691h @pace_draw.lost+Dh=3f56 @int33.gone+0.0000 1B9B2 181D4 00A00
+misses @end+30E03h
+misses @rav_light_collect+0.0000
+misses @prepare_stamp+0.0000
+misses @light_single_row+0.0000
+inside 1D2BB 1D261 @end+C3A1h @pace_draw.lost+Dh=3f56 @int33.gone+0.0000 1B9B2 181D4 00A00
+inside 1D2FF 1D261 @end+C3A1h @pace_draw.lost+Dh=3f56 @int33.gone+0.0000 1B9B2 181D4 00A00
 inside 1FDAF 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @pl_feet_far+1.a12e @fig_keep+0.0000 25A8F 225AE 1D129 @end+D247h @end+23080h 2AE62 2AE2F 181D4 00A00
 inside @end+29493h @end+29490h @end+17367h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
@@ -929,3 +933,5 @@ inside @end+27343h @end+27340h @end+15217h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1
 inside @end+270D3h @end+270D0h @end+14FA7h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @end+29903h @probe_text+0.0000 @site_int+0.0000 @end+29900h @end+18807h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @end+267F3h @probe_text+0.0000 @site_int+0.0000 @end+267F0h @end+19007h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
+inside @end+27023h @end+27020h @end+1B4C7h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
+inside @end+25503h @probe_text+0.0000 @site_int+0.0000 @end+25500h @end+133D7h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
