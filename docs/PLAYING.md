@@ -235,7 +235,10 @@ and no game.gog: the CD's files are missing` when it finds neither.
   The size and full screen are remembered for the next start in `dsun.ini`
   beside the program (`window=960x720`, `fullscreen=0`); a third line,
   `scale=linear`, smooths the picture instead of the sharp pixels
-  (`scale=nearest`, the default).
+  (`scale=nearest`, the default). In the Obsidian Edition of Wake of the
+  Ravager, shadows are lifted and coloured entries warmed. Set
+  `ravager_grade=0` here for the original colours, or launch with
+  `--no-tone-grade` for one run.
 - **The mouse** is the game's: the pointer is the game's own pointer, drawn
   by the game. The right button opens the games' pop-up menus (on the
   character roster, a right click on a slot gives NEW / ADD / CANCEL).
@@ -465,7 +468,7 @@ sequel needs its CD image as the plain sequel does (drive F:, from GOG's
 
 - Play past the opening areas of either game: untested. Expect errors and
   report them.
-- A CRT look: none. The display settings are three lines in `dsun.ini`
+- A CRT look: none. The display settings are lines in `dsun.ini`
   (see [While you play](#while-you-play)); the window's size and full screen
   are remembered from the last run.
 - MT-32 music needs the MT-32's ROMs, which are not free to ship (see

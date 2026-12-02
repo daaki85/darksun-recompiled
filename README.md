@@ -115,6 +115,10 @@ game folder through an emulated MSCDEX drive (`runtime/cd.c`).
 Its regression cases (`tests/cases/wotr-*.toml`) run with the rest under
 `python3 tests/run.py`.
 
+The Obsidian Edition of Wake of the Ravager uses the medium tone grade by default.
+For the original colours, set `ravager_grade=0` in `dsun.ini` beside the program,
+or add `--no-tone-grade` to its command line for one run.
+
 **The Obsidian Edition mod.** `tools/build_mod.sh <mod>/obsidian-edition`
 builds Shattered Lands with the mod's patched EXE and its resident helper
 into `build/ds1o`, a fourth entry in the one `dsun` (see docs/DESIGN.md,

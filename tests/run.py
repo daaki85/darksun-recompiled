@@ -92,6 +92,7 @@ def run_case(path, update):
     game_dir = os.path.join(ROOT, 'game', {'ct': 'ds2', 'ds1o': 'ds1', 'ds2o': 'ds2'}.get(game, game))
     kept = {}
     if game == 'ds2o':        # (the roster and saves as the mod's Loader leaves them: kept, widened, put back after)
+        cmd.append('--no-tone-grade')  # reference captures use the original DOSBox colours
         for f in mod_sheet_files(game_dir):
             kept[f] = open(f, 'rb').read()
         widen(game_dir)

@@ -242,6 +242,8 @@ static void display_settings(void)                       /* dsun.ini: window=WxH
     if (v && sscanf(v, "%dx%d", &g_window_w, &g_window_h) != 2) g_window_w = g_window_h = 0;
     if (g_window_w < 320 || g_window_h < 200 || g_window_w > 16384 || g_window_h > 16384) g_window_w = g_window_h = 0;
     v = remembered("fullscreen"); g_fullscreen = v && v[0] == '1';
+    v = remembered("ravager_grade");
+    if (v && !strcmp(v, "0")) g_ravager_grade = 0;
     v = remembered("scale"); g_scale_linear = v && !strcmp(v, "linear");
 }
 
@@ -258,7 +260,7 @@ static void remember(const char *tag, const char *dir)   /* dsun.ini: this game'
     }
     f = fopen(path, "w");
     if (!f) return;
-    fprintf(f, "# Dark Sun Recompiled: where each game is, and the display (window=WxH, fullscreen=0|1, scale=nearest|linear); edit or delete freely\n");
+    fprintf(f, "# Dark Sun Recompiled: where each game is, and the display (window=WxH, fullscreen=0|1, scale=nearest|linear, ravager_grade=0|1); edit or delete freely\n");
     for (int i = 0; i < nk; i++) if (keep[i][0] != '#') fputs(keep[i], f);
     fprintf(f, "%s=%s\n", tag, dir);
     fclose(f);
@@ -800,6 +802,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--ds1") && i + 1 < argc) { ds1 = argv[++i]; transfer = 1; }
         else if (!strcmp(argv[i], "--ds2") && i + 1 < argc) { ds2 = argv[++i]; transfer = 1; }
         else if (!strcmp(argv[i], "--build") && i + 1 < argc) g_build_dir = argv[++i];
+        else if (!strcmp(argv[i], "--no-tone-grade")) g_ravager_grade = 0;
         else if (!strcmp(argv[i], "--headless")) headless = 1;
         else if (!strcmp(argv[i], "--build-only")) build_only = 1;   /* make the chosen game's module if it needs making, then stop */
         else if (!strcmp(argv[i], "--rebuild")) rebuild = 1;         /* make it again whatever */
