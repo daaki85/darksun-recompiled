@@ -267,9 +267,8 @@ def helper_seeds(out, helper):
 
 # ---- the compiler -----------------------------------------------------------------------------------
 def compiler(want=None):
-    """[command, kind]: --cc, else $CC, else the release's GCC (builder/gcc: the faster game, built in a
-    couple of minutes), else its TinyCC (builder/tcc: built in seconds, the game about half as
-    fast), else cc, gcc or tcc on the PATH. kind is 'cc' (GCC's options) or 'tcc'."""
+    """[command, kind]: --cc, else $CC, else the release's GCC (builder/gcc), else its TinyCC
+    (builder/tcc), else cc, gcc or tcc on the PATH. kind is 'cc' (GCC's options) or 'tcc'."""
     def kind_of(cmd):
         return 'tcc' if 'tcc' in os.path.basename(cmd).lower() else 'cc'
     if want:
@@ -395,9 +394,9 @@ def compile_gcc(out, cmd, flags, srcs, tmp, tag):
     obj = os.path.join(out, 'obj')
     shutil.rmtree(obj, ignore_errors=True)
     os.makedirs(obj)
+    tail_flags = helper_tail_flags(out, obj, tag)
     # runtime/dos.c supplies SOUND.CFG: MT-32, SB Pro FM or GUS music,
     # always with SB Pro digital sound. Keep all selectable drivers at -O1.
-    tail_flags = helper_tail_flags(out, obj, tag)
     sound_drivers = {'drv_02.c', 'drv_08.c', 'drv_11.c', 'drv_17.c'}
     objects = {src: os.path.join(obj, os.path.splitext(os.path.basename(src))[0] + '.o')
                for src in srcs}
@@ -479,7 +478,7 @@ def build(tag, game, out, mod_dos=None, cc=None):
                 p = os.path.join(out, f + '.txt')
                 if os.path.exists(p):
                     same_helper[f] = open(p).read().splitlines()
-    for stale in ('gen', 'functions.json', 'built-from.txt'):
+    for stale in ('gen', 'functions.json', 'built-from.txt', 'timings.json'):
         p = os.path.join(out, stale)
         shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else (os.path.exists(p) and os.remove(p))
     steps = 6 + (2 if plain else 0)
@@ -576,8 +575,6 @@ def profiled_build(args):
 
     global PROFILE
     report = os.path.join(args.out, 'timings.json')
-    if os.path.exists(report):
-        os.remove(report)
     with tempfile.TemporaryDirectory(dir=os.path.abspath(args.out)) as folder:
         nasm_times = os.path.join(folder, 'nasm.txt')
         open(nasm_times, 'w').close()

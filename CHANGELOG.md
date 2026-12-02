@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Faster first-start builds** (2 December, #63)
+- GCC starts large files first and spends less time compiling unused sound drivers and the
+  Ravager mod helper's tail. See the [Windows build times](docs/releases/unreleased.md).
+
 **Loader patch switches in both games**
 - Shattered Lands and Wake of the Ravager use the Loader’s selected patches.
   Each game keeps two builds. Switching Steady pace back reuses its matching

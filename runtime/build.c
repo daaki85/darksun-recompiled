@@ -361,7 +361,7 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
     char msg[1600];
     if (text && !stale) snprintf(msg, sizeof msg, "The translation's %s beside %s has changed since %s was made. Dark Sun Recompiled will make it again with it now: a few minutes, once. A window shows how far it has got.",
                        STRINGS_FILE, g->exe, g->title);
-    else if (more && !stale) snprintf(msg, sizeof msg, "Last time %s reached routines its build had missed. Dark Sun Recompiled will make it again with them now: under a minute, once.", g->title);
+    else if (more && !stale) snprintf(msg, sizeof msg, "Last time %s reached routines its build had missed. Dark Sun Recompiled will build it again with those routines. A window shows its progress.", g->title);
     else if (stale) {
         int pace_changed = helper_same && stamp_matches_file(compare, "other_pace", patched);
         snprintf(msg, sizeof msg, "%s Build %s with the current patches? Measured full builds took "
