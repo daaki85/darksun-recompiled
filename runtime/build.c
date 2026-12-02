@@ -13,6 +13,21 @@
 #include <sys/stat.h>
 #ifdef _WIN32
 #include <windows.h>        /* (the builder's process) */
+#else
+#include <errno.h>
+#include <spawn.h>
+#include <sys/wait.h>
+extern char **environ;
+
+static int run_and_wait(const char *program, char *const args[])
+{
+    pid_t pid;
+    int err = posix_spawnp(&pid, program, NULL, NULL, args, environ);
+    if (err) { fprintf(stderr, "%s: %s\n", program, strerror(err)); return -1; }
+    int status;
+    while (waitpid(pid, &status, 0) < 0) if (errno != EINTR) return -1;
+    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
 #endif
 #include <SDL.h>
 
@@ -221,9 +236,9 @@ int ask(int headless, const char *text)               /* OK (1) or Cancel (0); h
 /* Run the builder for one game and wait for it: a window of its own shows its progress. */
 static int run_builder(const char *root, const char *tag, const char *game_dir, const char *mod_dos, const char *out, int headless)
 {
+#ifdef _WIN32
     char cmd[6000], py[1400];
     struct stat st;
-#ifdef _WIN32
     snprintf(py, sizeof py, "%spython\\python.exe", root);
     if (stat(py, &st) != 0) snprintf(py, sizeof py, "py");   /* (a developer's: the Python launcher) */
     int n = snprintf(cmd, sizeof cmd, "\"%s\" \"%stools\\build_game.py\" %s --game \"%s\" --out \"%s\"", py, root, tag, game_dir, out);
@@ -247,15 +262,13 @@ static int run_builder(const char *root, const char *tag, const char *game_dir, 
     CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
     return (int)code;
 #else
-    snprintf(py, sizeof py, "%s", getenv("PYTHON") ? getenv("PYTHON") : "python3");
-    (void)st; (void)headless;
-    int n = snprintf(cmd, sizeof cmd, "'%s' '%stools/build_game.py' %s --game '%s' --out '%s'", py, root, tag, game_dir, out);
-    if (mod_dos) n += snprintf(cmd + n, sizeof cmd - n, " --mod-dos '%s'", mod_dos);
-    if (getenv("DS_BUILD_ARGS")) snprintf(cmd + n, sizeof cmd - n, " %s", getenv("DS_BUILD_ARGS"));
-    fprintf(stderr, "[main] building: %s\n", cmd);
-    fflush(stderr);
-    int rc = system(cmd);
-    return rc == -1 ? -1 : (rc >> 8) & 0xFF;
+    (void)headless;
+    char script[1600];
+    snprintf(script, sizeof script, "%stools/build_game.py", root);
+    char *py = getenv("PYTHON") ? getenv("PYTHON") : "python3";
+    char *args[] = {py, script, (char *)tag, "--game", (char *)game_dir, "--out", (char *)out,
+                    mod_dos ? "--mod-dos" : NULL, (char *)mod_dos, NULL};
+    return run_and_wait(py, args);
 #endif
 }
 
@@ -269,8 +282,9 @@ static const char *builder_python_missing(const char *root)
     if (SearchPathA(NULL, "py.exe", NULL, sizeof found, found, NULL)) return NULL;
     return "The builder's Python is missing from this program's builder folder: unzip the release again, whole.";
 #else
-    char c[200]; snprintf(c, sizeof c, "'%s' -c '' >/dev/null 2>&1", getenv("PYTHON") ? getenv("PYTHON") : "python3");
-    return system(c) == 0 ? NULL : "The builder needs Python 3 (python3), which was not found.";
+    char *py = getenv("PYTHON") ? getenv("PYTHON") : "python3";
+    char *args[] = {py, "-c", "", NULL};
+    return run_and_wait(py, args) == 0 ? NULL : "The builder needs Python 3. See Installing on Linux in PLAYING.md.";
 #endif
 }
 
