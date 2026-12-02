@@ -10,6 +10,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      profile_first_start:
+        description: "Profile all five GCC module builds on Linux and compare them with the shell builders"
+        type: boolean
+        default: false
       release_tag:
         description: "Publish a release: the tag to make on this commit (vX.Y, or vX.Y-alpha); empty for a plain run"
         required: false
@@ -43,6 +47,18 @@ jobs:
         run: |
           [ -f game/ds1/DSUN.EXE ] || exit 0
           sh tools/build_all.sh "$PWD/mod/obsidian-edition"
+      - name: Profile and compare the five first starts
+        if: inputs.profile_first_start && steps.games.outputs.have
+        env: { DS_BUILD_TIMINGS: "1" }
+        run: |
+          for tag in ds1 ds2 ct ds1o ds2o; do
+            case "$tag" in ds1*) game=ds1 ;; *) game=ds2 ;; esac
+            dir="$RUNNER_TEMP/first-start/$tag"
+            python3 tools/build_game.py "$tag" --cc gcc --game "game/$game" --out "$dir" --mod-dos mod/obsidian-edition/dos
+            cat "$dir/timings.json"
+            cmp "build/$tag/image.bin" "$dir/image.bin"
+            diff -qr "build/$tag/gen" "$dir/gen"
+          done
       - name: The mod's entry lists carry to its next helper (each saved release has its carry.txt)
         run: python3 tools/entries_carry.py check
       - name: Regression suite
@@ -192,6 +208,7 @@ jobs:
           export DS_BUILD_TIMINGS=1
           builder/python/python.exe builder/tools/build_game.py ct --game "$G2" --out build/ct --no-pause
           sh "$GITHUB_WORKSPACE/tools/release_smoke.sh" ./dsun.exe "$G1" "$G2" "$M"
+          cat build/ct/timings.json
           for tag in ds2 ds1o ds2o; do cat "build/$tag/timings.json"; done
       - name: Nothing made from the game left behind
         if: always()
