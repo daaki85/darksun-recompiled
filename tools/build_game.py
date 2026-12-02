@@ -256,7 +256,7 @@ def helper_seeds(out, helper):
 def compiler(want=None):
     """[command, kind]: --cc, else $CC, else the release's GCC (builder/gcc: the faster game, built in a
     couple of minutes), else its TinyCC (builder/tcc: built in seconds, the game about half as
-    fast), else cc, gcc or tcc on the PATH. kind is 'cc' (GCC's options) or 'tcc'."""
+    fast), else gcc, cc or tcc on the PATH. kind is 'cc' (GCC's options) or 'tcc'."""
     def kind_of(cmd):
         return 'tcc' if 'tcc' in os.path.basename(cmd).lower() else 'cc'
     if want:
@@ -485,7 +485,7 @@ def main(argv=None):
     ap.add_argument('--game', required=True, help="the game's folder (Wake of the Ravager's for ct and ds2o)")
     ap.add_argument('--out', required=True, help='the build folder, named after the tag (build/<tag> beside the program)')
     ap.add_argument('--mod-dos', help="the mod's dos folder, as its Loader prepares it (ds1o, ds2o)")
-    ap.add_argument('--cc', help='the C compiler (default: the release\'s TinyCC, $CC, tcc or cc)')
+    ap.add_argument('--cc', help='the C compiler (default: $CC, a bundled compiler, or gcc, cc or tcc on PATH)')
     ap.add_argument('--no-pause', action='store_true', help='on a failure, do not wait for Enter')
     if argv is None and os.name != 'nt':
         argv = sys.argv[1:] + shlex.split(os.environ.get('DS_BUILD_ARGS', ''))

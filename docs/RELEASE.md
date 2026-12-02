@@ -56,7 +56,8 @@ as its `release_tag` (`gh api repos/daaki85/darksun-recompiled/actions/workflows
 
 The workflow's `publish` job then makes the GitHub release on the tag: the Windows zip and Linux tarball
 from the tagged commit, after their smoke jobs pass,
-with `docs/releases/<tag>.md` as its text (write it, and merge it, before tagging). An alpha is
+with `docs/releases/<tag>.md` as its text (include the notes in `docs/releases/unreleased.md`
+and merge the tag-specific file before tagging). An alpha is
 tagged `vX.Y-alpha` and published as a pre-release; its text names the mod release it was made for
 and states its known issues plainly.
 

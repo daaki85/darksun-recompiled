@@ -135,10 +135,13 @@ jobs:
       - run: |
           sudo apt-get update -q
           sudo apt-get install -y libsdl2-2.0-0 gcc nasm innoextract python3-pil
-          tar -xzf rel/darksun-recompiled-linux-x64.tar.gz -C "$RUNNER_TEMP"
           cd "$RUNNER_TEMP"
-          if ./darksun-recompiled/dsun --headless 2>startup.log; then exit 1; fi
-          grep -F "No game found." startup.log
+          sh "$GITHUB_WORKSPACE/tools/linux_release_startup.sh" "$GITHUB_WORKSPACE/rel/darksun-recompiled-linux-x64.tar.gz"
+      - name: Start the same download as an ordinary user on Fedora
+        run: |
+          docker run --rm -v "$PWD/rel:/download:ro" -v "$PWD/tools/linux_release_startup.sh:/startup.sh:ro" fedora:44 \
+            bash -ec 'dnf -y install "libSDL2-2.0.so.0()(64bit)" python3 gcc glibc-devel nasm python3-tkinter tar gzip util-linux
+                      cd /tmp && runuser -u nobody -- sh /startup.sh /download/darksun-recompiled-linux-x64.tar.gz'
       - id: games
         env: { TOKEN: "${{ secrets.INSTALL_FILES_TOKEN }}" }
         run: |

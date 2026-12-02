@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""check_release.py: refuse a release zip with anything made from the games in it.
+"""check_release.py: refuse a release archive with anything made from the games in it.
 
     python3 tools/check_release.py build/release/darksun-recompiled-windows-x64.zip
+    python3 tools/check_release.py build/release/darksun-recompiled-linux-x64.tar.gz
     python3 tools/check_release.py --self-test
 
 The games' code is SSI's: a release carries only this project's code and the free tools it builds
