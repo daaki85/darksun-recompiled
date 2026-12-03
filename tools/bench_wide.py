@@ -28,6 +28,23 @@ def walk(player, game):
                 trace += (Path(player).resolve().parent / "dsun.log").read_text(errors="replace")
             if result.returncode:
                 raise SystemExit(f"Game exited with {result.returncode}\n" + trace[-3000:])
+        # The interval ending at flip N includes the speculative draw at N-1.
+        # The first flip after a screen change has no interval sample.
+        if enabled == "1":
+            previous = None
+            pairs = []
+            for line in trace.splitlines():
+                interval = re.search(r"interval_us=(\d+)", line)
+                draw = re.search(r"pages=\d+ us=(\d+) ok", line)
+                if interval and previous is not None:
+                    pairs.append((int(interval[1]), previous))
+                    previous = None
+                if draw:
+                    previous = int(draw[1])
+            if pairs:
+                slow = sorted(pairs)[-max(1, (len(pairs)+19)//20):]
+                print("Slowest 5% of wide flip intervals (interval ms / preceding guest redraw ms):",
+                      [(round(total/1000, 2), round(cost/1000, 2)) for total, cost in slow])
         metrics = {"interval between map flips": r"interval_us=(\d+)"}
         if enabled == "1":
             metrics.update({"page fills": r"pages=[2-9] us=(\d+) ok",

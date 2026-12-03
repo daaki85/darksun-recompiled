@@ -15,15 +15,7 @@ typedef struct {
 } WideMap;
 
 static WideMap map;
-/* A 640x360 crop intersects at most three columns and three rows. Tiles
- * with the same cache index cannot both intersect the current window. */
-typedef struct {
-    int x, y, valid;
-    uint64_t refreshed;
-    uint8_t pixels[320 * 200];
-} WorldTile;
-static WorldTile tiles[3][3];
-static uint64_t flip;
+static unsigned refresh_quadrant;
 static int pages;
 static uint8_t lit[WIDE_H][WIDE_W];
 static int night;
@@ -107,8 +99,11 @@ static int clamp(int v, int max)
     return v < 0 ? 0 : v > max ? max : v;
 }
 
-static void draw_page(CPU *cpu, WorldTile *tile, int wx, int wy, int page)
+/* Copy the entire usable part of this page. In a diagonal move the
+ * vertical and horizontal strips share their corner page. */
+static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
 {
+    int wx = left + col * 320, wy = top + row * 160;
     int x = clamp(wx, 1728), y = clamp(wy, 1368);
     start_pass(cpu, x, y);
     push16(&guest, y);
@@ -120,43 +115,41 @@ static void draw_page(CPU *cpu, WorldTile *tile, int wx, int wy, int page)
     push16(&guest, y);
     push16(&guest, x);
     call_view(objects, 4);
-    wide_vga_page(page, tile->pixels);
-    tile->x = wx;
-    tile->y = wy;
-    tile->valid = 1;
-    tile->refreshed = flip;
+    static uint8_t pixels[64000];
+    wide_vga_page(page, pixels);
     pages++;
+    int first = clamp(x - wx, 320), end = clamp(x + 320 - wx, 320);
+    if (first == end) return;
+    for (int r = clamp(y - wy, 200); r < clamp(y + 200 - wy, 200); r++) {
+        int dest_y = row * 160 + r, dest_x = col * 320 + first;
+        memcpy(map.world[dest_y] + dest_x, pixels + (wy+r-y)*320 + (wx+first-x), end-first);
+    }
 }
 
-static void draw_world(CPU *cpu, int left, int top, int page)
+static void draw_world(CPU *cpu, int x, int y, int region, int page)
 {
-    int right = clamp(left + WIDE_W, 2048), bottom = clamp(top + WIDE_H, 1568);
-    int x0 = clamp(left, 2048) / 320, y0 = clamp(top, 1568) / 200;
-    WorldTile *oldest = NULL;
-    flip++;
-    for (int ty = y0; ty * 200 < bottom; ty++) {
-        for (int tx = x0; tx * 320 < right; tx++) {
-            WorldTile *t = &tiles[ty % 3][tx % 3];
-            if (!t->valid || t->x != tx*320 || t->y != ty*200)
-                draw_page(cpu, t, tx*320, ty*200, page);
-            if (!oldest || t->refreshed < oldest->refreshed) oldest = t;
+    int dx = x-map.camera_x, dy = y-map.camera_y;
+    int full = !map.ready || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
+    int left = x-160, top = y-80;
+    if (!full && (dx || dy)) {
+        int x0 = dx < 0 ? -dx : 0, n = WIDE_W - abs(dx);
+        int start = dy < 0 ? WIDE_H-1 : 0, step = dy < 0 ? -1 : 1;
+        for (int i = 0, r = start; i < WIDE_H; i++, r += step) {
+            if (r+dy >= 0 && r+dy < WIDE_H)
+                memmove(map.world[r]+x0, map.world[r+dy]+x0+dx, n);
         }
     }
-    if (!pages && oldest) draw_page(cpu, oldest, oldest->x, oldest->y, page);
+    int idle = !full && !dx && !dy;
+    unsigned next = idle ? refresh_quadrant++ % 4 : 0;
+    for (int row = 0; row < 2; row++) for (int col = 0; col < 2; col++) {
+        if (full || (idle && next == (unsigned)(row*2+col)) ||
+            (dx && col == (dx > 0)) || (dy && row == (dy > 0)))
+            draw_page(cpu, left, top, col, row, page);
+    }
+    int first = clamp(-left, WIDE_W), end = clamp(2048-left, WIDE_W);
     memset(map.visible, 0, sizeof map.visible);
-    for (int ty = y0; ty * 200 < bottom; ty++) {
-        for (int tx = x0; tx * 320 < right; tx++) {
-            WorldTile *t = &tiles[ty % 3][tx % 3];
-            int x = left > t->x ? left : t->x;
-            int end = right < t->x+320 ? right : t->x+320;
-            int sx = x - clamp(t->x, 1728);
-            for (int y = top > t->y ? top : t->y; y < bottom && y < t->y+200; y++) {
-                int sy = y - clamp(t->y, 1368);
-                memcpy(map.world[y-top] + x-left, t->pixels + sy*320 + sx, end-x);
-                memset(map.visible[y-top] + x-left, 1, end-x);
-            }
-        }
-    }
+    for (int r = clamp(-top, WIDE_H); r < clamp(1568-top, WIDE_H); r++)
+        memset(map.visible[r]+first, 1, end-first);
 }
 
 /* Keep the cache in the game's original colours. Remapping after the crop
@@ -248,7 +241,6 @@ void wide_flip(CPU *cpu)
         SDL_UnlockMutex(lock);
         return;
     }
-    if (!map.ready || map.region != region) memset(tiles, 0, sizeof tiles);
     pages = 0;
     int budget = g_recomp_tick_budget, interrupt_depth = g_in_int;
     uint16_t enter_ip = recomp_enter_ip;
@@ -257,7 +249,7 @@ void wide_flip(CPU *cpu)
     wide_returns_save();
     wide_drawing = 1;
     if (!setjmp(escape)) {
-        draw_world(cpu, x - 160, y - 80, page);
+        draw_world(cpu, x, y, region, page);
         light_world(cpu, x - 160, y - 80);
         draw_ui(cpu, x, y, page);
     }
