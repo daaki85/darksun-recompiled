@@ -8,7 +8,9 @@ have changed since a given second, a screenshot must be close to a reference
 written must be there (`writes`, globs in the game folder; `removes` names
 the ones to delete afterwards, `keeps` the game's own files to put back as
 they were, `changes` the kept ones that must come out rewritten), and the
-log must not report misses, stack faults or unhandled calls.
+log must not report misses, stack faults or unhandled calls. An `after`
+screen check accepts a matching reference at any captured frame from that
+checkpoint through the replay timeout.
 
     python3 tests/run.py             # every case
     python3 tests/run.py intro       # one
@@ -80,6 +82,32 @@ def differs(a, b, tolerance):
     return n / (ia.size[0] * ia.size[1])
 
 
+def eventual_frame_problem(shots, ref, check, update):
+    """Find a matching captured frame after the preceding checkpoint."""
+    final = os.path.join(shots, 'final.bmp')
+    frames = sorted(glob.glob(os.path.join(shots, 'shot_*.bmp')))
+    start, end = check['after'], check.get('before', float('inf'))
+    frames = [path for path in frames
+              if start <= int(os.path.basename(path)[5:-4]) < end]
+    if 'before' not in check and os.path.exists(final):
+        frames.append(final)
+    if update and frames:
+        from PIL import Image
+        Image.open(frames[-1]).save(ref)
+        return None
+    if not os.path.exists(ref):
+        return f'no reference {ref} (run with --update)'
+    best = 1.0
+    for frame in frames:
+        if colours(frame) < check.get('min_colours', 0):
+            continue
+        distance = differs(frame, ref, 24)
+        if distance <= check.get('tolerance', 0.02):
+            return None
+        best = min(best, distance)
+    return f'no frame after {check["after"]} s matched {os.path.basename(ref)} (best difference {best:.1%})'
+
+
 def run_case(path, update):
     case = tomllib.load(open(path, 'rb'))
     name = os.path.splitext(os.path.basename(path))[0]
@@ -117,9 +145,14 @@ def run_case(path, update):
     if case.get('game') in ('ds1o', 'ds2o') and 'DS_RULES' not in env:    # the mod's rule switches, as its Loader sets them (runtime/main.c)
         env['DS_RULES'] = mod_rules(case.get('game') == 'ds2o')
     env.update(case.get('env', {}))                 # a case's own variables (DS_MT32_PORT, ...)
-    log = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, timeout=case["seconds"] + 60).stderr
-    open(os.path.join(shots, 'log.txt'), 'w').write(log)
     problems = []
+    try:
+        log = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True,
+                             timeout=case['seconds'] + 60).stderr
+    except subprocess.TimeoutExpired as e:
+        log = (e.stderr or b'').decode(errors='replace')
+        problems.append(f'the replay process did not exit within {e.timeout} s')
+    open(os.path.join(shots, 'log.txt'), 'w').write(log)
     for bad in ('no function at', '[sp]', 'unhandled', 'fatal:', 'is not code', 'Stack overflow', 'not the one this build was lifted from'):
         n = log.count(bad)
         if n and bad not in case.get('allow', []):
@@ -128,6 +161,12 @@ def run_case(path, update):
         if text not in log:
             problems.append(f'the log lacks "{text}"')
     for chk in case.get('screen', []):
+        if 'after' in chk:
+            ref = os.path.join(ROOT, 'tests', 'ref', f'{name}-{chk["ref"]}.png')
+            problem = eventual_frame_problem(shots, ref, chk, update)
+            if problem:
+                problems.append(problem)
+            continue
         at = chk['at']                            # a second, or "final": the screen the program ended on
         shot = os.path.join(shots, 'final.bmp' if at == 'final' else f'shot_{at:03d}.bmp')
         if not os.path.exists(shot):
