@@ -1098,4 +1098,3 @@ inside @pk_hover+0.0000 @lv_ask+0.0000 @lv_check+0.0000 @cr_weapons+0.0000 @end+
 inside 30C5C @ring_inner+5h=f3a1 30BFF @end+3B9D1h @end+3AF40h @end+390Eh @end+D3C8h 15B21 00A00
 inside 30C68 @ring_inner+5h=f3a1 30BFF @end+3B9D1h @end+3AF40h @end+390Eh @end+D3C8h 15B21 00A00
 inside @shadow_pass.build+2.7e47 @page_setup+0.0000 @shadow_pass+0.0000 @floor_post+0.0000 19CE1 181F3 @end+1F81Ah 2644A 26417 15B21 00A00
-inside 271AB @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label+0.0000 @probe_win+0.0000 26ED8 @end+1A86Dh @end+1A640h
