@@ -15,7 +15,7 @@ At a moving Tyr checkpoint two processes resumed the same guest. One ran the tem
 
 ## Does reuse meet the budget?
 
-**Keep Ravager’s native picture in a wide frame as the default.** None of the measured wide policies reached a 33.3 ms p95 during movement. The fastest repeat took **40.9 ms p95 across the minute and 44.8 ms p95 while moving**. Moving-record refresh averaged a page per moving flip and still left old pixels where figures had been. At 16.7 ms the gap is larger. The narrower 480×270 crop is a visual alternative with an unmeasured cost.
+**Keep Ravager’s native picture in a wide frame as the default.** None of the measured wide policies reached a 33.3 ms p95 during movement. The zero-extra-page control met 30 fps at 27.2 ms p95. The fastest wide repeat took **40.9 ms p95 across the minute and 44.8 ms p95 while moving**. Moving-record refresh averaged a page per moving flip and still left old pixels where figures had been. At 16.7 ms the gap is larger. The narrower 480×270 crop is a visual alternative with an unmeasured cost.
 
 ### Sixty seconds on the Tyr walk
 
@@ -37,8 +37,9 @@ A further repeat pinned execution to CPU 2 on the quieter host. Immediate strip 
 
 | Additional run | Pages/flip | Median / p95 / worst interval (ms) | Moving median / p95 / worst (ms) |
 |---|---:|---|---|
+| Native centre, zero extra pages, CPU 2 | 0.000 | 15.2 / 27.2 / 5013.7 | 15.3 / 23.7 / 26.7 |
 | One exposed page, CPU 2 | 0.058 | 15.5 / 40.9 / 5008.5 | 26.6 / 44.8 / 46.3 |
-| Eight-flip rotation, CPU 2 | 0.528 | 28.9 / 50.5 / 5040.8 | 37.7 / 48.0 / 51.6 |
+| Eight-flip rotation, CPU 2 | 0.527 | 28.9 / 50.5 / 5040.8 | 37.7 / 48.0 / 51.6 |
 | Two-flip edge deadline, CPU 4 | 0.067 | 16.3 / 43.5 / 5015.3 | 27.0 / 48.1 / 55.1 |
 
 The deadline variant allows a burst of overdue pages before an exposed pixel would survive a third flip unfilled. On the paired 713-flip reference the ordinary one-page policy already filled every newly exposed pixel within two flips. The deadline selected exactly the same pages and produced the same pixels. A pixel that already has old world data can still retain a stale figure much longer.
@@ -73,4 +74,4 @@ The shared review folder `ravager-frame-reuse` holds `walking-2x.gif` (100 live 
 
 ### Phase 3 estimate
 
-Budget 1–2 engineering days for the native-width fallback using phase 2’s compositor and input mapping, followed by 1–2 days of display, replay and combat QA. For another 640×360 trial, allow 3–5 days for dirty rectangles keyed to actual sprite frame, bounds, visibility and draw order, and another 2–3 days for combat effects, fades and measurement on a physical display. Share phase 2’s transaction and compositor when they are ready. The observed 44.8 ms moving p95 does not justify a delivery estimate at 33.3 ms. A 480×270 render still needs page coverage beyond both native axes. Cropping the 640×360 result alone saves no object passes.
+Budget 1–2 engineering days for the native-width fallback using phase 2’s compositor and input mapping, followed by 1–2 days of display, replay and combat QA. The quiet-host zero-page control reached 27.2 ms whole-interval p95 and 23.7 ms during movement, with the native centre drawn at 5×. Validate the shipping 4:3 frame and physical presentation separately. For another 640×360 trial, allow 3–5 days for dirty rectangles keyed to actual sprite frame, bounds, visibility and draw order, and another 2–3 days for combat effects, fades and measurement on a physical display. Share phase 2’s transaction and compositor when they are ready. The observed 44.8 ms moving p95 does not justify a delivery estimate at 33.3 ms. A 480×270 render still needs page coverage beyond both native axes. Cropping the 640×360 result alone saves no object passes.
