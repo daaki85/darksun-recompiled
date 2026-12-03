@@ -180,6 +180,8 @@ def run(args, case):
         report(label + case + " guest flips", samples)
         if case == "town":
             report(label + "scrolling guest flips", scrolling)
+            if display:
+                return walking_work
 
 
 if __name__ == "__main__":
@@ -190,6 +192,18 @@ if __name__ == "__main__":
     parser.add_argument("--case", choices=("town","fight","centre"))
     parser.add_argument("--display", action="store_true", help="present a 1080p SDL software window")
     parser.add_argument("--stock", action="store_true", help="time DS_WIDE=0 through the same route")
+    parser.add_argument("--min-walking-updates", type=int, default=0,
+                        help="pool distinct movements across repeated identical town routes")
     options = parser.parse_args()
+    if options.min_walking_updates and not (options.display and options.case == "town"):
+        parser.error("--min-walking-updates needs --display --case town")
     for route in ([options.case] if options.case else (["town","fight"] if options.stock else ["town","fight","centre"])):
-        run(options, route)
+        samples = run(options, route)
+        if options.min_walking_updates:
+            for repeat in range(19):
+                if len(samples) >= options.min_walking_updates:
+                    break
+                samples.extend(run(options, route))
+            if len(samples) < options.min_walking_updates:
+                raise RuntimeError(f"Only {len(samples)} distinct walking updates after 20 runs")
+            report("pooled walking updates through first present", samples)

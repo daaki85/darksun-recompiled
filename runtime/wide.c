@@ -77,8 +77,6 @@ void wide_init(void)
     screen_offset = ravager ? 0x0DAB : 0x0BC9;
     region_offset = ravager ? 0x140C : 0x117C;
     pointer_pos = ravager ? 0xA115 : 0xA13F;
-    /* Keep the research renderer opt-in until the Windows routes qualify. */
-    if (ravager && (!setting || strcmp(setting, "1"))) return;
     if (setting && !strcmp(setting, "0")) return;
     if (g_game->tsr_cs && !panel_host()) return;
     /* Offsets relative to the EXE load address in both the plain and helper lifts.
@@ -98,9 +96,12 @@ void wide_init(void)
         {0x1CCFE, {0x55,0x8B,0xEC,0x56,0x57,0x8B,0x7E,0x06}},
         {0x1CCBB, {0x55,0x8B,0xEC,0x56,0x8B,0x76,0x06,0x8A}},
         {0x2E062, {0x55,0x8B,0xEC,0x83,0xEC,0x10,0x56,0x57}},
+        {0x14087, {0xC8,0x1C,0,0,0x1E,0x56,0x57,0x06}},
+        {0x14F52, {0xC8,0x1C,0,0,0x1E,0x56,0x57,0x06}},
+        {0x1708A, {0xC8,0x06,0,0,0x1E,0x06,0x50,0x53}},
     };
     const struct Signature *signatures = ravager ? ds2 : sl;
-    for (unsigned i = 0; i < 5; i++) {
+    for (unsigned i = 0; i < (ravager ? sizeof ds2 / sizeof *ds2 : sizeof sl / sizeof *sl); i++) {
         unsigned addr = load * 16 + signatures[i].offset;
         if (addr + 8 > MEM_SIZE || memcmp(g_cpu->mem + addr, signatures[i].bytes, 8)) {
             trace("[wide] disabled: unexpected %s image at %05X\n", g_game->tag, addr);

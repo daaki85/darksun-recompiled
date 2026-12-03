@@ -221,7 +221,9 @@ jobs:
               narrow) export DS_RAV_WIDTH=512 ;;
             esac
             for scene in town fight; do
-              python tools/bench_ravager_wide.py "$player" game/ds2 "$save" --display --case "$scene" "${args[@]}" || result=1
+              coverage=()
+              if [ "$mode" = fresh ] && [ "$scene" = town ]; then coverage+=(--min-walking-updates 100); fi
+              python tools/bench_ravager_wide.py "$player" game/ds2 "$save" "${coverage[@]}" --display --case "$scene" "${args[@]}" || result=1
             done
             if [ "$mode" = fresh ] || [ "$mode" = narrow ]; then
               python tools/bench_ravager_wide.py "$player" game/ds2 "$save" --case centre || result=1
