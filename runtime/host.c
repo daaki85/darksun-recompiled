@@ -209,13 +209,19 @@ static void parse_input(const char *s)
     }
 }
 
-static void run_actions(double now)
+static void run_actions(double now, int realtime)
 {
+    static double release_mouse, release_key;
+    static SDL_Scancode held_key;
+    if (release_mouse && now >= release_mouse) { g_mb = 0; release_mouse = 0; }
+    if (release_key && now >= release_key) { key(held_key, 0); release_key = 0; }
     while (g_next_act < g_nacts && g_acts[g_next_act].t <= now) {
         Act *a = &g_acts[g_next_act++];
         fprintf(stderr, "[input] %.1fs %s\n", now, a->what);
         if (!strcmp(a->what, "@click")) {
-            g_mx = a->a; g_my = a->b; g_mb = 1; SDL_Delay(120); g_mb = 0;
+            g_mx = a->a; g_my = a->b; g_mb = 1;
+            if (realtime) release_mouse = now + 0.120;
+            else { SDL_Delay(120); g_mb = 0; }
         } else if (!strcmp(a->what, "@rclick")) {
             g_mx = a->a; g_my = a->b; g_mb = 2; SDL_Delay(120); g_mb = 0;
         } else if (!strcmp(a->what, "@rdrag")) {         /* the right button held from one point to another: the game's pop-up menus */
@@ -240,7 +246,9 @@ static void run_actions(double now)
             if (!strcmp(nm, "RSHIFT")) s = SDL_SCANCODE_RSHIFT;
             if (!strcmp(nm, "CTRL")) s = SDL_SCANCODE_LCTRL;
             if (!strcmp(nm, "ALT")) s = SDL_SCANCODE_LALT;
-            key(s, 1); SDL_Delay(hold); key(s, 0);
+            key(s, 1);
+            if (realtime) { held_key = s; release_key = now + hold/1000.0; }
+            else { SDL_Delay(hold); key(s, 0); }
         }
     }
 }
@@ -388,7 +396,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             }
             if (e.type == SDL_MOUSEBUTTONUP) mouse_button(g_mb & ~bit);
         }
-        run_actions(now);
+        run_actions(now, measure_display && now >= 25.0);
         { extern void audio_pump(void); audio_pump(); }
         if (!headless) {
             int w, h;

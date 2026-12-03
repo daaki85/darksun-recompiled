@@ -79,3 +79,12 @@ large camera jump. These settings cap the refresh rate. The effective rate
 also depends on guest flips. The stock centre is sampled at every present.
 The packaged benchmark measures intervals between game flips and intervals
 between completed 1920×1080 SDL software presentations separately.
+
+With a 20 Hz target for the complete rim, one Linux software-display walk
+measured 7.79/29.64/36.33 ms between town presentations and
+8.07/30.43/35.40 ms while scrolling (median/p95/p99). Those presentations
+can repeat a guest picture. The corresponding new-picture intervals were
+40.70/503.66/510.43 ms in town and 50.67/228.47/400.32 ms on camera
+changes. The fixed-time click route includes the game's waits for input.
+The benchmark releases its synthetic click without sleeping the display
+thread during measurement.

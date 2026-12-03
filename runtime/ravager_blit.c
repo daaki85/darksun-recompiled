@@ -78,7 +78,7 @@ int ravager_blit(CPU *c)
     if (!wide_world_objects) return 0;
     unsigned gfx = g_game->entry_cs + 0xBF3;
     unsigned handle = mem_read16(c, c->ss, c->sp+4);
-    if (handle != 1 || mem_read16(c,gfx,0xC06) || mem_read16(c,gfx,0x406) ||
+    if (handle != 1 || mem_read16(c,gfx,0x206) != 1000 || mem_read16(c,gfx,0xC06) || mem_read16(c,gfx,0x406) ||
         mem_read16(c,gfx,0x606) || mem_read16(c,gfx,0x806)!=319 ||
         mem_read16(c,gfx,0xA06)!=199) return 0;
     unsigned page = mem_read16(c,gfx,6);
@@ -95,8 +95,7 @@ int ravager_blit(CPU *c)
     if (c->mem[at+4] != 0xff || (memcmp(c->mem+at+5,"PLNR",4) &&
         memcmp(c->mem+at+5,"PLAN",4))) return 0;
     unsigned w=word(c->mem+at), h=word(c->mem+at+2);
-    /* The guest's top clipping draws a final row for some frames abutting
-     * y=0. Preserve its clipping and reflection paths. */
+    /* At y == -height some frames still draw their final row. */
     if (!w || !h || w > 320 || h > 200 || y+(int)h <= 0) return 0;
     Sprite *sprite=decode(c->mem,at,MEM_SIZE);
     if (!sprite) return 0;

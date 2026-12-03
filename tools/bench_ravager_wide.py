@@ -8,9 +8,11 @@ import shutil
 import subprocess
 import tempfile
 
-LOAD = "4:key=LSHIFT/600 7:key=LSHIFT/500 12:click=159,110 16:click=127,46 18:click=252,47"
-FIGHT = ("4:key=LSHIFT/600 7:key=LSHIFT/500 13:click=156,75 18:click=156,75 "
-         "77:key=3 79:key=RET 82:key=RET 86:key=3 88:key=RET 91:key=RET 96:key=3 99:key=RET 102:key=RET")
+INTRO = " ".join(f"{t}:key=LSHIFT/500" for t in (4, 7, 10, 13, 16, 20))
+LOAD = INTRO + " 25:click=159,110 29:click=127,46 32:click=252,47"
+FIGHT = (INTRO + " 25:click=156,75 30:click=156,75 "
+         "89:key=3 91:key=RET 94:key=RET 98:key=3 100:key=RET 103:key=RET "
+         "108:key=3 111:key=RET 114:key=RET")
 FLIP = re.compile(r"\[rav-flip\] at=(\d+) dt=(\d+) camera=(-?\d+),(-?\d+) fight=(\d+)")
 
 
@@ -19,7 +21,7 @@ def report(name, values):
         raise RuntimeError(f"No measured flips for {name}")
     samples = sorted(values)
     times = [samples[math.ceil(len(samples)*q)-1]/1000 for q in (0.5, 0.95, 0.99)]
-    line = f"Ravager {name}, {len(samples)} flips, p50/p95/p99 ms " + " / ".join(f"{v:.2f}" for v in times)
+    line = f"Ravager {name}, {len(samples)} samples, p50/p95/p99 ms " + " / ".join(f"{v:.2f}" for v in times)
     print(line, flush=True)
     if "GITHUB_STEP_SUMMARY" in os.environ:
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
@@ -38,13 +40,13 @@ def run(args, case):
         actions = FIGHT if case == "fight" else LOAD
         if case != "fight":
             for i in range(122):
-                actions += f" {27+i/2:g}:click=130,{(20,170)[(i//6)%2]}"
-        seconds = 130 if case == "fight" else 90
+                actions += f" {42+i/2:g}:click=130,{(20,170)[(i//6)%2]}"
+        seconds = 150 if case == "fight" else 105
         log = root / "output"
         env = dict(os.environ, DS_WIDE="0" if args.stock else "1", DS_WIDE_STATS="1", SDL_AUDIODRIVER="dummy", DS_QUIET="1")
         if case == "centre":
             env.update(DS_WIDE_CHECK_CENTRE="1", DS_WIDE_CHECK_RIM="1")
-            seconds = 45
+            seconds = 62
         display = args.display and case != "centre"
         if display:
             # The Linux player selects headless mode if both display variables are absent.
@@ -79,7 +81,7 @@ def run(args, case):
         samples, scrolling, periods = [], [], []
         previous = None
         for at, elapsed, x, y, fight in (map(int, row) for row in FLIP.findall(output)):
-            if case == "fight" and fight >= 2 or case == "town" and at >= 27_000_000 and not fight:
+            if case == "fight" and fight >= 2 or case == "town" and at >= 42_000_000 and not fight:
                 samples.append(elapsed)
                 periods.append((at-elapsed, at, previous is not None and previous != (x,y)))
                 if previous and previous != (x,y):
