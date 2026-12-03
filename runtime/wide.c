@@ -296,7 +296,7 @@ static void draw_ui(CPU *cpu, int x, int y, int page)
     wide_vga_page(shown, map.cursor);
 }
 
-static void check_composite(const uint32_t *native, const uint32_t *palette,
+static void check_composite(int source_differences, const uint32_t *native, const uint32_t *palette,
                             const uint8_t *source, const uint8_t *pointer);
 
 void wide_flip(CPU *cpu)
@@ -386,8 +386,10 @@ void wide_flip(CPU *cpu)
         wide_vga_palette(palette);
         int differences = 0;
         for (int i = 0; i < 64000; i++) differences += native[i] != palette[source[i]];
-        fprintf(stderr, "[rav-centre] size=%dx%d different=%d\n", width,height,differences);
-        if (width == 320 && height == 200) check_composite(native,palette,source,mask);
+        if (width == 320 && height == 200)
+            check_composite(differences,native,palette,source,mask);
+        else
+            fprintf(stderr,"[rav-centre-error] unexpected size %dx%d\n",width,height);
     }
     if (stats && ravager) frame_end = host_us();
     SDL_UnlockMutex(lock);
@@ -477,12 +479,12 @@ static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, co
     }
 }
 
-static void check_composite(const uint32_t *native, const uint32_t *palette,
+static void check_composite(int source_differences, const uint32_t *native, const uint32_t *palette,
                             const uint8_t *source, const uint8_t *pointer)
 {
     static uint32_t *output;
     if (!output) output = malloc(WIDE_OUTPUT_W * WIDE_OUTPUT_H * sizeof *output);
-    if (!output) return;
+    if (!output) { fprintf(stderr,"[rav-centre-error] allocation failed\n"); return; }
     compose(output,palette,source,pointer);
     int px = map.mouse_seen ? map.mouse_x - 5*map.hotspot_x : display_x(map.pointer_x);
     int py = map.mouse_seen ? map.mouse_y - 5*map.hotspot_y : display_y(map.pointer_y);
@@ -498,7 +500,10 @@ static void check_composite(const uint32_t *native, const uint32_t *palette,
         if (!pointer[i] && !map.pointer[i])
             different += output[y*WIDE_OUTPUT_W+x] != native[i];
     }
-    fprintf(stderr,"[rav-composite] world=%u ui=%u different=%u\n",world,ui,different);
+    /* The timed host can exit during a flip. Publish both results together
+     * once the final pixel has been compared. */
+    fprintf(stderr,"[rav-centre] source=%d world=%u ui=%u different=%u\n",
+            source_differences,world,ui,different);
 }
 
 int wide_present(uint32_t *rgba)

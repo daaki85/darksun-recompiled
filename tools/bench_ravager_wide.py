@@ -80,12 +80,12 @@ def run(args, case):
             raise RuntimeError("Guest draw failed: " + "\n".join(x for x in output.splitlines()
                                if "no function" in x or ("[wide]" in x and not x.endswith("ok")))[:500])
         if case == "centre":
-            results = re.findall(r"\[rav-centre\] size=(\S+) different=(\d+)", output)
-            if not results or any(row != ("320x200", "0") for row in results):
-                raise RuntimeError(f"Centre comparison failed ({len(results)} checks)")
-            composites = re.findall(r"\[rav-composite\] world=(\d+) ui=(\d+) different=(\d+)", output)
-            if len(composites) != len(results) or any(not int(w) or int(d) for w, _, d in composites):
-                raise RuntimeError("Presented centre differs from stock")
+            results = re.findall(r"\[rav-centre\] source=(\d+) world=(\d+) ui=(\d+) different=(\d+)", output)
+            invalid = [r for r in results if int(r[0]) or not int(r[1]) or int(r[3])]
+            errors = re.findall(r"\[rav-centre-error\][^\n]*", output)
+            if not results or invalid or errors:
+                raise RuntimeError(f"Centre comparison failed across {len(results)} complete flips: "
+                                   f"{invalid[:3]} {errors[:3]}")
             rim = re.findall(r"\[rav-rim\].*different=(\d+) native_draws=(\d+)", output)
             if not rim or any(int(diff) for diff, _ in rim) or not int(rim[-1][1]):
                 raise RuntimeError(f"Native rim comparison failed ({len(rim)} pages)")
