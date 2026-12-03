@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import runpy
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -25,8 +26,7 @@ MIN_FREE = 2048
 # without hitting the game's separate startup minimum first.
 RESERVE = 57392
 LOAD_AMBUSH = ('6:key=ESC 9:key=ESC 12:key=ESC 15:key=ESC 21:click=170,109 '
-               '27:click=100,46 31:click=253,46 42:click=160,20 45:click=160,20 '
-               '48:click=160,20 51:click=160,20')
+               '27:click=100,46 31:click=253,46')
 
 
 def playtest(kit, name, *args):
@@ -64,7 +64,7 @@ def foes(kit):
 
 def cast(kit, process):
     from hostbase import connect
-    from dsloader import game, heapcheck
+    from dsloader import game, heapcheck, moveback
 
     window = xdotool('search', '--name', 'Dark Sun Recompiled').splitlines()[0]
     xdotool('windowsize', window, 320, 240, 'windowfocus', window)
@@ -81,15 +81,27 @@ def cast(kit, process):
         raise RuntimeError(f'the fountain ambush did not start (region {gd.region():#x})')
     if len(list(foes(kit))) < 10:
         raise RuntimeError('the fountain ambush has too few live opponents')
+    xdotool('key', 'm')
+    time.sleep(.6)
+    if struct.unpack('<H', mem.read(gd.ds * 16 + heapcheck.MAP_OPEN, 2))[0]:
+        raise RuntimeError('the overhead map did not open')
+    xdotool('key', 'm')
+    time.sleep(.6)
+    if not struct.unpack('<H', mem.read(gd.ds * 16 + heapcheck.MAP_OPEN, 2))[0]:
+        raise RuntimeError('the walkable map did not reopen')
     for slot, _, x, y in foes(kit):
         if 0 <= x < 320 and 0 <= y < 200:
             playtest(kit, 'foeset.py', slot, 'eff=34')
 
     for _ in range(20):
         turn = gd.whose_turn()
-        if gd.fight_on() and turn == 2:
-            break
-        if 0 <= turn <= 3:
+        if turn == 2:
+            creature = gd.combatant_creature(turn)
+            points_offset = (gd.load_seg + moveback.POINTS_SEG) * 16 + moveback.POINTS_OFF
+            points, = struct.unpack('<h', mem.read(points_offset + 2 * creature, 2))
+            if points >= moveback.STEP:
+                break
+        if turn is not None and 0 <= turn <= 3:
             x, y = map(int, playtest(kit, 'memberpos.py', turn)[-1].split())
             if 0 <= x < 320 and 0 <= y < 200:
                 click(window, x, y)
