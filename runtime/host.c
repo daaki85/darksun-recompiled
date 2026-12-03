@@ -291,6 +291,9 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     }
     g_lock = SDL_CreateMutex();
     wide_init();
+    int measure_display = !headless && getenv("DS_RAV_DISPLAY_STATS") &&
+        (!strcmp(g_game->tag, "ds2") || !strcmp(g_game->tag, "ds2o"));
+    uint64_t previous_present = 0;
     int bench = headless && getenv("DS_WIDE_STATS") != NULL;
     parse_input(input);
     SDL_Window *win = NULL; SDL_Renderer *ren = NULL; SDL_Texture *tex = NULL, *wide_tex = NULL;
@@ -299,6 +302,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         /* dsun.ini's display lines (runtime/main.c reads them): window=WxH, fullscreen=0|1,
          * scale=nearest|linear; the window's size and full screen are written back at exit */
         int ww = g_window_w > 0 ? g_window_w : 960, wh = g_window_h > 0 ? g_window_h : (wide_enabled() ? 540 : 720);
+        if (measure_display) { ww = WIDE_OUTPUT_W; wh = WIDE_OUTPUT_H; }
         full = g_fullscreen;
         SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, g_scale_linear ? "linear" : "nearest");
         char title[200];                             /* (the game's title: "... (Obsidian Edition)" with the mod) */
@@ -408,6 +412,12 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 SDL_RenderClear(ren);
                 SDL_RenderCopy(ren, tex, &src, NULL);
                 SDL_RenderPresent(ren);
+            }
+            if (measure_display) {
+                uint64_t end = host_us();
+                fprintf(stderr, "[rav-present] at=%llu dt=%llu wide=%d\n",
+                        (unsigned long long)end, (unsigned long long)(end-previous_present), showing_wide);
+                previous_present = end;
             }
         } else {
             if (bench) {

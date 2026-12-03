@@ -37,15 +37,21 @@ def run(args, case):
                     shutil.copy2(f, game / f.name)
         actions = FIGHT if case == "fight" else LOAD
         if case != "fight":
-            for i, t in enumerate(range(27, 88, 5)):
-                actions += f" {t}:click=130,{(20,170)[i%2]}"
+            for i in range(122):
+                actions += f" {27+i/2:g}:click=130,{(20,170)[(i//6)%2]}"
         seconds = 130 if case == "fight" else 90
         log = root / "output"
-        env = dict(os.environ, DS_WIDE="1", DS_WIDE_STATS="1", SDL_AUDIODRIVER="dummy", DS_QUIET="1")
+        env = dict(os.environ, DS_WIDE="0" if args.stock else "1", DS_WIDE_STATS="1", SDL_AUDIODRIVER="dummy", DS_QUIET="1")
         if case == "centre":
             env.update(DS_WIDE_CHECK_CENTRE="1", DS_WIDE_CHECK_RIM="1")
             seconds = 45
-        command = [str(args.player), "--headless", "--game", str(game), "--seconds", str(seconds),
+        display = args.display and case != "centre"
+        if display:
+            # The Linux player selects headless mode if both display variables are absent.
+            # SDL's dummy video driver still creates a software window and presents its surface.
+            env.setdefault("DISPLAY", ":0")
+            env.update(DS_RAV_DISPLAY_STATS="1", SDL_VIDEODRIVER="dummy", SDL_RENDER_DRIVER="software")
+        command = [str(args.player), *([] if display else ["--headless"]), "--game", str(game), "--seconds", str(seconds),
                    "--input", actions]
         if args.build:
             command.extend(["--build", str(args.build)])
@@ -68,19 +74,39 @@ def run(args, case):
             print(f"Ravager rim matched {len(rim)} fresh guest pages over {rim[-1][1]} native draws", flush=True)
             print(f"Ravager centre matched all 64,000 stock pixels on {len(results)} flips", flush=True)
             return
-        if "[wide]" not in output:
+        if not args.stock and "[wide]" not in output:
             raise RuntimeError("No wide frames")
-        samples, scrolling = [], []
+        samples, scrolling, periods = [], [], []
         previous = None
         for at, elapsed, x, y, fight in (map(int, row) for row in FLIP.findall(output)):
             if case == "fight" and fight >= 2 or case == "town" and at >= 27_000_000 and not fight:
                 samples.append(elapsed)
+                periods.append((at-elapsed, at, previous is not None and previous != (x,y)))
                 if previous and previous != (x,y):
                     scrolling.append(elapsed)
             previous = (x,y)
-        report(case, samples)
+        label = "stock " if args.stock else "wide "
+        if display:
+            # Attribute each completed SDL presentation to the measured guest interval.
+            present, moving = [], []
+            j = 0
+            for t, interval, wide in re.findall(r"\[rav-present\] at=(\d+) dt=(\d+) wide=(\d+)", output):
+                t = int(t)
+                while j < len(periods) and t > periods[j][1]:
+                    j += 1
+                if j == len(periods):
+                    break
+                if t < periods[j][0] or int(wide) != int(not args.stock):
+                    continue
+                present.append(int(interval))
+                if periods[j][2]:
+                    moving.append(int(interval))
+            report(label + case + " SDL presents", present)
+            if case == "town":
+                report(label + "scrolling SDL presents", moving)
+        report(label + case + " guest flips", samples)
         if case == "town":
-            report("scrolling", scrolling)
+            report(label + "scrolling guest flips", scrolling)
 
 
 if __name__ == "__main__":
@@ -89,6 +115,8 @@ if __name__ == "__main__":
         parser.add_argument(field, type=lambda text: Path(text).resolve())
     parser.add_argument("--build", type=lambda text: Path(text).resolve())
     parser.add_argument("--case", choices=("town","fight","centre"))
+    parser.add_argument("--display", action="store_true", help="present a 1080p SDL software window")
+    parser.add_argument("--stock", action="store_true", help="time DS_WIDE=0 through the same route")
     options = parser.parse_args()
-    for route in ([options.case] if options.case else ["town","fight","centre"]):
+    for route in ([options.case] if options.case else (["town","fight"] if options.stock else ["town","fight","centre"])):
         run(options, route)

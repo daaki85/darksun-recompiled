@@ -27,7 +27,8 @@ static recomp_fn terrain, objects, icons, status, draw_pointer;
 static uint8_t memory[MEM_SIZE];
 static CPU guest;
 int wide_drawing, wide_world_objects;
-static int native_sprites;
+static int native_sprites, rim_hz;
+static uint64_t last_rim_page;
 static jmp_buf escape;
 static const char *failure;
 static int stats;
@@ -44,6 +45,8 @@ void wide_init(void)
     const char *setting = getenv("DS_WIDE");
     ravager = !strcmp(g_game->tag, "ds2") || !strcmp(g_game->tag, "ds2o");
     if (!ravager && strcmp(g_game->tag, "ds1") && strcmp(g_game->tag, "ds1o")) return;
+    const char *rate = ravager ? getenv("DS_RAV_RIM_HZ") : NULL;
+    if (rate && (!strcmp(rate,"15") || !strcmp(rate,"20"))) rim_hz = atoi(rate);
     native_sprites = ravager && !getenv("DS_RAV_REFERENCE");
     stats = getenv("DS_WIDE_STATS") != NULL;
     unsigned load = g_game->entry_cs;
@@ -162,7 +165,7 @@ static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
 static void draw_world(CPU *cpu, int x, int y, int region, int page)
 {
     int dx = x-map.camera_x, dy = y-map.camera_y;
-    int full = ravager || !map.ready || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
+    int full = (ravager && !rim_hz) || !map.ready || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
     int left = x-160, top = y-80;
     if (!full && (dx || dy)) {
         int x0 = dx < 0 ? -dx : 0, n = WIDE_W - abs(dx);
@@ -173,10 +176,16 @@ static void draw_world(CPU *cpu, int x, int y, int region, int page)
         }
     }
     int idle = !full && !dx && !dy;
-    unsigned next = idle ? refresh_quadrant++ % 4 : 0;
+    unsigned next = 0;
+    if (rim_hz && !full) {
+        uint64_t now = host_us();
+        int due = now-last_rim_page >= 1000000u/(4u*rim_hz);
+        next = due ? refresh_quadrant++ % 4 : 4;
+        if (due) last_rim_page = now;
+    } else if (idle) next = refresh_quadrant++ % 4;
     for (int row = 0; row < 2; row++) for (int col = 0; col < 2; col++) {
-        if (full || (idle && next == (unsigned)(row*2+col)) ||
-            (dx && col == (dx > 0)) || (dy && row == (dy > 0)))
+        if (full || ((idle || rim_hz) && next == (unsigned)(row*2+col)) ||
+            (!rim_hz && ((dx && col == (dx > 0)) || (dy && row == (dy > 0)))))
             draw_page(cpu, left, top, col, row, page);
     }
     int first = clamp(min_x-left, WIDE_W), end = clamp(end_x-left, WIDE_W);

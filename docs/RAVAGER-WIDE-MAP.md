@@ -63,3 +63,19 @@ and packed PLAN. An independent 58-second Tyr run compared all 64,000
 indices of each accelerated page with a second guest draw from the same
 state. All 1,184 pages matched across 37,200 native draws. These parity
 runs include the VGA planes selected on each flip and exclude timing.
+
+The expanded native decoder alone measured 33.14/58.79 ms median/p95
+in town and 43.91/110.35 ms in the opening fight on Linux. A separate
+world-block experiment keyed 320×200 blocks by tile IDs plus the nearby
+eight-byte draw-list entries and 37-byte object records from the pass's
+search rectangle. Against a fresh four-page crop, 138 of 277 Tyr frames
+differed, up to 102 pixels per frame. Even at the identical block origin
+a cache hit could differ from a fresh draw. The runtime omits that cache.
+
+For the reduced-rate trial, set `DS_WIDE=1 DS_RAV_RIM_HZ=20` or use
+`15`. The compositor shifts the previous rim in world coordinates and
+refreshes one quadrant per eligible flip, with a full fill after entry or a
+large camera jump. These settings cap the refresh rate. The effective rate
+also depends on guest flips. The stock centre is sampled at every present.
+The packaged benchmark measures intervals between game flips and intervals
+between completed 1920×1080 SDL software presentations separately.
