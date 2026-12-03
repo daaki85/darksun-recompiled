@@ -242,8 +242,14 @@ int recomp_dispatch(CPU *cpu, unsigned seg, unsigned off)
 {
     unsigned lin = ((seg & 0xFFFF) << 4) + (off & 0xFFFF);
     if (wide_drawing) {
-        if (lin == BIOS_LIN(XMS_ENTRY_OFF) && cpu->ah == 0x0B &&
-            !mem_read16(cpu, cpu->ds, (uint16_t)(cpu->si + 10))) {
+        if (lin >= BIOS_LIN(BIOS_VEC_OFF) && lin < BIOS_LIN(BIOS_VEC_OFF) + 256) {
+            wide_interrupt(cpu, lin - BIOS_LIN(BIOS_VEC_OFF));
+            cpu->sp += 4;
+            uint16_t flags = pop16(cpu);
+            cpu->flags = (flags & ~(FLAG_CF | FLAG_ZF)) | (cpu->flags & (FLAG_CF | FLAG_ZF));
+            return 1;
+        }
+        if (lin == BIOS_LIN(XMS_ENTRY_OFF) && cpu->ah == 0x0B) {
             xms_service(cpu);
             cpu->sp += 4;
             return 1;

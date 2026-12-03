@@ -74,6 +74,13 @@ static int panel_live(const unsigned *t)
     return ds && rd16(ds * 16u + t[HP_SCREEN_IS]) == 1;
 }
 
+/* In shifted cameras the helper must let the world redraw behind its old rectangle. */
+void panel_hide_in_pass(CPU *copy)
+{
+    const unsigned *t = hp();
+    if (t && t[HP_SHOWN] < MEM_SIZE) copy->mem[t[HP_SHOWN]] = 0;
+}
+
 /* The panel's picture (the Loader's, combatlog.py: PANEL_W pixels a row, each row its four planes'
  * bytes in turn) over the picture shown, from its top for its rows (kept within the screen as
  * PANEL_BLIT keeps them), the game's pointer left over it. */

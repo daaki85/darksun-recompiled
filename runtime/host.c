@@ -291,6 +291,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     }
     g_lock = SDL_CreateMutex();
     wide_init();
+    int bench = headless && getenv("DS_WIDE_STATS") != NULL;
     parse_input(input);
     SDL_Window *win = NULL; SDL_Renderer *ren = NULL; SDL_Texture *tex = NULL, *wide_tex = NULL;
     static int full;                                /* full screen now (F11, or dsun.ini's fullscreen=1) */
@@ -398,17 +399,24 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 SDL_RenderCopy(ren, wide_tex, NULL, NULL);
                 SDL_RenderPresent(ren);
             } else {
-            showing_wide = 0;
-            vga_render(px, &w, &h);
-            pw = w; ph = h;
-            SDL_Rect src = {0, 0, w, h};
-            SDL_UpdateTexture(tex, &src, px, w * 4);
-            SDL_RenderSetLogicalSize(ren, w, w * 3 / 4);               /* 4:3 */
-            SDL_RenderClear(ren);
-            SDL_RenderCopy(ren, tex, &src, NULL);
-            SDL_RenderPresent(ren);
+                showing_wide = 0;
+                vga_render(px, &w, &h);
+                pw = w; ph = h;
+                SDL_Rect src = {0, 0, w, h};
+                SDL_UpdateTexture(tex, &src, px, w * 4);
+                SDL_RenderSetLogicalSize(ren, w, w * 3 / 4);               /* 4:3 */
+                SDL_RenderClear(ren);
+                SDL_RenderCopy(ren, tex, &src, NULL);
+                SDL_RenderPresent(ren);
             }
-        } else SDL_Delay(16);
+        } else {
+            if (bench) {
+                uint64_t begin = host_us();
+                if (wide_present(wide_pixels))
+                    fprintf(stderr, "[wide-present] us=%llu\n", (unsigned long long)(host_us()-begin));
+            }
+            SDL_Delay(16);
+        }
         if (shots && now >= next_shot) {
             char p[1024];
             snprintf(p, sizeof p, "%s/shot_%03d.bmp", shots, shot++);

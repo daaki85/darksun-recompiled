@@ -451,6 +451,7 @@ void wide_dos_read(CPU *cpu)
         wide_pos[h] = pos;
         cpu->ax = (uint16_t)pos; cpu->dx = (uint16_t)((uint32_t)pos >> 16);
     } else {
+        if (seg_off(cpu->ds, cpu->dx) + cpu->cx > MEM_SIZE) wide_abort("DOS read range");
         if (lseek(fd, wide_pos[h], SEEK_SET) < 0) wide_abort("resource seek");
         ssize_t n = read(fd, cpu->mem + seg_off(cpu->ds, cpu->dx), cpu->cx);
         if (lseek(fd, live_pos, SEEK_SET) < 0) fatal("cannot restore resource position");

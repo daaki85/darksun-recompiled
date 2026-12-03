@@ -35,16 +35,27 @@ static int g_in_irq;
 
 static volatile unsigned g_irq_pending;
 void irq_poll(CPU *cpu);
+void wide_interrupt(CPU *cpu, int vec)
+{
+    if (vec == 0x21 && (cpu->ah == 0x3F || cpu->ah == 0x42)) {
+        wide_dos_read(cpu);
+        return;
+    }
+    if (vec == 0x21 && cpu->ah == 0x4A) {
+        dos_service(cpu);
+        return;
+    }
+    if (getenv("DS_WIDE_STATS"))
+        fprintf(stderr, "[wide-service] int %02x ax=%04x cs:ip=%04x:%04x\n",
+                vec, cpu->ax, cpu->cs, cpu->ip);
+    wide_abort("BIOS interrupt");
+}
+
 void run_guest_interrupt(CPU *cpu, int vec)
 {
     if (wide_drawing && ivt_is_default(cpu, vec)) {
-        if (vec == 0x21 && (cpu->ah == 0x3F || cpu->ah == 0x42)) {
-            wide_dos_read(cpu);
-            return;
-        }
-        if (vec == 0x21 && cpu->ah == 0x4A) { dos_service(cpu); return; }
-        if (getenv("DS_WIDE_STATS")) fprintf(stderr,"[wide-service] int %02x ax=%04x cs:ip=%04x:%04x\n",vec,cpu->ax,cpu->cs,cpu->ip);
-        wide_abort("BIOS interrupt");
+        wide_interrupt(cpu, vec);
+        return;
     }
     if (ivt_is_default(cpu, vec)) { bios_service(cpu, vec); return; }
     uint32_t v = ivt_get(cpu, vec);
@@ -287,7 +298,11 @@ int mpu_port_out(uint16_t port, uint8_t v);
 
 uint8_t port_in8(CPU *cpu, uint16_t port)
 {
-    if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF) wide_abort("input port");
+    if (wide_drawing && port == PORT_HOST_PANEL) return 1;
+    if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF) {
+        if (getenv("DS_WIDE_STATS")) fprintf(stderr, "[wide-service] in %04x\n", port);
+        wide_abort("input port");
+    }
     (void)cpu;
     if (port >= 0x3B0 && port <= 0x3DF) return vga_port_in(port);
     { uint8_t v; if (panel_port_in(port, &v)) return v; if (opl_port_in(port, &v)) return v; if (sb_port_in(port, &v)) return v; if (mpu_port_in(port, &v)) return v; }
@@ -308,7 +323,10 @@ uint8_t port_in8(CPU *cpu, uint16_t port)
 void port_out8(CPU *cpu, uint16_t port, uint8_t val)
 {
     if (wide_drawing && port == PORT_POINTER_TAG) return;
-    if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF) wide_abort("output port");
+    if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF) {
+        if (getenv("DS_WIDE_STATS")) fprintf(stderr, "[wide-service] out %04x\n", port);
+        wide_abort("output port");
+    }
     (void)cpu;
     if (port >= 0x3B0 && port <= 0x3DF) { vga_port_out(port, val); return; }
     if (panel_port_out(port, val)) return;
@@ -698,16 +716,32 @@ void mouse_poll(CPU *cpu)
 static struct { uint32_t kb, at; int locks; int used; } g_xms[XMS_HANDLES];   /* at: KB into the pool */
 static unsigned g_xms_used_kb;
 
-static uint8_t *xms_mem(CPU *cpu, int h) { return (wide_drawing ? g_cpu : cpu)->mem + MEM_SIZE + (size_t)g_xms[h].at * 1024u; }
+static uint8_t *xms_mem(CPU *cpu, int h) { return cpu->mem + MEM_SIZE + (size_t)g_xms[h].at * 1024u; }
+
+/* Sprite eviction in the fountain fight can write to XMS. Materialize only the
+ * 4 KiB blocks a speculative move addresses, including sources for overlapping moves. */
+static uint8_t xms_shadow[XMS_KB * 1024u], xms_copied[XMS_KB / 4];
+void wide_xms_reset(void) { memset(xms_copied, 0, sizeof xms_copied); }
 
 static uint8_t *xms_ptr(CPU *cpu, uint16_t h, uint32_t off, uint32_t len)
 {
     if (h == 0) {                                 /* conventional seg:off */
         uint32_t lin = ((off >> 16) << 4) + (off & 0xFFFF);
-        return lin + len <= MEM_SIZE ? cpu->mem + lin : NULL;
+        return lin <= MEM_SIZE && len <= MEM_SIZE - lin ? cpu->mem + lin : NULL;
     }
     if (h >= XMS_HANDLES || !g_xms[h].used) return NULL;
-    if (off + len > g_xms[h].kb * 1024u) return NULL;
+    uint32_t size = g_xms[h].kb * 1024u;
+    if (off > size || len > size - off) return NULL;
+    if (wide_drawing) {
+        size_t at = g_xms[h].at * 1024u + off;
+        for (size_t block = at / 4096; block * 4096 < at + len; block++) {
+            if (!xms_copied[block]) {
+                memcpy(xms_shadow + 4096*block, g_cpu->mem + MEM_SIZE + 4096*block, 4096);
+                xms_copied[block] = 1;
+            }
+        }
+        return xms_shadow + at;
+    }
     return xms_mem(cpu, h) + off;
 }
 
