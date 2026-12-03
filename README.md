@@ -18,7 +18,11 @@ match DOSBox's. Past that is untested. See [docs/STATUS.md](docs/STATUS.md).
  See [docs/DESIGN.md](docs/DESIGN.md) for how it works and
 [docs/STATUS.md](docs/STATUS.md) for where it stands.
 
-**Players:** install the games from GOG, unzip
+**Linux download (x86-64):** Extract `darksun-recompiled-linux-x64.tar.gz` in your home folder and
+start `./darksun-recompiled/dsun`. It uses SDL2 and builds each game locally with Python and GCC.
+Ubuntu, Fedora and Steam Deck Desktop Mode setup is in [Installing on Linux](docs/PLAYING.md#installing-on-linux).
+
+**Windows players:** install the games from GOG, unzip
 `darksun-recompiled-windows-x64.zip`, double-click `dsun.exe`: it finds the
 games and asks which to start (the mod and the party transfer among the
 buttons, when they are there). The zip carries none of the games: the first
@@ -28,6 +32,9 @@ sent). [docs/PLAYING.md](docs/PLAYING.md) is the
 how-to: what you need, installing on Windows or Linux, starting each game
 and the Obsidian Edition, the window and the keys, saves, sound, and what
 to do when something goes wrong.
+
+**Translators:** [docs/TRANSLATING.md](docs/TRANSLATING.md): the program's own text from a file,
+longer than the English, and 8-bit script text, in both games.
 
 **This repository contains no game data or code, and neither does a release.** You need
 the GOG release of the game; everything made from it (the memory image, the generated C, the

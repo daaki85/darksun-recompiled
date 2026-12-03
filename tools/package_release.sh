@@ -32,29 +32,8 @@ OUT=build/package/release/$NAME
 rm -rf build/package/release && mkdir -p "$OUT"
 cp build/win-release/dsun.exe "$OUT/"
 cp /usr/x86_64-w64-mingw32/bin/SDL2.dll "$OUT/"
-cp README.md "$OUT/README.md"
-cp docs/PLAYING.md "$OUT/PLAYING.md"
-cp LICENSE "$OUT/LICENSE.txt"
-cp third_party/nuked-opl3/LICENSE "$OUT/LICENSE-nuked-opl3.txt"
-cp third_party/licenses/SDL2.txt "$OUT/LICENSE-SDL2.txt"
-cp third_party/licenses/stb_vorbis.txt "$OUT/LICENSE-stb_vorbis.txt"
-cp third_party/spleen/LICENSE "$OUT/LICENSE-spleen.txt"
-[ -f third_party/munt/mt32emu/COPYING.LESSER.txt ] && cp third_party/munt/mt32emu/COPYING.LESSER.txt "$OUT/LICENSE-mt32emu.txt"
-# The builder: a small copy of this repository's layout (tools/, runtime/, third_party/pcrecomp/...),
-# which tools/build_game.py takes as its root.
+sh tools/stage_release_builder.sh "$OUT"
 B=$OUT/builder
-mkdir -p "$B/tools" "$B/runtime" "$B/third_party/pcrecomp/tools/disasm" "$B/third_party/pcrecomp/tools/lift" \
-         "$B/third_party/pcrecomp/runtime/recomp16"
-cp tools/*.py "$B/tools/"
-cp runtime/runtime.h runtime/dsmodule.h runtime/module_fast.h runtime/module_stubs.c "$B/runtime/"
-for d in disasm lift; do
-  for f in third_party/pcrecomp/tools/$d/*.py; do
-    case $(basename "$f") in test_*|*selftest*) ;; *) cp "$f" "$B/third_party/pcrecomp/tools/$d/";; esac
-  done
-done
-cp third_party/pcrecomp/runtime/recomp16/cpu.h "$B/third_party/pcrecomp/runtime/recomp16/"
-cp third_party/pcrecomp/LICENSE "$B/third_party/pcrecomp/LICENSE.txt"
-cp -r entries "$B/entries"
 cp -r "$TOOLS_DIR/tcc" "$TOOLS_DIR/nasm" "$TOOLS_DIR/python" "$B/"
 # GCC (tools/pack_gcc.sh, made on Windows by CI's gcc-pack job): when it is there the builder uses it
 # (the game about three times as fast as with TinyCC), else TinyCC alone

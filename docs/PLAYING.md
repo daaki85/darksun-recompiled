@@ -18,8 +18,8 @@ saves work in both (see [Saving and loading](#saving-and-loading)).
 
 1. Install *Dark Sun: Shattered Lands* and/or *Wake of the Ravager* from
    GOG, as you would to play them in DOSBox.
-2. Unzip `darksun-recompiled-windows-x64.zip` anywhere you can write to.
-3. Double-click `dsun.exe`. It opens a window with a button for each thing
+2. On Linux, follow [Installing on Linux](#installing-on-linux). On Windows, unzip `darksun-recompiled-windows-x64.zip` anywhere you can write to.
+3. Start `./dsun` on Linux or double-click `dsun.exe` on Windows. It opens a window with a button for each thing
    it can start: **Shattered Lands** and **Wake of the Ravager** with the
    Obsidian Edition (the buttons marked OBSIDIAN EDITION, at the top), the
    same two games as GOG ships them, and **Transfer a party** when both
@@ -67,6 +67,8 @@ PC"): click **More info**, then **Run anyway**.
 - [The Obsidian Edition mod](#the-obsidian-edition-mod)
 - [When something goes wrong](#when-something-goes-wrong)
 - [What is not there yet](#what-is-not-there-yet)
+
+A translation of the games: [TRANSLATING.md](TRANSLATING.md).
 
 ## What it is
 
@@ -139,23 +141,45 @@ For *Wake of the Ravager* the program unpacks the CD's files from GOG's
 
 ## Installing on Linux
 
-There is no Linux zip yet. Either build the whole program from your own copy
-of the game as the [README](https://github.com/daaki85/darksun-recompiled#building) says (clone the
-repository, unpack the GOG installer with `innoextract` into `game/ds1`,
-`tools/build_all.sh`), or build the program with no game in it and let it
-build each game the first time, as on Windows:
+Download `darksun-recompiled-linux-x64.tar.gz` on an x86-64 desktop. The launcher uses SDL2.
+The builder uses Python 3 and GCC with the C development headers. The Obsidian Edition also
+uses NASM and its Python Loader uses Tkinter. TinyCC is an optional fallback and runs the
+game at about a third of GCC's speed.
+
+- Ubuntu 22.04 or newer: `sudo apt install libsdl2-2.0-0 python3 build-essential nasm python3-tk`.
+- Fedora: `sudo dnf install 'libSDL2-2.0.so.0()(64bit)' python3 gcc glibc-devel nasm python3-tkinter`.
+- Steam Deck Desktop Mode, or any of these desktops without administrator access: use
+  the Linux x86-64 [Miniforge installer](https://github.com/conda-forge/miniforge/releases)
+  in your home folder. In Konsole, with the default installation location:
+
+  ```sh
+  source ~/miniforge3/bin/activate
+  conda create -y -n darksun -c conda-forge python=3.12 tk gcc_linux-64 nasm sdl2
+  conda activate darksun
+  ```
+
+Extract the whole archive into a writable folder and start the picker from the terminal:
 
 ```sh
-git clone --recursive https://github.com/daaki85/darksun-recompiled
-cd darksun-recompiled && tools/apply_patches.sh
-cmake -S . -B build/cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME_BUILDS=none
-cmake --build build/cmake
-./build/cmake/dsun --game ~/GOG\ Games/Dark\ Sun\ Shattered\ Lands
+cd ~
+tar -xzf ~/Downloads/darksun-recompiled-linux-x64.tar.gz
+cd darksun-recompiled
+./dsun
 ```
 
-You need Python 3, a C compiler (`cc`, or TinyCC, `tcc`, when there is no
-other), CMake, Ninja, SDL2's development package and, for the mod, `nasm`.
-The games it builds go into `build/cmake/build/<game>`.
+With Miniforge, activate the environment each time and start with
+`LD_LIBRARY_PATH="$CONDA_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ./dsun`
+so the launcher can find its SDL2. GCC comes from the activated environment's `CC`.
+The first build writes `build/<game>/game.so` beside the launcher. The archive needs
+neither FUSE nor changes to the Steam Deck's read-only system partition.
+
+Install your own supported games first. For another Steam library or a custom Heroic
+location, pass `./dsun --game "/path/to/folder containing DSUN.EXE"`. For the mod,
+extract beside or inside its `obsidian-edition` directory and select an Obsidian button.
+The picker starts `python3 -m dsloader launch` in that directory with the selected
+game and the absolute path to this launcher. Set `PYTHON` to choose another interpreter.
+Run `python3 -m tkinter` to check that it opens a window. The separate `--mod` option
+starts the mod's already-prepared files directly; use the picker for the Loader window.
 
 ## The first start: building the game
 
@@ -167,12 +191,23 @@ first time you start that game:
    (**Cancel** stops, and nothing is made).
 2. A window shows the builder's steps: it reads the game's `DSUN.EXE`,
    finds its routines, translates them to C, translates the sound drivers,
-   and compiles the result with the C compiler the zip carries (GCC).
-   Each game takes a few minutes, depending on the computer. (When
-   GCC can't, the small TinyCC compiler the zip also carries builds it in
-   seconds instead; the game's code then runs at about a third of the speed,
-   which is still more than DOSBox gives it at the mod's setting.)
+   and compiles the result with GCC (from your environment on Linux, bundled on Windows).
+   If GCC fails and TinyCC is available, the builder tries TinyCC. It builds in seconds,
+   and the resulting game runs at about a third of GCC's speed. On a slow PC it can be slower than DOSBox.
 3. The game starts. Next time it starts at once.
+
+These are the times from starting the builder to finishing the module on GitHub's
+Windows machines with the bundled GCC and Obsidian Edition 2.20.3. The builder skips
+the helper data buffers it used to compile as routines. Your computer and the version
+of the mod affect the time.
+
+| Build | First build with GCC |
+| --- | ---: |
+| Shattered Lands | 111–202 s |
+| Wake of the Ravager | 120–222 s |
+| Shattered Lands with Obsidian Edition | 207–334 s |
+| Wake of the Ravager with Obsidian Edition | 158–275 s |
+| Character transfer | 37–59 s |
 
 What it makes goes into `build\<game>` beside `dsun.exe` (`ds1`, `ds2`, `ct`
 for the party transfer, and `ds1o` and `ds2o` for the Obsidian Edition):
@@ -190,7 +225,7 @@ the program looks, for each game, in this order: `game/ds1` or `game/ds2`
 beside itself and beside the folder it was started from; the folder
 remembered in `dsun.ini` beside the program; GOG's usual install folders
 (on Windows `GOG Games`, `GOG Galaxy\Games` and `Games` on drives C to H, with GOG Galaxy's `Dark Sun` for Shattered Lands too; on
-Linux `~/GOG Games`, `~/.wine/drive_c/GOG Games` and `~/Games`). With more
+Linux `~/GOG Games`, `~/Games/Heroic`, `~/.local/share/Steam/steamapps/common`, `~/.wine/drive_c/GOG Games` and `~/Games`). With more
 than one thing to start it shows its picker (or takes the environment
 variable `DS_GAME=ds1` or `ds2`); a game not found is asked for with a folder picker (on Linux,
 zenity's or kdialog's, when one is installed) when its button is clicked,
@@ -385,15 +420,23 @@ to switch on. `dsun.exe --mod "C:\path\to\obsidian-edition"` still starts
 it that way, for tests (`DS_RULES=<hex>` sets the rules); so does the
 picker with `DS_NO_LOADER=1`.
 
-Three things to know. Each release of this program knows the mod's
-releases up to its own: with a newer mod it still builds the mod's game,
+Each release of this program knows the mod's releases up to its own: with a newer mod it still builds the mod's game,
 says so, and the game may stop where it reaches a routine that build did
-not find: the next start then builds the game again with that routine in it
-(it asks first; under a minute). The mod's game in this program is built with the
-mod's patches as its settings have them by default; the content choices in
-the Loader's settings (Kalzith, the items) are in the data files and are
-honoured, but a patch switched off in the settings stays on here. A Loader
-older than the mod's 2.12.4 starts DOSBox only; with it, `dsun.exe` on its
+not find. On the next start it asks to build the game again with that routine in it.
+
+In both games, the release uses the patches the Loader selected. Changing
+**Steady pace**, for example, changes the game the Loader prepares. On the
+next start, the program checks both saved builds for that game. If either
+matches, it starts immediately. Otherwise choose **Build it** to make the new
+selection. After building Steady pace both ways you can switch between them
+without another build while the other inputs stay the same. The Windows GCC times for each game appear in [The first start](#the-first-start-building-the-game).
+Earlier full mod builds took about 30 seconds with TinyCC.
+Choices stored entirely in the data files take effect as soon as the Loader
+prepares them. If an older release built the game while you were changing
+settings and the switch still seems stuck, rebuild that
+copy once with `dsun.exe --game "<game folder>" --mod "<mod folder>" --rebuild`.
+
+A Loader older than the mod's 2.12.4 starts DOSBox only; with it, `dsun.exe` on its
 own is the way. Through the Loader, everything of the mod's has been seen
 working on this program: its window's party panel and dice log, and the
 combat log in the game (L on the map).

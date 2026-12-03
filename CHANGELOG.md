@@ -13,6 +13,46 @@ What changed, newest first. The dates are the commits'.
 - The game modules' interface goes to 2 (the game's description has the panel's places): a module
   built by an older program is built again.
 
+**Faster first-start builds** (2 December, #63)
+- The builder skips data buffers in both mod helpers that it previously compiled as routines.
+  GCC starts large files first and spends less time compiling unused sound drivers. On GitHub’s
+  Windows machines, Shattered Lands with the mod built in 207–334 seconds and Wake of the
+  Ravager with the mod in 158–275 seconds. See the [times for all five builds](docs/releases/unreleased.md).
+
+**Loader patch switches in both games**
+- Shattered Lands and Wake of the Ravager use the Loader’s selected patches.
+  Each game keeps two builds. Switching Steady pace back reuses its matching
+  build. A new selection prompts with the measured rebuild times.
+- A settings change during compilation can no longer stamp the previous selection
+  as current. Starting from another folder prefers the build beside the program.
+
+## 0.1.3 alpha (2 December 2026; for Obsidian Edition 2.20.3)
+
+**Entry lists for Obsidian Edition 2.20.3** (2 December, #59)
+- The mod's #546 (a shop's stack offered and paid at its total, both games) changed DSCLOG and DSCLOG2: lists for
+  DSCLOG 523ca5f2 and DSCLOG2 d68cd5a3. Both games converged clean in round 1; on the program a fight and a rest in
+  each game, with no "no function" in dsun.log.
+
+**Translations: the program's text from a file, any length, and 8-bit script text** (2 December)
+- `DSUN_STRINGS.TXT` beside a game's `DSUN.EXE` replaces the program's own strings (English, a tab,
+  the translation, as raw 8-bit bytes). A longer translation moves to room made after the game's
+  data, with every reference to it changed (`tools/game_strings.py`; `strings.log` in the build
+  folder says what became of each line). The program builds the game again when the file changes.
+- Script strings of kind 2 (`GPLDATA.GFF`) are a byte a character: the reader's shift is taken out.
+- Letters past 127 draw, and wrap, everywhere: the font's routines and the game's text windows
+  read the character unsigned (it was sign-extended: such letters vanished, and in the dialogue
+  each broke its line).
+- Both games: checked on Shattered Lands' character screen and arena dialogue, and Wake of the
+  Ravager's first conversation and exit box. How-to for translators: docs/TRANSLATING.md.
+
+## 0.1.2 alpha (2 December 2026; for Obsidian Edition 2.20.2)
+
+**Entry lists for Obsidian Edition 2.20.2** (2 December, #58)
+- The mod's #536, #537, #539, #540 (pointer and log-panel traces, the purse pointer, helper memory) and #538 (O no
+  longer opens the map) changed DSCLOG and DSCLOG2: lists for DSCLOG bb8d6a99 and DSCLOG2 498800a9 (obsidian-edition
+  7165f0d), saved on top of the load-segment move. Both games converged clean in round 1; on the program a fight and
+  a rest in each game, with no "no function" in dsun.log.
+
 **The game loaded low: 34 KB more free memory in Shattered Lands, 37 KB in the sequel** (1 December)
 - The game's PSP is at 0090h (load segment 00A0h), as DOS places a program (DOSBox: 0192h), not 0800h, and the
   overlay modules that don't fit above the video memory are the ones closest to the room missing (build_image.py

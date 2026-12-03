@@ -32,6 +32,7 @@ import os
 import re
 import struct
 import sys
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import helper_symbols  # noqa: E402
@@ -95,6 +96,83 @@ HELPER_INLINE_PLAIN_SITES = {0x30F9}      # image offsets of such calls with no 
 HELPER_MOVED = {0x3B8: 0, 0x3C0: 6}       # selector -> paragraphs into seg_space
 
 
+# The scripts' text (GPL, in GPLDATA.GFF) is a string term: a kind byte, then 1 (a name the game
+# fills in), 5 (seven bits a character, packed) or 2 (a byte a character, each turned by a routine
+# that shifts it two bits left and loses its top two: six bits). Neither game's scripts use kind 2.
+# Without the shift kind 2 is plain 8-bit text, ending with 03h like the others, which a
+# translation drawing letters past 7Fh needs (seven bits reach none of them): the routine's
+# `shl dl, 2` becomes three NOPs. Its bytes, the same in both games:
+#     mov bl, dl / and bl, 3 / shl dl, 2 / shr bl, 6 / or dl, bl
+GPL_KIND2 = bytes.fromhex('8ADA80E303C0E202C0EB060AD3')
+GPL_KIND2_SHL = 5                                   # where the shl is in it
+
+
+def script_text_8bit(mem):
+    """Make the scripts' kind-2 strings 8-bit text (GPL_KIND2). Returns the shl's linear address,
+    or None when the routine is not there exactly once (it is in both games)."""
+    found, i = [], mem.find(GPL_KIND2)
+    while i >= 0:
+        found.append(i)
+        i = mem.find(GPL_KIND2, i + 1)
+    if len(found) != 1:
+        return None
+    at = found[0] + GPL_KIND2_SHL
+    mem[at:at + 3] = b'\x90\x90\x90'
+    return f'{at:05X}'
+
+
+# The font's routines (the graphics library's character width and draw-a-character, the same in
+# both games) take the character as a word and index the font's 256 entries with it. The game's
+# code hands them a byte of text through `mov al, es:[bx] / cbw / push ax`, and CBW makes a
+# character past 7Fh negative: the width came out of whatever lay before the table (a line broke
+# at each such letter) and the draw routine, finding the number past its 256, drew nothing. So
+# the routines read only the word's low byte. The width routine has room once its needless
+# `push di / pop di` go (DI is not used there); the draw routine compares AL with 0Ah instead of
+# AX, and keeps the zero-extended character in SI for its table, which reads it again from the
+# stack. The game's own text windows read the font's table too, in a character's width and a
+# string's width, each from `cbw / shl ax, 1`: those loads become `movzx`, the same four bytes.
+# Each piece is found by its bytes, there once in each game (the game's loads twice).
+FONT_8BIT = (
+    # width: push di / les si, cs:[font] / lds bx, es:[si+6] / mov si, [bp+6] / shl si, 1 / ...
+    (re.compile(rb'\x57(\x2E\xC4\x36..\x26\xC5\x5C\x06)\x8B\x76\x06'
+                rb'(\xD1\xE6\x03\xF3\x8B\xB4\x08\x01\x03\xF3\x8B\x04)\x5F', re.S),
+     lambda m: m.group(1) + b'\x0F\xB6\x76\x06' + m.group(2) + b'\x90'),
+    # draw: mov ax, [bp+6] / cmp ax, 0Ah  ->  movzx ax, byte [bp+6] / cmp al, 0Ah
+    (re.compile(rb'\x8B\x46\x06\x3D\x0A\x00(?=\x75\x03\xE9..\x3D\x0D\x00)', re.S),
+     lambda m: b'\x0F\xB6\x46\x06\x3C\x0A'),
+    # draw: mov ax, [bx+2] / mov cs:[x], ax / mov si, [bp+6] / shl si, 1 / add si, bx
+    #   ->  mov si, ax / (the same two) / shl si, 1 / add si, bx / nop
+    (re.compile(rb'(\x8B\x47\x02\x2E\xA3..)\x8B\x76\x06(\xD1\xE6\x03\xF3)(?=\x8B\xB4\x08\x01)', re.S),
+     lambda m: b'\x8B\xF0' + m.group(1) + m.group(2) + b'\x90'),
+)
+# The game's: mov al, [bp+6] or es:[bx] / cbw, then shl ax, 1 / les bx, [font] / add bx, ax /
+# mov ax, .. / mov dx, .. / add dx, es:[bx+108h]
+FONT_8BIT_GAME = re.compile(rb'(\x8A\x46\x06|\x26\x8A\x07)\x98'
+                            rb'(?=\xD1\xE0\xC4\x1E..\x03\xD8\xA1..\x8B\x16..\x26\x03\x97\x08\x01)', re.S)
+FONT_ZX = {b'\x8A\x46\x06': b'\x0F\xB6\x46\x06', b'\x26\x8A\x07': b'\x26\x0F\xB6\x07'}
+
+
+def font_8bit(mem):
+    """Make the font's routines take characters past 7Fh (FONT_8BIT). Returns the patched
+    places' linear addresses, or None (nothing changed) unless every piece is there once."""
+    found = []
+    for pat, _ in FONT_8BIT:
+        hits = list(pat.finditer(mem))
+        if len(hits) != 1:
+            return None
+        found.append(hits[0])
+    game = list(FONT_8BIT_GAME.finditer(mem))
+    if len(game) != 2:
+        return None
+    for m in game:
+        mem[m.start():m.end()] = FONT_ZX[m.group(1)]
+    for (pat, sub), m in zip(FONT_8BIT, found):
+        new = sub(m)
+        assert len(new) == m.end() - m.start()
+        mem[m.start():m.end()] = new
+    return [f'{m.start():05X}' for m in found + game]
+
+
 class ImageError(Exception):
     pass
 
@@ -129,6 +207,11 @@ HOST_PANEL_EQUS = ('PANEL_X0', 'PANEL_W', 'PANEL_H_MOST', 'SHOWN_PAGE', 'SCREEN_
                    'POINTER_ON', 'POINTER_HIDE', 'POINTER_WAS', 'POINTER_KIND')
 
 
+def input_stamp(data):
+    """The size and CRC of the exact executable bytes used for the image."""
+    return f'{len(data)} {zlib.crc32(data):08x}'
+
+
 def load_tsr(mem, path):
     """Load a resident helper's EXE at TSR_PSP_SEG the way DOS would (PSP,
     environment, image at PSP+10h), and return where it starts."""
@@ -157,9 +240,31 @@ def load_tsr(mem, path):
     mem[p + 0x81] = 0x0D
     for k in range(20):
         mem[p + 0x18 + k] = k if k < 5 else 0xFF
-    return dict(exe=os.path.basename(path).upper(), psp=TSR_PSP_SEG, load=load, env=env_seg,
+    return dict(exe=os.path.basename(path).upper(), stamp=input_stamp(exe), psp=TSR_PSP_SEG, load=load, env=env_seg,
                 cs=(mz['cs'] + load) & 0xFFFF, code_cs=load, ip=mz['ip'], ss=ss, sp=sp,
                 image=[base, base + len(image)], next_seg=env_seg + ((len(env) + 15) >> 4))
+
+
+def other_pace_stamp(exe, patches, names):
+    """Fingerprint the opposite Steady pace selection only if every site is recognised."""
+    sites = [p for p in patches if p.name in names]
+    if not sites or {p.name for p in sites} != set(names):
+        return None
+    original = [p.original for p in sites]
+    patched = [p.replacement for p in sites]
+    if any(len(a) != len(b) for a, b in zip(original, patched)):
+        return None
+    actual = [exe[p.offset:p.offset + len(p.original)] for p in sites]
+    if actual == original:
+        opposite = patched
+    elif actual == patched:
+        opposite = original
+    else:
+        return None
+    other = bytearray(exe)
+    for p, data in zip(sites, opposite):
+        other[p.offset:p.offset + len(data)] = data
+    return input_stamp(other)
 
 
 def mod_sites(mod_dir, exe, hdr, base, modules):
@@ -181,7 +286,8 @@ def mod_sites(mod_dir, exe, hdr, base, modules):
         return None
 
     sites, vectors, applied, originals = {}, set(), 0, {}
-    for pt in (rav.PATCHES if ravager else gamepatch.PATCHES):
+    patches = rav.PATCHES if ravager else gamepatch.PATCHES
+    for pt in patches:
         here = exe[pt.offset:pt.offset + len(pt.original)]
         if here == pt.replacement and pt.replacement != pt.original:
             applied += 1
@@ -205,7 +311,9 @@ def mod_sites(mod_dir, exe, hdr, base, modules):
         originals[f'{lin:05X}'] = pt.original.hex()     # (the finder reads a `mov cx, N` an INT replaced: a switch's size)
     if not applied:
         raise ImageError(f'{mod_dir}: none of the mod\'s patches is in this EXE (give DSUNLOG.EXE, or DSUNLOG2.EXE for Wake of the Ravager)')
-    return sites, sorted(vectors), applied, originals
+    mod = dict(dir=os.path.abspath(mod_dir), stamp=input_stamp(exe), patches=applied, vectors=sorted(vectors),
+               other_pace=other_pace_stamp(exe, patches, getattr(gamepatch, 'STEADY_PACE', ())))
+    return sites, mod, originals
 
 
 def cut_skip(pt, exe, skip):
@@ -284,12 +392,16 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
     # Wake of the Ravager's helper (DSCLOG2.EXE, from dsclog2.asm) has no cb_is and no SEG_MOVE, and
     # no table to fall back on: without its symbols the build stops.
     inline_args, plain_sites, seg_space = dict(HELPER_INLINE_ARGS), set(HELPER_INLINE_PLAIN_SITES), HELPER_SEG_SPACE
+    assembled = None
     asm = None
     if tsr_path and mod_dir:
         sequel = len(exe) == WOTR_SIZE
         asm = os.path.join(os.path.dirname(os.path.abspath(tsr_path)), 'dsclog2.asm' if sequel else 'dsclog.asm')
         need = helper_symbols.NEEDED_RAVAGER if sequel else helper_symbols.NEEDED
-        syms = helper_symbols.symbols(asm, tsr_path, need, extra=('tail_go',)) if os.path.exists(asm) else None
+        syms = None
+        if os.path.exists(asm):
+            assembled = helper_symbols.assemble(asm)
+            syms = helper_symbols.symbols(asm, tsr_path, need, extra=('tail_go', 'tail_sig', 'lbl_slots'), assembled=assembled)
         if syms:
             inline_args = {syms[k]: 1 for k in ('kit_is_b', 'cr_is', 'cb_is') if k in syms}
             # DSCLOG's `call tail_go / dw ROUTINE` (since the mod's #425): the routine's word is data,
@@ -316,7 +428,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
     # word in the segment table at run time, as the overlay manager would have fixed them up.
     smc_words, smc_reads, watched = [], {}, set()
     if asm and os.path.exists(asm):
-        refs = helper_symbols.code_refs(asm, tsr_path)
+        refs = helper_symbols.code_refs(asm, tsr_path, assembled)
         if refs is None and sequel:
             raise ImageError(f'the helper\'s code rewrites were not read from {asm}')
         for seg, off in refs or []:
@@ -482,7 +594,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         # TAIL_CALL and PL_CALL, after the tables) and, for DSCLOG2, its install, which runs from a
         # segment of its own past the rest (the MZ header's CS). From its sections (nasm's map);
         # without them, one segment as before.
-        secs = helper_symbols.sections(asm, tsr_path) if asm and os.path.exists(asm) else None
+        secs = helper_symbols.sections(asm, tsr_path, assembled) if assembled else None
         tsr['end'] = tsr['image'][1]
         if secs and 'image' in secs:
             code_segs.append(dict(seg=tsr['load'], size=secs['image'][1], tsr=True))
@@ -490,6 +602,10 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
                 t_off = secs['tail'][0]
                 t_len = sum(secs[k][1] for k in ('tail', 'tailz') if k in secs)
                 code_segs.append(dict(seg=tsr['load'] + t_off // 16, size=t_len, tsr=True, tail=True))
+                # Old saved and carried misses include tail_start in both helpers.
+                # Confirm its data alias against the matching binary before discarding it.
+                if syms and t_off in (syms.get('tail_sig'), syms.get('lbl_slots')):
+                    tsr['tail_data_start'] = tsr['load'] * 16 + t_off
                 tsr['end'] = tsr['load'] * 16 + t_off + t_len
             if tsr['cs'] != tsr['load']:
                 code_segs.append(dict(seg=tsr['cs'], size=tsr['image'][1] - tsr['cs'] * 16, tsr=True, install=True))
@@ -504,21 +620,23 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         # marks what the game's pointer routine draws, to be kept over the panel; the helper keeps
         # all else (when the panel is on, its clicks, its bookkeeping). Linear addresses; nothing
         # without the symbols (an older helper: it draws the panel itself, as before).
-        hp = helper_symbols.symbols(asm, tsr_path, needed=HOST_PANEL_SYMS) if asm and os.path.exists(asm) else None
+        hp = helper_symbols.symbols(asm, tsr_path, needed=HOST_PANEL_SYMS, assembled=assembled) if assembled else None
         eq = helper_symbols.equs(asm, HOST_PANEL_EQUS) if hp else {}
         if hp and all(k in eq for k in HOST_PANEL_EQUS):
             hpd = {k: f'{tsr["load"] * 16 + v:05X}' for k, v in hp.items() if k in HOST_PANEL_SYMS}
             hpd.update({k.lower(): eq[k] for k in HOST_PANEL_EQUS if k not in ('POINTER_SEG', 'POINTER_ON')})
             hpd['pointer'] = f'{(load + eq["POINTER_SEG"]) * 16 + eq["POINTER_ON"]:05X}'
             tsr['host_panel'] = hpd
-    sites, vectors, applied, originals = mod_sites(mod_dir, exe, hdr, base, modules) if mod_dir else ({}, [], 0, {})
+    sites, mod, originals = mod_sites(mod_dir, exe, hdr, base, modules) if mod_dir else ({}, None, {})
+    gpl_8bit = script_text_8bit(mem)
+    font_at = font_8bit(mem)
 
     layout = dict(
         exe=os.path.basename(original or exe_path), exe_size=len(exe),
         disk_size=os.path.getsize(original) if original else len(exe),
-        tsr=tsr, mod=dict(dir=os.path.abspath(mod_dir), patches=applied, vectors=vectors) if mod_dir else None,
+        tsr=tsr, mod=mod,
         int_sites=sites, int_originals=originals, real_returns=real_returns, interior_entries=interior_entries,
-        smc_words=smc_words, smc_reads=smc_reads,
+        smc_words=smc_words, smc_reads=smc_reads, gpl_8bit=gpl_8bit, font_8bit=font_at,
         layout_format=LAYOUT_FORMAT, psp_seg=PSP_SEG, load_seg=load, env_seg=ENV_SEG, top_of_dos=top_of_dos,
         resident=[base, res_end],
         entry=dict(cs=(mz['cs'] + load) & 0xFFFF, ip=mz['ip']),
@@ -561,6 +679,9 @@ def main(argv=None):
         print(f"  {len(lows)} of them below the video memory, from {lay['top_of_dos']:04X}0 (modules "
               f"{', '.join(str(m['index']) for m in lows)}): the game's memory ends there")
     print(f"  {len(lay['code_segments'])} code segments")
+    print(f"  the scripts' kind-2 strings are 8-bit text (the shift at {lay['gpl_8bit']} taken out)" if lay['gpl_8bit']
+          else "  the scripts' kind-2 strings left as the game has them (its routine was not found)")
+    print("  the font's routines take letters past 7Fh" if lay['font_8bit'] else "  the font's routines left as they are (not found)")
     if lay['tsr']:
         t = lay['tsr']
         print(f"  helper {t['exe']} at {t['psp']:04X}, entry {t['cs']:04X}:{t['ip']:04X}; "
