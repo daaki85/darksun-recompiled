@@ -452,6 +452,14 @@ def main(argv=None):
             body += (f'\n/* the game putting its pointer on: what it draws is kept over the program\'s panel */'
                      f'\nvoid {name}(CPU *cpu) {{ port_out8(cpu, PORT_POINTER_TAG, 1); {name}__pointer(cpu); '
                      f'port_out8(cpu, PORT_POINTER_TAG, 0); }}')
+        if TAG in ('ds2', 'ds2o') and lin - res_base in (0x14087, 0x14F52):
+            # The host accepts a bounded PLNR blit only while drawing the
+            # speculative world. The original far entry handles every other call.
+            body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__guest(CPU *cpu)', 1)
+            body += (f'\nvoid {name}(CPU *cpu) {{ if (port_in8(cpu, PORT_RAVAGER_PLNR) != 0x71) '
+                     f'{{ {name}__guest(cpu); return; }} '
+                     'uint16_t ip=pop16(cpu), cs=pop16(cpu); '
+                     'if (ip != 0xFFFF && ip != 0) recomp_return(cpu,cs,ip); }')
         if lin in syms:
             body = f'/* {syms[lin]["name"]} ({syms[lin]["confidence"]}, OpenDS) */\n' + body
         bodies.append(body)

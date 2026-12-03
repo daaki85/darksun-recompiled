@@ -47,3 +47,19 @@ primitive benchmark stops before RGBA conversion, interface composition
 and presentation. Those costs belong in the end-to-end route measurement.
 The object path is the first target. A plane-copy optimization alone could
 save at most a tenth of a millisecond here.
+
+## Native sprite drawing
+
+The resident PLNR entry at 14A87h and packed PLAN entry at 15952h are hot
+inside the object pass. The speculative renderer decodes their palette
+indices into host RAM. A cache hit validates the compressed bytes, including
+the dictionary, since the game reuses resource addresses. A map change
+clears the cache. The ordinary centre still runs the guest entries.
+
+The first PLNR-only experiment reduced median Tyr flip intervals from
+71.78 to 44.89 ms and p95 from 96.47 to 66.17 ms on Linux. That version
+handled fully visible sprites. The next version includes partial clipping
+and packed PLAN. An independent 58-second Tyr run compared all 64,000
+indices of each accelerated page with a second guest draw from the same
+state. All 1,184 pages matched across 37,200 native draws. These parity
+runs include the VGA planes selected on each flip and exclude timing.

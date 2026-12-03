@@ -43,7 +43,7 @@ def run(args, case):
         log = root / "output"
         env = dict(os.environ, DS_WIDE="1", DS_WIDE_STATS="1", SDL_AUDIODRIVER="dummy", DS_QUIET="1")
         if case == "centre":
-            env["DS_WIDE_CHECK_CENTRE"] = "1"
+            env.update(DS_WIDE_CHECK_CENTRE="1", DS_WIDE_CHECK_RIM="1")
             seconds = 45
         command = [str(args.player), "--headless", "--game", str(game), "--seconds", str(seconds),
                    "--input", actions]
@@ -62,6 +62,10 @@ def run(args, case):
             results = re.findall(r"\[rav-centre\] size=(\S+) different=(\d+)", output)
             if not results or any(row != ("320x200", "0") for row in results):
                 raise RuntimeError(f"Centre comparison failed ({len(results)} checks)")
+            rim = re.findall(r"\[rav-rim\].*different=(\d+) native_draws=(\d+)", output)
+            if not rim or any(int(diff) for diff, _ in rim) or not int(rim[-1][1]):
+                raise RuntimeError(f"Native rim comparison failed ({len(rim)} pages)")
+            print(f"Ravager rim matched {len(rim)} fresh guest pages over {rim[-1][1]} native draws", flush=True)
             print(f"Ravager centre matched all 64,000 stock pixels on {len(results)} flips", flush=True)
             return
         if "[wide]" not in output:

@@ -271,6 +271,20 @@ void wide_vga_begin(void) { work = live; planes = &work; }
 void wide_vga_end(void) { planes = &live; }
 void wide_vga_mark(int tag) { memset(work.tag, 0, sizeof work.tag); work.tag_on = tag; }
 
+void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels)
+{
+    int left = x < 0 ? -x : 0, top = y < 0 ? -y : 0;
+    int right = x+(int)w > 320 ? 320-x : (int)w;
+    int bottom = y+(int)h > 200 ? 200-y : (int)h;
+    for (int row = top; row < bottom; row++) {
+        unsigned base = (page-0xA000)*16 + (y+row)*80;
+        for (int col = left; col < right; col++) {
+            unsigned colour = pixels[row*w+col], sx = x+col;
+            if (colour) work.plane[sx&3][base+(sx>>2)] = colour;
+        }
+    }
+}
+
 void wide_vga_page(int seg, uint8_t *pixels)
 {
     unsigned base = (seg - 0xA000) * 16u;

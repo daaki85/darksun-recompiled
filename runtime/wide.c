@@ -26,7 +26,8 @@ static int min_x, min_y, end_x = 2048, end_y = 1568;
 static recomp_fn terrain, objects, icons, status, draw_pointer;
 static uint8_t memory[MEM_SIZE];
 static CPU guest;
-int wide_drawing;
+int wide_drawing, wide_world_objects;
+static int native_sprites;
 static jmp_buf escape;
 static const char *failure;
 static int stats;
@@ -43,6 +44,7 @@ void wide_init(void)
     const char *setting = getenv("DS_WIDE");
     ravager = !strcmp(g_game->tag, "ds2") || !strcmp(g_game->tag, "ds2o");
     if (!ravager && strcmp(g_game->tag, "ds1") && strcmp(g_game->tag, "ds1o")) return;
+    native_sprites = ravager && !getenv("DS_RAV_REFERENCE");
     stats = getenv("DS_WIDE_STATS") != NULL;
     unsigned load = g_game->entry_cs;
     ds = load + (ravager ? 0x47E0 : 0x4356);
@@ -117,12 +119,8 @@ static int clamp(int v, int max)
     return v < 0 ? 0 : v > max ? max : v;
 }
 
-/* Copy the entire usable part of this page. In a diagonal move the
- * vertical and horizontal strips share their corner page. */
-static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
+static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint8_t *pixels)
 {
-    int wx = left + col * 320, wy = top + row * 160;
-    int x = min_x + clamp(wx-min_x, end_x-min_x-320), y = min_y + clamp(wy-min_y, end_y-min_y-200);
     start_pass(cpu, x, y);
     push16(&guest, y);
     push16(&guest, x);
@@ -132,9 +130,26 @@ static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
     push16(&guest, 1);
     push16(&guest, y);
     push16(&guest, x);
+    wide_world_objects = native;
     call_view(objects, 4);
-    static uint8_t pixels[64000];
+    wide_world_objects = 0;
     wide_vga_page(page, pixels);
+}
+
+/* Copy the entire usable part of this page. In a diagonal move the
+ * vertical and horizontal strips share their corner page. */
+static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
+{
+    int wx = left + col * 320, wy = top + row * 160;
+    int x = min_x + clamp(wx-min_x, end_x-min_x-320), y = min_y + clamp(wy-min_y, end_y-min_y-200);
+    static uint8_t pixels[64000], reference[64000];
+    render_world_page(cpu, x, y, page, native_sprites, pixels);
+    if (native_sprites && getenv("DS_WIDE_CHECK_RIM")) {
+        render_world_page(cpu, x, y, page, 0, reference);
+        int different = 0;
+        for (unsigned i = 0; i < sizeof pixels; ++i) different += pixels[i] != reference[i];
+        fprintf(stderr, "[rav-rim] camera=%d,%d different=%d native_draws=%u\n", x, y, different, ravager_native_draws);
+    }
     pages++;
     int first = clamp(x - wx, 320), end = clamp(x + 320 - wx, 320);
     if (first == end) return;
@@ -178,6 +193,7 @@ static void light_world(CPU *cpu, int left, int top)
     night = 0;
     unsigned hdr = g_game->tsr_code;
     if (!hdr || !(ravager ? mem_read8(cpu, ds, 0x29EA) : mem_read16(cpu, ds, 0x2F44))) return;
+    if (ravager && memcmp(cpu->mem + hdr*16u, "DSCLOGR1", 8)) return;
     unsigned at = mem_read16(cpu, hdr, 1834)*16u + mem_read16(cpu, hdr, ravager ? 2138 : 1901);
     if (at < 10 || at + 257 > MEM_SIZE || !cpu->mem[at] ||
         memcmp(cpu->mem + at - 5, "NIGHT", 5)) return;
@@ -196,14 +212,17 @@ static void light_world(CPU *cpu, int left, int top)
     unsigned off = mem_read16(cpu, ds, list), seg = mem_read16(cpu, ds, list+2);
     unsigned count = mem_read16(cpu, ds, ravager ? 0x264E : 0x1F72);
     int cx[4], cy[4], kind[4], found = 0, seen = 0;
-    for (unsigned i = 0; i < count && found < 4; i++, off += 8) {
-        unsigned id = mem_read16(cpu, seg, off+6);
+    for (unsigned n = 0; n < (ravager ? 4 : count) && found < 4; n++) {
+        unsigned i = ravager ? mem_read16(cpu, ds, 0x67BC + n*0x25) : n;
+        if (i >= count) continue;
+        uint16_t record = off + i*8;
+        unsigned id = mem_read16(cpu, seg, record+6);
         if (id >= 4 || (seen & (1<<id)) || !equipment[id] || equipment[id] > 3) continue;
-        if (ravager && mem_read16(cpu, ds, 0x67BC + id*0x25) != i) continue;
+        if (ravager && id != n) continue;
         seen |= 1<<id;
         kind[found] = equipment[id]-1;
-        cx[found] = (int16_t)mem_read16(cpu, seg, off) - left;
-        cy[found++] = (int16_t)mem_read16(cpu, seg, off+2) - top - 8;
+        cx[found] = (int16_t)mem_read16(cpu, seg, record) - left;
+        cy[found++] = (int16_t)mem_read16(cpu, seg, record+2) - top - 8;
     }
     for (int b = 0; b < 3; b++) for (int i = 0; i < found; i++) {
         int r = radius[kind[i]][b];
@@ -274,6 +293,7 @@ void wide_flip(CPU *cpu)
         SDL_UnlockMutex(lock);
         return;
     }
+    if (ravager && (!map.ready || map.region != region)) ravager_clear_sprites();
     pages = 0;
     int budget = g_recomp_tick_budget, interrupt_depth = g_in_int;
     uint16_t enter_ip = recomp_enter_ip;
@@ -288,7 +308,7 @@ void wide_flip(CPU *cpu)
     }
     wide_vga_end();
     wide_returns_restore();
-    wide_drawing = 0;
+    wide_world_objects = wide_drawing = 0;
     recomp_enter_ip = enter_ip;
     g_in_int = interrupt_depth;
     g_recomp_tick_budget = budget;
