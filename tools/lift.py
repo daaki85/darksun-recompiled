@@ -254,6 +254,16 @@ def main(argv=None):
     if img.layout.get('mod'):
         TAG += 'o'                    # the mod's build of the game: its own entry beside the plain one
     res_base = img.layout['load_seg'] * 16
+    panel_hooks = {}
+    if TAG in ('ds1', 'ds1o', 'ds2', 'ds2o'):
+        sequel = TAG.startswith('ds2')
+        panel_hooks[res_base + (0x30322 if sequel else 0x2B90D)] = 1
+        # Resolve the dialogue overlay through the stub, including relocated mod builds.
+        dlg_stub = res_base + (0x476C0 if sequel else 0x42CA0) + 0x25
+        for module in img.layout['modules']:
+            for stub in module['stubs']:
+                if stub['stub'] == dlg_stub:
+                    panel_hooks[stub['target']] = 2
     native = {res_base + off: v for off, v in NATIVE.get(exe_size, {}).items()}
     sp_ok = {res_base + off for off in SP_OK.get(exe_size, ())}
     known = {lin: name_of(lin) for lin in funcs}
@@ -468,6 +478,10 @@ def main(argv=None):
                      f'{{ {name}__guest(cpu); return; }} '
                      'uint16_t ip=pop16(cpu), cs=pop16(cpu); '
                      'if (ip != 0xFFFF && ip != 0) recomp_return(cpu,cs,ip); }')
+        if lin in panel_hooks:
+            # Observe the far-call arguments before the original prologue.
+            body = body.replace(f'void {name}(CPU *cpu)\n{{',
+                                f'void {name}(CPU *cpu)\n{{\n    port_out8(cpu, PORT_WIDE_TEXT, {panel_hooks[lin]});', 1)
         if lin in syms:
             body = f'/* {syms[lin]["name"]} ({syms[lin]["confidence"]}, OpenDS) */\n' + body
         bodies.append(body)

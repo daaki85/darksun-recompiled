@@ -324,6 +324,7 @@ uint8_t port_in8(CPU *cpu, uint16_t port)
 
 void port_out8(CPU *cpu, uint16_t port, uint8_t val)
 {
+    if (port == PORT_WIDE_TEXT) { wide_text_event(cpu,val); return; }
     if (port == PORT_RAVAGER_FRAME) { wide_frame_scope(val); return; }
     if (wide_drawing && port == PORT_POINTER_TAG) return;
     if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF) {
@@ -648,6 +649,7 @@ static void mouse_pos(int *x, int *y, int *b)
 
 void mouse_service(CPU *cpu)
 {
+    wide_sample_windows(cpu);
     int x, y, b;
     static int dbg = -1; if (dbg < 0) dbg = getenv("DS_TRACE_MOUSE") != NULL;
     if (dbg) {

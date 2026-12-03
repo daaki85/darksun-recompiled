@@ -21,7 +21,8 @@ static int world_left, world_top, inset_x = 160, inset_y = 80;
 static unsigned refresh_quadrant;
 static int pages;
 static uint8_t lit[WIDE_H][WIDE_W];
-static int night;
+static int night, retained;
+static uint32_t world_palette[256];
 static SDL_mutex *lock;
 static unsigned ds, gfx;
 static int ravager, camera, screen_offset, region_offset, pointer_pos;
@@ -376,7 +377,8 @@ void wide_flip(CPU *cpu)
     recomp_enter_ip = enter_ip;
     g_in_int = interrupt_depth;
     g_recomp_tick_budget = budget;
-    map.ready = !failure;
+    map.ready = retained = !failure;
+    if (retained) wide_vga_palette(world_palette);
     if (stats && ravager) map.sequence = SDL_AtomicGet(&flip_sequence);
     map.camera_x = x;
     map.camera_y = y;
@@ -400,6 +402,29 @@ void wide_flip(CPU *cpu)
             fprintf(stderr,"[rav-centre-error] unexpected size %dx%d\n",width,height);
     }
     if (stats && ravager) frame_end = host_us();
+    SDL_UnlockMutex(lock);
+}
+
+/* Window activation and guest drawing run on this thread. Publish the
+ * resolved handles before handing the game its next mouse event. */
+void wide_sample_windows(CPU *cpu)
+{
+    static int previous=-1;
+    if (!lock || wide_drawing) return;
+    int screen=mem_read16(cpu,ds,screen_offset);
+    if (screen!=2 && previous==screen) return;
+    previous=screen;
+    SDL_LockMutex(lock);
+    wide_screens_read(cpu,ds,ravager,screen);
+    if (!screen) retained=0;
+    SDL_UnlockMutex(lock);
+}
+
+void wide_text_event(CPU *cpu,int kind)
+{
+    if (!lock || wide_drawing) return;
+    SDL_LockMutex(lock);
+    wide_screen_text(cpu,kind);
     SDL_UnlockMutex(lock);
 }
 
@@ -516,14 +541,32 @@ static void check_composite(int source_differences, const uint32_t *native, cons
 
 int wide_present(uint32_t *rgba)
 {
-    if (!wide_active()) return 0;
+    if (!lock || !g_cpu) return 0;
     SDL_LockMutex(lock);
-    if (!map.ready) { SDL_UnlockMutex(lock); return 0; }
+    int screen = mem_read16(g_cpu, ds, screen_offset);
+    int modal = screen==2 && wide_screen_open();
+    if ((!modal && (!map.ready || screen!=1)) || (modal && (!retained ||
+        map.region!=mem_read16(g_cpu,ds,region_offset)))) {
+        if (screen==0) retained=0;
+        SDL_UnlockMutex(lock); return 0;
+    }
     uint32_t pal[256];
     static uint8_t live[64000], pointer[64000];
     wide_vga_palette(pal);
     wide_vga_live(live, pointer);
-    compose(rgba,pal,live,pointer);
+    if (modal) {
+        for (int y=0;y<WIDE_H;y++) {
+            uint32_t *row=rgba+y*3*WIDE_OUTPUT_W;
+            for (int x=0;x<WIDE_W;x++) {
+                unsigned index=night?lit[y][x]:map.world[y][x];
+                unsigned colour=map.visible[y][x]?world_palette[index]:0;
+                row[x*3]=row[x*3+1]=row[x*3+2]=0xff000000|((colour>>1)&0x007f7f7f);
+            }
+            memcpy(row+WIDE_OUTPUT_W,row,WIDE_OUTPUT_W*sizeof *row);
+            memcpy(row+2*WIDE_OUTPUT_W,row,WIDE_OUTPUT_W*sizeof *row);
+        }
+        wide_screen_draw(rgba,pal,live);
+    } else compose(rgba,pal,live,pointer);
     if (stats && ravager) sampled_sequence = map.sequence;
     SDL_UnlockMutex(lock);
     return 1;
@@ -534,6 +577,11 @@ int wide_mouse(int wx, int wy, int *x, int *y)
     const uint8_t *pic;
     int px, py, pw, ph;
     SDL_LockMutex(lock);
+    if (wide_screen_open()) {
+        int hit=wide_screen_hit(wx,wy,x,y);
+        SDL_UnlockMutex(lock);
+        return hit;
+    }
     map.mouse_x = wx;
     map.mouse_y = wy;
     map.mouse_seen = 1;
