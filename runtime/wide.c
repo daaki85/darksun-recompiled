@@ -9,6 +9,7 @@
 
 typedef struct {
     int camera_x, camera_y, region, ready;
+    unsigned sequence;
     uint8_t world[WIDE_H][WIDE_W], visible[WIDE_H][WIDE_W];
     uint8_t ui[64000], ui_colour[64000], pointer[64000], cursor[64000];
     int pointer_x, pointer_y, hotspot_x, hotspot_y, mouse_x, mouse_y, mouse_seen;
@@ -27,12 +28,29 @@ static recomp_fn terrain, objects, icons, status, draw_pointer;
 static uint8_t memory[MEM_SIZE];
 static CPU guest;
 int wide_drawing, wide_world_objects, wide_world_terrain;
-static int native_sprites, rim_hz;
+static int native_sprites, rim_hz, narrow;
 static uint64_t last_rim_page;
 static jmp_buf escape;
 static const char *failure;
 static int stats;
 static uint64_t last_flip;
+static SDL_atomic_t flip_sequence;
+static unsigned frame_depth, frame_kind;
+static uint64_t frame_start, frame_end;
+
+void wide_frame_scope(int kind)
+{
+    if (!stats || !ravager || wide_drawing) return;
+    if (kind) {
+        if (!frame_depth++) { frame_kind = kind; frame_start = host_us(); }
+    } else if (frame_depth && !--frame_depth) frame_start = 0;
+}
+static _Thread_local unsigned sampled_sequence;
+
+unsigned wide_presented_sequence(int wide)
+{
+    return wide ? sampled_sequence : (unsigned)SDL_AtomicGet(&flip_sequence);
+}
 
 void wide_abort(const char *service)
 {
@@ -45,6 +63,8 @@ void wide_init(void)
     const char *setting = getenv("DS_WIDE");
     ravager = !strcmp(g_game->tag, "ds2") || !strcmp(g_game->tag, "ds2o");
     if (!ravager && strcmp(g_game->tag, "ds1") && strcmp(g_game->tag, "ds1o")) return;
+    const char *width = ravager ? getenv("DS_RAV_WIDTH") : NULL;
+    narrow = width && !strcmp(width,"512");
     const char *rate = ravager ? getenv("DS_RAV_RIM_HZ") : NULL;
     if (rate && (!strcmp(rate,"15") || !strcmp(rate,"20"))) rim_hz = atoi(rate);
     native_sprites = ravager && !getenv("DS_RAV_REFERENCE");
@@ -145,7 +165,12 @@ static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint
  * vertical and horizontal strips share their corner page. */
 static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
 {
-    int wx = left + col * 320, wy = top + row * 160;
+    /* The narrower trial still calls the unmodified 320x200 surface. Crop
+     * after drawing, since the guest also uses page width for addressing. */
+    int width = narrow ? 256 : 320, height = narrow ? 144 : 200;
+    int dest_x = (narrow ? 64 : 0) + col*width;
+    int dest_y = narrow ? 36 + row*144 : row*160;
+    int wx = left + dest_x, wy = top + dest_y;
     int x = min_x + clamp(wx-min_x, end_x-min_x-320), y = min_y + clamp(wy-min_y, end_y-min_y-200);
     static uint8_t pixels[64000], reference[64000];
     render_world_page(cpu, x, y, page, native_sprites, pixels);
@@ -156,11 +181,10 @@ static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
         fprintf(stderr, "[rav-rim] camera=%d,%d different=%d native_draws=%u tiles=%u\n", x, y, different, ravager_native_draws, ravager_native_tiles);
     }
     pages++;
-    int first = clamp(x - wx, 320), end = clamp(x + 320 - wx, 320);
+    int first = clamp(x - wx, width), end = clamp(x + 320 - wx, width);
     if (first == end) return;
-    for (int r = clamp(y - wy, 200); r < clamp(y + 200 - wy, 200); r++) {
-        int dest_y = row * 160 + r, dest_x = col * 320 + first;
-        memcpy(map.world[dest_y] + dest_x, pixels + (wy+r-y)*320 + (wx+first-x), end-first);
+    for (int r = clamp(y - wy, height); r < clamp(y + 200 - wy, height); r++) {
+        memcpy(map.world[dest_y+r] + dest_x+first, pixels + (wy+r-y)*320 + (wx+first-x), end-first);
     }
 }
 
@@ -280,11 +304,25 @@ void wide_flip(CPU *cpu)
     int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
     int region = mem_read16(cpu, ds, region_offset), page = mem_read16(cpu, gfx, 6);
     if (stats && ravager) {
+        int seq = SDL_AtomicAdd(&flip_sequence, 1) + 1;
         uint64_t now = host_us();
-        if (screen == 1 && last_flip)
-            fprintf(stderr, "[rav-flip] at=%llu dt=%llu camera=%d,%d fight=%u\n",
+        if (screen == 1 && frame_start)
+            fprintf(stderr,"[rav-update] seq=%d kind=%u begin=%llu\n",
+                    seq,frame_kind,(unsigned long long)(frame_start > frame_end ? frame_start : frame_end));
+        if (screen == 1 && last_flip) {
+            /* The after-ambush save parks three party members outside the
+             * world. Track the first active member, which can be slot two. */
+            unsigned pos = 0x67C5;
+            for (unsigned i = 0; i < 4; i++, pos += 37) {
+                if (mem_read16(cpu,ds,pos) < mem_read16(cpu,ds,0x14DB) &&
+                    mem_read16(cpu,ds,pos+2) < mem_read16(cpu,ds,0x14DD)) break;
+                if (i == 3) { pos = 0x67C5; break; }
+            }
+            fprintf(stderr, "[rav-flip] at=%llu dt=%llu camera=%d,%d fight=%u seq=%d leader=%d,%d\n",
                     (unsigned long long)now, (unsigned long long)(now-last_flip), x, y,
-                    mem_read16(cpu, g_game->entry_cs+0x3C10, 0x19));
+                    mem_read16(cpu, g_game->entry_cs+0x3C10, 0x19), seq,
+                    (int16_t)mem_read16(cpu,ds,pos), (int16_t)mem_read16(cpu,ds,pos+2));
+        }
     }
     if (stats) {
         uint64_t now = host_us();
@@ -293,7 +331,7 @@ void wide_flip(CPU *cpu)
                     (unsigned long long)(now - last_flip), x, y);
         last_flip = screen == 1 ? now : 0;
     }
-    if (!lock) return;
+    if (!lock) { if (stats && ravager) frame_end=host_us(); return; }
     SDL_LockMutex(lock);
     if (ravager) {
         min_x = (int16_t)mem_read16(cpu, ds, 0x14D7);
@@ -327,6 +365,7 @@ void wide_flip(CPU *cpu)
     g_in_int = interrupt_depth;
     g_recomp_tick_budget = budget;
     map.ready = !failure;
+    if (stats && ravager) map.sequence = SDL_AtomicGet(&flip_sequence);
     map.camera_x = x;
     map.camera_y = y;
     map.region = region;
@@ -346,6 +385,7 @@ void wide_flip(CPU *cpu)
         fprintf(stderr, "[rav-centre] size=%dx%d different=%d\n", width,height,differences);
         if (width == 320 && height == 200) check_composite(native,palette,source,mask);
     }
+    if (stats && ravager) frame_end = host_us();
     SDL_UnlockMutex(lock);
 }
 
@@ -368,16 +408,38 @@ static void block(uint32_t *rgba, int x, int y, int size, uint32_t colour)
         for (int c = 0; c < size; c++) rgba[(y+r)*WIDE_OUTPUT_W+x+c] = colour;
 }
 
+static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t *live,const uint8_t *pointer)
+{
+    uint32_t colour = map.visible[y][x] ? pal[night ? lit[y][x] : map.world[y][x]] : 0xFF000000;
+    if (x >= 160 && x < 480 && y >= 80 && y < 280) {
+        int i = (y-80)*320 + x-160;
+        if (!map.ui[i] && !pointer[i] && !map.pointer[i]) colour = pal[live[i]];
+    }
+    return colour;
+}
+
+/* Position of a native-centre coordinate on the display, before UI placement. */
+static int display_x(int x) { return narrow ? 360+(15*x+3)/4 : 480+3*x; }
+static int display_y(int y) { return narrow ? 165+(15*y+3)/4 : 240+3*y; }
+static int native_x(int x) { return narrow ? (x-360)*4/15 : (x-480)/3; }
+static int native_y(int y) { return narrow ? (y-165)*4/15 : (y-240)/3; }
+
 static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
 {
-    for (int y = 0; y < WIDE_H; y++) {
+    if (narrow) {
+        for (int y=0; y<288; y++) {
+            int first=(15*y+3)/4, end=(15*(y+1)+3)/4;
+            uint32_t *dst=rgba+first*WIDE_OUTPUT_W;
+            for (int x=0; x<512; x++) {
+                uint32_t colour=world_pixel(x+64,y+36,pal,live,pointer);
+                for (int col=(15*x+3)/4; col<(15*(x+1)+3)/4; col++) dst[col]=colour;
+            }
+            for (int row=first+1; row<end; row++) memcpy(rgba+row*WIDE_OUTPUT_W,dst,WIDE_OUTPUT_W*4);
+        }
+    } else for (int y = 0; y < WIDE_H; y++) {
         uint32_t *dst = rgba+y*3*WIDE_OUTPUT_W;
         for (int x = 0; x < WIDE_W; x++) {
-            uint32_t colour = map.visible[y][x] ? pal[night ? lit[y][x] : map.world[y][x]] : 0xFF000000;
-            if (x >= 160 && x < 480 && y >= 80 && y < 280) {
-                int i = (y-80)*320 + x-160;
-                if (!map.ui[i] && !pointer[i] && !map.pointer[i]) colour = pal[live[i]];
-            }
+            uint32_t colour = world_pixel(x,y,pal,live,pointer);
             dst[3*x] = dst[3*x+1] = dst[3*x+2] = colour;
         }
         memcpy(dst+WIDE_OUTPUT_W,dst,WIDE_OUTPUT_W*4);
@@ -398,8 +460,8 @@ static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, co
             }
         }
     }
-    int mx = map.mouse_seen ? map.mouse_x - 5*map.hotspot_x : 480 + 3*map.pointer_x;
-    int my = map.mouse_seen ? map.mouse_y - 5*map.hotspot_y : 240 + 3*map.pointer_y;
+    int mx = map.mouse_seen ? map.mouse_x - 5*map.hotspot_x : display_x(map.pointer_x);
+    int my = map.mouse_seen ? map.mouse_y - 5*map.hotspot_y : display_y(map.pointer_y);
     for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
         int sx = map.pointer_x + x, sy = map.pointer_y + y;
         int dx = mx + 5*x, dy = my + 5*y;
@@ -418,14 +480,14 @@ static void check_composite(const uint32_t *native, const uint32_t *palette,
     if (!output) output = malloc(WIDE_OUTPUT_W * WIDE_OUTPUT_H * sizeof *output);
     if (!output) return;
     compose(output,palette,source,pointer);
-    int px = map.mouse_seen ? map.mouse_x - 5*map.hotspot_x : 480 + 3*map.pointer_x;
-    int py = map.mouse_seen ? map.mouse_y - 5*map.hotspot_y : 240 + 3*map.pointer_y;
+    int px = map.mouse_seen ? map.mouse_x - 5*map.hotspot_x : display_x(map.pointer_x);
+    int py = map.mouse_seen ? map.mouse_y - 5*map.hotspot_y : display_y(map.pointer_y);
     unsigned world = 0, ui = 0, different = 0;
-    for (int y = 240; y < 840; y++) for (int x = 480; x < 1440; x++) {
+    for (int y = display_y(0); y < display_y(200); y++) for (int x = display_x(0); x < display_x(320); x++) {
         /* The pointer has an independent size and hotspot on the wide canvas. */
         if (x >= px && x < px+160 && y >= py && y < py+160) continue;
         int layer = (y-UI_TOP)/5*320 + (x-UI_LEFT)/5;
-        int i = (y-240)/3*320 + (x-480)/3;
+        int i = native_y(y)*320 + native_x(x);
         if (map.ui[layer]) { i = layer; ui++; }
         else if (map.ui[i]) continue; /* Stock has the bar over the underlying map pixel. */
         else world++;
@@ -445,6 +507,7 @@ int wide_present(uint32_t *rgba)
     wide_vga_palette(pal);
     wide_vga_live(live, pointer);
     compose(rgba,pal,live,pointer);
+    if (stats && ravager) sampled_sequence = map.sequence;
     SDL_UnlockMutex(lock);
     return 1;
 }
@@ -472,9 +535,9 @@ int wide_mouse(int wx, int wy, int *x, int *y)
         SDL_UnlockMutex(lock);
         if (ui) { *x = ux; *y = uy; return 1; }
     }
-    if (wx < 480 || wx >= 1440 || wy < 240 || wy >= 840) return 0;
-    *x = (wx - 480) / 3;
-    *y = (wy - 240) / 3;
+    if (wx < display_x(0) || wx >= display_x(320) || wy < display_y(0) || wy >= display_y(200)) return 0;
+    *x = native_x(wx);
+    *y = native_y(wy);
     SDL_LockMutex(lock);
     int covered = map.ui[*y*320 + *x];
     SDL_UnlockMutex(lock);

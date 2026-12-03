@@ -401,6 +401,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         if (!headless) {
             int w, h;
             showing_wide = wide_present(wide_pixels);
+            unsigned sequence = measure_display ? wide_presented_sequence(showing_wide) : 0;
             if (showing_wide && !wide_tex)
                 wide_tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
                                              WIDE_OUTPUT_W, WIDE_OUTPUT_H);
@@ -423,8 +424,8 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             }
             if (measure_display) {
                 uint64_t end = host_us();
-                fprintf(stderr, "[rav-present] at=%llu dt=%llu wide=%d\n",
-                        (unsigned long long)end, (unsigned long long)(end-previous_present), showing_wide);
+                fprintf(stderr, "[rav-present] at=%llu dt=%llu wide=%d seq=%u\n",
+                        (unsigned long long)end, (unsigned long long)(end-previous_present), showing_wide, sequence);
                 previous_present = end;
             }
         } else {

@@ -39,8 +39,13 @@ def run(args, case):
                     shutil.copy2(f, game / f.name)
         actions = FIGHT if case == "fight" else LOAD
         if case != "fight":
-            for i in range(122):
-                actions += f" {42+i/2:g}:click=130,{(20,170)[(i//6)%2]}"
+            # Walking at the keyboard moves the lead actor. The alternating
+            # mouse clicks also exercise scrolling independently of its position.
+            sequence = [(42+i/2, f"key={('Right','Left')[(i//24)%2]}/160") for i in range(122)]
+            sequence += [(43+5*i, f"click=130,{(20,170)[i%2]}") for i in range(12)]
+            actions += "".join(f" {t:g}:{action}" for t,action in sorted(sequence))
+        else:
+            actions += "".join(f" {t}:key=TAB {t+1}:key=RET" for t in range(116,148,2))
         seconds = 150 if case == "fight" else 105
         log = root / "output"
         env = dict(os.environ, DS_WIDE="0" if args.stock else "1", DS_WIDE_STATS="1", SDL_AUDIODRIVER="dummy", DS_QUIET="1")
@@ -109,6 +114,57 @@ def run(args, case):
             report(label + case + " SDL presents", present)
             if case == "town":
                 report(label + "scrolling SDL presents", moving)
+        if display:
+            frames = {}
+            for at, dt, x, y, fight, seq, lx, ly in re.findall(
+                FLIP.pattern + r" seq=(\d+) leader=(-?\d+),(-?\d+)", output
+            ):
+                active = int(fight) >= 2 if case == "fight" else int(at) >= 42_000_000 and not int(fight)
+                if active:
+                    frames[int(seq)] = ((x,y),(lx,ly))
+            starts = {int(seq): (int(kind), int(t)) for seq, kind, t in
+                      re.findall(r"\[rav-update\] seq=(\d+) kind=(\d+) begin=(\d+)", output)}
+            work = {1: [], 2: [], 3: []}
+            walking_work, scroll_work = [], []
+            previous_frame = None
+            first_present = []
+            walking_present = []
+            scrolling_present = []
+            for at, wide, seq in re.findall(r"\[rav-present\] at=(\d+) dt=\d+ wide=(\d+) seq=(\d+)", output):
+                seq = int(seq)
+                if seq not in frames or int(wide) != int(not args.stock):
+                    previous_frame = None
+                    continue
+                if previous_frame and seq == previous_frame[0]:
+                    continue
+                if previous_frame:
+                    prior, prev_time = previous_frame
+                    elapsed = int(at)-prev_time
+                    first_present.append(elapsed)
+                    if seq in starts:
+                        kind, begin = starts[seq]
+                        latency = int(at)-begin
+                        work[kind].append(latency)
+                        if kind == 1 and frames[seq][1] != frames[prior][1]:
+                            walking_work.append(latency)
+                        if kind in (1,3) and frames[seq][0] != frames[prior][0]:
+                            scroll_work.append(latency)
+                    if frames[seq][1] != frames[prior][1]:
+                        walking_present.append(elapsed)
+                    if frames[seq][0] != frames[prior][0]:
+                        scrolling_present.append(elapsed)
+                previous_frame = seq,int(at)
+            for kind, name in ((1,"party update"), (2,"standalone redraw"), (3,"camera update")):
+                if work[kind]:
+                    report(label + case + " " + name + " through first present", work[kind])
+            if walking_work:
+                report(label + "walking party update through first present", walking_work)
+            if scroll_work:
+                report(label + "scrolling update through first present", scroll_work)
+            report(label + case + " distinct frames presented", first_present)
+            if case == "town":
+                report(label + "walking distinct frames presented", walking_present)
+                report(label + "scrolling distinct frames presented", scrolling_present)
         report(label + case + " guest flips", samples)
         if case == "town":
             report(label + "scrolling guest flips", scrolling)

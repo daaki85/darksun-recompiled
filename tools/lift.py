@@ -452,6 +452,13 @@ def main(argv=None):
             body += (f'\n/* the game putting its pointer on: what it draws is kept over the program\'s panel */'
                      f'\nvoid {name}(CPU *cpu) {{ port_out8(cpu, PORT_POINTER_TAG, 1); {name}__pointer(cpu); '
                      f'port_out8(cpu, PORT_POINTER_TAG, 0); }}')
+        if TAG in ('ds2', 'ds2o') and lin - res_base in (0x1C861, 0x23278, 0x1C141, 0x26984):
+            # Wall-clock work from party update (or standalone redraw) to the
+            # first real SDL present. Guest input waits can span many seconds.
+            kind = {0x1C861: 1, 0x23278: 2, 0x1C141: 3, 0x26984: 3}[lin - res_base]
+            body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__frame(CPU *cpu)', 1)
+            body += (f'\nvoid {name}(CPU *cpu) {{ port_out8(cpu, PORT_RAVAGER_FRAME, {kind}); '
+                     f'{name}__frame(cpu); port_out8(cpu, PORT_RAVAGER_FRAME, 0); }}')
         if TAG in ('ds2', 'ds2o') and lin - res_base in (0x14087, 0x14F52, 0x1708A):
             port = 'PORT_RAVAGER_TILE' if lin == res_base + 0x1708A else 'PORT_RAVAGER_PLNR'
             # The host accepts a bounded blit only while drawing the

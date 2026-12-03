@@ -324,6 +324,7 @@ uint8_t port_in8(CPU *cpu, uint16_t port)
 
 void port_out8(CPU *cpu, uint16_t port, uint8_t val)
 {
+    if (port == PORT_RAVAGER_FRAME) { wide_frame_scope(val); return; }
     if (wide_drawing && port == PORT_POINTER_TAG) return;
     if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF) {
         if (getenv("DS_WIDE_STATS")) fprintf(stderr, "[wide-service] out %04x\n", port);

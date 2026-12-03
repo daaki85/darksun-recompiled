@@ -210,15 +210,24 @@ jobs:
           (cd rel/darksun-recompiled && builder/python/python.exe builder/tools/build_game.py ds2 --game "$G2" --out build/ds2 --no-pause)
           player=rel/darksun-recompiled/dsun.exe
           save=mod/playtest/saves/ravager-after-ambush
-          for mode in stock fresh reduced; do
+          result=0
+          for mode in stock fresh reduced narrow; do
             echo "### $mode" >> "$GITHUB_STEP_SUMMARY"
+            args=()
+            unset DS_RAV_RIM_HZ DS_RAV_WIDTH
             case "$mode" in
-              stock) python tools/bench_ravager_wide.py "$player" game/ds2 "$save" --display --stock ;;
-              fresh) python tools/bench_ravager_wide.py "$player" game/ds2 "$save" --display ;;
-              reduced) DS_RAV_RIM_HZ=20 python tools/bench_ravager_wide.py "$player" game/ds2 "$save" --display --case town
-                       DS_RAV_RIM_HZ=20 python tools/bench_ravager_wide.py "$player" game/ds2 "$save" --display --case fight ;;
+              stock) args+=(--stock) ;;
+              reduced) export DS_RAV_RIM_HZ=20 ;;
+              narrow) export DS_RAV_WIDTH=512 ;;
             esac
+            for scene in town fight; do
+              python tools/bench_ravager_wide.py "$player" game/ds2 "$save" --display --case "$scene" "${args[@]}" || result=1
+            done
+            if [ "$mode" = fresh ] || [ "$mode" = narrow ]; then
+              python tools/bench_ravager_wide.py "$player" game/ds2 "$save" --case centre || result=1
+            fi
           done
+          exit "$result"
       - name: Remove the private installation and local builds
         if: always()
         run: rm -rf game install mod rel/darksun-recompiled/build

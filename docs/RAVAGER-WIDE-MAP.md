@@ -120,3 +120,40 @@ track playing, the host audio decoder's file position could differ by
 4,096 bytes between forked runs. With the soundtrack omitted from the
 private Tyr fixture the complete 18,417,041-byte state records also
 matched on both flips. The combat replay included its soundtrack.
+
+## Windows software presentation
+
+The same Windows VM ran stock, four fresh pages and the 20 Hz trial in
+sequence at 1920×1080 (0634ab0, prior to the native tile copy). Each cell
+gives p50/p95/p99 milliseconds between completed SDL software presents.
+
+| Mode | Tyr | Opening fight | Scrolling |
+|---|---:|---:|---:|
+| Stock | 2.30/3.07/3.38 | 2.30/2.60/2.69 | 2.33/3.26/3.40 |
+| Four fresh pages | 3.71/11.10/14.53 | 3.40/12.41/12.41 | 3.81/12.15/13.53 |
+| Reduced rim | 3.55/4.24/6.00 | 3.68/4.12/4.34 | 3.51/3.98/4.58 |
+
+Stock and full-rate town guest-flip p95 were 499.85 and 499.51 ms. The
+corresponding scrolling p95 were 377.38 and 317.36 ms. The fight had
+only six guest flips in each run, with p95 of 21.78 and 23.23 ms.
+Repeated presents can hide slow production of new game pictures. The
+benchmark therefore also records the first presentation of each distinct
+flip and times the party-update or camera-update entry through that
+presentation. It reports standalone redraws separately. [Windows route
+and parity log](https://github.com/daaki85/darksun-recompiled/actions/runs/47039260097/job/144024775455)
+
+Against a fresh same-state image, 259 Linux flips of the 20 Hz walking
+trial differed on 17/5,925/25,599 rim pixels (median/p95/maximum).
+Differences persisted up to three guest flips. Capture and timing use
+separate runs.
+
+### Narrower trial
+
+`DS_WIDE=1 DS_RAV_WIDTH=512` displays 512×288 game pixels at 3.75× with
+the same 5× UI. The shared renderer crops four 320×200 guest pages. It
+keeps the stock surface dimensions because changing them to 256×144 also
+changes the addressing used by guest drawing. Restricting the object
+search alone still missed some sprite pixels. The full-page crop matched
+696 reference pages in the trial. The integrated centre test covered a
+further 200 narrow flips including the final display transform. Cropping
+alone does not remove an object pass.
