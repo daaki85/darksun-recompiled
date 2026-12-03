@@ -47,6 +47,13 @@ jobs:
         run: |
           [ -f game/ds1/DSUN.EXE ] || exit 0
           sh tools/build_all.sh "$PWD/mod/obsidian-edition"
+      - name: Check Ravager sprite bounds, draw signatures and rim clicks
+        run: |
+          if [ -f build/ds2/image.bin ]; then
+            sh tests/ravager_wide.sh build/ds2/image.bin
+          else
+            sh tests/ravager_wide.sh
+          fi
       - name: Profile and compare the five first starts
         if: inputs.profile_first_start && steps.games.outputs.have
         env: { DS_BUILD_TIMINGS: "1" }
