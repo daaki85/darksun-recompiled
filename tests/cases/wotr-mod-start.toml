@@ -3,12 +3,15 @@
 # sheets widened as the Loader leaves them): Shift skips the intro, START GAME from the menu, the
 # narrated cinematic, and the first scene in Tyr with its opening conversation.
 game = "ds2o"
-seconds = 74
-input = "6:key=LSHIFT/500 12:move=150,75 13:click=150,75"
+# The cinematic length varies with the runner. Allow any matching Tyr frame
+# after the cinematic checkpoint, up to the replay deadline.
+seconds = 135
+# The first Shift can arrive before the intro is accepting input on a cold runner.
+input = "6:key=LSHIFT/500 10:key=LSHIFT/500 14:key=LSHIFT/500 18:key=LSHIFT/500 24:move=150,75 25:click=150,75"
 screen = [
-  { at = 9,  ref = "menu", min_colours = 40, tolerance = 0.05 },
-  { at = 30, min_colours = 60 },                       # the narrated cinematic
-  { at = 72, ref = "tyr",  min_colours = 90, tolerance = 0.12 },
+  { after = 6, before = 25, ref = "menu", min_colours = 40, tolerance = 0.05 },
+  { at = 45, min_colours = 60 },                       # the narrated cinematic
+  { after = 45, ref = "tyr", min_colours = 90, tolerance = 0.12 },
 ]
 keeps = ["CHARSAVE.GFF"]
 log_has = ["DSCLOG2 loaded"]

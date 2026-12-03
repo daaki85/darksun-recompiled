@@ -23,7 +23,7 @@ jobs:
       - name: Packages
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q cmake ninja-build libsdl2-dev python3-pil tcc innoextract nasm
+          sudo apt-get install -y -q cmake ninja-build libsdl2-dev python3-pil tcc innoextract nasm xvfb xauth xdotool imagemagick
       - name: Is the installers' token set?
         id: games
         env: { TOKEN: "${{ secrets.INSTALL_FILES_TOKEN }}" }
@@ -49,6 +49,10 @@ jobs:
         run: |
           [ -f build/cmake/dsun ] || exit 0
           DS_MOD=$PWD/mod/obsidian-edition python3 tests/run.py
+      - name: Conventional memory during the Shattered Lands Curse replay
+        run: |
+          [ -f build/cmake/dsun ] || exit 0
+          DS_MOD=$PWD/mod/obsidian-edition xvfb-run -a python3 tests/curse_memory.py
       - name: The program with no game in it, building Shattered Lands' module as a player's does
         run: |
           [ -f build/cmake/dsun ] || exit 0
