@@ -18,7 +18,7 @@ void wide_sample_windows(CPU *cpu);
 void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen);
 int wide_screen_open(void);
 int wide_screen_hit(int x, int y, int *gx, int *gy);
-void wide_screen_draw(uint32_t *dst, const uint32_t *palette, const uint8_t *live);
+void wide_screen_draw(uint32_t *dst, const uint32_t *palette, const uint8_t *live, const uint8_t *pointer);
 void wide_flip(CPU *cpu);
 void wide_frame_scope(int kind);
 void wide_abort(const char *service);

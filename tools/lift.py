@@ -257,7 +257,6 @@ def main(argv=None):
     panel_hooks = {}
     if TAG in ('ds1', 'ds1o', 'ds2', 'ds2o'):
         sequel = TAG.startswith('ds2')
-        panel_hooks[res_base + (0x30322 if sequel else 0x2B90D)] = 1
         # Resolve the dialogue overlay through the stub, including relocated mod builds.
         dlg_stub = res_base + (0x476C0 if sequel else 0x42CA0) + 0x25
         for module in img.layout['modules']:

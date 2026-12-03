@@ -262,6 +262,7 @@ void recomp_tick(CPU *cpu)
     if (wide_drawing) wide_abort("runaway redraw");
     g_recomp_tick_budget = 2000;
     peek_tick(cpu);
+    wide_sample_windows(cpu);
     { static int dbg = -1; static unsigned n; static uint64_t last; if (dbg < 0) dbg = getenv("DS_TRACE_MOUSE") != NULL;
       if (dbg) { n++; if (host_us() - last > 1000000) { last = host_us(); fprintf(stderr, "[mouse] %u tick polls in the last second (cs:ip %04X:%04X in_irq %d IF %d)\n", n, cpu->cs, cpu->ip, g_in_irq, (cpu->flags & FLAG_IF) != 0); n = 0; } } }
     if (g_want_backtrace) {
@@ -649,7 +650,6 @@ static void mouse_pos(int *x, int *y, int *b)
 
 void mouse_service(CPU *cpu)
 {
-    wide_sample_windows(cpu);
     int x, y, b;
     static int dbg = -1; if (dbg < 0) dbg = getenv("DS_TRACE_MOUSE") != NULL;
     if (dbg) {

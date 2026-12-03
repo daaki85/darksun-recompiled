@@ -413,10 +413,13 @@ void wide_sample_windows(CPU *cpu)
     if (!lock || wide_drawing) return;
     int screen=mem_read16(cpu,ds,screen_offset);
     if (screen!=2 && previous==screen) return;
+    static uint64_t next_sample;
+    uint64_t now=host_us();
+    if (previous==screen && now<next_sample) return;
+    next_sample=now+4000;
     previous=screen;
     SDL_LockMutex(lock);
     wide_screens_read(cpu,ds,ravager,screen);
-    if (!screen) retained=0;
     SDL_UnlockMutex(lock);
 }
 
@@ -565,7 +568,7 @@ int wide_present(uint32_t *rgba)
             memcpy(row+WIDE_OUTPUT_W,row,WIDE_OUTPUT_W*sizeof *row);
             memcpy(row+2*WIDE_OUTPUT_W,row,WIDE_OUTPUT_W*sizeof *row);
         }
-        wide_screen_draw(rgba,pal,live);
+        wide_screen_draw(rgba,pal,live,pointer);
     } else compose(rgba,pal,live,pointer);
     if (stats && ravager) sampled_sequence = map.sequence;
     SDL_UnlockMutex(lock);
