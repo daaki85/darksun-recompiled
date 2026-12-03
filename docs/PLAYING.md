@@ -518,3 +518,8 @@ sequel needs its CD image as the plain sequel does (drive F:, from GOG's
   own items, kits and weapon specs): the utility is SSI's, and knows the
   original game's items. For a mod party, use the mod Loader's **Take the
   party to Wake of the Ravager...** instead.
+
+### Walking in the wide view
+
+In Shattered Lands, click the central 320×200 map area to move the party. The
+extra map around it is visible for orientation. Clicks there are ignored.

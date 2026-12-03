@@ -30,8 +30,8 @@ def walk(player, game):
                 raise SystemExit(f"Game exited with {result.returncode}\n" + trace[-3000:])
         metrics = {"interval between map flips": r"interval_us=(\d+)"}
         if enabled == "1":
-            metrics.update({"four new pages": r"pages=4 us=(\d+) ok",
-                            "cached pages": r"pages=0 us=(\d+) ok",
+            metrics.update({"page fills": r"pages=[2-9] us=(\d+) ok",
+                            "one-page refresh": r"pages=1 us=(\d+) ok",
                             "1080p CPU composition": r"\[wide-present\] us=(\d+)"})
         for name, pattern in metrics.items():
             samples = sorted(int(v) / 1000 for v in re.findall(pattern, trace))

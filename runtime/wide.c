@@ -15,6 +15,18 @@ typedef struct {
 } WideMap;
 
 static WideMap map;
+/* A 640x360 crop intersects at most three columns and three rows. Tiles
+ * with the same cache index cannot both intersect the current window. */
+typedef struct {
+    int x, y, valid;
+    uint64_t refreshed;
+    uint8_t pixels[320 * 200];
+} WorldTile;
+static WorldTile tiles[3][3];
+static uint64_t flip;
+static int pages;
+static uint8_t lit[WIDE_H][WIDE_W];
+static int night;
 static SDL_mutex *lock;
 static unsigned ds, gfx;
 static recomp_fn terrain, objects, icons, status, draw_pointer;
@@ -44,6 +56,21 @@ void wide_init(void)
     if (!strcmp(g_game->tag, "ds1o") && !panel_host()) return;
     /* Offsets relative to the EXE load address in both the plain and helper lifts.
      * These are the four far calls inside the game's whole-view routine. */
+    static const struct { unsigned offset; uint8_t bytes[8]; } signatures[] = {
+        /* The helper patches the first six terrain bytes. */
+        {0x21C0E + 6, {0x56,0x57,0x8B,0x76,0x06,0x83,0x3E,0x44}},
+        {0x1DBD2, {0x55,0x8B,0xEC,0x83,0xEC,0x20,0x50,0x1E}},
+        {0x1994A, {0x55,0x8B,0xEC,0x56,0x57,0x8B,0x7E,0x06}},
+        {0x19908, {0x55,0x8B,0xEC,0x56,0x57,0x8B,0x76,0x06}},
+        {0x2964D, {0x55,0x8B,0xEC,0x83,0xEC,0x10,0x56,0x57}},
+    };
+    for (unsigned i = 0; i < sizeof signatures / sizeof signatures[0]; i++) {
+        unsigned addr = load * 16 + signatures[i].offset;
+        if (addr + 8 > MEM_SIZE || memcmp(g_cpu->mem + addr, signatures[i].bytes, 8)) {
+            trace("[wide] disabled: unexpected SL image at %05X\n", addr);
+            return;
+        }
+    }
     terrain = dispatch_lookup(load * 16 + 0x21C0E);
     objects = dispatch_lookup(load * 16 + 0x1DBD2);
     icons = dispatch_lookup(load * 16 + 0x1994A);
@@ -80,9 +107,8 @@ static int clamp(int v, int max)
     return v < 0 ? 0 : v > max ? max : v;
 }
 
-static void draw_page(CPU *cpu, int col, int row, int left, int top, int page)
+static void draw_page(CPU *cpu, WorldTile *tile, int wx, int wy, int page)
 {
-    int wx = left + col * 320, wy = top + row * 160;
     int x = clamp(wx, 1728), y = clamp(wy, 1368);
     start_pass(cpu, x, y);
     push16(&guest, y);
@@ -94,17 +120,87 @@ static void draw_page(CPU *cpu, int col, int row, int left, int top, int page)
     push16(&guest, y);
     push16(&guest, x);
     call_view(objects, 4);
-    static uint8_t pixels[64000];
-    wide_vga_page(page, pixels);
-    int width = 320 - abs(x - wx);
-    if (width <= 0) return;
-    int first = wx < x ? x - wx : 0;
-    for (int r = 0; r < 200; r++) {
-        int sy = wy + r - y;
-        if (sy < 0 || sy >= 200) continue;
-        int dst = col * 320 + first;
-        memcpy(map.world[row * 160 + r] + dst, pixels + sy * 320 + wx + first - x, width);
-        memset(map.visible[row * 160 + r] + dst, 1, width);
+    wide_vga_page(page, tile->pixels);
+    tile->x = wx;
+    tile->y = wy;
+    tile->valid = 1;
+    tile->refreshed = flip;
+    pages++;
+}
+
+static void draw_world(CPU *cpu, int left, int top, int page)
+{
+    int right = clamp(left + WIDE_W, 2048), bottom = clamp(top + WIDE_H, 1568);
+    int x0 = clamp(left, 2048) / 320, y0 = clamp(top, 1568) / 200;
+    WorldTile *oldest = NULL;
+    flip++;
+    for (int ty = y0; ty * 200 < bottom; ty++) {
+        for (int tx = x0; tx * 320 < right; tx++) {
+            WorldTile *t = &tiles[ty % 3][tx % 3];
+            if (!t->valid || t->x != tx*320 || t->y != ty*200)
+                draw_page(cpu, t, tx*320, ty*200, page);
+            if (!oldest || t->refreshed < oldest->refreshed) oldest = t;
+        }
+    }
+    if (!pages && oldest) draw_page(cpu, oldest, oldest->x, oldest->y, page);
+    memset(map.visible, 0, sizeof map.visible);
+    for (int ty = y0; ty * 200 < bottom; ty++) {
+        for (int tx = x0; tx * 320 < right; tx++) {
+            WorldTile *t = &tiles[ty % 3][tx % 3];
+            int x = left > t->x ? left : t->x;
+            int end = right < t->x+320 ? right : t->x+320;
+            int sx = x - clamp(t->x, 1728);
+            for (int y = top > t->y ? top : t->y; y < bottom && y < t->y+200; y++) {
+                int sy = y - clamp(t->y, 1368);
+                memcpy(map.world[y-top] + x-left, t->pixels + sy*320 + sx, end-x);
+                memset(map.visible[y-top] + x-left, 1, end-x);
+            }
+        }
+    }
+}
+
+/* Keep the cache in the game's original colours. Remapping after the crop
+ * lets a new quarter-hour, room or carrier position affect every tile on
+ * the same flip. The Loader publishes these tables behind the NIGHT mark. */
+static void light_world(CPU *cpu, int left, int top)
+{
+    night = 0;
+    unsigned hdr = g_game->tsr_code;
+    if (!hdr || !mem_read16(cpu, ds, 0x2F44)) return;
+    unsigned at = mem_read16(cpu, hdr, 1834)*16u + mem_read16(cpu, hdr, 1901);
+    if (at < 10 || at + 257 > MEM_SIZE || !cpu->mem[at] ||
+        memcmp(cpu->mem + at - 5, "NIGHT", 5)) return;
+    const uint8_t *table = cpu->mem + at + 1;
+    night = 1;
+    for (int y = 0; y < WIDE_H; y++)
+        for (int x = 0; x < WIDE_W; x++) lit[y][x] = table[map.world[y][x]];
+    if (at + 1541 > MEM_SIZE || memcmp(cpu->mem + at-10, "LIGHT", 5)) return;
+    const uint8_t *equipment = table + 1536;
+    if (!(equipment[0] | equipment[1] | equipment[2] | equipment[3])) return;
+    /* Same draw list, centre, inclusive row spans and ordering as DSCLOG's
+     * carrier_light.inc. Reapply each band to the original colour. */
+    static const int radius[3][3] = {{40,28,15},{29,19,9},{20,13,6}};
+    static const int level[3][3] = {{1,2,3},{1,2,2},{1,4,5}};
+    unsigned off = mem_read16(cpu, ds, 0x6690), seg = mem_read16(cpu, ds, 0x6692);
+    unsigned count = mem_read16(cpu, ds, 0x1F72);
+    int cx[4], cy[4], kind[4], found = 0, seen = 0;
+    for (unsigned i = 0; i < count && found < 4; i++, off += 8) {
+        unsigned id = mem_read16(cpu, seg, off+6);
+        if (id >= 4 || (seen & (1<<id)) || !equipment[id] || equipment[id] > 3) continue;
+        seen |= 1<<id;
+        kind[found] = equipment[id]-1;
+        cx[found] = (int16_t)mem_read16(cpu, seg, off) - left;
+        cy[found++] = (int16_t)mem_read16(cpu, seg, off+2) - top - 8;
+    }
+    for (int b = 0; b < 3; b++) for (int i = 0; i < found; i++) {
+        int r = radius[kind[i]][b];
+        const uint8_t *band = table + 256*level[kind[i]][b];
+        for (int y = clamp(cy[i]-r+1, WIDE_H); y < clamp(cy[i]+r, WIDE_H); y++) {
+            int d = abs(y-cy[i]), w = r-d/2;
+            if (2*(r-d) < w) w = 2*(r-d);
+            for (int x = clamp(cx[i]-w, WIDE_W); x < clamp(cx[i]+w+1, WIDE_W); x++)
+                lit[y][x] = band[map.world[y][x]];
+        }
     }
 }
 
@@ -152,7 +248,8 @@ void wide_flip(CPU *cpu)
         SDL_UnlockMutex(lock);
         return;
     }
-    int refresh = !map.ready || map.camera_x != x || map.camera_y != y || map.region != region;
+    if (!map.ready || map.region != region) memset(tiles, 0, sizeof tiles);
+    pages = 0;
     int budget = g_recomp_tick_budget, interrupt_depth = g_in_int;
     uint16_t enter_ip = recomp_enter_ip;
     uint64_t start = stats ? host_us() : 0;
@@ -160,12 +257,8 @@ void wide_flip(CPU *cpu)
     wide_returns_save();
     wide_drawing = 1;
     if (!setjmp(escape)) {
-        if (refresh) {
-            memset(map.visible, 0, sizeof map.visible);
-            for (int row = 0; row < 2; row++)
-                for (int col = 0; col < 2; col++)
-                    draw_page(cpu, col, row, x - 160, y - 80, page);
-        }
+        draw_world(cpu, x - 160, y - 80, page);
+        light_world(cpu, x - 160, y - 80);
         draw_ui(cpu, x, y, page);
     }
     wide_vga_end();
@@ -179,7 +272,7 @@ void wide_flip(CPU *cpu)
     map.camera_y = y;
     map.region = region;
     if (stats) fprintf(stderr, "[wide] region=%x camera=%d,%d pages=%d us=%llu %s\n",
-        region,x,y,refresh ? 4 : 0,(unsigned long long)(host_us()-start),failure ? failure : "ok");
+        region,x,y,pages,(unsigned long long)(host_us()-start),failure ? failure : "ok");
     SDL_UnlockMutex(lock);
 }
 
@@ -214,7 +307,7 @@ int wide_present(uint32_t *rgba)
     for (int y = 0; y < WIDE_H; y++) {
         uint32_t *dst = rgba+y*3*WIDE_OUTPUT_W;
         for (int x = 0; x < WIDE_W; x++) {
-            uint32_t colour = map.visible[y][x] ? pal[map.world[y][x]] : 0xFF000000;
+            uint32_t colour = map.visible[y][x] ? pal[night ? lit[y][x] : map.world[y][x]] : 0xFF000000;
             if (x >= 160 && x < 480 && y >= 80 && y < 280) {
                 int i = (y-80)*320 + x-160;
                 if (!map.ui[i] && !pointer[i] && !map.pointer[i]) colour = pal[live[i]];
