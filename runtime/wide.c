@@ -16,6 +16,8 @@ typedef struct {
 } WideMap;
 
 static WideMap map;
+/* The guest viewport moves within the host viewport at a world boundary. */
+static int world_left, world_top, inset_x = 160, inset_y = 80;
 static unsigned refresh_quadrant;
 static int pages;
 static uint8_t lit[WIDE_H][WIDE_W];
@@ -192,9 +194,15 @@ static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
 
 static void draw_world(CPU *cpu, int x, int y, int region, int page)
 {
-    int dx = x-map.camera_x, dy = y-map.camera_y;
+    int pad_x = narrow ? 64 : 0, pad_y = narrow ? 36 : 0;
+    int left = min_x + clamp(x-160+pad_x-min_x, end_x-min_x-WIDE_W+2*pad_x) - pad_x;
+    int top = min_y + clamp(y-80+pad_y-min_y, end_y-min_y-WIDE_H+2*pad_y) - pad_y;
+    int dx = left-world_left, dy = top-world_top;
+    world_left = left;
+    world_top = top;
+    inset_x = x-left;
+    inset_y = y-top;
     int full = (ravager && !rim_hz) || !map.ready || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
-    int left = x-160, top = y-80;
     if (!full && (dx || dy)) {
         int x0 = dx < 0 ? -dx : 0, n = WIDE_W - abs(dx);
         int start = dy < 0 ? WIDE_H-1 : 0, step = dy < 0 ? -1 : 1;
@@ -359,7 +367,7 @@ void wide_flip(CPU *cpu)
     wide_drawing = 1;
     if (!setjmp(escape)) {
         draw_world(cpu, x, y, region, page);
-        light_world(cpu, x - 160, y - 80);
+        light_world(cpu, world_left, world_top);
         draw_ui(cpu, x, y, page);
     }
     wide_vga_end();
@@ -417,18 +425,18 @@ static void block(uint32_t *rgba, int x, int y, int size, uint32_t colour)
 static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t *live,const uint8_t *pointer)
 {
     uint32_t colour = map.visible[y][x] ? pal[night ? lit[y][x] : map.world[y][x]] : 0xFF000000;
-    if (x >= 160 && x < 480 && y >= 80 && y < 280) {
-        int i = (y-80)*320 + x-160;
+    if (x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200) {
+        int i = (y-inset_y)*320 + x-inset_x;
         if (!map.ui[i] && !pointer[i] && !map.pointer[i]) colour = pal[live[i]];
     }
     return colour;
 }
 
 /* Position of a native-centre coordinate on the display, before UI placement. */
-static int display_x(int x) { return narrow ? 360+(15*x+3)/4 : 480+3*x; }
-static int display_y(int y) { return narrow ? 165+(15*y+3)/4 : 240+3*y; }
-static int native_x(int x) { return narrow ? (x-360)*4/15 : (x-480)/3; }
-static int native_y(int y) { return narrow ? (y-165)*4/15 : (y-240)/3; }
+static int display_x(int x) { return narrow ? (15*(x+inset_x-64)+3)/4 : 3*(x+inset_x); }
+static int display_y(int y) { return narrow ? (15*(y+inset_y-36)+3)/4 : 3*(y+inset_y); }
+static int native_x(int x) { return narrow ? x*4/15+64-inset_x : x/3-inset_x; }
+static int native_y(int y) { return narrow ? y*4/15+36-inset_y : y/3-inset_y; }
 
 static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
 {
@@ -494,7 +502,7 @@ static void check_composite(int source_differences, const uint32_t *native, cons
         if (x >= px && x < px+160 && y >= py && y < py+160) continue;
         int layer = (y-UI_TOP)/5*320 + (x-UI_LEFT)/5;
         int i = native_y(y)*320 + native_x(x);
-        if (map.ui[layer]) { i = layer; ui++; }
+        if (x >= UI_LEFT && x < UI_LEFT+1600 && y >= UI_TOP && y < UI_TOP+1000 && map.ui[layer]) { i = layer; ui++; }
         else if (map.ui[i]) continue; /* Stock has the bar over the underlying map pixel. */
         else world++;
         if (!pointer[i] && !map.pointer[i])
