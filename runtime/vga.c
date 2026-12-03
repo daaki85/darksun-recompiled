@@ -271,6 +271,35 @@ void wide_vga_begin(void) { work = live; planes = &work; }
 void wide_vga_end(void) { planes = &live; }
 void wide_vga_mark(int tag) { memset(work.tag, 0, sizeof work.tag); work.tag_on = tag; }
 
+/* Copy a complete 16x16 atlas tile in VGA write mode one, four pixels per
+ * plane byte. Let the guest handle clipped tiles and other VGA modes. */
+unsigned ravager_native_tiles;
+int ravager_tile(CPU *cpu)
+{
+    if (!wide_world_terrain || chain4() || (g_gc[5] & 3)) return 0;
+    uint16_t off = mem_read16(cpu,cpu->ss,cpu->sp+4);
+    uint16_t seg = mem_read16(cpu,cpu->ss,cpu->sp+6);
+    unsigned a[10];
+    for (int i=0; i<10; i++) a[i] = mem_read16(cpu,seg,off+2*i);
+    if (a[0]<0xA000 || a[0]>=0xB000 || (a[2]!=0xA000 && a[2]!=0xA400) ||
+        a[1]!=320 || a[3]!=320 || a[8]!=16 || a[9]!=16 || ((a[4]|a[6]) & 3)) return 0;
+    unsigned src=(a[0]-0xA000)*16 + a[5]*80 + a[4]/4;
+    unsigned dst=(a[2]-0xA000)*16 + a[7]*80 + a[6]/4;
+    if (src+1204>65536 || dst+1204>65536 || (src<dst+1204 && dst<src+1204)) return 0;
+    for (unsigned p=0; p<4; p++) {
+        for (unsigned r=0; r<16; r++) {
+            memcpy(g_plane[p]+dst+80*r, g_plane[p]+src+80*r, 4);
+            memcpy(g_tag[p]+dst+80*r, g_tag[p]+src+80*r, 4);
+        }
+        g_latch[p] = g_plane[p][src+1203];
+        g_latch_tag[p] = g_tag[p][src+1203];
+    }
+    g_seq_i=2; g_seq[2]=15; g_gc_i=5;
+    cpu->flags &= ~FLAG_DF;
+    ravager_native_tiles++;
+    return 1;
+}
+
 void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels)
 {
     int left = x < 0 ? -x : 0, top = y < 0 ? -y : 0;

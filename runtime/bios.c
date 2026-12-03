@@ -298,6 +298,7 @@ int mpu_port_out(uint16_t port, uint8_t v);
 
 uint8_t port_in8(CPU *cpu, uint16_t port)
 {
+    if (port == PORT_RAVAGER_TILE) return ravager_tile(cpu) ? 0x71 : 0;
     if (port == PORT_RAVAGER_PLNR) return ravager_blit(cpu) ? 0x71 : 0;
     if (wide_drawing && port == PORT_HOST_PANEL) return 1;
     if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF) {

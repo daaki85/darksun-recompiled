@@ -26,7 +26,7 @@ static int min_x, min_y, end_x = 2048, end_y = 1568;
 static recomp_fn terrain, objects, icons, status, draw_pointer;
 static uint8_t memory[MEM_SIZE];
 static CPU guest;
-int wide_drawing, wide_world_objects;
+int wide_drawing, wide_world_objects, wide_world_terrain;
 static int native_sprites, rim_hz;
 static uint64_t last_rim_page;
 static jmp_buf escape;
@@ -128,7 +128,9 @@ static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint
     push16(&guest, y);
     push16(&guest, x);
     push16(&guest, 1);
+    wide_world_terrain = native;
     call_view(terrain, 3);
+    wide_world_terrain = 0;
     push16(&guest, 3);
     push16(&guest, 1);
     push16(&guest, y);
@@ -151,7 +153,7 @@ static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
         render_world_page(cpu, x, y, page, 0, reference);
         int different = 0;
         for (unsigned i = 0; i < sizeof pixels; ++i) different += pixels[i] != reference[i];
-        fprintf(stderr, "[rav-rim] camera=%d,%d different=%d native_draws=%u\n", x, y, different, ravager_native_draws);
+        fprintf(stderr, "[rav-rim] camera=%d,%d different=%d native_draws=%u tiles=%u\n", x, y, different, ravager_native_draws, ravager_native_tiles);
     }
     pages++;
     int first = clamp(x - wx, 320), end = clamp(x + 320 - wx, 320);
@@ -268,6 +270,9 @@ static void draw_ui(CPU *cpu, int x, int y, int page)
     wide_vga_page(shown, map.cursor);
 }
 
+static void check_composite(const uint32_t *native, const uint32_t *palette,
+                            const uint8_t *source, const uint8_t *pointer);
+
 void wide_flip(CPU *cpu)
 {
     if ((!lock && !stats) || cpu->cs != gfx || wide_drawing) return;
@@ -317,7 +322,7 @@ void wide_flip(CPU *cpu)
     }
     wide_vga_end();
     wide_returns_restore();
-    wide_world_objects = wide_drawing = 0;
+    wide_world_objects = wide_world_terrain = wide_drawing = 0;
     recomp_enter_ip = enter_ip;
     g_in_int = interrupt_depth;
     g_recomp_tick_budget = budget;
@@ -339,6 +344,7 @@ void wide_flip(CPU *cpu)
         int differences = 0;
         for (int i = 0; i < 64000; i++) differences += native[i] != palette[source[i]];
         fprintf(stderr, "[rav-centre] size=%dx%d different=%d\n", width,height,differences);
+        if (width == 320 && height == 200) check_composite(native,palette,source,mask);
     }
     SDL_UnlockMutex(lock);
 }
@@ -362,15 +368,8 @@ static void block(uint32_t *rgba, int x, int y, int size, uint32_t colour)
         for (int c = 0; c < size; c++) rgba[(y+r)*WIDE_OUTPUT_W+x+c] = colour;
 }
 
-int wide_present(uint32_t *rgba)
+static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
 {
-    if (!wide_active()) return 0;
-    SDL_LockMutex(lock);
-    if (!map.ready) { SDL_UnlockMutex(lock); return 0; }
-    uint32_t pal[256];
-    static uint8_t live[64000], pointer[64000];
-    wide_vga_palette(pal);
-    wide_vga_live(live, pointer);
     for (int y = 0; y < WIDE_H; y++) {
         uint32_t *dst = rgba+y*3*WIDE_OUTPUT_W;
         for (int x = 0; x < WIDE_W; x++) {
@@ -410,6 +409,42 @@ int wide_present(uint32_t *rgba)
         if (map.pointer[i] || pointer[i])
             block(rgba, dx, dy, 5, pal[map.pointer[i] ? map.cursor[i] : live[i]]);
     }
+}
+
+static void check_composite(const uint32_t *native, const uint32_t *palette,
+                            const uint8_t *source, const uint8_t *pointer)
+{
+    static uint32_t *output;
+    if (!output) output = malloc(WIDE_OUTPUT_W * WIDE_OUTPUT_H * sizeof *output);
+    if (!output) return;
+    compose(output,palette,source,pointer);
+    int px = map.mouse_seen ? map.mouse_x - 5*map.hotspot_x : 480 + 3*map.pointer_x;
+    int py = map.mouse_seen ? map.mouse_y - 5*map.hotspot_y : 240 + 3*map.pointer_y;
+    unsigned world = 0, ui = 0, different = 0;
+    for (int y = 240; y < 840; y++) for (int x = 480; x < 1440; x++) {
+        /* The pointer has an independent size and hotspot on the wide canvas. */
+        if (x >= px && x < px+160 && y >= py && y < py+160) continue;
+        int layer = (y-UI_TOP)/5*320 + (x-UI_LEFT)/5;
+        int i = (y-240)/3*320 + (x-480)/3;
+        if (map.ui[layer]) { i = layer; ui++; }
+        else if (map.ui[i]) continue; /* Stock has the bar over the underlying map pixel. */
+        else world++;
+        if (!pointer[i] && !map.pointer[i])
+            different += output[y*WIDE_OUTPUT_W+x] != native[i];
+    }
+    fprintf(stderr,"[rav-composite] world=%u ui=%u different=%u\n",world,ui,different);
+}
+
+int wide_present(uint32_t *rgba)
+{
+    if (!wide_active()) return 0;
+    SDL_LockMutex(lock);
+    if (!map.ready) { SDL_UnlockMutex(lock); return 0; }
+    uint32_t pal[256];
+    static uint8_t live[64000], pointer[64000];
+    wide_vga_palette(pal);
+    wide_vga_live(live, pointer);
+    compose(rgba,pal,live,pointer);
     SDL_UnlockMutex(lock);
     return 1;
 }

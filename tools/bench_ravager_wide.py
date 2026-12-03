@@ -70,6 +70,9 @@ def run(args, case):
             results = re.findall(r"\[rav-centre\] size=(\S+) different=(\d+)", output)
             if not results or any(row != ("320x200", "0") for row in results):
                 raise RuntimeError(f"Centre comparison failed ({len(results)} checks)")
+            composites = re.findall(r"\[rav-composite\] world=(\d+) ui=(\d+) different=(\d+)", output)
+            if len(composites) != len(results) or any(not int(w) or int(d) for w, _, d in composites):
+                raise RuntimeError("Presented centre differs from stock")
             rim = re.findall(r"\[rav-rim\].*different=(\d+) native_draws=(\d+)", output)
             if not rim or any(int(diff) for diff, _ in rim) or not int(rim[-1][1]):
                 raise RuntimeError(f"Native rim comparison failed ({len(rim)} pages)")

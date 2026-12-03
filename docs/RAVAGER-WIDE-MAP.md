@@ -88,3 +88,35 @@ can repeat a guest picture. The corresponding new-picture intervals were
 changes. The fixed-time click route includes the game's waits for input.
 The benchmark releases its synthetic click without sleeping the display
 thread during measurement.
+
+## Native tile copies, centre parity and lighting
+
+The 17A8Ah tile copy sets VGA write mode one and moves the four planes
+together. A speculative pass can copy the four plane rows directly for a
+complete, aligned 16×16 tile and preserve the final latches. Clipped tiles
+take the guest path. The tile atlas is already decoded in VGA memory.
+Across 280 same-state paired calls in Tyr, alternating which renderer ran
+first, the median terrain pass fell from 1.476 to 0.702 ms per page. The
+median pass handled 228 tiles natively. The combined native tile and
+sprite paths matched 712 fresh guest pages in an independent test.
+
+The centre test checks the entire 64,000-pixel source against stock VGA.
+It also composes the 1080p canvas while the game is stopped and compares
+the visible world at 3× and overlapping UI at 5× with their stock pixels.
+It excludes the relocated cursor and the world obscured in the stock
+source. The final-canvas comparison passed on 178 flips in that tile run.
+
+With #556’s actual DSCLOG2 helper and the Loader's midnight tables, a Tyr
+checkpoint changed 164,485 rim indices. A fixture placed one lantern
+carrier two pixels beyond the centre's right edge in the private lighting
+snapshot. The light remap changed 1,247 rim indices beyond the ambient
+tint on that frame. The fixture uses the stock drawn background.
+
+The sprite implementation also passed a two-process replay in Tyr and in
+the opening ambush. Both following native frames matched across 256,000
+RGBA bytes each, along with CPU state, 1.0625 MiB of conventional memory,
+16 MiB of XMS, VGA state and guest resource positions. With the Tyr Ogg
+track playing, the host audio decoder's file position could differ by
+4,096 bytes between forked runs. With the soundtrack omitted from the
+private Tyr fixture the complete 18,417,041-byte state records also
+matched on both flips. The combat replay included its soundtrack.
