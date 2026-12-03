@@ -38,15 +38,16 @@ def run(args, case):
                 if f.is_file():
                     shutil.copy2(f, game / f.name)
         actions = FIGHT if case == "fight" else LOAD
+        walk_seconds = 600 if args.min_walking_updates else 61
         if case != "fight":
             # Walking at the keyboard moves the lead actor. The alternating
             # mouse clicks also exercise scrolling independently of its position.
-            sequence = [(42+i/2, f"key={('Right','Left')[(i//24)%2]}/160") for i in range(122)]
-            sequence += [(43+5*i, f"click=130,{(20,170)[i%2]}") for i in range(12)]
+            sequence = [(42+i/2, f"key={('Right','Left')[(i//24)%2]}/160") for i in range(2 * walk_seconds)]
+            sequence += [(43+5*i, f"click=130,{(20,170)[i%2]}") for i in range(walk_seconds // 5)]
             actions += "".join(f" {t:g}:{action}" for t,action in sorted(sequence))
         else:
             actions += "".join(f" {t}:key=TAB {t+1}:key=RET" for t in range(116,148,2))
-        seconds = 150 if case == "fight" else 105
+        seconds = 150 if case == "fight" else 44 + walk_seconds
         log = root / "output"
         env = dict(os.environ, DS_WIDE="0" if args.stock else "1", DS_WIDE_STATS="1", SDL_AUDIODRIVER="dummy", DS_QUIET="1")
         if case == "fight" and args.display:
@@ -193,17 +194,12 @@ if __name__ == "__main__":
     parser.add_argument("--display", action="store_true", help="present a 1080p SDL software window")
     parser.add_argument("--stock", action="store_true", help="time DS_WIDE=0 through the same route")
     parser.add_argument("--min-walking-updates", type=int, default=0,
-                        help="pool distinct movements across repeated identical town routes")
+                        help="require this many distinct movements during one ten-minute town walk")
     options = parser.parse_args()
     if options.min_walking_updates and not (options.display and options.case == "town"):
         parser.error("--min-walking-updates needs --display --case town")
     for route in ([options.case] if options.case else (["town","fight"] if options.stock else ["town","fight","centre"])):
         samples = run(options, route)
         if options.min_walking_updates:
-            for repeat in range(19):
-                if len(samples) >= options.min_walking_updates:
-                    break
-                samples.extend(run(options, route))
             if len(samples) < options.min_walking_updates:
-                raise RuntimeError(f"Only {len(samples)} distinct walking updates after 20 runs")
-            report("pooled walking updates through first present", samples)
+                raise RuntimeError(f"Only {len(samples)} distinct walking updates on the ten-minute route")

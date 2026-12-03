@@ -189,11 +189,11 @@ void host_mouse_set(int x, int y) { g_mx = x; g_my = y; }
 
 /* ---- scripted input ---------------------------------------------------------------- */
 typedef struct { double t; char what[64]; int a, b, c, d; } Act;
-static Act g_acts[256]; static int g_nacts, g_next_act;
+static Act g_acts[2048]; static int g_nacts, g_next_act;
 
 static void parse_input(const char *s)
 {
-    while (s && *s && g_nacts < 256) {
+    while (s && *s && (size_t)g_nacts < sizeof g_acts / sizeof *g_acts) {
         while (*s == ' ') s++;
         Act *a = &g_acts[g_nacts];
         char what[64];
