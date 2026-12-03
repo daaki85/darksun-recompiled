@@ -8,22 +8,30 @@
  * page shown is the CRTC's start address. All of that is modelled; text modes
  * are not drawn.
  */
-#include "runtime.h"
+#include "wide.h"
 #include <stdlib.h>
 #include <string.h>
 
-static uint8_t g_plane[4][65536];
-static uint8_t g_latch[4];
-/* Which bytes of the planes the game's pointer routine drew last (panel.c keeps them over the
- * program's panel): set by a write while the routine runs (vga_tag), cleared by any other, and
- * carried by a copy through the latches (the pointer copied from one screen to the other). */
-static uint8_t g_tag[4][65536];
-static uint8_t g_latch_tag[4];
-static int g_tag_on;
-static unsigned g_row_at[240];                  /* (each row's address in the last render: vga_pointer_at) */
+/* The redraw pass can access only the sequencer and graphics banks and the aperture.
+ * Select their private copy on the game thread. The display thread keeps reading live VGA. */
+typedef struct {
+    uint8_t plane[4][65536], tag[4][65536], latch[4], latch_tag[4];
+    uint8_t seq[8], seq_i, gc[16], gc_i;
+    int tag_on;
+} Planes;
+static Planes live, work;
+static _Thread_local Planes *planes = &live;
+#define g_plane (planes->plane)
+#define g_tag (planes->tag)
+#define g_latch (planes->latch)
+#define g_latch_tag (planes->latch_tag)
+#define g_seq (planes->seq)
+#define g_seq_i (planes->seq_i)
+#define g_gc (planes->gc)
+#define g_gc_i (planes->gc_i)
+#define g_tag_on (planes->tag_on)
+static unsigned g_row_at[240];
 void vga_tag(int on) { g_tag_on = on; }
-static uint8_t g_seq[8], g_seq_i;
-static uint8_t g_gc[16], g_gc_i;
 static uint8_t g_crtc[32], g_crtc_i;
 static uint8_t g_attr[32], g_attr_i, g_attr_flip;
 static uint8_t g_dac[256][3];
@@ -78,7 +86,7 @@ static void planar_write(uint16_t a, uint8_t val)
     uint8_t mask = g_seq[2] & 0x0F;
     int wm = g_gc[5] & 3;
     if (wm == 1) {                                     /* latch copy */
-        for (int p = 0; p < 4; p++) if (mask & (1 << p)) { g_plane[p][a] = g_latch[p]; g_tag[p][a] = g_tag_on ? 1 : g_latch_tag[p]; }
+        for (int p = 0; p < 4; p++) if (mask & (1 << p)) { g_plane[p][a] = g_latch[p]; g_tag[p][a] = g_tag_on ? g_tag_on : g_latch_tag[p]; }
         return;
     }
     uint8_t bitmask = g_gc[8];
@@ -247,6 +255,43 @@ static void render_text(uint32_t *rgba)
         }
 }
 
+void wide_vga_begin(void) { work = live; planes = &work; }
+void wide_vga_end(void) { planes = &live; }
+void wide_vga_mark(int tag) { memset(work.tag, 0, sizeof work.tag); work.tag_on = tag; }
+
+void wide_vga_page(int seg, uint8_t *pixels)
+{
+    unsigned base = (seg - 0xA000) * 16u;
+    for (int i = 0; i < 64000; i++) pixels[i] = work.plane[i & 3][base + (i >> 2)];
+}
+
+void wide_vga_mask(int seg, uint8_t *mask)
+{
+    unsigned base = (seg - 0xA000) * 16u;
+    for (int i = 0; i < 64000; i++) mask[i] = work.tag[i & 3][base + (i >> 2)];
+}
+
+void wide_vga_live(uint8_t *pixels, uint8_t *pointer)
+{
+    unsigned base = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
+    for (int i = 0; i < 64000; i++) {
+        pixels[i] = live.plane[i & 3][(base + (i >> 2)) & 65535];
+        pointer[i] = live.tag[i & 3][(base + (i >> 2)) & 65535];
+    }
+}
+
+void wide_vga_palette(uint32_t *pal)
+{
+    for (int i = 0; i < 256; i++) {
+        /* 6-bit DAC to 8 bits as DOSBox does (v << 2 | v >> 4): a rounding of v * 255 / 63 puts
+           many colours one shade below DOSBox's, so pictures could not be compared exactly. */
+#define DAC8(v) ((((uint32_t)(v) & 63u) << 2) | (((uint32_t)(v) & 63u) >> 4))
+        uint32_t r = DAC8(g_dac[i][0]), g = DAC8(g_dac[i][1]), b = DAC8(g_dac[i][2]);
+#undef DAC8
+        pal[i] = 0xFF000000u | (r << 16) | (g << 8) | b;
+    }
+}
+
 void vga_render(uint32_t *rgba, int *w, int *h)
 {
     int W = 320, H = 200;
@@ -260,14 +305,7 @@ void vga_render(uint32_t *rgba, int *w, int *h)
     unsigned lc = g_crtc[0x18] | ((g_crtc[0x07] & 0x10) << 4) | ((g_crtc[0x09] & 0x40) << 3);
     int lc_line = (int)(lc + 1) / (dbl > 0 ? dbl : 1);
     uint32_t pal[256];
-    for (int i = 0; i < 256; i++) {
-        /* 6-bit DAC to 8 bits as DOSBox does (v << 2 | v >> 4): a rounding of v * 255 / 63 puts
-           many colours one shade below DOSBox's, so pictures could not be compared exactly. */
-#define DAC8(v) ((((uint32_t)(v) & 63u) << 2) | (((uint32_t)(v) & 63u) >> 4))
-        uint32_t r = DAC8(g_dac[i][0]), g = DAC8(g_dac[i][1]), b = DAC8(g_dac[i][2]);
-#undef DAC8
-        pal[i] = 0xFF000000u | (r << 16) | (g << 8) | b;
-    }
+    wide_vga_palette(pal);
     for (int y = 0; y < H; y++) {
         unsigned row = (y >= lc_line) ? (unsigned)(y - lc_line) * pitch : start + (unsigned)y * pitch;
         g_row_at[y] = row;
@@ -297,9 +335,10 @@ int vga_pointer_at(int x, int y)
 
 void vga_save_bmp(const char *path)
 {
-    static uint32_t px[640 * 400];
+    static uint32_t px[WIDE_OUTPUT_W * WIDE_OUTPUT_H];
     int w, h;
-    vga_render(px, &w, &h);
+    if (wide_present(px)) { w = WIDE_OUTPUT_W; h = WIDE_OUTPUT_H; }
+    else vga_render(px, &w, &h);
     FILE *f = fopen(path, "wb");
     if (!f) return;
     uint32_t sz = 54 + (uint32_t)(w * h * 3);

@@ -9,7 +9,7 @@
  * the native handler again. That is how a PC does it, and it keeps chaining
  * correct without knowing what the game hooks.
  */
-#include "runtime.h"
+#include "wide.h"
 #include "xms.h"
 #include "ivt.h"
 #include <stdarg.h>
@@ -37,6 +37,15 @@ static volatile unsigned g_irq_pending;
 void irq_poll(CPU *cpu);
 void run_guest_interrupt(CPU *cpu, int vec)
 {
+    if (wide_drawing && ivt_is_default(cpu, vec)) {
+        if (vec == 0x21 && (cpu->ah == 0x3F || cpu->ah == 0x42)) {
+            wide_dos_read(cpu);
+            return;
+        }
+        if (vec == 0x21 && cpu->ah == 0x4A) { dos_service(cpu); return; }
+        if (getenv("DS_WIDE_STATS")) fprintf(stderr,"[wide-service] int %02x ax=%04x cs:ip=%04x:%04x\n",vec,cpu->ax,cpu->cs,cpu->ip);
+        wide_abort("BIOS interrupt");
+    }
     if (ivt_is_default(cpu, vec)) { bios_service(cpu, vec); return; }
     uint32_t v = ivt_get(cpu, vec);
     /* The frame carries CS:IP as the code keeps them: the mod's helper reads
@@ -171,6 +180,7 @@ void kbd_irq(CPU *cpu);
  * irets straight back into the game's function without coming through the INT's return here. */
 void irq_if_on(CPU *cpu)
 {
+    if (wide_drawing) return;
     if ((cpu->flags & FLAG_IF) && g_irq_pending && !g_in_irq) irq_poll(cpu);
 }
 
@@ -238,6 +248,7 @@ static void peek_tick(CPU *cpu)
 
 void recomp_tick(CPU *cpu)
 {
+    if (wide_drawing) wide_abort("runaway redraw");
     g_recomp_tick_budget = 2000;
     peek_tick(cpu);
     { static int dbg = -1; static unsigned n; static uint64_t last; if (dbg < 0) dbg = getenv("DS_TRACE_MOUSE") != NULL;
@@ -276,6 +287,7 @@ int mpu_port_out(uint16_t port, uint8_t v);
 
 uint8_t port_in8(CPU *cpu, uint16_t port)
 {
+    if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF) wide_abort("input port");
     (void)cpu;
     if (port >= 0x3B0 && port <= 0x3DF) return vga_port_in(port);
     { uint8_t v; if (panel_port_in(port, &v)) return v; if (opl_port_in(port, &v)) return v; if (sb_port_in(port, &v)) return v; if (mpu_port_in(port, &v)) return v; }
@@ -295,6 +307,8 @@ uint8_t port_in8(CPU *cpu, uint16_t port)
 
 void port_out8(CPU *cpu, uint16_t port, uint8_t val)
 {
+    if (wide_drawing && port == PORT_POINTER_TAG) return;
+    if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF) wide_abort("output port");
     (void)cpu;
     if (port >= 0x3B0 && port <= 0x3DF) { vga_port_out(port, val); return; }
     if (panel_port_out(port, val)) return;
@@ -320,6 +334,7 @@ void port_out16(CPU *cpu, uint16_t port, uint16_t val)
 {
     port_out8(cpu, port, (uint8_t)val);
     port_out8(cpu, (uint16_t)(port + 1), (uint8_t)(val >> 8));
+    if (port == 0x3D4 && (uint8_t)val == 0x0C) wide_flip(cpu);
 }
 
 /* ---- BIOS data area --------------------------------------------------------------- */
@@ -683,7 +698,7 @@ void mouse_poll(CPU *cpu)
 static struct { uint32_t kb, at; int locks; int used; } g_xms[XMS_HANDLES];   /* at: KB into the pool */
 static unsigned g_xms_used_kb;
 
-static uint8_t *xms_mem(CPU *cpu, int h) { return cpu->mem + MEM_SIZE + (size_t)g_xms[h].at * 1024u; }
+static uint8_t *xms_mem(CPU *cpu, int h) { return (wide_drawing ? g_cpu : cpu)->mem + MEM_SIZE + (size_t)g_xms[h].at * 1024u; }
 
 static uint8_t *xms_ptr(CPU *cpu, uint16_t h, uint32_t off, uint32_t len)
 {

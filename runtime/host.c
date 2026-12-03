@@ -11,7 +11,7 @@
  * run can be tested without anyone at the keyboard. --shots DIR saves the
  * screen once a second.
  */
-#include "runtime.h"
+#include "wide.h"
 #include <SDL.h>
 #include <stdarg.h>
 #include <stdlib.h>
@@ -290,8 +290,9 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         return 1;
     }
     g_lock = SDL_CreateMutex();
+    wide_init();
     parse_input(input);
-    SDL_Window *win = NULL; SDL_Renderer *ren = NULL; SDL_Texture *tex = NULL;
+    SDL_Window *win = NULL; SDL_Renderer *ren = NULL; SDL_Texture *tex = NULL, *wide_tex = NULL;
     static int full;                                /* full screen now (F11, or dsun.ini's fullscreen=1) */
     if (!headless) {
         /* dsun.ini's display lines (runtime/main.c reads them): window=WxH, fullscreen=0|1,
@@ -330,6 +331,8 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     if (!g_game_thread) { fprintf(stderr, "[host] the game's thread could not be started: %s\n", SDL_GetError()); return 1; }
     static uint32_t px[640 * 400];       /* mode 13h's 320x200 (or 240), or text mode's 640x400 */
     static int pw = 320, ph = 200;       /* the picture as last drawn, shown in a 4:3 logical area pw x pw*3/4 */
+    static uint32_t wide_pixels[WIDE_OUTPUT_W * WIDE_OUTPUT_H];
+    int showing_wide = 0;
     double next_shot = 1.0;
     int shot = 0;
     while (g_exit_code < 0) {
@@ -361,6 +364,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                  * is left to apply: a 320x200 picture fills a 320x240 area. */
                 int wx = e.motion.x, wy = e.motion.y;
                 int x = wx, y = wy * ph / (pw * 3 / 4);
+                if (showing_wide && !wide_mouse(wx, wy, &x, &y)) continue;
                 g_mx = x < 0 ? 0 : x >= pw ? pw - 1 : x;
                 g_my = y < 0 ? 0 : y >= ph ? ph - 1 : y;
                 static int dbg = -1; if (dbg < 0) dbg = getenv("DS_TRACE_MOUSE") != NULL;
@@ -369,13 +373,32 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             }
             /* the driver's bits: 1 left, 2 right, 4 middle (the mod scrolls the map with the middle one held) */
             int bit = e.button.button == SDL_BUTTON_LEFT ? 1 : e.button.button == SDL_BUTTON_RIGHT ? 2 : e.button.button == SDL_BUTTON_MIDDLE ? 4 : 0;
-            if (e.type == SDL_MOUSEBUTTONDOWN) mouse_button(g_mb | bit);
+            if (e.type == SDL_MOUSEBUTTONDOWN) {
+                int x, y;
+                if (showing_wide) {
+                    if (!wide_mouse(e.button.x, e.button.y, &x, &y)) continue;
+                    g_mx = x; g_my = y;
+                }
+                mouse_button(g_mb | bit);
+            }
             if (e.type == SDL_MOUSEBUTTONUP) mouse_button(g_mb & ~bit);
         }
         run_actions(now);
         { extern void audio_pump(void); audio_pump(); }
         if (!headless) {
             int w, h;
+            showing_wide = wide_present(wide_pixels);
+            if (showing_wide && !wide_tex)
+                wide_tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
+                                             WIDE_OUTPUT_W, WIDE_OUTPUT_H);
+            if (showing_wide && wide_tex) {
+                SDL_UpdateTexture(wide_tex, NULL, wide_pixels, WIDE_OUTPUT_W * 4);
+                SDL_RenderSetLogicalSize(ren, WIDE_OUTPUT_W, WIDE_OUTPUT_H);
+                SDL_RenderClear(ren);
+                SDL_RenderCopy(ren, wide_tex, NULL, NULL);
+                SDL_RenderPresent(ren);
+            } else {
+            showing_wide = 0;
             vga_render(px, &w, &h);
             pw = w; ph = h;
             SDL_Rect src = {0, 0, w, h};
@@ -384,6 +407,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             SDL_RenderClear(ren);
             SDL_RenderCopy(ren, tex, &src, NULL);
             SDL_RenderPresent(ren);
+            }
         } else SDL_Delay(16);
         if (shots && now >= next_shot) {
             char p[1024];

@@ -20,7 +20,7 @@
  *
  * DS_HOST_PANEL=0 leaves the panel to the helper, as before.
  */
-#include "runtime.h"
+#include "wide.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -77,21 +77,33 @@ static int panel_live(const unsigned *t)
 /* The panel's picture (the Loader's, combatlog.py: PANEL_W pixels a row, each row its four planes'
  * bytes in turn) over the picture shown, from its top for its rows (kept within the screen as
  * PANEL_BLIT keeps them), the game's pointer left over it. */
-void panel_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal)
+int panel_picture(const uint8_t **picture, int *px, int *py, int *width, int *height)
 {
     const unsigned *t = hp();
-    if (!panel_host() || !g_cpu || !panel_live(t)) return;
+    if (!panel_host() || !g_cpu || !panel_live(t)) return 0;
     unsigned seg = rd16(t[HP_SEG]), off = rd16(t[HP_OFF]);
     int top = (int)rd16(t[HP_TOP]), rows = (int)rd16(t[HP_ROWS]);
-    int x0 = (int)t[HP_X0], pw = (int)t[HP_W], w4 = pw / 4;
-    if (!seg || top < 0 || top >= h) return;
+    int x0 = (int)t[HP_X0], pw = (int)t[HP_W];
+    if (!seg || top < 0 || top >= 200) return 0;
     if (rows > (int)t[HP_H_MOST]) rows = (int)t[HP_H_MOST];
+    if (rows > 200 - top) rows = 200 - top;
+    unsigned at = seg * 16u + off;                 /* (the HMA's, FFFF:xxxx, often: the memory goes past 1 MB) */
+    if (at + (unsigned)(rows * pw) > MEM_SIZE) return 0;
+    *picture = g_cpu->mem + at;
+    *px = x0; *py = top; *width = pw; *height = rows;
+    return 1;
+}
+
+void panel_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal)
+{
+    const uint8_t *pic;
+    int x0, top, pw, rows;
+    if (!panel_picture(&pic, &x0, &top, &pw, &rows)) return;
     if (rows > h - top) rows = h - top;
+    int w4 = pw / 4;
+    const unsigned *t = hp();
     unsigned ds = rd16(t[HP_POINTER_DS]);
     int pointer = ds && rd16(ds * 16u + t[HP_POINTER_HIDE]) == 0 && rd16(ds * 16u + t[HP_POINTER_KIND]) != 0xFFFF;
-    unsigned at = seg * 16u + off;                 /* (the HMA's, FFFF:xxxx, often: the memory goes past 1 MB) */
-    if (at + (unsigned)(rows * pw) > MEM_SIZE) return;
-    const uint8_t *pic = g_cpu->mem + at;
     for (int r = 0; r < rows; r++) {
         int y = top + r;
         for (int x = x0; x < x0 + pw && x < w; x++) {

@@ -10,7 +10,7 @@
  * Addresses no function covers are remembered and written to misses.txt on
  * exit; find_funcs.py turns them into entry points on the next build.
  */
-#include "runtime.h"
+#include "wide.h"
 #include <stdlib.h>
 #include <string.h>
 #ifdef __linux__
@@ -29,7 +29,7 @@ void dispatch_backtrace(void);
 void recomp_trace_last(int n);
 
 static int inside_function(unsigned lin);
-static recomp_fn lookup(unsigned lin);
+recomp_fn dispatch_lookup(unsigned lin);
 /* the game's own code: below the video memory, or an overlay above it (the helper sits in B000) */
 /* The helper's code that stays: its segment and its tail (code too, run with CS the tail's
  * segment), from tsr_code to tsr_end (past C0000h, where Shattered Lands' overlays start). */
@@ -125,7 +125,7 @@ static int g_ninside;
 void recomp_inside_miss(unsigned seg, unsigned off)
 {
     unsigned lin = ((seg & 0xFFFF) << 4) + (off & 0xFFFF);
-    if ((off & 0xFFFF) == 0xFFFF || recomp_real_return_is(seg, off) || lookup(lin) || !inside_function(lin)) return;
+    if ((off & 0xFFFF) == 0xFFFF || recomp_real_return_is(seg, off) || dispatch_lookup(lin) || !inside_function(lin)) return;
     for (int i = 0; i < g_ninside; i++) if (g_inside[i] == lin) return;
     if (g_ninside >= NINSIDE) return;
     int k = g_ninside++, n = 0;
@@ -189,7 +189,7 @@ void dispatch_dump_misses(const char *path)
     fprintf(stderr, "[dispatch] %d new address(es) for the next build -> %s\n", g_nmiss, path);
 }
 
-static recomp_fn lookup(unsigned lin)
+recomp_fn dispatch_lookup(unsigned lin)
 {
     const DispEntry *d = g_game->dispatch;
     int lo = 0, hi = g_game->ndispatch - 1;
@@ -208,6 +208,19 @@ static recomp_fn lookup(unsigned lin)
 #define NREAL 1024
 static unsigned g_real[NREAL];
 static int g_nreal;
+static unsigned saved_real[NREAL];
+static int saved_count;
+
+void wide_returns_save(void)
+{
+    saved_count = g_nreal;
+    memcpy(saved_real, g_real, saved_count * sizeof *g_real);
+}
+void wide_returns_restore(void)
+{
+    g_nreal = saved_count;
+    memcpy(g_real, saved_real, saved_count * sizeof *g_real);
+}
 int recomp_real_return_push(unsigned lin) { if (g_nreal >= NREAL) return 0; g_real[g_nreal++] = lin; return 1; }
 void recomp_real_return_pop(void) { if (g_nreal) g_nreal--; }
 /* back past the innermost entry for this call site: entries a callee left (it returned early,
@@ -228,6 +241,22 @@ int recomp_real_return_is(unsigned seg, unsigned off)
 int recomp_dispatch(CPU *cpu, unsigned seg, unsigned off)
 {
     unsigned lin = ((seg & 0xFFFF) << 4) + (off & 0xFFFF);
+    if (wide_drawing) {
+        if (lin == BIOS_LIN(XMS_ENTRY_OFF) && cpu->ah == 0x0B &&
+            !mem_read16(cpu, cpu->ds, (uint16_t)(cpu->si + 10))) {
+            xms_service(cpu);
+            cpu->sp += 4;
+            return 1;
+        }
+        if (off == 0xFFFF || recomp_real_return_is(seg, off)) return 1;
+        recomp_fn fn = dispatch_lookup(lin);
+        if (!fn) {
+            if (getenv("DS_WIDE_STATS")) fprintf(stderr, "[wide-service] call %04x:%04x ax=%04x\n", seg,off,cpu->ax);
+            wide_abort("indirect call");
+        }
+        fn(cpu);
+        return 1;
+    }
     if (lin >= BIOS_LIN(BIOS_VEC_OFF) && lin < BIOS_LIN(BIOS_VEC_OFF) + 0x100) {
         /* A guest handler chaining to the BIOS's (`pushf / call far [old]`
          * or `jmp far [old]`): do the work, then the default handler's iret. */
@@ -279,7 +308,7 @@ int recomp_dispatch(CPU *cpu, unsigned seg, unsigned off)
      * that pops its own return address and later jumps to it (Borland's
      * _setargv does: `pop [x] ... jmp [x]`) is returning to its C caller. */
     if ((off & 0xFFFF) == 0xFFFF) return 1;
-    recomp_fn fn = lookup(lin);
+    recomp_fn fn = dispatch_lookup(lin);
     if (!fn) {
         extern int ail_driver_call(CPU *, unsigned, unsigned);
         extern int gus_call(CPU *, unsigned, unsigned);
@@ -332,7 +361,7 @@ void recomp_return(CPU *cpu, unsigned seg, unsigned off)
     /* ... inside a handler, or from the helper's own code later (its floor
      * probe comes back through a far jump after the game's routine returned
      * to it). */
-    if (!lookup(lin) && g_game->tsr_cs && (g_in_int || helper_code((unsigned)cpu->cs << 4)) && game_code(lin) && inside_function(lin)) {
+    if (!dispatch_lookup(lin) && g_game->tsr_cs && (g_in_int || helper_code((unsigned)cpu->cs << 4)) && game_code(lin) && inside_function(lin)) {
         static int shown;
         if (shown++ < 200 && getenv("DS_TRACE_INT")) { trace("[dispatch] a handler sends the game on to %04X:%04X (ss:sp %04X:%04X)\n", seg, off, cpu->ss, cpu->sp); dispatch_backtrace(); }
         cpu->cs = (uint16_t)seg; cpu->ip = (uint16_t)off;
@@ -390,6 +419,7 @@ static uint16_t g_ring_sp[RING];                 /* SP as each was entered: wher
 
 void recomp_enter(const char *fn)
 {
+    if (wide_drawing) return;
     g_ring_sp[g_ring_i & (RING - 1)] = g_cpu->sp;
     g_ring[g_ring_i++ & (RING - 1)] = fn;
     g_entered++;

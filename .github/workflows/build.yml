@@ -79,6 +79,9 @@ jobs:
           sh tools/bench_title.sh build/cmake/dsun game/ds1 "linux, game linked in (developer build)"
           sh tools/bench_title.sh build/cmake-modules/dsun game/ds1 "linux, module built with GCC"
           DS_BUILD_ARGS="--cc tcc" sh tools/bench_title.sh build/cmake-modules/dsun game/ds1 "linux, module built with TinyCC"
+      - name: Measure the Shattered Lands walk
+        if: steps.games.outputs.have
+        run: python3 tools/bench_wide.py build/cmake/dsun game/ds1
       - name: Keep the logs of failed cases
         if: failure()
         uses: actions/upload-artifact@v4
@@ -266,6 +269,7 @@ jobs:
           echo "### Windows ($(nproc) cores)" >> "$GITHUB_STEP_SUMMARY"
           DS_BUILD_TIMINGS=1 sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's GCC" || { cat build/ds1/build.log; exit 1; }
           cat build/ds1/timings.json
+          python "$GITHUB_WORKSPACE/tools/bench_wide.py" ./dsun.exe "$G"
           DS_BUILD_ARGS="--cc $(cygpath -w "$PWD/builder/tcc/tcc.exe")" sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's TinyCC"
           rm -rf build
       # The rest of a player's first starts from the same zip: Wake of the Ravager, and both games with
