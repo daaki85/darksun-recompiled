@@ -23,3 +23,27 @@ polls. Driving the native incremental scroll at a displaced camera leaves
 old pixels. Four independent fresh pages are the comparison image. Their
 logical page-one segment is read on each flip. The nine-page and walking
 samples use different checkpoints. [Profile and addresses](RAVAGER-WIDE-REDRAW.md)
+
+### Profile before changing the renderer
+
+A local Linux probe timed four independent page draws at 12 moving
+after-ambush Tyr checkpoints. Each checkpoint had a warm-up. Times below
+are component medians in ms per four-page batch.
+
+| Component | ms |
+|---|---:|
+| Total through indexed stitch and final restore | 42.04 |
+| Terrain | 2.96 |
+| Object scan, preparation and drawing | 31.80 |
+| Guest memory save and restore, including 16 MiB XMS | 6.84 |
+| VGA plane save and restore | 0.09 |
+| Read the indexed pages from the VGA planes | 0.32 |
+| Composite pages into the indexed world crop | 0.03 |
+| Incremental scroll | 0.00 |
+
+The snapshot also restores CPU state, index registers and latches. Those
+operations and call overhead are in the total. Medians need not sum. This
+primitive benchmark stops before RGBA conversion, interface composition
+and presentation. Those costs belong in the end-to-end route measurement.
+The object path is the first target. A plane-copy optimization alone could
+save at most a tenth of a millisecond here.
