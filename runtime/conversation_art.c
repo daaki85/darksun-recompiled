@@ -153,16 +153,22 @@ static int sample(int p,int total,int extent)
     int span=extent-2*edge,q=(p-edge)%(2*span);
     return edge+(q<span?q:2*span-1-q);
 }
+unsigned conversation_stone_pixel(PanelRect r,int x,int y)
+{
+    int sx=319-sample((r.w-1-x)/5,(r.w+4)/5,320);
+    int sy=sample(y/5,(r.h+4)/5,58);
+    return slab[sy*320+sx];
+}
+
 void conversation_slab(uint32_t *dst,const uint32_t *pal,PanelRect r)
 {
     for(int y=0;y<r.h;y++){
-        int sy=sample(y/5,(r.h+4)/5,58);
-        /* The last 85 display pixels retain the live guest scroll controls.
-         * Anchor the stone to that end so an inner bevel cannot form at
-         * the join. Mirror the middle while keeping the left corner. */
-        for(int x=0;x<r.w-CONVERSATION_CONTROLS_WIDTH;x++){
-            int sx=319-sample((r.w-1-x)/5,(r.w+4)/5,320);
-            unsigned index=slab[sy*320+sx];
+        for(int x=0;x<r.w;x++){
+            /* Leave the arrow controls live inside the bevel. The cap uses
+             * the original stone, including its transparent corner pixels. */
+            if(x>=r.w-CONVERSATION_CONTROLS_WIDTH && x<r.w-20 &&
+               y>=20 && y<r.h-20) continue;
+            unsigned index=conversation_stone_pixel(r,x,y);
             if(index) dst[(r.y+y)*WIDE_OUTPUT_W+r.x+x]=pal[index];
         }
     }
