@@ -10,6 +10,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      profile_first_start:
+        description: "Profile all five GCC module builds on Linux and compare them with the shell builders"
+        type: boolean
+        default: false
       release_tag:
         description: "Publish a release: the tag to make on this commit (vX.Y, or vX.Y-alpha); empty for a plain run"
         required: false
@@ -43,6 +47,18 @@ jobs:
         run: |
           [ -f game/ds1/DSUN.EXE ] || exit 0
           sh tools/build_all.sh "$PWD/mod/obsidian-edition"
+      - name: Profile and compare the five first starts
+        if: inputs.profile_first_start && steps.games.outputs.have
+        env: { DS_BUILD_TIMINGS: "1" }
+        run: |
+          for tag in ds1 ds2 ct ds1o ds2o; do
+            case "$tag" in ds1*) game=ds1 ;; *) game=ds2 ;; esac
+            dir="$RUNNER_TEMP/first-start/$tag"
+            python3 tools/build_game.py "$tag" --cc gcc --game "game/$game" --out "$dir" --mod-dos mod/obsidian-edition/dos
+            cat "$dir/timings.json"
+            cmp "build/$tag/image.bin" "$dir/image.bin"
+            diff -qr "build/$tag/gen" "$dir/gen"
+          done
       - name: The mod's entry lists carry to its next helper (each saved release has its carry.txt)
         run: python3 tools/entries_carry.py check
       - name: Regression suite
@@ -61,7 +77,7 @@ jobs:
           [ -f build/cmake/dsun ] || exit 0
           echo "### Linux" >> "$GITHUB_STEP_SUMMARY"
           sh tools/bench_title.sh build/cmake/dsun game/ds1 "linux, game linked in (developer build)"
-          sh tools/bench_title.sh build/cmake-modules/dsun game/ds1 "linux, module built with gcc -O1"
+          sh tools/bench_title.sh build/cmake-modules/dsun game/ds1 "linux, module built with GCC"
           DS_BUILD_ARGS="--cc tcc" sh tools/bench_title.sh build/cmake-modules/dsun game/ds1 "linux, module built with TinyCC"
       - name: Keep the logs of failed cases
         if: failure()
@@ -210,13 +226,46 @@ jobs:
           curl -sSL -o ie.zip https://github.com/dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip
           7z x -y -oie ie.zip >/dev/null
           PATH="$PWD/ie:$PATH" sh tools/ci_games.sh install game && rm -rf install ie ie.zip
+      - name: Compare the baseline, all-O1 drivers and candidate on the same Windows runner
+        if: inputs.profile_first_start && steps.games.outputs.have
+        run: |
+          git fetch --unshallow --no-tags origin main
+          base=$(git merge-base HEAD FETCH_HEAD)
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          for variant in baseline all-O1 candidate; do
+            cp -R rel/darksun-recompiled "$tmp/$variant"
+          done
+          for tool in build_game.py build_image.py helper_symbols.py find_funcs.py; do
+            git show "$base:tools/$tool" > "$tmp/baseline/builder/tools/$tool"
+          done
+          # Change only the unused drivers' flag in this disposable release copy.
+          python - "$tmp/all-O1/builder/tools/build_game.py" <<'PYTHON'
+          from pathlib import Path
+          import sys
+          p = Path(sys.argv[1])
+          source = p.read_bytes()
+          flag = b"'-Og'"
+          assert source.count(flag) == 1
+          p.write_bytes(source.replace(flag, b"'-O1'"))
+          PYTHON
+          bench="$PWD/tools/bench_title.sh"
+          game=$(cygpath -w "$PWD/game/ds1")
+          for variant in baseline all-O1 candidate; do
+            (cd "$tmp/$variant" && sh "$bench" ./dsun.exe "$game" "windows cold $variant")
+          done
+          # Four title samples per module, with the order reversed between blocks.
+          for variant in baseline all-O1 candidate candidate all-O1 baseline candidate baseline all-O1 all-O1 baseline candidate; do
+            (cd "$tmp/$variant" && sh "$bench" ./dsun.exe "$game" "windows paired $variant" --reuse)
+          done
       - name: Build and play Shattered Lands with GCC, then with TinyCC
         if: steps.games.outputs.have
         run: |
           cd rel/darksun-recompiled
           G=$(cygpath -w "$GITHUB_WORKSPACE/game/ds1")
           echo "### Windows ($(nproc) cores)" >> "$GITHUB_STEP_SUMMARY"
-          sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's gcc -O1" || { cat build/ds1/build.log; exit 1; }
+          DS_BUILD_TIMINGS=1 sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's GCC" || { cat build/ds1/build.log; exit 1; }
+          cat build/ds1/timings.json
           DS_BUILD_ARGS="--cc $(cygpath -w "$PWD/builder/tcc/tcc.exe")" sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's TinyCC"
           rm -rf build
       # The rest of a player's first starts from the same zip: Wake of the Ravager, and both games with
@@ -233,7 +282,11 @@ jobs:
           sys.exit(launch.prepare_patched_game(sys.argv[2]) or ravager.prepare(sys.argv[3], sys.argv[1] + '\\\\dos', launch.load_settings(), sys.argv[2]) and 1 or 0)
           " "$M" "$G1" "$G2"
           cd rel/darksun-recompiled
+          export DS_BUILD_TIMINGS=1
+          builder/python/python.exe builder/tools/build_game.py ct --game "$G2" --out build/ct --no-pause
           sh "$GITHUB_WORKSPACE/tools/release_smoke.sh" ./dsun.exe "$G1" "$G2" "$M"
+          cat build/ct/timings.json
+          for tag in ds2 ds1o ds2o; do cat "build/$tag/timings.json"; done
       - name: Nothing made from the game left behind
         if: always()
         run: rm -rf game install mod rel/darksun-recompiled/build

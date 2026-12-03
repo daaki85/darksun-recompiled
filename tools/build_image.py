@@ -382,12 +382,16 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
     # Wake of the Ravager's helper (DSCLOG2.EXE, from dsclog2.asm) has no cb_is and no SEG_MOVE, and
     # no table to fall back on: without its symbols the build stops.
     inline_args, plain_sites, seg_space = dict(HELPER_INLINE_ARGS), set(HELPER_INLINE_PLAIN_SITES), HELPER_SEG_SPACE
+    assembled = None
     asm = None
     if tsr_path and mod_dir:
         sequel = len(exe) == WOTR_SIZE
         asm = os.path.join(os.path.dirname(os.path.abspath(tsr_path)), 'dsclog2.asm' if sequel else 'dsclog.asm')
         need = helper_symbols.NEEDED_RAVAGER if sequel else helper_symbols.NEEDED
-        syms = helper_symbols.symbols(asm, tsr_path, need, extra=('tail_go',)) if os.path.exists(asm) else None
+        syms = None
+        if os.path.exists(asm):
+            assembled = helper_symbols.assemble(asm)
+            syms = helper_symbols.symbols(asm, tsr_path, need, extra=('tail_go', 'tail_sig', 'lbl_slots'), assembled=assembled)
         if syms:
             inline_args = {syms[k]: 1 for k in ('kit_is_b', 'cr_is', 'cb_is') if k in syms}
             # DSCLOG's `call tail_go / dw ROUTINE` (since the mod's #425): the routine's word is data,
@@ -414,7 +418,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
     # word in the segment table at run time, as the overlay manager would have fixed them up.
     smc_words, smc_reads, watched = [], {}, set()
     if asm and os.path.exists(asm):
-        refs = helper_symbols.code_refs(asm, tsr_path)
+        refs = helper_symbols.code_refs(asm, tsr_path, assembled)
         if refs is None and sequel:
             raise ImageError(f'the helper\'s code rewrites were not read from {asm}')
         for seg, off in refs or []:
@@ -580,7 +584,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         # TAIL_CALL and PL_CALL, after the tables) and, for DSCLOG2, its install, which runs from a
         # segment of its own past the rest (the MZ header's CS). From its sections (nasm's map);
         # without them, one segment as before.
-        secs = helper_symbols.sections(asm, tsr_path) if asm and os.path.exists(asm) else None
+        secs = helper_symbols.sections(asm, tsr_path, assembled) if assembled else None
         tsr['end'] = tsr['image'][1]
         if secs and 'image' in secs:
             code_segs.append(dict(seg=tsr['load'], size=secs['image'][1], tsr=True))
@@ -588,6 +592,10 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
                 t_off = secs['tail'][0]
                 t_len = sum(secs[k][1] for k in ('tail', 'tailz') if k in secs)
                 code_segs.append(dict(seg=tsr['load'] + t_off // 16, size=t_len, tsr=True, tail=True))
+                # Old saved and carried misses include tail_start in both helpers.
+                # Confirm its data alias against the matching binary before discarding it.
+                if syms and t_off in (syms.get('tail_sig'), syms.get('lbl_slots')):
+                    tsr['tail_data_start'] = tsr['load'] * 16 + t_off
                 tsr['end'] = tsr['load'] * 16 + t_off + t_len
             if tsr['cs'] != tsr['load']:
                 code_segs.append(dict(seg=tsr['cs'], size=tsr['image'][1] - tsr['cs'] * 16, tsr=True, install=True))

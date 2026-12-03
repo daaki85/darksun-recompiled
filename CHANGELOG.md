@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Faster first-start builds** (2 December, #63)
+- The builder skips data buffers in both mod helpers that it previously compiled as routines.
+  GCC starts large files first and spends less time compiling unused sound drivers. On GitHub’s
+  Windows machines, Shattered Lands with the mod built in 207–334 seconds and Wake of the
+  Ravager with the mod in 158–275 seconds. See the [times for all five builds](docs/releases/unreleased.md).
+
 **Loader patch switches in both games**
 - Shattered Lands and Wake of the Ravager use the Loader’s selected patches.
   Each game keeps two builds. Switching Steady pace back reuses its matching

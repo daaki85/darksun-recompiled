@@ -12,9 +12,11 @@ The program runs it itself when a game's module is missing, or was made from ano
 the mod's helper (dsun --build-only makes it and stops; the mod's Loader does that before starting
 the program). It does what tools/build_all.sh and tools/build_mod.sh do for one game (the image,
 the entry-point lists the repository keeps in entries/, the function finder, the lifter, the
-sound drivers), then compiles the translated code with the TinyCC the release carries
-(builder/tcc), or $CC. Nothing it makes leaves the machine: the module, the image and the
-generated C stay in the output folder.
+sound drivers), then compiles the translated code with the release's GCC (TinyCC if GCC fails),
+or $CC. Nothing it makes leaves the machine: the module, the image and the
+generated C stay in the output folder. Set DS_BUILD_TIMINGS=1 to also write timings.json for a
+successful GCC build. Times are wall seconds. File times overlap across workers, and NASM runs
+inside the image and helper steps.
 
 A translation's DSUN_STRINGS.TXT beside the game's DSUN.EXE goes into every build of that game, the mod's
 too (tools/game_strings.py), and the program builds again when the file changes.
@@ -60,6 +62,8 @@ class BuildError(Exception):
 
 
 LOG = None
+# Optional developer profile. Child Python tools append NASM time to a side file.
+PROFILE = None
 
 
 def say(text):
@@ -91,7 +95,11 @@ def run(args, step=None):
     nasm_dir = os.path.join(ROOT, 'nasm')
     if os.path.isdir(nasm_dir):
         env['PATH'] = nasm_dir + os.pathsep + env.get('PATH', '')
+    start = time.perf_counter()
     p = subprocess.run(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    if PROFILE is not None:
+        stages = PROFILE['tools']
+        stages[args[0]] = stages.get(args[0], 0) + (time.perf_counter() - start)
     out = p.stdout.strip()
     if LOG and out:
         LOG.write(out + '\n'); LOG.flush()
@@ -260,9 +268,8 @@ def helper_seeds(out, helper):
 
 # ---- the compiler -----------------------------------------------------------------------------------
 def compiler(want=None):
-    """[command, kind]: --cc, else $CC, else the release's GCC (builder/gcc: the faster game, built in a
-    couple of minutes), else its TinyCC (builder/tcc: built in seconds, the game about half as
-    fast), else gcc, cc or tcc on the PATH. kind is 'cc' (GCC's options) or 'tcc'."""
+    """[command, kind]: --cc, else $CC, else the release's GCC (builder/gcc), else its TinyCC
+    (builder/tcc), else gcc, cc or tcc on the PATH. kind is 'cc' (GCC's options) or 'tcc'."""
     def kind_of(cmd):
         return 'tcc' if 'tcc' in os.path.basename(cmd).lower() else 'cc'
     if want:
@@ -340,29 +347,62 @@ def run_compiler(cwd, argv):
         raise BuildError('the compiler stopped:\n' + '\n'.join(p.stdout.splitlines()[-15:]))
 
 
+def cpu_times():
+    """Busy and total host CPU ticks for the optional compile profile."""
+    if os.name == 'nt':
+        import ctypes
+        from ctypes import wintypes
+        idle, kernel, user = (wintypes.FILETIME() for _ in range(3))
+        if ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user)):
+            idle, kernel, user = ((t.dwHighDateTime << 32) + t.dwLowDateTime for t in (idle, kernel, user))
+            return kernel + user - idle, kernel + user
+    elif sys.platform.startswith('linux'):
+        try:
+            with open('/proc/stat') as stat:
+                # user, nice, system, idle, iowait, irq, softirq, steal.
+                ticks = list(map(int, stat.readline().split()[1:9]))
+            return sum(ticks[:3] + ticks[5:7]), sum(ticks)
+        except OSError:
+            pass
+    return None
+
+
 def compile_gcc(out, cmd, flags, srcs, tmp):
     """GCC: each file on its own, as many at once as the machine has cores, then the link."""
     obj = os.path.join(out, 'obj')
     shutil.rmtree(obj, ignore_errors=True)
     os.makedirs(obj)
-    opt = ['-O1', '-fno-strict-aliasing']
+    # runtime/dos.c supplies SOUND.CFG: MT-32, SB Pro FM or GUS music,
+    # always with SB Pro digital sound. Keep all selectable drivers at -O1.
+    sound_drivers = {'drv_02.c', 'drv_08.c', 'drv_11.c', 'drv_17.c'}
+    objects = {src: os.path.join(obj, os.path.splitext(os.path.basename(src))[0] + '.o')
+               for src in srcs}
     jobs = max(1, min(os.cpu_count() or 1, 16))
-    pending, running, objs, done = list(srcs), [], [], 0
+    # Start large files first, but keep the original link order.
+    pending = sorted(srcs, key=os.path.getsize)
+    running, done = [], 0
     say(f'      GCC, {jobs} at a time: {len(srcs)} files')
-    t0 = time.time()
+    initial_cpu = cpu_times() if PROFILE is not None else None
+    t0 = time.perf_counter()
     while pending or running:
         while pending and len(running) < jobs:
-            src = pending.pop(0)
-            o = os.path.join(obj, os.path.splitext(os.path.basename(src))[0] + '.o')
-            objs.append(o)
+            src = pending.pop()
+            name = os.path.basename(src)
+            opt = '-Og' if name.startswith('drv_') and name not in sound_drivers else '-O1'
+            o = objects[src]
             log = open(o + '.log', 'w')
-            running.append((subprocess.Popen(cmd + ['-c'] + opt + flags + ['-o', o, src], cwd=out, stdout=log,
-                                             stderr=subprocess.STDOUT, creationflags=NO_WINDOW,
-                                             env=compiler_env(cmd)), log, o))
+            started = time.perf_counter()
+            argv = cmd + ['-c', opt, '-fno-strict-aliasing'] + flags + ['-o', o, src]
+            process = subprocess.Popen(argv, cwd=out, stdout=log, stderr=subprocess.STDOUT,
+                                       creationflags=NO_WINDOW, env=compiler_env(cmd))
+            running.append((process, log, o, started))
         time.sleep(0.2)
         for r in list(running):
             if r[0].poll() is None:
                 continue
+            if PROFILE is not None:
+                name = os.path.basename(os.path.splitext(r[2])[0]) + '.c'
+                PROFILE['files'][name] = time.perf_counter() - r[3]
             running.remove(r); r[1].close()
             text = open(r[2] + '.log', errors='replace').read()
             if LOG and text.strip():
@@ -373,8 +413,16 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
                 raise BuildError('the compiler stopped:\n' + '\n'.join(text.splitlines()[-15:]))
             done += 1
             if done % 8 == 0 or done == len(srcs):
-                say(f'      {done} of {len(srcs)} compiled ({int(time.time() - t0)} s)')
-    run_compiler(out, cmd + ['-shared', '-o', tmp] + objs)
+                say(f'      {done} of {len(srcs)} compiled ({int(time.perf_counter() - t0)} s)')
+    link = time.perf_counter()
+    if initial_cpu is not None:
+        end_cpu = cpu_times()
+        if end_cpu and end_cpu[1] > initial_cpu[1]:
+            PROFILE['cpu_percent'] = 100 * (end_cpu[0] - initial_cpu[0]) / (end_cpu[1] - initial_cpu[1])
+    run_compiler(out, cmd + ['-shared', '-o', tmp] + list(objects.values()))
+    if PROFILE is not None:
+        PROFILE.update(jobs=jobs, compile=link - t0, link=time.perf_counter() - link,
+                       tail=link - started)
     shutil.rmtree(obj, ignore_errors=True)
 
 
@@ -406,7 +454,7 @@ def build(tag, game, out, mod_dos=None, cc=None):
                 p = os.path.join(out, f + '.txt')
                 if os.path.exists(p):
                     same_helper[f] = open(p).read().splitlines()
-    for stale in ('gen', 'functions.json', 'built-from.txt'):
+    for stale in ('gen', 'functions.json', 'built-from.txt', 'timings.json'):
         p = os.path.join(out, stale)
         shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else (os.path.exists(p) and os.remove(p))
     steps = 6 + (2 if plain else 0)
@@ -466,7 +514,7 @@ def build(tag, game, out, mod_dos=None, cc=None):
     if strings:                                     # a translation's text (tools/game_strings.py: before the lifter)
         say(f'      the translation\'s text from {strings}')
         run(['game_strings.py', out, strings], True)
-    step('Translating them to C (the longest step)')
+    step('Translating them to C')
     run(['lift.py', out], True)
     step('Translating the sound drivers')
     res = find(game, 'RESOURCE.GFF')
@@ -496,6 +544,34 @@ def build(tag, game, out, mod_dos=None, cc=None):
     os.replace(stamp + '.new', stamp)
     step('Done')
     return target
+
+
+def profiled_build(args):
+    import tempfile
+
+    global PROFILE
+    report = os.path.join(args.out, 'timings.json')
+    with tempfile.TemporaryDirectory(dir=os.path.abspath(args.out)) as folder:
+        nasm_times = os.path.join(folder, 'nasm.txt')
+        open(nasm_times, 'w').close()
+        previous = os.environ.get('DS_NASM_TIMES')
+        os.environ['DS_NASM_TIMES'] = nasm_times
+        PROFILE = dict(tag=args.tag, tools={}, files={})
+        start = time.perf_counter()
+        try:
+            build(args.tag, args.game, args.out, args.mod_dos, args.cc)
+            if 'compile' in PROFILE:
+                with open(nasm_times) as f:
+                    PROFILE.update(total=time.perf_counter() - start, nasm=sum(map(float, f)))
+                with open(report, 'w') as f:
+                    json.dump(PROFILE, f, indent=2)
+                    f.write('\n')
+        finally:
+            PROFILE = None
+            if previous is None:
+                del os.environ['DS_NASM_TIMES']
+            else:
+                os.environ['DS_NASM_TIMES'] = previous
 
 
 def main(argv=None):
@@ -532,17 +608,21 @@ def main(argv=None):
 def build_with_log(a):
     global LOG
     LOG = open(os.path.join(a.out, 'build.log'), 'w')
-    t0 = time.time()
+    t0 = time.perf_counter()
     say(f'Dark Sun Recompiled: building {a.tag} from {a.game}' + (f' and {a.mod_dos}' if a.mod_dos else ''))
     say('Everything is made here, from your own copy of the game, and stays in ' + os.path.abspath(a.out))
     try:
-        build(a.tag, a.game, a.out, a.mod_dos, a.cc)
+        if os.environ.get('DS_BUILD_TIMINGS'):
+            profiled_build(a)
+        else:
+            build(a.tag, a.game, a.out, a.mod_dos, a.cc)
     except BuildError as e:
         say(f'\nThe build stopped: {e}\n(The whole log is {os.path.join(os.path.abspath(a.out), "build.log")}.)')
         if os.name == 'nt' and not a.no_pause and sys.stdin and sys.stdin.isatty():
             input('Press Enter to close this window.')
         return 1
-    say(f'Built in {time.time() - t0:.0f} seconds.')
+    total = time.perf_counter() - t0
+    say(f'Built in {total:.0f} seconds.')
     return 0
 
 
