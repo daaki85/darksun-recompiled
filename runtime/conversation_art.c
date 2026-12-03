@@ -157,8 +157,11 @@ void conversation_slab(uint32_t *dst,const uint32_t *pal,PanelRect r)
 {
     for(int y=0;y<r.h;y++){
         int sy=sample(y/5,(r.h+4)/5,58);
-        for(int x=0;x<r.w;x++){
-            int sx=sample(x/5,(r.w+4)/5,320);
+        /* The last 85 display pixels retain the live guest scroll controls.
+         * Anchor the stone to that end so an inner bevel cannot form at
+         * the join. Mirror the middle while keeping the left corner. */
+        for(int x=0;x<r.w-CONVERSATION_CONTROLS_WIDTH;x++){
+            int sx=319-sample((r.w-1-x)/5,(r.w+4)/5,320);
             unsigned index=slab[sy*320+sx];
             if(index) dst[(r.y+y)*WIDE_OUTPUT_W+r.x+x]=pal[index];
         }

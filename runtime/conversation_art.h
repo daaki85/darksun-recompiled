@@ -2,6 +2,8 @@
 #define DS_CONVERSATION_ART_H
 #include <stdint.h>
 #include "wide_layout.h"
+/* Width of the guest scroll and continue controls in the wide canvas. */
+enum { CONVERSATION_CONTROLS_WIDTH = 85 };
 int conversation_art_load(int sequel, int mod);
 void conversation_slab(uint32_t *pixels,const uint32_t *palette,PanelRect rect);
 int conversation_text(uint32_t *pixels, PanelRect rect,const char *text,uint32_t ink);

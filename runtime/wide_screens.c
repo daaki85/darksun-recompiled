@@ -160,9 +160,8 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette)
     const uint32_t yellow=0xffffdf40,white=0xfff8f4dd;
     PanelRect speech=layout.regions[layout.count-1].display;
     speech.h=speech.h<290?speech.h:290;
-    speech.w-=85; /* Native scroll and continue controls at the right edge. */
     if (*speech_text) {
-        PanelRect body={speech.x+35,speech.y+22,speech.w-70,speech.h-42};
+        PanelRect body={speech.x+35,speech.y+22,speech.w-CONVERSATION_CONTROLS_WIDTH-70,speech.h-42};
         if (conversation_text(NULL,body,speech_text,yellow)) {
             conversation_slab(dst,palette,speech);
             conversation_text(dst,body,speech_text,yellow);
@@ -170,21 +169,20 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette)
     }
     if (!replies(top_id) || !nchoices) return;
     PanelRect box=layout.regions[0].display;
-    box.w-=85; /* Leave the native arrow buttons live. */
     unsigned visible=nchoices>reply_scroll?nchoices-reply_scroll:0;
     if(visible>5) visible=5;
     if(!visible || box.h < 65+(int)visible*40) return;
     for(unsigned i=0;i<visible;i++){
-        PanelRect line={box.x+80,box.y+65+(int)i*40,box.w-110,40};
+        PanelRect line={box.x+80,box.y+65+(int)i*40,box.w-CONVERSATION_CONTROLS_WIDTH-110,40};
         if(!conversation_text(NULL,line,choices[i+reply_scroll],yellow)) return;
     }
     conversation_slab(dst,palette,box);
-    conversation_text(dst,(PanelRect){box.x+30,box.y+12,box.w-60,44},reply_title,white);
+    conversation_text(dst,(PanelRect){box.x+30,box.y+12,box.w-CONVERSATION_CONTROLS_WIDTH-60,44},reply_title,white);
     for(unsigned i=0;i<visible;i++){
         char number[8];
         snprintf(number,sizeof number,"%u.",i+1);
         int y=box.y+65+(int)i*40;
         conversation_text(dst,(PanelRect){box.x+28,y,50,40},number,white);
-        conversation_text(dst,(PanelRect){box.x+80,y,box.w-110,40},choices[i+reply_scroll],yellow);
+        conversation_text(dst,(PanelRect){box.x+80,y,box.w-CONVERSATION_CONTROLS_WIDTH-110,40},choices[i+reply_scroll],yellow);
     }
 }
