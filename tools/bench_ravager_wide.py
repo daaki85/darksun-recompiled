@@ -1,0 +1,90 @@
+"""Time real map flips. Keep the native centre comparison outside timed runs."""
+import argparse
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+
+LOAD = "4:key=LSHIFT/600 7:key=LSHIFT/500 12:click=159,110 16:click=127,46 18:click=252,47"
+FIGHT = ("4:key=LSHIFT/600 7:key=LSHIFT/500 13:click=156,75 18:click=156,75 "
+         "77:key=3 79:key=RET 82:key=RET 86:key=3 88:key=RET 91:key=RET 96:key=3 99:key=RET 102:key=RET")
+FLIP = re.compile(r"\[rav-flip\] at=(\d+) dt=(\d+) camera=(-?\d+),(-?\d+) fight=(\d+)")
+
+
+def report(name, values):
+    if not values:
+        raise RuntimeError(f"No measured flips for {name}")
+    samples = sorted(values)
+    times = [samples[math.ceil(len(samples)*q)-1]/1000 for q in (0.5, 0.95, 0.99)]
+    line = f"Ravager {name}, {len(samples)} flips, p50/p95/p99 ms " + " / ".join(f"{v:.2f}" for v in times)
+    print(line, flush=True)
+    if "GITHUB_STEP_SUMMARY" in os.environ:
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+            print(line, file=f)
+
+
+def run(args, case):
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        game = root / "game"
+        shutil.copytree(args.game, game)
+        if case != "fight":
+            for f in args.save.iterdir():
+                if f.is_file():
+                    shutil.copy2(f, game / f.name)
+        actions = FIGHT if case == "fight" else LOAD
+        if case != "fight":
+            for i, t in enumerate(range(27, 88, 5)):
+                actions += f" {t}:click=130,{(20,170)[i%2]}"
+        seconds = 130 if case == "fight" else 90
+        log = root / "output"
+        env = dict(os.environ, DS_WIDE="1", DS_WIDE_STATS="1", SDL_AUDIODRIVER="dummy", DS_QUIET="1")
+        if case == "centre":
+            env["DS_WIDE_CHECK_CENTRE"] = "1"
+            seconds = 45
+        command = [str(args.player), "--headless", "--game", str(game), "--seconds", str(seconds),
+                   "--input", actions]
+        if args.build:
+            command.extend(["--build", str(args.build)])
+        with log.open("w") as f:
+            subprocess.run(command, cwd=args.player.parent, env=env, stdout=f, stderr=subprocess.STDOUT,
+                           timeout=seconds+90, check=True)
+        output = log.read_text(errors="replace")
+        if os.name == "nt" and not FLIP.search(output):
+            output = (args.player.parent / "dsun.log").read_text(errors="replace")
+        if "no function" in output or re.search(r"\[wide\].*us=\d+ (?!ok)", output):
+            raise RuntimeError("Guest draw failed: " + "\n".join(x for x in output.splitlines()
+                               if "no function" in x or ("[wide]" in x and not x.endswith("ok")))[:500])
+        if case == "centre":
+            results = re.findall(r"\[rav-centre\] size=(\S+) different=(\d+)", output)
+            if not results or any(row != ("320x200", "0") for row in results):
+                raise RuntimeError(f"Centre comparison failed ({len(results)} checks)")
+            print(f"Ravager centre matched all 64,000 stock pixels on {len(results)} flips", flush=True)
+            return
+        if "[wide]" not in output:
+            raise RuntimeError("No wide frames")
+        samples, scrolling = [], []
+        previous = None
+        for at, elapsed, x, y, fight in (map(int, row) for row in FLIP.findall(output)):
+            if case == "fight" and fight >= 2 or case == "town" and at >= 27_000_000 and not fight:
+                samples.append(elapsed)
+                if previous and previous != (x,y):
+                    scrolling.append(elapsed)
+            previous = (x,y)
+        report(case, samples)
+        if case == "town":
+            report("scrolling", scrolling)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for field in ("player", "game", "save"):
+        parser.add_argument(field, type=lambda text: Path(text).resolve())
+    parser.add_argument("--build", type=lambda text: Path(text).resolve())
+    parser.add_argument("--case", choices=("town","fight","centre"))
+    options = parser.parse_args()
+    for route in ([options.case] if options.case else ["town","fight","centre"]):
+        run(options, route)

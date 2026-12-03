@@ -21,6 +21,8 @@ static uint8_t lit[WIDE_H][WIDE_W];
 static int night;
 static SDL_mutex *lock;
 static unsigned ds, gfx;
+static int ravager, camera, screen_offset, region_offset, pointer_pos;
+static int min_x, min_y, end_x = 2048, end_y = 1568;
 static recomp_fn terrain, objects, icons, status, draw_pointer;
 static uint8_t memory[MEM_SIZE];
 static CPU guest;
@@ -39,16 +41,24 @@ void wide_abort(const char *service)
 void wide_init(void)
 {
     const char *setting = getenv("DS_WIDE");
-    if (strcmp(g_game->tag, "ds1") && strcmp(g_game->tag, "ds1o")) return;
+    ravager = !strcmp(g_game->tag, "ds2") || !strcmp(g_game->tag, "ds2o");
+    if (!ravager && strcmp(g_game->tag, "ds1") && strcmp(g_game->tag, "ds1o")) return;
     stats = getenv("DS_WIDE_STATS") != NULL;
     unsigned load = g_game->entry_cs;
-    ds = load + 0x4356;
-    gfx = load + 0x0980;
+    ds = load + (ravager ? 0x47E0 : 0x4356);
+    gfx = load + (ravager ? 0x0BF3 : 0x0980);
+    camera = ravager ? 0x1408 : 0x1178;
+    screen_offset = ravager ? 0x0DAB : 0x0BC9;
+    region_offset = ravager ? 0x140C : 0x117C;
+    pointer_pos = ravager ? 0xA115 : 0xA13F;
+    /* Keep the research renderer opt-in until the Windows routes qualify. */
+    if (ravager && (!setting || strcmp(setting, "1"))) return;
     if (setting && !strcmp(setting, "0")) return;
-    if (!strcmp(g_game->tag, "ds1o") && !panel_host()) return;
+    if (g_game->tsr_cs && !panel_host()) return;
     /* Offsets relative to the EXE load address in both the plain and helper lifts.
      * These are the four far calls inside the game's whole-view routine. */
-    static const struct { unsigned offset; uint8_t bytes[8]; } signatures[] = {
+    struct Signature { unsigned offset; uint8_t bytes[8]; };
+    static const struct Signature sl[] = {
         /* The helper patches the first six terrain bytes. */
         {0x21C0E + 6, {0x56,0x57,0x8B,0x76,0x06,0x83,0x3E,0x44}},
         {0x1DBD2, {0x55,0x8B,0xEC,0x83,0xEC,0x20,0x50,0x1E}},
@@ -56,18 +66,26 @@ void wide_init(void)
         {0x19908, {0x55,0x8B,0xEC,0x56,0x57,0x8B,0x76,0x06}},
         {0x2964D, {0x55,0x8B,0xEC,0x83,0xEC,0x10,0x56,0x57}},
     };
-    for (unsigned i = 0; i < sizeof signatures / sizeof signatures[0]; i++) {
+    static const struct Signature ds2[] = {
+        {0x2661C + 6, {0x56,0x57,0x8B,0x76,0x06,0x80,0x3E,0xEA}},
+        {0x21BAE, {0x55,0x8B,0xEC,0x83,0xEC,0x20,0x50,0x1E}},
+        {0x1CCFE, {0x55,0x8B,0xEC,0x56,0x57,0x8B,0x7E,0x06}},
+        {0x1CCBB, {0x55,0x8B,0xEC,0x56,0x8B,0x76,0x06,0x8A}},
+        {0x2E062, {0x55,0x8B,0xEC,0x83,0xEC,0x10,0x56,0x57}},
+    };
+    const struct Signature *signatures = ravager ? ds2 : sl;
+    for (unsigned i = 0; i < 5; i++) {
         unsigned addr = load * 16 + signatures[i].offset;
         if (addr + 8 > MEM_SIZE || memcmp(g_cpu->mem + addr, signatures[i].bytes, 8)) {
-            trace("[wide] disabled: unexpected SL image at %05X\n", addr);
+            trace("[wide] disabled: unexpected %s image at %05X\n", g_game->tag, addr);
             return;
         }
     }
-    terrain = dispatch_lookup(load * 16 + 0x21C0E);
-    objects = dispatch_lookup(load * 16 + 0x1DBD2);
-    icons = dispatch_lookup(load * 16 + 0x1994A);
-    status = dispatch_lookup(load * 16 + 0x19908);
-    draw_pointer = dispatch_lookup(load * 16 + 0x2964D);
+    terrain = dispatch_lookup(load * 16 + signatures[0].offset - 6);
+    objects = dispatch_lookup(load * 16 + signatures[1].offset);
+    icons = dispatch_lookup(load * 16 + signatures[2].offset);
+    status = dispatch_lookup(load * 16 + signatures[3].offset);
+    draw_pointer = dispatch_lookup(load * 16 + signatures[4].offset);
     if (terrain && objects && icons && status && draw_pointer) lock = SDL_CreateMutex();
 }
 
@@ -80,8 +98,8 @@ static void start_pass(CPU *cpu, int x, int y)
     guest.mem = memory;
     panel_hide_in_pass(&guest);
     guest.ds = ds;
-    mem_write16(&guest, ds, 0x1178, x);
-    mem_write16(&guest, ds, 0x117A, y);
+    mem_write16(&guest, ds, camera, x);
+    mem_write16(&guest, ds, camera+2, y);
     wide_vga_begin();
     g_recomp_tick_budget = INT_MAX;
 }
@@ -104,7 +122,7 @@ static int clamp(int v, int max)
 static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
 {
     int wx = left + col * 320, wy = top + row * 160;
-    int x = clamp(wx, 1728), y = clamp(wy, 1368);
+    int x = min_x + clamp(wx-min_x, end_x-min_x-320), y = min_y + clamp(wy-min_y, end_y-min_y-200);
     start_pass(cpu, x, y);
     push16(&guest, y);
     push16(&guest, x);
@@ -129,7 +147,7 @@ static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
 static void draw_world(CPU *cpu, int x, int y, int region, int page)
 {
     int dx = x-map.camera_x, dy = y-map.camera_y;
-    int full = !map.ready || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
+    int full = ravager || !map.ready || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
     int left = x-160, top = y-80;
     if (!full && (dx || dy)) {
         int x0 = dx < 0 ? -dx : 0, n = WIDE_W - abs(dx);
@@ -146,9 +164,9 @@ static void draw_world(CPU *cpu, int x, int y, int region, int page)
             (dx && col == (dx > 0)) || (dy && row == (dy > 0)))
             draw_page(cpu, left, top, col, row, page);
     }
-    int first = clamp(-left, WIDE_W), end = clamp(2048-left, WIDE_W);
+    int first = clamp(min_x-left, WIDE_W), end = clamp(end_x-left, WIDE_W);
     memset(map.visible, 0, sizeof map.visible);
-    for (int r = clamp(-top, WIDE_H); r < clamp(1568-top, WIDE_H); r++)
+    for (int r = clamp(min_y-top, WIDE_H); r < clamp(end_y-top, WIDE_H); r++)
         memset(map.visible[r]+first, 1, end-first);
 }
 
@@ -159,8 +177,8 @@ static void light_world(CPU *cpu, int left, int top)
 {
     night = 0;
     unsigned hdr = g_game->tsr_code;
-    if (!hdr || !mem_read16(cpu, ds, 0x2F44)) return;
-    unsigned at = mem_read16(cpu, hdr, 1834)*16u + mem_read16(cpu, hdr, 1901);
+    if (!hdr || !(ravager ? mem_read8(cpu, ds, 0x29EA) : mem_read16(cpu, ds, 0x2F44))) return;
+    unsigned at = mem_read16(cpu, hdr, 1834)*16u + mem_read16(cpu, hdr, ravager ? 2138 : 1901);
     if (at < 10 || at + 257 > MEM_SIZE || !cpu->mem[at] ||
         memcmp(cpu->mem + at - 5, "NIGHT", 5)) return;
     const uint8_t *table = cpu->mem + at + 1;
@@ -174,12 +192,14 @@ static void light_world(CPU *cpu, int left, int top)
      * carrier_light.inc. Reapply each band to the original colour. */
     static const int radius[3][3] = {{40,28,15},{29,19,9},{20,13,6}};
     static const int level[3][3] = {{1,2,3},{1,2,2},{1,4,5}};
-    unsigned off = mem_read16(cpu, ds, 0x6690), seg = mem_read16(cpu, ds, 0x6692);
-    unsigned count = mem_read16(cpu, ds, 0x1F72);
+    unsigned list = ravager ? 0x67B7 : 0x6690;
+    unsigned off = mem_read16(cpu, ds, list), seg = mem_read16(cpu, ds, list+2);
+    unsigned count = mem_read16(cpu, ds, ravager ? 0x264E : 0x1F72);
     int cx[4], cy[4], kind[4], found = 0, seen = 0;
     for (unsigned i = 0; i < count && found < 4; i++, off += 8) {
         unsigned id = mem_read16(cpu, seg, off+6);
         if (id >= 4 || (seen & (1<<id)) || !equipment[id] || equipment[id] > 3) continue;
+        if (ravager && mem_read16(cpu, ds, 0x67BC + id*0x25) != i) continue;
         seen |= 1<<id;
         kind[found] = equipment[id]-1;
         cx[found] = (int16_t)mem_read16(cpu, seg, off) - left;
@@ -209,10 +229,10 @@ static void draw_ui(CPU *cpu, int x, int y, int page)
     wide_vga_page(page, map.ui_colour);
     wide_vga_mark(2);
     call_view(draw_pointer, 0);
-    map.pointer_x = (int16_t)mem_read16(&guest, ds, 0xA13F);
-    map.pointer_y = (int16_t)mem_read16(&guest, ds, 0xA141);
-    map.hotspot_x = (int16_t)mem_read16(&guest, ds, 0xA133) - map.pointer_x;
-    map.hotspot_y = (int16_t)mem_read16(&guest, ds, 0xA135) - map.pointer_y;
+    map.pointer_x = (int16_t)mem_read16(&guest, ds, pointer_pos);
+    map.pointer_y = (int16_t)mem_read16(&guest, ds, pointer_pos+2);
+    map.hotspot_x = (int16_t)mem_read16(&guest, ds, pointer_pos-12) - map.pointer_x;
+    map.hotspot_y = (int16_t)mem_read16(&guest, ds, pointer_pos-10) - map.pointer_y;
     /* The pointer draws on the shown page, while the UI targeted logical page one. */
     int shown = mem_read16(&guest, gfx, 4);
     if (shown != 0xA000 && shown != 0xA400) shown = page;
@@ -223,9 +243,16 @@ static void draw_ui(CPU *cpu, int x, int y, int page)
 void wide_flip(CPU *cpu)
 {
     if ((!lock && !stats) || cpu->cs != gfx || wide_drawing) return;
-    int screen = mem_read16(cpu, ds, 0x0BC9);
-    int x = (int16_t)mem_read16(cpu, ds, 0x1178), y = (int16_t)mem_read16(cpu, ds, 0x117A);
-    int region = mem_read16(cpu, ds, 0x117C), page = mem_read16(cpu, gfx, 6);
+    int screen = mem_read16(cpu, ds, screen_offset);
+    int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
+    int region = mem_read16(cpu, ds, region_offset), page = mem_read16(cpu, gfx, 6);
+    if (stats && ravager) {
+        uint64_t now = host_us();
+        if (screen == 1 && last_flip)
+            fprintf(stderr, "[rav-flip] at=%llu dt=%llu camera=%d,%d fight=%u\n",
+                    (unsigned long long)now, (unsigned long long)(now-last_flip), x, y,
+                    mem_read16(cpu, g_game->entry_cs+0x3C10, 0x19));
+    }
     if (stats) {
         uint64_t now = host_us();
         if (screen == 1 && last_flip)
@@ -235,7 +262,13 @@ void wide_flip(CPU *cpu)
     }
     if (!lock) return;
     SDL_LockMutex(lock);
-    if (screen != 1 || x < 0 || x > 1728 || y < 0 || y > 1368 ||
+    if (ravager) {
+        min_x = (int16_t)mem_read16(cpu, ds, 0x14D7);
+        min_y = (int16_t)mem_read16(cpu, ds, 0x14D9);
+        end_x = (int16_t)mem_read16(cpu, ds, 0x14DB);
+        end_y = (int16_t)mem_read16(cpu, ds, 0x14DD);
+    }
+    if (screen != 1 || x < min_x || x > end_x-320 || y < min_y || y > end_y-200 ||
         (page != 0xA000 && page != 0xA400)) {
         map.ready = 0;
         SDL_UnlockMutex(lock);
@@ -265,6 +298,19 @@ void wide_flip(CPU *cpu)
     map.region = region;
     if (stats) fprintf(stderr, "[wide] region=%x camera=%d,%d pages=%d us=%llu %s\n",
         region,x,y,pages,(unsigned long long)(host_us()-start),failure ? failure : "ok");
+    /* Run independently of the timed route. Compare the exact live-centre
+     * source against the stock display while the game is stopped at the flip. */
+    if (ravager && !failure && getenv("DS_WIDE_CHECK_CENTRE") && !g_game->tsr_cs) {
+        static uint32_t native[640*400], palette[256];
+        static uint8_t source[64000], mask[64000];
+        int width, height;
+        vga_render(native, &width, &height);
+        wide_vga_live(source, mask);
+        wide_vga_palette(palette);
+        int differences = 0;
+        for (int i = 0; i < 64000; i++) differences += native[i] != palette[source[i]];
+        fprintf(stderr, "[rav-centre] size=%dx%d different=%d\n", width,height,differences);
+    }
     SDL_UnlockMutex(lock);
 }
 
@@ -272,7 +318,7 @@ int wide_enabled(void) { return lock != NULL; }
 
 int wide_active(void)
 {
-    if (!lock || !g_cpu || mem_read16(g_cpu, ds, 0x0BC9) != 1) return 0;
+    if (!lock || !g_cpu || mem_read16(g_cpu, ds, screen_offset) != 1) return 0;
     SDL_LockMutex(lock);
     int ready = map.ready;
     SDL_UnlockMutex(lock);

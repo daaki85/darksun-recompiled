@@ -291,6 +291,10 @@ jobs:
           sh "$GITHUB_WORKSPACE/tools/release_smoke.sh" ./dsun.exe "$G1" "$G2" "$M"
           cat build/ct/timings.json
           for tag in ds2 ds1o ds2o; do cat "build/$tag/timings.json"; done
+      - name: Measure the Ravager wide-map draft
+        if: steps.games.outputs.have && (github.head_ref == 'codex/ravager-wide-map' || github.ref_name == 'codex/ravager-wide-map')
+        run: |
+          python tools/bench_ravager_wide.py rel/darksun-recompiled/dsun.exe game/ds2 mod/playtest/saves/ravager-after-ambush
       - name: Nothing made from the game left behind
         if: always()
         run: rm -rf game install mod rel/darksun-recompiled/build
