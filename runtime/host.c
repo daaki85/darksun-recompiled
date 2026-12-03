@@ -298,7 +298,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     if (!headless) {
         /* dsun.ini's display lines (runtime/main.c reads them): window=WxH, fullscreen=0|1,
          * scale=nearest|linear; the window's size and full screen are written back at exit */
-        int ww = g_window_w > 0 ? g_window_w : 960, wh = g_window_h > 0 ? g_window_h : 720;
+        int ww = g_window_w > 0 ? g_window_w : 960, wh = g_window_h > 0 ? g_window_h : (wide_enabled() ? 540 : 720);
         full = g_fullscreen;
         SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, g_scale_linear ? "linear" : "nearest");
         char title[200];                             /* (the game's title: "... (Obsidian Edition)" with the mod) */

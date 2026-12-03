@@ -84,16 +84,16 @@ void panel_hide_in_pass(CPU *copy)
 /* The panel's picture (the Loader's, combatlog.py: PANEL_W pixels a row, each row its four planes'
  * bytes in turn) over the picture shown, from its top for its rows (kept within the screen as
  * PANEL_BLIT keeps them), the game's pointer left over it. */
-int panel_picture(const uint8_t **picture, int *px, int *py, int *width, int *height)
+int panel_picture(int screen_h, const uint8_t **picture, int *px, int *py, int *width, int *height)
 {
     const unsigned *t = hp();
     if (!panel_host() || !g_cpu || !panel_live(t)) return 0;
     unsigned seg = rd16(t[HP_SEG]), off = rd16(t[HP_OFF]);
     int top = (int)rd16(t[HP_TOP]), rows = (int)rd16(t[HP_ROWS]);
     int x0 = (int)t[HP_X0], pw = (int)t[HP_W];
-    if (!seg || top < 0 || top >= 200) return 0;
+    if (!seg || pw <= 0 || pw > 320 || (pw & 3) || top < 0 || top >= screen_h) return 0;
     if (rows > (int)t[HP_H_MOST]) rows = (int)t[HP_H_MOST];
-    if (rows > 200 - top) rows = 200 - top;
+    if (rows > screen_h - top) rows = screen_h - top;
     unsigned at = seg * 16u + off;                 /* (the HMA's, FFFF:xxxx, often: the memory goes past 1 MB) */
     if (at + (unsigned)(rows * pw) > MEM_SIZE) return 0;
     *picture = g_cpu->mem + at;
@@ -105,8 +105,7 @@ void panel_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal)
 {
     const uint8_t *pic;
     int x0, top, pw, rows;
-    if (!panel_picture(&pic, &x0, &top, &pw, &rows)) return;
-    if (rows > h - top) rows = h - top;
+    if (!panel_picture(h, &pic, &x0, &top, &pw, &rows)) return;
     int w4 = pw / 4;
     const unsigned *t = hp();
     unsigned ds = rd16(t[HP_POINTER_DS]);

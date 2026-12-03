@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import re
+import shutil
 import statistics
 import subprocess
 import sys
@@ -14,14 +15,19 @@ def walk(player, game):
     for enabled in ("0", "1"):
         with tempfile.TemporaryDirectory() as tmp:
             capture = Path(tmp, "trace")
+            # A new game writes its working GFF files. Give both runs the same starting files.
+            working_game = Path(tmp, "game")
+            shutil.copytree(game, working_game)
             with capture.open("w") as out:
-                subprocess.run([player, "--headless", "--game", game, "--seconds", "150",
+                result = subprocess.run([player, "--headless", "--game", str(working_game), "--seconds", "150",
                                 "--input", route], env=dict(os.environ, DS_WIDE=enabled,
-                                DS_WIDE_STATS="1", SDL_AUDIODRIVER="dummy"),
-                               stdout=out, stderr=out, check=True, timeout=240)
+                                DS_WIDE_STATS="1", DS_CLOCK="1000000000", DS_QUIET="1", SDL_AUDIODRIVER="dummy"),
+                               stdout=out, stderr=out, timeout=240)
             trace = capture.read_text(errors="replace")
             if sys.platform == "win32":
                 trace += (Path(player).resolve().parent / "dsun.log").read_text(errors="replace")
+            if result.returncode:
+                raise SystemExit(f"Game exited with {result.returncode}\n" + trace[-3000:])
         metrics = {"interval between map flips": r"interval_us=(\d+)"}
         if enabled == "1":
             metrics.update({"four new pages": r"pages=4 us=(\d+) ok",
@@ -35,6 +41,8 @@ def walk(player, game):
                     f"Median {statistics.median(samples):.2f} ms, "
                     f"p95 {samples[(95 * len(samples) - 1) // 100]:.2f} ms.")
             print(line)
+            if os.environ.get("GITHUB_ACTIONS"):
+                print("::notice title=Shattered Lands walk::" + line)
             if os.environ.get("GITHUB_STEP_SUMMARY"):
                 with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
                     print("-", line, file=summary)

@@ -262,8 +262,11 @@ and no game.gog: the CD's files are missing` when it finds neither.
 
 ## While you play
 
-- **The window** opens at three times the game's size and can be resized;
-  the picture keeps its 4:3 shape. **F11** or **Alt+Enter** switches to full
+- **The window** can be resized. Shattered Lands shows a 16:9 map with the centred interface.
+  With the mod, the combat log opens at bottom right.
+  Clicks on the extra map outside the original view are ignored. Full-screen menus, inventory,
+  dialogue and the overhead map use the original 4:3 display. Set `DS_WIDE=0` to use that
+  display throughout. Wake of the Ravager uses 4:3 throughout. **F11** or **Alt+Enter** switches to full
   screen and back. Closing the window ends the game at once, without saving.
   The size and full screen are remembered for the next start in `dsun.ini`
   beside the program (`window=960x720`, `fullscreen=0`); a third line,

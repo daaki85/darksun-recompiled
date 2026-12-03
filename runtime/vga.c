@@ -140,6 +140,16 @@ void mem_watch_init(void)
 }
 extern void dispatch_backtrace(void);
 
+/* Every ordinary RAM access goes through these two hooks too. Keep the
+ * VGA paths out of line so their register saves only run for VGA addresses. */
+static __attribute__((noinline)) int video_write(uint32_t addr, uint8_t val)
+{
+    uint16_t a = (uint16_t)(addr - 0xA0000);
+    if (chain4()) { g_plane[a & 3][a >> 2] = val; return 1; }
+    planar_write(a, val);
+    return 1;
+}
+
 int recomp_mem_write8(CPU *cpu, uint32_t addr, uint8_t val)
 {
     (void)cpu;
@@ -148,9 +158,14 @@ int recomp_mem_write8(CPU *cpu, uint32_t addr, uint8_t val)
         dispatch_backtrace();
     }
     if (addr < 0xA0000 || addr >= 0xB0000) return 0;
+    return video_write(addr, val);
+}
+
+static __attribute__((noinline)) int video_read(uint32_t addr, uint8_t *out)
+{
     uint16_t a = (uint16_t)(addr - 0xA0000);
-    if (chain4()) { g_plane[a & 3][a >> 2] = val; return 1; }
-    planar_write(a, val);
+    if (chain4()) { *out = g_plane[a & 3][a >> 2]; return 1; }
+    *out = planar_read(a);
     return 1;
 }
 
@@ -158,10 +173,7 @@ int recomp_mem_read8(CPU *cpu, uint32_t addr, uint8_t *out)
 {
     (void)cpu;
     if (addr < 0xA0000 || addr >= 0xB0000) return 0;
-    uint16_t a = (uint16_t)(addr - 0xA0000);
-    if (chain4()) { *out = g_plane[a & 3][a >> 2]; return 1; }
-    *out = planar_read(a);
-    return 1;
+    return video_read(addr, out);
 }
 
 /* ---- ports --------------------------------------------------------------------- */
@@ -271,12 +283,36 @@ void wide_vga_mask(int seg, uint8_t *mask)
     for (int i = 0; i < 64000; i++) mask[i] = work.tag[i & 3][base + (i >> 2)];
 }
 
+/* CRTC line compare restarts addressing at zero below the split. Both the
+ * native display and the live centre must follow the same scanlines. */
+static int scanline_height(void)
+{
+    return (g_crtc[9] & 31) + 1 + ((g_crtc[9] >> 7) & 1);
+}
+
+static int split_row(void)
+{
+    unsigned compare = g_crtc[0x18] | ((g_crtc[7] & 16) << 4) | ((g_crtc[9] & 64) << 3);
+    return (compare + 1) / scanline_height();
+}
+
+static unsigned row_address(int y, unsigned start, unsigned pitch, int split)
+{
+    return y >= split ? (unsigned)(y - split) * pitch : start + (unsigned)y * pitch;
+}
+
 void wide_vga_live(uint8_t *pixels, uint8_t *pointer)
 {
-    unsigned base = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
-    for (int i = 0; i < 64000; i++) {
-        pixels[i] = live.plane[i & 3][(base + (i >> 2)) & 65535];
-        pointer[i] = live.tag[i & 3][(base + (i >> 2)) & 65535];
+    unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
+    unsigned pitch = g_crtc[0x13] * 2u;
+    int split = split_row();
+    for (int y = 0; y < 200; y++) {
+        unsigned row = row_address(y, start, pitch, split);
+        for (int x = 0; x < 320; x++) {
+            unsigned at = (row + (unsigned)(x >> 2)) & 65535;
+            pixels[y*320 + x] = live.plane[x & 3][at];
+            pointer[y*320 + x] = live.tag[x & 3][at];
+        }
     }
 }
 
@@ -299,15 +335,13 @@ void vga_render(uint32_t *rgba, int *w, int *h)
     unsigned start = ((unsigned)g_crtc[0x0C] << 8) | g_crtc[0x0D];
     unsigned pitch = g_crtc[0x13] * 2u;                 /* bytes per line, byte mode */
     unsigned vde = g_crtc[0x12] | ((g_crtc[0x07] & 0x02) << 7) | ((g_crtc[0x07] & 0x40) << 3);
-    int dbl = (g_crtc[0x09] & 0x1F) + 1 + ((g_crtc[0x09] & 0x80) ? 1 : 0);
-    if (vde) H = (int)(vde + 1) / (dbl > 0 ? dbl : 1);
+    if (vde) H = (int)(vde + 1) / scanline_height();
     if (H > 240 || H < 100) H = 200;
-    unsigned lc = g_crtc[0x18] | ((g_crtc[0x07] & 0x10) << 4) | ((g_crtc[0x09] & 0x40) << 3);
-    int lc_line = (int)(lc + 1) / (dbl > 0 ? dbl : 1);
+    int lc_line = split_row();
     uint32_t pal[256];
     wide_vga_palette(pal);
     for (int y = 0; y < H; y++) {
-        unsigned row = (y >= lc_line) ? (unsigned)(y - lc_line) * pitch : start + (unsigned)y * pitch;
+        unsigned row = row_address(y, start, pitch, lc_line);
         g_row_at[y] = row;
         for (int x = 0; x < W; x++) {
             uint8_t c;

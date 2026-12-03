@@ -14,6 +14,7 @@ void wide_dos_read(CPU *cpu);
 void wide_init(void);
 void wide_flip(CPU *cpu);
 void wide_abort(const char *service);
+int wide_enabled(void);
 int wide_active(void);
 int wide_present(uint32_t *rgba);
 int wide_mouse(int wx, int wy, int *x, int *y);
@@ -26,5 +27,5 @@ void wide_vga_palette(uint32_t *pal);
 void wide_vga_live(uint8_t *pixels, uint8_t *pointer);
 recomp_fn dispatch_lookup(unsigned lin);
 void panel_hide_in_pass(CPU *copy);
-int panel_picture(const uint8_t **pic, int *x, int *y, int *w, int *h);
+int panel_picture(int screen_h, const uint8_t **pic, int *x, int *y, int *w, int *h);
 #endif
