@@ -346,6 +346,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     static int pw = 320, ph = 200;       /* the picture as last drawn, shown in a 4:3 logical area pw x pw*3/4 */
     static uint32_t wide_pixels[WIDE_OUTPUT_W * WIDE_OUTPUT_H];
     int showing_wide = 0;
+    const char *fight_input = measure_display ? getenv("DS_RAV_BATTLE_INPUT") : NULL;
     double next_shot = 1.0;
     int shot = 0;
     while (g_exit_code < 0) {
@@ -395,6 +396,13 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 mouse_button(g_mb | bit);
             }
             if (e.type == SDL_MOUSEBUTTONUP) mouse_button(g_mb & ~bit);
+        }
+        if (fight_input && wide_benchmark_in_fight()) {
+            /* Stop the opening dialogue script as soon as combat starts. */
+            g_nacts = g_next_act = 0;
+            parse_input(fight_input);
+            for (int i=0; i<g_nacts; i++) g_acts[i].t += now;
+            fight_input = NULL;
         }
         run_actions(now, measure_display && now >= 25.0);
         { extern void audio_pump(void); audio_pump(); }

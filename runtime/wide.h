@@ -19,6 +19,7 @@ int wide_enabled(void);
 int wide_active(void);
 int wide_present(uint32_t *rgba);
 unsigned wide_presented_sequence(int wide);
+int wide_benchmark_in_fight(void);
 int wide_mouse(int wx, int wy, int *x, int *y);
 extern int wide_world_objects, wide_world_terrain;
 int ravager_tile(CPU *cpu);

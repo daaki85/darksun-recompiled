@@ -49,6 +49,13 @@ def run(args, case):
         seconds = 150 if case == "fight" else 105
         log = root / "output"
         env = dict(os.environ, DS_WIDE="0" if args.stock else "1", DS_WIDE_STATS="1", SDL_AUDIODRIVER="dummy", DS_QUIET="1")
+        if case == "fight" and args.display:
+            # The stock game's Computer Control buttons let the enemy and party act.
+            # Absolute-time inputs after combat starts could instead reopen a menu.
+            env["DS_RAV_BATTLE_INPUT"] = ("2:key=C 5:click=47,53 7:click=98,53 "
+                "9:click=47,112 11:click=98,112 13:key=ESC "
+                + " ".join(f"{t}:key=Q {t+1}:key=E" for t in range(25,100,5)))
+            seconds = 210
         if case == "centre":
             env.update(DS_WIDE_CHECK_CENTRE="1", DS_WIDE_CHECK_RIM="1")
             seconds = 62
@@ -154,6 +161,11 @@ def run(args, case):
                     if frames[seq][0] != frames[prior][0]:
                         scrolling_present.append(elapsed)
                 previous_frame = seq,int(at)
+            if case == "fight":
+                all_combat = work[1] + work[2] + work[3]
+                report(label + "fight all updates through first present", all_combat)
+                if len(all_combat) < 32:
+                    raise RuntimeError(f"Only {len(all_combat)} distinct combat updates")
             for kind, name in ((1,"party update"), (2,"standalone redraw"), (3,"camera update")):
                 if work[kind]:
                     report(label + case + " " + name + " through first present", work[kind])

@@ -34,7 +34,8 @@ static jmp_buf escape;
 static const char *failure;
 static int stats;
 static uint64_t last_flip;
-static SDL_atomic_t flip_sequence;
+static SDL_atomic_t flip_sequence, benchmark_fight;
+int wide_benchmark_in_fight(void) { return SDL_AtomicGet(&benchmark_fight); }
 static unsigned frame_depth, frame_kind;
 static uint64_t frame_start, frame_end;
 
@@ -304,6 +305,8 @@ void wide_flip(CPU *cpu)
     int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
     int region = mem_read16(cpu, ds, region_offset), page = mem_read16(cpu, gfx, 6);
     if (stats && ravager) {
+        int in_fight = mem_read16(cpu, g_game->entry_cs+0x3C10, 0x19);
+        SDL_AtomicSet(&benchmark_fight, screen == 1 && in_fight >= 2);
         int seq = SDL_AtomicAdd(&flip_sequence, 1) + 1;
         uint64_t now = host_us();
         if (screen == 1 && frame_start)
@@ -320,7 +323,7 @@ void wide_flip(CPU *cpu)
             }
             fprintf(stderr, "[rav-flip] at=%llu dt=%llu camera=%d,%d fight=%u seq=%d leader=%d,%d\n",
                     (unsigned long long)now, (unsigned long long)(now-last_flip), x, y,
-                    mem_read16(cpu, g_game->entry_cs+0x3C10, 0x19), seq,
+                    in_fight, seq,
                     (int16_t)mem_read16(cpu,ds,pos), (int16_t)mem_read16(cpu,ds,pos+2));
         }
     }
