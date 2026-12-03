@@ -14,6 +14,10 @@ on:
         description: "Publish a release: the tag to make on this commit (vX.Y, or vX.Y-alpha); empty for a plain run"
         required: false
         default: ""
+# Exercise the held world-light helpers and their matching playtest kit.
+# Once the PR lands, main resumes selecting from the released mod history.
+env:
+  CI_MOD_COMMIT: ${{ (github.head_ref || github.ref_name) == 'codex/world-light-entry-lists' && '1c4cc507aa76a893bcc6d02924c7ef8cec2ebd21' || '' }}
 jobs:
   linux:
     runs-on: ubuntu-24.04
