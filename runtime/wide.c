@@ -15,6 +15,8 @@ typedef struct {
 } WideMap;
 
 static WideMap map;
+/* The guest viewport moves within the host viewport at a world boundary. */
+static int world_left, world_top, inset_x = 160, inset_y = 80;
 static unsigned refresh_quadrant;
 static int pages;
 static uint8_t lit[WIDE_H][WIDE_W];
@@ -128,9 +130,13 @@ static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
 
 static void draw_world(CPU *cpu, int x, int y, int region, int page)
 {
-    int dx = x-map.camera_x, dy = y-map.camera_y;
+    int left = clamp(x-160, 2048-WIDE_W), top = clamp(y-80, 1568-WIDE_H);
+    int dx = left-world_left, dy = top-world_top;
+    world_left = left;
+    world_top = top;
+    inset_x = x-left;
+    inset_y = y-top;
     int full = !map.ready || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
-    int left = x-160, top = y-80;
     if (!full && (dx || dy)) {
         int x0 = dx < 0 ? -dx : 0, n = WIDE_W - abs(dx);
         int start = dy < 0 ? WIDE_H-1 : 0, step = dy < 0 ? -1 : 1;
@@ -250,7 +256,7 @@ void wide_flip(CPU *cpu)
     wide_drawing = 1;
     if (!setjmp(escape)) {
         draw_world(cpu, x, y, region, page);
-        light_world(cpu, x - 160, y - 80);
+        light_world(cpu, world_left, world_top);
         draw_ui(cpu, x, y, page);
     }
     wide_vga_end();
@@ -300,8 +306,8 @@ int wide_present(uint32_t *rgba)
         uint32_t *dst = rgba+y*3*WIDE_OUTPUT_W;
         for (int x = 0; x < WIDE_W; x++) {
             uint32_t colour = map.visible[y][x] ? pal[night ? lit[y][x] : map.world[y][x]] : 0xFF000000;
-            if (x >= 160 && x < 480 && y >= 80 && y < 280) {
-                int i = (y-80)*320 + x-160;
+            if (x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200) {
+                int i = (y-inset_y)*320 + x-inset_x;
                 if (!map.ui[i] && !pointer[i] && !map.pointer[i]) colour = pal[live[i]];
             }
             dst[3*x] = dst[3*x+1] = dst[3*x+2] = colour;
@@ -324,8 +330,8 @@ int wide_present(uint32_t *rgba)
             }
         }
     }
-    int mx = map.mouse_seen ? map.mouse_x - 5*map.hotspot_x : 480 + 3*map.pointer_x;
-    int my = map.mouse_seen ? map.mouse_y - 5*map.hotspot_y : 240 + 3*map.pointer_y;
+    int mx = map.mouse_seen ? map.mouse_x - 5*map.hotspot_x : 3*(inset_x+map.pointer_x);
+    int my = map.mouse_seen ? map.mouse_y - 5*map.hotspot_y : 3*(inset_y+map.pointer_y);
     for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
         int sx = map.pointer_x + x, sy = map.pointer_y + y;
         int dx = mx + 5*x, dy = my + 5*y;
@@ -362,9 +368,9 @@ int wide_mouse(int wx, int wy, int *x, int *y)
         SDL_UnlockMutex(lock);
         if (ui) { *x = ux; *y = uy; return 1; }
     }
-    if (wx < 480 || wx >= 1440 || wy < 240 || wy >= 840) return 0;
-    *x = (wx - 480) / 3;
-    *y = (wy - 240) / 3;
+    if (wx < 3*inset_x || wx >= 3*(inset_x+320) || wy < 3*inset_y || wy >= 3*(inset_y+200)) return 0;
+    *x = wx / 3 - inset_x;
+    *y = wy / 3 - inset_y;
     SDL_LockMutex(lock);
     int covered = map.ui[*y*320 + *x];
     SDL_UnlockMutex(lock);
