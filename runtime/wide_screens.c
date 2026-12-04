@@ -5,6 +5,7 @@
 
 #include "conversation_art.h"
 #include "wide_windows.h"
+#include "wide_creation.h"
 #include <stdio.h>
 #include <SDL.h>
 static char speech_text[2048], choices[5][52], reply_title[52];
@@ -170,6 +171,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     selected_hit=NULL;
     kreen=zero_psp=0;
     sequel=ravager;
+    if (screen!=0) wide_creation_read(cpu,ds,ravager,screen);
     if (screen!=2) {
         wide_shop_close();
         damage_owner=damage_window=inventory_window=0;

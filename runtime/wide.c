@@ -3,6 +3,7 @@
 #include "wide.h"
 #include "shop_shelf.h"
 #include "conversation_art.h"
+#include "wide_creation.h"
 #include <SDL.h>
 #include <setjmp.h>
 #include <stdlib.h>
@@ -420,6 +421,16 @@ void wide_sample_windows(CPU *cpu)
     int screen=mem_read16(cpu,ds,screen_offset);
     static int probe=-1;
     if (probe<0) probe=getenv("DS_WIDE_PROBE")!=NULL;
+    if (screen==0) {              /* the creation panel follows the sheet */
+        static uint64_t next_creation;
+        uint64_t now=host_us();
+        if (now>=next_creation) {
+            next_creation=now+50000;
+            SDL_LockMutex(lock);
+            wide_creation_read(cpu,ds,ravager,screen);
+            SDL_UnlockMutex(lock);
+        }
+    }
     if (screen!=2 && previous==screen && !probe) return;
     static uint64_t next_sample;
     uint64_t now=host_us();
@@ -827,6 +838,10 @@ int wide_present(uint32_t *rgba)
         /* Title, menus, creation and cut scenes: the stock picture at the
          * interface's square 5x, centred on black. */
         if (screen==0) retained=have_before=0;
+        if (screen==0 && wide_creation_draw(rgba, pal, live)) {
+            SDL_UnlockMutex(lock);
+            return 1;
+        }
         /* Continue a plain background (the four corners agree); otherwise
          * the border colour, index 0, as on the monitor. */
         unsigned edge = live[0]==live[319] && live[0]==live[63680] && live[0]==live[63999] ? live[0] : 0;
@@ -864,6 +879,11 @@ int wide_mouse(int wx, int wy, int *x, int *y)
     const uint8_t *pic;
     int px, py, pw, ph;
     SDL_LockMutex(lock);
+    int on_board;
+    if (fallback && wide_creation_mouse(wx, wy, x, y, &on_board)) {
+        SDL_UnlockMutex(lock);
+        return on_board;
+    }
     if (fallback || wide_screen_open()) {
         int hit=fallback ? wx>=UI_LEFT && wy>=UI_TOP && wx<UI_LEFT+1600 && wy<UI_TOP+1000
                          : wide_screen_hit(wx,wy,x,y);

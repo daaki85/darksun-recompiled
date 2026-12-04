@@ -9,7 +9,8 @@ both games (`runtime/wide.c`, `wide_present`):
 | Wide map | screen word 1 (SL DS:0BC9h, Ravager DS:0DABh) and a ready wide picture | [Shattered Lands](SHATTERED-LANDS-WIDE.md), [Ravager](RAVAGER-WIDE-MAP.md) |
 | Own wide layout | screen word 2, top window a conversation (3007/3008, 12500/12501), the inventory or shop (13500) or the item box over it (15502) | `runtime/wide_screens.c` |
 | Window layer | screen word 2, any other window stack | `runtime/wide_windows.c` |
-| Whole picture at 5× | anything else: title, intro, main menu, character creation, cut scenes, a load in progress, a map flip whose wide draw was abandoned | `wide_present` |
+| Creation with its information panel | screen word 0, a creation window up (SL 3011–3013, Ravager 19503–19505), and the Obsidian Loader's index | `runtime/wide_creation.c` |
+| Whole picture at 5× | anything else: title, intro, main menu, character creation in a stock game, cut scenes, a load in progress, a map flip whose wide draw was abandoned | `wide_present` |
 
 The window ids are the game's own (the `+08h` word of each record in the activation list, SL
 DS:A12Fh, Ravager DS:A105h, count two bytes below). The same ids serve both games: game menu
@@ -34,6 +35,22 @@ the overhead map; the HUD's pixels are taken from the frame's interface tags). T
 place matches anything. A pixel inside a window that happens to equal the map stays, since the
 clearing only runs inward from the outside.
 
+## Character creation
+
+With the Obsidian Edition, character creation shows the stock board at 4× on the left (1280×800,
+guest (x, y) at canvas (24 + 4x, 140 + 4y), where clicks reach it) and a stone panel on the right
+with the manual's words for what is being made, as the sheet has it: the kit when one is chosen,
+else the class, or each class of a multiclass character. A class shows its line from the Player's
+Guide ("How it plays", its needs and hit die); a kit its description, who may take it, and what
+it gains and costs, from KITS.md. The text shrinks from 4× to 3× or 2× to fit.
+
+The Loader writes the text (its `dsloader/creationinfo.py`, read from the manual itself so the
+two never differ) to its launch folder and names the file in `DS_WIDE_CREATION`: plain ASCII,
+`DSC1` then one record a subject (`class 3` or `kit RACE CLASSES N`, then `title`, `text`, `need`,
+`gives`, `costs` lines, then `end`). The panel follows the creation sheet (far pointer SL
+DS:119Ch, Ravager DS:1429h; race, classes and kit byte at +18h/+21h/+43h, Ravager +12h/+1Bh/+3Dh)
+every 50 ms. A stock game has no index, and its creation stays the whole picture at 5×.
+
 ## The whole picture at 5×
 
 Screens with no map behind them show the stock 320×200 picture at a square 5× (1600×1000) in the
@@ -43,7 +60,7 @@ picture reach the game; the margin takes none. The art is the original's; nothin
 
 ## Checking
 
-`tests/wide_units.sh` builds and runs the C tests of the window mask and the hit regions (no game
+`tests/wide_units.sh` builds and runs the C tests of the window mask, the hit regions and the creation panel's index (no game
 needed; CI runs it). `DS_WIDE_PROBE=1` logs every change of screen word and window stack
 (`[wide-probe] seconds screen=N n=count [id x,y wxh] ...`), the way to identify a new screen.
 `DS_WIDE_DUMP=file` writes, at each window-layer frame, the live picture (64,000 bytes), the map

@@ -13,6 +13,9 @@ What changed, newest first. The dates are the commits'.
   box stay. Clicks go where they did.
 - The title, the main menu, character creation and the cut scenes show at the same square 5x on
   their own background colour instead of stretched to 4:3.
+- Character creation with the Obsidian Edition: the board at 4× beside a panel with the manual's
+  words for the class or kit being made (what it is, who may take it, what it gains and costs),
+  from the text the Loader now publishes (`DS_WIDE_CREATION`).
 
 **The combat log's panel drawn by the program** (1 December; widescreen phase 1, both games)
 - The mod's combat log panel is now drawn by the program on top of the picture, not copied into
