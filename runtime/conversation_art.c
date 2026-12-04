@@ -322,6 +322,20 @@ void conversation_slab(uint32_t *dst,const uint32_t *pal,PanelRect r)
         }
     }
 }
+/* Match the six native sheet scanlines, omitting the font's baked shadow.
+ * The sheet compositor supplies the same shadow to every field. */
+void inventory_field_text(uint8_t rows[6][320],int x,const char *text)
+{
+    for (const unsigned char *p=(const unsigned char *)text;*p;p++) {
+        unsigned w=u16(font+glyph[*p]);
+        if (x<0 || x>=320 || w>(unsigned)(320-x)) return;
+        for (unsigned y=0;y<6 && y+2<height;y++)
+            for (unsigned k=0;k<w;k++)
+                if (font[glyph[*p]+2+(y+2)*w+k]==254) rows[y][x+k]=1;
+        x+=(int)w;
+    }
+}
+
 int conversation_line_width(const char *text,int scale)
 {
     int width=0;

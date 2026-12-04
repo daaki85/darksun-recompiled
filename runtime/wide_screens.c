@@ -267,11 +267,10 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
     if (has_languages) {
         char chance[8];
         snprintf(chance,sizeof chance,"%u",selected_text->languages);
-        /* FONT 100 has two blank rows above the ink. Align with the guest
-         * skill rows and their value column (guest x 301 versus label x 275). */
-        int top=446+6*skill_spacing-2*4;
-        conversation_line(dst,1590,top,"READ",4,gold);
-        conversation_line(dst,1590+(301-275)*4,top,chance,4,white);
+        uint8_t rows[6][320]={{0}};
+        inventory_field_text(rows,0,"READ");
+        inventory_field_text(rows,26,chance);
+        labelled_field(dst,(const uint8_t *)rows,1,0,0,45,1590,446+6*skill_spacing);
     }
     conversation_heading(dst,(PanelRect){1000,656,586,44},"Weapons",white);
     const int col[]={1002,1290,1484,1680,1764};

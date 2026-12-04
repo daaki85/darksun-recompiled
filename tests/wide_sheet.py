@@ -25,6 +25,17 @@ def compare(native, wide, languages=False):
     for i in range(6):
         field(275, 55+7*i, 45, 1590, 446+(32 if languages else 36)*i)  # includes empty skill rows
 
+    if languages:
+        # Every visible shadow pixel is one game pixel down and right of ink.
+        # Check its full footprint so a heavier baked font shadow cannot return.
+        row = wide.crop((1590, 638, 1774, 666))
+        foreground = {(x, y) for y in range(row.height) for x in range(row.width)
+                      if row.getpixel((x, y)) in inks}
+        assert foreground
+        shadow = {(x, y) for y in range(row.height) for x in range(row.width)
+                  if row.getpixel((x, y)) == (38, 35, 49)}
+        assert shadow == {(x+4, y+4) for x, y in foreground} - foreground
+
     # Every guest T-number belongs to the corresponding displayed weapon.
     rows = [y for y in range(122, 165, 7) if native.getpixel((298, y)) == source_ink]
     if not rows:
