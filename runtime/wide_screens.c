@@ -176,8 +176,10 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
                 char name[1024];
                 snprintf(name,sizeof name,"%s.%u",dump,dumps++);
                 FILE *f=fopen(name,"wb");
-                if (f) { fwrite(cpu->mem,1,0xa0000,f); fclose(f); }
-                fprintf(stderr,"[wide-probe] memory in %s (DS %04X)\n",name,ds);
+                int ok=f && fwrite(cpu->mem,1,0xa0000,f)==0xa0000;
+                if (f && fclose(f)) ok=0;
+                if (ok) fprintf(stderr,"[wide-probe] memory in %s (DS %04X)\n",name,ds);
+                else fprintf(stderr,"[wide-probe] could not write %s\n",name);
             }
         }
     }
