@@ -16,5 +16,6 @@ void conversation_slab(uint32_t *pixels,const uint32_t *palette,PanelRect rect);
 void conversation_heading(uint32_t *pixels,PanelRect rect,const char *text,uint32_t ink);
 int conversation_line_width(const char *text,int scale);
 void conversation_line(uint32_t *dst,int x,int y,const char *text,int scale,uint32_t ink);
+int conversation_text_scaled(uint32_t *pixels,PanelRect rect,const char *text,uint32_t ink,int scale);
 int conversation_text(uint32_t *pixels, PanelRect rect,const char *text,uint32_t ink);
 #endif

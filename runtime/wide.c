@@ -444,7 +444,7 @@ void wide_shop_close(void)
     shop_action=SHOP_IDLE;
 }
 
-static unsigned shop_buyer(CPU *cpu)
+unsigned wide_inventory_member(CPU *cpu)
 {
     /* The inventory opener stores its customer argument in this window state. */
     return mem_read16(cpu,g_game->entry_cs+(ravager?0x3e71:0x3931),ravager?0xb44:0x25b);
@@ -459,7 +459,7 @@ static void shop_page(CPU *cpu)
     recomp_fn draw=dispatch_lookup(shop_segment*16+(ravager?0x82d:0x831));
     shown.page=current;
     shown.seller=shop_object;
-    shown.buyer=shop_buyer(cpu);
+    shown.buyer=wide_inventory_member(cpu);
     memset(&other,0,sizeof other);
     other.page=current^1;
     other.seller=shown.seller;
@@ -528,7 +528,7 @@ void wide_text_event(CPU *cpu,int kind)
         shop_records=mem_read32(cpu,cpu->ss,cpu->sp+4);
         shop_object=mem_read16(cpu,cpu->ss,cpu->sp+8);
         if (shop_action==SHOP_WAIT && shop_object==selected_seller &&
-            shop_buyer(cpu)==selected_buyer)
+            wide_inventory_member(cpu)==selected_buyer)
             mem_write16(cpu,ds,ravager?0x2932:0x2ed0,target_page);
         shop_ready=shop_total=0;
         memset(&shown,0,sizeof shown);
@@ -613,7 +613,7 @@ void wide_shop_mouse(int *x,int *y,int *b)
                 shop_deadline=now+80000;
             }
         } else if (shop_action==SHOP_PRESS && now>=shop_deadline) {
-            if (!shop_ready || selected_seller!=shop_object || selected_buyer!=shop_buyer(g_cpu) ||
+            if (!shop_ready || selected_seller!=shop_object || selected_buyer!=wide_inventory_member(g_cpu) ||
                 selected_seller!=shown.seller || selected_buyer!=shown.buyer ||
                 !shelf_same_offer(&shown,&selected) || !shelf_record_matches(g_cpu,ds,ravager,&selected)) {
                 shop_action=SHOP_IDLE;

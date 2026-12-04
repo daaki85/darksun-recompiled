@@ -15,6 +15,7 @@ void wide_init(void);
 void wide_text_event(CPU *cpu, int kind);
 void wide_screen_text(CPU *cpu, int kind);
 void wide_sample_windows(CPU *cpu);
+unsigned wide_inventory_member(CPU *cpu);
 void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen);
 int wide_shop_ready(void);
 int wide_shop_more(void);

@@ -4,6 +4,7 @@
 
 #include "conversation_art.h"
 #include <stdio.h>
+#include <SDL.h>
 static char speech_text[2048], choices[5][52], reply_title[52];
 static unsigned nchoices;
 static int fresh_speech=1;
@@ -37,6 +38,41 @@ static int sequel, last_damage_y=-1, damage_count;
 static struct { int row; char small[32], large[32]; } attacks[8];
 static uint8_t inventory_back[320*200];
 static int have_inventory_back;
+
+/* Loader widesheet.py replaces all four records atomically. Compare the
+ * native sheet before using a row, including after loads and party changes. */
+typedef struct {
+    uint8_t identity[72], languages;
+    char classes[64], kit[384];
+} PartyText;
+static PartyText party_text[4];
+static const PartyText *selected_text;
+
+static void read_party_text(CPU *cpu,unsigned ds)
+{
+    static uint64_t next_read;
+    const char *path=SDL_getenv("DS_WIDE_SHEETS");
+    if (!path || !*path) return;
+    uint64_t now=host_us();
+    if (now>=next_read) {
+        next_read=now+150000;
+        SDL_RWops *file=SDL_RWFromFile(path,"rb");
+        char header[4];
+        if (!file || SDL_RWread(file,header,4,1)!=1 || memcmp(header,"DSS1",4) ||
+            SDL_RWread(file,party_text,sizeof party_text,1)!=1)
+            memset(party_text,0,sizeof party_text);
+        if (file) SDL_RWclose(file);
+    }
+    unsigned member=wide_inventory_member(cpu);
+    if (member>=4) return;
+    unsigned bytes=sequel?0x48:0x47;
+    unsigned table=mem_read32(cpu,ds,sequel?0x19c5:0x1661);
+    unsigned at=(table>>16)*16+(table&0xffff)+member*bytes;
+    PartyText *row=&party_text[member];
+    if (table && at+bytes<=0xa0000 && row->classes[0] &&
+        !row->classes[sizeof row->classes-1] && !row->kit[sizeof row->kit-1] &&
+        !memcmp(cpu->mem+at,row->identity,bytes)) selected_text=row;
+}
 
 static int inventory_layout(unsigned ptr, Window w, Window parent)
 {
@@ -94,6 +130,7 @@ static void read_menu_line(CPU *cpu,unsigned ds,unsigned at,char out[52])
 void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
 {
     top_id=layout.count=0;
+    selected_text=NULL;
     sequel=ravager;
     if (screen!=2) {
         wide_shop_close();
@@ -130,6 +167,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
         region(speech,(PanelRect){50+portrait*5,36,1820-portrait*5,speech.h*5});
     } else if (!inventory_layout(top_ptr,w,parent)) return;
     top_id=w.id;
+    if (w.id==INVENTORY_WINDOW) read_party_text(cpu,ds);
 }
 
 int wide_screen_inventory(void) { return top_id==INVENTORY_WINDOW; }
@@ -181,11 +219,28 @@ static void sheet_label(uint32_t *dst,int x,int y,int width,const char *text,uin
     conversation_text(dst,(PanelRect){x,y,width,40},text,colour);
 }
 
+static void character_names(uint32_t *dst,const PartyText *row)
+{
+    const int x=242, width=690;
+    int scale=4;
+    while (scale>1 && conversation_line_width(row->classes,scale)>width) scale--;
+    conversation_line(dst,x,row->kit[0]?805:828,row->classes,scale,0xfff8f4dd);
+    if (!row->kit[0]) return;
+    PanelRect kit_area={x,841,width,54};
+    for (scale=4;scale>=1;scale--) {
+        if (conversation_text_scaled(NULL,kit_area,row->kit,0,scale)) {
+            conversation_text_scaled(dst,kit_area,row->kit,0xffffdf40,scale);
+            break;
+        }
+    }
+}
+
 static void sheet(uint32_t *dst,const uint8_t *live,int ink)
 {
     const uint32_t gold=0xffffdf40,white=0xfff8f4dd;
     conversation_heading(dst,(PanelRect){1000,148,536,44},"Attributes",white);
-    field(dst,live,ink,236,45,67,1610,150,gold);
+    labelled_field(dst,live,ink,236,45,67,1610,327);
+    if (selected_text) character_names(dst,selected_text);
     for (int i=0;i<6;i++)
         labelled_field(dst,live,ink,236,55+7*i,38,1002+(i%3)*263,206+(i/3)*38);
     labelled_field(dst,live,ink,236,115,38,1002,282);
@@ -203,9 +258,19 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
     }
     int skills=0;
     for (int i=0;i<6;i++) skills|=field_width(live,ink,275,55+7*i,45);
+    int has_languages=selected_text && selected_text->languages<=100 && field_width(live,ink,275,55,45);
+    int skill_spacing=has_languages?32:36;
     if (skills) {
         conversation_heading(dst,(PanelRect){1590,386,288,44},"Skills",white);
-        for (int i=0;i<6;i++) labelled_field(dst,live,ink,275,55+7*i,45,1590,446+36*i);
+        for (int i=0;i<6;i++) labelled_field(dst,live,ink,275,55+7*i,45,1590,446+skill_spacing*i);
+    }
+    if (has_languages) {
+        char chance[8];
+        snprintf(chance,sizeof chance,"%u%%",selected_text->languages);
+        int value_x=1876-conversation_line_width(chance,3);
+        int scale=1590+conversation_line_width("Read Languages",3)+12<=value_x?3:2;
+        conversation_line(dst,1590,638,"Read Languages",scale,gold);
+        conversation_line(dst,value_x,638,chance,3,white);
     }
     conversation_heading(dst,(PanelRect){1000,656,586,44},"Weapons",white);
     const int col[]={1002,1290,1484,1680,1764};
@@ -235,7 +300,7 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
             sheet_label(dst,col[3],dy-8,72,"1",white);
             if (!has_hit) {
                 sheet_label(dst,col[4],dy-8,120,"N/A",white);
-                conversation_line(dst,1370,670,"Bite has no separate THAC0",2,white);
+                conversation_line(dst,1310,670,"Bite has no separate THAC0",2,white);
             } else field(dst,live,ink,298,y,22,col[4],dy,white);
             n++;
             continue;

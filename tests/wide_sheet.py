@@ -3,7 +3,7 @@ import argparse
 from PIL import Image
 
 
-def compare(native, wide):
+def compare(native, wide, languages=False):
     if native.size != (320, 200) or wide.size != (1920, 1080):
         raise ValueError("Expected 320x200 native and 1920x1080 wide inventory captures")
     source_ink = native.getpixel((236, 15))  # first stroke in THAC0
@@ -17,9 +17,13 @@ def compare(native, wide):
                 if expected != actual:
                     raise AssertionError(f"Different glyph at guest ({sx+x}, {sy+y})")
 
-    field(236, 45, 67, 1610, 150)  # optional age
+    field(236, 45, 67, 1610, 327)  # optional age
+    for x in range(67):
+        for y in range(6):
+            if native.getpixel((236+x,45+y)) == source_ink:
+                assert wide.getpixel((1610+4*x,327+4*y)) == ((255,223,64) if x<26 else (248,244,221))
     for i in range(6):
-        field(275, 55+7*i, 45, 1590, 446+36*i)  # includes empty skill rows
+        field(275, 55+7*i, 45, 1590, 446+(32 if languages else 36)*i)  # includes empty skill rows
 
     # Every guest T-number belongs to the corresponding displayed weapon.
     rows = [y for y in range(122, 165, 7) if native.getpixel((298, y)) == source_ink]
@@ -47,6 +51,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("native")
     parser.add_argument("wide")
+    parser.add_argument("--languages", action="store_true", help="expect a seventh skill row")
     args = parser.parse_args()
     with Image.open(args.native) as native, Image.open(args.wide) as wide:
-        compare(native.convert("RGB"), wide.convert("RGB"))
+        compare(native.convert("RGB"), wide.convert("RGB"), args.languages)

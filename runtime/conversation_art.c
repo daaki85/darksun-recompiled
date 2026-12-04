@@ -346,12 +346,12 @@ void conversation_line(uint32_t *dst,int x,int y,const char *text,int scale,uint
     }
 }
 
-int conversation_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink)
+int conversation_text_scaled(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,int scale)
 {
     if (r.x < 0 || r.y < 0 || r.w <= 0 || r.h <= 0 ||
         r.w > WIDE_OUTPUT_W-r.x || r.h > WIDE_OUTPUT_H-r.y) return 0;
     const unsigned char *s=(const unsigned char *)text;
-    int x=0,y=0,scale=r.h<45?4:5;
+    int x=0,y=0;
     for(;*s;s++){
         unsigned w=u16(font+glyph[*s]);
         if(*s=='\r' || *s=='\n'){if(*s=='\r' && s[1]=='\n')s++;x=0;y+=9*scale;continue;}
@@ -371,6 +371,11 @@ int conversation_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink)
         x+=scale*w;
     }
     return 1;
+}
+
+int conversation_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink)
+{
+    return conversation_text_scaled(dst,r,text,ink,r.h<45?4:5);
 }
 
 static unsigned caption_upper(unsigned ch)
