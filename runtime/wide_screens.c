@@ -201,24 +201,43 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
         sheet_label(dst,1002,438+i*36,490,labels[i],gold);
         field(dst,live,ink,sx,sy,width,1536-width*4,446+i*36,white);
     }
-    if (field_width(live,ink,275,55,45)) {
+    int skills=0;
+    for (int i=0;i<6;i++) skills|=field_width(live,ink,275,55+7*i,45);
+    if (skills) {
         conversation_heading(dst,(PanelRect){1590,386,288,44},"Skills",white);
         for (int i=0;i<6;i++) labelled_field(dst,live,ink,275,55+7*i,45,1590,446+36*i);
     }
     conversation_heading(dst,(PanelRect){1000,656,586,44},"Weapons",white);
-    const int col[]={1002,1300,1504,1675,1764};
+    const int col[]={1002,1290,1484,1680,1764};
     const char *const headings[]={"Weapon","Small","Large","APR","THAC0"};
     for(int j=0;j<5;j++) sheet_label(dst,col[j],707,j==4?128:180,headings[j],gold);
+    int rows=0;
+    for (int y=122;y<=164;y+=7) rows+=inventory_dice_row(live,ink,y);
+    int spacing=rows>3?34:42;  /* three equipped weapons plus a racial bite */
     int n=0;
-    for (int y=122;y<=164 && n<3;y+=7) {
+    for (int y=122;y<=164 && n<4;y+=7) {
         if (!field_width(live,ink,236,y,60)) continue;
-        int dy=758+n*42;
+        int dy=758+n*spacing;
         int has_hit=field_width(live,ink,298,y,22);
         if (!inventory_dice_row(live,ink,y) && y<164 && inventory_dice_row(live,ink,y+7)) {
             field(dst,live,ink,236,y,61,col[0],dy,white);
             y+=7;
             has_hit=field_width(live,ink,298,y,22);
         } else if (!inventory_dice_row(live,ink,y)) {
+            continue;
+        }
+        int start;
+        int bite_width=inventory_bite_span(live,ink,y,&start);
+        if (bite_width) {
+            sheet_label(dst,col[0],dy-8,245,"Bite",white);
+            field(dst,live,ink,start,y,bite_width,col[1],dy,white);
+            field(dst,live,ink,start,y,bite_width,col[2],dy,white);
+            sheet_label(dst,col[3],dy-8,72,"1",white);
+            if (!has_hit) {
+                sheet_label(dst,col[4],dy-8,120,"N/A",white);
+                conversation_line(dst,1370,670,"Bite has no separate THAC0",2,white);
+            } else field(dst,live,ink,298,y,22,col[4],dy,white);
+            n++;
             continue;
         }
         int a=0;
@@ -237,7 +256,7 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
         } else {
             field(dst,live,ink,236,y,61,col[1],dy,white);
         }
-        if (has_hit) field(dst,live,ink,298,y,22,col[4]-15,dy,white);
+        if (has_hit) field(dst,live,ink,298,y,22,col[4],dy,white);
         else sheet_label(dst,col[4],dy-8,65,"-",white);
         n++;
     }

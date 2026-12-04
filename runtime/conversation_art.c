@@ -206,6 +206,17 @@ int inventory_sheet_ink(const uint8_t *live)
     return matches_ink(live,ink,236,15,"THAC0")?ink:-1;
 }
 
+/* The sheet puts the extra bite on its own line as an angle-bracketed
+ * damage roll. Return just the damage glyphs between the two delimiters. */
+int inventory_bite_span(const uint8_t *live,int ink,int y,int *start)
+{
+    if (!matches_ink(live,ink,236,y,"<")) return 0;
+    *start=236+u16(font+glyph['<']);
+    for (int x=*start+1;x<298;x++)
+        if (matches_ink(live,ink,x,y,">")) return x-*start;
+    return 0;
+}
+
 int inventory_dice_row(const uint8_t *live,int ink,int y)
 {
     for (int x=236;x<290;x++)
