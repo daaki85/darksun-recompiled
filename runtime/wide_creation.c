@@ -385,7 +385,7 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, c
         snprintf(notes, sizeof notes, "%s", e->notes ? e->notes : "");
         b[count++] = (Block){e->title, 1, 0};
         b[count++] = (Block){e->text, 0, 3};
-        b[count++] = (Block){"Scores", 1, 4};
+        b[count++] = (Block){"Score adjustment", 1, 4};
         b[count++] = (Block){e->scores, 0, 2};
         b[count++] = (Block){"Classes", 1, 4};
         b[count++] = (Block){e->classes, 0, 2};
