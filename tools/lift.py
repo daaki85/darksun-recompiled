@@ -427,6 +427,9 @@ def main(argv=None):
         lf.jump_tables = {int(ip): [cs * 16 + arm for arm in arms]
                           for ip, arms in f['tables'].items()}
         resumes = bool(sites_here) or cs in img.tsr_segs      # (the helper's near calls check their return too)
+        if lin in sheet_sites:
+            # The stock lift normally omits labels on straight-line instructions.
+            lf.jump_tables[-2] = [cs * 16 + sheet_sites[lin][0]]
         if resumes or lin in inside:                 # every instruction gets a label: the resume switch needs them
             lf.jump_tables[-1] = [cs * 16 + ip for ip in f['ips']]
         entry_ip = lin - cs * 16
