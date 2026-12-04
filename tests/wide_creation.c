@@ -2,6 +2,7 @@
  * is chosen (not 0, not FFh "taken back"), else each class. cc -DCREATION_PURE */
 #include "../runtime/wide_creation.h"
 #include <assert.h>
+#include <stdlib.h>
 #include <string.h>
 
 int main(void)
@@ -21,6 +22,22 @@ int main(void)
     assert(creation_subjects(4, pair, 0, e) == 2 && !strcmp(e[0]->title, "Fighter") && !strcmp(e[1]->title, "Thief"));
     assert(creation_subjects(2, pair, 1, e) == 2);           /* no such kit for that race: the classes */
     assert(creation_subjects(1, none, 0, e) == 0);
+    /* The widened board's stone: edges outside, the board's interior in place,
+     * the gaps between filled out and back, never a jump of more than a texel. */
+    assert(creation_fold(0, 270, 200, 35, 24) == 0 && creation_fold(269, 270, 200, 35, 24) == 199);
+    assert(creation_fold(35 + 100, 270, 200, 35, 24) == 100);
+    for (int t = 1; t < 270; t++) {
+        int d = creation_fold(t, 270, 200, 35, 24) - creation_fold(t - 1, 270, 200, 35, 24);
+        assert(d >= -1 && d <= 1);
+    }
+    for (int t = 1; t < 480; t++) {
+        int d = creation_fold(t, 480, 320, 5, 24) - creation_fold(t - 1, 480, 320, 5, 24);
+        assert(d >= -1 && d <= 1);
+    }
+    for (int t = 1; t < 196; t++) {                 /* the parchment, 90x125 to 144x196 */
+        int v = creation_fold(t, 196, 125, 0, 10);
+        assert(v >= 0 && v < 125 && abs(v - creation_fold(t - 1, 196, 125, 0, 10)) <= 1);
+    }
     char bad[] = "DSS1\n";
     assert(creation_index_parse(bad, strlen(bad)) == 0 && !creation_find("class 3"));
     return 0;

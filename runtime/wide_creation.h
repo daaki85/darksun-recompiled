@@ -1,14 +1,25 @@
 #ifndef DS_WIDE_CREATION_H
 #define DS_WIDE_CREATION_H
-/* The wide character creation: the stock board at 4x on the left and, from
- * the Obsidian Loader's index (DS_WIDE_CREATION, its creationinfo.py), the
- * manual's words for the class or kit being made on a stone panel at the
- * right. A stock game has no index: creation stays square 5x. */
+/* The wide character creation: the stock board widened to 16:9 with its own
+ * art. At 4x the 1920x1080 picture is 480x270 board texels: the game's stone
+ * (BMP 13001) fills them, the live board sits at the left, and on the right a
+ * burned parchment (BMP 13005) carries, from the Obsidian Loader's index
+ * (DS_WIDE_CREATION, its creationinfo.py), the manual's words for the class or
+ * kit being made. A stock game has no index: creation stays square 5x. */
 #include <stddef.h>
 #include <stdint.h>
 
-enum { CREATION_SCALE = 4, CREATION_LEFT = 24, CREATION_TOP = 140,
-       CREATION_PANEL_X = 1336, CREATION_PANEL_W = 560, CREATION_ENTRIES = 96 };
+enum { CREATION_SCALE = 4, CREATION_TEXELS_W = 480, CREATION_TEXELS_H = 270,
+       CREATION_BOARD_X = 5, CREATION_BOARD_Y = 35,          /* in board texels */
+       CREATION_LEFT = CREATION_BOARD_X*CREATION_SCALE, CREATION_TOP = CREATION_BOARD_Y*CREATION_SCALE,
+       CREATION_PATCH_X = 328, CREATION_PATCH_Y = 36, CREATION_PATCH_W = 144, CREATION_PATCH_H = 196,
+       CREATION_ENTRIES = 96 };
+
+/* Map a texel of the widened board to the stock picture's texel on one axis
+ * (LENGTH texels wide, the picture SOURCE, the board at OFFSET, its edge EDGE
+ * texels thick): the edges stay at the outside, the board's own interior
+ * stays in place, and the rest mirrors that interior. */
+int creation_fold(int texel, int length, int source, int offset, int edge);
 
 typedef struct { const char *key, *title, *text, *need, *gives, *costs; } CreationEntry;
 

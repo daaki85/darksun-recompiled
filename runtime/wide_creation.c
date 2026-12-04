@@ -75,8 +75,23 @@ int creation_subjects(int race, const uint8_t classes[3], int kit_byte, const Cr
     return found;
 }
 
+int creation_fold(int t, int length, int source, int offset, int edge)
+{
+    if (t < edge) return t;
+    if (t >= length - edge) return source - (length - t);
+    int lo = edge, hi = source - edge, u = t - offset;
+    if (u >= lo && u < hi) return u;
+    /* Between an edge and the board: out from the board's interior and back,
+     * so the stone runs on without a seam at either end. */
+    int d, gap, k;
+    if (u < lo) { d = t - edge; gap = offset; k = d < gap - d ? d : gap - d; }
+    else { d = t - (offset + hi); gap = length - edge - (offset + hi); k = d + 1 < gap - 1 - d ? d + 1 : gap - 1 - d; }
+    if (k > hi - lo - 1) k = hi - lo - 1;
+    return u < lo ? lo + k : hi - 1 - k;
+}
+
 #ifndef CREATION_PURE
-static int active, loaded;
+static int active, loaded, sequel, modded;
 static char *index_data;
 static const CreationEntry *shown[3];
 static int nshown;
@@ -99,6 +114,8 @@ static int creation_window(unsigned id)
 void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
 {
     active = 0;
+    sequel = ravager;
+    modded = g_game->tsr_cs != 0;
     if (screen != 0) return;
     load_index();
     if (!nentries || !conversation_art_load(ravager, g_game->tsr_cs != 0)) return;
@@ -121,17 +138,18 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
     active = 1;
 }
 
-static const uint32_t WHITE = 0xfff8f4dd, GOLD = 0xffffdf40;
+/* The ink of the board's own labels on parchment ("KITS", a class to take). */
+static uint32_t ink_for(void) { return sequel ? 0xff492410 : 0xff411808; }
+
+typedef struct { const char *text; int capitals, gap; } Block;
 
 /* The height wrapped text takes at SCALE in WIDTH, 0 if it never fits. */
 static int text_height(const char *text, int width, int scale)
 {
     for (int h = 9*scale; h <= WIDE_OUTPUT_H; h += 9*scale)
-        if (inventory_text_scaled(NULL, (PanelRect){0, 0, width, h}, text, 0, scale)) return h;
+        if (parchment_text(NULL, (PanelRect){0, 0, width, h}, text, 0, scale)) return h;
     return 0;
 }
-
-typedef struct { const char *text; uint32_t ink; int gap; } Block;
 
 /* Lay out the blocks at SCALE from Y; returns the bottom, or -1 if past LIMIT. */
 static int blocks(uint32_t *dst, const Block *b, int count, int x, int y, int width, int scale, int limit)
@@ -139,61 +157,80 @@ static int blocks(uint32_t *dst, const Block *b, int count, int x, int y, int wi
     for (int i = 0; i < count; i++) {
         if (!b[i].text || !*b[i].text) continue;
         y += b[i].gap*scale;
+        if (b[i].capitals) {                   /* labels at the board's own size */
+            if (y + 7*CREATION_SCALE > limit) return -1;
+            if (dst) parchment_capitals(dst, x, y, b[i].text, CREATION_SCALE, ink_for());
+            y += 7*CREATION_SCALE;
+            continue;
+        }
         int h = text_height(b[i].text, width, scale);
         if (!h || y + h > limit) return -1;
-        if (dst) inventory_text_scaled(dst, (PanelRect){x, y, width, h}, b[i].text, b[i].ink, scale);
+        if (dst) parchment_text(dst, (PanelRect){x, y, width, h}, b[i].text, ink_for(), scale);
         y += h;
     }
     return y;
 }
 
+static void texel(uint32_t *dst, int tx, int ty, uint32_t colour)
+{
+    for (int j = 0; j < CREATION_SCALE; j++) {
+        uint32_t *row = dst + (ty*CREATION_SCALE + j)*WIDE_OUTPUT_W + tx*CREATION_SCALE;
+        for (int i = 0; i < CREATION_SCALE; i++) row[i] = colour;
+    }
+}
+
 int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live)
 {
-    if (!active) return 0;
-    unsigned edge = live[0]==live[319] && live[0]==live[63680] && live[0]==live[63999] ? live[0] : 0;
-    for (int i = 0; i < WIDE_OUTPUT_W*WIDE_OUTPUT_H; i++) dst[i] = pal[edge];
-    for (int y = 0; y < 200*CREATION_SCALE; y++) {
-        const uint8_t *row = live + y/CREATION_SCALE*320;
-        uint32_t *out = dst + (CREATION_TOP + y)*WIDE_OUTPUT_W + CREATION_LEFT;
-        for (int x = 0; x < 320*CREATION_SCALE; x++) out[x] = pal[row[x/CREATION_SCALE]];
-    }
-    PanelRect panel = {CREATION_PANEL_X, CREATION_TOP, CREATION_PANEL_W, 200*CREATION_SCALE};
-    for (int y = 0; y < panel.h; y++)
-        for (int x = 0; x < panel.w; x++) {
-            unsigned index = conversation_stone_pixel(panel, x, y);
-            if (index) dst[(panel.y + y)*WIDE_OUTPUT_W + panel.x + x] = pal[index];
+    static uint8_t stone[320*200], patch[90*125];
+    if (!active || !creation_art_load(sequel, modded, stone, patch)) return 0;
+    /* The stone, widened; the live board over it wherever it differs from
+     * the bare stone (its parchment, figures, words and buttons). */
+    for (int ty = 0; ty < CREATION_TEXELS_H; ty++)
+        for (int tx = 0; tx < CREATION_TEXELS_W; tx++) {
+            int sx = creation_fold(tx, CREATION_TEXELS_W, 320, CREATION_BOARD_X, 24);
+            int sy = creation_fold(ty, CREATION_TEXELS_H, 200, CREATION_BOARD_Y, 24);
+            unsigned index = stone[sy*320 + sx];
+            int bx = tx - CREATION_BOARD_X, by = ty - CREATION_BOARD_Y;
+            if (bx >= 0 && by >= 0 && bx < 320 && by < 200 && live[by*320 + bx] != stone[by*320 + bx])
+                index = live[by*320 + bx];
+            texel(dst, tx, ty, pal[index]);
+        }
+    /* The parchment: its burned edges kept, its middle mirrored to size. */
+    for (int ty = 0; ty < CREATION_PATCH_H; ty++)
+        for (int tx = 0; tx < CREATION_PATCH_W; tx++) {
+            int sx = creation_fold(tx, CREATION_PATCH_W, 90, 0, 10);
+            int sy = creation_fold(ty, CREATION_PATCH_H, 125, 0, 10);
+            unsigned index = patch[sy*90 + sx];
+            if (index) texel(dst, CREATION_PATCH_X + tx, CREATION_PATCH_Y + ty, pal[index]);
         }
     if (!nshown) return 1;
-    int left = panel.x + 28, width = panel.w - 56, top = panel.y + 32, bottom = panel.y + panel.h - 24;
-    char heading[96] = "";
-    for (int i = 0; i < nshown; i++) {
-        if (i) strncat(heading, " / ", sizeof heading - strlen(heading) - 1);
-        strncat(heading, shown[i]->title, sizeof heading - strlen(heading) - 1);
-    }
-    conversation_heading(dst, (PanelRect){left, top, width, 44}, heading, WHITE, 1);
-    Block b[12];
+    int left = (CREATION_PATCH_X + 8)*CREATION_SCALE, width = (CREATION_PATCH_W - 15)*CREATION_SCALE;
+    int top = (CREATION_PATCH_Y + 7)*CREATION_SCALE;
+    int bottom = (CREATION_PATCH_Y + CREATION_PATCH_H - 6)*CREATION_SCALE;
+    Block b[16];
     int count = 0;
     if (nshown == 1) {
         const CreationEntry *e = shown[0];
-        b[count++] = (Block){e->text, WHITE, 0};
-        b[count++] = (Block){e->gives ? "Who may take it" : "Needs", GOLD, 4};
-        b[count++] = (Block){e->need, WHITE, 1};
+        b[count++] = (Block){e->title, 1, 0};
+        b[count++] = (Block){e->text, 0, 3};
+        b[count++] = (Block){e->gives ? "Who may take it" : "Needs", 1, 4};
+        b[count++] = (Block){e->need, 0, 2};
         if (e->gives) {
-            b[count++] = (Block){"Gains", GOLD, 4};
-            b[count++] = (Block){e->gives, WHITE, 1};
-            b[count++] = (Block){"Costs", GOLD, 4};
-            b[count++] = (Block){e->costs, WHITE, 1};
+            b[count++] = (Block){"Gains", 1, 4};
+            b[count++] = (Block){e->gives, 0, 2};
+            b[count++] = (Block){"Costs", 1, 4};
+            b[count++] = (Block){e->costs, 0, 2};
         }
     } else {
         for (int i = 0; i < nshown; i++) {
-            b[count++] = (Block){shown[i]->title, GOLD, i ? 4 : 0};
-            b[count++] = (Block){shown[i]->text, WHITE, 1};
-            b[count++] = (Block){shown[i]->need, WHITE, 2};
+            b[count++] = (Block){shown[i]->title, 1, i ? 5 : 0};
+            b[count++] = (Block){shown[i]->text, 0, 2};
+            b[count++] = (Block){shown[i]->need, 0, 2};
         }
     }
     int scale = 4;
-    while (scale > 2 && blocks(NULL, b, count, left, top + 56, width, scale, bottom) < 0) scale--;
-    blocks(dst, b, count, left, top + 56, width, scale, bottom); /* (as much as fits) */
+    while (scale > 2 && blocks(NULL, b, count, left, top, width, scale, bottom) < 0) scale--;
+    blocks(dst, b, count, left, top, width, scale, bottom); /* (as much as fits) */
     return 1;
 }
 

@@ -44,12 +44,20 @@ centred: as large as fits with a 40-pixel margin, at most 8× (CHOOSE A SPELL's 
 
 ## Character creation
 
-With the Obsidian Edition, character creation shows the stock board at 4× on the left (1280×800,
-guest (x, y) at canvas (24 + 4x, 140 + 4y), where clicks reach it) and a stone panel on the right
-with the manual's words for what is being made, as the sheet has it: the kit when one is chosen,
-else the class, or each class of a multiclass character. A class shows its line from the Player's
-Guide ("How it plays", its needs and hit die); a kit its description, who may take it, and what
-it gains and costs, from KITS.md. The text shrinks from 4× to 3× or 2× to fit.
+With the Obsidian Edition, character creation is the stock board widened to 16:9 with its own
+art: at 4× the 1920×1080 picture is 480×270 board texels. The game's stone behind the board (BMP
+13001, from the resource file the game draws it from: Ravager's Obsidian build reads its
+`RESOURC2.GFF`) fills them, its edges kept at the outside and its middle run on, out and back, so
+there is no seam (`creation_fold`). The live board sits at texel (5, 35), guest (x, y) at canvas
+(20 + 4x, 140 + 4y), where clicks reach it; wherever it differs from the bare stone (its parchment,
+figures, words and buttons) it is drawn over the stone, so its own edge goes and the stone simply
+continues. On the right a burned parchment (BMP 13005, its edges kept and its middle mirrored to
+144×196 texels) lines up with the board's own patches, and carries the manual's words for what is
+being made, as the sheet has it: the kit when one is chosen, else the class, or each class of a
+multiclass character. Titles and labels are in the class buttons' capitals and the board's dark
+ink, at the board's own size; the text is in the game font, shrinking from 4× to 3× or 2× to fit.
+A class shows its line from the Player's Guide ("How it plays", its needs and hit die); a kit its
+description, who may take it, and what it gains and costs, from KITS.md.
 
 The Loader writes the text (its `dsloader/creationinfo.py`, read from the manual itself so the
 two never differ) to its launch folder and names the file in `DS_WIDE_CREATION`: plain ASCII,
