@@ -6,8 +6,8 @@ What changed, newest first. The dates are the commits'.
 
 **No more 4:3 screens in the wide view** (4 December, both games)
 - Every window that opens over the map and has no wide layout of its own (the game menu, options,
-  save and load, the exit and other questions, USE, the overhead map, rest, level-up and new
-  spells, look and talk-to boxes) now shows at the interface's size in its own place over the
+  save and load, the exit and other questions, USE, the overhead map, and any other window
+  without a layout of its own) now shows at the interface's size in its own place over the
   darkened wide map, as the conversation and inventory do, instead of the whole picture at 4:3
   with dark bars. Cut corners show the map behind them; drop shadows and the game's own status
   box stay. Clicks go where they did.
