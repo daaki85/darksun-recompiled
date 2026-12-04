@@ -4,17 +4,67 @@
 # repository) and unpacks them (tools/ci_games.sh). Without the secret it builds nothing made from
 # a game, since every line of the lifted program comes from DSUN.EXE. Nothing unpacked or built from
 # a game goes into an artifact: this repository and its artifacts are public.
+#
+# How long it takes (docs/RELEASE.md, "The checks"): a pull request gets a smaller set than the full
+# one, which runs every night, on a release, on a run started by hand, and on a pull request labelled
+# "full checks". The smaller set leaves out the Linux speed measurements, the Windows TinyCC build and
+# Wake of the Ravager's (and the transfer utility's) Windows first starts; the Defender scan, Shattered
+# Lands' and both mod games' Windows first starts, the Linux release's starts and the whole suite stay.
+# A change to docs alone (Markdown, docs/) runs nothing. A new push to a pull request (or to main)
+# cancels the run it replaces, and a release run stops the other runs while it builds and starts them
+# again when it is done (make-room, give-back). The Linux job keeps its compiler cache between runs,
+# encrypted with the INSTALL_FILES_TOKEN secret, as everything it compiles is made from a game.
 name: build
 on:
   push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE', '.github/workflows/branch-cleanup.yml', '.github/scripts/branch_cleanup.py']
   pull_request:
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE', '.github/workflows/branch-cleanup.yml', '.github/scripts/branch_cleanup.py']
+  schedule:
+    - cron: '23 3 * * *'      # the full set every night (03:23 UTC)
   workflow_dispatch:
     inputs:
+      profile_first_start:
+        description: "Profile all five GCC module builds on Linux and compare them with the shell builders"
+        type: boolean
+        default: false
       release_tag:
         description: "Publish a release: the tag to make on this commit (vX.Y, or vX.Y-alpha); empty for a plain run"
         required: false
         default: ""
+# One run at a time for each pull request, and for main's pushes: a newer push cancels the older run.
+# Every other run (a release, a tag, the nightly, one started by hand) has a group of its own.
+concurrency:
+  group: build-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || (github.event_name == 'push' && github.ref == 'refs/heads/main') && 'main' || github.run_id }}
+  cancel-in-progress: true
+env:
+  # The full set of checks (see the top): every night, a release, a run started by hand, a labelled pull request
+  FULL: ${{ github.event_name != 'pull_request' && github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.pull_request.labels.*.name, 'full checks') }}
+  # A release: a pushed tag, or a run started by hand with release_tag
+  RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '') }}
 jobs:
+  # A release goes first: the other runs of this workflow (pull requests' checks, main's) are
+  # cancelled while it builds, and give-back starts them again once it is done.
+  make-room:
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+    runs-on: ubuntu-24.04
+    permissions: { actions: write }
+    outputs: { runs: "${{ steps.stop.outputs.runs }}" }
+    steps:
+      - id: stop
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          runs=
+          for status in in_progress queued waiting pending; do
+            for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?status=$status&per_page=100" --jq '.workflow_runs[].id'); do
+              [ "$id" = "$GITHUB_RUN_ID" ] && continue
+              gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" >/dev/null && runs="$runs $id" && echo "cancelled run $id, to start again after the release"
+            done
+          done
+          echo "runs=$runs" >> "$GITHUB_OUTPUT"
+
   linux:
     runs-on: ubuntu-24.04
     steps:
@@ -23,12 +73,33 @@ jobs:
       - name: Packages
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q cmake ninja-build libsdl2-dev python3-pil tcc innoextract nasm xvfb xauth xdotool imagemagick
+          sudo apt-get install -y -q cmake ninja-build libsdl2-dev python3-pil tcc innoextract nasm xvfb xauth xdotool imagemagick ccache zstd
       - name: Is the installers' token set?
         id: games
         env: { TOKEN: "${{ secrets.INSTALL_FILES_TOKEN }}" }
         run: |
           if [ -n "$TOKEN" ]; then echo "have=1" >> "$GITHUB_OUTPUT"; else echo "no INSTALL_FILES_TOKEN secret: the build needs the games"; fi
+      # The compiler cache (ccache, on PATH as gcc and cc for CMake and build_game.py alike): a run
+      # compiles again only the files that changed. What it holds is compiled from the games, so the
+      # cache GitHub keeps is one file encrypted with the installers' token: a run without the secret
+      # (a fork's pull request) can neither read nor write it.
+      - name: The compiler cache from earlier runs (encrypted)
+        if: steps.games.outputs.have
+        uses: actions/cache/restore@v4
+        with: { path: ccache.enc, key: "ccache-linux-${{ github.run_id }}", restore-keys: ccache-linux- }
+      - name: Open the compiler cache
+        if: steps.games.outputs.have
+        env: { KEY: "${{ secrets.INSTALL_FILES_TOKEN }}" }
+        run: |
+          echo "/usr/lib/ccache" >> "$GITHUB_PATH"
+          echo "CCACHE_DIR=$RUNNER_TEMP/ccache" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/ccache"
+          if [ -f ccache.enc ] && openssl enc -d -aes-256-cbc -pbkdf2 -pass env:KEY -in ccache.enc | zstd -dc | tar -x -C "$RUNNER_TEMP/ccache"; then
+            echo "the compiler cache: $(du -sh "$RUNNER_TEMP/ccache" | cut -f1)"
+          else echo "no compiler cache to start from"; rm -rf "$RUNNER_TEMP/ccache"/*; fi
+          rm -f ccache.enc
+          CCACHE_DIR=$RUNNER_TEMP/ccache ccache --max-size=3G --set-config=compression=true >/dev/null
+          CCACHE_DIR=$RUNNER_TEMP/ccache ccache --zero-stats >/dev/null
       - name: The installers (private)
         if: steps.games.outputs.have
         uses: actions/checkout@v4
@@ -43,12 +114,27 @@ jobs:
         run: |
           [ -f game/ds1/DSUN.EXE ] || exit 0
           sh tools/build_all.sh "$PWD/mod/obsidian-edition"
+          ccache --show-stats || true
+      - name: Profile and compare the five first starts
+        if: inputs.profile_first_start && steps.games.outputs.have
+        env: { DS_BUILD_TIMINGS: "1" }
+        run: |
+          for tag in ds1 ds2 ct ds1o ds2o; do
+            case "$tag" in ds1*) game=ds1 ;; *) game=ds2 ;; esac
+            dir="$RUNNER_TEMP/first-start/$tag"
+            python3 tools/build_game.py "$tag" --cc gcc --game "game/$game" --out "$dir" --mod-dos mod/obsidian-edition/dos
+            cat "$dir/timings.json"
+            cmp "build/$tag/image.bin" "$dir/image.bin"
+            diff -qr "build/$tag/gen" "$dir/gen"
+          done
       - name: The mod's entry lists carry to its next helper (each saved release has its carry.txt)
         run: python3 tools/entries_carry.py check
+      # The cases run in real time, four side by side (each in its own copy of the games): about
+      # a quarter of the 24 minutes they take one after another
       - name: Regression suite
         run: |
           [ -f build/cmake/dsun ] || exit 0
-          DS_MOD=$PWD/mod/obsidian-edition python3 tests/run.py
+          DS_MOD=$PWD/mod/obsidian-edition python3 tests/run.py -j 4
       - name: Conventional memory during the Shattered Lands Curse replay
         run: |
           [ -f build/cmake/dsun ] || exit 0
@@ -59,18 +145,32 @@ jobs:
           cmake -S . -B build/cmake-modules -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME_BUILDS=none >/dev/null
           cmake --build build/cmake-modules
           ./build/cmake-modules/dsun --headless --build-only --game game/ds1
-          DSUN=$PWD/build/cmake-modules/dsun DS_MOD=$PWD/mod/obsidian-edition python3 tests/run.py menu create
+          DSUN=$PWD/build/cmake-modules/dsun DS_MOD=$PWD/mod/obsidian-edition python3 tests/run.py -j 2 menu create
       - name: How fast the game runs on Linux (as the windows job measures it)
+        if: env.FULL == 'true'
         run: |
           [ -f build/cmake/dsun ] || exit 0
           echo "### Linux" >> "$GITHUB_STEP_SUMMARY"
           sh tools/bench_title.sh build/cmake/dsun game/ds1 "linux, game linked in (developer build)"
-          sh tools/bench_title.sh build/cmake-modules/dsun game/ds1 "linux, module built with gcc -O1"
+          sh tools/bench_title.sh build/cmake-modules/dsun game/ds1 "linux, module built with GCC"
           DS_BUILD_ARGS="--cc tcc" sh tools/bench_title.sh build/cmake-modules/dsun game/ds1 "linux, module built with TinyCC"
       - name: Keep the logs of failed cases
         if: failure()
         uses: actions/upload-artifact@v4
         with: { name: test-logs, path: build/tests/*/log.txt }
+      - name: Close the compiler cache (encrypted)
+        if: always() && steps.games.outputs.have
+        env: { KEY: "${{ secrets.INSTALL_FILES_TOKEN }}" }
+        run: |
+          [ -d "$CCACHE_DIR" ] && [ -n "$(ls -A "$CCACHE_DIR")" ] || exit 0
+          ccache --show-stats || true
+          tar -C "$CCACHE_DIR" -c . | zstd -q -T0 -3 | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:KEY -out ccache.enc
+          rm -rf "$CCACHE_DIR"
+          ls -la ccache.enc
+      - name: Keep the compiler cache for the next runs
+        if: always() && steps.games.outputs.have && hashFiles('ccache.enc') != ''
+        uses: actions/cache/save@v4
+        with: { path: ccache.enc, key: "ccache-linux-${{ github.run_id }}" }
 
   # The GCC a release carries (tools/pack_gcc.sh): MSYS2's MinGW-w64 GCC cut down to what a
   # module's compile uses, checked to work on its own.
@@ -116,18 +216,72 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: darksun-recompiled-windows-x64, path: build/package/release }
 
+  linux-release:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - run: sudo apt-get update -q && sudo apt-get install -y ninja-build libsdl2-dev
+      - run: python3 tools/check_release.py --self-test && sh tools/package_linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: darksun-recompiled-linux-x64
+          path: build/release/darksun-recompiled-linux-x64.tar.gz
+          if-no-files-found: error
+
+  linux-release-smoke:
+    runs-on: ubuntu-24.04
+    needs: linux-release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: darksun-recompiled-linux-x64, path: rel }
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y libsdl2-2.0-0 gcc nasm innoextract python3-pil
+          cd "$RUNNER_TEMP"
+          sh "$GITHUB_WORKSPACE/tools/linux_release_startup.sh" "$GITHUB_WORKSPACE/rel/darksun-recompiled-linux-x64.tar.gz"
+      - name: Start the same download as an ordinary user on Fedora
+        run: |
+          docker run --rm -v "$PWD/rel:/download:ro" -v "$PWD/tools/linux_release_startup.sh:/startup.sh:ro" fedora:44 \
+            bash -ec 'dnf -y install "libSDL2-2.0.so.0()(64bit)" python3 gcc glibc-devel nasm python3-tkinter tar gzip util-linux
+                      cd /tmp && runuser -u nobody -- sh /startup.sh /download/darksun-recompiled-linux-x64.tar.gz'
+      - id: games
+        env: { TOKEN: "${{ secrets.INSTALL_FILES_TOKEN }}" }
+        run: |
+          if [ -n "$TOKEN" ]; then echo "have=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.games.outputs.have
+        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false }
+      - name: First build and Shattered Lands' title screen from the extracted release
+        if: steps.games.outputs.have
+        run: |
+          sh tools/ci_games.sh install game
+          /usr/bin/python3 tests/release_title.py "$RUNNER_TEMP/darksun-recompiled/dsun" game/ds1
+
   # The release on Windows, as a player has it: each compiler builds Shattered Lands' module from
   # the game, and the game runs; how fast each runs goes to the log and the run's summary
   # (tools/bench_title.sh, as the linux job measures it). Nothing made from the game is kept (no
   # artifact). Needs the INSTALL_FILES_TOKEN secret; without it, only the GCC's own check.
+  # Four parts side by side, each a first start or two: sl (the Defender scan, the picker, Shattered
+  # Lands with GCC, and with TinyCC in the full set), ravager (Wake of the Ravager and the transfer
+  # utility: the full set only), sl-mod and ravager-mod (each game with the Obsidian Edition).
   windows:
     runs-on: windows-latest
     needs: release
     defaults: { run: { shell: bash } }
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON((github.event_name != 'pull_request' && github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.pull_request.labels.*.name, 'full checks')) && '["sl","ravager","sl-mod","ravager-mod"]' || '["sl","sl-mod","ravager-mod"]') }}
+    name: windows (${{ matrix.part }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: darksun-recompiled-windows-x64, path: rel }
+      - name: Find the Obsidian Loader from the packaged Windows picker
+        if: matrix.part == 'sl'
+        run: python tests/release_mod_search.py rel/darksun-recompiled/dsun.exe
       # Windows Defender on the zip as a player downloads it, and on each program in it, with today's
       # signatures: the 0.1 alpha's zip was removed as a "Trojan" on a player's PC (2026-11-30). Each
       # file's verdict goes to the log and the run's summary; a detection fails the job. (This is the
@@ -135,6 +289,7 @@ jobs:
       # mark, so a cloud or reputation verdict on a player's PC is not reproduced here. The alpha's
       # files were all clean by signature.)
       - name: Windows Defender on the release
+        if: matrix.part == 'sl'
         shell: pwsh
         run: |
           $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
@@ -169,19 +324,63 @@ jobs:
           curl -sSL -o ie.zip https://github.com/dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip
           7z x -y -oie ie.zip >/dev/null
           PATH="$PWD/ie:$PATH" sh tools/ci_games.sh install game && rm -rf install ie ie.zip
-      - name: Build and play Shattered Lands with GCC, then with TinyCC
-        if: steps.games.outputs.have
+      - name: Compare the baseline, all-O1 drivers and candidate on the same Windows runner
+        if: inputs.profile_first_start && steps.games.outputs.have && matrix.part == 'sl'
+        run: |
+          git fetch --unshallow --no-tags origin main
+          base=$(git merge-base HEAD FETCH_HEAD)
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          for variant in baseline all-O1 candidate; do
+            cp -R rel/darksun-recompiled "$tmp/$variant"
+          done
+          for tool in build_game.py build_image.py helper_symbols.py find_funcs.py; do
+            git show "$base:tools/$tool" > "$tmp/baseline/builder/tools/$tool"
+          done
+          # Change only the unused drivers' flag in this disposable release copy.
+          python - "$tmp/all-O1/builder/tools/build_game.py" <<'PYTHON'
+          from pathlib import Path
+          import sys
+          p = Path(sys.argv[1])
+          source = p.read_bytes()
+          flag = b"'-Og'"
+          assert source.count(flag) == 1
+          p.write_bytes(source.replace(flag, b"'-O1'"))
+          PYTHON
+          bench="$PWD/tools/bench_title.sh"
+          game=$(cygpath -w "$PWD/game/ds1")
+          for variant in baseline all-O1 candidate; do
+            (cd "$tmp/$variant" && sh "$bench" ./dsun.exe "$game" "windows cold $variant")
+          done
+          # Four title samples per module, with the order reversed between blocks.
+          for variant in baseline all-O1 candidate candidate all-O1 baseline candidate baseline all-O1 all-O1 baseline candidate; do
+            (cd "$tmp/$variant" && sh "$bench" ./dsun.exe "$game" "windows paired $variant" --reuse)
+          done
+      - name: Build and play Shattered Lands with GCC, then with TinyCC (the full set)
+        if: steps.games.outputs.have && matrix.part == 'sl'
         run: |
           cd rel/darksun-recompiled
           G=$(cygpath -w "$GITHUB_WORKSPACE/game/ds1")
           echo "### Windows ($(nproc) cores)" >> "$GITHUB_STEP_SUMMARY"
-          sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's gcc -O1" || { cat build/ds1/build.log; exit 1; }
-          DS_BUILD_ARGS="--cc $(cygpath -w "$PWD/builder/tcc/tcc.exe")" sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's TinyCC"
+          DS_BUILD_TIMINGS=1 sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's GCC" || { cat build/ds1/build.log; exit 1; }
+          cat build/ds1/timings.json
+          [ "$FULL" = true ] && DS_BUILD_ARGS="--cc $(cygpath -w "$PWD/builder/tcc/tcc.exe")" sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's TinyCC"
           rm -rf build
-      # The rest of a player's first starts from the same zip: Wake of the Ravager, and both games with
-      # the mod (public), its dos folder prepared by its own Loader as on a player's machine.
-      - name: Build and start Wake of the Ravager, and both games with the Obsidian Edition
-        if: steps.games.outputs.have
+      # The rest of a player's first starts from the same zip: Wake of the Ravager and its transfer
+      # utility, and both games with the mod (public), its dos folder prepared by its own Loader as on a
+      # player's machine.
+      - name: Build and start Wake of the Ravager and the transfer utility
+        if: steps.games.outputs.have && matrix.part == 'ravager'
+        run: |
+          G1=$(cygpath -w "$GITHUB_WORKSPACE/game/ds1"); G2=$(cygpath -w "$GITHUB_WORKSPACE/game/ds2")
+          cd rel/darksun-recompiled
+          export DS_BUILD_TIMINGS=1
+          builder/python/python.exe builder/tools/build_game.py ct --game "$G2" --out build/ct --no-pause
+          RELEASE_SMOKE_GAMES=ds2 sh "$GITHUB_WORKSPACE/tools/release_smoke.sh" ./dsun.exe "$G1" "$G2"
+          for tag in ct ds2; do cat "build/$tag/timings.json"; done
+      - name: Build and start ${{ matrix.part == 'sl-mod' && 'Shattered Lands' || 'Wake of the Ravager' }} with the Obsidian Edition
+        if: steps.games.outputs.have && (matrix.part == 'sl-mod' || matrix.part == 'ravager-mod')
+        env: { TAG: "${{ matrix.part == 'sl-mod' && 'ds1o' || 'ds2o' }}" }
         run: |
           sh tools/ci_mod.sh mod
           M=$(cygpath -w "$GITHUB_WORKSPACE/mod/obsidian-edition")
@@ -192,7 +391,9 @@ jobs:
           sys.exit(launch.prepare_patched_game(sys.argv[2]) or ravager.prepare(sys.argv[3], sys.argv[1] + '\\\\dos', launch.load_settings(), sys.argv[2]) and 1 or 0)
           " "$M" "$G1" "$G2"
           cd rel/darksun-recompiled
-          sh "$GITHUB_WORKSPACE/tools/release_smoke.sh" ./dsun.exe "$G1" "$G2" "$M"
+          export DS_BUILD_TIMINGS=1
+          RELEASE_SMOKE_GAMES=$TAG sh "$GITHUB_WORKSPACE/tools/release_smoke.sh" ./dsun.exe "$G1" "$G2" "$M"
+          cat "build/$TAG/timings.json"
       - name: Nothing made from the game left behind
         if: always()
         run: rm -rf game install mod rel/darksun-recompiled/build
@@ -205,19 +406,40 @@ jobs:
   publish:
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     runs-on: ubuntu-24.04
-    needs: [release, windows]
+    needs: [release, windows, linux-release-smoke]
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: darksun-recompiled-windows-x64, path: rel }
-      - name: The zip, checked again, on the release
+      - uses: actions/download-artifact@v4
+        with: { name: darksun-recompiled-linux-x64, path: rel-linux }
+      - name: The checked downloads on the release
         env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ inputs.release_tag || github.ref_name }}" }
         run: |
           (cd rel && zip -qr ../darksun-recompiled-windows-x64.zip darksun-recompiled)
           python3 tools/check_release.py darksun-recompiled-windows-x64.zip
+          linux=rel-linux/darksun-recompiled-linux-x64.tar.gz
+          python3 tools/check_release.py "$linux"
           [ -f "docs/releases/$TAG.md" ] || { echo "no docs/releases/$TAG.md"; exit 1; }
           case "$TAG" in v[0-9]*) ;; *) echo "not a release tag: $TAG"; exit 1;; esac
           if [ "$GITHUB_REF_NAME" = "$TAG" ]; then AT=--verify-tag; else AT="--target $GITHUB_SHA"; fi
-          gh release create "$TAG" darksun-recompiled-windows-x64.zip $AT --latest \
+          gh release create "$TAG" darksun-recompiled-windows-x64.zip "$linux" $AT --latest \
             --title "Dark Sun Recompiled $(echo "${TAG#v}" | tr - ' ')" --notes-file "docs/releases/$TAG.md"
+
+  # The runs make-room stopped, started again (published or not)
+  give-back:
+    if: always() && needs.make-room.result == 'success' && needs.make-room.outputs.runs != ''
+    runs-on: ubuntu-24.04
+    needs: [make-room, publish]
+    permissions: { actions: write }
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}", RUNS: "${{ needs.make-room.outputs.runs }}" }
+        run: |
+          for id in $RUNS; do
+            for try in 1 2 3 4 5 6; do   # (a cancelled run takes a moment to finish)
+              [ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq .status)" = completed ] && break
+              sleep 10
+            done
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/rerun" >/dev/null && echo "started run $id again" || echo "::warning::run $id could not be started again"
+          done

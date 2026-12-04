@@ -809,7 +809,6 @@ misses @install+0.0000
 misses @far_init+0.0000
 misses @all_vectors+0.0000
 misses @all_vectors_end+0.0000
-misses @kept_end+0.0000
 misses @copies+0.0000
 misses @save_far+0.0000
 misses @inventory_figure_far+0.0000

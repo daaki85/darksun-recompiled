@@ -359,8 +359,10 @@ class Finder:
 
     def run(self, misses=()):
         self.seed_static()
+        tail_data = (self.img.layout.get('tsr') or {}).get('tail_data_start')
         for a in misses:
-            self.seed(a, None, 'miss')
+            if a != tail_data:
+                self.seed(a, None, 'miss')
         # Entries keep appearing (calls found inside bodies), and a new entry
         # can cut an earlier body short, so iterate until nothing changes.
         while True:

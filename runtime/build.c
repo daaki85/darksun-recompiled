@@ -13,6 +13,21 @@
 #include <sys/stat.h>
 #ifdef _WIN32
 #include <windows.h>        /* (the builder's process) */
+#else
+#include <errno.h>
+#include <spawn.h>
+#include <sys/wait.h>
+extern char **environ;
+
+static int run_and_wait(const char *program, char *const args[])
+{
+    pid_t pid;
+    int err = posix_spawnp(&pid, program, NULL, NULL, args, environ);
+    if (err) { fprintf(stderr, "%s: %s\n", program, strerror(err)); return -1; }
+    int status;
+    while (waitpid(pid, &status, 0) < 0) if (errno != EINTR) return -1;
+    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
 #endif
 #include <SDL.h>
 
@@ -33,16 +48,19 @@ static int is_unbuilt(const GameDesc *g) { return g->dispatch == NULL; }   /* a 
  * again rather than run: 2 since the game loads at 00A0h (it was 0810h; 2026-12-01). */
 #define DS_BUILD_FORMAT 2
 
-const char *module_dir(const char *tag)          /* the build folder with this game's module, or NULL */
+/* Prefer the release folder, including when only its kept slot survived. */
+static const char *module_root(const char *tag)
 {
-    static char buf[2200];
-    const char *rels[2] = { "", g_base };
+    const char *roots[] = { g_base, "" };
     for (int i = 0; i < 2; i++) {
-        snprintf(buf, sizeof buf, "%sbuild/%s/%s", rels[i], tag, module_file());
+        char path[1400];
         struct stat st;
-        if (stat(buf, &st) == 0) { snprintf(buf, sizeof buf, "%sbuild/%s", rels[i], tag); return buf; }
+        snprintf(path, sizeof path, "%sbuild/%s/%s", roots[i], tag, module_file());
+        if (!stat(path, &st)) return roots[i];
+        snprintf(path, sizeof path, "%sbuild/previous/%s/%s", roots[i], tag, module_file());
+        if (!stat(path, &st)) return roots[i];
     }
-    return NULL;
+    return g_base;
 }
 
 static unsigned long crc32_file(const char *path, long *size)   /* zlib's CRC-32 (the builder's zlib.crc32) */
@@ -120,6 +138,29 @@ static int stamp_matches_file(const char *dir, const char *key, const char *path
     return v && size >= 0 && !strcmp(v, want);
 }
 
+static int complete_build(const char *dir)
+{
+    struct stat st;
+    char path[1600];
+    snprintf(path, sizeof path, "%s/image.bin", dir);
+    if (stat(path, &st) || st.st_size != MEM_SIZE) return 0;
+    snprintf(path, sizeof path, "%s/%s", dir, module_file());
+    return stat(path, &st) == 0 && st.st_size > 0;
+}
+
+/* This marker only chooses which slot to evict on a third selection. The
+ * fingerprints and the module ABI, not the marker, decide what can run. */
+static void remember_slot(const char *marker, int previous)
+{
+    struct stat st;
+    int exists = stat(marker, &st) == 0;
+    if (exists == previous) return;
+    if (previous) {
+        FILE *f = fopen(marker, "wb");
+        if (f) fclose(f);
+    } else remove(marker);
+}
+
 void games_init(void)
 {
     g_ngames = 0;
@@ -129,14 +170,15 @@ void games_init(void)
         for (int i = 0; i < g_ngames; i++) if (!strcmp(g_games[i]->tag, KNOWN[k].tag)) have = 1;
         if (have) continue;
         const GameDesc *g = NULL;
-        const char *dir = module_dir(KNOWN[k].tag);
-        const char *fmt = dir ? stamp_value(dir, "format") : NULL;
+        char dir[1400];
+        snprintf(dir, sizeof dir, "%sbuild/%s", module_root(KNOWN[k].tag), KNOWN[k].tag);
+        const char *fmt = stamp_value(dir, "format");
         char why[1600];
-        if (dir && fmt && atoi(fmt) == DS_BUILD_FORMAT) {
+        if (fmt && atoi(fmt) == DS_BUILD_FORMAT) {
             g = module_load(dir, why, sizeof why);
             if (!g) fprintf(stderr, "[main] %s: %s (it will be built again)\n", KNOWN[k].tag, why);
             else if (strcmp(g->tag, KNOWN[k].tag)) { module_unload(g); g = NULL; }
-        } else if (dir) fprintf(stderr, "[main] %s: the module in %s is from an older builder (it will be built again)\n", KNOWN[k].tag, dir);
+        } else if (complete_build(dir)) fprintf(stderr, "[main] %s: the module in %s is from an older builder (it will be built again)\n", KNOWN[k].tag, dir);
         g_games[g_ngames++] = g ? g : &KNOWN[k];
     }
 }
@@ -194,9 +236,9 @@ int ask(int headless, const char *text)               /* OK (1) or Cancel (0); h
 /* Run the builder for one game and wait for it: a window of its own shows its progress. */
 static int run_builder(const char *root, const char *tag, const char *game_dir, const char *mod_dos, const char *out, int headless)
 {
+#ifdef _WIN32
     char cmd[6000], py[1400];
     struct stat st;
-#ifdef _WIN32
     snprintf(py, sizeof py, "%spython\\python.exe", root);
     if (stat(py, &st) != 0) snprintf(py, sizeof py, "py");   /* (a developer's: the Python launcher) */
     int n = snprintf(cmd, sizeof cmd, "\"%s\" \"%stools\\build_game.py\" %s --game \"%s\" --out \"%s\"", py, root, tag, game_dir, out);
@@ -220,15 +262,13 @@ static int run_builder(const char *root, const char *tag, const char *game_dir, 
     CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
     return (int)code;
 #else
-    snprintf(py, sizeof py, "%s", getenv("PYTHON") ? getenv("PYTHON") : "python3");
-    (void)st; (void)headless;
-    int n = snprintf(cmd, sizeof cmd, "'%s' '%stools/build_game.py' %s --game '%s' --out '%s'", py, root, tag, game_dir, out);
-    if (mod_dos) n += snprintf(cmd + n, sizeof cmd - n, " --mod-dos '%s'", mod_dos);
-    if (getenv("DS_BUILD_ARGS")) snprintf(cmd + n, sizeof cmd - n, " %s", getenv("DS_BUILD_ARGS"));
-    fprintf(stderr, "[main] building: %s\n", cmd);
-    fflush(stderr);
-    int rc = system(cmd);
-    return rc == -1 ? -1 : (rc >> 8) & 0xFF;
+    (void)headless;
+    char script[1600];
+    snprintf(script, sizeof script, "%stools/build_game.py", root);
+    char *py = getenv("PYTHON") ? getenv("PYTHON") : "python3";
+    char *args[] = {py, script, (char *)tag, "--game", (char *)game_dir, "--out", (char *)out,
+                    mod_dos ? "--mod-dos" : NULL, (char *)mod_dos, NULL};
+    return run_and_wait(py, args);
 #endif
 }
 
@@ -242,15 +282,16 @@ static const char *builder_python_missing(const char *root)
     if (SearchPathA(NULL, "py.exe", NULL, sizeof found, found, NULL)) return NULL;
     return "The builder's Python is missing from this program's builder folder: unzip the release again, whole.";
 #else
-    char c[200]; snprintf(c, sizeof c, "'%s' -c '' >/dev/null 2>&1", getenv("PYTHON") ? getenv("PYTHON") : "python3");
-    return system(c) == 0 ? NULL : "The builder needs Python 3 (python3), which was not found.";
+    char *py = getenv("PYTHON") ? getenv("PYTHON") : "python3";
+    char *args[] = {py, "-c", "", NULL};
+    return run_and_wait(py, args) == 0 ? NULL : "The builder needs Python 3. See Installing on Linux in PLAYING.md.";
 #endif
 }
 
 /* The chosen game's translated code: its module, built first if it is missing or was made from
  * other files (the mod's helper or patched game of another release). Returns the game, ready, or
  * NULL (said why). FORCE: build it again whatever. */
-const GameDesc *build_module(const GameDesc *g, int headless, int force)
+const GameDesc *build_module(const GameDesc *g, int headless, int force, const char **selected_dir)
 {
     for (int i = 0; i < g_nbuiltin_games; i++) if (g_builtin_games[i] == g) return g;   /* linked in: never rebuilt */
     extern const char *g_cd_dir;
@@ -260,15 +301,68 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force)
         snprintf(helper, sizeof helper, "%s/%s", g_cd_dir, g->tsr_exe[0] ? g->tsr_exe : (!strcmp(g->tag, "ds2o") ? "DSCLOG2.EXE" : "DSCLOG.EXE"));
         snprintf(patched, sizeof patched, "%s/%s", g_cd_dir, !strcmp(g->tag, "ds2o") ? "DSUNLOG2.EXE" : "DSUNLOG.EXE");
     }
-    const char *dir = module_dir(g->tag);
-    int stale = 0, more = 0, text = 0;
-    if (!is_unbuilt(g) && mod && dir)
-        stale = !stamp_matches_file(dir, "helper", helper) || !stamp_matches_file(dir, "patched", patched);
-    if (!is_unbuilt(g) && !stale && dir && strcmp(g->tag, "ct"))
-        stale = text = strings_changed(dir);
-    if (!is_unbuilt(g) && !stale && dir) more = found_more(dir);
-    stale |= more;
-    if (!is_unbuilt(g) && !stale && !force) return g;
+    static char out[1400];  /* also returned to main, which reads this module's image */
+    snprintf(out, sizeof out, "%sbuild/%s", g_base, g->tag);
+    const char *base = module_root(g->tag);
+    char dir[1400];
+    snprintf(dir, sizeof dir, "%sbuild/%s", base, g->tag);
+    char marker[1600];
+    snprintf(marker, sizeof marker, "%sbuild/%s/using-previous", base, g->tag);
+    int usable = !is_unbuilt(g) && complete_build(dir);
+    int helper_same = usable && mod && stamp_matches_file(dir, "helper", helper);
+    int stale = usable && mod && (!helper_same || !stamp_matches_file(dir, "patched", patched));
+    int text = usable && strcmp(g->tag, "ct") && strings_changed(dir);
+    int more = usable && found_more(dir);
+    if (usable && !stale && !text && !more && !force) {
+        if (mod) remember_slot(marker, 0);
+        snprintf(out, sizeof out, "%s", dir);
+        *selected_dir = out;
+        return g;
+    }
+
+    /* Keep each module together with its image and the lists that play writes.
+     * Old installations already have the first slot. A cache hit needs no builder. */
+    char kept[1400];
+    snprintf(kept, sizeof kept, "%sbuild/previous/%s", base, g->tag);
+    const char *compare = dir;
+    int build_previous = 0;
+    if (mod && (!usable || stale || text)) {
+        const char *format = stamp_value(kept, "format");
+        int current = format && atoi(format) == DS_BUILD_FORMAT &&
+                      stamp_matches_file(kept, "helper", helper) &&
+                      stamp_matches_file(kept, "patched", patched) && !strings_changed(kept);
+        if (current && complete_build(kept)) {
+            char why[1600];
+            const GameDesc *saved = module_load(kept, why, sizeof why);
+            if (saved && !strcmp(saved->tag, g->tag)) {
+                stale = text = 0;
+                more = found_more(kept);
+                build_previous = 1;
+                if (!more && !force) {
+                    games_replace(g, saved);
+                    if (!is_unbuilt(g)) module_unload(g);
+                    snprintf(out, sizeof out, "%s", kept);
+                    remember_slot(marker, 1);
+                    *selected_dir = out;
+                    return saved;
+                }
+            }
+            if (saved) module_unload(saved);
+        }
+        struct stat st;
+        int last_was_kept = !stat(marker, &st) && complete_build(kept) && stamp_value(kept, "format");
+        if (!build_previous && last_was_kept) {
+            compare = kept;
+            helper_same = stamp_matches_file(kept, "helper", helper);
+            stale = !helper_same || !stamp_matches_file(kept, "patched", patched);
+            text = strings_changed(kept);
+            more = found_more(kept);
+        }
+        if (usable && !strcmp(base, g_base) && (current || !last_was_kept)) build_previous = 1;
+    }
+    if (build_previous)
+        snprintf(out, sizeof out, "%sbuild/previous/%s", g_base, g->tag);
+    snprintf(marker, sizeof marker, "%sbuild/%s/using-previous", g_base, g->tag);
     const char *root = builder_root();
     if (!root) {
         char msg[1600];
@@ -279,11 +373,17 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force)
     const char *why = builder_python_missing(root);
     if (why) { say(headless, why); return NULL; }
     char msg[1600];
-    if (text) snprintf(msg, sizeof msg, "The translation's %s beside %s has changed since %s was made. Dark Sun Recompiled will make it again with it now: a few minutes, once. A window shows how far it has got.",
+    if (text && !stale) snprintf(msg, sizeof msg, "The translation's %s beside %s has changed since %s was made. Dark Sun Recompiled will make it again with it now: a few minutes, once. A window shows how far it has got.",
                        STRINGS_FILE, g->exe, g->title);
-    else if (more) snprintf(msg, sizeof msg, "Last time %s reached routines its build had missed. Dark Sun Recompiled will make it again with them now: under a minute, once.", g->title);
-    else snprintf(msg, sizeof msg, stale ? "%s was made from another release of the Obsidian Edition. Dark Sun Recompiled will make it again from the mod's files now: a few minutes, once. A window shows how far it has got."
-                                    : "Dark Sun Recompiled makes %s from your own copy of the game the first time it starts it: a few minutes, once. A window shows how far it has got. Nothing is sent anywhere.", g->title);
+    else if (more && !stale) snprintf(msg, sizeof msg, "Last time %s reached routines its build had missed. Dark Sun Recompiled will build it again with those routines. A window shows its progress.", g->title);
+    else if (stale) {
+        int pace_changed = helper_same && stamp_matches_file(compare, "other_pace", patched);
+        snprintf(msg, sizeof msg, "%s Build %s with the current patches? Measured full builds took "
+                 "158 to 334 seconds with GCC on Windows runners and about 30 seconds with TinyCC.",
+                 pace_changed ? "The Steady pace setting in the Loader changed." :
+                                "The Loader's patched game or helper has changed.", g->title);
+    } else if (force) snprintf(msg, sizeof msg, "Rebuild %s from the current game files?", g->title);
+    else snprintf(msg, sizeof msg, "Dark Sun Recompiled makes %s from your own copy of the game the first time it starts it: a few minutes, once. A window shows how far it has got. Nothing is sent anywhere.", g->title);
     if (!ask(headless, msg)) return NULL;
     if (!is_unbuilt(g)) {                         /* (the old module is loaded: let it go before it is overwritten) */
         const GameDesc *k = NULL;
@@ -292,8 +392,6 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force)
         games_replace(g, k);
         g = k;
     }
-    char out[1400];
-    snprintf(out, sizeof out, "%sbuild/%s", g_base, g->tag);
     const char *game_dir = g_game_dir;
     int rc = run_builder(root, g->tag, game_dir ? game_dir : "", mod ? g_cd_dir : NULL, out, headless);
     if (rc != 0) {
@@ -312,5 +410,7 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force)
           say(headless, msg);
       } }
     games_replace(g, b);
+    if (mod) remember_slot(marker, build_previous);
+    *selected_dir = out;
     return b;
 }
