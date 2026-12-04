@@ -8,6 +8,7 @@ int inventory_bite_span(const uint8_t *live,int ink,int y,int *start);
 int inventory_dice_row(const uint8_t *live,int ink,int y);
 int inventory_sheet_ink(const uint8_t *live);
 int inventory_art_load(void);
+int inventory_shop_rects(PanelRect *face,PanelRect *sell,PanelRect *more);
 int inventory_background_pixel(unsigned offset,uint8_t colour);
 void inventory_frame(uint32_t *dst,const uint32_t *palette);
 int conversation_art_load(int sequel, int mod);

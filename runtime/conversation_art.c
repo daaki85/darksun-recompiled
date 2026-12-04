@@ -262,6 +262,48 @@ static void load_capitals(Bytes file)
             if(pixels[y*w+c.left+x]) g->rows[y]|=(uint16_t)(1u<<x);
     }
 }
+static Bytes frame_size(Bytes image)
+{
+    Bytes offset=slice(image,6,4);
+    return offset.data?slice(image,u32(offset.data),4):(Bytes){0};
+}
+
+/* WIND 13500 moves SELL and MORE when the Loader installs small portraits.
+ * Take the complete native button faces and frame from the active resources. */
+static PanelRect shop_face,shop_sell,shop_more;
+int inventory_shop_rects(PanelRect *face,PanelRect *sell,PanelRect *more)
+{
+    *face=shop_face; *sell=shop_sell; *more=shop_more;
+    return face->w && sell->w && more->w;
+}
+
+static void load_shop_rects(Bytes file,int sequel)
+{
+    Bytes window=entry(file,"WIND",13500,1);
+    Bytes count=slice(window,243,2);
+    if (!count.data) return;
+    for (unsigned i=0;i<u16(count.data);i++) {
+        Bytes item=slice(window,261+30*i,16);
+        if (!item.data) return;
+        if (memcmp(item.data+4,"BUTN",4)) continue;
+        unsigned id=u32(item.data+8);
+        if (id!=13303 && id!=13304) continue;
+        /* BUTN's hit box includes two texels beyond the painted icon. */
+        Bytes icon=slice(entry(file,"BUTN",id,1),100,4);
+        if (!icon.data) continue;
+        Bytes size=frame_size(entry(file,"ICON",u32(icon.data),1));
+        if (!size.data) continue;
+        PanelRect r={u16(item.data+12),u16(item.data+14),u16(size.data),u16(size.data+2)};
+        if (r.w<=0 || r.h<=0 || r.x+r.w>320 || r.y+r.h>200) continue;
+        if (id==13303) shop_more=r; else shop_sell=r;
+    }
+    Bytes size=frame_size(entry(file,"BMP ",12000,1));
+    if (!size.data) return;
+    int small=!sequel || shop_sell.y==59;
+    PanelRect r={small?252:238,small?11:6,u16(size.data),u16(size.data+2)};
+    if (r.x+r.w<=320 && r.y+r.h<=200) shop_face=r;
+}
+
 int conversation_art_load(int sequel,int mod)
 {
     if(ready) return ready>0;
@@ -286,6 +328,7 @@ int conversation_art_load(int sequel,int mod)
         memset(slab,0,sizeof slab);
         if(ok && decode_image(entry(file,"BMP ",sequel?12003:3007,1),slab,320,200)){
             load_capitals(file);
+            load_shop_rects(file,sequel);
             ready=1;
         }
         SDL_free(p);

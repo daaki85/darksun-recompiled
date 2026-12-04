@@ -89,11 +89,12 @@ static int inventory_layout(unsigned ptr, Window w, Window parent)
     } else {
         inventory_window=ptr;
         if (wide_shop_ready()) {
-            PanelRect face=sequel?(PanelRect){236,4,77,55}:(PanelRect){251,8,50,50};
-            const int face_scale=sequel?3:4;
-            region(face,(PanelRect){1100-face.w*face_scale/2,220,face.w*face_scale,face.h*face_scale});
-            region((PanelRect){255,60,39,12},(PanelRect){1022,446,156,48});
-            if (wide_shop_more()) region((PanelRect){251,155,42,12},shelf_more_button());
+            PanelRect face,sell,more;
+            if (!inventory_shop_rects(&face,&sell,&more)) return 0;
+            int scale=face.w>50?3:4;
+            region(face,(PanelRect){1100-face.w*scale/2,220,face.w*scale,face.h*scale});
+            region(sell,(PanelRect){1100-sell.w*2,446,sell.w*4,sell.h*4});
+            if (wide_shop_more()) region(more,shelf_more_button());
         } else region((PanelRect){232,0,88,179},(PanelRect){1542,86,352,716});
     }
     region((PanelRect){0,0,48,184},(PanelRect){22,86,192,736});
@@ -366,6 +367,7 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
     else if (wide_screen_inventory() && wide_shop_ready()) {
         if (conversation_art_load(sequel,g_game->tsr_cs!=0))
             conversation_heading(dst,(PanelRect){1000,148,600,45},"Merchant",0xfff8f4dd,1);
+        if (selected_text) character_names(dst,selected_text);
         wide_shop_draw(dst,palette,live);
     }
     else if (sheet_ink>=0) sheet(dst,live,sheet_ink);

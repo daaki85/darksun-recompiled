@@ -87,5 +87,5 @@ PanelRect shelf_cell(unsigned page,unsigned slot)
 
 PanelRect shelf_more_button(void)
 {
-    return (PanelRect){1015,528,168,48};
+    return (PanelRect){1020,528,160,48};
 }

@@ -425,6 +425,7 @@ void wide_sample_windows(CPU *cpu)
     SDL_UnlockMutex(lock);
 }
 
+static PanelRect shop_more_guest;
 static unsigned shop_segment,shop_object,shop_records,shop_total;
 static uint8_t preview[SHELF_PAGES][64000];
 static ShelfPage shown, shelf[SHELF_PAGES];
@@ -504,6 +505,8 @@ static void shop_page(CPU *cpu)
     shop_ready=0;
     if (!shop_total || current*6>=shop_total || !prepare || !draw ||
         (page!=0xa000 && page!=0xa400) || !conversation_art_load(ravager,g_game->tsr_cs!=0)) return;
+    PanelRect face,sell;
+    if (!inventory_shop_rects(&face,&sell,&shop_more_guest)) return;
     for (unsigned i=0;i<6;i++) {
         unsigned ref=mem_read16(cpu,ds,(ravager?0x9b7a:0x9408)+2*i);
         if ((ref!=0xffff)!=(shown.offers[i].price[0]!=0)) return;
@@ -620,11 +623,11 @@ void wide_shop_mouse(int *x,int *y,int *b)
         *b=0;
         if (now-shop_started>3000000 || !wide_screen_inventory()) shop_action=SHOP_IDLE;
         else if (shop_action==SHOP_TURN) {
-            *x=272;*y=164;*b=1;
+            *x=shop_more_guest.x+shop_more_guest.w/2;*y=shop_more_guest.y+shop_more_guest.h/2;*b=1;
             shop_action=SHOP_WAIT;
             shop_deadline=now+120000;
         } else if (shop_action==SHOP_WAIT) {
-            *x=272;*y=164;
+            *x=shop_more_guest.x+shop_more_guest.w/2;*y=shop_more_guest.y+shop_more_guest.h/2;
             if (now<shop_deadline) *b=1;
             else if (shop_ready && shown.page==target_page) {
                 shop_action=turn_only?SHOP_IDLE:SHOP_PRESS;
