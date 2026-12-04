@@ -488,8 +488,9 @@ int parchment_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,int s
 }
 
 /* The class-button capitals in one ink, as the creation board prints its
- * labels on parchment; other letters in the game font. Returns the width. */
-int parchment_capitals(uint32_t *dst,int x,int y,const char *text,int scale,uint32_t ink)
+ * labels on parchment, GAP pixels apart (SCALE as the board has them); other
+ * letters in the game font. Returns the width. */
+int parchment_capitals(uint32_t *dst,int x,int y,const char *text,int scale,int gap,uint32_t ink)
 {
     int start=x;
     for(const unsigned char *p=(const unsigned char *)text;*p;p++){
@@ -509,7 +510,7 @@ int parchment_capitals(uint32_t *dst,int x,int y,const char *text,int scale,uint
             if(g.rows[j]&(1u<<k))
                 for(int dy=0;dy<scale;dy++) for(int dx=0;dx<scale;dx++)
                     dst[(y+(int)j*scale+dy)*WIDE_OUTPUT_W+x+(int)k*scale+dx]=ink;
-        x+=scale*((int)g.width+1);
+        x+=scale*(int)g.width+gap;
     }
     return x-start;
 }

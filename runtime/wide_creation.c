@@ -228,7 +228,10 @@ static int blocks(uint32_t *dst, const Block *b, int count, int x, int y, int wi
         y += b[i].gap*scale;
         if (b[i].capitals) {                   /* labels at the board's own size */
             if (y + 7*CREATION_SCALE > limit) return -1;
-            if (dst) parchment_capitals(dst, x, y, b[i].text, CREATION_SCALE, ink_for());
+            /* (one too long for the parchment, as PSYCHOMETABOLISM, with its letters closer) */
+            int gap = CREATION_SCALE;
+            while (gap > 0 && parchment_capitals(NULL, x, y, b[i].text, CREATION_SCALE, gap, 0) > width) gap--;
+            if (dst) parchment_capitals(dst, x, y, b[i].text, CREATION_SCALE, gap, ink_for());
             y += 7*CREATION_SCALE;
             continue;
         }
@@ -349,8 +352,8 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, c
             if (index) texel(dst, CREATION_PATCH_X + tx, CREATION_PATCH_Y + ty, pal[index]);
         }
     if (!nshown && !picked && !race_shown) return 1;
-    int left = (CREATION_PATCH_X + 7)*CREATION_SCALE, width = (CREATION_PATCH_W - 13)*CREATION_SCALE;
-    int top = (CREATION_PATCH_Y + 7)*CREATION_SCALE;
+    int left = (CREATION_PATCH_X + 8)*CREATION_SCALE, width = (CREATION_PATCH_W - 16)*CREATION_SCALE;
+    int top = (CREATION_PATCH_Y + 10)*CREATION_SCALE;
     int bottom = (CREATION_PATCH_Y + CREATION_PATCH_H - 6)*CREATION_SCALE;
     Block b[16];
     int count = 0;
@@ -412,8 +415,8 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, c
             b[count++] = (Block){"Costs", 1, 4};
             b[count++] = (Block){e->costs, 0, 2};
         }
-        /* The whole description at 4x, or at 3x; past that it gives up its last sentences. */
-        while (blocks(NULL, b, count, left, top, width, 3, bottom) < 0) {
+        /* At the board's own size: a long description gives up its last sentences. */
+        while (blocks(NULL, b, count, left, top, width, 4, bottom) < 0) {
             char *cut = NULL;
             for (char *q = text; (q = strstr(q, ". ")); q++) cut = q;
             if (!cut) break;

@@ -23,6 +23,6 @@ void conversation_line(uint32_t *dst,int x,int y,const char *text,int scale,uint
 int inventory_text_scaled(uint32_t *pixels,PanelRect rect,const char *text,uint32_t ink,int scale);
 int conversation_text(uint32_t *pixels, PanelRect rect,const char *text,uint32_t ink);
 int parchment_text(uint32_t *pixels,PanelRect rect,const char *text,uint32_t ink,int scale);
-int parchment_capitals(uint32_t *pixels,int x,int y,const char *text,int scale,uint32_t ink);
+int parchment_capitals(uint32_t *pixels,int x,int y,const char *text,int scale,int gap,uint32_t ink);
 int creation_art_load(int sequel,int mod,uint8_t stone[320*200],uint8_t patch[90*125]);
 #endif

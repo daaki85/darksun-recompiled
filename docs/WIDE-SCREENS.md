@@ -61,9 +61,9 @@ character's psionics). The class, kit and sphere come from the creation sheet; t
 game keeps outside it until DONE, from SL DS:4980h and Ravager DS:42C0h (the discipline: 80h the
 first row) and the byte two on (the sphere: 80h air, 40h earth, 20h fire, 10h water). Titles and
 labels are in the class buttons' capitals; the text is in the game font in a dark ink, at the
-board's own 4× (a kit whose whole description doesn't fit goes to 3×, as the Healer, Myrmidon,
-Battle Dancer and Spellarcher do; past that it gives up its last sentences, and a race its last
-notes). A class shows its line from the Player's Guide ("How it plays", its needs and hit die); a
+board's own 4× (the manual's kit texts are kept short enough to fit whole; a race gives up its
+last notes, and a title too long for the parchment, as PSYCHOMETABOLISM, sets its letters closer).
+A class shows its line from the Player's Guide ("How it plays", its needs and hit die); a
 kit its description, who may take it (a multiclass kit's race and classes), and what it gains and
 costs, from KITS.md.
 
