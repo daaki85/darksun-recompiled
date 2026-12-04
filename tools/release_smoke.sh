@@ -7,12 +7,15 @@
 # and Wake of the Ravager with the Obsidian Edition, as the Loader starts them. (Shattered Lands
 # alone is tools/bench_title.sh's.) One line a game goes to the output and to $GITHUB_STEP_SUMMARY;
 # the exit status is 1 when any game failed. Nothing made from a game is kept: the builds stay beside
-# DSUN (build/<tag>), for the caller to delete.
+# DSUN (build/<tag>), for the caller to delete. $RELEASE_SMOKE_GAMES picks some of them (ds2, ds1o,
+# ds2o; default all three), for the workflow's Windows jobs that start them side by side.
 DSUN=${1:?usage: release_smoke.sh DSUN SL_DIR RAV_DIR [MOD]}; SL=${2:?}; RAV=${3:?}; MOD=$4
 T=$(mktemp -d)
 fail=0
-one() {   # one LABEL ARGS...: build, run, read the log
-  L=$1; shift
+GAMES=" ${RELEASE_SMOKE_GAMES:-ds2 ds1o ds2o} "
+one() {   # one TAG LABEL ARGS...: build, run, read the log
+  case "$GAMES" in *" $1 "*) ;; *) return ;; esac
+  shift; L=$1; shift
   s=$(date +%s)
   if "$DSUN" --headless --build-only "$@" > "$T/build.txt" 2>&1; then b=$(( $(date +%s) - s ))
   else
@@ -34,10 +37,10 @@ one() {   # one LABEL ARGS...: build, run, read the log
   else line="$L: built in $b s, ran 30 s clean"; fi
   echo "$line"; [ -z "$GITHUB_STEP_SUMMARY" ] || echo "- $line" >> "$GITHUB_STEP_SUMMARY"
 }
-one "Wake of the Ravager" --game "$RAV"
+one ds2 "Wake of the Ravager" --game "$RAV"
 if [ -n "$MOD" ]; then
-  one "Shattered Lands, Obsidian Edition" --game "$SL" --mod "$MOD"
-  one "Wake of the Ravager, Obsidian Edition" --game "$RAV" --cd "$MOD/dos"
+  one ds1o "Shattered Lands, Obsidian Edition" --game "$SL" --mod "$MOD"
+  one ds2o "Wake of the Ravager, Obsidian Edition" --game "$RAV" --cd "$MOD/dos"
 fi
 rm -rf "$T"
 exit $fail
