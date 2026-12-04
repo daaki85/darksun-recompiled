@@ -3,6 +3,7 @@
 #ifndef CREATION_PURE
 #include "wide.h"
 #include "conversation_art.h"
+#include "wide_windows.h"
 #include <SDL.h>
 #endif
 #include "wide_creation.h"
@@ -27,7 +28,8 @@ int creation_index_parse(char *data, size_t length)
         if (!strcmp(p, "end")) {
             if (cur.key && cur.title && nentries < CREATION_ENTRIES) entries[nentries++] = cur;
             memset(&cur, 0, sizeof cur);
-        } else if (!strncmp(p, "class ", 6) || !strncmp(p, "kit ", 4)) {
+        } else if (!strncmp(p, "class ", 6) || !strncmp(p, "kit ", 4) ||
+                   !strncmp(p, "sphere ", 7) || !strncmp(p, "discipline ", 11)) {
             memset(&cur, 0, sizeof cur);
             cur.key = p;
         } else if (space) {
@@ -38,6 +40,9 @@ int creation_index_parse(char *data, size_t length)
             else if (!strcmp(p, "need")) cur.need = value;
             else if (!strcmp(p, "gives")) cur.gives = value;
             else if (!strcmp(p, "costs")) cur.costs = value;
+            else if (!strcmp(p, "wield")) cur.wield = value;
+            else if (!strcmp(p, "spells")) cur.spells = value;
+            else if (!strcmp(p, "powers")) cur.powers = value;
         }
         p = nl + 1;
     }
@@ -75,6 +80,32 @@ int creation_subjects(int race, const uint8_t classes[3], int kit_byte, const Cr
     return found;
 }
 
+/* The one row a creation list marks: its bit, 80h for the first row. */
+static int marked_row(int bits)
+{
+    for (int row = 1; row <= 4; row++)
+        if (bits == (0x100 >> row)) return row;
+    return 0;
+}
+
+const CreationEntry *creation_sphere(int game, int bits)
+{
+    char key[24];
+    int row = marked_row(bits);
+    if (!row) return NULL;
+    snprintf(key, sizeof key, "sphere %d %d", game, row);
+    return creation_find(key);
+}
+
+const CreationEntry *creation_discipline(int bits)
+{
+    char key[24];
+    int row = marked_row(bits);
+    if (!row || row > 3) return NULL;
+    snprintf(key, sizeof key, "discipline %d", row);
+    return creation_find(key);
+}
+
 int creation_fold(int t, int length, int source, int offset, int edge)
 {
     if (t < edge) return t;
@@ -91,7 +122,9 @@ int creation_fold(int t, int length, int source, int offset, int edge)
 }
 
 #ifndef CREATION_PURE
-static int active, loaded, sequel, modded;
+static int active, loaded, sequel, modded, focus, picking;
+static PanelRect pick_box;
+static const CreationEntry *picked;
 static char *index_data;
 static const CreationEntry *shown[3];
 static int nshown;
@@ -113,40 +146,61 @@ static int creation_window(unsigned id)
 
 void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
 {
-    active = 0;
+    active = picking = 0;
     sequel = ravager;
     modded = g_game->tsr_cs != 0;
     if (screen != 0) return;
-    load_index();
-    if (!nentries || !conversation_art_load(ravager, g_game->tsr_cs != 0)) return;
     unsigned head = ravager ? 0xa105 : 0xa12f, p = mem_read32(cpu, ds, head);
     unsigned n = mem_read16(cpu, ds, head - 2);
     int creating = 0;
     for (unsigned i = 0; i < n && i < 16 && p; i++) {
         unsigned seg = p >> 16, off = p & 65535;
         if (seg*16 + off + 0xf2 > 0xa0000 || off > 0xff0e) break;
-        if (creation_window(mem_read16(cpu, seg, off + 8))) { creating = 1; break; }
+        unsigned id = mem_read16(cpu, seg, off + 8);
+        /* A new character's spells, powers or weapon specs, after DONE (on top) */
+        if (!i && ((id >= 17500 && id <= 17502) || id == 3021)) {
+            int x = (int16_t)mem_read16(cpu, seg, off + 0x96), y = (int16_t)mem_read16(cpu, seg, off + 0x98);
+            int w = (int16_t)mem_read16(cpu, seg, off + 0xbe), h = (int16_t)mem_read16(cpu, seg, off + 0xc0);
+            if (x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 320 && y + h <= 200) {
+                pick_box = (PanelRect){x, y, w, h};
+                picking = 1;
+            }
+        }
+        if (creation_window(id)) creating = 1;
         p = mem_read32(cpu, seg, off + 0xee);
     }
-    if (!creating) return;
+    load_index();
+    if (!creating || !nentries || !conversation_art_load(ravager, g_game->tsr_cs != 0)) return;
     unsigned sheet = mem_read32(cpu, ds, ravager ? 0x1429 : 0x119c);
     unsigned at = (sheet >> 16)*16 + (sheet & 65535);
     if (!sheet || at + 0x48 > 0xa0000) return;
     unsigned race = ravager ? 0x12 : 0x18, classes = ravager ? 0x1b : 0x21, kit = ravager ? 0x3d : 0x43;
     uint8_t c[3] = { cpu->mem[at+classes], cpu->mem[at+classes+1], cpu->mem[at+classes+2] };
     nshown = creation_subjects(cpu->mem[at+race], c, cpu->mem[at+kit], shown);
+    /* The lists' marks, kept by the game until DONE (SL DS:4980h, Ravager DS:42C0h: the
+     * discipline, then the sphere). The panel follows whatever was picked last. */
+    unsigned marks = ravager ? 0x42c0 : 0x4980;
+    int discipline = cpu->mem[ds*16 + marks], sphere = cpu->mem[ds*16 + marks + 2];
+    unsigned subject = (unsigned)c[0] | c[1] << 8 | c[2] << 16 | (unsigned)cpu->mem[at+kit] << 24;
+    static unsigned last_subject;
+    static int last_discipline, last_sphere;
+    if (subject != last_subject) focus = 0;
+    else if (sphere != last_sphere && sphere) focus = 1;
+    else if (discipline != last_discipline && discipline) focus = 2;
+    last_subject = subject; last_sphere = sphere; last_discipline = discipline;
+    picked = focus == 1 ? creation_sphere(ravager ? 2 : 1, sphere)
+           : focus == 2 ? creation_discipline(discipline) : NULL;
     active = 1;
 }
 
-/* The ink of the board's own labels on parchment ("KITS", a class to take). */
-static uint32_t ink_for(void) { return sequel ? 0xff492410 : 0xff411808; }
+static uint32_t ink_for(void) { return sequel ? 0xff2a1408 : 0xff240c04; }
 
 typedef struct { const char *text; int capitals, gap; } Block;
 
 /* The height wrapped text takes at SCALE in WIDTH, 0 if it never fits. */
 static int text_height(const char *text, int width, int scale)
 {
-    for (int h = 9*scale; h <= WIDE_OUTPUT_H; h += 9*scale)
+    for (int h = 8*scale; h <= WIDE_OUTPUT_H; h += 8*scale)
         if (parchment_text(NULL, (PanelRect){0, 0, width, h}, text, 0, scale)) return h;
     return 0;
 }
@@ -179,10 +233,65 @@ static void texel(uint32_t *dst, int tx, int ty, uint32_t colour)
     }
 }
 
-int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live)
+/* The picture behind a pick window: the board as it was before it opened. */
+static uint8_t before[64000], newer[64000];
+static int have_before, before_board, newer_board;   /* (taken with the creation layout up) */
+static uint64_t newer_at;
+
+static WindowStack pick_stack(void)
+{
+    WindowStack stack = { .boxes = { pick_box }, .count = 1 };
+    window_zoom(&stack);
+    if (!stack.scale) { stack.scale = WINDOW_SCALE; stack.left = WINDOW_LEFT; stack.top = WINDOW_TOP; }
+    return stack;
+}
+
+static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live);
+
+int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
+{
+    if (!picking) {
+        /* Two pictures a tenth of a second apart: a window can open a frame or two before the
+         * sheet's reading sees it, and the older one still has the board alone. */
+        uint64_t now = SDL_GetTicks64();
+        if (!have_before || now - newer_at >= 100) {
+            if (have_before) { memcpy(before, newer, sizeof before); before_board = newer_board; }
+            for (int i = 0; i < 64000; i++)
+                if (!pointer[i] || !have_before) newer[i] = live[i];
+            if (!have_before) { memcpy(before, newer, sizeof before); before_board = active; }
+            newer_board = active;
+            newer_at = now;
+            have_before = 1;
+        }
+        return active && draw_board(dst, pal, live);
+    }
+    /* Spells, powers or weapon specs for a new character: the board behind, darkened, and the
+     * window large and centred, as over the map (window_zoom). */
+    const uint8_t *board = have_before ? before : live;
+    if (!(have_before ? before_board : active) || !draw_board(dst, pal, board)) {
+        unsigned edge = board[0]==board[319] && board[0]==board[63680] && board[0]==board[63999] ? board[0] : 0;
+        for (int i = 0; i < WIDE_OUTPUT_W*WIDE_OUTPUT_H; i++) dst[i] = pal[edge];
+        for (int i = 0; i < 64000; i++) {
+            uint32_t *at = dst + (WINDOW_TOP + i/320*WINDOW_SCALE)*WIDE_OUTPUT_W + WINDOW_LEFT + i%320*WINDOW_SCALE;
+            for (int y = 0; y < WINDOW_SCALE; y++)
+                for (int x = 0; x < WINDOW_SCALE; x++) at[y*WIDE_OUTPUT_W + x] = pal[board[i]];
+        }
+    }
+    for (int i = 0; i < WIDE_OUTPUT_W*WIDE_OUTPUT_H; i++) dst[i] = 0xff000000 | ((dst[i] >> 1) & 0x007f7f7f);
+    /* Its box, less what still shows the board from its edges in (its cut corners) */
+    static uint8_t mask[64000];
+    static uint16_t under[64000];
+    for (int i = 0; i < 64000; i++) under[i] = pointer[i] ? 0xffff : before[i];
+    WindowStack stack = pick_stack();
+    window_mask(&stack, live, have_before ? under : NULL, mask);
+    window_paint(dst, pal, live, mask, pointer, &stack);
+    return 1;
+}
+
+static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live)
 {
     static uint8_t stone[320*200], patch[90*125];
-    if (!active || !creation_art_load(sequel, modded, stone, patch)) return 0;
+    if (!creation_art_load(sequel, modded, stone, patch)) return 0;
     /* The stone, widened; the live board over it wherever it differs from
      * the bare stone (its parchment, figures, words and buttons). */
     for (int ty = 0; ty < CREATION_TEXELS_H; ty++)
@@ -203,16 +312,31 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live)
             unsigned index = patch[sy*90 + sx];
             if (index) texel(dst, CREATION_PATCH_X + tx, CREATION_PATCH_Y + ty, pal[index]);
         }
-    if (!nshown) return 1;
-    int left = (CREATION_PATCH_X + 8)*CREATION_SCALE, width = (CREATION_PATCH_W - 15)*CREATION_SCALE;
+    if (!nshown && !picked) return 1;
+    int left = (CREATION_PATCH_X + 7)*CREATION_SCALE, width = (CREATION_PATCH_W - 13)*CREATION_SCALE;
     int top = (CREATION_PATCH_Y + 7)*CREATION_SCALE;
     int bottom = (CREATION_PATCH_Y + CREATION_PATCH_H - 6)*CREATION_SCALE;
     Block b[16];
     int count = 0;
-    if (nshown == 1) {
+    char text[1024];
+    if (picked) {
+        b[count++] = (Block){picked->title, 1, 0};
+        b[count++] = (Block){picked->text, 0, 3};
+        if (picked->wield) {
+            b[count++] = (Block){"May wield", 1, 4};
+            b[count++] = (Block){picked->wield, 0, 2};
+            b[count++] = (Block){"Its own spells", 1, 4};
+            b[count++] = (Block){picked->spells, 0, 2};
+        }
+        if (picked->powers) {
+            b[count++] = (Block){"Powers and PSP", 1, 4};
+            b[count++] = (Block){picked->powers, 0, 2};
+        }
+    } else if (nshown == 1) {
         const CreationEntry *e = shown[0];
+        snprintf(text, sizeof text, "%s", e->text ? e->text : "");
         b[count++] = (Block){e->title, 1, 0};
-        b[count++] = (Block){e->text, 0, 3};
+        b[count++] = (Block){text, 0, 3};
         b[count++] = (Block){e->gives ? "Who may take it" : "Needs", 1, 4};
         b[count++] = (Block){e->need, 0, 2};
         if (e->gives) {
@@ -220,6 +344,13 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live)
             b[count++] = (Block){e->gives, 0, 2};
             b[count++] = (Block){"Costs", 1, 4};
             b[count++] = (Block){e->costs, 0, 2};
+        }
+        /* The board's own size first: a long description gives up its last sentences. */
+        while (blocks(NULL, b, count, left, top, width, 4, bottom) < 0) {
+            char *cut = NULL;
+            for (char *q = text; (q = strstr(q, ". ")); q++) cut = q;
+            if (!cut) break;
+            cut[1] = 0;
         }
     } else {
         for (int i = 0; i < nshown; i++) {
@@ -236,6 +367,13 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live)
 
 int wide_creation_mouse(int wx, int wy, int *x, int *y, int *hit)
 {
+    if (picking) {
+        WindowStack stack = pick_stack();
+        int s = stack.scale;
+        *hit = wx >= stack.left && wy >= stack.top && wx < stack.left + 320*s && wy < stack.top + 200*s;
+        if (*hit) { *x = (wx - stack.left)/s; *y = (wy - stack.top)/s; }
+        return 1;
+    }
     if (!active) return 0;
     *hit = wx >= CREATION_LEFT && wy >= CREATION_TOP &&
            wx < CREATION_LEFT + 320*CREATION_SCALE && wy < CREATION_TOP + 200*CREATION_SCALE;

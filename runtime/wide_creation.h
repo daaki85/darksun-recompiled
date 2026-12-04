@@ -21,7 +21,7 @@ enum { CREATION_SCALE = 4, CREATION_TEXELS_W = 480, CREATION_TEXELS_H = 270,
  * stays in place, and the rest mirrors that interior. */
 int creation_fold(int texel, int length, int source, int offset, int edge);
 
-typedef struct { const char *key, *title, *text, *need, *gives, *costs; } CreationEntry;
+typedef struct { const char *key, *title, *text, *need, *gives, *costs, *wield, *spells, *powers; } CreationEntry;
 
 /* Parse an index ("DSC1" then key / field lines / "end" records). DATA is
  * kept and changed in place. Returns the number of records, 0 if not one. */
@@ -30,12 +30,18 @@ const CreationEntry *creation_find(const char *key);
 /* The subjects of the character being made, as its sheet has them: its kit
  * when one is chosen, else its classes (one record each). Returns how many. */
 int creation_subjects(int race, const uint8_t classes[3], int kit_byte, const CreationEntry *out[3]);
+/* A priest's sphere (the creation byte: 80h air, 40h earth, 20h fire, 10h water) for the game
+ * (1 Shattered Lands, 2 Ravager), and a psionic discipline (80h, 40h, 20h): NULL if none. */
+const CreationEntry *creation_sphere(int game, int bits);
+const CreationEntry *creation_discipline(int bits);
 
 #ifndef CREATION_PURE
 #include "runtime.h"
 void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen);
-int wide_creation_draw(uint32_t *dst, const uint32_t *palette, const uint8_t *live);
-/* 1 when the creation layout is up: *HIT says whether (WX,WY) is on the board. */
+/* The creation layout, or a new character's pick window drawn large over the board; 0 when
+ * neither is up (the caller draws the whole picture). LIVE includes the POINTER's pixels. */
+int wide_creation_draw(uint32_t *dst, const uint32_t *palette, const uint8_t *live, const uint8_t *pointer);
+/* 1 when the creation layout or a pick window is up: *HIT says whether (WX,WY) is on the board. */
 int wide_creation_mouse(int wx, int wy, int *x, int *y, int *hit);
 #endif
 #endif

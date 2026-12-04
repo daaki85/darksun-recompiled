@@ -838,7 +838,7 @@ int wide_present(uint32_t *rgba)
         /* Title, menus, creation and cut scenes: the stock picture at the
          * interface's square 5x, centred on black. */
         if (screen==0) retained=have_before=0;
-        if (screen==0 && wide_creation_draw(rgba, pal, live)) {
+        if (screen==0 && wide_creation_draw(rgba, pal, live, pointer)) {
             SDL_UnlockMutex(lock);
             return 1;
         }

@@ -10,8 +10,17 @@ int main(void)
     char data[] = "DSC1\nclass 3\ntitle Fighter\ntext Steady.\nneed STR\nend\n"
                   "class 8\ntitle Thief\ntext Sly.\nneed DEX\nend\n"
                   "kit 0 3 2\ntitle Sentinel\ntext Guards.\nneed Fighter\ngives AC\ncosts speed\nend\n"
-                  "kit 4 3,8 1\ntitle Shadowblade\ntext Both.\nneed half-elf fighter/thief\ngives x\ncosts y\nend\n";
-    assert(creation_index_parse(data, strlen(data)) == 4);
+                  "kit 4 3,8 1\ntitle Shadowblade\ntext Both.\nneed half-elf fighter/thief\ngives x\ncosts y\nend\n"
+                  "sphere 1 3\ntitle Sphere of fire\nwield obsidian\nspells 2nd: Flame Blade\nend\n"
+                  "sphere 2 3\ntitle Sphere of fire\nwield obsidian\nspells 7th: Firestorm\nend\n"
+                  "discipline 2\ntitle Psychometabolism\ntext Four.\npowers Biofeedback (6)\nend\n";
+    assert(creation_index_parse(data, strlen(data)) == 7);
+    /* The lists' marks: one bit, 80h the first row */
+    assert(creation_sphere(1, 0x20) && !strcmp(creation_sphere(1, 0x20)->spells, "2nd: Flame Blade"));
+    assert(creation_sphere(2, 0x20) && !strcmp(creation_sphere(2, 0x20)->spells, "7th: Firestorm"));
+    assert(!creation_sphere(1, 0) && !creation_sphere(1, 0x40) && !creation_sphere(1, 0x30));
+    assert(creation_discipline(0x40) && !strcmp(creation_discipline(0x40)->powers, "Biofeedback (6)"));
+    assert(!creation_discipline(0x10) && !creation_discipline(0));
     const CreationEntry *e[3];
     uint8_t fighter[3] = {3, 0, 0}, pair[3] = {8, 3, 0}, none[3] = {0, 0, 0};
     assert(creation_subjects(1, fighter, 0, e) == 1 && !strcmp(e[0]->title, "Fighter"));
