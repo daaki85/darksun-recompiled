@@ -17,17 +17,17 @@ def compare(native, wide, languages=False, zero_psp=False):
                 if expected != actual:
                     raise AssertionError(f"Different glyph at guest ({sx+x}, {sy+y})")
 
-    field(236, 45, 67, 1610, 327)  # optional age
+    field(236, 45, 67, 1558, 327)  # optional age
     for x in range(67):
         for y in range(6):
             if native.getpixel((236+x,45+y)) == source_ink:
-                assert wide.getpixel((1610+4*x,327+4*y)) == ((255,223,64) if x<26 else (248,244,221))
+                assert wide.getpixel((1558+4*x,327+4*y)) == ((255,223,64) if x<26 else (248,244,221))
     for i in range(6):
         field(275, 55+7*i, 45, 1590, 446+(32 if languages else 36)*i)  # includes empty skill rows
 
     if zero_psp:
-        assert all(rgb not in inks for rgb in wide.crop((1378,282,1698,311)).getdata())
-        field(236,115,38,1002,282)
+        assert all(rgb not in inks for rgb in wide.crop((1326,282,1646,311)).getdata())
+        field(236,115,38,950,282)
 
     caption = wide.crop((60, 244, 205, 294))
     caption_colours = dict((rgb, n) for n, rgb in caption.getcolors(10000))
@@ -47,11 +47,11 @@ def compare(native, wide, languages=False, zero_psp=False):
                               for dx, dy in ((s, 0), (0, s), (s, s))} - foreground
                    for s in scales), f"Shadow differs from the sheet in {box}"
 
-    check_shadow((995, 200, 1868, 357), [4])  # attributes and modifiers
-    check_shadow((995, 430, 1560, 633), [4])  # full save names and numbers
+    check_shadow((945, 200, 1868, 357), [4])  # attributes and modifiers
+    check_shadow((945, 430, 1560, 633), [4])  # full save names and numbers
     check_shadow((1579, 435, 1880, 667), [4], optional=not languages)
-    check_shadow((995, 704, 1890, 753), [4])  # weapon headings
-    check_shadow((1288, 754, 1890, 897), [4])  # damage, APR and THAC0
+    check_shadow((945, 704, 1890, 753), [4])  # weapon headings
+    check_shadow((1332, 754, 1890, 897), [4])  # damage, APR and THAC0
     # Every guest T-number belongs to the corresponding displayed weapon.
     rows = [y for y in range(122, 165, 7) if native.getpixel((298, y)) == source_ink]
     # Each bracketed natural attack applies to both target sizes.
@@ -64,7 +64,7 @@ def compare(native, wide, languages=False, zero_psp=False):
     assert rows or natural, "No attacks on the native page"
     spacing = 34 if len(rows) + len(natural) > 3 else 42
     for i, y in enumerate(rows):
-        field(304, y, 16, 1764, 758+i*spacing)
+        field(304, y, 16, 1756, 758+i*spacing)
     for i, y in enumerate(natural):
         close = next(x for x in range(243, 298)
                      if [mask(x+i, y) for i in range(6)] == [0, 17, 10, 4, 0, 0])
@@ -75,9 +75,9 @@ def compare(native, wide, languages=False, zero_psp=False):
         star = next((x for x in range(start, close-len(star_mask)+1)
                      if [mask(x+j, y) for j in range(len(star_mask))] == star_mask), None)
         if star is not None:
-            field(start, y, star-start, 1680, dy)
+            field(start, y, star-start, 1672, dy)
             start = star+len(star_mask)
-        for dx in (1290, 1484):
+        for dx in (1334, 1334 + 4*(close-start+6)):  # FONT 100 slash is six texels wide
             field(start, y, close-start, dx, dy)
 
 

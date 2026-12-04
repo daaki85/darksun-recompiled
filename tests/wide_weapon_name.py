@@ -11,7 +11,7 @@ from gff import read
 
 
 def check(image, font, name, row, four_attacks):
-    left, right = 1002, 1290
+    left, right = 950, 1334
     top = 758 + row * (34 if four_attacks else 42)
     glyphs = set()
     pos = 0
@@ -23,7 +23,7 @@ def check(image, font, name, row, four_attacks):
                 if font[offset+2+(y+2)*width+x] == 254:
                     glyphs.add((pos+x, y))
         pos += width
-    scale = min(4, (right-left-8) // (max(x for x, _ in glyphs)+2))
+    scale = min(4, (right-left) // (max(x for x, _ in glyphs)+2))
     expected = {(left+x*scale+i, top+3*(4-scale)+y*scale+j)
                 for x, y in glyphs for i in range(scale) for j in range(scale)}
     actual = {(x, y) for x in range(left, right) for y in range(top, top+28)

@@ -281,23 +281,24 @@ static void character_names(uint32_t *dst,const PartyText *row)
 static void sheet(uint32_t *dst,const uint8_t *live,int ink)
 {
     const uint32_t gold=0xffffdf40,white=0xfff8f4dd;
-    conversation_heading(dst,(PanelRect){1000,148,536,44},"Attributes",white,1);
-    labelled_field(dst,live,ink,236,45,67,1610,327);
+    enum { heading_x=948, name_x=950, damage_x=1334, apr_x=1672, thac0_x=1756 };
+    conversation_heading(dst,(PanelRect){heading_x,148,536,44},"Attributes",white,1);
+    labelled_field(dst,live,ink,236,45,67,1558,327);
     if (selected_text) character_names(dst,selected_text);
     for (int i=0;i<6;i++)
-        labelled_field(dst,live,ink,236,55+7*i,38,1002+(i%3)*263,206+(i/3)*38);
-    labelled_field(dst,live,ink,236,115,38,1002,282);
-    labelled_field(dst,live,ink,275,115,45,1158,282);
-    if (!zero_psp) labelled_field(dst,live,ink,236,101,84,1378,282);
-    labelled_field(dst,live,ink,236,15,65,1002,327);
-    labelled_field(dst,live,ink,275,36,45,1378,327);
-    conversation_heading(dst,(PanelRect){1000,386,545,44},"Saving throws",white,1);
+        labelled_field(dst,live,ink,236,55+7*i,38,name_x+(i%3)*263,206+(i/3)*38);
+    labelled_field(dst,live,ink,236,115,38,name_x,282);
+    labelled_field(dst,live,ink,275,115,45,1106,282);
+    if (!zero_psp) labelled_field(dst,live,ink,236,101,84,1326,282);
+    labelled_field(dst,live,ink,236,15,65,name_x,327);
+    labelled_field(dst,live,ink,275,36,45,1326,327);
+    conversation_heading(dst,(PanelRect){heading_x,386,545,44},"Saving throws",white,1);
     const char *const labels[]={"Paralysis/Poison/Death","Rod/Staff/Wand","Petrification","Breath Weapon","Spell"};
     for (int i=0;i<5;i++) {
         int sx=i%2?298:259,sy=22+7*(i/2);
         int width=field_width(live,ink,sx,sy,15);
-        sheet_label(dst,1002,438+i*36,490,labels[i],gold);
-        field(dst,live,ink,sx,sy,width,1536-width*4,446+i*36,white);
+        sheet_label(dst,name_x,438+i*36,490,labels[i],gold);
+        field(dst,live,ink,sx,sy,width,1484-width*4,446+i*36,white);
     }
     int skills=0;
     for (int i=0;i<6;i++) skills|=field_width(live,ink,275,55+7*i,45);
@@ -315,10 +316,11 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
         inventory_field_text(rows,26,chance);
         labelled_field(dst,(const uint8_t *)rows,1,0,0,45,1590,446+6*skill_spacing);
     }
-    conversation_heading(dst,(PanelRect){1000,656,586,44},"Weapons",white,1);
-    const int col[]={1002,1290,1484,1680,1764};
-    const char *const headings[]={"Weapon","Small","Large","APR","THAC0"};
-    for(int j=0;j<5;j++) sheet_label(dst,col[j],707,j==4?128:180,headings[j],gold);
+    conversation_heading(dst,(PanelRect){heading_x,656,586,44},"Weapons",white,1);
+    sheet_label(dst,name_x,707,372,"Weapon",gold);
+    sheet_label(dst,damage_x,707,apr_x-damage_x,"Small/Large",gold);
+    sheet_label(dst,apr_x,707,thac0_x-apr_x,"APR",gold);
+    sheet_label(dst,thac0_x,707,128,"THAC0",gold);
     int hit_x=298+conversation_line_width("T",1);
     int rows=0;
     for (int y=122;y<=164;y+=7) rows+=inventory_dice_row(live,ink,y);
@@ -329,7 +331,7 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
         int dy=758+n*spacing;
         int has_hit=field_width(live,ink,298,y,22);
         if (!inventory_dice_row(live,ink,y) && y<164 && inventory_dice_row(live,ink,y+7)) {
-            weapon_name(dst,live,ink,y,col[0],dy,col[1]-col[0]-8);
+            weapon_name(dst,live,ink,y,name_x,dy,damage_x-name_x);
             y+=7;
             has_hit=field_width(live,ink,298,y,22);
         } else if (!inventory_dice_row(live,ink,y)) {
@@ -343,7 +345,7 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
             const char *label="Natural";
             if (observed && natural_rows[row].set==0) label=kreen?"Claws":"Unarmed";
             if (observed && natural_rows[row].set==2) label="Bite";
-            sheet_label(dst,col[0],dy-8,245,label,white);
+            sheet_label(dst,name_x,dy-8,245,label,white);
             int rate_width=0;
             if (observed) {
                 const char *line=natural_rows[row].text;
@@ -351,16 +353,18 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
                 if (*line=='<' && mult && mult>line+1 && mult-line<=5) {
                     char rate[6]={0};
                     memcpy(rate,line+1,(size_t)(mult-line-1));
-                    sheet_label(dst,col[3],dy-8,78,rate,white);
+                    sheet_label(dst,apr_x,dy-8,78,rate,white);
                     rate_width=conversation_line_width(rate,1)+conversation_line_width("*",1);
                 }
             }
-            if (!rate_width) sheet_label(dst,col[3],dy-8,72,"1",white);
-            field(dst,live,ink,start+rate_width,y,natural_width-rate_width,col[1],dy,white);
-            field(dst,live,ink,start+rate_width,y,natural_width-rate_width,col[2],dy,white);
-            if (has_hit) field(dst,live,ink,hit_x,y,320-hit_x,col[4],dy,white);
+            if (!rate_width) sheet_label(dst,apr_x,dy-8,72,"1",white);
+            field(dst,live,ink,start+rate_width,y,natural_width-rate_width,damage_x,dy,white);
+            int dx=damage_x+(natural_width-rate_width)*4;
+            conversation_line(dst,dx,dy-8,"/",4,white);
+            field(dst,live,ink,start+rate_width,y,natural_width-rate_width,dx+conversation_line_width("/",4),dy,white);
+            if (has_hit) field(dst,live,ink,hit_x,y,320-hit_x,thac0_x,dy,white);
             else {
-                sheet_label(dst,col[4],dy-8,120,"N/A",white);
+                sheet_label(dst,thac0_x,dy-8,120,"N/A",white);
                 conversation_line(dst,1310,670,"No separate natural attack THAC0",2,white);
             }
             n++;
@@ -376,14 +380,15 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
             if (p) { *p=0;rate=small;dice=p+1; }
             const char *large=attacks[a].large;
             const char *sep=strpbrk(large,"*x");
-            sheet_label(dst,col[1],dy-8,195,dice,white);
-            sheet_label(dst,col[2],dy-8,205,sep?sep+1:large,white);
-            sheet_label(dst,col[3],dy-8,87,rate,white);
+            char pair[sizeof attacks[a].small + sizeof attacks[a].large];
+            snprintf(pair,sizeof pair,"%s/%s",dice,sep?sep+1:large);
+            sheet_label(dst,damage_x,dy-8,apr_x-damage_x,pair,white);
+            sheet_label(dst,apr_x,dy-8,87,rate,white);
         } else {
-            field(dst,live,ink,236,y,61,col[1],dy,white);
+            field(dst,live,ink,236,y,61,damage_x,dy,white);
         }
-        if (has_hit) field(dst,live,ink,hit_x,y,320-hit_x,col[4],dy,white);
-        else sheet_label(dst,col[4],dy-8,65,"-",white);
+        if (has_hit) field(dst,live,ink,hit_x,y,320-hit_x,thac0_x,dy,white);
+        else sheet_label(dst,thac0_x,dy-8,65,"-",white);
         n++;
     }
 }
@@ -413,6 +418,11 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
                     (i==layout.count || (i==1 && replies(top_id))) &&
                     !conversation_stone_pixel(r.display,col,row)) continue;
                 unsigned offset=gy*320+r.guest.x+col*r.guest.w/r.display.w;
+                /* Shorten the message bar by eight guest pixels, preserving its cap. */
+                if (sheet_ink>=0 && r.guest.x==48 && gy>=161) {
+                    if (col>=r.display.w-32) continue;
+                    if (col>=r.display.w-72) offset+=8;
+                }
                 /* The last HP line can extend past the 48-pixel portrait.
                  * Transfer its lettering and shadow without bringing the
                  * original screen's bottom border into the extended frame. */
