@@ -25,6 +25,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 
 NEEDED = ('kit_is_b', 'cr_is', 'cr_is_back', 'cb_is', 'seg_space')   # (DSCLOG's)
 NEEDED_RAVAGER = ('kit_is_b', 'cr_is', 'cr_is_back')                  # (DSCLOG2's)
@@ -36,9 +37,13 @@ def assemble(asm_path):
     with tempfile.TemporaryDirectory() as d:
         mp, out = os.path.join(d, 'a.map'), os.path.join(d, 'a.bin')
         try:
+            start = time.perf_counter()
             r = subprocess.run(['nasm', '--before', f'[map all {mp}]', '-f', 'bin', '-o', out,
                                 os.path.basename(asm_path)],
                                cwd=os.path.dirname(os.path.abspath(asm_path)), capture_output=True, text=True)
+            if os.environ.get('DS_NASM_TIMES'):
+                with open(os.environ['DS_NASM_TIMES'], 'a') as times:
+                    print(time.perf_counter() - start, file=times)
         except FileNotFoundError:
             return None, None
         if r.returncode != 0 or not os.path.exists(mp):
@@ -46,11 +51,11 @@ def assemble(asm_path):
         return open(mp, encoding='latin-1').read(), open(out, 'rb').read()
 
 
-def symbols(asm_path, exe_path=None, needed=NEEDED, extra=()):
+def symbols(asm_path, exe_path=None, needed=NEEDED, extra=(), assembled=None):
     """{symbol: image offset} for the symbols of NEEDED, OPTIONAL and extra the helper has, or
     None when one of NEEDED is missing. With exe_path, the assembled bytes must equal the EXE (the
     source and the EXE belong together)."""
-    text, image = assemble(asm_path)
+    text, image = assembled if assembled is not None else assemble(asm_path)
     if text is None:
         return None
     if exe_path and image != open(exe_path, 'rb').read():
@@ -68,12 +73,12 @@ def symbols(asm_path, exe_path=None, needed=NEEDED, extra=()):
     return found if all(s in found for s in needed) else None
 
 
-def sections(asm_path, exe_path=None):
+def sections(asm_path, exe_path=None, assembled=None):
     """{section name: (image offset, length)} of the helper's sections from nasm's map (its MZ header
     left out): DSCLOG's image and tail, DSCLOG2's image, tail, tailz (the tail's buffers, in the
     tail's segment) and install. The tail holds code too (TAIL_CALL's, PL_CALL's routines, run with
     CS the tail's segment). None without nasm or with an EXE that does not match."""
-    text, image = assemble(asm_path)
+    text, image = assembled if assembled is not None else assemble(asm_path)
     if text is None or (exe_path and image != open(exe_path, 'rb').read()):
         return None
     hdr = struct.unpack_from('<H', image, 8)[0] * 16
@@ -93,12 +98,12 @@ def sections(asm_path, exe_path=None):
 CODE_REFS = (('ww_refs', 'ww_refs_end'),)
 
 
-def code_refs(asm_path, exe_path):
+def code_refs(asm_path, exe_path, assembled=None):
     """[(segment, offset)] of the game's words the helper's CODE_REFS tables rewrite, relative
     to the game's load segment; [] for a helper with none, None without nasm or with an EXE that
     does not match."""
     names = [n for pair in CODE_REFS for n in pair]
-    syms = symbols(asm_path, exe_path, needed=(), extra=names)
+    syms = symbols(asm_path, exe_path, needed=(), extra=names, assembled=assembled)
     if syms is None:
         return None
     exe = open(exe_path, 'rb').read()
@@ -148,7 +153,7 @@ def code_labels(asm_path, exe_path=None):
     places = {}
     for m in re.finditer(r'^\s*([0-9A-Fa-f]+)\s+([0-9A-Fa-f]+)\s+([\w.]+)\s*$', text, re.M):
         places.setdefault(m.group(3), int(m.group(1), 16) - hdr)
-    secs = sections(asm_path)
+    secs = sections(asm_path, assembled=(text, image))
     if not secs or 'image' not in secs:
         return None
     kept = [secs[k] for k in ('image', 'tail') if k in secs]       # (the code that stays: the segment and the tail's)
@@ -180,7 +185,13 @@ def code_labels(asm_path, exe_path=None):
                 pending = m.group(1)
                 continue
             if pending:
-                word = body.split()[0].lower()
+                words = body.lower().split()
+                word = words[0]
+                # NASM also accepts named data without a colon: tail_sig db, lbl_slots times,
+                # and RESIDENT_PARAS equ all follow standalone labels in the helpers.
+                if len(words) > 1 and words[1] in DATA_WORDS:
+                    pending = None
+                    continue
                 if not word.startswith(DATA_WORDS) and not word.endswith(':') and not word.startswith('.'):
                     names.append(pending)
                 pending = None
