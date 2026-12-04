@@ -269,7 +269,7 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, c
 /* STORE and RECALL (the same place in both games) sit a little lower on the wide board, where
  * it has room: the game's own buttons are moved, and the mouse over them mapped back. */
 enum { BUTTONS_X = 88, BUTTONS_Y = 185, BUTTONS_W = 119, BUTTONS_H = 15, BUTTONS_DROP = 8 };
-static int pointer_lowered;
+static int pointer_dy, pointer_x, pointer_y = -1;   /* the mouse as mapped; how far below it shows */
 static int in_buttons(int bx, int by)
 {
     return bx >= BUTTONS_X && by >= BUTTONS_Y && bx < BUTTONS_X + BUTTONS_W && by < BUTTONS_Y + BUTTONS_H;
@@ -335,11 +335,13 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, c
             }
             texel(dst, tx, ty, pal[index]);
         }
-    /* The pointer where the mouse is: over the lowered buttons the game has it a little higher. */
+    /* The pointer where the mouse is: over the buttons' new and old places the game has it higher. */
+    /* (only while the game's pointer is where the mouse was mapped: its tip on that pixel) */
+    int dy = pointer && pointer_y >= 0 && pointer_y < 200 && pointer[pointer_y*320 + pointer_x] ? pointer_dy : 0;
     if (pointer)
         for (int at = 0; at < 64000; at++)
             if (pointer[at]) {
-                int bx = at % 320, by = at / 320 + (pointer_lowered ? BUTTONS_DROP : 0);
+                int bx = at % 320, by = at / 320 + dy;
                 if (by < CREATION_TEXELS_H - CREATION_BOARD_Y)
                     texel(dst, CREATION_BOARD_X + bx, CREATION_BOARD_Y + by, pal[live[at]]);
             }
@@ -447,9 +449,11 @@ int wide_creation_mouse(int wx, int wy, int *x, int *y, int *hit)
     if (!active) return 0;
     int bx = wx >= CREATION_LEFT ? (wx - CREATION_LEFT)/CREATION_SCALE : -1;
     int by = wy >= CREATION_TOP ? (wy - CREATION_TOP)/CREATION_SCALE : -1;
-    pointer_lowered = in_buttons(bx, by - BUTTONS_DROP);
-    if (pointer_lowered) by -= BUTTONS_DROP;
-    else if (in_buttons(bx, by)) { bx = 2; by = 2; }   /* where they were: bare stone */
+    pointer_dy = 0;
+    if (in_buttons(bx, by - BUTTONS_DROP)) pointer_dy = BUTTONS_DROP;
+    else if (in_buttons(bx, by)) pointer_dy = by - (BUTTONS_Y - 1);  /* where they were: the bare row above them */
+    by -= pointer_dy;
+    pointer_x = bx; pointer_y = by;
     *hit = bx >= 0 && by >= 0 && bx < 320 && by < 200;
     if (*hit) { *x = bx; *y = by; }
     return 1;
