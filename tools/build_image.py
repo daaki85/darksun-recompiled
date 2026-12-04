@@ -291,6 +291,16 @@ def mod_sites(mod_dir, exe, hdr, base, modules):
         here = exe[pt.offset:pt.offset + len(pt.original)]
         if here == pt.replacement and pt.replacement != pt.original:
             applied += 1
+        # The SL shelf's stack-price patch begins with arithmetic. Its INT
+        # and inline site byte follow that prefix, just before the short jump
+        # over sprintf. Without this entry the finder decodes the site as code.
+        if (not ravager and pt.name == 'stack_price_line' and here == pt.replacement
+                and here[8:10] == bytes((0xcd, gamepatch.VEC_CR_SPELLS)) and here[11:12] == b'\xeb'):
+            lin = linear(pt.offset + 8)
+            if lin is None:
+                raise ImageError('shop price site outside the loaded code')
+            sites[f'{lin:05X}'] = dict(skip=1, vector=here[9], name=pt.name)
+            vectors.add(here[9])
         if pt.replacement[:1] != b'\xCD' or here != pt.replacement:
             continue
         vectors.add(pt.replacement[1])
