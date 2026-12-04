@@ -15,8 +15,9 @@ both games (`runtime/wide.c`, `wide_present`):
 The window ids are the game's own (the `+08h` word of each record in the activation list, SL
 DS:A12Fh, Ravager DS:A105h, count two bytes below). The same ids serve both games: game menu
 10500, options 16500, questions 14000, USE and the character sheet 11500, overhead map 3004
-(Ravager 19502), learn and train 17500–17502. The census of every id is in the mod's
-`reports/2026-12-widescreen-screens.md`.
+(Ravager 19502), learn and train 17500–17502. The census of every id is in the mod's research
+draft (mod pull request 573, closed once its screens were built), kept at
+[`reports/2026-12-widescreen-screens.md`](https://github.com/daaki85/darksun-obsidian-edition/blob/299918cd655e4be42c6ba362a7d593f52b32aaf7/reports/2026-12-widescreen-screens.md).
 
 ## The window layer
 
