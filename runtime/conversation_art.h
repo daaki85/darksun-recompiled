@@ -7,5 +7,6 @@ enum { CONVERSATION_CONTROLS_WIDTH = 85 };
 int conversation_art_load(int sequel, int mod);
 unsigned conversation_stone_pixel(PanelRect rect,int x,int y);
 void conversation_slab(uint32_t *pixels,const uint32_t *palette,PanelRect rect);
+void conversation_heading(uint32_t *pixels,PanelRect rect,const char *text,uint32_t ink);
 int conversation_text(uint32_t *pixels, PanelRect rect,const char *text,uint32_t ink);
 #endif

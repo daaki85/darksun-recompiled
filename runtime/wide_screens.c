@@ -193,7 +193,7 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette)
         if(!conversation_text(NULL,line,choices[i],yellow)) return;
     }
     conversation_slab(dst,palette,box);
-    conversation_text(dst,(PanelRect){box.x+30,box.y+12,box.w-CONVERSATION_CONTROLS_WIDTH-60,44},reply_title,white);
+    conversation_heading(dst,(PanelRect){box.x+30,box.y+12,box.w-CONVERSATION_CONTROLS_WIDTH-60,44},reply_title,white);
     for(unsigned i=0;i<visible;i++){
         char number[8];
         snprintf(number,sizeof number,"%u.",i+1);

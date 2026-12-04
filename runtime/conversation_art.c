@@ -61,14 +61,25 @@ static Bytes entry(Bytes file,const char *type,unsigned id,int allow_ranges)
 static uint8_t font[16384],slab[320*200];
 static unsigned glyph[256],height;
 static int ready;
-static int decode_slab(Bytes b)
+static int decode_image(Bytes b,uint8_t *pixels,unsigned width,unsigned height)
 {
     if(b.n<10 || !u16(b.data+4)) return 0;
     unsigned at=u32(b.data+6);
     if(at>b.n || b.n-at<5) return 0;
     Bytes f=slice(b,at,b.n-at);
-    if(u16(f.data)!=320 || u16(f.data+2)!=200) return 0;
+    if(u16(f.data)!=width || u16(f.data+2)!=height) return 0;
     take(&f,4);
+    size_t count=(size_t)width*height;
+    if(f.n>=6 && !memcmp(f.data,"\xffPLAN",5)){
+        unsigned bits=f.data[5];
+        if(bits!=1) return 0;
+        take(&f,6);
+        Bytes palette=take(&f,2),packed=take(&f,(count+7)/8);
+        if(!packed.data || !palette.data) return 0;
+        for(size_t i=0;i<count;i++)
+            pixels[i]=palette.data[(packed.data[i/8]>>(7-i%8))&1];
+        return 1;
+    }
     if(f.n>=6 && !memcmp(f.data,"\xffPLNR",5)){
         unsigned bits=f.data[5];
         if(!bits || bits>8) return 0;
@@ -77,7 +88,7 @@ static int decode_slab(Bytes b)
         if(!colours.data) return 0;
         unsigned last=0,used=0,buffer=0,out=0;
         int escape=0;
-        while(out<sizeof slab){
+        while(out<count){
             if(used<bits){
                 Bytes byte=take(&f,1); if(!byte.data) return 0;
                 buffer=(buffer<<8)|*byte.data;used+=8;
@@ -88,15 +99,15 @@ static int decode_slab(Bytes b)
                 if(code) run=code+2; else last=0;
                 escape=0;
             } else if(!code){escape=1;continue;} else last=code;
-            if(run>sizeof slab-out) return 0;
-            memset(slab+out,colours.data[last],run);out+=run;
+            if(run>count-out) return 0;
+            memset(pixels+out,colours.data[last],run);out+=run;
         }
         return 1;
     }
     while(f.n){
         unsigned y=*take(&f,1).data;
         if(y==255) return 1;
-        if(y>=200) return 0;
+        if(y>=height) return 0;
         int end=0;
         while(!end){
             Bytes h=take(&f,4);if(!h.data) return 0;
@@ -105,14 +116,44 @@ static int decode_slab(Bytes b)
             while(row.n){
                 unsigned op=*take(&row,1).data,n=(op>>1)+1;
                 Bytes src=take(&row,(op&1)?1:n);
-                if(!src.data || n>320-x) return 0;
-                if(op&1) memset(slab+y*320+x,*src.data,n);
-                else memcpy(slab+y*320+x,src.data,n);
+                if(!src.data || x>width || n>width-x) return 0;
+                if(op&1) memset(pixels+y*width+x,*src.data,n);
+                else memcpy(pixels+y*width+x,src.data,n);
                 x+=n;
             }
         }
     }
     return 0;
+}
+/* Horizontal glyph bounds in the player's seven-texel class-button labels. */
+typedef struct { unsigned char letter, left, right; unsigned icon; } CaptionCut;
+static const CaptionCut cuts[]={
+    {'A',19,27,2008},{'B',57,64,2039},{'C',10,16,2002},{'D',10,17,2003},
+    {'E',25,32,2002},{'F',10,16,2004},{'G',23,30,2004},{'H',31,39,2004},
+    {'I',43,47,2002},{'K',20,28,2038},{'L',17,24,2002},{'M',20,31,2039},
+    {'N',39,47,2007},{'O',31,38,2007},{'P',10,17,2007},{'R',34,42,2002},
+    {'S',18,24,2007},{'T',40,46,2004},{'U',27,35,2003},{'V',0,9,2046},
+    {'W',23,34,2046},{'Y',81,88,2040}
+};
+typedef struct { unsigned width; uint16_t rows[7]; } CaptionGlyph;
+static CaptionGlyph capitals[128];
+static void load_capitals(Bytes file)
+{
+    memset(capitals,0,sizeof capitals);
+    for(unsigned i=0;i<sizeof cuts/sizeof cuts[0];i++){
+        CaptionCut c=cuts[i];
+        Bytes icon=entry(file,"ICON",c.icon,1);
+        if(icon.n<10) continue;
+        Bytes header=slice(icon,u32(icon.data+6),4);
+        if(!header.data) continue;
+        unsigned w=u16(header.data);
+        uint8_t pixels[256*7]={0};
+        if(w<c.right || w>256 || !decode_image(icon,pixels,w,7)) continue;
+        CaptionGlyph *g=&capitals[c.letter];
+        g->width=c.right-c.left;
+        for(unsigned y=0;y<7;y++) for(unsigned x=0;x<g->width;x++)
+            if(pixels[y*w+c.left+x]) g->rows[y]|=(uint16_t)(1u<<x);
+    }
 }
 extern int dos_host_path(const char *,char *,size_t,int);
 int conversation_art_load(int sequel,int mod)
@@ -136,7 +177,10 @@ int conversation_art_load(int sequel,int mod)
             }
         }
         memset(slab,0,sizeof slab);
-        if(ok && decode_slab(entry(file,"BMP ",sequel?12003:3007,1))) ready=1;
+        if(ok && decode_image(entry(file,"BMP ",sequel?12003:3007,1),slab,320,200)){
+            load_capitals(file);
+            ready=1;
+        }
         SDL_free(p);
         if(ready>0) break;
     }
@@ -198,4 +242,49 @@ int conversation_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink)
         x+=scale*w;
     }
     return 1;
+}
+
+static unsigned caption_upper(unsigned ch)
+{
+    return ch>='a' && ch<='z' ? ch-'a'+'A' : ch;
+}
+
+void conversation_heading(uint32_t *dst,PanelRect r,const char *text,uint32_t ink)
+{
+    if(r.x<0 || r.y<0 || r.w<1 || r.h<44 ||
+       r.w>WIDE_OUTPUT_W-r.x || r.h>WIDE_OUTPUT_H-r.y) return;
+    /* Unusually long guest prompts may fit only in the regular game font. */
+    int width=0;
+    for(const unsigned char *p=(const unsigned char *)text;*p;p++){
+        unsigned ch=caption_upper(*p);
+        unsigned w=capitals[ch<128?ch:0].width;
+        if(ch==' ') width+=20;
+        else if(w) width+=5*((int)w+1);
+        else width+=4*(int)u16(font+glyph[ch])+5;
+        if(width>r.w){
+            conversation_text(dst,r,text,ink);
+            return;
+        }
+    }
+    int x=0;
+    for(const unsigned char *p=(const unsigned char *)text;*p;p++){
+        unsigned ch=caption_upper(*p);
+        if(ch==' '){x+=20;continue;}
+        CaptionGlyph g=capitals[ch<128?ch:0];
+        if(!g.width){
+            char letter[2]={(char)ch,0};
+            int w=(int)u16(font+glyph[ch])*4;
+            conversation_text(dst,(PanelRect){r.x+x,r.y,r.w-x,44},letter,ink);
+            x+=w+5;
+            continue;
+        }
+        for(int shadow=1;shadow>=0;shadow--)
+            for(unsigned y=0;y<7;y++) for(unsigned k=0;k<g.width;k++){
+                if(!(g.rows[y]&(1u<<k))) continue;
+                for(int dy=0;dy<5;dy++) for(int dx=0;dx<5;dx++)
+                    dst[(r.y+5*(y+shadow)+dy)*WIDE_OUTPUT_W+r.x+x+5*(k+shadow)+dx]
+                        =shadow?0xff26212e:0xffdad5cf;
+            }
+        x+=5*(g.width+1);
+    }
 }
