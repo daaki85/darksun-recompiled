@@ -56,8 +56,7 @@ continues. On the right a burned parchment (BMP 13005, its edges kept and its mi
 picked last: the race while no class is chosen (its lines, score changes, classes and notes), the
 class (or each class of a multiclass character), the kit, the priest's sphere (what it is, and what
 it may wield only for a character its sphere binds: a cleric, a cleric's kit, a Seeker, a Grove
-Warden; the Battle Dancer's own rule instead) or the psionic discipline (what it is, and every
-character's psionics). The class, kit and sphere come from the creation sheet; the lists' marks, which the
+Warden; the Battle Dancer's own rule instead) or the psionic discipline (what it is). The class, kit and sphere come from the creation sheet; the lists' marks, which the
 game keeps outside it until DONE, from SL DS:4980h and Ravager DS:42C0h (the discipline: 80h the
 first row) and the byte two on (the sphere: 80h air, 40h earth, 20h fire, 10h water). Titles and
 labels are in the class buttons' capitals; the text is in the game font in a dark ink, at the
@@ -80,7 +79,7 @@ The Loader writes the text (its `dsloader/creationinfo.py`, read from the manual
 two never differ) to its launch folder and names the file in `DS_WIDE_CREATION`: plain ASCII,
 `DSC1` then one record a subject (`class 3` or `kit RACE CLASSES N`, then `title`, `text`, `need`,
 `gives`, `costs` and `limits` lines, then `end`; `race N` with `scores`, `notes` and `classes`,
-`sphere N` with `text` and `wield`, `discipline N` with `text` and `about`). The panel follows the creation sheet (far pointer SL
+`sphere N` with `text` and `wield`, `discipline N` with `text`, and `about` if the mod gives one, shown under Psionics). The panel follows the creation sheet (far pointer SL
 DS:119Ch, Ravager DS:1429h; race, classes and kit byte at +18h/+21h/+43h, Ravager +12h/+1Bh/+3Dh)
 every 50 ms. A stock game has no index, and its creation stays the whole picture at 5×.
 
