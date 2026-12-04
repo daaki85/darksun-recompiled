@@ -63,6 +63,7 @@ static Bytes entry(Bytes file,const char *type,unsigned id,int allow_ranges)
 static uint8_t font[16384],slab[320*200];
 static unsigned glyph[256],height;
 static int ready;
+static uint32_t portrait_shadow;
 static int decode_image(Bytes b,uint8_t *pixels,unsigned width,unsigned height)
 {
     if(b.n<10 || !u16(b.data+4)) return 0;
@@ -265,6 +266,7 @@ int conversation_art_load(int sequel,int mod)
 {
     if(ready) return ready>0;
     ready=-1;
+    portrait_shadow=sequel?0xff000000:0xff202038;
     const char *names[]={sequel&&mod?"D:RESOURC2.GFF":"D:RESOURCE.GFF","C:RESOURCE.GFF"};
     for(unsigned i=0;i<2;i++){
         char path[1200];size_t length;
@@ -344,8 +346,16 @@ int conversation_line_width(const char *text,int scale)
     return width;
 }
 
-/* The sheet casts a one-texel shadow from the foreground of FONT 100.
- * Use the same treatment for generated labels as for guest-printed values. */
+/* A portrait caption's shadow extends one texel right, down and diagonally.
+ * Paint its expanded mask first, then the original foreground mask. */
+void inventory_ink_texel(uint32_t *dst,int x,int y,int scale,int shadow,uint32_t ink)
+{
+    int size=shadow?2*scale:scale;
+    for (int j=0;j<size && y+j<WIDE_OUTPUT_H;j++)
+        for (int k=0;k<size && x+k<WIDE_OUTPUT_W;k++)
+            dst[(y+j)*WIDE_OUTPUT_W+x+k]=shadow?portrait_shadow:ink;
+}
+
 static void sheet_glyph(uint32_t *dst,int x,int y,unsigned ch,int scale,uint32_t ink)
 {
     const uint8_t *g=font+glyph[ch];
@@ -353,10 +363,7 @@ static void sheet_glyph(uint32_t *dst,int x,int y,unsigned ch,int scale,uint32_t
     for (int shadow=1;shadow>=0;shadow--)
         for (unsigned j=0;j<height;j++) for (unsigned k=0;k<w;k++) {
             if (g[2+j*w+k]!=254) continue;
-            int left=x+((int)k+shadow)*scale,top=y+((int)j+shadow)*scale;
-            if (left+scale>WIDE_OUTPUT_W || top+scale>WIDE_OUTPUT_H) continue;
-            for (int dy=0;dy<scale;dy++) for (int dx=0;dx<scale;dx++)
-                dst[(top+dy)*WIDE_OUTPUT_W+left+dx]=shadow?0xff262331:ink;
+            inventory_ink_texel(dst,x+(int)k*scale,y+(int)j*scale,scale,shadow,ink);
         }
 }
 
@@ -413,7 +420,7 @@ static unsigned caption_upper(unsigned ch)
     return ch>='a' && ch<='z' ? ch-'a'+'A' : ch;
 }
 
-void conversation_heading(uint32_t *dst,PanelRect r,const char *text,uint32_t ink)
+void conversation_heading(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,int inventory)
 {
     if(r.x<0 || r.y<0 || r.w<1 || r.h<44 ||
        r.w>WIDE_OUTPUT_W-r.x || r.h>WIDE_OUTPUT_H-r.y) return;
@@ -445,6 +452,10 @@ void conversation_heading(uint32_t *dst,PanelRect r,const char *text,uint32_t in
         for(int shadow=1;shadow>=0;shadow--)
             for(unsigned y=0;y<7;y++) for(unsigned k=0;k<g.width;k++){
                 if(!(g.rows[y]&(1u<<k))) continue;
+                if (inventory) {
+                    inventory_ink_texel(dst,r.x+x+5*(int)k,r.y+5*(int)y,5,shadow,0xffdad5cf);
+                    continue;
+                }
                 for(int dy=0;dy<5;dy++) for(int dx=0;dx<5;dx++)
                     dst[(r.y+5*(y+shadow)+dy)*WIDE_OUTPUT_W+r.x+x+5*(k+shadow)+dx]
                         =shadow?0xff26212e:0xffdad5cf;

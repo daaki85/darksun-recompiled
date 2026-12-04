@@ -31,8 +31,12 @@ int main(void)
     assert(!shelf_same_offer(&page,&requested));
     for (unsigned a=0;a<12;a++) {
         PanelRect cell=shelf_cell(a/6,a%6);
+        assert(cell.x+cell.w<=1894 && cell.y+cell.h<=886);
+        if (a%3==2) assert(cell.y+cell.h>=850);
         for (unsigned b=0;b<12;b++) {
             PanelRect next=shelf_cell(b/6,b%6);
+            assert(panel_contains(next,cell.x,cell.y)==(a==b));
+            assert(panel_contains(next,cell.x+cell.w-1,cell.y+cell.h-1)==(a==b));
             assert(panel_contains(next,cell.x+cell.w/2,cell.y+cell.h/2)==(a==b));
         }
     }

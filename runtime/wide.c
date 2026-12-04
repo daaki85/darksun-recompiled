@@ -548,11 +548,13 @@ void wide_shop_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live)
             const ShelfOffer *f=&page->offers[i];
             if (!f->price[0]) continue;
             PanelRect r=shelf_cell(page->page,i);
-            for (int y=0;y<72;y++) for (int x=0;x<80;x++)
-                dst[(r.y+y)*WIDE_OUTPUT_W+r.x+40+x]=palette[frame[(f->y-18+y/4)*320+f->x-10+x/4]];
-            int scale=conversation_line_width(f->price,3)>r.w-8?2:3;
+            const int zoom=7;
+            for (int y=0;y<18*zoom;y++) for (int x=0;x<20*zoom;x++)
+                dst[(r.y+y)*WIDE_OUTPUT_W+r.x+(r.w-20*zoom)/2+x]=palette[frame[(f->y-18+y/zoom)*320+f->x-10+x/zoom]];
+            int scale=4;
+            while (scale>1 && conversation_line_width(f->price,scale)>r.w-8) scale--;
             int width=conversation_line_width(f->price,scale);
-            conversation_line(dst,r.x+(r.w-width)/2,r.y+72,f->price,scale,0xffffdf40);
+            conversation_line(dst,r.x+(r.w-width)/2,r.y+18*zoom+6,f->price,scale,0xffffdf40);
 
         }
     }
@@ -576,7 +578,7 @@ int wide_shop_press(int wx,int wy,int button)
             shop_started=host_us();shop_deadline=0;
             shop_action=p?SHOP_TURN:SHOP_PRESS;
         }
-        if (button==1 && shop_total>12 && panel_contains((PanelRect){1006,520,210,60},wx,wy)) {
+        if (button==1 && shop_total>12 && panel_contains(shelf_more_button(),wx,wy)) {
             consumed=1;
             if (shop_action==SHOP_IDLE) {
                 selected_buyer=shown.buyer;selected_seller=shown.seller;

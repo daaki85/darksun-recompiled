@@ -25,15 +25,22 @@ def compare(native, wide, languages=False):
     for i in range(6):
         field(275, 55+7*i, 45, 1590, 446+(32 if languages else 36)*i)  # includes empty skill rows
 
+    caption = wide.crop((60, 244, 205, 294))
+    caption_colours = dict((rgb, n) for n, rgb in caption.getcolors(10000))
+    portrait_shadow = max(((32, 32, 56), (0, 0, 0)),
+                          key=lambda rgb: caption_colours.get(rgb, 0))
+
     def check_shadow(box, scales, optional=False):
         area = wide.crop(box)
         pixels = area.load()
         foreground = {(x, y) for y in range(area.height) for x in range(area.width)
                       if pixels[x, y] in inks}
         shadow = {(x, y) for y in range(area.height) for x in range(area.width)
-                  if pixels[x, y] == (38, 35, 49)}
+                  if pixels[x, y] == portrait_shadow}
         assert foreground or optional, f"Missing text in {box}"
-        assert any(shadow == {(x+s, y+s) for x, y in foreground} - foreground
+        # The frame itself can contain the portrait shadow palette entry.
+        assert any(shadow >= {(x+dx, y+dy) for x, y in foreground
+                              for dx, dy in ((s, 0), (0, s), (s, s))} - foreground
                    for s in scales), f"Shadow differs from the sheet in {box}"
 
     check_shadow((995, 200, 1868, 357), [4])  # attributes and modifiers

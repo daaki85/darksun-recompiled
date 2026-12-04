@@ -1,4 +1,5 @@
 #include "wide.h"
+#include "shop_shelf.h"
 #include "wide_layout.h"
 #include <string.h>
 
@@ -89,9 +90,10 @@ static int inventory_layout(unsigned ptr, Window w, Window parent)
         inventory_window=ptr;
         if (wide_shop_ready()) {
             PanelRect face=sequel?(PanelRect){236,4,77,55}:(PanelRect){251,8,50,50};
-            region(face,(PanelRect){995,169,face.w*3,face.h*3});
-            region((PanelRect){251,60,43,12},(PanelRect){1006,421,172,48});
-            if (wide_shop_more()) region((PanelRect){251,155,42,12},(PanelRect){1006,520,210,60});
+            const int face_scale=sequel?3:4;
+            region(face,(PanelRect){1100-face.w*face_scale/2,220,face.w*face_scale,face.h*face_scale});
+            region((PanelRect){255,60,39,12},(PanelRect){1022,446,156,48});
+            if (wide_shop_more()) region((PanelRect){251,155,42,12},shelf_more_button());
         } else region((PanelRect){232,0,88,179},(PanelRect){1542,86,352,716});
     }
     region((PanelRect){0,0,48,184},(PanelRect){22,86,192,736});
@@ -194,8 +196,7 @@ static void field(uint32_t *dst,const uint8_t *live,int ink,int sx,int sy,
     for (int shadow=1;shadow>=0;shadow--)
         for (int y=0;y<6;y++) for (int x=0;x<width;x++) {
             if (live[(sy+y)*320+sx+x]!=ink) continue;
-            for (int j=0;j<4;j++) for (int k=0;k<4;k++)
-                dst[(dy+(y+shadow)*4+j)*WIDE_OUTPUT_W+dx+(x+shadow)*4+k]=shadow?0xff262331:colour;
+            inventory_ink_texel(dst,dx+x*4,dy+y*4,4,shadow,colour);
         }
 }
 
@@ -238,7 +239,7 @@ static void character_names(uint32_t *dst,const PartyText *row)
 static void sheet(uint32_t *dst,const uint8_t *live,int ink)
 {
     const uint32_t gold=0xffffdf40,white=0xfff8f4dd;
-    conversation_heading(dst,(PanelRect){1000,148,536,44},"Attributes",white);
+    conversation_heading(dst,(PanelRect){1000,148,536,44},"Attributes",white,1);
     labelled_field(dst,live,ink,236,45,67,1610,327);
     if (selected_text) character_names(dst,selected_text);
     for (int i=0;i<6;i++)
@@ -248,7 +249,7 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
     labelled_field(dst,live,ink,236,101,84,1378,282);
     labelled_field(dst,live,ink,236,15,65,1002,327);
     labelled_field(dst,live,ink,275,36,45,1378,327);
-    conversation_heading(dst,(PanelRect){1000,386,545,44},"Saving throws",white);
+    conversation_heading(dst,(PanelRect){1000,386,545,44},"Saving throws",white,1);
     const char *const labels[]={"Paralysis/Poison/Death","Rod/Staff/Wand","Petrification","Breath Weapon","Spell"};
     for (int i=0;i<5;i++) {
         int sx=i%2?298:259,sy=22+7*(i/2);
@@ -261,7 +262,7 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
     int has_languages=selected_text && selected_text->languages<=100 && field_width(live,ink,275,55,45);
     int skill_spacing=has_languages?32:36;
     if (skills) {
-        conversation_heading(dst,(PanelRect){1590,386,288,44},"Skills",white);
+        conversation_heading(dst,(PanelRect){1590,386,288,44},"Skills",white,1);
         for (int i=0;i<6;i++) labelled_field(dst,live,ink,275,55+7*i,45,1590,446+skill_spacing*i);
     }
     if (has_languages) {
@@ -272,7 +273,7 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
         inventory_field_text(rows,26,chance);
         labelled_field(dst,(const uint8_t *)rows,1,0,0,45,1590,446+6*skill_spacing);
     }
-    conversation_heading(dst,(PanelRect){1000,656,586,44},"Weapons",white);
+    conversation_heading(dst,(PanelRect){1000,656,586,44},"Weapons",white,1);
     const int col[]={1002,1290,1484,1680,1764};
     const char *const headings[]={"Weapon","Small","Large","APR","THAC0"};
     for(int j=0;j<5;j++) sheet_label(dst,col[j],707,j==4?128:180,headings[j],gold);
@@ -364,7 +365,7 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
     if (!inventory) paint_dialogue(dst,palette);
     else if (wide_screen_inventory() && wide_shop_ready()) {
         if (conversation_art_load(sequel,g_game->tsr_cs!=0))
-            conversation_heading(dst,(PanelRect){996,109,600,45},"Merchant",0xfff8f4dd);
+            conversation_heading(dst,(PanelRect){1000,148,600,45},"Merchant",0xfff8f4dd,1);
         wide_shop_draw(dst,palette,live);
     }
     else if (sheet_ink>=0) sheet(dst,live,sheet_ink);
@@ -478,7 +479,7 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette)
         if(!conversation_text(NULL,line,choices[i],yellow)) return;
     }
     conversation_slab(dst,palette,box);
-    conversation_heading(dst,(PanelRect){box.x+30,box.y+30,box.w-CONVERSATION_CONTROLS_WIDTH-60,44},reply_title,white);
+    conversation_heading(dst,(PanelRect){box.x+30,box.y+30,box.w-CONVERSATION_CONTROLS_WIDTH-60,44},reply_title,white,0);
     for(unsigned i=0;i<visible;i++){
         char number[8];
         snprintf(number,sizeof number,"%u.",i+1);

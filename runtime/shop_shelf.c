@@ -79,5 +79,10 @@ void shelf_read_quote(CPU *c,unsigned ds,int sequel,ShelfPage *page)
 PanelRect shelf_cell(unsigned page,unsigned slot)
 {
     int col=2*(page&1)+slot/3;
-    return (PanelRect){1240+col*160,170+(int)(slot%3)*108,160,100};
+    return (PanelRect){1232+col*160,222+(int)(slot%3)*222,160,196};
+}
+
+PanelRect shelf_more_button(void)
+{
+    return (PanelRect){1015,528,168,48};
 }

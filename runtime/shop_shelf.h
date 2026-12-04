@@ -18,5 +18,6 @@ typedef struct {
 void shelf_read_quote(CPU *c,unsigned ds,int sequel,ShelfPage *page);
 int shelf_same_offer(const ShelfPage *page,const ShelfOffer *offer);
 int shelf_record_matches(CPU *c,unsigned ds,int sequel,const ShelfOffer *offer);
+PanelRect shelf_more_button(void);
 PanelRect shelf_cell(unsigned page,unsigned slot);
 #endif
