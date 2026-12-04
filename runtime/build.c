@@ -161,6 +161,14 @@ static void remember_slot(const char *marker, int previous)
     } else remove(marker);
 }
 
+static int current_module(const char *dir, const char *tag)
+{
+    const char *format = stamp_value(dir, "format");
+    if (!format || atoi(format) != DS_BUILD_FORMAT) return 0;
+    /* Older SL mod modules decoded the shop price site's number as an instruction. */
+    return strcmp(tag, "ds1o") || stamp_value(dir, "shop_price_site");
+}
+
 void games_init(void)
 {
     g_ngames = 0;
@@ -172,9 +180,8 @@ void games_init(void)
         const GameDesc *g = NULL;
         char dir[1400];
         snprintf(dir, sizeof dir, "%sbuild/%s", module_root(KNOWN[k].tag), KNOWN[k].tag);
-        const char *fmt = stamp_value(dir, "format");
         char why[1600];
-        if (fmt && atoi(fmt) == DS_BUILD_FORMAT) {
+        if (current_module(dir, KNOWN[k].tag)) {
             g = module_load(dir, why, sizeof why);
             if (!g) fprintf(stderr, "[main] %s: %s (it will be built again)\n", KNOWN[k].tag, why);
             else if (strcmp(g->tag, KNOWN[k].tag)) { module_unload(g); g = NULL; }
@@ -327,8 +334,7 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
     const char *compare = dir;
     int build_previous = 0;
     if (mod && (!usable || stale || text)) {
-        const char *format = stamp_value(kept, "format");
-        int current = format && atoi(format) == DS_BUILD_FORMAT &&
+        int current = current_module(kept, g->tag) &&
                       stamp_matches_file(kept, "helper", helper) &&
                       stamp_matches_file(kept, "patched", patched) && !strings_changed(kept);
         if (current && complete_build(kept)) {

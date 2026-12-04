@@ -10,8 +10,16 @@ OUT=${1:?usage: ci_mod.sh OUT_DIR}
 [ -d "$OUT/.git" ] || git clone -q --filter=blob:none -b obsidian-edition https://github.com/daaki85/darksun-obsidian-edition "$OUT" \
   || git clone -q --filter=blob:none https://github.com/daaki85/darksun-obsidian-edition "$OUT"
 md5() { git -C "$OUT" show "$1:obsidian-edition/dos/$2" 2>/dev/null | md5sum | cut -c1-8; }
+# A stacked entry-list PR can name its unreleased mod companion. Check that
+# exact tree, including its playtest kit, with the same two list checks below.
+if [ -n "${CI_MOD_COMMIT:-}" ]; then
+  git -C "$OUT" fetch -q origin "$CI_MOD_COMMIT"
+  candidates=$(git -C "$OUT" rev-parse FETCH_HEAD)
+else
+  candidates=$(git -C "$OUT" log --format=%h -300 -- obsidian-edition/dos/DSCLOG.EXE obsidian-edition/dos/DSCLOG2.EXE)
+fi
 newest=
-for c in $(git -C "$OUT" log --format=%h -300 -- obsidian-edition/dos/DSCLOG.EXE obsidian-edition/dos/DSCLOG2.EXE); do
+for c in $candidates; do
   [ -n "$newest" ] || newest=$c
   if [ -d "entries/ds1o-$(md5 "$c" DSCLOG.EXE)" ] && [ -d "entries/ds2o-$(md5 "$c" DSCLOG2.EXE)" ]; then
     git -C "$OUT" checkout -q --detach "$c"
@@ -20,4 +28,5 @@ for c in $(git -C "$OUT" log --format=%h -300 -- obsidian-edition/dos/DSCLOG.EXE
     exit 0
   fi
 done
+[ -z "${CI_MOD_COMMIT:-}" ] || { echo "companion $CI_MOD_COMMIT needs saved lists for both helpers"; exit 1; }
 echo "no mod commit in the last 300 helper changes has both helpers' lists saved in entries/"; exit 1
