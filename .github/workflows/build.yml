@@ -45,7 +45,7 @@ env:
   # A release: a pushed tag, or a run started by hand with release_tag
   RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '') }}
   # Use the held mod and its matching playtest kit on this entry-list branch.
-  CI_MOD_COMMIT: ${{ (github.head_ref || github.ref_name) == 'codex/day-night-runtime-review' && '3ddc94aa611308295f112d34e5a244ce0a6321b3' || (github.head_ref || github.ref_name) == 'codex/world-light-entry-lists' && 'cacf5f88a78eed276892af8d84b991ba6408a616' || '' }}
+  CI_MOD_COMMIT: ${{ (github.head_ref || github.ref_name) == 'codex/day-night-runtime-review' && 'fd4622dd20c2dc4dfa0911c2e01eab0afece42d4' || (github.head_ref || github.ref_name) == 'codex/world-light-entry-lists' && 'd996d31817f78b27261bd8e6a4ee69f8c069c500' || '' }}
 jobs:
   # A release goes first: the other runs of this workflow (pull requests' checks, main's) are
   # cancelled while it builds, and give-back starts them again once it is done.
