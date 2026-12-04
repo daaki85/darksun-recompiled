@@ -447,16 +447,17 @@ static int wrapped_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,
     if (r.x < 0 || r.y < 0 || r.w <= 0 || r.h <= 0 ||
         r.w > WIDE_OUTPUT_W-r.x || r.h > WIDE_OUTPUT_H-r.y) return 0;
     const unsigned char *s=(const unsigned char *)text;
-    int x=0,y=0;
+    int x=0,y=0,wrapped=0;
     for(;*s;s++){
         unsigned w=u16(font+glyph[*s]);
-        if(*s=='\r' || *s=='\n'){if(*s=='\r' && s[1]=='\n')s++;x=0;y+=9*scale;continue;}
+        if(*s=='\r' || *s=='\n'){if(*s=='\r' && s[1]=='\n')s++;x=0;y+=9*scale;wrapped=0;continue;}
+        if(*s==' ' && wrapped && !x) continue;   /* (no space to begin a wrapped line) */
         if(*s!=' ' && x && s[-1]==' '){
             int width=0;
             for(const unsigned char *t=s;*t>32;t++) width+=scale*u16(font+glyph[*t]);
-            if(x+width>r.w){x=0;y+=9*scale;}
+            if(x+width>r.w){x=0;y+=9*scale;wrapped=1;}
         }
-        if(x+(int)w*scale>r.w){x=0;y+=9*scale;}
+        if(x+(int)w*scale>r.w){x=0;y+=9*scale;wrapped=1;if(*s==' ')continue;}
         if(y+9*scale>r.h) return 0;
         if(dst && sheet) sheet_glyph(dst,r.x+x,r.y+y,*s,scale,ink);
         else if(dst) for(unsigned j=0;j<height;j++) for(unsigned k=0;k<w;k++){
@@ -466,6 +467,7 @@ static int wrapped_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,
                 dst[(r.y+y+j*scale+dy)*WIDE_OUTPUT_W+r.x+x+k*scale+dx]=dot==254?ink:0xff282330;
         }
         x+=scale*w;
+        if(x)wrapped=0;
     }
     return 1;
 }

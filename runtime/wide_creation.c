@@ -164,7 +164,7 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live)
             if (index) dst[(panel.y + y)*WIDE_OUTPUT_W + panel.x + x] = pal[index];
         }
     if (!nshown) return 1;
-    int left = panel.x + 36, width = panel.w - 72, top = panel.y + 40, bottom = panel.y + panel.h - 36;
+    int left = panel.x + 28, width = panel.w - 56, top = panel.y + 32, bottom = panel.y + panel.h - 24;
     char heading[96] = "";
     for (int i = 0; i < nshown; i++) {
         if (i) strncat(heading, " / ", sizeof heading - strlen(heading) - 1);
@@ -176,24 +176,24 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live)
     if (nshown == 1) {
         const CreationEntry *e = shown[0];
         b[count++] = (Block){e->text, WHITE, 0};
-        b[count++] = (Block){e->gives ? "Who may take it" : "Needs", GOLD, 6};
+        b[count++] = (Block){e->gives ? "Who may take it" : "Needs", GOLD, 4};
         b[count++] = (Block){e->need, WHITE, 1};
         if (e->gives) {
-            b[count++] = (Block){"Gains", GOLD, 6};
+            b[count++] = (Block){"Gains", GOLD, 4};
             b[count++] = (Block){e->gives, WHITE, 1};
-            b[count++] = (Block){"Costs", GOLD, 6};
+            b[count++] = (Block){"Costs", GOLD, 4};
             b[count++] = (Block){e->costs, WHITE, 1};
         }
     } else {
         for (int i = 0; i < nshown; i++) {
-            b[count++] = (Block){shown[i]->title, GOLD, i ? 6 : 0};
+            b[count++] = (Block){shown[i]->title, GOLD, i ? 4 : 0};
             b[count++] = (Block){shown[i]->text, WHITE, 1};
             b[count++] = (Block){shown[i]->need, WHITE, 2};
         }
     }
     int scale = 4;
-    while (scale > 2 && blocks(NULL, b, count, left, top + 64, width, scale, bottom) < 0) scale--;
-    blocks(dst, b, count, left, top + 64, width, scale, bottom); /* (as much as fits) */
+    while (scale > 2 && blocks(NULL, b, count, left, top + 56, width, scale, bottom) < 0) scale--;
+    blocks(dst, b, count, left, top + 56, width, scale, bottom); /* (as much as fits) */
     return 1;
 }
 
