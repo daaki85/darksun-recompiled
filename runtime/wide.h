@@ -44,6 +44,7 @@ void ravager_clear_sprites(void);
 void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels);
 void wide_vga_begin(void);
 void wide_vga_end(void);
+void wide_vga_portrait_rows(unsigned page,int y,uint8_t rows[7][48]);
 void wide_vga_page(int seg, uint8_t *pixels);
 void wide_vga_mask(int seg, uint8_t *mask);
 void wide_vga_mark(int tag);

@@ -420,6 +420,28 @@ void conversation_line(uint32_t *dst,int x,int y,const char *text,int scale,uint
     }
 }
 
+/* Preserve the regular glyphs and both damage rolls. Tighten the advance
+ * only on pairs that would otherwise reach the APR column. */
+void inventory_damage_line(uint32_t *dst,int x,int y,int width,const char *text,uint32_t ink)
+{
+    int count=(int)strlen(text);
+    if (!count) return;
+    int scale=4,tracking=0;
+    for (;scale>0;scale--) {
+        int excess=conversation_line_width(text,scale)-width;
+        if (excess<=0) { tracking=0; break; }
+        if (count>1 && excess<=2*(count-1)) {
+            tracking=(excess+count-2)/(count-1);
+            break;
+        }
+    }
+    if (!scale) return;
+    for (const unsigned char *p=(const unsigned char *)text;*p;p++) {
+        sheet_glyph(dst,x,y,*p,scale,ink);
+        x+=scale*(int)u16(font+glyph[*p])-tracking;
+    }
+}
+
 static int wrapped_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,int scale,int sheet)
 {
     if (r.x < 0 || r.y < 0 || r.w <= 0 || r.h <= 0 ||

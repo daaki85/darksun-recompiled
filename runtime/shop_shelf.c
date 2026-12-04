@@ -15,6 +15,26 @@ static unsigned word(const uint8_t *p)
     return p[0]+((unsigned)p[1]<<8);
 }
 
+/* Loader buyback prepends its item to the last available merchant list.
+ * Include all three heads, since an empty pack can acquire a new list. */
+int shelf_stock_heads(CPU *c,unsigned ds,int sequel,unsigned load,unsigned seller,unsigned heads[3])
+{
+    unsigned segment=load+(sequel?0x3f49:0x3972);
+    unsigned things=(segment<<16)|(sequel?0xc33:0xc36);
+    unsigned creatures=mem_read32(c,ds,sequel?0x19c9:0x1665);
+    const uint8_t *thing,*creature;
+    if (seller>=520 || !record(c,things,seller,3,&thing) || thing[0]!=2 ||
+        word(thing+1)>=512 || !record(c,creatures,word(thing+1),sequel?49:58,&creature))
+        return 0;
+    for (int i=0;i<3;i++) {
+        unsigned list=word(creature+8+2*i);
+        heads[i]=9999;
+        if (list<520 && record(c,things,list,3,&thing) && thing[0]==1)
+            heads[i]=word(thing+1);
+    }
+    return 1;
+}
+
 static int read_identity(CPU *c,unsigned ds,int sequel,ShelfOffer *offer)
 {
     const uint8_t *entry,*item;

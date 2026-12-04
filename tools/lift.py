@@ -255,6 +255,9 @@ def main(argv=None):
         TAG += 'o'                    # the mod's build of the game: its own entry beside the plain one
     res_base = img.layout['load_seg'] * 16
     panel_hooks = {}
+    # The shop has an outer event loop and a blocking wait for input.
+    shop_waits = {int(a,16): site['name'] for a,site in img.layout.get('int_sites',{}).items()
+                  if site.get('name') in ('shop_shine', 'shop_loop')}
     shelf_draw = None
     quote_site = None
     sheet_sites = {}
@@ -264,6 +267,11 @@ def main(argv=None):
         if damage:
             panel_hooks[damage['wide_damage_begin']] = 3
             panel_hooks[damage['wide_damage_emit']] = 4
+        # Ravager also services an open inventory from its outer event pump.
+        if sequel and shop_waits:
+            poll = res_base + 0x2A42F
+            if img.mem[poll:poll+6] == bytes.fromhex('55 8b ec 83 ec 02'):
+                panel_hooks[poll] = 11
         # Both native MORE handlers call these functions through the shop
         # overlay. Resolve them after relocation, including a matched helper.
         prepare_file, draw_file = (0x906D5, 0x908B9) if sequel else (0x8347A, 0x8365D)
@@ -517,6 +525,11 @@ def main(argv=None):
             # Observe the far-call arguments before the original prologue.
             body = body.replace(f'void {name}(CPU *cpu)\n{{',
                                 f'void {name}(CPU *cpu)\n{{\n    port_out8(cpu, PORT_WIDE_TEXT, {panel_hooks[lin]});', 1)
+        for addr, site in shop_waits.items():
+            if addr-cs*16 in f['ips']:
+                mark = f'L_{name}_{addr-cs*16:06X}:;'
+                guard = 'if (!cpu->di) ' if site == 'shop_shine' else ''
+                body = body.replace(mark, mark + '\n    ' + guard + 'port_out8(cpu, PORT_WIDE_TEXT, 11);', 1)
         if lin in sheet_sites:
             site, event = sheet_sites[lin]
             mark = f'L_{name}_{site:06X}:;'

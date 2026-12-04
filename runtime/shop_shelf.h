@@ -17,6 +17,7 @@ typedef struct {
     ShelfOffer offers[6];
 } ShelfPage;
 
+int shelf_stock_heads(CPU *cpu,unsigned ds,int sequel,unsigned load,unsigned seller,unsigned heads[3]);
 void shelf_read_quote(CPU *c,unsigned ds,int sequel,ShelfPage *page);
 int shelf_same_offer(const ShelfPage *page,const ShelfOffer *offer);
 int shelf_record_matches(CPU *c,unsigned ds,int sequel,const ShelfOffer *offer);

@@ -5,7 +5,7 @@ The bottom character's HP can extend beyond the portrait's 48-pixel column.
 """
 import argparse
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 
 def check(native, wide):
@@ -35,7 +35,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("native")
     parser.add_argument("wide")
+    parser.add_argument("--control", help="wide capture of the same portraits with short weapon names (use its clean native frame as the native argument)")
     args = parser.parse_args()
     with Image.open(args.native) as native, Image.open(args.wide) as wide:
         print("Matching native caption texels per character",
               check(native.convert("RGB"), wide.convert("RGB")))
+        if args.control:
+            with Image.open(args.control) as control:
+                for box in ((22,86,214,822),(22,822,242,874)):
+                    difference = ImageChops.difference(wide.convert("RGB").crop(box),
+                                                       control.convert("RGB").crop(box))
+                    assert difference.getbbox() is None, f"Portrait strip differs at {difference.getbbox()}"

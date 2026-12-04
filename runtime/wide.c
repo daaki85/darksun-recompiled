@@ -430,7 +430,9 @@ static unsigned shop_segment,shop_object,shop_records,shop_total;
 static uint8_t preview[SHELF_PAGES][64000];
 static ShelfPage shown, shelf[SHELF_PAGES];
 static ShelfPage *drawing_page;
-static int shop_ready;
+static int shop_ready,have_stock_heads,refreshing_stock;
+static unsigned stock_heads[3];
+static uint64_t next_stock_check;
 static enum { SHOP_IDLE, SHOP_TURN, SHOP_WAIT, SHOP_PRESS, SHOP_RELEASE } shop_action;
 static ShelfOffer selected;
 static unsigned selected_buyer,selected_seller,target_page;
@@ -442,7 +444,7 @@ int wide_shop_more(void) { return shop_total>SHELF_CAPACITY; }
 
 void wide_shop_close(void)
 {
-    shop_ready=shop_segment=0;
+    shop_ready=shop_segment=have_stock_heads=0;
     shop_action=SHOP_IDLE;
 }
 
@@ -537,11 +539,49 @@ static void shop_page(CPU *cpu)
         shop_action=SHOP_IDLE;
 }
 
+/* Run the same prepare and paint pair used by native MORE, without changing
+ * pages or sending input. Enter only from the native idle event wait. The
+ * guest keeps its new slot/quote records so the next click sees the repaint. */
+static void refresh_buyback(CPU *cpu)
+{
+    if (refreshing_stock || !shop_segment || !have_stock_heads || cpu->ds!=ds) return;
+    uint64_t now=host_us();
+    if (now<next_stock_check) return;
+    next_stock_check=now+100000;
+    unsigned heads[3];
+    SDL_LockMutex(lock);
+    int changed=shop_action==SHOP_IDLE && wide_screen_inventory() &&
+        shop_object==mem_read16(cpu,ds,ravager?0x1a30:0x179c) &&
+        shop_records==mem_read32(cpu,ds,ravager?0x6199:0x542a) &&
+        shelf_stock_heads(cpu,ds,ravager,g_game->entry_cs,shop_object,heads) &&
+        memcmp(stock_heads,heads,sizeof heads)!=0;
+    SDL_UnlockMutex(lock);
+    if (!changed) return;
+    if (getenv("DS_WIDE_SHOP_TRACE")) fprintf(stderr,"[shop] buyback repaint\n");
+    recomp_fn prepare=dispatch_lookup(shop_segment*16+(ravager?0x555:0x55a));
+    recomp_fn paint=dispatch_lookup(shop_segment*16+(ravager?0x739:0x73d));
+    if (!prepare || !paint) return;
+    CPU saved=*cpu;
+    refreshing_stock=1;
+    push16(cpu,shop_object);
+    push32(cpu,shop_records);
+    push16(cpu,cpu->cs);
+    push16(cpu,0xffff);
+    prepare(cpu);
+    cpu->sp+=6;
+    push16(cpu,saved.cs);
+    push16(cpu,0xffff);
+    paint(cpu);
+    *cpu=saved;
+    refreshing_stock=0;
+}
+
 void wide_text_event(CPU *cpu,int kind)
 {
     if (!lock) return;
     if (kind==7 && drawing_page) { shelf_read_quote(cpu,ds,ravager,drawing_page); return; }
     if (wide_drawing) return;
+    if (kind==11) { refresh_buyback(cpu); return; }
     SDL_LockMutex(lock);
     if (kind==5) {
         shop_segment=cpu->cs;
@@ -550,6 +590,8 @@ void wide_text_event(CPU *cpu,int kind)
         if (shop_action==SHOP_WAIT && shop_object==selected_seller &&
             wide_inventory_member(cpu)==selected_buyer)
             mem_write16(cpu,ds,ravager?0x2932:0x2ed0,target_page);
+        have_stock_heads=shelf_stock_heads(cpu,ds,ravager,g_game->entry_cs,shop_object,stock_heads);
+        next_stock_check=host_us()+100000;
         shop_ready=shop_total=0;
         memset(&shown,0,sizeof shown);
     } else if (kind==6 && shop_segment) shop_page(cpu);
