@@ -541,6 +541,8 @@ void bios_service(CPU *cpu, int vec)
         uint8_t sc = g_port60 & 0x7F, bit = 0;
         if (sc == 0x36) bit = 1; else if (sc == 0x2A) bit = 2; else if (sc == 0x1D) bit = 4; else if (sc == 0x38) bit = 8;
         if (bit) { if (g_port60 & 0x80) cpu->mem[BDA(0x17)] &= ~bit; else cpu->mem[BDA(0x17)] |= bit; }
+        if (g_port60 == 0x45) cpu->mem[BDA(0x17)] ^= 0x20;
+        if (g_port60 == 0x3a) cpu->mem[BDA(0x17)] ^= 0x40;
         extern void host_key_commit(void);
         host_key_commit();
         break; }

@@ -78,14 +78,19 @@ static KeyEv g_kq[64]; static int g_kq_r, g_kq_w;
 static KeyEv g_kcur;
 static uint16_t g_kbuf[32]; static int g_kb_r, g_kb_w;
 
-void host_key_event(uint8_t scancode, int down, uint16_t word)
+/* Reserve both queue entries before sending an extended make or break. */
+static void key_event(uint16_t scan, int down, uint16_t word)
 {
     SDL_LockMutex(g_lock);
-    int n = (g_kq_w + 1) % 64;
-    if (n != g_kq_r) {
-        g_kq[g_kq_w].sc = (uint8_t)(scancode | (down ? 0 : 0x80));
-        g_kq[g_kq_w].word = down ? word : 0;
-        g_kq_w = n;
+    int next = (g_kq_w + 1) % 64;
+    int end = scan > 0xff ? (next + 1) % 64 : next;
+    if (next != g_kq_r && end != g_kq_r) {
+        if (scan > 0xff) {
+            g_kq[g_kq_w] = (KeyEv){0xe0, 0};
+            g_kq_w = next;
+        }
+        g_kq[g_kq_w] = (KeyEv){(uint8_t)(scan | (down ? 0 : 0x80)), down ? word : 0};
+        g_kq_w = end;
         irq_raise(1);
     }
     SDL_UnlockMutex(g_lock);
@@ -117,7 +122,7 @@ int host_key_pop(uint16_t *word, int peek)
 }
 
 /* SDL scancode -> PC set 1 scancode, and the ASCII the BIOS would add */
-static const struct { SDL_Scancode s; uint8_t pc; uint8_t lo, hi; } KEYS[] = {
+static const struct { SDL_Scancode s; uint16_t pc; uint8_t lo, hi; } KEYS[] = {
     {SDL_SCANCODE_ESCAPE, 0x01, 27, 27}, {SDL_SCANCODE_1, 0x02, '1', '!'}, {SDL_SCANCODE_2, 0x03, '2', '@'},
     {SDL_SCANCODE_3, 0x04, '3', '#'}, {SDL_SCANCODE_4, 0x05, '4', '$'}, {SDL_SCANCODE_5, 0x06, '5', '%'},
     {SDL_SCANCODE_6, 0x07, '6', '^'}, {SDL_SCANCODE_7, 0x08, '7', '&'}, {SDL_SCANCODE_8, 0x09, '8', '*'},
@@ -144,17 +149,34 @@ static const struct { SDL_Scancode s; uint8_t pc; uint8_t lo, hi; } KEYS[] = {
     {SDL_SCANCODE_PAGEUP, 0x49, 0, 0}, {SDL_SCANCODE_LEFT, 0x4B, 0, 0}, {SDL_SCANCODE_RIGHT, 0x4D, 0, 0},
     {SDL_SCANCODE_END, 0x4F, 0, 0}, {SDL_SCANCODE_DOWN, 0x50, 0, 0}, {SDL_SCANCODE_PAGEDOWN, 0x51, 0, 0},
     {SDL_SCANCODE_INSERT, 0x52, 0, 0}, {SDL_SCANCODE_DELETE, 0x53, 0, 0},
+    {SDL_SCANCODE_KP_ENTER, 0xe01c, 13, 13}, {SDL_SCANCODE_KP_DIVIDE, 0xe035, '/', '/'},
+    {SDL_SCANCODE_RCTRL, 0xe01d, 0, 0}, {SDL_SCANCODE_RALT, 0xe038, 0, 0},
+    {SDL_SCANCODE_KP_MULTIPLY, 0x37, '*', '*'}, {SDL_SCANCODE_KP_MINUS, 0x4a, '-', '-'},
+    {SDL_SCANCODE_KP_PLUS, 0x4e, '+', '+'}, {SDL_SCANCODE_CAPSLOCK, 0x3a, 0, 0},
+    {SDL_SCANCODE_NUMLOCKCLEAR, 0x45, 0, 0}, {SDL_SCANCODE_F11, 0x57, 0, 0},
+    {SDL_SCANCODE_F12, 0x58, 0, 0},
+    {SDL_SCANCODE_KP_0, 0x52, 0, '0'}, {SDL_SCANCODE_KP_1, 0x4f, 0, '1'},
+    {SDL_SCANCODE_KP_2, 0x50, 0, '2'}, {SDL_SCANCODE_KP_3, 0x51, 0, '3'},
+    {SDL_SCANCODE_KP_4, 0x4b, 0, '4'}, {SDL_SCANCODE_KP_5, 0x4c, 0, '5'},
+    {SDL_SCANCODE_KP_6, 0x4d, 0, '6'}, {SDL_SCANCODE_KP_7, 0x47, 0, '7'},
+    {SDL_SCANCODE_KP_8, 0x48, 0, '8'}, {SDL_SCANCODE_KP_9, 0x49, 0, '9'},
+    {SDL_SCANCODE_KP_PERIOD, 0x53, 0, '.'},
 };
 
-static int g_shift;
-
-static void key(SDL_Scancode s, int down)
+static void key(SDL_Scancode s, int down, SDL_Keymod mods)
 {
     for (size_t i = 0; i < sizeof KEYS / sizeof *KEYS; i++) {
         if (KEYS[i].s != s) continue;
-        if (KEYS[i].pc == 0x2A || KEYS[i].pc == 0x36) g_shift = down;
-        uint8_t a = g_shift ? KEYS[i].hi : KEYS[i].lo;
-        host_key_event(KEYS[i].pc, down, (uint16_t)((KEYS[i].pc << 8) | a));
+        int shifted = !!(mods & KMOD_SHIFT);
+        if (s >= SDL_SCANCODE_KP_1 && s <= SDL_SCANCODE_KP_PERIOD)
+            shifted ^= !!(mods & KMOD_NUM);
+        else if (KEYS[i].lo >= 'a' && KEYS[i].lo <= 'z')
+            shifted ^= !!(mods & KMOD_CAPS);
+        uint8_t ascii = shifted ? KEYS[i].hi : KEYS[i].lo;
+        uint16_t word = (uint16_t)((KEYS[i].pc << 8) | ascii);
+        if (s == SDL_SCANCODE_NUMLOCKCLEAR || s == SDL_SCANCODE_CAPSLOCK ||
+            s == SDL_SCANCODE_RALT || s == SDL_SCANCODE_RCTRL) word = 0;
+        key_event(KEYS[i].pc, down, word);
         return;
     }
 }
@@ -240,7 +262,7 @@ static void run_actions(double now)
             if (!strcmp(nm, "RSHIFT")) s = SDL_SCANCODE_RSHIFT;
             if (!strcmp(nm, "CTRL")) s = SDL_SCANCODE_LCTRL;
             if (!strcmp(nm, "ALT")) s = SDL_SCANCODE_LALT;
-            key(s, 1); SDL_Delay(hold); key(s, 0);
+            key(s, 1, SDL_GetModState()); SDL_Delay(hold); key(s, 0, SDL_GetModState());
         }
     }
 }
@@ -344,15 +366,20 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 host_exit(0);
             }
             /* F11, or Alt+Enter, switches between the window and full screen (the game's 4:3
-             * picture scaled to fit); neither reaches the game */
+             * picture scaled to fit); F11 also reaches the game */
             int fs_key = e.type == SDL_KEYDOWN && !e.key.repeat &&
                          (e.key.keysym.scancode == SDL_SCANCODE_F11 ||
                           (e.key.keysym.scancode == SDL_SCANCODE_RETURN && (e.key.keysym.mod & KMOD_ALT)));
             if (fs_key) {
                 full = !full;
                 SDL_SetWindowFullscreen(win, full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
-            } else if (e.type == SDL_KEYDOWN && !e.key.repeat) { if (g_hold) { g_exit_code = 1; break; } key(e.key.keysym.scancode, 1); }
-            if (e.type == SDL_KEYUP && e.key.keysym.scancode != SDL_SCANCODE_F11) key(e.key.keysym.scancode, 0);
+            }
+            if (e.type == SDL_KEYDOWN && !e.key.repeat &&
+                (!fs_key || e.key.keysym.scancode == SDL_SCANCODE_F11)) {
+                if (g_hold) { g_exit_code = 1; break; }
+                key(e.key.keysym.scancode, 1, e.key.keysym.mod);
+            }
+            if (e.type == SDL_KEYUP) key(e.key.keysym.scancode, 0, e.key.keysym.mod);
             if (e.type == SDL_MOUSEMOTION) {
                 /* SDL's renderer, with a logical size set, rewrites mouse events into
                  * logical coordinates by itself (pw x pw*3/4, the 4:3 area the picture
