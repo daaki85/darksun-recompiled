@@ -532,6 +532,8 @@ def build(tag, game, out, mod_dos=None, cc=None):
     with open(stamp + '.new', 'w') as f:
         f.write(f'# Dark Sun Recompiled: what {os.path.basename(target)} here was made from, on this machine\n')
         f.write(f'format={FORMAT}\ntag={tag}\nsource={source_stamp}\n')
+        if tag == 'ds1o':
+            f.write('shop_price_site=1\n')
         if plain:
             f.write(f'patched={patched_stamp}\nhelper={helper_stamp}\n')
             if layout['mod']['other_pace']:

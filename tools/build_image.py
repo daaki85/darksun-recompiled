@@ -281,6 +281,15 @@ def mod_sites(mod_dir, exe, hdr, base, modules):
         here = exe[pt.offset:pt.offset + len(pt.original)]
         if here == pt.replacement and pt.replacement != pt.original:
             applied += 1
+        # SL computes the stack price before calling PRICE_LINE. Its site number sits
+        # between the INT and the short jump over sprintf, inside this compound patch.
+        if (not ravager and pt.name == 'stack_price_line' and here == pt.replacement
+                and here[8:10] == bytes((0xCD, gamepatch.VEC_CR_SPELLS))):
+            lin = linear(pt.offset + 8)
+            if lin is None:
+                raise ImageError(f'patch {pt.name} at {pt.offset:X} is outside the loaded code')
+            vectors.add(here[9])
+            sites[f'{lin:05X}'] = dict(skip=1, vector=here[9], name=pt.name)
         if pt.replacement[:1] != b'\xCD' or here != pt.replacement:
             continue
         vectors.add(pt.replacement[1])
