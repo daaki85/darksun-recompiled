@@ -11,7 +11,13 @@ import unittest
 @unittest.skipUnless(sys.platform.startswith('linux') and shutil.which('sdl2-config'), 'needs Linux and SDL2 headers')
 class Keyboard(unittest.TestCase):
     def test_keypad(self):
-        source = Path(__file__).with_name('keyboard.c')
+        self.build_and_run('keyboard.c')
+
+    def test_dialogue_digits(self):
+        self.build_and_run('keyboard_ui.c')
+
+    def build_and_run(self, name):
+        source = Path(__file__).with_name(name)
         root = source.resolve().parents[2]
         flags = shlex.split(subprocess.check_output(['sdl2-config', '--cflags', '--libs'], text=True))
         with tempfile.TemporaryDirectory() as tmp:

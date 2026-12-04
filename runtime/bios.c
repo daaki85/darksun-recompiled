@@ -253,10 +253,12 @@ void recomp_tick(CPU *cpu)
 
 /* ---- keyboard ---------------------------------------------------------------- */
 static uint8_t g_port60;
+static int g_keyboard_irq;
 
 void kbd_irq(CPU *cpu)
 {
     g_port60 = host_scancode();
+    g_keyboard_irq++;
     g_in_irq++;
     {
         CPU saved = *cpu;
@@ -264,6 +266,7 @@ void kbd_irq(CPU *cpu)
         uint8_t *mem = cpu->mem; *cpu = saved; cpu->mem = mem;
     }
     g_in_irq--;
+    g_keyboard_irq--;
 }
 
 /* ---- ports ---------------------------------------------------------------------- */
@@ -492,16 +495,31 @@ static void int10(CPU *cpu)
     }
 }
 
+/* Both games copy the complete BIOS word into their UI events. Numbered dialogue
+ * choices match the top-row scan as well as the digit. Give their IRQ 1 handler
+ * that binding for numeric keypad digits. Raw port 60h and other BIOS clients
+ * still see the physical key, and the navigation keys have no digit. */
+static uint16_t ui_key_word(uint16_t word)
+{
+    static const uint8_t pad[] = {0x52, 0x4f, 0x50, 0x51, 0x4b, 0x4c, 0x4d, 0x47, 0x48, 0x49};
+    unsigned digit = (unsigned)(word & 0xff) - '0';
+    if (g_keyboard_irq && digit < sizeof pad && (word >> 8) == pad[digit]) {
+        unsigned scan = digit ? digit + 1 : 0x0b;
+        return (uint16_t)((scan << 8) | (word & 0xff));
+    }
+    return word;
+}
+
 static void int16(CPU *cpu)
 {
     uint16_t w;
     switch (cpu->ah) {
     case 0x00: case 0x10:
         while (!host_key_pop(&w, 0)) { irq_poll(cpu); host_sleep_us(2000); }
-        cpu->ax = w;
+        cpu->ax = ui_key_word(w);
         break;
     case 0x01: case 0x11:
-        if (host_key_pop(&w, 1)) { cpu->ax = w; cpu->flags &= ~FLAG_ZF; }
+        if (host_key_pop(&w, 1)) { cpu->ax = ui_key_word(w); cpu->flags &= ~FLAG_ZF; }
         else cpu->flags |= FLAG_ZF;
         break;
     case 0x02: case 0x12: cpu->al = cpu->mem[BDA(0x17)]; break;
