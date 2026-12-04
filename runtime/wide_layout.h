@@ -12,7 +12,7 @@ typedef struct {
 } PanelRegion;
 
 typedef struct {
-    PanelRegion regions[4];
+    PanelRegion regions[16];
     unsigned count;
 } PanelLayout;
 

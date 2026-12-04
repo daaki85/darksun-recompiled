@@ -4,6 +4,10 @@
 #include "wide_layout.h"
 /* Width of the guest scroll and continue controls in the wide canvas. */
 enum { CONVERSATION_CONTROLS_WIDTH = 85 };
+int inventory_dice_row(const uint8_t *live,int ink,int y);
+int inventory_sheet_ink(const uint8_t *live);
+int inventory_art_load(void);
+void inventory_frame(uint32_t *dst,const uint32_t *palette);
 int conversation_art_load(int sequel, int mod);
 unsigned conversation_stone_pixel(PanelRect rect,int x,int y);
 void conversation_slab(uint32_t *pixels,const uint32_t *palette,PanelRect rect);

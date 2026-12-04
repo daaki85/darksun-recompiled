@@ -31,6 +31,42 @@ static void region(PanelRect guest, PanelRect display)
     layout.regions[layout.count++]=(PanelRegion){guest,display};
 }
 
+enum { INVENTORY_WINDOW=13500, ITEM_WINDOW=15502 };
+static unsigned inventory_window, damage_owner, damage_window;
+static int sequel, last_damage_y=-1, damage_count;
+static struct { int row; char small[32], large[32]; } attacks[8];
+static uint8_t inventory_back[320*200];
+static int have_inventory_back;
+
+static int inventory_layout(unsigned ptr, Window w, Window parent)
+{
+    int item=w.id==ITEM_WINDOW && parent.id==INVENTORY_WINDOW;
+    if (!item && w.id!=INVENTORY_WINDOW) return 0;
+    if (!inventory_art_load()) return 0;
+    if (item && !have_inventory_back) return 0;
+    if (item) {
+        /* Keep the item's native controls and exact hit boxes together. */
+        int scale=w.box.w<=160 && w.box.h<=140?5:3;
+        region(w.box,(PanelRect){1430-w.box.w*scale/2,465-w.box.h*scale/2,
+                                 w.box.w*scale,w.box.h*scale});
+    } else {
+        inventory_window=ptr;
+        region((PanelRect){232,0,88,179},(PanelRect){990,96,352,716});
+    }
+    region((PanelRect){0,0,48,200},(PanelRect){22,86,192,800});
+    region((PanelRect){48,0,184,179},(PanelRect){214,86,736,716});
+    static const PanelRect controls[]={
+        {8,3,103,15}, {114,1,17,18}, {138,1,17,18}, {162,1,17,18},
+        {186,1,17,18}, {209,1,29,18}, {239,1,29,18}
+    };
+    for (unsigned i=0;i<sizeof controls/sizeof controls[0];i++) {
+        PanelRect c=controls[i];
+        region((PanelRect){48+c.x,179+c.y,c.w,c.h},
+               (PanelRect){277+c.x*5,886+c.y*5,c.w*5,c.h*5});
+    }
+    return 1;
+}
+
 static int speaker(unsigned id) { return id==3007 || id==12500; }
 static int replies(unsigned id) { return id==3008 || id==12501; }
 
@@ -52,8 +88,14 @@ static void read_menu_line(CPU *cpu,unsigned ds,unsigned at,char out[52])
 void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
 {
     top_id=layout.count=0;
-    if (screen!=2) return;
+    sequel=ravager;
+    if (screen!=2) {
+        damage_owner=damage_window=inventory_window=0;
+        have_inventory_back=damage_count=0;
+        return;
+    }
     unsigned head=ravager?0xa105:0xa12f, ptr=mem_read32(cpu,ds,head);
+    unsigned top_ptr=ptr;
     unsigned n=mem_read16(cpu,ds,head-2);
     Window w={0},parent={0};
     if (n<1 || n>64 || !get_window(cpu,ptr,&w,&ptr)) return;
@@ -79,7 +121,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
         speech.x+=portrait;
         speech.w-=portrait;
         region(speech,(PanelRect){50+portrait*5,36,1820-portrait*5,speech.h*5});
-    } else return;
+    } else if (!inventory_layout(top_ptr,w,parent)) return;
     top_id=w.id;
 }
 
@@ -91,23 +133,122 @@ int wide_screen_hit(int x,int y,int *gx,int *gy)
 
 static void paint_dialogue(uint32_t *dst,const uint32_t *palette);
 
+/* Transfer only the ink the guest actually printed. This preserves adjusted
+ * abilities, class skills and item names, even when the helper changes them. */
+static int field_width(const uint8_t *live,int ink,int sx,int sy,int width)
+{
+    for (int x=width-1;x>=0;x--)
+        for (int y=0;y<6;y++) if (live[(sy+y)*320+sx+x]==ink) return x+1;
+    return 0;
+}
+
+static void field(uint32_t *dst,const uint8_t *live,int ink,int sx,int sy,
+                  int width,int dx,int dy,uint32_t colour)
+{
+    for (int shadow=1;shadow>=0;shadow--)
+        for (int y=0;y<6;y++) for (int x=0;x<width;x++) {
+            if (live[(sy+y)*320+sx+x]!=ink) continue;
+            for (int j=0;j<4;j++) for (int k=0;k<4;k++)
+                dst[(dy+(y+shadow)*4+j)*WIDE_OUTPUT_W+dx+(x+shadow)*4+k]=shadow?0xff262331:colour;
+        }
+}
+
+static void sheet_label(uint32_t *dst,int x,int y,int width,const char *text,uint32_t colour)
+{
+    conversation_text(dst,(PanelRect){x,y,width,40},text,colour);
+}
+
+static void sheet(uint32_t *dst,const uint8_t *live,int ink)
+{
+    const uint32_t gold=0xffffdf40,white=0xfff8f4dd;
+    conversation_heading(dst,(PanelRect){1000,108,536,44},"Attributes",white);
+    field(dst,live,ink,236,45,67,1610,126,white);
+    for (int i=0;i<6;i++)
+        field(dst,live,ink,236,55+7*i,38,1002+(i%3)*263,194+(i/3)*38,white);
+    field(dst,live,ink,236,115,80,1002,282,white);
+    field(dst,live,ink,236,101,84,1378,282,white);
+    field(dst,live,ink,236,15,65,1002,327,white);
+    field(dst,live,ink,275,36,45,1378,327,white);
+    conversation_heading(dst,(PanelRect){1000,386,545,44},"Saving throws",white);
+    const char *const labels[]={"Paralysis/Poison/Death","Rod/Staff/Wand","Petrification","Breath Weapon","Spell"};
+    for (int i=0;i<5;i++) {
+        int sx=i%2?298:259,sy=22+7*(i/2);
+        int width=field_width(live,ink,sx,sy,15);
+        sheet_label(dst,1002,438+i*36,490,labels[i],gold);
+        field(dst,live,ink,sx,sy,width,1536-width*4,446+i*36,white);
+    }
+    if (field_width(live,ink,275,55,45)) {
+        conversation_heading(dst,(PanelRect){1590,386,288,44},"Skills",white);
+        for (int i=0;i<6;i++) field(dst,live,ink,275,55+7*i,45,1590,446+36*i,white);
+    }
+    conversation_heading(dst,(PanelRect){1000,656,586,44},"Weapons",white);
+    const int col[]={1002,1300,1504,1675,1764};
+    const char *const headings[]={"Weapon","Small","Large","APR","THAC0"};
+    for(int j=0;j<5;j++) sheet_label(dst,col[j],707,j==4?128:180,headings[j],gold);
+    int n=0;
+    for (int y=122;y<=164 && n<3;y+=7) {
+        if (!field_width(live,ink,236,y,60)) continue;
+        int dy=758+n*42;
+        int has_hit=field_width(live,ink,298,y,22);
+        if (!inventory_dice_row(live,ink,y) && y<164 && inventory_dice_row(live,ink,y+7)) {
+            field(dst,live,ink,236,y,61,col[0],dy,white);
+            y+=7;
+            has_hit=field_width(live,ink,298,y,22);
+        } else if (!inventory_dice_row(live,ink,y)) {
+            continue;
+        }
+        int a=0;
+        while (a<damage_count && attacks[a].row!=y) a++;
+        if (damage_window==inventory_window && a<damage_count) {
+            char small[32];
+            strcpy(small,attacks[a].small);
+            char *p=strpbrk(small,"*x"),*dice=small;
+            const char *rate="1";
+            if (p) { *p=0;rate=small;dice=p+1; }
+            const char *large=attacks[a].large;
+            const char *sep=strpbrk(large,"*x");
+            sheet_label(dst,col[1],dy-8,195,dice,white);
+            sheet_label(dst,col[2],dy-8,205,sep?sep+1:large,white);
+            sheet_label(dst,col[3],dy-8,87,rate,white);
+        } else {
+            field(dst,live,ink,236,y,61,col[1],dy,white);
+        }
+        if (has_hit) field(dst,live,ink,298,y,22,col[4]-15,dy,white);
+        else sheet_label(dst,col[4],dy-8,65,"-",white);
+        n++;
+    }
+}
+
 void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,const uint8_t *pointer)
 {
+    int inventory=top_id==INVENTORY_WINDOW || top_id==ITEM_WINDOW;
+    int sheet_ink=-1;
+    if (top_id==INVENTORY_WINDOW && conversation_art_load(sequel,g_game->tsr_cs!=0))
+        sheet_ink=inventory_sheet_ink(live);
+    if (inventory) {
+        inventory_frame(dst,palette);
+        if (top_id==INVENTORY_WINDOW) {
+            memcpy(inventory_back,live,sizeof inventory_back);
+            have_inventory_back=1;
+        }
+    }
     for (unsigned i=layout.count; i>0; i--) {
         PanelRegion r=layout.regions[i-1];
-        const uint8_t *src=live;
+        if (sheet_ink>=0 && i==1) continue;
+        const uint8_t *src=top_id==ITEM_WINDOW && i>1 ? inventory_back : live;
         for (int row=0; row<r.display.h; row++) {
             int gy=r.guest.y+row*r.guest.h/r.display.h;
             uint32_t *out=dst+(r.display.y+row)*WIDE_OUTPUT_W+r.display.x;
             for (int col=0; col<r.display.w; col++) {
-                if (col>=r.display.w-20 && (row<20 || row>=r.display.h-20) &&
+                if (!inventory && col>=r.display.w-20 && (row<20 || row>=r.display.h-20) &&
                     (i==layout.count || (i==1 && replies(top_id))) &&
                     !conversation_stone_pixel(r.display,col,row)) continue;
                 out[col]=palette[src[gy*320+r.guest.x+col*r.guest.w/r.display.w]];
             }
         }
     }
-    paint_dialogue(dst,palette);
+    if (!inventory) paint_dialogue(dst,palette);
+    else if (sheet_ink>=0) sheet(dst,live,sheet_ink);
     /* Retyping the message covers the guest cursor. Map its tagged pixels
      * through the same rectangles as the underlying guest controls. */
     for (unsigned i=layout.count; i>0; i--) {
@@ -149,6 +290,31 @@ static void copy_line(char *dest,size_t cap,const char *src,size_t len)
 
 void wide_screen_text(CPU *c,int kind)
 {
+    if (kind==3) {
+        c->ax=1;
+        return;
+    }
+    if (kind==4) {
+        unsigned window=mem_read32(c,c->ss,c->bp+6);
+        unsigned owner=mem_read32(c,c->ss,c->bp-6);
+        Window w;
+        unsigned next;
+        if (!get_window(c,window,&w,&next) || w.id!=INVENTORY_WINDOW || !owner) return;
+        int y=mem_read16(c,c->ss,c->bp+(sequel?0x10:0x0e));
+        if (damage_window!=window || damage_owner!=owner || y<=last_damage_y) damage_count=0;
+        damage_window=window;
+        damage_owner=owner;
+        last_damage_y=y;
+        size_t ns,nl;
+        const char *small=guest_string(c,((unsigned)c->ss<<16)|(uint16_t)(c->bp-0x2e),&ns);
+        const char *large=guest_string(c,((unsigned)c->es<<16)|c->di,&nl);
+        if (!small || !large || ns>=32 || nl>=32 || damage_count>=8) return;
+        attacks[damage_count].row=y+2; /* FONT 100 has two rows above the ink. */
+        copy_line(attacks[damage_count].small,32,small,ns);
+        copy_line(attacks[damage_count].large,32,large,nl);
+        damage_count++;
+        return;
+    }
     if (kind!=2) return;
     unsigned op=mem_read16(c,c->ss,c->sp+4);
     if (op==1 || op==4) {

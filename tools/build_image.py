@@ -620,6 +620,10 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         # marks what the game's pointer routine draws, to be kept over the panel; the helper keeps
         # all else (when the panel is on, its clicks, its bookkeeping). Linear addresses; nothing
         # without the symbols (an older helper: it draws the panel itself, as before).
+        damage_labels = ('wide_damage_begin', 'wide_damage_emit')
+        damage = helper_symbols.symbols(asm, tsr_path, needed=damage_labels, assembled=assembled) if assembled else None
+        if damage:
+            tsr['inventory_damage'] = {k: tsr['load'] * 16 + damage[k] for k in damage_labels}
         hp = helper_symbols.symbols(asm, tsr_path, needed=HOST_PANEL_SYMS, assembled=assembled) if assembled else None
         eq = helper_symbols.equs(asm, HOST_PANEL_EQUS) if hp else {}
         if hp and all(k in eq for k in HOST_PANEL_EQUS):

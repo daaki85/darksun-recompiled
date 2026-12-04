@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern int dos_host_path(const char *,char *,size_t,int);
+
 typedef struct {const uint8_t *data; size_t n;} Bytes;
 static unsigned u16(const uint8_t *p) {return p[0] | (unsigned)p[1]<<8;}
 static uint32_t u32(const uint8_t *p) {return u16(p) | (uint32_t)u16(p+2)<<16;}
@@ -125,6 +127,74 @@ static int decode_image(Bytes b,uint8_t *pixels,unsigned width,unsigned height)
     }
     return 0;
 }
+/* This is the unadorned inventory background. Read the current game's
+ * original, since the mod overlays controls on its own copy of this bitmap. */
+static uint8_t inventory[320*200];
+int inventory_art_load(void)
+{
+    static int loaded;
+    if (!loaded) {
+        char path[1200];
+        size_t n;
+        loaded=-1;
+        if (dos_host_path("C:RESOURCE.GFF",path,sizeof path,1)) {
+            uint8_t *file=SDL_LoadFile(path,&n);
+            if (file && decode_image(entry((Bytes){file,n},"BMP ",13001,1),inventory,320,200))
+                loaded=1;
+            SDL_free(file);
+        }
+    }
+    return loaded>0;
+}
+
+void inventory_frame(uint32_t *dst,const uint32_t *pal)
+{
+    /* One texture grid under the equipment and the purse. Retain the
+     * native outer borders and fold the interior at native pixel scale. */
+    for (int y=0;y<226;y++) {
+        int sy=y<179 ? y : y<192 ? 357-y : y-26;
+        for (int x=0;x<468;x++) {
+            int sx=x<232?x:x<306?463-x:x-148;
+            uint32_t ink=pal[inventory[sy*320+sx]];
+            for (int j=0;j<4;j++) {
+                uint32_t *row=dst+(86+y*4+j)*WIDE_OUTPUT_W+22+x*4;
+                row[0]=row[1]=row[2]=row[3]=ink;
+            }
+        }
+    }
+}
+/* The finished inventory uses FONT 100 in both games. Identify the printed
+ * heading before moving any fields; a shop shares this window ID. */
+static int matches_ink(const uint8_t *live,int ink,int x,int y,const char *text)
+{
+    for (;*text;text++) {
+        unsigned off=glyph[(unsigned char)*text],w=u16(font+off);
+        if (!w || x+(int)w>320) return 0;
+        for (unsigned j=0;j<6;j++) for (unsigned i=0;i<w;i++)
+            if ((live[(y+j)*320+x+i]==ink)!=(font[off+2+(j+2)*w+i]==254)) return 0;
+        x+=(int)w;
+    }
+    return 1;
+}
+
+int inventory_sheet_ink(const uint8_t *live)
+{
+    int ink=live[15*320+236];
+    return matches_ink(live,ink,236,15,"THAC0")?ink:-1;
+}
+
+int inventory_dice_row(const uint8_t *live,int ink,int y)
+{
+    for (int x=236;x<290;x++)
+        if (matches_ink(live,ink,x,y,"D")) {
+            for (char digit='1';digit<='9';digit++) {
+                char prefix[]={digit,0};
+                int left=x-u16(font+glyph[(unsigned)digit]);
+                if (left>=236 && matches_ink(live,ink,left,y,prefix)) return 1;
+            }
+        }
+    return 0;
+}
 /* Horizontal glyph bounds in the player's seven-texel class-button labels. */
 typedef struct { unsigned char letter, left, right; unsigned icon; } CaptionCut;
 static const CaptionCut cuts[]={
@@ -157,7 +227,6 @@ static void load_capitals(Bytes file)
             if(pixels[y*w+c.left+x]) g->rows[y]|=(uint16_t)(1u<<x);
     }
 }
-extern int dos_host_path(const char *,char *,size_t,int);
 int conversation_art_load(int sequel,int mod)
 {
     if(ready) return ready>0;

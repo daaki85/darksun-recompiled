@@ -257,6 +257,10 @@ def main(argv=None):
     panel_hooks = {}
     if TAG in ('ds1', 'ds1o', 'ds2', 'ds2o'):
         sequel = TAG.startswith('ds2')
+        damage = (img.layout.get('tsr') or {}).get('inventory_damage', {})
+        if damage:
+            panel_hooks[damage['wide_damage_begin']] = 3
+            panel_hooks[damage['wide_damage_emit']] = 4
         # Resolve the dialogue overlay through the stub, including relocated mod builds.
         dlg_stub = res_base + (0x476C0 if sequel else 0x42CA0) + 0x25
         for module in img.layout['modules']:
