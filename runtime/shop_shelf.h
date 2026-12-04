@@ -1,0 +1,22 @@
+#ifndef DS_SHOP_SHELF_H
+#define DS_SHOP_SHELF_H
+#include "wide_layout.h"
+#include "runtime.h"
+
+typedef struct {
+    unsigned record, item, entity, type, quantity, unit_price;
+    unsigned page, slot;
+    int x, y;
+    char price[16];
+} ShelfOffer;
+
+typedef struct {
+    unsigned page, buyer, seller;
+    ShelfOffer offers[6];
+} ShelfPage;
+
+void shelf_read_quote(CPU *c,unsigned ds,int sequel,ShelfPage *page);
+int shelf_same_offer(const ShelfPage *page,const ShelfOffer *offer);
+int shelf_record_matches(CPU *c,unsigned ds,int sequel,const ShelfOffer *offer);
+PanelRect shelf_cell(unsigned page,unsigned slot);
+#endif

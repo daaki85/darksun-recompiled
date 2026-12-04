@@ -1,6 +1,8 @@
 /* Shattered Lands map projection. All guest calls run synchronously at the game's
  * page flip on a private CPU, conventional memory and VGA aperture. */
 #include "wide.h"
+#include "shop_shelf.h"
+#include "conversation_art.h"
 #include <SDL.h>
 #include <setjmp.h>
 #include <stdlib.h>
@@ -423,11 +425,210 @@ void wide_sample_windows(CPU *cpu)
     SDL_UnlockMutex(lock);
 }
 
+static unsigned shop_segment,shop_object,shop_records,shop_total;
+static uint8_t preview[64000];
+static ShelfPage shown,other;
+static int in_shop_pass,shop_ready;
+static enum { SHOP_IDLE, SHOP_TURN, SHOP_WAIT, SHOP_PRESS, SHOP_RELEASE } shop_action;
+static ShelfOffer selected;
+static unsigned selected_buyer,selected_seller,target_page;
+static int select_button,turn_only;
+static uint64_t shop_deadline,shop_started;
+
+int wide_shop_ready(void) { return shop_ready; }
+int wide_shop_more(void) { return shop_total>12; }
+
+void wide_shop_close(void)
+{
+    shop_ready=shop_segment=0;
+    shop_action=SHOP_IDLE;
+}
+
+static unsigned shop_buyer(CPU *cpu)
+{
+    /* The inventory opener stores its customer argument in this window state. */
+    return mem_read16(cpu,g_game->entry_cs+(ravager?0x3e71:0x3931),ravager?0xb44:0x25b);
+}
+
+static void shop_page(CPU *cpu)
+{
+    unsigned page_at=ravager?0x2932:0x2ed0;
+    unsigned current=mem_read16(cpu,ds,page_at);
+    unsigned page=mem_read16(cpu,gfx,6);
+    recomp_fn prepare=dispatch_lookup(shop_segment*16+(ravager?0x555:0x55a));
+    recomp_fn draw=dispatch_lookup(shop_segment*16+(ravager?0x82d:0x831));
+    shown.page=current;
+    shown.seller=shop_object;
+    shown.buyer=shop_buyer(cpu);
+    memset(&other,0,sizeof other);
+    other.page=current^1;
+    other.seller=shown.seller;
+    other.buyer=shown.buyer;
+    shop_ready=0;
+    if (!prepare || !draw || (page!=0xa000 && page!=0xa400) ||
+        !conversation_art_load(ravager,g_game->tsr_cs!=0)) return;
+    int budget=g_recomp_tick_budget,depth=g_in_int;
+    uint16_t enter=recomp_enter_ip;
+    failure=NULL;
+    wide_returns_save();
+    wide_drawing=in_shop_pass=1;
+    volatile unsigned expected_mask=0;
+    if (!setjmp(escape)) {
+        start_pass(cpu,mem_read16(cpu,ds,camera),mem_read16(cpu,ds,camera+2));
+        mem_write16(&guest,ds,page_at,current^1);
+        push16(&guest,shop_object);
+        push32(&guest,shop_records);
+        call_view(prepare,3);
+        if (mem_read16(&guest,ds,page_at)==(current^1)) {
+            for (int slot=0;slot<6;slot++) {
+                unsigned ref=mem_read16(&guest,ds,(ravager?0x9b7a:0x9408)+2*slot);
+                if (ref!=0xffff) expected_mask|=1u<<slot;
+                push16(&guest,slot);
+                call_view(draw,1);
+            }
+            wide_vga_page(page,preview);
+        }
+    }
+    wide_vga_end();
+    wide_returns_restore();
+    wide_drawing=in_shop_pass=0;
+    recomp_enter_ip=enter;
+    g_in_int=depth;
+    g_recomp_tick_budget=budget;
+    shop_ready=!failure && shop_total>0;
+    for (unsigned i=0;i<6 && shop_ready;i++) {
+        unsigned ref=mem_read16(cpu,ds,(ravager?0x9b7a:0x9408)+2*i);
+        if ((ref!=0xffff)!=(shown.offers[i].price[0]!=0) ||
+            ((expected_mask>>i)&1u)!=(other.offers[i].price[0]!=0)) shop_ready=0;
+    }
+    if (other.page*6<shop_total && !other.offers[0].price[0]) shop_ready=0;
+    if (getenv("DS_WIDE_SHOP_TRACE")) {
+        fprintf(stderr,"[shop] page=%u seller=%u buyer=%u offers=%u ready=%d purse=%u\n",
+                shown.page,shown.seller,shown.buyer,shop_total,shop_ready,
+                mem_read32(cpu,g_game->entry_cs+(ravager?0x3c13:0x3781),0x357));
+        for (unsigned p=0;p<2;p++) for (unsigned i=0;i<6;i++) {
+            const ShelfOffer *f=p?&other.offers[i]:&shown.offers[i];
+            if (f->price[0]) fprintf(stderr,"[shop-offer] page=%u slot=%u record=%u item=%u quote=%s\n",
+                f->page,f->slot,f->record,f->item,f->price);
+        }
+    }
+    if (shop_action==SHOP_WAIT && (shown.page!=target_page || shown.buyer!=selected_buyer ||
+        shown.seller!=selected_seller || (!turn_only && !shelf_same_offer(&shown,&selected))))
+        shop_action=SHOP_IDLE;
+}
+
 void wide_text_event(CPU *cpu,int kind)
+{
+    if (!lock) return;
+    if (kind==7 && in_shop_pass) { shelf_read_quote(cpu,ds,ravager,&other); return; }
+    if (wide_drawing) return;
+    SDL_LockMutex(lock);
+    if (kind==5) {
+        shop_segment=cpu->cs;
+        shop_records=mem_read32(cpu,cpu->ss,cpu->sp+4);
+        shop_object=mem_read16(cpu,cpu->ss,cpu->sp+8);
+        if (shop_action==SHOP_WAIT && shop_object==selected_seller &&
+            shop_buyer(cpu)==selected_buyer)
+            mem_write16(cpu,ds,ravager?0x2932:0x2ed0,target_page);
+        shop_ready=shop_total=0;
+        memset(&shown,0,sizeof shown);
+    } else if (kind==6 && shop_segment) shop_page(cpu);
+    else if (kind==7) shelf_read_quote(cpu,ds,ravager,&shown);
+    else if (kind==8) shop_total=mem_read16(cpu,cpu->ss,cpu->bp-2);
+    else wide_screen_text(cpu,kind);
+    SDL_UnlockMutex(lock);
+}
+
+void wide_shop_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live)
+{
+    for (unsigned p=0;p<2;p++) {
+        const ShelfPage *page=p?&other:&shown;
+        const uint8_t *frame=p?preview:live;
+        for (unsigned i=0;i<6;i++) {
+            const ShelfOffer *f=&page->offers[i];
+            if (!f->price[0]) continue;
+            PanelRect r=shelf_cell(page->page,i);
+            for (int y=0;y<72;y++) for (int x=0;x<80;x++)
+                dst[(r.y+y)*WIDE_OUTPUT_W+r.x+40+x]=palette[frame[(f->y-18+y/4)*320+f->x-10+x/4]];
+            int scale=conversation_line_width(f->price,3)>r.w-8?2:3;
+            int width=conversation_line_width(f->price,scale);
+            conversation_line(dst,r.x+(r.w-width)/2,r.y+72,f->price,scale,0xffffdf40);
+
+        }
+    }
+}
+
+int wide_shop_press(int wx,int wy,int button)
+{
+    if (!lock || (button!=1 && button!=2)) return 0;
+    SDL_LockMutex(lock);
+    int consumed=0;
+    if (wide_screen_inventory() && shop_ready) {
+        const ShelfPage *pages[]={&shown,&other};
+        for (unsigned p=0;p<2;p++) for (unsigned i=0;i<6;i++) {
+            const ShelfPage *page=pages[p];
+            if (!panel_contains(shelf_cell(page->page,i),wx,wy)) continue;
+            consumed=1;
+            if (shop_action!=SHOP_IDLE || !page->offers[i].price[0]) continue;
+            selected=page->offers[i];
+            selected_buyer=shown.buyer;selected_seller=shown.seller;
+            target_page=page->page;select_button=button;turn_only=0;
+            shop_started=host_us();shop_deadline=0;
+            shop_action=p?SHOP_TURN:SHOP_PRESS;
+        }
+        if (button==1 && shop_total>12 && panel_contains((PanelRect){1006,520,210,60},wx,wy)) {
+            consumed=1;
+            if (shop_action==SHOP_IDLE) {
+                selected_buyer=shown.buyer;selected_seller=shown.seller;
+                unsigned next=(shown.page&~1u)+2;
+                target_page=next*6<shop_total?next:0;
+                turn_only=1;shop_deadline=0;shop_started=host_us();shop_action=SHOP_TURN;
+            }
+        }
+    }
+    SDL_UnlockMutex(lock);
+    return consumed;
+}
+
+/* Only the guest mouse poll delivers a routed click. The initial MORE click
+ * builds the native page and recomputes its quote. A changed party member,
+ * offer, quantity or price cancels the requested transaction. */
+void wide_shop_mouse(int *x,int *y,int *b)
 {
     if (!lock || wide_drawing) return;
     SDL_LockMutex(lock);
-    wide_screen_text(cpu,kind);
+    uint64_t now=host_us();
+    if (shop_action!=SHOP_IDLE) {
+        *b=0;
+        if (now-shop_started>3000000 || !wide_screen_inventory()) shop_action=SHOP_IDLE;
+        else if (shop_action==SHOP_TURN) {
+            *x=272;*y=164;*b=1;
+            shop_action=SHOP_WAIT;
+            shop_deadline=now+120000;
+        } else if (shop_action==SHOP_WAIT) {
+            *x=272;*y=164;
+            if (now<shop_deadline) *b=1;
+            else if (shop_ready && shown.page==target_page) {
+                shop_action=turn_only?SHOP_IDLE:SHOP_PRESS;
+                shop_deadline=now+80000;
+            }
+        } else if (shop_action==SHOP_PRESS && now>=shop_deadline) {
+            if (!shop_ready || selected_seller!=shop_object || selected_buyer!=shop_buyer(g_cpu) ||
+                selected_seller!=shown.seller || selected_buyer!=shown.buyer ||
+                !shelf_same_offer(&shown,&selected) || !shelf_record_matches(g_cpu,ds,ravager,&selected)) {
+                shop_action=SHOP_IDLE;
+            } else {
+                if (getenv("DS_WIDE_SHOP_TRACE")) fprintf(stderr,"[shop-click] page=%u slot=%u item=%u quote=%s\n",
+                    selected.page,selected.slot,selected.item,selected.price);
+                *x=selected.x;*y=selected.y-8;*b=select_button;
+                shop_action=SHOP_RELEASE;shop_deadline=now+120000;
+            }
+        } else if (shop_action==SHOP_RELEASE) {
+            *x=selected.x;*y=selected.y-8;
+            if (now<shop_deadline) *b=select_button;
+            else shop_action=SHOP_IDLE;
+        }
+    }
     SDL_UnlockMutex(lock);
 }
 
@@ -548,8 +749,7 @@ int wide_present(uint32_t *rgba)
     SDL_LockMutex(lock);
     int screen = mem_read16(g_cpu, ds, screen_offset);
     int modal = screen==2 && wide_screen_open();
-    if ((!modal && (!map.ready || screen!=1)) || (modal && (!retained ||
-        map.region!=mem_read16(g_cpu,ds,region_offset)))) {
+    if (!modal && (!map.ready || screen!=1)) {
         if (screen==0) retained=0;
         SDL_UnlockMutex(lock); return 0;
     }
@@ -558,11 +758,12 @@ int wide_present(uint32_t *rgba)
     wide_vga_palette(pal);
     wide_vga_live(live, pointer);
     if (modal) {
+        int backdrop=retained && map.region==mem_read16(g_cpu,ds,region_offset);
         for (int y=0;y<WIDE_H;y++) {
             uint32_t *row=rgba+y*3*WIDE_OUTPUT_W;
             for (int x=0;x<WIDE_W;x++) {
                 unsigned index=night?lit[y][x]:map.world[y][x];
-                unsigned colour=map.visible[y][x]?world_palette[index]:0;
+                unsigned colour=backdrop && map.visible[y][x]?world_palette[index]:0;
                 row[x*3]=row[x*3+1]=row[x*3+2]=0xff000000|((colour>>1)&0x007f7f7f);
             }
             memcpy(row+WIDE_OUTPUT_W,row,WIDE_OUTPUT_W*sizeof *row);

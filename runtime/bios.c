@@ -632,6 +632,7 @@ static int g_mouse_ev, g_mouse_ev_x, g_mouse_ev_y, g_mouse_ev_b;   /* events for
 static void mouse_pos(int *x, int *y, int *b)
 {
     host_mouse(x, y, b);
+    wide_shop_mouse(x,y,b);
     *x = g_mx_min + *x * (g_mx_max - g_mx_min + 1) / 320;
     *y = g_my_min + *y * (g_my_max - g_my_min + 1) / 200;
     int ev = 0;

@@ -255,12 +255,26 @@ def main(argv=None):
         TAG += 'o'                    # the mod's build of the game: its own entry beside the plain one
     res_base = img.layout['load_seg'] * 16
     panel_hooks = {}
+    shelf_draw = None
+    quote_site = None
     if TAG in ('ds1', 'ds1o', 'ds2', 'ds2o'):
         sequel = TAG.startswith('ds2')
         damage = (img.layout.get('tsr') or {}).get('inventory_damage', {})
         if damage:
             panel_hooks[damage['wide_damage_begin']] = 3
             panel_hooks[damage['wide_damage_emit']] = 4
+        # Both native MORE handlers call these functions through the shop
+        # overlay. Resolve them after relocation, including a matched helper.
+        prepare_file, draw_file = (0x906D5, 0x908B9) if sequel else (0x8347A, 0x8365D)
+        for module in img.layout['modules']:
+            if module['file'] <= prepare_file < draw_file < module['file'] + module['size']:
+                delta = module['seg'] * 16 - module['file']
+                prepare = delta + prepare_file
+                if img.mem[prepare:prepare+8] == bytes.fromhex('55 8b ec 83 ec 08 56 57'):
+                    panel_hooks[prepare] = 5
+                    shelf_draw = delta + draw_file
+                    quote_fn, quote_at = (0x90DD4, 0x90EB8) if sequel else (0x83B5B, 0x83C2F)
+                    quote_site = (delta + quote_fn, quote_at - module['file'])
         # Resolve the dialogue overlay through the stub, including relocated mod builds.
         dlg_stub = res_base + (0x476C0 if sequel else 0x42CA0) + 0x25
         for module in img.layout['modules']:
@@ -481,10 +495,22 @@ def main(argv=None):
                      f'{{ {name}__guest(cpu); return; }} '
                      'uint16_t ip=pop16(cpu), cs=pop16(cpu); '
                      'if (ip != 0xFFFF && ip != 0) recomp_return(cpu,cs,ip); }')
-        if lin in panel_hooks:
+        if panel_hooks.get(lin) == 5:
+            count = '    flags_cmp16(cpu, mem_read16(cpu, cpu->ss, (uint16_t)(cpu->bp - 0x2)), 0x6);'
+            body = body.replace(count, '    port_out8(cpu, PORT_WIDE_TEXT, 8);\n' + count, 1)
+            enter = '    RECOMP_ENTER('
+            body = body.replace(enter, '    port_out8(cpu, PORT_WIDE_TEXT, 5);\n' + enter, 1)
+        elif lin in panel_hooks:
             # Observe the far-call arguments before the original prologue.
             body = body.replace(f'void {name}(CPU *cpu)\n{{',
                                 f'void {name}(CPU *cpu)\n{{\n    port_out8(cpu, PORT_WIDE_TEXT, {panel_hooks[lin]});', 1)
+        if quote_site and lin == quote_site[0]:
+            mark = f'L_{name}_{quote_site[1]:06X}:;'
+            body = body.replace(mark, mark + '\n    port_out8(cpu, PORT_WIDE_TEXT, 7);', 1)
+        if lin == shelf_draw:
+            body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__shelf(CPU *cpu)', 1)
+            body += (f'\nvoid {name}(CPU *cpu) {{ {name}__shelf(cpu); '
+                     'port_out8(cpu, PORT_WIDE_TEXT, 6); }')
         if lin in syms:
             body = f'/* {syms[lin]["name"]} ({syms[lin]["confidence"]}, OpenDS) */\n' + body
         bodies.append(body)

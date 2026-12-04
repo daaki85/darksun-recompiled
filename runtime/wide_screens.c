@@ -51,7 +51,12 @@ static int inventory_layout(unsigned ptr, Window w, Window parent)
                                  w.box.w*scale,w.box.h*scale});
     } else {
         inventory_window=ptr;
-        region((PanelRect){232,0,88,179},(PanelRect){1542,86,352,716});
+        if (wide_shop_ready()) {
+            PanelRect face=sequel?(PanelRect){236,4,77,55}:(PanelRect){251,8,50,50};
+            region(face,(PanelRect){995,169,face.w*3,face.h*3});
+            region((PanelRect){251,60,43,12},(PanelRect){1006,421,172,48});
+            if (wide_shop_more()) region((PanelRect){251,155,42,12},(PanelRect){1006,520,210,60});
+        } else region((PanelRect){232,0,88,179},(PanelRect){1542,86,352,716});
     }
     region((PanelRect){0,0,48,200},(PanelRect){22,86,192,800});
     region((PanelRect){48,0,184,179},(PanelRect){214,86,736,716});
@@ -90,6 +95,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     top_id=layout.count=0;
     sequel=ravager;
     if (screen!=2) {
+        wide_shop_close();
         damage_owner=damage_window=inventory_window=0;
         have_inventory_back=damage_count=0;
         return;
@@ -125,6 +131,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     top_id=w.id;
 }
 
+int wide_screen_inventory(void) { return top_id==INVENTORY_WINDOW; }
 int wide_screen_open(void) { return layout.count!=0; }
 int wide_screen_hit(int x,int y,int *gx,int *gy)
 {
@@ -223,7 +230,7 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
 {
     int inventory=top_id==INVENTORY_WINDOW || top_id==ITEM_WINDOW;
     int sheet_ink=-1;
-    if (top_id==INVENTORY_WINDOW && conversation_art_load(sequel,g_game->tsr_cs!=0))
+    if (top_id==INVENTORY_WINDOW && !wide_shop_ready() && conversation_art_load(sequel,g_game->tsr_cs!=0))
         sheet_ink=inventory_sheet_ink(live);
     if (inventory) {
         inventory_frame(dst,palette);
@@ -243,11 +250,21 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
                 if (!inventory && col>=r.display.w-20 && (row<20 || row>=r.display.h-20) &&
                     (i==layout.count || (i==1 && replies(top_id))) &&
                     !conversation_stone_pixel(r.display,col,row)) continue;
-                out[col]=palette[src[gy*320+r.guest.x+col*r.guest.w/r.display.w]];
+                unsigned offset=gy*320+r.guest.x+col*r.guest.w/r.display.w;
+                /* The extended frame already carries the stone beneath the
+                 * fourth portrait. Only overlay its HP, condition and icon. */
+                if (inventory && r.guest.x==0 && gy>=179 &&
+                    inventory_background_pixel(offset,src[offset])) continue;
+                out[col]=palette[src[offset]];
             }
         }
     }
     if (!inventory) paint_dialogue(dst,palette);
+    else if (wide_screen_inventory() && wide_shop_ready()) {
+        if (conversation_art_load(sequel,g_game->tsr_cs!=0))
+            conversation_heading(dst,(PanelRect){996,109,600,45},"Merchant",0xfff8f4dd);
+        wide_shop_draw(dst,palette,live);
+    }
     else if (sheet_ink>=0) sheet(dst,live,sheet_ink);
     /* Retyping the message covers the guest cursor. Map its tagged pixels
      * through the same rectangles as the underlying guest controls. */

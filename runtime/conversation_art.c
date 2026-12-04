@@ -147,6 +147,11 @@ int inventory_art_load(void)
     return loaded>0;
 }
 
+int inventory_background_pixel(unsigned offset,uint8_t colour)
+{
+    return inventory[offset]==colour;
+}
+
 void inventory_frame(uint32_t *dst,const uint32_t *pal)
 {
     /* One texture grid under the equipment and the purse. Retain the
@@ -286,6 +291,30 @@ void conversation_slab(uint32_t *dst,const uint32_t *pal,PanelRect r)
         }
     }
 }
+int conversation_line_width(const char *text,int scale)
+{
+    int width=0;
+    for (const unsigned char *p=(const unsigned char *)text;*p;p++)
+        width+=scale*(int)u16(font+glyph[*p]);
+    return width;
+}
+
+void conversation_line(uint32_t *dst,int x,int y,const char *text,int scale,uint32_t ink)
+{
+    if (x<0 || y<0 || x+conversation_line_width(text,scale)>WIDE_OUTPUT_W ||
+        y+(int)height*scale>WIDE_OUTPUT_H) return;
+    for (const unsigned char *p=(const unsigned char *)text;*p;p++) {
+        unsigned w=u16(font+glyph[*p]);
+        for (unsigned j=0;j<height;j++) for (unsigned k=0;k<w;k++) {
+            unsigned dot=font[glyph[*p]+2+j*w+k];
+            if (dot!=254 && dot!=20) continue;
+            for (int dy=0;dy<scale;dy++) for (int dx=0;dx<scale;dx++)
+                dst[(y+j*scale+dy)*WIDE_OUTPUT_W+x+k*scale+dx]=dot==254?ink:0xff282330;
+        }
+        x+=scale*(int)w;
+    }
+}
+
 int conversation_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink)
 {
     if (r.x < 0 || r.y < 0 || r.w <= 0 || r.h <= 0 ||
