@@ -164,7 +164,22 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
             used+=snprintf(line+used,sizeof line-used," [%u %d,%d %dx%d]",w.id,w.box.x,w.box.y,w.box.w,w.box.h);
             p=next;
         }
-        if (strcmp(line,last)) { strcpy(last,line); fprintf(stderr,"[wide-probe] %.1f %s\n",host_us()/1e6,line); }
+        static uint64_t next_dump;
+        int every=SDL_getenv("DS_WIDE_MEMDUMP_EVERY")!=NULL && host_us()>=next_dump; /* (and once a second) */
+        if (every) next_dump=host_us()+1000000;
+        if (strcmp(line,last) || every) {
+            static unsigned dumps;
+            const char *dump=SDL_getenv("DS_WIDE_MEMDUMP");   /* the guest's 640 KB at each change */
+            strcpy(last,line);
+            fprintf(stderr,"[wide-probe] %.1f %s\n",host_us()/1e6,line);
+            if (dump && *dump) {
+                char name[1024];
+                snprintf(name,sizeof name,"%s.%u",dump,dumps++);
+                FILE *f=fopen(name,"wb");
+                if (f) { fwrite(cpu->mem,1,0xa0000,f); fclose(f); }
+                fprintf(stderr,"[wide-probe] memory in %s (DS %04X)\n",name,ds);
+            }
+        }
     }
     top_id=layout.count=windows.count=0;
     selected_text=NULL;
@@ -220,7 +235,12 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
             windows.boxes[windows.count++]=each.box;
         }
         if (!windows.count) return;
-        region((PanelRect){0,0,320,200},(PanelRect){WINDOW_LEFT,WINDOW_TOP,320*WINDOW_SCALE,200*WINDOW_SCALE});
+        windows.scale=0;
+        if (windows.count==1 && w.id>=17500 && w.id<=17502) window_zoom(&windows); /* learn, train, dual */
+        if (windows.scale)
+            region((PanelRect){0,0,320,200},(PanelRect){windows.left,windows.top,320*windows.scale,200*windows.scale});
+        else
+            region((PanelRect){0,0,320,200},(PanelRect){WINDOW_LEFT,WINDOW_TOP,320*WINDOW_SCALE,200*WINDOW_SCALE});
     }
     top_id=w.id;
     if (w.id==INVENTORY_WINDOW) read_party_text(cpu,ds);
@@ -452,7 +472,7 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
             FILE *f=fopen(dump,"wb");
             if (f) { fwrite(live,1,64000,f); fwrite(before,2,64000,f); fwrite(mask,1,64000,f); fwrite(palette,4,256,f); fclose(f); }
         }
-        window_paint(dst,palette,live,mask,pointer);
+        window_paint(dst,palette,live,mask,pointer,&windows);
         return;
     }
     int inventory=top_id==INVENTORY_WINDOW || top_id==ITEM_WINDOW;

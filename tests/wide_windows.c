@@ -46,12 +46,25 @@ int main(void)
     for (int i = 0; i < 256; i++) palette[i] = 0xff000000u | (uint32_t)i;
     static uint8_t pointer[64000];
     window_mask(&stack, live, before, mask);
-    window_paint(canvas, palette, live, mask, pointer);
+    window_paint(canvas, palette, live, mask, pointer, NULL);
     assert(canvas[(40+400)*1920+160+500] == (0xff000000u | 200));
     assert(canvas[(40+404)*1920+160+504] == (0xff000000u | 200));
     assert(canvas[(40+5*66)*1920+160+5*150] == 0);
     pointer[10*320+10] = 1;
-    window_paint(canvas, palette, live, mask, pointer);
+    window_paint(canvas, palette, live, mask, pointer, NULL);
     assert(canvas[(40+50)*1920+160+50] == palette[live[10*320+10]]);
+
+    /* The learn window (65,41 189x117) zoomed: 8x at most, centred on the canvas. */
+    WindowStack learn = {.boxes = {{65,41,189,117}}, .count = 1};
+    window_zoom(&learn);
+    assert(learn.scale == 8 && learn.left == 960 - (2*65+189)*8/2 && learn.top == 540 - (2*41+117)*8/2);
+    memset(canvas, 0, sizeof canvas);
+    pointer[10*320+10] = 0;
+    window_paint(canvas, palette, live, mask, pointer, &learn);
+    assert(canvas[(learn.top+80*8+3)*1920+learn.left+100*8+3] == (0xff000000u | 200));
+    /* A window as big as the screen keeps the interface's 5x. */
+    WindowStack big = {.boxes = {{0,9,320,189}}, .count = 1};
+    window_zoom(&big);
+    assert(big.scale == 0);
     return 0;
 }

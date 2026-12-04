@@ -35,6 +35,13 @@ the overhead map; the HUD's pixels are taken from the frame's interface tags). T
 place matches anything. A pixel inside a window that happens to equal the map stays, since the
 clearing only runs inward from the outside.
 
+### The learn, train and dual-class windows
+
+CHOOSE A SPELL (17500), the psionic powers (17501) and the dual-class choice (17502) are small
+windows of small icons. When one is the only window over the map (a level-up), it is drawn larger,
+centred: as large as fits with a 40-pixel margin, at most 8× (CHOOSE A SPELL's 189×117 at 8×,
+1512×936), over the darkened map, its clicks through the same transform (`window_zoom`).
+
 ## Character creation
 
 With the Obsidian Edition, character creation shows the stock board at 4× on the left (1280×800,
@@ -63,6 +70,6 @@ picture reach the game; the margin takes none. The art is the original's; nothin
 `tests/wide_units.sh` builds and runs the C tests of the window mask, the hit regions and the creation panel's index (no game
 needed; CI runs it). `DS_WIDE_PROBE=1` logs every change of screen word and window stack
 (`[wide-probe] seconds screen=N n=count [id x,y wxh] ...`), the way to identify a new screen.
-`DS_WIDE_DUMP=file` writes, at each window-layer frame, the live picture (64,000 bytes), the map
+`DS_WIDE_MEMDUMP=file` writes the guest's 640 KB to file.N at each change the probe logs, and once a second as well with `DS_WIDE_MEMDUMP_EVERY=1` (for finding what a screen reads). `DS_WIDE_DUMP=file` writes, at each window-layer frame, the live picture (64,000 bytes), the map
 picture it is compared with (64,000 little-endian words, FFFEh HUD, FFFFh pointer), the mask
 (64,000 bytes) and the palette (256 ARGB words).

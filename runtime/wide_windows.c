@@ -38,16 +38,31 @@ void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *
 #undef SAME
 }
 
-static void block(uint32_t *dst, int x, int y, uint32_t colour)
+void window_zoom(WindowStack *stack)
 {
-    uint32_t *row = dst + (WINDOW_TOP+y*WINDOW_SCALE)*1920 + WINDOW_LEFT + x*WINDOW_SCALE;
-    for (int r = 0; r < WINDOW_SCALE; r++, row += 1920)
-        for (int c = 0; c < WINDOW_SCALE; c++) row[c] = colour;
+    PanelRect b = stack->boxes[0];
+    int sx = (1920-80)/b.w, sy = (1080-80)/b.h, scale = sx < sy ? sx : sy;
+    if (scale > 8) scale = 8;
+    if (scale <= WINDOW_SCALE) return;
+    stack->scale = scale;
+    stack->left = 960 - (2*b.x+b.w)*scale/2;
+    stack->top = 540 - (2*b.y+b.h)*scale/2;
 }
 
 void window_paint(uint32_t *dst, const uint32_t *palette, const uint8_t *live,
-                  const uint8_t *mask, const uint8_t *pointer)
+                  const uint8_t *mask, const uint8_t *pointer, const WindowStack *stack)
 {
-    for (int i = 0; i < 64000; i++)
-        if (mask[i] || pointer[i]) block(dst, i % 320, i / 320, palette[live[i]]);
+    int scale = stack && stack->scale ? stack->scale : WINDOW_SCALE;
+    int left = stack && stack->scale ? stack->left : WINDOW_LEFT;
+    int top = stack && stack->scale ? stack->top : WINDOW_TOP;
+    for (int i = 0; i < 64000; i++) {
+        if (!mask[i] && !pointer[i]) continue;
+        int x0 = left + i % 320 * scale, y0 = top + i / 320 * scale;
+        uint32_t colour = palette[live[i]];
+        for (int y = y0; y < y0+scale; y++) {
+            if (y < 0 || y >= 1080) continue;
+            for (int x = x0; x < x0+scale; x++)
+                if (x >= 0 && x < 1920) dst[y*1920+x] = colour;
+        }
+    }
 }
