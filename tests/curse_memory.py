@@ -135,13 +135,16 @@ def cast(kit, process):
         if target is None:
             raise RuntimeError('no visible Templar to target with Curse')
         click(window, target[0], target[1] - 6)
+        most = 0
         for _ in range(32):
             frame = screenshot(window)
             # The actual Curse picture covers several thousand pixels with purple.
             # The targeting cursor and the USE screen have only a few hundred.
             pixels = frame.tobytes()
-            if sum(r > 110 and b > 125 and r > 1.5 * g and b > 1.6 * g
-                   for r, g, b in zip(pixels[::3], pixels[1::3], pixels[2::3])) >= 1000:
+            purple = sum(r > 110 and b > 125 and r > 1.5 * g and b > 1.6 * g
+                         for r, g, b in zip(pixels[::3], pixels[1::3], pixels[2::3]))
+            most = max(most, purple)
+            if purple >= 1000:
                 sample = heapcheck.sample(mem.read, gd.load_seg)
                 frame.save(SHOTS / 'curse.png')
                 if sample is None:
@@ -152,6 +155,9 @@ def cast(kit, process):
                     raise RuntimeError(f'need {MIN_FREE:,} B free at Curse after the reserve')
                 return
         frame.save(SHOTS / f'last-frame-{attempt + 1}.png')
+        # (what the run saw, for a CI log: the screenshots are the game's and stay out of artifacts)
+        print(f'attempt {attempt + 1}: frame {frame.size}, turn {gd.whose_turn()}, fight {gd.fight_on()}, '
+              f'target {target}, most purple {most}', flush=True)
         xdotool('key', 'Escape')   # (the USE screen, or the spell's pointer, still up)
         time.sleep(1)
     raise RuntimeError('the Curse animation was never seen')
