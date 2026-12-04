@@ -88,6 +88,10 @@ enum { HP_BLIT, HP_SHOWN, HP_PSEG, HP_PAGE, HP_POINTER_DS, HP_OFF, HP_SEG, HP_TO
        HP_POINTER_KIND, HP_POINTER, HP_COUNT };
 /* The ports the translated code uses to ask the program (tools/lift.py's guards; panel.c) */
 #define PORT_HOST_PANEL 0x0D5A       /* in: 1 if the program draws the panel (the helper's copy skips) */
+#define PORT_WIDE_TEXT 0x0D5F       /* observe screen text on the guest thread */
+#define PORT_RAVAGER_FRAME 0x0D5E    /* benchmark scope around a native update or draw */
+#define PORT_RAVAGER_TILE 0x0D5D
+#define PORT_RAVAGER_PLNR 0x0D5C     /* in: private wide pass handled this sprite */
 #define PORT_POINTER_TAG 0x0D5B      /* out 1: the game's pointer routine entered, 0: left */
 extern const GameDesc *g_game;                /* the one running */
 typedef struct { const char *label, *note; int mod; } PickEntry;   /* a button of the start-up picker (mod: the Obsidian Edition's) */

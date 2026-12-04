@@ -6,7 +6,7 @@
  * the same build runs on Windows and Linux. Memory is real MCB chains in guest
  * memory, as DOS keeps them, because Borland's start-up and heap read them.
  */
-#include "runtime.h"
+#include "wide.h"
 #include "ivt.h"
 #include <ctype.h>
 #include <dirent.h>
@@ -426,6 +426,39 @@ static int con_line(CPU *cpu, char *line, int max)
     }
     line[len] = 0;
     return len;
+}
+
+/* Speculative draws can fetch an uncached sprite from an already open resource.
+ * Give each pass its own DOS seek positions. Only regular file reads are permitted. */
+static off_t wide_pos[MAXF];
+static uint8_t wide_positioned[MAXF];
+void wide_dos_reset(void) { memset(wide_positioned, 0, sizeof wide_positioned); }
+
+void wide_dos_read(CPU *cpu)
+{
+    int h = cpu->bx;
+    if (h < 5 || !valid(h)) wide_abort("DOS handle");
+    int fd = g_files[h];
+    off_t live_pos = lseek(fd, 0, SEEK_CUR);
+    if (live_pos < 0) wide_abort("nonseekable resource");
+    if (!wide_positioned[h]) { wide_pos[h] = live_pos; wide_positioned[h] = 1; }
+    if (cpu->ah == 0x42) {
+        int32_t offset = (int32_t)(((uint32_t)cpu->cx << 16) | cpu->dx);
+        struct stat info;
+        if (cpu->al > 2 || (cpu->al == 2 && fstat(fd, &info))) wide_abort("resource size");
+        off_t pos = offset + (cpu->al == 0 ? 0 : cpu->al == 1 ? wide_pos[h] : info.st_size);
+        if (pos < 0) wide_abort("resource offset");
+        wide_pos[h] = pos;
+        cpu->ax = (uint16_t)pos; cpu->dx = (uint16_t)((uint32_t)pos >> 16);
+    } else {
+        if (seg_off(cpu->ds, cpu->dx) + cpu->cx > MEM_SIZE) wide_abort("DOS read range");
+        if (lseek(fd, wide_pos[h], SEEK_SET) < 0) wide_abort("resource seek");
+        ssize_t n = read(fd, cpu->mem + seg_off(cpu->ds, cpu->dx), cpu->cx);
+        if (lseek(fd, live_pos, SEEK_SET) < 0) fatal("cannot restore resource position");
+        if (n < 0) wide_abort("resource read");
+        wide_pos[h] += n; cpu->ax = (uint16_t)n;
+    }
+    set_cf(cpu, 0);
 }
 
 void dos_service(CPU *cpu)

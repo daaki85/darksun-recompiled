@@ -1,0 +1,920 @@
+/* Shattered Lands map projection. All guest calls run synchronously at the game's
+ * page flip on a private CPU, conventional memory and VGA aperture. */
+#include "wide.h"
+#include "shop_shelf.h"
+#include "conversation_art.h"
+#include "wide_creation.h"
+#include <SDL.h>
+#include <setjmp.h>
+#include <stdlib.h>
+#include <string.h>
+#include <limits.h>
+
+typedef struct {
+    int camera_x, camera_y, region, ready;
+    unsigned sequence;
+    uint8_t world[WIDE_H][WIDE_W], visible[WIDE_H][WIDE_W];
+    uint8_t ui[64000], ui_colour[64000], pointer[64000], cursor[64000];
+    int pointer_x, pointer_y, hotspot_x, hotspot_y, mouse_x, mouse_y, mouse_seen;
+} WideMap;
+
+static WideMap map;
+/* The guest viewport moves within the host viewport at a world boundary. */
+static int world_left, world_top, inset_x = 160, inset_y = 80;
+static unsigned refresh_quadrant;
+static int pages;
+static uint8_t lit[WIDE_H][WIDE_W];
+static int night, retained;
+/* The last wide map frame's 320x200 picture (0xFFFF under the pointer), and
+ * whether the stock picture is showing at 5x on black (any other screen). */
+static uint16_t before_windows[64000];
+static int have_before, fallback;
+static uint32_t world_palette[256];
+static SDL_mutex *lock;
+static unsigned ds, gfx;
+static int ravager, camera, screen_offset, region_offset, pointer_pos;
+static int min_x, min_y, end_x = 2048, end_y = 1568;
+static recomp_fn terrain, objects, icons, status, draw_pointer;
+static uint8_t memory[MEM_SIZE];
+static CPU guest;
+int wide_drawing, wide_world_objects, wide_world_terrain;
+static int native_sprites, rim_hz, narrow;
+static uint64_t last_rim_page;
+static jmp_buf escape;
+static const char *failure;
+static int stats;
+static uint64_t last_flip;
+static SDL_atomic_t flip_sequence, benchmark_fight;
+int wide_benchmark_in_fight(void) { return SDL_AtomicGet(&benchmark_fight); }
+static unsigned frame_depth, frame_kind;
+static uint64_t frame_start, frame_end;
+
+void wide_frame_scope(int kind)
+{
+    if (!stats || !ravager || wide_drawing) return;
+    if (kind) {
+        if (!frame_depth++) { frame_kind = kind; frame_start = host_us(); }
+    } else if (frame_depth && !--frame_depth) frame_start = 0;
+}
+static _Thread_local unsigned sampled_sequence;
+
+unsigned wide_presented_sequence(int wide)
+{
+    return wide ? sampled_sequence : (unsigned)SDL_AtomicGet(&flip_sequence);
+}
+
+void wide_abort(const char *service)
+{
+    failure = service;
+    longjmp(escape, 1);
+}
+
+void wide_init(void)
+{
+    const char *setting = getenv("DS_WIDE");
+    ravager = !strcmp(g_game->tag, "ds2") || !strcmp(g_game->tag, "ds2o");
+    if (!ravager && strcmp(g_game->tag, "ds1") && strcmp(g_game->tag, "ds1o")) return;
+    const char *width = ravager ? getenv("DS_RAV_WIDTH") : NULL;
+    narrow = width && !strcmp(width,"512");
+    const char *rate = ravager ? getenv("DS_RAV_RIM_HZ") : NULL;
+    if (rate && (!strcmp(rate,"15") || !strcmp(rate,"20"))) rim_hz = atoi(rate);
+    native_sprites = ravager && !getenv("DS_RAV_REFERENCE");
+    stats = getenv("DS_WIDE_STATS") != NULL;
+    unsigned load = g_game->entry_cs;
+    ds = load + (ravager ? 0x47E0 : 0x4356);
+    gfx = load + (ravager ? 0x0BF3 : 0x0980);
+    camera = ravager ? 0x1408 : 0x1178;
+    screen_offset = ravager ? 0x0DAB : 0x0BC9;
+    region_offset = ravager ? 0x140C : 0x117C;
+    pointer_pos = ravager ? 0xA115 : 0xA13F;
+    if (setting && !strcmp(setting, "0")) return;
+    if (g_game->tsr_cs && !panel_host()) return;
+    /* Offsets relative to the EXE load address in both the plain and helper lifts.
+     * These are the four far calls inside the game's whole-view routine. */
+    struct Signature { unsigned offset; uint8_t bytes[8]; };
+    static const struct Signature sl[] = {
+        /* The helper patches the first six terrain bytes. */
+        {0x21C0E + 6, {0x56,0x57,0x8B,0x76,0x06,0x83,0x3E,0x44}},
+        {0x1DBD2, {0x55,0x8B,0xEC,0x83,0xEC,0x20,0x50,0x1E}},
+        {0x1994A, {0x55,0x8B,0xEC,0x56,0x57,0x8B,0x7E,0x06}},
+        {0x19908, {0x55,0x8B,0xEC,0x56,0x57,0x8B,0x76,0x06}},
+        {0x2964D, {0x55,0x8B,0xEC,0x83,0xEC,0x10,0x56,0x57}},
+    };
+    static const struct Signature ds2[] = {
+        {0x2661C + 6, {0x56,0x57,0x8B,0x76,0x06,0x80,0x3E,0xEA}},
+        {0x21BAE, {0x55,0x8B,0xEC,0x83,0xEC,0x20,0x50,0x1E}},
+        {0x1CCFE, {0x55,0x8B,0xEC,0x56,0x57,0x8B,0x7E,0x06}},
+        {0x1CCBB, {0x55,0x8B,0xEC,0x56,0x8B,0x76,0x06,0x8A}},
+        {0x2E062, {0x55,0x8B,0xEC,0x83,0xEC,0x10,0x56,0x57}},
+        {0x14087, {0xC8,0x1C,0,0,0x1E,0x56,0x57,0x06}},
+        {0x14F52, {0xC8,0x1C,0,0,0x1E,0x56,0x57,0x06}},
+        {0x1708A, {0xC8,0x06,0,0,0x1E,0x06,0x50,0x53}},
+    };
+    const struct Signature *signatures = ravager ? ds2 : sl;
+    for (unsigned i = 0; i < (ravager ? sizeof ds2 / sizeof *ds2 : sizeof sl / sizeof *sl); i++) {
+        unsigned addr = load * 16 + signatures[i].offset;
+        if (addr + 8 > MEM_SIZE || memcmp(g_cpu->mem + addr, signatures[i].bytes, 8)) {
+            trace("[wide] disabled: unexpected %s image at %05X\n", g_game->tag, addr);
+            return;
+        }
+    }
+    terrain = dispatch_lookup(load * 16 + signatures[0].offset - 6);
+    objects = dispatch_lookup(load * 16 + signatures[1].offset);
+    icons = dispatch_lookup(load * 16 + signatures[2].offset);
+    status = dispatch_lookup(load * 16 + signatures[3].offset);
+    draw_pointer = dispatch_lookup(load * 16 + signatures[4].offset);
+    if (terrain && objects && icons && status && draw_pointer) lock = SDL_CreateMutex();
+}
+
+static void start_pass(CPU *cpu, int x, int y)
+{
+    wide_dos_reset();
+    wide_xms_reset();
+    guest = *cpu;
+    memcpy(memory, cpu->mem, sizeof memory);
+    guest.mem = memory;
+    panel_hide_in_pass(&guest);
+    guest.ds = ds;
+    mem_write16(&guest, ds, camera, x);
+    mem_write16(&guest, ds, camera+2, y);
+    wide_vga_begin();
+    g_recomp_tick_budget = INT_MAX;
+}
+
+static void call_view(recomp_fn fn, int words)
+{
+    push16(&guest, guest.cs);
+    push16(&guest, 0xFFFF);
+    fn(&guest);
+    guest.sp += words * 2;
+}
+
+static int clamp(int v, int max)
+{
+    return v < 0 ? 0 : v > max ? max : v;
+}
+
+static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint8_t *pixels)
+{
+    start_pass(cpu, x, y);
+    push16(&guest, y);
+    push16(&guest, x);
+    push16(&guest, 1);
+    wide_world_terrain = native;
+    call_view(terrain, 3);
+    wide_world_terrain = 0;
+    push16(&guest, 3);
+    push16(&guest, 1);
+    push16(&guest, y);
+    push16(&guest, x);
+    wide_world_objects = native;
+    call_view(objects, 4);
+    wide_world_objects = 0;
+    wide_vga_page(page, pixels);
+}
+
+/* Copy the entire usable part of this page. In a diagonal move the
+ * vertical and horizontal strips share their corner page. */
+static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
+{
+    /* The narrower trial still calls the unmodified 320x200 surface. Crop
+     * after drawing, since the guest also uses page width for addressing. */
+    int width = narrow ? 256 : 320, height = narrow ? 144 : 200;
+    int dest_x = (narrow ? 64 : 0) + col*width;
+    int dest_y = narrow ? 36 + row*144 : row*160;
+    int wx = left + dest_x, wy = top + dest_y;
+    int x = min_x + clamp(wx-min_x, end_x-min_x-320), y = min_y + clamp(wy-min_y, end_y-min_y-200);
+    static uint8_t pixels[64000], reference[64000];
+    render_world_page(cpu, x, y, page, native_sprites, pixels);
+    if (native_sprites && getenv("DS_WIDE_CHECK_RIM")) {
+        render_world_page(cpu, x, y, page, 0, reference);
+        int different = 0;
+        for (unsigned i = 0; i < sizeof pixels; ++i) different += pixels[i] != reference[i];
+        fprintf(stderr, "[rav-rim] camera=%d,%d different=%d native_draws=%u tiles=%u\n", x, y, different, ravager_native_draws, ravager_native_tiles);
+    }
+    pages++;
+    int first = clamp(x - wx, width), end = clamp(x + 320 - wx, width);
+    if (first == end) return;
+    for (int r = clamp(y - wy, height); r < clamp(y + 200 - wy, height); r++) {
+        memcpy(map.world[dest_y+r] + dest_x+first, pixels + (wy+r-y)*320 + (wx+first-x), end-first);
+    }
+}
+
+static void draw_world(CPU *cpu, int x, int y, int region, int page)
+{
+    int pad_x = narrow ? 64 : 0, pad_y = narrow ? 36 : 0;
+    int left = min_x + clamp(x-160+pad_x-min_x, end_x-min_x-WIDE_W+2*pad_x) - pad_x;
+    int top = min_y + clamp(y-80+pad_y-min_y, end_y-min_y-WIDE_H+2*pad_y) - pad_y;
+    int dx = left-world_left, dy = top-world_top;
+    world_left = left;
+    world_top = top;
+    inset_x = x-left;
+    inset_y = y-top;
+    int full = (ravager && !rim_hz) || !map.ready || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
+    if (!full && (dx || dy)) {
+        int x0 = dx < 0 ? -dx : 0, n = WIDE_W - abs(dx);
+        int start = dy < 0 ? WIDE_H-1 : 0, step = dy < 0 ? -1 : 1;
+        for (int i = 0, r = start; i < WIDE_H; i++, r += step) {
+            if (r+dy >= 0 && r+dy < WIDE_H)
+                memmove(map.world[r]+x0, map.world[r+dy]+x0+dx, n);
+        }
+    }
+    int idle = !full && !dx && !dy;
+    unsigned next = 0;
+    if (rim_hz && !full) {
+        uint64_t now = host_us();
+        int due = now-last_rim_page >= 1000000u/(4u*rim_hz);
+        next = due ? refresh_quadrant++ % 4 : 4;
+        if (due) last_rim_page = now;
+    } else if (idle) next = refresh_quadrant++ % 4;
+    for (int row = 0; row < 2; row++) for (int col = 0; col < 2; col++) {
+        if (full || ((idle || rim_hz) && next == (unsigned)(row*2+col)) ||
+            (!rim_hz && ((dx && col == (dx > 0)) || (dy && row == (dy > 0)))))
+            draw_page(cpu, left, top, col, row, page);
+    }
+    int first = clamp(min_x-left, WIDE_W), end = clamp(end_x-left, WIDE_W);
+    memset(map.visible, 0, sizeof map.visible);
+    for (int r = clamp(min_y-top, WIDE_H); r < clamp(end_y-top, WIDE_H); r++)
+        memset(map.visible[r]+first, 1, end-first);
+}
+
+/* Keep the cache in the game's original colours. Remapping after the crop
+ * lets a new quarter-hour, room or carrier position affect every tile on
+ * the same flip. The Loader publishes these tables behind the NIGHT mark. */
+static void light_world(CPU *cpu, int left, int top)
+{
+    night = 0;
+    unsigned hdr = g_game->tsr_code;
+    if (!hdr || !(ravager ? mem_read8(cpu, ds, 0x29EA) : mem_read16(cpu, ds, 0x2F44))) return;
+    if (ravager && memcmp(cpu->mem + hdr*16u, "DSCLOGR1", 8)) return;
+    unsigned at = mem_read16(cpu, hdr, 1834)*16u + mem_read16(cpu, hdr, ravager ? 2138 : 1901);
+    if (at < 10 || at + 257 > MEM_SIZE || !cpu->mem[at] ||
+        memcmp(cpu->mem + at - 5, "NIGHT", 5)) return;
+    const uint8_t *table = cpu->mem + at + 1;
+    night = 1;
+    for (int y = 0; y < WIDE_H; y++)
+        for (int x = 0; x < WIDE_W; x++) lit[y][x] = table[map.world[y][x]];
+    if (at + 1541 > MEM_SIZE || memcmp(cpu->mem + at-10, "LIGHT", 5)) return;
+    const uint8_t *equipment = table + 1536;
+    if (!(equipment[0] | equipment[1] | equipment[2] | equipment[3])) return;
+    /* Same draw list, centre, inclusive row spans and ordering as DSCLOG's
+     * carrier_light.inc. Reapply each band to the original colour. */
+    static const int radius[3][3] = {{40,28,15},{29,19,9},{20,13,6}};
+    static const int level[3][3] = {{1,2,3},{1,2,2},{1,4,5}};
+    unsigned list = ravager ? 0x67B7 : 0x6690;
+    unsigned off = mem_read16(cpu, ds, list), seg = mem_read16(cpu, ds, list+2);
+    unsigned count = mem_read16(cpu, ds, ravager ? 0x264E : 0x1F72);
+    int cx[4], cy[4], kind[4], found = 0, seen = 0;
+    for (unsigned n = 0; n < (ravager ? 4 : count) && found < 4; n++) {
+        unsigned i = ravager ? mem_read16(cpu, ds, 0x67BC + n*0x25) : n;
+        if (i >= count) continue;
+        uint16_t record = off + i*8;
+        unsigned id = mem_read16(cpu, seg, record+6);
+        if (id >= 4 || (seen & (1<<id)) || !equipment[id] || equipment[id] > 3) continue;
+        if (ravager && id != n) continue;
+        seen |= 1<<id;
+        kind[found] = equipment[id]-1;
+        cx[found] = (int16_t)mem_read16(cpu, seg, record) - left;
+        cy[found++] = (int16_t)mem_read16(cpu, seg, record+2) - top - 8;
+    }
+    for (int b = 0; b < 3; b++) for (int i = 0; i < found; i++) {
+        int r = radius[kind[i]][b];
+        const uint8_t *band = table + 256*level[kind[i]][b];
+        for (int y = clamp(cy[i]-r+1, WIDE_H); y < clamp(cy[i]+r, WIDE_H); y++) {
+            int d = abs(y-cy[i]), w = r-d/2;
+            if (2*(r-d) < w) w = 2*(r-d);
+            for (int x = clamp(cx[i]-w, WIDE_W); x < clamp(cx[i]+w+1, WIDE_W); x++)
+                lit[y][x] = band[map.world[y][x]];
+        }
+    }
+}
+
+static void draw_ui(CPU *cpu, int x, int y, int page)
+{
+    start_pass(cpu, x, y);
+    wide_vga_mark(1);
+    push16(&guest, 1);
+    call_view(icons, 1);
+    push32(&guest, 1);
+    call_view(status, 2);
+    wide_vga_mask(page, map.ui);
+    wide_vga_page(page, map.ui_colour);
+    wide_vga_mark(2);
+    call_view(draw_pointer, 0);
+    map.pointer_x = (int16_t)mem_read16(&guest, ds, pointer_pos);
+    map.pointer_y = (int16_t)mem_read16(&guest, ds, pointer_pos+2);
+    map.hotspot_x = (int16_t)mem_read16(&guest, ds, pointer_pos-12) - map.pointer_x;
+    map.hotspot_y = (int16_t)mem_read16(&guest, ds, pointer_pos-10) - map.pointer_y;
+    /* The pointer draws on the shown page, while the UI targeted logical page one. */
+    int shown = mem_read16(&guest, gfx, 4);
+    if (shown != 0xA000 && shown != 0xA400) shown = page;
+    wide_vga_mask(shown, map.pointer);
+    wide_vga_page(shown, map.cursor);
+}
+
+static void check_composite(int source_differences, const uint32_t *native, const uint32_t *palette,
+                            const uint8_t *source, const uint8_t *pointer);
+
+void wide_flip(CPU *cpu)
+{
+    if ((!lock && !stats) || cpu->cs != gfx || wide_drawing) return;
+    int screen = mem_read16(cpu, ds, screen_offset);
+    int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
+    int region = mem_read16(cpu, ds, region_offset), page = mem_read16(cpu, gfx, 6);
+    if (stats && ravager) {
+        int in_fight = mem_read16(cpu, g_game->entry_cs+0x3C10, 0x19);
+        SDL_AtomicSet(&benchmark_fight, screen == 1 && in_fight >= 2);
+        int seq = SDL_AtomicAdd(&flip_sequence, 1) + 1;
+        uint64_t now = host_us();
+        if (screen == 1 && frame_start)
+            fprintf(stderr,"[rav-update] seq=%d kind=%u begin=%llu\n",
+                    seq,frame_kind,(unsigned long long)(frame_start > frame_end ? frame_start : frame_end));
+        if (screen == 1 && last_flip) {
+            /* The after-ambush save parks three party members outside the
+             * world. Track the first active member, which can be slot two. */
+            unsigned pos = 0x67C5;
+            for (unsigned i = 0; i < 4; i++, pos += 37) {
+                if (mem_read16(cpu,ds,pos) < mem_read16(cpu,ds,0x14DB) &&
+                    mem_read16(cpu,ds,pos+2) < mem_read16(cpu,ds,0x14DD)) break;
+                if (i == 3) { pos = 0x67C5; break; }
+            }
+            fprintf(stderr, "[rav-flip] at=%llu dt=%llu camera=%d,%d fight=%u seq=%d leader=%d,%d\n",
+                    (unsigned long long)now, (unsigned long long)(now-last_flip), x, y,
+                    in_fight, seq,
+                    (int16_t)mem_read16(cpu,ds,pos), (int16_t)mem_read16(cpu,ds,pos+2));
+        }
+    }
+    if (stats) {
+        uint64_t now = host_us();
+        if (screen == 1 && last_flip)
+            fprintf(stderr, "[wide-flip] interval_us=%llu camera=%d,%d\n",
+                    (unsigned long long)(now - last_flip), x, y);
+        last_flip = screen == 1 ? now : 0;
+    }
+    if (!lock) { if (stats && ravager) frame_end=host_us(); return; }
+    SDL_LockMutex(lock);
+    if (ravager) {
+        min_x = (int16_t)mem_read16(cpu, ds, 0x14D7);
+        min_y = (int16_t)mem_read16(cpu, ds, 0x14D9);
+        end_x = (int16_t)mem_read16(cpu, ds, 0x14DB);
+        end_y = (int16_t)mem_read16(cpu, ds, 0x14DD);
+    }
+    if (screen != 1 || x < min_x || x > end_x-320 || y < min_y || y > end_y-200 ||
+        (page != 0xA000 && page != 0xA400)) {
+        map.ready = 0;
+        SDL_UnlockMutex(lock);
+        return;
+    }
+    if (ravager && (!map.ready || map.region != region)) ravager_clear_sprites();
+    pages = 0;
+    int budget = g_recomp_tick_budget, interrupt_depth = g_in_int;
+    uint16_t enter_ip = recomp_enter_ip;
+    uint64_t start = stats ? host_us() : 0;
+    failure = NULL;
+    wide_returns_save();
+    wide_drawing = 1;
+    if (!setjmp(escape)) {
+        draw_world(cpu, x, y, region, page);
+        light_world(cpu, world_left, world_top);
+        draw_ui(cpu, x, y, page);
+    }
+    wide_vga_end();
+    wide_returns_restore();
+    wide_world_objects = wide_world_terrain = wide_drawing = 0;
+    recomp_enter_ip = enter_ip;
+    g_in_int = interrupt_depth;
+    g_recomp_tick_budget = budget;
+    map.ready = retained = !failure;
+    if (retained) wide_vga_palette(world_palette);
+    if (stats && ravager) map.sequence = SDL_AtomicGet(&flip_sequence);
+    map.camera_x = x;
+    map.camera_y = y;
+    map.region = region;
+    if (stats) fprintf(stderr, "[wide] region=%x camera=%d,%d pages=%d us=%llu %s\n",
+        region,x,y,pages,(unsigned long long)(host_us()-start),failure ? failure : "ok");
+    /* Run independently of the timed route. Compare the exact live-centre
+     * source against the stock display while the game is stopped at the flip. */
+    if (ravager && !failure && getenv("DS_WIDE_CHECK_CENTRE") && !g_game->tsr_cs) {
+        static uint32_t native[640*400], palette[256];
+        static uint8_t source[64000], mask[64000];
+        int width, height;
+        vga_render(native, &width, &height);
+        wide_vga_live(source, mask);
+        wide_vga_palette(palette);
+        int differences = 0;
+        for (int i = 0; i < 64000; i++) differences += native[i] != palette[source[i]];
+        if (width == 320 && height == 200)
+            check_composite(differences,native,palette,source,mask);
+        else
+            fprintf(stderr,"[rav-centre-error] unexpected size %dx%d\n",width,height);
+    }
+    if (stats && ravager) frame_end = host_us();
+    SDL_UnlockMutex(lock);
+}
+
+/* Window activation and guest drawing run on this thread. Publish the
+ * resolved handles before handing the game its next mouse event. */
+void wide_sample_windows(CPU *cpu)
+{
+    static int previous=-1;
+    if (!lock || wide_drawing) return;
+    int screen=mem_read16(cpu,ds,screen_offset);
+    static int probe=-1;
+    if (probe<0) probe=getenv("DS_WIDE_PROBE")!=NULL;
+    if (screen==0) {              /* the creation panel follows the sheet */
+        static uint64_t next_creation;
+        uint64_t now=host_us();
+        if (now>=next_creation) {
+            next_creation=now+50000;
+            SDL_LockMutex(lock);
+            wide_creation_read(cpu,ds,ravager,screen);
+            SDL_UnlockMutex(lock);
+        }
+    }
+    if (screen!=2 && previous==screen && !probe) return;
+    static uint64_t next_sample;
+    uint64_t now=host_us();
+    if (previous==screen && now<next_sample) return;
+    next_sample=now+4000;
+    previous=screen;
+    SDL_LockMutex(lock);
+    wide_screens_read(cpu,ds,ravager,screen);
+    SDL_UnlockMutex(lock);
+}
+
+static PanelRect shop_more_guest;
+static unsigned shop_segment,shop_object,shop_records,shop_total;
+static uint8_t preview[SHELF_PAGES][64000];
+static ShelfPage shown, shelf[SHELF_PAGES];
+static ShelfPage *drawing_page;
+static int shop_ready,have_stock_heads,refreshing_stock;
+static unsigned stock_heads[3];
+static uint64_t next_stock_check;
+static enum { SHOP_IDLE, SHOP_TURN, SHOP_WAIT, SHOP_PRESS, SHOP_RELEASE } shop_action;
+static ShelfOffer selected;
+static unsigned selected_buyer,selected_seller,target_page;
+static int select_button,turn_only;
+static uint64_t shop_deadline,shop_started;
+
+int wide_shop_ready(void) { return shop_ready; }
+int wide_shop_more(void) { return shop_total>SHELF_CAPACITY; }
+
+void wide_shop_close(void)
+{
+    shop_ready=shop_segment=have_stock_heads=0;
+    shop_action=SHOP_IDLE;
+}
+
+unsigned wide_inventory_member(CPU *cpu)
+{
+    /* The inventory opener stores its customer argument in this window state. */
+    return mem_read16(cpu,g_game->entry_cs+(ravager?0x3e71:0x3931),ravager?0xb44:0x25b);
+}
+
+static int shop_preview(CPU *cpu,unsigned page_at,unsigned page,recomp_fn prepare,recomp_fn draw,
+                        ShelfPage *target,uint8_t *pixels)
+{
+    int budget=g_recomp_tick_budget,depth=g_in_int;
+    uint16_t enter=recomp_enter_ip;
+    failure=NULL;
+    wide_returns_save();
+    wide_drawing=1;
+    volatile unsigned expected_mask=0;
+    drawing_page=target;
+    if (!setjmp(escape)) {
+        start_pass(cpu,mem_read16(cpu,ds,camera),mem_read16(cpu,ds,camera+2));
+        mem_write16(&guest,ds,page_at,target->page);
+        push16(&guest,shop_object);
+        push32(&guest,shop_records);
+        call_view(prepare,3);
+        if (mem_read16(&guest,ds,page_at)==target->page) {
+            for (int slot=0;slot<6;slot++) {
+                unsigned ref=mem_read16(&guest,ds,(ravager?0x9b7a:0x9408)+2*slot);
+                if (ref!=0xffff) expected_mask|=1u<<slot;
+                push16(&guest,slot);
+                call_view(draw,1);
+            }
+            wide_vga_page(page,pixels);
+        }
+    }
+    wide_vga_end();
+    wide_returns_restore();
+    wide_drawing=0;
+    recomp_enter_ip=enter;
+    g_in_int=depth;
+    g_recomp_tick_budget=budget;
+    drawing_page=NULL;
+    if (failure || !expected_mask) return 0;
+    for (unsigned i=0;i<6;i++)
+        if (((expected_mask>>i)&1u)!=(target->offers[i].price[0]!=0)) return 0;
+    return 1;
+}
+
+static void shop_page(CPU *cpu)
+{
+    unsigned page_at=ravager?0x2932:0x2ed0;
+    unsigned current=mem_read16(cpu,ds,page_at);
+    unsigned page=mem_read16(cpu,gfx,6);
+    recomp_fn prepare=dispatch_lookup(shop_segment*16+(ravager?0x555:0x55a));
+    recomp_fn draw=dispatch_lookup(shop_segment*16+(ravager?0x82d:0x831));
+    shown.page=current;
+    shown.seller=shop_object;
+    shown.buyer=wide_inventory_member(cpu);
+    memset(shelf,0,sizeof shelf);
+    shop_ready=0;
+    if (!shop_total || current*6>=shop_total || !prepare || !draw ||
+        (page!=0xa000 && page!=0xa400) || !conversation_art_load(ravager,g_game->tsr_cs!=0)) return;
+    PanelRect face,sell;
+    if (!inventory_shop_rects(&face,&sell,&shop_more_guest)) return;
+    for (unsigned i=0;i<6;i++) {
+        unsigned ref=mem_read16(cpu,ds,(ravager?0x9b7a:0x9408)+2*i);
+        if ((ref!=0xffff)!=(shown.offers[i].price[0]!=0)) return;
+    }
+    unsigned first=current-current%SHELF_PAGES;
+    for (unsigned p=0;p<SHELF_PAGES;p++) {
+        ShelfPage *target=&shelf[p];
+        target->page=first+p;
+        if (target->page==current) { *target=shown; continue; }
+        if (target->page*6>=shop_total) continue;
+        target->seller=shown.seller;
+        target->buyer=shown.buyer;
+        if (!shop_preview(cpu,page_at,page,prepare,draw,target,preview[p])) return;
+    }
+    shop_ready=1;
+    if (getenv("DS_WIDE_SHOP_TRACE")) {
+        fprintf(stderr,"[shop] page=%u seller=%u buyer=%u offers=%u ready=%d purse=%u\n",
+                shown.page,shown.seller,shown.buyer,shop_total,shop_ready,
+                mem_read32(cpu,g_game->entry_cs+(ravager?0x3c13:0x3781),0x357));
+        for (unsigned p=0;p<SHELF_PAGES;p++) for (unsigned i=0;i<6;i++) {
+            const ShelfOffer *f=&shelf[p].offers[i];
+            if (f->price[0]) fprintf(stderr,"[shop-offer] page=%u slot=%u record=%u item=%u quote=%s\n",
+                f->page,f->slot,f->record,f->item,f->price);
+        }
+    }
+    if (shop_action==SHOP_WAIT && (shown.page!=target_page || shown.buyer!=selected_buyer ||
+        shown.seller!=selected_seller || (!turn_only && !shelf_same_offer(&shown,&selected))))
+        shop_action=SHOP_IDLE;
+}
+
+/* Run the same prepare and paint pair used by native MORE, without changing
+ * pages or sending input. Enter only from the native idle event wait. The
+ * guest keeps its new slot/quote records so the next click sees the repaint. */
+static void refresh_buyback(CPU *cpu)
+{
+    if (refreshing_stock || !shop_segment || !have_stock_heads || cpu->ds!=ds) return;
+    uint64_t now=host_us();
+    if (now<next_stock_check) return;
+    next_stock_check=now+100000;
+    unsigned heads[3];
+    SDL_LockMutex(lock);
+    int changed=shop_action==SHOP_IDLE && wide_screen_inventory() &&
+        shop_object==mem_read16(cpu,ds,ravager?0x1a30:0x179c) &&
+        shop_records==mem_read32(cpu,ds,ravager?0x6199:0x542a) &&
+        shelf_stock_heads(cpu,ds,ravager,g_game->entry_cs,shop_object,heads) &&
+        memcmp(stock_heads,heads,sizeof heads)!=0;
+    SDL_UnlockMutex(lock);
+    if (!changed) return;
+    if (getenv("DS_WIDE_SHOP_TRACE")) fprintf(stderr,"[shop] buyback repaint\n");
+    recomp_fn prepare=dispatch_lookup(shop_segment*16+(ravager?0x555:0x55a));
+    recomp_fn paint=dispatch_lookup(shop_segment*16+(ravager?0x739:0x73d));
+    if (!prepare || !paint) return;
+    CPU saved=*cpu;
+    refreshing_stock=1;
+    push16(cpu,shop_object);
+    push32(cpu,shop_records);
+    push16(cpu,cpu->cs);
+    push16(cpu,0xffff);
+    prepare(cpu);
+    cpu->sp+=6;
+    push16(cpu,saved.cs);
+    push16(cpu,0xffff);
+    paint(cpu);
+    *cpu=saved;
+    refreshing_stock=0;
+}
+
+void wide_text_event(CPU *cpu,int kind)
+{
+    if (!lock) return;
+    if (kind==7 && drawing_page) { shelf_read_quote(cpu,ds,ravager,drawing_page); return; }
+    if (wide_drawing) return;
+    if (kind==11) { refresh_buyback(cpu); return; }
+    SDL_LockMutex(lock);
+    if (kind==5) {
+        shop_segment=cpu->cs;
+        shop_records=mem_read32(cpu,cpu->ss,cpu->sp+4);
+        shop_object=mem_read16(cpu,cpu->ss,cpu->sp+8);
+        if (shop_action==SHOP_WAIT && shop_object==selected_seller &&
+            wide_inventory_member(cpu)==selected_buyer)
+            mem_write16(cpu,ds,ravager?0x2932:0x2ed0,target_page);
+        have_stock_heads=shelf_stock_heads(cpu,ds,ravager,g_game->entry_cs,shop_object,stock_heads);
+        next_stock_check=host_us()+100000;
+        shop_ready=shop_total=0;
+        memset(&shown,0,sizeof shown);
+    } else if (kind==6 && shop_segment) shop_page(cpu);
+    else if (kind==7) shelf_read_quote(cpu,ds,ravager,&shown);
+    else if (kind==8) shop_total=mem_read16(cpu,cpu->ss,cpu->bp-2);
+    else wide_screen_text(cpu,kind);
+    SDL_UnlockMutex(lock);
+}
+
+void wide_shop_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live)
+{
+    for (unsigned p=0;p<SHELF_PAGES;p++) {
+        const ShelfPage *page=&shelf[p];
+        const uint8_t *frame=page->page==shown.page?live:preview[p];
+        for (unsigned i=0;i<6;i++) {
+            const ShelfOffer *f=&page->offers[i];
+            if (!f->price[0]) continue;
+            PanelRect r=shelf_cell(page->page,i);
+            const int zoom=4;
+            for (int y=0;y<18*zoom;y++) for (int x=0;x<20*zoom;x++)
+                dst[(r.y+y)*WIDE_OUTPUT_W+r.x+(r.w-20*zoom)/2+x]=palette[frame[(f->y-18+y/zoom)*320+f->x-10+x/zoom]];
+            int scale=3;
+            while (scale>1 && conversation_line_width(f->price,scale)>r.w-8) scale--;
+            int width=conversation_line_width(f->price,scale);
+            conversation_line(dst,r.x+(r.w-width)/2,r.y+18*zoom,f->price,scale,0xffffdf40);
+
+        }
+    }
+}
+
+int wide_shop_press(int wx,int wy,int button)
+{
+    if (!lock || (button!=1 && button!=2)) return 0;
+    SDL_LockMutex(lock);
+    int consumed=0;
+    if (wide_screen_inventory() && shop_ready) {
+        for (unsigned p=0;p<SHELF_PAGES;p++) for (unsigned i=0;i<6;i++) {
+            const ShelfPage *page=&shelf[p];
+            if (!panel_contains(shelf_cell(page->page,i),wx,wy)) continue;
+            consumed=1;
+            if (shop_action!=SHOP_IDLE || !page->offers[i].price[0]) continue;
+            selected=page->offers[i];
+            selected_buyer=shown.buyer;selected_seller=shown.seller;
+            target_page=page->page;select_button=button;turn_only=0;
+            shop_started=host_us();shop_deadline=0;
+            shop_action=page->page==shown.page?SHOP_PRESS:SHOP_TURN;
+        }
+        if (button==1 && wide_shop_more() && panel_contains(shelf_more_button(),wx,wy)) {
+            consumed=1;
+            if (shop_action==SHOP_IDLE) {
+                selected_buyer=shown.buyer;selected_seller=shown.seller;
+                unsigned next=shown.page-shown.page%SHELF_PAGES+SHELF_PAGES;
+                target_page=next*6<shop_total?next:0;
+                turn_only=1;shop_deadline=0;shop_started=host_us();shop_action=SHOP_TURN;
+            }
+        }
+    }
+    SDL_UnlockMutex(lock);
+    return consumed;
+}
+
+/* Only the guest mouse poll delivers a routed click. The initial MORE click
+ * builds the native page and recomputes its quote. A changed party member,
+ * offer, quantity or price cancels the requested transaction. */
+void wide_shop_mouse(int *x,int *y,int *b)
+{
+    if (!lock || wide_drawing) return;
+    SDL_LockMutex(lock);
+    uint64_t now=host_us();
+    if (shop_action!=SHOP_IDLE) {
+        *b=0;
+        if (now-shop_started>3000000 || !wide_screen_inventory()) shop_action=SHOP_IDLE;
+        else if (shop_action==SHOP_TURN) {
+            *x=shop_more_guest.x+shop_more_guest.w/2;*y=shop_more_guest.y+shop_more_guest.h/2;*b=1;
+            shop_action=SHOP_WAIT;
+            shop_deadline=now+120000;
+        } else if (shop_action==SHOP_WAIT) {
+            *x=shop_more_guest.x+shop_more_guest.w/2;*y=shop_more_guest.y+shop_more_guest.h/2;
+            if (now<shop_deadline) *b=1;
+            else if (shop_ready && shown.page==target_page) {
+                shop_action=turn_only?SHOP_IDLE:SHOP_PRESS;
+                shop_deadline=now+80000;
+            }
+        } else if (shop_action==SHOP_PRESS && now>=shop_deadline) {
+            if (!shop_ready || selected_seller!=shop_object || selected_buyer!=wide_inventory_member(g_cpu) ||
+                selected_seller!=shown.seller || selected_buyer!=shown.buyer ||
+                !shelf_same_offer(&shown,&selected) || !shelf_record_matches(g_cpu,ds,ravager,&selected)) {
+                shop_action=SHOP_IDLE;
+            } else {
+                if (getenv("DS_WIDE_SHOP_TRACE")) fprintf(stderr,"[shop-click] page=%u slot=%u item=%u quote=%s\n",
+                    selected.page,selected.slot,selected.item,selected.price);
+                *x=selected.x;*y=selected.y-8;*b=select_button;
+                shop_action=SHOP_RELEASE;shop_deadline=now+120000;
+            }
+        } else if (shop_action==SHOP_RELEASE) {
+            *x=selected.x;*y=selected.y-8;
+            if (now<shop_deadline) *b=select_button;
+            else shop_action=SHOP_IDLE;
+        }
+    }
+    SDL_UnlockMutex(lock);
+}
+
+int wide_enabled(void) { return lock != NULL; }
+
+int wide_active(void)
+{
+    if (!lock || !g_cpu || mem_read16(g_cpu, ds, screen_offset) != 1) return 0;
+    SDL_LockMutex(lock);
+    int ready = map.ready;
+    SDL_UnlockMutex(lock);
+    return ready;
+}
+
+/* Compose on the 1080-line reference canvas. SDL applies one final fit to the window. */
+enum { UI_LEFT = (WIDE_OUTPUT_W - 320*5)/2, UI_TOP = (WIDE_OUTPUT_H - 200*5)/2 };
+static void block(uint32_t *rgba, int x, int y, int size, uint32_t colour)
+{
+    for (int r = 0; r < size; r++)
+        for (int c = 0; c < size; c++) rgba[(y+r)*WIDE_OUTPUT_W+x+c] = colour;
+}
+
+static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t *live,const uint8_t *pointer)
+{
+    uint32_t colour = map.visible[y][x] ? pal[night ? lit[y][x] : map.world[y][x]] : 0xFF000000;
+    if (x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200) {
+        int i = (y-inset_y)*320 + x-inset_x;
+        if (!map.ui[i] && !pointer[i] && !map.pointer[i]) colour = pal[live[i]];
+    }
+    return colour;
+}
+
+/* Position of a native-centre coordinate on the display, before UI placement. */
+static int display_x(int x) { return narrow ? (15*(x+inset_x-64)+3)/4 : 3*(x+inset_x); }
+static int display_y(int y) { return narrow ? (15*(y+inset_y-36)+3)/4 : 3*(y+inset_y); }
+static int native_x(int x) { return narrow ? x*4/15+64-inset_x : x/3-inset_x; }
+static int native_y(int y) { return narrow ? y*4/15+36-inset_y : y/3-inset_y; }
+
+static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
+{
+    if (narrow) {
+        for (int y=0; y<288; y++) {
+            int first=(15*y+3)/4, end=(15*(y+1)+3)/4;
+            uint32_t *dst=rgba+first*WIDE_OUTPUT_W;
+            for (int x=0; x<512; x++) {
+                uint32_t colour=world_pixel(x+64,y+36,pal,live,pointer);
+                for (int col=(15*x+3)/4; col<(15*(x+1)+3)/4; col++) dst[col]=colour;
+            }
+            for (int row=first+1; row<end; row++) memcpy(rgba+row*WIDE_OUTPUT_W,dst,WIDE_OUTPUT_W*4);
+        }
+    } else for (int y = 0; y < WIDE_H; y++) {
+        uint32_t *dst = rgba+y*3*WIDE_OUTPUT_W;
+        for (int x = 0; x < WIDE_W; x++) {
+            uint32_t colour = world_pixel(x,y,pal,live,pointer);
+            dst[3*x] = dst[3*x+1] = dst[3*x+2] = colour;
+        }
+        memcpy(dst+WIDE_OUTPUT_W,dst,WIDE_OUTPUT_W*4);
+        memcpy(dst+WIDE_OUTPUT_W*2,dst,WIDE_OUTPUT_W*4);
+    }
+    for (int i = 0; i < 64000; i++) {
+        if (!map.ui[i]) continue;
+        unsigned colour = pointer[i] || map.pointer[i] ? map.ui_colour[i] : live[i];
+        block(rgba, UI_LEFT + (i % 320)*5, UI_TOP + (i / 320)*5, 5, pal[colour]);
+    }
+    const uint8_t *pic;
+    int px, py, pw, ph;
+    if (panel_picture(200, &pic, &px, &py, &pw, &ph)) {
+        for (int y = 0; y < ph; y++) {
+            for (int x = 0; x < pw; x++) {
+                unsigned colour = pic[y*pw + (x % 4)*(pw / 4) + x / 4];
+                block(rgba, WIDE_OUTPUT_W - 5*(pw-x), WIDE_OUTPUT_H - 5*(ph-y), 5, pal[colour]);
+            }
+        }
+    }
+    int mx = map.mouse_seen ? map.mouse_x - 5*map.hotspot_x : display_x(map.pointer_x);
+    int my = map.mouse_seen ? map.mouse_y - 5*map.hotspot_y : display_y(map.pointer_y);
+    for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
+        int sx = map.pointer_x + x, sy = map.pointer_y + y;
+        int dx = mx + 5*x, dy = my + 5*y;
+        if (sx < 0 || sx >= 320 || sy < 0 || sy >= 200 ||
+            dx < 0 || dx+5 > WIDE_OUTPUT_W || dy < 0 || dy+5 > WIDE_OUTPUT_H) continue;
+        int i = sy*320 + sx;
+        if (map.pointer[i] || pointer[i])
+            block(rgba, dx, dy, 5, pal[map.pointer[i] ? map.cursor[i] : live[i]]);
+    }
+}
+
+static void check_composite(int source_differences, const uint32_t *native, const uint32_t *palette,
+                            const uint8_t *source, const uint8_t *pointer)
+{
+    static uint32_t *output;
+    if (!output) output = malloc(WIDE_OUTPUT_W * WIDE_OUTPUT_H * sizeof *output);
+    if (!output) { fprintf(stderr,"[rav-centre-error] allocation failed\n"); return; }
+    compose(output,palette,source,pointer);
+    int px = map.mouse_seen ? map.mouse_x - 5*map.hotspot_x : display_x(map.pointer_x);
+    int py = map.mouse_seen ? map.mouse_y - 5*map.hotspot_y : display_y(map.pointer_y);
+    unsigned world = 0, ui = 0, different = 0;
+    for (int y = display_y(0); y < display_y(200); y++) for (int x = display_x(0); x < display_x(320); x++) {
+        /* The pointer has an independent size and hotspot on the wide canvas. */
+        if (x >= px && x < px+160 && y >= py && y < py+160) continue;
+        int layer = (y-UI_TOP)/5*320 + (x-UI_LEFT)/5;
+        int i = native_y(y)*320 + native_x(x);
+        if (x >= UI_LEFT && x < UI_LEFT+1600 && y >= UI_TOP && y < UI_TOP+1000 && map.ui[layer]) { i = layer; ui++; }
+        else if (map.ui[i]) continue; /* Stock has the bar over the underlying map pixel. */
+        else world++;
+        if (!pointer[i] && !map.pointer[i])
+            different += output[y*WIDE_OUTPUT_W+x] != native[i];
+    }
+    /* The timed host can exit during a flip. Publish both results together
+     * once the final pixel has been compared. */
+    fprintf(stderr,"[rav-centre] source=%d world=%u ui=%u different=%u\n",
+            source_differences,world,ui,different);
+}
+
+int wide_present(uint32_t *rgba)
+{
+    if (!lock || !g_cpu) return 0;
+    SDL_LockMutex(lock);
+    int screen = mem_read16(g_cpu, ds, screen_offset);
+    int modal = screen==2 && wide_screen_open();
+    uint32_t pal[256];
+    static uint8_t live[64000], pointer[64000];
+    wide_vga_palette(pal);
+    wide_vga_live(live, pointer);
+    fallback = !modal && (!map.ready || screen!=1);
+    if (fallback) {
+        /* Title, menus, creation and cut scenes: the stock picture at the
+         * interface's square 5x, centred on black. */
+        if (screen==0) retained=have_before=0;
+        if (screen==0 && wide_creation_draw(rgba, pal, live, pointer)) {
+            SDL_UnlockMutex(lock);
+            return 1;
+        }
+        /* Continue a plain background (the four corners agree); otherwise
+         * the border colour, index 0, as on the monitor. */
+        unsigned edge = live[0]==live[319] && live[0]==live[63680] && live[0]==live[63999] ? live[0] : 0;
+        for (int i = 0; i < WIDE_OUTPUT_W*WIDE_OUTPUT_H; i++) rgba[i] = pal[edge];
+        for (int i = 0; i < 64000; i++) block(rgba, UI_LEFT + (i % 320)*5, UI_TOP + (i / 320)*5, 5, pal[live[i]]);
+        SDL_UnlockMutex(lock);
+        return 1;
+    }
+    if (modal) {
+        int backdrop=retained && map.region==mem_read16(g_cpu,ds,region_offset);
+        for (int y=0;y<WIDE_H;y++) {
+            uint32_t *row=rgba+y*3*WIDE_OUTPUT_W;
+            for (int x=0;x<WIDE_W;x++) {
+                unsigned index=night?lit[y][x]:map.world[y][x];
+                unsigned colour=backdrop && map.visible[y][x]?world_palette[index]:0;
+                row[x*3]=row[x*3+1]=row[x*3+2]=0xff000000|((colour>>1)&0x007f7f7f);
+            }
+            memcpy(row+WIDE_OUTPUT_W,row,WIDE_OUTPUT_W*sizeof *row);
+            memcpy(row+2*WIDE_OUTPUT_W,row,WIDE_OUTPUT_W*sizeof *row);
+        }
+        wide_screen_draw(rgba,pal,live,pointer,backdrop && have_before ? before_windows : NULL);
+    } else {
+        compose(rgba,pal,live,pointer);
+        for (int i = 0; i < 64000; i++)
+            before_windows[i] = pointer[i] || map.pointer[i] ? 0xFFFF : map.ui[i] ? 0xFFFE : live[i];
+        have_before = 1;
+    }
+    if (stats && ravager) sampled_sequence = map.sequence;
+    SDL_UnlockMutex(lock);
+    return 1;
+}
+
+int wide_mouse(int wx, int wy, int *x, int *y)
+{
+    const uint8_t *pic;
+    int px, py, pw, ph;
+    SDL_LockMutex(lock);
+    int on_board;
+    if (fallback && wide_creation_mouse(wx, wy, x, y, &on_board)) {
+        SDL_UnlockMutex(lock);
+        return on_board;
+    }
+    if (fallback || wide_screen_open()) {
+        int hit=fallback ? wx>=UI_LEFT && wy>=UI_TOP && wx<UI_LEFT+1600 && wy<UI_TOP+1000
+                         : wide_screen_hit(wx,wy,x,y);
+        if (fallback && hit) { *x=(wx-UI_LEFT)/5; *y=(wy-UI_TOP)/5; }
+        SDL_UnlockMutex(lock);
+        return hit;
+    }
+    map.mouse_x = wx;
+    map.mouse_y = wy;
+    map.mouse_seen = 1;
+    SDL_UnlockMutex(lock);
+    int panel = panel_picture(200, &pic, &px, &py, &pw, &ph);
+    if (panel && wx >= WIDE_OUTPUT_W - 5*pw && wy >= WIDE_OUTPUT_H - 5*ph &&
+        wx < WIDE_OUTPUT_W && wy < WIDE_OUTPUT_H) {
+        *x = px + (wx - (WIDE_OUTPUT_W - 5*pw)) / 5;
+        *y = py + (wy - (WIDE_OUTPUT_H - 5*ph)) / 5;
+        return 1;
+    }
+    if (wx >= UI_LEFT && wy >= UI_TOP && wx < UI_LEFT + 1600 && wy < UI_TOP + 1000) {
+        int ux = (wx - UI_LEFT) / 5, uy = (wy - UI_TOP) / 5;
+        SDL_LockMutex(lock);
+        int ui = map.ui[uy*320 + ux];
+        SDL_UnlockMutex(lock);
+        if (ui) { *x = ux; *y = uy; return 1; }
+    }
+    if (wx < display_x(0) || wx >= display_x(320) || wy < display_y(0) || wy >= display_y(200)) return 0;
+    *x = native_x(wx);
+    *y = native_y(wy);
+    SDL_LockMutex(lock);
+    int covered = map.ui[*y*320 + *x];
+    SDL_UnlockMutex(lock);
+    if (panel && *x >= px && *x < px+pw && *y >= py && *y < py+ph) return 0;
+    return !covered;
+}

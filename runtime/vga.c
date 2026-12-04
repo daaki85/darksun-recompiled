@@ -8,22 +8,30 @@
  * page shown is the CRTC's start address. All of that is modelled; text modes
  * are not drawn.
  */
-#include "runtime.h"
+#include "wide.h"
 #include <stdlib.h>
 #include <string.h>
 
-static uint8_t g_plane[4][65536];
-static uint8_t g_latch[4];
-/* Which bytes of the planes the game's pointer routine drew last (panel.c keeps them over the
- * program's panel): set by a write while the routine runs (vga_tag), cleared by any other, and
- * carried by a copy through the latches (the pointer copied from one screen to the other). */
-static uint8_t g_tag[4][65536];
-static uint8_t g_latch_tag[4];
-static int g_tag_on;
-static unsigned g_row_at[240];                  /* (each row's address in the last render: vga_pointer_at) */
+/* The redraw pass can access only the sequencer and graphics banks and the aperture.
+ * Select their private copy on the game thread. The display thread keeps reading live VGA. */
+typedef struct {
+    uint8_t plane[4][65536], tag[4][65536], latch[4], latch_tag[4];
+    uint8_t seq[8], seq_i, gc[16], gc_i;
+    int tag_on;
+} Planes;
+static Planes live, work;
+static _Thread_local Planes *planes = &live;
+#define g_plane (planes->plane)
+#define g_tag (planes->tag)
+#define g_latch (planes->latch)
+#define g_latch_tag (planes->latch_tag)
+#define g_seq (planes->seq)
+#define g_seq_i (planes->seq_i)
+#define g_gc (planes->gc)
+#define g_gc_i (planes->gc_i)
+#define g_tag_on (planes->tag_on)
+static unsigned g_row_at[240];
 void vga_tag(int on) { g_tag_on = on; }
-static uint8_t g_seq[8], g_seq_i;
-static uint8_t g_gc[16], g_gc_i;
 static uint8_t g_crtc[32], g_crtc_i;
 static uint8_t g_attr[32], g_attr_i, g_attr_flip;
 static uint8_t g_dac[256][3];
@@ -78,7 +86,7 @@ static void planar_write(uint16_t a, uint8_t val)
     uint8_t mask = g_seq[2] & 0x0F;
     int wm = g_gc[5] & 3;
     if (wm == 1) {                                     /* latch copy */
-        for (int p = 0; p < 4; p++) if (mask & (1 << p)) { g_plane[p][a] = g_latch[p]; g_tag[p][a] = g_tag_on ? 1 : g_latch_tag[p]; }
+        for (int p = 0; p < 4; p++) if (mask & (1 << p)) { g_plane[p][a] = g_latch[p]; g_tag[p][a] = g_tag_on ? g_tag_on : g_latch_tag[p]; }
         return;
     }
     uint8_t bitmask = g_gc[8];
@@ -132,6 +140,16 @@ void mem_watch_init(void)
 }
 extern void dispatch_backtrace(void);
 
+/* Every ordinary RAM access goes through these two hooks too. Keep the
+ * VGA paths out of line so their register saves only run for VGA addresses. */
+static __attribute__((noinline)) int video_write(uint32_t addr, uint8_t val)
+{
+    uint16_t a = (uint16_t)(addr - 0xA0000);
+    if (chain4()) { g_plane[a & 3][a >> 2] = val; return 1; }
+    planar_write(a, val);
+    return 1;
+}
+
 int recomp_mem_write8(CPU *cpu, uint32_t addr, uint8_t val)
 {
     (void)cpu;
@@ -140,9 +158,14 @@ int recomp_mem_write8(CPU *cpu, uint32_t addr, uint8_t val)
         dispatch_backtrace();
     }
     if (addr < 0xA0000 || addr >= 0xB0000) return 0;
+    return video_write(addr, val);
+}
+
+static __attribute__((noinline)) int video_read(uint32_t addr, uint8_t *out)
+{
     uint16_t a = (uint16_t)(addr - 0xA0000);
-    if (chain4()) { g_plane[a & 3][a >> 2] = val; return 1; }
-    planar_write(a, val);
+    if (chain4()) { *out = g_plane[a & 3][a >> 2]; return 1; }
+    *out = planar_read(a);
     return 1;
 }
 
@@ -150,10 +173,7 @@ int recomp_mem_read8(CPU *cpu, uint32_t addr, uint8_t *out)
 {
     (void)cpu;
     if (addr < 0xA0000 || addr >= 0xB0000) return 0;
-    uint16_t a = (uint16_t)(addr - 0xA0000);
-    if (chain4()) { *out = g_plane[a & 3][a >> 2]; return 1; }
-    *out = planar_read(a);
-    return 1;
+    return video_read(addr, out);
 }
 
 /* ---- ports --------------------------------------------------------------------- */
@@ -247,19 +267,108 @@ static void render_text(uint32_t *rgba)
         }
 }
 
-void vga_render(uint32_t *rgba, int *w, int *h)
+void wide_vga_begin(void) { work = live; planes = &work; }
+void wide_vga_end(void) { planes = &live; }
+void wide_vga_mark(int tag) { memset(work.tag, 0, sizeof work.tag); work.tag_on = tag; }
+
+/* Copy a complete 16x16 atlas tile in VGA write mode one, four pixels per
+ * plane byte. Let the guest handle clipped tiles and other VGA modes. */
+unsigned ravager_native_tiles;
+int ravager_tile(CPU *cpu)
 {
-    int W = 320, H = 200;
-    if (vga_text_mode()) { render_text(rgba); *w = 640; *h = 400; return; }
-    unsigned start = ((unsigned)g_crtc[0x0C] << 8) | g_crtc[0x0D];
-    unsigned pitch = g_crtc[0x13] * 2u;                 /* bytes per line, byte mode */
-    unsigned vde = g_crtc[0x12] | ((g_crtc[0x07] & 0x02) << 7) | ((g_crtc[0x07] & 0x40) << 3);
-    int dbl = (g_crtc[0x09] & 0x1F) + 1 + ((g_crtc[0x09] & 0x80) ? 1 : 0);
-    if (vde) H = (int)(vde + 1) / (dbl > 0 ? dbl : 1);
-    if (H > 240 || H < 100) H = 200;
-    unsigned lc = g_crtc[0x18] | ((g_crtc[0x07] & 0x10) << 4) | ((g_crtc[0x09] & 0x40) << 3);
-    int lc_line = (int)(lc + 1) / (dbl > 0 ? dbl : 1);
-    uint32_t pal[256];
+    if (!wide_world_terrain || chain4() || (g_gc[5] & 3)) return 0;
+    uint16_t off = mem_read16(cpu,cpu->ss,cpu->sp+4);
+    uint16_t seg = mem_read16(cpu,cpu->ss,cpu->sp+6);
+    unsigned a[10];
+    for (int i=0; i<10; i++) a[i] = mem_read16(cpu,seg,off+2*i);
+    if (a[0]<0xA000 || a[0]>=0xB000 || (a[2]!=0xA000 && a[2]!=0xA400) ||
+        a[1]!=320 || a[3]!=320 || a[8]!=16 || a[9]!=16 || ((a[4]|a[6]) & 3)) return 0;
+    unsigned src=(a[0]-0xA000)*16 + a[5]*80 + a[4]/4;
+    unsigned dst=(a[2]-0xA000)*16 + a[7]*80 + a[6]/4;
+    if (src+1204>65536 || dst+1204>65536 || (src<dst+1204 && dst<src+1204)) return 0;
+    for (unsigned p=0; p<4; p++) {
+        for (unsigned r=0; r<16; r++) {
+            memcpy(g_plane[p]+dst+80*r, g_plane[p]+src+80*r, 4);
+            memcpy(g_tag[p]+dst+80*r, g_tag[p]+src+80*r, 4);
+        }
+        g_latch[p] = g_plane[p][src+1203];
+        g_latch_tag[p] = g_tag[p][src+1203];
+    }
+    g_seq_i=2; g_seq[2]=15; g_gc_i=5;
+    cpu->flags &= ~FLAG_DF;
+    ravager_native_tiles++;
+    return 1;
+}
+
+void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels)
+{
+    int left = x < 0 ? -x : 0, top = y < 0 ? -y : 0;
+    int right = x+(int)w > 320 ? 320-x : (int)w;
+    int bottom = y+(int)h > 200 ? 200-y : (int)h;
+    for (int row = top; row < bottom; row++) {
+        unsigned base = (page-0xA000)*16 + (y+row)*80;
+        for (int col = left; col < right; col++) {
+            unsigned colour = pixels[row*w+col], sx = x+col;
+            if (colour) work.plane[sx&3][base+(sx>>2)] = colour;
+        }
+    }
+}
+
+void wide_vga_page(int seg, uint8_t *pixels)
+{
+    unsigned base = (seg - 0xA000) * 16u;
+    for (int i = 0; i < 64000; i++) pixels[i] = work.plane[i & 3][base + (i >> 2)];
+}
+
+/* The portrait rail underneath a name about to wrap on the drawing page. */
+void wide_vga_portrait_rows(unsigned page,int y,uint8_t rows[7][48])
+{
+    unsigned base=(page-0xa000)*16+y*80;
+    for (int j=0;j<7;j++) for (int x=0;x<48;x++)
+        rows[j][x]=live.plane[x&3][base+j*80+(x>>2)];
+}
+
+void wide_vga_mask(int seg, uint8_t *mask)
+{
+    unsigned base = (seg - 0xA000) * 16u;
+    for (int i = 0; i < 64000; i++) mask[i] = work.tag[i & 3][base + (i >> 2)];
+}
+
+/* CRTC line compare restarts addressing at zero below the split. Both the
+ * native display and the live centre must follow the same scanlines. */
+static int scanline_height(void)
+{
+    return (g_crtc[9] & 31) + 1 + ((g_crtc[9] >> 7) & 1);
+}
+
+static int split_row(void)
+{
+    unsigned compare = g_crtc[0x18] | ((g_crtc[7] & 16) << 4) | ((g_crtc[9] & 64) << 3);
+    return (compare + 1) / scanline_height();
+}
+
+static unsigned row_address(int y, unsigned start, unsigned pitch, int split)
+{
+    return y >= split ? (unsigned)(y - split) * pitch : start + (unsigned)y * pitch;
+}
+
+void wide_vga_live(uint8_t *pixels, uint8_t *pointer)
+{
+    unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
+    unsigned pitch = g_crtc[0x13] * 2u;
+    int split = split_row();
+    for (int y = 0; y < 200; y++) {
+        unsigned row = row_address(y, start, pitch, split);
+        for (int x = 0; x < 320; x++) {
+            unsigned at = (row + (unsigned)(x >> 2)) & 65535;
+            pixels[y*320 + x] = live.plane[x & 3][at];
+            pointer[y*320 + x] = live.tag[x & 3][at];
+        }
+    }
+}
+
+void wide_vga_palette(uint32_t *pal)
+{
     for (int i = 0; i < 256; i++) {
         /* 6-bit DAC to 8 bits as DOSBox does (v << 2 | v >> 4): a rounding of v * 255 / 63 puts
            many colours one shade below DOSBox's, so pictures could not be compared exactly. */
@@ -268,8 +377,22 @@ void vga_render(uint32_t *rgba, int *w, int *h)
 #undef DAC8
         pal[i] = 0xFF000000u | (r << 16) | (g << 8) | b;
     }
+}
+
+void vga_render(uint32_t *rgba, int *w, int *h)
+{
+    int W = 320, H = 200;
+    if (vga_text_mode()) { render_text(rgba); *w = 640; *h = 400; return; }
+    unsigned start = ((unsigned)g_crtc[0x0C] << 8) | g_crtc[0x0D];
+    unsigned pitch = g_crtc[0x13] * 2u;                 /* bytes per line, byte mode */
+    unsigned vde = g_crtc[0x12] | ((g_crtc[0x07] & 0x02) << 7) | ((g_crtc[0x07] & 0x40) << 3);
+    if (vde) H = (int)(vde + 1) / scanline_height();
+    if (H > 240 || H < 100) H = 200;
+    int lc_line = split_row();
+    uint32_t pal[256];
+    wide_vga_palette(pal);
     for (int y = 0; y < H; y++) {
-        unsigned row = (y >= lc_line) ? (unsigned)(y - lc_line) * pitch : start + (unsigned)y * pitch;
+        unsigned row = row_address(y, start, pitch, lc_line);
         g_row_at[y] = row;
         for (int x = 0; x < W; x++) {
             uint8_t c;
@@ -297,9 +420,10 @@ int vga_pointer_at(int x, int y)
 
 void vga_save_bmp(const char *path)
 {
-    static uint32_t px[640 * 400];
+    static uint32_t px[WIDE_OUTPUT_W * WIDE_OUTPUT_H];
     int w, h;
-    vga_render(px, &w, &h);
+    if (wide_present(px)) { w = WIDE_OUTPUT_W; h = WIDE_OUTPUT_H; }
+    else vga_render(px, &w, &h);
     FILE *f = fopen(path, "wb");
     if (!f) return;
     uint32_t sz = 54 + (uint32_t)(w * h * 3);
