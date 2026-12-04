@@ -216,7 +216,7 @@ static void labelled_field(uint32_t *dst,const uint8_t *live,int ink,int sx,int 
 
 static void sheet_label(uint32_t *dst,int x,int y,int width,const char *text,uint32_t colour)
 {
-    conversation_text(dst,(PanelRect){x,y,width,40},text,colour);
+    inventory_text_scaled(dst,(PanelRect){x,y,width,40},text,colour,4);
 }
 
 static void character_names(uint32_t *dst,const PartyText *row)
@@ -228,8 +228,8 @@ static void character_names(uint32_t *dst,const PartyText *row)
     if (!row->kit[0]) return;
     PanelRect kit_area={x,841,width,54};
     for (scale=4;scale>=1;scale--) {
-        if (conversation_text_scaled(NULL,kit_area,row->kit,0,scale)) {
-            conversation_text_scaled(dst,kit_area,row->kit,0xffffdf40,scale);
+        if (inventory_text_scaled(NULL,kit_area,row->kit,0,scale)) {
+            inventory_text_scaled(dst,kit_area,row->kit,0xffffdf40,scale);
             break;
         }
     }

@@ -344,23 +344,33 @@ int conversation_line_width(const char *text,int scale)
     return width;
 }
 
+/* The sheet casts a one-texel shadow from the foreground of FONT 100.
+ * Use the same treatment for generated labels as for guest-printed values. */
+static void sheet_glyph(uint32_t *dst,int x,int y,unsigned ch,int scale,uint32_t ink)
+{
+    const uint8_t *g=font+glyph[ch];
+    unsigned w=u16(g);
+    for (int shadow=1;shadow>=0;shadow--)
+        for (unsigned j=0;j<height;j++) for (unsigned k=0;k<w;k++) {
+            if (g[2+j*w+k]!=254) continue;
+            int left=x+((int)k+shadow)*scale,top=y+((int)j+shadow)*scale;
+            if (left+scale>WIDE_OUTPUT_W || top+scale>WIDE_OUTPUT_H) continue;
+            for (int dy=0;dy<scale;dy++) for (int dx=0;dx<scale;dx++)
+                dst[(top+dy)*WIDE_OUTPUT_W+left+dx]=shadow?0xff262331:ink;
+        }
+}
+
 void conversation_line(uint32_t *dst,int x,int y,const char *text,int scale,uint32_t ink)
 {
     if (x<0 || y<0 || x+conversation_line_width(text,scale)>WIDE_OUTPUT_W ||
         y+(int)height*scale>WIDE_OUTPUT_H) return;
     for (const unsigned char *p=(const unsigned char *)text;*p;p++) {
-        unsigned w=u16(font+glyph[*p]);
-        for (unsigned j=0;j<height;j++) for (unsigned k=0;k<w;k++) {
-            unsigned dot=font[glyph[*p]+2+j*w+k];
-            if (dot!=254 && dot!=20) continue;
-            for (int dy=0;dy<scale;dy++) for (int dx=0;dx<scale;dx++)
-                dst[(y+j*scale+dy)*WIDE_OUTPUT_W+x+k*scale+dx]=dot==254?ink:0xff282330;
-        }
-        x+=scale*(int)w;
+        sheet_glyph(dst,x,y,*p,scale,ink);
+        x+=scale*(int)u16(font+glyph[*p]);
     }
 }
 
-int conversation_text_scaled(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,int scale)
+static int wrapped_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,int scale,int sheet)
 {
     if (r.x < 0 || r.y < 0 || r.w <= 0 || r.h <= 0 ||
         r.w > WIDE_OUTPUT_W-r.x || r.h > WIDE_OUTPUT_H-r.y) return 0;
@@ -376,7 +386,8 @@ int conversation_text_scaled(uint32_t *dst,PanelRect r,const char *text,uint32_t
         }
         if(x+(int)w*scale>r.w){x=0;y+=9*scale;}
         if(y+9*scale>r.h) return 0;
-        if(dst) for(unsigned j=0;j<height;j++) for(unsigned k=0;k<w;k++){
+        if(dst && sheet) sheet_glyph(dst,r.x+x,r.y+y,*s,scale,ink);
+        else if(dst) for(unsigned j=0;j<height;j++) for(unsigned k=0;k<w;k++){
             unsigned dot=font[glyph[*s]+2+j*w+k];
             if(dot!=254 && dot!=20)continue;
             for(int dy=0;dy<scale;dy++) for(int dx=0;dx<scale;dx++)
@@ -387,9 +398,14 @@ int conversation_text_scaled(uint32_t *dst,PanelRect r,const char *text,uint32_t
     return 1;
 }
 
+int inventory_text_scaled(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,int scale)
+{
+    return wrapped_text(dst,r,text,ink,scale,1);
+}
+
 int conversation_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink)
 {
-    return conversation_text_scaled(dst,r,text,ink,r.h<45?4:5);
+    return wrapped_text(dst,r,text,ink,r.h<45?4:5,0);
 }
 
 static unsigned caption_upper(unsigned ch)

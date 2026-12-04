@@ -17,6 +17,6 @@ void conversation_heading(uint32_t *pixels,PanelRect rect,const char *text,uint3
 void inventory_field_text(uint8_t rows[6][320],int x,const char *text);
 int conversation_line_width(const char *text,int scale);
 void conversation_line(uint32_t *dst,int x,int y,const char *text,int scale,uint32_t ink);
-int conversation_text_scaled(uint32_t *pixels,PanelRect rect,const char *text,uint32_t ink,int scale);
+int inventory_text_scaled(uint32_t *pixels,PanelRect rect,const char *text,uint32_t ink,int scale);
 int conversation_text(uint32_t *pixels, PanelRect rect,const char *text,uint32_t ink);
 #endif
