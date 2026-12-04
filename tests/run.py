@@ -13,15 +13,25 @@ log must not report misses, stack faults or unhandled calls.
     python3 tests/run.py             # every case
     python3 tests/run.py intro       # one
     python3 tests/run.py --update    # write the references from this run
+    python3 tests/run.py -j 4        # four at a time (CI), each in its own copy of the games
 
 Headless, so it runs in CI. The game's files are read from game/ds1 and the
-program is build/cmake/dsun (or $DSUN).
+program is build/cmake/dsun (or $DSUN). The cases run in real time (a case's
+`seconds` are the clock's), so the suite takes as long as its cases added
+up: with -j N (or $DS_TEST_JOBS) N run side by side, each in a copy of the
+game folders it uses (the games write their rosters and saves), the longest
+first. A case with `after = "<case>"` runs after that one in the same copy
+(save2-load loads what save1-write saved).
 """
 import argparse
+import concurrent.futures
 import glob
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
+import time
 import tomllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -80,7 +90,8 @@ def differs(a, b, tolerance):
     return n / (ia.size[0] * ia.size[1])
 
 
-def run_case(path, update):
+def run_case(path, update, root=ROOT):
+    """One case, with root the folder holding game/ (ROOT, or a copy of it: run_chain)."""
     case = tomllib.load(open(path, 'rb'))
     name = os.path.splitext(os.path.basename(path))[0]
     shots = os.path.join(ROOT, 'build', 'tests', name)
@@ -89,7 +100,7 @@ def run_case(path, update):
         os.remove(f)
     cmd = [DSUN, '--headless', '--seconds', str(case['seconds']), '--shots', shots]
     game = case.get('game', 'ds1')
-    game_dir = os.path.join(ROOT, 'game', {'ct': 'ds2', 'ds1o': 'ds1', 'ds2o': 'ds2'}.get(game, game))
+    game_dir = os.path.join(root, 'game', {'ct': 'ds2', 'ds1o': 'ds1', 'ds2o': 'ds2'}.get(game, game))
     kept = {}
     if game == 'ds2o':        # (the roster and saves as the mod's Loader leaves them: kept, widened, put back after)
         for f in mod_sheet_files(game_dir):
@@ -100,7 +111,7 @@ def run_case(path, update):
             kept[f] = open(f, 'rb').read()
     placed = []
     for dst, src in case.get('places', {}).items():
-        d = os.path.join(ROOT, dst)
+        d = os.path.join(root, dst)
         open(d, 'wb').write(open(os.path.join(ROOT, src), 'rb').read())
         placed.append(d)
     if game == 'ct':
@@ -117,7 +128,7 @@ def run_case(path, update):
     if case.get('game') in ('ds1o', 'ds2o') and 'DS_RULES' not in env:    # the mod's rule switches, as its Loader sets them (runtime/main.c)
         env['DS_RULES'] = mod_rules(case.get('game') == 'ds2o')
     env.update(case.get('env', {}))                 # a case's own variables (DS_MT32_PORT, ...)
-    log = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, timeout=case["seconds"] + 60).stderr
+    log = subprocess.run(cmd, cwd=root, env=env, capture_output=True, text=True, timeout=case["seconds"] + 60).stderr
     open(os.path.join(shots, 'log.txt'), 'w').write(log)
     problems = []
     for bad in ('no function at', '[sp]', 'unhandled', 'fatal:', 'is not code', 'Stack overflow', 'not the one this build was lifted from'):
@@ -176,21 +187,71 @@ def run_case(path, update):
     return name, problems
 
 
+GAMES_OF = {'ds1': ['ds1'], 'ds1o': ['ds1'], 'ds2': ['ds2'], 'ds2o': ['ds2'], 'ct': ['ds1', 'ds2']}
+
+
+def chains(cases):
+    """The cases as runs of one or more: a case with `after` joins the run of the case it names."""
+    meta = {c: tomllib.load(open(c, 'rb')) for c in cases}
+    by_name = {os.path.splitext(os.path.basename(c))[0]: c for c in cases}
+    runs = {c: [c] for c in cases}
+    for c in cases:
+        first = by_name.get(meta[c].get('after', ''))
+        if first:
+            while first not in runs:      # (the case it follows may follow another)
+                first = next(k for k, v in runs.items() if first in v)
+            runs[first] += runs.pop(c)
+    return [(run, sum(meta[c]['seconds'] for c in run),
+             sorted({g for c in run for g in GAMES_OF.get(meta[c].get('game', 'ds1'), ['ds1'])})) for run in runs.values()]
+
+
+def run_chain(run, games, update):
+    """A run of cases in its own copy of the game folders it uses; the rest of the repository
+    (build/, tests/) linked in, read only."""
+    root = tempfile.mkdtemp(prefix='dstest-', dir=os.path.join(ROOT, 'build'))
+    try:
+        for name in ('build', 'tests'):
+            os.symlink(os.path.join(ROOT, name), os.path.join(root, name))
+        for g in games:
+            shutil.copytree(os.path.join(ROOT, 'game', g), os.path.join(root, 'game', g), symlinks=True)
+        out = []
+        for c in run:
+            t = time.time()
+            out.append(run_case(c, update, root) + (time.time() - t,))
+        return out
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('names', nargs='*')
     ap.add_argument('--update', action='store_true')
+    ap.add_argument('-j', '--jobs', type=int, default=int(os.environ.get('DS_TEST_JOBS', '1')),
+                    help='cases side by side, each in its own copy of the games (default 1, or $DS_TEST_JOBS)')
     a = ap.parse_args()
     cases = sorted(glob.glob(os.path.join(ROOT, 'tests', 'cases', '*.toml')))
     if a.names:
         cases = [c for c in cases if os.path.splitext(os.path.basename(c))[0] in a.names]
     failed = 0
-    for c in cases:
-        name, problems = run_case(c, a.update)
-        print(f'{"FAIL" if problems else "ok  "} {name}')
+
+    def report(name, problems, took=None):
+        print(f'{"FAIL" if problems else "ok  "} {name}' + (f'  ({took:.0f} s)' if took is not None else ''), flush=True)
         for p in problems:
-            print(f'       {p}')
-        failed += bool(problems)
+            print(f'       {p}', flush=True)
+        return bool(problems)
+
+    if a.jobs <= 1:
+        for c in cases:
+            failed += report(*run_case(c, a.update))
+    else:
+        start = time.time()
+        runs = sorted(chains(cases), key=lambda r: -r[1])          # the longest first
+        with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
+            for f in concurrent.futures.as_completed([pool.submit(run_chain, run, games, a.update) for run, _, games in runs]):
+                for name, problems, took in f.result():
+                    failed += report(name, problems, took)
+        print(f'{len(cases)} cases, {a.jobs} at a time: {time.time() - start:.0f} s')
     sys.exit(1 if failed else 0)
 
 
