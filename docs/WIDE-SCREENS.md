@@ -1,0 +1,100 @@
+# Screens in the wide view
+
+With `DS_WIDE` on (the default), the 1920×1080 canvas never falls back to the stock picture
+stretched to 4:3 with dark bars. Each frame takes one of these presentations, in this order, in
+both games (`runtime/wide.c`, `wide_present`):
+
+| Presentation | When | Where |
+|---|---|---|
+| Wide map | screen word 1 (SL DS:0BC9h, Ravager DS:0DABh) and a ready wide picture | [Shattered Lands](SHATTERED-LANDS-WIDE.md), [Ravager](RAVAGER-WIDE-MAP.md) |
+| Own wide layout | screen word 2, top window a conversation (3007/3008, 12500/12501), the inventory or shop (13500) or the item box over it (15502) | `runtime/wide_screens.c` |
+| Window layer | screen word 2, any other window stack | `runtime/wide_windows.c` |
+| Creation with its information panel | screen word 0, a creation window up (SL 3011–3013, Ravager 19503–19505), and the Obsidian Loader's index | `runtime/wide_creation.c` |
+| Whole picture at 5× | anything else: title, intro, main menu, character creation in a stock game, cut scenes, a load in progress, a map flip whose wide draw was abandoned | `wide_present` |
+
+The window ids are the game's own (the `+08h` word of each record in the activation list, SL
+DS:A12Fh, Ravager DS:A105h, count two bytes below). The same ids serve both games: game menu
+10500, options 16500, questions 14000, USE and the character sheet 11500, overhead map 3004
+(Ravager 19502), learn and train 17500–17502. The census of every id is in the mod's
+`reports/2026-12-widescreen-screens.md`.
+
+## The window layer
+
+Every window above the map's own full-screen window (SL 3001, Ravager 19501) is drawn at the
+interface's 5× in its stock place: guest (x, y) at canvas (160 + 5x, 40 + 5y), the same transform
+as the HUD on the wide map, over the last wide map picture at half brightness (black when there is
+none, as after a load). One mouse transform serves the whole stack, so every click, drag and
+slider reaches the game where it did.
+
+Windows are not all rectangles: the menu's stone has spikes, the overhead map's frame has cut
+corners, the question boxes cast a drop shadow. `window_mask` starts from each window's box grown
+by 8 pixels (the shadow) and clears, from the outside in, every pixel that still shows the map as
+it was in the last wide frame. What stays is what the window drew: its stone, its shadow, and the
+game's HUD where it lies inside the box (the stock picture shows Ravager's status box over USE and
+the overhead map; the HUD's pixels are taken from the frame's interface tags). The pointer's old
+place matches anything. A pixel inside a window that happens to equal the map stays, since the
+clearing only runs inward from the outside.
+
+### The learn, train and dual-class windows
+
+CHOOSE A SPELL (17500), the psionic powers (17501) and the dual-class choice (17502) are small
+windows of small icons. When one is the only window over the map (a level-up), it is drawn larger,
+centred: as large as fits with a 40-pixel margin, at most 8× (CHOOSE A SPELL's 189×117 at 8×,
+1512×936), over the darkened map, its clicks through the same transform (`window_zoom`).
+
+## Character creation
+
+With the Obsidian Edition, character creation is the stock board widened to 16:9 with its own
+art: at 4× the 1920×1080 picture is 480×270 board texels. The game's stone behind the board (BMP
+13001, from the resource file the game draws it from: Ravager's Obsidian build reads its
+`RESOURC2.GFF`) fills them, its edges kept at the outside and its middle run on, out and back, so
+there is no seam (`creation_fold`). The live board sits at texel (5, 35), guest (x, y) at canvas
+(20 + 4x, 140 + 4y), where clicks reach it; wherever it differs from the bare stone (its parchment,
+figures, words and buttons) it is drawn over the stone, so its own edge goes and the stone simply
+continues. On the right a burned parchment (BMP 13005, its edges kept and its middle mirrored to
+144×196 texels) lines up with the board's own patches, and carries the manual's words for what was
+picked last: the race while no class is chosen (its lines, score changes, classes and notes), the
+class (or each class of a multiclass character), the kit, the priest's sphere (what it is, and what
+it may wield only for a character its sphere binds: a cleric, a cleric's kit, a Seeker, a Grove
+Warden; the Battle Dancer's own rule instead) or the psionic discipline (what it is). The class, kit and sphere come from the creation sheet; the lists' marks, which the
+game keeps outside it until DONE, from SL DS:4980h and Ravager DS:42C0h (the discipline: 80h the
+first row) and the byte two on (the sphere: 80h air, 40h earth, 20h fire, 10h water). Titles and
+labels are in the class buttons' capitals; the text is in the game font in a dark ink, at the
+board's own 4× (the manual's kit texts are kept short enough to fit whole; a race gives up its
+last notes, and a title too long for the parchment, as PSYCHOMETABOLISM, sets its letters closer).
+A class shows its line from the Player's Guide ("How it plays", its needs and hit die); a
+kit its description, who may take it (a multiclass kit's race and classes), and what it gains and
+costs, from KITS.md.
+
+STORE and RECALL sit 8 texels lower than on the stock board, clear of the scores above them:
+the game's own buttons are drawn there, the bare stone where they were, and the mouse over them
+is moved back up for the game (the pointer drawn where the mouse is).
+
+A new character's picks after DONE (its first spells, 17500; its psionic powers, 17501; a
+warrior's weapon specs, DSCLOG's 3021) are drawn as a level-up's over the map: as large as fits
+(`window_zoom`, up to 8×; the weapon window's 182 lines stay 5×), centred over the darkened
+board as it was before the window opened, its clicks through the same transform.
+
+The Loader writes the text (its `dsloader/creationinfo.py`, read from the manual itself so the
+two never differ) to its launch folder and names the file in `DS_WIDE_CREATION`: plain ASCII,
+`DSC1` then one record a subject (`class 3` or `kit RACE CLASSES N`, then `title`, `text`, `need`,
+`gives`, `costs` and `limits` lines, then `end`; `race N` with `scores`, `notes` and `classes`,
+`sphere N` with `text` and `wield`, `multi CLASSES` with `text`, `uses`, `need` and `limits` for several classes and no kit, a title too long for a line going on after a slash; `discipline N` with `text`, and `about` if the mod gives one, shown under Psionics). The panel follows the creation sheet (far pointer SL
+DS:119Ch, Ravager DS:1429h; race, classes and kit byte at +18h/+21h/+43h, Ravager +12h/+1Bh/+3Dh)
+every 50 ms. A stock game has no index, and its creation stays the whole picture at 5×.
+
+## The whole picture at 5×
+
+Screens with no map behind them show the stock 320×200 picture at a square 5× (1600×1000) in the
+middle, on the picture's own background: the colour of its four corners when they agree (the SSI
+logo's dark blue, the menu's black), else colour 0, the monitor's border. Clicks inside the
+picture reach the game; the margin takes none. The art is the original's; nothing new is drawn.
+
+## Checking
+
+`tests/wide_units.sh` builds and runs the C tests of the window mask, the hit regions and the creation panel's index (no game
+needed; CI runs it). `DS_WIDE_PROBE=1` logs every change of screen word and window stack
+(`[wide-probe] seconds screen=N n=count [id x,y wxh] ...`), the way to identify a new screen.
+`DS_WIDE_MEMDUMP=file` writes the guest's 640 KB to file.N at each change the probe logs, and once a second as well with `DS_WIDE_MEMDUMP_EVERY=1` (for finding what a screen reads). `DS_WIDE_DUMP=file` writes, at each window-layer frame, the live picture (64,000 bytes), the map
+picture it is compared with (64,000 little-endian words, FFFEh HUD, FFFFh pointer), the mask
+(64,000 bytes) and the palette (256 ARGB words).

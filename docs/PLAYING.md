@@ -264,9 +264,11 @@ and no game.gog: the CD's files are missing` when it finds neither.
 
 - **The window** can be resized. Both games show a 16:9 map with the centred interface.
   With the mod, the combat log opens at bottom right.
-  Clicks on the extra map outside the original view are ignored. Full-screen menus, inventory,
-  dialogue and the overhead map use the original 4:3 display. Set `DS_WIDE=0` to use that
-  display throughout. **F11** or **Alt+Enter** switches to full
+  Clicks on the extra map outside the original view are ignored. Inventory, shops and
+  conversations have wide layouts of their own; every other window (menus, save and load, USE,
+  the overhead map, rest, level-up) shows at the interface's size over the darkened map, and the
+  title, main menu, character creation and cut scenes at the same size on their own background.
+  Set `DS_WIDE=0` to use the original 4:3 display throughout. **F11** or **Alt+Enter** switches to full
   screen and back. Closing the window ends the game at once, without saving.
   The size and full screen are remembered for the next start in `dsun.ini`
   beside the program (`window=960x720`, `fullscreen=0`); a third line,

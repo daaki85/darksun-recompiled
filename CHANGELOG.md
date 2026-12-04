@@ -4,6 +4,23 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**No more 4:3 screens in the wide view** (4 December, both games)
+- Every window that opens over the map and has no wide layout of its own (the game menu, options,
+  save and load, the exit and other questions, USE, the overhead map, and any other window
+  without a layout of its own) now shows at the interface's size in its own place over the
+  darkened wide map, as the conversation and inventory do, instead of the whole picture at 4:3
+  with dark bars. Cut corners show the map behind them; drop shadows and the game's own status
+  box stay. Clicks go where they did.
+- The title, the main menu, character creation and the cut scenes show at the same square 5x on
+  their own background colour instead of stretched to 4:3.
+- Character creation with the Obsidian Edition: the board widened to fill the screen with the
+  game's own stone, a burned parchment beside it with the manual's words for the class or kit
+  being made (what it is, who may take it, what it gains and costs), from the text the Loader now
+  publishes (`DS_WIDE_CREATION`), the race's while no class is chosen, and a short line for the
+  sphere or psionic discipline just picked (a sphere's weapons for those it binds); STORE and
+  RECALL a little lower; each game uses its own stone and parchment. A new character's first spells, psionic powers and weapon
+  specs come up large and centred over the darkened board.
+
 **The combat log's panel drawn by the program** (1 December; widescreen phase 1, both games)
 - The mod's combat log panel is now drawn by the program on top of the picture, not copied into
   the game's video memory by the helper: no more copies of the panel left on the map when the view

@@ -320,6 +320,14 @@ void wide_vga_page(int seg, uint8_t *pixels)
     for (int i = 0; i < 64000; i++) pixels[i] = work.plane[i & 3][base + (i >> 2)];
 }
 
+/* The portrait rail underneath a name about to wrap on the drawing page. */
+void wide_vga_portrait_rows(unsigned page,int y,uint8_t rows[7][48])
+{
+    unsigned base=(page-0xa000)*16+y*80;
+    for (int j=0;j<7;j++) for (int x=0;x<48;x++)
+        rows[j][x]=live.plane[x&3][base+j*80+(x>>2)];
+}
+
 void wide_vga_mask(int seg, uint8_t *mask)
 {
     unsigned base = (seg - 0xA000) * 16u;

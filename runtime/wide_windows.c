@@ -1,0 +1,68 @@
+#include "wide_windows.h"
+#include <string.h>
+
+void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *before, uint8_t *mask)
+{
+    memset(mask, 0, 64000);
+    for (unsigned i = 0; i < stack->count && i < WINDOW_STACK; i++) {
+        PanelRect b = stack->boxes[i];
+        int x0 = b.x-WINDOW_SHADOW, y0 = b.y-WINDOW_SHADOW;
+        int x1 = b.x+b.w+WINDOW_SHADOW, y1 = b.y+b.h+WINDOW_SHADOW;
+        if (x0 < 0) x0 = 0;
+        if (y0 < 0) y0 = 0;
+        if (x1 > 320) x1 = 320;
+        if (y1 > 200) y1 = 200;
+        for (int y = y0; y < y1; y++) memset(mask+y*320+x0, 1, (size_t)(x1-x0 > 0 ? x1-x0 : 0));
+    }
+    if (!before) return;
+    static uint16_t queue[64000];
+    unsigned head = 0, tail = 0;
+#define SAME(i) (before[i] == 0xFFFF || before[i] == live[i])  /* 0xFFFE: the game's own HUD, kept */
+    for (int y = 0; y < 200; y++) for (int x = 0; x < 320; x++) {
+        int i = y*320+x;
+        if (!mask[i] || !SAME(i)) continue;
+        int edge = x == 0 || y == 0 || x == 319 || y == 199 ||
+                   !mask[i-1] || !mask[i+1] || !mask[i-320] || !mask[i+320];
+        if (edge) { mask[i] = 0; queue[tail++] = (uint16_t)i; }
+    }
+    while (head < tail) {
+        int i = queue[head++], x = i % 320;
+        int next[4] = { x > 0 ? i-1 : -1, x < 319 ? i+1 : -1, i >= 320 ? i-320 : -1, i < 63680 ? i+320 : -1 };
+        for (int k = 0; k < 4; k++) {
+            int n = next[k];
+            if (n < 0 || !mask[n] || !SAME(n)) continue;
+            mask[n] = 0;
+            queue[tail++] = (uint16_t)n;
+        }
+    }
+#undef SAME
+}
+
+void window_zoom(WindowStack *stack)
+{
+    PanelRect b = stack->boxes[0];
+    int sx = (1920-80)/b.w, sy = (1080-80)/b.h, scale = sx < sy ? sx : sy;
+    if (scale > 8) scale = 8;
+    if (scale <= WINDOW_SCALE) return;
+    stack->scale = scale;
+    stack->left = 960 - (2*b.x+b.w)*scale/2;
+    stack->top = 540 - (2*b.y+b.h)*scale/2;
+}
+
+void window_paint(uint32_t *dst, const uint32_t *palette, const uint8_t *live,
+                  const uint8_t *mask, const uint8_t *pointer, const WindowStack *stack)
+{
+    int scale = stack && stack->scale ? stack->scale : WINDOW_SCALE;
+    int left = stack && stack->scale ? stack->left : WINDOW_LEFT;
+    int top = stack && stack->scale ? stack->top : WINDOW_TOP;
+    for (int i = 0; i < 64000; i++) {
+        if (!mask[i] && !pointer[i]) continue;
+        int x0 = left + i % 320 * scale, y0 = top + i / 320 * scale;
+        uint32_t colour = palette[live[i]];
+        for (int y = y0; y < y0+scale; y++) {
+            if (y < 0 || y >= 1080) continue;
+            for (int x = x0; x < x0+scale; x++)
+                if (x >= 0 && x < 1920) dst[y*1920+x] = colour;
+        }
+    }
+}

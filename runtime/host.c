@@ -199,6 +199,9 @@ static void parse_input(const char *s)
         char what[64];
         if (sscanf(s, "%lf:%63[^ ]", &a->t, what) != 2) break;
         if (!strncmp(what, "key=", 4)) { snprintf(a->what, sizeof a->what, "%s", what + 4); a->a = -1; }
+        else if (sscanf(what, "wideclick=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@wideclick");
+        else if (sscanf(what, "widerclick=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@widerclick");
+        else if (sscanf(what, "widemove=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@widemove");
         else if (sscanf(what, "click=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@click");
         else if (sscanf(what, "rclick=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@rclick");
         else if (sscanf(what, "rdrag=%d,%d,%d,%d", &a->a, &a->b, &a->c, &a->d) == 4) strcpy(a->what, "@rdrag");
@@ -218,7 +221,16 @@ static void run_actions(double now, int realtime)
     while (g_next_act < g_nacts && g_acts[g_next_act].t <= now) {
         Act *a = &g_acts[g_next_act++];
         fprintf(stderr, "[input] %.1fs %s\n", now, a->what);
-        if (!strcmp(a->what, "@click")) {
+        if (!strcmp(a->what,"@wideclick") || !strcmp(a->what,"@widerclick")) {
+            int x,y,button=!strcmp(a->what,"@wideclick")?1:2;
+            if (!wide_enabled() || wide_shop_press(a->a,a->b,button)) continue;
+            if (wide_mouse(a->a,a->b,&x,&y)) {
+                g_mx=x;g_my=y;mouse_button(button);mouse_button(0);
+            }
+        } else if (!strcmp(a->what, "@widemove")) {  /* the pointer to a point of the wide picture */
+            int x, y;
+            if (wide_enabled() && wide_mouse(a->a, a->b, &x, &y)) { g_mx = x; g_my = y; }
+        } else if (!strcmp(a->what, "@click")) {
             g_mx = a->a; g_my = a->b; g_mb = 1;
             if (realtime) release_mouse = now + 0.120;
             else { SDL_Delay(120); g_mb = 0; }
@@ -390,6 +402,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             if (e.type == SDL_MOUSEBUTTONDOWN) {
                 int x, y;
                 if (showing_wide) {
+                    if (wide_shop_press(e.button.x,e.button.y,bit)) continue;
                     if (!wide_mouse(e.button.x, e.button.y, &x, &y)) continue;
                     g_mx = x; g_my = y;
                 }
