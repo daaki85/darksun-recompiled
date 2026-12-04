@@ -172,7 +172,7 @@ def main():
                '--input', LOAD_AMBUSH, '--seconds', '150']
         with (SHOTS / 'log.txt').open('w') as log:
             process = subprocess.Popen(cmd, cwd=game, stderr=log,
-                                       env=dict(os.environ, SDL_AUDIODRIVER='dummy', DS_CLOCK='1000000000'))
+                                       env=dict(os.environ, SDL_AUDIODRIVER='dummy', DS_WIDE='0', DS_CLOCK='1000000000'))
             try:
                 (temp / 'dsun.pid').write_text(str(process.pid))
                 time.sleep(53)
