@@ -9,7 +9,7 @@
  * the native handler again. That is how a PC does it, and it keeps chaining
  * correct without knowing what the game hooks.
  */
-#include "runtime.h"
+#include "wide.h"
 #include "xms.h"
 #include "ivt.h"
 #include <stdarg.h>
@@ -35,8 +35,28 @@ static int g_in_irq;
 
 static volatile unsigned g_irq_pending;
 void irq_poll(CPU *cpu);
+void wide_interrupt(CPU *cpu, int vec)
+{
+    if (vec == 0x21 && (cpu->ah == 0x3F || cpu->ah == 0x42)) {
+        wide_dos_read(cpu);
+        return;
+    }
+    if (vec == 0x21 && cpu->ah == 0x4A) {
+        dos_service(cpu);
+        return;
+    }
+    if (getenv("DS_WIDE_STATS"))
+        fprintf(stderr, "[wide-service] int %02x ax=%04x cs:ip=%04x:%04x\n",
+                vec, cpu->ax, cpu->cs, cpu->ip);
+    wide_abort("BIOS interrupt");
+}
+
 void run_guest_interrupt(CPU *cpu, int vec)
 {
+    if (wide_drawing && ivt_is_default(cpu, vec)) {
+        wide_interrupt(cpu, vec);
+        return;
+    }
     if (ivt_is_default(cpu, vec)) { bios_service(cpu, vec); return; }
     uint32_t v = ivt_get(cpu, vec);
     /* The frame carries CS:IP as the code keeps them: the mod's helper reads
@@ -171,6 +191,7 @@ void kbd_irq(CPU *cpu);
  * irets straight back into the game's function without coming through the INT's return here. */
 void irq_if_on(CPU *cpu)
 {
+    if (wide_drawing) return;
     if ((cpu->flags & FLAG_IF) && g_irq_pending && !g_in_irq) irq_poll(cpu);
 }
 
@@ -238,8 +259,10 @@ static void peek_tick(CPU *cpu)
 
 void recomp_tick(CPU *cpu)
 {
+    if (wide_drawing) wide_abort("runaway redraw");
     g_recomp_tick_budget = 2000;
     peek_tick(cpu);
+    wide_sample_windows(cpu);
     { static int dbg = -1; static unsigned n; static uint64_t last; if (dbg < 0) dbg = getenv("DS_TRACE_MOUSE") != NULL;
       if (dbg) { n++; if (host_us() - last > 1000000) { last = host_us(); fprintf(stderr, "[mouse] %u tick polls in the last second (cs:ip %04X:%04X in_irq %d IF %d)\n", n, cpu->cs, cpu->ip, g_in_irq, (cpu->flags & FLAG_IF) != 0); n = 0; } } }
     if (g_want_backtrace) {
@@ -279,9 +302,16 @@ int mpu_port_out(uint16_t port, uint8_t v);
 
 uint8_t port_in8(CPU *cpu, uint16_t port)
 {
+    if (port == PORT_RAVAGER_TILE) return ravager_tile(cpu) ? 0x71 : 0;
+    if (port == PORT_RAVAGER_PLNR) return ravager_blit(cpu) ? 0x71 : 0;
+    if (wide_drawing && port == PORT_HOST_PANEL) return 1;
+    if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF) {
+        if (getenv("DS_WIDE_STATS")) fprintf(stderr, "[wide-service] in %04x\n", port);
+        wide_abort("input port");
+    }
     (void)cpu;
     if (port >= 0x3B0 && port <= 0x3DF) return vga_port_in(port);
-    { uint8_t v; if (opl_port_in(port, &v)) return v; if (sb_port_in(port, &v)) return v; if (mpu_port_in(port, &v)) return v; }
+    { uint8_t v; if (panel_port_in(port, &v)) return v; if (opl_port_in(port, &v)) return v; if (sb_port_in(port, &v)) return v; if (mpu_port_in(port, &v)) return v; }
     switch (port) {
     case 0x20: return 0;
     case 0x21: return g_pic_mask;
@@ -298,8 +328,16 @@ uint8_t port_in8(CPU *cpu, uint16_t port)
 
 void port_out8(CPU *cpu, uint16_t port, uint8_t val)
 {
+    if (port == PORT_WIDE_TEXT) { wide_text_event(cpu,val); return; }
+    if (port == PORT_RAVAGER_FRAME) { wide_frame_scope(val); return; }
+    if (wide_drawing && port == PORT_POINTER_TAG) return;
+    if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF) {
+        if (getenv("DS_WIDE_STATS")) fprintf(stderr, "[wide-service] out %04x\n", port);
+        wide_abort("output port");
+    }
     (void)cpu;
     if (port >= 0x3B0 && port <= 0x3DF) { vga_port_out(port, val); return; }
+    if (panel_port_out(port, val)) return;
     if (opl_port_out(port, val)) return;
     if (sb_port_out(port, val)) return;
     if (mpu_port_out(port, val)) return;
@@ -322,6 +360,7 @@ void port_out16(CPU *cpu, uint16_t port, uint16_t val)
 {
     port_out8(cpu, port, (uint8_t)val);
     port_out8(cpu, (uint16_t)(port + 1), (uint8_t)(val >> 8));
+    if (port == 0x3D4 && (uint8_t)val == 0x0C) wide_flip(cpu);
 }
 
 /* ---- BIOS data area --------------------------------------------------------------- */
@@ -613,6 +652,7 @@ static int g_mouse_ev, g_mouse_ev_x, g_mouse_ev_y, g_mouse_ev_b;   /* events for
 static void mouse_pos(int *x, int *y, int *b)
 {
     host_mouse(x, y, b);
+    wide_shop_mouse(x,y,b);
     *x = g_mx_min + *x * (g_mx_max - g_mx_min + 1) / 320;
     *y = g_my_min + *y * (g_my_max - g_my_min + 1) / 200;
     int ev = 0;
@@ -704,14 +744,30 @@ static unsigned g_xms_used_kb;
 
 static uint8_t *xms_mem(CPU *cpu, int h) { return cpu->mem + MEM_SIZE + (size_t)g_xms[h].at * 1024u; }
 
+/* Sprite eviction in the fountain fight can write to XMS. Materialize only the
+ * 4 KiB blocks a speculative move addresses, including sources for overlapping moves. */
+static uint8_t xms_shadow[XMS_KB * 1024u], xms_copied[XMS_KB / 4];
+void wide_xms_reset(void) { memset(xms_copied, 0, sizeof xms_copied); }
+
 static uint8_t *xms_ptr(CPU *cpu, uint16_t h, uint32_t off, uint32_t len)
 {
     if (h == 0) {                                 /* conventional seg:off */
         uint32_t lin = ((off >> 16) << 4) + (off & 0xFFFF);
-        return lin + len <= MEM_SIZE ? cpu->mem + lin : NULL;
+        return lin <= MEM_SIZE && len <= MEM_SIZE - lin ? cpu->mem + lin : NULL;
     }
     if (h >= XMS_HANDLES || !g_xms[h].used) return NULL;
-    if (off + len > g_xms[h].kb * 1024u) return NULL;
+    uint32_t size = g_xms[h].kb * 1024u;
+    if (off > size || len > size - off) return NULL;
+    if (wide_drawing) {
+        size_t at = g_xms[h].at * 1024u + off;
+        for (size_t block = at / 4096; block * 4096 < at + len; block++) {
+            if (!xms_copied[block]) {
+                memcpy(xms_shadow + 4096*block, g_cpu->mem + MEM_SIZE + 4096*block, 4096);
+                xms_copied[block] = 1;
+            }
+        }
+        return xms_shadow + at;
+    }
     return xms_mem(cpu, h) + off;
 }
 

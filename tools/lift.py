@@ -233,6 +233,11 @@ def dice_return_sites(img, funcs):
     return {r for t in hooked | callers for r in sites.get(t, ())}
 
 
+# tsr.host_panel's keys in the order of runtime.h's HP_* (the GameDesc's table)
+HOST_PANEL_ORDER = ('panel_blit', 'panel_shown', 'panel_pseg', 'panel_page', 'pointer_ds', 'panel_off',
+                    'panel_seg', 'panel_top', 'panel_rows', 'panel_x0', 'panel_w', 'panel_h_most',
+                    'shown_page', 'screen_is', 'pointer_hide', 'pointer_was', 'pointer_kind', 'pointer')
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('build', nargs='?', default='build/ds1')
@@ -249,6 +254,51 @@ def main(argv=None):
     if img.layout.get('mod'):
         TAG += 'o'                    # the mod's build of the game: its own entry beside the plain one
     res_base = img.layout['load_seg'] * 16
+    panel_hooks = {}
+    # The shop has an outer event loop and a blocking wait for input.
+    shop_waits = {int(a,16): site['name'] for a,site in img.layout.get('int_sites',{}).items()
+                  if site.get('name') in ('shop_shine', 'shop_loop')}
+    shelf_draw = None
+    quote_site = None
+    sheet_sites = {}
+    if TAG in ('ds1', 'ds1o', 'ds2', 'ds2o'):
+        sequel = TAG.startswith('ds2')
+        damage = (img.layout.get('tsr') or {}).get('inventory_damage', {})
+        if damage:
+            panel_hooks[damage['wide_damage_begin']] = 3
+            panel_hooks[damage['wide_damage_emit']] = 4
+        # Ravager also services an open inventory from its outer event pump.
+        if sequel and shop_waits:
+            poll = res_base + 0x2A42F
+            if img.mem[poll:poll+6] == bytes.fromhex('55 8b ec 83 ec 02'):
+                panel_hooks[poll] = 11
+        # Both native MORE handlers call these functions through the shop
+        # overlay. Resolve them after relocation, including a matched helper.
+        prepare_file, draw_file = (0x906D5, 0x908B9) if sequel else (0x8347A, 0x8365D)
+        for module in img.layout['modules']:
+            # Both paths (enchanted and ordinary) have pushed the final name
+            # pointer here, before the native print call clips it to its window.
+            sites = ((0x7AF9E, 0x7B086, 9), (0x7ADD7, 0x7AF7B, 10)) if sequel else (
+                (0x7286F, 0x72963, 9), (0x726AC, 0x7284C, 10))
+            for function, site, event in sites:
+                if module['file'] <= function < site < module['file'] + module['size']:
+                    delta = module['seg'] * 16 - module['file']
+                    if img.mem[delta+site:delta+site+5] == bytes.fromhex('66 ff 76 06 9a'):
+                        sheet_sites[delta+function] = (site-module['file'], event)
+            if module['file'] <= prepare_file < draw_file < module['file'] + module['size']:
+                delta = module['seg'] * 16 - module['file']
+                prepare = delta + prepare_file
+                if img.mem[prepare:prepare+8] == bytes.fromhex('55 8b ec 83 ec 08 56 57'):
+                    panel_hooks[prepare] = 5
+                    shelf_draw = delta + draw_file
+                    quote_fn, quote_at = (0x90DD4, 0x90EB8) if sequel else (0x83B5B, 0x83C2F)
+                    quote_site = (delta + quote_fn, quote_at - module['file'])
+        # Resolve the dialogue overlay through the stub, including relocated mod builds.
+        dlg_stub = res_base + (0x476C0 if sequel else 0x42CA0) + 0x25
+        for module in img.layout['modules']:
+            for stub in module['stubs']:
+                if stub['stub'] == dlg_stub:
+                    panel_hooks[stub['target']] = 2
     native = {res_base + off: v for off, v in NATIVE.get(exe_size, {}).items()}
     sp_ok = {res_base + off for off in SP_OK.get(exe_size, ())}
     known = {lin: name_of(lin) for lin in funcs}
@@ -301,6 +351,14 @@ def main(argv=None):
             os.remove(os.path.join(out, f))
 
     lift16.DIV0_FN = 'recomp_div0'
+    # The combat log's panel drawn by the program (runtime/panel.c; tools/build_image.py's
+    # tsr.host_panel): the helper's copy of the picture into video memory returns at once when the
+    # program draws it, and the game's routine putting its pointer on says when it starts and ends,
+    # so what it draws is kept over the program's panel.
+    hp = (img.layout.get('tsr') or {}).get('host_panel')
+    hp_vals = [int(hp[k], 16) if isinstance(hp[k], str) else hp[k] for k in HOST_PANEL_ORDER] if hp else None
+    hp_blit = hp_vals[0] if hp_vals else None
+    hp_pointer = hp_vals[-1] if hp_vals else None
     bodies, calls, segs, failed, unhandled, overlaps = [], set(), set(), 0, 0, 0
     ranges = []                                 # [start, end) of each function's code
     real_ret = {int(x, 16) for x in img.layout.get('real_returns', [])}
@@ -377,6 +435,9 @@ def main(argv=None):
         lf.jump_tables = {int(ip): [cs * 16 + arm for arm in arms]
                           for ip, arms in f['tables'].items()}
         resumes = bool(sites_here) or cs in img.tsr_segs      # (the helper's near calls check their return too)
+        if lin in sheet_sites:
+            # The stock lift normally omits labels on straight-line instructions.
+            lf.jump_tables[-2] = [cs * 16 + sheet_sites[lin][0]]
         if resumes or lin in inside:                 # every instruction gets a label: the resume switch needs them
             lf.jump_tables[-1] = [cs * 16 + ip for ip in f['ips']]
         entry_ip = lin - cs * 16
@@ -389,6 +450,9 @@ def main(argv=None):
                     f'void {name}(CPU *cpu) {{ recomp_unlifted(cpu, 0x{lin:05X}); }}')
         unhandled += body.count('UNHANDLED') + body.count('/* FPU:')
         body = body.replace('(CPU *cpu)\n{', f'(CPU *cpu)\n{{\n    cpu->cs = 0x{cs:04X};', 1)
+        if lin == hp_blit:                          # (a near routine: its RET's way back)
+            body = body.replace(f'    cpu->cs = 0x{cs:04X};',
+                                f'    cpu->cs = 0x{cs:04X};\n    if (port_in8(cpu, PORT_HOST_PANEL)) {{ cpu->sp += 2; return; }}  /* the program draws the panel */', 1)
         if lin in inside:
             cases = ''.join(f'        case 0x{ip:04X}: recomp_enter_ip = 0; goto L_{name}_{ip:06X};\n' for ip in sorted(inside[lin]))
             k = body.rfind('\n', 0, body.index(f'L_{name}_')) + 1   # the line of the first instruction (or of the goto to a secondary entry)
@@ -431,6 +495,54 @@ def main(argv=None):
             body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__body(CPU *cpu)', 1)
             body += (f'\nvoid {name}(CPU *cpu) {{ uint16_t _s = cpu->sp, _ss = cpu->ss, _bp = cpu->bp; '
                      f'{name}__body(cpu); recomp_sp_check(0x{lin:05X}, _s, _ss, _bp, cpu); }}')
+        if lin == hp_pointer:
+            body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__pointer(CPU *cpu)', 1)
+            body += (f'\n/* the game putting its pointer on: what it draws is kept over the program\'s panel */'
+                     f'\nvoid {name}(CPU *cpu) {{ port_out8(cpu, PORT_POINTER_TAG, 1); {name}__pointer(cpu); '
+                     f'port_out8(cpu, PORT_POINTER_TAG, 0); }}')
+        if TAG in ('ds2', 'ds2o') and lin - res_base in (0x1C861, 0x23278, 0x1C141, 0x26984):
+            # Wall-clock work from party update (or standalone redraw) to the
+            # first real SDL present. Guest input waits can span many seconds.
+            kind = {0x1C861: 1, 0x23278: 2, 0x1C141: 3, 0x26984: 3}[lin - res_base]
+            body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__frame(CPU *cpu)', 1)
+            body += (f'\nvoid {name}(CPU *cpu) {{ port_out8(cpu, PORT_RAVAGER_FRAME, {kind}); '
+                     f'{name}__frame(cpu); port_out8(cpu, PORT_RAVAGER_FRAME, 0); }}')
+        if TAG in ('ds2', 'ds2o') and lin - res_base in (0x14087, 0x14F52, 0x1708A):
+            port = 'PORT_RAVAGER_TILE' if lin == res_base + 0x1708A else 'PORT_RAVAGER_PLNR'
+            # The host accepts a bounded blit only while drawing the
+            # speculative world. The original far entry handles every other call.
+            body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__guest(CPU *cpu)', 1)
+            body += (f'\nvoid {name}(CPU *cpu) {{ if (port_in8(cpu, {port}) != 0x71) '
+                     f'{{ {name}__guest(cpu); return; }} '
+                     'uint16_t ip=pop16(cpu), cs=pop16(cpu); '
+                     'if (ip != 0xFFFF && ip != 0) recomp_return(cpu,cs,ip); }')
+        if panel_hooks.get(lin) == 5:
+            count = '    flags_cmp16(cpu, mem_read16(cpu, cpu->ss, (uint16_t)(cpu->bp - 0x2)), 0x6);'
+            body = body.replace(count, '    port_out8(cpu, PORT_WIDE_TEXT, 8);\n' + count, 1)
+            enter = '    RECOMP_ENTER('
+            body = body.replace(enter, '    port_out8(cpu, PORT_WIDE_TEXT, 5);\n' + enter, 1)
+        elif lin in panel_hooks:
+            # Observe the far-call arguments before the original prologue.
+            body = body.replace(f'void {name}(CPU *cpu)\n{{',
+                                f'void {name}(CPU *cpu)\n{{\n    port_out8(cpu, PORT_WIDE_TEXT, {panel_hooks[lin]});', 1)
+        for addr, site in shop_waits.items():
+            if addr-cs*16 in f['ips']:
+                mark = f'L_{name}_{addr-cs*16:06X}:;'
+                guard = 'if (!cpu->di) ' if site == 'shop_shine' else ''
+                body = body.replace(mark, mark + '\n    ' + guard + 'port_out8(cpu, PORT_WIDE_TEXT, 11);', 1)
+        if lin in sheet_sites:
+            site, event = sheet_sites[lin]
+            mark = f'L_{name}_{site:06X}:;'
+            if mark not in body:
+                raise ValueError(f'missing inventory text draw at {mark}')
+            body = body.replace(mark, mark + f'\n    port_out8(cpu, PORT_WIDE_TEXT, {event});', 1)
+        if quote_site and lin == quote_site[0]:
+            mark = f'L_{name}_{quote_site[1]:06X}:;'
+            body = body.replace(mark, mark + '\n    port_out8(cpu, PORT_WIDE_TEXT, 7);', 1)
+        if lin == shelf_draw:
+            body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__shelf(CPU *cpu)', 1)
+            body += (f'\nvoid {name}(CPU *cpu) {{ {name}__shelf(cpu); '
+                     'port_out8(cpu, PORT_WIDE_TEXT, 6); }')
         if lin in syms:
             body = f'/* {syms[lin]["name"]} ({syms[lin]["confidence"]}, OpenDS) */\n' + body
         bodies.append(body)
@@ -494,6 +606,8 @@ def main(argv=None):
         tsr = lay.get('tsr') or dict(psp=0, cs=0, ip=0, ss=0, sp=0)
         if mod:
             title += ' (Obsidian Edition)'
+        if hp_vals:
+            fh.write(f'static const unsigned host_panel[HP_COUNT] = {{\n' + ''.join(f'  0x{v:05X},  /* {k} */\n' for k, v in zip(HOST_PANEL_ORDER, hp_vals)) + '};\n\n')
         fh.write(f'const GameDesc {TAG}_game = {{\n'
                  f'    "{TAG}", "{title}", "{lay["exe"]}", {lay.get("disk_size", exe_size)},\n'
                  f'    0x{lay["psp_seg"]:04X}, 0x{lay["entry"]["cs"]:04X}, 0x{lay["entry"]["ip"]:04X}, '
@@ -504,6 +618,7 @@ def main(argv=None):
                  f'    0x{tsr.get("code_cs", tsr["cs"]):04X}, "{tsr.get("exe", "")}", 0x{tsr.get("end", 0):05X},\n'
                  f'    ranges, {len(ranges)},\n'
                  f'    umb, {len(umb)},\n'
+                 f'    {"host_panel" if hp_vals else "NULL"},\n'
                  f'}};\n\n')
         for s in stubs:
             # A call to something no function covers: say so at run time,

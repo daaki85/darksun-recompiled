@@ -322,6 +322,31 @@ holding `DSUNLOG.EXE`):
   every user-vector interrupt, which is how a handler that leaves the stack
   off is found.
 
+### The combat log's panel, drawn by the program
+
+The mod's helpers show the Loader's combat log as a panel over the map (bottom right, 180 pixels
+wide). Under DOS the helper copies the panel's picture into video memory and keeps it there with a
+dozen hooks: the game's scroll copied the panel along with the map (stray copies until the next
+redraw), and its page flips showed the map without it for a frame or two (flicker). Here the
+program draws the panel itself, on top of each picture it shows (`runtime/panel.c`), so the panel is
+never in the game's video memory: the first step of the interface as a layer of its own, under
+which a wider map can later be drawn.
+
+- `tools/build_image.py` finds the helper's routine `panel_blit` and the variables its `panel_live`
+  reads (shown, the page it was put on, the game's DS) in nasm's map of the helper's source, and the
+  game's places the source names by `equ` (`SCREEN_IS`, `SHOWN_PAGE`, the pointer's words and its
+  routine `POINTER_SEG:POINTER_ON`): the layout's `tsr.host_panel`, the GameDesc's `host_panel`
+  (runtime.h's `HP_*`). A helper without them draws its panel itself, as before.
+- `tools/lift.py` makes `panel_blit` return at once when the program draws the panel (it asks with
+  `in PORT_HOST_PANEL`), and wraps the game's routine putting its pointer on in `out
+  PORT_POINTER_TAG` 1 and 0. The helper keeps everything else: whether the panel is on, its place
+  and height, its clicks (kept from the game), its bookkeeping of the page it was put on.
+- `vga.c` marks the bytes of the planes written while the pointer routine runs (and carries the
+  mark through latch copies, as the pointer moves between pages); `panel_overlay` draws the panel
+  where the helper's `panel_live` would say it is on screen, leaving those pixels, so the pointer
+  stays over the panel.
+- `DS_HOST_PANEL=0` leaves the panel to the helper, as under DOS.
+
 ### Wake of the Ravager with the mod (`ds2o`)
 
 The mod's port to the sequel is the same three things: the patched copy
@@ -441,6 +466,8 @@ per-function constant.)
 - `tools/lift.py --spcheck`: every function reports a stack or BP it leaves
   unbalanced.
 - `DS_WATCH=<linear>`: every write to an address, with the call chain.
+- `DS_HOST_PANEL=0`: the mod's combat log panel drawn by its helper into video memory, as
+  under DOS, not by the program over the picture (`runtime/panel.c`).
 - `DS_RULES=<hex>`: the mod's rule switches (its Loader's `game.RULE_*`,
   all 32 bits) written into the helper's header after it installs, as the
   Loader does when it attaches. Without a Loader the helper's rules are

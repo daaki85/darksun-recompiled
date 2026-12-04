@@ -262,8 +262,13 @@ and no game.gog: the CD's files are missing` when it finds neither.
 
 ## While you play
 
-- **The window** opens at three times the game's size and can be resized;
-  the picture keeps its 4:3 shape. **F11** or **Alt+Enter** switches to full
+- **The window** can be resized. Both games show a 16:9 map with the centred interface.
+  With the mod, the combat log opens at bottom right.
+  Clicks on the extra map outside the original view are ignored. Inventory, shops and
+  conversations have wide layouts of their own; every other window (menus, save and load, USE,
+  the overhead map, rest, level-up) shows at the interface's size over the darkened map, and the
+  title, main menu, character creation and cut scenes at the same size on their own background.
+  Set `DS_WIDE=0` to use the original 4:3 display throughout. **F11** or **Alt+Enter** switches to full
   screen and back. Closing the window ends the game at once, without saving.
   The size and full screen are remembered for the next start in `dsun.ini`
   beside the program (`window=960x720`, `fullscreen=0`); a third line,
@@ -515,3 +520,13 @@ sequel needs its CD image as the plain sequel does (drive F:, from GOG's
   own items, kits and weapon specs): the utility is SSI's, and knows the
   original game's items. For a mod party, use the mod Loader's **Take the
   party to Wake of the Ravager...** instead.
+
+### Walking in the wide view
+
+In either game, click the central 320×200 map area to move the party. The
+extra map around it is visible for orientation. Clicks there are ignored.
+
+Wake of the Ravager redraws the entire 640×360 map on each game flip by default
+(option A). To try a slower rim refresh, set `DS_RAV_RIM_HZ=20` or `15`.
+This can leave figures behind for a few flips. Unset the variable to use
+full-rate drawing again. The centre always follows the game.

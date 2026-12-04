@@ -77,7 +77,22 @@ typedef struct {
     unsigned tsr_end;            /* the linear end of the helper's code that stays (its segment and its tail's code and buffers) */
     const unsigned (*ranges)[2]; int nranges;           /* [start, end) of every lifted function, by start */
     const uint16_t (*umb)[2]; int numb;                 /* upper memory blocks (segment, paragraphs) for the helper */
+    const unsigned *host_panel;  /* the helper's combat log panel, drawn by the program (HP_*, panel.c); NULL: by the helper */
 } GameDesc;
+/* GameDesc.host_panel: what tools/build_image.py found in the helper's source (tsr.host_panel), in
+ * this order. Linear addresses of the helper's routine and variables, then the numbers its `equ`
+ * lines give (the game's offsets in its DS and its page routines' segment), then the linear
+ * address of the game's routine that puts its pointer on. */
+enum { HP_BLIT, HP_SHOWN, HP_PSEG, HP_PAGE, HP_POINTER_DS, HP_OFF, HP_SEG, HP_TOP, HP_ROWS,
+       HP_X0, HP_W, HP_H_MOST, HP_SHOWN_PAGE, HP_SCREEN_IS, HP_POINTER_HIDE, HP_POINTER_WAS,
+       HP_POINTER_KIND, HP_POINTER, HP_COUNT };
+/* The ports the translated code uses to ask the program (tools/lift.py's guards; panel.c) */
+#define PORT_HOST_PANEL 0x0D5A       /* in: 1 if the program draws the panel (the helper's copy skips) */
+#define PORT_WIDE_TEXT 0x0D5F       /* observe screen text on the guest thread */
+#define PORT_RAVAGER_FRAME 0x0D5E    /* benchmark scope around a native update or draw */
+#define PORT_RAVAGER_TILE 0x0D5D
+#define PORT_RAVAGER_PLNR 0x0D5C     /* in: private wide pass handled this sprite */
+#define PORT_POINTER_TAG 0x0D5B      /* out 1: the game's pointer routine entered, 0: left */
 extern const GameDesc *g_game;                /* the one running */
 typedef struct { const char *label, *note; int mod; } PickEntry;   /* a button of the start-up picker (mod: the Obsidian Edition's) */
 int picker_choose(const PickEntry *e, int n, int first);            /* picker.c: the one chosen, -1 none */
@@ -136,6 +151,12 @@ int  vga_text_mode(void);                          /* modes 0-3 and 7: text, dra
 void bios_teletype(CPU *cpu, uint8_t ch);          /* one character at the cursor (INT 10h AH=0Eh) */
 uint8_t *bios_text_mem(CPU *cpu);                  /* the text screen's cells: B800:0000, or the runtime's own under a resident helper */
 void vga_render(uint32_t *rgba, int *w, int *h);   /* the screen as shown */
+void vga_tag(int on);                         /* the game's pointer routine running: its writes marked (panel.c) */
+int vga_pointer_at(int x, int y);             /* the shown page's pixel (x, y) the pointer's (panel.c) */
+void panel_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal);   /* panel.c: the combat log's panel over the picture */
+int panel_host(void);                         /* panel.c: 1 if the program draws the panel */
+int panel_port_in(uint16_t port, uint8_t *v);  /* panel.c: PORT_HOST_PANEL */
+int panel_port_out(uint16_t port, uint8_t v);  /* panel.c: PORT_POINTER_TAG */
 void vga_save_bmp(const char *path);
 extern volatile unsigned long g_vga_frames;      /* retraces the game waited on */
 

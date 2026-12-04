@@ -197,6 +197,16 @@ def parse_mz(exe):
                 relocs=relocs)
 
 
+# The helper's (DSCLOG's, DSCLOG2's) routine and variables for the combat log's panel drawn by this
+# program (runtime/panel.c), and the game's places it names by `equ` (pointer: the game's routine
+# putting its pointer on; SCREEN_IS and the pointer's words in the game's DS; SHOWN_PAGE in the page
+# routines' segment, whose value panel_pseg holds).
+HOST_PANEL_SYMS = ('panel_blit', 'panel_shown', 'panel_pseg', 'panel_page', 'pointer_ds',
+                   'panel_off', 'panel_seg', 'panel_top', 'panel_rows')
+HOST_PANEL_EQUS = ('PANEL_X0', 'PANEL_W', 'PANEL_H_MOST', 'SHOWN_PAGE', 'SCREEN_IS', 'POINTER_SEG',
+                   'POINTER_ON', 'POINTER_HIDE', 'POINTER_WAS', 'POINTER_KIND')
+
+
 def input_stamp(data):
     """The size and CRC of the exact executable bytes used for the image."""
     return f'{len(data)} {zlib.crc32(data):08x}'
@@ -281,15 +291,16 @@ def mod_sites(mod_dir, exe, hdr, base, modules):
         here = exe[pt.offset:pt.offset + len(pt.original)]
         if here == pt.replacement and pt.replacement != pt.original:
             applied += 1
-        # SL computes the stack price before calling PRICE_LINE. Its site number sits
-        # between the INT and the short jump over sprintf, inside this compound patch.
+        # The SL shelf's stack-price patch begins with arithmetic. Its INT
+        # and inline site byte follow that prefix, just before the short jump
+        # over sprintf. Without this entry the finder decodes the site as code.
         if (not ravager and pt.name == 'stack_price_line' and here == pt.replacement
-                and here[8:10] == bytes((0xCD, gamepatch.VEC_CR_SPELLS))):
+                and here[8:10] == bytes((0xcd, gamepatch.VEC_CR_SPELLS)) and here[11:12] == b'\xeb'):
             lin = linear(pt.offset + 8)
             if lin is None:
-                raise ImageError(f'patch {pt.name} at {pt.offset:X} is outside the loaded code')
-            vectors.add(here[9])
+                raise ImageError('shop price site outside the loaded code')
             sites[f'{lin:05X}'] = dict(skip=1, vector=here[9], name=pt.name)
+            vectors.add(here[9])
         if pt.replacement[:1] != b'\xCD' or here != pt.replacement:
             continue
         vectors.add(pt.replacement[1])
@@ -613,6 +624,23 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         else:
             code_segs.append(dict(seg=tsr['cs'], size=tsr['image'][1] - tsr['image'][0], tsr=True))
         tsr['segs'] = [s['seg'] for s in code_segs if s.get('tsr')]
+        # The combat log's panel, drawn by this program over the game's picture rather than by the
+        # helper into video memory (runtime/panel.c): the lifter (tools/lift.py) has the helper's
+        # copy of the picture into video memory (panel_blit) skip when the program draws it, and
+        # marks what the game's pointer routine draws, to be kept over the panel; the helper keeps
+        # all else (when the panel is on, its clicks, its bookkeeping). Linear addresses; nothing
+        # without the symbols (an older helper: it draws the panel itself, as before).
+        damage_labels = ('wide_damage_begin', 'wide_damage_emit')
+        damage = helper_symbols.symbols(asm, tsr_path, needed=damage_labels, assembled=assembled) if assembled else None
+        if damage:
+            tsr['inventory_damage'] = {k: tsr['load'] * 16 + damage[k] for k in damage_labels}
+        hp = helper_symbols.symbols(asm, tsr_path, needed=HOST_PANEL_SYMS, assembled=assembled) if assembled else None
+        eq = helper_symbols.equs(asm, HOST_PANEL_EQUS) if hp else {}
+        if hp and all(k in eq for k in HOST_PANEL_EQUS):
+            hpd = {k: f'{tsr["load"] * 16 + v:05X}' for k, v in hp.items() if k in HOST_PANEL_SYMS}
+            hpd.update({k.lower(): eq[k] for k in HOST_PANEL_EQUS if k not in ('POINTER_SEG', 'POINTER_ON')})
+            hpd['pointer'] = f'{(load + eq["POINTER_SEG"]) * 16 + eq["POINTER_ON"]:05X}'
+            tsr['host_panel'] = hpd
     sites, mod, originals = mod_sites(mod_dir, exe, hdr, base, modules) if mod_dir else ({}, None, {})
     gpl_8bit = script_text_8bit(mem)
     font_at = font_8bit(mem)
