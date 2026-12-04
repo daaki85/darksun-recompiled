@@ -38,6 +38,8 @@ static unsigned inventory_window, damage_owner, damage_window;
 static int sequel, last_damage_y=-1, damage_count;
 static struct { int row; char small[32], large[32]; } attacks[8];
 static struct { unsigned window; char text[64]; } weapon_names[7];
+static struct { unsigned window, set; char text[64]; } natural_rows[7];
+static int kreen,zero_psp;
 static uint8_t inventory_back[320*200];
 static int have_inventory_back;
 
@@ -54,6 +56,13 @@ static void read_party_text(CPU *cpu,unsigned ds)
 {
     static uint64_t next_read;
     const char *path=SDL_getenv("DS_WIDE_SHEETS");
+    unsigned member=wide_inventory_member(cpu);
+    unsigned bytes=sequel?0x48:0x47;
+    unsigned table=mem_read32(cpu,ds,sequel?0x19c5:0x1661);
+    unsigned at=(table>>16)*16+(table&0xffff)+member*bytes;
+    if (!table || member>=4 || at+bytes>0xa0000) return;
+    kreen=cpu->mem[at+(sequel?0x12:0x18)]==8;
+    zero_psp=!cpu->mem[at+12] && !cpu->mem[at+13];
     if (!path || !*path) return;
     uint64_t now=host_us();
     if (now>=next_read) {
@@ -65,11 +74,6 @@ static void read_party_text(CPU *cpu,unsigned ds)
             memset(party_text,0,sizeof party_text);
         if (file) SDL_RWclose(file);
     }
-    unsigned member=wide_inventory_member(cpu);
-    if (member>=4) return;
-    unsigned bytes=sequel?0x48:0x47;
-    unsigned table=mem_read32(cpu,ds,sequel?0x19c5:0x1661);
-    unsigned at=(table>>16)*16+(table&0xffff)+member*bytes;
     PartyText *row=&party_text[member];
     if (table && at+bytes<=0xa0000 && row->classes[0] &&
         !row->classes[sizeof row->classes-1] && !row->kit[sizeof row->kit-1] &&
@@ -135,11 +139,13 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
 {
     top_id=layout.count=0;
     selected_text=NULL;
+    kreen=zero_psp=0;
     sequel=ravager;
     if (screen!=2) {
         wide_shop_close();
         damage_owner=damage_window=inventory_window=0;
         have_inventory_back=damage_count=0;
+        memset(natural_rows,0,sizeof natural_rows);
         memset(weapon_names,0,sizeof weapon_names);
         return;
     }
@@ -282,7 +288,7 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
         labelled_field(dst,live,ink,236,55+7*i,38,1002+(i%3)*263,206+(i/3)*38);
     labelled_field(dst,live,ink,236,115,38,1002,282);
     labelled_field(dst,live,ink,275,115,45,1158,282);
-    labelled_field(dst,live,ink,236,101,84,1378,282);
+    if (!zero_psp) labelled_field(dst,live,ink,236,101,84,1378,282);
     labelled_field(dst,live,ink,236,15,65,1002,327);
     labelled_field(dst,live,ink,275,36,45,1378,327);
     conversation_heading(dst,(PanelRect){1000,386,545,44},"Saving throws",white,1);
@@ -330,16 +336,33 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
             continue;
         }
         int start;
-        int bite_width=inventory_bite_span(live,ink,y,&start);
-        if (bite_width) {
-            sheet_label(dst,col[0],dy-8,245,"Bite",white);
-            field(dst,live,ink,start,y,bite_width,col[1],dy,white);
-            field(dst,live,ink,start,y,bite_width,col[2],dy,white);
-            sheet_label(dst,col[3],dy-8,72,"1",white);
-            if (!has_hit) {
+        int natural_width=inventory_natural_span(live,ink,y,&start);
+        if (natural_width) {
+            int row=(y-122)/7;
+            int observed=natural_rows[row].window==inventory_window;
+            const char *label="Natural";
+            if (observed && natural_rows[row].set==0) label=kreen?"Claws":"Unarmed";
+            if (observed && natural_rows[row].set==2) label="Bite";
+            sheet_label(dst,col[0],dy-8,245,label,white);
+            int rate_width=0;
+            if (observed) {
+                const char *line=natural_rows[row].text;
+                const char *mult=strpbrk(line,"*x");
+                if (*line=='<' && mult && mult>line+1 && mult-line<=5) {
+                    char rate[6]={0};
+                    memcpy(rate,line+1,(size_t)(mult-line-1));
+                    sheet_label(dst,col[3],dy-8,78,rate,white);
+                    rate_width=conversation_line_width(rate,1)+conversation_line_width("*",1);
+                }
+            }
+            if (!rate_width) sheet_label(dst,col[3],dy-8,72,"1",white);
+            field(dst,live,ink,start+rate_width,y,natural_width-rate_width,col[1],dy,white);
+            field(dst,live,ink,start+rate_width,y,natural_width-rate_width,col[2],dy,white);
+            if (has_hit) field(dst,live,ink,hit_x,y,320-hit_x,col[4],dy,white);
+            else {
                 sheet_label(dst,col[4],dy-8,120,"N/A",white);
-                conversation_line(dst,1310,670,"Bite has no separate THAC0",2,white);
-            } else field(dst,live,ink,hit_x,y,320-hit_x,col[4],dy,white);
+                conversation_line(dst,1310,670,"No separate natural attack THAC0",2,white);
+            }
             n++;
             continue;
         }
@@ -448,7 +471,7 @@ static void copy_line(char *dest,size_t cap,const char *src,size_t len)
 
 void wide_screen_text(CPU *c,int kind)
 {
-    if (kind==9) {
+    if (kind==9 || kind==10) {
         unsigned window=mem_read32(c,c->ss,c->bp+6), next;
         Window w;
         if (!get_window(c,window,&w,&next) || w.id!=INVENTORY_WINDOW) return;
@@ -457,6 +480,14 @@ void wide_screen_text(CPU *c,int kind)
         int row=(y-122)/7;
         size_t len;
         const char *name=guest_string(c,mem_read32(c,c->ss,c->sp),&len);
+        if (kind==10) {
+            natural_rows[row].window=window;
+            natural_rows[row].set=c->si;
+            natural_rows[row].text[0]=0;
+            if (name && len<sizeof natural_rows[row].text)
+                copy_line(natural_rows[row].text,sizeof natural_rows[row].text,name,len);
+            return;
+        }
         weapon_names[row].window=window;
         weapon_names[row].text[0]=0;
         if (name && len<sizeof weapon_names[row].text)

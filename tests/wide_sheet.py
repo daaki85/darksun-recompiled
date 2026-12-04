@@ -3,7 +3,7 @@ import argparse
 from PIL import Image
 
 
-def compare(native, wide, languages=False):
+def compare(native, wide, languages=False, zero_psp=False):
     if native.size != (320, 200) or wide.size != (1920, 1080):
         raise ValueError("Expected 320x200 native and 1920x1080 wide inventory captures")
     source_ink = native.getpixel((236, 15))  # first stroke in THAC0
@@ -24,6 +24,10 @@ def compare(native, wide, languages=False):
                 assert wide.getpixel((1610+4*x,327+4*y)) == ((255,223,64) if x<26 else (248,244,221))
     for i in range(6):
         field(275, 55+7*i, 45, 1590, 446+(32 if languages else 36)*i)  # includes empty skill rows
+
+    if zero_psp:
+        assert all(rgb not in inks for rgb in wide.crop((1378,282,1698,311)).getdata())
+        field(236,115,38,1002,282)
 
     caption = wide.crop((60, 244, 205, 294))
     caption_colours = dict((rgb, n) for n, rgb in caption.getcolors(10000))
@@ -50,24 +54,31 @@ def compare(native, wide, languages=False):
     check_shadow((1288, 754, 1890, 897), [4])  # damage, APR and THAC0
     # Every guest T-number belongs to the corresponding displayed weapon.
     rows = [y for y in range(122, 165, 7) if native.getpixel((298, y)) == source_ink]
-    if not rows:
-        raise AssertionError("No weapon THAC0 published in the native capture")
-    # A terminal <damage> line is the separate bite. Its roll applies to
-    # both sizes. The prefix is the native six-pixel FONT 100 "<" glyph.
+    # Each bracketed natural attack applies to both target sizes.
     def mask(x, y):
         return sum(1 << j for j in range(6) if native.getpixel((x, y+j)) == source_ink)
 
-    bites = [y for y in range(122, 165, 7)
+    star_mask = [10, 4, 10, 0]
+    natural = [y for y in range(122, 165, 7)
              if [mask(x, y) for x in range(236, 242)] == [0, 4, 10, 17, 0, 0]]
-    spacing = 34 if len(rows) + len(bites) > 3 else 42
+    assert rows or natural, "No attacks on the native page"
+    spacing = 34 if len(rows) + len(natural) > 3 else 42
     for i, y in enumerate(rows):
         field(304, y, 16, 1764, 758+i*spacing)
-    for y in bites:
+    for i, y in enumerate(natural):
         close = next(x for x in range(243, 298)
                      if [mask(x+i, y) for i in range(6)] == [0, 17, 10, 4, 0, 0])
-        dy = 758 + len(rows)*spacing
+        dy = 758 + (len(rows)+i)*spacing
+        start = 242
+        # Native natural attacks may prefix the dice with an APR multiplier.
+        # The wide board prints that prefix in the APR column.
+        star = next((x for x in range(start, close-len(star_mask)+1)
+                     if [mask(x+j, y) for j in range(len(star_mask))] == star_mask), None)
+        if star is not None:
+            field(start, y, star-start, 1680, dy)
+            start = star+len(star_mask)
         for dx in (1290, 1484):
-            field(242, y, close-242, dx, dy)
+            field(start, y, close-start, dx, dy)
 
 
 if __name__ == "__main__":
@@ -75,6 +86,7 @@ if __name__ == "__main__":
     parser.add_argument("native")
     parser.add_argument("wide")
     parser.add_argument("--languages", action="store_true", help="expect a seventh skill row")
+    parser.add_argument("--zero-psp", action="store_true")
     args = parser.parse_args()
     with Image.open(args.native) as native, Image.open(args.wide) as wide:
-        compare(native.convert("RGB"), wide.convert("RGB"), args.languages)
+        compare(native.convert("RGB"), wide.convert("RGB"), args.languages, args.zero_psp)

@@ -257,7 +257,7 @@ def main(argv=None):
     panel_hooks = {}
     shelf_draw = None
     quote_site = None
-    weapon_name_site = None
+    sheet_sites = {}
     if TAG in ('ds1', 'ds1o', 'ds2', 'ds2o'):
         sequel = TAG.startswith('ds2')
         damage = (img.layout.get('tsr') or {}).get('inventory_damage', {})
@@ -270,11 +270,13 @@ def main(argv=None):
         for module in img.layout['modules']:
             # Both paths (enchanted and ordinary) have pushed the final name
             # pointer here, before the native print call clips it to its window.
-            weapon_fn, name_at = (0x7AF9E, 0x7B086) if sequel else (0x7286F, 0x72963)
-            if module['file'] <= weapon_fn < name_at < module['file'] + module['size']:
-                delta = module['seg'] * 16 - module['file']
-                if img.mem[delta+name_at:delta+name_at+5] == bytes.fromhex('66 ff 76 06 9a'):
-                    weapon_name_site = (delta + weapon_fn, name_at - module['file'])
+            sites = ((0x7AF9E, 0x7B086, 9), (0x7ADD7, 0x7AF7B, 10)) if sequel else (
+                (0x7286F, 0x72963, 9), (0x726AC, 0x7284C, 10))
+            for function, site, event in sites:
+                if module['file'] <= function < site < module['file'] + module['size']:
+                    delta = module['seg'] * 16 - module['file']
+                    if img.mem[delta+site:delta+site+5] == bytes.fromhex('66 ff 76 06 9a'):
+                        sheet_sites[delta+function] = (site-module['file'], event)
             if module['file'] <= prepare_file < draw_file < module['file'] + module['size']:
                 delta = module['seg'] * 16 - module['file']
                 prepare = delta + prepare_file
@@ -512,11 +514,12 @@ def main(argv=None):
             # Observe the far-call arguments before the original prologue.
             body = body.replace(f'void {name}(CPU *cpu)\n{{',
                                 f'void {name}(CPU *cpu)\n{{\n    port_out8(cpu, PORT_WIDE_TEXT, {panel_hooks[lin]});', 1)
-        if weapon_name_site and lin == weapon_name_site[0]:
-            mark = f'L_{name}_{weapon_name_site[1]:06X}:;'
+        if lin in sheet_sites:
+            site, event = sheet_sites[lin]
+            mark = f'L_{name}_{site:06X}:;'
             if mark not in body:
-                raise ValueError(f'missing weapon name draw at {mark}')
-            body = body.replace(mark, mark + '\n    port_out8(cpu, PORT_WIDE_TEXT, 9);', 1)
+                raise ValueError(f'missing inventory text draw at {mark}')
+            body = body.replace(mark, mark + f'\n    port_out8(cpu, PORT_WIDE_TEXT, {event});', 1)
         if quote_site and lin == quote_site[0]:
             mark = f'L_{name}_{quote_site[1]:06X}:;'
             body = body.replace(mark, mark + '\n    port_out8(cpu, PORT_WIDE_TEXT, 7);', 1)
