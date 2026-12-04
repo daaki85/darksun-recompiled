@@ -1,0 +1,70 @@
+/* The window layer's mask: the map shows through a window's cut corners,
+ * its drop shadow stays, the game's HUD is kept and the pointer never
+ * decides anything. cc -I runtime tests/wide_windows.c runtime/wide_windows.c */
+#include "../runtime/wide_windows.h"
+#include <assert.h>
+#include <string.h>
+
+static uint8_t live[64000], mask[64000];
+static uint16_t before[64000];
+static uint32_t canvas[1920*1080];
+
+int main(void)
+{
+    /* A map of stripes, and a 100x60 window at (100,70) whose top-left
+     * 6x6 corner is cut (still map), with a 4-pixel shadow right and below. */
+    for (int i = 0; i < 64000; i++) live[i] = (uint8_t)(i % 320 / 4 % 7 + 1), before[i] = live[i];
+    for (int y = 70; y < 130; y++) for (int x = 100; x < 200; x++)
+        if (x >= 106 || y >= 76) live[y*320+x] = 200;
+    for (int y = 74; y < 134; y++) for (int x = 200; x < 204; x++) live[y*320+x] = 0;
+    for (int y = 130; y < 134; y++) for (int x = 104; x < 204; x++) live[y*320+x] = 0;
+    /* A stripe inside the window that happens to match the map, enclosed. */
+    for (int y = 90; y < 100; y++) live[y*320+150] = before[y*320+150];
+    WindowStack stack = {.boxes = {{100,70,100,60}}, .count = 1};
+
+    window_mask(&stack, live, before, mask);
+    assert(mask[80*320+150] && mask[95*320+150]);          /* inside, even the matching stripe */
+    assert(!mask[71*320+101] && !mask[75*320+105]);       /* the cut corner shows the map */
+    assert(mask[132*320+150] && mask[100*320+202]);       /* the shadow */
+    assert(!mask[66*320+150] && !mask[100*320+96]);       /* outside the window */
+    for (int y = 0; y < 200; y++) for (int x = 0; x < 320; x++)
+        if (x < 92 || x >= 208 || y < 62 || y >= 138) assert(!mask[y*320+x]);
+
+    /* The HUD (0xFFFE) inside the box stays; the pointer (0xFFFF) clears with the map. */
+    before[71*320+101] = 0xFFFE;
+    before[72*320+102] = 0xFFFF;
+    window_mask(&stack, live, before, mask);
+    assert(mask[71*320+101] && !mask[72*320+102]);
+
+    /* Without a map picture every box is drawn whole, its shadow margin with it. */
+    window_mask(&stack, live, NULL, mask);
+    assert(mask[71*320+101] && mask[62*320+92] && !mask[61*320+92]);
+
+    /* 5x in place: guest (100,80) lands at (160+500, 40+400). */
+    memset(canvas, 0, sizeof canvas);
+    uint32_t palette[256];
+    for (int i = 0; i < 256; i++) palette[i] = 0xff000000u | (uint32_t)i;
+    static uint8_t pointer[64000];
+    window_mask(&stack, live, before, mask);
+    window_paint(canvas, palette, live, mask, pointer, NULL);
+    assert(canvas[(40+400)*1920+160+500] == (0xff000000u | 200));
+    assert(canvas[(40+404)*1920+160+504] == (0xff000000u | 200));
+    assert(canvas[(40+5*66)*1920+160+5*150] == 0);
+    pointer[10*320+10] = 1;
+    window_paint(canvas, palette, live, mask, pointer, NULL);
+    assert(canvas[(40+50)*1920+160+50] == palette[live[10*320+10]]);
+
+    /* The learn window (65,41 189x117) zoomed: 8x at most, centred on the canvas. */
+    WindowStack learn = {.boxes = {{65,41,189,117}}, .count = 1};
+    window_zoom(&learn);
+    assert(learn.scale == 8 && learn.left == 960 - (2*65+189)*8/2 && learn.top == 540 - (2*41+117)*8/2);
+    memset(canvas, 0, sizeof canvas);
+    pointer[10*320+10] = 0;
+    window_paint(canvas, palette, live, mask, pointer, &learn);
+    assert(canvas[(learn.top+80*8+3)*1920+learn.left+100*8+3] == (0xff000000u | 200));
+    /* A window as big as the screen keeps the interface's 5x. */
+    WindowStack big = {.boxes = {{0,9,320,189}}, .count = 1};
+    window_zoom(&big);
+    assert(big.scale == 0);
+    return 0;
+}

@@ -47,6 +47,8 @@ jobs:
         run: |
           [ -f game/ds1/DSUN.EXE ] || exit 0
           sh tools/build_all.sh "$PWD/mod/obsidian-edition"
+      - name: Wide view unit tests (window mask, hit regions)
+        run: sh tests/wide_units.sh
       - name: Check Ravager sprite bounds, draw signatures and rim clicks
         run: |
           if [ -f build/ds2/image.bin ]; then

@@ -447,25 +447,27 @@ static int wrapped_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,
     if (r.x < 0 || r.y < 0 || r.w <= 0 || r.h <= 0 ||
         r.w > WIDE_OUTPUT_W-r.x || r.h > WIDE_OUTPUT_H-r.y) return 0;
     const unsigned char *s=(const unsigned char *)text;
-    int x=0,y=0;
+    int x=0,y=0,wrapped=0,pitch=(sheet<0?8:9)*scale;   /* (ink alone: no shadow row) */
     for(;*s;s++){
         unsigned w=u16(font+glyph[*s]);
-        if(*s=='\r' || *s=='\n'){if(*s=='\r' && s[1]=='\n')s++;x=0;y+=9*scale;continue;}
+        if(*s=='\r' || *s=='\n'){if(*s=='\r' && s[1]=='\n')s++;x=0;y+=pitch;wrapped=0;continue;}
+        if(*s==' ' && wrapped && !x) continue;   /* (no space to begin a wrapped line) */
         if(*s!=' ' && x && s[-1]==' '){
             int width=0;
             for(const unsigned char *t=s;*t>32;t++) width+=scale*u16(font+glyph[*t]);
-            if(x+width>r.w){x=0;y+=9*scale;}
+            if(x+width>r.w){x=0;y+=pitch;wrapped=1;}
         }
-        if(x+(int)w*scale>r.w){x=0;y+=9*scale;}
-        if(y+9*scale>r.h) return 0;
-        if(dst && sheet) sheet_glyph(dst,r.x+x,r.y+y,*s,scale,ink);
+        if(x+(int)w*scale>r.w){x=0;y+=pitch;wrapped=1;if(*s==' ')continue;}
+        if(y+pitch>r.h) return 0;
+        if(dst && sheet>0) sheet_glyph(dst,r.x+x,r.y+y,*s,scale,ink);
         else if(dst) for(unsigned j=0;j<height;j++) for(unsigned k=0;k<w;k++){
             unsigned dot=font[glyph[*s]+2+j*w+k];
-            if(dot!=254 && dot!=20)continue;
+            if(dot!=254 && (dot!=20 || sheet<0))continue;   /* (sheet -1: ink alone) */
             for(int dy=0;dy<scale;dy++) for(int dx=0;dx<scale;dx++)
                 dst[(r.y+y+j*scale+dy)*WIDE_OUTPUT_W+r.x+x+k*scale+dx]=dot==254?ink:0xff282330;
         }
         x+=scale*w;
+        if(x)wrapped=0;
     }
     return 1;
 }
@@ -475,14 +477,72 @@ int inventory_text_scaled(uint32_t *dst,PanelRect r,const char *text,uint32_t in
     return wrapped_text(dst,r,text,ink,scale,1);
 }
 
-int conversation_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink)
-{
-    return wrapped_text(dst,r,text,ink,r.h<45?4:5,0);
-}
-
 static unsigned caption_upper(unsigned ch)
 {
     return ch>='a' && ch<='z' ? ch-'a'+'A' : ch;
+}
+
+int parchment_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,int scale)
+{
+    return wrapped_text(dst,r,text,ink,scale,-1);
+}
+
+/* The class-button capitals in one ink, as the creation board prints its
+ * labels on parchment, GAP pixels apart (SCALE as the board has them); other
+ * letters in the game font. Returns the width. */
+int parchment_capitals(uint32_t *dst,int x,int y,const char *text,int scale,int gap,uint32_t ink)
+{
+    int start=x;
+    for(const unsigned char *p=(const unsigned char *)text;*p;p++){
+        unsigned ch=caption_upper(*p);
+        CaptionGlyph g=capitals[ch<128?ch:0];
+        if(ch==' '){x+=4*scale;continue;}
+        if(!g.width){
+            unsigned w=u16(font+glyph[ch]);
+            if(dst) for(unsigned j=0;j+2<height && j<7;j++) for(unsigned k=0;k<w;k++)
+                if(font[glyph[ch]+2+(j+2)*w+k]==254)
+                    for(int dy=0;dy<scale;dy++) for(int dx=0;dx<scale;dx++)
+                        dst[(y+(int)j*scale+dy)*WIDE_OUTPUT_W+x+(int)k*scale+dx]=ink;
+            x+=scale*(int)w;
+            continue;
+        }
+        if(dst) for(unsigned j=0;j<7;j++) for(unsigned k=0;k<g.width;k++)
+            if(g.rows[j]&(1u<<k))
+                for(int dy=0;dy<scale;dy++) for(int dx=0;dx<scale;dx++)
+                    dst[(y+(int)j*scale+dy)*WIDE_OUTPUT_W+x+(int)k*scale+dx]=ink;
+        x+=scale*(int)g.width+gap;
+    }
+    return x-start;
+}
+
+/* The creation board's own art from the resources the game draws it from
+ * (Ravager's Obsidian build: its RESOURC2.GFF): the stone (BMP 13001, the
+ * board behind the parchment) and a blank burned parchment (BMP 13005). */
+int creation_art_load(int sequel,int mod,uint8_t stone[320*200],uint8_t patch[90*125])
+{
+    static int loaded;
+    static uint8_t s[320*200],c[90*125];
+    if (!loaded) {
+        const char *names[]={sequel&&mod?"D:RESOURC2.GFF":"D:RESOURCE.GFF","C:RESOURCE.GFF"};
+        loaded=-1;
+        for (unsigned i=0;i<2 && loaded<0;i++) {
+            char path[1200];
+            size_t n;
+            if (!dos_host_path(names[i],path,sizeof path,1)) continue;
+            uint8_t *file=SDL_LoadFile(path,&n);
+            Bytes b={file,n};
+            if (file && decode_image(entry(b,"BMP ",13001,1),s,320,200) &&
+                decode_image(entry(b,"BMP ",13005,1),c,90,125)) loaded=1;
+            SDL_free(file);
+        }
+    }
+    if (loaded>0 && stone) { memcpy(stone,s,sizeof s); memcpy(patch,c,sizeof c); }   /* (NULL: only whether they load) */
+    return loaded>0;
+}
+
+int conversation_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink)
+{
+    return wrapped_text(dst,r,text,ink,r.h<45?4:5,0);
 }
 
 void conversation_heading(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,int inventory)
