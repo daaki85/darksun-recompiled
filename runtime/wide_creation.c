@@ -337,7 +337,8 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, c
         }
     /* The pointer where the mouse is: over the buttons' new and old places the game has it higher. */
     /* (only while the game's pointer is where the mouse was mapped: its tip on that pixel) */
-    int dy = pointer && pointer_y >= 0 && pointer_y < 200 && pointer[pointer_y*320 + pointer_x] ? pointer_dy : 0;
+    int dy = pointer && pointer_x >= 0 && pointer_x < 320 && pointer_y >= 0 && pointer_y < 200
+             && pointer[pointer_y*320 + pointer_x] ? pointer_dy : 0;
     if (pointer)
         for (int at = 0; at < 64000; at++)
             if (pointer[at]) {
@@ -453,8 +454,8 @@ int wide_creation_mouse(int wx, int wy, int *x, int *y, int *hit)
     if (in_buttons(bx, by - BUTTONS_DROP)) pointer_dy = BUTTONS_DROP;
     else if (in_buttons(bx, by)) pointer_dy = by - (BUTTONS_Y - 1);  /* where they were: the bare row above them */
     by -= pointer_dy;
-    pointer_x = bx; pointer_y = by;
     *hit = bx >= 0 && by >= 0 && bx < 320 && by < 200;
+    pointer_x = *hit ? bx : -1; pointer_y = *hit ? by : -1;  /* (a miss: no tip to look for) */
     if (*hit) { *x = bx; *y = by; }
     return 1;
 }
