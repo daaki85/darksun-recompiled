@@ -1,6 +1,6 @@
 # Shattered Lands at 640×360
 
-Phase 2 renders the game's map at 3× on a 1920×1080 canvas. The interface and pointer use 5×. A fresh window opens at 960×540. A remembered window keeps its size. Inventory, the overhead map, dialogue, title and modal screens use the original fitted 4:3 picture and hide the wider map. DS_WIDE=0 selects the phase 1 renderer throughout. Wake of the Ravager always uses that renderer.
+Phase 2 renders the game's map at 3× on a 1920×1080 canvas. The interface and pointer use 5×. A fresh window opens at 960×540. A remembered window keeps its size. Every other screen has a wide presentation too: [Wide screens](WIDE-SCREENS.md). DS_WIDE=0 selects the phase 1 renderer throughout. Wake of the Ravager always uses that renderer.
 
 ## What a flip does
 

@@ -47,6 +47,15 @@ jobs:
         run: |
           [ -f game/ds1/DSUN.EXE ] || exit 0
           sh tools/build_all.sh "$PWD/mod/obsidian-edition"
+      - name: Wide view unit tests (window mask, hit regions)
+        run: sh tests/wide_units.sh
+      - name: Check Ravager sprite bounds, draw signatures and rim clicks
+        run: |
+          if [ -f build/ds2/image.bin ]; then
+            sh tests/ravager_wide.sh build/ds2/image.bin
+          else
+            sh tests/ravager_wide.sh
+          fi
       - name: Profile and compare the five first starts
         if: inputs.profile_first_start && steps.games.outputs.have
         env: { DS_BUILD_TIMINGS: "1" }
@@ -178,6 +187,62 @@ jobs:
   # the game, and the game runs; how fast each runs goes to the log and the run's summary
   # (tools/bench_title.sh, as the linux job measures it). Nothing made from the game is kept (no
   # artifact). Needs the INSTALL_FILES_TOKEN secret; without it, only the GCC's own check.
+  ravager-wide:
+    if: github.event_name == 'pull_request' && github.head_ref == 'codex/ravager-wide-map'
+    runs-on: windows-latest
+    needs: release
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: darksun-recompiled-windows-x64, path: rel }
+      - name: Is the installers' token set?
+        id: games
+        env: { TOKEN: "${{ secrets.INSTALL_FILES_TOKEN }}" }
+        run: |
+          if [ -n "$TOKEN" ]; then echo "have=1" >> "$GITHUB_OUTPUT"; else echo "no INSTALL_FILES_TOKEN secret: nothing to build"; fi
+      - name: The installers (private)
+        if: steps.games.outputs.have
+        uses: actions/checkout@v4
+        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false }
+      - name: The games (innoextract 1.9, its own Windows build, as Linux's)
+        if: steps.games.outputs.have
+        run: |
+          curl -sSL -o ie.zip https://github.com/dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip
+          7z x -y -oie ie.zip >/dev/null
+          PATH="$PWD/ie:$PATH" sh tools/ci_games.sh install game && rm -rf install ie ie.zip
+      - name: Build the stock Ravager module and measure full-size presentation
+        if: steps.games.outputs.have
+        run: |
+          sh tools/ci_mod.sh mod
+          G2=$(cygpath -w "$GITHUB_WORKSPACE/game/ds2")
+          (cd rel/darksun-recompiled && builder/python/python.exe builder/tools/build_game.py ds2 --game "$G2" --out build/ds2 --no-pause)
+          player=rel/darksun-recompiled/dsun.exe
+          save=mod/playtest/saves/ravager-after-ambush
+          result=0
+          for mode in stock fresh reduced narrow; do
+            echo "### $mode" >> "$GITHUB_STEP_SUMMARY"
+            args=()
+            unset DS_RAV_RIM_HZ DS_RAV_WIDTH
+            case "$mode" in
+              stock) args+=(--stock) ;;
+              reduced) export DS_RAV_RIM_HZ=20 ;;
+              narrow) export DS_RAV_WIDTH=512 ;;
+            esac
+            for scene in town fight; do
+              coverage=()
+              if [ "$mode" = fresh ] && [ "$scene" = town ]; then coverage+=(--min-walking-updates 100); fi
+              python tools/bench_ravager_wide.py "$player" game/ds2 "$save" "${coverage[@]}" --display --case "$scene" "${args[@]}" || result=1
+            done
+            if [ "$mode" = fresh ] || [ "$mode" = narrow ]; then
+              python tools/bench_ravager_wide.py "$player" game/ds2 "$save" --case centre || result=1
+            fi
+          done
+          exit "$result"
+      - name: Remove the private installation and local builds
+        if: always()
+        run: rm -rf game install mod rel/darksun-recompiled/build
+
   windows:
     runs-on: windows-latest
     needs: release

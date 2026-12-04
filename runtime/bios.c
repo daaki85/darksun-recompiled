@@ -262,6 +262,7 @@ void recomp_tick(CPU *cpu)
     if (wide_drawing) wide_abort("runaway redraw");
     g_recomp_tick_budget = 2000;
     peek_tick(cpu);
+    wide_sample_windows(cpu);
     { static int dbg = -1; static unsigned n; static uint64_t last; if (dbg < 0) dbg = getenv("DS_TRACE_MOUSE") != NULL;
       if (dbg) { n++; if (host_us() - last > 1000000) { last = host_us(); fprintf(stderr, "[mouse] %u tick polls in the last second (cs:ip %04X:%04X in_irq %d IF %d)\n", n, cpu->cs, cpu->ip, g_in_irq, (cpu->flags & FLAG_IF) != 0); n = 0; } } }
     if (g_want_backtrace) {
@@ -298,6 +299,8 @@ int mpu_port_out(uint16_t port, uint8_t v);
 
 uint8_t port_in8(CPU *cpu, uint16_t port)
 {
+    if (port == PORT_RAVAGER_TILE) return ravager_tile(cpu) ? 0x71 : 0;
+    if (port == PORT_RAVAGER_PLNR) return ravager_blit(cpu) ? 0x71 : 0;
     if (wide_drawing && port == PORT_HOST_PANEL) return 1;
     if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF) {
         if (getenv("DS_WIDE_STATS")) fprintf(stderr, "[wide-service] in %04x\n", port);
@@ -322,6 +325,8 @@ uint8_t port_in8(CPU *cpu, uint16_t port)
 
 void port_out8(CPU *cpu, uint16_t port, uint8_t val)
 {
+    if (port == PORT_WIDE_TEXT) { wide_text_event(cpu,val); return; }
+    if (port == PORT_RAVAGER_FRAME) { wide_frame_scope(val); return; }
     if (wide_drawing && port == PORT_POINTER_TAG) return;
     if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF) {
         if (getenv("DS_WIDE_STATS")) fprintf(stderr, "[wide-service] out %04x\n", port);
@@ -627,6 +632,7 @@ static int g_mouse_ev, g_mouse_ev_x, g_mouse_ev_y, g_mouse_ev_b;   /* events for
 static void mouse_pos(int *x, int *y, int *b)
 {
     host_mouse(x, y, b);
+    wide_shop_mouse(x,y,b);
     *x = g_mx_min + *x * (g_mx_max - g_mx_min + 1) / 320;
     *y = g_my_min + *y * (g_my_max - g_my_min + 1) / 200;
     int ev = 0;
