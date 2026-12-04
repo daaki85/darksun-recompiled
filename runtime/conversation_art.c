@@ -459,7 +459,7 @@ static int wrapped_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,
         }
         if(x+(int)w*scale>r.w){x=0;y+=pitch;wrapped=1;if(*s==' ')continue;}
         if(y+pitch>r.h) return 0;
-        if(dst && sheet) sheet_glyph(dst,r.x+x,r.y+y,*s,scale,ink);
+        if(dst && sheet>0) sheet_glyph(dst,r.x+x,r.y+y,*s,scale,ink);
         else if(dst) for(unsigned j=0;j<height;j++) for(unsigned k=0;k<w;k++){
             unsigned dot=font[glyph[*s]+2+j*w+k];
             if(dot!=254 && (dot!=20 || sheet<0))continue;   /* (sheet -1: ink alone) */
@@ -535,7 +535,7 @@ int creation_art_load(int sequel,int mod,uint8_t stone[320*200],uint8_t patch[90
             SDL_free(file);
         }
     }
-    if (loaded>0) { memcpy(stone,s,sizeof s); memcpy(patch,c,sizeof c); }
+    if (loaded>0 && stone) { memcpy(stone,s,sizeof s); memcpy(patch,c,sizeof c); }   /* (NULL: only whether they load) */
     return loaded>0;
 }
 

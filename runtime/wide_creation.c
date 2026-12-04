@@ -170,7 +170,9 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
         p = mem_read32(cpu, seg, off + 0xee);
     }
     load_index();
-    if (!creating || !nentries || !conversation_art_load(ravager, g_game->tsr_cs != 0)) return;
+    /* (the board's art too: without it the stock picture is drawn, and clicks must follow it) */
+    if (!creating || !nentries || !conversation_art_load(ravager, g_game->tsr_cs != 0) ||
+        !creation_art_load(ravager, modded, NULL, NULL)) return;
     unsigned sheet = mem_read32(cpu, ds, ravager ? 0x1429 : 0x119c);
     unsigned at = (sheet >> 16)*16 + (sheet & 65535);
     if (!sheet || at + 0x48 > 0xa0000) return;
