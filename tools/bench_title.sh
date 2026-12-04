@@ -8,21 +8,27 @@
 # round to the runtime's tick (DS_TRACE_MOUSE prints the count each second; each tick is 2,000 of
 # the loop's backward jumps). Seconds 18 to 24 are averaged, past the intro's loading. One line,
 #   LABEL: built in N s, P polls/s on the title screen
-# goes to the output (and to $GITHUB_STEP_SUMMARY when set). Nothing made from the game is kept.
+# With --reuse as a fourth argument, time the title with an already built module.
+# The line goes to the output (and to $GITHUB_STEP_SUMMARY when set). Nothing made from the game is kept.
 set -e
 DSUN=${1:?usage: bench_title.sh DSUN GAME_DIR LABEL}; G=${2:?}; L=${3:?}
 T=$(mktemp -d)
-s=$(date +%s)
-if "$DSUN" --headless --build-only --rebuild --game "$G" > "$T/build.txt" 2>&1; then :; else
-  cat "$T/build.txt"; exit 1; fi
-b=$(( $(date +%s) - s ))
+case "${4:-}" in
+  --reuse) build="existing module" ;;
+  "") s=$(date +%s)
+      if ! "$DSUN" --headless --build-only --rebuild --game "$G" > "$T/build.txt" 2>&1; then
+        cat "$T/build.txt"; rm -rf "$T"; exit 1
+      fi
+      build="built in $(( $(date +%s) - s )) s" ;;
+  *) echo "usage: bench_title.sh DSUN GAME_DIR LABEL [--reuse]" >&2; rm -rf "$T"; exit 2 ;;
+esac
 rm -f dsun.log
 DS_TRACE_MOUSE=1 "$DSUN" --headless --seconds 28 --game "$G" > "$T/run.txt" 2>&1 || true
 [ -f dsun.log ] && cat dsun.log >> "$T/run.txt" && rm -f dsun.log   # (Windows: the program's log goes to dsun.log)
 p=$(grep "tick polls" "$T/run.txt" | sed -n '18,24p' | awk '{s+=$2; n++} END {printf "%d", n ? s/n : 0}')
 [ "$p" -gt 0 ] || tail -20 "$T/run.txt"
 rm -rf "$T"
-line="$L: built in $b s, $p polls/s on the title screen"
+line="$L: $build, $p polls/s on the title screen"
 echo "$line"
 [ -z "$GITHUB_STEP_SUMMARY" ] || echo "- $line" >> "$GITHUB_STEP_SUMMARY"
 [ "$p" -gt 0 ]

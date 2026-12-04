@@ -24,6 +24,8 @@
 #include <signal.h>
 #ifndef _WIN32
 #include <unistd.h>
+#include <dirent.h>
+#include <strings.h>
 #else
 #include <io.h>
 #include <process.h>
@@ -265,6 +267,37 @@ static void remember(const char *tag, const char *dir)   /* dsun.ini: this game'
     if (strcmp(tag, "window") && strcmp(tag, "fullscreen")) fprintf(stderr, "[main] %s remembered in %s\n", dir, path);
 }
 
+#ifndef _WIN32
+/* Storefronts name the product folder differently and may put the DOS install
+ * below game/ or in a collection. Only descend into Dark Sun products. */
+static int store_folder(const char *dir, const GameDesc *g, int depth, char *found, size_t size)
+{
+    DIR *d = opendir(dir);
+    if (!d) return 0;
+    struct dirent *e;
+    int hit = 0;
+    while (!hit && (e = readdir(d))) {
+        if (e->d_name[0] == '.') continue;
+        if (depth == 0) {
+            const char *p = e->d_name;
+            while (*p && strncasecmp(p, "dark sun", 8) && strncasecmp(p, "darksun", 7)) p++;
+            if (!*p) continue;
+        }
+        if (e->d_type != DT_DIR && e->d_type != DT_LNK && e->d_type != DT_UNKNOWN) continue;
+        char path[1300];
+        if (snprintf(path, sizeof path, "%s/%s", dir, e->d_name) >= (int)sizeof path) continue;
+        if (game_in(path) == g) {
+            snprintf(found, size, "%s", path);
+            hit = 1;
+        } else if (depth < 2) {
+            hit = store_folder(path, g, depth + 1, found, size);
+        }
+    }
+    closedir(d);
+    return hit;
+}
+#endif
+
 static const char *gog_folder(const GameDesc *g)       /* the game in one of GOG's usual places */
 {
     static char buf[1300];
@@ -285,6 +318,15 @@ static const char *gog_folder(const GameDesc *g)       /* the game in one of GOG
 #endif
     }
     }
+#ifndef _WIN32
+    const char *stores[] = { "GOG Games", "Games/Heroic", ".local/share/Steam/steamapps/common" };
+    const char *home = getenv("HOME");
+    for (size_t i = 0; home && i < sizeof stores / sizeof *stores; i++) {
+        char dir[1300];
+        if (snprintf(dir, sizeof dir, "%s/%s", home, stores[i]) < (int)sizeof dir &&
+            store_folder(dir, g, 0, buf, sizeof buf)) return buf;
+    }
+#endif
     return NULL;
 }
 
@@ -467,16 +509,22 @@ static const char *find_mod_root(void)      /* the mod's folder with its Loader 
                                   "..", "../obsidian-edition", "../darksun-obsidian-edition/obsidian-edition",
                                   "../..", "../../obsidian-edition" };
     static char buf[1300];
-    const char *r = remembered("mod");
-    for (size_t i = 0; ; i++) {
-        if (r) {
-            snprintf(buf, sizeof buf, "%s/dsloader/__main__.py", r);
-            FILE *f = fopen(buf, "r");
-            if (f) { fclose(f); snprintf(buf, sizeof buf, "%s", r); remember("mod", buf); return buf; }
-        }
-        if (i == sizeof rels / sizeof *rels) return NULL;
-        r = find_dir(rels[i]);
+    const char *saved = remembered("mod");
+    if (saved) {
+        snprintf(buf, sizeof buf, "%s/dsloader/__main__.py", saved);
+        if (file_size(buf) >= 0) { snprintf(buf, sizeof buf, "%s", saved); return buf; }
     }
+    for (size_t i = 0; i < sizeof rels / sizeof *rels; i++) {
+        char probe[256];
+        snprintf(probe, sizeof probe, "%s/dsloader/__main__.py", rels[i]);
+        const char *entry = find_dir(probe);
+        if (!entry || strlen(entry) >= sizeof buf) continue;
+        strcpy(buf, entry);
+        buf[strlen(buf) - strlen("/dsloader/__main__.py")] = 0;
+        remember("mod", buf);
+        return buf;
+    }
+    return NULL;
 }
 
 #ifdef _WIN32
@@ -840,11 +888,11 @@ int main(int argc, char **argv)
     { int linked = 0;
       for (int i = 0; i < g_nbuiltin_games; i++) if (g_builtin_games[i] == g_game) linked = 1;
       if (!linked) {                          /* a release's game: its module, made first if need be */
-          g_game = build_module(g_game, headless, rebuild);
+          const char *mine = NULL;
+          g_game = build_module(g_game, headless, rebuild, &mine);
           if (!g_game) return 1;
           /* its image.bin is the module's own: one from another --build folder (another release of
            * the helper) would not match the code it runs */
-          const char *mine = module_dir(g_game->tag);
           if (g_build_dir && strcmp(g_build_dir, mine))
               fprintf(stderr, "[main] %s: the build beside its module (%s), not %s\n", g_game->tag, mine, g_build_dir);
           g_build_dir = strdup(mine);

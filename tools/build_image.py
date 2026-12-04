@@ -32,6 +32,7 @@ import os
 import re
 import struct
 import sys
+import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import helper_symbols  # noqa: E402
@@ -196,6 +197,11 @@ def parse_mz(exe):
                 relocs=relocs)
 
 
+def input_stamp(data):
+    """The size and CRC of the exact executable bytes used for the image."""
+    return f'{len(data)} {zlib.crc32(data):08x}'
+
+
 def load_tsr(mem, path):
     """Load a resident helper's EXE at TSR_PSP_SEG the way DOS would (PSP,
     environment, image at PSP+10h), and return where it starts."""
@@ -224,9 +230,31 @@ def load_tsr(mem, path):
     mem[p + 0x81] = 0x0D
     for k in range(20):
         mem[p + 0x18 + k] = k if k < 5 else 0xFF
-    return dict(exe=os.path.basename(path).upper(), psp=TSR_PSP_SEG, load=load, env=env_seg,
+    return dict(exe=os.path.basename(path).upper(), stamp=input_stamp(exe), psp=TSR_PSP_SEG, load=load, env=env_seg,
                 cs=(mz['cs'] + load) & 0xFFFF, code_cs=load, ip=mz['ip'], ss=ss, sp=sp,
                 image=[base, base + len(image)], next_seg=env_seg + ((len(env) + 15) >> 4))
+
+
+def other_pace_stamp(exe, patches, names):
+    """Fingerprint the opposite Steady pace selection only if every site is recognised."""
+    sites = [p for p in patches if p.name in names]
+    if not sites or {p.name for p in sites} != set(names):
+        return None
+    original = [p.original for p in sites]
+    patched = [p.replacement for p in sites]
+    if any(len(a) != len(b) for a, b in zip(original, patched)):
+        return None
+    actual = [exe[p.offset:p.offset + len(p.original)] for p in sites]
+    if actual == original:
+        opposite = patched
+    elif actual == patched:
+        opposite = original
+    else:
+        return None
+    other = bytearray(exe)
+    for p, data in zip(sites, opposite):
+        other[p.offset:p.offset + len(data)] = data
+    return input_stamp(other)
 
 
 def mod_sites(mod_dir, exe, hdr, base, modules):
@@ -248,7 +276,8 @@ def mod_sites(mod_dir, exe, hdr, base, modules):
         return None
 
     sites, vectors, applied, originals = {}, set(), 0, {}
-    for pt in (rav.PATCHES if ravager else gamepatch.PATCHES):
+    patches = rav.PATCHES if ravager else gamepatch.PATCHES
+    for pt in patches:
         here = exe[pt.offset:pt.offset + len(pt.original)]
         if here == pt.replacement and pt.replacement != pt.original:
             applied += 1
@@ -272,7 +301,9 @@ def mod_sites(mod_dir, exe, hdr, base, modules):
         originals[f'{lin:05X}'] = pt.original.hex()     # (the finder reads a `mov cx, N` an INT replaced: a switch's size)
     if not applied:
         raise ImageError(f'{mod_dir}: none of the mod\'s patches is in this EXE (give DSUNLOG.EXE, or DSUNLOG2.EXE for Wake of the Ravager)')
-    return sites, sorted(vectors), applied, originals
+    mod = dict(dir=os.path.abspath(mod_dir), stamp=input_stamp(exe), patches=applied, vectors=sorted(vectors),
+               other_pace=other_pace_stamp(exe, patches, getattr(gamepatch, 'STEADY_PACE', ())))
+    return sites, mod, originals
 
 
 def cut_skip(pt, exe, skip):
@@ -351,12 +382,16 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
     # Wake of the Ravager's helper (DSCLOG2.EXE, from dsclog2.asm) has no cb_is and no SEG_MOVE, and
     # no table to fall back on: without its symbols the build stops.
     inline_args, plain_sites, seg_space = dict(HELPER_INLINE_ARGS), set(HELPER_INLINE_PLAIN_SITES), HELPER_SEG_SPACE
+    assembled = None
     asm = None
     if tsr_path and mod_dir:
         sequel = len(exe) == WOTR_SIZE
         asm = os.path.join(os.path.dirname(os.path.abspath(tsr_path)), 'dsclog2.asm' if sequel else 'dsclog.asm')
         need = helper_symbols.NEEDED_RAVAGER if sequel else helper_symbols.NEEDED
-        syms = helper_symbols.symbols(asm, tsr_path, need, extra=('tail_go',)) if os.path.exists(asm) else None
+        syms = None
+        if os.path.exists(asm):
+            assembled = helper_symbols.assemble(asm)
+            syms = helper_symbols.symbols(asm, tsr_path, need, extra=('tail_go', 'tail_sig', 'lbl_slots'), assembled=assembled)
         if syms:
             inline_args = {syms[k]: 1 for k in ('kit_is_b', 'cr_is', 'cb_is') if k in syms}
             # DSCLOG's `call tail_go / dw ROUTINE` (since the mod's #425): the routine's word is data,
@@ -383,7 +418,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
     # word in the segment table at run time, as the overlay manager would have fixed them up.
     smc_words, smc_reads, watched = [], {}, set()
     if asm and os.path.exists(asm):
-        refs = helper_symbols.code_refs(asm, tsr_path)
+        refs = helper_symbols.code_refs(asm, tsr_path, assembled)
         if refs is None and sequel:
             raise ImageError(f'the helper\'s code rewrites were not read from {asm}')
         for seg, off in refs or []:
@@ -549,7 +584,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         # TAIL_CALL and PL_CALL, after the tables) and, for DSCLOG2, its install, which runs from a
         # segment of its own past the rest (the MZ header's CS). From its sections (nasm's map);
         # without them, one segment as before.
-        secs = helper_symbols.sections(asm, tsr_path) if asm and os.path.exists(asm) else None
+        secs = helper_symbols.sections(asm, tsr_path, assembled) if assembled else None
         tsr['end'] = tsr['image'][1]
         if secs and 'image' in secs:
             code_segs.append(dict(seg=tsr['load'], size=secs['image'][1], tsr=True))
@@ -557,6 +592,10 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
                 t_off = secs['tail'][0]
                 t_len = sum(secs[k][1] for k in ('tail', 'tailz') if k in secs)
                 code_segs.append(dict(seg=tsr['load'] + t_off // 16, size=t_len, tsr=True, tail=True))
+                # Old saved and carried misses include tail_start in both helpers.
+                # Confirm its data alias against the matching binary before discarding it.
+                if syms and t_off in (syms.get('tail_sig'), syms.get('lbl_slots')):
+                    tsr['tail_data_start'] = tsr['load'] * 16 + t_off
                 tsr['end'] = tsr['load'] * 16 + t_off + t_len
             if tsr['cs'] != tsr['load']:
                 code_segs.append(dict(seg=tsr['cs'], size=tsr['image'][1] - tsr['cs'] * 16, tsr=True, install=True))
@@ -565,14 +604,14 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         else:
             code_segs.append(dict(seg=tsr['cs'], size=tsr['image'][1] - tsr['image'][0], tsr=True))
         tsr['segs'] = [s['seg'] for s in code_segs if s.get('tsr')]
-    sites, vectors, applied, originals = mod_sites(mod_dir, exe, hdr, base, modules) if mod_dir else ({}, [], 0, {})
+    sites, mod, originals = mod_sites(mod_dir, exe, hdr, base, modules) if mod_dir else ({}, None, {})
     gpl_8bit = script_text_8bit(mem)
     font_at = font_8bit(mem)
 
     layout = dict(
         exe=os.path.basename(original or exe_path), exe_size=len(exe),
         disk_size=os.path.getsize(original) if original else len(exe),
-        tsr=tsr, mod=dict(dir=os.path.abspath(mod_dir), patches=applied, vectors=vectors) if mod_dir else None,
+        tsr=tsr, mod=mod,
         int_sites=sites, int_originals=originals, real_returns=real_returns, interior_entries=interior_entries,
         smc_words=smc_words, smc_reads=smc_reads, gpl_8bit=gpl_8bit, font_8bit=font_at,
         layout_format=LAYOUT_FORMAT, psp_seg=PSP_SEG, load_seg=load, env_seg=ENV_SEG, top_of_dos=top_of_dos,

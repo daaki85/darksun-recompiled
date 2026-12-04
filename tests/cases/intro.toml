@@ -5,5 +5,6 @@ screen = [
   { at = 5,  ref = "ssi",   min_colours = 60,  tolerance = 0.05 },
   { at = 11, ref = "add",   min_colours = 200, tolerance = 0.05 },
   { at = 24, ref = "title", min_colours = 140, tolerance = 0.05 },
-  { at = 50, min_colours = 150 },          # somewhere in the cinematic
 ]
+# A scene change can fade to black. At least one frame must show the cinematic.
+colour_window = { start = 48, end = 52, min_colours = 150 }
