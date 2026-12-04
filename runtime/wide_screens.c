@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "conversation_art.h"
+#include "wide_windows.h"
 #include <stdio.h>
 #include <SDL.h>
 static char speech_text[2048], choices[5][52], reply_title[52];
@@ -12,6 +13,7 @@ static int fresh_speech=1;
 typedef struct { unsigned id; PanelRect box; } Window;
 static PanelLayout layout;
 static unsigned top_id;
+static WindowStack windows; /* any other stack: windows.count != 0 */
 
 
 static int get_window(CPU *cpu, unsigned ptr, Window *w, unsigned *next)
@@ -149,7 +151,21 @@ static void read_menu_line(CPU *cpu,unsigned ds,unsigned at,char out[52])
  * while a conversation is open, so read them with the identities. */
 void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
 {
-    top_id=layout.count=0;
+    if (SDL_getenv("DS_WIDE_PROBE")) {
+        static char last[512];
+        char line[512];
+        unsigned head=ravager?0xa105:0xa12f, p=mem_read32(cpu,ds,head);
+        unsigned n=mem_read16(cpu,ds,head-2);
+        int used=snprintf(line,sizeof line,"screen=%d n=%u",screen,n);
+        for (unsigned i=0;i<n && i<8 && used<(int)sizeof line-64;i++) {
+            Window w; unsigned next;
+            if (!get_window(cpu,p,&w,&next)) { used+=snprintf(line+used,sizeof line-used," [bad %08x]",p); break; }
+            used+=snprintf(line+used,sizeof line-used," [%u %d,%d %dx%d]",w.id,w.box.x,w.box.y,w.box.w,w.box.h);
+            p=next;
+        }
+        if (strcmp(line,last)) { strcpy(last,line); fprintf(stderr,"[wide-probe] %.1f %s\n",host_us()/1e6,line); }
+    }
+    top_id=layout.count=windows.count=0;
     selected_text=NULL;
     selected_hit=NULL;
     kreen=zero_psp=0;
@@ -189,7 +205,21 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
         speech.x+=portrait;
         speech.w-=portrait;
         region(speech,(PanelRect){50+portrait*5,36,1820-portrait*5,speech.h*5});
-    } else if (!inventory_layout(top_ptr,w,parent)) return;
+    } else if (!inventory_layout(top_ptr,w,parent)) {
+        /* Every other window, its parents down to the map's own full-screen
+         * window, in their stock places at the interface's scale. */
+        layout.count=0;
+        ptr=top_ptr;
+        for (unsigned i=0;i<n && windows.count<WINDOW_STACK;i++) {
+            Window each;
+            if (!get_window(cpu,ptr,&each,&ptr)) break;
+            int base=i==n-1 && each.box.w==320 && each.box.h==200;
+            if (base) break;
+            windows.boxes[windows.count++]=each.box;
+        }
+        if (!windows.count) return;
+        region((PanelRect){0,0,320,200},(PanelRect){WINDOW_LEFT,WINDOW_TOP,320*WINDOW_SCALE,200*WINDOW_SCALE});
+    }
     top_id=w.id;
     if (w.id==INVENTORY_WINDOW) read_party_text(cpu,ds);
 }
@@ -409,8 +439,20 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
     }
 }
 
-void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,const uint8_t *pointer)
+void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,const uint8_t *pointer,
+                      const uint16_t *before)
 {
+    if (windows.count) {
+        static uint8_t mask[64000];
+        window_mask(&windows,live,before,mask);
+        const char *dump=SDL_getenv("DS_WIDE_DUMP");
+        if (dump && before) {
+            FILE *f=fopen(dump,"wb");
+            if (f) { fwrite(live,1,64000,f); fwrite(before,2,64000,f); fwrite(mask,1,64000,f); fwrite(palette,4,256,f); fclose(f); }
+        }
+        window_paint(dst,palette,live,mask,pointer);
+        return;
+    }
     int inventory=top_id==INVENTORY_WINDOW || top_id==ITEM_WINDOW;
     int sheet_ink=-1;
     if (top_id==INVENTORY_WINDOW && !wide_shop_ready() && conversation_art_load(sequel,g_game->tsr_cs!=0))

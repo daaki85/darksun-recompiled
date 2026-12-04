@@ -24,6 +24,10 @@ static unsigned refresh_quadrant;
 static int pages;
 static uint8_t lit[WIDE_H][WIDE_W];
 static int night, retained;
+/* The last wide map frame's 320x200 picture (0xFFFF under the pointer), and
+ * whether the stock picture is showing at 5x on black (any other screen). */
+static uint16_t before_windows[64000];
+static int have_before, fallback;
 static uint32_t world_palette[256];
 static SDL_mutex *lock;
 static unsigned ds, gfx;
@@ -414,7 +418,9 @@ void wide_sample_windows(CPU *cpu)
     static int previous=-1;
     if (!lock || wide_drawing) return;
     int screen=mem_read16(cpu,ds,screen_offset);
-    if (screen!=2 && previous==screen) return;
+    static int probe=-1;
+    if (probe<0) probe=getenv("DS_WIDE_PROBE")!=NULL;
+    if (screen!=2 && previous==screen && !probe) return;
     static uint64_t next_sample;
     uint64_t now=host_us();
     if (previous==screen && now<next_sample) return;
@@ -812,14 +818,23 @@ int wide_present(uint32_t *rgba)
     SDL_LockMutex(lock);
     int screen = mem_read16(g_cpu, ds, screen_offset);
     int modal = screen==2 && wide_screen_open();
-    if (!modal && (!map.ready || screen!=1)) {
-        if (screen==0) retained=0;
-        SDL_UnlockMutex(lock); return 0;
-    }
     uint32_t pal[256];
     static uint8_t live[64000], pointer[64000];
     wide_vga_palette(pal);
     wide_vga_live(live, pointer);
+    fallback = !modal && (!map.ready || screen!=1);
+    if (fallback) {
+        /* Title, menus, creation and cut scenes: the stock picture at the
+         * interface's square 5x, centred on black. */
+        if (screen==0) retained=have_before=0;
+        /* Continue a plain background (the four corners agree); otherwise
+         * the border colour, index 0, as on the monitor. */
+        unsigned edge = live[0]==live[319] && live[0]==live[63680] && live[0]==live[63999] ? live[0] : 0;
+        for (int i = 0; i < WIDE_OUTPUT_W*WIDE_OUTPUT_H; i++) rgba[i] = pal[edge];
+        for (int i = 0; i < 64000; i++) block(rgba, UI_LEFT + (i % 320)*5, UI_TOP + (i / 320)*5, 5, pal[live[i]]);
+        SDL_UnlockMutex(lock);
+        return 1;
+    }
     if (modal) {
         int backdrop=retained && map.region==mem_read16(g_cpu,ds,region_offset);
         for (int y=0;y<WIDE_H;y++) {
@@ -832,8 +847,13 @@ int wide_present(uint32_t *rgba)
             memcpy(row+WIDE_OUTPUT_W,row,WIDE_OUTPUT_W*sizeof *row);
             memcpy(row+2*WIDE_OUTPUT_W,row,WIDE_OUTPUT_W*sizeof *row);
         }
-        wide_screen_draw(rgba,pal,live,pointer);
-    } else compose(rgba,pal,live,pointer);
+        wide_screen_draw(rgba,pal,live,pointer,backdrop && have_before ? before_windows : NULL);
+    } else {
+        compose(rgba,pal,live,pointer);
+        for (int i = 0; i < 64000; i++)
+            before_windows[i] = pointer[i] || map.pointer[i] ? 0xFFFF : map.ui[i] ? 0xFFFE : live[i];
+        have_before = 1;
+    }
     if (stats && ravager) sampled_sequence = map.sequence;
     SDL_UnlockMutex(lock);
     return 1;
@@ -844,8 +864,10 @@ int wide_mouse(int wx, int wy, int *x, int *y)
     const uint8_t *pic;
     int px, py, pw, ph;
     SDL_LockMutex(lock);
-    if (wide_screen_open()) {
-        int hit=wide_screen_hit(wx,wy,x,y);
+    if (fallback || wide_screen_open()) {
+        int hit=fallback ? wx>=UI_LEFT && wy>=UI_TOP && wx<UI_LEFT+1600 && wy<UI_TOP+1000
+                         : wide_screen_hit(wx,wy,x,y);
+        if (fallback && hit) { *x=(wx-UI_LEFT)/5; *y=(wy-UI_TOP)/5; }
         SDL_UnlockMutex(lock);
         return hit;
     }

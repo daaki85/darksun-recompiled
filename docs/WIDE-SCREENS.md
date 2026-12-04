@@ -1,0 +1,51 @@
+# Screens in the wide view
+
+With `DS_WIDE` on (the default), the 1920×1080 canvas never falls back to the stock picture
+stretched to 4:3 with dark bars. Each frame takes one of these presentations, in this order, in
+both games (`runtime/wide.c`, `wide_present`):
+
+| Presentation | When | Where |
+|---|---|---|
+| Wide map | screen word 1 (SL DS:0BC9h, Ravager DS:0DABh) and a ready wide picture | [Shattered Lands](SHATTERED-LANDS-WIDE.md), [Ravager](RAVAGER-WIDE-MAP.md) |
+| Own wide layout | screen word 2, top window a conversation (3007/3008, 12500/12501), the inventory or shop (13500) or the item box over it (15502) | `runtime/wide_screens.c` |
+| Window layer | screen word 2, any other window stack | `runtime/wide_windows.c` |
+| Whole picture at 5× | anything else: title, intro, main menu, character creation, cut scenes, a load in progress, a map flip whose wide draw was abandoned | `wide_present` |
+
+The window ids are the game's own (the `+08h` word of each record in the activation list, SL
+DS:A12Fh, Ravager DS:A105h, count two bytes below). The same ids serve both games: game menu
+10500, options 16500, questions 14000, USE and the character sheet 11500, overhead map 3004
+(Ravager 19502), learn and train 17500–17502. The census of every id is in the mod's
+`reports/2026-12-widescreen-screens.md`.
+
+## The window layer
+
+Every window above the map's own full-screen window (SL 3001, Ravager 19501) is drawn at the
+interface's 5× in its stock place: guest (x, y) at canvas (160 + 5x, 40 + 5y), the same transform
+as the HUD on the wide map, over the last wide map picture at half brightness (black when there is
+none, as after a load). One mouse transform serves the whole stack, so every click, drag and
+slider reaches the game where it did.
+
+Windows are not all rectangles: the menu's stone has spikes, the overhead map's frame has cut
+corners, the question boxes cast a drop shadow. `window_mask` starts from each window's box grown
+by 8 pixels (the shadow) and clears, from the outside in, every pixel that still shows the map as
+it was in the last wide frame. What stays is what the window drew: its stone, its shadow, and the
+game's HUD where it lies inside the box (the stock picture shows Ravager's status box over USE and
+the overhead map; the HUD's pixels are taken from the frame's interface tags). The pointer's old
+place matches anything. A pixel inside a window that happens to equal the map stays, since the
+clearing only runs inward from the outside.
+
+## The whole picture at 5×
+
+Screens with no map behind them show the stock 320×200 picture at a square 5× (1600×1000) in the
+middle, on the picture's own background: the colour of its four corners when they agree (the SSI
+logo's dark blue, the menu's black), else colour 0, the monitor's border. Clicks inside the
+picture reach the game; the margin takes none. The art is the original's; nothing new is drawn.
+
+## Checking
+
+`tests/wide_units.sh` builds and runs the C tests of the window mask and the hit regions (no game
+needed; CI runs it). `DS_WIDE_PROBE=1` logs every change of screen word and window stack
+(`[wide-probe] seconds screen=N n=count [id x,y wxh] ...`), the way to identify a new screen.
+`DS_WIDE_DUMP=file` writes, at each window-layer frame, the live picture (64,000 bytes), the map
+picture it is compared with (64,000 little-endian words, FFFEh HUD, FFFFh pointer), the mask
+(64,000 bytes) and the palette (256 ARGB words).
