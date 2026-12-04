@@ -11,8 +11,11 @@ others can run and report on. Nothing here is automatic yet; the checklist is th
   GCC (the workflow's gcc-pack job, `tools/pack_gcc.sh`), TinyCC, NASM and an embeddable Python,
   with their licences and where their source is), the licences of what is linked in
   (SDL2, Nuked OPL3, stb_vorbis, Spleen, mt32emu), `README.md`, `PLAYING.md`.
-- The source, tagged. Linux users build it (README.md, `tools/build_all.sh`, or the program alone
-  with `-DGAME_BUILDS=none`, which builds the games as on Windows).
+- `darksun-recompiled-linux-x64.tar.gz` (`tools/package_linux.sh`), with the native launcher,
+  builder sources and notices. The linux-release job targets Ubuntu 22.04 and checks the tarball.
+  The smoke job extracts it on Ubuntu 24.04 and, with the installers' secret, builds Shattered
+  Lands and compares its title screen against the regression reference.
+- The tagged source.
 
 Nothing made from a game is shipped (the owner's decision, 29 November 2026): the translated code
 and the memory images are SSI's program in another form, so each player's program builds them from
@@ -25,7 +28,8 @@ the check, and its self-test, before the zip is uploaded).
 
 ## Before tagging
 
-1. `python3 tests/run.py` passes alone (not beside a compile: the cases are timed).
+1. `python3 tests/run.py` passes alone (not beside a compile: the cases are timed; `-j 4` runs four
+   at a time, as CI does, on a machine with four cores or more).
 2. The entry-point lists for every mod release the zip is meant for are in `entries/`
    (`tools/build_mod.sh`, `tools/converge_mod.sh`, `tools/entries.sh save build/ds1o`, the lists
    committed, with the `carry.txt` that `save` writes; CI's `entries_carry.py check` fails without
@@ -34,7 +38,7 @@ the check, and its self-test, before the zip is uploaded).
 3. The release zip rebuilt after the last change (`tools/package_release.sh`, or the workflow's
    artifact), unzipped into an empty folder and run once under Wine or Windows: each game built
    from a GOG folder on its first start (the window, the pointer at three sizes, a game started).
-   CI's windows job does the building and starting for all four games from the zip itself
+   CI's windows jobs do the building and starting for all four games from the zip itself
    (`tools/bench_title.sh` for Shattered Lands, `tools/release_smoke.sh` for the sequel and both
    games with the mod); the window and the pointer still want a person.
 4. docs/STATUS.md says what was played through on this build, and what was not.
@@ -51,13 +55,36 @@ or, where a tag can't be pushed (a cloud session), start the workflow by hand on
 as its `release_tag` (`gh api repos/daaki85/darksun-recompiled/actions/workflows/build.yml/dispatches
 -f ref=main -f inputs[release_tag]=vX.Y`): the release then makes the tag on that commit.
 
-The workflow's `publish` job then makes the GitHub release on the tag: the zip its release job built
-and checked from the tagged commit, once its windows job has built and started every game from it,
-with `docs/releases/<tag>.md` as its text (write it, and merge it, before tagging). An alpha is
-tagged `vX.Y-alpha` and published as a full release, made the latest (GitHub's repository page shows
-only a release that isn't a pre-release: 0.1.1 and 0.1.2 alpha were, and the page showed none); the
-"alpha" in its title, and its text, say what it is: the text names the mod release it was made for
-and states its known issues plainly.
+After both smoke jobs pass, the workflow's `publish` job publishes the Windows zip and Linux
+tarball from the tagged commit. It uses `docs/releases/<tag>.md` as the release text. Include the
+notes from `docs/releases/unreleased.md` and merge the tag-specific file before tagging.
+
+An alpha uses the tag `vX.Y-alpha` and is published as a full release marked latest so it appears
+on the repository page. The title and release text identify it as an alpha. The text names the
+mod release it was made for and states its known issues plainly.
+
+## The checks
+
+The `build` workflow (`.github/workflows/build.yml`) runs two sizes of checks:
+
+- **The smaller set**, on each pull request and each push to `main`: the Linux build and the whole
+  regression suite, the program with no game built in building Shattered Lands' module, the Linux
+  release's starts (Ubuntu and Fedora), the Windows zip with its Defender scan, and on Windows the
+  first starts of Shattered Lands (GCC) and of both games with the Obsidian Edition.
+- **The full set**, every night (03:23 UTC), on a release, on a run started by hand, and on a pull
+  request labelled `full checks`: the smaller set, and the Linux and Windows speed measurements,
+  Shattered Lands built with TinyCC on Windows, and Wake of the Ravager's and the transfer utility's
+  Windows first starts.
+
+A change to Markdown files or `docs/` alone starts no run. A new push to a pull request, or to
+`main`, cancels the run it replaces. A release run (`release_tag`, or a pushed tag) first cancels
+the workflow's other runs, so it gets the runners to itself, and starts them again when it is done.
+
+The suite runs four cases side by side (`tests/run.py -j 4`, each in its own copy of the game
+folders): the cases run in real time, so one after another they take about 24 minutes. The Linux
+job keeps a compiler cache (ccache) between runs, so a run compiles again only what changed; as
+everything it compiles is made from a game, GitHub keeps it as one file encrypted with the
+installers' secret, which a run without the secret can't open.
 
 ## Numbering
 

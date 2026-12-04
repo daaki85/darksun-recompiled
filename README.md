@@ -18,7 +18,11 @@ match DOSBox's. Past that is untested. See [docs/STATUS.md](docs/STATUS.md).
  See [docs/DESIGN.md](docs/DESIGN.md) for how it works and
 [docs/STATUS.md](docs/STATUS.md) for where it stands.
 
-**Players:** install the games from GOG, unzip
+**Linux download (x86-64):** Extract `darksun-recompiled-linux-x64.tar.gz` in your home folder and
+start `./darksun-recompiled/dsun`. It uses SDL2 and builds each game locally with Python and GCC.
+Ubuntu, Fedora and Steam Deck Desktop Mode setup is in [Installing on Linux](docs/PLAYING.md#installing-on-linux).
+
+**Windows players:** install the games from GOG, unzip
 `darksun-recompiled-windows-x64.zip`, double-click `dsun.exe`: it finds the
 games and asks which to start (the mod and the party transfer among the
 buttons, when they are there). The zip carries none of the games: the first
