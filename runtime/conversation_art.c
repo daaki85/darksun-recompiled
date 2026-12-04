@@ -158,7 +158,27 @@ void inventory_frame(uint32_t *dst,const uint32_t *pal)
      * native outer borders and fold the interior at native pixel scale. */
     for (int y=0;y<226;y++) {
         for (int x=0;x<468;x++) {
-            uint32_t ink=pal[inventory[inventory_stone_offset(x,y)]];
+            unsigned offset=inventory_stone_offset(x,y);
+            uint32_t ink=pal[inventory[offset]];
+            /* Continue the mottling below the message bar at the same
+             * texel size. Sample the transition in this inventory bitmap.
+             * Keep the darker relief and the outer edges intact. */
+            if (y>=179 && y<218 && x>=48 && x<246 &&
+                inventory[offset]==inventory[170*320+112]) {
+                int sx=offset%320, sy=126+y-179;
+                uint32_t grain=pal[inventory[sy*320+sx]];
+                uint32_t base=pal[inventory[149*320+112]];
+                int edge=x-48;
+                if (246-x<edge) edge=246-x;
+                if (y-179<edge) edge=y-179;
+                if (218-y<edge) edge=218-y;
+                if (edge>6) edge=6;
+                /* Shift the base colour by the sampled stone's luminance. */
+                int delta=((int)((grain>>8)&255)-(int)((base>>8)&255))*edge/12;
+                int r=(int)((ink>>16)&255)+delta,g=(int)((ink>>8)&255)+delta,b=(int)(ink&255)+delta;
+                ink=0xff000000u|((unsigned)SDL_clamp(r,0,255)<<16)|
+                    ((unsigned)SDL_clamp(g,0,255)<<8)|(unsigned)SDL_clamp(b,0,255);
+            }
             for (int j=0;j<4;j++) {
                 uint32_t *row=dst+(86+y*4+j)*WIDE_OUTPUT_W+22+x*4;
                 row[0]=row[1]=row[2]=row[3]=ink;

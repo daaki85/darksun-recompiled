@@ -58,7 +58,8 @@ static int inventory_layout(unsigned ptr, Window w, Window parent)
             if (wide_shop_more()) region((PanelRect){251,155,42,12},(PanelRect){1006,520,210,60});
         } else region((PanelRect){232,0,88,179},(PanelRect){1542,86,352,716});
     }
-    region((PanelRect){0,0,48,200},(PanelRect){22,86,192,800});
+    region((PanelRect){0,0,48,184},(PanelRect){22,86,192,736});
+    region((PanelRect){0,184,55,13},(PanelRect){22,822,220,52});
     region((PanelRect){48,0,184,179},(PanelRect){214,86,736,716});
     static const PanelRect controls[]={
         {8,3,103,15}, {114,1,17,18}, {138,1,17,18}, {162,1,17,18},
@@ -160,6 +161,21 @@ static void field(uint32_t *dst,const uint8_t *live,int ink,int sx,int sy,
         }
 }
 
+/* Guest labels and values arrive in the same ink. Preserve the exact
+ * glyphs, splitting on the space before the value for the board colours. */
+static void labelled_field(uint32_t *dst,const uint8_t *live,int ink,int sx,int sy,
+                           int width,int dx,int dy)
+{
+    int gap=0,split=0;
+    for (int x=0;x<width;x++) {
+        if (!field_width(live,ink,sx+x,sy,1)) { gap++; continue; }
+        if (x>gap && gap>=2) split=x;
+        gap=0;
+    }
+    field(dst,live,ink,sx,sy,split,dx,dy,0xffffdf40);
+    field(dst,live,ink,sx+split,sy,width-split,dx+split*4,dy,0xfff8f4dd);
+}
+
 static void sheet_label(uint32_t *dst,int x,int y,int width,const char *text,uint32_t colour)
 {
     conversation_text(dst,(PanelRect){x,y,width,40},text,colour);
@@ -168,14 +184,15 @@ static void sheet_label(uint32_t *dst,int x,int y,int width,const char *text,uin
 static void sheet(uint32_t *dst,const uint8_t *live,int ink)
 {
     const uint32_t gold=0xffffdf40,white=0xfff8f4dd;
-    conversation_heading(dst,(PanelRect){1000,108,536,44},"Attributes",white);
-    field(dst,live,ink,236,45,67,1610,126,white);
+    conversation_heading(dst,(PanelRect){1000,148,536,44},"Attributes",white);
+    field(dst,live,ink,236,45,67,1610,150,gold);
     for (int i=0;i<6;i++)
-        field(dst,live,ink,236,55+7*i,38,1002+(i%3)*263,194+(i/3)*38,white);
-    field(dst,live,ink,236,115,80,1002,282,white);
-    field(dst,live,ink,236,101,84,1378,282,white);
-    field(dst,live,ink,236,15,65,1002,327,white);
-    field(dst,live,ink,275,36,45,1378,327,white);
+        labelled_field(dst,live,ink,236,55+7*i,38,1002+(i%3)*263,206+(i/3)*38);
+    labelled_field(dst,live,ink,236,115,38,1002,282);
+    labelled_field(dst,live,ink,275,115,45,1158,282);
+    labelled_field(dst,live,ink,236,101,84,1378,282);
+    labelled_field(dst,live,ink,236,15,65,1002,327);
+    labelled_field(dst,live,ink,275,36,45,1378,327);
     conversation_heading(dst,(PanelRect){1000,386,545,44},"Saving throws",white);
     const char *const labels[]={"Paralysis/Poison/Death","Rod/Staff/Wand","Petrification","Breath Weapon","Spell"};
     for (int i=0;i<5;i++) {
@@ -186,7 +203,7 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
     }
     if (field_width(live,ink,275,55,45)) {
         conversation_heading(dst,(PanelRect){1590,386,288,44},"Skills",white);
-        for (int i=0;i<6;i++) field(dst,live,ink,275,55+7*i,45,1590,446+36*i,white);
+        for (int i=0;i<6;i++) labelled_field(dst,live,ink,275,55+7*i,45,1590,446+36*i);
     }
     conversation_heading(dst,(PanelRect){1000,656,586,44},"Weapons",white);
     const int col[]={1002,1300,1504,1675,1764};
@@ -251,9 +268,10 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
                     (i==layout.count || (i==1 && replies(top_id))) &&
                     !conversation_stone_pixel(r.display,col,row)) continue;
                 unsigned offset=gy*320+r.guest.x+col*r.guest.w/r.display.w;
-                /* The extended frame already carries the stone beneath the
-                 * fourth portrait. Only overlay its HP, condition and icon. */
-                if (inventory && r.guest.x==0 && gy>=179 &&
+                /* The last HP line can extend past the 48-pixel portrait.
+                 * Transfer its lettering and shadow without bringing the
+                 * original screen's bottom border into the extended frame. */
+                if (inventory && r.guest.x==0 && r.guest.y==184 &&
                     inventory_background_pixel(offset,src[offset])) continue;
                 out[col]=palette[src[offset]];
             }
