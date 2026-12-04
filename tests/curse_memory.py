@@ -103,52 +103,57 @@ def cast(kit, process):
                 if overhead_open() == opening:
                     break
 
-    for _ in range(20):
-        turn = gd.whose_turn()
-        if turn == 2:
-            creature = gd.combatant_creature(turn)
-            points_offset = (gd.load_seg + moveback.POINTS_SEG) * 16 + moveback.POINTS_OFF
-            points, = struct.unpack('<h', mem.read(points_offset + 2 * creature, 2))
-            if points >= moveback.STEP:
-                break
-        if turn is not None and 0 <= turn <= 3:
-            x, y = map(int, playtest(kit, 'memberpos.py', turn)[-1].split())
-            if 0 <= x < 320 and 0 <= y < 200:
-                click(window, x, y)
-            xdotool('key', 'e')
-        time.sleep(.6)
-    else:
-        raise RuntimeError('Ester did not get a combat turn')
+    # The turn can still be passing as U is pressed: the USE screen then opens with every
+    # spell crossed out and the press does nothing. Close it and try again (three times).
+    for attempt in range(3):
+        for _ in range(20):
+            turn = gd.whose_turn()
+            if turn == 2:
+                creature = gd.combatant_creature(turn)
+                points_offset = (gd.load_seg + moveback.POINTS_SEG) * 16 + moveback.POINTS_OFF
+                points, = struct.unpack('<h', mem.read(points_offset + 2 * creature, 2))
+                if points >= moveback.STEP:
+                    break
+            if turn is not None and 0 <= turn <= 3:
+                x, y = map(int, playtest(kit, 'memberpos.py', turn)[-1].split())
+                if 0 <= x < 320 and 0 <= y < 200:
+                    click(window, x, y)
+                xdotool('key', 'e')
+            time.sleep(.6)
+        else:
+            raise RuntimeError('Ester did not get a combat turn')
 
-    xdotool('key', 'u')
-    # Let the USE screen paint and process the hover before the slow press.
-    time.sleep(.7)
-    xdotool('mousemove', '--window', window, 194, (59 * 6 + 4) // 5)
-    time.sleep(.6)
-    click(window, 194, 59)
-    time.sleep(.5)
-    target = next(((x, y) for _, name, x, y in foes(kit)
-                   if name == 'Templar' and 0 < x < 320 and 6 < y < 200), None)
-    if target is None:
-        raise RuntimeError('no visible Templar to target with Curse')
-    click(window, target[0], target[1] - 6)
-    for _ in range(32):
-        frame = screenshot(window)
-        # The actual Curse picture covers several thousand pixels with purple.
-        # The targeting cursor and the USE screen have only a few hundred.
-        pixels = frame.tobytes()
-        if sum(r > 110 and b > 125 and r > 1.5 * g and b > 1.6 * g
-               for r, g, b in zip(pixels[::3], pixels[1::3], pixels[2::3])) >= 1000:
-            sample = heapcheck.sample(mem.read, gd.load_seg)
-            frame.save(SHOTS / 'curse.png')
-            if sample is None:
-                raise RuntimeError('could not read DOS memory during Curse')
-            adjusted = sample.dos_free - RESERVE
-            print(f'{sample.dos_free:,} B free at Curse, {adjusted:,} B after the {RESERVE:,} B reserve')
-            if adjusted < MIN_FREE:
-                raise RuntimeError(f'need {MIN_FREE:,} B free at Curse after the reserve')
-            return
-    frame.save(SHOTS / 'last-frame.png')
+        xdotool('key', 'u')
+        # Let the USE screen paint and process the hover before the slow press.
+        time.sleep(.7)
+        xdotool('mousemove', '--window', window, 194, (59 * 6 + 4) // 5)
+        time.sleep(.6)
+        click(window, 194, 59)
+        time.sleep(.5)
+        target = next(((x, y) for _, name, x, y in foes(kit)
+                       if name == 'Templar' and 0 < x < 320 and 6 < y < 200), None)
+        if target is None:
+            raise RuntimeError('no visible Templar to target with Curse')
+        click(window, target[0], target[1] - 6)
+        for _ in range(32):
+            frame = screenshot(window)
+            # The actual Curse picture covers several thousand pixels with purple.
+            # The targeting cursor and the USE screen have only a few hundred.
+            pixels = frame.tobytes()
+            if sum(r > 110 and b > 125 and r > 1.5 * g and b > 1.6 * g
+                   for r, g, b in zip(pixels[::3], pixels[1::3], pixels[2::3])) >= 1000:
+                sample = heapcheck.sample(mem.read, gd.load_seg)
+                frame.save(SHOTS / 'curse.png')
+                if sample is None:
+                    raise RuntimeError('could not read DOS memory during Curse')
+                adjusted = sample.dos_free - RESERVE
+                print(f'{sample.dos_free:,} B free at Curse, {adjusted:,} B after the {RESERVE:,} B reserve')
+                if adjusted < MIN_FREE:
+                    raise RuntimeError(f'need {MIN_FREE:,} B free at Curse after the reserve')
+                return
+        frame.save(SHOTS / f'last-frame-{attempt + 1}.png')
+        xdotool('key', 'Escape')   # (the USE screen, or the spell's pointer, still up)
+        time.sleep(1)
     raise RuntimeError('the Curse animation was never seen')
 
 
