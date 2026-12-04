@@ -46,7 +46,8 @@ def compare(native, wide, languages=False):
     check_shadow((995, 200, 1868, 357), [4])  # attributes and modifiers
     check_shadow((995, 430, 1560, 633), [4])  # full save names and numbers
     check_shadow((1579, 435, 1880, 667), [4], optional=not languages)
-    check_shadow((995, 704, 1890, 897), [4])  # weapon headings and attacks
+    check_shadow((995, 704, 1890, 753), [4])  # weapon headings
+    check_shadow((1288, 754, 1890, 897), [4])  # damage, APR and THAC0
     # Every guest T-number belongs to the corresponding displayed weapon.
     rows = [y for y in range(122, 165, 7) if native.getpixel((298, y)) == source_ink]
     if not rows:
@@ -60,7 +61,7 @@ def compare(native, wide, languages=False):
              if [mask(x, y) for x in range(236, 242)] == [0, 4, 10, 17, 0, 0]]
     spacing = 34 if len(rows) + len(bites) > 3 else 42
     for i, y in enumerate(rows):
-        field(298, y, 22, 1764, 758+i*spacing)
+        field(304, y, 16, 1764, 758+i*spacing)
     for y in bites:
         close = next(x for x in range(243, 298)
                      if [mask(x+i, y) for i in range(6)] == [0, 17, 10, 4, 0, 0])

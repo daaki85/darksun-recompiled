@@ -37,6 +37,7 @@ enum { INVENTORY_WINDOW=13500, ITEM_WINDOW=15502 };
 static unsigned inventory_window, damage_owner, damage_window;
 static int sequel, last_damage_y=-1, damage_count;
 static struct { int row; char small[32], large[32]; } attacks[8];
+static struct { unsigned window; char text[64]; } weapon_names[7];
 static uint8_t inventory_back[320*200];
 static int have_inventory_back;
 
@@ -139,6 +140,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
         wide_shop_close();
         damage_owner=damage_window=inventory_window=0;
         have_inventory_back=damage_count=0;
+        memset(weapon_names,0,sizeof weapon_names);
         return;
     }
     unsigned head=ravager?0xa105:0xa12f, ptr=mem_read32(cpu,ds,head);
@@ -191,14 +193,47 @@ static int field_width(const uint8_t *live,int ink,int sx,int sy,int width)
     return 0;
 }
 
-static void field(uint32_t *dst,const uint8_t *live,int ink,int sx,int sy,
-                  int width,int dx,int dy,uint32_t colour)
+static void scaled_field(uint32_t *dst,const uint8_t *live,int ink,int sx,int sy,
+                  int width,int dx,int dy,int scale,uint32_t colour)
 {
     for (int shadow=1;shadow>=0;shadow--)
         for (int y=0;y<6;y++) for (int x=0;x<width;x++) {
             if (live[(sy+y)*320+sx+x]!=ink) continue;
-            inventory_ink_texel(dst,dx+x*4,dy+y*4,4,shadow,colour);
+            inventory_ink_texel(dst,dx+x*scale,dy+y*scale,scale,shadow,colour);
         }
+}
+
+static void field(uint32_t *dst,const uint8_t *live,int ink,int sx,int sy,
+                  int width,int dx,int dy,uint32_t colour)
+{
+    scaled_field(dst,live,ink,sx,sy,width,dx,dy,4,colour);
+}
+
+static void weapon_name(uint32_t *dst,const uint8_t *live,int ink,int y,int dx,int dy,int room)
+{
+    int row=(y-122)/7;
+    const char *name=weapon_names[row].text;
+    uint8_t glyphs[6][320]={{0}};
+    int sx=236;
+    int width=field_width(live,ink,sx,y,320-sx);
+    if (weapon_names[row].window==inventory_window && *name) {
+        inventory_field_text(glyphs,0,name);
+        /* A previous selection can occupy the same window. Only use a
+         * captured string when the visible glyphs agree with this frame. */
+        int matches=1;
+        for (int j=0;j<6 && matches;j++) for (int x=0;x<width;x++)
+            if ((live[(y+j)*320+236+x]==ink)!=glyphs[j][x]) { matches=0; break; }
+        if (matches) {
+            live=(const uint8_t *)glyphs;
+            sx=0;
+            ink=1;
+            y=0;
+            width=field_width(live,ink,0,0,320);
+        }
+    }
+    int scale=4;
+    while (scale>1 && (width+1)*scale>room) scale--;
+    scaled_field(dst,live,ink,sx,y,width,dx,dy+3*(4-scale),scale,0xfff8f4dd);
 }
 
 /* Guest labels and values arrive in the same ink. Preserve the exact
@@ -278,6 +313,7 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
     const int col[]={1002,1290,1484,1680,1764};
     const char *const headings[]={"Weapon","Small","Large","APR","THAC0"};
     for(int j=0;j<5;j++) sheet_label(dst,col[j],707,j==4?128:180,headings[j],gold);
+    int hit_x=298+conversation_line_width("T",1);
     int rows=0;
     for (int y=122;y<=164;y+=7) rows+=inventory_dice_row(live,ink,y);
     int spacing=rows>3?34:42;  /* three equipped weapons plus a racial bite */
@@ -287,7 +323,7 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
         int dy=758+n*spacing;
         int has_hit=field_width(live,ink,298,y,22);
         if (!inventory_dice_row(live,ink,y) && y<164 && inventory_dice_row(live,ink,y+7)) {
-            field(dst,live,ink,236,y,61,col[0],dy,white);
+            weapon_name(dst,live,ink,y,col[0],dy,col[1]-col[0]-8);
             y+=7;
             has_hit=field_width(live,ink,298,y,22);
         } else if (!inventory_dice_row(live,ink,y)) {
@@ -303,7 +339,7 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
             if (!has_hit) {
                 sheet_label(dst,col[4],dy-8,120,"N/A",white);
                 conversation_line(dst,1310,670,"Bite has no separate THAC0",2,white);
-            } else field(dst,live,ink,298,y,22,col[4],dy,white);
+            } else field(dst,live,ink,hit_x,y,320-hit_x,col[4],dy,white);
             n++;
             continue;
         }
@@ -323,7 +359,7 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
         } else {
             field(dst,live,ink,236,y,61,col[1],dy,white);
         }
-        if (has_hit) field(dst,live,ink,298,y,22,col[4],dy,white);
+        if (has_hit) field(dst,live,ink,hit_x,y,320-hit_x,col[4],dy,white);
         else sheet_label(dst,col[4],dy-8,65,"-",white);
         n++;
     }
@@ -412,6 +448,21 @@ static void copy_line(char *dest,size_t cap,const char *src,size_t len)
 
 void wide_screen_text(CPU *c,int kind)
 {
+    if (kind==9) {
+        unsigned window=mem_read32(c,c->ss,c->bp+6), next;
+        Window w;
+        if (!get_window(c,window,&w,&next) || w.id!=INVENTORY_WINDOW) return;
+        int y=mem_read16(c,c->ss,c->sp+6)+2;
+        if (y<122 || y>164 || (y-122)%7) return;
+        int row=(y-122)/7;
+        size_t len;
+        const char *name=guest_string(c,mem_read32(c,c->ss,c->sp),&len);
+        weapon_names[row].window=window;
+        weapon_names[row].text[0]=0;
+        if (name && len<sizeof weapon_names[row].text)
+            copy_line(weapon_names[row].text,sizeof weapon_names[row].text,name,len);
+        return;
+    }
     if (kind==3) {
         c->ax=1;
         return;

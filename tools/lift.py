@@ -257,6 +257,7 @@ def main(argv=None):
     panel_hooks = {}
     shelf_draw = None
     quote_site = None
+    weapon_name_site = None
     if TAG in ('ds1', 'ds1o', 'ds2', 'ds2o'):
         sequel = TAG.startswith('ds2')
         damage = (img.layout.get('tsr') or {}).get('inventory_damage', {})
@@ -267,6 +268,13 @@ def main(argv=None):
         # overlay. Resolve them after relocation, including a matched helper.
         prepare_file, draw_file = (0x906D5, 0x908B9) if sequel else (0x8347A, 0x8365D)
         for module in img.layout['modules']:
+            # Both paths (enchanted and ordinary) have pushed the final name
+            # pointer here, before the native print call clips it to its window.
+            weapon_fn, name_at = (0x7AF9E, 0x7B086) if sequel else (0x7286F, 0x72963)
+            if module['file'] <= weapon_fn < name_at < module['file'] + module['size']:
+                delta = module['seg'] * 16 - module['file']
+                if img.mem[delta+name_at:delta+name_at+5] == bytes.fromhex('66 ff 76 06 9a'):
+                    weapon_name_site = (delta + weapon_fn, name_at - module['file'])
             if module['file'] <= prepare_file < draw_file < module['file'] + module['size']:
                 delta = module['seg'] * 16 - module['file']
                 prepare = delta + prepare_file
@@ -504,6 +512,11 @@ def main(argv=None):
             # Observe the far-call arguments before the original prologue.
             body = body.replace(f'void {name}(CPU *cpu)\n{{',
                                 f'void {name}(CPU *cpu)\n{{\n    port_out8(cpu, PORT_WIDE_TEXT, {panel_hooks[lin]});', 1)
+        if weapon_name_site and lin == weapon_name_site[0]:
+            mark = f'L_{name}_{weapon_name_site[1]:06X}:;'
+            if mark not in body:
+                raise ValueError(f'missing weapon name draw at {mark}')
+            body = body.replace(mark, mark + '\n    port_out8(cpu, PORT_WIDE_TEXT, 9);', 1)
         if quote_site and lin == quote_site[0]:
             mark = f'L_{name}_{quote_site[1]:06X}:;'
             body = body.replace(mark, mark + '\n    port_out8(cpu, PORT_WIDE_TEXT, 7);', 1)
