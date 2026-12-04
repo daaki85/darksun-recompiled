@@ -78,8 +78,11 @@ void shelf_read_quote(CPU *c,unsigned ds,int sequel,ShelfPage *page)
 
 PanelRect shelf_cell(unsigned page,unsigned slot)
 {
+    /* Each native six-offer page is two columns by three rows. The next
+     * pair of pages continues below the first pair. */
     int col=2*(page&1)+slot/3;
-    return (PanelRect){1232+col*160,222+(int)(slot%3)*222,160,196};
+    int row=3*((page%SHELF_PAGES)/2)+slot%3;
+    return (PanelRect){1232+col*160,222+row*110,160,100};
 }
 
 PanelRect shelf_more_button(void)

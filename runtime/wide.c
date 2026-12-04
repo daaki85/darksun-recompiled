@@ -426,9 +426,10 @@ void wide_sample_windows(CPU *cpu)
 }
 
 static unsigned shop_segment,shop_object,shop_records,shop_total;
-static uint8_t preview[64000];
-static ShelfPage shown,other;
-static int in_shop_pass,shop_ready;
+static uint8_t preview[SHELF_PAGES][64000];
+static ShelfPage shown, shelf[SHELF_PAGES];
+static ShelfPage *drawing_page;
+static int shop_ready;
 static enum { SHOP_IDLE, SHOP_TURN, SHOP_WAIT, SHOP_PRESS, SHOP_RELEASE } shop_action;
 static ShelfOffer selected;
 static unsigned selected_buyer,selected_seller,target_page;
@@ -436,7 +437,7 @@ static int select_button,turn_only;
 static uint64_t shop_deadline,shop_started;
 
 int wide_shop_ready(void) { return shop_ready; }
-int wide_shop_more(void) { return shop_total>12; }
+int wide_shop_more(void) { return shop_total>SHELF_CAPACITY; }
 
 void wide_shop_close(void)
 {
@@ -450,6 +451,45 @@ unsigned wide_inventory_member(CPU *cpu)
     return mem_read16(cpu,g_game->entry_cs+(ravager?0x3e71:0x3931),ravager?0xb44:0x25b);
 }
 
+static int shop_preview(CPU *cpu,unsigned page_at,unsigned page,recomp_fn prepare,recomp_fn draw,
+                        ShelfPage *target,uint8_t *pixels)
+{
+    int budget=g_recomp_tick_budget,depth=g_in_int;
+    uint16_t enter=recomp_enter_ip;
+    failure=NULL;
+    wide_returns_save();
+    wide_drawing=1;
+    volatile unsigned expected_mask=0;
+    drawing_page=target;
+    if (!setjmp(escape)) {
+        start_pass(cpu,mem_read16(cpu,ds,camera),mem_read16(cpu,ds,camera+2));
+        mem_write16(&guest,ds,page_at,target->page);
+        push16(&guest,shop_object);
+        push32(&guest,shop_records);
+        call_view(prepare,3);
+        if (mem_read16(&guest,ds,page_at)==target->page) {
+            for (int slot=0;slot<6;slot++) {
+                unsigned ref=mem_read16(&guest,ds,(ravager?0x9b7a:0x9408)+2*slot);
+                if (ref!=0xffff) expected_mask|=1u<<slot;
+                push16(&guest,slot);
+                call_view(draw,1);
+            }
+            wide_vga_page(page,pixels);
+        }
+    }
+    wide_vga_end();
+    wide_returns_restore();
+    wide_drawing=0;
+    recomp_enter_ip=enter;
+    g_in_int=depth;
+    g_recomp_tick_budget=budget;
+    drawing_page=NULL;
+    if (failure || !expected_mask) return 0;
+    for (unsigned i=0;i<6;i++)
+        if (((expected_mask>>i)&1u)!=(target->offers[i].price[0]!=0)) return 0;
+    return 1;
+}
+
 static void shop_page(CPU *cpu)
 {
     unsigned page_at=ravager?0x2932:0x2ed0;
@@ -460,54 +500,31 @@ static void shop_page(CPU *cpu)
     shown.page=current;
     shown.seller=shop_object;
     shown.buyer=wide_inventory_member(cpu);
-    memset(&other,0,sizeof other);
-    other.page=current^1;
-    other.seller=shown.seller;
-    other.buyer=shown.buyer;
+    memset(shelf,0,sizeof shelf);
     shop_ready=0;
-    if (!prepare || !draw || (page!=0xa000 && page!=0xa400) ||
-        !conversation_art_load(ravager,g_game->tsr_cs!=0)) return;
-    int budget=g_recomp_tick_budget,depth=g_in_int;
-    uint16_t enter=recomp_enter_ip;
-    failure=NULL;
-    wide_returns_save();
-    wide_drawing=in_shop_pass=1;
-    volatile unsigned expected_mask=0;
-    if (!setjmp(escape)) {
-        start_pass(cpu,mem_read16(cpu,ds,camera),mem_read16(cpu,ds,camera+2));
-        mem_write16(&guest,ds,page_at,current^1);
-        push16(&guest,shop_object);
-        push32(&guest,shop_records);
-        call_view(prepare,3);
-        if (mem_read16(&guest,ds,page_at)==(current^1)) {
-            for (int slot=0;slot<6;slot++) {
-                unsigned ref=mem_read16(&guest,ds,(ravager?0x9b7a:0x9408)+2*slot);
-                if (ref!=0xffff) expected_mask|=1u<<slot;
-                push16(&guest,slot);
-                call_view(draw,1);
-            }
-            wide_vga_page(page,preview);
-        }
-    }
-    wide_vga_end();
-    wide_returns_restore();
-    wide_drawing=in_shop_pass=0;
-    recomp_enter_ip=enter;
-    g_in_int=depth;
-    g_recomp_tick_budget=budget;
-    shop_ready=!failure && shop_total>0;
-    for (unsigned i=0;i<6 && shop_ready;i++) {
+    if (!shop_total || current*6>=shop_total || !prepare || !draw ||
+        (page!=0xa000 && page!=0xa400) || !conversation_art_load(ravager,g_game->tsr_cs!=0)) return;
+    for (unsigned i=0;i<6;i++) {
         unsigned ref=mem_read16(cpu,ds,(ravager?0x9b7a:0x9408)+2*i);
-        if ((ref!=0xffff)!=(shown.offers[i].price[0]!=0) ||
-            ((expected_mask>>i)&1u)!=(other.offers[i].price[0]!=0)) shop_ready=0;
+        if ((ref!=0xffff)!=(shown.offers[i].price[0]!=0)) return;
     }
-    if (other.page*6<shop_total && !other.offers[0].price[0]) shop_ready=0;
+    unsigned first=current-current%SHELF_PAGES;
+    for (unsigned p=0;p<SHELF_PAGES;p++) {
+        ShelfPage *target=&shelf[p];
+        target->page=first+p;
+        if (target->page==current) { *target=shown; continue; }
+        if (target->page*6>=shop_total) continue;
+        target->seller=shown.seller;
+        target->buyer=shown.buyer;
+        if (!shop_preview(cpu,page_at,page,prepare,draw,target,preview[p])) return;
+    }
+    shop_ready=1;
     if (getenv("DS_WIDE_SHOP_TRACE")) {
         fprintf(stderr,"[shop] page=%u seller=%u buyer=%u offers=%u ready=%d purse=%u\n",
                 shown.page,shown.seller,shown.buyer,shop_total,shop_ready,
                 mem_read32(cpu,g_game->entry_cs+(ravager?0x3c13:0x3781),0x357));
-        for (unsigned p=0;p<2;p++) for (unsigned i=0;i<6;i++) {
-            const ShelfOffer *f=p?&other.offers[i]:&shown.offers[i];
+        for (unsigned p=0;p<SHELF_PAGES;p++) for (unsigned i=0;i<6;i++) {
+            const ShelfOffer *f=&shelf[p].offers[i];
             if (f->price[0]) fprintf(stderr,"[shop-offer] page=%u slot=%u record=%u item=%u quote=%s\n",
                 f->page,f->slot,f->record,f->item,f->price);
         }
@@ -520,7 +537,7 @@ static void shop_page(CPU *cpu)
 void wide_text_event(CPU *cpu,int kind)
 {
     if (!lock) return;
-    if (kind==7 && in_shop_pass) { shelf_read_quote(cpu,ds,ravager,&other); return; }
+    if (kind==7 && drawing_page) { shelf_read_quote(cpu,ds,ravager,drawing_page); return; }
     if (wide_drawing) return;
     SDL_LockMutex(lock);
     if (kind==5) {
@@ -541,20 +558,20 @@ void wide_text_event(CPU *cpu,int kind)
 
 void wide_shop_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live)
 {
-    for (unsigned p=0;p<2;p++) {
-        const ShelfPage *page=p?&other:&shown;
-        const uint8_t *frame=p?preview:live;
+    for (unsigned p=0;p<SHELF_PAGES;p++) {
+        const ShelfPage *page=&shelf[p];
+        const uint8_t *frame=page->page==shown.page?live:preview[p];
         for (unsigned i=0;i<6;i++) {
             const ShelfOffer *f=&page->offers[i];
             if (!f->price[0]) continue;
             PanelRect r=shelf_cell(page->page,i);
-            const int zoom=7;
+            const int zoom=4;
             for (int y=0;y<18*zoom;y++) for (int x=0;x<20*zoom;x++)
                 dst[(r.y+y)*WIDE_OUTPUT_W+r.x+(r.w-20*zoom)/2+x]=palette[frame[(f->y-18+y/zoom)*320+f->x-10+x/zoom]];
-            int scale=4;
+            int scale=3;
             while (scale>1 && conversation_line_width(f->price,scale)>r.w-8) scale--;
             int width=conversation_line_width(f->price,scale);
-            conversation_line(dst,r.x+(r.w-width)/2,r.y+18*zoom+6,f->price,scale,0xffffdf40);
+            conversation_line(dst,r.x+(r.w-width)/2,r.y+18*zoom,f->price,scale,0xffffdf40);
 
         }
     }
@@ -566,9 +583,8 @@ int wide_shop_press(int wx,int wy,int button)
     SDL_LockMutex(lock);
     int consumed=0;
     if (wide_screen_inventory() && shop_ready) {
-        const ShelfPage *pages[]={&shown,&other};
-        for (unsigned p=0;p<2;p++) for (unsigned i=0;i<6;i++) {
-            const ShelfPage *page=pages[p];
+        for (unsigned p=0;p<SHELF_PAGES;p++) for (unsigned i=0;i<6;i++) {
+            const ShelfPage *page=&shelf[p];
             if (!panel_contains(shelf_cell(page->page,i),wx,wy)) continue;
             consumed=1;
             if (shop_action!=SHOP_IDLE || !page->offers[i].price[0]) continue;
@@ -576,13 +592,13 @@ int wide_shop_press(int wx,int wy,int button)
             selected_buyer=shown.buyer;selected_seller=shown.seller;
             target_page=page->page;select_button=button;turn_only=0;
             shop_started=host_us();shop_deadline=0;
-            shop_action=p?SHOP_TURN:SHOP_PRESS;
+            shop_action=page->page==shown.page?SHOP_PRESS:SHOP_TURN;
         }
-        if (button==1 && shop_total>12 && panel_contains(shelf_more_button(),wx,wy)) {
+        if (button==1 && wide_shop_more() && panel_contains(shelf_more_button(),wx,wy)) {
             consumed=1;
             if (shop_action==SHOP_IDLE) {
                 selected_buyer=shown.buyer;selected_seller=shown.seller;
-                unsigned next=(shown.page&~1u)+2;
+                unsigned next=shown.page-shown.page%SHELF_PAGES+SHELF_PAGES;
                 target_page=next*6<shop_total?next:0;
                 turn_only=1;shop_deadline=0;shop_started=host_us();shop_action=SHOP_TURN;
             }

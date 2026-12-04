@@ -29,11 +29,13 @@ int main(void)
     assert(!shelf_same_offer(&page,&requested));
     requested.slot=6;
     assert(!shelf_same_offer(&page,&requested));
-    for (unsigned a=0;a<12;a++) {
+    for (unsigned a=0;a<SHELF_CAPACITY;a++) {
         PanelRect cell=shelf_cell(a/6,a%6);
         assert(cell.x+cell.w<=1894 && cell.y+cell.h<=886);
-        if (a%3==2) assert(cell.y+cell.h>=850);
-        for (unsigned b=0;b<12;b++) {
+        if (a>=12 && a%3==2) assert(cell.y+cell.h>=850);
+        PanelRect paged=shelf_cell(a/6+SHELF_PAGES,a%6);
+        assert(paged.x==cell.x && paged.y==cell.y);
+        for (unsigned b=0;b<SHELF_CAPACITY;b++) {
             PanelRect next=shelf_cell(b/6,b%6);
             assert(panel_contains(next,cell.x,cell.y)==(a==b));
             assert(panel_contains(next,cell.x+cell.w-1,cell.y+cell.h-1)==(a==b));

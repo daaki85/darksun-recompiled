@@ -3,6 +3,8 @@
 #include "wide_layout.h"
 #include "runtime.h"
 
+enum { SHELF_PAGES=4, SHELF_CAPACITY=6*SHELF_PAGES };
+
 typedef struct {
     unsigned record, item, entity, type, quantity, unit_price;
     unsigned page, slot;
