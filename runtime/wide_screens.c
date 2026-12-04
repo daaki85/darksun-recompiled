@@ -51,7 +51,7 @@ static int inventory_layout(unsigned ptr, Window w, Window parent)
                                  w.box.w*scale,w.box.h*scale});
     } else {
         inventory_window=ptr;
-        region((PanelRect){232,0,88,179},(PanelRect){990,96,352,716});
+        region((PanelRect){232,0,88,179},(PanelRect){1542,86,352,716});
     }
     region((PanelRect){0,0,48,200},(PanelRect){22,86,192,800});
     region((PanelRect){48,0,184,179},(PanelRect){214,86,736,716});

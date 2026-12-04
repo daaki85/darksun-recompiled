@@ -152,10 +152,8 @@ void inventory_frame(uint32_t *dst,const uint32_t *pal)
     /* One texture grid under the equipment and the purse. Retain the
      * native outer borders and fold the interior at native pixel scale. */
     for (int y=0;y<226;y++) {
-        int sy=y<179 ? y : y<192 ? 357-y : y-26;
         for (int x=0;x<468;x++) {
-            int sx=x<232?x:x<306?463-x:x-148;
-            uint32_t ink=pal[inventory[sy*320+sx]];
+            uint32_t ink=pal[inventory[inventory_stone_offset(x,y)]];
             for (int j=0;j<4;j++) {
                 uint32_t *row=dst+(86+y*4+j)*WIDE_OUTPUT_W+22+x*4;
                 row[0]=row[1]=row[2]=row[3]=ink;
