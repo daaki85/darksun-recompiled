@@ -81,17 +81,27 @@ def cast(kit, process):
         raise RuntimeError(f'the fountain ambush did not start (region {gd.region():#x})')
     if len(list(foes(kit))) < 10:
         raise RuntimeError('the fountain ambush has too few live opponents')
-    xdotool('key', 'm')
-    time.sleep(.6)
-    if struct.unpack('<H', mem.read(gd.ds * 16 + heapcheck.MAP_OPEN, 2))[0]:
-        raise RuntimeError('the overhead map did not open')
-    xdotool('key', 'm')
-    time.sleep(.6)
-    if not struct.unpack('<H', mem.read(gd.ds * 16 + heapcheck.MAP_OPEN, 2))[0]:
-        raise RuntimeError('the walkable map did not reopen')
+    # Hold the visible opponents before the map check so their turn cannot
+    # interrupt Ester's spell while the replay is waiting for input.
     for slot, _, x, y in foes(kit):
         if 0 <= x < 320 and 0 <= y < 200:
             playtest(kit, 'foeset.py', slot, 'eff=34')
+
+    def overhead_open():
+        return struct.unpack('<H', mem.read(gd.ds * 16 + heapcheck.MAP_OPEN, 2))[0] == 0
+
+    for opening in (True, False):
+        deadline = time.monotonic() + 10
+        while overhead_open() != opening:
+            if time.monotonic() >= deadline:
+                raise RuntimeError(f'the overhead map did not {"open" if opening else "close"}')
+            # The encounter may be animating when input first arrives.
+            # Check the native flag before sending another M.
+            xdotool('key', 'm')
+            for _ in range(10):
+                time.sleep(.1)
+                if overhead_open() == opening:
+                    break
 
     for _ in range(20):
         turn = gd.whose_turn()
@@ -111,8 +121,12 @@ def cast(kit, process):
         raise RuntimeError('Ester did not get a combat turn')
 
     xdotool('key', 'u')
+    # Let the USE screen paint and process the hover before the slow press.
     time.sleep(.7)
+    xdotool('mousemove', '--window', window, 194, (59 * 6 + 4) // 5)
+    time.sleep(.6)
     click(window, 194, 59)
+    time.sleep(.5)
     target = next(((x, y) for _, name, x, y in foes(kit)
                    if name == 'Templar' and 0 < x < 320 and 6 < y < 200), None)
     if target is None:
@@ -158,7 +172,7 @@ def main():
                '--input', LOAD_AMBUSH, '--seconds', '150']
         with (SHOTS / 'log.txt').open('w') as log:
             process = subprocess.Popen(cmd, cwd=game, stderr=log,
-                                       env=dict(os.environ, SDL_AUDIODRIVER='dummy'))
+                                       env=dict(os.environ, SDL_AUDIODRIVER='dummy', DS_CLOCK='1000000000'))
             try:
                 (temp / 'dsun.pid').write_text(str(process.pid))
                 time.sleep(53)
