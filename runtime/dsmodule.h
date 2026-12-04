@@ -19,7 +19,7 @@
 #ifndef DS_MODULE_H
 #define DS_MODULE_H
 
-#define DS_MODULE_ABI 1
+#define DS_MODULE_ABI 2              /* 2: GameDesc.host_panel */
 
 /* The functions the translated code calls: X(return type, name, (parameters), (arguments)).
  * DS_MODULE_VOIDS are those that return nothing. */

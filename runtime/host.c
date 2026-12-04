@@ -11,7 +11,7 @@
  * run can be tested without anyone at the keyboard. --shots DIR saves the
  * screen once a second.
  */
-#include "runtime.h"
+#include "wide.h"
 #include <SDL.h>
 #include <stdarg.h>
 #include <stdlib.h>
@@ -189,16 +189,19 @@ void host_mouse_set(int x, int y) { g_mx = x; g_my = y; }
 
 /* ---- scripted input ---------------------------------------------------------------- */
 typedef struct { double t; char what[64]; int a, b, c, d; } Act;
-static Act g_acts[256]; static int g_nacts, g_next_act;
+static Act g_acts[2048]; static int g_nacts, g_next_act;
 
 static void parse_input(const char *s)
 {
-    while (s && *s && g_nacts < 256) {
+    while (s && *s && (size_t)g_nacts < sizeof g_acts / sizeof *g_acts) {
         while (*s == ' ') s++;
         Act *a = &g_acts[g_nacts];
         char what[64];
         if (sscanf(s, "%lf:%63[^ ]", &a->t, what) != 2) break;
         if (!strncmp(what, "key=", 4)) { snprintf(a->what, sizeof a->what, "%s", what + 4); a->a = -1; }
+        else if (sscanf(what, "wideclick=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@wideclick");
+        else if (sscanf(what, "widerclick=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@widerclick");
+        else if (sscanf(what, "widemove=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@widemove");
         else if (sscanf(what, "click=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@click");
         else if (sscanf(what, "rclick=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@rclick");
         else if (sscanf(what, "rdrag=%d,%d,%d,%d", &a->a, &a->b, &a->c, &a->d) == 4) strcpy(a->what, "@rdrag");
@@ -209,13 +212,28 @@ static void parse_input(const char *s)
     }
 }
 
-static void run_actions(double now)
+static void run_actions(double now, int realtime)
 {
+    static double release_mouse, release_key;
+    static SDL_Scancode held_key;
+    if (release_mouse && now >= release_mouse) { g_mb = 0; release_mouse = 0; }
+    if (release_key && now >= release_key) { key(held_key, 0); release_key = 0; }
     while (g_next_act < g_nacts && g_acts[g_next_act].t <= now) {
         Act *a = &g_acts[g_next_act++];
         fprintf(stderr, "[input] %.1fs %s\n", now, a->what);
-        if (!strcmp(a->what, "@click")) {
-            g_mx = a->a; g_my = a->b; g_mb = 1; SDL_Delay(120); g_mb = 0;
+        if (!strcmp(a->what,"@wideclick") || !strcmp(a->what,"@widerclick")) {
+            int x,y,button=!strcmp(a->what,"@wideclick")?1:2;
+            if (!wide_enabled() || wide_shop_press(a->a,a->b,button)) continue;
+            if (wide_mouse(a->a,a->b,&x,&y)) {
+                g_mx=x;g_my=y;mouse_button(button);mouse_button(0);
+            }
+        } else if (!strcmp(a->what, "@widemove")) {  /* the pointer to a point of the wide picture */
+            int x, y;
+            if (wide_enabled() && wide_mouse(a->a, a->b, &x, &y)) { g_mx = x; g_my = y; }
+        } else if (!strcmp(a->what, "@click")) {
+            g_mx = a->a; g_my = a->b; g_mb = 1;
+            if (realtime) release_mouse = now + 0.120;
+            else { SDL_Delay(120); g_mb = 0; }
         } else if (!strcmp(a->what, "@rclick")) {
             g_mx = a->a; g_my = a->b; g_mb = 2; SDL_Delay(120); g_mb = 0;
         } else if (!strcmp(a->what, "@rdrag")) {         /* the right button held from one point to another: the game's pop-up menus */
@@ -240,7 +258,9 @@ static void run_actions(double now)
             if (!strcmp(nm, "RSHIFT")) s = SDL_SCANCODE_RSHIFT;
             if (!strcmp(nm, "CTRL")) s = SDL_SCANCODE_LCTRL;
             if (!strcmp(nm, "ALT")) s = SDL_SCANCODE_LALT;
-            key(s, 1); SDL_Delay(hold); key(s, 0);
+            key(s, 1);
+            if (realtime) { held_key = s; release_key = now + hold/1000.0; }
+            else { SDL_Delay(hold); key(s, 0); }
         }
     }
 }
@@ -290,13 +310,19 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         return 1;
     }
     g_lock = SDL_CreateMutex();
+    wide_init();
+    int measure_display = !headless && getenv("DS_RAV_DISPLAY_STATS") &&
+        (!strcmp(g_game->tag, "ds2") || !strcmp(g_game->tag, "ds2o"));
+    uint64_t previous_present = 0;
+    int bench = headless && getenv("DS_WIDE_STATS") != NULL;
     parse_input(input);
-    SDL_Window *win = NULL; SDL_Renderer *ren = NULL; SDL_Texture *tex = NULL;
+    SDL_Window *win = NULL; SDL_Renderer *ren = NULL; SDL_Texture *tex = NULL, *wide_tex = NULL;
     static int full;                                /* full screen now (F11, or dsun.ini's fullscreen=1) */
     if (!headless) {
         /* dsun.ini's display lines (runtime/main.c reads them): window=WxH, fullscreen=0|1,
          * scale=nearest|linear; the window's size and full screen are written back at exit */
-        int ww = g_window_w > 0 ? g_window_w : 960, wh = g_window_h > 0 ? g_window_h : 720;
+        int ww = g_window_w > 0 ? g_window_w : 960, wh = g_window_h > 0 ? g_window_h : (wide_enabled() ? 540 : 720);
+        if (measure_display) { ww = WIDE_OUTPUT_W; wh = WIDE_OUTPUT_H; }
         full = g_fullscreen;
         SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, g_scale_linear ? "linear" : "nearest");
         char title[200];                             /* (the game's title: "... (Obsidian Edition)" with the mod) */
@@ -330,6 +356,9 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     if (!g_game_thread) { fprintf(stderr, "[host] the game's thread could not be started: %s\n", SDL_GetError()); return 1; }
     static uint32_t px[640 * 400];       /* mode 13h's 320x200 (or 240), or text mode's 640x400 */
     static int pw = 320, ph = 200;       /* the picture as last drawn, shown in a 4:3 logical area pw x pw*3/4 */
+    static uint32_t wide_pixels[WIDE_OUTPUT_W * WIDE_OUTPUT_H];
+    int showing_wide = 0;
+    const char *fight_input = measure_display ? getenv("DS_RAV_BATTLE_INPUT") : NULL;
     double next_shot = 1.0;
     int shot = 0;
     while (g_exit_code < 0) {
@@ -361,6 +390,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                  * is left to apply: a 320x200 picture fills a 320x240 area. */
                 int wx = e.motion.x, wy = e.motion.y;
                 int x = wx, y = wy * ph / (pw * 3 / 4);
+                if (showing_wide && !wide_mouse(wx, wy, &x, &y)) continue;
                 g_mx = x < 0 ? 0 : x >= pw ? pw - 1 : x;
                 g_my = y < 0 ? 0 : y >= ph ? ph - 1 : y;
                 static int dbg = -1; if (dbg < 0) dbg = getenv("DS_TRACE_MOUSE") != NULL;
@@ -369,22 +399,64 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             }
             /* the driver's bits: 1 left, 2 right, 4 middle (the mod scrolls the map with the middle one held) */
             int bit = e.button.button == SDL_BUTTON_LEFT ? 1 : e.button.button == SDL_BUTTON_RIGHT ? 2 : e.button.button == SDL_BUTTON_MIDDLE ? 4 : 0;
-            if (e.type == SDL_MOUSEBUTTONDOWN) mouse_button(g_mb | bit);
+            if (e.type == SDL_MOUSEBUTTONDOWN) {
+                int x, y;
+                if (showing_wide) {
+                    if (wide_shop_press(e.button.x,e.button.y,bit)) continue;
+                    if (!wide_mouse(e.button.x, e.button.y, &x, &y)) continue;
+                    g_mx = x; g_my = y;
+                }
+                mouse_button(g_mb | bit);
+            }
             if (e.type == SDL_MOUSEBUTTONUP) mouse_button(g_mb & ~bit);
         }
-        run_actions(now);
+        if (fight_input && wide_benchmark_in_fight()) {
+            /* Stop the opening dialogue script as soon as combat starts. */
+            g_nacts = g_next_act = 0;
+            parse_input(fight_input);
+            for (int i=0; i<g_nacts; i++) g_acts[i].t += now;
+            fight_input = NULL;
+        }
+        run_actions(now, measure_display && now >= 25.0);
         { extern void audio_pump(void); audio_pump(); }
         if (!headless) {
             int w, h;
-            vga_render(px, &w, &h);
-            pw = w; ph = h;
-            SDL_Rect src = {0, 0, w, h};
-            SDL_UpdateTexture(tex, &src, px, w * 4);
-            SDL_RenderSetLogicalSize(ren, w, w * 3 / 4);               /* 4:3 */
-            SDL_RenderClear(ren);
-            SDL_RenderCopy(ren, tex, &src, NULL);
-            SDL_RenderPresent(ren);
-        } else SDL_Delay(16);
+            showing_wide = wide_present(wide_pixels);
+            unsigned sequence = measure_display ? wide_presented_sequence(showing_wide) : 0;
+            if (showing_wide && !wide_tex)
+                wide_tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
+                                             WIDE_OUTPUT_W, WIDE_OUTPUT_H);
+            if (showing_wide && wide_tex) {
+                SDL_UpdateTexture(wide_tex, NULL, wide_pixels, WIDE_OUTPUT_W * 4);
+                SDL_RenderSetLogicalSize(ren, WIDE_OUTPUT_W, WIDE_OUTPUT_H);
+                SDL_RenderClear(ren);
+                SDL_RenderCopy(ren, wide_tex, NULL, NULL);
+                SDL_RenderPresent(ren);
+            } else {
+                showing_wide = 0;
+                vga_render(px, &w, &h);
+                pw = w; ph = h;
+                SDL_Rect src = {0, 0, w, h};
+                SDL_UpdateTexture(tex, &src, px, w * 4);
+                SDL_RenderSetLogicalSize(ren, w, w * 3 / 4);               /* 4:3 */
+                SDL_RenderClear(ren);
+                SDL_RenderCopy(ren, tex, &src, NULL);
+                SDL_RenderPresent(ren);
+            }
+            if (measure_display) {
+                uint64_t end = host_us();
+                fprintf(stderr, "[rav-present] at=%llu dt=%llu wide=%d seq=%u\n",
+                        (unsigned long long)end, (unsigned long long)(end-previous_present), showing_wide, sequence);
+                previous_present = end;
+            }
+        } else {
+            if (bench) {
+                uint64_t begin = host_us();
+                if (wide_present(wide_pixels))
+                    fprintf(stderr, "[wide-present] us=%llu\n", (unsigned long long)(host_us()-begin));
+            }
+            SDL_Delay(16);
+        }
         if (shots && now >= next_shot) {
             char p[1024];
             snprintf(p, sizeof p, "%s/shot_%03d.bmp", shots, shot++);

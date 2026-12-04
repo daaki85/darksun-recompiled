@@ -124,7 +124,7 @@ def run_case(path, update, root=ROOT):
         cmd += ['--game', f'game/{game}', '--build', f'build/{game}']
     if case.get('input'):
         cmd += ['--input', case['input']]
-    env = dict(os.environ, DS_QUIET='', DS_CLOCK='1000000000')   # the clock pinned: the same dice every run
+    env = dict(os.environ, DS_QUIET='', DS_WIDE='0', DS_CLOCK='1000000000')   # the clock pinned: the same dice every run
     if case.get('game') in ('ds1o', 'ds2o') and 'DS_RULES' not in env:    # the mod's rule switches, as its Loader sets them (runtime/main.c)
         env['DS_RULES'] = mod_rules(case.get('game') == 'ds2o')
     env.update(case.get('env', {}))                 # a case's own variables (DS_MT32_PORT, ...)
