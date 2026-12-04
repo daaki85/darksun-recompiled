@@ -11,15 +11,18 @@ int main(void)
                   "class 8\ntitle Thief\ntext Sly.\nneed DEX\nend\n"
                   "kit 0 3 2\ntitle Sentinel\ntext Guards.\nneed Fighter\ngives AC\ncosts speed\nend\n"
                   "kit 4 3,8 1\ntitle Shadowblade\ntext Both.\nneed half-elf fighter/thief\ngives x\ncosts y\nend\n"
-                  "sphere 1 3\ntitle Sphere of fire\nwield obsidian\nspells 2nd: Flame Blade\nend\n"
-                  "sphere 2 3\ntitle Sphere of fire\nwield obsidian\nspells 7th: Firestorm\nend\n"
-                  "discipline 2\ntitle Psychometabolism\ntext Four.\npowers Biofeedback (6)\nend\n";
-    assert(creation_index_parse(data, strlen(data)) == 7);
+                  "class 1\ntitle Cleric\ntext Pious.\nneed WIS\nlimits wield\nend\n"
+                  "race 5\ntitle Half-giant\ntext Huge.\nscores STR +4\nnotes double hit dice\nclasses Cleric\nend\n"
+                  "sphere 3\ntitle Sphere of fire\ntext The flame.\nwield obsidian\nend\n"
+                  "discipline 2\ntitle Psychometabolism\ntext Body.\nabout Every character.\nend\n";
+    assert(creation_index_parse(data, strlen(data)) == 8);
+    assert(!strcmp(creation_find("class 1")->limits, "wield") && !creation_find("class 3")->limits);
+    assert(creation_race(5) && !strcmp(creation_race(5)->scores, "STR +4") && !strcmp(creation_race(5)->classes, "Cleric"));
+    assert(!creation_race(1) && !creation_race(0) && !creation_race(9));
     /* The lists' marks: one bit, 80h the first row */
-    assert(creation_sphere(1, 0x20) && !strcmp(creation_sphere(1, 0x20)->spells, "2nd: Flame Blade"));
-    assert(creation_sphere(2, 0x20) && !strcmp(creation_sphere(2, 0x20)->spells, "7th: Firestorm"));
-    assert(!creation_sphere(1, 0) && !creation_sphere(1, 0x40) && !creation_sphere(1, 0x30));
-    assert(creation_discipline(0x40) && !strcmp(creation_discipline(0x40)->powers, "Biofeedback (6)"));
+    assert(creation_sphere(0x20) && !strcmp(creation_sphere(0x20)->wield, "obsidian"));
+    assert(!creation_sphere(0) && !creation_sphere(0x40) && !creation_sphere(0x30));
+    assert(creation_discipline(0x40) && !strcmp(creation_discipline(0x40)->about, "Every character."));
     assert(!creation_discipline(0x10) && !creation_discipline(0));
     const CreationEntry *e[3];
     uint8_t fighter[3] = {3, 0, 0}, pair[3] = {8, 3, 0}, none[3] = {0, 0, 0};

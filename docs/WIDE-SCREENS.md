@@ -53,16 +53,23 @@ there is no seam (`creation_fold`). The live board sits at texel (5, 35), guest 
 figures, words and buttons) it is drawn over the stone, so its own edge goes and the stone simply
 continues. On the right a burned parchment (BMP 13005, its edges kept and its middle mirrored to
 144×196 texels) lines up with the board's own patches, and carries the manual's words for what was
-picked last: the class (or each class of a multiclass character), the kit, the priest's sphere
-(what it may wield and its own spells, each game's own) or the psionic discipline (its powers and
-their PSP). The class, kit and sphere come from the creation sheet; the lists' marks, which the
+picked last: the race while no class is chosen (its lines, score changes, classes and notes), the
+class (or each class of a multiclass character), the kit, the priest's sphere (what it is, and what
+it may wield only for a character its sphere binds: a cleric, a cleric's kit, a Seeker, a Grove
+Warden; the Battle Dancer's own rule instead) or the psionic discipline (what it is, and every
+character's psionics). The class, kit and sphere come from the creation sheet; the lists' marks, which the
 game keeps outside it until DONE, from SL DS:4980h and Ravager DS:42C0h (the discipline: 80h the
 first row) and the byte two on (the sphere: 80h air, 40h earth, 20h fire, 10h water). Titles and
 labels are in the class buttons' capitals; the text is in the game font in a dark ink, at the
-board's own 4× (a long kit description gives up its last sentences rather than shrink; only what
-still doesn't fit goes to 3× or 2×). A class shows its line from the Player's Guide ("How it
-plays", its needs and hit die); a kit its description, who may take it, and what it gains and
+board's own 4× (a kit whose whole description doesn't fit goes to 3×, as the Healer, Myrmidon,
+Battle Dancer and Spellarcher do; past that it gives up its last sentences, and a race its last
+notes). A class shows its line from the Player's Guide ("How it plays", its needs and hit die); a
+kit its description, who may take it (a multiclass kit's race and classes), and what it gains and
 costs, from KITS.md.
+
+STORE and RECALL sit 8 texels lower than on the stock board, clear of the scores above them:
+the game's own buttons are drawn there, the bare stone where they were, and the mouse over them
+is moved back up for the game (the pointer drawn where the mouse is).
 
 A new character's picks after DONE (its first spells, 17500; its psionic powers, 17501; a
 warrior's weapon specs, DSCLOG's 3021) are drawn as a level-up's over the map: as large as fits
@@ -72,7 +79,8 @@ board as it was before the window opened, its clicks through the same transform.
 The Loader writes the text (its `dsloader/creationinfo.py`, read from the manual itself so the
 two never differ) to its launch folder and names the file in `DS_WIDE_CREATION`: plain ASCII,
 `DSC1` then one record a subject (`class 3` or `kit RACE CLASSES N`, then `title`, `text`, `need`,
-`gives`, `costs` lines, then `end`; `sphere GAME N` with `wield` and `spells`, `discipline N` with `text` and `powers`). The panel follows the creation sheet (far pointer SL
+`gives`, `costs` and `limits` lines, then `end`; `race N` with `scores`, `notes` and `classes`,
+`sphere N` with `text` and `wield`, `discipline N` with `text` and `about`). The panel follows the creation sheet (far pointer SL
 DS:119Ch, Ravager DS:1429h; race, classes and kit byte at +18h/+21h/+43h, Ravager +12h/+1Bh/+3Dh)
 every 50 ms. A stock game has no index, and its creation stays the whole picture at 5×.
 

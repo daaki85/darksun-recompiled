@@ -29,7 +29,8 @@ int creation_index_parse(char *data, size_t length)
             if (cur.key && cur.title && nentries < CREATION_ENTRIES) entries[nentries++] = cur;
             memset(&cur, 0, sizeof cur);
         } else if (!strncmp(p, "class ", 6) || !strncmp(p, "kit ", 4) ||
-                   !strncmp(p, "sphere ", 7) || !strncmp(p, "discipline ", 11)) {
+                   !strncmp(p, "race ", 5) || !strncmp(p, "sphere ", 7) ||
+                   !strncmp(p, "discipline ", 11)) {
             memset(&cur, 0, sizeof cur);
             cur.key = p;
         } else if (space) {
@@ -40,9 +41,12 @@ int creation_index_parse(char *data, size_t length)
             else if (!strcmp(p, "need")) cur.need = value;
             else if (!strcmp(p, "gives")) cur.gives = value;
             else if (!strcmp(p, "costs")) cur.costs = value;
+            else if (!strcmp(p, "limits")) cur.limits = value;
+            else if (!strcmp(p, "scores")) cur.scores = value;
+            else if (!strcmp(p, "notes")) cur.notes = value;
+            else if (!strcmp(p, "classes")) cur.classes = value;
             else if (!strcmp(p, "wield")) cur.wield = value;
-            else if (!strcmp(p, "spells")) cur.spells = value;
-            else if (!strcmp(p, "powers")) cur.powers = value;
+            else if (!strcmp(p, "about")) cur.about = value;
         }
         p = nl + 1;
     }
@@ -88,12 +92,20 @@ static int marked_row(int bits)
     return 0;
 }
 
-const CreationEntry *creation_sphere(int game, int bits)
+const CreationEntry *creation_sphere(int bits)
 {
     char key[24];
     int row = marked_row(bits);
     if (!row) return NULL;
-    snprintf(key, sizeof key, "sphere %d %d", game, row);
+    snprintf(key, sizeof key, "sphere %d", row);
+    return creation_find(key);
+}
+
+const CreationEntry *creation_race(int race)
+{
+    char key[24];
+    if (race < 1 || race > 8) return NULL;
+    snprintf(key, sizeof key, "race %d", race);
     return creation_find(key);
 }
 
@@ -126,7 +138,7 @@ static int active, loaded, sequel, modded, focus, picking;
 static PanelRect pick_box;
 static const CreationEntry *picked;
 static char *index_data;
-static const CreationEntry *shown[3];
+static const CreationEntry *shown[3], *race_shown;
 static int nshown;
 
 static void load_index(void)
@@ -190,7 +202,8 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
     else if (sphere != last_sphere && sphere) focus = 1;
     else if (discipline != last_discipline && discipline) focus = 2;
     last_subject = subject; last_sphere = sphere; last_discipline = discipline;
-    picked = focus == 1 ? creation_sphere(ravager ? 2 : 1, sphere)
+    race_shown = nshown ? NULL : creation_race(cpu->mem[at+race]);
+    picked = focus == 1 ? creation_sphere(sphere)
            : focus == 2 ? creation_discipline(discipline) : NULL;
     active = 1;
 }
@@ -248,7 +261,16 @@ static WindowStack pick_stack(void)
     return stack;
 }
 
-static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live);
+static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer);
+
+/* STORE and RECALL (the same place in both games) sit a little lower on the wide board, where
+ * it has room: the game's own buttons are moved, and the mouse over them mapped back. */
+enum { BUTTONS_X = 88, BUTTONS_Y = 185, BUTTONS_W = 119, BUTTONS_H = 15, BUTTONS_DROP = 8 };
+static int pointer_lowered;
+static int in_buttons(int bx, int by)
+{
+    return bx >= BUTTONS_X && by >= BUTTONS_Y && bx < BUTTONS_X + BUTTONS_W && by < BUTTONS_Y + BUTTONS_H;
+}
 
 int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
 {
@@ -265,12 +287,12 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
             newer_at = now;
             have_before = 1;
         }
-        return active && draw_board(dst, pal, live);
+        return active && draw_board(dst, pal, live, pointer);
     }
     /* Spells, powers or weapon specs for a new character: the board behind, darkened, and the
      * window large and centred, as over the map (window_zoom). */
     const uint8_t *board = have_before ? before : live;
-    if (!(have_before ? before_board : active) || !draw_board(dst, pal, board)) {
+    if (!(have_before ? before_board : active) || !draw_board(dst, pal, board, NULL)) {
         unsigned edge = board[0]==board[319] && board[0]==board[63680] && board[0]==board[63999] ? board[0] : 0;
         for (int i = 0; i < WIDE_OUTPUT_W*WIDE_OUTPUT_H; i++) dst[i] = pal[edge];
         for (int i = 0; i < 64000; i++) {
@@ -290,7 +312,7 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
     return 1;
 }
 
-static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live)
+static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
 {
     static uint8_t stone[320*200], patch[90*125];
     if (!creation_art_load(sequel, modded, stone, patch)) return 0;
@@ -302,10 +324,22 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live)
             int sy = creation_fold(ty, CREATION_TEXELS_H, 200, CREATION_BOARD_Y, 24);
             unsigned index = stone[sy*320 + sx];
             int bx = tx - CREATION_BOARD_X, by = ty - CREATION_BOARD_Y;
-            if (bx >= 0 && by >= 0 && bx < 320 && by < 200 && live[by*320 + bx] != stone[by*320 + bx])
-                index = live[by*320 + bx];
+            if (in_buttons(bx, by - BUTTONS_DROP)) by -= BUTTONS_DROP;  /* STORE and RECALL, lower */
+            else if (in_buttons(bx, by)) by = -1;                      /* (bare stone where they were) */
+            if (bx >= 0 && by >= 0 && bx < 320 && by < 200) {
+                unsigned at = by*320 + bx, value = pointer && pointer[at] && have_before ? newer[at] : live[at];
+                if (value != stone[at]) index = value;
+            }
             texel(dst, tx, ty, pal[index]);
         }
+    /* The pointer where the mouse is: over the lowered buttons the game has it a little higher. */
+    if (pointer)
+        for (int at = 0; at < 64000; at++)
+            if (pointer[at]) {
+                int bx = at % 320, by = at / 320 + (pointer_lowered ? BUTTONS_DROP : 0);
+                if (by < CREATION_TEXELS_H - CREATION_BOARD_Y)
+                    texel(dst, CREATION_BOARD_X + bx, CREATION_BOARD_Y + by, pal[live[at]]);
+            }
     /* The parchment: its burned edges kept, its middle mirrored to size. */
     for (int ty = 0; ty < CREATION_PATCH_H; ty++)
         for (int tx = 0; tx < CREATION_PATCH_W; tx++) {
@@ -314,41 +348,72 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live)
             unsigned index = patch[sy*90 + sx];
             if (index) texel(dst, CREATION_PATCH_X + tx, CREATION_PATCH_Y + ty, pal[index]);
         }
-    if (!nshown && !picked) return 1;
+    if (!nshown && !picked && !race_shown) return 1;
     int left = (CREATION_PATCH_X + 7)*CREATION_SCALE, width = (CREATION_PATCH_W - 13)*CREATION_SCALE;
     int top = (CREATION_PATCH_Y + 7)*CREATION_SCALE;
     int bottom = (CREATION_PATCH_Y + CREATION_PATCH_H - 6)*CREATION_SCALE;
     Block b[16];
     int count = 0;
-    char text[1024];
-    if (picked) {
+    char text[1024], notes[1024];
+    text[0] = notes[0] = 0;
+    if (picked && picked->wield) {
+        /* A sphere: what it is, and its weapons only for a character they bind */
+        const char *limits = NULL;
+        for (int i = 0; i < nshown && !limits; i++) limits = shown[i]->limits;
         b[count++] = (Block){picked->title, 1, 0};
         b[count++] = (Block){picked->text, 0, 3};
-        if (picked->wield) {
+        if (limits && !strcmp(limits, "wield")) {
             b[count++] = (Block){"May wield", 1, 4};
             b[count++] = (Block){picked->wield, 0, 2};
-            b[count++] = (Block){"Its own spells", 1, 4};
-            b[count++] = (Block){picked->spells, 0, 2};
+        } else if (limits) {
+            b[count++] = (Block){"Weapons", 1, 4};
+            b[count++] = (Block){limits, 0, 2};
         }
-        if (picked->powers) {
-            b[count++] = (Block){"Powers and PSP", 1, 4};
-            b[count++] = (Block){picked->powers, 0, 2};
+    } else if (picked) {
+        /* A discipline: what it is, and what every character's psionics are */
+        b[count++] = (Block){picked->title, 1, 0};
+        b[count++] = (Block){picked->text, 0, 3};
+        b[count++] = (Block){"Psionics", 1, 4};
+        b[count++] = (Block){picked->about, 0, 2};
+    } else if (!nshown) {
+        const CreationEntry *e = race_shown;
+        snprintf(notes, sizeof notes, "%s", e->notes ? e->notes : "");
+        b[count++] = (Block){e->title, 1, 0};
+        b[count++] = (Block){e->text, 0, 3};
+        b[count++] = (Block){"Scores", 1, 4};
+        b[count++] = (Block){e->scores, 0, 2};
+        b[count++] = (Block){"Classes", 1, 4};
+        b[count++] = (Block){e->classes, 0, 2};
+        if (*notes && strcmp(notes, e->text ? e->text : "")) {
+            b[count++] = (Block){"Notes", 1, 4};
+            b[count++] = (Block){notes, 0, 2};
+        }
+        /* At the board's own size: long notes give up their last parts. */
+        while (blocks(NULL, b, count, left, top, width, 4, bottom) < 0) {
+            char *cut = NULL;
+            for (char *q = notes; (q = strstr(q, "; ")); q++) cut = q;
+            if (!cut) break;
+            *cut = 0;
         }
     } else if (nshown == 1) {
         const CreationEntry *e = shown[0];
         snprintf(text, sizeof text, "%s", e->text ? e->text : "");
         b[count++] = (Block){e->title, 1, 0};
         b[count++] = (Block){text, 0, 3};
-        b[count++] = (Block){e->gives ? "Who may take it" : "Needs", 1, 4};
-        b[count++] = (Block){e->need, 0, 2};
+        /* Who may take it: a class's own needs, a multiclass kit's race and classes (a one-class
+         * kit's is its class, marked on the board already) */
+        if (!e->gives || strncmp(e->key, "kit 0 ", 6)) {
+            b[count++] = (Block){e->gives ? "Who may take it" : "Needs", 1, 4};
+            b[count++] = (Block){e->need, 0, 2};
+        }
         if (e->gives) {
             b[count++] = (Block){"Gains", 1, 4};
             b[count++] = (Block){e->gives, 0, 2};
             b[count++] = (Block){"Costs", 1, 4};
             b[count++] = (Block){e->costs, 0, 2};
         }
-        /* The board's own size first: a long description gives up its last sentences. */
-        while (blocks(NULL, b, count, left, top, width, 4, bottom) < 0) {
+        /* The whole description at 4x, or at 3x; past that it gives up its last sentences. */
+        while (blocks(NULL, b, count, left, top, width, 3, bottom) < 0) {
             char *cut = NULL;
             for (char *q = text; (q = strstr(q, ". ")); q++) cut = q;
             if (!cut) break;
@@ -377,9 +442,13 @@ int wide_creation_mouse(int wx, int wy, int *x, int *y, int *hit)
         return 1;
     }
     if (!active) return 0;
-    *hit = wx >= CREATION_LEFT && wy >= CREATION_TOP &&
-           wx < CREATION_LEFT + 320*CREATION_SCALE && wy < CREATION_TOP + 200*CREATION_SCALE;
-    if (*hit) { *x = (wx - CREATION_LEFT)/CREATION_SCALE; *y = (wy - CREATION_TOP)/CREATION_SCALE; }
+    int bx = wx >= CREATION_LEFT ? (wx - CREATION_LEFT)/CREATION_SCALE : -1;
+    int by = wy >= CREATION_TOP ? (wy - CREATION_TOP)/CREATION_SCALE : -1;
+    pointer_lowered = in_buttons(bx, by - BUTTONS_DROP);
+    if (pointer_lowered) by -= BUTTONS_DROP;
+    else if (in_buttons(bx, by)) { bx = 2; by = 2; }   /* where they were: bare stone */
+    *hit = bx >= 0 && by >= 0 && bx < 320 && by < 200;
+    if (*hit) { *x = bx; *y = by; }
     return 1;
 }
 #endif

@@ -16,8 +16,9 @@ What changed, newest first. The dates are the commits'.
 - Character creation with the Obsidian Edition: the board widened to fill the screen with the
   game's own stone, a burned parchment beside it with the manual's words for the class or kit
   being made (what it is, who may take it, what it gains and costs), from the text the Loader now
-  publishes (`DS_WIDE_CREATION`), and for the sphere or psionic discipline just picked; each game
-  uses its own stone and parchment. A new character's first spells, psionic powers and weapon
+  publishes (`DS_WIDE_CREATION`), the race's while no class is chosen, and a short line for the
+  sphere or psionic discipline just picked (a sphere's weapons for those it binds); STORE and
+  RECALL a little lower; each game uses its own stone and parchment. A new character's first spells, psionic powers and weapon
   specs come up large and centred over the darkened board.
 
 **The combat log's panel drawn by the program** (1 December; widescreen phase 1, both games)

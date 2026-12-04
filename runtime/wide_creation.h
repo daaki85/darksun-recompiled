@@ -21,7 +21,13 @@ enum { CREATION_SCALE = 4, CREATION_TEXELS_W = 480, CREATION_TEXELS_H = 270,
  * stays in place, and the rest mirrors that interior. */
 int creation_fold(int texel, int length, int source, int offset, int edge);
 
-typedef struct { const char *key, *title, *text, *need, *gives, *costs, *wield, *spells, *powers; } CreationEntry;
+/* A record's fields: a class or kit's title, text, need, gives, costs and limits (what a sphere
+ * means for its weapons: "wield", a rule of its own, or none); a race's scores, notes and
+ * classes; a sphere's wield; a discipline's about. */
+typedef struct {
+    const char *key, *title, *text, *need, *gives, *costs, *limits, *scores, *notes, *classes,
+               *wield, *about;
+} CreationEntry;
 
 /* Parse an index ("DSC1" then key / field lines / "end" records). DATA is
  * kept and changed in place. Returns the number of records, 0 if not one. */
@@ -30,9 +36,10 @@ const CreationEntry *creation_find(const char *key);
 /* The subjects of the character being made, as its sheet has them: its kit
  * when one is chosen, else its classes (one record each). Returns how many. */
 int creation_subjects(int race, const uint8_t classes[3], int kit_byte, const CreationEntry *out[3]);
-/* A priest's sphere (the creation byte: 80h air, 40h earth, 20h fire, 10h water) for the game
- * (1 Shattered Lands, 2 Ravager), and a psionic discipline (80h, 40h, 20h): NULL if none. */
-const CreationEntry *creation_sphere(int game, int bits);
+/* A priest's sphere (the creation byte: 80h air, 40h earth, 20h fire, 10h water), a psionic
+ * discipline (80h, 40h, 20h) and a race (the sheet's byte, 1-8): NULL if none. */
+const CreationEntry *creation_sphere(int bits);
+const CreationEntry *creation_race(int race);
 const CreationEntry *creation_discipline(int bits);
 
 #ifndef CREATION_PURE
