@@ -29,7 +29,7 @@ int creation_index_parse(char *data, size_t length)
             if (cur.key && cur.title && nentries < CREATION_ENTRIES) entries[nentries++] = cur;
             memset(&cur, 0, sizeof cur);
         } else if (!strncmp(p, "class ", 6) || !strncmp(p, "kit ", 4) ||
-                   !strncmp(p, "race ", 5) || !strncmp(p, "sphere ", 7) ||
+                   !strncmp(p, "race ", 5) || !strncmp(p, "multi ", 6) || !strncmp(p, "sphere ", 7) ||
                    !strncmp(p, "discipline ", 11)) {
             memset(&cur, 0, sizeof cur);
             cur.key = p;
@@ -47,6 +47,7 @@ int creation_index_parse(char *data, size_t length)
             else if (!strcmp(p, "classes")) cur.classes = value;
             else if (!strcmp(p, "wield")) cur.wield = value;
             else if (!strcmp(p, "about")) cur.about = value;
+            else if (!strcmp(p, "uses")) cur.uses = value;
         }
         p = nl + 1;
     }
@@ -74,6 +75,11 @@ int creation_subjects(int race, const uint8_t classes[3], int kit_byte, const Cr
         if (n == 1) snprintf(key, sizeof key, "kit 0 %d %d", c[0], kit);
         else if (n == 2) snprintf(key, sizeof key, "kit %d %d,%d %d", race, c[0], c[1], kit);
         else snprintf(key, sizeof key, "kit %d %d,%d,%d %d", race, c[0], c[1], c[2], kit);
+        if ((out[0] = creation_find(key))) return 1;
+    }
+    if (n > 1) {                               /* the combination's own entry, if the index has one */
+        if (n == 2) snprintf(key, sizeof key, "multi %d,%d", c[0], c[1]);
+        else snprintf(key, sizeof key, "multi %d,%d,%d", c[0], c[1], c[2]);
         if ((out[0] = creation_find(key))) return 1;
     }
     int found = 0;
@@ -227,12 +233,23 @@ static int blocks(uint32_t *dst, const Block *b, int count, int x, int y, int wi
         if (!b[i].text || !*b[i].text) continue;
         y += b[i].gap*scale;
         if (b[i].capitals) {                   /* labels at the board's own size */
-            if (y + 7*CREATION_SCALE > limit) return -1;
-            /* (one too long for the parchment, as PSYCHOMETABOLISM, with its letters closer) */
-            int gap = CREATION_SCALE;
-            while (gap > 0 && parchment_capitals(NULL, x, y, b[i].text, CREATION_SCALE, gap, 0) > width) gap--;
-            if (dst) parchment_capitals(dst, x, y, b[i].text, CREATION_SCALE, gap, ink_for());
-            y += 7*CREATION_SCALE;
+            /* (a combination of classes too long for a line goes on after a slash, on the next) */
+            char line[64];
+            for (const char *rest = b[i].text; *rest; ) {
+                size_t len = strlen(rest);
+                if (len >= sizeof line) len = sizeof line - 1;
+                memcpy(line, rest, len); line[len] = 0;
+                for (char *slash; parchment_capitals(NULL, x, y, line, CREATION_SCALE, 1, 0) > width
+                                  && (slash = strrchr(line, '/')) && slash[1]; )
+                    slash[1] = 0;
+                rest += strlen(line);
+                if (y + 7*CREATION_SCALE > limit) return -1;
+                /* (one too long for the parchment, as PSYCHOMETABOLISM, with its letters closer) */
+                int gap = CREATION_SCALE;
+                while (gap > 0 && parchment_capitals(NULL, x, y, line, CREATION_SCALE, gap, 0) > width) gap--;
+                if (dst) parchment_capitals(dst, x, y, line, CREATION_SCALE, gap, ink_for());
+                y += 7*CREATION_SCALE + (*rest ? 2*CREATION_SCALE : 0);
+            }
             continue;
         }
         int h = text_height(b[i].text, width, scale);
@@ -406,6 +423,10 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, c
         snprintf(text, sizeof text, "%s", e->text ? e->text : "");
         b[count++] = (Block){e->title, 1, 0};
         b[count++] = (Block){text, 0, 3};
+        if (e->uses) {                         /* a combination of classes: what it may use */
+            b[count++] = (Block){"May use", 1, 4};
+            b[count++] = (Block){e->uses, 0, 2};
+        }
         /* Who may take it: a class's own needs, a multiclass kit's race and classes (a one-class
          * kit's is its class, marked on the board already) */
         if (!e->gives || strncmp(e->key, "kit 0 ", 6)) {

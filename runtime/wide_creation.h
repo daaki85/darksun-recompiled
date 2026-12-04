@@ -26,7 +26,7 @@ int creation_fold(int texel, int length, int source, int offset, int edge);
  * classes; a sphere's wield; a discipline's about. */
 typedef struct {
     const char *key, *title, *text, *need, *gives, *costs, *limits, *scores, *notes, *classes,
-               *wield, *about;
+               *wield, *about, *uses;
 } CreationEntry;
 
 /* Parse an index ("DSC1" then key / field lines / "end" records). DATA is

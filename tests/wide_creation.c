@@ -1,5 +1,5 @@
 /* The creation panel's index and what it shows for a sheet: a kit when one
- * is chosen (not 0, not FFh "taken back"), else each class. cc -DCREATION_PURE */
+ * is chosen (not 0, not FFh "taken back"), else the combination's entry, else each class. cc -DCREATION_PURE */
 #include "../runtime/wide_creation.h"
 #include <assert.h>
 #include <stdlib.h>
@@ -14,8 +14,9 @@ int main(void)
                   "class 1\ntitle Cleric\ntext Pious.\nneed WIS\nlimits wield\nend\n"
                   "race 5\ntitle Half-giant\ntext Huge.\nscores STR +4\nnotes double hit dice\nclasses Cleric\nend\n"
                   "sphere 3\ntitle Sphere of fire\ntext The flame.\nwield obsidian\nend\n"
-                  "discipline 2\ntitle Psychometabolism\ntext Body.\nabout Every character.\nend\n";
-    assert(creation_index_parse(data, strlen(data)) == 8);
+                  "discipline 2\ntitle Psychometabolism\ntext Body.\nabout Every character.\nend\n"
+                  "multi 1,8\ntitle Cleric/Thief\ntext Both.\nuses Any armour.\nneed DEX, WIS; elf\nend\n";
+    assert(creation_index_parse(data, strlen(data)) == 9);
     assert(!strcmp(creation_find("class 1")->limits, "wield") && !creation_find("class 3")->limits);
     assert(creation_race(5) && !strcmp(creation_race(5)->scores, "STR +4") && !strcmp(creation_race(5)->classes, "Cleric"));
     assert(!creation_race(1) && !creation_race(0) && !creation_race(9));
@@ -34,6 +35,9 @@ int main(void)
     assert(creation_subjects(4, pair, 0, e) == 2 && !strcmp(e[0]->title, "Fighter") && !strcmp(e[1]->title, "Thief"));
     assert(creation_subjects(2, pair, 1, e) == 2);           /* no such kit for that race: the classes */
     assert(creation_subjects(1, none, 0, e) == 0);
+    uint8_t cleric_thief[3] = {8, 1, 0};                     /* several classes, no kit: the combination's own entry */
+    assert(creation_subjects(2, cleric_thief, 0, e) == 1 && !strcmp(e[0]->title, "Cleric/Thief")
+           && !strcmp(e[0]->uses, "Any armour."));
     /* The widened board's stone: edges outside, the board's interior in place,
      * the gaps between filled out and back, never a jump of more than a texel. */
     assert(creation_fold(0, 270, 200, 35, 24) == 0 && creation_fold(269, 270, 200, 35, 24) == 199);

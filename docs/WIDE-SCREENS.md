@@ -79,7 +79,7 @@ The Loader writes the text (its `dsloader/creationinfo.py`, read from the manual
 two never differ) to its launch folder and names the file in `DS_WIDE_CREATION`: plain ASCII,
 `DSC1` then one record a subject (`class 3` or `kit RACE CLASSES N`, then `title`, `text`, `need`,
 `gives`, `costs` and `limits` lines, then `end`; `race N` with `scores`, `notes` and `classes`,
-`sphere N` with `text` and `wield`, `discipline N` with `text`, and `about` if the mod gives one, shown under Psionics). The panel follows the creation sheet (far pointer SL
+`sphere N` with `text` and `wield`, `multi CLASSES` with `text`, `uses`, `need` and `limits` for several classes and no kit, a title too long for a line going on after a slash; `discipline N` with `text`, and `about` if the mod gives one, shown under Psionics). The panel follows the creation sheet (far pointer SL
 DS:119Ch, Ravager DS:1429h; race, classes and kit byte at +18h/+21h/+43h, Ravager +12h/+1Bh/+3Dh)
 every 50 ms. A stock game has no index, and its creation stays the whole picture at 5×.
 
