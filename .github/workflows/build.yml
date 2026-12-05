@@ -310,21 +310,22 @@ jobs:
           player=rel/darksun-recompiled/dsun.exe
           save=mod/playtest/saves/ravager-after-ambush
           result=0
-          for mode in stock fresh reduced narrow; do
+          for mode in stock fresh reduced zoom2 zoom5; do
             echo "### $mode" >> "$GITHUB_STEP_SUMMARY"
             args=()
-            unset DS_RAV_RIM_HZ DS_RAV_WIDTH
+            unset DS_RAV_RIM_HZ DS_WIDE_ZOOM
             case "$mode" in
               stock) args+=(--stock) ;;
               reduced) export DS_RAV_RIM_HZ=20 ;;
-              narrow) export DS_RAV_WIDTH=512 ;;
+              zoom2) export DS_WIDE_ZOOM=2 ;;
+              zoom5) export DS_WIDE_ZOOM=5 ;;
             esac
             for scene in town fight; do
               coverage=()
               if [ "$mode" = fresh ] && [ "$scene" = town ]; then coverage+=(--min-walking-updates 100); fi
               python tools/bench_ravager_wide.py "$player" game/ds2 "$save" "${coverage[@]}" --display --case "$scene" "${args[@]}" || result=1
             done
-            if [ "$mode" = fresh ] || [ "$mode" = narrow ]; then
+            if [ "$mode" = fresh ] || [ "${mode#zoom}" != "$mode" ]; then
               python tools/bench_ravager_wide.py "$player" game/ds2 "$save" --case centre || result=1
             fi
           done

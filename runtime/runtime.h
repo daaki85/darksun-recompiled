@@ -106,6 +106,7 @@ void dispatch_reset_depth(void);
 void recomp_return(CPU *cpu, unsigned seg, unsigned off);
 void host_remember_window(int w, int h);      /* dsun.ini: the window's size and full screen, written at exit (main.c) */
 void host_remember_fullscreen(int on);
+void host_remember_zoom(int quarters);       /* dsun.ini: zoom=, the wide map's zoom */
 int recomp_real_return_push(unsigned lin);     /* a call site pushed its real return address (the helper reads it); 0: list full */
 void recomp_real_return_pop(void);
 void recomp_real_return_pop_to(unsigned lin);

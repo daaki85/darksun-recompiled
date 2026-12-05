@@ -4,6 +4,7 @@
 #include "shop_shelf.h"
 #include "conversation_art.h"
 #include "wide_creation.h"
+#include "wide_zoom.h"
 #include <SDL.h>
 #include <setjmp.h>
 #include <stdlib.h>
@@ -11,7 +12,7 @@
 #include <limits.h>
 
 typedef struct {
-    int camera_x, camera_y, region, ready;
+    int camera_x, camera_y, region, page, ready;
     unsigned sequence;
     uint8_t world[WIDE_H][WIDE_W], visible[WIDE_H][WIDE_W];
     uint8_t ui[64000], ui_colour[64000], pointer[64000], cursor[64000];
@@ -38,7 +39,10 @@ static recomp_fn terrain, objects, icons, status, draw_pointer;
 static uint8_t memory[MEM_SIZE];
 static CPU guest;
 int wide_drawing, wide_world_objects, wide_world_terrain;
-static int native_sprites, rim_hz, narrow;
+static int native_sprites, rim_hz;
+/* The zoom the cache was drawn at, its crop, and the one the player asked for. */
+static int zoom = ZOOM_DEFAULT, crop_w = 640, crop_h = 360;
+static SDL_atomic_t zoom_wanted = {ZOOM_DEFAULT};
 static uint64_t last_rim_page;
 static jmp_buf escape;
 static const char *failure;
@@ -74,8 +78,8 @@ void wide_init(void)
     const char *setting = getenv("DS_WIDE");
     ravager = !strcmp(g_game->tag, "ds2") || !strcmp(g_game->tag, "ds2o");
     if (!ravager && strcmp(g_game->tag, "ds1") && strcmp(g_game->tag, "ds1o")) return;
-    const char *width = ravager ? getenv("DS_RAV_WIDTH") : NULL;
-    narrow = width && !strcmp(width,"512");
+    const char *wanted = getenv("DS_WIDE_ZOOM");
+    if (wanted) wide_zoom_set((int)(atof(wanted)*4+0.5));
     const char *rate = ravager ? getenv("DS_RAV_RIM_HZ") : NULL;
     if (rate && (!strcmp(rate,"15") || !strcmp(rate,"20"))) rim_hz = atoi(rate);
     native_sprites = ravager && !getenv("DS_RAV_REFERENCE");
@@ -177,11 +181,8 @@ static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint
  * vertical and horizontal strips share their corner page. */
 static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
 {
-    /* The narrower trial still calls the unmodified 320x200 surface. Crop
-     * after drawing, since the guest also uses page width for addressing. */
-    int width = narrow ? 256 : 320, height = narrow ? 144 : 200;
-    int dest_x = (narrow ? 64 : 0) + col*width;
-    int dest_y = narrow ? 36 + row*144 : row*160;
+    int dest_x = zoom_page_origin(col, zoom_pages(crop_w, 320), crop_w, 320);
+    int dest_y = zoom_page_origin(row, zoom_pages(crop_h, 200), crop_h, 200);
     int wx = left + dest_x, wy = top + dest_y;
     int x = min_x + clamp(wx-min_x, end_x-min_x-320), y = min_y + clamp(wy-min_y, end_y-min_y-200);
     static uint8_t pixels[64000], reference[64000];
@@ -193,6 +194,7 @@ static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
         fprintf(stderr, "[rav-rim] camera=%d,%d different=%d native_draws=%u tiles=%u\n", x, y, different, ravager_native_draws, ravager_native_tiles);
     }
     pages++;
+    int width = crop_w-dest_x < 320 ? crop_w-dest_x : 320, height = crop_h-dest_y < 200 ? crop_h-dest_y : 200;
     int first = clamp(x - wx, width), end = clamp(x + 320 - wx, width);
     if (first == end) return;
     for (int r = clamp(y - wy, height); r < clamp(y + 200 - wy, height); r++) {
@@ -200,41 +202,56 @@ static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
     }
 }
 
+/* Keep the crop inside the world; a world smaller than the crop sits in its middle. */
+static int crop_origin(int want, int low, int high, int crop)
+{
+    if (high-low <= crop) return low - (crop-(high-low))/2;
+    return low + clamp(want-low, high-low-crop);
+}
+
 static void draw_world(CPU *cpu, int x, int y, int region, int page)
 {
-    int pad_x = narrow ? 64 : 0, pad_y = narrow ? 36 : 0;
-    int left = min_x + clamp(x-160+pad_x-min_x, end_x-min_x-WIDE_W+2*pad_x) - pad_x;
-    int top = min_y + clamp(y-80+pad_y-min_y, end_y-min_y-WIDE_H+2*pad_y) - pad_y;
+    /* A new zoom takes effect here, on the guest thread, so the cache, its
+     * crop and the insets always agree for the compositor and the mouse. */
+    int wanted = SDL_AtomicGet(&zoom_wanted), rezoom = wanted != zoom;
+    if (rezoom) {
+        zoom = wanted;
+        crop_w = zoom_crop_w(zoom);
+        crop_h = zoom_crop_h(zoom);
+    }
+    int left = crop_origin(x-(crop_w-320)/2, min_x, end_x, crop_w);
+    int top = crop_origin(y-(crop_h-200)/2, min_y, end_y, crop_h);
     int dx = left-world_left, dy = top-world_top;
     world_left = left;
     world_top = top;
     inset_x = x-left;
     inset_y = y-top;
-    int full = (ravager && !rim_hz) || !map.ready || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
+    int cols = zoom_pages(crop_w, 320), rows = zoom_pages(crop_h, 200);
+    int full = (ravager && !rim_hz) || rezoom || !map.ready || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
     if (!full && (dx || dy)) {
-        int x0 = dx < 0 ? -dx : 0, n = WIDE_W - abs(dx);
-        int start = dy < 0 ? WIDE_H-1 : 0, step = dy < 0 ? -1 : 1;
-        for (int i = 0, r = start; i < WIDE_H; i++, r += step) {
-            if (r+dy >= 0 && r+dy < WIDE_H)
+        int x0 = dx < 0 ? -dx : 0, n = crop_w - abs(dx);
+        int start = dy < 0 ? crop_h-1 : 0, step = dy < 0 ? -1 : 1;
+        for (int i = 0, r = start; i < crop_h; i++, r += step) {
+            if (r+dy >= 0 && r+dy < crop_h)
                 memmove(map.world[r]+x0, map.world[r+dy]+x0+dx, n);
         }
     }
     int idle = !full && !dx && !dy;
-    unsigned next = 0;
+    unsigned next = 0, count = cols*rows;
     if (rim_hz && !full) {
         uint64_t now = host_us();
-        int due = now-last_rim_page >= 1000000u/(4u*rim_hz);
-        next = due ? refresh_quadrant++ % 4 : 4;
+        int due = now-last_rim_page >= 1000000u/(count*rim_hz);
+        next = due ? refresh_quadrant++ % count : count;
         if (due) last_rim_page = now;
-    } else if (idle) next = refresh_quadrant++ % 4;
-    for (int row = 0; row < 2; row++) for (int col = 0; col < 2; col++) {
-        if (full || ((idle || rim_hz) && next == (unsigned)(row*2+col)) ||
-            (!rim_hz && ((dx && col == (dx > 0)) || (dy && row == (dy > 0)))))
+    } else if (idle) next = refresh_quadrant++ % count;
+    for (int row = 0; row < rows; row++) for (int col = 0; col < cols; col++) {
+        if (full || ((idle || rim_hz) && next == (unsigned)(row*cols+col)) ||
+            (!rim_hz && ((dx && col == (dx > 0 ? cols-1 : 0)) || (dy && row == (dy > 0 ? rows-1 : 0)))))
             draw_page(cpu, left, top, col, row, page);
     }
-    int first = clamp(min_x-left, WIDE_W), end = clamp(end_x-left, WIDE_W);
+    int first = clamp(min_x-left, crop_w), end = clamp(end_x-left, crop_w);
     memset(map.visible, 0, sizeof map.visible);
-    for (int r = clamp(min_y-top, WIDE_H); r < clamp(end_y-top, WIDE_H); r++)
+    for (int r = clamp(min_y-top, crop_h); r < clamp(end_y-top, crop_h); r++)
         memset(map.visible[r]+first, 1, end-first);
 }
 
@@ -252,8 +269,8 @@ static void light_world(CPU *cpu, int left, int top)
         memcmp(cpu->mem + at - 5, "NIGHT", 5)) return;
     const uint8_t *table = cpu->mem + at + 1;
     night = 1;
-    for (int y = 0; y < WIDE_H; y++)
-        for (int x = 0; x < WIDE_W; x++) lit[y][x] = table[map.world[y][x]];
+    for (int y = 0; y < crop_h; y++)
+        for (int x = 0; x < crop_w; x++) lit[y][x] = table[map.world[y][x]];
     if (at + 1541 > MEM_SIZE || memcmp(cpu->mem + at-10, "LIGHT", 5)) return;
     const uint8_t *equipment = table + 1536;
     if (!(equipment[0] | equipment[1] | equipment[2] | equipment[3])) return;
@@ -280,10 +297,10 @@ static void light_world(CPU *cpu, int left, int top)
     for (int b = 0; b < 3; b++) for (int i = 0; i < found; i++) {
         int r = radius[kind[i]][b];
         const uint8_t *band = table + 256*level[kind[i]][b];
-        for (int y = clamp(cy[i]-r+1, WIDE_H); y < clamp(cy[i]+r, WIDE_H); y++) {
+        for (int y = clamp(cy[i]-r+1, crop_h); y < clamp(cy[i]+r, crop_h); y++) {
             int d = abs(y-cy[i]), w = r-d/2;
             if (2*(r-d) < w) w = 2*(r-d);
-            for (int x = clamp(cx[i]-w, WIDE_W); x < clamp(cx[i]+w+1, WIDE_W); x++)
+            for (int x = clamp(cx[i]-w, crop_w); x < clamp(cx[i]+w+1, crop_w); x++)
                 lit[y][x] = band[map.world[y][x]];
         }
     }
@@ -314,6 +331,59 @@ static void draw_ui(CPU *cpu, int x, int y, int page)
 
 static void check_composite(int source_differences, const uint32_t *native, const uint32_t *palette,
                             const uint8_t *source, const uint8_t *pointer);
+
+/* The map pages (and with ui the interface layers) from the game's state
+ * now, on a private copy of it. Called with the lock held. */
+static void redraw(CPU *cpu, int x, int y, int region, int page, int ui)
+{
+    pages = 0;
+    int budget = g_recomp_tick_budget, interrupt_depth = g_in_int;
+    uint16_t enter_ip = recomp_enter_ip;
+    uint64_t start = stats ? host_us() : 0;
+    failure = NULL;
+    wide_returns_save();
+    wide_drawing = 1;
+    if (!setjmp(escape)) {
+        draw_world(cpu, x, y, region, page);
+        light_world(cpu, world_left, world_top);
+        if (ui) draw_ui(cpu, x, y, page);
+    }
+    wide_vga_end();
+    wide_returns_restore();
+    wide_world_objects = wide_world_terrain = wide_drawing = 0;
+    recomp_enter_ip = enter_ip;
+    g_in_int = interrupt_depth;
+    g_recomp_tick_budget = budget;
+    map.ready = retained = !failure;
+    if (retained) wide_vga_palette(world_palette);
+    if (stats && ravager) map.sequence = SDL_AtomicGet(&flip_sequence);
+    map.camera_x = x;
+    map.camera_y = y;
+    map.region = region;
+    map.page = page;
+    if (stats) fprintf(stderr, "[wide] region=%x camera=%d,%d pages=%d us=%llu %s%s\n",
+        region,x,y,pages,(unsigned long long)(host_us()-start),failure ? failure : "ok", ui ? "" : " zoom");
+}
+
+/* A still map need not flip at all (the pens with nobody walking), so a
+ * new zoom that no flip has applied within a tenth of a second is drawn
+ * here, from the game's next tick outside an interrupt, at the camera,
+ * region and page of the last flip. The interface layers keep that flip's. */
+static SDL_atomic_t zoom_asked_ms;
+static void zoom_when_still(CPU *cpu)
+{
+    if (SDL_AtomicGet(&zoom_wanted) == zoom || g_in_int) return;
+    unsigned asked = (unsigned)SDL_AtomicGet(&zoom_asked_ms);
+    if ((unsigned)(host_us()/1000) - asked < 100) return;
+    int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
+    int region = mem_read16(cpu, ds, region_offset);
+    SDL_LockMutex(lock);
+    if (map.ready && !fallback && mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
+        x == map.camera_x && y == map.camera_y && region == map.region) {
+        redraw(cpu, x, y, region, map.page, 0);
+    }
+    SDL_UnlockMutex(lock);
+}
 
 void wide_flip(CPU *cpu)
 {
@@ -366,32 +436,7 @@ void wide_flip(CPU *cpu)
         return;
     }
     if (ravager && (!map.ready || map.region != region)) ravager_clear_sprites();
-    pages = 0;
-    int budget = g_recomp_tick_budget, interrupt_depth = g_in_int;
-    uint16_t enter_ip = recomp_enter_ip;
-    uint64_t start = stats ? host_us() : 0;
-    failure = NULL;
-    wide_returns_save();
-    wide_drawing = 1;
-    if (!setjmp(escape)) {
-        draw_world(cpu, x, y, region, page);
-        light_world(cpu, world_left, world_top);
-        draw_ui(cpu, x, y, page);
-    }
-    wide_vga_end();
-    wide_returns_restore();
-    wide_world_objects = wide_world_terrain = wide_drawing = 0;
-    recomp_enter_ip = enter_ip;
-    g_in_int = interrupt_depth;
-    g_recomp_tick_budget = budget;
-    map.ready = retained = !failure;
-    if (retained) wide_vga_palette(world_palette);
-    if (stats && ravager) map.sequence = SDL_AtomicGet(&flip_sequence);
-    map.camera_x = x;
-    map.camera_y = y;
-    map.region = region;
-    if (stats) fprintf(stderr, "[wide] region=%x camera=%d,%d pages=%d us=%llu %s\n",
-        region,x,y,pages,(unsigned long long)(host_us()-start),failure ? failure : "ok");
+    redraw(cpu, x, y, region, page, 1);
     /* Run independently of the timed route. Compare the exact live-centre
      * source against the stock display while the game is stopped at the flip. */
     if (ravager && !failure && getenv("DS_WIDE_CHECK_CENTRE") && !g_game->tsr_cs) {
@@ -418,6 +463,7 @@ void wide_sample_windows(CPU *cpu)
 {
     static int previous=-1;
     if (!lock || wide_drawing) return;
+    zoom_when_still(cpu);
     int screen=mem_read16(cpu,ds,screen_offset);
     static int probe=-1;
     if (probe<0) probe=getenv("DS_WIDE_PROBE")!=NULL;
@@ -742,32 +788,43 @@ static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t
 }
 
 /* Position of a native-centre coordinate on the display, before UI placement. */
-static int display_x(int x) { return narrow ? (15*(x+inset_x-64)+3)/4 : 3*(x+inset_x); }
-static int display_y(int y) { return narrow ? (15*(y+inset_y-36)+3)/4 : 3*(y+inset_y); }
-static int native_x(int x) { return narrow ? x*4/15+64-inset_x : x/3-inset_x; }
-static int native_y(int y) { return narrow ? y*4/15+36-inset_y : y/3-inset_y; }
+static int display_x(int x) { return zoom_to_canvas(x+inset_x, zoom); }
+static int display_y(int y) { return zoom_to_canvas(y+inset_y, zoom); }
+static int native_x(int x) { return zoom_to_crop(x, zoom)-inset_x; }
+static int native_y(int y) { return zoom_to_crop(y, zoom)-inset_y; }
+
+/* Scale the crop to the whole canvas: each crop row is worked out once,
+ * spread over its canvas columns, then copied down its canvas rows. With
+ * dim set it is the darkened backdrop behind an open window. */
+static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer,
+                        int dim, int backdrop)
+{
+    static uint32_t line[WIDE_W];
+    static int column[WIDE_OUTPUT_W], columns_for = -1;
+    if (columns_for != zoom) {
+        for (int x = 0; x < WIDE_OUTPUT_W; x++) column[x] = zoom_to_crop(x, zoom);
+        columns_for = zoom;
+    }
+    int previous = -1;
+    for (int row = 0; row < WIDE_OUTPUT_H; row++) {
+        uint32_t *dst = rgba + row*WIDE_OUTPUT_W;
+        int y = zoom_to_crop(row, zoom);
+        if (y == previous) { memcpy(dst, dst-WIDE_OUTPUT_W, WIDE_OUTPUT_W*sizeof *dst); continue; }
+        previous = y;
+        for (int x = 0; x < crop_w; x++) {
+            if (dim) {
+                unsigned index = night ? lit[y][x] : map.world[y][x];
+                unsigned colour = backdrop && map.visible[y][x] ? world_palette[index] : 0;
+                line[x] = 0xff000000|((colour>>1)&0x007f7f7f);
+            } else line[x] = world_pixel(x,y,pal,live,pointer);
+        }
+        for (int x = 0; x < WIDE_OUTPUT_W; x++) dst[x] = line[column[x]];
+    }
+}
 
 static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
 {
-    if (narrow) {
-        for (int y=0; y<288; y++) {
-            int first=(15*y+3)/4, end=(15*(y+1)+3)/4;
-            uint32_t *dst=rgba+first*WIDE_OUTPUT_W;
-            for (int x=0; x<512; x++) {
-                uint32_t colour=world_pixel(x+64,y+36,pal,live,pointer);
-                for (int col=(15*x+3)/4; col<(15*(x+1)+3)/4; col++) dst[col]=colour;
-            }
-            for (int row=first+1; row<end; row++) memcpy(rgba+row*WIDE_OUTPUT_W,dst,WIDE_OUTPUT_W*4);
-        }
-    } else for (int y = 0; y < WIDE_H; y++) {
-        uint32_t *dst = rgba+y*3*WIDE_OUTPUT_W;
-        for (int x = 0; x < WIDE_W; x++) {
-            uint32_t colour = world_pixel(x,y,pal,live,pointer);
-            dst[3*x] = dst[3*x+1] = dst[3*x+2] = colour;
-        }
-        memcpy(dst+WIDE_OUTPUT_W,dst,WIDE_OUTPUT_W*4);
-        memcpy(dst+WIDE_OUTPUT_W*2,dst,WIDE_OUTPUT_W*4);
-    }
+    scale_world(rgba, pal, live, pointer, 0, 0);
     for (int i = 0; i < 64000; i++) {
         if (!map.ui[i]) continue;
         unsigned colour = pointer[i] || map.pointer[i] ? map.ui_colour[i] : live[i];
@@ -852,16 +909,7 @@ int wide_present(uint32_t *rgba)
     }
     if (modal) {
         int backdrop=retained && map.region==mem_read16(g_cpu,ds,region_offset);
-        for (int y=0;y<WIDE_H;y++) {
-            uint32_t *row=rgba+y*3*WIDE_OUTPUT_W;
-            for (int x=0;x<WIDE_W;x++) {
-                unsigned index=night?lit[y][x]:map.world[y][x];
-                unsigned colour=backdrop && map.visible[y][x]?world_palette[index]:0;
-                row[x*3]=row[x*3+1]=row[x*3+2]=0xff000000|((colour>>1)&0x007f7f7f);
-            }
-            memcpy(row+WIDE_OUTPUT_W,row,WIDE_OUTPUT_W*sizeof *row);
-            memcpy(row+2*WIDE_OUTPUT_W,row,WIDE_OUTPUT_W*sizeof *row);
-        }
+        scale_world(rgba,pal,live,pointer,1,backdrop);
         wide_screen_draw(rgba,pal,live,pointer,backdrop && have_before ? before_windows : NULL);
     } else {
         compose(rgba,pal,live,pointer);
@@ -872,6 +920,34 @@ int wide_present(uint32_t *rgba)
     if (stats && ravager) sampled_sequence = map.sequence;
     SDL_UnlockMutex(lock);
     return 1;
+}
+
+void wide_zoom_set(int quarters) { SDL_AtomicSet(&zoom_wanted, zoom_nearest(quarters)); }
+int wide_zoom_get(void) { return SDL_AtomicGet(&zoom_wanted); }
+
+/* Whether the map on show is drawn at the zoom asked for. */
+int wide_zoom_settled(void)
+{
+    if (!lock) return 1;
+    SDL_LockMutex(lock);
+    int settled = zoom == SDL_AtomicGet(&zoom_wanted);
+    SDL_UnlockMutex(lock);
+    return settled;
+}
+
+/* The wheel zooms the map itself, not a window over it nor another screen.
+ * Returns whether the zoom changed; the next map flip redraws at it. */
+int wide_zoom_wheel(int steps)
+{
+    if (!lock || !steps) return 0;
+    SDL_LockMutex(lock);
+    int on_map = !fallback && map.ready && !wide_screen_open();
+    SDL_UnlockMutex(lock);
+    if (!on_map) return 0;
+    int before = SDL_AtomicGet(&zoom_wanted), after = zoom_step(before, steps);
+    SDL_AtomicSet(&zoom_asked_ms, (int)(unsigned)(host_us()/1000));
+    SDL_AtomicSet(&zoom_wanted, after);
+    return after != before;
 }
 
 int wide_mouse(int wx, int wy, int *x, int *y)

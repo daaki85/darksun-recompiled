@@ -225,6 +225,13 @@ static const char *remembered(const char *tag)         /* dsun.ini's folder for 
 static void remember(const char *tag, const char *dir);
 void host_remember_window(int w, int h) { char v[32]; snprintf(v, sizeof v, "%dx%d", w, h); remember("window", v); }
 void host_remember_fullscreen(int on) { remember("fullscreen", on ? "1" : "0"); }
+void host_remember_zoom(int quarters)                    /* dsun.ini: zoom=3 (the wide map's zoom, 2 to 5) */
+{
+    char v[16];
+    if (quarters % 4) snprintf(v, sizeof v, "%g", quarters / 4.0);
+    else snprintf(v, sizeof v, "%d", quarters / 4);
+    remember("zoom", v);
+}
 
 const char *g_mt32_roms;                                /* dsun.ini: mt32roms=<folder with the MT-32's ROMs> (or DS_MT32_ROMS) */
 const char *g_gus_patches;                              /* dsun.ini: guspatches=<GUS patches' folder, or a TiMidity .cfg> (or DS_GUS_PATCHES) */
@@ -237,34 +244,35 @@ static void sound_settings(void)                         /* read before audio_in
     { const char *r = getenv("DS_GUS_PATCHES"); if (!r) r = remembered("guspatches"); if (r && *r) g_gus_patches = strdup(r); }
 }
 
-static void display_settings(void)                       /* dsun.ini: window=WxH, fullscreen=0|1, scale=nearest|linear */
+static void display_settings(void)                       /* dsun.ini: window=WxH, fullscreen=0|1, scale=nearest|linear, zoom=2..5 */
 {
-    extern int g_window_w, g_window_h, g_fullscreen, g_scale_linear;
+    extern int g_window_w, g_window_h, g_fullscreen, g_scale_linear, g_zoom;
     const char *v = remembered("window");
     if (v && sscanf(v, "%dx%d", &g_window_w, &g_window_h) != 2) g_window_w = g_window_h = 0;
     if (g_window_w < 320 || g_window_h < 200 || g_window_w > 16384 || g_window_h > 16384) g_window_w = g_window_h = 0;
     v = remembered("fullscreen"); g_fullscreen = v && v[0] == '1';
     v = remembered("scale"); g_scale_linear = v && !strcmp(v, "linear");
+    v = remembered("zoom"); g_zoom = v ? (int)(atof(v) * 4 + 0.5) : 0;
 }
 
 static void remember(const char *tag, const char *dir)   /* dsun.ini: this game's folder (the others' lines kept) */
 {
     char path[1100]; ini_path(path, sizeof path);
-    char keep[8][1200]; int nk = 0;
+    char keep[24][1200]; int nk = 0;
     FILE *f = fopen(path, "r");
     if (f) {
         char line[1200];
-        while (fgets(line, sizeof line, f) && nk < 8)
+        while (fgets(line, sizeof line, f) && nk < 24)
             if (strncmp(line, tag, strlen(tag)) || line[strlen(tag)] != '=') snprintf(keep[nk++], sizeof keep[0], "%s", line);
         fclose(f);
     }
     f = fopen(path, "w");
     if (!f) return;
-    fprintf(f, "# Dark Sun Recompiled: where each game is, and the display (window=WxH, fullscreen=0|1, scale=nearest|linear); edit or delete freely\n");
+    fprintf(f, "# Dark Sun Recompiled: where each game is, and the display (window=WxH, fullscreen=0|1, scale=nearest|linear, zoom=2..5); edit or delete freely\n");
     for (int i = 0; i < nk; i++) if (keep[i][0] != '#') fputs(keep[i], f);
     fprintf(f, "%s=%s\n", tag, dir);
     fclose(f);
-    if (strcmp(tag, "window") && strcmp(tag, "fullscreen")) fprintf(stderr, "[main] %s remembered in %s\n", dir, path);
+    if (strcmp(tag, "window") && strcmp(tag, "fullscreen") && strcmp(tag, "zoom")) fprintf(stderr, "[main] %s remembered in %s\n", dir, path);
 }
 
 #ifndef _WIN32

@@ -1,6 +1,6 @@
 # Shattered Lands at 640×360
 
-Phase 2 renders the game's map at 3× on a 1920×1080 canvas. The interface and pointer use 5×. A fresh window opens at 960×540. A remembered window keeps its size. Every other screen has a wide presentation too: [Wide screens](WIDE-SCREENS.md). DS_WIDE=0 selects the phase 1 renderer throughout. Wake of the Ravager always uses that renderer.
+Phase 2 renders the game's map at 3× on a 1920×1080 canvas (the mouse wheel zooms it from 2× to 5×: [Zoom](#zoom)). The interface and pointer use 5×. A fresh window opens at 960×540. A remembered window keeps its size. Every other screen has a wide presentation too: [Wide screens](WIDE-SCREENS.md). DS_WIDE=0 selects the phase 1 renderer throughout. Wake of the Ravager always uses that renderer.
 
 ## What a flip does
 
@@ -38,6 +38,46 @@ Startup compares eight bytes at each of the five SL draw entries (just
 beyond the helper’s six-byte terrain patch at that entry). Flipping one bit in
 a private test image at linear 1E5D2h disabled wide rendering and logged
 the mismatched address. Stock and #556 images passed.
+
+## Zoom
+
+The mouse wheel steps the map between five zooms, in quarters of a canvas
+pixel per game pixel: 8, 10, 12, 16 and 20 (2×, 2.5×, 3×, 4×, 5×). Each
+crop fills the 1920×1080 canvas with whole game pixels: 960×540, 768×432,
+640×360, 480×270 and 384×216, so the original 320×200 view always fits
+inside it. `DS_WIDE_ZOOM` (2 to 5) or `zoom=` in `dsun.ini` sets the
+first one; the runtime writes `zoom=` back a second after the wheel stops.
+The interface, the pointer and the helper's panel stay at 5×. At 5× the
+original view lies exactly under the centred interface.
+
+The wheel only asks. The next map flip applies the zoom on the guest
+thread, sets the crop and redraws every page, so the compositor and the
+mouse always use the zoom the cache was drawn at. A still map need not
+flip at all (the pens with nobody walking): when no flip has applied the
+zoom within 100 ms, the game's next tick outside an interrupt redraws the
+pages at the last flip's camera, region and page, provided the camera and
+region have not moved since; the interface layers keep that flip's. The
+host maps the pointer again once the zoom is in. A window over the map, or
+another screen, leaves the wheel alone.
+
+Checks on this revision: in the stock pens (pens-after-arena) the wheel
+stepped through all five zooms with the party standing still, and at 2×
+clicks in the centre walked the party with one-, two- and three-page
+strip redraws and no seams. In Ravager's Tyr (ravager-after-ambush) the
+centre comparison matched all 64,000 stock pixels on 221 flips at 2× and
+368 at 5×, and the native rim decoder matched 1,997 and 1,472 fresh guest
+pages. On the Linux developer machine nine Ravager pages took 25.2 ms
+median and 32.9 ms p95 against 9.3 and 15.9 ms for four.
+
+As many pages as cover the crop are drawn along each side, the first at the
+crop's edge and the last at its far edge: two by two from 3× in, three by
+three at 2.5× and 2×. The strip a camera move uncovers always lies in the
+outermost page, so a move still redraws only that column or row, and at rest
+one page a flip refreshes in turn (up to nine flips' delay for a still
+figure's animation at 2×). A crop wider than a small world sits in its
+middle with black around it. The arithmetic is `runtime/wide_zoom.h`;
+`tests/wide_zoom.c` checks each level's crop, page cover and the canvas to
+crop mapping both ways.
 
 ## Mouse and spawning
 

@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The mouse wheel zooms the wide map** (5 December, both games)
+- Forward zooms in, back zooms out, in five steps: 2x, 2.5x, 3x (as before), 4x and 5x (the
+  original view's size). The interface and the combat log keep their size, clicks still go where
+  the pointer is, and the zoom is remembered in `dsun.ini` (`zoom=3`). Zoomed out, Wake of the
+  Ravager draws more of the map each frame and runs slower than at 3x.
+
 **No more 4:3 screens in the wide view** (4 December, both games)
 - Every window that opens over the map and has no wide layout of its own (the game menu, options,
   save and load, the exit and other questions, USE, the overhead map, and any other window

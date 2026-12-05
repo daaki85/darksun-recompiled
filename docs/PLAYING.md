@@ -264,6 +264,11 @@ and no game.gog: the CD's files are missing` when it finds neither.
 
 - **The window** can be resized. Both games show a 16:9 map with the centred interface.
   With the mod, the combat log opens at bottom right.
+  **The mouse wheel zooms the map** while you walk or fight: forward to zoom in, back to zoom
+  out, in five steps (2x, 2.5x, 3x, 4x and 5x the game's pixels on a 1080-line screen; 3x at
+  first, 5x the original view's size). The interface and the combat log keep their size; the
+  wheel does nothing while a window is open over the map. The zoom is remembered in `dsun.ini`
+  (`zoom=3`).
   Clicks on the extra map outside the original view are ignored. Inventory, shops and
   conversations have wide layouts of their own; every other window (menus, save and load, USE,
   the overhead map, rest, level-up) shows at the interface's size over the darkened map, and the
@@ -271,7 +276,7 @@ and no game.gog: the CD's files are missing` when it finds neither.
   Set `DS_WIDE=0` to use the original 4:3 display throughout. **F11** or **Alt+Enter** switches to full
   screen and back. Closing the window ends the game at once, without saving.
   The size and full screen are remembered for the next start in `dsun.ini`
-  beside the program (`window=960x720`, `fullscreen=0`); a third line,
+  beside the program (`window=960x720`, `fullscreen=0`, `zoom=3`); another line,
   `scale=linear`, smooths the picture instead of the sharp pixels
   (`scale=nearest`, the default).
 - **The mouse** is the game's: the pointer is the game's own pointer, drawn
@@ -511,7 +516,7 @@ sequel needs its CD image as the plain sequel does (drive F:, from GOG's
 
 - Play past the opening areas of either game: untested. Expect errors and
   report them.
-- A CRT look: none. The display settings are three lines in `dsun.ini`
+- A CRT look: none. The display settings are four lines in `dsun.ini`
   (see [While you play](#while-you-play)); the window's size and full screen
   are remembered from the last run.
 - MT-32 music needs the MT-32's ROMs, which are not free to ship (see
@@ -526,7 +531,9 @@ sequel needs its CD image as the plain sequel does (drive F:, from GOG's
 In either game, click the central 320×200 map area to move the party. The
 extra map around it is visible for orientation. Clicks there are ignored.
 
-Wake of the Ravager redraws the entire 640×360 map on each game flip by default
-(option A). To try a slower rim refresh, set `DS_RAV_RIM_HZ=20` or `15`.
+Wake of the Ravager redraws the entire map on each game flip by default
+(option A): four 320×200 pages from 3x zoom in, nine at 2.5x and 2x, so
+zooming out costs Ravager more time a frame than Shattered Lands, which
+redraws only the strip a move uncovers. To try a slower rim refresh, set `DS_RAV_RIM_HZ=20` or `15`.
 This can leave figures behind for a few flips. Unset the variable to use
 full-rate drawing again. The centre always follows the game.
