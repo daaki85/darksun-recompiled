@@ -665,8 +665,9 @@ static void mouse_pos(int *x, int *y, int *b)
 {
     host_mouse(x, y, b);
     wide_shop_mouse(x,y,b);
-    *x = g_mx_min + *x * (g_mx_max - g_mx_min + 1) / 320;
-    *y = g_my_min + *y * (g_my_max - g_my_min + 1) / 200;
+    /* (the last column and row reach the range's end: 319 of 0-639 is 639, not 638) */
+    *x = *x >= 319 ? g_mx_max : g_mx_min + *x * (g_mx_max - g_mx_min + 1) / 320;
+    *y = *y >= 199 ? g_my_max : g_my_min + *y * (g_my_max - g_my_min + 1) / 200;
     int ev = 0;
     if (g_mouse_last_x >= 0 && (*x != g_mouse_last_x || *y != g_mouse_last_y)) ev |= 1;
     for (int k = 0; k < 3; k++) {                 /* left, right, middle: events 02/04, 08/10, 20/40 */

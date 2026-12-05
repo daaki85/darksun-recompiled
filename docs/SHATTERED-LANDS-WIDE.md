@@ -140,6 +140,33 @@ and draws it again, a step at a time. Two things the wide view did with that:
   `mark_copied_pointer` finds it where the game says its pointer is (or the
   flip had it), as the shape the flip's pass drew, and marks it as pointer.
 
+## Scrolling at an edge
+
+Both games scroll smoothly at the edge of their own view: four pixels a flip,
+while the camera variable (SL DS:1178h/117Ah, Ravager DS:1408h/140Ah) jumps a
+whole tile, 16 pixels, every fourth flip, ahead of the picture. The pixels in
+between are an offset on the scroll routine's stack. Passes drawn at the
+variable put the outer map up to 12 pixels off the live centre, and it moved
+in tile jumps while the centre glided: Daaki's recording of 5 December, and in
+the stock pens at 2.5x 22 of 51 moving frames changed only the centre or only
+the outer map (Ravager's after-ambush house: 24 of 90).
+
+At each flip `true_view` matches the page just shown against the last flip's
+cache within 24 pixels of the variable (a sample of every sixth pixel each
+way, 0.3 to 0.6 ms), and where one place fits 95% of it the passes are drawn
+there; a repeating floor that also fits a tile away loses to the nearer place.
+`map.camera_x/y` is that real position, `map.var_x/y` the variable at the
+flip, which `hold_centre_till_flip` and the between-flip redraws compare. After
+it: 0 of 26 and 0 of 91 such frames.
+
+The game only scrolls when its pointer is at its own screen's edge, which lies
+inside the wide window. Within `WIDE_SCROLL_EDGE` (12 canvas pixels) of the
+window's edge `wide_rim_point` gives it that edge (x 0 or 319, y 0 or 199);
+elsewhere in the outer map the point stays 16 pixels in from the left and top
+and 34 from the right and bottom, so the game draws its pointer whole there,
+in its current mode. The mouse driver's range reaches its end at guest column
+319 and row 199 (639, not 638), or the right and bottom edges never scroll.
+
 The thin dark lines along the tiles' edges in the same recording were the
 game's own (the floor of a redrawn rectangle skipped its last row on a
 tile's first row, so the helper's night colours went on it twice); the mod

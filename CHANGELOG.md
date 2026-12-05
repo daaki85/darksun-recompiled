@@ -4,6 +4,14 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Scrolling the wide map at its edges** (5 December, both games)
+- Scrolling with the pointer at the map's edge moved the middle of the view smoothly while the
+  map around it jumped a tile at a time, so the picture tore along the middle's edges: the whole
+  view now moves together, four pixels at a time.
+- The map now scrolls with the pointer at the edge of the window, not only at the edge of the
+  game's own, smaller view inside it, and at the right and bottom edges as well as the left and
+  top. Elsewhere in the outer map the pointer shows whole, in the mode it is in.
+
 **The Look box whole beside the creature looked at** (5 December, both games)
 - A Look box (and any other window over the wide map) that opened where the pointer had just
   stood, as it does beside a person on the left of the view, no longer has a bite cut out of its

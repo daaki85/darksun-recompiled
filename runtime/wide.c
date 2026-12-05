@@ -16,6 +16,7 @@
 
 typedef struct {
     int camera_x, camera_y, region, page, ready;
+    int var_x, var_y;            /* (the game's camera variable at that flip) */
     unsigned sequence;
     uint8_t world[WIDE_H][WIDE_W], visible[WIDE_H][WIDE_W];
     uint8_t ui[64000], ui_colour[64000], pointer[64000], cursor[64000];
@@ -30,6 +31,7 @@ static unsigned refresh_quadrant;
 static int pages;
 static uint8_t lit[WIDE_H][WIDE_W];
 static int night, retained;
+enum { WIDE_SCROLL_EDGE = 12 };   /* (canvas pixels: the window's edge that scrolls the map) */
 static int centre_from_pass;    /* (hold_centre_till_flip) */
 /* The last wide map frame's 320x200 picture (0xFFFF under the pointer), and
  * whether the stock picture is showing at 5x on black (any other screen). */
@@ -633,7 +635,8 @@ static void zoom_when_still(CPU *cpu)
     int region = mem_read16(cpu, ds, region_offset);
     SDL_LockMutex(lock);
     if (map.ready && !fallback && mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
-        x == map.camera_x && y == map.camera_y && region == map.region) {
+        x == map.var_x && y == map.var_y && region == map.region) {
+        x = map.camera_x; y = map.camera_y;
         /* A pass that gives up here would leave half a cache at another
          * zoom, and the plain picture shown until the next flip: keep the
          * map as it was instead, at its zoom, for the flip to redo. */
@@ -667,16 +670,58 @@ static void figures_when_still(CPU *cpu)
     int region = mem_read16(cpu, ds, region_offset);
     SDL_LockMutex(lock);
     if (map.ready && !fallback && mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
-        x == map.camera_x && y == map.camera_y && region == map.region &&
+        x == map.var_x && y == map.var_y && region == map.region &&
         (SDL_AtomicGet(&zoom_wanted) == zoom || SDL_AtomicGet(&zoom_wanted) == zoom_tick_failed))
     {
-        redraw(cpu, x, y, region, map.page, 0, 1);
+        redraw(cpu, map.camera_x, map.camera_y, region, map.page, 0, 1);
         /* (a redraw takes at most a third of the game's time: Tyr's street
          * keeps all of Ravager's pages busy, about 9 ms each) */
         uint64_t spent = host_us() - now;
         if (3*spent > FIGURE_TICK_US) next_figure_redraw = now + 3*spent;
     }
     SDL_UnlockMutex(lock);
+}
+
+/* Where the game's view really is. Shattered Lands scrolls at an edge by four
+ * pixels a flip while its camera variable moves a whole tile, 16 pixels,
+ * every fourth flip: the pixels between are an offset kept on its stack. Passes
+ * at the variable put the outer map up to 12 pixels off the live centre, and it
+ * moved in tile jumps while the centre glided. The page just shown is matched
+ * against the last flip's cache within 24 pixels of the variable; where one
+ * place fits it (95% of a sample of its pixels), the passes are drawn there.
+ * A new area, zoom or region, or no good fit, keeps the variable. */
+static void true_view(int *x, int *y, int region)
+{
+    if (!map.ready || map.region != region || SDL_AtomicGet(&zoom_wanted) != zoom) return;
+    static uint8_t shown[64000], tags[64000];
+    uint64_t began = stats ? host_us() : 0;
+    wide_vga_live(shown, tags);
+    enum { REACH = 24, STEP = 6 };
+    int best_x = *x, best_y = *y;
+    unsigned best = UINT_MAX, at_variable = UINT_MAX;
+    for (int dy = -REACH; dy <= REACH; dy++) for (int dx = -REACH; dx <= REACH; dx++) {
+        int vx = *x + dx, vy = *y + dy, ox = vx - world_left, oy = vy - world_top;
+        if (vx < min_x || vx > end_x-320 || vy < min_y || vy > end_y-200 ||
+            ox < 0 || oy < 0 || ox + 320 > crop_w || oy + 200 > crop_h) continue;
+        unsigned bad = 0, seen = 0;
+        for (int sy = 3; sy < 200; sy += STEP) for (int sx = 2; sx < 320; sx += STEP) {
+            int i = sy*320 + sx;
+            if (map.ui[i] || tags[i] || map.pointer[i] || !map.visible[oy+sy][ox+sx]) continue;
+            seen++;
+            bad += shown[i] != (night ? lit[oy+sy][ox+sx] : map.world[oy+sy][ox+sx]);
+            if (bad*20 > seen + 200) break;   /* (already a poor fit) */
+        }
+        if (seen < 500) continue;
+        unsigned score = bad*1000/seen;
+        if (!dx && !dy) at_variable = score;
+        /* (a repeating floor fits a whole tile away too: the nearest place wins a tie) */
+        if (score < best || (score == best && abs(dx) + abs(dy) < abs(best_x - *x) + abs(best_y - *y))) {
+            best = score; best_x = vx; best_y = vy;
+        }
+    }
+    if (best <= 50 && best < at_variable) { *x = best_x; *y = best_y; }
+    if (stats) fprintf(stderr, "[wide-view] variable fit %u, best %u at %d,%d, %llu us\n", at_variable, best,
+                       best_x, best_y, (unsigned long long)(host_us() - began));
 }
 
 void wide_flip(CPU *cpu)
@@ -730,7 +775,11 @@ void wide_flip(CPU *cpu)
         return;
     }
     if (ravager && (!map.ready || map.region != region)) ravager_clear_sprites();
-    redraw(cpu, x, y, region, page, 1, 0);
+    int view_x = x, view_y = y;
+    true_view(&view_x, &view_y, region);
+    redraw(cpu, view_x, view_y, region, page, 1, 0);
+    map.var_x = x;
+    map.var_y = y;
     last_flip_redraw = host_us();
     /* Run independently of the timed route. Compare the exact live-centre
      * source against the stock display while the game is stopped at the flip. */
@@ -1251,7 +1300,7 @@ static void mark_copied_pointer(const uint8_t *live, uint8_t *pointer)
 static void hold_centre_till_flip(void)
 {
     int x = (int16_t)mem_read16(g_cpu, ds, camera), y = (int16_t)mem_read16(g_cpu, ds, camera+2);
-    centre_from_pass = (x != map.camera_x || y != map.camera_y) && host_us() - last_flip_redraw < 500000;
+    centre_from_pass = (x != map.var_x || y != map.var_y) && host_us() - last_flip_redraw < 500000;
 }
 
 int wide_present(uint32_t *rgba)
@@ -1409,21 +1458,23 @@ static int rim_open(int x, int y)
     return !(panel_picture(200, &pic, &px, &py, &pw, &ph) && x >= px && x < px+pw && y >= py && y < py+ph);
 }
 
-/* The open view point nearest the edge on the line from the middle to (tx,ty). */
-static int rim_edge(int tx, int ty, int *x, int *y)
+/* The open view point nearest the edge on the line from the middle to (tx,ty),
+ * kept ml, mt, mr and mb pixels in from the left, top, right and bottom. */
+static int rim_edge_within(int tx, int ty, int ml, int mt, int mr, int mb, int *x, int *y)
 {
-    enum { M = 6 };
     double dx = tx-160, dy = ty-100, t = 1;
-    if (160+dx > 319-M) t = (319-M-160)/dx;
-    if (160+dx < M && (M-160)/dx < t) t = (M-160)/dx;
-    if (100+dy > 199-M && (199-M-100)/dy < t) t = (199-M-100)/dy;
-    if (100+dy < M && (M-100)/dy < t) t = (M-100)/dy;
+    if (160+dx > 319-mr) t = (319-mr-160)/dx;
+    if (160+dx < ml && (ml-160)/dx < t) t = (ml-160)/dx;
+    if (100+dy > 199-mb && (199-mb-100)/dy < t) t = (199-mb-100)/dy;
+    if (100+dy < mt && (mt-100)/dy < t) t = (mt-100)/dy;
     for (; t > 0.05; t -= 0.02) {
         int ex = 160 + (int)(dx*t), ey = 100 + (int)(dy*t);
         if (rim_open(ex, ey)) { *x = ex; *y = ey; return 1; }
     }
     return 0;
 }
+
+static int rim_edge(int tx, int ty, int *x, int *y) { return rim_edge_within(tx, ty, 6, 6, 6, 6, x, y); }
 
 int wide_rim_click(int wx, int wy, int *x, int *y)
 {
@@ -1461,7 +1512,19 @@ int wide_rim_point(int wx, int wy, int *x, int *y)
         wx >= 0 && wy >= 0 && wx < WIDE_OUTPUT_W && wy < WIDE_OUTPUT_H) {
         int cx = zoom_to_crop(wx, zoom), cy = zoom_to_crop(wy, zoom);
         int nx = cx-inset_x, ny = cy-inset_y;
-        found = map.visible[cy][cx] && (nx < 0 || ny < 0 || nx >= 320 || ny >= 200) && rim_edge(nx, ny, x, y);
+        /* (far enough in that the game's pointer, hanging right and down from its point,
+         * is drawn whole, in the mode the game is in) */
+        found = map.visible[cy][cx] && (nx < 0 || ny < 0 || nx >= 320 || ny >= 200) &&
+                rim_edge_within(nx, ny, 16, 16, WIDE_POINTER_MAX+2, WIDE_POINTER_MAX+2, x, y);
+        /* At the window's edge the game is shown its own screen's edge there, so it scrolls
+         * the map as at its own edge; anywhere else in the outer map it is not (the point
+         * stays a few pixels in, as for a click). */
+        int left = wx < WIDE_SCROLL_EDGE, right = wx >= WIDE_OUTPUT_W - WIDE_SCROLL_EDGE;
+        int top = wy < WIDE_SCROLL_EDGE, bottom = wy >= WIDE_OUTPUT_H - WIDE_SCROLL_EDGE;
+        if (found && (left || right || top || bottom)) {
+            *x = left ? 0 : right ? 319 : nx < 0 ? 0 : nx > 319 ? 319 : nx;
+            *y = top ? 0 : bottom ? 199 : ny < 0 ? 0 : ny > 199 ? 199 : ny;
+        }
     }
     SDL_UnlockMutex(lock);
     return found;
