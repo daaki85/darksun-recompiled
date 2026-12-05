@@ -43,6 +43,10 @@ void wide_zoom_set(int quarters);
 int wide_zoom_get(void);
 int wide_zoom_wheel(int steps);
 int wide_zoom_settled(void);
+/* Clicks on the map around the original view walk the party there (wide.c). */
+int wide_rim_click(int wx, int wy, int *x, int *y);
+int wide_rim_follow(int *x, int *y);
+void wide_rim_cancel(void);
 extern int wide_world_objects, wide_world_terrain;
 int ravager_tile(CPU *cpu);
 extern unsigned ravager_native_draws, ravager_native_tiles;

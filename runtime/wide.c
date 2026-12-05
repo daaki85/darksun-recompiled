@@ -950,6 +950,108 @@ int wide_zoom_wheel(int steps)
     return after != before;
 }
 
+/* A click on the map around the original view. The game only walks to a
+ * point of its own 320x200 view, so the party is sent to the view's edge
+ * on the line from the view's middle to the clicked spot (stepping in past
+ * interface pixels and the combat log), and the spot is kept in world
+ * coordinates. Once the camera has followed far enough that the spot is in
+ * the view, wide_rim_follow clicks it; if the party stops short, the edge
+ * click is repeated after a second's standstill, five times at most. A new
+ * click, an area change or ten seconds drop it. */
+static struct { int pending, x, y, region, tries, still_x, still_y; uint64_t deadline, still_since; } rim;
+
+static int rim_open(int x, int y)
+{
+    const uint8_t *pic;
+    int px, py, pw, ph;
+    if (x < 0 || y < 0 || x >= 320 || y >= 200 || map.ui[y*320 + x]) return 0;
+    return !(panel_picture(200, &pic, &px, &py, &pw, &ph) && x >= px && x < px+pw && y >= py && y < py+ph);
+}
+
+/* The open view point nearest the edge on the line from the middle to (tx,ty). */
+static int rim_edge(int tx, int ty, int *x, int *y)
+{
+    enum { M = 6 };
+    double dx = tx-160, dy = ty-100, t = 1;
+    if (160+dx > 319-M) t = (319-M-160)/dx;
+    if (160+dx < M && (M-160)/dx < t) t = (M-160)/dx;
+    if (100+dy > 199-M && (199-M-100)/dy < t) t = (199-M-100)/dy;
+    if (100+dy < M && (M-100)/dy < t) t = (M-100)/dy;
+    for (; t > 0.05; t -= 0.02) {
+        int ex = 160 + (int)(dx*t), ey = 100 + (int)(dy*t);
+        if (rim_open(ex, ey)) { *x = ex; *y = ey; return 1; }
+    }
+    return 0;
+}
+
+int wide_rim_click(int wx, int wy, int *x, int *y)
+{
+    if (!lock) return 0;
+    SDL_LockMutex(lock);
+    int done = 0;
+    rim.pending = 0;
+    if (!fallback && map.ready && !wide_screen_open() &&
+        wx >= 0 && wy >= 0 && wx < WIDE_OUTPUT_W && wy < WIDE_OUTPUT_H) {
+        int cx = zoom_to_crop(wx, zoom), cy = zoom_to_crop(wy, zoom);
+        int nx = cx-inset_x, ny = cy-inset_y;
+        if (map.visible[cy][cx] && (nx < 0 || ny < 0 || nx >= 320 || ny >= 200) && rim_edge(nx, ny, x, y)) {
+            rim.x = world_left + cx;
+            rim.y = world_top + cy;
+            rim.region = map.region;
+            rim.tries = 1;
+            rim.still_x = map.camera_x;
+            rim.still_y = map.camera_y;
+            rim.still_since = host_us();
+            rim.deadline = rim.still_since + 10000000;
+            rim.pending = done = 1;
+            if (stats) fprintf(stderr, "[wide-rim] click %d,%d: world %d,%d, edge %d,%d\n", wx, wy, rim.x, rim.y, *x, *y);
+        }
+    }
+    SDL_UnlockMutex(lock);
+    return done;
+}
+
+void wide_rim_cancel(void)
+{
+    if (!lock) return;
+    SDL_LockMutex(lock);
+    rim.pending = 0;
+    SDL_UnlockMutex(lock);
+}
+
+int wide_rim_follow(int *x, int *y)
+{
+    if (!lock) return 0;
+    SDL_LockMutex(lock);
+    int click = 0;
+    uint64_t now = host_us();
+    if (rim.pending && (now > rim.deadline || fallback || !map.ready || map.region != rim.region))
+        rim.pending = 0;
+    if (rim.pending && !wide_screen_open()) {
+        int nx = rim.x - map.camera_x, ny = rim.y - map.camera_y;
+        if (nx >= 4 && ny >= 4 && nx < 316 && ny < 196 && rim_open(nx, ny)) {
+            *x = nx; *y = ny;
+            click = 1;
+            rim.pending = 0;
+            if (stats) fprintf(stderr, "[wide-rim] reached: click %d,%d for %d,%d\n", nx, ny, rim.x, rim.y);
+        } else if (map.camera_x != rim.still_x || map.camera_y != rim.still_y) {
+            rim.still_x = map.camera_x;
+            rim.still_y = map.camera_y;
+            rim.still_since = now;
+        } else if (now - rim.still_since > 1000000) {
+            /* The camera has stopped short a second: walk to the edge again
+             * (Ravager's camera pauses between steps), or give up. */
+            if (rim.tries++ < 6 && rim_edge(nx, ny, x, y)) click = 1;
+            else rim.pending = 0;
+            if (stats) fprintf(stderr, "[wide-rim] stopped short at camera %d,%d: %s\n", map.camera_x, map.camera_y,
+                               click ? "edge again" : "given up");
+            rim.still_since = now;
+        }
+    }
+    SDL_UnlockMutex(lock);
+    return click;
+}
+
 int wide_mouse(int wx, int wy, int *x, int *y)
 {
     const uint8_t *pic;

@@ -269,7 +269,9 @@ and no game.gog: the CD's files are missing` when it finds neither.
   first, 5x the original view's size). The interface and the combat log keep their size; the
   wheel does nothing while a window is open over the map. The zoom is remembered in `dsun.ini`
   (`zoom=3`).
-  Clicks on the extra map outside the original view are ignored. Inventory, shops and
+  A left click on the extra map outside the original view walks the party there: it sets off
+  towards that edge of the view and, once the view has followed far enough, walks on to the
+  spot (a wall or a closed area stops it as in the game). Inventory, shops and
   conversations have wide layouts of their own; every other window (menus, save and load, USE,
   the overhead map, rest, level-up) shows at the interface's size over the darkened map, and the
   title, main menu, character creation and cut scenes at the same size on their own background.
@@ -528,8 +530,13 @@ sequel needs its CD image as the plain sequel does (drive F:, from GOG's
 
 ### Walking in the wide view
 
-In either game, click the central 320×200 map area to move the party. The
-extra map around it is visible for orientation. Clicks there are ignored.
+In either game, click anywhere on the map to move the party. A click in the
+central 320×200 area goes to the game as before. A left click on the extra
+map around it sends the party to the edge of that area on the way to the
+spot; when the camera has followed far enough to bring the spot into the
+original view, the program clicks it there. If the party stops short, the
+edge click is repeated after a second, five times at most. Right clicks
+there (the look pointer) are still ignored.
 
 Wake of the Ravager redraws the entire map on each game flip by default
 (option A): four 320×200 pages from 3x zoom in, nine at 2.5x and 2x, so

@@ -249,6 +249,8 @@ static void run_actions(double now, int realtime)
             if (!wide_enabled() || wide_shop_press(a->a,a->b,button)) continue;
             int hit = wide_mouse(a->a,a->b,&x,&y);
             if (getenv("DS_TRACE_MOUSE")) fprintf(stderr, "[mouse] wide %d,%d -> %d %d,%d\n", a->a, a->b, hit, x, y);
+            if (hit) wide_rim_cancel();
+            else if (button == 1) hit = wide_rim_click(a->a,a->b,&x,&y);
             if (hit) {
                 g_mx=x;g_my=y;mouse_button(button);mouse_button(0);
             }
@@ -341,6 +343,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     int zoom_saved = wide_zoom_get(), last_wx = -1, last_wy = -1;
     double zoom_changed = 0;
     int pending_remap = 0;
+    double rim_release = 0;
     int measure_display = !headless && getenv("DS_RAV_DISPLAY_STATS") &&
         (!strcmp(g_game->tag, "ds2") || !strcmp(g_game->tag, "ds2o"));
     uint64_t previous_present = 0;
@@ -439,7 +442,9 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 int x, y;
                 if (showing_wide) {
                     if (wide_shop_press(e.button.x,e.button.y,bit)) continue;
-                    if (!wide_mouse(e.button.x, e.button.y, &x, &y)) continue;
+                    if (wide_mouse(e.button.x, e.button.y, &x, &y)) wide_rim_cancel();
+                    /* (a left click on the map around the view walks the party there) */
+                    else if (bit != 1 || !wide_rim_click(e.button.x, e.button.y, &x, &y)) continue;
                     g_mx = x; g_my = y;
                 }
                 mouse_button(g_mb | bit);
@@ -469,6 +474,13 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             int x, y;
             if (wide_mouse(last_wx, last_wy, &x, &y)) { g_mx = x; g_my = y; }
             pending_remap = 0;
+        }
+        /* A spot clicked on the map around the view: once the camera brings it
+         * into the view, click it (a press, released a moment later). */
+        if (rim_release && now >= rim_release) { mouse_button(g_mb & ~1); rim_release = 0; }
+        if (wide_enabled() && !rim_release && !(g_mb & 1)) {
+            int x, y;
+            if (wide_rim_follow(&x, &y)) { g_mx = x; g_my = y; mouse_button(g_mb | 1); rim_release = now + 0.12; }
         }
         /* dsun.ini keeps the zoom once the wheel has been still a second. */
         if (zoom_changed && now - zoom_changed > 1.0) {
