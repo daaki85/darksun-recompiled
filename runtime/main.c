@@ -244,7 +244,7 @@ static void sound_settings(void)                         /* read before audio_in
     { const char *r = getenv("DS_GUS_PATCHES"); if (!r) r = remembered("guspatches"); if (r && *r) g_gus_patches = strdup(r); }
 }
 
-static void display_settings(void)                       /* dsun.ini: window=WxH, fullscreen=0|1, scale=nearest|linear, zoom=2..5 */
+static void display_settings(void)                       /* dsun.ini: window=WxH, fullscreen=0|1, scale=nearest|linear, zoom=2..5; DS_WINDOW, DS_FULLSCREEN over them */
 {
     extern int g_window_w, g_window_h, g_fullscreen, g_scale_linear, g_zoom;
     const char *v = remembered("window");
@@ -253,6 +253,17 @@ static void display_settings(void)                       /* dsun.ini: window=WxH
     v = remembered("fullscreen"); g_fullscreen = v && v[0] == '1';
     v = remembered("scale"); g_scale_linear = v && !strcmp(v, "linear");
     v = remembered("zoom"); g_zoom = v ? (int)(atof(v) * 4 + 0.5) : 0;
+    /* the mod's Loader passes its Game window choice (16:9 with the wide view, 4:3 without),
+     * over dsun.ini's: DS_WINDOW=WxH, DS_FULLSCREEN=0|1 */
+    v = getenv("DS_WINDOW");
+    if (v && *v) {
+        int w = 0, h = 0;
+        if (sscanf(v, "%dx%d", &w, &h) == 2 && w >= 320 && h >= 200 && w <= 16384 && h <= 16384) {
+            g_window_w = w; g_window_h = h;
+        }
+    }
+    v = getenv("DS_FULLSCREEN");
+    if (v && (v[0] == '0' || v[0] == '1')) g_fullscreen = v[0] == '1';
 }
 
 static void remember(const char *tag, const char *dir)   /* dsun.ini: this game's folder (the others' lines kept) */
