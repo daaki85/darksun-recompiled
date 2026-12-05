@@ -252,7 +252,16 @@ int wide_screen_inventory(void) { return top_id==INVENTORY_WINDOW; }
 int wide_screen_open(void) { return layout.count!=0; }
 int wide_screen_hit(int x,int y,int *gx,int *gy)
 {
-    return panel_hit(&layout,x,y,gx,gy);
+    if (panel_hit(&layout,x,y,gx,gy)) return 1;
+    /* A speaker's words with no replies yet: the game takes a click anywhere to go on, as
+     * on its own screen, so a click off the box still reaches it (where the stock screen at
+     * 5x has that point, kept on the screen). */
+    if (!speaker(top_id)) return 0;
+    *gx=(x-WINDOW_LEFT)/WINDOW_SCALE;
+    *gy=(y-WINDOW_TOP)/WINDOW_SCALE;
+    *gx=*gx<0?0:*gx>319?319:*gx;
+    *gy=*gy<0?0:*gy>199?199:*gy;
+    return 1;
 }
 
 static void paint_dialogue(uint32_t *dst,const uint32_t *palette);

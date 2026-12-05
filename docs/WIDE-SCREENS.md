@@ -26,7 +26,8 @@ a 5× screen, the creation board's parchment and widened stone, a redrawn sheet'
 wide map past the game's own view) the game is not told where the mouse is, and its pointer stays
 at the edge of its screen, cut there. So the program hides the game's pointer and draws the game's
 own pointer shape itself where the mouse is (`runtime/wide_pointer.c`): off the board on the 5×
-screens and windows, everywhere on the creation board (which moves STORE and RECALL lower, and
+screens, over every window over the map (a talk box is drawn again from its words, so no game
+pixel of it shows the game's pointer), everywhere on the creation board (which moves STORE and RECALL lower, and
 leaves room past the board's right edge), and everywhere on the wide map, at the interface's 5×
 whatever the zoom. The shape is kept from the mouse point the game drew it for (DS:A133h in
 Shattered Lands, A109h in Wake of the Ravager), so a pointer drawn a picture late does not shift.
@@ -43,6 +44,10 @@ box unknown; a pointer hidden there takes the picture beside it in its row. A pi
 the game has its arrow lifted does not drop ours: only 30 pictures in a row without it do (the game
 hid it). A pointer cut by the screen's edge is not taken for the shape, which once left a thin bar.
 A map pass copies nothing still marked as the pointer's into the wide picture.
+
+While a speaker's words are up with no replies, a click off the talk box still reaches the game, at
+the point the stock screen at 5× has there (kept on the screen): the game takes a click anywhere to
+go on, as on its own screen.
 
 ## The window layer
 

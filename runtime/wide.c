@@ -35,7 +35,7 @@ static int have_before, fallback;
 /* The pointer over the wide view's own drawings (wide_pointer.h): the mouse's
  * last place on the wide picture, and whether the game was told of it. */
 static WidePointer host_pointer;
-static int mouse_wx, mouse_wy, mouse_off_game, host_map_pointer;
+static int mouse_wx, mouse_wy, mouse_known, mouse_off_game, host_map_pointer;
 static uint32_t world_palette[256];
 static SDL_mutex *lock;
 static unsigned ds, gfx;
@@ -1118,7 +1118,7 @@ static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, co
     int mx = map.mouse_seen ? map.mouse_x - 5*map.hotspot_x : display_x(map.pointer_x);
     int my = map.mouse_seen ? map.mouse_y - 5*map.hotspot_y : display_y(map.pointer_y);
     if (host_map_pointer) {
-        wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, map.mouse_x, map.mouse_y, 5);
+        wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, mouse_wx, mouse_wy, 5);
         return;
     }
     /* One shape: the pass's pointer, or the live one when the pass drew none. Both
@@ -1268,7 +1268,10 @@ int wide_present(uint32_t *rgba)
     /* On the creation board too: it moves STORE and RECALL lower and has room past the
      * board's right edge, where the game's own arrow would be cut */
     int board = fallback && screen==0 && wide_creation_board();
-    int own_pointer = (mouse_off_game || board) && (fallback || modal) && host_pointer.have_shape &&
+    /* and over every window over the map: the talk boxes are drawn again from their words
+     * (no game pixels there, its pointer with them), and the rest at the place the game has
+     * them, where ours is the game's */
+    int own_pointer = (mouse_off_game || board || modal) && (fallback || modal) && host_pointer.have_shape &&
                       unseen < WIDE_POINTER_LOST;
     if (own_pointer) wide_pointer_hide(&host_pointer, live, found, live, pointer);
     if (fallback) {
@@ -1303,7 +1306,7 @@ int wide_present(uint32_t *rgba)
         /* The map's pointer is ours too, the game's live shape where the mouse is: the
          * game's own stops at the edge of its 320x200 view (a sliver there, or none), and
          * an unmarked one (put back from a copy) would show beside a pass's older shape. */
-        host_map_pointer = map.mouse_seen && host_pointer.have_shape && unseen < WIDE_POINTER_LOST;
+        host_map_pointer = mouse_known && host_pointer.have_shape && unseen < WIDE_POINTER_LOST;
         compose(rgba,pal,live,found);
         host_map_pointer = 0;
         for (int i = 0; i < 64000; i++)
@@ -1452,6 +1455,7 @@ int wide_mouse(int wx, int wy, int *x, int *y)
     int hit = map_mouse(wx, wy, x, y);
     if (lock) SDL_LockMutex(lock);
     mouse_wx = wx;
+    mouse_known = 1;
     mouse_wy = wy;
     mouse_off_game = !hit;
     if (lock) SDL_UnlockMutex(lock);
