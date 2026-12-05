@@ -1162,6 +1162,61 @@ static void check_composite(int source_differences, const uint32_t *native, cons
             source_differences,world,ui,different);
 }
 
+/* The game's arrow copied into the picture without its mark: dragging the
+ * map with the wheel pressed, the game copies a whole page onto the one on
+ * show (DSUN.EXE's 2FFF8h, in latch mode) with its arrow already at the
+ * mouse's new place, and no pointer routine drew those pixels. Taken for the
+ * map, that arrow stood beside the one drawn here at the mouse: a white tick
+ * or a second arrow. It is found where the game says its pointer is (or
+ * where the last flip had it), as the shape the flip's pass drew, every
+ * pixel the same colour, and marked as pointer. */
+static void mark_copied_pointer(const uint8_t *live, uint8_t *pointer)
+{
+    const int at[2][2] = {{(int16_t)mem_read16(g_cpu, ds, pointer_pos), (int16_t)mem_read16(g_cpu, ds, pointer_pos+2)},
+                          {map.pointer_x, map.pointer_y}};
+    for (int k = 0; k < 2; k++) {
+        int ox = at[k][0] - map.pointer_x, oy = at[k][1] - map.pointer_y;
+        unsigned shape = 0, same = 0;
+        for (int mark = 0; mark < 2; mark++) {
+            if (mark && (shape < 16 || same*10 < shape*9)) break;
+            for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
+                int sx = map.pointer_x + x, sy = map.pointer_y + y, lx = sx + ox, ly = sy + oy;
+                if (sx < 0 || sx >= 320 || sy < 0 || sy >= 200 || !map.pointer[sy*320 + sx]) continue;
+                int match = lx >= 0 && lx < 320 && ly >= 0 && ly < 200 && live[ly*320 + lx] == map.cursor[sy*320 + sx];
+                if (!mark) { shape++; same += match; }
+                else if (match) pointer[ly*320 + lx] = 1;
+            }
+        }
+    }
+}
+
+/* The camera moved and the game is drawing the view for it, on the page on
+ * show when the map was still (Shattered Lands draws there between flips):
+ * that page, half drawn for the new camera, would go where the old camera's
+ * picture belongs, its tiles out of line with the outer map and its things
+ * not yet given the hour's colours, until the flip. Till then the centre the
+ * last flip's camera saw is shown, for half a second at most. */
+static void keep_centre_till_flip(uint8_t *live, uint8_t *pointer)
+{
+    static uint8_t kept[64000], kept_pointer[64000];
+    static int have_kept;
+    static uint64_t moved_at;
+    int x = (int16_t)mem_read16(g_cpu, ds, camera), y = (int16_t)mem_read16(g_cpu, ds, camera+2);
+    if (x == map.camera_x && y == map.camera_y) {
+        moved_at = 0;
+        memcpy(kept, live, sizeof kept);
+        memcpy(kept_pointer, pointer, sizeof kept_pointer);
+        have_kept = 1;
+        return;
+    }
+    uint64_t now = host_us();
+    if (!moved_at) moved_at = now;
+    if (have_kept && now - moved_at < 500000) {
+        memcpy(live, kept, sizeof kept);
+        memcpy(pointer, kept_pointer, sizeof kept_pointer);
+    }
+}
+
 int wide_present(uint32_t *rgba)
 {
     if (!lock || !g_cpu) return 0;
@@ -1173,6 +1228,10 @@ int wide_present(uint32_t *rgba)
     wide_vga_palette(pal);
     wide_vga_live(live, pointer);
     fallback = !modal && (!map.ready || screen!=1);
+    if (!modal && map.ready && screen==1 && !wide_screen_open()) {
+        keep_centre_till_flip(live, pointer);
+        mark_copied_pointer(live, pointer);
+    }
     /* Off the game's screen, its pointer is drawn by us where the mouse is (below). */
     int gx, gy, gb;
     host_mouse(&gx, &gy, &gb);

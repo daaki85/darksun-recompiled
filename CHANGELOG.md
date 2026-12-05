@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Scrolling the wide map with the wheel pressed** (5 December, both games)
+- Dragging the map with the wheel held down no longer shows a second arrow, or a white tick
+  beside the pointer, after each step, and the middle of the view no longer shows the game's
+  picture half drawn for the new spot (tiles out of line with the outer map, walls a moment paler
+  or brighter): it keeps the last whole picture until the game has drawn the new one.
+
 **The first-start question in the mod's colours** (5 December, both games)
 - The box that asks to build a game from your own copy (at its first start, and after a Loader
   update or a new translation) is now a window of its own in the picker's look: the program's
