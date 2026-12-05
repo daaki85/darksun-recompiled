@@ -217,7 +217,9 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
                     read_menu_line(cpu,ds,at+2+51*(i+1),choices[nchoices++]);
             }
         }
-        int portrait=w.id==3007 || parent.id==3007?56:72;
+        /* (the portrait's framed column: Ravager's stock text starts a pixel past its frame,
+         * so a wider column showed the start of each stock line beside our text) */
+        int portrait=w.id==3007 || parent.id==3007?56:57;
         if (speech.w<=portrait+20) { layout.count=0;return; }
         if (portrait) region((PanelRect){speech.x,speech.y,portrait,speech.h},
                              (PanelRect){50,36,portrait*5,speech.h*5});
@@ -252,7 +254,16 @@ int wide_screen_inventory(void) { return top_id==INVENTORY_WINDOW; }
 int wide_screen_open(void) { return layout.count!=0; }
 int wide_screen_hit(int x,int y,int *gx,int *gy)
 {
-    return panel_hit(&layout,x,y,gx,gy);
+    if (panel_hit(&layout,x,y,gx,gy)) return 1;
+    /* A speaker's words with no replies yet: the game takes a click anywhere to go on, as
+     * on its own screen, so a click off the box still reaches it (where the stock screen at
+     * 5x has that point, kept on the screen). */
+    if (!speaker(top_id)) return 0;
+    *gx=(x-WINDOW_LEFT)/WINDOW_SCALE;
+    *gy=(y-WINDOW_TOP)/WINDOW_SCALE;
+    *gx=*gx<0?0:*gx>319?319:*gx;
+    *gy=*gy<0?0:*gy>199?199:*gy;
+    return 1;
 }
 
 static void paint_dialogue(uint32_t *dst,const uint32_t *palette);

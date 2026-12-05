@@ -59,14 +59,20 @@ int main(void)
     /* A pointer resting there (the mouse off the board) is still found long after */
     for (int n = 0; n < 500; n++) wide_pointer_track_box(&q, board, marks, 59, 59, 24, 24, 60, 60);
     CHECK(q.seen && marks[60*320+60] && marks[61*320+60]);
-    /* A new picture under a resting pointer: what lies under the box is unknown, left alone */
+    /* A new picture under a resting pointer: what lies under the box is unknown, left alone,
+     * but an arrow of the shape it had, where the game says it drew it, is still found */
     static uint8_t faded[64000];
     memset(faded, 4, sizeof faded);
     faded[60*320+60] = 200; faded[61*320+60] = 200;
     wide_pointer_track_box(&q, faded, marks, 59, 59, 24, 24, 60, 60);
-    CHECK(!q.seen && !marks[60*320+60] && !marks[62*320+60]);
+    CHECK(q.seen && q.ox == 0 && q.oy == 0 && marks[60*320+60] && marks[61*320+60] && !marks[62*320+60]);
+    CHECK(q.clean[62*320+60] == 9);   /* (the unknown not taken for clean) */
+    faded[60*320+60] = 4;                         /* half of it (another pointer there): not it */
     wide_pointer_track_box(&q, faded, marks, 59, 59, 24, 24, 60, 60);
-    CHECK(!q.seen && q.clean[62*320+60] == 9);   /* (not taken for clean either) */
+    CHECK(!q.seen && !marks[61*320+60]);
+    faded[60*320+60] = 4; faded[61*320+60] = 4;                    /* the game hid it: nothing found */
+    wide_pointer_track_box(&q, faded, marks, 59, 59, 24, 24, 60, 60);
+    CHECK(!q.seen && !marks[60*320+60]);
     /* A marked pointer, then the mark gone (Shattered Lands puts its pointer back from a copy) */
     static WidePointer r;
     static uint8_t tagged[64000];
@@ -76,6 +82,25 @@ int main(void)
     wide_pointer_track(&r, board, tagged, 30, 30);
     for (int n = 0; n < 200; n++) wide_pointer_track_box(&r, board, marks, 29, 29, 24, 24, 30, 30);
     CHECK(r.seen && marks[30*320+30]);
+    /* The arrow moves onto a reply line that lights up as it comes (the line runs on past the
+     * box): the lit letters are not taken into its shape */
+    static WidePointer t;
+    static uint8_t page[64000], seen_at[64000];
+    memset(page, 9, sizeof page);
+    page[50*320+50] = 200; page[51*320+50] = 200;
+    wide_pointer_track_box(&t, page, seen_at, 49, 49, 24, 24, 50, 50);
+    page[50*320+50] = 9; page[51*320+50] = 9;
+    page[50*320+60] = 200; page[51*320+60] = 200;                   /* moved ten to the right */
+    wide_pointer_track_box(&t, page, seen_at, 59, 49, 24, 24, 60, 50);
+    CHECK(t.have_shape && t.mask[1][0] && !t.mask[1][4]);
+    for (int x = 40; x < 120; x++) if (x != 60) page[53*320+x] = 77; /* the line under it lit */
+    page[50*320+60] = 9; page[51*320+60] = 9;
+    page[50*320+64] = 200; page[51*320+64] = 200;
+    wide_pointer_track_box(&t, page, seen_at, 63, 49, 24, 24, 64, 50);
+    CHECK(t.seen && seen_at[50*320+64] && !seen_at[53*320+70]);
+    int lit = 0;
+    for (int y = 0; y < WIDE_POINTER_MAX; y++) for (int x = 0; x < WIDE_POINTER_MAX; x++) lit += t.mask[y][x];
+    CHECK(lit == 2);
     /* A picture with no pointer keeps the shape it had */
     static uint8_t blank[64000];
     wide_pointer_track(&p, live2, blank, 0, 0);

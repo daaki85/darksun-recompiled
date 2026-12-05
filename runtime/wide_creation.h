@@ -49,6 +49,8 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen);
 int wide_creation_draw(uint32_t *dst, const uint32_t *palette, const uint8_t *live, const uint8_t *pointer);
 /* 1 when the creation layout or a pick window is up: *HIT says whether (WX,WY) is on the board. */
 int wide_creation_mouse(int wx, int wy, int *x, int *y, int *hit);
+/* The creation board is up (not a pick list over it). */
+int wide_creation_board(void);
 /* How large the board's pixels are drawn now (the pointer drawn off the board, wide_pointer.h). */
 int wide_creation_pointer_scale(void);
 #endif
