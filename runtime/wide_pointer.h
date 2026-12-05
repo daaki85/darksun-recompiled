@@ -14,6 +14,8 @@ enum { WIDE_POINTER_MAX = 32 };
 enum { WIDE_POINTER_NEW_PICTURE = 3200 };
 /* Pictures in a row without the game's pointer before ours goes too (the game hid it). */
 enum { WIDE_POINTER_LOST = 30 };
+/* The band around the box, and the pixels changed in it, that say the picture changed there. */
+enum { WIDE_POINTER_AROUND = 8 };
 
 typedef struct {
     uint8_t clean[64000];              /* the game's picture with its pointer taken out */

@@ -96,6 +96,20 @@ void wide_pointer_track_box(WidePointer *p, const uint8_t *live, uint8_t *pointe
      * the picture had there a moment before); one resting there is known by that shape alone,
      * as what changes under it then (a figure walking past, a scene drawn in) is not it. */
     int moved = !p->have_place || bx + 1 != p->at_x || by + 1 != p->at_y;
+    /* Nor from a picture that also changed right around the box (outside where the pointer
+     * was a picture before): the game redrew what is under it too (a reply line lit up
+     * where the pointer came onto it), and that change is not the pointer. */
+    if (moved && p->have_clean && p->have_place) {
+        int around = 0, ax = p->at_x - 1, ay = p->at_y - 1;
+        for (int y = by - WIDE_POINTER_AROUND; y < by + bh + WIDE_POINTER_AROUND; y++)
+            for (int x = bx - WIDE_POINTER_AROUND; x < bx + bw + WIDE_POINTER_AROUND; x++) {
+                if (x < 0 || y < 0 || x >= 320 || y >= 200) continue;
+                if (x >= bx && x < bx + bw && y >= by && y < by + bh) continue;
+                if (x >= ax && x < ax + bw && y >= ay && y < ay + bh) continue;
+                around += live[y*320 + x] != p->clean[y*320 + x];
+            }
+        if (around >= WIDE_POINTER_AROUND) moved = 0;
+    }
     p->at_x = bx + 1;   /* (the box starts a pixel above and left of where the game drew it) */
     p->at_y = by + 1;
     p->frame++;

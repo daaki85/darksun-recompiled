@@ -217,7 +217,9 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
                     read_menu_line(cpu,ds,at+2+51*(i+1),choices[nchoices++]);
             }
         }
-        int portrait=w.id==3007 || parent.id==3007?56:72;
+        /* (the portrait's framed column: Ravager's stock text starts a pixel past its frame,
+         * so a wider column showed the start of each stock line beside our text) */
+        int portrait=w.id==3007 || parent.id==3007?56:57;
         if (speech.w<=portrait+20) { layout.count=0;return; }
         if (portrait) region((PanelRect){speech.x,speech.y,portrait,speech.h},
                              (PanelRect){50,36,portrait*5,speech.h*5});

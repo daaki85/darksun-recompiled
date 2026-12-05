@@ -38,7 +38,10 @@ from the page they drew it on, and Shattered Lands puts its arrow back from a sa
 click or a redraw. There the arrow is found in a 24-pixel box at the place the game says it drew it
 (SL DS:A13Fh, Ravager DS:A115h): just moved, it is what differs from what the picture had there
 before; resting, it is where most of the last shape is found in its colours (what changes under a
-resting arrow, a figure walking past or a scene drawn in, is not taken for it). A new picture (more
+resting arrow, a figure walking past or a scene drawn in, is not taken for it). A move that also
+changed the picture right around the box (8 or more pixels in an 8-pixel band, outside where the
+arrow was before) is taken as resting: Wake of the Ravager lights the reply line the arrow comes
+onto, and those letters once rode along with the pointer. A new picture (more
 than 3,200 pixels changed around the box at once: a fade, another screen) makes what lay under the
 box unknown; a pointer hidden there takes the picture beside it in its row. A picture caught while
 the game has its arrow lifted does not drop ours: only 30 pictures in a row without it do (the game
@@ -48,6 +51,11 @@ A map pass copies nothing still marked as the pointer's into the wide picture.
 While a speaker's words are up with no replies, a click off the talk box still reaches the game, at
 the point the stock screen at 5× has there (kept on the screen): the game takes a click anywhere to
 go on, as on its own screen.
+
+On the zoomed-out map, the rim (the map around the game's 320x200 view) gives the game the open
+point of its view on the line from the middle to the mouse, for the mouse's moves and right clicks
+too: the game shows its pointer for the mode it is in there and a right click there changes the
+mode, so the pointer we draw at the mouse is always the mode chosen (it stayed on one shape before).
 
 ## The window layer
 

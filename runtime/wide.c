@@ -1407,6 +1407,21 @@ int wide_rim_click(int wx, int wy, int *x, int *y)
     return done;
 }
 
+int wide_rim_point(int wx, int wy, int *x, int *y)
+{
+    if (!lock) return 0;
+    SDL_LockMutex(lock);
+    int found = 0;
+    if (!fallback && map.ready && !wide_screen_open() &&
+        wx >= 0 && wy >= 0 && wx < WIDE_OUTPUT_W && wy < WIDE_OUTPUT_H) {
+        int cx = zoom_to_crop(wx, zoom), cy = zoom_to_crop(wy, zoom);
+        int nx = cx-inset_x, ny = cy-inset_y;
+        found = map.visible[cy][cx] && (nx < 0 || ny < 0 || nx >= 320 || ny >= 200) && rim_edge(nx, ny, x, y);
+    }
+    SDL_UnlockMutex(lock);
+    return found;
+}
+
 void wide_rim_cancel(void)
 {
     if (!lock) return;
