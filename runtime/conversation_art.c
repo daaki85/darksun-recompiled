@@ -247,6 +247,8 @@ static void load_capitals(Bytes file)
     memset(capitals,0,sizeof capitals);
     /* Original seven-texel punctuation, painted with the same relief as the letters. */
     capitals['?']=(CaptionGlyph){7,{0x3e,0x63,0x60,0x38,0x0c,0x00,0x0c}};
+    /* No class button spells a J (the Justifier kit's title): drawn to the stems and curves of I and U. */
+    capitals['J']=(CaptionGlyph){6,{0x3c,0x18,0x18,0x18,0x18,0x19,0x0e}};
     for(unsigned i=0;i<sizeof cuts/sizeof cuts[0];i++){
         CaptionCut c=cuts[i];
         Bytes icon=entry(file,"ICON",c.icon,1);
