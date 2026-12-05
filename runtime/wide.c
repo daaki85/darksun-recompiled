@@ -4,6 +4,7 @@
 #include "shop_shelf.h"
 #include "conversation_art.h"
 #include "wide_creation.h"
+#include "wide_pointer.h"
 #include <SDL.h>
 #include <setjmp.h>
 #include <stdlib.h>
@@ -29,6 +30,10 @@ static int night, retained;
  * whether the stock picture is showing at 5x on black (any other screen). */
 static uint16_t before_windows[64000];
 static int have_before, fallback;
+/* The pointer over the wide view's own drawings (wide_pointer.h): the mouse's
+ * last place on the wide picture, and whether the game was told of it. */
+static WidePointer host_pointer;
+static int mouse_wx, mouse_wy, mouse_off_game;
 static uint32_t world_palette[256];
 static SDL_mutex *lock;
 static unsigned ds, gfx;
@@ -184,8 +189,12 @@ static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
     int dest_y = narrow ? 36 + row*144 : row*160;
     int wx = left + dest_x, wy = top + dest_y;
     int x = min_x + clamp(wx-min_x, end_x-min_x-320), y = min_y + clamp(wy-min_y, end_y-min_y-200);
-    static uint8_t pixels[64000], reference[64000];
+    static uint8_t pixels[64000], reference[64000], stray[64000];
     render_world_page(cpu, x, y, page, native_sprites, pixels);
+    /* The pass starts from the live pages, the game's pointer in them: a
+     * pixel still marked as the pointer's after the pass is a leftover of it
+     * (a stray arrow, or bits of one, in the wide map). Keep the map's own. */
+    wide_vga_mask(page, stray);
     if (native_sprites && getenv("DS_WIDE_CHECK_RIM")) {
         render_world_page(cpu, x, y, page, 0, reference);
         int different = 0;
@@ -196,7 +205,10 @@ static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
     int first = clamp(x - wx, width), end = clamp(x + 320 - wx, width);
     if (first == end) return;
     for (int r = clamp(y - wy, height); r < clamp(y + 200 - wy, height); r++) {
-        memcpy(map.world[dest_y+r] + dest_x+first, pixels + (wy+r-y)*320 + (wx+first-x), end-first);
+        const uint8_t *from = pixels + (wy+r-y)*320 + (wx+first-x), *skip = stray + (wy+r-y)*320 + (wx+first-x);
+        uint8_t *to = map.world[dest_y+r] + dest_x+first;
+        for (int c = 0; c < end-first; c++)
+            if (!skip[c]) to[c] = from[c];
     }
 }
 
@@ -785,14 +797,21 @@ static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, co
     }
     int mx = map.mouse_seen ? map.mouse_x - 5*map.hotspot_x : display_x(map.pointer_x);
     int my = map.mouse_seen ? map.mouse_y - 5*map.hotspot_y : display_y(map.pointer_y);
+    /* One shape: the pass's pointer, or the live one when the pass drew none. Both
+     * together put a stale arrow inside a new pointer (the no-entry sign's). */
+    int pass_shape = 0;
+    for (int y = 0; y < 32 && !pass_shape; y++) for (int x = 0; x < 32; x++) {
+        int sx = map.pointer_x + x, sy = map.pointer_y + y;
+        if (sx >= 0 && sx < 320 && sy >= 0 && sy < 200 && map.pointer[sy*320 + sx]) { pass_shape = 1; break; }
+    }
     for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
         int sx = map.pointer_x + x, sy = map.pointer_y + y;
         int dx = mx + 5*x, dy = my + 5*y;
         if (sx < 0 || sx >= 320 || sy < 0 || sy >= 200 ||
             dx < 0 || dx+5 > WIDE_OUTPUT_W || dy < 0 || dy+5 > WIDE_OUTPUT_H) continue;
         int i = sy*320 + sx;
-        if (map.pointer[i] || pointer[i])
-            block(rgba, dx, dy, 5, pal[map.pointer[i] ? map.cursor[i] : live[i]]);
+        if (pass_shape ? map.pointer[i] : pointer[i])
+            block(rgba, dx, dy, 5, pal[pass_shape ? map.cursor[i] : live[i]]);
     }
 }
 
@@ -834,11 +853,20 @@ int wide_present(uint32_t *rgba)
     wide_vga_palette(pal);
     wide_vga_live(live, pointer);
     fallback = !modal && (!map.ready || screen!=1);
+    /* Off the game's screen, its pointer is drawn by us where the mouse is (below). */
+    int gx, gy, gb;
+    host_mouse(&gx, &gy, &gb);
+    wide_pointer_track(&host_pointer, live, pointer, gx, gy);
+    int own_pointer = mouse_off_game && (fallback || modal) && host_pointer.seen;
+    if (own_pointer) wide_pointer_hide(&host_pointer, live, pointer, live, pointer);
     if (fallback) {
         /* Title, menus, creation and cut scenes: the stock picture at the
          * interface's square 5x, centred on black. */
         if (screen==0) retained=have_before=0;
         if (screen==0 && wide_creation_draw(rgba, pal, live, pointer)) {
+            if (own_pointer)
+                wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal,
+                                  mouse_wx, mouse_wy, wide_creation_pointer_scale());
             SDL_UnlockMutex(lock);
             return 1;
         }
@@ -847,6 +875,8 @@ int wide_present(uint32_t *rgba)
         unsigned edge = live[0]==live[319] && live[0]==live[63680] && live[0]==live[63999] ? live[0] : 0;
         for (int i = 0; i < WIDE_OUTPUT_W*WIDE_OUTPUT_H; i++) rgba[i] = pal[edge];
         for (int i = 0; i < 64000; i++) block(rgba, UI_LEFT + (i % 320)*5, UI_TOP + (i / 320)*5, 5, pal[live[i]]);
+        if (own_pointer)
+            wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, mouse_wx, mouse_wy, 5);
         SDL_UnlockMutex(lock);
         return 1;
     }
@@ -863,6 +893,9 @@ int wide_present(uint32_t *rgba)
             memcpy(row+2*WIDE_OUTPUT_W,row,WIDE_OUTPUT_W*sizeof *row);
         }
         wide_screen_draw(rgba,pal,live,pointer,backdrop && have_before ? before_windows : NULL);
+        if (own_pointer)
+            wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal,
+                              mouse_wx, mouse_wy, wide_screen_pointer_scale());
     } else {
         compose(rgba,pal,live,pointer);
         for (int i = 0; i < 64000; i++)
@@ -874,7 +907,20 @@ int wide_present(uint32_t *rgba)
     return 1;
 }
 
+static int map_mouse(int wx, int wy, int *x, int *y);
+
 int wide_mouse(int wx, int wy, int *x, int *y)
+{
+    int hit = map_mouse(wx, wy, x, y);
+    if (lock) SDL_LockMutex(lock);
+    mouse_wx = wx;
+    mouse_wy = wy;
+    mouse_off_game = !hit;
+    if (lock) SDL_UnlockMutex(lock);
+    return hit;
+}
+
+static int map_mouse(int wx, int wy, int *x, int *y)
 {
     const uint8_t *pic;
     int px, py, pw, ph;
