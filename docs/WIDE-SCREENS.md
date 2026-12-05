@@ -19,6 +19,18 @@ DS:A12Fh, Ravager DS:A105h, count two bytes below). The same ids serve both game
 draft (mod pull request 573, closed once its screens were built), kept at
 [`reports/2026-12-widescreen-screens.md`](https://github.com/daaki85/darksun-obsidian-edition/blob/299918cd655e4be42c6ba362a7d593f52b32aaf7/reports/2026-12-widescreen-screens.md).
 
+## The pointer off the game's screen
+
+Over a part of the canvas with no place in the game's 320×200 screen (the stone around a window or
+a 5× screen, the creation board's parchment and widened stone, a redrawn sheet's own columns) the
+game is not told where the mouse is, and clicks there are dropped. The game's pointer would stay
+where it last had one, so the program hides it (the pixels the game last showed under it) and
+draws the game's own pointer shape where the mouse is, at the screen's scale (`runtime/wide_pointer.c`,
+from the pointer marks the lifter puts on the game's pointer routine in the mod's builds). Wake
+of the Ravager's menus draw their arrow without that mark: there the game's pointer is left as it
+is. On the wide map the pointer was already drawn where the mouse is; a map pass copies nothing
+still marked as the pointer's into the wide picture.
+
 ## The window layer
 
 Every window above the map's own full-screen window (SL 3001, Ravager 19501) is drawn at the
