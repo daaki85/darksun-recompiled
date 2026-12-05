@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The first-start question in the mod's colours** (5 December, both games)
+- The box that asks to build a game from your own copy (at its first start, and after a Loader
+  update or a new translation) is now a window of its own in the picker's look: the program's
+  name, the game's title in gold with its Obsidian Edition mark, the points one a line, and
+  **Build it** and **Not now** buttons (Return builds, Escape doesn't). Windows' plain grey box,
+  which ran the whole text along one line, is gone; it is still used if no window can be made.
+
 **Smoother figures at the edges of the wide map** (5 December, both games)
 - People walking in the outer map no longer freeze, lag behind, leave a copy behind or split in
   half where they cross into the middle of the screen: the pages they stand in are drawn again
