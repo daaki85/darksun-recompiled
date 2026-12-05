@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Smoother figures at the edges of the wide map** (5 December, both games)
+- People walking in the outer map no longer freeze, lag behind, leave a copy behind or split in
+  half where they cross into the middle of the screen: the pages they stand in are drawn again
+  as they move, also while the game is not turning its pages. The zoom's redraw at rest now runs
+  with the Obsidian Edition too.
+
 **The Loader works in the wide view again** (5 December, both games)
 - With the wide view on, the Obsidian Edition's Loader could take the wide map's scratch copy of
   the game's memory for the game's own: the map never darkened at night (the day and night

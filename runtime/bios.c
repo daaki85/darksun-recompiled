@@ -32,6 +32,15 @@ static int ivt_is_default(CPU *cpu, int vec)
 }
 
 static int g_in_irq;
+static int g_int_vectors[16];   /* the vector of each guest handler running, outermost first */
+
+/* Whether the guest is running the game itself: no hardware interrupt and
+ * no guest handler in progress, but for the mod's helper's INT 21h that
+ * started the game (its EXEC call stays open while the game runs). */
+int bios_game_level(void)
+{
+    return !g_in_irq && (g_in_int == 0 || (g_in_int == 1 && g_int_vectors[0] == 0x21));
+}
 
 static volatile unsigned g_irq_pending;
 void irq_poll(CPU *cpu);
@@ -75,6 +84,7 @@ void run_guest_interrupt(CPU *cpu, int vec)
         fprintf(stderr, "[int %02X] in  cs:ip=%04X:%04X ds=%04X ss:sp=%04X:%04X ax=%04X bx=%04X [ds:9C]=%04X above=%04X:%04X\n", vec,
                 cpu->cs, cpu->ip, cpu->ds, cpu->ss, cpu->sp, cpu->ax, cpu->bx, mem_read16(cpu, cpu->ds, 0x9C),
                 mem_read16(cpu, cpu->ss, cpu->sp + 8), mem_read16(cpu, cpu->ss, cpu->sp + 6));   /* the far return address a handler standing in for a routine's start sees */
+    if (g_in_int < 16) g_int_vectors[g_in_int] = vec;
     g_in_int++;
     int ok = recomp_dispatch(cpu, v >> 16, v & 0xFFFF);
     g_in_int--;
