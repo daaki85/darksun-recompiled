@@ -49,6 +49,14 @@ def screenshot(window):
     return Image.open(io.BytesIO(data)).convert('RGB')
 
 
+def purple(frame):
+    """The Curse picture's purple pixels in a frame (several thousand while it plays; the targeting
+    pointer has a few dozen, the USE screen a couple of hundred)."""
+    pixels = frame.tobytes()
+    return sum(r > 110 and b > 125 and r > 1.5 * g and b > 1.6 * g
+               for r, g, b in zip(pixels[::3], pixels[1::3], pixels[2::3]))
+
+
 def click(window, x, y):
     xdotool('mousemove', '--window', window, x, (y * 6 + 4) // 5)
     time.sleep(.20)
@@ -126,10 +134,12 @@ def cast(kit, process):
         xdotool('key', 'u')
         # Let the USE screen paint and process the hover before the slow press.
         time.sleep(.7)
+        use_screen = purple(screenshot(window))
         xdotool('mousemove', '--window', window, 194, (59 * 6 + 4) // 5)
         time.sleep(.6)
         click(window, 194, 59)
         time.sleep(.5)
+        aiming = purple(screenshot(window))
         target = next(((x, y) for _, name, x, y in foes(kit)
                        if name == 'Templar' and 0 < x < 320 and 6 < y < 200), None)
         if target is None:
@@ -138,13 +148,9 @@ def cast(kit, process):
         most = 0
         for _ in range(32):
             frame = screenshot(window)
-            # The actual Curse picture covers several thousand pixels with purple.
-            # The targeting cursor and the USE screen have only a few hundred.
-            pixels = frame.tobytes()
-            purple = sum(r > 110 and b > 125 and r > 1.5 * g and b > 1.6 * g
-                         for r, g, b in zip(pixels[::3], pixels[1::3], pixels[2::3]))
-            most = max(most, purple)
-            if purple >= 1000:
+            seen = purple(frame)
+            most = max(most, seen)
+            if seen >= 1000:
                 sample = heapcheck.sample(mem.read, gd.load_seg)
                 frame.save(SHOTS / 'curse.png')
                 if sample is None:
@@ -157,7 +163,11 @@ def cast(kit, process):
         frame.save(SHOTS / f'last-frame-{attempt + 1}.png')
         # (what the run saw, for a CI log: the screenshots are the game's and stay out of artifacts)
         print(f'attempt {attempt + 1}: frame {frame.size}, turn {gd.whose_turn()}, fight {gd.fight_on()}, '
-              f'target {target}, most purple {most}', flush=True)
+              f'target {target}, purple with the USE screen up {use_screen}, after picking Curse {aiming}, '
+              f'most after the target click {most}', flush=True)
+        print(f'  Ester (member {turn}) at {playtest(kit, "memberpos.py", turn)[-1]}; on the map: '
+              + ', '.join(f'{name} {x},{y}' for _, name, x, y in foes(kit) if 0 <= x < 320 and 0 <= y < 200),
+              flush=True)
         xdotool('key', 'Escape')   # (the USE screen, or the spell's pointer, still up)
         time.sleep(1)
     raise RuntimeError('the Curse animation was never seen')
