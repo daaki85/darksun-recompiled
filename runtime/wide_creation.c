@@ -459,6 +459,12 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, c
     return 1;
 }
 
+int wide_creation_pointer_scale(void)
+{
+    if (picking) return pick_stack().scale;
+    return active ? CREATION_SCALE : 5;
+}
+
 int wide_creation_mouse(int wx, int wy, int *x, int *y, int *hit)
 {
     if (picking) {
