@@ -1180,15 +1180,22 @@ int wide_present(uint32_t *rgba)
     for (int i = 0; i < 64000 && !marked; i++) marked = pointer[i];
     static uint8_t boxed[64000];
     const uint8_t *found = pointer;
-    if (marked || !ravager) wide_pointer_track(&host_pointer, live, pointer, gx, gy);
+    if (marked) wide_pointer_track(&host_pointer, live, pointer, gx, gy);
     else {
-        /* Ravager's menus and creation copy their arrow from another page, which loses its
-         * mark: take it from where the game says it drew it (its top left) */
+        /* Ravager's menus and creation copy their arrow from another page, and Shattered
+         * Lands' screens put theirs back from a saved copy after a click or a redraw: either
+         * way the copy carries no mark. Take it from where the game says it drew it (its top
+         * left). */
         int px = (int16_t)mem_read16(g_cpu, ds, pointer_pos), py = (int16_t)mem_read16(g_cpu, ds, pointer_pos+2);
         wide_pointer_track_box(&host_pointer, live, boxed, px-1, py-1, 24, 24, gx, gy);
         found = boxed;
     }
-    int own_pointer = mouse_off_game && (fallback || modal) && host_pointer.seen;
+    /* A picture caught while the game has its pointer down (it lifts it to draw under it)
+     * must not drop ours: the game's pointer is lost only when it stays away for a while. */
+    static int unseen;
+    unseen = host_pointer.seen ? 0 : unseen < 1000 ? unseen + 1 : unseen;
+    int own_pointer = mouse_off_game && (fallback || modal) && host_pointer.have_shape &&
+                      unseen < WIDE_POINTER_LOST;
     if (own_pointer) wide_pointer_hide(&host_pointer, live, found, live, pointer);
     if (fallback) {
         /* Title, menus, creation and cut scenes: the stock picture at the

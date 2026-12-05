@@ -56,6 +56,26 @@ int main(void)
     CHECK(q.seen && marks[60*320+60] && marks[61*320+60] && !marks[62*320+60] && q.dx == 0 && q.dy == 0);
     wide_pointer_hide(&q, board, marks, out, none);
     CHECK(out[60*320+60] == 9 && out[61*320+60] == 9);
+    /* A pointer resting there (the mouse off the board) is still found long after */
+    for (int n = 0; n < 500; n++) wide_pointer_track_box(&q, board, marks, 59, 59, 24, 24, 60, 60);
+    CHECK(q.seen && marks[60*320+60] && marks[61*320+60]);
+    /* A new picture under a resting pointer: what lies under the box is unknown, left alone */
+    static uint8_t faded[64000];
+    memset(faded, 4, sizeof faded);
+    faded[60*320+60] = 200; faded[61*320+60] = 200;
+    wide_pointer_track_box(&q, faded, marks, 59, 59, 24, 24, 60, 60);
+    CHECK(!q.seen && !marks[60*320+60] && !marks[62*320+60]);
+    wide_pointer_track_box(&q, faded, marks, 59, 59, 24, 24, 60, 60);
+    CHECK(!q.seen && q.clean[62*320+60] == 9);   /* (not taken for clean either) */
+    /* A marked pointer, then the mark gone (Shattered Lands puts its pointer back from a copy) */
+    static WidePointer r;
+    static uint8_t tagged[64000];
+    memset(board, 9, sizeof board);
+    wide_pointer_track(&r, board, tagged, 0, 0);
+    board[30*320+30] = 200; tagged[30*320+30] = 1;
+    wide_pointer_track(&r, board, tagged, 30, 30);
+    for (int n = 0; n < 200; n++) wide_pointer_track_box(&r, board, marks, 29, 29, 24, 24, 30, 30);
+    CHECK(r.seen && marks[30*320+30]);
     /* A picture with no pointer keeps the shape it had */
     static uint8_t blank[64000];
     wide_pointer_track(&p, live2, blank, 0, 0);
