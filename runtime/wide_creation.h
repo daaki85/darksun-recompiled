@@ -53,5 +53,8 @@ int wide_creation_mouse(int wx, int wy, int *x, int *y, int *hit);
 int wide_creation_board(void);
 /* How large the board's pixels are drawn now (the pointer drawn off the board, wide_pointer.h). */
 int wide_creation_pointer_scale(void);
+/* Where on the wide picture the board shows the game's point (GX, GY) of its screen, as the
+ * last picture had it (STORE and RECALL lower): 0 when the board is not up. */
+int wide_creation_pointer_at(int gx, int gy, int *x, int *y);
 #endif
 #endif

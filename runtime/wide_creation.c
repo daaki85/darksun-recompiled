@@ -297,6 +297,7 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, c
  * it has room: the game's own buttons are moved, and the mouse over them mapped back. */
 enum { BUTTONS_X = 88, BUTTONS_Y = 185, BUTTONS_W = 119, BUTTONS_H = 15, BUTTONS_DROP = 8 };
 static int pointer_dy, pointer_x, pointer_y = -1;   /* the mouse as mapped; how far below it shows */
+static int shown_dy;   /* (how far below its place the last picture showed the game's pointer) */
 static int in_buttons(int bx, int by)
 {
     return bx >= BUTTONS_X && by >= BUTTONS_Y && bx < BUTTONS_X + BUTTONS_W && by < BUTTONS_Y + BUTTONS_H;
@@ -366,6 +367,7 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, c
     /* (only while the game's pointer is where the mouse was mapped: its tip on that pixel) */
     int dy = pointer && pointer_x >= 0 && pointer_x < 320 && pointer_y >= 0 && pointer_y < 200
              && pointer[pointer_y*320 + pointer_x] ? pointer_dy : 0;
+    shown_dy = dy;
     if (pointer)
         for (int at = 0; at < 64000; at++)
             if (pointer[at]) {
@@ -474,6 +476,14 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, c
 int wide_creation_board(void)
 {
     return active && !picking;
+}
+
+int wide_creation_pointer_at(int gx, int gy, int *x, int *y)
+{
+    if (picking || !active) return 0;
+    *x = CREATION_LEFT + gx*CREATION_SCALE;
+    *y = CREATION_TOP + (gy + shown_dy)*CREATION_SCALE;
+    return 1;
 }
 
 int wide_creation_pointer_scale(void)
