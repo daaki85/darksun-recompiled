@@ -1125,38 +1125,6 @@ static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, co
         int sx = map.pointer_x + x, sy = map.pointer_y + y;
         if (sx >= 0 && sx < 320 && sy >= 0 && sy < 200 && map.pointer[sy*320 + sx]) { pass_shape = 1; break; }
     }
-    /* The game keeps its pointer on its own screen, so with the mouse out in the
-     * outer map it stays where the mouse left the screen: by its edge, cut down
-     * to a sliver (a white tick at the mouse). There the last whole shape is
-     * drawn instead, at the mouse by its own hotspot. */
-    static uint8_t whole[32][32], whole_colour[32][32];
-    static int have_whole, whole_hx, whole_hy;
-    const uint8_t *mask = pass_shape ? map.pointer : pointer, *colours = pass_shape ? map.cursor : live;
-    int cut = 0, any = 0;
-    for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
-        int sx = map.pointer_x + x, sy = map.pointer_y + y;
-        if (sx < 0 || sx >= 320 || sy < 0 || sy >= 200 || !mask[sy*320 + sx]) continue;
-        any = 1;
-        cut |= sx == 0 || sx == 319 || sy == 0 || sy == 199;
-    }
-    if (any && !cut) {
-        for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
-            int sx = map.pointer_x + x, sy = map.pointer_y + y, in = sx >= 0 && sx < 320 && sy >= 0 && sy < 200;
-            whole[y][x] = in && mask[sy*320 + sx];
-            whole_colour[y][x] = in ? colours[sy*320 + sx] : 0;
-        }
-        whole_hx = map.hotspot_x;
-        whole_hy = map.hotspot_y;
-        have_whole = 1;
-    }
-    if (cut && have_whole && map.mouse_seen) {
-        for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
-            int dx = map.mouse_x + 5*(x - whole_hx), dy = map.mouse_y + 5*(y - whole_hy);
-            if (whole[y][x] && dx >= 0 && dx+5 <= WIDE_OUTPUT_W && dy >= 0 && dy+5 <= WIDE_OUTPUT_H)
-                block(rgba, dx, dy, 5, pal[whole_colour[y][x]]);
-        }
-        return;
-    }
     for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
         int sx = map.pointer_x + x, sy = map.pointer_y + y;
         int dx = mx + 5*x, dy = my + 5*y;

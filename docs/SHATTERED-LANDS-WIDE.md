@@ -129,11 +129,6 @@ and draws it again, a step at a time. Two things the wide view did with that:
   beside the arrow drawn at the mouse, a white tick or a second arrow.
   `mark_copied_pointer` finds it where the game says its pointer is (or the
   flip had it), as the shape the flip's pass drew, and marks it as pointer.
-- The game keeps its pointer on its own 320x200 screen. With the mouse out in
-  the outer map (a drag runs there quickly) the pointer stays where the mouse
-  left the screen, cut by the screen's edge to a column or two, and that
-  sliver was drawn at the mouse: a white tick instead of the arrow. `compose`
-  draws the last whole shape there instead, by its own hotspot.
 
 The thin dark lines along the tiles' edges in the same recording were the
 game's own (the floor of a redrawn rectangle skipped its last row on a
