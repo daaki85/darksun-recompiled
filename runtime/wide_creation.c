@@ -11,8 +11,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-static CreationEntry entries[CREATION_ENTRIES];
-static int nentries;
+/* (as many as the index has: a fixed table once dropped the last spheres and disciplines when the
+ * multiclass entries came in) */
+static CreationEntry *entries;
+static int nentries, room;
 
 int creation_index_parse(char *data, size_t length)
 {
@@ -26,7 +28,15 @@ int creation_index_parse(char *data, size_t length)
         *nl = 0;
         char *space = strchr(p, ' ');
         if (!strcmp(p, "end")) {
-            if (cur.key && cur.title && nentries < CREATION_ENTRIES) entries[nentries++] = cur;
+            if (cur.key && cur.title) {
+                if (nentries == room) {
+                    CreationEntry *more = realloc(entries, (size_t)(room ? room*2 : 64)*sizeof *more);
+                    if (!more) return nentries = 0;
+                    entries = more;
+                    room = room ? room*2 : 64;
+                }
+                entries[nentries++] = cur;
+            }
             memset(&cur, 0, sizeof cur);
         } else if (!strncmp(p, "class ", 6) || !strncmp(p, "kit ", 4) ||
                    !strncmp(p, "race ", 5) || !strncmp(p, "multi ", 6) || !strncmp(p, "sphere ", 7) ||
@@ -393,11 +403,13 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, c
             b[count++] = (Block){limits, 0, 2};
         }
     } else if (picked) {
-        /* A discipline: what it is, and what every character's psionics are */
+        /* A discipline: what it is, and what every character's psionics are (if the index says) */
         b[count++] = (Block){picked->title, 1, 0};
         b[count++] = (Block){picked->text, 0, 3};
-        b[count++] = (Block){"Psionics", 1, 4};
-        b[count++] = (Block){picked->about, 0, 2};
+        if (picked->about) {
+            b[count++] = (Block){"Psionics", 1, 4};
+            b[count++] = (Block){picked->about, 0, 2};
+        }
     } else if (!nshown) {
         const CreationEntry *e = race_shown;
         snprintf(notes, sizeof notes, "%s", e->notes ? e->notes : "");

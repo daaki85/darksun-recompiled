@@ -2,6 +2,7 @@
  * is chosen (not 0, not FFh "taken back"), else the combination's entry, else each class. cc -DCREATION_PURE */
 #include "../runtime/wide_creation.h"
 #include <assert.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -54,6 +55,15 @@ int main(void)
         int v = creation_fold(t, 196, 125, 0, 10);
         assert(v >= 0 && v < 125 && abs(v - creation_fold(t - 1, 196, 125, 0, 10)) <= 1);
     }
+    /* Every entry of a long index: the multiclass entries once pushed the last spheres and
+     * disciplines past a fixed table, and the panel showed the class for them. */
+    static char big[16384];
+    size_t at = (size_t)snprintf(big, sizeof big, "DSC1\n");
+    for (int i = 0; i < 150; i++)
+        at += (size_t)snprintf(big + at, sizeof big - at, "multi 1,%d\ntitle M%d\nend\n", i, i);
+    at += (size_t)snprintf(big + at, sizeof big - at, "discipline 3\ntitle Telepathy\ntext Mind.\nend\n");
+    assert(creation_index_parse(big, at) == 151 && creation_discipline(0x20)
+           && !strcmp(creation_discipline(0x20)->title, "Telepathy"));
     char bad[] = "DSS1\n";
     assert(creation_index_parse(bad, strlen(bad)) == 0 && !creation_find("class 3"));
     return 0;
