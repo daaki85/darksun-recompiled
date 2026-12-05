@@ -115,15 +115,25 @@ and draws it again, a step at a time. Two things the wide view did with that:
 - Shattered Lands draws the new camera's view on the page on show before the
   flip, so a present in between put a half-drawn page (tiles out of line with
   the outer map, things not yet given the hour's colours) where the old
-  camera's picture belonged. `keep_centre_till_flip` shows the centre the last
-  flip's camera saw while the camera variable differs from the flip's, for
-  half a second at most.
+  camera's picture belonged. `hold_centre_till_flip` shows the last flip's
+  own pass in the centre (drawn with the outer map, at that flip's camera)
+  while the camera variable differs from the flip's, for half a second after
+  a flip at most. (The first try kept a copy of the live page from the last
+  picture whose camera agreed with the flip's. On a quick Windows machine a
+  steady drag sets the next camera straight after each flip, so no picture
+  saw them agree: the copy went stale and the centre trailed the outer map
+  by a step or two, the view tearing at the centre's edges as it moved.)
 - Between the steps the game copies a whole page onto the one on show
   (DSUN.EXE 2FFF8h, latch mode) with its arrow already at the mouse's new
   place, drawn by no pointer routine, so it has no pointer mark: it stood
   beside the arrow drawn at the mouse, a white tick or a second arrow.
   `mark_copied_pointer` finds it where the game says its pointer is (or the
   flip had it), as the shape the flip's pass drew, and marks it as pointer.
+- The game keeps its pointer on its own 320x200 screen. With the mouse out in
+  the outer map (a drag runs there quickly) the pointer stays where the mouse
+  left the screen, cut by the screen's edge to a column or two, and that
+  sliver was drawn at the mouse: a white tick instead of the arrow. `compose`
+  draws the last whole shape there instead, by its own hotspot.
 
 The thin dark lines along the tiles' edges in the same recording were the
 game's own (the floor of a redrawn rectangle skipped its last row on a
