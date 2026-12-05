@@ -129,3 +129,151 @@ int picker_choose(const PickEntry *e, int n, int first)
     if (chosen >= 0) fprintf(stderr, "[picker] chose %d: %s (%s)\n", chosen + 1, e[chosen].label, e[chosen].note);
     return chosen;
 }
+
+/* A question in the picker's look (build.c's ask: build a game now?), which replaces Windows' plain
+ * message box (2026-12-05): the program's name, the game and its Obsidian Edition mark, the text, and
+ * two buttons. BODY is paragraphs, one a line; one that starts "* " is a point with a gold mark.
+ * Returns 1 for YES (clicked, or Return with it lit), 0 for NO (clicked, Escape, the window closed),
+ * -1 when no window could be made (the caller asks in SDL's box). */
+#define ASK_W 600
+#define ASK_BTN_W 150
+#define ASK_BTN_H 36
+#define ASK_LINE 20
+#define ASK_MAX_LINES 40
+
+typedef struct { const char *s; int len, mark, indent, gap; } AskLine;   /* GAP: room above it */
+
+static int ask_lines(const char *body, AskLine *out)   /* the body broken into lines that fit */
+{
+    int n = 0, first = 1, was_point = 0;
+    for (const char *p = body; *p && n < ASK_MAX_LINES; ) {
+        const char *end = strchr(p, '\n');
+        if (!end) end = p + strlen(p);
+        int point = p[0] == '*' && p[1] == ' ';
+        if (point) p += 2;
+        int width = (ASK_W - 2 * PAD - (point ? 22 : 0)) / 8, start = 1;
+        while (p < end && n < ASK_MAX_LINES) {
+            int len = (int)(end - p);
+            if (len > width) {                          /* the last space that fits */
+                len = width;
+                while (len > 0 && p[len] != ' ') len--;
+                if (len == 0) len = width;
+            }
+            out[n++] = (AskLine){ p, len, point && start, point ? 22 : 0, !start || first ? 0 : point && was_point ? 4 : 10 };
+            p += len;
+            while (p < end && *p == ' ') p++;
+            start = 0;
+        }
+        first = 0; was_point = point;
+        p = *end ? end + 1 : end;
+    }
+    return n;
+}
+
+static int ask_head_h(const char *game, int mod) { return !game ? 66 : mod ? 104 : 80; }
+
+static SDL_Rect ask_button(int i, int h)              /* 0: NO, at the left; 1: YES, at the right */
+{
+    SDL_Rect b = { ASK_W - PAD - ASK_BTN_W - (1 - i) * (ASK_BTN_W + 12), h - PAD - ASK_BTN_H, ASK_BTN_W, ASK_BTN_H };
+    return b;
+}
+
+static void ask_draw(SDL_Renderer *r, const char *game, int mod, const AskLine *l, int n, int h,
+                     const char *yes, const char *no, int lit)
+{
+    SDL_SetRenderDrawColor(r, BG.r, BG.g, BG.b, 255);
+    SDL_RenderClear(r);
+    SDL_Rect frame = { 0, 0, ASK_W, h };                /* a gold edge round the window */
+    SDL_SetRenderDrawColor(r, EDGE.r, EDGE.g, EDGE.b, 255);
+    SDL_RenderDrawRect(r, &frame);
+    int y;
+    if (game) {
+        text(r, PAD, 16, "DARK SUN RECOMPILED", 1, DIM);
+        text(r, PAD, 38, game, 2, GOLD);
+        if (mod) {
+            static const char TAG[] = "OBSIDIAN EDITION";
+            SDL_Rect t = { PAD, 76, 8 * (int)(sizeof TAG - 1) + 12, 20 };
+            box(r, t, MOD, EDGE_LIT, 1);
+            text(r, t.x + 6, t.y + 2, TAG, 1, GOLD);
+        }
+    } else text(r, PAD, 16, "DARK SUN RECOMPILED", 2, GOLD);
+    y = ask_head_h(game, mod);
+    SDL_SetRenderDrawColor(r, EDGE.r, EDGE.g, EDGE.b, 255);
+    SDL_RenderDrawLine(r, PAD, y, ASK_W - PAD, y);
+    y += 16;
+    char buf[128];
+    for (int i = 0; i < n; i++) {
+        y += l[i].gap;
+        int x = PAD + l[i].indent;
+        if (l[i].mark) {
+            SDL_SetRenderDrawColor(r, GOLD.r, GOLD.g, GOLD.b, 255);
+            for (int d = 0; d < 4; d++) {               /* a small diamond */
+                SDL_Rect row = { PAD + 7 - d, y + 5 + d, 2 * d + 2, 1 };
+                SDL_Rect row2 = { PAD + 7 - d, y + 12 - d, 2 * d + 2, 1 };
+                SDL_RenderFillRect(r, &row); SDL_RenderFillRect(r, &row2);
+            }
+        }
+        int len = l[i].len < (int)sizeof buf - 1 ? l[i].len : (int)sizeof buf - 1;
+        memcpy(buf, l[i].s, len); buf[len] = '\0';
+        text(r, x, y, buf, 1, TEXT);
+        y += ASK_LINE;
+    }
+    for (int i = 0; i < 2; i++) {
+        const char *label = i ? yes : no;
+        SDL_Rect b = ask_button(i, h);
+        box(r, b, i == lit ? LIT : PANEL, i == lit ? EDGE_LIT : EDGE, 2);
+        text(r, b.x + (b.w - 8 * (int)strlen(label)) / 2, b.y + (b.h - 16) / 2, label, 1, i == lit ? GOLD : TEXT);
+    }
+    SDL_RenderPresent(r);
+}
+
+int picker_ask(const char *game, int mod, const char *body, const char *yes, const char *no)
+{
+    AskLine l[ASK_MAX_LINES];
+    int n = ask_lines(body, l), gaps = 0;
+    for (int i = 0; i < n; i++) gaps += l[i].gap;
+    int h = ask_head_h(game, mod) + 16 + n * ASK_LINE + gaps + 14 + ASK_BTN_H + PAD;
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) fprintf(stderr, "[ask] SDL's video: %s\n", SDL_GetError());
+    SDL_Window *w = SDL_CreateWindow("Dark Sun Recompiled", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                                     ASK_W, h, SDL_WINDOW_ALLOW_HIGHDPI);
+    if (!w) { fprintf(stderr, "[ask] no window (%s)\n", SDL_GetError()); return -1; }
+    SDL_Renderer *r = SDL_CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
+    if (!r) { fprintf(stderr, "[ask] no renderer (%s)\n", SDL_GetError()); SDL_DestroyWindow(w); return -1; }
+    SDL_RenderSetLogicalSize(r, ASK_W, h);
+    SDL_RaiseWindow(w);
+    int lit = 1, chosen = -2;
+    ask_draw(r, game, mod, l, n, h, yes, no, lit);
+    while (chosen == -2) {
+        SDL_Event ev;
+        if (!SDL_WaitEventTimeout(&ev, 250)) continue;  /* (an empty wait: issue #49, as the picker) */
+        switch (ev.type) {
+        case SDL_QUIT: chosen = 0; break;
+        case SDL_WINDOWEVENT:
+            if (ev.window.event == SDL_WINDOWEVENT_CLOSE) chosen = 0;
+            break;
+        case SDL_MOUSEMOTION: case SDL_MOUSEBUTTONUP: {
+            SDL_Point p = { ev.type == SDL_MOUSEMOTION ? ev.motion.x : ev.button.x,
+                            ev.type == SDL_MOUSEMOTION ? ev.motion.y : ev.button.y };
+            for (int i = 0; i < 2; i++) {
+                SDL_Rect b = ask_button(i, h);
+                if (SDL_PointInRect(&p, &b)) {
+                    lit = i;
+                    if (ev.type == SDL_MOUSEBUTTONUP && ev.button.button == SDL_BUTTON_LEFT) chosen = i;
+                }
+            }
+            break; }
+        case SDL_KEYDOWN: {
+            SDL_Keycode k = ev.key.keysym.sym;
+            if (k == SDLK_ESCAPE) chosen = 0;
+            else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) chosen = lit;
+            else if (k == SDLK_LEFT || k == SDLK_RIGHT || k == SDLK_TAB) lit = 1 - lit;
+            break; }
+        }
+        if (chosen == -2) ask_draw(r, game, mod, l, n, h, yes, no, lit);
+    }
+    SDL_DestroyRenderer(r);
+    SDL_DestroyWindow(w);
+    SDL_PumpEvents();
+    fprintf(stderr, "[ask] %s\n", chosen ? yes : no);
+    return chosen;
+}

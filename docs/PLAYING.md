@@ -188,7 +188,7 @@ games. Each game's code is made on your computer, from your own copy, the
 first time you start that game:
 
 1. A box says the game will be built from your copy. Click **Build it**
-   (**Cancel** stops, and nothing is made).
+   (**Not now** stops, and nothing is made).
 2. A window shows the builder's steps: it reads the game's `DSUN.EXE`,
    finds its routines, translates them to C, translates the sound drivers,
    and compiles the result with GCC (from your environment on Linux, bundled on Windows).

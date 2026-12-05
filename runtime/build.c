@@ -227,15 +227,32 @@ const char *box_text(const char *text)
 #endif
 }
 
-int ask(int headless, const char *text)               /* OK (1) or Cancel (0); headless: OK */
+/* Build G now? OK (1) or Cancel (0); headless: OK. The question is asked in the picker's look
+ * (picker_ask: the game's name and its Obsidian Edition mark above TEXT), or in SDL's box when no
+ * window can be made. TEXT is picker_ask's: paragraphs one a line, "* " a point. */
+int ask(int headless, const GameDesc *g, const char *text)
 {
-    fputs(text, stderr); fputc('\n', stderr);
+    fprintf(stderr, "%s: %s\n", g->title, text);
     if (headless) return 1;
+    char name[256];
+    snprintf(name, sizeof name, "%s", g->title);
+    char *mark = strstr(name, " (Obsidian Edition)");
+    if (mark) *mark = '\0';                          /* (the mark says it) */
+    int yes = picker_ask(name, g->variant[0] != 0, text, "Build it", "Not now");
+    if (yes >= 0) return yes;
+    char plain[2048];                                  /* SDL's box: the points as plain lines */
+    snprintf(plain, sizeof plain, "%s\n\n", g->title);
+    for (const char *p = text; *p; p++) {
+        size_t n = strlen(plain);
+        if (n + 4 >= sizeof plain) break;
+        if ((p == text || p[-1] == '\n') && p[0] == '*' && p[1] == ' ') { strcat(plain, "- "); p++; continue; }
+        plain[n] = *p; plain[n + 1] = '\0';
+    }
     SDL_Init(SDL_INIT_VIDEO);
     const SDL_MessageBoxButtonData buttons[] = {
         { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Build it" },
-        { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Cancel" } };
-    SDL_MessageBoxData box = { SDL_MESSAGEBOX_INFORMATION, NULL, "Dark Sun Recompiled", box_text(text), 2, buttons, NULL };
+        { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Not now" } };
+    SDL_MessageBoxData box = { SDL_MESSAGEBOX_INFORMATION, NULL, "Dark Sun Recompiled", box_text(plain), 2, buttons, NULL };
     int id = 0;
     return SDL_ShowMessageBox(&box, &id) == 0 && id == 1;
 }
@@ -379,18 +396,27 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
     const char *why = builder_python_missing(root);
     if (why) { say(headless, why); return NULL; }
     char msg[1600];
-    if (text && !stale) snprintf(msg, sizeof msg, "The translation's %s beside %s has changed since %s was made. Dark Sun Recompiled will make it again with it now: a few minutes, once. A window shows how far it has got.",
-                       STRINGS_FILE, g->exe, g->title);
-    else if (more && !stale) snprintf(msg, sizeof msg, "Last time %s reached routines its build had missed. Dark Sun Recompiled will build it again with those routines. A window shows its progress.", g->title);
+    if (text && !stale) snprintf(msg, sizeof msg, "The translation's %s beside %s has changed since this game was made.\n"
+                       "* Dark Sun Recompiled makes it again with the new text: a few minutes, once.\n"
+                       "* A window shows how far it has got.", STRINGS_FILE, g->exe);
+    else if (more && !stale) snprintf(msg, sizeof msg, "Last time this game reached routines its build had missed.\n"
+                       "* Dark Sun Recompiled builds it again with those routines.\n"
+                       "* A window shows how far it has got.");
     else if (stale) {
         int pace_changed = helper_same && stamp_matches_file(compare, "other_pace", patched);
-        snprintf(msg, sizeof msg, "%s Build %s with the current patches? Measured full builds took "
-                 "158 to 334 seconds with GCC on Windows runners and about 30 seconds with TinyCC.",
+        snprintf(msg, sizeof msg, "%s Build the game again with the current patches?\n"
+                 "* Measured full builds took about 30 seconds with TinyCC, and 158 to 334 seconds with GCC on Windows runners.\n"
+                 "* A window shows how far it has got.",
                  pace_changed ? "The Steady pace setting in the Loader changed." :
-                                "The Loader's patched game or helper has changed.", g->title);
-    } else if (force) snprintf(msg, sizeof msg, "Rebuild %s from the current game files?", g->title);
-    else snprintf(msg, sizeof msg, "Dark Sun Recompiled makes %s from your own copy of the game the first time it starts it: a few minutes, once. A window shows how far it has got. Nothing is sent anywhere.", g->title);
-    if (!ask(headless, msg)) return NULL;
+                                "The Loader's patched game or helper has changed.");
+    } else if (force) snprintf(msg, sizeof msg, "Build this game again from the current game files?\n"
+                       "* A window shows how far it has got.");
+    else snprintf(msg, sizeof msg, "Before your first steps across Athas, Dark Sun Recompiled makes this game "
+                  "from your own copy of it, here on your computer.\n"
+                  "* It takes a few minutes, and only this once.\n"
+                  "* A window shows how far it has got.\n"
+                  "* Nothing is sent anywhere.");
+    if (!ask(headless, g, msg)) return NULL;
     if (!is_unbuilt(g)) {                         /* (the old module is loaded: let it go before it is overwritten) */
         const GameDesc *k = NULL;
         for (size_t i = 0; i < sizeof KNOWN / sizeof *KNOWN; i++) if (!strcmp(KNOWN[i].tag, g->tag)) k = &KNOWN[i];
