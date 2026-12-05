@@ -12,8 +12,7 @@
 enum { CREATION_SCALE = 4, CREATION_TEXELS_W = 480, CREATION_TEXELS_H = 270,
        CREATION_BOARD_X = 5, CREATION_BOARD_Y = 35,          /* in board texels */
        CREATION_LEFT = CREATION_BOARD_X*CREATION_SCALE, CREATION_TOP = CREATION_BOARD_Y*CREATION_SCALE,
-       CREATION_PATCH_X = 328, CREATION_PATCH_Y = 36, CREATION_PATCH_W = 144, CREATION_PATCH_H = 196,
-       CREATION_ENTRIES = 96 };
+       CREATION_PATCH_X = 328, CREATION_PATCH_Y = 36, CREATION_PATCH_W = 144, CREATION_PATCH_H = 196 };
 
 /* Map a texel of the widened board to the stock picture's texel on one axis
  * (LENGTH texels wide, the picture SOURCE, the board at OFFSET, its edge EDGE
