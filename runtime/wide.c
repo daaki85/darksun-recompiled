@@ -5,6 +5,7 @@
 #include "conversation_art.h"
 #include "wide_creation.h"
 #include "wide_zoom.h"
+#include "wide_copy.h"
 #include "wide_pointer.h"
 #include <SDL.h>
 #include <setjmp.h>
@@ -141,7 +142,7 @@ static void start_pass(CPU *cpu, int x, int y)
     wide_dos_reset();
     wide_xms_reset();
     guest = *cpu;
-    memcpy(memory, cpu->mem, sizeof memory);
+    wide_copy_unmarked(memory, cpu->mem, sizeof memory);   /* (no mark the Loader would take it by) */
     guest.mem = memory;
     panel_hide_in_pass(&guest);
     guest.ds = ds;
