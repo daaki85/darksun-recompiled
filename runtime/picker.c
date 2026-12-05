@@ -234,13 +234,18 @@ int picker_ask(const char *game, int mod, const char *body, const char *yes, con
     for (int i = 0; i < n; i++) gaps += l[i].gap;
     int h = ask_head_h(game, mod) + 16 + n * ASK_LINE + gaps + 14 + ASK_BTN_H + PAD;
     if (SDL_Init(SDL_INIT_VIDEO) != 0) fprintf(stderr, "[ask] SDL's video: %s\n", SDL_GetError());
+    /* Above every other window, and given the keyboard: started by the Obsidian Edition's Loader, it
+     * opened behind the Loader's window, which Windows keeps in front of a newcomer (2026-12-05). The
+     * hint (SDL 2.24 on, by name for older headers) has SDL take the foreground from the Loader. */
+    SDL_SetHint("SDL_HINT_FORCE_RAISEWINDOW", "1");
     SDL_Window *w = SDL_CreateWindow("Dark Sun Recompiled", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                     ASK_W, h, SDL_WINDOW_ALLOW_HIGHDPI);
+                                     ASK_W, h, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_ALWAYS_ON_TOP);
     if (!w) { fprintf(stderr, "[ask] no window (%s)\n", SDL_GetError()); return -1; }
     SDL_Renderer *r = SDL_CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
     if (!r) { fprintf(stderr, "[ask] no renderer (%s)\n", SDL_GetError()); SDL_DestroyWindow(w); return -1; }
     SDL_RenderSetLogicalSize(r, ASK_W, h);
     SDL_RaiseWindow(w);
+    SDL_SetWindowInputFocus(w);
     int lit = 1, chosen = -2;
     ask_draw(r, game, mod, l, n, h, yes, no, lit);
     while (chosen == -2) {

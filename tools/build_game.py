@@ -607,8 +607,34 @@ def main(argv=None):
         return build_with_log(a)
 
 
+def front_window():
+    """On Windows, bring this builder's own console window (its progress) to the front: started from
+    the Obsidian Edition's Loader it opened behind the Loader's window (2026-12-05). A moment on top
+    of every window, then back among the others, so it can still be covered by a click elsewhere."""
+    if os.name != 'nt':
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+        user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+        kernel32.GetConsoleWindow.restype = wintypes.HWND      # (a pointer: not cut to an int)
+        user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+                                        ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+        hwnd = kernel32.GetConsoleWindow()
+        if not hwnd:
+            return
+        SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW = 0x2, 0x1, 0x40
+        for after in (-1, -2):                      # HWND_TOPMOST, then HWND_NOTOPMOST
+            user32.SetWindowPos(hwnd, wintypes.HWND(after), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW)
+        user32.SetForegroundWindow(hwnd)
+    except Exception:                               # (only the window's place: never stop a build for it)
+        pass
+
+
 def build_with_log(a):
     global LOG
+    front_window()
     LOG = open(os.path.join(a.out, 'build.log'), 'w')
     t0 = time.perf_counter()
     say(f'Dark Sun Recompiled: building {a.tag} from {a.game}' + (f' and {a.mod_dos}' if a.mod_dos else ''))

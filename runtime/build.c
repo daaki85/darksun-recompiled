@@ -280,6 +280,7 @@ static int run_builder(const char *root, const char *tag, const char *game_dir, 
         fprintf(stderr, "[main] the builder would not start (error %lu)\n", (unsigned long)GetLastError());
         return -1;
     }
+    AllowSetForegroundWindow(pi.dwProcessId);      /* (its window comes to the front: front_window in build_game.py) */
     WaitForSingleObject(pi.hProcess, INFINITE);
     DWORD code = 1;
     GetExitCodeProcess(pi.hProcess, &code);
