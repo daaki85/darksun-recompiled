@@ -44,7 +44,7 @@ int wide_mouse(int wx, int wy, int *x, int *y);
 /* The map's zoom (wide_zoom.h quarters): set before play, stepped by the wheel. */
 void wide_zoom_set(int quarters);
 int wide_zoom_get(void);
-int wide_zoom_wheel(int steps);
+int wide_zoom_wheel(int steps, int wx, int wy);
 int wide_zoom_settled(void);
 /* Clicks on the map around the original view walk the party there (wide.c). */
 int wide_rim_click(int wx, int wy, int *x, int *y);
