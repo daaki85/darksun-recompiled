@@ -26,12 +26,18 @@ a 5× screen, the creation board's parchment and widened stone, a redrawn sheet'
 game is not told where the mouse is, and clicks there are dropped. The game's pointer would stay
 where it last had one, so the program hides it (the pixels the game last showed under it) and
 draws the game's own pointer shape where the mouse is, at the screen's scale (`runtime/wide_pointer.c`,
-from the pointer marks the lifter puts on the game's pointer routine in the mod's builds). Wake
-of the Ravager's menus and creation copy their arrow from the page they drew it on, which loses
-the mark: there the arrow is what differs, in a 24-pixel box at the place the game says it drew
-it (DS:A115h), from what the picture had there before it came. A pointer cut by the screen's edge
-(the mouse leaving over it) is not taken for the shape, which once left a thin bar. On the wide map the pointer was already drawn where the mouse is; a map pass copies nothing
-still marked as the pointer's into the wide picture.
+from the pointer marks the lifter puts on the game's pointer routine in the mod's builds). An
+arrow can come without the mark: Wake of the Ravager's menus and creation copy theirs from the page
+they drew it on, and Shattered Lands puts its arrow back from a saved copy after a click or a
+redraw (on the creation board, then, the arrow stopped at the board's edge as a thin bar). There
+the arrow is what differs, in a 24-pixel box at the place the game says it drew it (SL DS:A13Fh,
+Ravager DS:A115h), from what the picture had there before it came. What lay under the box is
+trusted until the picture changes (more than 3,200 pixels around the box at once: a fade, another
+screen), so an arrow left resting while the mouse is off the board is still found. A picture caught
+while the game has its arrow lifted does not drop ours: only 30 pictures in a row without it do
+(the game hid it). A pointer cut by the screen's edge (the mouse leaving over it) is not taken for
+the shape, which once left a thin bar. On the wide map the pointer was already drawn where the
+mouse is; a map pass copies nothing still marked as the pointer's into the wide picture.
 
 ## The window layer
 

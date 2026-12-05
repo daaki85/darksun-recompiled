@@ -9,12 +9,16 @@
  * where the mouse is. */
 #include <stdint.h>
 
-enum { WIDE_POINTER_MAX = 32, WIDE_POINTER_STALE = 90 };   /* (pictures: about a second and a half) */
+enum { WIDE_POINTER_MAX = 32 };
+/* Pixels changed outside the box that make a new picture (5% of the screen). */
+enum { WIDE_POINTER_NEW_PICTURE = 3200 };
+/* Pictures in a row without the game's pointer before ours goes too (the game hid it). */
+enum { WIDE_POINTER_LOST = 30 };
 
 typedef struct {
     uint8_t clean[64000];              /* the game's picture with its pointer taken out */
     uint32_t clean_at[64000];          /* (the box way: the picture's number when each was taken) */
-    uint32_t frame;
+    uint32_t frame, new_picture;        /* (the picture's number; the last new picture's) */
     uint8_t shape[WIDE_POINTER_MAX][WIDE_POINTER_MAX], mask[WIDE_POINTER_MAX][WIDE_POINTER_MAX];
     int have_clean, have_shape, dx, dy; /* the shape's top left from the mouse's guest point */
     int seen;                           /* the last picture had the game's pointer, marked */
@@ -22,13 +26,13 @@ typedef struct {
 
 /* Learn from one picture of the game: what lies under its pointer, and the
  * pointer's shape with the game's mouse at (MX, MY) of its screen. SEEN says
- * whether the picture had it: a pointer the game draws some other way (Wake of
- * the Ravager's menus) is not marked, and is then left to the game. */
+ * whether the picture had it: a pointer the game puts there some other way (a copy) is not
+ * marked; wide_pointer_track_box finds that one. */
 void wide_pointer_track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, int mx, int my);
 /* The same for a pointer that carries no mark (Wake of the Ravager copies its menus' arrow from
- * the page it drew it on): it lies in the box BW x BH at (BX, BY), where the game says it drew
- * it. What is under the box is what the picture had there before the pointer came; the pointer
- * is what differs from it. POINTER (cleared, then set) gets its pixels. */
+ * the page it drew it on; Shattered Lands puts its arrow back from a saved copy): it lies in the box BW x BH at (BX, BY), where the game says it drew
+ * it. What is under the box is what the picture had there before the pointer came, while the
+ * picture has not changed since; the pointer is what differs from it. POINTER (cleared, then set) gets its pixels. */
 void wide_pointer_track_box(WidePointer *p, const uint8_t *live, uint8_t *pointer,
                             int bx, int by, int bw, int bh, int mx, int my);
 /* The picture as it would be with no pointer in it: OUT gets LIVE with the
