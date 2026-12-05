@@ -4,7 +4,7 @@ Phase 2 renders the game's map at 3× on a 1920×1080 canvas (the mouse wheel zo
 
 ## What a flip does
 
-At the game's CRTC start-address write, the runtime reads the logical page table at graphics CS:0006h, and the camera and region at DS:1178h, 117Ah and 117Ch. The world is 2048×1568. A window starts 160 pixels left and 80 above the real camera. Four 320×200 views spaced 320 across and 160 down cover that window. Each source camera is clamped to 0..1728 and 0..1368. Cropping in world coordinates leaves black beyond the map. In a sampled 40-row page overlap, the pens agreed on 25,600 of 25,600 indexed pixels, Gedron on 76,800 of 76,800 and the fight on 102,398 of 102,400. On a full redraw the lower page supplies the overlap. Subsequent flips shift the retained indices by the camera displacement. Horizontal or vertical movement redraws two pages over the exposed strip, diagonal movement three. A region change, a return from a modal screen or a displacement at least 320 pixels horizontally or 160 vertically redraws all four. At rest one quadrant refreshes per flip, giving a stationary foe animation at most four map flips of delay. The live centre still updates every flip.
+At the game's CRTC start-address write, the runtime reads the logical page table at graphics CS:0006h, and the camera and region at DS:1178h, 117Ah and 117Ch. The world is 2048×1568. A window starts 160 pixels left and 80 above the real camera. Four 320×200 views spaced 320 across and 160 down cover that window. Each source camera is clamped to 0..1728 and 0..1368. Cropping in world coordinates leaves black beyond the map. In a sampled 40-row page overlap, the pens agreed on 25,600 of 25,600 indexed pixels, Gedron on 76,800 of 76,800 and the fight on 102,398 of 102,400. On a full redraw the lower page supplies the overlap. Subsequent flips shift the retained indices by the camera displacement. Horizontal or vertical movement redraws two pages over the exposed strip, diagonal movement three. A region change, a return from a modal screen or a displacement at least 320 pixels horizontally or 160 vertically redraws all four. Pages holding a figure are redrawn as described under [Figures in the outer map](#figures-in-the-outer-map); otherwise at rest one quadrant refreshes per flip. The live centre still updates every flip.
 
 The whole-view routine is 19BF:00F1h in the 00A0h load layout (linear 19CE1h, the prototype's 213E1h at its higher load address). Its terrain and object calls are 2260Eh and 1E5D2h. Each shifted pass calls those with the arguments of the original routine. At the real camera the runtime runs the two interface calls, 1A34Ah and 1A308h, against tagged VGA planes to identify interface pixels. It captures the game's pointer with 2A04Dh. The compositor applies the palette, the live centre, the centred interface, the helper's panel at bottom right and the pointer. The game continues to own the panel contents and controls.
 
@@ -73,11 +73,38 @@ As many pages as cover the crop are drawn along each side, the first at the
 crop's edge and the last at its far edge: two by two from 3× in, three by
 three at 2.5× and 2×. The strip a camera move uncovers always lies in the
 outermost page, so a move still redraws only that column or row, and at rest
-one page a flip refreshes in turn (up to nine flips' delay for a still
-figure's animation at 2×). A crop wider than a small world sits in its
+one page a flip refreshes in turn; pages with figures in them follow the
+figures, as below. A crop wider than a small world sits in its
 middle with black around it. The arithmetic is `runtime/wide_zoom.h`;
 `tests/wide_zoom.c` checks each level's crop, page cover and the canvas to
 crop mapping both ways.
+
+## Figures in the outer map
+
+With the camera still, Shattered Lands flips its pages only about every
+225 ms: it draws walkers straight onto the shown page. The live centre sees
+that at once, but the outer map is drawn at flips, so its figures froze,
+lagged their walk by a few frames, left a copy behind and were cut in half
+where they crossed the edge of the live centre. The runtime now reads the
+game's draw list (Shattered Lands' far pointer at DS:6690h with its count at
+DS:1F72h, Wake of the Ravager's at DS:67B7h with DS:264Eh; eight bytes an
+entry: x and y of the feet, two bytes of look, the thing's id, creatures
+zero and up). On a flip, every page is drawn again that a creature outside
+the live centre overlaps, or that one moved or changed its look in. Between
+flips, once none has come for 60 ms, a figure that moved or changed outside
+the centre redraws its pages on the guest's tick, at most every 25 ms and
+at most a third of the game's time. A pens walk had 81 of 341 flips with
+stale outer pixels before (up to 229), 0 of 343 after, and 0 of the ticks;
+Tyr after the ambush in Wake of the Ravager had 0 of 145 flips and 0 of 39
+ticks. Set `DS_WIDE_CHECK_STALE=1` (with `DS_WIDE_STATS=1`) to repeat the
+check: after each redraw it draws every page afresh and prints
+`[wide-stale]` with the number of outer pixels that differ.
+
+The tick redraws, and the zoom's redraw at rest, run only while the game's
+own code runs outside its interrupts (`bios_game_level`). With the Obsidian
+Edition the helper's INT 21h EXEC stays open the whole game, so that counts
+as the game's level; before, the zoom's redraw at rest never ran with the
+mod.
 
 ## Mouse and spawning
 

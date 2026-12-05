@@ -51,7 +51,7 @@ static SDL_atomic_t zoom_wanted = {ZOOM_DEFAULT};
 static uint64_t last_rim_page;
 static jmp_buf escape;
 static const char *failure;
-static int stats;
+static int stats, check_stale;
 static uint64_t last_flip;
 static SDL_atomic_t flip_sequence, benchmark_fight;
 int wide_benchmark_in_fight(void) { return SDL_AtomicGet(&benchmark_fight); }
@@ -89,6 +89,7 @@ void wide_init(void)
     if (rate && (!strcmp(rate,"15") || !strcmp(rate,"20"))) rim_hz = atoi(rate);
     native_sprites = ravager && !getenv("DS_RAV_REFERENCE");
     stats = getenv("DS_WIDE_STATS") != NULL;
+    check_stale = getenv("DS_WIDE_CHECK_STALE") != NULL;
     unsigned load = g_game->entry_cs;
     ds = load + (ravager ? 0x47E0 : 0x4356);
     gfx = load + (ravager ? 0x0BF3 : 0x0980);
@@ -221,7 +222,160 @@ static int crop_origin(int want, int low, int high, int crop)
     return low + clamp(want-low, high-low-crop);
 }
 
-static void draw_world(CPU *cpu, int x, int y, int region, int page)
+/* The figures in the cached outer map. A page that only shifts with the
+ * camera, or waits its turn at rest, keeps figures where they stood when
+ * it was last drawn: they lag, leave copies behind and split at the edge
+ * of the live centre. And a still camera hardly flips (Shattered Lands'
+ * pens: one flip in about 225 ms), the game drawing what moves straight
+ * onto the shown page, so the outer map would stand still between flips
+ * while the centre moves.
+ *
+ * So the outer map follows the creatures. The draw list (SL DS:6690h with
+ * DS:1F72h entries, Ravager DS:67B7h with DS:264Eh; 8 bytes each: x, y of
+ * the feet, 2 bytes, the thing) holds every creature of the region, live,
+ * with a thing number of 0 or more (the map's own objects have negative
+ * ones), and its 2 bytes change with the figure's look (a walker's 0Eh
+ * becomes 8Eh). On a flip every page is drawn again that a creature
+ * outside the live centre overlaps, or one that moved or changed its look,
+ * where it is and where it was (Ravager draws every page on a flip
+ * anyway). Once the flips stop for FIGURE_QUIET_US (Ravager flips about
+ * every 55 ms at rest), the pages of those that moved or changed their
+ * look are drawn on the game's ticks, FIGURE_TICK_US apart at least and at
+ * most a third of the game's time. The box is the tallest figure with its
+ * shadow, dust and selection ring. */
+enum { FIGURE_LEFT = 48, FIGURE_RIGHT = 64, FIGURE_UP = 104, FIGURE_DOWN = 24,
+       FIGURES_MAX = 1024, FIGURE_IDS = 4096, PENDING_MAX = 256, FIGURE_TICK_US = 25000,
+       FIGURE_QUIET_US = 60000 };
+typedef struct { int x0, y0, x1, y1; } Box;
+typedef struct { int id, x, y, look; } Figure;
+static Figure seen[FIGURES_MAX], now_figures[FIGURES_MAX];
+static int seen_count, now_count, seen_valid;
+static Box redraw_boxes[3*FIGURES_MAX + PENDING_MAX], pending[PENDING_MAX];
+static int redraw_count, pending_count;
+static uint64_t next_figure_redraw, last_flip_redraw;
+
+static Box figure_box(int x, int y)
+{
+    return (Box){x-FIGURE_LEFT, y-FIGURE_UP, x+FIGURE_RIGHT, y+FIGURE_DOWN};
+}
+
+static int read_figures(CPU *cpu, Figure *out)
+{
+    int found = 0;
+    unsigned list = ravager ? 0x67B7 : 0x6690;
+    unsigned off = mem_read16(cpu, ds, list), seg = mem_read16(cpu, ds, list+2);
+    unsigned count = mem_read16(cpu, ds, ravager ? 0x264E : 0x1F72);
+    for (unsigned i = 0; i < count && i < 4096 && found < FIGURES_MAX; i++) {
+        uint16_t record = off + i*8;
+        int id = (int16_t)mem_read16(cpu, seg, record+6);
+        if (id < 0 || id >= FIGURE_IDS) continue;
+        out[found++] = (Figure){id, (int16_t)mem_read16(cpu, seg, record), (int16_t)mem_read16(cpu, seg, record+2),
+                                mem_read16(cpu, seg, record+4)};
+    }
+    return found;
+}
+
+static void add_box(Box b)
+{
+    if (redraw_count < (int)(sizeof redraw_boxes / sizeof *redraw_boxes)) redraw_boxes[redraw_count++] = b;
+}
+
+static void defer_box(Box b)
+{
+    if (pending_count < PENDING_MAX) pending[pending_count++] = b;
+    else pending[PENDING_MAX-1] = (Box){INT_MIN/2, INT_MIN/2, INT_MAX/2, INT_MAX/2};  /* (every page, next flip) */
+}
+
+static int in_view(Box b, int vx, int vy)
+{
+    return b.x0 >= vx && b.y0 >= vy && b.x1 <= vx+320 && b.y1 <= vy+200;
+}
+
+/* The boxes of the creatures whose place changed since the last redraw:
+ * where each was and where it is. Returns how many changed. */
+static int changed_figures(Box *out, int max, int *inside, int vx, int vy)
+{
+    static uint16_t stamp[FIGURE_IDS], generation;
+    static int where[FIGURE_IDS];
+    int changed = 0;
+    *inside = 1;
+    if (!++generation) { memset(stamp, 0, sizeof stamp); generation = 1; }
+    for (int i = 0; i < seen_count; i++) { stamp[seen[i].id] = generation; where[seen[i].id] = i; }
+    for (int i = 0; i < now_count; i++) {
+        const Figure *f = &now_figures[i];
+        int old = stamp[f->id] == generation ? where[f->id] : -1;
+        if (old >= 0) stamp[f->id] = 0;
+        if (old >= 0 && seen[old].x == f->x && seen[old].y == f->y && seen[old].look == f->look) continue;
+        Box b[2] = {figure_box(f->x, f->y), old >= 0 ? figure_box(seen[old].x, seen[old].y) : figure_box(f->x, f->y)};
+        for (int k = 0; k < 2; k++) {
+            if (changed < max) out[changed] = b[k];
+            changed++;
+            if (!in_view(b[k], vx, vy)) *inside = 0;
+        }
+    }
+    for (int i = 0; i < seen_count; i++) {     /* gone since */
+        if (stamp[seen[i].id] != generation) continue;
+        Box b = figure_box(seen[i].x, seen[i].y);
+        if (changed < max) out[changed] = b;
+        changed++;
+        if (!in_view(b, vx, vy)) *inside = 0;
+    }
+    return changed;
+}
+
+static void keep_figures(void)
+{
+    memcpy(seen, now_figures, now_count * sizeof *now_figures);
+    seen_count = now_count;
+    seen_valid = 1;
+}
+
+/* The boxes for page_has_figure: on a flip (TICK 0) every creature not
+ * wholly inside the live centre (a pose without a move, a blow in a fight,
+ * is not in the list), and on flips and ticks the creatures that moved or
+ * changed their look since the last redraw, where they were and where
+ * they are. A change wholly inside the live centre, with the camera still
+ * and nothing else to draw, is put off (the centre shows it already) until
+ * a redraw that draws pages for figures anyway or a camera move. Returns
+ * 0 when no page need be drawn for them. After a full redraw it only
+ * notes where they are. */
+static int choose_figure_boxes(CPU *cpu, int camera_moved, int tick, int vx, int vy)
+{
+    redraw_count = 0;
+    now_count = read_figures(cpu, now_figures);
+    if (!seen_valid) { keep_figures(); return 0; }
+    int inside, max = (int)(sizeof redraw_boxes / sizeof *redraw_boxes) - PENDING_MAX;
+    int changed = changed_figures(redraw_boxes, max, &inside, vx, vy);
+    keep_figures();
+    if (changed > max) { changed = 1; redraw_boxes[0] = (Box){INT_MIN/2, INT_MIN/2, INT_MAX/2, INT_MAX/2}; inside = 0; }
+    redraw_count = changed;
+    int outside = 0;
+    for (int i = 0; !tick && i < now_count; i++) {
+        Box b = figure_box(now_figures[i].x, now_figures[i].y);
+        if (!in_view(b, vx, vy)) { add_box(b); outside++; }
+    }
+    if (!camera_moved && !outside && (inside || !changed)) {
+        for (int i = 0; i < redraw_count; i++) defer_box(redraw_boxes[i]);
+        redraw_count = 0;
+        return 0;
+    }
+    for (int i = 0; i < pending_count; i++) add_box(pending[i]);
+    pending_count = 0;
+    return redraw_count > 0;
+}
+
+static void forget_figures(void) { seen_count = now_count = pending_count = redraw_count = seen_valid = 0; }
+
+static int page_has_figure(int x0, int y0, int x1, int y1)
+{
+    for (int i = 0; i < redraw_count; i++) {
+        const Box *b = &redraw_boxes[i];
+        if (b->x0 < x1 && b->x1 > x0 && b->y0 < y1 && b->y1 > y0) return 1;
+    }
+    return 0;
+}
+
+static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
 {
     /* A new zoom takes effect here, on the guest thread, so the cache, its
      * crop and the insets always agree for the compositor and the mouse. */
@@ -239,7 +393,9 @@ static void draw_world(CPU *cpu, int x, int y, int region, int page)
     inset_x = x-left;
     inset_y = y-top;
     int cols = zoom_pages(crop_w, 320), rows = zoom_pages(crop_h, 200);
-    int full = (ravager && !rim_hz) || rezoom || !map.ready || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
+    /* (Wake of the Ravager draws every page on a flip; a tick only those of the figures.) */
+    int must = rezoom || !map.ready || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
+    int full = must || (ravager && !rim_hz && !tick);
     if (!full && (dx || dy)) {
         int x0 = dx < 0 ? -dx : 0, n = crop_w - abs(dx);
         int start = dy < 0 ? crop_h-1 : 0, step = dy < 0 ? -1 : 1;
@@ -248,7 +404,7 @@ static void draw_world(CPU *cpu, int x, int y, int region, int page)
                 memmove(map.world[r]+x0, map.world[r+dy]+x0+dx, n);
         }
     }
-    int idle = !full && !dx && !dy;
+    int idle = !full && !dx && !dy && !tick;
     unsigned next = 0, count = cols*rows;
     if (rim_hz && !full) {
         uint64_t now = host_us();
@@ -256,15 +412,22 @@ static void draw_world(CPU *cpu, int x, int y, int region, int page)
         next = due ? refresh_quadrant++ % count : count;
         if (due) last_rim_page = now;
     } else if (idle) next = refresh_quadrant++ % count;
+    if (must) forget_figures();
+    int figures = choose_figure_boxes(cpu, dx || dy, tick, x, y);
+    if (tick && !must && !figures) return 0;
     for (int row = 0; row < rows; row++) for (int col = 0; col < cols; col++) {
+        int px = left + zoom_page_origin(col, cols, crop_w, 320), py = top + zoom_page_origin(row, rows, crop_h, 200);
         if (full || ((idle || rim_hz) && next == (unsigned)(row*cols+col)) ||
-            (!rim_hz && ((dx && col == (dx > 0 ? cols-1 : 0)) || (dy && row == (dy > 0 ? rows-1 : 0)))))
+            (!rim_hz && ((dx && col == (dx > 0 ? cols-1 : 0)) || (dy && row == (dy > 0 ? rows-1 : 0)))) ||
+            (figures && page_has_figure(px, py, px+320, py+200)))
             draw_page(cpu, left, top, col, row, page);
     }
+    if (tick && !pages) return 0;   /* (the moves were beyond the crop) */
     int first = clamp(min_x-left, crop_w), end = clamp(end_x-left, crop_w);
     memset(map.visible, 0, sizeof map.visible);
     for (int r = clamp(min_y-top, crop_h); r < clamp(end_y-top, crop_h); r++)
         memset(map.visible[r]+first, 1, end-first);
+    return 1;
 }
 
 /* Keep the cache in the game's original colours. Remapping after the crop
@@ -344,9 +507,30 @@ static void draw_ui(CPU *cpu, int x, int y, int page)
 static void check_composite(int source_differences, const uint32_t *native, const uint32_t *palette,
                             const uint8_t *source, const uint8_t *pointer);
 
+/* DS_WIDE_CHECK_STALE (a test's): after each redraw, the whole crop drawn
+ * afresh and compared with the cache outside the live centre; the cache is
+ * put back, so the run plays as without the check. */
+static void compare_fresh(CPU *cpu, int page, int tick)
+{
+    static uint8_t kept[sizeof map.world];
+    memcpy(kept, map.world, sizeof kept);
+    int kept_pages = pages, cols = zoom_pages(crop_w, 320), rows = zoom_pages(crop_h, 200);
+    for (int row = 0; row < rows; row++) for (int col = 0; col < cols; col++)
+        draw_page(cpu, world_left, world_top, col, row, page);
+    unsigned different = 0, rim = 0;
+    for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++) {
+        if (!map.visible[y][x] || (x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200)) continue;
+        rim++;
+        different += map.world[y][x] != kept[y*sizeof *map.world + x];
+    }
+    memcpy(map.world, kept, sizeof kept);
+    pages = kept_pages;
+    fprintf(stderr, "[wide-stale] %s different=%u rim=%u\n", tick ? "tick" : "flip", different, rim);
+}
+
 /* The map pages (and with ui the interface layers) from the game's state
  * now, on a private copy of it. Called with the lock held. */
-static void redraw(CPU *cpu, int x, int y, int region, int page, int ui)
+static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tick)
 {
     pages = 0;
     int budget = g_recomp_tick_budget, interrupt_depth = g_in_int;
@@ -355,9 +539,11 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui)
     failure = NULL;
     wide_returns_save();
     wide_drawing = 1;
+    volatile int drawn = 1;
     if (!setjmp(escape)) {
-        draw_world(cpu, x, y, region, page);
-        light_world(cpu, world_left, world_top);
+        drawn = draw_world(cpu, x, y, region, page, tick);
+        if (drawn && check_stale) compare_fresh(cpu, page, tick);
+        if (drawn) light_world(cpu, world_left, world_top);
         if (ui) draw_ui(cpu, x, y, page);
     }
     wide_vga_end();
@@ -366,15 +552,19 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui)
     recomp_enter_ip = enter_ip;
     g_in_int = interrupt_depth;
     g_recomp_tick_budget = budget;
-    map.ready = retained = !failure;
+    /* A tick's pass that gave up leaves the cache as the last redraw
+     * drew it: keep showing it, and draw it all at the next flip. */
+    int abandoned_tick = tick && failure;
+    if (!abandoned_tick) map.ready = retained = !failure;
     if (retained) wide_vga_palette(world_palette);
     if (stats && ravager) map.sequence = SDL_AtomicGet(&flip_sequence);
     map.camera_x = x;
     map.camera_y = y;
-    map.region = region;
+    map.region = abandoned_tick ? -1 : region;
     map.page = page;
-    if (stats) fprintf(stderr, "[wide] region=%x camera=%d,%d pages=%d us=%llu %s%s\n",
-        region,x,y,pages,(unsigned long long)(host_us()-start),failure ? failure : "ok", ui ? "" : " zoom");
+    if (stats && drawn) fprintf(stderr, "[wide] region=%x camera=%d,%d pages=%d us=%llu %s%s\n",
+        region,x,y,pages,(unsigned long long)(host_us()-start),failure ? failure : "ok",
+        ui ? "" : tick ? " figures" : " zoom");
 }
 
 /* A still map need not flip at all (the pens with nobody walking), so a
@@ -384,7 +574,7 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui)
 static SDL_atomic_t zoom_asked_ms;
 static void zoom_when_still(CPU *cpu)
 {
-    if (SDL_AtomicGet(&zoom_wanted) == zoom || g_in_int) return;
+    if (SDL_AtomicGet(&zoom_wanted) == zoom || !bios_game_level()) return;
     unsigned asked = (unsigned)SDL_AtomicGet(&zoom_asked_ms);
     if ((unsigned)(host_us()/1000) - asked < 100) return;
     int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
@@ -392,7 +582,31 @@ static void zoom_when_still(CPU *cpu)
     SDL_LockMutex(lock);
     if (map.ready && !fallback && mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
         x == map.camera_x && y == map.camera_y && region == map.region) {
-        redraw(cpu, x, y, region, map.page, 0);
+        redraw(cpu, x, y, region, map.page, 0, 0);
+    }
+    SDL_UnlockMutex(lock);
+}
+
+/* The creatures between flips (see choose_figure_boxes):
+ * from the game's ticks outside an interrupt, at the last flip's camera
+ * and page, while the map shows nothing over it. */
+static void figures_when_still(CPU *cpu)
+{
+    if (!bios_game_level()) return;
+    uint64_t now = host_us();
+    if (now < next_figure_redraw || now - last_flip_redraw < FIGURE_QUIET_US) return;
+    next_figure_redraw = now + FIGURE_TICK_US;
+    int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
+    int region = mem_read16(cpu, ds, region_offset);
+    SDL_LockMutex(lock);
+    if (map.ready && !fallback && mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
+        x == map.camera_x && y == map.camera_y && region == map.region && SDL_AtomicGet(&zoom_wanted) == zoom)
+    {
+        redraw(cpu, x, y, region, map.page, 0, 1);
+        /* (a redraw takes at most a third of the game's time: Tyr's street
+         * keeps all of Ravager's pages busy, about 9 ms each) */
+        uint64_t spent = host_us() - now;
+        if (3*spent > FIGURE_TICK_US) next_figure_redraw = now + 3*spent;
     }
     SDL_UnlockMutex(lock);
 }
@@ -448,7 +662,8 @@ void wide_flip(CPU *cpu)
         return;
     }
     if (ravager && (!map.ready || map.region != region)) ravager_clear_sprites();
-    redraw(cpu, x, y, region, page, 1);
+    redraw(cpu, x, y, region, page, 1, 0);
+    last_flip_redraw = host_us();
     /* Run independently of the timed route. Compare the exact live-centre
      * source against the stock display while the game is stopped at the flip. */
     if (ravager && !failure && getenv("DS_WIDE_CHECK_CENTRE") && !g_game->tsr_cs) {
@@ -476,6 +691,7 @@ void wide_sample_windows(CPU *cpu)
     static int previous=-1;
     if (!lock || wide_drawing) return;
     zoom_when_still(cpu);
+    figures_when_still(cpu);
     int screen=mem_read16(cpu,ds,screen_offset);
     static int probe=-1;
     if (probe<0) probe=getenv("DS_WIDE_PROBE")!=NULL;

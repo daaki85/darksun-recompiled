@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Smoother figures at the edges of the wide map** (5 December, both games)
+- People walking in the outer map no longer freeze, lag behind, leave a copy behind or split in
+  half where they cross into the middle of the screen: the pages they stand in are drawn again
+  as they move, also while the game is not turning its pages. The zoom's redraw at rest now runs
+  with the Obsidian Edition too.
+
 **The mouse wheel zooms the wide map** (5 December, both games)
 - Forward zooms in, back zooms out, in five steps: 2x, 2.5x, 3x (as before), 4x and 5x (the
   original view's size). The interface and the combat log keep their size, clicks still go where

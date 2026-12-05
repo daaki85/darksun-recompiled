@@ -72,6 +72,11 @@ search rectangle. Against a fresh four-page crop, 138 of 277 Tyr frames
 differed, up to 102 pixels per frame. Even at the identical block origin
 a cache hit could differ from a fresh draw. The runtime omits that cache.
 
+Figures outside the live centre follow the game's draw list as in Shattered
+Lands ([Figures in the outer map](SHATTERED-LANDS-WIDE.md#figures-in-the-outer-map)):
+Tyr flips every 42 ms at rest, and between flips a figure that moves redraws
+its pages on the guest's tick.
+
 For the reduced-rate trial, set `DS_WIDE=1 DS_RAV_RIM_HZ=20` or use
 `15`. The compositor shifts the previous rim in world coordinates and
 refreshes one quadrant per eligible flip, with a full fill after entry or a

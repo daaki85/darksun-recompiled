@@ -6,6 +6,7 @@
 /* WIDE_W x WIDE_H holds the widest crop, 2x zoom's 960x540 (wide_zoom.h). */
 enum { WIDE_W = 960, WIDE_H = 540, WIDE_OUTPUT_W = 1920, WIDE_OUTPUT_H = 1080 };
 extern int wide_drawing; /* guest thread only */
+int bios_game_level(void); /* the game's own code running, outside its interrupts (bios.c) */
 void wide_interrupt(CPU *cpu, int vec);
 void wide_returns_save(void);
 void wide_returns_restore(void);
