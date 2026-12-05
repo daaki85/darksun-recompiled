@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The Loader's Game window size** (5 December, both games)
+- Started from the Obsidian Edition's Loader, the game's window takes the size chosen in the
+  Loader's **Game window** list (now 16:9 sizes for the wide view, from 960x540 to 2560x1440), or
+  full screen, instead of the last size in `dsun.ini`. Started on its own, nothing changes.
+
 **The first-start question in the mod's colours** (5 December, both games)
 - The box that asks to build a game from your own copy (at its first start, and after a Loader
   update or a new translation) is now a window of its own in the picker's look: the program's
