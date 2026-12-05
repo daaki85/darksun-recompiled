@@ -106,6 +106,30 @@ Edition the helper's INT 21h EXEC stays open the whole game, so that counts
 as the game's level; before, the zoom's redraw at rest never ran with the
 mod.
 
+## Scrolling with the wheel pressed
+
+The Obsidian Edition's helper scrolls the map while the wheel is held down and
+the mouse moves (DSCLOG's SCROLLING): the game centres its view on the drag
+and draws it again, a step at a time. Two things the wide view did with that:
+
+- Shattered Lands draws the new camera's view on the page on show before the
+  flip, so a present in between put a half-drawn page (tiles out of line with
+  the outer map, things not yet given the hour's colours) where the old
+  camera's picture belonged. `keep_centre_till_flip` shows the centre the last
+  flip's camera saw while the camera variable differs from the flip's, for
+  half a second at most.
+- Between the steps the game copies a whole page onto the one on show
+  (DSUN.EXE 2FFF8h, latch mode) with its arrow already at the mouse's new
+  place, drawn by no pointer routine, so it has no pointer mark: it stood
+  beside the arrow drawn at the mouse, a white tick or a second arrow.
+  `mark_copied_pointer` finds it where the game says its pointer is (or the
+  flip had it), as the shape the flip's pass drew, and marks it as pointer.
+
+The thin dark lines along the tiles' edges in the same recording were the
+game's own (the floor of a redrawn rectangle skipped its last row on a
+tile's first row, so the helper's night colours went on it twice); the mod
+mends it in both games (`floor_rect_last_row`).
+
 ## Mouse and spawning
 
 A left click on the wide rim walks the party there in two steps, since the game only takes a point of its own 320×200 view. The runtime keeps the spot in world coordinates and clicks the open view point nearest the edge on the line from the view's middle (160,100) towards it, stepping inward past interface pixels and the helper's panel. Each host loop then checks the spot against the camera: once it lies 4 pixels inside the view, the runtime clicks it there (a press released 120 ms later). If the camera has not moved for a second, it clicks the edge again, five times at most; a new click, an area change, another screen or ten seconds drop it. Other buttons on the rim are ignored. In the stock pens at 2×, a click at canvas (600,525) sent the party 144 pixels west and the follow-up click landed at view (4,92); in Ravager's Tyr the camera pauses between steps, and two clicks at the top and bottom of the 2× rim reached their spots after three and two edge clicks. `wheel=N` and `wideclick=` in input scripts use the same path; `DS_WIDE_STATS` logs `[wide-rim]` lines.
