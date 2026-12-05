@@ -160,7 +160,24 @@ It showed that cropping four full 320×200 pages keeps the stock surface,
 whose addressing guest drawing relies on; restricting the object search
 alone missed sprite pixels, and cropping alone does not remove an object
 pass. So every zoom draws whole pages: four from 3× in (480×270 at 4×,
-384×216 at 5×), nine at 2.5× and 2×. Ravager redraws all of them each
-flip, so 2× costs it about twice the 3× frame time. The Windows benchmark
-times `DS_WIDE_ZOOM=2` and `5` beside the default and runs the centre
-comparison at both.
+384×216 at 5×), nine at 2.5× and 2×. Redrawing all nine each flip cost
+Ravager 32.4 ms median and 47.8 ms p95 a redraw on a 2× Tyr walk
+(ravager-after-ambush, Linux), with 43.0/64.2 ms between flips.
+
+So at nine pages Ravager redraws as Shattered Lands does
+([figures](SHATTERED-LANDS-WIDE.md)): the uncovered strip, the pages of
+draw-list entries that are new or gone since the last redraw, and one page
+in turn on every flip. Ravager's draw list cannot be followed by its last
+word as Shattered Lands' is: many entries share it (0E2h for a row of
+props; 456 of 875 entries in Tyr are 0 or more), so every entry looked
+moved and every page was drawn. Entries are matched whole (x, y, look and
+word) instead. Still figures' poses, which leave the list unchanged, wait
+for their page's turn (nine flips at most) instead of drawing every page
+that holds a figure. On the same walk a redraw took 9.8 ms median and
+21.3 ms p95 (2 to 5 pages mostly), 20.0/33.2 ms between flips.
+`DS_WIDE_CHECK_STALE` found 223 of 539 flips with outer pixels differing
+from a fresh draw, at most 17 (12 at p95), and ticks at most 44: poses
+that lag. From 3× in Ravager still draws every page each flip. The centre
+comparison at 2× still matched all 64,000 stock pixels on 318 flips. The
+Windows benchmark times `DS_WIDE_ZOOM=2` and `5` beside the default and
+runs the centre comparison at both.

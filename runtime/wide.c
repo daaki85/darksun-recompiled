@@ -294,8 +294,43 @@ static int in_view(Box b, int vx, int vy)
 
 /* The boxes of the creatures whose place changed since the last redraw:
  * where each was and where it is. Returns how many changed. */
+static int figure_order(const void *a, const void *b)
+{
+    const Figure *p = a, *q = b;
+    if (p->y != q->y) return p->y < q->y ? -1 : 1;
+    if (p->x != q->x) return p->x < q->x ? -1 : 1;
+    if (p->id != q->id) return p->id < q->id ? -1 : 1;
+    return p->look < q->look ? -1 : p->look > q->look;
+}
+
+/* Wake of the Ravager's last word is no creature number: many entries
+ * share it (a kind of picture, 0E2h for a whole row of props). So there an
+ * entry is matched whole, x, y, look and word: an entry that is new, or
+ * gone, is a figure that moved or changed, at its place. */
+static int changed_entries(Box *out, int max, int *inside, int vx, int vy)
+{
+    static Figure was[FIGURES_MAX], is[FIGURES_MAX];
+    memcpy(was, seen, seen_count * sizeof *seen);
+    memcpy(is, now_figures, now_count * sizeof *now_figures);
+    qsort(was, seen_count, sizeof *was, figure_order);
+    qsort(is, now_count, sizeof *is, figure_order);
+    int changed = 0, i = 0, j = 0;
+    *inside = 1;
+    while (i < seen_count || j < now_count) {
+        int order = i == seen_count ? 1 : j == now_count ? -1 : figure_order(&was[i], &is[j]);
+        if (!order) { i++; j++; continue; }
+        const Figure *f = order < 0 ? &was[i++] : &is[j++];
+        Box b = figure_box(f->x, f->y);
+        if (changed < max) out[changed] = b;
+        changed++;
+        if (!in_view(b, vx, vy)) *inside = 0;
+    }
+    return changed;
+}
+
 static int changed_figures(Box *out, int max, int *inside, int vx, int vy)
 {
+    if (ravager) return changed_entries(out, max, inside, vx, vy);
     static uint16_t stamp[FIGURE_IDS], generation;
     static int where[FIGURE_IDS];
     int changed = 0;
@@ -340,6 +375,7 @@ static void keep_figures(void)
  * a redraw that draws pages for figures anyway or a camera move. Returns
  * 0 when no page need be drawn for them. After a full redraw it only
  * notes where they are. */
+static int thin_poses;
 static int choose_figure_boxes(CPU *cpu, int camera_moved, int tick, int vx, int vy)
 {
     redraw_count = 0;
@@ -351,7 +387,12 @@ static int choose_figure_boxes(CPU *cpu, int camera_moved, int tick, int vx, int
     if (changed > max) { changed = 1; redraw_boxes[0] = (Box){INT_MIN/2, INT_MIN/2, INT_MAX/2, INT_MAX/2}; inside = 0; }
     redraw_count = changed;
     int outside = 0;
-    for (int i = 0; !tick && i < now_count; i++) {
+    /* Zoomed out, Wake of the Ravager leaves the poses of still figures
+     * (which leave the list as it was) to the page drawn in turn on every
+     * flip (draw_world): nine fresh pages a flip there cost about 25 ms.
+     * Moves and new looks stay every flip. */
+    int poses = !tick && !thin_poses;
+    for (int i = 0; poses && i < now_count; i++) {
         Box b = figure_box(now_figures[i].x, now_figures[i].y);
         if (!in_view(b, vx, vy)) { add_box(b); outside++; }
     }
@@ -394,9 +435,14 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
     inset_x = x-left;
     inset_y = y-top;
     int cols = zoom_pages(crop_w, 320), rows = zoom_pages(crop_h, 200);
-    /* (Wake of the Ravager draws every page on a flip; a tick only those of the figures.) */
+    /* (Wake of the Ravager draws every page on a flip from 3x in, a tick only
+     * those of the figures. Zoomed out, nine pages a flip cost it about 25 ms,
+     * so there it draws as Shattered Lands does: the uncovered strip, the
+     * pages of figures that moved or changed, and one page in turn every
+     * flip, which keeps still figures' poses within nine flips.) */
     int must = rezoom || !map.ready || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
-    int full = must || (ravager && !rim_hz && !tick);
+    int full = must || (ravager && !rim_hz && !tick && cols*rows <= 4);
+    thin_poses = ravager && cols*rows > 4;
     if (!full && (dx || dy)) {
         int x0 = dx < 0 ? -dx : 0, n = crop_w - abs(dx);
         int start = dy < 0 ? crop_h-1 : 0, step = dy < 0 ? -1 : 1;
@@ -406,19 +452,19 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
         }
     }
     int idle = !full && !dx && !dy && !tick;
-    unsigned next = 0, count = cols*rows;
+    unsigned count = cols*rows, next = count;   /* (none) */
     if (rim_hz && !full) {
         uint64_t now = host_us();
         int due = now-last_rim_page >= 1000000u/(count*rim_hz);
         next = due ? refresh_quadrant++ % count : count;
         if (due) last_rim_page = now;
-    } else if (idle) next = refresh_quadrant++ % count;
+    } else if (idle || (thin_poses && !tick)) next = refresh_quadrant++ % count;
     if (must) forget_figures();
     int figures = choose_figure_boxes(cpu, dx || dy, tick, x, y);
     if (tick && !must && !figures) return 0;
     for (int row = 0; row < rows; row++) for (int col = 0; col < cols; col++) {
         int px = left + zoom_page_origin(col, cols, crop_w, 320), py = top + zoom_page_origin(row, rows, crop_h, 200);
-        if (full || ((idle || rim_hz) && next == (unsigned)(row*cols+col)) ||
+        if (full || ((idle || rim_hz || thin_poses) && next == (unsigned)(row*cols+col)) ||
             (!rim_hz && ((dx && col == (dx > 0 ? cols-1 : 0)) || (dy && row == (dy > 0 ? rows-1 : 0)))) ||
             (figures && page_has_figure(px, py, px+320, py+200)))
             draw_page(cpu, left, top, col, row, page);

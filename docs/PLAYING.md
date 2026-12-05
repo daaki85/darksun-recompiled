@@ -538,9 +538,11 @@ original view, the program clicks it there. If the party stops short, the
 edge click is repeated after a second, five times at most. Right clicks
 there (the look pointer) are still ignored.
 
-Wake of the Ravager redraws the entire map on each game flip by default
-(option A): four 320×200 pages from 3x zoom in, nine at 2.5x and 2x, so
-zooming out costs Ravager more time a frame than Shattered Lands, which
-redraws only the strip a move uncovers. To try a slower rim refresh, set `DS_RAV_RIM_HZ=20` or `15`.
+Wake of the Ravager redraws the entire map on each game flip from 3x zoom
+in (option A, four 320×200 pages). Zoomed out to 2.5x or 2x the map takes
+nine pages, so there it redraws as Shattered Lands does: the strip a move
+uncovers, the pages of figures that moved, and one more page in turn. A
+still figure's idle movement in the outer map can then lag by a fraction of
+a second. To try a slower rim refresh, set `DS_RAV_RIM_HZ=20` or `15`.
 This can leave figures behind for a few flips. Unset the variable to use
 full-rate drawing again. The centre always follows the game.
