@@ -463,6 +463,11 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
     }
 }
 
+int wide_screen_pointer_scale(void)
+{
+    return windows.count && windows.scale ? windows.scale : 5;
+}
+
 void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,const uint8_t *pointer,
                       const uint16_t *before)
 {
