@@ -38,6 +38,9 @@ What changed, newest first. The dates are the commits'.
   name, the game's title in gold with its Obsidian Edition mark, the points one a line, and
   **Build it** and **Not now** buttons (Return builds, Escape doesn't). Windows' plain grey box,
   which ran the whole text along one line, is gone; it is still used if no window can be made.
+- Started from the Obsidian Edition's Loader, the question and then the builder's progress window
+  opened behind the Loader's window. Both now come to the front: the question stays above every
+  window until it is answered.
 
 **Smoother figures at the edges of the wide map** (5 December, both games)
 - People walking in the outer map no longer freeze, lag behind, leave a copy behind or split in
