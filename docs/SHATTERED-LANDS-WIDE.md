@@ -125,9 +125,14 @@ and draws it again, a step at a time. Two things the wide view did with that:
 - Shattered Lands draws the new camera's view on the page on show before the
   flip, so a present in between put a half-drawn page (tiles out of line with
   the outer map, things not yet given the hour's colours) where the old
-  camera's picture belonged. `keep_centre_till_flip` shows the centre the last
-  flip's camera saw while the camera variable differs from the flip's, for
-  half a second at most.
+  camera's picture belonged. `hold_centre_till_flip` shows the last flip's
+  own pass in the centre (drawn with the outer map, at that flip's camera)
+  while the camera variable differs from the flip's, for half a second after
+  a flip at most. (The first try kept a copy of the live page from the last
+  picture whose camera agreed with the flip's. On a quick Windows machine a
+  steady drag sets the next camera straight after each flip, so no picture
+  saw them agree: the copy went stale and the centre trailed the outer map
+  by a step or two, the view tearing at the centre's edges as it moved.)
 - Between the steps the game copies a whole page onto the one on show
   (DSUN.EXE 2FFF8h, latch mode) with its arrow already at the mouse's new
   place, drawn by no pointer routine, so it has no pointer mark: it stood

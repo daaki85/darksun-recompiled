@@ -16,6 +16,9 @@ What changed, newest first. The dates are the commits'.
   beside the pointer, after each step, and the middle of the view no longer shows the game's
   picture half drawn for the new spot (tiles out of line with the outer map, walls a moment paler
   or brighter): it keeps the last whole picture until the game has drawn the new one.
+- On a quick machine the middle of the view trailed the outer map by a step or two while it
+  scrolled, so the view tore along the middle's edges: the middle now comes from the same drawing
+  as the outer map until the game has shown the new picture.
 
 **The Loader's Game window size** (5 December, both games)
 - Started from the Obsidian Edition's Loader, the game's window takes the size chosen in the

@@ -29,6 +29,7 @@ static unsigned refresh_quadrant;
 static int pages;
 static uint8_t lit[WIDE_H][WIDE_W];
 static int night, retained;
+static int centre_from_pass;    /* (hold_centre_till_flip) */
 /* The last wide map frame's 320x200 picture (0xFFFF under the pointer), and
  * whether the stock picture is showing at 5x on black (any other screen). */
 static uint16_t before_windows[64000];
@@ -1076,7 +1077,7 @@ static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t
     uint32_t colour = map.visible[y][x] ? pal[night ? lit[y][x] : map.world[y][x]] : 0xFF000000;
     if (x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200) {
         int i = (y-inset_y)*320 + x-inset_x;
-        if (!map.ui[i] && !pointer[i] && !map.pointer[i]) colour = pal[live[i]];
+        if (!map.ui[i] && !pointer[i] && !map.pointer[i] && !centre_from_pass) colour = pal[live[i]];
     }
     return colour;
 }
@@ -1134,7 +1135,7 @@ static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, co
     scale_world(rgba, pal, live, pointer, 0, 0);
     for (int i = 0; i < 64000; i++) {
         if (!map.ui[i]) continue;
-        unsigned colour = pointer[i] || map.pointer[i] ? map.ui_colour[i] : live[i];
+        unsigned colour = pointer[i] || map.pointer[i] || centre_from_pass ? map.ui_colour[i] : live[i];
         block(rgba, UI_LEFT + (i % 320)*5, UI_TOP + (i / 320)*5, 5, pal[colour]);
     }
     const uint8_t *pic;
@@ -1230,29 +1231,16 @@ static void mark_copied_pointer(const uint8_t *live, uint8_t *pointer)
  * show when the map was still (Shattered Lands draws there between flips):
  * that page, half drawn for the new camera, would go where the old camera's
  * picture belongs, its tiles out of line with the outer map and its things
- * not yet given the hour's colours, until the flip. Till then the centre the
- * last flip's camera saw is shown, for half a second at most. */
-static int keep_centre_till_flip(uint8_t *live, uint8_t *pointer)
+ * not yet given the hour's colours, until the flip. Till then the centre is
+ * the last flip's own pass, which drew it with the outer map at that flip's
+ * camera; for half a second after a flip at most. (A copy of the live page
+ * kept from when the cameras last agreed went stale on a quick machine: a
+ * steady drag sets the next camera straight after each flip, so no picture
+ * saw them agree, and the centre trailed the outer map by several steps.) */
+static void hold_centre_till_flip(void)
 {
-    static uint8_t kept[64000], kept_pointer[64000];
-    static int have_kept;
-    static uint64_t moved_at;
     int x = (int16_t)mem_read16(g_cpu, ds, camera), y = (int16_t)mem_read16(g_cpu, ds, camera+2);
-    if (x == map.camera_x && y == map.camera_y) {
-        moved_at = 0;
-        memcpy(kept, live, sizeof kept);
-        memcpy(kept_pointer, pointer, sizeof kept_pointer);
-        have_kept = 1;
-        return 0;
-    }
-    uint64_t now = host_us();
-    if (!moved_at) moved_at = now;
-    if (have_kept && now - moved_at < 500000) {
-        memcpy(live, kept, sizeof kept);
-        memcpy(pointer, kept_pointer, sizeof kept_pointer);
-        return 1;
-    }
-    return 0;
+    centre_from_pass = (x != map.camera_x || y != map.camera_y) && host_us() - last_flip_redraw < 500000;
 }
 
 int wide_present(uint32_t *rgba)
@@ -1266,11 +1254,10 @@ int wide_present(uint32_t *rgba)
     wide_vga_palette(pal);
     wide_vga_live(live, pointer);
     fallback = !modal && (!map.ready || screen!=1);
-    int kept_centre = 0;   /* (an older picture: its pointer is where the mouse was) */
     if (!modal && map.ready && screen==1 && !wide_screen_open()) {
-        kept_centre = keep_centre_till_flip(live, pointer);
+        hold_centre_till_flip();
         mark_copied_pointer(live, pointer);
-    }
+    } else centre_from_pass = 0;
     /* Off the game's screen, its pointer is drawn by us where the mouse is (below). Its
      * shape is kept from the mouse point the game drew it for, not the mouse now: drawn a
      * picture late, it would else shift by the mouse's last move. */
@@ -1280,8 +1267,7 @@ int wide_present(uint32_t *rgba)
     static uint8_t boxed[64000];
     const uint8_t *found = pointer;
     int px = (int16_t)mem_read16(g_cpu, ds, pointer_pos), py = (int16_t)mem_read16(g_cpu, ds, pointer_pos+2);
-    if (kept_centre) host_pointer.seen = host_pointer.have_shape;   /* (the shape kept) */
-    else if (marked) {
+    if (marked) {
         host_pointer.at_x = px;
         host_pointer.at_y = py;
         wide_pointer_track(&host_pointer, live, pointer, gx, gy);
