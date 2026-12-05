@@ -20,7 +20,7 @@ What changed, newest first. The dates are the commits'.
 - Forward zooms in, back zooms out, in five steps: 2x, 2.5x, 3x (as before), 4x and 5x (the
   original view's size). The interface and the combat log keep their size, clicks still go where
   the pointer is, and the zoom is remembered in `dsun.ini` (`zoom=3`). Zoomed out, Wake of the
-  Ravager draws more of the map each frame and runs slower than at 3x.
+  Ravager redraws only what changed in the outer map, about as fast as at 3x.
 - A left click on the map around the original view now walks the party there (it was ignored):
   the party heads for that edge of the view, and when the view has followed far enough the spot
   itself is clicked.
