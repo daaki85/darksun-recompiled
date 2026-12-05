@@ -315,7 +315,7 @@ uint8_t port_in8(CPU *cpu, uint16_t port)
     if (port == PORT_RAVAGER_TILE) return ravager_tile(cpu) ? 0x71 : 0;
     if (port == PORT_RAVAGER_PLNR) return ravager_blit(cpu) ? 0x71 : 0;
     if (wide_drawing && port == PORT_HOST_PANEL) return 1;
-    if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF) {
+    if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF && port != 0x3C9) {
         if (getenv("DS_WIDE_STATS")) fprintf(stderr, "[wide-service] in %04x\n", port);
         wide_abort("input port");
     }
@@ -341,7 +341,9 @@ void port_out8(CPU *cpu, uint16_t port, uint8_t val)
     if (port == PORT_WIDE_TEXT) { wide_text_event(cpu,val); return; }
     if (port == PORT_RAVAGER_FRAME) { wide_frame_scope(val); return; }
     if (wide_drawing && port == PORT_POINTER_TAG) return;
-    if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF) {
+    /* (the sequence and graphics registers, and the palette's read position: a
+     * pass may read the palette, never write it) */
+    if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF && port != 0x3C7) {
         if (getenv("DS_WIDE_STATS")) fprintf(stderr, "[wide-service] out %04x\n", port);
         wide_abort("output port");
     }

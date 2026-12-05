@@ -267,8 +267,15 @@ static void render_text(uint32_t *rgba)
         }
 }
 
-void wide_vga_begin(void) { work = live; planes = &work; }
-void wide_vga_end(void) { planes = &live; }
+/* (A pass may read the palette, Ravager's at a whole redraw: its read
+ * position is put back with the planes.) */
+static uint8_t saved_dac_r, saved_dac_rc;
+void wide_vga_begin(void)
+{
+    if (planes == &live) { saved_dac_r = g_dac_r; saved_dac_rc = g_dac_rc; }
+    work = live; planes = &work;
+}
+void wide_vga_end(void) { planes = &live; g_dac_r = saved_dac_r; g_dac_rc = saved_dac_rc; }
 void wide_vga_mark(int tag) { memset(work.tag, 0, sizeof work.tag); work.tag_on = tag; }
 
 /* Copy a complete 16x16 atlas tile in VGA write mode one, four pixels per

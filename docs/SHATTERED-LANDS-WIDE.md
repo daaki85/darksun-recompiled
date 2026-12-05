@@ -58,7 +58,17 @@ zoom within 100 ms, the game's next tick outside an interrupt redraws the
 pages at the last flip's camera, region and page, provided the camera and
 region have not moved since; the interface layers keep that flip's. The
 host maps the pointer again once the zoom is in. A window over the map, or
-another screen, leaves the wheel alone.
+another screen, leaves the wheel alone, and so does the helper's combat log
+panel: over it the wheel only scrolls the log (the Loader's wheel hook reads
+the notches while the game's pointer is over the panel).
+
+If that tick's pass gives up (it may not use a port beyond the VGA's
+sequencer, graphics registers and the palette's read position), the cache,
+crop and insets are put back as they were, the map stays on show at the old
+zoom, and the next flip applies the new one. Before the game's first flip on
+a map (a new map fades in first) there is no wide map yet; the stock picture
+then shows centred at the map's zoom, not at the interface's 5x, so the view
+does not jump out when the wide map arrives.
 
 Checks on this revision: in the stock pens (pens-after-arena) the wheel
 stepped through all five zooms with the party standing still, and at 2×
