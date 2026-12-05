@@ -22,22 +22,27 @@ draft (mod pull request 573, closed once its screens were built), kept at
 ## The pointer off the game's screen
 
 Over a part of the canvas with no place in the game's 320×200 screen (the stone around a window or
-a 5× screen, the creation board's parchment and widened stone, a redrawn sheet's own columns) the
-game is not told where the mouse is, and clicks there are dropped. The game's pointer would stay
-where it last had one, so the program hides it (the pixels the game last showed under it) and
-draws the game's own pointer shape where the mouse is, at the screen's scale (`runtime/wide_pointer.c`,
-from the pointer marks the lifter puts on the game's pointer routine in the mod's builds). An
-arrow can come without the mark: Wake of the Ravager's menus and creation copy theirs from the page
-they drew it on, and Shattered Lands puts its arrow back from a saved copy after a click or a
-redraw (on the creation board, then, the arrow stopped at the board's edge as a thin bar). There
-the arrow is what differs, in a 24-pixel box at the place the game says it drew it (SL DS:A13Fh,
-Ravager DS:A115h), from what the picture had there before it came. What lay under the box is
-trusted until the picture changes (more than 3,200 pixels around the box at once: a fade, another
-screen), so an arrow left resting while the mouse is off the board is still found. A picture caught
-while the game has its arrow lifted does not drop ours: only 30 pictures in a row without it do
-(the game hid it). A pointer cut by the screen's edge (the mouse leaving over it) is not taken for
-the shape, which once left a thin bar. On the wide map the pointer was already drawn where the
-mouse is; a map pass copies nothing still marked as the pointer's into the wide picture.
+a 5× screen, the creation board's parchment and widened stone, a redrawn sheet's own columns, the
+wide map past the game's own view) the game is not told where the mouse is, and its pointer stays
+at the edge of its screen, cut there. So the program hides the game's pointer and draws the game's
+own pointer shape itself where the mouse is (`runtime/wide_pointer.c`): off the board on the 5×
+screens and windows, everywhere on the creation board (which moves STORE and RECALL lower, and
+leaves room past the board's right edge), and everywhere on the wide map, at the interface's 5×
+whatever the zoom. The shape is kept from the mouse point the game drew it for (DS:A133h in
+Shattered Lands, A109h in Wake of the Ravager), so a pointer drawn a picture late does not shift.
+
+The shape comes from the pointer marks the lifter puts on the game's pointer routine in the mod's
+builds. An arrow can come without the mark: Wake of the Ravager's menus and creation copy theirs
+from the page they drew it on, and Shattered Lands puts its arrow back from a saved copy after a
+click or a redraw. There the arrow is found in a 24-pixel box at the place the game says it drew it
+(SL DS:A13Fh, Ravager DS:A115h): just moved, it is what differs from what the picture had there
+before; resting, it is where most of the last shape is found in its colours (what changes under a
+resting arrow, a figure walking past or a scene drawn in, is not taken for it). A new picture (more
+than 3,200 pixels changed around the box at once: a fade, another screen) makes what lay under the
+box unknown; a pointer hidden there takes the picture beside it in its row. A picture caught while
+the game has its arrow lifted does not drop ours: only 30 pictures in a row without it do (the game
+hid it). A pointer cut by the screen's edge is not taken for the shape, which once left a thin bar.
+A map pass copies nothing still marked as the pointer's into the wide picture.
 
 ## The window layer
 

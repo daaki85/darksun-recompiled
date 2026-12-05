@@ -21,6 +21,8 @@ typedef struct {
     uint32_t frame, new_picture;        /* (the picture's number; the last new picture's) */
     uint8_t shape[WIDE_POINTER_MAX][WIDE_POINTER_MAX], mask[WIDE_POINTER_MAX][WIDE_POINTER_MAX];
     int have_clean, have_shape, dx, dy; /* the shape's top left from the mouse's guest point */
+    int at_x, at_y;                     /* where the game says it drew its pointer (its top left), */
+    int ox, oy, have_place;             /* this picture; the shape's top left from there */
     int seen;                           /* the last picture had the game's pointer, marked */
 } WidePointer;
 
@@ -29,6 +31,7 @@ typedef struct {
  * whether the picture had it: a pointer the game puts there some other way (a copy) is not
  * marked; wide_pointer_track_box finds that one. */
 void wide_pointer_track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, int mx, int my);
+/* (Set AT_X, AT_Y first: where the game says it drew its pointer in this picture.) */
 /* The same for a pointer that carries no mark (Wake of the Ravager copies its menus' arrow from
  * the page it drew it on; Shattered Lands puts its arrow back from a saved copy): it lies in the box BW x BH at (BX, BY), where the game says it drew
  * it. What is under the box is what the picture had there before the pointer came, while the

@@ -3,7 +3,7 @@
 #include <string.h>
 
 /* (track_box's: a pixel under the box whose picture is not known; neither pointer nor clean) */
-enum { UNKNOWN = 2 };
+enum { UNKNOWN = 2, MATCHED = 3 };   /* (MATCHED: of the shape's colour, until most of it is) */
 
 static void track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, int mx, int my);
 
@@ -46,13 +46,26 @@ static void track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, i
         }
     p->dx = left - mx;
     p->dy = top - my;
-    p->have_shape = 1;
+    p->ox = left - p->at_x;
+    p->oy = top - p->at_y;
+    p->have_shape = p->have_place = 1;
 }
 
 void wide_pointer_hide(const WidePointer *p, const uint8_t *live, const uint8_t *pointer,
                        uint8_t *out, uint8_t *no_pointer)
 {
-    for (int i = 0; i < 64000; i++) out[i] = pointer[i] && p->have_clean ? p->clean[i] : live[i];
+    for (int i = 0; i < 64000; i++) {
+        if (!pointer[i] || !p->have_clean) { out[i] = live[i]; continue; }
+        if (p->clean_at[i] >= p->new_picture) { out[i] = p->clean[i]; continue; }
+        /* Under a pointer resting there since the picture changed, nothing is known: the
+         * nearest picture beside it in its row (the old picture would show through) */
+        int x = i % 320, j = -1;
+        for (int d = 1; d < 320 && j < 0; d++) {
+            if (x - d >= 0 && !pointer[i - d]) j = i - d;
+            else if (x + d < 320 && !pointer[i + d]) j = i + d;
+        }
+        out[i] = j >= 0 ? live[j] : live[i];
+    }
     memset(no_pointer, 0, 64000);
 }
 
@@ -78,7 +91,13 @@ void wide_pointer_track_box(WidePointer *p, const uint8_t *live, uint8_t *pointe
     if (bw > WIDE_POINTER_MAX) bw = WIDE_POINTER_MAX;
     if (bh > WIDE_POINTER_MAX) bh = WIDE_POINTER_MAX;
     memset(pointer, 0, 64000);
-    int inside = 0, changed = 0;
+    int inside = 0, changed = 0, matched = 0, shape_pixels = 0;
+    /* Its shape is learnt only from a pointer just moved (the game drew it afresh, over what
+     * the picture had there a moment before); one resting there is known by that shape alone,
+     * as what changes under it then (a figure walking past, a scene drawn in) is not it. */
+    int moved = !p->have_place || bx + 1 != p->at_x || by + 1 != p->at_y;
+    p->at_x = bx + 1;   /* (the box starts a pixel above and left of where the game drew it) */
+    p->at_y = by + 1;
     p->frame++;
     /* A new picture (a fade, another screen) also changes what lies under the pointer, unseen:
      * what the box held before it no longer says what is under it. */
@@ -91,15 +110,31 @@ void wide_pointer_track_box(WidePointer *p, const uint8_t *live, uint8_t *pointe
         int x = i % 320, y = i / 320;
         int in = x >= bx && x < bx + bw && y >= by && y < by + bh;
         if (!in || !p->have_clean) { p->clean[i] = live[i]; p->clean_at[i] = p->frame; continue; }
-        /* Under a pointer that came there before the picture last changed, what is under it is
-         * not known: left as it is, neither hidden nor taken for the pointer. */
-        if (p->clean_at[i] < p->new_picture) { pointer[i] = UNKNOWN; continue; }
-        if (live[i] != p->clean[i]) { pointer[i] = 1; inside++; }
-        else p->clean_at[i] = p->frame;
+        if (moved && p->clean_at[i] >= p->new_picture) {
+            if (live[i] != p->clean[i]) { pointer[i] = 1; inside++; }
+            else p->clean_at[i] = p->frame;
+            continue;
+        }
+        /* By its shape where the game drew it; the rest left as it is, neither hidden nor
+         * taken for what lies under the pointer */
+        int sx = x - p->at_x - p->ox, sy = y - p->at_y - p->oy;
+        int on_shape = p->have_shape && sx >= 0 && sy >= 0 && sx < WIDE_POINTER_MAX && sy < WIDE_POINTER_MAX &&
+                       p->mask[sy][sx];
+        shape_pixels += on_shape;
+        if (on_shape && live[i] == p->shape[sy][sx]) { pointer[i] = MATCHED; matched++; }
+        else if (live[i] == p->clean[i] && p->clean_at[i] >= p->new_picture) p->clean_at[i] = p->frame;
+        else pointer[i] = UNKNOWN;
     }
+    /* (most of the shape, or it is another pointer now, or none, and a few pixels of the
+     * picture happened to be its colours) */
+    int shape_found = matched > 0 && matched*4 >= shape_pixels*3;
+    for (int y = by < 0 ? 0 : by; y < by + bh && y < 200; y++)
+        for (int x = bx < 0 ? 0 : bx; x < bx + bw && x < 320; x++)
+            if (pointer[y*320 + x] == MATCHED) pointer[y*320 + x] = shape_found ? 1 : UNKNOWN;
+    if (shape_found) inside += matched;
     p->have_clean = 1;
     p->seen = inside > 0;
-    if (inside) track(p, live, pointer, mx, my);
+    if (inside && moved) track(p, live, pointer, mx, my);
     for (int y = by < 0 ? 0 : by; y < by + bh && y < 200; y++)
         for (int x = bx < 0 ? 0 : bx; x < bx + bw && x < 320; x++)
             if (pointer[y*320 + x] == UNKNOWN) pointer[y*320 + x] = 0;

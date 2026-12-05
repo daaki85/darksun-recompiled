@@ -35,7 +35,7 @@ static int have_before, fallback;
 /* The pointer over the wide view's own drawings (wide_pointer.h): the mouse's
  * last place on the wide picture, and whether the game was told of it. */
 static WidePointer host_pointer;
-static int mouse_wx, mouse_wy, mouse_off_game;
+static int mouse_wx, mouse_wy, mouse_off_game, host_map_pointer;
 static uint32_t world_palette[256];
 static SDL_mutex *lock;
 static unsigned ds, gfx;
@@ -1117,6 +1117,10 @@ static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, co
     }
     int mx = map.mouse_seen ? map.mouse_x - 5*map.hotspot_x : display_x(map.pointer_x);
     int my = map.mouse_seen ? map.mouse_y - 5*map.hotspot_y : display_y(map.pointer_y);
+    if (host_map_pointer) {
+        wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, map.mouse_x, map.mouse_y, 5);
+        return;
+    }
     /* One shape: the pass's pointer, or the live one when the pass drew none. Both
      * together put a stale arrow inside a new pointer (the no-entry sign's). */
     int pass_shape = 0;
@@ -1196,7 +1200,7 @@ static void mark_copied_pointer(const uint8_t *live, uint8_t *pointer)
  * picture belongs, its tiles out of line with the outer map and its things
  * not yet given the hour's colours, until the flip. Till then the centre the
  * last flip's camera saw is shown, for half a second at most. */
-static void keep_centre_till_flip(uint8_t *live, uint8_t *pointer)
+static int keep_centre_till_flip(uint8_t *live, uint8_t *pointer)
 {
     static uint8_t kept[64000], kept_pointer[64000];
     static int have_kept;
@@ -1207,14 +1211,16 @@ static void keep_centre_till_flip(uint8_t *live, uint8_t *pointer)
         memcpy(kept, live, sizeof kept);
         memcpy(kept_pointer, pointer, sizeof kept_pointer);
         have_kept = 1;
-        return;
+        return 0;
     }
     uint64_t now = host_us();
     if (!moved_at) moved_at = now;
     if (have_kept && now - moved_at < 500000) {
         memcpy(live, kept, sizeof kept);
         memcpy(pointer, kept_pointer, sizeof kept_pointer);
+        return 1;
     }
+    return 0;
 }
 
 int wide_present(uint32_t *rgba)
@@ -1228,24 +1234,30 @@ int wide_present(uint32_t *rgba)
     wide_vga_palette(pal);
     wide_vga_live(live, pointer);
     fallback = !modal && (!map.ready || screen!=1);
+    int kept_centre = 0;   /* (an older picture: its pointer is where the mouse was) */
     if (!modal && map.ready && screen==1 && !wide_screen_open()) {
-        keep_centre_till_flip(live, pointer);
+        kept_centre = keep_centre_till_flip(live, pointer);
         mark_copied_pointer(live, pointer);
     }
-    /* Off the game's screen, its pointer is drawn by us where the mouse is (below). */
-    int gx, gy, gb;
-    host_mouse(&gx, &gy, &gb);
+    /* Off the game's screen, its pointer is drawn by us where the mouse is (below). Its
+     * shape is kept from the mouse point the game drew it for, not the mouse now: drawn a
+     * picture late, it would else shift by the mouse's last move. */
+    int gx = (int16_t)mem_read16(g_cpu, ds, pointer_pos-12), gy = (int16_t)mem_read16(g_cpu, ds, pointer_pos-10);
     int marked = 0;
     for (int i = 0; i < 64000 && !marked; i++) marked = pointer[i];
     static uint8_t boxed[64000];
     const uint8_t *found = pointer;
-    if (marked) wide_pointer_track(&host_pointer, live, pointer, gx, gy);
-    else {
+    int px = (int16_t)mem_read16(g_cpu, ds, pointer_pos), py = (int16_t)mem_read16(g_cpu, ds, pointer_pos+2);
+    if (kept_centre) host_pointer.seen = host_pointer.have_shape;   /* (the shape kept) */
+    else if (marked) {
+        host_pointer.at_x = px;
+        host_pointer.at_y = py;
+        wide_pointer_track(&host_pointer, live, pointer, gx, gy);
+    } else {
         /* Ravager's menus and creation copy their arrow from another page, and Shattered
          * Lands' screens put theirs back from a saved copy after a click or a redraw: either
          * way the copy carries no mark. Take it from where the game says it drew it (its top
          * left). */
-        int px = (int16_t)mem_read16(g_cpu, ds, pointer_pos), py = (int16_t)mem_read16(g_cpu, ds, pointer_pos+2);
         wide_pointer_track_box(&host_pointer, live, boxed, px-1, py-1, 24, 24, gx, gy);
         found = boxed;
     }
@@ -1253,7 +1265,10 @@ int wide_present(uint32_t *rgba)
      * must not drop ours: the game's pointer is lost only when it stays away for a while. */
     static int unseen;
     unseen = host_pointer.seen ? 0 : unseen < 1000 ? unseen + 1 : unseen;
-    int own_pointer = mouse_off_game && (fallback || modal) && host_pointer.have_shape &&
+    /* On the creation board too: it moves STORE and RECALL lower and has room past the
+     * board's right edge, where the game's own arrow would be cut */
+    int board = fallback && screen==0 && wide_creation_board();
+    int own_pointer = (mouse_off_game || board) && (fallback || modal) && host_pointer.have_shape &&
                       unseen < WIDE_POINTER_LOST;
     if (own_pointer) wide_pointer_hide(&host_pointer, live, found, live, pointer);
     if (fallback) {
@@ -1285,9 +1300,14 @@ int wide_present(uint32_t *rgba)
             wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal,
                               mouse_wx, mouse_wy, wide_screen_pointer_scale());
     } else {
-        compose(rgba,pal,live,pointer);
+        /* The map's pointer is ours too, the game's live shape where the mouse is: the
+         * game's own stops at the edge of its 320x200 view (a sliver there, or none), and
+         * an unmarked one (put back from a copy) would show beside a pass's older shape. */
+        host_map_pointer = map.mouse_seen && host_pointer.have_shape && unseen < WIDE_POINTER_LOST;
+        compose(rgba,pal,live,found);
+        host_map_pointer = 0;
         for (int i = 0; i < 64000; i++)
-            before_windows[i] = pointer[i] || map.pointer[i] ? 0xFFFF : map.ui[i] ? 0xFFFE : live[i];
+            before_windows[i] = found[i] || map.pointer[i] ? 0xFFFF : map.ui[i] ? 0xFFFE : live[i];
         have_before = 1;
     }
     if (stats && ravager) sampled_sequence = map.sequence;
