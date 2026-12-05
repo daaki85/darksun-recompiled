@@ -229,7 +229,8 @@ static void parse_input(const char *s)
         else if (sscanf(what, "rdrag=%d,%d,%d,%d", &a->a, &a->b, &a->c, &a->d) == 4) strcpy(a->what, "@rdrag");
         else if (sscanf(what, "mdrag=%d,%d,%d,%d", &a->a, &a->b, &a->c, &a->d) == 4) strcpy(a->what, "@mdrag");
         else if (sscanf(what, "move=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@move");
-        else if (sscanf(what, "wheel=%d", &a->a) == 1) strcpy(a->what, "@wheel");   /* +1 zooms the wide map in, -1 out */
+        else if (sscanf(what, "wheel=%d@%d,%d", &a->a, &a->b, &a->c) == 3) strcpy(a->what, "@wheel"); /* the wheel turned with the pointer at a canvas point */
+        else if (sscanf(what, "wheel=%d", &a->a) == 1) { strcpy(a->what, "@wheel"); a->b = a->c = -1; }   /* +1 zooms the wide map in, -1 out */
         g_nacts++;
         s = strchr(s, ' ');
     }
@@ -271,7 +272,7 @@ static void run_actions(double now, int realtime)
             for (int k = 1; k <= 8; k++) { g_mx = a->a + (a->c - a->a) * k / 8; g_my = a->b + (a->d - a->b) * k / 8; SDL_Delay(60); }
             SDL_Delay(200); g_mb = 0;
         } else if (!strcmp(a->what, "@move")) { g_mx = a->a; g_my = a->b; }
-        else if (!strcmp(a->what, "@wheel")) wide_zoom_wheel(a->a);
+        else if (!strcmp(a->what, "@wheel")) wide_zoom_wheel(a->a, a->b, a->c);
         else {
             /* key=NAME[/HOLD_MS]: SDL's key names, and a few short ones */
             char nm[32]; int hold = 60;
@@ -456,7 +457,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             if (e.type == SDL_MOUSEWHEEL && showing_wide) {
                 int steps = e.wheel.y > 0 ? 1 : e.wheel.y < 0 ? -1 : 0;
                 if (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) steps = -steps;
-                if (wide_zoom_wheel(steps)) {
+                if (wide_zoom_wheel(steps, last_wx, last_wy)) {
                     zoom_changed = now;
                     pending_remap = 1;
                 }

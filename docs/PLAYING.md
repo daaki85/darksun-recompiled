@@ -267,7 +267,8 @@ and no game.gog: the CD's files are missing` when it finds neither.
   **The mouse wheel zooms the map** while you walk or fight: forward to zoom in, back to zoom
   out, in five steps (2x, 2.5x, 3x, 4x and 5x the game's pixels on a 1080-line screen; 3x at
   first, 5x the original view's size). The interface and the combat log keep their size; the
-  wheel does nothing while a window is open over the map. The zoom is remembered in `dsun.ini`
+  wheel does nothing while a window is open over the map, and over the combat log it only
+  scrolls the log. The zoom is remembered in `dsun.ini`
   (`zoom=3`).
   A left click on the extra map outside the original view walks the party there: it sets off
   towards that edge of the view and, once the view has followed far enough, walks on to the

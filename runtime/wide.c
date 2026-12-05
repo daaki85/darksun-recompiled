@@ -24,6 +24,7 @@ typedef struct {
 static WideMap map;
 /* The guest viewport moves within the host viewport at a world boundary. */
 static int world_left, world_top, inset_x = 160, inset_y = 80;
+static int zoom_tick_failed;   /* a zoom a tick could not draw (zoom_when_still): the next flip does */
 static unsigned refresh_quadrant;
 static int pages;
 static uint8_t lit[WIDE_H][WIDE_W];
@@ -421,8 +422,9 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
 {
     /* A new zoom takes effect here, on the guest thread, so the cache, its
      * crop and the insets always agree for the compositor and the mouse. */
-    int wanted = SDL_AtomicGet(&zoom_wanted), rezoom = wanted != zoom;
+    int wanted = SDL_AtomicGet(&zoom_wanted), rezoom = wanted != zoom && !tick;   /* (never a figures tick's) */
     if (rezoom) {
+        zoom_tick_failed = 0;
         zoom = wanted;
         crop_w = zoom_crop_w(zoom);
         crop_h = zoom_crop_h(zoom);
@@ -621,7 +623,8 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
 static SDL_atomic_t zoom_asked_ms;
 static void zoom_when_still(CPU *cpu)
 {
-    if (SDL_AtomicGet(&zoom_wanted) == zoom || !bios_game_level()) return;
+    int wanted = SDL_AtomicGet(&zoom_wanted);
+    if (wanted == zoom || wanted == zoom_tick_failed || !bios_game_level()) return;
     unsigned asked = (unsigned)SDL_AtomicGet(&zoom_asked_ms);
     if ((unsigned)(host_us()/1000) - asked < 100) return;
     int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
@@ -629,7 +632,22 @@ static void zoom_when_still(CPU *cpu)
     SDL_LockMutex(lock);
     if (map.ready && !fallback && mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
         x == map.camera_x && y == map.camera_y && region == map.region) {
+        /* A pass that gives up here would leave half a cache at another
+         * zoom, and the plain picture shown until the next flip: keep the
+         * map as it was instead, at its zoom, for the flip to redo. */
+        static uint8_t kept_world[WIDE_H][WIDE_W], kept_visible[WIDE_H][WIDE_W];
+        int was[] = { zoom, crop_w, crop_h, world_left, world_top, inset_x, inset_y };
+        memcpy(kept_world, map.world, sizeof kept_world);
+        memcpy(kept_visible, map.visible, sizeof kept_visible);
         redraw(cpu, x, y, region, map.page, 0, 0);
+        if (failure) {
+            zoom = was[0]; crop_w = was[1]; crop_h = was[2];
+            world_left = was[3]; world_top = was[4]; inset_x = was[5]; inset_y = was[6];
+            memcpy(map.world, kept_world, sizeof kept_world);
+            memcpy(map.visible, kept_visible, sizeof kept_visible);
+            map.ready = retained = 1;
+            zoom_tick_failed = wanted;
+        }
     }
     SDL_UnlockMutex(lock);
 }
@@ -647,7 +665,8 @@ static void figures_when_still(CPU *cpu)
     int region = mem_read16(cpu, ds, region_offset);
     SDL_LockMutex(lock);
     if (map.ready && !fallback && mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
-        x == map.camera_x && y == map.camera_y && region == map.region && SDL_AtomicGet(&zoom_wanted) == zoom)
+        x == map.camera_x && y == map.camera_y && region == map.region &&
+        (SDL_AtomicGet(&zoom_wanted) == zoom || SDL_AtomicGet(&zoom_wanted) == zoom_tick_failed))
     {
         redraw(cpu, x, y, region, map.page, 0, 1);
         /* (a redraw takes at most a third of the game's time: Tyr's street
@@ -1097,6 +1116,19 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
     }
 }
 
+/* Where the stock picture shows when there is no wide map: q quarters a
+ * pixel (20, the interface's 5x, but the map's zoom on the map screen),
+ * centred. Set by the compositor, read by the mouse; under the lock. */
+static int fallback_q = 20, fallback_w = 1600, fallback_h = 1000, fallback_left = UI_LEFT, fallback_top = UI_TOP;
+static void set_fallback_scale(int q)
+{
+    fallback_q = q;
+    fallback_w = 320*q/4;
+    fallback_h = 200*q/4;
+    fallback_left = (WIDE_OUTPUT_W - fallback_w)/2;
+    fallback_top = (WIDE_OUTPUT_H - fallback_h)/2;
+}
+
 static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
 {
     scale_world(rgba, pal, live, pointer, 0, 0);
@@ -1258,7 +1290,8 @@ int wide_present(uint32_t *rgba)
     if (own_pointer) wide_pointer_hide(&host_pointer, live, found, live, pointer);
     if (fallback) {
         /* Title, menus, creation and cut scenes: the stock picture at the
-         * interface's square 5x, centred on black. */
+         * interface's square 5x, centred on black (the map, below, at its zoom). */
+        set_fallback_scale(screen==1 ? SDL_AtomicGet(&zoom_wanted) : 20);
         if (screen==0) retained=have_before=0;
         if (screen==0 && wide_creation_draw(rgba, pal, live, pointer)) {
             if (own_pointer)
@@ -1271,9 +1304,17 @@ int wide_present(uint32_t *rgba)
          * the border colour, index 0, as on the monitor. */
         unsigned edge = live[0]==live[319] && live[0]==live[63680] && live[0]==live[63999] ? live[0] : 0;
         for (int i = 0; i < WIDE_OUTPUT_W*WIDE_OUTPUT_H; i++) rgba[i] = pal[edge];
-        for (int i = 0; i < 64000; i++) block(rgba, UI_LEFT + (i % 320)*5, UI_TOP + (i / 320)*5, 5, pal[live[i]]);
+        /* The map before the game's first flip on it (a new map fades in
+         * first): at the map's own zoom, so that it does not show at 5x and
+         * then jump out once the wide map is drawn. */
+        for (int y = 0; y < fallback_h; y++) {
+            uint32_t *dst = rgba + (fallback_top+y)*WIDE_OUTPUT_W + fallback_left;
+            const uint8_t *src = live + (y*4/fallback_q)*320;
+            for (int x = 0; x < fallback_w; x++) dst[x] = pal[src[x*4/fallback_q]];
+        }
         if (own_pointer)
-            wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, mouse_wx, mouse_wy, 5);
+            wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, mouse_wx, mouse_wy,
+                              fallback_q >= 18 ? 5 : fallback_q/4);
         SDL_UnlockMutex(lock);
         return 1;
     }
@@ -1308,11 +1349,18 @@ int wide_zoom_settled(void)
     return settled;
 }
 
-/* The wheel zooms the map itself, not a window over it nor another screen.
+/* The wheel zooms the map itself, not a window over it nor another screen,
+ * and not over the combat log's panel: there the wheel scrolls the log (the
+ * Loader's wheel hook reads it), and zooming as well shook the map under it.
+ * (wx,wy) is the pointer on the canvas, or negative when not known.
  * Returns whether the zoom changed; the next map flip redraws at it. */
-int wide_zoom_wheel(int steps)
+int wide_zoom_wheel(int steps, int wx, int wy)
 {
     if (!lock || !steps) return 0;
+    const uint8_t *pic;
+    int px, py, pw, ph;
+    if (wx >= 0 && wy >= 0 && panel_picture(200, &pic, &px, &py, &pw, &ph) &&
+        wx >= WIDE_OUTPUT_W - 5*pw && wy >= WIDE_OUTPUT_H - 5*ph) return 0;
     SDL_LockMutex(lock);
     int on_map = !fallback && map.ready && !wide_screen_open();
     SDL_UnlockMutex(lock);
@@ -1449,9 +1497,9 @@ static int map_mouse(int wx, int wy, int *x, int *y)
         return on_board;
     }
     if (fallback || wide_screen_open()) {
-        int hit=fallback ? wx>=UI_LEFT && wy>=UI_TOP && wx<UI_LEFT+1600 && wy<UI_TOP+1000
+        int hit=fallback ? wx>=fallback_left && wy>=fallback_top && wx<fallback_left+fallback_w && wy<fallback_top+fallback_h
                          : wide_screen_hit(wx,wy,x,y);
-        if (fallback && hit) { *x=(wx-UI_LEFT)/5; *y=(wy-UI_TOP)/5; }
+        if (fallback && hit) { *x=(wx-fallback_left)*4/fallback_q; *y=(wy-fallback_top)*4/fallback_q; }
         SDL_UnlockMutex(lock);
         return hit;
     }

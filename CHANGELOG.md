@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The wide map's start and the wheel over the combat log** (5 December, both games)
+- A new game, a load or a new area no longer shows the map large first and then jumps out to the
+  wide view: while the map fades in it is already at the zoom you play at.
+- The wheel over the combat log only scrolls the log; it no longer zooms the map at the same time.
+- A zoom on a map where nobody moves no longer drops for a moment to the plain picture in Wake of
+  the Ravager: its map drawing reads the palette, which the wide view's redraw refused.
+
 **Scrolling the wide map with the wheel pressed** (5 December, both games)
 - Dragging the map with the wheel held down no longer shows a second arrow, or a white tick
   beside the pointer, after each step, and the middle of the view no longer shows the game's
