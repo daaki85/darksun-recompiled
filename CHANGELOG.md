@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The Loader works in the wide view again** (5 December, both games)
+- With the wide view on, the Obsidian Edition's Loader could take the wide map's scratch copy of
+  the game's memory for the game's own: the map never darkened at night (the day and night
+  colours went into the copy), and the dice log, the clock it reads and its other writes stood
+  still or were lost. The copy no longer carries the marks the Loader finds the game by.
+
 **The mouse wheel zooms the wide map** (5 December, both games)
 - Forward zooms in, back zooms out, in five steps: 2x, 2.5x, 3x (as before), 4x and 5x (the
   original view's size). The interface and the combat log keep their size, clicks still go where

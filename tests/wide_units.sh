@@ -1,5 +1,5 @@
 #!/bin/sh
-# wide_units.sh: the wide view's C unit tests (no game needed): window mask, hit regions, creation panel, the pointer off the game's screen, map zoom.
+# wide_units.sh: the wide view's C unit tests (no game needed): window mask, hit regions, creation panel, the pointer off the game's screen, map zoom, the passes' memory copy.
 # One command a line, so set -e stops at a compile failure too.
 set -e
 cd "$(dirname "$0")/.."
@@ -15,4 +15,6 @@ cc -O1 -Wall -o "$out/wide_pointer" tests/wide_pointer.c runtime/wide_pointer.c
 "$out/wide_pointer"
 cc -O1 -Wall -o "$out/wide_zoom" tests/wide_zoom.c
 "$out/wide_zoom"
+cc -O1 -Wall -o "$out/wide_copy" tests/wide_copy.c
+"$out/wide_copy"
 echo "wide unit tests passed"
