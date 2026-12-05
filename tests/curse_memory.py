@@ -49,6 +49,14 @@ def screenshot(window):
     return Image.open(io.BytesIO(data)).convert('RGB')
 
 
+def purple(frame):
+    """The Curse picture's purple pixels in a frame (several thousand while it plays; the targeting
+    pointer has a few dozen, the USE screen a couple of hundred)."""
+    pixels = frame.tobytes()
+    return sum(r > 110 and b > 125 and r > 1.5 * g and b > 1.6 * g
+               for r, g, b in zip(pixels[::3], pixels[1::3], pixels[2::3]))
+
+
 def click(window, x, y):
     xdotool('mousemove', '--window', window, x, (y * 6 + 4) // 5)
     time.sleep(.20)
@@ -81,11 +89,19 @@ def cast(kit, process):
         raise RuntimeError(f'the fountain ambush did not start (region {gd.region():#x})')
     if len(list(foes(kit))) < 10:
         raise RuntimeError('the fountain ambush has too few live opponents')
-    # Hold the visible opponents before the map check so their turn cannot
-    # interrupt Ester's spell while the replay is waiting for input.
-    for slot, _, x, y in foes(kit):
-        if 0 <= x < 320 and 0 <= y < 200:
-            playtest(kit, 'foeset.py', slot, 'eff=34')
+    # Hold every opponent (Paralyzed) before the map check, on the map or not: the archers just
+    # off the screen's right edge, left free, sometimes hit Ester before her turn, and a caster hit
+    # before its turn has every spell crossed out on the USE screen for that round (PLAYTESTING.md,
+    # "The ambush defeats the party when turns are only passed"). CI saw that run after run.
+    held = set()
+
+    def hold_all():
+        for slot, _, _, _ in foes(kit):
+            if slot not in held:
+                playtest(kit, 'foeset.py', slot, 'eff=34')
+                held.add(slot)
+
+    hold_all()
 
     def overhead_open():
         return struct.unpack('<H', mem.read(gd.ds * 16 + heapcheck.MAP_OPEN, 2))[0] == 0
@@ -103,10 +119,11 @@ def cast(kit, process):
                 if overhead_open() == opening:
                     break
 
-    # The turn can still be passing as U is pressed: the USE screen then opens with every
-    # spell crossed out and the press does nothing. Close it and try again (three times).
+    # The turn can still be passing as U is pressed, or Ester was hit before it: the USE screen
+    # then opens with every spell crossed out and the press does nothing. Close it, pass her turn
+    # and try again in her next one (three times).
     for attempt in range(3):
-        for _ in range(20):
+        for _ in range(40):   # (24 s: the other members' turns passed)
             turn = gd.whose_turn()
             if turn == 2:
                 creature = gd.combatant_creature(turn)
@@ -126,10 +143,12 @@ def cast(kit, process):
         xdotool('key', 'u')
         # Let the USE screen paint and process the hover before the slow press.
         time.sleep(.7)
+        use_screen = purple(screenshot(window))
         xdotool('mousemove', '--window', window, 194, (59 * 6 + 4) // 5)
         time.sleep(.6)
         click(window, 194, 59)
         time.sleep(.5)
+        aiming = purple(screenshot(window))
         target = next(((x, y) for _, name, x, y in foes(kit)
                        if name == 'Templar' and 0 < x < 320 and 6 < y < 200), None)
         if target is None:
@@ -138,13 +157,9 @@ def cast(kit, process):
         most = 0
         for _ in range(32):
             frame = screenshot(window)
-            # The actual Curse picture covers several thousand pixels with purple.
-            # The targeting cursor and the USE screen have only a few hundred.
-            pixels = frame.tobytes()
-            purple = sum(r > 110 and b > 125 and r > 1.5 * g and b > 1.6 * g
-                         for r, g, b in zip(pixels[::3], pixels[1::3], pixels[2::3]))
-            most = max(most, purple)
-            if purple >= 1000:
+            seen = purple(frame)
+            most = max(most, seen)
+            if seen >= 1000:
                 sample = heapcheck.sample(mem.read, gd.load_seg)
                 frame.save(SHOTS / 'curse.png')
                 if sample is None:
@@ -157,9 +172,23 @@ def cast(kit, process):
         frame.save(SHOTS / f'last-frame-{attempt + 1}.png')
         # (what the run saw, for a CI log: the screenshots are the game's and stay out of artifacts)
         print(f'attempt {attempt + 1}: frame {frame.size}, turn {gd.whose_turn()}, fight {gd.fight_on()}, '
-              f'target {target}, most purple {most}', flush=True)
+              f'target {target}, purple with the USE screen up {use_screen}, after picking Curse {aiming}, '
+              f'most after the target click {most}', flush=True)
+        print(f'  Ester (member {turn}) at {playtest(kit, "memberpos.py", turn)[-1]}; on the map: '
+              + ', '.join(f'{name} {x},{y}' for _, name, x, y in foes(kit) if 0 <= x < 320 and 0 <= y < 200),
+              flush=True)
         xdotool('key', 'Escape')   # (the USE screen, or the spell's pointer, still up)
         time.sleep(1)
+        # A fresh round: her icons come back plain once she has not been hit before her turn.
+        for _ in range(10):
+            if gd.whose_turn() != 2:
+                break
+            x, y = map(int, playtest(kit, 'memberpos.py', 2)[-1].split())
+            if 0 <= x < 320 and 0 <= y < 200:
+                click(window, x, y)
+            xdotool('key', 'e')
+            time.sleep(1)
+        hold_all()   # (guards sent in since the last hold)
     raise RuntimeError('the Curse animation was never seen')
 
 

@@ -147,13 +147,15 @@ trial differed on 17/5,925/25,599 rim pixels (median/p95/maximum).
 Differences persisted up to three guest flips. Capture and timing use
 separate runs.
 
-### Narrower trial
+### Zoom
 
-`DS_WIDE=1 DS_RAV_WIDTH=512` displays 512×288 game pixels at 3.75× with
-the same 5× UI. The shared renderer crops four 320×200 guest pages. It
-keeps the stock surface dimensions because changing them to 256×144 also
-changes the addressing used by guest drawing. Restricting the object
-search alone still missed some sprite pixels. The full-page crop matched
-696 reference pages in the trial. The integrated centre test covered a
-further 200 narrow flips including the final display transform. Cropping
-alone does not remove an object pass.
+The narrower trial (`DS_RAV_WIDTH=512`, 512×288 at 3.75×) became the
+player's zoom, shared with Shattered Lands: [Zoom](SHATTERED-LANDS-WIDE.md#zoom).
+It showed that cropping four full 320×200 pages keeps the stock surface,
+whose addressing guest drawing relies on; restricting the object search
+alone missed sprite pixels, and cropping alone does not remove an object
+pass. So every zoom draws whole pages: four from 3× in (480×270 at 4×,
+384×216 at 5×), nine at 2.5× and 2×. Ravager redraws all of them each
+flip, so 2× costs it about twice the 3× frame time. The Windows benchmark
+times `DS_WIDE_ZOOM=2` and `5` beside the default and runs the centre
+comparison at both.

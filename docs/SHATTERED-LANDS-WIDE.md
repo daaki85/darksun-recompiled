@@ -1,6 +1,6 @@
 # Shattered Lands at 640×360
 
-Phase 2 renders the game's map at 3× on a 1920×1080 canvas. The interface and pointer use 5×. A fresh window opens at 960×540. A remembered window keeps its size. Every other screen has a wide presentation too: [Wide screens](WIDE-SCREENS.md). DS_WIDE=0 selects the phase 1 renderer throughout. Wake of the Ravager always uses that renderer.
+Phase 2 renders the game's map at 3× on a 1920×1080 canvas (the mouse wheel zooms it from 2× to 5×: [Zoom](#zoom)). The interface and pointer use 5×. A fresh window opens at 960×540. A remembered window keeps its size. Every other screen has a wide presentation too: [Wide screens](WIDE-SCREENS.md). DS_WIDE=0 selects the phase 1 renderer throughout. Wake of the Ravager always uses that renderer.
 
 ## What a flip does
 
@@ -39,9 +39,51 @@ beyond the helper’s six-byte terrain patch at that entry). Flipping one bit in
 a private test image at linear 1E5D2h disabled wide rendering and logged
 the mismatched address. Stock and #556 images passed.
 
+## Zoom
+
+The mouse wheel steps the map between five zooms, in quarters of a canvas
+pixel per game pixel: 8, 10, 12, 16 and 20 (2×, 2.5×, 3×, 4×, 5×). Each
+crop fills the 1920×1080 canvas with whole game pixels: 960×540, 768×432,
+640×360, 480×270 and 384×216, so the original 320×200 view always fits
+inside it. `DS_WIDE_ZOOM` (2 to 5) or `zoom=` in `dsun.ini` sets the
+first one; the runtime writes `zoom=` back a second after the wheel stops.
+The interface, the pointer and the helper's panel stay at 5×. At 5× the
+original view lies exactly under the centred interface.
+
+The wheel only asks. The next map flip applies the zoom on the guest
+thread, sets the crop and redraws every page, so the compositor and the
+mouse always use the zoom the cache was drawn at. A still map need not
+flip at all (the pens with nobody walking): when no flip has applied the
+zoom within 100 ms, the game's next tick outside an interrupt redraws the
+pages at the last flip's camera, region and page, provided the camera and
+region have not moved since; the interface layers keep that flip's. The
+host maps the pointer again once the zoom is in. A window over the map, or
+another screen, leaves the wheel alone.
+
+Checks on this revision: in the stock pens (pens-after-arena) the wheel
+stepped through all five zooms with the party standing still, and at 2×
+clicks in the centre walked the party with one-, two- and three-page
+strip redraws and no seams. In Ravager's Tyr (ravager-after-ambush) the
+centre comparison matched all 64,000 stock pixels on 221 flips at 2× and
+368 at 5×, and the native rim decoder matched 1,997 and 1,472 fresh guest
+pages. On the Linux developer machine nine Ravager pages took 25.2 ms
+median and 32.9 ms p95 against 9.3 and 15.9 ms for four.
+
+As many pages as cover the crop are drawn along each side, the first at the
+crop's edge and the last at its far edge: two by two from 3× in, three by
+three at 2.5× and 2×. The strip a camera move uncovers always lies in the
+outermost page, so a move still redraws only that column or row, and at rest
+one page a flip refreshes in turn (up to nine flips' delay for a still
+figure's animation at 2×). A crop wider than a small world sits in its
+middle with black around it. The arithmetic is `runtime/wide_zoom.h`;
+`tests/wide_zoom.c` checks each level's crop, page cover and the canvas to
+crop mapping both ways.
+
 ## Mouse and spawning
 
-The wide rim ignores clicks. The live centre projects to the game's existing 320×200 mouse space. A tagged interface pixel or an open panel takes precedence. In a 960×540 window, a click at (50,245) left the pens party at (1672,344), the camera at (1512,240) and the guest pointer at (253,46). A centre click at (524,241) delivered (189,80) to the game.
+A left click on the wide rim walks the party there in two steps, since the game only takes a point of its own 320×200 view. The runtime keeps the spot in world coordinates and clicks the open view point nearest the edge on the line from the view's middle (160,100) towards it, stepping inward past interface pixels and the helper's panel. Each host loop then checks the spot against the camera: once it lies 4 pixels inside the view, the runtime clicks it there (a press released 120 ms later). If the camera has not moved for a second, it clicks the edge again, five times at most; a new click, an area change, another screen or ten seconds drop it. Other buttons on the rim are ignored. In the stock pens at 2×, a click at canvas (600,525) sent the party 144 pixels west and the follow-up click landed at view (4,92); in Ravager's Tyr the camera pauses between steps, and two clicks at the top and bottom of the 2× rim reached their spots after three and two edge clicks. `wheel=N` and `wideclick=` in input scripts use the same path; `DS_WIDE_STATS` logs `[wide-rim]` lines.
+
+Before the rim clicks, the wide rim ignored clicks. The live centre projects to the game's existing 320×200 mouse space. A tagged interface pixel or an open panel takes precedence. In a 960×540 window, a click at (50,245) left the pens party at (1672,344), the camera at (1512,240) and the guest pointer at (253,46). A centre click at (524,241) delivered (189,80) to the game.
 
 The fountain ambush created five new creature entries with feet in the outer band in the wide sample. Their x coordinates were 1128–1144 at camera x=728, 80–96 pixels beyond the real view's right edge. A Gedron walk saw one new non-party creature in the rim and the short pens walk saw none. These are counts for these routes. The sampler compared slot and creature identity in the 520-entry combatant table at (load+3972h):0C36h and feet at DS:669Dh/669Fh, stride 32. A region change resets the comparison. Moving the same existing figure into view does not count. Avoiding the scripted pop-in would require a separate game/mod change to the spawn placement relative to the game camera, including scripts that place their own ambushers.
 

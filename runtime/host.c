@@ -182,7 +182,7 @@ static void key(SDL_Scancode s, int down, SDL_Keymod mods)
 }
 
 /* ---- mouse ---------------------------------------------------------------------- */
-int g_window_w, g_window_h, g_fullscreen, g_scale_linear;   /* display settings (dsun.ini), set by main.c */
+int g_window_w, g_window_h, g_fullscreen, g_scale_linear, g_zoom;   /* display settings (dsun.ini), set by main.c */
 static volatile int g_mx = 160, g_my = 100, g_mb;
 /* Button changes are queued with the position they happened at, one per
  * poll of the guest's mouse driver, so a press and release between two
@@ -229,6 +229,7 @@ static void parse_input(const char *s)
         else if (sscanf(what, "rdrag=%d,%d,%d,%d", &a->a, &a->b, &a->c, &a->d) == 4) strcpy(a->what, "@rdrag");
         else if (sscanf(what, "mdrag=%d,%d,%d,%d", &a->a, &a->b, &a->c, &a->d) == 4) strcpy(a->what, "@mdrag");
         else if (sscanf(what, "move=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@move");
+        else if (sscanf(what, "wheel=%d", &a->a) == 1) strcpy(a->what, "@wheel");   /* +1 zooms the wide map in, -1 out */
         g_nacts++;
         s = strchr(s, ' ');
     }
@@ -246,7 +247,11 @@ static void run_actions(double now, int realtime)
         if (!strcmp(a->what,"@wideclick") || !strcmp(a->what,"@widerclick")) {
             int x,y,button=!strcmp(a->what,"@wideclick")?1:2;
             if (!wide_enabled() || wide_shop_press(a->a,a->b,button)) continue;
-            if (wide_mouse(a->a,a->b,&x,&y)) {
+            int hit = wide_mouse(a->a,a->b,&x,&y);
+            if (getenv("DS_TRACE_MOUSE")) fprintf(stderr, "[mouse] wide %d,%d -> %d %d,%d\n", a->a, a->b, hit, x, y);
+            if (hit) wide_rim_cancel();
+            else if (button == 1) hit = wide_rim_click(a->a,a->b,&x,&y);
+            if (hit) {
                 g_mx=x;g_my=y;mouse_button(button);mouse_button(0);
             }
         } else if (!strcmp(a->what, "@widemove")) {  /* the pointer to a point of the wide picture */
@@ -266,6 +271,7 @@ static void run_actions(double now, int realtime)
             for (int k = 1; k <= 8; k++) { g_mx = a->a + (a->c - a->a) * k / 8; g_my = a->b + (a->d - a->b) * k / 8; SDL_Delay(60); }
             SDL_Delay(200); g_mb = 0;
         } else if (!strcmp(a->what, "@move")) { g_mx = a->a; g_my = a->b; }
+        else if (!strcmp(a->what, "@wheel")) wide_zoom_wheel(a->a);
         else {
             /* key=NAME[/HOLD_MS]: SDL's key names, and a few short ones */
             char nm[32]; int hold = 60;
@@ -333,6 +339,11 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     }
     g_lock = SDL_CreateMutex();
     wide_init();
+    if (g_zoom && !getenv("DS_WIDE_ZOOM")) wide_zoom_set(g_zoom);
+    int zoom_saved = wide_zoom_get(), last_wx = -1, last_wy = -1;
+    double zoom_changed = 0;
+    int pending_remap = 0;
+    double rim_release = 0;
     int measure_display = !headless && getenv("DS_RAV_DISPLAY_STATS") &&
         (!strcmp(g_game->tag, "ds2") || !strcmp(g_game->tag, "ds2o"));
     uint64_t previous_present = 0;
@@ -416,6 +427,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                  * pointer covering a third of a big window. Only the picture's height
                  * is left to apply: a 320x200 picture fills a 320x240 area. */
                 int wx = e.motion.x, wy = e.motion.y;
+                last_wx = wx; last_wy = wy;
                 int x = wx, y = wy * ph / (pw * 3 / 4);
                 if (showing_wide && !wide_mouse(wx, wy, &x, &y)) continue;
                 g_mx = x < 0 ? 0 : x >= pw ? pw - 1 : x;
@@ -430,12 +442,25 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 int x, y;
                 if (showing_wide) {
                     if (wide_shop_press(e.button.x,e.button.y,bit)) continue;
-                    if (!wide_mouse(e.button.x, e.button.y, &x, &y)) continue;
+                    if (wide_mouse(e.button.x, e.button.y, &x, &y)) wide_rim_cancel();
+                    /* (a left click on the map around the view walks the party there) */
+                    else if (bit != 1 || !wide_rim_click(e.button.x, e.button.y, &x, &y)) continue;
                     g_mx = x; g_my = y;
                 }
                 mouse_button(g_mb | bit);
             }
             if (e.type == SDL_MOUSEBUTTONUP) mouse_button(g_mb & ~bit);
+            /* The wheel zooms the wide map (2x to 5x, 3x at first): away from you
+             * in, towards you out. The game itself has no use for it. The pointer
+             * then points at another map spot, so map it again from where it is. */
+            if (e.type == SDL_MOUSEWHEEL && showing_wide) {
+                int steps = e.wheel.y > 0 ? 1 : e.wheel.y < 0 ? -1 : 0;
+                if (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) steps = -steps;
+                if (wide_zoom_wheel(steps)) {
+                    zoom_changed = now;
+                    pending_remap = 1;
+                }
+            }
         }
         if (fight_input && wide_benchmark_in_fight()) {
             /* Stop the opening dialogue script as soon as combat starts. */
@@ -443,6 +468,26 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             parse_input(fight_input);
             for (int i=0; i<g_nacts; i++) g_acts[i].t += now;
             fight_input = NULL;
+        }
+        /* After a zoom the next map flip redraws at it: then the pointer's spot. */
+        if (pending_remap && showing_wide && wide_zoom_settled() && last_wx >= 0) {
+            int x, y;
+            if (wide_mouse(last_wx, last_wy, &x, &y)) { g_mx = x; g_my = y; }
+            pending_remap = 0;
+        }
+        /* A spot clicked on the map around the view: once the camera brings it
+         * into the view, click it (a press, released a moment later). */
+        if (rim_release && now >= rim_release) { mouse_button(g_mb & ~1); rim_release = 0; }
+        if (wide_enabled() && !rim_release && !(g_mb & 1)) {
+            int x, y;
+            if (wide_rim_follow(&x, &y)) { g_mx = x; g_my = y; mouse_button(g_mb | 1); rim_release = now + 0.12; }
+        }
+        /* dsun.ini keeps the zoom once the wheel has been still a second. */
+        if (zoom_changed && now - zoom_changed > 1.0) {
+            int z = wide_zoom_get();
+            if (z != zoom_saved && !headless) host_remember_zoom(z);
+            zoom_saved = z;
+            zoom_changed = 0;
         }
         run_actions(now, measure_display && now >= 25.0);
         { extern void audio_pump(void); audio_pump(); }
