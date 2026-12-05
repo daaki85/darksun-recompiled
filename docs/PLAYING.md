@@ -280,7 +280,9 @@ and no game.gog: the CD's files are missing` when it finds neither.
   The size and full screen are remembered for the next start in `dsun.ini`
   beside the program (`window=960x720`, `fullscreen=0`, `zoom=3`); another line,
   `scale=linear`, smooths the picture instead of the sharp pixels
-  (`scale=nearest`, the default).
+  (`scale=nearest`, the default). Started from the Obsidian Edition's Loader, the size and full
+  screen are the Loader's **Game window** choice instead (16:9 sizes with the wide view), which it
+  passes as `DS_WINDOW=WxH` and `DS_FULLSCREEN=0|1`.
 - **The mouse** is the game's: the pointer is the game's own pointer, drawn
   by the game. The right button opens the games' pop-up menus (on the
   character roster, a right click on a slot gives NEW / ADD / CANCEL).
