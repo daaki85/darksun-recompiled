@@ -40,6 +40,22 @@ int main(void)
     memset(dst, 0, sizeof dst);
     wide_pointer_draw(&p, dst, 100, 80, pal, 96, 78, 4);
     CHECK(dst[78*100+99] == pal[200] && dst[79*100+96] == pal[200]);
+    /* A pointer cut by the screen's edge (a sliver at x 319) keeps the shape it had */
+    static uint8_t edge[64000];
+    edge[50*320+319] = 1;
+    wide_pointer_track(&p, live2, edge, 318, 50);
+    CHECK(p.seen && p.dx == 0 && p.dy == 0 && p.mask[2][1]);
+    /* The box way: a pointer with no mark, found against what was under it before */
+    static WidePointer q;
+    static uint8_t board[64000], marks[64000];
+    memset(board, 9, sizeof board);
+    wide_pointer_track_box(&q, board, marks, 100, 100, 24, 24, 101, 101);  /* (nothing there yet) */
+    CHECK(!q.seen);
+    board[60*320+60] = 200; board[61*320+60] = 200;                     /* the arrow, now at 60,60 */
+    wide_pointer_track_box(&q, board, marks, 59, 59, 24, 24, 60, 60);
+    CHECK(q.seen && marks[60*320+60] && marks[61*320+60] && !marks[62*320+60] && q.dx == 0 && q.dy == 0);
+    wide_pointer_hide(&q, board, marks, out, none);
+    CHECK(out[60*320+60] == 9 && out[61*320+60] == 9);
     /* A picture with no pointer keeps the shape it had */
     static uint8_t blank[64000];
     wide_pointer_track(&p, live2, blank, 0, 0);

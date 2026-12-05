@@ -19,8 +19,10 @@ void wide_pointer_track(WidePointer *p, const uint8_t *live, const uint8_t *poin
     }
     p->have_clean = 1;
     p->seen = right >= 0 && right - left < WIDE_POINTER_MAX && bottom - top < WIDE_POINTER_MAX;
-    /* No pointer in this picture (hidden, or not drawn yet): keep the last shape. */
+    /* No pointer in this picture (hidden, or not drawn yet), or one cut by the screen's edge
+     * (the mouse left over the edge: a sliver of it): keep the last shape. */
     if (!p->seen) return;
+    if (p->have_shape && (left == 0 || top == 0 || right == 319 || bottom == 199)) return;
     memset(p->mask, 0, sizeof p->mask);
     for (int y = top; y <= bottom; y++)
         for (int x = left; x <= right; x++) {
@@ -53,4 +55,26 @@ void wide_pointer_draw(const WidePointer *p, uint32_t *dst, int w, int h, const 
                     if (left + c >= 0 && left + c < w) dst[(top + r)*w + left + c] = palette[p->shape[sy][sx]];
             }
         }
+}
+
+void wide_pointer_track_box(WidePointer *p, const uint8_t *live, uint8_t *pointer,
+                            int bx, int by, int bw, int bh, int mx, int my)
+{
+    if (bw > WIDE_POINTER_MAX) bw = WIDE_POINTER_MAX;
+    if (bh > WIDE_POINTER_MAX) bh = WIDE_POINTER_MAX;
+    memset(pointer, 0, 64000);
+    int inside = 0;
+    p->frame++;
+    for (int i = 0; i < 64000; i++) {
+        int x = i % 320, y = i / 320;
+        int in = x >= bx && x < bx + bw && y >= by && y < by + bh;
+        if (!in || !p->have_clean) { p->clean[i] = live[i]; p->clean_at[i] = p->frame; continue; }
+        /* Under a pointer that has rested there a while (since the screen came up), what is
+         * under it is not known: left as it is, neither hidden nor taken for the pointer. */
+        if (p->frame - p->clean_at[i] > WIDE_POINTER_STALE) continue;
+        if (live[i] != p->clean[i]) { pointer[i] = 1; inside++; }
+    }
+    p->have_clean = 1;
+    p->seen = inside > 0;
+    if (inside) wide_pointer_track(p, live, pointer, mx, my);
 }

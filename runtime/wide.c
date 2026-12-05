@@ -856,9 +856,20 @@ int wide_present(uint32_t *rgba)
     /* Off the game's screen, its pointer is drawn by us where the mouse is (below). */
     int gx, gy, gb;
     host_mouse(&gx, &gy, &gb);
-    wide_pointer_track(&host_pointer, live, pointer, gx, gy);
+    int marked = 0;
+    for (int i = 0; i < 64000 && !marked; i++) marked = pointer[i];
+    static uint8_t boxed[64000];
+    const uint8_t *found = pointer;
+    if (marked || !ravager) wide_pointer_track(&host_pointer, live, pointer, gx, gy);
+    else {
+        /* Ravager's menus and creation copy their arrow from another page, which loses its
+         * mark: take it from where the game says it drew it (its top left) */
+        int px = (int16_t)mem_read16(g_cpu, ds, pointer_pos), py = (int16_t)mem_read16(g_cpu, ds, pointer_pos+2);
+        wide_pointer_track_box(&host_pointer, live, boxed, px-1, py-1, 24, 24, gx, gy);
+        found = boxed;
+    }
     int own_pointer = mouse_off_game && (fallback || modal) && host_pointer.seen;
-    if (own_pointer) wide_pointer_hide(&host_pointer, live, pointer, live, pointer);
+    if (own_pointer) wide_pointer_hide(&host_pointer, live, found, live, pointer);
     if (fallback) {
         /* Title, menus, creation and cut scenes: the stock picture at the
          * interface's square 5x, centred on black. */
