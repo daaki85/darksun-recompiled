@@ -1,6 +1,6 @@
 /* The window layer's mask: the map shows through a window's cut corners,
- * its drop shadow stays, the game's HUD is kept and the pointer never
- * decides anything. cc -I runtime tests/wide_windows.c runtime/wide_windows.c */
+ * its drop shadow stays, the game's HUD is kept, and where the pointer was
+ * the map's pixel from under it decides only inside a box. cc -I runtime tests/wide_windows.c runtime/wide_windows.c */
 #include "../runtime/wide_windows.h"
 #include <assert.h>
 #include <string.h>
@@ -35,6 +35,24 @@ int main(void)
     before[72*320+102] = 0xFFFF;
     window_mask(&stack, live, before, mask);
     assert(mask[71*320+101] && !mask[72*320+102]);
+
+    /* Where the pointer was with the map's pixel under it known: in the box, the window's own
+     * pixel stays (the eye's square left of the Look box once cut a bite out of its edge, the
+     * map showing through) and the map's own clears; in the shadow it always clears. */
+    before[72*320+102] = WINDOW_UNDER_POINTER | 99;         /* (the cut corner: live is still map) */
+    before[100*320+100] = WINDOW_UNDER_POINTER | live[100*320+99];
+    before[100*320+101] = WINDOW_UNDER_POINTER | live[100*320+99];
+    uint8_t was = live[100*320+96];
+    live[100*320+96] = 0;                                   /* (changed under the pointer: the looked-at's outline) */
+    before[100*320+96] = WINDOW_UNDER_POINTER | was;
+    window_mask(&stack, live, before, mask);
+    assert(mask[72*320+102] && mask[100*320+100] && mask[100*320+101] && !mask[100*320+96]);
+    before[72*320+102] = WINDOW_UNDER_POINTER | live[72*320+102];
+    window_mask(&stack, live, before, mask);
+    assert(!mask[72*320+102] && mask[100*320+100]);
+    live[100*320+96] = was;
+    before[72*320+102] = 0xFFFF;
+    for (int x = 96; x < 102; x++) before[100*320+x] = live[100*320+x];
 
     /* Without a map picture every box is drawn whole, its shadow margin with it. */
     window_mask(&stack, live, NULL, mask);

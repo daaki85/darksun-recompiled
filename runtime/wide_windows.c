@@ -15,9 +15,24 @@ void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *
         for (int y = y0; y < y1; y++) memset(mask+y*320+x0, 1, (size_t)(x1-x0 > 0 ? x1-x0 : 0));
     }
     if (!before) return;
+    /* (the boxes themselves, without their shadow: under the pointer, see SAME) */
+    static uint8_t inside[64000];
+    memset(inside, 0, sizeof inside);
+    for (unsigned i = 0; i < stack->count && i < WINDOW_STACK; i++) {
+        PanelRect b = stack->boxes[i];
+        for (int y = b.y < 0 ? 0 : b.y; y < b.y+b.h && y < 200; y++)
+            for (int x = b.x < 0 ? 0 : b.x; x < b.x+b.w && x < 320; x++) inside[y*320+x] = 1;
+    }
     static uint16_t queue[64000];
     unsigned head = 0, tail = 0;
-#define SAME(i) (before[i] == 0xFFFF || before[i] == live[i])  /* 0xFFFE: the game's own HUD, kept */
+    /* Still the map: the same as before (0xFFFE, the game's own HUD, never is: kept). Where the
+     * pointer was, in the drop shadow, always; in a box itself only if it shows the map's pixel
+     * from under the pointer (WINDOW_UNDER_POINTER): the Look box opens beside the creature the
+     * eye was on, and the eye's square, taken for map, cut a bite out of the box's edge. */
+#define SAME(i) (before[i] == 0xFFFF ? 1 : \
+                 (before[i] & WINDOW_UNDER_POINTER) && before[i] != 0xFFFE ? \
+                     !inside[i] || (before[i] & 0xFF) == live[i] : \
+                 before[i] == live[i])
     for (int y = 0; y < 200; y++) for (int x = 0; x < 320; x++) {
         int i = y*320+x;
         if (!mask[i] || !SAME(i)) continue;

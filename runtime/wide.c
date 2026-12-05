@@ -7,6 +7,7 @@
 #include "wide_zoom.h"
 #include "wide_copy.h"
 #include "wide_pointer.h"
+#include "wide_windows.h"
 #include <SDL.h>
 #include <setjmp.h>
 #include <stdlib.h>
@@ -1082,6 +1083,16 @@ static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t
     return colour;
 }
 
+/* For the windows' mask (window_mask): the map's pixel under the pointer at centre pixel I, from
+ * the outer map's copy of the centre in the hour's colours, marked WINDOW_UNDER_POINTER; 0xFFFF
+ * over the game's interface or off the map. */
+static uint16_t under_pointer(int i)
+{
+    int x = i % 320 + inset_x, y = i / 320 + inset_y;
+    if (map.ui[i] || x < 0 || y < 0 || x >= crop_w || y >= crop_h || !map.visible[y][x]) return 0xFFFF;
+    return WINDOW_UNDER_POINTER | (night ? lit[y][x] : map.world[y][x]);
+}
+
 /* Position of a native-centre coordinate on the display, before UI placement. */
 static int display_x(int x) { return zoom_to_canvas(x+inset_x, zoom); }
 static int display_y(int y) { return zoom_to_canvas(y+inset_y, zoom); }
@@ -1337,7 +1348,7 @@ int wide_present(uint32_t *rgba)
         compose(rgba,pal,live,found);
         host_map_pointer = 0;
         for (int i = 0; i < 64000; i++)
-            before_windows[i] = found[i] || map.pointer[i] ? 0xFFFF : map.ui[i] ? 0xFFFE : live[i];
+            before_windows[i] = found[i] || map.pointer[i] ? under_pointer(i) : map.ui[i] ? 0xFFFE : live[i];
         have_before = 1;
     }
     if (stats && ravager) sampled_sequence = map.sequence;

@@ -6,7 +6,7 @@
 /* Any other stack of game windows: each at the interface's 5x in its own place
  * on the 1080-line canvas, over the darkened wide map. */
 enum { WINDOW_SCALE = 5, WINDOW_LEFT = (1920-320*5)/2, WINDOW_TOP = (1080-200*5)/2,
-       WINDOW_SHADOW = 8, WINDOW_STACK = 8 };
+       WINDOW_SHADOW = 8, WINDOW_STACK = 8, WINDOW_UNDER_POINTER = 0x8000 };
 
 /* SCALE, LEFT, TOP: guest (x, y) at canvas (LEFT + SCALE x, TOP + SCALE y); SCALE 0 for the
  * interface's own (5, WINDOW_LEFT, WINDOW_TOP). */
@@ -23,9 +23,12 @@ void window_zoom(WindowStack *stack);
 /* Mark the window pixels of a 320x200 picture. Starting at the outside of each
  * box (grown by the drop shadow), pixels that still show the map as it was
  * before the windows opened are cleared, so cut corners and spikes show the
- * wide map behind them. before[] holds the last map picture's indices, 0xFFFF
- * where the pointer was (either way) and 0xFFFE on the game's HUD (kept: the
- * Ravager status box overlaps full-screen windows); NULL keeps every box whole. */
+ * wide map behind them. before[] holds the last map picture's indices;
+ * where the pointer was, WINDOW_UNDER_POINTER with the map's index under it
+ * (taken as the map in the shadow, in a box only if the picture shows that
+ * index) or 0xFFFF when that is not known (the map either way); 0xFFFE on the
+ * game's HUD (kept: the Ravager status box overlaps full-screen windows);
+ * NULL keeps every box whole. */
 void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *before, uint8_t *mask);
 /* The marked pixels and the game's pointer, at the stack's placement (NULL: 5x in place). */
 void window_paint(uint32_t *dst, const uint32_t *palette, const uint8_t *live,

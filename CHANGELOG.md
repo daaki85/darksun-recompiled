@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The Look box whole beside the creature looked at** (5 December, both games)
+- A Look box (and any other window over the wide map) that opened where the pointer had just
+  stood, as it does beside a person on the left of the view, no longer has a bite cut out of its
+  edge with the map showing through: the spot under the eye is now told apart from the window.
+
 **The wide map's start and the wheel over the combat log** (5 December, both games)
 - A new game, a load or a new area no longer shows the map large first and then jumps out to the
   wide view: while the map fades in it is already at the zoom you play at.
