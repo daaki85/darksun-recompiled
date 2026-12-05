@@ -236,6 +236,9 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
             if (!get_window(cpu,ptr,&each,&ptr)) break;
             int base=i==n-1 && each.box.w==320 && each.box.h==200;
             if (base) break;
+            /* (the Look box, 3020 in both games, has no drop shadow: in a margin round it, the
+             * creature looked at, drawn dark and back, showed as a strip beside the box) */
+            windows.bare[windows.count]=each.id==3020;
             windows.boxes[windows.count++]=each.box;
         }
         if (!windows.count) return;
