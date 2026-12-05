@@ -54,6 +54,17 @@ int main(void)
     before[72*320+102] = 0xFFFF;
     for (int x = 96; x < 102; x++) before[100*320+x] = live[100*320+x];
 
+    /* A box with no drop shadow (the Look box) has no margin: what changed beside it (the
+     * creature looked at, drawn dark) is not taken for the window. */
+    live[100*320+96] = 0;
+    window_mask(&stack, live, before, mask);
+    assert(mask[100*320+96]);
+    stack.bare[0] = 1;
+    window_mask(&stack, live, before, mask);
+    assert(!mask[100*320+96] && !mask[132*320+150] && mask[80*320+150] && mask[71*320+101]);   /* (the HUD still kept) */
+    stack.bare[0] = 0;
+    live[100*320+96] = before[100*320+96];
+
     /* Without a map picture every box is drawn whole, its shadow margin with it. */
     window_mask(&stack, live, NULL, mask);
     assert(mask[71*320+101] && mask[62*320+92] && !mask[61*320+92]);

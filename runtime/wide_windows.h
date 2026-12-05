@@ -12,6 +12,7 @@ enum { WINDOW_SCALE = 5, WINDOW_LEFT = (1920-320*5)/2, WINDOW_TOP = (1080-200*5)
  * interface's own (5, WINDOW_LEFT, WINDOW_TOP). */
 typedef struct {
     PanelRect boxes[WINDOW_STACK];
+    uint8_t bare[WINDOW_STACK];     /* a box with no drop shadow: no margin round it */
     unsigned count;
     int scale, left, top;
 } WindowStack;

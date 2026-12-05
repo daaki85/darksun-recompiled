@@ -6,8 +6,9 @@ void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *
     memset(mask, 0, 64000);
     for (unsigned i = 0; i < stack->count && i < WINDOW_STACK; i++) {
         PanelRect b = stack->boxes[i];
-        int x0 = b.x-WINDOW_SHADOW, y0 = b.y-WINDOW_SHADOW;
-        int x1 = b.x+b.w+WINDOW_SHADOW, y1 = b.y+b.h+WINDOW_SHADOW;
+        int shadow = stack->bare[i] ? 0 : WINDOW_SHADOW;
+        int x0 = b.x-shadow, y0 = b.y-shadow;
+        int x1 = b.x+b.w+shadow, y1 = b.y+b.h+shadow;
         if (x0 < 0) x0 = 0;
         if (y0 < 0) y0 = 0;
         if (x1 > 320) x1 = 320;
