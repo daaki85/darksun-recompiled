@@ -52,6 +52,11 @@ def walk(player, game):
                             "1080p CPU composition": r"\[wide-present\] us=(\d+)"})
         for name, pattern in metrics.items():
             samples = sorted(int(v) / 1000 for v in re.findall(pattern, trace))
+            if not samples and name == "one-page refresh":
+                # Pages with figures in them are redrawn with them, and the
+                # opening walk always has figures in the outer map.
+                print(f"SL walk DS_WIDE={enabled}, {name}: none (figures redraw their pages)")
+                continue
             if not samples:
                 raise SystemExit(f"No samples for {name}")
             line = (f"SL walk DS_WIDE={enabled}, {name}, {len(samples)} samples. "
