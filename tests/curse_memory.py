@@ -89,11 +89,19 @@ def cast(kit, process):
         raise RuntimeError(f'the fountain ambush did not start (region {gd.region():#x})')
     if len(list(foes(kit))) < 10:
         raise RuntimeError('the fountain ambush has too few live opponents')
-    # Hold the visible opponents before the map check so their turn cannot
-    # interrupt Ester's spell while the replay is waiting for input.
-    for slot, _, x, y in foes(kit):
-        if 0 <= x < 320 and 0 <= y < 200:
-            playtest(kit, 'foeset.py', slot, 'eff=34')
+    # Hold every opponent (Paralyzed) before the map check, on the map or not: the archers just
+    # off the screen's right edge, left free, sometimes hit Ester before her turn, and a caster hit
+    # before its turn has every spell crossed out on the USE screen for that round (PLAYTESTING.md,
+    # "The ambush defeats the party when turns are only passed"). CI saw that run after run.
+    held = set()
+
+    def hold_all():
+        for slot, _, _, _ in foes(kit):
+            if slot not in held:
+                playtest(kit, 'foeset.py', slot, 'eff=34')
+                held.add(slot)
+
+    hold_all()
 
     def overhead_open():
         return struct.unpack('<H', mem.read(gd.ds * 16 + heapcheck.MAP_OPEN, 2))[0] == 0
@@ -111,10 +119,11 @@ def cast(kit, process):
                 if overhead_open() == opening:
                     break
 
-    # The turn can still be passing as U is pressed: the USE screen then opens with every
-    # spell crossed out and the press does nothing. Close it and try again (three times).
+    # The turn can still be passing as U is pressed, or Ester was hit before it: the USE screen
+    # then opens with every spell crossed out and the press does nothing. Close it, pass her turn
+    # and try again in her next one (three times).
     for attempt in range(3):
-        for _ in range(20):
+        for _ in range(40):   # (24 s: the other members' turns passed)
             turn = gd.whose_turn()
             if turn == 2:
                 creature = gd.combatant_creature(turn)
@@ -170,6 +179,16 @@ def cast(kit, process):
               flush=True)
         xdotool('key', 'Escape')   # (the USE screen, or the spell's pointer, still up)
         time.sleep(1)
+        # A fresh round: her icons come back plain once she has not been hit before her turn.
+        for _ in range(10):
+            if gd.whose_turn() != 2:
+                break
+            x, y = map(int, playtest(kit, 'memberpos.py', 2)[-1].split())
+            if 0 <= x < 320 and 0 <= y < 200:
+                click(window, x, y)
+            xdotool('key', 'e')
+            time.sleep(1)
+        hold_all()   # (guards sent in since the last hold)
     raise RuntimeError('the Curse animation was never seen')
 
 
