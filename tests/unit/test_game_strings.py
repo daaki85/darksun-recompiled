@@ -78,11 +78,12 @@ class LongerStringMoved(unittest.TestCase):
             with open(path, 'wb') as f:
                 f.write(key + b'\t' + text + b'\n')
             game_strings.apply(tmp, path)
-            new = game_strings.Game(tmp)
+            with open(os.path.join(tmp, 'image.bin'), 'rb') as f:   # (Game() reads only an image not yet translated)
+                mem = f.read()
             at = old.end
-            self.assertEqual(bytes(new.mem[new.dg + at:new.dg + at + len(text) + 1]), text + b'\0')
+            self.assertEqual(mem[old.dg + at:old.dg + at + len(text) + 1], text + b'\0')
             for _, lin in found:
-                self.assertEqual(game_strings.u16(new.mem, lin), at)
+                self.assertEqual(game_strings.u16(mem, lin), at)
             self.assertFalse(os.path.exists(os.path.join(tmp, 'image.bin.new')))
             with self.assertRaises(game_strings.StringsError):     # (a second run is refused, not moved again)
                 game_strings.apply(tmp, path)
