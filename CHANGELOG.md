@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The bottom icons light with an item open** (6 December, both games)
+- With the item parchment up, the icons under the pointer (VIEW CHARACTER, the bag, USE, the
+  memorize slab and the rest) stayed dark: the wide view showed a kept picture of the whole
+  inventory. Now only the spot under the game's small box comes from that picture; the rest is
+  live, so the icons light as they do without an item open and as the original game does.
+
 **The wide inventory's loose ends from Daaki's play** (6 December, both games)
 - Opening a second item while one was open left a strip of the old small box between the
   equipment and the pack, and after the parchment closed that strip stayed over the ATTRIBUTES
