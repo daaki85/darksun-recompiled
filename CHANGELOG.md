@@ -19,7 +19,11 @@ What changed, newest first. The dates are the commits'.
   one a few bytes behind (hit points between two passes), so claws and bite keep their THAC0.
 - The shop's face, SELL and MORE are read again from the mod's art if the first look came before
   the Loader's helper was in: the sequel's merchant then showed its stock 73-texel face box with
-  SELL inside it and a cut MORE under it. dsun.log names the file read ("interface art from").
+  SELL inside it and a cut MORE under it. And if the shop's layout read is still the stock one
+  with the Loader there (the Loader's RESOURC2.GFF not read, or not yet made), the program reads
+  RESOURC2.GFF again every two seconds for a minute; replayed by reading the stock file first,
+  Daaki's picture came back without this and went away with it. dsun.log names the file read
+  ("interface art from", "the shop's layout read again").
 
 **The wide view can no longer freeze the window** (6 December, both games)
 - The map around the view is drawn by running the game's own drawing code on a copy of its

@@ -325,7 +325,28 @@ int conversation_art_load(int sequel,int mod)
      * SELL and MORE side by side under a 73-texel face, for the whole run) */
     static int ready_key=-1;
     int key=(sequel?2:0)|(mod?1:0);
-    if(ready && key==ready_key) return ready>0;
+    if(ready && key==ready_key){
+        /* (the sequel's shop as the mod moves it, SELL under the face at (255, 59): if the
+         * window read still has the stock layout, SELL and MORE side by side at the foot,
+         * RESOURC2.GFF wasn't read or was the Loader's copy still being made, so it is read
+         * again every two seconds, a minute at most; Daaki's merchant, 6 December, showed the
+         * stock 73-texel face box with SELL inside it and a cut MORE under it) */
+        static int retries;
+        static uint64_t next_retry;
+        uint64_t now=SDL_GetTicks64();
+        if(ready>0 && sequel && mod && shop_sell.w && shop_sell.y!=59 && retries<30 && now>=next_retry){
+            next_retry=now+2000; retries++;
+            char path[1200];size_t length;
+            uint8_t *p=dos_host_path("D:RESOURC2.GFF",path,sizeof path,1)?SDL_LoadFile(path,&length):NULL;
+            if(p){
+                Bytes file={p,length};
+                load_shop_rects(file,sequel);
+                SDL_free(p);
+                if(shop_sell.y==59) fprintf(stderr,"[wide] the shop's layout read again from D:RESOURC2.GFF\n");
+            }
+        }
+        return ready>0;
+    }
     ready_key=key;
     shop_face=shop_sell=shop_more=(PanelRect){0};
     ready=-1;
@@ -335,7 +356,7 @@ int conversation_art_load(int sequel,int mod)
         char path[1200];size_t length;
         if(!dos_host_path(names[i],path,sizeof path,1)) continue;
         uint8_t *p=SDL_LoadFile(path,&length);
-        if(!p) continue;
+        if(!p){ fprintf(stderr,"[wide] could not read %s (%s)\n",names[i],SDL_GetError()); continue; }
         Bytes file={p,length},face=entry(file,"FONT",100,1);
         int ok=face.n>=776 && face.n<=sizeof font && face.data[2]==9;
         if(ok){
