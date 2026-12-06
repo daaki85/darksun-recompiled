@@ -43,6 +43,8 @@ the check, and its self-test, before the zip is uploaded).
    games with the mod); the window and the pointer still want a person.
 4. docs/STATUS.md says what was played through on this build, and what was not.
 5. CHANGELOG.md has the release's section.
+6. README.md's "Status: alpha" section names this release, and no longer lists what it ships as
+   coming with the next one.
 
 ## Tagging
 
