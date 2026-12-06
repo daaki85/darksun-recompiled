@@ -38,6 +38,12 @@ What changed, newest first. The dates are the commits'.
   and the wide talk box read the line just before that. It now reads it after the helper (the mod's
   build only; Wake of the Ravager's helper swaps no lines). The 4:3 view always showed it.
 
+**Shattered Lands replies light under the pointer in every talk, and MORE whole** (6 December, both games)
+- In Shattered Lands the reply under the pointer lit only in some talks: where a letter hangs
+  below its line (the y of "you"), two replies ran together, so the one above lit, and a click
+  chose it, or nothing lit. Its replies are now found at the places the game prints them.
+- MORE's down arrow in a talk box is whole: the box's border no longer covers its right side.
+
 **Replies light under the pointer in Shattered Lands too** (6 December, both games)
 - In a talk, the reply under the pointer now lights up in Shattered Lands as it did in Wake of
   the Ravager, and a click chooses the reply the pointer is on. Shattered Lands lists its replies
