@@ -1184,6 +1184,15 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
                     (i==layout.count || (i==1 && replies(top_id))) &&
                     !conversation_stone_pixel(r.display,col,row)) continue;
                 unsigned offset=gy*320+guest_column(i-1,r,col);
+                /* (an item open: the board as it was only under its box and shadow; the
+                 * rest live, so the icons light and name themselves under the pointer
+                 * and the bar keeps the game's words, Daaki's ask, 6 December) */
+                const uint8_t *from=src;
+                if (item && clean && src==board && board!=live) {
+                    int gx=(int)(offset%320);
+                    if (gx<item_box.x-8 || gx>=item_box.x+item_box.w+8 ||
+                        gy<item_box.y-8 || gy>=item_box.y+item_box.h+8) from=live;
+                }
                 /* Shorten the message bar by eight guest pixels, preserving its cap. */
                 if (sheet_ink>=0 && r.guest.x==48 && gy>=161) {
                     if (col>=r.display.w-32) continue;
@@ -1193,8 +1202,8 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
                  * Transfer its lettering and shadow without bringing the
                  * original screen's bottom border into the extended frame. */
                 if (inventory && r.guest.x==0 && r.guest.y==184 &&
-                    inventory_background_pixel(offset,src[offset])) continue;
-                out[col]=palette[src[offset]];
+                    inventory_background_pixel(offset,from[offset])) continue;
+                out[col]=palette[from[offset]];
             }
         }
     }
