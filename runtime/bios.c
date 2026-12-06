@@ -375,6 +375,51 @@ void port_out16(CPU *cpu, uint16_t port, uint16_t val)
     if (port == 0x3D4 && (uint8_t)val == 0x0C) wide_flip(cpu);
 }
 
+/* ---- the status record ------------------------------------------------------
+ * What the mod's Loader reads for its freeze report (dsloader/freeze.py), at
+ * F000:FF40, the 128 bytes below our name: written by the window's thread
+ * after every frame, so its clock stops when the window does, and the game's
+ * counters stop when the game's thread does. On DOSBox the report goes by the
+ * helper's notes of where the timer struck; here those carry the last call's
+ * place, not the code running, so the functions entered stand in for them.
+ *   +0  "DSRSTAT1"            +8  u32 the window's clock (ms, after a frame)
+ *   +12 u32 functions entered  +16 u32 timer ticks delivered
+ *   +20 u32 map passes run     +24 u32 passes run away
+ *   +28 u32 ms the pass now running has taken (0: none)
+ *   +32 u32 ms the window has gone without the map (0: it has it)
+ *   +36 u8 in a pass, u8 in an interrupt (hardware), u8 INT depth, u8 0
+ *   +40 char[24] who held the map while the window waited (NUL-padded)
+ *   +64 u32[16] the last functions entered (their addresses), oldest first */
+enum { STATUS_AT = 0xFFF40, STATUS_SIZE = 0x80, STATUS_LAST = 16 };
+static uint8_t *g_status_mem;   /* the game's memory (a map pass runs on a copy) */
+
+static void put32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24); }
+
+void bios_status(void)
+{
+    if (!g_status_mem) return;
+    extern unsigned long recomp_entered(void);
+    extern void recomp_last_entered(uint32_t *out, int n);
+    uint8_t rec[STATUS_SIZE] = "DSRSTAT1";
+    WideStatus w;
+    wide_status(&w);
+    put32(rec + 8, (uint32_t)(host_us() / 1000));
+    put32(rec + 12, (uint32_t)recomp_entered());
+    put32(rec + 16, (uint32_t)g_ticks_delivered);
+    put32(rec + 20, w.passes);
+    put32(rec + 24, w.runaways);
+    put32(rec + 28, w.pass_ms);
+    put32(rec + 32, w.window_waited_ms);
+    rec[36] = (uint8_t)(w.drawing != 0);
+    rec[37] = (uint8_t)(g_in_irq != 0);
+    rec[38] = (uint8_t)(g_in_int > 255 ? 255 : g_in_int);
+    if (w.holder) strncpy((char *)rec + 40, w.holder, 23);
+    uint32_t last[STATUS_LAST];
+    recomp_last_entered(last, STATUS_LAST);
+    for (int k = 0; k < STATUS_LAST; k++) put32(rec + 64 + 4 * k, last[k]);
+    memcpy(g_status_mem + STATUS_AT, rec, STATUS_SIZE);
+}
+
 /* ---- BIOS data area --------------------------------------------------------------- */
 #define BDA(o) (0x400 + (o))
 
@@ -390,6 +435,7 @@ void bios_init(CPU *cpu)
      * name at F000:FFC0, which stays. */
     memcpy(cpu->mem + 0xFFFF5, "01/01/92", 8);
     memcpy(cpu->mem + 0xFFFC0, "DARKSUN-RECOMPILED", 19);
+    g_status_mem = cpu->mem;                            /* (bios_status: the record below the name) */
     cpu->mem[BIOS_LIN(XMS_ENTRY_OFF)] = 0xCB;            /* retf */
     uint8_t *m = cpu->mem;
     m[BDA(0x10)] = 0x26; m[BDA(0x11)] = 0x00;            /* equipment: VGA, mouse port */
