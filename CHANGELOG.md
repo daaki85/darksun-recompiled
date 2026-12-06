@@ -4,6 +4,15 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The mod's S sell box, both games** (6 December; mod #618)
+- Entry lists for the mod's new helpers (DSCLOG f07ab104, DSCLOG2 0ca6a409; with the save-name L key of mod #621): S in a shop shows the game's sell
+  box with the total for the plain gear and keeps the shop open. Both converged clean in round one; played in
+  Kalzith's shop on the classic and the wide view.
+- Shattered Lands' upper memory for DSCLOG (`UMB_WANT_SL`) is 66Ch paragraphs, from 680h: what DSCLOG asks there
+  (its music pool and see-through tables, 664h, with no block headers here) and 8 spare. The 14h paragraphs given
+  back pay for the bigger helper, so the game keeps its conventional memory: the Curse check has 2,112 B after the
+  reserve (2,064 before).
+
 **A status record for the Loader's freeze report** (6 December, both games, Daaki's ask)
 - After every frame the window's thread writes 128 bytes at F000:FF40, below the program's name
   (`bios_status`): its clock, the functions the game has entered, the timer strikes, the wide
