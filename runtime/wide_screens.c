@@ -10,6 +10,8 @@
 #include <stdio.h>
 #include <SDL.h>
 static char speech_text[2048], choices[5][52], reply_title[52];
+/* (the middle row of each of the game's own reply lines, in its picture, at the last drawing) */
+static int reply_rows[6], reply_row_count;
 static unsigned nchoices;
 static int fresh_speech=1;
 typedef struct { unsigned id; PanelRect box; } Window;
@@ -447,6 +449,14 @@ int wide_screen_hit(int x,int y,int *gx,int *gy)
         if (!panel_contains(r.display,x,y)) continue;
         *gx=guest_column(i,r,x-r.display.x);
         *gy=r.guest.y+(y-r.display.y)*r.guest.h/r.display.h;
+        /* On a redrawn reply, the game is shown its own line of that reply: its lines sit
+         * elsewhere than the redrawn ones (Shattered Lands' higher), and a point by height
+         * lit, and chose, the reply below. */
+        int row=(y-r.display.y-65)/40;
+        if (i==0 && replies(top_id) && x-r.display.x<r.display.w-CONVERSATION_CONTROLS_WIDTH &&
+            y-r.display.y>=65 && row<(int)nchoices && reply_row_count>=(int)nchoices &&
+            reply_row_count-(int)nchoices<=1)
+            *gy=reply_rows[row+reply_row_count-(int)nchoices];
         return 1;
     }
     /* A speaker's words with no replies yet: the game takes a click anywhere to go on, as
@@ -1243,32 +1253,68 @@ void wide_screen_text(CPU *c,int kind)
     fresh_speech=0;
 }
 
-/* The reply the game lights under its pointer: in the game's own reply box, a second ink
- * besides the replies' own (both warm: red well above blue), its middle row. Returns the
- * display row of region R it falls on, or -1, and the lit ink. */
+/* The reply the game lights under its pointer, by its place among the replies (-1 for none),
+ * and the lit ink. The game's own reply lines are bands of warm ink (red well above blue) in
+ * its reply box, each in one ink; the lit one is in an ink of its own (Shattered Lands lights
+ * its orange in red). Its place among the bands is the reply's: the game's rows are not where
+ * the redrawn ones are (Shattered Lands' sit higher), so a place by height lit the wrong one,
+ * and an ink told apart by colour alone took Shattered Lands' orange for lit. */
 static int lit_reply(const uint32_t *palette,const uint8_t *live,const uint8_t *pointer,PanelRegion r,uint32_t *ink)
 {
-    unsigned count[256]={0};
-    long rows[256]={0};
-    /* (the controls column, MORE and the arrows, lights on its own) */
-    int right=r.guest.x+r.guest.w-CONVERSATION_CONTROLS_WIDTH/5;
-    for (int y=r.guest.y;y<r.guest.y+r.guest.h && y<200;y++)
-        for (int x=r.guest.x;x<right && x<320;x++) {
-            unsigned i=y*320+x, c=palette[live[i]];
-            int red=(c>>16)&255, blue=c&255;
-            if (pointer[i] || red<150 || blue>100 || red-blue<100) continue;
-            count[live[i]]++;
-            rows[live[i]]+=y;
+    static unsigned plain_ink;          /* (the replies' ink when none was lit, last seen) */
+    int right=r.guest.x+r.guest.w-CONVERSATION_CONTROLS_WIDTH/5;   /* (MORE and the arrows light on their own) */
+    int band=-1,in_band=0,band_top=0;
+    static unsigned count[6][256];
+    memset(count,0,sizeof count);
+    for (int y=r.guest.y;y<=r.guest.y+r.guest.h && y<=200;y++) {
+        int warm=0;
+        if (y<r.guest.y+r.guest.h && y<200)
+            for (int x=r.guest.x;x<right && x<320;x++) {
+                unsigned i=y*320+x, c=palette[live[i]];
+                int red=(c>>16)&255, blue=c&255;
+                if (pointer[i] || red<150 || blue>100 || red-blue<100) continue;
+                warm++;
+                if (band>=0 && band<6 && in_band) count[band][live[i]]++;
+                else if (!in_band && band+1<6) count[band+1][live[i]]++;
+            }
+        if (warm && !in_band) { band++; in_band=1; band_top=y; }
+        if (!warm && in_band) {
+            in_band=0;
+            if (band<6) reply_rows[band]=(band_top+y-1)/2;
         }
-    unsigned first=0,second=0;
-    for (unsigned c=1;c<256;c++) {
-        if (count[c]>count[first]) { second=first; first=c; }
-        else if (count[c]>count[second]) second=c;
     }
-    if (count[second]<12) return -1;
-    *ink=palette[second];
-    int gy=(int)(rows[second]/count[second]);
-    return (gy-r.guest.y)*r.display.h/r.guest.h;
+    reply_row_count=band+1<6?band+1:6;
+    /* (a heading in the game's ink is a line before the replies) */
+    int skip=reply_row_count>(int)nchoices?reply_row_count-(int)nchoices:0;
+    unsigned ink_of[6]; int n=0;
+    for (int b=skip;b<reply_row_count;b++) {
+        unsigned most=0;
+        for (unsigned c=1;c<256;c++) if (count[b][c]>count[b][most]) most=c;
+        if (count[b][most]<6) return -1;
+        ink_of[n++]=most;
+    }
+    if (n<1) return -1;
+    /* The plain ink is the one most replies share; with two replies in two inks, the one
+     * seen when nothing was lit, else the yellower (lit inks are redder in both games). */
+    unsigned plain=ink_of[0]; int plain_n=0;
+    for (int a=0;a<n;a++) {
+        int k=0;
+        for (int b=0;b<n;b++) k+=ink_of[b]==ink_of[a];
+        if (k>plain_n || (k==plain_n && ink_of[a]==plain_ink)) { plain=ink_of[a]; plain_n=k; }
+    }
+    if (plain_n==n) { if (n>1) plain_ink=plain; return -1; }
+    if (n-plain_n!=1) return -1;    /* (more than one ink out: not a lit reply) */
+    if (n==2 && plain!=plain_ink) {
+        unsigned other=ink_of[0]==plain?ink_of[1]:ink_of[0];
+        if (other==plain_ink) plain=other;
+        else {
+            unsigned c0=palette[plain], c1=palette[other];
+            /* (green against red: lower is redder) */
+            if (((c1>>8)&255)*((c0>>16)&255) > ((c0>>8)&255)*((c1>>16)&255)) plain=other;
+        }
+    }
+    for (int a=0;a<n;a++) if (ink_of[a]!=plain) { *ink=palette[ink_of[a]]; return a; }
+    return -1;
 }
 
 static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *live,const uint8_t *pointer)
@@ -1302,8 +1348,8 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *
         snprintf(number,sizeof number,"%u.",i+1);
         int y=box.y+65+(int)i*40;
         conversation_text(dst,(PanelRect){box.x+28,y,50,40},number,white);
-        /* (lit as the game lights it: the row nearest the game's lit reply) */
-        int here=lit>=0 && abs(lit-(85+(int)i*40))<=20;
+        /* (lit as the game lights it, in its ink) */
+        int here=lit==(int)i;
         conversation_text(dst,(PanelRect){box.x+80,y,box.w-CONVERSATION_CONTROLS_WIDTH-110,40},choices[i],here?lit_ink:yellow);
     }
 }
