@@ -335,11 +335,16 @@ def apply(build, path, log=None):
             struct.pack_into('<H', mem, dg + o, new_end)
         report.append(f'DGROUP grown by {need} bytes (BSS end {g.end:04X}h -> {new_end:04X}h; the far heap is that much smaller)')
     report.append(f'{kept} in place, {len(moves)} moved')
-    with open(os.path.join(build, 'image.bin'), 'wb') as f:
-        f.write(mem)
+    # Both files whole or not at all: the layout's "strings" is what stops a second run moving the
+    # strings again, so it goes in the moment after the image does.
     lay = dict(g.img.layout, strings=dict(file=os.path.basename(path), in_place=kept, moved=len(moves), grown=need))
-    with open(os.path.join(build, 'layout.json'), 'w') as f:
+    image, layout = os.path.join(build, 'image.bin'), os.path.join(build, 'layout.json')
+    with open(image + '.new', 'wb') as f:
+        f.write(mem)
+    with open(layout + '.new', 'w') as f:
         json.dump(lay, f, indent=1)
+    os.replace(image + '.new', image)
+    os.replace(layout + '.new', layout)
     with open(os.path.join(build, 'strings.log'), 'w', encoding='utf-8') as f:
         f.write('\n'.join(report) + '\n')
     return report

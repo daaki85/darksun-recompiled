@@ -1,9 +1,7 @@
 # A test session on Windows
 
 What to try, in an order that finds the most with the least time, and what
-to send back when something is off. Everything here was run on Linux and
-under Wine before this build was packed; the mouse and the window have not
-been tried on Windows itself since the last fix.
+to send back when something is off.
 
 ## Setting up
 
@@ -24,8 +22,6 @@ been tried on Windows itself since the last fix.
 
 ## The mouse, first
 
-This is the one thing never confirmed on Windows.
-
 - Move the pointer to each corner of the game window. The game's own
   pointer should reach each corner, and sit under the Windows pointer.
 - Resize the window (drag a corner), then try the corners again. Press F11
@@ -42,12 +38,11 @@ mouse event in `dsun.log` (beside `dsun.exe`); that log settles it.
 
 1. **Intro and menu.** Escape through the intro. The menu's music plays.
 2. **Create a character.** The roster's NEW opens the mod's screen with
-   SUM. Roll the die a few times; STORE, roll again, RECALL (this crashed
-   until this build). Click the class off and another on; KITS; DONE and
+   SUM. Roll the die a few times; STORE, roll again, RECALL. Click the class off and another on; KITS; DONE and
    pick weapon specialties. The dice log shows each roll.
 3. **Start the game.** After the announcer's box (click it away) the
    scripted bout plays, then the party stands at the gate, all four,
-   dressed, with shadows (this was one figure until this build).
+   dressed, with shadows.
 4. **Walk south** into the arena. The first real fight starts after the
    Monster Trainer's lines. In the fight: Tab chooses an enemy (red ring),
    Enter attacks it; right-click a monster for the Look box; L opens the
@@ -59,6 +54,9 @@ mouse event in `dsun.log` (beside `dsun.exe`); that log settles it.
    PgDn and PgUp between the pages, load the save.
 7. **After the fight**, into the pens: talk to people (Kalzith is in a pen
    of his own in the middle column), the Trustee, a shop.
+8. **The wide view.** The mouse wheel zooms the map in and out; a left click on the map outside
+   the original view walks the party there; a talk's replies light under the pointer; an item
+   opened in the inventory shows on its parchment.
 
 ## When something goes wrong
 
@@ -67,9 +65,11 @@ mouse event in `dsun.log` (beside `dsun.exe`); that log settles it.
   game, the newest zip in the mod's `crash-logs` folder. Say what you
   clicked last.
 - **A freeze**: wait ten seconds (a slow scene is not a freeze), then
-  send the log and a screenshot.
+  send the log and a screenshot, and the newest `freeze-...zip` in the mod's `crash-logs` folder
+  when the Loader wrote one.
 - **Wrong picture or sound**: a screenshot and the log.
 - **The game says a file is missing**: the log's first lines name the
   folders it used.
 
-The log is overwritten on every start, so copy it before starting again.
+The log is overwritten on every start (the one before is kept as `dsun-previous.log`), so copy
+it before starting twice.

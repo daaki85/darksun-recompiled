@@ -141,7 +141,7 @@ For *Wake of the Ravager* the program unpacks the CD's files from GOG's
 
 ## Installing on Linux
 
-Download `darksun-recompiled-linux-x64.tar.gz` on an x86-64 desktop. The launcher uses SDL2.
+Download `darksun-recompiled-linux-x64.tar.gz` on an x86-64 desktop (published from the release after 0.1.3; until then, build it from source: [BUILDING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/BUILDING.md)). The launcher uses SDL2.
 The builder uses Python 3 and GCC with the C development headers. The Obsidian Edition also
 uses NASM and its Python Loader uses Tkinter. TinyCC is an optional fallback and runs the
 game at about a third of GCC's speed.
@@ -272,14 +272,16 @@ and no game.gog: the CD's files are missing` when it finds neither.
   (`zoom=3`).
   A left click on the extra map outside the original view walks the party there: it sets off
   towards that edge of the view and, once the view has followed far enough, walks on to the
-  spot (a wall or a closed area stops it as in the game). Inventory, shops and
+  spot (a wall or a closed area stops it as in the game). If the party stops short, the click is
+  repeated after a second, five times at most. A right click there changes the pointer's mode, as
+  on the original view. Inventory, shops and
   conversations have wide layouts of their own; every other window (menus, save and load, USE,
   the overhead map, rest, level-up) shows at the interface's size over the darkened map, and the
   title, main menu, character creation and cut scenes at the same size on their own background.
   Set `DS_WIDE=0` to use the original 4:3 display throughout. **F11** or **Alt+Enter** switches to full
   screen and back. Closing the window ends the game at once, without saving.
   The size and full screen are remembered for the next start in `dsun.ini`
-  beside the program (`window=960x720`, `fullscreen=0`, `zoom=3`); another line,
+  beside the program (`window=960x540`, `fullscreen=0`, `zoom=3`); another line,
   `scale=linear`, smooths the picture instead of the sharp pixels
   (`scale=nearest`, the default). Started from the Obsidian Edition's Loader, the size and full
   screen are the Loader's **Game window** choice instead (16:9 sizes with the wide view), which it
@@ -501,8 +503,13 @@ sequel needs its CD image as the plain sequel does (drive F:, from GOG's
   reached code that has not been translated yet; the addresses are also
   written to `misses.txt` in the game's build folder, and the next start
   offers to build the game again with them (`dsun.exe --rebuild` does it
-  at once). Report the log, what you were doing, and which
+  at once; **Not now** plays the build you have, and asks again next time). Report the log, what you were doing, and which
   game, in the project's issue tracker.
+- **The game freezes** (the window stops answering, or the picture stands still): wait ten
+  seconds, as a slow scene is not a freeze, then keep `dsun.log`. A line `a map pass ran away`
+  names the place in the game's code where the wide map's drawing gave up. Started from the
+  Obsidian Edition's Loader, the Loader writes a freeze report of its own from the program's
+  status record.
 - **No sound**: the program uses the system's default sound device through
   SDL. On Linux, `SDL_AUDIODRIVER=pulseaudio` (or `alsa`) can pick a driver
   when the default fails.
@@ -521,6 +528,8 @@ sequel needs its CD image as the plain sequel does (drive F:, from GOG's
 
 - Play past the opening areas of either game: untested. Expect errors and
   report them.
+- Wake of the Ravager zoomed out to 2.5x or 2x: a still figure's idle movement in the outer map
+  can lag a fraction of a second behind the game.
 - A CRT look: none. The display settings are four lines in `dsun.ini`
   (see [While you play](#while-you-play)); the window's size and full screen
   are remembered from the last run.
@@ -530,22 +539,3 @@ sequel needs its CD image as the plain sequel does (drive F:, from GOG's
   own items, kits and weapon specs): the utility is SSI's, and knows the
   original game's items. For a mod party, use the mod Loader's **Take the
   party to Wake of the Ravager...** instead.
-
-### Walking in the wide view
-
-In either game, click anywhere on the map to move the party. A click in the
-central 320×200 area goes to the game as before. A left click on the extra
-map around it sends the party to the edge of that area on the way to the
-spot; when the camera has followed far enough to bring the spot into the
-original view, the program clicks it there. If the party stops short, the
-edge click is repeated after a second, five times at most. Right clicks
-there (the look pointer) are still ignored.
-
-Wake of the Ravager redraws the entire map on each game flip from 3x zoom
-in (option A, four 320×200 pages). Zoomed out to 2.5x or 2x the map takes
-nine pages, so there it redraws as Shattered Lands does: the strip a move
-uncovers, the pages of figures that moved, and one more page in turn. A
-still figure's idle movement in the outer map can then lag by a fraction of
-a second. To try a slower rim refresh, set `DS_RAV_RIM_HZ=20` or `15`.
-This can leave figures behind for a few flips. Unset the variable to use
-full-rate drawing again. The centre always follows the game.

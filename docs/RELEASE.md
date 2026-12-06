@@ -1,12 +1,13 @@
 # Making a release
 
 What a release of Dark Sun Recompiled is, and the steps, so that a build becomes something
-others can run and report on. Nothing here is automatic yet; the checklist is the release.
+others can run and report on. The workflow builds, checks and publishes a release once it is
+tagged (Tagging, below); the checklist is what comes before.
 
 ## What is shipped
 
 - `darksun-recompiled-windows-x64.zip` (`tools/package_release.sh`; the GitHub workflow builds it
-  on every push): `dsun.exe` with no game linked in, `SDL2.dll`, `builder/` (the player-side
+  on each pull request and each push to `main`): `dsun.exe` with no game linked in, `SDL2.dll`, `builder/` (the player-side
   builder, `tools/build_game.py` and the tools it runs, the entry-point lists in `entries/`, and
   GCC (the workflow's gcc-pack job, `tools/pack_gcc.sh`), TinyCC, NASM and an embeddable Python,
   with their licences and where their source is), the licences of what is linked in
@@ -69,14 +70,19 @@ mod release it was made for and states its known issues plainly.
 
 The `build` workflow (`.github/workflows/build.yml`) runs two sizes of checks:
 
-- **The smaller set**, on each pull request and each push to `main`: the Linux build and the whole
-  regression suite, the program with no game built in building Shattered Lands' module, the Linux
+- **The smaller set**, on each pull request and each push to `main`: the Linux build, the unit
+  tests (`tests/unit`, `tests/wide_units.sh`, `tests/ravager_wide.sh`), the whole regression suite,
+  the fountain ambush replayed to check the free memory at Ester's Curse (`tests/curse_memory.py`), the timed Shattered Lands walk
+  (`tools/bench_wide.py`), the program with no game built in building Shattered Lands' module, the Linux
   release's starts (Ubuntu and Fedora), the Windows zip with its Defender scan, and on Windows the
   first starts of Shattered Lands (GCC) and of both games with the Obsidian Edition.
 - **The full set**, every night (03:23 UTC), on a release, on a run started by hand, and on a pull
   request labelled `full checks`: the smaller set, and the Linux and Windows speed measurements,
   Shattered Lands built with TinyCC on Windows, and Wake of the Ravager's and the transfer utility's
   Windows first starts.
+- **Wake of the Ravager's wide map measured on Windows** (`tools/bench_ravager_wide.py`, in town
+  and in a fight, stock and wide, a lower rim rate with `DS_RAV_RIM_HZ=20`, zoom 2 and 5): only on a
+  pull request labelled `ravager wide bench`, or a run started by hand with no release tag.
 
 A change to Markdown files or `docs/` alone starts no run. A new push to a pull request, or to
 `main`, cancels the run it replaces. A release run (`release_tag`, or a pushed tag) first cancels
