@@ -78,9 +78,11 @@ static void note_miss(unsigned lin)
         for (unsigned i = 0; i < n && at + i < MEM_SIZE; i++) fprintf(stderr, "%s%02X", (i % 2) ? "" : " ", g_cpu->mem[at + i]);
         fprintf(stderr, "\n");
     }
+    /* (only the bytes in memory: a miss at 00003, the game's far call through a null pointer, read 13
+     * bytes before it and Windows stopped the program, 2026-12-06) */
     if (lin < 0xA0000 && g_nmiss <= 4) {
         fprintf(stderr, "           bytes there:");
-        for (int i = -16; i < 32; i++) fprintf(stderr, "%s%02X", i == 0 ? " [" : " ", g_cpu->mem[lin + i]);
+        for (int i = lin < 16 ? -(int)lin : -16; i < 32; i++) fprintf(stderr, "%s%02X", i == 0 ? " [" : " ", g_cpu->mem[lin + i]);
         fprintf(stderr, "\n");
     }
 }
