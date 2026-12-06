@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Replies light under the pointer in Shattered Lands too** (6 December, both games)
+- In a talk, the reply under the pointer now lights up in Shattered Lands as it did in Wake of
+  the Ravager, and a click chooses the reply the pointer is on. Shattered Lands lists its replies
+  higher and closer than the wide box shows them, so the pointer lit, and chose, the wrong line or
+  none; the wide box now finds the game's own lines and hands the game the line pointed at.
+
 **The wide view can no longer freeze the window** (6 December, both games)
 - The map around the view is drawn by running the game's own drawing code on a copy of its
   memory. That copy has no timer, no interrupts and no Loader, so code there that waits on one of
