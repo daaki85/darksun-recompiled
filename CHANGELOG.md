@@ -4,6 +4,17 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The wide view can no longer freeze the window** (6 December, both games)
+- The map around the view is drawn by running the game's own drawing code on a copy of its
+  memory. That copy has no timer, no interrupts and no Loader, so code there that waits on one of
+  them never stops waiting, and the only limit was a count of about two billion loop turns:
+  seconds to tens of seconds, all with the map locked. The window stopped answering, Windows said
+  "not responding" and closed the game (Daaki's freeze after the arena guard fight, exit code
+  3489660927, 5 December). A pass now gives up after half a second, the map shows the plain
+  picture for three seconds, and dsun.log says where the copy's code was ("a map pass ran
+  away"). The window's thread never waits more than a moment for the map: busy, it shows the
+  last picture again, and after two seconds of that dsun.log names what holds it.
+
 **The wide inventory as agreed: the item parchment, windows on top, the shop's clicks** (6 December, both games)
 - An open item now shows on a parchment where the character sheet is, as on the boards approved
   on 4 December: its picture, its name carved, then Value, Hands, Material, Small / Large, Hit,
