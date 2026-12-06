@@ -91,13 +91,13 @@ static int8_t natural_hit[4][2];
 static const int8_t *selected_hit;
 
 /* Loader widesheet.py's weapon rows (DS_WIDE_ITEMS): by the name the item
- * box shows, the weapon's kind, the hands each party member needs and its
- * trait; and the names of the half-giants who hold a two-handed weapon in
+ * box shows, the weapon's kind, the hands each party member needs, its
+ * trait and what it is; and the names of the half-giants who hold a two-handed weapon in
  * one hand. */
 typedef struct {
     char name[32],kind[24];
     uint8_t hands[4];
-    char heading[24],sentence[96],info[224];
+    char heading[24],sentence[96],info[224],blurb[128];
 } ItemRow;
 static ItemRow item_rows[512];
 static unsigned item_row_count,board_member;
@@ -114,7 +114,7 @@ static void read_item_rows(void)
     char header[4];
     uint16_t count=0;
     item_row_count=0;
-    if (file && SDL_RWread(file,header,4,1)==1 && !memcmp(header,"DSI1",4) &&
+    if (file && SDL_RWread(file,header,4,1)==1 && !memcmp(header,"DSI2",4) &&
         SDL_RWread(file,one_hand_names,sizeof one_hand_names,1)==1 &&
         SDL_RWread(file,&count,2,1)==1) {
         if (count>512) count=512;
@@ -122,7 +122,7 @@ static void read_item_rows(void)
         for (unsigned i=0;i<4;i++) one_hand_names[i][15]=0;
         for (unsigned i=0;i<item_row_count;i++) {
             ItemRow *r=&item_rows[i];
-            r->name[31]=r->kind[23]=r->heading[23]=r->sentence[95]=r->info[223]=0;
+            r->name[31]=r->kind[23]=r->heading[23]=r->sentence[95]=r->info[223]=r->blurb[127]=0;
         }
     }
     if (file) SDL_RWclose(file);
@@ -883,7 +883,7 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
             static char labels[BOX_LINES][32];
             snprintf(labels[nrows],32,"%.*s",(int)(colon-t),t);
             for (char *q=labels[nrows]+1;*q;q++) if (*q>='A' && *q<='Z' && q[-1]!=' ') *q+=32;
-            if (!strcmp(labels[nrows],"Ac bonus")) strcpy(labels[nrows],"AC bonus");
+            if (!SDL_strcasecmp(labels[nrows],"ac bonus")) strcpy(labels[nrows],"AC bonus");
             rows[nrows].label=labels[nrows];
             const char *v=colon+1;
             while (*v==' ') v++;
@@ -907,7 +907,7 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
             memmove(name,rest+1,strlen(rest+1)+1);
         }
     }
-    /* The Loader's rows for a weapon (the board's Weapon, Hands for the
+    /* The Loader's rows for an item (a weapon's Weapon, Hands for the
      * character shown and the trait); without them the box's own lines. */
     const ItemRow *weapon=item_row_for(name);
     if (weapon) {
@@ -917,13 +917,15 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
         if (*want && !strstr(have,want)) {
             rows[nrows].label="Weapon"; snprintf(rows[nrows++].value,64,"%s",weapon->kind);
         }
-        int hands=-1;
-        for (int i=0;i<nrows;i++) if (!strcmp(rows[i].label,"Hands")) hands=i;
-        if (hands<0) { hands=nrows; rows[nrows++].label="Hands"; }
-        unsigned need=weapon->hands[board_member];
-        const char *who=one_hand_names[board_member];
-        if (need==1 && *who && rows[hands].value[0]=='2') snprintf(rows[hands].value,64,"1 for %s",who);
-        else snprintf(rows[hands].value,64,"%u",need?need:1);
+        unsigned need=weapon->hands[board_member];   /* (0: no weapon, its hands the box's) */
+        if (need) {
+            int hands=-1;
+            for (int i=0;i<nrows;i++) if (!strcmp(rows[i].label,"Hands")) hands=i;
+            if (hands<0) { hands=nrows; rows[nrows++].label="Hands"; }
+            const char *who=one_hand_names[board_member];
+            if (need==1 && *who && rows[hands].value[0]=='2') snprintf(rows[hands].value,64,"1 for %s",who);
+            else snprintf(rows[hands].value,64,"%u",need);
+        }
     }
     if (heavy) {
         int hands=-1;
@@ -954,7 +956,15 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
         parchment_text(dst,(PanelRect){left,y,value_x-left-10,40},sorted[i].label,label,4);
         parchment_text(dst,(PanelRect){value_x,y,p.x+p.w-44-value_x,40},sorted[i].value,ink,4);
     }
-    /* The trait: one sentence, and its numbers once INFO is pressed. */
+    /* What the weapon is (until INFO's numbers need the room), then its
+     * trait: one sentence, and its numbers once INFO is pressed. */
+    if (weapon && weapon->blurb[0] && !box_info.count) {
+        y+=16;
+        int scale=4,h=32;
+        while (h<=96 && !parchment_text(NULL,(PanelRect){left,y,width,h},weapon->blurb,label,scale)) h+=32;
+        if (h>96) for (scale=3,h=24;h<=bottom-y && !parchment_text(NULL,(PanelRect){left,y,width,h},weapon->blurb,label,3);) h+=24;
+        if (h<=bottom-y) { parchment_text(dst,(PanelRect){left,y,width,h},weapon->blurb,label,scale); y+=h; }
+    }
     if (weapon && weapon->heading[0]) {
         const char *text=box_info.count && weapon->info[0]?weapon->info:weapon->sentence;
         y+=20;
