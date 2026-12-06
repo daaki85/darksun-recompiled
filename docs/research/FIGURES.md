@@ -1,7 +1,7 @@
 # Shattered Lands figures in Wake of the Ravager
 
 What it takes for *Wake of the Ravager* to draw *Shattered Lands*' figures (the on-map sprites of
-the party and the people and creatures they meet): Phase 8 of [PLAN.md](PLAN.md). Examined
+the party and the people and creatures they meet): Phase 8 of [PLAN.md](../PLAN.md). Examined
 2026-11-18 from the GOG installs of both games (version 1.1 of each). `tools/sl_figures.py`
 re-checks every finding below from the owner's own installs:
 

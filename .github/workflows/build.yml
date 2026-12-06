@@ -275,12 +275,13 @@ jobs:
           sh tools/ci_games.sh install game
           /usr/bin/python3 tests/release_title.py "$RUNNER_TEMP/darksun-recompiled/dsun" game/ds1
 
-  # The release on Windows, as a player has it: each compiler builds Shattered Lands' module from
-  # the game, and the game runs; how fast each runs goes to the log and the run's summary
-  # (tools/bench_title.sh, as the linux job measures it). Nothing made from the game is kept (no
-  # artifact). Needs the INSTALL_FILES_TOKEN secret; without it, only the GCC's own check.
+  # Wake of the Ravager's wide map on Windows, measured (docs/RAVAGER-WIDE-MAP.md: the stock and
+  # wide pictures, a lower rim rate, zoom 2 and 5, in town and in a fight; tools/bench_ravager_wide.py
+  # into the run's summary). Not in either set of checks: a pull request labelled "ravager wide bench",
+  # or a run started by hand with no release tag. (It ran only for the branch it was made on before.)
+  # Nothing made from the game is kept. Needs the INSTALL_FILES_TOKEN secret.
   ravager-wide:
-    if: github.event_name == 'pull_request' && github.head_ref == 'codex/ravager-wide-map'
+    if: (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ravager wide bench')) || (github.event_name == 'workflow_dispatch' && inputs.release_tag == '')
     runs-on: windows-latest
     needs: release
     defaults: { run: { shell: bash } }

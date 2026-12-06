@@ -1,6 +1,6 @@
 # Prototypes: Shattered Lands' wall tops and shadows in Tyr
 
-Scripts from the 2026-11-20 trials (docs/FIGURES.md, "Wall tops and shadows"), kept as they ran.
+Scripts from the 2026-11-20 trials (docs/research/FIGURES.md, "Wall tops and shadows"), kept as they ran.
 They read the owner's installs at fixed paths (`/tmp/playtest/inst`, `/tmp/playtest/rav`, the
 test copy `/tmp/playtest/ravsl`) and take `tools/` on their path for `sl_figures`. Not yet folded
 into `sl_figures.py`.
@@ -21,9 +21,9 @@ into `sl_figures.py`.
   Checked: an unchanged rewrite reads back the same; adding changes only the two offset tables.
 - `gffw.py`: rewrites a GFF with chunks added (a new index after the data); checked to read back
   unchanged with no changes.
-- `shadows.py`: **don't use**: it read the map 112 wide (it is 128 wide, 98 rows: docs/FIGURES.md)
+- `shadows.py`: **don't use**: it read the map 112 wide (it is 128 wide, 98 rows: docs/research/FIGURES.md)
   and wrote shadow tiles into `GMAP`, which turned out to be per-cell
-  flags (0, 64, 192), not the drawn tile map. The ground is `MAP `: docs/FIGURES.md, "How WR draws its ground".
+  flags (0, 64, 192), not the drawn tile map. The ground is `MAP `: docs/research/FIGURES.md, "How WR draws its ground".
 - `frame.py`: `exact_frame` rebuilds the 320x200 frame, as palette numbers, from a DOSBox grab.
 - `groundshadow.py OBJEX RGN OUT_RGN [DX DY]`: **the shadows SL's way**, drawn into the region's
   ground map: each structure's outline cast 12 right and 8 down, what any object covers left out, each
@@ -32,7 +32,7 @@ into `sl_figures.py`.
   tiles, others take the nearest shape of the same tile or stay unshadowed. Use with `build_tops.py`'s
   OBJEX (no baked shadows) and the squash's region file. Supersedes `bakeshadow2.py` for Tyr.
 - `region.py`: `draw(game, region, box)` draws any region of either game, ground and objects.
-- `metrics.py` (the per-region measurements of the second comparison, docs/FIGURES.md), `draw_people.py` (people drawn new on SL bodies) and `own/`'s look, measure and variants: kept on the branch `claude/ravager-figure-experiments`, not in main.
+- `metrics.py` (the per-region measurements of the second comparison, docs/research/FIGURES.md), `draw_people.py` (people drawn new on SL bodies) and `own/`'s look, measure and variants: kept on the branch `claude/ravager-figure-experiments`, not in main.
 - `thickwalls.py RGN_IN RGN_OUT [sl | wr:PIC:X:Y]`: **thick walls, SL's way**: every wall cell (`GMAP` 192: two cells
   wide, though WR draws its walls as thin strips) gets an SL ashlar top tile (the arena district's 5
   and 43), with a darker edge line where the wall meets open ground; 31 new tiles for Tyr. Use on the

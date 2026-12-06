@@ -432,8 +432,8 @@ and the interface is laid over it at 5x. Its pages are its own:
 [WIDE-SCREENS.md](WIDE-SCREENS.md) (which screen gets which presentation, the pointer, the window
 layer, character creation), [SHATTERED-LANDS-WIDE.md](SHATTERED-LANDS-WIDE.md) (the map, the
 zoom, the figures in the outer map) and [RAVAGER-WIDE-MAP.md](RAVAGER-WIDE-MAP.md) (the sequel's
-map drawing). The measurements behind them are in RAVAGER-WIDE-REDRAW.md,
-RAVAGER-REDRAW-WRITES.md and SL-WIDE-REDRAW-WRITES.md.
+map drawing). The measurements behind them are in research/RAVAGER-WIDE-REDRAW.md,
+research/RAVAGER-REDRAW-WRITES.md and research/SL-WIDE-REDRAW-WRITES.md.
 
 - A map pass has no timer, interrupts or Loader, so code that waits on one never ends. A pass
   gives up after half a second, the map shows the plain picture for three seconds, and dsun.log
@@ -584,7 +584,7 @@ rendering.
   preference. The sequel's figures are larger, so this needs a mapping table
   (sprite id to sprite id) and handling of the size difference; it belongs to
   the resource-loading layer, once both games run. The data side is examined
-  in [FIGURES.md](FIGURES.md). The mod's Loader has since done it for
+  in [FIGURES.md](research/FIGURES.md). The mod's Loader has since done it for
   DOSBox, by rewriting the sequel's picture files (its `ravfigures`), and so
   for this program too.
 - **The Obsidian Edition** patches DSUN.EXE in several hundred places with
