@@ -4,6 +4,23 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The wide inventory's loose ends from Daaki's play** (6 December, both games)
+- Opening a second item while one was open left a strip of the old small box between the
+  equipment and the pack, and after the parchment closed that strip stayed over the ATTRIBUTES
+  rows. A picture still showing the last box is no longer kept as the clean inventory.
+- The parchment's rows, sentence and trait heading are in the game's own item-box ink (read from
+  the box) and the plain font; only the name is carved.
+- A name the game cuts short is given in full (Ring of Protection +1), with the Obsidian
+  Edition's item rows (DSI3; DSI2 still read). A plus in the carved name stands as tall as the
+  capitals, as a carved cross, with a space before it.
+- The mod's thief gear lines are rows a skill, named in full ("Move silently +10", "Pick pockets
+  +5", "Open locks +5", "Hide in shadows", "Climb walls"), not part of the item's name.
+- The sheet finds its Loader row by the closest sheet, not by the slot's number alone, and takes
+  one a few bytes behind (hit points between two passes), so claws and bite keep their THAC0.
+- The shop's face, SELL and MORE are read again from the mod's art if the first look came before
+  the Loader's helper was in: the sequel's merchant then showed its stock 73-texel face box with
+  SELL inside it and a cut MORE under it. dsun.log names the file read ("interface art from").
+
 **The wide view can no longer freeze the window** (6 December, both games)
 - The map around the view is drawn by running the game's own drawing code on a copy of its
   memory. That copy has no timer, no interrupts and no Loader, so code there that waits on one of
