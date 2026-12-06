@@ -1681,7 +1681,12 @@ int wide_rim_point(int wx, int wy, int *x, int *y)
 int wide_drag_point(int wx, int wy, int *x, int *y)
 {
     if (!lock) return 0;
-    SDL_LockMutex(lock);
+    static int was_on_map;
+    if (!window_lock()) {
+        /* (the map busy a moment: the drag goes on by the hand, as before) */
+        if (was_on_map) { *x = zoom_to_crop(wx, zoom); *y = zoom_to_crop(wy, zoom); }
+        return was_on_map;
+    }
     int on_map = !fallback && map.ready && !wide_screen_open();
     if (on_map) {
         /* (in the map's pixels from the window's corner: the game's view moves in the window
@@ -1692,6 +1697,7 @@ int wide_drag_point(int wx, int wy, int *x, int *y)
         mouse_wx = wx; mouse_wy = wy; mouse_known = 1; mouse_off_game = 1;
         map.mouse_x = wx; map.mouse_y = wy; map.mouse_seen = 1;
     }
+    was_on_map = on_map;
     SDL_UnlockMutex(lock);
     return on_map;
 }
