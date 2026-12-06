@@ -417,6 +417,36 @@ DOSBox's BIOS date at `F000:FFF5`, which the Loader's memory search looks
 for, so the same Loader can read this program once it accepts its process
 name.
 
+For the Loader's freeze report the window's thread writes a status record after every frame at
+`F000:FF40`, the 128 bytes below the program's name (`"DSRSTAT1"`, `bios_status` in
+`runtime/bios.c`, which gives the layout): the window's clock, the functions entered, the timer
+ticks delivered, the map passes run and run away, how long the window has gone without the map
+and who held it, and the last 16 functions entered. A clock that stops means the window stopped;
+counters that stop mean the game's thread did.
+
+## The wide view
+
+With `DS_WIDE` on (the default) the window shows a 16:9 picture: the map around the game's own
+320x200 view is drawn by running the game's map drawing on a copy of its memory (a *map pass*),
+and the interface is laid over it at 5x. Its pages are its own:
+[WIDE-SCREENS.md](WIDE-SCREENS.md) (which screen gets which presentation, the pointer, the window
+layer, character creation), [SHATTERED-LANDS-WIDE.md](SHATTERED-LANDS-WIDE.md) (the map, the
+zoom, the figures in the outer map) and [RAVAGER-WIDE-MAP.md](RAVAGER-WIDE-MAP.md) (the sequel's
+map drawing). The measurements behind them are in RAVAGER-WIDE-REDRAW.md,
+RAVAGER-REDRAW-WRITES.md and SL-WIDE-REDRAW-WRITES.md.
+
+- A map pass has no timer, interrupts or Loader, so code that waits on one never ends. A pass
+  gives up after half a second, the map shows the plain picture for three seconds, and dsun.log
+  says where the copy's code was (`a map pass ran away`). The window's thread never waits on a
+  pass: busy, it shows the last picture again, and after two seconds of that it logs who holds the
+  map (`runtime/wide.c`).
+- The copy leaves out the marks the Loader finds the game's memory by (`runtime/wide_copy.h`),
+  or the Loader would take the copy for the game.
+- The Obsidian Edition's Loader hands the wide screens their text in files it names in
+  environment variables: `DS_WIDE_CREATION` (the creation parchment, WIDE-SCREENS.md),
+  `DS_WIDE_ITEMS` (the item parchment's rows, `DSI2` to `DSI4`) and `DS_WIDE_SHEETS` (`DSS1`: each
+  party member's classes, kit and languages for the wide sheet), read by `runtime/wide_creation.c` and `runtime/wide_screens.c`.
+
 ## Checking the translation
 
 `tools/difftest.py` runs pcrecomp's `difftest16` over every code segment of
