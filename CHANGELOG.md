@@ -4,6 +4,27 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The wide inventory's loose ends from Daaki's play** (6 December, both games)
+- Opening a second item while one was open left a strip of the old small box between the
+  equipment and the pack, and after the parchment closed that strip stayed over the ATTRIBUTES
+  rows. A picture still showing the last box is no longer kept as the clean inventory.
+- The parchment's rows, sentence and trait heading are in the game's own item-box ink (read from
+  the box) and the plain font; only the name is carved.
+- A name the game cuts short is given in full (Ring of Protection +1), with the Obsidian
+  Edition's item rows (DSI3; DSI2 still read). A plus in the carved name stands as tall as the
+  capitals, as a carved cross, with a space before it.
+- The mod's thief gear lines are rows a skill, named in full ("Move silently +10", "Pick pockets
+  +5", "Open locks +5", "Hide in shadows", "Climb walls"), not part of the item's name.
+- The sheet finds its Loader row by the closest sheet, not by the slot's number alone, and takes
+  one a few bytes behind (hit points between two passes), so claws and bite keep their THAC0.
+- The sequel's merchant showed SELL inside a large face box and a cut "E" under it (Daaki's
+  Windows run): the wide screens had read the stock RESOURCE.GFF's shop window, not the mod's
+  RESOURC2.GFF, where SELL and MORE are moved (replayed here by reading the stock file first).
+  Why that run missed RESOURC2.GFF is not known yet; dsun.log now names the file read
+  ("interface art from") or the one that could not be read, and the art files are read with
+  fopen, as the game's own file calls read them, not SDL_LoadFile (which takes a Windows path
+  as UTF-8).
+
 **The arena prisoner's ring line shows in the wide talk box** (6 December, Shattered Lands)
 - Searching the arena's Tied-up Prisoner's body showed the game's "There is nothing on the body."
   in the wide view, while the ring and its XP were still given. The mod's helper puts its own line
