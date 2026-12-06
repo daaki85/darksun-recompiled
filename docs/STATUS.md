@@ -1,5 +1,15 @@
 # Status
 
+## Since the 0.1.3 alpha (6 December 2026)
+
+The latest release is the 0.1.3 alpha (2 December, for Obsidian Edition 2.20.3); what has changed
+since is in CHANGELOG.md, "Unreleased". The largest change is the wide view (on by default; `DS_WIDE=0`
+turns it off): a 16:9 map in both games with a zoom from 2x to 5x, and wide layouts for the talks, the
+inventory, shops, character creation with the mod, and every other window (WIDE-SCREENS.md, SHATTERED-LANDS-WIDE.md,
+RAVAGER-WIDE-MAP.md). The owner has played it on Windows in both games with the mod (the arena guard
+fight, the sequel's merchant), and the suite runs the classic picture (`DS_WIDE=0`). What was played
+through on the program is still the stretch below.
+
 ## The 0.1 alpha (30 November 2026, for Obsidian Edition 2.20.0)
 
 Checked on this build, as a player's program has it (`-DGAME_BUILDS=none`, each game built from
@@ -118,7 +128,7 @@ it. CREATE CHARACTERS opens the roster (VIEW CHARACTER).
   drive's root (the runtime's SOUND.CFG stand-in failed and the game
   looked for an MT-32), and the mouse scaled twice (SDL's renderer
   already rewrites mouse events into its logical size). All three fixed;
-  the mouse fix awaits the owner's confirmation. Sound through a real
+  the owner has played on Windows since. Sound through a real
   device is still unheard; the audio callback path, run here through
   SDL's disk driver, gives continuous music.
 - Wake of the Ravager: past Fayina's key (the mod's build reached it,

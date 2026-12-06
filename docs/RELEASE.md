@@ -1,12 +1,13 @@
 # Making a release
 
 What a release of Dark Sun Recompiled is, and the steps, so that a build becomes something
-others can run and report on. Nothing here is automatic yet; the checklist is the release.
+others can run and report on. The workflow builds, checks and publishes a release once it is
+tagged (Tagging, below); the checklist is what comes before.
 
 ## What is shipped
 
 - `darksun-recompiled-windows-x64.zip` (`tools/package_release.sh`; the GitHub workflow builds it
-  on every push): `dsun.exe` with no game linked in, `SDL2.dll`, `builder/` (the player-side
+  on each pull request and each push to `main`): `dsun.exe` with no game linked in, `SDL2.dll`, `builder/` (the player-side
   builder, `tools/build_game.py` and the tools it runs, the entry-point lists in `entries/`, and
   GCC (the workflow's gcc-pack job, `tools/pack_gcc.sh`), TinyCC, NASM and an embeddable Python,
   with their licences and where their source is), the licences of what is linked in
@@ -67,8 +68,10 @@ mod release it was made for and states its known issues plainly.
 
 The `build` workflow (`.github/workflows/build.yml`) runs two sizes of checks:
 
-- **The smaller set**, on each pull request and each push to `main`: the Linux build and the whole
-  regression suite, the program with no game built in building Shattered Lands' module, the Linux
+- **The smaller set**, on each pull request and each push to `main`: the Linux build, the unit
+  tests (`tests/unit`, `tests/wide_units.sh`, `tests/ravager_wide.sh`), the whole regression suite,
+  the fountain ambush replayed to check the free memory at Ester's Curse (`tests/curse_memory.py`), the timed Shattered Lands walk
+  (`tools/bench_wide.py`), the program with no game built in building Shattered Lands' module, the Linux
   release's starts (Ubuntu and Fedora), the Windows zip with its Defender scan, and on Windows the
   first starts of Shattered Lands (GCC) and of both games with the Obsidian Edition.
 - **The full set**, every night (03:23 UTC), on a release, on a run started by hand, and on a pull

@@ -18,6 +18,15 @@ What changed, newest first. The dates are the commits'.
   translated image that a rerun translates again.
 - The full build steps have a page of their own, docs/BUILDING.md (the README keeps a short version).
 
+**The mod's S sell box, both games** (6 December; mod #618)
+- Entry lists for the mod's new helpers (DSCLOG f07ab104, DSCLOG2 0ca6a409; with the save-name L key of mod #621): S in a shop shows the game's sell
+  box with the total for the plain gear and keeps the shop open. Both converged clean in round one; played in
+  Kalzith's shop on the classic and the wide view.
+- Shattered Lands' upper memory for DSCLOG (`UMB_WANT_SL`) is 66Ch paragraphs, from 680h: what DSCLOG asks there
+  (its music pool and see-through tables, 664h, with no block headers here) and 8 spare. The 14h paragraphs given
+  back pay for the bigger helper, so the game keeps its conventional memory: the Curse check has 2,112 B after the
+  reserve (2,064 before).
+
 **A status record for the Loader's freeze report** (6 December, both games, Daaki's ask)
 - After every frame the window's thread writes 128 bytes at F000:FF40, below the program's name
   (`bios_status`): its clock, the functions the game has entered, the timer strikes, the wide
@@ -46,6 +55,16 @@ What changed, newest first. The dates are the commits'.
   memorize slab and the rest) stayed dark: the wide view showed a kept picture of the whole
   inventory. Now only the spot under the game's small box comes from that picture; the rest is
   live, so the icons light as they do without an item open and as the original game does.
+
+**Adrenalin Control no longer sends the game astray** (6 December, Wake of the Ravager with the mod, #113)
+- Using the psionic power Adrenalin Control could make the game run away or crash (Daaki's crash
+  reports). The mod's patch in front of the abilities routine hid that routine's switch from the
+  builder, so its cases ran as calls and the stack went wrong. The builder now finds the switch.
+  A build of the sequel with the mod made before this needs `--rebuild` once (an update from the
+  0.1.3 alpha builds every game again anyway).
+- **Not now** on the question to build a game again (after a run reached a routine the build
+  lacks) now plays the build you have; it asks again next time. It closed the program before, and
+  the Loader wrote a crash report for it.
 
 **The wide inventory's loose ends from Daaki's play** (6 December, both games)
 - Opening a second item while one was open left a strip of the old small box between the
@@ -215,6 +234,38 @@ What changed, newest first. The dates are the commits'.
   RECALL a little lower; each game uses its own stone and parchment. A new character's first spells, psionic powers and weapon
   specs come up large and centred over the darkened board.
 
+**The wide view: a 16:9 map in both games** (4 December, both games, #57, #71, #73, #77)
+- The map fills a 16:9 window: the game's map at 3x on a 1920x1080 picture, with the original
+  view in the middle and the interface centred at 5x over it. The extra map around the original
+  view is drawn by running the game's own drawing code; the middle is the game's live picture.
+  With the mod, the combat log sits at bottom right.
+- Conversations, the inventory and shops have wide layouts of their own: the character sheet
+  beside the inventory shows each weapon's damage and each natural attack with its own rate, and
+  a shop has the game's merchant frame and buttons with the customer's details.
+- The game's own pointer is drawn at the mouse over everything the game has no place for (the
+  stone around a window, the creation parchment, the outer map).
+- A new window opens at 960x540. `DS_WIDE=0` gives the original 4:3 picture throughout.
+- How it works: docs/WIDE-SCREENS.md, docs/SHATTERED-LANDS-WIDE.md, docs/RAVAGER-WIDE-MAP.md.
+
+**Keypad keys, and Kalzith's shop with the mod** (4 December, #78)
+- The numeric keypad's keys (its digits, Enter, / * - + and the point) and Num Lock and Caps Lock
+  reach the game as a PC keyboard sends them, and keypad digits pick a numbered reply in a talk,
+  as the top row's digits do.
+- Shattered Lands with the mod: choosing "Show us what you have" at Kalzith ended the program with
+  "Stack overflow!". The builder misread the byte after the mod's shop price patch, and the
+  helper came back in the middle of an instruction. Details: docs/playtest/kalzith-shop.md.
+
+**The creation parchment's last entries** (5 December, #91, #94)
+- The Sphere of water and the three psionic disciplines showed the class's text: the panel kept
+  only the first 96 of the Loader's 100 entries. It keeps them all now.
+- The Justifier's heading has a carved J (it was a cut-off letter of the small font).
+
+**Entry lists for the mod's newer helpers** (2 to 6 December)
+- Saved lists for 12 new Shattered Lands helpers and 14 new Wake of the Ravager helpers from the
+  mod's work after 2.20.3 (day and night, psionic defence modes, the lantern's square, the
+  Poisoner's dose, fire priests in the sun, the thief's sounds and others), so each builds on its
+  first start with nothing missing.
+
 **The combat log's panel drawn by the program** (1 December; widescreen phase 1, both games)
 - The mod's combat log panel is now drawn by the program on top of the picture, not copied into
   the game's video memory by the helper: no more copies of the panel left on the map when the view
@@ -230,7 +281,17 @@ What changed, newest first. The dates are the commits'.
   Windows machines, Shattered Lands with the mod built in 207–334 seconds and Wake of the
   Ravager with the mod in 158–275 seconds. See the [times for all five builds](docs/releases/unreleased.md).
 
-**Loader patch switches in both games**
+**A Linux x86-64 download** (2 December, #64)
+- `darksun-recompiled-linux-x64.tar.gz`: the program, the builder's sources and the notices. Each
+  game builds on first start with the system's Python and GCC. Setup for Ubuntu, Fedora and Steam
+  Deck Desktop Mode: docs/PLAYING.md, "Installing on Linux".
+
+**Faster checks** (2 December, #70; tooling)
+- `tests/run.py -j N` runs cases side by side, each in its own copy of the game folders: the suite
+  takes about 6 minutes, not 24. Pull requests get a smaller set of checks, the full set runs
+  nightly and on a release (docs/RELEASE.md, "The checks").
+
+**Loader patch switches in both games** (2 December, #62)
 - Shattered Lands and Wake of the Ravager use the Loader’s selected patches.
   Each game keeps two builds. Switching Steady pace back reuses its matching
   build. A new selection prompts with the measured rebuild times.

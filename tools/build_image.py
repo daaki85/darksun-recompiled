@@ -54,9 +54,12 @@ TOP_OF_DOS = 0xA000          # end of conventional memory
 BIOS_STUBS_SEG = 0xFFE0      # the interrupt vectors' stubs (F000:FE00): the overlays and upper memory end below
 UMB_WANT = 0x200             # upper memory DSCLOG2 asks for beside the overlays (its see-through
                              # figures' block is 160h paragraphs)
-UMB_WANT_SL = 0x680          # and DSCLOG's: its music pool (2EFh paragraphs) and see-through tables
-                             # (375h), each with its memory block's header, after its overlay buffer
-                             # (80Eh, best fit) finds no room: that one stays in conventional memory
+UMB_WANT_SL = 0x66C          # and DSCLOG's: its music pool (2EFh paragraphs) and see-through tables
+                             # (375h), 664h in all (runtime/dos.c gives upper memory with no block
+                             # headers), 8 spare, after its overlay buffer (80Eh, best fit) finds no
+                             # room: that one stays in conventional memory. (680h till 2026-12-06: the
+                             # 14h paragraphs it gave back pay for the mod's S sell box, so the game
+                             # keeps its conventional memory, tests/curse_memory.py.)
 TSR_PSP_SEG = 0xB000         # a resident helper (the mod's DSCLOG.EXE) lives in B000-BFFF,
                              # which nothing else uses in mode 13h
 WOTR_SIZE = 634416           # Wake of the Ravager's DSUN.EXE (GOG 1.1): its mod's patches are the
