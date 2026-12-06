@@ -11,6 +11,13 @@ What changed, newest first. The dates are the commits'.
   box. Its spell square and INFO stay where they work; after INFO, USABLE BY and the party who
   can use it stay docked under the item until another item opens. It was the game's small box
   blown up.
+- With the Obsidian Edition's Loader, a weapon's parchment also has the rows the boards have and
+  the box has no room for: Weapon (its kind, when its name doesn't say it: Kreenfang a Gythka),
+  Hands for the character shown ("1 for Gerakis", a half-giant's two-handed weapon; "1, HEAVY"),
+  a magic item's plus as its Hit row, and its trait: the gythka's piercing strike, the cahulaks'
+  tangle, the staff sling's stinkpots, the polearm's reach, the lotulis' and double spear's second
+  foe, the trikal's trip; one sentence, and its numbers once INFO is pressed. Carved Q, X and Z
+  for names (QUARTERSTAFF).
 - A second copy of the item box no longer shows over the equipment on the left, nor the leftovers
   of a closed box behind the next window.
 - A window over the inventory (a spell's text from a scroll or a power square, the portrait's

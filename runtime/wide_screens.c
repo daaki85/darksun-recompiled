@@ -89,11 +89,78 @@ static const PartyText *selected_text;
 static int8_t natural_hit[4][2];
 static const int8_t *selected_hit;
 
+/* Loader widesheet.py's weapon rows (DS_WIDE_ITEMS): by the name the item
+ * box shows, the weapon's kind, the hands each party member needs and its
+ * trait; and the names of the half-giants who hold a two-handed weapon in
+ * one hand. */
+typedef struct {
+    char name[32],kind[24];
+    uint8_t hands[4];
+    char heading[24],sentence[96],info[224];
+} ItemRow;
+static ItemRow item_rows[512];
+static unsigned item_row_count,board_member;
+static char one_hand_names[4][16];
+
+static void read_item_rows(void)
+{
+    static uint64_t next_read;
+    const char *path=SDL_getenv("DS_WIDE_ITEMS");
+    uint64_t now=host_us();
+    if (!path || !*path || now<next_read) return;
+    next_read=now+150000;
+    SDL_RWops *file=SDL_RWFromFile(path,"rb");
+    char header[4];
+    uint16_t count=0;
+    item_row_count=0;
+    if (file && SDL_RWread(file,header,4,1)==1 && !memcmp(header,"DSI1",4) &&
+        SDL_RWread(file,one_hand_names,sizeof one_hand_names,1)==1 &&
+        SDL_RWread(file,&count,2,1)==1) {
+        if (count>512) count=512;
+        item_row_count=(unsigned)SDL_RWread(file,item_rows,sizeof item_rows[0],count);
+        for (unsigned i=0;i<4;i++) one_hand_names[i][15]=0;
+        for (unsigned i=0;i<item_row_count;i++) {
+            ItemRow *r=&item_rows[i];
+            r->name[31]=r->kind[23]=r->heading[23]=r->sentence[95]=r->info[223]=0;
+        }
+    }
+    if (file) SDL_RWclose(file);
+}
+
+/* Letters and digits only, in lower case: the box's name however it wrapped. */
+static void name_key(char *out,size_t size,const char *text)
+{
+    size_t n=0;
+    for (;*text && n+1<size;text++) {
+        char c=*text;
+        if (c>='A' && c<='Z') c+=32;
+        if ((c>='a' && c<='z') || (c>='0' && c<='9')) out[n++]=c;
+    }
+    out[n]=0;
+}
+
+/* The row whose name begins the box's (the box adds the plus: "Long Sword +1"). */
+static const ItemRow *item_row_for(const char *shown)
+{
+    char want[160],key[40];
+    const ItemRow *best=NULL;
+    size_t best_len=0;
+    name_key(want,sizeof want,shown);
+    for (unsigned i=0;i<item_row_count;i++) {
+        name_key(key,sizeof key,item_rows[i].name);
+        size_t n=strlen(key);
+        if (n>best_len && !strncmp(want,key,n)) { best=&item_rows[i]; best_len=n; }
+    }
+    return best;
+}
+
 static void read_party_text(CPU *cpu,unsigned ds)
 {
     static uint64_t next_read;
     const char *path=SDL_getenv("DS_WIDE_SHEETS");
     unsigned member=wide_inventory_member(cpu);
+    board_member=member<4?member:0;
+    read_item_rows();
     unsigned bytes=sequel?0x48:0x47;
     unsigned table=mem_read32(cpu,ds,sequel?0x19c5:0x1661);
     unsigned at=(table>>16)*16+(table&0xffff)+member*bytes;
@@ -760,8 +827,10 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
      * labelled lines; whatever else is the item's name. */
     const BoxLine *lines[BOX_LINES];
     sorted_lines(&box_main,lines);
-    char name[160]="",note[64]="";
-    struct { const char *label; char value[64]; } rows[BOX_LINES];
+    char name[160]="";
+    int heavy=0;
+    typedef struct { const char *label; char value[64]; } Row;
+    Row rows[BOX_LINES+2];
     int nrows=0;
     for (unsigned i=0;i<box_main.count;i++) {
         const char *t=lines[i]->text;
@@ -798,12 +867,59 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
             while (*v==' ') v++;
             snprintf(rows[nrows++].value,64,"%s",v);
         } else if (!strcmp(t,"HEAVY")) {
-            snprintf(note,sizeof note,"A heavy weapon");
+            heavy=1;
         } else {
             size_t used=strlen(name);
             snprintf(name+used,sizeof name-used,"%s%s",used?" ":"",t);
         }
     }
+    /* A magic item's plus leads its name ("+1 Kreenfang"): the board names
+     * it alone and gives the plus its Hit row, as approved. */
+    if ((name[0]=='+' || name[0]=='-') && name[1]>='0' && name[1]<='9') {
+        char *rest=name+1;
+        while (*rest>='0' && *rest<='9') rest++;
+        if (*rest==' ') {
+            int hit=0;
+            for (int i=0;i<nrows;i++) if (!strcmp(rows[i].label,"Hit")) hit=1;
+            if (!hit) { rows[nrows].label="Hit"; snprintf(rows[nrows++].value,64,"%.*s",(int)(rest-name),name); }
+            memmove(name,rest+1,strlen(rest+1)+1);
+        }
+    }
+    /* The Loader's rows for a weapon (the board's Weapon, Hands for the
+     * character shown and the trait); without them the box's own lines. */
+    const ItemRow *weapon=item_row_for(name);
+    if (weapon) {
+        char want[64],have[160];
+        name_key(want,sizeof want,weapon->kind);
+        name_key(have,sizeof have,name);
+        if (*want && !strstr(have,want)) {
+            rows[nrows].label="Weapon"; snprintf(rows[nrows++].value,64,"%s",weapon->kind);
+        }
+        int hands=-1;
+        for (int i=0;i<nrows;i++) if (!strcmp(rows[i].label,"Hands")) hands=i;
+        if (hands<0) { hands=nrows; rows[nrows++].label="Hands"; }
+        unsigned need=weapon->hands[board_member];
+        const char *who=one_hand_names[board_member];
+        if (need==1 && *who && rows[hands].value[0]=='2') snprintf(rows[hands].value,64,"1 for %s",who);
+        else snprintf(rows[hands].value,64,"%u",need?need:1);
+    }
+    if (heavy) {
+        int hands=-1;
+        for (int i=0;i<nrows;i++) if (!strcmp(rows[i].label,"Hands")) hands=i;
+        if (hands<0) { hands=nrows; rows[nrows].label="Hands"; snprintf(rows[nrows++].value,64,"1"); }
+        size_t used=strlen(rows[hands].value);
+        snprintf(rows[hands].value+used,64-used,", HEAVY");
+    }
+    /* (in the board's order; other labelled lines after) */
+    static const char *const order[]={"Value","Weapon","Hands","Material","Hit","Small / Large","Damage"};
+    Row sorted[BOX_LINES+2];
+    int nsorted=0;
+    for (unsigned k=0;k<=sizeof order/sizeof order[0];k++)
+        for (int i=0;i<nrows;i++) {
+            int known=-1;
+            for (unsigned j=0;j<sizeof order/sizeof order[0];j++) if (!strcmp(rows[i].label,order[j])) known=(int)j;
+            if (k<sizeof order/sizeof order[0] ? known==(int)k : known<0) sorted[nsorted++]=rows[i];
+        }
     int head_x=left+ITEM_PIC*5+36, room=item_power_display.x-24-head_x;
     int head_scale=4;
     while (head_scale>2 && parchment_capitals(NULL,0,0,name,head_scale,head_scale,ink)>room) head_scale--;
@@ -811,12 +927,27 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
         parchment_capitals(dst,head_x,top+50-head_scale*7/2,name,head_scale,head_scale,ink);
     else parchment_text(dst,(PanelRect){head_x,top+10,room,90},name,ink,3);
     int y=top+ITEM_PIC*5+30;
-    const int value_x=left+330;
-    for (int i=0;i<nrows;i++,y+=44) {
-        parchment_text(dst,(PanelRect){left,y,value_x-left-10,40},rows[i].label,label,4);
-        parchment_text(dst,(PanelRect){value_x,y,p.x+p.w-44-value_x,40},rows[i].value,ink,4);
+    const int value_x=left+330, width=p.w-88, bottom=item_info_display.y-12;
+    for (int i=0;i<nsorted;i++,y+=44) {
+        parchment_text(dst,(PanelRect){left,y,value_x-left-10,40},sorted[i].label,label,4);
+        parchment_text(dst,(PanelRect){value_x,y,p.x+p.w-44-value_x,40},sorted[i].value,ink,4);
     }
-    if (*note) { parchment_text(dst,(PanelRect){left,y,p.w-88,40},note,label,4); y+=44; }
+    /* The trait: one sentence, and its numbers once INFO is pressed. */
+    if (weapon && weapon->heading[0]) {
+        const char *text=box_info.count && weapon->info[0]?weapon->info:weapon->sentence;
+        y+=20;
+        parchment_capitals(dst,left,y,weapon->heading,4,4,ink);
+        y+=48;
+        int scale=4,h=0;
+        for (;scale>=3;scale--) {
+            for (h=8*scale;h<=bottom-y;h+=8*scale)
+                if (parchment_text(NULL,(PanelRect){left,y,width,h},text,ink,scale)) break;
+            if (h<=bottom-y && (!box_info.count || y+h+108<=p.y+p.h-40 || scale==3)) break;
+        }
+        if (h>bottom-y) h=bottom-y;
+        parchment_text(dst,(PanelRect){left,y,width,h},text,ink,scale);
+        y+=h;
+    }
     if (!box_info.count) return;
     /* INFO's heading and its party, docked under the item. */
     sorted_lines(&box_info,lines);
@@ -833,7 +964,8 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
         size_t used=strlen(who);
         snprintf(who+used,sizeof who-used,"%s%s",used?", ":"",lines[i]->text);
     }
-    parchment_text(dst,(PanelRect){left,y,item_info_display.x-24-left,p.y+p.h-40-y},*who?who:"No one",ink,4);
+    if (p.y+p.h-40-y>0)
+        parchment_text(dst,(PanelRect){left,y,item_info_display.x-24-left,p.y+p.h-40-y},*who?who:"No one",ink,4);
 }
 
 int wide_screen_pointer_scale(void)
