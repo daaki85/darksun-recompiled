@@ -660,6 +660,7 @@ static int g_mouse_shown;
  * the press information there) still sees each click; only the handler's
  * call waits until the last one has returned (mouse_poll). */
 static int g_mouse_ev, g_mouse_ev_x, g_mouse_ev_y, g_mouse_ev_b;   /* events for the handler, not yet delivered */
+int mouse_events_pending(void) { return g_mouse_ev != 0; }
 
 static void mouse_pos(int *x, int *y, int *b)
 {
