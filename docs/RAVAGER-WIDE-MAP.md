@@ -171,9 +171,8 @@ in turn on every flip. Ravager's draw list cannot be followed by its last
 word as Shattered Lands' is: many entries share it (0E2h for a row of
 props; 456 of 875 entries in Tyr are 0 or more), so every entry looked
 moved and every page was drawn. Entries are matched whole (x, y, look and
-word) instead. Still figures' poses, which leave the list unchanged, wait
-for their page's turn (nine flips at most) instead of drawing every page
-that holds a figure. On the same walk a redraw took 9.8 ms median and
+word) instead, each with its thing's frame and picture, so a new pose
+draws its pages too ([figures](SHATTERED-LANDS-WIDE.md#figures-in-the-outer-map)). On the same walk a redraw took 9.8 ms median and
 21.3 ms p95 (2 to 5 pages mostly), 20.0/33.2 ms between flips.
 `DS_WIDE_CHECK_STALE` found 223 of 539 flips with outer pixels differing
 from a fresh draw, at most 17 (12 at p95), and ticks at most 44: poses
