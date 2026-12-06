@@ -79,6 +79,7 @@ int main(void)
     memset(board, 9, sizeof board);
     wide_pointer_track(&r, board, tagged, 0, 0);
     board[30*320+30] = 200; tagged[30*320+30] = 1;
+    r.at_x = r.at_y = 30;   /* (where the game says it drew it, as the caller sets it) */
     wide_pointer_track(&r, board, tagged, 30, 30);
     for (int n = 0; n < 200; n++) wide_pointer_track_box(&r, board, marks, 29, 29, 24, 24, 30, 30);
     CHECK(r.seen && marks[30*320+30]);
@@ -101,6 +102,39 @@ int main(void)
     int lit = 0;
     for (int y = 0; y < WIDE_POINTER_MAX; y++) for (int x = 0; x < WIDE_POINTER_MAX; x++) lit += t.mask[y][x];
     CHECK(lit == 2);
+    /* Shapes the game drew marked are the only ones the box way takes: the arrow comes onto an
+     * option that lights up inside the box (Daaki's "ER" carried off with the pointer), and later
+     * the game shows its other, known shape unmarked (a menu's arrow after the map's ring) */
+    static WidePointer k;
+    static uint8_t scr[64000], tag[64000], got[64000];
+    memset(scr, 9, sizeof scr);
+    wide_pointer_track(&k, scr, tag, 0, 0);
+    for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) { scr[(20+y)*320+20+x] = 200; tag[(20+y)*320+20+x] = 1; }
+    k.at_x = k.at_y = 20;
+    wide_pointer_track(&k, scr, tag, 20, 20);                        /* the arrow, a 3x3 block */
+    memset(tag, 0, sizeof tag);
+    memset(scr, 9, sizeof scr);
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) { scr[(40+y)*320+40+x] = 150; tag[(40+y)*320+40+x] = 1; }
+    k.at_x = k.at_y = 40;
+    wide_pointer_track(&k, scr, tag, 40, 40);                        /* the ring, a 4x4 block */
+    CHECK(k.known_count == 2);
+    memset(scr, 9, sizeof scr);
+    for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) scr[(70+y)*320+80+x] = 200;
+    for (int x = 84; x < 92; x++) scr[71*320+x] = 77;                /* letters lit beside it, in the box */
+    wide_pointer_track_box(&k, scr, got, 79, 69, 24, 24, 80, 70);
+    int carried = 0;
+    for (int y = 0; y < WIDE_POINTER_MAX; y++) for (int x = 0; x < WIDE_POINTER_MAX; x++) carried += k.mask[y][x];
+    CHECK(k.seen && carried == 9 && k.shape[0][0] == 200 && k.dx == 0 && k.dy == 0);
+    CHECK(got[70*320+80] && got[72*320+82] && !got[71*320+86]);
+    memset(scr, 9, sizeof scr);
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) scr[(30+y)*320+100+x] = 150;
+    wide_pointer_track_box(&k, scr, got, 99, 29, 24, 24, 100, 30);
+    CHECK(k.seen && k.shape[0][0] == 150 && k.mask[3][3]);
+    /* and nothing it knows there: no shape made up from what changed */
+    memset(scr, 9, sizeof scr);
+    for (int x = 120; x < 130; x++) scr[50*320+x] = 77;
+    wide_pointer_track_box(&k, scr, got, 119, 49, 24, 24, 120, 50);
+    CHECK(k.shape[0][0] == 150 && k.mask[3][3] && !k.mask[0][9]);
     /* A picture with no pointer keeps the shape it had */
     static uint8_t blank[64000];
     wide_pointer_track(&p, live2, blank, 0, 0);
