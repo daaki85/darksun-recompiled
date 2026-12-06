@@ -38,6 +38,11 @@ static void region(PanelRect guest, PanelRect display)
 
 enum { INVENTORY_WINDOW=13500, ITEM_WINDOW=15502 };
 static unsigned inventory_window, damage_owner, damage_window;
+/* Below the windows on top: the inventory or the item box over it (base_id);
+ * the windows above them; where the inventory's own regions start. */
+static unsigned base_id, item_window, inventory_first;
+static PanelRect item_box;
+static struct { PanelRect boxes[WINDOW_STACK]; unsigned count; } overlays;
 static int sequel, last_damage_y=-1, damage_count;
 static struct { int row; char small[32], large[32]; } attacks[8];
 static struct {
@@ -49,6 +54,29 @@ static struct { unsigned window, set; char text[64]; } natural_rows[7];
 static int kreen,zero_psp;
 static uint8_t inventory_back[320*200];
 static int have_inventory_back;
+/* The last few pictures of the inventory with nothing over it. The game draws
+ * an item box a picture before it lists its window, so the newest of them can
+ * hold the box: under a box, the newest one without it is the board. */
+enum { BACK_HISTORY=4 };
+static uint8_t back_history[BACK_HISTORY][320*200];
+static unsigned back_count,back_newest,back_item;
+static PanelRect back_box;
+static uint8_t item_back[320*200];
+/* The lines the game printed in the open item box, where it printed them. */
+enum { BOX_LINES=16 };
+typedef struct { int x,y; char text[64]; } BoxLine;
+typedef struct { BoxLine lines[BOX_LINES]; unsigned count; } BoxText;
+/* One drawing of the box is one batch of lines: its item (main) or, after
+ * INFO, who can use it (info, kept on the board until another item opens). */
+static BoxText box_main,box_info,box_incoming;
+static unsigned box_lines_window;
+static int box_showing_info,box_closed;
+static uint64_t box_last_line;
+static uint8_t item_pic[18*18];
+static int have_item_pic;
+static int have_item_back,stats_region=-1;
+static uint8_t pending[2][320*200];
+static unsigned pending_count;
 
 /* Loader widesheet.py replaces all four records atomically. Compare the
  * native sheet before using a row, including after loads and party changes. */
@@ -95,18 +123,53 @@ static void read_party_text(CPU *cpu,unsigned ds)
     }
 }
 
-static int inventory_layout(unsigned ptr, Window w, Window parent)
+/* The open item, on a parchment docked where the character sheet is (the
+ * board Daaki approved on 2026-12-04): the box's own picture, its name
+ * carved, its lines as labelled rows, and who can use it once INFO is pressed.
+ * The box's controls keep their exact hit boxes where the board shows them. */
+static const PanelRect item_parchment={976,92,912,776};
+enum { ITEM_PIC_X=12, ITEM_PIC_Y=11, ITEM_PIC=18 };
+static PanelRect item_info_guest(PanelRect box) { return (PanelRect){box.x+box.w-38,box.y+box.h-15,28,11}; }
+static PanelRect item_power_guest(PanelRect box) { return (PanelRect){box.x+box.w-36,box.y+10,20,20}; }
+static const PanelRect item_info_display={1712,786,140,55};
+static const PanelRect item_power_display={1752,132,100,100};
+
+static void item_regions(PanelRect box)
 {
-    int item=w.id==ITEM_WINDOW && parent.id==INVENTORY_WINDOW;
-    if (!item && w.id!=INVENTORY_WINDOW) return 0;
+    region(item_info_guest(box),item_info_display);
+    region(item_power_guest(box),item_power_display);
+    /* The rest of the parchment is one plain spot of the box (a click there
+     * closes it, as on the box), never its controls: a press on a shelf cell
+     * that opened the box must not land on its power square. */
+    region((PanelRect){box.x+50,box.y+40,1,1},item_parchment);
+}
+
+/* A window over the inventory opens where its corner is on the wide board
+ * (the portrait menu by the portraits, a spell's text by the item), at the
+ * interface's 5x, kept on the screen. */
+static PanelRect overlay_display(PanelRect box)
+{
+    int gx=box.x,gy=box.y,x,y;
+    if (gy>=179) { x=277+(gx-48)*5; y=886+(gy-179)*5; }
+    else if (gx<48) { x=22+gx*4; y=86+gy*4; }
+    else if (gx<232) { x=214+(gx-48)*4; y=86+gy*4; }
+    else { x=1542+(gx-232)*4; y=86+gy*4; }
+    int w=box.w*WINDOW_SCALE,h=box.h*WINDOW_SCALE;
+    if (x+w>WIDE_OUTPUT_W-20) x=WIDE_OUTPUT_W-20-w;
+    if (y+h>1080-20) y=1080-20-h;
+    if (x<20) x=20;
+    if (y<20) y=20;
+    return (PanelRect){x,y,w,h};
+}
+
+static int inventory_layout(unsigned ptr, Window item, unsigned above)
+{
     if (!inventory_art_load()) return 0;
-    if (item && !have_inventory_back) return 0;
-    if (item) {
-        /* Keep the item's native controls and exact hit boxes together. */
-        int scale=w.box.w<=160 && w.box.h<=140?5:3;
-        region(w.box,(PanelRect){1430-w.box.w*scale/2,465-w.box.h*scale/2,
-                                 w.box.w*scale,w.box.h*scale});
-    } else {
+    if (item.id && !have_inventory_back) return 0;
+    /* (the windows on top first: the first region a click is in wins) */
+    for (unsigned i=0;i<above;i++) region(overlays.boxes[i],overlay_display(overlays.boxes[i]));
+    if (item.id) item_regions(item.box);
+    else {
         inventory_window=ptr;
         if (wide_shop_ready()) {
             PanelRect face,sell,more;
@@ -115,8 +178,12 @@ static int inventory_layout(unsigned ptr, Window w, Window parent)
             region(face,(PanelRect){1100-face.w*scale/2,220,face.w*scale,face.h*scale});
             region(sell,(PanelRect){1100-sell.w*2,446,sell.w*4,sell.h*4});
             if (wide_shop_more()) region(more,shelf_more_button());
-        } else region((PanelRect){232,0,88,179},(PanelRect){1542,86,352,716});
+        } else {
+            stats_region=(int)layout.count;
+            region((PanelRect){232,0,88,179},(PanelRect){1542,86,352,716});
+        }
     }
+    inventory_first=layout.count;
     region((PanelRect){0,0,48,184},(PanelRect){22,86,192,736});
     region((PanelRect){0,184,55,13},(PanelRect){22,822,220,52});
     region((PanelRect){48,0,184,179},(PanelRect){214,86,736,716});
@@ -129,6 +196,38 @@ static int inventory_layout(unsigned ptr, Window w, Window parent)
         region((PanelRect){48+c.x,179+c.y,c.w,c.h},
                (PanelRect){277+c.x*5,886+c.y*5,c.w*5,c.h*5});
     }
+    return 1;
+}
+
+/* The inventory anywhere in the window list: the item box straight above it
+ * (the docked parchment), and every window above those (the spell text from a
+ * scroll or the power square, INFO's list, the portrait menu, a shop's
+ * question) over the wide board at the interface's 5x, not the whole screen
+ * back at 4:3. */
+static int inventory_stack(CPU *cpu,unsigned ds,unsigned ptr,unsigned n)
+{
+    Window list[WINDOW_STACK];
+    unsigned ptrs[WINDOW_STACK],count=0;
+    (void)ds;
+    for (unsigned i=0;i<n && count<WINDOW_STACK;i++) {
+        ptrs[count]=ptr;
+        if (!get_window(cpu,ptr,&list[count],&ptr)) break;
+        if (list[count++].id==INVENTORY_WINDOW) break;
+    }
+    if (!count || list[count-1].id!=INVENTORY_WINDOW) return 0;
+    unsigned k=count-1;
+    int item=k>=1 && list[k-1].id==ITEM_WINDOW;
+    unsigned above=item?k-1:k;
+    overlays.count=0;
+    for (unsigned i=0;i<above;i++) overlays.boxes[overlays.count++]=list[i].box;
+    item_box=item?list[k-1].box:(PanelRect){0,0,0,0};
+    item_window=item?ptrs[k-1]:0;
+    if (!inventory_layout(ptrs[k],item?list[k-1]:(Window){0},overlays.count)) {
+        overlays.count=0;
+        return 0;
+    }
+    base_id=item?ITEM_WINDOW:INVENTORY_WINDOW;
+    if (!item) box_closed=1;   /* (the next box's lines start afresh, even in the same window) */
     return 1;
 }
 
@@ -183,7 +282,8 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
             }
         }
     }
-    top_id=layout.count=windows.count=0;
+    top_id=base_id=layout.count=windows.count=overlays.count=0;
+    stats_region=-1;
     selected_text=NULL;
     selected_hit=NULL;
     kreen=zero_psp=0;
@@ -192,7 +292,9 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     if (screen!=2) {
         wide_shop_close();
         damage_owner=damage_window=inventory_window=0;
-        have_inventory_back=damage_count=0;
+        have_inventory_back=have_item_back=damage_count=0;
+        back_count=back_item=0;
+        box_closed=1;
         memset(natural_rows,0,sizeof natural_rows);
         memset(weapon_names,0,sizeof weapon_names);
         return;
@@ -226,7 +328,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
         speech.x+=portrait;
         speech.w-=portrait;
         region(speech,(PanelRect){50+portrait*5,36,1820-portrait*5,speech.h*5});
-    } else if (!inventory_layout(top_ptr,w,parent)) {
+    } else if (!inventory_stack(cpu,ds,top_ptr,n)) {
         /* Every other window, its parents down to the map's own full-screen
          * window, in their stock places at the interface's scale. */
         layout.count=0;
@@ -250,7 +352,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
             region((PanelRect){0,0,320,200},(PanelRect){WINDOW_LEFT,WINDOW_TOP,320*WINDOW_SCALE,200*WINDOW_SCALE});
     }
     top_id=w.id;
-    if (w.id==INVENTORY_WINDOW) read_party_text(cpu,ds);
+    if (base_id==INVENTORY_WINDOW || base_id==ITEM_WINDOW) read_party_text(cpu,ds);
 }
 
 int wide_screen_inventory(void) { return top_id==INVENTORY_WINDOW; }
@@ -270,6 +372,110 @@ int wide_screen_hit(int x,int y,int *gx,int *gy)
 }
 
 static void paint_dialogue(uint32_t *dst,const uint32_t *palette);
+
+/* The inventory with nothing over it, its long weapon names' wrapped ends
+ * taken off the portrait column (the stock printer wraps at x=320, nine
+ * scanlines down: the saved background goes back under the suffix and its
+ * shadow). */
+static void keep_inventory(const uint8_t *live)
+{
+    uint8_t *frame=back_history[back_newest=(back_newest+1)%BACK_HISTORY];
+    memcpy(frame,live,320*200);
+    int ink=!wide_shop_ready() && conversation_art_load(sequel,g_game->tsr_cs!=0) ? inventory_sheet_ink(live) : -1;
+    if (ink>=0) for (int n=0;n<7;n++) {
+        if (weapon_names[n].window!=inventory_window) continue;
+        int y=131+7*n;
+        int width=0,valid=1;
+        for (int j=0;j<6;j++) for (int x=0;x<48;x++) {
+            if (!weapon_names[n].wrap[j][x]) continue;
+            if (live[(y+j)*320+x]!=ink) valid=0;
+            if (x+2>width) width=x+2;
+        }
+        if (valid && width) for (int j=0;j<7;j++)
+            memcpy(frame+(y+j)*320,weapon_names[n].under[j],width<48?width:48);
+    }
+    if (back_count<BACK_HISTORY) back_count++;
+    memcpy(inventory_back,frame,sizeof inventory_back);
+    have_inventory_back=1;
+    back_item=0;
+}
+
+/* A new item box: the newest kept picture that doesn't already show it. */
+static void choose_back(const uint8_t *live)
+{
+    back_item=item_window;
+    back_box=item_box;
+    int x0=item_box.x-8,y0=item_box.y-8,x1=item_box.x+item_box.w+8,y1=item_box.y+item_box.h+8;
+    if (x0<0) x0=0;
+    if (y0<0) y0=0;
+    if (x1>320) x1=320;
+    if (y1>200) y1=200;
+    if (x1<=x0 || y1<=y0) return;
+    for (unsigned age=0;age<back_count;age++) {
+        const uint8_t *frame=back_history[(back_newest+BACK_HISTORY-age)%BACK_HISTORY];
+        long same=0,all=0;
+        for (int y=item_box.y;y<item_box.y+item_box.h && y<200;y++)
+            for (int x=item_box.x;x<item_box.x+item_box.w && x<320;x++) {
+                all++;
+                same+=frame[y*320+x]==live[y*320+x];
+            }
+        if (all && same*10<all*6) {
+            memcpy(inventory_back,frame,sizeof inventory_back);
+            return;
+        }
+    }
+}
+
+/* The windows over the inventory or the item box, each at its own place at
+ * 5x over the wide board. Where a window's ragged edge shows what was under
+ * it (the board's own picture), the wide board shows instead; and a soft
+ * shadow, not the game's black block, which belonged to the 4:3 screen. */
+static void paint_overlays(uint32_t *dst,const uint32_t *palette,const uint8_t *live,const uint8_t *under)
+{
+    static uint8_t state[64000];     /* 0 what was under, 1 the window, 2 its drop shadow */
+    static uint16_t queue[64000];
+    for (unsigned w=overlays.count;w>0;w--) {
+        PanelRect b=overlays.boxes[w-1];
+        PanelRect d=overlay_display(b);
+        for (int y=b.y;y<b.y+b.h;y++) memset(state+y*320+b.x,1,(size_t)b.w);
+        /* What still shows the picture under the window, in from its edges;
+         * then the game's own black drop shadow along its right and bottom
+         * (inside the window's box), from there or from the edges. */
+        for (int pass=0;pass<2;pass++) {
+            unsigned head=0,tail=0;
+#define FREE(I,X,Y) (pass==0 ? live[I]==under[I] : \
+                     !(palette[live[I]]&0xffffff) && ((X)>=b.x+b.w-WINDOW_SHADOW-4 || (Y)>=b.y+b.h-WINDOW_SHADOW-4))
+            for (int y=b.y;y<b.y+b.h;y++) for (int x=b.x;x<b.x+b.w;x++) {
+                int i=y*320+x;
+                if (state[i]!=1 || !FREE(i,x,y)) continue;
+                int edge=x==b.x || y==b.y || x==b.x+b.w-1 || y==b.y+b.h-1 ||
+                         !state[i-1] || !state[i+1] || !state[i-320] || !state[i+320];
+                if (edge) { state[i]=pass?2:0; queue[tail++]=(uint16_t)i; }
+            }
+            while (head<tail) {
+                int i=queue[head++],x=i%320,y=i/320;
+                int next[4]={x>b.x?i-1:-1,x<b.x+b.w-1?i+1:-1,y>b.y?i-320:-1,y<b.y+b.h-1?i+320:-1};
+                for (int k=0;k<4;k++) {
+                    int n=next[k];
+                    if (n<0 || state[n]!=1 || !FREE(n,n%320,n/320)) continue;
+                    state[n]=pass?2:0;
+                    queue[tail++]=(uint16_t)n;
+                }
+            }
+#undef FREE
+        }
+        /* (the shadow as a shade over the wide board, not the 4:3 screen's black block) */
+        for (int y=b.y;y<b.y+b.h;y++) for (int x=b.x;x<b.x+b.w;x++) {
+            int i=y*320+x;
+            if (!state[i]) continue;
+            uint32_t c=palette[live[i]];
+            for (int dy=0;dy<WINDOW_SCALE;dy++) for (int dx=0;dx<WINDOW_SCALE;dx++) {
+                uint32_t *out=&dst[(d.y+(y-b.y)*WINDOW_SCALE+dy)*1920+d.x+(x-b.x)*WINDOW_SCALE+dx];
+                *out=state[i]==2 ? 0xff000000|((*out>>1)&0x7f7f7f) : c;
+            }
+        }
+    }
+}
 
 /* Transfer only the ink the guest actually printed. This preserves adjusted
  * abilities, class skills and item names, even when the helper changes them. */
@@ -477,6 +683,159 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
     }
 }
 
+static int starts_with(const char *text,const char *start) { return !strncmp(text,start,strlen(start)); }
+
+static int material_word(const char *text)
+{
+    static const char *const names[]={"Bone","Stone","Obsidian","Metal","Leather","Wood","Wooden","Chitin",NULL};
+    for (int i=0;names[i];i++) if (!strcmp(text,names[i])) return 1;
+    return 0;
+}
+
+static int dice_text(const char *text)
+{
+    for (const char *p=text;*p;p++)
+        if ((*p=='D' || *p=='d') && p>text && p[-1]>='0' && p[-1]<='9' && p[1]>='0' && p[1]<='9') return 1;
+    return 0;
+}
+
+/* Lines in the order the box shows them: top to bottom, then left to right. */
+static void sorted_lines(const BoxText *t,const BoxLine *out[BOX_LINES])
+{
+    for (unsigned i=0;i<t->count;i++) out[i]=&t->lines[i];
+    for (unsigned i=1;i<t->count;i++)
+        for (unsigned j=i;j>0 && (out[j]->y<out[j-1]->y || (out[j]->y==out[j-1]->y && out[j]->x<out[j-1]->x));j--) {
+            const BoxLine *k=out[j]; out[j]=out[j-1]; out[j-1]=k;
+        }
+}
+
+/* The power square is there when its corner holds a picture: pixels in none
+ * of the colours of the bare parchment above the value. */
+static int item_power_shown(const uint8_t *src,PanelRect g)
+{
+    uint8_t paper[256]={0};
+    for (int y=item_box.y+7;y<item_box.y+10;y++)
+        for (int x=item_box.x+40;x<item_box.x+70;x++) paper[src[y*320+x]]=1;
+    int other=0;
+    for (int y=g.y;y<g.y+g.h;y++) for (int x=g.x;x<g.x+g.w;x++) other+=!paper[src[y*320+x]];
+    return other>20;
+}
+
+static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
+{
+    static uint8_t stone[320*200],patch[90*125];
+    PanelRect p=item_parchment;
+    if (!creation_art_load(sequel,g_game->tsr_cs!=0,stone,patch)) return;
+    const int scale=4, tw=p.w/scale, th=p.h/scale;
+    for (int ty=0;ty<th;ty++) for (int tx=0;tx<tw;tx++) {
+        unsigned index=patch[creation_fold(ty,th,125,0,10)*90+creation_fold(tx,tw,90,0,10)];
+        if (!index) continue;
+        uint32_t c=palette[index];
+        for (int dy=0;dy<scale;dy++) for (int dx=0;dx<scale;dx++)
+            dst[(p.y+ty*scale+dy)*WIDE_OUTPUT_W+p.x+tx*scale+dx]=c;
+    }
+    const uint32_t ink=sequel?0xff2a1408:0xff240c04, label=sequel?0xff6a3418:0xff6c2c10;
+    /* The picture, the power square and INFO as the box has them now (its
+     * picture kept from its first page while INFO's list shows). */
+    if (!box_showing_info) {
+        for (int y=0;y<ITEM_PIC;y++) for (int x=0;x<ITEM_PIC;x++)
+            item_pic[y*ITEM_PIC+x]=src[(item_box.y+ITEM_PIC_Y+y)*320+item_box.x+ITEM_PIC_X+x];
+        have_item_pic=1;
+    }
+    const int left=p.x+44, top=p.y+40;
+    if (have_item_pic)
+        for (int y=0;y<ITEM_PIC*5;y++) for (int x=0;x<ITEM_PIC*5;x++)
+            dst[(top+y)*WIDE_OUTPUT_W+left+x]=palette[item_pic[(y/5)*ITEM_PIC+x/5]];
+    PanelRect info=item_info_guest(item_box),power=item_power_guest(item_box);
+    PanelRect shown[2]={info,power},where[2]={item_info_display,item_power_display};
+    for (int k=0;k<2;k++) {
+        PanelRect g=shown[k],d=where[k];
+        if (k==1 && (box_showing_info || !item_power_shown(src,g))) continue;
+        for (int y=0;y<d.h;y++) for (int x=0;x<d.w;x++) {
+            uint8_t c=src[(g.y+y*g.h/d.h)*320+g.x+x*g.w/d.w];
+            dst[(d.y+y)*WIDE_OUTPUT_W+d.x+x]=palette[c];
+        }
+    }
+    /* The rows: the value, the material, the damage, hit and the other
+     * labelled lines; whatever else is the item's name. */
+    const BoxLine *lines[BOX_LINES];
+    sorted_lines(&box_main,lines);
+    char name[160]="",note[64]="";
+    struct { const char *label; char value[64]; } rows[BOX_LINES];
+    int nrows=0;
+    for (unsigned i=0;i<box_main.count;i++) {
+        const char *t=lines[i]->text;
+        size_t n=strlen(t);
+        if (!n) continue;
+        const char *colon=strchr(t,':');
+        if (n>1 && t[n-1]=='$' && t[0]>='0' && t[0]<='9') {
+            rows[nrows].label="Value"; snprintf(rows[nrows++].value,64,"%s",t);
+        } else if (material_word(t) || (strrchr(t,' ') && material_word(strrchr(t,' ')+1))) {
+            /* (the box puts the hands a weapon needs before its material: "2 handed Bone") */
+            const char *word=material_word(t)?t:strrchr(t,' ')+1;
+            if (word>t) {
+                rows[nrows].label="Hands";
+                snprintf(rows[nrows].value,64,"%.*s",(int)(word-t-1),t);
+                char *h=strstr(rows[nrows].value," handed");
+                if (h) *h=0;
+                nrows++;
+            }
+            rows[nrows].label="Material"; snprintf(rows[nrows++].value,64,"%s",word);
+        } else if (dice_text(t)) {
+            const char *slash=strchr(t,'/');
+            rows[nrows].label=slash?"Small / Large":"Damage";
+            if (slash) snprintf(rows[nrows++].value,64,"%.*s / %s",(int)(slash-t),t,slash+1);
+            else snprintf(rows[nrows++].value,64,"%s",t);
+        } else if (starts_with(t,"Hit ")) {
+            rows[nrows].label="Hit"; snprintf(rows[nrows++].value,64,"%s",t+4);
+        } else if (colon && colon>t) {
+            static char labels[BOX_LINES][32];
+            snprintf(labels[nrows],32,"%.*s",(int)(colon-t),t);
+            for (char *q=labels[nrows]+1;*q;q++) if (*q>='A' && *q<='Z' && q[-1]!=' ') *q+=32;
+            if (!strcmp(labels[nrows],"Ac bonus")) strcpy(labels[nrows],"AC bonus");
+            rows[nrows].label=labels[nrows];
+            const char *v=colon+1;
+            while (*v==' ') v++;
+            snprintf(rows[nrows++].value,64,"%s",v);
+        } else if (!strcmp(t,"HEAVY")) {
+            snprintf(note,sizeof note,"A heavy weapon");
+        } else {
+            size_t used=strlen(name);
+            snprintf(name+used,sizeof name-used,"%s%s",used?" ":"",t);
+        }
+    }
+    int head_x=left+ITEM_PIC*5+36, room=item_power_display.x-24-head_x;
+    int head_scale=4;
+    while (head_scale>2 && parchment_capitals(NULL,0,0,name,head_scale,head_scale,ink)>room) head_scale--;
+    if (parchment_capitals(NULL,0,0,name,head_scale,head_scale,ink)<=room)
+        parchment_capitals(dst,head_x,top+50-head_scale*7/2,name,head_scale,head_scale,ink);
+    else parchment_text(dst,(PanelRect){head_x,top+10,room,90},name,ink,3);
+    int y=top+ITEM_PIC*5+30;
+    const int value_x=left+330;
+    for (int i=0;i<nrows;i++,y+=44) {
+        parchment_text(dst,(PanelRect){left,y,value_x-left-10,40},rows[i].label,label,4);
+        parchment_text(dst,(PanelRect){value_x,y,p.x+p.w-44-value_x,40},rows[i].value,ink,4);
+    }
+    if (*note) { parchment_text(dst,(PanelRect){left,y,p.w-88,40},note,label,4); y+=44; }
+    if (!box_info.count) return;
+    /* INFO's heading and its party, docked under the item. */
+    sorted_lines(&box_info,lines);
+    y+=24;
+    char heading[64];
+    snprintf(heading,sizeof heading,"%s",lines[0]->text);
+    size_t n=strlen(heading);
+    if (n && heading[n-1]==':') heading[n-1]=0;
+    if (!strcmp(heading,"USEABLE BY")) strcpy(heading,"USABLE BY");
+    parchment_capitals(dst,left,y,heading,4,4,ink);
+    y+=52;
+    char who[256]="";
+    for (unsigned i=1;i<box_info.count;i++) {
+        size_t used=strlen(who);
+        snprintf(who+used,sizeof who-used,"%s%s",used?", ":"",lines[i]->text);
+    }
+    parchment_text(dst,(PanelRect){left,y,item_info_display.x-24-left,p.y+p.h-40-y},*who?who:"No one",ink,4);
+}
+
 int wide_screen_pointer_scale(void)
 {
     return windows.count && windows.scale ? windows.scale : 5;
@@ -496,35 +855,37 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
         window_paint(dst,palette,live,mask,pointer,&windows);
         return;
     }
-    int inventory=top_id==INVENTORY_WINDOW || top_id==ITEM_WINDOW;
+    int inventory=base_id!=0, item=base_id==ITEM_WINDOW, clean=!overlays.count;
+    if (!inventory) pending_count=0;
     int sheet_ink=-1;
-    if (top_id==INVENTORY_WINDOW && !wide_shop_ready() && conversation_art_load(sequel,g_game->tsr_cs!=0))
-        sheet_ink=inventory_sheet_ink(live);
     if (inventory) {
         inventory_frame(dst,palette);
-        if (top_id==INVENTORY_WINDOW) {
-            memcpy(inventory_back,live,sizeof inventory_back);
-            /* The stock printer wraps at x=320, nine scanlines down. Restore
-             * the saved background under the suffix and its shadow. */
-            if (sheet_ink>=0) for (int n=0;n<7;n++) {
-                if (weapon_names[n].window!=inventory_window) continue;
-                int y=131+7*n;
-                int width=0,valid=1;
-                for (int j=0;j<6;j++) for (int x=0;x<48;x++) {
-                    if (!weapon_names[n].wrap[j][x]) continue;
-                    if (live[(y+j)*320+x]!=sheet_ink) valid=0;
-                    if (x+2>width) width=x+2;
-                }
-                if (valid && width) for (int j=0;j<7;j++)
-                    memcpy(inventory_back+(y+j)*320,weapon_names[n].under[j],width<48?width:48);
-            }
-            have_inventory_back=1;
+        /* (a picture is kept two pictures later, if nothing opened since: the
+         * game draws a new window a picture or two before its list says) */
+        if (base_id==INVENTORY_WINDOW && clean) {
+            if (pending_count==2) {
+                keep_inventory(pending[0]);
+                memcpy(pending[0],pending[1],320*200);
+                memcpy(pending[1],live,320*200);
+            } else memcpy(pending[pending_count++],live,320*200);
+        } else pending_count=0;
+        if (item && clean) {
+            memcpy(item_back,live,sizeof item_back);
+            have_item_back=1;
+            if (item_window!=back_item || memcmp(&item_box,&back_box,sizeof item_box)) choose_back(live);
         }
     }
+    /* (with a window on top, the board under it as it last was without one) */
+    const uint8_t *board=inventory && have_inventory_back ? inventory_back : live;
+    const uint8_t *item_src=item && !clean && have_item_back ? item_back : live;
+    if (base_id==INVENTORY_WINDOW && !wide_shop_ready() && conversation_art_load(sequel,g_game->tsr_cs!=0))
+        sheet_ink=inventory_sheet_ink(board);
     for (unsigned i=layout.count; i>0; i--) {
         PanelRegion r=layout.regions[i-1];
-        if (sheet_ink>=0 && i==1) continue;
-        const uint8_t *src=(top_id==ITEM_WINDOW && i>1) || (sheet_ink>=0 && r.guest.x==0) ? inventory_back : live;
+        if (inventory && i-1<overlays.count) continue;      /* (painted last, below) */
+        if (item && i-1<inventory_first) continue;           /* (the item board draws its own) */
+        if (sheet_ink>=0 && (int)i-1==stats_region) continue;
+        const uint8_t *src=!inventory ? live : i-1<inventory_first ? item_src : board;
         for (int row=0; row<r.display.h; row++) {
             int gy=r.guest.y+row*r.guest.h/r.display.h;
             uint32_t *out=dst+(r.display.y+row)*WIDE_OUTPUT_W+r.display.x;
@@ -548,17 +909,20 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
         }
     }
     if (!inventory) paint_dialogue(dst,palette);
-    else if (wide_screen_inventory() && wide_shop_ready()) {
+    else if (base_id==INVENTORY_WINDOW && wide_shop_ready()) {
         if (conversation_art_load(sequel,g_game->tsr_cs!=0))
             conversation_heading(dst,(PanelRect){1000,148,600,45},"Merchant",0xfff8f4dd,1);
         if (selected_text) character_names(dst,selected_text);
-        wide_shop_draw(dst,palette,live);
+        wide_shop_draw(dst,palette,board);
     }
-    else if (sheet_ink>=0) sheet(dst,live,sheet_ink);
+    else if (sheet_ink>=0) sheet(dst,board,sheet_ink);
+    if (item) item_board(dst,palette,item_src);
+    if (inventory && !clean) paint_overlays(dst,palette,live,item?item_src:board);
     /* Retyping the message covers the guest cursor. Map its tagged pixels
      * through the same rectangles as the underlying guest controls. */
     for (unsigned i=layout.count; i>0; i--) {
         PanelRegion r=layout.regions[i-1];
+        if (base_id==ITEM_WINDOW && i-1>=overlays.count && i-1<inventory_first) continue;
         for (int y=0;y<r.guest.h;y++) for (int x=0;x<r.guest.w;x++) {
             int offset=(r.guest.y+y)*320+r.guest.x+x;
             if (!pointer[offset]) continue;
@@ -634,6 +998,39 @@ void wide_screen_text(CPU *c,int kind)
         weapon_names[row].text[0]=0;
         if (name && len<sizeof weapon_names[row].text)
             copy_line(weapon_names[row].text,sizeof weapon_names[row].text,name,len);
+        return;
+    }
+    if (kind==12) {
+        /* A line printed in a window: the item box's are its board's rows. */
+        unsigned window=mem_read32(c,c->ss,c->sp+4), next;
+        Window w;
+        if (!get_window(c,window,&w,&next) || w.id!=ITEM_WINDOW) return;
+        size_t len;
+        const char *text=guest_string(c,mem_read32(c,c->ss,c->sp+8),&len);
+        if (!text) return;
+        int x=(int16_t)mem_read16(c,c->ss,c->sp+12), y=(int16_t)mem_read16(c,c->ss,c->sp+14);
+        uint64_t now=host_us();
+        if (box_lines_window!=window || (box_closed && now-box_last_line>30000)) {
+            box_closed=0;
+            box_lines_window=window;
+            box_main.count=box_info.count=0;
+            box_showing_info=have_item_pic=0;
+            box_incoming.count=0;
+        } else if (now-box_last_line>30000) box_incoming.count=0;
+        box_last_line=now;
+        if (box_incoming.count==BOX_LINES) return;
+        BoxLine *line=&box_incoming.lines[box_incoming.count++];
+        line->x=x;
+        line->y=y;
+        copy_line(line->text,sizeof line->text,text,len);
+        /* (INFO's list starts with its heading, "USEABLE BY:" or the mod's "SPELLARCHERS:") */
+        const char *first=box_incoming.lines[0].text;
+        size_t n=strlen(first);
+        box_showing_info=n && first[n-1]==':' && !strpbrk(first,"0123456789");
+        if (box_showing_info) box_info=box_incoming;
+        else box_main=box_incoming;
+        if (SDL_getenv("DS_WIDE_ITEM_TRACE"))
+            fprintf(stderr,"[item-line] box %d,%d %dx%d at %d,%d \"%s\"\n",w.box.x,w.box.y,w.box.w,w.box.h,x,y,line->text);
         return;
     }
     if (kind==3) {

@@ -4,6 +4,23 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The wide inventory as agreed: the item parchment, windows on top, the shop's clicks** (6 December, both games)
+- An open item now shows on a parchment where the character sheet is, as on the boards approved
+  on 4 December: its picture, its name carved, then Value, Hands, Material, Small / Large, Hit,
+  Charges and the box's other lines as rows, read from what the game and the mod print in the
+  box. Its spell square and INFO stay where they work; after INFO, USABLE BY and the party who
+  can use it stay docked under the item until another item opens. It was the game's small box
+  blown up.
+- A second copy of the item box no longer shows over the equipment on the left, nor the leftovers
+  of a closed box behind the next window.
+- A window over the inventory (a spell's text from a scroll or a power square, the portrait's
+  EDIT NAME / DROP / CANCEL menu, a shop's question) opens over the wide board, by what it
+  belongs to, with a soft shadow: the whole screen no longer drops back to 4:3, and the black
+  shadow block is gone.
+- In a shop, a right-click on an item on the shelf opens its item box every time: the press
+  sometimes went on to the box's spell square, which opened where the shelf is, and showed the
+  spell's text instead. A click on the parchment closes the box, as a click on the box does.
+
 **The Look box whole beside the creature looked at** (5 December, both games)
 - A Look box (and any other window over the wide map) that opened where the pointer had just
   stood, as it does beside a person on the left of the view, no longer has a bite cut out of its
