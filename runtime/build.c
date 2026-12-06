@@ -417,7 +417,20 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
                   "* It takes a few minutes, and only this once.\n"
                   "* A window shows how far it has got.\n"
                   "* Nothing is sent anywhere.");
-    if (!ask(headless, g, msg)) return NULL;
+    if (!ask(headless, g, msg)) {
+        /* Not now, to a build that is only missing routines a run reached: play it as it is (it
+         * asks again next time). Closing here was "Dark Sun Recompiled closed with exit code 1",
+         * and the Loader wrote a crash report for it (2026-12-06). */
+        if (usable && !stale && !text && more && !force && compare == dir) {
+            fprintf(stderr, "[main] %s: played as built, without the routines it missed\n", g->title);
+            if (mod) remember_slot(marker, 0);
+            snprintf(out, sizeof out, "%s", dir);
+            *selected_dir = out;
+            return g;
+        }
+        fprintf(stderr, "[main] %s: not built (Not now)\n", g->title);
+        return NULL;
+    }
     if (!is_unbuilt(g)) {                         /* (the old module is loaded: let it go before it is overwritten) */
         const GameDesc *k = NULL;
         for (size_t i = 0; i < sizeof KNOWN / sizeof *KNOWN; i++) if (!strcmp(KNOWN[i].tag, g->tag)) k = &KNOWN[i];

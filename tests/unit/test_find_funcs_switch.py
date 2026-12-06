@@ -1,0 +1,87 @@
+"""The finder reads a Borland sparse switch whose `mov cx, N` the mod's INT stands in for, the INT
+followed by the NOPs of the rest of the bytes it replaced (no game files: the bytes are made here).
+
+Wake of the Ravager's abilities routine switches on the effect with "mov [bp-0Ch],ax / mov cx,9" just
+before its case list; DSCLOG2's NS_ABILITY site takes those 6 bytes (INT F5, its number, 3 NOPs). The
+`mov cx` was the original's second instruction and the NOPs pushed the INT out of the finder's window,
+so the switch was not seen: its arms ran as calls into the middle of the routine, and Adrenalin
+Control sent the game astray (a runaway loop, or a far call to 0000:0003 and the program closed,
+2026-12-06)."""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
+from dsimage import Decoder        # noqa: E402
+from find_funcs import Finder      # noqa: E402
+
+CS = 0x1000
+START = 0x0100
+TABLE = 0x0400
+VALUES = [7, 0x62, 2, 0x71, 0x74, 9, 11, 13, 17]          # (the effects with a case)
+
+
+class FakeImage:
+    def __init__(self, mem, int_originals):
+        self.mem = mem
+        self.int_originals = int_originals
+        self.segs = []
+        self.stub_target = {}
+        self._dec = Decoder(bytes(mem[CS * 16:CS * 16 + 0x10000]), base_offset=CS * 16)
+
+    def seg_of(self, lin):
+        return CS
+
+    def decode_at(self, cs, ip):
+        self._dec.pos = ip
+        try:
+            return self._dec.decode_one()
+        except (IndexError, KeyError):
+            return None
+
+    def u16(self, lin):
+        return self.mem[lin] | (self.mem[lin + 1] << 8)
+
+
+def image(original):
+    """The routine's switch as the game has it (ORIGINAL) or with the mod's INT in its place."""
+    n = len(VALUES)
+    code = bytes.fromhex('55 8b ec 98')                                # push bp / mov bp,sp / cbw
+    site = START + len(code)
+    code += bytes.fromhex('89 46 f4 b9') + n.to_bytes(2, 'little') if original else bytes.fromhex('cd f5 92 90 90 90')
+    code += bytes.fromhex('bb') + TABLE.to_bytes(2, 'little')          # mov bx, TABLE
+    code += bytes.fromhex('2e 8b 07 3b 46 f4 74 08 83 c3 02 e2 f3')    # cs:[bx] = [bp-0Ch]? next, loop
+    code += bytes.fromhex('e9 04 00')                                   # jmp to the default
+    code += bytes.fromhex('2e ff 67') + bytes([2 * n])                  # jmp cs:[bx+2N]
+    default = START + len(code)
+    code += bytes.fromhex('5d cb')                                      # pop bp / retf
+    arms = [default + 2 + 3 * k for k in range(n)]
+    code += b''.join(bytes.fromhex('5d cb 90') for _ in range(n))       # each arm returns
+    mem = bytearray(0x20000)
+    mem[CS * 16 + START:CS * 16 + START + len(code)] = code
+    table = b''.join(v.to_bytes(2, 'little') for v in VALUES) + b''.join(a.to_bytes(2, 'little') for a in arms)
+    mem[CS * 16 + TABLE:CS * 16 + TABLE + len(table)] = table
+    originals = {} if original else {CS * 16 + site: bytes.fromhex('89 46 f4 b9') + n.to_bytes(2, 'little')}
+    return FakeImage(mem, originals), arms
+
+
+class SwitchUnderSite(unittest.TestCase):
+    def tables(self, original):
+        img, arms = image(original)
+        f = Finder(img)
+        f.entries[CS * 16 + START] = CS
+        found = f.body(CS * 16 + START, CS)
+        tables = found[0]['tables']
+        return tables, arms
+
+    def test_game_switch(self):
+        tables, arms = self.tables(original=True)
+        self.assertEqual(list(tables.values()), [arms])
+
+    def test_switch_with_the_mods_int_for_mov_cx(self):
+        tables, arms = self.tables(original=False)
+        self.assertEqual(list(tables.values()), [arms])
+
+
+if __name__ == '__main__':
+    unittest.main()

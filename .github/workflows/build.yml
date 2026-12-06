@@ -117,6 +117,8 @@ jobs:
           [ -f game/ds1/DSUN.EXE ] || exit 0
           sh tools/build_all.sh "$PWD/mod/obsidian-edition"
           ccache --show-stats || true
+      - name: Python unit tests (the finder's switches, strings, shop price, keys)
+        run: python3 -m unittest discover -s tests/unit -p 'test_*.py' -v
       - name: Wide view unit tests (window mask, hit regions)
         run: sh tests/wide_units.sh
       - name: Check Ravager sprite bounds, draw signatures and rim clicks
