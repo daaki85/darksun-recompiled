@@ -78,6 +78,9 @@ The `build` workflow (`.github/workflows/build.yml`) runs two sizes of checks:
   request labelled `full checks`: the smaller set, and the Linux and Windows speed measurements,
   Shattered Lands built with TinyCC on Windows, and Wake of the Ravager's and the transfer utility's
   Windows first starts.
+- **Wake of the Ravager's wide map measured on Windows** (`tools/bench_ravager_wide.py`, in town
+  and in a fight, stock and wide, a lower rim rate with `DS_RAV_RIM_HZ=20`, zoom 2 and 5): only on a
+  pull request labelled `ravager wide bench`, or a run started by hand with no release tag.
 
 A change to Markdown files or `docs/` alone starts no run. A new push to a pull request, or to
 `main`, cancels the run it replaces. A release run (`release_tag`, or a pushed tag) first cancels

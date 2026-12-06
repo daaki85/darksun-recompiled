@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shattered Lands' figures in Wake of the Ravager (Phase 8): the checks behind docs/FIGURES.md, and
+"""Shattered Lands' figures in Wake of the Ravager (Phase 8): the checks behind docs/research/FIGURES.md, and
 a copy of the sequel's OBJEX.GFF with the party's figures taken from Shattered Lands.
 
     sl_figures.py report SL_DIR WR_DIR          the format checks, printed
@@ -12,7 +12,7 @@ a copy of the sequel's OBJEX.GFF with the party's figures taken from Shattered L
                                                     tables, chairs and other map artwork; walls kept)
 
 Nothing of either game is in the repository: everything is read from the owner's two installs.
-`sheet` needs Pillow. `build` was seen working in the game (docs/FIGURES.md, "Seen in the game").
+`sheet` needs Pillow. `build` was seen working in the game (docs/research/FIGURES.md, "Seen in the game").
 """
 import collections
 import glob
@@ -519,7 +519,7 @@ def squash(wr_dir, region, factor, out_dir, what='all'):
     the camera stay joined; furniture is squashed toward its base. A picture only ever placed on top
     of something (an entity height of 30 or more: a wall's upper part) keeps its picture and comes
     down by DROP through its height. Every picture keeps its size, so its anchor (OJFF +2, +4: the
-    bottom centre) still holds. Tried on Tyr in the game, 2026-11-20 (docs/FIGURES.md). WHAT
+    bottom centre) still holds. Tried on Tyr in the game, 2026-11-20 (docs/research/FIGURES.md). WHAT
     'furniture' leaves the structures and what stands on them alone (the owner's choice after the
     second comparison: walls at WR's height, tables and other map artwork squashed)."""
     furniture_only = what == 'furniture'
