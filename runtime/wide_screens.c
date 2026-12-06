@@ -2,6 +2,7 @@
 #include "shop_shelf.h"
 #include "wide_layout.h"
 #include <string.h>
+#include <stdlib.h>
 
 #include "conversation_art.h"
 #include "wide_windows.h"
@@ -255,9 +256,30 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
 
 int wide_screen_inventory(void) { return top_id==INVENTORY_WINDOW; }
 int wide_screen_open(void) { return layout.count!=0; }
+/* The talk boxes are wider than the game's, but their controls (the arrows, MORE) keep the
+ * interface's square 5x at the box's right end: stretched with the rest, MORE's arrow ran
+ * into the box's bevel. The guest column a display column of region I shows. */
+static int talk_box(unsigned i)
+{
+    return layout.count && top_id && (speaker(top_id) || replies(top_id)) &&
+           (i==layout.count-1 || (i==0 && replies(top_id)));
+}
+static int guest_column(unsigned i,PanelRegion r,int col)
+{
+    if (talk_box(i) && col>=r.display.w-CONVERSATION_CONTROLS_WIDTH)
+        return r.guest.x+r.guest.w-1-(r.display.w-1-col)/5;
+    return r.guest.x+col*r.guest.w/r.display.w;
+}
+
 int wide_screen_hit(int x,int y,int *gx,int *gy)
 {
-    if (panel_hit(&layout,x,y,gx,gy)) return 1;
+    for (unsigned i=0;i<layout.count;i++) {
+        PanelRegion r=layout.regions[i];
+        if (!panel_contains(r.display,x,y)) continue;
+        *gx=guest_column(i,r,x-r.display.x);
+        *gy=r.guest.y+(y-r.display.y)*r.guest.h/r.display.h;
+        return 1;
+    }
     /* A speaker's words with no replies yet: the game takes a click anywhere to go on, as
      * on its own screen, so a click off the box still reaches it (where the stock screen at
      * 5x has that point, kept on the screen). */
@@ -269,7 +291,7 @@ int wide_screen_hit(int x,int y,int *gx,int *gy)
     return 1;
 }
 
-static void paint_dialogue(uint32_t *dst,const uint32_t *palette);
+static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *live,const uint8_t *pointer);
 
 /* Transfer only the ink the guest actually printed. This preserves adjusted
  * abilities, class skills and item names, even when the helper changes them. */
@@ -532,7 +554,7 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
                 if (!inventory && col>=r.display.w-20 && (row<20 || row>=r.display.h-20) &&
                     (i==layout.count || (i==1 && replies(top_id))) &&
                     !conversation_stone_pixel(r.display,col,row)) continue;
-                unsigned offset=gy*320+r.guest.x+col*r.guest.w/r.display.w;
+                unsigned offset=gy*320+guest_column(i-1,r,col);
                 /* Shorten the message bar by eight guest pixels, preserving its cap. */
                 if (sheet_ink>=0 && r.guest.x==48 && gy>=161) {
                     if (col>=r.display.w-32) continue;
@@ -547,7 +569,7 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
             }
         }
     }
-    if (!inventory) paint_dialogue(dst,palette);
+    if (!inventory) paint_dialogue(dst,palette,live,pointer);
     else if (wide_screen_inventory() && wide_shop_ready()) {
         if (conversation_art_load(sequel,g_game->tsr_cs!=0))
             conversation_heading(dst,(PanelRect){1000,148,600,45},"Merchant",0xfff8f4dd,1);
@@ -682,7 +704,35 @@ void wide_screen_text(CPU *c,int kind)
     fresh_speech=0;
 }
 
-static void paint_dialogue(uint32_t *dst,const uint32_t *palette)
+/* The reply the game lights under its pointer: in the game's own reply box, a second ink
+ * besides the replies' own (both warm: red well above blue), its middle row. Returns the
+ * display row of region R it falls on, or -1, and the lit ink. */
+static int lit_reply(const uint32_t *palette,const uint8_t *live,const uint8_t *pointer,PanelRegion r,uint32_t *ink)
+{
+    unsigned count[256]={0};
+    long rows[256]={0};
+    /* (the controls column, MORE and the arrows, lights on its own) */
+    int right=r.guest.x+r.guest.w-CONVERSATION_CONTROLS_WIDTH/5;
+    for (int y=r.guest.y;y<r.guest.y+r.guest.h && y<200;y++)
+        for (int x=r.guest.x;x<right && x<320;x++) {
+            unsigned i=y*320+x, c=palette[live[i]];
+            int red=(c>>16)&255, blue=c&255;
+            if (pointer[i] || red<150 || blue>100 || red-blue<100) continue;
+            count[live[i]]++;
+            rows[live[i]]+=y;
+        }
+    unsigned first=0,second=0;
+    for (unsigned c=1;c<256;c++) {
+        if (count[c]>count[first]) { second=first; first=c; }
+        else if (count[c]>count[second]) second=c;
+    }
+    if (count[second]<12) return -1;
+    *ink=palette[second];
+    int gy=(int)(rows[second]/count[second]);
+    return (gy-r.guest.y)*r.display.h/r.guest.h;
+}
+
+static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *live,const uint8_t *pointer)
 {
     const uint32_t yellow=0xffffdf40,white=0xfff8f4dd;
     PanelRect speech=layout.regions[layout.count-1].display;
@@ -706,11 +756,15 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette)
     }
     conversation_slab(dst,palette,box);
     conversation_heading(dst,(PanelRect){box.x+30,box.y+30,box.w-CONVERSATION_CONTROLS_WIDTH-60,44},reply_title,white,0);
+    uint32_t lit_ink=yellow;
+    int lit=lit_reply(palette,live,pointer,layout.regions[0],&lit_ink);
     for(unsigned i=0;i<visible;i++){
         char number[8];
         snprintf(number,sizeof number,"%u.",i+1);
         int y=box.y+65+(int)i*40;
         conversation_text(dst,(PanelRect){box.x+28,y,50,40},number,white);
-        conversation_text(dst,(PanelRect){box.x+80,y,box.w-CONVERSATION_CONTROLS_WIDTH-110,40},choices[i],yellow);
+        /* (lit as the game lights it: the row nearest the game's lit reply) */
+        int here=lit>=0 && abs(lit-(85+(int)i*40))<=20;
+        conversation_text(dst,(PanelRect){box.x+80,y,box.w-CONVERSATION_CONTROLS_WIDTH-110,40},choices[i],here?lit_ink:yellow);
     }
 }
