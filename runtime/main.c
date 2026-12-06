@@ -891,7 +891,10 @@ int main(int argc, char **argv)
     else if (mod) g_game = mod_setup(mod, headless);
     else if (g_game_dir) g_game = game_in(g_game_dir);
     else g_game = choose_game(headless);
-    if (!g_game) return 1;
+    if (!g_game) {                           /* (said why, or the player closed the picker; a line in the log either way) */
+        fprintf(stderr, "[main] no game to start%s%s\n", g_game_dir ? ": none known in " : "", g_game_dir ? g_game_dir : "");
+        return 1;
+    }
     { extern const char *g_cd_dir;          /* the mod's Loader starts the game as --game <game> --cd <mod>/dos */
       if (g_cd_dir && !strcmp(g_game->tag, "ds1") && by_tag("ds1o") && mod_dos_dir(g_cd_dir)) {
           g_game = by_tag("ds1o");
