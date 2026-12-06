@@ -169,6 +169,7 @@ int  host_key_pop(uint16_t *word, int peek);     /* BIOS keyboard buffer */
 uint8_t host_scancode(void);                     /* port 60h */
 void host_mouse(int *x, int *y, int *buttons);
 void host_mouse_set(int x, int y);
+int mouse_events_pending(void);   /* (bios.c: mouse events the handler has not had yet) */
 int  host_headless(void);
 
 void trace(const char *fmt, ...);

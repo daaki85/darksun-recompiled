@@ -167,6 +167,23 @@ and 34 from the right and bottom, so the game draws its pointer whole there,
 in its current mode. The mouse driver's range reaches its end at guest column
 319 and row 199 (639, not 638), or the right and bottom edges never scroll.
 
+A drag with the wheel held (the mod's SCROLLING) moves the view by how far the
+game's pointer has gone since the press, and that pointer stops at the game's
+own screen: the drag stopped there, and the rim point's mapping (`wide_rim_point`,
+for the outer map) then threw the view about. Zoomed right out the game's screen
+is a third of the window's width. While the wheel is held `host.c` follows the
+mouse in map pixels from the window's corner (`wide_drag_point`, so the game's
+view moving in the window where the map meets its edge changes nothing) and,
+where the game's pointer would go past 24 pixels of its screen's edge on its
+way out, lets the drag go and takes it again from the far side (a release and
+a press each held until the mod's handler has had it, `queue_button(..., 1)`:
+the mod takes the two told together for no drag). It lets go well inside the
+edges, or Ravager scrolls by itself at the release. A drag can start anywhere
+on the map (from the game's middle when the press is outside its screen). The
+view then moves one map pixel for each one the hand moves, within a few pixels
+(the mod keeps the view to 8-pixel steps, at each new press too), at 2x, 3x
+and 5x in both games.
+
 The thin dark lines along the tiles' edges in the same recording were the
 game's own (the floor of a redrawn rectangle skipped its last row on a
 tile's first row, so the helper's night colours went on it twice); the mod

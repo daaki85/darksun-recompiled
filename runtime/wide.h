@@ -53,6 +53,9 @@ int wide_rim_click(int wx, int wy, int *x, int *y);
  * the pointer of its chosen mode there (walk, look, talk...), and a right click there turns
  * the mode as anywhere on its own screen. */
 int wide_rim_point(int wx, int wy, int *x, int *y);
+/* The mouse anywhere over the wide map, in map pixels from the window's corner (a drag with the
+ * wheel held follows it there); 0 off the map (a window open, a full screen). */
+int wide_drag_point(int wx, int wy, int *x, int *y);
 int wide_rim_follow(int *x, int *y);
 void wide_rim_cancel(void);
 extern int wide_world_objects, wide_world_terrain;
