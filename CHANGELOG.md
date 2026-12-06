@@ -4,6 +4,16 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The item parchment's text, from Daaki's play** (6 December, both games)
+- Every line is in the rows' font and size: a long blurb (Shadowseeker's) no longer drops to a
+  smaller one; when a weapon's trait needs the room, the blurb gives way instead.
+- A weapon trait's text can be 224 letters, its whole effect (DSI4 rows from the Loader; DSI2
+  and DSI3 still read).
+- A gem's box was empty: the ink was guessed from under its picture, where a gem's box has only
+  paper speckles, so the lines were drawn in the paper's colour. The ink is now read from the
+  box's printed lines against its bare paper.
+- An armour piece's short picture no longer carries the top of the box's first line under it.
+
 **The wide inventory's loose ends from Daaki's play** (6 December, both games)
 - Opening a second item while one was open left a strip of the old small box between the
   equipment and the pack, and after the parchment closed that strip stayed over the ATTRIBUTES
