@@ -193,12 +193,18 @@ class Finder:
                 add_bx_cx = True
             if j.mnemonic == 'int':
                 # the mod's INT standing in for `mov cx, N` (its handler does the mov): the
-                # original bytes say N (the creation screen's click routine, PROBE_RS_CLICK)
-                orig = self.img.int_originals.get(cs * 16 + j.address, b'')
-                if len(orig) >= 3 and orig[0] == 0xB9:
-                    cx_imm = orig[1] | (orig[2] << 8)
-                elif len(orig) >= 3 and orig[0] == 0xBB:
-                    bx_imm = orig[1] | (orig[2] << 8)
+                # original bytes say N (the creation screen's click routine, PROBE_RS_CLICK),
+                # first or after others (Wake of the Ravager's NS_ABILITY: "mov [bp-0Ch],ax /
+                # mov cx,9" before the abilities routine's effect switch; missed, its arms were
+                # run as calls into the middle and Adrenalin Control sent the game astray,
+                # 2026-12-06)
+                for oi in self.original_insns(cs, j.address):
+                    if oi.mnemonic == 'mov' and oi.op1 and oi.op1.type == OpType.REG16 and oi.op2 \
+                            and oi.op2.type in (OpType.IMM8, OpType.IMM16):
+                        if repr(oi.op1) == 'cx':
+                            cx_imm = oi.op2.disp & 0xFFFF
+                        elif repr(oi.op1) == 'bx':
+                            bx_imm = oi.op2.disp & 0xFFFF
                 continue
             if not (j.op1 and j.op1.type == OpType.REG16 and j.op2
                     and j.op2.type in (OpType.IMM8, OpType.IMM16)):
@@ -228,6 +234,31 @@ class Finder:
             a = base + ((start + 2 * k) & 0xFFFF)
             arms.append(self.img.u16(a))
         return arms
+
+    def original_insns(self, cs, ip):
+        """The game's instructions the mod's INT at CS:IP stands in for (its original bytes),
+        decoded in place; none if it stands in for none."""
+        orig = self.img.int_originals.get(cs * 16 + ip, b'')
+        if not orig:
+            return []
+        b = cs * 16
+        blob = bytearray(self.img.mem[b:b + 0x10000])
+        blob[ip:ip + len(orig)] = orig
+        d = Decoder(bytes(blob), base_offset=b)
+        d.pos = ip
+        out = []
+        while d.pos < ip + len(orig):
+            try:
+                out.append(d.decode_one())
+            except (IndexError, KeyError):
+                break
+        return out
+
+    @staticmethod
+    def before(seen, ip, n=10):
+        """The N instructions before IP, by address, less the NOPs a mod's INT leaves after it (the
+        rest of the bytes it stands in for): they pushed that INT out of the window."""
+        return [seen[a] for a in sorted(seen) if a < ip and seen[a].mnemonic != 'nop'][-n:]
 
     def body(self, lin, cs):
         ip0 = lin - cs * 16
@@ -290,7 +321,7 @@ class Finder:
                     if o and o.type == OpType.FAR:
                         calls.add(self.far_lin(o.far_seg, o.disp))
                         break
-                    prev = [seen[a] for a in sorted(seen) if a < ip][-10:]
+                    prev = self.before(seen, ip)
                     arms = self.jump_table(cs, prev, ins)
                     if arms:
                         tables[ip] = arms
@@ -313,7 +344,7 @@ class Finder:
                     # `mov di, chars / mov cx, N / repne scasb / ... / call [di+table]`: a table of N
                     # near routines in this segment, picked by a character (the run-time's printf,
                     # its %d and %s handlers; DS is CS there). Seeded while they decode as code.
-                    prev = [seen[a] for a in sorted(seen) if a < ip][-10:]
+                    prev = self.before(seen, ip)
                     n = [p.op2.disp for p in prev if p.mnemonic == 'mov' and p.op1 and repr(p.op1) == 'cx'
                          and p.op2 and p.op2.type == OpType.IMM16]
                     if n and 0 < n[-1] <= 32 and any(p.mnemonic.startswith('repne') or p.prefix.startswith('rep') for p in prev):
