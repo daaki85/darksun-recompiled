@@ -285,6 +285,13 @@ def main(argv=None):
                     delta = module['seg'] * 16 - module['file']
                     if img.mem[delta+site:delta+site+5] == bytes.fromhex('66 ff 76 06 9a'):
                         sheet_sites[delta+function] = (site-module['file'], event)
+                        # The windowed print it calls (the item box, INFO and every other window
+                        # over the inventory print through it): the wide item board reads its lines.
+                        at = delta + site + 5
+                        printer = int.from_bytes(img.mem[at+2:at+4], 'little') * 16 + \
+                            int.from_bytes(img.mem[at:at+2], 'little')
+                        if img.mem[printer:printer+3] == bytes.fromhex('55 8b ec'):
+                            panel_hooks[printer] = 12
             if module['file'] <= prepare_file < draw_file < module['file'] + module['size']:
                 delta = module['seg'] * 16 - module['file']
                 prepare = delta + prepare_file

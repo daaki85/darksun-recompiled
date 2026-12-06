@@ -966,6 +966,8 @@ static void shop_page(CPU *cpu)
 /* Run the same prepare and paint pair used by native MORE, without changing
  * pages or sending input. Enter only from the native idle event wait. The
  * guest keeps its new slot/quote records so the next click sees the repaint. */
+static int shop_swallow;   /* (the player's button held after a routed press: kept up) */
+
 static void refresh_buyback(CPU *cpu)
 {
     if (refreshing_stock || !shop_segment || !have_stock_heads || cpu->ds!=ds) return;
@@ -1085,6 +1087,12 @@ void wide_shop_mouse(int *x,int *y,int *b)
     if (!lock || wide_drawing) return;
     SDL_LockMutex(lock);
     uint64_t now=host_us();
+    /* After a routed press the player's own button, still down, is not a second
+     * press where the box it opened now lies (its power square over the shelf). */
+    if (shop_swallow) {
+        if (*b) *b=0;
+        else shop_swallow=0;
+    }
     if (shop_action!=SHOP_IDLE) {
         *b=0;
         if (now-shop_started>3000000 || !wide_screen_inventory()) shop_action=SHOP_IDLE;
@@ -1113,7 +1121,7 @@ void wide_shop_mouse(int *x,int *y,int *b)
         } else if (shop_action==SHOP_RELEASE) {
             *x=selected.x;*y=selected.y-8;
             if (now<shop_deadline) *b=select_button;
-            else shop_action=SHOP_IDLE;
+            else { shop_action=SHOP_IDLE; shop_swallow=1; }
         }
     }
     SDL_UnlockMutex(lock);
