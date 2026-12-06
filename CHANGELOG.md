@@ -14,9 +14,8 @@ What changed, newest first. The dates are the commits'.
 - The mouse's place on the wide map is worked out under that lock, so a zoom changing in the
   game's thread cannot send the game a point outside the screen.
 - The wide inventory's click regions have room for 32 and never write past it.
-- A translation's longer strings are looked for and moved only in conventional memory (never the
-  helper's upper memory or the HMA), and `image.bin` and `layout.json` are written whole, so a
-  stopped run cannot leave a translated image that a rerun translates again.
+- A translation's `image.bin` and `layout.json` are written whole, so a stopped run cannot leave a
+  translated image that a rerun translates again.
 - The README is the players' front page; the build steps moved to docs/BUILDING.md.
 
 **The wide view** (4 December, both games, on by default; pull requests #57 to #79)

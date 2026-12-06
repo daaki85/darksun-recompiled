@@ -54,8 +54,6 @@ FILE_NAME = 'DSUN_STRINGS.TXT'      # beside DSUN.EXE: tools/build_game.py and r
 STACK_MARGIN = 0x10                 # DGROUP's top (its stack's) stays below 64 KB by this much
 NEAR = 12                           # instructions either side of an immediate that may name DGROUP (DS, SS)
 STRIDES = range(2, 65)              # the strides a table of near pointers is looked for at
-GAME_MEMORY_START = 0x500           # past the interrupt table and the BIOS's data area
-GAME_MEMORY_END = 0xA0000           # conventional memory's end: video memory, upper memory and the HMA above
 
 
 class StringsError(Exception):
@@ -249,11 +247,8 @@ class Game:
                           f'({", ".join(f"{x:05X}" for x in reads[:4])}{", ..." if len(reads) > 4 else ""}): '
                           f'if those are the string\'s, they show the English')
         w, seg = struct.pack('<H', off), struct.pack('<H', self.dseg)
-        # Only the conventional memory past the interrupt table and the BIOS's data: the helper's
-        # upper memory, the video memory and the HMA hold none of the game's pointers, and a
-        # number there that only looks like one must not be rewritten.
-        mem, lim = bytes(self.mem), min(len(self.mem), GAME_MEMORY_END) - 4
-        p = mem.find(w, GAME_MEMORY_START)
+        mem, lim = bytes(self.mem), len(self.mem) - 4
+        p = mem.find(w)
         while 0 <= p < lim:
             if not self.code[p] and not self.code[p + 1]:
                 if mem[p + 2:p + 4] == seg:
