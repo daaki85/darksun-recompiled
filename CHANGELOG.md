@@ -18,6 +18,8 @@ What changed, newest first. The dates are the commits'.
   tangle, the staff sling's stinkpots, the polearm's reach, the lotulis' and double spear's second
   foe, the trikal's trip; one sentence, and its numbers once INFO is pressed. Carved Q, X and Z
   for names (QUARTERSTAFF).
+- With the Loader, every item's parchment has a short line on what it is (each weapon and
+  armour kind, shields, bracers, robes, rings, wands, scrolls, fruit, the lights and the rest).
 - A second copy of the item box no longer shows over the equipment on the left, nor the leftovers
   of a closed box behind the next window.
 - A window over the inventory (a spell's text from a scroll or a power square, the portrait's
@@ -27,6 +29,14 @@ What changed, newest first. The dates are the commits'.
 - In a shop, a right-click on an item on the shelf opens its item box every time: the press
   sometimes went on to the box's spell square, which opened where the shelf is, and showed the
   spell's text instead. A click on the parchment closes the box, as a click on the box does.
+
+**Figures in the wide map's outer part keep up in a fight** (6 December, both games)
+- A figure outside the middle of the wide view no longer stays in its attack after its turn: a
+  blow, a spell or the end of a turn changes a figure's pose without moving it, and in a fight the
+  game can go seconds without a new picture, so the outer map went on showing the old pose. It
+  now redraws a figure whose pose changed, as it did one that moved.
+- A thief who comes out of hiding (or an invisible creature seen) in the outer part of the view
+  turns solid there at once, instead of staying see-through until the next move.
 
 **The pointer clean over options, buttons and replies** (6 December, both games)
 - Moving the pointer over a lit option, a button, a reply or an icon and then away no longer drags
