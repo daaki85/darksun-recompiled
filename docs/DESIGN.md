@@ -153,16 +153,6 @@ handle 0. The two game folders are mounted as `C:\DSUN` and `C:\RAVAGER`
 (`dos_mount`: a first path component that names a mount stands for that
 host folder), the utility's defaults, so a player need only press Enter.
 
-## The wide view
-
-The 16:9 map, its zoom and the wide inventory, shops and talk are drawn by the host around the
-game's own drawing: the game draws its view several times a frame into a sandboxed copy of its
-memory, a page at a time, and the host stitches the pages. [WIDE-SCREENS.md](WIDE-SCREENS.md) is
-the index: each screen's presentation, then [Shattered Lands' map](SHATTERED-LANDS-WIDE.md) and
-[Wake of the Ravager's](RAVAGER-WIDE-MAP.md), with their redraw notes
-([SL](SL-WIDE-REDRAW-WRITES.md), [Ravager](RAVAGER-WIDE-REDRAW.md),
-[Ravager's writes](RAVAGER-REDRAW-WRITES.md)).
-
 ## Things the game does that needed handling
 
 - **The overlay manager** still has its init in Borland's `_INIT_` table and

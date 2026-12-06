@@ -6,7 +6,7 @@ to do when something goes wrong. How the program works inside is in
 [DESIGN.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/DESIGN.md); where the project stands is in
 [STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md).
 
-**Read this first.** The project is an alpha. What has been played
+**Read this first.** The project is a prototype. What has been played
 through on it is the start of each game: the intro, the menus, character
 creation, the arena of Draj and the slave pens' first fights with saving and
 loading, with the mod the first stretch of the sewers from a save at the pens'
@@ -279,7 +279,7 @@ and no game.gog: the CD's files are missing` when it finds neither.
   Set `DS_WIDE=0` to use the original 4:3 display throughout. **F11** or **Alt+Enter** switches to full
   screen and back. Closing the window ends the game at once, without saving.
   The size and full screen are remembered for the next start in `dsun.ini`
-  beside the program (`window=960x540`, `fullscreen=0`, `zoom=3`); another line,
+  beside the program (`window=960x720`, `fullscreen=0`, `zoom=3`); another line,
   `scale=linear`, smooths the picture instead of the sharp pixels
   (`scale=nearest`, the default). Started from the Obsidian Edition's Loader, the size and full
   screen are the Loader's **Game window** choice instead (16:9 sizes with the wide view), which it
@@ -304,7 +304,7 @@ way round. Saving in *Shattered Lands* is in its exit menu: Escape opens
 exits to DOS, which here closes the program. Load from the title menu's
 LOAD SAVED GAME.
 
-Back your saves up now and then. The program is an alpha and an error
+Back your saves up now and then. The program is a prototype and an error
 past the tested part of the game could leave a half-written file.
 
 ## Sound

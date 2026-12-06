@@ -2,8 +2,8 @@
 
 What to try, in an order that finds the most with the least time, and what
 to send back when something is off. Everything here was run on Linux and
-under Wine before this build was packed; CI's Windows jobs build and start
-each game from the zip, but the mouse and the window want a person.
+under Wine before this build was packed; the mouse and the window have not
+been tried on Windows itself since the last fix.
 
 ## Setting up
 

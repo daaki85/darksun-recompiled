@@ -1,13 +1,5 @@
 # Status
 
-## Now (6 December 2026)
-
-The latest release is the [0.1.3 alpha](https://github.com/daaki85/darksun-recompiled/releases/tag/v0.1.3-alpha)
-(2 December, made for Obsidian Edition 2.20.3). Since it, the main branch has the wide view for
-both games, on by default (CHANGELOG, 4 December), and the fixes from Daaki's plays on it; the
-next release carries them, with the Linux download. What was played is as below: the openings of
-both games, and with the mod the stretches named in the 0.1 alpha's section.
-
 ## The 0.1 alpha (30 November 2026, for Obsidian Edition 2.20.0)
 
 Checked on this build, as a player's program has it (`-DGAME_BUILDS=none`, each game built from
