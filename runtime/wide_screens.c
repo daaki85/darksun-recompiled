@@ -2,6 +2,7 @@
 #include "shop_shelf.h"
 #include "wide_layout.h"
 #include <string.h>
+#include <stddef.h>
 #include <stdlib.h>
 
 #include "conversation_art.h"
@@ -99,7 +100,7 @@ static const int8_t *selected_hit;
 typedef struct {
     char name[32],kind[24];
     uint8_t hands[4];
-    char heading[24],sentence[96],info[224],blurb[128];
+    char heading[24],sentence[96],info[224],blurb[128],full[40];
 } ItemRow;
 static ItemRow item_rows[512];
 static unsigned item_row_count,board_member;
@@ -116,16 +117,21 @@ static void read_item_rows(void)
     char header[4];
     uint16_t count=0;
     item_row_count=0;
-    if (file && SDL_RWread(file,header,4,1)==1 && !memcmp(header,"DSI2",4) &&
+    int full=0;   /* (DSI3 adds the full name; a DSI2 Loader's rows end at the blurb) */
+    if (file && SDL_RWread(file,header,4,1)==1 &&
+        (!memcmp(header,"DSI2",4) || (full=!memcmp(header,"DSI3",4))) &&
         SDL_RWread(file,one_hand_names,sizeof one_hand_names,1)==1 &&
         SDL_RWread(file,&count,2,1)==1) {
         if (count>512) count=512;
-        item_row_count=(unsigned)SDL_RWread(file,item_rows,sizeof item_rows[0],count);
-        for (unsigned i=0;i<4;i++) one_hand_names[i][15]=0;
-        for (unsigned i=0;i<item_row_count;i++) {
-            ItemRow *r=&item_rows[i];
-            r->name[31]=r->kind[23]=r->heading[23]=r->sentence[95]=r->info[223]=r->blurb[127]=0;
+        size_t size=full?sizeof item_rows[0]:offsetof(ItemRow,full);
+        while (item_row_count<count) {
+            ItemRow *r=&item_rows[item_row_count];
+            memset(r,0,sizeof *r);
+            if (SDL_RWread(file,r,size,1)!=1) break;
+            r->name[31]=r->kind[23]=r->heading[23]=r->sentence[95]=r->info[223]=r->blurb[127]=r->full[39]=0;
+            item_row_count++;
         }
+        for (unsigned i=0;i<4;i++) one_hand_names[i][15]=0;
     }
     if (file) SDL_RWclose(file);
 }
@@ -143,6 +149,31 @@ static void name_key(char *out,size_t size,const char *text)
 }
 
 /* The row whose name begins the box's (the box adds the plus: "Long Sword +1"). */
+/* The thief gear lines the helpers add to an item's box (DSCLOG's and DSCLOG2's ib_hide,
+ * ib_quiet, ib_belt, ib_elf_*, ib_climb): a skill's short name, then its bonus or chance. */
+static const char *const thief_skills[][2]={
+    {"Hide","Hide in shadows"},{"Silent","Move silently"},{"Pick","Pick pockets"},
+    {"Lock","Open locks"},{"Climb","Climb walls"}};
+static const char *thief_skill_name(const char *word)
+{
+    for (unsigned i=0;i<sizeof thief_skills/sizeof *thief_skills;i++)
+        if (!strcmp(word,thief_skills[i][0])) return thief_skills[i][1];
+    return NULL;
+}
+static int thief_line(const char *t)
+{
+    for (const char *q=t;q;) {
+        const char *sp=strchr(q,' ');
+        char word[16];
+        if (!sp || sp-q>=(long)sizeof word) return 0;
+        memcpy(word,q,(size_t)(sp-q)); word[sp-q]=0;
+        if (!thief_skill_name(word) || !(sp[1]=='+' || (sp[1]>='0' && sp[1]<='9'))) return 0;
+        q=strstr(sp,", ");
+        if (q) q+=2;
+    }
+    return 1;
+}
+
 static const ItemRow *item_row_for(const char *shown)
 {
     char want[160],key[40];
@@ -184,12 +215,27 @@ static void read_party_text(CPU *cpu,unsigned ds)
             memset(natural_hit,-128,sizeof natural_hit);
         if (file) SDL_RWclose(file);
     }
-    PartyText *row=&party_text[member];
-    if (table && at+bytes<=0xa0000 && row->classes[0] &&
-        !row->classes[sizeof row->classes-1] && !row->kit[sizeof row->kit-1] &&
-        !memcmp(cpu->mem+at,row->identity,bytes)) {
-        selected_text=row;
-        selected_hit=natural_hit[member];
+    /* The row is the one whose sheet is this one: the Loader numbers its rows by creature, the
+       sheet table by sheet, and its copy is up to a pass old (a few changed bytes: hit points,
+       points, a timer), so the closest sheet wins if few bytes differ. */
+    int best=-1;
+    unsigned best_diff=9;
+    for (int r=0;r<4;r++) {
+        PartyText *row=&party_text[r];
+        if (!row->classes[0] || row->classes[sizeof row->classes-1] || row->kit[sizeof row->kit-1]) continue;
+        unsigned diff=0;
+        for (unsigned i=0;i<bytes && diff<best_diff;i++) diff+=cpu->mem[at+i]!=row->identity[i];
+        if (diff<best_diff || (diff==best_diff && r==(int)member)) { best=r; best_diff=diff; }
+    }
+    if (best>=0) {
+        selected_text=&party_text[best];
+        selected_hit=natural_hit[best];
+    } else if (path && *path) {
+        static uint64_t said;
+        if (!said || now-said>60000000ull) {
+            said=now;
+            fprintf(stderr,"[wide-sheet] member %u matches none of the Loader's sheets\n",member);
+        }
     }
 }
 
@@ -476,8 +522,26 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *
  * taken off the portrait column (the stock printer wraps at x=320, nine
  * scanlines down: the saved background goes back under the suffix and its
  * shadow). */
+/* Whether LIVE still shows the last item box where it stood: right after a
+ * box closes, or as the game swaps one box for the next, the list can hold
+ * the inventory alone for a picture or two while the old box's pixels are
+ * still there; kept, they showed on the wide board (a strip of the old box
+ * by the pack, and over the sheet's lines once the box closed). */
+static int shows_last_box(const uint8_t *live)
+{
+    if (!have_item_back || back_box.w<=0 || back_box.h<=0) return 0;
+    long same=0,all=0;
+    for (int y=back_box.y;y<back_box.y+back_box.h && y<200;y++)
+        for (int x=back_box.x;x<back_box.x+back_box.w && x<320;x++) {
+            all++;
+            same+=item_back[y*320+x]==live[y*320+x];
+        }
+    return all && same*10>=all*6;
+}
+
 static void keep_inventory(const uint8_t *live)
 {
+    if (shows_last_box(live)) return;
     uint8_t *frame=back_history[back_newest=(back_newest+1)%BACK_HISTORY];
     memcpy(frame,live,320*200);
     int ink=!wide_shop_ready() && conversation_art_load(sequel,g_game->tsr_cs!=0) ? inventory_sheet_ink(live) : -1;
@@ -820,6 +884,22 @@ static int item_power_shown(const uint8_t *src,PanelRect g)
     return other>20;
 }
 
+/* The colour the game prints its item box's lines in: the commonest colour
+ * among the box's text rows that the bare parchment above its value lacks. */
+static uint32_t native_box_ink(const uint32_t *palette,const uint8_t *src)
+{
+    if (item_box.w<40 || item_box.h<40) return 0;
+    uint8_t paper[256]={0};
+    for (int y=item_box.y+7;y<item_box.y+10;y++)
+        for (int x=item_box.x+40;x<item_box.x+70;x++) paper[src[y*320+x]]=1;
+    unsigned count[256]={0},best=0;
+    for (int y=item_box.y+ITEM_PIC_Y+ITEM_PIC+2;y<item_box.y+item_box.h-6 && y<200;y++)
+        for (int x=item_box.x+4;x<item_box.x+item_box.w-44 && x<320;x++)
+            if (!paper[src[y*320+x]]) count[src[y*320+x]]++;
+    for (unsigned c=1;c<256;c++) if (count[c]>count[best]) best=c;
+    return count[best]>=20 ? palette[best] : 0;
+}
+
 static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
 {
     static uint8_t stone[320*200],patch[90*125];
@@ -833,7 +913,13 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
         for (int dy=0;dy<scale;dy++) for (int dx=0;dx<scale;dx++)
             dst[(p.y+ty*scale+dy)*WIDE_OUTPUT_W+p.x+tx*scale+dx]=c;
     }
-    const uint32_t ink=sequel?0xff2a1408:0xff240c04, label=sequel?0xff6a3418:0xff6c2c10;
+    /* (one ink for every line, the game's own: what its small box prints in) */
+    static uint32_t box_ink;
+    if (!box_showing_info) {
+        uint32_t found=native_box_ink(palette,src);
+        if (found) box_ink=found;
+    }
+    const uint32_t ink=box_ink?box_ink:sequel?0xff2a1408:0xff240c04, label=ink;
     /* The picture, the power square and INFO as the box has them now (its
      * picture kept from its first page while INFO's list shows). */
     if (!box_showing_info) {
@@ -898,6 +984,20 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
             const char *v=colon+1;
             while (*v==' ') v++;
             snprintf(rows[nrows++].value,64,"%s",v);
+        } else if (thief_line(t)) {
+            /* (the helpers' thief gear lines, "Silent +10", "Pick +5, Lock +5": a row a skill,
+             * named in full, so the bonus doesn't read as part of the item's name) */
+            char part[64];
+            snprintf(part,sizeof part,"%s",t);
+            for (char *q=part,*next;q && *q && nrows<BOX_LINES;q=next) {
+                next=strstr(q,", ");
+                if (next) { *next=0; next+=2; }
+                char *sp=strchr(q,' ');
+                if (!sp) break;
+                *sp=0;
+                rows[nrows].label=thief_skill_name(q);
+                snprintf(rows[nrows++].value,64,"%s",sp+1);
+            }
         } else if (!strcmp(t,"HEAVY")) {
             heavy=1;
         } else {
@@ -954,6 +1054,22 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
             for (unsigned j=0;j<sizeof order/sizeof order[0];j++) if (!strcmp(rows[i].label,order[j])) known=(int)j;
             if (k<sizeof order/sizeof order[0] ? known==(int)k : known<0) sorted[nsorted++]=rows[i];
         }
+    /* (the name in full where the game cut it short to fit its box: "Ring of
+     * Protection +1" for its "Ring/Protection +1") */
+    size_t cut=weapon?strlen(weapon->name):0;
+    if (weapon && weapon->full[0] && !strncmp(name,weapon->name,cut)) {
+        char whole[160];
+        const char *rest=name+cut;
+        snprintf(whole,sizeof whole,"%s%s%s",weapon->full,*rest && *rest!=' '?" ":"",rest);
+        snprintf(name,sizeof name,"%s",whole);
+    }
+    /* (a plus after the name gets its space: "Ashen Robe +1", not "Ashen Robe+1") */
+    for (size_t i=1;name[i] && strlen(name)+1<sizeof name;i++)
+        if ((name[i]=='+' || name[i]=='-') && name[i+1]>='0' && name[i+1]<='9' && name[i-1]!=' ') {
+            memmove(name+i+1,name+i,strlen(name+i)+1);
+            name[i]=' ';
+            break;
+        }
     int head_x=left+ITEM_PIC*5+36, room=item_power_display.x-24-head_x;
     int head_scale=4;
     while (head_scale>2 && parchment_capitals(NULL,0,0,name,head_scale,head_scale,ink)>room) head_scale--;
@@ -978,8 +1094,8 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
     if (weapon && weapon->heading[0]) {
         const char *text=box_info.count && weapon->info[0]?weapon->info:weapon->sentence;
         y+=20;
-        parchment_capitals(dst,left,y,weapon->heading,4,4,ink);
-        y+=48;
+        parchment_text(dst,(PanelRect){left,y,width,40},weapon->heading,ink,4);
+        y+=44;
         int scale=4,h=0;
         for (;scale>=3;scale--) {
             for (h=8*scale;h<=bottom-y;h+=8*scale)
@@ -999,8 +1115,8 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
     size_t n=strlen(heading);
     if (n && heading[n-1]==':') heading[n-1]=0;
     if (!strcmp(heading,"USEABLE BY")) strcpy(heading,"USABLE BY");
-    parchment_capitals(dst,left,y,heading,4,4,ink);
-    y+=52;
+    parchment_text(dst,(PanelRect){left,y,item_info_display.x-24-left,40},heading,ink,4);
+    y+=44;
     char who[256]="";
     for (unsigned i=1;i<box_info.count;i++) {
         size_t used=strlen(who);
