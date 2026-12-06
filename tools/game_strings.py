@@ -54,6 +54,8 @@ FILE_NAME = 'DSUN_STRINGS.TXT'      # beside DSUN.EXE: tools/build_game.py and r
 STACK_MARGIN = 0x10                 # DGROUP's top (its stack's) stays below 64 KB by this much
 NEAR = 12                           # instructions either side of an immediate that may name DGROUP (DS, SS)
 STRIDES = range(2, 65)              # the strides a table of near pointers is looked for at
+GAME_MEMORY_START = 0x500           # past the interrupt table and the BIOS's data area
+GAME_MEMORY_END = 0xA0000           # conventional memory's end: video memory, upper memory and the HMA above
 
 
 class StringsError(Exception):
@@ -247,8 +249,11 @@ class Game:
                           f'({", ".join(f"{x:05X}" for x in reads[:4])}{", ..." if len(reads) > 4 else ""}): '
                           f'if those are the string\'s, they show the English')
         w, seg = struct.pack('<H', off), struct.pack('<H', self.dseg)
-        mem, lim = bytes(self.mem), len(self.mem) - 4
-        p = mem.find(w)
+        # Only the conventional memory past the interrupt table and the BIOS's data: the helper's
+        # upper memory, the video memory and the HMA hold none of the game's pointers, and a
+        # number there that only looks like one must not be rewritten.
+        mem, lim = bytes(self.mem), min(len(self.mem), GAME_MEMORY_END) - 4
+        p = mem.find(w, GAME_MEMORY_START)
         while 0 <= p < lim:
             if not self.code[p] and not self.code[p + 1]:
                 if mem[p + 2:p + 4] == seg:
@@ -335,11 +340,16 @@ def apply(build, path, log=None):
             struct.pack_into('<H', mem, dg + o, new_end)
         report.append(f'DGROUP grown by {need} bytes (BSS end {g.end:04X}h -> {new_end:04X}h; the far heap is that much smaller)')
     report.append(f'{kept} in place, {len(moves)} moved')
-    with open(os.path.join(build, 'image.bin'), 'wb') as f:
-        f.write(mem)
+    # Both files whole or not at all: the layout's "strings" is what stops a second run moving the
+    # strings again, so it goes in the moment after the image does.
     lay = dict(g.img.layout, strings=dict(file=os.path.basename(path), in_place=kept, moved=len(moves), grown=need))
-    with open(os.path.join(build, 'layout.json'), 'w') as f:
+    image, layout = os.path.join(build, 'image.bin'), os.path.join(build, 'layout.json')
+    with open(image + '.new', 'wb') as f:
+        f.write(mem)
+    with open(layout + '.new', 'w') as f:
         json.dump(lay, f, indent=1)
+    os.replace(image + '.new', image)
+    os.replace(layout + '.new', layout)
     with open(os.path.join(build, 'strings.log'), 'w', encoding='utf-8') as f:
         f.write('\n'.join(report) + '\n')
     return report

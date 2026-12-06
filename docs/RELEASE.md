@@ -1,7 +1,7 @@
 # Making a release
 
 What a release of Dark Sun Recompiled is, and the steps, so that a build becomes something
-others can run and report on. Nothing here is automatic yet; the checklist is the release.
+others can run and report on. The workflow publishes it (`.github/workflows/build.yml`'s `publish` job, on a `v*` tag or a run with a release tag): it checks both downloads with `tools/check_release.py` and publishes them with `docs/releases/<tag>.md` as the notes, marked Latest. The checklist below is what a person makes sure of first.
 
 ## What is shipped
 

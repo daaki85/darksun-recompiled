@@ -4,6 +4,41 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Fixes from the code audit of 6 December** (both games)
+- "Not now" to a rebuild for missed routines, after a Loader change (the Steady pace switched, say)
+  whose second saved build matched, played the first build, made for the other setting; it now
+  plays the second.
+- A wide redraw's pages, and a shop's shelf pages, share one limit of a second and a half under
+  the lock the window waits on (each page still has its own half second): nine slow pages could
+  hold the window for several seconds, the freeze the time limit was made for.
+- The mouse's place on the wide map is worked out under that lock, so a zoom changing in the
+  game's thread cannot send the game a point outside the screen.
+- The wide inventory's click regions have room for 32 and never write past it.
+- A translation's longer strings are looked for and moved only in conventional memory (never the
+  helper's upper memory or the HMA), and `image.bin` and `layout.json` are written whole, so a
+  stopped run cannot leave a translated image that a rerun translates again.
+- The README is the players' front page; the build steps moved to docs/BUILDING.md.
+
+**The wide view** (4 December, both games, on by default; pull requests #57 to #79)
+- Both games show a 16:9 map with the game's interface in the middle; the window opens at 960x540.
+- The mouse wheel zooms the map in five steps, 2x to 5x (3x at first), remembered in `dsun.ini`
+  (`zoom=`). A click on the extra map outside the original view walks the party there.
+- The inventory, the shops (their shelves a page at a time) and conversations have wide layouts;
+  every other window shows at the interface's size over the darkened map. With the mod, the
+  combat log is a panel at bottom right.
+- `DS_WIDE=0` gives the original 4:3 picture throughout. How it is drawn: docs/WIDE-SCREENS.md.
+
+**Kalzith's shop no longer closes the game** (4 December, Shattered Lands with the mod)
+- "Show us what you have" ended the program with "Stack overflow!" (exit 87 on Linux, 101 on
+  Windows) on the released 0.1.3 with mod 2.20.4. The mod's stack price patch calls its helper
+  halfway through the replaced bytes; the lifter read the site number after the call as the start of
+  an instruction, and the helper came back one byte past it. The lift now resumes after the site
+  number, at the short jump the patch put there.
+
+**The numeric keypad and the PC's extended keys** (4 December, both games)
+- The keypad's digits answer the games' numbered choices, and the keypad and extended keys reach
+  the game as a PC keyboard sends them.
+
 **A status record for the Loader's freeze report** (6 December, both games, Daaki's ask)
 - After every frame the window's thread writes 128 bytes at F000:FF40, below the program's name
   (`bios_status`): its clock, the functions the game has entered, the timer strikes, the wide

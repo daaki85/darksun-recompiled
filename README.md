@@ -1,171 +1,139 @@
 # Dark Sun Recompiled
 
-A static recompilation of SSI's *Dark Sun: Shattered Lands* (1993) for modern
-Windows and Linux: the game's own 16-bit DOS code, translated once to C and
-compiled natively, on a small emulated PC (DOS, BIOS, VGA, timer, mouse, XMS)
-instead of DOSBox. *Wake of the Ravager* (1994) and SSI's party transfer utility run in the same
-program, and so do both games with the
-[Obsidian Edition](https://github.com/daaki85/darksun-obsidian-edition) mod built in, its Loader
-attached as it is to DOSBox.
+SSI's *Dark Sun: Shattered Lands* (1993) and *Dark Sun: Wake of the Ravager* (1994) as one
+native program for Windows and Linux. You don't need DOSBox to run them.
 
-**Status: prototype, in play.** Both games play from their intros through the opening areas
-(Shattered Lands' arena and slave pens and, with the mod, from a save at the pens' grate into the sewers
-as far as the Tari warren; Wake of the Ravager's Tyr, with the mod through the Templar quarter to Kalaobuta's fight),
-with FM music (MT-32 with the player's own ROMs, or Gravis UltraSound with their own patches), digital speech and the sequel's CD audio; saves and the mod's dice log
-match DOSBox's. Past that is untested. See [docs/STATUS.md](docs/STATUS.md).
+The games' own 16-bit DOS code is translated to C and compiled on your computer, from your own
+GOG copy, the first time you start each game. What stays emulated is the small PC around the game
+(DOS, the BIOS, the VGA, the timer, the mouse and the sound card). The game itself plays its own
+rules with its own dice, and nothing in it has been rewritten. SSI's party transfer utility runs in
+the same program. So do both games with the
+[Obsidian Edition](https://github.com/daaki85/darksun-obsidian-edition) mod.
 
-![The arena's opening scene, drawn by the recompiled game](docs/img/arena-opening.png)
- See [docs/DESIGN.md](docs/DESIGN.md) for how it works and
-[docs/STATUS.md](docs/STATUS.md) for where it stands.
+![The arena's opening scene, drawn by the recompiled game](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/arena-opening.png)
 
-**Linux download (x86-64):** Extract `darksun-recompiled-linux-x64.tar.gz` in your home folder and
-start `./darksun-recompiled/dsun`. It uses SDL2 and builds each game locally with Python and GCC.
-Ubuntu, Fedora and Steam Deck Desktop Mode setup is in [Installing on Linux](docs/PLAYING.md#installing-on-linux).
+**Status: alpha.** The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest)
+is 0.1.3, made for Obsidian Edition 2.20.3. The opening of each game has been played and checked
+against DOSBox:
 
-**Windows players:** install the games from GOG, unzip
-`darksun-recompiled-windows-x64.zip`, double-click `dsun.exe`: it finds the
-games and asks which to start (the mod and the party transfer among the
-buttons, when they are there). The zip carries none of the games: the first
-time it starts each one, it builds it from your own copy, on your computer,
-with the builder beside it (a few minutes, once; nothing is downloaded or
-sent). [docs/PLAYING.md](docs/PLAYING.md) is the
-how-to: what you need, installing on Windows or Linux, starting each game
-and the Obsidian Edition, the window and the keys, saves, sound, and what
-to do when something goes wrong.
+- **Shattered Lands:** the intro, character creation, the arena and the slave pens. With the mod,
+  it has also been played through the sewers as far as the Tari warren.
+- **Wake of the Ravager:** Tyr. With the mod, it has also been played through the Templar quarter
+  to Kalaobuta's fight.
 
-**Translators:** [docs/TRANSLATING.md](docs/TRANSLATING.md): the program's own text from a file,
-longer than the English, and 8-bit script text, in both games.
+Past that, nothing is tested yet, and the game may stop with an error. Keep your DOSBox install:
+saves work in both. What has been played, and on which build, is in
+[STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md).
 
-**This repository contains no game data or code, and neither does a release.** You need
-the GOG release of the game; everything made from it (the memory image, the generated C, the
-program or module built from it) is made on your machine and stays out of git and out of the
-release zip (see "Releases" below).
+## What it does
 
-## Building
+- **A wide view** *(on the main branch since 4 December 2026; it arrives in the next release)*.
+  Both games show a 16:9 map with the game's interface in the middle. The mouse wheel zooms the map
+  from 2x to 5x, and the program remembers the zoom. A click on the extra map walks the party there.
+  The inventory, the shops and conversations have wide layouts, and every other window opens over
+  the darkened map. Set `DS_WIDE=0` for the original 4:3 picture.
+- **The window.** You can resize it, and the program remembers its size. **F11** or **Alt+Enter**
+  switches to full screen.
+- **Sound.** FM music, digital speech, and *Wake of the Ravager*'s CD music from GOG's OGG files.
+  You can also use Roland MT-32 music with your own ROMs, or Gravis UltraSound music with your own
+  patches.
+- **Saves.** They are the same files DOSBox writes, so a game saved here loads in DOSBox, and the
+  other way round.
+- **Party transfer.** It carries a *Shattered Lands* party into *Wake of the Ravager*, from the
+  same window that starts the games.
+- **Translations.** A `DSUN_STRINGS.TXT` beside the game replaces the program's own text, and a
+  translation may be longer than the English. See
+  [TRANSLATING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/TRANSLATING.md).
 
-Needs Python 3, GCC (or MinGW-w64 for Windows), CMake, Ninja and SDL2.
+## Playing on Windows
+
+1. Install the games from GOG.
+2. Download `darksun-recompiled-windows-x64.zip` from
+   [Releases](https://github.com/daaki85/darksun-recompiled/releases/latest). Unzip it to any
+   folder you can write to.
+3. Double-click `dsun.exe`. It finds the games and shows a button for each thing it can start.
+4. The first time you start a game, click **Build it**. The program builds that game from your
+   copy with the compiler that comes in the zip. This takes a few minutes, once, and nothing is
+   downloaded or sent anywhere.
+
+You need Windows 10 or 11 (64-bit) and about 150 MB of free space. The program isn't signed, so
+Windows may say it "protected your PC". If it does, click **More info**, then **Run anyway**.
+
+## Playing on Linux
+
+There is no Linux download in a release yet. CI builds one, and it comes with the next release.
+Until then, build the program from source (below). The packages it needs on Ubuntu, Fedora and the
+Steam Deck are in
+[Installing on Linux](https://github.com/daaki85/darksun-recompiled/blob/main/docs/PLAYING.md#installing-on-linux).
+Nobody has played it on Steam Deck hardware yet.
+
+## With the Obsidian Edition
+
+Unzip the release into the mod's folder (the one with *Start Obsidian Edition.bat*), or next to
+it. Then click a button marked **OBSIDIAN EDITION**. The mod's Loader prepares the mod's files and
+starts the game on this program. It brings its dice log, its window and the mod's texts for the
+wide screens. The Loader needs Python, and *Start Obsidian Edition.bat* offers to install it. The
+mod's *Start Obsidian Edition.bat* also uses this program when it sits in or beside the mod's
+folder. Each release's notes name the mod release it was made for.
+
+[PLAYING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/PLAYING.md) is the full
+guide. It covers the first start, the keys, saves, sound, the mod, and what to do when something
+goes wrong.
+
+## No game inside
+
+This repository holds none of the games' code or data, and neither does a release. `dsun.exe`
+ships with no game linked in, and the release check refuses a zip with one. Everything made from
+the games (the memory image, the generated C, the built module) is made on your computer from your
+own copy, and stays there.
+
+## Building from source
 
 ```sh
 git clone --recursive https://github.com/daaki85/darksun-recompiled
 cd darksun-recompiled
-tools/apply_patches.sh        # this project's fixes to pcrecomp (patches/pcrecomp)
-# the game: innoextract the GOG installer, or copy an installed game folder
-innoextract -s -d game/ds1 setup_dark_sun_shattered_lands_1.1_cs_\(28043\).exe
-cp -n game/ds1/__support/save/* game/ds1/   # the starting saves GOG's installer puts in place (innoextract doesn't; the game quits at START GAME without them)
-python3 tools/build_image.py game/ds1/DSUN.EXE --out build/ds1
-python3 tools/find_funcs.py build/ds1
-python3 tools/lift.py build/ds1
-python3 tools/lift_drivers.py game/ds1/RESOURCE.GFF build/ds1
-cmake -S . -B build/cmake -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build/cmake
-./build/cmake/dsun                      # finds game/ds1 (and game/ds2) itself
+tools/apply_patches.sh
+# put your GOG games in game/ds1 and game/ds2 (an installed folder, or innoextract's output)
+tools/build_all.sh                      # add the mod's obsidian-edition folder to build it too
+./build/cmake/dsun
 ```
 
-`tools/build_all.sh` runs those steps for every game folder present (and the mod's
-build with the mod's folder as its argument), seeding each build with the
-entry-point lists the repository keeps in `entries/` (`tools/entries.sh`: the
-addresses the finder cannot see statically, found by runs and saved after a
-convergence; the mod's lists are kept per helper release, by its md5). The
-GitHub workflow (`.github/workflows/build.yml`) does the same and runs the
-regression suite, and measures how fast the game runs on Linux and on Windows
-(`tools/bench_title.sh`, in the run's summary). It gets the games from the owner's
-private repository of GOG installers, read with the secret `INSTALL_FILES_TOKEN` (a
-fine-grained token that can only read that repository's contents) and unpacked by
-`tools/ci_games.sh`; nothing made from them goes into an artifact.
+You need Python 3, GCC (or MinGW-w64), CMake, Ninja and SDL2, plus NASM for the mod.
+[BUILDING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/BUILDING.md) has each
+step, Wake of the Ravager's CD, the transfer utility, the mod's builds and how releases are made.
 
-**Wake of the Ravager** goes through the same steps with `game/ds2` and
-`build/ds2` (its starting saves too: `cp -n game/ds2/__support/save/* game/ds2/`), plus its command line and its CD: GOG starts it as `DSUN -W0 -L`,
-and its data CD is `game.gog`, a raw MODE2/2352 track (2,048 data bytes at
-offset 24 of each 2,352-byte sector). The program unpacks it into
-`game/ds2/cd` the first time it starts the game (`runtime/iso.c`) and uses
-that folder as drive D:; `tools/cd_extract.py` does the same by hand.
+## Documentation
 
-```sh
-python3 tools/build_image.py game/ds2/DSUN.EXE --out build/ds2 --args "-W0 -L"
-tools/converge.sh build/ds2 build/cmake game/ds2 60
-```
-
-**The character transfer utility** (`CHARTRAN.EXE`, in Wake of the Ravager's
-folder, which carries a Shattered Lands party into the sequel's roster) is
-built in as a third program, tag `ct`. It is LZEXE-packed; `tools/unlzexe.py`
-unpacks it, and `build_image.py` takes the plain program (no overlays: its
-code segments come from its relocations). It is a text-mode program, so the
-runtime draws text mode too (`runtime/vga.c`, with Spleen's 8x16 font from
-`third_party/spleen`) and answers the BIOS and DOS console services. Started
-with `--transfer`, the program finds both games (or takes `--ds1` and
-`--ds2`) and mounts them as the `C:\DSUN` and `C:\RAVAGER` the utility
-expects.
-
-```sh
-python3 tools/unlzexe.py game/ds2/CHARTRAN.EXE build/chartran/CHARTRAN.EXE
-python3 tools/build_image.py build/chartran/CHARTRAN.EXE --out build/ct --original game/ds2/CHARTRAN.EXE
-tools/converge.sh build/ct build/cmake game/ds2 12 --transfer --ds1 game/ds1 --ds2 game/ds2 --input "3:key=RET 7:key=A"
-```
-
-**One program, both games.** CMake builds every game whose `build/<tag>/gen`
-exists into the one `dsun` (the list is `GAME_BUILDS`; each game's symbols
-carry its tag, `ds1_`, `ds1o_` and `ds2o_` (the mod's builds), `ds2_` or `ct_`). The program recognises a game folder by
-the size of its `DSUN.EXE`: `--game <folder>` names one; without it, the
-program looks for `game/ds1` and `game/ds2` beside the current folder and
-beside itself, then in `dsun.ini` beside itself, then in GOG's usual
-install folders, and last asks with a folder picker (remembering the
-answer in `dsun.ini`); it asks with its picker when it finds both games
-(or takes `DS_GAME=ds1|ds2`). `--build` defaults to `build/<tag>` beside
-the current folder or the program.
-
-Its music is CD audio, read from GOG's `MUSIC/TrackNN.ogg` files in the
-game folder through an emulated MSCDEX drive (`runtime/cd.c`).
-
-Its regression cases (`tests/cases/wotr-*.toml`) run with the rest under
-`python3 tests/run.py`.
-
-**The Obsidian Edition mod.** `tools/build_mod.sh <mod>/obsidian-edition`
-builds Shattered Lands with the mod's patched EXE and its resident helper
-into `build/ds1o`, a fourth entry in the one `dsun` (see docs/DESIGN.md,
-"The mod"); `dsun --mod <mod>/obsidian-edition` runs it (or `--game
-game/ds1 --build build/ds1o --cd <mod>/obsidian-edition/dos`), and the
-program finds the mod's folder on its own when it sits in or beside its
-own, offering it in the choice box. `tools/build_mod.sh <mod>/obsidian-edition
-ravager` does the same for Wake of the Ravager with the mod (`build/ds2o`,
-DSUNLOG2.EXE and DSCLOG2.EXE), offered beside it. The mod's Loader starts the program
-instead of DOSBox when the program is unzipped into or beside the mod's
-folder, or named once with `dsloader launch --recompiled <path to dsun>`,
-and attaches its dice log and window to it (in the mod's main branch
-since its pull request 78, after 2.12.3).
-
-**Releases** carry this project's code and the free tools it builds with, and none of the games:
-`tools/setup_mingw_sdl.sh` and `tools/setup_builder_tools.sh` once (TinyCC, NASM and Python for
-Windows; the GCC the zip also carries is made on Windows by the workflow, `tools/pack_gcc.sh`), then `tools/package_release.sh` makes `build/release/darksun-recompiled-windows-x64.zip`:
-`dsun.exe` with no game linked in, and `builder/`, which makes each game's module
-(`build/<tag>/game.dll`) from the player's own copy the first time the program starts that game
-(`tools/build_game.py`; docs/DESIGN.md, "Built on the player's machine"). The GitHub workflow
-builds that zip on every push, with no game anywhere near it.
-
-**Windows, with the games built in** (a private test build; cross-built from Linux): `tools/setup_mingw_sdl.sh` once, then
-`tools/package_windows.sh` makes `build/darksun-recompiled-windows-x64.zip`
-with `dsun.exe` and `SDL2.dll`. The translated code is the same; only the
-runtime is compiled for Windows.
-
-`--headless --seconds 20 --shots build/shots` runs it without a window and
-saves the screen once a second; `--input "3:key=ESC 5:click=160,100"`
-scripts keys and clicks. Addresses the game reached that no translated
-function covered are written to `build/ds1/misses.txt`; `tools/rebuild.sh`
-feeds them back in.
+- [PLAYING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/PLAYING.md): the
+  players' guide.
+- [STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md): what has
+  been played, and the known problems.
+- [CHANGELOG.md](https://github.com/daaki85/darksun-recompiled/blob/main/CHANGELOG.md): what
+  changed, and when.
+- [DESIGN.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/DESIGN.md): how it
+  works inside.
+  [WIDE-SCREENS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/WIDE-SCREENS.md):
+  how the wide view is drawn.
+- [BUILDING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/BUILDING.md) and
+  [RELEASE.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/RELEASE.md): building
+  the program and making a release.
+- [TRANSLATING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/TRANSLATING.md):
+  for translators.
 
 ## Credits
 
-- [pcrecomp](https://github.com/sp00nznet/pcrecomp) (MIT): the x86-16
-  decoder, the lifter and the CPU model the generated code runs on.
-- [OpenDS](https://github.com/VirInvictus/opends) (MIT): the documentation of
-  DSUN.EXE's Borland overlay format that `build_image.py` follows.
+- [pcrecomp](https://github.com/sp00nznet/pcrecomp) (MIT): the x86-16 decoder, the lifter and the
+  CPU model the generated code runs on.
+- [OpenDS](https://github.com/VirInvictus/opends) (MIT): the documentation of DSUN.EXE's Borland
+  overlay format, which `build_image.py` follows.
 
-## License
+## Licence
 
-The project's own code, tools and documentation are under the [MIT license](LICENSE).
-That covers nothing of the game: the code translated from `DSUN.EXE` and every file
-made from the game are generated on the player's machine from their own copy and are
-not part of this repository. The libraries under `third_party/` keep their own
-licenses (pcrecomp MIT, Nuked OPL3 LGPL-2.1, Munt LGPL-2.1, stb_vorbis public
-domain/MIT, SDL2 zlib, Spleen BSD-2-Clause).
+This project's own code, tools and documentation are under the
+[MIT licence](https://github.com/daaki85/darksun-recompiled/blob/main/LICENSE). That covers
+nothing of the games. The code translated from `DSUN.EXE`, and every file made from the games, is
+generated on the player's computer from their own copy and is not part of this repository. The
+libraries under `third_party/` keep their own licences: pcrecomp is MIT, Nuked OPL3 and Munt are
+LGPL-2.1, stb_vorbis is public domain or MIT, SDL2 is zlib, and Spleen is BSD-2-Clause.
 
-Fan project, not affiliated with or endorsed by SSI, Wizards of the Coast or GOG.
+This is a fan project. It is not affiliated with or endorsed by SSI, Wizards of the Coast or GOG.
