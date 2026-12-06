@@ -28,6 +28,13 @@ What changed, newest first. The dates are the commits'.
   sometimes went on to the box's spell square, which opened where the shelf is, and showed the
   spell's text instead. A click on the parchment closes the box, as a click on the box does.
 
+**The pointer clean over options, buttons and replies** (6 December, both games)
+- Moving the pointer over a lit option, a button, a reply or an icon and then away no longer drags
+  a piece of it along with the pointer (letters on the creation screen, a reply's colour in a talk,
+  the game menu icon on the sheet).
+- The reply under the pointer lights up in a talk, as in the original.
+- MORE's arrow in a talk box is whole again, not cut by the box's edge.
+
 **The Look box whole beside the creature looked at** (5 December, both games)
 - A Look box (and any other window over the wide map) that opened where the pointer had just
   stood, as it does beside a person on the left of the view, no longer has a bite cut out of its
