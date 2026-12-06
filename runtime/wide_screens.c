@@ -77,7 +77,7 @@ static unsigned box_lines_window;
 static int box_showing_info,box_closed;
 static uint64_t box_last_line;
 static uint8_t item_pic[18*18];
-static int have_item_pic;
+static int have_item_pic,item_pic_rows;
 static int have_item_back,stats_region=-1;
 static uint8_t pending[2][320*200];
 static unsigned pending_count;
@@ -100,7 +100,7 @@ static const int8_t *selected_hit;
 typedef struct {
     char name[32],kind[24];
     uint8_t hands[4];
-    char heading[24],sentence[96],info[224],blurb[128],full[40];
+    char heading[24],sentence[224],info[224],blurb[128],full[40];
 } ItemRow;
 static ItemRow item_rows[512];
 static unsigned item_row_count,board_member;
@@ -117,18 +117,25 @@ static void read_item_rows(void)
     char header[4];
     uint16_t count=0;
     item_row_count=0;
-    int full=0;   /* (DSI3 adds the full name; a DSI2 Loader's rows end at the blurb) */
-    if (file && SDL_RWread(file,header,4,1)==1 &&
-        (!memcmp(header,"DSI2",4) || (full=!memcmp(header,"DSI3",4))) &&
+    int version=0;   /* (DSI3 adds the full name; DSI4 gives the trait 224 letters on the
+                      * board, its whole effect; a DSI2 Loader's rows end at the blurb) */
+    if (file && SDL_RWread(file,header,4,1)==1 && !memcmp(header,"DSI",3) &&
+        header[3]>='2' && header[3]<='4' && (version=header[3]-'0') &&
         SDL_RWread(file,one_hand_names,sizeof one_hand_names,1)==1 &&
         SDL_RWread(file,&count,2,1)==1) {
         if (count>512) count=512;
-        size_t size=full?sizeof item_rows[0]:offsetof(ItemRow,full);
+        const unsigned short_sentence=96;
+        size_t head=offsetof(ItemRow,sentence);
+        size_t sentence=version>=4?sizeof item_rows[0].sentence:short_sentence;
+        size_t rest=(version>=3?offsetof(ItemRow,full)+sizeof item_rows[0].full:offsetof(ItemRow,full))
+                    -offsetof(ItemRow,info);
         while (item_row_count<count) {
             ItemRow *r=&item_rows[item_row_count];
             memset(r,0,sizeof *r);
-            if (SDL_RWread(file,r,size,1)!=1) break;
-            r->name[31]=r->kind[23]=r->heading[23]=r->sentence[95]=r->info[223]=r->blurb[127]=r->full[39]=0;
+            if (SDL_RWread(file,r,head,1)!=1 || SDL_RWread(file,r->sentence,sentence,1)!=1 ||
+                SDL_RWread(file,r->info,rest,1)!=1) break;
+            r->name[31]=r->kind[23]=r->heading[23]=r->info[223]=r->blurb[127]=r->full[39]=0;
+            r->sentence[sentence-1]=0;
             item_row_count++;
         }
         for (unsigned i=0;i<4;i++) one_hand_names[i][15]=0;
@@ -185,7 +192,19 @@ static const ItemRow *item_row_for(const char *shown)
         size_t n=strlen(key);
         if (n>best_len && !strncmp(want,key,n)) { best=&item_rows[i]; best_len=n; }
     }
-    return best;
+    if (best) return best;
+    /* (a stack's count leads its name, "24 Arrows"; and a name the box
+     * cuts short, "Vult", is the start of the Loader's whole one) */
+    const char *after=shown;
+    while (*after>='0' && *after<='9') after++;
+    if (after>shown && *after==' ') return item_row_for(after+1);
+    size_t w=strlen(want);
+    if (w>=4)
+        for (unsigned i=0;i<item_row_count;i++) {
+            name_key(key,sizeof key,item_rows[i].name);
+            if (!strncmp(want,key,w)) return &item_rows[i];
+        }
+    return NULL;
 }
 
 static void read_party_text(CPU *cpu,unsigned ds)
@@ -877,32 +896,59 @@ static void sorted_lines(const BoxText *t,const BoxLine *out[BOX_LINES])
         }
 }
 
+/* The box's printed lines' cells (each line's glyphs, a pixel round them)
+ * and its bare paper's colours: the box away from the lines, the picture,
+ * the power square and INFO. (Its paper has speckles of several colours,
+ * so a small sample of it misses some.) */
+static void box_paper(const uint8_t *src,uint8_t paper[256],uint8_t in_line[320*200/8])
+{
+    memset(paper,0,256);
+    memset(in_line,0,320*200/8);
+    for (unsigned i=0;i<box_main.count;i++) {
+        const BoxLine *l=&box_main.lines[i];
+        int x0=item_box.x+l->x-1, y0=item_box.y+l->y-1;
+        int x1=x0+2+6*(int)strlen(l->text), y1=y0+10;
+        for (int y=y0;y<y1;y++) for (int x=x0;x<x1;x++)
+            if (x>=0 && x<320 && y>=0 && y<200) in_line[(y*320+x)>>3]|=1<<(x&7);
+    }
+    for (int y=item_box.y+4;y<item_box.y+item_box.h-4 && y<200;y++)
+        for (int x=item_box.x+4;x<item_box.x+item_box.w-4 && x<320;x++) {
+            if (in_line[(y*320+x)>>3]>>(x&7)&1) continue;
+            if (y<item_box.y+ITEM_PIC_Y+ITEM_PIC+1 && x<item_box.x+ITEM_PIC_X+ITEM_PIC+1) continue;
+            if (y>=item_box.y+item_box.h-18 && x>=item_box.x+item_box.w-40) continue;   /* (INFO) */
+            if (y<item_box.y+34 && x>=item_box.x+item_box.w-40) continue;   /* (the power square) */
+            paper[src[y*320+x]]=1;
+        }
+}
+
 /* The power square is there when its corner holds a picture: pixels in none
- * of the colours of the bare parchment above the value. */
+ * of the paper's colours, away from the box's printed lines (a long line
+ * can run under the square's corner). */
 static int item_power_shown(const uint8_t *src,PanelRect g)
 {
-    uint8_t paper[256]={0};
-    for (int y=item_box.y+7;y<item_box.y+10;y++)
-        for (int x=item_box.x+40;x<item_box.x+70;x++) paper[src[y*320+x]]=1;
+    static uint8_t paper[256],in_line[320*200/8];
+    box_paper(src,paper,in_line);
     int other=0;
-    for (int y=g.y;y<g.y+g.h;y++) for (int x=g.x;x<g.x+g.w;x++) other+=!paper[src[y*320+x]];
+    for (int y=g.y;y<g.y+g.h;y++) for (int x=g.x;x<g.x+g.w;x++)
+        other+=!paper[src[y*320+x]] && !(in_line[(y*320+x)>>3]>>(x&7)&1);
     return other>20;
 }
 
-/* The colour the game prints its item box's lines in: the commonest colour
- * among the box's text rows that the bare parchment above its value lacks. */
+/* The colour the game prints its item box's lines in: what the printed
+ * lines hold and the bare paper doesn't (a gem's box has one short line
+ * under its picture, too few letters to tell from the paper's speckles by
+ * a count under the picture). */
 static uint32_t native_box_ink(const uint32_t *palette,const uint8_t *src)
 {
-    if (item_box.w<40 || item_box.h<40) return 0;
-    uint8_t paper[256]={0};
-    for (int y=item_box.y+7;y<item_box.y+10;y++)
-        for (int x=item_box.x+40;x<item_box.x+70;x++) paper[src[y*320+x]]=1;
+    if (item_box.w<40 || item_box.h<40 || !box_main.count) return 0;
+    static uint8_t paper[256],in_line[320*200/8];
+    box_paper(src,paper,in_line);
     unsigned count[256]={0},best=0;
-    for (int y=item_box.y+ITEM_PIC_Y+ITEM_PIC+2;y<item_box.y+item_box.h-6 && y<200;y++)
-        for (int x=item_box.x+4;x<item_box.x+item_box.w-44 && x<320;x++)
-            if (!paper[src[y*320+x]]) count[src[y*320+x]]++;
+    for (int y=item_box.y;y<item_box.y+item_box.h && y<200;y++)
+        for (int x=item_box.x;x<item_box.x+item_box.w && x<320;x++)
+            if ((in_line[(y*320+x)>>3]>>(x&7)&1) && !paper[src[y*320+x]]) count[src[y*320+x]]++;
     for (unsigned c=1;c<256;c++) if (count[c]>count[best]) best=c;
-    return count[best]>=20 ? palette[best] : 0;
+    return count[best]>=8 ? palette[best] : 0;
 }
 
 static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
@@ -930,11 +976,19 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
     if (!box_showing_info) {
         for (int y=0;y<ITEM_PIC;y++) for (int x=0;x<ITEM_PIC;x++)
             item_pic[y*ITEM_PIC+x]=src[(item_box.y+ITEM_PIC_Y+y)*320+item_box.x+ITEM_PIC_X+x];
+        /* (a short picture, as the armour pieces', has its box's first line
+         * printed under it within the square: the picture stops above it) */
+        item_pic_rows=ITEM_PIC;
+        for (unsigned i=0;i<box_main.count;i++) {
+            const BoxLine *l=&box_main.lines[i];
+            int row=l->y-ITEM_PIC_Y-1;
+            if (l->x<ITEM_PIC_X+ITEM_PIC && row>0 && row<item_pic_rows) item_pic_rows=row;
+        }
         have_item_pic=1;
     }
     const int left=p.x+44, top=p.y+40;
     if (have_item_pic)
-        for (int y=0;y<ITEM_PIC*5;y++) for (int x=0;x<ITEM_PIC*5;x++)
+        for (int y=0;y<item_pic_rows*5;y++) for (int x=0;x<ITEM_PIC*5;x++)
             dst[(top+y)*WIDE_OUTPUT_W+left+x]=palette[item_pic[(y/5)*ITEM_PIC+x/5]];
     PanelRect info=item_info_guest(item_box),power=item_power_guest(item_box);
     PanelRect shown[2]={info,power},where[2]={item_info_display,item_power_display};
@@ -1088,27 +1142,32 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
         parchment_text(dst,(PanelRect){value_x,y,p.x+p.w-44-value_x,40},sorted[i].value,ink,4);
     }
     /* What the weapon is (until INFO's numbers need the room), then its
-     * trait: one sentence, and its numbers once INFO is pressed. */
-    if (weapon && weapon->blurb[0] && !box_info.count) {
-        y+=16;
-        int scale=4,h=32;
-        while (h<=96 && !parchment_text(NULL,(PanelRect){left,y,width,h},weapon->blurb,label,scale)) h+=32;
-        if (h>96) for (scale=3,h=24;h<=bottom-y && !parchment_text(NULL,(PanelRect){left,y,width,h},weapon->blurb,label,3);) h+=24;
-        if (h<=bottom-y) { parchment_text(dst,(PanelRect){left,y,width,h},weapon->blurb,label,scale); y+=h; }
+     * trait: its whole effect, and its exceptions once INFO is pressed. All
+     * in the rows' font and size (Daaki: shorten text, never shrink the
+     * font): the blurb gives way when the trait needs its room. */
+    const char *trait=weapon && weapon->heading[0]?
+        (box_info.count && weapon->info[0]?weapon->info:weapon->sentence):NULL;
+    int trait_h=0;
+    if (trait) {
+        for (trait_h=32;trait_h<bottom-y;trait_h+=32)
+            if (parchment_text(NULL,(PanelRect){left,y,width,trait_h},trait,ink,4)) break;
     }
-    if (weapon && weapon->heading[0]) {
-        const char *text=box_info.count && weapon->info[0]?weapon->info:weapon->sentence;
+    const int trait_need=trait?20+44+trait_h:0;
+    if (weapon && weapon->blurb[0] && !box_info.count) {
+        int h=32;
+        while (y+16+h+trait_need<=bottom &&
+               !parchment_text(NULL,(PanelRect){left,y+16,width,h},weapon->blurb,label,4)) h+=32;
+        if (y+16+h+trait_need<=bottom) {
+            parchment_text(dst,(PanelRect){left,y+16,width,h},weapon->blurb,label,4);
+            y+=16+h;
+        }
+    }
+    if (trait) {
         y+=20;
         parchment_text(dst,(PanelRect){left,y,width,40},weapon->heading,ink,4);
         y+=44;
-        int scale=4,h=0;
-        for (;scale>=3;scale--) {
-            for (h=8*scale;h<=bottom-y;h+=8*scale)
-                if (parchment_text(NULL,(PanelRect){left,y,width,h},text,ink,scale)) break;
-            if (h<=bottom-y && (!box_info.count || y+h+108<=p.y+p.h-40 || scale==3)) break;
-        }
-        if (h>bottom-y) h=bottom-y;
-        parchment_text(dst,(PanelRect){left,y,width,h},text,ink,scale);
+        int h=trait_h<bottom-y?trait_h:bottom-y;
+        if (h>0) parchment_text(dst,(PanelRect){left,y,width,h},trait,ink,4);
         y+=h;
     }
     if (!box_info.count) return;
