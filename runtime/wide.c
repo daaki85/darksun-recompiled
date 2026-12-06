@@ -95,6 +95,7 @@ void wide_abort(const char *service)
 enum { PASS_CHUNK = 1 << 20, PASS_MOST_US = 500000, PASS_REST_US = 3000000 };
 static uint64_t pass_began, pass_rest_until;
 static int pass_runaways;
+static unsigned pass_count;
 
 void wide_pass_tick(CPU *cpu)
 {
@@ -140,6 +141,22 @@ static int window_lock(void)
     }
     window_waiting_since = 0;
     return 1;
+}
+
+/* For the status record the Loader's freeze report reads (bios_status):
+ * the passes run and run away, how long the one running has taken, and how
+ * long the window has gone without the map and who held it then. Read from
+ * the window's thread, so only a moment's picture. */
+void wide_status(WideStatus *out)
+{
+    uint64_t now = host_us(), began = pass_began, waiting = window_waiting_since;
+    const char *who = lock_holder;
+    out->passes = pass_count;
+    out->runaways = (unsigned)pass_runaways;
+    out->drawing = wide_drawing;
+    out->pass_ms = wide_drawing && began && now > began ? (uint32_t)((now - began) / 1000) : 0;
+    out->window_waited_ms = waiting && now > waiting ? (uint32_t)((now - waiting) / 1000) : 0;
+    out->holder = waiting ? who : NULL;
 }
 
 static void game_lock(const char *who)
@@ -219,6 +236,7 @@ static void start_pass(CPU *cpu, int x, int y)
     mem_write16(&guest, ds, camera+2, y);
     wide_vga_begin();
     g_recomp_tick_budget = PASS_CHUNK;
+    pass_count++;
     pass_began = host_us();
 }
 

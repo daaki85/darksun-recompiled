@@ -4,6 +4,14 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A status record for the Loader's freeze report** (6 December, both games, Daaki's ask)
+- After every frame the window's thread writes 128 bytes at F000:FF40, below the program's name
+  (`bios_status`): its clock, the functions the game has entered, the timer strikes, the wide
+  map's passes and runaways, how long the window has gone without the map and who held it, and
+  the last 16 functions entered. The helper's notes of where the timer struck hold only the last
+  call's place here, so the mod's freeze report reads this instead, and its Loader writes a
+  report by itself when the window or the game's code stops.
+
 **The item parchment's text, from Daaki's play** (6 December, both games)
 - Every line is in the rows' font and size: a long blurb (Shadowseeker's) no longer drops to a
   smaller one; when a weapon's trait needs the room, the blurb gives way instead.
