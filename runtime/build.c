@@ -350,6 +350,9 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
     char kept[1400];
     snprintf(kept, sizeof kept, "%sbuild/previous/%s", base, g->tag);
     const char *compare = dir;
+    const GameDesc *kept_game = NULL;   /* the second slot's module, current but missing routines: "Not now" plays it */
+    char kept_marker[1600];
+    snprintf(kept_marker, sizeof kept_marker, "%s", marker);
     int build_previous = 0;
     if (mod && (!usable || stale || text)) {
         int current = current_module(kept, g->tag) &&
@@ -370,6 +373,8 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
                     *selected_dir = out;
                     return saved;
                 }
+                kept_game = saved;
+                saved = NULL;
             }
             if (saved) module_unload(saved);
         }
@@ -392,10 +397,11 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
         char msg[1600];
         snprintf(msg, sizeof msg, "%s is not built yet, and the builder that makes it from your copy of the game is not beside this program (its builder folder). Unzip the release again, whole.", g->title);
         say(headless, msg);
+        if (kept_game) module_unload(kept_game);
         return NULL;
     }
     const char *why = builder_python_missing(root);
-    if (why) { say(headless, why); return NULL; }
+    if (why) { say(headless, why); if (kept_game) module_unload(kept_game); return NULL; }
     char msg[1600];
     if (text && !stale) snprintf(msg, sizeof msg, "The translation's %s beside %s has changed since this game was made.\n"
                        "* Dark Sun Recompiled makes it again with the new text: a few minutes, once.\n"
@@ -418,6 +424,15 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
                   "* A window shows how far it has got.\n"
                   "* Nothing is sent anywhere.");
     if (!ask(headless, g, msg)) {
+        if (kept_game && !force) {                /* (the second slot matches today's files: play that one, not the first slot's) */
+            fprintf(stderr, "[main] %s: played as built (second slot), without the routines it missed\n", g->title);
+            games_replace(g, kept_game);
+            if (!is_unbuilt(g)) module_unload(g);
+            snprintf(out, sizeof out, "%s", kept);
+            remember_slot(kept_marker, 1);
+            *selected_dir = out;
+            return kept_game;
+        }
         /* Not now, to a build that is only missing routines a run reached: play it as it is (it
          * asks again next time). Closing here was "Dark Sun Recompiled closed with exit code 1",
          * and the Loader wrote a crash report for it (2026-12-06). */
@@ -429,8 +444,10 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
             return g;
         }
         fprintf(stderr, "[main] %s: not built (Not now)\n", g->title);
+        if (kept_game) module_unload(kept_game);
         return NULL;
     }
+    if (kept_game) module_unload(kept_game);   /* (its slot is about to be built over) */
     if (!is_unbuilt(g)) {                         /* (the old module is loaded: let it go before it is overwritten) */
         const GameDesc *k = NULL;
         for (size_t i = 0; i < sizeof KNOWN / sizeof *KNOWN; i++) if (!strcmp(KNOWN[i].tag, g->tag)) k = &KNOWN[i];
