@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The pointer clean over options, buttons and replies** (6 December, both games)
+- Moving the pointer over a lit option, a button, a reply or an icon and then away no longer drags
+  a piece of it along with the pointer (letters on the creation screen, a reply's colour in a talk,
+  the game menu icon on the sheet).
+- The reply under the pointer lights up in a talk, as in the original.
+- MORE's arrow in a talk box is whole again, not cut by the box's edge.
+
 **Scrolling the wide map at its edges** (5 December, both games)
 - Scrolling with the pointer at the map's edge moved the middle of the view smoothly while the
   map around it jumped a tile at a time, so the picture tore along the middle's edges: the whole
