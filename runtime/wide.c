@@ -32,6 +32,7 @@ static int pages;
 static uint8_t lit[WIDE_H][WIDE_W];
 static int night, retained;
 enum { WIDE_SCROLL_EDGE = 12 };   /* (canvas pixels: the window's edge that scrolls the map) */
+enum { GAME_EDGE = 3 };           /* (the game's own screen's outer columns and rows, kept from its pointer) */
 static int centre_from_pass;    /* (hold_centre_till_flip) */
 /* The last wide map frame's 320x200 picture (0xFFFF under the pointer), and
  * whether the stock picture is showing at 5x on black (any other screen). */
@@ -1798,5 +1799,15 @@ static int map_mouse(int wx, int wy, int *x, int *y)
     int covered = map.ui[*y*320 + *x];
     SDL_UnlockMutex(lock);
     if (panel && *x >= px && *x < px+pw && *y >= py && *y < py+ph) return 0;
+    /* The game scrolls with its pointer on its screen's outer columns or rows (Ravager at
+     * x 318), which lie inside the wide window: there the map ran on with the mouse still.
+     * The pointer stays off them, but at the window's own edge (where the game's view
+     * meets it, the map zoomed in or at its end). */
+    if (!covered) {
+        int left = wx < WIDE_SCROLL_EDGE, right = wx >= WIDE_OUTPUT_W - WIDE_SCROLL_EDGE;
+        int top = wy < WIDE_SCROLL_EDGE, bottom = wy >= WIDE_OUTPUT_H - WIDE_SCROLL_EDGE;
+        *x = left ? 0 : right ? 319 : *x < GAME_EDGE ? GAME_EDGE : *x > 319-GAME_EDGE ? 319-GAME_EDGE : *x;
+        *y = top ? 0 : bottom ? 199 : *y < GAME_EDGE ? GAME_EDGE : *y > 199-GAME_EDGE ? 199-GAME_EDGE : *y;
+    }
     return !covered;
 }

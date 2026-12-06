@@ -186,6 +186,12 @@ elsewhere in the outer map the point stays 16 pixels in from the left and top
 and 34 from the right and bottom, so the game draws its pointer whole there,
 in its current mode. The mouse driver's range reaches its end at guest column
 319 and row 199 (639, not 638), or the right and bottom edges never scroll.
+The same edge lies inside the window, where the game's view ends: Ravager
+scrolls with its pointer on column 318 or 319, and with the mouse resting
+there the map ran on into the walls past the arena (Daaki's recording,
+6 December). `map_mouse` keeps the pointer `GAME_EDGE` (3) columns and rows in
+from the game's edges, except within `WIDE_SCROLL_EDGE` of the window's own edge
+(where the game's view meets it, zoomed in or at the map's end).
 
 A drag with the wheel held (the mod's SCROLLING) moves the view by how far the
 game's pointer has gone since the press, and that pointer stops at the game's

@@ -101,6 +101,10 @@ What changed, newest first. The dates are the commits'.
   the middle of the window, and the map then jumped about (worst zoomed right out, where that view
   is small). The drag now follows the hand anywhere on the map, at every zoom, and can start
   anywhere on it.
+- The map no longer scrolls by itself with the pointer resting inside the window: the game scrolls
+  whenever its pointer reaches the outer edge of its own small view, and that edge lies in the
+  middle of the wide window. The pointer is now kept off it there, so only the window's own edges
+  scroll the map.
 
 **The Look box whole beside the creature looked at** (5 December, both games)
 - A Look box (and any other window over the wide map) that opened where the pointer had just
