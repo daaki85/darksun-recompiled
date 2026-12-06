@@ -13,6 +13,11 @@ What changed, newest first. The dates are the commits'.
   paper speckles, so the lines were drawn in the paper's colour. The ink is now read from the
   box's printed lines against its bare paper.
 - An armour piece's short picture no longer carries the top of the box's first line under it.
+- The bare paper is read from the whole box away from its lines, picture, power square and INFO,
+  for the ink and for the power square: a shovel's value was drawn in a paper colour, and the
+  staff sling's long line under the square's corner showed as a stray "s the" there.
+- A stack's count before its name ("24 Arrows"), or a name the box cuts short, finds its Loader
+  row (the arrows' blurb).
 
 **The wide inventory's loose ends from Daaki's play** (6 December, both games)
 - Opening a second item while one was open left a strip of the old small box between the

@@ -192,7 +192,19 @@ static const ItemRow *item_row_for(const char *shown)
         size_t n=strlen(key);
         if (n>best_len && !strncmp(want,key,n)) { best=&item_rows[i]; best_len=n; }
     }
-    return best;
+    if (best) return best;
+    /* (a stack's count leads its name, "24 Arrows"; and a name the box
+     * cuts short, "Vult", is the start of the Loader's whole one) */
+    const char *after=shown;
+    while (*after>='0' && *after<='9') after++;
+    if (after>shown && *after==' ') return item_row_for(after+1);
+    size_t w=strlen(want);
+    if (w>=4)
+        for (unsigned i=0;i<item_row_count;i++) {
+            name_key(key,sizeof key,item_rows[i].name);
+            if (!strncmp(want,key,w)) return &item_rows[i];
+        }
+    return NULL;
 }
 
 static void read_party_text(CPU *cpu,unsigned ds)
@@ -879,28 +891,14 @@ static void sorted_lines(const BoxText *t,const BoxLine *out[BOX_LINES])
         }
 }
 
-/* The power square is there when its corner holds a picture: pixels in none
- * of the colours of the bare parchment above the value. */
-static int item_power_shown(const uint8_t *src,PanelRect g)
+/* The box's printed lines' cells (each line's glyphs, a pixel round them)
+ * and its bare paper's colours: the box away from the lines, the picture,
+ * the power square and INFO. (Its paper has speckles of several colours,
+ * so a small sample of it misses some.) */
+static void box_paper(const uint8_t *src,uint8_t paper[256],uint8_t in_line[320*200/8])
 {
-    uint8_t paper[256]={0};
-    for (int y=item_box.y+7;y<item_box.y+10;y++)
-        for (int x=item_box.x+40;x<item_box.x+70;x++) paper[src[y*320+x]]=1;
-    int other=0;
-    for (int y=g.y;y<g.y+g.h;y++) for (int x=g.x;x<g.x+g.w;x++) other+=!paper[src[y*320+x]];
-    return other>20;
-}
-
-/* The colour the game prints its item box's lines in: the commonest colour
- * among the box's text rows that the bare parchment above its value lacks. */
-static uint32_t native_box_ink(const uint32_t *palette,const uint8_t *src)
-{
-    if (item_box.w<40 || item_box.h<40 || !box_main.count) return 0;
-    /* The ink is what the box's printed lines hold and its bare paper
-     * doesn't: the paper is the box away from the lines and the picture
-     * (a gem's box has one short line under its picture, too few letters
-     * to tell from the paper's speckles by a count under the picture). */
-    uint8_t paper[256]={0},in_line[320*200/8]={0};
+    memset(paper,0,256);
+    memset(in_line,0,320*200/8);
     for (unsigned i=0;i<box_main.count;i++) {
         const BoxLine *l=&box_main.lines[i];
         int x0=item_box.x+l->x-1, y0=item_box.y+l->y-1;
@@ -916,6 +914,30 @@ static uint32_t native_box_ink(const uint32_t *palette,const uint8_t *src)
             if (y<item_box.y+34 && x>=item_box.x+item_box.w-40) continue;   /* (the power square) */
             paper[src[y*320+x]]=1;
         }
+}
+
+/* The power square is there when its corner holds a picture: pixels in none
+ * of the paper's colours, away from the box's printed lines (a long line
+ * can run under the square's corner). */
+static int item_power_shown(const uint8_t *src,PanelRect g)
+{
+    static uint8_t paper[256],in_line[320*200/8];
+    box_paper(src,paper,in_line);
+    int other=0;
+    for (int y=g.y;y<g.y+g.h;y++) for (int x=g.x;x<g.x+g.w;x++)
+        other+=!paper[src[y*320+x]] && !(in_line[(y*320+x)>>3]>>(x&7)&1);
+    return other>20;
+}
+
+/* The colour the game prints its item box's lines in: what the printed
+ * lines hold and the bare paper doesn't (a gem's box has one short line
+ * under its picture, too few letters to tell from the paper's speckles by
+ * a count under the picture). */
+static uint32_t native_box_ink(const uint32_t *palette,const uint8_t *src)
+{
+    if (item_box.w<40 || item_box.h<40 || !box_main.count) return 0;
+    static uint8_t paper[256],in_line[320*200/8];
+    box_paper(src,paper,in_line);
     unsigned count[256]={0},best=0;
     for (int y=item_box.y;y<item_box.y+item_box.h && y<200;y++)
         for (int x=item_box.x;x<item_box.x+item_box.w && x<320;x++)
