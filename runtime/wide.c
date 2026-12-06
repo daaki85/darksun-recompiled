@@ -84,6 +84,72 @@ void wide_abort(const char *service)
     longjmp(escape, 1);
 }
 
+/* A pass gives up when it runs too long. Its guest code runs on a copy of
+ * the game's memory with no timer, no interrupts and no Loader, so a loop
+ * that waits on any of them (a BIOS tick, a helper's answer) never ends
+ * there. The tick budget was the only bound, and at INT_MAX it let such a
+ * pass hold the lock for many seconds: the window stopped answering and
+ * Windows closed the game (Daaki's freeze after the guard fight,
+ * 2026-12-05). Now the budget comes in chunks and the clock decides: a
+ * page takes a few milliseconds (100 at most, measured), half a second is
+ * a runaway. After one the map rests a while on the plain picture, so a
+ * cause that stays does not stall every flip. */
+enum { PASS_CHUNK = 1 << 20, PASS_MOST_US = 500000, PASS_REST_US = 3000000 };
+static uint64_t pass_began, pass_rest_until;
+static int pass_runaways;
+
+void wide_pass_tick(CPU *cpu)
+{
+    uint64_t spent = host_us() - pass_began;
+    if (spent < PASS_MOST_US) { g_recomp_tick_budget = PASS_CHUNK; return; }
+    pass_rest_until = host_us() + PASS_REST_US;
+    if (pass_runaways++ < 20)
+        fprintf(stderr, "[wide] a map pass ran away (%llu ms, the copy's code at %04X:%04X): "
+                "the plain picture for %d s\n", (unsigned long long)(spent / 1000), cpu->cs, cpu->ip,
+                PASS_REST_US / 1000000);
+    wide_abort("runaway redraw");
+}
+
+/* Whether the map rests after a runaway pass (wide_pass_tick). */
+static int pass_resting(void)
+{
+    return pass_rest_until && host_us() < pass_rest_until;
+}
+
+/* The lock, from the window's thread: never a long wait there (the window
+ * must keep answering Windows), so a busy lock is tried for a moment and
+ * then left: the caller does without this time. If the game's thread holds
+ * it for seconds, dsun.log says where. Game-thread holders note themselves
+ * (game_lock). */
+static const char *volatile lock_holder;
+static uint64_t window_waiting_since;
+static int window_lock(void)
+{
+    uint64_t began = host_us();
+    while (SDL_TryLockMutex(lock) != 0) {
+        uint64_t now = host_us();
+        if (now - began >= 40000) {
+            if (!window_waiting_since) window_waiting_since = began;
+            else if (now - window_waiting_since > 2000000) {
+                const char *who = lock_holder;
+                fprintf(stderr, "[wide] the game's thread has held the map for %.1f s (%s%s)\n",
+                        (now - window_waiting_since) / 1e6, who ? who : "?", wide_drawing ? ", in a pass" : "");
+                window_waiting_since = now;
+            }
+            return 0;
+        }
+        SDL_Delay(1);
+    }
+    window_waiting_since = 0;
+    return 1;
+}
+
+static void game_lock(const char *who)
+{
+    SDL_LockMutex(lock);
+    lock_holder = who;
+}
+
 void wide_init(void)
 {
     const char *setting = getenv("DS_WIDE");
@@ -154,7 +220,8 @@ static void start_pass(CPU *cpu, int x, int y)
     mem_write16(&guest, ds, camera, x);
     mem_write16(&guest, ds, camera+2, y);
     wide_vga_begin();
-    g_recomp_tick_budget = INT_MAX;
+    g_recomp_tick_budget = PASS_CHUNK;
+    pass_began = host_us();
 }
 
 static void call_view(recomp_fn fn, int words)
@@ -693,12 +760,12 @@ static SDL_atomic_t zoom_asked_ms;
 static void zoom_when_still(CPU *cpu)
 {
     int wanted = SDL_AtomicGet(&zoom_wanted);
-    if (wanted == zoom || wanted == zoom_tick_failed || !bios_game_level()) return;
+    if (wanted == zoom || wanted == zoom_tick_failed || !bios_game_level() || pass_resting()) return;
     unsigned asked = (unsigned)SDL_AtomicGet(&zoom_asked_ms);
     if ((unsigned)(host_us()/1000) - asked < 100) return;
     int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
     int region = mem_read16(cpu, ds, region_offset);
-    SDL_LockMutex(lock);
+    game_lock(__func__);
     if (map.ready && !fallback && mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
         x == map.var_x && y == map.var_y && region == map.region) {
         x = map.camera_x; y = map.camera_y;
@@ -727,13 +794,13 @@ static void zoom_when_still(CPU *cpu)
  * and page, while the map shows nothing over it. */
 static void figures_when_still(CPU *cpu)
 {
-    if (!bios_game_level()) return;
+    if (!bios_game_level() || pass_resting()) return;
     uint64_t now = host_us();
     if (now < next_figure_redraw || now - last_flip_redraw < FIGURE_QUIET_US) return;
     next_figure_redraw = now + FIGURE_TICK_US;
     int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
     int region = mem_read16(cpu, ds, region_offset);
-    SDL_LockMutex(lock);
+    game_lock(__func__);
     if (map.ready && !fallback && mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
         x == map.var_x && y == map.var_y && region == map.region &&
         (SDL_AtomicGet(&zoom_wanted) == zoom || SDL_AtomicGet(&zoom_wanted) == zoom_tick_failed))
@@ -826,7 +893,7 @@ void wide_flip(CPU *cpu)
         last_flip = screen == 1 ? now : 0;
     }
     if (!lock) { if (stats && ravager) frame_end=host_us(); return; }
-    SDL_LockMutex(lock);
+    game_lock(__func__);
     if (ravager) {
         min_x = (int16_t)mem_read16(cpu, ds, 0x14D7);
         min_y = (int16_t)mem_read16(cpu, ds, 0x14D9);
@@ -834,7 +901,7 @@ void wide_flip(CPU *cpu)
         end_y = (int16_t)mem_read16(cpu, ds, 0x14DD);
     }
     if (screen != 1 || x < min_x || x > end_x-320 || y < min_y || y > end_y-200 ||
-        (page != 0xA000 && page != 0xA400)) {
+        (page != 0xA000 && page != 0xA400) || pass_resting()) {
         map.ready = 0;
         SDL_UnlockMutex(lock);
         return;
@@ -882,7 +949,7 @@ void wide_sample_windows(CPU *cpu)
         uint64_t now=host_us();
         if (now>=next_creation) {
             next_creation=now+50000;
-            SDL_LockMutex(lock);
+            game_lock(__func__);
             wide_creation_read(cpu,ds,ravager,screen);
             SDL_UnlockMutex(lock);
         }
@@ -893,7 +960,7 @@ void wide_sample_windows(CPU *cpu)
     if (previous==screen && now<next_sample) return;
     next_sample=now+4000;
     previous=screen;
-    SDL_LockMutex(lock);
+    game_lock(__func__);
     wide_screens_read(cpu,ds,ravager,screen);
     SDL_UnlockMutex(lock);
 }
@@ -930,6 +997,7 @@ unsigned wide_inventory_member(CPU *cpu)
 static int shop_preview(CPU *cpu,unsigned page_at,unsigned page,recomp_fn prepare,recomp_fn draw,
                         ShelfPage *target,uint8_t *pixels)
 {
+    if (pass_resting()) return 0;
     int budget=g_recomp_tick_budget,depth=g_in_int;
     uint16_t enter=recomp_enter_ip;
     failure=NULL;
@@ -1024,7 +1092,7 @@ static void refresh_buyback(CPU *cpu)
     if (now<next_stock_check) return;
     next_stock_check=now+100000;
     unsigned heads[3];
-    SDL_LockMutex(lock);
+    game_lock(__func__);
     int changed=shop_action==SHOP_IDLE && wide_screen_inventory() &&
         shop_object==mem_read16(cpu,ds,ravager?0x1a30:0x179c) &&
         shop_records==mem_read32(cpu,ds,ravager?0x6199:0x542a) &&
@@ -1057,7 +1125,7 @@ void wide_text_event(CPU *cpu,int kind)
     if (kind==7 && drawing_page) { shelf_read_quote(cpu,ds,ravager,drawing_page); return; }
     if (wide_drawing) return;
     if (kind==11) { refresh_buyback(cpu); return; }
-    SDL_LockMutex(lock);
+    game_lock(__func__);
     if (kind==5) {
         shop_segment=cpu->cs;
         shop_records=mem_read32(cpu,cpu->ss,cpu->sp+4);
@@ -1099,8 +1167,7 @@ void wide_shop_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live)
 
 int wide_shop_press(int wx,int wy,int button)
 {
-    if (!lock || (button!=1 && button!=2)) return 0;
-    SDL_LockMutex(lock);
+    if (!lock || (button!=1 && button!=2) || !window_lock()) return 0;
     int consumed=0;
     if (wide_screen_inventory() && shop_ready) {
         for (unsigned p=0;p<SHELF_PAGES;p++) for (unsigned i=0;i<6;i++) {
@@ -1134,7 +1201,7 @@ int wide_shop_press(int wx,int wy,int button)
 void wide_shop_mouse(int *x,int *y,int *b)
 {
     if (!lock || wide_drawing) return;
-    SDL_LockMutex(lock);
+    game_lock(__func__);
     uint64_t now=host_us();
     /* After a routed press the player's own button, still down, is not a second
      * press where the box it opened now lies (its power square over the shelf). */
@@ -1181,7 +1248,7 @@ int wide_enabled(void) { return lock != NULL; }
 int wide_active(void)
 {
     if (!lock || !g_cpu || mem_read16(g_cpu, ds, screen_offset) != 1) return 0;
-    SDL_LockMutex(lock);
+    game_lock(__func__);
     int ready = map.ready;
     SDL_UnlockMutex(lock);
     return ready;
@@ -1378,8 +1445,10 @@ static void hold_centre_till_flip(void)
 
 int wide_present(uint32_t *rgba)
 {
+    static int shown;            /* (a busy lock: the last picture again, as it was) */
     if (!lock || !g_cpu) return 0;
-    SDL_LockMutex(lock);
+    if (!window_lock()) return shown;
+    shown = 1;
     int screen = mem_read16(g_cpu, ds, screen_offset);
     int modal = screen==2 && wide_screen_open();
     uint32_t pal[256];
@@ -1493,7 +1562,7 @@ int wide_zoom_get(void) { return SDL_AtomicGet(&zoom_wanted); }
 int wide_zoom_settled(void)
 {
     if (!lock) return 1;
-    SDL_LockMutex(lock);
+    if (!window_lock()) return 0;
     int settled = zoom == SDL_AtomicGet(&zoom_wanted);
     SDL_UnlockMutex(lock);
     return settled;
@@ -1511,7 +1580,7 @@ int wide_zoom_wheel(int steps, int wx, int wy)
     int px, py, pw, ph;
     if (wx >= 0 && wy >= 0 && panel_picture(200, &pic, &px, &py, &pw, &ph) &&
         wx >= WIDE_OUTPUT_W - 5*pw && wy >= WIDE_OUTPUT_H - 5*ph) return 0;
-    SDL_LockMutex(lock);
+    if (!window_lock()) return 0;
     int on_map = !fallback && map.ready && !wide_screen_open();
     SDL_UnlockMutex(lock);
     if (!on_map) return 0;
@@ -1559,8 +1628,7 @@ static int rim_edge(int tx, int ty, int *x, int *y) { return rim_edge_within(tx,
 
 int wide_rim_click(int wx, int wy, int *x, int *y)
 {
-    if (!lock) return 0;
-    SDL_LockMutex(lock);
+    if (!lock || !window_lock()) return 0;
     int done = 0;
     rim.pending = 0;
     if (!fallback && map.ready && !wide_screen_open() &&
@@ -1586,8 +1654,7 @@ int wide_rim_click(int wx, int wy, int *x, int *y)
 
 int wide_rim_point(int wx, int wy, int *x, int *y)
 {
-    if (!lock) return 0;
-    SDL_LockMutex(lock);
+    if (!lock || !window_lock()) return 0;
     int found = 0;
     if (!fallback && map.ready && !wide_screen_open() &&
         wx >= 0 && wy >= 0 && wx < WIDE_OUTPUT_W && wy < WIDE_OUTPUT_H) {
@@ -1632,15 +1699,14 @@ int wide_drag_point(int wx, int wy, int *x, int *y)
 void wide_rim_cancel(void)
 {
     if (!lock) return;
-    SDL_LockMutex(lock);
+    SDL_LockMutex(lock);         /* (held at most half a second by the game's thread: a pass gives up then) */
     rim.pending = 0;
     SDL_UnlockMutex(lock);
 }
 
 int wide_rim_follow(int *x, int *y)
 {
-    if (!lock) return 0;
-    SDL_LockMutex(lock);
+    if (!lock || !window_lock()) return 0;
     int click = 0;
     uint64_t now = host_us();
     if (rim.pending && (now > rim.deadline || fallback || !map.ready || map.region != rim.region))
@@ -1675,7 +1741,7 @@ static int map_mouse(int wx, int wy, int *x, int *y);
 int wide_mouse(int wx, int wy, int *x, int *y)
 {
     int hit = map_mouse(wx, wy, x, y);
-    if (lock) SDL_LockMutex(lock);
+    if (lock && !window_lock()) return hit;
     mouse_wx = wx;
     mouse_known = 1;
     mouse_wy = wy;
@@ -1688,7 +1754,7 @@ static int map_mouse(int wx, int wy, int *x, int *y)
 {
     const uint8_t *pic;
     int px, py, pw, ph;
-    SDL_LockMutex(lock);
+    if (!window_lock()) return 0;
     int on_board;
     if (fallback && wide_creation_mouse(wx, wy, x, y, &on_board)) {
         SDL_UnlockMutex(lock);
@@ -1714,7 +1780,7 @@ static int map_mouse(int wx, int wy, int *x, int *y)
     }
     if (wx >= UI_LEFT && wy >= UI_TOP && wx < UI_LEFT + 1600 && wy < UI_TOP + 1000) {
         int ux = (wx - UI_LEFT) / 5, uy = (wy - UI_TOP) / 5;
-        SDL_LockMutex(lock);
+        if (!window_lock()) return 0;
         int ui = map.ui[uy*320 + ux];
         SDL_UnlockMutex(lock);
         if (ui) { *x = ux; *y = uy; return 1; }
@@ -1722,7 +1788,7 @@ static int map_mouse(int wx, int wy, int *x, int *y)
     if (wx < display_x(0) || wx >= display_x(320) || wy < display_y(0) || wy >= display_y(200)) return 0;
     *x = native_x(wx);
     *y = native_y(wy);
-    SDL_LockMutex(lock);
+    if (!window_lock()) return 0;
     int covered = map.ui[*y*320 + *x];
     SDL_UnlockMutex(lock);
     if (panel && *x >= px && *x < px+pw && *y >= py && *y < py+ph) return 0;

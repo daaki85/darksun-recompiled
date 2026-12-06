@@ -35,6 +35,7 @@ void wide_screen_draw(uint32_t *dst, const uint32_t *palette, const uint8_t *liv
 void wide_flip(CPU *cpu);
 void wide_frame_scope(int kind);
 void wide_abort(const char *service);
+void wide_pass_tick(CPU *cpu);  /* (recomp_tick in a pass: the budget again, or a runaway's end) */
 int wide_enabled(void);
 int wide_active(void);
 int wide_present(uint32_t *rgba);
