@@ -61,8 +61,13 @@ A map pass copies nothing still marked as the pointer's into the wide picture.
 
 The talk boxes are drawn wider than the game's, but their controls column (MORE, the arrows) keeps
 the square 5×, against the box's right end, for drawing and for clicks: stretched with the rest,
-MORE's arrow ran into the box's bevel. The reply the game lights under its pointer (a second warm
-ink in the game's own reply box) is lit the same in the redrawn replies, in the game's colour.
+MORE's arrow ran into the box's bevel. The reply the game lights under its pointer is lit the same in the redrawn replies, in the game's
+colour. The game's own reply lines are read as bands of warm ink in its reply box, each line in one
+ink; the lit line is the one in an ink of its own (Shattered Lands' red against its orange,
+Wake of the Ravager's red against its yellow; with two replies, the ink seen when none was lit, else
+the redder). A point on a redrawn reply is handed to the game at the middle of that reply's own
+line: Shattered Lands' lines sit higher and closer than the redrawn rows (a yes-or-no box's under
+its heading), so a point by height lit and chose the reply below.
 
 While a speaker's words are up with no replies, a click off the talk box still reaches the game, at
 the point the stock screen at 5× has there (kept on the screen): the game takes a click anywhere to
