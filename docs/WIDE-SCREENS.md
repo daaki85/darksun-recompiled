@@ -60,10 +60,13 @@ hid it). A pointer cut by the screen's edge is not taken for the shape, which on
 A map pass copies nothing still marked as the pointer's into the wide picture.
 
 The talk boxes are drawn wider than the game's, but their controls column (MORE, the arrows) keeps
-the square 5×, against the box's right end, for drawing and for clicks: stretched with the rest,
-MORE's arrow ran into the box's bevel. The reply the game lights under its pointer is lit the same in the redrawn replies, in the game's
-colour. The game's own reply lines are read as bands of warm ink in its reply box, each line in one
-ink; the lit line is the one in an ink of its own (Shattered Lands' red against its orange,
+the square 5×, for drawing and for clicks, its last pixel just inside the box's bevel: stretched
+with the rest, MORE's arrow ran into the bevel, and set against the box's very edge (where the game
+draws it) the bevel laid over it cut the arrow's right side. The reply the game lights under its pointer is lit the same in the redrawn replies, in the game's
+colour. The game's own reply lines are read in its reply box, each line in one ink: Shattered Lands'
+at their fixed places (the first 17 rows below the box's top, then every 8: so close that a
+hanging letter joins two lines, which ran two replies into one when they were found by the blank
+rows between them), Wake of the Ravager's as bands of warm ink; the lit line is the one in an ink of its own (Shattered Lands' red against its orange,
 Wake of the Ravager's red against its yellow; with two replies, the ink seen when none was lit, else
 the redder). A point on a redrawn reply is handed to the game at the middle of that reply's own
 line: Shattered Lands' lines sit higher and closer than the redrawn rows (a yes-or-no box's under

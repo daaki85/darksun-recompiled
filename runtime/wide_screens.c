@@ -483,8 +483,13 @@ static int talk_box(unsigned i)
 }
 static int guest_column(unsigned i,PanelRegion r,int col)
 {
-    if (talk_box(i) && col>=r.display.w-CONVERSATION_CONTROLS_WIDTH)
-        return r.guest.x+r.guest.w-1-(r.display.w-1-col)/5;
+    /* The controls column at square 5x, its last guest pixel inside the box's bevel (the
+     * outer 20, stone): the game draws MORE's arrow to its box's very edge, so the bevel laid
+     * over that edge cut the arrow's right side. */
+    if (talk_box(i) && col>=r.display.w-CONVERSATION_CONTROLS_WIDTH) {
+        int inner=col<r.display.w-CONVERSATION_BEVEL?col:r.display.w-CONVERSATION_BEVEL-1;
+        return r.guest.x+r.guest.w-1-(r.display.w-CONVERSATION_BEVEL-1-inner)/5;
+    }
     return r.guest.x+col*r.guest.w/r.display.w;
 }
 
@@ -1379,33 +1384,52 @@ void wide_screen_text(CPU *c,int kind)
  * its orange in red). Its place among the bands is the reply's: the game's rows are not where
  * the redrawn ones are (Shattered Lands' sit higher), so a place by height lit the wrong one,
  * and an ink told apart by colour alone took Shattered Lands' orange for lit. */
+enum { SL_REPLY_FIRST=17, SL_REPLY_PITCH=8 };
 static int lit_reply(const uint32_t *palette,const uint8_t *live,const uint8_t *pointer,PanelRegion r,uint32_t *ink)
 {
     static unsigned plain_ink;          /* (the replies' ink when none was lit, last seen) */
     int right=r.guest.x+r.guest.w-CONVERSATION_CONTROLS_WIDTH/5;   /* (MORE and the arrows light on their own) */
-    int band=-1,in_band=0,band_top=0;
+    int band=-1,in_band=0,band_top=0,skip=0;
     static unsigned count[6][256];
     memset(count,0,sizeof count);
-    for (int y=r.guest.y;y<=r.guest.y+r.guest.h && y<=200;y++) {
-        int warm=0;
-        if (y<r.guest.y+r.guest.h && y<200)
-            for (int x=r.guest.x;x<right && x<320;x++) {
-                unsigned i=y*320+x, c=palette[live[i]];
-                int red=(c>>16)&255, blue=c&255;
-                if (pointer[i] || red<150 || blue>100 || red-blue<100) continue;
-                warm++;
-                if (band>=0 && band<6 && in_band) count[band][live[i]]++;
-                else if (!in_band && band+1<6) count[band+1][live[i]]++;
-            }
-        if (warm && !in_band) { band++; in_band=1; band_top=y; }
-        if (!warm && in_band) {
-            in_band=0;
-            if (band<6) reply_rows[band]=(band_top+y-1)/2;
+    if (!sequel) {
+        /* Shattered Lands prints its replies 8 rows apart, the first 17 below the box's top (its
+         * heading's middle 8 below): too close for a blank row between them where a letter hangs
+         * (the y of "you" touched "Goodbye." under it), so bands by blank rows ran two replies
+         * into one and lit, and chose, the reply above. */
+        reply_row_count=nchoices<6?(int)nchoices:6;
+        for (int b=0;b<reply_row_count;b++) {
+            reply_rows[b]=r.guest.y+SL_REPLY_FIRST+SL_REPLY_PITCH*b;
+            for (int y=reply_rows[b]-3;y<=reply_rows[b]+3 && y<200;y++)
+                for (int x=r.guest.x;x<right && x<320;x++) {
+                    unsigned i=y*320+x, c=palette[live[i]];
+                    int red=(c>>16)&255, blue=c&255;
+                    if (pointer[i] || red<150 || blue>100 || red-blue<100) continue;
+                    count[b][live[i]]++;
+                }
         }
+    } else {
+        for (int y=r.guest.y;y<=r.guest.y+r.guest.h && y<=200;y++) {
+            int warm=0;
+            if (y<r.guest.y+r.guest.h && y<200)
+                for (int x=r.guest.x;x<right && x<320;x++) {
+                    unsigned i=y*320+x, c=palette[live[i]];
+                    int red=(c>>16)&255, blue=c&255;
+                    if (pointer[i] || red<150 || blue>100 || red-blue<100) continue;
+                    warm++;
+                    if (band>=0 && band<6 && in_band) count[band][live[i]]++;
+                    else if (!in_band && band+1<6) count[band+1][live[i]]++;
+                }
+            if (warm && !in_band) { band++; in_band=1; band_top=y; }
+            if (!warm && in_band) {
+                in_band=0;
+                if (band<6) reply_rows[band]=(band_top+y-1)/2;
+            }
+        }
+        reply_row_count=band+1<6?band+1:6;
+        /* (a heading in the game's ink is a line before the replies) */
+        skip=reply_row_count>(int)nchoices?reply_row_count-(int)nchoices:0;
     }
-    reply_row_count=band+1<6?band+1:6;
-    /* (a heading in the game's ink is a line before the replies) */
-    int skip=reply_row_count>(int)nchoices?reply_row_count-(int)nchoices:0;
     unsigned ink_of[6]; int n=0;
     for (int b=skip;b<reply_row_count;b++) {
         unsigned most=0;
