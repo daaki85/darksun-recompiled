@@ -6,7 +6,9 @@ translated once to C and compiled for your PC; what is left emulated is the smal
 (DOS, the BIOS, the VGA, the timer, the mouse, the sound cards). The rules, the dice and the
 scripts are the games' own, so saves move back and forth between this program and DOSBox.
 
-![Wake of the Ravager in Tyr on the wide map, with the Obsidian Edition's combat log](docs/img/wide-ravager-tyr.png)
+![The same street in Tyr at noon and at 11 at night, the party's torch lighting them (Wake of the Ravager with the Obsidian Edition)](docs/img/wide-tyr-day-night.png)
+
+*Wake of the Ravager with the Obsidian Edition: a street in Tyr at noon and at 11 at night, the party's torch lighting them.*
 
 > **No game inside.** This repository and its downloads hold none of either game. The first time
 > you start a game, the program builds it on your computer from your own GOG copy (a few minutes,
@@ -29,6 +31,13 @@ scripts are the games' own, so saves move back and forth between this program an
   buttons; the mod's Loader then starts the game on this program instead of DOSBox, with its kits,
   rules, outfits, shadows, dice log and window as in DOSBox, and the combat log drawn by the
   program at the bottom right of the wide view.
+- **Day and night, and lights**, with the mod in both games: the map darkens and colours with the
+  game's clock in quarter-hour steps while the interface keeps its colours; rooms and caves dim
+  warm at night. A torch in hand, a hooded lantern in its own square or the Eternal Light Coin at
+  the neck lights the party, and fires, braziers, wall torches and townsfolk's lanterns light
+  their corners of the map. Night changes the rules too: thieves hide better, and races without
+  infravision shoot at -2 in the dark. It is a switch in the Loader's Options (**Day and night**,
+  on by default; it comes with the mod's next release).
 - **Sound** as the games had it: FM music on an emulated OPL3, digital speech and effects through
   an emulated Sound Blaster, and, with your own ROMs or patches, Roland MT-32 or Gravis UltraSound
   music.
@@ -49,11 +58,13 @@ find in the [issue tracker](https://github.com/daaki85/darksun-recompiled/issues
 [docs/STATUS.md](docs/STATUS.md) has the details, and [CHANGELOG.md](CHANGELOG.md) what changed.
 
 The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is
-0.1.3-alpha (2 December 2026), for Windows. The wide view and zoom, the combat log's panel, the
-freeze report's status record and the Linux download are on `main` and come with the next
-release.
+0.1.3-alpha (2 December 2026), for Windows. The wide view and zoom, the combat log's panel, day
+and night, the freeze report's status record and the Linux download are on `main` and come with
+the next release.
 
-![Shattered Lands' arena on the wide map](docs/img/wide-arena.png)
+![A fight at night in the slave pens, the combat log showing the rolls](docs/img/wide-pens-night-fight.png)
+
+*Shattered Lands with the Obsidian Edition: an ambush at night in the slave pens, a brazier burning, and the combat log showing each roll.*
 
 ## Playing
 
