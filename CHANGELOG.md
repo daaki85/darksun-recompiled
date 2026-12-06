@@ -25,6 +25,13 @@ What changed, newest first. The dates are the commits'.
   fopen, as the game's own file calls read them, not SDL_LoadFile (which takes a Windows path
   as UTF-8).
 
+**The arena prisoner's ring line shows in the wide talk box** (6 December, Shattered Lands)
+- Searching the arena's Tied-up Prisoner's body showed the game's "There is nothing on the body."
+  in the wide view, while the ring and its XP were still given. The mod's helper puts its own line
+  ("you find a ring sewn into his loincloth...") in the game's place as the dialogue routine starts,
+  and the wide talk box read the line just before that. It now reads it after the helper (the mod's
+  build only; Wake of the Ravager's helper swaps no lines). The 4:3 view always showed it.
+
 **Replies light under the pointer in Shattered Lands too** (6 December, both games)
 - In a talk, the reply under the pointer now lights up in Shattered Lands as it did in Wake of
   the Ravager, and a click chooses the reply the pointer is on. Shattered Lands lists its replies
