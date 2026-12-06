@@ -5,7 +5,7 @@ What changed, newest first. The dates are the commits'.
 ## Unreleased
 
 **The mod's S sell box, both games** (6 December; mod #618)
-- Entry lists for the mod's new helpers (DSCLOG 704aeb3a, DSCLOG2 70038e4f): S in a shop shows the game's sell
+- Entry lists for the mod's new helpers (DSCLOG f07ab104, DSCLOG2 0ca6a409; with the save-name L key of mod #621): S in a shop shows the game's sell
   box with the total for the plain gear and keeps the shop open. Both converged clean in round one; played in
   Kalzith's shop on the classic and the wide view.
 - Shattered Lands' upper memory for DSCLOG (`UMB_WANT_SL`) is 66Ch paragraphs, from 680h: what DSCLOG asks there
