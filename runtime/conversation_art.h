@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include "wide_layout.h"
 /* Width of the guest scroll and continue controls in the wide canvas. */
-enum { CONVERSATION_CONTROLS_WIDTH = 85 };
+enum { CONVERSATION_CONTROLS_WIDTH = 85, CONVERSATION_BEVEL = 20 };
 int inventory_natural_span(const uint8_t *live,int ink,int y,int *start);
 int inventory_dice_row(const uint8_t *live,int ink,int y);
 int inventory_sheet_ink(const uint8_t *live);
