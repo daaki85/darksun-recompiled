@@ -16,6 +16,7 @@ int panel_picture(int h, const uint8_t **p, int *x, int *y, int *w, int *n) { re
 static void guest_entry(CPU *c) {}
 recomp_fn dispatch_lookup(unsigned address) { lookups++; return guest_entry; }
 void trace(const char *fmt, ...) {}
+uint64_t host_us(void) { return 0; }  /* (the window's lock: tried once, free here) */
 
 void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels)
 {

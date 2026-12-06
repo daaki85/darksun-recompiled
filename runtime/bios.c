@@ -269,7 +269,7 @@ static void peek_tick(CPU *cpu)
 
 void recomp_tick(CPU *cpu)
 {
-    if (wide_drawing) wide_abort("runaway redraw");
+    if (wide_drawing) { wide_pass_tick(cpu); return; }   /* (a pass: only its clock, wide.c) */
     g_recomp_tick_budget = 2000;
     peek_tick(cpu);
     wide_sample_windows(cpu);

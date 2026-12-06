@@ -4,6 +4,51 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The wide view can no longer freeze the window** (6 December, both games)
+- The map around the view is drawn by running the game's own drawing code on a copy of its
+  memory. That copy has no timer, no interrupts and no Loader, so code there that waits on one of
+  them never stops waiting, and the only limit was a count of about two billion loop turns:
+  seconds to tens of seconds, all with the map locked. The window stopped answering, Windows said
+  "not responding" and closed the game (Daaki's freeze after the arena guard fight, exit code
+  3489660927, 5 December). A pass now gives up after half a second, the map shows the plain
+  picture for three seconds, and dsun.log says where the copy's code was ("a map pass ran
+  away"). The window's thread never waits more than a moment for the map: busy, it shows the
+  last picture again, and after two seconds of that dsun.log names what holds it.
+
+**The wide inventory as agreed: the item parchment, windows on top, the shop's clicks** (6 December, both games)
+- An open item now shows on a parchment where the character sheet is, as on the boards approved
+  on 4 December: its picture, its name carved, then Value, Hands, Material, Small / Large, Hit,
+  Charges and the box's other lines as rows, read from what the game and the mod print in the
+  box. Its spell square and INFO stay where they work; after INFO, USABLE BY and the party who
+  can use it stay docked under the item until another item opens. It was the game's small box
+  blown up.
+- With the Obsidian Edition's Loader, a weapon's parchment also has the rows the boards have and
+  the box has no room for: Weapon (its kind, when its name doesn't say it: Kreenfang a Gythka),
+  Hands for the character shown ("1 for Gerakis", a half-giant's two-handed weapon; "1, HEAVY"),
+  a magic item's plus as its Hit row, and its trait: the gythka's piercing strike, the cahulaks'
+  tangle, the staff sling's stinkpots, the polearm's reach, the lotulis' and double spear's second
+  foe, the trikal's trip; one sentence, and its numbers once INFO is pressed. Carved Q, X and Z
+  for names (QUARTERSTAFF).
+- With the Loader, every item's parchment has a short line on what it is (each weapon and
+  armour kind, shields, bracers, robes, rings, wands, scrolls, fruit, the lights and the rest).
+- A second copy of the item box no longer shows over the equipment on the left, nor the leftovers
+  of a closed box behind the next window.
+- A window over the inventory (a spell's text from a scroll or a power square, the portrait's
+  EDIT NAME / DROP / CANCEL menu, a shop's question) opens over the wide board, by what it
+  belongs to, with a soft shadow: the whole screen no longer drops back to 4:3, and the black
+  shadow block is gone.
+- In a shop, a right-click on an item on the shelf opens its item box every time: the press
+  sometimes went on to the box's spell square, which opened where the shelf is, and showed the
+  spell's text instead. A click on the parchment closes the box, as a click on the box does.
+
+**Figures in the wide map's outer part keep up in a fight** (6 December, both games)
+- A figure outside the middle of the wide view no longer stays in its attack after its turn: a
+  blow, a spell or the end of a turn changes a figure's pose without moving it, and in a fight the
+  game can go seconds without a new picture, so the outer map went on showing the old pose. It
+  now redraws a figure whose pose changed, as it did one that moved.
+- A thief who comes out of hiding (or an invisible creature seen) in the outer part of the view
+  turns solid there at once, instead of staying see-through until the next move.
+
 **The pointer clean over options, buttons and replies** (6 December, both games)
 - Moving the pointer over a lit option, a button, a reply or an icon and then away no longer drags
   a piece of it along with the pointer (letters on the creation screen, a reply's colour in a talk,

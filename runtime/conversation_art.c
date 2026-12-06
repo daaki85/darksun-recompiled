@@ -263,6 +263,18 @@ static void load_capitals(Bytes file)
         for(unsigned y=0;y<7;y++) for(unsigned x=0;x<g->width;x++)
             if(pixels[y*w+c.left+x]) g->rows[y]|=(uint16_t)(1u<<x);
     }
+    /* Nor a Q, an X or a Z (item names: Quarterstaff): Q is the O with a tail,
+     * X and Z drawn to the strokes of V and the bars of E. */
+    if(capitals['O'].width && capitals['O'].width<14){
+        CaptionGlyph q=capitals['O'];
+        unsigned w=q.width;
+        q.rows[5]|=(uint16_t)(1u<<(w-3));
+        q.rows[6]|=(uint16_t)((1u<<(w-2))|(1u<<(w-1))|(1u<<w));
+        q.width=w+1;
+        capitals['Q']=q;
+    }
+    capitals['X']=(CaptionGlyph){7,{0x63,0x36,0x1c,0x08,0x1c,0x36,0x63}};
+    capitals['Z']=(CaptionGlyph){7,{0x7f,0x60,0x30,0x18,0x0c,0x06,0x7f}};
 }
 static Bytes frame_size(Bytes image)
 {
