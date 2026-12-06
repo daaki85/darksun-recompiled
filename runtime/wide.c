@@ -1302,16 +1302,24 @@ int wide_present(uint32_t *rgba)
      * them, where ours is the game's */
     int own_pointer = (mouse_off_game || board || modal) && (fallback || modal) && host_pointer.have_shape &&
                       unseen < WIDE_POINTER_LOST;
-    if (own_pointer) wide_pointer_hide(&host_pointer, live, found, live, pointer);
+    /* With the mouse on the creation board the game's arrow is where the mouse is: ours goes
+     * right over it (whole past the board's edge, where the game's is cut), and the game's is
+     * left in the picture. Taking it out would put back an older picture under it, and the
+     * game lights the option or button under the arrow as it comes: half-lit letters and
+     * smeared edges stayed where the arrow had been. */
+    int cover = own_pointer && board && !mouse_off_game;
+    if (own_pointer && !cover) wide_pointer_hide(&host_pointer, live, found, live, pointer);
     if (fallback) {
         /* Title, menus, creation and cut scenes: the stock picture at the
          * interface's square 5x, centred on black (the map, below, at its zoom). */
         set_fallback_scale(screen==1 ? SDL_AtomicGet(&zoom_wanted) : 20);
         if (screen==0) retained=have_before=0;
-        if (screen==0 && wide_creation_draw(rgba, pal, live, pointer)) {
+        if (screen==0 && wide_creation_draw(rgba, pal, live, cover ? found : pointer)) {
+            int cx = mouse_wx, cy = mouse_wy;
+            if (cover) wide_creation_pointer_at(gx, gy, &cx, &cy);
             if (own_pointer)
                 wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal,
-                                  mouse_wx, mouse_wy, wide_creation_pointer_scale());
+                                  cx, cy, wide_creation_pointer_scale());
             SDL_UnlockMutex(lock);
             return 1;
         }
