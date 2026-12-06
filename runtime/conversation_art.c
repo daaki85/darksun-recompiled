@@ -2,10 +2,31 @@
 #include "conversation_art.h"
 #include "wide.h"
 #include <SDL.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 extern int dos_host_path(const char *,char *,size_t,int);
+
+/* A file named by dos_host_path, read whole (SDL_free it). Not SDL_LoadFile: the folders come
+ * from the command line, which on Windows is in the system's code page as the game's own file
+ * calls (open, fopen) take it, while SDL reads a name as UTF-8. A mod folder whose path has a
+ * letter outside ASCII (a user name's) was then found by the game and not by this file: the
+ * sequel's shop fell back to its stock window (Daaki's merchant, 6 December). */
+static uint8_t *host_load(const char *path,size_t *length)
+{
+    FILE *f=fopen(path,"rb");
+    if(!f) return NULL;
+    uint8_t *data=NULL;
+    long n=-1;
+    if(!fseek(f,0,SEEK_END) && (n=ftell(f))>=0 && !fseek(f,0,SEEK_SET) &&
+       (data=SDL_malloc((size_t)n+1)) && fread(data,1,(size_t)n,f)!=(size_t)n){
+        SDL_free(data); data=NULL;
+    }
+    fclose(f);
+    if(data){ data[n]=0; *length=(size_t)n; }
+    return data;
+}
 
 typedef struct {const uint8_t *data; size_t n;} Bytes;
 static unsigned u16(const uint8_t *p) {return p[0] | (unsigned)p[1]<<8;}
@@ -139,7 +160,7 @@ int inventory_art_load(void)
         size_t n;
         loaded=-1;
         if (dos_host_path("C:RESOURCE.GFF",path,sizeof path,1)) {
-            uint8_t *file=SDL_LoadFile(path,&n);
+            uint8_t *file=host_load(path,&n);
             if (file && decode_image(entry((Bytes){file,n},"BMP ",13001,1),inventory,320,200))
                 loaded=1;
             SDL_free(file);
@@ -320,31 +341,10 @@ static void load_shop_rects(Bytes file,int sequel)
 
 int conversation_art_load(int sequel,int mod)
 {
-    /* (read again if the game or the mod's presence differs from the first look: a look made
-     * before the helper was in would keep the stock files, and the sequel's stock shop window,
-     * SELL and MORE side by side under a 73-texel face, for the whole run) */
+    /* (read again for another game or build than the first look's) */
     static int ready_key=-1;
     int key=(sequel?2:0)|(mod?1:0);
     if(ready && key==ready_key){
-        /* (the sequel's shop as the mod moves it, SELL under the face at (255, 59): if the
-         * window read still has the stock layout, SELL and MORE side by side at the foot,
-         * RESOURC2.GFF wasn't read or was the Loader's copy still being made, so it is read
-         * again every two seconds, a minute at most; Daaki's merchant, 6 December, showed the
-         * stock 73-texel face box with SELL inside it and a cut MORE under it) */
-        static int retries;
-        static uint64_t next_retry;
-        uint64_t now=SDL_GetTicks64();
-        if(ready>0 && sequel && mod && shop_sell.w && shop_sell.y!=59 && retries<30 && now>=next_retry){
-            next_retry=now+2000; retries++;
-            char path[1200];size_t length;
-            uint8_t *p=dos_host_path("D:RESOURC2.GFF",path,sizeof path,1)?SDL_LoadFile(path,&length):NULL;
-            if(p){
-                Bytes file={p,length};
-                load_shop_rects(file,sequel);
-                SDL_free(p);
-                if(shop_sell.y==59) fprintf(stderr,"[wide] the shop's layout read again from D:RESOURC2.GFF\n");
-            }
-        }
         return ready>0;
     }
     ready_key=key;
@@ -355,8 +355,8 @@ int conversation_art_load(int sequel,int mod)
     for(unsigned i=0;i<2;i++){
         char path[1200];size_t length;
         if(!dos_host_path(names[i],path,sizeof path,1)) continue;
-        uint8_t *p=SDL_LoadFile(path,&length);
-        if(!p){ fprintf(stderr,"[wide] could not read %s (%s)\n",names[i],SDL_GetError()); continue; }
+        uint8_t *p=host_load(path,&length);
+        if(!p){ fprintf(stderr,"[wide] could not read %s (%s)\n",names[i],path); continue; }
         Bytes file={p,length},face=entry(file,"FONT",100,1);
         int ok=face.n>=776 && face.n<=sizeof font && face.data[2]==9;
         if(ok){
@@ -594,7 +594,7 @@ int creation_art_load(int sequel,int mod,uint8_t stone[320*200],uint8_t patch[90
             char path[1200];
             size_t n;
             if (!dos_host_path(names[i],path,sizeof path,1)) continue;
-            uint8_t *file=SDL_LoadFile(path,&n);
+            uint8_t *file=host_load(path,&n);
             Bytes b={file,n};
             if (file && decode_image(entry(b,"BMP ",13001,1),s,320,200) &&
                 decode_image(entry(b,"BMP ",13005,1),c,90,125)) loaded=1;

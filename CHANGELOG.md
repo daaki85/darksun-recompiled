@@ -17,13 +17,13 @@ What changed, newest first. The dates are the commits'.
   +5", "Open locks +5", "Hide in shadows", "Climb walls"), not part of the item's name.
 - The sheet finds its Loader row by the closest sheet, not by the slot's number alone, and takes
   one a few bytes behind (hit points between two passes), so claws and bite keep their THAC0.
-- The shop's face, SELL and MORE are read again from the mod's art if the first look came before
-  the Loader's helper was in: the sequel's merchant then showed its stock 73-texel face box with
-  SELL inside it and a cut MORE under it. And if the shop's layout read is still the stock one
-  with the Loader there (the Loader's RESOURC2.GFF not read, or not yet made), the program reads
-  RESOURC2.GFF again every two seconds for a minute; replayed by reading the stock file first,
-  Daaki's picture came back without this and went away with it. dsun.log names the file read
-  ("interface art from", "the shop's layout read again").
+- The sequel's merchant showed SELL inside a large face box and a cut "E" under it (Daaki's
+  Windows run): the program had read the stock RESOURCE.GFF's shop window, not the mod's
+  RESOURC2.GFF, where SELL and MORE are moved. Its art files are now read as the game's own file
+  calls read them (fopen); SDL_LoadFile took the folder name, which comes in the system's code
+  page on Windows, as UTF-8, so a mod folder with a letter outside ASCII in its path was found by
+  the game and not by the wide screens. dsun.log names the file read ("interface art from") or
+  the one it could not read.
 
 **Replies light under the pointer in Shattered Lands too** (6 December, both games)
 - In a talk, the reply under the pointer now lights up in Shattered Lands as it did in Wake of
