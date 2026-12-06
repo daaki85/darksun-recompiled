@@ -494,6 +494,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         }
         run_actions(now, measure_display && now >= 25.0);
         { extern void audio_pump(void); audio_pump(); }
+        bios_status();
         if (!headless) {
             int w, h;
             showing_wide = wide_present(wide_pixels);

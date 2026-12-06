@@ -448,6 +448,21 @@ void recomp_enter(const char *fn)
     }
 }
 
+/* The functions entered so far, and the last N of them as their addresses
+ * (the number after "fn_" in the name; 0 for one without), oldest first:
+ * for the status record (bios_status), read from the window's thread. */
+unsigned long recomp_entered(void) { return g_entered; }
+
+void recomp_last_entered(uint32_t *out, int n)
+{
+    unsigned at = g_ring_i;
+    for (int k = 0; k < n; k++) {
+        const char *nm = (unsigned)(n - k) <= at ? g_ring[(at - (n - k)) & (RING - 1)] : NULL;
+        const char *f = nm ? strstr(nm, "fn_") : NULL;
+        out[k] = f ? (uint32_t)strtoul(f + 3, NULL, 16) : 0;
+    }
+}
+
 void recomp_trace_last(int n)
 {
     fprintf(stderr, "           after (name:sp):");
