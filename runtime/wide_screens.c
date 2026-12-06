@@ -1232,8 +1232,12 @@ void wide_screen_text(CPU *c,int kind)
         damage_count++;
         return;
     }
-    if (kind!=2) return;
-    unsigned op=mem_read16(c,c->ss,c->sp+4);
+    if (kind!=2 && kind!=13) return;
+    /* The dialogue routine's (op, text): at its entry (2), or in the mod's build after the
+     * helper's text probe in its prologue (13: BP its frame), which may have put another line
+     * in the script's place (DSCLOG's SWAP: the arena prisoner's ring found on his body). */
+    unsigned args=kind==2?(uint16_t)(c->sp+4):(uint16_t)(c->bp+6);
+    unsigned op=mem_read16(c,c->ss,args);
     if (op==1 || op==4) {
         speech_text[0]=0;
         fresh_speech=1;
@@ -1242,7 +1246,7 @@ void wide_screen_text(CPU *c,int kind)
     if (op==3) {fresh_speech=1;return;}
     if (op!=2) return;
     size_t len;
-    const char *s=guest_string(c,mem_read32(c,c->ss,c->sp+6),&len);
+    const char *s=guest_string(c,mem_read32(c,c->ss,args+2),&len);
     if (!s) return;
     if (!strcmp(s,"END") || !strcmp(s,"MORE") || !strcmp(s,"CLOSE")) {
         fresh_speech=1;
