@@ -4,6 +4,14 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Figures in the wide map's outer part keep up in a fight** (6 December, both games)
+- A figure outside the middle of the wide view no longer stays in its attack after its turn: a
+  blow, a spell or the end of a turn changes a figure's pose without moving it, and in a fight the
+  game can go seconds without a new picture, so the outer map went on showing the old pose. It
+  now redraws a figure whose pose changed, as it did one that moved.
+- A thief who comes out of hiding (or an invisible creature seen) in the outer part of the view
+  turns solid there at once, instead of staying see-through until the next move.
+
 **The pointer clean over options, buttons and replies** (6 December, both games)
 - Moving the pointer over a lit option, a button, a reply or an icon and then away no longer drags
   a piece of it along with the pointer (letters on the creation screen, a reply's colour in a talk,
