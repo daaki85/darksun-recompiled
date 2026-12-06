@@ -19,6 +19,12 @@ What changed, newest first. The dates are the commits'.
 - A stack's count before its name ("24 Arrows"), or a name the box cuts short, finds its Loader
   row (the arrows' blurb).
 
+**The bottom icons light with an item open** (6 December, both games)
+- With the item parchment up, the icons under the pointer (VIEW CHARACTER, the bag, USE, the
+  memorize slab and the rest) stayed dark: the wide view showed a kept picture of the whole
+  inventory. Now only the spot under the game's small box comes from that picture; the rest is
+  live, so the icons light as they do without an item open and as the original game does.
+
 **The wide inventory's loose ends from Daaki's play** (6 December, both games)
 - Opening a second item while one was open left a strip of the old small box between the
   equipment and the pack, and after the parchment closed that strip stayed over the ATTRIBUTES
@@ -46,6 +52,12 @@ What changed, newest first. The dates are the commits'.
   ("you find a ring sewn into his loincloth...") in the game's place as the dialogue routine starts,
   and the wide talk box read the line just before that. It now reads it after the helper (the mod's
   build only; Wake of the Ravager's helper swaps no lines). The 4:3 view always showed it.
+
+**Shattered Lands replies light under the pointer in every talk, and MORE whole** (6 December, both games)
+- In Shattered Lands the reply under the pointer lit only in some talks: where a letter hangs
+  below its line (the y of "you"), two replies ran together, so the one above lit, and a click
+  chose it, or nothing lit. Its replies are now found at the places the game prints them.
+- MORE's down arrow in a talk box is whole: the box's border no longer covers its right side.
 
 **Replies light under the pointer in Shattered Lands too** (6 December, both games)
 - In a talk, the reply under the pointer now lights up in Shattered Lands as it did in Wake of
