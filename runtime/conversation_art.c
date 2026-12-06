@@ -2,10 +2,31 @@
 #include "conversation_art.h"
 #include "wide.h"
 #include <SDL.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 extern int dos_host_path(const char *,char *,size_t,int);
+
+/* A file named by dos_host_path, read whole (SDL_free it). Not SDL_LoadFile: the folders come
+ * from the command line, which on Windows is in the system's code page as the game's own file
+ * calls (open, fopen) take it, while SDL reads a name as UTF-8. A mod folder whose path has a
+ * letter outside ASCII (a user name's) was then found by the game and not by this file: the
+ * sequel's shop fell back to its stock window (Daaki's merchant, 6 December). */
+static uint8_t *host_load(const char *path,size_t *length)
+{
+    FILE *f=fopen(path,"rb");
+    if(!f) return NULL;
+    uint8_t *data=NULL;
+    long n=-1;
+    if(!fseek(f,0,SEEK_END) && (n=ftell(f))>=0 && !fseek(f,0,SEEK_SET) &&
+       (data=SDL_malloc((size_t)n+1)) && fread(data,1,(size_t)n,f)!=(size_t)n){
+        SDL_free(data); data=NULL;
+    }
+    fclose(f);
+    if(data){ data[n]=0; *length=(size_t)n; }
+    return data;
+}
 
 typedef struct {const uint8_t *data; size_t n;} Bytes;
 static unsigned u16(const uint8_t *p) {return p[0] | (unsigned)p[1]<<8;}
@@ -139,7 +160,7 @@ int inventory_art_load(void)
         size_t n;
         loaded=-1;
         if (dos_host_path("C:RESOURCE.GFF",path,sizeof path,1)) {
-            uint8_t *file=SDL_LoadFile(path,&n);
+            uint8_t *file=host_load(path,&n);
             if (file && decode_image(entry((Bytes){file,n},"BMP ",13001,1),inventory,320,200))
                 loaded=1;
             SDL_free(file);
@@ -320,15 +341,22 @@ static void load_shop_rects(Bytes file,int sequel)
 
 int conversation_art_load(int sequel,int mod)
 {
-    if(ready) return ready>0;
+    /* (read again for another game or build than the first look's) */
+    static int ready_key=-1;
+    int key=(sequel?2:0)|(mod?1:0);
+    if(ready && key==ready_key){
+        return ready>0;
+    }
+    ready_key=key;
+    shop_face=shop_sell=shop_more=(PanelRect){0};
     ready=-1;
     portrait_shadow=sequel?0xff000000:0xff202038;
     const char *names[]={sequel&&mod?"D:RESOURC2.GFF":"D:RESOURCE.GFF","C:RESOURCE.GFF"};
     for(unsigned i=0;i<2;i++){
         char path[1200];size_t length;
         if(!dos_host_path(names[i],path,sizeof path,1)) continue;
-        uint8_t *p=SDL_LoadFile(path,&length);
-        if(!p) continue;
+        uint8_t *p=host_load(path,&length);
+        if(!p){ fprintf(stderr,"[wide] could not read %s (%s)\n",names[i],path); continue; }
         Bytes file={p,length},face=entry(file,"FONT",100,1);
         int ok=face.n>=776 && face.n<=sizeof font && face.data[2]==9;
         if(ok){
@@ -344,6 +372,7 @@ int conversation_art_load(int sequel,int mod)
             load_capitals(file);
             load_shop_rects(file,sequel);
             ready=1;
+            fprintf(stderr,"[wide] interface art from %s\n",names[i]);
         }
         SDL_free(p);
         if(ready>0) break;
@@ -511,13 +540,33 @@ int parchment_capitals(uint32_t *dst,int x,int y,const char *text,int scale,int 
         unsigned ch=caption_upper(*p);
         CaptionGlyph g=capitals[ch<128?ch:0];
         if(ch==' '){x+=4*scale;continue;}
+        if(ch=='+' && !g.width){   /* (a plus as a carved cross: the small font's, stretched, looks like a diamond) */
+            if(dst) for(int r=0;r<7*scale;r++) for(int c=0;c<6*scale;c++){
+                int tr=r/scale, tc=c/scale;
+                if((tc>=2 && tc<=3 && tr>=1) || (tr>=3 && tr<=4))
+                    dst[(y+r)*WIDE_OUTPUT_W+x+c]=ink;
+            }
+            x+=6*scale+gap;
+            continue;
+        }
         if(!g.width){
-            unsigned w=u16(font+glyph[ch]);
-            if(dst) for(unsigned j=0;j+2<height && j<7;j++) for(unsigned k=0;k<w;k++)
-                if(font[glyph[ch]+2+(j+2)*w+k]==254)
-                    for(int dy=0;dy<scale;dy++) for(int dx=0;dx<scale;dx++)
-                        dst[(y+(int)j*scale+dy)*WIDE_OUTPUT_W+x+(int)k*scale+dx]=ink;
-            x+=scale*(int)w;
+            /* (a letter the carvings lack, such as a plus's digits, from the
+             * small font, its ink stretched to the carved capitals' 7 rows so
+             * it stands as tall as they do) */
+            unsigned w=u16(font+glyph[ch]),first=height,last=0;
+            for(unsigned j=0;j<height;j++) for(unsigned k=0;k<w;k++)
+                if(font[glyph[ch]+2+j*w+k]==254){ if(j<first) first=j; last=j; }
+            if(!((ch>='0' && ch<='9') || ch=='+')){ first=2; last=8<height?8:height-1; }   /* ('-' and '/' as they were) */
+            /* (and as heavy: a digit's or a plus's strokes a texel wider, as the carvings' are) */
+            int bold=(ch>='0' && ch<='9') || ch=='+';
+            if(dst && first<=last) for(int r=0;r<7*scale;r++){
+                unsigned j=first+(unsigned)(r*(int)(last-first+1)/(7*scale));
+                for(unsigned k=0;k<w;k++)
+                    if(font[glyph[ch]+2+j*w+k]==254)
+                        for(int dx=0;dx<scale*(1+bold);dx++)
+                            dst[(y+r)*WIDE_OUTPUT_W+x+(int)k*scale+dx]=ink;
+            }
+            x+=scale*((int)w+bold);
             continue;
         }
         if(dst) for(unsigned j=0;j<7;j++) for(unsigned k=0;k<g.width;k++)
@@ -534,8 +583,10 @@ int parchment_capitals(uint32_t *dst,int x,int y,const char *text,int scale,int 
  * board behind the parchment) and a blank burned parchment (BMP 13005). */
 int creation_art_load(int sequel,int mod,uint8_t stone[320*200],uint8_t patch[90*125])
 {
-    static int loaded;
+    static int loaded,loaded_key=-1;
     static uint8_t s[320*200],c[90*125];
+    int key=(sequel?2:0)|(mod?1:0);
+    if (key!=loaded_key) { loaded=0; loaded_key=key; }
     if (!loaded) {
         const char *names[]={sequel&&mod?"D:RESOURC2.GFF":"D:RESOURCE.GFF","C:RESOURCE.GFF"};
         loaded=-1;
@@ -543,7 +594,7 @@ int creation_art_load(int sequel,int mod,uint8_t stone[320*200],uint8_t patch[90
             char path[1200];
             size_t n;
             if (!dos_host_path(names[i],path,sizeof path,1)) continue;
-            uint8_t *file=SDL_LoadFile(path,&n);
+            uint8_t *file=host_load(path,&n);
             Bytes b={file,n};
             if (file && decode_image(entry(b,"BMP ",13001,1),s,320,200) &&
                 decode_image(entry(b,"BMP ",13005,1),c,90,125)) loaded=1;

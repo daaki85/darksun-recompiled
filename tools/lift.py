@@ -528,6 +528,13 @@ def main(argv=None):
             body = body.replace(count, '    port_out8(cpu, PORT_WIDE_TEXT, 8);\n' + count, 1)
             enter = '    RECOMP_ENTER('
             body = body.replace(enter, '    port_out8(cpu, PORT_WIDE_TEXT, 5);\n' + enter, 1)
+        elif panel_hooks.get(lin) == 2 and img.mem[lin] == 0xCD and img.mem[lin + 1] in img.mod_vectors and \
+                f'L_{name}_{lin - cs * 16 + 2:06X}:;' in body:
+            # The mod's build: its helper's text probe (an INT in place of the prologue) may give the
+            # routine another line in place of the script's (DSCLOG's SWAP: the arena prisoner's ring
+            # found on his body), so the dialogue text is read after it, the frame set up (event 13).
+            mark = f'L_{name}_{lin - cs * 16 + 2:06X}:;'
+            body = body.replace(mark, mark + '\n    port_out8(cpu, PORT_WIDE_TEXT, 13);', 1)
         elif lin in panel_hooks:
             # Observe the far-call arguments before the original prologue.
             body = body.replace(f'void {name}(CPU *cpu)\n{{',
