@@ -32,6 +32,13 @@ leaves room past the board's right edge), and everywhere on the wide map, at the
 whatever the zoom. The shape is kept from the mouse point the game drew it for (DS:A133h in
 Shattered Lands, A109h in Wake of the Ravager), so a pointer drawn a picture late does not shift.
 
+With the mouse on the creation board itself the game's arrow is where the mouse is, so it is not
+taken out: ours is drawn right over it, at the place the board shows the game's point, whole past
+the board's edge where the game's is cut. Taking it out put back an older picture under it, and
+the game lights an option or button as the arrow comes onto it: half-lit letters and lines smeared
+from a button's edge stayed behind. Letters wiped beside the arrow as it moves over the class and
+discipline lists are the game's own doing (the same in DOSBox).
+
 The shape comes from the pointer marks the lifter puts on the game's pointer routine in the mod's
 builds. An arrow can come without the mark: Wake of the Ravager's menus and creation copy theirs
 from the page they drew it on, and Shattered Lands puts its arrow back from a saved copy after a
