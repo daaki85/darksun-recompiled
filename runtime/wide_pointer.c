@@ -5,15 +5,59 @@
 /* (track_box's: a pixel under the box whose picture is not known; neither pointer nor clean) */
 enum { UNKNOWN = 2, MATCHED = 3 };   /* (MATCHED: of the shape's colour, until most of it is) */
 
-static void track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, int mx, int my);
+static void track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, int mx, int my, int marked);
 
 void wide_pointer_track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, int mx, int my)
 {
     p->frame++;
-    track(p, live, pointer, mx, my);
+    track(p, live, pointer, mx, my, 1);
 }
 
-static void track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, int mx, int my)
+/* A whole shape the game drew marked joins the known ones (the oldest makes room). */
+static void know(WidePointer *p)
+{
+    for (int k = 0; k < p->known_count; k++) {
+        const WidePointerShape *s = &p->known[k];
+        if (s->ox == p->ox && s->oy == p->oy && !memcmp(s->mask, p->mask, sizeof s->mask)) {
+            int same = 1;
+            for (int y = 0; y < WIDE_POINTER_MAX && same; y++)
+                for (int x = 0; x < WIDE_POINTER_MAX; x++)
+                    if (s->mask[y][x] && s->shape[y][x] != p->shape[y][x]) { same = 0; break; }
+            if (same) return;
+        }
+    }
+    WidePointerShape *s = &p->known[p->known_next];
+    memcpy(s->shape, p->shape, sizeof s->shape);
+    memcpy(s->mask, p->mask, sizeof s->mask);
+    s->ox = p->ox;
+    s->oy = p->oy;
+    p->known_next = (p->known_next + 1) % WIDE_POINTER_KNOWN;
+    if (p->known_count < WIDE_POINTER_KNOWN) p->known_count++;
+}
+
+/* The known shape the picture has where the game says it drew its pointer (AT_X, AT_Y): of its
+ * pixels on the screen, at least 7 in 8 and four or more; the one with most such wins. */
+static const WidePointerShape *known_here(const WidePointer *p, const uint8_t *live)
+{
+    const WidePointerShape *best = NULL;
+    int best_matched = 0;
+    for (int k = 0; k < p->known_count; k++) {
+        const WidePointerShape *s = &p->known[k];
+        int on_screen = 0, matched = 0;
+        for (int y = 0; y < WIDE_POINTER_MAX; y++)
+            for (int x = 0; x < WIDE_POINTER_MAX; x++) {
+                if (!s->mask[y][x]) continue;
+                int sx = p->at_x + s->ox + x, sy = p->at_y + s->oy + y;
+                if (sx < 0 || sy < 0 || sx >= 320 || sy >= 200) continue;
+                on_screen++;
+                matched += live[sy*320 + sx] == s->shape[y][x];
+            }
+        if (matched >= 4 && matched*8 >= on_screen*7 && matched > best_matched) { best = s; best_matched = matched; }
+    }
+    return best;
+}
+
+static void track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, int mx, int my, int marked)
 {
     int left = 320, top = 200, right = -1, bottom = -1, changed = 0;
     for (int i = 0; i < 64000; i++) {
@@ -49,6 +93,7 @@ static void track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, i
     p->ox = left - p->at_x;
     p->oy = top - p->at_y;
     p->have_shape = p->have_place = 1;
+    if (marked && left > 0 && top > 0 && right < 319 && bottom < 199) know(p);
 }
 
 void wide_pointer_hide(const WidePointer *p, const uint8_t *live, const uint8_t *pointer,
@@ -120,6 +165,30 @@ void wide_pointer_track_box(WidePointer *p, const uint8_t *live, uint8_t *pointe
         if (!(x >= bx && x < bx + bw && y >= by && y < by + bh) && live[i] != p->clean[i]) changed++;
     }
     if (changed > WIDE_POINTER_NEW_PICTURE) p->new_picture = p->frame;
+    if (p->known_count) {
+        /* A shape the game drew marked, whole where it says it drew it: that is the pointer,
+         * and the rest of the box is picture. */
+        const WidePointerShape *s = known_here(p, live);
+        if (s) {
+            memcpy(p->shape, s->shape, sizeof p->shape);
+            memcpy(p->mask, s->mask, sizeof p->mask);
+            p->ox = s->ox;
+            p->oy = s->oy;
+            p->dx = p->at_x + p->ox - mx;
+            p->dy = p->at_y + p->oy - my;
+            p->have_shape = p->have_place = 1;
+            for (int y = 0; y < WIDE_POINTER_MAX; y++)
+                for (int x = 0; x < WIDE_POINTER_MAX; x++) {
+                    int sx = p->at_x + p->ox + x, sy = p->at_y + p->oy + y;
+                    if (p->mask[y][x] && sx >= 0 && sy >= 0 && sx < 320 && sy < 200) pointer[sy*320 + sx] = 1;
+                }
+            for (int i = 0; i < 64000; i++)
+                if (!pointer[i]) { p->clean[i] = live[i]; p->clean_at[i] = p->frame; }
+            p->have_clean = 1;
+            p->seen = 1;
+            return;
+        }
+    }
     for (int i = 0; i < 64000; i++) {
         int x = i % 320, y = i / 320;
         int in = x >= bx && x < bx + bw && y >= by && y < by + bh;
@@ -148,7 +217,8 @@ void wide_pointer_track_box(WidePointer *p, const uint8_t *live, uint8_t *pointe
     if (shape_found) inside += matched;
     p->have_clean = 1;
     p->seen = inside > 0;
-    if (inside && moved) track(p, live, pointer, mx, my);
+    /* (with known shapes, none of them here: no new one from what changed) */
+    if (inside && moved && !p->known_count) track(p, live, pointer, mx, my, 0);
     for (int y = by < 0 ? 0 : by; y < by + bh && y < 200; y++)
         for (int x = bx < 0 ? 0 : bx; x < bx + bw && x < 320; x++)
             if (pointer[y*320 + x] == UNKNOWN) pointer[y*320 + x] = 0;

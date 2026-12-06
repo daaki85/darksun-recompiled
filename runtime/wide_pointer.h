@@ -16,6 +16,13 @@ enum { WIDE_POINTER_NEW_PICTURE = 3200 };
 enum { WIDE_POINTER_LOST = 30 };
 /* The band around the box, and the pixels changed in it, that say the picture changed there. */
 enum { WIDE_POINTER_AROUND = 8 };
+/* Shapes kept from pointers the game drew itself (marked), for the box way to choose from. */
+enum { WIDE_POINTER_KNOWN = 16 };
+
+typedef struct {
+    uint8_t shape[WIDE_POINTER_MAX][WIDE_POINTER_MAX], mask[WIDE_POINTER_MAX][WIDE_POINTER_MAX];
+    int ox, oy;                         /* its top left from where the game drew it */
+} WidePointerShape;
 
 typedef struct {
     uint8_t clean[64000];              /* the game's picture with its pointer taken out */
@@ -26,6 +33,8 @@ typedef struct {
     int at_x, at_y;                     /* where the game says it drew its pointer (its top left), */
     int ox, oy, have_place;             /* this picture; the shape's top left from there */
     int seen;                           /* the last picture had the game's pointer, marked */
+    WidePointerShape known[WIDE_POINTER_KNOWN];   /* (shapes the game drew marked, whole) */
+    int known_count, known_next;
 } WidePointer;
 
 /* Learn from one picture of the game: what lies under its pointer, and the
@@ -34,7 +43,10 @@ typedef struct {
  * marked; wide_pointer_track_box finds that one. */
 void wide_pointer_track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, int mx, int my);
 /* (Set AT_X, AT_Y first: where the game says it drew its pointer in this picture.) */
-/* The same for a pointer that carries no mark (Wake of the Ravager copies its menus' arrow from
+/* The same for a pointer that carries no mark. Once the game has drawn its pointer marked, the
+ * box way takes only a shape it drew so (the one found whole where the game says it drew it):
+ * what else changed in the box (an option or button lit as the pointer came) is never shape.
+ * Before that, the shape is what differs in the box. (Wake of the Ravager copies its menus' arrow from
  * the page it drew it on; Shattered Lands puts its arrow back from a saved copy): it lies in the box BW x BH at (BX, BY), where the game says it drew
  * it. What is under the box is what the picture had there before the pointer came, while the
  * picture has not changed since; the pointer is what differs from it. POINTER (cleared, then set) gets its pixels. */
