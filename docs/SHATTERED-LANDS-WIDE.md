@@ -110,6 +110,26 @@ ticks. Set `DS_WIDE_CHECK_STALE=1` (with `DS_WIDE_STATS=1`) to repeat the
 check: after each redraw it draws every page afresh and prints
 `[wide-stale]` with the number of outer pixels that differ.
 
+A pose is a change too. A blow, a spell or the end of a turn changes a
+figure's frame without moving it, and a fight can go seconds without a flip
+(Tyr's thieves in Wake of the Ravager: up to 9.4 s while the party's turn
+waits), the game drawing the new frame on the shown page. Matched by the
+draw list alone, a figure outside the live centre stayed in its attack in
+the outer map (Daaki's report, 2026-12-06). So each entry also carries its
+thing's look: its picture, cache slot and the frame drawn with its width and
+height (Shattered Lands' things at DS:6694h, 20h bytes each: +0Fh the slot,
++11h the frame, +18h the picture; Wake of the Ravager's at DS:67BBh, 25h
+bytes: +10h, +12h, +19h; a thing's +1 is its entry in the list, which is
+how Ravager's entries, whose last word names no thing, are tied to theirs).
+The Obsidian Edition's see-through figures (a party member hidden in
+shadows, an invisible creature) change with nothing in the game's own state:
+when the helper's STEALTH bits (header +204) or GHOST_TAB change, every
+figure's page is drawn again, as the helper itself redraws the whole view.
+`DS_WIDE_QUIET_CHECK=1` (with the two above) also checks the outer map
+while nothing changes, every half second, as `[wide-quiet] [wide-stale]`:
+in the thieves' fight 397 of 737 such checks found up to 147 stale pixels
+before, 0 of 733 after.
+
 The tick redraws, and the zoom's redraw at rest, run only while the game's
 own code runs outside its interrupts (`bios_game_level`). With the Obsidian
 Edition the helper's INT 21h EXEC stays open the whole game, so that counts

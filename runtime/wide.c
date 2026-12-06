@@ -248,12 +248,23 @@ static int crop_origin(int want, int low, int high, int crop)
  * every 55 ms at rest), the pages of those that moved or changed their
  * look are drawn on the game's ticks, FIGURE_TICK_US apart at least and at
  * most a third of the game's time. The box is the tallest figure with its
- * shadow, dust and selection ring. */
+ * shadow, dust and selection ring.
+ *
+ * A pose is a change too. A blow, a spell or a turn ends without a move, and
+ * in a fight the game may not flip for seconds (Tyr's thieves: 9 s), drawing
+ * the figure's new frame on the shown page: the outer map kept the old one,
+ * a figure frozen in its attack. So each entry carries its thing's picture,
+ * cache slot and frame drawn (SL's thing DS:6694h + 20h n: +0Fh slot, +11h
+ * frame, width, height, +18h picture; Ravager's DS:67BBh + 25h n: +10h, +12h,
+ * +19h; the thing's +1 is its entry in the list). And the mod's see-through
+ * figures (a party member hidden in shadows, an invisible creature) turn
+ * solid or see-through with no change in the game's state: the helper's
+ * STEALTH bits and GHOST_TAB, changed, draw every figure's pages again. */
 enum { FIGURE_LEFT = 48, FIGURE_RIGHT = 64, FIGURE_UP = 104, FIGURE_DOWN = 24,
        FIGURES_MAX = 1024, FIGURE_IDS = 4096, PENDING_MAX = 256, FIGURE_TICK_US = 25000,
        FIGURE_QUIET_US = 60000 };
 typedef struct { int x0, y0, x1, y1; } Box;
-typedef struct { int id, x, y, look; } Figure;
+typedef struct { int id, x, y, look; unsigned pose; } Figure;
 static Figure seen[FIGURES_MAX], now_figures[FIGURES_MAX];
 static int seen_count, now_count, seen_valid;
 static Box redraw_boxes[3*FIGURES_MAX + PENDING_MAX], pending[PENDING_MAX];
@@ -265,20 +276,60 @@ static Box figure_box(int x, int y)
     return (Box){x-FIGURE_LEFT, y-FIGURE_UP, x+FIGURE_RIGHT, y+FIGURE_DOWN};
 }
 
+enum { SL_THINGS = 0x6694, SL_THING_SIZE = 0x20, SL_THINGS_MAX = 520,
+       RAV_THINGS = 0x67BB, RAV_THING_SIZE = 0x25, RAV_THINGS_MAX = 0x140 };
+
+/* What thing N looks like now: its cache slot, frame (with its width and
+ * height) and picture, folded into one word. */
+static unsigned thing_pose(CPU *cpu, unsigned n)
+{
+    unsigned at = ravager ? RAV_THINGS + n*RAV_THING_SIZE : SL_THINGS + n*SL_THING_SIZE;
+    unsigned slot = ravager ? 0x10 : 0x0F, picture = ravager ? 0x19 : 0x18;
+    unsigned pose = mem_read16(cpu, ds, at+slot);
+    for (unsigned k = 2; k < 5; k++) pose = pose*31 + mem_read8(cpu, ds, at+slot+k);
+    return pose*31 + mem_read16(cpu, ds, at+picture);
+}
+
 static int read_figures(CPU *cpu, Figure *out)
 {
     int found = 0;
     unsigned list = ravager ? 0x67B7 : 0x6690;
     unsigned off = mem_read16(cpu, ds, list), seg = mem_read16(cpu, ds, list+2);
     unsigned count = mem_read16(cpu, ds, ravager ? 0x264E : 0x1F72);
+    /* (Ravager's entries name no thing: the things name their entries) */
+    static int16_t owner[4096];
+    if (ravager) {
+        unsigned n = count < 4096 ? count : 4096;
+        for (unsigned i = 0; i < n; i++) owner[i] = -1;
+        for (unsigned t = 0; t < RAV_THINGS_MAX; t++) {
+            unsigned at = RAV_THINGS + t*RAV_THING_SIZE, entry = mem_read16(cpu, ds, at+1);
+            if (mem_read8(cpu, ds, at) != 0xFF && entry < n) owner[entry] = (int16_t)t;
+        }
+    }
     for (unsigned i = 0; i < count && i < 4096 && found < FIGURES_MAX; i++) {
         uint16_t record = off + i*8;
         int id = (int16_t)mem_read16(cpu, seg, record+6);
         if (id < 0 || id >= FIGURE_IDS) continue;
+        int thing = ravager ? owner[i] : id < SL_THINGS_MAX && mem_read16(cpu, ds, SL_THINGS + id*SL_THING_SIZE + 1) == i ? id : -1;
         out[found++] = (Figure){id, (int16_t)mem_read16(cpu, seg, record), (int16_t)mem_read16(cpu, seg, record+2),
-                                mem_read16(cpu, seg, record+4)};
+                                mem_read16(cpu, seg, record+4), thing >= 0 ? thing_pose(cpu, (unsigned)thing) : 0};
     }
     return found;
+}
+
+/* The mod's see-through figures, as one word: the helper's STEALTH (header
+ * +204, a party member hidden) and GHOST_TAB (a bit a thing, the Loader's:
+ * SL's in GHOST_SEG (+1826) at 2100h, Ravager's in the far block (+142) at
+ * the offset in +1992). 0 with no helper. */
+static unsigned see_through(CPU *cpu)
+{
+    unsigned hdr = g_game ? g_game->tsr_code : 0;
+    if (!hdr || hdr*16u + 2000 > MEM_SIZE || memcmp(cpu->mem + hdr*16u, ravager ? "DSCLOGR1" : "DSCLOGvf", 8)) return 0;
+    unsigned key = mem_read16(cpu, hdr, 204) + 1;
+    unsigned seg = mem_read16(cpu, hdr, ravager ? 142 : 1826), tab = ravager ? mem_read16(cpu, hdr, 1992) : 0x2100;
+    if (seg && seg*16u + tab + 79 <= MEM_SIZE)
+        for (unsigned k = 0; k < 79; k++) key = key*31 + mem_read8(cpu, seg, tab+k);
+    return key;
 }
 
 static void add_box(Box b)
@@ -305,7 +356,8 @@ static int figure_order(const void *a, const void *b)
     if (p->y != q->y) return p->y < q->y ? -1 : 1;
     if (p->x != q->x) return p->x < q->x ? -1 : 1;
     if (p->id != q->id) return p->id < q->id ? -1 : 1;
-    return p->look < q->look ? -1 : p->look > q->look;
+    if (p->look != q->look) return p->look < q->look ? -1 : 1;
+    return p->pose < q->pose ? -1 : p->pose > q->pose;
 }
 
 /* Wake of the Ravager's last word is no creature number: many entries
@@ -346,7 +398,8 @@ static int changed_figures(Box *out, int max, int *inside, int vx, int vy)
         const Figure *f = &now_figures[i];
         int old = stamp[f->id] == generation ? where[f->id] : -1;
         if (old >= 0) stamp[f->id] = 0;
-        if (old >= 0 && seen[old].x == f->x && seen[old].y == f->y && seen[old].look == f->look) continue;
+        if (old >= 0 && seen[old].x == f->x && seen[old].y == f->y && seen[old].look == f->look &&
+            seen[old].pose == f->pose) continue;
         Box b[2] = {figure_box(f->x, f->y), old >= 0 ? figure_box(seen[old].x, seen[old].y) : figure_box(f->x, f->y)};
         for (int k = 0; k < 2; k++) {
             if (changed < max) out[changed] = b[k];
@@ -372,9 +425,9 @@ static void keep_figures(void)
 }
 
 /* The boxes for page_has_figure: on a flip (TICK 0) every creature not
- * wholly inside the live centre (a pose without a move, a blow in a fight,
- * is not in the list), and on flips and ticks the creatures that moved or
- * changed their look since the last redraw, where they were and where
+ * wholly inside the live centre (whatever its entry and thing don't show),
+ * and on flips and ticks the creatures that moved or changed their look or
+ * pose since the last redraw, where they were and where
  * they are. A change wholly inside the live centre, with the camera still
  * and nothing else to draw, is put off (the centre shows it already) until
  * a redraw that draws pages for figures anyway or a camera move. Returns
@@ -389,13 +442,16 @@ static int choose_figure_boxes(CPU *cpu, int camera_moved, int tick, int vx, int
     int inside, max = (int)(sizeof redraw_boxes / sizeof *redraw_boxes) - PENDING_MAX;
     int changed = changed_figures(redraw_boxes, max, &inside, vx, vy);
     keep_figures();
+    static unsigned ghosts;
+    unsigned ghosts_now = see_through(cpu);
+    if (ghosts_now != ghosts) { ghosts = ghosts_now; changed = max+1; }
     if (changed > max) { changed = 1; redraw_boxes[0] = (Box){INT_MIN/2, INT_MIN/2, INT_MAX/2, INT_MAX/2}; inside = 0; }
     redraw_count = changed;
     int outside = 0;
-    /* Zoomed out, Wake of the Ravager leaves the poses of still figures
-     * (which leave the list as it was) to the page drawn in turn on every
-     * flip (draw_world): nine fresh pages a flip there cost about 25 ms.
-     * Moves and new looks stay every flip. */
+    /* Zoomed out, Wake of the Ravager leaves still figures (what their
+     * entry and thing don't show) to the page drawn in turn on every flip
+     * (draw_world): nine fresh pages a flip there cost about 25 ms. Moves,
+     * new looks and new poses stay every flip. */
     int poses = !tick && !thin_poses;
     for (int i = 0; poses && i < now_count; i++) {
         Box b = figure_box(now_figures[i].x, now_figures[i].y);
@@ -422,6 +478,7 @@ static int page_has_figure(int x0, int y0, int x1, int y1)
     return 0;
 }
 
+static void compare_fresh(CPU *cpu, int page, int tick);
 static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
 {
     /* A new zoom takes effect here, on the guest thread, so the cache, its
@@ -467,7 +524,15 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
     } else if (idle || (thin_poses && !tick)) next = refresh_quadrant++ % count;
     if (must) forget_figures();
     int figures = choose_figure_boxes(cpu, dx || dy, tick, x, y);
-    if (tick && !must && !figures) return 0;
+    if (tick && !must && !figures) {
+        static uint64_t next_quiet_check;
+        if (check_stale && getenv("DS_WIDE_QUIET_CHECK") && host_us() >= next_quiet_check) {
+            next_quiet_check = host_us() + 500000;
+            fprintf(stderr, "[wide-quiet] ");
+            compare_fresh(cpu, page, 2);
+        }
+        return 0;
+    }
     for (int row = 0; row < rows; row++) for (int col = 0; col < cols; col++) {
         int px = left + zoom_page_origin(col, cols, crop_w, 320), py = top + zoom_page_origin(row, rows, crop_h, 200);
         if (full || ((idle || rim_hz || thin_poses) && next == (unsigned)(row*cols+col)) ||
