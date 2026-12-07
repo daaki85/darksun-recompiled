@@ -10,7 +10,16 @@ extern int g_ngames;
 void games_init(void);                          /* g_games: those linked in, those built, stand-ins for the rest */
 const GameDesc *build_module(const GameDesc *g, int headless, int force, const char **selected_dir);   /* the game ready, or NULL (said why) */
 const char *box_text(const char *text);         /* a message box's text, its lines broken where SDL won't */
-int ask(int headless, const GameDesc *g, const char *text);   /* build G now? (1) or not (0); headless: 1 */
+int ask(int headless, const GameDesc *g, const char *text);   /* build G now? (1), not (0), both games (2); headless: 1 */
+
+/* Build both (Daaki, 2026-12-07): the build question's third button builds this game and the other
+ * one, and starts neither. main.c sets the offer (the other game is there to build) and reads the
+ * choice; --build-yes answers Build it without asking (the Loader's second build). With the
+ * Obsidian Edition, the Loader makes the other game's files, so the program ends with
+ * BUILD_OTHER_EXIT after the first build and the Loader starts the second (--build-only --build-yes). */
+#define BUILD_OTHER_EXIT 75
+extern const char *g_build_both_offer;          /* the other game's name, or NULL: no Build both button */
+extern int g_build_both_chosen, g_build_yes;
 void say(int headless, const char *text);       /* a message, in a box unless headless (main.c) */
 
 #endif

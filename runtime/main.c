@@ -729,6 +729,31 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
     }
 }
 
+/* Build both, without the mod: both games built, this program started again with no arguments, so
+ * its picker comes up to choose what to play (with the mod, the Loader's window does that). */
+static void restart_picker(const char *argv0)
+{
+#ifdef _WIN32
+    (void)argv0;
+    char self[MAX_PATH];
+    if (!GetModuleFileNameA(NULL, self, sizeof self)) return;
+    char cmd[MAX_PATH + 4];
+    snprintf(cmd, sizeof cmd, "\"%s\"", self);
+    STARTUPINFOA si = { sizeof si }; PROCESS_INFORMATION pi;
+    if (CreateProcessA(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    }
+#else
+    char self[1200];
+    ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
+    if (n <= 0) return;
+    self[n] = 0;
+    char *args[] = { (char *)argv0, NULL };
+    fflush(NULL);
+    execv(self, args);
+#endif
+}
+
 static const GameDesc *choose_game(int headless)
 {
     const GameDesc *found[8]; const char *dirs[8]; int n = 0;
@@ -870,6 +895,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--headless")) headless = 1;
         else if (!strcmp(argv[i], "--build-only")) build_only = 1;   /* make the chosen game's module if it needs making, then stop */
         else if (!strcmp(argv[i], "--rebuild")) rebuild = 1;         /* make it again whatever */
+        else if (!strcmp(argv[i], "--build-yes")) g_build_yes = 1;   /* build without asking (the Loader's Build both) */
         else if (!strcmp(argv[i], "--seconds") && i + 1 < argc) seconds = atof(argv[++i]);
         else if (!strcmp(argv[i], "--shots") && i + 1 < argc) shots = argv[++i];
         else if (!strcmp(argv[i], "--input") && i + 1 < argc) input = argv[++i];
@@ -911,8 +937,29 @@ int main(int argc, char **argv)
       for (int i = 0; i < g_nbuiltin_games; i++) if (g_builtin_games[i] == g_game) linked = 1;
       if (!linked) {                          /* a release's game: its module, made first if need be */
           const char *mine = NULL;
+          /* Build both: offered when the other game is there to build. With the Obsidian Edition,
+           * only when the Loader started this program and says it makes the other game's files
+           * (DS_LOADER_BUILD_BOTH, set when it found that game); without it, the other game's folder. */
+          int sequel = !strcmp(g_game->tag, "ds2") || !strcmp(g_game->tag, "ds2o");
+          int mod_game = g_game->variant[0] != 0;
+          const GameDesc *other = strcmp(g_game->tag, "ct") ? by_tag(mod_game ? (sequel ? "ds1o" : "ds2o") : (sequel ? "ds1" : "ds2")) : NULL;
+          const char *other_dir = other && !mod_game ? locate(other) : NULL;
+          if (other && (mod_game ? getenv("DS_LOADER_BUILD_BOTH") != NULL : other_dir != NULL) && !build_only)
+              g_build_both_offer = sequel ? "Shattered Lands" : "Wake of the Ravager";
           g_game = build_module(g_game, headless, rebuild, &mine);
           if (!g_game) return 1;
+          if (g_build_both_chosen) {
+              fprintf(stderr, "[main] %s is built; Build both: %s next, and neither started\n", g_game->title, other->title);
+              if (mod_game) return BUILD_OTHER_EXIT;      /* (the Loader makes its files and starts its build) */
+              g_build_both_offer = NULL;
+              g_build_yes = 1;
+              g_game_dir = other_dir;
+              const char *theirs = NULL;
+              if (!build_module(other, headless, 0, &theirs)) return 1;
+              fprintf(stderr, "[main] both games are built: the picker again\n");
+              if (!headless) restart_picker(argv[0]);   /* (Daaki: built, then choose what to play) */
+              return 0;
+          }
           /* its image.bin is the module's own: one from another --build folder (another release of
            * the helper) would not match the code it runs */
           if (g_build_dir && strcmp(g_build_dir, mine))

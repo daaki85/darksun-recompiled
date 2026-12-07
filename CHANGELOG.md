@@ -4,6 +4,15 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The build question and the picker** (Daaki, 7 December)
+- The button under the mouse shows it: a brighter fill, a double gold edge, gold text and the hand
+  pointer, apart from the one Return takes.
+- **Build both** beside Build it and Not now, when the other game is installed: it builds this game
+  and the other one. Then the picker comes up again to choose what to play. With the Obsidian
+  Edition the program ends with code 75 after the first build, and the Loader (one that says so with
+  `DS_LOADER_BUILD_BOTH`) makes the other game's files and starts its build with `--build-only
+  --build-yes`; then the Loader's window is there, with its Play buttons.
+
 **The wide map glides evenly as it scrolls** (7 December, both games, #140)
 - The games move the view four pixels at a time at uneven moments, so on a 60 Hz screen the map
   scrolled in jerks (still one frame, six pixels the next). The wide view now spreads each step
