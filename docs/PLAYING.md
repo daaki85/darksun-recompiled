@@ -190,8 +190,9 @@ first time you start that game:
 1. A box says the game will be built from your copy. Click **Build it**
    (**Not now** stops, and nothing is made). When the other game is
    installed too, **Build both** builds this game and the other one, one
-   after the other, and starts neither; with the Obsidian Edition its
-   Loader prepares the other game's files and starts its build. The
+   after the other, then shows the picker to choose what to play; with
+   the Obsidian Edition its Loader prepares the other game's files,
+   builds it, and its window is there with its Play buttons. The
    button under the mouse is lit with a double gold edge and the hand
    pointer.
 2. A window shows the builder's steps: it reads the game's `DSUN.EXE`,

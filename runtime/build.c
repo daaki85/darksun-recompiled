@@ -243,7 +243,7 @@ int ask(int headless, const GameDesc *g, const char *text)
     char *mark = strstr(name, " (Obsidian Edition)");
     if (mark) *mark = '\0';                          /* (the mark says it) */
     char body[2300];
-    if (g_build_both_offer) snprintf(body, sizeof body, "%s\n* Build both makes %s too, and starts neither game.", text, g_build_both_offer);
+    if (g_build_both_offer) snprintf(body, sizeof body, "%s\n* Build both makes %s too.", text, g_build_both_offer);
     else snprintf(body, sizeof body, "%s", text);
     text = body;
     int yes = picker_ask(name, g->variant[0] != 0, text, "Build it", "Not now", g_build_both_offer ? "Build both" : NULL);

@@ -729,6 +729,31 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
     }
 }
 
+/* Build both, without the mod: both games built, this program started again with no arguments, so
+ * its picker comes up to choose what to play (with the mod, the Loader's window does that). */
+static void restart_picker(const char *argv0)
+{
+#ifdef _WIN32
+    (void)argv0;
+    char self[MAX_PATH];
+    if (!GetModuleFileNameA(NULL, self, sizeof self)) return;
+    char cmd[MAX_PATH + 4];
+    snprintf(cmd, sizeof cmd, "\"%s\"", self);
+    STARTUPINFOA si = { sizeof si }; PROCESS_INFORMATION pi;
+    if (CreateProcessA(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    }
+#else
+    char self[1200];
+    ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
+    if (n <= 0) return;
+    self[n] = 0;
+    char *args[] = { (char *)argv0, NULL };
+    fflush(NULL);
+    execv(self, args);
+#endif
+}
+
 static const GameDesc *choose_game(int headless)
 {
     const GameDesc *found[8]; const char *dirs[8]; int n = 0;
@@ -931,7 +956,8 @@ int main(int argc, char **argv)
               g_game_dir = other_dir;
               const char *theirs = NULL;
               if (!build_module(other, headless, 0, &theirs)) return 1;
-              say(headless, "Both games are built. Start either one from this program when you are ready to play.");
+              fprintf(stderr, "[main] both games are built: the picker again\n");
+              if (!headless) restart_picker(argv[0]);   /* (Daaki: built, then choose what to play) */
               return 0;
           }
           /* its image.bin is the module's own: one from another --build folder (another release of
