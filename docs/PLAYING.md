@@ -188,7 +188,12 @@ games. Each game's code is made on your computer, from your own copy, the
 first time you start that game:
 
 1. A box says the game will be built from your copy. Click **Build it**
-   (**Not now** stops, and nothing is made).
+   (**Not now** stops, and nothing is made). When the other game is
+   installed too, **Build both** builds this game and the other one, one
+   after the other, and starts neither; with the Obsidian Edition its
+   Loader prepares the other game's files and starts its build. The
+   button under the mouse is lit with a double gold edge and the hand
+   pointer.
 2. A window shows the builder's steps: it reads the game's `DSUN.EXE`,
    finds its routines, translates them to C, translates the sound drivers,
    and compiles the result with GCC (from your environment on Linux, bundled on Windows).
