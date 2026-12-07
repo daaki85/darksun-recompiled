@@ -98,6 +98,9 @@ What changed, newest first. The dates are the commits'.
 - A talk box with a single reply (Continue, after a pickpocket and the like) never lit under the
   pointer on the wide view: the lit reply was told by an ink the others don't share, and one
   reply has no others. A lone reply now lights when the game draws it in its red.
+- In Wake of the Ravager talks such as Notaku's, a few warm-coloured pixels of stone at the foot
+  of the reply box were taken for one more line, so the reply under the pointer did not light and
+  a click could choose the one beside it. Such flecks no longer count as a line.
 
 **Shattered Lands replies light under the pointer in every talk, and MORE whole** (6 December, both games)
 - In Shattered Lands the reply under the pointer lit only in some talks: where a letter hangs

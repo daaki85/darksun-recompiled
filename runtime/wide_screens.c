@@ -1453,7 +1453,7 @@ void wide_screen_text(CPU *c,int kind)
  * its orange in red). Its place among the bands is the reply's: the game's rows are not where
  * the redrawn ones are (Shattered Lands' sit higher), so a place by height lit the wrong one,
  * and an ink told apart by colour alone took Shattered Lands' orange for lit. */
-enum { SL_REPLY_FIRST=17, SL_REPLY_PITCH=8 };
+enum { SL_REPLY_FIRST=17, SL_REPLY_PITCH=8, REPLY_LEAST_PIXELS=12 };
 static int lit_reply(const uint32_t *palette,const uint8_t *live,const uint8_t *pointer,PanelRegion r,uint32_t *ink)
 {
     static unsigned plain_ink;          /* (the replies' ink when none was lit, last seen) */
@@ -1496,6 +1496,17 @@ static int lit_reply(const uint32_t *palette,const uint8_t *live,const uint8_t *
             }
         }
         reply_row_count=band+1<6?band+1:6;
+        /* (a fleck of warm stone, a few pixels, is no line: one at the box's foot in Notaku's
+         * talk counted as a line, and every reply lit and was chosen one off) */
+        int kept=0;
+        for (int b=0;b<reply_row_count;b++) {
+            unsigned all=0;
+            for (unsigned c=0;c<256;c++) all+=count[b][c];
+            if (all<REPLY_LEAST_PIXELS) continue;
+            if (kept!=b) { memcpy(count[kept],count[b],sizeof count[b]); reply_rows[kept]=reply_rows[b]; }
+            kept++;
+        }
+        reply_row_count=kept;
         /* (a heading in the game's ink is a line before the replies) */
         skip=reply_row_count>(int)nchoices?reply_row_count-(int)nchoices:0;
     }
