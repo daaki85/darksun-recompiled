@@ -4,6 +4,20 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Fixes from the code audit of 6 December** (both games)
+- "Not now" to a rebuild for missed routines, after a Loader change (the Steady pace switched, say)
+  whose second saved build matched, played the first build, made for the other setting; it now
+  plays the second.
+- A wide redraw's pages, and a shop's shelf pages, share one limit of a second and a half under
+  the lock the window waits on (each page still has its own half second): nine slow pages could
+  hold the window for several seconds, the freeze the time limit was made for.
+- The mouse's place on the wide map is worked out under that lock, so a zoom changing in the
+  game's thread cannot send the game a point outside the screen.
+- The wide inventory's click regions have room for 32 and never write past it.
+- A translation's `image.bin` and `layout.json` are written whole, so a stopped run cannot leave a
+  translated image that a rerun translates again.
+- The full build steps have a page of their own, docs/BUILDING.md (the README keeps a short version).
+
 **The mod's S sell box, both games** (6 December; mod #618)
 - Entry lists for the mod's new helpers (DSCLOG f07ab104, DSCLOG2 0ca6a409; with the save-name L key of mod #621): S in a shop shows the game's sell
   box with the total for the plain gear and keeps the shop open. Both converged clean in round one; played in

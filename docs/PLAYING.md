@@ -141,7 +141,7 @@ For *Wake of the Ravager* the program unpacks the CD's files from GOG's
 
 ## Installing on Linux
 
-Download `darksun-recompiled-linux-x64.tar.gz` on an x86-64 desktop. The launcher uses SDL2.
+Download `darksun-recompiled-linux-x64.tar.gz` on an x86-64 desktop (published from the release after 0.1.3; until then, build it from source: [BUILDING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/BUILDING.md)). The launcher uses SDL2.
 The builder uses Python 3 and GCC with the C development headers. The Obsidian Edition also
 uses NASM and its Python Loader uses Tkinter. TinyCC is an optional fallback and runs the
 game at about a third of GCC's speed.
