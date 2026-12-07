@@ -1515,7 +1515,15 @@ static int lit_reply(const uint32_t *palette,const uint8_t *live,const uint8_t *
         for (int b=0;b<n;b++) k+=ink_of[b]==ink_of[a];
         if (k>plain_n || (k==plain_n && ink_of[a]==plain_ink)) { plain=ink_of[a]; plain_n=k; }
     }
-    if (plain_n==n) { if (n>1) plain_ink=plain; return -1; }
+    if (n==1) {
+        /* One reply (Continue) has nothing to differ from: lit when it is in red (green under
+         * half its red: both games' lit inks, not Shattered Lands' orange or Ravager's yellow). */
+        unsigned c=palette[ink_of[0]];
+        if (((c>>8)&255)*2>=((c>>16)&255)) return -1;
+        *ink=c;
+        return 0;
+    }
+    if (plain_n==n) { plain_ink=plain; return -1; }
     if (n-plain_n!=1) return -1;    /* (more than one ink out: not a lit reply) */
     if (n==2 && plain!=plain_ink) {
         unsigned other=ink_of[0]==plain?ink_of[1]:ink_of[0];

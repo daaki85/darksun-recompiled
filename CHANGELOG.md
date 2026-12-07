@@ -94,6 +94,11 @@ What changed, newest first. The dates are the commits'.
   and the wide talk box read the line just before that. It now reads it after the helper (the mod's
   build only; Wake of the Ravager's helper swaps no lines). The 4:3 view always showed it.
 
+**A lone Continue lights under the pointer too** (7 December, both games)
+- A talk box with a single reply (Continue, after a pickpocket and the like) never lit under the
+  pointer on the wide view: the lit reply was told by an ink the others don't share, and one
+  reply has no others. A lone reply now lights when the game draws it in its red.
+
 **Shattered Lands replies light under the pointer in every talk, and MORE whole** (6 December, both games)
 - In Shattered Lands the reply under the pointer lit only in some talks: where a letter hangs
   below its line (the y of "you"), two replies ran together, so the one above lit, and a click
