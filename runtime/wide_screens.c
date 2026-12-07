@@ -37,7 +37,8 @@ static int get_window(CPU *cpu, unsigned ptr, Window *w, unsigned *next)
 
 static void region(PanelRect guest, PanelRect display)
 {
-    layout.regions[layout.count++]=(PanelRegion){guest,display};
+    if (layout.count<(unsigned)(sizeof layout.regions/sizeof *layout.regions))   /* (many windows over the inventory: the rest go unmapped) */
+        layout.regions[layout.count++]=(PanelRegion){guest,display};
 }
 
 enum { INVENTORY_WINDOW=13500, ITEM_WINDOW=15502 };

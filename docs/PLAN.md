@@ -5,13 +5,16 @@ original, sound, something players can install, the Obsidian Edition, Wake of
 the Ravager, both games in one program. Each phase ends with a test it must
 pass. STATUS.md says where the work stands.
 
-Where each phase stands (29 November 2026; the detail in STATUS.md): 0 done; 1 in progress (the arena,
-the pens' fights, saves, and with the mod the sewers' first stretch from a save; the walk out of the pens not yet scripted); 2 in progress (the difference tester
-and the dice against DOSBox done, no whole-game playthrough); 3 built (FM, digital, MT-32), awaiting
-listening on real devices; 4 in progress (the Windows zip; no release yet, see RELEASE.md); 5 route A
-built (`ds1o`); 6 built and in play to Fayina, with the mod (`ds2o`); 7 one program built, the transfer
-utility translated (a mod party crosses with the mod's Loader instead); 8 done by the mod's Loader for
-DOSBox and this program alike (its rewritten picture files); 9 and 10 not started.
+Where each phase stands (6 December 2026; the detail in STATUS.md, the changes in CHANGELOG.md): 0 done;
+1 in progress (the arena, the pens' fights, saves, and with the mod the sewers' first stretch from a save;
+the walk out of the pens not yet scripted); 2 in progress (the difference tester and the dice against
+DOSBox done, no whole-game playthrough); 3 built (FM, digital, MT-32, Gravis UltraSound), awaiting
+listening on real devices; 4 released as alphas (0.1.3 the latest: the Windows zip, and a Linux tarball
+since; each game built on the player's machine, RELEASE.md); 5 route A built (`ds1o`); 6 built and in
+play in Tyr, with the mod to Kalaobuta's fight (`ds2o`); 7 one program built, the transfer utility
+translated (a mod party crosses with the mod's Loader instead); 8 done by the mod's Loader for DOSBox and
+this program alike (its rewritten picture files); 9 begun with the wide view (a 16:9 map with a zoom, wide
+layouts for the game's screens: WIDE-SCREENS.md); 10 not started.
 
 ## Phase 0: Prototype (done)
 
@@ -60,8 +63,8 @@ the intro plays (SSI logo, AD&D screen).
 - Windows build (MinGW cross-compile) and Linux build.
 - 4:3 integer scaling, fullscreen, optional CRT filter, a settings file, save
   folder handling.
-- Distribution per the owner's decision (prebuilt programs containing translated
-  code, or a builder that translates the player's own GOG files), plus CI.
+- Distribution per the owner's decision (29 November 2026: a builder that translates the
+  player's own GOG files; no translated code is shipped), plus CI.
 - **Done when:** a player with the GOG game is running it on Windows in a few
   clicks.
 
@@ -103,14 +106,16 @@ the intro plays (SSI logo, AD&D screen).
 
 ## Phase 8: Shattered Lands figures in Wake of the Ravager
 
-Examined in [FIGURES.md](FIGURES.md). A resource-override layer between the game and its GFF files, a table mapping
+Examined in [FIGURES.md](research/FIGURES.md). A resource-override layer between the game and its GFF files, a table mapping
 each sequel figure to its Shattered Lands equivalent, and handling of the size
 difference (the sequel's figures are larger).
 
 ## Phase 9: Optional improvements
 
 Higher frame rates where the engine allows, upscaled art, quality-of-life
-features through the C hooks.
+features through the C hooks. The first is the wide view (December 2026): the map at 16:9 around the
+original view, with a zoom, and wide layouts for the game's screens
+([WIDE-SCREENS.md](WIDE-SCREENS.md)).
 
 ## Phase 10: Wake of the Ravager's colours (long term)
 

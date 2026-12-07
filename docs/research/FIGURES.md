@@ -1,7 +1,7 @@
 # Shattered Lands figures in Wake of the Ravager
 
 What it takes for *Wake of the Ravager* to draw *Shattered Lands*' figures (the on-map sprites of
-the party and the people and creatures they meet): Phase 8 of [PLAN.md](PLAN.md). Examined
+the party and the people and creatures they meet): Phase 8 of [PLAN.md](../PLAN.md). Examined
 2026-11-18 from the GOG installs of both games (version 1.1 of each). `tools/sl_figures.py`
 re-checks every finding below from the owner's own installs:
 
@@ -11,6 +11,10 @@ re-checks every finding below from the owner's own installs:
 
 `build` was played in the game on 2026-11-20 ([seen in the game](#seen-in-the-game)). The tool
 holds no data from either game. Its pictures are made on the owner's machine and stay out of git.
+
+Since then the Obsidian Edition's Loader does this itself (its `ravfigures`, rewriting the sequel's
+picture files), for DOSBox and this program alike, so Phase 8 needs nothing here. This page is the
+research behind it; the routes below marked "would" were not built in this program.
 
 ## In short
 

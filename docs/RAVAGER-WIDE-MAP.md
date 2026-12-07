@@ -22,7 +22,7 @@ The direct terrain and object passes issue zero scroll calls or retrace
 polls. Driving the native incremental scroll at a displaced camera leaves
 old pixels. Four independent fresh pages are the comparison image. Their
 logical page-one segment is read on each flip. The nine-page and walking
-samples use different checkpoints. [Profile and addresses](RAVAGER-WIDE-REDRAW.md)
+samples use different checkpoints. [Profile and addresses](research/RAVAGER-WIDE-REDRAW.md)
 
 ### Profile before changing the renderer
 

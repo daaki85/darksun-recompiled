@@ -95,14 +95,22 @@ void wide_abort(const char *service)
  * page takes a few milliseconds (100 at most, measured), half a second is
  * a runaway. After one the map rests a while on the plain picture, so a
  * cause that stays does not stall every flip. */
-enum { PASS_CHUNK = 1 << 20, PASS_MOST_US = 500000, PASS_REST_US = 3000000 };
-static uint64_t pass_began, pass_rest_until;
+enum { PASS_CHUNK = 1 << 20, PASS_MOST_US = 500000, PASS_HOLD_MOST_US = 1500000, PASS_REST_US = 3000000 };
+/* A redraw runs up to nine pages (eighteen checking the rim) and a shop
+ * one per shelf page, all under one hold of the lock the window's thread
+ * waits on: so the hold has a limit too, well inside the five seconds
+ * after which Windows calls the window not responding. */
+static uint64_t pass_began, hold_began, pass_rest_until;
 static int pass_runaways;
+static unsigned pass_count;
 
 void wide_pass_tick(CPU *cpu)
 {
-    uint64_t spent = host_us() - pass_began;
-    if (spent < PASS_MOST_US) { g_recomp_tick_budget = PASS_CHUNK; return; }
+    uint64_t now = host_us(), spent = now - pass_began;
+    if (spent < PASS_MOST_US && (!hold_began || now - hold_began < PASS_HOLD_MOST_US)) {
+        g_recomp_tick_budget = PASS_CHUNK;
+        return;
+    }
     pass_rest_until = host_us() + PASS_REST_US;
     if (pass_runaways++ < 20)
         fprintf(stderr, "[wide] a map pass ran away (%llu ms, the copy's code at %04X:%04X): "
@@ -143,6 +151,22 @@ static int window_lock(void)
     }
     window_waiting_since = 0;
     return 1;
+}
+
+/* For the status record the Loader's freeze report reads (bios_status):
+ * the passes run and run away, how long the one running has taken, and how
+ * long the window has gone without the map and who held it then. Read from
+ * the window's thread, so only a moment's picture. */
+void wide_status(WideStatus *out)
+{
+    uint64_t now = host_us(), began = pass_began, waiting = window_waiting_since;
+    const char *who = lock_holder;
+    out->passes = pass_count;
+    out->runaways = (unsigned)pass_runaways;
+    out->drawing = wide_drawing;
+    out->pass_ms = wide_drawing && began && now > began ? (uint32_t)((now - began) / 1000) : 0;
+    out->window_waited_ms = waiting && now > waiting ? (uint32_t)((now - waiting) / 1000) : 0;
+    out->holder = waiting ? who : NULL;
 }
 
 static void game_lock(const char *who)
@@ -222,6 +246,7 @@ static void start_pass(CPU *cpu, int x, int y)
     mem_write16(&guest, ds, camera+2, y);
     wide_vga_begin();
     g_recomp_tick_budget = PASS_CHUNK;
+    pass_count++;
     pass_began = host_us();
 }
 
@@ -723,6 +748,7 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
     uint16_t enter_ip = recomp_enter_ip;
     uint64_t start = stats ? host_us() : 0;
     failure = NULL;
+    hold_began = host_us();
     wide_returns_save();
     wide_drawing = 1;
     volatile int drawn = 1;
@@ -735,6 +761,7 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
     wide_vga_end();
     wide_returns_restore();
     wide_world_objects = wide_world_terrain = wide_drawing = 0;
+    hold_began = 0;
     recomp_enter_ip = enter_ip;
     g_in_int = interrupt_depth;
     g_recomp_tick_budget = budget;
@@ -1056,6 +1083,7 @@ static void shop_page(CPU *cpu)
         if ((ref!=0xffff)!=(shown.offers[i].price[0]!=0)) return;
     }
     unsigned first=current-current%SHELF_PAGES;
+    hold_began=host_us();
     for (unsigned p=0;p<SHELF_PAGES;p++) {
         ShelfPage *target=&shelf[p];
         target->page=first+p;
@@ -1063,8 +1091,9 @@ static void shop_page(CPU *cpu)
         if (target->page*6>=shop_total) continue;
         target->seller=shown.seller;
         target->buyer=shown.buyer;
-        if (!shop_preview(cpu,page_at,page,prepare,draw,target,preview[p])) return;
+        if (!shop_preview(cpu,page_at,page,prepare,draw,target,preview[p])) { hold_began=0; return; }
     }
+    hold_began=0;
     shop_ready=1;
     if (getenv("DS_WIDE_SHOP_TRACE")) {
         fprintf(stderr,"[shop] page=%u seller=%u buyer=%u offers=%u ready=%d purse=%u\n",
@@ -1792,10 +1821,13 @@ static int map_mouse(int wx, int wy, int *x, int *y)
         SDL_UnlockMutex(lock);
         if (ui) { *x = ux; *y = uy; return 1; }
     }
-    if (wx < display_x(0) || wx >= display_x(320) || wy < display_y(0) || wy >= display_y(200)) return 0;
-    *x = native_x(wx);
-    *y = native_y(wy);
-    if (!window_lock()) return 0;
+    if (!window_lock()) return 0;   /* (the zoom and insets change in the game's passes: read them under the lock) */
+    if (wx < display_x(0) || wx >= display_x(320) || wy < display_y(0) || wy >= display_y(200)) {
+        SDL_UnlockMutex(lock);
+        return 0;
+    }
+    *x = clamp(native_x(wx), 319);
+    *y = clamp(native_y(wy), 199);
     int covered = map.ui[*y*320 + *x];
     SDL_UnlockMutex(lock);
     if (panel && *x >= px && *x < px+pw && *y >= py && *y < py+ph) return 0;
