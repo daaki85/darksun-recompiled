@@ -4,6 +4,27 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The wide map glides evenly as it scrolls** (7 December, both games, #140)
+- The games move the view four pixels at a time at uneven moments, so on a 60 Hz screen the map
+  scrolled in jerks (still one frame, six pixels the next). The wide view now spreads each step
+  over the time to the next, so the map moves a few pixels every frame; the picture trails the
+  game by at most one step (about 30-40 ms). `DS_WIDE_GLIDE=0` switches it off (so
+  does the Obsidian Edition Loader's Options tab after the mod's 2.20.4).
+
+**The wide map is one picture** (7 December, both games, #139)
+- The middle of the view was the game's own screen and the map around it was drawn apart, so the
+  two could show different moments: a seam or jump along the middle's edges, a figure split
+  there, the middle trailing on a drag. The middle is now drawn the same way as the rest, and what
+  the game draws only on its own screen (the outline of the member whose turn it is, the mod's hit
+  chance, a blow's burst, the hourglass) is laid over it. `DS_WIDE_LIVE_CENTRE=1` brings the old
+  middle back.
+
+**The wide item box's message bar and class lines** (7 December, both games, #134)
+- With an item open, the end of a longer name seen before (the "OR" of LEG ARMOR) stayed in the
+  message bar under the box after the game wrote a shorter one or cleared it. The bar under the
+  box now shows what the game wrote.
+- The class and kit lines under the name bar no longer vanish while an item is open.
+
 **Fixes from the code audit of 6 December** (both games)
 - "Not now" to a rebuild for missed routines, after a Loader change (the Steady pace switched, say)
   whose second saved build matched, played the first build, made for the other setting; it now
@@ -290,10 +311,11 @@ What changed, newest first. The dates are the commits'.
   only the first 96 of the Loader's 100 entries. It keeps them all now.
 - The Justifier's heading has a carved J (it was a cut-off letter of the small font).
 
-**Entry lists for the mod's newer helpers** (2 to 6 December)
+**Entry lists for the mod's newer helpers** (2 to 7 December)
 - Saved lists for 12 new Shattered Lands helpers and 14 new Wake of the Ravager helpers from the
   mod's work after 2.20.3 (day and night, psionic defence modes, the lantern's square, the
-  Poisoner's dose, fire priests in the sun, the thief's sounds and others), so each builds on its
+  Poisoner's dose, fire priests in the sun, the thief's sounds, the creation screen opening with nothing chosen, the dust
+  behind a fast walk, the purse's sound after a sale and others), so each builds on its
   first start with nothing missing.
 
 **The combat log's panel drawn by the program** (1 December; widescreen phase 1, both games)

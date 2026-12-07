@@ -269,7 +269,10 @@ and no game.gog: the CD's files are missing` when it finds neither.
   first, 5x the original view's size). The interface and the combat log keep their size; the
   wheel does nothing while a window is open over the map, and over the combat log it only
   scrolls the log. The zoom is remembered in `dsun.ini`
-  (`zoom=3`).
+  (`zoom=3`); `DS_WIDE_ZOOM=2` to `5` starts at that zoom instead.
+  The map scrolls with the pointer at the window's edges, or dragged with the wheel held down, and
+  glides evenly between the game's four-pixel scroll steps (`DS_WIDE_GLIDE=0` moves it a whole
+  step at once).
   A left click on the extra map outside the original view walks the party there: it sets off
   towards that edge of the view and, once the view has followed far enough, walks on to the
   spot (a wall or a closed area stops it as in the game). If the party stops short, the click is
@@ -287,7 +290,8 @@ and no game.gog: the CD's files are missing` when it finds neither.
   screen are the Loader's **Game window** choice instead (16:9 sizes with the wide view), which it
   passes as `DS_WINDOW=WxH` and `DS_FULLSCREEN=0|1`.
 - **The mouse** is the game's: the pointer is the game's own pointer, drawn
-  by the game. The right button opens the games' pop-up menus (on the
+  by the game (in the wide view, where the game cannot be told where the mouse is, the program
+  draws the game's pointer shape there itself). The right button opens the games' pop-up menus (on the
   character roster, a right click on a slot gives NEW / ADD / CANCEL).
 - **The keys** are the games' own: Escape for the menus, the games' letter
   shortcuts (such as E for Effects) and so on, as in the manuals. Holding
@@ -429,6 +433,14 @@ helper. Two ways to play from then on:
   Loader's window opens beside it with its dice log and Options tab, as
   through the Loader. The picker finds the mod's folder in
   or beside its own folder (or remembered in `dsun.ini` as `mod=`).
+
+The Loader's **Options** tab has a **Dark Sun Recompiled** section (in the mod's releases after
+2.20.4) for the settings only this program reads, both games: the wide view on or off, smooth
+scrolling, the map's zoom at the start, how often Wake of the Ravager's outer map is drawn (every
+frame, 20 or 15 times a second), the MT-32's ROMs, the GUS patches and a full log. Each is passed as
+the variable of the same setting (`DS_WIDE=0`, `DS_WIDE_GLIDE=0`, `DS_WIDE_ZOOM`, `DS_RAV_RIM_HZ`,
+`DS_MT32_ROMS`, `DS_GUS_PATCHES`, `DS_LOG=full`), and only when it is not left at its default, so
+`dsun.ini` decides otherwise.
 
 Started without its Loader the mod's game has only its files: the helper's
 rules (kits, the creation screen's picks), the shadows, the dust, the
