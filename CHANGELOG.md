@@ -4,6 +4,15 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The build question and the picker** (Daaki, 7 December)
+- The button under the mouse shows it: a brighter fill, a double gold edge, gold text and the hand
+  pointer, apart from the one Return takes.
+- **Build both** beside Build it and Not now, when the other game is installed: it builds this game
+  and the other one. Then the picker comes up again to choose what to play. With the Obsidian
+  Edition the program ends with code 75 after the first build, and the Loader (one that says so with
+  `DS_LOADER_BUILD_BOTH`) makes the other game's files and starts its build with `--build-only
+  --build-yes`; then the Loader's window is there, with its Play buttons.
+
 **Fixes from the code audit of 6 December** (both games)
 - "Not now" to a rebuild for missed routines, after a Loader change (the Steady pace switched, say)
   whose second saved build matched, played the first build, made for the other setting; it now

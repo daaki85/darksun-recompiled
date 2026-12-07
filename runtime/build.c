@@ -227,20 +227,28 @@ const char *box_text(const char *text)
 #endif
 }
 
-/* Build G now? OK (1) or Cancel (0); headless: OK. The question is asked in the picker's look
+const char *g_build_both_offer;
+int g_build_both_chosen, g_build_yes;
+
+/* Build G now? OK (1), Cancel (0), or Build both (2, offered with g_build_both_offer); headless or
+ * --build-yes: OK. The question is asked in the picker's look
  * (picker_ask: the game's name and its Obsidian Edition mark above TEXT), or in SDL's box when no
  * window can be made. TEXT is picker_ask's: paragraphs one a line, "* " a point. */
 int ask(int headless, const GameDesc *g, const char *text)
 {
     fprintf(stderr, "%s: %s\n", g->title, text);
-    if (headless) return 1;
+    if (headless || g_build_yes) return 1;
     char name[256];
     snprintf(name, sizeof name, "%s", g->title);
     char *mark = strstr(name, " (Obsidian Edition)");
     if (mark) *mark = '\0';                          /* (the mark says it) */
-    int yes = picker_ask(name, g->variant[0] != 0, text, "Build it", "Not now");
+    char body[2300];
+    if (g_build_both_offer) snprintf(body, sizeof body, "%s\n* Build both makes %s too.", text, g_build_both_offer);
+    else snprintf(body, sizeof body, "%s", text);
+    text = body;
+    int yes = picker_ask(name, g->variant[0] != 0, text, "Build it", "Not now", g_build_both_offer ? "Build both" : NULL);
     if (yes >= 0) return yes;
-    char plain[2048];                                  /* SDL's box: the points as plain lines */
+    char plain[2400];                                  /* SDL's box: the points as plain lines */
     snprintf(plain, sizeof plain, "%s\n\n", g->title);
     for (const char *p = text; *p; p++) {
         size_t n = strlen(plain);
@@ -251,10 +259,11 @@ int ask(int headless, const GameDesc *g, const char *text)
     SDL_Init(SDL_INIT_VIDEO);
     const SDL_MessageBoxButtonData buttons[] = {
         { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Build it" },
-        { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Not now" } };
-    SDL_MessageBoxData box = { SDL_MESSAGEBOX_INFORMATION, NULL, "Dark Sun Recompiled", box_text(plain), 2, buttons, NULL };
+        { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Not now" },
+        { 0, 2, "Build both" } };
+    SDL_MessageBoxData box = { SDL_MESSAGEBOX_INFORMATION, NULL, "Dark Sun Recompiled", box_text(plain), g_build_both_offer ? 3 : 2, buttons, NULL };
     int id = 0;
-    return SDL_ShowMessageBox(&box, &id) == 0 && id == 1;
+    return SDL_ShowMessageBox(&box, &id) == 0 && (id == 1 || id == 2) ? id : 0;
 }
 
 /* Run the builder for one game and wait for it: a window of its own shows its progress. */
@@ -423,7 +432,9 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
                   "* It takes a few minutes, and only this once.\n"
                   "* A window shows how far it has got.\n"
                   "* Nothing is sent anywhere.");
-    if (!ask(headless, g, msg)) {
+    int answer = ask(headless, g, msg);
+    if (answer == 2) g_build_both_chosen = 1;
+    if (!answer) {
         if (kept_game && !force) {                /* (the second slot matches today's files: play that one, not the first slot's) */
             fprintf(stderr, "[main] %s: played as built (second slot), without the routines it missed\n", g->title);
             games_replace(g, kept_game);
