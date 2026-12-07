@@ -156,15 +156,39 @@ int main(void)
     two[100*320+200] = 151; two[93*320+218] = 151; two[150*320+10] = 151;
     for (int x = 10; x < 14; x++) two[152*320+x] = two[153*320+x] = 9;
     for (int x = 216; x < 224; x++) two[95*320+x] = x < 218 || x > 221 ? 33 : two[95*320+x]; /* a line beside it */
+    wide_pointer_place(&w, 218, 93);                                 /* (the game drew it there before) */
+    wide_pointer_place(&w, 200, 100);
+    w.at_x = 200; w.at_y = 100;
     wide_pointer_track_box(&w, two, wgot, 199, 99, 24, 24, 200, 100);
     CHECK(w.seen && wgot[100*320+200] && !wgot[93*320+218]);
-    CHECK(wide_pointer_strays(&w, two, wgot) == 1);
+    /* a whole copy away from its way (an item or spell once carried, in its square) is picture */
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) two[(60+y)*320+60+x] = 150;
+    two[60*320+60] = 151;
+    CHECK(wide_pointer_strays(&w, two, wgot, 200, 100) == 1);
+    CHECK(!wgot[60*320+60] && !wgot[63*320+63]);
     CHECK(wgot[93*320+218] && wgot[96*320+221] && !wgot[150*320+10] && !wgot[92*320+218]);
     wide_pointer_hide(&w, two, wgot, wout, wnone);
     CHECK(wout[93*320+219] == 9 && wout[96*320+221] == 9 && wout[100*320+201] == 9);
     CHECK(wout[95*320+219] == 33 || wout[95*320+219] == 9);          /* (the row's own picture beside it) */
     CHECK(wout[150*320+10] == 151);                                  /* (the half copy is picture) */
-    CHECK(wide_pointer_strays(&w, wout, wnone) == 0);
+    CHECK(wout[60*320+60] == 151 && wout[62*320+62] == 150);
+    CHECK(wide_pointer_strays(&w, wout, wnone, 200, 100) == 0);
+    /* nor is a copy of a shape it drew once and draws no more (Daaki's videos: the spell icon
+     * the pointer carried to cast Bless gone from the effects, the armour from the backpack) */
+    static WidePointer v;
+    static uint8_t three[64000], vtag[64000], vgot[64000];
+    memset(three, 9, sizeof three);
+    wide_pointer_track(&v, three, vtag, 0, 0);
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) { three[(20+y)*320+20+x] = 150; vtag[(20+y)*320+20+x] = 1; }
+    v.at_x = v.at_y = 20; wide_pointer_place(&v, 20, 20);
+    wide_pointer_track(&v, three, vtag, 20, 20);                     /* the icon carried */
+    memset(three, 9, sizeof three); memset(vtag, 0, sizeof vtag);
+    for (int y = 0; y < 3; y++) for (int x = 0; x < 5; x++) { three[(40+y)*320+40+x] = 70; vtag[(40+y)*320+40+x] = 1; }
+    v.at_x = v.at_y = 40; wide_pointer_place(&v, 40, 40);
+    wide_pointer_track(&v, three, vtag, 40, 40);                     /* the arrow again */
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) three[(20+y)*320+20+x] = 150;   /* the icon in its square */
+    memcpy(vgot, vtag, sizeof vgot);
+    CHECK(v.known_count == 2 && wide_pointer_strays(&v, three, vgot, 40, 40) == 0 && !vgot[21*320+21]);
     /* A picture with no pointer keeps the shape it had */
     static uint8_t blank[64000];
     wide_pointer_track(&p, live2, blank, 0, 0);

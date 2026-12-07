@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Items, spells and effects no longer vanish from their squares** (7 December, both games)
+- Since 0.2.0's fix for the second pointer on the shop board, an item or spell once carried on
+  the pointer was hidden wherever its picture was whole: armour and swords in the backpack, the
+  spell icons in the Use list, Bless in the Effects, each showing only under the pointer's
+  highlight (Daaki's videos). Only a copy of the pointer the game draws now, where it was a moment
+  ago or where the mouse is, is hidden now.
+
 ## 0.2.0 alpha (7 December 2026; for Obsidian Edition 2.21.0)
 
 **The build question and the picker** (Daaki, 7 December)

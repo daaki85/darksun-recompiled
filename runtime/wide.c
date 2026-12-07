@@ -1739,6 +1739,7 @@ int wide_present(uint32_t *rgba)
     static uint8_t boxed[64000];
     uint8_t *found = pointer;
     int px = (int16_t)mem_read16(g_cpu, ds, pointer_pos), py = (int16_t)mem_read16(g_cpu, ds, pointer_pos+2);
+    wide_pointer_place(&host_pointer, px, py);
     if (marked) {
         host_pointer.at_x = px;
         host_pointer.at_y = py;
@@ -1769,13 +1770,13 @@ int wide_present(uint32_t *rgba)
      * game lights the option or button under the arrow as it comes: half-lit letters and
      * smeared edges stayed where the arrow had been. */
     int cover = own_pointer && board && !mouse_off_game;
-    /* and every other whole copy of its shape with it: the picture is read while the game
-     * moves its arrow (it may be drawn already where the game has not yet said, or not yet
+    /* and every other whole copy of its shape on its way (where the game said it drew it lately,
+     * or where the mouse is) with it: the picture is read while the game moves its arrow (it may be drawn already where the game has not yet said, or not yet
      * taken from where it was), or a copy of the screen kept one; on the shop board, drawn
      * from a picture two pictures old, such a copy trailed ours (Daaki's Windows video,
      * 7 December) */
     if (own_pointer && !cover) {
-        int strays = wide_pointer_strays(&host_pointer, live, found);
+        int strays = wide_pointer_strays(&host_pointer, live, found, gx, gy);
         static uint64_t told;
         if (strays && host_us() - told > 10000000) {
             told = host_us();

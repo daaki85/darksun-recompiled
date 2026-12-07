@@ -1,5 +1,6 @@
 /* The pointer over the wide view's own drawings (wide_pointer.h). */
 #include "wide_pointer.h"
+#include <stdlib.h>
 #include <string.h>
 
 /* (track_box's: a pixel under the box whose picture is not known; neither pointer nor clean) */
@@ -226,44 +227,67 @@ void wide_pointer_track_box(WidePointer *p, const uint8_t *live, uint8_t *pointe
             if (pointer[y*320 + x] == UNKNOWN) pointer[y*320 + x] = 0;
 }
 
-int wide_pointer_strays(const WidePointer *p, const uint8_t *live, uint8_t *pointer)
+void wide_pointer_place(WidePointer *p, int x, int y)
 {
+    int last = (p->place_next + WIDE_POINTER_PLACES - 1) % WIDE_POINTER_PLACES;
+    if (p->place_count && p->place_x[last] == x && p->place_y[last] == y) return;
+    p->place_x[p->place_next] = x;
+    p->place_y[p->place_next] = y;
+    p->place_next = (p->place_next + 1) % WIDE_POINTER_PLACES;
+    if (p->place_count < WIDE_POINTER_PLACES) p->place_count++;
+}
+
+/* Whether a copy of the shape with its top left at (X, Y) lies where the game's pointer has been
+ * lately (its places, the shape's offset from them) or where the mouse is (MX, MY) */
+static int near_path(const WidePointer *p, int x, int y, int mx, int my)
+{
+    enum { NEAR = WIDE_POINTER_STRAY_NEAR };
+    if (abs(x - (mx + p->dx)) <= NEAR && abs(y - (my + p->dy)) <= NEAR) return 1;
+    for (int k = 0; k < p->place_count; k++)
+        if (abs(x - (p->place_x[k] + p->ox)) <= NEAR && abs(y - (p->place_y[k] + p->oy)) <= NEAR) return 1;
+    return 0;
+}
+
+int wide_pointer_strays(const WidePointer *p, const uint8_t *live, uint8_t *pointer, int mx, int my)
+{
+    /* Only the shape the game draws now, and only on its way: a shape it drew once (an item or
+     * a spell carried on the pointer) is also the picture of that item or spell in its square,
+     * and those vanished from the inventory, the spell list and the effects (Daaki's videos,
+     * 7 December) */
+    if (!p->have_shape || !p->have_place) return 0;
+    int left = WIDE_POINTER_MAX, top = WIDE_POINTER_MAX, right = -1, bottom = -1, pixels = 0, fx = -1, fy = -1;
+    for (int y = 0; y < WIDE_POINTER_MAX; y++)
+        for (int x = 0; x < WIDE_POINTER_MAX; x++) {
+            if (!p->mask[y][x]) continue;
+            if (fx < 0) { fx = x; fy = y; }
+            pixels++;
+            if (x < left) left = x;
+            if (x > right) right = x;
+            if (y < top) top = y;
+            if (y > bottom) bottom = y;
+        }
+    if (pixels < WIDE_POINTER_STRAY_LEAST) return 0;
     int strays = 0;
-    for (int k = 0; k < p->known_count; k++) {
-        const WidePointerShape *s = &p->known[k];
-        int left = WIDE_POINTER_MAX, top = WIDE_POINTER_MAX, right = -1, bottom = -1, pixels = 0, fx = -1, fy = -1;
-        for (int y = 0; y < WIDE_POINTER_MAX; y++)
-            for (int x = 0; x < WIDE_POINTER_MAX; x++) {
-                if (!s->mask[y][x]) continue;
-                if (fx < 0) { fx = x; fy = y; }
-                pixels++;
-                if (x < left) left = x;
-                if (x > right) right = x;
-                if (y < top) top = y;
-                if (y > bottom) bottom = y;
-            }
-        if (pixels < WIDE_POINTER_STRAY_LEAST) continue;
-        uint8_t first = s->shape[fy][fx];
-        for (int oy = -top; oy + bottom < 200; oy++)
-            for (int ox = -left; ox + right < 320; ox++) {
-                if (live[(oy + fy)*320 + ox + fx] != first) continue;
-                int whole = 1, ours = 0;
-                for (int y = top; y <= bottom && whole; y++)
-                    for (int x = left; x <= right; x++) {
-                        if (!s->mask[y][x]) continue;
-                        int i = (oy + y)*320 + ox + x;
-                        if (live[i] != s->shape[y][x]) { whole = 0; break; }
-                        ours += pointer[i] != 0;
-                    }
-                if (!whole || ours) continue;
-                for (int y = top; y <= bottom; y++)
-                    for (int x = left; x <= right; x++) {
-                        if (!s->mask[y][x]) continue;
-                        int i = (oy + y)*320 + ox + x;
-                        pointer[i] = STRAY;
-                    }
-                strays++;
-            }
-    }
+    uint8_t first = p->shape[fy][fx];
+    for (int oy = -top; oy + bottom < 200; oy++)
+        for (int ox = -left; ox + right < 320; ox++) {
+            if (live[(oy + fy)*320 + ox + fx] != first) continue;
+            if (!near_path(p, ox, oy, mx, my)) continue;
+            int whole = 1, ours = 0;
+            for (int y = top; y <= bottom && whole; y++)
+                for (int x = left; x <= right; x++) {
+                    if (!p->mask[y][x]) continue;
+                    int i = (oy + y)*320 + ox + x;
+                    if (live[i] != p->shape[y][x]) { whole = 0; break; }
+                    ours += pointer[i] != 0;
+                }
+            if (!whole || ours) continue;
+            for (int y = top; y <= bottom; y++)
+                for (int x = left; x <= right; x++) {
+                    if (!p->mask[y][x]) continue;
+                    pointer[(oy + y)*320 + ox + x] = STRAY;
+                }
+            strays++;
+        }
     return strays;
 }
