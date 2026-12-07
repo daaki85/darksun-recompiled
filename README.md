@@ -37,7 +37,7 @@ scripts are the games' own, so saves move back and forth between this program an
   the neck lights the party, and fires, braziers, wall torches and townsfolk's lanterns light
   their corners of the map. Night changes the rules too: thieves hide better, and races without
   infravision shoot at -2 in the dark. It is a switch in the Loader's Options (**Day and night**,
-  on by default; it comes with the mod's next release).
+  on by default; from the mod's 2.21.0).
 - **Sound** as the games had it: FM music on an emulated OPL3, digital speech and effects through
   an emulated Sound Blaster, and, with your own ROMs or patches, Roland MT-32 or Gravis UltraSound
   music.
@@ -58,9 +58,9 @@ find in the [issue tracker](https://github.com/daaki85/darksun-recompiled/issues
 [docs/STATUS.md](docs/STATUS.md) has the details, and [CHANGELOG.md](CHANGELOG.md) what changed.
 
 The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is
-0.1.3-alpha (2 December 2026), for Windows. The wide view and zoom, the combat log's panel, day
-and night, the freeze report's status record and the Linux download are on `main` and come with
-the next release.
+0.2.0-alpha, for Windows and Linux, made for Obsidian Edition 2.21.0: the first with the wide view
+and the zoom, the combat log's panel, day and night, the freeze report's status record and the
+Linux download.
 
 ![A fight in Mikquetzl's temple in the sewers, the combat log showing the rolls](docs/img/wide-temple-fight.png)
 
