@@ -58,6 +58,12 @@ box unknown; a pointer hidden there takes the picture beside it in its row. A pi
 the game has its arrow lifted does not drop ours: only 30 pictures in a row without it do (the game
 hid it). A pointer cut by the screen's edge is not taken for the shape, which once left a thin bar.
 A map pass copies nothing still marked as the pointer's into the wide picture.
+Wherever ours is drawn, every other whole copy of a shape the game drew marked is hidden too (from
+the picture beside it in its row): the picture is read while the game moves its arrow, so it can
+hold the arrow where the game has not yet said it is, or not yet taken it from where it was. The
+inventory and shop board is drawn from a picture two pictures old, and there such a copy trailed
+ours at a fixed distance (Daaki's double pointer, Windows, 7 December). The log's `[wide] ... stray`
+line says when it happens.
 
 The talk boxes are drawn wider than the game's, but their controls column (MORE, the arrows) keeps
 the square 5×, for drawing and for clicks, its last pixel just inside the box's bevel: stretched

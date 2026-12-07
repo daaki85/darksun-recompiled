@@ -18,6 +18,8 @@ enum { WIDE_POINTER_LOST = 30 };
 enum { WIDE_POINTER_AROUND = 8 };
 /* Shapes kept from pointers the game drew itself (marked), for the box way to choose from. */
 enum { WIDE_POINTER_KNOWN = 16 };
+/* The fewest pixels a known shape has for a whole copy of it elsewhere to be taken for a pointer. */
+enum { WIDE_POINTER_STRAY_LEAST = 12 };
 
 typedef struct {
     uint8_t shape[WIDE_POINTER_MAX][WIDE_POINTER_MAX], mask[WIDE_POINTER_MAX][WIDE_POINTER_MAX];
@@ -52,6 +54,11 @@ void wide_pointer_track(WidePointer *p, const uint8_t *live, const uint8_t *poin
  * picture has not changed since; the pointer is what differs from it. POINTER (cleared, then set) gets its pixels. */
 void wide_pointer_track_box(WidePointer *p, const uint8_t *live, uint8_t *pointer,
                             int bx, int by, int bw, int bh, int mx, int my);
+/* Whole copies of a known shape in LIVE that POINTER does not hold yet: the game's pointer
+ * caught where the game drew it a moment before or after the place it gives (the picture is
+ * read while the game moves it), or a copy left behind. Their pixels join POINTER, to be hidden
+ * from the picture around them (what lies under them is not known). Returns how many. */
+int wide_pointer_strays(const WidePointer *p, const uint8_t *live, uint8_t *pointer);
 /* The picture as it would be with no pointer in it: OUT gets LIVE with the
  * pointer's pixels replaced, NO_POINTER is cleared. */
 void wide_pointer_hide(const WidePointer *p, const uint8_t *live, const uint8_t *pointer,

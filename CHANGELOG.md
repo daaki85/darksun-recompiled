@@ -94,6 +94,12 @@ What changed, newest first. The dates are the commits'.
   and the wide talk box read the line just before that. It now reads it after the helper (the mod's
   build only; Wake of the Ravager's helper swaps no lines). The 4:3 view always showed it.
 
+**No second pointer on the shop board** (7 December, both games)
+- After selling in a shop and moving over the bottom icons, a second arrow could trail ours at a
+  fixed distance, with the Return to game button left half lit (Daaki's video, Windows). Any other
+  whole copy of the game's arrow in the picture is now hidden along with the one where the game
+  says it drew it, and the log notes when that happens.
+
 **A lone Continue lights under the pointer too** (7 December, both games)
 - A talk box with a single reply (Continue, after a pickpocket and the like) never lit under the
   pointer on the wide view: the lit reply was told by an ink the others don't share, and one
