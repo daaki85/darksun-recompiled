@@ -68,7 +68,7 @@ at their fixed places (the first 17 rows below the box's top, then every 8: so c
 hanging letter joins two lines, which ran two replies into one when they were found by the blank
 rows between them), Wake of the Ravager's as bands of warm ink; the lit line is the one in an ink of its own (Shattered Lands' red against its orange,
 Wake of the Ravager's red against its yellow; with two replies, the ink seen when none was lit, else
-the redder). A point on a redrawn reply is handed to the game at the middle of that reply's own
+the redder; a lone reply, Continue, when its ink is red: green under half its red). A point on a redrawn reply is handed to the game at the middle of that reply's own
 line: Shattered Lands' lines sit higher and closer than the redrawn rows (a yes-or-no box's under
 its heading), so a point by height lit and chose the reply below.
 
