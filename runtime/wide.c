@@ -41,6 +41,14 @@ static int one_picture = 1, centre_wanted, centre_fresh;
  * moment the two were compared (take_overlay), in the centre's 320x200. */
 static uint8_t overlay[64000], overlay_colour[64000];
 static int overlay_x, overlay_y, overlay_valid;
+static uint32_t overlay_key;
+static uint64_t overlay_at;
+/* The live page's map differs from the last comparison's, and no
+ * comparison came for a while: the game is drawing with no flip and no tick
+ * to draw passes on (an animation inside one call), so the centre is the
+ * live page, as before one_picture, until one comes (live_fallback_check). */
+enum { LIVE_FALLBACK_US = 150000 };
+static int live_fallback;
 static uint32_t centre_seen;
 static uint64_t centre_passes;
 /* The last wide map frame's 320x200 picture (0xFFFF under the pointer), and
@@ -623,10 +631,20 @@ static void compare_fresh(CPU *cpu, int page, int tick);
  * pixels are kept, in the live page's colours, and shown over the centre
  * until the next comparison. A live page that differs almost everywhere is
  * another view (the game half way to a new camera, a fade): no marks then. */
+static uint32_t map_key(const uint8_t *shown, const uint8_t *tags)
+{
+    uint32_t key = 2166136261u;
+    for (int i = 0; i < 64000; i++)
+        if (!map.ui[i] && !tags[i] && !map.pointer[i]) key = (key ^ shown[i]) * 16777619u;
+    return key;
+}
+
+static void mark_copied_pointer(const uint8_t *live, uint8_t *pointer);
 static void take_overlay(void)
 {
     static uint8_t shown[64000], tags[64000];
     wide_vga_live(shown, tags);
+    mark_copied_pointer(shown, tags);   /* (the game's arrow copied without its mark is no mark of the map) */
     unsigned different = 0, seen = 0;
     for (int i = 0; i < 64000; i++) {
         int cx = i % 320 + inset_x, cy = i / 320 + inset_y;
@@ -639,6 +657,8 @@ static void take_overlay(void)
         different++;
     }
     overlay_valid = different*4 < seen;
+    overlay_key = map_key(shown, tags);
+    overlay_at = host_us();
     overlay_x = inset_x;
     overlay_y = inset_y;
     if (stats) fprintf(stderr, "[wide-centre] different=%u of %u%s\n", different, seen, overlay_valid ? "" : " (another view)");
@@ -926,10 +946,7 @@ static uint32_t live_map_key(void)
 {
     static uint8_t shown[64000], tags[64000];
     wide_vga_live(shown, tags);
-    uint32_t key = 2166136261u;
-    for (int i = 0; i < 64000; i++)
-        if (!map.ui[i] && !tags[i] && !map.pointer[i]) key = (key ^ shown[i]) * 16777619u;
-    return key;
+    return map_key(shown, tags);
 }
 
 static void figures_when_still(CPU *cpu)
@@ -1413,12 +1430,15 @@ static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t
     uint32_t colour = map.visible[y][x] ? pal[night ? lit[y][x] : map.world[y][x]] : 0xFF000000;
     if (x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200) {
         int i = (y-inset_y)*320 + x-inset_x;
-        if (!map.ui[i] && !pointer[i] && !map.pointer[i] && !centre_from_pass && !one_picture) colour = pal[live[i]];
+        if (!map.ui[i] && !pointer[i] && !map.pointer[i] && !centre_from_pass && (!one_picture || live_fallback))
+            colour = pal[live[i]];
     }
-    if (one_picture && overlay_valid) {
+    if (one_picture && overlay_valid && !live_fallback) {
         int ox = x - overlay_x, oy = y - overlay_y;
-        if (ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[oy*320+ox] && !map.ui[oy*320+ox])
-            colour = pal[overlay_colour[oy*320+ox]];
+        /* (not where the game's pointer is now: ours is drawn there, as over the live centre) */
+        int i = oy*320+ox;
+        if (ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[i] && !map.ui[i] && !pointer[i] && !map.pointer[i])
+            colour = pal[overlay_colour[i]];
     }
     return colour;
 }
@@ -1594,6 +1614,14 @@ static void hold_centre_till_flip(void)
     centre_from_pass = (x != map.var_x || y != map.var_y) && host_us() - last_flip_redraw < 500000;
 }
 
+static void live_fallback_check(const uint8_t *live, const uint8_t *tags)
+{
+    int was = live_fallback;
+    live_fallback = one_picture && map.ready && host_us() - overlay_at >= LIVE_FALLBACK_US &&
+                    map_key(live, tags) != overlay_key;
+    if (stats && live_fallback != was) fprintf(stderr, "[wide-centre] live page shown: %d\n", live_fallback);
+}
+
 int wide_present(uint32_t *rgba)
 {
     static int shown;            /* (a busy lock: the last picture again, as it was) */
@@ -1611,6 +1639,7 @@ int wide_present(uint32_t *rgba)
         hold_centre_till_flip();
         mark_copied_pointer(live, pointer);
     } else centre_from_pass = 0;
+    live_fallback_check(live, pointer);   /* (before ours is taken out of the live page) */
     /* Off the game's screen, its pointer is drawn by us where the mouse is (below). Its
      * shape is kept from the mouse point the game drew it for, not the mouse now: drawn a
      * picture late, it would else shift by the mouse's last move. */
