@@ -523,6 +523,16 @@ def main(argv=None):
                      f'{{ {name}__guest(cpu); return; }} '
                      'uint16_t ip=pop16(cpu), cs=pop16(cpu); '
                      'if (ip != 0xFFFF && ip != 0) recomp_return(cpu,cs,ip); }')
+        if TAG in ('ds2', 'ds2o') and lin == res_base + 0x2508F:
+            # The sequel's object draw (page, x, y, picture slot, frame, mirror, thing). In a
+            # private wide pass the host draws an object whose picture the pass copy no longer
+            # holds from the picture it kept, rather than letting the game unpack it again
+            # (ravager_object); otherwise the game draws it and the host learns its blits.
+            body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__guest(CPU *cpu)', 1)
+            body += (f'\nvoid {name}(CPU *cpu) {{ if (port_in8(cpu, PORT_RAVAGER_OBJECT) != 0x71) '
+                     f'{{ {name}__guest(cpu); port_out8(cpu, PORT_RAVAGER_OBJECT, 0); return; }} '
+                     'uint16_t ip=pop16(cpu), cs=pop16(cpu); '
+                     'if (ip != 0xFFFF && ip != 0) recomp_return(cpu,cs,ip); }')
         if panel_hooks.get(lin) == 5:
             count = '    flags_cmp16(cpu, mem_read16(cpu, cpu->ss, (uint16_t)(cpu->bp - 0x2)), 0x6);'
             body = body.replace(count, '    port_out8(cpu, PORT_WIDE_TEXT, 8);\n' + count, 1)

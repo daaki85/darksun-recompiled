@@ -31,12 +31,10 @@ static int symbol(Codes *s)
 
 static uint32_t dword(const uint8_t *p) { return word(p) | (uint32_t)word(p+2)<<16; }
 
-static Sprite *decode(const uint8_t *mem, unsigned at, unsigned limit)
+/* Unpack the frame at MEM+AT (its bytes end by LIMIT) into SPRITE. */
+static Sprite *unpack(Sprite *sprite, const uint8_t *mem, unsigned at, unsigned limit)
 {
     const uint8_t *frame = mem+at;
-    Sprite *sprite = &sprites[(at ^ (at>>7) ^ (at>>14)) % 128];
-    if (sprite->data && sprite->address == at && sprite->length <= limit-at &&
-        !memcmp(frame, sprite->data, sprite->length)) return sprite;
     unsigned w = word(frame), h = word(frame+2), bits = frame[9];
     if (!w || !h || w > 320 || h > 200 || !bits || bits > 8) return NULL;
     unsigned header = 10 + (1u<<bits);
@@ -69,26 +67,132 @@ static Sprite *decode(const uint8_t *mem, unsigned at, unsigned limit)
     return sprite;
 }
 
+static Sprite *decode(const uint8_t *mem, unsigned at, unsigned limit)
+{
+    Sprite *sprite = &sprites[(at ^ (at>>7) ^ (at>>14)) % 128];
+    if (sprite->data && sprite->address == at && sprite->length <= limit-at &&
+        !memcmp(mem+at, sprite->data, sprite->length)) return sprite;
+    return unpack(sprite, mem, at, limit);
+}
+
+/* Objects a private wide pass would unpack again. Each pass starts from a copy
+ * of the game's memory, so a picture the live game no longer holds (one only the
+ * rim shows) was unpacked into its cache again on every page of every pass, the
+ * cache made room by moving its other pictures down: most of an object page's
+ * time. The first time the game draws an object, the host keeps the picture's
+ * unpacked record (by its source and size in the game's picture table) and the
+ * blits the draw made (where, which frame); later, when the pass copy does not
+ * hold that picture, the host makes the same blits itself. An object drawn by
+ * anything but the native blit is left to the game. */
+typedef struct {
+    uint32_t source, size;
+    unsigned slot;
+    uint8_t *bytes;
+    unsigned frames;
+    Sprite *frame;            /* (each frame unpacked on first use) */
+} Record;
+typedef struct {
+    uint32_t source, size;
+    unsigned slot, frame, mirror, n;
+    struct { int dx, dy; unsigned index; } blit[4];
+} Shape;
+enum { RECORDS = 512, SHAPES = 4096, PROBE = 8 };
+static Record records[RECORDS];
+static Shape shapes[SHAPES];
+static struct {
+    int on, bad, x, y;
+    unsigned entry, writes;
+    Shape shape;
+} object;
+unsigned ravager_native_objects;
+
+static unsigned hash(uint32_t source, uint32_t size, unsigned more) { return (source*2654435761u ^ size*40503u ^ more*69069u) >> 4; }
+
+static Record *find_record(uint32_t source, uint32_t size, unsigned slot)
+{
+    for (unsigned i = 0, h = hash(source,size,slot); i < PROBE; i++) {
+        Record *r = &records[(h+i) % RECORDS];
+        if (r->bytes && r->source == source && r->size == size && r->slot == slot) return r;
+    }
+    return NULL;
+}
+
+static Shape *find_shape(uint32_t source, uint32_t size, unsigned slot, unsigned frame, unsigned mirror)
+{
+    for (unsigned i = 0, h = hash(source,size,(slot*256+frame)*2+mirror); i < PROBE; i++) {
+        Shape *s = &shapes[(h+i) % SHAPES];
+        if (s->n && s->source == source && s->size == size && s->slot == slot && s->frame == frame && s->mirror == mirror) return s;
+    }
+    return NULL;
+}
+
+static void free_record(Record *r)
+{
+    for (unsigned i = 0; r->frame && i < r->frames; i++) free(r->frame[i].data);
+    free(r->frame);
+    free(r->bytes);
+    memset(r, 0, sizeof *r);
+}
+
+static int keep_record(const uint8_t *mem, unsigned at, uint32_t source, uint32_t size, unsigned slot)
+{
+    if (find_record(source, size, slot)) return 1;
+    if (at > MEM_SIZE-6) return 0;
+    uint32_t length = dword(mem+at);
+    unsigned count = word(mem+at+4);
+    if (length > MEM_SIZE-at || length < 6+count*4u || !count) return 0;
+    unsigned h = hash(source,size,slot), place = h % RECORDS;
+    for (unsigned i = 0; i < PROBE; i++)
+        if (!records[(h+i) % RECORDS].bytes) { place = (h+i) % RECORDS; break; }
+    Record *r = &records[place];
+    free_record(r);
+    r->bytes = malloc(length);
+    r->frame = calloc(count, sizeof *r->frame);
+    if (!r->bytes || !r->frame) { free_record(r); return 0; }
+    memcpy(r->bytes, mem+at, length);
+    r->source = source; r->size = size; r->slot = slot; r->frames = count;
+    return 1;
+}
+
+/* Frame INDEX of a kept record, as ravager_blit checks the game's. */
+static Sprite *record_frame(Record *r, unsigned index)
+{
+    uint32_t length = dword(r->bytes);
+    if (index >= r->frames) return NULL;
+    if (r->frame[index].data) return &r->frame[index];
+    unsigned delta = dword(r->bytes+6+index*4);
+    unsigned end = index+1 < r->frames ? dword(r->bytes+6+index*4+4) : length;
+    if (delta < 6+r->frames*4 || end > length || delta > end || end-delta < 10) return NULL;
+    const uint8_t *at = r->bytes+delta;
+    if (at[4] != 0xff || (memcmp(at+5,"PLNR",4) && memcmp(at+5,"PLAN",4))) return NULL;
+    return unpack(&r->frame[index], r->bytes, delta, end);
+}
+
 void ravager_clear_sprites(void)
 {
     for (unsigned i = 0; i < 128; i++) free(sprites[i].data);
     memset(sprites, 0, sizeof sprites);
+    for (unsigned i = 0; i < RECORDS; i++) free_record(&records[i]);
+    memset(shapes, 0, sizeof shapes);
+    object.on = 0;
 }
 
-int ravager_blit(CPU *c)
+/* The page the game's sprite routine draws on when it is the plain full-page
+ * case the native blit takes, else 0. */
+static unsigned plain_page(CPU *c)
 {
-    if (!wide_world_objects) return 0;
     unsigned gfx = g_game->entry_cs + 0xBF3;
-    unsigned handle = mem_read16(c, c->ss, c->sp+4);
-    if (handle != 1 || mem_read16(c,gfx,0x206) != 1000 || mem_read16(c,gfx,0xC06) || mem_read16(c,gfx,0x406) ||
-        mem_read16(c,gfx,0x606) || mem_read16(c,gfx,0x806)!=319 ||
-        mem_read16(c,gfx,0xA06)!=199) return 0;
+    if (mem_read16(c,gfx,0x206) != 1000 || mem_read16(c,gfx,0xC06) || mem_read16(c,gfx,0x406) ||
+        mem_read16(c,gfx,0x606) || mem_read16(c,gfx,0x806)!=319 || mem_read16(c,gfx,0xA06)!=199) return 0;
     unsigned page = mem_read16(c,gfx,6);
-    if (page != 0xA000 && page != 0xA400) return 0;
-    int x = (int16_t)mem_read16(c,c->ss,c->sp+6), y = (int16_t)mem_read16(c,c->ss,c->sp+8);
-    if (mem_read16(c,c->ss,c->sp+10)) return 0;
-    unsigned base = mem_read16(c,c->ss,c->sp+14)*16u + mem_read16(c,c->ss,c->sp+12);
-    unsigned index = mem_read16(c,c->ss,c->sp+16);
+    return page == 0xA000 || page == 0xA400 ? page : 0;
+}
+
+/* Draw frame INDEX of the picture record at BASE, as the game's sprite routine
+ * would: 1 drawn, 2 wholly above the page (nothing to draw), 0 left to the
+ * game. With DRAW 0 only the second is answered. */
+static int draw_frame(CPU *c, unsigned page, int x, int y, unsigned base, unsigned index, int draw)
+{
     if (base > MEM_SIZE-6) return 0;
     const uint8_t *record = c->mem+base;
     unsigned size = dword(record), count = word(record+4);
@@ -102,11 +206,106 @@ int ravager_blit(CPU *c)
     if (c->mem[at+4] != 0xff || (memcmp(c->mem+at+5,"PLNR",4) &&
         memcmp(c->mem+at+5,"PLAN",4))) return 0;
     unsigned w=word(c->mem+at), h=word(c->mem+at+2);
-    /* At y == -height some frames still draw their final row. */
-    if (!w || !h || w > 320 || h > 200 || y+(int)h <= 0) return 0;
+    if (!w || !h || w > 320 || h > 200) return 0;
+    /* At y == -height the game's routine draws one row of whatever memory
+     * follows the frame: on a pass's page, a stray dashed line in the middle
+     * of the wide view, different with every picture the cache holds. A frame
+     * wholly above the page draws nothing. */
+    if (y+(int)h <= 0) return 2;
+    if (!draw) return 0;
     Sprite *sprite=decode(c->mem,at,base+end);
     if (!sprite) return 0;
     wide_vga_sprite(page,x,y,sprite->width,sprite->height,sprite->data+sprite->length);
     ravager_native_draws++;
     return 1;
+}
+
+int ravager_blit(CPU *c)
+{
+    if (!wide_drawing) return 0;
+    int drawn = 0;
+    unsigned base = 0, index = 0;
+    int x = 0, y = 0;
+    unsigned handle = mem_read16(c, c->ss, c->sp+4);
+    unsigned page = handle == 1 ? plain_page(c) : 0;
+    /* (a mirrored frame is left to the game, unless it is wholly above the page) */
+    int mirrored = mem_read16(c,c->ss,c->sp+10) != 0;
+    if (page) {
+        x = (int16_t)mem_read16(c,c->ss,c->sp+6); y = (int16_t)mem_read16(c,c->ss,c->sp+8);
+        base = mem_read16(c,c->ss,c->sp+14)*16u + mem_read16(c,c->ss,c->sp+12);
+        index = mem_read16(c,c->ss,c->sp+16);
+        drawn = draw_frame(c, page, x, y, base, index, wide_world_objects && !mirrored);
+    }
+    if (!wide_world_objects || (mirrored && drawn != 2)) drawn = drawn == 2;
+    if (object.on) {
+        const uint8_t *entry = c->mem + object.entry;
+        if (!drawn || mirrored || !(entry[0xE] & 2) || base != word(entry+0xC)*16u + word(entry+0xA) || object.shape.n == 4) object.bad = 1;
+        else {
+            object.shape.blit[object.shape.n].dx = x - object.x;
+            object.shape.blit[object.shape.n].dy = y - object.y;
+            object.shape.blit[object.shape.n].index = index;
+            object.shape.n++;
+        }
+    }
+    return drawn != 0;
+}
+
+/* The game's object draw (lift.py's hook): its picture slot's entry in the
+ * picture table is 16 bytes at (load+42A2h):0CA8h, +2 size, +6 source, +0Ah
+ * where it is unpacked, +0Eh bit 1 unpacked. */
+int ravager_object(CPU *c)
+{
+    static int off = -1;
+    if (off < 0) off = getenv("DS_RAV_GAME_OBJECTS") != NULL;
+    object.on = 0;
+    if (!wide_world_objects || off) return 0;
+    unsigned ds = g_game->entry_cs + 0x47E0, table = (g_game->entry_cs + 0x42A2)*16u + 0xCA8;
+    unsigned slot = mem_read16(c,c->ss,c->sp+10), thing = mem_read16(c,c->ss,c->sp+16);
+    if (slot > mem_read16(c,ds,0x265D) || table + slot*16 + 16 > MEM_SIZE) return 0;
+    const uint8_t *entry = c->mem + table + slot*16;
+    if ((int32_t)dword(entry+6) < 0) return 0;
+    /* (the thing the game marks as chosen: its draw also changes the table) */
+    if (thing != 0xFFFF && thing == mem_read16(c,ds,0xDAD) && !c->mem[ds*16u+0xDAF]) return 0;
+    int x = (int16_t)mem_read16(c,c->ss,c->sp+6), y = (int16_t)mem_read16(c,c->ss,c->sp+8);
+    unsigned frame = c->mem[(c->ss*16u + (uint16_t)(c->sp+12)) & 0xFFFFF];
+    unsigned mirror = c->mem[(c->ss*16u + (uint16_t)(c->sp+14)) & 0xFFFFF];
+    uint32_t source = dword(entry+6), size = dword(entry+2);
+    if (!(entry[0xE] & 2)) {
+        Shape *shape = find_shape(source, size, slot, frame, mirror);
+        Record *record = shape ? find_record(source, size, slot) : NULL;
+        unsigned page = record ? plain_page(c) : 0;
+        Sprite *sprite[4];
+        for (unsigned i = 0; page && i < shape->n; i++)
+            if (!(sprite[i] = record_frame(record, shape->blit[i].index))) page = 0;
+        if (page) {
+            for (unsigned i = 0; i < shape->n; i++)
+                wide_vga_sprite(page, x+shape->blit[i].dx, y+shape->blit[i].dy, sprite[i]->width, sprite[i]->height,
+                                    sprite[i]->data+sprite[i]->length);
+            c->ax = (c->ax & 0xFF00) | 1;
+            ravager_native_objects++;
+            return 1;
+        }
+    }
+    object.on = 1; object.bad = 0; object.x = x; object.y = y;
+    object.entry = table + slot*16;
+    object.writes = ravager_video_writes;
+    object.shape = (Shape){source, size, slot, frame, mirror, 0, {{0}}};
+    return 0;
+}
+
+void ravager_object_done(CPU *c)
+{
+    if (!object.on) return;
+    object.on = 0;
+    const uint8_t *entry = c->mem + object.entry;
+    unsigned buffer = word(entry+0xC)*16u + word(entry+0xA);
+    /* (a picture unpacked by this draw: the blits read it where it went) */
+    if (object.bad || !object.shape.n || ravager_video_writes != object.writes || !(entry[0xE] & 2)) return;
+    const Shape *k = &object.shape;
+    if (find_shape(k->source, k->size, k->slot, k->frame, k->mirror)) return;
+    if (!keep_record(c->mem, buffer, k->source, k->size, k->slot)) return;
+    unsigned h = hash(k->source, k->size, (k->slot*256+k->frame)*2+k->mirror), at = h % SHAPES;
+    for (unsigned i = 0; i < PROBE; i++)
+        if (!shapes[(h+i) % SHAPES].n) { at = (h+i) % SHAPES; break; }
+    shapes[at] = *k;
 }

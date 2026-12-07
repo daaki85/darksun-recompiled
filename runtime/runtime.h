@@ -92,6 +92,7 @@ enum { HP_BLIT, HP_SHOWN, HP_PSEG, HP_PAGE, HP_POINTER_DS, HP_OFF, HP_SEG, HP_TO
 #define PORT_RAVAGER_FRAME 0x0D5E    /* benchmark scope around a native update or draw */
 #define PORT_RAVAGER_TILE 0x0D5D
 #define PORT_RAVAGER_PLNR 0x0D5C     /* in: private wide pass handled this sprite */
+#define PORT_RAVAGER_OBJECT 0x0D59   /* in: private wide pass drew this object; out: the game drew it */
 #define PORT_POINTER_TAG 0x0D5B      /* out 1: the game's pointer routine entered, 0: left */
 extern const GameDesc *g_game;                /* the one running */
 typedef struct { const char *label, *note; int mod; } PickEntry;   /* a button of the start-up picker (mod: the Obsidian Edition's) */

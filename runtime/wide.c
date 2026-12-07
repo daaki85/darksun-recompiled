@@ -335,7 +335,7 @@ static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
         render_world_page(cpu, x, y, page, 0, reference);
         int different = 0;
         for (unsigned i = 0; i < sizeof pixels; ++i) different += pixels[i] != reference[i];
-        fprintf(stderr, "[rav-rim] camera=%d,%d different=%d native_draws=%u tiles=%u\n", x, y, different, ravager_native_draws, ravager_native_tiles);
+        fprintf(stderr, "[rav-rim] camera=%d,%d different=%d native_draws=%u tiles=%u objects=%u\n", x, y, different, ravager_native_draws, ravager_native_tiles, ravager_native_objects);
     }
     pages++;
     put_page(pixels, stray, x, y, wx, wy, dest_x, dest_y);
