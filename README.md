@@ -62,9 +62,9 @@ The [latest release](https://github.com/daaki85/darksun-recompiled/releases/late
 and night, the freeze report's status record and the Linux download are on `main` and come with
 the next release.
 
-![A fight at night in the slave pens, the combat log showing the rolls](docs/img/wide-pens-night-fight.png)
+![A fight in Mikquetzl's temple in the sewers, the combat log showing the rolls](docs/img/wide-temple-fight.png)
 
-*Shattered Lands with the Obsidian Edition: an ambush at night in the slave pens, a brazier burning, and the combat log showing each roll.*
+*Shattered Lands with the Obsidian Edition: the fight in Mikquetzl's temple under Draj at night, its braziers burning, and the combat log showing each roll.*
 
 ## Playing
 
