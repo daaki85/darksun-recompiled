@@ -166,6 +166,22 @@ What changed, newest first. The dates are the commits'.
 - The reply under the pointer lights up in a talk, as in the original.
 - MORE's arrow in a talk box is whole again, not cut by the box's edge.
 
+**Scrolling the wide map at its edges** (5 December, both games)
+- Scrolling with the pointer at the map's edge moved the middle of the view smoothly while the
+  map around it jumped a tile at a time, so the picture tore along the middle's edges: the whole
+  view now moves together, four pixels at a time.
+- The map now scrolls with the pointer at the edge of the window, not only at the edge of the
+  game's own, smaller view inside it, and at the right and bottom edges as well as the left and
+  top. Elsewhere in the outer map the pointer shows whole, in the mode it is in.
+- Dragging the map with the wheel held stopped as soon as the pointer left the game's own view in
+  the middle of the window, and the map then jumped about (worst zoomed right out, where that view
+  is small). The drag now follows the hand anywhere on the map, at every zoom, and can start
+  anywhere on it.
+- The map no longer scrolls by itself with the pointer resting inside the window: the game scrolls
+  whenever its pointer reaches the outer edge of its own small view, and that edge lies in the
+  middle of the wide window. The pointer is now kept off it there, so only the window's own edges
+  scroll the map.
+
 **The Look box whole beside the creature looked at** (5 December, both games)
 - A Look box (and any other window over the wide map) that opened where the pointer had just
   stood, as it does beside a person on the left of the view, no longer has a bite cut out of its

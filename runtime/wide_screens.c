@@ -1257,6 +1257,10 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
                     int gx=(int)(offset%320);
                     if (gx<item_box.x-8 || gx>=item_box.x+item_box.w+8 ||
                         gy<item_box.y-8 || gy>=item_box.y+item_box.h+8) from=live;
+                    /* (the message bar below the box is the game's words now: the old
+                     * board kept the end of a name the game had since wiped, an "OR"
+                     * of LEG ARMOR left in the bar, Daaki's find, 7 December) */
+                    else if (r.guest.x==48 && gy>=161 && gy>=item_box.y+item_box.h) from=live;
                 }
                 /* Shorten the message bar by eight guest pixels, preserving its cap. */
                 if (sheet_ink>=0 && r.guest.x==48 && gy>=161) {
@@ -1280,7 +1284,12 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
         wide_shop_draw(dst,palette,board);
     }
     else if (sheet_ink>=0) sheet(dst,board,sheet_ink);
-    if (item) item_board(dst,palette,item_src);
+    if (item) {
+        item_board(dst,palette,item_src);
+        /* (the class and kit lines under the bar stay while an item is open:
+         * they belong to the character, not the sheet the parchment covers) */
+        if (selected_text && conversation_art_load(sequel,g_game->tsr_cs!=0)) character_names(dst,selected_text);
+    }
     if (inventory && !clean) paint_overlays(dst,palette,live,item?item_src:board);
     /* Retyping the message covers the guest cursor. Map its tagged pixels
      * through the same rectangles as the underlying guest controls. */
