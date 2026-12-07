@@ -241,7 +241,21 @@ draws them over the centre until the next comparison. In the pens' walk the
 two differed in 0 to 400 pixels a flip (dust and shadows a moment apart); in
 Shattered Lands' fountain fight 211 for the blinking outline. A page that
 differs in a quarter of its pixels or more is another view (a fade, the game
-half way to a new camera): no marks then.
+half way to a new camera): no marks then. The game's arrow is never a mark
+(an arrow copied without its tag is found as `mark_copied_pointer` finds it,
+and no mark is drawn where the pointer is now).
+
+If the live page's map differs from the last comparison's and no comparison
+has come for 150 ms (an animation the game plays inside one call, with no
+flip and no tick to draw on), the centre is the live page, as before, until
+one comes (`live_fallback_check`; `[wide-centre] live page shown: 1`). A whole
+fountain fight in Shattered Lands did that twice, a Ravager fight 64 times,
+for a frame or two each.
+
+Checked as well: Minute Meteors in the fountain fight (the casting sparkle
+and the spell's floating name show), Ravager's damage bursts, hourglass and
+turn outline, a talk box and a look box over the map, and the night's colours
+(`nightprobe.py 1`: the centre matched the game's own page to the pixel).
 
 Cost: `tools/bench_wide.py`'s Shattered Lands walk flipped every 26.6 ms median
 (27.1 ms with the live centre); standing in the pens among many figures a flip
