@@ -34,6 +34,15 @@ static int night, retained;
 enum { WIDE_SCROLL_EDGE = 12 };   /* (canvas pixels: the window's edge that scrolls the map) */
 enum { GAME_EDGE = 3 };           /* (the game's own screen's outer columns and rows, kept from its pointer) */
 static int centre_from_pass;    /* (hold_centre_till_flip) */
+/* The whole map from the passes, the centre too (one_picture below); 0 with
+ * DS_WIDE_LIVE_CENTRE=1: the game's live page in the centre, as before. */
+static int one_picture = 1, centre_wanted, centre_fresh;
+/* What the game drew on its live page that no pass draws, from the last
+ * moment the two were compared (take_overlay), in the centre's 320x200. */
+static uint8_t overlay[64000], overlay_colour[64000];
+static int overlay_x, overlay_y, overlay_valid;
+static uint32_t centre_seen;
+static uint64_t centre_passes;
 /* The last wide map frame's 320x200 picture (0xFFFF under the pointer), and
  * whether the stock picture is showing at 5x on black (any other screen). */
 static uint16_t before_windows[64000];
@@ -187,6 +196,8 @@ void wide_init(void)
     native_sprites = ravager && !getenv("DS_RAV_REFERENCE");
     stats = getenv("DS_WIDE_STATS") != NULL;
     check_stale = getenv("DS_WIDE_CHECK_STALE") != NULL;
+    const char *live_centre = getenv("DS_WIDE_LIVE_CENTRE");
+    one_picture = !(live_centre && !strcmp(live_centre, "1"));
     unsigned load = g_game->entry_cs;
     ds = load + (ravager ? 0x47E0 : 0x4356);
     gfx = load + (ravager ? 0x0BF3 : 0x0980);
@@ -284,6 +295,7 @@ static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint
 
 /* Copy the entire usable part of this page. In a diagonal move the
  * vertical and horizontal strips share their corner page. */
+static void put_page(const uint8_t *pixels, const uint8_t *stray, int x, int y, int wx, int wy, int dest_x, int dest_y);
 static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
 {
     int dest_x = zoom_page_origin(col, zoom_pages(crop_w, 320), crop_w, 320);
@@ -303,6 +315,14 @@ static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
         fprintf(stderr, "[rav-rim] camera=%d,%d different=%d native_draws=%u tiles=%u\n", x, y, different, ravager_native_draws, ravager_native_tiles);
     }
     pages++;
+    put_page(pixels, stray, x, y, wx, wy, dest_x, dest_y);
+}
+
+/* A page drawn at camera X,Y into the cache: its part inside the cache's
+ * 320x200 window at world WX,WY (cache DEST_X,DEST_Y), but the pointer's
+ * leftovers (STRAY). */
+static void put_page(const uint8_t *pixels, const uint8_t *stray, int x, int y, int wx, int wy, int dest_x, int dest_y)
+{
     int width = crop_w-dest_x < 320 ? crop_w-dest_x : 320, height = crop_h-dest_y < 200 ? crop_h-dest_y : 200;
     int first = clamp(x - wx, width), end = clamp(x + 320 - wx, width);
     if (first == end) return;
@@ -312,6 +332,26 @@ static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
         for (int c = 0; c < end-first; c++)
             if (!skip[c]) to[c] = from[c];
     }
+}
+
+/* The centre, the game's own 320x200 view at X,Y, drawn by a pass like the
+ * outer map instead of taken from the game's live page (one_picture). The
+ * live page and the outer map were two pictures of two moments, joined at
+ * the centre's edge: the live page scrolled by four pixels while the passes
+ * stood at the camera variable's whole tiles, it showed what the game drew
+ * between flips (or half of the next camera's view), and every difference
+ * showed as a seam, a jump or a figure split at that edge. Drawn from the
+ * same copy of the game's state as the outer map, the two cannot disagree.
+ * The live page now only says when something in the centre moved
+ * (centre_when_still). */
+static void draw_centre(CPU *cpu, int x, int y, int page)
+{
+    static uint8_t pixels[64000], stray[64000];
+    render_world_page(cpu, x, y, page, native_sprites, pixels);
+    wide_vga_mask(page, stray);
+    pages++;
+    centre_passes++;
+    put_page(pixels, stray, x, y, x, y, x-world_left, y-world_top);
 }
 
 /* Keep the crop inside the world; a world smaller than the crop sits in its middle. */
@@ -572,6 +612,57 @@ static int page_has_figure(int x0, int y0, int x1, int y1)
 }
 
 static void compare_fresh(CPU *cpu, int page, int tick);
+
+/* The game's own marks on its map, kept over the passes' centre. Some of
+ * what the game shows is drawn on its live page alone, outside the routines
+ * the passes call: the blinking outline of the member whose turn it is, the
+ * mod's hit chance over the foe under the pointer, a blow's burst with its
+ * damage, the hourglass of a waiting member. Right after a pass of the
+ * centre (or with every page over it drawn) the passes' picture and the live
+ * page show the same moment, so where they differ is such a mark: those
+ * pixels are kept, in the live page's colours, and shown over the centre
+ * until the next comparison. A live page that differs almost everywhere is
+ * another view (the game half way to a new camera, a fade): no marks then. */
+static void take_overlay(void)
+{
+    static uint8_t shown[64000], tags[64000];
+    wide_vga_live(shown, tags);
+    unsigned different = 0, seen = 0;
+    for (int i = 0; i < 64000; i++) {
+        int cx = i % 320 + inset_x, cy = i / 320 + inset_y;
+        overlay[i] = 0;
+        if (map.ui[i] || tags[i] || map.pointer[i] || !map.visible[cy][cx]) continue;
+        seen++;
+        if (shown[i] == (night ? lit[cy][cx] : map.world[cy][cx])) continue;
+        overlay[i] = 1;
+        overlay_colour[i] = shown[i];
+        different++;
+    }
+    overlay_valid = different*4 < seen;
+    overlay_x = inset_x;
+    overlay_y = inset_y;
+    if (stats) fprintf(stderr, "[wide-centre] different=%u of %u%s\n", different, seen, overlay_valid ? "" : " (another view)");
+    static int dumps;
+    static unsigned last_dumped;
+    const char *dir = getenv("DS_WIDE_CENTRE_DUMP"), *least = getenv("DS_WIDE_CENTRE_DUMP_MIN");
+    if (dir && different && different != last_dumped && different >= (unsigned)(least ? atoi(least) : 1) && dumps < 60) {
+        /* (a test's: the live page beside the passes' centre, the marks in magenta) */
+        last_dumped = different;
+        char name[512];
+        snprintf(name, sizeof name, "%s/c%03d.ppm", dir, dumps++);
+        FILE *f = fopen(name, "wb");
+        if (!f) return;
+        fprintf(f, "P6 640 200 255\n");
+        for (int r = 0; r < 200; r++) for (int half = 0; half < 2; half++) for (int c = 0; c < 320; c++) {
+            int i = r*320+c;
+            unsigned v = half ? (night ? lit[r+inset_y][c+inset_x] : map.world[r+inset_y][c+inset_x]) : shown[i];
+            uint32_t rgb = half && overlay[i] ? 0xFF00FF : world_palette[v];
+            fputc(rgb>>16&255, f); fputc(rgb>>8&255, f); fputc(rgb&255, f);
+        }
+        fclose(f);
+    }
+}
+
 static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
 {
     /* A new zoom takes effect here, on the guest thread, so the cache, its
@@ -617,7 +708,10 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
     } else if (idle || (thin_poses && !tick)) next = refresh_quadrant++ % count;
     if (must) forget_figures();
     int figures = choose_figure_boxes(cpu, dx || dy, tick, x, y);
-    if (tick && !must && !figures) {
+    int centre = one_picture && (!tick || centre_wanted);
+    centre_wanted = 0;
+    centre_fresh = centre;
+    if (tick && !must && !figures && !centre) {
         static uint64_t next_quiet_check;
         if (check_stale && getenv("DS_WIDE_QUIET_CHECK") && host_us() >= next_quiet_check) {
             next_quiet_check = host_us() + 500000;
@@ -626,13 +720,18 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
         }
         return 0;
     }
+    int centre_left = 0;   /* (pages over the centre not drawn now) */
     for (int row = 0; row < rows; row++) for (int col = 0; col < cols; col++) {
         int px = left + zoom_page_origin(col, cols, crop_w, 320), py = top + zoom_page_origin(row, rows, crop_h, 200);
+        int over_centre = px < x+320 && px+320 > x && py < y+200 && py+200 > y;
+        centre_left += over_centre;
         if (full || ((idle || rim_hz || thin_poses) && next == (unsigned)(row*cols+col)) ||
             (!rim_hz && ((dx && col == (dx > 0 ? cols-1 : 0)) || (dy && row == (dy > 0 ? rows-1 : 0)))) ||
             (figures && page_has_figure(px, py, px+320, py+200)))
-            draw_page(cpu, left, top, col, row, page);
+            { draw_page(cpu, left, top, col, row, page); centre_left -= over_centre; }
     }
+    /* (every page over it drawn: the centre is in them, of this same moment) */
+    if (centre && centre_left) draw_centre(cpu, x, y, page);
     if (tick && !pages) return 0;   /* (the moves were beyond the crop) */
     int first = clamp(min_x-left, crop_w), end = clamp(end_x-left, crop_w);
     memset(map.visible, 0, sizeof map.visible);
@@ -757,6 +856,7 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
         if (drawn && check_stale) compare_fresh(cpu, page, tick);
         if (drawn) light_world(cpu, world_left, world_top);
         if (ui) draw_ui(cpu, x, y, page);
+        if (drawn && centre_fresh) take_overlay();   /* (after the interface's layers: they are not marks) */
     }
     wide_vga_end();
     wide_returns_restore();
@@ -820,6 +920,18 @@ static void zoom_when_still(CPU *cpu)
 /* The creatures between flips (see choose_figure_boxes):
  * from the game's ticks outside an interrupt, at the last flip's camera
  * and page, while the map shows nothing over it. */
+/* What the game's live page shows of the map (no interface, no pointer),
+ * as one word: a change says the centre must be drawn again (one_picture). */
+static uint32_t live_map_key(void)
+{
+    static uint8_t shown[64000], tags[64000];
+    wide_vga_live(shown, tags);
+    uint32_t key = 2166136261u;
+    for (int i = 0; i < 64000; i++)
+        if (!map.ui[i] && !tags[i] && !map.pointer[i]) key = (key ^ shown[i]) * 16777619u;
+    return key;
+}
+
 static void figures_when_still(CPU *cpu)
 {
     if (!bios_game_level() || pass_resting()) return;
@@ -833,6 +945,9 @@ static void figures_when_still(CPU *cpu)
         x == map.var_x && y == map.var_y && region == map.region &&
         (SDL_AtomicGet(&zoom_wanted) == zoom || SDL_AtomicGet(&zoom_wanted) == zoom_tick_failed))
     {
+        uint32_t key = one_picture ? live_map_key() : 0;
+        centre_wanted = key != centre_seen;
+        centre_seen = key;
         redraw(cpu, map.camera_x, map.camera_y, region, map.page, 0, 1);
         /* (a redraw takes at most a third of the game's time: Tyr's street
          * keeps all of Ravager's pages busy, about 9 ms each) */
@@ -940,6 +1055,7 @@ void wide_flip(CPU *cpu)
     redraw(cpu, view_x, view_y, region, page, 1, 0);
     map.var_x = x;
     map.var_y = y;
+    if (one_picture && map.ready) centre_seen = live_map_key();
     last_flip_redraw = host_us();
     /* Run independently of the timed route. Compare the exact live-centre
      * source against the stock display while the game is stopped at the flip. */
@@ -1297,7 +1413,12 @@ static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t
     uint32_t colour = map.visible[y][x] ? pal[night ? lit[y][x] : map.world[y][x]] : 0xFF000000;
     if (x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200) {
         int i = (y-inset_y)*320 + x-inset_x;
-        if (!map.ui[i] && !pointer[i] && !map.pointer[i] && !centre_from_pass) colour = pal[live[i]];
+        if (!map.ui[i] && !pointer[i] && !map.pointer[i] && !centre_from_pass && !one_picture) colour = pal[live[i]];
+    }
+    if (one_picture && overlay_valid) {
+        int ox = x - overlay_x, oy = y - overlay_y;
+        if (ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[oy*320+ox] && !map.ui[oy*320+ox])
+            colour = pal[overlay_colour[oy*320+ox]];
     }
     return colour;
 }
