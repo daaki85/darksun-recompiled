@@ -4,6 +4,8 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+## 0.2.0 alpha (7 December 2026; for Obsidian Edition 2.21.0)
+
 **The build question and the picker** (Daaki, 7 December)
 - The button under the mouse shows it: a brighter fill, a double gold edge, gold text and the hand
   pointer, apart from the one Return takes.
@@ -340,7 +342,7 @@ What changed, newest first. The dates are the commits'.
 - The builder skips data buffers in both mod helpers that it previously compiled as routines.
   GCC starts large files first and spends less time compiling unused sound drivers. On GitHub’s
   Windows machines, Shattered Lands with the mod built in 207–334 seconds and Wake of the
-  Ravager with the mod in 158–275 seconds. See the [times for all five builds](docs/releases/unreleased.md).
+  Ravager with the mod in 158–275 seconds. See the [times for all five builds](docs/releases/v0.2.0-alpha.md).
 
 **A Linux x86-64 download** (2 December, #64)
 - `darksun-recompiled-linux-x64.tar.gz`: the program, the builder's sources and the notices. Each
