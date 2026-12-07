@@ -1,4 +1,4 @@
-# helper 6976f492, loaded at B010h (tools/entries_carry.py)
+# helper 928fe222, loaded at B010h (tools/entries_carry.py)
 misses 00001
 misses 00002
 misses 000BA
@@ -50,6 +50,7 @@ misses 3485C
 misses 34969
 misses 3818A
 misses 382FF
+misses 38846
 misses 3BE1F
 misses 3BF5C
 misses 3C069
@@ -1012,15 +1013,11 @@ misses @pp_pointer+0.0000
 misses @reach_caller_far+0.0000
 misses @reach_caller_t+0.0000
 misses @note_shot_far+0.0000
-misses @note_shot_t+0.0000
 misses @drop_effect_far+0.0000
-misses @drop_effect_t+0.0000
 misses @cha_price_far+0.0000
-misses @cha_price_t+0.0000
 misses @gear_hold_far+0.0000
 misses @gear_hold_t+0.0000
 misses @game_die_far+0.0000
-misses @game_die_t+0.0000
 misses @rs_same_far+0.0000
 misses @rs_same_t+0.0000
 misses @ns_charges_far+0.0000
@@ -1088,45 +1085,44 @@ misses @psi_defend+0.0000
 misses @pd_try+0.0000
 misses @pd_score+0.0000
 misses @night_hit+0.0000
-misses @pick_spells.one+Eh=7d43
-misses @th_hit.diff+1Dh=0baf
-misses @th_hit.part+17h=676f
-misses @rainbow_hurt.free+28h=298b
-misses @chill_undead+4Fh=9de4
-misses @shadow_drain.drain+5Ah=2323
-misses @djinn_turn+79h=241f
-misses @djinn_turn+9Dh=efd9
-misses @rp_pass.level+16h=2a65
-misses @rp_pass.level+22h=b2c1
-misses @rp_cast_at+71h=9387
-misses @stink_hit+4Ch=d543
-misses @stink_hit+90h=98b2
-misses @stink_hit+C4h=616a
-misses @reach_line+38h=7702
-misses @aoo_near.each+4Bh=6499
-misses @aoo_near.each+5Ah=c4cd
-misses @aoo_near.each+71h=5e2c
-misses @aoo_near.each+81h=2f5f
-misses @ns_blow.rolled+35h=7101
 misses @sell_ask_far+0.0000
-misses 38846
-misses @box_put.fresh+27h=a26b
-misses @ns_npp+3Ah=d6c2
-misses @fig_draws+10h=415e
-misses @fig_draws+2Bh=8bb9
-misses @fig_draws+3Eh=4438
-misses @tu_site.done+47h=f65b
+misses @pick_spells.one+Eh=8582
+misses @th_hit.diff+1Dh=7ae1
+misses @th_hit.part+17h=09a4
+misses @tu_site.done+47h=c19f
+misses @rainbow_hurt.free+28h=5f75
+misses @chill_undead+4Fh=45bf
+misses @shadow_drain.drain+5Ah=5eaa
+misses @djinn_turn+79h=d301
+misses @djinn_turn+9Dh=45d4
+misses @rp_pass.level+16h=64d7
+misses @rp_pass.level+22h=c09d
+misses @rp_cast_at+71h=c264
+misses @stink_hit+4Ch=a06c
+misses @stink_hit+90h=093b
+misses @stink_hit+C4h=c0e0
+misses @reach_line+38h=2282
+misses @aoo_near.each+4Bh=100f
+misses @aoo_near.each+5Ah=66cc
+misses @aoo_near.each+71h=9d6c
+misses @aoo_near.each+81h=0f81
+misses @ns_blow.rolled+35h=2e5b
+misses @box_put.fresh+27h=8ec9
+misses @ns_npp+3Ah=dc58
+misses @fig_draws+10h=b9ad
+misses @fig_draws+2Bh=166e
+misses @fig_draws+3Eh=aeae
 inside 01C33 01C31 01F5C 304B2 19D2F 15B21 00A00
 inside 01B29 01B27 3053C 19D2F 15B21 00A00
 inside 30CF7 30778 @end+3B2A3h @end+3ABB0h @end+357Eh @end+D038h 15B21 00A00
 inside 180AE 15B21 00A00
-inside 30C5C @ring_px.again+2.6268 30BFF @end+3B901h @end+3AE70h @end+383Eh @end+D2F8h 15B21 00A00
-inside 30C68 @ring_px.again+2.6268 30BFF @end+3B901h @end+3AE70h @end+383Eh @end+D2F8h 15B21 00A00
-inside 19BF0 @mouse_event+42h=68bc 18061 15B21 00A00
-inside 21C82 @mouse_event+42h=68bc 18061 15B21 00A00
-inside 0FA61 @flip_put+23h=0fbd @puff_dirty.y1+Fh=68bc 18061 15B21 00A00
+inside 30C5C @ring_px+17.4c8b 30BFF @end+3B901h @end+3AE70h @end+383Eh @end+D2F8h 15B21 00A00
+inside 30C68 @ring_px+17.4c8b 30BFF @end+3B901h @end+3AE70h @end+383Eh @end+D2F8h 15B21 00A00
+inside 19BF0 @mouse_event+34h=93af 18061 15B21 00A00
+inside 21C82 @mouse_event+34h=93af 18061 15B21 00A00
+inside 0FA61 @flip_put+6.20d8 @puff_dirty.y1+1h=bb81 18061 15B21 00A00
 inside 35E81 2644A 26417 15B21 00A00
-inside 180B1 @mouse_event+42h=68bc 18061 15B21 00A00
+inside 180B1 @mouse_event+34h=93af 18061 15B21 00A00
 inside 271AB @sp_button_id+2h=2562 @save_label.state+Ah=cb08 @sp_button_id+2h=2562 @save_label.state+Ah=cb08 @sp_button_id+2h=2562 @save_label.state+Ah=cb08 @sp_button_id+2h=2562 @save_label.state+Ah=cb08 @sp_button_id+2h=2562 @save_label+1.68e1 @probe_win+2h=b3e2 26ED8 @end+1F56Dh @end+1F340h @end+228D0h
 inside 1C2E5 179C4 17DB3 18061 15B21 00A00
 inside 99D10 99D0E 16697 16948 172C3 29C20 29714 26675 15B21 00A00
@@ -1134,14 +1130,14 @@ inside 09333 09331 0965C 37BB2 2142F 1D221 08100
 inside 09229 09227 37C3C 2142F 1D221 08100
 inside 383F7 37E78 @end+3A613h @end+39F20h @end+28EEh @end+C3A8h 1D221 08100
 inside 1F7AE 1D221 08100
-inside 3835C @ring_px+2Ch=588d 382FF @end+3AC71h @end+3A1E0h @end+2BAEh @end+C668h 1D221 08100
-inside 38368 @ring_px+2Ch=588d 382FF @end+3AC71h @end+3A1E0h @end+2BAEh @end+C668h 1D221 08100
-inside 212F0 @mouse_event+39h=e37e 1F761 1D221 08100
-inside 29382 @mouse_event+39h=e37e 1F761 1D221 08100
+inside 3835C @ring_px+1Eh=e138 382FF @end+3AC71h @end+3A1E0h @end+2BAEh @end+C668h 1D221 08100
+inside 38368 @ring_px+1Eh=e138 382FF @end+3AC71h @end+3A1E0h @end+2BAEh @end+C668h 1D221 08100
+inside 212F0 @mouse_event+2Bh=ca5a 1F761 1D221 08100
+inside 29382 @mouse_event+2Bh=ca5a 1F761 1D221 08100
 inside 3D581 2DB4A 2DB17 1D221 08100
-inside 1F7B1 @mouse_event+39h=e37e 1F761 1D221 08100
+inside 1F7B1 @mouse_event+2Bh=ca5a 1F761 1D221 08100
 inside 239E5 1F0C4 1F4B3 1F761 1D221 08100
-inside 17161 @flip_put+17h=e334 @puff_dirty.y1+3.e7a9 1F761 1D221 08100
+inside 17161 @flip_put+9h=0441 @puff_dirty.fy0+2h=95e8 1F761 1D221 08100
 inside 2E8AB @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label+0.0000 @probe_win+0.0000 2E5D8 9F10D 9EEE0 @end+21A20h
 inside 9D170 18061 15B21 00A00
 inside 9D173 18061 15B21 00A00
@@ -1154,6 +1150,7 @@ inside 9DE21 18061 15B21 00A00
 inside 9E063 18061 15B21 00A00
 inside 9EE90 18061 15B21 00A00
 inside 9EE92 18061 15B21 00A00
+inside 0FFFA 2644A 26417 15B21 00A00
 inside @end+3950h @end+D108h 15B21 00A00
 inside @mouse_init+0.0000 30778 @end+3B373h @end+3AC80h @end+364Eh @end+D108h 15B21 00A00
 inside @cine_end+0.0000 @end+D108h 15B21 00A00
@@ -1337,5 +1334,4 @@ inside @end+20675h @end+20673h @end+13FA6h 06925 04F98 04E71 04DD1 1C337 1BCBD 1
 inside @end+205D5h @end+205D3h @end+17326h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
 inside @end+1F6D5h @end+1F6D3h @end+11DD6h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
 inside @end+1F705h @end+1F703h @end+11E06h 06925 04F98 04E71 04DD1 04B89 04B20 045EF @end+8507h 2644A 26417 15B21 00A00
-inside 0FFFA 2644A 26417 15B21 00A00
 inside @end+1F5C5h @end+1F5C3h 9C206 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
