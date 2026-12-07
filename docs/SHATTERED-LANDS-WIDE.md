@@ -267,6 +267,22 @@ more a flip. `DS_WIDE_LIVE_CENTRE=1` puts the live centre back. With
 of them as pictures: the live page beside the passes' centre, the marks in
 magenta.
 
+### Glide: an even scroll pace
+
+The games step the camera 4 pixels a flip, and flips come unevenly (Ravager
+30-45 ms apart), so on a 60 Hz screen the map moved 0 or 6 window pixels a
+frame. With the whole view one picture, `start_glide` (in `wide_flip`) keeps
+the picture shown before the step and each present draws the map short of its
+place by the part of the step not yet due, over the pace of the last steps
+(an average of their spacing, 15-80 ms). The view so trails the game by up to
+one step (about 30-40 ms); the strip the old picture lacks at the leading
+edge (1-3 pixels at the start of a glide) comes from it. Only steps of 16
+pixels or less glide; a zoom, an area change or a still camera ends it.
+`DS_WIDE_GLIDE=0` turns it off. Modelled on the flip times of a Ravager edge
+scroll in Tyr, a 60 Hz screen moved {0: 47, 6: 55} window pixels a frame
+without it and mostly 3-4 (spread 0.9 against 3.0) with it. The container
+presents only about once a flip, so the gain doesn't show in its recordings.
+
 ## Mouse and spawning
 
 A left click on the wide rim walks the party there in two steps, since the game only takes a point of its own 320×200 view. The runtime keeps the spot in world coordinates and clicks the open view point nearest the edge on the line from the view's middle (160,100) towards it, stepping inward past interface pixels and the helper's panel. Each host loop then checks the spot against the camera: once it lies 4 pixels inside the view, the runtime clicks it there (a press released 120 ms later). If the camera has not moved for a second, it clicks the edge again, five times at most; a new click, an area change, another screen or ten seconds drop it. Other buttons on the rim are ignored. In the stock pens at 2×, a click at canvas (600,525) sent the party 144 pixels west and the follow-up click landed at view (4,92); in Ravager's Tyr the camera pauses between steps, and two clicks at the top and bottom of the 2× rim reached their spots after three and two edge clicks. `wheel=N` and `wideclick=` in input scripts use the same path; `DS_WIDE_STATS` logs `[wide-rim]` lines.

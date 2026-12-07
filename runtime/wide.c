@@ -49,6 +49,19 @@ static uint64_t overlay_at;
  * live page, as before one_picture, until one comes (live_fallback_check). */
 enum { LIVE_FALLBACK_US = 150000 };
 static int live_fallback;
+/* Glide (one_picture): the game scrolls four pixels a flip, but flips at an
+ * uneven pace (30 to 45 ms apart, Ravager in Tyr), so a picture shown at a
+ * steady rate moved one step, two or none. A small camera step is shown
+ * spread over the time the flips take: the map is drawn GLIDE_X/Y crop
+ * pixels short of its place at the flip, the gap closing as the time of a
+ * flip passes. The view trails the game by up to one step. Pixels the
+ * shift brings in from past the crop's edge come from the picture before
+ * the flip. DS_WIDE_GLIDE=0 shows each step at once. */
+enum { GLIDE_MOST = 16, GLIDE_SHORTEST_US = 15000, GLIDE_LONGEST_US = 80000 };
+static int glide_on = 1, glide_x, glide_y, glide_us = 33000;
+static uint64_t glide_at, last_step_at;
+static uint8_t before_shown[WIDE_H][WIDE_W], before_visible[WIDE_H][WIDE_W];
+static int before_ready;
 static uint32_t centre_seen;
 static uint64_t centre_passes;
 /* The last wide map frame's 320x200 picture (0xFFFF under the pointer), and
@@ -204,6 +217,8 @@ void wide_init(void)
     native_sprites = ravager && !getenv("DS_RAV_REFERENCE");
     stats = getenv("DS_WIDE_STATS") != NULL;
     check_stale = getenv("DS_WIDE_CHECK_STALE") != NULL;
+    const char *glide = getenv("DS_WIDE_GLIDE");
+    glide_on = !(glide && !strcmp(glide, "0"));
     const char *live_centre = getenv("DS_WIDE_LIVE_CENTRE");
     one_picture = !(live_centre && !strcmp(live_centre, "1"));
     unsigned load = g_game->entry_cs;
@@ -982,6 +997,39 @@ static void figures_when_still(CPU *cpu)
  * against the last flip's cache within 24 pixels of the variable; where one
  * place fits it (95% of a sample of its pixels), the passes are drawn there.
  * A new area, zoom or region, or no good fit, keeps the variable. */
+static void start_glide(int may, int dx, int dy)
+{
+    uint64_t now = host_us();
+    if (!may || (!dx && !dy) || abs(dx) > GLIDE_MOST || abs(dy) > GLIDE_MOST) {
+        glide_x = glide_y = 0;
+        before_ready = 0;
+        if (!may || dx || dy) last_step_at = 0;
+        return;
+    }
+    /* (the pace: the last steps' spacing, a step after a rest as quick as the shortest) */
+    if (last_step_at && now - last_step_at < GLIDE_LONGEST_US*2) {
+        int gap = (int)(now - last_step_at);
+        glide_us = (3*glide_us + (gap < GLIDE_SHORTEST_US ? GLIDE_SHORTEST_US : gap > GLIDE_LONGEST_US ? GLIDE_LONGEST_US : gap)) / 4;
+    } else glide_us = GLIDE_SHORTEST_US*2;
+    last_step_at = now;
+    glide_x = dx;
+    glide_y = dy;
+    glide_at = now;
+    before_ready = 1;
+}
+
+/* The glide's offset now, in 1/64 crop pixels: how far short of its place the map is drawn. */
+static void glide_offset(int *ox, int *oy)
+{
+    *ox = *oy = 0;
+    if (!glide_x && !glide_y) return;
+    uint64_t now = host_us();
+    if (now >= glide_at + (uint64_t)glide_us) { glide_x = glide_y = 0; return; }
+    int64_t rest = (int64_t)(glide_at + glide_us - now) * 64 / glide_us;   /* (64 at the flip, 0 at the end) */
+    *ox = (int)(glide_x * rest);
+    *oy = (int)(glide_y * rest);
+}
+
 static void true_view(int *x, int *y, int region)
 {
     if (!map.ready || map.region != region || SDL_AtomicGet(&zoom_wanted) != zoom) return;
@@ -1069,7 +1117,16 @@ void wide_flip(CPU *cpu)
     if (ravager && (!map.ready || map.region != region)) ravager_clear_sprites();
     int view_x = x, view_y = y;
     true_view(&view_x, &view_y, region);
+    int was_x = map.camera_x, was_y = map.camera_y, was_zoom = zoom;
+    int could_glide = one_picture && glide_on && map.ready && map.region == region &&
+                      SDL_AtomicGet(&zoom_wanted) == zoom;
+    if (could_glide) {
+        for (int r = 0; r < crop_h; r++) for (int c = 0; c < crop_w; c++)
+            before_shown[r][c] = night ? lit[r][c] : map.world[r][c];
+        memcpy(before_visible, map.visible, sizeof before_visible);
+    }
     redraw(cpu, view_x, view_y, region, page, 1, 0);
+    start_glide(could_glide && !failure && zoom == was_zoom, view_x - was_x, view_y - was_y);
     map.var_x = x;
     map.var_y = y;
     if (one_picture && map.ready) centre_seen = live_map_key();
@@ -1462,6 +1519,7 @@ static int native_y(int y) { return zoom_to_crop(y, zoom)-inset_y; }
 /* Scale the crop to the whole canvas: each crop row is worked out once,
  * spread over its canvas columns, then copied down its canvas rows. With
  * dim set it is the darkened backdrop behind an open window. */
+static void glide_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer, int gx, int gy);
 static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer,
                         int dim, int backdrop)
 {
@@ -1471,6 +1529,9 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
         for (int x = 0; x < WIDE_OUTPUT_W; x++) column[x] = zoom_to_crop(x, zoom);
         columns_for = zoom;
     }
+    int gx = 0, gy = 0;
+    if (!dim) glide_offset(&gx, &gy);
+    if (gx || gy) { glide_world(rgba, pal, live, pointer, gx, gy); return; }
     int previous = -1;
     for (int row = 0; row < WIDE_OUTPUT_H; row++) {
         uint32_t *dst = rgba + row*WIDE_OUTPUT_W;
@@ -1483,6 +1544,35 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
                 unsigned colour = backdrop && map.visible[y][x] ? world_palette[index] : 0;
                 line[x] = 0xff000000|((colour>>1)&0x007f7f7f);
             } else line[x] = world_pixel(x,y,pal,live,pointer);
+        }
+        for (int x = 0; x < WIDE_OUTPUT_W; x++) dst[x] = line[column[x]];
+    }
+}
+
+/* scale_world during a glide: the crop drawn GX/64, GY/64 crop pixels short
+ * of its place, each canvas pixel at its own crop pixel; a pixel past the
+ * crop's edge from the picture before the flip, where the map was then. */
+static void glide_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer, int gx, int gy)
+{
+    enum { PAD = GLIDE_MOST + 2 };
+    static uint32_t line[WIDE_W + 2*PAD];
+    static int column[WIDE_OUTPUT_W];
+    for (int x = 0; x < WIDE_OUTPUT_W; x++) column[x] = ((x*4*64/zoom - gx) >> 6) + PAD;
+    int previous = INT_MIN;
+    for (int row = 0; row < WIDE_OUTPUT_H; row++) {
+        uint32_t *dst = rgba + row*WIDE_OUTPUT_W;
+        int y = (row*4*64/zoom - gy) >> 6;
+        if (y == previous) { memcpy(dst, dst-WIDE_OUTPUT_W, WIDE_OUTPUT_W*sizeof *dst); continue; }
+        previous = y;
+        for (int x = -PAD; x < crop_w + PAD; x++) {
+            uint32_t colour = 0xFF000000;
+            if (x >= 0 && x < crop_w && y >= 0 && y < crop_h) colour = world_pixel(x,y,pal,live,pointer);
+            else if (before_ready) {
+                int bx = x + glide_x, by = y + glide_y;
+                if (bx >= 0 && bx < crop_w && by >= 0 && by < crop_h && before_visible[by][bx])
+                    colour = pal[before_shown[by][bx]];
+            }
+            line[x + PAD] = colour;
         }
         for (int x = 0; x < WIDE_OUTPUT_W; x++) dst[x] = line[column[x]];
     }
