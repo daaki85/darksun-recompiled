@@ -135,6 +135,36 @@ int main(void)
     for (int x = 120; x < 130; x++) scr[50*320+x] = 77;
     wide_pointer_track_box(&k, scr, got, 119, 49, 24, 24, 120, 50);
     CHECK(k.shape[0][0] == 150 && k.mask[3][3] && !k.mask[0][9]);
+    /* Other whole copies of a shape it knows (the game's arrow caught where it was a moment
+     * before, Daaki's trailing double pointer on the shop board) join it, to be hidden from
+     * the picture beside them; the one found and a part of one are left */
+    static WidePointer w;
+    static uint8_t two[64000], wtag[64000], wgot[64000], wout[64000], wnone[64000];
+    memset(two, 9, sizeof two);
+    wide_pointer_track(&w, two, wtag, 0, 0);
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) { two[(20+y)*320+20+x] = 150; wtag[(20+y)*320+20+x] = 1; }
+    two[20*320+20] = 151;
+    w.at_x = w.at_y = 20;
+    wide_pointer_track(&w, two, wtag, 20, 20);                       /* learnt marked: 16 pixels */
+    CHECK(w.known_count == 1);
+    memset(two, 9, sizeof two);
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
+        two[(100+y)*320+200+x] = 150;                                /* where the game says */
+        two[(93+y)*320+218+x] = 150;                                 /* and a copy up and right */
+        two[(150+y)*320+10+x] = 150;                                 /* and half of one */
+    }
+    two[100*320+200] = 151; two[93*320+218] = 151; two[150*320+10] = 151;
+    for (int x = 10; x < 14; x++) two[152*320+x] = two[153*320+x] = 9;
+    for (int x = 216; x < 224; x++) two[95*320+x] = x < 218 || x > 221 ? 33 : two[95*320+x]; /* a line beside it */
+    wide_pointer_track_box(&w, two, wgot, 199, 99, 24, 24, 200, 100);
+    CHECK(w.seen && wgot[100*320+200] && !wgot[93*320+218]);
+    CHECK(wide_pointer_strays(&w, two, wgot) == 1);
+    CHECK(wgot[93*320+218] && wgot[96*320+221] && !wgot[150*320+10] && !wgot[92*320+218]);
+    wide_pointer_hide(&w, two, wgot, wout, wnone);
+    CHECK(wout[93*320+219] == 9 && wout[96*320+221] == 9 && wout[100*320+201] == 9);
+    CHECK(wout[95*320+219] == 33 || wout[95*320+219] == 9);          /* (the row's own picture beside it) */
+    CHECK(wout[150*320+10] == 151);                                  /* (the half copy is picture) */
+    CHECK(wide_pointer_strays(&w, wout, wnone) == 0);
     /* A picture with no pointer keeps the shape it had */
     static uint8_t blank[64000];
     wide_pointer_track(&p, live2, blank, 0, 0);

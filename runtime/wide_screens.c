@@ -37,7 +37,8 @@ static int get_window(CPU *cpu, unsigned ptr, Window *w, unsigned *next)
 
 static void region(PanelRect guest, PanelRect display)
 {
-    layout.regions[layout.count++]=(PanelRegion){guest,display};
+    if (layout.count<(unsigned)(sizeof layout.regions/sizeof *layout.regions))   /* (many windows over the inventory: the rest go unmapped) */
+        layout.regions[layout.count++]=(PanelRegion){guest,display};
 }
 
 enum { INVENTORY_WINDOW=13500, ITEM_WINDOW=15502 };
@@ -1256,6 +1257,10 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
                     int gx=(int)(offset%320);
                     if (gx<item_box.x-8 || gx>=item_box.x+item_box.w+8 ||
                         gy<item_box.y-8 || gy>=item_box.y+item_box.h+8) from=live;
+                    /* (the message bar below the box is the game's words now: the old
+                     * board kept the end of a name the game had since wiped, an "OR"
+                     * of LEG ARMOR left in the bar, Daaki's find, 7 December) */
+                    else if (r.guest.x==48 && gy>=161 && gy>=item_box.y+item_box.h) from=live;
                 }
                 /* Shorten the message bar by eight guest pixels, preserving its cap. */
                 if (sheet_ink>=0 && r.guest.x==48 && gy>=161) {
@@ -1279,7 +1284,12 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
         wide_shop_draw(dst,palette,board);
     }
     else if (sheet_ink>=0) sheet(dst,board,sheet_ink);
-    if (item) item_board(dst,palette,item_src);
+    if (item) {
+        item_board(dst,palette,item_src);
+        /* (the class and kit lines under the bar stay while an item is open:
+         * they belong to the character, not the sheet the parchment covers) */
+        if (selected_text && conversation_art_load(sequel,g_game->tsr_cs!=0)) character_names(dst,selected_text);
+    }
     if (inventory && !clean) paint_overlays(dst,palette,live,item?item_src:board);
     /* Retyping the message covers the guest cursor. Map its tagged pixels
      * through the same rectangles as the underlying guest controls. */
@@ -1452,7 +1462,7 @@ void wide_screen_text(CPU *c,int kind)
  * its orange in red). Its place among the bands is the reply's: the game's rows are not where
  * the redrawn ones are (Shattered Lands' sit higher), so a place by height lit the wrong one,
  * and an ink told apart by colour alone took Shattered Lands' orange for lit. */
-enum { SL_REPLY_FIRST=17, SL_REPLY_PITCH=8 };
+enum { SL_REPLY_FIRST=17, SL_REPLY_PITCH=8, REPLY_LEAST_PIXELS=12 };
 static int lit_reply(const uint32_t *palette,const uint8_t *live,const uint8_t *pointer,PanelRegion r,uint32_t *ink)
 {
     static unsigned plain_ink;          /* (the replies' ink when none was lit, last seen) */
@@ -1495,6 +1505,17 @@ static int lit_reply(const uint32_t *palette,const uint8_t *live,const uint8_t *
             }
         }
         reply_row_count=band+1<6?band+1:6;
+        /* (a fleck of warm stone, a few pixels, is no line: one at the box's foot in Notaku's
+         * talk counted as a line, and every reply lit and was chosen one off) */
+        int kept=0;
+        for (int b=0;b<reply_row_count;b++) {
+            unsigned all=0;
+            for (unsigned c=0;c<256;c++) all+=count[b][c];
+            if (all<REPLY_LEAST_PIXELS) continue;
+            if (kept!=b) { memcpy(count[kept],count[b],sizeof count[b]); reply_rows[kept]=reply_rows[b]; }
+            kept++;
+        }
+        reply_row_count=kept;
         /* (a heading in the game's ink is a line before the replies) */
         skip=reply_row_count>(int)nchoices?reply_row_count-(int)nchoices:0;
     }
@@ -1514,7 +1535,15 @@ static int lit_reply(const uint32_t *palette,const uint8_t *live,const uint8_t *
         for (int b=0;b<n;b++) k+=ink_of[b]==ink_of[a];
         if (k>plain_n || (k==plain_n && ink_of[a]==plain_ink)) { plain=ink_of[a]; plain_n=k; }
     }
-    if (plain_n==n) { if (n>1) plain_ink=plain; return -1; }
+    if (n==1) {
+        /* One reply (Continue) has nothing to differ from: lit when it is in red (green under
+         * half its red: both games' lit inks, not Shattered Lands' orange or Ravager's yellow). */
+        unsigned c=palette[ink_of[0]];
+        if (((c>>8)&255)*2>=((c>>16)&255)) return -1;
+        *ink=c;
+        return 0;
+    }
+    if (plain_n==n) { plain_ink=plain; return -1; }
     if (n-plain_n!=1) return -1;    /* (more than one ink out: not a lit reply) */
     if (n==2 && plain!=plain_ink) {
         unsigned other=ink_of[0]==plain?ink_of[1]:ink_of[0];

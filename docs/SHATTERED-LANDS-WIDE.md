@@ -1,14 +1,14 @@
 # Shattered Lands at 640×360
 
-Phase 2 renders the game's map at 3× on a 1920×1080 canvas (the mouse wheel zooms it from 2× to 5×: [Zoom](#zoom)). The interface and pointer use 5×. A fresh window opens at 960×540. A remembered window keeps its size. Every other screen has a wide presentation too: [Wide screens](WIDE-SCREENS.md). DS_WIDE=0 selects the phase 1 renderer throughout. Wake of the Ravager always uses that renderer.
+Phase 2 renders the game's map at 3× on a 1920×1080 canvas (the mouse wheel zooms it from 2× to 5×: [Zoom](#zoom)). The interface and pointer use 5×. A fresh window opens at 960×540. A remembered window keeps its size. Every other screen has a wide presentation too: [Wide screens](WIDE-SCREENS.md). `DS_WIDE=0` gives the original 4:3 picture throughout. Wake of the Ravager's wide map works the same way, with its own drawing: [Ravager at 640×360](RAVAGER-WIDE-MAP.md).
 
 ## What a flip does
 
-At the game's CRTC start-address write, the runtime reads the logical page table at graphics CS:0006h, and the camera and region at DS:1178h, 117Ah and 117Ch. The world is 2048×1568. A window starts 160 pixels left and 80 above the real camera. Four 320×200 views spaced 320 across and 160 down cover that window. Each source camera is clamped to 0..1728 and 0..1368. Cropping in world coordinates leaves black beyond the map. In a sampled 40-row page overlap, the pens agreed on 25,600 of 25,600 indexed pixels, Gedron on 76,800 of 76,800 and the fight on 102,398 of 102,400. On a full redraw the lower page supplies the overlap. Subsequent flips shift the retained indices by the camera displacement. Horizontal or vertical movement redraws two pages over the exposed strip, diagonal movement three. A region change, a return from a modal screen or a displacement at least 320 pixels horizontally or 160 vertically redraws all four. Pages holding a figure are redrawn as described under [Figures in the outer map](#figures-in-the-outer-map); otherwise at rest one quadrant refreshes per flip. The live centre still updates every flip.
+At the game's CRTC start-address write, the runtime reads the logical page table at graphics CS:0006h, and the camera and region at DS:1178h, 117Ah and 117Ch. The world is 2048×1568. A window starts 160 pixels left and 80 above the real camera. Four 320×200 views spaced 320 across and 160 down cover that window. Each source camera is clamped to 0..1728 and 0..1368. Cropping in world coordinates leaves black beyond the map. In a sampled 40-row page overlap, the pens agreed on 25,600 of 25,600 indexed pixels, Gedron on 76,800 of 76,800 and the fight on 102,398 of 102,400. On a full redraw the lower page supplies the overlap. Subsequent flips shift the retained indices by the camera displacement. Horizontal or vertical movement redraws two pages over the exposed strip, diagonal movement three. A region change, a return from a modal screen or a displacement at least 320 pixels horizontally or 160 vertically redraws all four. Pages holding a figure are redrawn as described under [Figures in the outer map](#figures-in-the-outer-map); otherwise at rest one quadrant refreshes per flip. The centre is drawn by a pass too ([One picture](#one-picture-the-centre-from-the-passes)).
 
-The whole-view routine is 19BF:00F1h in the 00A0h load layout (linear 19CE1h, the prototype's 213E1h at its higher load address). Its terrain and object calls are 2260Eh and 1E5D2h. Each shifted pass calls those with the arguments of the original routine. At the real camera the runtime runs the two interface calls, 1A34Ah and 1A308h, against tagged VGA planes to identify interface pixels. It captures the game's pointer with 2A04Dh. The compositor applies the palette, the live centre, the centred interface, the helper's panel at bottom right and the pointer. The game continues to own the panel contents and controls.
+The whole-view routine is 19BF:00F1h in the 00A0h load layout (linear 19CE1h, the prototype's 213E1h at its higher load address). Its terrain and object calls are 2260Eh and 1E5D2h. Each shifted pass calls those with the arguments of the original routine. At the real camera the runtime runs the two interface calls, 1A34Ah and 1A308h, against tagged VGA planes to identify interface pixels. It captures the game's pointer with 2A04Dh. The compositor applies the palette, the game's own marks over the centre ([One picture](#one-picture-the-centre-from-the-passes)), the centred interface, the helper's panel at bottom right and the pointer. The game continues to own the panel contents and controls.
 
-A pass gets a private CPU, 1,114,112 bytes of conventional/HMA storage and a copy of the VGA planes, latches and graphics/sequencer state. The live RAM copy costs one linear copy per pass; it leaves out the two marks the Loader finds the game's memory by ("DARKSUN-RECOMPILED" at FFFC0h and the BIOS date at FFFF5h, runtime/wide_copy.h), or the Loader takes the copy for the game. Sprite loads can seek an open DOS file or evict a sprite into XMS. Each pass keeps private file offsets and copies referenced XMS blocks at 4 KiB granularity. A service outside the implemented set abandons the speculative frame and displays the original one. The register and address inventory gives the three measured write sets and the replay method. [Redraw writes](SL-WIDE-REDRAW-WRITES.md)
+A pass gets a private CPU, 1,114,112 bytes of conventional/HMA storage and a copy of the VGA planes, latches and graphics/sequencer state. The live RAM copy costs one linear copy per pass; it leaves out the two marks the Loader finds the game's memory by ("DARKSUN-RECOMPILED" at FFFC0h and the BIOS date at FFFF5h, runtime/wide_copy.h), or the Loader takes the copy for the game. Sprite loads can seek an open DOS file or evict a sprite into XMS. Each pass keeps private file offsets and copies referenced XMS blocks at 4 KiB granularity. A service outside the implemented set abandons the speculative frame and displays the original one. The register and address inventory gives the three measured write sets and the replay method. [Redraw writes](research/SL-WIDE-REDRAW-WRITES.md)
 
 ### Helper lighting and image identification
 
@@ -160,10 +160,128 @@ and draws it again, a step at a time. Two things the wide view did with that:
   `mark_copied_pointer` finds it where the game says its pointer is (or the
   flip had it), as the shape the flip's pass drew, and marks it as pointer.
 
+## Scrolling at an edge
+
+Both games scroll smoothly at the edge of their own view: four pixels a flip,
+while the camera variable (SL DS:1178h/117Ah, Ravager DS:1408h/140Ah) jumps a
+whole tile, 16 pixels, every fourth flip, ahead of the picture. The pixels in
+between are an offset on the scroll routine's stack. Passes drawn at the
+variable put the outer map up to 12 pixels off the live centre, and it moved
+in tile jumps while the centre glided: Daaki's recording of 5 December, and in
+the stock pens at 2.5x 22 of 51 moving frames changed only the centre or only
+the outer map (Ravager's after-ambush house: 24 of 90).
+
+At each flip `true_view` matches the page just shown against the last flip's
+cache within 24 pixels of the variable (a sample of every sixth pixel each
+way, 0.3 to 0.6 ms), and where one place fits 95% of it the passes are drawn
+there; a repeating floor that also fits a tile away loses to the nearer place.
+`map.camera_x/y` is that real position, `map.var_x/y` the variable at the
+flip, which `hold_centre_till_flip` and the between-flip redraws compare. After
+it: 0 of 26 and 0 of 91 such frames.
+
+The game only scrolls when its pointer is at its own screen's edge, which lies
+inside the wide window. Within `WIDE_SCROLL_EDGE` (12 canvas pixels) of the
+window's edge `wide_rim_point` gives it that edge (x 0 or 319, y 0 or 199);
+elsewhere in the outer map the point stays 16 pixels in from the left and top
+and 34 from the right and bottom, so the game draws its pointer whole there,
+in its current mode. The mouse driver's range reaches its end at guest column
+319 and row 199 (639, not 638), or the right and bottom edges never scroll.
+The same edge lies inside the window, where the game's view ends: Ravager
+scrolls with its pointer on column 318 or 319, and with the mouse resting
+there the map ran on into the walls past the arena (Daaki's recording,
+6 December). `map_mouse` keeps the pointer `GAME_EDGE` (3) columns and rows in
+from the game's edges, except within `WIDE_SCROLL_EDGE` of the window's own edge
+(where the game's view meets it, zoomed in or at the map's end).
+
+A drag with the wheel held (the mod's SCROLLING) moves the view by how far the
+game's pointer has gone since the press, and that pointer stops at the game's
+own screen: the drag stopped there, and the rim point's mapping (`wide_rim_point`,
+for the outer map) then threw the view about. Zoomed right out the game's screen
+is a third of the window's width. While the wheel is held `host.c` follows the
+mouse in map pixels from the window's corner (`wide_drag_point`, so the game's
+view moving in the window where the map meets its edge changes nothing) and,
+where the game's pointer would go past 24 pixels of its screen's edge on its
+way out, lets the drag go and takes it again from the far side (a release and
+a press each held until the mod's handler has had it, `queue_button(..., 1)`:
+the mod takes the two told together for no drag). It lets go well inside the
+edges, or Ravager scrolls by itself at the release. A drag can start anywhere
+on the map (from the game's middle when the press is outside its screen). The
+view then moves one map pixel for each one the hand moves, within a few pixels
+(the mod keeps the view to 8-pixel steps, at each new press too), at 2x, 3x
+and 5x in both games.
+
 The thin dark lines along the tiles' edges in the same recording were the
 game's own (the floor of a redrawn rectangle skipped its last row on a
 tile's first row, so the helper's night colours went on it twice); the mod
 mends it in both games (`floor_rect_last_row`).
+
+## One picture: the centre from the passes
+
+Until 7 December the centre was the game's live 320×200 page and only the
+outer map came from passes: two pictures of two moments, joined at the
+centre's edge. Every difference between them showed there: the outer map in
+tile jumps while the centre scrolled four pixels a flip (before `true_view`),
+figures split at the edge, a centre trailing the outer map on a drag, the
+game's half drawn next view. Daaki asked for one solution to these
+(2026-12-07): now the whole view is drawn by passes from one copy of the
+game's state, the centre too (`draw_centre`, a pass at the real view), so the
+centre and the outer map cannot disagree. A redraw skips that pass when it
+drew every page over the centre anyway (Ravager from 3× in, every flip).
+
+The live page still matters twice. It says when to draw: between flips a
+change in its map pixels (a word over them, `live_map_key`, on the guest's
+tick) draws the centre again, with the figures' pages, at most every 25 ms and
+a third of the game's time. And it holds what the game draws on its page alone,
+outside the routines the passes call: the outline of the member whose turn it
+is (it blinks), the mod's hit chance over the foe under the pointer, a blow's
+burst with its damage, a waiting member's hourglass. Right after a pass of the
+centre the two pictures show the same moment, so where they differ is such a
+mark: `take_overlay` keeps those pixels in the live colours and the compositor
+draws them over the centre until the next comparison. In the pens' walk the
+two differed in 0 to 400 pixels a flip (dust and shadows a moment apart); in
+Shattered Lands' fountain fight 211 for the blinking outline. A page that
+differs in a quarter of its pixels or more is another view (a fade, the game
+half way to a new camera): no marks then. The game's arrow is never a mark
+(an arrow copied without its tag is found as `mark_copied_pointer` finds it,
+and no mark is drawn where the pointer is now).
+
+If the live page's map differs from the last comparison's and no comparison
+has come for 150 ms (an animation the game plays inside one call, with no
+flip and no tick to draw on), the centre is the live page, as before, until
+one comes (`live_fallback_check`; `[wide-centre] live page shown: 1`). A whole
+fountain fight in Shattered Lands did that twice, a Ravager fight 64 times,
+for a frame or two each.
+
+Checked as well: Minute Meteors in the fountain fight (the casting sparkle
+and the spell's floating name show), Ravager's damage bursts, hourglass and
+turn outline, a talk box and a look box over the map, and the night's colours
+(`nightprobe.py 1`: the centre matched the game's own page to the pixel).
+
+Cost: `tools/bench_wide.py`'s Shattered Lands walk flipped every 26.6 ms median
+(27.1 ms with the live centre); standing in the pens among many figures a flip
+drew 5 pages instead of 4 (17.3 ms against 12.6 ms in the container); Ravager at 3× the same flips as before
+(median 31.6 ms against 33.2 ms still, 43.7 against 44.1 ms moving), at 2× 6 ms
+more a flip. `DS_WIDE_LIVE_CENTRE=1` puts the live centre back. With
+`DS_WIDE_STATS=1` each comparison prints `[wide-centre] different=N of M`, and
+`DS_WIDE_CENTRE_DUMP=folder` (with `DS_WIDE_CENTRE_DUMP_MIN=N`) writes up to 60
+of them as pictures: the live page beside the passes' centre, the marks in
+magenta.
+
+### Glide: an even scroll pace
+
+The games step the camera 4 pixels a flip, and flips come unevenly (Ravager
+30-45 ms apart), so on a 60 Hz screen the map moved 0 or 6 window pixels a
+frame. With the whole view one picture, `start_glide` (in `wide_flip`) keeps
+the picture shown before the step and each present draws the map short of its
+place by the part of the step not yet due, over the pace of the last steps
+(an average of their spacing, 15-80 ms). The view so trails the game by up to
+one step (about 30-40 ms); the strip the old picture lacks at the leading
+edge (1-3 pixels at the start of a glide) comes from it. Only steps of 16
+pixels or less glide; a zoom, an area change or a still camera ends it.
+`DS_WIDE_GLIDE=0` turns it off. Modelled on the flip times of a Ravager edge
+scroll in Tyr, a 60 Hz screen moved {0: 47, 6: 55} window pixels a frame
+without it and mostly 3-4 (spread 0.9 against 3.0) with it. The container
+presents only about once a flip, so the gain doesn't show in its recordings.
 
 ## Mouse and spawning
 

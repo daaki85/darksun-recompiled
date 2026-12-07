@@ -52,7 +52,7 @@ skeleton and others) were restyled with v2.
 
 ## Pictures
 
-- **Durable:** `docs/RAVAGER-FIGURES.md` (the "No SL equivalent" section). Its before-and-after
+- **Durable:** `docs/research/RAVAGER-FIGURES.md` (the "No SL equivalent" section). Its before-and-after
   pictures, once in `docs/img/ravager-figures/`, were taken out of git (bc423ac, 2026-11-21); this file
   was kept on the session branch `ccr-a74ac7db-d7yv2u` and brought here on 2026-11-26.
 - **Container only, lost with it:**

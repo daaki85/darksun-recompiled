@@ -1,5 +1,5 @@
 #!/bin/sh
-# build_all.sh: the whole program from the game folders, as README.md's steps, with the
+# build_all.sh: the whole program from the game folders, as docs/BUILDING.md's steps (README.md's short version), with the
 # entry-point lists the repository keeps (entries/, tools/entries.sh): Shattered Lands
 # (game/ds1), Wake of the Ravager (game/ds2) and its character transfer utility, and the mod's
 # build when the mod's folder is given ($MOD, or the first argument). Needs Python 3, a C

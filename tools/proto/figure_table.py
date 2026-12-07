@@ -1,4 +1,4 @@
-"""The before-and-after table of Wake of the Ravager's figures (docs/RAVAGER-FIGURES.md): for each WR
+"""The before-and-after table of Wake of the Ravager's figures (docs/research/RAVAGER-FIGURES.md): for each WR
 figure picture, its front, side and combat frames as shipped beside the same frames after the change
 (Shattered Lands' party or creature swapped in, recoloured, or WR's own art restyled), one small PNG a
 figure in docs/img/ravager-figures/ (git-ignored: made from the game's art, never committed). Reads the owner's installs and the built OBJEX files; writes only
