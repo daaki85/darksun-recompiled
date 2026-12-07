@@ -1497,7 +1497,7 @@ int wide_present(uint32_t *rgba)
     int marked = 0;
     for (int i = 0; i < 64000 && !marked; i++) marked = pointer[i];
     static uint8_t boxed[64000];
-    const uint8_t *found = pointer;
+    uint8_t *found = pointer;
     int px = (int16_t)mem_read16(g_cpu, ds, pointer_pos), py = (int16_t)mem_read16(g_cpu, ds, pointer_pos+2);
     if (marked) {
         host_pointer.at_x = px;
@@ -1529,6 +1529,20 @@ int wide_present(uint32_t *rgba)
      * game lights the option or button under the arrow as it comes: half-lit letters and
      * smeared edges stayed where the arrow had been. */
     int cover = own_pointer && board && !mouse_off_game;
+    /* and every other whole copy of its shape with it: the picture is read while the game
+     * moves its arrow (it may be drawn already where the game has not yet said, or not yet
+     * taken from where it was), or a copy of the screen kept one; on the shop board, drawn
+     * from a picture two pictures old, such a copy trailed ours (Daaki's Windows video,
+     * 7 December) */
+    if (own_pointer && !cover) {
+        int strays = wide_pointer_strays(&host_pointer, live, found);
+        static uint64_t told;
+        if (strays && host_us() - told > 10000000) {
+            told = host_us();
+            fprintf(stderr, "[wide] %d stray cop%s of the game's pointer hidden (%s, its place %d,%d, mouse %d,%d)\n",
+                    strays, strays == 1 ? "y" : "ies", marked ? "marked" : "box", px, py, gx, gy);
+        }
+    }
     if (own_pointer && !cover) wide_pointer_hide(&host_pointer, live, found, live, pointer);
     if (fallback) {
         /* Title, menus, creation and cut scenes: the stock picture at the
