@@ -1,4 +1,4 @@
-# helper f18027b0, loaded at B010h (tools/entries_carry.py)
+# helper bff9929c, loaded at B010h (tools/entries_carry.py)
 misses 00D87
 misses 01286
 misses 01BC1
@@ -1002,6 +1002,7 @@ misses @sound_tick+0.0000
 misses @play_sound+0.0000
 misses @sell_ask_t+0.0000
 misses @end+2E5E3h
+misses @end+2E4C3h
 misses @end+2E243h
 misses @end+2E373h
 misses @hs_iron_hit+0.0000
@@ -1011,7 +1012,6 @@ misses @hs_limit+0.0000
 misses @hs_summon+0.0000
 misses @hs_blade+0.0000
 misses @ns_held+0.0000
-misses @end+2E4C3h
 inside 1D2BB 1D261 @end+DDA1h @dual_bans+1Fh=e20a @pace_pass.back+4h=7d6c 1B9B2 181D4 00A00
 inside 1D2FF 1D261 @end+DDA1h @dual_bans+1Fh=e20a @pace_pass.back+4h=7d6c 1B9B2 181D4 00A00
 inside 1FDAF 1B4D1 1B56B 1B9B2 181D4 00A00
@@ -1051,7 +1051,7 @@ inside @end+24853h @end+24850h @end+12727h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1
 inside @end+247F3h @end+247F0h @end+15C57h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @end+246F3h @end+246F0h @end+15B57h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @end+25F03h @end+25F00h @end+17367h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
+inside @end+246E3h @end+246E0h @end+16097h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @end+24593h @end+24590h @end+15047h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @end+259B3h @end+259B0h @end+17367h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
-inside @end+246E3h @end+246E0h @end+16097h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @end+24453h @end+24450h @end+158B7h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
