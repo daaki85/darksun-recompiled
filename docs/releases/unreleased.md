@@ -5,7 +5,7 @@ CHANGELOG.md has every change. The main ones:
 - **The wide view.** Both games show a 16:9 map: the game's map at 3x around the original view,
   with the interface centred. The mouse wheel zooms it in five steps (2x to 5x). Talks, the
   inventory, shops and character creation have wide layouts; every other window shows over the
-  darkened map. `DS_WIDE=0` gives the original 4:3 picture.
+  darkened map, and the map glides evenly as it scrolls. `DS_WIDE=0` gives the original 4:3 picture.
 - **The item parchment.** An open item shows its rows (Value, Hands, Material, Small / Large, Hit,
   Charges), and with the Obsidian Edition's Loader its kind, its trait and a line on what it is.
 - **The Loader's Game window size.** Started from the Obsidian Edition's Loader, the window takes
