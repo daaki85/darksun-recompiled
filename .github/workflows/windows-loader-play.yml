@@ -1,0 +1,104 @@
+# A test of a release build before it ships, not part of the checks: each game played on a Windows
+# runner through the Obsidian Edition's Loader (its "Play" path, Dark Sun Recompiled the engine),
+# scripted (tests/windows_loader_play.py, the timelines in tests/windows_play/<game>.env), to see the
+# wide inventory's Windows-only faults fixed (the Loader's party file read: class and kit lines, READ,
+# claw and bite THAC0). The program is the release zip a build run made (RECOMPILED_RUN), the mod its
+# obsidian-edition folder at MOD_COMMIT (a test package is that folder zipped, with DOSBox-X).
+#
+# The games come from the owner's private installers (INSTALL_FILES_TOKEN), as build.yml's. The
+# pictures are the game's, and this repository's artifacts and logs are public: they leave the runner
+# only encrypted to tests/windows_play/shots-key.pem (an artifact, and the same bytes in base64 in
+# the log), whose private half the owner's project keeps. The logs' text lines (the [wide-sheet]
+# lines, the Loader's party file decoded) are the mod's and the program's own words.
+name: windows-loader-play
+on:
+  push:
+    branches: ['claude/windows-wide-sheet-check']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  RECOMPILED_RUN: '48067637748'    # build run of main 8fe3aa4 (recompiled #157, #158)
+  MOD_COMMIT: '5ac71ffb30930b4f690b539faa61b0e249b8d697'   # the test package's obsidian-edition
+jobs:
+  play:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [ravager, sl]
+    name: play (${{ matrix.game }})
+    steps:
+      - uses: actions/checkout@v4
+      - name: The release zip the build run made
+        uses: actions/download-artifact@v4
+        with:
+          name: darksun-recompiled-windows-x64
+          path: rel
+          run-id: ${{ env.RECOMPILED_RUN }}
+          github-token: ${{ github.token }}
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python -m pip install -q pillow
+      - name: Is the installers' token set?
+        id: games
+        env: { TOKEN: "${{ secrets.INSTALL_FILES_TOKEN }}" }
+        run: |
+          if [ -n "$TOKEN" ]; then echo "have=1" >> "$GITHUB_OUTPUT"; else echo "no INSTALL_FILES_TOKEN secret"; exit 1; fi
+      - name: The installers (private)
+        uses: actions/checkout@v4
+        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false }
+      - name: The games
+        run: |
+          curl -sSL -o ie.zip https://github.com/dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip
+          7z x -y -oie ie.zip >/dev/null
+          PATH="$PWD/ie:$PATH" sh tools/ci_games.sh install game && rm -rf install ie ie.zip
+      - name: The mod
+        run: |
+          git clone -q --filter=blob:none https://github.com/daaki85/darksun-obsidian-edition mod
+          git -C mod checkout -q --detach "$MOD_COMMIT"
+          git -C mod log -1 --format='the mod at %h %cs %s'
+      - name: Play ${{ matrix.game }} through the Loader
+        run: |
+          . tests/windows_play/${{ matrix.game }}.env
+          python tests/windows_loader_play.py --game ${{ matrix.game }} --mod mod/obsidian-edition \
+            --sl-dir game/ds1 --rav-dir game/ds2 --dsun rel/darksun-recompiled/dsun.exe \
+            --save "mod/playtest/saves/$SAVE" --input "$INPUT" --seconds "$SECONDS_TO_RUN" --out out \
+            | tee -a play.txt; status=${PIPESTATUS[0]}
+          { echo "### ${{ matrix.game }}"; echo '```'; cat play.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+      - name: The pictures and logs, encrypted
+        if: always()
+        run: |
+          . tests/windows_play/${{ matrix.game }}.env
+          mkdir -p pack
+          python - "$SHOTS_FROM" <<'PY'
+          import glob, os, sys
+          from PIL import Image
+          first = int(sys.argv[1])
+          for p in sorted(glob.glob('out/shots/*.bmp')):
+              name = os.path.basename(p)[:-4]
+              if name.startswith('shot_') and int(name[5:]) < first:
+                  continue
+              Image.open(p).convert('RGB').save(f'pack/{name}.png', optimize=True)
+          PY
+          for f in out/dsun.log out/build.log out/play.log out/party.txt play.txt; do [ -f "$f" ] && cp "$f" pack/; done
+          tar -cf shots.tar pack
+          openssl rand -hex 32 > k.txt
+          openssl pkeyutl -encrypt -pubin -inkey tests/windows_play/shots-key.pem -pkeyopt rsa_padding_mode:oaep -in k.txt -out key.bin
+          openssl enc -aes-256-cbc -pbkdf2 -pass file:k.txt -in shots.tar -out shots.tar.enc
+          rm -f k.txt shots.tar
+          mkdir -p enc && mv key.bin shots.tar.enc enc/
+          ls -l enc
+          # (the same bytes in the log too, for a reader that can fetch logs but not artifacts)
+          echo "=====KEY-BEGIN====="; base64 -w 76 enc/key.bin; echo "=====KEY-END====="
+          echo "=====SHOTS-BEGIN====="; base64 -w 76 enc/shots.tar.enc; echo "=====SHOTS-END====="
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "windows-loader-play-${{ matrix.game }}-encrypted", path: enc, retention-days: 7 }
+      - name: Nothing made from the game left behind
+        if: always()
+        run: rm -rf game install mod out pack rel/darksun-recompiled/build
