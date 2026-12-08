@@ -30,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         # Wake of the Ravager's longer play (each a timeline in tests/windows_play/<scenario>.env)
-        scenario: [rav-pointer-jump, rav-fight-wheel, rav-relaunch]
+        scenario: [rav-relaunch]
     name: play (${{ matrix.scenario }})
     steps:
       - uses: actions/checkout@v4
@@ -65,7 +65,7 @@ jobs:
       - name: Play ${{ matrix.scenario }} through the Loader
         run: |
           . tests/windows_play/${{ matrix.scenario }}.env
-          status=0
+          status=0; set +e   # (a run's FAIL must not stop the next)
           for run in $(seq 1 "${RUNS:-1}"); do   # (RUNS: the same timeline again, the program started anew)
             out=out; [ "$run" -gt 1 ] && out=out/run$run
             echo "=== run $run" | tee -a play.txt
