@@ -100,7 +100,7 @@ jobs:
           [ -d out/desktop ] && cp out/desktop/* pack/
           for f in out/dsun.log out/build.log out/play.log out/party.txt play.txt; do [ -f "$f" ] && cp "$f" pack/; done
           tar -cf shots.tar pack
-          openssl rand -hex 32 > k.txt
+          openssl rand -hex 32 | tr -d '\r\n' > k.txt   # (no line end: Windows' openssl and Linux's read a CRLF one differently)
           openssl pkeyutl -encrypt -pubin -inkey tests/windows_play/shots-key.pem -pkeyopt rsa_padding_mode:oaep -in k.txt -out key.bin
           openssl enc -aes-256-cbc -pbkdf2 -pass file:k.txt -in shots.tar -out shots.tar.enc
           rm -f k.txt shots.tar
