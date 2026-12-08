@@ -845,6 +845,15 @@ static void character_names(uint32_t *dst,const PartyText *row)
         }
     }
     PanelRect two_rows={x,835,width,72};   /* (a second row of kits, its ink above the purse) */
+    if (!inventory_text_scaled(NULL,kit_area,kit,0,4)) {   /* (the row broken between kits, not in one) */
+        char *best=NULL;
+        for (char *semi=strstr(kit,"; ");semi;semi=strstr(semi+2,"; ")) {
+            char first[sizeof kit];
+            snprintf(first,sizeof first,"%.*s",(int)(semi-kit+1),kit);
+            if (conversation_line_width(first,4)<=width) best=semi;
+        }
+        if (best) best[1]='\n';
+    }
     if (!inventory_text_scaled(NULL,kit_area,kit,0,4) && inventory_text_scaled(NULL,two_rows,kit,0,4)) {
         inventory_text_scaled(dst,two_rows,kit,0xffffdf40,4);
         return;
