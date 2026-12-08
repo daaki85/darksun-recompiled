@@ -142,8 +142,10 @@ extern void dispatch_backtrace(void);
 
 /* Every ordinary RAM access goes through these two hooks too. Keep the
  * VGA paths out of line so their register saves only run for VGA addresses. */
+unsigned ravager_video_writes;   /* (ravager_object: an object the game drew without a native blit) */
 static __attribute__((noinline)) int video_write(uint32_t addr, uint8_t val)
 {
+    ravager_video_writes++;
     uint16_t a = (uint16_t)(addr - 0xA0000);
     if (chain4()) { g_plane[a & 3][a >> 2] = val; return 1; }
     planar_write(a, val);
