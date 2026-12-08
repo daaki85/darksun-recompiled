@@ -3,8 +3,11 @@
  * so every label is whole. It replaces SDL's message box, whose buttons Windows cut short and
  * squeezed past the window's edge (2026-11-29), and which said nothing of the mod being on or off.
  *
- * picker_choose(entries, n, first): the entry clicked (or chosen with the arrow keys or its number
- * and Return), or -1 when the window is closed or Escape is pressed. FIRST is the one lit at the start. */
+ * picker_choose(entries, n, first, rebuild): the entry clicked (or chosen with the arrow keys or its
+ * number and Return), or -1 when the window is closed or Escape is pressed. FIRST is the one lit at
+ * the start. A game's label starts with what clicking it does (Daaki, 2026-12-08): Launch when it is
+ * built, Build when it is made first; a built one has a small Rebuild button at its right (or R with
+ * it lit), which sets *REBUILD. */
 #include <SDL.h>
 #include <string.h>
 #include <stdio.h>
@@ -72,7 +75,16 @@ static void hand_pointer(int on)              /* the hand over a button, the arr
 
 static SDL_Rect button(int i) { SDL_Rect b = { PAD, HEAD_H + i * ROW_H, PICK_W - 2 * PAD, ROW_H - 10 }; return b; }
 
-static void draw(SDL_Renderer *r, const PickEntry *e, int n, int lit, int hover)
+#define REBUILD_W 80
+static SDL_Rect rebuild_button(int i)        /* a built game's Rebuild, at its button's bottom right */
+{
+    SDL_Rect b = button(i), rb = { b.x + b.w - 12 - REBUILD_W, b.y + b.h - 22, REBUILD_W, 18 };
+    return rb;
+}
+
+static const char *verb(int state) { return state == PICK_LAUNCH ? "Launch" : state == PICK_BUILD ? "Build" : NULL; }
+
+static void draw(SDL_Renderer *r, const PickEntry *e, int n, int lit, int hover, int hover_rb)
 {
     SDL_SetRenderDrawColor(r, BG.r, BG.g, BG.b, 255);
     SDL_RenderClear(r);
@@ -83,11 +95,22 @@ static void draw(SDL_Renderer *r, const PickEntry *e, int n, int lit, int hover)
         button_box(r, b, i == lit, i == hover);
         char num[4] = { (char)('1' + i), '\0' };
         text(r, b.x + 12, b.y + 9, num, 2, i == lit || i == hover ? GOLD : DIM);
-        text(r, b.x + 44, b.y + 7, e[i].label, 1, i == hover ? GOLD : TEXT);
+        int x = b.x + 44;
+        if (verb(e[i].state)) {                      /* what a click does: Launch, or Build */
+            text(r, x, b.y + 7, verb(e[i].state), 1, GOLD);
+            x += 8 * ((int)strlen(verb(e[i].state)) + 1);
+        }
+        text(r, x, b.y + 7, e[i].label, 1, i == hover && !hover_rb ? GOLD : TEXT);
+        if (e[i].state == PICK_LAUNCH) {
+            SDL_Rect rb = rebuild_button(i);
+            int on = i == hover && hover_rb;
+            box(r, rb, on ? HOVER : PANEL, on ? EDGE_LIT : EDGE, 1);
+            text(r, rb.x + (rb.w - 8 * 7) / 2, rb.y + 1, "Rebuild", 1, on ? GOLD : DIM);
+        }
         text(r, b.x + 44, b.y + 26, e[i].note, 1, DIM);
         if (e[i].mod) {                              /* the Obsidian Edition's mark, at the right */
             static const char TAG[] = "OBSIDIAN EDITION";
-            SDL_Rect t = { b.x + b.w - 12 - 8 * (int)(sizeof TAG - 1) - 12, b.y + 8, 8 * (int)(sizeof TAG - 1) + 12, 20 };
+            SDL_Rect t = { b.x + b.w - 12 - 8 * (int)(sizeof TAG - 1) - 12, b.y + (e[i].state == PICK_LAUNCH ? 5 : 8), 8 * (int)(sizeof TAG - 1) + 12, 20 };
             box(r, t, MOD, EDGE_LIT, 1);
             text(r, t.x + 6, t.y + 2, TAG, 1, GOLD);
         }
@@ -95,8 +118,9 @@ static void draw(SDL_Renderer *r, const PickEntry *e, int n, int lit, int hover)
     SDL_RenderPresent(r);
 }
 
-int picker_choose(const PickEntry *e, int n, int first)
+int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
 {
+    *rebuild = 0;
     if (n <= 0) return -1;
     if (n > 9) n = 9;
     if (SDL_Init(SDL_INIT_VIDEO) != 0) fprintf(stderr, "[picker] SDL's video: %s\n", SDL_GetError());
@@ -108,8 +132,8 @@ int picker_choose(const PickEntry *e, int n, int first)
     if (!r) { fprintf(stderr, "[picker] no renderer (%s): the first entry\n", SDL_GetError()); SDL_DestroyWindow(w); return first; }
     fprintf(stderr, "[picker] up, %d entries (video driver %s)\n", n, SDL_GetCurrentVideoDriver());
     SDL_RenderSetLogicalSize(r, PICK_W, h);
-    int lit = first, hover = -1, chosen = -2;
-    draw(r, e, n, lit, hover);
+    int lit = first, hover = -1, hover_rb = 0, chosen = -2;
+    draw(r, e, n, lit, hover, hover_rb);
     while (chosen == -2) {
         SDL_Event ev;
         /* SDL_WaitEvent can come back with no event and no error at once (on a player's Windows,
@@ -129,12 +153,13 @@ int picker_choose(const PickEntry *e, int n, int first)
         case SDL_MOUSEMOTION: case SDL_MOUSEBUTTONUP: {
             int x = ev.type == SDL_MOUSEMOTION ? ev.motion.x : ev.button.x;
             int y = ev.type == SDL_MOUSEMOTION ? ev.motion.y : ev.button.y;
-            hover = -1;
+            hover = -1; hover_rb = 0;
             for (int i = 0; i < n; i++) {
-                SDL_Rect b = button(i); SDL_Point p = { x, y };
+                SDL_Rect b = button(i), rb = rebuild_button(i); SDL_Point p = { x, y };
                 if (SDL_PointInRect(&p, &b)) {
                     lit = hover = i;
-                    if (ev.type == SDL_MOUSEBUTTONUP && ev.button.button == SDL_BUTTON_LEFT) chosen = i;
+                    hover_rb = e[i].state == PICK_LAUNCH && SDL_PointInRect(&p, &rb);
+                    if (ev.type == SDL_MOUSEBUTTONUP && ev.button.button == SDL_BUTTON_LEFT) { chosen = i; *rebuild = hover_rb; }
                 }
             }
             break; }
@@ -142,6 +167,7 @@ int picker_choose(const PickEntry *e, int n, int first)
             SDL_Keycode k = ev.key.keysym.sym;
             if (k == SDLK_ESCAPE) { fprintf(stderr, "[picker] Escape\n"); chosen = -1; }
             else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) chosen = lit;
+            else if (k == SDLK_r && e[lit].state == PICK_LAUNCH) { chosen = lit; *rebuild = 1; }
             else if (k == SDLK_UP) lit = (lit + n - 1) % n;
             else if (k == SDLK_DOWN || k == SDLK_TAB) lit = (lit + 1) % n;
             else if (k >= SDLK_1 && k < SDLK_1 + n) lit = (int)(k - SDLK_1);
@@ -149,13 +175,14 @@ int picker_choose(const PickEntry *e, int n, int first)
             break; }
         }
         hand_pointer(hover >= 0);
-        if (chosen == -2) draw(r, e, n, lit, hover);
+        if (chosen == -2) draw(r, e, n, lit, hover, hover_rb);
     }
     hand_pointer(0);
     SDL_DestroyRenderer(r);
     SDL_DestroyWindow(w);
     SDL_PumpEvents();
-    if (chosen >= 0) fprintf(stderr, "[picker] chose %d: %s (%s)\n", chosen + 1, e[chosen].label, e[chosen].note);
+    if (chosen >= 0) fprintf(stderr, "[picker] chose %d: %s%s%s (%s)%s\n", chosen + 1, verb(e[chosen].state) ? verb(e[chosen].state) : "",
+                             verb(e[chosen].state) ? " " : "", e[chosen].label, e[chosen].note, *rebuild ? ": Rebuild" : "");
     return chosen;
 }
 

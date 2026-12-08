@@ -4,6 +4,15 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Launch or Build in the picker** (8 December, both games, with the mod and without; Daaki)
+- Each game's button starts with what a click does: **Launch** when it is built and current (it
+  starts at once), **Build** when it is made first. A built game has a small **Rebuild** button at
+  its right (R with it lit), which marks it to be built again at its next start, through the mod's
+  Loader too (`build/<tag>.rebuild`, read and taken away by `build_module`).
+- The question that follows a Rebuild, or a build missing routines a run reached, has **Just
+  launch** in place of Not now: the game plays as it is.
+- **Build both** is no longer offered when the other game is built already.
+
 **Every message in the picker's look** (8 December, both games, Windows and Linux)
 - The 20 messages the program shows the player (the Loader that didn't start, no Python for it, a
   game or the mod's folder not found, a build that stopped, a copy made without a game's mod, the

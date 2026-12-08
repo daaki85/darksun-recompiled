@@ -9,8 +9,13 @@ extern int g_ngames;
 
 void games_init(void);                          /* g_games: those linked in, those built, stand-ins for the rest */
 const GameDesc *build_module(const GameDesc *g, int headless, int force, const char **selected_dir);   /* the game ready, or NULL (said why) */
+/* Is G built and current, so that starting it launches it at once (the picker's Launch, Daaki
+ * 2026-12-08)? MOD_DOS: the mod's prepared folder, for its helper, or NULL. A best guess: the start
+ * still checks every file and asks to build when one has changed. */
+int game_built(const GameDesc *g, const char *mod_dos);
+void game_rebuild_next(const GameDesc *g);       /* the picker's Rebuild: G's next start builds it again */
 const char *box_text(const char *text);         /* a message box's text, its lines broken where SDL won't */
-int ask(int headless, const GameDesc *g, const char *text);   /* build G now? (1), not (0), both games (2); headless: 1 */
+int ask(int headless, const GameDesc *g, const char *text, const char *no);   /* build G now? (1), NO (0), both games (2); headless: 1 */
 
 /* Build both (Daaki, 2026-12-07): the build question's third button builds this game and the other
  * one, and starts neither. main.c sets the offer (the other game is there to build) and reads the
