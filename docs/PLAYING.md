@@ -6,13 +6,10 @@ to do when something goes wrong. How the program works inside is in
 [DESIGN.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/DESIGN.md); where the project stands is in
 [STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md).
 
-**Read this first.** The project is a prototype. What has been played
-through on it is the start of each game: the intro, the menus, character
-creation, the arena of Draj and the slave pens' first fights with saving and
-loading, with the mod the first stretch of the sewers from a save at the pens'
-grate (as far as the Tari warren), and *Wake of the Ravager* in Tyr (with the
-mod, through the Templar quarter to Kalaobuta's fight). Everything past that is untested and may stop with an error. Keep your DOSBox installation; your
-saves work in both (see [Saving and loading](#saving-and-loading)).
+**Read this first.** The project is an alpha. Only the opening areas of each game have been
+played on it ([STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md#the-games)
+lists them); past them it may stop with an error. Keep your DOSBox installation; your saves work
+in both (see [Saving and loading](#saving-and-loading)).
 
 ## Quick start
 
@@ -68,7 +65,7 @@ PC"): click **More info**, then **Run anyway**.
 - [When something goes wrong](#when-something-goes-wrong)
 - [What is not there yet](#what-is-not-there-yet)
 
-A translation of the games: [TRANSLATING.md](TRANSLATING.md).
+A translation of the games: [TRANSLATING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/TRANSLATING.md).
 
 ## What it is
 
@@ -76,17 +73,12 @@ A translation of the games: [TRANSLATING.md](TRANSLATING.md).
 (1994) are DOS games. GOG ships them with DOSBox, which runs a whole PC in
 software and runs the game's code on it instruction by instruction.
 
-Dark Sun Recompiled does something else: the game's own code has been
-translated, once, into a native program. What remains emulated is the
-small world around the game (DOS, the BIOS, the VGA, the timer, the mouse,
-the sound card), not the game itself. The game plays its own rules, with its
-own dice; nothing of the game has been rewritten.
-
-One program, `dsun`, runs both games. It carries none of either: the
-first time it starts a game it translates that game from your own copy
-(your GOG installation's `DSUN.EXE`) on your computer, and keeps the
-result beside itself (see
-[The first start](#the-first-start-building-the-game)). It reads the
+Dark Sun Recompiled translates the game's own code into a native program
+and emulates only the small world around it (DOS, the BIOS, the VGA, the
+timer, the mouse, the sound card): the game plays its own rules, with its
+own dice. One program, `dsun`, runs both games and carries none of either:
+it builds each game from your GOG installation's `DSUN.EXE` the first time
+([The first start](#the-first-start-building-the-game)), and reads the
 game's data files from your GOG installation as it plays.
 
 ## What you need
@@ -141,7 +133,7 @@ For *Wake of the Ravager* the program unpacks the CD's files from GOG's
 
 ## Installing on Linux
 
-Download `darksun-recompiled-linux-x64.tar.gz` on an x86-64 desktop (published from the release after 0.1.3; until then, build it from source: [BUILDING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/BUILDING.md)). The launcher uses SDL2.
+Download `darksun-recompiled-linux-x64.tar.gz` (every release since the 0.2.0 alpha) on an x86-64 desktop, or build it from source: [BUILDING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/BUILDING.md). The launcher uses SDL2.
 The builder uses Python 3 and GCC with the C development headers. The Obsidian Edition also
 uses NASM and its Python Loader uses Tkinter. TinyCC is an optional fallback and runs the
 game at about a third of GCC's speed.
@@ -236,8 +228,10 @@ build did.
 the program looks, for each game, in this order: `game/ds1` or `game/ds2`
 beside itself and beside the folder it was started from; the folder
 remembered in `dsun.ini` beside the program; GOG's usual install folders
-(on Windows `GOG Games`, `GOG Galaxy\Games` and `Games` on drives C to H, with GOG Galaxy's `Dark Sun` for Shattered Lands too; on
-Linux `~/GOG Games`, `~/Games/Heroic`, `~/.local/share/Steam/steamapps/common`, `~/.wine/drive_c/GOG Games` and `~/Games`). With more
+(on Windows `GOG Games`, `GOG Galaxy\Games`, also under `Program Files`, and `Games` on drives C
+to H; on Linux `~/GOG Games`, `~/.wine/drive_c/GOG Games`, `~/Games`, `~/.local/share/games`, and
+the games under `~/Games/Heroic` and `~/.local/share/Steam/steamapps/common`), in a folder with
+GOG's name for the game or GOG Galaxy's (`Dark Sun`, `Dark Sun 2`). With more
 than one thing to start it shows its picker (or takes the environment
 variable `DS_GAME=ds1` or `ds2`); a game not found is asked for with a folder picker (on Linux,
 zenity's or kdialog's, when one is installed) when its button is clicked,
@@ -433,64 +427,65 @@ start of the mod's game on this program builds it (a few minutes), and so
 does the first start after you update the mod to a release with a new
 helper. Two ways to play from then on:
 
-- **Through the Loader** (*Start Obsidian Edition.bat*, as before): it
-  finds `dsun.exe` in or beside its folder and starts that instead of
-  DOSBox, with its dice log and window attached as usual. `dsloader launch
-  --dosbox` goes back to DOSBox, `dsloader launch --recompiled
+- **Through the Loader** (*Start Obsidian Edition.bat*): it finds
+  `dsun.exe` in or beside its folder and starts that instead of DOSBox,
+  with its dice log and window attached as usual, unless an engine is
+  chosen in its Options tab's **Engine** section. In a command prompt in
+  the mod's folder, `py -3-64 -m dsloader launch --dosbox` goes back to
+  DOSBox and `py -3-64 -m dsloader launch --recompiled
   "C:\path\to\dsun.exe"` names a program kept elsewhere.
 - **From the program's picker** (`dsun.exe` double-clicked): its buttons
   marked OBSIDIAN EDITION hand the start to the Loader (its `launch`,
   naming this program with `--recompiled`, which wins over the engine
   chosen on the Options tab for that start): the game starts, and the
-  Loader's window opens beside it with its dice log and Options tab, as
-  through the Loader. The picker finds the mod's folder in
-  or beside its own folder (or remembered in `dsun.ini` as `mod=`).
+  Loader's window opens beside it with its dice log and Options tab. The
+  picker finds the mod's folder in or beside its own folder (or
+  remembered in `dsun.ini` as `mod=`).
 
-The Loader's **Options** tab has a **Dark Sun Recompiled** section (in the mod's releases after
-2.20.4) for the settings only this program reads, both games: the wide view on or off, smooth
-scrolling, the map's zoom at the start, how often Wake of the Ravager's outer map is drawn (every
-frame, 20 or 15 times a second), the MT-32's ROMs, the GUS patches and a full log. Each is passed as
-the variable of the same setting (`DS_WIDE=0`, `DS_WIDE_GLIDE=0`, `DS_WIDE_ZOOM`, `DS_RAV_RIM_HZ`,
-`DS_MT32_ROMS`, `DS_GUS_PATCHES`, `DS_LOG=full`), and only when it is not left at its default, so
-`dsun.ini` decides otherwise.
+In the wide view the Loader also hands the program the mod's own text: the
+creation screen's panel on each race, class and kit, the item parchment's
+rows, and on the inventory's sheet each member's classes (a priest's in its
+sphere's colour) and kits, READ, and a thri-kreen's claw and bite THAC0.
+
+The Loader's Options tab has a **Dark Sun Recompiled (from the next
+start)** section for the settings only this program reads, in both games
+([the mod's README](https://github.com/daaki85/darksun-obsidian-edition/blob/main/obsidian-edition/README.md#its-switches-on-the-options-tab)
+describes each). A switch not left at its default is passed as its
+variable: **Wide view** off as `DS_WIDE=0`, **Smooth scrolling** off as
+`DS_WIDE_GLIDE=0`, **Map zoom at the start** as `DS_WIDE_ZOOM`, **Wake of
+the Ravager's map edge** (20 or 15 times a second) as `DS_RAV_RIM_HZ`,
+**MT-32 ROMs** as `DS_MT32_ROMS`, **GUS patches** as `DS_GUS_PATCHES` and
+**Full log** as `DS_LOG=full`. A switch left at its default leaves the
+choice to `dsun.ini`.
 
 Started without its Loader the mod's game has only its files: the helper's
 rules (kits, the creation screen's picks), the shadows, the dust, the
 outfits on the map and the middle button's scrolling are all the Loader's
-to switch on. `dsun.exe --mod "C:\path\to\obsidian-edition"` still starts
+to switch on. `dsun.exe --mod "C:\path\to\obsidian-edition"` starts
 it that way, for tests (`DS_RULES=<hex>` sets the rules); so does the
 picker with `DS_NO_LOADER=1`.
 
-Each release of this program knows the mod's releases up to its own: with a newer mod it still builds the mod's game,
-says so, and the game may stop where it reaches a routine that build did
-not find. On the next start it asks to build the game again with that routine in it.
+Each release of this program knows the mod's releases up to its own: with
+a newer mod it still builds the mod's game and says so, and the game may
+stop where it reaches a routine that build did not find. The next start
+asks to build the game again with that routine in it.
 
-In both games, the release uses the patches the Loader selected. Changing
-**Steady pace**, for example, changes the game the Loader prepares. On the
-next start, the program checks both saved builds for that game. If either
-matches, it starts immediately. Otherwise choose **Build it** to make the new
-selection. After building Steady pace both ways you can switch between them
-without another build while the other inputs stay the same. The Windows GCC times for each game appear in [The first start](#the-first-start-building-the-game).
-Earlier full mod builds took about 30 seconds with TinyCC.
-Choices stored entirely in the data files take effect as soon as the Loader
-prepares them. If an older release built the game while you were changing
-settings and the switch still seems stuck, rebuild that
-copy once with `dsun.exe --game "<game folder>" --mod "<mod folder>" --rebuild`.
+The program builds the game the Loader prepared. A Loader choice that
+changes the patched game (**Steady pace**, say) needs a build of its own:
+the program keeps two builds of each mod game and starts at once when
+either matches, else asks to build (**Build it**). So after building both
+settings of Steady pace you can switch between them with no further build.
+A choice held in the data files alone takes effect at once. If a switch
+still seems stuck, the picker's **Rebuild** builds the game again.
 
-A Loader older than the mod's 2.12.4 starts DOSBox only; with it, `dsun.exe` on its
-own is the way. Through the Loader, everything of the mod's has been seen
-working on this program: its window's party panel and dice log, and the
-combat log in the game (L on the map).
-
-**Wake of the Ravager with the mod** is newer: the mod's patched sequel
-(`DSUNLOG2.EXE`) and its own helper (`DSCLOG2.EXE`) are built in the same
-way (`build\ds2o`). The Loader starts it on this program when the program
-has that build or can make it (its `builder` folder), and DOSBox otherwise; the Loader prepares the sequel's copies
-(its widened character sheets included) before each start, as for DOSBox.
-It has been played in Tyr through the Templar quarter to Kalaobuta's fight and compared with DOSBox
-there (a fight, saves both ways, the inventory, a level up); the mod's
-sequel needs its CD image as the plain sequel does (drive F:, from GOG's
-`game.gog`).
+**Wake of the Ravager with the mod**: the mod's patched sequel
+(`DSUNLOG2.EXE`) and its helper (`DSCLOG2.EXE`) are built the same way
+(`build\ds2o`). The Loader starts it on this program when the program has
+that build or can make it (its `builder` folder), and DOSBox otherwise; it
+prepares the sequel's copies (its widened character sheets included)
+before each start, as for DOSBox. The game reads the CD's files from the
+same `cd` folder as the plain sequel ([Wake of the Ravager's
+CD](#wake-of-the-ravagers-cd)), as drive F: (D: is the mod's folder).
 
 ## When something goes wrong
 
@@ -510,6 +505,8 @@ sequel needs its CD image as the plain sequel does (drive F:, from GOG's
 - **"... is not built yet, and the builder ... is not beside this program"**:
   the `builder` folder was not unzipped with `dsun.exe`. Unzip the release
   again, whole.
+- **"A game is already running"**: a game started from the same
+  Obsidian Edition folder is still open. Close it, or go back to it.
 - **The CD's files are missing** (Wake of the Ravager): the game folder
   has no `cd` folder and no `game.gog` to make it from, or the folder could
   not be written. See [Wake of the Ravager's CD](#wake-of-the-ravagers-cd).

@@ -13,7 +13,8 @@ tagged (Tagging, below); the checklist is what comes before.
   with their licences and where their source is), the licences of what is linked in
   (SDL2, Nuked OPL3, stb_vorbis, Spleen, mt32emu), `README.md`, `PLAYING.md`.
 - `darksun-recompiled-linux-x64.tar.gz` (`tools/package_linux.sh`), with the native launcher,
-  builder sources and notices. The linux-release job targets Ubuntu 22.04 and checks the tarball.
+  builder sources and notices, `README.md` and `PLAYING.md` (`tools/stage_release_builder.sh`, shared
+  with the zip). The linux-release job targets Ubuntu 22.04 and checks the tarball.
   The smoke job extracts it on Ubuntu 24.04 and, with the installers' secret, builds Shattered
   Lands and compares its title screen against the regression reference.
 - The tagged source.
@@ -43,7 +44,9 @@ the check, and its self-test, before the zip is uploaded).
    (`tools/bench_title.sh` for Shattered Lands, `tools/release_smoke.sh` for the sequel and both
    games with the mod); the window and the pointer still want a person.
 4. docs/STATUS.md says what was played through on this build, and what was not.
-5. CHANGELOG.md has the release's section.
+5. CHANGELOG.md has the release's section, with an entry for every user-visible pull request merged
+   since the last tag (`git log --first-parent <last tag>..main`), none of them left under an older
+   release's heading.
 6. README.md's "Status: alpha" section names this release, and no longer lists what it ships as
    coming with the next one.
 
@@ -59,8 +62,8 @@ as its `release_tag` (`gh api repos/daaki85/darksun-recompiled/actions/workflows
 -f ref=main -f inputs[release_tag]=vX.Y`): the release then makes the tag on that commit.
 
 After both smoke jobs pass, the workflow's `publish` job publishes the Windows zip and Linux
-tarball from the tagged commit. It uses `docs/releases/<tag>.md` as the release text. Include the
-notes from `docs/releases/unreleased.md` and merge the tag-specific file before tagging.
+tarball from the tagged commit, with `docs/releases/<tag>.md` as the release text: merge that file
+before tagging, or the job stops.
 
 An alpha uses the tag `vX.Y-alpha` and is published as a full release marked latest so it appears
 on the repository page. The title and release text identify it as an alpha. The text names the

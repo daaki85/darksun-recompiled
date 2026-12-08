@@ -13,8 +13,9 @@ to send back when something is off.
    folder beside `dsun.exe`.
 2. Start the mod once with *Start Obsidian Edition.bat*. The Loader's window
    should say the game runs as Dark Sun Recompiled, not DOSBox. If it says
-   DOSBox, the Loader did not find the program: run
-   `python -m dsloader launch --recompiled <path to dsun.exe>` once.
+   DOSBox, the Loader did not find the program: in a command prompt in the
+   mod's folder, run `py -3-64 -m dsloader launch --recompiled <path to dsun.exe>`
+   once (and check the Options tab's **Engine** section chooses no other).
 3. For the plain game, double-click `dsun.exe`: its picker offers the two
    games with the Obsidian Edition (the buttons marked OBSIDIAN EDITION,
    which start them through the mod's Loader), the same two games as GOG
@@ -56,7 +57,8 @@ mouse event in `dsun.log` (beside `dsun.exe`); that log settles it.
    of his own in the middle column), the Trustee, a shop.
 8. **The wide view.** The mouse wheel zooms the map in and out; a left click on the map outside
    the original view walks the party there; a talk's replies light under the pointer; an item
-   opened in the inventory shows on its parchment.
+   opened in the inventory shows on its parchment; each member's classes and kits show under the
+   inventory's message bar.
 
 ## When something goes wrong
 

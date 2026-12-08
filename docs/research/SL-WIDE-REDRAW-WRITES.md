@@ -14,6 +14,89 @@ For each checkpoint two child processes continued from the same suspended guest.
 
 The ranges describe these encounters. The implementation copies the conventional address space and VGA state because a different resource cache can direct stores elsewhere. XMS copies only referenced 4 KiB blocks.
 
+## Phase 2's first review: checks and timings
+
+Moved from [SHATTERED-LANDS-WIDE.md](../SHATTERED-LANDS-WIDE.md): what was checked and measured when the wide map was first reviewed (early December 2026), before the zoom, the glide and the centre drawn from the passes.
+
+### Lighting at midnight
+
+The midnight test combined phase 2 with #556’s helper. A private fixture
+used the active DAC and the Loader’s table builder to publish midnight and
+a torch on thing 0. The pens, Gedron and the fountain fight showed the
+blue table in the outer area. In the pens the fixture held the camera to
+let a walking carrier cross the native edge. Its feet moved from (1780,404)
+to (1752,376) while its centre stayed 8–20 pixels beyond the native right
+edge. The pool followed it across the rim. A separate Gedron walk starting
+on indoor floor 195 at tile (67,62) used the warm interior table. In the
+fountain fight at camera (728,1368), consecutive captures showed animation
+in the right rim. The three two-flip replay comparisons on this revision
+matched for both native pixels and guest state, including fight state 2.
+
+### Clicks and creatures in the outer map
+
+In a 960×540 window (before the rim walked the party), a click at (50,245) left the pens party at (1672,344), the camera at (1512,240) and the guest pointer at (253,46). A centre click at (524,241) delivered (189,80) to the game.
+
+The fountain ambush created five new creature entries with feet in the outer band in the wide sample. Their x coordinates were 1128–1144 at camera x=728, 80–96 pixels beyond the real view's right edge. A Gedron walk saw one new non-party creature in the rim and the short pens walk saw none. These are counts for these routes. The sampler compared slot and creature identity in the 520-entry combatant table at (load+3972h):0C36h and feet at DS:669Dh/669Fh, stride 32. A region change resets the comparison. Moving the same existing figure into view does not count. Avoiding the scripted pop-in would require a separate game/mod change to the spawn placement relative to the game camera, including scripts that place their own ambushers.
+
+### Play checks
+
+| Check | Observation |
+|---|---|
+| Pens, fountain-user fight, Gedron street | Two successive native flips matched in both replay processes for all three checkpoints. |
+| Stock SL | Walks in the pens and Gedron. The opening fight entered states 2 and 3 and returned to 0. Saved to slot 2 and loaded it. The overhead map and character inventory displayed at native resolution. |
+| SL with Obsidian | Pens and Gedron walks. The fountain fight finished after 38 fightout.sh passes with fight_on 0. A separate pens session wrote SAVQ02.SAV, loaded it from the QUICK page, walked and opened the overhead map. |
+| Wake of the Ravager | The stock Draxan ambush reached fight state 2, then 3, then 2 at 3CB0:0019h. The captures remained 320×200. |
+| Wide off | The menu regression passed. A stock inventory frame and a load-menu frame also matched the original #57 executable pixel for pixel. The stock and Obsidian generated directories passed their SHA-256 checks. The play logs above contained no “no function” lines. |
+
+Gedron used the game's own region-start command in a disposable image. The Loader playtest used its memory-file interface with a test-only Linux allocator mapping. The review folder contains eight 1920×1080 PNGs. The native comparisons use the nearest-neighbour 1440×1080 fit and side bars of the phase 1 window. Captures and local fixtures stay outside Git.
+
+### Timing before the first review
+
+The walk times the scripted opening, including the fight, under a fixed DOS clock. Guest flips and CPU composition are measured independently on the guest and display threads. The measurements exclude display-driver upload and physical scanout. Run tools/bench_wide.py with the player and the SL game directory to repeat the paired test.
+
+| Linux developer build (GCC 14, -O1) | Samples | Median | p95 |
+|---|---:|---:|---:|
+| Native map flip interval | 413 | 14.19 ms | 31.67 ms |
+| Wide map flip interval | 489 | 14.34 ms | 34.04 ms |
+| Four new pages and interface | 8 | 30.57 ms | 94.23 ms |
+| Cached pages and interface | 484 | 1.04 ms | 1.30 ms |
+| 1080p CPU composition | 2,630 | 1.07 ms | 1.86 ms |
+
+The Linux median flip interval increased 1.1%. Camera changes can exceed a 16.67 ms frame, particularly in the opening sequence. The sample counts differ because the route runs in wall time. On a separate warm pens walk, 21 four-page refreshes took 17.68 ms median and 22.40 ms p95.
+
+| GitHub Windows, release GCC module | Samples | Median | p95 |
+|---|---:|---:|---:|
+| Native map flip interval | 151 | 14.24 ms | 22.68 ms |
+| Wide map flip interval | 87 | 14.28 ms | 66.53 ms |
+| Four new pages and interface | 11 | 10.45 ms | 12.92 ms |
+| Cached pages and interface | 79 | 0.65 ms | 0.72 ms |
+| 1080p CPU composition | 2,857 | 1.14 ms | 1.54 ms |
+
+The Windows median game cadence held. The high-percentile interval grew on both systems. These wall-clock routes reached different numbers of flips, so the interval comparison alone cannot attribute every long frame to the renderer. A firm 60 Hz guarantee remains open. [Windows runner](https://github.com/daaki85/darksun-recompiled/actions/runs/47017650363/job/143952844177)
+
+The Linux title test used the same linked stock game objects and four simultaneous pairs of 28-second runs with CPU assignments reversed between pairs. Median throughput was 32,145 polls/s on phase 2 and 24,959 on main (51e1e35). All four pairs cleared the 3% slowdown limit. Absolute samples varied with host load.
+
+### Walking after the first review
+
+The Linux 150-second opening route measured a native flip interval of
+14.21 ms median and 35.02 ms p95 (413 flips). Wide measured 16.50 ms
+median and 34.55 ms p95 (493 flips). A one-page refresh including UI cost
+7.49 ms median and 11.45 ms p95 across this route. The eight multi-page
+fills cost 24.74 ms median and 42.41 ms p95. CPU composition measured
+1.07 ms median and 4.63 ms p95. Runs use wall-clock input and may spend
+different numbers of flips at a given location. Each reported slow
+interval is now paired with its preceding guest redraw in the benchmark log.
+
+On the Windows runner, wide p95 was 22.62 ms over 418 flips and native
+p95 was 23.46 ms over 415 flips. Their medians were 14.20 and 14.21 ms.
+A one-page refresh cost 2.82/3.52 ms median/p95, a page fill 7.72/13.16 ms
+and 1080p composition 0.68/1.07 ms. The 15-second interval followed a
+10.28 ms redraw. [Windows walk and per-frame results](https://github.com/daaki85/darksun-recompiled/actions/runs/47033516151/job/144005344927)
+
+### Changes shared with phase 1
+
+The display and mouse routing are in runtime/host.c. The shared VGA file supplies tagged scratch planes, scanline addressing and palette conversion. The panel file exposes the helper's existing picture and hides its old rectangle only in private guest memory. BIOS, DOS and dispatch isolate services reached by the guest draw. CMake includes the new renderer, legacy image tests explicitly select DS_WIDE=0 and the build workflow runs the walk benchmark. Phase 2 changes neither the lift nor the mod.
+
 ## Pens
 
     0A208–0A209 0A20C–0A20D 0A21E–0A21F 0A408–0A409 0A40C–0A40D 0A41E–0A41F 0A608–0A609 0A60C–0A60D

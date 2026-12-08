@@ -196,8 +196,8 @@ host folder), the utility's defaults, so a player need only press Enter.
 
 ## The mod (Obsidian Edition)
 
-The mod is three things: a patched `DSUN.EXE` (`DSUNLOG.EXE`: 253 small
-changes, most replacing a few bytes of code with an `INT` the helper
+The mod is three things: a patched `DSUN.EXE` (`DSUNLOG.EXE`: several hundred
+small changes, the Loader's `gamepatch.PATCHES`, most replacing a few bytes of code with an `INT` the helper
 answers), the helper `DSCLOG.EXE` (a resident DOS program, source in
 `dos/dsclog.asm`, that answers those interrupts, hooks DOS's file opens,
 the keyboard and the mouse, and keeps a ring of dice rolls), and the
@@ -352,8 +352,8 @@ which a wider map can later be drawn.
 ### Wake of the Ravager with the mod (`ds2o`)
 
 The mod's port to the sequel is the same three things: the patched copy
-`DSUNLOG2.EXE` (772 patches, 273 of them `INT F5h` and a site number, the
-helper's `SITE`), the helper `DSCLOG2.EXE` (`dos/dsclog2.asm`, header
+`DSUNLOG2.EXE` (some 900 patches, `ravager.PATCHES`, about a third of them
+`INT F5h` and a site number, the helper's `SITE`), the helper `DSCLOG2.EXE` (`dos/dsclog2.asm`, header
 `DSCLOGR1`) and the Loader's `dsloader/ravager.py`, which writes both and
 the data files' copies (`RESOURC2.GFF`, `GPLDAT2.GFF`, `OBJEX2.GFF`, the
 regions) into `<mod>/dos`, and widens the roster's and the saves'
@@ -431,8 +431,8 @@ counters that stop mean the game's thread did.
 With `DS_WIDE` on (the default) the window shows a 16:9 picture: the map around the game's own
 320x200 view is drawn by running the game's map drawing on a copy of its memory (a *map pass*),
 and the interface is laid over it at 5x. Its pages are its own:
-[WIDE-SCREENS.md](WIDE-SCREENS.md) (which screen gets which presentation, the pointer, the window
-layer, character creation), [SHATTERED-LANDS-WIDE.md](SHATTERED-LANDS-WIDE.md) (the map, the
+[WIDE-SCREENS.md](WIDE-SCREENS.md) (which screen gets which presentation, the pointer, the
+inventory board, the window layer, character creation), [SHATTERED-LANDS-WIDE.md](SHATTERED-LANDS-WIDE.md) (the map, the
 zoom, the figures in the outer map) and [RAVAGER-WIDE-MAP.md](RAVAGER-WIDE-MAP.md) (the sequel's
 map drawing). The measurements behind them are in research/RAVAGER-WIDE-REDRAW.md,
 research/RAVAGER-REDRAW-WRITES.md and research/SL-WIDE-REDRAW-WRITES.md.
@@ -445,9 +445,8 @@ research/RAVAGER-REDRAW-WRITES.md and research/SL-WIDE-REDRAW-WRITES.md.
 - The copy leaves out the marks the Loader finds the game's memory by (`runtime/wide_copy.h`),
   or the Loader would take the copy for the game.
 - The Obsidian Edition's Loader hands the wide screens their text in files it names in
-  environment variables: `DS_WIDE_CREATION` (the creation parchment, WIDE-SCREENS.md),
-  `DS_WIDE_ITEMS` (the item parchment's rows, `DSI2` to `DSI4`) and `DS_WIDE_SHEETS` (`DSS1`: each
-  party member's classes, kit and languages for the wide sheet), read by `runtime/wide_creation.c` and `runtime/wide_screens.c`.
+  environment variables: `DS_WIDE_CREATION` ([the creation parchment](WIDE-SCREENS.md#character-creation)),
+  `DS_WIDE_ITEMS` and `DS_WIDE_SHEETS` ([the inventory board](WIDE-SCREENS.md#the-inventory-and-shop-board)).
 
 ## Checking the translation
 
@@ -574,24 +573,10 @@ the card:
 through the chip offline tells whether a problem is in the stream or in the
 rendering.
 
-## Plans recorded so far
+## Plans
 
-- **Wake of the Ravager** uses the same Borland overlay format and engine;
-  `build_image.py` and the finder take its DSUN.EXE as they are, and its CD
-  audio plays from the OGG tracks GOG ships (done: [Both games in one
-  program](#both-games-in-one-program)).
-- **Figures.** Where *Wake of the Ravager* has an equivalent of a figure (a
-  character's on-map sprite) from *Shattered Lands*, the client should be able
-  to draw the *Shattered Lands* figure in its place, per the owner's
-  preference. The sequel's figures are larger, so this needs a mapping table
-  (sprite id to sprite id) and handling of the size difference; it belongs to
-  the resource-loading layer, once both games run. The data side is examined
-  in [FIGURES.md](research/FIGURES.md). The mod's Loader has since done it for
-  DOSBox, by rewriting the sequel's picture files (its `ravfigures`), and so
-  for this program too.
-- **The Obsidian Edition** patches DSUN.EXE in several hundred places with
-  `INT nn` instructions its DOS helper (DSCLOG) answers. The first route,
-  translating the patched EXE and the helper together, is the one built
-  (`ds1o`, `ds2o`: [The mod](#the-mod-obsidian-edition)); the second is to
-  move each patch into a C hook, shared between the two games where their
-  data structures agree.
+What comes next is in [PLAN.md](PLAN.md): the mod's patches as C hooks shared between the two
+games where their data agree (Phase 5's route B, Phase 7), and Wake of the Ravager's colours
+(Phase 10). Wake of the Ravager, the mod's builds (`ds1o`, `ds2o`) and Shattered Lands' figures in
+the sequel (the mod's Loader rewrites the sequel's picture files, [FIGURES.md](research/FIGURES.md))
+are done.

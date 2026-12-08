@@ -77,11 +77,13 @@ Lands ([Figures in the outer map](SHATTERED-LANDS-WIDE.md#figures-in-the-outer-m
 Tyr flips every 42 ms at rest, and between flips a figure that moves redraws
 its pages on the guest's tick.
 
-For the reduced-rate trial, set `DS_WIDE=1 DS_RAV_RIM_HZ=20` or use
-`15`. The compositor shifts the previous rim in world coordinates and
+A reduced rim rate, `DS_RAV_RIM_HZ=20` or `15` (the Obsidian Edition
+Loader's **Wake of the Ravager's map edge**; any other value draws every
+frame), changes the redraw: the compositor shifts the previous rim in world coordinates and
 refreshes one quadrant per eligible flip, with a full fill after entry or a
 large camera jump. These settings cap the refresh rate. The effective rate
-also depends on guest flips. The stock centre is sampled at every present.
+also depends on guest flips. The centre is still drawn at every flip, by its own pass
+([one picture](SHATTERED-LANDS-WIDE.md#one-picture-the-centre-from-the-passes)).
 The packaged benchmark measures intervals between game flips and intervals
 between completed 1920×1080 SDL software presentations separately.
 
