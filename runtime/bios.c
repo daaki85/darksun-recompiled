@@ -15,6 +15,7 @@
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 int g_recomp_tick_budget = 1000;
 
@@ -135,6 +136,44 @@ static int g_pit_latch_hi, g_pit_wlo, g_pit_mode;
 static uint16_t g_pit_latch;
 static uint16_t g_pit_load;
 static uint8_t g_port61;
+
+/* ---- the real-time clock (CMOS, ports 70h/71h) ----------------------------------
+ * The mod's helpers (SHARED_rtc_second) read register 0, the seconds, to bound their
+ * waits for the Loader when the BIOS tick stands still: two changes of the second
+ * end a wait. With no clock here every read gave FFh, the second never changed, and
+ * such a wait ran on until its BIOS-tick limit. Registers 0/2/4/6-9 (seconds,
+ * minutes, hours, weekday, day, month, year) come from the host's clock in BCD;
+ * A: no update in progress, 32.768 kHz base, 1024 Hz rate; B: 24-hour, BCD, no
+ * interrupts; C: no interrupt pending; D: battery good; 32h: the century. */
+static uint8_t g_cmos_index;
+
+static uint8_t bcd(int v) { return (uint8_t)(((v / 10) % 10) << 4 | (v % 10)); }
+
+static uint8_t cmos_read(uint8_t reg)
+{
+    time_t now = time(NULL);
+    struct tm t;
+#ifdef _WIN32
+    localtime_s(&t, &now);
+#else
+    localtime_r(&now, &t);
+#endif
+    switch (reg) {
+    case 0x00: return bcd(t.tm_sec > 59 ? 59 : t.tm_sec);
+    case 0x02: return bcd(t.tm_min);
+    case 0x04: return bcd(t.tm_hour);
+    case 0x06: return bcd(t.tm_wday + 1);
+    case 0x07: return bcd(t.tm_mday);
+    case 0x08: return bcd(t.tm_mon + 1);
+    case 0x09: return bcd(t.tm_year % 100);
+    case 0x0A: return 0x26;
+    case 0x0B: return 0x02;
+    case 0x0C: return 0x00;
+    case 0x0D: return 0x80;
+    case 0x32: return bcd(1900 + t.tm_year >= 2000 ? 20 : 19);
+    default:   return 0x00;   /* alarms and the configuration bytes: nothing set */
+    }
+}
 static unsigned long g_ticks_delivered;
 
 void irq_raise(int irq) { __atomic_fetch_or(&g_irq_pending, 1u << irq, __ATOMIC_SEQ_CST); }
@@ -332,6 +371,7 @@ uint8_t port_in8(CPU *cpu, uint16_t port)
     case 0x61: return g_port61 ^= 0x10;          /* refresh toggle */
     case 0x64: return 0x14;
     case 0x201: return 0xFF;                      /* no joystick */
+    case 0x71: return cmos_read(g_cmos_index);
     }
     { static int n; if (n++ < 40) trace("[port] in %03X: nothing there\n", port); }
     return 0xFF;                                  /* nothing there: no sound card */
@@ -361,6 +401,8 @@ void port_out8(CPU *cpu, uint16_t port, uint8_t val)
     case 0xA1: g_pic_mask2 = val; return;
     case 0x40: case 0x41: case 0x42: case 0x43: pit_write(port, val); return;
     case 0x61: g_port61 = val; return;
+    case 0x70: g_cmos_index = val & 0x7F; return;  /* (bit 7: the NMI mask) */
+    case 0x71: return;                              /* the clock is the host's: not set */
     }
     { static int n; if (n++ < 40) trace("[port] out %03X %02X: nothing there\n", port, val); }
 }
