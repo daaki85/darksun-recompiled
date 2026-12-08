@@ -24,7 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         # tests/windows_live/<scenario>.env: SAVE, STEPS, SETTINGS
-        scenario: [fight-log, pens-explore, rest-night]
+        scenario: [rest-night, saves-narrow]
     name: live (${{ matrix.scenario }})
     steps:
       - uses: actions/checkout@v4

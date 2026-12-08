@@ -15,15 +15,15 @@ about four times a second (out/frames, the game's pictures: only ever encrypted)
 spans asked for are made from them.
 
     python tests/windows_live_play.py --dsun rel/darksun-recompiled/dsun.exe --mod mod/obsidian-edition \\
-        --sl-dir game/ds1 --save mod/playtest/saves/fountain-user --steps fight --out out/live
+        --sl-dir game/ds1 --save mod/playtest/saves/fountain-user --steps "fight detail gif:fight" --out out/live
 
-STEPS, done in order after the save is loaded (comma-separated): fight[:SECONDS] (the fight a save
+STEPS, done in order after the save is loaded (space-separated): fight[:SECONDS] (the fight a save
 starts on loading, its speech clicked away first: fountain-user), turns[:SECONDS] (a fight already on),
 detail (the panel's level chip clicked: Short -> Detail), large (its + clicked: expanded),
 quicksave (F5), inventory (I, each portrait, Escape), walk (the party walked about the wide map),
 edges (the pointer held at each edge of the window, the map scrolling), wheel (the map zoomed in and out),
-rest:X,Y (the eye on a fire ring at the game's X,Y and a click: a rest), wait:SECONDS, key:NAME,
-click:X,Y (the game's 320x200), wide:X,Y (the 1920x1080 picture), gif:NAME (the frames since the last
+rest:X,Y (the eye on a fire ring at X,Y of the 1920x1080 picture and a click: a rest), wait:SECONDS, key:NAME,
+type:TEXT, loads (the save files listed), click:X,Y (the game's 320x200), wide:X,Y (the 1920x1080 picture), gif:NAME (the frames since the last
 gif: step as NAME.gif). Windows only.
 """
 import argparse
@@ -57,8 +57,9 @@ def key(name, hold=0.08):
 class Game:
     """The game's window on the screen, its pictures and its input."""
 
-    def __init__(self, hwnd, rect, out):
+    def __init__(self, hwnd, rect, out, narrow=False):
         self.hwnd = hwnd
+        self.narrow = narrow  # (the wide view off: the game's own 4:3 picture fills the window)
         self.x, self.y, self.w, self.h = rect
         self.scale = min(self.w / 1920, self.h / 1080)
         self.ox = self.x + (self.w - 1920 * self.scale) / 2
@@ -98,6 +99,8 @@ class Game:
         return self.ox + px * self.scale, self.oy + py * self.scale
 
     def guest(self, gx, gy):  # the game's 320x200 point (5x at (160, 40) of the 1920x1080 picture)
+        if self.narrow:
+            return self.x + (gx + 0.5) * self.w / 320, self.y + (gy + 0.5) * self.h / 200
         return self.wide(160 + 5 * gx, 40 + 5 * gy)
 
     def click(self, sx, sy, right=False):
@@ -192,8 +195,8 @@ def main():
     sys.path.insert(0, os.path.abspath(a.mod))
     from dsloader import launch
     launch.update_settings({"game_dir": sl, launch.WIDE_SETTING: "960x540"})
+    import json
     if a.settings:
-        import json
         launch.update_settings(json.loads(a.settings))
         log(f"the Loader's settings: {a.settings}")
     g = None
@@ -214,7 +217,8 @@ def main():
             return 1
         hwnd, title, gpid, rect = game
         log(f"game window {title!r} pid {gpid} {rect}")
-        g = Game(hwnd, rect, out)
+        narrow = bool(a.settings) and json.loads(a.settings).get(launch.WIDE_VIEW_SETTING) is False
+        g = Game(hwnd, rect, out, narrow)
         user32.SetForegroundWindow(hwnd)
         move(*g.wide(960, 540))
         time.sleep(4)
@@ -228,7 +232,7 @@ def main():
         g.click(*g.guest(250, 48))
         time.sleep(30)
         log("loaded")
-        for step in a.steps.split(","):
+        for step in a.steps.split():
             name, _, arg = step.partition(":")
             user32.SetForegroundWindow(hwnd)
             log(f"step {step}")
@@ -280,7 +284,7 @@ def main():
                 for _ in range(2):  # (the arrow, the sword, the eye)
                     g.click(*g.wide(960, 900), right=True)
                     time.sleep(0.6)
-                g.click(*g.guest(x, y))
+                g.click(*g.wide(x, y))
                 time.sleep(10)
                 g.click(*g.wide(960, 900), right=True)
                 time.sleep(0.6)
@@ -289,6 +293,14 @@ def main():
             elif name == "key":
                 key(arg)
                 time.sleep(1)
+            elif name == "type":  # (letters and digits, as a save's name)
+                for c in arg.upper():
+                    key(c)
+                    time.sleep(0.15)
+                time.sleep(0.5)
+            elif name == "loads":  # (the saves on the disk now, with their times)
+                for f in sorted(glob.glob(os.path.join(sl, "SAV*.SAV"))):
+                    log(f"  {os.path.basename(f)} {os.path.getsize(f)} bytes, {time.strftime('%H:%M:%S', time.localtime(os.path.getmtime(f)))}")
             elif name == "click":
                 g.click(*g.guest(*(int(v) for v in arg.split(","))))
                 time.sleep(1)
