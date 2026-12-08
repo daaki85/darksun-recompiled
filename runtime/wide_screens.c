@@ -221,10 +221,16 @@ static void read_party_text(CPU *cpu,unsigned ds)
     static uint64_t next_read;
     static const char *party_file="not read yet";
     static uint64_t party_read_at;
-    const char *path=SDL_getenv("DS_WIDE_SHEETS");
+    /* (read_item_rows first, and the name copied: on Windows SDL_getenv answers every name in one
+     * buffer, so the item file's name, asked for after, replaced this one and the party's file was
+     * never read there: no class lines, READ or claw/bite THAC0 on Daaki's PC, 2026-12-08) */
     unsigned member=wide_inventory_member(cpu);
     board_member=member<4?member:0;
     read_item_rows();
+    static char sheets_path[1024];
+    const char *named=SDL_getenv("DS_WIDE_SHEETS");
+    snprintf(sheets_path,sizeof sheets_path,"%s",named?named:"");
+    const char *path=named?sheets_path:NULL;
     unsigned bytes=sequel?0x48:0x47;
     unsigned table=mem_read32(cpu,ds,sequel?0x19c5:0x1661);
     unsigned at=(table>>16)*16+(table&0xffff)+member*bytes;
