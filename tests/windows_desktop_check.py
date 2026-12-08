@@ -164,6 +164,11 @@ def main():
     run = Run(a.out)
     with open(os.path.join(home, "dsun.ini"), "a", encoding="utf-8") as f:  # (a player's remembered folders)
         f.write(f"ds1={os.path.abspath(a.sl_dir)}\nmod={os.path.abspath(a.mod)}\n")
+    # The Loader's Game window 960x540 (its Options' smallest 16:9 size), so the whole window is on the
+    # runner's 1024x768 screen: the default 1280x720 hung off its left edge.
+    sys.path.insert(0, os.path.abspath(a.mod))
+    from dsloader import launch
+    launch.update_settings({launch.WIDE_SETTING: "960x540"})
     w, h = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
     print(f"screen {w}x{h}", flush=True)
     procs = []
@@ -241,6 +246,21 @@ def main():
         click(*wide(138, 360))
         time.sleep(3)
         run.shot("inventory-kratchek")
+        for px, py in ((138, 745), (1700, 420)):
+            move(*wide(px, py))
+            time.sleep(1.5)
+            run.shot(f"inventory-kratchek-pointer-{px}-{py}")
+        # Back to the map with Escape and the pointer moved on: the Ravager run left a second, smaller
+        # arrow where the pointer was when the inventory shut (#150's case)
+        key(VK["ESC"])
+        time.sleep(3)
+        run.shot("map-after-inventory")
+        for px, py in ((600, 300), (1300, 700), (900, 850)):
+            for step in range(6):
+                move(*wide(1700 + (px - 1700) * (step + 1) / 6, 420 + (py - 420) * (step + 1) / 6))
+                time.sleep(0.05)
+            time.sleep(1)
+            run.shot(f"map-after-inventory-pointer-{px}-{py}")
         # 3. A second start while the game runs
         second = subprocess.Popen([dsun], cwd=home)
         procs.append(second)
