@@ -141,6 +141,14 @@ static void read_item_rows(void)
         }
         for (unsigned i=0;i<4;i++) one_hand_names[i][15]=0;
     }
+    { /* (each change logged, as for the party's file: a player's dsun.log says whether it came) */
+        static int said=-2;
+        int now_state=!file?-1:(int)item_row_count;
+        if ((now_state<0)!=(said<0) || (now_state==0)!=(said==0)) {
+            fprintf(stderr,"[wide-sheet] the Loader's item file %s: %s, %u rows\n",path,!file?"missing":version?"read":"unreadable",item_row_count);
+        }
+        said=now_state;
+    }
     if (file) SDL_RWclose(file);
 }
 
@@ -212,6 +220,7 @@ static void read_party_text(CPU *cpu,unsigned ds)
 {
     static uint64_t next_read;
     static const char *party_file="not read yet";
+    static uint64_t party_read_at;
     const char *path=SDL_getenv("DS_WIDE_SHEETS");
     unsigned member=wide_inventory_member(cpu);
     board_member=member<4?member:0;
@@ -226,16 +235,39 @@ static void read_party_text(CPU *cpu,unsigned ds)
     uint64_t now=host_us();
     if (now>=next_read) {
         next_read=now+150000;
+        /* The whole file in one read, then checked: a failed or short read keeps the last good copy
+         * (Daaki's Windows dsun.log, 2026-12-08: "file not the Loader's" once, the lines then gone),
+         * and each change of state is logged with what was found, so a player's log says why. */
+        static uint8_t buf[4+sizeof party_text+sizeof natural_hit];
+        static char said_state[160];
+        char state[160];
+        SDL_ClearError();
         SDL_RWops *file=SDL_RWFromFile(path,"rb");
-        char header[4];
-        memset(natural_hit,-128,sizeof natural_hit);
-        party_file=!file?"missing":SDL_RWread(file,header,4,1)!=1 || memcmp(header,"DSS1",4)?"not the Loader's":
-                   SDL_RWread(file,party_text,sizeof party_text,1)!=1?"short":"read";
-        if (strcmp(party_file,"read"))
-            memset(party_text,0,sizeof party_text);
-        else if (SDL_RWread(file,natural_hit,1,sizeof natural_hit)!=sizeof natural_hit)
-            memset(natural_hit,-128,sizeof natural_hit);
+        Sint64 size=file?SDL_RWsize(file):-1;
+        size_t got=file?SDL_RWread(file,buf,1,sizeof buf):0;
         if (file) SDL_RWclose(file);
+        if (!file)
+            snprintf(state,sizeof state,"missing (%s)",SDL_GetError());
+        else if (got<4+sizeof party_text || memcmp(buf,"DSS1",4))
+            snprintf(state,sizeof state,"unreadable (%u of %lld bytes read, begins %02X %02X %02X %02X; %s)",(unsigned)got,
+                     (long long)size,got>0?buf[0]:0,got>1?buf[1]:0,got>2?buf[2]:0,got>3?buf[3]:0,SDL_GetError());
+        else {
+            snprintf(state,sizeof state,"read");
+            memcpy(party_text,buf+4,sizeof party_text);
+            if (got==sizeof buf) memcpy(natural_hit,buf+4+sizeof party_text,sizeof natural_hit);
+            else memset(natural_hit,-128,sizeof natural_hit);
+            party_read_at=now;
+        }
+        if (strcmp(state,said_state)) {
+            strcpy(said_state,state);
+            fprintf(stderr,"[wide-sheet] the Loader's file %s: %s\n",path,state);
+        }
+        party_file=strcmp(state,"read")?"not read now":"read";
+        /* (gone for good, the Loader closed: its old rows aren't kept past 3 seconds) */
+        if (strcmp(state,"read") && now-party_read_at>3000000) {
+            memset(party_text,0,sizeof party_text);
+            memset(natural_hit,-128,sizeof natural_hit);
+        }
     }
     /* The row is the one whose sheet is this one: the Loader numbers its rows by creature, the
        sheet table by sheet, and its copy is up to a pass old (a few changed bytes: hit points,
