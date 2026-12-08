@@ -103,6 +103,51 @@ class Game:
             return self.x + (gx + 0.5) * self.w / 320, self.y + (gy + 0.5) * self.h / 200
         return self.wide(160 + 5 * gx, 40 + 5 * gy)
 
+    def rel(self, dx, dy, step=8):  # (relative moves, as a mouse sends them: DOSBox-X holds the pointer)
+        while dx or dy:
+            sx = max(-step, min(step, dx))
+            sy = max(-step, min(step, dy))
+            send(INPUT(INPUT_MOUSE, _U(mi=MOUSEINPUT(sx, sy, 0, 0x0001, 0, 0))))
+            dx -= sx
+            dy -= sy
+            time.sleep(0.004)
+
+    def pin(self):  # the game's pointer to its top left corner
+        self.rel(-1600, -1000, 40)
+        time.sleep(0.4)
+
+    def calibrate(self):
+        """Mouse units a game pixel, read from the pointer's move in two pictures (DOSBox-X)."""
+        self.pin()
+        a = np.asarray(self.grab()).astype(int)
+        self.rel(160, 100)
+        time.sleep(0.6)
+        b = np.asarray(self.grab()).astype(int)
+        d = np.abs(a - b).sum(axis=2) > 40
+        d[: int(self.h * 0.12), : int(self.w * 0.08)] = False  # (where it was)
+        ys, xs = np.nonzero(d)
+        if len(xs) < 5:
+            self.fx = self.fy = None
+            return None
+        gx, gy = xs.min() * 320 / self.w, ys.min() * 200 / self.h
+        self.fx, self.fy = 160 / max(gx, 1), 100 / max(gy, 1)
+        return gx, gy, self.fx, self.fy
+
+    def press(self, right=False):
+        down, up = (MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP) if right else (MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP)
+        send(INPUT(INPUT_MOUSE, _U(mi=MOUSEINPUT(0, 0, 0, down, 0, 0))))
+        time.sleep(0.12)
+        send(INPUT(INPUT_MOUSE, _U(mi=MOUSEINPUT(0, 0, 0, up, 0, 0))))
+
+    def gclick(self, gx, gy, right=False):  # a click at the game's point, either engine
+        if getattr(self, "relative", False):
+            self.pin()
+            self.rel(round(gx * self.fx), round(gy * self.fy))
+            time.sleep(0.3)
+            self.press(right)
+        else:
+            self.click(*self.guest(gx, gy), right=right)
+
     def click(self, sx, sy, right=False):
         move(sx, sy)
         time.sleep(0.15)
@@ -127,7 +172,8 @@ class Game:
         names = [os.path.join(self.frames, f"f{i:05d}.png") for i in range(self.gif_from, last)]
         self.gif_from = last
         frames = []
-        for p in names[::2]:  # (two frames a second; shown at twice that: a fight's minute in 30 s)
+        step = max(2, len(names) // 240)  # (two frames a second, at most 240: a long stretch sped up)
+        for p in names[::step]:  # (shown at twice that: a fight's minute in 30 s)
             im = Image.open(p).convert("RGB")
             if im.width != width:
                 im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
@@ -171,6 +217,8 @@ def main():
     ap.add_argument("--steps", required=True)
     ap.add_argument("--settings", default="")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--engine", default="recompiled", choices=("recompiled", "dosbox-x"),
+                    help="dosbox-x: the Loader started as Start Obsidian Edition.bat starts it, the game in the DOSBox-X in the mod's dosbox-x folder")
     a = ap.parse_args()
     dsun = os.path.abspath(a.dsun)
     home = os.path.dirname(dsun)
@@ -200,6 +248,9 @@ def main():
         launch.update_settings(json.loads(a.settings))
         log(f"the Loader's settings: {a.settings}")
     g = None
+    if a.engine == "dosbox-x":
+        launch.update_settings({"engine": "dosbox-x", "window_scale": 2})
+        return play_dosboxx(a, sl, out, log, saves_before, launch)
     try:
         picker = subprocess.Popen([dsun], cwd=home)
         got = wait_for(lambda: dsun_window(), 30)
@@ -232,13 +283,24 @@ def main():
         g.click(*g.guest(250, 48))
         time.sleep(30)
         log("loaded")
+        rc = run_steps(g, a, sl, hwnd, gpid, out, log)
+        if rc is not None:
+            return rc
+        log("steps done; the game still running")
+        return 0
+    finally:
+        finish(g, sl, home, out, log, saves_before, notes)
+
+
+def run_steps(g, a, sl, hwnd, gpid, out, log):
+    if True:
         for step in a.steps.split():
             name, _, arg = step.partition(":")
             user32.SetForegroundWindow(hwnd)
             log(f"step {step}")
             if name == "fight":
                 for _ in range(5):  # (the ambush's speech: five clicks on it start the fight)
-                    g.click(*g.guest(160, 30))
+                    g.gclick(160, 30)
                     time.sleep(3)
                 move(*g.wide(960, 300))
                 turns(g, int(arg or 150), log)
@@ -302,7 +364,7 @@ def main():
                 for f in sorted(glob.glob(os.path.join(sl, "SAV*.SAV"))):
                     log(f"  {os.path.basename(f)} {os.path.getsize(f)} bytes, {time.strftime('%H:%M:%S', time.localtime(os.path.getmtime(f)))}")
             elif name == "click":
-                g.click(*g.guest(*(int(v) for v in arg.split(","))))
+                g.gclick(*(int(v) for v in arg.split(",")))
                 time.sleep(1)
             elif name == "wide":
                 g.click(*g.wide(*(int(v) for v in arg.split(","))))
@@ -315,31 +377,88 @@ def main():
             if not alive:
                 log(f"FAIL: the game's window is gone after {step}")
                 return 1
+    return None
+
+
+def finish(g, sl, home, out, log, saves_before, notes):
+    if g:
+        g.stop = True
+        time.sleep(0.5)
+        log(f"{g.n} frames recorded")
+    for f in sorted(glob.glob(os.path.join(sl, "SAV*.SAV"))):
+        n = os.path.basename(f)
+        if saves_before.get(n) != os.path.getmtime(f):
+            log(f"save written: {n} ({os.path.getsize(f)} bytes)")
+    for p in (os.path.join(home, "loader.log"), os.path.join(home, "dsun.log")) + tuple(glob.glob(os.path.join(home, "dosbox-x", "*.log"))):
+        if os.path.exists(p):
+            name = os.path.basename(p)
+            shutil.copy2(p, os.path.join(out, name))
+            with open(p, encoding="utf-8", errors="replace") as f:
+                lines = f.read().splitlines()
+            for pat in ("Traceback", "Error", "warning", "no function at", "unhandled", "fatal", "twice"):
+                hits = [l for l in lines if pat in l]
+                if hits:
+                    log(f"{name}: {len(hits)} line(s) with {pat!r}, the last: {hits[-1][:240]}")
+    for hwnd_, title_, proc, pid, rect_ in windows():
+        if proc.lower() in ("dsun.exe", "dosbox-x.exe", "python.exe", "pythonw.exe", "py.exe") and pid != os.getpid():
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True)
+    if notes:
+        notes.close()
+
+
+def play_dosboxx(a, sl, out, log, saves_before, launch):
+    """The mod on DOSBox-X: the Loader started as the .bat starts it (pythonw -m dsloader launch), the
+    game in the DOSBox-X of the mod's dosbox-x folder; clicks by relative moves (DOSBox-X holds the
+    pointer once clicked), calibrated from the pointer's move in two pictures."""
+    mod = os.path.abspath(a.mod)
+    g = None
+    try:
+        loader = subprocess.Popen([sys.executable, "-m", "dsloader", "launch", "--game-dir", sl], cwd=mod,
+                                  stdout=open(os.path.join(out, "loader-stdout.txt"), "w"), stderr=subprocess.STDOUT)
+
+        def dbx():
+            for hwnd, title, proc, pid, rect in windows():
+                if proc.lower() == "dosbox-x.exe" and rect[2] >= 400:
+                    return hwnd, title, pid, rect
+            return None
+        game = wait_for(dbx, 120)
+        if not game:
+            log("FAIL: no DOSBox-X window")
+            return 1
+        hwnd, title, gpid, rect = game
+        log(f"DOSBox-X window {title!r} pid {gpid} {rect}")
+        g = Game(hwnd, rect, out, narrow=True)
+        g.relative = True
+        user32.SetForegroundWindow(hwnd)
+        time.sleep(3)
+        g.click(*g.guest(160, 100))  # (the click that hands DOSBox-X the mouse; the intro takes it)
+        time.sleep(2)
+        for _ in range(5):
+            key("ESC")
+            time.sleep(3)
+        got = g.calibrate()
+        log(f"the pointer's calibration: {got}")
+        if not got:
+            log("FAIL: the game's pointer not found to calibrate")
+            return 1
+        g.gclick(160, 106)
+        time.sleep(8)
+        g.gclick(130, 67)
+        time.sleep(4)
+        g.gclick(250, 48)
+        time.sleep(30)
+        log("loaded")
+        rc = run_steps(g, a, sl, hwnd, gpid, out, log)
+        if rc is not None:
+            return rc
         log("steps done; the game still running")
         return 0
     finally:
-        if g:
-            g.stop = True
-            time.sleep(0.5)
-            log(f"{g.n} frames recorded")
-        for f in sorted(glob.glob(os.path.join(sl, "SAV*.SAV"))):
-            n = os.path.basename(f)
-            if saves_before.get(n) != os.path.getmtime(f):
-                log(f"save written: {n} ({os.path.getsize(f)} bytes)")
-        for name in ("loader.log", "dsun.log"):
-            p = os.path.join(home, name)
-            if os.path.exists(p):
-                shutil.copy2(p, os.path.join(out, name))
-                with open(p, encoding="utf-8", errors="replace") as f:
-                    lines = f.read().splitlines()
-                for pat in ("Traceback", "Error", "warning", "no function at", "unhandled", "fatal", "twice"):
-                    hits = [l for l in lines if pat in l]
-                    if hits:
-                        log(f"{name}: {len(hits)} line(s) with {pat!r}, the last: {hits[-1][:240]}")
-        for hwnd_, title_, proc, pid, rect_ in windows():
-            if proc.lower() in ("dsun.exe", "python.exe", "pythonw.exe", "py.exe") and pid != os.getpid():
-                subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True)
-        notes.close()
+        finish(g, sl, launch.HERE, out, log, saves_before, None)
+        try:
+            loader.kill()
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":

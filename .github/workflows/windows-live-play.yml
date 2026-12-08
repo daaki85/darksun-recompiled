@@ -24,7 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         # tests/windows_live/<scenario>.env: SAVE, STEPS, SETTINGS
-        scenario: [rest-night, saves-narrow]
+        scenario: [dbx-pens, legcrusher-fight, long-pens]
     name: live (${{ matrix.scenario }})
     steps:
       - uses: actions/checkout@v4
@@ -57,7 +57,16 @@ jobs:
           git -C mod checkout -q --detach "$MOD_COMMIT"
           git -C mod log -1 --format='the mod at %h %cs %s'
       - run: python -m pip install -q numpy
+      - name: DOSBox-X for Windows in the mod's dosbox-x folder, as a release has it (DOSBox-X scenarios)
+        if: startsWith(matrix.scenario, 'dbx-')
+        env: { DOSBOX_X_VERSION: '2026.10.01', DOSBOX_X_SHA256: '3c50915e63aefe35777d65ebb4391a06b4a2c2342e4c75cbee6bbda4c6916e33' }
+        run: |
+          python -c "import zipfile; zipfile.ZipFile('dbx.zip', 'w').close()"
+          python mod/.github/scripts/add_dosbox_x.py dbx.zip obsidian-edition
+          python -m zipfile -e dbx.zip mod/
+          ls -l mod/obsidian-edition/dosbox-x
       - name: The build a player's first start makes, through the Loader
+        if: ${{ !startsWith(matrix.scenario, 'dbx-') }}
         run: |
           python tests/windows_loader_play.py --game sl --mod mod/obsidian-edition --sl-dir game/ds1 --rav-dir game/ds2 \
             --dsun rel/darksun-recompiled/dsun.exe --seconds 15 --out out/build --no-party-check | grep -v '^ *[0-9.]* \[' | tail -20
@@ -66,7 +75,7 @@ jobs:
         run: |
           . tests/windows_live/${{ matrix.scenario }}.env
           python tests/windows_live_play.py --dsun rel/darksun-recompiled/dsun.exe --mod mod/obsidian-edition \
-            --sl-dir game/ds1 --save "mod/playtest/saves/$SAVE" --steps "$STEPS" --settings "${SETTINGS:-}" --out out/live \
+            --sl-dir game/ds1 --save "mod/playtest/saves/$SAVE" --steps "$STEPS" --settings "${SETTINGS:-}" --engine "${ENGINE:-recompiled}" --out out/live \
             | tee play.txt; status=${PIPESTATUS[0]}
           { echo "### ${{ matrix.scenario }}"; echo '```'; tail -60 play.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $status
