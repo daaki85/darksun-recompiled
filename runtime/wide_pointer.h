@@ -20,6 +20,8 @@ enum { WIDE_POINTER_AROUND = 8 };
 enum { WIDE_POINTER_KNOWN = 16 };
 /* The fewest pixels a known shape has for a whole copy of it elsewhere to be taken for a pointer. */
 enum { WIDE_POINTER_STRAY_LEAST = 12 };
+/* The game's last places kept, and how near one (or the mouse) a stray copy lies, in pixels. */
+enum { WIDE_POINTER_PLACES = 8, WIDE_POINTER_STRAY_NEAR = 2 };
 
 typedef struct {
     uint8_t shape[WIDE_POINTER_MAX][WIDE_POINTER_MAX], mask[WIDE_POINTER_MAX][WIDE_POINTER_MAX];
@@ -37,6 +39,8 @@ typedef struct {
     int seen;                           /* the last picture had the game's pointer, marked */
     WidePointerShape known[WIDE_POINTER_KNOWN];   /* (shapes the game drew marked, whole) */
     int known_count, known_next;
+    int place_x[WIDE_POINTER_PLACES], place_y[WIDE_POINTER_PLACES];  /* (where the game said it drew it lately) */
+    int place_count, place_next;
 } WidePointer;
 
 /* Learn from one picture of the game: what lies under its pointer, and the
@@ -54,11 +58,15 @@ void wide_pointer_track(WidePointer *p, const uint8_t *live, const uint8_t *poin
  * picture has not changed since; the pointer is what differs from it. POINTER (cleared, then set) gets its pixels. */
 void wide_pointer_track_box(WidePointer *p, const uint8_t *live, uint8_t *pointer,
                             int bx, int by, int bw, int bh, int mx, int my);
-/* Whole copies of a known shape in LIVE that POINTER does not hold yet: the game's pointer
- * caught where the game drew it a moment before or after the place it gives (the picture is
- * read while the game moves it), or a copy left behind. Their pixels join POINTER, to be hidden
- * from the picture around them (what lies under them is not known). Returns how many. */
-int wide_pointer_strays(const WidePointer *p, const uint8_t *live, uint8_t *pointer);
+/* Note where the game says it drew its pointer in this picture (kept: the last few places). */
+void wide_pointer_place(WidePointer *p, int x, int y);
+/* Whole copies of the shape the game draws now in LIVE that POINTER does not hold yet, lying
+ * where the game said it drew it lately or where the mouse (MX, MY) is: the game's pointer
+ * caught a moment before or after the place it gives (the picture is read while the game moves
+ * it). Their pixels join POINTER, to be hidden from the picture around them (what lies under
+ * them is not known). A copy elsewhere is picture: an item or spell the pointer once carried
+ * is also drawn in its square. Returns how many. */
+int wide_pointer_strays(const WidePointer *p, const uint8_t *live, uint8_t *pointer, int mx, int my);
 /* The picture as it would be with no pointer in it: OUT gets LIVE with the
  * pointer's pixels replaced, NO_POINTER is cleared. */
 void wide_pointer_hide(const WidePointer *p, const uint8_t *live, const uint8_t *pointer,

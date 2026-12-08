@@ -58,9 +58,12 @@ box unknown; a pointer hidden there takes the picture beside it in its row. A pi
 the game has its arrow lifted does not drop ours: only 30 pictures in a row without it do (the game
 hid it). A pointer cut by the screen's edge is not taken for the shape, which once left a thin bar.
 A map pass copies nothing still marked as the pointer's into the wide picture.
-Wherever ours is drawn, every other whole copy of a shape the game drew marked is hidden too (from
-the picture beside it in its row): the picture is read while the game moves its arrow, so it can
-hold the arrow where the game has not yet said it is, or not yet taken it from where it was. The
+Wherever ours is drawn, every other whole copy of the shape the game draws now is hidden too (from
+the picture beside it in its row), if it lies where the game said it drew its pointer in the last 8
+places or where the mouse is (2 pixels either way): the picture is read while the game moves its
+arrow, so it can hold the arrow where the game has not yet said it is, or not yet taken it from
+where it was. Not a copy anywhere, nor of a shape it drew once: an item or spell the pointer
+carried is also the picture in its square, and those vanished (Daaki's videos, 7 December). The
 inventory and shop board is drawn from a picture two pictures old, and there such a copy trailed
 ours at a fixed distance (Daaki's double pointer, Windows, 7 December). The log's `[wide] ... stray`
 line says when it happens.
