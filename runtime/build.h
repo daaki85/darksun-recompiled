@@ -20,6 +20,7 @@ int ask(int headless, const GameDesc *g, const char *text);   /* build G now? (1
 #define BUILD_OTHER_EXIT 75
 extern const char *g_build_both_offer;          /* the other game's name, or NULL: no Build both button */
 extern int g_build_both_chosen, g_build_yes;
-void say(int headless, const char *text);       /* a message, in a box unless headless (main.c) */
+int build_other(const GameDesc *game, const GameDesc *other, const char *other_dir, int headless, const char *argv0);
+void say(int headless, const char *text);       /* a message, in a box unless headless */
 
 #endif

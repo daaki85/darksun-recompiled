@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Code audit of 8 December** (no change in play; mod report `reports/audit-2026-12-08.md`)
+- The real-time clock is `runtime/rtc.c` of its own, out of `bios.c` (back under 1,000 lines).
+- Build both's second build and the picker's restart, and `say`, are `runtime/build.c`'s, beside the
+  build question, out of `main.c` (back to 1,000 lines).
+- The wide map's window edge (where the game is shown its own screen's edge, to scroll) is one rule
+  (`at_window_edge`, `edge_point`) for the rim's point and the map's mouse, not two copies.
+
 ## 0.2.1 alpha (8 December 2026; for Obsidian Edition 2.21.1)
 
 **The real-time clock, and where a divide error is** (7 December, both games, #146)

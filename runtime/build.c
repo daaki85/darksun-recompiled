@@ -17,6 +17,7 @@
 #include <errno.h>
 #include <spawn.h>
 #include <sys/wait.h>
+#include <unistd.h>
 extern char **environ;
 
 static int run_and_wait(const char *program, char *const args[])
@@ -229,6 +230,13 @@ const char *box_text(const char *text)
 
 const char *g_build_both_offer;
 int g_build_both_chosen, g_build_yes;
+
+/* A message, in a box unless headless. */
+void say(int headless, const char *text)
+{
+    fputs(text, stderr); fputc('\n', stderr);
+    if (!headless) { SDL_Init(SDL_INIT_VIDEO); SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Dark Sun Recompiled", box_text(text), NULL); }
+}
 
 /* Build G now? OK (1), Cancel (0), or Build both (2, offered with g_build_both_offer); headless or
  * --build-yes: OK. The question is asked in the picker's look
@@ -487,4 +495,46 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
     if (mod) remember_slot(marker, build_previous);
     *selected_dir = out;
     return b;
+}
+
+/* Build both, without the mod: both games built, this program started again with no arguments, so
+ * its picker comes up to choose what to play (with the mod, the Loader's window does that). */
+static void restart_picker(const char *argv0)
+{
+#ifdef _WIN32
+    (void)argv0;
+    char self[MAX_PATH];
+    if (!GetModuleFileNameA(NULL, self, sizeof self)) return;
+    char cmd[MAX_PATH + 4];
+    snprintf(cmd, sizeof cmd, "\"%s\"", self);
+    STARTUPINFOA si = { sizeof si }; PROCESS_INFORMATION pi;
+    if (CreateProcessA(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    }
+#else
+    char self[1200];
+    ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
+    if (n <= 0) return;
+    self[n] = 0;
+    char *args[] = { (char *)argv0, NULL };
+    fflush(NULL);
+    execv(self, args);
+#endif
+}
+
+/* Build both chosen in GAME's build question, GAME now built: with the Obsidian Edition the Loader
+ * makes OTHER's files and starts its build (BUILD_OTHER_EXIT); without it, OTHER (in OTHER_DIR) is
+ * built here, and the picker comes up again to choose what to play. The program's exit code. */
+int build_other(const GameDesc *game, const GameDesc *other, const char *other_dir, int headless, const char *argv0)
+{
+    fprintf(stderr, "[main] %s is built; Build both: %s next, and neither started\n", game->title, other->title);
+    if (game->variant[0]) return BUILD_OTHER_EXIT;
+    g_build_both_offer = NULL;
+    g_build_yes = 1;
+    g_game_dir = other_dir;
+    const char *theirs = NULL;
+    if (!build_module(other, headless, 0, &theirs)) return 1;
+    fprintf(stderr, "[main] both games are built: the picker again\n");
+    if (!headless) restart_picker(argv0);   /* (Daaki: built, then choose what to play) */
+    return 0;
 }

@@ -1911,6 +1911,19 @@ static int rim_edge_within(int tx, int ty, int ml, int mt, int mr, int mb, int *
 
 static int rim_edge(int tx, int ty, int *x, int *y) { return rim_edge_within(tx, ty, 6, 6, 6, 6, x, y); }
 
+/* The window's edge, which scrolls the map (WIDE_SCROLL_EDGE): there the game is shown its own
+ * screen's edge (edge_point: for window pixel W of SIZE on one axis, 0 or LAST; elsewhere V, kept
+ * within LOW..HIGH). */
+static int at_window_edge(int wx, int wy)
+{
+    return wx < WIDE_SCROLL_EDGE || wx >= WIDE_OUTPUT_W - WIDE_SCROLL_EDGE ||
+           wy < WIDE_SCROLL_EDGE || wy >= WIDE_OUTPUT_H - WIDE_SCROLL_EDGE;
+}
+static int edge_point(int w, int size, int last, int v, int low, int high)
+{
+    return w < WIDE_SCROLL_EDGE ? 0 : w >= size - WIDE_SCROLL_EDGE ? last : v < low ? low : v > high ? high : v;
+}
+
 int wide_rim_click(int wx, int wy, int *x, int *y)
 {
     if (!lock || !window_lock()) return 0;
@@ -1952,11 +1965,9 @@ int wide_rim_point(int wx, int wy, int *x, int *y)
         /* At the window's edge the game is shown its own screen's edge there, so it scrolls
          * the map as at its own edge; anywhere else in the outer map it is not (the point
          * stays a few pixels in, as for a click). */
-        int left = wx < WIDE_SCROLL_EDGE, right = wx >= WIDE_OUTPUT_W - WIDE_SCROLL_EDGE;
-        int top = wy < WIDE_SCROLL_EDGE, bottom = wy >= WIDE_OUTPUT_H - WIDE_SCROLL_EDGE;
-        if (found && (left || right || top || bottom)) {
-            *x = left ? 0 : right ? 319 : nx < 0 ? 0 : nx > 319 ? 319 : nx;
-            *y = top ? 0 : bottom ? 199 : ny < 0 ? 0 : ny > 199 ? 199 : ny;
+        if (found && at_window_edge(wx, wy)) {
+            *x = edge_point(wx, WIDE_OUTPUT_W, 319, nx, 0, 319);
+            *y = edge_point(wy, WIDE_OUTPUT_H, 199, ny, 0, 199);
         }
     }
     SDL_UnlockMutex(lock);
@@ -2091,10 +2102,8 @@ static int map_mouse(int wx, int wy, int *x, int *y)
      * The pointer stays off them, but at the window's own edge (where the game's view
      * meets it, the map zoomed in or at its end). */
     if (!covered) {
-        int left = wx < WIDE_SCROLL_EDGE, right = wx >= WIDE_OUTPUT_W - WIDE_SCROLL_EDGE;
-        int top = wy < WIDE_SCROLL_EDGE, bottom = wy >= WIDE_OUTPUT_H - WIDE_SCROLL_EDGE;
-        *x = left ? 0 : right ? 319 : *x < GAME_EDGE ? GAME_EDGE : *x > 319-GAME_EDGE ? 319-GAME_EDGE : *x;
-        *y = top ? 0 : bottom ? 199 : *y < GAME_EDGE ? GAME_EDGE : *y > 199-GAME_EDGE ? 199-GAME_EDGE : *y;
+        *x = edge_point(wx, WIDE_OUTPUT_W, 319, *x, GAME_EDGE, 319-GAME_EDGE);
+        *y = edge_point(wy, WIDE_OUTPUT_H, 199, *y, GAME_EDGE, 199-GAME_EDGE);
     }
     return !covered;
 }
