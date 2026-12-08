@@ -412,9 +412,20 @@ void recomp_unlifted(CPU *cpu, unsigned lin)
     fatal("function %05X could not be lifted", lin);
 }
 
+/* The lifted code sets CS:IP to the divide before it calls this. The program goes on (the
+ * quotient registers left as they were); the place, the dividend and the likely divisor
+ * registers are printed so the divide can be found (DS_DIV0_TRACE=1: where it was called from). */
 void recomp_div0(const char *kind)
 {
-    trace("[cpu] divide error (%s)\n", kind);
+    CPU *c = g_cpu;
+    unsigned lin = ((unsigned)c->cs << 4) + c->ip;
+    const char *fn = g_ring_i ? g_ring[(g_ring_i - 1) & (RING - 1)] : "?";
+    static int n;
+    if (n++ < 40)
+        trace("[cpu] divide error (%s) at %04X:%04X (image %05X) in %s: dx:ax %04X:%04X bx %04X cx %04X si %04X di %04X\n",
+              kind, c->cs, c->ip, lin - ((unsigned)g_game->entry_cs << 4), fn,
+              c->dx, c->ax, c->bx, c->cx, c->si, c->di);
+    if (n <= 4 && getenv("DS_DIV0_TRACE")) dispatch_backtrace();
 }
 
 /* ---- where it was -------------------------------------------------------------
