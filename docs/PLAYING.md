@@ -530,7 +530,7 @@ sequel needs its CD image as the plain sequel does (drive F:, from GOG's
   reached code that has not been translated yet; the addresses are also
   written to `misses.txt` in the game's build folder, and the next start
   offers to build the game again with them (`dsun.exe --rebuild` does it
-  at once; **Not now** plays the build you have, and asks again next time). Report the log, what you were doing, and which
+  at once; **Just launch** plays the build you have, and asks again next time). Report the log, what you were doing, and which
   game, in the project's issue tracker.
 - **The game freezes** (the window stops answering, or the picture stands still): wait ten
   seconds, as a slow scene is not a freeze, then keep `dsun.log`. A line `a map pass ran away`
