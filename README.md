@@ -8,9 +8,10 @@ translated once to C and compiled for your PC; what is left emulated is the smal
 (DOS, the BIOS, the VGA, the timer, the mouse, the sound cards). The rules, the dice and the
 scripts are the games' own, so saves move back and forth between this program and DOSBox.
 
-![The same street in Tyr at noon and at 11 at night, the party's torch lighting them (Wake of the Ravager with the Obsidian Edition)](docs/img/wide-tyr-day-night.png)
+![The same street in Tyr at noon and at 11 at night, the Eternal Light Coin's wide pool of light around the party (Wake of the Ravager with the Obsidian Edition)](docs/img/wide-tyr-day-night.png)
 
-*Wake of the Ravager with the Obsidian Edition: a street in Tyr at noon and at 11 at night, the party's torch lighting them.*
+*Wake of the Ravager with the Obsidian Edition: a street in Tyr at noon and at 11 at night, where the Eternal Light
+Coin at the leader's neck lights the cobbles around the party and the corner of the house beside it.*
 
 > **No game inside.** This repository and its downloads hold none of either game. The first time
 > you start a game, the program builds it on your computer from your own GOG copy (a few minutes,
@@ -65,12 +66,11 @@ The [latest release](https://github.com/daaki85/darksun-recompiled/releases/late
 Rebuild, and every message in its look. The 0.2.0 alpha was the first with the wide view and the zoom, the combat log's panel, day
 and night, the freeze report's status record and the Linux download.
 
-![The party fighting wild muls in Draj's arena at night, under the blue night light, the combat log showing the rolls](docs/img/wide-arena-night-fight.png)
+![The party fighting a slig and a screamer beetle in Draj's arena at night, under the blue night light, the combat log showing the rolls](docs/img/wide-arena-night-fight.png)
 
 *Shattered Lands with the Obsidian Edition: the party fights a bout in Draj's arena just after 11 at night, under the
-open sky, so the sand and the walls take the night's blue. The combat log, in its Detail mode, shows the rolls:
-K'ratchek the thri-kreen hits a wild mul for 10 (1d4 = 3, +7 for Strength 19), and its claw's special effect does
-nothing (d10 = 7, it works on a 1).*
+open sky, so the sand and the walls take the night's blue. The combat log, in its Detail mode, shows the rolls: a
+slig claws K'ratchek the thri-kreen for 3 (1d4 = 3), then misses with its second attack (d20 = 3, it needed 17).*
 
 ## Playing
 
