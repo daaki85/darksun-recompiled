@@ -60,9 +60,49 @@ static const WidePointerShape *known_here(const WidePointer *p, const uint8_t *l
     return best;
 }
 
+/* The pointer's pixels that make one copy of it: the group of POINTER's pixels (each within
+ * WIDE_POINTER_JOIN of the next) nearest where the game says it drew it. The game can be caught
+ * with its arrow drawn twice in one picture (at its new place before it has taken it from the
+ * old), both marked: taken whole, that pair was the shape, and ours was drawn as two arrows a
+ * fixed distance apart wherever the mouse went (Daaki's Windows video, 8 December). KEEP gets 1
+ * on the pixels of the copy kept; returns how many groups there were. */
+static int one_copy(const WidePointer *p, const uint8_t *pointer, uint8_t *keep)
+{
+    static uint16_t group[64000];
+    static int list[64000];
+    memset(keep, 0, 64000);
+    memset(group, 0, sizeof group);
+    int groups = 0, best = 0, best_far = 1 << 30;
+    for (int i = 0; i < 64000; i++) {
+        if (!pointer[i] || pointer[i] == UNKNOWN || group[i]) continue;
+        int g = ++groups, n = 0, far = 1 << 30;
+        group[i] = (uint16_t)g;
+        list[n++] = i;
+        for (int k = 0; k < n; k++) {
+            int x = list[k] % 320, y = list[k] / 320;
+            int d = abs(x - p->at_x) > abs(y - p->at_y) ? abs(x - p->at_x) : abs(y - p->at_y);
+            if (d < far) far = d;
+            for (int yy = y - WIDE_POINTER_JOIN; yy <= y + WIDE_POINTER_JOIN; yy++)
+                for (int xx = x - WIDE_POINTER_JOIN; xx <= x + WIDE_POINTER_JOIN; xx++) {
+                    if (xx < 0 || yy < 0 || xx >= 320 || yy >= 200) continue;
+                    int j = yy*320 + xx;
+                    if (!pointer[j] || pointer[j] == UNKNOWN || group[j]) continue;
+                    group[j] = (uint16_t)g;
+                    list[n++] = j;
+                }
+        }
+        if (far < best_far) { best_far = far; best = g; }
+        if (groups == 65535) break;
+    }
+    for (int i = 0; i < 64000; i++) keep[i] = best && group[i] == best;
+    return groups;
+}
+
 static void track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, int mx, int my, int marked)
 {
+    static uint8_t keep[64000];
     int left = 320, top = 200, right = -1, bottom = -1, changed = 0;
+    if (one_copy(p, pointer, keep) > 1) p->split++;
     for (int i = 0; i < 64000; i++) {
         if (pointer[i] == UNKNOWN) continue;
         if (!pointer[i]) {
@@ -72,6 +112,7 @@ static void track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, i
             continue;
         }
         if (!p->have_clean) p->clean[i] = live[i];
+        if (!keep[i]) continue;          /* (another copy: neither shape nor what lies under it) */
         int x = i % 320, y = i / 320;
         if (x < left) left = x;
         if (x > right) right = x;
@@ -88,7 +129,7 @@ static void track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, i
     memset(p->mask, 0, sizeof p->mask);
     for (int y = top; y <= bottom; y++)
         for (int x = left; x <= right; x++) {
-            p->mask[y-top][x-left] = pointer[y*320 + x] != 0;
+            p->mask[y-top][x-left] = keep[y*320 + x];
             p->shape[y-top][x-left] = live[y*320 + x];
         }
     p->dx = left - mx;

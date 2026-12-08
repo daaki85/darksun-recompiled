@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**One pointer again** (8 December, both games)
+- A second arrow could follow ours at a fixed distance on the inventory board and below it
+  (Daaki's Windows video, Wake of the Ravager). The game had been caught with its arrow drawn
+  twice in one picture, and the pair was taken for the pointer's shape. Only the copy where the
+  game says it drew its pointer is taken now; the log's `[wide] the game's pointer was in ...
+  twice` line says when it happened.
+
 **Code audit of 8 December** (no change in play; mod report `reports/audit-2026-12-08.md`)
 - The real-time clock is `runtime/rtc.c` of its own, out of `bios.c` (back under 1,000 lines).
 - Build both's second build and the picker's restart, and `say`, are `runtime/build.c`'s, beside the

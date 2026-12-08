@@ -22,6 +22,8 @@ enum { WIDE_POINTER_KNOWN = 16 };
 enum { WIDE_POINTER_STRAY_LEAST = 12 };
 /* The game's last places kept, and how near one (or the mouse) a stray copy lies, in pixels. */
 enum { WIDE_POINTER_PLACES = 8, WIDE_POINTER_STRAY_NEAR = 2 };
+/* How near (in pixels, each way) one of the pointer's pixels lies to the next for both to be one copy of it. */
+enum { WIDE_POINTER_JOIN = 2 };
 
 typedef struct {
     uint8_t shape[WIDE_POINTER_MAX][WIDE_POINTER_MAX], mask[WIDE_POINTER_MAX][WIDE_POINTER_MAX];
@@ -41,6 +43,7 @@ typedef struct {
     int known_count, known_next;
     int place_x[WIDE_POINTER_PLACES], place_y[WIDE_POINTER_PLACES];  /* (where the game said it drew it lately) */
     int place_count, place_next;
+    uint32_t split;                     /* (pictures with the game's pointer marked in more than one copy) */
 } WidePointer;
 
 /* Learn from one picture of the game: what lies under its pointer, and the
