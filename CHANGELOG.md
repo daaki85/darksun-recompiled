@@ -6,6 +6,12 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.2.2 alpha (8 December 2026; for Obsidian Edition 2.21.2)
 
+**The wide sheet's class lines, READ and claw and bite THAC0 on Windows** (8 December, both games, #157; Daaki)
+- On Windows the wide inventory's sheet had no class or kit lines, no READ and no THAC0 for a
+  thri-kreen's claws and bite: SDL_getenv hands back one shared buffer there, so asking for the
+  Loader's item file overwrote the party file's name, and the party file was never read. The name is
+  copied before the second ask.
+
 **Launch or Build in the picker** (8 December, both games, with the mod and without; Daaki)
 - Each game's button starts with what a click does: **Launch** when it is built and current (it
   starts at once), **Build** when it is made first. A built game has a small **Rebuild** button at
