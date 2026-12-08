@@ -79,6 +79,7 @@ void wide_vga_mask(int seg, uint8_t *mask);
 void wide_vga_mark(int tag);
 void wide_vga_palette(uint32_t *pal);
 void wide_vga_live(uint8_t *pixels, uint8_t *pointer);
+int wide_vga_other(uint8_t *pixels, uint8_t *pointer);
 recomp_fn dispatch_lookup(unsigned lin);
 void panel_hide_in_pass(CPU *copy);
 int panel_picture(int screen_h, const uint8_t **pic, int *x, int *y, int *w, int *h);

@@ -6,6 +6,36 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.2.2 alpha (8 December 2026; for Obsidian Edition 2.21.2)
 
+**Entry lists for the mod's lit-target rule** (8 December, both games, with the mod; Daaki)
+- Lists for the mod's helpers with the night's -2 to shoot lifted at a target standing in light
+  (mod pull request #678): ds1o-7e494790, ds2o-09585bd0, both converged in one round. Shattered
+  Lands' helper is 32 B bigger: Curse still finds 2,080 B after the reserve (2,048 needed).
+
+**The map's lights over the whole wide view, and the helpers' sizes** (8 December, both games, with the mod; Daaki)
+- The wide view draws the braziers, wall torches, candles, coals, fires and the light bearers the mod's
+  helpers light, over the whole wider map: until now they shone only in its middle, where the helper
+  draws, and the rim beyond was dark.
+- The pools take their sizes and brightness from the helper itself (the mod's wider, brighter lights,
+  mod pull request #677). A party member's torch or coin past the middle had the other's size before.
+- Entry lists for the mod's new helpers (ds1o-cdbcffb4, ds2o-b9ff8799), both converged in one round.
+
+**No pointer left behind on the wide map** (8 December, both games)
+- After a right click changed the pointer's shape and the mouse went past the game's own screen,
+  the game's pointer, left there without its mark, was taken for part of the map: a no-walk sign at
+  the map's size stayed where the pointer had been while ours went on at the mouse (Ravager, a
+  Windows test run). Most of a copy of the pointer's shape, or of one it had, at a place the game
+  drew it lately is now kept out of the map's picture (`wide_pointer_left_copies`).
+
+**No smeared letters under a resting pointer** (8 December, Shattered Lands, #164)
+- A screen opened by a key while the mouse stays still (Tab's menu, then E for Effects) is drawn under
+  the game's arrow without the arrow moving, and the letters it rested on were smeared ("GYT?KA" in
+  every Windows play-test run). The picture under it is now taken from the game's other page when that
+  page agrees around the arrow (`wide_vga_other`, `wide_pointer_hide_from`). Wake of the Ravager is unchanged.
+
+**Listed on Decomp Buddy** (8 December, #161; no change in play)
+- `.decompbuddy.json` fills in the project's listing; the README has its badge, says both games are
+  partly playable and that the code is written with Claude; a release pings the listing to be checked.
+
 **Docs caught up** (8 December, #159; the mod's report `reports/docs-review-2026-12-08.md`)
 - Wrong facts fixed (the night tint's "live centre", `DS_RAV_RIM_HZ` no longer a trial, the Linux
   tarball no longer "coming", `Dark Sun 2` in the search folders, the plain sequel's CD drive, a

@@ -660,6 +660,16 @@ static void take_overlay(void)
     static uint8_t shown[64000], tags[64000];
     wide_vga_live(shown, tags);
     mark_copied_pointer(shown, tags);   /* (the game's arrow copied without its mark is no mark of the map) */
+    /* nor the game's pointer left at a place it had lately, in the shape it has now or one it had
+     * (wide_pointer_strays, wide_pointer_left_copies): after a right click changed the shape, the
+     * pass's shape was the old one, and the game's, left unmarked where the mouse went off the game's
+     * screen, was taken for something the map showed: a no-walk sign at the map's size stayed where
+     * the pointer had been while ours went on at the mouse (Ravager's Windows run, 8 December) */
+    if (host_pointer.have_shape) {
+        wide_pointer_strays(&host_pointer, shown, tags, (int16_t)mem_read16(g_cpu, ds, pointer_pos-12),
+                            (int16_t)mem_read16(g_cpu, ds, pointer_pos-10));
+        wide_pointer_left_copies(&host_pointer, shown, tags);
+    }
     unsigned different = 0, seen = 0;
     for (int i = 0; i < 64000; i++) {
         int cx = i % 320 + inset_x, cy = i / 320 + inset_y;
@@ -792,16 +802,37 @@ static void light_world(CPU *cpu, int left, int top)
     for (int y = 0; y < crop_h; y++)
         for (int x = 0; x < crop_w; x++) lit[y][x] = table[map.world[y][x]];
     if (at + 1541 > MEM_SIZE || memcmp(cpu->mem + at-10, "LIGHT", 5)) return;
+    /* After the tables: the party's four lights (1 torch, 2 lantern, 3 coin),
+     * then WLD1, WORLD_ON and the map things' profiles (a kind 1-5 and the
+     * flame's depth below the picture's top, a thing), then the helpers'
+     * radii and tables (light_sizes.inc's LIGHT_SIZE_TABLES: 15 and 15). */
     const uint8_t *equipment = table + 1536;
-    if (!(equipment[0] | equipment[1] | equipment[2] | equipment[3])) return;
+    const uint8_t *world = equipment + 4, *profiles = world + 5, *sizes = profiles + 640;
+    int world_on = at + 1541 + 5 + 640 + 30 <= MEM_SIZE && !memcmp(world, "WLD1", 4) && world[4];
+    /* (a helper of before 2026-12-08 had other words past the profiles: its
+     * own sizes, the right way round; the torch's and the coin's had been
+     * swapped here) */
+    static const uint8_t before[30] = {20,13,6, 29,19,9, 40,28,15, 10,6,2, 14,9,4,
+                                       1,2,3, 1,2,2, 1,4,5, 1,1,2, 1,1,2};
+    uint8_t radius[5][3], level[5][3];
+    int ours = at + 1541 + 5 + 640 + 30 <= MEM_SIZE && !memcmp(world, "WLD1", 4);
+    for (int k = 0; k < 15 && ours; k++)
+        ours = sizes[k] && sizes[k] <= 80 && (k % 3 == 0 || sizes[k] < sizes[k-1]) && sizes[15+k] && sizes[15+k] <= 5;
+    for (int k = 0; k < 15; k++) {
+        radius[k/3][k%3] = ours ? sizes[k] : before[k];
+        level[k/3][k%3] = ours ? sizes[15+k] : before[15+k];
+    }
+    if (!(equipment[0] | equipment[1] | equipment[2] | equipment[3]) && !world_on) return;
     /* Same draw list, centre, inclusive row spans and ordering as DSCLOG's
-     * carrier_light.inc. Reapply each band to the original colour. */
-    static const int radius[3][3] = {{40,28,15},{29,19,9},{20,13,6}};
-    static const int level[3][3] = {{1,2,3},{1,2,2},{1,4,5}};
+     * carrier_light.inc. Reapply each band to the original colour. The map's
+     * own lights (WORLD_COLLECT's) come from every thing with a profile, not
+     * the draw list alone: the wide view shows more than the game's view. */
+    enum { LIGHTS_MAX = 4 + 320 };
+    static int cx[LIGHTS_MAX], cy[LIGHTS_MAX], kind[LIGHTS_MAX];
+    int found = 0, seen = 0;
     unsigned list = ravager ? 0x67B7 : 0x6690;
     unsigned off = mem_read16(cpu, ds, list), seg = mem_read16(cpu, ds, list+2);
     unsigned count = mem_read16(cpu, ds, ravager ? 0x264E : 0x1F72);
-    int cx[4], cy[4], kind[4], found = 0, seen = 0;
     for (unsigned n = 0; n < (ravager ? 4 : count) && found < 4; n++) {
         unsigned i = ravager ? mem_read16(cpu, ds, 0x67BC + n*0x25) : n;
         if (i >= count) continue;
@@ -813,6 +844,21 @@ static void light_world(CPU *cpu, int left, int top)
         kind[found] = equipment[id]-1;
         cx[found] = (int16_t)mem_read16(cpu, seg, record) - left;
         cy[found++] = (int16_t)mem_read16(cpu, seg, record+2) - top - 8;
+    }
+    for (unsigned t = 0; world_on && t < 320; t++) {
+        unsigned k = profiles[2*t] & 0x7F;   /* (the top bit: the thing stands in a light, NIGHT_HIT's) */
+        if (!k || k > 5) continue;
+        unsigned at_thing = ravager ? RAV_THINGS + t*RAV_THING_SIZE : SL_THINGS + t*SL_THING_SIZE;
+        if (ravager && mem_read8(cpu, ds, at_thing) == 0xFF) continue;
+        int width = mem_read8(cpu, ds, at_thing + (ravager ? 0x13 : 0x12));
+        int lift = (int8_t)mem_read8(cpu, ds, at_thing + (ravager ? 0x0E : 0x0D));
+        int x = (int16_t)mem_read16(cpu, ds, at_thing+3) + width/2 - left;
+        int y = (int16_t)mem_read16(cpu, ds, at_thing+5) + profiles[2*t+1] - lift - top;
+        int r = radius[k-1][0];
+        if (x < -r || y < -r || x >= crop_w+r || y >= crop_h+r) continue;
+        kind[found] = k-1;
+        cx[found] = x;
+        cy[found++] = y;
     }
     for (int b = 0; b < 3; b++) for (int i = 0; i < found; i++) {
         int r = radius[kind[i]][b];
@@ -1794,7 +1840,12 @@ int wide_present(uint32_t *rgba)
                     strays, strays == 1 ? "y" : "ies", marked ? "marked" : "box", px, py, gx, gy);
         }
     }
-    if (own_pointer && !cover) wide_pointer_hide(&host_pointer, live, found, live, pointer);
+    if (own_pointer && !cover) {
+        static uint8_t other[64000], other_tag[64000];
+        int have_other = wide_vga_other(other, other_tag);
+        wide_pointer_hide_from(&host_pointer, live, found, have_other ? other : NULL, have_other ? other_tag : NULL,
+                               live, pointer);
+    }
     if (fallback) {
         /* Title, menus, creation and cut scenes: the stock picture at the
          * interface's square 5x, centred on black (the map, below, at its zoom). */
@@ -1839,6 +1890,12 @@ int wide_present(uint32_t *rgba)
          * game's own stops at the edge of its 320x200 view (a sliver there, or none), and
          * an unmarked one (put back from a copy) would show beside a pass's older shape. */
         host_map_pointer = mouse_known && host_pointer.have_shape && unseen < WIDE_POINTER_LOST;
+        /* (and the game's pointer left at a place it had, as take_overlay keeps it out: the live
+         * page is shown in the centre while the passes' picture is behind it, live_fallback) */
+        if (host_map_pointer) {
+            wide_pointer_strays(&host_pointer, live, found, gx, gy);
+            wide_pointer_left_copies(&host_pointer, live, found);
+        }
         compose(rgba,pal,live,found);
         host_map_pointer = 0;
         for (int i = 0; i < 64000; i++)

@@ -18,7 +18,16 @@ reads the installed SL helper’s tail segment (header +1834) and NIGHT offset
 world crop from the current table. The extended LIGHTNIGHT layout supplies
 five additional tables and four equipment bytes. For things 0–3 present in
 the draw list at DS:6690h (count DS:1F72h), the host places each light at the
-same world position as the helper, eight pixels above the feet. Bands use the
+same world position as the helper, eight pixels above the feet. After the
+equipment bytes, WLD1, WORLD_ON and the map things' profiles (a kind 1-5 and
+the flame's depth, a thing; the kind's top bit is the Loader's mark for a
+thing standing in a light, masked off) give the map's own lights: every thing
+with a profile, at WORLD_COLLECT's centre (its picture's middle across, the
+depth below its top less its rise), whether or not the game's draw list holds
+it, so the wide rim has the braziers and bearers the middle has. The radii and
+tables are the helper's (the mod's `dos/light_sizes.inc`, 15 and 15 bytes
+right after the profiles; a helper of before 2026-12-08 has other bytes there
+and gets its own sizes from the program). Bands use the
 helper’s inclusive spans, draw order and original source colours. The
 centre, drawn by a pass too, is remapped with the rest; the UI pixels and the
 game's own marks laid over the centre keep the colours they were drawn in. Only

@@ -501,6 +501,10 @@ jobs:
           if [ "$GITHUB_REF_NAME" = "$TAG" ]; then AT=--verify-tag; else AT="--target $GITHUB_SHA"; fi
           gh release create "$TAG" darksun-recompiled-windows-x64.zip "$linux" $AT --latest \
             --title "Dark Sun Recompiled $(echo "${TAG#v}" | tr - ' ')" --notes-file "docs/releases/$TAG.md"
+      # Decomp Buddy (decompbuddy.com, which lists this project) checks the new release within half an hour
+      # instead of a day; its failure never fails the release
+      - name: Tell Decomp Buddy
+        run: curl -fsS -X POST https://tanookistudios.com/api/decomp-ping -d "repo=https://github.com/${{ github.repository }}" || true
 
   # The runs make-room stopped, started again (published or not)
   give-back:
