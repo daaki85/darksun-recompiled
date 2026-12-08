@@ -13,6 +13,9 @@ What changed, newest first. The dates are the commits'.
   **Show the log** button that opens it.
 - On Linux the Loader's words go to `loader.log` beside `dsun`, and a Loader that stops as it
   starts is said, as on Windows (before, the picker closed and nothing came).
+- Starting a game while one from the same mod folder is still running says "A game is already
+  running" and starts nothing: the Loader stops with its game-busy line, which was said as the
+  Loader's Python failing (code 1), and the game then started without the Loader.
 - `DS_DIALOG_SHOT=<file.bmp>` saves a message's picture and closes it (tests, the docs' pictures).
 
 **Code audit of 8 December** (no change in play; mod report `reports/audit-2026-12-08.md`)

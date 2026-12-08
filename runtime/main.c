@@ -574,6 +574,29 @@ static int loader_python_ok(const char *py, const char *root)
 static void log_move_to(const char *name);
 #endif
 
+/* Did the Loader stop because a game is already running (the Loader's GameBusy: another Loader, or
+ * a game it started, holds this mod folder's game)? Its words in LOG past FROM say so. Starting a
+ * second game was said as "the Loader stopped (code 1)", blaming Python (2026-12-08). */
+static int loader_said_busy(const char *log, long from)
+{
+    FILE *f = fopen(log, "rb");
+    if (!f) return 0;
+    static char buf[16384];
+    if (from > 0) fseek(f, from, SEEK_SET);
+    size_t n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    return strstr(buf, "is already started or followed by") || strstr(buf, "though the Loader that started it has closed");
+}
+
+static void tell_game_busy(int sequel, const char *log)
+{
+    fprintf(stderr, "[main] the Loader stopped: a game from this mod folder is already running (see %s)\n", log);
+    tell_player(0, by_tag(sequel ? "ds2o" : "ds1o"), "A game is already running",
+                "A game started from this Obsidian Edition is still open.\n"
+                "* Close it, or go back to it, before starting another.", NULL);
+}
+
 static int loader_start(const char *root_rel, int sequel, const char *game_rel)
 {
     if (!root_rel || !game_rel) return 0;
@@ -612,6 +635,7 @@ static int loader_start(const char *root_rel, int sequel, const char *game_rel)
       slash = strrchr(loader_log, '\\'); if (slash) slash[1] = 0; else loader_log[0] = 0;
       strncat(loader_log, "loader.log", sizeof loader_log - strlen(loader_log) - 1); }
     SECURITY_ATTRIBUTES sa = { sizeof sa, NULL, TRUE };
+    long log_from = file_size(loader_log);          /* (the Loader's words this time start here) */
     HANDLE out = CreateFileA(loader_log, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     int started = 0;
     DWORD code = 0; const char *last = NULL;
@@ -640,6 +664,12 @@ static int loader_start(const char *root_rel, int sequel, const char *game_rel)
         if (WaitForSingleObject(pi.hProcess, 6000) == WAIT_OBJECT_0 && GetExitCodeProcess(pi.hProcess, &code) && code != 0) {
             fprintf(stderr, "[main] the Loader stopped at once with %s (code %lu): see loader.log\n", pys[i], (unsigned long)code);
             last = pys[i];
+            if (loader_said_busy(loader_log, log_from)) {   /* (not Python's fault: another Python would say the same) */
+                CloseHandle(pi.hProcess);
+                if (out != INVALID_HANDLE_VALUE) CloseHandle(out);
+                tell_game_busy(sequel, loader_log);
+                return 1;
+            }
         } else started = 1;
         CloseHandle(pi.hProcess);
     }
@@ -672,6 +702,7 @@ static int loader_start(const char *root_rel, int sequel, const char *game_rel)
     { char *slash = strrchr(loader_log, '/'); if (slash) slash[1] = 0; else loader_log[0] = 0; }
     strncat(loader_log, "loader.log", sizeof loader_log - strlen(loader_log) - 1);
     const char *py = getenv("PYTHON") ? getenv("PYTHON") : "python3";
+    long log_from = file_size(loader_log);
     pid_t pid = fork();
     if (pid < 0) return 0;
     if (pid == 0) {
@@ -687,6 +718,7 @@ static int loader_start(const char *root_rel, int sequel, const char *game_rel)
         pid_t done = waitpid(pid, &status, WNOHANG);
         if (done == 0) { usleep(100000); continue; }
         if (done == pid && !(WIFEXITED(status) && WEXITSTATUS(status) == 0)) {
+            if (loader_said_busy(loader_log, log_from)) { tell_game_busy(sequel, loader_log); return 1; }
             const GameDesc *og = by_tag(sequel ? "ds2o" : "ds1o");
             fprintf(stderr, "[main] the Loader stopped as it started (%s ended with %s %d): see %s\n", py,
                     WIFEXITED(status) ? "code" : "signal", WIFEXITED(status) ? WEXITSTATUS(status) : WTERMSIG(status), loader_log);
