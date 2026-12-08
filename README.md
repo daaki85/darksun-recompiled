@@ -62,11 +62,12 @@ The [latest release](https://github.com/daaki85/darksun-recompiled/releases/late
 0.2.0 alpha before it was the first with the wide view and the zoom, the combat log's panel, day
 and night, the freeze report's status record and the Linux download.
 
-![The party fighting in Mikquetzl's temple in the sewers, the combat log at the bottom right](docs/img/wide-temple-fight.png)
+![The party fighting Mikquetzl's worshippers in his temple at night, between two burning braziers, the combat log showing the rolls](docs/img/wide-temple-fight.png)
 
-*Shattered Lands with the Obsidian Edition: the party fights Mikquetzl's worshippers in his temple in the sewers, between two
-burning braziers. The combat log at the bottom right shows a worshipper's hit on Cromwell (6 against the 2 or more it
-needed, from behind) and round 2 beginning.*
+*Shattered Lands with the Obsidian Edition: the party fights Mikquetzl's worshippers in his temple in the sewers
+under Draj, at 11 at night (underground, the night dims the light and warms it). Two braziers burn beside the party,
+and the combat log, in its Detail mode, shows the rolls: Cenna hits a worshipper for 8 (1d4 = 3, +1 for the weapon,
++4 for Strength 18), and the worshipper is killed.*
 
 ## Playing
 
