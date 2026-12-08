@@ -93,6 +93,10 @@ What changed, newest first. The dates are the commits'.
   box now shows what the game wrote.
 - The class and kit lines under the name bar no longer vanish while an item is open.
 
+**Wake of the Ravager found in GOG Galaxy's folder** (7 December, Daaki's ask)
+- Wake of the Ravager is also found in GOG Galaxy's own folder for it, `GOG Galaxy\Games\Dark Sun 2`
+  (and under the other names the mod's Loader knows), as Shattered Lands is in `GOG Galaxy\Games\Dark Sun`.
+
 **Fixes from the code audit of 6 December** (both games)
 - "Not now" to a rebuild for missed routines, after a Loader change (the Steady pace switched, say)
   whose second saved build matched, played the first build, made for the other setting; it now

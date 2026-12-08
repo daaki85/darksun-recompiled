@@ -196,8 +196,11 @@ static const char *find_dir(const char *rel)   /* rel, or rel beside the program
  * folders remembered in dsun.ini beside the program (one line per game,
  * `ds1=<folder>`); GOG's usual install folders; and, with a display, a folder
  * picker. A folder found by the last two is remembered in dsun.ini. */
-/* (GOG Galaxy installs Shattered Lands as "Dark Sun": the mod's Loader looks there too, launch.GOG_SUBDIRS) */
-static const char *GOG_NAMES[][2] = { { "Dark Sun Shattered Lands", "Dark Sun" }, { "Dark Sun Wake of the Ravager", NULL } };
+/* (GOG Galaxy installs them as "Dark Sun" and "Dark Sun 2": the mod's Loader looks there too,
+ * launch.GOG_SUBDIRS and wotrart.GOG_NAMES) */
+static const char *GOG_NAMES[][4] = { { "Dark Sun Shattered Lands", "Dark Sun", NULL },
+                                      { "Dark Sun Wake of the Ravager", "Dark Sun 2", "Dark Sun - Wake of the Ravager",
+                                        "Wake of the Ravager" } };
 #ifdef _WIN32
 static const char *GOG_ROOTS[] = { "GOG Games", "Program Files (x86)\\GOG Galaxy\\Games", "Program Files\\GOG Galaxy\\Games",
                                    "GOG Galaxy\\Games", "Games" };
@@ -322,7 +325,7 @@ static int store_folder(const char *dir, const GameDesc *g, int depth, char *fou
 static const char *gog_folder(const GameDesc *g)       /* the game in one of GOG's usual places */
 {
     static char buf[1300];
-    for (int k = 0; k < 2; k++) {
+    for (int k = 0; k < 4; k++) {
     const char *name = GOG_NAMES[!strcmp(g->tag, "ds2")][k];
     if (!name) break;
     for (size_t r = 0; r < sizeof GOG_ROOTS / sizeof *GOG_ROOTS; r++) {
