@@ -386,12 +386,6 @@ static const char *pick_folder(void)                   /* zenity or kdialog, whe
 }
 #endif
 
-void say(int headless, const char *text)
-{
-    fputs(text, stderr); fputc('\n', stderr);
-    if (!headless) { SDL_Init(SDL_INIT_VIDEO); SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Dark Sun Recompiled", box_text(text), NULL); }
-}
-
 static const char *locate(const GameDesc *g)           /* the game's folder, by the search order above */
 {
     char rel[64];
@@ -729,31 +723,6 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
     }
 }
 
-/* Build both, without the mod: both games built, this program started again with no arguments, so
- * its picker comes up to choose what to play (with the mod, the Loader's window does that). */
-static void restart_picker(const char *argv0)
-{
-#ifdef _WIN32
-    (void)argv0;
-    char self[MAX_PATH];
-    if (!GetModuleFileNameA(NULL, self, sizeof self)) return;
-    char cmd[MAX_PATH + 4];
-    snprintf(cmd, sizeof cmd, "\"%s\"", self);
-    STARTUPINFOA si = { sizeof si }; PROCESS_INFORMATION pi;
-    if (CreateProcessA(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
-        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
-    }
-#else
-    char self[1200];
-    ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
-    if (n <= 0) return;
-    self[n] = 0;
-    char *args[] = { (char *)argv0, NULL };
-    fflush(NULL);
-    execv(self, args);
-#endif
-}
-
 static const GameDesc *choose_game(int headless)
 {
     const GameDesc *found[8]; const char *dirs[8]; int n = 0;
@@ -948,18 +917,7 @@ int main(int argc, char **argv)
               g_build_both_offer = sequel ? "Shattered Lands" : "Wake of the Ravager";
           g_game = build_module(g_game, headless, rebuild, &mine);
           if (!g_game) return 1;
-          if (g_build_both_chosen) {
-              fprintf(stderr, "[main] %s is built; Build both: %s next, and neither started\n", g_game->title, other->title);
-              if (mod_game) return BUILD_OTHER_EXIT;      /* (the Loader makes its files and starts its build) */
-              g_build_both_offer = NULL;
-              g_build_yes = 1;
-              g_game_dir = other_dir;
-              const char *theirs = NULL;
-              if (!build_module(other, headless, 0, &theirs)) return 1;
-              fprintf(stderr, "[main] both games are built: the picker again\n");
-              if (!headless) restart_picker(argv[0]);   /* (Daaki: built, then choose what to play) */
-              return 0;
-          }
+          if (g_build_both_chosen) return build_other(g_game, other, other_dir, headless, argv[0]);
           /* its image.bin is the module's own: one from another --build folder (another release of
            * the helper) would not match the code it runs */
           if (g_build_dir && strcmp(g_build_dir, mine))
