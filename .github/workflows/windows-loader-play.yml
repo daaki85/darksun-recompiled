@@ -13,7 +13,7 @@
 name: windows-loader-play
 on:
   push:
-    branches: ['claude/windows-wide-sheet-check']
+    branches: ['claude/windows-ravager-long-play']
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,8 +29,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        game: [ravager, sl]
-    name: play (${{ matrix.game }})
+        # Wake of the Ravager's longer play (each a timeline in tests/windows_play/<scenario>.env)
+        scenario: [rav-log-short, rav-log-detail, rav-log-large]
+    name: play (${{ matrix.scenario }})
     steps:
       - uses: actions/checkout@v4
       - name: The release zip the build run made
@@ -61,41 +62,35 @@ jobs:
           git clone -q --filter=blob:none https://github.com/daaki85/darksun-obsidian-edition mod
           git -C mod checkout -q --detach "$MOD_COMMIT"
           git -C mod log -1 --format='the mod at %h %cs %s'
-      - name: Play ${{ matrix.game }} through the Loader
+      - name: Play ${{ matrix.scenario }} through the Loader
         run: |
-          . tests/windows_play/${{ matrix.game }}.env
-          python tests/windows_loader_play.py --game ${{ matrix.game }} --mod mod/obsidian-edition \
+          . tests/windows_play/${{ matrix.scenario }}.env
+          python tests/windows_loader_play.py --game "$GAME" --mod mod/obsidian-edition \
             --sl-dir game/ds1 --rav-dir game/ds2 --dsun rel/darksun-recompiled/dsun.exe \
             --save "mod/playtest/saves/$SAVE" --input "$INPUT" --seconds "$SECONDS_TO_RUN" --out out \
-            | tee -a play.txt; status=${PIPESTATUS[0]}
-          { echo "### ${{ matrix.game }}"; echo '```'; cat play.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          exit $status
-      # Shattered Lands' part also starts the release as a player does, on the runner's desktop: the
-      # picker (Launch, Rebuild), the Loader's start, the pointer in a real window, and the box a
-      # second start gets while the game runs (tests/windows_desktop_check.py).
-      - name: The picker, the Loader's start and a second start, on the desktop
-        if: always() && matrix.game == 'sl'
-        timeout-minutes: 10
-        run: |
-          python tests/windows_desktop_check.py --dsun rel/darksun-recompiled/dsun.exe \
-            --mod mod/obsidian-edition --sl-dir game/ds1 --out out/desktop | tee -a play.txt; status=${PIPESTATUS[0]}
-          { echo "### desktop"; echo '```'; grep -v '^picture' play.txt | tail -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            --settings "${SETTINGS:-}" | tee -a play.txt; status=${PIPESTATUS[0]}
+          { echo "### ${{ matrix.scenario }}"; echo '```'; cat play.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $status
       - name: The pictures and logs, encrypted
         if: always()
         run: |
-          . tests/windows_play/${{ matrix.game }}.env
+          . tests/windows_play/${{ matrix.scenario }}.env
           mkdir -p pack
-          python - "$SHOTS_FROM" "${SHOTS_KEEP:-}" <<'PY'
+          python - "$SHOTS_FROM" "${SHOTS_KEEP:-}" "${SHOTS_TO:-99999}" "${SHOTS_FULL:-}" <<'PY'
           import glob, os, sys
           from PIL import Image
-          first = int(sys.argv[1])
+          first, last = int(sys.argv[1]), int(sys.argv[3])
           keep = {int(n) for n in sys.argv[2].split()}  # (only these seconds, when given: the log stays small)
+          full = {int(n) for n in sys.argv[4].split()}  # (SHOTS_TO given: the rest at half size, for a GIF)
           for p in sorted(glob.glob('out/shots/*.bmp')):
               name = os.path.basename(p)[:-4]
-              if name.startswith('shot_') and (int(name[5:]) < first or keep and int(name[5:]) not in keep):
+              n = int(name[5:]) if name.startswith('shot_') else None
+              if n is not None and (n < first or n > last or keep and n not in keep):
                   continue
-              Image.open(p).convert('RGB').save(f'pack/{name}.png', optimize=True)
+              im = Image.open(p).convert('RGB')
+              if n is not None and last < 99999 and n not in full:
+                  im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
+              im.save(f'pack/{name}.png', optimize=True)
           PY
           [ -d out/desktop ] && cp out/desktop/* pack/
           for f in out/dsun.log out/build.log out/play.log out/party.txt play.txt; do [ -f "$f" ] && cp "$f" pack/; done
@@ -111,7 +106,7 @@ jobs:
           echo "=====SHOTS-BEGIN====="; base64 -w 76 enc/shots.tar.enc; echo "=====SHOTS-END====="
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "windows-loader-play-${{ matrix.game }}-encrypted", path: enc, retention-days: 7 }
+        with: { name: "windows-loader-play-${{ matrix.scenario }}-encrypted", path: enc, retention-days: 7 }
       - name: Nothing made from the game left behind
         if: always()
         run: rm -rf game install mod out pack rel/darksun-recompiled/build

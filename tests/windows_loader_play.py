@@ -38,6 +38,7 @@ def main():
     ap.add_argument("--input", default="")
     ap.add_argument("--seconds", type=int, default=90)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--settings", default="", help="Loader settings as JSON (the Options tab's), set before the start")
     a = ap.parse_args()
 
     mod = os.path.abspath(a.mod)
@@ -60,7 +61,8 @@ def main():
     sys.modules["tkinter"] = None  # (the Loader's message boxes: printed instead, nobody here to shut one)
     from dsloader import launch, widesheet, __main__ as cli
 
-    launch.update_settings({"game_dir": sl, "recompiled": dsun})
+    import json
+    launch.update_settings(dict({"game_dir": sl, "recompiled": dsun}, **(json.loads(a.settings) if a.settings else {})))
     launch.RECOMPILED_NOW = dsun
     original = launch.recompiled_command
 
