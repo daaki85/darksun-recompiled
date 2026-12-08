@@ -836,7 +836,7 @@ static void light_world(CPU *cpu, int left, int top)
         cy[found++] = (int16_t)mem_read16(cpu, seg, record+2) - top - 8;
     }
     for (unsigned t = 0; world_on && t < 320; t++) {
-        unsigned k = profiles[2*t];
+        unsigned k = profiles[2*t] & 0x7F;   /* (the top bit: the thing stands in a light, NIGHT_HIT's) */
         if (!k || k > 5) continue;
         unsigned at_thing = ravager ? RAV_THINGS + t*RAV_THING_SIZE : SL_THINGS + t*SL_THING_SIZE;
         if (ravager && mem_read8(cpu, ds, at_thing) == 0xFF) continue;
