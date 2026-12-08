@@ -188,7 +188,13 @@ games. Each game's code is made on your computer, from your own copy, the
 first time you start that game:
 
 1. A box says the game will be built from your copy. Click **Build it**
-   (**Not now** stops, and nothing is made).
+   (**Not now** stops, and nothing is made). When the other game is
+   installed too, **Build both** builds this game and the other one, one
+   after the other, then shows the picker to choose what to play; with
+   the Obsidian Edition its Loader prepares the other game's files,
+   builds it, and its window is there with its Play buttons. The
+   button under the mouse is lit with a double gold edge and the hand
+   pointer.
 2. A window shows the builder's steps: it reads the game's `DSUN.EXE`,
    finds its routines, translates them to C, translates the sound drivers,
    and compiles the result with GCC (from your environment on Linux, bundled on Windows).
@@ -269,7 +275,10 @@ and no game.gog: the CD's files are missing` when it finds neither.
   first, 5x the original view's size). The interface and the combat log keep their size; the
   wheel does nothing while a window is open over the map, and over the combat log it only
   scrolls the log. The zoom is remembered in `dsun.ini`
-  (`zoom=3`).
+  (`zoom=3`); `DS_WIDE_ZOOM=2` to `5` starts at that zoom instead.
+  The map scrolls with the pointer at the window's edges, or dragged with the wheel held down, and
+  glides evenly between the game's four-pixel scroll steps (`DS_WIDE_GLIDE=0` moves it a whole
+  step at once).
   A left click on the extra map outside the original view walks the party there: it sets off
   towards that edge of the view and, once the view has followed far enough, walks on to the
   spot (a wall or a closed area stops it as in the game). If the party stops short, the click is
@@ -287,7 +296,8 @@ and no game.gog: the CD's files are missing` when it finds neither.
   screen are the Loader's **Game window** choice instead (16:9 sizes with the wide view), which it
   passes as `DS_WINDOW=WxH` and `DS_FULLSCREEN=0|1`.
 - **The mouse** is the game's: the pointer is the game's own pointer, drawn
-  by the game. The right button opens the games' pop-up menus (on the
+  by the game (in the wide view, where the game cannot be told where the mouse is, the program
+  draws the game's pointer shape there itself). The right button opens the games' pop-up menus (on the
   character roster, a right click on a slot gives NEW / ADD / CANCEL).
 - **The keys** are the games' own: Escape for the menus, the games' letter
   shortcuts (such as E for Effects) and so on, as in the manuals. Holding
@@ -430,6 +440,14 @@ helper. Two ways to play from then on:
   through the Loader. The picker finds the mod's folder in
   or beside its own folder (or remembered in `dsun.ini` as `mod=`).
 
+The Loader's **Options** tab has a **Dark Sun Recompiled** section (in the mod's releases after
+2.20.4) for the settings only this program reads, both games: the wide view on or off, smooth
+scrolling, the map's zoom at the start, how often Wake of the Ravager's outer map is drawn (every
+frame, 20 or 15 times a second), the MT-32's ROMs, the GUS patches and a full log. Each is passed as
+the variable of the same setting (`DS_WIDE=0`, `DS_WIDE_GLIDE=0`, `DS_WIDE_ZOOM`, `DS_RAV_RIM_HZ`,
+`DS_MT32_ROMS`, `DS_GUS_PATCHES`, `DS_LOG=full`), and only when it is not left at its default, so
+`dsun.ini` decides otherwise.
+
 Started without its Loader the mod's game has only its files: the helper's
 rules (kits, the creation screen's picks), the shadows, the dust, the
 outfits on the map and the middle button's scrolling are all the Loader's
@@ -493,8 +511,11 @@ sequel needs its CD image as the plain sequel does (drive F:, from GOG's
   beside `dsun.exe`: `dsun.log`, and for the Obsidian Edition from the
   picker also `dsun-picker.log` (the picker's part) and `loader.log` (what
   the Loader's Python said), with `play.log` from the mod's
-  `obsidian-edition` folder. A Python that can't run the Loader is said in
-  a message box; the mod's `Start Obsidian Edition.bat` checks its Python.
+  `obsidian-edition` folder. A Loader that stops as it starts (no Python
+  that can run it) is said in a message with a **Show the log** button
+  that opens `loader.log`; the mod's `Start Obsidian Edition.bat` checks
+  its Python. On Linux the Loader's words go to `loader.log` beside `dsun`
+  too.
 - **The game stops or the screen goes wrong**: on Windows the program's
   log is `dsun.log`, written beside `dsun.exe` on every start (on Linux,
   redirect its standard error to a file, see

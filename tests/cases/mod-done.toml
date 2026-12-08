@@ -1,4 +1,5 @@
-# The mod's creation screen, 2.17: NEW on the roster, DONE (270,182); with the Loader's rules
+# The mod's creation screen, 2.17: NEW on the roster, FIGHTER (250,29) and P-KINESIS (250,106) (the
+# screen opens with nothing chosen since mod #626), DONE (270,182); with the Loader's rules
 # (DS_RULES, set by the suite for the mod's cases) a warrior gets PICK A PSIONIC POWER for its
 # four picks (the first icon, 123,62; the list closes up after each, so the same place takes
 # the next), then (since mod #422, 2026-11-29) the mod's PICK A WEAPON SPECIALTY window over
@@ -7,12 +8,12 @@
 # address under the grant routine's interrupt frame, the helper took DONE's grants for START
 # GAME's and gave the game's own powers, no picks (build_image.py, real_returns).
 game = "ds1o"
-seconds = 96
-input = "20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,90 41:click=160,90 50:rclick=65,55 53:move=130,57 55:click=130,57 64:click=270,182 70:click=123,62 74:click=123,62 78:click=123,62 82:click=123,62 88:click=72,46"
+seconds = 102
+input = "20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,90 41:click=160,90 50:rclick=65,55 53:move=130,57 55:click=130,57 63:click=250,29 66:click=250,106 70:click=270,182 76:click=123,62 80:click=123,62 84:click=123,62 88:click=123,62 94:click=72,46"
 screen = [
-  { at = 67, ref = "powers", min_colours = 60, tolerance = 0.12 },
-  { at = 76, ref = "lastpick", min_colours = 60, tolerance = 0.12 },
-  { at = 86, ref = "weapons",  min_colours = 60, tolerance = 0.12 },
-  { at = 94, ref = "roster",  min_colours = 60, tolerance = 0.25 },
+  { at = 73, ref = "powers", min_colours = 60, tolerance = 0.12 },
+  { at = 82, ref = "lastpick", min_colours = 60, tolerance = 0.12 },
+  { at = 92, ref = "weapons",  min_colours = 60, tolerance = 0.12 },
+  { at = 100, ref = "roster",  min_colours = 60, tolerance = 0.25 },
 ]
 keeps = ["CHARSAVE.GFF"]

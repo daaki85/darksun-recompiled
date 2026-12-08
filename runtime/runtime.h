@@ -92,11 +92,13 @@ enum { HP_BLIT, HP_SHOWN, HP_PSEG, HP_PAGE, HP_POINTER_DS, HP_OFF, HP_SEG, HP_TO
 #define PORT_RAVAGER_FRAME 0x0D5E    /* benchmark scope around a native update or draw */
 #define PORT_RAVAGER_TILE 0x0D5D
 #define PORT_RAVAGER_PLNR 0x0D5C     /* in: private wide pass handled this sprite */
+#define PORT_RAVAGER_OBJECT 0x0D59   /* in: private wide pass drew this object; out: the game drew it */
 #define PORT_POINTER_TAG 0x0D5B      /* out 1: the game's pointer routine entered, 0: left */
 extern const GameDesc *g_game;                /* the one running */
 typedef struct { const char *label, *note; int mod; } PickEntry;   /* a button of the start-up picker (mod: the Obsidian Edition's) */
 int picker_choose(const PickEntry *e, int n, int first);            /* picker.c: the one chosen, -1 none */
-int picker_ask(const char *game, int mod, const char *body, const char *yes, const char *no);   /* picker.c: 1 yes, 0 no, -1 no window */
+int picker_ask(const char *game, int mod, const char *body, const char *yes, const char *no, const char *both);   /* picker.c: 1 yes, 0 no, 2 both (BOTH not NULL), -1 no window */
+int picker_tell(const char *game, int mod, const char *title, const char *body, const char *extra);   /* picker.c: a message; 1 EXTRA, 0 OK, -1 no window */
 extern const GameDesc *g_games[];             /* the ones this program can start: built in, from modules, or to be built (main.c) */
 extern int g_ngames;
 extern const GameDesc *const g_builtin_games[];   /* the ones linked in (games.c, written by CMake; none in a release) */
@@ -169,6 +171,7 @@ int  host_key_pop(uint16_t *word, int peek);     /* BIOS keyboard buffer */
 uint8_t host_scancode(void);                     /* port 60h */
 void host_mouse(int *x, int *y, int *buttons);
 void host_mouse_set(int x, int y);
+int mouse_events_pending(void);   /* (bios.c: mouse events the handler has not had yet) */
 int  host_headless(void);
 
 void trace(const char *fmt, ...);

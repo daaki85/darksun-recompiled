@@ -57,7 +57,21 @@ than 3,200 pixels changed around the box at once: a fade, another screen) makes 
 box unknown; a pointer hidden there takes the picture beside it in its row. A picture caught while
 the game has its arrow lifted does not drop ours: only 30 pictures in a row without it do (the game
 hid it). A pointer cut by the screen's edge is not taken for the shape, which once left a thin bar.
+Only one copy of a marked pointer is taken for the shape: the group of its pixels (each within 2 of
+the next) nearest where the game says it drew it. The game can be caught with its arrow drawn twice
+in one picture, both marked; taken whole, that pair was the shape, and ours showed as two arrows a
+fixed distance apart (Daaki's Windows video, 8 December; not seen on Linux). The other copy is still
+hidden; the log's `[wide] the game's pointer was in ... twice` line says when it happens.
 A map pass copies nothing still marked as the pointer's into the wide picture.
+Wherever ours is drawn, every other whole copy of the shape the game draws now is hidden too (from
+the picture beside it in its row), if it lies where the game said it drew its pointer in the last 8
+places or where the mouse is (2 pixels either way): the picture is read while the game moves its
+arrow, so it can hold the arrow where the game has not yet said it is, or not yet taken it from
+where it was. Not a copy anywhere, nor of a shape it drew once: an item or spell the pointer
+carried is also the picture in its square, and those vanished (Daaki's videos, 7 December). The
+inventory and shop board is drawn from a picture two pictures old, and there such a copy trailed
+ours at a fixed distance (Daaki's double pointer, Windows, 7 December). The log's `[wide] ... stray`
+line says when it happens.
 
 The talk boxes are drawn wider than the game's, but their controls column (MORE, the arrows) keeps
 the square 5×, for drawing and for clicks, its last pixel just inside the box's bevel: stretched
@@ -68,7 +82,7 @@ at their fixed places (the first 17 rows below the box's top, then every 8: so c
 hanging letter joins two lines, which ran two replies into one when they were found by the blank
 rows between them), Wake of the Ravager's as bands of warm ink; the lit line is the one in an ink of its own (Shattered Lands' red against its orange,
 Wake of the Ravager's red against its yellow; with two replies, the ink seen when none was lit, else
-the redder). A point on a redrawn reply is handed to the game at the middle of that reply's own
+the redder; a lone reply, Continue, when its ink is red: green under half its red). A point on a redrawn reply is handed to the game at the middle of that reply's own
 line: Shattered Lands' lines sit higher and closer than the redrawn rows (a yes-or-no box's under
 its heading), so a point by height lit and chose the reply below.
 

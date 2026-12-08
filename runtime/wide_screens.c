@@ -141,6 +141,14 @@ static void read_item_rows(void)
         }
         for (unsigned i=0;i<4;i++) one_hand_names[i][15]=0;
     }
+    { /* (each change logged, as for the party's file: a player's dsun.log says whether it came) */
+        static int said=-2;
+        int now_state=!file?-1:(int)item_row_count;
+        if ((now_state<0)!=(said<0) || (now_state==0)!=(said==0)) {
+            fprintf(stderr,"[wide-sheet] the Loader's item file %s: %s, %u rows\n",path,!file?"missing":version?"read":"unreadable",item_row_count);
+        }
+        said=now_state;
+    }
     if (file) SDL_RWclose(file);
 }
 
@@ -211,6 +219,8 @@ static const ItemRow *item_row_for(const char *shown)
 static void read_party_text(CPU *cpu,unsigned ds)
 {
     static uint64_t next_read;
+    static const char *party_file="not read yet";
+    static uint64_t party_read_at;
     const char *path=SDL_getenv("DS_WIDE_SHEETS");
     unsigned member=wide_inventory_member(cpu);
     board_member=member<4?member:0;
@@ -225,27 +235,63 @@ static void read_party_text(CPU *cpu,unsigned ds)
     uint64_t now=host_us();
     if (now>=next_read) {
         next_read=now+150000;
+        /* The whole file in one read, then checked: a failed or short read keeps the last good copy
+         * (Daaki's Windows dsun.log, 2026-12-08: "file not the Loader's" once, the lines then gone),
+         * and each change of state is logged with what was found, so a player's log says why. */
+        static uint8_t buf[4+sizeof party_text+sizeof natural_hit];
+        static char said_state[160];
+        char state[160];
+        SDL_ClearError();
         SDL_RWops *file=SDL_RWFromFile(path,"rb");
-        char header[4];
-        memset(natural_hit,-128,sizeof natural_hit);
-        if (!file || SDL_RWread(file,header,4,1)!=1 || memcmp(header,"DSS1",4) ||
-            SDL_RWread(file,party_text,sizeof party_text,1)!=1)
-            memset(party_text,0,sizeof party_text);
-        else if (SDL_RWread(file,natural_hit,1,sizeof natural_hit)!=sizeof natural_hit)
-            memset(natural_hit,-128,sizeof natural_hit);
+        Sint64 size=file?SDL_RWsize(file):-1;
+        size_t got=file?SDL_RWread(file,buf,1,sizeof buf):0;
         if (file) SDL_RWclose(file);
+        if (!file)
+            snprintf(state,sizeof state,"missing (%s)",SDL_GetError());
+        else if (got<4+sizeof party_text || memcmp(buf,"DSS1",4))
+            snprintf(state,sizeof state,"unreadable (%u of %lld bytes read, begins %02X %02X %02X %02X; %s)",(unsigned)got,
+                     (long long)size,got>0?buf[0]:0,got>1?buf[1]:0,got>2?buf[2]:0,got>3?buf[3]:0,SDL_GetError());
+        else {
+            snprintf(state,sizeof state,"read");
+            memcpy(party_text,buf+4,sizeof party_text);
+            if (got==sizeof buf) memcpy(natural_hit,buf+4+sizeof party_text,sizeof natural_hit);
+            else memset(natural_hit,-128,sizeof natural_hit);
+            party_read_at=now;
+        }
+        if (strcmp(state,said_state)) {
+            strcpy(said_state,state);
+            fprintf(stderr,"[wide-sheet] the Loader's file %s: %s\n",path,state);
+        }
+        party_file=strcmp(state,"read")?"not read now":"read";
+        /* (gone for good, the Loader closed: its old rows aren't kept past 3 seconds) */
+        if (strcmp(state,"read") && now-party_read_at>3000000) {
+            memset(party_text,0,sizeof party_text);
+            memset(natural_hit,-128,sizeof natural_hit);
+        }
     }
     /* The row is the one whose sheet is this one: the Loader numbers its rows by creature, the
        sheet table by sheet, and its copy is up to a pass old (a few changed bytes: hit points,
        points, a timer), so the closest sheet wins if few bytes differ. */
     int best=-1;
-    unsigned best_diff=9;
+    unsigned best_diff=9,diffs[4]={0,0,0,0};
+    int valid=0;
     for (int r=0;r<4;r++) {
         PartyText *row=&party_text[r];
         if (!row->classes[0] || row->classes[sizeof row->classes-1] || row->kit[sizeof row->kit-1]) continue;
+        valid++;
         unsigned diff=0;
-        for (unsigned i=0;i<bytes && diff<best_diff;i++) diff+=cpu->mem[at+i]!=row->identity[i];
+        for (unsigned i=0;i<bytes;i++) diff+=cpu->mem[at+i]!=row->identity[i];
+        diffs[r]=diff;
         if (diff<best_diff || (diff==best_diff && r==(int)member)) { best=r; best_diff=diff; }
+    }
+    /* (a copy that has drifted further, a long play's sheet with more bytes moved than a pass
+     * explains: the member's own row still, if its race, classes and kit are the sheet's) */
+    if (best<0 && member<4 && party_text[member].classes[0] && !party_text[member].classes[sizeof party_text[member].classes-1]
+        && !party_text[member].kit[sizeof party_text[member].kit-1]) {
+        const uint8_t *id=party_text[member].identity;
+        unsigned race=sequel?0x12:0x18,classes=sequel?0x1b:0x21,kit=sequel?0x3d:0x43;
+        if (cpu->mem[at+race]==id[race] && !memcmp(cpu->mem+at+classes,id+classes,3) && cpu->mem[at+kit]==id[kit])
+            best=(int)member;
     }
     if (best>=0) {
         selected_text=&party_text[best];
@@ -254,7 +300,9 @@ static void read_party_text(CPU *cpu,unsigned ds)
         static uint64_t said;
         if (!said || now-said>60000000ull) {
             said=now;
-            fprintf(stderr,"[wide-sheet] member %u matches none of the Loader's sheets\n",member);
+            /* (why, so a player's dsun.log says which half failed: the Loader's file, or the match) */
+            fprintf(stderr,"[wide-sheet] member %u matches none of the Loader's sheets (file %s, %d rows with text, "
+                    "bytes differing %u %u %u %u of %u)\n",member,party_file,valid,diffs[0],diffs[1],diffs[2],diffs[3],bytes);
         }
     }
 }
@@ -737,17 +785,82 @@ static void sheet_label(uint32_t *dst,int x,int y,int width,const char *text,uin
     inventory_text_scaled(dst,(PanelRect){x,y,width,40},text,colour,4);
 }
 
+/* Under the message bar: the member's classes in white, a priest's class (cleric, druid, ranger)
+ * in its sphere's colour as the game's VIEW CHARACTER screen writes it, with no "(water)" after
+ * it (Daaki, 2026-12-08); then the kits in gold, at the board's size: a kit line too long for
+ * its row keeps each kit's name and drops what follows its comma (", dormant until ..."), and
+ * only what still can't fit is written smaller. */
+static const struct { const char *name; uint32_t ink[2]; } spheres[]={   /* (each game's own, read off its screen) */
+    {" (air)",{0xff287dc7,0xff6d59f3}},{" (earth)",{0xff9e6d00,0xff864d28}},
+    {" (fire)",{0xffd74128,0xffff0000}},{" (water)",{0xff69a671,0xff04ae20}},
+};
+
 static void character_names(uint32_t *dst,const PartyText *row)
 {
-    const int x=242, width=690;
+    const int x=242, width=690, y=row->kit[0]?802:828;
+    const uint32_t white=0xfff8f4dd;
+    char line[sizeof row->classes];
+    struct { int start,end; uint32_t ink; } parts[4];
+    int count=0;
+    size_t n=0;
+    for (const char *p=row->classes;*p && n+1<sizeof line && count<4;) {
+        const char *end=strstr(p," / ");
+        size_t len=end?(size_t)(end-p):strlen(p);
+        uint32_t ink=white;
+        for (unsigned i=0;i<sizeof spheres/sizeof *spheres;i++) {
+            size_t k=strlen(spheres[i].name);
+            if (len>k && !strncmp(p+len-k,spheres[i].name,k)) { ink=spheres[i].ink[sequel!=0]; len-=k; break; }
+        }
+        if (count) n+=snprintf(line+n,sizeof line-n," / ");
+        parts[count].start=(int)n;
+        n+=snprintf(line+n,sizeof line-n,"%.*s",(int)len,p);
+        parts[count].end=(int)n;
+        parts[count++].ink=ink;
+        if (!end) break;
+        p=end+3;
+    }
     int scale=4;
-    while (scale>1 && conversation_line_width(row->classes,scale)>width) scale--;
-    conversation_line(dst,x,row->kit[0]?805:828,row->classes,scale,0xfff8f4dd);
+    while (scale>1 && conversation_line_width(line,scale)>width) scale--;
+    conversation_line(dst,x,y,line,scale,white);   /* (the slashes; each class over it in its ink) */
+    for (int i=0;i<count;i++) {
+        if (parts[i].ink==white) continue;
+        char word[sizeof line],before[sizeof line];
+        snprintf(word,sizeof word,"%.*s",parts[i].end-parts[i].start,line+parts[i].start);
+        snprintf(before,sizeof before,"%.*s",parts[i].start,line);
+        conversation_line(dst,x+conversation_line_width(before,scale),y,word,scale,parts[i].ink);
+    }
     if (!row->kit[0]) return;
     PanelRect kit_area={x,841,width,54};
+    char kit[sizeof row->kit];
+    snprintf(kit,sizeof kit,"%s",row->kit);
+    if (!inventory_text_scaled(NULL,kit_area,kit,0,4)) {   /* (each kit's name alone) */
+        char *out=kit;
+        for (const char *p=row->kit;*p;) {
+            const char *end=strstr(p,"; "),*comma=strchr(p,',');
+            size_t keep=end?(size_t)(end-p):strlen(p);
+            if (comma && (size_t)(comma-p)<keep) keep=comma-p;
+            out+=sprintf(out,"%s%.*s",out==kit?"":"; ",(int)keep,p);
+            if (!end) break;
+            p=end+2;
+        }
+    }
+    PanelRect two_rows={x,835,width,72};   /* (a second row of kits, its ink above the purse) */
+    if (!inventory_text_scaled(NULL,kit_area,kit,0,4)) {   /* (the row broken between kits, not in one) */
+        char *best=NULL;
+        for (char *semi=strstr(kit,"; ");semi;semi=strstr(semi+2,"; ")) {
+            char first[sizeof kit];
+            snprintf(first,sizeof first,"%.*s",(int)(semi-kit+1),kit);
+            if (conversation_line_width(first,4)<=width) best=semi;
+        }
+        if (best) best[1]='\n';
+    }
+    if (!inventory_text_scaled(NULL,kit_area,kit,0,4) && inventory_text_scaled(NULL,two_rows,kit,0,4)) {
+        inventory_text_scaled(dst,two_rows,kit,0xffffdf40,4);
+        return;
+    }
     for (scale=4;scale>=1;scale--) {
-        if (inventory_text_scaled(NULL,kit_area,row->kit,0,scale)) {
-            inventory_text_scaled(dst,kit_area,row->kit,0xffffdf40,scale);
+        if (inventory_text_scaled(NULL,kit_area,kit,0,scale)) {
+            inventory_text_scaled(dst,kit_area,kit,0xffffdf40,scale);
             break;
         }
     }
@@ -1257,6 +1370,10 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
                     int gx=(int)(offset%320);
                     if (gx<item_box.x-8 || gx>=item_box.x+item_box.w+8 ||
                         gy<item_box.y-8 || gy>=item_box.y+item_box.h+8) from=live;
+                    /* (the message bar below the box is the game's words now: the old
+                     * board kept the end of a name the game had since wiped, an "OR"
+                     * of LEG ARMOR left in the bar, Daaki's find, 7 December) */
+                    else if (r.guest.x==48 && gy>=161 && gy>=item_box.y+item_box.h) from=live;
                 }
                 /* Shorten the message bar by eight guest pixels, preserving its cap. */
                 if (sheet_ink>=0 && r.guest.x==48 && gy>=161) {
@@ -1280,7 +1397,12 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
         wide_shop_draw(dst,palette,board);
     }
     else if (sheet_ink>=0) sheet(dst,board,sheet_ink);
-    if (item) item_board(dst,palette,item_src);
+    if (item) {
+        item_board(dst,palette,item_src);
+        /* (the class and kit lines under the bar stay while an item is open:
+         * they belong to the character, not the sheet the parchment covers) */
+        if (selected_text && conversation_art_load(sequel,g_game->tsr_cs!=0)) character_names(dst,selected_text);
+    }
     if (inventory && !clean) paint_overlays(dst,palette,live,item?item_src:board);
     /* Retyping the message covers the guest cursor. Map its tagged pixels
      * through the same rectangles as the underlying guest controls. */
@@ -1453,7 +1575,7 @@ void wide_screen_text(CPU *c,int kind)
  * its orange in red). Its place among the bands is the reply's: the game's rows are not where
  * the redrawn ones are (Shattered Lands' sit higher), so a place by height lit the wrong one,
  * and an ink told apart by colour alone took Shattered Lands' orange for lit. */
-enum { SL_REPLY_FIRST=17, SL_REPLY_PITCH=8 };
+enum { SL_REPLY_FIRST=17, SL_REPLY_PITCH=8, REPLY_LEAST_PIXELS=12 };
 static int lit_reply(const uint32_t *palette,const uint8_t *live,const uint8_t *pointer,PanelRegion r,uint32_t *ink)
 {
     static unsigned plain_ink;          /* (the replies' ink when none was lit, last seen) */
@@ -1496,6 +1618,17 @@ static int lit_reply(const uint32_t *palette,const uint8_t *live,const uint8_t *
             }
         }
         reply_row_count=band+1<6?band+1:6;
+        /* (a fleck of warm stone, a few pixels, is no line: one at the box's foot in Notaku's
+         * talk counted as a line, and every reply lit and was chosen one off) */
+        int kept=0;
+        for (int b=0;b<reply_row_count;b++) {
+            unsigned all=0;
+            for (unsigned c=0;c<256;c++) all+=count[b][c];
+            if (all<REPLY_LEAST_PIXELS) continue;
+            if (kept!=b) { memcpy(count[kept],count[b],sizeof count[b]); reply_rows[kept]=reply_rows[b]; }
+            kept++;
+        }
+        reply_row_count=kept;
         /* (a heading in the game's ink is a line before the replies) */
         skip=reply_row_count>(int)nchoices?reply_row_count-(int)nchoices:0;
     }
@@ -1515,7 +1648,15 @@ static int lit_reply(const uint32_t *palette,const uint8_t *live,const uint8_t *
         for (int b=0;b<n;b++) k+=ink_of[b]==ink_of[a];
         if (k>plain_n || (k==plain_n && ink_of[a]==plain_ink)) { plain=ink_of[a]; plain_n=k; }
     }
-    if (plain_n==n) { if (n>1) plain_ink=plain; return -1; }
+    if (n==1) {
+        /* One reply (Continue) has nothing to differ from: lit when it is in red (green under
+         * half its red: both games' lit inks, not Shattered Lands' orange or Ravager's yellow). */
+        unsigned c=palette[ink_of[0]];
+        if (((c>>8)&255)*2>=((c>>16)&255)) return -1;
+        *ink=c;
+        return 0;
+    }
+    if (plain_n==n) { plain_ink=plain; return -1; }
     if (n-plain_n!=1) return -1;    /* (more than one ink out: not a lit reply) */
     if (n==2 && plain!=plain_ink) {
         unsigned other=ink_of[0]==plain?ink_of[1]:ink_of[0];

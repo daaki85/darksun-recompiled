@@ -12,6 +12,7 @@
 #include "wide.h"
 #include "xms.h"
 #include "ivt.h"
+#include "rtc.h"
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
@@ -135,6 +136,7 @@ static int g_pit_latch_hi, g_pit_wlo, g_pit_mode;
 static uint16_t g_pit_latch;
 static uint16_t g_pit_load;
 static uint8_t g_port61;
+
 static unsigned long g_ticks_delivered;
 
 void irq_raise(int irq) { __atomic_fetch_or(&g_irq_pending, 1u << irq, __ATOMIC_SEQ_CST); }
@@ -314,6 +316,7 @@ uint8_t port_in8(CPU *cpu, uint16_t port)
 {
     if (port == PORT_RAVAGER_TILE) return ravager_tile(cpu) ? 0x71 : 0;
     if (port == PORT_RAVAGER_PLNR) return ravager_blit(cpu) ? 0x71 : 0;
+    if (port == PORT_RAVAGER_OBJECT) return ravager_object(cpu) ? 0x71 : 0;
     if (wide_drawing && port == PORT_HOST_PANEL) return 1;
     if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF && port != 0x3C9) {
         if (getenv("DS_WIDE_STATS")) fprintf(stderr, "[wide-service] in %04x\n", port);
@@ -331,6 +334,7 @@ uint8_t port_in8(CPU *cpu, uint16_t port)
     case 0x61: return g_port61 ^= 0x10;          /* refresh toggle */
     case 0x64: return 0x14;
     case 0x201: return 0xFF;                      /* no joystick */
+    case 0x71: return rtc_read();
     }
     { static int n; if (n++ < 40) trace("[port] in %03X: nothing there\n", port); }
     return 0xFF;                                  /* nothing there: no sound card */
@@ -340,6 +344,7 @@ void port_out8(CPU *cpu, uint16_t port, uint8_t val)
 {
     if (port == PORT_WIDE_TEXT) { wide_text_event(cpu,val); return; }
     if (port == PORT_RAVAGER_FRAME) { wide_frame_scope(val); return; }
+    if (port == PORT_RAVAGER_OBJECT) { ravager_object_done(cpu); return; }
     if (wide_drawing && port == PORT_POINTER_TAG) return;
     /* (the sequence and graphics registers, and the palette's read position: a
      * pass may read the palette, never write it) */
@@ -359,6 +364,8 @@ void port_out8(CPU *cpu, uint16_t port, uint8_t val)
     case 0xA1: g_pic_mask2 = val; return;
     case 0x40: case 0x41: case 0x42: case 0x43: pit_write(port, val); return;
     case 0x61: g_port61 = val; return;
+    case 0x70: rtc_select(val); return;
+    case 0x71: return;                              /* the clock is the host's: not set */
     }
     { static int n; if (n++ < 40) trace("[port] out %03X %02X: nothing there\n", port, val); }
 }
@@ -706,13 +713,15 @@ static int g_mouse_shown;
  * the press information there) still sees each click; only the handler's
  * call waits until the last one has returned (mouse_poll). */
 static int g_mouse_ev, g_mouse_ev_x, g_mouse_ev_y, g_mouse_ev_b;   /* events for the handler, not yet delivered */
+int mouse_events_pending(void) { return g_mouse_ev != 0; }
 
 static void mouse_pos(int *x, int *y, int *b)
 {
     host_mouse(x, y, b);
     wide_shop_mouse(x,y,b);
-    *x = g_mx_min + *x * (g_mx_max - g_mx_min + 1) / 320;
-    *y = g_my_min + *y * (g_my_max - g_my_min + 1) / 200;
+    /* (the last column and row reach the range's end: 319 of 0-639 is 639, not 638) */
+    *x = *x >= 319 ? g_mx_max : g_mx_min + *x * (g_mx_max - g_mx_min + 1) / 320;
+    *y = *y >= 199 ? g_my_max : g_my_min + *y * (g_my_max - g_my_min + 1) / 200;
     int ev = 0;
     if (g_mouse_last_x >= 0 && (*x != g_mouse_last_x || *y != g_mouse_last_y)) ev |= 1;
     for (int k = 0; k < 3; k++) {                 /* left, right, middle: events 02/04, 08/10, 20/40 */

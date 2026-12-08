@@ -37,7 +37,7 @@ static void decoder(void)
     cpu.ss=0x1000;
     uint8_t *args=cpu.mem+16*cpu.ss;
     put16(args+4,1); put16(args+14,base/16);
-    wide_world_objects=1;
+    wide_world_objects=wide_drawing=1;
     uint8_t *rec=cpu.mem+base, *frame=rec+14;
     for (int packed=0; packed<=1; packed++) {
         /* The second frame supplies trailing bytes that a truncated first
@@ -47,6 +47,12 @@ static void decoder(void)
         memcpy(frame+5,packed?"PLAN":"PLNR",4);
         frame[9]=1; frame[10]=0; frame[11]=42; frame[12]=0xE0;
         assert(ravager_blit(&cpu)==1);
+        /* Wholly above the page: taken, nothing drawn (the game drew a row of
+         * whatever memory follows the frame), with or without native objects. */
+        put16(args+8,0xFFFF);
+        assert(ravager_blit(&cpu)==1);
+        wide_world_objects=0; assert(ravager_blit(&cpu)==1); wide_world_objects=1;
+        put16(args+8,0);
         for (unsigned end=14; end<27; end++) {
             put32(rec+10,end);
             assert(ravager_blit(&cpu)==0);
@@ -64,6 +70,7 @@ static void decoder(void)
         assert(ravager_blit(&cpu)==0); /* last frame uses the record end */
     }
     assert(draws==2);
+    wide_world_objects=wide_drawing=0;
     ravager_clear_sprites();
 }
 

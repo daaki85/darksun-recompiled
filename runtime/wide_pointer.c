@@ -1,9 +1,12 @@
 /* The pointer over the wide view's own drawings (wide_pointer.h). */
 #include "wide_pointer.h"
+#include <stdlib.h>
 #include <string.h>
 
 /* (track_box's: a pixel under the box whose picture is not known; neither pointer nor clean) */
 enum { UNKNOWN = 2, MATCHED = 3 };   /* (MATCHED: of the shape's colour, until most of it is) */
+/* (wide_pointer_strays': a copy away from where the game says it drew it; what was under it unknown) */
+enum { STRAY = 4 };
 
 static void track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, int mx, int my, int marked);
 
@@ -57,9 +60,49 @@ static const WidePointerShape *known_here(const WidePointer *p, const uint8_t *l
     return best;
 }
 
+/* The pointer's pixels that make one copy of it: the group of POINTER's pixels (each within
+ * WIDE_POINTER_JOIN of the next) nearest where the game says it drew it. The game can be caught
+ * with its arrow drawn twice in one picture (at its new place before it has taken it from the
+ * old), both marked: taken whole, that pair was the shape, and ours was drawn as two arrows a
+ * fixed distance apart wherever the mouse went (Daaki's Windows video, 8 December). KEEP gets 1
+ * on the pixels of the copy kept; returns how many groups there were. */
+static int one_copy(const WidePointer *p, const uint8_t *pointer, uint8_t *keep)
+{
+    static uint16_t group[64000];
+    static int list[64000];
+    memset(keep, 0, 64000);
+    memset(group, 0, sizeof group);
+    int groups = 0, best = 0, best_far = 1 << 30;
+    for (int i = 0; i < 64000; i++) {
+        if (!pointer[i] || pointer[i] == UNKNOWN || group[i]) continue;
+        int g = ++groups, n = 0, far = 1 << 30;
+        group[i] = (uint16_t)g;
+        list[n++] = i;
+        for (int k = 0; k < n; k++) {
+            int x = list[k] % 320, y = list[k] / 320;
+            int d = abs(x - p->at_x) > abs(y - p->at_y) ? abs(x - p->at_x) : abs(y - p->at_y);
+            if (d < far) far = d;
+            for (int yy = y - WIDE_POINTER_JOIN; yy <= y + WIDE_POINTER_JOIN; yy++)
+                for (int xx = x - WIDE_POINTER_JOIN; xx <= x + WIDE_POINTER_JOIN; xx++) {
+                    if (xx < 0 || yy < 0 || xx >= 320 || yy >= 200) continue;
+                    int j = yy*320 + xx;
+                    if (!pointer[j] || pointer[j] == UNKNOWN || group[j]) continue;
+                    group[j] = (uint16_t)g;
+                    list[n++] = j;
+                }
+        }
+        if (far < best_far) { best_far = far; best = g; }
+        if (groups == 65535) break;
+    }
+    for (int i = 0; i < 64000; i++) keep[i] = best && group[i] == best;
+    return groups;
+}
+
 static void track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, int mx, int my, int marked)
 {
+    static uint8_t keep[64000];
     int left = 320, top = 200, right = -1, bottom = -1, changed = 0;
+    if (one_copy(p, pointer, keep) > 1) p->split++;
     for (int i = 0; i < 64000; i++) {
         if (pointer[i] == UNKNOWN) continue;
         if (!pointer[i]) {
@@ -69,6 +112,7 @@ static void track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, i
             continue;
         }
         if (!p->have_clean) p->clean[i] = live[i];
+        if (!keep[i]) continue;          /* (another copy: neither shape nor what lies under it) */
         int x = i % 320, y = i / 320;
         if (x < left) left = x;
         if (x > right) right = x;
@@ -85,7 +129,7 @@ static void track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, i
     memset(p->mask, 0, sizeof p->mask);
     for (int y = top; y <= bottom; y++)
         for (int x = left; x <= right; x++) {
-            p->mask[y-top][x-left] = pointer[y*320 + x] != 0;
+            p->mask[y-top][x-left] = keep[y*320 + x];
             p->shape[y-top][x-left] = live[y*320 + x];
         }
     p->dx = left - mx;
@@ -101,7 +145,7 @@ void wide_pointer_hide(const WidePointer *p, const uint8_t *live, const uint8_t 
 {
     for (int i = 0; i < 64000; i++) {
         if (!pointer[i] || !p->have_clean) { out[i] = live[i]; continue; }
-        if (p->clean_at[i] >= p->new_picture) { out[i] = p->clean[i]; continue; }
+        if (pointer[i] != STRAY && p->clean_at[i] >= p->new_picture) { out[i] = p->clean[i]; continue; }
         /* Under a pointer resting there since the picture changed, nothing is known: the
          * nearest picture beside it in its row (the old picture would show through) */
         int x = i % 320, j = -1;
@@ -222,4 +266,69 @@ void wide_pointer_track_box(WidePointer *p, const uint8_t *live, uint8_t *pointe
     for (int y = by < 0 ? 0 : by; y < by + bh && y < 200; y++)
         for (int x = bx < 0 ? 0 : bx; x < bx + bw && x < 320; x++)
             if (pointer[y*320 + x] == UNKNOWN) pointer[y*320 + x] = 0;
+}
+
+void wide_pointer_place(WidePointer *p, int x, int y)
+{
+    int last = (p->place_next + WIDE_POINTER_PLACES - 1) % WIDE_POINTER_PLACES;
+    if (p->place_count && p->place_x[last] == x && p->place_y[last] == y) return;
+    p->place_x[p->place_next] = x;
+    p->place_y[p->place_next] = y;
+    p->place_next = (p->place_next + 1) % WIDE_POINTER_PLACES;
+    if (p->place_count < WIDE_POINTER_PLACES) p->place_count++;
+}
+
+/* Whether a copy of the shape with its top left at (X, Y) lies where the game's pointer has been
+ * lately (its places, the shape's offset from them) or where the mouse is (MX, MY) */
+static int near_path(const WidePointer *p, int x, int y, int mx, int my)
+{
+    enum { NEAR = WIDE_POINTER_STRAY_NEAR };
+    if (abs(x - (mx + p->dx)) <= NEAR && abs(y - (my + p->dy)) <= NEAR) return 1;
+    for (int k = 0; k < p->place_count; k++)
+        if (abs(x - (p->place_x[k] + p->ox)) <= NEAR && abs(y - (p->place_y[k] + p->oy)) <= NEAR) return 1;
+    return 0;
+}
+
+int wide_pointer_strays(const WidePointer *p, const uint8_t *live, uint8_t *pointer, int mx, int my)
+{
+    /* Only the shape the game draws now, and only on its way: a shape it drew once (an item or
+     * a spell carried on the pointer) is also the picture of that item or spell in its square,
+     * and those vanished from the inventory, the spell list and the effects (Daaki's videos,
+     * 7 December) */
+    if (!p->have_shape || !p->have_place) return 0;
+    int left = WIDE_POINTER_MAX, top = WIDE_POINTER_MAX, right = -1, bottom = -1, pixels = 0, fx = -1, fy = -1;
+    for (int y = 0; y < WIDE_POINTER_MAX; y++)
+        for (int x = 0; x < WIDE_POINTER_MAX; x++) {
+            if (!p->mask[y][x]) continue;
+            if (fx < 0) { fx = x; fy = y; }
+            pixels++;
+            if (x < left) left = x;
+            if (x > right) right = x;
+            if (y < top) top = y;
+            if (y > bottom) bottom = y;
+        }
+    if (pixels < WIDE_POINTER_STRAY_LEAST) return 0;
+    int strays = 0;
+    uint8_t first = p->shape[fy][fx];
+    for (int oy = -top; oy + bottom < 200; oy++)
+        for (int ox = -left; ox + right < 320; ox++) {
+            if (live[(oy + fy)*320 + ox + fx] != first) continue;
+            if (!near_path(p, ox, oy, mx, my)) continue;
+            int whole = 1, ours = 0;
+            for (int y = top; y <= bottom && whole; y++)
+                for (int x = left; x <= right; x++) {
+                    if (!p->mask[y][x]) continue;
+                    int i = (oy + y)*320 + ox + x;
+                    if (live[i] != p->shape[y][x]) { whole = 0; break; }
+                    ours += pointer[i] != 0;
+                }
+            if (!whole || ours) continue;
+            for (int y = top; y <= bottom; y++)
+                for (int x = left; x <= right; x++) {
+                    if (!p->mask[y][x]) continue;
+                    pointer[(oy + y)*320 + ox + x] = STRAY;
+                }
+            strays++;
+        }
+    return strays;
 }

@@ -135,6 +135,89 @@ int main(void)
     for (int x = 120; x < 130; x++) scr[50*320+x] = 77;
     wide_pointer_track_box(&k, scr, got, 119, 49, 24, 24, 120, 50);
     CHECK(k.shape[0][0] == 150 && k.mask[3][3] && !k.mask[0][9]);
+    /* Other whole copies of a shape it knows (the game's arrow caught where it was a moment
+     * before, Daaki's trailing double pointer on the shop board) join it, to be hidden from
+     * the picture beside them; the one found and a part of one are left */
+    static WidePointer w;
+    static uint8_t two[64000], wtag[64000], wgot[64000], wout[64000], wnone[64000];
+    memset(two, 9, sizeof two);
+    wide_pointer_track(&w, two, wtag, 0, 0);
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) { two[(20+y)*320+20+x] = 150; wtag[(20+y)*320+20+x] = 1; }
+    two[20*320+20] = 151;
+    w.at_x = w.at_y = 20;
+    wide_pointer_track(&w, two, wtag, 20, 20);                       /* learnt marked: 16 pixels */
+    CHECK(w.known_count == 1);
+    memset(two, 9, sizeof two);
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
+        two[(100+y)*320+200+x] = 150;                                /* where the game says */
+        two[(93+y)*320+218+x] = 150;                                 /* and a copy up and right */
+        two[(150+y)*320+10+x] = 150;                                 /* and half of one */
+    }
+    two[100*320+200] = 151; two[93*320+218] = 151; two[150*320+10] = 151;
+    for (int x = 10; x < 14; x++) two[152*320+x] = two[153*320+x] = 9;
+    for (int x = 216; x < 224; x++) two[95*320+x] = x < 218 || x > 221 ? 33 : two[95*320+x]; /* a line beside it */
+    wide_pointer_place(&w, 218, 93);                                 /* (the game drew it there before) */
+    wide_pointer_place(&w, 200, 100);
+    w.at_x = 200; w.at_y = 100;
+    wide_pointer_track_box(&w, two, wgot, 199, 99, 24, 24, 200, 100);
+    CHECK(w.seen && wgot[100*320+200] && !wgot[93*320+218]);
+    /* a whole copy away from its way (an item or spell once carried, in its square) is picture */
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) two[(60+y)*320+60+x] = 150;
+    two[60*320+60] = 151;
+    CHECK(wide_pointer_strays(&w, two, wgot, 200, 100) == 1);
+    CHECK(!wgot[60*320+60] && !wgot[63*320+63]);
+    CHECK(wgot[93*320+218] && wgot[96*320+221] && !wgot[150*320+10] && !wgot[92*320+218]);
+    wide_pointer_hide(&w, two, wgot, wout, wnone);
+    CHECK(wout[93*320+219] == 9 && wout[96*320+221] == 9 && wout[100*320+201] == 9);
+    CHECK(wout[95*320+219] == 33 || wout[95*320+219] == 9);          /* (the row's own picture beside it) */
+    CHECK(wout[150*320+10] == 151);                                  /* (the half copy is picture) */
+    CHECK(wout[60*320+60] == 151 && wout[62*320+62] == 150);
+    CHECK(wide_pointer_strays(&w, wout, wnone, 200, 100) == 0);
+    /* nor is a copy of a shape it drew once and draws no more (Daaki's videos: the spell icon
+     * the pointer carried to cast Bless gone from the effects, the armour from the backpack) */
+    static WidePointer v;
+    static uint8_t three[64000], vtag[64000], vgot[64000];
+    memset(three, 9, sizeof three);
+    wide_pointer_track(&v, three, vtag, 0, 0);
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) { three[(20+y)*320+20+x] = 150; vtag[(20+y)*320+20+x] = 1; }
+    v.at_x = v.at_y = 20; wide_pointer_place(&v, 20, 20);
+    wide_pointer_track(&v, three, vtag, 20, 20);                     /* the icon carried */
+    memset(three, 9, sizeof three); memset(vtag, 0, sizeof vtag);
+    for (int y = 0; y < 3; y++) for (int x = 0; x < 5; x++) { three[(40+y)*320+40+x] = 70; vtag[(40+y)*320+40+x] = 1; }
+    v.at_x = v.at_y = 40; wide_pointer_place(&v, 40, 40);
+    wide_pointer_track(&v, three, vtag, 40, 40);                     /* the arrow again */
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) three[(20+y)*320+20+x] = 150;   /* the icon in its square */
+    memcpy(vgot, vtag, sizeof vgot);
+    CHECK(v.known_count == 2 && wide_pointer_strays(&v, three, vgot, 40, 40) == 0 && !vgot[21*320+21]);
+    /* The game caught with its arrow drawn twice in one picture, both marked (at its new place
+     * and not yet taken from the old, 21 right and 9 up): the copy at its place is the shape,
+     * not the pair (ours was drawn as two arrows a fixed distance apart, Daaki's Windows video,
+     * 8 December), and the other copy is still hidden */
+    static WidePointer d;
+    static uint8_t dpic[64000], dtag[64000], dout[64000], dnone[64000];
+    memset(dpic, 9, sizeof dpic);
+    wide_pointer_track(&d, dpic, dtag, 0, 0);
+    for (int y = 0; y < 6; y++) for (int x = 0; x <= y; x++) {
+        dpic[(100+y)*320+100+x] = 150; dtag[(100+y)*320+100+x] = 1;   /* at its place */
+        dpic[(91+y)*320+121+x] = 150;  dtag[(91+y)*320+121+x] = 1;    /* the old copy */
+    }
+    d.at_x = d.at_y = 100;
+    wide_pointer_track(&d, dpic, dtag, 100, 100);
+    CHECK(d.seen && d.split == 1 && d.ox == 0 && d.oy == 0 && d.mask[5][5] && d.mask[0][0]);
+    int dpix = 0;
+    for (int y = 0; y < WIDE_POINTER_MAX; y++) for (int x = 0; x < WIDE_POINTER_MAX; x++) dpix += d.mask[y][x];
+    CHECK(dpix == 21);                                               /* one arrow's pixels, not two */
+    CHECK(d.known_count == 1);
+    for (int y = 0; y < WIDE_POINTER_MAX; y++) for (int x = 0; x < WIDE_POINTER_MAX; x++)
+        CHECK(!d.known[0].mask[y][x] || (x <= 5 && y <= 5));
+    wide_pointer_hide(&d, dpic, dtag, dout, dnone);
+    CHECK(dout[93*320+122] == 9 && dout[103*320+101] == 9);          /* both copies out of the picture */
+    /* one copy drawn whole keeps the whole of it, with a pixel's gap inside it too */
+    memset(dtag, 0, sizeof dtag); memset(dpic, 9, sizeof dpic);
+    for (int y = 0; y < 8; y++) { dpic[(50+y)*320+50] = 150; dtag[(50+y)*320+50] = 1; dpic[(50+y)*320+52] = 151; dtag[(50+y)*320+52] = 1; }
+    d.at_x = d.at_y = 50;
+    wide_pointer_track(&d, dpic, dtag, 50, 50);
+    CHECK(d.split == 1 && d.mask[0][0] && d.mask[7][2] && d.shape[7][2] == 151);
     /* A picture with no pointer keeps the shape it had */
     static uint8_t blank[64000];
     wide_pointer_track(&p, live2, blank, 0, 0);

@@ -187,27 +187,62 @@ static volatile int g_mx = 160, g_my = 100, g_mb;
 /* Button changes are queued with the position they happened at, one per
  * poll of the guest's mouse driver, so a press and release between two
  * polls (a quick click) are both seen; motion alone is not queued. */
-typedef struct { int x, y, b; } MouseEv;
+typedef struct { int x, y, b, quick; } MouseEv;   /* quick: shown only until the driver's handler has had it */
 static MouseEv g_mq[64]; static volatile int g_mq_r, g_mq_w;
 static uint64_t g_mq_last;           /* when the last change was handed out */
 #define MOUSE_HOLD_US 60000          /* a change shows for this long at least: the games' pop-up menus poll the button */
-static void mouse_button(int b)
+static void queue_button(int b, int quick)
 {
     g_mb = b;
     int n = (g_mq_w + 1) % 64;
-    if (n != g_mq_r) { g_mq[g_mq_w].x = g_mx; g_mq[g_mq_w].y = g_my; g_mq[g_mq_w].b = b; g_mq_w = n; }
+    if (n != g_mq_r) { g_mq[g_mq_w] = (MouseEv){ g_mx, g_my, b, quick }; g_mq_w = n; }
 }
+static void mouse_button(int b) { queue_button(b, 0); }
 void host_mouse(int *x, int *y, int *b)
 {
-    static MouseEv cur = { 160, 100, 0 };
-    if (g_mq_r != g_mq_w) {
-        if (host_us() - g_mq_last >= MOUSE_HOLD_US) { cur = g_mq[g_mq_r]; g_mq_r = (g_mq_r + 1) % 64; g_mq_last = host_us(); }
+    static MouseEv cur = { 160, 100, 0, 0 };
+    /* (a quick change is held until the handler is told of it, each on its own: the mod
+     * takes a press and a release told together for no drag) */
+    if (cur.quick && !mouse_events_pending()) cur.quick = 0;
+    if (g_mq_r != g_mq_w || cur.quick) {
+        if (g_mq_r != g_mq_w && !cur.quick && host_us() - g_mq_last >= MOUSE_HOLD_US) {
+            cur = g_mq[g_mq_r]; g_mq_r = (g_mq_r + 1) % 64; g_mq_last = host_us();
+        }
         *x = cur.x; *y = cur.y; *b = cur.b;          /* the last change, held a moment */
         return;
     }
     *x = g_mx; *y = g_my; *b = g_mb;
 }
 void host_mouse_set(int x, int y) { g_mx = x; g_my = y; }
+
+/* A drag of the wide map with the wheel held (the mod's SCROLLING moves the view by how far
+ * the game's pointer has gone since the press). The game's pointer can only go to its own
+ * screen's edges, a small square of a wide map zoomed out, and the drag stopped there. The
+ * mouse is followed past them: near an edge the drag is let go and taken again from the far
+ * side of the game's screen, each told to the mod on its own, so the map goes on following
+ * the hand anywhere in the window. */
+static struct { int on, ox, oy; } map_drag;   /* the game's pointer = the mouse's point less (ox, oy) */
+enum { DRAG_LOW = 24, DRAG_RIGHT = 295, DRAG_BOTTOM = 175 };   /* (let go well in: at an edge with no drag the games scroll by themselves) */
+static int drag_clamp(int v, int high) { return v < DRAG_LOW ? DRAG_LOW : v > high ? high : v; }
+/* (heading out past an edge: taken again from the far side; across, kept where it is but inside) */
+static int drag_axis(int v, int was, int high, int *out)
+{
+    int leaving = (v < DRAG_LOW && v < was) || (v > high && v > was);
+    *out |= leaving;
+    return leaving ? (v < was ? high : DRAG_LOW) : drag_clamp(v, high);
+}
+static void drag_to(int vx, int vy)
+{
+    int x = vx - map_drag.ox, y = vy - map_drag.oy, out = 0;
+    int ax = drag_axis(x, g_mx, DRAG_RIGHT, &out), ay = drag_axis(y, g_my, DRAG_BOTTOM, &out);
+    if (!out) { g_mx = x; g_my = y; return; }
+    /* (let go inside the edges: at an edge with no drag the game scrolls by itself) */
+    g_mx = drag_clamp(x, DRAG_RIGHT); g_my = drag_clamp(y, DRAG_BOTTOM);
+    queue_button(g_mb & ~4, 1);
+    g_mx = ax; g_my = ay;
+    map_drag.ox = vx - g_mx; map_drag.oy = vy - g_my;
+    queue_button(g_mb | 4, 1);
+}
 
 /* ---- scripted input ---------------------------------------------------------------- */
 typedef struct { double t; char what[64]; int a, b, c, d; } Act;
@@ -365,8 +400,9 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         win = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                ww, wh, SDL_WINDOW_RESIZABLE | (full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
         if (!win) {                              /* (said, not a window that comes and goes: issue #49) */
-            char m[600]; snprintf(m, sizeof m, "The game's window could not be made: %s", SDL_GetError());
-            extern void say(int, const char *); say(0, m);
+            char m[600]; snprintf(m, sizeof m, "Your computer said: %s", SDL_GetError());
+            extern void tell_player(int, const GameDesc *, const char *, const char *, const char *);
+            tell_player(0, g_game, "The game's window couldn't open", m, NULL);
             return 1;
         }
         ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_PRESENTVSYNC);
@@ -381,8 +417,9 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 640, 400);
         }
         if (!ren || !tex) {
-            char m[600]; snprintf(m, sizeof m, "The game's picture could not be drawn: %s", SDL_GetError());
-            extern void say(int, const char *); say(0, m);
+            char m[600]; snprintf(m, sizeof m, "Your computer said: %s", SDL_GetError());
+            extern void tell_player(int, const GameDesc *, const char *, const char *, const char *);
+            tell_player(0, g_game, "The game's picture can't be drawn", m, NULL);
             return 1;
         }
         SDL_ShowCursor(SDL_DISABLE);
@@ -431,6 +468,10 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 int wx = e.motion.x, wy = e.motion.y;
                 last_wx = wx; last_wy = wy;
                 int x = wx, y = wy * ph / (pw * 3 / 4);
+                if (showing_wide && map_drag.on && (g_mb & 4) && wide_drag_point(wx, wy, &x, &y)) {
+                    drag_to(x, y);
+                    continue;
+                }
                 if (showing_wide && !wide_mouse(wx, wy, &x, &y) && !wide_rim_point(wx, wy, &x, &y)) continue;
                 g_mx = x < 0 ? 0 : x >= pw ? pw - 1 : x;
                 g_my = y < 0 ? 0 : y >= ph ? ph - 1 : y;
@@ -444,6 +485,15 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 int x, y;
                 if (showing_wide) {
                     if (wide_shop_press(e.button.x,e.button.y,bit)) continue;
+                    int vx, vy;
+                    if (bit == 4 && wide_drag_point(e.button.x, e.button.y, &vx, &vy)) {
+                        /* a drag from anywhere on the map: from the game's middle when outside it */
+                        if (!wide_mouse(e.button.x, e.button.y, &x, &y)) { x = 160; y = 100; }
+                        map_drag.on = 1; map_drag.ox = vx - x; map_drag.oy = vy - y;
+                        g_mx = x; g_my = y;
+                        mouse_button(g_mb | bit);
+                        continue;
+                    }
                     if (wide_mouse(e.button.x, e.button.y, &x, &y)) wide_rim_cancel();
                     /* (a left click on the map around the view walks the party there) */
                     else if (bit == 1 ? !wide_rim_click(e.button.x, e.button.y, &x, &y)
@@ -452,7 +502,10 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 }
                 mouse_button(g_mb | bit);
             }
-            if (e.type == SDL_MOUSEBUTTONUP) mouse_button(g_mb & ~bit);
+            if (e.type == SDL_MOUSEBUTTONUP) {
+                if (bit == 4) map_drag.on = 0;
+                mouse_button(g_mb & ~bit);
+            }
             /* The wheel zooms the wide map (2x to 5x, 3x at first): away from you
              * in, towards you out. The game itself has no use for it. The pointer
              * then points at another map spot, so map it again from where it is. */

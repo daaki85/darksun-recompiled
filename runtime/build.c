@@ -13,10 +13,12 @@
 #include <sys/stat.h>
 #ifdef _WIN32
 #include <windows.h>        /* (the builder's process) */
+#include <shellapi.h>       /* (a log opened: tell_player's Show the log) */
 #else
 #include <errno.h>
 #include <spawn.h>
 #include <sys/wait.h>
+#include <unistd.h>
 extern char **environ;
 
 static int run_and_wait(const char *program, char *const args[])
@@ -227,34 +229,91 @@ const char *box_text(const char *text)
 #endif
 }
 
-/* Build G now? OK (1) or Cancel (0); headless: OK. The question is asked in the picker's look
+const char *g_build_both_offer;
+int g_build_both_chosen, g_build_yes;
+
+/* TEXT for SDL's own box (no window of ours could be made): "* " points as "- " lines. */
+static void plain_points(char *out, size_t size, const char *text)
+{
+    size_t n = strlen(out);
+    for (const char *p = text; *p && n + 3 < size; p++) {
+        if ((p == text || p[-1] == '\n') && p[0] == '*' && p[1] == ' ') { out[n++] = '-'; continue; }
+        out[n++] = *p;
+    }
+    out[n] = '\0';
+}
+
+static void open_file(const char *path)          /* the log, in the player's own viewer */
+{
+#ifdef _WIN32
+    ShellExecuteA(NULL, "open", path, NULL, NULL, SW_SHOWNORMAL);
+#else
+    char url[1600];
+    snprintf(url, sizeof url, "file://%s", path);
+    if (SDL_OpenURL(url) != 0) fprintf(stderr, "[main] %s not opened: %s\n", path, SDL_GetError());
+#endif
+}
+
+/* A message to the player (Daaki, 2026-12-08: every one in the picker's look, short and plain,
+ * in place of Windows' box): TITLE says what happened, BODY (picker_ask's: a paragraph a line,
+ * "* " a point) what it means and what to do. G, when given, puts the game's name and its Obsidian
+ * Edition mark at the top. LOG, a file that says more, gets a Show the log button. The whole message
+ * goes to stderr (the log) too, with any detail the box leaves out said there by the caller. */
+void tell_player(int headless, const GameDesc *g, const char *title, const char *body, const char *log)
+{
+    fprintf(stderr, "[say] %s%s%s\n", title ? title : "", title ? ": " : "", body);
+    if (log) fprintf(stderr, "[say] more in %s\n", log);
+    if (headless) return;
+    char name[256] = "";
+    if (g) {
+        snprintf(name, sizeof name, "%s", g->title);
+        char *mark = strstr(name, " (Obsidian Edition)");
+        if (mark) *mark = '\0';                      /* (the mark says it) */
+    }
+    struct stat st;
+    if (log && stat(log, &st) != 0) log = NULL;     /* (no button for a log that isn't there) */
+    int c = picker_tell(g ? name : NULL, g && g->variant[0], title, body, log ? "Show the log" : NULL);
+    if (c == 1) open_file(log);
+    if (c >= 0) return;
+    char plain[2400] = "";                           /* no window of ours: SDL's box */
+    if (title) snprintf(plain, sizeof plain, "%s\n\n", title);
+    plain_points(plain, sizeof plain, body);
+    if (log) { strncat(plain, "\n\nMore in ", sizeof plain - strlen(plain) - 1); strncat(plain, log, sizeof plain - strlen(plain) - 1); }
+    SDL_Init(SDL_INIT_VIDEO);
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Dark Sun Recompiled", box_text(plain), NULL);
+}
+
+void say(int headless, const char *text) { tell_player(headless, NULL, NULL, text, NULL); }
+
+/* Build G now? OK (1), Cancel (0), or Build both (2, offered with g_build_both_offer); headless or
+ * --build-yes: OK. The question is asked in the picker's look
  * (picker_ask: the game's name and its Obsidian Edition mark above TEXT), or in SDL's box when no
  * window can be made. TEXT is picker_ask's: paragraphs one a line, "* " a point. */
 int ask(int headless, const GameDesc *g, const char *text)
 {
     fprintf(stderr, "%s: %s\n", g->title, text);
-    if (headless) return 1;
+    if (headless || g_build_yes) return 1;
     char name[256];
     snprintf(name, sizeof name, "%s", g->title);
     char *mark = strstr(name, " (Obsidian Edition)");
     if (mark) *mark = '\0';                          /* (the mark says it) */
-    int yes = picker_ask(name, g->variant[0] != 0, text, "Build it", "Not now");
+    char body[2300];
+    if (g_build_both_offer) snprintf(body, sizeof body, "%s\n* Build both makes %s too.", text, g_build_both_offer);
+    else snprintf(body, sizeof body, "%s", text);
+    text = body;
+    int yes = picker_ask(name, g->variant[0] != 0, text, "Build it", "Not now", g_build_both_offer ? "Build both" : NULL);
     if (yes >= 0) return yes;
-    char plain[2048];                                  /* SDL's box: the points as plain lines */
+    char plain[2400];                                  /* SDL's box: the points as plain lines */
     snprintf(plain, sizeof plain, "%s\n\n", g->title);
-    for (const char *p = text; *p; p++) {
-        size_t n = strlen(plain);
-        if (n + 4 >= sizeof plain) break;
-        if ((p == text || p[-1] == '\n') && p[0] == '*' && p[1] == ' ') { strcat(plain, "- "); p++; continue; }
-        plain[n] = *p; plain[n + 1] = '\0';
-    }
+    plain_points(plain, sizeof plain, text);
     SDL_Init(SDL_INIT_VIDEO);
     const SDL_MessageBoxButtonData buttons[] = {
         { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Build it" },
-        { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Not now" } };
-    SDL_MessageBoxData box = { SDL_MESSAGEBOX_INFORMATION, NULL, "Dark Sun Recompiled", box_text(plain), 2, buttons, NULL };
+        { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Not now" },
+        { 0, 2, "Build both" } };
+    SDL_MessageBoxData box = { SDL_MESSAGEBOX_INFORMATION, NULL, "Dark Sun Recompiled", box_text(plain), g_build_both_offer ? 3 : 2, buttons, NULL };
     int id = 0;
-    return SDL_ShowMessageBox(&box, &id) == 0 && id == 1;
+    return SDL_ShowMessageBox(&box, &id) == 0 && (id == 1 || id == 2) ? id : 0;
 }
 
 /* Run the builder for one game and wait for it: a window of its own shows its progress. */
@@ -305,11 +364,11 @@ static const char *builder_python_missing(const char *root)
     if (stat(py, &st) == 0) return NULL;
     char found[MAX_PATH];                                  /* (a developer's: the Python launcher, looked up, not run through cmd.exe) */
     if (SearchPathA(NULL, "py.exe", NULL, sizeof found, found, NULL)) return NULL;
-    return "The builder's Python is missing from this program's builder folder: unzip the release again, whole.";
+    return "The builder's Python is missing from the builder folder.\n* Unzip the release again, whole.";
 #else
     char *py = getenv("PYTHON") ? getenv("PYTHON") : "python3";
     char *args[] = {py, "-c", "", NULL};
-    return run_and_wait(py, args) == 0 ? NULL : "The builder needs Python 3. See Installing on Linux in PLAYING.md.";
+    return run_and_wait(py, args) == 0 ? NULL : "The builder needs Python 3.\n* See Installing on Linux in PLAYING.md.";
 #endif
 }
 
@@ -394,14 +453,14 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
     snprintf(marker, sizeof marker, "%sbuild/%s/using-previous", g_base, g->tag);
     const char *root = builder_root();
     if (!root) {
-        char msg[1600];
-        snprintf(msg, sizeof msg, "%s is not built yet, and the builder that makes it from your copy of the game is not beside this program (its builder folder). Unzip the release again, whole.", g->title);
-        say(headless, msg);
+        fprintf(stderr, "[main] %s not built, and no builder folder beside this program\n", g->title);
+        tell_player(headless, g, "The builder is missing", "This game is made once from your copy before it is played, but the builder folder is missing.\n"
+             "* Unzip the release again, whole.", NULL);
         if (kept_game) module_unload(kept_game);
         return NULL;
     }
     const char *why = builder_python_missing(root);
-    if (why) { say(headless, why); if (kept_game) module_unload(kept_game); return NULL; }
+    if (why) { tell_player(headless, g, "The builder can't start", why, NULL); if (kept_game) module_unload(kept_game); return NULL; }
     char msg[1600];
     if (text && !stale) snprintf(msg, sizeof msg, "The translation's %s beside %s has changed since this game was made.\n"
                        "* Dark Sun Recompiled makes it again with the new text: a few minutes, once.\n"
@@ -412,7 +471,7 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
     else if (stale) {
         int pace_changed = helper_same && stamp_matches_file(compare, "other_pace", patched);
         snprintf(msg, sizeof msg, "%s Build the game again with the current patches?\n"
-                 "* Measured full builds took about 30 seconds with TinyCC, and 158 to 334 seconds with GCC on Windows runners.\n"
+                 "* It takes from half a minute to a few minutes.\n"
                  "* A window shows how far it has got.",
                  pace_changed ? "The Steady pace setting in the Loader changed." :
                                 "The Loader's patched game or helper has changed.");
@@ -423,7 +482,9 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
                   "* It takes a few minutes, and only this once.\n"
                   "* A window shows how far it has got.\n"
                   "* Nothing is sent anywhere.");
-    if (!ask(headless, g, msg)) {
+    int answer = ask(headless, g, msg);
+    if (answer == 2) g_build_both_chosen = 1;
+    if (!answer) {
         if (kept_game && !force) {                /* (the second slot matches today's files: play that one, not the first slot's) */
             fprintf(stderr, "[main] %s: played as built (second slot), without the routines it missed\n", g->title);
             games_replace(g, kept_game);
@@ -458,22 +519,71 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
     const char *game_dir = g_game_dir;
     int rc = run_builder(root, g->tag, game_dir ? game_dir : "", mod ? g_cd_dir : NULL, out, headless);
     if (rc != 0) {
-        snprintf(msg, sizeof msg, "%s could not be built (the builder stopped with code %d). Its window, or %s/build.log, says why.", g->title, rc, out);
-        say(headless, msg);
+        char log[1500];
+        snprintf(log, sizeof log, "%s/build.log", out);
+        fprintf(stderr, "[main] %s not built: the builder stopped with code %d\n", g->title, rc);
+        tell_player(headless, g, "The build stopped", "The builder stopped before the game was made.\n"
+             "* Its window, or its log, says why.", log);
         return NULL;
     }
     char lwhy[1600];
     const GameDesc *b = module_load(out, lwhy, sizeof lwhy);
-    if (!b) { snprintf(msg, sizeof msg, "%s was built, but %s.", g->title, lwhy); say(headless, msg); return NULL; }
+    if (!b) {
+        fprintf(stderr, "[main] %s was built, but %s\n", g->title, lwhy);
+        snprintf(msg, sizeof msg, "The game was made, but this program can't load it.\n* It said: %s.\n* Unzip the release again, whole, and build it again.", lwhy);
+        tell_player(headless, g, "The build won't load", msg, NULL);
+        return NULL;
+    }
     { const char *e = stamp_value(out, "entries");
       if (e && !strcmp(e, "missing")) {
-          snprintf(msg, sizeof msg, "%s is built, but this release of Dark Sun Recompiled does not know this release of %s yet: "
-                   "the game may stop at a routine the build missed. A newer Dark Sun Recompiled will know it.",
-                   g->title, mod ? "the Obsidian Edition" : "the game");
-          say(headless, msg);
+          snprintf(msg, sizeof msg, "This Dark Sun Recompiled doesn't know this release of %s yet, so the game may stop partway.\n"
+                   "* A newer Dark Sun Recompiled will know it.", mod ? "the Obsidian Edition" : "the game");
+          tell_player(headless, g, "Built, with a gap", msg, NULL);
       } }
     games_replace(g, b);
     if (mod) remember_slot(marker, build_previous);
     *selected_dir = out;
     return b;
+}
+
+/* Build both, without the mod: both games built, this program started again with no arguments, so
+ * its picker comes up to choose what to play (with the mod, the Loader's window does that). */
+static void restart_picker(const char *argv0)
+{
+#ifdef _WIN32
+    (void)argv0;
+    char self[MAX_PATH];
+    if (!GetModuleFileNameA(NULL, self, sizeof self)) return;
+    char cmd[MAX_PATH + 4];
+    snprintf(cmd, sizeof cmd, "\"%s\"", self);
+    STARTUPINFOA si = { sizeof si }; PROCESS_INFORMATION pi;
+    if (CreateProcessA(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+        CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+    }
+#else
+    char self[1200];
+    ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
+    if (n <= 0) return;
+    self[n] = 0;
+    char *args[] = { (char *)argv0, NULL };
+    fflush(NULL);
+    execv(self, args);
+#endif
+}
+
+/* Build both chosen in GAME's build question, GAME now built: with the Obsidian Edition the Loader
+ * makes OTHER's files and starts its build (BUILD_OTHER_EXIT); without it, OTHER (in OTHER_DIR) is
+ * built here, and the picker comes up again to choose what to play. The program's exit code. */
+int build_other(const GameDesc *game, const GameDesc *other, const char *other_dir, int headless, const char *argv0)
+{
+    fprintf(stderr, "[main] %s is built; Build both: %s next, and neither started\n", game->title, other->title);
+    if (game->variant[0]) return BUILD_OTHER_EXIT;
+    g_build_both_offer = NULL;
+    g_build_yes = 1;
+    g_game_dir = other_dir;
+    const char *theirs = NULL;
+    if (!build_module(other, headless, 0, &theirs)) return 1;
+    fprintf(stderr, "[main] both games are built: the picker again\n");
+    if (!headless) restart_picker(argv0);   /* (Daaki: built, then choose what to play) */
+    return 0;
 }

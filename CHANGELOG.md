@@ -4,6 +4,95 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Every message in the picker's look** (8 December, both games, Windows and Linux)
+- The 20 messages the program shows the player (the Loader that didn't start, no Python for it, a
+  game or the mod's folder not found, a build that stopped, a copy made without a game's mod, the
+  game's window that couldn't open) are drawn like the build question: the game's name and its
+  Obsidian Edition mark, a short gold title, a few plain lines, OK. Windows' plain box was a long
+  line of paths and codes; those now go to the log, and a message with a log to read has a
+  **Show the log** button that opens it.
+- On Linux the Loader's words go to `loader.log` beside `dsun`, and a Loader that stops as it
+  starts is said, as on Windows (before, the picker closed and nothing came).
+- Starting a game while one from the same mod folder is still running says "A game is already
+  running" and starts nothing: the Loader stops with its game-busy line, which was said as the
+  Loader's Python failing (code 1), and the game then started without the Loader.
+- `DS_DIALOG_SHOT=<file.bmp>` saves a message's picture and closes it (tests, the docs' pictures).
+
+**One pointer again** (8 December, both games)
+- A second arrow could follow ours at a fixed distance on the inventory board and below it
+  (Daaki's Windows video, Wake of the Ravager). The game had been caught with its arrow drawn
+  twice in one picture, and the pair was taken for the pointer's shape. Only the copy where the
+  game says it drew its pointer is taken now; the log's `[wide] the game's pointer was in ...
+  twice` line says when it happened.
+
+**Code audit of 8 December** (no change in play; mod report `reports/audit-2026-12-08.md`)
+- The real-time clock is `runtime/rtc.c` of its own, out of `bios.c` (back under 1,000 lines).
+- Build both's second build and the picker's restart, and `say`, are `runtime/build.c`'s, beside the
+  build question, out of `main.c` (back to 1,000 lines).
+- The wide map's window edge (where the game is shown its own screen's edge, to scroll) is one rule
+  (`at_window_edge`, `edge_point`) for the rim's point and the map's mouse, not two copies.
+
+## 0.2.1 alpha (8 December 2026; for Obsidian Edition 2.21.1)
+
+**The real-time clock, and where a divide error is** (7 December, both games, #146)
+- Ports 70h/71h answer with the host's clock (registers 0-9, A-D and 32h, in BCD, 24-hour, no
+  update in progress). The mod's helpers time their waits for the Loader by its seconds; with no
+  clock every read gave FFh, so such a wait ran to its tick limit and the log filled with
+  "nothing there" for 70h/71h.
+- A divide error's line gives CS:IP, the image offset, the function and the registers
+  (`DS_DIV0_TRACE=1` adds the call chain).
+
+**Wake of the Ravager's wide passes keep their pictures** (7 December, #144)
+- Each pass starts from a fresh copy of the game's memory, so a picture only the outer map shows
+  was unpacked again on every page, most of an object page's time. The host now keeps the
+  unpacked picture and its blits between pages.
+- A frame wholly above a page drew one row of whatever memory followed it: a stray dashed line in
+  the middle of the wide view. It now draws nothing.
+
+**The wide sheet's class lines for a drifted Loader copy** (7 December, both games, #145)
+- A member's row from the Loader's file is also taken when its race, classes and kit are the
+  sheet's, not only when at most 8 bytes differ; the `[wide-sheet]` log line says why when the
+  lines can't show.
+
+**Items, spells and effects no longer vanish from their squares** (7 December, both games)
+- Since 0.2.0's fix for the second pointer on the shop board, an item or spell once carried on
+  the pointer was hidden wherever its picture was whole: armour and swords in the backpack, the
+  spell icons in the Use list, Bless in the Effects, each showing only under the pointer's
+  highlight (Daaki's videos). Only a copy of the pointer the game draws now, where it was a moment
+  ago or where the mouse is, is hidden now.
+
+## 0.2.0 alpha (7 December 2026; for Obsidian Edition 2.21.0)
+
+**The build question and the picker** (Daaki, 7 December)
+- The button under the mouse shows it: a brighter fill, a double gold edge, gold text and the hand
+  pointer, apart from the one Return takes.
+- **Build both** beside Build it and Not now, when the other game is installed: it builds this game
+  and the other one. Then the picker comes up again to choose what to play. With the Obsidian
+  Edition the program ends with code 75 after the first build, and the Loader (one that says so with
+  `DS_LOADER_BUILD_BOTH`) makes the other game's files and starts its build with `--build-only
+  --build-yes`; then the Loader's window is there, with its Play buttons.
+
+**The wide map glides evenly as it scrolls** (7 December, both games, #140)
+- The games move the view four pixels at a time at uneven moments, so on a 60 Hz screen the map
+  scrolled in jerks (still one frame, six pixels the next). The wide view now spreads each step
+  over the time to the next, so the map moves a few pixels every frame; the picture trails the
+  game by at most one step (about 30-40 ms). `DS_WIDE_GLIDE=0` switches it off (so
+  does the Obsidian Edition Loader's Options tab after the mod's 2.20.4).
+
+**The wide map is one picture** (7 December, both games, #139)
+- The middle of the view was the game's own screen and the map around it was drawn apart, so the
+  two could show different moments: a seam or jump along the middle's edges, a figure split
+  there, the middle trailing on a drag. The middle is now drawn the same way as the rest, and what
+  the game draws only on its own screen (the outline of the member whose turn it is, the mod's hit
+  chance, a blow's burst, the hourglass) is laid over it. `DS_WIDE_LIVE_CENTRE=1` brings the old
+  middle back.
+
+**The wide item box's message bar and class lines** (7 December, both games, #134)
+- With an item open, the end of a longer name seen before (the "OR" of LEG ARMOR) stayed in the
+  message bar under the box after the game wrote a shorter one or cleared it. The bar under the
+  box now shows what the game wrote.
+- The class and kit lines under the name bar no longer vanish while an item is open.
+
 **Wake of the Ravager found in GOG Galaxy's folder** (7 December, Daaki's ask)
 - Wake of the Ravager is also found in GOG Galaxy's own folder for it, `GOG Galaxy\Games\Dark Sun 2`
   (and under the other names the mod's Loader knows), as Shattered Lands is in `GOG Galaxy\Games\Dark Sun`.
@@ -98,6 +187,20 @@ What changed, newest first. The dates are the commits'.
   and the wide talk box read the line just before that. It now reads it after the helper (the mod's
   build only; Wake of the Ravager's helper swaps no lines). The 4:3 view always showed it.
 
+**No second pointer on the shop board** (7 December, both games)
+- After selling in a shop and moving over the bottom icons, a second arrow could trail ours at a
+  fixed distance, with the Return to game button left half lit (Daaki's video, Windows). Any other
+  whole copy of the game's arrow in the picture is now hidden along with the one where the game
+  says it drew it, and the log notes when that happens.
+
+**A lone Continue lights under the pointer too** (7 December, both games)
+- A talk box with a single reply (Continue, after a pickpocket and the like) never lit under the
+  pointer on the wide view: the lit reply was told by an ink the others don't share, and one
+  reply has no others. A lone reply now lights when the game draws it in its red.
+- In Wake of the Ravager talks such as Notaku's, a few warm-coloured pixels of stone at the foot
+  of the reply box were taken for one more line, so the reply under the pointer did not light and
+  a click could choose the one beside it. Such flecks no longer count as a line.
+
 **Shattered Lands replies light under the pointer in every talk, and MORE whole** (6 December, both games)
 - In Shattered Lands the reply under the pointer lit only in some talks: where a letter hangs
   below its line (the y of "you"), two replies ran together, so the one above lit, and a click
@@ -161,6 +264,22 @@ What changed, newest first. The dates are the commits'.
   the game menu icon on the sheet).
 - The reply under the pointer lights up in a talk, as in the original.
 - MORE's arrow in a talk box is whole again, not cut by the box's edge.
+
+**Scrolling the wide map at its edges** (5 December, both games)
+- Scrolling with the pointer at the map's edge moved the middle of the view smoothly while the
+  map around it jumped a tile at a time, so the picture tore along the middle's edges: the whole
+  view now moves together, four pixels at a time.
+- The map now scrolls with the pointer at the edge of the window, not only at the edge of the
+  game's own, smaller view inside it, and at the right and bottom edges as well as the left and
+  top. Elsewhere in the outer map the pointer shows whole, in the mode it is in.
+- Dragging the map with the wheel held stopped as soon as the pointer left the game's own view in
+  the middle of the window, and the map then jumped about (worst zoomed right out, where that view
+  is small). The drag now follows the hand anywhere on the map, at every zoom, and can start
+  anywhere on it.
+- The map no longer scrolls by itself with the pointer resting inside the window: the game scrolls
+  whenever its pointer reaches the outer edge of its own small view, and that edge lies in the
+  middle of the wide window. The pointer is now kept off it there, so only the window's own edges
+  scroll the map.
 
 **The Look box whole beside the creature looked at** (5 December, both games)
 - A Look box (and any other window over the wide map) that opened where the pointer had just
@@ -264,10 +383,11 @@ What changed, newest first. The dates are the commits'.
   only the first 96 of the Loader's 100 entries. It keeps them all now.
 - The Justifier's heading has a carved J (it was a cut-off letter of the small font).
 
-**Entry lists for the mod's newer helpers** (2 to 6 December)
+**Entry lists for the mod's newer helpers** (2 to 7 December)
 - Saved lists for 12 new Shattered Lands helpers and 14 new Wake of the Ravager helpers from the
   mod's work after 2.20.3 (day and night, psionic defence modes, the lantern's square, the
-  Poisoner's dose, fire priests in the sun, the thief's sounds and others), so each builds on its
+  Poisoner's dose, fire priests in the sun, the thief's sounds, the creation screen opening with nothing chosen, the dust
+  behind a fast walk, the purse's sound after a sale and others), so each builds on its
   first start with nothing missing.
 
 **The combat log's panel drawn by the program** (1 December; widescreen phase 1, both games)
@@ -283,7 +403,7 @@ What changed, newest first. The dates are the commits'.
 - The builder skips data buffers in both mod helpers that it previously compiled as routines.
   GCC starts large files first and spends less time compiling unused sound drivers. On GitHub’s
   Windows machines, Shattered Lands with the mod built in 207–334 seconds and Wake of the
-  Ravager with the mod in 158–275 seconds. See the [times for all five builds](docs/releases/unreleased.md).
+  Ravager with the mod in 158–275 seconds. See the [times for all five builds](docs/releases/v0.2.0-alpha.md).
 
 **A Linux x86-64 download** (2 December, #64)
 - `darksun-recompiled-linux-x64.tar.gz`: the program, the builder's sources and the notices. Each

@@ -26,6 +26,8 @@
 #include <unistd.h>
 #include <dirent.h>
 #include <strings.h>
+#include <fcntl.h>
+#include <sys/wait.h>
 #else
 #include <io.h>
 #include <process.h>
@@ -389,12 +391,6 @@ static const char *pick_folder(void)                   /* zenity or kdialog, whe
 }
 #endif
 
-void say(int headless, const char *text)
-{
-    fputs(text, stderr); fputc('\n', stderr);
-    if (!headless) { SDL_Init(SDL_INIT_VIDEO); SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Dark Sun Recompiled", box_text(text), NULL); }
-}
-
 static const char *locate(const GameDesc *g)           /* the game's folder, by the search order above */
 {
     char rel[64];
@@ -457,22 +453,29 @@ static const GameDesc *mod_setup_game(const char *mod, int sequel, int headless)
     const char *tag = sequel ? "ds2o" : "ds1o";
     const GameDesc *o = by_tag(tag), *g1 = by_tag(sequel ? "ds2" : "ds1");
     if (!o) {
-        say(headless, sequel ? "This program was built without Wake of the Ravager's Obsidian Edition (build/ds2o)."
-                             : "This program was built without the Obsidian Edition's game (build/ds1o).");
+        fprintf(stderr, "[main] no build/%s in this program\n", tag);
+        tell_player(headless, g1, "Not in this copy", "This copy of Dark Sun Recompiled was made without this game's Obsidian Edition.\n"
+             "* A newer Dark Sun Recompiled is needed.", NULL);
         return NULL;
     }
     const char *dos = mod ? mod_dos_dir_for(mod, sequel) : find_mod_for(sequel);
     if (!dos) {
-        char msg[1600];
-        snprintf(msg, sizeof msg, "The Obsidian Edition's prepared files were not found%s%s. Start the mod once with its own \"Start Obsidian Edition.bat\" (its Loader writes %s and the data files into its dos folder), then start this program with --mod <the mod's obsidian-edition folder>, or put this program's folder inside it.",
-                 mod ? " in " : "", mod ? mod : "", patched_exe(sequel));
-        say(headless, msg);
+        fprintf(stderr, "[main] the mod's prepared files (%s and the data files in its dos folder) not found%s%s\n",
+                patched_exe(sequel), mod ? " in " : "", mod ? mod : "");
+        tell_player(headless, o, "The mod isn't ready yet", "The Obsidian Edition's files haven't been prepared.\n"
+#ifdef _WIN32
+             "* Start the mod once with Start Obsidian Edition.bat, then start this program again.", NULL);
+#else
+             "* Start the mod once with python3 -m dsloader in its folder, then start this program again.", NULL);
+#endif
         return NULL;
     }
     if (!g_game_dir && g1) g_game_dir = locate(g1);
     if (!g_game_dir || game_in(g_game_dir) != g1) {
-        say(headless, sequel ? "Wake of the Ravager's Obsidian Edition needs Wake of the Ravager: give its folder with --game, or install it where this program finds it."
-                             : "The Obsidian Edition needs Shattered Lands: give its folder with --game, or install it where this program finds it.");
+        tell_player(headless, o, "Game not found", sequel ? "The Obsidian Edition needs Wake of the Ravager installed.\n"
+                                                     "* Install it from GOG, or start this program with --game and its folder."
+                                                   : "The Obsidian Edition needs Shattered Lands installed.\n"
+                                                     "* Install it from GOG, or start this program with --game and its folder.", NULL);
         return NULL;
     }
     extern const char *g_cd_dir;
@@ -493,18 +496,24 @@ static const GameDesc *mod_setup(const char *mod, int headless)
 static const GameDesc *transfer_setup(const char *ds1, const char *ds2, int headless)
 {
     const GameDesc *ct = by_tag("ct");
-    if (!ct) { say(headless, "This program was built without the character transfer utility (build/ct)."); return NULL; }
+    if (!ct) {
+        fprintf(stderr, "[main] no build/ct in this program\n");
+        tell_player(headless, NULL, "Not in this copy", "This copy of Dark Sun Recompiled was made without the party transfer.\n"
+             "* A newer Dark Sun Recompiled is needed.", NULL);
+        return NULL;
+    }
     const GameDesc *g1 = by_tag("ds1"), *g2 = by_tag("ds2");
     if (!ds1 && g1) ds1 = locate(g1);
     if (!ds2 && g2) ds2 = locate(g2);
     if (!ds1 || !ds2) {
-        say(headless, "The character transfer needs both games: Shattered Lands (--ds1 <folder>) and Wake of the Ravager (--ds2 <folder>), or both installed where this program finds them.");
+        tell_player(headless, NULL, "Both games are needed", "The party transfer needs Shattered Lands and Wake of the Ravager.\n"
+             "* Install both from GOG, or give their folders with --ds1 and --ds2.", NULL);
         return NULL;
     }
     if (exe_size_in(ds2, ct->exe) != (long)ct->exe_size) {
-        char msg[1500];
-        snprintf(msg, sizeof msg, "%s has no %s of %u bytes (GOG's): the transfer utility this program was built from.", ds2, ct->exe, ct->exe_size);
-        say(headless, msg);
+        fprintf(stderr, "[main] %s has no %s of %u bytes (GOG's): the transfer utility this program was built from\n", ds2, ct->exe, ct->exe_size);
+        tell_player(headless, NULL, "Unknown transfer program", "Wake of the Ravager's party transfer program isn't the one this program knows.\n"
+             "* It needs GOG's copy of Wake of the Ravager.", NULL);
         return NULL;
     }
     g_game_dir = ds2;
@@ -568,6 +577,29 @@ static int loader_python_ok(const char *py, const char *root)
 static void log_move_to(const char *name);
 #endif
 
+/* Did the Loader stop because a game is already running (the Loader's GameBusy: another Loader, or
+ * a game it started, holds this mod folder's game)? Its words in LOG past FROM say so. Starting a
+ * second game was said as "the Loader stopped (code 1)", blaming Python (2026-12-08). */
+static int loader_said_busy(const char *log, long from)
+{
+    FILE *f = fopen(log, "rb");
+    if (!f) return 0;
+    static char buf[16384];
+    if (from > 0) fseek(f, from, SEEK_SET);
+    size_t n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    return strstr(buf, "is already started or followed by") || strstr(buf, "though the Loader that started it has closed");
+}
+
+static void tell_game_busy(int sequel, const char *log)
+{
+    fprintf(stderr, "[main] the Loader stopped: a game from this mod folder is already running (see %s)\n", log);
+    tell_player(0, by_tag(sequel ? "ds2o" : "ds1o"), "A game is already running",
+                "A game started from this Obsidian Edition is still open.\n"
+                "* Close it, or go back to it, before starting another.", NULL);
+}
+
 static int loader_start(const char *root_rel, int sequel, const char *game_rel)
 {
     if (!root_rel || !game_rel) return 0;
@@ -606,6 +638,7 @@ static int loader_start(const char *root_rel, int sequel, const char *game_rel)
       slash = strrchr(loader_log, '\\'); if (slash) slash[1] = 0; else loader_log[0] = 0;
       strncat(loader_log, "loader.log", sizeof loader_log - strlen(loader_log) - 1); }
     SECURITY_ATTRIBUTES sa = { sizeof sa, NULL, TRUE };
+    long log_from = file_size(loader_log);          /* (the Loader's words this time start here) */
     HANDLE out = CreateFileA(loader_log, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     int started = 0;
     DWORD code = 0; const char *last = NULL;
@@ -634,20 +667,29 @@ static int loader_start(const char *root_rel, int sequel, const char *game_rel)
         if (WaitForSingleObject(pi.hProcess, 6000) == WAIT_OBJECT_0 && GetExitCodeProcess(pi.hProcess, &code) && code != 0) {
             fprintf(stderr, "[main] the Loader stopped at once with %s (code %lu): see loader.log\n", pys[i], (unsigned long)code);
             last = pys[i];
+            if (loader_said_busy(loader_log, log_from)) {   /* (not Python's fault: another Python would say the same) */
+                CloseHandle(pi.hProcess);
+                if (out != INVALID_HANDLE_VALUE) CloseHandle(out);
+                tell_game_busy(sequel, loader_log);
+                return 1;
+            }
         } else started = 1;
         CloseHandle(pi.hProcess);
     }
     if (out != INVALID_HANDLE_VALUE) CloseHandle(out);
     if (!started) {
-        char msg[MAX_PATH * 3 + 600];
-        if (last)
-            snprintf(msg, sizeof msg, "The Obsidian Edition's Loader stopped as it started (its Python, %s, ended with code %lu). "
-                     "What it said is in %s. The mod's Start Obsidian Edition.bat checks its Python and offers to install one.", last, (unsigned long)code, loader_log);
-        else
-            snprintf(msg, sizeof msg, "No Python that can run the Obsidian Edition's Loader was found (3.8 or later, 64-bit, with tkinter: pyw, pythonw, or python.org's in %%LOCALAPPDATA%%). "
-                     "The mod's Start Obsidian Edition.bat offers to install it.");
-        strncat(msg, " The game now starts with the mod's files alone, without the Loader's additions (kits, shadows, dust, scrolling).", sizeof msg - strlen(msg) - 1);
-        say(0, msg);
+        const GameDesc *og = by_tag(sequel ? "ds2o" : "ds1o");
+        if (last) {
+            fprintf(stderr, "[main] the Loader stopped as it started (%s ended with code %lu): see %s\n", last, (unsigned long)code, loader_log);
+            tell_player(0, og, "The mod's Loader didn't start", "Its Python stopped as soon as it started.\n"
+                 "* The game starts now without the Loader: no kits, shadows, dust or scrolling.\n"
+                 "* To fix it, run Start Obsidian Edition.bat once. It checks Python.", loader_log);
+        } else {
+            fprintf(stderr, "[main] no Python for the Loader (3.8 or later, 64-bit, with tkinter: pyw, pythonw, or python.org's in %%LOCALAPPDATA%%)\n");
+            tell_player(0, og, "No Python for the mod's Loader", "The Loader needs Python 3.8 or later (64-bit).\n"
+                 "* The game starts now without the Loader: no kits, shadows, dust or scrolling.\n"
+                 "* To fix it, run Start Obsidian Edition.bat once. It installs Python.", NULL);
+        }
         return 0;
     }
 #else
@@ -655,14 +697,40 @@ static int loader_start(const char *root_rel, int sequel, const char *game_rel)
     ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
     if (n <= 0) return 0;
     self[n] = 0;
+    /* As on Windows: what the Loader says goes to loader.log beside the program, and a Loader that
+     * stops within a few seconds with an error (no Python 3, no tkinter) is told to the player, and
+     * the game starts without it. Before, the picker closed and nothing came. */
+    char loader_log[1300];
+    snprintf(loader_log, sizeof loader_log, "%s", self);
+    { char *slash = strrchr(loader_log, '/'); if (slash) slash[1] = 0; else loader_log[0] = 0; }
+    strncat(loader_log, "loader.log", sizeof loader_log - strlen(loader_log) - 1);
+    const char *py = getenv("PYTHON") ? getenv("PYTHON") : "python3";
+    long log_from = file_size(loader_log);
     pid_t pid = fork();
     if (pid < 0) return 0;
     if (pid == 0) {
         setsid();
+        int fd = open(loader_log, O_WRONLY | O_CREAT | O_APPEND, 0644);
+        if (fd >= 0) { dup2(fd, 1); dup2(fd, 2); close(fd); }
         if (chdir(root) != 0) _exit(127);
-        const char *py = getenv("PYTHON") ? getenv("PYTHON") : "python3";
         execlp(py, py, "-m", "dsloader", "launch", sequel ? "--ravager" : "--game-dir", game, "--recompiled", self, (char *)NULL);
         _exit(127);
+    }
+    int status = 0;
+    for (int i = 0; i < 60; i++) {                   /* (6 seconds, as Windows' wait) */
+        pid_t done = waitpid(pid, &status, WNOHANG);
+        if (done == 0) { usleep(100000); continue; }
+        if (done == pid && !(WIFEXITED(status) && WEXITSTATUS(status) == 0)) {
+            if (loader_said_busy(loader_log, log_from)) { tell_game_busy(sequel, loader_log); return 1; }
+            const GameDesc *og = by_tag(sequel ? "ds2o" : "ds1o");
+            fprintf(stderr, "[main] the Loader stopped as it started (%s ended with %s %d): see %s\n", py,
+                    WIFEXITED(status) ? "code" : "signal", WIFEXITED(status) ? WEXITSTATUS(status) : WTERMSIG(status), loader_log);
+            tell_player(0, og, "The mod's Loader didn't start", "Its Python stopped as soon as it started.\n"
+                 "* The game starts now without the Loader: no kits, shadows, dust or scrolling.\n"
+                 "* To fix it, see Installing on Linux in PLAYING.md: the Loader needs Python 3 with tkinter.", loader_log);
+            return 0;
+        }
+        break;                                       /* (it ended well: it started the game and went) */
     }
 #endif
     fprintf(stderr, "[main] the Obsidian Edition handed to its Loader in %s\n", root);
@@ -708,9 +776,10 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
             if (!d) continue;
             const GameDesc *g = game_in(d);
             if (!g || !strcmp(g->tag, "ct")) {
-                char msg[1500];
-                snprintf(msg, sizeof msg, "%s has no DSUN.EXE this program knows. Pick the GOG folder of %s, the one with DSUN.EXE in it.", d, sequel ? WR : SL);
-                say(0, msg);
+                char msg[300];
+                fprintf(stderr, "[main] %s has no DSUN.EXE this program knows\n", d);
+                snprintf(msg, sizeof msg, "There is no DSUN.EXE this program knows in it.\n* Pick the GOG folder of %s, the one with DSUN.EXE.", sequel ? WR : SL);
+                tell_player(0, NULL, "That isn't the game's folder", msg, NULL);
                 continue;
             }
             remember(g->tag, d);
@@ -719,11 +788,13 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         }
         if (!mod) { g_game_dir = dir[sequel]; return by_tag(sequel ? "ds2" : "ds1"); }
         if (!by_tag(sequel ? "ds2o" : "ds1o")) {
-            say(0, "This copy of Dark Sun Recompiled was built without that game's Obsidian Edition: a newer one is needed.");
+            tell_player(0, by_tag(sequel ? "ds2" : "ds1"), "Not in this copy", "This copy of Dark Sun Recompiled was made without this game's Obsidian Edition.\n"
+                 "* A newer Dark Sun Recompiled is needed.", NULL);
             continue;
         }
         if (!root) {
-            say(0, "The Obsidian Edition's folder was not found. Put this program's folder (the one with dsun.exe) inside the mod's obsidian-edition folder, or beside it, and start it again. The mod is started through its Loader, which needs Python (its Start Obsidian Edition.bat offers to install it).");
+            tell_player(0, NULL, "The mod's folder wasn't found", "Dark Sun Recompiled looks for the Obsidian Edition around its own folder.\n"
+                 "* Put this program's folder inside the mod's obsidian-edition folder, or beside it, and start it again.", NULL);
             continue;
         }
         if (!getenv("DS_NO_LOADER") && loader_start(root, sequel, dir[sequel])) exit(0);
@@ -743,11 +814,12 @@ static const GameDesc *choose_game(int headless)
     const char *want = getenv("DS_GAME");
     if (!headless && !want) return pick_and_start(found, dirs, n);
     if (n == 0) {
-        char msg[2000];
-        int k = snprintf(msg, sizeof msg, "No game found. Install Dark Sun from GOG, or start this program with --game <folder> (the folder with DSUN.EXE), or put the game in game/ds1 (Shattered Lands) or game/ds2 (Wake of the Ravager) beside it. This program has:\n");
-        for (int g = 0; g < g_ngames && k < (int)sizeof msg - 100; g++)
-            k += snprintf(msg + k, sizeof msg - k, "  %s (%s, %u bytes)\n", g_games[g]->title, g_games[g]->exe, g_games[g]->exe_size);
-        say(headless, msg);
+        fprintf(stderr, "[main] no game found; this program has:\n");
+        for (int g = 0; g < g_ngames; g++)
+            fprintf(stderr, "  %s (%s, %u bytes)\n", g_games[g]->title, g_games[g]->exe, g_games[g]->exe_size);
+        tell_player(headless, NULL, "No game found", "Dark Sun Recompiled plays your own copy of the games.\n"
+             "* Install Dark Sun from GOG, or put the game beside this program in game/ds1 (Shattered Lands) or game/ds2 (Wake of the Ravager).\n"
+             "* Or start this program with --game and the folder with DSUN.EXE.", NULL);
         return NULL;
     }
     int pick = 0;
@@ -873,6 +945,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--headless")) headless = 1;
         else if (!strcmp(argv[i], "--build-only")) build_only = 1;   /* make the chosen game's module if it needs making, then stop */
         else if (!strcmp(argv[i], "--rebuild")) rebuild = 1;         /* make it again whatever */
+        else if (!strcmp(argv[i], "--build-yes")) g_build_yes = 1;   /* build without asking (the Loader's Build both) */
         else if (!strcmp(argv[i], "--seconds") && i + 1 < argc) seconds = atof(argv[++i]);
         else if (!strcmp(argv[i], "--shots") && i + 1 < argc) shots = argv[++i];
         else if (!strcmp(argv[i], "--input") && i + 1 < argc) input = argv[++i];
@@ -904,7 +977,8 @@ int main(int argc, char **argv)
           fprintf(stderr, "[main] Obsidian Edition: the mod's files from %s\n", g_cd_dir);
       } else if (g_cd_dir && !strcmp(g_game->tag, "ds2") && mod_dos_dir_for(g_cd_dir, 1)) {
           if (!by_tag("ds2o")) {
-              say(headless, "This program was built without Wake of the Ravager's Obsidian Edition (build/ds2o): a newer Dark Sun Recompiled is needed to play the sequel with the mod.");
+              tell_player(headless, g_game, "Not in this copy", "This copy of Dark Sun Recompiled was made without this game's Obsidian Edition.\n"
+                   "* A newer Dark Sun Recompiled is needed.", NULL);
               return 1;
           }
           g_game = by_tag("ds2o");
@@ -914,8 +988,18 @@ int main(int argc, char **argv)
       for (int i = 0; i < g_nbuiltin_games; i++) if (g_builtin_games[i] == g_game) linked = 1;
       if (!linked) {                          /* a release's game: its module, made first if need be */
           const char *mine = NULL;
+          /* Build both: offered when the other game is there to build. With the Obsidian Edition,
+           * only when the Loader started this program and says it makes the other game's files
+           * (DS_LOADER_BUILD_BOTH, set when it found that game); without it, the other game's folder. */
+          int sequel = !strcmp(g_game->tag, "ds2") || !strcmp(g_game->tag, "ds2o");
+          int mod_game = g_game->variant[0] != 0;
+          const GameDesc *other = strcmp(g_game->tag, "ct") ? by_tag(mod_game ? (sequel ? "ds1o" : "ds2o") : (sequel ? "ds1" : "ds2")) : NULL;
+          const char *other_dir = other && !mod_game ? locate(other) : NULL;
+          if (other && (mod_game ? getenv("DS_LOADER_BUILD_BOTH") != NULL : other_dir != NULL) && !build_only)
+              g_build_both_offer = sequel ? "Shattered Lands" : "Wake of the Ravager";
           g_game = build_module(g_game, headless, rebuild, &mine);
           if (!g_game) return 1;
+          if (g_build_both_chosen) return build_other(g_game, other, other_dir, headless, argv[0]);
           /* its image.bin is the module's own: one from another --build folder (another release of
            * the helper) would not match the code it runs */
           if (g_build_dir && strcmp(g_build_dir, mine))
@@ -972,7 +1056,8 @@ int main(int argc, char **argv)
             for (size_t i = 32; i < got; i++) if (head[i] != g_cpu->mem[(unsigned)g_game->tsr_code * 16 + i - 32]) diff++;
             if (diff > 64) {
                 fprintf(stderr, "[main] the mod's helper %s is not the one this build was lifted from (%d of %zu bytes differ): rebuild with tools/build_mod.sh\n", hp, diff, got - 32);
-                say(headless, "The Obsidian Edition's helper (in its dos folder) is a different release from the one this program was built with. The mod may misbehave; a program built from this release of the mod is needed (tools/build_mod.sh).");
+                tell_player(headless, g_game, "The mod doesn't match", "The Obsidian Edition is from a different release than this program, so the mod may misbehave.\n"
+                     "* Use the Dark Sun Recompiled that came with this release of the mod.", NULL);
             }
         }
     }

@@ -57,7 +57,8 @@ def run(args, case, walk_seconds=61):
                 + " ".join(f"{t}:key=Q {t+1}:key=E" for t in range(25,100,5)))
             seconds = 210
         if case == "centre":
-            env.update(DS_WIDE_CHECK_CENTRE="1", DS_WIDE_CHECK_RIM="1")
+            # The glide shows the map short of the game's camera for a moment after each step.
+            env.update(DS_WIDE_CHECK_CENTRE="1", DS_WIDE_CHECK_RIM="1", DS_WIDE_GLIDE="0")
             seconds = 62
         display = args.display and case != "centre"
         if display:
