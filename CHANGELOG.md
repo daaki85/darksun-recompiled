@@ -4,6 +4,8 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+## 0.2.2 alpha (8 December 2026; for Obsidian Edition 2.21.2)
+
 **Launch or Build in the picker** (8 December, both games, with the mod and without; Daaki)
 - Each game's button starts with what a click does: **Launch** when it is built and current (it
   starts at once), **Build** when it is made first. A built game has a small **Rebuild** button at
@@ -33,6 +35,22 @@ What changed, newest first. The dates are the commits'.
   twice in one picture, and the pair was taken for the pointer's shape. Only the copy where the
   game says it drew its pointer is taken now; the log's `[wide] the game's pointer was in ...
   twice` line says when it happened.
+
+**The wide sheet's classes in their sphere's colour** (8 December, both games, #153; Daaki)
+- On the wide inventory's sheet a priest's class (cleric, druid, ranger) is written in its sphere's
+  colour, as the game's VIEW CHARACTER screen writes it, with no "(water)" after it; the other
+  classes stay white. A kit line too long for its row keeps each kit's name and drops what follows
+  its comma, then breaks between kits onto a second row, and only then is written smaller.
+
+**The wide sheet keeps its class lines** (8 December, both games, #151)
+- The Loader's party file is read whole and checked: a failed or short read keeps the last good copy
+  (a player's Windows log had "file not the Loader's" once, and the lines then went). Each change of
+  state is logged with what was found, and the rows are dropped only after 3 seconds without the file
+  (the Loader closed).
+
+**Wake of the Ravager found in GOG Galaxy's folder** (8 December, #132, Daaki's ask)
+- Wake of the Ravager is also found in GOG Galaxy's own folder for it, `GOG Galaxy\Games\Dark Sun 2`
+  (and under the other names the mod's Loader knows), as Shattered Lands is in `GOG Galaxy\Games\Dark Sun`.
 
 **Code audit of 8 December, the second** (mod report `reports/audit-2026-12-08-morning.md`)
 - The picker's **Launch** asks what the start asks: a mod game whose patched game has changed, or
@@ -109,10 +127,6 @@ What changed, newest first. The dates are the commits'.
   message bar under the box after the game wrote a shorter one or cleared it. The bar under the
   box now shows what the game wrote.
 - The class and kit lines under the name bar no longer vanish while an item is open.
-
-**Wake of the Ravager found in GOG Galaxy's folder** (7 December, Daaki's ask)
-- Wake of the Ravager is also found in GOG Galaxy's own folder for it, `GOG Galaxy\Games\Dark Sun 2`
-  (and under the other names the mod's Loader knows), as Shattered Lands is in `GOG Galaxy\Games\Dark Sun`.
 
 **Fixes from the code audit of 6 December** (both games)
 - "Not now" to a rebuild for missed routines, after a Loader change (the Steady pace switched, say)
