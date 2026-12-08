@@ -38,6 +38,8 @@ def main():
     ap.add_argument("--input", default="")
     ap.add_argument("--seconds", type=int, default=90)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--no-party-check", action="store_true", help="a run that never opens the inventory: no FAIL for the party file unread")
+    ap.add_argument("--settings", default="", help="the Loader's settings for the run, as JSON (its Options tab's choices)")
     a = ap.parse_args()
 
     mod = os.path.abspath(a.mod)
@@ -61,6 +63,11 @@ def main():
     from dsloader import launch, widesheet, __main__ as cli
 
     launch.update_settings({"game_dir": sl, "recompiled": dsun})
+    if a.settings:
+        import json
+        launch.update_settings(json.loads(a.settings))
+        print(f"the Loader's settings for the run: {a.settings}")
+    saves_before = {os.path.basename(f): os.path.getmtime(f) for f in glob.glob(os.path.join(target, "SAV*.SAV"))}
     launch.RECOMPILED_NOW = dsun
     original = launch.recompiled_command
 
@@ -117,6 +124,15 @@ def main():
         if n:
             print(f"dsun.log: {n} x {pat!r}")
 
+    for pat in ("warning", "WARN", "[wide]", "dispatch miss", "no room"):
+        hits = [l for l in lines if pat in l]
+        if hits:
+            print(f"dsun.log: {len(hits)} line(s) with {pat!r}, the first: {hits[0][:200]}")
+    # The saves the run wrote (quick saves SAVQ01-05, autosaves SAVQ06-10, the window's SAVEnn)
+    for f in sorted(glob.glob(os.path.join(target, "SAV*.SAV"))):
+        name = os.path.basename(f)
+        if saves_before.get(name) != os.path.getmtime(f):
+            print(f"save written: {name} ({os.path.getsize(f)} bytes)")
     ok = True
     data = kept.get("party")
     if not data:
@@ -138,7 +154,7 @@ def main():
         print("The Loader's party file (as the program reads it):\n  " + "\n  ".join(text))
         with open(os.path.join(out, "party.txt"), "w") as f:
             f.write("\n".join(text) + "\n")
-    if not any("the Loader's file" in l and ": read" in l for l in sheet_lines):
+    if not a.no_party_check and not any("the Loader's file" in l and ": read" in l for l in sheet_lines):
         print("FAIL: dsun.log never says the program read the Loader's party file")
         ok = False
     print(f"{len(glob.glob(os.path.join(shots, '*.bmp')))} pictures in {shots}")
