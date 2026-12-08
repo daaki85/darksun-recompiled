@@ -797,8 +797,40 @@ static const struct { const char *name; uint32_t ink[2]; } spheres[]={   /* (eac
 
 static void character_names(uint32_t *dst,const PartyText *row)
 {
-    const int x=242, width=690, y=row->kit[0]?802:828;
-    const uint32_t white=0xfff8f4dd;
+    const int x=242, width=690;
+    const uint32_t white=0xfff8f4dd, gold=0xffffdf40;
+    PanelRect kit_area={x,841,width,54};
+    char kit[sizeof row->kit];
+    snprintf(kit,sizeof kit,"%s",row->kit);
+    if (kit[0] && !inventory_text_scaled(NULL,kit_area,kit,0,4)) {   /* (each kit's name alone) */
+        char *out=kit;
+        for (const char *p=row->kit;*p;) {
+            const char *end=strstr(p,"; "),*comma=strchr(p,',');
+            size_t keep=end?(size_t)(end-p):strlen(p);
+            if (comma && (size_t)(comma-p)<keep) keep=comma-p;
+            out+=sprintf(out,"%s%.*s",out==kit?"":"; ",(int)keep,p);
+            if (!end) break;
+            p=end+2;
+        }
+    }
+    /* (two rows of kits, broken between kits, never in one: the three lines drawn closer and the
+     * class line a little higher, so the second row's tails (a "g") stay clear of the purse's
+     * frame below, Daaki, 2026-12-08) */
+    char rows[2][sizeof kit];
+    int two=0;
+    if (kit[0] && !inventory_text_scaled(NULL,kit_area,kit,0,4)) {
+        char *best=NULL;
+        for (char *semi=strstr(kit,"; ");semi;semi=strstr(semi+2,"; ")) {
+            snprintf(rows[0],sizeof rows[0],"%.*s",(int)(semi-kit+1),kit);
+            if (conversation_line_width(rows[0],4)<=width) best=semi;
+        }
+        if (best) {
+            snprintf(rows[0],sizeof rows[0],"%.*s",(int)(best-kit+1),kit);
+            snprintf(rows[1],sizeof rows[1],"%s",best+2);
+            two=conversation_line_width(rows[1],4)<=width;
+        }
+    }
+    const int y=two?798:row->kit[0]?802:828;
     char line[sizeof row->classes];
     struct { int start,end; uint32_t ink; } parts[4];
     int count=0;
@@ -829,38 +861,15 @@ static void character_names(uint32_t *dst,const PartyText *row)
         snprintf(before,sizeof before,"%.*s",parts[i].start,line);
         conversation_line(dst,x+conversation_line_width(before,scale),y,word,scale,parts[i].ink);
     }
-    if (!row->kit[0]) return;
-    PanelRect kit_area={x,841,width,54};
-    char kit[sizeof row->kit];
-    snprintf(kit,sizeof kit,"%s",row->kit);
-    if (!inventory_text_scaled(NULL,kit_area,kit,0,4)) {   /* (each kit's name alone) */
-        char *out=kit;
-        for (const char *p=row->kit;*p;) {
-            const char *end=strstr(p,"; "),*comma=strchr(p,',');
-            size_t keep=end?(size_t)(end-p):strlen(p);
-            if (comma && (size_t)(comma-p)<keep) keep=comma-p;
-            out+=sprintf(out,"%s%.*s",out==kit?"":"; ",(int)keep,p);
-            if (!end) break;
-            p=end+2;
-        }
-    }
-    PanelRect two_rows={x,835,width,72};   /* (a second row of kits, its ink above the purse) */
-    if (!inventory_text_scaled(NULL,kit_area,kit,0,4)) {   /* (the row broken between kits, not in one) */
-        char *best=NULL;
-        for (char *semi=strstr(kit,"; ");semi;semi=strstr(semi+2,"; ")) {
-            char first[sizeof kit];
-            snprintf(first,sizeof first,"%.*s",(int)(semi-kit+1),kit);
-            if (conversation_line_width(first,4)<=width) best=semi;
-        }
-        if (best) best[1]='\n';
-    }
-    if (!inventory_text_scaled(NULL,kit_area,kit,0,4) && inventory_text_scaled(NULL,two_rows,kit,0,4)) {
-        inventory_text_scaled(dst,two_rows,kit,0xffffdf40,4);
+    if (!kit[0]) return;
+    if (two) {   /* (ink 836-863 and 866-893; the frame begins at 903) */
+        inventory_text_scaled(dst,(PanelRect){x,828,width,36},rows[0],gold,4);
+        inventory_text_scaled(dst,(PanelRect){x,858,width,36},rows[1],gold,4);
         return;
     }
     for (scale=4;scale>=1;scale--) {
         if (inventory_text_scaled(NULL,kit_area,kit,0,scale)) {
-            inventory_text_scaled(dst,kit_area,kit,0xffffdf40,scale);
+            inventory_text_scaled(dst,kit_area,kit,gold,scale);
             break;
         }
     }
