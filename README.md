@@ -58,13 +58,15 @@ find in the [issue tracker](https://github.com/daaki85/darksun-recompiled/issues
 [docs/STATUS.md](docs/STATUS.md) has the details, and [CHANGELOG.md](CHANGELOG.md) what changed.
 
 The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is
-0.2.1-alpha, for Windows and Linux, made for Obsidian Edition 2.21.1: fixes to the wide view after
-0.2.0-alpha, the first with the wide view and the zoom, the combat log's panel, day and night, the
-freeze report's status record and the Linux download.
+0.2.1-alpha, for Windows and Linux, made for Obsidian Edition 2.21.1: fixes to the wide view. The
+0.2.0 alpha before it was the first with the wide view and the zoom, the combat log's panel, day
+and night, the freeze report's status record and the Linux download.
 
-![A fight in Mikquetzl's temple in the sewers, the combat log showing the rolls](docs/img/wide-temple-fight.png)
+![The party fighting in Mikquetzl's temple in the sewers, the combat log at the bottom right](docs/img/wide-temple-fight.png)
 
-*Shattered Lands with the Obsidian Edition: the fight in Mikquetzl's temple under Draj at night, its braziers burning, and the combat log showing each roll.*
+*Shattered Lands with the Obsidian Edition: the party fights Mikquetzl's worshippers in his temple in the sewers, between two
+burning braziers. The combat log at the bottom right shows a worshipper's hit on Cromwell (6 against the 2 or more it
+needed, from behind) and round 2 beginning.*
 
 ## Playing
 
