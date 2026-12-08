@@ -1794,7 +1794,12 @@ int wide_present(uint32_t *rgba)
                     strays, strays == 1 ? "y" : "ies", marked ? "marked" : "box", px, py, gx, gy);
         }
     }
-    if (own_pointer && !cover) wide_pointer_hide(&host_pointer, live, found, live, pointer);
+    if (own_pointer && !cover) {
+        static uint8_t other[64000], other_tag[64000];
+        int have_other = wide_vga_other(other, other_tag);
+        wide_pointer_hide_from(&host_pointer, live, found, have_other ? other : NULL, have_other ? other_tag : NULL,
+                               live, pointer);
+    }
     if (fallback) {
         /* Title, menus, creation and cut scenes: the stock picture at the
          * interface's square 5x, centred on black (the map, below, at its zoom). */
