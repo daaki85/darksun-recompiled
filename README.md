@@ -62,12 +62,12 @@ The [latest release](https://github.com/daaki85/darksun-recompiled/releases/late
 0.2.0 alpha before it was the first with the wide view and the zoom, the combat log's panel, day
 and night, the freeze report's status record and the Linux download.
 
-![The party fighting Mikquetzl's worshippers in his temple at night, between two burning braziers, the combat log showing the rolls](docs/img/wide-temple-fight.png)
+![The party fighting wild muls in Draj's arena at night, under the blue night light, the combat log showing the rolls](docs/img/wide-arena-night-fight.png)
 
-*Shattered Lands with the Obsidian Edition: the party fights Mikquetzl's worshippers in his temple in the sewers
-under Draj, at 11 at night (underground, the night dims the light and warms it). Two braziers burn beside the party,
-and the combat log, in its Detail mode, shows the rolls: Cenna hits a worshipper for 8 (1d4 = 3, +1 for the weapon,
-+4 for Strength 18), and the worshipper is killed.*
+*Shattered Lands with the Obsidian Edition: the party fights a bout in Draj's arena just after 11 at night, under the
+open sky, so the sand and the walls take the night's blue. The combat log, in its Detail mode, shows the rolls:
+K'ratchek the thri-kreen hits a wild mul for 10 (1d4 = 3, +7 for Strength 19), and its claw's special effect does
+nothing (d10 = 7, it works on a 1).*
 
 ## Playing
 
