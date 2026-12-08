@@ -4,6 +4,14 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The map's lights over the whole wide view, and the helpers' sizes** (8 December, both games, with the mod; Daaki)
+- The wide view draws the braziers, wall torches, candles, coals, fires and the light bearers the mod's
+  helpers light, over the whole wider map: until now they shone only in its middle, where the helper
+  draws, and the rim beyond was dark.
+- The pools take their sizes and brightness from the helper itself (the mod's wider, brighter lights,
+  mod pull request #677). A party member's torch or coin past the middle had the other's size before.
+- Entry lists for the mod's new helpers (ds1o-cdbcffb4, ds2o-b9ff8799), both converged in one round.
+
 **No pointer left behind on the wide map** (8 December, both games)
 - After a right click changed the pointer's shape and the mouse went past the game's own screen,
   the game's pointer, left there without its mark, was taken for part of the map: a no-walk sign at
