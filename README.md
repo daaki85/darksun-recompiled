@@ -58,13 +58,16 @@ find in the [issue tracker](https://github.com/daaki85/darksun-recompiled/issues
 [docs/STATUS.md](docs/STATUS.md) has the details, and [CHANGELOG.md](CHANGELOG.md) what changed.
 
 The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is
-0.2.1-alpha, for Windows and Linux, made for Obsidian Edition 2.21.1: fixes to the wide view after
-0.2.0-alpha, the first with the wide view and the zoom, the combat log's panel, day and night, the
-freeze report's status record and the Linux download.
+0.2.1-alpha, for Windows and Linux, made for Obsidian Edition 2.21.1: fixes to the wide view. The
+0.2.0 alpha before it was the first with the wide view and the zoom, the combat log's panel, day
+and night, the freeze report's status record and the Linux download.
 
-![A fight in Mikquetzl's temple in the sewers, the combat log showing the rolls](docs/img/wide-temple-fight.png)
+![The party fighting wild muls in Draj's arena at night, under the blue night light, the combat log showing the rolls](docs/img/wide-arena-night-fight.png)
 
-*Shattered Lands with the Obsidian Edition: the fight in Mikquetzl's temple under Draj at night, its braziers burning, and the combat log showing each roll.*
+*Shattered Lands with the Obsidian Edition: the party fights a bout in Draj's arena just after 11 at night, under the
+open sky, so the sand and the walls take the night's blue. The combat log, in its Detail mode, shows the rolls:
+K'ratchek the thri-kreen hits a wild mul for 10 (1d4 = 3, +7 for Strength 19), and its claw's special effect does
+nothing (d10 = 7, it works on a 1).*
 
 ## Playing
 
