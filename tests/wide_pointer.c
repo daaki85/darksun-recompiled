@@ -244,6 +244,12 @@ int main(void)
     memcpy(qgot, qtag, sizeof qgot);
     CHECK(wide_pointer_left_copies(&lq, qpic, qgot) == 1);
     CHECK(qgot[20*320+20] && qgot[23*320+23] && !qgot[150*320+150] && !qgot[10*320+10] && qgot[80*320+80]);
+    /* and one left with a few pixels of another shape in it (the sign with an arrow's tip) too;
+     * the game's own pointer at its place, marked, stays as it is */
+    memcpy(qgot, qtag, sizeof qgot);
+    qpic[20*320+20] = 70; qpic[21*320+20] = 70; qpic[20*320+21] = 70;
+    CHECK(wide_pointer_left_copies(&lq, qpic, qgot) == 1 && qgot[23*320+23] && !qgot[20*320+20]);
+    CHECK(qgot[80*320+80] == 1);
     if (failures) return 1;
     printf("wide pointer: ok\n");
     return 0;

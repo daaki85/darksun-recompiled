@@ -71,8 +71,8 @@ void wide_pointer_place(WidePointer *p, int x, int y);
  * is also drawn in its square. Returns how many. */
 int wide_pointer_strays(const WidePointer *p, const uint8_t *live, uint8_t *pointer, int mx, int my);
 /* For the map's own picture alone (never a screen with item or spell squares: a shape the pointer
- * once carried is also such a square's picture): a whole copy of the shape it has now or of any
- * shape it drew marked, at one of the places where the game said it drew it lately. The game's
+ * once carried is also such a square's picture): most of a copy of the shape it has now or of any
+ * shape it drew marked (its pixels of that shape's colours), at one of the places where the game said it drew it lately. The game's
  * pointer left there unmarked (a right click changed its shape and the mouse went off the game's
  * screen) is no part of the map. Their pixels join POINTER; returns how many. */
 int wide_pointer_left_copies(const WidePointer *p, const uint8_t *live, uint8_t *pointer);

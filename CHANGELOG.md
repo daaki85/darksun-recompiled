@@ -8,8 +8,8 @@ What changed, newest first. The dates are the commits'.
 - After a right click changed the pointer's shape and the mouse went past the game's own screen,
   the game's pointer, left there without its mark, was taken for part of the map: a no-walk sign at
   the map's size stayed where the pointer had been while ours went on at the mouse (Ravager, a
-  Windows test run). A whole copy of the pointer's shape, or of one it had, at a place the game drew
-  it lately is now kept out of the map's picture (`wide_pointer_left_copies`).
+  Windows test run). Most of a copy of the pointer's shape, or of one it had, at a place the game
+  drew it lately is now kept out of the map's picture (`wide_pointer_left_copies`).
 
 **Launch or Build in the picker** (8 December, both games, with the mod and without; Daaki)
 - Each game's button starts with what a click does: **Launch** when it is built and current (it

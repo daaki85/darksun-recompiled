@@ -333,23 +333,28 @@ int wide_pointer_strays(const WidePointer *p, const uint8_t *live, uint8_t *poin
     return strays;
 }
 
-/* Whether SHAPE lies whole in LIVE with its top left at (X, Y), none of it in POINTER yet; then its
- * pixels join POINTER */
-static int whole_at(const uint8_t *shape, const uint8_t *mask, const uint8_t *live, uint8_t *pointer, int x, int y)
+/* Whether most of SHAPE (half its pixels or more, WIDE_POINTER_STRAY_LEAST at least) lies in LIVE with
+ * its top left at (X, Y), less than half of it in POINTER yet; then those pixels join POINTER. (Most, not
+ * all: the game's copy left behind can be another shape's mix, the sign with an arrow's tip.) */
+static int most_at(const uint8_t *shape, const uint8_t *mask, const uint8_t *live, uint8_t *pointer, int x, int y)
 {
-    int pixels = 0;
+    int pixels = 0, matched = 0, held = 0;
     for (int sy = 0; sy < WIDE_POINTER_MAX; sy++)
         for (int sx = 0; sx < WIDE_POINTER_MAX; sx++) {
             if (!mask[sy*WIDE_POINTER_MAX + sx]) continue;
             int px = x + sx, py = y + sy;
-            if (px < 0 || py < 0 || px >= 320 || py >= 200) return 0;
-            if (live[py*320 + px] != shape[sy*WIDE_POINTER_MAX + sx] || pointer[py*320 + px]) return 0;
-            pixels++;   /* (a copy already held, the one at its place, is not left there) */
+            pixels++;
+            if (px < 0 || py < 0 || px >= 320 || py >= 200) continue;
+            matched += live[py*320 + px] == shape[sy*WIDE_POINTER_MAX + sx];
+            held += pointer[py*320 + px] != 0;
         }
-    if (pixels < WIDE_POINTER_STRAY_LEAST) return 0;
+    if (held*2 >= pixels || matched < WIDE_POINTER_STRAY_LEAST || matched*2 < pixels) return 0;   /* (the copy held already: the game's at its place) */
     for (int sy = 0; sy < WIDE_POINTER_MAX; sy++)
-        for (int sx = 0; sx < WIDE_POINTER_MAX; sx++)
-            if (mask[sy*WIDE_POINTER_MAX + sx]) pointer[(y + sy)*320 + x + sx] = STRAY;
+        for (int sx = 0; sx < WIDE_POINTER_MAX; sx++) {
+            int px = x + sx, py = y + sy;
+            if (mask[sy*WIDE_POINTER_MAX + sx] && px >= 0 && py >= 0 && px < 320 && py < 200 &&
+                live[py*320 + px] == shape[sy*WIDE_POINTER_MAX + sx] && !pointer[py*320 + px]) pointer[py*320 + px] = STRAY;
+        }
     return 1;
 }
 
@@ -358,10 +363,10 @@ int wide_pointer_left_copies(const WidePointer *p, const uint8_t *live, uint8_t 
     int found = 0;
     for (int k = 0; k < p->place_count; k++) {
         int x = p->place_x[k], y = p->place_y[k];
-        if (p->have_shape && whole_at(&p->shape[0][0], &p->mask[0][0], live, pointer, x + p->ox, y + p->oy)) { found++; continue; }
+        if (p->have_shape && most_at(&p->shape[0][0], &p->mask[0][0], live, pointer, x + p->ox, y + p->oy)) { found++; continue; }
         for (int n = 0; n < p->known_count; n++) {
             const WidePointerShape *s = &p->known[n];
-            if (whole_at(&s->shape[0][0], &s->mask[0][0], live, pointer, x + s->ox, y + s->oy)) { found++; break; }
+            if (most_at(&s->shape[0][0], &s->mask[0][0], live, pointer, x + s->ox, y + s->oy)) { found++; break; }
         }
     }
     return found;
