@@ -63,7 +63,8 @@ as its `release_tag` (`gh api repos/daaki85/darksun-recompiled/actions/workflows
 
 After both smoke jobs pass, the workflow's `publish` job publishes the Windows zip and Linux
 tarball from the tagged commit, with `docs/releases/<tag>.md` as the release text: merge that file
-before tagging, or the job stops.
+before tagging, or the job stops. It then tells Decomp Buddy, which lists the project from
+`.decompbuddy.json` (keep its description and status in step with the README's).
 
 An alpha uses the tag `vX.Y-alpha` and is published as a full release marked latest so it appears
 on the repository page. The title and release text identify it as an alpha. The text names the

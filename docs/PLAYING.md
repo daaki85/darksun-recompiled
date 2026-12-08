@@ -201,8 +201,7 @@ the game's next start asks to build it again, and **Just launch** in that
 question plays it as it is.
 
 These are the times from starting the builder to finishing the module on GitHub's
-Windows machines with the bundled GCC and Obsidian Edition 2.20.3. The builder skips
-the helper data buffers it used to compile as routines. Your computer and the version
+Windows machines with the bundled GCC and Obsidian Edition 2.20.3. Your computer and the version
 of the mod affect the time.
 
 | Build | First build with GCC |
@@ -316,7 +315,7 @@ way round. Saving in *Shattered Lands* is in its exit menu: Escape opens
 exits to DOS, which here closes the program. Load from the title menu's
 LOAD SAVED GAME.
 
-Back your saves up now and then. The program is a prototype and an error
+Back your saves up now and then. The program is an alpha, and an error
 past the tested part of the game could leave a half-written file.
 
 ## Sound

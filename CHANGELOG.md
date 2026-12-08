@@ -24,6 +24,30 @@ What changed, newest first. The dates are the commits'.
   Windows test run). Most of a copy of the pointer's shape, or of one it had, at a place the game
   drew it lately is now kept out of the map's picture (`wide_pointer_left_copies`).
 
+**Letters under a resting pointer** (8 December, Shattered Lands, #164)
+- A screen opened by a key with the mouse still (Effects from Tab's menu) is drawn under the game's
+  arrow without moving it, and the letters the arrow rested on came out smeared ("GYT?KA" for
+  GYTHKA, Windows). What lies under it is now read from the game's other picture page, which holds
+  the same screen without the arrow (when the two agree round it).
+
+**Listed on Decomp Buddy** (8 December, #161)
+- The README has the listing's badge, a line on how complete the games are and one on the use of
+  AI; `.decompbuddy.json` is the listing's text, and a release tells the site at once.
+
+**The wide inventory's class and kit lines** (7 and 8 December, both games, with the mod; #151, #153, #157, #158)
+- On Windows the class and kit lines, READ and a thri-kreen's claw and bite THAC0 were missing from
+  the sheet: asking for the item file's name overwrote the party file's (SDL answers every
+  variable in one shared buffer on Windows). The name is now copied first. A failed or short read
+  of the party file keeps the last good copy for 3 seconds, and `[wide-sheet]` lines log each
+  change of state.
+- A priest's class is written in its sphere's colour, as the game's VIEW CHARACTER screen writes it,
+  instead of "(water)" after it. A kit list too long for its row takes a second row, broken between
+  kits, clear of the purse's frame; only what still can't fit is drawn smaller.
+
+**Wake of the Ravager found in GOG Galaxy's folder** (8 December, Daaki's ask, #132)
+- Wake of the Ravager is also found in GOG Galaxy's own folder for it, `GOG Galaxy\Games\Dark Sun 2`
+  (and under the other names the mod's Loader knows), as Shattered Lands is in `GOG Galaxy\Games\Dark Sun`.
+
 **Launch or Build in the picker** (8 December, both games, with the mod and without; Daaki)
 - Each game's button starts with what a click does: **Launch** when it is built and current (it
   starts at once), **Build** when it is made first. A built game has a small **Rebuild** button at
@@ -129,10 +153,6 @@ What changed, newest first. The dates are the commits'.
   message bar under the box after the game wrote a shorter one or cleared it. The bar under the
   box now shows what the game wrote.
 - The class and kit lines under the name bar no longer vanish while an item is open.
-
-**Wake of the Ravager found in GOG Galaxy's folder** (7 December, Daaki's ask)
-- Wake of the Ravager is also found in GOG Galaxy's own folder for it, `GOG Galaxy\Games\Dark Sun 2`
-  (and under the other names the mod's Loader knows), as Shattered Lands is in `GOG Galaxy\Games\Dark Sun`.
 
 **Fixes from the code audit of 6 December** (both games)
 - "Not now" to a rebuild for missed routines, after a Loader change (the Steady pace switched, say)
