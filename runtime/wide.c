@@ -1752,6 +1752,16 @@ int wide_present(uint32_t *rgba)
         wide_pointer_track_box(&host_pointer, live, boxed, px-1, py-1, 24, 24, gx, gy);
         found = boxed;
     }
+    {   /* (the game's pointer marked twice in one picture: one copy taken for its shape) */
+        static uint32_t split_told;
+        static uint64_t split_at;
+        if (host_pointer.split != split_told && host_us() - split_at > 10000000) {
+            fprintf(stderr, "[wide] the game's pointer was in %u picture%s twice: the copy at its place %d,%d kept for the shape\n",
+                    host_pointer.split - split_told, host_pointer.split - split_told == 1 ? "" : "s", px, py);
+            split_told = host_pointer.split;
+            split_at = host_us();
+        }
+    }
     /* A picture caught while the game has its pointer down (it lifts it to draw under it)
      * must not drop ours: the game's pointer is lost only when it stays away for a while. */
     static int unseen;

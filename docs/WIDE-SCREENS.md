@@ -57,6 +57,11 @@ than 3,200 pixels changed around the box at once: a fade, another screen) makes 
 box unknown; a pointer hidden there takes the picture beside it in its row. A picture caught while
 the game has its arrow lifted does not drop ours: only 30 pictures in a row without it do (the game
 hid it). A pointer cut by the screen's edge is not taken for the shape, which once left a thin bar.
+Only one copy of a marked pointer is taken for the shape: the group of its pixels (each within 2 of
+the next) nearest where the game says it drew it. The game can be caught with its arrow drawn twice
+in one picture, both marked; taken whole, that pair was the shape, and ours showed as two arrows a
+fixed distance apart (Daaki's Windows video, 8 December; not seen on Linux). The other copy is still
+hidden; the log's `[wide] the game's pointer was in ... twice` line says when it happens.
 A map pass copies nothing still marked as the pointer's into the wide picture.
 Wherever ours is drawn, every other whole copy of the shape the game draws now is hidden too (from
 the picture beside it in its row), if it lies where the game said it drew its pointer in the last 8

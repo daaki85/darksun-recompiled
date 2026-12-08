@@ -189,6 +189,35 @@ int main(void)
     for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) three[(20+y)*320+20+x] = 150;   /* the icon in its square */
     memcpy(vgot, vtag, sizeof vgot);
     CHECK(v.known_count == 2 && wide_pointer_strays(&v, three, vgot, 40, 40) == 0 && !vgot[21*320+21]);
+    /* The game caught with its arrow drawn twice in one picture, both marked (at its new place
+     * and not yet taken from the old, 21 right and 9 up): the copy at its place is the shape,
+     * not the pair (ours was drawn as two arrows a fixed distance apart, Daaki's Windows video,
+     * 8 December), and the other copy is still hidden */
+    static WidePointer d;
+    static uint8_t dpic[64000], dtag[64000], dout[64000], dnone[64000];
+    memset(dpic, 9, sizeof dpic);
+    wide_pointer_track(&d, dpic, dtag, 0, 0);
+    for (int y = 0; y < 6; y++) for (int x = 0; x <= y; x++) {
+        dpic[(100+y)*320+100+x] = 150; dtag[(100+y)*320+100+x] = 1;   /* at its place */
+        dpic[(91+y)*320+121+x] = 150;  dtag[(91+y)*320+121+x] = 1;    /* the old copy */
+    }
+    d.at_x = d.at_y = 100;
+    wide_pointer_track(&d, dpic, dtag, 100, 100);
+    CHECK(d.seen && d.split == 1 && d.ox == 0 && d.oy == 0 && d.mask[5][5] && d.mask[0][0]);
+    int dpix = 0;
+    for (int y = 0; y < WIDE_POINTER_MAX; y++) for (int x = 0; x < WIDE_POINTER_MAX; x++) dpix += d.mask[y][x];
+    CHECK(dpix == 21);                                               /* one arrow's pixels, not two */
+    CHECK(d.known_count == 1);
+    for (int y = 0; y < WIDE_POINTER_MAX; y++) for (int x = 0; x < WIDE_POINTER_MAX; x++)
+        CHECK(!d.known[0].mask[y][x] || (x <= 5 && y <= 5));
+    wide_pointer_hide(&d, dpic, dtag, dout, dnone);
+    CHECK(dout[93*320+122] == 9 && dout[103*320+101] == 9);          /* both copies out of the picture */
+    /* one copy drawn whole keeps the whole of it, with a pixel's gap inside it too */
+    memset(dtag, 0, sizeof dtag); memset(dpic, 9, sizeof dpic);
+    for (int y = 0; y < 8; y++) { dpic[(50+y)*320+50] = 150; dtag[(50+y)*320+50] = 1; dpic[(50+y)*320+52] = 151; dtag[(50+y)*320+52] = 1; }
+    d.at_x = d.at_y = 50;
+    wide_pointer_track(&d, dpic, dtag, 50, 50);
+    CHECK(d.split == 1 && d.mask[0][0] && d.mask[7][2] && d.shape[7][2] == 151);
     /* A picture with no pointer keeps the shape it had */
     static uint8_t blank[64000];
     wide_pointer_track(&p, live2, blank, 0, 0);
