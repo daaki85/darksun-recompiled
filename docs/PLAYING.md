@@ -189,7 +189,7 @@ first time you start that game:
 
 1. A box says the game will be built from your copy. Click **Build it**
    (**Not now** stops, and nothing is made). When the other game is
-   installed too, **Build both** builds this game and the other one, one
+   installed and not built yet, **Build both** builds this game and the other one, one
    after the other, then shows the picker to choose what to play; with
    the Obsidian Edition its Loader prepares the other game's files,
    builds it, and its window is there with its Play buttons. The
@@ -201,6 +201,12 @@ first time you start that game:
    If GCC fails and TinyCC is available, the builder tries TinyCC. It builds in seconds,
    and the resulting game runs at about a third of GCC's speed. On a slow PC it can be slower than DOSBox.
 3. The game starts. Next time it starts at once.
+
+The picker says what each button does: **Launch** before a game that is
+built and starts at once, **Build** before one that is made first. A built
+game has a small **Rebuild** button at its right (or press R with it lit):
+the game's next start asks to build it again, and **Just launch** in that
+question plays it as it is.
 
 These are the times from starting the builder to finishing the module on GitHub's
 Windows machines with the bundled GCC and Obsidian Edition 2.20.3. The builder skips

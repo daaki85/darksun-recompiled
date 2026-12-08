@@ -746,26 +746,33 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         for (int i = 0; i < n; i++) dir[!strcmp(found[i]->tag, "ds2")] = dirs[i];
         const char *root = find_mod_root();
         PickEntry e[5]; int k = 0;
-        for (int sequel = 0; sequel < 2; sequel++)       /* 0, 1: the mod's; 2, 3: the plain games */
+        for (int sequel = 0; sequel < 2; sequel++) {     /* 0, 1: the mod's; 2, 3: the plain games */
+            const GameDesc *o = by_tag(sequel ? "ds2o" : "ds1o");
+            int ready = dir[sequel] && o && root;
             e[k++] = (PickEntry){ sequel ? WR : SL,
                 !dir[sequel] ? (sequel ? "Not found yet: click to show where Wake of the Ravager is"
                                        : "Not found yet: click to show where Shattered Lands is")
-                : !by_tag(sequel ? "ds2o" : "ds1o") ? "This program was built without it"
+                : !o ? "This program was built without it"
                 : !root ? "The mod's folder not found: click to see where it goes"
-                : "The whole mod: kits, outfits, shadows, dust", 1 };
+                : "The whole mod: kits, outfits, shadows, dust", 1,
+                !ready ? PICK_PLAIN : game_built(o, mod_dos_dir_for(root, sequel)) ? PICK_LAUNCH : PICK_BUILD };
+        }
         for (int sequel = 0; sequel < 2; sequel++)
             e[k++] = (PickEntry){ sequel ? WR : SL,
                 dir[sequel] ? "The game as GOG ships it, without the mod"
                             : (sequel ? "Not found yet: click to show where Wake of the Ravager is"
-                                      : "Not found yet: click to show where Shattered Lands is"), 0 };
+                                      : "Not found yet: click to show where Shattered Lands is"), 0,
+                !dir[sequel] ? PICK_PLAIN : game_built(by_tag(sequel ? "ds2" : "ds1"), NULL) ? PICK_LAUNCH : PICK_BUILD };
         int with_ct = dir[0] && dir[1] && by_tag("ct");
-        if (with_ct) e[k++] = (PickEntry){ "Transfer a party", "From Shattered Lands to Wake of the Ravager", 0 };
+        if (with_ct) e[k++] = (PickEntry){ "Transfer a party", "From Shattered Lands to Wake of the Ravager", 0, PICK_PLAIN };
         const char *last = remembered("pick");
         int lit = last ? atoi(last) : 0;
         if (lit < 0 || lit >= k) lit = 0;
-        int id = picker_choose(e, k, lit);
+        int rebuild = 0;
+        int id = picker_choose(e, k, lit, &rebuild);
         if (id < 0) { fprintf(stderr, "[main] nothing chosen: the program ends\n"); return NULL; }   /* (closed, or Escape) */
         char num[16]; snprintf(num, sizeof num, "%d", id); remember("pick", num);
+        if (rebuild && id < 4) game_rebuild_next(by_tag(id < 2 ? (id & 1 ? "ds2o" : "ds1o") : (id & 1 ? "ds2" : "ds1")));
         if (id == 4) return transfer_setup(NULL, NULL, 0);
         int sequel = id & 1, mod = id < 2;
         if (!dir[sequel]) {                              /* the game's folder, asked for */
@@ -992,7 +999,9 @@ int main(int argc, char **argv)
           int mod_game = g_game->variant[0] != 0;
           const GameDesc *other = strcmp(g_game->tag, "ct") ? by_tag(mod_game ? (sequel ? "ds1o" : "ds2o") : (sequel ? "ds1" : "ds2")) : NULL;
           const char *other_dir = other && !mod_game ? locate(other) : NULL;
-          if (other && (mod_game ? getenv("DS_LOADER_BUILD_BOTH") != NULL : other_dir != NULL) && !build_only)
+          /* (nor when the other game is built already: nothing of it to build, Daaki 2026-12-08) */
+          if (other && (mod_game ? getenv("DS_LOADER_BUILD_BOTH") != NULL : other_dir != NULL) && !build_only
+              && !game_built(other, NULL))
               g_build_both_offer = sequel ? "Shattered Lands" : "Wake of the Ravager";
           g_game = build_module(g_game, headless, rebuild, &mine);
           if (!g_game) return 1;

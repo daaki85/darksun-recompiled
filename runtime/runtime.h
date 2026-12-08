@@ -95,8 +95,11 @@ enum { HP_BLIT, HP_SHOWN, HP_PSEG, HP_PAGE, HP_POINTER_DS, HP_OFF, HP_SEG, HP_TO
 #define PORT_RAVAGER_OBJECT 0x0D59   /* in: private wide pass drew this object; out: the game drew it */
 #define PORT_POINTER_TAG 0x0D5B      /* out 1: the game's pointer routine entered, 0: left */
 extern const GameDesc *g_game;                /* the one running */
-typedef struct { const char *label, *note; int mod; } PickEntry;   /* a button of the start-up picker (mod: the Obsidian Edition's) */
-int picker_choose(const PickEntry *e, int n, int first);            /* picker.c: the one chosen, -1 none */
+/* A button of the start-up picker. MOD: the Obsidian Edition's. STATE: PICK_BUILD or PICK_LAUNCH, the
+ * word before the label (the game is built yet, or not), with a Rebuild button beside a built one. */
+enum { PICK_PLAIN, PICK_BUILD, PICK_LAUNCH };
+typedef struct { const char *label, *note; int mod, state; } PickEntry;
+int picker_choose(const PickEntry *e, int n, int first, int *rebuild);   /* picker.c: the one chosen, -1 none; *REBUILD 1 for its Rebuild */
 int picker_ask(const char *game, int mod, const char *body, const char *yes, const char *no, const char *both);   /* picker.c: 1 yes, 0 no, 2 both (BOTH not NULL), -1 no window */
 int picker_tell(const char *game, int mod, const char *title, const char *body, const char *extra);   /* picker.c: a message; 1 EXTRA, 0 OK, -1 no window */
 extern const GameDesc *g_games[];             /* the ones this program can start: built in, from modules, or to be built (main.c) */

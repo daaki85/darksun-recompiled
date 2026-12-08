@@ -192,6 +192,46 @@ void games_init(void)
     }
 }
 
+static const char *helper_name(const GameDesc *g)
+{
+    return g->tsr_exe[0] ? g->tsr_exe : !strcmp(g->tag, "ds2o") ? "DSCLOG2.EXE" : "DSCLOG.EXE";
+}
+
+int game_built(const GameDesc *g, const char *mod_dos)
+{
+    if (!g) return 0;
+    for (int i = 0; i < g_nbuiltin_games; i++) if (g_builtin_games[i] == g) return 1;
+    const char *base = module_root(g->tag);
+    char helper[1400] = "";
+    struct stat st;
+    if (g->variant[0] && mod_dos) snprintf(helper, sizeof helper, "%s/%s", mod_dos, helper_name(g));
+    int check_helper = helper[0] && stat(helper, &st) == 0;
+    for (int slot = 0; slot < 2; slot++) {           /* build/<tag>, then the kept one (build/previous/<tag>) */
+        char dir[1400];
+        snprintf(dir, sizeof dir, slot ? "%sbuild/previous/%s" : "%sbuild/%s", base, g->tag);
+        if (!complete_build(dir) || !current_module(dir, g->tag) || found_more(dir)) continue;
+        if (check_helper && !stamp_matches_file(dir, "helper", helper)) continue;
+        return 1;
+    }
+    return 0;
+}
+
+/* The picker's Rebuild: a mark beside the game's build folder that its next start reads (and takes
+ * away) as --rebuild. A mark, not an argument, so it reaches the start the mod's Loader makes. */
+static void rebuild_mark(const GameDesc *g, char *path, size_t size)
+{
+    snprintf(path, size, "%sbuild/%s.rebuild", module_root(g->tag), g->tag);
+}
+
+void game_rebuild_next(const GameDesc *g)
+{
+    char path[1400];
+    rebuild_mark(g, path, sizeof path);
+    FILE *f = fopen(path, "w");
+    if (f) { fputs("asked for in the picker\n", f); fclose(f); }
+    fprintf(stderr, "[main] %s: built again at its next start (%s%s)\n", g->title, path, f ? "" : ": could not be written");
+}
+
 static void games_replace(const GameDesc *old, const GameDesc *g)
 {
     for (int i = 0; i < g_ngames; i++) if (g_games[i] == old) g_games[i] = g;
@@ -289,7 +329,7 @@ void say(int headless, const char *text) { tell_player(headless, NULL, NULL, tex
  * --build-yes: OK. The question is asked in the picker's look
  * (picker_ask: the game's name and its Obsidian Edition mark above TEXT), or in SDL's box when no
  * window can be made. TEXT is picker_ask's: paragraphs one a line, "* " a point. */
-int ask(int headless, const GameDesc *g, const char *text)
+int ask(int headless, const GameDesc *g, const char *text, const char *no)
 {
     fprintf(stderr, "%s: %s\n", g->title, text);
     if (headless || g_build_yes) return 1;
@@ -301,7 +341,7 @@ int ask(int headless, const GameDesc *g, const char *text)
     if (g_build_both_offer) snprintf(body, sizeof body, "%s\n* Build both makes %s too.", text, g_build_both_offer);
     else snprintf(body, sizeof body, "%s", text);
     text = body;
-    int yes = picker_ask(name, g->variant[0] != 0, text, "Build it", "Not now", g_build_both_offer ? "Build both" : NULL);
+    int yes = picker_ask(name, g->variant[0] != 0, text, "Build it", no, g_build_both_offer ? "Build both" : NULL);
     if (yes >= 0) return yes;
     char plain[2400];                                  /* SDL's box: the points as plain lines */
     snprintf(plain, sizeof plain, "%s\n\n", g->title);
@@ -309,7 +349,7 @@ int ask(int headless, const GameDesc *g, const char *text)
     SDL_Init(SDL_INIT_VIDEO);
     const SDL_MessageBoxButtonData buttons[] = {
         { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Build it" },
-        { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Not now" },
+        { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, no },
         { 0, 2, "Build both" } };
     SDL_MessageBoxData box = { SDL_MESSAGEBOX_INFORMATION, NULL, "Dark Sun Recompiled", box_text(plain), g_build_both_offer ? 3 : 2, buttons, NULL };
     int id = 0;
@@ -380,9 +420,12 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
     for (int i = 0; i < g_nbuiltin_games; i++) if (g_builtin_games[i] == g) return g;   /* linked in: never rebuilt */
     extern const char *g_cd_dir;
     int mod = g->variant[0] != 0;
+    { char mark[1400];
+      rebuild_mark(g, mark, sizeof mark);
+      if (remove(mark) == 0) { fprintf(stderr, "[main] %s: Rebuild was asked for in the picker\n", g->title); force = 1; } }
     char helper[1400] = "", patched[1400] = "";
     if (mod && g_cd_dir) {
-        snprintf(helper, sizeof helper, "%s/%s", g_cd_dir, g->tsr_exe[0] ? g->tsr_exe : (!strcmp(g->tag, "ds2o") ? "DSCLOG2.EXE" : "DSCLOG.EXE"));
+        snprintf(helper, sizeof helper, "%s/%s", g_cd_dir, helper_name(g));
         snprintf(patched, sizeof patched, "%s/%s", g_cd_dir, !strcmp(g->tag, "ds2o") ? "DSUNLOG2.EXE" : "DSUNLOG.EXE");
     }
     static char out[1400];  /* also returned to main, which reads this module's image */
@@ -482,10 +525,13 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
                   "* It takes a few minutes, and only this once.\n"
                   "* A window shows how far it has got.\n"
                   "* Nothing is sent anywhere.");
-    int answer = ask(headless, g, msg);
+    /* No to a build that can be played as it is (current, only missing routines a run reached, or
+     * a Rebuild asked for): Just launch (Daaki, 2026-12-08); otherwise Not now, which ends here. */
+    int playable = kept_game || (usable && !stale && !text && (more || force) && compare == dir);
+    int answer = ask(headless, g, msg, playable ? "Just launch" : "Not now");
     if (answer == 2) g_build_both_chosen = 1;
     if (!answer) {
-        if (kept_game && !force) {                /* (the second slot matches today's files: play that one, not the first slot's) */
+        if (kept_game) {                          /* (the second slot matches today's files: play that one, not the first slot's) */
             fprintf(stderr, "[main] %s: played as built (second slot), without the routines it missed\n", g->title);
             games_replace(g, kept_game);
             if (!is_unbuilt(g)) module_unload(g);
@@ -494,11 +540,12 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
             *selected_dir = out;
             return kept_game;
         }
-        /* Not now, to a build that is only missing routines a run reached: play it as it is (it
-         * asks again next time). Closing here was "Dark Sun Recompiled closed with exit code 1",
-         * and the Loader wrote a crash report for it (2026-12-06). */
-        if (usable && !stale && !text && more && !force && compare == dir) {
-            fprintf(stderr, "[main] %s: played as built, without the routines it missed\n", g->title);
+        /* Not now, to a build that is only missing routines a run reached, or to a Rebuild of one that
+         * is current: play it as it is (it asks again next time, for the routines). Closing here was
+         * "Dark Sun Recompiled closed with exit code 1", and the Loader wrote a crash report for it
+         * (2026-12-06). */
+        if (playable) {
+            fprintf(stderr, "[main] %s: played as built%s\n", g->title, more ? ", without the routines it missed" : "");
             if (mod) remember_slot(marker, 0);
             snprintf(out, sizeof out, "%s", dir);
             *selected_dir = out;
