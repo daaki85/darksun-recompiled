@@ -42,6 +42,11 @@ What changed, newest first. The dates are the commits'.
   game says it drew its pointer is taken now; the log's `[wide] the game's pointer was in ...
   twice` line says when it happened.
 
+**Two kit rows clear of the purse** (8 December, both games, #158; Daaki)
+- When a character's kits need two rows on the wide sheet, the second no longer touches the purse's
+  frame (Ar'Anda's "Casting in light armour"): the class line sits 4 pixels higher and each kit row
+  is drawn on its own. One kit row, or none, is drawn as before.
+
 **The wide sheet's classes in their sphere's colour** (8 December, both games, #153; Daaki)
 - On the wide inventory's sheet a priest's class (cleric, druid, ranger) is written in its sphere's
   colour, as the game's VIEW CHARACTER screen writes it, with no "(water)" after it; the other
