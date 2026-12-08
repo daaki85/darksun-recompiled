@@ -211,6 +211,7 @@ static const ItemRow *item_row_for(const char *shown)
 static void read_party_text(CPU *cpu,unsigned ds)
 {
     static uint64_t next_read;
+    static const char *party_file="not read yet";
     const char *path=SDL_getenv("DS_WIDE_SHEETS");
     unsigned member=wide_inventory_member(cpu);
     board_member=member<4?member:0;
@@ -228,8 +229,9 @@ static void read_party_text(CPU *cpu,unsigned ds)
         SDL_RWops *file=SDL_RWFromFile(path,"rb");
         char header[4];
         memset(natural_hit,-128,sizeof natural_hit);
-        if (!file || SDL_RWread(file,header,4,1)!=1 || memcmp(header,"DSS1",4) ||
-            SDL_RWread(file,party_text,sizeof party_text,1)!=1)
+        party_file=!file?"missing":SDL_RWread(file,header,4,1)!=1 || memcmp(header,"DSS1",4)?"not the Loader's":
+                   SDL_RWread(file,party_text,sizeof party_text,1)!=1?"short":"read";
+        if (strcmp(party_file,"read"))
             memset(party_text,0,sizeof party_text);
         else if (SDL_RWread(file,natural_hit,1,sizeof natural_hit)!=sizeof natural_hit)
             memset(natural_hit,-128,sizeof natural_hit);
@@ -239,13 +241,25 @@ static void read_party_text(CPU *cpu,unsigned ds)
        sheet table by sheet, and its copy is up to a pass old (a few changed bytes: hit points,
        points, a timer), so the closest sheet wins if few bytes differ. */
     int best=-1;
-    unsigned best_diff=9;
+    unsigned best_diff=9,diffs[4]={0,0,0,0};
+    int valid=0;
     for (int r=0;r<4;r++) {
         PartyText *row=&party_text[r];
         if (!row->classes[0] || row->classes[sizeof row->classes-1] || row->kit[sizeof row->kit-1]) continue;
+        valid++;
         unsigned diff=0;
-        for (unsigned i=0;i<bytes && diff<best_diff;i++) diff+=cpu->mem[at+i]!=row->identity[i];
+        for (unsigned i=0;i<bytes;i++) diff+=cpu->mem[at+i]!=row->identity[i];
+        diffs[r]=diff;
         if (diff<best_diff || (diff==best_diff && r==(int)member)) { best=r; best_diff=diff; }
+    }
+    /* (a copy that has drifted further, a long play's sheet with more bytes moved than a pass
+     * explains: the member's own row still, if its race, classes and kit are the sheet's) */
+    if (best<0 && member<4 && party_text[member].classes[0] && !party_text[member].classes[sizeof party_text[member].classes-1]
+        && !party_text[member].kit[sizeof party_text[member].kit-1]) {
+        const uint8_t *id=party_text[member].identity;
+        unsigned race=sequel?0x12:0x18,classes=sequel?0x1b:0x21,kit=sequel?0x3d:0x43;
+        if (cpu->mem[at+race]==id[race] && !memcmp(cpu->mem+at+classes,id+classes,3) && cpu->mem[at+kit]==id[kit])
+            best=(int)member;
     }
     if (best>=0) {
         selected_text=&party_text[best];
@@ -254,7 +268,9 @@ static void read_party_text(CPU *cpu,unsigned ds)
         static uint64_t said;
         if (!said || now-said>60000000ull) {
             said=now;
-            fprintf(stderr,"[wide-sheet] member %u matches none of the Loader's sheets\n",member);
+            /* (why, so a player's dsun.log says which half failed: the Loader's file, or the match) */
+            fprintf(stderr,"[wide-sheet] member %u matches none of the Loader's sheets (file %s, %d rows with text, "
+                    "bytes differing %u %u %u %u of %u)\n",member,party_file,valid,diffs[0],diffs[1],diffs[2],diffs[3],bytes);
         }
     }
 }
