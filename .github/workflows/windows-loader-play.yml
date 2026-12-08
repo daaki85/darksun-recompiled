@@ -70,6 +70,17 @@ jobs:
             | tee -a play.txt; status=${PIPESTATUS[0]}
           { echo "### ${{ matrix.game }}"; echo '```'; cat play.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $status
+      # Shattered Lands' part also starts the release as a player does, on the runner's desktop: the
+      # picker (Launch, Rebuild), the Loader's start, the pointer in a real window, and the box a
+      # second start gets while the game runs (tests/windows_desktop_check.py).
+      - name: The picker, the Loader's start and a second start, on the desktop
+        if: always() && matrix.game == 'sl'
+        timeout-minutes: 10
+        run: |
+          python tests/windows_desktop_check.py --dsun rel/darksun-recompiled/dsun.exe \
+            --mod mod/obsidian-edition --sl-dir game/ds1 --out out/desktop | tee -a play.txt; status=${PIPESTATUS[0]}
+          { echo "### desktop"; echo '```'; grep -v '^picture' play.txt | tail -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
       - name: The pictures and logs, encrypted
         if: always()
         run: |
@@ -86,6 +97,7 @@ jobs:
                   continue
               Image.open(p).convert('RGB').save(f'pack/{name}.png', optimize=True)
           PY
+          [ -d out/desktop ] && cp out/desktop/* pack/
           for f in out/dsun.log out/build.log out/play.log out/party.txt play.txt; do [ -f "$f" ] && cp "$f" pack/; done
           tar -cf shots.tar pack
           openssl rand -hex 32 > k.txt
