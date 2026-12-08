@@ -4,6 +4,20 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Every message in the picker's look** (8 December, both games, Windows and Linux)
+- The 20 messages the program shows the player (the Loader that didn't start, no Python for it, a
+  game or the mod's folder not found, a build that stopped, a copy made without a game's mod, the
+  game's window that couldn't open) are drawn like the build question: the game's name and its
+  Obsidian Edition mark, a short gold title, a few plain lines, OK. Windows' plain box was a long
+  line of paths and codes; those now go to the log, and a message with a log to read has a
+  **Show the log** button that opens it.
+- On Linux the Loader's words go to `loader.log` beside `dsun`, and a Loader that stops as it
+  starts is said, as on Windows (before, the picker closed and nothing came).
+- Starting a game while one from the same mod folder is still running says "A game is already
+  running" and starts nothing: the Loader stops with its game-busy line, which was said as the
+  Loader's Python failing (code 1), and the game then started without the Loader.
+- `DS_DIALOG_SHOT=<file.bmp>` saves a message's picture and closes it (tests, the docs' pictures).
+
 **One pointer again** (8 December, both games)
 - A second arrow could follow ours at a fixed distance on the inventory board and below it
   (Daaki's Windows video, Wake of the Ravager). The game had been caught with its arrow drawn
