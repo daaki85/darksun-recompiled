@@ -222,6 +222,28 @@ int main(void)
     static uint8_t blank[64000];
     wide_pointer_track(&p, live2, blank, 0, 0);
     CHECK(p.have_shape && !p.seen && p.dx == 0 && p.dy == 0 && p.mask[2][1]);
+    /* The game's pointer left unmarked at a place it had lately, in a shape it drew marked before
+     * (the no-walk sign after a right click, the mouse gone off the game's screen: Ravager, 8
+     * December), joins the pointer; the same shape at no such place, and half of one, are picture */
+    static WidePointer lq;
+    static uint8_t qpic[64000], qtag[64000], qgot[64000];
+    memset(qpic, 9, sizeof qpic);
+    wide_pointer_track(&lq, qpic, qtag, 0, 0);
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) { qpic[(20+y)*320+20+x] = 160 + x; qtag[(20+y)*320+20+x] = 1; }
+    lq.at_x = lq.at_y = 20; wide_pointer_place(&lq, 20, 20);
+    wide_pointer_track(&lq, qpic, qtag, 20, 20);                      /* the sign, marked */
+    memset(qpic, 9, sizeof qpic); memset(qtag, 0, sizeof qtag);
+    for (int y = 0; y < 3; y++) for (int x = 0; x < 5; x++) { qpic[(80+y)*320+80+x] = 70; qtag[(80+y)*320+80+x] = 1; }
+    lq.at_x = lq.at_y = 80; wide_pointer_place(&lq, 80, 80);
+    wide_pointer_track(&lq, qpic, qtag, 80, 80);                      /* the arrow now, elsewhere */
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
+        qpic[(20+y)*320+20+x] = 160 + x;                             /* the sign left where it was */
+        qpic[(150+y)*320+150+x] = 160 + x;                           /* the same picture away from its way */
+    }
+    qpic[(10)*320+10] = 160; qpic[(10)*320+11] = 161;                /* (half a sign at a place it never had) */
+    memcpy(qgot, qtag, sizeof qgot);
+    CHECK(wide_pointer_left_copies(&lq, qpic, qgot) == 1);
+    CHECK(qgot[20*320+20] && qgot[23*320+23] && !qgot[150*320+150] && !qgot[10*320+10] && qgot[80*320+80]);
     if (failures) return 1;
     printf("wide pointer: ok\n");
     return 0;
