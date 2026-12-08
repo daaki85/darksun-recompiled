@@ -1,0 +1,6 @@
+{
+  "title": "Dark Sun Recompiled",
+  "description": "SSI's Dark Sun: Shattered Lands (1993) and Wake of the Ravager (1994) as native Windows and Linux programs, no DOSBox. The games' DOS code is translated to C and built on your PC from your own GOG copy the first time you start a game, so no game code is ever downloaded. A wide 16:9 view with mouse-wheel zoom, the party transfer between the games, OPL3, Sound Blaster, MT-32 and Gravis music, and the Obsidian Edition mod. Alpha: partly playable. Made with AI assistance (Claude).",
+  "art": "docs/img/wide-arena-night-fight.png",
+  "install_notes": "Needs Shattered Lands and/or Wake of the Ravager installed from GOG. Windows 10 or 11 (64-bit): unzip darksun-recompiled-windows-x64.zip in a folder you can write to (not Program Files) and run dsun.exe. It finds the games; the first start of each asks to build it (a few minutes, once, with the GCC in the zip). Linux x86-64: extract the tarball and run ./darksun-recompiled/dsun; it needs SDL2, Python 3 and GCC. Saves move back and forth with DOSBox. Alpha: keep your DOSBox install."
+}

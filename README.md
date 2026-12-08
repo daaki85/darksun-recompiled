@@ -1,5 +1,7 @@
 # Dark Sun Recompiled
 
+[![Listed on Decomp Buddy](https://decompbuddy.com/badge.svg)](https://decompbuddy.com/games)
+
 SSI's *Dark Sun: Shattered Lands* (1993) and *Dark Sun: Wake of the Ravager* (1994), running as
 native Windows and Linux programs instead of in DOSBox. The games' own 16-bit DOS code is
 translated once to C and compiled for your PC; what is left emulated is the small world around it
@@ -50,6 +52,7 @@ scripts are the games' own, so saves move back and forth between this program an
 
 ## Status: alpha
 
+Both games are partly playable: an alpha, not yet played from start to finish.
 Both games play from their intros through the opening areas, checked against DOSBox (the dice, the saves, the fights):
 *Shattered Lands*' arena and slave pens and, with the mod, the sewers as far as the Tari warren;
 *Wake of the Ravager*'s Tyr and, with the mod, the Templar quarter to Kalaobuta's fight. Past
@@ -116,6 +119,12 @@ to do when something goes wrong.
 and SDL2, your own copy of the games, and `tools/build_all.sh` (with `tools/build_mod.sh` for the
 Obsidian Edition). Everything made from the games stays under `game/` and `build/`, out of git and
 out of every release.
+
+## Made with AI
+
+This project is written with AI assistance: its code, tools and documentation are written with
+Claude, Anthropic's AI model, and checked against the games running in DOSBox. Its maintainer
+directs the work, plays the builds and decides what goes in.
 
 ## Credits
 
