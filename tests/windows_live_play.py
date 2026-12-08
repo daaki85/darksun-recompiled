@@ -427,6 +427,14 @@ def play_dosboxx(a, sl, out, log, saves_before, launch):
             return 1
         hwnd, title, gpid, rect = game
         log(f"DOSBox-X window {title!r} pid {gpid} {rect}")
+        time.sleep(4)
+        for h, t, proc, pid, r in windows():  # (the Loader's own window, which opens over the game's: put aside)
+            if proc.lower() in ("python.exe", "pythonw.exe") and pid != os.getpid():
+                log(f"the Loader's window {t!r} {r}: minimised")
+                user32.ShowWindow(h, 6)
+        time.sleep(1)
+        game = dbx() or game
+        hwnd, title, gpid, rect = game
         g = Game(hwnd, rect, out, narrow=True)
         g.relative = True
         user32.SetForegroundWindow(hwnd)

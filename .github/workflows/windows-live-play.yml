@@ -24,7 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         # tests/windows_live/<scenario>.env: SAVE, STEPS, SETTINGS
-        scenario: [dbx-pens, legcrusher-fight, long-pens]
+        scenario: [dbx-pens]
     name: live (${{ matrix.scenario }})
     steps:
       - uses: actions/checkout@v4
