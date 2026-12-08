@@ -10,9 +10,10 @@ extern int g_ngames;
 void games_init(void);                          /* g_games: those linked in, those built, stand-ins for the rest */
 const GameDesc *build_module(const GameDesc *g, int headless, int force, const char **selected_dir);   /* the game ready, or NULL (said why) */
 /* Is G built and current, so that starting it launches it at once (the picker's Launch, Daaki
- * 2026-12-08)? MOD_DOS: the mod's prepared folder, for its helper, or NULL. A best guess: the start
- * still checks every file and asks to build when one has changed. */
-int game_built(const GameDesc *g, const char *mod_dos);
+ * 2026-12-08)? MOD_DOS: the mod's prepared folder, for its helper and patched game, or NULL; GAME_DIR:
+ * the game's folder, for a translation's text, or NULL. The same test as the start's (slot_matches),
+ * but a best guess all the same: the start checks again and asks to build when a file has changed. */
+int game_built(const GameDesc *g, const char *mod_dos, const char *game_dir);
 void game_rebuild_next(const GameDesc *g);       /* the picker's Rebuild: G's next start builds it again */
 const char *box_text(const char *text);         /* a message box's text, its lines broken where SDL won't */
 int ask(int headless, const GameDesc *g, const char *text, const char *no);   /* build G now? (1), NO (0), both games (2); headless: 1 */
@@ -26,7 +27,6 @@ int ask(int headless, const GameDesc *g, const char *text, const char *no);   /*
 extern const char *g_build_both_offer;          /* the other game's name, or NULL: no Build both button */
 extern int g_build_both_chosen, g_build_yes;
 int build_other(const GameDesc *game, const GameDesc *other, const char *other_dir, int headless, const char *argv0);
-void say(int headless, const char *text);       /* a message, in a box unless headless */
 void tell_player(int headless, const GameDesc *g, const char *title, const char *body, const char *log);   /* a message: titled, the game named, a log to show */
 
 #endif

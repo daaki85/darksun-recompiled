@@ -12,6 +12,7 @@
  * screen once a second.
  */
 #include "wide.h"
+#include "build.h"
 #include <SDL.h>
 #include <stdarg.h>
 #include <stdlib.h>
@@ -401,7 +402,6 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                                ww, wh, SDL_WINDOW_RESIZABLE | (full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
         if (!win) {                              /* (said, not a window that comes and goes: issue #49) */
             char m[600]; snprintf(m, sizeof m, "Your computer said: %s", SDL_GetError());
-            extern void tell_player(int, const GameDesc *, const char *, const char *, const char *);
             tell_player(0, g_game, "The game's window couldn't open", m, NULL);
             return 1;
         }
@@ -418,7 +418,6 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         }
         if (!ren || !tex) {
             char m[600]; snprintf(m, sizeof m, "Your computer said: %s", SDL_GetError());
-            extern void tell_player(int, const GameDesc *, const char *, const char *, const char *);
             tell_player(0, g_game, "The game's picture can't be drawn", m, NULL);
             return 1;
         }

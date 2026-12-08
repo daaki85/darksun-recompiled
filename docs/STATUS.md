@@ -56,7 +56,7 @@ What is held against the original, and how ([RELEASE.md](RELEASE.md), "The check
 - **Wake of the Ravager with the mod**: the creation screen and the mod's own sequel screens (quest
   list, map controls) haven't been looked at on this program. CD volume through the mixer is open.
 - **Further into either game**: past the stretches above, each new area may reach routines the
-  build lacks. The program then offers to build the game again (**Not now** plays on with the
+  build lacks. The program then offers to build the game again (**Just launch** plays on with the
   build you have), and `misses.txt` names what to add.
 - **Freezes**: a wide map pass that runs away is stopped and named in `dsun.log`. With the mod's
   Loader, a freeze report is written from the program's status record ([DESIGN.md](DESIGN.md)).

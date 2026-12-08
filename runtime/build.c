@@ -101,14 +101,14 @@ static const char *stamp_value(const char *dir, const char *key)   /* built-from
  * build took it in, so one made with another (or none) is made again. built-from.txt has
  * strings=none, or the file's size and CRC-32; a build from before the key had none. */
 #define STRINGS_FILE "DSUN_STRINGS.TXT"
-static int strings_changed(const char *dir)
+static int strings_changed(const char *dir, const char *game_dir)   /* GAME_DIR: the game's folder (NULL: no text) */
 {
     char path[1400] = "", want[64] = "none";
-    if (g_game_dir) {
-        DIR *d = opendir(g_game_dir);
+    if (game_dir) {
+        DIR *d = opendir(game_dir);
         struct dirent *e;
         while (d && (e = readdir(d)))
-            if (!strcasecmp(e->d_name, STRINGS_FILE)) { snprintf(path, sizeof path, "%s/%s", g_game_dir, e->d_name); break; }
+            if (!strcasecmp(e->d_name, STRINGS_FILE)) { snprintf(path, sizeof path, "%s/%s", game_dir, e->d_name); break; }
         if (d) closedir(d);
     }
     if (path[0]) { long size; unsigned long crc = crc32_file(path, &size); if (size >= 0) snprintf(want, sizeof want, "%ld %08lx", size, crc); }
@@ -197,21 +197,36 @@ static const char *helper_name(const GameDesc *g)
     return g->tsr_exe[0] ? g->tsr_exe : !strcmp(g->tag, "ds2o") ? "DSCLOG2.EXE" : "DSCLOG.EXE";
 }
 
-int game_built(const GameDesc *g, const char *mod_dos)
+static const char *patched_name(const GameDesc *g) { return !strcmp(g->tag, "ds2o") ? "DSUNLOG2.EXE" : "DSUNLOG.EXE"; }
+
+/* Is the build in DIR one that today's files make: complete, from this builder, made from HELPER and
+ * PATCHED (the mod's helper and patched game; NULL: not asked) and from GAME_DIR's translation, or
+ * none? build_module asks it of the second slot, game_built of both. */
+static int slot_matches(const char *dir, const char *tag, const char *helper, const char *patched, const char *game_dir)
+{
+    return complete_build(dir) && current_module(dir, tag)
+        && (!helper || stamp_matches_file(dir, "helper", helper))
+        && (!patched || stamp_matches_file(dir, "patched", patched))
+        && !strings_changed(dir, game_dir);
+}
+
+int game_built(const GameDesc *g, const char *mod_dos, const char *game_dir)
 {
     if (!g) return 0;
     for (int i = 0; i < g_nbuiltin_games; i++) if (g_builtin_games[i] == g) return 1;
     const char *base = module_root(g->tag);
-    char helper[1400] = "";
+    char helper[1400] = "", patched[1400] = "";
     struct stat st;
-    if (g->variant[0] && mod_dos) snprintf(helper, sizeof helper, "%s/%s", mod_dos, helper_name(g));
-    int check_helper = helper[0] && stat(helper, &st) == 0;
+    if (g->variant[0] && mod_dos) {
+        snprintf(helper, sizeof helper, "%s/%s", mod_dos, helper_name(g));
+        snprintf(patched, sizeof patched, "%s/%s", mod_dos, patched_name(g));
+    }
+    const char *h = helper[0] && stat(helper, &st) == 0 ? helper : NULL;     /* (a file not there yet: not asked) */
+    const char *p = patched[0] && stat(patched, &st) == 0 ? patched : NULL;
     for (int slot = 0; slot < 2; slot++) {           /* build/<tag>, then the kept one (build/previous/<tag>) */
         char dir[1400];
         snprintf(dir, sizeof dir, slot ? "%sbuild/previous/%s" : "%sbuild/%s", base, g->tag);
-        if (!complete_build(dir) || !current_module(dir, g->tag) || found_more(dir)) continue;
-        if (check_helper && !stamp_matches_file(dir, "helper", helper)) continue;
-        return 1;
+        if (slot_matches(dir, g->tag, h, p, strcmp(g->tag, "ct") ? game_dir : NULL) && !found_more(dir)) return 1;
     }
     return 0;
 }
@@ -323,8 +338,6 @@ void tell_player(int headless, const GameDesc *g, const char *title, const char 
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Dark Sun Recompiled", box_text(plain), NULL);
 }
 
-void say(int headless, const char *text) { tell_player(headless, NULL, NULL, text, NULL); }
-
 /* Build G now? OK (1), Cancel (0), or Build both (2, offered with g_build_both_offer); headless or
  * --build-yes: OK. The question is asked in the picker's look
  * (picker_ask: the game's name and its Obsidian Edition mark above TEXT), or in SDL's box when no
@@ -426,7 +439,7 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
     char helper[1400] = "", patched[1400] = "";
     if (mod && g_cd_dir) {
         snprintf(helper, sizeof helper, "%s/%s", g_cd_dir, helper_name(g));
-        snprintf(patched, sizeof patched, "%s/%s", g_cd_dir, !strcmp(g->tag, "ds2o") ? "DSUNLOG2.EXE" : "DSUNLOG.EXE");
+        snprintf(patched, sizeof patched, "%s/%s", g_cd_dir, patched_name(g));
     }
     static char out[1400];  /* also returned to main, which reads this module's image */
     snprintf(out, sizeof out, "%sbuild/%s", g_base, g->tag);
@@ -438,7 +451,7 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
     int usable = !is_unbuilt(g) && complete_build(dir);
     int helper_same = usable && mod && stamp_matches_file(dir, "helper", helper);
     int stale = usable && mod && (!helper_same || !stamp_matches_file(dir, "patched", patched));
-    int text = usable && strcmp(g->tag, "ct") && strings_changed(dir);
+    int text = usable && strcmp(g->tag, "ct") && strings_changed(dir, g_game_dir);
     int more = usable && found_more(dir);
     if (usable && !stale && !text && !more && !force) {
         if (mod) remember_slot(marker, 0);
@@ -457,10 +470,8 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
     snprintf(kept_marker, sizeof kept_marker, "%s", marker);
     int build_previous = 0;
     if (mod && (!usable || stale || text)) {
-        int current = current_module(kept, g->tag) &&
-                      stamp_matches_file(kept, "helper", helper) &&
-                      stamp_matches_file(kept, "patched", patched) && !strings_changed(kept);
-        if (current && complete_build(kept)) {
+        int current = slot_matches(kept, g->tag, helper, patched, g_game_dir);
+        if (current) {
             char why[1600];
             const GameDesc *saved = module_load(kept, why, sizeof why);
             if (saved && !strcmp(saved->tag, g->tag)) {
@@ -486,7 +497,7 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
             compare = kept;
             helper_same = stamp_matches_file(kept, "helper", helper);
             stale = !helper_same || !stamp_matches_file(kept, "patched", patched);
-            text = strings_changed(kept);
+            text = strings_changed(kept, g_game_dir);
             more = found_more(kept);
         }
         if (usable && !strcmp(base, g_base) && (current || !last_was_kept)) build_previous = 1;
