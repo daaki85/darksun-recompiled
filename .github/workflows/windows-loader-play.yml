@@ -30,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         # Wake of the Ravager's longer play (each a timeline in tests/windows_play/<scenario>.env)
-        scenario: [rav-log-short, rav-log-detail, rav-log-large]
+        scenario: [rav-save-load, rav-walk-edges, rav-pointer, rav-4x3-fight]
     name: play (${{ matrix.scenario }})
     steps:
       - uses: actions/checkout@v4
