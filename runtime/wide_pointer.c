@@ -358,16 +358,33 @@ static int most_at(const uint8_t *shape, const uint8_t *mask, const uint8_t *liv
     return 1;
 }
 
+/* Every pixel of MASK with its top left at (X, Y) on the screen, joined to POINTER */
+static void cover(const uint8_t *mask, uint8_t *pointer, int x, int y)
+{
+    for (int sy = 0; sy < WIDE_POINTER_MAX; sy++)
+        for (int sx = 0; sx < WIDE_POINTER_MAX; sx++) {
+            int px = x + sx, py = y + sy;
+            if (mask[sy*WIDE_POINTER_MAX + sx] && px >= 0 && py >= 0 && px < 320 && py < 200 && !pointer[py*320 + px])
+                pointer[py*320 + px] = STRAY;
+        }
+}
+
 int wide_pointer_left_copies(const WidePointer *p, const uint8_t *live, uint8_t *pointer)
 {
     int found = 0;
     for (int k = 0; k < p->place_count; k++) {
-        int x = p->place_x[k], y = p->place_y[k];
-        if (p->have_shape && most_at(&p->shape[0][0], &p->mask[0][0], live, pointer, x + p->ox, y + p->oy)) { found++; continue; }
-        for (int n = 0; n < p->known_count; n++) {
+        int x = p->place_x[k], y = p->place_y[k], here = 0;
+        if (p->have_shape && most_at(&p->shape[0][0], &p->mask[0][0], live, pointer, x + p->ox, y + p->oy)) here = 1;
+        for (int n = 0; n < p->known_count && !here; n++) {
             const WidePointerShape *s = &p->known[n];
-            if (most_at(&s->shape[0][0], &s->mask[0][0], live, pointer, x + s->ox, y + s->oy)) { found++; break; }
+            here = most_at(&s->shape[0][0], &s->mask[0][0], live, pointer, x + s->ox, y + s->oy);
         }
+        if (!here) continue;
+        /* (the copy left can be two shapes' mix, one drawn over the other: every shape's place
+         * there goes, or the other's pixels stayed as crumbs) */
+        found++;
+        if (p->have_shape) cover(&p->mask[0][0], pointer, x + p->ox, y + p->oy);
+        for (int n = 0; n < p->known_count; n++) cover(&p->known[n].mask[0][0], pointer, x + p->known[n].ox, y + p->known[n].oy);
     }
     return found;
 }

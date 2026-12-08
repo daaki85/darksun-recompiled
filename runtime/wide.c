@@ -1849,6 +1849,12 @@ int wide_present(uint32_t *rgba)
          * game's own stops at the edge of its 320x200 view (a sliver there, or none), and
          * an unmarked one (put back from a copy) would show beside a pass's older shape. */
         host_map_pointer = mouse_known && host_pointer.have_shape && unseen < WIDE_POINTER_LOST;
+        /* (and the game's pointer left at a place it had, as take_overlay keeps it out: the live
+         * page is shown in the centre while the passes' picture is behind it, live_fallback) */
+        if (host_map_pointer) {
+            wide_pointer_strays(&host_pointer, live, found, gx, gy);
+            wide_pointer_left_copies(&host_pointer, live, found);
+        }
         compose(rgba,pal,live,found);
         host_map_pointer = 0;
         for (int i = 0; i < 64000; i++)
