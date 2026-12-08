@@ -1,0 +1,100 @@
+# Shattered Lands played on a Windows runner's desktop as a player plays it (tests/windows_live_play.py):
+# the picker, the Loader, the game in a real 960x540 window, keys and clicks sent while the screen is
+# watched, so fights' turns are taken as they come; GIFs of the play. The setup is windows-loader-play.yml's
+# (the release zip of RECOMPILED_RUN, the mod at MOD_COMMIT, the games from the owner's private
+# installers), and the pictures leave the runner only encrypted, as there.
+name: windows-live-play
+on:
+  push:
+    branches: ['claude/windows-sl-long-play']
+    paths: ['tests/windows_live_play.py', 'tests/windows_live/**', '.github/workflows/windows-live-play.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  RECOMPILED_RUN: '48067637748'    # build run of main 8fe3aa4 (recompiled #157, #158)
+  MOD_COMMIT: '5ac71ffb30930b4f690b539faa61b0e249b8d697'   # the test package's obsidian-edition
+jobs:
+  play:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    strategy:
+      fail-fast: false
+      matrix:
+        # tests/windows_live/<scenario>.env: SAVE, STEPS, SETTINGS
+        scenario: [fight-log, pens-explore, rest-night]
+    name: live (${{ matrix.scenario }})
+    steps:
+      - uses: actions/checkout@v4
+      - name: The release zip the build run made
+        uses: actions/download-artifact@v4
+        with:
+          name: darksun-recompiled-windows-x64
+          path: rel
+          run-id: ${{ env.RECOMPILED_RUN }}
+          github-token: ${{ github.token }}
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python -m pip install -q pillow
+      - name: Is the installers' token set?
+        id: games
+        env: { TOKEN: "${{ secrets.INSTALL_FILES_TOKEN }}" }
+        run: |
+          if [ -n "$TOKEN" ]; then echo "have=1" >> "$GITHUB_OUTPUT"; else echo "no INSTALL_FILES_TOKEN secret"; exit 1; fi
+      - name: The installers (private)
+        uses: actions/checkout@v4
+        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false }
+      - name: The games
+        run: |
+          curl -sSL -o ie.zip https://github.com/dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip
+          7z x -y -oie ie.zip >/dev/null
+          PATH="$PWD/ie:$PATH" sh tools/ci_games.sh install game && rm -rf install ie ie.zip
+      - name: The mod
+        run: |
+          git clone -q --filter=blob:none https://github.com/daaki85/darksun-obsidian-edition mod
+          git -C mod checkout -q --detach "$MOD_COMMIT"
+          git -C mod log -1 --format='the mod at %h %cs %s'
+      - run: python -m pip install -q numpy
+      - name: The build a player's first start makes, through the Loader
+        run: |
+          python tests/windows_loader_play.py --game sl --mod mod/obsidian-edition --sl-dir game/ds1 --rav-dir game/ds2 \
+            --dsun rel/darksun-recompiled/dsun.exe --seconds 15 --out out/build --no-party-check | grep -v '^ *[0-9.]* \[' | tail -20
+      - name: Play ${{ matrix.scenario }} on the desktop
+        timeout-minutes: 35
+        run: |
+          . tests/windows_live/${{ matrix.scenario }}.env
+          python tests/windows_live_play.py --dsun rel/darksun-recompiled/dsun.exe --mod mod/obsidian-edition \
+            --sl-dir game/ds1 --save "mod/playtest/saves/$SAVE" --steps "$STEPS" --settings "${SETTINGS:-}" --out out/live \
+            | tee play.txt; status=${PIPESTATUS[0]}
+          { echo "### ${{ matrix.scenario }}"; echo '```'; tail -60 play.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+      - name: The GIFs, some frames and the logs, encrypted
+        if: always()
+        run: |
+          mkdir -p pack
+          cp out/live/*.gif out/live/*.log out/live/steps.txt play.txt pack/ 2>/dev/null || true
+          python - <<'PY'
+          import glob, os
+          from PIL import Image
+          fs = sorted(glob.glob('out/live/frames/*.png'))
+          for p in fs[::40] + fs[-3:]:  # (a frame every 10 s, and the last)
+              Image.open(p).save('pack/' + os.path.basename(p), optimize=True)
+          PY
+          ls -l pack | tail -5
+          tar -cf shots.tar pack
+          openssl rand -hex 32 | tr -d '\r\n' > k.txt
+          openssl pkeyutl -encrypt -pubin -inkey tests/windows_play/shots-key.pem -pkeyopt rsa_padding_mode:oaep -in k.txt -out key.bin
+          openssl enc -aes-256-cbc -pbkdf2 -pass file:k.txt -in shots.tar -out shots.tar.enc
+          rm -f k.txt shots.tar
+          mkdir -p enc && mv key.bin shots.tar.enc enc/
+          ls -l enc
+          echo "=====KEY-BEGIN====="; base64 -w 76 enc/key.bin; echo "=====KEY-END====="
+          echo "=====SHOTS-BEGIN====="; base64 -w 76 enc/shots.tar.enc; echo "=====SHOTS-END====="
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "windows-live-play-${{ matrix.scenario }}-encrypted", path: enc, retention-days: 7 }
+      - name: Nothing made from the game left behind
+        if: always()
+        run: rm -rf game install mod out pack rel/darksun-recompiled/build
