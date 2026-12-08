@@ -4,6 +4,28 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+## 0.2.1 alpha (8 December 2026; for Obsidian Edition 2.21.1)
+
+**The real-time clock, and where a divide error is** (7 December, both games, #146)
+- Ports 70h/71h answer with the host's clock (registers 0-9, A-D and 32h, in BCD, 24-hour, no
+  update in progress). The mod's helpers time their waits for the Loader by its seconds; with no
+  clock every read gave FFh, so such a wait ran to its tick limit and the log filled with
+  "nothing there" for 70h/71h.
+- A divide error's line gives CS:IP, the image offset, the function and the registers
+  (`DS_DIV0_TRACE=1` adds the call chain).
+
+**Wake of the Ravager's wide passes keep their pictures** (7 December, #144)
+- Each pass starts from a fresh copy of the game's memory, so a picture only the outer map shows
+  was unpacked again on every page, most of an object page's time. The host now keeps the
+  unpacked picture and its blits between pages.
+- A frame wholly above a page drew one row of whatever memory followed it: a stray dashed line in
+  the middle of the wide view. It now draws nothing.
+
+**The wide sheet's class lines for a drifted Loader copy** (7 December, both games, #145)
+- A member's row from the Loader's file is also taken when its race, classes and kit are the
+  sheet's, not only when at most 8 bytes differ; the `[wide-sheet]` log line says why when the
+  lines can't show.
+
 **Items, spells and effects no longer vanish from their squares** (7 December, both games)
 - Since 0.2.0's fix for the second pointer on the shop board, an item or spell once carried on
   the pointer was hidden wherever its picture was whole: armour and swords in the backpack, the
