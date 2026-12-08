@@ -20,7 +20,7 @@ permissions:
   contents: read
   actions: read
 env:
-  RECOMPILED_RUN: '48067637748'    # build run of main 8fe3aa4 (recompiled #157, #158)
+  RECOMPILED_RUN: '48136007184'    # build run of PR #164 (c28fd7f: main + the resting pointer's picture from the other page)
   MOD_COMMIT: '5ac71ffb30930b4f690b539faa61b0e249b8d697'   # the test package's obsidian-edition
 jobs:
   play:
