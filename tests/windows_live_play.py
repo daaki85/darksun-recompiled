@@ -343,12 +343,12 @@ def run_steps(g, a, sl, hwnd, gpid, out, log):
                     time.sleep(1.5)
             elif name == "rest":
                 x, y = (int(v) for v in arg.split(","))
-                for _ in range(2):  # (the arrow, the sword, the eye)
-                    g.click(*g.wide(960, 900), right=True)
+                for _ in range(2):  # (the arrow, the sword, the eye; right-clicks on bare floor, the corridor left of the fire room)
+                    g.click(*g.wide(760, 600), right=True)
                     time.sleep(0.6)
                 g.click(*g.wide(x, y))
                 time.sleep(10)
-                g.click(*g.wide(960, 900), right=True)
+                g.click(*g.wide(760, 600), right=True)
                 time.sleep(0.6)
             elif name == "wait":
                 time.sleep(float(arg))
