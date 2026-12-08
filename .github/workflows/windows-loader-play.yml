@@ -31,7 +31,7 @@ jobs:
       fail-fast: false
       matrix:
         # Shattered Lands' longer plays (tests/windows_play/<scenario>.env)
-        scenario: [sl-fight-log, sl-fight-log-detail-large]
+        scenario: [sl-menu-keys, ravager-menu-keys]
     name: play (${{ matrix.scenario }})
     steps:
       - uses: actions/checkout@v4
@@ -66,7 +66,7 @@ jobs:
       - name: Play ${{ matrix.scenario }} through the Loader
         run: |
           . tests/windows_play/${{ matrix.scenario }}.env
-          python tests/windows_loader_play.py --game sl --mod mod/obsidian-edition --settings "${SETTINGS:-}" ${NO_PARTY_CHECK:+--no-party-check} \
+          python tests/windows_loader_play.py --game "${GAME:-sl}" --mod mod/obsidian-edition --settings "${SETTINGS:-}" ${NO_PARTY_CHECK:+--no-party-check} \
             --sl-dir game/ds1 --rav-dir game/ds2 --dsun rel/darksun-recompiled/dsun.exe \
             --save "mod/playtest/saves/$SAVE" --input "$INPUT" --seconds "$SECONDS_TO_RUN" --out out \
             | tee -a play.txt; status=${PIPESTATUS[0]}
