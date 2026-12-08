@@ -17,6 +17,13 @@ What changed, newest first. The dates are the commits'.
   mod pull request #677). A party member's torch or coin past the middle had the other's size before.
 - Entry lists for the mod's new helpers (ds1o-cdbcffb4, ds2o-b9ff8799), both converged in one round.
 
+**No pointer left behind on the wide map** (8 December, both games)
+- After a right click changed the pointer's shape and the mouse went past the game's own screen,
+  the game's pointer, left there without its mark, was taken for part of the map: a no-walk sign at
+  the map's size stayed where the pointer had been while ours went on at the mouse (Ravager, a
+  Windows test run). Most of a copy of the pointer's shape, or of one it had, at a place the game
+  drew it lately is now kept out of the map's picture (`wide_pointer_left_copies`).
+
 **Launch or Build in the picker** (8 December, both games, with the mod and without; Daaki)
 - Each game's button starts with what a click does: **Launch** when it is built and current (it
   starts at once), **Build** when it is made first. A built game has a small **Rebuild** button at
