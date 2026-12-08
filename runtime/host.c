@@ -400,8 +400,9 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         win = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                ww, wh, SDL_WINDOW_RESIZABLE | (full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
         if (!win) {                              /* (said, not a window that comes and goes: issue #49) */
-            char m[600]; snprintf(m, sizeof m, "The game's window could not be made: %s", SDL_GetError());
-            extern void say(int, const char *); say(0, m);
+            char m[600]; snprintf(m, sizeof m, "Your computer said: %s", SDL_GetError());
+            extern void tell_player(int, const GameDesc *, const char *, const char *, const char *);
+            tell_player(0, g_game, "The game's window couldn't open", m, NULL);
             return 1;
         }
         ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_PRESENTVSYNC);
@@ -416,8 +417,9 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 640, 400);
         }
         if (!ren || !tex) {
-            char m[600]; snprintf(m, sizeof m, "The game's picture could not be drawn: %s", SDL_GetError());
-            extern void say(int, const char *); say(0, m);
+            char m[600]; snprintf(m, sizeof m, "Your computer said: %s", SDL_GetError());
+            extern void tell_player(int, const GameDesc *, const char *, const char *, const char *);
+            tell_player(0, g_game, "The game's picture can't be drawn", m, NULL);
             return 1;
         }
         SDL_ShowCursor(SDL_DISABLE);

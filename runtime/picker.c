@@ -202,15 +202,15 @@ static int ask_lines(const char *body, AskLine *out)   /* the body broken into l
 
 static int ask_head_h(const char *game, int mod) { return !game ? 66 : mod ? 104 : 80; }
 
-static SDL_Rect ask_button(int i, int h, int k)       /* K buttons: 1 YES at the right, 2 BOTH left of it, 0 NO at the left */
+/* A dialog's buttons, from the right: [0] at the right edge, [1] left of it, [2] left of that. */
+static SDL_Rect ask_button(int i, int h)
 {
-    int from_right = i == 1 ? 0 : i == 2 ? 1 : k - 1;
-    SDL_Rect b = { ASK_W - PAD - ASK_BTN_W - from_right * (ASK_BTN_W + 12), h - PAD - ASK_BTN_H, ASK_BTN_W, ASK_BTN_H };
+    SDL_Rect b = { ASK_W - PAD - ASK_BTN_W - i * (ASK_BTN_W + 12), h - PAD - ASK_BTN_H, ASK_BTN_W, ASK_BTN_H };
     return b;
 }
 
-static void ask_draw(SDL_Renderer *r, const char *game, int mod, const AskLine *l, int n, int h,
-                     const char *yes, const char *no, const char *both, int lit, int hover)
+static void ask_draw(SDL_Renderer *r, const char *game, int mod, const char *title, const AskLine *l, int n, int h,
+                     const char *const *labels, int k, int lit, int hover)
 {
     SDL_SetRenderDrawColor(r, BG.r, BG.g, BG.b, 255);
     SDL_RenderClear(r);
@@ -232,6 +232,7 @@ static void ask_draw(SDL_Renderer *r, const char *game, int mod, const AskLine *
     SDL_SetRenderDrawColor(r, EDGE.r, EDGE.g, EDGE.b, 255);
     SDL_RenderDrawLine(r, PAD, y, ASK_W - PAD, y);
     y += 16;
+    if (title) { text(r, PAD, y, title, 1, GOLD); y += ASK_LINE + 8; }
     char buf[128];
     for (int i = 0; i < n; i++) {
         y += l[i].gap;
@@ -249,24 +250,24 @@ static void ask_draw(SDL_Renderer *r, const char *game, int mod, const AskLine *
         text(r, x, y, buf, 1, TEXT);
         y += ASK_LINE;
     }
-    int k = both ? 3 : 2;
     for (int i = 0; i < k; i++) {
-        const char *label = i == 2 ? both : i ? yes : no;
-        SDL_Rect b = ask_button(i, h, k);
+        SDL_Rect b = ask_button(i, h);
         button_box(r, b, i == lit, i == hover);
-        text(r, b.x + (b.w - 8 * (int)strlen(label)) / 2, b.y + (b.h - 16) / 2, label, 1, i == lit || i == hover ? GOLD : TEXT);
+        text(r, b.x + (b.w - 8 * (int)strlen(labels[i])) / 2, b.y + (b.h - 16) / 2, labels[i], 1, i == lit || i == hover ? GOLD : TEXT);
     }
     SDL_RenderPresent(r);
 }
 
-int picker_ask(const char *game, int mod, const char *body, const char *yes, const char *no, const char *both)
+/* The window of a question or a message: LABELS[0..K-1] from the right, [0] lit at the start.
+ * Returns the button chosen (clicked, or Return with it lit), ESC for Escape or the window closed,
+ * -1 when no window could be made. DS_DIALOG_SHOT=<file.bmp> saves the first picture and closes
+ * with [0] (tests, and the pictures in the docs). */
+static int dialog(const char *game, int mod, const char *title, const char *body, const char *const *labels, int k, int esc)
 {
-    static const int LEFT_OF[3] = { 1, 2, 0 }, RIGHT_OF[3] = { 2, 0, 1 };   /* (three buttons: no, both, yes from the left) */
-    int k = both ? 3 : 2;
     AskLine l[ASK_MAX_LINES];
     int n = ask_lines(body, l), gaps = 0;
     for (int i = 0; i < n; i++) gaps += l[i].gap;
-    int h = ask_head_h(game, mod) + 16 + n * ASK_LINE + gaps + 14 + ASK_BTN_H + PAD;
+    int h = ask_head_h(game, mod) + 16 + (title ? ASK_LINE + 8 : 0) + n * ASK_LINE + gaps + 14 + ASK_BTN_H + PAD;
     if (SDL_Init(SDL_INIT_VIDEO) != 0) fprintf(stderr, "[ask] SDL's video: %s\n", SDL_GetError());
     /* Above every other window, and given the keyboard: started by the Obsidian Edition's Loader, it
      * opened behind the Loader's window, which Windows keeps in front of a newcomer (2026-12-05). The
@@ -280,15 +281,22 @@ int picker_ask(const char *game, int mod, const char *body, const char *yes, con
     SDL_RenderSetLogicalSize(r, ASK_W, h);
     SDL_RaiseWindow(w);
     SDL_SetWindowInputFocus(w);
-    int lit = 1, hover = -1, chosen = -2;
-    ask_draw(r, game, mod, l, n, h, yes, no, both, lit, hover);
+    int lit = 0, hover = -1, chosen = -2;
+    ask_draw(r, game, mod, title, l, n, h, labels, k, lit, hover);
+    const char *shot = getenv("DS_DIALOG_SHOT");
+    if (shot && *shot) {
+        SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, ASK_W, h, 32, SDL_PIXELFORMAT_ARGB8888);
+        if (s && SDL_RenderReadPixels(r, NULL, SDL_PIXELFORMAT_ARGB8888, s->pixels, s->pitch) == 0) SDL_SaveBMP(s, shot);
+        if (s) SDL_FreeSurface(s);
+        chosen = 0;
+    }
     while (chosen == -2) {
         SDL_Event ev;
         if (!SDL_WaitEventTimeout(&ev, 250)) continue;  /* (an empty wait: issue #49, as the picker) */
         switch (ev.type) {
-        case SDL_QUIT: chosen = 0; break;
+        case SDL_QUIT: chosen = esc; break;
         case SDL_WINDOWEVENT:
-            if (ev.window.event == SDL_WINDOWEVENT_CLOSE) chosen = 0;
+            if (ev.window.event == SDL_WINDOWEVENT_CLOSE) chosen = esc;
             if (ev.window.event == SDL_WINDOWEVENT_LEAVE) hover = -1;
             break;
         case SDL_MOUSEMOTION: case SDL_MOUSEBUTTONUP: {
@@ -296,7 +304,7 @@ int picker_ask(const char *game, int mod, const char *body, const char *yes, con
                             ev.type == SDL_MOUSEMOTION ? ev.motion.y : ev.button.y };
             hover = -1;
             for (int i = 0; i < k; i++) {
-                SDL_Rect b = ask_button(i, h, k);
+                SDL_Rect b = ask_button(i, h);
                 if (SDL_PointInRect(&p, &b)) {
                     lit = hover = i;
                     if (ev.type == SDL_MOUSEBUTTONUP && ev.button.button == SDL_BUTTON_LEFT) chosen = i;
@@ -305,20 +313,41 @@ int picker_ask(const char *game, int mod, const char *body, const char *yes, con
             break; }
         case SDL_KEYDOWN: {
             SDL_Keycode key = ev.key.keysym.sym;
-            if (key == SDLK_ESCAPE) chosen = 0;
+            if (key == SDLK_ESCAPE) chosen = esc;
             else if (key == SDLK_RETURN || key == SDLK_KP_ENTER || key == SDLK_SPACE) chosen = lit;
-            else if (k == 2 && (key == SDLK_LEFT || key == SDLK_RIGHT || key == SDLK_TAB)) lit = 1 - lit;
-            else if (key == SDLK_LEFT) lit = LEFT_OF[lit];
-            else if (key == SDLK_RIGHT || key == SDLK_TAB) lit = RIGHT_OF[lit];
+            else if (key == SDLK_LEFT) lit = (lit + 1) % k;
+            else if (key == SDLK_RIGHT || key == SDLK_TAB) lit = (lit + k - 1) % k;
             break; }
         }
         hand_pointer(hover >= 0);
-        if (chosen == -2) ask_draw(r, game, mod, l, n, h, yes, no, both, lit, hover);
+        if (chosen == -2) ask_draw(r, game, mod, title, l, n, h, labels, k, lit, hover);
     }
     hand_pointer(0);
     SDL_DestroyRenderer(r);
     SDL_DestroyWindow(w);
     SDL_PumpEvents();
-    fprintf(stderr, "[ask] %s\n", chosen == 2 ? both : chosen ? yes : no);
     return chosen;
+}
+
+int picker_ask(const char *game, int mod, const char *body, const char *yes, const char *no, const char *both)
+{
+    const char *labels[3] = { yes, both ? both : no, no };   /* (from the right: yes, both, no) */
+    int k = both ? 3 : 2;
+    int c = dialog(game, mod, NULL, body, labels, k, k - 1);
+    if (c < 0) return -1;
+    int answer = c == 0 ? 1 : c == k - 1 ? 0 : 2;
+    fprintf(stderr, "[ask] %s\n", answer == 2 ? both : answer ? yes : no);
+    return answer;
+}
+
+/* A message in the same look (build.c's say: every message this program shows the player, Daaki
+ * 2026-12-08, in place of Windows' plain box): the program's name (and the game's, with its mark,
+ * when GAME is given), TITLE in gold, BODY as picker_ask's, OK at the right, and EXTRA left of it
+ * when not NULL (Show the log). Returns 1 for EXTRA, 0 for OK (Return, Escape, the window closed),
+ * -1 when no window could be made. */
+int picker_tell(const char *game, int mod, const char *title, const char *body, const char *extra)
+{
+    const char *labels[2] = { "OK", extra };
+    int c = dialog(game, mod, title, body, labels, extra ? 2 : 1, 0);
+    return c < 0 ? -1 : c == 1;
 }

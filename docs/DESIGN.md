@@ -69,7 +69,9 @@ the game has a CD. CMake collects every `build/<tag>/gen` it finds
 only ever looks at `g_game`. A game folder is recognised by the size of its
 `DSUN.EXE`, so `--game` is all a player gives; without it the program
 looks for `game/ds1` and `game/ds2` beside itself and asks when both are
-there (SDL's message box, which needs no drawing code of our own).
+there, in the start-up picker (`runtime/picker.c`). Every message to the player is drawn in the
+picker's look too (`tell_player` in `build.c`: a gold title, short lines, OK and, with a log, Show
+the log); SDL's plain box is kept only for when no window of our own can be made.
 
 ### Built on the player's machine: the games as modules
 

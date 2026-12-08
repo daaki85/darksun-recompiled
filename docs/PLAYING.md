@@ -511,8 +511,11 @@ sequel needs its CD image as the plain sequel does (drive F:, from GOG's
   beside `dsun.exe`: `dsun.log`, and for the Obsidian Edition from the
   picker also `dsun-picker.log` (the picker's part) and `loader.log` (what
   the Loader's Python said), with `play.log` from the mod's
-  `obsidian-edition` folder. A Python that can't run the Loader is said in
-  a message box; the mod's `Start Obsidian Edition.bat` checks its Python.
+  `obsidian-edition` folder. A Loader that stops as it starts (no Python
+  that can run it) is said in a message with a **Show the log** button
+  that opens `loader.log`; the mod's `Start Obsidian Edition.bat` checks
+  its Python. On Linux the Loader's words go to `loader.log` beside `dsun`
+  too.
 - **The game stops or the screen goes wrong**: on Windows the program's
   log is `dsun.log`, written beside `dsun.exe` on every start (on Linux,
   redirect its standard error to a file, see

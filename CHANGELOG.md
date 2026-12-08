@@ -4,6 +4,17 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Every message in the picker's look** (8 December, both games, Windows and Linux)
+- The 20 messages the program shows the player (the Loader that didn't start, no Python for it, a
+  game or the mod's folder not found, a build that stopped, a copy made without a game's mod, the
+  game's window that couldn't open) are drawn like the build question: the game's name and its
+  Obsidian Edition mark, a short gold title, a few plain lines, OK. Windows' plain box was a long
+  line of paths and codes; those now go to the log, and a message with a log to read has a
+  **Show the log** button that opens it.
+- On Linux the Loader's words go to `loader.log` beside `dsun`, and a Loader that stops as it
+  starts is said, as on Windows (before, the picker closed and nothing came).
+- `DS_DIALOG_SHOT=<file.bmp>` saves a message's picture and closes it (tests, the docs' pictures).
+
 **Code audit of 8 December** (no change in play; mod report `reports/audit-2026-12-08.md`)
 - The real-time clock is `runtime/rtc.c` of its own, out of `bios.c` (back under 1,000 lines).
 - Build both's second build and the picker's restart, and `say`, are `runtime/build.c`'s, beside the
