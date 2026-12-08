@@ -30,7 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         # Wake of the Ravager's longer play (each a timeline in tests/windows_play/<scenario>.env)
-        scenario: [rav-save-load, rav-walk-edges, rav-pointer, rav-4x3-fight]
+        scenario: [rav-pointer-jump, rav-fight-wheel, rav-relaunch]
     name: play (${{ matrix.scenario }})
     steps:
       - uses: actions/checkout@v4
@@ -65,10 +65,15 @@ jobs:
       - name: Play ${{ matrix.scenario }} through the Loader
         run: |
           . tests/windows_play/${{ matrix.scenario }}.env
-          python tests/windows_loader_play.py --game "$GAME" --mod mod/obsidian-edition \
-            --sl-dir game/ds1 --rav-dir game/ds2 --dsun rel/darksun-recompiled/dsun.exe \
-            --save "mod/playtest/saves/$SAVE" --input "$INPUT" --seconds "$SECONDS_TO_RUN" --out out \
-            --settings "${SETTINGS:-}" | tee -a play.txt; status=${PIPESTATUS[0]}
+          status=0
+          for run in $(seq 1 "${RUNS:-1}"); do   # (RUNS: the same timeline again, the program started anew)
+            out=out; [ "$run" -gt 1 ] && out=out/run$run
+            echo "=== run $run" | tee -a play.txt
+            python tests/windows_loader_play.py --game "$GAME" --mod mod/obsidian-edition \
+              --sl-dir game/ds1 --rav-dir game/ds2 --dsun rel/darksun-recompiled/dsun.exe \
+              --save "mod/playtest/saves/$SAVE" --input "$INPUT" --seconds "$SECONDS_TO_RUN" --out "$out" \
+              --settings "${SETTINGS:-}" | tee -a play.txt; s=${PIPESTATUS[0]}; [ "$s" -ne 0 ] && status=$s
+          done
           { echo "### ${{ matrix.scenario }}"; echo '```'; cat play.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $status
       - name: The pictures and logs, encrypted
@@ -82,18 +87,21 @@ jobs:
           first, last = int(sys.argv[1]), int(sys.argv[3])
           keep = {int(n) for n in sys.argv[2].split()}  # (only these seconds, when given: the log stays small)
           full = {int(n) for n in sys.argv[4].split()}  # (SHOTS_TO given: the rest at half size, for a GIF)
-          for p in sorted(glob.glob('out/shots/*.bmp')):
+          for p in sorted(glob.glob('out/shots/*.bmp') + glob.glob('out/run*/shots/*.bmp')):
               name = os.path.basename(p)[:-4]
+              run = p.split(os.sep)[-3] if '/run' in p.replace(os.sep, '/') else ''
+              name = name if not run else name  # (the run's prefix goes on the file below)
               n = int(name[5:]) if name.startswith('shot_') else None
               if n is not None and (n < first or n > last or keep and n not in keep):
                   continue
               im = Image.open(p).convert('RGB')
               if n is not None and last < 99999 and n not in full:
                   im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
-              im.save(f'pack/{name}.png', optimize=True)
+              im.save(f'pack/{run + "_" if run else ""}{name}.png', optimize=True)
           PY
           [ -d out/desktop ] && cp out/desktop/* pack/
           for f in out/dsun.log out/build.log out/play.log out/party.txt play.txt; do [ -f "$f" ] && cp "$f" pack/; done
+          for d in out/run*; do [ -f "$d/dsun.log" ] && cp "$d/dsun.log" "pack/$(basename "$d")_dsun.log"; done
           tar -cf shots.tar pack
           openssl rand -hex 32 | tr -d '\r\n' > k.txt   # (no line end: Windows' openssl and Linux's read a CRLF one differently)
           openssl pkeyutl -encrypt -pubin -inkey tests/windows_play/shots-key.pem -pkeyopt rsa_padding_mode:oaep -in k.txt -out key.bin
