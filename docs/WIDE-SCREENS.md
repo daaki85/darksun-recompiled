@@ -95,6 +95,38 @@ point of its view on the line from the middle to the mouse, for the mouse's move
 too: the game shows its pointer for the mode it is in there and a right click there changes the
 mode, so the pointer we draw at the mouse is always the mode chosen (it stayed on one shape before).
 
+## The inventory and shop board
+
+With the inventory (13500) under the windows on top, the board is redrawn at 16:9 from the game's
+own background (`runtime/conversation_art.c`, the player's `RESOURCE.GFF`), with the game's printed
+lines moved onto it ink for ink (`runtime/wide_screens.c`); in a shop the merchant's goods are read
+from its lists (`runtime/shop_shelf.c`). The game draws an item box a picture before it lists its
+window, so the board is taken from the newest of the last few pictures without the box.
+
+- **The item box** (15502) is drawn on a parchment docked where the character sheet is: the box's
+  picture, its name, its lines as labelled rows (Value, Hands, Material, Small / Large, Hit,
+  Weapon) and, after INFO, who can use it. INFO and the power square keep their own hit boxes
+  there; a click elsewhere on the parchment closes the box, as on the game's own.
+- **Windows over the board** (the portrait menu, a spell's text, INFO's list, a shop's question)
+  open at 5× where their corner lies on the wide board, kept on the screen, with a soft shadow in
+  place of the game's black block.
+- **Under the message bar**, with the Obsidian Edition: each member's classes in white (a priest's
+  class, cleric, druid or ranger, in its sphere's colour as the game's VIEW CHARACTER screen writes
+  it, with no "(water)" after it), then the kits in gold. A kit line too long for its row keeps
+  each kit's name and drops what follows its comma, then breaks between kits onto a second row
+  (the lines drawn closer, so the second row clears the purse's frame), and only then is written
+  smaller. The sheet's READ (languages) and a natural attack's THAC0 (a thri-kreen's claws and
+  bite) come from the same place.
+
+That text is the Loader's (its `widesheet.py`), in two files named in environment variables:
+`DS_WIDE_SHEETS` (`DSS1`: each member's classes, kits, languages and natural attacks) and
+`DS_WIDE_ITEMS` (`DSI2` to `DSI4`: by the name the item box shows, a weapon's kind, the hands each
+member needs and its trait). The party file is read whole and checked: a failed or short read
+keeps the last good copy, and its rows go only after 3 seconds without the file (the Loader
+closed). Each member's row is the one that matches the game's own sheet closest, or, for a copy
+that has drifted further, the member's own row when its race, classes and kit are the sheet's;
+`[wide-sheet]` log lines say what each read found and why a member matches none.
+
 ## The window layer
 
 Every window above the map's own full-screen window (SL 3001, Ravager 19501) is drawn at the

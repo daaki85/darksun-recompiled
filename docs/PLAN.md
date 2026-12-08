@@ -5,12 +5,12 @@ original, sound, something players can install, the Obsidian Edition, Wake of
 the Ravager, both games in one program. Each phase ends with a test it must
 pass. STATUS.md says where the work stands.
 
-Where each phase stands (6 December 2026; the detail in STATUS.md, the changes in CHANGELOG.md): 0 done;
+Where each phase stands (8 December 2026; the detail in STATUS.md, the changes in CHANGELOG.md): 0 done;
 1 in progress (the arena, the pens' fights, saves, and with the mod the sewers' first stretch from a save;
 the walk out of the pens not yet scripted); 2 in progress (the difference tester and the dice against
 DOSBox done, no whole-game playthrough); 3 built (FM, digital, MT-32, Gravis UltraSound), awaiting
-listening on real devices; 4 released as alphas (0.1.3 the latest: the Windows zip, and a Linux tarball
-since; each game built on the player's machine, RELEASE.md); 5 route A built (`ds1o`); 6 built and in
+listening on real devices; 4 released as alphas (a Windows zip and a Linux tarball, each game built on the
+player's machine: RELEASE.md; the latest in STATUS.md); 5 route A built (`ds1o`); 6 built and in
 play in Tyr, with the mod to Kalaobuta's fight (`ds2o`); 7 one program built, the transfer utility
 translated (a mod party crosses with the mod's Loader instead); 8 done by the mod's Loader for DOSBox and
 this program alike (its rewritten picture files); 9 begun with the wide view (a 16:9 map with a zoom, wide
