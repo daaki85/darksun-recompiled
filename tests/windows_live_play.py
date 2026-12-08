@@ -350,6 +350,12 @@ def run_steps(g, a, sl, hwnd, gpid, out, log):
                 time.sleep(10)
                 g.click(*g.wide(1160, 540), right=True)
                 time.sleep(0.6)
+            elif name == "findtext":  # (TEXT's bytes in the game's memory, by the Loader's find-text, with context)
+                r = subprocess.run([sys.executable, "-m", "dsloader", "find-text", arg, "--pid", str(gpid),
+                                    "--case-sensitive", "--context", "24"], cwd=os.path.abspath(a.mod),
+                                   capture_output=True, text=True, timeout=60)
+                for line in (r.stdout + r.stderr).splitlines()[:40]:
+                    log("  " + line)
             elif name == "wait":
                 time.sleep(float(arg))
             elif name == "key":
