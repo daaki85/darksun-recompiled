@@ -102,11 +102,13 @@ to do when something goes wrong.
 | [PLAYING.md](docs/PLAYING.md) | The player's guide |
 | [BUILDING.md](docs/BUILDING.md) | Building it from source |
 | [STATUS.md](docs/STATUS.md) | What has been played and checked, game by game |
+| [PLAN.md](docs/PLAN.md) | What comes next, phase by phase |
 | [DESIGN.md](docs/DESIGN.md) | How it works: the translation, the builder, the mod, sound |
 | [WIDE-SCREENS.md](docs/WIDE-SCREENS.md) | How each screen is drawn in the wide view |
 | [TRANSLATING.md](docs/TRANSLATING.md) | Translating the games' text |
 | [TEST-SESSION.md](docs/TEST-SESSION.md) | A test session on Windows, and what to send back |
 | [RELEASE.md](docs/RELEASE.md) | How a release is made |
+| [research/](docs/research/README.md) | The measurements and investigations behind the design |
 
 ## Building from source
 
