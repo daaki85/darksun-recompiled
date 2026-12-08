@@ -52,8 +52,8 @@ scripts are the games' own, so saves move back and forth between this program an
 
 ## Status: alpha
 
-Both games are partly playable: an alpha, not yet played from start to finish.
-Both games play from their intros through the opening areas, checked against DOSBox (the dice, the saves, the fights):
+Both games are partly playable: an alpha, not yet played from start to finish. Each plays from its
+intro through the opening areas, checked against DOSBox (the dice, the saves, the fights):
 *Shattered Lands*' arena and slave pens and, with the mod, the sewers as far as the Tari warren;
 *Wake of the Ravager*'s Tyr and, with the mod, the Templar quarter to Kalaobuta's fight. Past
 that is untested and may stop with an error: keep your DOSBox installation, and report what you

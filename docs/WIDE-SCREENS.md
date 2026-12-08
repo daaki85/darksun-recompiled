@@ -54,7 +54,11 @@ game drew marked (7 in 8 of its pixels on the screen, where the game says it dre
 of the box is picture. Learning from what changed let lit options, reply letters, a button's edge or
 a piece of an icon ride along with the pointer off the board. A new picture (more
 than 3,200 pixels changed around the box at once: a fade, another screen) makes what lay under the
-box unknown; a pointer hidden there takes the picture beside it in its row. A picture caught while
+box unknown; a pointer hidden there takes the picture beside it in its row, unless the game's
+other Mode X page holds the same picture without the arrow (31 in 32 of the pixels within 6 of it
+the same, and different under it): then what lies under it is read from that page
+(`wide_pointer_hide_from`; a screen opened by a key with the mouse still, Shattered Lands' Effects,
+had its letters smeared). A picture caught while
 the game has its arrow lifted does not drop ours: only 30 pictures in a row without it do (the game
 hid it). A pointer cut by the screen's edge is not taken for the shape, which once left a thin bar.
 Only one copy of a marked pointer is taken for the shape: the group of its pixels (each within 2 of
@@ -62,7 +66,10 @@ the next) nearest where the game says it drew it. The game can be caught with it
 in one picture, both marked; taken whole, that pair was the shape, and ours showed as two arrows a
 fixed distance apart (Daaki's Windows video, 8 December; not seen on Linux). The other copy is still
 hidden; the log's `[wide] the game's pointer was in ... twice` line says when it happens.
-A map pass copies nothing still marked as the pointer's into the wide picture.
+A map pass copies nothing still marked as the pointer's into the wide picture, nor most of a copy
+of the current shape or any shape the game drew lately at one of its last places, marked or not
+(`wide_pointer_left_copies`): after a right click changed the shape, the game's unmarked pointer
+stayed in the map as a no-walk sign at the map's size.
 Wherever ours is drawn, every other whole copy of the shape the game draws now is hidden too (from
 the picture beside it in its row), if it lies where the game said it drew its pointer in the last 8
 places or where the mouse is (2 pixels either way): the picture is read while the game moves its

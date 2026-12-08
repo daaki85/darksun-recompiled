@@ -8,9 +8,8 @@ comes next, by phase, is in [PLAN.md](PLAN.md).
 
 The latest release is the **0.2.2 alpha** (8 December 2026, for Obsidian Edition 2.21.2), a Windows zip
 and a Linux tarball that build each game from the player's own GOG copy on its first start
-([RELEASE.md](RELEASE.md)): the picker's Launch, Build and Rebuild and its messages
-([its notes](releases/v0.2.2-alpha.md)); the 0.2.0 alpha brought the wide view, the zoom, the Linux download and
-the Loader's window sizes ([0.2.0](releases/v0.2.0-alpha.md)).
+([RELEASE.md](RELEASE.md)). What each brought is in its notes ([0.2.2](releases/v0.2.2-alpha.md), [0.2.1](releases/v0.2.1-alpha.md),
+[0.2.0](releases/v0.2.0-alpha.md)).
 
 ## The games
 

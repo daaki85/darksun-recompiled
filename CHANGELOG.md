@@ -26,27 +26,29 @@ What changed, newest first. The dates are the commits'.
   Windows test run). Most of a copy of the pointer's shape, or of one it had, at a place the game
   drew it lately is now kept out of the map's picture (`wide_pointer_left_copies`).
 
-**No smeared letters under a resting pointer** (8 December, Shattered Lands, #164)
-- A screen opened by a key while the mouse stays still (Tab's menu, then E for Effects) is drawn under
-  the game's arrow without the arrow moving, and the letters it rested on were smeared ("GYT?KA" in
-  every Windows play-test run). The picture under it is now taken from the game's other page when that
-  page agrees around the arrow (`wide_vga_other`, `wide_pointer_hide_from`). Wake of the Ravager is unchanged.
+**Letters under a resting pointer** (8 December, Shattered Lands, #164)
+- A screen opened by a key with the mouse still (Effects from Tab's menu) is drawn under the game's
+  arrow without moving it, and the letters the arrow rested on came out smeared ("GYT?KA" for
+  GYTHKA, Windows). What lies under it is now read from the game's other picture page, which holds
+  the same screen without the arrow (when the two agree round it).
 
-**Listed on Decomp Buddy** (8 December, #161; no change in play)
-- `.decompbuddy.json` fills in the project's listing; the README has its badge, says both games are
-  partly playable and that the code is written with Claude; a release pings the listing to be checked.
+**Listed on Decomp Buddy** (8 December, #161)
+- The README has the listing's badge, a line on how complete the games are and one on the use of
+  AI; `.decompbuddy.json` is the listing's text, and a release tells the site at once.
 
-**Docs caught up** (8 December, #159; the mod's report `reports/docs-review-2026-12-08.md`)
-- Wrong facts fixed (the night tint's "live centre", `DS_RAV_RIM_HZ` no longer a trial, the Linux
-  tarball no longer "coming", `Dark Sun 2` in the search folders, the plain sequel's CD drive, a
-  link that broke in the zip); the first review's history moved from SHATTERED-LANDS-WIDE to
-  `docs/research/`; the wide inventory board and "A game is already running" written up.
+**The wide inventory's class and kit lines** (7 and 8 December, both games, with the mod; #151, #153, #157, #158)
+- On Windows the class and kit lines, READ and a thri-kreen's claw and bite THAC0 were missing from
+  the sheet: asking for the item file's name overwrote the party file's (SDL answers every
+  variable in one shared buffer on Windows). The name is now copied first. A failed or short read
+  of the party file keeps the last good copy for 3 seconds, and `[wide-sheet]` lines log each
+  change of state.
+- A priest's class is written in its sphere's colour, as the game's VIEW CHARACTER screen writes it,
+  instead of "(water)" after it. A kit list too long for its row takes a second row, broken between
+  kits, clear of the purse's frame; only what still can't fit is drawn smaller.
 
-**The wide sheet's class lines, READ and claw and bite THAC0 on Windows** (8 December, both games, #157; Daaki)
-- On Windows the wide inventory's sheet had no class or kit lines, no READ and no THAC0 for a
-  thri-kreen's claws and bite: SDL_getenv hands back one shared buffer there, so asking for the
-  Loader's item file overwrote the party file's name, and the party file was never read. The name is
-  copied before the second ask.
+**Wake of the Ravager found in GOG Galaxy's folder** (8 December, Daaki's ask, #132)
+- Wake of the Ravager is also found in GOG Galaxy's own folder for it, `GOG Galaxy\Games\Dark Sun 2`
+  (and under the other names the mod's Loader knows), as Shattered Lands is in `GOG Galaxy\Games\Dark Sun`.
 
 **Launch or Build in the picker** (8 December, both games, with the mod and without; Daaki)
 - Each game's button starts with what a click does: **Launch** when it is built and current (it
@@ -77,27 +79,6 @@ What changed, newest first. The dates are the commits'.
   twice in one picture, and the pair was taken for the pointer's shape. Only the copy where the
   game says it drew its pointer is taken now; the log's `[wide] the game's pointer was in ...
   twice` line says when it happened.
-
-**Two kit rows clear of the purse** (8 December, both games, #158; Daaki)
-- When a character's kits need two rows on the wide sheet, the second no longer touches the purse's
-  frame (Ar'Anda's "Casting in light armour"): the class line sits 4 pixels higher and each kit row
-  is drawn on its own. One kit row, or none, is drawn as before.
-
-**The wide sheet's classes in their sphere's colour** (8 December, both games, #153; Daaki)
-- On the wide inventory's sheet a priest's class (cleric, druid, ranger) is written in its sphere's
-  colour, as the game's VIEW CHARACTER screen writes it, with no "(water)" after it; the other
-  classes stay white. A kit line too long for its row keeps each kit's name and drops what follows
-  its comma, then breaks between kits onto a second row, and only then is written smaller.
-
-**The wide sheet keeps its class lines** (8 December, both games, #151)
-- The Loader's party file is read whole and checked: a failed or short read keeps the last good copy
-  (a player's Windows log had "file not the Loader's" once, and the lines then went). Each change of
-  state is logged with what was found, and the rows are dropped only after 3 seconds without the file
-  (the Loader closed).
-
-**Wake of the Ravager found in GOG Galaxy's folder** (8 December, #132, Daaki's ask)
-- Wake of the Ravager is also found in GOG Galaxy's own folder for it, `GOG Galaxy\Games\Dark Sun 2`
-  (and under the other names the mod's Loader knows), as Shattered Lands is in `GOG Galaxy\Games\Dark Sun`.
 
 **Code audit of 8 December, the second** (mod report `reports/audit-2026-12-08-morning.md`)
 - The picker's **Launch** asks what the start asks: a mod game whose patched game has changed, or
