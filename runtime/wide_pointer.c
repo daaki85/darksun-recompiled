@@ -140,12 +140,52 @@ static void track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, i
     if (marked && left > 0 && top > 0 && right < 319 && bottom < 199) know(p);
 }
 
+/* Whether OTHER (the page not on show) holds the picture on show around the pointer's pixels:
+ * of the pixels in the box round them (WIDE_POINTER_OTHER_ROOM wider each way) that are not the
+ * pointer's, nearly all the same in both. Then what lies under the pointer is OTHER's there. */
+static int other_agrees(const uint8_t *live, const uint8_t *pointer, const uint8_t *other, const uint8_t *other_tag)
+{
+    int left = 320, top = 200, right = -1, bottom = -1;
+    for (int i = 0; i < 64000; i++) {
+        if (!pointer[i]) continue;
+        int x = i % 320, y = i / 320;
+        if (x < left) left = x;
+        if (x > right) right = x;
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+    }
+    if (right < 0 || right - left >= 2*WIDE_POINTER_MAX || bottom - top >= 2*WIDE_POINTER_MAX) return 0;
+    int around = 0, same = 0, under = 0;
+    for (int y = top - WIDE_POINTER_OTHER_ROOM; y <= bottom + WIDE_POINTER_OTHER_ROOM; y++)
+        for (int x = left - WIDE_POINTER_OTHER_ROOM; x <= right + WIDE_POINTER_OTHER_ROOM; x++) {
+            if (x < 0 || y < 0 || x >= 320 || y >= 200) continue;
+            int i = y*320 + x;
+            if (pointer[i]) { under += !other_tag[i] && other[i] != live[i]; continue; }
+            around++;
+            same += other[i] == live[i];
+        }
+    /* (and the pointer not there too: OTHER differs where it is, untagged) */
+    return around >= 64 && same*32 >= around*31 && under > 0;
+}
+
 void wide_pointer_hide(const WidePointer *p, const uint8_t *live, const uint8_t *pointer,
                        uint8_t *out, uint8_t *no_pointer)
 {
+    wide_pointer_hide_from(p, live, pointer, NULL, NULL, out, no_pointer);
+}
+
+void wide_pointer_hide_from(const WidePointer *p, const uint8_t *live, const uint8_t *pointer,
+                            const uint8_t *other, const uint8_t *other_tag, uint8_t *out, uint8_t *no_pointer)
+{
+    /* The page not on show with the same picture around the pointer has what lies under one
+     * resting there since the picture changed: a screen opened by a key from the game's menu,
+     * the mouse still (the game's arrow drawn on the shown page only). Without it, the row's
+     * nearest pixels smeared the letters it rested on ("GYT?KA", 8 December). */
+    int from_other = other && other_tag && other_agrees(live, pointer, other, other_tag);
     for (int i = 0; i < 64000; i++) {
         if (!pointer[i] || !p->have_clean) { out[i] = live[i]; continue; }
         if (pointer[i] != STRAY && p->clean_at[i] >= p->new_picture) { out[i] = p->clean[i]; continue; }
+        if (from_other && !other_tag[i]) { out[i] = other[i]; continue; }
         /* Under a pointer resting there since the picture changed, nothing is known: the
          * nearest picture beside it in its row (the old picture would show through) */
         int x = i % 320, j = -1;
@@ -331,4 +371,60 @@ int wide_pointer_strays(const WidePointer *p, const uint8_t *live, uint8_t *poin
             strays++;
         }
     return strays;
+}
+
+/* Whether most of SHAPE (half its pixels or more, WIDE_POINTER_STRAY_LEAST at least) lies in LIVE with
+ * its top left at (X, Y), less than half of it in POINTER yet; then those pixels join POINTER. (Most, not
+ * all: the game's copy left behind can be another shape's mix, the sign with an arrow's tip.) */
+static int most_at(const uint8_t *shape, const uint8_t *mask, const uint8_t *live, uint8_t *pointer, int x, int y)
+{
+    int pixels = 0, matched = 0, held = 0;
+    for (int sy = 0; sy < WIDE_POINTER_MAX; sy++)
+        for (int sx = 0; sx < WIDE_POINTER_MAX; sx++) {
+            if (!mask[sy*WIDE_POINTER_MAX + sx]) continue;
+            int px = x + sx, py = y + sy;
+            pixels++;
+            if (px < 0 || py < 0 || px >= 320 || py >= 200) continue;
+            matched += live[py*320 + px] == shape[sy*WIDE_POINTER_MAX + sx];
+            held += pointer[py*320 + px] != 0;
+        }
+    if (held*2 >= pixels || matched < WIDE_POINTER_STRAY_LEAST || matched*2 < pixels) return 0;   /* (the copy held already: the game's at its place) */
+    for (int sy = 0; sy < WIDE_POINTER_MAX; sy++)
+        for (int sx = 0; sx < WIDE_POINTER_MAX; sx++) {
+            int px = x + sx, py = y + sy;
+            if (mask[sy*WIDE_POINTER_MAX + sx] && px >= 0 && py >= 0 && px < 320 && py < 200 &&
+                live[py*320 + px] == shape[sy*WIDE_POINTER_MAX + sx] && !pointer[py*320 + px]) pointer[py*320 + px] = STRAY;
+        }
+    return 1;
+}
+
+/* Every pixel of MASK with its top left at (X, Y) on the screen, joined to POINTER */
+static void cover(const uint8_t *mask, uint8_t *pointer, int x, int y)
+{
+    for (int sy = 0; sy < WIDE_POINTER_MAX; sy++)
+        for (int sx = 0; sx < WIDE_POINTER_MAX; sx++) {
+            int px = x + sx, py = y + sy;
+            if (mask[sy*WIDE_POINTER_MAX + sx] && px >= 0 && py >= 0 && px < 320 && py < 200 && !pointer[py*320 + px])
+                pointer[py*320 + px] = STRAY;
+        }
+}
+
+int wide_pointer_left_copies(const WidePointer *p, const uint8_t *live, uint8_t *pointer)
+{
+    int found = 0;
+    for (int k = 0; k < p->place_count; k++) {
+        int x = p->place_x[k], y = p->place_y[k], here = 0;
+        if (p->have_shape && most_at(&p->shape[0][0], &p->mask[0][0], live, pointer, x + p->ox, y + p->oy)) here = 1;
+        for (int n = 0; n < p->known_count && !here; n++) {
+            const WidePointerShape *s = &p->known[n];
+            here = most_at(&s->shape[0][0], &s->mask[0][0], live, pointer, x + s->ox, y + s->oy);
+        }
+        if (!here) continue;
+        /* (the copy left can be two shapes' mix, one drawn over the other: every shape's place
+         * there goes, or the other's pixels stayed as crumbs) */
+        found++;
+        if (p->have_shape) cover(&p->mask[0][0], pointer, x + p->ox, y + p->oy);
+        for (int n = 0; n < p->known_count; n++) cover(&p->known[n].mask[0][0], pointer, x + p->known[n].ox, y + p->known[n].oy);
+    }
+    return found;
 }
