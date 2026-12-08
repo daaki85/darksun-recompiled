@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Entry lists for the mod's lit-target rule** (8 December, both games, with the mod; Daaki)
+- Lists for the mod's helpers with the night's -2 to shoot lifted at a target standing in light
+  (mod pull request #678): ds1o-7e494790, ds2o-09585bd0, both converged in one round. Shattered
+  Lands' helper is 32 B bigger: Curse still finds 2,080 B after the reserve (2,048 needed).
+
 **The map's lights over the whole wide view, and the helpers' sizes** (8 December, both games, with the mod; Daaki)
 - The wide view draws the braziers, wall torches, candles, coals, fires and the light bearers the mod's
   helpers light, over the whole wider map: until now they shone only in its middle, where the helper
