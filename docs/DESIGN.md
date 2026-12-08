@@ -433,7 +433,7 @@ With `DS_WIDE` on (the default) the window shows a 16:9 picture: the map around 
 and the interface is laid over it at 5x. Its pages are its own:
 [WIDE-SCREENS.md](WIDE-SCREENS.md) (which screen gets which presentation, the pointer, the
 inventory board, the window layer, character creation), [SHATTERED-LANDS-WIDE.md](SHATTERED-LANDS-WIDE.md) (the map, the
-zoom, the figures in the outer map) and [RAVAGER-WIDE-MAP.md](RAVAGER-WIDE-MAP.md) (the sequel's
+night's colours and lights over it, the zoom, the figures in the outer map) and [RAVAGER-WIDE-MAP.md](RAVAGER-WIDE-MAP.md) (the sequel's
 map drawing). The measurements behind them are in research/RAVAGER-WIDE-REDRAW.md,
 research/RAVAGER-REDRAW-WRITES.md and research/SL-WIDE-REDRAW-WRITES.md.
 
@@ -507,7 +507,10 @@ per-function constant.)
   suite set the Loader's defaults (`game.rules_from_settings`).
 - A miss prints the call chain and the bytes at the address; a timeout prints
   the last functions entered and where the game is.
-- `DS_TRACE_XMS`, `DS_TRACE_OPL`; `DS_DUMP=<linear>:<n>` prints memory at each
+- `DS_SP_WATCH=<ss>:<sp>` (hex): the call chain the first time that stack goes below the mark.
+- `DS_NO_AUDIO=1` starts no sound; `DS_QUIET=1` writes no trace lines at all.
+- `DS_TRACE_XMS`, `DS_TRACE_OPL`, `DS_TRACE_IRQ` (the timer's interrupts, a line a second);
+  `DS_DUMP=<linear>:<n>` prints memory at each
   miss; `DS_SITES=1` prints the host frames of a miss, for
   `gdb -batch -ex "info line *(fn_XXXXX+0xNN)" build/cmake/dsun`, which names
   the generated line. A lifted function that ends in a dispatch is a tail

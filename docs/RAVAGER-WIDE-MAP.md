@@ -119,6 +119,11 @@ carrier two pixels beyond the centre's right edge in the private lighting
 snapshot. The light remap changed 1,247 rim indices beyond the ambient
 tint on that frame. The fixture uses the stock drawn background.
 
+The lights follow Shattered Lands' ([Helper lighting](SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification)),
+with the sequel's own places: the `DSCLOGR1` helper, NIGHT at header +2138, the draw list at DS:67B7h
+(count DS:264Eh) for the party's four lights, and the map's own lights from every thing with a
+profile over the whole wide map, at the sizes the helper gives (`light_world` in `runtime/wide.c`).
+
 The sprite implementation also passed a two-process replay in Tyr and in
 the opening ambush. Both following native frames matched across 256,000
 RGBA bytes each, along with CPU state, 1.0625 MiB of conventional memory,
