@@ -6,6 +6,12 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.2.2 alpha (8 December 2026; for Obsidian Edition 2.21.2)
 
+**Docs caught up** (8 December, #159; the mod's report `reports/docs-review-2026-12-08.md`)
+- Wrong facts fixed (the night tint's "live centre", `DS_RAV_RIM_HZ` no longer a trial, the Linux
+  tarball no longer "coming", `Dark Sun 2` in the search folders, the plain sequel's CD drive, a
+  link that broke in the zip); the first review's history moved from SHATTERED-LANDS-WIDE to
+  `docs/research/`; the wide inventory board and "A game is already running" written up.
+
 **The wide sheet's class lines, READ and claw and bite THAC0 on Windows** (8 December, both games, #157; Daaki)
 - On Windows the wide inventory's sheet had no class or kit lines, no READ and no THAC0 for a
   thri-kreen's claws and bite: SDL_getenv hands back one shared buffer there, so asking for the
