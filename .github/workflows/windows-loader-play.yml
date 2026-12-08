@@ -75,13 +75,14 @@ jobs:
         run: |
           . tests/windows_play/${{ matrix.game }}.env
           mkdir -p pack
-          python - "$SHOTS_FROM" <<'PY'
+          python - "$SHOTS_FROM" "${SHOTS_KEEP:-}" <<'PY'
           import glob, os, sys
           from PIL import Image
           first = int(sys.argv[1])
+          keep = {int(n) for n in sys.argv[2].split()}  # (only these seconds, when given: the log stays small)
           for p in sorted(glob.glob('out/shots/*.bmp')):
               name = os.path.basename(p)[:-4]
-              if name.startswith('shot_') and int(name[5:]) < first:
+              if name.startswith('shot_') and (int(name[5:]) < first or keep and int(name[5:]) not in keep):
                   continue
               Image.open(p).convert('RGB').save(f'pack/{name}.png', optimize=True)
           PY
