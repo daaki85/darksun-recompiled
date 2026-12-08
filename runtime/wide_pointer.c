@@ -140,12 +140,52 @@ static void track(WidePointer *p, const uint8_t *live, const uint8_t *pointer, i
     if (marked && left > 0 && top > 0 && right < 319 && bottom < 199) know(p);
 }
 
+/* Whether OTHER (the page not on show) holds the picture on show around the pointer's pixels:
+ * of the pixels in the box round them (WIDE_POINTER_OTHER_ROOM wider each way) that are not the
+ * pointer's, nearly all the same in both. Then what lies under the pointer is OTHER's there. */
+static int other_agrees(const uint8_t *live, const uint8_t *pointer, const uint8_t *other, const uint8_t *other_tag)
+{
+    int left = 320, top = 200, right = -1, bottom = -1;
+    for (int i = 0; i < 64000; i++) {
+        if (!pointer[i]) continue;
+        int x = i % 320, y = i / 320;
+        if (x < left) left = x;
+        if (x > right) right = x;
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+    }
+    if (right < 0 || right - left >= 2*WIDE_POINTER_MAX || bottom - top >= 2*WIDE_POINTER_MAX) return 0;
+    int around = 0, same = 0, under = 0;
+    for (int y = top - WIDE_POINTER_OTHER_ROOM; y <= bottom + WIDE_POINTER_OTHER_ROOM; y++)
+        for (int x = left - WIDE_POINTER_OTHER_ROOM; x <= right + WIDE_POINTER_OTHER_ROOM; x++) {
+            if (x < 0 || y < 0 || x >= 320 || y >= 200) continue;
+            int i = y*320 + x;
+            if (pointer[i]) { under += !other_tag[i] && other[i] != live[i]; continue; }
+            around++;
+            same += other[i] == live[i];
+        }
+    /* (and the pointer not there too: OTHER differs where it is, untagged) */
+    return around >= 64 && same*32 >= around*31 && under > 0;
+}
+
 void wide_pointer_hide(const WidePointer *p, const uint8_t *live, const uint8_t *pointer,
                        uint8_t *out, uint8_t *no_pointer)
 {
+    wide_pointer_hide_from(p, live, pointer, NULL, NULL, out, no_pointer);
+}
+
+void wide_pointer_hide_from(const WidePointer *p, const uint8_t *live, const uint8_t *pointer,
+                            const uint8_t *other, const uint8_t *other_tag, uint8_t *out, uint8_t *no_pointer)
+{
+    /* The page not on show with the same picture around the pointer has what lies under one
+     * resting there since the picture changed: a screen opened by a key from the game's menu,
+     * the mouse still (the game's arrow drawn on the shown page only). Without it, the row's
+     * nearest pixels smeared the letters it rested on ("GYT?KA", 8 December). */
+    int from_other = other && other_tag && other_agrees(live, pointer, other, other_tag);
     for (int i = 0; i < 64000; i++) {
         if (!pointer[i] || !p->have_clean) { out[i] = live[i]; continue; }
         if (pointer[i] != STRAY && p->clean_at[i] >= p->new_picture) { out[i] = p->clean[i]; continue; }
+        if (from_other && !other_tag[i]) { out[i] = other[i]; continue; }
         /* Under a pointer resting there since the picture changed, nothing is known: the
          * nearest picture beside it in its row (the old picture would show through) */
         int x = i % 320, j = -1;

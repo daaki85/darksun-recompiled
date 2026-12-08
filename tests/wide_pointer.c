@@ -218,6 +218,33 @@ int main(void)
     d.at_x = d.at_y = 50;
     wide_pointer_track(&d, dpic, dtag, 50, 50);
     CHECK(d.split == 1 && d.mask[0][0] && d.mask[7][2] && d.shape[7][2] == 151);
+    /* A pointer resting while a new picture came under it (a screen opened by a key from the
+     * game's menu, the mouse still): with the page not on show holding that picture around it,
+     * what lies under it comes from there, not smeared from the row (8 December, "GYT?KA") */
+    {
+        static WidePointer r;
+        static uint8_t pic[64000], tag[64000], other[64000], otag[64000], rout[64000], rnone[64000];
+        memset(pic, 3, sizeof pic);
+        wide_pointer_track(&r, pic, tag, 0, 0);               /* (the old picture, no pointer) */
+        for (int i = 0; i < 64000; i++) pic[i] = (uint8_t)(20 + (i % 320) % 7);   /* (letters: a new picture) */
+        memcpy(other, pic, sizeof other);
+        for (int y = 60; y < 66; y++) for (int x = 80; x < 84; x++) { pic[y*320+x] = 250; tag[y*320+x] = 1; }
+        r.at_x = 80; r.at_y = 60;
+        wide_pointer_track(&r, pic, tag, 80, 60);
+        wide_pointer_hide_from(&r, pic, tag, other, otag, rout, rnone);
+        int right = 1;
+        for (int y = 60; y < 66; y++) for (int x = 80; x < 84; x++) right &= rout[y*320+x] == other[y*320+x];
+        CHECK(right);
+        /* a page not on show with another picture around it is not taken */
+        static uint8_t other2[64000];
+        memset(other2, 9, sizeof other2);
+        wide_pointer_hide_from(&r, pic, tag, other2, otag, rout, rnone);
+        CHECK(rout[62*320+81] != 9);
+        /* nor one with the pointer there too */
+        memcpy(other2, pic, sizeof other2);
+        wide_pointer_hide_from(&r, pic, tag, other2, otag, rout, rnone);
+        CHECK(rout[62*320+81] != 250);
+    }
     /* A picture with no pointer keeps the shape it had */
     static uint8_t blank[64000];
     wide_pointer_track(&p, live2, blank, 0, 0);

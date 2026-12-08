@@ -24,6 +24,9 @@ enum { WIDE_POINTER_STRAY_LEAST = 12 };
 enum { WIDE_POINTER_PLACES = 8, WIDE_POINTER_STRAY_NEAR = 2 };
 /* How near (in pixels, each way) one of the pointer's pixels lies to the next for both to be one copy of it. */
 enum { WIDE_POINTER_JOIN = 2 };
+/* How far round the pointer's pixels (each way) the page not on show must hold the picture on show
+ * for what lies under the pointer to be read from it. */
+enum { WIDE_POINTER_OTHER_ROOM = 6 };
 
 typedef struct {
     uint8_t shape[WIDE_POINTER_MAX][WIDE_POINTER_MAX], mask[WIDE_POINTER_MAX][WIDE_POINTER_MAX];
@@ -74,6 +77,11 @@ int wide_pointer_strays(const WidePointer *p, const uint8_t *live, uint8_t *poin
  * pointer's pixels replaced, NO_POINTER is cleared. */
 void wide_pointer_hide(const WidePointer *p, const uint8_t *live, const uint8_t *pointer,
                        uint8_t *out, uint8_t *no_pointer);
+/* The same, with the page not on show (OTHER, its pointer marks OTHER_TAG; both may be NULL):
+ * where it holds the same picture around the pointer, what lies under a pointer resting there
+ * since the picture changed is taken from it. */
+void wide_pointer_hide_from(const WidePointer *p, const uint8_t *live, const uint8_t *pointer,
+                            const uint8_t *other, const uint8_t *other_tag, uint8_t *out, uint8_t *no_pointer);
 /* The pointer's shape on the W x H picture DST at (X, Y), its pixels SCALE square. */
 void wide_pointer_draw(const WidePointer *p, uint32_t *dst, int w, int h, const uint32_t *palette,
                        int x, int y, int scale);

@@ -376,6 +376,26 @@ void wide_vga_live(uint8_t *pixels, uint8_t *pointer)
     }
 }
 
+/* The Mode X page not on show (of the two at 0 and 4000h), read as the page on show is, with its
+ * pointer marks; 0 (nothing read) when the page on show starts elsewhere. */
+int wide_vga_other(uint8_t *pixels, uint8_t *pointer)
+{
+    unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
+    if (start != 0 && start != 0x4000) return 0;
+    start ^= 0x4000;
+    unsigned pitch = g_crtc[0x13] * 2u;
+    if (pitch != 80 || split_row() < 200) return 0;
+    for (int y = 0; y < 200; y++) {
+        unsigned row = start + (unsigned)y * pitch;
+        for (int x = 0; x < 320; x++) {
+            unsigned at = (row + (unsigned)(x >> 2)) & 65535;
+            pixels[y*320 + x] = live.plane[x & 3][at];
+            pointer[y*320 + x] = live.tag[x & 3][at];
+        }
+    }
+    return 1;
+}
+
 void wide_vga_palette(uint32_t *pal)
 {
     for (int i = 0; i < 256; i++) {
