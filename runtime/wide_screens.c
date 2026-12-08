@@ -785,17 +785,73 @@ static void sheet_label(uint32_t *dst,int x,int y,int width,const char *text,uin
     inventory_text_scaled(dst,(PanelRect){x,y,width,40},text,colour,4);
 }
 
+/* Under the message bar: the member's classes in white, a priest's class (cleric, druid, ranger)
+ * in its sphere's colour as the game's VIEW CHARACTER screen writes it, with no "(water)" after
+ * it (Daaki, 2026-12-08); then the kits in gold, at the board's size: a kit line too long for
+ * its row keeps each kit's name and drops what follows its comma (", dormant until ..."), and
+ * only what still can't fit is written smaller. */
+static const struct { const char *name; uint32_t ink[2]; } spheres[]={   /* (each game's own, read off its screen) */
+    {" (air)",{0xff287dc7,0xff6d59f3}},{" (earth)",{0xff9e6d00,0xff864d28}},
+    {" (fire)",{0xffd74128,0xffff0000}},{" (water)",{0xff69a671,0xff04ae20}},
+};
+
 static void character_names(uint32_t *dst,const PartyText *row)
 {
-    const int x=242, width=690;
+    const int x=242, width=690, y=row->kit[0]?802:828;
+    const uint32_t white=0xfff8f4dd;
+    char line[sizeof row->classes];
+    struct { int start,end; uint32_t ink; } parts[4];
+    int count=0;
+    size_t n=0;
+    for (const char *p=row->classes;*p && n+1<sizeof line && count<4;) {
+        const char *end=strstr(p," / ");
+        size_t len=end?(size_t)(end-p):strlen(p);
+        uint32_t ink=white;
+        for (unsigned i=0;i<sizeof spheres/sizeof *spheres;i++) {
+            size_t k=strlen(spheres[i].name);
+            if (len>k && !strncmp(p+len-k,spheres[i].name,k)) { ink=spheres[i].ink[sequel!=0]; len-=k; break; }
+        }
+        if (count) n+=snprintf(line+n,sizeof line-n," / ");
+        parts[count].start=(int)n;
+        n+=snprintf(line+n,sizeof line-n,"%.*s",(int)len,p);
+        parts[count].end=(int)n;
+        parts[count++].ink=ink;
+        if (!end) break;
+        p=end+3;
+    }
     int scale=4;
-    while (scale>1 && conversation_line_width(row->classes,scale)>width) scale--;
-    conversation_line(dst,x,row->kit[0]?805:828,row->classes,scale,0xfff8f4dd);
+    while (scale>1 && conversation_line_width(line,scale)>width) scale--;
+    conversation_line(dst,x,y,line,scale,white);   /* (the slashes; each class over it in its ink) */
+    for (int i=0;i<count;i++) {
+        if (parts[i].ink==white) continue;
+        char word[sizeof line],before[sizeof line];
+        snprintf(word,sizeof word,"%.*s",parts[i].end-parts[i].start,line+parts[i].start);
+        snprintf(before,sizeof before,"%.*s",parts[i].start,line);
+        conversation_line(dst,x+conversation_line_width(before,scale),y,word,scale,parts[i].ink);
+    }
     if (!row->kit[0]) return;
     PanelRect kit_area={x,841,width,54};
+    char kit[sizeof row->kit];
+    snprintf(kit,sizeof kit,"%s",row->kit);
+    if (!inventory_text_scaled(NULL,kit_area,kit,0,4)) {   /* (each kit's name alone) */
+        char *out=kit;
+        for (const char *p=row->kit;*p;) {
+            const char *end=strstr(p,"; "),*comma=strchr(p,',');
+            size_t keep=end?(size_t)(end-p):strlen(p);
+            if (comma && (size_t)(comma-p)<keep) keep=comma-p;
+            out+=sprintf(out,"%s%.*s",out==kit?"":"; ",(int)keep,p);
+            if (!end) break;
+            p=end+2;
+        }
+    }
+    PanelRect two_rows={x,835,width,72};   /* (a second row of kits, its ink above the purse) */
+    if (!inventory_text_scaled(NULL,kit_area,kit,0,4) && inventory_text_scaled(NULL,two_rows,kit,0,4)) {
+        inventory_text_scaled(dst,two_rows,kit,0xffffdf40,4);
+        return;
+    }
     for (scale=4;scale>=1;scale--) {
-        if (inventory_text_scaled(NULL,kit_area,row->kit,0,scale)) {
-            inventory_text_scaled(dst,kit_area,row->kit,0xffffdf40,scale);
+        if (inventory_text_scaled(NULL,kit_area,kit,0,scale)) {
+            inventory_text_scaled(dst,kit_area,kit,0xffffdf40,scale);
             break;
         }
     }
