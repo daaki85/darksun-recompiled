@@ -4,6 +4,14 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The map's lights over the whole wide view, and the helpers' sizes** (8 December, both games, with the mod; Daaki)
+- The wide view draws the braziers, wall torches, candles, coals, fires and the light bearers the mod's
+  helpers light, over the whole wider map: until now they shone only in its middle, where the helper
+  draws, and the rim beyond was dark.
+- The pools take their sizes and brightness from the helper itself (the mod's wider, brighter lights
+  of 2.21.2's branch). A party member's torch or coin past the middle had the other's size before.
+- Entry lists for the mod's new helpers (ds1o-cdbcffb4, ds2o-b9ff8799), both converged in one round.
+
 **Launch or Build in the picker** (8 December, both games, with the mod and without; Daaki)
 - Each game's button starts with what a click does: **Launch** when it is built and current (it
   starts at once), **Build** when it is made first. A built game has a small **Rebuild** button at
