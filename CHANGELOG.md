@@ -4,6 +4,8 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+## 0.2.2 alpha (8 December 2026; for Obsidian Edition 2.21.2)
+
 **Entry lists for the mod's lit-target rule** (8 December, both games, with the mod; Daaki)
 - Lists for the mod's helpers with the night's -2 to shoot lifted at a target standing in light
   (mod pull request #678): ds1o-7e494790, ds2o-09585bd0, both converged in one round. Shattered
