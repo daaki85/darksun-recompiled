@@ -34,6 +34,14 @@ What changed, newest first. The dates are the commits'.
   game says it drew its pointer is taken now; the log's `[wide] the game's pointer was in ...
   twice` line says when it happened.
 
+**Code audit of 8 December, the second** (mod report `reports/audit-2026-12-08-morning.md`)
+- The picker's **Launch** asks what the start asks: a mod game whose patched game has changed, or
+  a game whose translation's text has, shows **Build**, as the start would build it. One test
+  (`slot_matches`) is the start's second slot's and the picker's, where there were two.
+- The Obsidian Edition handed to its Loader is `runtime/loader_start.c` of its own, out of `main.c`
+  (it had grown to 1,092 lines with the picker's messages; 916 now), and the Loader that didn't start
+  is one message, not three copies. `say`, left with no caller, is gone: every message is `tell_player`.
+
 **Code audit of 8 December** (no change in play; mod report `reports/audit-2026-12-08.md`)
 - The real-time clock is `runtime/rtc.c` of its own, out of `bios.c` (back under 1,000 lines).
 - Build both's second build and the picker's restart, and `say`, are `runtime/build.c`'s, beside the

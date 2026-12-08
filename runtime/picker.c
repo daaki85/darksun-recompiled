@@ -367,7 +367,7 @@ int picker_ask(const char *game, int mod, const char *body, const char *yes, con
     return answer;
 }
 
-/* A message in the same look (build.c's say: every message this program shows the player, Daaki
+/* A message in the same look (build.c's tell_player: every message this program shows the player, Daaki
  * 2026-12-08, in place of Windows' plain box): the program's name (and the game's, with its mark,
  * when GAME is given), TITLE in gold, BODY as picker_ask's, OK at the right, and EXTRA left of it
  * when not NULL (Show the log). Returns 1 for EXTRA, 0 for OK (Return, Escape, the window closed),
