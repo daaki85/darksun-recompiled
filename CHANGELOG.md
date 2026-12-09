@@ -13,6 +13,14 @@ with the mod; Daaki, from the trailer recording)
   weapon specs windows go the same way and are fixed with it, and so are the specks of colour beside
   the window's left roller.
 
+**Whole labels over figures in the wide view's fights** (9 December, both games, with the mod; Daaki)
+- The mod's labels over figures (the chance to hit, "Miss", a spell's name, the attacks of opportunity)
+  no longer flicker in the wide view: the program draws them itself from the helper's slots, placed as
+  the helper places them. The view had taken them from the game's screen at its own moments, often just
+  after a blinking, swinging or wounded figure was drawn over half a label, and showed that half
+  ("Behin' 4·" for "Behind 4+ (85%)"): in a Shattered Lands fight 54 of 180 frames were cut before, none
+  now; Wake of the Ravager's labels stay whole through a swing and its damage burst.
+
 **Room past the 640 KB** (9 December, both games, with and without the mod; Daaki)
 - The overlays' code (about 250 KB) runs from above the first megabyte under segment names of its
   own, and the upper memory it held goes to the game: the mod's helper takes its blocks there, and
