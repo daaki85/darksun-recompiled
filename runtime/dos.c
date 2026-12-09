@@ -50,6 +50,21 @@ static int umb_block(uint16_t seg)              /* the block a segment is in, or
 }
 static uint8_t g_last_error;
 
+/* What the helper has not taken of the first upper block (not the HMA): from now on it is the game's
+ * big far-heap blocks' (code_names.c), and the helper gets no more there. 0: none. */
+int dos_umb_rest(uint16_t *start, uint16_t *paras)
+{
+    for (int i = 0; i < g_game->numb && i < 8; i++) {
+        if (g_game->umb[i][0] == 0xFFFF) continue;
+        if (g_game->umb[i][1] <= g_umb_used[i]) return 0;
+        *start = (uint16_t)(g_game->umb[i][0] + g_umb_used[i]);
+        *paras = (uint16_t)(g_game->umb[i][1] - g_umb_used[i]);
+        g_umb_used[i] = g_game->umb[i][1];
+        return 1;
+    }
+    return 0;
+}
+
 /* The date and time the game sees (it seeds its dice from them): the
  * computer's, or, with DS_CLOCK=<seconds since 1970>, that moment plus the
  * time the program has run, in UTC, so two runs with the same script roll
@@ -361,7 +376,7 @@ static int find_next(CPU *cpu)
         if (stat(full, &st)) continue;
         int dir = S_ISDIR(st.st_mode);
         if (dir && !(g_find_attr & 0x10)) continue;
-        uint32_t dta = ((uint32_t)g_dta_seg << 4) + g_dta_off;
+        uint32_t dta = SEG_OFF(g_dta_seg, g_dta_off);
         uint8_t *m = cpu->mem + dta;
         m[0x15] = dir ? 0x10 : 0x20;
         struct tm *t = localtime(&st.st_mtime);
@@ -559,7 +574,7 @@ void dos_service(CPU *cpu)
             cpu->ax = (uint16_t)len; set_cf(cpu, 0); break;
         }
         if (!valid(h)) { fail(cpu, 6); break; }
-        uint32_t lin = ((uint32_t)cpu->ds << 4) + cpu->dx;
+        uint32_t lin = SEG_OFF(cpu->ds, cpu->dx);
         ssize_t n = read(g_files[h], cpu->mem + lin, cpu->cx);
         if (n < 0) { fail(cpu, 5); break; }
         cpu->ax = (uint16_t)n; set_cf(cpu, 0);
@@ -567,7 +582,7 @@ void dos_service(CPU *cpu)
     case 0x40: {
         int h = cpu->bx;
         if (!valid(h)) { fail(cpu, 6); break; }
-        uint32_t lin = ((uint32_t)cpu->ds << 4) + cpu->dx;
+        uint32_t lin = SEG_OFF(cpu->ds, cpu->dx);
         if (cpu->cx == 0 && h >= 5) {                    /* truncate here */
             off_t at = lseek(g_files[h], 0, SEEK_CUR);
             if (at >= 0) ftruncate(g_files[h], at);

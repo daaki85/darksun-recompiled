@@ -53,6 +53,18 @@ NATIVE = {
 }
 
 
+# Borland's farmalloc, farfree and farrealloc in the resident image (places as NATIVE's, by the EXE's
+# size; the sequel's found by their bytes, the same run-time's). Each is entered through the runtime
+# first (recomp_far_heap, runtime/code_names.c), which serves the big blocks from upper memory and
+# leaves the rest to the routine itself.
+FAR_HEAP = {
+    611408: (0x1231, 0x1127, 0x138E),
+    634416: (0x15A5, 0x149B, 0x1702),
+}
+# The overlay modules' code gets names of its own (runtime/code_names.h): the first module's, and
+# how many names there are.
+CODE_LO, CODE_N = 0xF010, 0x60
+
 # Functions that move the stack on purpose, left out of the --spcheck audit (places in the
 # resident image, as NATIVE's).
 SP_OK = {
@@ -366,6 +378,19 @@ def main(argv=None):
     hp_vals = [int(hp[k], 16) if isinstance(hp[k], str) else hp[k] for k in HOST_PANEL_ORDER] if hp else None
     hp_blit = hp_vals[0] if hp_vals else None
     hp_pointer = hp_vals[-1] if hp_vals else None
+    far_heap = {res_base + off: k for k, off in enumerate(FAR_HEAP.get(exe_size, ()))}
+    # Each overlay module's name (runtime/code_names.h), by the segment the image gave it, and the
+    # image's words holding that segment (its stubs' far jumps, its descriptor), which the runtime
+    # rewrites to the name.
+    mods = [m for m in img.layout.get('modules', []) if m.get('seg') is not None]
+    if len(mods) > CODE_N:
+        raise ValueError(f'{len(mods)} overlay modules: more than the {CODE_N} names runtime/code_names.h has')
+    code_names = {m['seg']: CODE_LO + i for i, m in enumerate(mods)}
+    code_refs = []
+    recs = {r['index']: r for r in img.layout.get('records', [])}
+    for m in mods:
+        code_refs += [st['stub'] + 3 for st in m['stubs']]
+        code_refs.append(img.layout['load_seg'] * 16 + recs[m['record']]['para'] * 16 + 0x10)
     bodies, calls, segs, failed, unhandled, overlaps = [], set(), set(), 0, 0, 0
     ranges = []                                 # [start, end) of each function's code
     real_ret = {int(x, 16) for x in img.layout.get('real_returns', [])}
@@ -569,6 +594,10 @@ def main(argv=None):
                      'port_out8(cpu, PORT_WIDE_TEXT, 6); }')
         if lin in syms:
             body = f'/* {syms[lin]["name"]} ({syms[lin]["confidence"]}, OpenDS) */\n' + body
+        if lin in far_heap:
+            body = body.replace(f'void {name}(CPU *cpu)\n{{', f'void {name}(CPU *cpu)\n{{\n    if (recomp_far_heap(cpu, {far_heap[lin]})) return;', 1)
+        if cs in code_names:                    # (a module's function: CS is its name)
+            body = body.replace(f'    cpu->cs = 0x{cs:04X};\n', f'    cpu->cs = SEG_{cs:04X};\n', 1)
         bodies.append(body)
         calls |= lf.func_calls
 
@@ -583,8 +612,11 @@ def main(argv=None):
     with open(os.path.join(out, 'recomp_all.h'), 'w') as fh:
         fh.write('#ifndef RECOMP_ALL_H\n#define RECOMP_ALL_H\n#include "runtime.h"\n\n')
         fh.write('void recomp_sp_check(unsigned fn, uint16_t sp0, uint16_t ss0, uint16_t bp0, CPU *cpu);\n')
-        for s in sorted(segs):
-            fh.write(f'#define SEG_{s:04X} 0x{s:04X}\n')
+        for s in sorted(segs | set(code_names)):
+            if s in code_names:                 # an overlay module: its name (runtime/code_names.h)
+                fh.write(f'#define SEG_{s:04X} 0x{code_names[s]:04X}   /* the module the image put at {s:04X} */\n')
+            else:
+                fh.write(f'#define SEG_{s:04X} 0x{s:04X}\n')
         for n in names + stubs:
             fh.write(f'void {n}(CPU *cpu);\n')
         fh.write(f'extern const DrvImage {TAG}_drivers[];\nextern const int {TAG}_ndrivers;\n')
@@ -630,6 +662,11 @@ def main(argv=None):
         tsr = lay.get('tsr') or dict(psp=0, cs=0, ip=0, ss=0, sp=0)
         if mod:
             title += ' (Obsidian Edition)'
+        fh.write('static const uint32_t code_names[][3] = {\n' + ''.join(
+            f'  {{0x{code_names[m["seg"]]:04X}, 0x{m["seg"]:04X}, 0x{m["size"]:X}}},\n' for m in mods)
+                 + ('  {0, 0, 0},\n' if not mods else '') + '};\n\n')
+        fh.write('static const unsigned code_refs[] = {' + ''.join(f'0x{a:05X},' for a in code_refs)
+                 + ('0' if not code_refs else '') + '};\n\n')
         if hp_vals:
             fh.write(f'static const unsigned host_panel[HP_COUNT] = {{\n' + ''.join(f'  0x{v:05X},  /* {k} */\n' for k, v in zip(HOST_PANEL_ORDER, hp_vals)) + '};\n\n')
         fh.write(f'const GameDesc {TAG}_game = {{\n'
@@ -643,6 +680,7 @@ def main(argv=None):
                  f'    ranges, {len(ranges)},\n'
                  f'    umb, {len(umb)},\n'
                  f'    {"host_panel" if hp_vals else "NULL"},\n'
+                 f'    code_names, {len(mods)}, code_refs, {len(code_refs)},\n'
                  f'}};\n\n')
         for s in stubs:
             # A call to something no function covers: say so at run time,

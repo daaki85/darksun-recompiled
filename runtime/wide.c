@@ -78,7 +78,9 @@ static unsigned ds, gfx;
 static int ravager, camera, screen_offset, region_offset, pointer_pos;
 static int min_x, min_y, end_x = 2048, end_y = 1568;
 static recomp_fn terrain, objects, icons, status, draw_pointer;
-static uint8_t memory[MEM_SIZE];
+/* the pass's memory: the guest's (MEM_SIZE), nothing of the XMS pool (bios.c keeps the pass's copy of
+ * that), and the overlays' code past it (code_names.h), which the pass reads through their names */
+static uint8_t *memory;
 static CPU guest;
 int wide_drawing, wide_world_objects, wide_world_terrain;
 static int native_sprites, rim_hz;
@@ -272,7 +274,10 @@ static void start_pass(CPU *cpu, int x, int y)
     wide_dos_reset();
     wide_xms_reset();
     guest = *cpu;
-    wide_copy_unmarked(memory, cpu->mem, sizeof memory);   /* (no mark the Loader would take it by) */
+    if (!memory) memory = calloc(1, DS_CODE_SHADOW + MEM_SIZE);
+    wide_copy_unmarked(memory, cpu->mem, MEM_SIZE);   /* (no mark the Loader would take it by) */
+    { uint32_t lo, hi; code_shadow_range(&lo, &hi);
+      if (hi > lo) memcpy(memory + lo, cpu->mem + lo, hi - lo); }
     guest.mem = memory;
     panel_hide_in_pass(&guest);
     guest.ds = ds;

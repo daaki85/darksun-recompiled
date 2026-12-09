@@ -42,11 +42,18 @@ static uint32_t crc32_of(const uint8_t *p, size_t n)
     return ~c;
 }
 
+/* Where a driver can be: the game's memory, or upper memory, where the game's big blocks (the
+ * runtime's far heap, code_names.c) can put the file it loads one into. */
+static int driver_room(uint32_t base, uint32_t len)
+{
+    return base + len <= 0xA0000 || (base >= 0xC0000 && base + len <= 0x100000);
+}
+
 static const DrvImage *which_driver(CPU *cpu, uint32_t base)
 {
     static uint32_t cache_base[8]; static const DrvImage *cache_img[8]; static int ncache;
     for (int i = 0; i < ncache; i++) if (cache_base[i] == base) return cache_img[i];
-    if (base + SIG_LEN > 0xA0000) return NULL;
+    if (!driver_room(base, SIG_LEN)) return NULL;
     uint32_t crc = crc32_of(cpu->mem + base, SIG_LEN);
     const DrvImage *drivers = g_game->drivers;
     for (int i = 0; i < *g_game->ndrivers; i++)
@@ -102,7 +109,7 @@ static int run_lifted(CPU *cpu, unsigned seg, unsigned off)
 
 static int is_driver(CPU *cpu, uint32_t base)
 {
-    if (base + 0x40 >= 0xA0000 || memcmp(cpu->mem + base + 2, "Copyright (C) 199", 17)) return 0;
+    if (!driver_room(base, 0x40) || memcmp(cpu->mem + base + 2, "Copyright (C) 199", 17)) return 0;
     for (int i = 2; i < 0x40 - 12; i++)                  /* MinGW has no memmem */
         if (!memcmp(cpu->mem + base + i, "Miles Design", 12)) return 1;
     return 0;

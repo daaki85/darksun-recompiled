@@ -19,7 +19,7 @@
 #ifndef DS_MODULE_H
 #define DS_MODULE_H
 
-#define DS_MODULE_ABI 2              /* 2: GameDesc.host_panel */
+#define DS_MODULE_ABI 3              /* 2: GameDesc.host_panel; 3: the overlays' code names, recomp_far_heap */
 
 /* The functions the translated code calls: X(return type, name, (parameters), (arguments)).
  * DS_MODULE_VOIDS are those that return nothing. */
@@ -30,7 +30,8 @@
     X(int, recomp_mem_read8,  (CPU *cpu, uint32_t addr, uint8_t *out), (cpu, addr, out)) \
     X(int, recomp_mem_write8, (CPU *cpu, uint32_t addr, uint8_t val), (cpu, addr, val)) \
     X(int, recomp_real_return_push, (unsigned lin), (lin)) \
-    X(int, recomp_real_return_is, (unsigned seg, unsigned off), (seg, off))
+    X(int, recomp_real_return_is, (unsigned seg, unsigned off), (seg, off)) \
+    X(int, recomp_far_heap, (CPU *cpu, int kind), (cpu, kind))
 #define DS_MODULE_VOIDS(X) \
     X(int_handler, (CPU *cpu, int vec), (cpu, vec)) \
     X(dos_int21,   (CPU *cpu), (cpu)) \
@@ -64,6 +65,7 @@ typedef struct DsRuntimeApi {
     int *tick_budget;                /* g_recomp_tick_budget */
     uint16_t *enter_ip;              /* recomp_enter_ip */
     uint32_t *watch;                 /* vga.c's g_watch (DS_WATCH), which the module's inline writes look at */
+    uint32_t *code_base;             /* code_names.c's g_code_base: where each module's name points (code_names.h) */
 } DsRuntimeApi;
 #undef DS_MODULE_FIELD
 #undef DS_MODULE_VFIELD

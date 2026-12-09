@@ -19,7 +19,7 @@ git ls-files tools/'*.py' | while IFS= read -r f; do
   case "$f" in tools/*/*) continue;; esac
   cp "$f" "$B/tools/" || exit 1
 done
-cp runtime/runtime.h runtime/dsmodule.h runtime/module_fast.h runtime/module_stubs.c "$B/runtime/"
+cp runtime/runtime.h runtime/dsmodule.h runtime/module_fast.h runtime/code_names.h runtime/module_stubs.c "$B/runtime/"
 for d in disasm lift; do
   for f in third_party/pcrecomp/tools/$d/*.py; do
     case $(basename "$f") in test_*|*selftest*) ;; *) cp "$f" "$B/third_party/pcrecomp/tools/$d/";; esac

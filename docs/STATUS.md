@@ -32,6 +32,11 @@ owner has played it on Windows in both games with the mod (the arena guard fight
 merchant). The regression cases run the classic picture; the wide view has its own unit checks
 (`tests/wide_*`).
 
+**Memory.** The overlays' code runs from above the first megabyte and the game's big blocks
+(its picture pool, sound buffers, the drivers) come from the upper memory that frees, so both games
+have about three times DOSBox's free memory with a map open ([DESIGN.md](DESIGN.md), "The pipeline").
+Played on it so far: the regression cases and the scripted runs in the pull request that made it.
+
 **Windows and Linux.** The owner plays both games with the mod on Windows. CI builds the Windows zip
 and starts each game from it, and builds the Linux download.
 
