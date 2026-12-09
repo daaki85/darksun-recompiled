@@ -713,6 +713,86 @@ static void take_overlay(void)
     }
 }
 
+/* The mod's floating labels (the chance to hit over the foe under the pointer or chosen with Tab,
+ * a spell's name over its caster, "Miss"), drawn by us from the helper's slots. The helper puts
+ * them on the game's live page, again from the timer about sixty times a second, as the game
+ * draws figures over them; the marks (take_overlay) caught that page at its own moments, often
+ * with a blinking or swinging figure drawn over half a label and not yet stamped again, and kept
+ * that half till the next comparison: the label flickered whole, cut, a few letters (Daaki's
+ * trailer, 9 December). Here each picture has the whole label, placed as the helper places it
+ * (LABEL_WHERE: centred over its thing's feet, its bottom UP rows above them, under them where it
+ * would reach the game's boxes at the top, kept on the game's screen), its ink and the dark edge
+ * round it (LP_VROW: off the ink, with ink among its eight neighbours). None while the view is
+ * not where the last flip had it: the helper takes labels off when the view scrolls. */
+enum { LABEL_SLOTS = 4, LABEL_ROW = 16, LABEL_ROWS = 11, LABEL_SIZE = 8 + LABEL_ROW*LABEL_ROWS,
+       LABEL_TOP = 40, LABEL_HOLD_US = 150000 };
+static uint8_t labels[64000];   /* (a colour + 1 at each pixel of the game's screen; 0 none) */
+static int labels_on;
+
+static int label_ink(const uint8_t *mask, int w, int h, int x, int y)
+{
+    return x >= 0 && y >= 0 && x < w && y < h && mask[y*LABEL_ROW + x/8] >> (x%8) & 1;
+}
+
+static void read_labels(void)
+{
+    if (labels_on) memset(labels, 0, sizeof labels);
+    labels_on = 0;
+    unsigned hdr = g_game ? g_game->tsr_code : 0;
+    if (!hdr || mem_read16(g_cpu, ds, screen_offset) != 1) return;
+    if (ravager && memcmp(g_cpu->mem + hdr*16u, "DSCLOGR1", 8)) return;
+    int cam_x = (int16_t)mem_read16(g_cpu, ds, camera), cam_y = (int16_t)mem_read16(g_cpu, ds, camera+2);
+    if (cam_x != map.var_x || cam_y != map.var_y) return;
+    unsigned tail = mem_read16(g_cpu, hdr, 1834), base = tail*16u + mem_read16(g_cpu, hdr, 1838);
+    if (!tail || base + LABEL_SLOTS*LABEL_SIZE > MEM_SIZE) return;
+    unsigned list = ravager ? 0x67B7 : 0x6690;
+    unsigned off = mem_read16(g_cpu, ds, list), seg = mem_read16(g_cpu, ds, list+2);
+    unsigned count = mem_read16(g_cpu, ds, ravager ? 0x264E : 0x1F72);
+    /* A label placed lately keeps its place LABEL_HOLD_US while it cannot be placed: the game
+     * empties its draw list as it builds it again (wide-figures' notes), so the thing is missing
+     * from it for a moment, and the Loader rewrites a slot with its number 0 first and last of
+     * all. The helper stamps nothing then and the live page keeps the label; the picture had
+     * the marks' half of it (one picture in twenty, Ravager in Tyr). */
+    static uint8_t held[LABEL_SLOTS][LABEL_SIZE];
+    static int held_x[LABEL_SLOTS], held_y[LABEL_SLOTS];
+    static uint64_t held_at[LABEL_SLOTS];
+    uint64_t now = host_us();
+    for (int slot = 0; slot < LABEL_SLOTS; slot++) {
+        const uint8_t *s = g_cpu->mem + base + slot*LABEL_SIZE;
+        int w = s[1], h = s[2], x = 0, y = 0, placed = 0;
+        if (s[0] && w && h && w <= LABEL_ROW*8 && h <= LABEL_ROWS) {
+            unsigned thing = s[6] | s[7] << 8, i;
+            for (i = 0; i < count && i < 4096; i++)
+                if (mem_read16(g_cpu, seg, (uint16_t)(off + i*8 + 6)) == thing) break;
+            if (i < count && i < 4096 && thing < (ravager ? 0x141u : 520u)) {
+                unsigned at = ravager ? RAV_THINGS + thing*RAV_THING_SIZE + 0x0A : SL_THINGS + thing*SL_THING_SIZE + 9;
+                int feet_x = (int16_t)mem_read16(g_cpu, ds, at) - cam_x, feet_y = (int16_t)mem_read16(g_cpu, ds, at+2) - cam_y;
+                x = feet_x - w/2;
+                y = feet_y - s[3] - h;
+                if (x < 0) x = 0;
+                if (x > 320-w) x = 320-w;
+                placed = 1;
+                if (y < LABEL_TOP) { y = feet_y + 2; placed = y >= 0; }
+                if (y > 200-h) y = 200-h;
+            }
+        }
+        if (placed) {
+            memcpy(held[slot], s, LABEL_SIZE);
+            held_x[slot] = x; held_y[slot] = y; held_at[slot] = now;
+        } else if (held[slot][0] && now - held_at[slot] < LABEL_HOLD_US && (!s[0] || s[0] == held[slot][0])) {
+            s = held[slot]; w = s[1]; h = s[2]; x = held_x[slot]; y = held_y[slot];
+        } else { held[slot][0] = 0; continue; }
+        const uint8_t *mask = s + 8;
+        for (int r = 0; r < h; r++) for (int c = 0; c < w; c++) {
+            int colour = -1;
+            if (label_ink(mask, w, h, c, r)) colour = s[4];
+            else for (int dy = -1; dy <= 1 && colour < 0; dy++) for (int dx = -1; dx <= 1; dx++)
+                if (label_ink(mask, w, h, c+dx, r+dy)) { colour = s[5]; break; }
+            if (colour >= 0 && y+r >= 0 && y+r < 200) { labels[(y+r)*320 + x+c] = (uint8_t)(colour+1); labels_on = 1; }
+        }
+    }
+}
+
 static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
 {
     /* A new zoom takes effect here, on the guest thread, so the cache, its
@@ -1548,6 +1628,10 @@ static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t
         if (ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[i] && !map.ui[i] && !pointer[i] && !map.pointer[i])
             colour = pal[overlay_colour[i]];
     }
+    if (labels_on && x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200) {
+        int i = (y-inset_y)*320 + x-inset_x;
+        if (labels[i] && !map.ui[i] && !pointer[i] && !map.pointer[i]) colour = pal[labels[i]-1];
+    }
     return colour;
 }
 
@@ -1901,6 +1985,7 @@ int wide_present(uint32_t *rgba)
             wide_pointer_strays(&host_pointer, live, found, gx, gy);
             wide_pointer_left_copies(&host_pointer, live, found);
         }
+        read_labels();
         compose(rgba,pal,live,found);
         host_map_pointer = 0;
         for (int i = 0; i < 64000; i++)
