@@ -40,26 +40,26 @@ typedef uint32_t ds_u32;
 #define DS_W(a)    ((uint32_t)((a) - (*ds_watch & ~1u)) < 2u)       /* a in the watched word */
 #define DS_W2(a)   ((uint32_t)((a) + 1u - (*ds_watch & ~1u)) < 3u)
 #define DS_W4(a)   ((uint32_t)((a) + 3u - (*ds_watch & ~1u)) < 5u)
-#define DS_SEGOFF(s, o) ((((uint32_t)(uint16_t)(s)) << 4) + (uint32_t)(uint16_t)(o))
+#define DS_SEGOFF(s, o) DS_LIN((uint16_t)(s), (uint16_t)(o))     /* (code_names.h: a module's name is its code) */
 
-#define mem_read8(c, s, o) ({ uint32_t ds__a8 = DS_SEGOFF((s), (o)); \
+#define mem_read8(c, s, o) ({ uint32_t ds__s8 = (uint16_t)(s), ds__a8 = DS_LIN(ds__s8, (uint16_t)(o)); \
     DS_VGA(ds__a8) ? ds_mem_read8_slow((c), ds__a8) : (c)->mem[ds__a8]; })
-#define mem_write8(c, s, o, v) ({ uint32_t ds__aw8 = DS_SEGOFF((s), (o)); uint32_t ds__vw8 = (uint8_t)(v); \
+#define mem_write8(c, s, o, v) ({ uint32_t ds__sw8 = (uint16_t)(s), ds__aw8 = DS_LIN(ds__sw8, (uint16_t)(o)); uint32_t ds__vw8 = (uint8_t)(v); \
     if (DS_VGA(ds__aw8) | DS_W(ds__aw8)) ds_mem_write8_slow((c), ds__aw8, (uint8_t)ds__vw8); \
     else (c)->mem[ds__aw8] = (uint8_t)ds__vw8; (void)0; })
-#define mem_read16(c, s, o) ({ uint32_t ds__s16 = (uint16_t)(s), ds__o16 = (uint16_t)(o), ds__a16 = (ds__s16 << 4) + ds__o16; \
+#define mem_read16(c, s, o) ({ uint32_t ds__s16 = (uint16_t)(s), ds__o16 = (uint16_t)(o), ds__a16 = DS_LIN(ds__s16, ds__o16); \
     ((ds__o16 == 0xFFFFu) | DS_VGA2(ds__a16)) ? ds_mem_read16_slow((c), (uint16_t)ds__s16, (uint16_t)ds__o16) \
         : *(ds_u16 *)((c)->mem + ds__a16); })
 #define mem_write16(c, s, o, v) ({ uint32_t ds__sw16 = (uint16_t)(s), ds__ow16 = (uint16_t)(o), ds__vw16 = (uint16_t)(v); \
-    uint32_t ds__aw16 = (ds__sw16 << 4) + ds__ow16; \
+    uint32_t ds__aw16 = DS_LIN(ds__sw16, ds__ow16); \
     if ((ds__ow16 == 0xFFFFu) | DS_VGA2(ds__aw16) | DS_W2(ds__aw16)) \
         ds_mem_write16_slow((c), (uint16_t)ds__sw16, (uint16_t)ds__ow16, (uint16_t)ds__vw16); \
     else *(ds_u16 *)((c)->mem + ds__aw16) = (uint16_t)ds__vw16; (void)0; })
-#define mem_read32(c, s, o) ({ uint32_t ds__s32 = (uint16_t)(s), ds__o32 = (uint16_t)(o), ds__a32 = (ds__s32 << 4) + ds__o32; \
+#define mem_read32(c, s, o) ({ uint32_t ds__s32 = (uint16_t)(s), ds__o32 = (uint16_t)(o), ds__a32 = DS_LIN(ds__s32, ds__o32); \
     ((ds__o32 > 0xFFFCu) | DS_VGA4(ds__a32)) ? ds_mem_read32_slow((c), (uint16_t)ds__s32, (uint16_t)ds__o32) \
         : *(ds_u32 *)((c)->mem + ds__a32); })
 #define mem_write32(c, s, o, v) ({ uint32_t ds__sw32 = (uint16_t)(s), ds__ow32 = (uint16_t)(o), ds__vw32 = (v); \
-    uint32_t ds__aw32 = (ds__sw32 << 4) + ds__ow32; \
+    uint32_t ds__aw32 = DS_LIN(ds__sw32, ds__ow32); \
     if ((ds__ow32 > 0xFFFCu) | DS_VGA4(ds__aw32) | DS_W4(ds__aw32)) \
         ds_mem_write32_slow((c), (uint16_t)ds__sw32, (uint16_t)ds__ow32, ds__vw32); \
     else *(ds_u32 *)((c)->mem + ds__aw32) = ds__vw32; (void)0; })

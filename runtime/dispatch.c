@@ -126,7 +126,7 @@ static int g_ninside;
 
 void recomp_inside_miss(unsigned seg, unsigned off)
 {
-    unsigned lin = ((seg & 0xFFFF) << 4) + (off & 0xFFFF);
+    unsigned lin = code_key(seg, off);
     if ((off & 0xFFFF) == 0xFFFF || recomp_real_return_is(seg, off) || dispatch_lookup(lin) || !inside_function(lin)) return;
     for (int i = 0; i < g_ninside; i++) if (g_inside[i] == lin) return;
     if (g_ninside >= NINSIDE) return;
@@ -234,7 +234,7 @@ void recomp_real_return_pop_to(unsigned lin)
 }
 int recomp_real_return_is(unsigned seg, unsigned off)
 {
-    unsigned lin = ((seg & 0xFFFF) << 4) + (off & 0xFFFF);
+    unsigned lin = code_key(seg, off);
     for (int i = g_nreal - 1; i >= 0; i--)
         if (g_real[i] == lin) return 1;
     return 0;
@@ -242,7 +242,7 @@ int recomp_real_return_is(unsigned seg, unsigned off)
 
 int recomp_dispatch(CPU *cpu, unsigned seg, unsigned off)
 {
-    unsigned lin = ((seg & 0xFFFF) << 4) + (off & 0xFFFF);
+    unsigned lin = code_key(seg, off);
     if (wide_drawing) {
         if (lin >= BIOS_LIN(BIOS_VEC_OFF) && lin < BIOS_LIN(BIOS_VEC_OFF) + 256) {
             wide_interrupt(cpu, lin - BIOS_LIN(BIOS_VEC_OFF));
@@ -355,7 +355,7 @@ static int inside_function(unsigned lin)       /* in the middle of a lifted func
 
 void recomp_return(CPU *cpu, unsigned seg, unsigned off)
 {
-    unsigned lin = ((seg & 0xFFFF) << 4) + (off & 0xFFFF);
+    unsigned lin = code_key(seg, off);
     /* The lifter's sentinel return offset: the helper, standing in for a
      * routine the game called (rand starts with its INT), returned through
      * that routine's far return to the lifted caller. The function the INT
@@ -369,7 +369,7 @@ void recomp_return(CPU *cpu, unsigned seg, unsigned off)
     /* ... inside a handler, or from the helper's own code later (its floor
      * probe comes back through a far jump after the game's routine returned
      * to it). */
-    if (!dispatch_lookup(lin) && g_game->tsr_cs && (g_in_int || helper_code((unsigned)cpu->cs << 4)) && game_code(lin) && inside_function(lin)) {
+    if (!dispatch_lookup(lin) && g_game->tsr_cs && (g_in_int || helper_code(code_key(cpu->cs, 0))) && game_code(lin) && inside_function(lin)) {
         static int shown;
         if (shown++ < 200 && getenv("DS_TRACE_INT")) { trace("[dispatch] a handler sends the game on to %04X:%04X (ss:sp %04X:%04X)\n", seg, off, cpu->ss, cpu->sp); dispatch_backtrace(); }
         cpu->cs = (uint16_t)seg; cpu->ip = (uint16_t)off;
@@ -418,7 +418,7 @@ void recomp_unlifted(CPU *cpu, unsigned lin)
 void recomp_div0(const char *kind)
 {
     CPU *c = g_cpu;
-    unsigned lin = ((unsigned)c->cs << 4) + c->ip;
+    unsigned lin = code_key(c->cs, c->ip);
     const char *fn = g_ring_i ? g_ring[(g_ring_i - 1) & (RING - 1)] : "?";
     static int n;
     if (n++ < 40)
