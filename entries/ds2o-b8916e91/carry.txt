@@ -1,18 +1,30 @@
-# helper 31c47d1c, loaded at B010h (tools/entries_carry.py)
+# helper b8916e91, loaded at B010h (tools/entries_carry.py)
 misses 00D87
 misses 01286
 misses 01BC1
 misses 03277
 misses 033AA
 misses 04914
+misses 08487
+misses 08986
+misses 092C1
+misses 0A977
+misses 0AAAA
+misses 0C014
+misses 12B7E
 misses 1965E
 misses 1966D
+misses 20D5E
+misses 20D6D
 misses 35615
 misses 3922C
 misses 39339
 misses 3CAA7
-misses @end+2DF83h
-misses 12B7E
+misses 3CD15
+misses 4092C
+misses 40A39
+misses 441A7
+misses @end+2DED3h
 misses @end+2F703h
 misses @hdr+0.0000
 misses @int_rand+0.0000
@@ -891,18 +903,6 @@ misses @kreen_only_dx+0.0000
 misses @kreen_race+0.0000
 misses @rs_click.tail+0.0000
 misses @missile_floor+0.0000
-misses 08487
-misses 08986
-misses 092C1
-misses 0A977
-misses 0AAAA
-misses 0C014
-misses 20D5E
-misses 20D6D
-misses 3CD15
-misses 4092C
-misses 40A39
-misses 441A7
 misses @end+2DFB3h
 misses @end+2E4D3h
 misses @end+2E643h
@@ -1017,13 +1017,16 @@ misses @ns_held+0.0000
 misses @end+2DFD3h
 misses @light_outer_radius+0.0000
 misses @stamp_levels+0.0000
-inside 1D2BB 1D261 @end+DF01h @dk_spheres+11h=4cb9 @pace_draw.low+1h=a2b9 1B9B2 181D4 00A00
-inside 1D2FF 1D261 @end+DF01h @dk_spheres+11h=4cb9 @pace_draw.low+1h=a2b9 1B9B2 181D4 00A00
+misses @end+2DF83h
+misses @unseen+0.0000
+misses @night_dark+0.0000
+inside 1D2BB 1D261 @end+DE51h @kit_bans.next+2.126a @pace_pass.call+0.0000 1B9B2 181D4 00A00
+inside 1D2FF 1D261 @end+DE51h @kit_bans.next+2.126a @pace_pass.call+0.0000 1B9B2 181D4 00A00
 inside 1FDAF 1B4D1 1B56B 1B9B2 181D4 00A00
+inside 9F163 9F160 @end+14F77h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @pl_feet_far+1.a12e @fig_keep+0.0000 25A8F 225AE 1D129 @end+D247h @end+23080h 2AE62 2AE2F 181D4 00A00
 inside @end+29493h @end+29490h @end+17367h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @end+25923h @end+25920h @end+17367h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
-inside 9F163 9F160 @end+15027h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @end+2AEB3h @end+2AEB0h @end+15217h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @end+27343h @end+27340h @end+15217h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @end+270D3h @end+270D0h @end+14FA7h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
@@ -1063,3 +1066,4 @@ inside @end+24453h @end+24450h @end+158B7h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1
 inside @end+241F3h @end+241F0h @end+120C7h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @end+241D3h @end+241D0h @end+18767h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @end+241A3h @end+241A0h @end+15B57h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
+inside @end+240F3h @end+240F0h @end+15AA7h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
