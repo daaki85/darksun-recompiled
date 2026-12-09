@@ -6,6 +6,12 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.2.3 alpha (9 December 2026; for Obsidian Edition 2.21.3)
 
+**The wide talk box keeps the game's line breaks** (9 December, both games; Daaki)
+- Sentences of a speech no longer run together in the wide view's talk box ("Citizens of Draj!Before you
+  is...", Notaku's "your mind.In the meantime"): the game gives its line breaks as pieces of their own, which
+  the box dropped. It now starts a new line at each, with a blank line between paragraphs as the 4:3 box
+  has them (shrinking to a plain break, then a space, when a long speech would not fit).
+
 **The README's night rule brought up to date** (9 December, docs)
 - The Day and night line said races without infravision shoot at -2 in the dark; since the mod's #687 every
   attack at an unlit foe is 1 worse by moonlight and 3 worse by starlight, and there is no shot at one by

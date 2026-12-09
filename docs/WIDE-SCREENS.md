@@ -80,6 +80,13 @@ inventory and shop board is drawn from a picture two pictures old, and there suc
 ours at a fixed distance (Daaki's double pointer, Windows, 7 December). The log's `[wide] ... stray`
 line says when it happens.
 
+A speaker's words come to the redrawn box in the pieces the game prints them in, with the game's own
+line breaks: its scripts give a break as a piece of its own (`"Citizens of Draj!"`, `"\n"`, `"Before
+you is..."`), and the spaces sit inside the pieces (`"Do not worry, "`, `"Gerakis"`, `". Your turn"`).
+The box keeps each break and a blank line between paragraphs, as the game's 4:3 box shows them; when
+that is too tall, the blank lines go, then the breaks become spaces. (Before, the breaks were dropped
+and the sentences ran together: "Draj!Before", Notaku's "mind.In the meantime".)
+
 The talk boxes are drawn wider than the game's, but their controls column (MORE, the arrows) keeps
 the square 5×, for drawing and for clicks, its last pixel just inside the box's bevel: stretched
 with the rest, MORE's arrow ran into the bevel, and set against the box's very edge (where the game
