@@ -40,6 +40,11 @@ int creation_subjects(int race, const uint8_t classes[3], int kit_byte, const Cr
 const CreationEntry *creation_sphere(int bits);
 const CreationEntry *creation_race(int race);
 const CreationEntry *creation_discipline(int bits);
+/* 1 for a window that is a screen of its own over the board (as wide as the game's screen and
+ * nearly as tall), not one of creation's (board 3011-3013, Ravager 19503-19505): the game's
+ * VIEW CHARACTER (11500) after a new character's last pick comes up over the board, still in
+ * the list under it. */
+int creation_covering(unsigned id, int x, int y, int w, int h);
 
 #ifndef CREATION_PURE
 #include "runtime.h"
