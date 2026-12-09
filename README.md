@@ -40,7 +40,8 @@ Coin at the leader's neck lights the cobbles around the party and the corner of 
   warm at night. A torch in hand, a hooded lantern in its own square or the Eternal Light Coin at
   the neck lights the party, and fires, braziers, wall torches and townsfolk's lanterns light
   their corners of the map. Night changes the rules too: thieves hide better, and races without
-  infravision shoot at -2 in the dark. It is a switch in the Loader's Options (**Day and night**,
+  infravision hit an unlit foe 1 worse by moonlight and 3 worse by starlight, and can't shoot at
+  one by starlight. It is a switch in the Loader's Options (**Day and night**,
   on by default; from the mod's 2.21.0).
 - **Sound** as the games had it: FM music on an emulated OPL3, digital speech and effects through
   an emulated Sound Blaster, and, with your own ROMs or patches, Roland MT-32 or Gravis UltraSound
