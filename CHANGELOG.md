@@ -4,6 +4,19 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Room past the 640 KB** (9 December, both games, with and without the mod; Daaki)
+- The overlays' code (about 250 KB) runs from above the first megabyte under segment names of its
+  own, and the upper memory it held goes to the game: the mod's helper takes its blocks there, and
+  every block of 2 KB or more the game asks for (the picture pool, the sound buffers and drivers,
+  scene pictures) comes from what is left. The modules that sat below the video memory give the
+  game that room back too.
+- Free memory at the arena gate with the mod (the mod-spread replay): Shattered Lands 59,472 B before,
+  203,488 B now (DOSBox 96,960 B with a map open); Wake of the Ravager at Tyr (wotr-mod-start)
+  68,288 B before, 306,640 B now (DOSBox 69,312 B). The Curse replay has 144,048 B to spare after its
+  reserve (2,096 B before). Speed unchanged (title bench, the game linked in and a TinyCC module).
+- The entry lists and the layout's format stay as they were: the lifted functions keep their
+  addresses as keys. A sound driver loaded where a module's code was is the driver's.
+
 **The wide talk box keeps the game's line breaks** (9 December, both games; Daaki)
 - Sentences of a speech no longer run together in the wide view's talk box ("Citizens of Draj!Before you
   is...", Notaku's "your mind.In the meantime"): the game gives its line breaks as pieces of their own, which

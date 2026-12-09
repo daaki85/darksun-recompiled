@@ -26,6 +26,7 @@ extern uint16_t *ds_drv_seg, *ds_enter_ip;
 #define recomp_enter_ip (*ds_enter_ip)
 #define g_drv_seg ds_drv_seg
 #endif
+#include "code_names.h"    /* SEG_OFF: the overlays' code by its own names (before cpu.h) */
 #include "cpu.h"
 #ifdef DS_MODULE
 #include "module_fast.h"      /* cpu.h's hottest helpers inline: TinyCC inlines nothing */
@@ -78,6 +79,12 @@ typedef struct {
     const unsigned (*ranges)[2]; int nranges;           /* [start, end) of every lifted function, by start */
     const uint16_t (*umb)[2]; int numb;                 /* upper memory blocks (segment, paragraphs) for the helper */
     const unsigned *host_panel;  /* the helper's combat log panel, drawn by the program (HP_*, panel.c); NULL: by the helper */
+    /* The overlay modules' code under names of its own (code_names.h): for each, its name, the
+     * segment the image (and the lift, and the dispatch table) gave it, and its size in bytes; and
+     * the image's words that hold a module's segment (its stubs' far jumps, its descriptor), which
+     * the runtime rewrites to the name. */
+    const uint32_t (*code_names)[3]; int ncode_names;
+    const unsigned *code_refs; int ncode_refs;
 } GameDesc;
 /* GameDesc.host_panel: what tools/build_image.py found in the helper's source (tsr.host_panel), in
  * this order. Linear addresses of the helper's routine and variables, then the numbers its `equ`
@@ -119,6 +126,11 @@ void recomp_real_return_pop_to(unsigned lin);
 int recomp_real_return_is(unsigned seg, unsigned off);
 extern uint16_t recomp_enter_ip;              /* a function entered in the middle starts at this ip (0: at its start) */
 void recomp_inside_miss(unsigned seg, unsigned off);   /* an interior address nothing enters at: noted for the next build */
+int recomp_far_heap(CPU *cpu, int kind);       /* Borland's farmalloc (0), farfree (1), farrealloc (2) entered: 1 = answered here (code_names.c) */
+void code_names_setup(CPU *cpu);               /* the overlays' code to its names, the room it took freed (code_names.c) */
+unsigned code_key(unsigned seg, unsigned off); /* the linear address dispatch knows code by: the image's, for a module's name */
+uint16_t code_name_of(uint16_t seg);
+void code_shadow_range(uint32_t *lo, uint32_t *hi);    /* the part of the memory array the modules' code is in (none: lo == hi) */           /* a module's name for the segment the image gave it (the segment itself if none) */
 void dos_set_psp(uint16_t psp);
 void dos_mount(const char *name, const char *dir);   /* C:\<name> stands for this host folder */
 

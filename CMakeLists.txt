@@ -76,7 +76,7 @@ file(WRITE "${GAMES_C}.new" "${GAMES_SRC}")
 configure_file("${GAMES_C}.new" "${GAMES_C}" COPYONLY)
 add_executable(dsun
     runtime/main.c runtime/build.c runtime/loader_start.c runtime/picker.c runtime/host.c runtime/bios.c runtime/rtc.c runtime/dos.c runtime/vga.c runtime/panel.c runtime/wide.c runtime/wide_screens.c runtime/wide_windows.c runtime/wide_creation.c runtime/wide_pointer.c runtime/shop_shelf.c runtime/conversation_art.c runtime/ravager_blit.c
-    runtime/dispatch.c runtime/modules.c runtime/aildrv.c runtime/opl.c runtime/audio.c runtime/sb.c runtime/cd.c runtime/iso.c runtime/mpu.c runtime/gus.c
+    runtime/dispatch.c runtime/code_names.c runtime/modules.c runtime/aildrv.c runtime/opl.c runtime/audio.c runtime/sb.c runtime/cd.c runtime/iso.c runtime/mpu.c runtime/gus.c
     third_party/nuked-opl3/opl3.c ${GAMES_C} ${GEN_SOURCES})
 target_include_directories(dsun PRIVATE
     runtime third_party/pcrecomp/runtime/recomp16 third_party/nuked-opl3 third_party/stb)

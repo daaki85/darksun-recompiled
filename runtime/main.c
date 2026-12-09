@@ -896,6 +896,7 @@ int main(int argc, char **argv)
     }
     fclose(f);
     if (n != MEM_SIZE) { fprintf(stderr, "%s is short\n", path); return 1; }
+    code_names_setup(g_cpu);                    /* the overlays' code to its names, their room the game's */
     if (g_game->tsr_cs) hide_tsr_sig(g_cpu);    /* (before bios_init's name for the Loader) */
     bios_init(g_cpu);
     dos_init(g_cpu);
@@ -911,6 +912,8 @@ int main(int argc, char **argv)
 
 int cpu_alloc_mem(CPU *cpu)
 {
-    cpu->mem = calloc(1, MEM_SIZE + (size_t)XMS_KB * 1024);   /* the guest's memory, and past it the XMS pool (bios.c) */
+    /* the guest's memory, past it the XMS pool (bios.c), and past that the overlays' code (code_names.h) */
+    cpu->mem = calloc(1, MEM_SIZE + (size_t)XMS_KB * 1024 + MEM_SIZE);
+    { extern void code_names_reset(void); code_names_reset(); }
     return cpu->mem ? 0 : -1;
 }

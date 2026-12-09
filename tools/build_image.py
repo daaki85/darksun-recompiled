@@ -44,6 +44,8 @@ PSP_SEG = 0x0090             # program segment prefix; the image follows it. Low
                              # OEOpenGraph" nearer); the entry lists were moved down with it
                              # (tools/entries_rebase.py). Below it only the interrupt vectors, the BIOS's
                              # data and its environment; runtime/dos.c makes the MCBs from it.
+CODE_TOP = 0xF000             # upper memory the game may use ends here: runtime/code_names.h's DS_CODE_TOP (the
+                             # overlays' names above it, F010h-F06Fh, stand for no memory)
 LAYOUT_FORMAT = 2            # layout.json's layout_format, up whenever the image's addresses move (the
                              # entry lists' addresses with them): 2 since the game loads at 00A0h and the
                              # modules below the video memory fit the room missing (2026-12-01); none before.
@@ -460,6 +462,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
     modules = []
     tsr = load_tsr(mem, tsr_path) if tsr_path else None
     seg_next = tsr['next_seg'] if tsr else OVL_FIRST_SEG
+    upper_start = seg_next                            # (the upper memory the game gets: from here, below)
     # Wake of the Ravager's 49 modules (3F29h paragraphs) and DSCLOG2 (1253h) don't fit together
     # between B000h and the BIOS's stubs (the helper lives in upper memory there, the overlays in
     # a buffer of conventional memory under DOS): a few modules go below the video memory instead,
@@ -597,7 +600,15 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
             for mod in modules:
                 if mod.get('seg') is not None and mod['file'] <= file_off < mod['file'] + mod['size']:
                     interior_entries.append(f'{mod["seg"] * 16 + file_off - mod["file"]:05X}')
-    umb = [[seg_next, BIOS_STUBS_SEG - seg_next], [0xFFFF, 0x0FFF]] if tsr else []
+    # The runtime moves the modules' code out of the way (runtime/code_names.h: each module has a name
+    # of its own, its bytes past the XMS pool), so the upper memory from the helper's end (or C000h)
+    # to F000h is free, and the modules below the video memory free the top of conventional memory:
+    # the segments above are only the names the lift and the entry lists know the modules by. The
+    # helper takes its blocks from the first; the game's big far-heap blocks have what it leaves.
+    if has_ovl:
+        umb = [[upper_start, CODE_TOP - upper_start]] + ([[0xFFFF, 0x0FFF]] if tsr else [])
+    else:
+        umb = [[seg_next, BIOS_STUBS_SEG - seg_next], [0xFFFF, 0x0FFF]] if tsr else []
     if tsr:
         tsr['moved_relocs'] = moved
         tsr['inline_args'] = {f'{tsr["load"] * 16 + off:05X}': n for off, n in inline_args.items()}

@@ -168,14 +168,14 @@ static unsigned cd_get32(CPU *cpu, unsigned lin) { return cpu->mem[lin] | cpu->m
 
 void cd_device_request(CPU *cpu)
 {
-    unsigned hdr = ((cpu->es & 0xFFFF) << 4) + cpu->bx;
+    unsigned hdr = SEG_OFF(cpu->es, cpu->bx);
     int cmd = cpu->mem[hdr + 2];
     unsigned status = 0x0100;                         /* done */
     static int verbose = -1;
     if (verbose < 0) verbose = getenv("DS_TRACE_CD") != NULL;
     if (verbose) {
         fprintf(stderr, "[cd] request cmd %d", cmd);
-        if (cmd == 3 || cmd == 12) { unsigned tb = cd_get32(cpu, hdr + 14); unsigned ctl = ((tb >> 16) << 4) + (tb & 0xFFFF);
+        if (cmd == 3 || cmd == 12) { unsigned tb = cd_get32(cpu, hdr + 14); unsigned ctl = SEG_OFF(tb >> 16, tb & 0xFFFF);
             fprintf(stderr, " ioctl code %02X arg %02X", cpu->mem[ctl], cpu->mem[ctl + 1]); }
         if (cmd == 132) fprintf(stderr, " mode %d start %08X n %u", cpu->mem[hdr + 13], cd_get32(cpu, hdr + 14), cd_get32(cpu, hdr + 18));
         fprintf(stderr, "\n");
@@ -183,7 +183,7 @@ void cd_device_request(CPU *cpu)
     switch (cmd) {
     case 3: case 12: {                                /* IOCTL input / output */
         unsigned tb = cd_get32(cpu, hdr + 14);
-        unsigned ctl = ((tb >> 16) << 4) + (tb & 0xFFFF);
+        unsigned ctl = SEG_OFF(tb >> 16, tb & 0xFFFF);
         int code = cpu->mem[ctl];
         if (cmd == 3) switch (code) {
         case 0: cd_put32(cpu, ctl + 1, (unsigned)BIOS_SEG << 16 | 0x0000); break;   /* device header: somewhere in the BIOS */

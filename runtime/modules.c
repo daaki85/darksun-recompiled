@@ -38,6 +38,7 @@ static void api_fill(void)
     g_api.enter_ip = &recomp_enter_ip;
     extern uint32_t g_watch;
     g_api.watch = &g_watch;
+    { extern uint32_t g_code_base[]; g_api.code_base = g_code_base; }
 }
 
 const char *module_file(void)
