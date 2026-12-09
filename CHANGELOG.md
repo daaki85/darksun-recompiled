@@ -4,6 +4,19 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**128 B more for Shattered Lands' game with the mod** (9 December, Shattered Lands with the mod; Daaki)
+- The upper memory asked for DSCLOG (`UMB_WANT_SL`) is 664h paragraphs, from 66Ch: its music pool
+  (2EFh) and see-through tables (375h) take exactly that, so the 8 spare paragraphs came off the
+  game. The modules below the video memory still fit with none to spare, and Curse in the fountain
+  ambush now finds 2,208 B after the reserve (2,080 before). Room for the mod's next helper rules
+  (the night's Combat & Tactics to-hit, Guard's attacks of opportunity).
+
+**Entry lists for the mod's night rules** (9 December, both games, with the mod; Daaki)
+- Lists for the mod's helpers with Combat & Tactics' moonlight and starlight to hit, and no shot at an
+  unlit target by starlight (mod pull request #687): ds1o-cf3f7cb2, ds2o-42cf9c04, both converged in one
+  round. Shattered Lands' helper is 112 B bigger: Curse finds 2,096 B after the reserve (2,048 needed),
+  with this pull request's 128 B.
+
 **Entry lists for the mod's Effects screen in the wide view** (9 December, both games, with the mod; Daaki)
 - Lists for the mod's helpers that leave a thief's READ LANG. off the Effects screen when the Loader starts the
   game wide, as the wide inventory's Skills already give READ (mod pull request #684): ds1o-9d49ad69,
