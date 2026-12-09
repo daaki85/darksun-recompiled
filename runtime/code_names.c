@@ -216,3 +216,13 @@ void far_heap_report(unsigned *now, unsigned *most, unsigned *size)
     *now = g_up_now * 16; *most = g_up_most * 16;
     *size = g_nblk > 0 ? (unsigned)(g_hi - g_lo) * 16 : 0;
 }
+
+/* At the end of a run (host.c): what the game's big blocks took of upper memory. */
+void far_heap_log(void)
+{
+    if (g_nblk <= 0) return;
+    unsigned largest = 0;
+    for (int i = 0; i < g_nblk; i++) if (!g_blk[i].used && g_blk[i].paras > largest) largest = g_blk[i].paras;
+    fprintf(stderr, "[heap] upper memory %04X-%04X: %u bytes given out now, %u at most, %u free (largest piece %u)\n",
+            g_lo, g_hi, g_up_now * 16, g_up_most * 16, (unsigned)(g_hi - g_lo - g_up_now) * 16, largest * 16);
+}
