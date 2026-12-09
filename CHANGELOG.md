@@ -4,6 +4,15 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A new character's spells window stays whole on the wide creation board** (9 December, both games
+with the mod; Daaki, from the trailer recording)
+- After the first spell learned, CHOOSE A SPELL was drawn small in the middle with the large one torn
+  over it: big icons over small ones, a torn caption, a stray LEVEL 2 bar, the board showing through.
+  The game takes the window out of its list for a moment after each pick; the wide view took it for
+  closed and kept a picture of the board with the window in it as the board behind. The powers and
+  weapon specs windows go the same way and are fixed with it, and so are the specks of colour beside
+  the window's left roller.
+
 **Whole labels over figures in the wide view's fights** (9 December, both games, with the mod; Daaki)
 - The mod's labels over figures (the chance to hit, "Miss", a spell's name, the attacks of opportunity)
   no longer flicker in the wide view: the program draws them itself from the helper's slots, placed as
