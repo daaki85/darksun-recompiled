@@ -196,7 +196,12 @@ is moved back up for the game (the pointer drawn where the mouse is).
 A new character's picks after DONE (its first spells, 17500; its psionic powers, 17501; a
 warrior's weapon specs, DSCLOG's 3021) are drawn as a level-up's over the map: as large as fits
 (`window_zoom`, up to 8×; the weapon window's 182 lines stay 5×), centred over the darkened
-board as it was before the window opened, its clicks through the same transform.
+board as it was before the window opened, its clicks through the same transform. The window counts as up while
+it is anywhere in the game's window list, and for a quarter of a second after it leaves it: after each
+pick the game takes it out and puts it back at the end while it redraws it, and taken for closed then it
+was drawn small on the live board and the picture of the board behind it taken with it in. That picture
+is kept until a pick window has been gone 0.6 s. The window's outline is the one its first 0.4 s showed
+(the game repaints the box's cut corners beside the rollers after a pick).
 
 The Loader writes the text (its `dsloader/creationinfo.py`, read from the manual itself so the
 two never differ) to its launch folder and names the file in `DS_WIDE_CREATION`: plain ASCII,

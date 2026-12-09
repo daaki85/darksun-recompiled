@@ -4,6 +4,15 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A new character's spells window stays whole on the wide creation board** (9 December, both games
+with the mod; Daaki, from the trailer recording)
+- After the first spell learned, CHOOSE A SPELL was drawn small in the middle with the large one torn
+  over it: big icons over small ones, a torn caption, a stray LEVEL 2 bar, the board showing through.
+  The game takes the window out of its list for a moment after each pick; the wide view took it for
+  closed and kept a picture of the board with the window in it as the board behind. The powers and
+  weapon specs windows go the same way and are fixed with it, and so are the specks of colour beside
+  the window's left roller.
+
 **Room past the 640 KB** (9 December, both games, with and without the mod; Daaki)
 - The overlays' code (about 250 KB) runs from above the first megabyte under segment names of its
   own, and the upper memory it held goes to the game: the mod's helper takes its blocks there, and

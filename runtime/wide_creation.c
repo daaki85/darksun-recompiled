@@ -155,6 +155,13 @@ static PanelRect pick_box;
 static const CreationEntry *picked;
 static char *index_data;
 static const CreationEntry *shown[3], *race_shown;
+/* When a pick window was last in the game's list (SDL ticks). After each pick the game takes the
+ * window out of its list and puts it back at the end while it redraws it: for a read or two it is
+ * missing or under the board. Taken for closed, the window was drawn small on the live board, and
+ * the picture of the board behind it was taken with the window in it, which then showed through the
+ * large one as debris (the trailer's CHOOSE A SPELL, 2026-12-09). */
+static uint64_t pick_seen, shape_at;   /* (and when the drawing began to learn its outline) */
+enum { PICK_HOLD_MS = 250, PICK_SETTLE_MS = 600, PICK_SHAPE_MS = 400 };
 static int nshown;
 
 static void load_index(void)
@@ -185,8 +192,9 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
         unsigned seg = p >> 16, off = p & 65535;
         if (seg*16 + off + 0xf2 > 0xa0000 || off > 0xff0e) break;
         unsigned id = mem_read16(cpu, seg, off + 8);
-        /* A new character's spells, powers or weapon specs, after DONE (on top) */
-        if (!i && ((id >= 17500 && id <= 17502) || id == 3021)) {
+        /* A new character's spells, powers or weapon specs, after DONE (on top, or anywhere in
+         * the list while the game redraws it) */
+        if (!picking && ((id >= 17500 && id <= 17502) || id == 3021)) {
             int x = (int16_t)mem_read16(cpu, seg, off + 0x96), y = (int16_t)mem_read16(cpu, seg, off + 0x98);
             int w = (int16_t)mem_read16(cpu, seg, off + 0xbe), h = (int16_t)mem_read16(cpu, seg, off + 0xc0);
             if (x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 320 && y + h <= 200) {
@@ -197,6 +205,9 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
         if (creation_window(id)) creating = 1;
         p = mem_read32(cpu, seg, off + 0xee);
     }
+    uint64_t now = SDL_GetTicks64();
+    if (picking) pick_seen = now;
+    else if (creating && pick_seen && now - pick_seen < PICK_HOLD_MS) picking = 1;   /* (the last box) */
     load_index();
     /* (the board's art too: without it the stock picture is drawn, and clicks must follow it) */
     if (!creating || !nentries || !conversation_art_load(ravager, g_game->tsr_cs != 0) ||
@@ -285,7 +296,9 @@ static uint64_t newer_at;
 
 static WindowStack pick_stack(void)
 {
-    WindowStack stack = { .boxes = { pick_box }, .count = 1 };
+    /* (no shadow margin: round the zoomed window it holds the board's own pixels under the game's
+     * small shadow, which the board behind, darkened, already shows) */
+    WindowStack stack = { .boxes = { pick_box }, .bare = { 1 }, .count = 1 };
     window_zoom(&stack);
     if (!stack.scale) { stack.scale = WINDOW_SCALE; stack.left = WINDOW_LEFT; stack.top = WINDOW_TOP; }
     return stack;
@@ -306,10 +319,13 @@ static int in_buttons(int bx, int by)
 int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
 {
     if (!picking) {
+        shape_at = 0;
         /* Two pictures a tenth of a second apart: a window can open a frame or two before the
          * sheet's reading sees it, and the older one still has the board alone. */
         uint64_t now = SDL_GetTicks64();
-        if (!have_before || now - newer_at >= 100) {
+        /* (and none while a pick window was up a moment ago: the screen may still hold it) */
+        int settled = !pick_seen || now - pick_seen >= PICK_SETTLE_MS;
+        if (!have_before || (settled && now - newer_at >= 100)) {
             if (have_before) { memcpy(before, newer, sizeof before); before_board = newer_board; }
             for (int i = 0; i < 64000; i++)
                 if (!pointer[i] || !have_before) newer[i] = live[i];
@@ -339,6 +355,20 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
     for (int i = 0; i < 64000; i++) under[i] = pointer[i] ? 0xffff : before[i];
     WindowStack stack = pick_stack();
     window_mask(&stack, live, have_before ? under : NULL, mask);
+    /* The window's outline, from its first moments: after each pick the game redraws the box's
+     * cut corners (beside its rollers) in other colours, a few pixels of the board that then showed
+     * as blocks of colour beside the large window. The outline never changes while it is up. */
+    static uint8_t shape[64000];
+    static PanelRect shape_box;
+    uint64_t now = SDL_GetTicks64();
+    if (!shape_at || memcmp(&shape_box, &pick_box, sizeof pick_box)) {
+        memset(shape, 0, sizeof shape);
+        shape_box = pick_box;
+        shape_at = now;
+    }
+    for (int i = 0; i < 64000; i++)
+        if (now - shape_at < PICK_SHAPE_MS) shape[i] |= mask[i];
+        else mask[i] &= shape[i];
     window_paint(dst, pal, live, mask, pointer, &stack);
     return 1;
 }
