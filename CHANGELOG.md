@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Entry lists for the mod's Effects screen in the wide view** (9 December, both games, with the mod; Daaki)
+- Lists for the mod's helpers that leave a thief's READ LANG. off the Effects screen when the Loader starts the
+  game wide, as the wide inventory's Skills already give READ (mod pull request #684): ds1o-9d49ad69,
+  ds2o-ddd07c76. Shattered Lands' helper has 8 B more code, absorbed by its segment's padding (`kept_end`
+  unchanged): Curse still finds 2,080 B after the reserve (2,048 needed).
+
 ## 0.2.2 alpha (8 December 2026; for Obsidian Edition 2.21.2)
 
 **Entry lists for the mod's lit-target rule** (8 December, both games, with the mod; Daaki)
