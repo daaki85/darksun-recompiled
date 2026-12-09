@@ -64,8 +64,7 @@ find in the [issue tracker](https://github.com/daaki85/darksun-recompiled/issues
 [docs/STATUS.md](docs/STATUS.md) has the details, and [CHANGELOG.md](CHANGELOG.md) what changed.
 
 The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is
-0.2.2-alpha, for Windows and Linux, made for Obsidian Edition 2.21.2: the picker's Launch, Build and
-Rebuild, and every message in its look. The 0.2.0 alpha was the first with the wide view and the zoom, the combat log's panel, day
+0.2.3-alpha, for Windows and Linux, made for Obsidian Edition 2.21.3: the games past DOS's 640 KB. The 0.2.0 alpha was the first with the wide view and the zoom, the combat log's panel, day
 and night, the freeze report's status record and the Linux download.
 
 ![The party fighting a slig and a screamer beetle in Draj's arena at night, under the blue night light, the combat log showing the rolls](docs/img/wide-arena-night-fight.png)

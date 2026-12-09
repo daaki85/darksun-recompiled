@@ -4,6 +4,8 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+## 0.2.3 alpha (9 December 2026; for Obsidian Edition 2.21.3)
+
 **The README's night rule brought up to date** (9 December, docs)
 - The Day and night line said races without infravision shoot at -2 in the dark; since the mod's #687 every
   attack at an unlit foe is 1 worse by moonlight and 3 worse by starlight, and there is no shot at one by
