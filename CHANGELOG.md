@@ -4,6 +4,15 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**VIEW CHARACTER whole after a new character's last pick** (9 December, Shattered Lands with the mod;
+Daaki, from the trailer recording)
+- After a spellcaster's last pick window closed (a fighter/preserver's weapon specs), VIEW CHARACTER
+  came up inside a black box on the widened creation board, the board's edges and the race's parchment
+  around it and its message bar torn. The game opens it over the creation board, which stays in its
+  window list under it, and the wide view took the board for still up. A screen of its own over the
+  board now gives the whole picture at 5x, as for a fighter alone. Wake of the Ravager keeps that
+  window where the wide view's list walk stops, and already showed it whole.
+
 **A new character's spells window stays whole on the wide creation board** (9 December, both games
 with the mod; Daaki, from the trailer recording)
 - After the first spell learned, CHOOSE A SPELL was drawn small in the middle with the large one torn

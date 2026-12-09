@@ -134,6 +134,16 @@ const CreationEntry *creation_discipline(int bits)
     return creation_find(key);
 }
 
+static int creation_window(unsigned id)
+{
+    return (id >= 3011 && id <= 3013) || (id >= 19503 && id <= 19505);
+}
+
+int creation_covering(unsigned id, int x, int y, int w, int h)
+{
+    return !creation_window(id) && x <= 0 && y <= 10 && x + w >= 320 && h >= 180;
+}
+
 int creation_fold(int t, int length, int source, int offset, int edge)
 {
     if (t < edge) return t;
@@ -174,11 +184,6 @@ static void load_index(void)
     if (!creation_index_parse(index_data, length)) { SDL_free(index_data); index_data = NULL; }
 }
 
-static int creation_window(unsigned id)
-{
-    return (id >= 3011 && id <= 3013) || (id >= 19503 && id <= 19505);
-}
-
 void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
 {
     active = picking = 0;
@@ -192,6 +197,16 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
         unsigned seg = p >> 16, off = p & 65535;
         if (seg*16 + off + 0xf2 > 0xa0000 || off > 0xff0e) break;
         unsigned id = mem_read16(cpu, seg, off + 8);
+        /* Another screen over the board (VIEW CHARACTER after the last pick, 2026-12-09: it
+         * was drawn on the widened board, at 4x, its message bar torn where STORE and RECALL
+         * are moved down): the whole picture, as for any screen */
+        if (!creating && creation_covering(id, (int16_t)mem_read16(cpu, seg, off + 0x96),
+                                           (int16_t)mem_read16(cpu, seg, off + 0x98),
+                                           (int16_t)mem_read16(cpu, seg, off + 0xbe),
+                                           (int16_t)mem_read16(cpu, seg, off + 0xc0))) {
+            picking = 0;
+            break;
+        }
         /* A new character's spells, powers or weapon specs, after DONE (on top, or anywhere in
          * the list while the game redraws it) */
         if (!picking && ((id >= 17500 && id <= 17502) || id == 3021)) {

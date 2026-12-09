@@ -201,7 +201,10 @@ it is anywhere in the game's window list, and for a quarter of a second after it
 pick the game takes it out and puts it back at the end while it redraws it, and taken for closed then it
 was drawn small on the live board and the picture of the board behind it taken with it in. That picture
 is kept until a pick window has been gone 0.6 s. The window's outline is the one its first 0.4 s showed
-(the game repaints the box's cut corners beside the rollers after a pick).
+(the game repaints the box's cut corners beside the rollers after a pick). A window as wide as the screen and
+nearly as tall over the board that is not one of creation's (VIEW CHARACTER, 11500, after a
+spellcaster's last pick, the board still in the list under it) ends the creation layout: the whole
+picture at 5×.
 
 The Loader writes the text (its `dsloader/creationinfo.py`, read from the manual itself so the
 two never differ) to its launch folder and names the file in `DS_WIDE_CREATION`: plain ASCII,
