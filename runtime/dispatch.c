@@ -290,7 +290,7 @@ int recomp_dispatch(CPU *cpu, unsigned seg, unsigned off)
      * builds vary: `push bp` before, `mov bp,[bp+d8]` before, `pop bp` after.
      * Run the pieces and the return. */
     {
-        unsigned at = lin;
+        unsigned at = SEG_OFF(seg, off);            /* (the bytes there: a module's by its name) */
         int pushed_bp = 0, moved_bp = -1;
         if (cpu->mem[at] == 0x55) { pushed_bp = 1; at++; }
         if (cpu->mem[at] == 0x8B && cpu->mem[at + 1] == 0x6E) { moved_bp = (int8_t)cpu->mem[at + 2]; at += 3; }

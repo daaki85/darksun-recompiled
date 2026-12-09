@@ -23,17 +23,27 @@ _Static_assert(DS_CODE_SHADOW == MEM_SIZE + 16u * 1024u * 1024u, "the shadow is 
 uint32_t g_code_base[DS_CODE_N];
 uint32_t *ds_code_base = g_code_base;
 static uint16_t g_code_old[DS_CODE_N];       /* the image's segment of the module with this name (0: none) */
+/* The paragraphs the modules' code left: memory again (the far heap's blocks, a sound driver loaded
+ * into one), never code. Their linear addresses are the lifted modules' keys, so an address there
+ * reached by a plain segment gets a key no function has (CODE_FREED set): a driver's routine at
+ * C9F0:27D4 is the driver's, not the module function that sat at CC6D4. */
+#define CODE_FREED 0x40000000u
+static uint8_t g_freed[0x11000 / 8];
+
+static int freed(unsigned lin) { return lin < 0x110000 && (g_freed[lin >> 7] >> ((lin >> 4) & 7) & 1); }
 
 void code_names_reset(void)
 {
     for (unsigned k = 0; k < DS_CODE_N; k++) { g_code_base[k] = (DS_CODE_LO + k) << 4; g_code_old[k] = 0; }
+    memset(g_freed, 0, sizeof g_freed);
 }
 
 unsigned code_key(unsigned seg, unsigned off)
 {
     unsigned k = (seg & 0xFFFF) - DS_CODE_LO;
     if (k < DS_CODE_N && g_code_old[k]) return ((unsigned)g_code_old[k] << 4) + (off & 0xFFFF);
-    return ((seg & 0xFFFF) << 4) + (off & 0xFFFF);
+    unsigned lin = ((seg & 0xFFFF) << 4) + (off & 0xFFFF);
+    return freed(lin) ? lin | CODE_FREED : lin;
 }
 
 uint16_t code_name_of(uint16_t seg)
@@ -56,6 +66,7 @@ void code_names_setup(CPU *cpu)
         if (name - DS_CODE_LO >= DS_CODE_N || lin + size > MEM_SIZE) { trace("[code] module %u: name %04X out of range\n", i, name); continue; }
         memcpy(cpu->mem + DS_CODE_SHADOW + lin, cpu->mem + lin, size);
         memset(cpu->mem + lin, 0, size);
+        for (uint32_t q = lin >> 4; q < (lin + size + 15) >> 4; q++) g_freed[q >> 3] |= (uint8_t)(1u << (q & 7));
         g_code_base[name - DS_CODE_LO] = DS_CODE_SHADOW + lin;
         g_code_old[name - DS_CODE_LO] = (uint16_t)old;
         if (!g_shadow_hi || DS_CODE_SHADOW + lin < g_shadow_lo) g_shadow_lo = DS_CODE_SHADOW + lin;
