@@ -4,6 +4,21 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The README's night rule brought up to date** (9 December, docs)
+- The Day and night line said races without infravision shoot at -2 in the dark; since the mod's #687 every
+  attack at an unlit foe is 1 worse by moonlight and 3 worse by starlight, and there is no shot at one by
+  starlight.
+
+**Entry lists for the mod's Guard fix with the night rules** (9 December, both games, with the mod; Daaki)
+- Lists for the mod's helpers once GUARD strikes again beside attacks of opportunity (mod pull request #686,
+  merged on top of #687): ds1o-60ca757d, ds2o-b8916e91, both converged in one round; the earlier lists for #686
+  alone were dropped. Shattered Lands' helper is 32 B bigger: Curse finds 2,064 B after the reserve (2,048
+  needed).
+
+**A Decomp Buddy badge for each game** (9 December, #170)
+- The README has two badges, Shattered Lands' and Wake of the Ravager's, each linking its own page on Decomp
+  Buddy, in place of the one for the listing.
+
 **128 B more for Shattered Lands' game with the mod** (9 December, Shattered Lands with the mod; Daaki)
 - The upper memory asked for DSCLOG (`UMB_WANT_SL`) is 664h paragraphs, from 66Ch: its music pool
   (2EFh) and see-through tables (375h) take exactly that, so the 8 spare paragraphs came off the
