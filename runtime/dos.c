@@ -576,7 +576,6 @@ void dos_service(CPU *cpu)
         if (!valid(h)) { fail(cpu, 6); break; }
         uint32_t lin = SEG_OFF(cpu->ds, cpu->dx);
         ssize_t n = read(g_files[h], cpu->mem + lin, cpu->cx);
-        if (getenv("DS_READ_TRACE")) trace("[dos] read %d bytes to %04X:%04X (%05X) -> %d\n", cpu->cx, cpu->ds, cpu->dx, lin, (int)n);
         if (n < 0) { fail(cpu, 5); break; }
         cpu->ax = (uint16_t)n; set_cf(cpu, 0);
         break; }
