@@ -5,6 +5,12 @@
 # already in place (the checkout has other changes there) is an error: the
 # script names it and exits 1, after trying the rest.
 cd "$(dirname "$0")/../third_party/pcrecomp" || exit 1
+# (an empty folder, the submodule not checked out: git would find this repository instead and
+# skip every path of the patch outside it, reporting success)
+if [ "$(git rev-parse --show-toplevel 2>/dev/null)" != "$(pwd -P)" ]; then
+    echo "apply_patches: third_party/pcrecomp is not checked out: run git submodule update --init --recursive first" >&2
+    exit 1
+fi
 status=0
 for p in ../../patches/pcrecomp/*.patch; do
     name=$(basename "$p")

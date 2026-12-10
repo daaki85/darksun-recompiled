@@ -10,7 +10,7 @@ issues #179-#183)
   by side: a replay no longer deletes the saves in `game/ds1` or the rosters it rewrites, even when it
   fails. A case fails when the program exits with a code other than 0 (a case's `exit` names another),
   and a case name that is no case's is an error instead of a run of nothing.
-- `tools/apply_patches.sh` exits 1 and names the patch when one neither applies nor is already in
+- `tools/apply_patches.sh` exits 1 when the pcrecomp submodule is not checked out, and names the patch when one neither applies nor is already in
   place, and `tools/build_all.sh` and `tools/package_release.sh` stop on it.
 - `tools/ci_mod.sh` plays the mod's newest commit when its helpers have saved lists (a commit that
   changed only the Loader), not the last commit that changed a helper.

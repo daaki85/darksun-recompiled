@@ -19,7 +19,7 @@ PATCH = """--- a/lift.py
 
 @unittest.skipUnless(shutil.which('git'), 'needs git')
 class ApplyPatches(unittest.TestCase):
-    def tree(self, lift):
+    def tree(self, lift, init=True):
         root = Path(tempfile.mkdtemp(prefix='patches-'))
         self.addCleanup(shutil.rmtree, root, True)
         (root / 'tools').mkdir()
@@ -28,8 +28,9 @@ class ApplyPatches(unittest.TestCase):
         (root / 'patches' / 'pcrecomp' / '0001-imul.patch').write_text(PATCH)
         sub = root / 'third_party' / 'pcrecomp'
         sub.mkdir(parents=True)
-        subprocess.run(['git', 'init', '-q'], cwd=sub, check=True)
-        (sub / 'lift.py').write_text(lift)
+        subprocess.run(['git', 'init', '-q'], cwd=sub if init else root, check=True)
+        if init:
+            (sub / 'lift.py').write_text(lift)
         return root, sub
 
     def run_script(self, root):
@@ -54,6 +55,14 @@ class ApplyPatches(unittest.TestCase):
         self.assertEqual(out.returncode, 1)
         self.assertIn('0001-imul.patch conflicts', out.stderr)
         self.assertEqual((sub / 'lift.py').read_text(), 'first\nimul = something_else\nlast\n')
+
+    def test_submodule_not_checked_out_fails(self):
+        """An empty third_party/pcrecomp inside the repository: an error, not a patch "applied" to nothing."""
+        root, sub = self.tree('', init=False)
+        out = self.run_script(root)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn('not checked out', out.stderr)
+        self.assertEqual(list(sub.iterdir()), [])
 
 
 if __name__ == '__main__':
