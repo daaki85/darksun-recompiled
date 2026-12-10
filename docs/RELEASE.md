@@ -31,7 +31,9 @@ the check, and its self-test, before the zip is uploaded).
 ## Before tagging
 
 1. `python3 tests/run.py` passes alone (not beside a compile: the cases are timed; `-j 4` runs four
-   at a time, as CI does, on a machine with four cores or more).
+   at a time, as CI does, on a machine with four cores or more). Every case plays in its own copy of
+   the game folders, so your own saves and rosters in `game/` stay as they were (needs Python 3.11
+   or later and Pillow: [BUILDING.md](BUILDING.md)).
 2. The entry-point lists for every mod release the zip is meant for are in `entries/`
    (`tools/build_mod.sh`, `tools/converge_mod.sh`, `tools/entries.sh save build/ds1o`, the lists
    committed, with the `carry.txt` that `save` writes; CI's `entries_carry.py check` fails without
@@ -93,7 +95,7 @@ A change to Markdown files or `docs/` alone starts no run. A new push to a pull 
 the workflow's other runs, so it gets the runners to itself, and starts them again when it is done.
 
 The suite runs four cases side by side (`tests/run.py -j 4`, each in its own copy of the game
-folders): the cases run in real time, so one after another they take about 24 minutes. The Linux
+folders, as one at a time does too): the cases run in real time, so one after another they take about 24 minutes. The Linux
 job keeps a compiler cache (ccache) between runs, so a run compiles again only what changed; as
 everything it compiles is made from a game, GitHub keeps it as one file encrypted with the
 installers' secret, which a run without the secret can't open.
