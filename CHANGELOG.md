@@ -4,6 +4,8 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+## 0.2.3 alpha (10 December 2026; for Obsidian Edition 2.21.3)
+
 **The build and test tools fail when they should** (10 December, for contributors; Codex's review,
 issues #179-#183)
 - `tests/run.py` plays every case in its own copy of the game folders, one at a time as well as side
