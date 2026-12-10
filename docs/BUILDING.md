@@ -45,7 +45,16 @@ offset 24 of each 2,352-byte sector). The program unpacks it into
 `game/ds2/cd` the first time it starts the game (`runtime/iso.c`) and uses
 that folder as drive D:; `tools/cd_extract.py` does the same by hand. Its music is CD audio,
 read from GOG's `MUSIC/TrackNN.ogg` files through an emulated MSCDEX drive (`runtime/cd.c`), and
-its regression cases (`tests/cases/wotr-*.toml`) run with the rest under `python3 tests/run.py`.
+its regression cases (`tests/cases/wotr-*.toml`) run with the rest of the regression suite.
+
+The regression suite needs Python 3.11 or later (its cases are read with `tomllib`) and Pillow (the
+screenshot checks): `python3 -m pip install Pillow`, or your system's package (`python3-pil` on
+Debian and Ubuntu, as CI installs it). Each case plays in its own copy of the game folders, so the
+saves, rosters and other files in `game/` are left as they were, even when a case fails:
+
+```sh
+python3 tests/run.py            # every case (-j 4: four side by side; a name or names: those alone)
+```
 
 ```sh
 python3 tools/build_image.py game/ds2/DSUN.EXE --out build/ds2 --args "-W0 -L"

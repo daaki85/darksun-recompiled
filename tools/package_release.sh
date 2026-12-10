@@ -22,7 +22,7 @@ for f in tcc/tcc.exe nasm/nasm.exe python/python.exe; do
   [ -f "$TOOLS_DIR/$f" ] || { echo "no $TOOLS_DIR/$f: run tools/setup_builder_tools.sh first"; exit 1; }
 done
 [ -d third_party/pcrecomp/tools/lift ] || git submodule update --init --recursive
-sh tools/apply_patches.sh >/dev/null 2>&1 || true
+sh tools/apply_patches.sh >/dev/null   # (a conflicting patch stops the package: its name on stderr)
 # The program with no game linked in (GAME_BUILDS names no folder).
 cmake -S . -B build/win-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME_BUILDS=none \
       -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake >/dev/null

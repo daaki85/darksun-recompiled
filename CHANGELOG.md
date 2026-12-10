@@ -4,7 +4,45 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-## 0.2.3 alpha (9 December 2026; for Obsidian Edition 2.21.3)
+## 0.2.3 alpha (10 December 2026; for Obsidian Edition 2.21.3)
+
+**The build and test tools fail when they should** (10 December, for contributors; Codex's review,
+issues #179-#183)
+- `tests/run.py` plays every case in its own copy of the game folders, one at a time as well as side
+  by side: a replay no longer deletes the saves in `game/ds1` or the rosters it rewrites, even when it
+  fails. A case fails when the program exits with a code other than 0 (a case's `exit` names another),
+  and a case name that is no case's is an error instead of a run of nothing.
+- `tools/apply_patches.sh` exits 1 when the pcrecomp submodule is not checked out, and names the patch when one neither applies nor is already in
+  place, and `tools/build_all.sh` and `tools/package_release.sh` stop on it.
+- `tools/ci_mod.sh` plays the mod's newest commit when its helpers have saved lists (a commit that
+  changed only the Loader), not the last commit that changed a helper.
+- docs/BUILDING.md says what the regression suite needs: Python 3.11 or later and Pillow.
+
+**VIEW CHARACTER whole after a new character's last pick** (9 December, Shattered Lands with the mod;
+Daaki, from the trailer recording)
+- After a spellcaster's last pick window closed (a fighter/preserver's weapon specs), VIEW CHARACTER
+  came up inside a black box on the widened creation board, the board's edges and the race's parchment
+  around it and its message bar torn. The game opens it over the creation board, which stays in its
+  window list under it, and the wide view took the board for still up. A screen of its own over the
+  board now gives the whole picture at 5x, as for a fighter alone. Wake of the Ravager keeps that
+  window where the wide view's list walk stops, and already showed it whole.
+
+**A new character's spells window stays whole on the wide creation board** (9 December, both games
+with the mod; Daaki, from the trailer recording)
+- After the first spell learned, CHOOSE A SPELL was drawn small in the middle with the large one torn
+  over it: big icons over small ones, a torn caption, a stray LEVEL 2 bar, the board showing through.
+  The game takes the window out of its list for a moment after each pick; the wide view took it for
+  closed and kept a picture of the board with the window in it as the board behind. The powers and
+  weapon specs windows go the same way and are fixed with it, and so are the specks of colour beside
+  the window's left roller.
+
+**Whole labels over figures in the wide view's fights** (9 December, both games, with the mod; Daaki)
+- The mod's labels over figures (the chance to hit, "Miss", a spell's name, the attacks of opportunity)
+  no longer flicker in the wide view: the program draws them itself from the helper's slots, placed as
+  the helper places them. The view had taken them from the game's screen at its own moments, often just
+  after a blinking, swinging or wounded figure was drawn over half a label, and showed that half
+  ("Behin' 4·" for "Behind 4+ (85%)"): in a Shattered Lands fight 54 of 180 frames were cut before, none
+  now; Wake of the Ravager's labels stay whole through a swing and its damage burst.
 
 **Room past the 640 KB** (9 December, both games, with and without the mod; Daaki)
 - The overlays' code (about 250 KB) runs from above the first megabyte under segment names of its
