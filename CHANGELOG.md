@@ -13,6 +13,12 @@ What changed, newest first. The dates are the commits'.
   and drew the 4:3 screen. Those reads now take upper memory too (`runtime/guest_data.h`), with a unit
   test in `tests/wide_units.sh`.
 
+**A Windows play check before a release** (12 December, for contributors)
+- The windows-loader-play workflow runs on demand (Actions, Run workflow) for any build run and mod
+  commit: it plays each game through the Loader on a Windows runner, with the scenarios in
+  `tests/windows_play/`, and fails when the program never reads the Loader's party file. docs/RELEASE.md
+  lists it before tagging.
+
 ## 0.2.3 alpha (10 December 2026; for Obsidian Edition 2.21.3)
 
 **The build and test tools fail when they should** (10 December, for contributors; Codex's review,
