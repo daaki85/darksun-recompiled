@@ -1,9 +1,15 @@
-# A test of a release build before it ships, not part of the checks: each game played on a Windows
-# runner through the Obsidian Edition's Loader (its "Play" path, Dark Sun Recompiled the engine),
-# scripted (tests/windows_loader_play.py, the timelines in tests/windows_play/<game>.env), to see the
-# wide inventory's Windows-only faults fixed (the Loader's party file read: class and kit lines, READ,
-# claw and bite THAC0). The program is the release zip a build run made (RECOMPILED_RUN), the mod its
-# obsidian-edition folder at MOD_COMMIT (a test package is that folder zipped, with DOSBox-X).
+# A check of a build before it ships, not part of the pull request checks: each game played on a
+# Windows runner through the Obsidian Edition's Loader (its "Play" path, Dark Sun Recompiled the
+# engine), scripted (tests/windows_loader_play.py, a timeline per scenario in
+# tests/windows_play/<scenario>.env). Run it from the Actions tab (Run workflow) before a release:
+#   build_run  a build.yml run whose darksun-recompiled-windows-x64 artifact is the program under test
+#              (empty: the newest successful build of main)
+#   mod_ref    the mod's branch, tag or commit whose obsidian-edition folder is the Loader (default
+#              obsidian-edition)
+#   scenarios  the timelines to play, by name, space-separated (default "sl ravager": each game's
+#              wide inventory with the Loader's party file, and Shattered Lands' desktop check)
+# A scenario fails when the Loader never wrote its party file, or (unless it sets NO_PARTY_CHECK) the
+# program never read it: the wide inventory never drew (0.2.3 alpha, both games, 2026-12-12).
 #
 # The games come from the owner's private installers (INSTALL_FILES_TOKEN), as build.yml's. The
 # pictures are the game's, and this repository's artifacts and logs are public: they leave the runner
@@ -12,25 +18,75 @@
 # lines, the Loader's party file decoded) are the mod's and the program's own words.
 name: windows-loader-play
 on:
-  push:
-    branches: ['claude/windows-wide-sheet-check']
   workflow_dispatch:
+    inputs:
+      build_run:
+        description: 'build.yml run id of the program under test (empty: the newest successful build of main)'
+        required: false
+        default: ''
+      mod_ref:
+        description: "the mod's branch, tag or commit"
+        required: false
+        default: 'obsidian-edition'
+      scenarios:
+        description: 'scenarios from tests/windows_play/, space-separated'
+        required: false
+        default: 'sl ravager'
+  # (a change to the check itself, on a branch, plays the default scenarios on main's newest build)
+  push:
+    branches-ignore: [main]
+    paths: ['tests/windows_play/**', 'tests/windows_loader_play.py', 'tests/windows_desktop_check.py',
+            '.github/workflows/windows-loader-play.yml']
 permissions:
   contents: read
   actions: read
-env:
-  RECOMPILED_RUN: '48862966904'    # build run of main 6136da5 (0.2.3 alpha)
-  MOD_COMMIT: 'ef18ba9fbb614b8fe543ab1a8f91b721ae3823c8'   # obsidian-edition, 2026-12-12
 jobs:
+  setup:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.pick.outputs.run }}
+      mod: ${{ steps.pick.outputs.mod }}
+      scenarios: ${{ steps.pick.outputs.scenarios }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The build, the mod and the scenarios
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.build_run }}
+          MOD_REF: ${{ inputs.mod_ref || 'obsidian-edition' }}
+          SCENARIOS: ${{ inputs.scenarios || 'sl ravager' }}
+        run: |
+          if [ -z "$RUN" ]; then
+            RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?branch=main&status=success&per_page=1" \
+              --jq '.workflow_runs[0].id')
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq '"the program: build run \(.id), \(.head_branch) \(.head_sha[:7]) \(.created_at)"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts" \
+            --jq '.artifacts[] | select(.name == "darksun-recompiled-windows-x64") | if .expired then error("its Windows zip has expired") else "its Windows zip: \(.size_in_bytes) bytes" end'
+          MOD=$(gh api "repos/daaki85/darksun-obsidian-edition/commits/$MOD_REF" --jq .sha)
+          echo "the mod: $MOD_REF = $MOD"
+          list=""
+          for s in $SCENARIOS; do
+            [ -f "tests/windows_play/$s.env" ] || { echo "::error::no scenario tests/windows_play/$s.env"; exit 1; }
+            list="$list${list:+,}\"$s\""
+          done
+          { echo "run=$RUN"; echo "mod=$MOD"; echo "scenarios=[$list]"; } >> "$GITHUB_OUTPUT"
+          { echo "Program: build run [$RUN](https://github.com/$GITHUB_REPOSITORY/actions/runs/$RUN)"
+            echo; echo "Mod: $MOD_REF = $MOD"; echo; echo "Scenarios: $SCENARIOS"; } >> "$GITHUB_STEP_SUMMARY"
   play:
+    needs: setup
     runs-on: windows-latest
     timeout-minutes: 40
     defaults: { run: { shell: bash } }
     strategy:
       fail-fast: false
       matrix:
-        game: [ravager, sl]
-    name: play (${{ matrix.game }})
+        scenario: ${{ fromJSON(needs.setup.outputs.scenarios) }}
+    name: play (${{ matrix.scenario }})
+    env:
+      RECOMPILED_RUN: ${{ needs.setup.outputs.run }}
+      MOD_COMMIT: ${{ needs.setup.outputs.mod }}
     steps:
       - uses: actions/checkout@v4
       - name: The release zip the build run made
@@ -44,10 +100,9 @@ jobs:
         with: { python-version: '3.12' }
       - run: python -m pip install -q pillow
       - name: Is the installers' token set?
-        id: games
         env: { TOKEN: "${{ secrets.INSTALL_FILES_TOKEN }}" }
         run: |
-          if [ -n "$TOKEN" ]; then echo "have=1" >> "$GITHUB_OUTPUT"; else echo "no INSTALL_FILES_TOKEN secret"; exit 1; fi
+          if [ -z "$TOKEN" ]; then echo "::error::no INSTALL_FILES_TOKEN secret"; exit 1; fi
       - name: The installers (private)
         uses: actions/checkout@v4
         with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false }
@@ -61,20 +116,26 @@ jobs:
           git clone -q --filter=blob:none https://github.com/daaki85/darksun-obsidian-edition mod
           git -C mod checkout -q --detach "$MOD_COMMIT"
           git -C mod log -1 --format='the mod at %h %cs %s'
-      - name: Play ${{ matrix.game }} through the Loader
+      - name: Play ${{ matrix.scenario }} through the Loader
         run: |
-          . tests/windows_play/${{ matrix.game }}.env
-          python tests/windows_loader_play.py --game ${{ matrix.game }} --mod mod/obsidian-edition \
-            --sl-dir game/ds1 --rav-dir game/ds2 --dsun rel/darksun-recompiled/dsun.exe \
-            --save "mod/playtest/saves/$SAVE" --input "$INPUT" --seconds "$SECONDS_TO_RUN" --out out \
-            | tee -a play.txt; status=${PIPESTATUS[0]}
-          { echo "### ${{ matrix.game }}"; echo '```'; cat play.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          . tests/windows_play/${{ matrix.scenario }}.env
+          status=0; set +e   # (a run's FAIL must not stop the next)
+          for run in $(seq 1 "${RUNS:-1}"); do   # (RUNS: the same timeline again, the program started anew)
+            out=out; [ "$run" -gt 1 ] && out=out/run$run
+            echo "=== run $run" | tee -a play.txt
+            python tests/windows_loader_play.py --game "${GAME:-sl}" --mod mod/obsidian-edition \
+              --settings "${SETTINGS:-}" ${NO_PARTY_CHECK:+--no-party-check} \
+              --sl-dir game/ds1 --rav-dir game/ds2 --dsun rel/darksun-recompiled/dsun.exe \
+              --save "mod/playtest/saves/$SAVE" --input "$INPUT" --seconds "$SECONDS_TO_RUN" --out "$out" \
+              | tee -a play.txt; s=${PIPESTATUS[0]}; [ "$s" -ne 0 ] && status=$s
+          done
+          { echo "### ${{ matrix.scenario }}"; echo '```'; grep -v '^ *[0-9.]* \[' play.txt | tail -60; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $status
-      # Shattered Lands' part also starts the release as a player does, on the runner's desktop: the
+      # The "sl" scenario also starts the release as a player does, on the runner's desktop: the
       # picker (Launch, Rebuild), the Loader's start, the pointer in a real window, and the box a
       # second start gets while the game runs (tests/windows_desktop_check.py).
       - name: The picker, the Loader's start and a second start, on the desktop
-        if: always() && matrix.game == 'sl'
+        if: always() && matrix.scenario == 'sl'
         timeout-minutes: 10
         run: |
           python tests/windows_desktop_check.py --dsun rel/darksun-recompiled/dsun.exe \
@@ -84,21 +145,47 @@ jobs:
       - name: The pictures and logs, encrypted
         if: always()
         run: |
-          . tests/windows_play/${{ matrix.game }}.env
+          . tests/windows_play/${{ matrix.scenario }}.env
           mkdir -p pack
-          python - "$SHOTS_FROM" "${SHOTS_KEEP:-}" <<'PY'
+          python - "$SHOTS_FROM" "${SHOTS_KEEP:-}" "${SHOTS_TO:-99999}" "${SHOTS_FULL:-}" "${GIF:-}" <<'PY'
           import glob, os, sys
           from PIL import Image
-          first = int(sys.argv[1])
+          first, last = int(sys.argv[1]), int(sys.argv[3])
           keep = {int(n) for n in sys.argv[2].split()}  # (only these seconds, when given: the log stays small)
-          for p in sorted(glob.glob('out/shots/*.bmp')):
+          full = {int(n) for n in sys.argv[4].split()}  # (SHOTS_TO given: the rest at half size, for a GIF)
+          for p in sorted(glob.glob('out/shots/*.bmp') + glob.glob('out/run*/shots/*.bmp')):
               name = os.path.basename(p)[:-4]
-              if name.startswith('shot_') and (int(name[5:]) < first or keep and int(name[5:]) not in keep):
+              parts = p.replace(os.sep, '/').split('/')
+              run = parts[-3] if parts[-3].startswith('run') else ''
+              n = int(name[5:]) if name.startswith('shot_') else None
+              if n is not None and (n < first or n > last or keep and n not in keep):
                   continue
-              Image.open(p).convert('RGB').save(f'pack/{name}.png', optimize=True)
+              im = Image.open(p).convert('RGB')
+              if n is not None and last < 99999 and n not in full:
+                  im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
+              im.save(f'pack/{run + "_" if run else ""}{name}.png', optimize=True)
+          # GIF="FROM TO WIDTH [x0,y0,x1,y1]": the seconds FROM-TO as one GIF, 2 frames a second (a crop of
+          # the 1920x1080 picture first, when given), WIDTH pixels wide
+          if sys.argv[5]:
+              g = sys.argv[5].split()
+              a, b, w = int(g[0]), int(g[1]), int(g[2])
+              box = tuple(int(v) for v in g[3].split(',')) if len(g) > 3 else None
+              frames = []
+              for n in range(a, b + 1):
+                  p = f'out/shots/shot_{n:03d}.bmp'
+                  if not os.path.exists(p):
+                      continue
+                  im = Image.open(p).convert('RGB')
+                  if box:
+                      im = im.crop(box)
+                  im = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
+                  frames.append(im.quantize(256))
+              if frames:
+                  frames[0].save('pack/play.gif', save_all=True, append_images=frames[1:], duration=500, loop=0, optimize=True)
           PY
           [ -d out/desktop ] && cp out/desktop/* pack/
           for f in out/dsun.log out/build.log out/play.log out/party.txt play.txt; do [ -f "$f" ] && cp "$f" pack/; done
+          for d in out/run*; do [ -f "$d/dsun.log" ] && cp "$d/dsun.log" "pack/$(basename "$d")_dsun.log"; done
           tar -cf shots.tar pack
           openssl rand -hex 32 | tr -d '\r\n' > k.txt   # (no line end: Windows' openssl and Linux's read a CRLF one differently)
           openssl pkeyutl -encrypt -pubin -inkey tests/windows_play/shots-key.pem -pkeyopt rsa_padding_mode:oaep -in k.txt -out key.bin
@@ -111,7 +198,7 @@ jobs:
           echo "=====SHOTS-BEGIN====="; base64 -w 76 enc/shots.tar.enc; echo "=====SHOTS-END====="
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "windows-loader-play-${{ matrix.game }}-encrypted", path: enc, retention-days: 7 }
+        with: { name: "windows-loader-play-${{ matrix.scenario }}-encrypted", path: enc, retention-days: 7 }
       - name: Nothing made from the game left behind
         if: always()
         run: rm -rf game install mod out pack rel/darksun-recompiled/build
