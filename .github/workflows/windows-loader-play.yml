@@ -138,6 +138,7 @@ jobs:
         if: always() && matrix.scenario == 'sl'
         timeout-minutes: 10
         run: |
+          set +e   # (a FAIL still writes the summary below; the step fails by its exit status)
           python tests/windows_desktop_check.py --dsun rel/darksun-recompiled/dsun.exe \
             --mod mod/obsidian-edition --sl-dir game/ds1 --out out/desktop | tee -a play.txt; status=${PIPESTATUS[0]}
           { echo "### desktop"; echo '```'; grep -v '^picture' play.txt | tail -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

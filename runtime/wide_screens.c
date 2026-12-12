@@ -459,14 +459,14 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
         if (every) next_dump=host_us()+1000000;
         if (strcmp(line,last) || every) {
             static unsigned dumps;
-            const char *dump=SDL_getenv("DS_WIDE_MEMDUMP");   /* the guest's 640 KB at each change */
+            const char *dump=SDL_getenv("DS_WIDE_MEMDUMP");   /* the guest's first 1 MB at each change (upper memory too: the far heap's blocks) */
             strcpy(last,line);
             fprintf(stderr,"[wide-probe] %.1f %s\n",host_us()/1e6,line);
             if (dump && *dump) {
                 char name[1024];
                 snprintf(name,sizeof name,"%s.%u",dump,dumps++);
                 FILE *f=fopen(name,"wb");
-                int ok=f && fwrite(cpu->mem,1,0xa0000,f)==0xa0000;
+                int ok=f && fwrite(cpu->mem,1,0x100000,f)==0x100000;
                 if (f && fclose(f)) ok=0;
                 if (ok) fprintf(stderr,"[wide-probe] memory in %s (DS %04X)\n",name,ds);
                 else fprintf(stderr,"[wide-probe] could not write %s\n",name);

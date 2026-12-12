@@ -15,6 +15,7 @@
  * full, go to Borland's heap as before. DS_FAR_HEAP=0 sends every block there.
  */
 #include "runtime.h"
+#include "wide.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -166,10 +167,29 @@ static uint16_t big_block(CPU *cpu, uint32_t n)
     return seg;
 }
 
+/* A wide pass (wide.c) runs the game's drawing in a copy of its memory, thrown away after; this block
+ * list is the host's, the real game's. So a pass never changes it: its farmalloc goes to Borland's own heap
+ * (in the copy), its farfree of an upper block keeps the block (the real game still owns it), and its
+ * farrealloc of one answers in place or with no block. */
+static int pass_far_heap(CPU *cpu, int kind)
+{
+    if (kind == 0) return 0;
+    uint16_t off = mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + 4)), seg = mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + 6));
+    int i = seg >= g_lo && seg < g_hi ? up_find(seg) : -1;
+    if (i < 0) return 0;                      /* (one of Borland's, or NULL: Borland's own, in the copy) */
+    if (kind == 2) {
+        uint32_t n = stack32(cpu, 8);
+        if (n && n <= 0xFFF0u - 4u && ((n + 4 + 15) >> 4) <= g_blk[i].paras) { cpu->dx = seg; cpu->ax = off; }
+        else cpu->dx = cpu->ax = 0;
+    }
+    return 1;
+}
+
 int recomp_far_heap(CPU *cpu, int kind)
 {
     if (g_nblk < 0) heap_setup();
     if (!g_nblk) return 0;
+    if (wide_drawing) return pass_far_heap(cpu, kind);
     if (kind == 0) {                          /* farmalloc(unsigned long n) */
         uint16_t seg = big_block(cpu, stack32(cpu, 4));
         if (!seg) return 0;

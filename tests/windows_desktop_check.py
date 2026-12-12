@@ -277,6 +277,7 @@ def main():
         else:
             run.shot("no-second-picker")
             print("FAIL: no second picker")
+            return 1
         return 0
     finally:
         log = os.path.join(home, "loader.log")

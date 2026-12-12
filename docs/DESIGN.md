@@ -527,6 +527,10 @@ per-function constant.)
   off, and its rule-gated code (the creation screen's weapon window and
   psionic picks, among much else) never runs: the convergence and the
   suite set the Loader's defaults (`game.rules_from_settings`).
+- `DS_DIV0_TRACE=1`: a divide error's line adds the call chain. `DS_DIALOG_SHOT=<file.bmp>`: saves a
+  picker message's picture and closes it. `DS_WIDE_ITEM_TRACE`, `DS_WIDE_SHOP_TRACE`: log the item
+  parchment's and the shop shelf's reads. `DS_RAV_REFERENCE=1`: the sequel's outer map drawn by the
+  game's own sprite code instead of the native one. `DS_BUILD_ARGS`: extra arguments for the builder.
 - A miss prints the call chain and the bytes at the address; a timeout prints
   the last functions entered and where the game is.
 - `DS_SP_WATCH=<ss>:<sp>` (hex): the call chain the first time that stack goes below the mark.
