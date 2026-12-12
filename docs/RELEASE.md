@@ -45,6 +45,12 @@ the check, and its self-test, before the zip is uploaded).
    CI's windows jobs do the building and starting for all four games from the zip itself
    (`tools/bench_title.sh` for Shattered Lands, `tools/release_smoke.sh` for the sequel and both
    games with the mod); the window and the pointer still want a person.
+   Then run the **windows-loader-play** workflow (Actions, Run workflow) on that build run and the
+   mod commit the release is for: it plays each game through the Loader on a Windows runner and fails
+   when the wide inventory never read the Loader's party file (it caught exactly that in 0.2.3). Its
+   pictures are encrypted to `tests/windows_play/shots-key.pem`; the owner's project holds the key.
+   Other scenarios (`tests/windows_play/*.env`: pointer, fights, combat log, relaunch) can be named in
+   its `scenarios` input.
 4. docs/STATUS.md says what was played through on this build, and what was not.
 5. CHANGELOG.md has the release's section, with an entry for every user-visible pull request merged
    since the last tag (`git log --first-parent <last tag>..main`), none of them left under an older
