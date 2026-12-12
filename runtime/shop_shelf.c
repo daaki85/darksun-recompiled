@@ -1,11 +1,12 @@
 #include "shop_shelf.h"
+#include "guest_data.h"
 #include <string.h>
 
 static int record(CPU *c,unsigned table,unsigned index,unsigned size,const uint8_t **out)
 {
     unsigned off=(table&65535)+index*size;
     unsigned at=(table>>16)*16+off;
-    if (!table || off+size>65536 || at+size>0xa0000) return 0;
+    if (!table || off+size>65536 || !guest_data(at,size)) return 0;
     *out=c->mem+at;
     return 1;
 }
