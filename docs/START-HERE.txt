@@ -16,6 +16,8 @@ DARK SUN RECOMPILED - HOW TO START
    5  Transfer a party               (when both games are installed)
 
    Click one, or press its number and Return. Escape closes the window.
+   A button says Launch when its game is built and starts at once, Build
+   when it is made first from your copy (a few minutes, once).
 
    - A game marked "Not found yet": click it and choose the game's GOG
      folder (the one with DSUN.EXE). It is remembered.

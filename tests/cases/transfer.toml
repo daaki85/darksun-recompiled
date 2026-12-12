@@ -13,5 +13,8 @@ screen = [
   { at = 5, ref = "list", min_colours = 3 },
   { at = "final", ref = "done", min_colours = 2 },
 ]
+# The utility ends by itself, its notes on the screen, with DOS exit code 211 (D3h: its own, at INT 21h
+# 4Ch; seen in CI 2026-12-10), which the program passes on; a crash would end with another.
+exit = 211
 keeps = ["CHARSAVE.GFF"]
 changes = ["CHARSAVE.GFF"]

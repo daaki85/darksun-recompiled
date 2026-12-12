@@ -6,10 +6,10 @@ comes next, by phase, is in [PLAN.md](PLAN.md).
 
 ## The release
 
-The latest release is the **0.2.1 alpha** (8 December 2026, for Obsidian Edition 2.21.1), a Windows zip
+The latest release is the **0.2.3 alpha** (10 December 2026, for Obsidian Edition 2.21.3), a Windows zip
 and a Linux tarball that build each game from the player's own GOG copy on its first start
-([RELEASE.md](RELEASE.md)); the 0.2.0 alpha brought the wide view, the zoom, the Linux download and
-the Loader's window sizes ([0.2.1](releases/v0.2.1-alpha.md), [0.2.0](releases/v0.2.0-alpha.md)).
+([RELEASE.md](RELEASE.md)). What each brought is in its notes ([0.2.3](releases/v0.2.3-alpha.md), [0.2.2](releases/v0.2.2-alpha.md), [0.2.1](releases/v0.2.1-alpha.md),
+[0.2.0](releases/v0.2.0-alpha.md)).
 
 ## The games
 
@@ -31,6 +31,11 @@ character creation with the mod, and every other window ([WIDE-SCREENS.md](WIDE-
 owner has played it on Windows in both games with the mod (the arena guard fight, the sequel's
 merchant). The regression cases run the classic picture; the wide view has its own unit checks
 (`tests/wide_*`).
+
+**Memory.** The overlays' code runs from above the first megabyte and the game's big blocks
+(its picture pool, sound buffers, the drivers) come from the upper memory that frees, so both games
+have about three times DOSBox's free memory with a map open ([DESIGN.md](DESIGN.md), "The pipeline").
+Played on it so far: the regression cases and the scripted runs in the pull request that made it.
 
 **Windows and Linux.** The owner plays both games with the mod on Windows. CI builds the Windows zip
 and starts each game from it, and builds the Linux download.

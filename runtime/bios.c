@@ -819,7 +819,7 @@ void wide_xms_reset(void) { memset(xms_copied, 0, sizeof xms_copied); }
 static uint8_t *xms_ptr(CPU *cpu, uint16_t h, uint32_t off, uint32_t len)
 {
     if (h == 0) {                                 /* conventional seg:off */
-        uint32_t lin = ((off >> 16) << 4) + (off & 0xFFFF);
+        uint32_t lin = SEG_OFF(off >> 16, off & 0xFFFF);
         return lin <= MEM_SIZE && len <= MEM_SIZE - lin ? cpu->mem + lin : NULL;
     }
     if (h >= XMS_HANDLES || !g_xms[h].used) return NULL;
@@ -842,7 +842,7 @@ static uint8_t *xms_ptr(CPU *cpu, uint16_t h, uint32_t off, uint32_t len)
 static int xms_vga(uint16_t h, uint32_t off, uint32_t len, uint32_t *lin)
 {
     if (h) return 0;
-    *lin = ((off >> 16) << 4) + (off & 0xFFFF);
+    *lin = SEG_OFF(off >> 16, off & 0xFFFF);
     return *lin >= 0xA0000 && *lin + len <= 0xB0000;
 }
 

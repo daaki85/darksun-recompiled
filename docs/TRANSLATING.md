@@ -88,7 +88,7 @@ Dark Sun Recompiled only. (The Obsidian Edition's script tools read kind 2 the s
 
 ## The wide view's own text
 
-The wide view (on by default; not yet in a release) draws some words of its own: the item
+The wide view (on by default since the 0.2.0 alpha) draws some words of its own: the item
 parchment's row names (Value, Hands, Material, Small / Large, Hit, Weapon), the character sheet's
 labels and the creation parchment's headings. They are in the program's code, in English, and
 `DSUN_STRINGS.TXT` does not reach them. The item parchment also finds its rows by the English

@@ -77,11 +77,13 @@ Lands ([Figures in the outer map](SHATTERED-LANDS-WIDE.md#figures-in-the-outer-m
 Tyr flips every 42 ms at rest, and between flips a figure that moves redraws
 its pages on the guest's tick.
 
-For the reduced-rate trial, set `DS_WIDE=1 DS_RAV_RIM_HZ=20` or use
-`15`. The compositor shifts the previous rim in world coordinates and
+A reduced rim rate, `DS_RAV_RIM_HZ=20` or `15` (the Obsidian Edition
+Loader's **Wake of the Ravager's map edge**; any other value draws every
+frame), changes the redraw: the compositor shifts the previous rim in world coordinates and
 refreshes one quadrant per eligible flip, with a full fill after entry or a
 large camera jump. These settings cap the refresh rate. The effective rate
-also depends on guest flips. The stock centre is sampled at every present.
+also depends on guest flips. The centre is still drawn at every flip, by its own pass
+([one picture](SHATTERED-LANDS-WIDE.md#one-picture-the-centre-from-the-passes)).
 The packaged benchmark measures intervals between game flips and intervals
 between completed 1920×1080 SDL software presentations separately.
 
@@ -116,6 +118,11 @@ checkpoint changed 164,485 rim indices. A fixture placed one lantern
 carrier two pixels beyond the centre's right edge in the private lighting
 snapshot. The light remap changed 1,247 rim indices beyond the ambient
 tint on that frame. The fixture uses the stock drawn background.
+
+The lights follow Shattered Lands' ([Helper lighting](SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification)),
+with the sequel's own places: the `DSCLOGR1` helper, NIGHT at header +2138, the draw list at DS:67B7h
+(count DS:264Eh) for the party's four lights, and the map's own lights from every thing with a
+profile over the whole wide map, at the sizes the helper gives (`light_world` in `runtime/wide.c`).
 
 The sprite implementation also passed a two-process replay in Tyr and in
 the opening ambush. Both following native frames matched across 256,000

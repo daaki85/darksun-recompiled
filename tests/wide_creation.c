@@ -64,7 +64,13 @@ int main(void)
     at += (size_t)snprintf(big + at, sizeof big - at, "discipline 3\ntitle Telepathy\ntext Mind.\nend\n");
     assert(creation_index_parse(big, at) == 151 && creation_discipline(0x20)
            && !strcmp(creation_discipline(0x20)->title, "Telepathy"));
-    char bad[] = "DSS1\n";
+    /* A screen of its own over the board (VIEW CHARACTER, 11500 at 0,9 320x189) covers it; the
+     * board itself, its menus and the pick windows do not. */
+    assert(creation_covering(11500, 0, 9, 320, 189));
+    assert(!creation_covering(3011, 0, 0, 320, 200) && !creation_covering(19503, 0, 0, 320, 200));
+    assert(!creation_covering(3022, 210, 88, 110, 64) && !creation_covering(3021, 53, 9, 214, 182));
+    assert(!creation_covering(17500, 65, 41, 189, 117));
+        char bad[] = "DSS1\n";
     assert(creation_index_parse(bad, strlen(bad)) == 0 && !creation_find("class 3"));
     return 0;
 }

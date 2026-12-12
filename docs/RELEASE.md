@@ -13,7 +13,8 @@ tagged (Tagging, below); the checklist is what comes before.
   with their licences and where their source is), the licences of what is linked in
   (SDL2, Nuked OPL3, stb_vorbis, Spleen, mt32emu), `README.md`, `PLAYING.md`.
 - `darksun-recompiled-linux-x64.tar.gz` (`tools/package_linux.sh`), with the native launcher,
-  builder sources and notices. The linux-release job targets Ubuntu 22.04 and checks the tarball.
+  builder sources and notices, `README.md` and `PLAYING.md` (`tools/stage_release_builder.sh`, shared
+  with the zip). The linux-release job targets Ubuntu 22.04 and checks the tarball.
   The smoke job extracts it on Ubuntu 24.04 and, with the installers' secret, builds Shattered
   Lands and compares its title screen against the regression reference.
 - The tagged source.
@@ -30,7 +31,9 @@ the check, and its self-test, before the zip is uploaded).
 ## Before tagging
 
 1. `python3 tests/run.py` passes alone (not beside a compile: the cases are timed; `-j 4` runs four
-   at a time, as CI does, on a machine with four cores or more).
+   at a time, as CI does, on a machine with four cores or more). Every case plays in its own copy of
+   the game folders, so your own saves and rosters in `game/` stay as they were (needs Python 3.11
+   or later and Pillow: [BUILDING.md](BUILDING.md)).
 2. The entry-point lists for every mod release the zip is meant for are in `entries/`
    (`tools/build_mod.sh`, `tools/converge_mod.sh`, `tools/entries.sh save build/ds1o`, the lists
    committed, with the `carry.txt` that `save` writes; CI's `entries_carry.py check` fails without
@@ -43,7 +46,9 @@ the check, and its self-test, before the zip is uploaded).
    (`tools/bench_title.sh` for Shattered Lands, `tools/release_smoke.sh` for the sequel and both
    games with the mod); the window and the pointer still want a person.
 4. docs/STATUS.md says what was played through on this build, and what was not.
-5. CHANGELOG.md has the release's section.
+5. CHANGELOG.md has the release's section, with an entry for every user-visible pull request merged
+   since the last tag (`git log --first-parent <last tag>..main`), none of them left under an older
+   release's heading.
 6. README.md's "Status: alpha" section names this release, and no longer lists what it ships as
    coming with the next one.
 
@@ -59,8 +64,9 @@ as its `release_tag` (`gh api repos/daaki85/darksun-recompiled/actions/workflows
 -f ref=main -f inputs[release_tag]=vX.Y`): the release then makes the tag on that commit.
 
 After both smoke jobs pass, the workflow's `publish` job publishes the Windows zip and Linux
-tarball from the tagged commit. It uses `docs/releases/<tag>.md` as the release text. Include the
-notes from `docs/releases/unreleased.md` and merge the tag-specific file before tagging.
+tarball from the tagged commit, with `docs/releases/<tag>.md` as the release text: merge that file
+before tagging, or the job stops. It then tells Decomp Buddy, which lists the project from
+`.decompbuddy.json` (keep its description and status in step with the README's).
 
 An alpha uses the tag `vX.Y-alpha` and is published as a full release marked latest so it appears
 on the repository page. The title and release text identify it as an alpha. The text names the
@@ -89,7 +95,7 @@ A change to Markdown files or `docs/` alone starts no run. A new push to a pull 
 the workflow's other runs, so it gets the runners to itself, and starts them again when it is done.
 
 The suite runs four cases side by side (`tests/run.py -j 4`, each in its own copy of the game
-folders): the cases run in real time, so one after another they take about 24 minutes. The Linux
+folders, as one at a time does too): the cases run in real time, so one after another they take about 24 minutes. The Linux
 job keeps a compiler cache (ccache) between runs, so a run compiles again only what changed; as
 everything it compiles is made from a game, GitHub keeps it as one file encrypted with the
 installers' secret, which a run without the secret can't open.

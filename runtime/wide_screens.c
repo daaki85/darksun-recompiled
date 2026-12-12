@@ -1459,6 +1459,42 @@ static void copy_line(char *dest,size_t cap,const char *src,size_t len)
     dest[len]=0;
 }
 
+/* A piece of a speech as the game gives it, line breaks kept (a "\r\n" or a lone "\r" as one
+ * "\n"). The game's box starts a new line at each one: its scripts put a "\n" piece of their own
+ * between sentences ("Citizens of Draj!", "\n", "\n", "Before you is..."), and the spaces in a
+ * speech are in its pieces ("Do not worry, ", "Gerakis", ". Your turn..."). A piece copied without
+ * its breaks glued the sentences ("Draj!Before"). */
+static void append_piece(char *dest,size_t cap,const char *src,size_t len)
+{
+    size_t n=0;
+    for (size_t i=0;i<len && n+1<cap;i++) {
+        if (src[i]=='\r') { dest[n++]='\n'; if (i+1<len && src[i+1]=='\n') i++; }
+        else dest[n++]=src[i];
+    }
+    dest[n]=0;
+}
+
+/* The speech as the wide box prints it: the game's line breaks (a blank line between paragraphs,
+ * as the game's own box has them) with none before the first word or after the last. When that
+ * is too tall for the box, the paragraphs' blank lines go (a break alone), then every break (a
+ * space, unless one is already there): the text is never run together. */
+static void speech_layout(char *out,size_t cap,const char *text,int breaks)
+{
+    size_t n=0;
+    while (*text=='\n' || *text==' ') text++;
+    for (const char *p=text;*p && n+1<cap;) {
+        if (*p!='\n') { out[n++]=*p++; continue; }
+        int run=0;
+        while (*p=='\n') { run++; p++; }
+        if (!*p) break;
+        if (breaks==2) for (int i=0;i<run && n+1<cap;i++) out[n++]='\n';
+        else if (breaks==1) out[n++]='\n';
+        else if (n && out[n-1]!=' ' && *p!=' ') out[n++]=' ';
+    }
+    while (n && (out[n-1]=='\n' || out[n-1]==' ')) n--;
+    out[n]=0;
+}
+
 void wide_screen_text(CPU *c,int kind)
 {
     if (kind==9 || kind==10) {
@@ -1580,7 +1616,7 @@ void wide_screen_text(CPU *c,int kind)
         return;
     }
     size_t used=fresh_speech?0:strlen(speech_text);
-    copy_line(speech_text+used,sizeof speech_text-used,s,len);
+    append_piece(speech_text+used,sizeof speech_text-used,s,len);
     fresh_speech=0;
 }
 
@@ -1693,9 +1729,14 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *
     speech.h=speech.h<290?speech.h:290;
     if (*speech_text) {
         PanelRect body={speech.x+35,speech.y+22,speech.w-CONVERSATION_CONTROLS_WIDTH-70,speech.h-42};
-        if (conversation_text(NULL,body,speech_text,yellow)) {
+        static char shown[sizeof speech_text];
+        for (int breaks=2;breaks>=0;breaks--) {
+            speech_layout(shown,sizeof shown,speech_text,breaks);
+            if (!*shown) break;
+            if (!conversation_text(NULL,body,shown,yellow)) continue;
             conversation_slab(dst,palette,speech);
-            conversation_text(dst,body,speech_text,yellow);
+            conversation_text(dst,body,shown,yellow);
+            break;
         }
     }
     if (!replies(top_id) || !nchoices) return;

@@ -1,14 +1,18 @@
 # Dark Sun Recompiled
 
+[![Shattered Lands on Decomp Buddy](https://decompbuddy.com/badge.svg)](https://decompbuddy.com/games/dark-sun-shattered-lands-ibm-pc-ms-dos)
+[![Wake of the Ravager on Decomp Buddy](https://decompbuddy.com/badge.svg)](https://decompbuddy.com/games/dark-sun-wake-of-the-ravager-ibm-pc-ms-dos)
+
 SSI's *Dark Sun: Shattered Lands* (1993) and *Dark Sun: Wake of the Ravager* (1994), running as
 native Windows and Linux programs instead of in DOSBox. The games' own 16-bit DOS code is
 translated once to C and compiled for your PC; what is left emulated is the small world around it
 (DOS, the BIOS, the VGA, the timer, the mouse, the sound cards). The rules, the dice and the
 scripts are the games' own, so saves move back and forth between this program and DOSBox.
 
-![The same street in Tyr at noon and at 11 at night, the party's torch lighting them (Wake of the Ravager with the Obsidian Edition)](docs/img/wide-tyr-day-night.png)
+![The same street in Tyr at noon and at 11 at night, the Eternal Light Coin's wide pool of light around the party (Wake of the Ravager with the Obsidian Edition)](docs/img/wide-tyr-day-night.png)
 
-*Wake of the Ravager with the Obsidian Edition: a street in Tyr at noon and at 11 at night, the party's torch lighting them.*
+*Wake of the Ravager with the Obsidian Edition: a street in Tyr at noon and at 11 at night, where the Eternal Light
+Coin at the leader's neck lights the cobbles around the party and the corner of the house beside it.*
 
 > **No game inside.** This repository and its downloads hold none of either game. The first time
 > you start a game, the program builds it on your computer from your own GOG copy (a few minutes,
@@ -36,7 +40,8 @@ scripts are the games' own, so saves move back and forth between this program an
   warm at night. A torch in hand, a hooded lantern in its own square or the Eternal Light Coin at
   the neck lights the party, and fires, braziers, wall torches and townsfolk's lanterns light
   their corners of the map. Night changes the rules too: thieves hide better, and races without
-  infravision shoot at -2 in the dark. It is a switch in the Loader's Options (**Day and night**,
+  infravision hit an unlit foe 1 worse by moonlight and 3 worse by starlight, and can't shoot at
+  one by starlight. It is a switch in the Loader's Options (**Day and night**,
   on by default; from the mod's 2.21.0).
 - **Sound** as the games had it: FM music on an emulated OPL3, digital speech and effects through
   an emulated Sound Blaster, and, with your own ROMs or patches, Roland MT-32 or Gravis UltraSound
@@ -50,7 +55,8 @@ scripts are the games' own, so saves move back and forth between this program an
 
 ## Status: alpha
 
-Both games play from their intros through the opening areas, checked against DOSBox (the dice, the saves, the fights):
+Both games are partly playable: an alpha, not yet played from start to finish. Each plays from its
+intro through the opening areas, checked against DOSBox (the dice, the saves, the fights):
 *Shattered Lands*' arena and slave pens and, with the mod, the sewers as far as the Tari warren;
 *Wake of the Ravager*'s Tyr and, with the mod, the Templar quarter to Kalaobuta's fight. Past
 that is untested and may stop with an error: keep your DOSBox installation, and report what you
@@ -58,16 +64,14 @@ find in the [issue tracker](https://github.com/daaki85/darksun-recompiled/issues
 [docs/STATUS.md](docs/STATUS.md) has the details, and [CHANGELOG.md](CHANGELOG.md) what changed.
 
 The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is
-0.2.1-alpha, for Windows and Linux, made for Obsidian Edition 2.21.1: fixes to the wide view. The
-0.2.0 alpha before it was the first with the wide view and the zoom, the combat log's panel, day
+0.2.3-alpha, for Windows and Linux, made for Obsidian Edition 2.21.3: the games past DOS's 640 KB. The 0.2.0 alpha was the first with the wide view and the zoom, the combat log's panel, day
 and night, the freeze report's status record and the Linux download.
 
-![The party fighting wild muls in Draj's arena at night, under the blue night light, the combat log showing the rolls](docs/img/wide-arena-night-fight.png)
+![The party fighting a slig and a screamer beetle in Draj's arena at night, under the blue night light, the combat log showing the rolls](docs/img/wide-arena-night-fight.png)
 
 *Shattered Lands with the Obsidian Edition: the party fights a bout in Draj's arena just after 11 at night, under the
-open sky, so the sand and the walls take the night's blue. The combat log, in its Detail mode, shows the rolls:
-K'ratchek the thri-kreen hits a wild mul for 10 (1d4 = 3, +7 for Strength 19), and its claw's special effect does
-nothing (d10 = 7, it works on a 1).*
+open sky, so the sand and the walls take the night's blue. The combat log, in its Detail mode, shows the rolls: a
+slig claws K'ratchek the thri-kreen for 3 (1d4 = 3), then misses with its second attack (d20 = 3, it needed 17).*
 
 ## Playing
 
@@ -102,11 +106,13 @@ to do when something goes wrong.
 | [PLAYING.md](docs/PLAYING.md) | The player's guide |
 | [BUILDING.md](docs/BUILDING.md) | Building it from source |
 | [STATUS.md](docs/STATUS.md) | What has been played and checked, game by game |
+| [PLAN.md](docs/PLAN.md) | What comes next, phase by phase |
 | [DESIGN.md](docs/DESIGN.md) | How it works: the translation, the builder, the mod, sound |
 | [WIDE-SCREENS.md](docs/WIDE-SCREENS.md) | How each screen is drawn in the wide view |
 | [TRANSLATING.md](docs/TRANSLATING.md) | Translating the games' text |
 | [TEST-SESSION.md](docs/TEST-SESSION.md) | A test session on Windows, and what to send back |
 | [RELEASE.md](docs/RELEASE.md) | How a release is made |
+| [research/](docs/research/README.md) | The measurements and investigations behind the design |
 
 ## Building from source
 
@@ -114,6 +120,12 @@ to do when something goes wrong.
 and SDL2, your own copy of the games, and `tools/build_all.sh` (with `tools/build_mod.sh` for the
 Obsidian Edition). Everything made from the games stays under `game/` and `build/`, out of git and
 out of every release.
+
+## Made with AI
+
+This project is written with AI assistance: its code, tools and documentation are written with
+Claude, Anthropic's AI model, and checked against the games running in DOSBox. Its maintainer
+directs the work, plays the builds and decides what goes in.
 
 ## Credits
 

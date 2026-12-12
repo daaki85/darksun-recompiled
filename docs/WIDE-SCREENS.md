@@ -54,7 +54,11 @@ game drew marked (7 in 8 of its pixels on the screen, where the game says it dre
 of the box is picture. Learning from what changed let lit options, reply letters, a button's edge or
 a piece of an icon ride along with the pointer off the board. A new picture (more
 than 3,200 pixels changed around the box at once: a fade, another screen) makes what lay under the
-box unknown; a pointer hidden there takes the picture beside it in its row. A picture caught while
+box unknown; a pointer hidden there takes the picture beside it in its row, unless the game's
+other Mode X page holds the same picture without the arrow (31 in 32 of the pixels within 6 of it
+the same, and different under it): then what lies under it is read from that page
+(`wide_pointer_hide_from`; a screen opened by a key with the mouse still, Shattered Lands' Effects,
+had its letters smeared). A picture caught while
 the game has its arrow lifted does not drop ours: only 30 pictures in a row without it do (the game
 hid it). A pointer cut by the screen's edge is not taken for the shape, which once left a thin bar.
 Only one copy of a marked pointer is taken for the shape: the group of its pixels (each within 2 of
@@ -62,7 +66,10 @@ the next) nearest where the game says it drew it. The game can be caught with it
 in one picture, both marked; taken whole, that pair was the shape, and ours showed as two arrows a
 fixed distance apart (Daaki's Windows video, 8 December; not seen on Linux). The other copy is still
 hidden; the log's `[wide] the game's pointer was in ... twice` line says when it happens.
-A map pass copies nothing still marked as the pointer's into the wide picture.
+A map pass copies nothing still marked as the pointer's into the wide picture, nor most of a copy
+of the current shape or any shape the game drew lately at one of its last places, marked or not
+(`wide_pointer_left_copies`): after a right click changed the shape, the game's unmarked pointer
+stayed in the map as a no-walk sign at the map's size.
 Wherever ours is drawn, every other whole copy of the shape the game draws now is hidden too (from
 the picture beside it in its row), if it lies where the game said it drew its pointer in the last 8
 places or where the mouse is (2 pixels either way): the picture is read while the game moves its
@@ -72,6 +79,13 @@ carried is also the picture in its square, and those vanished (Daaki's videos, 7
 inventory and shop board is drawn from a picture two pictures old, and there such a copy trailed
 ours at a fixed distance (Daaki's double pointer, Windows, 7 December). The log's `[wide] ... stray`
 line says when it happens.
+
+A speaker's words come to the redrawn box in the pieces the game prints them in, with the game's own
+line breaks: its scripts give a break as a piece of its own (`"Citizens of Draj!"`, `"\n"`, `"Before
+you is..."`), and the spaces sit inside the pieces (`"Do not worry, "`, `"Gerakis"`, `". Your turn"`).
+The box keeps each break and a blank line between paragraphs, as the game's 4:3 box shows them; when
+that is too tall, the blank lines go, then the breaks become spaces. (Before, the breaks were dropped
+and the sentences ran together: "Draj!Before", Notaku's "mind.In the meantime".)
 
 The talk boxes are drawn wider than the game's, but their controls column (MORE, the arrows) keeps
 the square 5×, for drawing and for clicks, its last pixel just inside the box's bevel: stretched
@@ -94,6 +108,38 @@ On the zoomed-out map, the rim (the map around the game's 320x200 view) gives th
 point of its view on the line from the middle to the mouse, for the mouse's moves and right clicks
 too: the game shows its pointer for the mode it is in there and a right click there changes the
 mode, so the pointer we draw at the mouse is always the mode chosen (it stayed on one shape before).
+
+## The inventory and shop board
+
+With the inventory (13500) under the windows on top, the board is redrawn at 16:9 from the game's
+own background (`runtime/conversation_art.c`, the player's `RESOURCE.GFF`), with the game's printed
+lines moved onto it ink for ink (`runtime/wide_screens.c`); in a shop the merchant's goods are read
+from its lists (`runtime/shop_shelf.c`). The game draws an item box a picture before it lists its
+window, so the board is taken from the newest of the last few pictures without the box.
+
+- **The item box** (15502) is drawn on a parchment docked where the character sheet is: the box's
+  picture, its name, its lines as labelled rows (Value, Hands, Material, Small / Large, Hit,
+  Weapon) and, after INFO, who can use it. INFO and the power square keep their own hit boxes
+  there; a click elsewhere on the parchment closes the box, as on the game's own.
+- **Windows over the board** (the portrait menu, a spell's text, INFO's list, a shop's question)
+  open at 5× where their corner lies on the wide board, kept on the screen, with a soft shadow in
+  place of the game's black block.
+- **Under the message bar**, with the Obsidian Edition: each member's classes in white (a priest's
+  class, cleric, druid or ranger, in its sphere's colour as the game's VIEW CHARACTER screen writes
+  it, with no "(water)" after it), then the kits in gold. A kit line too long for its row keeps
+  each kit's name and drops what follows its comma, then breaks between kits onto a second row
+  (the lines drawn closer, so the second row clears the purse's frame), and only then is written
+  smaller. The sheet's READ (languages) and a natural attack's THAC0 (a thri-kreen's claws and
+  bite) come from the same place.
+
+That text is the Loader's (its `widesheet.py`), in two files named in environment variables:
+`DS_WIDE_SHEETS` (`DSS1`: each member's classes, kits, languages and natural attacks) and
+`DS_WIDE_ITEMS` (`DSI2` to `DSI4`: by the name the item box shows, a weapon's kind, the hands each
+member needs and its trait). The party file is read whole and checked: a failed or short read
+keeps the last good copy, and its rows go only after 3 seconds without the file (the Loader
+closed). Each member's row is the one that matches the game's own sheet closest, or, for a copy
+that has drifted further, the member's own row when its race, classes and kit are the sheet's;
+`[wide-sheet]` log lines say what each read found and why a member matches none.
 
 ## The window layer
 
@@ -150,7 +196,15 @@ is moved back up for the game (the pointer drawn where the mouse is).
 A new character's picks after DONE (its first spells, 17500; its psionic powers, 17501; a
 warrior's weapon specs, DSCLOG's 3021) are drawn as a level-up's over the map: as large as fits
 (`window_zoom`, up to 8×; the weapon window's 182 lines stay 5×), centred over the darkened
-board as it was before the window opened, its clicks through the same transform.
+board as it was before the window opened, its clicks through the same transform. The window counts as up while
+it is anywhere in the game's window list, and for a quarter of a second after it leaves it: after each
+pick the game takes it out and puts it back at the end while it redraws it, and taken for closed then it
+was drawn small on the live board and the picture of the board behind it taken with it in. That picture
+is kept until a pick window has been gone 0.6 s. The window's outline is the one its first 0.4 s showed
+(the game repaints the box's cut corners beside the rollers after a pick). A window as wide as the screen and
+nearly as tall over the board that is not one of creation's (VIEW CHARACTER, 11500, after a
+spellcaster's last pick, the board still in the list under it) ends the creation layout: the whole
+picture at 5×.
 
 The Loader writes the text (its `dsloader/creationinfo.py`, read from the manual itself so the
 two never differ) to its launch folder and names the file in `DS_WIDE_CREATION`: plain ASCII,

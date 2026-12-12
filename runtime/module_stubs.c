@@ -16,6 +16,7 @@ static const DsRuntimeApi *ds_rt;
 int *ds_tick_budget;
 uint16_t *ds_drv_seg, *ds_enter_ip;
 uint32_t *ds_watch;
+uint32_t *ds_code_base;                 /* (code_names.h) */
 
 uint8_t ds_parity[256];                 /* PF for each byte (module_fast.h), filled at ds_module_init */
 
@@ -90,6 +91,7 @@ const GameDesc *ds_module_init(const DsRuntimeApi *api)
     ds_drv_seg = api->drv_seg;
     ds_enter_ip = api->enter_ip;
     ds_watch = api->watch;
+    ds_code_base = api->code_base;
     for (int i = 0; i < 256; i++) {
         int bits = 0;
         for (int k = 0; k < 8; k++) bits += (i >> k) & 1;

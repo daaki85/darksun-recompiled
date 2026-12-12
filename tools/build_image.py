@@ -44,6 +44,8 @@ PSP_SEG = 0x0090             # program segment prefix; the image follows it. Low
                              # OEOpenGraph" nearer); the entry lists were moved down with it
                              # (tools/entries_rebase.py). Below it only the interrupt vectors, the BIOS's
                              # data and its environment; runtime/dos.c makes the MCBs from it.
+CODE_TOP = 0xF000             # upper memory the game may use ends here: runtime/code_names.h's DS_CODE_TOP (the
+                             # overlays' names above it, F010h-F06Fh, stand for no memory)
 LAYOUT_FORMAT = 2            # layout.json's layout_format, up whenever the image's addresses move (the
                              # entry lists' addresses with them): 2 since the game loads at 00A0h and the
                              # modules below the video memory fit the room missing (2026-12-01); none before.
@@ -54,12 +56,13 @@ TOP_OF_DOS = 0xA000          # end of conventional memory
 BIOS_STUBS_SEG = 0xFFE0      # the interrupt vectors' stubs (F000:FE00): the overlays and upper memory end below
 UMB_WANT = 0x200             # upper memory DSCLOG2 asks for beside the overlays (its see-through
                              # figures' block is 160h paragraphs)
-UMB_WANT_SL = 0x66C          # and DSCLOG's: its music pool (2EFh paragraphs) and see-through tables
+UMB_WANT_SL = 0x664          # and DSCLOG's: its music pool (2EFh paragraphs) and see-through tables
                              # (375h), 664h in all (runtime/dos.c gives upper memory with no block
-                             # headers), 8 spare, after its overlay buffer (80Eh, best fit) finds no
+                             # headers), none spare, after its overlay buffer (80Eh, best fit) finds no
                              # room: that one stays in conventional memory. (680h till 2026-12-06: the
-                             # 14h paragraphs it gave back pay for the mod's S sell box, so the game
-                             # keeps its conventional memory, tests/curse_memory.py.)
+                             # 14h paragraphs it gave back pay for the mod's S sell box; 66Ch till
+                             # 2026-12-09: its 8 spare gave the game 128 B more for the helper's next
+                             # rules, tests/curse_memory.py 2,080 to 2,208 B.)
 TSR_PSP_SEG = 0xB000         # a resident helper (the mod's DSCLOG.EXE) lives in B000-BFFF,
                              # which nothing else uses in mode 13h
 WOTR_SIZE = 634416           # Wake of the Ravager's DSUN.EXE (GOG 1.1): its mod's patches are the
@@ -459,6 +462,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
     modules = []
     tsr = load_tsr(mem, tsr_path) if tsr_path else None
     seg_next = tsr['next_seg'] if tsr else OVL_FIRST_SEG
+    upper_start = seg_next                            # (the upper memory the game gets: from here, below)
     # Wake of the Ravager's 49 modules (3F29h paragraphs) and DSCLOG2 (1253h) don't fit together
     # between B000h and the BIOS's stubs (the helper lives in upper memory there, the overlays in
     # a buffer of conventional memory under DOS): a few modules go below the video memory instead,
@@ -596,7 +600,15 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
             for mod in modules:
                 if mod.get('seg') is not None and mod['file'] <= file_off < mod['file'] + mod['size']:
                     interior_entries.append(f'{mod["seg"] * 16 + file_off - mod["file"]:05X}')
-    umb = [[seg_next, BIOS_STUBS_SEG - seg_next], [0xFFFF, 0x0FFF]] if tsr else []
+    # The runtime moves the modules' code out of the way (runtime/code_names.h: each module has a name
+    # of its own, its bytes past the XMS pool), so the upper memory from the helper's end (or C000h)
+    # to F000h is free, and the modules below the video memory free the top of conventional memory:
+    # the segments above are only the names the lift and the entry lists know the modules by. The
+    # helper takes its blocks from the first; the game's big far-heap blocks have what it leaves.
+    if has_ovl:
+        umb = [[upper_start, CODE_TOP - upper_start]] + ([[0xFFFF, 0x0FFF]] if tsr else [])
+    else:
+        umb = [[seg_next, BIOS_STUBS_SEG - seg_next], [0xFFFF, 0x0FFF]] if tsr else []
     if tsr:
         tsr['moved_relocs'] = moved
         tsr['inline_args'] = {f'{tsr["load"] * 16 + off:05X}': n for off, n in inline_args.items()}

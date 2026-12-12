@@ -43,7 +43,18 @@ fine-grained token that can only read that repository's contents) and unpacked b
 and its data CD is `game.gog`, a raw MODE2/2352 track (2,048 data bytes at
 offset 24 of each 2,352-byte sector). The program unpacks it into
 `game/ds2/cd` the first time it starts the game (`runtime/iso.c`) and uses
-that folder as drive D:; `tools/cd_extract.py` does the same by hand.
+that folder as drive D:; `tools/cd_extract.py` does the same by hand. Its music is CD audio,
+read from GOG's `MUSIC/TrackNN.ogg` files through an emulated MSCDEX drive (`runtime/cd.c`), and
+its regression cases (`tests/cases/wotr-*.toml`) run with the rest of the regression suite.
+
+The regression suite needs Python 3.11 or later (its cases are read with `tomllib`) and Pillow (the
+screenshot checks): `python3 -m pip install Pillow`, or your system's package (`python3-pil` on
+Debian and Ubuntu, as CI installs it). Each case plays in its own copy of the game folders, so the
+saves, rosters and other files in `game/` are left as they were, even when a case fails:
+
+```sh
+python3 tests/run.py            # every case (-j 4: four side by side; a name or names: those alone)
+```
 
 ```sh
 python3 tools/build_image.py game/ds2/DSUN.EXE --out build/ds2 --args "-W0 -L"
@@ -70,19 +81,10 @@ tools/converge.sh build/ct build/cmake game/ds2 12 --transfer --ds1 game/ds1 --d
 **One program, both games.** CMake builds every game whose `build/<tag>/gen`
 exists into the one `dsun` (the list is `GAME_BUILDS`; each game's symbols
 carry its tag, `ds1_`, `ds1o_` and `ds2o_` (the mod's builds), `ds2_` or `ct_`). The program recognises a game folder by
-the size of its `DSUN.EXE`: `--game <folder>` names one; without it, the
-program looks for `game/ds1` and `game/ds2` beside the current folder and
-beside itself, then in `dsun.ini` beside itself, then in GOG's usual
-install folders, and last asks with a folder picker (remembering the
-answer in `dsun.ini`); it asks with its picker when it finds both games
-(or takes `DS_GAME=ds1|ds2`). `--build` defaults to `build/<tag>` beside
-the current folder or the program.
-
-Its music is CD audio, read from GOG's `MUSIC/TrackNN.ogg` files in the
-game folder through an emulated MSCDEX drive (`runtime/cd.c`).
-
-Its regression cases (`tests/cases/wotr-*.toml`) run with the rest under
-`python3 tests/run.py`.
+the size of its `DSUN.EXE`: `--game <folder>` names one; without it, the program looks in the
+places [PLAYING.md](PLAYING.md#starting-a-game) lists (`game/ds1` and `game/ds2` first) and asks
+with its picker when it finds both games (or takes `DS_GAME=ds1|ds2`). `--build` defaults to
+`build/<tag>` beside the current folder or the program.
 
 **The Obsidian Edition mod.** `tools/build_mod.sh <mod>/obsidian-edition`
 builds Shattered Lands with the mod's patched EXE and its resident helper

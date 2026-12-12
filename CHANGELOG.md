@@ -4,6 +4,145 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+## 0.2.3 alpha (10 December 2026; for Obsidian Edition 2.21.3)
+
+**The build and test tools fail when they should** (10 December, for contributors; Codex's review,
+issues #179-#183)
+- `tests/run.py` plays every case in its own copy of the game folders, one at a time as well as side
+  by side: a replay no longer deletes the saves in `game/ds1` or the rosters it rewrites, even when it
+  fails. A case fails when the program exits with a code other than 0 (a case's `exit` names another),
+  and a case name that is no case's is an error instead of a run of nothing.
+- `tools/apply_patches.sh` exits 1 when the pcrecomp submodule is not checked out, and names the patch when one neither applies nor is already in
+  place, and `tools/build_all.sh` and `tools/package_release.sh` stop on it.
+- `tools/ci_mod.sh` plays the mod's newest commit when its helpers have saved lists (a commit that
+  changed only the Loader), not the last commit that changed a helper.
+- docs/BUILDING.md says what the regression suite needs: Python 3.11 or later and Pillow.
+
+**VIEW CHARACTER whole after a new character's last pick** (9 December, Shattered Lands with the mod;
+Daaki, from the trailer recording)
+- After a spellcaster's last pick window closed (a fighter/preserver's weapon specs), VIEW CHARACTER
+  came up inside a black box on the widened creation board, the board's edges and the race's parchment
+  around it and its message bar torn. The game opens it over the creation board, which stays in its
+  window list under it, and the wide view took the board for still up. A screen of its own over the
+  board now gives the whole picture at 5x, as for a fighter alone. Wake of the Ravager keeps that
+  window where the wide view's list walk stops, and already showed it whole.
+
+**A new character's spells window stays whole on the wide creation board** (9 December, both games
+with the mod; Daaki, from the trailer recording)
+- After the first spell learned, CHOOSE A SPELL was drawn small in the middle with the large one torn
+  over it: big icons over small ones, a torn caption, a stray LEVEL 2 bar, the board showing through.
+  The game takes the window out of its list for a moment after each pick; the wide view took it for
+  closed and kept a picture of the board with the window in it as the board behind. The powers and
+  weapon specs windows go the same way and are fixed with it, and so are the specks of colour beside
+  the window's left roller.
+
+**Whole labels over figures in the wide view's fights** (9 December, both games, with the mod; Daaki)
+- The mod's labels over figures (the chance to hit, "Miss", a spell's name, the attacks of opportunity)
+  no longer flicker in the wide view: the program draws them itself from the helper's slots, placed as
+  the helper places them. The view had taken them from the game's screen at its own moments, often just
+  after a blinking, swinging or wounded figure was drawn over half a label, and showed that half
+  ("Behin' 4·" for "Behind 4+ (85%)"): in a Shattered Lands fight 54 of 180 frames were cut before, none
+  now; Wake of the Ravager's labels stay whole through a swing and its damage burst.
+
+**Room past the 640 KB** (9 December, both games, with and without the mod; Daaki)
+- The overlays' code (about 250 KB) runs from above the first megabyte under segment names of its
+  own, and the upper memory it held goes to the game: the mod's helper takes its blocks there, and
+  every block of 2 KB or more the game asks for (the picture pool, the sound buffers and drivers,
+  scene pictures) comes from what is left. The modules that sat below the video memory give the
+  game that room back too.
+- Free memory at the arena gate with the mod (the mod-spread replay): Shattered Lands 59,472 B before,
+  203,488 B now (DOSBox 96,960 B with a map open); Wake of the Ravager at Tyr (wotr-mod-start)
+  68,288 B before, 306,640 B now (DOSBox 69,312 B). The Curse replay has 144,048 B to spare after its
+  reserve (2,096 B before). Speed unchanged (title bench, the game linked in and a TinyCC module).
+- The entry lists and the layout's format stay as they were: the lifted functions keep their
+  addresses as keys. A sound driver loaded where a module's code was is the driver's.
+
+**The wide talk box keeps the game's line breaks** (9 December, both games; Daaki)
+- Sentences of a speech no longer run together in the wide view's talk box ("Citizens of Draj!Before you
+  is...", Notaku's "your mind.In the meantime"): the game gives its line breaks as pieces of their own, which
+  the box dropped. It now starts a new line at each, with a blank line between paragraphs as the 4:3 box
+  has them (shrinking to a plain break, then a space, when a long speech would not fit).
+
+**The README's night rule brought up to date** (9 December, docs)
+- The Day and night line said races without infravision shoot at -2 in the dark; since the mod's #687 every
+  attack at an unlit foe is 1 worse by moonlight and 3 worse by starlight, and there is no shot at one by
+  starlight.
+
+**Entry lists for the mod's Guard fix with the night rules** (9 December, both games, with the mod; Daaki)
+- Lists for the mod's helpers once GUARD strikes again beside attacks of opportunity (mod pull request #686,
+  merged on top of #687): ds1o-60ca757d, ds2o-b8916e91, both converged in one round; the earlier lists for #686
+  alone were dropped. Shattered Lands' helper is 32 B bigger: Curse finds 2,064 B after the reserve (2,048
+  needed).
+
+**A Decomp Buddy badge for each game** (9 December, #170)
+- The README has two badges, Shattered Lands' and Wake of the Ravager's, each linking its own page on Decomp
+  Buddy, in place of the one for the listing.
+
+**128 B more for Shattered Lands' game with the mod** (9 December, Shattered Lands with the mod; Daaki)
+- The upper memory asked for DSCLOG (`UMB_WANT_SL`) is 664h paragraphs, from 66Ch: its music pool
+  (2EFh) and see-through tables (375h) take exactly that, so the 8 spare paragraphs came off the
+  game. The modules below the video memory still fit with none to spare, and Curse in the fountain
+  ambush now finds 2,208 B after the reserve (2,080 before). Room for the mod's next helper rules
+  (the night's Combat & Tactics to-hit, Guard's attacks of opportunity).
+
+**Entry lists for the mod's night rules** (9 December, both games, with the mod; Daaki)
+- Lists for the mod's helpers with Combat & Tactics' moonlight and starlight to hit, and no shot at an
+  unlit target by starlight (mod pull request #687): ds1o-cf3f7cb2, ds2o-42cf9c04, both converged in one
+  round. Shattered Lands' helper is 112 B bigger: Curse finds 2,096 B after the reserve (2,048 needed),
+  with this pull request's 128 B.
+
+**Entry lists for the mod's Effects screen in the wide view** (9 December, both games, with the mod; Daaki)
+- Lists for the mod's helpers that leave a thief's READ LANG. off the Effects screen when the Loader starts the
+  game wide, as the wide inventory's Skills already give READ (mod pull request #684): ds1o-9d49ad69,
+  ds2o-ddd07c76. Shattered Lands' helper has 8 B more code, absorbed by its segment's padding (`kept_end`
+  unchanged): Curse still finds 2,080 B after the reserve (2,048 needed).
+
+## 0.2.2 alpha (8 December 2026; for Obsidian Edition 2.21.2)
+
+**Entry lists for the mod's lit-target rule** (8 December, both games, with the mod; Daaki)
+- Lists for the mod's helpers with the night's -2 to shoot lifted at a target standing in light
+  (mod pull request #678): ds1o-7e494790, ds2o-09585bd0, both converged in one round. Shattered
+  Lands' helper is 32 B bigger: Curse still finds 2,080 B after the reserve (2,048 needed).
+
+**The map's lights over the whole wide view, and the helpers' sizes** (8 December, both games, with the mod; Daaki)
+- The wide view draws the braziers, wall torches, candles, coals, fires and the light bearers the mod's
+  helpers light, over the whole wider map: until now they shone only in its middle, where the helper
+  draws, and the rim beyond was dark.
+- The pools take their sizes and brightness from the helper itself (the mod's wider, brighter lights,
+  mod pull request #677). A party member's torch or coin past the middle had the other's size before.
+- Entry lists for the mod's new helpers (ds1o-cdbcffb4, ds2o-b9ff8799), both converged in one round.
+
+**No pointer left behind on the wide map** (8 December, both games)
+- After a right click changed the pointer's shape and the mouse went past the game's own screen,
+  the game's pointer, left there without its mark, was taken for part of the map: a no-walk sign at
+  the map's size stayed where the pointer had been while ours went on at the mouse (Ravager, a
+  Windows test run). Most of a copy of the pointer's shape, or of one it had, at a place the game
+  drew it lately is now kept out of the map's picture (`wide_pointer_left_copies`).
+
+**Letters under a resting pointer** (8 December, Shattered Lands, #164)
+- A screen opened by a key with the mouse still (Effects from Tab's menu) is drawn under the game's
+  arrow without moving it, and the letters the arrow rested on came out smeared ("GYT?KA" for
+  GYTHKA, Windows). What lies under it is now read from the game's other picture page, which holds
+  the same screen without the arrow (when the two agree round it).
+
+**Listed on Decomp Buddy** (8 December, #161)
+- The README has the listing's badge, a line on how complete the games are and one on the use of
+  AI; `.decompbuddy.json` is the listing's text, and a release tells the site at once.
+
+**The wide inventory's class and kit lines** (7 and 8 December, both games, with the mod; #151, #153, #157, #158)
+- On Windows the class and kit lines, READ and a thri-kreen's claw and bite THAC0 were missing from
+  the sheet: asking for the item file's name overwrote the party file's (SDL answers every
+  variable in one shared buffer on Windows). The name is now copied first. A failed or short read
+  of the party file keeps the last good copy for 3 seconds, and `[wide-sheet]` lines log each
+  change of state.
+- A priest's class is written in its sphere's colour, as the game's VIEW CHARACTER screen writes it,
+  instead of "(water)" after it. A kit list too long for its row takes a second row, broken between
+  kits, clear of the purse's frame; only what still can't fit is drawn smaller.
+
+**Wake of the Ravager found in GOG Galaxy's folder** (8 December, Daaki's ask, #132)
+- Wake of the Ravager is also found in GOG Galaxy's own folder for it, `GOG Galaxy\Games\Dark Sun 2`
+  (and under the other names the mod's Loader knows), as Shattered Lands is in `GOG Galaxy\Games\Dark Sun`.
+
 **Launch or Build in the picker** (8 December, both games, with the mod and without; Daaki)
 - Each game's button starts with what a click does: **Launch** when it is built and current (it
   starts at once), **Build** when it is made first. A built game has a small **Rebuild** button at
@@ -109,10 +248,6 @@ What changed, newest first. The dates are the commits'.
   message bar under the box after the game wrote a shorter one or cleared it. The bar under the
   box now shows what the game wrote.
 - The class and kit lines under the name bar no longer vanish while an item is open.
-
-**Wake of the Ravager found in GOG Galaxy's folder** (7 December, Daaki's ask)
-- Wake of the Ravager is also found in GOG Galaxy's own folder for it, `GOG Galaxy\Games\Dark Sun 2`
-  (and under the other names the mod's Loader knows), as Shattered Lands is in `GOG Galaxy\Games\Dark Sun`.
 
 **Fixes from the code audit of 6 December** (both games)
 - "Not now" to a rebuild for missed routines, after a Loader change (the Steady pace switched, say)

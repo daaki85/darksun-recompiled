@@ -15,15 +15,19 @@ checkpoint through the replay timeout.
     python3 tests/run.py             # every case
     python3 tests/run.py intro       # one
     python3 tests/run.py --update    # write the references from this run
-    python3 tests/run.py -j 4        # four at a time (CI), each in its own copy of the games
+    python3 tests/run.py -j 4        # four at a time (CI)
 
 Headless, so it runs in CI. The game's files are read from game/ds1 and the
-program is build/cmake/dsun (or $DSUN). The cases run in real time (a case's
-`seconds` are the clock's), so the suite takes as long as its cases added
-up: with -j N (or $DS_TEST_JOBS) N run side by side, each in a copy of the
-game folders it uses (the games write their rosters and saves), the longest
-first. A case with `after = "<case>"` runs after that one in the same copy
-(save2-load loads what save1-write saved).
+program is build/cmake/dsun (or $DSUN). Every case runs in its own copy of
+the game folders it uses (the games write their rosters and saves, and a
+case removes the saves it made): the saves, rosters and anything else in
+game/ are never touched, one at a time or side by side. The cases run in
+real time (a case's `seconds` are the clock's), so the suite takes as long as
+its cases added up: with -j N (or $DS_TEST_JOBS) N run side by side, the
+longest first. A case with `after = "<case>"` runs after that one in the
+same copy (save2-load loads what save1-write saved). The program must end
+with exit code 0 (a case's `exit` names another); a name that is no case's is
+an error. Needs Python 3.11 or later (tomllib) and Pillow (docs/BUILDING.md).
 """
 import argparse
 import concurrent.futures
@@ -119,7 +123,7 @@ def eventual_frame_problem(shots, ref, check, update):
 
 
 def run_case(path, update, root=ROOT):
-    """One case, with root the folder holding game/ (ROOT, or a copy of it: run_chain)."""
+    """One case, with root the folder holding game/ (a copy of ROOT's: run_chain, so game/ is never touched)."""
     case = tomllib.load(open(path, 'rb'))
     name = os.path.splitext(os.path.basename(path))[0]
     shots = os.path.join(ROOT, 'build', 'tests', name)
@@ -158,8 +162,11 @@ def run_case(path, update, root=ROOT):
     env.update(case.get('env', {}))                 # a case's own variables (DS_MT32_PORT, ...)
     problems = []
     try:
-        log = subprocess.run(cmd, cwd=root, env=env, capture_output=True, text=True,
-                             timeout=case['seconds'] + 60).stderr
+        result = subprocess.run(cmd, cwd=root, env=env, capture_output=True, text=True,
+                                timeout=case['seconds'] + 60)
+        log = result.stderr
+        if result.returncode != case.get('exit', 0):   # (an engine that failed after the checks were met)
+            problems.append(f'the program exited with code {result.returncode}, wanted {case.get("exit", 0)}')
     except subprocess.TimeoutExpired as e:
         log = (e.stderr or b'').decode(errors='replace')
         problems.append(f'the replay process did not exit within {e.timeout} s')
@@ -247,6 +254,7 @@ def chains(cases):
 def run_chain(run, games, update):
     """A run of cases in its own copy of the game folders it uses; the rest of the repository
     (build/, tests/) linked in, read only."""
+    os.makedirs(os.path.join(ROOT, 'build'), exist_ok=True)
     root = tempfile.mkdtemp(prefix='dstest-', dir=os.path.join(ROOT, 'build'))
     try:
         for name in ('build', 'tests'):
@@ -262,6 +270,20 @@ def run_chain(run, games, update):
         shutil.rmtree(root, ignore_errors=True)
 
 
+def unknown_names(names, cases):
+    """The NAMES that are no case's (tests/cases/<name>.toml)."""
+    known = {os.path.splitext(os.path.basename(c))[0] for c in cases}
+    return [n for n in names if n not in known]
+
+
+def run_cases(cases, jobs, update):
+    """Every case in a copy of its games (run_chain), JOBS runs side by side: yields (name, problems, took)."""
+    runs = sorted(chains(cases), key=lambda r: -r[1])          # the longest first
+    with concurrent.futures.ThreadPoolExecutor(max(1, jobs)) as pool:
+        for f in concurrent.futures.as_completed([pool.submit(run_chain, run, games, update) for run, _, games in runs]):
+            yield from f.result()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('names', nargs='*')
@@ -271,6 +293,9 @@ def main():
     a = ap.parse_args()
     cases = sorted(glob.glob(os.path.join(ROOT, 'tests', 'cases', '*.toml')))
     if a.names:
+        unknown = unknown_names(a.names, cases)
+        if unknown:
+            ap.error(f'no such case: {", ".join(unknown)} (tests/cases/*.toml)')
         cases = [c for c in cases if os.path.splitext(os.path.basename(c))[0] in a.names]
     failed = 0
 
@@ -280,17 +305,10 @@ def main():
             print(f'       {p}', flush=True)
         return bool(problems)
 
-    if a.jobs <= 1:
-        for c in cases:
-            failed += report(*run_case(c, a.update))
-    else:
-        start = time.time()
-        runs = sorted(chains(cases), key=lambda r: -r[1])          # the longest first
-        with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
-            for f in concurrent.futures.as_completed([pool.submit(run_chain, run, games, a.update) for run, _, games in runs]):
-                for name, problems, took in f.result():
-                    failed += report(name, problems, took)
-        print(f'{len(cases)} cases, {a.jobs} at a time: {time.time() - start:.0f} s')
+    start = time.time()
+    for name, problems, took in run_cases(cases, a.jobs, a.update):
+        failed += report(name, problems, took)
+    print(f'{len(cases)} cases, {max(1, a.jobs)} at a time: {time.time() - start:.0f} s')
     sys.exit(1 if failed else 0)
 
 
