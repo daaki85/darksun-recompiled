@@ -4,6 +4,21 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The code and documentation audit of 12 December** (12 December, both games; the report is in the mod's
+`reports/audit-2026-12-12.md`)
+- The wide shop's shelf finds the game's shop routines again. Since #172 a module's code segment is its
+  name (F0xxh), and the shelf looked its routines up at that name times 16, where nothing is: it now asks
+  `code_key` for the address dispatch knows them by, as the rest of the runtime does. Played in both games with the mod
+  (Kalzith, Notaku): before, the game's six-item panel with MORE; after, the wide MERCHANT shelf with every good.
+- A wide pass that runs the game's farmalloc, farfree or farrealloc no longer changes the real game's
+  upper-memory blocks (a pass's memory is a copy, thrown away after): its own blocks come from Borland's
+  heap in the copy, and a block the real game owns stays owned.
+- The labels over figures read no thing past the sequel's table (the last one was one too far).
+- The Windows play check fails when it should: a missing second picker, and a missing function, fatal
+  error or stack overflow in the game's log, fail the run; the desktop step writes its summary first.
+- `DS_WIDE_MEMDUMP` writes the first megabyte, upper memory and its blocks with it; the driver check
+  uses `guest_data` instead of a copy of it.
+
 **The wide inventory opens again** (12 December, both games; found by the Windows play test, recompiled PR #160)
 - On 0.2.3 the inventory came up as the old 320x200 screen with bars at its sides, though the map
   stayed wide, on Windows and Linux alike. Since #172 the game's blocks of 2 KB or more live in upper
@@ -79,8 +94,8 @@ with the mod; Daaki, from the trailer recording)
   has them (shrinking to a plain break, then a space, when a long speech would not fit).
 
 **The README's night rule brought up to date** (9 December, docs)
-- The Day and night line said races without infravision shoot at -2 in the dark; since the mod's #687 every
-  attack at an unlit foe is 1 worse by moonlight and 3 worse by starlight, and there is no shot at one by
+- The Day and night line said races without infravision shoot at -2 in the dark; since the mod's #687 an
+  attacker without infravision hits an unlit foe 1 worse by moonlight and 3 worse by starlight, and there is no shot at one by
   starlight.
 
 **Entry lists for the mod's Guard fix with the night rules** (9 December, both games, with the mod; Daaki)
@@ -88,10 +103,6 @@ with the mod; Daaki, from the trailer recording)
   merged on top of #687): ds1o-60ca757d, ds2o-b8916e91, both converged in one round; the earlier lists for #686
   alone were dropped. Shattered Lands' helper is 32 B bigger: Curse finds 2,064 B after the reserve (2,048
   needed).
-
-**A Decomp Buddy badge for each game** (9 December, #170)
-- The README has two badges, Shattered Lands' and Wake of the Ravager's, each linking its own page on Decomp
-  Buddy, in place of the one for the listing.
 
 **128 B more for Shattered Lands' game with the mod** (9 December, Shattered Lands with the mod; Daaki)
 - The upper memory asked for DSCLOG (`UMB_WANT_SL`) is 664h paragraphs, from 66Ch: its music pool
@@ -105,6 +116,10 @@ with the mod; Daaki, from the trailer recording)
   unlit target by starlight (mod pull request #687): ds1o-cf3f7cb2, ds2o-42cf9c04, both converged in one
   round. Shattered Lands' helper is 112 B bigger: Curse finds 2,096 B after the reserve (2,048 needed),
   with this pull request's 128 B.
+
+**A Decomp Buddy badge for each game** (9 December, #170)
+- The README has two badges, Shattered Lands' and Wake of the Ravager's, each linking its own page on Decomp
+  Buddy, in place of the one for the listing.
 
 **Entry lists for the mod's Effects screen in the wide view** (9 December, both games, with the mod; Daaki)
 - Lists for the mod's helpers that leave a thief's READ LANG. off the Effects screen when the Loader starts the

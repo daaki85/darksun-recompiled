@@ -233,11 +233,14 @@ change in its map pixels (a word over them, `live_map_key`, on the guest's
 tick) draws the centre again, with the figures' pages, at most every 25 ms and
 a third of the game's time. And it holds what the game draws on its page alone,
 outside the routines the passes call: the outline of the member whose turn it
-is (it blinks), the mod's hit chance over the foe under the pointer, a blow's
-burst with its damage, a waiting member's hourglass. Right after a pass of the
+is (it blinks), a blow's burst with its damage, a waiting member's hourglass. Right after a pass of the
 centre the two pictures show the same moment, so where they differ is such a
 mark: `take_overlay` keeps those pixels in the live colours and the compositor
-draws them over the centre until the next comparison. In the pens' walk the
+draws them over the centre until the next comparison. The mod's floating labels
+(the chance to hit, "Miss", a spell's name, the attacks of opportunity) are not
+marks: the program draws them itself from the helper's four label slots, placed
+as the helper places them over their figures, so a figure drawn over half a
+label no longer cuts it. In the pens' walk the
 two differed in 0 to 400 pixels a flip (dust and shadows a moment apart); in
 Shattered Lands' fountain fight 211 for the blinking outline. A page that
 differs in a quarter of its pixels or more is another view (a fade, the game

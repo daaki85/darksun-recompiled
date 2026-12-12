@@ -118,11 +118,13 @@ def main():
         with open(os.path.join(out, "dsun.log"), encoding="utf-8", errors="replace") as f:
             lines = f.read().splitlines()
     sheet_lines = [l for l in lines if "[wide-sheet]" in l]
-    print("\n".join(["dsun.log's [wide-sheet] lines:"] + sheet_lines or ["  (none)"]))
+    print("\n".join(["dsun.log's [wide-sheet] lines:"] + (sheet_lines or ["  (none)"])))
+    crashed = False
     for pat in ("no function at", "unhandled", "fatal:", "Stack overflow"):
         n = sum(pat in l for l in lines)
         if n:
             print(f"dsun.log: {n} x {pat!r}")
+            crashed = crashed or pat != "unhandled"   # (a missing function, a fatal error, an overflow: the run failed)
 
     for pat in ("warning", "WARN", "[wide]", "dispatch miss", "no room"):
         hits = [l for l in lines if pat in l]
@@ -133,7 +135,9 @@ def main():
         name = os.path.basename(f)
         if saves_before.get(name) != os.path.getmtime(f):
             print(f"save written: {name} ({os.path.getsize(f)} bytes)")
-    ok = True
+    ok = not crashed
+    if crashed:
+        print("FAIL: dsun.log has a missing function, a fatal error or a stack overflow")
     data = kept.get("party")
     if not data:
         print("FAIL: the Loader never wrote its party file")

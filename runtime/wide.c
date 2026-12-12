@@ -764,7 +764,7 @@ static void read_labels(void)
             unsigned thing = s[6] | s[7] << 8, i;
             for (i = 0; i < count && i < 4096; i++)
                 if (mem_read16(g_cpu, seg, (uint16_t)(off + i*8 + 6)) == thing) break;
-            if (i < count && i < 4096 && thing < (ravager ? 0x141u : 520u)) {
+            if (i < count && i < 4096 && thing < (ravager ? RAV_THINGS_MAX : SL_THINGS_MAX)) {
                 unsigned at = ravager ? RAV_THINGS + thing*RAV_THING_SIZE + 0x0A : SL_THINGS + thing*SL_THING_SIZE + 9;
                 int feet_x = (int16_t)mem_read16(g_cpu, ds, at) - cam_x, feet_y = (int16_t)mem_read16(g_cpu, ds, at+2) - cam_y;
                 x = feet_x - w/2;
@@ -1315,7 +1315,7 @@ void wide_sample_windows(CPU *cpu)
 }
 
 static PanelRect shop_more_guest;
-static unsigned shop_segment,shop_object,shop_records,shop_total;
+static unsigned shop_base,shop_object,shop_records,shop_total;   /* shop_base: the shop module's code as dispatch knows it (code_key) */
 static uint8_t preview[SHELF_PAGES][64000];
 static ShelfPage shown, shelf[SHELF_PAGES];
 static ShelfPage *drawing_page;
@@ -1333,7 +1333,7 @@ int wide_shop_more(void) { return shop_total>SHELF_CAPACITY; }
 
 void wide_shop_close(void)
 {
-    shop_ready=shop_segment=have_stock_heads=0;
+    shop_ready=shop_base=have_stock_heads=0;
     shop_action=SHOP_IDLE;
 }
 
@@ -1388,8 +1388,8 @@ static void shop_page(CPU *cpu)
     unsigned page_at=ravager?0x2932:0x2ed0;
     unsigned current=mem_read16(cpu,ds,page_at);
     unsigned page=mem_read16(cpu,gfx,6);
-    recomp_fn prepare=dispatch_lookup(shop_segment*16+(ravager?0x555:0x55a));
-    recomp_fn draw=dispatch_lookup(shop_segment*16+(ravager?0x82d:0x831));
+    recomp_fn prepare=dispatch_lookup(shop_base+(ravager?0x555:0x55a));
+    recomp_fn draw=dispatch_lookup(shop_base+(ravager?0x82d:0x831));
     shown.page=current;
     shown.seller=shop_object;
     shown.buyer=wide_inventory_member(cpu);
@@ -1438,7 +1438,7 @@ static int shop_swallow;   /* (the player's button held after a routed press: ke
 
 static void refresh_buyback(CPU *cpu)
 {
-    if (refreshing_stock || !shop_segment || !have_stock_heads || cpu->ds!=ds) return;
+    if (refreshing_stock || !shop_base || !have_stock_heads || cpu->ds!=ds) return;
     uint64_t now=host_us();
     if (now<next_stock_check) return;
     next_stock_check=now+100000;
@@ -1452,8 +1452,8 @@ static void refresh_buyback(CPU *cpu)
     SDL_UnlockMutex(lock);
     if (!changed) return;
     if (getenv("DS_WIDE_SHOP_TRACE")) fprintf(stderr,"[shop] buyback repaint\n");
-    recomp_fn prepare=dispatch_lookup(shop_segment*16+(ravager?0x555:0x55a));
-    recomp_fn paint=dispatch_lookup(shop_segment*16+(ravager?0x739:0x73d));
+    recomp_fn prepare=dispatch_lookup(shop_base+(ravager?0x555:0x55a));
+    recomp_fn paint=dispatch_lookup(shop_base+(ravager?0x739:0x73d));
     if (!prepare || !paint) return;
     CPU saved=*cpu;
     refreshing_stock=1;
@@ -1478,7 +1478,7 @@ void wide_text_event(CPU *cpu,int kind)
     if (kind==11) { refresh_buyback(cpu); return; }
     game_lock(__func__);
     if (kind==5) {
-        shop_segment=cpu->cs;
+        shop_base=code_key(cpu->cs,0);   /* (cs is the module's name since #172: never cs*16) */
         shop_records=mem_read32(cpu,cpu->ss,cpu->sp+4);
         shop_object=mem_read16(cpu,cpu->ss,cpu->sp+8);
         if (shop_action==SHOP_WAIT && shop_object==selected_seller &&
@@ -1488,7 +1488,7 @@ void wide_text_event(CPU *cpu,int kind)
         next_stock_check=host_us()+100000;
         shop_ready=shop_total=0;
         memset(&shown,0,sizeof shown);
-    } else if (kind==6 && shop_segment) shop_page(cpu);
+    } else if (kind==6 && shop_base) shop_page(cpu);
     else if (kind==7) shelf_read_quote(cpu,ds,ravager,&shown);
     else if (kind==8) shop_total=mem_read16(cpu,cpu->ss,cpu->bp-2);
     else wide_screen_text(cpu,kind);

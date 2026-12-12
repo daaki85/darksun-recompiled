@@ -147,7 +147,9 @@ Every window above the map's own full-screen window (SL 3001, Ravager 19501) is 
 interface's 5× in its stock place: guest (x, y) at canvas (160 + 5x, 40 + 5y), the same transform
 as the HUD on the wide map, over the last wide map picture at half brightness (black when there is
 none, as after a load). One mouse transform serves the whole stack, so every click, drag and
-slider reaches the game where it did.
+slider reaches the game where it did. The game's window list, its party and creation sheets and its
+shop lists may lie below the video memory or in upper memory (C000h to FFFFh), where 0.2.3's big
+blocks moved (`runtime/guest_data.h`): every read of them takes both.
 
 Windows are not all rectangles: the menu's stone has spikes, the overhead map's frame has cut
 corners, the question boxes cast a drop shadow. `window_mask` starts from each window's box grown
@@ -226,6 +228,6 @@ picture reach the game; the margin takes none. The art is the original's; nothin
 `tests/wide_units.sh` builds and runs the C tests of the window mask, the hit regions and the creation panel's index (no game
 needed; CI runs it). `DS_WIDE_PROBE=1` logs every change of screen word and window stack
 (`[wide-probe] seconds screen=N n=count [id x,y wxh] ...`), the way to identify a new screen.
-`DS_WIDE_MEMDUMP=file` writes the guest's 640 KB to file.N at each change the probe logs, and once a second as well with `DS_WIDE_MEMDUMP_EVERY=1` (for finding what a screen reads). `DS_WIDE_DUMP=file` writes, at each window-layer frame, the live picture (64,000 bytes), the map
+`DS_WIDE_MEMDUMP=file` writes the guest's first megabyte (upper memory too) to file.N at each change the probe logs, and once a second as well with `DS_WIDE_MEMDUMP_EVERY=1` (for finding what a screen reads). `DS_WIDE_DUMP=file` writes, at each window-layer frame, the live picture (64,000 bytes), the map
 picture it is compared with (64,000 little-endian words, FFFEh HUD, FFFFh pointer), the mask
 (64,000 bytes) and the palette (256 ARGB words).

@@ -194,6 +194,10 @@ first time you start that game:
    and the resulting game runs at about a third of GCC's speed. On a slow PC it can be slower than DOSBox.
 3. The game starts. Next time it starts at once.
 
+![The build question with the Obsidian Edition: Not now, Build both and Build it, each shown lit with its double gold edge as the mouse is over it](img/build-question-hover.png)
+
+![The picker: the two games with the Obsidian Edition and the two as GOG ships them, numbered, the second lit under the mouse](img/picker-hover.png)
+
 The picker says what each button does: **Launch** before a game that is
 built and starts at once, **Build** before one that is made first. A built
 game has a small **Rebuild** button at its right (or press R with it lit):
@@ -549,6 +553,8 @@ CD](#wake-of-the-ravagers-cd)), as drive F: (D: is the mod's folder).
 
 ## What is not there yet
 
+- On the 0.2.3 alpha the inventory shows as the 4:3 screen in the wide view (the map stays wide);
+  fixed for the next release.
 - Play past the opening areas of either game: untested. Expect errors and
   report them.
 - Wake of the Ravager zoomed out to 2.5x or 2x: a still figure's idle movement in the outer map
