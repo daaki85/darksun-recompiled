@@ -19,8 +19,8 @@ permissions:
   contents: read
   actions: read
 env:
-  RECOMPILED_RUN: '48067637748'    # build run of main 8fe3aa4 (recompiled #157, #158)
-  MOD_COMMIT: '5ac71ffb30930b4f690b539faa61b0e249b8d697'   # the test package's obsidian-edition
+  RECOMPILED_RUN: '48862966904'    # build run of main 6136da5 (0.2.3 alpha)
+  MOD_COMMIT: 'ef18ba9fbb614b8fe543ab1a8f91b721ae3823c8'   # obsidian-edition, 2026-12-12
 jobs:
   play:
     runs-on: windows-latest
