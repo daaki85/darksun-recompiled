@@ -1,4 +1,5 @@
 #include "wide.h"
+#include "guest_data.h"
 #include "shop_shelf.h"
 #include "wide_layout.h"
 #include <string.h>
@@ -24,7 +25,7 @@ static WindowStack windows; /* any other stack: windows.count != 0 */
 static int get_window(CPU *cpu, unsigned ptr, Window *w, unsigned *next)
 {
     unsigned at = (ptr >> 16)*16 + (ptr & 65535);
-    if (!ptr || at + 0xf2 > 0xa0000 || (ptr & 65535) > 0xff0e) return 0;
+    if (!ptr || !guest_data(at, 0xf2) || (ptr & 65535) > 0xff0e) return 0;
     unsigned seg=ptr>>16, off=ptr&65535;
     w->id=mem_read16(cpu,seg,off+8);
     w->box=(PanelRect){(int16_t)mem_read16(cpu,seg,off+0x96),
@@ -234,7 +235,7 @@ static void read_party_text(CPU *cpu,unsigned ds)
     unsigned bytes=sequel?0x48:0x47;
     unsigned table=mem_read32(cpu,ds,sequel?0x19c5:0x1661);
     unsigned at=(table>>16)*16+(table&0xffff)+member*bytes;
-    if (!table || member>=4 || at+bytes>0xa0000) return;
+    if (!table || member>=4 || !guest_data(at,bytes)) return;
     kreen=cpu->mem[at+(sequel?0x12:0x18)]==8;
     zero_psp=!cpu->mem[at+12] && !cpu->mem[at+13];
     if (!path || !*path) return;

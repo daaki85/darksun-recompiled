@@ -4,6 +4,15 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The wide inventory opens again** (12 December, both games; found by the Windows play test, recompiled PR #160)
+- On 0.2.3 the inventory came up as the old 320x200 screen with bars at its sides, though the map
+  stayed wide, on Windows and Linux alike. Since #172 the game's blocks of 2 KB or more live in upper
+  memory (C000h to F000h), its windows among them (the inventory's at EEEA:0004 in Shattered Lands,
+  E5F6:0004 in the sequel), and the wide view still read the game's window list, the party's sheets,
+  the creation sheet and the shops' lists only below the video memory (A0000h): it found no window
+  and drew the 4:3 screen. Those reads now take upper memory too (`runtime/guest_data.h`), with a unit
+  test in `tests/wide_units.sh`.
+
 **A Windows play check before a release** (12 December, for contributors)
 - The windows-loader-play workflow runs on demand (Actions, Run workflow) for any build run and mod
   commit: it plays each game through the Loader on a Windows runner, with the scenarios in

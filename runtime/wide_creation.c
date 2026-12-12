@@ -2,6 +2,7 @@
  * and the manual's words for what is being made beside it. */
 #ifndef CREATION_PURE
 #include "wide.h"
+#include "guest_data.h"
 #include "conversation_art.h"
 #include "wide_windows.h"
 #include <SDL.h>
@@ -195,7 +196,7 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
     int creating = 0;
     for (unsigned i = 0; i < n && i < 16 && p; i++) {
         unsigned seg = p >> 16, off = p & 65535;
-        if (seg*16 + off + 0xf2 > 0xa0000 || off > 0xff0e) break;
+        if (!guest_data(seg*16 + off, 0xf2) || off > 0xff0e) break;
         unsigned id = mem_read16(cpu, seg, off + 8);
         /* Another screen over the board (VIEW CHARACTER after the last pick, 2026-12-09: it
          * was drawn on the widened board, at 4x, its message bar torn where STORE and RECALL
@@ -229,7 +230,7 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
         !creation_art_load(ravager, modded, NULL, NULL)) return;
     unsigned sheet = mem_read32(cpu, ds, ravager ? 0x1429 : 0x119c);
     unsigned at = (sheet >> 16)*16 + (sheet & 65535);
-    if (!sheet || at + 0x48 > 0xa0000) return;
+    if (!sheet || !guest_data(at, 0x48)) return;
     unsigned race = ravager ? 0x12 : 0x18, classes = ravager ? 0x1b : 0x21, kit = ravager ? 0x3d : 0x43;
     uint8_t c[3] = { cpu->mem[at+classes], cpu->mem[at+classes+1], cpu->mem[at+classes+2] };
     nshown = creation_subjects(cpu->mem[at+race], c, cpu->mem[at+kit], shown);
