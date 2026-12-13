@@ -1,22 +1,26 @@
 """Every file the workflows and the tools' scripts download (curl or wget, to a file) is checked
 against a SHA-256 before anything of it runs or is packed: the line after the download is a
 `sha256sum -c` that names the file. The Windows jobs took innoextract's zip from its release page and
-ran it on the owner's installers with no check. (apt, pacman and dnf check their own packages, and
-TinyCC is a git commit.)"""
+ran it on the owner's installers with no check, and the release's SDL2.dll came out of a tarball
+fetched the same way. (apt, pacman and dnf check their own packages, and TinyCC is a git commit.)"""
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+CURL = '#!/bin/sh\n# curl -sSL -o FILE URL: something else comes down\necho "not the tarball" > "$3"\n'
+RECORD = '#!/bin/sh\necho "$(basename "$0") $*" >> "$CALLS"\n'
 # Downloads with no check yet, and what each one wants: (file, what `-o` names).
 UNCHECKED = {
     # Python's embeddable zip, which a release carries: python.org could not be reached from the machine
     # the checks were added on (2026-12-13), and a checksum is never guessed. Wanted: the SHA-256 of
-    # python-$PY_VERSION-embed-amd64.zip as python.org's release page gives it, and a check of the
-    # download (not of a zip given as PYTHON_ZIP).
+    # python-$PY_VERSION-embed-amd64.zip as python.org's release page gives it, and a check like
+    # setup_mingw_sdl.sh's after the download (not of a zip given as PYTHON_ZIP).
     ('tools/setup_builder_tools.sh', '$Z'),
-    # SDL2's MinGW package, whose SDL2.dll a release carries.
-    ('tools/setup_mingw_sdl.sh', 'sdl2.tar.gz'),
 }
 DOWNLOAD = re.compile(r'\b(?:curl|wget)\b.*\s-[A-Za-z]*[oO]\s+(\S+).*https?://')
 CHECK = re.compile(r'\bsha256sum\s+(?:-c|--check)\b')
@@ -60,6 +64,25 @@ class Downloads(unittest.TestCase):
                     self.assertIn('innoextract-1.9-windows.zip', text)
                     sums.update(SHA256.findall(check))
         self.assertEqual(len(sums), 1, sums)
+
+    def test_a_download_that_is_not_sdl2_installs_nothing(self):
+        """tools/setup_mingw_sdl.sh with stand-ins for curl, tar and cp (nothing is fetched or installed
+        here): what came down was unpacked and copied into the compiler's folder whatever it was."""
+        root = Path(tempfile.mkdtemp(prefix='sdl-'))
+        self.addCleanup(shutil.rmtree, root, True)
+        for d in ('bin', 'tmp'):
+            (root / d).mkdir()
+        for name, text in (('curl', CURL), ('tar', RECORD), ('cp', RECORD)):
+            (root / 'bin' / name).write_text(text)
+            (root / 'bin' / name).chmod(0o755)
+        env = dict(os.environ, PATH=f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}", CALLS=str(root / 'calls.txt'),
+                   TMPDIR=str(root / 'tmp'))
+        out = subprocess.run(['sh', str(REPO / 'tools' / 'setup_mingw_sdl.sh')], cwd=root, capture_output=True, text=True, env=env)
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn('SHA-256 mismatch', out.stderr)
+        self.assertFalse((root / 'calls.txt').exists(), 'tar or cp ran on the download')
+        self.assertNotIn('installed', out.stdout)
+        self.assertEqual(list((root / 'tmp').iterdir()), [])            # (the download is not left behind)
 
 
 if __name__ == '__main__':
