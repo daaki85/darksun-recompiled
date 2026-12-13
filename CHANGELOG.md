@@ -4,6 +4,14 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Edge cases found the way Codex reviews** (13 December; issues #190, #191)
+- A translation's `DSUN_STRINGS.TXT` saved with a UTF-8 mark at its start (Notepad's) is read as
+  without it: a first line of notes no longer stops the game's build, and a first line of text is no
+  longer missed. `\xHH` takes exactly two hex digits: `\x4 A` was the byte 04 and `A`, the space eaten.
+- The release check (`tools/check_release.py`) reads every file of the zip for lifted code, whatever
+  its suffix: an object file, a library or a debug file (`.o`, `.a`, `.lib`, `.pdb`) names the routines
+  compiled into it, and lifted C under another suffix (`.cpp`) passed unread.
+
 **The code and documentation audit of 12 December** (12 December, both games; the report is in the mod's
 `reports/audit-2026-12-12.md`)
 - The wide shop's shelf finds the game's shop routines again. Since #172 a module's code segment is its
