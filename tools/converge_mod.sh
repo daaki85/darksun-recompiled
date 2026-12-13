@@ -13,6 +13,8 @@
 # A relift whose finder, lifter or compile fails stops it at once (exit 1). So does a round it cannot
 # set up (no mod folder, a list missing from the mod's build, rule switches or a widened copy the
 # mod's Loader cannot give) and one whose logs cannot be read: none of them is a round with no miss.
+# Nor is a round with no miss in which a run did not end well (an exit status that is not 0: the
+# program could not start, or fell over where no entry was missing): that stops it too (exit 1).
 #
 # RAVAGER=1 (or "ravager" after MOD): Wake of the Ravager's mod build (build/ds2o) instead, with its
 # own scripts (START GAME to Tyr's opening talk, CREATE CHARACTERS, LOAD SAVED GAME's page buttons), each on a copy of game/ds2 whose
@@ -77,16 +79,16 @@ prep() {  # NAME: a copy of the game and of the build's lists for one run
   cp build/$B/image.bin build/$B/layout.json build/$B/functions.json build/$B/misses.txt $S/b_$1/
   cp build/$B/inside.txt $S/b_$1/ 2>/dev/null
 }
-run() {  # NAME SECONDS SCRIPT, in the background
+run() {  # NAME SECONDS SCRIPT, in the background; its exit status goes to NAME.rc
   if [ -n "$RAVAGER" ]; then
-    timeout $(( $2 + 60 )) $DSUN --game $S/g_$1 --cd $MOD/dos --build $S/b_$1 --headless --seconds $2 --input "$3" > $S/$1.log 2>&1 &
+    { timeout $(( $2 + 60 )) $DSUN --game $S/g_$1 --cd $MOD/dos --build $S/b_$1 --headless --seconds $2 --input "$3" > $S/$1.log 2>&1; echo $? > $S/$1.rc; } &
   else
-    timeout $(( $2 + 60 )) $DSUN --mod $MOD --game $S/g_$1 --build $S/b_$1 --headless --seconds $2 --input "$3" > $S/$1.log 2>&1 &
+    { timeout $(( $2 + 60 )) $DSUN --mod $MOD --game $S/g_$1 --build $S/b_$1 --headless --seconds $2 --input "$3" > $S/$1.log 2>&1; echo $? > $S/$1.rc; } &
   fi
 }
 stall=0
 for round in $(seq 1 ${ROUNDS:-12}); do
-  rm -f $S/*.log
+  rm -f $S/*.log $S/*.rc
   if [ -n "$RAVAGER" ]; then
     prep start; prep create; prep load; run start 100 "$START2"; run create 78 "$CREATE2"; run load 50 "$LOAD2"
   else
@@ -103,6 +105,7 @@ S, B = os.environ['S'], os.environ['B']
 HLO, HHI = int(os.environ['HLO'], 16), int(os.environ['HHI'], 16)
 before = open(f'build/{B}/misses.txt').read().split(); known = set(before)
 new = []; seen = 0
+ended = []                               # the runs that did not end well: with no miss in the round, no clean round
 for n in os.environ['RUNS'].split():
     if not os.path.exists(f'{S}/{n}.log'): continue
     log = open(f'{S}/{n}.log', errors='replace').read()
@@ -117,7 +120,9 @@ for n in os.environ['RUNS'].split():
         if HLO <= int(a, 16) < HHI or (i == 0 and int(a, 16) < 0xA0000): keep.append(a)
     new += keep
     at = re.search(r'([0-9.]+) \[dispatch\] no function at ' + found[0][0], log).group(1) if found else '-'
-    print(f"{n}: {len(found)} miss(es), kept {keep}, {log.count('Stack overflow')} overflows, first at {at}")
+    rc = open(f'{S}/{n}.rc').read().strip() if os.path.exists(f'{S}/{n}.rc') else '?'
+    if rc != '0': ended.append(f'{n} (exit {rc})')
+    print(f"{n}: {len(found)} miss(es), kept {keep}, {log.count('Stack overflow')} overflows, first at {at}" + (f', exit {rc}' if rc != '0' else ''))
     ip = f'{S}/b_{n}/inside.txt'                      # entries in the middle of functions, merged
     if os.path.exists(ip):
         have = open(f'build/{B}/inside.txt').read().splitlines() if os.path.exists(f'build/{B}/inside.txt') else []
@@ -129,7 +134,11 @@ open(f'build/{B}/misses.txt', 'w').write('\n'.join(before + new) + '\n')
 print('new', len(new), new, '' if not seen else f'({seen} miss(es) in all: a relift)')
 open(f'{S}/newkept', 'w').write(str(len(new)))
 open(f'{S}/newcount', 'w').write(str(seen))     # (a miss already on the list, noted by a run outside this loop, still wants the relift)
+open(f'{S}/ended', 'w').write(', '.join(ended))
 PY
+  # (the runs' exit statuses, once lost: a program that could not start, or fell over where no entry
+  #  was missing, has no miss in its log either, and the round was "clean")
+  [ "$(cat $S/newcount)" = 0 ] && [ -s $S/ended ] && { echo "converge_mod.sh: no miss in round $round, and these runs did not end well: $(cat $S/ended) (their logs: $S/*.log)" >&2; exit 1; }
   [ "$(cat $S/newcount)" = 0 ] && { echo "clean after round $round"; break; }
   # (misses that a relift doesn't cure, three rounds running, are no missing entry: a run gone astray,
   #  a fault in the helper or the program; 2026-11-29, 34 rounds of the same jump to 0:05EF)

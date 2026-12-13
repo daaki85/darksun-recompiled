@@ -6,7 +6,8 @@ N relifted", ran the program of the round before three more times, and ended wit
 ... a fault, not a missing entry". Nor did anybody read the exit status of its set-up (the mod's folder,
 the rule switches and the widened copy its Loader gives, the build's lists) or of its reading of a
 round's logs: with any of them failed, no log had a miss in it, or an earlier convergence's count was
-read again, and the script ended with CONVERGE_DONE."""
+read again, and the script ended with CONVERGE_DONE. The runs' own exit statuses were lost too (started
+with `&`, waited for all at once): a program that fell over at once, with no miss, was a clean run."""
 import os
 import shutil
 import subprocess
@@ -35,8 +36,8 @@ for f in build/*/gen/lifted; do [ ! -f "$f" ] || : > "$2/built"; done
 """
 DSUN = """#!/bin/sh
 # the program: its arguments as runtime/main.c reads them (an option's value is the next word; a word
-# that is no option ends it with exit status 2); it reaches a routine of the helper's the build lacks,
-# until a relift and a compile have made it
+# that is no option ends it with exit status 2); it reaches a routine of the helper's the build lacks
+# (and ends with $MISS_RC), until a relift and a compile have made it (then it ends with $BUILT_RC)
 while [ $# -gt 0 ]; do
   case "$1" in
     --mod|--game|--cd|--build|--seconds|--input) [ $# -ge 2 ] || { echo "unknown argument $1" >&2; exit 2; }; shift 2 ;;
@@ -44,7 +45,9 @@ while [ $# -gt 0 ]; do
     *) echo "unknown argument $1" >&2; exit 2 ;;
   esac
 done
-[ -f "$(dirname "$0")/built" ] || echo "12.5 [dispatch] no function at B1234 (ds=1F00 ss:sp=2000:FF00)" >&2
+[ ! -f "$(dirname "$0")/built" ] || exit ${BUILT_RC:-0}
+echo "12.5 [dispatch] no function at B1234 (ds=1F00 ss:sp=2000:FF00)" >&2
+exit ${MISS_RC:-0}
 """
 # The mod's Loader, as far as the script asks it: the rule switches, the sequel's share of them, and
 # the sequel's roster and saves widened (here: a mark left in the folder).
@@ -145,6 +148,29 @@ class ConvergeMod(unittest.TestCase):
         self.assertIn('converge_mod.sh: no program build/cmake/dsun', out.stderr)
         self.assertNotIn('clean after round', out.stdout)
         self.assertNotIn('CONVERGE_DONE', out.stdout)
+
+    def test_a_program_that_falls_over_with_no_miss_is_not_a_clean_round(self):
+        """A relift that makes a program which ends at once (here: exit status 139, as after a fault at
+        its start): no log of round 2 had a miss in it, and that was "clean after round 2" and
+        CONVERGE_DONE, the lists ready to be saved."""
+        out, calls = self.run_script(BUILT_RC='139')
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn('round 1 relifted', out.stdout)
+        self.assertIn('recall: 0 miss(es), kept [], 0 overflows, first at -, exit 139', out.stdout)
+        self.assertIn('converge_mod.sh: no miss in round 2, and these runs did not end well: '
+                      'recall (exit 139), arena (exit 139), done (exit 139), spread (exit 139)', out.stderr)
+        self.assertNotIn('clean after round', out.stdout)
+        self.assertNotIn('CONVERGE_DONE', out.stdout)
+        self.assertEqual(calls.count('python3 tools/lift.py'), 1)       # (and no relift for what is no missing entry)
+
+    def test_a_run_that_fell_over_at_its_miss_is_relifted(self):
+        """A miss may take the run down with it: the round is judged by its misses, as before."""
+        out, calls = self.run_script(MISS_RC='139')
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("recall: 1 miss(es), kept ['B1234'], 0 overflows, first at 12.5, exit 139", out.stdout)
+        self.assertIn('round 1 relifted', out.stdout)
+        self.assertIn('clean after round 2', out.stdout)
+        self.assertIn('CONVERGE_DONE', out.stdout)
 
     def stopped_before_a_run(self, out, words):
         """The script's end when it cannot set a round up: exit status 1, WORDS, and no run made."""
