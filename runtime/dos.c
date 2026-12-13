@@ -363,54 +363,84 @@ static int new_handle(int fd)
 
 static int valid(int h) { return h >= 0 && h < MAXF && g_files[h] >= 0; }
 
-/* ---- find first / next ---------------------------------------------------------------- */
-static char g_find_pat[128], g_find_dir[512];
-static long g_find_pos;
-static uint8_t g_find_attr;
+/* ---- find first / next ----------------------------------------------------------------
+ * A search is its DTA's: DOS keeps what find-next goes on from in the DTA's first 21 bytes, which a
+ * program leaves alone between the calls. So several searches can be under way, each in a DTA of its
+ * own, and a DTA moved or copied goes on with its search (a copy from where it was when it was made).
+ * The bytes are DOS 5's: the drive (1 = A:), the template as a directory holds names (8 characters
+ * and 3, '?' for any), the attributes asked for, the number of directory entries read so far and,
+ * where DOS has the directory's first cluster, the number of the host folder in the list below. */
+enum { DTA_DRIVE = 0, DTA_TEMPLATE = 1, DTA_ATTR = 12, DTA_ENTRY = 13, DTA_FOLDER = 15 };
 
-static int wild(const char *pat, const char *name)
+/* The host folders with a search under way. A folder keeps its number as long as it is in the list;
+ * when the list is full, the folder least lately searched gives up its place, and a search still
+ * open in it ends ("no more files": its number is nobody's). A walk down a tree of folders has one
+ * search a level, and a path DOS takes, 64 characters, names no more than 32 folders below the root. */
+#define FIND_FOLDERS 40
+static struct { char path[1024]; uint16_t number; unsigned long used; } g_find_folder[FIND_FOLDERS];
+static unsigned long g_find_clock;
+static uint16_t g_find_numbers;
+
+static int find_folder_at(uint16_t number)          /* where the folder with this number is in the list, or -1 */
 {
-    /* DOS 8.3 matching: name and extension separately, '?' and '*' */
-    char pn[16], pe[8], nn[16], ne[8];
-    const char *d;
-    d = strchr(pat, '.');
-    snprintf(pn, sizeof pn, "%.*s", d ? (int)(d - pat) : (int)strlen(pat), pat);
-    snprintf(pe, sizeof pe, "%s", d ? d + 1 : "");
-    d = strchr(name, '.');
-    snprintf(nn, sizeof nn, "%.*s", d ? (int)(d - name) : (int)strlen(name), name);
-    snprintf(ne, sizeof ne, "%s", d ? d + 1 : "");
-    const char *ps[2] = {pn, pe}, *ns[2] = {nn, ne};
-    for (int part = 0; part < 2; part++) {
-        const char *a = ps[part], *b = ns[part];
-        for (;;) {
-            if (*a == '*') break;
-            if (!*a) { if (*b) return 0; break; }
-            if (!*b) { if (*a != '?') return 0; a++; continue; }
-            if (*a != '?' && toupper((unsigned char)*a) != toupper((unsigned char)*b)) return 0;
-            a++; b++;
-        }
+    for (int i = 0; number && i < FIND_FOLDERS; i++) if (g_find_folder[i].number == number) return i;
+    return -1;
+}
+
+static uint16_t find_folder(const char *path)       /* PATH's number, put in the list if it is not there */
+{
+    int at = 0;                                      /* its place, or else a free one, or else the one least lately used */
+    for (int i = 0; i < FIND_FOLDERS; i++) {
+        if (g_find_folder[i].number && !strcmp(g_find_folder[i].path, path)) { at = i; break; }
+        if (g_find_folder[i].used < g_find_folder[at].used) at = i;
+    }
+    if (!g_find_folder[at].number || strcmp(g_find_folder[at].path, path)) {
+        snprintf(g_find_folder[at].path, sizeof g_find_folder[at].path, "%s", path);
+        g_find_folder[at].number = 0;
+        do { if (!++g_find_numbers) g_find_numbers = 1; } while (find_folder_at(g_find_numbers) >= 0);   /* (0 is no folder: an empty DTA's) */
+        g_find_folder[at].number = g_find_numbers;
+    }
+    g_find_folder[at].used = ++g_find_clock;
+    return g_find_folder[at].number;
+}
+
+/* NAME as a directory holds one: eight characters and three, in capitals, padded with spaces. In a
+ * search's template a '*' fills the rest of its part with '?' and what will not fit is dropped, as
+ * DOS reads one. 0 for a file's name that is no such name: DOS has no file like it to find. */
+static int fcb_name(const char *name, uint8_t fcb[11], int is_template)
+{
+    int at = 0, end = 8;                             /* the part being filled is fcb[at..end) */
+    memset(fcb, ' ', 11);
+    for (; *name; name++) {
+        if (*name == '.') {
+            if (end == 11) return is_template;       /* (a second dot: a template ends there) */
+            at = 8; end = 11;
+        } else if (is_template && *name == '*') { while (at < end) fcb[at++] = '?'; }
+        else if (at < end) fcb[at++] = (uint8_t)toupper((unsigned char)*name);
+        else if (!is_template) return 0;
     }
     return 1;
 }
 
-static int find_next(CPU *cpu)
+/* The next file of the search the DTA at M holds, in the host folder FOLDER; 0 when there is none. */
+static int find_next(const char *folder, uint8_t *m)
 {
-    DIR *d = opendir(g_find_dir);
+    unsigned pos = (unsigned)(m[DTA_ENTRY] | m[DTA_ENTRY + 1] << 8), i = 0;
+    DIR *d = opendir(folder);
     if (!d) return 0;
     struct dirent *e;
-    long i = 0;
-    while ((e = readdir(d))) {
-        if (i++ < g_find_pos) continue;
-        g_find_pos = i;
-        if (e->d_name[0] == '.' || strlen(e->d_name) > 12) continue;
-        if (!wild(g_find_pat, e->d_name)) continue;
-        char full[1024]; struct stat st;
-        snprintf(full, sizeof full, "%s/%s", g_find_dir, e->d_name);
+    while (i < 0xFFFF && (e = readdir(d))) {         /* (the count is a word, as DOS's own) */
+        if (i++ < pos) continue;
+        m[DTA_ENTRY] = (uint8_t)i; m[DTA_ENTRY + 1] = (uint8_t)(i >> 8);
+        uint8_t fcb[11]; int k;
+        if (e->d_name[0] == '.' || !fcb_name(e->d_name, fcb, 0)) continue;
+        for (k = 0; k < 11 && (m[DTA_TEMPLATE + k] == '?' || m[DTA_TEMPLATE + k] == fcb[k]); k++) ;
+        if (k < 11) continue;
+        char full[1300]; struct stat st;
+        snprintf(full, sizeof full, "%s/%s", folder, e->d_name);
         if (stat(full, &st)) continue;
         int dir = S_ISDIR(st.st_mode);
-        if (dir && !(g_find_attr & 0x10)) continue;
-        uint32_t dta = SEG_OFF(g_dta_seg, g_dta_off);
-        uint8_t *m = cpu->mem + dta;
+        if (dir && !(m[DTA_ATTR] & 0x10)) continue;
         m[0x15] = dir ? 0x10 : 0x20;
         struct tm *t = localtime(&st.st_mtime);
         uint16_t ftime = (uint16_t)((t->tm_hour << 11) | (t->tm_min << 5) | (t->tm_sec / 2));
@@ -420,7 +450,7 @@ static int find_next(CPU *cpu)
         uint32_t sz = (uint32_t)st.st_size;
         memcpy(m + 0x1A, &sz, 4);
         memset(m + 0x1E, 0, 13);
-        for (int k = 0; k < 12 && e->d_name[k]; k++) m[0x1E + k] = (uint8_t)toupper((unsigned char)e->d_name[k]);
+        for (k = 0; k < 12 && e->d_name[k]; k++) m[0x1E + k] = (uint8_t)toupper((unsigned char)e->d_name[k]);
         closedir(d);
         return 1;
     }
@@ -739,13 +769,27 @@ void dos_service(CPU *cpu)
          * folder, the one an open of the same path reads: D:*.* is the CD's root, as D:FILE is a file there. */
         char *pat = name + strlen(name);
         while (pat > name && pat[-1] != '\\' && pat[-1] != '/' && !(pat[-1] == ':' && pat == name + 2)) pat--;
-        snprintf(g_find_pat, sizeof g_find_pat, "%s", pat);
+        uint8_t template[11], *m = cpu->mem + SEG_OFF(g_dta_seg, g_dta_off);
+        fcb_name(pat, template, 1);
         *pat = 0;
-        if (!host_path(name, g_find_dir, sizeof g_find_dir, 0)) { fail(cpu, g_path_error); break; }
-        g_find_pos = 0; g_find_attr = cpu->cl;
-        if (find_next(cpu)) set_cf(cpu, 0); else fail(cpu, 18);
+        m[DTA_FOLDER] = m[DTA_FOLDER + 1] = 0;          /* (the search that was in this DTA is over, whatever comes of the new one) */
+        if (!host_path(name, path, sizeof path, 0)) { fail(cpu, g_path_error); break; }
+        m[DTA_DRIVE] = (uint8_t)(isalpha((unsigned char)name[0]) && name[1] == ':' ? toupper((unsigned char)name[0]) - 'A' + 1 : 3);   /* (C: is the current drive, AH=19h) */
+        memcpy(m + DTA_TEMPLATE, template, 11);
+        m[DTA_ATTR] = cpu->cl;
+        m[DTA_ENTRY] = m[DTA_ENTRY + 1] = 0;
+        if (!find_next(path, m)) { fail(cpu, 18); break; }   /* (a search that found nothing has nothing to go on with: no place in the list) */
+        uint16_t folder = find_folder(path);
+        m[DTA_FOLDER] = (uint8_t)folder; m[DTA_FOLDER + 1] = (uint8_t)(folder >> 8);
+        set_cf(cpu, 0);
         break; }
-    case 0x4F: if (find_next(cpu)) set_cf(cpu, 0); else fail(cpu, 18); break;
+    case 0x4F: {
+        uint8_t *m = cpu->mem + SEG_OFF(g_dta_seg, g_dta_off);
+        int at = find_folder_at((uint16_t)(m[DTA_FOLDER] | m[DTA_FOLDER + 1] << 8));
+        if (at < 0) { fail(cpu, 18); break; }            /* (no search in this DTA, or its folder's place went to another) */
+        g_find_folder[at].used = ++g_find_clock;
+        if (find_next(g_find_folder[at].path, m)) set_cf(cpu, 0); else fail(cpu, 18);
+        break; }
     case 0x50: g_psp = cpu->bx; break;
     case 0x51: case 0x62: cpu->bx = g_psp; break;
     case 0x56: {

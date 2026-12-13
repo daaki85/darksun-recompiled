@@ -9,7 +9,10 @@
  *   A path's "..": taken out of the path as DOS does, and above a drive's root "path not found" (AX=3), for every
  *   call that takes a name: the host's folder above the game's is never reached.
  *   AH=4Eh (find first): the folder searched is the one an open of the same path reads, with a drive and no
- *   backslash (D:*.* is the CD) and with slashes of either kind. */
+ *   backslash (D:*.* is the CD) and with slashes of either kind.
+ *   AH=4Eh, 4Fh (find first, find next): a search is its DTA's, as DOS keeps it in the DTA's first 21 bytes, so
+ *   searches in DTAs of their own run side by side, and a DTA moved or copied goes on with its search; names
+ *   match a template as DOS matches them. */
 #include "../runtime/wide.h"
 #include <assert.h>
 #include <stdarg.h>
@@ -81,6 +84,19 @@ static int find_first(const char *spec, uint8_t attr)  /* AH=4Eh: 1 if it set ca
     return dos(0x4E, 0);
 }
 static const char *found(void) { return (const char *)cpu.mem + 0x10000 + 0x80 + 0x1E; }   /* the name in the DTA (PSP:0080h) */
+static int find_next(void) { return dos(0x4F, 0); }    /* AH=4Fh: 1 if it set carry (AX: the error) */
+static uint8_t *dta_at(uint16_t off) { return cpu.mem + 0x30000 + off; }                    /* a DTA of the test's own, at 3000h:OFF */
+static void set_dta(uint16_t seg, uint16_t off) { cpu.ah = 0x1A; cpu.ds = seg; cpu.dx = off; dos_service(&cpu); }   /* AH=1Ah */
+static const char *name_in(uint16_t off) { return (const char *)dta_at(off) + 0x1E; }
+/* every name a search in the DTA at PSP:0080h finds, each between spaces, in LIST; how many there are */
+static int find_all(const char *spec, uint8_t attr, char *list)
+{
+    int n = 0;
+    strcpy(list, " ");
+    for (int cf = find_first(spec, attr); !cf; cf = find_next()) { strcat(list, found()); strcat(list, " "); assert(++n < 20); }
+    assert(cpu.ax == 18);
+    return n;
+}
 static void put_in(const char *folder, const char *name, const char *text)   /* a file in another of the test's folders */
 {
     char path[256]; snprintf(path, sizeof path, "%s/%s", folder, name);
@@ -221,6 +237,94 @@ int main(void)
     assert(!find_first("F:\\*.*", 0) && !strcmp(found(), "DISC.GFF"));
     assert(!find_first("D:*.GFF", 0) && !strcmp(found(), "CDONLY.GFF"));
     g_disc_dir = NULL;
+
+    /* AH=4Eh, 4Fh: a search is its DTA's. DOS keeps what find-next goes on from in the DTA's first 21 bytes, so
+     * two searches, each in a DTA of its own, do not disturb one another ... */
+    enum { DTA1 = 0x300, DTA2 = 0x340, DTA3 = 0x380 };
+    char list[300], second[13], third[13];
+    put_file("SAVES/TWO.SAV", ""); put_file("SAVES/THREE.SAV", ""); put_file("A.GFF", ""); put_file("B.GFF", "");
+    set_dta(0x3000, DTA1); assert(!find_first("C:\\SAVES\\*.SAV", 0)); sprintf(list, " %s ", name_in(DTA1));
+    set_dta(0x3000, DTA2); assert(!find_first("C:\\*.GFF", 0)); strcat(list, name_in(DTA2)); strcat(list, " ");
+    for (int i = 0; i < 2; i++) {
+        set_dta(0x3000, DTA1); assert(!find_next()); assert(strstr(name_in(DTA1), ".SAV")); strcat(list, name_in(DTA1)); strcat(list, " ");
+        set_dta(0x3000, DTA2); assert(!find_next()); assert(strstr(name_in(DTA2), ".GFF")); strcat(list, name_in(DTA2)); strcat(list, " ");
+    }
+    set_dta(0x3000, DTA1); assert(find_next() && cpu.ax == 18);
+    set_dta(0x3000, DTA2); assert(find_next() && cpu.ax == 18);
+    assert(strstr(list, " ONE.SAV ") && strstr(list, " TWO.SAV ") && strstr(list, " THREE.SAV "));
+    assert(strstr(list, " A.GFF ") && strstr(list, " B.GFF ") && strstr(list, " GAME.GFF "));
+    /* ... a program may move a DTA with a search under way (its bytes, then AH=1Ah) ... */
+    set_dta(0x3000, DTA1); assert(!find_first("C:\\SAVES\\*.SAV", 0)); sprintf(list, " %s ", name_in(DTA1));
+    memcpy(dta_at(DTA3), dta_at(DTA1), 43); memset(dta_at(DTA1), 0, 43);
+    set_dta(0x3000, DTA3);
+    for (int i = 0; i < 2; i++) { assert(!find_next()); strcat(list, name_in(DTA3)); strcat(list, " "); }
+    assert(find_next() && cpu.ax == 18);
+    assert(strstr(list, " ONE.SAV ") && strstr(list, " TWO.SAV ") && strstr(list, " THREE.SAV "));
+    /* ... or copy one: each copy goes on from where the search was when it was made ... */
+    set_dta(0x3000, DTA1); assert(!find_first("C:\\SAVES\\*.SAV", 0));
+    memcpy(dta_at(DTA3), dta_at(DTA1), 43);
+    assert(!find_next()); strcpy(second, name_in(DTA1));
+    set_dta(0x3000, DTA3); assert(!find_next() && !strcmp(name_in(DTA3), second));
+    assert(!find_next()); strcpy(third, name_in(DTA3)); assert(strcmp(third, second));
+    assert(find_next() && cpu.ax == 18);
+    set_dta(0x3000, DTA1); assert(!find_next() && !strcmp(name_in(DTA1), third));
+    assert(find_next() && cpu.ax == 18);
+    /* ... and a DTA no search was started in has none to go on with, whatever another DTA holds: "no more files" */
+    assert(!find_first("C:\\SAVES\\*.SAV", 0));
+    memset(dta_at(DTA2), 0, 43); set_dta(0x3000, DTA2); assert(find_next() && cpu.ax == 18 && !name_in(DTA2)[0]);
+    memset(dta_at(DTA2), 0xFF, 43); assert(find_next() && cpu.ax == 18);
+    set_dta(0x3000, DTA1); assert(!find_next());            /* (the one in DTA1 is still under way) */
+    /* The bytes are DOS 5's: the drive (1 = A:), the template as a directory holds names, the attributes asked for */
+    assert(!find_first("C:\\SAVES\\t*.s?v", 0x10));
+    assert(dta_at(DTA1)[0] == 3 && !memcmp(dta_at(DTA1) + 1, "T???????S?V", 11) && dta_at(DTA1)[12] == 0x10);
+    /* Searches in 40 folders at once keep their places (a walk down a tree has one a level, and a path DOS takes
+     * names no more than 32 folders); one more, and the search least lately used ends: "no more files" */
+    for (int i = 0; i <= 40; i++) {
+        char folder[80], spec[32];
+        snprintf(folder, sizeof folder, "%s/F%02d", dir, i); assert(!mkdir(folder, 0755));
+        put_in(folder, "X.DAT", ""); put_in(folder, "Y.DAT", "");
+        snprintf(spec, sizeof spec, "C:\\F%02d\\*.DAT", i);
+        set_dta(0x3000, (uint16_t)(0x1000 + i * 0x40)); assert(!find_first(spec, 0));
+    }
+    for (int i = 40; i >= 1; i--) {
+        uint16_t at = (uint16_t)(0x1000 + i * 0x40);
+        strcpy(second, name_in(at));
+        set_dta(0x3000, at); assert(!find_next() && strcmp(name_in(at), second) && strstr(name_in(at), ".DAT"));
+        assert(find_next() && cpu.ax == 18);
+    }
+    set_dta(0x3000, 0x1000); assert(find_next() && cpu.ax == 18);
+    /* (a search that finds nothing takes no place: any number of them, and one under way goes on) */
+    set_dta(0x3000, DTA1); assert(!find_first("C:\\SAVES\\*.SAV", 0)); strcpy(second, name_in(DTA1));
+    set_dta(0x3000, DTA2);
+    for (int i = 0; i < 50; i++) {
+        char spec[32]; snprintf(spec, sizeof spec, "C:\\NO%02d\\*.*", i);
+        assert(find_first(spec, 0x10) && cpu.ax == 18);
+        snprintf(spec, sizeof spec, "C:\\F%02d\\*.SAV", i % 41); assert(find_first(spec, 0) && cpu.ax == 18);
+    }
+    set_dta(0x3000, DTA1); assert(!find_next() && strcmp(name_in(DTA1), second));
+    set_dta(0x1000, 0x80);
+
+    /* A template matches as DOS matches it, on names as a directory holds them (8 characters and 3): '?' is any
+     * character or none at a part's end, '*' fills the rest of its part, no dot is no extension */
+    char pat[80]; snprintf(pat, sizeof pat, "%s/PAT", dir); assert(!mkdir(pat, 0755));
+    put_in(pat, "SAVE1.SAV", "12345"); put_in(pat, "save12.sav", ""); put_in(pat, "SAVE.SA", ""); put_in(pat, "NOEXT", "");
+    put_in(pat, "A.B", ""); put_in(pat, "LONGNAME.TXT", "");
+    put_in(pat, "abcdefghi.tx", ""); put_in(pat, "two.dots.x", ""); put_in(pat, "x.long", "");   /* (no 8.3 names: not files DOS has) */
+    snprintf(sub, sizeof sub, "%s/SUB", pat); assert(!mkdir(sub, 0755));
+    assert(find_all("C:\\PAT\\*.*", 0, list) == 6 && !strstr(list, " SUB "));
+    assert(strstr(list, " SAVE1.SAV ") && strstr(list, " SAVE12.SAV ") && strstr(list, " SAVE.SA ") && strstr(list, " NOEXT ")
+           && strstr(list, " A.B ") && strstr(list, " LONGNAME.TXT "));
+    assert(find_all("C:\\PAT\\*.*", 0x10, list) == 7 && strstr(list, " SUB "));          /* (folders when asked for) */
+    assert(find_all("C:\\PAT\\*.SAV", 0, list) == 2 && strstr(list, " SAVE1.SAV ") && strstr(list, " SAVE12.SAV "));
+    assert(find_all("C:\\PAT\\SAVE?.SAV", 0, list) == 1 && strstr(list, " SAVE1.SAV "));
+    assert(find_all("C:\\PAT\\save??.sav", 0, list) == 2);
+    assert(find_all("C:\\PAT\\SAVE*.*", 0, list) == 3 && strstr(list, " SAVE.SA "));
+    assert(find_all("C:\\PAT\\S*E1.SAV", 0, list) == 2);                              /* (what follows a '*' in its part is not looked at) */
+    assert(find_all("C:\\PAT\\*.", 0, list) == 1 && strstr(list, " NOEXT "));
+    assert(find_all("C:\\PAT\\*", 0, list) == 1 && strstr(list, " NOEXT "));
+    assert(find_all("C:\\PAT\\A.B", 0, list) == 1 && find_all("C:\\PAT\\A.?", 0, list) == 1 && find_all("C:\\PAT\\A.BB", 0, list) == 0);
+    assert(find_all("C:\\PAT\\SUB", 0x10, list) == 1 && cpu.mem[0x10080 + 0x15] == 0x10);
+    assert(!find_first("C:\\PAT\\SAVE1.*", 0) && cpu.mem[0x10080 + 0x15] == 0x20 && cpu.mem[0x10080 + 0x1A] == 5 && !cpu.mem[0x10080 + 0x1B]);
 
     char cmd[300]; snprintf(cmd, sizeof cmd, "rm -rf '%s'", top);
     if (system(cmd)) return 1;
