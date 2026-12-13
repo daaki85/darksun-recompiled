@@ -1,7 +1,7 @@
 #!/bin/sh
 # sound_units.sh: the C unit tests of the sound cards (no game needed): the Sound Blaster's DSP commands and
-# their data bytes, and the clock of the sound output (the test stands in for the sound device: it needs SDL2's
-# headers, not its library).
+# their data bytes, its mixer's volumes, those volumes read by one thread while another writes them, and the
+# clock of the sound output (the test stands in for the sound device: it needs SDL2's headers, not its library).
 # Run from anywhere; PCRECOMP_INCLUDE (or PCRECOMP_INC) names the pcrecomp headers when the submodule is elsewhere,
 # and NUKED_INCLUDE the Nuked OPL3's (left unset, the folder beside that pcrecomp is tried).
 set -e
@@ -13,6 +13,12 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"$inc" -o "$out/sb_dsp" tests/sb_dsp.c runtime/sb.c
 "$out/sb_dsp"
+# (the mixer's volumes: the real ports, DSP and output, the FM chip stood in for, the output read back from a WAV file)
+cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"$inc" -I"$opl" $(pkg-config --cflags sdl2) -o "$out/sb_mixer" tests/sb_mixer.c runtime/opl.c runtime/sb.c runtime/audio.c -lm
+"$out/sb_mixer" "$out/mixer.wav"
+# (the mixer's volumes from the game's thread to the sound device's: one thread writes them, one renders)
+cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -pthread -Iruntime -I"$inc" -I"$opl" $(pkg-config --cflags sdl2) -o "$out/audio_gains" tests/audio_gains.c runtime/opl.c runtime/sb.c runtime/audio.c -lm
+"$out/audio_gains" "$out/gains.wav"
 # (the clock test renders hours of sound, frame by frame: built for speed, without the address checks)
 cc -O2 -g -Wall -fsanitize=undefined -fno-sanitize-recover=all -Iruntime -I"$inc" -I"$opl" $(pkg-config --cflags sdl2) -o "$out/audio_clock" tests/audio_clock.c runtime/audio.c
 "$out/audio_clock"

@@ -27,6 +27,24 @@ static uint64_t g_render_t;        /* host time the rendering has reached: whole
 static uint32_t g_render_part;     /* and the rest of it in RATEths of one */
 static int g_on;
 
+/* How loud the Sound Blaster plays, as its mixer says (opl.c, where the rule is): what the digital
+ * sound and the FM chip's samples are multiplied by, in 8192ths, left and right. They are DOSBox
+ * 0.74's levels, and there the FM chip's samples count twice besides (its FM channel's scale). The
+ * game's thread sets them as a driver writes the mixer, and the sound device's thread reads them for
+ * every frame: so the four cross as one number, 16 bits each, stored and loaded whole. A frame has
+ * the volumes of one write, never the left of one with the right of the next, or the new voice
+ * volume with the old FM volume (four plain numbers gave such frames, and two threads at plain
+ * numbers is a data race whatever `volatile` says: Codex's review of #195; tests/audio_gains.c). */
+#define FM_SCALE 2
+#define GAINS(voice_l, voice_r, fm_l, fm_r) \
+    ((uint64_t)(voice_l) | (uint64_t)(voice_r) << 16 | (uint64_t)(fm_l) << 32 | (uint64_t)(fm_r) << 48)
+static uint64_t g_gains = GAINS(8192, 8192, 8192, 8192);
+
+void audio_volumes(int voice_l, int voice_r, int fm_l, int fm_r)
+{
+    __atomic_store_n(&g_gains, GAINS(voice_l, voice_r, fm_l, fm_r), __ATOMIC_RELAXED);
+}
+
 void audio_opl_write(int bank, uint8_t reg, uint8_t val)
 {
     unsigned w = g_qw, n = (w + 1) % QUEUE;
@@ -48,11 +66,17 @@ static void render(int16_t *out, int frames)
             g_qr = (g_qr + 1) % QUEUE;
         }
         OPL3_Generate(&g_chip, out + 2 * i);
-        { extern int16_t sb_sample(unsigned); int16_t d = sb_sample(RATE);
+        { extern int16_t sb_sample(unsigned); int d = sb_sample(RATE);
           extern void cd_sample(unsigned, int *, int *); int cl, cr; cd_sample(RATE, &cl, &cr);
           extern void mpu_sample(unsigned, int *, int *); int ml, mr; mpu_sample(RATE, &ml, &mr);
           extern void gus_sample(uint64_t, int *, int *); int gl, gr; gus_sample(t, &gl, &gr);
-          int l = out[2 * i] + d + cl + ml + gl, r = out[2 * i + 1] + d + cr + mr + gr;
+          /* (the card's own two sources under its mixer's volumes; the CD, the MT-32 and the
+           * UltraSound are not behind that mixer, here as in DOSBox) */
+          uint64_t gains = __atomic_load_n(&g_gains, __ATOMIC_RELAXED);
+          int voice_l = (int)(gains & 0xFFFF), voice_r = (int)(gains >> 16 & 0xFFFF),
+              fm_l = (int)(gains >> 32 & 0xFFFF), fm_r = (int)(gains >> 48);
+          int l = out[2 * i] * FM_SCALE * fm_l / 8192 + d * voice_l / 8192 + cl + ml + gl,
+              r = out[2 * i + 1] * FM_SCALE * fm_r / 8192 + d * voice_r / 8192 + cr + mr + gr;
           out[2 * i] = (int16_t)(l > 32767 ? 32767 : l < -32768 ? -32768 : l);
           out[2 * i + 1] = (int16_t)(r > 32767 ? 32767 : r < -32768 ? -32768 : r); }
     }
