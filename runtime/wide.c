@@ -97,6 +97,24 @@ int wide_benchmark_in_fight(void) { return SDL_AtomicGet(&benchmark_fight); }
 static unsigned frame_depth, frame_kind;
 static uint64_t frame_start, frame_end;
 
+const char *wide_env(const char *name)
+{
+    static struct { const char *name; char *value; } kept[16];
+    static SDL_SpinLock lock;   /* (the game's thread and the window's both ask) */
+    const unsigned places = sizeof kept / sizeof *kept;
+    unsigned i = 0;
+    SDL_AtomicLock(&lock);
+    while (i < places && kept[i].name && strcmp(kept[i].name, name)) i++;
+    if (i < places && !kept[i].name) {
+        const char *value = SDL_getenv(name);
+        kept[i].value = value ? SDL_strdup(value) : NULL;
+        kept[i].name = name;
+    }
+    const char *value = i < places ? kept[i].value : SDL_getenv(name);   /* (no place left: as it comes) */
+    SDL_AtomicUnlock(&lock);
+    return value;
+}
+
 void wide_frame_scope(int kind)
 {
     if (!stats || !ravager || wide_drawing) return;
