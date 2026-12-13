@@ -546,6 +546,18 @@ static ssize_t read_to_guest(CPU *cpu, int fd, uint32_t lin, unsigned count)
     return n;
 }
 
+/* COUNT bytes of guest memory at LIN into a file (AH=40h): write()'s answer. The bytes in video
+ * memory are the ones the VGA gives a program that reads there, one by one (the plane the read map
+ * names, the latches loaded), not the memory array's under the planes. */
+static ssize_t write_from_guest(CPU *cpu, int fd, uint32_t lin, unsigned count)
+{
+    if (lin >= 0xB0000 || lin + count <= 0xA0000) return write(fd, cpu->mem + lin, count);
+    uint8_t bytes[0x10000];
+    for (unsigned i = 0; i < count; i++)
+        if (!recomp_mem_read8(cpu, lin + i, &bytes[i])) bytes[i] = cpu->mem[lin + i];
+    return write(fd, bytes, count);
+}
+
 /* Speculative draws can fetch an uncached sprite from an already open resource.
  * Give each pass its own DOS seek positions. Only regular file reads are permitted. */
 static off_t wide_pos[MAXF];
@@ -710,7 +722,7 @@ void dos_service(CPU *cpu)
             for (unsigned i = 0; i < cpu->cx; i++) con_out(cpu, cpu->mem[lin + i]);
             cpu->ax = cpu->cx; set_cf(cpu, 0); break;
         }
-        ssize_t n = write(g_files[h], cpu->mem + lin, cpu->cx);
+        ssize_t n = write_from_guest(cpu, g_files[h], lin, cpu->cx);
         if (n < 0) { fail(cpu, 5); break; }
         cpu->ax = (uint16_t)n; set_cf(cpu, 0);
         break; }

@@ -14,6 +14,7 @@
  *   searches in DTAs of their own run side by side, and a DTA moved or copied goes on with its search; names
  *   match a template as DOS matches them.
  *   AH=3Fh (read) with its buffer in video memory: the bytes go through the VGA, as a program's own writes there.
+ *   AH=40h (write) from video memory: the bytes the VGA gives a program that reads there.
  *   AH=48h, 49h, 4Ah (allocate, free, resize) on a chain of memory control blocks that is no longer whole: AX=7
  *   (memory control blocks destroyed) from the calls that walk it, at once and with nothing written. */
 #include "../runtime/wide.h"
@@ -124,6 +125,13 @@ static void put_in(const char *folder, const char *name, const char *text)   /* 
 static int read_file(uint16_t h, uint16_t seg, uint16_t off, uint16_t count)   /* AH=3Fh: 1 if it set carry (AX: the bytes read) */
 {
     cpu.ah = 0x3F; cpu.bx = h; cpu.cx = count; cpu.ds = seg; cpu.dx = off;
+    dos_service(&cpu);
+    return (cpu.flags & FLAG_CF) != 0;
+}
+
+static int write_file(uint16_t h, uint16_t seg, uint16_t off, uint16_t count)  /* AH=40h: 1 if it set carry (AX: the bytes written) */
+{
+    cpu.ah = 0x40; cpu.bx = h; cpu.cx = count; cpu.ds = seg; cpu.dx = off;
     dos_service(&cpu);
     return (cpu.flags & FLAG_CF) != 0;
 }
@@ -385,6 +393,20 @@ int main(void)
     assert(cpu.ax == 8 && !memcmp(video + 0x3000, "23456789", 8) && !cpu.mem[0xA3000]);
     assert(!seek(h, 1, 0) && cpu.ax == 2);                  /* (the game's own place in the file is where it was) */
     cpu.bx = h; assert(!dos(0x3E, 0));
+
+    /* AH=40h from video memory writes what the VGA gives a program that reads there (a picture of the screen saved
+     * straight from it), not the memory array under the planes; a write that starts below A000h takes each byte
+     * from where the processor would read it */
+    memcpy(video + 0x4000, "the screen's own", 16); memset(cpu.mem + 0xA4000, '?', 16);
+    name_at(0x2000, 0x100, "C:\\SHOT.RAW");
+    assert(!dos(0x3C, 0));
+    h = cpu.ax;
+    assert(!write_file(h, 0xA000, 0x4000, 16) && cpu.ax == 16);
+    memcpy(cpu.mem + 0x9FFFC, " and", 4); memcpy(video, " more", 5); memset(cpu.mem + 0xA0000, '?', 5);
+    assert(!write_file(h, 0x9FFF, 0x000C, 9) && cpu.ax == 9);
+    cpu.bx = h; assert(!dos(0x3E, 0));
+    assert(!strcmp(get_file("SHOT.RAW"), "the screen's own and more"));
+    memset(cpu.mem + 0xA0000, 0, 5); memset(cpu.mem + 0xA4000, 0, 16);
 
     /* Memory. The blocks DOS hands out lie one after another, each behind a 16-byte header: its mark ('M', or 'Z'
      * for the last), its owner and its size in paragraphs, which leads to the next header. Three blocks above the
