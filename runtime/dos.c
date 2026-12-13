@@ -616,6 +616,7 @@ void dos_service(CPU *cpu)
     case 0x42: {
         int h = cpu->bx;
         if (h < 5 || !valid(h)) { if (h < 5) { cpu->ax = cpu->dx = 0; set_cf(cpu, 0); } else fail(cpu, 6); break; }
+        if (cpu->al > 2) { fail(cpu, 1); break; }       /* (from the start, from here, from the end: no other) */
         off_t off = (off_t)(int32_t)(((uint32_t)cpu->cx << 16) | cpu->dx);
         if (cpu->al == 0) off = (off_t)(((uint32_t)cpu->cx << 16) | cpu->dx);
         off_t pos = lseek(g_files[h], off, cpu->al == 0 ? SEEK_SET : cpu->al == 1 ? SEEK_CUR : SEEK_END);

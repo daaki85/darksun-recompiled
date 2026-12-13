@@ -3,7 +3,8 @@
  *   AH=5Bh (create new file): an existing file is left alone, CF set, AX=50h (file exists).
  *   AH=56h (rename): onto an existing name fails with AX=5 (access denied) and loses nothing.
  *   AH=3Dh (open): a folder's name fails with AX=5 (access denied), on Linux as on Windows.
- *   AH=3Eh (close): a handle that is not open fails with AX=6 (invalid handle). */
+ *   AH=3Eh (close): a handle that is not open fails with AX=6 (invalid handle).
+ *   AH=42h (seek): a method above 2 fails with AX=1 (invalid function) and moves nothing. */
 #include "../runtime/wide.h"
 #include <assert.h>
 #include <stdarg.h>
@@ -60,6 +61,13 @@ static int dos(uint8_t ah, uint8_t al)                /* the call: 1 if it set c
     return (cpu.flags & FLAG_CF) != 0;
 }
 
+static int seek(uint16_t h, uint8_t method, uint16_t to)   /* AH=42h: 1 if it set carry */
+{
+    cpu.ah = 0x42; cpu.al = method; cpu.bx = h; cpu.cx = 0; cpu.dx = to;
+    dos_service(&cpu);
+    return (cpu.flags & FLAG_CF) != 0;
+}
+
 int main(void)
 {
     assert(mkdtemp(dir)); g_game_dir = dir;
@@ -107,6 +115,17 @@ int main(void)
     cpu.bx = h; assert(!dos(0x3E, 0));
     cpu.bx = h; assert(dos(0x3E, 0) && cpu.ax == 6);
     cpu.bx = 0x1234; assert(dos(0x3E, 0) && cpu.ax == 6);
+
+    /* AH=42h: AL is 0, 1 or 2 (from the start, from here, from the end); any other is "invalid function",
+     * and the place in the file stays */
+    name_at(0x2000, 0x100, "C:\\three.txt");
+    assert(!dos(0x3D, 0));
+    h = cpu.ax;
+    assert(!seek(h, 0, 1) && cpu.ax == 1 && cpu.dx == 0);
+    assert(seek(h, 3, 0) && cpu.ax == 1);
+    assert(!seek(h, 1, 0) && cpu.ax == 1 && cpu.dx == 0);                /* still at byte 1 */
+    assert(!seek(h, 2, 0) && cpu.ax == 3 && cpu.dx == 0);                /* ("one": 3 bytes) */
+    cpu.bx = h; assert(!dos(0x3E, 0));
 
     char cmd[300]; snprintf(cmd, sizeof cmd, "rm -rf '%s'", dir);
     if (system(cmd)) return 1;
