@@ -1,6 +1,7 @@
 /* iso.c: an unpacking of the CD image that stopped part-way (a short image, a full disk, the
  * program closed) must not leave a folder the next start takes for the whole CD. The image here is
- * made by the test: A.TXT and SUB/B.DAT (two sectors) in MODE2/2352 sectors. */
+ * made by the test: A.TXT and SUB/B.DAT (two sectors) in MODE2/2352 sectors. And a directory size
+ * no image can hold must be refused, not unpacked past the end of a block. */
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -27,12 +28,12 @@ static int record(uint8_t *p, const char *name, int nlen, uint32_t extent, uint3
     return len;
 }
 
-static void write_image(const char *path, int sectors)
+static void write_image(const char *path, int sectors, uint32_t root_size)
 {
     memset(img, 0, sizeof img);
     uint8_t *pvd = sector(16), *root = sector(18), *sub = sector(20);
     pvd[0] = 1; memcpy(pvd + 1, "CD001", 5);
-    record(pvd + 156, "\0", 1, 18, DATA, 1);
+    record(pvd + 156, "\0", 1, 18, root_size, 1);
     int p = record(root, "\0", 1, 18, DATA, 1);
     p += record(root + p, "\1", 1, 18, DATA, 1);
     p += record(root + p, "A.TXT;1", 7, 19, 5, 0);
@@ -62,19 +63,27 @@ int main(void)
     assert(!iso_unpacked(cd));                           /* nothing there yet */
 
     /* the image ends inside B.DAT: the unpacking stops with A.TXT written */
-    write_image(image, SECTORS - 1);
+    write_image(image, SECTORS - 1, DATA);
     assert(iso_extract(image, cd) == -1);
     snprintf(path, sizeof path, "%s/A.TXT", cd);
     assert(file_size(path) == 5);
     assert(!iso_unpacked(cd));                           /* half a CD is not the CD */
 
     /* the next start, with the whole image, unpacks again and now has all of it */
-    write_image(image, SECTORS);
+    write_image(image, SECTORS, DATA);
     assert(iso_extract(image, cd) == 2);
     assert(iso_unpacked(cd));
     assert(file_size(path) == 5);
     snprintf(path, sizeof path, "%s/SUB/B.DAT", cd);
     assert(file_size(path) == 3000);
+
+    /* a damaged image: a root directory said to be bigger than the image itself is refused (its
+     * size plus a sector once wrapped to a small block, which the sectors then overran) */
+    snprintf(path, sizeof path, "%s/bad", tmp);
+    write_image(image, SECTORS, 0xFFFFFFFFu);
+    assert(iso_extract(image, path) == -1);
+    write_image(image, SECTORS, 0xFFFFF800u);
+    assert(iso_extract(image, path) == -1);
 
     /* a folder this code did not write (an earlier release's, the player's own copy) is the CD */
     snprintf(path, sizeof path, "%s/own", tmp);

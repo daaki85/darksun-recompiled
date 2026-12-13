@@ -62,7 +62,10 @@ static int write_file(unsigned lba, uint32_t size, const char *path)
 static int walk(unsigned lba, uint32_t size, const char *out, int depth, int *files)
 {
     if (depth > 8) return 0;
-    uint8_t *dir = malloc(size + DATA);
+    /* a directory lies inside the image: a size from a damaged one is not allocated or read
+     * (0xFFFFF800 and up plus a sector wrapped to a small block, which the sectors then overran) */
+    if (size > (uint64_t)g_sectors * DATA) return 0;
+    uint8_t *dir = malloc((size_t)size + DATA);
     if (!dir) return 0;
     for (uint32_t off = 0, s = lba; off < size; off += DATA, s++)
         if (!read_sector(s, dir + off)) { free(dir); return 0; }

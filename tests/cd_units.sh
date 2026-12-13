@@ -5,6 +5,6 @@ set -e
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-cc -O1 -Wall -Iruntime -I"${PCRECOMP_INCLUDE:-third_party/pcrecomp/runtime/recomp16}" -o "$out/iso_unpack" tests/iso_unpack.c runtime/iso.c
+cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INCLUDE:-third_party/pcrecomp/runtime/recomp16}" -o "$out/iso_unpack" tests/iso_unpack.c runtime/iso.c
 "$out/iso_unpack"
 echo "CD unit tests passed"
