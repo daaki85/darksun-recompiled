@@ -8,6 +8,9 @@
  * program's start that is two, the clock being younger than the delay): the writes of the time
  * ahead were not made yet, each was applied at the start of the next buffer, and the notes fell on
  * that grid, for minutes or for the rest of the session.
+ *   And it once lost the part of each buffer's length under a microsecond (48 millionths of the time):
+ * on a device exactly at its rate the music fell 60 ms further behind in 21 minutes and then skipped
+ * that much, again and again; with no device more frames were rendered than time had passed.
  * Here the test is the sound device (it stands in for SDL's), the PC's clock and the driver (a write
  * every 120th of a second), and the chip notes at which frame each write reaches it. Both games'
  * music goes through this clock. */
@@ -20,6 +23,7 @@
 #include <unistd.h>
 
 int audio_init(void);
+void audio_pump(void);
 void audio_opl_write(int bank, uint8_t reg, uint8_t val);
 
 /* ---- what audio.c needs of the rest of the program ---------------------------------- */
@@ -120,6 +124,19 @@ static void play(int ppm, unsigned at_once, unsigned seconds)
     assert(heard_n > seconds * 100);
 }
 
+/* A device exactly at its rate, two hours: every write sounds the same time after it was made, to
+ * the frame. */
+static int exact(void)
+{
+    play(0, 1, 7200);
+    if (most - least > 1000000 / rate + 1) {
+        fprintf(stderr, "a sound device exactly at its rate, two hours: the time from a write to its sound went from %.2f ms to between %.2f and %.2f ms\n",
+                first / 1e3, least / 1e3, most / 1e3);
+        return 1;
+    }
+    return 0;
+}
+
 /* A device 100 millionths fast, half an hour: the latency shrinks as the device gets ahead, and
  * then the clock is held at the PC's; the writes keep their distances all along. */
 static int quick(void)
@@ -175,10 +192,32 @@ static int at_the_start(void)
     return 0;
 }
 
+/* No sound device, half an hour: the program's own loop renders (the cards' samples are clocked by
+ * the frames: the Sound Blaster's DMA, the CD's position), as many frames as time has passed. */
+static int no_card(void)
+{
+    have_card = 0;
+    pc_us = t0 - t0 / 10;
+    assert(!audio_init());
+    uint64_t now = t0;
+    pc_us = now; audio_pump();                              /* the first pass starts the clock */
+    assert(!frames);
+    for (unsigned k = 0; now < t0 + 1800 * 1000000ull; k++) {
+        now += 16000 + k * 7919 % 2000;                     /* a pass every 16 to 18 ms */
+        pc_us = now; audio_pump();
+    }
+    uint64_t due = (now - t0) * rate / 1000000;
+    if (frames + 1 < due || frames > due + 1) {
+        fprintf(stderr, "no sound device, half an hour: %llu frames rendered in the time of %llu\n", (unsigned long long)frames, (unsigned long long)due);
+        return 1;
+    }
+    return 0;
+}
+
 int main(void)
 {
     /* each case in a process of its own (audio.c's clock starts once), all at the same time */
-    int (*const cases[])(void) = { quick, slow, four_at_once, at_the_start };
+    int (*const cases[])(void) = { exact, quick, slow, four_at_once, at_the_start, no_card };
     enum { N = sizeof cases / sizeof *cases };
     pid_t pid[N];
     int bad = 0;
