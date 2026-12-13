@@ -128,19 +128,24 @@ void cd_sample(unsigned rate, int *l, int *r)
     if (!g_playing || g_paused) return;
     if (SDL_TryLockMutex(g_lock) != 0) { *l = (int)g_last_l; *r = (int)g_last_r; return; }
     if (g_v) {
+        int dry = 0;                    /* the decoder has no more of this track */
         g_step_acc += (double)g_vrate / rate;
         while (g_step_acc >= 1.0) {
             g_step_acc -= 1.0;
             if (g_bufi >= g_bufn) {
                 g_bufn = stb_vorbis_get_samples_float_interleaved(g_v, 2, g_buf, 4096 * 2) ;
                 g_bufi = 0;
-                if (g_bufn <= 0) { g_bufn = 0; g_last_l = g_last_r = 0; break; }
+                if (g_bufn <= 0) { g_bufn = 0; g_last_l = g_last_r = 0; dry = 1; break; }
             }
             g_last_l = g_buf[2 * g_bufi] * 28000.0f; g_last_r = g_buf[2 * g_bufi + 1] * 28000.0f;
             g_bufi++; g_pos_samples += 1;
         }
         g_pos_frames = g_tr[g_track].start + (unsigned)(g_pos_samples * FPS / g_vrate);
-        int ended = (g_bufn == 0 && g_bufi >= g_bufn && g_pos_frames + 1 >= g_tr[g_track].start + g_tr[g_track].frames) || g_pos_frames >= g_play_end;
+        /* The track is over where its sound is: the decoder gives nothing more at the file's end, or
+         * at a page it cannot read. That can be short of the frame the table of contents has for
+         * the track's end (a file that holds less than its last page says), and a play that waited
+         * for that frame would never end: the drive busy for good, with nothing to play. */
+        int ended = dry || g_pos_frames >= g_play_end;
         if (ended) {
             /* a play spanning several tracks goes on into the next */
             unsigned next = g_tr[g_track].start + g_tr[g_track].frames;
@@ -195,7 +200,8 @@ void cd_device_request(CPU *cpu)
         case 0x0A: cpu->mem[ctl + 1] = (uint8_t)g_first; cpu->mem[ctl + 2] = (uint8_t)g_last; cd_put32(cpu, ctl + 3, redbook(g_leadout)); break;
         case 0x0B: { int t = cpu->mem[ctl + 1];
             if (t >= 1 && t <= g_last) { cd_put32(cpu, ctl + 2, redbook(g_tr[t].start)); cpu->mem[ctl + 6] = g_tr[t].data ? 0x40 : 0x00; }
-            else status = 0x810C; break; }
+            else status = 0x810C;
+            break; }
         case 0x0C: { unsigned f = g_pos_frames; int t = track_of(f);
             cpu->mem[ctl + 1] = g_tr[t].data ? 0x41 : 0x01; cpu->mem[ctl + 2] = (uint8_t)(((t / 10) << 4) | (t % 10)); cpu->mem[ctl + 3] = 1;
             unsigned rel = f - g_tr[t].start;
