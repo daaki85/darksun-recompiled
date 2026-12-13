@@ -1,6 +1,7 @@
 """tests/run.py's own safety: a replay never touches the contributor's game folders, a failed
-engine fails its case, a misspelled case name is an error (issues #179, #182), and a `changes` check
-with nothing to compare fails. No game needed: a stand-in program plays the replay."""
+engine fails its case, a misspelled case name is an error (issues #179, #182), a `changes` check
+with nothing to compare fails, and a `writes` check is not met by a file that was there before the
+run. No game needed: a stand-in program plays the replay."""
 import os
 import shutil
 import stat
@@ -90,6 +91,27 @@ class Runner(unittest.TestCase):
         self.assertEqual(self.changes_problems('exit 0', before=b'the roster'), ['the program left ROSTER.GFF as it was'])
         (self.root / 'game/ds1/ROSTER.GFF').unlink()
         self.assertEqual(self.changes_problems(write), [])              # (no roster before: the program made it)
+
+    def writes_problems(self, engine):
+        """A case whose `writes` names the saves; the game folder has two from before (self.files)."""
+        case = self.root / 'tests' / 'cases' / 'saves.toml'
+        case.write_text('seconds = 1\nwrites = ["SAVE*.SAV"]\n')
+        with mock.patch.object(run, 'DSUN', self.engine(engine)):
+            [(name, problems, _)] = list(run.run_cases([str(case)], 1, False))
+        return problems
+
+    def test_writes_is_not_met_by_a_file_from_before(self):
+        """`writes` names a file the game must have written (save1-write: SAVE*.SAV). A save that was in
+        the game folder already (the contributor's own) met it, whatever the program did."""
+        self.assertEqual(self.writes_problems('exit 0'), ['the game did not write SAVE*.SAV'])
+
+    def test_writes_is_met_by_a_new_file_or_one_written_again(self):
+        self.assertEqual(self.writes_problems('echo arena > game/ds1/SAVE01.SAV'), [])
+        self.assertEqual(self.writes_problems('echo arena > game/ds1/SAVE02.SAV'), [])   # (a slot from before, saved over)
+        # (the same bytes again, a moment later: written all the same)
+        self.assertEqual(self.writes_problems('sleep 0.2; printf "a colliding slot" > game/ds1/SAVE02.SAV'), [])
+        for name, data in self.files.items():                           # (and the contributor's files are as they were)
+            self.assertEqual((self.root / name).read_bytes(), data, name)
 
     def test_unknown_case_names(self):
         cases = sorted(str(p) for p in (REPO / 'tests' / 'cases').glob('*.toml'))
