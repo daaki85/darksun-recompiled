@@ -8,12 +8,25 @@
 # alone is tools/bench_title.sh's.) One line a game goes to the output and to $GITHUB_STEP_SUMMARY;
 # the exit status is 1 when any game failed. Nothing made from a game is kept: the builds stay beside
 # DSUN (build/<tag>), for the caller to delete. $RELEASE_SMOKE_GAMES picks some of them (ds2, ds1o,
-# ds2o; default all three), for the workflow's Windows jobs that start them side by side.
+# ds2o; default all three), for the workflow's Windows jobs that start them side by side. A game asked
+# for by name there must start: the mod's two with no MOD, or a tag that is none of the three, fail
+# the run (the games that can start are still tried). With the variable not set, no MOD means
+# Wake of the Ravager alone.
 DSUN=${1:?usage: release_smoke.sh DSUN SL_DIR RAV_DIR [MOD]}; SL=${2:?}; RAV=${3:?}; MOD=$4
 T=$(mktemp -d)
 fail=0
 ran=0
 GAMES=" ${RELEASE_SMOKE_GAMES:-ds2 ds1o ds2o} "
+say() { echo "$1"; [ -z "$GITHUB_STEP_SUMMARY" ] || echo "- $1" >> "$GITHUB_STEP_SUMMARY"; }
+set -f   # (a tag is a word, never a pattern of file names)
+for tag in ${RELEASE_SMOKE_GAMES:-}; do   # each game asked for by name, and what it needs
+  case "$tag" in
+    ds2) ;;
+    ds1o|ds2o) [ -n "$MOD" ] || { say "$tag was asked for and not started: it needs MOD (the mod's obsidian-edition folder)"; fail=1; } ;;
+    *) say "$tag was asked for and not started: it is none of ds2, ds1o, ds2o"; fail=1 ;;
+  esac
+done
+set +f
 one() {   # one TAG LABEL ARGS...: build, run, read the log
   case "$GAMES" in *" $1 "*) ;; *) return ;; esac
   shift; L=$1; shift
@@ -23,7 +36,7 @@ one() {   # one TAG LABEL ARGS...: build, run, read the log
   else
     [ -f dsun.log ] && cat dsun.log >> "$T/build.txt"
     tail -30 "$T/build.txt"; line="$L: NOT BUILT"; fail=1
-    echo "$line"; [ -z "$GITHUB_STEP_SUMMARY" ] || echo "- $line" >> "$GITHUB_STEP_SUMMARY"
+    say "$line"
     rm -f dsun.log; return
   fi
   rm -f dsun.log
@@ -37,7 +50,7 @@ one() {   # one TAG LABEL ARGS...: build, run, read the log
   if [ "$rc" -ne 0 ] || [ -n "$bad" ]; then
     tail -30 "$T/run.txt"; line="$L: built in $b s, then FAILED (exit $rc;$bad)"; fail=1
   else line="$L: built in $b s, ran 30 s clean"; fi
-  echo "$line"; [ -z "$GITHUB_STEP_SUMMARY" ] || echo "- $line" >> "$GITHUB_STEP_SUMMARY"
+  say "$line"
 }
 one ds2 "Wake of the Ravager" --game "$RAV"
 if [ -n "$MOD" ]; then
@@ -46,7 +59,7 @@ if [ -n "$MOD" ]; then
 fi
 if [ "$ran" -eq 0 ]; then   # (a tag that is none of the three, or the mod's games with no MOD: nothing was tried)
   line="no game was started: RELEASE_SMOKE_GAMES is \"${RELEASE_SMOKE_GAMES:-}\"${MOD:+, MOD $MOD}"; fail=1
-  echo "$line"; [ -z "$GITHUB_STEP_SUMMARY" ] || echo "- $line" >> "$GITHUB_STEP_SUMMARY"
+  say "$line"
 fi
 rm -rf "$T"
 exit $fail

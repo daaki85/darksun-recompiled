@@ -29,8 +29,9 @@ What changed, newest first. The dates are the commits'.
   `head`, the compile's through `grep`) and ended in "built" with an earlier build's program; a failed step
   stops it now, with what it printed. `entries.sh` named a mod build's lists `ds1o-` when the helper was not
   where `MOD` says. `converge.sh` ended before its first round, with no message, when the seconds were left
-  out. `release_smoke.sh` passed when it started no game at all. `ci_mod.sh` took an existing clone as it
-  was (an old commit of the mod): it fetches first. `ci_games.sh` and `cd_extract.py` left the joined
+  out. `release_smoke.sh` passed when it started no game at all, or only some of the games it was asked for
+  by name (`ds2 ds1o` with no `MOD` started the sequel alone; from Codex's review). `ci_mod.sh` took an
+  existing clone as it was (an old commit of the mod): it fetches first. `ci_games.sh` and `cd_extract.py` left the joined
   installers and the CD's ISO behind after a failed step.
 - **Cleanup, nothing changed for a player**: `DS_CODE_LO`, `DS_CODE_N` and `DS_CODE_TOP` are written once, in
   `runtime/code_names.h`, and the tools read them from it (`tools/code_names.py`); the wide view asks the
