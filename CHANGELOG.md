@@ -6,7 +6,7 @@ What changed, newest first. The dates are the commits'.
 
 **Entry lists for the mod's weapon grid helpers** (mod PR daaki85/darksun-obsidian-edition#797, Codex's): `entries/ds1o-5d0a3237`
 (DSCLOG) and `entries/ds2o-cfdb39cf` (DSCLOG2), both converged clean in round 1; `mod-done`'s weapon window picture is the new
-art, with only the specialties the fighter can take. `CI_MOD_COMMIT` names the mod companion until #797 merges.
+art, with only the specialties the fighter can take. #797 is merged, so CI plays obsidian-edition again.
 
 **The audit's open leads, second round** (13 December, both games; every fix has a test that failed first)
 - **A failed unpacking of Wake of the Ravager's CD stops the start and says why.** The game started without its
