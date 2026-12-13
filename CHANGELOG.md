@@ -6,6 +6,11 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.2.4 alpha (13 December 2026; for Obsidian Edition 2.21.4)
 
+**Lists for Obsidian Edition 2.21.4's Shattered Lands helper** (13 December, Shattered Lands with the mod)
+- The mod's #758 (the Journal and quests in a new game) changed DSCLOG (md5 `d48374a9`, the same size):
+  its entry lists are in `entries/ds1o-d48374a9`, converged clean in one round (recall, arena, done,
+  spread, pens). The sequel's helper (DSCLOG2 `b8916e91`) is unchanged.
+
 **The code and documentation audit of 12 December** (12 December, both games; the report is in the mod's
 `reports/audit-2026-12-12.md`)
 - The wide shop's shelf finds the game's shop routines again. Since #172 a module's code segment is its
