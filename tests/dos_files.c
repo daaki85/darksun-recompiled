@@ -2,7 +2,8 @@
  * games and the character transfer utility go through the same service.
  *   AH=5Bh (create new file): an existing file is left alone, CF set, AX=50h (file exists).
  *   AH=56h (rename): onto an existing name fails with AX=5 (access denied) and loses nothing.
- *   AH=3Dh (open): a folder's name fails with AX=5 (access denied), on Linux as on Windows. */
+ *   AH=3Dh (open): a folder's name fails with AX=5 (access denied), on Linux as on Windows.
+ *   AH=3Eh (close): a handle that is not open fails with AX=6 (invalid handle). */
 #include "../runtime/wide.h"
 #include <assert.h>
 #include <stdarg.h>
@@ -98,6 +99,14 @@ int main(void)
     name_at(0x2000, 0x100, "C:\\three.txt");               /* (a file opens as before) */
     assert(!dos(0x3D, 0) && cpu.ax >= 5);
     cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
+
+    /* AH=3Eh: a handle that is not open (closed twice, never given) is an error: invalid handle */
+    name_at(0x2000, 0x100, "C:\\three.txt");
+    assert(!dos(0x3D, 0));
+    uint16_t h = cpu.ax;
+    cpu.bx = h; assert(!dos(0x3E, 0));
+    cpu.bx = h; assert(dos(0x3E, 0) && cpu.ax == 6);
+    cpu.bx = 0x1234; assert(dos(0x3E, 0) && cpu.ax == 6);
 
     char cmd[300]; snprintf(cmd, sizeof cmd, "rm -rf '%s'", dir);
     if (system(cmd)) return 1;

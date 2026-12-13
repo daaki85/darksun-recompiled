@@ -566,7 +566,8 @@ void dos_service(CPU *cpu)
         break; }
     case 0x3E: {
         int h = cpu->bx;
-        if (h >= 5 && valid(h)) { close(g_files[h]); g_files[h] = -1; }
+        if (h >= 5 && !valid(h)) { fail(cpu, 6); break; }
+        if (h >= 5) { close(g_files[h]); g_files[h] = -1; }
         set_cf(cpu, 0);
         break; }
     case 0x3F: {
