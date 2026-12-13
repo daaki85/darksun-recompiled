@@ -234,6 +234,30 @@ int main(void)
     assert(h == FAR(0xD800) && filled(h, 100, 6));
     assert(far_alloc(100) == g);
 
+    /* ---- in a wide pass: the memory is a copy of the game's (wide.c's start_pass), thrown away after, and
+     * the upper blocks stay the real game's (A, B and H now, 600h paragraphs free after H) ---- */
+    static CPU pass;
+    uint8_t *copy = malloc(MEM_SIZE), *real = malloc(MEM_SIZE); assert(copy && real);
+    own_reset(0x1000);
+    fill(a, BYTES(0x400), 7);
+    memcpy(real, cpu.mem, MEM_SIZE); memcpy(copy, cpu.mem, MEM_SIZE);
+    pass = cpu; pass.mem = copy; at = &pass; wide_drawing = 1;
+
+    assert(far_realloc(a, BYTES(0x100)) == a);              /* a smaller size: where it is */
+    /* It grows: the pass may take no upper memory (the free piece is the real game's to give out), so it
+     * moves into Borland's heap, the copy's, with its bytes; a farmalloc in a pass goes there too. */
+    uint32_t q = far_realloc(a, BYTES(0x600));
+    assert(q == FAR(OWN) && filled(q, BYTES(0x400), 7));
+    assert(far_alloc(BYTES(0x200)) == FAR(OWN + 0x600));
+    assert(far_realloc(b, 0) == 0);                         /* size 0: no pointer */
+    assert(far_realloc(h, BYTES(0xC00)) == 0);              /* no room in the copy's heap (800h paragraphs): no pointer */
+    wide_drawing = 0; at = &cpu;
+
+    assert(!memcmp(real, cpu.mem, MEM_SIZE));               /* nothing of the real game's memory changed */
+    far_free(a); far_free(b); far_free(h);                  /* ... and the three are its upper blocks still; freed, */
+    assert(far_alloc(BYTES(0xFFF)) == FAR(0xD000));         /* upper memory is one piece: the pass took none of it */
+    free(copy); free(real);
+
     puts("far heap tests passed");
     return 0;
 }

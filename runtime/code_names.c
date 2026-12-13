@@ -169,15 +169,16 @@ static uint16_t big_block(CPU *cpu, uint32_t n)
     return seg;
 }
 
-/* farrealloc of upper block I to N bytes, more than it has, with no piece for it up here: left to
- * Borland's own farrealloc (the answer 0, "not answered here"). Borland's never grows a block where it
- * is: it asks its farmalloc for the new size, copies the old block (as many paragraphs as the word at
- * seg:0 says) and farfrees it, and those are calls of the hooked routines, so they come here again.
- * The new block is one of Borland's own heap then, or none: no pointer, and the old block as it was.
- * The old block is freed from this list by that farfree. The paragraphs are written again first, as
- * this list has them, since Borland's code goes by that word: it is how much it copies, and with one
- * not smaller than the new size's it would keep the block where it is or cut it in two, the links of
- * its own heap written over the neighbours up here. So only a block that grows is ever left to it. */
+/* farrealloc of upper block I to N bytes, more than it has, with no piece for it up here (a pass
+ * takes none): left to Borland's own farrealloc (the answer 0, "not answered here"). Borland's never
+ * grows a block where it is: it asks its farmalloc for the new size, copies the old block (as many
+ * paragraphs as the word at seg:0 says) and farfrees it, and those are calls of the hooked routines,
+ * so they come here again. The new block is one of Borland's own heap then, or none: no pointer, and
+ * the old block as it was. The old block is freed from this list by that farfree (kept, in a pass).
+ * The paragraphs are written again first, as this list has them, since Borland's code goes by that
+ * word: it is how much it copies, and with one not smaller than the new size's it would keep the block
+ * where it is or cut it in two, the links of its own heap written over the neighbours up here. So
+ * only a block that grows is ever left to it. */
 static int borland_moves(CPU *cpu, int i, uint32_t n)
 {
     mem_write16(cpu, g_blk[i].seg, 0, g_blk[i].paras);
@@ -188,7 +189,8 @@ static int borland_moves(CPU *cpu, int i, uint32_t n)
 /* A wide pass (wide.c) runs the game's drawing in a copy of its memory, thrown away after; this block
  * list is the host's, the real game's. So a pass never changes it: its farmalloc goes to Borland's own heap
  * (in the copy), its farfree of an upper block keeps the block (the real game still owns it), and its
- * farrealloc of one answers in place or with no block. */
+ * farrealloc of one answers in place, or, for more bytes than the block has, leaves it to Borland's
+ * (borland_moves): the bytes go to a block of Borland's heap in the copy, and the upper block is kept. */
 static int pass_far_heap(CPU *cpu, int kind)
 {
     if (kind == 0) return 0;
@@ -197,8 +199,9 @@ static int pass_far_heap(CPU *cpu, int kind)
     if (i < 0) return 0;                      /* (one of Borland's, or NULL: Borland's own, in the copy) */
     if (kind == 2) {
         uint32_t n = stack32(cpu, 8);
-        if (n && n <= 0xFFF0u - 4u && ((n + 4 + 15) >> 4) <= g_blk[i].paras) { cpu->dx = seg; cpu->ax = off; }
-        else cpu->dx = cpu->ax = 0;
+        if (!n) cpu->dx = cpu->ax = 0;        /* (freed: no pointer, the block kept as farfree's) */
+        else if (n <= 0xFFF0u - 4u && ((n + 4 + 15) >> 4) <= g_blk[i].paras) { cpu->dx = seg; cpu->ax = off; }
+        else return borland_moves(cpu, i, n);
     }
     cpu->sp += 4;                             /* the far return the caller's call pushed (as recomp_far_heap's own answers) */
     return 1;
