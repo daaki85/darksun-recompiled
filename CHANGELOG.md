@@ -4,6 +4,15 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The build tools: a failed run is no clean convergence round** (13 December; Codex's review of #194)
+- `tools/converge.sh` threw away the exit status of the run it starts, and a program that could not start, or fell
+  over where no entry was missing, has no miss in its log either: "round 1: 0 misses; no new address", exit status
+  0, as a converged list. A round with no new address is now clean only when its run ended with exit code 0, or
+  with `EXIT` for a program that ends with a code of its own (the transfer utility: `EXIT=211`, as
+  `docs/BUILDING.md` now has it); any other end stops the script with 1 and says which. Rounds that each found a
+  new address, the last one too, ended it with 0 as well: now 2 ("not converged yet, run it again"), and `ROUNDS`
+  sets how many. Three tests that failed first, a control, and the real transfer utility run through the script.
+
 **The audit's open leads, second round** (13 December, both games; every fix has a test that failed first)
 - **A failed unpacking of Wake of the Ravager's CD stops the start and says why.** The game started without its
   CD: no music, the CD's speech and scenes missing, and no word of it. A window, "The CD couldn't be unpacked",
