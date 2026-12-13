@@ -23,8 +23,10 @@ def main():
             n += 1
     print(f'{n} sectors -> {iso}')
     os.makedirs(out, exist_ok=True)
-    subprocess.run(['7z', 'x', '-y', f'-o{out}', iso], check=True, stdout=subprocess.DEVNULL)
-    os.remove(iso)
+    try:
+        subprocess.run(['7z', 'x', '-y', f'-o{out}', iso], check=True, stdout=subprocess.DEVNULL)
+    finally:
+        os.remove(iso)                      # (a copy of the CD: not left behind when 7z fails either)
     print(f'extracted to {out}')
 
 
