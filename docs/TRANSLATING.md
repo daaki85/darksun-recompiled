@@ -40,7 +40,8 @@ EXIT GAME?	ВЫЙТИ ИЗ ИГРЫ?
   the game's data segment: `strings.log` gives them) name one of them.
 - The file is **raw bytes**, not Unicode: each byte is the font's code for the letter drawn. Save
   it in the code page the translation's font uses (above: a font with Cyrillic at the codes of
-  code page 866, saved as 866). `\t`, `\n`, `\r`, `\\` and `\xHH` write what a line can't hold.
+  code page 866, saved as 866). `\t`, `\n`, `\r`, `\\` and `\xHH` (two hex digits) write what a
+  line can't hold. A UTF-8 mark at the file's start, which Notepad may write, is passed over.
 - The build reads it: the first start builds the game with it, and the program builds the game
   again by itself whenever the file has changed (or appeared, or gone) since. A translation of the
   sequel's text goes beside the sequel's `DSUN.EXE`.

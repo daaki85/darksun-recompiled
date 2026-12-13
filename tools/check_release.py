@@ -15,9 +15,11 @@ reads the packed archive itself, as a player would get it, and fails (exit 1, na
 - a game file: the games' programs (DSUN.EXE, DSUNLOG.EXE, DSUNLOG2.EXE, CHARTRAN.EXE, the mod's
   DSCLOG.EXE and DSCLOG2.EXE, which the mod's Loader brings itself) and their data (*.GFF, *.FLI,
   *.SAV, *.DRV, *.ADV, *.MDI, *.OPL);
-- any text file defining a lifted routine ("void ds1_fn_2E27E(CPU *cpu)", whatever its name);
-- any program or library holding a lifted routine's symbol, or the table of the games linked in
-  (CMake's games.c: DSUN_BUILTIN_GAMES=) saying anything but none. The release's dsun.exe must carry
+- any file defining a lifted routine ("void ds1_fn_2E27E(CPU *cpu)", whatever its name or suffix);
+- any file holding a lifted routine's symbol (a program, a library, an object or debug file: every
+  file of the archive is read, whatever its name says it is);
+- a program or library whose table of the games linked in (CMake's games.c: DSUN_BUILTIN_GAMES=)
+  says anything but none. The release's dsun.exe must carry
   that marker, and say none: a program built with games in it is never published.
 """
 import io
@@ -33,7 +35,6 @@ GAME_FILES = re.compile(r"^(dsun|dsunlog|dsunlog2|chartran|dsclog|dsclog2)\.exe$
 LIFTED_TEXT = re.compile(rb"^\s*(static\s+)?void\s+(ds1o?|ds2o?|ct)_fn_[0-9A-Fa-f]{5}\s*\(\s*CPU\s*\*", re.M)
 LIFTED_SYMBOL = re.compile(rb"(ds1o?|ds2o?|ct)_fn_[0-9A-F]{5}\x00")
 MARKER = re.compile(rb"DSUN_BUILTIN_GAMES=([A-Za-z0-9_,]*)")
-TEXT = (".c", ".h", ".py", ".txt", ".md", ".json", ".toml", ".sh", ".bat", ".cmake", ".inc", ".asm")
 BINARY = (".exe", ".dll", ".so", ".pyd")
 
 
@@ -75,14 +76,12 @@ def problems(archive_bytes: bytes) -> list:
         if linux and low != program and not low.endswith((".py", ".c", ".h", ".md", ".txt")):
             out.append(f"{name}: unexpected file in the Linux launcher and builder sources")
             continue
-        if not low.endswith(TEXT) and not binary:
-            continue
-        data = read()
-        if low.endswith(TEXT) and LIFTED_TEXT.search(data):
+        data = read()  # (every file, whatever its name: an object file, a library or a debug file names
+        if LIFTED_TEXT.search(data):  # the routines compiled into it, and lifted C may have any suffix, #191)
             out.append(f"{name}: defines a lifted routine")
+        if LIFTED_SYMBOL.search(data):
+            out.append(f"{name}: holds a lifted routine's symbol")
         if binary:
-            if LIFTED_SYMBOL.search(data):
-                out.append(f"{name}: holds a lifted routine's symbol")
             for m in MARKER.finditer(data):
                 if m.group(1) != b"none":
                     out.append(f"{name}: built with games in it (DSUN_BUILTIN_GAMES={m.group(1).decode()})")
@@ -116,6 +115,10 @@ def self_test() -> None:
         "r/builder/python/helper.dll": b"MZ\x00ds2o_fn_1A2B3\x00",
         "r/game/DSUN.EXE": b"MZ",
         "r/game/RESOURCE.GFF": b"GFF",
+        "r/builder/obj/recomp_3.o": b"\x7fELF\x00ds1_fn_2E27E\x00",
+        "r/builder/libgame.a": b"!<arch>\nds1o_fn_2E27E\x00",
+        "r/game.pdb": b"Microsoft C/C++ MSF\x00ds2_fn_1A2B3\x00",
+        "r/notes/lifted.cpp": b"void ct_fn_0ABCD(CPU *cpu)\n{\n",
     }
     for name, data in planted.items():
         found = problems(_zip({**clean, name: data}))
