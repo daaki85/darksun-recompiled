@@ -9,6 +9,12 @@
  * records (length, extent, size, flags, name). The files are written to
  * <game>/cd, which the program then serves as drive D:. Names are written
  * as the image spells them (upper case), without the ";1" version.
+ *
+ * While the files are being written a mark stands beside the folder
+ * (<game>/cd.unpacking), taken away after the last file: an unpacking that
+ * stopped part-way (a short image, a full disk, the program closed) leaves
+ * it, and iso_unpacked() then says the folder is not the CD, so the next
+ * start unpacks again.
  */
 #include "runtime.h"
 #include <string.h>
@@ -86,10 +92,25 @@ static int walk(unsigned lba, uint32_t size, const char *out, int depth, int *fi
     return 1;
 }
 
+static int mark_path(const char *out_dir, char *mark, size_t n)
+{
+    return (size_t)snprintf(mark, n, "%s.unpacking", out_dir) < n;
+}
+
+/* Is out_dir a whole CD: a folder, and no unpacking of it left unfinished? */
+int iso_unpacked(const char *out_dir)
+{
+    char mark[1200];
+    struct stat st;
+    return stat(out_dir, &st) == 0 && mark_path(out_dir, mark, sizeof mark) && stat(mark, &st) != 0;
+}
+
 /* Unpack image_path into out_dir (made if missing). Returns the number of
- * files written, or -1. */
+ * files written, or -1 (and iso_unpacked(out_dir) stays false). */
 int iso_extract(const char *image_path, const char *out_dir)
 {
+    char mark[1200];
+    if (!mark_path(out_dir, mark, sizeof mark)) return -1;
     g_f = fopen(image_path, "rb");
     if (!g_f) return -1;
     fseek(g_f, 0, SEEK_END); g_sectors = ftell(g_f) / RAW;
@@ -100,10 +121,14 @@ int iso_extract(const char *image_path, const char *out_dir)
     }
     const uint8_t *root = pvd + 156;
     unsigned lba = le32(root + 2); uint32_t size = le32(root + 10);
+    FILE *m = fopen(mark, "wb");
+    if (!m) { fprintf(stderr, "[cd] cannot write %s: %s\n", mark, strerror(errno)); fclose(g_f); return -1; }
+    fclose(m);
     MKDIR(out_dir);
     int files = 0;
     int ok = walk(lba, size, out_dir, 0, &files);
     fclose(g_f);
     if (!ok) { fprintf(stderr, "[cd] unpacking %s stopped after %d files\n", image_path, files); return -1; }
+    remove(mark);
     return files;
 }

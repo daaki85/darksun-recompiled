@@ -123,6 +123,8 @@ jobs:
         run: sh tests/wide_units.sh
       - name: DOS, far heap and BIOS unit tests (INT 21h's file calls, the upper blocks in a wide pass, the text screen's cells)
         run: sh tests/dos_units.sh
+      - name: CD unit tests (unpacking the sequel's CD image)
+        run: sh tests/cd_units.sh
       - name: Check Ravager sprite bounds, draw signatures and rim clicks
         run: |
           if [ -f build/ds2/image.bin ]; then
