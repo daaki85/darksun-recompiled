@@ -771,8 +771,11 @@ void mouse_service(CPU *cpu)
         cpu->cx = (uint16_t)(press ? g_press_x[k] : g_release_x[k]); cpu->dx = (uint16_t)(press ? g_press_y[k] : g_release_y[k]);
         if (dbg && cpu->bx) fprintf(stderr, "[mouse] fn %02X button %d -> count %u at %u,%u state %u\n", press ? 5 : 6, k, cpu->bx, cpu->cx, cpu->dx, cpu->ax);
         break; }
-    case 0x07: g_mx_min = cpu->cx; g_mx_max = cpu->dx; break;
-    case 0x08: g_my_min = cpu->cx; g_my_max = cpu->dx; break;
+    /* The pointer's limits, in either order: a driver takes the smaller of the two for the minimum. (Kept
+     * the wrong way round they would mirror the pointer, and a minimum one above the maximum is a range of
+     * no places: nothing for function 04h to divide by.) */
+    case 0x07: g_mx_min = cpu->cx < cpu->dx ? cpu->cx : cpu->dx; g_mx_max = cpu->cx < cpu->dx ? cpu->dx : cpu->cx; break;
+    case 0x08: g_my_min = cpu->cx < cpu->dx ? cpu->cx : cpu->dx; g_my_max = cpu->cx < cpu->dx ? cpu->dx : cpu->cx; break;
     case 0x0C: g_mhandler_mask = cpu->cx; g_mhandler_seg = cpu->es; g_mhandler_off = cpu->dx;
                trace("[mouse] handler %04X:%04X mask %02X\n", cpu->es, cpu->dx, cpu->cx); break;
     case 0x14: { uint16_t m = g_mhandler_mask, s = g_mhandler_seg, o = g_mhandler_off;

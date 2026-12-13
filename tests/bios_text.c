@@ -5,7 +5,11 @@
  *
  * And the XMS driver's move (function 0Bh) to and from video memory, which goes through the VGA: a
  * length so large that the end of the move comes round past 4 GB is refused, not taken for a move
- * inside video memory. */
+ * inside video memory.
+ *
+ * And the mouse driver's limits (INT 33h functions 07h and 08h), which a driver takes in either
+ * order: a maximum given first does not mirror the pointer, and limits one apart the wrong way
+ * round leave function 04h something to divide by. */
 #include "../runtime/runtime.h"
 #include <assert.h>
 #include <stdlib.h>
@@ -40,8 +44,10 @@ uint64_t host_us(void) { return 0; }
 void host_sleep_us(unsigned us) {}
 int host_key_pop(uint16_t *word, int peek) { return 0; }
 uint8_t host_scancode(void) { return 0; }
-void host_mouse(int *x, int *y, int *buttons) { *x = *y = *buttons = 0; }
-void host_mouse_set(int x, int y) {}
+static int mouse_x, mouse_y, set_x = -1, set_y = -1;      /* the host's pointer on the game's 320x200 screen, and where the driver last put it */
+void host_mouse(int *x, int *y, int *buttons) { *x = mouse_x; *y = mouse_y; *buttons = 0; }
+void host_mouse_set(int x, int y) { set_x = x; set_y = y; }
+void wide_shop_mouse(int *x, int *y, int *buttons) {}
 uint8_t vga_port_in(uint16_t port) { return 0; }
 void vga_port_out(uint16_t port, uint8_t val) {}
 void vga_set_mode(CPU *cpu, int mode) {}
@@ -54,7 +60,7 @@ UNUSED(cd_device_request) UNUSED(dispatch_backtrace) UNUSED(host_key_commit) UNU
 UNUSED(opl_port_in) UNUSED(opl_port_out) UNUSED(ravager_blit) UNUSED(ravager_object) UNUSED(ravager_object_done)
 UNUSED(ravager_tile) UNUSED(recomp_entered) UNUSED(recomp_last_entered) UNUSED(rtc_read) UNUSED(rtc_select)
 UNUSED(sb_port_in) UNUSED(sb_port_out) UNUSED(wide_abort) UNUSED(wide_dos_read) UNUSED(wide_flip)
-UNUSED(wide_frame_scope) UNUSED(wide_pass_tick) UNUSED(wide_sample_windows) UNUSED(wide_shop_mouse)
+UNUSED(wide_frame_scope) UNUSED(wide_pass_tick) UNUSED(wide_sample_windows)
 UNUSED(wide_status) UNUSED(wide_text_event)
 
 static CPU cpu;
@@ -69,6 +75,11 @@ static void xms_move(uint32_t len, uint16_t from_handle, uint32_t from, uint16_t
     cpu.ds = 0x3000; cpu.si = 0x100; cpu.ah = 0x0B; cpu.bl = 0;
     xms_service(&cpu);
 }
+
+/* INT 33h: function AX with CX and DX (07h, 08h: the pointer's limits across and down; 04h: put it at CX, DX;
+ * 03h: where it is, in CX and DX) */
+static void mouse(uint16_t ax, uint16_t cx, uint16_t dx) { cpu.ax = ax; cpu.cx = cx; cpu.dx = dx; bios_service(&cpu, 0x33); }
+static void mouse_to(uint16_t x, uint16_t y) { set_x = set_y = -1; mouse(4, x, y); }
 
 int main(void)
 {
@@ -117,6 +128,27 @@ int main(void)
     xms_move(0xFFFFFFF0u, 0, 0xA0000000, 0, 0x50000000);    /* (video memory at one end only) */
     assert(cpu.ax == 0 && cpu.bl == 0xA7);
     alarm(0);
+
+    /* The mouse driver's limits. The pointer's place on the game's screen (320x200 here) is spread over them:
+     * its left edge is the minimum across, its right edge the maximum ... */
+    mouse(7, 0, 639); mouse(8, 0, 199);
+    mouse_x = 0; mouse_y = 0; mouse(3, 0, 0); assert(cpu.cx == 0 && cpu.dx == 0);
+    mouse_x = 319; mouse_y = 199; mouse(3, 0, 0); assert(cpu.cx == 639 && cpu.dx == 199);
+    mouse_to(320, 100); assert(set_x == 160 && set_y == 100);
+    /* ... whichever of the two a program gives first: a driver takes the smaller for the minimum (kept as given,
+     * the pointer was mirrored: the left edge the 639 given for the minimum) ... */
+    mouse(7, 639, 0); mouse(8, 199, 0);
+    mouse_x = 0; mouse_y = 0; mouse(3, 0, 0); assert(cpu.cx == 0 && cpu.dx == 0);
+    mouse_x = 319; mouse_y = 199; mouse(3, 0, 0); assert(cpu.cx == 639 && cpu.dx == 199);
+    mouse_to(320, 100); assert(set_x == 160 && set_y == 100);
+    /* ... and limits one apart the wrong way round are two places, not none: function 04h divides by how many
+     * there are */
+    mouse(7, 320, 319); mouse(8, 100, 99);
+    mouse_to(320, 100); assert(set_x == 160 && set_y == 100);
+    mouse_to(319, 99); assert(set_x == 0 && set_y == 0);
+    mouse(7, 300, 300); mouse(8, 50, 50);                   /* (one place: the pointer is held there) */
+    mouse_x = 200; mouse_y = 150; mouse(3, 0, 0); assert(cpu.cx == 300 && cpu.dx == 50);
+    mouse_to(300, 50); assert(set_x == 0 && set_y == 0);
     puts("BIOS text tests passed");
     return 0;
 }
