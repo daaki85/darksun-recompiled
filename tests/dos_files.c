@@ -1,6 +1,7 @@
 /* INT 21h's file calls (runtime/dos.c) against what DOS does, in a folder of the test's own: both
  * games and the character transfer utility go through the same service.
- *   AH=5Bh (create new file): an existing file is left alone, CF set, AX=50h (file exists). */
+ *   AH=5Bh (create new file): an existing file is left alone, CF set, AX=50h (file exists).
+ *   AH=56h (rename): onto an existing name fails with AX=5 (access denied) and loses nothing. */
 #include "../runtime/wide.h"
 #include <assert.h>
 #include <stdarg.h>
@@ -78,6 +79,16 @@ int main(void)
     assert(!dos(0x3C, 0));
     cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
     assert(!strcmp(get_file("KEEP.SAV"), ""));
+
+    /* AH=56h: a rename to a free name ... */
+    put_file("ONE.TXT", "one"); put_file("TWO.TXT", "two");
+    name_at(0x2000, 0x100, "C:\\ONE.TXT"); name_at(0x2000, 0x200, "C:\\THREE.TXT");
+    assert(!dos(0x56, 0));
+    assert(!get_file("ONE.TXT") && !strcmp(get_file("THREE.TXT"), "one"));
+    /* ... and onto an existing file (in any case): access denied, both kept */
+    name_at(0x2000, 0x100, "C:\\THREE.TXT"); name_at(0x2000, 0x200, "C:\\two.txt");
+    assert(dos(0x56, 0) && cpu.ax == 5);
+    assert(!strcmp(get_file("THREE.TXT"), "one") && !strcmp(get_file("TWO.TXT"), "two"));
 
     char cmd[300]; snprintf(cmd, sizeof cmd, "rm -rf '%s'", dir);
     if (system(cmd)) return 1;

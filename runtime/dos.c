@@ -711,7 +711,8 @@ void dos_service(CPU *cpu)
         guest_str(cpu, cpu->es, cpu->di, to, sizeof to);
         if (!host_path(name, path, sizeof path, 1)) { fail(cpu, 2); break; }
         host_path(to, pto, sizeof pto, 0);
-        if (rename(path, pto)) fail(cpu, 5); else set_cf(cpu, 0);
+        struct stat taken;                      /* (DOS refuses a name that is taken; Linux's rename() would replace that file) */
+        if (stat(pto, &taken) == 0 || rename(path, pto)) fail(cpu, 5); else set_cf(cpu, 0);
         break; }
     case 0x57: if (cpu->al == 0) { cpu->cx = 0; cpu->dx = 0x2121; } set_cf(cpu, 0); break;
     case 0x59: cpu->ax = g_last_error; cpu->bh = 1; cpu->bl = 4; cpu->ch = 1; break;
