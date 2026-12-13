@@ -13,6 +13,7 @@
 #include <sys/stat.h>
 #ifdef _WIN32
 #include <windows.h>        /* (the builder's process) */
+#include "win_quote.h"      /* (its command line) */
 #include <shellapi.h>       /* (a log opened: tell_player's Show the log) */
 #else
 #include <errno.h>
@@ -377,9 +378,13 @@ static int run_builder(const char *root, const char *tag, const char *game_dir, 
     struct stat st;
     snprintf(py, sizeof py, "%spython\\python.exe", root);
     if (stat(py, &st) != 0) snprintf(py, sizeof py, "py");   /* (a developer's: the Python launcher) */
-    int n = snprintf(cmd, sizeof cmd, "\"%s\" \"%stools\\build_game.py\" %s --game \"%s\" --out \"%s\"", py, root, tag, game_dir, out);
-    if (!strcmp(py, "py")) n = snprintf(cmd, sizeof cmd, "py -3 \"%stools\\build_game.py\" %s --game \"%s\" --out \"%s\"", root, tag, game_dir, out);
-    if (mod_dos) snprintf(cmd + n, sizeof cmd - n, " --mod-dos \"%s\"", mod_dos);
+    /* (the folders through win_quote: one that ends in a backslash would take the rest of the line) */
+    char game_q[1500], out_q[1500], mod_q[1500];
+    win_quote(game_q, sizeof game_q, game_dir);
+    win_quote(out_q, sizeof out_q, out);
+    int n = snprintf(cmd, sizeof cmd, "\"%s\" \"%stools\\build_game.py\" %s --game %s --out %s", py, root, tag, game_q, out_q);
+    if (!strcmp(py, "py")) n = snprintf(cmd, sizeof cmd, "py -3 \"%stools\\build_game.py\" %s --game %s --out %s", root, tag, game_q, out_q);
+    if (mod_dos) { win_quote(mod_q, sizeof mod_q, mod_dos); snprintf(cmd + n, sizeof cmd - n, " --mod-dos %s", mod_q); }
     if (getenv("DS_BUILD_ARGS")) {   /* (after a space, as on Linux below) */
         strncat(cmd, " ", sizeof cmd - strlen(cmd) - 1);
         strncat(cmd, getenv("DS_BUILD_ARGS"), sizeof cmd - strlen(cmd) - 1);

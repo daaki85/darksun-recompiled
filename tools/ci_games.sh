@@ -8,6 +8,7 @@ set -e
 IN=${1:?usage: ci_games.sh INSTALL_DIR [OUT_DIR]}
 OUT=${2:-game}
 DL=$(mktemp -d)
+trap 'rm -rf "$DL"' EXIT   # (the joined installers: gone after a failed step too)
 sh "$IN/join.sh" "$DL" >/dev/null
 for g in ds1:sl ds2:rav; do
   dir=$OUT/${g%%:*}
@@ -16,6 +17,5 @@ for g in ds1:sl ds2:rav; do
   innoextract -s -d "$dir" "$DL/${g#*:}.exe"
   for f in "$dir"/__support/save/*; do [ -f "$f" ] && [ ! -f "$dir/$(basename "$f")" ] && cp "$f" "$dir/"; done
 done
-rm -rf "$DL"
 ls "$OUT/ds1/DSUN.EXE" "$OUT/ds2/DSUN.EXE" "$OUT/ds2/game.gog" >/dev/null
 echo "the games in $OUT (ds1, ds2)"

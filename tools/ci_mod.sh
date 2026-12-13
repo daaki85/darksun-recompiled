@@ -10,8 +10,13 @@ set -e
 cd "$(dirname "$0")/.."
 OUT=${1:?usage: ci_mod.sh OUT_DIR}
 BRANCH=obsidian-edition
-[ -d "$OUT/.git" ] || git clone -q --filter=blob:none -b "$BRANCH" https://github.com/daaki85/darksun-obsidian-edition "$OUT" \
-  || git clone -q --filter=blob:none https://github.com/daaki85/darksun-obsidian-edition "$OUT"
+if [ -d "$OUT/.git" ]; then
+  # (a clone a run before left: its repository's newer commits first; one with no origin is taken as it is)
+  if git -C "$OUT" remote get-url origin >/dev/null 2>&1; then git -C "$OUT" fetch -q origin; fi
+else
+  git clone -q --filter=blob:none -b "$BRANCH" https://github.com/daaki85/darksun-obsidian-edition "$OUT" \
+    || git clone -q --filter=blob:none https://github.com/daaki85/darksun-obsidian-edition "$OUT"
+fi
 md5() { git -C "$OUT" show "$1:obsidian-edition/dos/$2" 2>/dev/null | md5sum | cut -c1-8; }
 # A stacked entry-list PR can name its unreleased mod companion. Check that
 # exact tree, including its playtest kit, with the same two list checks below.
@@ -20,7 +25,8 @@ if [ -n "${CI_MOD_COMMIT:-}" ]; then
   candidates=$(git -C "$OUT" rev-parse FETCH_HEAD)
 else
   # (the branch's tip first, not HEAD: a checkout left detached at an older commit by a run before)
-  tip=$(git -C "$OUT" rev-parse --verify -q "refs/heads/$BRANCH" || git -C "$OUT" rev-parse "origin/HEAD" 2>/dev/null || git -C "$OUT" rev-parse HEAD)
+  # (origin's branch before the local one, which a fetch does not move)
+  tip=$(git -C "$OUT" rev-parse --verify -q "refs/remotes/origin/$BRANCH" || git -C "$OUT" rev-parse --verify -q "refs/heads/$BRANCH" || git -C "$OUT" rev-parse "origin/HEAD" 2>/dev/null || git -C "$OUT" rev-parse HEAD)
   tip=$(git -C "$OUT" rev-parse --short "$tip")
   candidates="$tip $(git -C "$OUT" log --format=%h -300 "$tip" -- obsidian-edition/dos/DSCLOG.EXE obsidian-edition/dos/DSCLOG2.EXE)"
 fi

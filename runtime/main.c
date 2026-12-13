@@ -851,9 +851,10 @@ int main(int argc, char **argv)
       if ((!g_cd_dir || beside) && g_game->cd_sub[0]) {
           snprintf(cd_rel, sizeof cd_rel, "%s/%s", g_game_dir, g_game->cd_sub);
           struct stat st;
-          if (stat(cd_rel, &st) != 0) {
-              /* the CD's files are not unpacked yet: do it from GOG's image (once; a minute or so) */
-              extern int iso_extract(const char *, const char *);
+          extern int iso_extract(const char *, const char *), iso_unpacked(const char *);
+          if (!iso_unpacked(cd_rel)) {
+              /* the CD's files are not unpacked yet (or an unpacking stopped part-way): do it from
+               * GOG's image (once; a minute or so) */
               char gog[1200]; snprintf(gog, sizeof gog, "%s/game.gog", g_game_dir);
               if (stat(gog, &st) == 0) {
                   fprintf(stderr, "[main] unpacking the CD's files from %s into %s (once)\n", gog, cd_rel);
@@ -861,7 +862,7 @@ int main(int argc, char **argv)
                   if (n > 0) fprintf(stderr, "[main] %d files unpacked\n", n);
               } else fprintf(stderr, "[main] no %s and no game.gog: the CD's files are missing\n", cd_rel);
           }
-          if (stat(cd_rel, &st) == 0) {
+          if (iso_unpacked(cd_rel)) {
               if (beside) { g_disc_dir = cd_rel; g_disc_drive = 5; fprintf(stderr, "[main] the CD's files on F: from %s\n", cd_rel); }
               else g_cd_dir = cd_rel;
           }

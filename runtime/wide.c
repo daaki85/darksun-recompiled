@@ -8,6 +8,7 @@
 #include "wide_copy.h"
 #include "wide_pointer.h"
 #include "wide_windows.h"
+#include "wide_things.h"
 #include <SDL.h>
 #include <setjmp.h>
 #include <stdlib.h>
@@ -96,6 +97,24 @@ static SDL_atomic_t flip_sequence, benchmark_fight;
 int wide_benchmark_in_fight(void) { return SDL_AtomicGet(&benchmark_fight); }
 static unsigned frame_depth, frame_kind;
 static uint64_t frame_start, frame_end;
+
+const char *wide_env(const char *name)
+{
+    static struct { const char *name; char *value; } kept[16];
+    static SDL_SpinLock lock;   /* (the game's thread and the window's both ask) */
+    const unsigned places = sizeof kept / sizeof *kept;
+    unsigned i = 0;
+    SDL_AtomicLock(&lock);
+    while (i < places && kept[i].name && strcmp(kept[i].name, name)) i++;
+    if (i < places && !kept[i].name) {
+        const char *value = SDL_getenv(name);
+        kept[i].value = value ? SDL_strdup(value) : NULL;
+        kept[i].name = name;
+    }
+    const char *value = i < places ? kept[i].value : SDL_getenv(name);   /* (no place left: as it comes) */
+    SDL_AtomicUnlock(&lock);
+    return value;
+}
 
 void wide_frame_scope(int kind)
 {
@@ -437,26 +456,14 @@ static Box figure_box(int x, int y)
     return (Box){x-FIGURE_LEFT, y-FIGURE_UP, x+FIGURE_RIGHT, y+FIGURE_DOWN};
 }
 
-enum { SL_THINGS = 0x6694, SL_THING_SIZE = 0x20, SL_THINGS_MAX = 520,
-       RAV_THINGS = 0x67BB, RAV_THING_SIZE = 0x25, RAV_THINGS_MAX = 0x140 };
-
-/* What thing N looks like now: its cache slot, frame (with its width and
- * height) and picture, folded into one word. */
-static unsigned thing_pose(CPU *cpu, unsigned n)
-{
-    unsigned at = ravager ? RAV_THINGS + n*RAV_THING_SIZE : SL_THINGS + n*SL_THING_SIZE;
-    unsigned slot = ravager ? 0x10 : 0x0F, picture = ravager ? 0x19 : 0x18;
-    unsigned pose = mem_read16(cpu, ds, at+slot);
-    for (unsigned k = 2; k < 5; k++) pose = pose*31 + mem_read8(cpu, ds, at+slot+k);
-    return pose*31 + mem_read16(cpu, ds, at+picture);
-}
+/* The game's things as CPU's memory has them (wide_things.c reads them). */
+static Things things(CPU *cpu) { return (Things){cpu, ds, ravager}; }
 
 static int read_figures(CPU *cpu, Figure *out)
 {
     int found = 0;
-    unsigned list = ravager ? 0x67B7 : 0x6690;
-    unsigned off = mem_read16(cpu, ds, list), seg = mem_read16(cpu, ds, list+2);
-    unsigned count = mem_read16(cpu, ds, ravager ? 0x264E : 0x1F72);
+    DrawList list = draw_list(things(cpu));
+    unsigned off = list.off, seg = list.seg, count = list.count;
     /* (Ravager's entries name no thing: the things name their entries) */
     static int16_t owner[4096];
     if (ravager) {
@@ -473,7 +480,7 @@ static int read_figures(CPU *cpu, Figure *out)
         if (id < 0 || id >= FIGURE_IDS) continue;
         int thing = ravager ? owner[i] : id < SL_THINGS_MAX && mem_read16(cpu, ds, SL_THINGS + id*SL_THING_SIZE + 1) == i ? id : -1;
         out[found++] = (Figure){id, (int16_t)mem_read16(cpu, seg, record), (int16_t)mem_read16(cpu, seg, record+2),
-                                mem_read16(cpu, seg, record+4), thing >= 0 ? thing_pose(cpu, (unsigned)thing) : 0};
+                                mem_read16(cpu, seg, record+4), thing >= 0 ? thing_pose(things(cpu), (unsigned)thing) : 0};
     }
     return found;
 }
@@ -745,9 +752,8 @@ static void read_labels(void)
     if (cam_x != map.var_x || cam_y != map.var_y) return;
     unsigned tail = mem_read16(g_cpu, hdr, 1834), base = tail*16u + mem_read16(g_cpu, hdr, 1838);
     if (!tail || base + LABEL_SLOTS*LABEL_SIZE > MEM_SIZE) return;
-    unsigned list = ravager ? 0x67B7 : 0x6690;
-    unsigned off = mem_read16(g_cpu, ds, list), seg = mem_read16(g_cpu, ds, list+2);
-    unsigned count = mem_read16(g_cpu, ds, ravager ? 0x264E : 0x1F72);
+    DrawList list = draw_list(things(g_cpu));
+    unsigned off = list.off, seg = list.seg, count = list.count;
     /* A label placed lately keeps its place LABEL_HOLD_US while it cannot be placed: the game
      * empties its draw list as it builds it again (wide-figures' notes), so the thing is missing
      * from it for a moment, and the Loader rewrites a slot with its number 0 first and last of
@@ -765,7 +771,7 @@ static void read_labels(void)
             for (i = 0; i < count && i < 4096; i++)
                 if (mem_read16(g_cpu, seg, (uint16_t)(off + i*8 + 6)) == thing) break;
             if (i < count && i < 4096 && thing < (ravager ? RAV_THINGS_MAX : SL_THINGS_MAX)) {
-                unsigned at = ravager ? RAV_THINGS + thing*RAV_THING_SIZE + 0x0A : SL_THINGS + thing*SL_THING_SIZE + 9;
+                unsigned at = thing_at(things(g_cpu), thing) + (ravager ? 0x0A : 9);
                 int feet_x = (int16_t)mem_read16(g_cpu, ds, at) - cam_x, feet_y = (int16_t)mem_read16(g_cpu, ds, at+2) - cam_y;
                 x = feet_x - w/2;
                 y = feet_y - s[3] - h;
@@ -915,9 +921,8 @@ static void light_world(CPU *cpu, int left, int top)
     enum { LIGHTS_MAX = 4 + 320 };
     static int cx[LIGHTS_MAX], cy[LIGHTS_MAX], kind[LIGHTS_MAX];
     int found = 0, seen = 0;
-    unsigned list = ravager ? 0x67B7 : 0x6690;
-    unsigned off = mem_read16(cpu, ds, list), seg = mem_read16(cpu, ds, list+2);
-    unsigned count = mem_read16(cpu, ds, ravager ? 0x264E : 0x1F72);
+    DrawList list = draw_list(things(cpu));
+    unsigned off = list.off, seg = list.seg, count = list.count;
     for (unsigned n = 0; n < (ravager ? 4 : count) && found < 4; n++) {
         unsigned i = ravager ? mem_read16(cpu, ds, 0x67BC + n*0x25) : n;
         if (i >= count) continue;
@@ -933,7 +938,7 @@ static void light_world(CPU *cpu, int left, int top)
     for (unsigned t = 0; world_on && t < 320; t++) {
         unsigned k = profiles[2*t] & 0x7F;   /* (the top bit: the thing stands in a light, NIGHT_HIT's) */
         if (!k || k > 5) continue;
-        unsigned at_thing = ravager ? RAV_THINGS + t*RAV_THING_SIZE : SL_THINGS + t*SL_THING_SIZE;
+        unsigned at_thing = thing_at(things(cpu), t);
         if (ravager && mem_read8(cpu, ds, at_thing) == 0xFF) continue;
         int width = mem_read8(cpu, ds, at_thing + (ravager ? 0x13 : 0x12));
         int lift = (int8_t)mem_read8(cpu, ds, at_thing + (ravager ? 0x0E : 0x0D));

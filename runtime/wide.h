@@ -83,4 +83,9 @@ int wide_vga_other(uint8_t *pixels, uint8_t *pointer);
 recomp_fn dispatch_lookup(unsigned lin);
 void panel_hide_in_pass(CPU *copy);
 int panel_picture(int screen_h, const uint8_t **pic, int *x, int *y, int *w, int *h);
+/* What NAME is set to in the environment (NULL: not set), read once and kept in a copy of its own.
+ * On Windows SDL_getenv answers every name in one buffer, so a value held while another name was
+ * asked for became that one's: the item file's name replaced the party's file's, which was never
+ * read there (no class lines, READ or claw/bite THAC0 on Daaki's PC, 2026-12-08). */
+const char *wide_env(const char *name);
 #endif

@@ -179,7 +179,7 @@ static void load_index(void)
 {
     if (loaded) return;
     loaded = 1;
-    const char *path = SDL_getenv("DS_WIDE_CREATION");
+    const char *path = wide_env("DS_WIDE_CREATION");
     size_t length = 0;
     if (!path || !*path || !(index_data = SDL_LoadFile(path, &length))) return;
     if (!creation_index_parse(index_data, length)) { SDL_free(index_data); index_data = NULL; }

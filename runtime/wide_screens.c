@@ -111,7 +111,7 @@ static char one_hand_names[4][16];
 static void read_item_rows(void)
 {
     static uint64_t next_read;
-    const char *path=SDL_getenv("DS_WIDE_ITEMS");
+    const char *path=wide_env("DS_WIDE_ITEMS");
     uint64_t now=host_us();
     if (!path || !*path || now<next_read) return;
     next_read=now+150000;
@@ -222,16 +222,10 @@ static void read_party_text(CPU *cpu,unsigned ds)
     static uint64_t next_read;
     static const char *party_file="not read yet";
     static uint64_t party_read_at;
-    /* (read_item_rows first, and the name copied: on Windows SDL_getenv answers every name in one
-     * buffer, so the item file's name, asked for after, replaced this one and the party's file was
-     * never read there: no class lines, READ or claw/bite THAC0 on Daaki's PC, 2026-12-08) */
     unsigned member=wide_inventory_member(cpu);
     board_member=member<4?member:0;
     read_item_rows();
-    static char sheets_path[1024];
-    const char *named=SDL_getenv("DS_WIDE_SHEETS");
-    snprintf(sheets_path,sizeof sheets_path,"%s",named?named:"");
-    const char *path=named?sheets_path:NULL;
+    const char *path=wide_env("DS_WIDE_SHEETS");   /* (not the item file's name, asked for just before: wide_env) */
     unsigned bytes=sequel?0x48:0x47;
     unsigned table=mem_read32(cpu,ds,sequel?0x19c5:0x1661);
     unsigned at=(table>>16)*16+(table&0xffff)+member*bytes;
@@ -442,7 +436,7 @@ static void read_menu_line(CPU *cpu,unsigned ds,unsigned at,char out[52])
  * while a conversation is open, so read them with the identities. */
 void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
 {
-    if (SDL_getenv("DS_WIDE_PROBE")) {
+    if (wide_env("DS_WIDE_PROBE")) {
         static char last[512];
         char line[512];
         unsigned head=ravager?0xa105:0xa12f, p=mem_read32(cpu,ds,head);
@@ -455,11 +449,11 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
             p=next;
         }
         static uint64_t next_dump;
-        int every=SDL_getenv("DS_WIDE_MEMDUMP_EVERY")!=NULL && host_us()>=next_dump; /* (and once a second) */
+        int every=wide_env("DS_WIDE_MEMDUMP_EVERY")!=NULL && host_us()>=next_dump; /* (and once a second) */
         if (every) next_dump=host_us()+1000000;
         if (strcmp(line,last) || every) {
             static unsigned dumps;
-            const char *dump=SDL_getenv("DS_WIDE_MEMDUMP");   /* the guest's first 1 MB at each change (upper memory too: the far heap's blocks) */
+            const char *dump=wide_env("DS_WIDE_MEMDUMP");   /* the guest's first 1 MB at each change (upper memory too: the far heap's blocks) */
             strcpy(last,line);
             fprintf(stderr,"[wide-probe] %.1f %s\n",host_us()/1e6,line);
             if (dump && *dump) {
@@ -1331,7 +1325,7 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
     if (windows.count) {
         static uint8_t mask[64000];
         window_mask(&windows,live,before,mask);
-        const char *dump=SDL_getenv("DS_WIDE_DUMP");
+        const char *dump=wide_env("DS_WIDE_DUMP");
         if (dump && before) {
             FILE *f=fopen(dump,"wb");
             if (f) { fwrite(live,1,64000,f); fwrite(before,2,64000,f); fwrite(mask,1,64000,f); fwrite(palette,4,256,f); fclose(f); }
@@ -1567,7 +1561,7 @@ void wide_screen_text(CPU *c,int kind)
         box_showing_info=n && first[n-1]==':' && !strpbrk(first,"0123456789");
         if (box_showing_info) box_info=box_incoming;
         else box_main=box_incoming;
-        if (SDL_getenv("DS_WIDE_ITEM_TRACE"))
+        if (wide_env("DS_WIDE_ITEM_TRACE"))
             fprintf(stderr,"[item-line] box %d,%d %dx%d at %d,%d \"%s\"\n",w.box.x,w.box.y,w.box.w,w.box.h,x,y,line->text);
         return;
     }

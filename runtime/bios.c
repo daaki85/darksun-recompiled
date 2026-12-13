@@ -507,6 +507,10 @@ static void text_scroll(CPU *cpu, int up, int n, int top, int left, int bottom, 
     }
 }
 
+/* The cursor may be anywhere (INT 10h AH=02h takes any row and column; row 25 hides it): 1 if the
+ * cell it names, counted along the rows as the BIOS does, is one of the screen's. */
+static int text_cell(int col, int row) { return row * COLS + col < COLS * ROWS; }
+
 static void text_set_cursor(CPU *cpu, int col, int row)
 {
     cpu->mem[BDA(0x50)] = (uint8_t)col; cpu->mem[BDA(0x51)] = (uint8_t)row;
@@ -524,8 +528,10 @@ void bios_teletype(CPU *cpu, uint8_t ch)
     case '\r': col = 0; break;
     case '\n': row++; break;
     default:
-        v[(row * COLS + col) * 2] = ch;
-        if (v[(row * COLS + col) * 2 + 1] == 0) v[(row * COLS + col) * 2 + 1] = 0x07;
+        if (text_cell(col, row)) {
+            v[(row * COLS + col) * 2] = ch;
+            if (v[(row * COLS + col) * 2 + 1] == 0) v[(row * COLS + col) * 2 + 1] = 0x07;
+        }
         if (++col >= COLS) { col = 0; row++; }
     }
     if (row >= ROWS) { text_scroll(cpu, 1, 1, 0, 0, ROWS - 1, COLS - 1, 0x07); row = ROWS - 1; }
@@ -553,12 +559,15 @@ static void int10(CPU *cpu)
     case 0x05: break;                                                            /* page: only 0 */
     case 0x06: text_scroll(cpu, 1, cpu->al, cpu->ch, cpu->cl, cpu->dh, cpu->dl, cpu->bh); break;
     case 0x07: text_scroll(cpu, 0, cpu->al, cpu->ch, cpu->cl, cpu->dh, cpu->dl, cpu->bh); break;
-    case 0x08: { uint8_t *v = bios_text_mem(cpu); unsigned o = (m[BDA(0x51)] * COLS + m[BDA(0x50)]) * 2; cpu->al = v[o]; cpu->ah = v[o + 1]; break; }
+    case 0x08: { uint8_t *v = bios_text_mem(cpu); unsigned o = (m[BDA(0x51)] * COLS + m[BDA(0x50)]) * 2;
+                 if (text_cell(m[BDA(0x50)], m[BDA(0x51)])) { cpu->al = v[o]; cpu->ah = v[o + 1]; }
+                 else { cpu->al = ' '; cpu->ah = 0x07; }                            /* (off the screen: a blank) */
+                 break; }
     case 0x09: case 0x0A: {                                                      /* n copies, cursor kept */
         int col = m[BDA(0x50)], row = m[BDA(0x51)];
         for (unsigned i = 0; i < cpu->cx && row < ROWS; i++) {
             uint8_t *v = bios_text_mem(cpu); unsigned o = (row * COLS + col) * 2;
-            v[o] = cpu->al; if (cpu->ah == 0x09) v[o + 1] = cpu->bl;
+            if (text_cell(col, row)) { v[o] = cpu->al; if (cpu->ah == 0x09) v[o + 1] = cpu->bl; }
             if (++col >= COLS) { col = 0; row++; }
         }
         break; }
@@ -570,7 +579,7 @@ static void int10(CPU *cpu)
             uint8_t ch = mem_read8(cpu, cpu->es, (uint16_t)(cpu->bp + i));
             int c = m[BDA(0x50)], r = m[BDA(0x51)];
             bios_teletype(cpu, ch);
-            if (ch >= ' ' && r < ROWS) bios_text_mem(cpu)[(r * COLS + c) * 2 + 1] = cpu->bl;
+            if (ch >= ' ' && r < ROWS && text_cell(c, r)) bios_text_mem(cpu)[(r * COLS + c) * 2 + 1] = cpu->bl;
         }
         if (!(cpu->al & 1)) text_set_cursor(cpu, col, row);
         break; }

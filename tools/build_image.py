@@ -36,6 +36,7 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import helper_symbols  # noqa: E402
+from code_names import CODE_TOP  # noqa: E402
 
 MEM_SIZE = 0x110000          # 1 MB + the HMA, as runtime/cpu.h allocates
 PSP_SEG = 0x0090             # program segment prefix; the image follows it. Low, as DOS puts a program
@@ -44,8 +45,8 @@ PSP_SEG = 0x0090             # program segment prefix; the image follows it. Low
                              # OEOpenGraph" nearer); the entry lists were moved down with it
                              # (tools/entries_rebase.py). Below it only the interrupt vectors, the BIOS's
                              # data and its environment; runtime/dos.c makes the MCBs from it.
-CODE_TOP = 0xF000             # upper memory the game may use ends here: runtime/code_names.h's DS_CODE_TOP (the
-                             # overlays' names above it, F010h-F06Fh, stand for no memory)
+# CODE_TOP: upper memory the game may use ends here, runtime/code_names.h's DS_CODE_TOP read from the
+# header (the overlays' names above it, F010h-F06Fh, stand for no memory)
 LAYOUT_FORMAT = 2            # layout.json's layout_format, up whenever the image's addresses move (the
                              # entry lists' addresses with them): 2 since the game loads at 00A0h and the
                              # modules below the video memory fit the room missing (2026-12-01); none before.

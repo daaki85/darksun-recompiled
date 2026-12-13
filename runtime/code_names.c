@@ -16,10 +16,11 @@
  */
 #include "runtime.h"
 #include "wide.h"
+#include "xms.h"
 #include <stdlib.h>
 #include <string.h>
 
-_Static_assert(DS_CODE_SHADOW == MEM_SIZE + 16u * 1024u * 1024u, "the shadow is past the XMS pool");
+_Static_assert(DS_CODE_SHADOW == MEM_SIZE + XMS_KB * 1024u, "the shadow is past the XMS pool");
 
 uint32_t g_code_base[DS_CODE_N];
 uint32_t *ds_code_base = g_code_base;
@@ -182,6 +183,7 @@ static int pass_far_heap(CPU *cpu, int kind)
         if (n && n <= 0xFFF0u - 4u && ((n + 4 + 15) >> 4) <= g_blk[i].paras) { cpu->dx = seg; cpu->ax = off; }
         else cpu->dx = cpu->ax = 0;
     }
+    cpu->sp += 4;                             /* the far return the caller's call pushed (as recomp_far_heap's own answers) */
     return 1;
 }
 

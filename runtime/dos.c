@@ -482,7 +482,11 @@ void dos_service(CPU *cpu)
     uint8_t ah = cpu->ah;
     switch (ah) {
     case 0x02: con_out(cpu, cpu->dl); break;
-    case 0x06: if (cpu->dl != 0xFF) con_out(cpu, cpu->dl); else { cpu->flags |= FLAG_ZF; cpu->al = 0; } break;
+    case 0x06: { uint16_t w;                                    /* direct console: a character out, or (DL=FFh) a waiting key in */
+        if (cpu->dl != 0xFF) con_out(cpu, cpu->dl);
+        else if (host_key_pop(&w, 0)) { cpu->al = (uint8_t)w; cpu->flags &= ~FLAG_ZF; }
+        else { cpu->flags |= FLAG_ZF; cpu->al = 0; }
+        break; }
     case 0x01: cpu->al = con_key(cpu); con_out(cpu, cpu->al); break;
     case 0x07: case 0x08: cpu->al = con_key(cpu); break;
     case 0x0A: {                                                /* buffered line input */
@@ -537,10 +541,12 @@ void dos_service(CPU *cpu)
     case 0x3C: case 0x5B: {
         guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
         host_path(name, path, sizeof path, 0);
-        int fd = open(path, O_RDWR | O_CREAT | O_TRUNC | O_BINARY, 0644);
+        /* (5Bh makes a new file only: one that is there stays as it is, "file exists") */
+        int fd = open(path, O_RDWR | O_CREAT | (ah == 0x5B ? O_EXCL : O_TRUNC) | O_BINARY, 0644);
+        int exists = fd < 0 && errno == EEXIST;
         trace("[dos] create %s -> %s\n", name, fd >= 0 ? "ok" : "failed");
         int h = fd >= 0 ? new_handle(fd) : -1;
-        if (h < 0) { if (fd >= 0) close(fd); fail(cpu, fd >= 0 ? 4 : 3); break; }
+        if (h < 0) { if (fd >= 0) close(fd); fail(cpu, fd >= 0 ? 4 : exists ? 0x50 : 3); break; }
         cpu->ax = (uint16_t)h; set_cf(cpu, 0);
         break; }
     case 0x3D: {
@@ -553,6 +559,8 @@ void dos_service(CPU *cpu)
         if (bfd >= 0) { int h = new_handle(bfd); trace("[dos] open %s -> the runtime's own\n", name);
                   if (h < 0) { close(bfd); fail(cpu, 4); } else { cpu->ax = (uint16_t)h; set_cf(cpu, 0); } break; }
         if (!host_path(name, path, sizeof path, 1)) { trace("[dos] open %s: not found\n", name); fail(cpu, 2); break; }
+        struct stat what;                        /* (a folder: Linux's open() would take it for reading; DOS, and Windows's open(), refuse) */
+        if (stat(path, &what) == 0 && S_ISDIR(what.st_mode)) { trace("[dos] open %s: a folder\n", name); fail(cpu, 5); break; }
         int fd = open(path, (mode == 0 ? O_RDONLY : O_RDWR) | O_BINARY);
         if (fd < 0 && mode) fd = open(path, O_RDONLY | O_BINARY);
         trace("[dos] open %s (mode %d) -> %s (ss:sp %04X:%04X)\n", name, mode, fd >= 0 ? "ok" : "failed", cpu->ss, cpu->sp);
@@ -562,7 +570,8 @@ void dos_service(CPU *cpu)
         break; }
     case 0x3E: {
         int h = cpu->bx;
-        if (h >= 5 && valid(h)) { close(g_files[h]); g_files[h] = -1; }
+        if (h >= 5 && !valid(h)) { fail(cpu, 6); break; }
+        if (h >= 5) { close(g_files[h]); g_files[h] = -1; }
         set_cf(cpu, 0);
         break; }
     case 0x3F: {
@@ -611,6 +620,7 @@ void dos_service(CPU *cpu)
     case 0x42: {
         int h = cpu->bx;
         if (h < 5 || !valid(h)) { if (h < 5) { cpu->ax = cpu->dx = 0; set_cf(cpu, 0); } else fail(cpu, 6); break; }
+        if (cpu->al > 2) { fail(cpu, 1); break; }       /* (from the start, from here, from the end: no other) */
         off_t off = (off_t)(int32_t)(((uint32_t)cpu->cx << 16) | cpu->dx);
         if (cpu->al == 0) off = (off_t)(((uint32_t)cpu->cx << 16) | cpu->dx);
         off_t pos = lseek(g_files[h], off, cpu->al == 0 ? SEEK_SET : cpu->al == 1 ? SEEK_CUR : SEEK_END);
@@ -709,7 +719,8 @@ void dos_service(CPU *cpu)
         guest_str(cpu, cpu->es, cpu->di, to, sizeof to);
         if (!host_path(name, path, sizeof path, 1)) { fail(cpu, 2); break; }
         host_path(to, pto, sizeof pto, 0);
-        if (rename(path, pto)) fail(cpu, 5); else set_cf(cpu, 0);
+        struct stat taken;                      /* (DOS refuses a name that is taken; Linux's rename() would replace that file) */
+        if (stat(pto, &taken) == 0 || rename(path, pto)) fail(cpu, 5); else set_cf(cpu, 0);
         break; }
     case 0x57: if (cpu->al == 0) { cpu->cx = 0; cpu->dx = 0x2121; } set_cf(cpu, 0); break;
     case 0x59: cpu->ax = g_last_error; cpu->bh = 1; cpu->bl = 4; cpu->ch = 1; break;
