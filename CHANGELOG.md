@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Entry lists for the mod's weapon grid helpers** (mod PR daaki85/darksun-obsidian-edition#797, Codex's): `entries/ds1o-5d0a3237`
+(DSCLOG) and `entries/ds2o-cfdb39cf` (DSCLOG2), both converged clean in round 1; `mod-done`'s weapon window picture is the new
+art, with only the specialties the fighter can take. #797 is merged, so CI plays obsidian-edition again.
+
 **The build tools: a failed run is no clean convergence round** (13 December; Codex's review of #194)
 - `tools/converge.sh` threw away the exit status of the run it starts, and a program that could not start, or fell
   over where no entry was missing, has no miss in its log either: "round 1: 0 misses; no new address", exit status
