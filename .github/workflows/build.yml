@@ -121,7 +121,7 @@ jobs:
         run: python3 -m unittest discover -s tests/unit -p 'test_*.py' -v
       - name: Wide view unit tests (window mask, hit regions)
         run: sh tests/wide_units.sh
-      - name: DOS unit tests (INT 21h's file calls)
+      - name: DOS and far heap unit tests (INT 21h's file calls, the upper blocks in a wide pass)
         run: sh tests/dos_units.sh
       - name: Check Ravager sprite bounds, draw signatures and rim clicks
         run: |

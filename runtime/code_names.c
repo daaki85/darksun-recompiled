@@ -182,6 +182,7 @@ static int pass_far_heap(CPU *cpu, int kind)
         if (n && n <= 0xFFF0u - 4u && ((n + 4 + 15) >> 4) <= g_blk[i].paras) { cpu->dx = seg; cpu->ax = off; }
         else cpu->dx = cpu->ax = 0;
     }
+    cpu->sp += 4;                             /* the far return the caller's call pushed (as recomp_far_heap's own answers) */
     return 1;
 }
 
