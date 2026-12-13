@@ -10,7 +10,9 @@
 # lists in the repository. (Up to 2.16 the runs went one after another and kept each run's first
 # miss only: one to three addresses in eight minutes; 2.17.1's helper needed 170.)
 # It gives up (exit 2) after ROUNDS rounds (12), or after three relifts in a row that keep no new address.
-# A relift whose finder, lifter or compile fails stops it at once (exit 1).
+# A relift whose finder, lifter or compile fails stops it at once (exit 1). So does a round it cannot
+# set up (no mod folder, a list missing from the mod's build, rule switches or a widened copy the
+# mod's Loader cannot give) and one whose logs cannot be read: none of them is a round with no miss.
 #
 # RAVAGER=1 (or "ravager" after MOD): Wake of the Ravager's mod build (build/ds2o) instead, with its
 # own scripts (START GAME to Tyr's opening talk, CREATE CHARACTERS, LOAD SAVED GAME's page buttons), each on a copy of game/ds2 whose
@@ -18,12 +20,17 @@
 # the big files (the CD image, its files, the music, the films) linked, not copied. Its helper's
 # segment and tail run past C0000h.
 R=$(cd "$(dirname "$0")/.." && pwd); MOD=${1:-$R/../daaki85/darksun-obsidian-edition/obsidian-edition}
+# (with no mod folder the program ends on its arguments in every run: no log has a miss in it)
+[ -d "$MOD" ] || { echo "converge_mod.sh: no mod folder $MOD (MOD is the mod's obsidian-edition folder)" >&2; exit 1; }
 MOD=$(cd "$MOD" && pwd)
 [ "$2" = ravager ] && RAVAGER=1
 S=$R/build/converge; [ -n "$RAVAGER" ] && S=$R/build/converge2
 mkdir -p $S; cd $R
 G=ds1; B=ds1o; RUNS="recall arena done spread pens"
 [ -n "$RAVAGER" ] && { G=ds2; B=ds2o; RUNS="start create load"; }
+for f in image.bin layout.json functions.json misses.txt; do   # (what each run gets a copy of)
+  [ -f build/$B/$f ] || { echo "converge_mod.sh: no build/$B/$f: the mod's build is not there, or not whole (tools/build_mod.sh makes it)" >&2; exit 1; }
+done
 # (the helper's code that stays: its segment and its tail, whose routines run with CS the tail's
 # segment, past C0000h; the layout has where it ends)
 HLO=0xB0000; HHI=$(python3 -c "import json; t=json.load(open('build/$B/layout.json'))['tsr']; print(hex(t.get('end') or 0xC0000))")
@@ -41,9 +48,10 @@ SAVE=${PENS_SAVE:-$MOD/../playtest/saves/pens-kurzak-door}
 # The mod's rule switches as its Loader would set them (its defaults, or the settings beside it):
 # without them the helper's rule-gated code (the creation screen's weapon window and psionic
 # picks among it) never runs, and no run would find its entries (DS_RULES, runtime/main.c).
-[ -n "$DS_RULES" ] || DS_RULES=$(cd "$MOD" && python3 -c "from dsloader import game, launch; print('%08X' % game.rules_from_settings(launch.load_settings()))")
+norules() { echo "converge_mod.sh: the mod's rule switches could not be read from its Loader (dsloader in $MOD)" >&2; exit 1; }
+[ -n "$DS_RULES" ] || DS_RULES=$(cd "$MOD" && python3 -c "from dsloader import game, launch; print('%08X' % game.rules_from_settings(launch.load_settings()))") || norules
 # (the sequel's helper takes the rules ported to it: ravager.RULES_PORTED, as the Loader masks them)
-[ -n "$RAVAGER" ] && DS_RULES=$(cd "$MOD" && python3 -c "from dsloader import ravager; print('%08X' % (0x$DS_RULES & ravager.RULES_PORTED))")
+[ -z "$RAVAGER" ] || DS_RULES=$(cd "$MOD" && python3 -c "from dsloader import ravager; print('%08X' % (0x$DS_RULES & ravager.RULES_PORTED))") || norules
 export DS_RULES; echo "rules $DS_RULES"
 DSUN=${DSUN:-build/cmake/dsun}
 # (with no program to run, no run's log has a miss in it: a clean round, and CONVERGE_DONE)
@@ -59,7 +67,9 @@ copy_game() {  # FOLDER: a copy of game/$G to write to, the big files linked
 }
 if [ -n "$RAVAGER" ] && [ ! -d $S/master ]; then   # (the Loader's widened roster and saves, once)
   copy_game $S/master
-  (cd "$MOD" && python3 -c "from dsloader import ravager; print('widened:', ravager.widen_files('$S/master'))")
+  # (a copy left as the game ships it would be taken for the widened one from then on: it is made once)
+  (cd "$MOD" && python3 -c "from dsloader import ravager; print('widened:', ravager.widen_files('$S/master'))") ||
+    { rm -rf $S/master; echo "converge_mod.sh: the mod's Loader could not widen the roster and saves of the game's copy ($S/master, removed)" >&2; exit 1; }
 fi
 prep() {  # NAME: a copy of the game and of the build's lists for one run
   rm -rf $S/g_$1 $S/b_$1; mkdir -p $S/b_$1
@@ -86,7 +96,8 @@ for round in $(seq 1 ${ROUNDS:-12}); do
   fi
   fi
   wait
-  S=$S B=$B HLO=$HLO HHI=$HHI RUNS="$RUNS" python3 - <<'PY'
+  # (a reading that fails leaves no count, or the count of an earlier convergence: not a clean round)
+  S=$S B=$B HLO=$HLO HHI=$HHI RUNS="$RUNS" python3 - <<'PY' || { echo "converge_mod.sh: round $round's logs could not be read" >&2; exit 1; }
 import os, re
 S, B = os.environ['S'], os.environ['B']
 HLO, HHI = int(os.environ['HLO'], 16), int(os.environ['HHI'], 16)
