@@ -105,10 +105,26 @@ def main():
             except OSError:
                 pass
     widesheet.publish = keep
+    played = {}
+    started = launch.launch
+
+    def launch_kept(*args, **kwargs):  # (the game's process kept: its exit code is the run's too, #187)
+        proc, problem = started(*args, **kwargs)
+        played["proc"] = proc
+        return proc, problem
+    launch.launch = launch_kept
     argv = ["play", "--recompiled", dsun] + (["--ravager", rav] if a.game == "ravager" else ["--game-dir", sl])
     t = time.time()
     cli.main(argv)
     print(f"played through the Loader for {time.time() - t:.0f} s")
+    game = played.get("proc")
+    if game is not None and game.poll() is None:
+        try:
+            game.wait(timeout=60)
+        except Exception:  # (subprocess.TimeoutExpired: still running, said below)
+            pass
+    game_exit = None if game is None else game.poll()
+    print(f"the game's exit code: {game_exit}")
 
     for name, src in (("dsun.log", log), ("play.log", os.path.join(mod, "play.log"))):
         if os.path.exists(src):
@@ -138,6 +154,13 @@ def main():
     ok = not crashed
     if crashed:
         print("FAIL: dsun.log has a missing function, a fatal error or a stack overflow")
+    if game is None:
+        print("FAIL: the Loader never started the game")
+        ok = False
+    elif game_exit != 0:  # (a crash with none of the lines above, or still running: the run failed all the same)
+        print(f"FAIL: the game ended with exit code {game_exit}" if game_exit is not None
+              else "FAIL: the game was still running after the Loader's play")
+        ok = False
     data = kept.get("party")
     if not data:
         print("FAIL: the Loader never wrote its party file")
