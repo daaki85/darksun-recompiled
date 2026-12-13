@@ -7,6 +7,8 @@
 set -e
 cd "$(dirname "$0")/.."
 MOD=${1:-$MOD}
+# (a folder given that is not the mod's was skipped without a word: the games built, and the mod's not)
+[ -z "$MOD" ] || [ -f "$MOD/dsloader/launch.py" ] || { echo "build_all.sh: no mod in $MOD (the mod's obsidian-edition folder: no dsloader/launch.py there)" >&2; exit 1; }
 . tools/step.sh   # step and compile: a step or a compile that fails stops the build
 # OPENDS: a checkout of https://github.com/VirInvictus/opends; when given, its curated function names
 # go in as comments above the lifted functions (tools/syms.py). Nothing else depends on them.
