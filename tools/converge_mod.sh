@@ -10,6 +10,7 @@
 # lists in the repository. (Up to 2.16 the runs went one after another and kept each run's first
 # miss only: one to three addresses in eight minutes; 2.17.1's helper needed 170.)
 # It gives up (exit 2) after ROUNDS rounds (12), or after three relifts in a row that keep no new address.
+# A relift whose finder, lifter or compile fails stops it at once (exit 1).
 #
 # RAVAGER=1 (or "ravager" after MOD): Wake of the Ravager's mod build (build/ds2o) instead, with its
 # own scripts (START GAME to Tyr's opening talk, CREATE CHARACTERS, LOAD SAVED GAME's page buttons), each on a copy of game/ds2 whose
@@ -122,10 +123,15 @@ PY
   if [ "$(cat $S/newkept)" = 0 ]; then stall=$((stall + 1)); else stall=0; fi
   [ $stall -ge 3 ] && { echo "NOT CONVERGING: the same misses after $stall relifts (see $S/*.log): a fault, not a missing entry"; exit 2; }
   # (one relift and build at a time: the two games' convergences may share the program's build)
+  # A step of it that fails stops the script (tools/step.sh). Each one's output went through sed, tail
+  # or grep, whose exit status nobody read: the rounds went on with the program of the round before,
+  # to "NOT CONVERGING ... a fault", or, after a failed finder, to CONVERGE_DONE.
   CM=$(dirname $DSUN)
-  flock build/.relift.lock sh -c "python3 tools/find_funcs.py build/$B | sed -n 1p
-    python3 tools/lift.py build/$B 2>&1 | grep -v 'no instr' | tail -1
-    cmake -S . -B $CM >/dev/null && cmake --build $CM 2>&1 | grep -E 'error|FAILED'"
+  flock build/.relift.lock sh -c ". tools/step.sh
+    step 'sed -n 1p' python3 tools/find_funcs.py build/$B
+    step 'tail -1' python3 tools/lift.py build/$B
+    cmake -S . -B $CM >/dev/null || { echo \"\$0: cmake could not configure $CM\" >&2; exit 1; }
+    compile $CM" converge_mod.sh || { echo "converge_mod.sh: round $round's relift failed" >&2; exit 1; }
   echo "round $round relifted"
 done
 [ "$(cat $S/newcount)" = 0 ] || { echo "NOT CONVERGED after ${ROUNDS:-12} rounds (ROUNDS=N for more)"; exit 2; }
