@@ -735,11 +735,13 @@ void dos_service(CPU *cpu)
         break;
     case 0x4E: {
         guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
-        char *slash = strrchr(name, '\\');
-        const char *pat = slash ? slash + 1 : (name[1] == ':' ? name + 2 : name);
-        if (slash) { *slash = 0; if (!host_path(name, g_find_dir, sizeof g_find_dir, 0)) { fail(cpu, g_path_error); break; } }
-        else snprintf(g_find_dir, sizeof g_find_dir, "%s", g_game_dir);
+        /* The template is what follows the last backslash or slash, or the drive's colon; before it is the
+         * folder, the one an open of the same path reads: D:*.* is the CD's root, as D:FILE is a file there. */
+        char *pat = name + strlen(name);
+        while (pat > name && pat[-1] != '\\' && pat[-1] != '/' && !(pat[-1] == ':' && pat == name + 2)) pat--;
         snprintf(g_find_pat, sizeof g_find_pat, "%s", pat);
+        *pat = 0;
+        if (!host_path(name, g_find_dir, sizeof g_find_dir, 0)) { fail(cpu, g_path_error); break; }
         g_find_pos = 0; g_find_attr = cpu->cl;
         if (find_next(cpu)) set_cf(cpu, 0); else fail(cpu, 18);
         break; }

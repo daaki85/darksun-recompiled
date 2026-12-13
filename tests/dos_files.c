@@ -7,7 +7,9 @@
  *   AH=42h (seek): a method above 2 fails with AX=1 (invalid function) and moves nothing.
  *   AH=06h, DL=FFh (direct console input): a waiting key comes back in AL with ZF clear.
  *   A path's "..": taken out of the path as DOS does, and above a drive's root "path not found" (AX=3), for every
- *   call that takes a name: the host's folder above the game's is never reached. */
+ *   call that takes a name: the host's folder above the game's is never reached.
+ *   AH=4Eh (find first): the folder searched is the one an open of the same path reads, with a drive and no
+ *   backslash (D:*.* is the CD) and with slashes of either kind. */
 #include "../runtime/wide.h"
 #include <assert.h>
 #include <stdarg.h>
@@ -45,7 +47,8 @@ int gus_available(void) { return 0; }
 static CPU cpu;
 static char top[] = "/tmp/dos_files.XXXXXX";          /* the test's own folder */
 static char dir[64];                                  /* the game's folder in it (C:), so the host has a folder above the drive's root */
-extern const char *g_cd_dir;                          /* dos.c: the folder D: shows */
+extern const char *g_cd_dir, *g_disc_dir;             /* dos.c: the folder D: shows, and the CD's when it is another drive (g_disc_drive, 0 = A:) */
+extern int g_disc_drive;
 
 static void put_file(const char *name, const char *text)
 {
@@ -76,6 +79,12 @@ static int find_first(const char *spec, uint8_t attr)  /* AH=4Eh: 1 if it set ca
 {
     name_at(0x2000, 0x100, spec); cpu.cx = attr;
     return dos(0x4E, 0);
+}
+static const char *found(void) { return (const char *)cpu.mem + 0x10000 + 0x80 + 0x1E; }   /* the name in the DTA (PSP:0080h) */
+static void put_in(const char *folder, const char *name, const char *text)   /* a file in another of the test's folders */
+{
+    char path[256]; snprintf(path, sizeof path, "%s/%s", folder, name);
+    FILE *f = fopen(path, "wb"); assert(f); fputs(text, f); fclose(f);
 }
 
 static int seek(uint16_t h, uint8_t method, uint16_t to)   /* AH=42h: 1 if it set carry */
@@ -187,6 +196,31 @@ int main(void)
     assert(dos(0x3C, 0) && cpu.ax == 3 && !get_file("../MADE.TXT"));
     assert(find_first("C:\\..\\*.*", 0x10) && cpu.ax == 3);  /* AH=4Eh would list it */
     assert(find_first("C:\\SAVES\\..\\..\\*.TXT", 0) && cpu.ax == 3);
+
+    /* AH=4Eh searches the folder an open of the same path would read: the drive's, also when no backslash follows
+     * the drive (D:*.* is the CD's root, as D:FILE is a file there), and behind slashes of either kind */
+    static char disc[64];
+    snprintf(disc, sizeof disc, "%s/DISC", top); assert(!mkdir(disc, 0755));
+    put_file("GAME.GFF", "the game's"); put_file("SAVES/ONE.SAV", "a save");
+    put_in(cd, "CDONLY.GFF", "the CD's"); put_in(ds1, "PARTY.GFF", "the first game's"); put_in(disc, "DISC.GFF", "the disc's");
+    static const struct { const char *spec, *name; } finds[] = {
+        { "D:*.GFF", "CDONLY.GFF" }, { "d:cdonly.gff", "CDONLY.GFF" }, { "D:\\*.GFF", "CDONLY.GFF" }, { "D:/*.GFF", "CDONLY.GFF" },
+        { "C:*.GFF", "GAME.GFF" }, { "*.GFF", "GAME.GFF" }, { "C:\\*.GFF", "GAME.GFF" },
+        { "C:/SAVES/*.SAV", "ONE.SAV" }, { "C:\\SAVES/*.SAV", "ONE.SAV" }, { "SAVES/*.*", "ONE.SAV" }, { "C:SAVES\\ONE.*", "ONE.SAV" },
+        { "C:\\DSUN\\*.GFF", "PARTY.GFF" }, { "C:DSUN/*.GFF", "PARTY.GFF" },
+    };
+    for (unsigned i = 0; i < sizeof finds / sizeof *finds; i++)
+        assert(!find_first(finds[i].spec, 0) && !strcmp(found(), finds[i].name));
+    assert(find_first("D:GAME.GFF", 0) && cpu.ax == 18);    /* (the game's folder is not the CD: "no more files") */
+    assert(find_first("C:CDONLY.GFF", 0) && cpu.ax == 18);
+    assert(!open_file("D:CDONLY.GFF"));                     /* (as an open has it) */
+    cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
+    assert(open_file("D:GAME.GFF") && cpu.ax == 2);
+    g_disc_dir = disc; g_disc_drive = 5;                    /* the CD as F: beside the mod's D: (Wake of the Ravager with the mod) */
+    assert(!find_first("F:*.GFF", 0) && !strcmp(found(), "DISC.GFF"));
+    assert(!find_first("F:\\*.*", 0) && !strcmp(found(), "DISC.GFF"));
+    assert(!find_first("D:*.GFF", 0) && !strcmp(found(), "CDONLY.GFF"));
+    g_disc_dir = NULL;
 
     char cmd[300]; snprintf(cmd, sizeof cmd, "rm -rf '%s'", top);
     if (system(cmd)) return 1;
