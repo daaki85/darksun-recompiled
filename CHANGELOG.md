@@ -4,9 +4,7 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-**STORE and RECALL a little lower again on the wide creation board** (13 December, both games)
-- They sit 12 texels below the stock board's place (8 before), further from the scores above them, on Daaki's
-  ask. The mouse over them is still moved back up for the game.
+**Wake of the Ravager's RECALL with the mod** (13 December)
 - **Wake of the Ravager's RECALL no longer ends the program** with "Stack overflow!" (with the mod, 4:3 and
   wide): the helper's jump into the middle of the die routine had no entry for this release of DSCLOG2
   (`entries/ds2o-b8916e91`). New test `wotr-mod-recall`, which failed first.
