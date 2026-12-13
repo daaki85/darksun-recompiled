@@ -39,8 +39,10 @@ static void args(uint16_t a, uint16_t b, uint16_t c, uint16_t d)   /* a far call
  * block's bytes (as many as the paragraphs at its seg:0 say), a farfree of the old block. Those are far
  * calls of the translated routines themselves, so they ask recomp_far_heap again. A block that is not
  * this heap's must never get as far as being freed or cut in two here: Borland's would link an upper
- * block's room into its own lists and write its links over the neighbours. */
+ * block's room into its own lists and write its links over the neighbours. And as Borland's, they
+ * refuse more than MOST bytes: no pointer, and nothing changed. */
 #define OWN 0x4000u
+#define MOST 0xFFFECu                                       /* bytes: with the header's 4, in paragraphs, the most a word holds */
 static uint16_t own_end;
 static void own_reset(uint16_t paras)                       /* the heap again: one free block that long (0: no room at all) */
 {
@@ -55,7 +57,7 @@ static void t_farmalloc(CPU *c)
     if (recomp_far_heap(c, 0)) return;
     uint32_t n = arg(c, 4) | (uint32_t)arg(c, 6) << 16, need = (n + 4 + 15) >> 4;
     c->dx = c->ax = 0;
-    for (uint16_t s = OWN; n && s < own_end; s = (uint16_t)(s + mem_read16(c, s, 0))) {
+    for (uint16_t s = OWN; n && n <= MOST && s < own_end; s = (uint16_t)(s + mem_read16(c, s, 0))) {
         uint16_t have = mem_read16(c, s, 0);
         if (mem_read16(c, s, 2) || have < need) continue;
         if (have > need) { mem_write16(c, (uint16_t)(s + need), 0, (uint16_t)(have - need)); mem_write16(c, (uint16_t)(s + need), 2, 0); }
@@ -96,6 +98,7 @@ static void t_farrealloc(CPU *c)
     uint32_t n = lo | (uint32_t)hi << 16, need = (n + 4 + 15) >> 4;
     if (!seg) far_call(c, t_farmalloc, lo, hi);
     else if (!n) { far_call(c, t_farfree, 0, seg); c->dx = c->ax = 0; }
+    else if (n > MOST) c->dx = c->ax = 0;                   /* (no pointer, and the block as it was) */
     else {
         uint16_t have = mem_read16(c, seg, 0);
         if (need > have) {
@@ -203,21 +206,30 @@ int main(void)
     assert(e == FAR(OWN) && filled(e, BYTES(0x400), 3));
     assert(far_alloc(BYTES(0x400)) == b);                   /* (the room it had up here, given out again) */
 
-    /* More bytes than an upper block can have (the size's two words: 11000h): Borland's heap again, the
-     * whole size asked of it. And farmalloc of that many is no upper block of its low word's 1000h bytes,
-     * though there is room for one now. */
+    /* More bytes than an upper block can have (the size's two words: 11000h, then 10000h, which is not
+     * the 0 of its low word): Borland's heap again, the whole size asked of it. And farmalloc of that
+     * many is no upper block of its low word's 1000h bytes, though there is room for one now. */
     fill(d, BYTES(0x500), 4);
     uint32_t f = far_realloc(d, 0x11000);
     assert(f == FAR(OWN + 0x480) && filled(f, BYTES(0x500), 4) && mem_read16(&cpu, OWN + 0x480, 0) == 0x1101);
     far_free(f);
+    assert(far_alloc(BYTES(0x500)) == d);
+    fill(d, BYTES(0x500), 8);
+    f = far_realloc(d, 0x10000);
+    assert(f == FAR(OWN + 0x480) && filled(f, BYTES(0x500), 8) && mem_read16(&cpu, OWN + 0x480, 0) == 0x1001);
+    far_free(f);
     f = far_alloc(0x11000);
     assert(f == FAR(OWN + 0x480) && mem_read16(&cpu, OWN + 0x480, 0) == 0x1101);
+    /* More bytes than any heap has, which Borland's refuses: no pointer, the block as it was, and nothing
+     * done for the few bytes (or the 0, a free) of such a size's low word, though both heaps have room. */
+    fill(a, BYTES(0x400), 5);
+    assert(far_alloc(0x100000) == 0 && far_realloc(0, 0xFFFFFFFF) == 0);
+    assert(far_realloc(a, 0x100000) == 0 && far_realloc(a, 0xFFFFFFFF) == 0);
     assert(far_alloc(BYTES(0x800)) == FAR(0xD800));         /* (D's room and the free piece after it, one piece now) */
 
     /* No room anywhere (upper memory is full; so is Borland's heap after this): no pointer, and the block
      * stays as it was, an upper block still. */
     assert(far_alloc(BYTES(0xA7F)) == FAR(OWN + 0x1581));
-    fill(a, BYTES(0x400), 5);
     assert(far_realloc(a, BYTES(0x480)) == 0);
     assert(filled(a, BYTES(0x400), 5) && mem_read16(&cpu, 0xD000, 0) == 0x400);
     far_free(a);
@@ -239,8 +251,8 @@ int main(void)
      * the upper blocks stay the real game's (A, B and H now, 600h paragraphs free after H) ---- */
     static CPU pass;
     uint8_t *copy = malloc(MEM_SIZE), *real = malloc(MEM_SIZE); assert(copy && real);
-    own_reset(0x1000);
-    fill(a, BYTES(0x400), 7);
+    own_reset(0x2000);
+    fill(a, BYTES(0x400), 7); fill(b, BYTES(0x400), 9);
     memcpy(real, cpu.mem, MEM_SIZE); memcpy(copy, cpu.mem, MEM_SIZE);
     pass = cpu; pass.mem = copy; at = &pass; wide_drawing = 1;
 
@@ -251,8 +263,11 @@ int main(void)
     uint32_t q = far_realloc(a, BYTES(0x600));
     assert(q == FAR(OWN) && filled(q, BYTES(0x400), 7));
     assert(far_alloc(BYTES(0x200)) == FAR(OWN + 0x600));
+    q = far_realloc(b, 0x10000);                            /* (10000h bytes, not the 0 of the size's low word) */
+    assert(q == FAR(OWN + 0x800) && filled(q, BYTES(0x400), 9) && mem_read16(&pass, OWN + 0x800, 0) == 0x1001);
     assert(far_realloc(b, 0) == 0);                         /* size 0: no pointer */
-    assert(far_realloc(h, BYTES(0xC00)) == 0);              /* no room in the copy's heap (800h paragraphs): no pointer */
+    assert(far_realloc(h, BYTES(0xC00)) == 0);              /* no room in the copy's heap (7FFh paragraphs): no pointer */
+    assert(far_realloc(h, 0x100000) == 0 && far_realloc(h, 0xFFFFFFFF) == 0);   /* (nor for more than any heap has) */
     wide_drawing = 0; at = &cpu;
 
     assert(!memcmp(real, cpu.mem, MEM_SIZE));               /* nothing of the real game's memory changed */
