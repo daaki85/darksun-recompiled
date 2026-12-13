@@ -109,6 +109,7 @@ jobs:
       - name: The games
         run: |
           curl -sSL -o ie.zip https://github.com/dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip
+          echo "6989342c9b026a00a72a38f23b62a8e6a22cc5de69805cf47d68ac2fec993065 *ie.zip" | sha256sum -c -   # (that release's zip and nothing else, before it runs on the installers)
           7z x -y -oie ie.zip >/dev/null
           PATH="$PWD/ie:$PATH" sh tools/ci_games.sh install game && rm -rf install ie ie.zip
       - name: The mod
