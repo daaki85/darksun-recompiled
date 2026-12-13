@@ -4,6 +4,43 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A bug hunt over the runtime's core, its CD and builder code and the build tools, with a cleanup** (13 December, both games)
+- **DOS calls answered as DOS answers them** (`runtime/dos.c`). "Create a new file" (INT 21h AH=5Bh) emptied a
+  file that was already there and gave a handle to it: it fails with "file exists" and the file stays. A
+  rename onto a name that was taken replaced that file on Linux (Windows refused already): refused on every
+  system, both files kept. A folder's name opened as a file on Linux: refused. Closing a handle that was not
+  open reported success, and a seek with a method above 2 moved the file's place: both fail as in DOS.
+  Direct console input (AH=06h, DL=FFh) never gave a key that was waiting.
+- **The text screen**: INT 10h's text services read and wrote outside the 80x25 cells when the cursor was
+  parked off the screen (AH=02h takes any row: row 25 hides it), past the runtime's own buffer under the
+  mod's helper. They touch no cell there now.
+- **Wide passes**: a farfree or farrealloc of an upper-memory block inside a pass was answered without taking
+  the caller's return address off the stack (#186's answer), so the pass went on with SP four bytes low.
+- **Wake of the Ravager's CD** (`runtime/iso.c`): an unpacking of `game.gog` that stopped part-way (a full
+  disk, a short image, the program closed during its minute) left a `cd` folder that this start and every
+  later one took for the whole CD. A mark beside the folder (`cd.unpacking`) now stands until the last file
+  is written, and a marked folder is unpacked again. A damaged image whose directory size is 0xFFFFF800 or
+  more made the unpacker read past a small block: such a directory is refused.
+- **Windows, the first-start build**: a game, build or mod folder that ends in a backslash
+  (`dsun.exe --game D:\Games\DarkSun\`, a drive's root) ended its quotes with `\"`, which Windows reads as a
+  quote inside the name, so the folder took the arguments after it and the build failed. The backslashes that
+  end a folder are doubled inside its quotes (`runtime/win_quote.h`).
+- **The build tools**: `build_all.sh` went on after a failed step (each step's output went through `tail` or
+  `head`, the compile's through `grep`) and ended in "built" with an earlier build's program; a failed step
+  stops it now, with what it printed. `entries.sh` named a mod build's lists `ds1o-` when the helper was not
+  where `MOD` says. `converge.sh` ended before its first round, with no message, when the seconds were left
+  out. `release_smoke.sh` passed when it started no game at all. `ci_mod.sh` took an existing clone as it
+  was (an old commit of the mod): it fetches first. `ci_games.sh` and `cd_extract.py` left the joined
+  installers and the CD's ISO behind after a failed step.
+- **Cleanup, nothing changed for a player**: `DS_CODE_LO`, `DS_CODE_N` and `DS_CODE_TOP` are written once, in
+  `runtime/code_names.h`, and the tools read them from it (`tools/code_names.py`); the wide view asks the
+  environment through one `wide_env`, which keeps each name's value in a copy of its own (Windows' one
+  buffer, 0.2.1's fix, for all eight names); the draw list's head, a thing's address and its pose are pure
+  reads in a new `runtime/wide_things.c`.
+- **Tests**: `tests/dos_units.sh` (INT 21h's file calls, the far heap in a pass, the text screen's cells) and
+  `tests/cd_units.sh` (the CD image, under the address sanitizer) are new steps of the build workflow;
+  `tests/win_quote.c` runs with the wide unit tests; seven new or longer files under `tests/unit` for the tools.
+
 ## 0.2.4 alpha (13 December 2026; for Obsidian Edition 2.21.4)
 
 **Lists for Obsidian Edition 2.21.4's Shattered Lands helper** (13 December, Shattered Lands with the mod)
