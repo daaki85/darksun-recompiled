@@ -123,8 +123,10 @@ jobs:
         run: sh tests/wide_units.sh
       - name: DOS, far heap and BIOS unit tests (INT 21h's file calls, the upper blocks in a wide pass, the text screen's cells)
         run: sh tests/dos_units.sh
-      - name: CD unit tests (unpacking the sequel's CD image)
+      - name: CD unit tests (unpacking the sequel's CD image, a music track's end)
         run: sh tests/cd_units.sh
+      - name: Sound unit tests (the Sound Blaster's DSP commands and their data bytes, the sound output's clock)
+        run: sh tests/sound_units.sh
       - name: Check Ravager sprite bounds, draw signatures and rim clicks
         run: |
           if [ -f build/ds2/image.bin ]; then
@@ -306,6 +308,7 @@ jobs:
         if: steps.games.outputs.have
         run: |
           curl -sSL -o ie.zip https://github.com/dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip
+          echo "6989342c9b026a00a72a38f23b62a8e6a22cc5de69805cf47d68ac2fec993065 *ie.zip" | sha256sum -c -   # (that release's zip and nothing else, before it runs on the installers)
           7z x -y -oie ie.zip >/dev/null
           PATH="$PWD/ie:$PATH" sh tools/ci_games.sh install game && rm -rf install ie ie.zip
       - name: Build the stock Ravager module and measure full-size presentation
@@ -400,6 +403,7 @@ jobs:
         if: steps.games.outputs.have
         run: |
           curl -sSL -o ie.zip https://github.com/dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip
+          echo "6989342c9b026a00a72a38f23b62a8e6a22cc5de69805cf47d68ac2fec993065 *ie.zip" | sha256sum -c -   # (that release's zip and nothing else, before it runs on the installers)
           7z x -y -oie ie.zip >/dev/null
           PATH="$PWD/ie:$PATH" sh tools/ci_games.sh install game && rm -rf install ie ie.zip
       - name: Compare the baseline, all-O1 drivers and candidate on the same Windows runner

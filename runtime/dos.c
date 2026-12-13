@@ -106,13 +106,38 @@ static void mcb_set(CPU *cpu, uint16_t seg, char sig, uint16_t owner, uint16_t p
     mem_write16(cpu, seg, 3, paras);
 }
 
-static void mcb_merge(CPU *cpu)
+/* 1 if the chain is whole: from the first block's header, each one's mark is 'M' and its size leads
+ * to the next header, higher up and still below the video memory (the chain is conventional memory's:
+ * dos_init), until the one marked 'Z'. A program that writes past the end of its block writes over
+ * the next header; DOS then answers the memory calls with error 7, "memory control blocks
+ * destroyed", and so do the calls here, rather than walk on wherever the sizes lead: round and round
+ * for ever (a size that leads past FFFFh, where the sum comes round), or over the game's own data
+ * taken for headers. */
+static int mcb_whole(CPU *cpu)
 {
+    uint32_t s = g_first_mcb;
+    for (;;) {
+        uint8_t mark = cpu->mem[s * 16];
+        uint32_t next = s + (cpu->mem[s * 16 + 3] | (uint32_t)cpu->mem[s * 16 + 4] << 8) + 1;
+        if (mark == 'Z') return 1;
+        if (mark != 'M' || next >= 0xA000) {
+            trace("[dos] the memory control blocks are destroyed: the header at %04X has the mark %02X and %u paragraphs\n",
+                  (unsigned)s, mark, (unsigned)(next - s - 1));
+            return 0;
+        }
+        s = next;
+    }
+}
+
+/* Free blocks that lie one after the other become one. 0, and nothing done, if the chain is destroyed. */
+static int mcb_merge(CPU *cpu)
+{
+    if (!mcb_whole(cpu)) return 0;
     uint16_t s = g_first_mcb;
     for (;;) {
         char sig = (char)cpu->mem[s * 16];
         uint16_t own = mem_read16(cpu, s, 1), sz = mem_read16(cpu, s, 3);
-        if (sig == 'Z') return;
+        if (sig == 'Z') return 1;
         uint16_t n = (uint16_t)(s + sz + 1);
         if (own == 0 && mem_read16(cpu, n, 1) == 0) {
             char nsig = (char)cpu->mem[n * 16];
@@ -126,7 +151,7 @@ static void mcb_merge(CPU *cpu)
 static void mem_alloc(CPU *cpu)
 {
     uint16_t want = cpu->bx, best = 0, s = g_first_mcb, biggest = 0;
-    mcb_merge(cpu);
+    if (!mcb_merge(cpu)) { fail(cpu, 7); return; }
     for (;;) {
         char sig = (char)cpu->mem[s * 16];
         uint16_t own = mem_read16(cpu, s, 1), sz = mem_read16(cpu, s, 3);
@@ -151,14 +176,14 @@ static void mem_alloc(CPU *cpu)
 static void mem_free(CPU *cpu, uint16_t seg)
 {
     mem_write16(cpu, (uint16_t)(seg - 1), 1, 0);
-    mcb_merge(cpu);
+    mcb_merge(cpu);                             /* (DOS frees a block by its own header alone: free it is, chain whole or not) */
     set_cf(cpu, 0);
 }
 
 static void mem_resize(CPU *cpu)
 {
     uint16_t seg = cpu->es, mcb = (uint16_t)(seg - 1), want = cpu->bx;
-    mcb_merge(cpu);
+    if (!mcb_merge(cpu)) { fail(cpu, 7); return; }
     char sig = (char)cpu->mem[mcb * 16];
     uint16_t sz = mem_read16(cpu, mcb, 3);
     if (want <= sz) {
@@ -213,31 +238,64 @@ void dos_mount(const char *name, const char *dir)
 
 int dos_host_path(const char *dos, char *out, size_t n, int must_exist);
 #define host_path dos_host_path
+/* Why dos_host_path last answered 0, as INT 21h says it: 2, no such file; 3, no such path (one DOS has
+ * no place for, whatever is on the disk). */
+static int g_path_error;
+
+/* DOS takes "." and ".." out of a path before it looks at the disk: ".." drops the folder named before
+ * it, there or not. Above a drive's root there is nothing, "path not found"; on the host that would be
+ * the folder the game's is in, and from there the rest of the player's disk. The path's folders and
+ * file with a backslash between them, in CANON; 0 for a path that climbs out of its root (or is longer
+ * than a name DOS is given). */
+static int dos_canonical(const char *p, char *canon, size_t n)
+{
+    size_t len = 0;
+    while (*p) {
+        size_t k = 0;
+        while (p[k] && p[k] != '\\' && p[k] != '/') k++;
+        if (k == 2 && p[0] == '.' && p[1] == '.') {
+            if (!len) return 0;
+            while (len && canon[--len] != '\\') ;
+        } else if (k && !(k == 1 && p[0] == '.')) {
+            if (len + k + 2 > n) return 0;
+            if (len) canon[len++] = '\\';
+            memcpy(canon + len, p, k); len += k;
+        }
+        p += k;
+        while (*p == '\\' || *p == '/') p++;
+    }
+    canon[len] = 0;
+    return 1;
+}
+
 int dos_host_path(const char *dos, char *out, size_t n, int must_exist)
 {
     const char *p = dos;
     const char *root = g_game_dir;
+    char canon[256];
     if (p[0] && p[1] == ':') {
         if (g_disc_dir && toupper((unsigned char)p[0]) - 'A' == g_disc_drive) root = g_disc_dir;
         else if ((p[0] == 'D' || p[0] == 'd') && g_cd_dir) root = g_cd_dir;
         p += 2;
     }
-    while (*p == '\\' || *p == '/') p++;
+    g_path_error = 3;
+    if (!dos_canonical(p, canon, sizeof canon)) { if (n) out[0] = 0; return 0; }   /* (no host path at all: nothing to open by mistake) */
+    g_path_error = 2;
+    p = canon;
     snprintf(out, n, "%s", root);
     int first = 1;
     while (*p) {
-        char part[128]; int k = 0;
-        while (*p && *p != '\\' && *p != '/' && k < 127) part[k++] = *p++;
+        char part[256]; int k = 0;              /* (as long as CANON, so no part is cut in two) */
+        while (*p && *p != '\\') part[k++] = *p++;
         part[k] = 0;
-        while (*p == '\\' || *p == '/') p++;
-        if (!strcmp(part, ".")) continue;
+        if (*p) p++;
         if (first && root == g_game_dir) {
             int m;
             for (m = 0; m < g_nmounts; m++) if (!strcasecmp(part, g_mounts[m].name)) break;
             first = 0;
             if (m < g_nmounts) { snprintf(out, n, "%s", g_mounts[m].dir); continue; }
         }
-        char found[128] = {0};
+        char found[256] = {0};
         DIR *d = opendir(out);
         if (d) {
             struct dirent *e;
@@ -330,64 +388,105 @@ static int new_handle(int fd)
 
 static int valid(int h) { return h >= 0 && h < MAXF && g_files[h] >= 0; }
 
-/* ---- find first / next ---------------------------------------------------------------- */
-static char g_find_pat[128], g_find_dir[512];
-static long g_find_pos;
-static uint8_t g_find_attr;
+/* ---- find first / next ----------------------------------------------------------------
+ * A search is its DTA's: DOS keeps what find-next goes on from in the DTA's first 21 bytes, which a
+ * program leaves alone between the calls. So several searches can be under way, each in a DTA of its
+ * own, and a DTA moved or copied goes on with its search (a copy from where it was when it was made).
+ * The bytes are DOS 5's: the drive (1 = A:), the template as a directory holds names (8 characters
+ * and 3, '?' for any), the attributes asked for, the number of directory entries read so far and,
+ * where DOS has the directory's first cluster, the number of the host folder in the list below. */
+enum { DTA_DRIVE = 0, DTA_TEMPLATE = 1, DTA_ATTR = 12, DTA_ENTRY = 13, DTA_FOLDER = 15 };
 
-static int wild(const char *pat, const char *name)
+/* The host folders with a search under way. A folder keeps its number as long as it is in the list;
+ * when the list is full, the folder least lately searched gives up its place, and a search still
+ * open in it ends ("no more files": its number is nobody's). A walk down a tree of folders has one
+ * search a level, and a path DOS takes, 64 characters, names no more than 32 folders below the root. */
+#define FIND_FOLDERS 40
+static struct { char path[1024]; uint16_t number; unsigned long used; } g_find_folder[FIND_FOLDERS];
+static unsigned long g_find_clock;
+static uint16_t g_find_numbers;
+
+static int find_folder_at(uint16_t number)          /* where the folder with this number is in the list, or -1 */
 {
-    /* DOS 8.3 matching: name and extension separately, '?' and '*' */
-    char pn[16], pe[8], nn[16], ne[8];
-    const char *d;
-    d = strchr(pat, '.');
-    snprintf(pn, sizeof pn, "%.*s", d ? (int)(d - pat) : (int)strlen(pat), pat);
-    snprintf(pe, sizeof pe, "%s", d ? d + 1 : "");
-    d = strchr(name, '.');
-    snprintf(nn, sizeof nn, "%.*s", d ? (int)(d - name) : (int)strlen(name), name);
-    snprintf(ne, sizeof ne, "%s", d ? d + 1 : "");
-    const char *ps[2] = {pn, pe}, *ns[2] = {nn, ne};
-    for (int part = 0; part < 2; part++) {
-        const char *a = ps[part], *b = ns[part];
-        for (;;) {
-            if (*a == '*') break;
-            if (!*a) { if (*b) return 0; break; }
-            if (!*b) { if (*a != '?') return 0; a++; continue; }
-            if (*a != '?' && toupper((unsigned char)*a) != toupper((unsigned char)*b)) return 0;
-            a++; b++;
-        }
+    for (int i = 0; number && i < FIND_FOLDERS; i++) if (g_find_folder[i].number == number) return i;
+    return -1;
+}
+
+static uint16_t find_folder(const char *path)       /* PATH's number, put in the list if it is not there */
+{
+    int at = 0;                                      /* its place, or else a free one, or else the one least lately used */
+    for (int i = 0; i < FIND_FOLDERS; i++) {
+        if (g_find_folder[i].number && !strcmp(g_find_folder[i].path, path)) { at = i; break; }
+        if (g_find_folder[i].used < g_find_folder[at].used) at = i;
+    }
+    if (!g_find_folder[at].number || strcmp(g_find_folder[at].path, path)) {
+        snprintf(g_find_folder[at].path, sizeof g_find_folder[at].path, "%s", path);
+        g_find_folder[at].number = 0;
+        do { if (!++g_find_numbers) g_find_numbers = 1; } while (find_folder_at(g_find_numbers) >= 0);   /* (0 is no folder: an empty DTA's) */
+        g_find_folder[at].number = g_find_numbers;
+    }
+    g_find_folder[at].used = ++g_find_clock;
+    return g_find_folder[at].number;
+}
+
+/* NAME as a directory holds one: eight characters and three, in capitals, padded with spaces. In a
+ * search's template a '*' fills the rest of its part with '?' and what will not fit is dropped, as
+ * DOS reads one. 0 for a file's name that is no such name: DOS has no file like it to find. */
+static int fcb_name(const char *name, uint8_t fcb[11], int is_template)
+{
+    int at = 0, end = 8;                             /* the part being filled is fcb[at..end) */
+    memset(fcb, ' ', 11);
+    for (; *name; name++) {
+        if (*name == '.') {
+            if (end == 11) return is_template;       /* (a second dot: a template ends there) */
+            at = 8; end = 11;
+        } else if (is_template && *name == '*') { while (at < end) fcb[at++] = '?'; }
+        else if (at < end) fcb[at++] = (uint8_t)toupper((unsigned char)*name);
+        else if (!is_template) return 0;
     }
     return 1;
 }
 
-static int find_next(CPU *cpu)
+/* A file's time as DOS writes one: the date in *DATE (the year from 1980 in 7 bits, the month, the
+ * day), the time returned (hours, minutes, seconds / 2). DOS's calendar runs from 1980 to 2107: a
+ * time outside it becomes the nearest day DOS has, and so does one localtime() has no answer for
+ * (NULL: on Windows, any time before 1970). */
+static uint16_t dos_time(time_t when, uint16_t *date)
 {
-    DIR *d = opendir(g_find_dir);
+    struct tm *t = localtime(&when);
+    if (!t || t->tm_year < 80) { *date = 0x0021; return 0; }            /* 1980-01-01, 0:00:00 */
+    if (t->tm_year > 207) { *date = 0xFF9F; return 0xBF7D; }            /* 2107-12-31, 23:59:58 */
+    *date = (uint16_t)(((t->tm_year - 80) << 9) | ((t->tm_mon + 1) << 5) | t->tm_mday);
+    return (uint16_t)((t->tm_hour << 11) | (t->tm_min << 5) | (t->tm_sec / 2));
+}
+
+/* The next file of the search the DTA at M holds, in the host folder FOLDER; 0 when there is none. */
+static int find_next(const char *folder, uint8_t *m)
+{
+    unsigned pos = (unsigned)(m[DTA_ENTRY] | m[DTA_ENTRY + 1] << 8), i = 0;
+    DIR *d = opendir(folder);
     if (!d) return 0;
     struct dirent *e;
-    long i = 0;
-    while ((e = readdir(d))) {
-        if (i++ < g_find_pos) continue;
-        g_find_pos = i;
-        if (e->d_name[0] == '.' || strlen(e->d_name) > 12) continue;
-        if (!wild(g_find_pat, e->d_name)) continue;
-        char full[1024]; struct stat st;
-        snprintf(full, sizeof full, "%s/%s", g_find_dir, e->d_name);
+    while (i < 0xFFFF && (e = readdir(d))) {         /* (the count is a word, as DOS's own) */
+        if (i++ < pos) continue;
+        m[DTA_ENTRY] = (uint8_t)i; m[DTA_ENTRY + 1] = (uint8_t)(i >> 8);
+        uint8_t fcb[11]; int k;
+        if (e->d_name[0] == '.' || !fcb_name(e->d_name, fcb, 0)) continue;
+        for (k = 0; k < 11 && (m[DTA_TEMPLATE + k] == '?' || m[DTA_TEMPLATE + k] == fcb[k]); k++) ;
+        if (k < 11) continue;
+        char full[1300]; struct stat st;
+        snprintf(full, sizeof full, "%s/%s", folder, e->d_name);
         if (stat(full, &st)) continue;
         int dir = S_ISDIR(st.st_mode);
-        if (dir && !(g_find_attr & 0x10)) continue;
-        uint32_t dta = SEG_OFF(g_dta_seg, g_dta_off);
-        uint8_t *m = cpu->mem + dta;
+        if (dir && !(m[DTA_ATTR] & 0x10)) continue;
         m[0x15] = dir ? 0x10 : 0x20;
-        struct tm *t = localtime(&st.st_mtime);
-        uint16_t ftime = (uint16_t)((t->tm_hour << 11) | (t->tm_min << 5) | (t->tm_sec / 2));
-        uint16_t fdate = (uint16_t)(((t->tm_year - 80) << 9) | ((t->tm_mon + 1) << 5) | t->tm_mday);
+        uint16_t fdate, ftime = dos_time(st.st_mtime, &fdate);
         m[0x16] = (uint8_t)ftime; m[0x17] = (uint8_t)(ftime >> 8);
         m[0x18] = (uint8_t)fdate; m[0x19] = (uint8_t)(fdate >> 8);
         uint32_t sz = (uint32_t)st.st_size;
         memcpy(m + 0x1A, &sz, 4);
         memset(m + 0x1E, 0, 13);
-        for (int k = 0; k < 12 && e->d_name[k]; k++) m[0x1E + k] = (uint8_t)toupper((unsigned char)e->d_name[k]);
+        for (k = 0; k < 12 && e->d_name[k]; k++) m[0x1E + k] = (uint8_t)toupper((unsigned char)e->d_name[k]);
         closedir(d);
         return 1;
     }
@@ -443,6 +542,33 @@ static int con_line(CPU *cpu, char *line, int max)
     return len;
 }
 
+/* COUNT bytes of a file into guest memory at LIN (AH=3Fh): read()'s answer. Video memory is not the
+ * memory array: the VGA's planes are behind A000h-AFFFh (vga.c), and what a byte stored there does is
+ * the VGA's to say (the map mask, the write mode, the latches). So the bytes of a read that reaches
+ * into it go where the processor would store them, one by one; any other read goes straight into
+ * the array. */
+static ssize_t read_to_guest(CPU *cpu, int fd, uint32_t lin, unsigned count)
+{
+    if (lin >= 0xB0000 || lin + count <= 0xA0000) return read(fd, cpu->mem + lin, count);
+    uint8_t bytes[0x10000];
+    ssize_t n = read(fd, bytes, count);
+    for (ssize_t i = 0; i < n; i++)
+        if (!recomp_mem_write8(cpu, lin + (uint32_t)i, bytes[i])) cpu->mem[lin + i] = bytes[i];
+    return n;
+}
+
+/* COUNT bytes of guest memory at LIN into a file (AH=40h): write()'s answer. The bytes in video
+ * memory are the ones the VGA gives a program that reads there, one by one (the plane the read map
+ * names, the latches loaded), not the memory array's under the planes. */
+static ssize_t write_from_guest(CPU *cpu, int fd, uint32_t lin, unsigned count)
+{
+    if (lin >= 0xB0000 || lin + count <= 0xA0000) return write(fd, cpu->mem + lin, count);
+    uint8_t bytes[0x10000];
+    for (unsigned i = 0; i < count; i++)
+        if (!recomp_mem_read8(cpu, lin + i, &bytes[i])) bytes[i] = cpu->mem[lin + i];
+    return write(fd, bytes, count);
+}
+
 /* Speculative draws can fetch an uncached sprite from an already open resource.
  * Give each pass its own DOS seek positions. Only regular file reads are permitted. */
 static off_t wide_pos[MAXF];
@@ -468,7 +594,7 @@ void wide_dos_read(CPU *cpu)
     } else {
         if (seg_off(cpu->ds, cpu->dx) + cpu->cx > MEM_SIZE) wide_abort("DOS read range");
         if (lseek(fd, wide_pos[h], SEEK_SET) < 0) wide_abort("resource seek");
-        ssize_t n = read(fd, cpu->mem + seg_off(cpu->ds, cpu->dx), cpu->cx);
+        ssize_t n = read_to_guest(cpu, fd, seg_off(cpu->ds, cpu->dx), cpu->cx);
         if (lseek(fd, live_pos, SEEK_SET) < 0) fatal("cannot restore resource position");
         if (n < 0) wide_abort("resource read");
         wide_pos[h] += n; cpu->ax = (uint16_t)n;
@@ -540,7 +666,7 @@ void dos_service(CPU *cpu)
     case 0x3B: set_cf(cpu, 0); break;
     case 0x3C: case 0x5B: {
         guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
-        host_path(name, path, sizeof path, 0);
+        if (!host_path(name, path, sizeof path, 0)) { trace("[dos] create %s: no such path\n", name); fail(cpu, g_path_error); break; }
         /* (5Bh makes a new file only: one that is there stays as it is, "file exists") */
         int fd = open(path, O_RDWR | O_CREAT | (ah == 0x5B ? O_EXCL : O_TRUNC) | O_BINARY, 0644);
         int exists = fd < 0 && errno == EEXIST;
@@ -558,7 +684,7 @@ void dos_service(CPU *cpu)
             fprintf(stderr, "[dos] could not make the runtime's own %s (no temporary file): the game folder's is read\n", name);
         if (bfd >= 0) { int h = new_handle(bfd); trace("[dos] open %s -> the runtime's own\n", name);
                   if (h < 0) { close(bfd); fail(cpu, 4); } else { cpu->ax = (uint16_t)h; set_cf(cpu, 0); } break; }
-        if (!host_path(name, path, sizeof path, 1)) { trace("[dos] open %s: not found\n", name); fail(cpu, 2); break; }
+        if (!host_path(name, path, sizeof path, 1)) { trace("[dos] open %s: not found\n", name); fail(cpu, g_path_error); break; }
         struct stat what;                        /* (a folder: Linux's open() would take it for reading; DOS, and Windows's open(), refuse) */
         if (stat(path, &what) == 0 && S_ISDIR(what.st_mode)) { trace("[dos] open %s: a folder\n", name); fail(cpu, 5); break; }
         int fd = open(path, (mode == 0 ? O_RDONLY : O_RDWR) | O_BINARY);
@@ -583,8 +709,7 @@ void dos_service(CPU *cpu)
             cpu->ax = (uint16_t)len; set_cf(cpu, 0); break;
         }
         if (!valid(h)) { fail(cpu, 6); break; }
-        uint32_t lin = SEG_OFF(cpu->ds, cpu->dx);
-        ssize_t n = read(g_files[h], cpu->mem + lin, cpu->cx);
+        ssize_t n = read_to_guest(cpu, g_files[h], SEG_OFF(cpu->ds, cpu->dx), cpu->cx);
         if (n < 0) { fail(cpu, 5); break; }
         cpu->ax = (uint16_t)n; set_cf(cpu, 0);
         break; }
@@ -608,13 +733,16 @@ void dos_service(CPU *cpu)
             for (unsigned i = 0; i < cpu->cx; i++) con_out(cpu, cpu->mem[lin + i]);
             cpu->ax = cpu->cx; set_cf(cpu, 0); break;
         }
-        ssize_t n = write(g_files[h], cpu->mem + lin, cpu->cx);
+        ssize_t n = write_from_guest(cpu, g_files[h], lin, cpu->cx);
         if (n < 0) { fail(cpu, 5); break; }
         cpu->ax = (uint16_t)n; set_cf(cpu, 0);
         break; }
     case 0x41: {
         guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
-        if (!host_path(name, path, sizeof path, 1) || remove(path)) { fail(cpu, 2); break; }
+        if (!host_path(name, path, sizeof path, 1)) { fail(cpu, g_path_error); break; }
+        struct stat what;                        /* (a folder: Linux's remove() would take an empty one; DOS, and Windows's remove(), refuse) */
+        if (stat(path, &what) == 0 && S_ISDIR(what.st_mode)) { fail(cpu, 5); break; }
+        if (remove(path)) { fail(cpu, 2); break; }
         set_cf(cpu, 0);
         break; }
     case 0x42: {
@@ -629,7 +757,7 @@ void dos_service(CPU *cpu)
         break; }
     case 0x43: {
         guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
-        if (!host_path(name, path, sizeof path, 1)) { fail(cpu, 2); break; }
+        if (!host_path(name, path, sizeof path, 1)) { fail(cpu, g_path_error); break; }
         struct stat st; stat(path, &st);
         cpu->cx = S_ISDIR(st.st_mode) ? 0x10 : 0x20; set_cf(cpu, 0);
         break; }
@@ -702,23 +830,38 @@ void dos_service(CPU *cpu)
         break;
     case 0x4E: {
         guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
-        char *slash = strrchr(name, '\\');
-        const char *pat = slash ? slash + 1 : (name[1] == ':' ? name + 2 : name);
-        if (slash) { *slash = 0; host_path(name, g_find_dir, sizeof g_find_dir, 0); }
-        else snprintf(g_find_dir, sizeof g_find_dir, "%s", g_game_dir);
-        snprintf(g_find_pat, sizeof g_find_pat, "%s", pat);
-        g_find_pos = 0; g_find_attr = cpu->cl;
-        if (find_next(cpu)) set_cf(cpu, 0); else fail(cpu, 18);
+        /* The template is what follows the last backslash or slash, or the drive's colon; before it is the
+         * folder, the one an open of the same path reads: D:*.* is the CD's root, as D:FILE is a file there. */
+        char *pat = name + strlen(name);
+        while (pat > name && pat[-1] != '\\' && pat[-1] != '/' && !(pat[-1] == ':' && pat == name + 2)) pat--;
+        uint8_t template[11], *m = cpu->mem + SEG_OFF(g_dta_seg, g_dta_off);
+        fcb_name(pat, template, 1);
+        *pat = 0;
+        m[DTA_FOLDER] = m[DTA_FOLDER + 1] = 0;          /* (the search that was in this DTA is over, whatever comes of the new one) */
+        if (!host_path(name, path, sizeof path, 0)) { fail(cpu, g_path_error); break; }
+        m[DTA_DRIVE] = (uint8_t)(isalpha((unsigned char)name[0]) && name[1] == ':' ? toupper((unsigned char)name[0]) - 'A' + 1 : 3);   /* (C: is the current drive, AH=19h) */
+        memcpy(m + DTA_TEMPLATE, template, 11);
+        m[DTA_ATTR] = cpu->cl;
+        m[DTA_ENTRY] = m[DTA_ENTRY + 1] = 0;
+        if (!find_next(path, m)) { fail(cpu, 18); break; }   /* (a search that found nothing has nothing to go on with: no place in the list) */
+        uint16_t folder = find_folder(path);
+        m[DTA_FOLDER] = (uint8_t)folder; m[DTA_FOLDER + 1] = (uint8_t)(folder >> 8);
+        set_cf(cpu, 0);
         break; }
-    case 0x4F: if (find_next(cpu)) set_cf(cpu, 0); else fail(cpu, 18); break;
+    case 0x4F: {
+        uint8_t *m = cpu->mem + SEG_OFF(g_dta_seg, g_dta_off);
+        int at = find_folder_at((uint16_t)(m[DTA_FOLDER] | m[DTA_FOLDER + 1] << 8));
+        if (at < 0) { fail(cpu, 18); break; }            /* (no search in this DTA, or its folder's place went to another) */
+        g_find_folder[at].used = ++g_find_clock;
+        if (find_next(g_find_folder[at].path, m)) set_cf(cpu, 0); else fail(cpu, 18);
+        break; }
     case 0x50: g_psp = cpu->bx; break;
     case 0x51: case 0x62: cpu->bx = g_psp; break;
     case 0x56: {
         char to[256], pto[1024];
         guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
         guest_str(cpu, cpu->es, cpu->di, to, sizeof to);
-        if (!host_path(name, path, sizeof path, 1)) { fail(cpu, 2); break; }
-        host_path(to, pto, sizeof pto, 0);
+        if (!host_path(name, path, sizeof path, 1) || !host_path(to, pto, sizeof pto, 0)) { fail(cpu, g_path_error); break; }
         struct stat taken;                      /* (DOS refuses a name that is taken; Linux's rename() would replace that file) */
         if (stat(pto, &taken) == 0 || rename(path, pto)) fail(cpu, 5); else set_cf(cpu, 0);
         break; }

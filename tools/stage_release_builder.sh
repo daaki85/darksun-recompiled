@@ -15,7 +15,16 @@ cp third_party/spleen/LICENSE "$OUT/LICENSE-spleen.txt"
 B=$OUT/builder
 mkdir -p "$B/tools" "$B/runtime" "$B/third_party/pcrecomp/tools/disasm" "$B/third_party/pcrecomp/tools/lift" \
          "$B/third_party/pcrecomp/runtime/recomp16"
-git ls-files tools/'*.py' | while IFS= read -r f; do
+# tracked PATTERN...: the files git tracks that match, one a line, in $list. A list git cannot give (not
+# a git checkout, no git, a checkout it refuses as someone else's) or an empty one stops the script:
+# `git ls-files ... | while read` had the loop's exit status, and the release's builder was staged
+# with no tools and no entry lists in it.
+tracked() {
+  list=$(git ls-files "$@") || { echo "stage_release_builder.sh: git ls-files $* failed: the builder is staged from a git checkout" >&2; exit 1; }
+  [ -n "$list" ] || { echo "stage_release_builder.sh: git tracks no $* here" >&2; exit 1; }
+}
+tracked tools/'*.py'
+printf '%s\n' "$list" | while IFS= read -r f; do
   case "$f" in tools/*/*) continue;; esac
   cp "$f" "$B/tools/" || exit 1
 done
@@ -27,6 +36,7 @@ for d in disasm lift; do
 done
 cp third_party/pcrecomp/runtime/recomp16/cpu.h "$B/third_party/pcrecomp/runtime/recomp16/"
 cp third_party/pcrecomp/LICENSE "$B/third_party/pcrecomp/LICENSE.txt"
-git ls-files 'entries/*/inside.txt' 'entries/*/misses.txt' 'entries/*/carry.txt' | while IFS= read -r f; do
+tracked 'entries/*/inside.txt' 'entries/*/misses.txt' 'entries/*/carry.txt'
+printf '%s\n' "$list" | while IFS= read -r f; do
   mkdir -p "$B/$(dirname "$f")" && cp "$f" "$B/$f" || exit 1
 done

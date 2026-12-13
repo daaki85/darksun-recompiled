@@ -9,4 +9,5 @@ python3 tools/find_funcs.py "$B"
 python3 tools/lift.py "$B"
 python3 tools/lift_drivers.py "${GAME:-game/ds1}/RESOURCE.GFF" "$B"
 cmake -S . -B build/cmake >/dev/null   # the generated file list may have changed
-cmake --build build/cmake 2>&1 | grep -E "error|FAILED" || true
+. tools/step.sh
+compile build/cmake                    # (a compile that fails is the script's failure: piped into grep it was not)

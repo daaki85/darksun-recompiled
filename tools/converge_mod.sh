@@ -10,6 +10,11 @@
 # lists in the repository. (Up to 2.16 the runs went one after another and kept each run's first
 # miss only: one to three addresses in eight minutes; 2.17.1's helper needed 170.)
 # It gives up (exit 2) after ROUNDS rounds (12), or after three relifts in a row that keep no new address.
+# A relift whose finder, lifter or compile fails stops it at once (exit 1). So does a round it cannot
+# set up (no mod folder, a list missing from the mod's build, rule switches or a widened copy the
+# mod's Loader cannot give) and one whose logs cannot be read: none of them is a round with no miss.
+# Nor is a round with no miss in which a run did not end well (an exit status that is not 0: the
+# program could not start, or fell over where no entry was missing): that stops it too (exit 1).
 #
 # RAVAGER=1 (or "ravager" after MOD): Wake of the Ravager's mod build (build/ds2o) instead, with its
 # own scripts (START GAME to Tyr's opening talk, CREATE CHARACTERS, LOAD SAVED GAME's page buttons), each on a copy of game/ds2 whose
@@ -17,12 +22,17 @@
 # the big files (the CD image, its files, the music, the films) linked, not copied. Its helper's
 # segment and tail run past C0000h.
 R=$(cd "$(dirname "$0")/.." && pwd); MOD=${1:-$R/../daaki85/darksun-obsidian-edition/obsidian-edition}
+# (with no mod folder the program ends on its arguments in every run: no log has a miss in it)
+[ -d "$MOD" ] || { echo "converge_mod.sh: no mod folder $MOD (MOD is the mod's obsidian-edition folder)" >&2; exit 1; }
 MOD=$(cd "$MOD" && pwd)
 [ "$2" = ravager ] && RAVAGER=1
 S=$R/build/converge; [ -n "$RAVAGER" ] && S=$R/build/converge2
 mkdir -p $S; cd $R
 G=ds1; B=ds1o; RUNS="recall arena done spread pens"
 [ -n "$RAVAGER" ] && { G=ds2; B=ds2o; RUNS="start create load"; }
+for f in image.bin layout.json functions.json misses.txt; do   # (what each run gets a copy of)
+  [ -f build/$B/$f ] || { echo "converge_mod.sh: no build/$B/$f: the mod's build is not there, or not whole (tools/build_mod.sh makes it)" >&2; exit 1; }
+done
 # (the helper's code that stays: its segment and its tail, whose routines run with CS the tail's
 # segment, past C0000h; the layout has where it ends)
 HLO=0xB0000; HHI=$(python3 -c "import json; t=json.load(open('build/$B/layout.json'))['tsr']; print(hex(t.get('end') or 0xC0000))")
@@ -40,11 +50,14 @@ SAVE=${PENS_SAVE:-$MOD/../playtest/saves/pens-kurzak-door}
 # The mod's rule switches as its Loader would set them (its defaults, or the settings beside it):
 # without them the helper's rule-gated code (the creation screen's weapon window and psionic
 # picks among it) never runs, and no run would find its entries (DS_RULES, runtime/main.c).
-[ -n "$DS_RULES" ] || DS_RULES=$(cd "$MOD" && python3 -c "from dsloader import game, launch; print('%08X' % game.rules_from_settings(launch.load_settings()))")
+norules() { echo "converge_mod.sh: the mod's rule switches could not be read from its Loader (dsloader in $MOD)" >&2; exit 1; }
+[ -n "$DS_RULES" ] || DS_RULES=$(cd "$MOD" && python3 -c "from dsloader import game, launch; print('%08X' % game.rules_from_settings(launch.load_settings()))") || norules
 # (the sequel's helper takes the rules ported to it: ravager.RULES_PORTED, as the Loader masks them)
-[ -n "$RAVAGER" ] && DS_RULES=$(cd "$MOD" && python3 -c "from dsloader import ravager; print('%08X' % (0x$DS_RULES & ravager.RULES_PORTED))")
+[ -z "$RAVAGER" ] || DS_RULES=$(cd "$MOD" && python3 -c "from dsloader import ravager; print('%08X' % (0x$DS_RULES & ravager.RULES_PORTED))") || norules
 export DS_RULES; echo "rules $DS_RULES"
 DSUN=${DSUN:-build/cmake/dsun}
+# (with no program to run, no run's log has a miss in it: a clean round, and CONVERGE_DONE)
+[ -x "$DSUN" ] || { echo "converge_mod.sh: no program $DSUN to run (tools/build_all.sh makes it, with the mod's folder)" >&2; exit 1; }
 copy_game() {  # FOLDER: a copy of game/$G to write to, the big files linked
   mkdir -p $1
   for f in game/$G/*; do
@@ -56,7 +69,9 @@ copy_game() {  # FOLDER: a copy of game/$G to write to, the big files linked
 }
 if [ -n "$RAVAGER" ] && [ ! -d $S/master ]; then   # (the Loader's widened roster and saves, once)
   copy_game $S/master
-  (cd "$MOD" && python3 -c "from dsloader import ravager; print('widened:', ravager.widen_files('$S/master'))")
+  # (a copy left as the game ships it would be taken for the widened one from then on: it is made once)
+  (cd "$MOD" && python3 -c "from dsloader import ravager; print('widened:', ravager.widen_files('$S/master'))") ||
+    { rm -rf $S/master; echo "converge_mod.sh: the mod's Loader could not widen the roster and saves of the game's copy ($S/master, removed)" >&2; exit 1; }
 fi
 prep() {  # NAME: a copy of the game and of the build's lists for one run
   rm -rf $S/g_$1 $S/b_$1; mkdir -p $S/b_$1
@@ -64,16 +79,16 @@ prep() {  # NAME: a copy of the game and of the build's lists for one run
   cp build/$B/image.bin build/$B/layout.json build/$B/functions.json build/$B/misses.txt $S/b_$1/
   cp build/$B/inside.txt $S/b_$1/ 2>/dev/null
 }
-run() {  # NAME SECONDS SCRIPT, in the background
+run() {  # NAME SECONDS SCRIPT, in the background; its exit status goes to NAME.rc
   if [ -n "$RAVAGER" ]; then
-    timeout $(( $2 + 60 )) $DSUN --game $S/g_$1 --cd $MOD/dos --build $S/b_$1 --headless --seconds $2 --input "$3" > $S/$1.log 2>&1 &
+    { timeout $(( $2 + 60 )) $DSUN --game $S/g_$1 --cd $MOD/dos --build $S/b_$1 --headless --seconds $2 --input "$3" > $S/$1.log 2>&1; echo $? > $S/$1.rc; } &
   else
-    timeout $(( $2 + 60 )) $DSUN --mod $MOD --game $S/g_$1 --build $S/b_$1 --headless --seconds $2 --input "$3" > $S/$1.log 2>&1 &
+    { timeout $(( $2 + 60 )) $DSUN --mod $MOD --game $S/g_$1 --build $S/b_$1 --headless --seconds $2 --input "$3" > $S/$1.log 2>&1; echo $? > $S/$1.rc; } &
   fi
 }
 stall=0
 for round in $(seq 1 ${ROUNDS:-12}); do
-  rm -f $S/*.log
+  rm -f $S/*.log $S/*.rc
   if [ -n "$RAVAGER" ]; then
     prep start; prep create; prep load; run start 100 "$START2"; run create 78 "$CREATE2"; run load 50 "$LOAD2"
   else
@@ -83,12 +98,14 @@ for round in $(seq 1 ${ROUNDS:-12}); do
   fi
   fi
   wait
-  S=$S B=$B HLO=$HLO HHI=$HHI RUNS="$RUNS" python3 - <<'PY'
+  # (a reading that fails leaves no count, or the count of an earlier convergence: not a clean round)
+  S=$S B=$B HLO=$HLO HHI=$HHI RUNS="$RUNS" python3 - <<'PY' || { echo "converge_mod.sh: round $round's logs could not be read" >&2; exit 1; }
 import os, re
 S, B = os.environ['S'], os.environ['B']
 HLO, HHI = int(os.environ['HLO'], 16), int(os.environ['HHI'], 16)
 before = open(f'build/{B}/misses.txt').read().split(); known = set(before)
 new = []; seen = 0
+ended = []                               # the runs that did not end well: with no miss in the round, no clean round
 for n in os.environ['RUNS'].split():
     if not os.path.exists(f'{S}/{n}.log'): continue
     log = open(f'{S}/{n}.log', errors='replace').read()
@@ -103,7 +120,9 @@ for n in os.environ['RUNS'].split():
         if HLO <= int(a, 16) < HHI or (i == 0 and int(a, 16) < 0xA0000): keep.append(a)
     new += keep
     at = re.search(r'([0-9.]+) \[dispatch\] no function at ' + found[0][0], log).group(1) if found else '-'
-    print(f"{n}: {len(found)} miss(es), kept {keep}, {log.count('Stack overflow')} overflows, first at {at}")
+    rc = open(f'{S}/{n}.rc').read().strip() if os.path.exists(f'{S}/{n}.rc') else '?'
+    if rc != '0': ended.append(f'{n} (exit {rc})')
+    print(f"{n}: {len(found)} miss(es), kept {keep}, {log.count('Stack overflow')} overflows, first at {at}" + (f', exit {rc}' if rc != '0' else ''))
     ip = f'{S}/b_{n}/inside.txt'                      # entries in the middle of functions, merged
     if os.path.exists(ip):
         have = open(f'build/{B}/inside.txt').read().splitlines() if os.path.exists(f'build/{B}/inside.txt') else []
@@ -115,17 +134,26 @@ open(f'build/{B}/misses.txt', 'w').write('\n'.join(before + new) + '\n')
 print('new', len(new), new, '' if not seen else f'({seen} miss(es) in all: a relift)')
 open(f'{S}/newkept', 'w').write(str(len(new)))
 open(f'{S}/newcount', 'w').write(str(seen))     # (a miss already on the list, noted by a run outside this loop, still wants the relift)
+open(f'{S}/ended', 'w').write(', '.join(ended))
 PY
+  # (the runs' exit statuses, once lost: a program that could not start, or fell over where no entry
+  #  was missing, has no miss in its log either, and the round was "clean")
+  [ "$(cat $S/newcount)" = 0 ] && [ -s $S/ended ] && { echo "converge_mod.sh: no miss in round $round, and these runs did not end well: $(cat $S/ended) (their logs: $S/*.log)" >&2; exit 1; }
   [ "$(cat $S/newcount)" = 0 ] && { echo "clean after round $round"; break; }
   # (misses that a relift doesn't cure, three rounds running, are no missing entry: a run gone astray,
   #  a fault in the helper or the program; 2026-11-29, 34 rounds of the same jump to 0:05EF)
   if [ "$(cat $S/newkept)" = 0 ]; then stall=$((stall + 1)); else stall=0; fi
   [ $stall -ge 3 ] && { echo "NOT CONVERGING: the same misses after $stall relifts (see $S/*.log): a fault, not a missing entry"; exit 2; }
   # (one relift and build at a time: the two games' convergences may share the program's build)
+  # A step of it that fails stops the script (tools/step.sh). Each one's output went through sed, tail
+  # or grep, whose exit status nobody read: the rounds went on with the program of the round before,
+  # to "NOT CONVERGING ... a fault", or, after a failed finder, to CONVERGE_DONE.
   CM=$(dirname $DSUN)
-  flock build/.relift.lock sh -c "python3 tools/find_funcs.py build/$B | sed -n 1p
-    python3 tools/lift.py build/$B 2>&1 | grep -v 'no instr' | tail -1
-    cmake -S . -B $CM >/dev/null && cmake --build $CM 2>&1 | grep -E 'error|FAILED'"
+  flock build/.relift.lock sh -c ". tools/step.sh
+    step 'sed -n 1p' python3 tools/find_funcs.py build/$B
+    step 'tail -1' python3 tools/lift.py build/$B
+    cmake -S . -B $CM >/dev/null || { echo \"\$0: cmake could not configure $CM\" >&2; exit 1; }
+    compile $CM" converge_mod.sh || { echo "converge_mod.sh: round $round's relift failed" >&2; exit 1; }
   echo "round $round relifted"
 done
 [ "$(cat $S/newcount)" = 0 ] || { echo "NOT CONVERGED after ${ROUNDS:-12} rounds (ROUNDS=N for more)"; exit 2; }

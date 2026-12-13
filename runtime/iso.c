@@ -14,7 +14,9 @@
  * (<game>/cd.unpacking), taken away after the last file: an unpacking that
  * stopped part-way (a short image, a full disk, the program closed) leaves
  * it, and iso_unpacked() then says the folder is not the CD, so the next
- * start unpacks again.
+ * start unpacks again. The start whose unpacking failed does not go on
+ * without the CD: iso_prepare() answers where it failed, the image or the
+ * writing, and main.c stops and tells the player.
  */
 #include "runtime.h"
 #include <string.h>
@@ -34,6 +36,7 @@
 
 static FILE *g_f;
 static long g_sectors;
+static int g_not_written;     /* the unpacking stopped at something it could not write, not at the image */
 
 static int read_sector(unsigned lba, uint8_t *out)
 {
@@ -44,18 +47,28 @@ static int read_sector(unsigned lba, uint8_t *out)
 
 static uint32_t le32(const uint8_t *p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t)p[3] << 24); }
 
+/* PATH could not be written (errno says why): the unpacking stops here, and not for the image's sake. */
+static int not_written(const char *path)
+{
+    fprintf(stderr, "[cd] cannot write %s: %s\n", path, strerror(errno));
+    g_not_written = 1;
+    return 0;
+}
+
 static int write_file(unsigned lba, uint32_t size, const char *path)
 {
     FILE *o = fopen(path, "wb");
-    if (!o) { fprintf(stderr, "[cd] cannot write %s: %s\n", path, strerror(errno)); return 0; }
+    if (!o) return not_written(path);
     uint8_t buf[DATA];
     while (size) {
         if (!read_sector(lba++, buf)) { fclose(o); return 0; }
         size_t n = size < DATA ? size : DATA;
-        if (fwrite(buf, 1, n, o) != n) { fclose(o); return 0; }
+        if (fwrite(buf, 1, n, o) != n) { not_written(path); fclose(o); return 0; }
         size -= (uint32_t)n;
     }
-    fclose(o);
+    /* The C library writes a file's last bytes (all of a small file) as it is closed: a full disk
+     * can show here and nowhere before, and the file is then short of them. */
+    if (fclose(o) != 0) return not_written(path);
     return 1;
 }
 
@@ -109,13 +122,17 @@ int iso_unpacked(const char *out_dir)
 }
 
 /* Unpack image_path into out_dir (made if missing). Returns the number of
- * files written, or -1 (and iso_unpacked(out_dir) stays false). */
+ * files written. If the unpacking fails, iso_unpacked(out_dir) stays false
+ * and the answer says where it failed: -1 at the image (it cannot be read,
+ * is no CD image, ends early or is damaged), -2 at the writing (a full disk,
+ * a folder that cannot be written). */
 int iso_extract(const char *image_path, const char *out_dir)
 {
     char mark[1200];
-    if (!mark_path(out_dir, mark, sizeof mark)) return -1;
+    g_not_written = 0;
+    if (!mark_path(out_dir, mark, sizeof mark)) return -2;
     g_f = fopen(image_path, "rb");
-    if (!g_f) return -1;
+    if (!g_f) { fprintf(stderr, "[cd] cannot read %s: %s\n", image_path, strerror(errno)); return -1; }
     fseek(g_f, 0, SEEK_END); g_sectors = ftell(g_f) / RAW;
     uint8_t pvd[DATA];
     if (!read_sector(16, pvd) || memcmp(pvd + 1, "CD001", 5) != 0 || pvd[0] != 1) {
@@ -125,13 +142,35 @@ int iso_extract(const char *image_path, const char *out_dir)
     const uint8_t *root = pvd + 156;
     unsigned lba = le32(root + 2); uint32_t size = le32(root + 10);
     FILE *m = fopen(mark, "wb");
-    if (!m) { fprintf(stderr, "[cd] cannot write %s: %s\n", mark, strerror(errno)); fclose(g_f); return -1; }
+    if (!m) { not_written(mark); fclose(g_f); return -2; }
     fclose(m);
     MKDIR(out_dir);
     int files = 0;
     int ok = walk(lba, size, out_dir, 0, &files);
     fclose(g_f);
-    if (!ok) { fprintf(stderr, "[cd] unpacking %s stopped after %d files\n", image_path, files); return -1; }
+    if (!ok) {
+        fprintf(stderr, "[cd] unpacking %s stopped after %d files%s\n", image_path, files,
+                g_not_written ? "" : ": the image ends early or is damaged");
+        return g_not_written ? -2 : -1;
+    }
     remove(mark);
     return files;
+}
+
+/* The CD's files for this start: out_dir as it is when it is a whole CD, else unpacked into it now
+ * from image_path (once; a few seconds). Returns 1 with out_dir the CD, and 0 with no CD at all:
+ * nothing unpacked and no image to unpack. With the image there and the unpacking failed it
+ * returns iso_extract's -1 or -2, and the start must stop and say so: started without its CD the
+ * game goes on with none of the CD's music and without the files only the CD has (speech, scenes),
+ * and nothing tells the player why. */
+int iso_prepare(const char *image_path, const char *out_dir)
+{
+    struct stat st;
+    if (iso_unpacked(out_dir)) return 1;
+    if (stat(image_path, &st) != 0) return 0;
+    fprintf(stderr, "[cd] unpacking the CD's files from %s into %s (once)\n", image_path, out_dir);
+    int n = iso_extract(image_path, out_dir);
+    if (n < 0) return n;
+    fprintf(stderr, "[cd] %d files unpacked\n", n);
+    return iso_unpacked(out_dir) ? 1 : -2;      /* (the mark could not be taken away) */
 }

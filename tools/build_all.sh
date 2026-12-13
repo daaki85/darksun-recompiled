@@ -7,14 +7,9 @@
 set -e
 cd "$(dirname "$0")/.."
 MOD=${1:-$MOD}
-# step FILTER COMMAND...: a step, its output cut down by FILTER ("tail -1", "head -1"). A step that
-# fails stops the build with all it printed: a plain `COMMAND | tail -1` has tail's exit status, and
-# the build went on to "built" with the program of an earlier build.
-step() {
-  filter=$1; shift
-  out=$("$@") || { printf '%s\n' "$out"; echo "build_all.sh: \"$*\" failed" >&2; exit 1; }
-  [ -z "$out" ] || printf '%s\n' "$out" | $filter
-}
+# (a folder given that is not the mod's was skipped without a word: the games built, and the mod's not)
+[ -z "$MOD" ] || [ -f "$MOD/dsloader/launch.py" ] || { echo "build_all.sh: no mod in $MOD (the mod's obsidian-edition folder: no dsloader/launch.py there)" >&2; exit 1; }
+. tools/step.sh   # step and compile: a step or a compile that fails stops the build
 # OPENDS: a checkout of https://github.com/VirInvictus/opends; when given, its curated function names
 # go in as comments above the lifted functions (tools/syms.py). Nothing else depends on them.
 names() { [ -z "$OPENDS" ] || step 'tail -1' python3 tools/syms.py "build/$1" "game/$2/DSUN.EXE" "$OPENDS/tools/ovr-map/syms/$2.toml"; }
@@ -59,5 +54,5 @@ if [ -n "$MOD" ] && [ -f "$MOD/dsloader/launch.py" ]; then
   fi
 fi
 cmake -S . -B build/cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME_BUILDS="$BUILDS" >/dev/null
-out=$(cmake --build build/cmake 2>&1) || { printf '%s\n' "$out" | grep -E "error|FAILED" || printf '%s\n' "$out" | tail -5; echo "build_all.sh: the compile failed" >&2; exit 1; }
+compile build/cmake
 ls -la build/cmake/dsun && echo "built: build/cmake/dsun"

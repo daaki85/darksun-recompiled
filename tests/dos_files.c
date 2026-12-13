@@ -3,16 +3,31 @@
  *   AH=5Bh (create new file): an existing file is left alone, CF set, AX=50h (file exists).
  *   AH=56h (rename): onto an existing name fails with AX=5 (access denied) and loses nothing.
  *   AH=3Dh (open): a folder's name fails with AX=5 (access denied), on Linux as on Windows.
+ *   AH=41h (delete): a folder's name fails with AX=5 (access denied) and the folder stays, on Linux as on Windows.
  *   AH=3Eh (close): a handle that is not open fails with AX=6 (invalid handle).
  *   AH=42h (seek): a method above 2 fails with AX=1 (invalid function) and moves nothing.
- *   AH=06h, DL=FFh (direct console input): a waiting key comes back in AL with ZF clear. */
+ *   AH=06h, DL=FFh (direct console input): a waiting key comes back in AL with ZF clear.
+ *   A path's "..": taken out of the path as DOS does, and above a drive's root "path not found" (AX=3), for every
+ *   call that takes a name: the host's folder above the game's is never reached.
+ *   AH=4Eh (find first): the folder searched is the one an open of the same path reads, with a drive and no
+ *   backslash (D:*.* is the CD) and with slashes of either kind.
+ *   AH=4Eh, 4Fh (find first, find next): a search is its DTA's, as DOS keeps it in the DTA's first 21 bytes, so
+ *   searches in DTAs of their own run side by side, and a DTA moved or copied goes on with its search; names
+ *   match a template as DOS matches them.
+ *   AH=4Eh, 4Fh: the time of a file found is one DOS's calendar has (1980 to 2107).
+ *   AH=3Fh (read) with its buffer in video memory: the bytes go through the VGA, as a program's own writes there.
+ *   AH=40h (write) from video memory: the bytes the VGA gives a program that reads there.
+ *   AH=48h, 49h, 4Ah (allocate, free, resize) on a chain of memory control blocks that is no longer whole: AX=7
+ *   (memory control blocks destroyed) from the calls that walk it, at once and with nothing written. */
 #include "../runtime/wide.h"
 #include <assert.h>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
+#include <utime.h>
 
 /* what dos.c needs of the rest of the program */
 static const GameDesc game = { .psp = 0x1000 };
@@ -21,8 +36,23 @@ const char *g_game_dir;
 int g_hma_owner;
 static uint32_t code_base[DS_CODE_N];
 uint32_t *ds_code_base = code_base;
-int recomp_mem_write8(CPU *cpu, uint32_t addr, uint8_t val) { (void)cpu; (void)addr; (void)val; return 0; }
-int recomp_mem_read8(CPU *cpu, uint32_t addr, uint8_t *out) { (void)cpu; (void)addr; (void)out; return 0; }
+/* The VGA is behind A000h-AFFFh (vga.c): a byte stored there goes to its planes, not into the memory array, and
+ * is read back from them. Here the planes are one array. */
+static uint8_t video[0x10000];
+int recomp_mem_write8(CPU *cpu, uint32_t addr, uint8_t val)
+{
+    (void)cpu;
+    if (addr < 0xA0000 || addr >= 0xB0000) return 0;
+    video[addr - 0xA0000] = val;
+    return 1;
+}
+int recomp_mem_read8(CPU *cpu, uint32_t addr, uint8_t *out)
+{
+    (void)cpu;
+    if (addr < 0xA0000 || addr >= 0xB0000) return 0;
+    *out = video[addr - 0xA0000];
+    return 1;
+}
 uint64_t host_us(void) { return 0; }
 void host_sleep_us(unsigned us) { (void)us; }
 static uint16_t key_waiting;                         /* the BIOS keyboard buffer: one key, or none (0) */
@@ -41,7 +71,10 @@ int mpu_available(void) { return 0; }
 int gus_available(void) { return 0; }
 
 static CPU cpu;
-static char dir[] = "/tmp/dos_files.XXXXXX";
+static char top[] = "/tmp/dos_files.XXXXXX";          /* the test's own folder */
+static char dir[64];                                  /* the game's folder in it (C:), so the host has a folder above the drive's root */
+extern const char *g_cd_dir, *g_disc_dir;             /* dos.c: the folder D: shows, and the CD's when it is another drive (g_disc_drive, 0 = A:) */
+extern int g_disc_drive;
 
 static void put_file(const char *name, const char *text)
 {
@@ -63,6 +96,69 @@ static int dos(uint8_t ah, uint8_t al)                /* the call: 1 if it set c
     return (cpu.flags & FLAG_CF) != 0;
 }
 
+static int open_file(const char *name)                 /* AH=3Dh, to read: 1 if it set carry (AX: the handle, or the error) */
+{
+    name_at(0x2000, 0x100, name);
+    return dos(0x3D, 0);
+}
+static int find_first(const char *spec, uint8_t attr)  /* AH=4Eh: 1 if it set carry (AX: the error) */
+{
+    name_at(0x2000, 0x100, spec); cpu.cx = attr;
+    return dos(0x4E, 0);
+}
+static const char *found(void) { return (const char *)cpu.mem + 0x10000 + 0x80 + 0x1E; }   /* the name in the DTA (PSP:0080h) */
+static int find_next(void) { return dos(0x4F, 0); }    /* AH=4Fh: 1 if it set carry (AX: the error) */
+static uint8_t *dta_at(uint16_t off) { return cpu.mem + 0x30000 + off; }                    /* a DTA of the test's own, at 3000h:OFF */
+static void set_dta(uint16_t seg, uint16_t off) { cpu.ah = 0x1A; cpu.ds = seg; cpu.dx = off; dos_service(&cpu); }   /* AH=1Ah */
+static const char *name_in(uint16_t off) { return (const char *)dta_at(off) + 0x1E; }
+/* every name a search in the DTA at PSP:0080h finds, each between spaces, in LIST; how many there are */
+static int find_all(const char *spec, uint8_t attr, char *list)
+{
+    int n = 0;
+    strcpy(list, " ");
+    for (int cf = find_first(spec, attr); !cf; cf = find_next()) { strcat(list, found()); strcat(list, " "); assert(++n < 20); }
+    assert(cpu.ax == 18);
+    return n;
+}
+static void put_in(const char *folder, const char *name, const char *text)   /* a file in another of the test's folders */
+{
+    char path[256]; snprintf(path, sizeof path, "%s/%s", folder, name);
+    FILE *f = fopen(path, "wb"); assert(f); fputs(text, f); fclose(f);
+}
+
+/* Gives a file of the game's folder this time (the computer's own time, as DOS's is); 0 if the computer's clock
+ * does not reach it (a time_t of 32 bits ends in 2038) or the folder's disk cannot keep it */
+static int file_time(const char *name, int year, int month, int day, int hour, int minute, int second)
+{
+    char path[256]; snprintf(path, sizeof path, "%s/%s", dir, name);
+    struct tm tm = { .tm_year = year - 1900, .tm_mon = month - 1, .tm_mday = day, .tm_hour = hour, .tm_min = minute, .tm_sec = second, .tm_isdst = -1 };
+    struct utimbuf times; struct stat st;
+    times.actime = times.modtime = mktime(&tm);
+    if (times.modtime == (time_t)-1) return 0;
+    return !utime(path, &times) && !stat(path, &st) && st.st_mtime == times.modtime;
+}
+static unsigned found16(int at) { return cpu.mem[0x10080 + at] | cpu.mem[0x10080 + at + 1] << 8; }   /* a word of the DTA at PSP:0080h */
+
+static int read_file(uint16_t h, uint16_t seg, uint16_t off, uint16_t count)   /* AH=3Fh: 1 if it set carry (AX: the bytes read) */
+{
+    cpu.ah = 0x3F; cpu.bx = h; cpu.cx = count; cpu.ds = seg; cpu.dx = off;
+    dos_service(&cpu);
+    return (cpu.flags & FLAG_CF) != 0;
+}
+
+static int write_file(uint16_t h, uint16_t seg, uint16_t off, uint16_t count)  /* AH=40h: 1 if it set carry (AX: the bytes written) */
+{
+    cpu.ah = 0x40; cpu.bx = h; cpu.cx = count; cpu.ds = seg; cpu.dx = off;
+    dos_service(&cpu);
+    return (cpu.flags & FLAG_CF) != 0;
+}
+
+/* AH=48h, 49h, 4Ah: 1 if it set carry (AX: the error; an allocation's segment) */
+static int mem_alloc(uint16_t paras) { cpu.ah = 0x48; cpu.bx = paras; dos_service(&cpu); return (cpu.flags & FLAG_CF) != 0; }
+static int mem_free(uint16_t seg) { cpu.ah = 0x49; cpu.es = seg; dos_service(&cpu); return (cpu.flags & FLAG_CF) != 0; }
+static int mem_resize(uint16_t seg, uint16_t paras) { cpu.ah = 0x4A; cpu.es = seg; cpu.bx = paras; dos_service(&cpu); return (cpu.flags & FLAG_CF) != 0; }
+static void put16(uint32_t lin, uint16_t v) { cpu.mem[lin] = (uint8_t)v; cpu.mem[lin + 1] = (uint8_t)(v >> 8); }
+
 static int seek(uint16_t h, uint8_t method, uint16_t to)   /* AH=42h: 1 if it set carry */
 {
     cpu.ah = 0x42; cpu.al = method; cpu.bx = h; cpu.cx = 0; cpu.dx = to;
@@ -72,7 +168,8 @@ static int seek(uint16_t h, uint8_t method, uint16_t to)   /* AH=42h: 1 if it se
 
 int main(void)
 {
-    assert(mkdtemp(dir)); g_game_dir = dir;
+    assert(mkdtemp(top));
+    snprintf(dir, sizeof dir, "%s/GAME", top); assert(!mkdir(dir, 0755)); g_game_dir = dir;
     cpu.mem = calloc(1, MEM_SIZE); assert(cpu.mem);
     for (unsigned i = 0; i < DS_CODE_N; i++) code_base[i] = (DS_CODE_LO + i) << 4;
     dos_init(&cpu);
@@ -110,6 +207,17 @@ int main(void)
     assert(!dos(0x3D, 0) && cpu.ax >= 5);
     cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
 
+    /* AH=41h deletes files. A folder is not one (Linux's remove() takes an empty folder): access denied, and it stays */
+    char empty[256]; snprintf(empty, sizeof empty, "%s/EMPTY", dir); assert(!mkdir(empty, 0755));
+    struct stat still;
+    name_at(0x2000, 0x100, "C:\\empty");
+    assert(dos(0x41, 0) && cpu.ax == 5);
+    assert(!stat(empty, &still) && S_ISDIR(still.st_mode));
+    put_file("GONE.TXT", "a file");                         /* (a file goes as before, and one that is not there is "file not found") */
+    name_at(0x2000, 0x100, "C:\\gone.txt");
+    assert(!dos(0x41, 0) && !get_file("GONE.TXT"));
+    assert(dos(0x41, 0) && cpu.ax == 2);
+
     /* AH=3Eh: a handle that is not open (closed twice, never given) is an error: invalid handle */
     name_at(0x2000, 0x100, "C:\\three.txt");
     assert(!dos(0x3D, 0));
@@ -136,7 +244,254 @@ int main(void)
     cpu.dl = 0xFF; cpu.ah = 0x06; dos_service(&cpu);
     assert(!(cpu.flags & FLAG_ZF) && cpu.al == 0x0D && !key_waiting);
 
-    char cmd[300]; snprintf(cmd, sizeof cmd, "rm -rf '%s'", dir);
+    /* ".." in a path. DOS takes it out of the path's text before it looks at the disk (the folder named before it
+     * goes with it, there or not), so one that stays on the drive names what is left ... */
+    static const char *const inside[] = { "C:\\SAVES\\..\\three.txt", "C:/SAVES/./..\\SAVES/../THREE.TXT", "C:\\NOSUCH\\..\\THREE.TXT",
+                                          "saves\\..\\three.txt", "C:\\DSUN\\..\\THREE.TXT" };
+    static char ds1[64], cd[64];                            /* (the transfer utility's C:\DSUN, a folder elsewhere on the host; and D:) */
+    snprintf(ds1, sizeof ds1, "%s/DS1", top); assert(!mkdir(ds1, 0755)); dos_mount("DSUN", ds1);
+    snprintf(cd, sizeof cd, "%s/CD", top); assert(!mkdir(cd, 0755)); g_cd_dir = cd;
+    for (unsigned i = 0; i < sizeof inside / sizeof *inside; i++) {
+        assert(!open_file(inside[i]) && cpu.ax >= 5);
+        cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
+    }
+    /* ... and above a drive's root there is nothing: "path not found", whatever the host has there (the folder the
+     * game's is in, and the rest of the player's disk), for a file opened, asked about, made, deleted, renamed
+     * or searched for */
+    static const char *const above[] = { "C:\\..\\BESIDE.TXT", "C:../BESIDE.TXT", "..\\BESIDE.TXT", "C:\\SAVES\\..\\..\\BESIDE.TXT",
+                                         "C:/SAVES/..\\../BESIDE.TXT", "C:\\.\\..\\BESIDE.TXT", "D:\\..\\BESIDE.TXT", "C:\\DSUN\\..\\..\\BESIDE.TXT" };
+    put_file("../BESIDE.TXT", "not the game's");
+    for (unsigned i = 0; i < sizeof above / sizeof *above; i++) {
+        assert(open_file(above[i]) && cpu.ax == 3);         /* AH=3Dh */
+        assert(dos(0x43, 0) && cpu.ax == 3);                /* AH=43h, its attributes */
+        assert(dos(0x3C, 0) && cpu.ax == 3);                /* AH=3Ch would empty it */
+        assert(dos(0x5B, 0) && cpu.ax == 3);
+        assert(dos(0x41, 0) && cpu.ax == 3);                /* AH=41h would delete it */
+        name_at(0x2000, 0x200, "C:\\MINE.TXT");
+        assert(dos(0x56, 0) && cpu.ax == 3);                /* AH=56h would take it into the game's folder ... */
+        assert(!get_file("MINE.TXT") && !strcmp(get_file("../BESIDE.TXT"), "not the game's"));
+        name_at(0x2000, 0x200, above[i]);                   /* ... or put a file of the game's over it */
+        name_at(0x2000, 0x100, "C:\\THREE.TXT");
+        assert(dos(0x56, 0) && cpu.ax == 3);
+        assert(!strcmp(get_file("THREE.TXT"), "one") && !strcmp(get_file("../BESIDE.TXT"), "not the game's"));
+    }
+    name_at(0x2000, 0x100, "C:\\..\\MADE.TXT");               /* (nor is a new file made there) */
+    assert(dos(0x3C, 0) && cpu.ax == 3 && !get_file("../MADE.TXT"));
+    assert(find_first("C:\\..\\*.*", 0x10) && cpu.ax == 3);  /* AH=4Eh would list it */
+    assert(find_first("C:\\SAVES\\..\\..\\*.TXT", 0) && cpu.ax == 3);
+
+    /* AH=4Eh searches the folder an open of the same path would read: the drive's, also when no backslash follows
+     * the drive (D:*.* is the CD's root, as D:FILE is a file there), and behind slashes of either kind */
+    static char disc[64];
+    snprintf(disc, sizeof disc, "%s/DISC", top); assert(!mkdir(disc, 0755));
+    put_file("GAME.GFF", "the game's"); put_file("SAVES/ONE.SAV", "a save");
+    put_in(cd, "CDONLY.GFF", "the CD's"); put_in(ds1, "PARTY.GFF", "the first game's"); put_in(disc, "DISC.GFF", "the disc's");
+    static const struct { const char *spec, *name; } finds[] = {
+        { "D:*.GFF", "CDONLY.GFF" }, { "d:cdonly.gff", "CDONLY.GFF" }, { "D:\\*.GFF", "CDONLY.GFF" }, { "D:/*.GFF", "CDONLY.GFF" },
+        { "C:*.GFF", "GAME.GFF" }, { "*.GFF", "GAME.GFF" }, { "C:\\*.GFF", "GAME.GFF" },
+        { "C:/SAVES/*.SAV", "ONE.SAV" }, { "C:\\SAVES/*.SAV", "ONE.SAV" }, { "SAVES/*.*", "ONE.SAV" }, { "C:SAVES\\ONE.*", "ONE.SAV" },
+        { "C:\\DSUN\\*.GFF", "PARTY.GFF" }, { "C:DSUN/*.GFF", "PARTY.GFF" },
+    };
+    for (unsigned i = 0; i < sizeof finds / sizeof *finds; i++)
+        assert(!find_first(finds[i].spec, 0) && !strcmp(found(), finds[i].name));
+    assert(find_first("D:GAME.GFF", 0) && cpu.ax == 18);    /* (the game's folder is not the CD: "no more files") */
+    assert(find_first("C:CDONLY.GFF", 0) && cpu.ax == 18);
+    assert(!open_file("D:CDONLY.GFF"));                     /* (as an open has it) */
+    cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
+    assert(open_file("D:GAME.GFF") && cpu.ax == 2);
+    g_disc_dir = disc; g_disc_drive = 5;                    /* the CD as F: beside the mod's D: (Wake of the Ravager with the mod) */
+    assert(!find_first("F:*.GFF", 0) && !strcmp(found(), "DISC.GFF"));
+    assert(!find_first("F:\\*.*", 0) && !strcmp(found(), "DISC.GFF"));
+    assert(!find_first("D:*.GFF", 0) && !strcmp(found(), "CDONLY.GFF"));
+    g_disc_dir = NULL;
+
+    /* AH=4Eh, 4Fh: a search is its DTA's. DOS keeps what find-next goes on from in the DTA's first 21 bytes, so
+     * two searches, each in a DTA of its own, do not disturb one another ... */
+    enum { DTA1 = 0x300, DTA2 = 0x340, DTA3 = 0x380 };
+    char list[300], second[13], third[13];
+    put_file("SAVES/TWO.SAV", ""); put_file("SAVES/THREE.SAV", ""); put_file("A.GFF", ""); put_file("B.GFF", "");
+    set_dta(0x3000, DTA1); assert(!find_first("C:\\SAVES\\*.SAV", 0)); sprintf(list, " %s ", name_in(DTA1));
+    set_dta(0x3000, DTA2); assert(!find_first("C:\\*.GFF", 0)); strcat(list, name_in(DTA2)); strcat(list, " ");
+    for (int i = 0; i < 2; i++) {
+        set_dta(0x3000, DTA1); assert(!find_next()); assert(strstr(name_in(DTA1), ".SAV")); strcat(list, name_in(DTA1)); strcat(list, " ");
+        set_dta(0x3000, DTA2); assert(!find_next()); assert(strstr(name_in(DTA2), ".GFF")); strcat(list, name_in(DTA2)); strcat(list, " ");
+    }
+    set_dta(0x3000, DTA1); assert(find_next() && cpu.ax == 18);
+    set_dta(0x3000, DTA2); assert(find_next() && cpu.ax == 18);
+    assert(strstr(list, " ONE.SAV ") && strstr(list, " TWO.SAV ") && strstr(list, " THREE.SAV "));
+    assert(strstr(list, " A.GFF ") && strstr(list, " B.GFF ") && strstr(list, " GAME.GFF "));
+    /* ... a program may move a DTA with a search under way (its bytes, then AH=1Ah) ... */
+    set_dta(0x3000, DTA1); assert(!find_first("C:\\SAVES\\*.SAV", 0)); sprintf(list, " %s ", name_in(DTA1));
+    memcpy(dta_at(DTA3), dta_at(DTA1), 43); memset(dta_at(DTA1), 0, 43);
+    set_dta(0x3000, DTA3);
+    for (int i = 0; i < 2; i++) { assert(!find_next()); strcat(list, name_in(DTA3)); strcat(list, " "); }
+    assert(find_next() && cpu.ax == 18);
+    assert(strstr(list, " ONE.SAV ") && strstr(list, " TWO.SAV ") && strstr(list, " THREE.SAV "));
+    /* ... or copy one: each copy goes on from where the search was when it was made ... */
+    set_dta(0x3000, DTA1); assert(!find_first("C:\\SAVES\\*.SAV", 0));
+    memcpy(dta_at(DTA3), dta_at(DTA1), 43);
+    assert(!find_next()); strcpy(second, name_in(DTA1));
+    set_dta(0x3000, DTA3); assert(!find_next() && !strcmp(name_in(DTA3), second));
+    assert(!find_next()); strcpy(third, name_in(DTA3)); assert(strcmp(third, second));
+    assert(find_next() && cpu.ax == 18);
+    set_dta(0x3000, DTA1); assert(!find_next() && !strcmp(name_in(DTA1), third));
+    assert(find_next() && cpu.ax == 18);
+    /* ... and a DTA no search was started in has none to go on with, whatever another DTA holds: "no more files" */
+    assert(!find_first("C:\\SAVES\\*.SAV", 0));
+    memset(dta_at(DTA2), 0, 43); set_dta(0x3000, DTA2); assert(find_next() && cpu.ax == 18 && !name_in(DTA2)[0]);
+    memset(dta_at(DTA2), 0xFF, 43); assert(find_next() && cpu.ax == 18);
+    set_dta(0x3000, DTA1); assert(!find_next());            /* (the one in DTA1 is still under way) */
+    /* The bytes are DOS 5's: the drive (1 = A:), the template as a directory holds names, the attributes asked for */
+    assert(!find_first("C:\\SAVES\\t*.s?v", 0x10));
+    assert(dta_at(DTA1)[0] == 3 && !memcmp(dta_at(DTA1) + 1, "T???????S?V", 11) && dta_at(DTA1)[12] == 0x10);
+    /* Searches in 40 folders at once keep their places (a walk down a tree has one a level, and a path DOS takes
+     * names no more than 32 folders); one more, and the search least lately used ends: "no more files" */
+    for (int i = 0; i <= 40; i++) {
+        char folder[80], spec[32];
+        snprintf(folder, sizeof folder, "%s/F%02d", dir, i); assert(!mkdir(folder, 0755));
+        put_in(folder, "X.DAT", ""); put_in(folder, "Y.DAT", "");
+        snprintf(spec, sizeof spec, "C:\\F%02d\\*.DAT", i);
+        set_dta(0x3000, (uint16_t)(0x1000 + i * 0x40)); assert(!find_first(spec, 0));
+    }
+    for (int i = 40; i >= 1; i--) {
+        uint16_t at = (uint16_t)(0x1000 + i * 0x40);
+        strcpy(second, name_in(at));
+        set_dta(0x3000, at); assert(!find_next() && strcmp(name_in(at), second) && strstr(name_in(at), ".DAT"));
+        assert(find_next() && cpu.ax == 18);
+    }
+    set_dta(0x3000, 0x1000); assert(find_next() && cpu.ax == 18);
+    /* (a search that finds nothing takes no place: any number of them, and one under way goes on) */
+    set_dta(0x3000, DTA1); assert(!find_first("C:\\SAVES\\*.SAV", 0)); strcpy(second, name_in(DTA1));
+    set_dta(0x3000, DTA2);
+    for (int i = 0; i < 50; i++) {
+        char spec[32]; snprintf(spec, sizeof spec, "C:\\NO%02d\\*.*", i);
+        assert(find_first(spec, 0x10) && cpu.ax == 18);
+        snprintf(spec, sizeof spec, "C:\\F%02d\\*.SAV", i % 41); assert(find_first(spec, 0) && cpu.ax == 18);
+    }
+    set_dta(0x3000, DTA1); assert(!find_next() && strcmp(name_in(DTA1), second));
+    set_dta(0x1000, 0x80);
+
+    /* A template matches as DOS matches it, on names as a directory holds them (8 characters and 3): '?' is any
+     * character or none at a part's end, '*' fills the rest of its part, no dot is no extension */
+    char pat[80]; snprintf(pat, sizeof pat, "%s/PAT", dir); assert(!mkdir(pat, 0755));
+    put_in(pat, "SAVE1.SAV", "12345"); put_in(pat, "save12.sav", ""); put_in(pat, "SAVE.SA", ""); put_in(pat, "NOEXT", "");
+    put_in(pat, "A.B", ""); put_in(pat, "LONGNAME.TXT", "");
+    put_in(pat, "abcdefghi.tx", ""); put_in(pat, "two.dots.x", ""); put_in(pat, "x.long", "");   /* (no 8.3 names: not files DOS has) */
+    snprintf(sub, sizeof sub, "%s/SUB", pat); assert(!mkdir(sub, 0755));
+    assert(find_all("C:\\PAT\\*.*", 0, list) == 6 && !strstr(list, " SUB "));
+    assert(strstr(list, " SAVE1.SAV ") && strstr(list, " SAVE12.SAV ") && strstr(list, " SAVE.SA ") && strstr(list, " NOEXT ")
+           && strstr(list, " A.B ") && strstr(list, " LONGNAME.TXT "));
+    assert(find_all("C:\\PAT\\*.*", 0x10, list) == 7 && strstr(list, " SUB "));          /* (folders when asked for) */
+    assert(find_all("C:\\PAT\\*.SAV", 0, list) == 2 && strstr(list, " SAVE1.SAV ") && strstr(list, " SAVE12.SAV "));
+    assert(find_all("C:\\PAT\\SAVE?.SAV", 0, list) == 1 && strstr(list, " SAVE1.SAV "));
+    assert(find_all("C:\\PAT\\save??.sav", 0, list) == 2);
+    assert(find_all("C:\\PAT\\SAVE*.*", 0, list) == 3 && strstr(list, " SAVE.SA "));
+    assert(find_all("C:\\PAT\\S*E1.SAV", 0, list) == 2);                              /* (what follows a '*' in its part is not looked at) */
+    assert(find_all("C:\\PAT\\*.", 0, list) == 1 && strstr(list, " NOEXT "));
+    assert(find_all("C:\\PAT\\*", 0, list) == 1 && strstr(list, " NOEXT "));
+    assert(find_all("C:\\PAT\\A.B", 0, list) == 1 && find_all("C:\\PAT\\A.?", 0, list) == 1 && find_all("C:\\PAT\\A.BB", 0, list) == 0);
+    assert(find_all("C:\\PAT\\SUB", 0x10, list) == 1 && cpu.mem[0x10080 + 0x15] == 0x10);
+    assert(!find_first("C:\\PAT\\SAVE1.*", 0) && cpu.mem[0x10080 + 0x15] == 0x20 && cpu.mem[0x10080 + 0x1A] == 5 && !cpu.mem[0x10080 + 0x1B]);
+
+    /* The time of a file found, as DOS writes one: hours, minutes and seconds / 2 at DTA+16h, the year from 1980 in
+     * 7 bits, the month and the day at DTA+18h. DOS's calendar runs from 1980 to 2107: a file from before or after
+     * it gets the nearest day DOS has, not a date made of the bits that will not fit */
+    assert(file_time("PAT/SAVE1.SAV", 1994, 5, 17, 13, 45, 10));
+    assert(!find_first("C:\\PAT\\SAVE1.SAV", 0) && found16(0x16) == 0x6DA5 && found16(0x18) == 0x1CB1);
+    assert(file_time("PAT/SAVE1.SAV", 1975, 6, 15, 12, 0, 0));
+    assert(!find_first("C:\\PAT\\SAVE1.SAV", 0) && found16(0x16) == 0x0000 && found16(0x18) == 0x0021);   /* 1980-01-01, 0:00:00 */
+    if (file_time("PAT/SAVE1.SAV", 2200, 6, 15, 12, 0, 0))  /* (where the disk keeps such a year) */
+        assert(!find_first("C:\\PAT\\SAVE1.SAV", 0) && found16(0x16) == 0xBF7D && found16(0x18) == 0xFF9F);   /* 2107-12-31, 23:59:58 */
+
+    /* AH=3Fh with its buffer in video memory. The VGA's planes are behind A000h-AFFFh, not the memory array: the
+     * bytes read go through the VGA, as the bytes a program stores there itself do (a picture read straight to the
+     * screen shows), and the array under the planes is left alone ... */
+    put_file("PICTURE.RAW", "0123456789ABCDEFGHIJ");
+    assert(!open_file("C:\\PICTURE.RAW"));
+    h = cpu.ax;
+    assert(!read_file(h, 0xA000, 0x0100, 10) && cpu.ax == 10);
+    assert(!memcmp(video + 0x100, "0123456789", 10) && !cpu.mem[0xA0100] && !cpu.mem[0xA0109]);
+    /* ... also for a read that starts below A000h and runs into it, or runs out of it at B000h: each byte where
+     * the processor would store it ... */
+    assert(!seek(h, 0, 0) && !read_file(h, 0x9FFF, 0x0006, 20) && cpu.ax == 20);
+    assert(!memcmp(cpu.mem + 0x9FFF6, "0123456789", 10) && !memcmp(video, "ABCDEFGHIJ", 10) && !cpu.mem[0xA0000]);
+    assert(!seek(h, 0, 0) && !read_file(h, 0xAFFF, 0x0006, 20) && cpu.ax == 20);
+    assert(!memcmp(video + 0xFFF6, "0123456789", 10) && !memcmp(cpu.mem + 0xB0000, "ABCDEFGHIJ", 10) && !cpu.mem[0xAFFF6]);
+    /* ... and no more bytes than the file had */
+    video[0x2000 + 15] = video[0x2000 + 16] = 0x55;
+    assert(!seek(h, 0, 4) && !read_file(h, 0xA000, 0x2000, 100) && cpu.ax == 16);
+    assert(!memcmp(video + 0x2000, "456789ABCDEFGHIJ", 16) && video[0x2000 + 16] == 0x55);
+    assert(!read_file(h, 0xA000, 0x2000, 100) && cpu.ax == 0 && video[0x2000] == '4');   /* (at the file's end: none) */
+    /* (a read elsewhere is as before: straight into the array) */
+    assert(!seek(h, 0, 0) && !read_file(h, 0x4000, 0, 20) && cpu.ax == 20 && !memcmp(cpu.mem + 0x40000, "0123456789ABCDEFGHIJ", 20));
+    /* A wide pass's read (wide_dos_read, with a place in the file of its own) goes the same way */
+    assert(!seek(h, 0, 2));
+    wide_dos_reset();
+    cpu.ah = 0x3F; cpu.bx = h; cpu.cx = 8; cpu.ds = 0xA000; cpu.dx = 0x3000; wide_dos_read(&cpu);
+    assert(cpu.ax == 8 && !memcmp(video + 0x3000, "23456789", 8) && !cpu.mem[0xA3000]);
+    assert(!seek(h, 1, 0) && cpu.ax == 2);                  /* (the game's own place in the file is where it was) */
+    cpu.bx = h; assert(!dos(0x3E, 0));
+
+    /* AH=40h from video memory writes what the VGA gives a program that reads there (a picture of the screen saved
+     * straight from it), not the memory array under the planes; a write that starts below A000h takes each byte
+     * from where the processor would read it */
+    memcpy(video + 0x4000, "the screen's own", 16); memset(cpu.mem + 0xA4000, '?', 16);
+    name_at(0x2000, 0x100, "C:\\SHOT.RAW");
+    assert(!dos(0x3C, 0));
+    h = cpu.ax;
+    assert(!write_file(h, 0xA000, 0x4000, 16) && cpu.ax == 16);
+    memcpy(cpu.mem + 0x9FFFC, " and", 4); memcpy(video, " more", 5); memset(cpu.mem + 0xA0000, '?', 5);
+    assert(!write_file(h, 0x9FFF, 0x000C, 9) && cpu.ax == 9);
+    cpu.bx = h; assert(!dos(0x3E, 0));
+    assert(!strcmp(get_file("SHOT.RAW"), "the screen's own and more"));
+    memset(cpu.mem + 0xA0000, 0, 5); memset(cpu.mem + 0xA4000, 0, 16);
+
+    /* Memory. The blocks DOS hands out lie one after another, each behind a 16-byte header: its mark ('M', or 'Z'
+     * for the last), its owner and its size in paragraphs, which leads to the next header. Three blocks above the
+     * program's own (cut back to end at 6000h) ... */
+    alarm(20);                                              /* (a walk along a broken chain used never to end) */
+    assert(!mem_resize(0x1000, 0x5000));
+    assert(!mem_alloc(0x100) && cpu.ax == 0x6001);          /* headers at 6000h, 6101h, 6202h; the rest's, free, at 6303h */
+    assert(!mem_alloc(0x100) && cpu.ax == 0x6102);
+    assert(!mem_alloc(0x100) && cpu.ax == 0x6203);
+    assert(mem_alloc(0x4000) && cpu.ax == 8 && cpu.bx == 0x3CFB);   /* (too much: "insufficient memory", and the most there is) */
+    /* ... and the program writes one byte past the first block's end, over the second header's mark. The calls
+     * that walk the chain say so, as DOS does, "memory control blocks destroyed" ... */
+    cpu.mem[0x61010] = 0;
+    assert(mem_alloc(0x10) && cpu.ax == 7);
+    assert(mem_resize(0x6001, 0x80) && cpu.ax == 7 && cpu.mem[0x60003] == 0x00 && cpu.mem[0x60004] == 0x01);
+    assert(!mem_free(0x6203) && !cpu.mem[0x62021] && !cpu.mem[0x62022]);   /* (DOS frees a block by its own header alone) */
+    cpu.mem[0x61010] = 'M';
+    assert(!mem_alloc(0x100) && cpu.ax == 0x6203);          /* (whole again: the freed block, joined with the rest) */
+    /* ... a size that leads past the end of memory, where a 16-bit sum comes round to the header itself ... */
+    put16(0x61013, 0xFFFF);
+    assert(mem_alloc(0x10) && cpu.ax == 7);
+    assert(mem_resize(0x6001, 0x80) && cpu.ax == 7);
+    assert(!mem_free(0x6203));
+    put16(0x61013, 0x0100);
+    assert(!mem_alloc(0x100) && cpu.ax == 0x6203);
+    put16(0x61013, 0x4000); cpu.mem[0xA1020] = 'Z';         /* (or up into the video memory: no header is there) */
+    assert(mem_alloc(0x10) && cpu.ax == 7);
+    put16(0x61013, 0x0100); cpu.mem[0xA1020] = 0;
+    /* ... a last block that is not the last, its size leading round to the chain's first header (a ring) ... */
+    cpu.mem[0x63030] = 'M'; put16(0x63033, (uint16_t)(0x0FDF - 0x6303 - 1));
+    assert(mem_alloc(0x10) && cpu.ax == 7);
+    assert(mem_resize(0x6001, 0x80) && cpu.ax == 7);
+    cpu.mem[0x63030] = 'Z'; put16(0x63033, 0x3CFB);
+    /* ... and a size that leads into the middle of a block, where no header is: nothing there is taken for one
+     * (free blocks to join) and written over */
+    put16(0x60003, 0x0080);
+    assert(mem_alloc(0x10) && cpu.ax == 7);
+    for (unsigned i = 0x60810; i < 0x61010; i++) assert(!cpu.mem[i]);
+    put16(0x60003, 0x0100);
+    /* Whole again, the calls work as before: freed neighbours join, a block grows into the free one after it */
+    assert(!mem_free(0x6102) && !mem_resize(0x6001, 0x201) && cpu.mem[0x60000] == 'M' && cpu.mem[0x60003] == 0x01 && cpu.mem[0x60004] == 0x02);
+    assert(mem_resize(0x6001, 0x202) && cpu.ax == 8 && cpu.bx == 0x201);
+    assert(!mem_free(0x6001) && !mem_free(0x6203));
+    assert(!mem_alloc(0x3FFE) && cpu.ax == 0x6001 && cpu.mem[0x60000] == 'Z');
+    alarm(0);
+
+    char cmd[300]; snprintf(cmd, sizeof cmd, "rm -rf '%s'", top);
     if (system(cmd)) return 1;
     puts("DOS file tests passed");
     return 0;

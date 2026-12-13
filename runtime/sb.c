@@ -57,9 +57,12 @@ static void dsp_command(uint8_t v)
 {
     if (dsp.cmd_n == 0) {
         dsp.cmd[0] = v; dsp.cmd_n = 1;
+        /* A command's data bytes come after it at the same port and are never commands,
+         * whatever their values: how many each of a DSP 3.xx's commands takes. */
         switch (v) {
-        case 0x10: case 0x40: case 0xE4: dsp.cmd_need = 2; return;     /* one data byte */
-        case 0x14: case 0x16: case 0x17: case 0x48: case 0x74: case 0x75:
+        case 0x10: case 0x38: case 0x40: case 0xE0: case 0xE2:
+        case 0xE4: dsp.cmd_need = 2; return;                           /* one data byte */
+        case 0x14: case 0x16: case 0x17: case 0x24: case 0x48: case 0x74: case 0x75:
         case 0x76: case 0x77: case 0x80: dsp.cmd_need = 3; return;     /* two */
         default: dsp.cmd_need = 1; break;
         }
@@ -72,7 +75,7 @@ static void dsp_command(uint8_t v)
     dsp.cmd_n = 0;
     switch (c) {
     case 0xE1: dsp_out(3); dsp_out(2); break;            /* DSP 3.02: a Sound Blaster Pro 2 */
-    case 0xE0: dsp_out((uint8_t)~dsp.cmd[1]); break;
+    case 0xE0: dsp_out((uint8_t)~dsp.cmd[1]); break;     /* identification: its data byte, complemented */
     case 0xE3: for (const char *p = "COPYRIGHT (C) CREATIVE TECHNOLOGY LTD, 1992."; *p; p++) dsp_out((uint8_t)*p); dsp_out(0); break;
     case 0xD1: dsp.speaker = 1; break;
     case 0xD3: dsp.speaker = 0; break;

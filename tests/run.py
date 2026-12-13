@@ -5,9 +5,11 @@ Each test in tests/cases/*.toml names a script of keys and clicks on a
 timeline, how long to run, and what must be true at the end: the screen must
 have changed since a given second, a screenshot must be close to a reference
 (tests/ref/<name>.png, written with --update), files the game must have
-written must be there (`writes`, globs in the game folder; `removes` names
+written must be there (`writes`, globs in the game folder: a new file, or
+one from before the run written again, not one left as it was; `removes` names
 the ones to delete afterwards, `keeps` the game's own files to put back as
-they were, `changes` the kept ones that must come out rewritten), and the
+they were, `changes` the ones that must come out rewritten: kept too, and a
+pattern that matches no file fails), and the
 log must not report misses, stack faults or unhandled calls. An `after`
 screen check accepts a matching reference at any captured frame from that
 checkpoint through the replay timeout.
@@ -122,6 +124,11 @@ def eventual_frame_problem(shots, ref, check, update):
     return f'no frame after {check["after"]} s matched {os.path.basename(ref)} (best difference {best:.1%})'
 
 
+def written(f):
+    """What tells a file written again from one left as it was: its time and its bytes."""
+    return os.stat(f).st_mtime_ns, open(f, 'rb').read()
+
+
 def run_case(path, update, root=ROOT):
     """One case, with root the folder holding game/ (a copy of ROOT's: run_chain, so game/ is never touched)."""
     case = tomllib.load(open(path, 'rb'))
@@ -138,7 +145,8 @@ def run_case(path, update, root=ROOT):
         for f in mod_sheet_files(game_dir):
             kept[f] = open(f, 'rb').read()
         widen(game_dir)
-    for pattern in case.get('keeps', []):         # the game rewrites these (its roster, CHARSAVE.GFF)
+    # the game rewrites these (its roster, CHARSAVE.GFF); the ones it must rewrite are kept too
+    for pattern in case.get('keeps', []) + case.get('changes', []):
         for f in glob.glob(os.path.join(game_dir, pattern)):
             kept[f] = open(f, 'rb').read()
     placed = []
@@ -146,6 +154,10 @@ def run_case(path, update, root=ROOT):
         d = os.path.join(root, dst)
         open(d, 'wb').write(open(os.path.join(ROOT, src), 'rb').read())
         placed.append(d)
+    there = {}                                    # what `writes` names that is there before the run: none the game wrote
+    for pattern in case.get('writes', []):
+        for f in glob.glob(os.path.join(game_dir, pattern)):
+            there[f] = written(f)
     if game == 'ct':
         cmd += ['--transfer', '--ds1', 'game/ds1', '--ds2', 'game/ds2', '--build', 'build/ct']
     elif game == 'ds1o':                            # Shattered Lands with the Obsidian Edition mod
@@ -215,11 +227,14 @@ def run_case(path, update, root=ROOT):
                 problems.append(f'no screenshot at {second} s')
         if counts and max(counts) < window['min_colours']:
             problems.append(f'{start}–{end} s: peak of {max(counts)} colours, wanted {window["min_colours"]}')
-    for pattern in case.get('writes', []):
-        if not glob.glob(os.path.join(game_dir, pattern)):
+    for pattern in case.get('writes', []):        # (a new file, or one from before written again: not one left as it was)
+        if not any(f not in there or written(f) != there[f] for f in glob.glob(os.path.join(game_dir, pattern))):
             problems.append(f'the game did not write {pattern}')
     for pattern in case.get('changes', []):       # kept files the program must have rewritten
-        for f in glob.glob(os.path.join(game_dir, pattern)):
+        found = glob.glob(os.path.join(game_dir, pattern))
+        if not found:                             # (nothing to compare: the check passed whatever the program did)
+            problems.append(f'no {pattern} in the game folder: the program rewrote none')
+        for f in found:
             if f in kept and open(f, 'rb').read() == kept[f]:
                 problems.append(f'the program left {pattern} as it was')
     for pattern in case.get('removes', []):

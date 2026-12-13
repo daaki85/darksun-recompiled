@@ -35,7 +35,9 @@
    there first; Borland's farmalloc, farfree and farrealloc are hooked at their entry
    (`recomp_far_heap`) and serve every block of 2 KB or more from what is left, with a Borland
    block's header (its paragraphs at seg:0, the pointer at seg:4) so the game's guard-byte wrapper
-   works unchanged. Smaller blocks, and big ones once upper memory is full, go to Borland's heap.
+   works unchanged. Smaller blocks, and big ones once upper memory is full, go to Borland's heap,
+   and so does an upper block that farrealloc must grow when no piece up there is big enough
+   (that one call is left to the game's own farrealloc, which asks the hooked farmalloc and farfree).
    `DS_FAR_HEAP=0` turns the hook off; `DS_HEAP_TRACE=1` logs each block. F000h up stays free for
    the BIOS's stubs and the Loader's fake tables. With the mod, at the arena gate (the mod-spread
    replay) Shattered Lands has 203,488 B free (59,472 before), and Wake of the Ravager at Tyr

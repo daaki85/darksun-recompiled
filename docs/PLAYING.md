@@ -267,7 +267,10 @@ called `cd` inside the game folder (264 files, 90 MB, a few seconds). That
 folder is the game's drive D: from then on. Nothing to install for it; the
 game folder must be writable for that first start. The log says
 `unpacking the CD's files from ... (once)` when it does it, and `no .../cd
-and no game.gog: the CD's files are missing` when it finds neither.
+and no game.gog: the CD's files are missing` when it finds neither. If
+the unpacking fails, the game does not start without its CD: a window,
+**The CD couldn't be unpacked**, says whether `game.gog` is damaged or the
+folder could not be written, and the next start unpacks again.
 
 ## While you play
 
@@ -511,8 +514,15 @@ CD](#wake-of-the-ravagers-cd)), as drive F: (D: is the mod's folder).
 - **"A game is already running"**: a game started from the same
   Obsidian Edition folder is still open. Close it, or go back to it.
 - **The CD's files are missing** (Wake of the Ravager): the game folder
-  has no `cd` folder and no `game.gog` to make it from, or the folder could
-  not be written. See [Wake of the Ravager's CD](#wake-of-the-ravagers-cd).
+  has no `cd` folder and no `game.gog` to make it from. The game starts
+  all the same, with no music and without the CD's speech and scenes. See
+  [Wake of the Ravager's CD](#wake-of-the-ravagers-cd).
+- **"The CD couldn't be unpacked"** (Wake of the Ravager): the first start
+  could not unpack `game.gog` into the `cd` folder. The window says which
+  of the two it was. *The game's CD image is damaged or not all there*:
+  install the game again from GOG. *The files couldn't be written*: free
+  100 MB on the game folder's disk and make sure the folder can be
+  written. Then start the game again; it unpacks again.
 - **The window opens and closes at once**: on Windows, send the logs
   beside `dsun.exe`: `dsun.log`, and for the Obsidian Edition from the
   picker also `dsun-picker.log` (the picker's part) and `loader.log` (what

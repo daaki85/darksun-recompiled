@@ -1,0 +1,19 @@
+#!/bin/sh
+# sound_units.sh: the C unit tests of the sound cards (no game needed): the Sound Blaster's DSP commands and
+# their data bytes, and the clock of the sound output (the test stands in for the sound device: it needs SDL2's
+# headers, not its library).
+# Run from anywhere; PCRECOMP_INCLUDE (or PCRECOMP_INC) names the pcrecomp headers when the submodule is elsewhere,
+# and NUKED_INCLUDE the Nuked OPL3's (left unset, the folder beside that pcrecomp is tried).
+set -e
+cd "$(dirname "$0")/.."
+inc=${PCRECOMP_INCLUDE:-${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}}
+opl=${NUKED_INCLUDE:-third_party/nuked-opl3}
+[ -f "$opl/opl3.h" ] || opl=$inc/../../../nuked-opl3
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"$inc" -o "$out/sb_dsp" tests/sb_dsp.c runtime/sb.c
+"$out/sb_dsp"
+# (the clock test renders hours of sound, frame by frame: built for speed, without the address checks)
+cc -O2 -g -Wall -fsanitize=undefined -fno-sanitize-recover=all -Iruntime -I"$inc" -I"$opl" $(pkg-config --cflags sdl2) -o "$out/audio_clock" tests/audio_clock.c runtime/audio.c
+"$out/audio_clock"
+echo "sound unit tests passed"

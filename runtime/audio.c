@@ -23,7 +23,8 @@ static RegWrite g_q[QUEUE];
 static volatile unsigned g_qr, g_qw;
 static opl3_chip g_chip;
 static SDL_AudioDeviceID g_dev;
-static uint64_t g_render_t;        /* host time the rendering has reached */
+static uint64_t g_render_t;        /* host time the rendering has reached: whole microseconds, */
+static uint32_t g_render_part;     /* and the rest of it in RATEths of one */
 static int g_on;
 
 void audio_opl_write(int bank, uint8_t reg, uint8_t val)
@@ -41,7 +42,7 @@ static void render(int16_t *out, int frames)
     uint64_t now = host_us();
     if (!g_render_t) g_render_t = now > LATENCY_US ? now - LATENCY_US : 0;
     for (int i = 0; i < frames; i++) {
-        uint64_t t = g_render_t + (uint64_t)i * 1000000u / RATE;
+        uint64_t t = g_render_t + ((uint64_t)i * 1000000u + g_render_part) / RATE;
         while (g_qr != g_qw && g_q[g_qr].t <= t) {
             OPL3_WriteRegBuffered(&g_chip, g_q[g_qr].reg, g_q[g_qr].val);
             g_qr = (g_qr + 1) % QUEUE;
@@ -55,15 +56,29 @@ static void render(int16_t *out, int frames)
           out[2 * i] = (int16_t)(l > 32767 ? 32767 : l < -32768 ? -32768 : l);
           out[2 * i + 1] = (int16_t)(r > 32767 ? 32767 : r < -32768 ? -32768 : r); }
     }
-    g_render_t += (uint64_t)frames * 1000000u / RATE;
+    /* A buffer is not a whole number of microseconds long (1024 frames: 20596.99), and the part
+     * under one is kept for the next. Dropped, the clock lost 48 millionths of the time with a
+     * device (the music 60 ms further behind after 21 minutes, then skipped ahead by the line
+     * below, and so on); with none, audio_pump rendered half a microsecond too much at each pass. */
+    uint64_t us = (uint64_t)frames * 1000000u + g_render_part;
+    g_render_t += us / RATE;
+    g_render_part = (uint32_t)(us % RATE);
     /* never fall further behind than two latencies: skip ahead */
-    if (now > g_render_t + 2 * LATENCY_US) g_render_t = now - LATENCY_US;
+    if (now > g_render_t + 2 * LATENCY_US) { g_render_t = now - LATENCY_US; g_render_part = 0; }
 }
 
 static void callback(void *ud, Uint8 *stream, int len)
 {
     (void)ud;
+    uint64_t now = host_us();
     render((int16_t *)stream, len / 4);
+    /* The device asks for its frames at its own pace, and that can be more than time has passed:
+     * a device a little faster than the PC's clock, or one that takes several buffers at a time.
+     * The rendering must not pass the PC's clock for it: the writes of the time ahead are not made
+     * yet, and from then on each would be applied only at the start of the next buffer (nothing
+     * else brings the clock back). Held at the PC's clock, the buffer to come renders those moments
+     * again, with their writes: the music waits for as long as the device was ahead, once. */
+    if (g_render_t > now) { g_render_t = now; g_render_part = 0; }
 }
 
 /* --wav FILE: the output goes to a file as well (or instead, with no device),
