@@ -567,15 +567,64 @@ the card:
 
 - `opl.c`: the FM chip's ports (AdLib and Sound Blaster addresses), its two
   timers and status (the drivers time the timers with loops of port reads, so
-  the chip's clock advances a microsecond per access), and the SB Pro mixer.
-  Every register write is timestamped and handed to `audio.c`.
+  the chip's clock advances a microsecond per access), and the Sound
+  Blaster's mixer (ports 224h and 225h): its registers are kept and read
+  back, and its voice, FM and master volumes are worked out as gains for
+  `audio.c` ([how loud](#how-loud-dosboxs-levels)). Every FM register write
+  is timestamped and handed to `audio.c`.
 - `sb.c`: the DSP (reset, version 3.02, speaker, time constant, single-cycle
   and auto-init 8-bit DMA, F2h's interrupt), the 8237's registers, IRQ 5, and
-  the DMA stream read from guest memory as the audio clock consumes it.
+  the DMA stream read from guest memory as the audio clock consumes it. A
+  sample goes out at 256 times its 8-bit value, and the output moves along a
+  straight line from each sample to the next.
 - `audio.c`: Nuked OPL3 rendered in order of the writes' times, a little
-  behind real time, mixed with the DMA stream; out through SDL, or to a WAV
-  (`--wav`), and always rendered even without a device, since the DMA clock
-  and its interrupts live in that rendering.
+  behind real time, mixed with the DMA stream, each under the mixer's
+  volumes (the four of them handed over from the game's thread as one number,
+  so a frame never has half of a change: `tests/audio_gains.c`); out through
+  SDL, or to a WAV (`--wav`), and always rendered even
+  without a device, since the DMA clock and its interrupts live in that
+  rendering.
+
+### How loud: DOSBox's levels
+
+The program plays every kind of sound as loud as DOSBox 0.74 does, the
+emulator GOG sells both games in, set up as GOG sets it up (a Sound Blaster
+16, its mixer on). The games depend on it: their digital driver (`sbpdig.adv`)
+turns the card's mixer down for every sound it starts, writing register 04h
+(the voice volume, a left and a right nibble) from the game menu's SOUND
+EFFECT VOLUME and the sound's own volume: 77h at both games' own setting
+(63 of 127), 99h for a sound played at 80, 11h for Shattered Lands' arena
+crowd, FFh at the bar's top. DOSBox 0.74's rules, read from its source
+(`sblaster.cpp`, `mixer.cpp`, `adlib.cpp`) and then measured:
+
+- **A volume nibble n** is the volume 2n + 1 of 31, and each step under 31
+  takes 1.3 dB off: 77h is 20.8 dB down, 99h 15.6 dB, FFh nothing. The voice
+  (04h) and the FM (26h) work so; the **master** (22h) is over both and linear,
+  (2n + 1) / 31. A mixer reset (register 00h) puts all three back to full.
+  `opl.c` keeps the sixteen gains as a table in 8192ths, the numbers DOSBox's
+  own arithmetic gives.
+- **An 8-bit sample** is worth 256 times itself, and DOSBox's mixer joins a
+  stream's samples by straight lines, reaching a sample's level as the next
+  is taken. Held at each sample's level instead, a hissing sound came out up
+  to 2.7 dB louder with the same loudest sample.
+- **The FM chip's** samples count twice.
+- **A CD's tracks** don't pass the card's mixer and have no volume of their
+  own (DOSBox 0.74 answers MSCDEX's audio channel control and the mixer's CD
+  register without acting on either): a track plays at the level it was
+  recorded at. The MT-32 and the UltraSound are not behind the mixer either.
+
+Checked against DOSBox 0.74-3 itself, with the mod's playtest kit (its
+`playtest/logs/2026-12-13-recompiled-sound-levels.md`): a full-scale square
+wave played there at each of the voice volume's sixteen steps, two master
+volumes and after a reset gave the numbers `tests/sb_mixer.c` now demands of
+the program, to the sample; eight of Shattered Lands' sounds and thirty of
+Wake of the Ravager's (at the game's own volume and at full) came out within
+0.02 dB RMS of DOSBox's on the program; the sequel's CD music within 0.06 dB;
+Shattered Lands' FM music, with the same driver chosen in DOSBox, within
+0.2 dB over 88 seconds (two different emulations of the chip). Before, the
+mixer's registers were kept and nothing else, and every sample was played at
+64 times itself: 8.8 dB over DOSBox at the games' own volume, 12 dB under at
+full, the FM music 6 dB under and the CD's 1.4 dB under.
 
 - `mpu.c`: an MPU-401 in UART mode at port 330h, feeding the MT-32 driver's
   MIDI to Munt's mt32emu (the player's ROMs).

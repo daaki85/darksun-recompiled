@@ -91,8 +91,47 @@ int opl_port_in(uint16_t port, uint8_t *v)
 
 /* The Sound Blaster Pro's mixer (CT1345) at 224h/225h. The FM driver checks
  * the card is a Pro by writing the microphone level (register 0Ah), of which
- * only bits 1-2 exist, and reading it back. */
+ * only bits 1-2 exist, and reading it back.
+ *
+ * Three registers say how loud the card plays: 04h the digital sound (the "voice"), 26h the FM
+ * music, 22h the master volume over both; each holds the left volume in its high four bits and the
+ * right in its low four. What a volume takes off the sound is DOSBox 0.74's rule, the emulator GOG
+ * sells both games in (set up as a Sound Blaster 16), so that a sound is as loud here as there: the
+ * four bits are the top four of a volume of five with the fifth set (the nibble 7 is 15 of 31), each
+ * step under 31 takes 1.3 dB off the voice or the FM, and the master volume is linear (n/31).
+ * AIL's digital driver (SBPDIG) writes 04h for every sound it starts, from the sound volume the game
+ * gives it (0-127; both nibbles (127 x volume) >> 10): 77h at both games' own 63, 20.8 dB under a
+ * full sample; FFh, nothing off, at 127. No write to 22h or 26h was seen from either game (its
+ * start, a load, sounds and music traced); they act all the same. A mixer reset (register 00h)
+ * puts the three back to full; the registers read back as written, as before. The table's numbers
+ * are the ones DOSBox 0.74-3 played, to the sample (tests/sb_mixer.c). */
 static uint8_t g_mix_i, g_mix[256];
+static uint8_t g_voice = 0xFF, g_fm = 0xFF, g_master = 0xFF;   /* registers 04h, 26h and 22h as they act */
+
+/* A voice or FM nibble's gain in 8192ths: 8192 x 10^(-1.3 x (30 - 2n) / 20), cut to a whole number. */
+static const uint16_t g_step[16] = { 91, 123, 167, 225, 304, 410, 553, 747, 1007, 1359, 1833, 2473, 3337, 4501, 6072, 8192 };
+
+void audio_volumes(int voice_l, int voice_r, int fm_l, int fm_r);
+
+/* One side's gain in 8192ths: the volume's nibble by the table, under the master's nibble. */
+static int gain(uint8_t volume, int right)
+{
+    int n = right ? volume & 0x0F : volume >> 4, m = right ? g_master & 0x0F : g_master >> 4;
+    return g_step[n] * (2 * m + 1) / 31;
+}
+
+static void mixer_write(uint8_t v)
+{
+    g_mix[g_mix_i] = v;
+    switch (g_mix_i) {
+    case 0x00: memset(g_mix, 0, sizeof g_mix); g_voice = g_fm = g_master = 0xFF; break;
+    case 0x04: g_voice = v; break;
+    case 0x22: g_master = v; break;
+    case 0x26: g_fm = v; break;
+    default: return;
+    }
+    audio_volumes(gain(g_voice, 0), gain(g_voice, 1), gain(g_fm, 0), gain(g_fm, 1));
+}
 
 static uint8_t mixer_read(void)
 {
@@ -125,7 +164,7 @@ static int opl_port_out_(uint16_t port, uint8_t v)
 {
     g_io_us++;
     if (port == 0x224) { g_mix_i = v; return 1; }
-    if (port == 0x225) { g_mix[g_mix_i] = v; if (g_mix_i == 0) memset(g_mix, 0, sizeof g_mix); return 1; }
+    if (port == 0x225) { mixer_write(v); return 1; }
     switch (port) {
     case 0x388: case 0x220: case 0x228: g_index[0] = v; return 1;
     case 0x38A: case 0x222: g_index[1] = v; return 1;

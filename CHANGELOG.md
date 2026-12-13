@@ -16,6 +16,34 @@ What changed, newest first. The dates are the commits'.
   review of #197). The list is read with POSIX's `cksum`, and one that cannot be read stops the script. Four tests
   that failed first, two controls, and the real transfer utility run through the script.
 
+**The sound is as loud as in DOSBox** (13 December, both games; Daaki's ask: "have recompiled match the dosbox
+levels"). Speech, effects and music now play at the levels of GOG's DOSBox 0.74, read from its source and then
+measured there and here on the same sounds (the mod's `playtest/logs/2026-12-13-recompiled-sound-levels.md`;
+[DESIGN.md](docs/DESIGN.md#how-loud-dosboxs-levels) has the rules).
+- **The Sound Blaster's mixer acts.** The games' sound driver turns the card's mixer down for every sound it
+  starts, by the game menu's SOUND EFFECT VOLUME and the sound's own volume. The program kept the mixer's
+  registers and played every sample at one fixed level, so the bar did nothing, a sound the game plays quietly
+  (Shattered Lands' arena crowd) was as loud as a sword stroke, and nothing was as loud as in DOSBox: at the
+  games' own setting (the bar at half) speech and effects were 8.8 dB louder, and with the bar full (where the
+  mod's Loader starts Wake of the Ravager) 12 dB quieter. The voice, FM and master volumes now act as DOSBox's
+  do. Heard: Shattered Lands' effects are quieter than they were here, the crowd much quieter (24 dB); Wake of
+  the Ravager with the mod has its speech and effects as loud as they were recorded, level with its music.
+- **A sound's samples are joined by straight lines**, as DOSBox's mixer joins them. Each was held until the
+  next, which made a hissing sound up to 2.7 dB louder than DOSBox's with the same loudest sample.
+- **The FM music is 6 dB louder** (the chip's samples count twice, DOSBox's scale), and **the CD's music 1.4 dB
+  louder** (a track at the level it was recorded at; the card's mixer doesn't touch a CD in DOSBox, and
+  doesn't here).
+- **Measured against DOSBox 0.74-3**: eight of Shattered Lands' sounds and thirty of Wake of the Ravager's (at
+  the game's own volume and at full) within 0.02 dB RMS; a full-scale test tone at each of the volume's
+  sixteen steps, two master volumes and after a mixer reset, to the sample; the sequel's CD music at its title
+  menu within 0.06 dB; Shattered Lands' FM music, the same driver chosen in DOSBox, within 0.2 dB over 88
+  seconds.
+- Tests: `tests/sb_mixer.c` (new: the real mixer ports, DSP and output, the numbers DOSBox played),
+  `tests/audio_gains.c` (new: one thread writes the mixer while another renders, and every frame has the volumes
+  of one write: they cross from the game's thread to the sound device's as one number, after Codex's review) and
+  the DMA stream's line in `tests/sb_dsp.c`, all run by `tests/sound_units.sh`. Not changed: the MT-32 and the
+  UltraSound, which are not behind the card's mixer.
+
 **The audit's open leads, second round** (13 December, both games; every fix has a test that failed first)
 - **A failed unpacking of Wake of the Ravager's CD stops the start and says why.** The game started without its
   CD: no music, the CD's speech and scenes missing, and no word of it. A window, "The CD couldn't be unpacked",
