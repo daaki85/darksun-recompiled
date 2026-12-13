@@ -16,6 +16,11 @@ What changed, newest first. The dates are the commits'.
   review of #197). The list is read with POSIX's `cksum`, and one that cannot be read stops the script. Four tests
   that failed first, two controls, and the real transfer utility run through the script.
 
+**Wake of the Ravager's RECALL with the mod** (13 December)
+- **Wake of the Ravager's RECALL no longer ends the program** with "Stack overflow!" (with the mod, 4:3 and
+  wide): the helper's jump into the middle of the die routine had no entry for this release of DSCLOG2
+  (`entries/ds2o-b8916e91`). New test `wotr-mod-recall`, which failed first.
+
 **The sound is as loud as in DOSBox** (13 December, both games; Daaki's ask: "have recompiled match the dosbox
 levels"). Speech, effects and music now play at the levels of GOG's DOSBox 0.74, read from its source and then
 measured there and here on the same sounds (the mod's `playtest/logs/2026-12-13-recompiled-sound-levels.md`;
