@@ -5,7 +5,9 @@
  *   AH=3Dh (open): a folder's name fails with AX=5 (access denied), on Linux as on Windows.
  *   AH=3Eh (close): a handle that is not open fails with AX=6 (invalid handle).
  *   AH=42h (seek): a method above 2 fails with AX=1 (invalid function) and moves nothing.
- *   AH=06h, DL=FFh (direct console input): a waiting key comes back in AL with ZF clear. */
+ *   AH=06h, DL=FFh (direct console input): a waiting key comes back in AL with ZF clear.
+ *   A path's "..": taken out of the path as DOS does, and above a drive's root "path not found" (AX=3), for every
+ *   call that takes a name: the host's folder above the game's is never reached. */
 #include "../runtime/wide.h"
 #include <assert.h>
 #include <stdarg.h>
@@ -41,7 +43,9 @@ int mpu_available(void) { return 0; }
 int gus_available(void) { return 0; }
 
 static CPU cpu;
-static char dir[] = "/tmp/dos_files.XXXXXX";
+static char top[] = "/tmp/dos_files.XXXXXX";          /* the test's own folder */
+static char dir[64];                                  /* the game's folder in it (C:), so the host has a folder above the drive's root */
+extern const char *g_cd_dir;                          /* dos.c: the folder D: shows */
 
 static void put_file(const char *name, const char *text)
 {
@@ -63,6 +67,17 @@ static int dos(uint8_t ah, uint8_t al)                /* the call: 1 if it set c
     return (cpu.flags & FLAG_CF) != 0;
 }
 
+static int open_file(const char *name)                 /* AH=3Dh, to read: 1 if it set carry (AX: the handle, or the error) */
+{
+    name_at(0x2000, 0x100, name);
+    return dos(0x3D, 0);
+}
+static int find_first(const char *spec, uint8_t attr)  /* AH=4Eh: 1 if it set carry (AX: the error) */
+{
+    name_at(0x2000, 0x100, spec); cpu.cx = attr;
+    return dos(0x4E, 0);
+}
+
 static int seek(uint16_t h, uint8_t method, uint16_t to)   /* AH=42h: 1 if it set carry */
 {
     cpu.ah = 0x42; cpu.al = method; cpu.bx = h; cpu.cx = 0; cpu.dx = to;
@@ -72,7 +87,8 @@ static int seek(uint16_t h, uint8_t method, uint16_t to)   /* AH=42h: 1 if it se
 
 int main(void)
 {
-    assert(mkdtemp(dir)); g_game_dir = dir;
+    assert(mkdtemp(top));
+    snprintf(dir, sizeof dir, "%s/GAME", top); assert(!mkdir(dir, 0755)); g_game_dir = dir;
     cpu.mem = calloc(1, MEM_SIZE); assert(cpu.mem);
     for (unsigned i = 0; i < DS_CODE_N; i++) code_base[i] = (DS_CODE_LO + i) << 4;
     dos_init(&cpu);
@@ -136,7 +152,43 @@ int main(void)
     cpu.dl = 0xFF; cpu.ah = 0x06; dos_service(&cpu);
     assert(!(cpu.flags & FLAG_ZF) && cpu.al == 0x0D && !key_waiting);
 
-    char cmd[300]; snprintf(cmd, sizeof cmd, "rm -rf '%s'", dir);
+    /* ".." in a path. DOS takes it out of the path's text before it looks at the disk (the folder named before it
+     * goes with it, there or not), so one that stays on the drive names what is left ... */
+    static const char *const inside[] = { "C:\\SAVES\\..\\three.txt", "C:/SAVES/./..\\SAVES/../THREE.TXT", "C:\\NOSUCH\\..\\THREE.TXT",
+                                          "saves\\..\\three.txt", "C:\\DSUN\\..\\THREE.TXT" };
+    static char ds1[64], cd[64];                            /* (the transfer utility's C:\DSUN, a folder elsewhere on the host; and D:) */
+    snprintf(ds1, sizeof ds1, "%s/DS1", top); assert(!mkdir(ds1, 0755)); dos_mount("DSUN", ds1);
+    snprintf(cd, sizeof cd, "%s/CD", top); assert(!mkdir(cd, 0755)); g_cd_dir = cd;
+    for (unsigned i = 0; i < sizeof inside / sizeof *inside; i++) {
+        assert(!open_file(inside[i]) && cpu.ax >= 5);
+        cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
+    }
+    /* ... and above a drive's root there is nothing: "path not found", whatever the host has there (the folder the
+     * game's is in, and the rest of the player's disk), for a file opened, asked about, made, deleted, renamed
+     * or searched for */
+    static const char *const above[] = { "C:\\..\\BESIDE.TXT", "C:../BESIDE.TXT", "..\\BESIDE.TXT", "C:\\SAVES\\..\\..\\BESIDE.TXT",
+                                         "C:/SAVES/..\\../BESIDE.TXT", "C:\\.\\..\\BESIDE.TXT", "D:\\..\\BESIDE.TXT", "C:\\DSUN\\..\\..\\BESIDE.TXT" };
+    put_file("../BESIDE.TXT", "not the game's");
+    for (unsigned i = 0; i < sizeof above / sizeof *above; i++) {
+        assert(open_file(above[i]) && cpu.ax == 3);         /* AH=3Dh */
+        assert(dos(0x43, 0) && cpu.ax == 3);                /* AH=43h, its attributes */
+        assert(dos(0x3C, 0) && cpu.ax == 3);                /* AH=3Ch would empty it */
+        assert(dos(0x5B, 0) && cpu.ax == 3);
+        assert(dos(0x41, 0) && cpu.ax == 3);                /* AH=41h would delete it */
+        name_at(0x2000, 0x200, "C:\\MINE.TXT");
+        assert(dos(0x56, 0) && cpu.ax == 3);                /* AH=56h would take it into the game's folder ... */
+        assert(!get_file("MINE.TXT") && !strcmp(get_file("../BESIDE.TXT"), "not the game's"));
+        name_at(0x2000, 0x200, above[i]);                   /* ... or put a file of the game's over it */
+        name_at(0x2000, 0x100, "C:\\THREE.TXT");
+        assert(dos(0x56, 0) && cpu.ax == 3);
+        assert(!strcmp(get_file("THREE.TXT"), "one") && !strcmp(get_file("../BESIDE.TXT"), "not the game's"));
+    }
+    name_at(0x2000, 0x100, "C:\\..\\MADE.TXT");               /* (nor is a new file made there) */
+    assert(dos(0x3C, 0) && cpu.ax == 3 && !get_file("../MADE.TXT"));
+    assert(find_first("C:\\..\\*.*", 0x10) && cpu.ax == 3);  /* AH=4Eh would list it */
+    assert(find_first("C:\\SAVES\\..\\..\\*.TXT", 0) && cpu.ax == 3);
+
+    char cmd[300]; snprintf(cmd, sizeof cmd, "rm -rf '%s'", top);
     if (system(cmd)) return 1;
     puts("DOS file tests passed");
     return 0;

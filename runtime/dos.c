@@ -213,31 +213,64 @@ void dos_mount(const char *name, const char *dir)
 
 int dos_host_path(const char *dos, char *out, size_t n, int must_exist);
 #define host_path dos_host_path
+/* Why dos_host_path last answered 0, as INT 21h says it: 2, no such file; 3, no such path (one DOS has
+ * no place for, whatever is on the disk). */
+static int g_path_error;
+
+/* DOS takes "." and ".." out of a path before it looks at the disk: ".." drops the folder named before
+ * it, there or not. Above a drive's root there is nothing, "path not found"; on the host that would be
+ * the folder the game's is in, and from there the rest of the player's disk. The path's folders and
+ * file with a backslash between them, in CANON; 0 for a path that climbs out of its root (or is longer
+ * than a name DOS is given). */
+static int dos_canonical(const char *p, char *canon, size_t n)
+{
+    size_t len = 0;
+    while (*p) {
+        size_t k = 0;
+        while (p[k] && p[k] != '\\' && p[k] != '/') k++;
+        if (k == 2 && p[0] == '.' && p[1] == '.') {
+            if (!len) return 0;
+            while (len && canon[--len] != '\\') ;
+        } else if (k && !(k == 1 && p[0] == '.')) {
+            if (len + k + 2 > n) return 0;
+            if (len) canon[len++] = '\\';
+            memcpy(canon + len, p, k); len += k;
+        }
+        p += k;
+        while (*p == '\\' || *p == '/') p++;
+    }
+    canon[len] = 0;
+    return 1;
+}
+
 int dos_host_path(const char *dos, char *out, size_t n, int must_exist)
 {
     const char *p = dos;
     const char *root = g_game_dir;
+    char canon[256];
     if (p[0] && p[1] == ':') {
         if (g_disc_dir && toupper((unsigned char)p[0]) - 'A' == g_disc_drive) root = g_disc_dir;
         else if ((p[0] == 'D' || p[0] == 'd') && g_cd_dir) root = g_cd_dir;
         p += 2;
     }
-    while (*p == '\\' || *p == '/') p++;
+    g_path_error = 3;
+    if (!dos_canonical(p, canon, sizeof canon)) { if (n) out[0] = 0; return 0; }   /* (no host path at all: nothing to open by mistake) */
+    g_path_error = 2;
+    p = canon;
     snprintf(out, n, "%s", root);
     int first = 1;
     while (*p) {
-        char part[128]; int k = 0;
-        while (*p && *p != '\\' && *p != '/' && k < 127) part[k++] = *p++;
+        char part[256]; int k = 0;              /* (as long as CANON, so no part is cut in two) */
+        while (*p && *p != '\\') part[k++] = *p++;
         part[k] = 0;
-        while (*p == '\\' || *p == '/') p++;
-        if (!strcmp(part, ".")) continue;
+        if (*p) p++;
         if (first && root == g_game_dir) {
             int m;
             for (m = 0; m < g_nmounts; m++) if (!strcasecmp(part, g_mounts[m].name)) break;
             first = 0;
             if (m < g_nmounts) { snprintf(out, n, "%s", g_mounts[m].dir); continue; }
         }
-        char found[128] = {0};
+        char found[256] = {0};
         DIR *d = opendir(out);
         if (d) {
             struct dirent *e;
@@ -540,7 +573,7 @@ void dos_service(CPU *cpu)
     case 0x3B: set_cf(cpu, 0); break;
     case 0x3C: case 0x5B: {
         guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
-        host_path(name, path, sizeof path, 0);
+        if (!host_path(name, path, sizeof path, 0)) { trace("[dos] create %s: no such path\n", name); fail(cpu, g_path_error); break; }
         /* (5Bh makes a new file only: one that is there stays as it is, "file exists") */
         int fd = open(path, O_RDWR | O_CREAT | (ah == 0x5B ? O_EXCL : O_TRUNC) | O_BINARY, 0644);
         int exists = fd < 0 && errno == EEXIST;
@@ -558,7 +591,7 @@ void dos_service(CPU *cpu)
             fprintf(stderr, "[dos] could not make the runtime's own %s (no temporary file): the game folder's is read\n", name);
         if (bfd >= 0) { int h = new_handle(bfd); trace("[dos] open %s -> the runtime's own\n", name);
                   if (h < 0) { close(bfd); fail(cpu, 4); } else { cpu->ax = (uint16_t)h; set_cf(cpu, 0); } break; }
-        if (!host_path(name, path, sizeof path, 1)) { trace("[dos] open %s: not found\n", name); fail(cpu, 2); break; }
+        if (!host_path(name, path, sizeof path, 1)) { trace("[dos] open %s: not found\n", name); fail(cpu, g_path_error); break; }
         struct stat what;                        /* (a folder: Linux's open() would take it for reading; DOS, and Windows's open(), refuse) */
         if (stat(path, &what) == 0 && S_ISDIR(what.st_mode)) { trace("[dos] open %s: a folder\n", name); fail(cpu, 5); break; }
         int fd = open(path, (mode == 0 ? O_RDONLY : O_RDWR) | O_BINARY);
@@ -614,7 +647,7 @@ void dos_service(CPU *cpu)
         break; }
     case 0x41: {
         guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
-        if (!host_path(name, path, sizeof path, 1) || remove(path)) { fail(cpu, 2); break; }
+        if (!host_path(name, path, sizeof path, 1) || remove(path)) { fail(cpu, g_path_error); break; }
         set_cf(cpu, 0);
         break; }
     case 0x42: {
@@ -629,7 +662,7 @@ void dos_service(CPU *cpu)
         break; }
     case 0x43: {
         guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
-        if (!host_path(name, path, sizeof path, 1)) { fail(cpu, 2); break; }
+        if (!host_path(name, path, sizeof path, 1)) { fail(cpu, g_path_error); break; }
         struct stat st; stat(path, &st);
         cpu->cx = S_ISDIR(st.st_mode) ? 0x10 : 0x20; set_cf(cpu, 0);
         break; }
@@ -704,7 +737,7 @@ void dos_service(CPU *cpu)
         guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
         char *slash = strrchr(name, '\\');
         const char *pat = slash ? slash + 1 : (name[1] == ':' ? name + 2 : name);
-        if (slash) { *slash = 0; host_path(name, g_find_dir, sizeof g_find_dir, 0); }
+        if (slash) { *slash = 0; if (!host_path(name, g_find_dir, sizeof g_find_dir, 0)) { fail(cpu, g_path_error); break; } }
         else snprintf(g_find_dir, sizeof g_find_dir, "%s", g_game_dir);
         snprintf(g_find_pat, sizeof g_find_pat, "%s", pat);
         g_find_pos = 0; g_find_attr = cpu->cl;
@@ -717,8 +750,7 @@ void dos_service(CPU *cpu)
         char to[256], pto[1024];
         guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
         guest_str(cpu, cpu->es, cpu->di, to, sizeof to);
-        if (!host_path(name, path, sizeof path, 1)) { fail(cpu, 2); break; }
-        host_path(to, pto, sizeof pto, 0);
+        if (!host_path(name, path, sizeof path, 1) || !host_path(to, pto, sizeof pto, 0)) { fail(cpu, g_path_error); break; }
         struct stat taken;                      /* (DOS refuses a name that is taken; Linux's rename() would replace that file) */
         if (stat(pto, &taken) == 0 || rename(path, pto)) fail(cpu, 5); else set_cf(cpu, 0);
         break; }
