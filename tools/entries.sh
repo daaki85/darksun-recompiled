@@ -14,6 +14,8 @@ name=$(basename "$B")
 if [ "$name" = ds1o ] || [ "$name" = ds2o ]; then
   [ -n "$MOD" ] || MOD=../daaki85/darksun-obsidian-edition/obsidian-edition
   helper=DSCLOG.EXE; [ "$name" = ds2o ] && helper=DSCLOG2.EXE
+  # (without it md5sum's failure was lost in the pipe, and the lists' name came out as "ds1o-")
+  [ -f "$MOD/dos/$helper" ] || { echo "entries.sh: no $MOD/dos/$helper: give the mod's obsidian-edition folder, prepared (tools/build_mod.sh)" >&2; exit 1; }
   key=$(md5sum "$MOD/dos/$helper" | cut -c1-8)
   name="$name-$key"
 fi
