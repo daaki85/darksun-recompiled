@@ -1,7 +1,8 @@
 /* INT 21h's file calls (runtime/dos.c) against what DOS does, in a folder of the test's own: both
  * games and the character transfer utility go through the same service.
  *   AH=5Bh (create new file): an existing file is left alone, CF set, AX=50h (file exists).
- *   AH=56h (rename): onto an existing name fails with AX=5 (access denied) and loses nothing. */
+ *   AH=56h (rename): onto an existing name fails with AX=5 (access denied) and loses nothing.
+ *   AH=3Dh (open): a folder's name fails with AX=5 (access denied), on Linux as on Windows. */
 #include "../runtime/wide.h"
 #include <assert.h>
 #include <stdarg.h>
@@ -89,6 +90,14 @@ int main(void)
     name_at(0x2000, 0x100, "C:\\THREE.TXT"); name_at(0x2000, 0x200, "C:\\two.txt");
     assert(dos(0x56, 0) && cpu.ax == 5);
     assert(!strcmp(get_file("THREE.TXT"), "one") && !strcmp(get_file("TWO.TXT"), "two"));
+
+    /* AH=3Dh: a folder is not a file to open (Linux's open() takes one for reading): access denied */
+    char sub[256]; snprintf(sub, sizeof sub, "%s/SAVES", dir); assert(!mkdir(sub, 0755));
+    name_at(0x2000, 0x100, "C:\\saves");
+    assert(dos(0x3D, 0) && cpu.ax == 5);
+    name_at(0x2000, 0x100, "C:\\three.txt");               /* (a file opens as before) */
+    assert(!dos(0x3D, 0) && cpu.ax >= 5);
+    cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
 
     char cmd[300]; snprintf(cmd, sizeof cmd, "rm -rf '%s'", dir);
     if (system(cmd)) return 1;
