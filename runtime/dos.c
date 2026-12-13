@@ -106,13 +106,38 @@ static void mcb_set(CPU *cpu, uint16_t seg, char sig, uint16_t owner, uint16_t p
     mem_write16(cpu, seg, 3, paras);
 }
 
-static void mcb_merge(CPU *cpu)
+/* 1 if the chain is whole: from the first block's header, each one's mark is 'M' and its size leads
+ * to the next header, higher up and still below the video memory (the chain is conventional memory's:
+ * dos_init), until the one marked 'Z'. A program that writes past the end of its block writes over
+ * the next header; DOS then answers the memory calls with error 7, "memory control blocks
+ * destroyed", and so do the calls here, rather than walk on wherever the sizes lead: round and round
+ * for ever (a size that leads past FFFFh, where the sum comes round), or over the game's own data
+ * taken for headers. */
+static int mcb_whole(CPU *cpu)
 {
+    uint32_t s = g_first_mcb;
+    for (;;) {
+        uint8_t mark = cpu->mem[s * 16];
+        uint32_t next = s + (cpu->mem[s * 16 + 3] | (uint32_t)cpu->mem[s * 16 + 4] << 8) + 1;
+        if (mark == 'Z') return 1;
+        if (mark != 'M' || next >= 0xA000) {
+            trace("[dos] the memory control blocks are destroyed: the header at %04X has the mark %02X and %u paragraphs\n",
+                  (unsigned)s, mark, (unsigned)(next - s - 1));
+            return 0;
+        }
+        s = next;
+    }
+}
+
+/* Free blocks that lie one after the other become one. 0, and nothing done, if the chain is destroyed. */
+static int mcb_merge(CPU *cpu)
+{
+    if (!mcb_whole(cpu)) return 0;
     uint16_t s = g_first_mcb;
     for (;;) {
         char sig = (char)cpu->mem[s * 16];
         uint16_t own = mem_read16(cpu, s, 1), sz = mem_read16(cpu, s, 3);
-        if (sig == 'Z') return;
+        if (sig == 'Z') return 1;
         uint16_t n = (uint16_t)(s + sz + 1);
         if (own == 0 && mem_read16(cpu, n, 1) == 0) {
             char nsig = (char)cpu->mem[n * 16];
@@ -126,7 +151,7 @@ static void mcb_merge(CPU *cpu)
 static void mem_alloc(CPU *cpu)
 {
     uint16_t want = cpu->bx, best = 0, s = g_first_mcb, biggest = 0;
-    mcb_merge(cpu);
+    if (!mcb_merge(cpu)) { fail(cpu, 7); return; }
     for (;;) {
         char sig = (char)cpu->mem[s * 16];
         uint16_t own = mem_read16(cpu, s, 1), sz = mem_read16(cpu, s, 3);
@@ -151,14 +176,14 @@ static void mem_alloc(CPU *cpu)
 static void mem_free(CPU *cpu, uint16_t seg)
 {
     mem_write16(cpu, (uint16_t)(seg - 1), 1, 0);
-    mcb_merge(cpu);
+    mcb_merge(cpu);                             /* (DOS frees a block by its own header alone: free it is, chain whole or not) */
     set_cf(cpu, 0);
 }
 
 static void mem_resize(CPU *cpu)
 {
     uint16_t seg = cpu->es, mcb = (uint16_t)(seg - 1), want = cpu->bx;
-    mcb_merge(cpu);
+    if (!mcb_merge(cpu)) { fail(cpu, 7); return; }
     char sig = (char)cpu->mem[mcb * 16];
     uint16_t sz = mem_read16(cpu, mcb, 3);
     if (want <= sz) {

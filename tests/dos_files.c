@@ -13,7 +13,9 @@
  *   AH=4Eh, 4Fh (find first, find next): a search is its DTA's, as DOS keeps it in the DTA's first 21 bytes, so
  *   searches in DTAs of their own run side by side, and a DTA moved or copied goes on with its search; names
  *   match a template as DOS matches them.
- *   AH=3Fh (read) with its buffer in video memory: the bytes go through the VGA, as a program's own writes there. */
+ *   AH=3Fh (read) with its buffer in video memory: the bytes go through the VGA, as a program's own writes there.
+ *   AH=48h, 49h, 4Ah (allocate, free, resize) on a chain of memory control blocks that is no longer whole: AX=7
+ *   (memory control blocks destroyed) from the calls that walk it, at once and with nothing written. */
 #include "../runtime/wide.h"
 #include <assert.h>
 #include <stdarg.h>
@@ -125,6 +127,12 @@ static int read_file(uint16_t h, uint16_t seg, uint16_t off, uint16_t count)   /
     dos_service(&cpu);
     return (cpu.flags & FLAG_CF) != 0;
 }
+
+/* AH=48h, 49h, 4Ah: 1 if it set carry (AX: the error; an allocation's segment) */
+static int mem_alloc(uint16_t paras) { cpu.ah = 0x48; cpu.bx = paras; dos_service(&cpu); return (cpu.flags & FLAG_CF) != 0; }
+static int mem_free(uint16_t seg) { cpu.ah = 0x49; cpu.es = seg; dos_service(&cpu); return (cpu.flags & FLAG_CF) != 0; }
+static int mem_resize(uint16_t seg, uint16_t paras) { cpu.ah = 0x4A; cpu.es = seg; cpu.bx = paras; dos_service(&cpu); return (cpu.flags & FLAG_CF) != 0; }
+static void put16(uint32_t lin, uint16_t v) { cpu.mem[lin] = (uint8_t)v; cpu.mem[lin + 1] = (uint8_t)(v >> 8); }
 
 static int seek(uint16_t h, uint8_t method, uint16_t to)   /* AH=42h: 1 if it set carry */
 {
@@ -377,6 +385,51 @@ int main(void)
     assert(cpu.ax == 8 && !memcmp(video + 0x3000, "23456789", 8) && !cpu.mem[0xA3000]);
     assert(!seek(h, 1, 0) && cpu.ax == 2);                  /* (the game's own place in the file is where it was) */
     cpu.bx = h; assert(!dos(0x3E, 0));
+
+    /* Memory. The blocks DOS hands out lie one after another, each behind a 16-byte header: its mark ('M', or 'Z'
+     * for the last), its owner and its size in paragraphs, which leads to the next header. Three blocks above the
+     * program's own (cut back to end at 6000h) ... */
+    alarm(20);                                              /* (a walk along a broken chain used never to end) */
+    assert(!mem_resize(0x1000, 0x5000));
+    assert(!mem_alloc(0x100) && cpu.ax == 0x6001);          /* headers at 6000h, 6101h, 6202h; the rest's, free, at 6303h */
+    assert(!mem_alloc(0x100) && cpu.ax == 0x6102);
+    assert(!mem_alloc(0x100) && cpu.ax == 0x6203);
+    assert(mem_alloc(0x4000) && cpu.ax == 8 && cpu.bx == 0x3CFB);   /* (too much: "insufficient memory", and the most there is) */
+    /* ... and the program writes one byte past the first block's end, over the second header's mark. The calls
+     * that walk the chain say so, as DOS does, "memory control blocks destroyed" ... */
+    cpu.mem[0x61010] = 0;
+    assert(mem_alloc(0x10) && cpu.ax == 7);
+    assert(mem_resize(0x6001, 0x80) && cpu.ax == 7 && cpu.mem[0x60003] == 0x00 && cpu.mem[0x60004] == 0x01);
+    assert(!mem_free(0x6203) && !cpu.mem[0x62021] && !cpu.mem[0x62022]);   /* (DOS frees a block by its own header alone) */
+    cpu.mem[0x61010] = 'M';
+    assert(!mem_alloc(0x100) && cpu.ax == 0x6203);          /* (whole again: the freed block, joined with the rest) */
+    /* ... a size that leads past the end of memory, where a 16-bit sum comes round to the header itself ... */
+    put16(0x61013, 0xFFFF);
+    assert(mem_alloc(0x10) && cpu.ax == 7);
+    assert(mem_resize(0x6001, 0x80) && cpu.ax == 7);
+    assert(!mem_free(0x6203));
+    put16(0x61013, 0x0100);
+    assert(!mem_alloc(0x100) && cpu.ax == 0x6203);
+    put16(0x61013, 0x4000); cpu.mem[0xA1020] = 'Z';         /* (or up into the video memory: no header is there) */
+    assert(mem_alloc(0x10) && cpu.ax == 7);
+    put16(0x61013, 0x0100); cpu.mem[0xA1020] = 0;
+    /* ... a last block that is not the last, its size leading round to the chain's first header (a ring) ... */
+    cpu.mem[0x63030] = 'M'; put16(0x63033, (uint16_t)(0x0FDF - 0x6303 - 1));
+    assert(mem_alloc(0x10) && cpu.ax == 7);
+    assert(mem_resize(0x6001, 0x80) && cpu.ax == 7);
+    cpu.mem[0x63030] = 'Z'; put16(0x63033, 0x3CFB);
+    /* ... and a size that leads into the middle of a block, where no header is: nothing there is taken for one
+     * (free blocks to join) and written over */
+    put16(0x60003, 0x0080);
+    assert(mem_alloc(0x10) && cpu.ax == 7);
+    for (unsigned i = 0x60810; i < 0x61010; i++) assert(!cpu.mem[i]);
+    put16(0x60003, 0x0100);
+    /* Whole again, the calls work as before: freed neighbours join, a block grows into the free one after it */
+    assert(!mem_free(0x6102) && !mem_resize(0x6001, 0x201) && cpu.mem[0x60000] == 'M' && cpu.mem[0x60003] == 0x01 && cpu.mem[0x60004] == 0x02);
+    assert(mem_resize(0x6001, 0x202) && cpu.ax == 8 && cpu.bx == 0x201);
+    assert(!mem_free(0x6001) && !mem_free(0x6203));
+    assert(!mem_alloc(0x3FFE) && cpu.ax == 0x6001 && cpu.mem[0x60000] == 'Z');
+    alarm(0);
 
     char cmd[300]; snprintf(cmd, sizeof cmd, "rm -rf '%s'", top);
     if (system(cmd)) return 1;
