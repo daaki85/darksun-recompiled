@@ -324,7 +324,7 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, c
 
 /* STORE and RECALL (the same place in both games) sit a little lower on the wide board, where
  * it has room: the game's own buttons are moved, and the mouse over them mapped back. */
-enum { BUTTONS_X = 88, BUTTONS_Y = 185, BUTTONS_W = 119, BUTTONS_H = 15, BUTTONS_DROP = 8 };
+enum { BUTTONS_X = 88, BUTTONS_Y = 185, BUTTONS_W = 119, BUTTONS_H = 15, BUTTONS_DROP = 12 };
 static int pointer_dy, pointer_x, pointer_y = -1;   /* the mouse as mapped; how far below it shows */
 static int shown_dy;   /* (how far below its place the last picture showed the game's pointer) */
 static int in_buttons(int bx, int by)

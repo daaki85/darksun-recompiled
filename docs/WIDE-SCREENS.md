@@ -191,7 +191,7 @@ A class shows its line from the Player's Guide ("How it plays", its needs and hi
 kit its description, who may take it (a multiclass kit's race and classes), and what it gains and
 costs, from KITS.md.
 
-STORE and RECALL sit 8 texels lower than on the stock board, clear of the scores above them:
+STORE and RECALL sit 12 texels lower than on the stock board, clear of the scores above them:
 the game's own buttons are drawn there, the bare stone where they were, and the mouse over them
 is moved back up for the game (the pointer drawn where the mouse is).
 

@@ -1,0 +1,8 @@
+# Wake of the Ravager with the mod: the creation screen's STORE, a reroll, RECALL. RECALL ended the
+# program with "Stack overflow!" (the helper's jump into the middle of the die routine had no entry
+# for DSCLOG2 b8916e91: entries/ds2o-b8916e91/inside.txt, 2026-12-13).
+game = "ds2o"
+seconds = 72
+input = "6:key=LSHIFT/500 10:key=LSHIFT/500 14:key=LSHIFT/500 18:key=LSHIFT/500 24:move=160,92 25:click=160,92 32:rclick=70,56 34:move=110,57 36:click=110,57 59:move=113,192 60:click=113,192 62:move=155,96 63:click=155,96 66:move=172,192 67:click=172,192 69:move=250,195"
+screen = [ { at = 70, min_colours = 60 } ]
+keeps = ["CHARSAVE.GFF"]

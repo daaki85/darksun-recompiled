@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**STORE and RECALL a little lower again on the wide creation board** (13 December, both games)
+- They sit 12 texels below the stock board's place (8 before), further from the scores above them, on Daaki's
+  ask. The mouse over them is still moved back up for the game.
+- **Wake of the Ravager's RECALL no longer ends the program** with "Stack overflow!" (with the mod, 4:3 and
+  wide): the helper's jump into the middle of the die routine had no entry for this release of DSCLOG2
+  (`entries/ds2o-b8916e91`). New test `wotr-mod-recall`, which failed first.
+
 **The audit's open leads, second round** (13 December, both games; every fix has a test that failed first)
 - **A failed unpacking of Wake of the Ravager's CD stops the start and says why.** The game started without its
   CD: no music, the CD's speech and scenes missing, and no word of it. A window, "The CD couldn't be unpacked",
