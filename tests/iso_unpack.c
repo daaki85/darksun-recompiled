@@ -1,7 +1,8 @@
 /* iso.c: an unpacking of the CD image that stopped part-way (a short image, a full disk, the
  * program closed) must not leave a folder the next start takes for the whole CD. The image here is
  * made by the test: A.TXT and SUB/B.DAT (two sectors) in MODE2/2352 sectors. And a directory size
- * no image can hold must be refused, not unpacked past the end of a block. */
+ * no image can hold must be refused, not unpacked past the end of a block. And a disk found full
+ * only as a file is closed (its last bytes are written then) stops the unpacking as any other. */
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -84,6 +85,22 @@ int main(void)
     assert(iso_extract(image, path) == -1);
     write_image(image, SECTORS, 0xFFFFF800u);
     assert(iso_extract(image, path) == -1);
+
+    /* a full disk, found as a file is closed: A.TXT's five bytes wait in the C library until then.
+     * Here A.TXT is a link to /dev/full (Linux's device that has no room for a byte), so writing
+     * it fails as on a full disk; the file once counted as written, and the folder as the whole CD */
+    if (access("/dev/full", W_OK) == 0) {
+        snprintf(cd, sizeof cd, "%s/full", tmp);
+        snprintf(path, sizeof path, "%s/A.TXT", cd);
+        assert(mkdir(cd, 0755) == 0 && symlink("/dev/full", path) == 0);
+        write_image(image, SECTORS, DATA);
+        int n = iso_extract(image, cd);
+        if (n != -1 || iso_unpacked(cd)) {
+            fprintf(stderr, "a disk full as A.TXT is closed: the unpacking answered %d, and the folder %s the whole CD\n",
+                    n, iso_unpacked(cd) ? "counts as" : "is not");
+            return 1;
+        }
+    }
 
     /* a folder this code did not write (an earlier release's, the player's own copy) is the CD */
     snprintf(path, sizeof path, "%s/own", tmp);

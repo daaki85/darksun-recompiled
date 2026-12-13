@@ -55,7 +55,9 @@ static int write_file(unsigned lba, uint32_t size, const char *path)
         if (fwrite(buf, 1, n, o) != n) { fclose(o); return 0; }
         size -= (uint32_t)n;
     }
-    fclose(o);
+    /* The C library writes a file's last bytes (all of a small file) as it is closed: a full disk
+     * can show here and nowhere before, and the file is then short of them. */
+    if (fclose(o) != 0) { fprintf(stderr, "[cd] cannot write %s: %s\n", path, strerror(errno)); return 0; }
     return 1;
 }
 
