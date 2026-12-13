@@ -3,6 +3,7 @@
  *   AH=5Bh (create new file): an existing file is left alone, CF set, AX=50h (file exists).
  *   AH=56h (rename): onto an existing name fails with AX=5 (access denied) and loses nothing.
  *   AH=3Dh (open): a folder's name fails with AX=5 (access denied), on Linux as on Windows.
+ *   AH=41h (delete): a folder's name fails with AX=5 (access denied) and the folder stays, on Linux as on Windows.
  *   AH=3Eh (close): a handle that is not open fails with AX=6 (invalid handle).
  *   AH=42h (seek): a method above 2 fails with AX=1 (invalid function) and moves nothing.
  *   AH=06h, DL=FFh (direct console input): a waiting key comes back in AL with ZF clear.
@@ -205,6 +206,17 @@ int main(void)
     name_at(0x2000, 0x100, "C:\\three.txt");               /* (a file opens as before) */
     assert(!dos(0x3D, 0) && cpu.ax >= 5);
     cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
+
+    /* AH=41h deletes files. A folder is not one (Linux's remove() takes an empty folder): access denied, and it stays */
+    char empty[256]; snprintf(empty, sizeof empty, "%s/EMPTY", dir); assert(!mkdir(empty, 0755));
+    struct stat still;
+    name_at(0x2000, 0x100, "C:\\empty");
+    assert(dos(0x41, 0) && cpu.ax == 5);
+    assert(!stat(empty, &still) && S_ISDIR(still.st_mode));
+    put_file("GONE.TXT", "a file");                         /* (a file goes as before, and one that is not there is "file not found") */
+    name_at(0x2000, 0x100, "C:\\gone.txt");
+    assert(!dos(0x41, 0) && !get_file("GONE.TXT"));
+    assert(dos(0x41, 0) && cpu.ax == 2);
 
     /* AH=3Eh: a handle that is not open (closed twice, never given) is an error: invalid handle */
     name_at(0x2000, 0x100, "C:\\three.txt");

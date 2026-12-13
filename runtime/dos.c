@@ -739,7 +739,10 @@ void dos_service(CPU *cpu)
         break; }
     case 0x41: {
         guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
-        if (!host_path(name, path, sizeof path, 1) || remove(path)) { fail(cpu, g_path_error); break; }
+        if (!host_path(name, path, sizeof path, 1)) { fail(cpu, g_path_error); break; }
+        struct stat what;                        /* (a folder: Linux's remove() would take an empty one; DOS, and Windows's remove(), refuse) */
+        if (stat(path, &what) == 0 && S_ISDIR(what.st_mode)) { fail(cpu, 5); break; }
+        if (remove(path)) { fail(cpu, 2); break; }
         set_cf(cpu, 0);
         break; }
     case 0x42: {
