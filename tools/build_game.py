@@ -75,14 +75,25 @@ def say(text):
         LOG.write(text + '\n'); LOG.flush()
 
 
-def find(folder, name):
-    """folder/name in whatever case the folder has it."""
+def find(folder, name, exact_wins=True):
+    """folder/name in whatever case the folder has it; None when it has none. A case-sensitive file
+    system can hold the name twice (DSUN.EXE and dsun.exe), and the one the folder listed first was
+    taken: another on another machine. With EXACT_WINS the name as it is spelt here, as the game ships
+    it, is taken first: so the program looks for its programs (runtime/main.c's exe_size_in, and
+    runtime/build.c for the mod's DSCLOG.EXE and DSUNLOG.EXE). Otherwise the file must be the only one
+    of its name: two stop the build. So do two of DSUN_STRINGS.TXT or RESOURCE.GFF whatever their
+    spelling (EXACT_WINS false): the running program opens whichever its folder lists first
+    (runtime/build.c's strings_changed, runtime/dos.c), and a build from the other one would not be the
+    game that is played (a translation's other file: a build again at every start)."""
     if not folder or not os.path.isdir(folder):
         return None
-    for f in os.listdir(folder):
-        if f.lower() == name.lower():
-            return os.path.join(folder, f)
-    return None
+    found = sorted(f for f in os.listdir(folder) if f.lower() == name.lower())
+    if exact_wins and name in found:
+        return os.path.join(folder, name)
+    if len(found) > 1:
+        raise BuildError(f'{folder} has {len(found)} files named {name}: {" and ".join(found)} (one name to DOS, '
+                         f'whatever the case). Keep the game\'s own and remove the other.')
+    return os.path.join(folder, found[0]) if found else None
 
 
 def run(args, step=None):
@@ -510,14 +521,14 @@ def build(tag, game, out, mod_dos=None, cc=None):
         known = seed(out, tag)
     step('Finding the game\'s routines')
     run(['find_funcs.py', out], True)
-    strings = find(game, STRINGS_FILE) if tag != 'ct' else None
+    strings = find(game, STRINGS_FILE, exact_wins=False) if tag != 'ct' else None
     if strings:                                     # a translation's text (tools/game_strings.py: before the lifter)
         say(f'      the translation\'s text from {strings}')
         run(['game_strings.py', out, strings], True)
     step('Translating them to C')
     run(['lift.py', out], True)
     step('Translating the sound drivers')
-    res = find(game, 'RESOURCE.GFF')
+    res = find(game, 'RESOURCE.GFF', exact_wins=False)
     if not res:
         raise BuildError(f'{game} has no RESOURCE.GFF')
     run(['lift_drivers.py', res, out], True)
