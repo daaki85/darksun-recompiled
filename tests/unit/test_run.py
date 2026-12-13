@@ -1,6 +1,6 @@
 """tests/run.py's own safety: a replay never touches the contributor's game folders, a failed
-engine fails its case, and a misspelled case name is an error (issues #179, #182). No game needed:
-a stand-in program plays the replay."""
+engine fails its case, a misspelled case name is an error (issues #179, #182), and a `changes` check
+with nothing to compare fails. No game needed: a stand-in program plays the replay."""
 import os
 import shutil
 import stat
@@ -61,6 +61,35 @@ class Runner(unittest.TestCase):
         with mock.patch.object(run, 'DSUN', self.engine('echo "all done" >&2; exit 17')):
             [(name, problems, _)] = list(run.run_cases([str(case)], 1, False))
         self.assertEqual(problems, [])
+
+    def changes_problems(self, engine, toml='keeps = ["ROSTER.GFF"]\nchanges = ["ROSTER.GFF"]\n', before=None):
+        """A case whose `changes` names ROSTER.GFF (BEFORE: the file's bytes before the run, None: no file)."""
+        if before is not None:
+            (self.root / 'game/ds1/ROSTER.GFF').write_bytes(before)
+        case = self.root / 'tests' / 'cases' / 'roster.toml'
+        case.write_text('seconds = 1\n' + toml)
+        with mock.patch.object(run, 'DSUN', self.engine(engine)):
+            [(name, problems, _)] = list(run.run_cases([str(case)], 1, False))
+        return problems
+
+    def test_changes_with_no_file_to_compare_fails(self):
+        """`changes` names a file the program must rewrite (the transfer utility: Wake of the Ravager's
+        roster). With no such file in the game folder the check compared nothing and passed, whatever
+        the program did."""
+        self.assertEqual(self.changes_problems('exit 0'), ['no ROSTER.GFF in the game folder: the program rewrote none'])
+
+    def test_changes_compares_a_file_keeps_does_not_name(self):
+        """Only a file `keeps` named too was compared: one in `changes` alone passed untouched."""
+        self.assertEqual(self.changes_problems('exit 0', 'changes = ["ROSTER.GFF"]\n', before=b'the roster'),
+                         ['the program left ROSTER.GFF as it was'])
+        self.assertEqual((self.root / 'game/ds1/ROSTER.GFF').read_bytes(), b'the roster')
+
+    def test_changes_passes_when_the_file_was_rewritten_or_made(self):
+        write = 'echo "four characters" > game/ds1/ROSTER.GFF'
+        self.assertEqual(self.changes_problems(write, before=b'the roster'), [])
+        self.assertEqual(self.changes_problems('exit 0', before=b'the roster'), ['the program left ROSTER.GFF as it was'])
+        (self.root / 'game/ds1/ROSTER.GFF').unlink()
+        self.assertEqual(self.changes_problems(write), [])              # (no roster before: the program made it)
 
     def test_unknown_case_names(self):
         cases = sorted(str(p) for p in (REPO / 'tests' / 'cases').glob('*.toml'))

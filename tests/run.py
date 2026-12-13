@@ -7,7 +7,8 @@ have changed since a given second, a screenshot must be close to a reference
 (tests/ref/<name>.png, written with --update), files the game must have
 written must be there (`writes`, globs in the game folder; `removes` names
 the ones to delete afterwards, `keeps` the game's own files to put back as
-they were, `changes` the kept ones that must come out rewritten), and the
+they were, `changes` the ones that must come out rewritten: kept too, and a
+pattern that matches no file fails), and the
 log must not report misses, stack faults or unhandled calls. An `after`
 screen check accepts a matching reference at any captured frame from that
 checkpoint through the replay timeout.
@@ -138,7 +139,8 @@ def run_case(path, update, root=ROOT):
         for f in mod_sheet_files(game_dir):
             kept[f] = open(f, 'rb').read()
         widen(game_dir)
-    for pattern in case.get('keeps', []):         # the game rewrites these (its roster, CHARSAVE.GFF)
+    # the game rewrites these (its roster, CHARSAVE.GFF); the ones it must rewrite are kept too
+    for pattern in case.get('keeps', []) + case.get('changes', []):
         for f in glob.glob(os.path.join(game_dir, pattern)):
             kept[f] = open(f, 'rb').read()
     placed = []
@@ -219,7 +221,10 @@ def run_case(path, update, root=ROOT):
         if not glob.glob(os.path.join(game_dir, pattern)):
             problems.append(f'the game did not write {pattern}')
     for pattern in case.get('changes', []):       # kept files the program must have rewritten
-        for f in glob.glob(os.path.join(game_dir, pattern)):
+        found = glob.glob(os.path.join(game_dir, pattern))
+        if not found:                             # (nothing to compare: the check passed whatever the program did)
+            problems.append(f'no {pattern} in the game folder: the program rewrote none')
+        for f in found:
             if f in kept and open(f, 'rb').read() == kept[f]:
                 problems.append(f'the program left {pattern} as it was')
     for pattern in case.get('removes', []):
