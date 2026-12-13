@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+## 0.2.4 alpha (13 December 2026; for Obsidian Edition 2.21.4)
+
+**Lists for Obsidian Edition 2.21.4's Shattered Lands helper** (13 December, Shattered Lands with the mod)
+- The mod's #758 (the Journal and quests in a new game) changed DSCLOG (md5 `d48374a9`, the same size):
+  its entry lists are in `entries/ds1o-d48374a9`, converged clean in one round (recall, arena, done,
+  spread, pens). The sequel's helper (DSCLOG2 `b8916e91`) is unchanged.
+
 **Edge cases found the way Codex reviews** (13 December; issues #190, #191)
 - A translation's `DSUN_STRINGS.TXT` saved with a UTF-8 mark at its start (Notepad's) is read as
   without it: a first line of notes no longer stops the game's build, and a first line of text is no
@@ -24,6 +31,8 @@ What changed, newest first. The dates are the commits'.
 - The labels over figures read no thing past the sequel's table (the last one was one too far).
 - The Windows play check fails when it should: a missing second picker, and a missing function, fatal
   error or stack overflow in the game's log, fail the run; the desktop step writes its summary first.
+- The Windows play check also fails when the game exits with a code other than 0, even after it read
+  the Loader's party file (Codex's #187, PR #188), with a unit test.
 - `DS_WIDE_MEMDUMP` writes the first megabyte, upper memory and its blocks with it; the driver check
   uses `guest_data` instead of a copy of it.
 
