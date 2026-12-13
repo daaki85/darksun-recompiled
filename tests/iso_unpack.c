@@ -2,7 +2,10 @@
  * program closed) must not leave a folder the next start takes for the whole CD. The image here is
  * made by the test: A.TXT and SUB/B.DAT (two sectors) in MODE2/2352 sectors. And a directory size
  * no image can hold must be refused, not unpacked past the end of a block. And a disk found full
- * only as a file is closed (its last bytes are written then) stops the unpacking as any other. */
+ * only as a file is closed (its last bytes are written then) stops the unpacking as any other.
+ * A start's answer about the CD (iso_prepare) is what main.c acts on: with an image there and its
+ * unpacking failed the start stops and tells the player which it was, the image or the writing;
+ * the game once started all the same, without its CD. */
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -13,6 +16,7 @@
 
 int iso_extract(const char *image_path, const char *out_dir);
 int iso_unpacked(const char *out_dir);
+int iso_prepare(const char *image_path, const char *out_dir);
 
 enum { RAW = 2352, DATA = 2048, SKIP = 24, SECTORS = 23 };
 static uint8_t img[SECTORS * RAW];
@@ -95,16 +99,44 @@ int main(void)
         assert(mkdir(cd, 0755) == 0 && symlink("/dev/full", path) == 0);
         write_image(image, SECTORS, DATA);
         int n = iso_extract(image, cd);
-        if (n != -1 || iso_unpacked(cd)) {
+        if (n != -2 || iso_unpacked(cd)) {                /* (-2: it failed at the writing) */
             fprintf(stderr, "a disk full as A.TXT is closed: the unpacking answered %d, and the folder %s the whole CD\n",
                     n, iso_unpacked(cd) ? "counts as" : "is not");
             return 1;
         }
+        assert(iso_prepare(image, cd) == -2);             /* and so the start stops: the writing */
     }
 
     /* a folder this code did not write (an earlier release's, the player's own copy) is the CD */
     snprintf(path, sizeof path, "%s/own", tmp);
     assert(mkdir(path, 0755) == 0 && iso_unpacked(path));
+
+    /* ---- a start: 1, the folder is the CD; 0, there is no CD and no image to unpack (the game
+     * starts without, as it always did); below 0, the image is there and its unpacking failed: the
+     * start stops, -1 for the image's sake and -2 for the writing's ---- */
+    char game[40];
+    snprintf(game, sizeof game, "%s/game", tmp);
+    snprintf(image, sizeof image, "%s/game.gog", game);
+    snprintf(cd, sizeof cd, "%s/cd", game);
+    assert(mkdir(game, 0755) == 0);
+    assert(iso_prepare(image, cd) == 0);                 /* no folder, no image: no CD */
+    assert(file_size(cd) == -1);                         /* (and nothing made) */
+    write_image(image, SECTORS - 1, DATA);
+    assert(iso_prepare(image, cd) == -1);                /* a short image: stop */
+    assert(iso_prepare(image, cd) == -1);                /* at every start, until the image is whole */
+    assert(remove(image) == 0);
+    assert(iso_prepare(image, cd) == 0);                 /* half a CD and no image left: no CD */
+    write_image(image, SECTORS, DATA);
+    assert(iso_prepare(image, cd) == 1);                 /* the whole image: unpacked at this start */
+    snprintf(path, sizeof path, "%s/SUB/B.DAT", cd);
+    assert(file_size(path) == 3000);
+    assert(remove(image) == 0);
+    assert(iso_prepare(image, cd) == 1);                 /* and the folder is the CD from then on, image or none */
+    /* nothing can be written where the CD's folder should be (here: the folder it is in is not
+     * there; for a player, one that cannot be written, or a full disk): stop, and not the image's fault */
+    write_image(image, SECTORS, DATA);
+    snprintf(cd, sizeof cd, "%s/nowhere/cd", tmp);
+    assert(iso_prepare(image, cd) == -2 && !iso_unpacked(cd));
 
     snprintf(path, sizeof path, "rm -rf %s", tmp);
     assert(system(path) == 0);

@@ -850,22 +850,26 @@ int main(int argc, char **argv)
       int beside = g_cd_dir && !strcmp(g_game->tag, "ds2o");   /* (the mod's folder on D:, the CD on F:) */
       if ((!g_cd_dir || beside) && g_game->cd_sub[0]) {
           snprintf(cd_rel, sizeof cd_rel, "%s/%s", g_game_dir, g_game->cd_sub);
-          struct stat st;
-          extern int iso_extract(const char *, const char *), iso_unpacked(const char *);
-          if (!iso_unpacked(cd_rel)) {
-              /* the CD's files are not unpacked yet (or an unpacking stopped part-way): do it from
-               * GOG's image (once; a minute or so) */
-              char gog[1200]; snprintf(gog, sizeof gog, "%s/game.gog", g_game_dir);
-              if (stat(gog, &st) == 0) {
-                  fprintf(stderr, "[main] unpacking the CD's files from %s into %s (once)\n", gog, cd_rel);
-                  int n = iso_extract(gog, cd_rel);
-                  if (n > 0) fprintf(stderr, "[main] %d files unpacked\n", n);
-              } else fprintf(stderr, "[main] no %s and no game.gog: the CD's files are missing\n", cd_rel);
+          /* the CD's files: if they are not unpacked yet (or an unpacking stopped part-way), they
+           * are now, from GOG's image (once; a few seconds) */
+          extern int iso_prepare(const char *, const char *);
+          char gog[1200]; snprintf(gog, sizeof gog, "%s/game.gog", g_game_dir);
+          int cd = iso_prepare(gog, cd_rel);
+          if (cd < 0) {
+              /* The unpacking failed (iso.c's lines in the log say at which file). The game would
+               * start all the same, without its CD: no music, the CD's speech and scenes missing,
+               * and no word of why. The player is told what to put right instead; the next start
+               * unpacks again. */
+              tell_player(headless, g_game, "The CD couldn't be unpacked",
+                          cd == -2 ? "The files of the game's CD couldn't be written into the game's folder: its disk is full, or the folder can't be written.\n"
+                                     "* Free 100 MB there and make sure the folder can be written, then start the game again."
+                                   : "The game's CD image, game.gog in the game's folder, is damaged or not all there.\n"
+                                     "* Install the game again from GOG, then start it again.", NULL);
+              return 1;
           }
-          if (iso_unpacked(cd_rel)) {
-              if (beside) { g_disc_dir = cd_rel; g_disc_drive = 5; fprintf(stderr, "[main] the CD's files on F: from %s\n", cd_rel); }
-              else g_cd_dir = cd_rel;
-          }
+          if (!cd) fprintf(stderr, "[main] no %s and no game.gog: the CD's files are missing\n", cd_rel);
+          else if (beside) { g_disc_dir = cd_rel; g_disc_drive = 5; fprintf(stderr, "[main] the CD's files on F: from %s\n", cd_rel); }
+          else g_cd_dir = cd_rel;
       } }
     fprintf(stderr, "[main] %s: game %s, build %s\n", g_game->title, g_game_dir, g_build_dir);
     g_cpu = &g_cpu_state;
