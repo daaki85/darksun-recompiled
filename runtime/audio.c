@@ -63,7 +63,15 @@ static void render(int16_t *out, int frames)
 static void callback(void *ud, Uint8 *stream, int len)
 {
     (void)ud;
+    uint64_t now = host_us();
     render((int16_t *)stream, len / 4);
+    /* The device asks for its frames at its own pace, and that can be more than time has passed:
+     * a device a little faster than the PC's clock, or one that takes several buffers at a time.
+     * The rendering must not pass the PC's clock for it: the writes of the time ahead are not made
+     * yet, and from then on each would be applied only at the start of the next buffer (nothing
+     * else brings the clock back). Held at the PC's clock, the buffer to come renders those moments
+     * again, with their writes: the music waits for as long as the device was ahead, once. */
+    if (g_render_t > now) g_render_t = now;
 }
 
 /* --wav FILE: the output goes to a file as well (or instead, with no device),

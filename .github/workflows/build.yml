@@ -125,7 +125,7 @@ jobs:
         run: sh tests/dos_units.sh
       - name: CD unit tests (unpacking the sequel's CD image, a music track's end)
         run: sh tests/cd_units.sh
-      - name: Sound unit tests (the Sound Blaster's DSP commands and their data bytes)
+      - name: Sound unit tests (the Sound Blaster's DSP commands and their data bytes, the sound output's clock)
         run: sh tests/sound_units.sh
       - name: Check Ravager sprite bounds, draw signatures and rim clicks
         run: |
