@@ -27,6 +27,20 @@ static uint64_t g_render_t;        /* host time the rendering has reached: whole
 static uint32_t g_render_part;     /* and the rest of it in RATEths of one */
 static int g_on;
 
+/* How loud the Sound Blaster plays, as its mixer says (opl.c, where the rule is): what the digital
+ * sound and the FM chip's samples are multiplied by, in 8192ths, left and right. They are DOSBox
+ * 0.74's levels, and there the FM chip's samples count twice besides (its FM channel's scale). Set
+ * by the game's thread as a driver writes the mixer and read by the sound device's: each is one
+ * whole number, and a buffer that takes the old one for a few frames more is not heard. */
+#define FM_SCALE 2
+static volatile int g_voice[2] = { 8192, 8192 }, g_fm[2] = { 8192, 8192 };
+
+void audio_volumes(int voice_l, int voice_r, int fm_l, int fm_r)
+{
+    g_voice[0] = voice_l; g_voice[1] = voice_r;
+    g_fm[0] = fm_l; g_fm[1] = fm_r;
+}
+
 void audio_opl_write(int bank, uint8_t reg, uint8_t val)
 {
     unsigned w = g_qw, n = (w + 1) % QUEUE;
@@ -48,11 +62,14 @@ static void render(int16_t *out, int frames)
             g_qr = (g_qr + 1) % QUEUE;
         }
         OPL3_Generate(&g_chip, out + 2 * i);
-        { extern int16_t sb_sample(unsigned); int16_t d = sb_sample(RATE);
+        { extern int16_t sb_sample(unsigned); int d = sb_sample(RATE);
           extern void cd_sample(unsigned, int *, int *); int cl, cr; cd_sample(RATE, &cl, &cr);
           extern void mpu_sample(unsigned, int *, int *); int ml, mr; mpu_sample(RATE, &ml, &mr);
           extern void gus_sample(uint64_t, int *, int *); int gl, gr; gus_sample(t, &gl, &gr);
-          int l = out[2 * i] + d + cl + ml + gl, r = out[2 * i + 1] + d + cr + mr + gr;
+          /* (the card's own two sources under its mixer's volumes; the CD, the MT-32 and the
+           * UltraSound are not behind that mixer, here as in DOSBox) */
+          int l = out[2 * i] * FM_SCALE * g_fm[0] / 8192 + d * g_voice[0] / 8192 + cl + ml + gl,
+              r = out[2 * i + 1] * FM_SCALE * g_fm[1] / 8192 + d * g_voice[1] / 8192 + cr + mr + gr;
           out[2 * i] = (int16_t)(l > 32767 ? 32767 : l < -32768 ? -32768 : l);
           out[2 * i + 1] = (int16_t)(r > 32767 ? 32767 : r < -32768 ? -32768 : r); }
     }

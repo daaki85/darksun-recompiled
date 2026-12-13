@@ -5,9 +5,11 @@
  * and effects go through this DSP. */
 #include "../runtime/runtime.h"
 #include <assert.h>
+#include <string.h>
 
 int sb_port_in(uint16_t port, uint8_t *v);
 int sb_port_out(uint16_t port, uint8_t v);
+int16_t sb_sample(unsigned out_rate);
 
 /* what sb.c needs of the rest of the program */
 static CPU cpu;
@@ -38,6 +40,42 @@ static const struct { uint8_t cmd, data; } cmds[] = {
     { 0xD0, 0 }, { 0xD1, 0 }, { 0xD3, 0 }, { 0xD4, 0 }, { 0xD8, 0 }, { 0xDA, 0 }, { 0xE0, 1 }, { 0xE1, 0 }, { 0xE2, 1 },
     { 0xE4, 1 }, { 0xE8, 0 }, { 0xF2, 0 } };
 
+/* A DMA stream goes out along a straight line from each sample to the next, as DOSBox's mixer
+ * plays it: a sample's level is reached as the next one is taken. Held at each sample's level
+ * instead, a hissing sound came out up to 2.7 dB louder than in DOSBox with the same loudest
+ * sample (Shattered Lands' sounds 53 and 96, recorded on both). 10,000 Hz played at 40,000 is
+ * four frames to a sample; the block's last byte ends the play, and the output is silence. */
+static int dma_line(void)
+{
+    static const uint8_t pcm[] = { 228, 28, 128, 228 };              /* +100, -100, 0 and +100, 256 times each */
+    static const int want[] = { 0, 0, 0, 0,                          /* silence until the first sample is taken, */
+                                6400, 12800, 19200, 25600,           /* up to it, */
+                                12800, 0, -12800, -25600,            /* down to the second, */
+                                -19200, -12800, -6400, 0,            /* up to the third as the last is taken: the end, */
+                                0, 0 };                              /* and silence */
+    static uint8_t memory[0x100000];
+    cpu.mem = memory;
+    reset();
+    memcpy(cpu.mem + 0x21000, pcm, sizeof pcm);
+    sb_port_out(0x0A, 5);                                            /* DMA channel 1 masked, */
+    sb_port_out(0x0C, 0); sb_port_out(0x0B, 0x49);                   /* a single cycle from memory, */
+    sb_port_out(0x02, 0x00); sb_port_out(0x02, 0x10); sb_port_out(0x83, 0x02);      /* at 2000:1000, */
+    sb_port_out(0x03, sizeof pcm - 1); sb_port_out(0x03, 0);         /* its four bytes, */
+    sb_port_out(0x0A, 1);                                            /* and let go */
+    dsp(0xD1);                                                       /* the speaker on */
+    dsp(0x40); dsp(156);                                             /* 1,000,000 / (256 - 156) = 10,000 Hz */
+    dsp(0x14); dsp(sizeof pcm - 1); dsp(0);                          /* play the four bytes once */
+    for (unsigned i = 0; i < sizeof want / sizeof *want; i++) {
+        int got = sb_sample(40000);
+        if (got != want[i]) {
+            fprintf(stderr, "a DMA stream, frame %u: the output is %d, a straight line between its samples gives %d\n", i + 1, got, want[i]);
+            return 1;
+        }
+    }
+    if (irqs != 1) { fprintf(stderr, "a DMA block of four bytes asked for %d interrupts at its end, not 1\n", irqs); return 1; }
+    return 0;
+}
+
 int main(void)
 {
     /* the version: 3.02, a Sound Blaster Pro 2 */
@@ -65,6 +103,7 @@ int main(void)
         dsp(0xF2);
         if (irqs != own + 1) { fprintf(stderr, "DSP command %02Xh took more than its %d data bytes\n", cmds[i].cmd, cmds[i].data); return 1; }
     }
+    if (dma_line()) return 1;
     puts("Sound Blaster DSP tests passed");
     return 0;
 }
