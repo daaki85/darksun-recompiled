@@ -46,6 +46,8 @@ SAVE=${PENS_SAVE:-$MOD/../playtest/saves/pens-kurzak-door}
 [ -n "$RAVAGER" ] && DS_RULES=$(cd "$MOD" && python3 -c "from dsloader import ravager; print('%08X' % (0x$DS_RULES & ravager.RULES_PORTED))")
 export DS_RULES; echo "rules $DS_RULES"
 DSUN=${DSUN:-build/cmake/dsun}
+# (with no program to run, no run's log has a miss in it: a clean round, and CONVERGE_DONE)
+[ -x "$DSUN" ] || { echo "converge_mod.sh: no program $DSUN to run (tools/build_all.sh makes it, with the mod's folder)" >&2; exit 1; }
 copy_game() {  # FOLDER: a copy of game/$G to write to, the big files linked
   mkdir -p $1
   for f in game/$G/*; do

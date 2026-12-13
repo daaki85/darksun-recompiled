@@ -102,6 +102,16 @@ class ConvergeMod(unittest.TestCase):
         self.assertNotIn('relifted', out.stdout)
         self.assertEqual(calls[-1], 'cmake -S')
 
+    def test_no_program_is_not_converged(self):
+        """With no program to run (not built yet, a wrong $DSUN) no run's log has a miss in it: that
+        counted as a clean round, and the script ended with CONVERGE_DONE and exit status 0."""
+        (self.root / 'build/cmake/dsun').unlink()
+        out, calls = self.run_script()
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn('converge_mod.sh: no program build/cmake/dsun', out.stderr)
+        self.assertNotIn('clean after round', out.stdout)
+        self.assertNotIn('CONVERGE_DONE', out.stdout)
+
 
 if __name__ == '__main__':
     unittest.main()
