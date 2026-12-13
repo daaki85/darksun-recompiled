@@ -97,3 +97,26 @@ class LongerStringMoved(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TheFile(unittest.TestCase):
+    """The translation's file as an editor may save it (read_file, unescape): no game build needed."""
+
+    def read(self, data):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'DSUN_STRINGS.TXT')
+            with open(path, 'wb') as f:
+                f.write(data)
+            return game_strings.read_file(path)
+
+    def test_byte_order_mark(self):
+        """Notepad's UTF-8 mark at the start: neither an error on a first line of notes nor part of the
+        first line's English (which was then never found)."""
+        self.assertEqual(self.read(b'\xef\xbb\xbf# notes\nQUIT\tKRAJ\n'), [(2, b'QUIT', b'KRAJ')])
+        self.assertEqual(self.read(b'\xef\xbb\xbfQUIT\tKRAJ\n'), [(1, b'QUIT', b'KRAJ')])
+
+    def test_hex_escape_takes_two_hex_digits(self):
+        bs = b'\\'
+        self.assertEqual(game_strings.unescape(bs + b'x41B'), b'AB')
+        for odd in (b'x4 A', b'x+fA', b'x-1A', b'x 4A', b'x4'):  # (not two hex digits: kept as written)
+            self.assertEqual(game_strings.unescape(bs + odd), bs + odd, odd)

@@ -35,9 +35,9 @@ The file is the player's, DSUN_STRINGS.TXT beside the game's DSUN.EXE: one strin
     @2E6A<TAB>the translation        (the string at that offset of DGROUP, when the text is not enough)
 
 as raw 8-bit bytes (the codes of the game's font, whatever the translation draws there), with
-\\t, \\n, \\r, \\\\ and \\xHH for what a line cannot hold. Lines starting with # are notes. Every
-string of the game with exactly the text on the left (a whole string, not part of one) is
-replaced. The report, strings.log in the build folder, says what became of each line.
+\\t, \\n, \\r, \\\\ and \\xHH for what a line cannot hold. Lines starting with # are notes. A UTF-8 mark at
+the file's start (Notepad's) is passed over. Every string of the game with exactly the text on
+the left (a whole string, not part of one) is replaced. The report, strings.log in the build folder, says what became of each line.
 
     python3 tools/game_strings.py build/ds1 game/ds1/DSUN_STRINGS.TXT
     python3 tools/game_strings.py build/ds1 --check     (no file: what the game's strings would take)
@@ -66,6 +66,10 @@ def u16(b, o):
 
 # ---- the file ----------------------------------------------------------------------------------
 
+HEX_DIGITS = b'0123456789abcdefABCDEF'
+BOM = b'\xef\xbb\xbf'                    # UTF-8's mark, which Notepad may put first (#190)
+
+
 def unescape(raw):
     out, i = bytearray(), 0
     while i < len(raw):
@@ -74,11 +78,9 @@ def unescape(raw):
             n = raw[i + 1]
             if n in b'tnr\\':
                 out.append({0x74: 9, 0x6E: 10, 0x72: 13, 0x5C: 0x5C}[n]); i += 2; continue
-            if n == 0x78 and i + 3 < len(raw) + 0:   # \xHH
-                try:
-                    out.append(int(raw[i + 2:i + 4].decode('ascii'), 16)); i += 4; continue
-                except ValueError:
-                    pass
+            hh = raw[i + 2:i + 4]
+            if n == 0x78 and len(hh) == 2 and all(c in HEX_DIGITS for c in hh):   # \xHH: two hex digits, no
+                out.append(int(hh, 16)); i += 4; continue                       # space or sign (#190)
         out.append(c); i += 1
     return bytes(out)
 
@@ -86,7 +88,10 @@ def unescape(raw):
 def read_file(path):
     """[(line number, key, new text)]: key is bytes (the English) or an int (@offset)."""
     entries = []
-    for n, line in enumerate(open(path, 'rb').read().split(b'\n'), 1):
+    data = open(path, 'rb').read()
+    if data.startswith(BOM):                      # (an editor's mark, not the first line's English)
+        data = data[len(BOM):]
+    for n, line in enumerate(data.split(b'\n'), 1):
         line = line.rstrip(b'\r')
         if not line.strip() or line.lstrip().startswith(b'#'):
             continue
