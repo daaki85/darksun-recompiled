@@ -184,6 +184,7 @@ int main(void)
 
     fill(c, BYTES(0x200), 1);                               /* a smaller size, the same size: where it is, its bytes kept */
     assert(far_realloc(c, BYTES(0x100)) == c && far_realloc(c, BYTES(0x100)) == c);
+    assert(far_realloc(c + 0x10, BYTES(0x100)) == c);       /* (the block is told by the segment alone, as Borland's does: its own pointer) */
     assert(filled(c, BYTES(0x100), 1));
     far_free(c);
 
@@ -244,6 +245,7 @@ int main(void)
     pass = cpu; pass.mem = copy; at = &pass; wide_drawing = 1;
 
     assert(far_realloc(a, BYTES(0x100)) == a);              /* a smaller size: where it is */
+    assert(far_realloc(a + 0x10, BYTES(0x100)) == a);       /* (its own pointer, as outside a pass) */
     /* It grows: the pass may take no upper memory (the free piece is the real game's to give out), so it
      * moves into Borland's heap, the copy's, with its bytes; a farmalloc in a pass goes there too. */
     uint32_t q = far_realloc(a, BYTES(0x600));

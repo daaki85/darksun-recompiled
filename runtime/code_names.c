@@ -194,13 +194,13 @@ static int borland_moves(CPU *cpu, int i, uint32_t n)
 static int pass_far_heap(CPU *cpu, int kind)
 {
     if (kind == 0) return 0;
-    uint16_t off = mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + 4)), seg = mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + 6));
+    uint16_t seg = mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + 6));
     int i = seg >= g_lo && seg < g_hi ? up_find(seg) : -1;
     if (i < 0) return 0;                      /* (one of Borland's, or NULL: Borland's own, in the copy) */
     if (kind == 2) {
         uint32_t n = stack32(cpu, 8);
         if (!n) cpu->dx = cpu->ax = 0;        /* (freed: no pointer, the block kept as farfree's) */
-        else if (n <= 0xFFF0u - 4u && ((n + 4 + 15) >> 4) <= g_blk[i].paras) { cpu->dx = seg; cpu->ax = off; }
+        else if (n <= 0xFFF0u - 4u && ((n + 4 + 15) >> 4) <= g_blk[i].paras) { cpu->dx = seg; cpu->ax = 4; }
         else return borland_moves(cpu, i, n);
     }
     cpu->sp += 4;                             /* the far return the caller's call pushed (as recomp_far_heap's own answers) */
