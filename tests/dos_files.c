@@ -13,6 +13,7 @@
  *   AH=4Eh, 4Fh (find first, find next): a search is its DTA's, as DOS keeps it in the DTA's first 21 bytes, so
  *   searches in DTAs of their own run side by side, and a DTA moved or copied goes on with its search; names
  *   match a template as DOS matches them.
+ *   AH=4Eh, 4Fh: the time of a file found is one DOS's calendar has (1980 to 2107).
  *   AH=3Fh (read) with its buffer in video memory: the bytes go through the VGA, as a program's own writes there.
  *   AH=40h (write) from video memory: the bytes the VGA gives a program that reads there.
  *   AH=48h, 49h, 4Ah (allocate, free, resize) on a chain of memory control blocks that is no longer whole: AX=7
@@ -23,7 +24,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
+#include <utime.h>
 
 /* what dos.c needs of the rest of the program */
 static const GameDesc game = { .psp = 0x1000 };
@@ -121,6 +124,19 @@ static void put_in(const char *folder, const char *name, const char *text)   /* 
     char path[256]; snprintf(path, sizeof path, "%s/%s", folder, name);
     FILE *f = fopen(path, "wb"); assert(f); fputs(text, f); fclose(f);
 }
+
+/* Gives a file of the game's folder this time (the computer's own time, as DOS's is); 0 if the computer's clock
+ * does not reach it (a time_t of 32 bits ends in 2038) or the folder's disk cannot keep it */
+static int file_time(const char *name, int year, int month, int day, int hour, int minute, int second)
+{
+    char path[256]; snprintf(path, sizeof path, "%s/%s", dir, name);
+    struct tm tm = { .tm_year = year - 1900, .tm_mon = month - 1, .tm_mday = day, .tm_hour = hour, .tm_min = minute, .tm_sec = second, .tm_isdst = -1 };
+    struct utimbuf times; struct stat st;
+    times.actime = times.modtime = mktime(&tm);
+    if (times.modtime == (time_t)-1) return 0;
+    return !utime(path, &times) && !stat(path, &st) && st.st_mtime == times.modtime;
+}
+static unsigned found16(int at) { return cpu.mem[0x10080 + at] | cpu.mem[0x10080 + at + 1] << 8; }   /* a word of the DTA at PSP:0080h */
 
 static int read_file(uint16_t h, uint16_t seg, uint16_t off, uint16_t count)   /* AH=3Fh: 1 if it set carry (AX: the bytes read) */
 {
@@ -364,6 +380,16 @@ int main(void)
     assert(find_all("C:\\PAT\\A.B", 0, list) == 1 && find_all("C:\\PAT\\A.?", 0, list) == 1 && find_all("C:\\PAT\\A.BB", 0, list) == 0);
     assert(find_all("C:\\PAT\\SUB", 0x10, list) == 1 && cpu.mem[0x10080 + 0x15] == 0x10);
     assert(!find_first("C:\\PAT\\SAVE1.*", 0) && cpu.mem[0x10080 + 0x15] == 0x20 && cpu.mem[0x10080 + 0x1A] == 5 && !cpu.mem[0x10080 + 0x1B]);
+
+    /* The time of a file found, as DOS writes one: hours, minutes and seconds / 2 at DTA+16h, the year from 1980 in
+     * 7 bits, the month and the day at DTA+18h. DOS's calendar runs from 1980 to 2107: a file from before or after
+     * it gets the nearest day DOS has, not a date made of the bits that will not fit */
+    assert(file_time("PAT/SAVE1.SAV", 1994, 5, 17, 13, 45, 10));
+    assert(!find_first("C:\\PAT\\SAVE1.SAV", 0) && found16(0x16) == 0x6DA5 && found16(0x18) == 0x1CB1);
+    assert(file_time("PAT/SAVE1.SAV", 1975, 6, 15, 12, 0, 0));
+    assert(!find_first("C:\\PAT\\SAVE1.SAV", 0) && found16(0x16) == 0x0000 && found16(0x18) == 0x0021);   /* 1980-01-01, 0:00:00 */
+    if (file_time("PAT/SAVE1.SAV", 2200, 6, 15, 12, 0, 0))  /* (where the disk keeps such a year) */
+        assert(!find_first("C:\\PAT\\SAVE1.SAV", 0) && found16(0x16) == 0xBF7D && found16(0x18) == 0xFF9F);   /* 2107-12-31, 23:59:58 */
 
     /* AH=3Fh with its buffer in video memory. The VGA's planes are behind A000h-AFFFh, not the memory array: the
      * bytes read go through the VGA, as the bytes a program stores there itself do (a picture read straight to the

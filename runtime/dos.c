@@ -447,6 +447,19 @@ static int fcb_name(const char *name, uint8_t fcb[11], int is_template)
     return 1;
 }
 
+/* A file's time as DOS writes one: the date in *DATE (the year from 1980 in 7 bits, the month, the
+ * day), the time returned (hours, minutes, seconds / 2). DOS's calendar runs from 1980 to 2107: a
+ * time outside it becomes the nearest day DOS has, and so does one localtime() has no answer for
+ * (NULL: on Windows, any time before 1970). */
+static uint16_t dos_time(time_t when, uint16_t *date)
+{
+    struct tm *t = localtime(&when);
+    if (!t || t->tm_year < 80) { *date = 0x0021; return 0; }            /* 1980-01-01, 0:00:00 */
+    if (t->tm_year > 207) { *date = 0xFF9F; return 0xBF7D; }            /* 2107-12-31, 23:59:58 */
+    *date = (uint16_t)(((t->tm_year - 80) << 9) | ((t->tm_mon + 1) << 5) | t->tm_mday);
+    return (uint16_t)((t->tm_hour << 11) | (t->tm_min << 5) | (t->tm_sec / 2));
+}
+
 /* The next file of the search the DTA at M holds, in the host folder FOLDER; 0 when there is none. */
 static int find_next(const char *folder, uint8_t *m)
 {
@@ -467,9 +480,7 @@ static int find_next(const char *folder, uint8_t *m)
         int dir = S_ISDIR(st.st_mode);
         if (dir && !(m[DTA_ATTR] & 0x10)) continue;
         m[0x15] = dir ? 0x10 : 0x20;
-        struct tm *t = localtime(&st.st_mtime);
-        uint16_t ftime = (uint16_t)((t->tm_hour << 11) | (t->tm_min << 5) | (t->tm_sec / 2));
-        uint16_t fdate = (uint16_t)(((t->tm_year - 80) << 9) | ((t->tm_mon + 1) << 5) | t->tm_mday);
+        uint16_t fdate, ftime = dos_time(st.st_mtime, &fdate);
         m[0x16] = (uint8_t)ftime; m[0x17] = (uint8_t)(ftime >> 8);
         m[0x18] = (uint8_t)fdate; m[0x19] = (uint8_t)(fdate >> 8);
         uint32_t sz = (uint32_t)st.st_size;
