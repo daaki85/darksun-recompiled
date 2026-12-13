@@ -338,6 +338,13 @@ ship, which is why), unless the program is given an MT-32's ROMs
 ([Gravis UltraSound music](#gravis-ultrasound-music)). A General MIDI
 synthesizer or MIDI device on the computer is not used.
 
+Everything is as loud as in GOG's DOSBox (0.74, as GOG sets it up): speech
+and effects at the level the game menu's SOUND EFFECT VOLUME bar sets (both
+games start it at half, where an effect plays about 21 dB under its
+recording; the mod's Loader starts Wake of the Ravager with it full, its
+speech as loud as its music), the FM music at DOSBox's level for the chip,
+and the CD's music as it was recorded, which no bar changes there or here.
+
 On Linux, ALSA may print a few configuration errors at start when no sound
 device is configured; they are harmless.
 

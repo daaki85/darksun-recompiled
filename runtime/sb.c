@@ -8,6 +8,12 @@
  * (block size with 48h, start with 1Ch), taking an interrupt at the end of
  * every block to refill the half just played. All of that is here; the DMA
  * buffer is read straight from guest memory as the audio clock consumes it.
+ * A sample goes out at its full 16-bit value, 256 times the 8-bit one: how
+ * loud it is played is the mixer's voice volume (opl.c), applied in audio.c.
+ * Between two samples the output moves along a straight line, reaching a
+ * sample's level as the next one is taken, as DOSBox's mixer plays a stream
+ * (held at each level instead, a hissing sound was up to 2.7 dB louder than
+ * DOSBox's with the same loudest sample).
  */
 #include "runtime.h"
 #include <string.h>
@@ -35,7 +41,8 @@ static struct {
 } dma;
 
 static double g_pos;             /* fractional sample position in the DMA stream */
-static int g_last;               /* the last sample taken (for holding) */
+static int g_last;               /* the last sample taken: the level the output is moving to, or holds */
+static int g_prev;               /* the one before it: the level the output is moving from */
 
 static void dsp_out(uint8_t v) { dsp.out[dsp.out_w++ & 7] = v; }
 
@@ -88,7 +95,7 @@ static void dsp_command(uint8_t v)
     case 0xD4: dsp.paused = 0; break;
     case 0xDA: dsp.autoinit = 0; break;                  /* stop at the end of this block */
     case 0xF2: dsp.irq_pending = 1; irq_raise(SB_IRQ); break;
-    case 0x10: g_last = ((int)dsp.cmd[1] - 128) << 6; break;   /* direct DAC */
+    case 0x10: g_prev = g_last = ((int)dsp.cmd[1] - 128) * 256; break;   /* direct DAC */
     default: trace("[sb] DSP command %02X\n", c); break;
     }
 }
@@ -152,7 +159,7 @@ int sb_port_out(uint16_t port, uint8_t v)
             dsp.reset_state = 0;
             memset(&dsp, 0, sizeof dsp);
             dsp_out(0xAA);
-            g_last = 0;
+            g_prev = g_last = 0;
         }
         return 1;
     case SB_BASE + 0xC: dsp_command(v); return 1;
@@ -171,18 +178,21 @@ int16_t sb_sample(unsigned out_rate)
         g_pos -= 1.0;
         if (dma.left[SB_DMA] <= 0) {
             if (dma.mode[SB_DMA] & 0x10) dma_reload(SB_DMA);     /* auto-initialize */
-            else { dsp.playing = 0; g_last = 0; break; }
+            else { dsp.playing = 0; g_prev = g_last = 0; break; }
         }
         uint32_t a = dma.cur[SB_DMA] & 0xFFFFF;
-        g_last = ((int)g_cpu->mem[a] - 128) << 6;
+        g_prev = g_last;
+        g_last = ((int)g_cpu->mem[a] - 128) * 256;
         dma.cur[SB_DMA] = (dma.cur[SB_DMA] & 0xF0000) | ((dma.cur[SB_DMA] + 1) & 0xFFFF);   /* a channel never crosses a page */
         dma.left[SB_DMA]--;
         if (--dsp.block_left == 0) {
             dsp.irq_pending = 1;
             irq_raise(SB_IRQ);
             if (dsp.autoinit) dsp.block_left = dsp.block + 1;
-            else { dsp.playing = 0; g_last = 0; }      /* back to silence, not the last level */
+            else { dsp.playing = 0; g_prev = g_last = 0; }      /* back to silence, not the last level */
         }
     }
-    return (int16_t)(dsp.speaker ? g_last : 0);
+    if (!dsp.speaker) return 0;
+    if (!dsp.playing) return (int16_t)g_last;
+    return (int16_t)(g_prev + (int)((g_last - g_prev) * g_pos));    /* (the part of the way from the one to the other) */
 }
