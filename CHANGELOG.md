@@ -8,6 +8,23 @@ What changed, newest first. The dates are the commits'.
 (DSCLOG) and `entries/ds2o-cfdb39cf` (DSCLOG2), both converged clean in round 1; `mod-done`'s weapon window picture is the new
 art, with only the specialties the fighter can take. #797 is merged, so CI plays obsidian-edition again.
 
+**The build tools: a failed run is no clean convergence round** (13 December; Codex's review of #194)
+- `tools/converge.sh` threw away the exit status of the run it starts, and a program that could not start, or fell
+  over where no entry was missing, has no miss in its log either: "round 1: 0 misses; no new address", exit status
+  0, as a converged list. A round with no new address is now clean only when its run ended with exit code 0, or
+  with `EXIT` for a program that ends with a code of its own (the transfer utility: `EXIT=211`, as
+  `docs/BUILDING.md` now has it); any other end stops the script with 1 and says which. Rounds that each found a
+  new address, the last one too, ended it with 0 as well: now 2 ("not converged yet, run it again"), and `ROUNDS`
+  sets how many. Whether a run added to the list was told by `md5sum ... | cut`, which has cut's exit status: with
+  no `md5sum` on the machine, or a list it could not read, the first round was the last whatever it found (Codex's
+  review of #197). The list is read with POSIX's `cksum`, and one that cannot be read stops the script. Four tests
+  that failed first, two controls, and the real transfer utility run through the script.
+
+**Wake of the Ravager's RECALL with the mod** (13 December)
+- **Wake of the Ravager's RECALL no longer ends the program** with "Stack overflow!" (with the mod, 4:3 and
+  wide): the helper's jump into the middle of the die routine had no entry for this release of DSCLOG2
+  (`entries/ds2o-b8916e91`). New test `wotr-mod-recall`, which failed first.
+
 **The sound is as loud as in DOSBox** (13 December, both games; Daaki's ask: "have recompiled match the dosbox
 levels"). Speech, effects and music now play at the levels of GOG's DOSBox 0.74, read from its source and then
 measured there and here on the same sounds (the mod's `playtest/logs/2026-12-13-recompiled-sound-levels.md`;
