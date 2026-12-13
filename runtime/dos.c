@@ -537,10 +537,12 @@ void dos_service(CPU *cpu)
     case 0x3C: case 0x5B: {
         guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
         host_path(name, path, sizeof path, 0);
-        int fd = open(path, O_RDWR | O_CREAT | O_TRUNC | O_BINARY, 0644);
+        /* (5Bh makes a new file only: one that is there stays as it is, "file exists") */
+        int fd = open(path, O_RDWR | O_CREAT | (ah == 0x5B ? O_EXCL : O_TRUNC) | O_BINARY, 0644);
+        int exists = fd < 0 && errno == EEXIST;
         trace("[dos] create %s -> %s\n", name, fd >= 0 ? "ok" : "failed");
         int h = fd >= 0 ? new_handle(fd) : -1;
-        if (h < 0) { if (fd >= 0) close(fd); fail(cpu, fd >= 0 ? 4 : 3); break; }
+        if (h < 0) { if (fd >= 0) close(fd); fail(cpu, fd >= 0 ? 4 : exists ? 0x50 : 3); break; }
         cpu->ax = (uint16_t)h; set_cf(cpu, 0);
         break; }
     case 0x3D: {
