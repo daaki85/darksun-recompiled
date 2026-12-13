@@ -23,6 +23,8 @@ What changed, newest first. The dates are the commits'.
 - The labels over figures read no thing past the sequel's table (the last one was one too far).
 - The Windows play check fails when it should: a missing second picker, and a missing function, fatal
   error or stack overflow in the game's log, fail the run; the desktop step writes its summary first.
+- The Windows play check also fails when the game exits with a code other than 0, even after it read
+  the Loader's party file (Codex's #187, PR #188), with a unit test.
 - `DS_WIDE_MEMDUMP` writes the first megabyte, upper memory and its blocks with it; the driver check
   uses `guest_data` instead of a copy of it.
 
