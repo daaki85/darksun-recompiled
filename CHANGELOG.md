@@ -4,6 +4,62 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The audit's open leads, second round** (13 December, both games; every fix has a test that failed first)
+- **A failed unpacking of Wake of the Ravager's CD stops the start and says why.** The game started without its
+  CD: no music, the CD's speech and scenes missing, and no word of it. A window, "The CD couldn't be unpacked",
+  now says whether `game.gog` is damaged or the game's folder could not be written (headless: the same text on
+  a `[say]` line, exit status 1), and the next start unpacks again. A disk found full only as a file is closed
+  went unnoticed, and the folder could pass for the whole CD. The unpacking's log lines begin `[cd]`.
+- **A cut-short CD track ends.** A `TrackNN.ogg` that holds less sound than its last page says (pages lost from
+  its middle, or one the decoder cannot read) left the drive "playing" for good, and the game, which waits for
+  the drive, got no more music. A track ends where its sound ends. The 40 real tracks end as before.
+- **The music's clock** (`runtime/audio.c`, both games): it could pass the PC's clock, and from then on every
+  note was placed at a buffer's start, 20 ms apart: from the program's start with a sound device that takes two
+  buffers at a time. It is held at the PC's clock at each buffer's end. It also lost the part of each buffer's
+  length under a microsecond, 48 millionths of the time: the FM music fell 60 ms behind every 21 minutes, then
+  skipped ahead. Proved with a stand-in for the sound device (`tests/audio_clock.c`) and counted in the real
+  program on SDL's dummy device; not heard on a real sound card.
+- **The Sound Blaster's DSP** ran the data byte of four commands (E0h, E2h, 38h, 24h) as a command of its own.
+  Neither game's driver sends them.
+- **INT 21h's file calls** (`runtime/dos.c`; neither game is known to meet these). A path with `..` reached the
+  host's folders above the game's: `.` and `..` are taken out of a path first, as DOS does, and a path that
+  climbs above its drive's root is "path not found". Find-first with a drive and no backslash (`D:*.*`)
+  searched the game's folder: the folder is now the one an open of the same path reads. One search was kept for
+  the whole program: a search is its DTA's now (DOS 5's layout in the DTA's first bytes), so searches under way
+  side by side, and a DTA moved or copied, each go on with their own; names are matched in 8.3 form, so a host
+  file DOS could not name is not listed. A read into video memory (AH=3Fh) and a write from it (AH=40h) went to
+  the memory array under the VGA's planes. A file from outside DOS's calendar (before 1980, after 2107) got a
+  date made of the bits that did not fit. Delete (AH=41h) removed an empty folder on Linux.
+- **INT 21h's memory calls**: allocate, resize and free walked the chain of memory control blocks unchecked, so
+  a destroyed header could make them run for ever or hand out memory inside a live block. A broken chain is
+  error 7, "memory control blocks destroyed", with one log line; free still frees a block whose own header is
+  whole.
+- **The XMS driver's move** took a length near 4 GB at a video memory address for a move inside video memory.
+  **The mouse driver's limits** (INT 33h functions 07h, 08h) given the larger first mirrored the pointer, and a
+  minimum one above the maximum made function 04h divide by zero.
+- **farrealloc of an upper-memory block that must grow** answered no memory whenever upper memory had no free
+  piece of the new size, though the game's own heap had room (always for a size above 65,516 bytes, and always
+  inside a wide pass). That one call is left to the game's own farrealloc now. Inside a pass, an upper block
+  that stays where it is is answered seg:0004, as outside one. Latent: neither game calls farrealloc.
+- **The build tools**: `build_mod.sh`, `converge.sh`, `converge_mod.sh` and `rebuild.sh` went on after a failed
+  step, as `build_all.sh` did before the first round (each step's output was piped into `head`, `tail`, `cut` or
+  `grep`): they share `tools/step.sh` now, and a failed step or compile stops them. `converge_mod.sh` also
+  called a round clean when the program could not be run, its set-up failed or a run ended badly with no miss.
+  `stage_release_builder.sh` staged a builder with no tools and no entry lists when `git ls-files` failed.
+  `build_all.sh`, given a mod folder that is not the mod's, built without the mod and said nothing.
+  `bench_title.sh` threw away the exit status of the run it timed.
+- **The player's builder** (`tools/build_game.py`): with a name twice in a folder in different case (`DSUN.EXE`
+  and `dsun.exe`, on Linux) it took whichever the folder listed first. The name as the game ships it wins; two
+  translations (`DSUN_STRINGS.TXT`) or two `RESOURCE.GFF` stop the build and are named, and
+  `tools/game_strings.sh` does the same.
+- **The regression suite** (`tests/run.py`): `changes` passed when its pattern matched no file, and `writes` was
+  met by a save left over from before the run. Both compare now.
+- **Downloads are checked**: innoextract's zip (CI's Windows jobs run it on the installers) and SDL2's MinGW
+  package (its SDL2.dll goes into the release) against a SHA-256 each; `tests/unit/test_downloads.py` demands a
+  check after every download. One is left and listed there: Python's embeddable zip for the Windows release.
+- New CI step `tests/sound_units.sh` (the DSP's commands, the sound clock); `tests/cd_units.sh` also plays tracks
+  to their end; the unit tests went from 51 to 105.
+
 **A bug hunt over the runtime's core, its CD and builder code and the build tools, with a cleanup** (13 December, both games)
 - **DOS calls answered as DOS answers them** (`runtime/dos.c`). "Create a new file" (INT 21h AH=5Bh) emptied a
   file that was already there and gave a handle to it: it fails with "file exists" and the file stays. A
