@@ -506,6 +506,21 @@ static int con_line(CPU *cpu, char *line, int max)
     return len;
 }
 
+/* COUNT bytes of a file into guest memory at LIN (AH=3Fh): read()'s answer. Video memory is not the
+ * memory array: the VGA's planes are behind A000h-AFFFh (vga.c), and what a byte stored there does is
+ * the VGA's to say (the map mask, the write mode, the latches). So the bytes of a read that reaches
+ * into it go where the processor would store them, one by one; any other read goes straight into
+ * the array. */
+static ssize_t read_to_guest(CPU *cpu, int fd, uint32_t lin, unsigned count)
+{
+    if (lin >= 0xB0000 || lin + count <= 0xA0000) return read(fd, cpu->mem + lin, count);
+    uint8_t bytes[0x10000];
+    ssize_t n = read(fd, bytes, count);
+    for (ssize_t i = 0; i < n; i++)
+        if (!recomp_mem_write8(cpu, lin + (uint32_t)i, bytes[i])) cpu->mem[lin + i] = bytes[i];
+    return n;
+}
+
 /* Speculative draws can fetch an uncached sprite from an already open resource.
  * Give each pass its own DOS seek positions. Only regular file reads are permitted. */
 static off_t wide_pos[MAXF];
@@ -531,7 +546,7 @@ void wide_dos_read(CPU *cpu)
     } else {
         if (seg_off(cpu->ds, cpu->dx) + cpu->cx > MEM_SIZE) wide_abort("DOS read range");
         if (lseek(fd, wide_pos[h], SEEK_SET) < 0) wide_abort("resource seek");
-        ssize_t n = read(fd, cpu->mem + seg_off(cpu->ds, cpu->dx), cpu->cx);
+        ssize_t n = read_to_guest(cpu, fd, seg_off(cpu->ds, cpu->dx), cpu->cx);
         if (lseek(fd, live_pos, SEEK_SET) < 0) fatal("cannot restore resource position");
         if (n < 0) wide_abort("resource read");
         wide_pos[h] += n; cpu->ax = (uint16_t)n;
@@ -646,8 +661,7 @@ void dos_service(CPU *cpu)
             cpu->ax = (uint16_t)len; set_cf(cpu, 0); break;
         }
         if (!valid(h)) { fail(cpu, 6); break; }
-        uint32_t lin = SEG_OFF(cpu->ds, cpu->dx);
-        ssize_t n = read(g_files[h], cpu->mem + lin, cpu->cx);
+        ssize_t n = read_to_guest(cpu, g_files[h], SEG_OFF(cpu->ds, cpu->dx), cpu->cx);
         if (n < 0) { fail(cpu, 5); break; }
         cpu->ax = (uint16_t)n; set_cf(cpu, 0);
         break; }

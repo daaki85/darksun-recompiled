@@ -12,7 +12,8 @@
  *   backslash (D:*.* is the CD) and with slashes of either kind.
  *   AH=4Eh, 4Fh (find first, find next): a search is its DTA's, as DOS keeps it in the DTA's first 21 bytes, so
  *   searches in DTAs of their own run side by side, and a DTA moved or copied goes on with its search; names
- *   match a template as DOS matches them. */
+ *   match a template as DOS matches them.
+ *   AH=3Fh (read) with its buffer in video memory: the bytes go through the VGA, as a program's own writes there. */
 #include "../runtime/wide.h"
 #include <assert.h>
 #include <stdarg.h>
@@ -28,8 +29,23 @@ const char *g_game_dir;
 int g_hma_owner;
 static uint32_t code_base[DS_CODE_N];
 uint32_t *ds_code_base = code_base;
-int recomp_mem_write8(CPU *cpu, uint32_t addr, uint8_t val) { (void)cpu; (void)addr; (void)val; return 0; }
-int recomp_mem_read8(CPU *cpu, uint32_t addr, uint8_t *out) { (void)cpu; (void)addr; (void)out; return 0; }
+/* The VGA is behind A000h-AFFFh (vga.c): a byte stored there goes to its planes, not into the memory array, and
+ * is read back from them. Here the planes are one array. */
+static uint8_t video[0x10000];
+int recomp_mem_write8(CPU *cpu, uint32_t addr, uint8_t val)
+{
+    (void)cpu;
+    if (addr < 0xA0000 || addr >= 0xB0000) return 0;
+    video[addr - 0xA0000] = val;
+    return 1;
+}
+int recomp_mem_read8(CPU *cpu, uint32_t addr, uint8_t *out)
+{
+    (void)cpu;
+    if (addr < 0xA0000 || addr >= 0xB0000) return 0;
+    *out = video[addr - 0xA0000];
+    return 1;
+}
 uint64_t host_us(void) { return 0; }
 void host_sleep_us(unsigned us) { (void)us; }
 static uint16_t key_waiting;                         /* the BIOS keyboard buffer: one key, or none (0) */
@@ -101,6 +117,13 @@ static void put_in(const char *folder, const char *name, const char *text)   /* 
 {
     char path[256]; snprintf(path, sizeof path, "%s/%s", folder, name);
     FILE *f = fopen(path, "wb"); assert(f); fputs(text, f); fclose(f);
+}
+
+static int read_file(uint16_t h, uint16_t seg, uint16_t off, uint16_t count)   /* AH=3Fh: 1 if it set carry (AX: the bytes read) */
+{
+    cpu.ah = 0x3F; cpu.bx = h; cpu.cx = count; cpu.ds = seg; cpu.dx = off;
+    dos_service(&cpu);
+    return (cpu.flags & FLAG_CF) != 0;
 }
 
 static int seek(uint16_t h, uint8_t method, uint16_t to)   /* AH=42h: 1 if it set carry */
@@ -325,6 +348,35 @@ int main(void)
     assert(find_all("C:\\PAT\\A.B", 0, list) == 1 && find_all("C:\\PAT\\A.?", 0, list) == 1 && find_all("C:\\PAT\\A.BB", 0, list) == 0);
     assert(find_all("C:\\PAT\\SUB", 0x10, list) == 1 && cpu.mem[0x10080 + 0x15] == 0x10);
     assert(!find_first("C:\\PAT\\SAVE1.*", 0) && cpu.mem[0x10080 + 0x15] == 0x20 && cpu.mem[0x10080 + 0x1A] == 5 && !cpu.mem[0x10080 + 0x1B]);
+
+    /* AH=3Fh with its buffer in video memory. The VGA's planes are behind A000h-AFFFh, not the memory array: the
+     * bytes read go through the VGA, as the bytes a program stores there itself do (a picture read straight to the
+     * screen shows), and the array under the planes is left alone ... */
+    put_file("PICTURE.RAW", "0123456789ABCDEFGHIJ");
+    assert(!open_file("C:\\PICTURE.RAW"));
+    h = cpu.ax;
+    assert(!read_file(h, 0xA000, 0x0100, 10) && cpu.ax == 10);
+    assert(!memcmp(video + 0x100, "0123456789", 10) && !cpu.mem[0xA0100] && !cpu.mem[0xA0109]);
+    /* ... also for a read that starts below A000h and runs into it, or runs out of it at B000h: each byte where
+     * the processor would store it ... */
+    assert(!seek(h, 0, 0) && !read_file(h, 0x9FFF, 0x0006, 20) && cpu.ax == 20);
+    assert(!memcmp(cpu.mem + 0x9FFF6, "0123456789", 10) && !memcmp(video, "ABCDEFGHIJ", 10) && !cpu.mem[0xA0000]);
+    assert(!seek(h, 0, 0) && !read_file(h, 0xAFFF, 0x0006, 20) && cpu.ax == 20);
+    assert(!memcmp(video + 0xFFF6, "0123456789", 10) && !memcmp(cpu.mem + 0xB0000, "ABCDEFGHIJ", 10) && !cpu.mem[0xAFFF6]);
+    /* ... and no more bytes than the file had */
+    video[0x2000 + 15] = video[0x2000 + 16] = 0x55;
+    assert(!seek(h, 0, 4) && !read_file(h, 0xA000, 0x2000, 100) && cpu.ax == 16);
+    assert(!memcmp(video + 0x2000, "456789ABCDEFGHIJ", 16) && video[0x2000 + 16] == 0x55);
+    assert(!read_file(h, 0xA000, 0x2000, 100) && cpu.ax == 0 && video[0x2000] == '4');   /* (at the file's end: none) */
+    /* (a read elsewhere is as before: straight into the array) */
+    assert(!seek(h, 0, 0) && !read_file(h, 0x4000, 0, 20) && cpu.ax == 20 && !memcmp(cpu.mem + 0x40000, "0123456789ABCDEFGHIJ", 20));
+    /* A wide pass's read (wide_dos_read, with a place in the file of its own) goes the same way */
+    assert(!seek(h, 0, 2));
+    wide_dos_reset();
+    cpu.ah = 0x3F; cpu.bx = h; cpu.cx = 8; cpu.ds = 0xA000; cpu.dx = 0x3000; wide_dos_read(&cpu);
+    assert(cpu.ax == 8 && !memcmp(video + 0x3000, "23456789", 8) && !cpu.mem[0xA3000]);
+    assert(!seek(h, 1, 0) && cpu.ax == 2);                  /* (the game's own place in the file is where it was) */
+    cpu.bx = h; assert(!dos(0x3E, 0));
 
     char cmd[300]; snprintf(cmd, sizeof cmd, "rm -rf '%s'", top);
     if (system(cmd)) return 1;
