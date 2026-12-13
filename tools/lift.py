@@ -14,6 +14,7 @@ import json
 import os
 
 from dsimage import Image, OpType
+from code_names import CODE_LO, CODE_N
 from syms import load as load_syms
 from decode16 import Instruction, Operand
 import lift16
@@ -61,9 +62,8 @@ FAR_HEAP = {
     611408: (0x1231, 0x1127, 0x138E),
     634416: (0x15A5, 0x149B, 0x1702),
 }
-# The overlay modules' code gets names of its own (runtime/code_names.h): the first module's, and
-# how many names there are.
-CODE_LO, CODE_N = 0xF010, 0x60
+# The overlay modules' code gets names of its own: the first module's, and how many names there are
+# (CODE_LO, CODE_N: runtime/code_names.h's, read from the header by code_names.py).
 
 # Functions that move the stack on purpose, left out of the --spcheck audit (places in the
 # resident image, as NATIVE's).
