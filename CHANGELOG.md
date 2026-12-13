@@ -11,7 +11,10 @@ What changed, newest first. The dates are the commits'.
   with `EXIT` for a program that ends with a code of its own (the transfer utility: `EXIT=211`, as
   `docs/BUILDING.md` now has it); any other end stops the script with 1 and says which. Rounds that each found a
   new address, the last one too, ended it with 0 as well: now 2 ("not converged yet, run it again"), and `ROUNDS`
-  sets how many. Three tests that failed first, a control, and the real transfer utility run through the script.
+  sets how many. Whether a run added to the list was told by `md5sum ... | cut`, which has cut's exit status: with
+  no `md5sum` on the machine, or a list it could not read, the first round was the last whatever it found (Codex's
+  review of #197). The list is read with POSIX's `cksum`, and one that cannot be read stops the script. Four tests
+  that failed first, two controls, and the real transfer utility run through the script.
 
 **The audit's open leads, second round** (13 December, both games; every fix has a test that failed first)
 - **A failed unpacking of Wake of the Ravager's CD stops the start and says why.** The game started without its

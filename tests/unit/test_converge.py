@@ -143,6 +143,38 @@ class Converge(unittest.TestCase):
         out, log = self.run_script(RUN_FINDS='1', ROUNDS='2')             # (the second round finds none: converged)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
+    def test_a_checksum_that_fails_is_not_no_new_address(self):
+        """Whether a run added to the list was told by `md5sum ... 2>/dev/null | cut`: with no md5sum on the
+        machine, or one that fails, both checksums were empty strings, "the same", and the first round
+        was the last whatever it found (Codex's review of #197). The list is read with POSIX's cksum now,
+        and a list that is there and cannot be read stops the script."""
+        (self.root / 'bin' / 'md5sum').write_text('#!/bin/sh\nexit 1\n')
+        (self.root / 'bin' / 'md5sum').chmod(0o755)
+        out, log = self.run_script(RUN_FINDS='99', ROUNDS='2')
+        self.assertEqual(out.returncode, 2, out.stdout + out.stderr)       # (both rounds ran: each found one)
+        self.assertEqual(self.runs(), 2)
+        self.assertEqual((self.root / 'b' / 'misses.txt').read_text().split(), ['10001', '10002'])
+        (self.root / 'runs').unlink()
+        (self.root / 'bin' / 'cksum').write_text('#!/bin/sh\necho "cksum: boom" >&2\nexit 1\n')
+        (self.root / 'bin' / 'cksum').chmod(0o755)
+        out, log = self.run_script(RUN_FINDS='99', ROUNDS='2')
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn('converge.sh: cannot read', out.stderr)
+        self.assertNotIn('round 1:', out.stdout)                           # (stopped before a run: the list is there)
+
+    def test_a_first_round_with_no_list_yet(self):
+        """A build's first round has no misses.txt: that is a list with nothing in it, not a failure, and a
+        run that adds none to it has converged; one that writes the first address has not."""
+        self.assertFalse((self.root / 'b' / 'misses.txt').exists())
+        out, log = self.run_script()
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertEqual(self.runs(), 1)
+        (self.root / 'runs').unlink()
+        out, log = self.run_script(RUN_FINDS='1')
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn('round 2: 0 misses; no new address', out.stdout)
+        self.assertEqual(self.runs(), 2)
+
 
 if __name__ == '__main__':
     unittest.main()

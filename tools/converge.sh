@@ -15,7 +15,16 @@ cd "$(dirname "$0")/.."
 # step and compile: a step or a compile that fails stops the rounds (piped into head, cut and grep
 # they never did: the round ran the program of the build before and found "no new address")
 . tools/step.sh
-before=$(md5sum "$B/misses.txt" 2>/dev/null | cut -c1-32)
+# listed: the list as one line, to tell whether a run added to it: nothing for a list that is not there yet
+# (a build's first round), else its checksum and size (POSIX's cksum). A list that is there and cannot be
+# read stops the script. (`md5sum ... 2>/dev/null | cut` had cut's exit status: with no md5sum on the
+# machine, or a list it could not read, the string was empty before the run and after it, "the same",
+# and the first round was the last whatever it found.)
+listed() {
+    [ -f "$B/misses.txt" ] || return 0
+    cksum < "$B/misses.txt" || { echo "converge.sh: cannot read $B/misses.txt" >&2; return 1; }
+}
+before=$(listed)
 want=${EXIT:-0}; rounds=${ROUNDS:-6}; converged=; rc=
 for round in $(seq 1 "$rounds"); do
     step 'head -1' python3 tools/find_funcs.py "$B"
@@ -27,7 +36,7 @@ for round in $(seq 1 "$rounds"); do
     #  was "no new address", a converged list)
     rc=0
     timeout $((S + 30)) "$C/dsun" --game "$G" --build "$B" --headless --seconds "$S" "$@" > "$B/converge.log" 2>&1 || rc=$?
-    after=$(md5sum "$B/misses.txt" 2>/dev/null | cut -c1-32)
+    after=$(listed)
     echo "round $round: $(grep -c 'no function at' "$B/converge.log") misses; $(grep -o '[0-9]* new address' "$B/converge.log" || echo 'no new address')"
     [ "$after" != "$before" ] || { converged=1; break; }
     before=$after
