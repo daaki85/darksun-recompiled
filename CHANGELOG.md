@@ -4,6 +4,8 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+## 0.2.4 alpha (13 December 2026; for Obsidian Edition 2.21.4)
+
 **The code and documentation audit of 12 December** (12 December, both games; the report is in the mod's
 `reports/audit-2026-12-12.md`)
 - The wide shop's shelf finds the game's shop routines again. Since #172 a module's code segment is its
