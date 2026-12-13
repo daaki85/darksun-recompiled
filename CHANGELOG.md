@@ -24,10 +24,12 @@ measured there and here on the same sounds (the mod's `playtest/logs/2026-12-13-
 - **Measured against DOSBox 0.74-3**: eight of Shattered Lands' sounds and thirty of Wake of the Ravager's (at
   the game's own volume and at full) within 0.02 dB RMS; a full-scale test tone at each of the volume's
   sixteen steps, two master volumes and after a mixer reset, to the sample; the sequel's CD music at its title
-  menu within 0.06 dB; Shattered Lands' FM music, the same driver chosen in DOSBox, within 0.2 dB over 75
+  menu within 0.06 dB; Shattered Lands' FM music, the same driver chosen in DOSBox, within 0.2 dB over 88
   seconds.
-- Tests: `tests/sb_mixer.c` (new: the real mixer ports, DSP and output, the numbers DOSBox played) and the DMA
-  stream's line in `tests/sb_dsp.c`, both run by `tests/sound_units.sh`. Not changed: the MT-32 and the
+- Tests: `tests/sb_mixer.c` (new: the real mixer ports, DSP and output, the numbers DOSBox played),
+  `tests/audio_gains.c` (new: one thread writes the mixer while another renders, and every frame has the volumes
+  of one write: they cross from the game's thread to the sound device's as one number, after Codex's review) and
+  the DMA stream's line in `tests/sb_dsp.c`, all run by `tests/sound_units.sh`. Not changed: the MT-32 and the
   UltraSound, which are not behind the card's mixer.
 
 **The audit's open leads, second round** (13 December, both games; every fix has a test that failed first)

@@ -579,7 +579,9 @@ the card:
   straight line from each sample to the next.
 - `audio.c`: Nuked OPL3 rendered in order of the writes' times, a little
   behind real time, mixed with the DMA stream, each under the mixer's
-  volumes; out through SDL, or to a WAV (`--wav`), and always rendered even
+  volumes (the four of them handed over from the game's thread as one number,
+  so a frame never has half of a change: `tests/audio_gains.c`); out through
+  SDL, or to a WAV (`--wav`), and always rendered even
   without a device, since the DMA clock and its interrupts live in that
   rendering.
 
@@ -619,7 +621,7 @@ the program, to the sample; eight of Shattered Lands' sounds and thirty of
 Wake of the Ravager's (at the game's own volume and at full) came out within
 0.02 dB RMS of DOSBox's on the program; the sequel's CD music within 0.06 dB;
 Shattered Lands' FM music, with the same driver chosen in DOSBox, within
-0.2 dB over 75 seconds (two different emulations of the chip). Before, the
+0.2 dB over 88 seconds (two different emulations of the chip). Before, the
 mixer's registers were kept and nothing else, and every sample was played at
 64 times itself: 8.8 dB over DOSBox at the games' own volume, 12 dB under at
 full, the FM music 6 dB under and the CD's 1.4 dB under.
