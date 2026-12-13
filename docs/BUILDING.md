@@ -52,6 +52,11 @@ python3 tools/build_image.py game/ds2/DSUN.EXE --out build/ds2 --args "-W0 -L"
 tools/converge.sh build/ds2 build/cmake game/ds2 60
 ```
 
+`tools/converge.sh` ends with exit status 0 only when the list has converged: a round found no new
+address, and its run ended well (exit code 0). A run that fails and finds no new address (the program
+could not start, or fell over) stops it with 1, since such a run has no miss in its log either. Rounds
+that each found a new address, the last of them too (6, or `ROUNDS`), end it with 2: run it again.
+
 **The character transfer utility** (`CHARTRAN.EXE`, in Wake of the Ravager's
 folder, which carries a Shattered Lands party into the sequel's roster) is
 built in as a third program, tag `ct`. It is LZEXE-packed; `tools/unlzexe.py`
@@ -66,8 +71,13 @@ expects.
 ```sh
 python3 tools/unlzexe.py game/ds2/CHARTRAN.EXE build/chartran/CHARTRAN.EXE
 python3 tools/build_image.py build/chartran/CHARTRAN.EXE --out build/ct --original game/ds2/CHARTRAN.EXE
-tools/converge.sh build/ct build/cmake game/ds2 12 --transfer --ds1 game/ds1 --ds2 game/ds2 --input "3:key=RET 7:key=A"
+EXIT=211 tools/converge.sh build/ct build/cmake game/ds2 12 --transfer --ds1 game/ds1 --ds2 game/ds2 --input "3:key=RET 7:key=A"
 ```
+
+`EXIT=211` names the exit code a good run of the utility ends with: its own, once it has written the
+party, which the program passes on. It needs a Shattered Lands save in `game/ds1` for `A` to pick (the
+suite's is `tests/ref/arena.sav`, put there as `SAVE02.SAV`): with none the utility ends with 0, having
+written nothing, and the run is no clean round.
 
 **The regression suite** needs Python 3.11 or later (its cases are read with `tomllib`) and Pillow (the
 screenshot checks): `python3 -m pip install Pillow`, or your system's package (`python3-pil` on

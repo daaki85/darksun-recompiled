@@ -4,6 +4,18 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The build tools: a failed run is no clean convergence round** (13 December; Codex's review of #194)
+- `tools/converge.sh` threw away the exit status of the run it starts, and a program that could not start, or fell
+  over where no entry was missing, has no miss in its log either: "round 1: 0 misses; no new address", exit status
+  0, as a converged list. A round with no new address is now clean only when its run ended with exit code 0, or
+  with `EXIT` for a program that ends with a code of its own (the transfer utility: `EXIT=211`, as
+  `docs/BUILDING.md` now has it); any other end stops the script with 1 and says which. Rounds that each found a
+  new address, the last one too, ended it with 0 as well: now 2 ("not converged yet, run it again"), and `ROUNDS`
+  sets how many. Whether a run added to the list was told by `md5sum ... | cut`, which has cut's exit status: with
+  no `md5sum` on the machine, or a list it could not read, the first round was the last whatever it found (Codex's
+  review of #197). The list is read with POSIX's `cksum`, and one that cannot be read stops the script. Four tests
+  that failed first, two controls, and the real transfer utility run through the script.
+
 **Wake of the Ravager's RECALL with the mod** (13 December)
 - **Wake of the Ravager's RECALL no longer ends the program** with "Stack overflow!" (with the mod, 4:3 and
   wide): the helper's jump into the middle of the die routine had no entry for this release of DSCLOG2
