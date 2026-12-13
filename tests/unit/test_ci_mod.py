@@ -2,6 +2,7 @@
 when a later commit changed only the Loader (issue #180), else the newest helper change that has them."""
 import hashlib
 import shutil
+import os
 import subprocess
 import tempfile
 import unittest
@@ -39,8 +40,9 @@ class CiMod(unittest.TestCase):
 
     def run_script(self, mod=None):
         mod = mod or self.mod
+        env = {k: v for k, v in os.environ.items() if k != 'CI_MOD_COMMIT'}  # (the workflow's, set for a stacked PR: not these repositories')
         out = subprocess.run(['sh', str(self.root / 'tools' / 'ci_mod.sh'), str(mod)],
-                             capture_output=True, text=True)
+                             capture_output=True, text=True, env=env)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         return out.stdout, git(mod, 'rev-parse', '--short', 'HEAD')
 
