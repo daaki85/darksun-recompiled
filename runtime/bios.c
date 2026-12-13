@@ -852,7 +852,8 @@ static int xms_vga(uint16_t h, uint32_t off, uint32_t len, uint32_t *lin)
 {
     if (h) return 0;
     *lin = SEG_OFF(off >> 16, off & 0xFFFF);
-    return *lin >= 0xA0000 && *lin + len <= 0xB0000;
+    /* (LEN against the room left, not *LIN + LEN against the end: with a LEN near 4 GB that sum comes round to a small number) */
+    return *lin >= 0xA0000 && *lin <= 0xB0000 && len <= 0xB0000 - *lin;
 }
 
 int recomp_mem_read8(CPU *cpu, uint32_t addr, uint8_t *out);
