@@ -3,7 +3,8 @@
 # address (or ROUNDS rounds). Usage:
 #   tools/converge.sh <build dir> <cmake dir> <game dir> [seconds] [extra dsun args...]
 set -e
-B=$1; C=$2; G=$3; S=${4:-45}; shift 4 2>/dev/null || shift $#
+B=$1; C=$2; G=$3; S=${4:-45}
+if [ $# -ge 4 ]; then shift 4; else shift $#; fi   # (a shift past the last argument ends dash, whatever follows it)
 cd "$(dirname "$0")/.."
 before=$(md5sum "$B/misses.txt" 2>/dev/null | cut -c1-32)
 for round in 1 2 3 4 5 6; do
