@@ -13,6 +13,7 @@ cd "$(dirname "$0")/.."
 MOD=${1:-../daaki85/darksun-obsidian-edition/obsidian-edition}
 MOD=$(cd "$MOD" && pwd)
 [ "$2" = ravager ] && RAVAGER=1
+. tools/step.sh   # step and compile: a step or a compile that fails stops the build
 if [ -n "$RAVAGER" ]; then
   G=ds2; B=ds2o; EXE=DSUNLOG2.EXE; HELPER=DSCLOG2.EXE; ARGS="-W0 -L"
   # (Wake of the Ravager's copies: the mod's new items' pictures come from Shattered Lands' folder)
@@ -91,15 +92,15 @@ new = [f'{load * 16 + o:05X}' for o in offs]
 open(f'build/{b}/misses.txt', 'a').write(''.join(x + '\n' for x in new if x not in have))
 print(f'{len(offs)} of the helper\'s routines seeded')
 PY
-python3 tools/find_funcs.py build/$B | sed -n 1p
+step 'sed -n 1p' python3 tools/find_funcs.py build/$B
 sh tools/game_strings.sh build/$B game/$G                # (a translation's DSUN_STRINGS.TXT in the game's folder)
-python3 tools/lift.py build/$B | cut -c1-120
-python3 tools/lift_drivers.py game/$G/RESOURCE.GFF build/$B | cut -c1-60
+step 'cut -c1-120' python3 tools/lift.py build/$B
+step 'cut -c1-60' python3 tools/lift_drivers.py game/$G/RESOURCE.GFF build/$B
 [ -n "$SKIP_CMAKE" ] && exit 0                      # (tools/build_all.sh configures and compiles itself)
 BUILDS="$PWD/build/ds1"
 for b in ds1o ds2 ds2o ct; do [ -d build/$b/gen ] && BUILDS="$BUILDS;$PWD/build/$b"; done
 cmake -S . -B build/cmake -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME_BUILDS="$BUILDS" >/dev/null
-cmake --build build/cmake 2>&1 | grep -E "error|FAILED" || true
+compile build/cmake
 if [ -n "$RAVAGER" ]; then
   echo "run: build/cmake/dsun --mod $MOD --game game/ds2   (or --game game/ds2 --build build/ds2o --cd $MOD/dos)"
 else

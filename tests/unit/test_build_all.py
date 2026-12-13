@@ -28,7 +28,8 @@ class BuildAll(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.root, True)
         for d in ('tools', 'bin', 'game/ds1', 'third_party/pcrecomp/tools', 'build/cmake'):
             (self.root / d).mkdir(parents=True)
-        shutil.copy(REPO / 'tools' / 'build_all.sh', self.root / 'tools')
+        for name in ('build_all.sh', 'step.sh'):                        # (step.sh: its step and compile)
+            shutil.copy(REPO / 'tools' / name, self.root / 'tools')
         for name, text in (('tools/apply_patches.sh', '#!/bin/sh\n'), ('tools/entries.sh', '#!/bin/sh\n'),
                            ('tools/game_strings.sh', '#!/bin/sh\n'), ('bin/python3', PYTHON3), ('bin/cmake', CMAKE),
                            ('build/cmake/dsun', 'the program of an earlier build\n')):
