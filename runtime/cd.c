@@ -137,7 +137,9 @@ void cd_sample(unsigned rate, int *l, int *r)
                 g_bufi = 0;
                 if (g_bufn <= 0) { g_bufn = 0; g_last_l = g_last_r = 0; dry = 1; break; }
             }
-            g_last_l = g_buf[2 * g_bufi] * 28000.0f; g_last_r = g_buf[2 * g_bufi + 1] * 28000.0f;
+            /* (the track at the level it was recorded at, as DOSBox plays a CD: its sound does not
+             * pass the card's mixer there, and the sum is cut off at the limits in audio.c) */
+            g_last_l = g_buf[2 * g_bufi] * 32767.0f; g_last_r = g_buf[2 * g_bufi + 1] * 32767.0f;
             g_bufi++; g_pos_samples += 1;
         }
         g_pos_frames = g_tr[g_track].start + (unsigned)(g_pos_samples * FPS / g_vrate);
@@ -213,7 +215,7 @@ void cd_device_request(CPU *cpu)
             cd_put32(cpu, ctl + 3, redbook(g_play_start)); cd_put32(cpu, ctl + 7, redbook(g_play_end)); break; }
         default: trace("[cd] IOCTL input code %02X not answered\n", code); status = 0x8103; break;
         } else switch (code) {
-        case 0: case 1: case 2: case 3: break;        /* eject, lock, reset, close: nothing to do */
+        case 0: case 1: case 2: case 3: break;        /* eject, lock, reset, the channels' volumes: nothing to do (DOSBox 0.74 sets no CD volume either) */
         default: trace("[cd] IOCTL output code %02X ignored\n", code); break;
         }
         if (g_playing && !g_paused) status |= 0x0200;              /* busy */

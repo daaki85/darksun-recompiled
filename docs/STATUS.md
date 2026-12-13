@@ -52,6 +52,9 @@ What is held against the original, and how ([RELEASE.md](RELEASE.md), "The check
   (`tools/dosbox_compare.sh`).
 - The picture against DOSBox: a grab of the same scene matches pixel for pixel but for what moves.
 - The character transfer against DOSBox: the same `CHARSAVE.GFF`, byte for byte.
+- The sound's levels against DOSBox 0.74: the same sounds of both games within 0.02 dB, the volume
+  bar's sixteen steps to the sample, the CD's music within 0.06 dB and the FM music within 0.2 dB
+  ([DESIGN.md](DESIGN.md#how-loud-dosboxs-levels)).
 - The mod's builds: each helper version's entry lists are saved under `entries/`, so a build with the
   mod finds every routine on its first start ([DESIGN.md](DESIGN.md), "The mod").
 
@@ -60,7 +63,9 @@ What is held against the original, and how ([RELEASE.md](RELEASE.md), "The check
 - **MT-32 and Gravis UltraSound music**: built, and checked to find their drivers and send them the
   game's MIDI (with the player's ROMs or patches), but not yet heard through a real device.
 - **Wake of the Ravager with the mod**: the creation screen and the mod's own sequel screens (quest
-  list, map controls) haven't been looked at on this program. CD volume through the mixer is open.
+  list, map controls) haven't been looked at on this program.
+- **A volume for the CD's music**: its tracks play at the level they were recorded at, as in GOG's
+  DOSBox 0.74, which gives a CD no volume control either (the card's mixer never touches it there).
 - **Further into either game**: past the stretches above, each new area may reach routines the
   build lacks. The program then offers to build the game again (**Just launch** plays on with the
   build you have), and `misses.txt` names what to add.
