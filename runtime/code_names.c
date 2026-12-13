@@ -182,7 +182,7 @@ static uint16_t big_block(CPU *cpu, uint32_t n)
 static int borland_moves(CPU *cpu, int i, uint32_t n)
 {
     mem_write16(cpu, g_blk[i].seg, 0, g_blk[i].paras);
-    if (getenv("DS_HEAP_TRACE")) trace("[heap] %04X:0004 grows to %u bytes: Borland's farrealloc moves it\n", g_blk[i].seg, (unsigned)n);
+    if (getenv("DS_HEAP_TRACE")) trace("[heap] %04X:0004 grows to %u bytes: left to Borland's farrealloc\n", g_blk[i].seg, (unsigned)n);
     return 0;
 }
 
