@@ -2,7 +2,8 @@
 stand-in made here). $RELEASE_SMOKE_GAMES naming only the mod's games with no MOD given (an empty
 variable in the workflow), or a tag it does not know, ran nothing and ended with exit status 0: a
 release whose starts were never tried passed. And so did one that started only some of the games it
-was asked for by name (ds2 with ds1o and no MOD: Codex's review of #193)."""
+was asked for by name (ds2 with ds1o and no MOD; a tab or a new line between two tags: Codex's two
+reviews of #193)."""
 import os
 import shutil
 import subprocess
@@ -90,6 +91,30 @@ class ReleaseSmoke(unittest.TestCase):
         out = self.run_script(None, 'mod')
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertEqual(out.stdout.count('ran 30 s clean'), 3, out.stdout)
+
+    def test_tabs_and_new_lines_between_the_tags(self):
+        """The tags checked and the tags started are the same words. With a tab or a new line between
+        two of them every tag passed the check, only the games that stood between spaces were started,
+        and the run passed with the others never tried (Codex's second review of #193)."""
+        for games in ('ds2 ds1o\tds2o', 'ds2\nds1o ds2o', '\tds2\t\tds1o\nds2o\n'):
+            out = self.run_script(games, 'mod')
+            self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+            self.assertEqual(out.stdout.count('ran 30 s clean'), 3, (games, out.stdout))
+        out = self.run_script('ds2\tds1o')   # (and a game asked for by name is still checked)
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn('Wake of the Ravager: built in', out.stdout)
+        self.assertIn('ds1o was asked for and not started: it needs MOD', out.stdout)
+
+    def test_a_variable_of_blanks_names_no_game(self):
+        """Blanks alone name no game, as an empty variable does: the default set."""
+        for games in (' ', '\t', ' \n '):
+            out = self.run_script(games)
+            self.assertEqual(out.returncode, 0, (games, out.stdout + out.stderr))
+            self.assertIn('Wake of the Ravager: built in', out.stdout)
+            self.assertNotIn('asked for', out.stdout)
+            out = self.run_script(games, 'mod')
+            self.assertEqual(out.returncode, 0, (games, out.stdout + out.stderr))
+            self.assertEqual(out.stdout.count('ran 30 s clean'), 3, (games, out.stdout))
 
 
 if __name__ == '__main__':

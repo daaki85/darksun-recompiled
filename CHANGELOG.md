@@ -30,7 +30,8 @@ What changed, newest first. The dates are the commits'.
   stops it now, with what it printed. `entries.sh` named a mod build's lists `ds1o-` when the helper was not
   where `MOD` says. `converge.sh` ended before its first round, with no message, when the seconds were left
   out. `release_smoke.sh` passed when it started no game at all, or only some of the games it was asked for
-  by name (`ds2 ds1o` with no `MOD` started the sequel alone; from Codex's review). `ci_mod.sh` took an
+  by name (`ds2 ds1o` with no `MOD` started the sequel alone; with a tab or a new line between two tags it
+  started only the ones that stood between spaces; both from Codex's review). `ci_mod.sh` took an
   existing clone as it was (an old commit of the mod): it fetches first. `ci_games.sh` and `cd_extract.py` left the joined
   installers and the CD's ISO behind after a failed step.
 - **Cleanup, nothing changed for a player**: `DS_CODE_LO`, `DS_CODE_N` and `DS_CODE_TOP` are written once, in

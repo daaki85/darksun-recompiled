@@ -8,18 +8,20 @@
 # alone is tools/bench_title.sh's.) One line a game goes to the output and to $GITHUB_STEP_SUMMARY;
 # the exit status is 1 when any game failed. Nothing made from a game is kept: the builds stay beside
 # DSUN (build/<tag>), for the caller to delete. $RELEASE_SMOKE_GAMES picks some of them (ds2, ds1o,
-# ds2o; default all three), for the workflow's Windows jobs that start them side by side. A game asked
-# for by name there must start: the mod's two with no MOD, or a tag that is none of the three, fail
-# the run (the games that can start are still tried). With the variable not set, no MOD means
+# ds2o; default all three), for the workflow's Windows jobs that start them side by side: its tags are
+# the shell's words, so spaces, tabs and new lines between them are all one. A game asked for by name
+# there must start: the mod's two with no MOD, or a tag that is none of the three, fail the run (the
+# games that can start are still tried). With the variable not set, empty or all blanks, no MOD means
 # Wake of the Ravager alone.
 DSUN=${1:?usage: release_smoke.sh DSUN SL_DIR RAV_DIR [MOD]}; SL=${2:?}; RAV=${3:?}; MOD=$4
 T=$(mktemp -d)
 fail=0
 ran=0
-GAMES=" ${RELEASE_SMOKE_GAMES:-ds2 ds1o ds2o} "
+GAMES=" "   # the games to start, each tag between two spaces
 say() { echo "$1"; [ -z "$GITHUB_STEP_SUMMARY" ] || echo "- $1" >> "$GITHUB_STEP_SUMMARY"; }
 set -f   # (a tag is a word, never a pattern of file names)
 for tag in ${RELEASE_SMOKE_GAMES:-}; do   # each game asked for by name, and what it needs
+  GAMES="$GAMES$tag "   # (the words checked here are the words started below, whatever stood between them)
   case "$tag" in
     ds2) ;;
     ds1o|ds2o) [ -n "$MOD" ] || { say "$tag was asked for and not started: it needs MOD (the mod's obsidian-edition folder)"; fail=1; } ;;
@@ -27,6 +29,7 @@ for tag in ${RELEASE_SMOKE_GAMES:-}; do   # each game asked for by name, and wha
   esac
 done
 set +f
+[ "$GAMES" != " " ] || GAMES=" ds2 ds1o ds2o "   # (none named: all three)
 one() {   # one TAG LABEL ARGS...: build, run, read the log
   case "$GAMES" in *" $1 "*) ;; *) return ;; esac
   shift; L=$1; shift
