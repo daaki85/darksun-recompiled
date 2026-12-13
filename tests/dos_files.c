@@ -1,10 +1,11 @@
-/* INT 21h's file calls (runtime/dos.c) against what DOS does, in a folder of the test's own: both
+/* INT 21h's file calls and console input (runtime/dos.c) against what DOS does, in a folder of the test's own: both
  * games and the character transfer utility go through the same service.
  *   AH=5Bh (create new file): an existing file is left alone, CF set, AX=50h (file exists).
  *   AH=56h (rename): onto an existing name fails with AX=5 (access denied) and loses nothing.
  *   AH=3Dh (open): a folder's name fails with AX=5 (access denied), on Linux as on Windows.
  *   AH=3Eh (close): a handle that is not open fails with AX=6 (invalid handle).
- *   AH=42h (seek): a method above 2 fails with AX=1 (invalid function) and moves nothing. */
+ *   AH=42h (seek): a method above 2 fails with AX=1 (invalid function) and moves nothing.
+ *   AH=06h, DL=FFh (direct console input): a waiting key comes back in AL with ZF clear. */
 #include "../runtime/wide.h"
 #include <assert.h>
 #include <stdarg.h>
@@ -24,7 +25,8 @@ int recomp_mem_write8(CPU *cpu, uint32_t addr, uint8_t val) { (void)cpu; (void)a
 int recomp_mem_read8(CPU *cpu, uint32_t addr, uint8_t *out) { (void)cpu; (void)addr; (void)out; return 0; }
 uint64_t host_us(void) { return 0; }
 void host_sleep_us(unsigned us) { (void)us; }
-int host_key_pop(uint16_t *word, int peek) { (void)word; (void)peek; return 0; }
+static uint16_t key_waiting;                         /* the BIOS keyboard buffer: one key, or none (0) */
+int host_key_pop(uint16_t *word, int peek) { if (!key_waiting) return 0; *word = key_waiting; if (!peek) key_waiting = 0; return 1; }
 void irq_poll(CPU *cpu) { (void)cpu; }
 int vga_text_mode(void) { return 0; }
 void bios_teletype(CPU *cpu, uint8_t ch) { (void)cpu; (void)ch; }
@@ -126,6 +128,13 @@ int main(void)
     assert(!seek(h, 1, 0) && cpu.ax == 1 && cpu.dx == 0);                /* still at byte 1 */
     assert(!seek(h, 2, 0) && cpu.ax == 3 && cpu.dx == 0);                /* ("one": 3 bytes) */
     cpu.bx = h; assert(!dos(0x3E, 0));
+
+    /* AH=06h with DL=FFh reads the keyboard without waiting: no key, ZF set and AL=0; a key, ZF clear and AL the key, taken */
+    cpu.dl = 0xFF; cpu.flags &= ~FLAG_ZF; cpu.ah = 0x06; dos_service(&cpu);
+    assert((cpu.flags & FLAG_ZF) && cpu.al == 0);
+    key_waiting = 0x1C0D;                                   /* Enter */
+    cpu.dl = 0xFF; cpu.ah = 0x06; dos_service(&cpu);
+    assert(!(cpu.flags & FLAG_ZF) && cpu.al == 0x0D && !key_waiting);
 
     char cmd[300]; snprintf(cmd, sizeof cmd, "rm -rf '%s'", dir);
     if (system(cmd)) return 1;

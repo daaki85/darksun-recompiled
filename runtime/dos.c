@@ -482,7 +482,11 @@ void dos_service(CPU *cpu)
     uint8_t ah = cpu->ah;
     switch (ah) {
     case 0x02: con_out(cpu, cpu->dl); break;
-    case 0x06: if (cpu->dl != 0xFF) con_out(cpu, cpu->dl); else { cpu->flags |= FLAG_ZF; cpu->al = 0; } break;
+    case 0x06: { uint16_t w;                                    /* direct console: a character out, or (DL=FFh) a waiting key in */
+        if (cpu->dl != 0xFF) con_out(cpu, cpu->dl);
+        else if (host_key_pop(&w, 0)) { cpu->al = (uint8_t)w; cpu->flags &= ~FLAG_ZF; }
+        else { cpu->flags |= FLAG_ZF; cpu->al = 0; }
+        break; }
     case 0x01: cpu->al = con_key(cpu); con_out(cpu, cpu->al); break;
     case 0x07: case 0x08: cpu->al = con_key(cpu); break;
     case 0x0A: {                                                /* buffered line input */
