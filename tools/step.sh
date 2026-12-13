@@ -1,5 +1,5 @@
-# step.sh: what the build scripts share (build_all.sh, build_mod.sh, converge.sh, converge_mod.sh's
-# relift), read with `. tools/step.sh` from the repository's folder; not run by itself.
+# step.sh: what the build scripts share (build_all.sh, build_mod.sh, rebuild.sh, converge.sh and
+# converge_mod.sh's relift), read with `. tools/step.sh` from the repository's folder; not run by itself.
 #
 # step FILTER COMMAND...: a step, its output cut down by FILTER ("tail -1", "head -1", "cut -c1-60").
 # A step that fails stops the script with all it printed: a plain `COMMAND | tail -1` has tail's exit
