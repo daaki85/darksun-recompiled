@@ -12,10 +12,12 @@
 DSUN=${1:?usage: release_smoke.sh DSUN SL_DIR RAV_DIR [MOD]}; SL=${2:?}; RAV=${3:?}; MOD=$4
 T=$(mktemp -d)
 fail=0
+ran=0
 GAMES=" ${RELEASE_SMOKE_GAMES:-ds2 ds1o ds2o} "
 one() {   # one TAG LABEL ARGS...: build, run, read the log
   case "$GAMES" in *" $1 "*) ;; *) return ;; esac
   shift; L=$1; shift
+  ran=$((ran + 1))
   s=$(date +%s)
   if "$DSUN" --headless --build-only "$@" > "$T/build.txt" 2>&1; then b=$(( $(date +%s) - s ))
   else
@@ -41,6 +43,10 @@ one ds2 "Wake of the Ravager" --game "$RAV"
 if [ -n "$MOD" ]; then
   one ds1o "Shattered Lands, Obsidian Edition" --game "$SL" --mod "$MOD"
   one ds2o "Wake of the Ravager, Obsidian Edition" --game "$RAV" --cd "$MOD/dos"
+fi
+if [ "$ran" -eq 0 ]; then   # (a tag that is none of the three, or the mod's games with no MOD: nothing was tried)
+  line="no game was started: RELEASE_SMOKE_GAMES is \"${RELEASE_SMOKE_GAMES:-}\"${MOD:+, MOD $MOD}"; fail=1
+  echo "$line"; [ -z "$GITHUB_STEP_SUMMARY" ] || echo "- $line" >> "$GITHUB_STEP_SUMMARY"
 fi
 rm -rf "$T"
 exit $fail
