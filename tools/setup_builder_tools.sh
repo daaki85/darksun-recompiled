@@ -15,7 +15,11 @@ cd "$(dirname "$0")/.."
 OUT=$PWD/build/builder-tools
 TCC_REPO=https://github.com/TinyCC/tinycc.git
 TCC_COMMIT=e23dabed154a8495f3ac1ff3cc9d04fa1c207893     # mob, 2026-10-16
-PY_VERSION=3.12.8
+# 3.12.10, not 3.12.8: the certificate 3.12.8's Windows programs were signed with was revoked (python.org, 2025-08-28),
+# so Windows may warn about or refuse its python.exe. python.org's release page gives the zip's MD5,
+# fe8ef205f2e9c3ba44d0cf9954e1abd3; the SHA-256 below is of the zip with that MD5, fetched from python.org.
+PY_VERSION=3.12.10
+PY_SHA256=4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3
 mkdir -p "$OUT"
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
@@ -55,7 +59,10 @@ fi
 if [ ! -f "$OUT/python/python.exe" ]; then
   echo "Python $PY_VERSION (embeddable package)"
   Z=${PYTHON_ZIP:-$T/python.zip}
-  [ -f "$Z" ] || curl -sSfL -o "$Z" "https://www.python.org/ftp/python/$PY_VERSION/python-$PY_VERSION-embed-amd64.zip"
+  if [ -z "$PYTHON_ZIP" ]; then
+    curl -sSfL -o "$Z" "https://www.python.org/ftp/python/$PY_VERSION/python-$PY_VERSION-embed-amd64.zip"
+    echo "$PY_SHA256 *$Z" | sha256sum -c - >/dev/null || { echo "setup_builder_tools.sh: the download is not python-$PY_VERSION-embed-amd64.zip (SHA-256 mismatch; it has MD5 $(md5sum < "$Z" | cut -c1-32), SHA-256 $(sha256sum < "$Z" | cut -c1-64)): nothing unpacked" >&2; exit 1; }
+  fi
   rm -rf "$OUT/python" && mkdir -p "$OUT/python" && unzip -q "$Z" -d "$OUT/python"
   # The embeddable package ignores PYTHONPATH and the script's folder unless its ._pth says so:
   # the builder's tools import each other from their own folder (they put it on sys.path
