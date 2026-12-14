@@ -24,6 +24,8 @@
 
 int audio_init(void);
 void audio_pump(void);
+int audio_wav_open(const char *path);
+void audio_close(void);
 void audio_opl_write(int bank, uint8_t reg, uint8_t val);
 
 /* ---- what audio.c needs of the rest of the program ---------------------------------- */
@@ -108,12 +110,14 @@ static void write_at(uint64_t t)
 /* The device at work for so many seconds, `ppm` millionths faster than the PC's clock: it asks for
  * `at_once` buffers each time, at the moment it starts to play the first of them. The driver writes
  * on every tick of its timer. */
+static const char *wav_path;                        /* --wav FILE, if given */
 static void play(int ppm, unsigned at_once, unsigned seconds)
 {
     static int16_t buf[4096 * 2];
     have_card = 1; fast = ppm;
     pc_us = t0 - t0 / 10;
     assert(audio_init() && card_wants && card_frames && card_frames <= 4096);
+    if (wav_path) assert(audio_wav_open(wav_path));        /* (after audio_init, as main.c opens it) */
     uint64_t next_write = t0 + TICK;
     for (uint64_t k = 0; plays_at(k * card_frames) < t0 + seconds * 1000000ull; k += at_once) {
         uint64_t now = plays_at(k * card_frames);
@@ -214,10 +218,54 @@ static int no_card(void)
     return 0;
 }
 
+/* No sound device, half an hour, and the program's loop stalls now and then (a window dragged, a slow disk, a
+ * busy machine): 150 ms to 1.5 s. Every frame of the stall is rendered when the loop comes back: the cards'
+ * samples are clocked by them (the Sound Blaster's DMA, which the game waits on, and the CD's position), and a
+ * stall that skipped ahead lost most of its time from that clock (every stall over about 140 ms). */
+static int no_card_stalls(void)
+{
+    have_card = 0;
+    pc_us = t0 - t0 / 10;
+    assert(!audio_init());
+    uint64_t now = t0;
+    pc_us = now; audio_pump();
+    for (unsigned k = 0; now < t0 + 1800 * 1000000ull; k++) {
+        now += k % 97 == 50 ? 150000 + k * 7919 % 1350000 : 16000 + k * 7919 % 2000;
+        pc_us = now; audio_pump();
+    }
+    uint64_t due = (now - t0) * rate / 1000000;
+    if (frames + 1 < due || frames > due + 1) {
+        fprintf(stderr, "no sound device, stalls of 150 ms to 1.5 s: %llu frames rendered in the time of %llu\n", (unsigned long long)frames, (unsigned long long)due);
+        return 1;
+    }
+    return 0;
+}
+
+/* --wav FILE with a sound device: the file gets what the device plays (it got only its header: the frames were
+ * written from the program's loop, which renders only with no device). One minute, exactly at its rate. */
+static int wav_with_card(void)
+{
+    char path[] = "/tmp/audio_clock_wav.XXXXXX";
+    int fd = mkstemp(path); assert(fd >= 0); close(fd);
+    wav_path = path;
+    play(0, 1, 60);
+    audio_close();
+    FILE *f = fopen(path, "rb"); assert(f);
+    uint8_t h[44]; assert(fread(h, 1, 44, f) == 44);
+    fseek(f, 0, SEEK_END); long size = ftell(f); fclose(f); unlink(path);
+    uint32_t data; memcpy(&data, h + 40, 4);
+    if (size != 44 + (long)frames * 4 || data != frames * 4 || frames < 60ull * rate) {
+        fprintf(stderr, "--wav with a sound device, one minute: a file of %ld bytes, its header says %u of sound, %llu frames played\n",
+                size, data, (unsigned long long)frames);
+        return 1;
+    }
+    return 0;
+}
+
 int main(void)
 {
     /* each case in a process of its own (audio.c's clock starts once), all at the same time */
-    int (*const cases[])(void) = { exact, quick, slow, four_at_once, at_the_start, no_card };
+    int (*const cases[])(void) = { exact, quick, slow, four_at_once, at_the_start, no_card, no_card_stalls, wav_with_card };
     enum { N = sizeof cases / sizeof *cases };
     pid_t pid[N];
     int bad = 0;
