@@ -95,13 +95,17 @@ static int decode_image(Bytes b,uint8_t *pixels,unsigned width,unsigned height)
     take(&f,4);
     size_t count=(size_t)width*height;
     if(f.n>=6 && !memcmp(f.data,"\xffPLAN",5)){
-        unsigned bits=f.data[5];
-        if(bits!=1) return 0;
+        unsigned bits=f.data[5];               /* (BITS a pixel, packed from the top bit: the sequel's
+                                                   spell pictures have up to 8, its others 1) */
+        if(!bits || bits>8) return 0;
         take(&f,6);
-        Bytes palette=take(&f,2),packed=take(&f,(count+7)/8);
+        Bytes palette=take(&f,1u<<bits),packed=take(&f,(count*bits+7)/8);
         if(!packed.data || !palette.data) return 0;
-        for(size_t i=0;i<count;i++)
-            pixels[i]=palette.data[(packed.data[i/8]>>(7-i%8))&1];
+        for(size_t i=0;i<count;i++){
+            size_t bit=i*bits;
+            unsigned two=(unsigned)packed.data[bit/8]<<8|(bit/8+1<packed.n?packed.data[bit/8+1]:0);
+            pixels[i]=palette.data[(two>>(16-bits-bit%8))&((1u<<bits)-1)];
+        }
         return 1;
     }
     if(f.n>=6 && !memcmp(f.data,"\xffPLNR",5)){

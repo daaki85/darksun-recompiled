@@ -190,17 +190,20 @@ enum { PICK_LEVELS = 4 };   /* (the spell levels a new preserver picks at: the s
 static int pick_due[PICK_KINDS];
 /* The picks made from the board, and how many are due at each level (picked level by level from
  * 1st, each pick of that level or lower, as the helpers ask them at DONE). */
-static int npicks[PICK_KINDS], picks[PICK_KINDS][16], due[PICK_KINDS][PICK_LEVELS];
+/* PICK_MAX: room for the most picks of a kind: a 7th-level Scholar in the sequel has 11 + 3 + 2 + 1
+ * spells; due counts are held to it (pick_due_count). */
+#define PICK_MAX 32
+static int npicks[PICK_KINDS], picks[PICK_KINDS][PICK_MAX], due[PICK_KINDS][PICK_LEVELS];
 static unsigned picks_subject[PICK_KINDS];   /* (the character each kind's picks are for) */
 static int pick_due_count(int kind)
 {
     int n = 0;
     for (int l = 0; l < PICK_LEVELS; l++) n += due[kind][l];
-    return n;
+    return n < PICK_MAX ? n : PICK_MAX;
 }
 /* For DONE: the board's picks as they last stood on the board (DONE may change the sheet the
  * picks are keyed to before the game's first window), and how far the clicking has gone. */
-static int kept_picks[PICK_KINDS][16], kept_n[PICK_KINDS], auto_next[PICK_KINDS];
+static int kept_picks[PICK_KINDS][PICK_MAX], kept_n[PICK_KINDS], auto_next[PICK_KINDS];
 static int clicked = -1;   /* (the spell DONE clicked last, waiting to leave the game's window) */
 static volatile int auto_x, auto_y, auto_seq;
 static int auto_taken;
@@ -446,16 +449,16 @@ static int find_icon(const uint8_t *live, PanelRect b, unsigned id, int *cx, int
     static uint8_t icon[64*64];
     unsigned w = 0, h = 0;
     if (!creation_icon(sequel, modded, id, icon, sizeof icon, &w, &h)) return 0;
+    int inked = 0;
+    for (unsigned j = 0; j < w*h; j++) inked += icon[j] != 0;
+    if (!inked) return 0;
     for (int y = b.y; y + (int)h <= b.y + b.h; y++)
         for (int x = b.x; x + (int)w <= b.x + b.w; x++) {
-            int same = 0, inked = 0;
-            for (unsigned j = 0; j < h; j++)
-                for (unsigned i = 0; i < w; i++) {
-                    if (!icon[j*w + i]) continue;
-                    inked++;
-                    same += live[(y + j)*320 + x + i] == icon[j*w + i];
-                }
-            if (inked && same*10 >= inked*9) { *cx = x + (int)w/2; *cy = y + (int)h/2; return 1; }
+            int misses = 0;                 /* (nine in ten the same; out at the first one too many) */
+            for (unsigned j = 0; j < h && misses*10 <= inked; j++)
+                for (unsigned i = 0; i < w && misses*10 <= inked; i++)
+                    misses += icon[j*w + i] && live[(y + j)*320 + x + i] != icon[j*w + i];
+            if (misses*10 <= inked) { *cx = x + (int)w/2; *cy = y + (int)h/2; return 1; }
         }
     return 0;
 }
@@ -492,13 +495,16 @@ static void pick_autoclick(const uint8_t *live)
     if (own_window) {                    /* (the board's own window: the player's; only its page) */
         static int flips;
         if (!page_check) { flips = 0; return; }
-        /* the spell in the first place: its level is the page's */
-        PanelRect first = { pick_box.x + pick_box.w*15/100, pick_box.y + pick_box.h*12/100, 40, 40 };
-        int page = 0;
-        for (int n = 0; n < 340 && !page; n++)
-            if (board_levels[n] && find_icon(live, first, 21000 + n, &cx, &cy)) page = board_levels[n];
+        /* a page holds one level: the level most of the spells found on it have (some spells share
+         * a picture, and its first place moves with how many it shows) */
+        int votes[PICK_LEVELS + 1] = { 0 }, page = 0;
+        for (int n = 0; n < 340; n++)
+            if (board_levels[n] && board_levels[n] <= PICK_LEVELS && find_icon(live, pick_box, 21000 + n, &cx, &cy))
+                votes[board_levels[n]]++;
+        for (int l = 1; l <= PICK_LEVELS; l++)
+            if (votes[l] > votes[page]) page = l;
         if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] the window's page: level %d (turn %d)\n", page, board_cap);
-        if (page > board_cap && flips < 9) {
+        if ((page > board_cap || !page) && flips < 9) {   /* (none found: a page with nothing left) */
             flips++;
             auto_x = pick_box.x + pick_box.w*19/100; auto_y = pick_box.y + pick_box.h*91/100; auto_seq++;
             still_since = now;
@@ -893,7 +899,7 @@ void wide_creation_tick(CPU *cpu)
     for (int n = sequel ? 320 : 196; n < (sequel ? 326 : 202); n++) board_levels[n] = (uint8_t)spell_level(cpu, ds, n);
     own_window = 1;
     npicks[k] = 0;
-    for (int windows = 0; npicks[k] < pick_due_count(k) && npicks[k] < 16 && windows < 40; windows++) {
+    for (int windows = 0; npicks[k] < pick_due_count(k) && npicks[k] < PICK_MAX && windows < 2*PICK_MAX + 8; windows++) {
         memcpy(known_was, cpu->mem + known_at, known_n);
         memcpy(sheet_was, cpu->mem + sheet_at, sheet_n);
         board_cap = pick_cap(k);

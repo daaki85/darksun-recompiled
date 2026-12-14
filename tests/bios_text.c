@@ -60,7 +60,7 @@ UNUSED(cd_device_request) UNUSED(dispatch_backtrace) UNUSED(host_key_commit) UNU
 UNUSED(opl_port_in) UNUSED(opl_port_out) UNUSED(ravager_blit) UNUSED(ravager_object) UNUSED(ravager_object_done)
 UNUSED(ravager_tile) UNUSED(recomp_entered) UNUSED(recomp_last_entered) UNUSED(rtc_read) UNUSED(rtc_select)
 UNUSED(sb_port_in) UNUSED(sb_port_out) UNUSED(wide_abort) UNUSED(wide_dos_read) UNUSED(wide_flip)
-UNUSED(wide_frame_scope) UNUSED(wide_pass_tick) UNUSED(wide_sample_windows)
+UNUSED(wide_creation_tick) UNUSED(wide_frame_scope) UNUSED(wide_pass_tick) UNUSED(wide_sample_windows)
 UNUSED(wide_status) UNUSED(wide_text_event)
 
 static CPU cpu;
