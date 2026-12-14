@@ -672,15 +672,46 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
     return 1;
 }
 
-/* The pick buttons, in board texels: a row under the parchment, carved as STORE is (its ends and
- * face from the live board), their words in the class buttons' capitals. */
-static const struct { int x, w; const char *label; } pick_buttons[PICK_KINDS] = {
-    { 328, 41, "SPELLS" }, { 370, 48, "PSIONICS" }, { 420, 52, "WEAPONS" } };
-enum { PICK_BUTTON_Y = 240, PICK_BUTTON_H = 15 };
+/* The pick buttons, in board texels: a row under the parchment, carved as STORE and RECALL are:
+ * their ends and face from the live board's STORE, their words a texel a pixel in the class
+ * buttons' capitals, coloured as STORE's own letters (light on a stroke's left and top edge, the
+ * middle tone inside, the shadow a texel right of and below the strokes). Widths from the words. */
+static const char *const pick_labels[PICK_KINDS] = { "SPELLS", "PSIONICS", "WEAPONS" };
+enum { PICK_BUTTON_Y = 240, PICK_BUTTON_H = 15, PICK_BUTTON_PAD = 4, PICK_BUTTON_GAP = 2,
+       PICK_INK_TOP = 3 };   /* (STORE's letters: 3 texels under its top edge, 7 tall) */
+static struct { int x, w; } pick_buttons[PICK_KINDS];
+
+/* LABEL's letters, one per texel: MASK row by row, WIDTH texels a row (at most 64), 7 rows */
+static int label_mask(const char *label, uint8_t mask[7*64])
+{
+    static uint32_t scratch[WIDE_OUTPUT_W*8];
+    memset(scratch, 0, sizeof scratch);
+    int w = parchment_capitals(scratch, 0, 0, label, 1, 2, 1) - 2;   /* (STORE's spacing; less the last gap) */
+    if (w > 64) w = 64;
+    for (int j = 0; j < 7; j++)
+        for (int i = 0; i < w; i++) mask[j*64 + i] = scratch[j*WIDE_OUTPUT_W + i] != 0;
+    return w;
+}
+
+static void lay_pick_buttons(void)
+{
+    static int laid;
+    if (laid) return;
+    uint8_t mask[7*64];
+    int total = 0;
+    for (int k = 0; k < PICK_KINDS; k++) {
+        pick_buttons[k].w = label_mask(pick_labels[k], mask) + 1 + 2*PICK_BUTTON_PAD;
+        total += pick_buttons[k].w + (k ? PICK_BUTTON_GAP : 0);
+    }
+    int x = CREATION_PATCH_X + CREATION_PATCH_W/2 - total/2;
+    for (int k = 0; k < PICK_KINDS; k++) { pick_buttons[k].x = x; x += pick_buttons[k].w + PICK_BUTTON_GAP; }
+    laid = 1;
+}
 
 static int pick_button_at(int wx, int wy)
 {
     int tx = wx / CREATION_SCALE, ty = wy / CREATION_SCALE;
+    lay_pick_buttons();
     if (ty < PICK_BUTTON_Y || ty >= PICK_BUTTON_Y + PICK_BUTTON_H) return -1;
     for (int k = 0; k < PICK_KINDS; k++)
         if (pick_due[k] && tx >= pick_buttons[k].x && tx < pick_buttons[k].x + pick_buttons[k].w) return k;
@@ -688,10 +719,11 @@ static int pick_button_at(int wx, int wy)
 }
 
 static void carved_button(uint32_t *dst, const uint32_t *pal, const uint8_t *live, int x0, int y0, int w,
-                          const char *label, int down)
+                          const char *label)
 {
-    /* STORE on the live board: guest (88,185), 51 x 15 */
-    enum { SX = BUTTONS_X, SY = BUTTONS_Y, SW = 51, END = 4 };
+    /* STORE on the live board: guest (88,185), 52 x 15; its S's top left at (92,188) the letters'
+     * light, under it (92,189) their middle tone, right of its top stroke (97,188) their shadow */
+    enum { SX = BUTTONS_X, SY = BUTTONS_Y, SW = 52, END = 4 };   /* (52: SL's right outline) */
     for (int ty = 0; ty < PICK_BUTTON_H; ty++)
         for (int tx = 0; tx < w; tx++) {
             int sx = tx < END ? tx : tx >= w - END ? SW - (w - tx) : END;  /* (its ends, its face between) */
@@ -700,27 +732,38 @@ static void carved_button(uint32_t *dst, const uint32_t *pal, const uint8_t *liv
                 index = live[(SY + 2)*320 + SX + 2];          /* (the face, its letters gone) */
             texel(dst, x0 + tx, y0 + ty, pal[index]);
         }
-    /* The word: light on the face, a dark shadow under it, as STORE's carving */
-    const int scale = 3;
-    int width = parchment_capitals(NULL, 0, 0, label, scale, scale, 0);
-    int px = (x0 + w/2)*CREATION_SCALE - width/2 + down*CREATION_SCALE;   /* (DOWN: texels to the right) */
-    int py = (y0 + 4)*CREATION_SCALE - 2;
-    parchment_capitals(dst, px + scale, py + scale, label, scale, scale, 0xff383855);
-    parchment_capitals(dst, px, py, label, scale, scale, 0xffc3c3db);
+    uint32_t light = pal[live[(SY + 3)*320 + SX + 4]], middle = pal[live[(SY + 4)*320 + SX + 4]];
+    uint32_t shadow = pal[live[(SY + 3)*320 + SX + 9]];
+    uint8_t mask[7*64];
+    int lw = label_mask(label, mask);
+    int lx = x0 + (w - lw - 1)/2, ly = y0 + PICK_INK_TOP;
+#define INK(i, j) ((i) >= 0 && (j) >= 0 && (i) < lw && (j) < 7 && mask[(j)*64 + (i)])
+    for (int j = 0; j <= 7; j++)
+        for (int i = 0; i <= lw; i++) {
+            if (INK(i, j))
+                texel(dst, lx + i, ly + j, !INK(i - 1, j) || !INK(i, j - 1) ? light : middle);
+            else if (INK(i - 1, j) || INK(i, j - 1))
+                texel(dst, lx + i, ly + j, shadow);
+        }
+#undef INK
 }
 
 static void draw_pick_buttons(uint32_t *dst, const uint32_t *pal, const uint8_t *live)
 {
+    lay_pick_buttons();
+    /* (the diamond in STORE's letters' light and shadow too) */
+    uint32_t light = pal[live[(BUTTONS_Y + 3)*320 + BUTTONS_X + 4]];
+    uint32_t shadow = pal[live[(BUTTONS_Y + 3)*320 + BUTTONS_X + 9]];
     for (int k = 0; k < PICK_KINDS; k++) {
         if (!pick_due[k]) continue;
-        /* all its picks made: the board's mark of a choice in it, the word moved over for it */
+        /* all its picks made: the board's mark of a choice in it */
         int due = pick_due_count(k), marked = due && npicks[k] >= due;
-        carved_button(dst, pal, live, pick_buttons[k].x, PICK_BUTTON_Y, pick_buttons[k].w, pick_buttons[k].label, 0);
+        carved_button(dst, pal, live, pick_buttons[k].x, PICK_BUTTON_Y, pick_buttons[k].w, pick_labels[k]);
         if (marked)                                /* (a diamond, as the lists' mark) */
             for (int r = -2; r <= 2; r++)        /* (above the button, on the stone) */
                 for (int q = -(2 - (r < 0 ? -r : r)); q <= 2 - (r < 0 ? -r : r); q++) {
-                    texel(dst, pick_buttons[k].x + pick_buttons[k].w/2 + q + 1, PICK_BUTTON_Y - 4 + r + 1, 0xff383855);
-                    texel(dst, pick_buttons[k].x + pick_buttons[k].w/2 + q, PICK_BUTTON_Y - 4 + r, 0xffc3c3db);
+                    texel(dst, pick_buttons[k].x + pick_buttons[k].w/2 + q + 1, PICK_BUTTON_Y - 4 + r + 1, shadow);
+                    texel(dst, pick_buttons[k].x + pick_buttons[k].w/2 + q, PICK_BUTTON_Y - 4 + r, light);
                 }
     }
 }

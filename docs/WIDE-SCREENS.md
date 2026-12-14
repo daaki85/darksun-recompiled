@@ -208,6 +208,15 @@ nearly as tall over the board that is not one of creation's (VIEW CHARACTER, 115
 spellcaster's last pick, the board still in the list under it) ends the creation layout: the whole
 picture at 5×.
 
+**The pick buttons are carved as STORE and RECALL** (2026-12-14, Daaki: they looked a little
+different): each button's ends and face are STORE's own pixels from the live board (guest 88,185,
+52 x 15, its right outline column in SL included), and its word is a texel a pixel in the class
+buttons' capitals, two texels apart as STORE's letters are, in STORE's letters' own colours read
+from the board (the light at 92,188 on a stroke's left and top edge, the middle tone at 92,189
+inside, the shadow at 97,188 a texel right of and below the strokes), so both games' buttons
+match their own STORE. Widths follow the words; the row is centred under the parchment. The
+diamond over a finished button takes the same light and shadow.
+
 **SPELLS under the parchment** (2026-12-13, both games with the mod; Daaki: the game's own windows,
 not new ones) picks a preserver's first spells before DONE, on the game's own CHOOSE A SPELL. The
 button shows once a preserver has spells due: as the helpers ask them at DONE, SL by preserver

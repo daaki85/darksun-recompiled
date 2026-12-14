@@ -34,6 +34,10 @@ mod PR daaki85/darksun-obsidian-edition#819; Daaki's ask)
   itself (its discipline button pressed for a psionicist). Entry lists `entries/ds1o-ae411f74` and
   `entries/ds2o-79e7fc3e` for the helpers, both clean in round 1. New tests `sl-mod-board-psionics` and
   `wotr-mod-board-psionics`.
+- **SPELLS, PSIONICS and WEAPONS carved as STORE and RECALL are** (Daaki: they looked a little
+  different): the words a texel a pixel in the board's capitals, spaced as STORE's, in STORE's own
+  letter colours (light, middle tone and shadow read from the board in each game); widths from the
+  words, the row centred under the parchment.
 
 **Spells picked from the wide creation board** (13 December, both games with the mod; Daaki's ask)
 - **SPELLS under the creation board's parchment** opens the game's own CHOOSE A SPELL for a new
