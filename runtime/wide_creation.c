@@ -402,6 +402,9 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
     for (int k = 0; k < PICK_KINDS; k++)
         if (keys[k] != picks_subject[k]) {
             picks_subject[k] = keys[k];
+            /* (the weapons are the helper's to put in at DONE: it forgets them too, or a fighter
+             * made from a gladiator would get the gladiator's two) */
+            if (k == PICK_SPECS && npicks[k] && !picking) board_weapons_clear(cpu);
             npicks[k] = 0;
         }
     if (!picking) {
@@ -555,6 +558,8 @@ static void pick_autoclick(const uint8_t *live)
     for (int y = pick_box.y; y < pick_box.y + pick_box.h; y++)
         for (int x = pick_box.x; x < pick_box.x + pick_box.w; x++) sum = sum*31 + live[y*320 + x];
     static uint64_t moving_since;
+    static int last_kind = -1;
+    if (kind != last_kind) { last_kind = kind; moving_since = 0; }   /* (another pick session) */
     if (sum != last_sum) {
         last_sum = sum; still_since = now;
         /* (never still for two seconds: something under the pointer is lit and unlit, as EXIT under
@@ -567,8 +572,9 @@ static void pick_autoclick(const uint8_t *live)
         }
         return;
     }
-    moving_since = 0;
+    /* (still only once settled: a highlight that changes every other picture never is) */
     if (now - still_since < 300) return;
+    moving_since = 0;
     int cx, cy;
     if (own_window) {                    /* (the board's own window: the player's; only its page) */
         static int flips;
@@ -1100,6 +1106,7 @@ static unsigned board_weapons_at(CPU *cpu)
 static void board_weapons_clear(CPU *cpu)
 {
     unsigned who = board_weapons_at(cpu);
+    if (who && cpu->mem[who] && getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] the helper's board weapons forgotten\n");
     if (who) cpu->mem[who] = 0;
 }
 
