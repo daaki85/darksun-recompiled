@@ -55,6 +55,11 @@ mod PR daaki85/darksun-obsidian-edition#821; Daaki's ask)
   all picked, a second press starts over. The pick buttons keep their places whichever are shown, the
   row kept on the board. Tests `sl-mod-board-weapons`, `wotr-mod-board-weapons`; the runner's
   `log_lacks`.
+- **The board's weapon picks are forgotten with the character** (#207, Codex's review of #206): another race,
+  class, kit or sphere started the board's count over but left the helper's `BOARD_WHO` and kinds, so DONE put in
+  the old character's picks (a gladiator's two for a fighter); the board clears the helper too, except while a game
+  pick window is up. The pick windows' two-second pointer move reset on any one unchanged picture, so a highlight
+  that changed every other picture never reached it; it resets only once the window has been still for 300 ms.
 
 **Psionic powers picked from the wide creation board** (14 December, both games with the mod's helpers from
 mod PR daaki85/darksun-obsidian-edition#819; Daaki's ask)
