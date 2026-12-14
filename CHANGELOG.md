@@ -4,6 +4,8 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+## 0.2.5 alpha (14 December 2026; for Obsidian Edition 2.21.5)
+
 **Spells picked from the wide creation board** (13 December, both games with the mod; Daaki's ask)
 - **SPELLS under the creation board's parchment** opens the game's own CHOOSE A SPELL for a new
   preserver before DONE, once for each spell due, turned to the page of the level whose turn it is.
