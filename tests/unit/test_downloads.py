@@ -15,13 +15,7 @@ REPO = Path(__file__).resolve().parents[2]
 CURL = '#!/bin/sh\n# curl -sSL -o FILE URL: something else comes down\necho "not the tarball" > "$3"\n'
 RECORD = '#!/bin/sh\necho "$(basename "$0") $*" >> "$CALLS"\n'
 # Downloads with no check yet, and what each one wants: (file, what `-o` names).
-UNCHECKED = {
-    # Python's embeddable zip, which a release carries: python.org could not be reached from the machine
-    # the checks were added on (2026-12-13), and a checksum is never guessed. Wanted: the SHA-256 of
-    # python-$PY_VERSION-embed-amd64.zip as python.org's release page gives it, and a check like
-    # setup_mingw_sdl.sh's after the download (not of a zip given as PYTHON_ZIP).
-    ('tools/setup_builder_tools.sh', '$Z'),
-}
+UNCHECKED = set()     # (none since 2026-12-14: Python's zip, the last one, is checked now)
 DOWNLOAD = re.compile(r'\b(?:curl|wget)\b.*\s-[A-Za-z]*[oO]\s+(\S+).*https?://')
 CHECK = re.compile(r'\bsha256sum\s+(?:-c|--check)\b')
 SHA256 = re.compile(r'\b[0-9a-f]{64}\b')
@@ -83,6 +77,37 @@ class Downloads(unittest.TestCase):
         self.assertFalse((root / 'calls.txt').exists(), 'tar or cp ran on the download')
         self.assertNotIn('installed', out.stdout)
         self.assertEqual(list((root / 'tmp').iterdir()), [])            # (the download is not left behind)
+
+    def test_a_download_that_is_not_pythons_zip_unpacks_nothing(self):
+        """tools/setup_builder_tools.sh in a copy of its own (TinyCC and NASM already made there), with stand-ins
+        for curl and unzip: Python's embeddable zip was unpacked into the release's tools whatever came down."""
+        root = Path(tempfile.mkdtemp(prefix='pyzip-'))
+        self.addCleanup(shutil.rmtree, root, True)
+        for d in ('bin', 'tmp', 'tree/tools', 'tree/build/builder-tools/tcc', 'tree/build/builder-tools/nasm'):
+            (root / d).mkdir(parents=True)
+        (root / 'tree/build/builder-tools/tcc/tcc.exe').write_text('')
+        (root / 'tree/build/builder-tools/nasm/nasm.exe').write_text('')
+        shutil.copy(REPO / 'tools' / 'setup_builder_tools.sh', root / 'tree/tools')
+        for name, text in (('curl', CURL), ('unzip', RECORD)):
+            (root / 'bin' / name).write_text(text)
+            (root / 'bin' / name).chmod(0o755)
+        env = dict(os.environ, PATH=f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}", CALLS=str(root / 'calls.txt'),
+                   TMPDIR=str(root / 'tmp'))
+        env.pop('PYTHON_ZIP', None)
+        out = subprocess.run(['sh', str(root / 'tree/tools/setup_builder_tools.sh')], capture_output=True, text=True, env=env)
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn('SHA-256 mismatch', out.stderr)
+        self.assertFalse((root / 'calls.txt').exists(), 'unzip ran on the download')
+        self.assertEqual(list((root / 'tree/build/builder-tools/python').iterdir()) if (root / 'tree/build/builder-tools/python').exists() else [], [])
+        self.assertEqual(list((root / 'tmp').iterdir()), [])            # (the download is not left behind)
+
+    def test_python_is_not_the_revoked_release(self):
+        """3.12.8's Windows programs were signed with a certificate python.org revoked (2025-08-28): Windows may
+        refuse the builder's python.exe."""
+        text = (REPO / 'tools' / 'setup_builder_tools.sh').read_text()
+        version = re.search(r'^PY_VERSION=(\S+)', text, re.M).group(1)
+        self.assertNotIn(version, ('3.12.8', '3.13.1'))
+        self.assertRegex(text, r'(?m)^PY_SHA256=[0-9a-f]{64}$')
 
 
 if __name__ == '__main__':
