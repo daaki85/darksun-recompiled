@@ -108,6 +108,7 @@ class Downloads(unittest.TestCase):
         version = re.search(r'^PY_VERSION=(\S+)', text, re.M).group(1)
         self.assertNotIn(version, ('3.12.8', '3.13.1'))
         self.assertRegex(text, r'(?m)^PY_SHA256=[0-9a-f]{64}$')
+        self.assertNotRegex(text, r'(?m)^PY_SHA256=0{64}$')
 
 
 if __name__ == '__main__':

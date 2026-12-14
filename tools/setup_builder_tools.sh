@@ -19,7 +19,7 @@ TCC_COMMIT=e23dabed154a8495f3ac1ff3cc9d04fa1c207893     # mob, 2026-10-16
 # so Windows may warn about or refuse its python.exe. python.org's release page gives the zip's MD5,
 # fe8ef205f2e9c3ba44d0cf9954e1abd3; the SHA-256 below is of the zip with that MD5, fetched from python.org.
 PY_VERSION=3.12.10
-PY_SHA256=0000000000000000000000000000000000000000000000000000000000000000
+PY_SHA256=4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3
 mkdir -p "$OUT"
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
