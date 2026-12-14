@@ -1,0 +1,15 @@
+# The wide creation board's WEAPONS button (2026-12-14): a 3rd-level gladiator's two weapon specs picked on
+# the game's own weapon window opened from the board (the helper's BOARD_WEAPONS, mod pull request
+# daaki85/darksun-obsidian-edition#821's), opened twice (a second press starts the picks over), the board
+# whole again with WEAPONS marked done; at DONE the helper puts the two in itself, no weapon window there,
+# and the sheet has them (its +14h..+15h: V3, the first spec the club; the roll and age after them vary).
+game = "ds1o"
+seconds = 150
+input = "20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,90 41:click=160,90 50:rclick=65,55 53:move=130,57 55:click=130,57 56:move=250,106 57:click=250,106 58:move=250,37 59:click=250,37 65:widemove=1740,990 66:wideclick=1740,990 72:move=72,46 73:click=72,46 77:move=72,46 78:click=72,46 81:widemove=1740,990 82:wideclick=1740,990 88:move=72,46 89:click=72,46 92:move=72,46 93:click=72,46 100:move=270,182 101:click=270,182 108:move=123,62 109:click=123,62 112:move=123,62 113:click=123,62 116:move=123,62 117:click=123,62 120:move=123,62 121:click=123,62"
+screen = [ { at = 75, ref = "board-weapon-window", min_colours = 40, tolerance = 0.08 },
+           { at = 97, ref = "board-weapons-picked", min_colours = 40, tolerance = 0.08 } ]
+log_has = ["[picks] board weapon window: 2 picked", "[picks] after DONE, slot 0's spec bytes: 45 4D"]
+log_lacks = ["[picks] the weapon window at DONE"]
+keeps = ["CHARSAVE.GFF"]
+creation_index = true
+env = { DS_WIDE = "1", DS_TRACE_PICKS = "1" }

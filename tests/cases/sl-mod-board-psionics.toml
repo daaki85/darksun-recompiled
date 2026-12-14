@@ -4,7 +4,7 @@
 # PSIONICS marked done, and DONE's pop-up learning the same ten by itself, its discipline turned.
 game = "ds1o"
 seconds = 177
-input = "20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,90 41:click=160,90 50:rclick=65,55 53:move=130,57 55:click=130,57 58:move=250,53 59:click=250,53 65:widemove=1576,990 66:wideclick=1576,990 70:move=123,62 71:click=123,62 74:move=123,62 75:click=123,62 78:move=123,62 79:click=123,62 82:move=123,62 83:click=123,62 86:move=123,62 87:click=123,62 90:move=116,141 91:click=116,141 93:move=123,62 94:click=123,62 97:move=123,62 98:click=123,62 101:move=123,62 102:click=123,62 105:move=123,62 106:click=123,62 109:move=123,62 110:click=123,62 116:move=270,182 117:click=270,182"
+input = "20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,90 41:click=160,90 50:rclick=65,55 53:move=130,57 55:click=130,57 58:move=250,53 59:click=250,53 65:widemove=1446,990 66:wideclick=1446,990 70:move=123,62 71:click=123,62 74:move=123,62 75:click=123,62 78:move=123,62 79:click=123,62 82:move=123,62 83:click=123,62 86:move=123,62 87:click=123,62 90:move=116,141 91:click=116,141 93:move=123,62 94:click=123,62 97:move=123,62 98:click=123,62 101:move=123,62 102:click=123,62 105:move=123,62 106:click=123,62 109:move=123,62 110:click=123,62 116:move=270,182 117:click=270,182"
 screen = [ { at = 114, ref = "board-powers-picked", min_colours = 40, tolerance = 0.08 } ]
 log_has = ["[picks] board pop-up 9: power 10", "[picks] DONE: power 10 clicked"]
 keeps = ["CHARSAVE.GFF"]

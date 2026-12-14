@@ -201,6 +201,9 @@ def run_case(path, update, root=ROOT):
     for text in case.get('log_has', []):           # lines the log must carry
         if text not in log:
             problems.append(f'the log lacks "{text}"')
+    for text in case.get('log_lacks', []):         # lines it must not
+        if text in log:
+            problems.append(f'the log has "{text}"')
     for chk in case.get('screen', []):
         if 'after' in chk:
             ref = os.path.join(ROOT, 'tests', 'ref', f'{name}-{chk["ref"]}.png')
