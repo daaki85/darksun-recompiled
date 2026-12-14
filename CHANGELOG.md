@@ -40,7 +40,8 @@ known to meet the file cases)
   whose MD5 matches the one python.org's release page gives. Three tests in `tests/unit/test_downloads.py`.
 - A `build/builder-tools/python` left by an earlier run was kept because it had a `python.exe`, so an incremental
   package could still carry 3.12.8 (Codex's review of #200). `python.stamp` beside the folder says which version
-  and zip it came from, and a folder with another stamp, or none, is made again. One more test.
+  and zip it came from (a `PYTHON_ZIP` by its own SHA-256, so one replaced in place counts as new), and a folder
+  with another stamp, or none, is made again. Two more tests.
 
 **Spells picked from the wide creation board** (13 December, both games with the mod; Daaki's ask)
 - **SPELLS under the creation board's parchment** opens the game's own CHOOSE A SPELL for a new

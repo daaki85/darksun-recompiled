@@ -136,6 +136,34 @@ class Downloads(unittest.TestCase):
         self.assertNotIn('embeddable package', out.stdout)
         self.assertEqual((tools / 'python/python.exe').read_text(), '3.12.8')
 
+    def test_a_local_zip_replaced_in_place_is_unpacked_again(self):
+        """PYTHON_ZIP's stamp was its path: a zip replaced at the same path kept the folder of the old one (Codex's
+        review of #204). The stamp is the zip's SHA-256 now."""
+        root = Path(tempfile.mkdtemp(prefix='pyzip-local-'))
+        self.addCleanup(shutil.rmtree, root, True)
+        tools = root / 'tree/build/builder-tools'
+        for d in ('bin', 'tmp', 'tree/tools', 'tree/build/builder-tools/tcc', 'tree/build/builder-tools/nasm'):
+            (root / d).mkdir(parents=True)
+        (tools / 'tcc/tcc.exe').write_text('')
+        (tools / 'nasm/nasm.exe').write_text('')
+        shutil.copy(REPO / 'tools' / 'setup_builder_tools.sh', root / 'tree/tools')
+        unzip = '#!/bin/sh\n# unzip -q ZIP -d DIR: the "zip" is a text file, its text the python.exe\ncp "$2" "$4/python.exe"\n'
+        (root / 'bin/unzip').write_text(unzip)
+        (root / 'bin/unzip').chmod(0o755)
+        local = root / 'python.zip'
+        env = dict(os.environ, PATH=f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}", TMPDIR=str(root / 'tmp'),
+                   PYTHON_ZIP=str(local))
+        run = lambda: subprocess.run(['sh', str(root / 'tree/tools/setup_builder_tools.sh')], capture_output=True, text=True, env=env)
+        local.write_text('A')
+        self.assertEqual(run().returncode, 0)
+        self.assertEqual((tools / 'python/python.exe').read_text(), 'A')
+        local.write_text('B')                                           # (the same path, another zip)
+        out = run()
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertEqual((tools / 'python/python.exe').read_text(), 'B')
+        out = run()                                                     # (the same zip again: kept)
+        self.assertNotIn('embeddable package', out.stdout)
+
     def test_python_is_not_the_revoked_release(self):
         """3.12.8's Windows programs were signed with a certificate python.org revoked (2025-08-28): Windows may
         refuse the builder's python.exe."""
