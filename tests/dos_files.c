@@ -365,7 +365,7 @@ int main(void)
     set_dta(0x3000, DTA2);
     for (int i = 0; i < 50; i++) {
         char spec[32]; snprintf(spec, sizeof spec, "C:\\NO%02d\\*.*", i);
-        assert(find_first(spec, 0x10) && cpu.ax == 18);
+        assert(find_first(spec, 0x10) && cpu.ax == 3);                 /* (no such folder: path not found) */
         snprintf(spec, sizeof spec, "C:\\F%02d\\*.SAV", i % 41); assert(find_first(spec, 0) && cpu.ax == 18);
     }
     set_dta(0x3000, DTA1); assert(!find_next() && strcmp(name_in(DTA1), second));
@@ -490,6 +490,43 @@ int main(void)
     assert(!mem_free(0x6001) && !mem_free(0x6203));
     assert(!mem_alloc(0x3FFE) && cpu.ax == 0x6001 && cpu.mem[0x60000] == 'Z');
     alarm(0);
+
+    /* A folder that is not there is "path not found" (3), as DOS answers it, for every call that names one;
+     * a file that is not there in a folder that is, "file not found" (2) */
+    assert(find_first("C:\\NOSUCH\\*.*", 0) && cpu.ax == 3);
+    assert(find_first("C:\\THREE.TXT\\*.*", 0) && cpu.ax == 3);       /* (a file is no folder) */
+    assert(find_first("C:\\*.XYZ", 0) && cpu.ax == 18);                /* (a folder with nothing that matches: no more files) */
+    assert(open_file("C:\\NOSUCH\\THREE.TXT") && cpu.ax == 3);
+    assert(open_file("C:\\NOPE.TXT") && cpu.ax == 2);
+    name_at(0x2000, 0x100, "C:\\NOSUCH\\NEW.DAT");
+    assert(dos(0x3C, 0) && cpu.ax == 3);
+    assert(dos(0x5B, 0) && cpu.ax == 3);
+    assert(dos(0x41, 0) && cpu.ax == 3);
+    assert(dos(0x43, 0) && cpu.ax == 3);
+    name_at(0x2000, 0x100, "C:\\THREE.TXT"); name_at(0x2000, 0x200, "C:\\NOSUCH\\FOUR.TXT");
+    assert(dos(0x56, 0) && cpu.ax == 3);
+    assert(!strcmp(get_file("THREE.TXT"), "one"));
+
+    /* AH=43h: AL=0 reads a file's attributes, AL=1 sets them from CX (read-only is the one the host keeps),
+     * any other AL is "invalid function" (1) */
+    name_at(0x2000, 0x100, "C:\\THREE.TXT");
+    cpu.cx = 0xBEEF; assert(!dos(0x43, 0) && cpu.cx == 0x20);
+    cpu.cx = 0x21; assert(!dos(0x43, 1));
+    cpu.cx = 0xBEEF; assert(!dos(0x43, 0) && cpu.cx == 0x21);
+    name_at(0x2000, 0x100, "C:\\THREE.TXT");
+    cpu.cx = 0x20; assert(!dos(0x43, 1));
+    cpu.cx = 0xBEEF; assert(!dos(0x43, 0) && cpu.cx == 0x20);
+    cpu.cx = 0x10; assert(dos(0x43, 1) && cpu.ax == 5);                  /* (a file cannot be made a folder) */
+    cpu.cx = 0xBEEF; assert(dos(0x43, 2) && cpu.ax == 1 && cpu.cx == 0xBEEF);
+    name_at(0x2000, 0x100, "C:\\SAVES");
+    assert(!dos(0x43, 0) && cpu.cx == 0x10);
+    name_at(0x2000, 0x100, "C:\\NOPE.TXT");
+    assert(dos(0x43, 0) && cpu.ax == 2);
+    assert(dos(0x43, 1) && cpu.ax == 2);
+
+    /* AH=67h, set the handle count: DOS 3.3 and later take it (the runtime's table is its own size) */
+    cpu.bx = 40; assert(!dos(0x67, 0));
+    cpu.bx = 255; assert(!dos(0x67, 0));
 
     char cmd[300]; snprintf(cmd, sizeof cmd, "rm -rf '%s'", top);
     if (system(cmd)) return 1;

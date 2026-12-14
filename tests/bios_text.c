@@ -9,7 +9,9 @@
  *
  * And the mouse driver's limits (INT 33h functions 07h and 08h), which a driver takes in either
  * order: a maximum given first does not mirror the pointer, and limits one apart the wrong way
- * round leave function 04h something to divide by. */
+ * round leave function 04h something to divide by. Function 00h (reset) and 21h (software reset) put
+ * the default limits back, as a driver does; function 09h (the pointer's shape), which each game calls
+ * once, is taken (the runtime draws no driver pointer: the games draw their own). */
 #include "../runtime/runtime.h"
 #include <assert.h>
 #include <stdlib.h>
@@ -37,7 +39,8 @@ int recomp_mem_read8(CPU *cpu, uint32_t addr, uint8_t *out)
     *out = video[addr - 0xA0000];
     return 1;
 }
-void trace(const char *fmt, ...) {}
+static int unhandled;                                   /* trace lines that say a call was not handled */
+void trace(const char *fmt, ...) { if (strstr(fmt, "unhandled")) unhandled++; }
 void dos_service(CPU *cpu) {}
 int recomp_dispatch(CPU *cpu, unsigned seg, unsigned off) { return 0; }
 uint64_t host_us(void) { return 0; }
@@ -149,6 +152,18 @@ int main(void)
     mouse(7, 300, 300); mouse(8, 50, 50);                   /* (one place: the pointer is held there) */
     mouse_x = 200; mouse_y = 150; mouse(3, 0, 0); assert(cpu.cx == 300 && cpu.dx == 50);
     mouse_to(300, 50); assert(set_x == 0 && set_y == 0);
+    /* Reset: the whole screen again (0-639 across, 0-199 down), and AX FFFFh, BX 2 buttons */
+    mouse(0, 0, 0); assert(cpu.ax == 0xFFFF && cpu.bx == 2);
+    mouse_x = 0; mouse_y = 0; mouse(3, 0, 0); assert(cpu.cx == 0 && cpu.dx == 0);
+    mouse_x = 319; mouse_y = 199; mouse(3, 0, 0); assert(cpu.cx == 639 && cpu.dx == 199);
+    mouse(7, 300, 300); mouse(8, 50, 50);
+    mouse(0x21, 0, 0); assert(cpu.ax == 0xFFFF && cpu.bx == 2);
+    mouse_x = 319; mouse_y = 199; mouse(3, 0, 0); assert(cpu.cx == 639 && cpu.dx == 199);
+    mouse_x = 160; mouse_y = 100; mouse(3, 0, 0); assert(cpu.cx == 320 && cpu.dx == 100);
+    /* The pointer's shape: taken, not "unhandled" */
+    unhandled = 0;
+    cpu.bx = 0; cpu.es = 0x2000; mouse(9, 0, 0x100); assert(!unhandled);
+    mouse(0x7F, 0, 0); assert(unhandled == 1);              /* (the trace still tells a call that is not handled) */
     puts("BIOS text tests passed");
     return 0;
 }
