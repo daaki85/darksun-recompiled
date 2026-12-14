@@ -69,7 +69,14 @@ void cd_init(void)
         if (!dos_host_path(dos, path, sizeof path, 1)) break;
         int err = 0;
         stb_vorbis *v = stb_vorbis_open_filename(path, &err, NULL);
-        if (!v) { fprintf(stderr, "[cd] cannot read %s (stb_vorbis error %d)\n", path, err); break; }
+        if (!v) {
+            /* A track that cannot be opened keeps its number, with two seconds that play nothing: the tracks
+             * after it are still the CD's (they were all dropped from the table: the music from there on gone) */
+            fprintf(stderr, "[cd] cannot read %s (stb_vorbis error %d): track %d plays nothing\n", path, err, t);
+            g_tr[t].path[0] = 0; g_tr[t].start = at; g_tr[t].frames = 2 * FPS;
+            at += g_tr[t].frames; g_last = t;
+            continue;
+        }
         stb_vorbis_info info = stb_vorbis_get_info(v);
         unsigned samples = stb_vorbis_stream_length_in_samples(v);
         stb_vorbis_close(v);

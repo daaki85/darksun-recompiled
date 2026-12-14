@@ -4,6 +4,20 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The sound cards' clock with no sound device, `--wav` with one, and a CD track that cannot be read** (14 December;
+open leads of the 13 December audit)
+- With no sound device (SDL found none, or `DS_NO_AUDIO`), the program's loop renders the sound itself, and those
+  frames are the cards' clock: the Sound Blaster's DMA, which the games wait on for their sounds, and the CD's
+  place in a track. Every stall of the loop over about 140 ms (a window dragged, a slow disk, a busy machine) lost
+  most of the stall from that clock: the "skip ahead" meant for a device that cannot keep up. All of a stall is
+  rendered now when the loop comes back, up to 5 seconds (past that, the machine asleep, the rest is left behind).
+- `--wav FILE` with a sound device open wrote only a header: the frames went to the file only from the loop, which
+  renders only with no device. The file now gets what the device plays.
+- One `TrackNN.ogg` that could not be opened ended the CD's table of contents there: that track and every one
+  after it gone from Wake of the Ravager's music. It keeps its number with two seconds that play nothing, and the
+  tracks after it are the CD's as before. Tests in `tests/audio_clock.c` (`tests/sound_units.sh`) and
+  `tests/cd_play.c` (`tests/cd_units.sh`).
+
 **Spells picked from the wide creation board** (13 December, both games with the mod; Daaki's ask)
 - **SPELLS under the creation board's parchment** opens the game's own CHOOSE A SPELL for a new
   preserver before DONE, once for each spell due, turned to the page of the level whose turn it is.
