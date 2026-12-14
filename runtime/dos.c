@@ -303,7 +303,10 @@ int dos_host_path(const char *dos, char *out, size_t n, int must_exist)
             closedir(d);
         }
         if (!found[0]) {
-            if (*p || must_exist) { if (!*p) return 0; }
+            /* a folder on the way that is not there: "path not found" for every call, whatever MUST_EXIST
+             * says of the last part (a create, a rename's new name, a search's folder) */
+            if (*p) { g_path_error = 3; return 0; }
+            if (must_exist) return 0;
             for (char *c = part; *c; c++) *c = (char)toupper((unsigned char)*c);
             snprintf(found, sizeof found, "%s", part);
         }
@@ -755,11 +758,19 @@ void dos_service(CPU *cpu)
         if (pos < 0) { fail(cpu, 0x19); break; }
         cpu->ax = (uint16_t)pos; cpu->dx = (uint16_t)(pos >> 16); set_cf(cpu, 0);
         break; }
-    case 0x43: {
+    case 0x43: {                                         /* a file's attributes: AL=0 read into CX, AL=1 set from CX */
+        if (cpu->al > 1) { fail(cpu, 1); break; }
         guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
+        struct stat st;
         if (!host_path(name, path, sizeof path, 1)) { fail(cpu, g_path_error); break; }
-        struct stat st; stat(path, &st);
-        cpu->cx = S_ISDIR(st.st_mode) ? 0x10 : 0x20; set_cf(cpu, 0);
+        if (stat(path, &st)) { fail(cpu, 2); break; }
+        if (cpu->al == 0) {                              /* (read-only is the one the host keeps; every file is "archive") */
+            cpu->cx = S_ISDIR(st.st_mode) ? 0x10 : (st.st_mode & S_IWUSR) ? 0x20 : 0x21;
+        } else {                                         /* (hidden, system and archive: taken, not kept) */
+            if (((cpu->cx & 0x10) != 0) != (S_ISDIR(st.st_mode) != 0) || (cpu->cx & 0x08)) { fail(cpu, 5); break; }
+            if (!S_ISDIR(st.st_mode) && chmod(path, (cpu->cx & 1) ? (st.st_mode & ~0222) : (st.st_mode | S_IWUSR))) { fail(cpu, 5); break; }
+        }
+        set_cf(cpu, 0);
         break; }
     case 0x44:
         if (cpu->al == 0x00) {
@@ -838,7 +849,8 @@ void dos_service(CPU *cpu)
         fcb_name(pat, template, 1);
         *pat = 0;
         m[DTA_FOLDER] = m[DTA_FOLDER + 1] = 0;          /* (the search that was in this DTA is over, whatever comes of the new one) */
-        if (!host_path(name, path, sizeof path, 0)) { fail(cpu, g_path_error); break; }
+        struct stat folder_st;                          /* (the folder searched must be one: else "path not found") */
+        if (!host_path(name, path, sizeof path, 1) || stat(path, &folder_st) || !S_ISDIR(folder_st.st_mode)) { fail(cpu, 3); break; }
         m[DTA_DRIVE] = (uint8_t)(isalpha((unsigned char)name[0]) && name[1] == ':' ? toupper((unsigned char)name[0]) - 'A' + 1 : 3);   /* (C: is the current drive, AH=19h) */
         memcpy(m + DTA_TEMPLATE, template, 11);
         m[DTA_ATTR] = cpu->cl;
@@ -868,6 +880,7 @@ void dos_service(CPU *cpu)
     case 0x57: if (cpu->al == 0) { cpu->cx = 0; cpu->dx = 0x2121; } set_cf(cpu, 0); break;
     case 0x59: cpu->ax = g_last_error; cpu->bh = 1; cpu->bl = 4; cpu->ch = 1; break;
     case 0x68: set_cf(cpu, 0); break;
+    case 0x67: set_cf(cpu, 0); break;                   /* set the handle count: the runtime's table is its own size */
     default:
         trace("[dos] unhandled INT 21h AH=%02X AL=%02X\n", ah, cpu->al);
         fail(cpu, 1);

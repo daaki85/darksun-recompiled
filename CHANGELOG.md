@@ -17,6 +17,21 @@ open leads of the 13 December audit)
   after it gone from Wake of the Ravager's music. It keeps its number with two seconds that play nothing, and the
   tracks after it are the CD's as before. Tests in `tests/audio_clock.c` (`tests/sound_units.sh`) and
   `tests/cd_play.c` (`tests/cd_units.sh`).
+**DOS and the mouse driver answer as DOS's do** (14 December; open leads of the 13 December audit; neither game is
+known to meet the file cases)
+- A folder that is not there is "path not found" (3) for every INT 21h call that names one: find-first answered
+  "no more files" (18), and an open, create, delete or rename in a missing folder "file not found" (2) or nothing
+  until the host refused it. A file that is not there in a folder that is stays "file not found".
+- AH=43h (a file's attributes) read AL as nothing: a call to set them (AL=1) answered as a read, CX written over.
+  AL=0 reads them (read-only as the host has it), AL=1 sets read-only and refuses to make a file a folder, any
+  other AL is "invalid function".
+- AH=67h (set the handle count, DOS 3.3) was unhandled and answered "invalid function": taken now.
+- The mouse driver's reset (INT 33h function 00h, and 21h, its software part) put the pointer's limits back to the
+  whole screen as a driver does (DOSBox's too): they stayed as the last program set them, and the press and
+  release counts too. Each game resets the driver at each of its programs' starts (the intro, the cinematics,
+  the game) and sets its limits again where it reads the pointer, as seen in a run of both. Function 09h (the
+  pointer's shape) is taken without a word: the games draw their own pointer. Tests in `tests/dos_files.c` and
+  `tests/bios_text.c` (`tests/dos_units.sh`).
 **The release's Python: 3.12.10, and its download checked** (14 December; an open lead of the 13 December audit)
 - `tools/setup_builder_tools.sh` fetched Python's embeddable zip for the Windows release with no checksum, the last
   unchecked download. It is checked against a SHA-256 now, and a zip that does not match is not unpacked. The
