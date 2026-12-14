@@ -47,6 +47,15 @@ known to meet the file cases)
   and zip it came from (a `PYTHON_ZIP` by its own SHA-256, so one replaced in place counts as new), and a folder
   with another stamp, or none, is made again. Two more tests.
 
+**Weapon specs picked from the wide creation board** (14 December, both games with the mod's helpers from
+mod PR daaki85/darksun-obsidian-edition#821; Daaki's ask)
+- **WEAPONS beside PSIONICS** opens the game's own weapon window for a new warrior (or a Battle Mage,
+  Crusader, Mind Warrior or Swashbuckler) before DONE, through the helper's `BOARD_WEAPONS` (the header's
+  +174), which keeps the picks and puts them in at DONE itself: no weapon window then. The ♦ marks them
+  all picked, a second press starts over. The pick buttons keep their places whichever are shown, the
+  row kept on the board. Tests `sl-mod-board-weapons`, `wotr-mod-board-weapons`; the runner's
+  `log_lacks`.
+
 **Psionic powers picked from the wide creation board** (14 December, both games with the mod's helpers from
 mod PR daaki85/darksun-obsidian-edition#819; Daaki's ask)
 - **PSIONICS beside SPELLS** opens the game's own PICK A PSIONIC POWER for a new character before DONE, one
