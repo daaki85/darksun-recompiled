@@ -10,6 +10,9 @@ What changed, newest first. The dates are the commits'.
   version moves from 3.12.8 to 3.12.10: python.org revoked the certificate 3.12.8's Windows programs were signed
   with (28 August 2025), so Windows may warn about or refuse the builder's `python.exe`. The SHA-256 is of the zip
   whose MD5 matches the one python.org's release page gives. Three tests in `tests/unit/test_downloads.py`.
+- A `build/builder-tools/python` left by an earlier run was kept because it had a `python.exe`, so an incremental
+  package could still carry 3.12.8 (Codex's review of #200). `python.stamp` beside the folder says which version
+  and zip it came from, and a folder with another stamp, or none, is made again. One more test.
 
 **Spells picked from the wide creation board** (13 December, both games with the mod; Daaki's ask)
 - **SPELLS under the creation board's parchment** opens the game's own CHOOSE A SPELL for a new

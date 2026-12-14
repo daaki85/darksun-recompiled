@@ -101,6 +101,41 @@ class Downloads(unittest.TestCase):
         self.assertEqual(list((root / 'tree/build/builder-tools/python').iterdir()) if (root / 'tree/build/builder-tools/python').exists() else [], [])
         self.assertEqual(list((root / 'tmp').iterdir()), [])            # (the download is not left behind)
 
+    def test_an_older_python_left_from_an_earlier_run_is_replaced(self):
+        """build/builder-tools/python from an earlier run (3.12.8, before the version moved) was kept because a
+        python.exe was there, and the release packed it (Codex's review of #200). A folder with no stamp, or
+        another version's, is made again from the pinned zip; one with this version's stamp is kept."""
+        root = Path(tempfile.mkdtemp(prefix='pystamp-'))
+        self.addCleanup(shutil.rmtree, root, True)
+        tools = root / 'tree/build/builder-tools'
+        for d in ('bin', 'tmp', 'tree/tools', 'tree/build/builder-tools/tcc', 'tree/build/builder-tools/nasm',
+                  'tree/build/builder-tools/python'):
+            (root / d).mkdir(parents=True)
+        (tools / 'tcc/tcc.exe').write_text('')
+        (tools / 'nasm/nasm.exe').write_text('')
+        (tools / 'python/python.exe').write_text('3.12.8')
+        shutil.copy(REPO / 'tools' / 'setup_builder_tools.sh', root / 'tree/tools')
+        for name, text in (('curl', CURL), ('unzip', RECORD)):
+            (root / 'bin' / name).write_text(text)
+            (root / 'bin' / name).chmod(0o755)
+        env = dict(os.environ, PATH=f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}", CALLS=str(root / 'calls.txt'),
+                   TMPDIR=str(root / 'tmp'))
+        env.pop('PYTHON_ZIP', None)
+        run = lambda: subprocess.run(['sh', str(root / 'tree/tools/setup_builder_tools.sh')], capture_output=True, text=True, env=env)
+        out = run()                                                     # (no stamp: fetched again, here a wrong zip)
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn('SHA-256 mismatch', out.stderr)
+        text = (REPO / 'tools' / 'setup_builder_tools.sh').read_text()
+        version = re.search(r'^PY_VERSION=(\S+)', text, re.M).group(1)
+        digest = re.search(r'^PY_SHA256=(\S+)', text, re.M).group(1)
+        (tools / 'python.stamp').write_text(f'3.12.8 {"0" * 64}\n')
+        self.assertEqual(run().returncode, 1)                           # (another version's stamp: the same)
+        (tools / 'python.stamp').write_text(f'{version} {digest}\n')
+        out = run()                                                     # (this version's: kept, nothing fetched)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertNotIn('embeddable package', out.stdout)
+        self.assertEqual((tools / 'python/python.exe').read_text(), '3.12.8')
+
     def test_python_is_not_the_revoked_release(self):
         """3.12.8's Windows programs were signed with a certificate python.org revoked (2025-08-28): Windows may
         refuse the builder's python.exe."""
