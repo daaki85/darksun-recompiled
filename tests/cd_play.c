@@ -158,7 +158,7 @@ static int about(double got, double want) { return got > want - 0.05 && got < wa
 
 int main(void)
 {
-    unsigned held[6], says[6];
+    unsigned held[8], says[8];
     char cmd[64];
     assert(mkdtemp(dir));
     g_cd_dir = dir;
@@ -168,15 +168,21 @@ int main(void)
     says[3] = write_track(3, 6, 2, -1, &held[3]);   /* its last page says 4.4 seconds; pages 2 to 4 are lost */
     says[4] = write_track(4, 3, 3, -1, &held[4]);   /* a whole track, 2.1 seconds */
     says[5] = write_track(5, 6, 6, 3, &held[5]);    /* page 3 of 6 cannot be read */
+    { char bad[64]; snprintf(bad, sizeof bad, "%s/Track06.ogg", dir);   /* not an Ogg file at all: no decoder opens it */
+      FILE *f = fopen(bad, "wb"); assert(f); fputs("not a track", f); fclose(f); }
+    says[7] = write_track(7, 3, 3, -1, &held[7]);   /* a whole track after it, 2.1 seconds */
     assert(held[2] == says[2] && held[4] == says[4] && held[3] < says[3] / 2 && held[5] < says[5] * 2 / 3);
     cd_init();
 
-    /* the table of contents: the data track and the four made here, each as long as its last page says */
-    assert(!(ioctl_in(0x0A, 0) & 0x8000) && cpu.mem[CTL + 1] == 1 && cpu.mem[CTL + 2] == 5);
-    unsigned start[7];
-    for (int t = 2; t <= 5; t++) start[t] = track_start(t);
-    ioctl_in(0x0A, 0); start[6] = frames_of(cpu.mem + CTL + 3);   /* the lead-out */
-    for (int t = 2; t <= 5; t++) assert(start[t + 1] - start[t] == says[t] * FPS / RATE + 1);
+    /* the table of contents: the data track and the six here, each as long as its last page says; the one that
+     * cannot be opened keeps its number and a place of two seconds (it dropped every track from it on) */
+    assert(!(ioctl_in(0x0A, 0) & 0x8000) && cpu.mem[CTL + 1] == 1);
+    if (cpu.mem[CTL + 2] != 7) { fprintf(stderr, "track 6 cannot be opened: the table of contents ends at track %d, not 7\n", cpu.mem[CTL + 2]); return 1; }
+    unsigned start[9];
+    for (int t = 2; t <= 7; t++) start[t] = track_start(t);
+    ioctl_in(0x0A, 0); start[8] = frames_of(cpu.mem + CTL + 3);   /* the lead-out */
+    for (int t = 2; t <= 7; t++) if (t != 6) assert(start[t + 1] - start[t] == says[t] * FPS / RATE + 1);
+    assert(start[7] - start[6] == 2 * FPS);
     assert(!busy());
 
     /* a whole track plays for as long as it is, and then the drive is free, its head at the play's end */
@@ -207,6 +213,14 @@ int main(void)
     took = play_out(60, NULL);
     assert(took > 0 && took < (double)says[5] / RATE - 1);
     assert(!busy() && head() == start[6]);
+    /* the track that cannot be opened plays nothing: the drive is free at once; the one after it plays whole */
+    play(start[6], start[7]);
+    assert(!busy());
+    play(start[7], start[8]);
+    assert(busy() && track_now() == 7);
+    took = play_out(60, NULL);
+    assert(about(took, (double)says[7] / RATE));
+    assert(!busy() && head() == start[8]);
 
     snprintf(cmd, sizeof cmd, "rm -rf %s", dir);
     assert(system(cmd) == 0);

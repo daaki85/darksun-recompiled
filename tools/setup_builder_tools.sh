@@ -56,14 +56,25 @@ if [ ! -f "$OUT/nasm/nasm.exe" ]; then
   printf 'NASM %s, built from Ubuntu'"'"'s source package (BSD 2-clause, LICENSE.txt).\r\n' "$(basename "$N" | sed 's/nasm-//')" > "$OUT/nasm/SOURCE.txt"
 fi
 
-if [ ! -f "$OUT/python/python.exe" ]; then
+# What python/ was unpacked from, in python.stamp beside it (not in it: the release copies the folder whole). A
+# folder from another version or zip, or with no stamp (one made before the stamp was), is made again: a 3.12.8
+# left from an earlier run was kept by a check of python.exe alone and packed into the release (Codex's review of #200).
+# (a zip given as PYTHON_ZIP by its own SHA-256, not its name: one replaced in place is a new zip; Codex's review of #204)
+PY_STAMP="$PY_VERSION $PY_SHA256"
+if [ -n "$PYTHON_ZIP" ]; then
+  [ -f "$PYTHON_ZIP" ] || { echo "setup_builder_tools.sh: no file $PYTHON_ZIP (PYTHON_ZIP)" >&2; exit 1; }
+  PY_STAMP="$PY_VERSION zip $(sha256sum < "$PYTHON_ZIP" | cut -c1-64)"
+fi
+if [ ! -f "$OUT/python/python.exe" ] || [ "$(cat "$OUT/python.stamp" 2>/dev/null)" != "$PY_STAMP" ]; then
   echo "Python $PY_VERSION (embeddable package)"
+  rm -f "$OUT/python.stamp"
   Z=${PYTHON_ZIP:-$T/python.zip}
   if [ -z "$PYTHON_ZIP" ]; then
     curl -sSfL -o "$Z" "https://www.python.org/ftp/python/$PY_VERSION/python-$PY_VERSION-embed-amd64.zip"
     echo "$PY_SHA256 *$Z" | sha256sum -c - >/dev/null || { echo "setup_builder_tools.sh: the download is not python-$PY_VERSION-embed-amd64.zip (SHA-256 mismatch; it has MD5 $(md5sum < "$Z" | cut -c1-32), SHA-256 $(sha256sum < "$Z" | cut -c1-64)): nothing unpacked" >&2; exit 1; }
   fi
   rm -rf "$OUT/python" && mkdir -p "$OUT/python" && unzip -q "$Z" -d "$OUT/python"
+  echo "$PY_STAMP" > "$OUT/python.stamp"    # (only once it is all unpacked)
   # The embeddable package ignores PYTHONPATH and the script's folder unless its ._pth says so:
   # the builder's tools import each other from their own folder (they put it on sys.path
   # themselves), so the default ._pth (the zip of the standard library, and this folder) is kept.

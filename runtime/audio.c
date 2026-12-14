@@ -16,6 +16,7 @@
 
 #define RATE 49716                 /* the OPL3's own sample rate */
 #define LATENCY_US 60000
+#define CATCH_UP_US 5000000        /* with no device, the most of a stall of the host loop rendered afterwards */
 #define QUEUE 8192
 
 typedef struct { uint64_t t; uint16_t reg; uint8_t val; } RegWrite;
@@ -87,9 +88,15 @@ static void render(int16_t *out, int frames)
     uint64_t us = (uint64_t)frames * 1000000u + g_render_part;
     g_render_t += us / RATE;
     g_render_part = (uint32_t)(us % RATE);
-    /* never fall further behind than two latencies: skip ahead */
-    if (now > g_render_t + 2 * LATENCY_US) { g_render_t = now - LATENCY_US; g_render_part = 0; }
+    /* A device never falls further behind than two latencies: skip ahead. (Not with no device: the
+     * program's loop renders all the time that has passed, audio_pump, as the cards' clock.) */
+    if (g_on == 1 && now > g_render_t + 2 * LATENCY_US) { g_render_t = now - LATENCY_US; g_render_part = 0; }
 }
+
+/* --wav FILE: the output goes to a file as well: what the device plays, from its callback, or with no
+ * device what the host loop renders. The WAV header is finished on exit. */
+static FILE *g_wav;
+static uint32_t g_wav_bytes;
 
 static void callback(void *ud, Uint8 *stream, int len)
 {
@@ -103,12 +110,9 @@ static void callback(void *ud, Uint8 *stream, int len)
      * else brings the clock back). Held at the PC's clock, the buffer to come renders those moments
      * again, with their writes: the music waits for as long as the device was ahead, once. */
     if (g_render_t > now) { g_render_t = now; g_render_part = 0; }
+    if (g_wav) { fwrite(stream, 1, (size_t)len, g_wav); g_wav_bytes += (uint32_t)len; }   /* (--wav: what the device plays) */
 }
 
-/* --wav FILE: the output goes to a file as well (or instead, with no device),
- * rendered from the host loop. The WAV header is finished on exit. */
-static FILE *g_wav;
-static uint32_t g_wav_bytes;
 
 static void wav_header(FILE *f, uint32_t bytes)
 {
@@ -123,9 +127,12 @@ static void wav_header(FILE *f, uint32_t bytes)
 
 int audio_wav_open(const char *path)
 {
-    g_wav = fopen(path, "wb");
-    if (!g_wav) return 0;
-    wav_header(g_wav, 0);
+    FILE *f = fopen(path, "wb");
+    if (!f) return 0;
+    wav_header(f, 0);
+    if (g_dev) SDL_LockAudioDevice(g_dev);       /* (the device's callback writes to it from now on) */
+    g_wav = f;
+    if (g_dev) SDL_UnlockAudioDevice(g_dev);
     if (!g_on) { OPL3_Reset(&g_chip, RATE); g_on = 2; }
     return 1;
 }
@@ -137,6 +144,10 @@ void audio_pump(void)
     uint64_t now = host_us();
     if (!g_render_t) g_render_t = now > LATENCY_US ? now - LATENCY_US : 0;
     int64_t behind = (int64_t)now - (int64_t)LATENCY_US - (int64_t)g_render_t;
+    /* All of a stall of the loop is rendered when it comes back, whatever its length up to CATCH_UP_US (the
+     * Sound Blaster's DMA and the CD's place are clocked by these frames: a stall skipped was time lost from
+     * them, every stall over two latencies). A longer one (the machine asleep) is left behind past that. */
+    if (behind > CATCH_UP_US) { g_render_t = now - LATENCY_US - CATCH_UP_US; g_render_part = 0; behind = CATCH_UP_US; }
     int64_t due = behind > 0 ? behind * RATE / 1000000 : 0;
     static int16_t buf[4096 * 2];
     while (due > 0) {
@@ -152,9 +163,11 @@ void audio_pump(void)
 void audio_close(void)
 {
     if (!g_wav) return;
+    if (g_dev) SDL_LockAudioDevice(g_dev);       /* (the device's callback writes to it) */
     wav_header(g_wav, g_wav_bytes);
     fclose(g_wav);
     g_wav = NULL;
+    if (g_dev) SDL_UnlockAudioDevice(g_dev);
 }
 
 int audio_init(void)
