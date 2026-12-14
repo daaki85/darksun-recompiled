@@ -547,8 +547,11 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         }
         run_actions(now, measure_display && now >= 25.0);
         {   /* the picks made on the wide creation board, clicked into the game's own windows after DONE */
-            int ax, ay;
-            if (wide_enabled() && wide_creation_autoclick(&ax, &ay)) { g_mx = ax; g_my = ay; mouse_button(1); mouse_button(0); }
+            int ax, ay, press;
+            if (wide_enabled() && wide_creation_autoclick(&ax, &ay, &press)) {
+                g_mx = ax; g_my = ay;
+                if (press) { mouse_button(1); mouse_button(0); }
+            }
         }
         { extern void audio_pump(void); audio_pump(); }
         bios_status();

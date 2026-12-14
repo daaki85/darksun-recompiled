@@ -8,6 +8,7 @@
 #include <SDL.h>
 #endif
 #include "wide_creation.h"
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -205,7 +206,7 @@ static int pick_due_count(int kind)
  * picks are keyed to before the game's first window), and how far the clicking has gone. */
 static int kept_picks[PICK_KINDS][PICK_MAX], kept_n[PICK_KINDS], auto_next[PICK_KINDS];
 static int clicked = -1;   /* (the spell DONE clicked last, waiting to leave the game's window) */
-static volatile int auto_x, auto_y, auto_seq;
+static volatile int auto_move, auto_x, auto_y, auto_seq;
 static int auto_taken;
 
 static void load_index(void)
@@ -216,6 +217,34 @@ static void load_index(void)
     size_t length = 0;
     if (!path || !*path || !(index_data = SDL_LoadFile(path, &length))) return;
     if (!creation_index_parse(index_data, length)) { SDL_free(index_data); index_data = NULL; }
+}
+
+/* The powers a new member picks (the helpers' PSI_GRANT: each power of its row of the game's table
+ * but those every mind is given, Mind Blank, and in the sequel Detonate, which the pop-up never
+ * lists). SL's table (selector 338h, 3974:0): a psionicist's row at +1Ch + 11 x its level, anyone
+ * else's at +6 + 11 x its discipline, 11 entries; the sequel's (selector 360h, 3EEF:0): a
+ * psionicist's 20 at +15h, anyone else's 5 at +6 + 5 x its discipline; -1 none. DISCIPLINE the
+ * panel's row, 1 to 3 (0 none picked yet: no powers to pick). */
+static int board_psion, board_disc;
+static int power_due(CPU *cpu, int psion, int level, int discipline)
+{
+    if (!psion && !discipline) return 0;
+    unsigned at, n;
+    if (sequel) { at = 0x3EEF*16 + (psion ? 0x15 : 6 + 5*(discipline - 1)); n = psion ? 20 : 5; }
+    else { at = 0x3974*16 + (psion ? 0x1C + 11*level : 6 + 11*(discipline - 1)); n = 11; }
+    if (!guest_data(at, n)) return 0;
+    int due_n = 0;
+    for (unsigned i = 0; i < n; i++) {
+        int8_t p = (int8_t)cpu->mem[at + i];
+        if (p >= 0 && p < 34 && p != 30 && !(sequel && p == 0)) due_n++;
+    }
+    if (getenv("DS_TRACE_PICKS")) {
+        static int last = -1;
+        int key = psion << 12 | level << 4 | discipline;
+        if (key != last) fprintf(stderr, "[picks] powers due: %d (psionicist %d, level %d, discipline %d)\n", due_n, psion, level, discipline);
+        last = key;
+    }
+    return due_n;
 }
 
 void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
@@ -321,7 +350,12 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
     memset(pick_due, 0, sizeof pick_due);
     memset(due, 0, sizeof due);
     if (nshown) {
-        pick_due[PICK_POWERS] = 1;
+        int psion = 0, psion_level = 1;
+        for (int i = 0; i < 3; i++)
+            if (c[i] == 6) { psion = 1; psion_level = cpu->mem[at + (ravager ? 0x1e : 0x24) + i]; }
+        due[PICK_POWERS][0] = power_due(cpu, psion, psion_level, marked_row(discipline));
+        pick_due[PICK_POWERS] = due[PICK_POWERS][0] > 0;
+        board_psion = psion; board_disc = marked_row(discipline);
         for (int i = 0; i < 3; i++) {
             if (c[i] == 5) {
                 /* DSCLOG's PROBE_CR_SPELLS: by preserver level 2, 4, or 4 and two of 2nd level, past
@@ -340,9 +374,8 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
         }
         for (int i = 0; i < nshown; i++)
             if (shown[i]->title && !strcmp(shown[i]->title, "Battle Mage")) pick_due[PICK_SPECS] = 1;
-        /* (PSIONICS and WEAPONS stay away until the helpers let their windows open from the board:
-         * the psionicists' pop-up opens only for the helpers' own picks, PROBE_PK_COUNT) */
-        pick_due[PICK_POWERS] = pick_due[PICK_SPECS] = 0;
+        /* (WEAPONS stays away until the helpers let the weapon window open from the board) */
+        pick_due[PICK_SPECS] = 0;
     }
     /* Another character: the picks it no longer fits start over (race, classes or kit: all of
      * them; a discipline: the powers; a sphere: the weapons, which a sphere can bind) */
@@ -465,9 +498,23 @@ static int find_icon(const uint8_t *live, PanelRect b, unsigned id, int *cx, int
 
 
 /* DONE is clicking the board's picks into the game's window: that window stays out of sight */
+enum { POWER_BUTTON_X = 20, POWER_BUTTON_Y = 88 };   /* (the pop-up's discipline button, in its box) */
+static int auto_kind(void)
+{
+    return pick_id == 17500 ? PICK_SPELLS : pick_id == 17501 ? PICK_POWERS : -1;
+}
+
 static int autopicking(void)
 {
-    return !own_window && pick_id == 17500 && (auto_next[PICK_SPELLS] < kept_n[PICK_SPELLS] || clicked >= 0);
+    int kind = auto_kind();
+    return !own_window && kind >= 0 && (auto_next[kind] < kept_n[kind] || clicked >= 0);
+}
+
+/* A pick's picture in its window: a spell's ICON 21000 + the spell, a power's 3000 + the power in
+ * SL (the pop-up's drawing, 86107h), 21235 + the power in the sequel */
+static unsigned pick_icon(int kind, int n)
+{
+    return (kind == PICK_POWERS ? (sequel ? 21235 : 3000) : 21000) + (unsigned)n;
 }
 
 static void draw_pick_note(uint32_t *dst, const uint32_t *pal, const char *text);
@@ -483,9 +530,9 @@ static void pick_autoclick(const uint8_t *live)
 {
     static uint32_t last_sum;
     static uint64_t still_since, clicked_at;
-    int kind = PICK_SPELLS;
+    int kind = auto_kind();
     uint64_t now = SDL_GetTicks64();
-    if (pick_id != 17500) return;
+    if (kind < 0 || (own_window && kind != PICK_SPELLS)) return;
     uint32_t sum = 0;
     for (int y = pick_box.y; y < pick_box.y + pick_box.h; y++)
         for (int x = pick_box.x; x < pick_box.x + pick_box.w; x++) sum = sum*31 + live[y*320 + x];
@@ -514,36 +561,55 @@ static void pick_autoclick(const uint8_t *live)
         return;
     }
     if (clicked >= 0) {
-        if (find_icon(live, pick_box, 21000 + clicked, &cx, &cy)) {
+        if (find_icon(live, pick_box, pick_icon(kind, clicked), &cx, &cy)) {
             if (now - clicked_at < 4000) return;       /* (still saying it is learned) */
             auto_next[kind] = kept_n[kind];            /* (never taken: the player's from here) */
         }
         clicked = -1;
+        /* the pointer off the icons: one under it is drawn lit, and is not found as it is */
+        auto_x = pick_box.x + 2; auto_y = pick_box.y + 2; auto_move = 1; auto_seq++;
+        still_since = now;
+        return;
     }
     if (auto_next[kind] >= kept_n[kind]) return;
     int spell = kept_picks[kind][auto_next[kind]];
-    static int pages;                    /* (LEVEL n: the window shows one spell level at a time) */
-    if (!find_icon(live, pick_box, 21000 + spell, &cx, &cy)) {
-        if (pages >= 9) { auto_next[kind] = kept_n[kind]; pages = 0; return; }
+    static uint64_t wanted_since;        /* (since when this pick is the one looked for) */
+    static int wanted = -1;
+    if (wanted != (kind << 8 | auto_next[kind])) { wanted = kind << 8 | auto_next[kind]; wanted_since = now; }
+    static int pages;                    /* (LEVEL n: the window shows one spell level at a time; the
+                                            pop-up's discipline button, one discipline) */
+    if (!find_icon(live, pick_box, pick_icon(kind, spell), &cx, &cy)) {
+        if (kind == PICK_POWERS && !board_psion) {   /* (one discipline: wait for it, up to 8 s) */
+            if (now - wanted_since < 8000) { still_since = now; return; }
+            pages = 9;
+        }
+        if (pages >= 9) {                /* (not offered: a spell, the rest the player's; a power, the next) */
+            if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] DONE: %s %d not offered\n", kind == PICK_POWERS ? "power" : "spell", kept_picks[kind][auto_next[kind]]);
+            if (kind == PICK_POWERS) auto_next[kind]++; else auto_next[kind] = kept_n[kind];
+            pages = 0;
+            return;
+        }
         pages++;
         auto_x = pick_box.x + pick_box.w*19/100; auto_y = pick_box.y + pick_box.h*91/100; auto_seq++;
-        if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] DONE: spell %d not on this page: LEVEL at %d,%d\n", spell, auto_x, auto_y);
+        if (kind == PICK_POWERS) { auto_x = pick_box.x + pick_box.w*POWER_BUTTON_X/100; auto_y = pick_box.y + pick_box.h*POWER_BUTTON_Y/100; }
+        if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] DONE: %s %d not on this page: next page at %d,%d\n", kind == PICK_POWERS ? "power" : "spell", spell, auto_x, auto_y);
         still_since = now;
         return;
     }
     pages = 0;
     auto_x = cx; auto_y = cy; auto_seq++;
-    if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] DONE: spell %d clicked at %d,%d\n", spell, cx, cy);
+    if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] DONE: %s %d clicked at %d,%d\n", kind == PICK_POWERS ? "power" : "spell", spell, cx, cy);
     auto_next[kind]++;
     clicked = spell;
     clicked_at = now;
 }
 
-int wide_creation_autoclick(int *x, int *y)
+int wide_creation_autoclick(int *x, int *y, int *press)
 {
     if (auto_seq == auto_taken) return 0;
     auto_taken = auto_seq;
-    *x = auto_x; *y = auto_y;
+    *x = auto_x; *y = auto_y; *press = !auto_move;
+    auto_move = 0;
     return 1;
 }
 
@@ -585,7 +651,7 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
     static uint16_t under[64000];
     for (int i = 0; i < 64000; i++) under[i] = pointer[i] ? 0xffff : before[i];
     pick_autoclick(live);
-    if (autopicking()) { draw_pick_note(dst, pal, "Learning the spells picked"); return 1; }
+    if (autopicking()) { draw_pick_note(dst, pal, auto_kind() == PICK_POWERS ? "Learning the powers picked" : "Learning the spells picked"); return 1; }
     WindowStack stack = pick_stack();
     window_mask(&stack, live, have_before ? under : NULL, mask);
     /* The window's outline, from its first moments: after each pick the game redraws the box's
@@ -873,12 +939,71 @@ static int spell_level(CPU *cpu, unsigned ds, int n)
     return cpu->mem[(g_game->psp + 0x10 + 0x3FB9)*16 + 0x19C + n*7];
 }
 
+/* The helper's header (its signature on a paragraph, as main.c and the Loader find it): +172
+ * BOARD_PSI, +173 BOARD_DISC (DSCLOG's and DSCLOG2's PSI_ON). 0: not found (a helper without them). */
+static unsigned helper_header(CPU *cpu)
+{
+    static unsigned hdr;
+    if (hdr && (!memcmp(cpu->mem + hdr, "DSCLOGv", 7) || !memcmp(cpu->mem + hdr, "DSCLOGR", 7))) return hdr;
+    hdr = 0;
+    for (unsigned a = 0; a + 8 < 0x100000 && !hdr; a += 16)
+        if ((!memcmp(cpu->mem + a, "DSCLOGv", 7) || !memcmp(cpu->mem + a, "DSCLOGR", 7)) && isalnum(cpu->mem[a + 7])) hdr = a;
+    return hdr;
+}
+
+/* PSIONICS: the game's own psionicists' pop-up (PICK A PSIONIC POWER, the level up's: SL 620:57h,
+ * the sequel's 688:61h) for the new member's slot, one power a window, with the helper's BOARD_PSI
+ * set (the window opens, powers known left out, the discipline button a psionicist's three or the
+ * discipline picked on the panel). Each power taught is noted (the slot's power bytes: SL selector
+ * 2F0h +77h, the sequel's 370h +9CDh, 22h a member) and all are taken back after; DONE's pop-up gets
+ * the same ones clicked (pick_autoclick). EXIT ends the picking. */
+static void power_tick(CPU *cpu)
+{
+    int k = PICK_POWERS;
+    unsigned ds = game_ds, member = (unsigned)new_slot, hdr = helper_header(cpu);
+    if (!hdr) return;
+    unsigned powers_at = sequel ? (ds + 0x3E71 - 0x47E0)*16 + 0x9CD + member*0x22 : (ds - (0x4356 - 0x37F0))*16 + 0x77 + member*0x22;
+    unsigned disc_shown = ds*16 + (sequel ? 0x9D7B : 0x9CE2) + member, shown_at = ds*16 + (sequel ? 0x1429 : 0x119c);
+    if (!guest_data(powers_at, 34) || !guest_data(disc_shown, 1)) return;
+    uint8_t kept[34], was[34], shown_kept[4], disc_kept = cpu->mem[disc_shown];
+    memcpy(kept, cpu->mem + powers_at, 34);
+    memcpy(shown_kept, cpu->mem + shown_at, 4);
+    vga_keep();
+    own_window = 1;
+    npicks[k] = 0;
+    /* (those every mind is given at DONE, Mind Blank and the sequel's Detonate, known for now: left
+     * out of the list as DONE's pop-up leaves them) */
+    unsigned known = sequel ? 0xFE : 0xF8;          /* (SL: bits 3-7 the power's number; the sequel: 1-7) */
+    for (int p = 0; p < 34; p++)
+        if ((p == 30 || (sequel && p == 0)) && !(cpu->mem[powers_at + p] & known)) cpu->mem[powers_at + p] |= sequel ? 2 : 8;
+    for (int windows = 0; npicks[k] < pick_due_count(k) && windows < PICK_MAX; windows++) {
+        memcpy(was, cpu->mem + powers_at, 34);
+        cpu->mem[hdr + 172] = 1;
+        cpu->mem[hdr + 173] = board_psion ? 0xFF : (uint8_t)(board_disc - 1);
+        if (!board_psion || !windows) cpu->mem[disc_shown] = board_psion ? 0 : (uint8_t)(board_disc - 1);
+        call_game(cpu, (ds - (sequel ? 0x30 : 0x4C)) & 0xFFFF, sequel ? 0x61 : 0x57, member);
+        cpu->mem[hdr + 172] = 0;
+        memcpy(cpu->mem + shown_at, shown_kept, 4);
+        int n = -1;
+        for (int p = 0; p < 34 && n < 0; p++) if (!(was[p] & known) && (cpu->mem[powers_at + p] & known)) n = p;
+        if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] board pop-up %d: power %d\n", windows, n);
+        if (n < 0) break;                               /* (EXIT) */
+        picks[k][npicks[k]++] = n;
+    }
+    memcpy(cpu->mem + powers_at, kept, 34);
+    cpu->mem[disc_shown] = disc_kept;
+    memcpy(cpu->mem + shown_at, shown_kept, 4);
+    vga_back();
+    own_window = 0;
+}
+
 void wide_creation_tick(CPU *cpu)
 {
     int k = run_kind - 1;
     if (k < 0 || own_window) return;
     run_kind = 0;
     if (!active || picking || new_slot < 0) return;
+    if (k == PICK_POWERS) { power_tick(cpu); return; }
     if (k != PICK_SPELLS) return;
     unsigned ds = game_ds, member = (unsigned)new_slot;
     unsigned known_at = sequel ? (ds + 0x3D62 - 0x47E0)*16 + 0x39C + member*15 : (ds - 0xB56)*16 + 0x168 + member*0x8A;

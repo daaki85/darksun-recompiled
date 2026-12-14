@@ -26,6 +26,15 @@ known to meet the file cases)
   with (28 August 2025), so Windows may warn about or refuse the builder's `python.exe`. The SHA-256 is of the zip
   whose MD5 matches the one python.org's release page gives. Three tests in `tests/unit/test_downloads.py`.
 
+**Psionic powers picked from the wide creation board** (14 December, both games with the mod's helpers from
+mod PR daaki85/darksun-obsidian-edition#819; Daaki's ask)
+- **PSIONICS beside SPELLS** opens the game's own PICK A PSIONIC POWER for a new character before DONE, one
+  power a window, from the discipline picked on the panel or, for a psionicist, all three. The ♦ marks
+  them all picked, a second press starts over, and at DONE the game's pop-up learns the same powers by
+  itself (its discipline button pressed for a psionicist). Entry lists `entries/ds1o-ae411f74` and
+  `entries/ds2o-79e7fc3e` for the helpers, both clean in round 1. New tests `sl-mod-board-psionics` and
+  `wotr-mod-board-psionics`.
+
 **Spells picked from the wide creation board** (13 December, both games with the mod; Daaki's ask)
 - **SPELLS under the creation board's parchment** opens the game's own CHOOSE A SPELL for a new
   preserver before DONE, once for each spell due, turned to the page of the level whose turn it is.
