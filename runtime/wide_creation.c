@@ -284,6 +284,7 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
                 pick_box = (PanelRect){x, y, w, h};
                 if (id == 3021 && !own_window && getenv("DS_TRACE_PICKS"))
                     fprintf(stderr, "[picks] the weapon window at DONE\n");
+                if (getenv("DS_TRACE_PICKS") && id != pick_id) fprintf(stderr, "[picks] game window %u (own %d)\n", id, own_window);
                 pick_id = id;
                 picking = 1;
             }
@@ -553,7 +554,20 @@ static void pick_autoclick(const uint8_t *live)
     uint32_t sum = 0;
     for (int y = pick_box.y; y < pick_box.y + pick_box.h; y++)
         for (int x = pick_box.x; x < pick_box.x + pick_box.w; x++) sum = sum*31 + live[y*320 + x];
-    if (sum != last_sum) { last_sum = sum; still_since = now; return; }
+    static uint64_t moving_since;
+    if (sum != last_sum) {
+        last_sum = sum; still_since = now;
+        /* (never still for two seconds: something under the pointer is lit and unlit, as EXIT under
+         * DONE's place can be: the pointer off the window's contents, to its corner) */
+        if (!moving_since) moving_since = now;
+        else if (now - moving_since > 2000 && !own_window && autopicking()) {
+            auto_x = pick_box.x + 2; auto_y = pick_box.y + 2; auto_move = 1; auto_seq++;
+            moving_since = 0;
+            if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] DONE: the window never still: the pointer moved off it\n");
+        }
+        return;
+    }
+    moving_since = 0;
     if (now - still_since < 300) return;
     int cx, cy;
     if (own_window) {                    /* (the board's own window: the player's; only its page) */
