@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Entry lists for the mod's one-charge helpers** (mod PR daaki85/darksun-obsidian-edition#848: one charge of Stoneskin,
+Ironskin or Armor for a blow and the power it carries, both games): `entries/ds1o-f21757a9` (DSCLOG) and
+`entries/ds2o-8e95d361` (DSCLOG2), both converged clean in round 1.
+
 **The sound cards' clock with no sound device, `--wav` with one, and a CD track that cannot be read** (14 December;
 open leads of the 13 December audit)
 - With no sound device (SDL found none, or `DS_NO_AUDIO`), the program's loop renders the sound itself, and those
