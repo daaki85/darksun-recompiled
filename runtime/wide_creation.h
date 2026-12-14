@@ -59,7 +59,7 @@ int wide_creation_mouse(int wx, int wy, int *x, int *y, int *hit);
 int wide_creation_press(int wx, int wy, int button);
 /* After DONE, a game pick window up and a pick made on the board for it: 1 and the game's point
  * (*X, *Y) of that pick's icon, to be clicked once (the host presses and lets go there). */
-int wide_creation_autoclick(int *x, int *y);
+int wide_creation_autoclick(int *x, int *y, int *press);
 /* The game's own pick window a pick button asked for, opened on the game's thread (bios.c's tick) */
 void wide_creation_tick(CPU *cpu);
 /* The creation board is up (not a pick list over it). */

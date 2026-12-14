@@ -208,6 +208,15 @@ nearly as tall over the board that is not one of creation's (VIEW CHARACTER, 115
 spellcaster's last pick, the board still in the list under it) ends the creation layout: the whole
 picture at 5×.
 
+**The pick buttons are carved as STORE and RECALL** (2026-12-14, Daaki: they looked a little
+different): each button's ends and face are STORE's own pixels from the live board (guest 88,185,
+52 x 15, its right outline column in SL included), and its word is a texel a pixel in the class
+buttons' capitals, two texels apart as STORE's letters are, in STORE's letters' own colours read
+from the board (the light at 92,188 on a stroke's left and top edge, the middle tone at 92,189
+inside, the shadow at 97,188 a texel right of and below the strokes), so both games' buttons
+match their own STORE. Widths follow the words; the row is centred under the parchment. The
+diamond over a finished button takes the same light and shadow.
+
 **SPELLS under the parchment** (2026-12-13, both games with the mod; Daaki: the game's own windows,
 not new ones) picks a preserver's first spells before DONE, on the game's own CHOOSE A SPELL. The
 button shows once a preserver has spells due: as the helpers ask them at DONE, SL by preserver
@@ -230,10 +239,29 @@ picture behind). While a window is up the board's reading stands still. A diamon
 marks the picks all made; a second press starts them over. At DONE the helpers open CHOOSE A SPELL
 for the picks as ever, and each is clicked by its icon's pixels (ICON 21000 + the spell; LEVEL
 until it shows), out of sight behind "Learning the spells picked"; one never found is left to the
-player. PSIONICS and WEAPONS are drawn beside it once their windows can open from the board: the
-psionicists' pop-up opens only for the helpers' own picks (`PROBE_PK_COUNT`). Tests
-`sl-mod-board-spells` and `wotr-mod-board-spells` (`creation_index = true`: the runner writes the
-index with the mod's `creationinfo`).
+player. Tests `sl-mod-board-spells` and `wotr-mod-board-spells` (`creation_index = true`: the
+runner writes the index with the mod's `creationinfo`).
+
+**PSIONICS beside it** (2026-12-14, both games with the mod's helpers from mod pull request #819)
+picks a new character's psionic powers before DONE, on the game's own PICK A PSIONIC POWER (the
+level up's pop-up: SL's stub DS less 4Ch, its 57h; the sequel's DS less 30h, its 61h). The helper's
+header gets `BOARD_PSI` (+172) set around the call, and `BOARD_DISC` (+173: 0FFh a psionicist,
+else the panel's discipline): the pop-up then opens for one pick, leaves out powers known, and its
+discipline button turns through all three for a psionicist only. The button shows once a class is
+chosen and powers are due, as the helpers' PSI_GRANT counts them from the game's table (SL 3974:0, a
+psionicist's row at +1Ch + 11 x its level, anyone else's at +6 + 11 x its discipline, 11 entries;
+the sequel's 3EEF:0, a psionicist's 20 at +15h, anyone else's five at +6 + 5 x its discipline):
+each power but Mind Blank, and in the sequel Detonate, which every mind is given at DONE (both are
+counted known while the board's pop-up is up, so it leaves them out as DONE's does). Each window's
+power is read from the slot's power bytes (SL DS less 4356h-37F0h, +77h; the sequel DS + 3E71h
+less 47E0h, +9CDh; 22h a member; known: SL bits 3-7, the sequel 1-7), and all are put back after,
+with the discipline shown (SL DS:9CE2h, the sequel DS:9D7Bh, a byte a member). At DONE the helpers'
+pop-up for the picks gets each clicked by its icon (SL ICON 3000 + the power, the sequel 21235 +
+the power), the discipline button pressed for a psionicist until it shows, behind "Learning the
+powers picked"; the pointer is moved off the icons after each click (one under it is drawn lit). A
+power never offered is skipped. Tests `sl-mod-board-psionics` (a 3rd-level psionicist's ten) and
+`wotr-mod-board-psionics` (a 7th-level psionicist's sixteen). WEAPONS is drawn beside them once the
+weapon window can open from the board.
 
 The Loader writes the text (its `dsloader/creationinfo.py`, read from the manual itself so the
 two never differ) to its launch folder and names the file in `DS_WIDE_CREATION`: plain ASCII,

@@ -8,6 +8,7 @@
 #include <SDL.h>
 #endif
 #include "wide_creation.h"
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -205,7 +206,7 @@ static int pick_due_count(int kind)
  * picks are keyed to before the game's first window), and how far the clicking has gone. */
 static int kept_picks[PICK_KINDS][PICK_MAX], kept_n[PICK_KINDS], auto_next[PICK_KINDS];
 static int clicked = -1;   /* (the spell DONE clicked last, waiting to leave the game's window) */
-static volatile int auto_x, auto_y, auto_seq;
+static volatile int auto_move, auto_x, auto_y, auto_seq;
 static int auto_taken;
 
 static void load_index(void)
@@ -216,6 +217,34 @@ static void load_index(void)
     size_t length = 0;
     if (!path || !*path || !(index_data = SDL_LoadFile(path, &length))) return;
     if (!creation_index_parse(index_data, length)) { SDL_free(index_data); index_data = NULL; }
+}
+
+/* The powers a new member picks (the helpers' PSI_GRANT: each power of its row of the game's table
+ * but those every mind is given, Mind Blank, and in the sequel Detonate, which the pop-up never
+ * lists). SL's table (selector 338h, 3974:0): a psionicist's row at +1Ch + 11 x its level, anyone
+ * else's at +6 + 11 x its discipline, 11 entries; the sequel's (selector 360h, 3EEF:0): a
+ * psionicist's 20 at +15h, anyone else's 5 at +6 + 5 x its discipline; -1 none. DISCIPLINE the
+ * panel's row, 1 to 3 (0 none picked yet: no powers to pick). */
+static int board_psion, board_disc;
+static int power_due(CPU *cpu, int psion, int level, int discipline)
+{
+    if (!psion && !discipline) return 0;
+    unsigned at, n;
+    if (sequel) { at = 0x3EEF*16 + (psion ? 0x15 : 6 + 5*(discipline - 1)); n = psion ? 20 : 5; }
+    else { at = 0x3974*16 + (psion ? 0x1C + 11*level : 6 + 11*(discipline - 1)); n = 11; }
+    if (!guest_data(at, n)) return 0;
+    int due_n = 0;
+    for (unsigned i = 0; i < n; i++) {
+        int8_t p = (int8_t)cpu->mem[at + i];
+        if (p >= 0 && p < 34 && p != 30 && !(sequel && p == 0)) due_n++;
+    }
+    if (getenv("DS_TRACE_PICKS")) {
+        static int last = -1;
+        int key = psion << 12 | level << 4 | discipline;
+        if (key != last) fprintf(stderr, "[picks] powers due: %d (psionicist %d, level %d, discipline %d)\n", due_n, psion, level, discipline);
+        last = key;
+    }
+    return due_n;
 }
 
 void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
@@ -321,7 +350,12 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
     memset(pick_due, 0, sizeof pick_due);
     memset(due, 0, sizeof due);
     if (nshown) {
-        pick_due[PICK_POWERS] = 1;
+        int psion = 0, psion_level = 1;
+        for (int i = 0; i < 3; i++)
+            if (c[i] == 6) { psion = 1; psion_level = cpu->mem[at + (ravager ? 0x1e : 0x24) + i]; }
+        due[PICK_POWERS][0] = power_due(cpu, psion, psion_level, marked_row(discipline));
+        pick_due[PICK_POWERS] = due[PICK_POWERS][0] > 0;
+        board_psion = psion; board_disc = marked_row(discipline);
         for (int i = 0; i < 3; i++) {
             if (c[i] == 5) {
                 /* DSCLOG's PROBE_CR_SPELLS: by preserver level 2, 4, or 4 and two of 2nd level, past
@@ -340,9 +374,8 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
         }
         for (int i = 0; i < nshown; i++)
             if (shown[i]->title && !strcmp(shown[i]->title, "Battle Mage")) pick_due[PICK_SPECS] = 1;
-        /* (PSIONICS and WEAPONS stay away until the helpers let their windows open from the board:
-         * the psionicists' pop-up opens only for the helpers' own picks, PROBE_PK_COUNT) */
-        pick_due[PICK_POWERS] = pick_due[PICK_SPECS] = 0;
+        /* (WEAPONS stays away until the helpers let the weapon window open from the board) */
+        pick_due[PICK_SPECS] = 0;
     }
     /* Another character: the picks it no longer fits start over (race, classes or kit: all of
      * them; a discipline: the powers; a sphere: the weapons, which a sphere can bind) */
@@ -465,9 +498,23 @@ static int find_icon(const uint8_t *live, PanelRect b, unsigned id, int *cx, int
 
 
 /* DONE is clicking the board's picks into the game's window: that window stays out of sight */
+enum { POWER_BUTTON_X = 20, POWER_BUTTON_Y = 88 };   /* (the pop-up's discipline button, in its box) */
+static int auto_kind(void)
+{
+    return pick_id == 17500 ? PICK_SPELLS : pick_id == 17501 ? PICK_POWERS : -1;
+}
+
 static int autopicking(void)
 {
-    return !own_window && pick_id == 17500 && (auto_next[PICK_SPELLS] < kept_n[PICK_SPELLS] || clicked >= 0);
+    int kind = auto_kind();
+    return !own_window && kind >= 0 && (auto_next[kind] < kept_n[kind] || clicked >= 0);
+}
+
+/* A pick's picture in its window: a spell's ICON 21000 + the spell, a power's 3000 + the power in
+ * SL (the pop-up's drawing, 86107h), 21235 + the power in the sequel */
+static unsigned pick_icon(int kind, int n)
+{
+    return (kind == PICK_POWERS ? (sequel ? 21235 : 3000) : 21000) + (unsigned)n;
 }
 
 static void draw_pick_note(uint32_t *dst, const uint32_t *pal, const char *text);
@@ -483,9 +530,9 @@ static void pick_autoclick(const uint8_t *live)
 {
     static uint32_t last_sum;
     static uint64_t still_since, clicked_at;
-    int kind = PICK_SPELLS;
+    int kind = auto_kind();
     uint64_t now = SDL_GetTicks64();
-    if (pick_id != 17500) return;
+    if (kind < 0 || (own_window && kind != PICK_SPELLS)) return;
     uint32_t sum = 0;
     for (int y = pick_box.y; y < pick_box.y + pick_box.h; y++)
         for (int x = pick_box.x; x < pick_box.x + pick_box.w; x++) sum = sum*31 + live[y*320 + x];
@@ -514,36 +561,55 @@ static void pick_autoclick(const uint8_t *live)
         return;
     }
     if (clicked >= 0) {
-        if (find_icon(live, pick_box, 21000 + clicked, &cx, &cy)) {
+        if (find_icon(live, pick_box, pick_icon(kind, clicked), &cx, &cy)) {
             if (now - clicked_at < 4000) return;       /* (still saying it is learned) */
             auto_next[kind] = kept_n[kind];            /* (never taken: the player's from here) */
         }
         clicked = -1;
+        /* the pointer off the icons: one under it is drawn lit, and is not found as it is */
+        auto_x = pick_box.x + 2; auto_y = pick_box.y + 2; auto_move = 1; auto_seq++;
+        still_since = now;
+        return;
     }
     if (auto_next[kind] >= kept_n[kind]) return;
     int spell = kept_picks[kind][auto_next[kind]];
-    static int pages;                    /* (LEVEL n: the window shows one spell level at a time) */
-    if (!find_icon(live, pick_box, 21000 + spell, &cx, &cy)) {
-        if (pages >= 9) { auto_next[kind] = kept_n[kind]; pages = 0; return; }
+    static uint64_t wanted_since;        /* (since when this pick is the one looked for) */
+    static int wanted = -1;
+    if (wanted != (kind << 8 | auto_next[kind])) { wanted = kind << 8 | auto_next[kind]; wanted_since = now; }
+    static int pages;                    /* (LEVEL n: the window shows one spell level at a time; the
+                                            pop-up's discipline button, one discipline) */
+    if (!find_icon(live, pick_box, pick_icon(kind, spell), &cx, &cy)) {
+        if (kind == PICK_POWERS && !board_psion) {   /* (one discipline: wait for it, up to 8 s) */
+            if (now - wanted_since < 8000) { still_since = now; return; }
+            pages = 9;
+        }
+        if (pages >= 9) {                /* (not offered: a spell, the rest the player's; a power, the next) */
+            if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] DONE: %s %d not offered\n", kind == PICK_POWERS ? "power" : "spell", kept_picks[kind][auto_next[kind]]);
+            if (kind == PICK_POWERS) auto_next[kind]++; else auto_next[kind] = kept_n[kind];
+            pages = 0;
+            return;
+        }
         pages++;
         auto_x = pick_box.x + pick_box.w*19/100; auto_y = pick_box.y + pick_box.h*91/100; auto_seq++;
-        if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] DONE: spell %d not on this page: LEVEL at %d,%d\n", spell, auto_x, auto_y);
+        if (kind == PICK_POWERS) { auto_x = pick_box.x + pick_box.w*POWER_BUTTON_X/100; auto_y = pick_box.y + pick_box.h*POWER_BUTTON_Y/100; }
+        if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] DONE: %s %d not on this page: next page at %d,%d\n", kind == PICK_POWERS ? "power" : "spell", spell, auto_x, auto_y);
         still_since = now;
         return;
     }
     pages = 0;
     auto_x = cx; auto_y = cy; auto_seq++;
-    if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] DONE: spell %d clicked at %d,%d\n", spell, cx, cy);
+    if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] DONE: %s %d clicked at %d,%d\n", kind == PICK_POWERS ? "power" : "spell", spell, cx, cy);
     auto_next[kind]++;
     clicked = spell;
     clicked_at = now;
 }
 
-int wide_creation_autoclick(int *x, int *y)
+int wide_creation_autoclick(int *x, int *y, int *press)
 {
     if (auto_seq == auto_taken) return 0;
     auto_taken = auto_seq;
-    *x = auto_x; *y = auto_y;
+    *x = auto_x; *y = auto_y; *press = !auto_move;
+    auto_move = 0;
     return 1;
 }
 
@@ -585,7 +651,7 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
     static uint16_t under[64000];
     for (int i = 0; i < 64000; i++) under[i] = pointer[i] ? 0xffff : before[i];
     pick_autoclick(live);
-    if (autopicking()) { draw_pick_note(dst, pal, "Learning the spells picked"); return 1; }
+    if (autopicking()) { draw_pick_note(dst, pal, auto_kind() == PICK_POWERS ? "Learning the powers picked" : "Learning the spells picked"); return 1; }
     WindowStack stack = pick_stack();
     window_mask(&stack, live, have_before ? under : NULL, mask);
     /* The window's outline, from its first moments: after each pick the game redraws the box's
@@ -606,15 +672,46 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
     return 1;
 }
 
-/* The pick buttons, in board texels: a row under the parchment, carved as STORE is (its ends and
- * face from the live board), their words in the class buttons' capitals. */
-static const struct { int x, w; const char *label; } pick_buttons[PICK_KINDS] = {
-    { 328, 41, "SPELLS" }, { 370, 48, "PSIONICS" }, { 420, 52, "WEAPONS" } };
-enum { PICK_BUTTON_Y = 240, PICK_BUTTON_H = 15 };
+/* The pick buttons, in board texels: a row under the parchment, carved as STORE and RECALL are:
+ * their ends and face from the live board's STORE, their words a texel a pixel in the class
+ * buttons' capitals, coloured as STORE's own letters (light on a stroke's left and top edge, the
+ * middle tone inside, the shadow a texel right of and below the strokes). Widths from the words. */
+static const char *const pick_labels[PICK_KINDS] = { "SPELLS", "PSIONICS", "WEAPONS" };
+enum { PICK_BUTTON_Y = 240, PICK_BUTTON_H = 15, PICK_BUTTON_PAD = 4, PICK_BUTTON_GAP = 2,
+       PICK_INK_TOP = 3 };   /* (STORE's letters: 3 texels under its top edge, 7 tall) */
+static struct { int x, w; } pick_buttons[PICK_KINDS];
+
+/* LABEL's letters, one per texel: MASK row by row, WIDTH texels a row (at most 64), 7 rows */
+static int label_mask(const char *label, uint8_t mask[7*64])
+{
+    static uint32_t scratch[WIDE_OUTPUT_W*8];
+    memset(scratch, 0, sizeof scratch);
+    int w = parchment_capitals(scratch, 0, 0, label, 1, 2, 1) - 2;   /* (STORE's spacing; less the last gap) */
+    if (w > 64) w = 64;
+    for (int j = 0; j < 7; j++)
+        for (int i = 0; i < w; i++) mask[j*64 + i] = scratch[j*WIDE_OUTPUT_W + i] != 0;
+    return w;
+}
+
+static void lay_pick_buttons(void)
+{
+    static int laid;
+    if (laid) return;
+    uint8_t mask[7*64];
+    int total = 0;
+    for (int k = 0; k < PICK_KINDS; k++) {
+        pick_buttons[k].w = label_mask(pick_labels[k], mask) + 1 + 2*PICK_BUTTON_PAD;
+        total += pick_buttons[k].w + (k ? PICK_BUTTON_GAP : 0);
+    }
+    int x = CREATION_PATCH_X + CREATION_PATCH_W/2 - total/2;
+    for (int k = 0; k < PICK_KINDS; k++) { pick_buttons[k].x = x; x += pick_buttons[k].w + PICK_BUTTON_GAP; }
+    laid = 1;
+}
 
 static int pick_button_at(int wx, int wy)
 {
     int tx = wx / CREATION_SCALE, ty = wy / CREATION_SCALE;
+    lay_pick_buttons();
     if (ty < PICK_BUTTON_Y || ty >= PICK_BUTTON_Y + PICK_BUTTON_H) return -1;
     for (int k = 0; k < PICK_KINDS; k++)
         if (pick_due[k] && tx >= pick_buttons[k].x && tx < pick_buttons[k].x + pick_buttons[k].w) return k;
@@ -622,10 +719,11 @@ static int pick_button_at(int wx, int wy)
 }
 
 static void carved_button(uint32_t *dst, const uint32_t *pal, const uint8_t *live, int x0, int y0, int w,
-                          const char *label, int down)
+                          const char *label)
 {
-    /* STORE on the live board: guest (88,185), 51 x 15 */
-    enum { SX = BUTTONS_X, SY = BUTTONS_Y, SW = 51, END = 4 };
+    /* STORE on the live board: guest (88,185), 52 x 15; its S's top left at (92,188) the letters'
+     * light, under it (92,189) their middle tone, right of its top stroke (97,188) their shadow */
+    enum { SX = BUTTONS_X, SY = BUTTONS_Y, SW = 52, END = 4 };   /* (52: SL's right outline) */
     for (int ty = 0; ty < PICK_BUTTON_H; ty++)
         for (int tx = 0; tx < w; tx++) {
             int sx = tx < END ? tx : tx >= w - END ? SW - (w - tx) : END;  /* (its ends, its face between) */
@@ -634,27 +732,38 @@ static void carved_button(uint32_t *dst, const uint32_t *pal, const uint8_t *liv
                 index = live[(SY + 2)*320 + SX + 2];          /* (the face, its letters gone) */
             texel(dst, x0 + tx, y0 + ty, pal[index]);
         }
-    /* The word: light on the face, a dark shadow under it, as STORE's carving */
-    const int scale = 3;
-    int width = parchment_capitals(NULL, 0, 0, label, scale, scale, 0);
-    int px = (x0 + w/2)*CREATION_SCALE - width/2 + down*CREATION_SCALE;   /* (DOWN: texels to the right) */
-    int py = (y0 + 4)*CREATION_SCALE - 2;
-    parchment_capitals(dst, px + scale, py + scale, label, scale, scale, 0xff383855);
-    parchment_capitals(dst, px, py, label, scale, scale, 0xffc3c3db);
+    uint32_t light = pal[live[(SY + 3)*320 + SX + 4]], middle = pal[live[(SY + 4)*320 + SX + 4]];
+    uint32_t shadow = pal[live[(SY + 3)*320 + SX + 9]];
+    uint8_t mask[7*64];
+    int lw = label_mask(label, mask);
+    int lx = x0 + (w - lw - 1)/2, ly = y0 + PICK_INK_TOP;
+#define INK(i, j) ((i) >= 0 && (j) >= 0 && (i) < lw && (j) < 7 && mask[(j)*64 + (i)])
+    for (int j = 0; j <= 7; j++)
+        for (int i = 0; i <= lw; i++) {
+            if (INK(i, j))
+                texel(dst, lx + i, ly + j, !INK(i - 1, j) || !INK(i, j - 1) ? light : middle);
+            else if (INK(i - 1, j) || INK(i, j - 1))
+                texel(dst, lx + i, ly + j, shadow);
+        }
+#undef INK
 }
 
 static void draw_pick_buttons(uint32_t *dst, const uint32_t *pal, const uint8_t *live)
 {
+    lay_pick_buttons();
+    /* (the diamond in STORE's letters' light and shadow too) */
+    uint32_t light = pal[live[(BUTTONS_Y + 3)*320 + BUTTONS_X + 4]];
+    uint32_t shadow = pal[live[(BUTTONS_Y + 3)*320 + BUTTONS_X + 9]];
     for (int k = 0; k < PICK_KINDS; k++) {
         if (!pick_due[k]) continue;
-        /* all its picks made: the board's mark of a choice in it, the word moved over for it */
+        /* all its picks made: the board's mark of a choice in it */
         int due = pick_due_count(k), marked = due && npicks[k] >= due;
-        carved_button(dst, pal, live, pick_buttons[k].x, PICK_BUTTON_Y, pick_buttons[k].w, pick_buttons[k].label, 0);
+        carved_button(dst, pal, live, pick_buttons[k].x, PICK_BUTTON_Y, pick_buttons[k].w, pick_labels[k]);
         if (marked)                                /* (a diamond, as the lists' mark) */
             for (int r = -2; r <= 2; r++)        /* (above the button, on the stone) */
                 for (int q = -(2 - (r < 0 ? -r : r)); q <= 2 - (r < 0 ? -r : r); q++) {
-                    texel(dst, pick_buttons[k].x + pick_buttons[k].w/2 + q + 1, PICK_BUTTON_Y - 4 + r + 1, 0xff383855);
-                    texel(dst, pick_buttons[k].x + pick_buttons[k].w/2 + q, PICK_BUTTON_Y - 4 + r, 0xffc3c3db);
+                    texel(dst, pick_buttons[k].x + pick_buttons[k].w/2 + q + 1, PICK_BUTTON_Y - 4 + r + 1, shadow);
+                    texel(dst, pick_buttons[k].x + pick_buttons[k].w/2 + q, PICK_BUTTON_Y - 4 + r, light);
                 }
     }
 }
@@ -873,12 +982,71 @@ static int spell_level(CPU *cpu, unsigned ds, int n)
     return cpu->mem[(g_game->psp + 0x10 + 0x3FB9)*16 + 0x19C + n*7];
 }
 
+/* The helper's header (its signature on a paragraph, as main.c and the Loader find it): +172
+ * BOARD_PSI, +173 BOARD_DISC (DSCLOG's and DSCLOG2's PSI_ON). 0: not found (a helper without them). */
+static unsigned helper_header(CPU *cpu)
+{
+    static unsigned hdr;
+    if (hdr && (!memcmp(cpu->mem + hdr, "DSCLOGv", 7) || !memcmp(cpu->mem + hdr, "DSCLOGR", 7))) return hdr;
+    hdr = 0;
+    for (unsigned a = 0; a + 8 < 0x100000 && !hdr; a += 16)
+        if ((!memcmp(cpu->mem + a, "DSCLOGv", 7) || !memcmp(cpu->mem + a, "DSCLOGR", 7)) && isalnum(cpu->mem[a + 7])) hdr = a;
+    return hdr;
+}
+
+/* PSIONICS: the game's own psionicists' pop-up (PICK A PSIONIC POWER, the level up's: SL 620:57h,
+ * the sequel's 688:61h) for the new member's slot, one power a window, with the helper's BOARD_PSI
+ * set (the window opens, powers known left out, the discipline button a psionicist's three or the
+ * discipline picked on the panel). Each power taught is noted (the slot's power bytes: SL selector
+ * 2F0h +77h, the sequel's 370h +9CDh, 22h a member) and all are taken back after; DONE's pop-up gets
+ * the same ones clicked (pick_autoclick). EXIT ends the picking. */
+static void power_tick(CPU *cpu)
+{
+    int k = PICK_POWERS;
+    unsigned ds = game_ds, member = (unsigned)new_slot, hdr = helper_header(cpu);
+    if (!hdr) return;
+    unsigned powers_at = sequel ? (ds + 0x3E71 - 0x47E0)*16 + 0x9CD + member*0x22 : (ds - (0x4356 - 0x37F0))*16 + 0x77 + member*0x22;
+    unsigned disc_shown = ds*16 + (sequel ? 0x9D7B : 0x9CE2) + member, shown_at = ds*16 + (sequel ? 0x1429 : 0x119c);
+    if (!guest_data(powers_at, 34) || !guest_data(disc_shown, 1)) return;
+    uint8_t kept[34], was[34], shown_kept[4], disc_kept = cpu->mem[disc_shown];
+    memcpy(kept, cpu->mem + powers_at, 34);
+    memcpy(shown_kept, cpu->mem + shown_at, 4);
+    vga_keep();
+    own_window = 1;
+    npicks[k] = 0;
+    /* (those every mind is given at DONE, Mind Blank and the sequel's Detonate, known for now: left
+     * out of the list as DONE's pop-up leaves them) */
+    unsigned known = sequel ? 0xFE : 0xF8;          /* (SL: bits 3-7 the power's number; the sequel: 1-7) */
+    for (int p = 0; p < 34; p++)
+        if ((p == 30 || (sequel && p == 0)) && !(cpu->mem[powers_at + p] & known)) cpu->mem[powers_at + p] |= sequel ? 2 : 8;
+    for (int windows = 0; npicks[k] < pick_due_count(k) && windows < PICK_MAX; windows++) {
+        memcpy(was, cpu->mem + powers_at, 34);
+        cpu->mem[hdr + 172] = 1;
+        cpu->mem[hdr + 173] = board_psion ? 0xFF : (uint8_t)(board_disc - 1);
+        if (!board_psion || !windows) cpu->mem[disc_shown] = board_psion ? 0 : (uint8_t)(board_disc - 1);
+        call_game(cpu, (ds - (sequel ? 0x30 : 0x4C)) & 0xFFFF, sequel ? 0x61 : 0x57, member);
+        cpu->mem[hdr + 172] = 0;
+        memcpy(cpu->mem + shown_at, shown_kept, 4);
+        int n = -1;
+        for (int p = 0; p < 34 && n < 0; p++) if (!(was[p] & known) && (cpu->mem[powers_at + p] & known)) n = p;
+        if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] board pop-up %d: power %d\n", windows, n);
+        if (n < 0) break;                               /* (EXIT) */
+        picks[k][npicks[k]++] = n;
+    }
+    memcpy(cpu->mem + powers_at, kept, 34);
+    cpu->mem[disc_shown] = disc_kept;
+    memcpy(cpu->mem + shown_at, shown_kept, 4);
+    vga_back();
+    own_window = 0;
+}
+
 void wide_creation_tick(CPU *cpu)
 {
     int k = run_kind - 1;
     if (k < 0 || own_window) return;
     run_kind = 0;
     if (!active || picking || new_slot < 0) return;
+    if (k == PICK_POWERS) { power_tick(cpu); return; }
     if (k != PICK_SPELLS) return;
     unsigned ds = game_ds, member = (unsigned)new_slot;
     unsigned known_at = sequel ? (ds + 0x3D62 - 0x47E0)*16 + 0x39C + member*15 : (ds - 0xB56)*16 + 0x168 + member*0x8A;

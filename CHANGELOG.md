@@ -47,6 +47,19 @@ known to meet the file cases)
   and zip it came from (a `PYTHON_ZIP` by its own SHA-256, so one replaced in place counts as new), and a folder
   with another stamp, or none, is made again. Two more tests.
 
+**Psionic powers picked from the wide creation board** (14 December, both games with the mod's helpers from
+mod PR daaki85/darksun-obsidian-edition#819; Daaki's ask)
+- **PSIONICS beside SPELLS** opens the game's own PICK A PSIONIC POWER for a new character before DONE, one
+  power a window, from the discipline picked on the panel or, for a psionicist, all three. The ♦ marks
+  them all picked, a second press starts over, and at DONE the game's pop-up learns the same powers by
+  itself (its discipline button pressed for a psionicist). Entry lists `entries/ds1o-ae411f74` and
+  `entries/ds2o-79e7fc3e` for the helpers, both clean in round 1. New tests `sl-mod-board-psionics` and
+  `wotr-mod-board-psionics`.
+- **SPELLS, PSIONICS and WEAPONS carved as STORE and RECALL are** (Daaki: they looked a little
+  different): the words a texel a pixel in the board's capitals, spaced as STORE's, in STORE's own
+  letter colours (light, middle tone and shadow read from the board in each game); widths from the
+  words, the row centred under the parchment.
+
 **Spells picked from the wide creation board** (13 December, both games with the mod; Daaki's ask)
 - **SPELLS under the creation board's parchment** opens the game's own CHOOSE A SPELL for a new
   preserver before DONE, once for each spell due, turned to the page of the level whose turn it is.
