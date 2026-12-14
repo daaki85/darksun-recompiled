@@ -57,6 +57,14 @@ def mod_rules(sequel=False):
     return out.stdout.strip() or ('FF3FFBE5' if sequel else 'FF3FFFF5')
 
 
+def creation_index(path):
+    """The wide creation board's text, as the mod's Loader writes it for DS_WIDE_CREATION
+    (dsloader/creationinfo.py): without it the board stays the stock one. A case asks for it with
+    `creation_index = true`."""
+    subprocess.run([sys.executable, '-c', 'import sys; from dsloader import creationinfo; creationinfo.write(sys.argv[1])',
+                    path], cwd=MOD, check=True)
+
+
 # Wake of the Ravager with the mod (`game = "ds2o"`, build/ds2o, tools/build_mod.sh ... ravager):
 # its roster's and saves' character sheets are the Loader's (48h bytes, widened at each of its
 # starts): the runner widens game/ds2's with the mod's own code and puts them back afterwards.
@@ -171,6 +179,9 @@ def run_case(path, update, root=ROOT):
     env = dict(os.environ, DS_QUIET='', DS_WIDE='0', DS_CLOCK='1000000000')   # the clock pinned: the same dice every run
     if case.get('game') in ('ds1o', 'ds2o') and 'DS_RULES' not in env:    # the mod's rule switches, as its Loader sets them (runtime/main.c)
         env['DS_RULES'] = mod_rules(case.get('game') == 'ds2o')
+    if case.get('creation_index'):
+        env['DS_WIDE_CREATION'] = os.path.join(shots, 'creation.bin')
+        creation_index(env['DS_WIDE_CREATION'])
     env.update(case.get('env', {}))                 # a case's own variables (DS_MT32_PORT, ...)
     problems = []
     try:

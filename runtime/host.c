@@ -12,6 +12,7 @@
  * screen once a second.
  */
 #include "wide.h"
+#include "wide_creation.h"
 #include "build.h"
 #include <SDL.h>
 #include <stdarg.h>
@@ -545,6 +546,10 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             zoom_changed = 0;
         }
         run_actions(now, measure_display && now >= 25.0);
+        {   /* the picks made on the wide creation board, clicked into the game's own windows after DONE */
+            int ax, ay;
+            if (wide_enabled() && wide_creation_autoclick(&ax, &ay)) { g_mx = ax; g_my = ay; mouse_button(1); mouse_button(0); }
+        }
         { extern void audio_pump(void); audio_pump(); }
         bios_status();
         if (!headless) {

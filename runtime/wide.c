@@ -1524,6 +1524,7 @@ void wide_shop_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live)
 int wide_shop_press(int wx,int wy,int button)
 {
     if (!lock || (button!=1 && button!=2) || !window_lock()) return 0;
+    if (fallback && wide_creation_press(wx,wy,button)) { SDL_UnlockMutex(lock); return 1; }
     int consumed=0;
     if (wide_screen_inventory() && shop_ready) {
         for (unsigned p=0;p<SHELF_PAGES;p++) for (unsigned i=0;i<6;i++) {

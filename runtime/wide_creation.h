@@ -54,6 +54,14 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen);
 int wide_creation_draw(uint32_t *dst, const uint32_t *palette, const uint8_t *live, const uint8_t *pointer);
 /* 1 when the creation layout or a pick window is up: *HIT says whether (WX,WY) is on the board. */
 int wide_creation_mouse(int wx, int wy, int *x, int *y, int *hit);
+/* A press of the mouse at (WX,WY) on the wide picture: 1 when it was on a pick button under the
+ * parchment (SPELLS, PSIONICS, SPECS), taken here and not passed to the game. */
+int wide_creation_press(int wx, int wy, int button);
+/* After DONE, a game pick window up and a pick made on the board for it: 1 and the game's point
+ * (*X, *Y) of that pick's icon, to be clicked once (the host presses and lets go there). */
+int wide_creation_autoclick(int *x, int *y);
+/* The game's own pick window a pick button asked for, opened on the game's thread (bios.c's tick) */
+void wide_creation_tick(CPU *cpu);
 /* The creation board is up (not a pick list over it). */
 int wide_creation_board(void);
 /* How large the board's pixels are drawn now (the pointer drawn off the board, wide_pointer.h). */

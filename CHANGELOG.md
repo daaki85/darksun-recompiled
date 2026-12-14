@@ -4,6 +4,16 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Spells picked from the wide creation board** (13 December, both games with the mod; Daaki's ask)
+- **SPELLS under the creation board's parchment** opens the game's own CHOOSE A SPELL for a new
+  preserver before DONE, once for each spell due, turned to the page of the level whose turn it is.
+  The board comes back whole after it, a diamond over SPELLS once all are picked, a second press
+  starts over. At DONE the game's window learns the same spells by itself, a 7th-level Scholar's
+  seventeen in the sequel too. The sequel's spell pictures packed 2 to 4 bits a pixel are read now
+  (only 1 bit was). New tests
+  `sl-mod-board-spells` and `wotr-mod-board-spells`; the test runner writes the creation board's
+  text for a case with `creation_index = true`.
+
 **Entry lists for the mod's weapon grid helpers** (mod PR daaki85/darksun-obsidian-edition#797, Codex's): `entries/ds1o-5d0a3237`
 (DSCLOG) and `entries/ds2o-cfdb39cf` (DSCLOG2), both converged clean in round 1; `mod-done`'s weapon window picture is the new
 art, with only the specialties the fighter can take. #797 is merged, so CI plays obsidian-edition again.
