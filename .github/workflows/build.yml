@@ -74,6 +74,7 @@ jobs:
         with: { submodules: recursive }
       - name: Packages
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources   # (the image's own Microsoft source, which no job uses: its 403s stopped runs)
           sudo apt-get update -q
           sudo apt-get install -y -q cmake ninja-build libsdl2-dev python3-pil tcc innoextract nasm xvfb xauth xdotool imagemagick ccache zstd
       - name: Is the installers' token set?
@@ -219,6 +220,7 @@ jobs:
       - name: Packages
         run: |
           sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources   # (the image's own Microsoft source, which no job uses: its 403s stopped runs)
           sudo apt-get update -q
           sudo apt-get install -y -q cmake ninja-build mingw-w64 zip unzip
       - name: SDL2 for MinGW, and the builder's TinyCC, NASM and Python
@@ -243,7 +245,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
-      - run: sudo apt-get update -q && sudo apt-get install -y ninja-build libsdl2-dev
+      - run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update -q && sudo apt-get install -y ninja-build libsdl2-dev
       - run: python3 tools/check_release.py --self-test && sh tools/package_linux.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -259,6 +261,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: darksun-recompiled-linux-x64, path: rel }
       - run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources   # (the image's own Microsoft source, which no job uses: its 403s stopped runs)
           sudo apt-get update -q
           sudo apt-get install -y libsdl2-2.0-0 gcc nasm innoextract python3-pil
           cd "$RUNNER_TEMP"
