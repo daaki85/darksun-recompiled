@@ -65,7 +65,7 @@ find in the [issue tracker](https://github.com/daaki85/darksun-recompiled/issues
 
 The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is
 0.2.5-alpha, for Windows and Linux, made for Obsidian Edition 2.21.5: the sound as loud as in DOSBox, and a new
-character's spells and psionic powers picked from the wide creation board. 0.2.3 took the games past DOS's 640 KB. The 0.2.0 alpha was the first with the wide view and the zoom, the combat log's panel, day
+character's spells, psionic powers and weapon specialties picked from the wide creation board. 0.2.3 took the games past DOS's 640 KB. The 0.2.0 alpha was the first with the wide view and the zoom, the combat log's panel, day
 and night, the freeze report's status record and the Linux download.
 
 ![The party fighting a slig and a screamer beetle in Draj's arena at night, under the blue night light, the combat log showing the rolls](docs/img/wide-arena-night-fight.png)
