@@ -17,6 +17,12 @@ open leads of the 13 December audit)
   after it gone from Wake of the Ravager's music. It keeps its number with two seconds that play nothing, and the
   tracks after it are the CD's as before. Tests in `tests/audio_clock.c` (`tests/sound_units.sh`) and
   `tests/cd_play.c` (`tests/cd_units.sh`).
+**The release's Python: 3.12.10, and its download checked** (14 December; an open lead of the 13 December audit)
+- `tools/setup_builder_tools.sh` fetched Python's embeddable zip for the Windows release with no checksum, the last
+  unchecked download. It is checked against a SHA-256 now, and a zip that does not match is not unpacked. The
+  version moves from 3.12.8 to 3.12.10: python.org revoked the certificate 3.12.8's Windows programs were signed
+  with (28 August 2025), so Windows may warn about or refuse the builder's `python.exe`. The SHA-256 is of the zip
+  whose MD5 matches the one python.org's release page gives. Three tests in `tests/unit/test_downloads.py`.
 
 **Spells picked from the wide creation board** (13 December, both games with the mod; Daaki's ask)
 - **SPELLS under the creation board's parchment** opens the game's own CHOOSE A SPELL for a new
