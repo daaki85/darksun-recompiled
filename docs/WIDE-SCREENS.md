@@ -208,6 +208,33 @@ nearly as tall over the board that is not one of creation's (VIEW CHARACTER, 115
 spellcaster's last pick, the board still in the list under it) ends the creation layout: the whole
 picture at 5×.
 
+**SPELLS under the parchment** (2026-12-13, both games with the mod; Daaki: the game's own windows,
+not new ones) picks a preserver's first spells before DONE, on the game's own CHOOSE A SPELL. The
+button shows once a preserver has spells due: as the helpers ask them at DONE, SL by preserver
+level 2, 4, or 4 and two of up to 2nd, the sequel 1 at 1st level and from 2nd four of 1st level,
+three of up to 2nd, two of up to 3rd and at 7th one of up to 4th, a Scholar one more 1st-level a
+level. A press asks for the window; the game's thread opens it at its next tick outside an
+interrupt (`wide_creation_tick`, from bios.c's `recomp_tick`), through the stub the helpers call
+it by (SL DS less 4Ch, its 5Ch; the sequel DS less 30h, its 66h) for the new character's party
+slot, once a spell, as the helpers do. That slot is the one whose creature came since the roster
+(VIEW CHARACTER, 11500, nothing over it) was last read: the game makes it on NEW, before the board
+(the sequel a moment after), and is looked for until it shows; EDIT gives none and no button. The
+window opens at its highest page: LEVEL is clicked for the player until the spell in its first
+place is of a level the turn allows (`pick_autoclick`), and a spell above it is taken back and the
+window opened again. What each window changed is put back once the picks end: the slot's known
+spells (SL a byte a spell at DS less B56h, 168h + 8Ah a member; the sequel's bits at DS + 3D62h
+less 47E0h, 39Ch + 15 a member), its sheet (the mod's new spells are bits there: SL +45h 10h, 20h,
+40h, 08h, 80h and +43h 80h, the sequel +3Fh and +3Dh), the sheet on show (the window moves
+DS:119Ch / DS:1429h to the slot's) and the screen (`vga_keep`, `vga_back`: the windows leave their
+picture behind). While a window is up the board's reading stands still. A diamond over the button
+marks the picks all made; a second press starts them over. At DONE the helpers open CHOOSE A SPELL
+for the picks as ever, and each is clicked by its icon's pixels (ICON 21000 + the spell; LEVEL
+until it shows), out of sight behind "Learning the spells picked"; one never found is left to the
+player. PSIONICS and WEAPONS are drawn beside it once their windows can open from the board: the
+psionicists' pop-up opens only for the helpers' own picks (`PROBE_PK_COUNT`). Tests
+`sl-mod-board-spells` and `wotr-mod-board-spells` (`creation_index = true`: the runner writes the
+index with the mod's `creationinfo`).
+
 The Loader writes the text (its `dsloader/creationinfo.py`, read from the manual itself so the
 two never differ) to its launch folder and names the file in `DS_WIDE_CREATION`: plain ASCII,
 `DSC1` then one record a subject (`class 3` or `kit RACE CLASSES N`, then `title`, `text`, `need`,

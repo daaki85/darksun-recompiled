@@ -467,3 +467,9 @@ void vga_save_bmp(const char *path)
     }
     fclose(f);
 }
+
+/* The planes kept and put back (the creation board's pick buttons: the game's windows leave their
+ * picture on the screen when they close, as the mod's helpers' SCR_KEEP has it) */
+static uint8_t kept_plane[4][65536], kept_tag[4][65536];
+void vga_keep(void) { memcpy(kept_plane, live.plane, sizeof kept_plane); memcpy(kept_tag, live.tag, sizeof kept_tag); }
+void vga_back(void) { memcpy(live.plane, kept_plane, sizeof kept_plane); memcpy(live.tag, kept_tag, sizeof kept_tag); }

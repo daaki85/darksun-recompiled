@@ -653,3 +653,43 @@ void conversation_heading(uint32_t *dst,PanelRect r,const char *text,uint32_t in
         x+=5*(g.width+1);
     }
 }
+
+/* An ICON of the game's resources (the mod's copy first) as palette indexes, 0 clear: its size in
+ * *W, *H (at most MAX pixels). The file is read once a game and kept. */
+/* The creation screen's files: the game's (or the mod's) D: copy first, then C:'s */
+static Bytes *creation_files(int sequel,int mod)
+{
+    static uint8_t *files[2];
+    static size_t lengths[2];
+    static Bytes out[2];
+    static int key=-1;
+    int k=(sequel?2:0)|(mod?1:0);
+    if(k!=key){
+        for(int i=0;i<2;i++){ SDL_free(files[i]); files[i]=NULL; lengths[i]=0; }
+        key=k;
+        const char *names[]={sequel&&mod?"D:RESOURC2.GFF":"D:RESOURCE.GFF","C:RESOURCE.GFF"};
+        for(int i=0;i<2;i++){
+            char path[1200];
+            if(dos_host_path(names[i],path,sizeof path,1)) files[i]=host_load(path,&lengths[i]);
+            out[i]=(Bytes){files[i],files[i]?lengths[i]:0};
+        }
+    }
+    return out;
+}
+
+int creation_icon(int sequel,int mod,unsigned id,uint8_t *pixels,unsigned max,unsigned *w,unsigned *h)
+{
+    Bytes *files=creation_files(sequel,mod);
+    for(int i=0;i<2;i++){
+        if(!files[i].data) continue;
+        Bytes icon=entry(files[i],"ICON",id,1),size=frame_size(icon);
+        if(!size.data) continue;
+        unsigned iw=u16(size.data),ih=u16(size.data+2);
+        if(!iw || !ih || iw*ih>max) continue;
+        memset(pixels,0,iw*ih);
+        if(!decode_image(icon,pixels,iw,ih)) continue;
+        *w=iw; *h=ih;
+        return 1;
+    }
+    return 0;
+}

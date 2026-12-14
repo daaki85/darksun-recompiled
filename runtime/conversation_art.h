@@ -25,4 +25,5 @@ int conversation_text(uint32_t *pixels, PanelRect rect,const char *text,uint32_t
 int parchment_text(uint32_t *pixels,PanelRect rect,const char *text,uint32_t ink,int scale);
 int parchment_capitals(uint32_t *pixels,int x,int y,const char *text,int scale,int gap,uint32_t ink);
 int creation_art_load(int sequel,int mod,uint8_t stone[320*200],uint8_t patch[90*125]);
+int creation_icon(int sequel,int mod,unsigned id,uint8_t *pixels,unsigned max,unsigned *w,unsigned *h);
 #endif

@@ -171,6 +171,8 @@ void bios_teletype(CPU *cpu, uint8_t ch);          /* one character at the curso
 uint8_t *bios_text_mem(CPU *cpu);                  /* the text screen's cells: B800:0000, or the runtime's own under a resident helper */
 void vga_render(uint32_t *rgba, int *w, int *h);   /* the screen as shown */
 void vga_tag(int on);                         /* the game's pointer routine running: its writes marked (panel.c) */
+void vga_keep(void);                         /* the planes kept, and put back (wide_creation.c) */
+void vga_back(void);
 int vga_pointer_at(int x, int y);             /* the shown page's pixel (x, y) the pointer's (panel.c) */
 void panel_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal);   /* panel.c: the combat log's panel over the picture */
 int panel_host(void);                         /* panel.c: 1 if the program draws the panel */

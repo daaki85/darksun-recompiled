@@ -1,0 +1,11 @@
+# Wake of the Ravager's side of sl-mod-board-spells: a 7th-level preserver's ten picks (four of 1st
+# level, three of up to 2nd, two of up to 3rd, one of up to 4th) on the game's own CHOOSE A SPELL from
+# the board, which opens at its LEVEL 4 page and is turned to the turn's, then DONE learning the ten.
+game = "ds2o"
+seconds = 175
+input = "6:key=LSHIFT/500 10:key=LSHIFT/500 14:key=LSHIFT/500 18:key=LSHIFT/500 24:move=160,92 25:click=160,92 32:rclick=70,56 34:move=110,57 36:click=110,57 40:move=250,45 41:click=250,45 44:move=250,106 45:click=250,106 47:widemove=1394,990 48:wideclick=1394,990 52:move=112,73 53:click=112,73 57:click=112,73 61:click=112,73 65:click=112,73 69:click=112,73 73:click=112,73 77:click=112,73 81:click=112,73 85:click=112,73 89:click=112,73 93:click=112,73 97:click=112,73 103:move=270,182 104:click=270,182"
+screen = [ { at = 100, ref = "board-spells-picked", min_colours = 40, tolerance = 0.08 } ]
+log_has = ["[picks] board window 9: spell 39", "[picks] DONE: spell 0 clicked", "[picks] DONE: spell 39 clicked"]
+keeps = ["CHARSAVE.GFF"]
+creation_index = true
+env = { DS_WIDE = "1", DS_TRACE_PICKS = "1" }
