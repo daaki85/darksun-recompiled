@@ -759,7 +759,11 @@ void mouse_service(CPU *cpu)
         else fprintf(stderr, "[mouse] fn %02X bx=%04X cx=%04X dx=%04X\n", cpu->ax, cpu->bx, cpu->cx, cpu->dx);
     }
     switch (cpu->ax) {
-    case 0x00: cpu->ax = 0xFFFF; cpu->bx = 2; g_mhandler_mask = 0; g_mouse_shown = 0; break;
+    case 0x00: case 0x21:                   /* reset (21h: the software's part of it): the driver as it starts */
+        cpu->ax = 0xFFFF; cpu->bx = 2; g_mhandler_mask = 0; g_mouse_shown = 0;
+        g_mx_min = 0; g_mx_max = 639; g_my_min = 0; g_my_max = 199;      /* (the whole screen, as at start) */
+        for (int k = 0; k < 3; k++) g_press_count[k] = g_release_count[k] = 0;
+        break;
     case 0x01: g_mouse_shown++; break;
     case 0x02: g_mouse_shown--; break;
     case 0x03: mouse_pos(&x, &y, &b); cpu->bx = (uint16_t)b; cpu->cx = (uint16_t)x; cpu->dx = (uint16_t)y; break;
@@ -786,8 +790,8 @@ void mouse_service(CPU *cpu)
                  g_mhandler_mask = cpu->cx; g_mhandler_seg = cpu->es; g_mhandler_off = cpu->dx;
                  cpu->cx = m; cpu->es = s; cpu->dx = o; break; }
     case 0x0F: case 0x1A: case 0x1D: case 0x0A: case 0x10: break;
+    case 0x09: break;                       /* the pointer's shape: the games draw their own pointer, the driver none */
     case 0x15: cpu->bx = 64; break;
-    case 0x21: cpu->ax = 0xFFFF; cpu->bx = 2; break;
     case 0x24: cpu->bx = 0x0626; cpu->ch = 4; cpu->cl = 0; break;
     default: trace("[mouse] unhandled function %04X\n", cpu->ax); break;
     }
