@@ -263,6 +263,28 @@ power never offered is skipped. Tests `sl-mod-board-psionics` (a 3rd-level psion
 `wotr-mod-board-psionics` (a 7th-level psionicist's sixteen). WEAPONS is drawn beside them once the
 weapon window can open from the board.
 
+**WEAPONS beside them** (2026-12-14, both games with the mod's helpers from mod pull request #821;
+Daaki: the game's own window) picks a warrior's (or a Battle Mage's, Crusader's, Mind Warrior's or
+Swashbuckler's) weapon specs before DONE, on the game's own weapon window (3021, the psionicists'
+pop-up in weapon mode). The helper does the asking itself: `BOARD_WEAPONS`, whose offset is the
+header's +174 (in the helper's segment; its first bytes a JMP SHORT over `BOARD_WHO` and
+`BOARD_SPECS`), is called far with the member pushed and the game's DS. It clears the sheet's specs
+for the while as DONE's `AGE_PUT` would (the sequel's are left, as its DONE leaves them), asks as
+DONE's `CR_WEAPONS` does (SL `LV_CHECK`, the sequel `WP_ASK` with no defaults on EXIT), keeps the
+kinds picked (`BOARD_SPECS`, kind + 1 each: SL 4, the sequel 8; `BOARD_WHO` the member + 1) and puts
+the sheet back. At DONE `BOARD_PUT` puts them in before the helper asks, so no weapon window opens
+then unless picks are left. The button shows once specs are due, as `LV_DUE` counts them (a gladiator
+2, 3 from 6th level, 4 from 9th; a fighter or ranger 1; else one of those four kits 1), and only
+with a helper that has `BOARD_WEAPONS`; a new board clears `BOARD_WHO`. The weapon window is bigger
+than the psionicists' and could not open while the creation screen held its pictures under
+DOSBox ("Failed to open window": why the helpers ask after DONE there); on Recompiled, whose far
+heap has room above 1 MB (#172), it opens from the board in both games, and again after a second
+press. The buttons keep their places whichever are shown (the row reaches left under DONE: the words
+at STORE's size are wider than the parchment). Tests `sl-mod-board-weapons` (a 3rd-level gladiator's
+two) and `wotr-mod-board-weapons` (a 7th-level gladiator's three), each pressing WEAPONS twice and
+checking the sheet's spec bytes after DONE and that DONE opened no weapon window (`log_lacks`, a
+runner key for lines a log must not have).
+
 The Loader writes the text (its `dsloader/creationinfo.py`, read from the manual itself so the
 two never differ) to its launch folder and names the file in `DS_WIDE_CREATION`: plain ASCII,
 `DSC1` then one record a subject (`class 3` or `kit RACE CLASSES N`, then `title`, `text`, `need`,

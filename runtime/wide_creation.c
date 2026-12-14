@@ -172,6 +172,8 @@ static uint8_t board_levels[340];
 static volatile int board_cap, page_check;
 static unsigned game_ds;
 static PanelRect pick_box;
+static void board_weapons_clear(CPU *cpu);
+static unsigned board_weapons_at(CPU *cpu);
 static unsigned pick_id;   /* (which: 17500 spells, 17501 powers, 3021 weapon specs) */
 static const CreationEntry *picked;
 static char *index_data;
@@ -280,6 +282,8 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
             int w = (int16_t)mem_read16(cpu, seg, off + 0xbe), h = (int16_t)mem_read16(cpu, seg, off + 0xc0);
             if (x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 320 && y + h <= 200) {
                 pick_box = (PanelRect){x, y, w, h};
+                if (id == 3021 && !own_window && getenv("DS_TRACE_PICKS"))
+                    fprintf(stderr, "[picks] the weapon window at DONE\n");
                 pick_id = id;
                 picking = 1;
             }
@@ -298,6 +302,7 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
         int readable = table && guest_data(ta, 4*size);
         /* (the party while the roster, VIEW CHARACTER, is up with nothing over it: its NEW menu
          * over it makes the creature when NEW is clicked) */
+        if (creating && !was_creating) board_weapons_clear(cpu);   /* (a new board: no picks of the last's) */
         if (!creating && readable && top == 11500) {
             for (int k = 0; k < 4; k++) memcpy(roster[k], cpu->mem + ta + k*size, size);
             roster_kept = 1;
@@ -312,6 +317,12 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
                 if (!empty && memcmp(now_at, roster[k], size)) new_slot = k;
             }
             if (getenv("DS_TRACE_PICKS") && (!was_creating || new_slot != traced)) fprintf(stderr, "[picks] the new character's slot: %d\n", new_slot);
+        }
+        if (was_creating && !creating && new_slot >= 0 && getenv("DS_TRACE_PICKS")) {   /* (DONE's end: its specs) */
+            unsigned sheets = mem_read32(cpu, ds, ravager ? 0x19c5 : 0x1661), n = ravager ? 0x48 : 0x47;
+            unsigned at = (sheets >> 16)*16 + (sheets & 65535) + (unsigned)new_slot*n + (ravager ? 0x42 : 0x14);
+            fprintf(stderr, "[picks] after DONE, slot %d's spec bytes: %02X %02X %02X %02X %02X %02X\n", new_slot,
+                cpu->mem[at], cpu->mem[at+1], cpu->mem[at+2], cpu->mem[at+3], cpu->mem[at+4], cpu->mem[at+5]);
         }
         was_creating = creating;
     }
@@ -370,12 +381,18 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
                     if (d[0] && shown[j]->title && !strcmp(shown[j]->title, "Scholar")) d[0] += level;
                 pick_due[PICK_SPELLS] = pick_due_count(PICK_SPELLS) > 0;
             }
-            if (c[i] == 3 || c[i] == 4 || c[i] == 7) pick_due[PICK_SPECS] = 1;
+            /* DSCLOG's LV_DUE: a gladiator 2, 3 from 6th level, 4 from 9th; a fighter or ranger 1 */
+            int level = cpu->mem[at + (ravager ? 0x1e : 0x24) + i], specs = c[i] == 4 ? 2 + (level >= 6) + (level >= 9)
+                      : c[i] == 3 || c[i] == 7;
+            if (specs > due[PICK_SPECS][0]) due[PICK_SPECS][0] = specs;
         }
-        for (int i = 0; i < nshown; i++)
-            if (shown[i]->title && !strcmp(shown[i]->title, "Battle Mage")) pick_due[PICK_SPECS] = 1;
-        /* (WEAPONS stays away until the helpers let the weapon window open from the board) */
-        pick_due[PICK_SPECS] = 0;
+        /* (else a Battle Mage, Crusader, Mind Warrior or Swashbuckler 1: its weapon of choice) */
+        for (int i = 0; i < nshown && !due[PICK_SPECS][0]; i++)
+            if (shown[i]->title && (!strcmp(shown[i]->title, "Battle Mage") || !strcmp(shown[i]->title, "Crusader")
+                || !strcmp(shown[i]->title, "Mind Warrior") || !strcmp(shown[i]->title, "Swashbuckler")))
+                due[PICK_SPECS][0] = 1;
+        /* (only with a helper that opens the weapon window for the board: BOARD_WEAPONS) */
+        pick_due[PICK_SPECS] = due[PICK_SPECS][0] > 0 && board_weapons_at(cpu);
     }
     /* Another character: the picks it no longer fits start over (race, classes or kit: all of
      * them; a discipline: the powers; a sphere: the weapons, which a sphere can bind) */
@@ -678,34 +695,44 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
  * middle tone inside, the shadow a texel right of and below the strokes). Widths from the words. */
 static const char *const pick_labels[PICK_KINDS] = { "SPELLS", "PSIONICS", "WEAPONS" };
 enum { PICK_BUTTON_Y = 240, PICK_BUTTON_H = 15, PICK_BUTTON_PAD = 4, PICK_BUTTON_GAP = 2,
-       PICK_INK_TOP = 3 };   /* (STORE's letters: 3 texels under its top edge, 7 tall) */
+       PICK_INK_TOP = 3,     /* (STORE's letters: 3 texels under its top edge, 7 tall) */
+       LABEL_MAX = 96 };
 static struct { int x, w; } pick_buttons[PICK_KINDS];
 
-/* LABEL's letters, one per texel: MASK row by row, WIDTH texels a row (at most 64), 7 rows */
-static int label_mask(const char *label, uint8_t mask[7*64])
+/* LABEL's letters, one per texel: MASK row by row, WIDTH texels a row (at most LABEL_MAX), 7 rows */
+static int label_mask(const char *label, uint8_t mask[7*LABEL_MAX])
 {
     static uint32_t scratch[WIDE_OUTPUT_W*8];
     memset(scratch, 0, sizeof scratch);
     int w = parchment_capitals(scratch, 0, 0, label, 1, 2, 1) - 2;   /* (STORE's spacing; less the last gap) */
-    if (w > 64) w = 64;
+    if (w > LABEL_MAX) w = LABEL_MAX;
     for (int j = 0; j < 7; j++)
-        for (int i = 0; i < w; i++) mask[j*64 + i] = scratch[j*WIDE_OUTPUT_W + i] != 0;
+        for (int i = 0; i < w; i++) mask[j*LABEL_MAX + i] = scratch[j*WIDE_OUTPUT_W + i] != 0;
     return w;
 }
 
 static void lay_pick_buttons(void)
 {
-    static int laid;
-    if (laid) return;
-    uint8_t mask[7*64];
-    int total = 0;
+    static int width[PICK_KINDS];
+    uint8_t mask[7*LABEL_MAX];
+    int total = 0, shown = 0;
     for (int k = 0; k < PICK_KINDS; k++) {
-        pick_buttons[k].w = label_mask(pick_labels[k], mask) + 1 + 2*PICK_BUTTON_PAD;
-        total += pick_buttons[k].w + (k ? PICK_BUTTON_GAP : 0);
+        if (!width[k]) width[k] = label_mask(pick_labels[k], mask) + 1 + 2*PICK_BUTTON_PAD;
+        pick_buttons[k].w = width[k];
+        total += width[k] + (shown++ ? PICK_BUTTON_GAP : 0);
     }
+    /* (each in its own place whichever are shown, so none moves when another comes: side by side
+     * under the parchment, centred, but kept on the board: the words at STORE's size take more than
+     * the parchment's width, so the row reaches left under DONE, clear of STORE and RECALL) */
     int x = CREATION_PATCH_X + CREATION_PATCH_W/2 - total/2;
-    for (int k = 0; k < PICK_KINDS; k++) { pick_buttons[k].x = x; x += pick_buttons[k].w + PICK_BUTTON_GAP; }
-    laid = 1;
+    if (x + total > CREATION_PATCH_X + CREATION_PATCH_W) x = CREATION_PATCH_X + CREATION_PATCH_W - total;
+    static int traced[PICK_KINDS];
+    for (int k = 0; k < PICK_KINDS; k++) {
+        if (getenv("DS_TRACE_PICKS") && pick_due[k] && traced[k] != x + 1) fprintf(stderr, "[picks] %s button at wide %d..%d\n",
+            pick_labels[k], x*CREATION_SCALE, (x + pick_buttons[k].w)*CREATION_SCALE);
+        if (pick_due[k]) traced[k] = x + 1;
+        pick_buttons[k].x = x; x += pick_buttons[k].w + PICK_BUTTON_GAP;
+    }
 }
 
 static int pick_button_at(int wx, int wy)
@@ -734,10 +761,10 @@ static void carved_button(uint32_t *dst, const uint32_t *pal, const uint8_t *liv
         }
     uint32_t light = pal[live[(SY + 3)*320 + SX + 4]], middle = pal[live[(SY + 4)*320 + SX + 4]];
     uint32_t shadow = pal[live[(SY + 3)*320 + SX + 9]];
-    uint8_t mask[7*64];
+    uint8_t mask[7*LABEL_MAX];
     int lw = label_mask(label, mask);
     int lx = x0 + (w - lw - 1)/2, ly = y0 + PICK_INK_TOP;
-#define INK(i, j) ((i) >= 0 && (j) >= 0 && (i) < lw && (j) < 7 && mask[(j)*64 + (i)])
+#define INK(i, j) ((i) >= 0 && (j) >= 0 && (i) < lw && (j) < 7 && mask[(j)*LABEL_MAX + (i)])
     for (int j = 0; j <= 7; j++)
         for (int i = 0; i <= lw; i++) {
             if (INK(i, j))
@@ -1040,6 +1067,52 @@ static void power_tick(CPU *cpu)
     own_window = 0;
 }
 
+/* WEAPONS: the helper's BOARD_WEAPONS (its offset the header's +174, in the helper's segment; 0 or
+ * none in an older helper) opens the game's own weapon window for the new member as DONE's
+ * CR_WEAPONS does, and keeps the kinds picked (BOARD_WHO, the member + 1, two bytes in; BOARD_SPECS
+ * after it, kind + 1 each: SL 4, the sequel 8) to put them in at DONE itself (BOARD_PUT): no
+ * window at DONE for them. The sheet is the helper's to put back. Linear address of BOARD_WHO, 0 none. */
+static unsigned board_weapons_at(CPU *cpu)
+{
+    unsigned hdr = helper_header(cpu);
+    if (!hdr) return 0;
+    unsigned off = mem_read16(cpu, hdr >> 4, (hdr & 15) + 174);
+    static int told;
+    if (getenv("DS_TRACE_PICKS") && !told++) fprintf(stderr, "[picks] helper at %05X, BOARD_WEAPONS %04X (%02X)\n", hdr, off, cpu->mem[hdr + off]);
+    if (!off || hdr + off + 12 > 0x100000 || cpu->mem[hdr + off] != 0xEB) return 0;   /* (its JMP SHORT; the helper sits at B000h, which guest_data leaves out) */
+    return hdr + off + 2;
+}
+
+static void board_weapons_clear(CPU *cpu)
+{
+    unsigned who = board_weapons_at(cpu);
+    if (who) cpu->mem[who] = 0;
+}
+
+static void weapon_tick(CPU *cpu)
+{
+    int k = PICK_SPECS;
+    unsigned ds = game_ds, member = (unsigned)new_slot, hdr = helper_header(cpu), who = board_weapons_at(cpu);
+    if (!who) return;
+    unsigned shown_at = ds*16 + (sequel ? 0x1429 : 0x119c);
+    uint8_t shown_kept[4];
+    memcpy(shown_kept, cpu->mem + shown_at, 4);
+    vga_keep();
+    own_window = 1;
+    npicks[k] = 0;
+    unsigned ds_was = cpu->ds;
+    cpu->ds = ds;                                       /* (BOARD_WEAPONS takes the game's DS) */
+    call_game(cpu, hdr >> 4, mem_read16(cpu, hdr >> 4, (hdr & 15) + 174) + (hdr & 15), member);
+    cpu->ds = ds_was;
+    memcpy(cpu->mem + shown_at, shown_kept, 4);
+    if (cpu->mem[who] == member + 1)
+        for (int i = 0; i < (sequel ? 8 : 4) && npicks[k] < PICK_MAX; i++)
+            if (cpu->mem[who + 1 + i]) picks[k][npicks[k]++] = cpu->mem[who + 1 + i] - 1;
+    if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] board weapon window: %d picked\n", npicks[k]);
+    vga_back();
+    own_window = 0;
+}
+
 void wide_creation_tick(CPU *cpu)
 {
     int k = run_kind - 1;
@@ -1047,6 +1120,7 @@ void wide_creation_tick(CPU *cpu)
     run_kind = 0;
     if (!active || picking || new_slot < 0) return;
     if (k == PICK_POWERS) { power_tick(cpu); return; }
+    if (k == PICK_SPECS) { weapon_tick(cpu); return; }
     if (k != PICK_SPELLS) return;
     unsigned ds = game_ds, member = (unsigned)new_slot;
     unsigned known_at = sequel ? (ds + 0x3D62 - 0x47E0)*16 + 0x39C + member*15 : (ds - 0xB56)*16 + 0x168 + member*0x8A;
