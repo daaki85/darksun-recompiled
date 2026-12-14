@@ -8,7 +8,9 @@ What changed, newest first. The dates are the commits'.
 - **SPELLS under the creation board's parchment** opens the game's own CHOOSE A SPELL for a new
   preserver before DONE, once for each spell due, turned to the page of the level whose turn it is.
   The board comes back whole after it, a diamond over SPELLS once all are picked, a second press
-  starts over. At DONE the game's window learns the same spells by itself. New tests
+  starts over. At DONE the game's window learns the same spells by itself, a 7th-level Scholar's
+  seventeen in the sequel too. The sequel's spell pictures packed 2 to 4 bits a pixel are read now
+  (only 1 bit was). New tests
   `sl-mod-board-spells` and `wotr-mod-board-spells`; the test runner writes the creation board's
   text for a case with `creation_index = true`.
 
