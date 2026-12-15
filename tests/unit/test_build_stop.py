@@ -76,11 +76,11 @@ class BuilderCommandLine(unittest.TestCase):
                 time.sleep(0.05)
             else:
                 self.fail('cc1 never started')
-            if driver_only:                                             # (to the gcc driver alone)
-                rows = subprocess.check_output(['ps', '-eo', 'pid=,args='], text=True).splitlines()
-                gcc = [int(r.split(None, 1)[0]) for r in rows if str(fifo) in r
-                       and os.path.basename(r.split(None, 2)[1]).startswith('gcc')]
-                self.assertEqual(len(gcc), 1, rows)
+            if driver_only:             # (to the gcc the builder started alone: under ccache, gcc runs gcc)
+                rows = subprocess.check_output(['ps', '-eo', 'pid=,ppid=,args='], text=True).splitlines()
+                gcc = [int(r.split(None, 2)[0]) for r in rows if str(fifo) in r
+                       and int(r.split(None, 2)[1]) == p.pid]
+                self.assertEqual(len(gcc), 1, [r for r in rows if str(fifo) in r])
                 os.kill(gcc[0], sig)
             else:
                 p.send_signal(sig)                                      # (to the builder alone)
