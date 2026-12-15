@@ -39,8 +39,9 @@ mouse event in `dsun.log` (beside `dsun.exe`); that log settles it.
 
 1. **Intro and menu.** Escape through the intro. The menu's music plays.
 2. **Create a character.** The roster's NEW opens the mod's screen with
-   SUM. Roll the die a few times; STORE, roll again, RECALL. Click the class off and another on; KITS; DONE and
-   pick weapon specialties. The dice log shows each roll.
+   SUM. Roll the die a few times; STORE, roll again, RECALL. Click the class off and another on; KITS; in the wide
+   view, the board's SPELLS, PSIONICS and WEAPONS (where shown) open the game's pick windows
+   before DONE; DONE, and pick what is left (weapon specialties, if WEAPONS was not used). The dice log shows each roll.
 3. **Start the game.** After the announcer's box (click it away) the
    scripted bout plays, then the party stands at the gate, all four,
    dressed, with shadows.
@@ -53,8 +54,8 @@ mouse event in `dsun.log` (beside `dsun.exe`); that log settles it.
 6. **Save and load.** Escape, SAVE, a row, a name, SAVE: the game saves
    and exits (that is the game's EXIT menu). Start again, LOAD SAVED GAME,
    PgDn and PgUp between the pages, load the save.
-7. **After the fight**, into the pens: talk to people (Kalzith is in a pen
-   of his own in the middle column), the Trustee, a shop.
+7. **After the fight**, into the pens: talk to people (Kalzith, or Celgor if he won the
+   opening show, is in a pen of his own in the middle column), the Trustee, a shop.
 8. **The wide view.** The mouse wheel zooms the map in and out; a left click on the map outside
    the original view walks the party there; a talk's replies light under the pointer; an item
    opened in the inventory shows on its parchment; each member's classes and kits show under the

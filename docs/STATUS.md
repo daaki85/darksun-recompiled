@@ -16,21 +16,22 @@ and a Linux tarball that build each game from the player's own GOG copy on its f
 | | Plays | Played through on the program | Regression cases |
 |---|---|---|---|
 | Shattered Lands (GOG 1.10, `DSUN.EXE` 611,408 bytes) | the intro, menu, character creation, the arena, saving and loading | the arena and the slave pens (the plain game) | intro, menu, start, walk, create, save1-write, save2-load |
-| Shattered Lands with the Obsidian Edition | as above, with the mod's helper, the Loader attached | into the sewers as far as the Tari warren; a rest and a fight at the fountain (29 and 30 November) | mod-recall, mod-spread, mod-done |
+| Shattered Lands with the Obsidian Edition | as above, with the mod's helper, the Loader attached | into the sewers as far as the Tari warren; a rest and a fight at the fountain (29 and 30 November) | mod-recall, mod-spread, mod-done, sl-mod-board-spells, sl-mod-board-psionics, sl-mod-board-weapons |
 | Wake of the Ravager (GOG 1.1, `DSUN.EXE` 634,416 bytes) | the intro, menu, START GAME, the first scene in Tyr, its CD music | the first conversation in Tyr | wotr-intro, wotr-start |
-| Wake of the Ravager with the Obsidian Edition | as above, with the mod's helper | through the Templar quarter to Kalaobuta's fight (30 November) | wotr-mod-start |
+| Wake of the Ravager with the Obsidian Edition | as above, with the mod's helper | through the Templar quarter to Kalaobuta's fight (30 November) | wotr-mod-start, wotr-mod-recall, wotr-mod-board-spells, wotr-mod-board-psionics, wotr-mod-board-weapons |
 | The character transfer (`CHARTRAN.EXE`) | carries a Shattered Lands party into the sequel's roster | the arena party, byte for byte as DOSBox | transfer |
 
-The music devices have two more cases: `mt32-port` and `gus-port`. That makes sixteen cases in all
+The music devices have two more cases: `mt32-port` and `gus-port`. That makes twenty-three cases in all
 (`tests/run.py`). Past the stretches in the table, nothing has been played on this program.
 
 **The wide view** (on by default; `DS_WIDE=0` gives the original 4:3 picture): a 16:9 map in both
 games, the mouse wheel zooming it from 2x to 5x, and wide layouts for talks, the inventory, shops,
-character creation with the mod, and every other window ([WIDE-SCREENS.md](WIDE-SCREENS.md),
+character creation with the mod (its board picks a new character's spells, psionic powers and weapon
+specialties before DONE), and every other window ([WIDE-SCREENS.md](WIDE-SCREENS.md),
 [SHATTERED-LANDS-WIDE.md](SHATTERED-LANDS-WIDE.md), [RAVAGER-WIDE-MAP.md](RAVAGER-WIDE-MAP.md)). The
 owner has played it on Windows in both games with the mod (the arena guard fight, the sequel's
-merchant). The regression cases run the classic picture; the wide view has its own unit checks
-(`tests/wide_*`).
+merchant). The regression cases run the classic picture, but for the wide creation board's six
+(`*-mod-board-*`, `DS_WIDE=1`); the wide view also has its own unit checks (`tests/wide_*`).
 
 **Memory.** The overlays' code runs from above the first megabyte and the game's big blocks
 (its picture pool, sound buffers, the drivers) come from the upper memory that frees, so both games
@@ -62,8 +63,9 @@ What is held against the original, and how ([RELEASE.md](RELEASE.md), "The check
 
 - **MT-32 and Gravis UltraSound music**: built, and checked to find their drivers and send them the
   game's MIDI (with the player's ROMs or patches), but not yet heard through a real device.
-- **Wake of the Ravager with the mod**: the creation screen and the mod's own sequel screens (quest
-  list, map controls) haven't been looked at on this program.
+- **Wake of the Ravager with the mod**: the mod's own sequel screens (quest list, map controls)
+  haven't been looked at on this program. Its creation screen is in the suite (RECALL, and the wide
+  board's SPELLS, PSIONICS and WEAPONS).
 - **A volume for the CD's music**: its tracks play at the level they were recorded at, as in GOG's
   DOSBox 0.74, which gives a CD no volume control either (the card's mixer never touches it there).
 - **Further into either game**: past the stretches above, each new area may reach routines the

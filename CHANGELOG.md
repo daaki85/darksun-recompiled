@@ -21,6 +21,7 @@ open leads of the 13 December audit)
   after it gone from Wake of the Ravager's music. It keeps its number with two seconds that play nothing, and the
   tracks after it are the CD's as before. Tests in `tests/audio_clock.c` (`tests/sound_units.sh`) and
   `tests/cd_play.c` (`tests/cd_units.sh`).
+
 **DOS and the mouse driver answer as DOS's do** (14 December; open leads of the 13 December audit; neither game is
 known to meet the file cases)
 - A folder that is not there is "path not found" (3) for every INT 21h call that names one: find-first answered
@@ -36,6 +37,7 @@ known to meet the file cases)
   the game) and sets its limits again where it reads the pointer, as seen in a run of both. Function 09h (the
   pointer's shape) is taken without a word: the games draw their own pointer. Tests in `tests/dos_files.c` and
   `tests/bios_text.c` (`tests/dos_units.sh`).
+
 **The release's Python: 3.12.10, and its download checked** (14 December; an open lead of the 13 December audit)
 - `tools/setup_builder_tools.sh` fetched Python's embeddable zip for the Windows release with no checksum, the last
   unchecked download. It is checked against a SHA-256 now, and a zip that does not match is not unpacked. The
@@ -55,6 +57,11 @@ mod PR daaki85/darksun-obsidian-edition#821; Daaki's ask)
   all picked, a second press starts over. The pick buttons keep their places whichever are shown, the
   row kept on the board. Tests `sl-mod-board-weapons`, `wotr-mod-board-weapons`; the runner's
   `log_lacks`.
+- **The board's weapon picks are forgotten with the character** (#207, Codex's review of #206): another race,
+  class, kit or sphere started the board's count over but left the helper's `BOARD_WHO` and kinds, so DONE put in
+  the old character's picks (a gladiator's two for a fighter); the board clears the helper too, except while a game
+  pick window is up. The pick windows' two-second pointer move reset on any one unchanged picture, so a highlight
+  that changed every other picture never reached it; it resets only once the window has been still for 300 ms.
 
 **Psionic powers picked from the wide creation board** (14 December, both games with the mod's helpers from
 mod PR daaki85/darksun-obsidian-edition#819; Daaki's ask)

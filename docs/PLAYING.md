@@ -290,9 +290,12 @@ folder could not be written, and the next start unpacks again.
   spot (a wall or a closed area stops it as in the game). If the party stops short, the click is
   repeated after a second, five times at most. A right click there changes the pointer's mode, as
   on the original view. Inventory, shops and
-  conversations have wide layouts of their own; every other window (menus, save and load, USE,
+  conversations have wide layouts of their own, and with the Obsidian Edition so does character
+  creation, whose board has SPELLS, PSIONICS and WEAPONS buttons that open the game's own pick
+  windows before DONE; every other window (menus, save and load, USE,
   the overhead map, rest, level-up) shows at the interface's size over the darkened map, and the
-  title, main menu, character creation and cut scenes at the same size on their own background.
+  title, main menu, character creation without the mod and cut scenes at the same size on their
+  own background.
   Set `DS_WIDE=0` to use the original 4:3 display throughout. **F11** or **Alt+Enter** switches to full
   screen and back. Closing the window ends the game at once, without saving.
   The size and full screen are remembered for the next start in `dsun.ini`
@@ -570,8 +573,6 @@ CD](#wake-of-the-ravagers-cd)), as drive F: (D: is the mod's folder).
 
 ## What is not there yet
 
-- On the 0.2.3 alpha the inventory shows as the 4:3 screen in the wide view (the map stays wide);
-  fixed for the next release.
 - Play past the opening areas of either game: untested. Expect errors and
   report them.
 - Wake of the Ravager zoomed out to 2.5x or 2x: a still figure's idle movement in the outer map
