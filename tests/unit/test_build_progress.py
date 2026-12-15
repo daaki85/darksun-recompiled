@@ -121,6 +121,30 @@ class Steps(unittest.TestCase):
         self.assertTrue(any(s.startswith('      still working (') and '% in all' in s for s in said), said)
 
 
+class CompilePart(unittest.TestCase):
+    def test_a_big_file_still_running_holds_the_estimate_back(self):
+        """The mod's 4 MB file takes most of the compile, alone at the end: four small files done at 10 s
+        each (share 1) and the big one (share 23) 30 s in is a sixth of the way, not most of it."""
+        size = {'a': 1, 'b': 1, 'c': 1, 'd': 1, 'big': 23}
+        running = [{'src': 'big', 'started': 70.0}]
+        part = build_game.compile_part(40.0, 4, 27, 40.0, size, running, [], 4, now=100.0)
+        self.assertAlmostEqual(part, 40 / (40 + 200))
+
+    def test_a_file_past_its_time_is_taken_to_be_half_way(self):
+        size = {'a': 1, 'big': 2}
+        running = [{'src': 'big', 'started': 0.0}]
+        part = build_game.compile_part(100.0, 1, 3, 10.0, size, running, [], 4, now=100.0)
+        self.assertAlmostEqual(part, 100 / (100 + 50))
+
+    def test_many_files_left_are_spread_over_the_compilers(self):
+        size = {f: 1 for f in 'abcdefgh'}
+        part = build_game.compile_part(10.0, 2, 8, 20.0, size, [], list('cdefgh'), 2, now=10.0)
+        self.assertAlmostEqual(part, 10 / (10 + 6 * 10 / 2))
+
+    def test_before_a_file_is_done(self):
+        self.assertEqual(build_game.compile_part(5.0, 0, 10, 0.0, {}, [], [], 4, now=5.0), 0.0)
+
+
 class CompileProgress(unittest.TestCase):
     def test_the_compile_reports_files_done_and_ends_at_the_link(self):
         root = Path(tempfile.mkdtemp(prefix='buildprogress-'))
@@ -141,7 +165,7 @@ class CompileProgress(unittest.TestCase):
         with mock.patch.object(build_game, 'PROGRESS', p), mock.patch.object(build_game, 'say', lambda s: None), \
                 mock.patch.dict(os.environ, {'DS_BUILD_JOBS': '2'}), \
                 mock.patch.object(build_game, 'free_memory', return_value=None), \
-                mock.patch.object(p, 'doing', lambda d, part=None: (seen.append((d, part)), real_doing(d, part))):
+                mock.patch.object(p, 'doing', lambda d, part=None: (real_doing(d, part), seen.append((d, None if part is None else p.part)))):
             p.begin('ds1', str(out), ['compile', 'done'])
             p.step('compile')
             build_game.compile_gcc(str(out), [sys.executable, str(cc)], [], srcs, str(out / 'game.so.new'))

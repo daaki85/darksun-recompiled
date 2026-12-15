@@ -153,10 +153,11 @@ class Progress:
         self.tick(force=True)
 
     def doing(self, detail, part=None):
-        """What the step is doing now; PART, how far through it (a count), when it can tell."""
+        """What the step is doing now; PART, how far through it, when it can tell (never back: an
+        estimate that grows as a big file runs long holds still rather than going back)."""
         self.detail = detail
         if part is not None:
-            self.part, self.counted = max(0.0, min(1.0, part)), True
+            self.part, self.counted = max(self.part if self.counted else 0.0, min(1.0, part)), True
         self.tick()
 
     def fraction(self):
@@ -823,9 +824,9 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
     alone = []                       # failed or too slow beside others: once more, on its own
     tried_alone = set()
     running, done = [], 0
-    # (a file's share of the compile: its size to the power 1.5, GCC's time growing faster than a
+    # (a file's share of the compile: its size squared, GCC's time growing faster than a
     # file's size: the mod's 4 MB recomp_033.c took 240 s where 1 MB files took 15)
-    size = {src: max(1, os.path.getsize(src)) ** 1.5 for src in srcs}
+    size = {src: (max(1, os.path.getsize(src)) / MB) ** 2 for src in srcs}
     all_size, done_size, file_time = sum(size.values()), 0, 0.0
     say(f'      GCC, {jobs} at a time: {len(srcs)} files')
     initial_cpu = cpu_times() if PROFILE is not None else None
@@ -889,12 +890,9 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
                 if done % 8 == 0 or done == len(srcs):
                     say(f'      {done} of {len(srcs)} compiled ({100 * done // len(srcs)}%, {elapsed(now - t0)})')
                     last_line = now
-            # (the live line: files done by their shares, and a running file's time against what its
-            # share took the others, never past 90% of it)
-            rate = file_time / done_size if done_size else None     # (one file's seconds a share)
-            going = sum(min(0.9 * size[r['src']], (now - r['started']) / rate) if rate else 0 for r in running)
             PROGRESS.doing(f'{done} of {len(srcs)} files done, {len(running)} compiling',
-                           (done_size + going) / all_size)
+                           compile_part(now - t0, done_size, all_size, file_time, size, running, pending + alone,
+                                        jobs, now))
             if running and now - last_line >= QUIET_LIMIT:
                 say(compiling_line(done, len(srcs), now - t0, running, now))
                 last_line = now
@@ -911,6 +909,25 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
         PROFILE.update(jobs=jobs, compile=link - t0, link=time.perf_counter() - link,
                        tail=link - started)
     shutil.rmtree(obj, ignore_errors=True)
+
+
+def compile_part(spent, done_size, all_size, file_time, size, running, pending, jobs, now):
+    """How far through the compile, 0 to 1, for the live line: the time spent against the time spent
+    and still to come. One file's seconds go by its share (its size squared) at the rate the
+    files done so far took; what is left is the longest file still to finish (a file is compiled on
+    one core, so the biggest ones finish last, alone: the mod's 4 MB recomp_033.c took 4 of a ds1o
+    build's 5 minutes here) or all that is left spread over the compilers, whichever is longer.
+    Before a file is done, the shares done (none) and a share of the time spent."""
+    if not done_size or spent <= 0:
+        return min(0.5, done_size / all_size) if all_size else 0.0
+    rate = file_time / done_size                                    # (one file's seconds a share)
+    # (a file already past what its share should take is taken to be half way: its time so far again)
+    left_each = [max(size[r['src']] * rate - (now - r['started']), 0.5 * (now - r['started']))
+                 for r in running] + [size[src] * rate for src in pending]
+    if not left_each:
+        return 1.0
+    left = max(max(left_each), sum(left_each) / max(1, jobs))
+    return spent / (spent + left)
 
 
 def compiling_line(done, total, spent, running, now):

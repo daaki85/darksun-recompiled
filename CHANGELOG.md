@@ -7,8 +7,9 @@ What changed, newest first. The dates are the commits'.
 **The builder shows how far it has got, every second** (15 December; Daaki's build sat at "56 of 65 compiled"
 for 552 s with nothing new on screen, and the Loader said it couldn't find DOSBox the whole time)
 - A line at the foot of the build window, redrawn every second: a spinner, how far in all (each step by its share
-  of a build's time, the compile by its files, a file's share growing with its size to the power 1.5), the step,
-  the files done and compiling, the time so far and a rough time left once a tenth is done. The window's title
+  of a build's time; the compile by the time spent against the time still to come: the longest file still to
+  finish, or all that is left spread over the compilers, each file's time by its size squared at the
+  rate of the files done, and one past that taken to be half way), the step, the files done and compiling, the time so far and a rough time left. The window's title
   says the same (Windows' taskbar shows it). Each step's line says when it began, and the ten-second lines of the
   entry below's "still working" lines say how far in all and the time left too.
 - `progress.json` in the build folder (written every two seconds: the game, state, percent, step, what it is
