@@ -91,7 +91,9 @@ Dark Sun Recompiled only. (The Obsidian Edition's script tools read kind 2 the s
 
 The wide view (on by default since the 0.2.0 alpha) draws some words of its own: the item
 parchment's row names (Value, Hands, Material, Small / Large, Hit, Weapon), the character sheet's
-labels and the creation parchment's headings. They are in the program's code, in English, and
+labels, the creation parchment's headings, and with the mod the creation board's SPELLS, PSIONICS
+and WEAPONS buttons and its "Learning the spells picked" and "Learning the powers picked" notes.
+They are in the program's code, in English, and
 `DSUN_STRINGS.TXT` does not reach them. The item parchment also finds its rows by the English
 words of the game's item box (" handed", "Hit ", the materials), so a translated box can lose
 rows there. `DS_WIDE=0` shows the game's own screens, which the file does translate.

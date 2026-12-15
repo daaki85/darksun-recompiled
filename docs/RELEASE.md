@@ -83,7 +83,8 @@ mod release it was made for and states its known issues plainly.
 The `build` workflow (`.github/workflows/build.yml`) runs two sizes of checks:
 
 - **The smaller set**, on each pull request and each push to `main`: the Linux build, the unit
-  tests (`tests/unit`, `tests/wide_units.sh`, `tests/ravager_wide.sh`), the whole regression suite,
+  tests (`tests/unit`, `tests/wide_units.sh`, `tests/dos_units.sh`, `tests/cd_units.sh`,
+  `tests/sound_units.sh`, `tests/ravager_wide.sh`), the whole regression suite,
   the fountain ambush replayed to check the free memory at Ester's Curse (`tests/curse_memory.py`), the timed Shattered Lands walk
   (`tools/bench_wide.py`), the program with no game built in building Shattered Lands' module, the Linux
   release's starts (Ubuntu and Fedora), the Windows zip with its Defender scan, and on Windows the

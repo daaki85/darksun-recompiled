@@ -581,9 +581,12 @@ the card:
   behind real time, mixed with the DMA stream, each under the mixer's
   volumes (the four of them handed over from the game's thread as one number,
   so a frame never has half of a change: `tests/audio_gains.c`); out through
-  SDL, or to a WAV (`--wav`), and always rendered even
-  without a device, since the DMA clock and its interrupts live in that
-  rendering.
+  SDL, or to a WAV (`--wav`: what the device plays, or with no device what
+  the loop renders), and always rendered even without a device, since the
+  DMA clock and its interrupts live in that rendering. With no device the
+  program's loop renders it, and a stall of the loop is rendered whole when
+  it comes back, up to 5 seconds (`CATCH_UP_US`), so the cards' clock keeps
+  the PC's time.
 
 ### How loud: DOSBox's levels
 
@@ -646,7 +649,9 @@ full, the FM music 6 dB under and the CD's 1.4 dB under.
   `MUSIC/TrackNN.ogg`, with the data image as track 1 and the two-second
   Red Book offset), the Q-channel position and the audio status; PLAY,
   STOP and RESUME drive a stb_vorbis decoder whose output `audio.c` mixes in
-  at the OPL's rate. HSG sector numbers count from the data, Red Book
+  at the OPL's rate. A track ends where its sound ends (a file cut short
+  too), and a `TrackNN.ogg` that cannot be opened keeps its number with two
+  seconds that play nothing. HSG sector numbers count from the data, Red Book
   addresses from two seconds before it. `DS_TRACE_CD` prints every request.
 
 `DS_OPL_LOG=file` writes every FM register write with its time, and a replay
