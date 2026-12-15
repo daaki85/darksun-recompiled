@@ -115,7 +115,6 @@ mod PR daaki85/darksun-obsidian-edition#821; Daaki's ask)
   the old character's picks (a gladiator's two for a fighter); the board clears the helper too, except while a game
   pick window is up. The pick windows' two-second pointer move reset on any one unchanged picture, so a highlight
   that changed every other picture never reached it; it resets only once the window has been still for 300 ms.
-- Entry lists for the helpers of mod #821: `entries/ds1o-2f712d19` (DSCLOG) and `entries/ds2o-5b612505` (DSCLOG2).
 
 **Psionic powers picked from the wide creation board** (14 December, both games with the mod's helpers from
 mod PR daaki85/darksun-obsidian-edition#819; Daaki's ask)
