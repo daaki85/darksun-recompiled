@@ -89,6 +89,28 @@ class Compile(unittest.TestCase):
         self.assertTrue(any('recomp_000.c (code 1), with others compiling' in s and 'on its own' in s for s in self.said),
                         self.said)
 
+    def test_a_retry_alone_runs_with_nothing_beside_it(self):
+        """More files than slots: once the retry starts, the files still waiting wait for it to end
+        (Codex's review of PR #210)."""
+        srcs = self.sources(recomp_000='fail-once sleep 0.3', recomp_001='sleep 0.6', recomp_002='ok', recomp_003='ok')
+        live, overlap = [], []
+        start = build_game.start_compile
+
+        def watched(*a):
+            r = start(*a)
+            others = [x for x in live if x['process'].poll() is None]
+            if any(x['src'] == srcs[0] and x.get('retry') for x in others) or \
+                    (a[3] == srcs[0] and os.path.exists(srcs[0] + '.failed') and others):
+                overlap.append(os.path.basename(a[3]))
+            r['retry'] = a[3] == srcs[0] and os.path.exists(srcs[0] + '.failed')
+            live.append(r)
+            return r
+        with mock.patch.dict(os.environ, {'DS_BUILD_JOBS': '2'}), mock.patch.object(build_game, 'start_compile', watched):
+            tmp = self.compile(srcs)
+        self.assertEqual(tmp.read_text(), 'linked')
+        self.assertTrue(any('on its own' in s for s in self.said), self.said)
+        self.assertEqual(overlap, [])
+
     def test_a_file_that_fails_alone_too_stops_the_build(self):
         srcs = self.sources(recomp_000='fail sleep 0.3', recomp_001='sleep 0.6', recomp_002='ok')
         with self.assertRaises(build_game.BuildError) as stopped:

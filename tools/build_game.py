@@ -559,8 +559,10 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
                 src = alone.pop()
                 tried_alone.add(src)
                 running.append(start_compile(cmd, flags, out, src, objects[src], opt_of(src)))
+                running[-1]['solo'] = True
                 started = running[-1]['started']
-            while pending and not alone and len(running) < jobs:
+            # (nothing else starts while a file runs again alone: that run is its last chance)
+            while pending and not alone and not any(r.get('solo') for r in running) and len(running) < jobs:
                 src = pending[-1]
                 in_use = sum(need[r['src']] for r in running)
                 if running and budget and in_use + need[src] > budget:
