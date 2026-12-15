@@ -898,7 +898,7 @@ static long xms_gap(unsigned kb, int skip)
     for (;;) {
         int moved = 0;
         for (int h = 1; h < XMS_HANDLES; h++)
-            if (h != skip && g_xms[h].used && at < g_xms[h].at + g_xms[h].kb && g_xms[h].at < at + (kb ? kb : 1)) {
+            if (h != skip && g_xms[h].used && g_xms[h].kb && at < g_xms[h].at + g_xms[h].kb && g_xms[h].at < at + (kb ? kb : 1)) {   /* (an empty block takes no room) */
                 at = g_xms[h].at + g_xms[h].kb; moved = 1;
             }
         if (!moved) return at + kb <= XMS_KB ? (long)at : -1;
@@ -993,7 +993,7 @@ void xms_service(CPU *cpu)
         unsigned keep = kb < g_xms[h].kb ? kb : g_xms[h].kb, own = g_xms[h].at;
         int fits = own + kb <= XMS_KB;                 /* (its own place first, when it fits there) */
         for (int o = 1; o < XMS_HANDLES && fits; o++)
-            if (o != h && g_xms[o].used && own < g_xms[o].at + g_xms[o].kb && g_xms[o].at < own + (kb ? kb : 1)) fits = 0;
+            if (o != h && g_xms[o].used && g_xms[o].kb && own < g_xms[o].at + g_xms[o].kb && g_xms[o].at < own + (kb ? kb : 1)) fits = 0;
         long at = fits ? (long)own : xms_gap(kb, h);
         if (at < 0) { cpu->ax = 0; cpu->bl = 0xA0; break; }
         uint8_t *from = xms_mem(cpu, h);

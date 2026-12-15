@@ -13,7 +13,8 @@ test of Codex's, none seen in a play)
   (41h: "access denied", as DOS and Windows refuse; #217), a handle opened to read cannot cut its file (40h with
   CX=0; #218), and a search's DTA has the read-only bit 43h gives (#219). A block asked to grow past what there is
   (4Ah) grows as far as it can, AX=8 and that size in BX, as DOS and DOSBox grow it (#227).
-- XMS: function 08h's largest block is one 09h can give (after a free it said all that was free, in pieces; #220),
+- XMS: function 08h's largest block is one 09h can give (after a free it said all that was free, in pieces, and an
+  empty block, 09h with DX=0, no longer takes room from 09h and 0Fh; #220),
   0Eh counts the handles left (it said 32 always; #221), and a move that reaches into video memory from below
   A0000h puts those bytes through the VGA (they went into the memory under the planes; #228).
 - The Sound Blaster's DSP keeps all 45 bytes of E3h's copyright reply (an 8-byte ring lost them; #223); a sound

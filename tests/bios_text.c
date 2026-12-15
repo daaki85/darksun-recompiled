@@ -155,6 +155,15 @@ int main(void)
     for (int i = 0; i < 3; i++) { cpu.ah = 0x0A; cpu.dx = xh[i]; xms_service(&cpu); assert(cpu.ax == 1); }
     cpu.ah = 0x08; xms_service(&cpu);
     assert(cpu.ax == XMS_KB && cpu.dx == XMS_KB);
+    /* ... and an empty block (09h with DX=0 gives a handle) takes no room: it kept 09h from the start of the pool */
+    cpu.ah = 0x09; cpu.dx = 1; xms_service(&cpu); assert(cpu.ax == 1); xh[0] = cpu.dx;
+    cpu.ah = 0x09; cpu.dx = 0; xms_service(&cpu); assert(cpu.ax == 1); xh[1] = cpu.dx;
+    cpu.ah = 0x0A; cpu.dx = xh[0]; xms_service(&cpu); assert(cpu.ax == 1);
+    cpu.ah = 0x08; xms_service(&cpu); assert(cpu.ax == XMS_KB && cpu.dx == XMS_KB);
+    cpu.ah = 0x09; cpu.dx = cpu.ax; xms_service(&cpu); assert(cpu.ax == 1); xh[0] = cpu.dx;
+    cpu.ah = 0x0F; cpu.dx = xh[0]; cpu.bx = 8; xms_service(&cpu); assert(cpu.ax == 1);   /* (and a resize in its own place) */
+    cpu.ah = 0x0F; cpu.dx = xh[0]; cpu.bx = XMS_KB; xms_service(&cpu); assert(cpu.ax == 1);
+    for (int i = 0; i < 2; i++) { cpu.ah = 0x0A; cpu.dx = xh[i]; xms_service(&cpu); assert(cpu.ax == 1); }
     /* XMS function 0Eh: BL is the handles still free (63 in all; it said 32 whatever was taken) */
     uint16_t taken[63];
     for (int n = 1; n <= 63; n++) {
