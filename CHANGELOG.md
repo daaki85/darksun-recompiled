@@ -4,13 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-## 0.2.5 alpha (14 December 2026; for Obsidian Edition 2.21.5)
+## 0.2.5 alpha (15 December 2026; for Obsidian Edition 2.21.5)
 
 **Entry lists for the mod's dwarves' and halflings' saves** (mod PR daaki85/darksun-obsidian-edition#868: Dark Sun's
 racial bonus by CON against rods, staves and wands, wizard spells and poison, both games): `entries/ds1o-b978b564`
 (DSCLOG) and `entries/ds2o-1bf5917f` (DSCLOG2), both converged clean in round 1; a fountain fight played on the
 program (saves against poison and Hold Person, no "no function").
-
 
 **The mod's build twice as fast: the few giant routines compiled at -Og** (15 December; the last two files of
 Daaki's SL+mod build took over 9 minutes)
@@ -41,7 +40,6 @@ for 552 s with nothing new on screen, and the Loader said it couldn't find DOSBo
   that PC's own times. The tools and the compiler run polled, so the line moves while each works. Tests in
   `tests/unit/test_build_progress.py`. `DS_BUILD_PLAIN=1` leaves out the live line (a console that can't redraw).
 
-
 **The builder no longer stalls compiling on a PC short of memory, and leaves no compiler running** (15 December;
 Daaki's build of ds1o stuck at "56 of 65 compiled" with GCC 16 at a time and the memory at 90%)
 - GCC ran as many files at once as the PC has cores, up to 16, whatever the memory: one run takes up to 0.7 GB
@@ -58,7 +56,6 @@ Daaki's build of ds1o stuck at "56 of 65 compiled" with GCC 16 at a time and the
 - A build that stopped (a compiler's error, Ctrl+C, the window closed) left the other compilers running, holding
   the build folder so it could not be deleted until a restart. They are ended now, and on Windows the builder is
   in a job object that ends them whenever it ends. Tests in `tests/unit/test_build_compile.py`.
-
 
 **Entry lists for the mod's one-charge helpers** (mod PR daaki85/darksun-obsidian-edition#848: one charge of Stoneskin,
 Ironskin or Armor for a blow and the power it carries, both games): `entries/ds1o-fb591760` (DSCLOG) and
@@ -118,6 +115,7 @@ mod PR daaki85/darksun-obsidian-edition#821; Daaki's ask)
   the old character's picks (a gladiator's two for a fighter); the board clears the helper too, except while a game
   pick window is up. The pick windows' two-second pointer move reset on any one unchanged picture, so a highlight
   that changed every other picture never reached it; it resets only once the window has been still for 300 ms.
+- Entry lists for the helpers of mod #821: `entries/ds1o-2f712d19` (DSCLOG) and `entries/ds2o-5b612505` (DSCLOG2).
 
 **Psionic powers picked from the wide creation board** (14 December, both games with the mod's helpers from
 mod PR daaki85/darksun-obsidian-edition#819; Daaki's ask)
