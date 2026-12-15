@@ -211,7 +211,9 @@ question plays it as it is.
 
 These are the times from starting the builder to finishing the module on GitHub's
 Windows machines with the bundled GCC and Obsidian Edition 2.20.3. Your computer and the version
-of the mod affect the time.
+of the mod affect the time: later mod releases have bigger helpers, and since the 0.2.5 alpha the
+few giant routines in them are compiled with lighter optimization, which halved a Shattered Lands
+build with the mod on a 4-core Linux PC (5:19 to 2:38).
 
 | Build | First build with GCC |
 | --- | ---: |

@@ -113,14 +113,21 @@ from a game, and `tools/check_release.py` refuses the finished zip if it holds a
 finder, the lifter, the drivers; for the mod's builds, the plain game's lists moved to the mod's
 places and the helper's routines read with NASM), so its `gen/` and `image.bin` are byte for byte
 a developer's, and then compiles `gen/` with `runtime/module_stubs.c` into a module,
-`build/<tag>/game.dll` (`game.so`). With GCC (`-O1`, a file to each core: about two minutes on four
-cores) the game runs faster than a developer's own build; with TinyCC (seconds) at about a third of GCC's speed,
+`build/<tag>/game.dll` (`game.so`). With GCC (`-O1`, as many files at once as the cores, 16 at most,
+and 80% of the free memory hold, each file's need by its size; a file that fails beside others, or runs
+past 30 minutes with others still compiling, is compiled again alone; a translated routine past 150,000
+characters of C, `GIANT_FUNCTION`, at `-Og` in a copy of its file under `obj/`: about two and a half
+minutes for a build with the mod on four cores) the game runs faster than a developer's own build; with TinyCC (seconds) at about a third of GCC's speed,
 so TinyCC is what the builder falls back on when GCC fails, or is not there (`--cc` picks one). The
 translated code calls `runtime/module_fast.h`'s inline helpers for the memory, the stack and the
 flags rather than `cpu.h`'s functions: written for a compiler that doesn't optimise (no branch for
 a flag, one load or store for a word, the rare cases in `module_stubs.c`), and checked against
 `cpu.h`'s on every 8- and 16-bit input and millions of 32-bit ones.
 It writes `built-from.txt`: the builder's format and the sizes and CRC-32s of the files it read.
+While it works it redraws a progress line at its window's foot and the window's title each second,
+and writes `progress.json` in the build folder every two seconds (the game, state, percent, step,
+what it is doing, the time so far and left, its pid), which the mod's Loader reads for its status
+line; a finished build keeps its steps' times in `build/step-times.json` for the next estimate.
 
 A module can't link against the program on every system, so the program hands it a table when it
 loads it (`runtime/dsmodule.h`, `runtime/modules.c`): the two dozen runtime functions the
@@ -534,7 +541,9 @@ per-function constant.)
   parchment's and the shop shelf's reads. `DS_RAV_REFERENCE=1`: the sequel's outer map drawn by the
   game's own sprite code instead of the native one. `DS_BUILD_ARGS`: extra arguments for the builder.
   `DS_BUILD_JOBS=N`: the builder's GCC runs at once (default: the cores, at most 16, fewer when the free memory
-  holds fewer).
+  holds fewer). `DS_BUILD_PLAIN=1`: no live progress line at the build window's foot (a console that
+  can't redraw; the title and `progress.json` stay). `DS_TRACE_PICKS=1`: the wide creation board's
+  pick buttons log the powers due and the game windows that open (`[picks]` lines).
 - A miss prints the call chain and the bytes at the address; a timeout prints
   the last functions entered and where the game is.
 - `DS_SP_WATCH=<ss>:<sp>` (hex): the call chain the first time that stack goes below the mark.
