@@ -2,8 +2,9 @@
 with 16 GB the builder started 16 GCC runs at once, filled the memory and seemed to stall at "56 of 65
 compiled"; when it stopped, a compiler left running held the build folder (2026-12-15). Now the
 compilers at once are capped by the free memory, a file that fails or runs too long beside others is
-compiled again on its own, a quiet spell says what is still compiling, and every compiler is ended
-when the build stops."""
+compiled again on its own, ten quiet seconds say how far it is and what is still compiling (Daaki:
+"show at least some progress ... so people don't think they have stalled"), and every compiler is
+ended when the build stops."""
 import os
 import shutil
 import sys
@@ -79,7 +80,7 @@ class Compile(unittest.TestCase):
     def test_all_compile_and_link(self):
         tmp = self.compile(self.sources(**{f'recomp_{i:03}': 'ok' for i in range(10)}))
         self.assertEqual(tmp.read_text(), 'linked')
-        self.assertIn('      10 of 10 compiled', ' '.join(self.said))
+        self.assertIn('      10 of 10 compiled (100%', ' '.join(self.said))
 
     def test_a_file_that_fails_beside_others_is_compiled_again_alone(self):
         srcs = self.sources(recomp_000='fail-once sleep 0.3', recomp_001='sleep 0.6', recomp_002='ok', recomp_003='ok')
@@ -138,6 +139,24 @@ class Compile(unittest.TestCase):
         self.assertTrue(line, self.said)
         self.assertIn('recomp_000.c', line[0])
         self.assertIn('3.0 GB of memory free', line[0])
+
+    def test_the_quiet_line_names_four_files_at_most(self):
+        class Done:
+            def poll(self):
+                return 0
+        running = [{'src': f'/x/recomp_{i:03}.c', 'started': 100 - i * 10, 'process': Done()} for i in range(6)]
+        line = build_game.compiling_line(56, 65, 131, running, 200)
+        self.assertIn('56 of 65 compiled (86%, 2 min 11 s)', line)
+        self.assertIn('recomp_005.c (2 min 30 s), recomp_004.c (2 min 20 s)', line)
+        self.assertIn('and 2 more', line)
+        self.assertNotIn('recomp_000.c', line)
+
+    def test_a_long_step_says_it_is_still_working(self):
+        with mock.patch.object(build_game, 'QUIET_LIMIT', 0.4):
+            p = build_game.run_saying([sys.executable, '-c', 'import time; time.sleep(1.1); print("done")'])
+        self.assertEqual(p.returncode, 0)
+        self.assertEqual(p.stdout.strip(), 'done')
+        self.assertGreaterEqual(sum('still working' in s for s in self.said), 2, self.said)
 
     def test_little_free_memory_runs_fewer_at_once(self):
         srcs = self.sources(**{f'recomp_{i:03}': 'sleep 0.3' for i in range(6)})

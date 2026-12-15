@@ -107,7 +107,7 @@ def run(args, step=None):
     if os.path.isdir(nasm_dir):
         env['PATH'] = nasm_dir + os.pathsep + env.get('PATH', '')
     start = time.perf_counter()
-    p = subprocess.run(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    p = run_saying(cmd, cwd=ROOT, env=env)
     if PROFILE is not None:
         stages = PROFILE['tools']
         stages[args[0]] = stages.get(args[0], 0) + (time.perf_counter() - start)
@@ -349,9 +349,31 @@ def compiler_env(cmd):
     return env
 
 
+def run_saying(argv, **kw):
+    """subprocess.run with its output kept, saying every QUIET_LIMIT seconds that it is still at work:
+    a step that printed nothing for minutes looked stalled to a player (Daaki, 2026-12-15)."""
+    p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', **kw)
+    t0 = time.perf_counter()
+    try:
+        while True:
+            try:
+                out, _ = p.communicate(timeout=QUIET_LIMIT)
+                break
+            except subprocess.TimeoutExpired:
+                say(f'      still working ({elapsed(time.perf_counter() - t0)})')
+    finally:
+        if p.poll() is None:
+            p.kill(); p.wait()
+    return subprocess.CompletedProcess(argv, p.returncode, out)
+
+
+def elapsed(seconds):
+    seconds = int(seconds)
+    return f'{seconds // 60} min {seconds % 60:02} s' if seconds >= 60 else f'{seconds} s'
+
+
 def run_compiler(cwd, argv):
-    p = subprocess.run(argv, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                       errors='replace', creationflags=NO_WINDOW, env=compiler_env(argv))
+    p = run_saying(argv, cwd=cwd, creationflags=NO_WINDOW, env=compiler_env(argv))
     if LOG and p.stdout.strip():
         LOG.write(p.stdout); LOG.flush()
     if p.returncode != 0:
@@ -385,7 +407,7 @@ MB = 1 << 20
 NEED_PER_KB = {'-O1': MB, '-Og': MB, 'driver': int(2.5 * MB)}
 NEED_LEAST = 256 * MB
 COMPILE_LIMIT = 900             # seconds one file may take before it is stopped (the longest takes ~35)
-QUIET_LIMIT = 30                # seconds with no line before the builder says what it is still compiling
+QUIET_LIMIT = 10                # seconds with no line before the builder says what it is still at
 
 
 def free_memory():
@@ -493,7 +515,7 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
     """GCC: each file on its own, as many at once as the machine has cores and free memory, then the
     link. A file that fails, or runs past COMPILE_LIMIT, while others were compiling (short of memory)
     is compiled again on its own before the build is called failed; every compiler is ended when the
-    build stops, and a quiet half-minute says what is still compiling."""
+    build stops, and ten seconds with no line say what is still compiling."""
     obj = os.path.join(out, 'obj')
     shutil.rmtree(obj, ignore_errors=True)
     os.makedirs(obj)
@@ -580,14 +602,10 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
                     raise BuildError(why + ':\n' + '\n'.join(text.splitlines()[-15:]))
                 done += 1
                 if done % 8 == 0 or done == len(srcs):
-                    say(f'      {done} of {len(srcs)} compiled ({int(now - t0)} s)')
+                    say(f'      {done} of {len(srcs)} compiled ({100 * done // len(srcs)}%, {elapsed(now - t0)})')
                     last_line = now
             if running and now - last_line >= QUIET_LIMIT:
-                names = ', '.join(f"{os.path.basename(r['src'])} ({int(now - r['started'])} s)"
-                                  for r in sorted(running, key=lambda r: r['started']))
-                free = free_memory()
-                say(f'      {done} of {len(srcs)} compiled ({int(now - t0)} s); still compiling {names}'
-                    + (f'; {gb(free)} of memory free' if free is not None else ''))
+                say(compiling_line(done, len(srcs), now - t0, running, now))
                 last_line = now
     finally:
         stop_all(running)
@@ -601,6 +619,18 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
         PROFILE.update(jobs=jobs, compile=link - t0, link=time.perf_counter() - link,
                        tail=link - started)
     shutil.rmtree(obj, ignore_errors=True)
+
+
+def compiling_line(done, total, spent, running, now):
+    """The line for ten quiet seconds: how far, how long, the files still compiling (the longest
+    first, four at most) and the memory free."""
+    longest = sorted(running, key=lambda r: r['started'])
+    names = ', '.join(f"{os.path.basename(r['src'])} ({elapsed(now - r['started'])})" for r in longest[:4])
+    if len(longest) > 4:
+        names += f' and {len(longest) - 4} more'
+    free = free_memory()
+    return (f'      {done} of {total} compiled ({100 * done // total}%, {elapsed(spent)}); still compiling {names}'
+            + (f'; {gb(free)} of memory free' if free is not None else ''))
 
 
 def start_compile(cmd, flags, out, src, o, opt):

@@ -13,7 +13,9 @@ Daaki's build of ds1o stuck at "56 of 65 compiled" with GCC 16 at a time and the
   `DS_BUILD_JOBS=N` sets the number by hand.
 - A file whose compile fails, or runs past 15 minutes, while others compile is compiled again on its own (out of
   memory beside the others) before the build is called failed; a file that fails on its own stops it as before.
-- Half a minute with no new line says which files are still compiling, for how long, and the memory free.
+- Progress a player can see (Daaki's ask): ten seconds with no new line say how far the compile is (files and per
+  cent, the time spent), which files are still compiling and for how long, and the memory free; every other step
+  that runs longer than ten seconds (the lifter, the link) says it is still working, with the time.
 - A build that stopped (a compiler's error, Ctrl+C, the window closed) left the other compilers running, holding
   the build folder so it could not be deleted until a restart. They are ended now, and on Windows the builder is
   in a job object that ends them whenever it ends. Tests in `tests/unit/test_build_compile.py`.
