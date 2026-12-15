@@ -858,13 +858,34 @@ static uint8_t *xms_ptr(CPU *cpu, uint16_t h, uint32_t off, uint32_t len)
     return xms_mem(cpu, h) + off;
 }
 
-/* handle 0's seg:off inside video memory (A000h-AFFFh) for LEN bytes: its linear address in *LIN */
+/* handle 0's seg:off for LEN bytes that reach into video memory (A000h-AFFFh), all of them or some: its linear
+ * address in *LIN. Those bytes go through the VGA, the rest to memory, one by one (a move that starts below
+ * A0000h and ends in it is half the one, half the other). */
 static int xms_vga(uint16_t h, uint32_t off, uint32_t len, uint32_t *lin)
 {
     if (h) return 0;
     *lin = SEG_OFF(off >> 16, off & 0xFFFF);
     /* (LEN against the room left, not *LIN + LEN against the end: with a LEN near 4 GB that sum comes round to a small number) */
-    return *lin >= 0xA0000 && *lin <= 0xB0000 && len <= 0xB0000 - *lin;
+    if (*lin > MEM_SIZE || len > MEM_SIZE - *lin) return 0;
+    return *lin < 0xB0000 && len > 0 && *lin + len > 0xA0000;
+}
+
+/* the largest gap in the pool, in KB: what function 09h can give one handle (the free KB in all may lie in pieces) */
+static unsigned xms_largest(void)
+{
+    unsigned best = 0;
+    for (int c = 0; c < XMS_HANDLES; c++) {                /* each gap starts at the pool's start (c = 0) or a block's end */
+        if (c && !g_xms[c].used) continue;
+        unsigned start = c ? g_xms[c].at + g_xms[c].kb : 0, end = XMS_KB;
+        int inside = 0;
+        for (int h = 1; h < XMS_HANDLES; h++) {
+            if (!g_xms[h].used || !g_xms[h].kb) continue;
+            if (g_xms[h].at <= start && start < g_xms[h].at + g_xms[h].kb) { inside = 1; break; }
+            if (g_xms[h].at >= start && g_xms[h].at < end) end = g_xms[h].at;
+        }
+        if (!inside && start <= XMS_KB && end - start > best) best = end - start;
+    }
+    return best;
 }
 
 int recomp_mem_read8(CPU *cpu, uint32_t addr, uint8_t *out);
@@ -877,7 +898,7 @@ static long xms_gap(unsigned kb, int skip)
     for (;;) {
         int moved = 0;
         for (int h = 1; h < XMS_HANDLES; h++)
-            if (h != skip && g_xms[h].used && at < g_xms[h].at + g_xms[h].kb && g_xms[h].at < at + (kb ? kb : 1)) {
+            if (h != skip && g_xms[h].used && g_xms[h].kb && at < g_xms[h].at + g_xms[h].kb && g_xms[h].at < at + (kb ? kb : 1)) {   /* (an empty block takes no room) */
                 at = g_xms[h].at + g_xms[h].kb; moved = 1;
             }
         if (!moved) return at + kb <= XMS_KB ? (long)at : -1;
@@ -903,8 +924,8 @@ void xms_service(CPU *cpu)
     case 0x03: case 0x04: case 0x05: case 0x06: cpu->ax = 1; cpu->bl = 0; break;
     case 0x07: cpu->ax = 1; cpu->bl = 0; break;
     case 0x08: {
-        unsigned freek = XMS_KB - g_xms_used_kb;
-        cpu->ax = (uint16_t)freek; cpu->dx = (uint16_t)freek; cpu->bl = 0;
+        unsigned freek = XMS_KB - g_xms_used_kb;            /* (AX the largest block 09h can give, DX all that is free) */
+        cpu->ax = (uint16_t)xms_largest(); cpu->dx = (uint16_t)freek; cpu->bl = 0;
         break; }
     case 0x09: {
         unsigned kb = cpu->dx;
@@ -945,8 +966,8 @@ void xms_service(CPU *cpu)
             if ((!s_vga && !sp) || (!d_vga && !dp) || (len & 1)) { cpu->ax = 0; cpu->bl = 0xA7; break; }
             for (uint32_t i = 0; i < len; i++) {
                 uint8_t v;
-                if (s_vga) recomp_mem_read8(cpu, sv + i, &v); else v = sp[i];
-                if (d_vga) recomp_mem_write8(cpu, dv + i, v); else dp[i] = v;
+                if (!s_vga) v = sp[i]; else if (!recomp_mem_read8(cpu, sv + i, &v)) v = cpu->mem[sv + i];
+                if (!d_vga) dp[i] = v; else if (!recomp_mem_write8(cpu, dv + i, v)) cpu->mem[dv + i] = v;
             }
             cpu->ax = 1;
             break;
@@ -961,7 +982,9 @@ void xms_service(CPU *cpu)
     case 0x0E: {
         uint16_t h = cpu->dx;
         if (h && h < XMS_HANDLES && g_xms[h].used) {
-            cpu->ax = 1; cpu->bh = (uint8_t)g_xms[h].locks; cpu->bl = 32; cpu->dx = (uint16_t)g_xms[h].kb;
+            int left = 0;                                    /* (the handles 09h can still give: slots 1 to 63 unused) */
+            for (int o = 1; o < XMS_HANDLES; o++) left += !g_xms[o].used;
+            cpu->ax = 1; cpu->bh = (uint8_t)g_xms[h].locks; cpu->bl = (uint8_t)left; cpu->dx = (uint16_t)g_xms[h].kb;
         } else { cpu->ax = 0; cpu->bl = 0xA2; }
         break; }
     case 0x0F: {
@@ -970,7 +993,7 @@ void xms_service(CPU *cpu)
         unsigned keep = kb < g_xms[h].kb ? kb : g_xms[h].kb, own = g_xms[h].at;
         int fits = own + kb <= XMS_KB;                 /* (its own place first, when it fits there) */
         for (int o = 1; o < XMS_HANDLES && fits; o++)
-            if (o != h && g_xms[o].used && own < g_xms[o].at + g_xms[o].kb && g_xms[o].at < own + (kb ? kb : 1)) fits = 0;
+            if (o != h && g_xms[o].used && g_xms[o].kb && own < g_xms[o].at + g_xms[o].kb && g_xms[o].at < own + (kb ? kb : 1)) fits = 0;
         long at = fits ? (long)own : xms_gap(kb, h);
         if (at < 0) { cpu->ax = 0; cpu->bl = 0xA0; break; }
         uint8_t *from = xms_mem(cpu, h);

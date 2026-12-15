@@ -18,7 +18,13 @@
  *   AH=3Fh (read) with its buffer in video memory: the bytes go through the VGA, as a program's own writes there.
  *   AH=40h (write) from video memory: the bytes the VGA gives a program that reads there.
  *   AH=48h, 49h, 4Ah (allocate, free, resize) on a chain of memory control blocks that is no longer whole: AX=7
- *   (memory control blocks destroyed) from the calls that walk it, at once and with nothing written. */
+ *   (memory control blocks destroyed) from the calls that walk it, at once and with nothing written.
+ *   AH=4Ah (resize) past what there is: AX=8, the most there is in BX, and the block grown to it, as DOS grows it.
+ *   AH=41h (delete): a read-only file fails with AX=5 (access denied) and stays.
+ *   AH=4Eh, 4Fh: a file found has AH=43h's attributes, read-only bit and all.
+ *   AH=40h with CX=0 (cut the file here): a handle opened to read fails with AX=5 and cuts nothing.
+ *   AH=3Ch, 5Bh (create) with no handle left: AX=4 (too many open files), and no file is emptied or made.
+ *   A host path too long for the runtime's room: AX=3 (path not found), never a path cut short to another file's. */
 #include "../runtime/wide.h"
 #include <assert.h>
 #include <stdarg.h>
@@ -486,7 +492,11 @@ int main(void)
     put16(0x60003, 0x0100);
     /* Whole again, the calls work as before: freed neighbours join, a block grows into the free one after it */
     assert(!mem_free(0x6102) && !mem_resize(0x6001, 0x201) && cpu.mem[0x60000] == 'M' && cpu.mem[0x60003] == 0x01 && cpu.mem[0x60004] == 0x02);
+    /* (a block asked to grow past what there is grows as far as it can, as DOS and DOSBox grow it, and says so: AX=8
+     * and that size in BX, and in its header) */
+    assert(!mem_resize(0x6001, 0x100) && cpu.mem[0x60003] == 0x00 && cpu.mem[0x60004] == 0x01);
     assert(mem_resize(0x6001, 0x202) && cpu.ax == 8 && cpu.bx == 0x201);
+    assert(cpu.mem[0x60000] == 'M' && cpu.mem[0x60003] == 0x01 && cpu.mem[0x60004] == 0x02);
     assert(!mem_free(0x6001) && !mem_free(0x6203));
     assert(!mem_alloc(0x3FFE) && cpu.ax == 0x6001 && cpu.mem[0x60000] == 'Z');
     alarm(0);
@@ -523,6 +533,69 @@ int main(void)
     name_at(0x2000, 0x100, "C:\\NOPE.TXT");
     assert(dos(0x43, 0) && cpu.ax == 2);
     assert(dos(0x43, 1) && cpu.ax == 2);
+
+    /* AH=41h: a read-only file is not deleted (Linux's remove() takes it from a folder it may write): access denied */
+    put_file("LOCKED.SAV", "keep");
+    name_at(0x2000, 0x100, "C:\\locked.sav"); cpu.cx = 0x21;
+    assert(!dos(0x43, 1));
+    assert(dos(0x41, 0) && cpu.ax == 5 && !strcmp(get_file("LOCKED.SAV"), "keep"));
+    /* AH=4Eh: the attribute byte of a file found is AH=43h's, read-only bit and all (the template's attributes
+     * choose what is found, they take nothing from what is) */
+    assert(!find_first("C:\\LOCKED.SAV", 0) && cpu.mem[0x10080 + 0x15] == 0x21);
+    assert(!find_first("C:\\THREE.TXT", 0) && cpu.mem[0x10080 + 0x15] == 0x20);
+    cpu.cx = 0x20; name_at(0x2000, 0x100, "C:\\locked.sav"); assert(!dos(0x43, 1));
+    assert(!dos(0x41, 0) && !get_file("LOCKED.SAV"));
+
+    /* AH=40h with CX=0 cuts the file at the handle's place; a handle opened to read cannot: access denied, and
+     * the file stays as it is */
+    put_file("CUT.SAV", "123456");
+    for (int mode = 2; mode >= 0; mode -= 2) {
+        name_at(0x2000, 0x100, "C:\\cut.sav");
+        assert(!dos(0x3D, (uint8_t)mode));
+        h = cpu.ax;
+        assert(!seek(h, 0, mode ? 4 : 2));
+        int cf = write_file(h, 0x2000, 0x200, 0);
+        assert(mode ? !cf && cpu.ax == 0 : cf && cpu.ax == 5);
+        assert(!strcmp(get_file("CUT.SAV"), "1234"));
+        cpu.bx = h; assert(!dos(0x3E, 0));
+    }
+
+    /* AH=3Ch, 5Bh with no handle left: "too many open files" (4) before the disk is touched; the old file is not
+     * emptied and the new one not made */
+    put_file("OLD.SAV", "keep");
+    uint16_t held[64]; int nheld = 0;
+    while (!open_file("C:\\THREE.TXT")) { assert(nheld < 64); held[nheld++] = cpu.ax; }
+    assert(cpu.ax == 4);
+    name_at(0x2000, 0x100, "C:\\OLD.SAV"); assert(dos(0x3C, 0) && cpu.ax == 4);
+    name_at(0x2000, 0x100, "C:\\NEWER.SAV"); assert(dos(0x5B, 0) && cpu.ax == 4);
+    assert(!strcmp(get_file("OLD.SAV"), "keep") && !get_file("NEWER.SAV"));
+    cpu.bx = held[--nheld]; assert(!dos(0x3E, 0));          /* (one handle free: the create works) */
+    name_at(0x2000, 0x100, "C:\\NEWER.SAV"); assert(!dos(0x5B, 0));
+    held[nheld++] = cpu.ax;
+    while (nheld) { cpu.bx = held[--nheld]; assert(!dos(0x3E, 0)); }
+    assert(get_file("NEWER.SAV"));
+
+    /* A host path longer than the runtime's room for one: "path not found" (3), and no other file is touched (cut
+     * short, SAVE1.SAV's path was SAVE1's, and a create emptied that) */
+    {
+        char deep[1100], keep[1200];
+        snprintf(deep, sizeof deep, "%s", dir);
+        while (strlen(deep) < 1017) {                    /* (folders of no more than 200 characters, to 1,017 in all) */
+            int k = 1017 - (int)strlen(deep); if (k > 201) k = 201;
+            size_t at = strlen(deep); deep[at] = '/'; memset(deep + at + 1, 'D', (size_t)k - 1); deep[at + k] = 0;
+            assert(!mkdir(deep, 0755));
+        }
+        snprintf(keep, sizeof keep, "%s/SAVE1", deep);
+        FILE *f = fopen(keep, "wb"); assert(f); fputs("keep", f); fclose(f);
+        const char *was = g_game_dir; g_game_dir = deep;
+        assert(!open_file("C:\\save1")); cpu.bx = cpu.ax; assert(!dos(0x3E, 0));   /* (1,023 characters: there is room) */
+        name_at(0x2000, 0x100, "C:\\SAVE1.SAV");
+        assert(dos(0x3C, 0) && cpu.ax == 3);
+        assert(dos(0x5B, 0) && cpu.ax == 3);
+        assert(open_file("C:\\SAVE1.SAV") && cpu.ax == 2);         /* (an open looks for it first: no such file) */
+        struct stat kept; assert(!stat(keep, &kept) && kept.st_size == 4);
+        g_game_dir = was;
+    }
 
     /* AH=67h, set the handle count: DOS 3.3 and later take it (the runtime's table is its own size) */
     cpu.bx = 40; assert(!dos(0x67, 0));

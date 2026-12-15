@@ -1,7 +1,8 @@
 #!/bin/sh
 # sound_units.sh: the C unit tests of the sound cards (no game needed): the Sound Blaster's DSP commands and
 # their data bytes, its mixer's volumes, those volumes read by one thread while another writes them, and the
-# clock of the sound output (the test stands in for the sound device: it needs SDL2's headers, not its library).
+# clock of the sound output (the test stands in for the sound device: it needs SDL2's headers, not its library),
+# a sound driver loaded where another was, and the host's clock past 5 hours (that one links SDL2).
 # Run from anywhere; PCRECOMP_INCLUDE (or PCRECOMP_INC) names the pcrecomp headers when the submodule is elsewhere,
 # and NUKED_INCLUDE the Nuked OPL3's (left unset, the folder beside that pcrecomp is tried).
 set -e
@@ -22,4 +23,10 @@ cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -pthread 
 # (the clock test renders hours of sound, frame by frame: built for speed, without the address checks)
 cc -O2 -g -Wall -fsanitize=undefined -fno-sanitize-recover=all -Iruntime -I"$inc" -I"$opl" $(pkg-config --cflags sdl2) -o "$out/audio_clock" tests/audio_clock.c runtime/audio.c
 "$out/audio_clock"
+# (a sound driver loaded where another was: the new one's routines run)
+cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"$inc" -o "$out/ail_reload" tests/ail_reload.c runtime/aildrv.c
+"$out/ail_reload"
+# (the host's clock past 5 hours: host.c alone, SDL's counter the test's own; the unused rest of host.c left out)
+cc -O1 -g -Wall -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"$inc" $(pkg-config --cflags sdl2) -o "$out/host_clock" tests/host_clock.c runtime/host.c $(pkg-config --libs sdl2)
+"$out/host_clock"
 echo "sound unit tests passed"

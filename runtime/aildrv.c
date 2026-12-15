@@ -43,20 +43,35 @@ static uint32_t crc32_of(const uint8_t *p, size_t n)
     return ~c;
 }
 
+static const DrvImage *driver_by_crc(uint32_t crc)
+{
+    const DrvImage *drivers = g_game->drivers;
+    for (int i = 0; i < *g_game->ndrivers; i++) if (drivers[i].crc == crc) return &drivers[i];
+    return NULL;
+}
+
+/* The driver loaded at BASE. A base seen before keeps its driver while its first bytes are still that driver's,
+ * or are no known driver's (a driver may keep data of its own there and change it); when they are another
+ * known driver's, that one has been loaded in the same heap block since, and it is the one called (the first
+ * one's routine at the same offset ran instead). */
 static const DrvImage *which_driver(CPU *cpu, uint32_t base)
 {
     static uint32_t cache_base[8]; static const DrvImage *cache_img[8]; static int ncache;
-    for (int i = 0; i < ncache; i++) if (cache_base[i] == base) return cache_img[i];
     if (!guest_data(base, SIG_LEN)) return NULL;   /* (the game's memory, or upper memory: the far heap's blocks) */
     uint32_t crc = crc32_of(cpu->mem + base, SIG_LEN);
-    const DrvImage *drivers = g_game->drivers;
-    for (int i = 0; i < *g_game->ndrivers; i++)
-        if (drivers[i].crc == crc) {
-            if (ncache < 8) { cache_base[ncache] = base; cache_img[ncache++] = &drivers[i]; }
-            trace("[ail] ADV %d is loaded at %04X:0000\n", drivers[i].id, base >> 4);
-            return &drivers[i];
+    for (int i = 0; i < ncache; i++) if (cache_base[i] == base) {
+        if (cache_img[i]->crc != crc) {
+            const DrvImage *now = driver_by_crc(crc);
+            if (now) { cache_img[i] = now; trace("[ail] ADV %d is loaded at %04X:0000, where another was\n", now->id, base >> 4); }
         }
-    return NULL;
+        return cache_img[i];
+    }
+    const DrvImage *d = driver_by_crc(crc);
+    if (d) {
+        if (ncache < 8) { cache_base[ncache] = base; cache_img[ncache++] = d; }
+        trace("[ail] ADV %d is loaded at %04X:0000\n", d->id, base >> 4);
+    }
+    return d;
 }
 
 /* how often each driver function ran, for the report at exit */
