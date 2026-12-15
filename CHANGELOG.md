@@ -4,6 +4,8 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+## 0.2.5 alpha (15 December 2026; for Obsidian Edition 2.21.5)
+
 **Entry lists for the mod's dwarves' and halflings' saves** (mod PR daaki85/darksun-obsidian-edition#868: Dark Sun's
 racial bonus by CON against rods, staves and wands, wizard spells and poison, both games): `entries/ds1o-b978b564`
 (DSCLOG) and `entries/ds2o-1bf5917f` (DSCLOG2), both converged clean in round 1; a fountain fight played on the
