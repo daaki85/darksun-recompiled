@@ -4,6 +4,22 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The builder and the build scripts: Codex's review** (issues #224-#226, #229-#231; both games)
+- A build stopped with Ctrl+C or with kill's own signal (SIGTERM, or SIGHUP when its terminal closes) on Linux
+  ends every compiler it started, children and all: each compiler and tool runs in a process group of its own
+  and the whole group is ended (gcc killed alone left cc1 running; #224). SIGTERM and SIGHUP now go through the
+  same cleanup as Ctrl+C, and `progress.json` says "failed" (Python died at once, leaving gcc and cc1 running and
+  the file saying "running"; #225). Windows was already covered by its job object.
+- `--cc` and `CC` take a compiler whose path has a space in it ("Program Files") as one program; anything else is
+  still a program and its options (#226).
+- `built-from.txt`'s `strings=` is the translation the build read, stamped before the lifter, not the file as it
+  was after the compile: a translation saved during a build is built at the next start (#229).
+- `tools/build_mod.sh` hands the mod's folder to Python as an argument (a folder named "Player's Mod" stopped both
+  mod builds with a syntax error; #230), and `tools/rebuild.sh` takes the sound drivers from the game the build is
+  of: game/ds2 for build/ds2, ds2o and ct (it took Shattered Lands' unless GAME said otherwise; #231).
+- Tests in `tests/unit/test_build_stop.py` (the real GCC: a compile held on a FIFO header, then the builder
+  stopped), `test_build_mod.py` and `test_rebuild.py`.
+
 **DOS, XMS, the Sound Blaster, the drivers and the clock as DOS and the hardware have them: Codex's runtime review**
 (issues #215-#223, #227, #228, #232; both games, all in the runtime they share; each found with an interrupt-level
 test of Codex's, none seen in a play)

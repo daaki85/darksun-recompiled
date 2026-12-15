@@ -550,10 +550,17 @@ def compiler(want=None):
     (builder/tcc), else gcc, cc or tcc on the PATH. kind is 'cc' (GCC's options) or 'tcc'."""
     def kind_of(cmd):
         return 'tcc' if 'tcc' in os.path.basename(cmd).lower() else 'cc'
-    if want:
-        return want.split(), kind_of(want.split()[0])
-    if os.environ.get('CC'):
-        return os.environ['CC'].split(), kind_of(os.environ['CC'].split()[0])
+
+    def command(text):
+        # (a compiler's path with a space in it, "C:\Program Files\...\gcc.exe", is one program, not a program and
+        # its options: the whole of it when it names a file; else the program and its options, split at spaces)
+        if os.path.isfile(text):
+            return [text]
+        return text.split()
+    for given in (want, os.environ.get('CC')):
+        if given and given.strip():
+            cmd = command(given)
+            return cmd, kind_of(cmd[0])
     for p in (os.path.join(ROOT, 'gcc', 'mingw64', 'bin', 'gcc.exe'), os.path.join(ROOT, 'tcc', 'tcc.exe'),
               os.path.join(ROOT, 'tcc', 'tcc')):
         if os.path.exists(p):
@@ -616,6 +623,35 @@ def compiler_env(cmd):
     return env
 
 
+def own_group():
+    """Popen's arguments that put a program and its children in a process group of their own (POSIX), so
+    that kill_tree ends them all: GCC runs cc1 and as, and gcc killed alone left cc1 running after the
+    builder stopped (Codex, #224). On Windows the job object (kill_on_exit) ends them."""
+    return {} if os.name == 'nt' else {'start_new_session': True}
+
+
+def kill_tree(p):
+    """End P and, on POSIX, every process of its group (own_group); then wait for P."""
+    if p.poll() is None:
+        try:
+            if os.name == 'nt':
+                p.kill()
+            else:
+                import signal
+                os.killpg(p.pid, signal.SIGKILL)
+        except (OSError, ProcessLookupError):
+            try:
+                p.kill()
+            except OSError:
+                pass
+    elif os.name != 'nt':                       # (P gone, its children may not be: cc1 after gcc)
+        try:
+            import signal
+            os.killpg(p.pid, signal.SIGKILL)
+        except (OSError, ProcessLookupError):
+            pass
+
+
 def run_saying(argv, **kw):
     """subprocess.run with its output kept, saying every QUIET_LIMIT seconds that it is still at work:
     a step that printed nothing for minutes looked stalled to a player (Daaki, 2026-12-15). Polled a
@@ -624,7 +660,7 @@ def run_saying(argv, **kw):
     import tempfile
     kw.setdefault('creationflags', NO_WINDOW)
     with tempfile.TemporaryFile() as said:
-        p = subprocess.Popen(argv, stdout=said, stderr=subprocess.STDOUT, **kw)
+        p = subprocess.Popen(argv, stdout=said, stderr=subprocess.STDOUT, **own_group(), **kw)
         t0 = last = time.perf_counter()
         try:
             while p.poll() is None:
@@ -637,7 +673,7 @@ def run_saying(argv, **kw):
                     last = now
         finally:
             if p.poll() is None:
-                p.kill(); p.wait()
+                kill_tree(p); p.wait()
         said.seek(0)
         out = said.read().decode('utf-8', 'replace').replace('\r\n', '\n')
     return subprocess.CompletedProcess(argv, p.returncode, out)
@@ -771,11 +807,7 @@ JOB = None
 def stop_all(running):
     """End every compiler still running and wait for it: none is left holding the build folder."""
     for r in running:
-        if r['process'].poll() is None:
-            try:
-                r['process'].kill()
-            except OSError:
-                pass
+        kill_tree(r['process'])                     # (and its children: cc1 and as outlive a gcc killed alone)
     for r in running:
         try:
             r['process'].wait(timeout=30)
@@ -866,7 +898,7 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
                     continue
                 name = os.path.basename(r['src'])
                 if slow:
-                    r['process'].kill()
+                    kill_tree(r['process'])
                     r['process'].wait()
                 if PROFILE is not None:
                     PROFILE['files'][name] = now - r['started']
@@ -989,7 +1021,7 @@ def start_compile(cmd, flags, out, src, o, opt):
         LOG.write(f'{os.path.basename(src)}: {giants} routines over {GIANT_FUNCTION // 1000} KB of C at -Og\n')
     argv = cmd + ['-c', opt, '-fno-strict-aliasing'] + flags + ['-o', o, path]
     process = subprocess.Popen(argv, cwd=out, stdout=log, stderr=subprocess.STDOUT,
-                               creationflags=NO_WINDOW, env=compiler_env(cmd))
+                               creationflags=NO_WINDOW, env=compiler_env(cmd), **own_group())
     return {'process': process, 'log': log, 'obj': o, 'src': src, 'started': time.perf_counter(),
             'beside': 0}                  # (the most compilers that ran beside it)
 
@@ -1082,7 +1114,11 @@ def build(tag, game, out, mod_dos=None, cc=None):
     step('Finding the game\'s routines')
     run(['find_funcs.py', out], True)
     strings = find(game, STRINGS_FILE, exact_wins=False) if tag != 'ct' else None
+    strings_stamp = 'none'
     if strings:                                     # a translation's text (tools/game_strings.py: before the lifter)
+        # (its stamp as the build reads it, not as it is after the compile: a translation saved meanwhile was
+        # stamped as built, and the next start did not build it; with the old stamp the next start does)
+        strings_stamp = stamp_of(strings)
         say(f'      the translation\'s text from {strings}')
         run(['game_strings.py', out, strings], True)
     step('Translating them to C')
@@ -1109,7 +1145,7 @@ def build(tag, game, out, mod_dos=None, cc=None):
             f.write(f'patched={patched_stamp}\nhelper={helper_stamp}\n')
             if layout['mod']['other_pace']:
                 f.write(f"other_pace={layout['mod']['other_pace']}\n")
-        f.write(f'strings={stamp_of(strings) if strings else "none"}\n')
+        f.write(f'strings={strings_stamp}\n')
         f.write(f'entries={known}\n')
         m = os.path.join(out, 'misses.txt')        # (a run that finds more has the program build it again)
         f.write(f'misses={len(open(m).read().split()) if os.path.exists(m) else 0}\n')
@@ -1203,10 +1239,28 @@ def front_window():
         pass
 
 
+def stop_on_terminate():
+    """SIGTERM (kill's own signal) and SIGHUP (the terminal closed) end the build as Ctrl+C does: through its
+    cleanup (every compiler ended, kill_tree) and progress.json's "failed". By default Python died at once,
+    leaving GCC and cc1 running and the progress file saying "running" (Codex, #225)."""
+    if os.name == 'nt':
+        return
+    import signal
+
+    def stop(signum, frame):
+        raise SystemExit(128 + signum)
+    for name in ('SIGTERM', 'SIGHUP'):
+        try:
+            signal.signal(getattr(signal, name), stop)
+        except (AttributeError, ValueError, OSError):   # (not the main thread, or no such signal)
+            pass
+
+
 def build_with_log(a):
     global LOG
     front_window()
     kill_on_exit()
+    stop_on_terminate()
     LOG = open(os.path.join(a.out, 'build.log'), 'w')
     t0 = time.perf_counter()
     say(f'Dark Sun Recompiled: building {a.tag} from {a.game}' + (f' and {a.mod_dos}' if a.mod_dos else ''))
