@@ -4,6 +4,18 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Wake of the Ravager's DONE learns the last spell on a busy computer; the SPELLS cases count no windows** (Codex's
+issues #233, #234; both games' cases)
+- After DONE, the runtime clicks the board's picks into the game's CHOOSE A SPELL and turns its LEVEL pages to
+  find each one. A LEVEL click made while the window still said the last spell was learned did nothing, but it
+  counted as one of the nine pages looked at. On a busy computer nine such clicks went by, and the last spell was
+  left to the player with the window open (#234). Now a click that leaves the picture as it was is waited for
+  (a second and a half) and asked again without counting, with 30 seconds for one spell at most.
+- `sl-mod-board-spells` and `wotr-mod-board-spells` asked for the last pick in one numbered board window. A pick
+  above the turn's level, which the game takes back, adds a window, and how many there are depends on timing
+  (under load it was window 16; #233). The cases now look for the pick itself, and for the powers window opening
+  after DONE.
+
 **The builder and the build scripts: Codex's review** (issues #224-#226, #229-#231; both games)
 - A build stopped with Ctrl+C or with kill's own signal (SIGTERM, or SIGHUP when its terminal closes) on Linux
   ends every compiler it started, children and all: each compiler and tool runs in a process group of its own
