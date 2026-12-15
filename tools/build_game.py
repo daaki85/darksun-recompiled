@@ -29,6 +29,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -942,9 +943,51 @@ def compiling_line(done, total, spent, running, now):
             + (f'; {gb(free)} of memory free' if free is not None else ''))
 
 
+# A translated routine past this many characters of C is compiled with -Og, the rest of its file with
+# -O1: GCC's time on one function grows much faster than its size, and the mod's helper has routines
+# of 600 KB of C (DSCLOG's C00B0, C01C0, C01E0) and the game one of 800 KB (0A5BE). The two files
+# holding them took 240 and 283 s each at -O1, alone at the end of a ds1o build here (5 minutes in
+# all; over 9 minutes on Daaki's PC); with their 11 biggest routines at -Og, 68 and 46 s (2026-12-15).
+# Their memory too: recomp_006.c (2.5 MB, with the 800 KB routine) took 7.9 GB at its peak at -O1, three
+# times what NEED_PER_KB counts for it, and 1.9 GB so (recomp_033.c 3.9 GB, then 2.2 GB): within it.
+GIANT_FUNCTION = 150_000
+FUNCTION_LINE = re.compile(r'^void \w+_fn_[0-9A-Fa-f]+\(CPU \*cpu\)\s*$')
+LIGHTER = '__attribute__((optimize("Og")))\n'
+
+
+def lighten_giants(src, obj):
+    """SRC as it is, or a copy in OBJ with each routine past GIANT_FUNCTION marked for -Og (the
+    generated file itself is left as the lifter wrote it); and how many were marked."""
+    if not os.path.basename(src).startswith('recomp_') or os.path.getsize(src) < GIANT_FUNCTION:
+        return src, 0
+    with open(src, newline='') as f:
+        lines = f.readlines()
+    starts = [i for i, line in enumerate(lines) if FUNCTION_LINE.match(line)]
+    if not starts:
+        return src, 0
+    sizes = {}
+    for k, i in enumerate(starts):
+        end = starts[k + 1] if k + 1 < len(starts) else len(lines)
+        sizes[i] = sum(len(line) for line in lines[i:end])
+    giants = {i for i, n in sizes.items() if n > GIANT_FUNCTION}
+    if not giants:
+        return src, 0
+    copy = os.path.join(obj, os.path.basename(src))
+    with open(copy, 'w', newline='') as f:
+        f.write(f'#line 1 "{os.path.basename(src)}"\n')
+        for i, line in enumerate(lines):
+            if i in giants:
+                f.write(LIGHTER.replace('\n', ' '))
+            f.write(line)
+    return copy, len(giants)
+
+
 def start_compile(cmd, flags, out, src, o, opt):
     log = open(o + '.log', 'w')
-    argv = cmd + ['-c', opt, '-fno-strict-aliasing'] + flags + ['-o', o, src]
+    path, giants = lighten_giants(src, os.path.dirname(o)) if opt == '-O1' else (src, 0)
+    if giants and LOG:
+        LOG.write(f'{os.path.basename(src)}: {giants} routines over {GIANT_FUNCTION // 1000} KB of C at -Og\n')
+    argv = cmd + ['-c', opt, '-fno-strict-aliasing'] + flags + ['-o', o, path]
     process = subprocess.Popen(argv, cwd=out, stdout=log, stderr=subprocess.STDOUT,
                                creationflags=NO_WINDOW, env=compiler_env(cmd))
     return {'process': process, 'log': log, 'obj': o, 'src': src, 'started': time.perf_counter(),
