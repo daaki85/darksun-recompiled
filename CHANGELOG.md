@@ -9,6 +9,35 @@ racial bonus by CON against rods, staves and wands, wizard spells and poison, bo
 (DSCLOG) and `entries/ds2o-1bf5917f` (DSCLOG2), both converged clean in round 1; a fountain fight played on the
 program (saves against poison and Hold Person, no "no function").
 
+**The mod's build twice as fast: the few giant routines compiled at -Og** (15 December; the last two files of
+Daaki's SL+mod build took over 9 minutes)
+- The mod's helper and game have a handful of translated routines of 150 to 830 KB of C each (DSCLOG's `C00B0`,
+  `C01C0`, `C01E0` about 600 KB each, the game's `0A5BE` 830 KB with the mod's entry lists). GCC's time and memory on
+  one function grow much faster than its size: at -O1 `recomp_033.c` (4.1 MB) took 257 s and 3.9 GB, and
+  `recomp_006.c` (2.5 MB) 293 s and 7.9 GB, each alone at the end of the build. A routine past `GIANT_FUNCTION`
+  (150,000 characters) is now compiled with `__attribute__((optimize("Og")))` in a copy of its file in `obj/` (the
+  generated C stays as the lifter wrote it); the rest of the file stays at -O1. Those two files take 64 s / 2.2 GB
+  and 46 s / 1.9 GB. A ds1o build here (Linux, 4 cores) went from 5:19 to 2:38; 13 routines are marked in ds1o,
+  one in plain Shattered Lands (`1092A`, 160 KB), none in the sound drivers (left alone).
+- The game runs as fast: the mod's title screen at 91,000 polls a second either way (two runs each), and the
+  suite's six SL+mod cases (`mod-done`, `mod-recall`, `mod-spread`, the three creation boards) pass on the
+  module built so. Tests in `tests/unit/test_build_giants.py`.
+
+**The builder shows how far it has got, every second** (15 December; Daaki's build sat at "56 of 65 compiled"
+for 552 s with nothing new on screen, and the Loader said it couldn't find DOSBox the whole time)
+- A line at the foot of the build window, redrawn every second: a spinner, how far in all (each step by its share
+  of a build's time; the compile by the time spent against the time still to come: the longest file still to
+  finish, or all that is left spread over the compilers, each file's time by its size squared at the
+  rate of the files done, and one past that taken to be half way), the step, the files done and compiling, the time so far and a rough time left. The window's title
+  says the same (Windows' taskbar shows it). Each step's line says when it began, and the ten-second lines of the
+  entry below's "still working" lines say how far in all and the time left too.
+- `progress.json` in the build folder (written every two seconds: the game, state, percent, step, what it is
+  doing, time so far and left, the builder's pid), which the Obsidian Edition's Loader reads for its status line
+  (mod PR: "Building ... for Dark Sun Recompiled (first start only): 62%, step 7 of 8 (compiling) ...").
+- A finished build keeps its steps' times in `build/step-times.json`, so the next build on that PC estimates from
+  that PC's own times. The tools and the compiler run polled, so the line moves while each works. Tests in
+  `tests/unit/test_build_progress.py`. `DS_BUILD_PLAIN=1` leaves out the live line (a console that can't redraw).
+
 **The builder no longer stalls compiling on a PC short of memory, and leaves no compiler running** (15 December;
 Daaki's build of ds1o stuck at "56 of 65 compiled" with GCC 16 at a time and the memory at 90%)
 - GCC ran as many files at once as the PC has cores, up to 16, whatever the memory: one run takes up to 0.7 GB
