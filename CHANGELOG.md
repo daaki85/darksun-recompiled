@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+- Entry lists for the mod's DSCLOG2 `2c28ef6a` (daaki85/darksun-obsidian-edition#912, Codex's #908: no
+  clicks on the sequel's combat log while a saved game loads): `entries/ds2o-2c28ef6a`, `tools/converge_mod.sh
+  ravager` clean in round 1.
+
 **Clicks on the wide map no longer lost: beside the combat log, and while a zoomed-out map is drawn** (Codex's
 issues #237, #238; both games)
 - A left click on the outer map beside the combat log's panel did nothing when the panel was expanded: the party
