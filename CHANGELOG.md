@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Entry lists for the mod's dwarves' and halflings' saves** (mod PR daaki85/darksun-obsidian-edition#868: Dark Sun's
+racial bonus by CON against rods, staves and wands, wizard spells and poison, both games): `entries/ds1o-b978b564`
+(DSCLOG) and `entries/ds2o-1bf5917f` (DSCLOG2), both converged clean in round 1; a fountain fight played on the
+program (saves against poison and Hold Person, no "no function").
+
 **The mod's build twice as fast: the few giant routines compiled at -Og** (15 December; the last two files of
 Daaki's SL+mod build took over 9 minutes)
 - The mod's helper and game have a handful of translated routines of 150 to 830 KB of C each (DSCLOG's `C00B0`,
