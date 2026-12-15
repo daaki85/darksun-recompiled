@@ -4,6 +4,17 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Clicks on the wide map no longer lost: beside the combat log, and while a zoomed-out map is drawn** (Codex's
+issues #237, #238; both games; Daaki's "the game sometimes goes rogue" with the wide view zoomed out)
+- A left click on the outer map beside the combat log's panel did nothing when the panel was expanded: the party
+  is sent to the view's edge on the line from the view's middle towards the spot, and the expanded panel covers
+  the middle and most of the view's right and lower part, so every point of the line was under it (#237). Now
+  the open point nearest the line's end is taken. Tested at every zoom, docked and expanded.
+- A left click made while the game's thread was drawing the map (a pass at 2x took up to 274 ms in Wake of the
+  Ravager; the window waits 40 ms for the map) was dropped, and the walk to an earlier click went on, the other
+  way perhaps (#238). Now it is kept (`wide_left_click`) and tried again at each turn of the window's loop for a
+  second and a half; the earlier walk stops at once, a newer click replaces it, and an area change or a window
+  drops it. Tests in `tests/wide_rim_panel.c` and `tests/wide_busy_click.c` (`tests/wide_units.sh`).
 **The builder and the build scripts: Codex's review** (issues #224-#226, #229-#231; both games)
 - A build stopped with Ctrl+C or with kill's own signal (SIGTERM, or SIGHUP when its terminal closes) on Linux
   ends every compiler it started, children and all: each compiler and tool runs in a process group of its own
