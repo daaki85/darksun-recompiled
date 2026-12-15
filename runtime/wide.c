@@ -183,12 +183,14 @@ static int pass_resting(void)
  * (game_lock). */
 static const char *volatile lock_holder;
 static uint64_t window_waiting_since;
+static unsigned window_lock_misses;     /* (how often the window has done without the map: wide_left_click) */
 static int window_lock(void)
 {
     uint64_t began = host_us();
     while (SDL_TryLockMutex(lock) != 0) {
         uint64_t now = host_us();
         if (now - began >= 40000) {
+            window_lock_misses++;
             if (!window_waiting_since) window_waiting_since = began;
             else if (now - window_waiting_since > 2000000) {
                 const char *who = lock_holder;
@@ -2047,6 +2049,9 @@ int wide_zoom_wheel(int steps, int wx, int wy)
  * click is repeated after a second's standstill, five times at most. A new
  * click, an area change or ten seconds drop it. */
 static struct { int pending, x, y, region, tries, still_x, still_y; uint64_t deadline, still_since; } rim;
+/* (a left click the busy map could not take, kept: wide_left_click) */
+static struct { int on, wx, wy, region, window; uint64_t since; } click_later;
+static int seen_region = -1, seen_window;   /* (the map's area and whether a window was up, when last seen) */
 
 static int rim_open(int x, int y)
 {
@@ -2065,11 +2070,24 @@ static int rim_edge_within(int tx, int ty, int ml, int mt, int mr, int mb, int *
     if (160+dx < ml && (ml-160)/dx < t) t = (ml-160)/dx;
     if (100+dy > 199-mb && (199-mb-100)/dy < t) t = (199-mb-100)/dy;
     if (100+dy < mt && (mt-100)/dy < t) t = (mt-100)/dy;
+    int ideal_x = 160 + (int)(dx*t), ideal_y = 100 + (int)(dy*t);
     for (; t > 0.05; t -= 0.02) {
         int ex = 160 + (int)(dx*t), ey = 100 + (int)(dy*t);
         if (rim_open(ex, ey)) { *x = ex; *y = ey; return 1; }
     }
-    return 0;
+    /* Every point of that line covered (the combat log's panel, expanded, covers the view's middle and
+     * most of its right and lower part: a click beside it on the outer map did nothing, Codex #237):
+     * the open point within the margins nearest the line's end at the edge. */
+    const uint8_t *pic;
+    int px, py, pw, ph, best = -1;
+    if (!panel_picture(200, &pic, &px, &py, &pw, &ph)) pw = ph = 0;
+    for (int vy = mt; vy <= 199-mb; vy++)
+        for (int vx = ml; vx <= 319-mr; vx++) {
+            if (map.ui[vy*320 + vx] || (vx >= px && vx < px+pw && vy >= py && vy < py+ph)) continue;
+            int d = (vx-ideal_x)*(vx-ideal_x) + (vy-ideal_y)*(vy-ideal_y);
+            if (best < 0 || d < best) { best = d; *x = vx; *y = vy; }
+        }
+    return best >= 0;
 }
 
 static int rim_edge(int tx, int ty, int *x, int *y) { return rim_edge_within(tx, ty, 6, 6, 6, 6, x, y); }
@@ -2164,14 +2182,57 @@ int wide_drag_point(int wx, int wy, int *x, int *y)
 void wide_rim_cancel(void)
 {
     if (!lock) return;
+    click_later.on = 0;
     SDL_LockMutex(lock);         /* (held at most half a second by the game's thread: a pass gives up then) */
     rim.pending = 0;
     SDL_UnlockMutex(lock);
 }
 
+/* A left click on the wide picture: on the game's view, a window or the panel (wide_mouse), or on the map
+ * around the view (wide_rim_click). 1 with the game's point to click in *X, *Y.
+ *
+ * A click made while the game's thread draws the map (a pass at 2x can take a quarter of a second) finds
+ * the map busy: it was dropped, and the walk to an earlier click went on, in the other direction perhaps
+ * (Codex, #238). Such a click is kept a second and a half and tried again at each turn of the window's loop
+ * (wide_rim_follow), against the map as it is then; the walk to the earlier one is dropped at once. A newer
+ * click replaces it, and a window opened or an area changed meanwhile drops it. */
+
+static int left_click(int wx, int wy, int *x, int *y, uint64_t since)
+{
+    unsigned misses = window_lock_misses;
+    click_later.on = 0;
+    if (wide_mouse(wx, wy, x, y)) { wide_rim_cancel(); return 1; }
+    if (wide_rim_click(wx, wy, x, y)) return 1;
+    if (lock && window_lock_misses != misses) {
+        rim.pending = 0;                       /* (the window's thread's alone: the earlier walk is over) */
+        click_later.on = 1; click_later.wx = wx; click_later.wy = wy; click_later.since = since;
+        click_later.region = seen_region; click_later.window = seen_window;
+        if (stats) fprintf(stderr, "[wide-rim] click %d,%d: the map busy, kept\n", wx, wy);
+    }
+    return 0;
+}
+
+int wide_left_click(int wx, int wy, int *x, int *y) { return left_click(wx, wy, x, y, host_us()); }
+
 int wide_rim_follow(int *x, int *y)
 {
-    if (!lock || !window_lock()) return 0;
+    if (!lock) return 0;
+    if (click_later.on) {                      /* (a click the busy map kept back: once more now) */
+        if (host_us() - click_later.since > 1500000) click_later.on = 0;
+        else if (window_lock()) {
+            seen_region = map.region; seen_window = wide_screen_open();
+            int same = click_later.region < 0 ||        /* (none seen before it: nothing to compare) */
+                       (seen_region == click_later.region && seen_window == click_later.window);
+            SDL_UnlockMutex(lock);
+            if (!same) click_later.on = 0;
+            else {
+                if (stats) fprintf(stderr, "[wide-rim] the kept click %d,%d, once more\n", click_later.wx, click_later.wy);
+                return left_click(click_later.wx, click_later.wy, x, y, click_later.since);
+            }
+        } else return 0;
+    }
+    if (!window_lock()) return 0;
+    seen_region = map.region; seen_window = wide_screen_open();
     int click = 0;
     uint64_t now = host_us();
     if (rim.pending && (now > rim.deadline || fallback || !map.ready || map.region != rim.region))

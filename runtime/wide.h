@@ -52,6 +52,9 @@ int wide_zoom_wheel(int steps, int wx, int wy);
 int wide_zoom_settled(void);
 /* Clicks on the map around the original view walk the party there (wide.c). */
 int wide_rim_click(int wx, int wy, int *x, int *y);
+/* A left click on the wide picture, on the view or the map around it: 1 with the game's point in *X,*Y. A click
+ * the busy map could not take is kept a second and a half and tried again by wide_rim_follow. */
+int wide_left_click(int wx, int wy, int *x, int *y);
 /* The mouse over the map around the game's view: the open view point on its way there (as a
  * rim click walks to), for the game's pointer and right clicks; 0 elsewhere. The game shows
  * the pointer of its chosen mode there (walk, look, talk...), and a right click there turns
