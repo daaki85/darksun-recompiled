@@ -208,15 +208,6 @@ nearly as tall over the board that is not one of creation's (VIEW CHARACTER, 115
 spellcaster's last pick, the board still in the list under it) ends the creation layout: the whole
 picture at 5×.
 
-**The pick buttons are carved as STORE and RECALL** (2026-12-14, Daaki: they looked a little
-different): each button's ends and face are STORE's own pixels from the live board (guest 88,185,
-52 x 15, its right outline column in SL included), and its word is a texel a pixel in the class
-buttons' capitals, two texels apart as STORE's letters are, in STORE's letters' own colours read
-from the board (the light at 92,188 on a stroke's left and top edge, the middle tone at 92,189
-inside, the shadow at 97,188 a texel right of and below the strokes), so both games' buttons
-match their own STORE. Widths follow the words; the row is centred under the parchment. The
-diamond over a finished button takes the same light and shadow.
-
 **SPELLS under the parchment** (2026-12-13, both games with the mod; Daaki: the game's own windows,
 not new ones) picks a preserver's first spells before DONE, on the game's own CHOOSE A SPELL. The
 button shows once a preserver has spells due: as the helpers ask them at DONE, SL by preserver
@@ -260,8 +251,7 @@ pop-up for the picks gets each clicked by its icon (SL ICON 3000 + the power, th
 the power), the discipline button pressed for a psionicist until it shows, behind "Learning the
 powers picked"; the pointer is moved off the icons after each click (one under it is drawn lit). A
 power never offered is skipped. Tests `sl-mod-board-psionics` (a 3rd-level psionicist's ten) and
-`wotr-mod-board-psionics` (a 7th-level psionicist's sixteen). WEAPONS is drawn beside them once the
-weapon window can open from the board.
+`wotr-mod-board-psionics` (a 7th-level psionicist's sixteen).
 
 **WEAPONS beside them** (2026-12-14, both games with the mod's helpers from mod pull request #821;
 Daaki: the game's own window) picks a warrior's (or a Battle Mage's, Crusader's, Mind Warrior's or
@@ -285,6 +275,15 @@ at STORE's size are wider than the parchment). Tests `sl-mod-board-weapons` (a 3
 two) and `wotr-mod-board-weapons` (a 7th-level gladiator's three), each pressing WEAPONS twice and
 checking the sheet's spec bytes after DONE and that DONE opened no weapon window (`log_lacks`, a
 runner key for lines a log must not have).
+
+**The pick buttons are carved as STORE and RECALL** (2026-12-14, Daaki: they looked a little
+different): each button's ends and face are STORE's own pixels from the live board (guest 88,185,
+52 x 15, its right outline column in SL included), and its word is a texel a pixel in the class
+buttons' capitals, two texels apart as STORE's letters are, in STORE's letters' own colours read
+from the board (the light at 92,188 on a stroke's left and top edge, the middle tone at 92,189
+inside, the shadow at 97,188 a texel right of and below the strokes), so both games' buttons
+match their own STORE. Widths follow the words; the row is centred under the parchment. The
+diamond over a finished button takes the same light and shadow.
 
 The Loader writes the text (its `dsloader/creationinfo.py`, read from the manual itself so the
 two never differ) to its launch folder and names the file in `DS_WIDE_CREATION`: plain ASCII,

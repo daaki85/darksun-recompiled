@@ -108,8 +108,8 @@ mod PR daaki85/darksun-obsidian-edition#821; Daaki's ask)
   Crusader, Mind Warrior or Swashbuckler) before DONE, through the helper's `BOARD_WEAPONS` (the header's
   +174), which keeps the picks and puts them in at DONE itself: no weapon window then. The ♦ marks them
   all picked, a second press starts over. The pick buttons keep their places whichever are shown, the
-  row kept on the board. Tests `sl-mod-board-weapons`, `wotr-mod-board-weapons`; the runner's
-  `log_lacks`.
+  row kept on the board. Entry lists `entries/ds1o-2f712d19` and `entries/ds2o-5b612505` for the
+  helpers. Tests `sl-mod-board-weapons`, `wotr-mod-board-weapons`; the runner's `log_lacks`.
 - **The board's weapon picks are forgotten with the character** (#207, Codex's review of #206): another race,
   class, kit or sphere started the board's count over but left the helper's `BOARD_WHO` and kinds, so DONE put in
   the old character's picks (a gladiator's two for a fighter); the board clears the helper too, except while a game
