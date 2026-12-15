@@ -4,6 +4,14 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A long DOS name and a failed compiler: Codex's follow-up checks** (issues #239, #240; both games)
+- A DOS name past the 255 characters the runtime reads (create, open, delete, attributes, rename, search) is "path
+  not found": it was cut short, and the shorter name could be another file's, so a create of a long
+  `...\SUB\SAVE1.SAV` emptied `...\SUB\SAVE1` (#239; Codex's interrupt-level test, never seen in a play).
+- A GCC driver that dies on its own during a build (the out-of-memory killer, say) no longer leaves its cc1
+  compiling after the builder stops: a failed compile's process group is ended as a stopped one's is (#240).
+- Tests in `tests/dos_files.c` and `tests/unit/test_build_stop.py`.
+
 **The builder and the build scripts: Codex's review** (issues #224-#226, #229-#231; both games)
 - A build stopped with Ctrl+C or with kill's own signal (SIGTERM, or SIGHUP when its terminal closes) on Linux
   ends every compiler it started, children and all: each compiler and tool runs in a process group of its own
