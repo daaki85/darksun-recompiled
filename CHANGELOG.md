@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Entry lists for the mod's dwarves' and halflings' saves** (mod PR daaki85/darksun-obsidian-edition#868: Dark Sun's
+racial bonus by CON against rods, staves and wands, wizard spells and poison, both games): `entries/ds1o-b978b564`
+(DSCLOG) and `entries/ds2o-1bf5917f` (DSCLOG2), both converged clean in round 1; a fountain fight played on the
+program (saves against poison and Hold Person, no "no function").
+
 **The builder no longer stalls compiling on a PC short of memory, and leaves no compiler running** (15 December;
 Daaki's build of ds1o stuck at "56 of 65 compiled" with GCC 16 at a time and the memory at 90%)
 - GCC ran as many files at once as the PC has cores, up to 16, whatever the memory: one run takes up to 0.7 GB
