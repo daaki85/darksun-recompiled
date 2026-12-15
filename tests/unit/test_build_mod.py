@@ -86,5 +86,30 @@ class BuildMod(unittest.TestCase):
         self.assertNotIn('run:', out.stdout)
 
 
+class ModFolderName(unittest.TestCase):
+    """The mod's folder as data, never as Python's code: a folder named "Player's Mod" stopped both builds
+    at once with "SyntaxError: unterminated string literal" (Codex, #230). The real python3 here; the
+    Loader's modules stand-ins, and the image step a stop at exit status 42 (nothing is translated)."""
+    def test_a_quote_in_the_folders_name(self):
+        root = Path(tempfile.mkdtemp(prefix="buildmod-name-"))
+        self.addCleanup(shutil.rmtree, root, True)
+        (root / 'tools').mkdir()
+        for name in ('build_mod.sh', 'step.sh'):
+            shutil.copy(REPO / 'tools' / name, root / 'tools')
+        (root / 'tools' / 'build_image.py').write_text("print('reached the image step')\nraise SystemExit(42)\n")
+        for folder in ("Players Mod", "Player's Mod", 'Say "Mod"'):
+            mod = root / folder / 'dsloader'
+            mod.mkdir(parents=True)
+            (mod / '__init__.py').touch()
+            (mod / 'launch.py').write_text('def load_settings(): return {}\ndef prepare_patched_game(path): return None\n')
+            (mod / 'ravager.py').write_text('def prepare(*args): return None\n')
+            for args in ([], ['ravager']):
+                env = {k: v for k, v in os.environ.items() if k not in ('RAVAGER', 'SKIP_CMAKE')}
+                out = subprocess.run(['sh', str(root / 'tools' / 'build_mod.sh'), str(root / folder), *args],
+                                     capture_output=True, text=True, env=env)
+                self.assertEqual(out.returncode, 42, f'{folder} {args}: {out.stdout}{out.stderr}')
+                self.assertIn('reached the image step', out.stdout)
+
+
 if __name__ == '__main__':
     unittest.main()

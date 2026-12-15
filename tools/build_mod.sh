@@ -17,19 +17,27 @@ MOD=$(cd "$MOD" && pwd)
 if [ -n "$RAVAGER" ]; then
   G=ds2; B=ds2o; EXE=DSUNLOG2.EXE; HELPER=DSCLOG2.EXE; ARGS="-W0 -L"
   # (Wake of the Ravager's copies: the mod's new items' pictures come from Shattered Lands' folder)
-  python3 -c "
-import sys; sys.path.insert(0, '$MOD')
+  # (the folders as Python's arguments, never inside its code: a mod in "Player's Mod" stopped it with a syntax error)
+  python3 - "$MOD" "$PWD" <<'PY'
+import os, sys
+mod, here = sys.argv[1:]
+sys.path.insert(0, mod)
 from dsloader import launch, ravager
-r = ravager.prepare('$PWD/game/ds2', '$MOD/dos', launch.load_settings(), '$PWD/game/ds1')
+r = ravager.prepare(os.path.join(here, 'game', 'ds2'), os.path.join(mod, 'dos'), launch.load_settings(),
+                    os.path.join(here, 'game', 'ds1'))
 print(r) if r else None
-sys.exit(1 if r else 0)"
+sys.exit(1 if r else 0)
+PY
 else
   G=ds1; B=ds1o; EXE=DSUNLOG.EXE; HELPER=DSCLOG.EXE; ARGS=""
-  python3 -c "
-import sys; sys.path.insert(0, '$MOD')
+  python3 - "$MOD" "$PWD" <<'PY'
+import os, sys
+mod, here = sys.argv[1:]
+sys.path.insert(0, mod)
 from dsloader import launch
-r = launch.prepare_patched_game('$PWD/game/ds1')
-sys.exit(r or 0)"
+r = launch.prepare_patched_game(os.path.join(here, 'game', 'ds1'))
+sys.exit(r or 0)
+PY
 fi
 python3 tools/build_image.py "$MOD/dos/$EXE" --out build/$B --args "$ARGS" --tsr "$MOD/dos/$HELPER" --mod "$MOD"
 # The entry-point lists depend on the helper's release (the helper and the overlays above the

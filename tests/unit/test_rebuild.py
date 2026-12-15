@@ -12,6 +12,7 @@ REPO = Path(__file__).resolve().parents[2]
 PYTHON3 = """#!/bin/sh
 # python3 tools/X.py ...: a line of output, or the failure $FAIL_TOOL asks of that tool
 echo "python3 $1" >> "$CALLS"
+[ -z "$ARGS_LOG" ] || echo "$@" >> "$ARGS_LOG"
 [ "$1" != "tools/$FAIL_TOOL" ] || { echo "$1: Traceback: boom"; exit 1; }
 echo "$1: done"
 """
@@ -33,10 +34,12 @@ class Rebuild(unittest.TestCase):
             (self.root / name).write_text(text)
             (self.root / name).chmod(0o755)
 
-    def run_script(self, **env):
-        env = dict(os.environ, PATH=f"{self.root / 'bin'}{os.pathsep}{os.environ['PATH']}",
+    def run_script(self, *args, **env):
+        mine = {k: v for k, v in os.environ.items() if k != 'GAME'}       # (the script reads it)
+        env = dict(mine, PATH=f"{self.root / 'bin'}{os.pathsep}{os.environ['PATH']}",
                    CALLS=str(self.root / 'calls.txt'), **env)
-        out = subprocess.run(['sh', str(self.root / 'tools' / 'rebuild.sh')], capture_output=True, text=True, env=env)
+        out = subprocess.run(['sh', str(self.root / 'tools' / 'rebuild.sh'), *args], capture_output=True, text=True,
+                             env=env)
         return out, (self.root / 'calls.txt').read_text().splitlines()
 
     def test_every_step_works(self):
@@ -55,6 +58,21 @@ class Rebuild(unittest.TestCase):
         out, calls = self.run_script(FAIL_TOOL='lift.py')
         self.assertNotEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertEqual(calls[-1], 'python3 tools/lift.py')            # (nothing ran after it)
+
+    def test_sound_drivers_from_the_builds_game(self):
+        """The sound drivers come from the game the build is of, as tools/build_all.sh takes them: build/ds2
+        took Shattered Lands' (game/ds1/RESOURCE.GFF) unless GAME said otherwise (Codex, #231)."""
+        for build, game in (('build/ds1', 'game/ds1'), ('build/ds1o', 'game/ds1'), ('build/ds2', 'game/ds2'),
+                            ('build/ds2o', 'game/ds2'), ('build/ct', 'game/ds2')):
+            log = self.root / 'args.txt'
+            log.unlink(missing_ok=True)
+            out, _ = self.run_script(build, ARGS_LOG=str(log))
+            self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+            drivers = [line for line in log.read_text().splitlines() if line.startswith('tools/lift_drivers.py')]
+            self.assertEqual(drivers, [f'tools/lift_drivers.py {game}/RESOURCE.GFF {build}'], build)
+        log.unlink()
+        out, _ = self.run_script('build/ds2', ARGS_LOG=str(log), GAME='elsewhere/ds2')   # (GAME still wins)
+        self.assertIn('tools/lift_drivers.py elsewhere/ds2/RESOURCE.GFF build/ds2', log.read_text())
 
 
 if __name__ == '__main__':
