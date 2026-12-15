@@ -897,7 +897,9 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
                 if code is None and not slow:
                     continue
                 name = os.path.basename(r['src'])
-                if slow:
+                if slow or code != 0:
+                    # (a driver that failed may leave its children: gcc killed on its own, by the out-of-memory
+                    #  killer say, left cc1 compiling after the builder stopped, #240; its group ends with it)
                     kill_tree(r['process'])
                     r['process'].wait()
                 if PROFILE is not None:
