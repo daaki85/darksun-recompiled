@@ -10,7 +10,9 @@ issues #233, #234; both games' cases)
   find each one. A LEVEL click made while the window still said the last spell was learned did nothing, but it
   counted as one of the nine pages looked at. On a busy computer nine such clicks went by, and the last spell was
   left to the player with the window open (#234). Now a click that leaves the picture as it was is waited for
-  (a second and a half) and asked again without counting, with 30 seconds for one spell at most.
+  (a second and a half) and asked again without counting, with 30 seconds for one spell at most. The search
+  starts afresh with each board: a second character's first power is not given up at once by the time
+  kept from the first's (`tests/wide_done_search.c`).
 - `sl-mod-board-spells` and `wotr-mod-board-spells` asked for the last pick in one numbered board window. A pick
   above the turn's level, which the game takes back, adds a window, and how many there are depends on timing
   (under load it was window 16; #233). The cases now look for the pick itself, and for the powers window opening
