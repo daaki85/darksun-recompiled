@@ -198,12 +198,16 @@ static void mem_resize(CPU *cpu)
     uint16_t n = (uint16_t)(mcb + sz + 1);
     uint16_t avail = sz;
     if (sig != 'Z' && mem_read16(cpu, n, 1) == 0) avail = (uint16_t)(sz + 1 + mem_read16(cpu, n, 3));
-    if (avail < want) { cpu->bx = avail; fail(cpu, 8); return; }
+    /* Not room enough: DOS (and DOSBox) still grows the block as far as it can go, and says so with
+     * carry set, AX=8 and that size in BX; the block's header says the same. */
+    int short_of = avail < want;
+    if (short_of) want = avail;
     char nsig = sig == 'Z' ? 'Z' : (char)cpu->mem[n * 16];
     if (avail > want) {
         mcb_set(cpu, mcb, 'M', mem_read16(cpu, mcb, 1), want);
         mcb_set(cpu, (uint16_t)(mcb + want + 1), nsig, 0, (uint16_t)(avail - want - 1));
-    } else mcb_set(cpu, mcb, nsig, mem_read16(cpu, mcb, 1), avail);
+    } else if (avail > sz) mcb_set(cpu, mcb, nsig, mem_read16(cpu, mcb, 1), avail);
+    if (short_of) { cpu->bx = avail; fail(cpu, 8); return; }
     set_cf(cpu, 0);
 }
 
@@ -282,7 +286,12 @@ int dos_host_path(const char *dos, char *out, size_t n, int must_exist)
     if (!dos_canonical(p, canon, sizeof canon)) { if (n) out[0] = 0; return 0; }   /* (no host path at all: nothing to open by mistake) */
     g_path_error = 2;
     p = canon;
-    snprintf(out, n, "%s", root);
+    /* (a host path longer than OUT is no path at all: cut short, it would name another file, and a create
+     * would empty that one. "Path not found", and nothing is touched) */
+#define PUT_PATH(at, ...) do { size_t room_ = n > (at) ? n - (at) : 0; int len_ = snprintf(out + (at), room_, __VA_ARGS__); \
+                               if (len_ < 0 || (size_t)len_ >= room_) { g_path_error = 3; if (n) out[0] = 0; return 0; } } while (0)
+    if (!n) { g_path_error = 3; return 0; }
+    PUT_PATH(0, "%s", root);
     int first = 1;
     while (*p) {
         char part[256]; int k = 0;              /* (as long as CANON, so no part is cut in two) */
@@ -293,7 +302,7 @@ int dos_host_path(const char *dos, char *out, size_t n, int must_exist)
             int m;
             for (m = 0; m < g_nmounts; m++) if (!strcasecmp(part, g_mounts[m].name)) break;
             first = 0;
-            if (m < g_nmounts) { snprintf(out, n, "%s", g_mounts[m].dir); continue; }
+            if (m < g_nmounts) { PUT_PATH(0, "%s", g_mounts[m].dir); continue; }
         }
         char found[256] = {0};
         DIR *d = opendir(out);
@@ -310,9 +319,9 @@ int dos_host_path(const char *dos, char *out, size_t n, int must_exist)
             for (char *c = part; *c; c++) *c = (char)toupper((unsigned char)*c);
             snprintf(found, sizeof found, "%s", part);
         }
-        size_t l = strlen(out);
-        snprintf(out + l, n - l, "/%s", found);
+        PUT_PATH(strlen(out), "/%s", found);
     }
+#undef PUT_PATH
     struct stat st;
     return !must_exist || stat(out, &st) == 0;
 }
@@ -390,6 +399,7 @@ static int new_handle(int fd)
 }
 
 static int valid(int h) { return h >= 0 && h < MAXF && g_files[h] >= 0; }
+static int handle_free(void) { for (int h = 5; h < MAXF; h++) if (g_files[h] < 0) return 1; return 0; }
 
 /* ---- find first / next ----------------------------------------------------------------
  * A search is its DTA's: DOS keeps what find-next goes on from in the DTA's first 21 bytes, which a
@@ -463,6 +473,13 @@ static uint16_t dos_time(time_t when, uint16_t *date)
     return (uint16_t)((t->tm_hour << 11) | (t->tm_min << 5) | (t->tm_sec / 2));
 }
 
+/* A file's attributes as DOS gives them (AH=43h's, and a search's in the DTA): a folder; else a file, with the
+ * read-only bit the one the host keeps (every file is "archive") */
+static uint8_t dos_attr(const struct stat *st)
+{
+    return S_ISDIR(st->st_mode) ? 0x10 : (st->st_mode & S_IWUSR) ? 0x20 : 0x21;
+}
+
 /* The next file of the search the DTA at M holds, in the host folder FOLDER; 0 when there is none. */
 static int find_next(const char *folder, uint8_t *m)
 {
@@ -482,7 +499,7 @@ static int find_next(const char *folder, uint8_t *m)
         if (stat(full, &st)) continue;
         int dir = S_ISDIR(st.st_mode);
         if (dir && !(m[DTA_ATTR] & 0x10)) continue;
-        m[0x15] = dir ? 0x10 : 0x20;
+        m[0x15] = dos_attr(&st);
         uint16_t fdate, ftime = dos_time(st.st_mtime, &fdate);
         m[0x16] = (uint8_t)ftime; m[0x17] = (uint8_t)(ftime >> 8);
         m[0x18] = (uint8_t)fdate; m[0x19] = (uint8_t)(fdate >> 8);
@@ -670,6 +687,9 @@ void dos_service(CPU *cpu)
     case 0x3C: case 0x5B: {
         guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
         if (!host_path(name, path, sizeof path, 0)) { trace("[dos] create %s: no such path\n", name); fail(cpu, g_path_error); break; }
+        /* (no handle left: "too many open files" before the disk is touched, as DOS takes the handle
+         * first; else the old file would be emptied, or the new one made, for nothing) */
+        if (!handle_free()) { trace("[dos] create %s: no handle left\n", name); fail(cpu, 4); break; }
         /* (5Bh makes a new file only: one that is there stays as it is, "file exists") */
         int fd = open(path, O_RDWR | O_CREAT | (ah == 0x5B ? O_EXCL : O_TRUNC) | O_BINARY, 0644);
         int exists = fd < 0 && errno == EEXIST;
@@ -721,8 +741,8 @@ void dos_service(CPU *cpu)
         if (!valid(h)) { fail(cpu, 6); break; }
         uint32_t lin = SEG_OFF(cpu->ds, cpu->dx);
         if (cpu->cx == 0 && h >= 5) {                    /* truncate here */
-            off_t at = lseek(g_files[h], 0, SEEK_CUR);
-            if (at >= 0) ftruncate(g_files[h], at);
+            off_t at = lseek(g_files[h], 0, SEEK_CUR);   /* (a handle opened to read cannot: access denied, as a write) */
+            if (at < 0 || ftruncate(g_files[h], at)) { fail(cpu, 5); break; }
             cpu->ax = 0; set_cf(cpu, 0); break;
         }
         if (h <= 2 && cpu->cx < 200) {                   /* the game's own last words: say where from */
@@ -745,6 +765,8 @@ void dos_service(CPU *cpu)
         if (!host_path(name, path, sizeof path, 1)) { fail(cpu, g_path_error); break; }
         struct stat what;                        /* (a folder: Linux's remove() would take an empty one; DOS, and Windows's remove(), refuse) */
         if (stat(path, &what) == 0 && S_ISDIR(what.st_mode)) { fail(cpu, 5); break; }
+        /* (a read-only file: DOS, and Windows's remove(), refuse; Linux's would take it from a folder it may write) */
+        if (stat(path, &what) == 0 && (dos_attr(&what) & 1)) { fail(cpu, 5); break; }
         if (remove(path)) { fail(cpu, 2); break; }
         set_cf(cpu, 0);
         break; }
@@ -765,7 +787,7 @@ void dos_service(CPU *cpu)
         if (!host_path(name, path, sizeof path, 1)) { fail(cpu, g_path_error); break; }
         if (stat(path, &st)) { fail(cpu, 2); break; }
         if (cpu->al == 0) {                              /* (read-only is the one the host keeps; every file is "archive") */
-            cpu->cx = S_ISDIR(st.st_mode) ? 0x10 : (st.st_mode & S_IWUSR) ? 0x20 : 0x21;
+            cpu->cx = dos_attr(&st);
         } else {                                         /* (hidden, system and archive: taken, not kept) */
             if (((cpu->cx & 0x10) != 0) != (S_ISDIR(st.st_mode) != 0) || (cpu->cx & 0x08)) { fail(cpu, 5); break; }
             if (!S_ISDIR(st.st_mode) && chmod(path, (cpu->cx & 1) ? (st.st_mode & ~0222) : (st.st_mode | S_IWUSR))) { fail(cpu, 5); break; }

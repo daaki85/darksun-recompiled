@@ -1,7 +1,8 @@
 /* sb.c: the Sound Blaster's DSP takes a command at port 22Ch and then that command's data bytes,
  * as many as the command has; a data byte is never a command. E0h (identification: one data byte,
  * answered with its complement; detection code sends AAh and wants 55h) answered at once and then
- * ran its data byte as the next command, and so did 24h, 38h and E2h with theirs. Both games' speech
+ * ran its data byte as the next command, and so did 24h, 38h and E2h with theirs. E3h's copyright text, 45
+ * bytes, comes back whole and in order. Both games' speech
  * and effects go through this DSP. */
 #include "../runtime/runtime.h"
 #include <assert.h>
@@ -81,6 +82,17 @@ int main(void)
     /* the version: 3.02, a Sound Blaster Pro 2 */
     reset();
     dsp(0xE1);
+    assert(answer() == 3 && answer() == 2 && !waiting());
+
+    /* the copyright text (E3h): all of it in order and one zero, read after the command (its 45 bytes went through
+     * an 8-byte ring: the first read gave "9", and a zero came after "992.") */
+    dsp(0xE3);
+    char text[80] = {0}; int n = 0;
+    while (waiting() && n < 79) text[n++] = (char)answer();
+    if (n != 45 || strcmp(text, "COPYRIGHT (C) CREATIVE TECHNOLOGY LTD, 1992.")) {
+        fprintf(stderr, "DSP copyright: E3h answered %d bytes, \"%s\"\n", n, text); return 1;
+    }
+    dsp(0xE1);                                       /* (and nothing of it left for the next command's answer) */
     assert(answer() == 3 && answer() == 2 && !waiting());
 
     /* identification: the complement of the byte after the command, and one answer only */
