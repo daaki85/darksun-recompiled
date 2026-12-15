@@ -192,6 +192,11 @@ first time you start that game:
    and compiles the result with GCC (from your environment on Linux, bundled on Windows).
    If GCC fails and TinyCC is available, the builder tries TinyCC. It builds in seconds,
    and the resulting game runs at about a third of GCC's speed. On a slow PC it can be slower than DOSBox.
+   The line at the foot of that window moves every second while it works: how far it is in all, the step,
+   the files compiled, the time so far and, once it can tell, a rough time left (the window's title, seen
+   in the taskbar, says the same). With the Obsidian Edition its Loader's status line says it too, in place
+   of "Not connected", until the game starts. A build that seems slow is still working while that line
+   moves; a rebuild on the same PC guesses the time left from that PC's last build.
 3. The game starts. Next time it starts at once.
 
 ![The build question with the Obsidian Edition: Not now, Build both and Build it, each shown lit with its double gold edge as the mouse is over it](img/build-question-hover.png)

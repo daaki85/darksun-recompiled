@@ -4,6 +4,21 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The builder shows how far it has got, every second** (15 December; Daaki's build sat at "56 of 65 compiled"
+for 552 s with nothing new on screen, and the Loader said it couldn't find DOSBox the whole time)
+- A line at the foot of the build window, redrawn every second: a spinner, how far in all (each step by its share
+  of a build's time; the compile by the time spent against the time still to come: the longest file still to
+  finish, or all that is left spread over the compilers, each file's time by its size squared at the
+  rate of the files done, and one past that taken to be half way), the step, the files done and compiling, the time so far and a rough time left. The window's title
+  says the same (Windows' taskbar shows it). Each step's line says when it began, and the ten-second lines of the
+  entry below's "still working" lines say how far in all and the time left too.
+- `progress.json` in the build folder (written every two seconds: the game, state, percent, step, what it is
+  doing, time so far and left, the builder's pid), which the Obsidian Edition's Loader reads for its status line
+  (mod PR: "Building ... for Dark Sun Recompiled (first start only): 62%, step 7 of 8 (compiling) ...").
+- A finished build keeps its steps' times in `build/step-times.json`, so the next build on that PC estimates from
+  that PC's own times. The tools and the compiler run polled, so the line moves while each works. Tests in
+  `tests/unit/test_build_progress.py`. `DS_BUILD_PLAIN=1` leaves out the live line (a console that can't redraw).
+
 **The builder no longer stalls compiling on a PC short of memory, and leaves no compiler running** (15 December;
 Daaki's build of ds1o stuck at "56 of 65 compiled" with GCC 16 at a time and the memory at 90%)
 - GCC ran as many files at once as the PC has cores, up to 16, whatever the memory: one run takes up to 0.7 GB
