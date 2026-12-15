@@ -597,6 +597,35 @@ int main(void)
         g_game_dir = was;
     }
 
+    /* #239: a guest name past the 255 characters the runtime reads was cut short, and the cut name was
+     * another file's: a create of ...\SUB\SAVE1.SAV (259 characters) emptied ...\SUB\SAVE1. Every call
+     * that takes a name refuses one that does not end within them ("path not found"), the file kept. */
+    {
+        char guest[300] = "C:\\", host[600];
+        snprintf(host, sizeof host, "%s", dir);
+        for (int i = 0; i < 28; i++) {
+            strcat(guest, i < 27 ? "TESTDATA\\" : "SUB\\");
+            strcat(host, i < 27 ? "/TESTDATA" : "/SUB");
+            assert(!mkdir(host, 0755));
+        }
+        strcat(host, "/SAVE1"); strcat(guest, "SAVE1");
+        FILE *f = fopen(host, "wb"); assert(f); fputs("keep", f); fclose(f);
+        assert(strlen(guest) == 255);
+        assert(!open_file(guest)); cpu.bx = cpu.ax; assert(!dos(0x3E, 0));   /* (255 characters: read whole) */
+        strcat(guest, ".SAV");
+        assert(open_file(guest) && cpu.ax == 3);
+        name_at(0x2000, 0x100, guest); cpu.ds = 0x2000; cpu.dx = 0x100; cpu.cx = 0;
+        assert(dos(0x3C, 0) && cpu.ax == 3);
+        assert(dos(0x5B, 0) && cpu.ax == 3);
+        assert(dos(0x41, 0) && cpu.ax == 3);
+        assert(dos(0x43, 0) && cpu.ax == 3);
+        name_at(0x2000, 0x200, guest); name_at(0x2000, 0x100, "C:\\SHORT");   /* (a rename to it: the new name past 255) */
+        assert(dos(0x56, 0) && cpu.ax == 3);
+        char spec[300]; snprintf(spec, sizeof spec, "%.*sABCDEFGH\\*.*", (int)strlen(guest) - 9, guest);   /* (...\SUB\ABCDEFGH\*.*) */
+        assert(strlen(spec) > 255 && find_first(spec, 0) && cpu.ax == 3);
+        struct stat kept; assert(!stat(host, &kept) && kept.st_size == 4);
+    }
+
     /* AH=67h, set the handle count: DOS 3.3 and later take it (the runtime's table is its own size) */
     cpu.bx = 40; assert(!dos(0x67, 0));
     cpu.bx = 255; assert(!dos(0x67, 0));

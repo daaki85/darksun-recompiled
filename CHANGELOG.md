@@ -16,6 +16,26 @@ issues #233, #234; both games' cases)
   (under load it was window 16; #233). The cases now look for the pick itself, and for the powers window opening
   after DONE.
 
+**Clicks on the wide map no longer lost: beside the combat log, and while a zoomed-out map is drawn** (Codex's
+issues #237, #238; both games)
+- A left click on the outer map beside the combat log's panel did nothing when the panel was expanded: the party
+  is sent to the view's edge on the line from the view's middle towards the spot, and the expanded panel covers
+  the middle and most of the view's right and lower part, so every point of the line was under it (#237). Now
+  the open point nearest the line's end is taken. Tested at every zoom, docked and expanded.
+- A left click made while the game's thread was drawing the map (a pass at 2x took up to 274 ms in Wake of the
+  Ravager; the window waits 40 ms for the map) was dropped, and the walk to an earlier click went on, the other
+  way perhaps (#238). Now it is kept (`wide_left_click`) and tried again at each turn of the window's loop for a
+  second and a half; the earlier walk stops at once, a newer click replaces it, and an area change or a window
+  drops it. Tests in `tests/wide_rim_panel.c` and `tests/wide_busy_click.c` (`tests/wide_units.sh`).
+
+**A long DOS name and a failed compiler: Codex's follow-up checks** (issues #239, #240; both games)
+- A DOS name past the 255 characters the runtime reads (create, open, delete, attributes, rename, search) is "path
+  not found": it was cut short, and the shorter name could be another file's, so a create of a long
+  `...\SUB\SAVE1.SAV` emptied `...\SUB\SAVE1` (#239; Codex's interrupt-level test, never seen in a play).
+- A GCC driver that dies on its own during a build (the out-of-memory killer, say) no longer leaves its cc1
+  compiling after the builder stops: a failed compile's process group is ended as a stopped one's is (#240).
+- Tests in `tests/dos_files.c` and `tests/unit/test_build_stop.py`.
+
 **The builder and the build scripts: Codex's review** (issues #224-#226, #229-#231; both games)
 - A build stopped with Ctrl+C or with kill's own signal (SIGTERM, or SIGHUP when its terminal closes) on Linux
   ends every compiler it started, children and all: each compiler and tool runs in a process group of its own

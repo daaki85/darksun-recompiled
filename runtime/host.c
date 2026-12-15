@@ -288,11 +288,11 @@ static void run_actions(double now, int realtime)
         if (!strcmp(a->what,"@wideclick") || !strcmp(a->what,"@widerclick")) {
             int x,y,button=!strcmp(a->what,"@wideclick")?1:2;
             if (!wide_enabled() || wide_shop_press(a->a,a->b,button)) continue;
-            int hit = wide_mouse(a->a,a->b,&x,&y);
-            if (getenv("DS_TRACE_MOUSE")) fprintf(stderr, "[mouse] wide %d,%d -> %d %d,%d\n", a->a, a->b, hit, x, y);
-            if (hit) wide_rim_cancel();
-            else if (button == 1) hit = wide_rim_click(a->a,a->b,&x,&y);
+            int hit;
+            if (button == 1) hit = wide_left_click(a->a,a->b,&x,&y);   /* (the view, else the map around it) */
+            else if ((hit = wide_mouse(a->a,a->b,&x,&y))) wide_rim_cancel();
             else hit = wide_rim_point(a->a,a->b,&x,&y);
+            if (getenv("DS_TRACE_MOUSE")) fprintf(stderr, "[mouse] wide %d,%d -> %d %d,%d\n", a->a, a->b, hit, x, y);
             if (hit) {
                 g_mx=x;g_my=y;mouse_button(button);mouse_button(0);
             }
@@ -497,10 +497,11 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                         mouse_button(g_mb | bit);
                         continue;
                     }
-                    if (wide_mouse(e.button.x, e.button.y, &x, &y)) wide_rim_cancel();
-                    /* (a left click on the map around the view walks the party there) */
-                    else if (bit == 1 ? !wide_rim_click(e.button.x, e.button.y, &x, &y)
-                                      : bit != 2 || !wide_rim_point(e.button.x, e.button.y, &x, &y)) continue;
+                    /* (a left click on the map around the view walks the party there; one the busy map could not
+                     * take is tried again a moment later, wide_rim_follow) */
+                    if (bit == 1) { if (!wide_left_click(e.button.x, e.button.y, &x, &y)) continue; }
+                    else if (wide_mouse(e.button.x, e.button.y, &x, &y)) wide_rim_cancel();
+                    else if (bit != 2 || !wide_rim_point(e.button.x, e.button.y, &x, &y)) continue;
                     g_mx = x; g_my = y;
                 }
                 mouse_button(g_mb | bit);

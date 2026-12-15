@@ -212,15 +212,18 @@ static void mem_resize(CPU *cpu)
 }
 
 /* ---- paths -------------------------------------------------------------------------- */
-static void guest_str(CPU *cpu, uint16_t seg, uint16_t off, char *out, int n)
+/* A guest's ASCIIZ name into out (n bytes). 0 when it does not end within them: the name cut short
+ * would be another file's (a create of a long ...\SAVE1.SAV emptied ...\SAVE1, #239), so the caller
+ * refuses it ("path not found", as DOS refuses a path past its limit). */
+static int guest_str(CPU *cpu, uint16_t seg, uint16_t off, char *out, int n)
 {
-    int i = 0;
-    for (; i < n - 1; i++) {
+    for (int i = 0; i < n; i++) {
         char c = (char)mem_read8(cpu, seg, (uint16_t)(off + i));
-        if (!c) break;
+        if (i == n - 1 && c) { out[i] = 0; return 0; }
         out[i] = c;
+        if (!c) return 1;
     }
-    out[i] = 0;
+    return 0;
 }
 
 /* "C:\\DIR\\File.ext" -> a host path inside the game folder, matching case. */
@@ -685,7 +688,7 @@ void dos_service(CPU *cpu)
         cpu->mem[0x4F0] = 0xF8; cpu->ds = 0x40; cpu->bx = 0xF0; break;
     case 0x3B: set_cf(cpu, 0); break;
     case 0x3C: case 0x5B: {
-        guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
+        if (!guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name)) { trace("[dos] a name past %d bytes: refused\n", (int)sizeof name - 1); fail(cpu, 3); break; }
         if (!host_path(name, path, sizeof path, 0)) { trace("[dos] create %s: no such path\n", name); fail(cpu, g_path_error); break; }
         /* (no handle left: "too many open files" before the disk is touched, as DOS takes the handle
          * first; else the old file would be emptied, or the new one made, for nothing) */
@@ -699,7 +702,7 @@ void dos_service(CPU *cpu)
         cpu->ax = (uint16_t)h; set_cf(cpu, 0);
         break; }
     case 0x3D: {
-        guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
+        if (!guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name)) { trace("[dos] a name past %d bytes: refused\n", (int)sizeof name - 1); fail(cpu, 3); break; }
         int mode = cpu->al & 3;
         if (!strncasecmp(name, "EMMXXXX0", 8) || !strncasecmp(name, "MSCD", 4)) { fail(cpu, 2); break; }
         int bfd = mode == 0 ? builtin_file(name) : -1;
@@ -761,7 +764,7 @@ void dos_service(CPU *cpu)
         cpu->ax = (uint16_t)n; set_cf(cpu, 0);
         break; }
     case 0x41: {
-        guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
+        if (!guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name)) { trace("[dos] a name past %d bytes: refused\n", (int)sizeof name - 1); fail(cpu, 3); break; }
         if (!host_path(name, path, sizeof path, 1)) { fail(cpu, g_path_error); break; }
         struct stat what;                        /* (a folder: Linux's remove() would take an empty one; DOS, and Windows's remove(), refuse) */
         if (stat(path, &what) == 0 && S_ISDIR(what.st_mode)) { fail(cpu, 5); break; }
@@ -782,7 +785,7 @@ void dos_service(CPU *cpu)
         break; }
     case 0x43: {                                         /* a file's attributes: AL=0 read into CX, AL=1 set from CX */
         if (cpu->al > 1) { fail(cpu, 1); break; }
-        guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
+        if (!guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name)) { trace("[dos] a name past %d bytes: refused\n", (int)sizeof name - 1); fail(cpu, 3); break; }
         struct stat st;
         if (!host_path(name, path, sizeof path, 1)) { fail(cpu, g_path_error); break; }
         if (stat(path, &st)) { fail(cpu, 2); break; }
@@ -862,7 +865,7 @@ void dos_service(CPU *cpu)
         { extern void host_exit(int); host_exit(cpu->al); }
         break;
     case 0x4E: {
-        guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
+        if (!guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name)) { trace("[dos] a name past %d bytes: refused\n", (int)sizeof name - 1); fail(cpu, 3); break; }
         /* The template is what follows the last backslash or slash, or the drive's colon; before it is the
          * folder, the one an open of the same path reads: D:*.* is the CD's root, as D:FILE is a file there. */
         char *pat = name + strlen(name);
@@ -893,8 +896,7 @@ void dos_service(CPU *cpu)
     case 0x51: case 0x62: cpu->bx = g_psp; break;
     case 0x56: {
         char to[256], pto[1024];
-        guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name);
-        guest_str(cpu, cpu->es, cpu->di, to, sizeof to);
+        if (!guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name) || !guest_str(cpu, cpu->es, cpu->di, to, sizeof to)) { fail(cpu, 3); break; }
         if (!host_path(name, path, sizeof path, 1) || !host_path(to, pto, sizeof pto, 0)) { fail(cpu, g_path_error); break; }
         struct stat taken;                      /* (DOS refuses a name that is taken; Linux's rename() would replace that file) */
         if (stat(pto, &taken) == 0 || rename(path, pto)) fail(cpu, 5); else set_cf(cpu, 0);

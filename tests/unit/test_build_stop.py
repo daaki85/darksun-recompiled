@@ -4,6 +4,8 @@ translating tools stand-ins that write one tiny C file): Codex's builder review 
   started, children and all (gcc killed alone left cc1 running), and progress.json says "failed" (after SIGTERM
   Python died at once: gcc and cc1 ran on and the file said "running"). GCC is held in its preprocessor on a
   FIFO header until the builder is stopped. POSIX only (Windows ends them with its job object).
+- #240: the GCC driver killed on its own (the builder not signalled: the out-of-memory killer, say) is a failed
+  compile, and its cc1 must not outlive the build.
 - #226: a compiler named by a path with a space in it ("Program Files") is one program.
 - #229: the strings= stamp is the translation the build read, not the file as it is after the compile."""
 import json
@@ -61,7 +63,7 @@ class BuilderCommandLine(unittest.TestCase):
         return [int(r.split(None, 2)[0]) for r in rows.splitlines()
                 if str(fifo) in r and not r.split(None, 2)[1].startswith('Z') and 'ps -eo' not in r]
 
-    def stopped_build(self, tag, sig):
+    def stopped_build(self, tag, sig, driver_only=False):
         fifo = self.root / 'hold.h'
         if not fifo.exists():
             os.mkfifo(fifo)
@@ -74,12 +76,22 @@ class BuilderCommandLine(unittest.TestCase):
                 time.sleep(0.05)
             else:
                 self.fail('cc1 never started')
-            p.send_signal(sig)                                          # (to the builder alone)
-            self.assertNotEqual(p.wait(20), 0)
+            if driver_only:             # (to the gcc the builder started alone: under ccache, gcc runs gcc)
+                rows = subprocess.check_output(['ps', '-eo', 'pid=,ppid=,args='], text=True).splitlines()
+                gcc = [int(r.split(None, 2)[0]) for r in rows if str(fifo) in r
+                       and int(r.split(None, 2)[1]) == p.pid]
+                self.assertEqual(len(gcc), 1, [r for r in rows if str(fifo) in r])
+                os.kill(gcc[0], sig)
+            else:
+                p.send_signal(sig)                                      # (to the builder alone)
+            code = p.wait(20)
+            if not driver_only:                     # (a failed gcc may be followed by TinyCC: a build then)
+                self.assertNotEqual(code, 0)
             time.sleep(0.3)
             left = self.holding(fifo)
-            self.assertEqual(left, [], f'{tag}: compilers left running after {sig.name}')
-            self.assertEqual(self.state(), 'failed')
+            self.assertEqual(left, [], f'{tag}: compilers left running after {sig.name}'
+                             + (' to the driver' if driver_only else ''))
+            self.assertEqual(self.state(), ('failed' if code else 'done'))
         finally:
             for pid in self.holding(fifo):                               # (none, once fixed)
                 try:
@@ -93,6 +105,10 @@ class BuilderCommandLine(unittest.TestCase):
     def test_ctrl_c_ends_every_compiler(self):
         for tag in SIZES:
             self.stopped_build(tag, signal.SIGINT)
+
+    def test_a_driver_killed_alone_leaves_no_cc1(self):
+        for tag in SIZES:
+            self.stopped_build(tag, signal.SIGKILL, driver_only=True)
 
     def test_sigterm_ends_every_compiler_and_says_failed(self):
         for tag in SIZES:
