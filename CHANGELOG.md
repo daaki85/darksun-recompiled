@@ -4,6 +4,20 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The builder no longer stalls compiling on a PC short of memory, and leaves no compiler running** (15 December;
+Daaki's build of ds1o stuck at "56 of 65 compiled" with GCC 16 at a time and the memory at 90%)
+- GCC ran as many files at once as the PC has cores, up to 16, whatever the memory: one run takes up to 0.7 GB
+  for the biggest game files and 1.7 GB for the -O1 sound driver drv_11.c (measured), so 16 at once filled 16 GB and
+  Windows swapped until the build seemed to hang. The files at once are now as many as fit in 80% of the memory free
+  when the compile starts (each file's need by its size), and a new one starts only while the memory holds it.
+  `DS_BUILD_JOBS=N` sets the number by hand.
+- A file whose compile fails, or runs past 15 minutes, while others compile is compiled again on its own (out of
+  memory beside the others) before the build is called failed; a file that fails on its own stops it as before.
+- Half a minute with no new line says which files are still compiling, for how long, and the memory free.
+- A build that stopped (a compiler's error, Ctrl+C, the window closed) left the other compilers running, holding
+  the build folder so it could not be deleted until a restart. They are ended now, and on Windows the builder is
+  in a job object that ends them whenever it ends. Tests in `tests/unit/test_build_compile.py`.
+
 **Entry lists for the mod's one-charge helpers** (mod PR daaki85/darksun-obsidian-edition#848: one charge of Stoneskin,
 Ironskin or Armor for a blow and the power it carries, both games): `entries/ds1o-fb591760` (DSCLOG) and
 `entries/ds2o-3024346c` (DSCLOG2), both converged clean in round 1.

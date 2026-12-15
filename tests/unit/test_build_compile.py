@@ -1,0 +1,169 @@
+"""tools/build_game.py's compile step (compile_gcc) with a stand-in compiler, no game files. On a PC
+with 16 GB the builder started 16 GCC runs at once, filled the memory and seemed to stall at "56 of 65
+compiled"; when it stopped, a compiler left running held the build folder (2026-12-15). Now the
+compilers at once are capped by the free memory, a file that fails or runs too long beside others is
+compiled again on its own, a quiet spell says what is still compiling, and every compiler is ended
+when the build stops."""
+import os
+import shutil
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / 'tools'))
+import build_game  # noqa: E402
+
+# The stand-in compiler: what it does with a file is written in the file. "fail-once" fails the
+# first time (a marker beside it remembers), "fail" always, "sleep N" takes N seconds; it notes its
+# pid beside the file, and with -shared it makes the output (the link).
+FAKE_CC = r'''
+import os, sys, time
+args = sys.argv[1:]
+out = args[args.index('-o') + 1]
+if '-shared' in args:
+    open(out, 'w').write('linked'); sys.exit(0)
+src = args[-1]
+open(src + '.pid', 'w').write(str(os.getpid()))
+words = open(src).read().split()
+if 'sleep' in words:
+    time.sleep(float(words[words.index('sleep') + 1]))
+if 'fail-once' in words and not os.path.exists(src + '.failed'):
+    open(src + '.failed', 'w').close(); print('cc1: out of memory allocating 65536 bytes'); sys.exit(1)
+if 'fail' in words:
+    print(src + ': error: something wrong'); sys.exit(1)
+open(out, 'w').write('object')
+'''
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
+class Compile(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix='buildcompile-'))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        cc = self.root / 'fakecc.py'
+        cc.write_text(FAKE_CC)
+        self.cmd = [sys.executable, str(cc)]
+        self.out = self.root / 'ds1'
+        self.out.mkdir()
+        self.said = []
+        for patch in (mock.patch.object(build_game, 'say', self.said.append),
+                      mock.patch.dict(os.environ, {'DS_BUILD_JOBS': '4'}),
+                      mock.patch.object(build_game, 'free_memory', return_value=None)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def sources(self, **files):
+        srcs = []
+        for name, text in files.items():
+            p = self.root / f'{name}.c'
+            p.write_text(text)
+            srcs.append(str(p))
+        return srcs
+
+    def compile(self, srcs):
+        tmp = self.out / 'game.so.new'
+        build_game.compile_gcc(str(self.out), self.cmd, [], srcs, str(tmp))
+        return tmp
+
+    def test_all_compile_and_link(self):
+        tmp = self.compile(self.sources(**{f'recomp_{i:03}': 'ok' for i in range(10)}))
+        self.assertEqual(tmp.read_text(), 'linked')
+        self.assertIn('      10 of 10 compiled', ' '.join(self.said))
+
+    def test_a_file_that_fails_beside_others_is_compiled_again_alone(self):
+        srcs = self.sources(recomp_000='fail-once sleep 0.3', recomp_001='sleep 0.6', recomp_002='ok', recomp_003='ok')
+        tmp = self.compile(srcs)
+        self.assertEqual(tmp.read_text(), 'linked')
+        self.assertTrue(any('recomp_000.c (code 1), with others compiling' in s and 'on its own' in s for s in self.said),
+                        self.said)
+
+    def test_a_file_that_fails_alone_too_stops_the_build(self):
+        srcs = self.sources(recomp_000='fail sleep 0.3', recomp_001='sleep 0.6', recomp_002='ok')
+        with self.assertRaises(build_game.BuildError) as stopped:
+            self.compile(srcs)
+        self.assertIn('recomp_000.c', str(stopped.exception))
+        self.assertIn('something wrong', str(stopped.exception))
+        self.assertEqual(sum('on its own' in s for s in self.said), 1, self.said)
+
+    def test_a_stopped_build_leaves_no_compiler_running(self):
+        """Ctrl+C (or any error) while compilers run: each is ended, none holds the build folder."""
+        srcs = self.sources(recomp_000='sleep 30', recomp_001='sleep 30', recomp_002='sleep 30')
+        sleeps = [0]
+        real_sleep = time.sleep
+
+        def interrupted(seconds):
+            sleeps[0] += 1
+            if sleeps[0] == 5:
+                raise KeyboardInterrupt
+            real_sleep(seconds)
+        t = time.perf_counter()
+        with mock.patch.object(build_game.time, 'sleep', interrupted), self.assertRaises(KeyboardInterrupt):
+            self.compile(srcs)
+        self.assertLess(time.perf_counter() - t, 20)
+        for s in srcs:
+            pid_file = Path(s + '.pid')
+            if os.name != 'nt' and pid_file.exists():
+                self.assertFalse(alive(int(pid_file.read_text())), f'{s} left running')
+
+    def test_a_file_failing_with_nothing_beside_it_is_not_tried_twice(self):
+        with mock.patch.dict(os.environ, {'DS_BUILD_JOBS': '1'}), self.assertRaises(build_game.BuildError):
+            self.compile(self.sources(recomp_000='fail-once'))
+        self.assertFalse(any('on its own' in s for s in self.said), self.said)
+
+    def test_a_compile_past_the_limit_is_stopped(self):
+        srcs = self.sources(recomp_000='sleep 30', recomp_001='ok')
+        with mock.patch.object(build_game, 'COMPILE_LIMIT', 1), self.assertRaises(build_game.BuildError) as stopped:
+            self.compile(srcs)
+        self.assertIn('recomp_000.c took over', str(stopped.exception))
+        self.assertTrue(any('compiled again on its own' in s for s in self.said), self.said)
+        if os.name != 'nt':
+            self.assertFalse(alive(int(Path(srcs[0] + '.pid').read_text())))
+
+    def test_a_quiet_spell_says_what_is_still_compiling(self):
+        with mock.patch.object(build_game, 'QUIET_LIMIT', 0.5), \
+                mock.patch.object(build_game, 'free_memory', return_value=3 << 30):
+            self.compile(self.sources(recomp_000='sleep 1.5', recomp_001='ok'))
+        line = [s for s in self.said if 'still compiling' in s]
+        self.assertTrue(line, self.said)
+        self.assertIn('recomp_000.c', line[0])
+        self.assertIn('3.0 GB of memory free', line[0])
+
+    def test_little_free_memory_runs_fewer_at_once(self):
+        srcs = self.sources(**{f'recomp_{i:03}': 'sleep 0.3' for i in range(6)})
+        running, most = set(), [0]
+        start = build_game.start_compile
+
+        def counted(*a):
+            r = start(*a)
+            running.add(r['process'])
+            most[0] = max(most[0], sum(p.poll() is None for p in running))
+            return r
+        # 600 MB free: 80% of it (480 MB) holds one 256 MB compile, not two.
+        with mock.patch.object(build_game, 'free_memory', return_value=600 << 20), \
+                mock.patch.object(build_game, 'start_compile', counted):
+            self.compile(srcs)
+        self.assertTrue(any('GCC 1 at a time, not 4' in s for s in self.said), self.said)
+        self.assertEqual(most[0], 1)
+
+    def test_the_need_of_a_file(self):
+        big = self.root / 'drv_11.c'
+        big.write_bytes(b' ' * (800 * 1024))
+        self.assertEqual(build_game.compile_need(str(big), True), 2000 << 20)
+        self.assertEqual(build_game.compile_need(str(big), False), 800 << 20)
+        small = self.sources(recomp_000='ok')[0]
+        self.assertEqual(build_game.compile_need(small, False), 256 << 20)
+
+
+if __name__ == '__main__':
+    unittest.main()

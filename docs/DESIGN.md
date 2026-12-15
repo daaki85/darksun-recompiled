@@ -533,6 +533,8 @@ per-function constant.)
   picker message's picture and closes it. `DS_WIDE_ITEM_TRACE`, `DS_WIDE_SHOP_TRACE`: log the item
   parchment's and the shop shelf's reads. `DS_RAV_REFERENCE=1`: the sequel's outer map drawn by the
   game's own sprite code instead of the native one. `DS_BUILD_ARGS`: extra arguments for the builder.
+  `DS_BUILD_JOBS=N`: the builder's GCC runs at once (default: the cores, at most 16, fewer when the free memory
+  holds fewer).
 - A miss prints the call chain and the bytes at the address; a timeout prints
   the last functions entered and where the game is.
 - `DS_SP_WATCH=<ss>:<sp>` (hex): the call chain the first time that stack goes below the mark.

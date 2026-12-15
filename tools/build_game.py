@@ -378,8 +378,122 @@ def cpu_times():
     return None
 
 
+# What one GCC run needs at its peak, per KB of C source (measured 2026-12-15 on Linux GCC: up to
+# 0.8 MB a KB, 1.7 GB for drv_11.c at -O1), with a margin for Windows' GCC: a build that started 16
+# at once on a PC with 16 GB filled its memory, swapped and seemed to stall at "56 of 65 compiled".
+MB = 1 << 20
+NEED_PER_KB = {'-O1': MB, '-Og': MB, 'driver': int(2.5 * MB)}
+NEED_LEAST = 256 * MB
+COMPILE_LIMIT = 900             # seconds one file may take before it is stopped (the longest takes ~35)
+QUIET_LIMIT = 30                # seconds with no line before the builder says what it is still compiling
+
+
+def free_memory():
+    """Bytes of memory free for new work now, or None where it cannot be read."""
+    if os.name == 'nt':
+        try:
+            import ctypes
+
+            class Status(ctypes.Structure):
+                _fields_ = [('dwLength', ctypes.c_ulong), ('dwMemoryLoad', ctypes.c_ulong)] + \
+                           [(n, ctypes.c_ulonglong) for n in ('total', 'avail', 'total_page', 'avail_page',
+                                                              'total_virtual', 'avail_virtual', 'avail_ext')]
+            st = Status(); st.dwLength = ctypes.sizeof(Status)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
+                return st.avail
+        except Exception:
+            pass
+        return None
+    try:
+        with open('/proc/meminfo') as f:
+            for line in f:
+                if line.startswith('MemAvailable:'):
+                    return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+def compile_need(src, driver_o1):
+    """The memory one compile of src may take at its peak (NEED_PER_KB)."""
+    per_kb = NEED_PER_KB['driver'] if driver_o1 else MB
+    return max(NEED_LEAST, os.path.getsize(src) // 1024 * per_kb)
+
+
+def compile_jobs():
+    """How many compilers at most: the cores (16 at most), or DS_BUILD_JOBS."""
+    try:
+        want = int(os.environ.get('DS_BUILD_JOBS', '0'))
+    except ValueError:
+        want = 0
+    return max(1, want if want > 0 else min(os.cpu_count() or 1, 16))
+
+
+def kill_on_exit():
+    """On Windows, put this builder in a job object that ends its compilers when it ends, however it
+    ends (its window closed, Ctrl+C): a compiler left running held the build folder, so it could not be
+    deleted (2026-12-15). Elsewhere the builder ends them itself (compile_gcc)."""
+    global JOB
+    if os.name != 'nt' or JOB:
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+        k = ctypes.windll.kernel32
+        k.CreateJobObjectW.restype = wintypes.HANDLE
+        k.GetCurrentProcess.restype = wintypes.HANDLE
+        k.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        k.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+
+        class Basic(ctypes.Structure):
+            _fields_ = [('PerProcessUserTimeLimit', ctypes.c_int64), ('PerJobUserTimeLimit', ctypes.c_int64),
+                        ('LimitFlags', wintypes.DWORD), ('MinimumWorkingSetSize', ctypes.c_size_t),
+                        ('MaximumWorkingSetSize', ctypes.c_size_t), ('ActiveProcessLimit', wintypes.DWORD),
+                        ('Affinity', ctypes.c_size_t), ('PriorityClass', wintypes.DWORD),
+                        ('SchedulingClass', wintypes.DWORD)]
+
+        class Extended(ctypes.Structure):
+            _fields_ = [('Basic', Basic), ('IoInfo', ctypes.c_uint64 * 6),
+                        ('ProcessMemoryLimit', ctypes.c_size_t), ('JobMemoryLimit', ctypes.c_size_t),
+                        ('PeakProcessMemoryUsed', ctypes.c_size_t), ('PeakJobMemoryUsed', ctypes.c_size_t)]
+        job = k.CreateJobObjectW(None, None)
+        info = Extended()
+        info.Basic.LimitFlags = 0x2000 | 0x800        # KILL_ON_JOB_CLOSE, BREAKAWAY_OK
+        if job and k.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)) and \
+                k.AssignProcessToJobObject(job, k.GetCurrentProcess()):
+            JOB = job                                 # (kept open: its handle closes as the builder ends)
+    except Exception:                                 # (a safety net only: never stop a build for it)
+        pass
+
+
+JOB = None
+
+
+def stop_all(running):
+    """End every compiler still running and wait for it: none is left holding the build folder."""
+    for r in running:
+        if r['process'].poll() is None:
+            try:
+                r['process'].kill()
+            except OSError:
+                pass
+    for r in running:
+        try:
+            r['process'].wait(timeout=30)
+        except (subprocess.TimeoutExpired, OSError):
+            pass
+        r['log'].close()
+
+
+def gb(n):
+    return f'{n / (1 << 30):.1f} GB'
+
+
 def compile_gcc(out, cmd, flags, srcs, tmp):
-    """GCC: each file on its own, as many at once as the machine has cores, then the link."""
+    """GCC: each file on its own, as many at once as the machine has cores and free memory, then the
+    link. A file that fails, or runs past COMPILE_LIMIT, while others were compiling (short of memory)
+    is compiled again on its own before the build is called failed; every compiler is ended when the
+    build stops, and a quiet half-minute says what is still compiling."""
     obj = os.path.join(out, 'obj')
     shutil.rmtree(obj, ignore_errors=True)
     os.makedirs(obj)
@@ -388,43 +502,95 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
     sound_drivers = {'drv_02.c', 'drv_08.c', 'drv_11.c', 'drv_17.c'}
     objects = {src: os.path.join(obj, os.path.splitext(os.path.basename(src))[0] + '.o')
                for src in srcs}
-    jobs = max(1, min(os.cpu_count() or 1, 16))
+
+    def opt_of(src):
+        name = os.path.basename(src)
+        return '-Og' if name.startswith('drv_') and name not in sound_drivers else '-O1'
+    need = {src: compile_need(src, os.path.basename(src) in sound_drivers) for src in srcs}
+    jobs = compile_jobs()
+    free = free_memory()
+    budget = int(free * 0.8) if free else None
+    if budget:
+        # As many at once as the biggest files fit in the memory free now (at least one).
+        fit, total = 0, 0
+        for src in sorted(srcs, key=lambda s: -need[s]):
+            total += need[src]
+            if total > budget:
+                break
+            fit += 1
+        if fit < jobs:
+            say(f'      {gb(free)} of memory free: GCC {max(1, fit)} at a time, not {jobs}')
+            jobs = max(1, fit)
     # Start large files first, but keep the original link order.
     pending = sorted(srcs, key=os.path.getsize)
+    alone = []                       # failed or too slow beside others: once more, on its own
+    tried_alone = set()
     running, done = [], 0
     say(f'      GCC, {jobs} at a time: {len(srcs)} files')
     initial_cpu = cpu_times() if PROFILE is not None else None
-    t0 = time.perf_counter()
-    while pending or running:
-        while pending and len(running) < jobs:
-            src = pending.pop()
-            name = os.path.basename(src)
-            opt = '-Og' if name.startswith('drv_') and name not in sound_drivers else '-O1'
-            o = objects[src]
-            log = open(o + '.log', 'w')
-            started = time.perf_counter()
-            argv = cmd + ['-c', opt, '-fno-strict-aliasing'] + flags + ['-o', o, src]
-            process = subprocess.Popen(argv, cwd=out, stdout=log, stderr=subprocess.STDOUT,
-                                       creationflags=NO_WINDOW, env=compiler_env(cmd))
-            running.append((process, log, o, started))
-        time.sleep(0.2)
-        for r in list(running):
-            if r[0].poll() is None:
-                continue
-            if PROFILE is not None:
-                name = os.path.basename(os.path.splitext(r[2])[0]) + '.c'
-                PROFILE['files'][name] = time.perf_counter() - r[3]
-            running.remove(r); r[1].close()
-            text = open(r[2] + '.log', errors='replace').read()
-            if LOG and text.strip():
-                LOG.write(text); LOG.flush()
-            if r[0].returncode != 0:
-                for x in running:
-                    x[0].kill()
-                raise BuildError('the compiler stopped:\n' + '\n'.join(text.splitlines()[-15:]))
-            done += 1
-            if done % 8 == 0 or done == len(srcs):
-                say(f'      {done} of {len(srcs)} compiled ({int(time.perf_counter() - t0)} s)')
+    t0 = last_line = started = time.perf_counter()
+    try:
+        while pending or running or alone:
+            # (a file to try again alone waits until nothing else runs; the others wait for it)
+            while not running and alone:
+                src = alone.pop()
+                tried_alone.add(src)
+                running.append(start_compile(cmd, flags, out, src, objects[src], opt_of(src)))
+                started = running[-1]['started']
+            while pending and not alone and len(running) < jobs:
+                src = pending[-1]
+                in_use = sum(need[r['src']] for r in running)
+                if running and budget and in_use + need[src] > budget:
+                    break                                          # (not now: wait for memory)
+                now_free = free_memory() if running else None
+                if now_free is not None and now_free < min(need[src], 512 * MB):
+                    break
+                pending.pop()
+                running.append(start_compile(cmd, flags, out, src, objects[src], opt_of(src)))
+                started = running[-1]['started']
+            for r in running:
+                r['beside'] = max(r['beside'], len(running) - 1)
+            time.sleep(0.2)
+            now = time.perf_counter()
+            for r in list(running):
+                code = r['process'].poll()
+                slow = code is None and now - r['started'] > COMPILE_LIMIT
+                if code is None and not slow:
+                    continue
+                name = os.path.basename(r['src'])
+                if slow:
+                    r['process'].kill()
+                    r['process'].wait()
+                if PROFILE is not None:
+                    PROFILE['files'][name] = now - r['started']
+                running.remove(r); r['log'].close()
+                with open(r['obj'] + '.log', errors='replace') as f:
+                    text = f.read()
+                if LOG and text.strip():
+                    LOG.write(text); LOG.flush()
+                if slow or code != 0:
+                    why = (f'{name} took over {COMPILE_LIMIT // 60} minutes' if slow
+                           else f'the compiler stopped on {name} (code {code})')
+                    if r['beside'] and r['src'] not in tried_alone:
+                        say(f'      {why}, with others compiling (short of memory?): '
+                            f'it is compiled again on its own')
+                        alone.append(r['src'])
+                        last_line = now
+                        continue
+                    raise BuildError(why + ':\n' + '\n'.join(text.splitlines()[-15:]))
+                done += 1
+                if done % 8 == 0 or done == len(srcs):
+                    say(f'      {done} of {len(srcs)} compiled ({int(now - t0)} s)')
+                    last_line = now
+            if running and now - last_line >= QUIET_LIMIT:
+                names = ', '.join(f"{os.path.basename(r['src'])} ({int(now - r['started'])} s)"
+                                  for r in sorted(running, key=lambda r: r['started']))
+                free = free_memory()
+                say(f'      {done} of {len(srcs)} compiled ({int(now - t0)} s); still compiling {names}'
+                    + (f'; {gb(free)} of memory free' if free is not None else ''))
+                last_line = now
+    finally:
+        stop_all(running)
     link = time.perf_counter()
     if initial_cpu is not None:
         end_cpu = cpu_times()
@@ -435,6 +601,15 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
         PROFILE.update(jobs=jobs, compile=link - t0, link=time.perf_counter() - link,
                        tail=link - started)
     shutil.rmtree(obj, ignore_errors=True)
+
+
+def start_compile(cmd, flags, out, src, o, opt):
+    log = open(o + '.log', 'w')
+    argv = cmd + ['-c', opt, '-fno-strict-aliasing'] + flags + ['-o', o, src]
+    process = subprocess.Popen(argv, cwd=out, stdout=log, stderr=subprocess.STDOUT,
+                               creationflags=NO_WINDOW, env=compiler_env(cmd))
+    return {'process': process, 'log': log, 'obj': o, 'src': src, 'started': time.perf_counter(),
+            'beside': 0}                  # (the most compilers that ran beside it)
 
 
 # ---- one game -----------------------------------------------------------------------------------------
@@ -646,6 +821,7 @@ def front_window():
 def build_with_log(a):
     global LOG
     front_window()
+    kill_on_exit()
     LOG = open(os.path.join(a.out, 'build.log'), 'w')
     t0 = time.perf_counter()
     say(f'Dark Sun Recompiled: building {a.tag} from {a.game}' + (f' and {a.mod_dos}' if a.mod_dos else ''))
