@@ -11,8 +11,9 @@ Daaki's build of ds1o stuck at "56 of 65 compiled" with GCC 16 at a time and the
   Windows swapped until the build seemed to hang. The files at once are now as many as fit in 80% of the memory free
   when the compile starts (each file's need by its size), and a new one starts only while the memory holds it.
   `DS_BUILD_JOBS=N` sets the number by hand.
-- A file whose compile fails, or runs past 15 minutes, while others compile is compiled again on its own (out of
-  memory beside the others) before the build is called failed; a file that fails on its own stops it as before.
+- A file whose compile fails beside others, or runs past 30 minutes with others still compiling, is compiled again
+  on its own (out of memory beside the others) before the build is called failed; a file that fails on its own stops
+  it as before, and one compiling alone is never stopped for its time (on Daaki's PC one file took over 9 minutes).
 - Progress a player can see (Daaki's ask): ten seconds with no new line say how far the compile is (files and per
   cent, the time spent), which files are still compiling and for how long, and the memory free; every other step
   that runs longer than ten seconds (the lifter, the link) says it is still working, with the time.

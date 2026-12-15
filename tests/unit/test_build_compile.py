@@ -122,14 +122,12 @@ class Compile(unittest.TestCase):
             self.compile(self.sources(recomp_000='fail-once'))
         self.assertFalse(any('on its own' in s for s in self.said), self.said)
 
-    def test_a_compile_past_the_limit_is_stopped(self):
-        srcs = self.sources(recomp_000='sleep 30', recomp_001='ok')
-        with mock.patch.object(build_game, 'COMPILE_LIMIT', 1), self.assertRaises(build_game.BuildError) as stopped:
-            self.compile(srcs)
-        self.assertIn('recomp_000.c took over', str(stopped.exception))
-        self.assertTrue(any('compiled again on its own' in s for s in self.said), self.said)
-        if os.name != 'nt':
-            self.assertFalse(alive(int(Path(srcs[0] + '.pid').read_text())))
+    def test_a_compile_past_the_limit_beside_others_is_compiled_again_alone(self):
+        srcs = self.sources(recomp_000='sleep 2', recomp_001='sleep 1.5')
+        with mock.patch.object(build_game, 'COMPILE_LIMIT', 0.5):
+            tmp = self.compile(srcs)
+        self.assertEqual(tmp.read_text(), 'linked')        # (alone, it is never stopped for its time)
+        self.assertTrue(any('took over' in s and 'compiled again on its own' in s for s in self.said), self.said)
 
     def test_a_quiet_spell_says_what_is_still_compiling(self):
         with mock.patch.object(build_game, 'QUIET_LIMIT', 0.5), \

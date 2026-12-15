@@ -406,7 +406,8 @@ def cpu_times():
 MB = 1 << 20
 NEED_PER_KB = {'-O1': MB, '-Og': MB, 'driver': int(2.5 * MB)}
 NEED_LEAST = 256 * MB
-COMPILE_LIMIT = 900             # seconds one file may take before it is stopped (the longest takes ~35)
+COMPILE_LIMIT = 1800            # seconds a file may take beside others before it is compiled again alone
+                                # (35 s at most on Linux; one took over 9 minutes on Daaki's PC, 16 at once)
 QUIET_LIMIT = 10                # seconds with no line before the builder says what it is still at
 
 
@@ -513,7 +514,7 @@ def gb(n):
 
 def compile_gcc(out, cmd, flags, srcs, tmp):
     """GCC: each file on its own, as many at once as the machine has cores and free memory, then the
-    link. A file that fails, or runs past COMPILE_LIMIT, while others were compiling (short of memory)
+    link. A file that fails, or runs past COMPILE_LIMIT with others still compiling (short of memory)
     is compiled again on its own before the build is called failed; every compiler is ended when the
     build stops, and ten seconds with no line say what is still compiling."""
     obj = os.path.join(out, 'obj')
@@ -576,7 +577,9 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
             now = time.perf_counter()
             for r in list(running):
                 code = r['process'].poll()
-                slow = code is None and now - r['started'] > COMPILE_LIMIT
+                # (a file compiling alone is never stopped for time: on a slow PC it may just be slow)
+                slow = (code is None and len(running) > 1 and r['src'] not in tried_alone
+                        and now - r['started'] > COMPILE_LIMIT)
                 if code is None and not slow:
                     continue
                 name = os.path.basename(r['src'])
@@ -591,7 +594,7 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
                 if LOG and text.strip():
                     LOG.write(text); LOG.flush()
                 if slow or code != 0:
-                    why = (f'{name} took over {COMPILE_LIMIT // 60} minutes' if slow
+                    why = (f'{name} took over {elapsed(COMPILE_LIMIT)}' if slow
                            else f'the compiler stopped on {name} (code {code})')
                     if r['beside'] and r['src'] not in tried_alone:
                         say(f'      {why}, with others compiling (short of memory?): '
