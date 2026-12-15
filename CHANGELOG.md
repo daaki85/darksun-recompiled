@@ -4,6 +4,24 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**DOS, XMS, the Sound Blaster, the drivers and the clock as DOS and the hardware have them: Codex's runtime review**
+(issues #215-#223, #227, #228, #232; both games, all in the runtime they share; each found with an interrupt-level
+test of Codex's, none seen in a play)
+- INT 21h: a create with no file handle left (3Ch, 5Bh) is "too many open files" before the disk is touched (an old
+  save was emptied, or a new file made, first; #215). A host path longer than the runtime's room for one is "path not
+  found" (cut short it named another file, and a create emptied that one; #216). A read-only file is not deleted
+  (41h: "access denied", as DOS and Windows refuse; #217), a handle opened to read cannot cut its file (40h with
+  CX=0; #218), and a search's DTA has the read-only bit 43h gives (#219). A block asked to grow past what there is
+  (4Ah) grows as far as it can, AX=8 and that size in BX, as DOS and DOSBox grow it (#227).
+- XMS: function 08h's largest block is one 09h can give (after a free it said all that was free, in pieces, and an
+  empty block, 09h with DX=0, no longer takes room from 09h and 0Fh; #220),
+  0Eh counts the handles left (it said 32 always; #221), and a move that reaches into video memory from below
+  A0000h puts those bytes through the VGA (they went into the memory under the planes; #228).
+- The Sound Blaster's DSP keeps all 45 bytes of E3h's copyright reply (an 8-byte ring lost them; #223); a sound
+  driver loaded where another was runs its own routines (#232); and the host's clock no longer goes back to 0 after
+  5 hours 7 minutes on Linux (#222). Tests in `tests/dos_files.c`, `tests/bios_text.c`, `tests/sb_dsp.c`,
+  `tests/ail_reload.c` and `tests/host_clock.c` (`tests/sound_units.sh` runs the last two).
+
 ## 0.2.5 alpha (15 December 2026; for Obsidian Edition 2.21.5)
 
 **Entry lists for the mod's dwarves' and halflings' saves** (mod PR daaki85/darksun-obsidian-edition#868: Dark Sun's

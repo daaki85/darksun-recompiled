@@ -29,7 +29,10 @@ uint64_t host_us(void)
 {
     static uint64_t base, freq;
     if (!freq) { freq = SDL_GetPerformanceFrequency(); base = SDL_GetPerformanceCounter(); }
-    return (SDL_GetPerformanceCounter() - base) * 1000000ull / freq;
+    /* (whole seconds and the rest apart: the ticks times a million came round past 2^64 after 5 hours 7 minutes
+     * at a nanosecond counter, and the clock went back to 0) */
+    uint64_t ticks = SDL_GetPerformanceCounter() - base;
+    return ticks / freq * 1000000ull + ticks % freq * 1000000ull / freq;
 }
 
 void host_sleep_us(unsigned us) { SDL_Delay(us >= 1000 ? us / 1000 : 1); }

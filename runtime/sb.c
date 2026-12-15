@@ -21,11 +21,14 @@
 #define SB_BASE 0x220
 #define SB_IRQ  5
 #define SB_DMA  1
+/* Room for the replies not read yet: E3h's, the longest, is 45 bytes (eight came round on its first ones and
+ * left "992." and a zero). A power of two, for the ring's mask. */
+#define DSP_OUT 64
 
 static struct {
     int reset_state;             /* 1 after a 1 written to 226h */
     uint8_t cmd[8]; int cmd_n, cmd_need;
-    uint8_t out[8]; int out_r, out_w;
+    uint8_t out[DSP_OUT]; int out_r, out_w;   /* replies not read yet: out_w - out_r of them */
     int speaker;
     uint8_t tc;                  /* time constant: rate = 1e6 / (256 - tc) */
     unsigned block;              /* DSP block length, bytes (as set by 48h/14h) - 1 */
@@ -44,7 +47,7 @@ static double g_pos;             /* fractional sample position in the DMA stream
 static int g_last;               /* the last sample taken: the level the output is moving to, or holds */
 static int g_prev;               /* the one before it: the level the output is moving from */
 
-static void dsp_out(uint8_t v) { dsp.out[dsp.out_w++ & 7] = v; }
+static void dsp_out(uint8_t v) { if (dsp.out_w - dsp.out_r < DSP_OUT) dsp.out[dsp.out_w++ & (DSP_OUT - 1)] = v; }   /* (full: dropped, the rest kept) */
 
 static void dma_reload(int ch)
 {
@@ -115,7 +118,7 @@ int sb_port_in(uint16_t port, uint8_t *v)
     }
     switch (port) {
     case SB_BASE + 0xA:                                   /* read data */
-        *v = dsp.out_r != dsp.out_w ? dsp.out[dsp.out_r++ & 7] : 0xFF;
+        *v = dsp.out_r != dsp.out_w ? dsp.out[dsp.out_r++ & (DSP_OUT - 1)] : 0xFF;
         return 1;
     case SB_BASE + 0xC: *v = 0x7F; return 1;              /* ready for a command */
     case SB_BASE + 0xE:                                   /* data available; reading acknowledges the IRQ */

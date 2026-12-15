@@ -5,7 +5,9 @@
  *
  * And the XMS driver's move (function 0Bh) to and from video memory, which goes through the VGA: a
  * length so large that the end of the move comes round past 4 GB is refused, not taken for a move
- * inside video memory.
+ * inside video memory; a move partly in video memory puts those bytes through the VGA and the rest in memory.
+ * Function 08h's largest block is one 09h can give (the free kilobytes may lie in pieces), and 0Eh's count
+ * of free handles is the handles not taken.
  *
  * And the mouse driver's limits (INT 33h functions 07h and 08h), which a driver takes in either
  * order: a maximum given first does not mirror the pointer, and limits one apart the wrong way
@@ -13,6 +15,7 @@
  * the default limits back, as a driver does; function 09h (the pointer's shape), which each game calls
  * once, is taken (the runtime draws no driver pointer: the games draw their own). */
 #include "../runtime/runtime.h"
+#include "../runtime/xms.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -86,7 +89,7 @@ static void mouse_to(uint16_t x, uint16_t y) { set_x = set_y = -1; mouse(4, x, y
 
 int main(void)
 {
-    cpu.mem = calloc(1, MEM_SIZE); assert(cpu.mem);
+    cpu.mem = calloc(1, MEM_SIZE + XMS_KB * 1024u); assert(cpu.mem);   /* (memory, and the XMS pool after it) */
     g_cpu = &cpu;
     for (unsigned i = 0; i < DS_CODE_N; i++) code_base[i] = (DS_CODE_LO + i) << 4;
     uint8_t *cells = bios_text_mem(&cpu);
@@ -131,6 +134,44 @@ int main(void)
     xms_move(0xFFFFFFF0u, 0, 0xA0000000, 0, 0x50000000);    /* (video memory at one end only) */
     assert(cpu.ax == 0 && cpu.bl == 0xA7);
     alarm(0);
+    /* ... and a move that starts below A0000h and ends in it: the bytes below go to memory, the rest through the
+     * VGA (they were all put in the memory array under the planes, and the picture lost them) */
+    memset(video, 0, 4); memcpy(cpu.mem + 0x40000, "\1\2\3\4", 4);
+    xms_move(4, 0, 0x40000000, 0, 0x9FFF000E);              /* 9FFF:000E is A0000h - 2 */
+    assert(cpu.ax == 1 && cpu.mem[0x9FFFE] == 1 && cpu.mem[0x9FFFF] == 2 && video[0] == 3 && video[1] == 4);
+    assert(!cpu.mem[0xA0000] && !cpu.mem[0xA0001]);
+    memset(cpu.mem + 0x50000, 0, 4);
+    xms_move(4, 0, 0x9FFF000E, 0, 0x50000000);              /* (and read back from there the same way) */
+    assert(cpu.ax == 1 && !memcmp(cpu.mem + 0x50000, "\1\2\3\4", 4));
+
+    /* XMS function 08h: AX is the largest block 09h can give, DX all that is free. Three blocks of 4 MB, the middle
+     * one freed: 8 MB free, in two gaps of 4 (AX was 8 MB, and a request for that failed) */
+    uint16_t xh[3];
+    for (int i = 0; i < 3; i++) { cpu.ah = 0x09; cpu.dx = 4096; xms_service(&cpu); assert(cpu.ax == 1); xh[i] = cpu.dx; }
+    cpu.ah = 0x0A; cpu.dx = xh[1]; xms_service(&cpu); assert(cpu.ax == 1);
+    cpu.ah = 0x08; xms_service(&cpu);
+    assert(cpu.ax == 4096 && cpu.dx == 8192);
+    cpu.ah = 0x09; cpu.dx = cpu.ax; xms_service(&cpu); assert(cpu.ax == 1); xh[1] = cpu.dx;
+    for (int i = 0; i < 3; i++) { cpu.ah = 0x0A; cpu.dx = xh[i]; xms_service(&cpu); assert(cpu.ax == 1); }
+    cpu.ah = 0x08; xms_service(&cpu);
+    assert(cpu.ax == XMS_KB && cpu.dx == XMS_KB);
+    /* ... and an empty block (09h with DX=0 gives a handle) takes no room: it kept 09h from the start of the pool */
+    cpu.ah = 0x09; cpu.dx = 1; xms_service(&cpu); assert(cpu.ax == 1); xh[0] = cpu.dx;
+    cpu.ah = 0x09; cpu.dx = 0; xms_service(&cpu); assert(cpu.ax == 1); xh[1] = cpu.dx;
+    cpu.ah = 0x0A; cpu.dx = xh[0]; xms_service(&cpu); assert(cpu.ax == 1);
+    cpu.ah = 0x08; xms_service(&cpu); assert(cpu.ax == XMS_KB && cpu.dx == XMS_KB);
+    cpu.ah = 0x09; cpu.dx = cpu.ax; xms_service(&cpu); assert(cpu.ax == 1); xh[0] = cpu.dx;
+    cpu.ah = 0x0F; cpu.dx = xh[0]; cpu.bx = 8; xms_service(&cpu); assert(cpu.ax == 1);   /* (and a resize in its own place) */
+    cpu.ah = 0x0F; cpu.dx = xh[0]; cpu.bx = XMS_KB; xms_service(&cpu); assert(cpu.ax == 1);
+    for (int i = 0; i < 2; i++) { cpu.ah = 0x0A; cpu.dx = xh[i]; xms_service(&cpu); assert(cpu.ax == 1); }
+    /* XMS function 0Eh: BL is the handles still free (63 in all; it said 32 whatever was taken) */
+    uint16_t taken[63];
+    for (int n = 1; n <= 63; n++) {
+        cpu.ah = 0x09; cpu.dx = 1; xms_service(&cpu); assert(cpu.ax == 1); taken[n - 1] = cpu.dx;
+        cpu.ah = 0x0E; xms_service(&cpu); assert(cpu.ax == 1 && cpu.dx == 1 && cpu.bl == 63 - n);
+    }
+    cpu.ah = 0x09; cpu.dx = 1; xms_service(&cpu); assert(cpu.ax == 0 && cpu.bl == 0xA1);
+    for (int n = 0; n < 63; n++) { cpu.ah = 0x0A; cpu.dx = taken[n]; xms_service(&cpu); assert(cpu.ax == 1); }
 
     /* The mouse driver's limits. The pointer's place on the game's screen (320x200 here) is spread over them:
      * its left edge is the minimum across, its right edge the maximum ... */
