@@ -275,7 +275,8 @@ kinds picked (`BOARD_SPECS`, kind + 1 each: SL 4, the sequel 8; `BOARD_WHO` the 
 the sheet back. At DONE `BOARD_PUT` puts them in before the helper asks, so no weapon window opens
 then unless picks are left. The button shows once specs are due, as `LV_DUE` counts them (a gladiator
 2, 3 from 6th level, 4 from 9th; a fighter or ranger 1; else one of those four kits 1), and only
-with a helper that has `BOARD_WEAPONS`; a new board clears `BOARD_WHO`. The weapon window is bigger
+with a helper that has `BOARD_WEAPONS`; a new board clears `BOARD_WHO`, and so does another race,
+class, kit or sphere once picks were made (not while a pick window is up, so DONE keeps them; #207). The weapon window is bigger
 than the psionicists' and could not open while the creation screen held its pictures under
 DOSBox ("Failed to open window": why the helpers ask after DONE there); on Recompiled, whose far
 heap has room above 1 MB (#172), it opens from the board in both games, and again after a second

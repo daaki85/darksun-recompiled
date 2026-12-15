@@ -27,9 +27,11 @@ Coin at the leader's neck lights the cobbles around the party and the corner of 
   and its music from GOG's OGG tracks.
 - **A wide view.** The map fills a 16:9 window around the game's own view, with the interface at
   its usual size in the middle. **The mouse wheel zooms the map** in five steps (2x to 5x, 3x at
-  first), and a click on the extra map walks the party there. The inventory, shops, conversations
-  and character creation have wide layouts of their own; every other window opens over the
-  darkened map. `DS_WIDE=0` brings back the original 4:3 picture.
+  first), and a click on the extra map walks the party there. The inventory, shops and
+  conversations have wide layouts of their own, and so, with the mod, does character creation,
+  whose board picks a new character's spells, psionic powers and weapon specialties in the game's
+  own windows before DONE; every other window opens over the darkened map. `DS_WIDE=0` brings back
+  the original 4:3 picture.
 - **The [Obsidian Edition](https://github.com/daaki85/darksun-obsidian-edition) mod**, in both
   games. Unzip the program into the mod's folder and its picker gets two OBSIDIAN EDITION
   buttons; the mod's Loader then starts the game on this program instead of DOSBox, with its kits,
@@ -45,7 +47,8 @@ Coin at the leader's neck lights the cobbles around the party and the corner of 
   on by default; from the mod's 2.21.0).
 - **Sound** as the games had it: FM music on an emulated OPL3, digital speech and effects through
   an emulated Sound Blaster, and, with your own ROMs or patches, Roland MT-32 or Gravis UltraSound
-  music.
+  music. Speech, effects and music play as loud as in GOG's DOSBox, and the game menu's SOUND
+  EFFECT VOLUME bar works.
 - **Reports you can send.** `dsun.log` beside `dsun.exe` says what the program did. With the mod,
   the Loader's **freeze report** reads the program's own status record (where the game's code was,
   whether the window and the game still run) and writes a report by itself when the window stops
@@ -125,15 +128,33 @@ out of every release.
 ## Made with AI
 
 This project is written with AI assistance: its code, tools and documentation are written with
-Claude, Anthropic's AI model, and checked against the games running in DOSBox. Its maintainer
-directs the work, plays the builds and decides what goes in.
+Claude, Anthropic's AI model, and checked against the games running in DOSBox. Codex, OpenAI's
+coding model, reviews its pull requests and has reported issues (#179 to #183, #187); many fixes
+in the changelog came from its reviews. Its maintainer directs the work, plays the builds and
+decides what goes in.
 
 ## Credits
 
 - [pcrecomp](https://github.com/sp00nznet/pcrecomp) (MIT): the x86-16
   decoder, the lifter and the CPU model the generated code runs on.
 - [OpenDS](https://github.com/VirInvictus/opends) (MIT): the documentation of
-  DSUN.EXE's Borland overlay format that `build_image.py` follows.
+  DSUN.EXE's Borland overlay format that `build_image.py` follows, the GFF archive format
+  `tools/gff.py` reads, and the function names a build can take as comments (`tools/syms.py`).
+- [Nuked OPL3](https://github.com/nukeykt/Nuked-OPL3) (LGPL-2.1): the FM chip's emulation.
+- [Munt](https://github.com/munt/munt)'s mt32emu (LGPL-2.1): the Roland MT-32, with the
+  player's own ROMs.
+- [stb_vorbis](https://github.com/nothings/stb) (public domain or MIT): Wake of the Ravager's
+  OGG music tracks.
+- [SDL2](https://www.libsdl.org/) (zlib): the window, the sound output and the input.
+- [Spleen](https://github.com/fcambus/spleen) (BSD-2-Clause): the 8x16 font of the transfer
+  utility's text screen.
+- The Windows release's builder carries [TinyCC](https://github.com/TinyCC/tinycc) (LGPL-2.1),
+  [NASM](https://www.nasm.us/) (BSD-2-Clause), Python's embeddable package (PSF licence) and
+  MSYS2's MinGW-w64 GCC (GPL-3, with GCC's runtime library exception), each with its licence
+  and where its source is.
+- [DOSBox](https://www.dosbox.com/) 0.74, the emulator GOG sells both games in: the reference
+  everything is checked against. The sound levels follow its mixer's rules, read from its
+  source and measured on it, and written anew here (`runtime/opl.c`, `runtime/sb.c`).
 
 ## License
 
