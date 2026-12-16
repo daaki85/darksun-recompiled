@@ -879,7 +879,7 @@ static void character_names(uint32_t *dst,const PartyText *row)
 /* PROTOTYPE (Tyrian date mock-up, not for merging): DS_MOCK_BORN="day|year;day|year;..." in the
  * Loader's party rows' order gives each member a birthday and a birth year, drawn on the sheet
  * with REAC and AGE moved left to make room. */
-#define SHEET_DROP 16   /* (PROTOTYPE: Saving throws and Skills and all below, down for the year line, Daaki 2026-12-16) */
+#define SHEET_DROP 8   /* (PROTOTYPE: Saving throws and Skills and all below, down for the year line, Daaki 2026-12-16) */
 #ifndef BORN_YEAR_Y
 #define BORN_YEAR_Y 348   /* (PROTOTYPE: the year line under the birthday) */
 #endif
@@ -986,7 +986,7 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
     int hit_x=298+conversation_line_width("T",1);
     int rows=0;
     for (int y=122;y<=164;y+=7) rows+=inventory_dice_row(live,ink,y);
-    int spacing=rows>3?34-SHEET_DROP/4:42;  /* three equipped weapons plus a racial bite */
+    int spacing=rows>3?34-SHEET_DROP/4:36;  /* three equipped weapons plus a racial bite */
     int n=0;
     for (int y=122;y<=164 && n<4;y+=7) {
         if (!field_width(live,ink,236,y,60)) continue;
