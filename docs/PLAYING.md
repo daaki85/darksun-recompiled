@@ -191,7 +191,7 @@ first time you start that game:
 
 ![The build question with the Obsidian Edition: Not now, Build both and Build it, each shown lit with its double gold edge as the mouse is over it](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/build-question-hover.png)
 
-![The picker: the two games with the Obsidian Edition and the two as GOG ships them, numbered, the second lit under the mouse](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/picker-hover.png)
+![The picker with Shattered Lands built and nothing else: rows 1 and 2 the two games with the Obsidian Edition, rows 3 and 4 the two as GOG ships them, row 5 the party transfer (shown only when both games are found). Row 3, built, says Launch and has a Rebuild button, and is lit under the mouse; the others say Build. Row 1 keeps a lit edge as Return's choice](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/picker-hover.png)
 
 The picker says what each button does: **Launch** before a game that is
 built and starts at once, **Build** before one that is made first. A built
