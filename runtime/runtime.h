@@ -104,7 +104,7 @@ enum { HP_BLIT, HP_SHOWN, HP_PSEG, HP_PAGE, HP_POINTER_DS, HP_OFF, HP_SEG, HP_TO
 extern const GameDesc *g_game;                /* the one running */
 /* A button of the start-up picker. MOD: the Obsidian Edition's. STATE: PICK_BUILD or PICK_LAUNCH, the
  * word before the label (the game is built yet, or not), with a Rebuild button beside a built one. */
-enum { PICK_PLAIN, PICK_BUILD, PICK_LAUNCH };
+enum { PICK_PLAIN, PICK_BUILD, PICK_LAUNCH, PICK_TRANSFER };
 typedef struct { const char *label, *note; int mod, state; } PickEntry;
 typedef struct BuildMeter BuildMeter;
 BuildMeter *meter_open(const char *game, int mod);

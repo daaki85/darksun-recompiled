@@ -169,6 +169,7 @@ decides what goes in.
 
 ## License
 
+The picker horizon, jewels, lettering, borders and markers are original artwork under the [MIT license](LICENSE).
 The project's own code, tools and documentation are under the [MIT license](LICENSE).
 The build meter, lettering, jewel and stone artwork is original to this project and uses the same MIT license.
 That covers nothing of the game: the code translated from `DSUN.EXE` and every file
