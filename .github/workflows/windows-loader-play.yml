@@ -35,7 +35,7 @@ on:
   # (a change to the check itself, on a branch, plays the default scenarios on main's newest build)
   push:
     branches-ignore: [main]
-    paths: ['tests/windows_play/**', 'tests/windows_loader_play.py', 'tests/windows_desktop_check.py',
+    paths: ['tests/windows_play/**', 'tests/windows_loader_play.py', 'tests/windows_desktop_check.py', 'tests/windows_transfer_check.py',
             '.github/workflows/windows-loader-play.yml']
 permissions:
   contents: read
@@ -144,6 +144,19 @@ jobs:
             --mod mod/obsidian-edition --sl-dir game/ds1 --out out/desktop | tee -a play.txt; status=${PIPESTATUS[0]}
           { echo "### desktop"; echo '```'; grep -v '^picture' play.txt | tail -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $status
+      # The "sl" scenario also takes a party across with the picker's own "Transfer a party" button, the
+      # mod's Loader's (`dsloader transfer`): the picker, the Loader's file window, its question, its report,
+      # the picker again (tests/windows_transfer_check.py; a party whose items the Loader must make).
+      - name: The picker's party transfer through the Loader, on the desktop
+        if: always() && matrix.scenario == 'sl'
+        timeout-minutes: 10
+        run: |
+          set +e
+          python tests/windows_transfer_check.py --dsun rel/darksun-recompiled/dsun.exe \
+            --mod mod/obsidian-edition --sl-dir game/ds1 --rav-dir game/ds2 \
+            --save mod/playtest/saves/trap-user/SAVE01.SAV --out out/transfer | tee -a play.txt; status=${PIPESTATUS[0]}
+          { echo "### transfer"; echo '```'; grep -v '^picture' play.txt | tail -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
       - name: The pictures and logs, encrypted
         if: always()
         run: |
@@ -186,6 +199,7 @@ jobs:
                   frames[0].save('pack/play.gif', save_all=True, append_images=frames[1:], duration=500, loop=0, optimize=True)
           PY
           [ -d out/desktop ] && cp out/desktop/* pack/
+          [ -d out/transfer ] && for f in out/transfer/*; do [ -f "$f" ] && cp "$f" "pack/transfer-$(basename "$f")"; done
           for f in out/dsun.log out/build.log out/play.log out/party.txt play.txt; do [ -f "$f" ] && cp "$f" pack/; done
           for d in out/run*; do [ -f "$d/dsun.log" ] && cp "$d/dsun.log" "pack/$(basename "$d")_dsun.log"; done
           tar -cf shots.tar pack
