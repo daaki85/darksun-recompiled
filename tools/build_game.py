@@ -672,7 +672,7 @@ def run_saying(argv, **kw):
                     say(f'      still working ({elapsed(now - t0)})' + (f': {doing}' if doing else ''))
                     last = now
         finally:
-            if p.poll() is None:
+            if p.poll() is None or p.returncode != 0:   # (a driver that died may leave collect2 and ld: #252)
                 kill_tree(p); p.wait()
         said.seek(0)
         out = said.read().decode('utf-8', 'replace').replace('\r\n', '\n')
