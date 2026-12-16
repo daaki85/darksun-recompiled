@@ -70,6 +70,15 @@ int main(void)
     assert(!creation_covering(3011, 0, 0, 320, 200) && !creation_covering(19503, 0, 0, 320, 200));
     assert(!creation_covering(3022, 210, 88, 110, 64) && !creation_covering(3021, 53, 9, 214, 182));
     assert(!creation_covering(17500, 65, 41, 189, 117));
+    /* The BORN line's birthday, the Loader's tyrcalendar.birthday's (its test has the same names) */
+    assert(creation_birthday("Gerakis", 5) == 76 && creation_birthday("Dag", 1) == 337);
+    char line[32];
+    creation_born_line("Gerakis", 5, line, sizeof line);
+    assert(!strcmp(line, "BORN: 16 FORTUARY"));
+    creation_born_line("", 5, line, sizeof line);
+    assert(!line[0]);
+    creation_born_line("Gerakis", 0, line, sizeof line);
+    assert(!line[0]);
         char bad[] = "DSS1\n";
     assert(creation_index_parse(bad, strlen(bad)) == 0 && !creation_find("class 3"));
     return 0;
