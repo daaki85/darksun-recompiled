@@ -574,7 +574,7 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         const char *dir[2] = { NULL, NULL };            /* each game's folder: Shattered Lands, Wake of the Ravager */
         for (int i = 0; i < n; i++) dir[!strcmp(found[i]->tag, "ds2")] = dirs[i];
         const char *root = find_mod_root();
-        PickEntry e[5]; int k = 0;
+        PickEntry e[6]; int k = 0;
         for (int sequel = 0; sequel < 2; sequel++) {     /* 0, 1: the mod's; 2, 3: the plain games */
             const GameDesc *o = by_tag(sequel ? "ds2o" : "ds1o");
             int ready = dir[sequel] && o && root;
@@ -592,8 +592,19 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
                             : (sequel ? "Not found yet: click to show where Wake of the Ravager is"
                                       : "Not found yet: click to show where Shattered Lands is"), 0,
                 !dir[sequel] ? PICK_PLAIN : game_built(by_tag(sequel ? "ds2" : "ds1"), NULL, dir[sequel]) ? PICK_LAUNCH : PICK_BUILD };
-        int with_ct = dir[0] && dir[1] && by_tag("ct");
-        if (with_ct) e[k++] = (PickEntry){ "Transfer a party", "From Shattered Lands to Wake of the Ravager", 0, PICK_PLAIN };
+        /* The party transfer: with the Obsidian Edition its Loader's (loader_transfer), which carries the
+         * mod's items, kits and specs (not a weapon a spell made: Codex's review); SSI's own (CHARTRAN) knows only the original game's items and turns the mod's
+         * into money bags, so with the mod there it is the second choice, said so. */
+        int mod_ct = -1, plain_ct = -1;
+        if (dir[0] && dir[1] && root) {
+            mod_ct = k;
+            e[k++] = (PickEntry){ "Transfer a party", "The mod's Loader: carries mod items, kits and weapon specs", 1, PICK_PLAIN };
+        }
+        if (dir[0] && dir[1] && by_tag("ct")) {
+            plain_ct = k;
+            e[k++] = (PickEntry){ "Transfer a party", mod_ct >= 0 ? "SSI's own: the original game's items only, the mod's lost"
+                                                                  : "From Shattered Lands to Wake of the Ravager", 0, PICK_PLAIN };
+        }
         const char *last = remembered("pick");
         int lit = last ? atoi(last) : 0;
         if (lit < 0 || lit >= k) lit = 0;
@@ -602,7 +613,11 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         if (id < 0) { fprintf(stderr, "[main] nothing chosen: the program ends\n"); return NULL; }   /* (closed, or Escape) */
         char num[16]; snprintf(num, sizeof num, "%d", id); remember("pick", num);
         if (rebuild && id < 4) game_rebuild_next(by_tag(id < 2 ? (id & 1 ? "ds2o" : "ds1o") : (id & 1 ? "ds2" : "ds1")));
-        if (id == 4) return transfer_setup(NULL, NULL, 0);
+        if (id == plain_ct) return transfer_setup(NULL, NULL, 0);
+        if (id == mod_ct) {                              /* (then the picker again, the sequel with the mod lit) */
+            if (loader_transfer(root, dir[0], dir[1])) remember("pick", "1");
+            continue;
+        }
         int sequel = id & 1, mod = id < 2;
         if (!dir[sequel]) {                              /* the game's folder, asked for */
             const char *d = pick_folder();

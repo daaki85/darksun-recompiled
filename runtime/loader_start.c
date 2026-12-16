@@ -6,6 +6,10 @@
  * find-python.bat does on Windows (python3 on Linux), what it says goes to loader.log beside the
  * program, and one that stops within a few seconds is told to the player: a game already running, or
  * no Python that can run it (the game then starts without the Loader).
+ *
+ * The picker's party transfer with the Obsidian Edition goes to the Loader too (loader_transfer, its
+ * `dsloader transfer`): SSI's own (CHARTRAN) knows only the original game's items, and turns the
+ * mod's into money bags (Daaki, 2026-12-16: "a pretty big issue").
  */
 #include "runtime.h"
 #include "build.h"
@@ -35,6 +39,15 @@ static void tell_no_loader(const GameDesc *og, const char *title, const char *le
     char body[600];
     snprintf(body, sizeof body, "%s\n* The game starts now without the Loader: no kits, shadows, dust or scrolling.\n* To fix it, %s", lead, fix);
     tell_player(0, og, title, body, log);
+}
+
+/* The Loader's party transfer that didn't run: LOG, what it said (NULL: no Python found); FIX, what to do. */
+static void tell_no_transfer(const char *log, const char *fix)
+{
+    char body[600];
+    snprintf(body, sizeof body, "%s\n* Nothing was taken across: the roster is as it was.\n* To fix it, %s",
+             log ? "The mod's Loader stopped before the party was taken across." : "The Loader needs Python 3.8 or later (64-bit).", fix);
+    tell_player(0, NULL, "The party transfer didn't start", body, log);
 }
 
 #ifdef _WIN32
@@ -78,19 +91,30 @@ static void tell_game_busy(const GameDesc *og, const char *log)
                 "* Close it, or go back to it, before starting another.", NULL);
 }
 
-int loader_start(const char *root_rel, int sequel, const char *game_rel, const GameDesc *og)
+/* A path made whole into OUT (the Loader runs from the mod's folder); 0 if it can't be. */
+static int whole_path(const char *rel, char *out, size_t size)
 {
-    if (!root_rel || !game_rel) return 0;
-    char root[1300], game[1300];                  /* (whole paths: the Loader runs from the mod's folder) */
 #ifdef _WIN32
-    if (!_fullpath(root, root_rel, sizeof root) || !_fullpath(game, game_rel, sizeof game)) return 0;
+    return _fullpath(out, rel, size) != NULL;
 #else
-    char *r = realpath(root_rel, NULL), *g = realpath(game_rel, NULL);
-    if (r) snprintf(root, sizeof root, "%s", r);
-    if (g) snprintf(game, sizeof game, "%s", g);
-    free(r); free(g);
-    if (!r || !g) return 0;
+    char *r = realpath(rel, NULL);
+    if (!r) return 0;
+    snprintf(out, size, "%s", r);
+    free(r);
+    return 1;
 #endif
+}
+
+/* The Loader in ROOT_REL run as `dsloader VERB FLAG0 DIR0 [FLAG1 DIR1] [--recompiled <self>]` (DIR1
+ * NULL: no second; SELF: naming this program). TRANSFER: the party transfer, told so when it fails,
+ * and waited for (the picker comes back after it). 1: the Loader ran; 0: it could not start (said). */
+static int loader_run(const char *root_rel, const char *verb, const char *flag0, const char *dir0_rel,
+                      const char *flag1, const char *dir1_rel, int self_named, int transfer, const GameDesc *og)
+{
+    if (!root_rel || !dir0_rel) return 0;
+    char root[1300], game[1300], game1[1300] = "";
+    if (!whole_path(root_rel, root, sizeof root) || !whole_path(dir0_rel, game, sizeof game)) return 0;
+    if (dir1_rel && !whole_path(dir1_rel, game1, sizeof game1)) return 0;
 #ifdef _WIN32
     /* The Loader's Python started straight, with no console: as the mod's own find-python.bat looks for
      * it (the Python launcher's 64-bit 3, pythonw on PATH, then python.org's per-user install), and
@@ -100,8 +124,10 @@ int loader_start(const char *root_rel, int sequel, const char *game_rel, const G
      * a virus scanner takes for a dropper (Windows Defender flagged the 0.1 alpha's zip, 2026-11-30). */
     char self[MAX_PATH];
     if (!GetModuleFileNameA(NULL, self, sizeof self)) return 0;
-    fprintf(stderr, "[main] the Obsidian Edition goes to its Loader; the game's own log is dsun.log\n");
-    log_move_to("dsun-picker.log");
+    if (!transfer) {
+        fprintf(stderr, "[main] the Obsidian Edition goes to its Loader; the game's own log is dsun.log\n");
+        log_move_to("dsun-picker.log");
+    }
     char userpy[MAX_PATH] = "";
     const char *lad = getenv("LOCALAPPDATA");
     if (lad) snprintf(userpy, sizeof userpy, "\"%s\\Programs\\Python\\Python312\\pythonw.exe\"", lad);
@@ -123,8 +149,9 @@ int loader_start(const char *root_rel, int sequel, const char *game_rel, const G
     for (size_t i = 0; i < sizeof pys / sizeof *pys && !started; i++) {
         if (!pys[i][0] || !loader_python_ok(pys[i], root)) continue;
         char cmd[MAX_PATH * 4];
-        snprintf(cmd, sizeof cmd, "%s -m dsloader launch %s \"%s\" --recompiled \"%s\"",
-                 pys[i], sequel ? "--ravager" : "--game-dir", game, self);
+        int k0 = snprintf(cmd, sizeof cmd, "%s -m dsloader %s %s \"%s\"", pys[i], verb, flag0, game);
+        if (k0 > 0 && game1[0]) k0 += snprintf(cmd + k0, sizeof cmd - k0, " %s \"%s\"", flag1, game1);
+        if (k0 > 0 && self_named) snprintf(cmd + k0, sizeof cmd - k0, " --recompiled \"%s\"", self);
         if (out != INVALID_HANDLE_VALUE) {
             SYSTEMTIME t; GetLocalTime(&t);
             char head[MAX_PATH * 4 + 80]; DWORD w;
@@ -142,6 +169,14 @@ int loader_start(const char *root_rel, int sequel, const char *game_rel, const G
             continue;
         }
         CloseHandle(pi.hThread);
+        if (transfer) {                              /* (the picker again once the transfer's windows are closed) */
+            WaitForSingleObject(pi.hProcess, INFINITE);
+            if (!GetExitCodeProcess(pi.hProcess, &code)) code = 0;
+            if (code != 0) { fprintf(stderr, "[main] the Loader's transfer stopped with %s (code %lu): see loader.log\n", pys[i], (unsigned long)code); last = pys[i]; }
+            else started = 1;
+            CloseHandle(pi.hProcess);
+            break;                                   /* (it ran: not run again with another Python) */
+        }
         if (WaitForSingleObject(pi.hProcess, 6000) == WAIT_OBJECT_0 && GetExitCodeProcess(pi.hProcess, &code) && code != 0) {
             fprintf(stderr, "[main] the Loader stopped at once with %s (code %lu): see loader.log\n", pys[i], (unsigned long)code);
             last = pys[i];
@@ -155,6 +190,10 @@ int loader_start(const char *root_rel, int sequel, const char *game_rel, const G
         CloseHandle(pi.hProcess);
     }
     if (out != INVALID_HANDLE_VALUE) CloseHandle(out);
+    if (!started && transfer) {
+        tell_no_transfer(last ? loader_log : NULL, "run Start Obsidian Edition.bat once. It checks Python, and installs it if need be.");
+        return 0;
+    }
     if (!started) {
         if (last) {
             fprintf(stderr, "[main] the Loader stopped as it started (%s ended with code %lu): see %s\n", last, (unsigned long)code, loader_log);
@@ -188,10 +227,24 @@ int loader_start(const char *root_rel, int sequel, const char *game_rel, const G
         int fd = open(loader_log, O_WRONLY | O_CREAT | O_APPEND, 0644);
         if (fd >= 0) { dup2(fd, 1); dup2(fd, 2); close(fd); }
         if (chdir(root) != 0) _exit(127);
-        execlp(py, py, "-m", "dsloader", "launch", sequel ? "--ravager" : "--game-dir", game, "--recompiled", self, (char *)NULL);
+        const char *argv[12]; int k = 0;
+        argv[k++] = py; argv[k++] = "-m"; argv[k++] = "dsloader"; argv[k++] = verb; argv[k++] = flag0; argv[k++] = game;
+        if (game1[0]) { argv[k++] = flag1; argv[k++] = game1; }
+        if (self_named) { argv[k++] = "--recompiled"; argv[k++] = self; }
+        argv[k] = NULL;
+        execvp(py, (char *const *)argv);
         _exit(127);
     }
     int status = 0;
+    if (transfer) {                                  /* (the picker again once the transfer's windows are closed) */
+        if (waitpid(pid, &status, 0) != pid || !(WIFEXITED(status) && WEXITSTATUS(status) == 0)) {
+            fprintf(stderr, "[main] the Loader's transfer stopped (%s): see %s\n", py, loader_log);
+            tell_no_transfer(loader_log, "see Installing on Linux in PLAYING.md: the Loader needs Python 3 with tkinter.");
+            return 0;
+        }
+        fprintf(stderr, "[main] the Loader's party transfer is done\n");
+        return 1;
+    }
     for (int i = 0; i < 60; i++) {                   /* (6 seconds, as Windows' wait) */
         pid_t done = waitpid(pid, &status, WNOHANG);
         if (done == 0) { usleep(100000); continue; }
@@ -206,6 +259,16 @@ int loader_start(const char *root_rel, int sequel, const char *game_rel, const G
         break;                                       /* (it ended well: it started the game and went) */
     }
 #endif
-    fprintf(stderr, "[main] the Obsidian Edition handed to its Loader in %s\n", root);
+    fprintf(stderr, "[main] %s handed to its Loader in %s\n", transfer ? "the party transfer" : "the Obsidian Edition", root);
     return 1;
+}
+
+int loader_start(const char *root, int sequel, const char *game_dir, const GameDesc *og)
+{
+    return loader_run(root, "launch", sequel ? "--ravager" : "--game-dir", game_dir, NULL, NULL, 1, 0, og);
+}
+
+int loader_transfer(const char *root, const char *sl_dir, const char *wotr_dir)
+{
+    return loader_run(root, "transfer", "--game-dir", sl_dir, "--ravager", wotr_dir, 0, 1, NULL);
 }

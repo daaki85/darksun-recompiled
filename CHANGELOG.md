@@ -6,6 +6,17 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.2.6 alpha (16 December 2026; for Obsidian Edition 2.21.6)
 
+**The picker's party transfer keeps the Obsidian Edition's items** (Daaki: "a pretty big issue"; with the mod's
+`dsloader transfer`)
+- With the mod's folder found, **Transfer a party** (marked OBSIDIAN EDITION) hands the transfer to the mod's
+  Loader (`dsloader transfer --game-dir SL --ravager WOTR`, `loader_transfer` in `runtime/loader_start.c`): its
+  **Take the party to Wake of the Ravager...**, which keeps the mod's own items, kits, weapon specs, ages and
+  ceramic pieces. SSI's utility (CHARTRAN), which knew only the original game's items and made the mod's money
+  bags, is the second **Transfer a party**, said so; without the mod it is the only one, as before, and
+  `--transfer` still starts it. The picker comes back once the Loader's report is closed, Wake of the Ravager
+  with the mod lit. Played: the mod's arrows, ring and short sword on the party in the sequel, where SSI's
+  utility gave money bags.
+
 **A save is listed once, with the size of the file the game loads** (Codex's issue #259; both games, Linux)
 - With `save01.sav` and `SAVE01.SAV` both in a Linux game folder, a DOS search (AH=4Eh/4Fh, the save window's)
   found the slot twice, each time as `SAVE01.SAV` but with each file's own size, while an open reads the one in
