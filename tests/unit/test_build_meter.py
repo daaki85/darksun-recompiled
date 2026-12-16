@@ -52,5 +52,12 @@ sys.exit(1)
                     bmp = shot.read_bytes()
                     offset = int.from_bytes(bmp[10:14], 'little')
                     row = offset + (264 - 1 - 120) * 600 * 4
-                    self.assertEqual(bmp[row+240*4:row+240*4+3], bytes.fromhex('5ab8e8'))
-                    self.assertEqual(bmp[row+272*4:row+272*4+3], bytes.fromhex('2a313a'))
+
+                    def pixel(x):
+                        return bmp[row + x * 4:row + x * 4 + 3]
+
+                    # Compare with filled and empty reference points so the test
+                    # also works when the picker's shared palette changes.
+                    self.assertNotEqual(pixel(30), pixel(550))
+                    self.assertEqual(pixel(240), pixel(30))
+                    self.assertEqual(pixel(272), pixel(550))
