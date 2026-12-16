@@ -1,0 +1,20 @@
+# The documents' links, in the checkout and as a release lays them out (tools/check_doc_links.py).
+# build.yml skips a change to documents alone (its paths-ignore), so this small check has its own
+# trigger: any change to Markdown, docs/ or the scripts that stage the release's documents.
+name: docs
+on:
+  push:
+    branches: [main]
+    paths: ['**.md', 'docs/**', 'LICENSE', 'tools/stage_release_docs.sh', 'tools/stage_release_builder.sh',
+            'tools/check_doc_links.py', 'tests/unit/test_doc_links.py', '.github/workflows/docs.yml']
+  pull_request:
+    paths: ['**.md', 'docs/**', 'LICENSE', 'tools/stage_release_docs.sh', 'tools/stage_release_builder.sh',
+            'tools/check_doc_links.py', 'tests/unit/test_doc_links.py', '.github/workflows/docs.yml']
+permissions: { contents: read }
+jobs:
+  links:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Links in the checkout and in the staged release documents
+        run: python3 tools/check_doc_links.py

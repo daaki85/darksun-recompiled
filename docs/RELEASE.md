@@ -7,7 +7,7 @@ tagged (Tagging, below); the checklist is what comes before.
 ## What is shipped
 
 - `darksun-recompiled-windows-x64.zip` (`tools/package_release.sh`; the GitHub workflow builds it
-  on each pull request and each push to `main`): `dsun.exe` with no game linked in, `SDL2.dll`, `builder/` (the player-side
+  on each pull request and each push to `main`, except a change to documents alone: [The checks](#the-checks)): `dsun.exe` with no game linked in, `SDL2.dll`, `builder/` (the player-side
   builder, `tools/build_game.py` and the tools it runs, the entry-point lists in `entries/`, and
   GCC (the workflow's gcc-pack job, `tools/pack_gcc.sh`), TinyCC, NASM and an embeddable Python,
   with their licences and where their source is), the licences of what is linked in
@@ -97,7 +97,9 @@ The `build` workflow (`.github/workflows/build.yml`) runs two sizes of checks:
   and in a fight, stock and wide, a lower rim rate with `DS_RAV_RIM_HZ=20`, zoom 2 and 5): only on a
   pull request labelled `ravager wide bench`, or a run started by hand with no release tag.
 
-A change to Markdown files or `docs/` alone starts no run. A new push to a pull request, or to
+A change to Markdown files or `docs/` alone starts no run of `build.yml`. It starts `docs.yml`
+instead, which checks the documents' links in the checkout and as the release lays them out
+(`tools/check_doc_links.py`). A new push to a pull request, or to
 `main`, cancels the run it replaces. A release run (`release_tag`, or a pushed tag) first cancels
 the workflow's other runs, so it gets the runners to itself, and starts them again when it is done.
 

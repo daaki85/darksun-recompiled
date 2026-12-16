@@ -13,7 +13,12 @@ DARK SUN RECOMPILED - HOW TO START
    2  Dark Sun: Wake of the Ravager  [OBSIDIAN EDITION]  with the mod
    3  Dark Sun: Shattered Lands      as GOG ships it, no mod
    4  Dark Sun: Wake of the Ravager  as GOG ships it, no mod
-   5  Transfer a party               (when both games are installed)
+   5  Transfer a party               (only when both games are found)
+
+   The fifth is SSI's own transfer utility, for a party from the game as
+   GOG ships it. For a party from the Obsidian Edition (its items, kits
+   and weapon specialties), use the mod Loader's "Take the party to Wake
+   of the Ravager..." instead.
 
    Click one, or press its number and Return. Escape closes the window.
    A button says Launch when its game is built and starts at once, Build
@@ -27,5 +32,9 @@ DARK SUN RECOMPILED - HOW TO START
      Loader's window opens beside the game. The game window's title ends
      in "(Obsidian Edition)" when the mod is running.
 
-Windows may say "Windows protected your PC": click More info, Run anyway.
+Windows may say "Windows protected your PC". That notice means the
+program is not signed by a known publisher; it is not a virus detection.
+For a copy you got from the project, More info, then Run anyway, starts it.
+If an antivirus program reports a detection, don't override it: send the
+version, the antivirus program and the alert's exact name.
 PLAYING.md has the rest: keys, saves, sound, what to do when things go wrong.

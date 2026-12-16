@@ -13,13 +13,16 @@ to send back when something is off.
    folder beside `dsun.exe`.
 2. Start the mod once with *Start Obsidian Edition.bat*. The Loader's window
    should say the game runs as Dark Sun Recompiled, not DOSBox. If it says
-   DOSBox, the Loader did not find the program: in a command prompt in the
-   mod's folder, run `py -3-64 -m dsloader launch --recompiled <path to dsun.exe>`
-   once (and check the Options tab's **Engine** section chooses no other).
-3. For the plain game, double-click `dsun.exe`: its picker offers the two
-   games with the Obsidian Edition (the buttons marked OBSIDIAN EDITION,
-   which start them through the mod's Loader), the same two games as GOG
-   ships them, and *Transfer a party*.
+   DOSBox, check two things before anything else: the Options tab's **Engine**
+   section (a DOSBox chosen there wins over the program), and whether the
+   Loader was once told `--dosbox` (it then looks for no program). In a command
+   prompt in the mod's folder, `py -3-64 -m dsloader launch --recompiled <path to dsun.exe>`
+   names the program and undoes `--dosbox`.
+3. For the plain game, double-click `dsun.exe`: its picker always has four
+   buttons, the two games with the Obsidian Edition (marked OBSIDIAN EDITION,
+   which start them through the mod's Loader) and the same two games as GOG
+   ships them, and a fifth, *Transfer a party*, when both games are found. A
+   game it hasn't found says *Not found yet*.
 
 ## The mouse, first
 

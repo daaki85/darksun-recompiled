@@ -59,6 +59,7 @@ What changed, newest first. The dates are the commits'.
   tried again from the first step: it reaches the panel's button and never starts a walk. The left button's
   shelf press is the click's own first step, so it is kept too. Test in `tests/wide_panel_busy.c`.
 
+**Entry lists for a new helper release** (the mod's DSCLOG2)
 - Entry lists for the mod's DSCLOG2 `2c28ef6a` (daaki85/darksun-obsidian-edition#912, Codex's #908: no
   clicks on the sequel's combat log while a saved game loads): `entries/ds2o-2c28ef6a`, `tools/converge_mod.sh
   ravager` clean in round 1.
@@ -981,7 +982,7 @@ with the mod; Daaki, from the trailer recording)
   as the top row's digits do.
 - Shattered Lands with the mod: choosing "Show us what you have" at Kalzith ended the program with
   "Stack overflow!". The builder misread the byte after the mod's shop price patch, and the
-  helper came back in the middle of an instruction. Details: docs/playtest/kalzith-shop.md.
+  helper came back in the middle of an instruction. Details: [docs/playtest/kalzith-shop.md](docs/playtest/kalzith-shop.md).
 
 **The creation parchment's last entries** (5 December, #91, #94)
 - The Sphere of water and the three psionic disciplines showed the class's text: the panel kept
