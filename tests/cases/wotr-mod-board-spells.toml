@@ -8,7 +8,7 @@ game = "ds2o"
 seconds = 320
 input = "6:key=LSHIFT/500 10:key=LSHIFT/500 14:key=LSHIFT/500 18:key=LSHIFT/500 24:move=160,92 25:click=160,92 32:rclick=70,56 34:move=110,57 36:click=110,57 40:move=250,45 41:click=250,45 44:move=250,106 45:click=250,106 48:widemove=940,693 49:wideclick=940,693 52:widemove=1040,596 53:wideclick=1040,596 56:widemove=1180,990 57:wideclick=1180,990 60:move=112,73 61:click=112,73 66:click=112,73 71:click=112,73 76:click=112,73 81:click=112,73 86:click=112,73 91:click=112,73 96:click=112,73 101:click=112,73 106:click=112,73 111:click=112,73 116:click=112,73 121:click=112,73 126:click=112,73 131:click=112,73 136:click=112,73 141:click=112,73 146:click=112,73 151:click=112,73 156:click=112,73 161:click=112,73 166:click=112,73 171:click=112,73 176:click=112,73 181:click=112,73 186:click=112,73 200:move=270,182 201:click=270,182"
 screen = [ { at = 197, ref = "board-spells-picked", min_colours = 40, tolerance = 0.08 } ]
-log_has = ["[picks] board window 17: spell 39 (level 4, turn 4)", "[picks] DONE: spell 0 clicked", "[picks] DONE: spell 12 clicked", "[picks] DONE: spell 39 clicked"]
+log_has = [": spell 39 (level 4, turn 4)", "[picks] DONE: spell 0 clicked", "[picks] DONE: spell 12 clicked", "[picks] DONE: spell 39 clicked", "[picks] game window 17501 (own 0)"]
 keeps = ["CHARSAVE.GFF"]
 creation_index = true
 env = { DS_WIDE = "1", DS_TRACE_PICKS = "1" }

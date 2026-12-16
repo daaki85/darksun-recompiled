@@ -207,7 +207,27 @@ static int pick_due_count(int kind)
 /* For DONE: the board's picks as they last stood on the board (DONE may change the sheet the
  * picks are keyed to before the game's first window), and how far the clicking has gone. */
 static int kept_picks[PICK_KINDS][PICK_MAX], kept_n[PICK_KINDS], auto_next[PICK_KINDS];
+/* DONE's search for the pick in hand (pick_autoclick): which one (kind << 8 | its place), since when, the
+ * pages looked at (LEVEL n: the window shows one spell level at a time; the pop-up's discipline button, one
+ * discipline), and the window's picture when a page was last asked for, and when. Forgotten with the replay
+ * (search_reset) at each new board: a second DONE's first pick is (kind, 0) too, and the time kept from the
+ * last character's gave it up at once (Codex on #243). */
+static uint64_t wanted_since, page_at;
+static int wanted = -1, pages;
+static uint32_t page_sum;
+static void search_reset(void) { wanted = -1; wanted_since = page_at = 0; pages = 0; page_sum = 0; }
 static int clicked = -1;   /* (the spell DONE clicked last, waiting to leave the game's window) */
+
+/* The board's picks kept for DONE to click into the game's windows, from the first again, and the search
+ * for one forgotten (a new board: another character) */
+static void replay_set(const int (*picks)[PICK_MAX], const int *npicks)
+{
+    memcpy(kept_picks, picks, sizeof kept_picks);
+    memcpy(kept_n, npicks, sizeof kept_n);
+    memset(auto_next, 0, sizeof auto_next);
+    clicked = -1;
+    search_reset();
+}
 static volatile int auto_move, auto_x, auto_y, auto_seq;
 static int auto_taken;
 
@@ -407,12 +427,7 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
             if (k == PICK_SPECS && npicks[k] && !picking) board_weapons_clear(cpu);
             npicks[k] = 0;
         }
-    if (!picking) {
-        memcpy(kept_picks, picks, sizeof picks);
-        memcpy(kept_n, npicks, sizeof npicks);
-        memset(auto_next, 0, sizeof auto_next);
-        clicked = -1;
-    }
+    if (!picking) replay_set(picks, npicks);
     active = 1;
 }
 
@@ -610,30 +625,35 @@ static void pick_autoclick(const uint8_t *live)
     }
     if (auto_next[kind] >= kept_n[kind]) return;
     int spell = kept_picks[kind][auto_next[kind]];
-    static uint64_t wanted_since;        /* (since when this pick is the one looked for) */
-    static int wanted = -1;
-    if (wanted != (kind << 8 | auto_next[kind])) { wanted = kind << 8 | auto_next[kind]; wanted_since = now; }
-    static int pages;                    /* (LEVEL n: the window shows one spell level at a time; the
-                                            pop-up's discipline button, one discipline) */
+    if (wanted != (kind << 8 | auto_next[kind])) { wanted = kind << 8 | auto_next[kind]; wanted_since = now; page_at = 0; }
     if (!find_icon(live, pick_box, pick_icon(kind, spell), &cx, &cy)) {
+        /* A LEVEL click the window has not taken (the picture the same as when it was clicked: still saying
+         * the last spell is learned, which lasts longer on a busy computer) is no page looked at. Wait for
+         * it, up to a second and a half, then ask again without counting it: nine such clicks used to give
+         * up on the last spell, the window left open on the page before its own (Codex, #234). Not past
+         * 30 seconds for one spell in all. */
+        int taken = !page_at || sum != page_sum;
+        if (!taken && now - page_at < 1500) { still_since = now; return; }
+        if (!taken && pages) pages--;
         if (kind == PICK_POWERS && !board_psion) {   /* (one discipline: wait for it, up to 8 s) */
             if (now - wanted_since < 8000) { still_since = now; return; }
             pages = 9;
         }
-        if (pages >= 9) {                /* (not offered: a spell, the rest the player's; a power, the next) */
+        if (pages >= 9 || now - wanted_since > 30000) {   /* (not offered: a spell, the rest the player's; a power, the next) */
             if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] DONE: %s %d not offered\n", kind == PICK_POWERS ? "power" : "spell", kept_picks[kind][auto_next[kind]]);
             if (kind == PICK_POWERS) auto_next[kind]++; else auto_next[kind] = kept_n[kind];
-            pages = 0;
+            pages = 0; page_at = 0;
             return;
         }
         pages++;
         auto_x = pick_box.x + pick_box.w*19/100; auto_y = pick_box.y + pick_box.h*91/100; auto_seq++;
         if (kind == PICK_POWERS) { auto_x = pick_box.x + pick_box.w*POWER_BUTTON_X/100; auto_y = pick_box.y + pick_box.h*POWER_BUTTON_Y/100; }
-        if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] DONE: %s %d not on this page: next page at %d,%d\n", kind == PICK_POWERS ? "power" : "spell", spell, auto_x, auto_y);
+        if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] DONE: %s %d not on this page: next page at %d,%d%s\n", kind == PICK_POWERS ? "power" : "spell", spell, auto_x, auto_y, taken ? "" : " (the last click not taken)");
+        page_sum = sum; page_at = now;
         still_since = now;
         return;
     }
-    pages = 0;
+    pages = 0; page_at = 0;
     auto_x = cx; auto_y = cy; auto_seq++;
     if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] DONE: %s %d clicked at %d,%d\n", kind == PICK_POWERS ? "power" : "spell", spell, cx, cy);
     auto_next[kind]++;

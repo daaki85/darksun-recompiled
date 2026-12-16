@@ -1,0 +1,70 @@
+/* wide_done_search.c: DONE's search for a pick (runtime/wide_creation.c pick_autoclick) starts afresh with each
+ * board. A second character's first power is (PICK_POWERS, 0) as the first's was, and the search's clock kept
+ * from the first gave it up at once, "not offered", when the first page did not show it (Codex on #243).
+ * Synthetic icons, a clock of the test's own; the real pick_autoclick and replay_set. Both games. */
+#include <assert.h>
+#include <stdio.h>
+#include <stdint.h>
+#include <string.h>
+#include <SDL.h>
+static uint64_t fake_now;
+static uint64_t fake_ticks(void) { return fake_now; }
+#define SDL_GetTicks64 fake_ticks
+#include "../runtime/wide_creation.c"
+#undef SDL_GetTicks64
+
+/* each icon 4x4 in a colour of its own */
+int creation_icon(int sequel_, int mod, unsigned id, uint8_t *pixels, unsigned max, unsigned *w, unsigned *h)
+{
+    (void)sequel_; (void)mod; (void)max;
+    *w = *h = 4; memset(pixels, (int)(id % 200) + 20, 16); return 1;
+}
+
+static uint8_t live[320*200];
+static void show(int power)          /* the window: one power's icon, or none (-1) */
+{
+    memset(live, 1, sizeof live);
+    if (power >= 0) {
+        unsigned id = pick_icon(PICK_POWERS, power);
+        for (int y = 0; y < 4; y++) memset(live + (20 + y)*320 + 20, (int)(id % 200) + 20, 4);
+    }
+}
+static int clicks;
+static void settle(void)             /* the picture held still long enough to be acted on */
+{
+    int x, y, press;
+    for (int i = 0; i < 4; i++) {
+        pick_autoclick(live); fake_now += 400;
+        if (wide_creation_autoclick(&x, &y, &press)) clicks++;
+    }
+}
+
+static void run(int seq, uint64_t gap)
+{
+    sequel = seq; own_window = 0; board_psion = 1; pick_id = 17501;
+    pick_box = (PanelRect){ 0, 0, 120, 80 };
+    static int picks_[PICK_KINDS][PICK_MAX], n_[PICK_KINDS];
+    memset(n_, 0, sizeof n_);
+    picks_[PICK_POWERS][0] = 7; n_[PICK_POWERS] = 1;              /* the first character: one power */
+    replay_set(picks_, n_);
+    fake_now = 100000; clicks = 0;
+    show(7); settle();                                           /* clicked */
+    show(-1); settle();                                          /* taken: gone from the window */
+    assert(auto_next[PICK_POWERS] == 1 && clicks >= 1);
+    fake_now += gap;                                             /* another character made */
+    picks_[PICK_POWERS][0] = 9; n_[PICK_POWERS] = 1;
+    replay_set(picks_, n_);
+    int before = clicks;
+    show(-1); settle();                                          /* the first page: not there */
+    assert(auto_next[PICK_POWERS] == 0);                         /* (still looked for) */
+    assert(clicks > before);                                     /* (the discipline button asked for) */
+    show(9); settle();
+    assert(auto_next[PICK_POWERS] == 1);                         /* clicked, not given up */
+}
+
+int main(void)
+{
+    for (int seq = 0; seq < 2; seq++) { run(seq, 1000); run(seq, 32000); }
+    puts("wide DONE search tests passed");
+    return 0;
+}
