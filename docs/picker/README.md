@@ -1,6 +1,6 @@
 # Picker and dialogs
 
-Linux SDL captures from the running program with an X11 virtual display. The second capture in each pair uses twice the client width and height, with SDL rendering the text. The six-row window opens at 600×544. Hover is on row two and Return selects row three. The transfer section disappears when a game is absent.
+Linux SDL captures from the running program with an X11 virtual display. The second capture in each pair uses twice the client width and height, with SDL rendering the text. The six-row window opens at 684×659. Hover is on row two and Return selects row three. The transfer section disappears when a game is absent.
 
 ## Built-in games and an unbuilt edition
 

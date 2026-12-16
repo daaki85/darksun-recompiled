@@ -13,12 +13,13 @@
 #include <stdio.h>
 #include "runtime.h"
 #include "font8x16.h"
+#include "desert.h"
 
-#define PICK_W 600
-#define PAD 20
+#define PICK_W 684
+#define PAD 50
 #define ROW_H 62
-#define HEAD_H 84
-#define SECTION_H 26
+#define HEAD_H 126
+#define SECTION_H 31
 
 static const SDL_Color BG = {25, 24, 40, 255}, PANEL = {49, 47, 70, 255},
     LIT = {65, 53, 64, 255}, EDGE = {113, 108, 134, 255}, EDGE_LIT = {255, 183, 68, 255},
@@ -48,22 +49,23 @@ static void box(SDL_Renderer *r, SDL_Rect b, SDL_Color fill, SDL_Color edge, int
     SDL_RenderFillRect(r, &in);
 }
 
-/* A stepped rim with a copper inlay at each corner. */
-static void frame(SDL_Renderer *r, int w, int h)
+/* A recessed well for focus. Raised bevels belong to clickable controls. */
+static void relief(SDL_Renderer *r, SDL_Rect b, int lit, int hover)
 {
-    box(r, (SDL_Rect){0, 0, w, h}, PANEL, EDGE, 2);
-    box(r, (SDL_Rect){5, 5, w-10, h-10}, BG, EDGE, 1);
-    for (int i = 0; i < 4; ++i) {
-        int x = i & 1 ? w-13 : 3, y = i & 2 ? h-13 : 3;
-        box(r, (SDL_Rect){x, y, 10, 10}, MOD, EDGE_LIT, 1);
-        box(r, (SDL_Rect){x+3, y+3, 4, 4}, GOLD, GOLD, 1);
-    }
+    box(r,b,hover ? HOVER : lit ? LIT : PANEL,lit ? GOLD : BG,2);
+    box(r,(SDL_Rect){b.x+3,b.y+3,b.w-6,b.h-6},hover ? HOVER : PANEL,EDGE,1);
+    SDL_Color c = lit ? GOLD : hover ? TEXT : DIM;
+    SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);
+    SDL_RenderDrawLine(r,b.x+2,b.y+2,b.x+b.w-3,b.y+2);
+    SDL_RenderDrawLine(r,b.x+2,b.y+2,b.x+2,b.y+b.h-3);
 }
 
 /* Return follows the outlined arrow. Hover changes only the surface. */
 static void button_box(SDL_Renderer *r, SDL_Rect b, int lit, int hover)
 {
-    box(r, b, hover ? HOVER : lit ? LIT : PANEL, lit ? GOLD : hover ? DIM : EDGE, lit ? 2 : 1);
+    if (b.w == PICK_W - 2 * PAD) {
+        if (lit || hover) box(r,b,lit ? BG : HOVER,lit ? GOLD : DIM,lit ? 2 : 1);
+    } else relief(r,b,lit,hover);
     if (lit) {
         SDL_SetRenderDrawColor(r, GOLD.r, GOLD.g, GOLD.b, 255);
         for (int i = 0; i < 7; ++i)
@@ -96,33 +98,37 @@ static int layout(const PickEntry *e, int n, SDL_Rect *rows)
         rows[i] = (SDL_Rect){PAD, y, PICK_W - 2 * PAD, ROW_H - 10};
         y += ROW_H;
     }
-    return y + PAD - 10;
+    return y + 68;
 }
 
 #define REBUILD_W 80
 static SDL_Rect rebuild_button(SDL_Rect b)        /* a built game's Rebuild, at its button's bottom right */
 {
-    SDL_Rect rb = { b.x + b.w - 12 - REBUILD_W, b.y + b.h - 22, REBUILD_W, 18 };
+    SDL_Rect rb = { b.x + b.w - 12 - REBUILD_W, b.y + b.h - 26, REBUILD_W, 23 };
     return rb;
 }
 
 static const char *verb(int state) { return state == PICK_LAUNCH ? "Launch" : state == PICK_BUILD ? "Build" : NULL; }
 
-static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *rows, int h, int lit, int hover, int hover_rb)
+static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *rows, SDL_Texture *art, int h, int lit, int hover, int hover_rb)
 {
     SDL_SetRenderDrawColor(r, BG.r, BG.g, BG.b, 255);
     SDL_RenderClear(r);
-    frame(r, PICK_W, h);
-    text(r, PAD, 16, "DARK SUN RECOMPILED", 2, GOLD);
-    text(r, PAD, 56, "Choose what to start (click, or a number and Return):", 1, DIM);
+    if (art) SDL_RenderCopy(r, art, NULL, NULL);
+    inscription(r, "DARK SUN RECOMPILED", PICK_W/2, 87, 3, 3);
+    const char *hint = "Click or press a number and Return   /   R to rebuild";
+    text(r, (PICK_W - (int)strlen(hint)*8)/2, h-61, hint, 1, DIM);
     for (int i = 0; i < n; i++) {
         SDL_Rect b = rows[i];
         if (!i || section(e+i) != section(e+i-1)) {
             static const char *const headings[] = {"Obsidian Edition", "Without the mod", "Transfer a party"};
             const char *label = headings[section(e+i)];
-            text(r, PAD, b.y-22, label, 1, EDGE_LIT);
-            SDL_SetRenderDrawColor(r, EDGE.r, EDGE.g, EDGE.b, 255);
-            SDL_RenderDrawLine(r, PAD + 8*(int)strlen(label) + 12, b.y-15, PICK_W-PAD, b.y-15);
+            int end = (PICK_W - (int)strlen(label)*8)/2;
+            text(r, end, b.y-26, label, 1, EDGE_LIT);
+            for (int side=0; side<2; side++) {
+                int start = side ? PICK_W-end+12 : PAD;
+                box(r, (SDL_Rect){start,b.y-19,end-PAD-12,3}, EDGE, BG, 1);
+            }
         }
         button_box(r, b, i == lit, i == hover);
         char num[4] = { (char)('1' + i), '\0' };
@@ -136,10 +142,10 @@ static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *row
         if (e[i].state == PICK_LAUNCH) {
             SDL_Rect rb = rebuild_button(b);
             int on = i == hover && hover_rb;
-            box(r, rb, on ? HOVER : PANEL, on ? EDGE_LIT : EDGE, 1);
-            text(r, rb.x + (rb.w - 8 * 7) / 2, rb.y + 1, "Rebuild", 1, on ? GOLD : DIM);
+            relief(r, rb, on, on);
+            text(r, rb.x + (rb.w - 8 * 7) / 2, rb.y + 4, "Rebuild", 1, on ? GOLD : DIM);
         }
-        text(r, b.x + 44, b.y + 26, e[i].note, 1, DIM);
+        text(r, b.x + 44, b.y + 28, e[i].note, 1, DIM);
         if (e[i].mod) {                              /* the Obsidian Edition's mark, at the right */
             static const char TAG[] = "OBSIDIAN EDITION";
             SDL_Rect t = { b.x + b.w - 12 - 8 * (int)(sizeof TAG - 1) - 12, b.y + 5, 8 * (int)(sizeof TAG - 1) + 12, 20 };
@@ -165,8 +171,9 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
     if (!r) { fprintf(stderr, "[picker] no renderer (%s): the first entry\n", SDL_GetError()); SDL_DestroyWindow(w); return first; }
     fprintf(stderr, "[picker] up, %d entries (video driver %s)\n", n, SDL_GetCurrentVideoDriver());
     SDL_RenderSetLogicalSize(r, PICK_W, h);
+    SDL_Texture *art = desert_frame(r,PICK_W,h,1);
     int lit = first, hover = -1, hover_rb = 0, chosen = -2;
-    draw(r, e, n, rows, h, lit, hover, hover_rb);
+    draw(r, e, n, rows, art, h, lit, hover, hover_rb);
     while (chosen == -2) {
         SDL_Event ev;
         /* SDL_WaitEvent can come back with no event and no error at once (on a player's Windows,
@@ -208,9 +215,10 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
             break; }
         }
         hand_pointer(hover >= 0);
-        if (chosen == -2) draw(r, e, n, rows, h, lit, hover, hover_rb);
+        if (chosen == -2) draw(r, e, n, rows, art, h, lit, hover, hover_rb);
     }
     hand_pointer(0);
+    if (art) SDL_DestroyTexture(art);
     SDL_DestroyRenderer(r);
     SDL_DestroyWindow(w);
     SDL_PumpEvents();
@@ -225,7 +233,7 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
  * Returns 1 for YES (clicked, or Return with it lit), 0 for NO (clicked, Escape, the window closed),
  * 2 for BOTH (a third button between them, when BOTH is not NULL: build.c's Build both), -1 when no
  * window could be made (the caller asks in SDL's box). */
-#define ASK_W 600
+#define ASK_W 684
 #define ASK_BTN_W 150
 #define ASK_BTN_H 36
 #define ASK_LINE 20
@@ -260,7 +268,7 @@ static int ask_lines(const char *body, AskLine *out)   /* the body broken into l
     return n;
 }
 
-static int ask_head_h(const char *game, int mod) { return !game ? 66 : mod ? 104 : 80; }
+static int ask_head_h(const char *game, int mod) { return !game ? 91 : mod ? 124 : 102; }
 
 /* A dialog's buttons, from the right: [0] at the right edge, [1] left of it, [2] left of that. */
 static SDL_Rect ask_button(int i, int h)
@@ -269,23 +277,18 @@ static SDL_Rect ask_button(int i, int h)
     return b;
 }
 
-static void ask_draw(SDL_Renderer *r, const char *game, int mod, const char *title, const AskLine *l, int n, int h,
+static void ask_draw(SDL_Renderer *r, SDL_Texture *art, const char *game, int mod, const char *title, const AskLine *l, int n, int h,
                      const char *const *labels, int k, int lit, int hover)
 {
     SDL_SetRenderDrawColor(r, BG.r, BG.g, BG.b, 255);
     SDL_RenderClear(r);
-    frame(r, ASK_W, h);
+    if (art) SDL_RenderCopy(r, art, NULL, NULL);
     int y;
     if (game) {
-        text(r, PAD, 16, "DARK SUN RECOMPILED", 1, DIM);
-        text(r, PAD, 38, game, 2, GOLD);
-        if (mod) {
-            static const char TAG[] = "OBSIDIAN EDITION";
-            SDL_Rect t = { PAD, 76, 8 * (int)(sizeof TAG - 1) + 12, 20 };
-            box(r, t, MOD, EDGE_LIT, 1);
-            text(r, t.x + 6, t.y + 2, TAG, 1, GOLD);
-        }
-    } else text(r, PAD, 16, "DARK SUN RECOMPILED", 2, GOLD);
+        text(r, (ASK_W-19*8)/2, 43, "DARK SUN RECOMPILED", 1, DIM);
+        inscription(r, chapter(game), ASK_W/2, 66, SDL_strlen(chapter(game)) <= 24 ? 3 : 2, 3);
+        if (mod) text(r, (ASK_W-16*8)/2, 101, "OBSIDIAN EDITION", 1, GOLD);
+    } else inscription(r, "DARK SUN RECOMPILED", ASK_W/2, 47, 3, 3);
     y = ask_head_h(game, mod);
     SDL_SetRenderDrawColor(r, EDGE.r, EDGE.g, EDGE.b, 255);
     SDL_RenderDrawLine(r, PAD, y, ASK_W - PAD, y);
@@ -339,8 +342,9 @@ static int dialog(const char *game, int mod, const char *title, const char *body
     SDL_RenderSetLogicalSize(r, ASK_W, h);
     SDL_RaiseWindow(w);
     SDL_SetWindowInputFocus(w);
+    SDL_Texture *art = desert_frame(r,ASK_W,h,0);
     int lit = 0, hover = -1, chosen = -2;
-    ask_draw(r, game, mod, title, l, n, h, labels, k, lit, hover);
+    ask_draw(r, art, game, mod, title, l, n, h, labels, k, lit, hover);
     const char *shot = getenv("DS_DIALOG_SHOT");
     if (shot && *shot) {
         int width, height;
@@ -381,9 +385,10 @@ static int dialog(const char *game, int mod, const char *title, const char *body
             break; }
         }
         hand_pointer(hover >= 0);
-        if (chosen == -2) ask_draw(r, game, mod, title, l, n, h, labels, k, lit, hover);
+        if (chosen == -2) ask_draw(r, art, game, mod, title, l, n, h, labels, k, lit, hover);
     }
     hand_pointer(0);
+    if (art) SDL_DestroyTexture(art);
     SDL_DestroyRenderer(r);
     SDL_DestroyWindow(w);
     SDL_PumpEvents();
