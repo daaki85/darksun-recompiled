@@ -51,13 +51,13 @@ sys.exit(1)
                     # The 43% fill must reach 40% of the trough but stop before 45%.
                     bmp = shot.read_bytes()
                     offset = int.from_bytes(bmp[10:14], 'little')
-                    row = offset + (264 - 1 - 120) * 600 * 4
+                    row = offset + (328 - 1 - 156) * 684 * 4
 
                     def pixel(x):
                         return bmp[row + x * 4:row + x * 4 + 3]
 
                     # Compare with filled and empty reference points so the test
                     # also works when the picker's shared palette changes.
-                    self.assertNotEqual(pixel(30), pixel(550))
-                    self.assertEqual(pixel(240), pixel(30))
-                    self.assertEqual(pixel(272), pixel(550))
+                    self.assertNotEqual(pixel(61), pixel(540))
+                    self.assertEqual(pixel(255), pixel(61))
+                    self.assertEqual(pixel(280), pixel(540))

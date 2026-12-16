@@ -1,6 +1,6 @@
 # Building from a local installation
 
-These Linux captures show the module-free program running actual builds with --rebuild --build-yes --build-only. Before, the builder ran in a terminal (10 and 20 point monospace). After, the SDL window uses 600×264 and 1200×528. The builds ran separately, so counts, elapsed times and estimates differ. Capture runs were stopped after recording compilation.
+These Linux captures show the module-free program running actual builds with --rebuild --build-yes --build-only. Before, the builder ran in a terminal (10 and 20 point monospace). After, the SDL window uses 684×328 and 1368×656. The builds ran separately, so counts, elapsed times and estimates differ. Capture runs were stopped after recording compilation.
 
 | Game | Before | After |
 | --- | --- | --- |

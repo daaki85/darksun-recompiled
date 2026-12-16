@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include "runtime.h"
 #include "font8x16.h"
+#include "desert.h"
 
 #define PICK_W 600
 #define PAD 20
@@ -380,10 +381,12 @@ int picker_tell(const char *game, int mod, const char *title, const char *body, 
 }
 
 /* Foreground builds only. Dismissing the meter leaves the build running. */
-#define METER_H 264
+#define METER_H 328
+#define METER_W 684
 struct BuildMeter {
     SDL_Window *window;
     SDL_Renderer *renderer;
+    SDL_Texture *frame;
     char game[160], line[512];
     int mod;
 };
@@ -391,33 +394,47 @@ struct BuildMeter {
 static void meter_draw(BuildMeter *m)
 {
     SDL_Renderer *r = m->renderer;
-    box(r, (SDL_Rect){0, 0, PICK_W, METER_H}, BG, EDGE, 2);
-    text(r, PAD, 16, "DARK SUN RECOMPILED  /  BUILDING", 1, DIM);
-    text(r, PAD, 40, m->game, 2, GOLD);
-    if (m->mod) box(r, (SDL_Rect){PAD, 78, 140, 20}, MOD, EDGE_LIT, 1);
-    text(r, PAD + (m->mod ? 6 : 0), 80, m->mod ? "OBSIDIAN EDITION" : "Without the mod", 1, GOLD);
+    SDL_SetRenderDrawColor(r, 27, 25, 41, 255);
+    SDL_RenderClear(r);
+    if (m->frame) SDL_RenderCopy(r, m->frame, NULL, NULL);
+    text(r, (METER_W-19*8)/2, 43, "DARK SUN RECOMPILED", 1, DIM);
+    char title[200];
+    snprintf(title, sizeof title, "BUILDING %s", chapter(m->game));
+    inscription(r, title, METER_W/2, 66, strlen(title) <= 24 ? 3 : 2, 3);
+    const char *edition = m->mod ? "OBSIDIAN EDITION" : "Without the mod";
+    if (m->mod) box(r,(SDL_Rect){METER_W/2-70,103,140,20},MOD,EDGE_LIT,1);
+    text(r, (METER_W-(int)strlen(edition)*8)/2, 105, edition, 1, GOLD);
 
     char line[sizeof m->line];
     strcpy(line, m->line);
     char *field = strstr(line, " | ");
     if (field) {
         *field = 0;
-        text(r, 500, 72, line, 2, GOLD);
-        int width = 554 * atoi(line) / 100;
-        box(r, (SDL_Rect){PAD, 110, 560, 22}, PANEL, EDGE, 1);
+        text(r, 570, 143, line, 2, GOLD);
+        int width = 490 * atoi(line) / 100;
+        box(r,(SDL_Rect){50,139,502,38},PANEL,DIM,2);
+        box(r,(SDL_Rect){53,142,496,32},(SDL_Color){14,11,26,255},BG,2);
+        static const SDL_Color bands[] = {
+            {250,139,30,255}, {255,203,47,255}, {255,243,136,255},
+            {255,188,25,255}, {237,124,14,255}, {168,63,10,255}
+        };
         for (int x = 0; x < width; x += 14) {
-            int w = width - x < 12 ? width - x : 12;
-            box(r, (SDL_Rect){PAD + 3 + x, 113, w, 16}, EDGE_LIT, GOLD, w > 2 ? 1 : 0);
+            for (int j = 0; j < 6; j++) {
+                SDL_Color c = bands[j];
+                SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);
+                SDL_Rect bar = {56+x,146+4*j,SDL_min(12,width-x),4};
+                SDL_RenderFillRect(r,&bar);
+            }
         }
-        int y = 145;
+        int y = 189;
         while (field && y < METER_H - 18) {
             char *part = field + 3;
             field = strstr(part, " | ");
             if (field) *field = 0;
-            text(r, PAD, y, part, 1, y == 145 ? GOLD : TEXT);
+            text(r, 52, y, part, 1, y == 189 ? GOLD : TEXT);
             y += 26;
         }
-    } else text(r, PAD, 145, "Starting the builder...", 1, TEXT);
+    } else text(r, 52, 189, "Starting the builder...", 1, TEXT);
     const char *shot = getenv("DS_PROGRESS_SHOT");
     if (!shot) shot = getenv("DS_DIALOG_SHOT");
     if (shot && *shot && m->line[0]) {
@@ -435,6 +452,7 @@ static void meter_draw(BuildMeter *m)
 void meter_close(BuildMeter *m)
 {
     if (!m) return;
+    if (m->frame) SDL_DestroyTexture(m->frame);
     if (m->renderer) SDL_DestroyRenderer(m->renderer);
     if (m->window) SDL_DestroyWindow(m->window);
     SDL_free(m);
@@ -450,10 +468,11 @@ BuildMeter *meter_open(const char *game, int mod)
     if (suffix) *suffix = 0;
     m->mod = mod;
     m->window = SDL_CreateWindow("Dark Sun Recompiled - Building", SDL_WINDOWPOS_CENTERED,
-        SDL_WINDOWPOS_CENTERED, PICK_W, METER_H, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE);
+        SDL_WINDOWPOS_CENTERED, METER_W, METER_H, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE);
     if (m->window) m->renderer = SDL_CreateRenderer(m->window, -1, SDL_RENDERER_SOFTWARE);
     if (!m->renderer) { meter_close(m); return NULL; }
-    SDL_RenderSetLogicalSize(m->renderer, PICK_W, METER_H);
+    SDL_RenderSetLogicalSize(m->renderer, METER_W, METER_H);
+    m->frame = desert_frame(m->renderer,METER_W,METER_H,0);
     meter_draw(m);
     return m;
 }
