@@ -12,6 +12,7 @@
  * screen once a second.
  */
 #include "wide.h"
+#include "calendar.h"
 #include "wide_creation.h"
 #include "build.h"
 #include <SDL.h>
@@ -382,6 +383,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     }
     g_lock = SDL_CreateMutex();
     wide_init();
+    if (!headless) calendar_init();
     if (g_zoom && !getenv("DS_WIDE_ZOOM")) wide_zoom_set(g_zoom);
     int zoom_saved = wide_zoom_get(), last_wx = -1, last_wy = -1;
     double zoom_changed = 0;
@@ -438,6 +440,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     double next_shot = 1.0;
     int shot = 0;
     while (g_exit_code < 0) {
+        if (!headless && !g_mb) calendar_poll(ren);
         double now = host_us() / 1e6;
         SDL_Event e;
         while (SDL_PollEvent(&e)) {

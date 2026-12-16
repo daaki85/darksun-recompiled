@@ -48,6 +48,8 @@ void dos_service(CPU *cpu) {}
 int recomp_dispatch(CPU *cpu, unsigned seg, unsigned off) { return 0; }
 uint64_t host_us(void) { return 0; }
 void host_sleep_us(unsigned us) {}
+void calendar_wait(void) {}
+int calendar_active(void) { return 0; }
 int host_key_pop(uint16_t *word, int peek) { return 0; }
 uint8_t host_scancode(void) { return 0; }
 static int mouse_x, mouse_y, set_x = -1, set_y = -1;      /* the host's pointer on the game's 320x200 screen, and where the driver last put it */
