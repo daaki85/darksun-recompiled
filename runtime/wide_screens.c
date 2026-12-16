@@ -879,6 +879,9 @@ static void character_names(uint32_t *dst,const PartyText *row)
 /* PROTOTYPE (Tyrian date mock-up, not for merging): DS_MOCK_BORN="day|year;day|year;..." in the
  * Loader's party rows' order gives each member a birthday and a birth year, drawn on the sheet
  * with REAC and AGE moved left to make room. */
+#ifndef BORN_YEAR_Y
+#define BORN_YEAR_Y 348   /* (PROTOTYPE: the year line under the birthday) */
+#endif
 static int mock_born(const PartyText *row,char day[40],char year[40])
 {
     const char *env=getenv("DS_MOCK_BORN");
@@ -923,17 +926,14 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
     labelled_field(dst,live,ink,236,115,38,name_x,282);
     labelled_field(dst,live,ink,275,115,45,1106,282);
     if (born) {
-        int psi_x=1106+field_width(live,ink,275,115,45)*4+40;
-        int age_x=psi_x;
-        if (!zero_psp) {
-            labelled_field(dst,live,ink,236,101,84,psi_x,282);
-            age_x=psi_x+field_width(live,ink,236,101,84)*4+40;
-        }
-        labelled_field(dst,live,ink,236,45,67,age_x,282);
+        int reac_x=1106+field_width(live,ink,275,115,45)*4+40;
+        labelled_field(dst,live,ink,275,36,45,reac_x,282);
+        int psi_x=reac_x+field_width(live,ink,275,36,45)*4+40;
+        if (!zero_psp) labelled_field(dst,live,ink,236,101,84,psi_x,282);
         labelled_field(dst,live,ink,236,15,65,name_x,320);
-        int reac_x=name_x+field_width(live,ink,236,15,65)*4+40;
-        labelled_field(dst,live,ink,275,36,45,reac_x,320);
-        int born_x=reac_x+field_width(live,ink,275,36,45)*4+40;
+        int age_x=name_x+field_width(live,ink,236,15,65)*4+40;
+        labelled_field(dst,live,ink,236,45,67,age_x,320);
+        int born_x=age_x+field_width(live,ink,236,45,67)*4+40;
         uint8_t label[6][320]={{0}},rows[6][320]={{0}},years[6][320]={{0}};
         inventory_field_text(label,0,"Born");
         inventory_field_text(rows,0,born_day);
@@ -941,7 +941,7 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
         field(dst,(const uint8_t *)label,1,0,0,field_width((const uint8_t *)label,1,0,0,320),born_x,320,gold);
         field(dst,(const uint8_t *)rows,1,0,0,field_width((const uint8_t *)rows,1,0,0,320),day_x,320,white);
         inventory_field_text(years,0,born_year);
-        field(dst,(const uint8_t *)years,1,0,0,field_width((const uint8_t *)years,1,0,0,320),born_x,358,white);
+        field(dst,(const uint8_t *)years,1,0,0,field_width((const uint8_t *)years,1,0,0,320),born_x,BORN_YEAR_Y,white);
     } else {
     if (!zero_psp) labelled_field(dst,live,ink,236,101,84,1326,282);
     labelled_field(dst,live,ink,236,15,65,name_x,320);
