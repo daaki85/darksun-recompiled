@@ -378,3 +378,101 @@ int picker_tell(const char *game, int mod, const char *title, const char *body, 
     int c = dialog(game, mod, title, body, labels, extra ? 2 : 1, 0);
     return c < 0 ? -1 : c == 1;
 }
+
+/* Foreground builds only. Dismissing the meter leaves the build running. */
+#define METER_H 264
+struct BuildMeter {
+    SDL_Window *window;
+    SDL_Renderer *renderer;
+    char game[160], line[512];
+    int mod;
+};
+
+static void meter_draw(BuildMeter *m)
+{
+    SDL_Renderer *r = m->renderer;
+    box(r, (SDL_Rect){0, 0, PICK_W, METER_H}, BG, EDGE, 2);
+    text(r, PAD, 16, "DARK SUN RECOMPILED  /  BUILDING", 1, DIM);
+    text(r, PAD, 40, m->game, 2, GOLD);
+    if (m->mod) box(r, (SDL_Rect){PAD, 78, 140, 20}, MOD, EDGE_LIT, 1);
+    text(r, PAD + (m->mod ? 6 : 0), 80, m->mod ? "OBSIDIAN EDITION" : "Without the mod", 1, GOLD);
+
+    char line[sizeof m->line];
+    strcpy(line, m->line);
+    char *field = strstr(line, " | ");
+    if (field) {
+        *field = 0;
+        text(r, 500, 72, line, 2, GOLD);
+        int width = 554 * atoi(line) / 100;
+        box(r, (SDL_Rect){PAD, 110, 560, 22}, PANEL, EDGE, 1);
+        for (int x = 0; x < width; x += 14) {
+            int w = width - x < 12 ? width - x : 12;
+            box(r, (SDL_Rect){PAD + 3 + x, 113, w, 16}, EDGE_LIT, GOLD, w > 2 ? 1 : 0);
+        }
+        int y = 145;
+        while (field && y < METER_H - 18) {
+            char *part = field + 3;
+            field = strstr(part, " | ");
+            if (field) *field = 0;
+            text(r, PAD, y, part, 1, y == 145 ? GOLD : TEXT);
+            y += 26;
+        }
+    } else text(r, PAD, 145, "Starting the builder...", 1, TEXT);
+    const char *shot = getenv("DS_PROGRESS_SHOT");
+    if (!shot) shot = getenv("DS_DIALOG_SHOT");
+    if (shot && *shot && m->line[0]) {
+        int w, h;
+        if (!SDL_GetRendererOutputSize(r, &w, &h)) {
+            SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ARGB8888);
+            if (s && !SDL_RenderReadPixels(r, NULL, s->format->format, s->pixels, s->pitch))
+                SDL_SaveBMP(s, shot);
+            SDL_FreeSurface(s);
+        }
+    }
+    SDL_RenderPresent(r);
+}
+
+void meter_close(BuildMeter *m)
+{
+    if (!m) return;
+    if (m->renderer) SDL_DestroyRenderer(m->renderer);
+    if (m->window) SDL_DestroyWindow(m->window);
+    SDL_free(m);
+}
+
+BuildMeter *meter_open(const char *game, int mod)
+{
+    if (SDL_Init(SDL_INIT_VIDEO)) return NULL;
+    BuildMeter *m = SDL_calloc(1, sizeof *m);
+    if (!m) return NULL;
+    SDL_strlcpy(m->game, game, sizeof m->game);
+    char *suffix = strstr(m->game, " (Obsidian Edition)");
+    if (suffix) *suffix = 0;
+    m->mod = mod;
+    m->window = SDL_CreateWindow("Dark Sun Recompiled - Building", SDL_WINDOWPOS_CENTERED,
+        SDL_WINDOWPOS_CENTERED, PICK_W, METER_H, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE);
+    if (m->window) m->renderer = SDL_CreateRenderer(m->window, -1, SDL_RENDERER_SOFTWARE);
+    if (!m->renderer) { meter_close(m); return NULL; }
+    SDL_RenderSetLogicalSize(m->renderer, PICK_W, METER_H);
+    meter_draw(m);
+    return m;
+}
+
+void meter_update(BuildMeter *m, const char *line)
+{
+    SDL_Event e;
+    int redraw = 0;
+    while (SDL_PollEvent(&e)) {
+        if (e.type == SDL_QUIT || (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) ||
+            (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_CLOSE))
+            SDL_HideWindow(m->window);
+        if (e.type == SDL_WINDOWEVENT && (e.window.event == SDL_WINDOWEVENT_EXPOSED ||
+            e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED)) redraw = 1;
+    }
+    if (line && strspn(line, "0123456789") <= 3 && SDL_isdigit(*line) &&
+        atoi(line) <= 100 && !strncmp(line + strspn(line, "0123456789"), "% | step ", 9)) {
+        SDL_strlcpy(m->line, line, sizeof m->line);
+        redraw = 1;
+    }
+    if (redraw) meter_draw(m);
+}

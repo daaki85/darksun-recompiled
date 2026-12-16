@@ -170,6 +170,7 @@ decides what goes in.
 ## License
 
 The project's own code, tools and documentation are under the [MIT license](LICENSE).
+The build meter artwork is original to this project and uses the same MIT license.
 That covers nothing of the game: the code translated from `DSUN.EXE` and every file
 made from the game are generated on the player's machine from their own copy and are
 not part of this repository. The libraries under `third_party/` keep their own
