@@ -131,9 +131,15 @@ window, so the board is taken from the newest of the last few pictures without t
   (the lines drawn closer, so the second row clears the purse's frame), and only then is written
   smaller. The sheet's READ (languages) and a natural attack's THAC0 (a thri-kreen's claws and
   bite) come from the same place.
+- **The attributes** (Daaki's layout, 0.2.6): the AC row is `AC DEF REAC PSI`, the next `THAC0 AGE Born <day>`
+  (the label gold, the day white), the year the character was born on the line under the day at the same x
+  (`BORN_YEAR_Y` 348); Saving Throws, Skills, Weapons and what follows are 8 pixels lower (`SHEET_DROP`), the
+  weapon rows 36 apart (`WEAPON_ROW_H`, as the saving throws), started 10 higher when there are four (a thri-kreen's
+  two hands, a missile and its bite). The birthday is the Calendar of Tyr's, the Loader's (`tyrcalendar.py`).
 
 That text is the Loader's (its `widesheet.py`), in two files named in environment variables:
-`DS_WIDE_SHEETS` (`DSS1`: each member's classes, kits, languages and natural attacks) and
+`DS_WIDE_SHEETS` (`DSS1`: each member's classes, kits, languages and natural attacks, then each member's birthday
+and birth year, 24 and 40 bytes, NUL-ended: a file without them shows no Born line) and
 `DS_WIDE_ITEMS` (`DSI2` to `DSI4`: by the name the item box shows, a weapon's kind, the hands each
 member needs and its trait). The party file is read whole and checked: a failed or short read
 keeps the last good copy, and its rows go only after 3 seconds without the file (the Loader
@@ -183,7 +189,10 @@ class (or each class of a multiclass character), the kit, the priest's sphere (w
 it may wield only for a character its sphere binds: a cleric, a cleric's kit, a Seeker, a Grove
 Warden; the Battle Dancer's own rule instead) or the psionic discipline (what it is). The class, kit and sphere come from the creation sheet; the lists' marks, which the
 game keeps outside it until DONE, from SL DS:4980h and Ravager DS:42C0h (the discipline: 80h the
-first row) and the byte two on (the sphere: 80h air, 40h earth, 20h fire, 10h water). Titles and
+first row) and the byte two on (the sphere: 80h air, 40h earth, 20h fire, 10h water). Beside CON, under the
+alignment, `BORN: 16 FORTUARY` is the character's birthday on the Calendar of Tyr, worked out here from the name
+on the creature being made (SL DS:11A0h, +28h; Ravager DS:142Dh, +21h) and the sheet's race (`creation_birthday`:
+the same sum as the Loader's `tyrcalendar.birthday`, so the inventory shows the same day later). Titles and
 labels are in the class buttons' capitals; the text is in the game font in a dark ink, at the
 board's own 4× (the manual's kit texts are kept short enough to fit whole; a race gives up its
 last notes, and a title too long for the parchment, as PSYCHOMETABOLISM, sets its letters closer).
