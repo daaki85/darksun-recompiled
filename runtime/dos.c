@@ -243,6 +243,28 @@ void dos_mount(const char *name, const char *dir)
     if (g_nmounts < 4) { snprintf(g_mounts[g_nmounts].name, 32, "%s", name); g_mounts[g_nmounts++].dir = dir; }
 }
 
+/* FOLDER's entry for the DOS name NAME, case ignored, in FOUND (empty if there is none). Where names differ only in
+ * case (SAVE01.SAV and save01.sav, a Linux folder), the spelling in capitals wins whatever the folder's order: the
+ * Loader restores a slot to that one, and every spelling the game uses must reach it (#255); else the first that
+ * matches. A search lists only this entry of such names (#259), so what it finds is what an open reads. */
+static void host_spelling(const char *folder, const char *name, char *found, size_t n)
+{
+    char upper[256];
+    int u;
+    for (u = 0; name[u] && u < 255; u++) upper[u] = (char)toupper((unsigned char)name[u]);
+    upper[u] = 0;
+    found[0] = 0;
+    DIR *d = opendir(folder);
+    if (!d) return;
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        if (strcasecmp(e->d_name, name)) continue;
+        if (!found[0] || !strcmp(e->d_name, upper)) snprintf(found, n, "%s", e->d_name);
+        if (!strcmp(e->d_name, upper)) break;
+    }
+    closedir(d);
+}
+
 int dos_host_path(const char *dos, char *out, size_t n, int must_exist);
 #define host_path dos_host_path
 /* Why dos_host_path last answered 0, as INT 21h says it: 2, no such file; 3, no such path (one DOS has
@@ -308,23 +330,7 @@ int dos_host_path(const char *dos, char *out, size_t n, int must_exist)
             if (m < g_nmounts) { PUT_PATH(0, "%s", g_mounts[m].dir); continue; }
         }
         char found[256] = {0};
-        DIR *d = opendir(out);
-        if (d) {
-            /* (where names differ only in case, SAVE01.SAV and save01.sav, the DOS spelling, in capitals, wins
-             * whatever the folder's order: the Loader restores a slot to that one, and every spelling the game
-             * uses must reach it, #255. Else the first that matches.) */
-            char upper[256];
-            int u;
-            for (u = 0; part[u]; u++) upper[u] = (char)toupper((unsigned char)part[u]);
-            upper[u] = 0;
-            struct dirent *e;
-            while ((e = readdir(d))) {
-                if (strcasecmp(e->d_name, part)) continue;
-                if (!found[0] || !strcmp(e->d_name, upper)) snprintf(found, sizeof found, "%s", e->d_name);
-                if (!strcmp(e->d_name, upper)) break;
-            }
-            closedir(d);
-        }
+        host_spelling(out, part, found, sizeof found);
         if (!found[0]) {
             /* a folder on the way that is not there: "path not found" for every call, whatever MUST_EXIST
              * says of the last part (a create, a rename's new name, a search's folder) */
@@ -508,6 +514,9 @@ static int find_next(const char *folder, uint8_t *m)
         if (e->d_name[0] == '.' || !fcb_name(e->d_name, fcb, 0)) continue;
         for (k = 0; k < 11 && (m[DTA_TEMPLATE + k] == '?' || m[DTA_TEMPLATE + k] == fcb[k]); k++) ;
         if (k < 11) continue;
+        char pick[256];                     /* (of names that differ only in case, the one an open reads: #259) */
+        host_spelling(folder, e->d_name, pick, sizeof pick);
+        if (strcmp(pick, e->d_name)) continue;
         char full[1300]; struct stat st;
         snprintf(full, sizeof full, "%s/%s", folder, e->d_name);
         if (stat(full, &st)) continue;

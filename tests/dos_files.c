@@ -26,7 +26,8 @@
  *   AH=3Ch, 5Bh (create) with no handle left: AX=4 (too many open files), and no file is emptied or made.
  *   A host path too long for the runtime's room: AX=3 (path not found), never a path cut short to another file's.
  *   Names that differ only in case (SAVE01.SAV and save01.sav, a Linux folder): every spelling opens the one in
- *   capitals, the slot the Loader restores, whatever the folder's order (#255); a lone other spelling still opens. */
+ *   capitals, the slot the Loader restores, whatever the folder's order (#255); a lone other spelling still opens.
+ *   AH=4Eh, 4Fh lists such a name once, with the size of the file an open reads (#259). */
 #include "../runtime/wide.h"
 #include <assert.h>
 #include <stdarg.h>
@@ -633,14 +634,14 @@ int main(void)
         char sub[32]; snprintf(sub, sizeof sub, "CASE%d", order);
         char host[256]; snprintf(host, sizeof host, "%s/%s", dir, sub); assert(!mkdir(host, 0755));
         char lower[300], upper[300]; snprintf(lower, sizeof lower, "%s/save01.sav", sub); snprintf(upper, sizeof upper, "%s/SAVE01.SAV", sub);
-        put_file(order ? upper : lower, order ? "new" : "old");
+        put_file(order ? upper : lower, order ? "new save" : "old");
         char spell[3][64];
         snprintf(spell[0], 64, ".\\%s\\SAVE01.SAV", sub); snprintf(spell[1], 64, "c:\\%s\\save01.sav", sub);
         snprintf(spell[2], 64, "C:\\%s\\Save01.Sav", sub);
         if (!order) {                                       /* (the lowercase one alone: found) */
             assert(!open_file(spell[0])); cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
         }
-        put_file(order ? lower : upper, order ? "old" : "new");
+        put_file(order ? lower : upper, order ? "old" : "new save");
         for (int k = 0; k < 3; k++) {
             assert(!open_file(spell[k]));
             uint16_t h = cpu.ax;
@@ -648,6 +649,14 @@ int main(void)
             assert(cpu.mem[0x20100] == 'n');
             cpu.bx = h; assert(!dos(0x3E, 0));
         }
+        char spec[64]; snprintf(spec, sizeof spec, "C:\\%s\\SAVE??.SAV", sub);   /* (a search lists it once, its size the open's: #259) */
+        int listed = 0;
+        for (int at = find_first(spec, 0); !at; at = find_next()) {
+            uint32_t size; memcpy(&size, cpu.mem + 0x10000 + 0x80 + 0x1A, 4);
+            assert(!strcmp(found(), "SAVE01.SAV") && size == 8);
+            listed++;
+        }
+        assert(cpu.ax == 18 && listed == 1);
     }
 
     /* AH=67h, set the handle count: DOS 3.3 and later take it (the runtime's table is its own size) */

@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A save is listed once, with the size of the file the game loads** (Codex's issue #259; both games, Linux)
+- With `save01.sav` and `SAVE01.SAV` both in a Linux game folder, a DOS search (AH=4Eh/4Fh, the save window's)
+  found the slot twice, each time as `SAVE01.SAV` but with each file's own size, while an open reads the one in
+  capitals (#255). The search now lists only the entry an open reads, once. Test in `tests/dos_files.c`.
+
 **A save the Loader puts in a slot is the one the game loads** (Codex's issue #255; both games, Linux)
 - With two files for one slot that differ only in case (`SAVE01.SAV` and `save01.sav`) in a Linux game folder, the
   game read whichever the folder listed first, for its save window and for the load alike, while the Loader's "Put
