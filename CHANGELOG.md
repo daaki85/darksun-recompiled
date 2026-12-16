@@ -4,6 +4,8 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+## 0.2.6 alpha (16 December 2026; for Obsidian Edition 2.21.6)
+
 **A press on the combat log while the map is drawn never walks the party** (Codex's issue #245; both games)
 - With the combat log expanded, a press of its minus button while the game's thread drew the map could walk the
   party right instead: the view's hit test gave up on the map, the map came free a moment later, and the click
