@@ -2067,8 +2067,12 @@ static int under_panel(int x, int y)
 {
     const uint8_t *pic;
     int px, py, pw, ph;
-    return x >= 0 && y >= 0 && x < 320 && y < 200 && !map.ui[y*320 + x] &&
-           panel_picture(200, &pic, &px, &py, &pw, &ph) && x >= px && x < px+pw && y >= py && y < py+ph;
+    if (x < 0 || y < 0 || x >= 320 || y >= 200 || map.ui[y*320 + x]) return 0;
+    /* (the point the game would be given: kept GAME_EDGE in from its screen's edges, map_mouse's edge_point.
+     *  The bottom two rows became row 196, inside the log's rectangle, and pressed the log, Codex #250) */
+    int gx = x < GAME_EDGE ? GAME_EDGE : x > 319-GAME_EDGE ? 319-GAME_EDGE : x;
+    int gy = y < GAME_EDGE ? GAME_EDGE : y > 199-GAME_EDGE ? 199-GAME_EDGE : y;
+    return panel_picture(200, &pic, &px, &py, &pw, &ph) && gx >= px && gx < px+pw && gy >= py && gy < py+ph;
 }
 
 /* The open view point nearest the edge on the line from the middle to (tx,ty),
@@ -2354,6 +2358,9 @@ static int map_mouse(int wx, int wy, int *x, int *y)
     if (!covered) {
         *x = edge_point(wx, WIDE_OUTPUT_W, 319, *x, GAME_EDGE, 319-GAME_EDGE);
         *y = edge_point(wy, WIDE_OUTPUT_H, 199, *y, GAME_EDGE, 199-GAME_EDGE);
+        /* (the point moved in from the edge may be the log's rectangle again: the click is the map
+         *  around's then, wide_rim_click's walk towards it, never a press of the hidden log, Codex #250) */
+        if (panel && *x >= px && *x < px+pw && *y >= py && *y < py+ph) return 0;
     }
     return !covered;
 }
