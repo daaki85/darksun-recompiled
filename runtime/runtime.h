@@ -106,6 +106,10 @@ extern const GameDesc *g_game;                /* the one running */
  * word before the label (the game is built yet, or not), with a Rebuild button beside a built one. */
 enum { PICK_PLAIN, PICK_BUILD, PICK_LAUNCH };
 typedef struct { const char *label, *note; int mod, state; } PickEntry;
+typedef struct BuildMeter BuildMeter;
+BuildMeter *meter_open(const char *game, int mod);
+void meter_update(BuildMeter *m, const char *line);
+void meter_close(BuildMeter *m);
 int picker_choose(const PickEntry *e, int n, int first, int *rebuild);   /* picker.c: the one chosen, -1 none; *REBUILD 1 for its Rebuild */
 int picker_ask(const char *game, int mod, const char *body, const char *yes, const char *no, const char *both);   /* picker.c: 1 yes, 0 no, 2 both (BOTH not NULL), -1 no window */
 int picker_tell(const char *game, int mod, const char *title, const char *body, const char *extra);   /* picker.c: a message; 1 EXTRA, 0 OK, -1 no window */

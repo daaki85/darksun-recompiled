@@ -370,8 +370,120 @@ int ask(int headless, const GameDesc *g, const char *text, const char *no)
     return SDL_ShowMessageBox(&box, &id) == 0 && (id == 1 || id == 2) ? id : 0;
 }
 
+/* Drain complete lines without blocking the SDL thread. Python flushes one untruncated
+ * line per tick in --progress-pipe mode. Keep the diagnostic for tell_player. */
+typedef struct {
+    BuildMeter *meter;
+    char line[2048], error[768];
+    size_t used;
+} BuildOutput;
+
+static void consume(BuildOutput *b, const char *data, size_t size)
+{
+    for (size_t i = 0; i < size; i++) {
+        if (data[i] == '\r') continue;
+        if (data[i] != '\n') {
+            if (b->used < sizeof b->line - 1) b->line[b->used++] = data[i];
+            continue;
+        }
+        b->line[b->used] = 0;
+        meter_update(b->meter, b->line);
+        if (!strncmp(b->line, "The build stopped: ", 19))
+            SDL_strlcpy(b->error, b->line + 19, sizeof b->error);
+        else if (*b->error && *b->line && strncmp(b->line, "(The whole log", 14)) {
+            SDL_strlcat(b->error, " ", sizeof b->error);
+            SDL_strlcat(b->error, b->line, sizeof b->error);
+        }
+        b->used = 0;
+    }
+}
+
+#ifdef _WIN32
+static int pipe_builder(BuildOutput *b, char *cmd)
+{
+    SECURITY_ATTRIBUTES sa = { sizeof sa, NULL, TRUE };
+    HANDLE rd, wr;
+    if (!CreatePipe(&rd, &wr, &sa, 0)) return -1;
+    if (!SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0)) {
+        CloseHandle(rd); CloseHandle(wr); return -1;
+    }
+    STARTUPINFOA si = { sizeof si };
+    PROCESS_INFORMATION pi;
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdOutput = si.hStdError = wr;
+    si.hStdInput = CreateFileA("NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                               &sa, OPEN_EXISTING, 0, NULL);
+    char piped[6100];
+    snprintf(piped, sizeof piped, "%s --progress-pipe --no-pause", cmd);
+    BOOL ok = CreateProcessA(NULL, piped, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
+    if (si.hStdInput != INVALID_HANDLE_VALUE) CloseHandle(si.hStdInput);
+    CloseHandle(wr);
+    if (!ok) { CloseHandle(rd); return -1; }
+    CloseHandle(pi.hThread);
+    int exited = 0;
+    for (;;) {
+        char buf[4096];
+        DWORD avail = 0, n;
+        meter_update(b->meter, NULL);
+        if (PeekNamedPipe(rd, NULL, 0, NULL, &avail, NULL) && avail &&
+            ReadFile(rd, buf, sizeof buf, &n, NULL) && n) {
+            consume(b, buf, n);
+        } else if (exited) break;
+        else exited = WaitForSingleObject(pi.hProcess, 40) == WAIT_OBJECT_0;
+    }
+    DWORD code = 1;
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(rd); CloseHandle(pi.hProcess);
+    return code ? 1 : 0;
+}
+#else
+#include <poll.h>
+static int pipe_builder(BuildOutput *b, char *const args[])
+{
+    int fd[2];
+    if (pipe(fd)) return -1;
+    posix_spawn_file_actions_t actions;
+    if (posix_spawn_file_actions_init(&actions)) {
+        close(fd[0]); close(fd[1]); return -1;
+    }
+    pid_t pid;
+    int failed = posix_spawn_file_actions_addclose(&actions, fd[0]) ||
+        posix_spawn_file_actions_adddup2(&actions, fd[1], STDOUT_FILENO) ||
+        posix_spawn_file_actions_adddup2(&actions, fd[1], STDERR_FILENO) ||
+        posix_spawn_file_actions_addclose(&actions, fd[1]) ||
+        posix_spawnp(&pid, args[0], &actions, NULL, args, environ);
+    posix_spawn_file_actions_destroy(&actions);
+    close(fd[1]);
+    if (failed) { close(fd[0]); return -1; }
+    struct pollfd p = { fd[0], POLLIN, 0 };
+    int status = 0, exited = 0;
+    for (;;) {
+        meter_update(b->meter, NULL);
+        int ready = poll(&p, 1, exited ? 0 : 40);
+        if (ready < 0 && errno == EINTR) continue;
+        if (ready > 0 && (p.revents & POLLIN)) {
+            char buf[4096];
+            ssize_t n = read(fd[0], buf, sizeof buf);
+            if (n > 0) {
+                fwrite(buf, 1, n, stdout);
+                fflush(stdout);
+                consume(b, buf, n);
+                continue;
+            }
+        }
+        if (exited) break;
+        pid_t done = waitpid(pid, &status, WNOHANG);
+        if (done < 0 && errno != EINTR) { close(fd[0]); return 1; }
+        exited = done == pid;
+        if (!exited && ready) SDL_Delay(20);
+    }
+    close(fd[0]);
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+}
+#endif
+
 /* Run the builder for one game and wait for it: a window of its own shows its progress. */
-static int run_builder(const char *root, const char *tag, const char *game_dir, const char *mod_dos, const char *out, int headless)
+static int run_builder(const char *root, const char *tag, const char *game_dir, const char *mod_dos, const char *out, int headless, BuildOutput *b)
 {
 #ifdef _WIN32
     char cmd[6000], py[1400];
@@ -391,6 +503,12 @@ static int run_builder(const char *root, const char *tag, const char *game_dir, 
     }
     fprintf(stderr, "[main] building: %s\n", cmd);
     fflush(stderr);
+    if (b->meter) {
+        int rc = pipe_builder(b, cmd);
+        if (rc >= 0) return rc;
+        meter_close(b->meter);
+        b->meter = NULL;
+    }
     STARTUPINFOA si = { sizeof si };
     PROCESS_INFORMATION pi;
     if (!CreateProcessA(NULL, cmd, NULL, NULL, FALSE, headless ? CREATE_NO_WINDOW : CREATE_NEW_CONSOLE, NULL, NULL, &si, &pi)) {
@@ -409,7 +527,17 @@ static int run_builder(const char *root, const char *tag, const char *game_dir, 
     snprintf(script, sizeof script, "%stools/build_game.py", root);
     char *py = getenv("PYTHON") ? getenv("PYTHON") : "python3";
     char *args[] = {py, script, (char *)tag, "--game", (char *)game_dir, "--out", (char *)out,
-                    mod_dos ? "--mod-dos" : NULL, (char *)mod_dos, NULL};
+                    NULL, NULL, NULL, NULL};
+    int next = 7;
+    if (mod_dos) { args[next++] = "--mod-dos"; args[next++] = (char *)mod_dos; }
+    if (b->meter) {
+        args[next] = "--progress-pipe";
+        int rc = pipe_builder(b, args);
+        if (rc >= 0) return rc;
+        args[next] = NULL;
+        meter_close(b->meter);
+        b->meter = NULL;
+    }
     return run_and_wait(py, args);
 #endif
 }
@@ -580,12 +708,15 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
         g = k;
     }
     const char *game_dir = g_game_dir;
-    int rc = run_builder(root, g->tag, game_dir ? game_dir : "", mod ? g_cd_dir : NULL, out, headless);
+    BuildOutput output = {0};
+    if (!headless) output.meter = meter_open(g->title, mod);
+    int rc = run_builder(root, g->tag, game_dir ? game_dir : "", mod ? g_cd_dir : NULL, out, headless, &output);
+    meter_close(output.meter);
     if (rc != 0) {
         char log[1500];
         snprintf(log, sizeof log, "%s/build.log", out);
         fprintf(stderr, "[main] %s not built: the builder stopped with code %d\n", g->title, rc);
-        tell_player(headless, g, "The build stopped", "The builder stopped before the game was made.\n"
+        tell_player(headless, g, "The build stopped", *output.error ? output.error : "The builder stopped before the game was made.\n"
              "* Its window, or its log, says why.", log);
         return NULL;
     }
