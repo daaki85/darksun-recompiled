@@ -17,20 +17,31 @@ def compare(native, wide, languages=False, zero_psp=False):
                 if expected != actual:
                     raise AssertionError(f"Different glyph at guest ({sx+x}, {sy+y})")
 
-    field(236, 45, 67, 1558, 320)  # optional age
+    def width(sx, sy, w):  # (the runtime's field_width: to the last inked column)
+        return next((x+1 for x in range(w-1, -1, -1)
+                     if any(native.getpixel((sx+x, sy+y)) == source_ink for y in range(6))), 0)
+
+    # Daaki's rows (2026-12-16): AC DEF REAC PSI, then THAC0 AGE and the Born lines; fields 40 apart
+    age_x = 950 + width(236, 15, 65)*4 + 40
+    field(236, 45, 67, age_x, 320)  # optional age
     for x in range(67):
         for y in range(6):
             if native.getpixel((236+x,45+y)) == source_ink:
-                assert wide.getpixel((1558+4*x,320+4*y)) == ((255,223,64) if x<26 else (248,244,221))
+                assert wide.getpixel((age_x+4*x,320+4*y)) == ((255,223,64) if x<26 else (248,244,221))
+    reac_x = 1106 + width(275, 115, 45)*4 + 40
+    field(275, 36, 45, reac_x, 282)
+    psi_x = reac_x + width(275, 36, 45)*4 + 40
     row = 0
     for i in range(6):  # the rows written, closed up (a ranger's two)
         if any(native.getpixel((275+x, 55+7*i+y)) == source_ink for x in range(45) for y in range(6)):
-            field(275, 55+7*i, 45, 1590, 446+(32 if languages else 36)*row)
+            field(275, 55+7*i, 45, 1590, 446+8+(32 if languages else 36)*row)
             row += 1
 
     if zero_psp:
-        assert all(rgb not in inks for rgb in wide.crop((1326,282,1646,311)).getdata())
+        assert all(rgb not in inks for rgb in wide.crop((psi_x,282,psi_x+320,311)).getdata())
         field(236,115,38,950,282)
+    else:
+        field(236, 101, 84, psi_x, 282)
 
     caption = wide.crop((60, 244, 205, 294))
     caption_colours = dict((rgb, n) for n, rgb in caption.getcolors(10000))
@@ -51,10 +62,10 @@ def compare(native, wide, languages=False, zero_psp=False):
                    for s in scales), f"Shadow differs from the sheet in {box}"
 
     check_shadow((945, 200, 1868, 357), [4])  # attributes and modifiers
-    check_shadow((945, 430, 1560, 633), [4])  # full save names and numbers
-    check_shadow((1579, 435, 1880, 667), [4], optional=not languages)
-    check_shadow((945, 704, 1890, 753), [4])  # weapon headings
-    check_shadow((1332, 754, 1890, 897), [4])  # damage, APR and THAC0
+    check_shadow((945, 438, 1560, 641), [4])  # full save names and numbers
+    check_shadow((1579, 443, 1880, 675), [4], optional=not languages)
+    check_shadow((945, 712, 1890, 761), [4])  # weapon headings
+    check_shadow((1332, 750, 1890, 897), [4])  # damage, APR and THAC0
     # Every guest T-number belongs to the corresponding displayed weapon.
     rows = [y for y in range(122, 165, 7) if native.getpixel((298, y)) == source_ink]
     # Each bracketed natural attack applies to both target sizes.
@@ -65,13 +76,13 @@ def compare(native, wide, languages=False, zero_psp=False):
     natural = [y for y in range(122, 165, 7)
              if [mask(x, y) for x in range(236, 242)] == [0, 4, 10, 17, 0, 0]]
     assert rows or natural, "No attacks on the native page"
-    spacing = 34 if len(rows) + len(natural) > 3 else 42
+    spacing, first = 36, 758 + 8 - (10 if len(rows) + len(natural) > 3 else 0)
     for i, y in enumerate(rows):
-        field(304, y, 16, 1756, 758+i*spacing)
+        field(304, y, 16, 1756, first+i*spacing)
     for i, y in enumerate(natural):
         close = next(x for x in range(243, 298)
                      if [mask(x+i, y) for i in range(6)] == [0, 17, 10, 4, 0, 0])
-        dy = 758 + (len(rows)+i)*spacing
+        dy = first + (len(rows)+i)*spacing
         start = 242
         # Native natural attacks may prefix the dice with an APR multiplier.
         # The wide board prints that prefix in the APR column.

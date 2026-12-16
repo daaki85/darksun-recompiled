@@ -9,6 +9,14 @@ What changed, newest first. The dates are the commits'.
   found the slot twice, each time as `SAVE01.SAV` but with each file's own size, while an open reads the one in
   capitals (#255). The search now lists only the entry an open reads, once. Test in `tests/dos_files.c`.
 
+**Tyrian birthdays on the wide inventory and creation board** (Daaki; both games; with Obsidian Edition 2.21.6)
+- The wide inventory shows each character's birthday on the Calendar of Tyr and the year they were born, from the
+  Loader's sheet file (a new tail after the natural attacks; an older Loader's file shows no Born line). The rows
+  are laid out again as Daaki chose: `AC DEF REAC PSI`, then `THAC0 AGE Born 16 Fortuary` with the year under the
+  day; Saving Throws, Skills and Weapons 8 pixels lower, weapon rows 36 apart (four rows start 10 higher).
+- The creation board writes `BORN: 16 FORTUARY` under the alignment, worked out from the name and race as the
+  Loader does. Test in `tests/wide_creation.c`; `tests/wide_sheet.py` follows the new rows.
+
 **A save the Loader puts in a slot is the one the game loads** (Codex's issue #255; both games, Linux)
 - With two files for one slot that differ only in case (`SAVE01.SAV` and `save01.sav`) in a Linux game folder, the
   game read whichever the folder listed first, for its save window and for the load alike, while the Loader's "Put
