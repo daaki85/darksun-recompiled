@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A save the Loader puts in a slot is the one the game loads** (Codex's issue #255; both games, Linux)
+- With two files for one slot that differ only in case (`SAVE01.SAV` and `save01.sav`) in a Linux game folder, the
+  game read whichever the folder listed first, for its save window and for the load alike, while the Loader's "Put
+  a save in a slot" restores the one in capitals: after a restore said it was done, the old save could still load.
+  Where names differ only in case, the spelling in capitals now wins, whatever the folder's order; a lone file of
+  any spelling opens as before. Test in `tests/dos_files.c`.
+
 **A failed final link leaves no linker running** (Codex's issue #252; the builder on Linux and macOS)
 - If GCC's driver died during the final link (the out-of-memory killer, say), its `collect2` and `ld` ran on after
   the builder had given up: the link's cleanup ended the compiler's process group only while the driver itself
