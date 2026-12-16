@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Calendar of Tyr** (both games with the Obsidian Edition Loader)
+- Click the combat log date to pause the game. The calendar runs in the game window, with the festivals
+  beside the month in wide view. Done or Escape resumes play.
+
 **The picker's party transfer keeps the Obsidian Edition's items** (Daaki: "a pretty big issue"; with the mod's
 `dsloader transfer`)
 - With the mod's folder found, **Transfer a party** (marked OBSIDIAN EDITION) hands the transfer to the mod's

@@ -288,7 +288,9 @@ folder could not be written, and the next start unpacks again.
 ## While you play
 
 - **The window** can be resized. Both games show a 16:9 map with the centred interface.
-  With the mod, the combat log opens at bottom right.
+  With the mod, the combat log opens at bottom right. Click its date to pause the game and open the
+  Calendar of Tyr. Browse with Left and Right, return to today with Home, and resume with Done or Esc.
+  The wide calendar shows the dates of all three festivals beside the month.
   **The mouse wheel zooms the map** while you walk or fight: forward to zoom in, back to zoom
   out, in five steps (2x, 2.5x, 3x, 4x and 5x the game's pixels on a 1080-line screen; 3x at
   first, 5x the original view's size). The interface and the combat log keep their size; the

@@ -10,6 +10,7 @@
  * correct without knowing what the game hooks.
  */
 #include "wide.h"
+#include "calendar.h"
 #include "wide_creation.h"
 #include "xms.h"
 #include "ivt.h"
@@ -210,6 +211,7 @@ void irq_if_on(CPU *cpu)
 
 void irq_poll(CPU *cpu)
 {
+    if (!wide_drawing) calendar_wait();
     pit_update();
     static unsigned polls, no_if, in_irq, had0; static uint64_t last;   /* DS_TRACE_IRQ: a line a second */
     static int dbg = -1; if (dbg < 0) dbg = getenv("DS_TRACE_IRQ") != NULL;
@@ -398,7 +400,7 @@ void port_out16(CPU *cpu, uint16_t port, uint16_t val)
  *   +20 u32 map passes run     +24 u32 passes run away
  *   +28 u32 ms the pass now running has taken (0: none)
  *   +32 u32 ms the window has gone without the map (0: it has it)
- *   +36 u8 in a pass, u8 in an interrupt (hardware), u8 INT depth, u8 0
+ *   +36 u8 in a pass, u8 in an interrupt (hardware), u8 INT depth, u8 calendar paused
  *   +40 char[24] who held the map while the window waited (NUL-padded)
  *   +64 u32[16] the last functions entered (their addresses), oldest first */
 enum { STATUS_AT = 0xFFF40, STATUS_SIZE = 0x80, STATUS_LAST = 16 };
@@ -424,6 +426,7 @@ void bios_status(void)
     rec[36] = (uint8_t)(w.drawing != 0);
     rec[37] = (uint8_t)(g_in_irq != 0);
     rec[38] = (uint8_t)(g_in_int > 255 ? 255 : g_in_int);
+    rec[39] = (uint8_t)calendar_active();
     if (w.holder) strncpy((char *)rec + 40, w.holder, 23);
     uint32_t last[STATUS_LAST];
     recomp_last_entered(last, STATUS_LAST);

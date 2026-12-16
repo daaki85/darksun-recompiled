@@ -1,0 +1,11 @@
+#ifndef DS_CALENDAR_H
+#define DS_CALENDAR_H
+
+struct SDL_Renderer;
+
+void calendar_init(void);
+void calendar_poll(struct SDL_Renderer *renderer);
+int calendar_active(void);
+void calendar_wait(void);
+
+#endif
