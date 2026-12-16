@@ -688,7 +688,13 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
             newer_at = now;
             have_before = 1;
         }
-        return active && draw_board(dst, pal, live, pointer);
+        int drawn = active && draw_board(dst, pal, live, pointer);
+        /* PROTOTYPE (Tyrian date mock-up, not for merging): DS_MOCK_BORN_CREATION's line on the
+         * free row beside CON, under the alignment, in the screen's own font and ink. */
+        const char *born = getenv("DS_MOCK_BORN_CREATION");
+        if (drawn && born && *born)
+            conversation_line(dst, 362, 734, born, 4, sequel ? 0xffffffff : 0xffd7d7e3);
+        return drawn;
     }
     /* Spells, powers or weapon specs for a new character: the board behind, darkened, and the
      * window large and centred, as over the map (window_zoom). */

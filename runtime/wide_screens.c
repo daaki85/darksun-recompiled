@@ -876,20 +876,77 @@ static void character_names(uint32_t *dst,const PartyText *row)
     }
 }
 
+/* PROTOTYPE (Tyrian date mock-up, not for merging): DS_MOCK_BORN="day|year;day|year;..." in the
+ * Loader's party rows' order gives each member a birthday and a birth year, drawn on the sheet
+ * with REAC and AGE moved left to make room. */
+static int mock_born(const PartyText *row,char day[40],char year[40])
+{
+    const char *env=getenv("DS_MOCK_BORN");
+    static char file_text[512];
+    if (!env || !row) return 0;
+    if (*env=='@') {   /* (PROTOTYPE: "@PATH" reads the lines from a file, so they can follow the ages a dice log rolled) */
+        FILE *f=fopen(env+1,"r");
+        size_t n=f?fread(file_text,1,sizeof file_text-1,f):0;
+        if (f) fclose(f);
+        file_text[n]=0;
+        char *nl=strchr(file_text,'\n'); if (nl) *nl=0;
+        env=file_text;
+    }
+    int want=(int)(row-party_text);
+    for (int r=0;*env;r++) {
+        const char *end=strchr(env,';');
+        size_t len=end?(size_t)(end-env):strlen(env);
+        if (r==want) {
+            const char *bar=memchr(env,'|',len);
+            if (!bar) return 0;
+            snprintf(day,40,"%.*s",(int)(bar-env),env);
+            snprintf(year,40,"%.*s",(int)(env+len-bar-1),bar+1);
+            return day[0]!=0;
+        }
+        if (!end) break;
+        env=end+1;
+    }
+    return 0;
+}
+
 static void sheet(uint32_t *dst,const uint8_t *live,int ink)
 {
     const uint32_t gold=0xffffdf40,white=0xfff8f4dd;
     enum { heading_x=948, name_x=950, damage_x=1334, apr_x=1672, thac0_x=1756 };
     conversation_heading(dst,(PanelRect){heading_x,148,536,44},"Attributes",white,1);
-    labelled_field(dst,live,ink,236,45,67,1558,320);
+    char born_day[40],born_year[40];
+    int born=mock_born(selected_text,born_day,born_year);
+    if (!born) labelled_field(dst,live,ink,236,45,67,1558,320);
     if (selected_text) character_names(dst,selected_text);
     for (int i=0;i<6;i++)
         labelled_field(dst,live,ink,236,55+7*i,38,name_x+(i%3)*263,206+(i/3)*38);
     labelled_field(dst,live,ink,236,115,38,name_x,282);
     labelled_field(dst,live,ink,275,115,45,1106,282);
+    if (born) {
+        int psi_x=1106+field_width(live,ink,275,115,45)*4+40;
+        int age_x=psi_x;
+        if (!zero_psp) {
+            labelled_field(dst,live,ink,236,101,84,psi_x,282);
+            age_x=psi_x+field_width(live,ink,236,101,84)*4+40;
+        }
+        labelled_field(dst,live,ink,236,45,67,age_x,282);
+        labelled_field(dst,live,ink,236,15,65,name_x,320);
+        int reac_x=name_x+field_width(live,ink,236,15,65)*4+40;
+        labelled_field(dst,live,ink,275,36,45,reac_x,320);
+        int born_x=reac_x+field_width(live,ink,275,36,45)*4+40;
+        uint8_t label[6][320]={{0}},rows[6][320]={{0}},years[6][320]={{0}};
+        inventory_field_text(label,0,"Born");
+        inventory_field_text(rows,0,born_day);
+        int day_x=born_x+(conversation_line_width("Born ",1)+1)*4;
+        field(dst,(const uint8_t *)label,1,0,0,field_width((const uint8_t *)label,1,0,0,320),born_x,320,gold);
+        field(dst,(const uint8_t *)rows,1,0,0,field_width((const uint8_t *)rows,1,0,0,320),day_x,320,white);
+        inventory_field_text(years,0,born_year);
+        field(dst,(const uint8_t *)years,1,0,0,field_width((const uint8_t *)years,1,0,0,320),born_x,358,white);
+    } else {
     if (!zero_psp) labelled_field(dst,live,ink,236,101,84,1326,282);
     labelled_field(dst,live,ink,236,15,65,name_x,320);
     labelled_field(dst,live,ink,275,36,45,1326,320);
+    }
     conversation_heading(dst,(PanelRect){heading_x,386,545,44},"Saving throws",white,1);
     const char *const labels[]={"Paralysis/Poison/Death","Rod/Staff/Wand","Petrification","Breath Weapon","Spell"};
     for (int i=0;i<5;i++) {
