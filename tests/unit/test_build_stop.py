@@ -6,6 +6,8 @@ translating tools stand-ins that write one tiny C file): Codex's builder review 
   FIFO header until the builder is stopped. POSIX only (Windows ends them with its job object).
 - #240: the GCC driver killed on its own (the builder not signalled: the out-of-memory killer, say) is a failed
   compile, and its cc1 must not outlive the build.
+- #252: the same at the final link: the driver killed while ld runs left collect2 and ld running (the link's
+  cleanup killed the group only while the driver itself still ran). ld is held on a FIFO version script.
 - #226: a compiler named by a path with a space in it ("Program Files") is one program.
 - #229: the strings= stamp is the translation the build read, not the file as it is after the compile."""
 import json
@@ -101,6 +103,38 @@ class BuilderCommandLine(unittest.TestCase):
             if p.poll() is None:
                 p.kill()
             p.wait()
+
+    def test_a_driver_killed_at_the_link_leaves_no_linker(self):
+        fifo = self.root / 'wait.ver'
+        os.mkfifo(fifo)
+        for tag in SIZES:
+            p = self.start(tag, f'{GCC} -Wl,--version-script={fifo}')
+            try:
+                for _ in range(600):                                    # (until ld is reading the FIFO)
+                    rows = subprocess.check_output(['ps', '-eo', 'comm=,args='], text=True)
+                    if any(r.split(None, 1)[0] == 'ld' and str(fifo) in r for r in rows.splitlines()):
+                        break
+                    time.sleep(0.05)
+                else:
+                    self.fail('ld never started')
+                rows = subprocess.check_output(['ps', '-eo', 'pid=,ppid=,args='], text=True).splitlines()
+                gcc = [int(r.split(None, 2)[0]) for r in rows if str(fifo) in r
+                       and int(r.split(None, 2)[1]) == p.pid]
+                self.assertEqual(len(gcc), 1, [r for r in rows if str(fifo) in r])
+                os.kill(gcc[0], signal.SIGKILL)
+                code = p.wait(60)                   # (a failed gcc may be followed by TinyCC: a build then)
+                time.sleep(0.3)
+                self.assertEqual(self.holding(fifo), [], f'{tag}: collect2 or ld left running after the link')
+                self.assertEqual(self.state(), ('failed' if code else 'done'))
+            finally:
+                for pid in self.holding(fifo):                           # (none, once fixed)
+                    try:
+                        os.kill(pid, signal.SIGKILL)
+                    except OSError:
+                        pass
+                if p.poll() is None:
+                    p.kill()
+                p.wait()
 
     def test_ctrl_c_ends_every_compiler(self):
         for tag in SIZES:
