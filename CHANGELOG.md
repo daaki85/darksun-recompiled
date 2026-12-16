@@ -21,7 +21,7 @@ What changed, newest first. The dates are the commits'.
   Loader (`dsloader transfer --game-dir SL --ravager WOTR`, `loader_transfer` in `runtime/loader_start.c`): its
   **Take the party to Wake of the Ravager...**, which keeps the mod's own items, kits, weapon specs, ages and
   ceramic pieces. SSI's utility (CHARTRAN), which knew only the original game's items and made the mod's money
-  bags, is the second **Transfer a party**, said so; without the mod it is the only one, as before, and
+  bags, is the second **Transfer a party**, its line warning that the mod's items are lost; without the mod it is the only one, as before, and
   `--transfer` still starts it. The picker comes back once the Loader's report is closed, Wake of the Ravager
   with the mod lit. Played: the mod's arrows, ring and short sword on the party in the sequel, where SSI's
   utility gave money bags.
