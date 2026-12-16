@@ -93,6 +93,10 @@ typedef struct {
 static PartyText party_text[4];
 static const PartyText *selected_text;
 static int8_t natural_hit[4][2];
+/* (each row's birthday and the year it was born in, the Calendar of Tyr's, after the natural attacks:
+ * "16 Fortuary", "Friend's Defiance"; empty from a Loader before them) */
+typedef struct { char day[24], year[40]; } BornText;
+static BornText born_text[4];
 static const int8_t *selected_hit;
 
 /* Loader widesheet.py's weapon rows (DS_WIDE_ITEMS): by the name the item
@@ -239,7 +243,7 @@ static void read_party_text(CPU *cpu,unsigned ds)
         /* The whole file in one read, then checked: a failed or short read keeps the last good copy
          * (Daaki's Windows dsun.log, 2026-12-08: "file not the Loader's" once, the lines then gone),
          * and each change of state is logged with what was found, so a player's log says why. */
-        static uint8_t buf[4+sizeof party_text+sizeof natural_hit];
+        static uint8_t buf[4+sizeof party_text+sizeof natural_hit+sizeof born_text];
         static char said_state[160];
         char state[160];
         SDL_ClearError();
@@ -255,8 +259,10 @@ static void read_party_text(CPU *cpu,unsigned ds)
         else {
             snprintf(state,sizeof state,"read");
             memcpy(party_text,buf+4,sizeof party_text);
-            if (got==sizeof buf) memcpy(natural_hit,buf+4+sizeof party_text,sizeof natural_hit);
+            if (got>=4+sizeof party_text+sizeof natural_hit) memcpy(natural_hit,buf+4+sizeof party_text,sizeof natural_hit);
             else memset(natural_hit,-128,sizeof natural_hit);
+            if (got==sizeof buf) memcpy(born_text,buf+4+sizeof party_text+sizeof natural_hit,sizeof born_text);
+            else memset(born_text,0,sizeof born_text);
             party_read_at=now;
         }
         if (strcmp(state,said_state)) {
@@ -268,6 +274,7 @@ static void read_party_text(CPU *cpu,unsigned ds)
         if (strcmp(state,"read") && now-party_read_at>3000000) {
             memset(party_text,0,sizeof party_text);
             memset(natural_hit,-128,sizeof natural_hit);
+            memset(born_text,0,sizeof born_text);
         }
     }
     /* The row is the one whose sheet is this one: the Loader numbers its rows by creature, the
@@ -876,27 +883,63 @@ static void character_names(uint32_t *dst,const PartyText *row)
     }
 }
 
+/* The Born lines: the selected row's birthday and year (BornText, the Loader's), 0 without them. */
+static int row_born(const PartyText *row,char day[40],char year[40])
+{
+    if (!row) return 0;
+    const BornText *b=&born_text[row-party_text];
+    if (!b->day[0] || b->day[sizeof b->day-1] || b->year[sizeof b->year-1]) return 0;
+    snprintf(day,40,"%s",b->day);
+    snprintf(year,40,"%s",b->year);
+    return 1;
+}
+
+/* A line of text drawn as the sheet's fields are (the inventory's font at 4x). */
+static void sheet_text(uint32_t *dst,const char *text,int x,int y,uint32_t ink)
+{
+    uint8_t rows[6][320]={{0}};
+    inventory_field_text(rows,0,text);
+    field(dst,(const uint8_t *)rows,1,0,0,field_width((const uint8_t *)rows,1,0,0,320),x,y,ink);
+}
+
+/* The sheet's rows (Daaki's layout, 2026-12-16): STR DEX CON, INT WIS CHR, then AC DEF REAC PSI, and
+ * THAC0 AGE with the Born day after them and its year under it (the Loader's BornText: none, no
+ * Born). Fields one after another, SHEET_GAP apart; the blocks below SHEET_DROP lower than before. */
+enum { SHEET_GAP=40, SHEET_ROW_Y=206, SHEET_ROW_H=38, BORN_YEAR_Y=348, SHEET_DROP=8, WEAPON_ROW_H=36 };
+
 static void sheet(uint32_t *dst,const uint8_t *live,int ink)
 {
     const uint32_t gold=0xffffdf40,white=0xfff8f4dd;
     enum { heading_x=948, name_x=950, damage_x=1334, apr_x=1672, thac0_x=1756 };
     conversation_heading(dst,(PanelRect){heading_x,148,536,44},"Attributes",white,1);
-    labelled_field(dst,live,ink,236,45,67,1558,320);
     if (selected_text) character_names(dst,selected_text);
     for (int i=0;i<6;i++)
-        labelled_field(dst,live,ink,236,55+7*i,38,name_x+(i%3)*263,206+(i/3)*38);
-    labelled_field(dst,live,ink,236,115,38,name_x,282);
-    labelled_field(dst,live,ink,275,115,45,1106,282);
-    if (!zero_psp) labelled_field(dst,live,ink,236,101,84,1326,282);
-    labelled_field(dst,live,ink,236,15,65,name_x,320);
-    labelled_field(dst,live,ink,275,36,45,1326,320);
-    conversation_heading(dst,(PanelRect){heading_x,386,545,44},"Saving throws",white,1);
+        labelled_field(dst,live,ink,236,55+7*i,38,name_x+(i%3)*263,SHEET_ROW_Y+(i/3)*SHEET_ROW_H);
+    int ac_y=SHEET_ROW_Y+2*SHEET_ROW_H,hit_y=SHEET_ROW_Y+3*SHEET_ROW_H;
+    labelled_field(dst,live,ink,236,115,38,name_x,ac_y);
+    int x=1106;
+    labelled_field(dst,live,ink,275,115,45,x,ac_y);                            /* DEF */
+    x+=field_width(live,ink,275,115,45)*4+SHEET_GAP;
+    labelled_field(dst,live,ink,275,36,45,x,ac_y);                             /* REAC */
+    x+=field_width(live,ink,275,36,45)*4+SHEET_GAP;
+    if (!zero_psp) labelled_field(dst,live,ink,236,101,84,x,ac_y);             /* PSI */
+    labelled_field(dst,live,ink,236,15,65,name_x,hit_y);                       /* THAC0 */
+    x=name_x+field_width(live,ink,236,15,65)*4+SHEET_GAP;
+    labelled_field(dst,live,ink,236,45,67,x,hit_y);                            /* AGE */
+    x+=field_width(live,ink,236,45,67)*4+SHEET_GAP;
+    char born_day[40],born_year[40];
+    if (row_born(selected_text,born_day,born_year)) {
+        sheet_text(dst,"Born",x,hit_y,gold);
+        sheet_text(dst,born_day,x+(conversation_line_width("Born ",1)+1)*4,hit_y,white);
+        sheet_text(dst,born_year,x,BORN_YEAR_Y,white);
+    }
+    conversation_heading(dst,(PanelRect){heading_x,386+SHEET_DROP,545,44},"Saving throws",white,1);
     const char *const labels[]={"Paralysis/Poison/Death","Rod/Staff/Wand","Petrification","Breath Weapon","Spell"};
     for (int i=0;i<5;i++) {
         int sx=i%2?298:259,sy=22+7*(i/2);
         int width=field_width(live,ink,sx,sy,15);
-        sheet_label(dst,name_x,438+i*36,490,labels[i],gold);
-        field(dst,live,ink,sx,sy,width,1484-width*4,446+i*36,white);
+        sheet_label(dst,name_x,438+SHEET_DROP+i*36,490,labels[i],gold);
+        field(dst,live,ink,sx,sy,width,1484-width*4,446+SHEET_DROP+i*36,white);
     }
     int skills=0;
     for (int i=0;i<6;i++) skills|=field_width(live,ink,275,55+7*i,45);
@@ -907,10 +950,10 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
      * thief's fourth and fifth places, Daaki 2026-12-16) */
     int skill_rows=0;
     if (skills) {
-        conversation_heading(dst,(PanelRect){1590,386,288,44},"Skills",white,1);
+        conversation_heading(dst,(PanelRect){1590,386+SHEET_DROP,288,44},"Skills",white,1);
         for (int i=0;i<6;i++)
             if (field_width(live,ink,275,55+7*i,45))
-                labelled_field(dst,live,ink,275,55+7*i,45,1590,446+skill_spacing*skill_rows++);
+                labelled_field(dst,live,ink,275,55+7*i,45,1590,446+SHEET_DROP+skill_spacing*skill_rows++);
     }
     if (has_languages) {
         char chance[8];
@@ -918,21 +961,21 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
         uint8_t rows[6][320]={{0}};
         inventory_field_text(rows,0,"READ");
         inventory_field_text(rows,26,chance);
-        labelled_field(dst,(const uint8_t *)rows,1,0,0,45,1590,446+skill_rows*skill_spacing);
+        labelled_field(dst,(const uint8_t *)rows,1,0,0,45,1590,446+SHEET_DROP+skill_rows*skill_spacing);
     }
-    conversation_heading(dst,(PanelRect){heading_x,656,586,44},"Weapons",white,1);
-    sheet_label(dst,name_x,707,372,"Weapon",gold);
-    sheet_label(dst,damage_x,707,apr_x-damage_x,"Small/Large",gold);
-    sheet_label(dst,apr_x,707,thac0_x-apr_x,"APR",gold);
-    sheet_label(dst,thac0_x,707,128,"THAC0",gold);
+    conversation_heading(dst,(PanelRect){heading_x,656+SHEET_DROP,586,44},"Weapons",white,1);
+    sheet_label(dst,name_x,707+SHEET_DROP,372,"Weapon",gold);
+    sheet_label(dst,damage_x,707+SHEET_DROP,apr_x-damage_x,"Small/Large",gold);
+    sheet_label(dst,apr_x,707+SHEET_DROP,thac0_x-apr_x,"APR",gold);
+    sheet_label(dst,thac0_x,707+SHEET_DROP,128,"THAC0",gold);
     int hit_x=298+conversation_line_width("T",1);
     int rows=0;
     for (int y=122;y<=164;y+=7) rows+=inventory_dice_row(live,ink,y);
-    int spacing=rows>3?34:42;  /* three equipped weapons plus a racial bite */
+    int spacing=WEAPON_ROW_H, lift=rows>3?10:0;  /* (four rows, three weapons and a bite: closer under the heading) */
     int n=0;
     for (int y=122;y<=164 && n<4;y+=7) {
         if (!field_width(live,ink,236,y,60)) continue;
-        int dy=758+n*spacing;
+        int dy=758+SHEET_DROP-lift+n*spacing;
         int has_hit=field_width(live,ink,298,y,22);
         if (!inventory_dice_row(live,ink,y) && y<164 && inventory_dice_row(live,ink,y+7)) {
             weapon_name(dst,live,ink,y,name_x,dy,damage_x-name_x);
