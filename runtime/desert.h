@@ -77,6 +77,54 @@ static inline int rail(int d, int inset, int facing)
     return 112 + (inset - d)*2 + facing*8;
 }
 
+/* Interpolate the grain at different scales so the face has mineral bands
+ * running through it, with a finer layer of pixel stipple over the top. */
+static inline int mineral(int x, int y, int size)
+{
+    unsigned u = x / size, v = y / size;
+    int dx = x % size, dy = y % size;
+    int top = grain(u,v)*(size-dx) + grain(u+1,v)*dx;
+    int bottom = grain(u,v+1)*(size-dx) + grain(u+1,v+1)*dx;
+    return (top*(size-dy) + bottom*dy)/(size*size) - 128;
+}
+
+/* A narrow fissure with a dark cut and a lit lip. Break up the path
+ * at three scales and taper the contrast as it leaves the frame. */
+static inline int fault_offset(int depth, int seed)
+{
+    return mineral(depth,seed,15)/9 + mineral(depth,seed,6)/17
+         + (int)(grain(depth/2,seed)%3);
+}
+
+static inline int fissure(int depth, int across, int length, int seed)
+{
+    if (depth >= length || SDL_abs(across) > 30) return 0;
+    int path = fault_offset(depth,seed);
+    int next = fault_offset(depth+1,seed);
+    /* Join steep steps so even a one-pixel vein remains continuous. */
+    int d = across - SDL_clamp(across,SDL_min(path,next),SDL_max(path,next));
+    int cut = d == 0 ? -42 : d == -1 ? -19 : d == 1 ? 42 :
+              d == 2 ? 19 : d == -2 ? -12 : 0;
+    return cut * SDL_min(28, length-depth) / 28;
+}
+
+static inline Uint32 slate_face(int x, int y, int w, int h, int inset, int top)
+{
+    int u = x + y, v = w + y - x;
+    int field = mineral(u,v,34)/10 + mineral(u,v/2,13)/13
+              + mineral(u,v/3,5)/16;
+    int stipple = (int)grain(x,y)/12 - 10 + ((x^y)&1)*6 - 3;
+    int edge = SDL_min(inset,12)*3 - 36;
+    int left = x-39, right = w-40-x, bottom = h-38-y;
+    int chip = fissure(right,y-top-48-right,93,141)
+             + fissure(right,y-top-106-right*3/4,46,231)
+             + fissure(left,y-(top+h)/2+left*5/4,43,91)
+             + fissure(bottom,x-w*2/3-bottom,72,50)
+             + fissure(bottom,x-65-bottom/2,26,71);
+    if (h > 440) chip += fissure(right,y-h*2/3-right*3/4,88,193);
+    return basalt(62 + field + stipple + edge + chip);
+}
+
 static inline SDL_Texture *desert_frame(SDL_Renderer *r, int w, int h, int sky)
 {
     SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0,w,h,32,SDL_PIXELFORMAT_ARGB8888);
@@ -114,9 +162,7 @@ static inline SDL_Texture *desert_frame(SDL_Renderer *r, int w, int h, int sky)
                 }
                 row[x] = basalt(v+grit+vein);
             } else {
-                int shade = inner < 5 ? 5*inner-25 : 0;
-                int cloud = grain((x+y/2)/23,y/21)/32;
-                row[x] = basalt(47+shade+grit/3+vein/2+cloud);
+                row[x] = slate_face(x,y,w,h,inner,top);
             }
         }
     }
