@@ -2061,6 +2061,16 @@ static int rim_open(int x, int y)
     return !(panel_picture(200, &pic, &px, &py, &pw, &ph) && x >= px && x < px+pw && y >= py && y < py+ph);
 }
 
+/* Whether view point (x,y) is ground under the combat log's rectangle in the game's screen (not the game's
+ * interface): the wide view shows the map there, the panel being drawn at the canvas's corner instead. */
+static int under_panel(int x, int y)
+{
+    const uint8_t *pic;
+    int px, py, pw, ph;
+    return x >= 0 && y >= 0 && x < 320 && y < 200 && !map.ui[y*320 + x] &&
+           panel_picture(200, &pic, &px, &py, &pw, &ph) && x >= px && x < px+pw && y >= py && y < py+ph;
+}
+
 /* The open view point nearest the edge on the line from the middle to (tx,ty),
  * kept ml, mt, mr and mb pixels in from the left, top, right and bottom. */
 static int rim_edge_within(int tx, int ty, int ml, int mt, int mr, int mb, int *x, int *y)
@@ -2114,7 +2124,13 @@ int wide_rim_click(int wx, int wy, int *x, int *y)
         wx >= 0 && wy >= 0 && wx < WIDE_OUTPUT_W && wy < WIDE_OUTPUT_H) {
         int cx = zoom_to_crop(wx, zoom), cy = zoom_to_crop(wy, zoom);
         int nx = cx-inset_x, ny = cy-inset_y;
-        if (map.visible[cy][cx] && (nx < 0 || ny < 0 || nx >= 320 || ny >= 200) && rim_edge(nx, ny, x, y)) {
+        /* (or a spot of the view itself the game cannot be sent to: ground under the combat log's own
+         *  rectangle in the game's screen, which the wide view shows beside its panel, drawn at the canvas's
+         *  corner. A click there went to the game's panel, and was refused: dead ground left of the
+         *  expanded log, Codex #246. The party is sent towards it, on the line from the middle, as to a spot
+         *  outside, and the spot clicked once it is open.) */
+        int outside = nx < 0 || ny < 0 || nx >= 320 || ny >= 200;
+        if (map.visible[cy][cx] && (outside || under_panel(nx, ny)) && rim_edge(nx, ny, x, y)) {
             rim.x = world_left + cx;
             rim.y = world_top + cy;
             rim.region = map.region;
