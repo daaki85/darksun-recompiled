@@ -52,12 +52,16 @@ static void box(SDL_Renderer *r, SDL_Rect b, SDL_Color fill, SDL_Color edge, int
 /* A recessed well for focus. Raised bevels belong to clickable controls. */
 static void relief(SDL_Renderer *r, SDL_Rect b, int lit, int hover)
 {
-    box(r,b,hover ? HOVER : lit ? LIT : PANEL,lit ? GOLD : BG,2);
-    box(r,(SDL_Rect){b.x+3,b.y+3,b.w-6,b.h-6},hover ? HOVER : PANEL,EDGE,1);
+    box(r,b,lit ? LIT : BG,lit ? GOLD : BG,1);
+    box(r,(SDL_Rect){b.x+1,b.y+1,b.w-2,b.h-2},EDGE,BG,1);
+    box(r,(SDL_Rect){b.x+3,b.y+3,b.w-6,b.h-6},hover ? HOVER : lit ? LIT : PANEL,BG,1);
     SDL_Color c = lit ? GOLD : hover ? TEXT : DIM;
     SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);
     SDL_RenderDrawLine(r,b.x+2,b.y+2,b.x+b.w-3,b.y+2);
     SDL_RenderDrawLine(r,b.x+2,b.y+2,b.x+2,b.y+b.h-3);
+    SDL_SetRenderDrawColor(r,14,10,26,255);
+    SDL_RenderDrawLine(r,b.x+2,b.y+b.h-3,b.x+b.w-3,b.y+b.h-3);
+    SDL_RenderDrawLine(r,b.x+b.w-3,b.y+3,b.x+b.w-3,b.y+b.h-3);
 }
 
 /* Return follows the outlined arrow. Hover changes only the surface. */
@@ -110,6 +114,49 @@ static SDL_Rect rebuild_button(SDL_Rect b)        /* a built game's Rebuild, at 
 
 static const char *verb(int state) { return state == PICK_LAUNCH ? "Launch" : state == PICK_BUILD ? "Build" : NULL; }
 
+/* Two-pixel lettering for the menu. The last two rows allow descenders.
+ * Passing a null renderer measures the same advances used for drawing. */
+static int menu_type(SDL_Renderer *r, int x, int y, const char *s, SDL_Color c)
+{
+    static const Uint8 lower[26][11] = {
+        {0,0,0,14,1,15,17,19,13}, {16,16,16,22,25,17,17,25,22},
+        {0,0,0,14,17,16,16,17,14}, {1,1,1,13,19,17,17,19,13},
+        {0,0,0,14,17,31,16,17,14}, {6,9,8,30,8,8,8,8,8},
+        {0,0,0,13,19,17,17,19,13,1,14}, {16,16,16,22,25,17,17,17,17},
+        {0,2,0,6,2,2,2,2,7}, {0,1,0,3,1,1,1,1,1,5,2},
+        {16,16,16,17,18,28,20,18,17}, {6,2,2,2,2,2,2,2,7},
+        {0,0,0,26,21,21,21,21,21}, {0,0,0,22,25,17,17,17,17},
+        {0,0,0,14,17,17,17,17,14}, {0,0,0,22,25,17,17,25,22,16,16},
+        {0,0,0,13,19,17,17,19,13,1,1}, {0,0,0,22,25,16,16,16,16},
+        {0,0,0,15,16,14,1,17,14}, {0,8,8,30,8,8,8,9,6},
+        {0,0,0,17,17,17,17,19,13}, {0,0,0,17,17,17,10,10,4},
+        {0,0,0,17,17,21,21,21,10}, {0,0,0,17,10,4,4,10,17},
+        {0,0,0,17,17,17,17,19,13,1,14}, {0,0,0,31,2,4,8,16,31}
+    };
+    for (; *s; ++s) {
+        int small = *s >= 'a' && *s <= 'z';
+        if (!small && (*s < 'A' || *s > 'Z')) {
+            if (r) text(r,x,y+2,(char[]){*s,0},1,c);
+            x += 8;
+            continue;
+        }
+        const Uint8 *bits = small ? lower[*s-'a'] : desert_letters[*s-'A'];
+        int width = small ? (strchr("ijl",*s) ? 3 : 5) : 7;
+        if (r) for (int shade=1; shade>=0; --shade) {
+            SDL_Color ink = shade ? BG : c;
+            SDL_SetRenderDrawColor(r,ink.r,ink.g,ink.b,255);
+            for (int j=0; j<(small ? 11 : 9); ++j)
+                for (int i=0; i<width; ++i)
+                    if (bits[j] & (1 << (width-1-i))) {
+                        SDL_Rect p = {x+2*i+shade,y+2*j+2*shade,2,2};
+                        SDL_RenderFillRect(r,&p);
+                    }
+        }
+        x += 2*(width+1);
+    }
+    return x;
+}
+
 static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *rows, SDL_Texture *art, int h, int lit, int hover, int hover_rb)
 {
     SDL_SetRenderDrawColor(r, BG.r, BG.g, BG.b, 255);
@@ -123,8 +170,8 @@ static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *row
         if (!i || section(e+i) != section(e+i-1)) {
             static const char *const headings[] = {"Obsidian Edition", "Without the mod", "Transfer a party"};
             const char *label = headings[section(e+i)];
-            int end = (PICK_W - (int)strlen(label)*8)/2;
-            text(r, end, b.y-26, label, 1, EDGE_LIT);
+            int end = (PICK_W - menu_type(NULL,0,0,label,EDGE_LIT))/2;
+            menu_type(r, end, b.y-27, label, EDGE_LIT);
             for (int side=0; side<2; side++) {
                 int start = side ? PICK_W-end+12 : PAD;
                 box(r, (SDL_Rect){start,b.y-19,end-PAD-12,3}, EDGE, BG, 1);
@@ -135,10 +182,9 @@ static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *row
         text(r, b.x + 19, b.y + 9, num, 2, i == lit ? GOLD : DIM);
         int x = b.x + 44;
         if (verb(e[i].state)) {                      /* what a click does: Launch, or Build */
-            text(r, x, b.y + 7, verb(e[i].state), 1, GOLD);
-            x += 8 * ((int)strlen(verb(e[i].state)) + 1);
+            x = menu_type(r,x,b.y+4,verb(e[i].state),GOLD) + 8;
         }
-        text(r, x, b.y + 7, e[i].label, 1, i == lit ? GOLD : TEXT);
+        menu_type(r,x,b.y+4,chapter(e[i].label),i == lit ? GOLD : TEXT);
         if (e[i].state == PICK_LAUNCH) {
             SDL_Rect rb = rebuild_button(b);
             int on = i == hover && hover_rb;

@@ -41,13 +41,40 @@ static inline Uint32 sage_stone(int x, int y)
 {
     int radius = x*x + y*y;
     int light = x + y;
-    if (radius > 225) return basalt(light < 0 ? 183 : 62);
-    if (radius > 169) return light < 0 ? 0xffffda85 : 0xff99522a;
-    if (radius > 121) return 0xff102036;
-    if ((x+4)*(x+4)+(y+5)*(y+5) < 8) return 0xffedfff4;
-    if (SDL_abs(x)*2 + SDL_abs(y) < 8) return 0xff91ffe2;
-    if (light < -5) return 0xff2acbb8;
-    return radius < 74 ? 0xff007775 : 0xff00434e;
+    if (radius > 272) return 0xff141224;
+    if (radius > 204) return basalt(135 - light*4 + (int)grain(x,y)/12);
+    if (radius > 169) return light < -4 ? 0xffffe184 : light < 8 ? 0xffcf7d25 : 0xff673122;
+    if (radius > 121) return 0xff092333;
+    if ((x+4)*(x+4)+(y+5)*(y+5) < 7) return 0xffeffff4;
+    if (SDL_abs(x)*2 + SDL_abs(y) < 9) return 0xffa9ffed;
+    int v = SDL_clamp(165 - light*6 - radius/2 + (int)grain(x,y)/7, 32, 239);
+    return 0xff000000 | ((v/5)<<16) | (v<<8) | (v*4/5+28);
+}
+
+/* The faces of the corner bosses meet at the diagonals. */
+static inline int boss(int x, int y)
+{
+    int d = SDL_abs(x) + SDL_abs(y);
+    int slope = (x < 0 ? 25 : -25) + (y < 0 ? 41 : -41);
+    if (d <= 4) return 112 + slope;
+    if (d <= 7) return 49 - slope/2;
+    if (d <= 10) return 140 + slope;
+    if (d <= 13) return 57 - slope/2;
+    return 107 + slope - (d-14)*11;
+}
+
+/* A chipped edge, rounded crown, dark groove and a reversed inner bevel. */
+static inline int rail(int d, int inset, int facing)
+{
+    if (d == 0) return 23;
+    if (inset == 1) return 22;
+    if (inset <= 4) return 100 - facing * 57;
+    if (inset == 5) return 48;
+    if (d < 4) return 115 + facing*67;
+    if (d == 4) return 146 + facing*20;
+    if (d == 5) return 187;
+    if (d == 6) return 85;
+    return 112 + (inset - d)*2 + facing*8;
 }
 
 static inline SDL_Texture *desert_frame(SDL_Renderer *r, int w, int h, int sky)
@@ -62,28 +89,34 @@ static inline SDL_Texture *desert_frame(SDL_Renderer *r, int w, int h, int sky)
             int dx = x-w/2, dy = y-top-1;
             int grit = (int)grain(x,y)/8 - 16;
             int vein = (int)grain(x/6,y/5)/21 - 6;
-            int corner = SDL_abs(a-26) + SDL_abs(b-3);
-            /* Two swept fins at each end of the rail. */
-            int fin = SDL_max(0, 19-SDL_abs(b-3)*2);
-            int lip = SDL_max(0, 17-SDL_abs(a-26)/2);
-            int nick = grain(x/4, y/4) < 18 ? 1 : 0;
-            int d = SDL_min(a-17+fin,b+lip)-nick;
-            int inner = SDL_min(a-33,b-14);
-            inner = SDL_min(inner,a+b-56);
+            int cx = a-31, cy = b-2;
+            int corner = SDL_abs(cx) + SDL_abs(cy);
+            int fin = SDL_max(0, 16-SDL_abs(cy)/2);
+            int lip = SDL_max(0, 18-SDL_abs(cx)*2/5);
+            int nick = grain(x/4, y/4) < 22;
+            int outer = SDL_min(a-13+fin,b+5+lip)-nick;
+            int inner = SDL_min(a-39,b-16);
+            inner = SDL_min(inner,a+b-68);
             if (SDL_abs(dy)<18 && dx*dx+dy*dy <= 17*17)
                 row[x] = sage_stone(dx,dy);
-            else if (corner < 15)
-                row[x] = basalt((corner<5 ? 54 : corner<8 ? 174 : corner<12 ? 105 : 48)+grit);
-            else if (d < 0)
+            else if (corner <= 18)
+                row[x] = basalt(boss(x<w/2 ? cx : -cx,y<h/2 ? cy : -cy)+grit);
+            else if (outer < 0)
                 row[x] = sky && y<top ? horizon(x,y,w) : 0xff000000;
             else if (inner < 0) {
-                int lit = (a-17 < b ? x < w/2 : y < h/2);
-                int v = d==0 ? 25 : d<3 ? 188 : d<5 ? 139 : inner>=-2 ? 38 :
-                        inner>=-4 ? (lit ? 61 : 163) : 102+vein;
+                int lit = a-13 < b+5 ? x<w/2 : y<h/2;
+                int v = rail(outer,-inner,lit ? 1 : -1);
+                if (outer > 6 && inner < -5) {
+                    /* Speckle the broad faces and pick out occasional fractured seams. */
+                    int seam = (x+2*y+grain(x/3,y/4)/60)%107;
+                    if (seam < 2) v -= 46;
+                    if (seam == 2) v += 33;
+                }
                 row[x] = basalt(v+grit+vein);
             } else {
-                int shade = inner<4 ? 6*inner-25 : 0;
-                row[x] = basalt(49 + shade + grit/3 + vein/2 + (int)grain(x/21,y/19)/64);
+                int shade = inner < 5 ? 5*inner-25 : 0;
+                int cloud = grain((x+y/2)/23,y/21)/32;
+                row[x] = basalt(47+shade+grit/3+vein/2+cloud);
             }
         }
     }
@@ -117,7 +150,7 @@ static const Uint8 desert_letters[][9] = {
 
 static inline void inscription(SDL_Renderer *r, const char *s, int centre, int top, int sx, int sy)
 {
-    static const Uint32 fire[] = {0xffab54,0xe73815,0xfa5011,0xff8016,0xffac20,
+    static const Uint32 fire[] = {0xff9061,0xd52d13,0xfb520b,0xff8310,0xffb320,
                                   0xffc635,0xffde5f,0xffef91,0xfff7c4};
     int start = centre - (int)(SDL_strlen(s)*8-1)*sx/2;
     for (int pass=0; pass<3; pass++) {
