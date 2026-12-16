@@ -592,13 +592,13 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
                             : (sequel ? "Not found yet: click to show where Wake of the Ravager is"
                                       : "Not found yet: click to show where Shattered Lands is"), 0,
                 !dir[sequel] ? PICK_PLAIN : game_built(by_tag(sequel ? "ds2" : "ds1"), NULL, dir[sequel]) ? PICK_LAUNCH : PICK_BUILD };
-        /* The party transfer: with the Obsidian Edition its Loader's (loader_transfer), which keeps every
-         * item, kit and spec; SSI's own (CHARTRAN) knows only the original game's items and turns the mod's
+        /* The party transfer: with the Obsidian Edition its Loader's (loader_transfer), which carries the
+         * mod's items, kits and specs (not a weapon a spell made: Codex's review); SSI's own (CHARTRAN) knows only the original game's items and turns the mod's
          * into money bags, so with the mod there it is the second choice, said so. */
         int mod_ct = -1, plain_ct = -1;
         if (dir[0] && dir[1] && root) {
             mod_ct = k;
-            e[k++] = (PickEntry){ "Transfer a party", "The mod's Loader: every item, kit and weapon spec kept", 1, PICK_PLAIN };
+            e[k++] = (PickEntry){ "Transfer a party", "The mod's Loader: carries mod items, kits and weapon specs", 1, PICK_PLAIN };
         }
         if (dir[0] && dir[1] && by_tag("ct")) {
             plain_ct = k;

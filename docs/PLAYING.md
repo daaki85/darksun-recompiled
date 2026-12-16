@@ -419,10 +419,11 @@ or chorus.
 save. There are two ways, and which to use depends on the party:
 
 - **A party from the Obsidian Edition** (its own items, kits and weapon specialties): the
-  picker's first **Transfer a party** (marked OBSIDIAN EDITION: *every item, kit and weapon spec
-  kept*), which is the mod Loader's **Take the party to Wake of the Ravager...**. The Loader asks
+  picker's first **Transfer a party** (marked OBSIDIAN EDITION: *carries mod items, kits and weapon
+  specs*), which is the mod Loader's **Take the party to Wake of the Ravager...**. The Loader asks
   which *Shattered Lands* save, puts its party into the sequel's roster with the mod's own items,
-  kits, weapon specs, ages and ceramic pieces, and shows what came across. Close that window and
+  kits, weapon specs, ages and ceramic pieces (a weapon a spell made stays behind), and shows what
+  came across. Close that window and
   the picker is back: start *Wake of the Ravager* with the Obsidian Edition and **ADD** the
   characters on its CREATE CHARACTERS screen. It needs Python, as the Loader does (see [The
   Obsidian Edition mod](#the-obsidian-edition-mod)). SSI's utility knows only the original game,
