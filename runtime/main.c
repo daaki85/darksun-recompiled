@@ -361,7 +361,7 @@ static const char *pick_folder(void)
     static char path[MAX_PATH];
     CoInitialize(NULL);
     BROWSEINFOA bi = {0};
-    bi.lpszTitle = "Where is Dark Sun installed? Pick the GOG folder with DSUN.EXE in it.";
+    bi.lpszTitle = "Where is Dark Sun installed? Pick the game folder with DSUN.EXE in it.";
     bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
     LPITEMIDLIST idl = SHBrowseForFolderA(&bi);
     if (!idl || !SHGetPathFromIDListA(idl, path)) return NULL;
@@ -372,7 +372,7 @@ static const char *pick_folder(void)                   /* zenity or kdialog, whe
 {
     static char path[1200];
     const char *cmds[] = {
-        "zenity --file-selection --directory --title='Where is Dark Sun installed? Pick the GOG folder with DSUN.EXE in it.' 2>/dev/null",
+        "zenity --file-selection --directory --title='Where is Dark Sun installed? Pick the game folder with DSUN.EXE in it.' 2>/dev/null",
         "kdialog --getexistingdirectory \"$HOME\" --title 'Where is Dark Sun installed?' 2>/dev/null" };
     for (size_t i = 0; i < sizeof cmds / sizeof *cmds; i++) {
         FILE *p = popen(cmds[i], "r");
@@ -478,9 +478,9 @@ static const GameDesc *mod_setup_game(const char *mod, int sequel, int headless)
     if (!g_game_dir && g1) g_game_dir = locate(g1);
     if (!g_game_dir || game_in(g_game_dir) != g1) {
         tell_player(headless, o, "Game not found", sequel ? "The Obsidian Edition needs Wake of the Ravager installed.\n"
-                                                     "* Install it from GOG, or start this program with --game and its folder."
+                                                     "* Install the game, or start this program with --game and its folder."
                                                    : "The Obsidian Edition needs Shattered Lands installed.\n"
-                                                     "* Install it from GOG, or start this program with --game and its folder.", NULL);
+                                                     "* Install the game, or start this program with --game and its folder.", NULL);
         return NULL;
     }
     extern const char *g_cd_dir;
@@ -512,13 +512,13 @@ static const GameDesc *transfer_setup(const char *ds1, const char *ds2, int head
     if (!ds2 && g2) ds2 = locate(g2);
     if (!ds1 || !ds2) {
         tell_player(headless, NULL, "Both games are needed", "The party transfer needs Shattered Lands and Wake of the Ravager.\n"
-             "* Install both from GOG, or give their folders with --ds1 and --ds2.", NULL);
+             "* Install both games, or give their folders with --ds1 and --ds2.", NULL);
         return NULL;
     }
     if (exe_size_in(ds2, ct->exe) != (long)ct->exe_size) {
         fprintf(stderr, "[main] %s has no %s of %u bytes (GOG's): the transfer utility this program was built from\n", ds2, ct->exe, ct->exe_size);
         tell_player(headless, NULL, "Unknown transfer program", "Wake of the Ravager's party transfer program isn't the one this program knows.\n"
-             "* It needs GOG's copy of Wake of the Ravager.", NULL);
+             "* It needs a supported CHARTRAN.EXE from Wake of the Ravager.", NULL);
         return NULL;
     }
     g_game_dir = ds2;
@@ -588,7 +588,7 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         }
         for (int sequel = 0; sequel < 2; sequel++)
             e[k++] = (PickEntry){ sequel ? WR : SL,
-                dir[sequel] ? "The game as GOG ships it, without the mod"
+                dir[sequel] ? "As the game ships, without the mod"
                             : (sequel ? "Not found yet: click to show where Wake of the Ravager is"
                                       : "Not found yet: click to show where Shattered Lands is"), 0,
                 !dir[sequel] ? PICK_PLAIN : game_built(by_tag(sequel ? "ds2" : "ds1"), NULL, dir[sequel]) ? PICK_LAUNCH : PICK_BUILD };
@@ -598,12 +598,12 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         int mod_ct = -1, plain_ct = -1;
         if (dir[0] && dir[1] && root) {
             mod_ct = k;
-            e[k++] = (PickEntry){ "Transfer a party", "The mod's Loader: carries mod items, kits and weapon specs", 1, PICK_PLAIN };
+            e[k++] = (PickEntry){ "Obsidian Loader", "The mod's Loader: carries mod items, kits and weapon specs", 1, PICK_TRANSFER };
         }
         if (dir[0] && dir[1] && by_tag("ct")) {
             plain_ct = k;
-            e[k++] = (PickEntry){ "Transfer a party", mod_ct >= 0 ? "SSI's own: the original game's items only, the mod's lost"
-                                                                  : "From Shattered Lands to Wake of the Ravager", 0, PICK_PLAIN };
+            e[k++] = (PickEntry){ "SSI transfer", mod_ct >= 0 ? "SSI's own: the original game's items only, the mod's lost"
+                                                                  : "From Shattered Lands to Wake of the Ravager", 0, PICK_TRANSFER };
         }
         const char *last = remembered("pick");
         int lit = last ? atoi(last) : 0;
@@ -626,7 +626,7 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
             if (!g || !strcmp(g->tag, "ct")) {
                 char msg[300];
                 fprintf(stderr, "[main] %s has no DSUN.EXE this program knows\n", d);
-                snprintf(msg, sizeof msg, "There is no DSUN.EXE this program knows in it.\n* Pick the GOG folder of %s, the one with DSUN.EXE.", sequel ? WR : SL);
+                snprintf(msg, sizeof msg, "There is no DSUN.EXE this program knows in it.\n* Pick the game folder of %s, the one with DSUN.EXE.", sequel ? WR : SL);
                 tell_player(0, NULL, "That isn't the game's folder", msg, NULL);
                 continue;
             }
@@ -665,7 +665,7 @@ static const GameDesc *choose_game(int headless)
         for (int g = 0; g < g_ngames; g++)
             fprintf(stderr, "  %s (%s, %u bytes)\n", g_games[g]->title, g_games[g]->exe, g_games[g]->exe_size);
         tell_player(headless, NULL, "No game found", "Dark Sun Recompiled plays your own copy of the games.\n"
-             "* Install Dark Sun from GOG, or put the game beside this program in game/ds1 (Shattered Lands) or game/ds2 (Wake of the Ravager).\n"
+             "* Install Dark Sun, or put the game beside this program in game/ds1 (Shattered Lands) or game/ds2 (Wake of the Ravager).\n"
              "* Or start this program with --game and the folder with DSUN.EXE.", NULL);
         return NULL;
     }
@@ -879,7 +879,7 @@ int main(int argc, char **argv)
                           cd == -2 ? "The files of the game's CD couldn't be written into the game's folder: its disk is full, or the folder can't be written.\n"
                                      "* Free 100 MB there and make sure the folder can be written, then start the game again."
                                    : "The game's CD image, game.gog in the game's folder, is damaged or not all there.\n"
-                                     "* Install the game again from GOG, then start it again.", NULL);
+                                     "* Reinstall the game, then start it again.", NULL);
               return 1;
           }
           if (!cd) fprintf(stderr, "[main] no %s and no game.gog: the CD's files are missing\n", cd_rel);

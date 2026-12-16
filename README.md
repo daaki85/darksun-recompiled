@@ -169,6 +169,7 @@ decides what goes in.
 
 ## License
 
+The picker and dialog borders and markers are original artwork under the [MIT license](LICENSE).
 The project's own code, tools and documentation are under the [MIT license](LICENSE).
 That covers nothing of the game: the code translated from `DSUN.EXE` and every file
 made from the game are generated on the player's machine from their own copy and are
