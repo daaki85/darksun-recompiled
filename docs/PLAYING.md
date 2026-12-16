@@ -16,13 +16,16 @@ in both (see [Saving and loading](#saving-and-loading)).
 1. Install *Dark Sun: Shattered Lands* and/or *Wake of the Ravager* from
    GOG, as you would to play them in DOSBox.
 2. On Linux, follow [Installing on Linux](#installing-on-linux). On Windows, unzip `darksun-recompiled-windows-x64.zip` anywhere you can write to.
-3. Start `./dsun` on Linux or double-click `dsun.exe` on Windows. It opens a window with a button for each thing
-   it can start: **Shattered Lands** and **Wake of the Ravager** with the
-   Obsidian Edition (the buttons marked OBSIDIAN EDITION, at the top), the
-   same two games as GOG ships them, and **Transfer a party** when both
-   games are installed. Click one, or press its number and Return. A game
-   it hasn't found says *Not found yet*: click it and show the program the
-   game's GOG folder (the one with DSUN.EXE), once.
+3. Start `./dsun` on Linux or double-click `dsun.exe` on Windows. Its picker opens with four
+   buttons, always in this order: **Shattered Lands** and **Wake of the Ravager** with the
+   Obsidian Edition (the two marked OBSIDIAN EDITION, at the top), then the same two games as GOG
+   ships them. A fifth, **Transfer a party**, is there when both games are found. Click one, or
+   press its number and Return; Escape closes the picker. A button that can't start yet stays in
+   the list and says why:
+   - *Not found yet*: click it and show the program the game's GOG folder (the one with
+     DSUN.EXE). The folder is remembered, and the picker comes back with the game found.
+   - *The mod's folder not found*: an OBSIDIAN EDITION button with no mod in or beside the
+     program's folder. Clicking it says where the program must go.
 4. The first time it starts each game it says it will build it from your
    copy: click **Build it**. A window shows the steps; it takes a few
    minutes, once, and the game starts when it is done.
@@ -33,20 +36,26 @@ in both (see [Saving and loading](#saving-and-loading)).
 1. Install the mod as its own README says (it needs Python; its *Start
    Obsidian Edition.bat* offers to install it).
 2. Unzip `darksun-recompiled-windows-x64.zip` **into the mod's folder**
-   (the one with *Start Obsidian Edition.bat*), or next to it.
-3. Double-click `dsun.exe` and click a button marked OBSIDIAN EDITION. The
+   (the one with *Start Obsidian Edition.bat*), or next to it. On Linux, see
+   [Installing on Linux](#installing-on-linux).
+3. Start the program as above and click a button marked OBSIDIAN EDITION. The
    picker hands the start to the mod's Loader, which prepares the mod's
    files and starts the game on this program with everything switched on:
    kits, the mod's rules, outfits and shadows on the map, dust, scrolling
    with the middle button, the dice log; the Loader's window opens beside
    the game, as it does in DOSBox. The game window's title then ends
-   in *(Obsidian Edition)*. *Start Obsidian Edition.bat* still works too:
-   its Play buttons use this program when it is in or beside the mod's
-   folder. The first start of each game with the mod, and the first after
+   in *(Obsidian Edition)*. The first start of each game with the mod, and the first after
    each update of the mod, builds the mod's game first: click **Build it**.
+   *Start Obsidian Edition.bat* works too; which engine it starts is in
+   [The Obsidian Edition mod](#the-obsidian-edition-mod).
 
-Windows may warn that the program is unsigned ("Windows protected your
-PC"): click **More info**, then **Run anyway**.
+**Windows warnings.** Windows SmartScreen may say "Windows protected your PC". That is a notice
+that the program is not signed by a known publisher, not a virus detection. If you downloaded the
+zip from the project's [releases page](https://github.com/daaki85/darksun-recompiled/releases),
+**More info**, then **Run anyway**, starts it. An antivirus *detection* (Windows Security naming a
+threat, say) is a different thing: don't override it. Report it in the
+[issue tracker](https://github.com/daaki85/darksun-recompiled/issues) with the release's version,
+the antivirus program and the alert's exact name.
 
 ## Contents
 
@@ -109,27 +118,8 @@ For *Wake of the Ravager* the program unpacks the CD's files from GOG's
 
    Unzip it somewhere you can write to (not `C:\Program Files`): the games
    it builds go into a `build` folder beside `dsun.exe`.
-2. Double-click `dsun.exe`. It looks for the games where GOG installs them
-   (`C:\GOG Games\...`, `...\GOG Galaxy\Games\...`, on drives C to H) and
-   starts the one it finds; with more than one thing to start it asks
-   which: the games, the mod when its folder is found, the transfer. If it
-   finds neither, it opens a folder picker: choose the GOG game folder, the
-   one with `DSUN.EXE` in it. The folder is remembered in `dsun.ini` beside
-   the program, so the next start needs no asking.
-
-   Other ways, when you want them:
-   - Open a command prompt in the unzipped folder and run
-     `dsun.exe --game "C:\GOG Games\Dark Sun Shattered Lands"`.
-   - Open a command prompt in the unzipped folder and run
-     `dsun.exe --game "C:\GOG Games\Dark Sun Shattered Lands" --build-only`
-     to build a game without starting it.
-   - Make a shortcut to `dsun.exe` and add
-     ` --game "C:\GOG Games\Dark Sun Shattered Lands"` to its target, after
-     the closing quote of the program's path.
-   - Copy (or link) your game folder to `game\ds1` (Shattered Lands) or
-     `game\ds2` (Wake of the Ravager) beside `dsun.exe`.
-   - Edit `dsun.ini`: one line per game, `ds1=C:\where\it\is` and
-     `ds2=...`. Delete the file to be asked again.
+2. Start it as in the [Quick start](#quick-start). The folders it finds or you
+   show it are remembered in `dsun.ini` beside the program.
 
 ## Installing on Linux
 
@@ -199,9 +189,9 @@ first time you start that game:
    moves; a rebuild on the same PC guesses the time left from that PC's last build.
 3. The game starts. Next time it starts at once.
 
-![The build question with the Obsidian Edition: Not now, Build both and Build it, each shown lit with its double gold edge as the mouse is over it](img/build-question-hover.png)
+![The build question with the Obsidian Edition: Not now, Build both and Build it, each shown lit with its double gold edge as the mouse is over it](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/build-question-hover.png)
 
-![The picker: the two games with the Obsidian Edition and the two as GOG ships them, numbered, the second lit under the mouse](img/picker-hover.png)
+![The picker: the two games with the Obsidian Edition and the two as GOG ships them, numbered, the second lit under the mouse](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/picker-hover.png)
 
 The picker says what each button does: **Launch** before a game that is
 built and starts at once, **Build** before one that is made first. A built
@@ -209,43 +199,57 @@ game has a small **Rebuild** button at its right (or press R with it lit):
 the game's next start asks to build it again, and **Just launch** in that
 question plays it as it is.
 
-These are the times from starting the builder to finishing the module on GitHub's
-Windows machines with the bundled GCC and Obsidian Edition 2.20.3. Your computer and the version
-of the mod affect the time: later mod releases have bigger helpers, and since the 0.2.5 alpha the
-few giant routines in them are compiled with lighter optimization, which halved a Shattered Lands
-build with the mod on a 4-core Linux PC (5:19 to 2:38).
+How long a first build takes depends on the computer and the game: expect a few minutes for
+a game, longer for a game with the mod, under a minute for the party transfer. The progress line
+says how far it has got. Each build needs room for the game it makes (some 40 MB, more for the
+mod's) beside the program. Measured times, dated, are kept in
+[research/FIRST-BUILD-TIMES.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/research/FIRST-BUILD-TIMES.md).
 
-| Build | First build with GCC |
-| --- | ---: |
-| Shattered Lands | 111–202 s |
-| Wake of the Ravager | 120–222 s |
-| Shattered Lands with Obsidian Edition | 207–334 s |
-| Wake of the Ravager with Obsidian Edition | 158–275 s |
-| Character transfer | 37–59 s |
-
-What it makes goes into `build\<game>` beside `dsun.exe` (`ds1`, `ds2`, `ct`
+What it makes goes into `build/<game>` beside the program (`ds1`, `ds2`, `ct`
 for the party transfer, and `ds1o` and `ds2o` for the Obsidian Edition):
-the memory image, the translated code, and `game.dll`, the game's code
-compiled. Nothing is downloaded and nothing is sent anywhere. The mod's two
+the memory image, the translated code, and the game's code compiled, `game.dll` on Windows and
+`game.so` on Linux. Nothing is downloaded and nothing is sent anywhere. The mod's two
 games are built again by themselves when the mod is updated to a new
-release of its helper. To build a game again by hand, delete its folder, or
-start `dsun.exe --rebuild` once. Each folder's `build.log` says what its
-build did.
+release of its helper. To build a game again by hand, delete its folder, use the picker's
+**Rebuild**, or start `dsun --rebuild` once. Each folder's `build.log` says what its
+build did: it is the first file to look at when a build stops.
 
 ## Starting a game
 
-`dsun --game <folder>` starts the game in that folder. Without `--game`,
-the program looks, for each game, in this order: `game/ds1` or `game/ds2`
-beside itself and beside the folder it was started from; the folder
-remembered in `dsun.ini` beside the program; GOG's usual install folders
+Started with no option, the program shows the picker of the [Quick start](#quick-start)
+whenever it has a window to show. Before it does, it looks for each game in this order: `game/ds1`
+or `game/ds2` beside itself and beside the folder it was started from; the folder remembered in
+`dsun.ini` beside the program; GOG's usual install folders
 (on Windows `GOG Games`, `GOG Galaxy\Games`, also under `Program Files`, and `Games` on drives C
 to H; on Linux `~/GOG Games`, `~/.wine/drive_c/GOG Games`, `~/Games`, `~/.local/share/games`, and
 the games under `~/Games/Heroic` and `~/.local/share/Steam/steamapps/common`), in a folder with
-GOG's name for the game or GOG Galaxy's (`Dark Sun`, `Dark Sun 2`). With more
-than one thing to start it shows its picker (or takes the environment
-variable `DS_GAME=ds1` or `ds2`); a game not found is asked for with a folder picker (on Linux,
-zenity's or kdialog's, when one is installed) when its button is clicked,
-and the folder you choose is remembered.
+GOG's name for the game or GOG Galaxy's (`Dark Sun`, `Dark Sun 2`). A game not found there is
+marked *Not found yet* on the picker and asked for with a folder picker (on Linux, zenity's or
+kdialog's, when one is installed) when its button is clicked; the folder you choose is
+remembered. The picker lights the button chosen last time (`pick=` in `dsun.ini`).
+
+These skip the picker:
+
+- `dsun --game <folder>` starts the game in that folder.
+- `dsun --transfer` starts the party transfer ([Taking a party to Wake of the
+  Ravager](#taking-a-party-to-wake-of-the-ravager)).
+- `dsun --mod <folder>` starts the mod's prepared files without its Loader
+  ([The Obsidian Edition mod](#the-obsidian-edition-mod)).
+- The environment variable `DS_GAME=ds1` or `ds2` starts that game of those found.
+- With no window to show (`--headless`, or on Linux no display), the program starts the first
+  game it found, or says *No game found*.
+
+On Windows, other ways to name a game:
+- Open a command prompt in the unzipped folder and run
+  `dsun.exe --game "C:\GOG Games\Dark Sun Shattered Lands"`. Add `--build-only`
+  to build a game without starting it.
+- Make a shortcut to `dsun.exe` and add
+  ` --game "C:\GOG Games\Dark Sun Shattered Lands"` to its target, after
+  the closing quote of the program's path.
+- Copy (or link) your game folder to `game\ds1` (Shattered Lands) or
+  `game\ds2` (Wake of the Ravager) beside `dsun.exe`.
+- Edit `dsun.ini`: one line per game, `ds1=C:\where\it\is` and
+  `ds2=...`. Delete the line to be asked again.
 
 Each game needs what the builder made for it, `build/ds1` or `build/ds2`
 (its memory image and its compiled code), found the same way (beside the
@@ -253,8 +257,8 @@ program or the current folder); the program builds it when it is missing.
 
 The program writes a log of what it does. On Windows it is `dsun.log`
 beside `dsun.exe`, written on every start (the start before is kept as
-`dsun-previous.log`). On Linux it is the standard error; to keep it,
-redirect it:
+`dsun-previous.log`), or `%TEMP%\dsun.log` when the program's folder can't be written. On
+Linux it is the standard error; to keep it, redirect it:
 
 ```
 ./dsun --game ~/"GOG Games/Dark Sun Shattered Lands" 2> log.txt
@@ -341,12 +345,15 @@ Music plays through the game's own translated AdLib driver on an emulated
 OPL3 chip, and speech and effects through an emulated Sound Blaster, as the
 game would with that hardware. *Wake of the Ravager*'s music is CD audio,
 played from GOG's OGG files. There are no sound settings: the game's own
-`SOUND.CFG` is ignored and AdLib plus Sound Blaster are chosen (GOG's
-Shattered Lands copy selects an MT-32 whose instrument file GOG does not
-ship, which is why), unless the program is given an MT-32's ROMs
-([MT-32 music](#mt-32-music)) or a Gravis UltraSound's patches
-([Gravis UltraSound music](#gravis-ultrasound-music)). A General MIDI
-synthesizer or MIDI device on the computer is not used.
+`SOUND.CFG` is ignored (GOG's Shattered Lands copy selects an MT-32 whose instrument file GOG
+does not ship). *Shattered Lands*' music comes from the first of these that is usable:
+
+1. an MT-32, when the program is given its ROMs ([MT-32 music](#mt-32-music));
+2. a Gravis UltraSound, when it is given the card's patches
+   ([Gravis UltraSound music](#gravis-ultrasound-music));
+3. otherwise the FM music, on AdLib plus Sound Blaster.
+
+A General MIDI synthesizer or MIDI device on the computer is not used.
 
 Everything is as loud as in GOG's DOSBox (0.74, as GOG sets it up): speech
 and effects at the level the game menu's SOUND EFFECT VOLUME bar sets (both
@@ -372,7 +379,8 @@ ROMs, which are Roland's and not shipped here:
 3. Start the program: the log's `[mt32]` line says the ROMs were taken and the
    music comes from the MT-32; the game's own SOUND.CFG is still never read.
 
-Without the line, or with the files missing, the FM music plays as before.
+Without the line, or with the files missing, the music is the next in the
+[order above](#sound): the GUS patches when they are given, else the FM music.
 
 ### Gravis UltraSound music
 
@@ -406,7 +414,14 @@ or chorus.
 ## Taking a party to Wake of the Ravager
 
 *Wake of the Ravager* can start with the characters of a *Shattered Lands*
-save. SSI's utility for that, `CHARTRAN.EXE` in the *Wake of the Ravager*
+save. There are two ways, and which to use depends on the party:
+
+- **A party from the Obsidian Edition** (its own items, kits and weapon specialties): use the mod
+  Loader's **Take the party to Wake of the Ravager...**, which keeps them. SSI's utility knows only
+  the original game.
+- **A party from the game as GOG ships it**: SSI's utility, below.
+
+SSI's utility, `CHARTRAN.EXE` in the *Wake of the Ravager*
 folder, is built into the program too. Start it with both games installed
 where the program finds them (see [Starting a game](#starting-a-game)):
 when it finds both, its picker offers **Transfer a party** as well. Or from a command prompt:
@@ -450,13 +465,15 @@ start of the mod's game on this program builds it (a few minutes), and so
 does the first start after you update the mod to a release with a new
 helper. Two ways to play from then on:
 
-- **Through the Loader** (*Start Obsidian Edition.bat*): it finds
-  `dsun.exe` in or beside its folder and starts that instead of DOSBox,
-  with its dice log and window attached as usual, unless an engine is
-  chosen in its Options tab's **Engine** section. In a command prompt in
-  the mod's folder, `py -3-64 -m dsloader launch --dosbox` goes back to
-  DOSBox and `py -3-64 -m dsloader launch --recompiled
-  "C:\path\to\dsun.exe"` names a program kept elsewhere.
+- **Through the Loader** (*Start Obsidian Edition.bat*): it starts this
+  program instead of DOSBox, with its dice log and window attached as usual,
+  when it has one: the program last named with `--recompiled`, or else
+  `dsun.exe` found in or beside its folder. Two things make it start an
+  emulator instead. A DOSBox chosen in its Options tab's **Engine** section
+  wins over a program found. And `py -3-64 -m dsloader launch --dosbox`, in
+  a command prompt in the mod's folder, is remembered: the Loader looks for
+  no program until one is named again with `py -3-64 -m dsloader launch
+  --recompiled "C:\path\to\dsun.exe"`, which also names a program kept elsewhere.
 - **From the program's picker** (`dsun.exe` double-clicked): its buttons
   marked OBSIDIAN EDITION hand the start to the Loader (its `launch`,
   naming this program with `--recompiled`, which wins over the engine
@@ -478,8 +495,11 @@ variable: **Wide view** off as `DS_WIDE=0`, **Smooth scrolling** off as
 `DS_WIDE_GLIDE=0`, **Map zoom at the start** as `DS_WIDE_ZOOM`, **Wake of
 the Ravager's map edge** (20 or 15 times a second) as `DS_RAV_RIM_HZ`,
 **MT-32 ROMs** as `DS_MT32_ROMS`, **GUS patches** as `DS_GUS_PATCHES` and
-**Full log** as `DS_LOG=full`. A switch left at its default leaves the
-choice to `dsun.ini`.
+**Full log** as `DS_LOG=full`. A switch left at its default passes
+nothing: the program then uses a variable set by hand, if any, or else its own setting. For the
+zoom, the ROMs, the patches and the log that setting is the `dsun.ini` line (`zoom=`,
+`mt32roms=`, `guspatches=`, `log=full`); the wide view, smooth scrolling and the map edge's rate
+have no `dsun.ini` line, so their built-in default applies (on, on, every frame).
 
 Started without its Loader the mod's game has only its files: the helper's
 rules (kits, the creation screen's picks), the shadows, the dust, the
@@ -498,7 +518,9 @@ changes the patched game (**Steady pace**, say) needs a build of its own:
 the program keeps two builds of each mod game and starts at once when
 either matches, else asks to build (**Build it**). So after building both
 settings of Steady pace you can switch between them with no further build.
-A choice held in the data files alone takes effect at once. If a switch
+A choice held in the data files alone needs no build; when it takes effect (at once, at a first
+visit to an area, at the next start) is in the **Takes effect** column of the mod's
+[Options tab at a glance](https://github.com/daaki85/darksun-obsidian-edition/blob/main/obsidian-edition/LOADER.md#the-options-tab-at-a-glance). If a switch
 still seems stuck, the picker's **Rebuild** builds the game again.
 
 **Wake of the Ravager with the mod**: the mod's patched sequel
@@ -512,9 +534,10 @@ CD](#wake-of-the-ravagers-cd)), as drive F: (D: is the mod's folder).
 
 ## When something goes wrong
 
-- **"No game found"**: the program did not find a `DSUN.EXE` of a known size
-  in the folder it was given, beside itself, in `dsun.ini`, in GOG's usual
-  folders, or in the folder you picked. Give the GOG game folder with
+- **"No game found"** (a start with no picker: `--headless`, `DS_GAME`, or Linux with no
+  display), or a game that stays *Not found yet* on the picker: the program did not find a
+  `DSUN.EXE` of a known size in the folder it was given, beside itself, in `dsun.ini`, in GOG's
+  usual folders, or in the folder you picked. Give the GOG game folder with
   `--game`, or write it into `dsun.ini`. A `DSUN.EXE` of another size
   (another release, or a patched one) is not recognised, and the log
   names the size it saw.
@@ -587,9 +610,7 @@ CD](#wake-of-the-ravagers-cd)), as drive F: (D: is the mod's folder).
 - A CRT look: none. The display settings are four lines in `dsun.ini`
   (see [While you play](#while-you-play)); the window's size and full screen
   are remembered from the last run.
-- MT-32 music needs the MT-32's ROMs, which are not free to ship (see
-  [Sound](#sound)); without them the music is the games' FM music.
-- Party transfer with the Obsidian Edition's additions to a party (its
-  own items, kits and weapon specs): the utility is SSI's, and knows the
-  original game's items. For a mod party, use the mod Loader's **Take the
-  party to Wake of the Ravager...** instead.
+- MT-32 music needs the MT-32's ROMs, which are not free to ship. Without them the music is the
+  next in [Sound](#sound)'s order: GUS patches if given, else the FM music.
+- Party transfer of the Obsidian Edition's additions with SSI's utility: for a mod party, see
+  [Taking a party to Wake of the Ravager](#taking-a-party-to-wake-of-the-ravager).
