@@ -4,6 +4,14 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Ground beside the expanded combat log can be clicked** (Codex's issue #246; both games)
+- With the combat log expanded, visible ground just left of its panel ignored left clicks at every zoom. The wide
+  view draws the panel at the canvas's corner, but in the game's own screen the panel's rectangle (an expanded log
+  spans the view's middle) still covers that ground, so the click could only reach the game's hidden panel and was
+  refused. It is now taken as a walk towards the spot, as a click on the map around the view is: the party is sent
+  to the open point of the view nearest it, and the spot is clicked once it is open. The docked log and the
+  panel's own buttons are as they were. Test in `tests/wide_panel_ground.c`.
+
 **A press on the combat log while the map is drawn never walks the party** (Codex's issue #245; both games)
 - With the combat log expanded, a press of its minus button while the game's thread drew the map could walk the
   party right instead: the view's hit test gave up on the map, the map came free a moment later, and the click
