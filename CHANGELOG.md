@@ -6,6 +6,13 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.2.6 alpha (16 December 2026; for Obsidian Edition 2.21.6)
 
+**A save the Loader puts in a slot is the one the game loads** (Codex's issue #255; both games, Linux)
+- With two files for one slot that differ only in case (`SAVE01.SAV` and `save01.sav`) in a Linux game folder, the
+  game read whichever the folder listed first, for its save window and for the load alike, while the Loader's "Put
+  a save in a slot" restores the one in capitals: after a restore said it was done, the old save could still load.
+  Where names differ only in case, the spelling in capitals now wins, whatever the folder's order; a lone file of
+  any spelling opens as before. Test in `tests/dos_files.c`.
+
 **The wide inventory's THAC0 line sits as close to AC as AC to INT** (Daaki; both games)
 - The THAC0, REAC and AGE row was drawn 45 pixels below the AC row, the other attribute rows 38 apart: it moves up
   to 320. With the mod's DSCLOG fix (Shattered Lands' DEF a pixel low), the AC, DEF and PSI line is level as well.

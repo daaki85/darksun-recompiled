@@ -24,7 +24,9 @@
  *   AH=4Eh, 4Fh: a file found has AH=43h's attributes, read-only bit and all.
  *   AH=40h with CX=0 (cut the file here): a handle opened to read fails with AX=5 and cuts nothing.
  *   AH=3Ch, 5Bh (create) with no handle left: AX=4 (too many open files), and no file is emptied or made.
- *   A host path too long for the runtime's room: AX=3 (path not found), never a path cut short to another file's. */
+ *   A host path too long for the runtime's room: AX=3 (path not found), never a path cut short to another file's.
+ *   Names that differ only in case (SAVE01.SAV and save01.sav, a Linux folder): every spelling opens the one in
+ *   capitals, the slot the Loader restores, whatever the folder's order (#255); a lone other spelling still opens. */
 #include "../runtime/wide.h"
 #include <assert.h>
 #include <stdarg.h>
@@ -624,6 +626,28 @@ int main(void)
         char spec[300]; snprintf(spec, sizeof spec, "%.*sABCDEFGH\\*.*", (int)strlen(guest) - 9, guest);   /* (...\SUB\ABCDEFGH\*.*) */
         assert(strlen(spec) > 255 && find_first(spec, 0) && cpu.ax == 3);
         struct stat kept; assert(!stat(host, &kept) && kept.st_size == 4);
+    }
+
+    /* Two spellings of one save: the capitals win, made first or last; the game's spellings both reach it */
+    for (int order = 0; order < 2; order++) {
+        char sub[32]; snprintf(sub, sizeof sub, "CASE%d", order);
+        char host[256]; snprintf(host, sizeof host, "%s/%s", dir, sub); assert(!mkdir(host, 0755));
+        char lower[300], upper[300]; snprintf(lower, sizeof lower, "%s/save01.sav", sub); snprintf(upper, sizeof upper, "%s/SAVE01.SAV", sub);
+        put_file(order ? upper : lower, order ? "new" : "old");
+        char spell[3][64];
+        snprintf(spell[0], 64, ".\\%s\\SAVE01.SAV", sub); snprintf(spell[1], 64, "c:\\%s\\save01.sav", sub);
+        snprintf(spell[2], 64, "C:\\%s\\Save01.Sav", sub);
+        if (!order) {                                       /* (the lowercase one alone: found) */
+            assert(!open_file(spell[0])); cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
+        }
+        put_file(order ? lower : upper, order ? "old" : "new");
+        for (int k = 0; k < 3; k++) {
+            assert(!open_file(spell[k]));
+            uint16_t h = cpu.ax;
+            cpu.mem[0x20100] = 0; cpu.bx = h; cpu.cx = 1; assert(!dos(0x3F, 0) && cpu.ax == 1);
+            assert(cpu.mem[0x20100] == 'n');
+            cpu.bx = h; assert(!dos(0x3E, 0));
+        }
     }
 
     /* AH=67h, set the handle count: DOS 3.3 and later take it (the runtime's table is its own size) */
