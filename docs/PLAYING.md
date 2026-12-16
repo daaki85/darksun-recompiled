@@ -19,7 +19,9 @@ in both (see [Saving and loading](#saving-and-loading)).
 3. Start `./dsun` on Linux or double-click `dsun.exe` on Windows. Its picker opens with four
    buttons, always in this order: **Shattered Lands** and **Wake of the Ravager** with the
    Obsidian Edition (the two marked OBSIDIAN EDITION, at the top), then the same two games as GOG
-   ships them. A fifth, **Transfer a party**, is there when both games are found. Click one, or
+   ships them. **Transfer a party** follows when both games are found: twice with the mod, its
+   Loader's (marked OBSIDIAN EDITION) and SSI's own (see [Taking a party to Wake of the
+   Ravager](#taking-a-party-to-wake-of-the-ravager)). Click one, or
    press its number and Return; Escape closes the picker. A button that can't start yet stays in
    the list and says why:
    - *Not found yet*: click it and show the program the game's GOG folder (the one with
@@ -416,10 +418,17 @@ or chorus.
 *Wake of the Ravager* can start with the characters of a *Shattered Lands*
 save. There are two ways, and which to use depends on the party:
 
-- **A party from the Obsidian Edition** (its own items, kits and weapon specialties): use the mod
-  Loader's **Take the party to Wake of the Ravager...**, which keeps them. SSI's utility knows only
-  the original game.
-- **A party from the game as GOG ships it**: SSI's utility, below.
+- **A party from the Obsidian Edition** (its own items, kits and weapon specialties): the
+  picker's first **Transfer a party** (marked OBSIDIAN EDITION: *every item, kit and weapon spec
+  kept*), which is the mod Loader's **Take the party to Wake of the Ravager...**. The Loader asks
+  which *Shattered Lands* save, puts its party into the sequel's roster with the mod's own items,
+  kits, weapon specs, ages and ceramic pieces, and shows what came across. Close that window and
+  the picker is back: start *Wake of the Ravager* with the Obsidian Edition and **ADD** the
+  characters on its CREATE CHARACTERS screen. It needs Python, as the Loader does (see [The
+  Obsidian Edition mod](#the-obsidian-edition-mod)). SSI's utility knows only the original game,
+  and turns the mod's items into money bags.
+- **A party from the game as GOG ships it**: SSI's utility, below (the second **Transfer a
+  party**, *the original game's items only*, when the mod is there).
 
 SSI's utility, `CHARTRAN.EXE` in the *Wake of the Ravager*
 folder, is built into the program too. Start it with both games installed
@@ -612,5 +621,3 @@ CD](#wake-of-the-ravagers-cd)), as drive F: (D: is the mod's folder).
   are remembered from the last run.
 - MT-32 music needs the MT-32's ROMs, which are not free to ship. Without them the music is the
   next in [Sound](#sound)'s order: GUS patches if given, else the FM music.
-- Party transfer of the Obsidian Edition's additions with SSI's utility: for a mod party, see
-  [Taking a party to Wake of the Ravager](#taking-a-party-to-wake-of-the-ravager).

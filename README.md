@@ -22,8 +22,9 @@ Coin at the leader's neck lights the cobbles around the party and the corner of 
 ## What it does
 
 - **Both games and the party transfer in one program.** `dsun` finds your GOG installations and
-  offers *Shattered Lands*, *Wake of the Ravager* and SSI's transfer utility (taking a party from
-  the first game into the second) from one window. The sequel's CD is read from GOG's `game.gog`
+  offers *Shattered Lands*, *Wake of the Ravager* and the party transfer (taking a party from
+  the first game into the second: with the Obsidian Edition its Loader's, which keeps the mod's
+  items, besides SSI's own utility) from one window. The sequel's CD is read from GOG's `game.gog`
   and its music from GOG's OGG tracks.
 - **A wide view.** The map fills a 16:9 window around the game's own view, with the interface at
   its usual size in the middle. **The mouse wheel zooms the map** in five steps (2x to 5x, 3x at
