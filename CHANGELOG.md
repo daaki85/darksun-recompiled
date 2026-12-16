@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A save is listed once, with the size of the file the game loads** (Codex's issue #259; both games, Linux)
+- With `save01.sav` and `SAVE01.SAV` both in a Linux game folder, a DOS search (AH=4Eh/4Fh, the save window's)
+  found the slot twice, each time as `SAVE01.SAV` but with each file's own size, while an open reads the one in
+  capitals (#255). The search now lists only the entry an open reads, once. Test in `tests/dos_files.c`.
+
 **Tyrian birthdays on the wide inventory and creation board** (Daaki; both games; with Obsidian Edition 2.21.6)
 - The wide inventory shows each character's birthday on the Calendar of Tyr and the year they were born, from the
   Loader's sheet file (a new tail after the natural attacks; an older Loader's file shows no Born line). The rows
