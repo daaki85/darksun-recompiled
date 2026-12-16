@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A failed final link leaves no linker running** (Codex's issue #252; the builder on Linux and macOS)
+- If GCC's driver died during the final link (the out-of-memory killer, say), its `collect2` and `ld` ran on after
+  the builder had given up: the link's cleanup ended the compiler's process group only while the driver itself
+  still ran. A step that ends with an error now has its whole group ended too, as a compile's does since #240.
+  Test in `tests/unit/test_build_stop.py`.
+
 **Ground on the view's bottom rows never presses the combat log** (Codex's issue #250; both games)
 - A click on visible ground on the bottom two rows of the game's view, left of the drawn log, could press the
   helper's hidden log instead (docked or expanded, every zoom): the point was moved up to row 196, so as not to
