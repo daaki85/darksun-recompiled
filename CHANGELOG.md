@@ -6,6 +6,14 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.2.6 alpha (16 December 2026; for Obsidian Edition 2.21.6)
 
+**The picker, build window and dialogs carved in stone** (Codex's #267, #268 and #270; both games)
+- #267: the build window's stone rails, cut corner ornaments and an inset amber meter; progress parsing and process
+  handling unchanged. #268: larger mixed-case lettering in the picker (Dark Sun once, in the title), rows and controls
+  in the same places. #270: Rebuild, the build questions' and the messages' buttons as raised stone slabs with
+  serif capitals: hover brightens the face apart from the gold Return marker, a press reverses the bevel, and a
+  release must land on the same control (R still rebuilds). All original procedural art in `runtime/desert.h`
+  (MIT). Played on Linux under Xvfb; Windows not yet run.
+
 **A live build window, and the picker grouped** (Codex's #265 and #266; both games)
 - A foreground build pipes the builder's whole lines into an SDL meter (steps, file counts, timing; Escape hides it
   while the build goes on); a failure opens the wrapped log dialog with the builder's own error and Show the log.
