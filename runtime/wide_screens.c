@@ -879,6 +879,7 @@ static void character_names(uint32_t *dst,const PartyText *row)
 /* PROTOTYPE (Tyrian date mock-up, not for merging): DS_MOCK_BORN="day|year;day|year;..." in the
  * Loader's party rows' order gives each member a birthday and a birth year, drawn on the sheet
  * with REAC and AGE moved left to make room. */
+#define SHEET_DROP 16   /* (PROTOTYPE: Saving throws and Skills and all below, down for the year line, Daaki 2026-12-16) */
 #ifndef BORN_YEAR_Y
 #define BORN_YEAR_Y 348   /* (PROTOTYPE: the year line under the birthday) */
 #endif
@@ -947,13 +948,13 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
     labelled_field(dst,live,ink,236,15,65,name_x,320);
     labelled_field(dst,live,ink,275,36,45,1326,320);
     }
-    conversation_heading(dst,(PanelRect){heading_x,386,545,44},"Saving throws",white,1);
+    conversation_heading(dst,(PanelRect){heading_x,386+SHEET_DROP,545,44},"Saving throws",white,1);
     const char *const labels[]={"Paralysis/Poison/Death","Rod/Staff/Wand","Petrification","Breath Weapon","Spell"};
     for (int i=0;i<5;i++) {
         int sx=i%2?298:259,sy=22+7*(i/2);
         int width=field_width(live,ink,sx,sy,15);
-        sheet_label(dst,name_x,438+i*36,490,labels[i],gold);
-        field(dst,live,ink,sx,sy,width,1484-width*4,446+i*36,white);
+        sheet_label(dst,name_x,438+SHEET_DROP+i*36,490,labels[i],gold);
+        field(dst,live,ink,sx,sy,width,1484-width*4,446+SHEET_DROP+i*36,white);
     }
     int skills=0;
     for (int i=0;i<6;i++) skills|=field_width(live,ink,275,55+7*i,45);
@@ -964,10 +965,10 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
      * thief's fourth and fifth places, Daaki 2026-12-16) */
     int skill_rows=0;
     if (skills) {
-        conversation_heading(dst,(PanelRect){1590,386,288,44},"Skills",white,1);
+        conversation_heading(dst,(PanelRect){1590,386+SHEET_DROP,288,44},"Skills",white,1);
         for (int i=0;i<6;i++)
             if (field_width(live,ink,275,55+7*i,45))
-                labelled_field(dst,live,ink,275,55+7*i,45,1590,446+skill_spacing*skill_rows++);
+                labelled_field(dst,live,ink,275,55+7*i,45,1590,446+SHEET_DROP+skill_spacing*skill_rows++);
     }
     if (has_languages) {
         char chance[8];
@@ -975,21 +976,21 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
         uint8_t rows[6][320]={{0}};
         inventory_field_text(rows,0,"READ");
         inventory_field_text(rows,26,chance);
-        labelled_field(dst,(const uint8_t *)rows,1,0,0,45,1590,446+skill_rows*skill_spacing);
+        labelled_field(dst,(const uint8_t *)rows,1,0,0,45,1590,446+SHEET_DROP+skill_rows*skill_spacing);
     }
-    conversation_heading(dst,(PanelRect){heading_x,656,586,44},"Weapons",white,1);
-    sheet_label(dst,name_x,707,372,"Weapon",gold);
-    sheet_label(dst,damage_x,707,apr_x-damage_x,"Small/Large",gold);
-    sheet_label(dst,apr_x,707,thac0_x-apr_x,"APR",gold);
-    sheet_label(dst,thac0_x,707,128,"THAC0",gold);
+    conversation_heading(dst,(PanelRect){heading_x,656+SHEET_DROP,586,44},"Weapons",white,1);
+    sheet_label(dst,name_x,707+SHEET_DROP,372,"Weapon",gold);
+    sheet_label(dst,damage_x,707+SHEET_DROP,apr_x-damage_x,"Small/Large",gold);
+    sheet_label(dst,apr_x,707+SHEET_DROP,thac0_x-apr_x,"APR",gold);
+    sheet_label(dst,thac0_x,707+SHEET_DROP,128,"THAC0",gold);
     int hit_x=298+conversation_line_width("T",1);
     int rows=0;
     for (int y=122;y<=164;y+=7) rows+=inventory_dice_row(live,ink,y);
-    int spacing=rows>3?34:42;  /* three equipped weapons plus a racial bite */
+    int spacing=rows>3?34-SHEET_DROP/4:42;  /* three equipped weapons plus a racial bite */
     int n=0;
     for (int y=122;y<=164 && n<4;y+=7) {
         if (!field_width(live,ink,236,y,60)) continue;
-        int dy=758+n*spacing;
+        int dy=758+SHEET_DROP+n*spacing;
         int has_hit=field_width(live,ink,298,y,22);
         if (!inventory_dice_row(live,ink,y) && y<164 && inventory_dice_row(live,ink,y+7)) {
             weapon_name(dst,live,ink,y,name_x,dy,damage_x-name_x);
