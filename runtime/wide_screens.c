@@ -879,6 +879,9 @@ static void character_names(uint32_t *dst,const PartyText *row)
 /* PROTOTYPE (Tyrian date mock-up, not for merging): DS_MOCK_BORN="day|year;day|year;..." in the
  * Loader's party rows' order gives each member a birthday and a birth year, drawn on the sheet
  * with REAC and AGE moved left to make room. */
+#ifndef FOUR_ROW_LIFT
+#define FOUR_ROW_LIFT 10   /* (PROTOTYPE: four weapon rows start closer under their heading, so all rows stay 36 apart) */
+#endif
 #define SHEET_DROP 8   /* (PROTOTYPE: Saving throws and Skills and all below, down for the year line, Daaki 2026-12-16) */
 #ifndef BORN_YEAR_Y
 #define BORN_YEAR_Y 348   /* (PROTOTYPE: the year line under the birthday) */
@@ -986,11 +989,11 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
     int hit_x=298+conversation_line_width("T",1);
     int rows=0;
     for (int y=122;y<=164;y+=7) rows+=inventory_dice_row(live,ink,y);
-    int spacing=rows>3?34-SHEET_DROP/4:36;  /* three equipped weapons plus a racial bite */
+    int spacing=36, lift=rows>3?FOUR_ROW_LIFT:0;  /* three equipped weapons plus a racial bite */
     int n=0;
     for (int y=122;y<=164 && n<4;y+=7) {
         if (!field_width(live,ink,236,y,60)) continue;
-        int dy=758+SHEET_DROP+n*spacing;
+        int dy=758+SHEET_DROP-lift+n*spacing;
         int has_hit=field_width(live,ink,298,y,22);
         if (!inventory_dice_row(live,ink,y) && y<164 && inventory_dice_row(live,ink,y+7)) {
             weapon_name(dst,live,ink,y,name_x,dy,damage_x-name_x);
