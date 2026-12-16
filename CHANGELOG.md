@@ -11,6 +11,12 @@ What changed, newest first. The dates are the commits'.
   Where names differ only in case, the spelling in capitals now wins, whatever the folder's order; a lone file of
   any spelling opens as before. Test in `tests/dos_files.c`.
 
+**The wide inventory's THAC0 line sits as close to AC as AC to INT** (Daaki; both games)
+- The THAC0, REAC and AGE row was drawn 45 pixels below the AC row, the other attribute rows 38 apart: it moves up
+  to 320. With the mod's DSCLOG fix (Shattered Lands' DEF a pixel low), the AC, DEF and PSI line is level as well.
+- A ranger's or a Wilderness Avenger's two skills (SLNT, HIDE), which the helper writes in the thief's fourth and
+  fifth places, were drawn two empty rows below the SKILLS heading; the rows written are now closed up under it.
+
 **A failed final link leaves no linker running** (Codex's issue #252; the builder on Linux and macOS)
 - If GCC's driver died during the final link (the out-of-memory killer, say), its `collect2` and `ld` ran on after
   the builder had given up: the link's cleanup ended the compiler's process group only while the driver itself

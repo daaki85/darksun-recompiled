@@ -881,15 +881,15 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
     const uint32_t gold=0xffffdf40,white=0xfff8f4dd;
     enum { heading_x=948, name_x=950, damage_x=1334, apr_x=1672, thac0_x=1756 };
     conversation_heading(dst,(PanelRect){heading_x,148,536,44},"Attributes",white,1);
-    labelled_field(dst,live,ink,236,45,67,1558,327);
+    labelled_field(dst,live,ink,236,45,67,1558,320);
     if (selected_text) character_names(dst,selected_text);
     for (int i=0;i<6;i++)
         labelled_field(dst,live,ink,236,55+7*i,38,name_x+(i%3)*263,206+(i/3)*38);
     labelled_field(dst,live,ink,236,115,38,name_x,282);
     labelled_field(dst,live,ink,275,115,45,1106,282);
     if (!zero_psp) labelled_field(dst,live,ink,236,101,84,1326,282);
-    labelled_field(dst,live,ink,236,15,65,name_x,327);
-    labelled_field(dst,live,ink,275,36,45,1326,327);
+    labelled_field(dst,live,ink,236,15,65,name_x,320);
+    labelled_field(dst,live,ink,275,36,45,1326,320);
     conversation_heading(dst,(PanelRect){heading_x,386,545,44},"Saving throws",white,1);
     const char *const labels[]={"Paralysis/Poison/Death","Rod/Staff/Wand","Petrification","Breath Weapon","Spell"};
     for (int i=0;i<5;i++) {
@@ -902,9 +902,15 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
     for (int i=0;i<6;i++) skills|=field_width(live,ink,275,55+7*i,45);
     int has_languages=selected_text && selected_text->languages<=100 && field_width(live,ink,275,55,45);
     int skill_spacing=has_languages?32:36;
+    /* (the rows the guest wrote, closed up under the heading: a thief's six, or a ranger's or a
+     * Wilderness Avenger's move silently and hide in shadows alone, which the helper writes in the
+     * thief's fourth and fifth places, Daaki 2026-12-16) */
+    int skill_rows=0;
     if (skills) {
         conversation_heading(dst,(PanelRect){1590,386,288,44},"Skills",white,1);
-        for (int i=0;i<6;i++) labelled_field(dst,live,ink,275,55+7*i,45,1590,446+skill_spacing*i);
+        for (int i=0;i<6;i++)
+            if (field_width(live,ink,275,55+7*i,45))
+                labelled_field(dst,live,ink,275,55+7*i,45,1590,446+skill_spacing*skill_rows++);
     }
     if (has_languages) {
         char chance[8];
@@ -912,7 +918,7 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
         uint8_t rows[6][320]={{0}};
         inventory_field_text(rows,0,"READ");
         inventory_field_text(rows,26,chance);
-        labelled_field(dst,(const uint8_t *)rows,1,0,0,45,1590,446+6*skill_spacing);
+        labelled_field(dst,(const uint8_t *)rows,1,0,0,45,1590,446+skill_rows*skill_spacing);
     }
     conversation_heading(dst,(PanelRect){heading_x,656,586,44},"Weapons",white,1);
     sheet_label(dst,name_x,707,372,"Weapon",gold);
