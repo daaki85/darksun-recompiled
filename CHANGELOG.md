@@ -6,6 +6,15 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.2.6 alpha (16 December 2026; for Obsidian Edition 2.21.6)
 
+**A live build window, and the picker grouped** (Codex's #265 and #266; both games)
+- A foreground build pipes the builder's whole lines into an SDL meter (steps, file counts, timing; Escape hides it
+  while the build goes on); a failure opens the wrapped log dialog with the builder's own error and Show the log.
+  Headless builds and `progress.json` are as before. Tests in `tests/unit/test_build_meter.py`.
+- The picker groups its choices under Obsidian Edition / Without the mod / Transfer a party (empty groups left out),
+  and marks Return's choice with an arrow and outline apart from pointer hover. The picker, meter and dialogs share an
+  original frame drawn in code (`runtime/desert.h`: stone border, jewel, burning horizon, fire lettering; MIT).
+  Played on Linux; the meter's window on Windows not yet seen (CI's Windows builds are headless).
+
 **The picker's party transfer keeps the Obsidian Edition's items** (Daaki: "a pretty big issue"; with the mod's
 `dsloader transfer`)
 - With the mod's folder found, **Transfer a party** (marked OBSIDIAN EDITION) hands the transfer to the mod's
