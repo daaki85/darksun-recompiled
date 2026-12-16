@@ -8,29 +8,41 @@ out of git.
 ## The steps
 
 Needs Python 3, GCC (or MinGW-w64 for Windows), CMake, Ninja and SDL2 (and NASM for the Obsidian
-Edition's helpers).
+Edition's helpers). A source build needs *Shattered Lands* in `game/ds1`; *Wake of the Ravager*
+in `game/ds2` is optional, and with it comes the party transfer. (The downloaded program builds
+either game on its own: this requirement is the source build's alone.)
 
 ```sh
 git clone --recursive https://github.com/daaki85/darksun-recompiled
 cd darksun-recompiled
-tools/apply_patches.sh        # this project's fixes to pcrecomp (patches/pcrecomp)
 # the game: innoextract the GOG installer, or copy an installed game folder
 innoextract -s -d game/ds1 setup_dark_sun_shattered_lands_1.1_cs_\(28043\).exe
-cp -n game/ds1/__support/save/* game/ds1/   # the starting saves GOG's installer puts in place (innoextract doesn't; the game quits at START GAME without them)
+tools/build_all.sh                      # every game folder present; with the mod: tools/build_all.sh <mod>/obsidian-edition
+./build/cmake/dsun                      # finds game/ds1 (and game/ds2) itself
+```
+
+`tools/build_all.sh` copies the starting saves GOG's installer puts in place (innoextract
+doesn't; the game quits at START GAME without them), applies this project's fixes to pcrecomp
+(`tools/apply_patches.sh`), and builds each game folder present (and the mod's build with the
+mod's folder as its argument). For one game, by hand, those steps are:
+
+```sh
+tools/apply_patches.sh        # this project's fixes to pcrecomp (patches/pcrecomp)
+cp -n game/ds1/__support/save/* game/ds1/   # the starting saves
 python3 tools/build_image.py game/ds1/DSUN.EXE --out build/ds1
+sh tools/entries.sh seed build/ds1      # the entry-point lists the repository keeps (entries/ds1)
 python3 tools/find_funcs.py build/ds1
+sh tools/game_strings.sh build/ds1 game/ds1   # a translation's DSUN_STRINGS.TXT, when the game's folder has one
 python3 tools/lift.py build/ds1
 python3 tools/lift_drivers.py game/ds1/RESOURCE.GFF build/ds1
 cmake -S . -B build/cmake -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/cmake
-./build/cmake/dsun                      # finds game/ds1 (and game/ds2) itself
 ```
 
-`tools/build_all.sh` runs those steps for every game folder present (and the mod's
-build with the mod's folder as its argument), seeding each build with the
-entry-point lists the repository keeps in `entries/` (`tools/entries.sh`: the
-addresses the finder cannot see statically, found by runs and saved after a
-convergence; the mod's lists are kept per helper release, by its md5). The
+The seed step gives the finder the entry-point lists the repository keeps in `entries/`
+(`tools/entries.sh`: the addresses the finder cannot see statically, found by runs and saved after
+a convergence; the mod's lists are kept per helper release, by its md5). The translation step
+does nothing without a translation ([TRANSLATING.md](TRANSLATING.md)). The
 GitHub workflow (`.github/workflows/build.yml`) does the same and runs the
 regression suite, and measures how fast the game runs on Linux and on Windows
 (`tools/bench_title.sh`, in the run's summary). It gets the games from the owner's
@@ -69,6 +81,7 @@ with `--transfer`, the program finds both games (or takes `--ds1` and
 expects.
 
 ```sh
+mkdir -p build/chartran
 python3 tools/unlzexe.py game/ds2/CHARTRAN.EXE build/chartran/CHARTRAN.EXE
 python3 tools/build_image.py build/chartran/CHARTRAN.EXE --out build/ct --original game/ds2/CHARTRAN.EXE
 EXIT=211 tools/converge.sh build/ct build/cmake game/ds2 12 --transfer --ds1 game/ds1 --ds2 game/ds2 --input "3:key=RET 7:key=A"
@@ -92,8 +105,9 @@ python3 tests/run.py            # every case (-j 4: four side by side; a name or
 exists into the one `dsun` (the list is `GAME_BUILDS`; each game's symbols
 carry its tag, `ds1_`, `ds1o_` and `ds2o_` (the mod's builds), `ds2_` or `ct_`). The program recognises a game folder by
 the size of its `DSUN.EXE`: `--game <folder>` names one; without it, the program looks in the
-places [PLAYING.md](PLAYING.md#starting-a-game) lists (`game/ds1` and `game/ds2` first) and asks
-with its picker when it finds both games (or takes `DS_GAME=ds1|ds2`). `--build` defaults to
+places [PLAYING.md](PLAYING.md#starting-a-game) lists (`game/ds1` and `game/ds2` first) and shows
+its picker whenever it has a window: all four game rows, each found or not, and the transfer when
+both games are found (`DS_GAME=ds1|ds2` or `--headless` skips it). `--build` defaults to
 `build/<tag>` beside the current folder or the program.
 
 **The Obsidian Edition mod.** `tools/build_mod.sh <mod>/obsidian-edition`
@@ -116,7 +130,8 @@ yourself, and `build/builder-tools/python.stamp` remakes the folder when the ver
 `dsun.exe` with no game linked in, and `builder/`, which makes each game's module
 (`build/<tag>/game.dll`) from the player's own copy the first time the program starts that game
 (`tools/build_game.py`; DESIGN.md, "Built on the player's machine"). The GitHub workflow
-builds that zip on every push, with no game anywhere near it.
+builds that zip on each pull request and push to `main`, with no game anywhere near it, except a
+change to documents alone ([RELEASE.md](RELEASE.md#the-checks)).
 
 **Windows, with the games built in** (a private test build; cross-built from Linux): `tools/setup_mingw_sdl.sh` once, then
 `tools/package_windows.sh` makes `build/darksun-recompiled-windows-x64.zip`

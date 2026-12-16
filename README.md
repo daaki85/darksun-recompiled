@@ -9,7 +9,7 @@ translated once to C and compiled for your PC; what is left emulated is the smal
 (DOS, the BIOS, the VGA, the timer, the mouse, the sound cards). The rules, the dice and the
 scripts are the games' own, so saves move back and forth between this program and DOSBox.
 
-![The same street in Tyr at noon and at 11 at night, the Eternal Light Coin's wide pool of light around the party (Wake of the Ravager with the Obsidian Edition)](docs/img/wide-tyr-day-night.png)
+![The same street in Tyr at noon and at 11 at night, the Eternal Light Coin's wide pool of light around the party (Wake of the Ravager with the Obsidian Edition)](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/wide-tyr-day-night.png)
 
 *Wake of the Ravager with the Obsidian Edition: a street in Tyr at noon and at 11 at night, where the Eternal Light
 Coin at the leader's neck lights the cobbles around the party and the corner of the house beside it.*
@@ -33,8 +33,8 @@ Coin at the leader's neck lights the cobbles around the party and the corner of 
   own windows before DONE; every other window opens over the darkened map. `DS_WIDE=0` brings back
   the original 4:3 picture.
 - **The [Obsidian Edition](https://github.com/daaki85/darksun-obsidian-edition) mod**, in both
-  games. Unzip the program into the mod's folder and its picker gets two OBSIDIAN EDITION
-  buttons; the mod's Loader then starts the game on this program instead of DOSBox, with its kits,
+  games. Unzip the program into the mod's folder and its picker's two OBSIDIAN EDITION buttons
+  start the mod: its Loader starts the game on this program instead of DOSBox, with its kits,
   rules, outfits, shadows, dice log and window as in DOSBox, and the combat log drawn by the
   program at the bottom right of the wide view.
 - **Day and night, and lights**, with the mod in both games: the map darkens and colours with the
@@ -49,12 +49,13 @@ Coin at the leader's neck lights the cobbles around the party and the corner of 
   an emulated Sound Blaster, and, with your own ROMs or patches, Roland MT-32 or Gravis UltraSound
   music. Speech, effects and music play as loud as in GOG's DOSBox, and the game menu's SOUND
   EFFECT VOLUME bar works.
-- **Reports you can send.** `dsun.log` beside `dsun.exe` says what the program did. With the mod,
-  the Loader's **freeze report** reads the program's own status record (where the game's code was,
+- **Reports you can send.** The log says what the program did: `dsun.log` beside `dsun.exe` on
+  Windows, the standard error on Linux ([where it goes](docs/PLAYING.md#starting-a-game)). With
+  the mod, the Loader's **freeze report** reads the program's own status record (where the game's code was,
   whether the window and the game still run) and writes a report by itself when the window stops
   answering, before Windows closes it.
 - **Translations.** The program's own text can come from a file, longer than the English, and the
-  scripts' text can use 8-bit letters, in both games: [docs/TRANSLATING.md](docs/TRANSLATING.md).
+  scripts' text can use 8-bit letters, in both games: [docs/TRANSLATING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/TRANSLATING.md).
 
 ## Status: alpha
 
@@ -64,7 +65,7 @@ intro through the opening areas, checked against DOSBox (the dice, the saves, th
 *Wake of the Ravager*'s Tyr and, with the mod, the Templar quarter to Kalaobuta's fight. Past
 that is untested and may stop with an error: keep your DOSBox installation, and report what you
 find in the [issue tracker](https://github.com/daaki85/darksun-recompiled/issues).
-[docs/STATUS.md](docs/STATUS.md) has the details, and [CHANGELOG.md](CHANGELOG.md) what changed.
+[docs/STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md) has the details, and [CHANGELOG.md](https://github.com/daaki85/darksun-recompiled/blob/main/CHANGELOG.md) what changed.
 
 The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is
 0.2.6-alpha, for Windows and Linux, made for Obsidian Edition 2.21.6: clicks on the wide map no longer lost, and
@@ -72,7 +73,7 @@ the fixes from Codex's review of the builder and the runtime. 0.2.5 made the sou
 character's spells, psionic powers and weapon specialties picked from the wide creation board. 0.2.3 took the games past DOS's 640 KB. The 0.2.0 alpha was the first with the wide view and the zoom, the combat log's panel, day
 and night, the freeze report's status record and the Linux download.
 
-![The party fighting a slig and a screamer beetle in Draj's arena at night, under the blue night light, the combat log showing the rolls](docs/img/wide-arena-night-fight.png)
+![The party fighting a slig and a screamer beetle in Draj's arena at night, under the blue night light, the combat log showing the rolls](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/wide-arena-night-fight.png)
 
 *Shattered Lands with the Obsidian Edition: the party fights a bout in Draj's arena just after 11 at night, under the
 open sky, so the sand and the walls take the night's blue. The combat log, in its Detail mode, shows the rolls: a
@@ -85,10 +86,18 @@ Windows 10 or 11 or an x86-64 Linux, and about 150 MB free beside the program. T
 build.
 
 **Windows:** unzip `darksun-recompiled-windows-x64.zip` somewhere you can write to (not
-`C:\Program Files`) and double-click `dsun.exe`. It finds the games and shows a button for each
-thing it can start. The first start of each game asks to build it: click **Build it**. The zip
-carries a compiler (GCC) for that, so there is nothing else to install. Windows may warn that the
-program is unsigned: click **More info**, then **Run anyway**.
+`C:\Program Files`) and double-click `dsun.exe`. Its picker has four buttons, each game with the Obsidian Edition and as
+GOG ships it, and a fifth, **Transfer a party**, when both games are found. A game it hasn't found
+says *Not found yet*: click it and show the program the game's GOG folder. The first start of each
+game asks to build it: click **Build it**. The zip carries a compiler (GCC) for that, so there is
+nothing else to install.
+
+Windows SmartScreen may say "Windows protected your PC" because the program is not signed by a
+known publisher. That notice is not a virus detection: for a zip from the
+[releases page](https://github.com/daaki85/darksun-recompiled/releases), **More info**, then
+**Run anyway**, starts it. If an antivirus program reports a detection, don't override it: report
+it in the [issue tracker](https://github.com/daaki85/darksun-recompiled/issues) with the release's
+version, the antivirus program and the alert's exact name.
 
 **Linux:** extract `darksun-recompiled-linux-x64.tar.gz` in a writable folder and start
 `./darksun-recompiled/dsun`. It needs SDL2, Python 3 and GCC; Ubuntu, Fedora and Steam Deck
@@ -97,8 +106,9 @@ Desktop Mode setup is in [Installing on Linux](docs/PLAYING.md#installing-on-lin
 **With the Obsidian Edition:** install the mod as its own README says, then unzip this program
 **into the mod's folder** (the one with *Start Obsidian Edition.bat*) or next to it, and click a
 button marked OBSIDIAN EDITION. The mod's *Start Obsidian Edition.bat* uses this program too once
-it is there. The first start with the mod, and the first after a mod update with a new helper,
-builds the mod's game first.
+it is there, unless its Options tab names a DOSBox engine or its Loader was told `--dosbox`
+([how the Loader chooses](docs/PLAYING.md#the-obsidian-edition-mod)). The first start with the
+mod, and the first after a mod update with a new helper, builds the mod's game first.
 
 [docs/PLAYING.md](docs/PLAYING.md) is the full guide: the first build, starting each game, the
 window and its keys (**F11** or **Alt+Enter** for full screen), saves, sound, the mod, and what
@@ -109,19 +119,19 @@ to do when something goes wrong.
 | Page | What it covers |
 |---|---|
 | [PLAYING.md](docs/PLAYING.md) | The player's guide |
-| [BUILDING.md](docs/BUILDING.md) | Building it from source |
-| [STATUS.md](docs/STATUS.md) | What has been played and checked, game by game |
-| [PLAN.md](docs/PLAN.md) | What comes next, phase by phase |
-| [DESIGN.md](docs/DESIGN.md) | How it works: the translation, the builder, the mod, sound |
-| [WIDE-SCREENS.md](docs/WIDE-SCREENS.md) | How each screen is drawn in the wide view |
-| [TRANSLATING.md](docs/TRANSLATING.md) | Translating the games' text |
-| [TEST-SESSION.md](docs/TEST-SESSION.md) | A test session on Windows, and what to send back |
-| [RELEASE.md](docs/RELEASE.md) | How a release is made |
-| [research/](docs/research/README.md) | The measurements and investigations behind the design |
+| [BUILDING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/BUILDING.md) | Building it from source |
+| [STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md) | What has been played and checked, game by game |
+| [PLAN.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/PLAN.md) | What comes next, phase by phase |
+| [DESIGN.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/DESIGN.md) | How it works: the translation, the builder, the mod, sound |
+| [WIDE-SCREENS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/WIDE-SCREENS.md) | How each screen is drawn in the wide view |
+| [TRANSLATING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/TRANSLATING.md) | Translating the games' text |
+| [TEST-SESSION.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/TEST-SESSION.md) | A test session on Windows, and what to send back |
+| [RELEASE.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/RELEASE.md) | How a release is made |
+| [research/](https://github.com/daaki85/darksun-recompiled/blob/main/docs/research/README.md) | The measurements and investigations behind the design |
 
 ## Building from source
 
-[docs/BUILDING.md](docs/BUILDING.md) has the steps: Python 3, GCC (or MinGW-w64), CMake, Ninja
+[docs/BUILDING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/BUILDING.md) has the steps: Python 3, GCC (or MinGW-w64), CMake, Ninja
 and SDL2, your own copy of the games, and `tools/build_all.sh` (with `tools/build_mod.sh` for the
 Obsidian Edition). Everything made from the games stays under `game/` and `build/`, out of git and
 out of every release.
