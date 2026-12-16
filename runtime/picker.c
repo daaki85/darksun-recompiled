@@ -486,6 +486,12 @@ static void meter_draw(BuildMeter *m)
     snprintf(title, sizeof title, "BUILDING %s", chapter(m->game));
     inscription(r, title, METER_W/2, 66, strlen(title) <= 24 ? 3 : 2, 3);
     const char *edition = m->mod ? "OBSIDIAN EDITION" : "Without the mod";
+    for (int x=60; x<=METER_W/2-92; ++x) {
+        int v = 55 + (x-60)/2;
+        SDL_SetRenderDrawColor(r,v,v,v+23,255);
+        SDL_RenderDrawPoint(r,x,113);
+        SDL_RenderDrawPoint(r,METER_W-x,113);
+    }
     if (m->mod) box(r,(SDL_Rect){METER_W/2-70,103,140,20},MOD,EDGE_LIT,1);
     text(r, (METER_W-(int)strlen(edition)*8)/2, 105, edition, 1, GOLD);
 
@@ -496,18 +502,37 @@ static void meter_draw(BuildMeter *m)
         *field = 0;
         text(r, 570, 143, line, 2, GOLD);
         int width = 490 * atoi(line) / 100;
-        box(r,(SDL_Rect){50,139,502,38},PANEL,DIM,2);
-        box(r,(SDL_Rect){53,142,496,32},(SDL_Color){14,11,26,255},BG,2);
-        static const SDL_Color bands[] = {
-            {250,139,30,255}, {255,203,47,255}, {255,243,136,255},
-            {255,188,25,255}, {237,124,14,255}, {168,63,10,255}
+        /* Recess the trough, with a bright lower lip. Each tile catches the light. */
+        static const Uint8 lips[] = {22, 98, 153, 76, 44, 17, 12};
+        for (int i=0; i<7; ++i) {
+            int upper = lips[i], lower = lips[6-i];
+            SDL_SetRenderDrawColor(r,upper,upper,upper+24,255);
+            SDL_RenderDrawLine(r,49+i,139+i,552-i,139+i);
+            SDL_RenderDrawLine(r,49+i,139+i,49+i,176-i);
+            SDL_SetRenderDrawColor(r,lower,lower,lower+24,255);
+            SDL_RenderDrawLine(r,49+i,176-i,552-i,176-i);
+            SDL_RenderDrawLine(r,552-i,139+i,552-i,176-i);
+        }
+        SDL_Rect trough = {56,146,490,24};
+        SDL_SetRenderDrawColor(r,14,11,26,255);
+        SDL_RenderFillRect(r,&trough);
+        static const Uint32 bands[] = {
+            0xffea94, 0xe99514, 0xffbd0b, 0xffe448, 0xfff5a2, 0xffde25,
+            0xffbd00, 0xff9b06, 0xfe7b08, 0xe65a00, 0xa93706, 0x58200c
         };
-        for (int x = 0; x < width; x += 14) {
-            for (int j = 0; j < 6; j++) {
-                SDL_Color c = bands[j];
-                SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);
-                SDL_Rect bar = {56+x,146+4*j,SDL_min(12,width-x),4};
+        for (int x=0; x<width; x+=14) {
+            int tile = SDL_min(12,width-x);
+            for (int j=0; j<12; ++j) {
+                Uint32 c = bands[j];
+                SDL_SetRenderDrawColor(r,c>>16,(c>>8)&255,c&255,255);
+                SDL_Rect bar = {56+x,146+2*j,tile,2};
                 SDL_RenderFillRect(r,&bar);
+            }
+            SDL_SetRenderDrawColor(r,255,227,100,255);
+            SDL_RenderDrawLine(r,56+x,146,56+x,166);
+            if (tile>1) {
+                SDL_SetRenderDrawColor(r,147,64,13,255);
+                SDL_RenderDrawLine(r,55+x+tile,147,55+x+tile,169);
             }
         }
         int y = 189;
