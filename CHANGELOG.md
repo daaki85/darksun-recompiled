@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Entry lists for new helper releases** (both of the mod's helpers)
+- Entry lists for the mod's DSCLOG `4d90d285` (daaki85/darksun-obsidian-edition#971: the festivals' shop discount)
+  and DSCLOG2 `176a5ab5` (#971's festival day and #981: PROT_SCAN, CON_SHARE and WS_BUILD moved to the helper's
+  tail for room): `entries/ds1o-4d90d285`, `entries/ds2o-176a5ab5`, `tools/converge_mod.sh` clean in round 1 for
+  each; the regression suite's 23 cases pass with the mod.
+
 **The picker's party transfer keeps the Obsidian Edition's items** (Daaki: "a pretty big issue"; with the mod's
 `dsloader transfer`)
 - With the mod's folder found, **Transfer a party** (marked OBSIDIAN EDITION) hands the transfer to the mod's
