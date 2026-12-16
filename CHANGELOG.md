@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The wide inventory's THAC0 line sits as close to AC as AC to INT** (Daaki; both games)
+- The THAC0, REAC and AGE row was drawn 45 pixels below the AC row, the other attribute rows 38 apart: it moves up
+  to 320. With the mod's DSCLOG fix (Shattered Lands' DEF a pixel low), the AC, DEF and PSI line is level as well.
+
 **Ground on the view's bottom rows never presses the combat log** (Codex's issue #250; both games)
 - A click on visible ground on the bottom two rows of the game's view, left of the drawn log, could press the
   helper's hidden log instead (docked or expanded, every zoom): the point was moved up to row 196, so as not to

@@ -17,11 +17,11 @@ def compare(native, wide, languages=False, zero_psp=False):
                 if expected != actual:
                     raise AssertionError(f"Different glyph at guest ({sx+x}, {sy+y})")
 
-    field(236, 45, 67, 1558, 327)  # optional age
+    field(236, 45, 67, 1558, 320)  # optional age
     for x in range(67):
         for y in range(6):
             if native.getpixel((236+x,45+y)) == source_ink:
-                assert wide.getpixel((1558+4*x,327+4*y)) == ((255,223,64) if x<26 else (248,244,221))
+                assert wide.getpixel((1558+4*x,320+4*y)) == ((255,223,64) if x<26 else (248,244,221))
     for i in range(6):
         field(275, 55+7*i, 45, 1590, 446+(32 if languages else 36)*i)  # includes empty skill rows
 

@@ -881,15 +881,15 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
     const uint32_t gold=0xffffdf40,white=0xfff8f4dd;
     enum { heading_x=948, name_x=950, damage_x=1334, apr_x=1672, thac0_x=1756 };
     conversation_heading(dst,(PanelRect){heading_x,148,536,44},"Attributes",white,1);
-    labelled_field(dst,live,ink,236,45,67,1558,327);
+    labelled_field(dst,live,ink,236,45,67,1558,320);
     if (selected_text) character_names(dst,selected_text);
     for (int i=0;i<6;i++)
         labelled_field(dst,live,ink,236,55+7*i,38,name_x+(i%3)*263,206+(i/3)*38);
     labelled_field(dst,live,ink,236,115,38,name_x,282);
     labelled_field(dst,live,ink,275,115,45,1106,282);
     if (!zero_psp) labelled_field(dst,live,ink,236,101,84,1326,282);
-    labelled_field(dst,live,ink,236,15,65,name_x,327);
-    labelled_field(dst,live,ink,275,36,45,1326,327);
+    labelled_field(dst,live,ink,236,15,65,name_x,320);
+    labelled_field(dst,live,ink,275,36,45,1326,320);
     conversation_heading(dst,(PanelRect){heading_x,386,545,44},"Saving throws",white,1);
     const char *const labels[]={"Paralysis/Poison/Death","Rod/Staff/Wand","Petrification","Breath Weapon","Spell"};
     for (int i=0;i<5;i++) {
