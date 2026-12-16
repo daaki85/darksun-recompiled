@@ -310,8 +310,19 @@ int dos_host_path(const char *dos, char *out, size_t n, int must_exist)
         char found[256] = {0};
         DIR *d = opendir(out);
         if (d) {
+            /* (where names differ only in case, SAVE01.SAV and save01.sav, the DOS spelling, in capitals, wins
+             * whatever the folder's order: the Loader restores a slot to that one, and every spelling the game
+             * uses must reach it, #255. Else the first that matches.) */
+            char upper[256];
+            int u;
+            for (u = 0; part[u]; u++) upper[u] = (char)toupper((unsigned char)part[u]);
+            upper[u] = 0;
             struct dirent *e;
-            while ((e = readdir(d))) if (!strcasecmp(e->d_name, part)) { snprintf(found, sizeof found, "%s", e->d_name); break; }
+            while ((e = readdir(d))) {
+                if (strcasecmp(e->d_name, part)) continue;
+                if (!found[0] || !strcmp(e->d_name, upper)) snprintf(found, sizeof found, "%s", e->d_name);
+                if (!strcmp(e->d_name, upper)) break;
+            }
             closedir(d);
         }
         if (!found[0]) {
