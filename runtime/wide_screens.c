@@ -902,9 +902,15 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
     for (int i=0;i<6;i++) skills|=field_width(live,ink,275,55+7*i,45);
     int has_languages=selected_text && selected_text->languages<=100 && field_width(live,ink,275,55,45);
     int skill_spacing=has_languages?32:36;
+    /* (the rows the guest wrote, closed up under the heading: a thief's six, or a ranger's or a
+     * Wilderness Avenger's move silently and hide in shadows alone, which the helper writes in the
+     * thief's fourth and fifth places, Daaki 2026-12-16) */
+    int skill_rows=0;
     if (skills) {
         conversation_heading(dst,(PanelRect){1590,386,288,44},"Skills",white,1);
-        for (int i=0;i<6;i++) labelled_field(dst,live,ink,275,55+7*i,45,1590,446+skill_spacing*i);
+        for (int i=0;i<6;i++)
+            if (field_width(live,ink,275,55+7*i,45))
+                labelled_field(dst,live,ink,275,55+7*i,45,1590,446+skill_spacing*skill_rows++);
     }
     if (has_languages) {
         char chance[8];
@@ -912,7 +918,7 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
         uint8_t rows[6][320]={{0}};
         inventory_field_text(rows,0,"READ");
         inventory_field_text(rows,26,chance);
-        labelled_field(dst,(const uint8_t *)rows,1,0,0,45,1590,446+6*skill_spacing);
+        labelled_field(dst,(const uint8_t *)rows,1,0,0,45,1590,446+skill_rows*skill_spacing);
     }
     conversation_heading(dst,(PanelRect){heading_x,656,586,44},"Weapons",white,1);
     sheet_label(dst,name_x,707,372,"Weapon",gold);

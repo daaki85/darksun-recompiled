@@ -7,6 +7,8 @@ What changed, newest first. The dates are the commits'.
 **The wide inventory's THAC0 line sits as close to AC as AC to INT** (Daaki; both games)
 - The THAC0, REAC and AGE row was drawn 45 pixels below the AC row, the other attribute rows 38 apart: it moves up
   to 320. With the mod's DSCLOG fix (Shattered Lands' DEF a pixel low), the AC, DEF and PSI line is level as well.
+- A ranger's or a Wilderness Avenger's two skills (SLNT, HIDE), which the helper writes in the thief's fourth and
+  fifth places, were drawn two empty rows below the SKILLS heading; the rows written are now closed up under it.
 
 **Ground on the view's bottom rows never presses the combat log** (Codex's issue #250; both games)
 - A click on visible ground on the bottom two rows of the game's view, left of the drawn log, could press the

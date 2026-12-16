@@ -22,8 +22,11 @@ def compare(native, wide, languages=False, zero_psp=False):
         for y in range(6):
             if native.getpixel((236+x,45+y)) == source_ink:
                 assert wide.getpixel((1558+4*x,320+4*y)) == ((255,223,64) if x<26 else (248,244,221))
-    for i in range(6):
-        field(275, 55+7*i, 45, 1590, 446+(32 if languages else 36)*i)  # includes empty skill rows
+    row = 0
+    for i in range(6):  # the rows written, closed up (a ranger's two)
+        if any(native.getpixel((275+x, 55+7*i+y)) == source_ink for x in range(45) for y in range(6)):
+            field(275, 55+7*i, 45, 1590, 446+(32 if languages else 36)*row)
+            row += 1
 
     if zero_psp:
         assert all(rgb not in inks for rgb in wide.crop((1326,282,1646,311)).getdata())
