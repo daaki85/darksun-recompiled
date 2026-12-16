@@ -287,7 +287,8 @@ static void run_actions(double now, int realtime)
         fprintf(stderr, "[input] %.1fs %s\n", now, a->what);
         if (!strcmp(a->what,"@wideclick") || !strcmp(a->what,"@widerclick")) {
             int x,y,button=!strcmp(a->what,"@wideclick")?1:2;
-            if (!wide_enabled() || wide_shop_press(a->a,a->b,button)) continue;
+            /* (the left button's shelf press is wide_left_click's first step: kept with it when the map is busy) */
+            if (!wide_enabled() || (button != 1 && wide_shop_press(a->a,a->b,button))) continue;
             int hit;
             if (button == 1) hit = wide_left_click(a->a,a->b,&x,&y);   /* (the view, else the map around it) */
             else if ((hit = wide_mouse(a->a,a->b,&x,&y))) wide_rim_cancel();
@@ -487,7 +488,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             if (e.type == SDL_MOUSEBUTTONDOWN) {
                 int x, y;
                 if (showing_wide) {
-                    if (wide_shop_press(e.button.x,e.button.y,bit)) continue;
+                    if (bit != 1 && wide_shop_press(e.button.x,e.button.y,bit)) continue;   /* (the left: wide_left_click's) */
                     int vx, vy;
                     if (bit == 4 && wide_drag_point(e.button.x, e.button.y, &vx, &vy)) {
                         /* a drag from anywhere on the map: from the game's middle when outside it */
