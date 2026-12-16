@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Ground on the view's bottom rows never presses the combat log** (Codex's issue #250; both games)
+- A click on visible ground on the bottom two rows of the game's view, left of the drawn log, could press the
+  helper's hidden log instead (docked or expanded, every zoom): the point was moved up to row 196, so as not to
+  scroll the map at the game's screen edge, after the log's rectangle had been checked, and row 196 is inside it.
+  The moved point is checked again, and such a click is a walk towards the spot, as beside the expanded log
+  (#246). Test in `tests/wide_panel_rows.c`.
+
 **Ground beside the expanded combat log can be clicked** (Codex's issue #246; both games)
 - With the combat log expanded, visible ground just left of its panel ignored left clicks at every zoom. The wide
   view draws the panel at the canvas's corner, but in the game's own screen the panel's rectangle (an expanded log
