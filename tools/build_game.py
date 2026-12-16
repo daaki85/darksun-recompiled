@@ -131,6 +131,7 @@ class Progress:
         self.state = 'running'
         self.counted = False
         self._times_cache = None
+        self.pipe = False
         try:
             self.live = bool(sys.stdout) and sys.stdout.isatty() and not os.environ.get('DS_BUILD_PLAIN')
         except (OSError, ValueError, AttributeError):
@@ -217,6 +218,8 @@ class Progress:
         try:
             bits, frac, elapsed, left = self.line(now)
             self.turn += 1
+            if self.pipe:
+                print(" | ".join(bits), flush=True)
             if self.live:
                 self._draw(SPINNER[self.turn % 4] + ' ' + ' | '.join(bits))
             set_title(f'{int(frac * 100)}% Building {GAME_NAMES.get(self.tag, self.tag)}: '
@@ -1192,10 +1195,12 @@ def main(argv=None):
     ap.add_argument('--out', required=True, help='the build folder, named after the tag (build/<tag> beside the program)')
     ap.add_argument('--mod-dos', help="the mod's dos folder, as its Loader prepares it (ds1o, ds2o)")
     ap.add_argument('--cc', help='the C compiler (default: $CC, a bundled compiler, or gcc, cc or tcc on PATH)')
+    ap.add_argument("--progress-pipe", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument('--no-pause', action='store_true', help='on a failure, do not wait for Enter')
     if argv is None and os.name != 'nt':
         argv = sys.argv[1:] + shlex.split(os.environ.get('DS_BUILD_ARGS', ''))
     a = ap.parse_args(argv)
+    PROGRESS.pipe = a.progress_pipe
     os.makedirs(a.out, exist_ok=True)
     # Two Loader starts can select different patches for the same output folder.
     # The OS releases the lock even if the builder is interrupted.
