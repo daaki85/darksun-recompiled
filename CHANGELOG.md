@@ -6,6 +6,10 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.2.6 alpha (16 December 2026; for Obsidian Edition 2.21.6)
 
+**Calendar of Tyr** (Codex's #264; both games with the Obsidian Edition Loader, with its #977)
+- Click the combat log date to pause the game. The calendar runs in the game window, with the festivals
+  beside the month in wide view. Done or Escape resumes play.
+
 **Entry lists for new helper releases** (both of the mod's helpers)
 - Entry lists for the mod's DSCLOG `4d90d285` (daaki85/darksun-obsidian-edition#971: the festivals' shop discount)
   and DSCLOG2 `176a5ab5` (#971's festival day and #981: PROT_SCAN, CON_SHARE and WS_BUILD moved to the helper's

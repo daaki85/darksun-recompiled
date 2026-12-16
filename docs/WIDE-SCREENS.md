@@ -317,3 +317,17 @@ needed; CI runs it). `DS_WIDE_PROBE=1` logs every change of screen word and wind
 `DS_WIDE_MEMDUMP=file` writes the guest's first megabyte (upper memory too) to file.N at each change the probe logs, and once a second as well with `DS_WIDE_MEMDUMP_EVERY=1` (for finding what a screen reads). `DS_WIDE_DUMP=file` writes, at each window-layer frame, the live picture (64,000 bytes), the map
 picture it is compared with (64,000 little-endian words, FFFEh HUD, FFFFh pointer), the mask
 (64,000 bytes) and the palette (256 ARGB words).
+
+## Calendar of Tyr
+
+The Obsidian Edition Loader handles a date click in the log. It reads the character creation
+art and font from the installed game. A private file named by `DS_CALENDAR` belongs to one launch.
+The Loader initializes it with `?`. The window replies with `W` for 480×270 or `C` for 320×200.
+On a click the Loader atomically replaces that byte with `TYR1`, a byte for wide mode, a zero-based
+month byte, four inclusive button rectangles (left, top, right, bottom as little-endian 16-bit
+coordinates) and twelve RGB24 pages. Closing restores the layout byte.
+
+The window waits for the game thread to pause at an interrupt poll before showing a page.
+The window keeps publishing its status, with byte 39 set while paused. The Loader can still
+detect an unresponsive window without reporting a stopped game. Browsing and closing need
+no further communication with the Loader.
