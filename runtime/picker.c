@@ -21,8 +21,8 @@
 #define HEAD_H 126
 #define SECTION_H 31
 
-static const SDL_Color BG = {25, 24, 40, 255}, PANEL = {49, 47, 70, 255},
-    LIT = {65, 53, 64, 255}, EDGE = {113, 108, 134, 255}, EDGE_LIT = {255, 183, 68, 255},
+static const SDL_Color BG = {25, 24, 40, 255},
+    EDGE = {113, 108, 134, 255}, EDGE_LIT = {255, 183, 68, 255},
     GOLD = {255, 210, 104, 255}, TEXT = {250, 241, 218, 255}, DIM = {213, 208, 225, 255},
     MOD = {117, 44, 25, 255}, HOVER = {70, 70, 100, 255};
 
@@ -49,31 +49,59 @@ static void box(SDL_Renderer *r, SDL_Rect b, SDL_Color fill, SDL_Color edge, int
     SDL_RenderFillRect(r, &in);
 }
 
-/* A recessed well for focus. Raised bevels belong to clickable controls. */
-static void relief(SDL_Renderer *r, SDL_Rect b, int lit, int hover)
+static void choice_arrow(SDL_Renderer *r, SDL_Rect b)
 {
-    box(r,b,lit ? LIT : BG,lit ? GOLD : BG,1);
-    box(r,(SDL_Rect){b.x+1,b.y+1,b.w-2,b.h-2},EDGE,BG,1);
-    box(r,(SDL_Rect){b.x+3,b.y+3,b.w-6,b.h-6},hover ? HOVER : lit ? LIT : PANEL,BG,1);
-    SDL_Color c = lit ? GOLD : hover ? TEXT : DIM;
-    SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);
-    SDL_RenderDrawLine(r,b.x+2,b.y+2,b.x+b.w-3,b.y+2);
-    SDL_RenderDrawLine(r,b.x+2,b.y+2,b.x+2,b.y+b.h-3);
-    SDL_SetRenderDrawColor(r,14,10,26,255);
-    SDL_RenderDrawLine(r,b.x+2,b.y+b.h-3,b.x+b.w-3,b.y+b.h-3);
-    SDL_RenderDrawLine(r,b.x+b.w-3,b.y+3,b.x+b.w-3,b.y+b.h-3);
+    SDL_SetRenderDrawColor(r, GOLD.r, GOLD.g, GOLD.b, 255);
+    for (int i = 0; i < 7; ++i)
+        SDL_RenderDrawLine(r, b.x+7+i, b.y+b.h/2-6+i, b.x+7+i, b.y+b.h/2+6-i);
 }
 
-/* Return follows the outlined arrow. Hover changes only the surface. */
-static void button_box(SDL_Renderer *r, SDL_Rect b, int lit, int hover)
+/* An engraved inscription using our title capitals, with smaller cuts for Rebuild.
+ * Draw the shadow in a separate pass so adjacent letters never overwrite the ink. */
+static void slab(SDL_Renderer *r, SDL_Rect b, const char *label, int lit, int hover, int down)
 {
-    if (b.w == PICK_W - 2 * PAD) {
-        if (lit || hover) box(r,b,lit ? BG : HOVER,lit ? GOLD : DIM,lit ? 2 : 1);
-    } else relief(r,b,lit,hover);
+    static const int upper[] = {21, 21, 183, 154, 122};
+    static const int lower[] = {21, 21, 33, 43, 54};
+    int small = b.h < 30;
+    for (int y=0; y<b.h; ++y) {
+        for (int x=0; x<b.w; ++x) {
+            int a = SDL_min(x,y), z = SDL_min(b.w-1-x,b.h-1-y);
+            int d = SDL_min(a,z);
+            int v = d < 5 ? ((a < z) != down ? upper[d] : lower[d]) : 89;
+            if (d >= 2) {
+                v += (int)grain(x,y)/19 - 6 + mineral(x,y,6)/18;
+                v += down ? -11 : hover ? 22 : 0;
+            }
+            Uint32 c = basalt(v);
+            SDL_SetRenderDrawColor(r,c>>16,(c>>8)&255,c&255,255);
+            SDL_RenderDrawPoint(r,b.x+x,b.y+y);
+        }
+    }
     if (lit) {
-        SDL_SetRenderDrawColor(r, GOLD.r, GOLD.g, GOLD.b, 255);
-        for (int i = 0; i < 7; ++i)
-            SDL_RenderDrawLine(r, b.x+6+i, b.y+b.h/2-6+i, b.x+6+i, b.y+b.h/2+6-i);
+        SDL_SetRenderDrawColor(r,GOLD.r,GOLD.g,GOLD.b,255);
+        SDL_RenderDrawRect(r,&b);
+        SDL_Rect inset = {b.x+1,b.y+1,b.w-2,b.h-2};
+        SDL_RenderDrawRect(r,&inset);
+        choice_arrow(r,b);
+    }
+    int advance = small ? 9 : 12, sy = small ? 1 : 2;
+    int start = b.x + (b.w - advance*(int)SDL_strlen(label))/2 + down;
+    int top = b.y + (b.h - 9*sy)/2 + down;
+    for (int shadow=1; shadow>=0; --shadow) {
+        SDL_Color ink = shadow ? BG : (SDL_Color){239,237,245,255};
+        SDL_SetRenderDrawColor(r,ink.r,ink.g,ink.b,255);
+        for (int n=0; label[n]; ++n) {
+            int k = SDL_toupper((unsigned char)label[n]) - 'A';
+            if (k < 0 || k >= 26) continue;
+            for (int j=0; j<9; ++j)
+                for (int i=0; i<7; ++i) {
+                    if (!(desert_letters[k][j] & (64>>i))) continue;
+                    int x = i*(advance-1)/7;
+                    SDL_Rect p = {start+n*advance+x+shadow,top+j*sy+shadow*sy,
+                                  (i+1)*(advance-1)/7-x,sy};
+                    SDL_RenderFillRect(r,&p);
+                }
+        }
     }
 }
 
@@ -157,7 +185,7 @@ static int menu_type(SDL_Renderer *r, int x, int y, const char *s, SDL_Color c)
     return x;
 }
 
-static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *rows, SDL_Texture *art, int h, int lit, int hover, int hover_rb)
+static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *rows, SDL_Texture *art, int h, int lit, int hover, int hover_rb, int pressed)
 {
     SDL_SetRenderDrawColor(r, BG.r, BG.g, BG.b, 255);
     SDL_RenderClear(r);
@@ -177,7 +205,9 @@ static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *row
                 box(r, (SDL_Rect){start,b.y-19,end-PAD-12,3}, EDGE, BG, 1);
             }
         }
-        button_box(r, b, i == lit, i == hover);
+        if (i == lit || i == hover)
+            box(r,b,i == lit ? BG : HOVER,i == lit ? GOLD : DIM,i == lit ? 2 : 1);
+        if (i == lit) choice_arrow(r,b);
         char num[4] = { (char)('1' + i), '\0' };
         text(r, b.x + 19, b.y + 9, num, 2, i == lit ? GOLD : DIM);
         int x = b.x + 44;
@@ -188,8 +218,7 @@ static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *row
         if (e[i].state == PICK_LAUNCH) {
             SDL_Rect rb = rebuild_button(b);
             int on = i == hover && hover_rb;
-            relief(r, rb, on, on);
-            text(r, rb.x + (rb.w - 8 * 7) / 2, rb.y + 4, "Rebuild", 1, on ? GOLD : DIM);
+            slab(r, rb, "Rebuild", 0, on, on && pressed == i);
         }
         text(r, b.x + 44, b.y + 28, e[i].note, 1, DIM);
         if (e[i].mod) {                              /* the Obsidian Edition's mark, at the right */
@@ -218,8 +247,8 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
     fprintf(stderr, "[picker] up, %d entries (video driver %s)\n", n, SDL_GetCurrentVideoDriver());
     SDL_RenderSetLogicalSize(r, PICK_W, h);
     SDL_Texture *art = desert_frame(r,PICK_W,h,1);
-    int lit = first, hover = -1, hover_rb = 0, chosen = -2;
-    draw(r, e, n, rows, art, h, lit, hover, hover_rb);
+    int lit = first, hover = -1, hover_rb = 0, chosen = -2, pressed = -1, pressed_rb = 0;
+    draw(r, e, n, rows, art, h, lit, hover, hover_rb, pressed_rb ? pressed : -1);
     while (chosen == -2) {
         SDL_Event ev;
         /* SDL_WaitEvent can come back with no event and no error at once (on a player's Windows,
@@ -235,8 +264,9 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
         case SDL_WINDOWEVENT:
             if (ev.window.event == SDL_WINDOWEVENT_CLOSE) { fprintf(stderr, "[picker] its window closed\n"); chosen = -1; }
             if (ev.window.event == SDL_WINDOWEVENT_LEAVE) hover = -1;
+            if (ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST) pressed = -1;
             break;
-        case SDL_MOUSEMOTION: case SDL_MOUSEBUTTONUP: {
+        case SDL_MOUSEMOTION: case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP: {
             int x = ev.type == SDL_MOUSEMOTION ? ev.motion.x : ev.button.x;
             int y = ev.type == SDL_MOUSEMOTION ? ev.motion.y : ev.button.y;
             hover = -1; hover_rb = 0;
@@ -245,8 +275,18 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
                 if (SDL_PointInRect(&p, &b)) {
                     hover = i;
                     hover_rb = e[i].state == PICK_LAUNCH && SDL_PointInRect(&p, &rb);
-                    if (ev.type == SDL_MOUSEBUTTONUP && ev.button.button == SDL_BUTTON_LEFT) { chosen = i; *rebuild = hover_rb; }
                 }
+            }
+            if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT) {
+                pressed = hover;
+                pressed_rb = hover_rb;
+            }
+            if (ev.type == SDL_MOUSEBUTTONUP && ev.button.button == SDL_BUTTON_LEFT) {
+                if (hover >= 0 && pressed == hover && pressed_rb == hover_rb) {
+                    chosen = hover;
+                    *rebuild = hover_rb;
+                }
+                pressed = -1;
             }
             break; }
         case SDL_KEYDOWN: {
@@ -261,7 +301,7 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
             break; }
         }
         hand_pointer(hover >= 0);
-        if (chosen == -2) draw(r, e, n, rows, art, h, lit, hover, hover_rb);
+        if (chosen == -2) draw(r, e, n, rows, art, h, lit, hover, hover_rb, pressed_rb ? pressed : -1);
     }
     hand_pointer(0);
     if (art) SDL_DestroyTexture(art);
@@ -280,7 +320,7 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
  * 2 for BOTH (a third button between them, when BOTH is not NULL: build.c's Build both), -1 when no
  * window could be made (the caller asks in SDL's box). */
 #define ASK_W 684
-#define ASK_BTN_W 150
+#define ASK_BTN_W 182
 #define ASK_BTN_H 36
 #define ASK_LINE 20
 #define ASK_MAX_LINES 40
@@ -324,7 +364,7 @@ static SDL_Rect ask_button(int i, int h)
 }
 
 static void ask_draw(SDL_Renderer *r, SDL_Texture *art, const char *game, int mod, const char *title, const AskLine *l, int n, int h,
-                     const char *const *labels, int k, int lit, int hover)
+                     const char *const *labels, int k, int lit, int hover, int pressed)
 {
     SDL_SetRenderDrawColor(r, BG.r, BG.g, BG.b, 255);
     SDL_RenderClear(r);
@@ -359,8 +399,7 @@ static void ask_draw(SDL_Renderer *r, SDL_Texture *art, const char *game, int mo
     }
     for (int i = 0; i < k; i++) {
         SDL_Rect b = ask_button(i, h);
-        button_box(r, b, i == lit, i == hover);
-        text(r, b.x + (b.w - 8 * (int)strlen(labels[i])) / 2, b.y + (b.h - 16) / 2, labels[i], 1, i == lit || i == hover ? GOLD : TEXT);
+        slab(r, b, labels[i], i == lit, i == hover, i == pressed && i == hover);
     }
     SDL_RenderPresent(r);
 }
@@ -389,8 +428,8 @@ static int dialog(const char *game, int mod, const char *title, const char *body
     SDL_RaiseWindow(w);
     SDL_SetWindowInputFocus(w);
     SDL_Texture *art = desert_frame(r,ASK_W,h,0);
-    int lit = 0, hover = -1, chosen = -2;
-    ask_draw(r, art, game, mod, title, l, n, h, labels, k, lit, hover);
+    int lit = 0, hover = -1, chosen = -2, pressed = -1;
+    ask_draw(r, art, game, mod, title, l, n, h, labels, k, lit, hover, pressed);
     const char *shot = getenv("DS_DIALOG_SHOT");
     if (shot && *shot) {
         int width, height;
@@ -409,8 +448,9 @@ static int dialog(const char *game, int mod, const char *title, const char *body
         case SDL_WINDOWEVENT:
             if (ev.window.event == SDL_WINDOWEVENT_CLOSE) chosen = esc;
             if (ev.window.event == SDL_WINDOWEVENT_LEAVE) hover = -1;
+            if (ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST) pressed = -1;
             break;
-        case SDL_MOUSEMOTION: case SDL_MOUSEBUTTONUP: {
+        case SDL_MOUSEMOTION: case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP: {
             SDL_Point p = { ev.type == SDL_MOUSEMOTION ? ev.motion.x : ev.button.x,
                             ev.type == SDL_MOUSEMOTION ? ev.motion.y : ev.button.y };
             hover = -1;
@@ -418,8 +458,16 @@ static int dialog(const char *game, int mod, const char *title, const char *body
                 SDL_Rect b = ask_button(i, h);
                 if (SDL_PointInRect(&p, &b)) {
                     hover = i;
-                    if (ev.type == SDL_MOUSEBUTTONUP && ev.button.button == SDL_BUTTON_LEFT) chosen = i;
                 }
+            }
+            if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT) {
+                pressed = hover;
+            }
+            if (ev.type == SDL_MOUSEBUTTONUP && ev.button.button == SDL_BUTTON_LEFT) {
+                if (hover >= 0 && pressed == hover) {
+                    chosen = hover;
+                }
+                pressed = -1;
             }
             break; }
         case SDL_KEYDOWN: {
@@ -431,7 +479,7 @@ static int dialog(const char *game, int mod, const char *title, const char *body
             break; }
         }
         hand_pointer(hover >= 0);
-        if (chosen == -2) ask_draw(r, art, game, mod, title, l, n, h, labels, k, lit, hover);
+        if (chosen == -2) ask_draw(r, art, game, mod, title, l, n, h, labels, k, lit, hover, pressed);
     }
     hand_pointer(0);
     if (art) SDL_DestroyTexture(art);
