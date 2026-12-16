@@ -2201,14 +2201,24 @@ static int left_click(int wx, int wy, int *x, int *y, uint64_t since)
 {
     unsigned misses = window_lock_misses;
     click_later.on = 0;
+    /* Each step in turn: the shop's shelf and the creation panel, the view and the windows over it (the
+     * combat log's panel among them), then the map around the view. A step that could not have the map
+     * says nothing about where the click was: the next must not take it as outside that step (a press of
+     * the expanded log's minus, its hit test timed out, then walked the party right as a click on the
+     * ground beside the panel, Codex #245). So once the map is missed the click is kept whole, and tried
+     * again from the first step. */
+    if (wide_shop_press(wx, wy, 1)) { wide_rim_cancel(); return 0; }
+    if (lock && window_lock_misses != misses) goto keep;
     if (wide_mouse(wx, wy, x, y)) { wide_rim_cancel(); return 1; }
+    if (lock && window_lock_misses != misses) goto keep;
     if (wide_rim_click(wx, wy, x, y)) return 1;
-    if (lock && window_lock_misses != misses) {
-        rim.pending = 0;                       /* (the window's thread's alone: the earlier walk is over) */
-        click_later.on = 1; click_later.wx = wx; click_later.wy = wy; click_later.since = since;
-        click_later.region = seen_region; click_later.window = seen_window;
-        if (stats) fprintf(stderr, "[wide-rim] click %d,%d: the map busy, kept\n", wx, wy);
-    }
+    if (lock && window_lock_misses != misses) goto keep;
+    return 0;
+keep:
+    rim.pending = 0;                           /* (the window's thread's alone: the earlier walk is over) */
+    click_later.on = 1; click_later.wx = wx; click_later.wy = wy; click_later.since = since;
+    click_later.region = seen_region; click_later.window = seen_window;
+    if (stats) fprintf(stderr, "[wide-rim] click %d,%d: the map busy, kept\n", wx, wy);
     return 0;
 }
 

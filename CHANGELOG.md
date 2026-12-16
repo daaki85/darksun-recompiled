@@ -4,6 +4,14 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A press on the combat log while the map is drawn never walks the party** (Codex's issue #245; both games)
+- With the combat log expanded, a press of its minus button while the game's thread drew the map could walk the
+  party right instead: the view's hit test gave up on the map, the map came free a moment later, and the click
+  was taken as one on the ground beside the panel (#242's new rule for that ground). A click is now kept whole
+  as soon as any step of it misses the map (the shop's shelf, the view and its windows, the map around), and
+  tried again from the first step: it reaches the panel's button and never starts a walk. The left button's
+  shelf press is the click's own first step, so it is kept too. Test in `tests/wide_panel_busy.c`.
+
 - Entry lists for the mod's DSCLOG2 `2c28ef6a` (daaki85/darksun-obsidian-edition#912, Codex's #908: no
   clicks on the sequel's combat log while a saved game loads): `entries/ds2o-2c28ef6a`, `tools/converge_mod.sh
   ravager` clean in round 1.
