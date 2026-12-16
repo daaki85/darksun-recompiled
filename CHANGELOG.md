@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+- Entry lists for the mod's DSCLOG2 `2c28ef6a` (daaki85/darksun-obsidian-edition#912, Codex's #908: no
+  clicks on the sequel's combat log while a saved game loads): `entries/ds2o-2c28ef6a`, `tools/converge_mod.sh
+  ravager` clean in round 1.
+
 **Wake of the Ravager's DONE learns the last spell on a busy computer; the SPELLS cases count no windows** (Codex's
 issues #233, #234; both games' cases)
 - After DONE, the runtime clicks the board's picks into the game's CHOOSE A SPELL and turns its LEVEL pages to
