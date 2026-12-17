@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A wider monster Look box in both games**
+- In widescreen, the monster Look box keeps its original frame and buttons. The health bar spans the wider box, with room below for HP, THAC0, magic resistance and alignment when known. With Obsidian Edition's monster details enabled, longer descriptions appear inside the box and still open as usual after Look closes.
+
 **Docs: the order `creation_subjects` tries** (Codex's #276)
 - `runtime/wide_creation.h` now gives the order: the kit's entry, then a two- or three-class combination's own entry, then one entry for each class the index has. It also says how many each case returns. Before, the comment said a multiclass character always got one record for each class.
 

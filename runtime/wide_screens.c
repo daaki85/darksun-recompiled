@@ -8,6 +8,7 @@
 
 #include "conversation_art.h"
 #include "wide_windows.h"
+#include "wide_things.h"
 #include "wide_creation.h"
 #include <stdio.h>
 #include <SDL.h>
@@ -438,6 +439,214 @@ static void read_menu_line(CPU *cpu,unsigned ds,unsigned at,char out[52])
     out[used]=0;
 }
 
+enum { LOOK_WINDOW=3020, LOOK_SIZE=700 };
+static char look_text[LOOK_SIZE],look_details[LOOK_SIZE];
+
+/* The Loader sends a summary followed by sentences about defences and
+ * special attacks. Keep the summary beside the native rows and let the
+ * longer description use the whole width below them. */
+static void look_description(const char *full)
+{
+    look_text[0]=0;
+    const char *stats=strstr(full,": HP ");
+    const char *body=stats?strstr(stats,". "):NULL;
+    if (!body) {
+        strcpy(look_details,full);
+        return;
+    }
+    stats+=2;
+    memcpy(look_text,stats,body-stats);
+    look_text[body-stats]=0;
+    strcpy(look_details,body+2);
+    for (char *p=look_details;*p;p++)
+        if (*p=='.' && p[1]==' ') p[1]='\n';
+    /* One field per line. The Loader writes percentages as " pct" for
+     * the DOS dialogue printer. The wide font can print the sign. */
+    char *out=look_text;
+    for (const char *p=look_text;*p;) {
+        if (!strncmp(p,", ",2)) { *out++='\n'; p+=2; }
+        else if (!strncmp(p,"magic resistance ",17)) { memcpy(out,"MR ",3); out+=3; p+=17; }
+        else if (!strncmp(p," pct",4)) { *out++='%'; p+=4; }
+        else if (!strncmp(p," attacks a round",16)) { memcpy(out," APR",4); out+=4; p+=16; }
+        else if (!strncmp(p," attack a round",15)) { memcpy(out," APR",4); out+=4; p+=15; }
+        else if (out>look_text && out[-1]=='\n' && *p>='a' && *p<='z') *out++=*p++-'a'+'A';
+        else *out++=*p++;
+    }
+    *out=0;
+}
+
+/* The game's current Look target is a map thing. Resolve it through the same
+ * three-byte combatant table as the Look routine, excluding party members. */
+static void read_look(CPU *cpu,unsigned ds,int ravager)
+{
+    look_text[0]=look_details[0]=0;
+    unsigned who=mem_read16(cpu,ds,ravager?0x8ca:0x844);
+    if (who>=(ravager?RAV_THINGS_MAX:SL_THINGS_MAX)) return;
+    unsigned seg=g_game->entry_cs+(ravager?0x3f49:0x3972);
+    unsigned off=(ravager?0xc33:0xc36)+3*who;
+    unsigned id=mem_read16(cpu,seg,off+1);
+    if (mem_read8(cpu,seg,off)!=2 || id<4 || id>=512) return;
+
+    /* DSCLOG and DSCLOG2 keep the longer description for the dialogue
+     * after Look closes. Only use a completed reply for this target. */
+    char armour[16]="";
+    unsigned hdr=g_game->tsr_code;
+    if (hdr) {
+        if (hdr*16+1836>MEM_SIZE || memcmp(cpu->mem+hdr*16,ravager?"DSCLOGR1":"DSCLOGvf",8) ||
+            !mem_read16(cpu,hdr,160) || mem_read16(cpu,hdr,154)!=who ||
+            mem_read16(cpu,hdr,150)!=mem_read16(cpu,hdr,152)) return;
+        unsigned tail=mem_read16(cpu,hdr,1834), full=mem_read16(cpu,hdr,158);
+        unsigned at=tail*16+full;
+        if (tail && full && at+LOOK_SIZE<=MEM_SIZE && cpu->mem[at] && memchr(cpu->mem+at,0,LOOK_SIZE)) {
+            look_description((const char *)cpu->mem+at);
+            return;
+        }
+        /* Ordinary enemies only get a short reply. Preserve the Loader's
+         * counted AC when moving its HP and THAC0 rows into the summary. */
+        unsigned base=hdr*16-mem_read16(cpu,hdr,20),off=mem_read16(cpu,hdr,156);
+        if (off && base<MEM_SIZE && base+off+80<=MEM_SIZE) {
+            const char *line=(const char *)cpu->mem+base+off;
+            const char *ac=memchr(line,0,80)?strstr(line," AC"):NULL;
+            int score;
+            if (ac && sscanf(ac," AC%4d",&score)==1)
+                snprintf(armour,sizeof armour,"AC: %d\n",score);
+        }
+    }
+
+    unsigned creatures=mem_read32(cpu,ds,ravager?0x19c9:0x1665);
+    unsigned sheets=mem_read32(cpu,ds,ravager?0x19c5:0x1661);
+    unsigned stride=ravager?0x31:0x3a;
+    unsigned rec=(creatures>>16)*16+(creatures&65535)+id*stride;
+    if (!creatures || !sheets || !guest_data(rec,stride)) return;
+    const uint8_t *c=cpu->mem+rec;
+    unsigned index=c[4]+256*c[5];
+    stride=ravager?(hdr?0x48:0x42):0x47;
+    unsigned sheet=(sheets>>16)*16+(sheets&65535)+index*stride;
+    if (!guest_data(sheet,stride)) return;
+    const uint8_t *s=cpu->mem+sheet;
+    static const char *alignment[]={"","Lawful good","Lawful neutral","Lawful evil",
+        "Neutral good","True neutral","Neutral evil","Chaotic good","Chaotic neutral","Chaotic evil"};
+    unsigned al=s[ravager?0x14:0x1a];
+    snprintf(look_text,sizeof look_text,"HP: %d/%d\n%sTHAC0: %d\nMagic resist: %u%%%s%s",
+             (int16_t)(c[0]+256*c[1]),(int16_t)(s[8]+256*s[9]),armour,(int8_t)c[ravager?0x16:0x1f],
+             s[ravager?0x23:0x29],al && al<=9?"\n":"",al<=9?alignment[al]:"");
+}
+
+/* The 92x77 Look window has a live health bar across the top, status
+ * rows below it and controls in the last 19 rows. Extend the original
+ * artwork between those controls, keeping each button at native scale. */
+enum { LOOK_FOOT=58, LOOK_SPLIT=60, LOOK_COLUMN=93 };
+static PanelRect look_box;
+static int look_scale,look_body_y;
+
+static void layout_look(PanelRect box)
+{
+    if ((!*look_text && !*look_details) || box.w!=92 || box.h!=77 ||
+        !conversation_art_load(sequel,g_game->tsr_cs!=0) || !look_background()) return;
+    const int width=182;
+    int height=box.h;
+    PanelRect stats={0,0,(width-LOOK_COLUMN-6)*WINDOW_SCALE,0};
+    PanelRect body={0,0,(width-12)*WINDOW_SCALE,0};
+    for (look_scale=WINDOW_SCALE;look_scale>=2;look_scale--) {
+        look_body_y=LOOK_FOOT;
+        for (;look_body_y<=181;look_body_y++) {
+            stats.h=(look_body_y-16)*WINDOW_SCALE;
+            if (look_status_text(NULL,stats,look_text,0,look_scale)) break;
+        }
+        if (look_body_y>181) continue;
+        height=look_body_y+19;
+        if (!*look_details) break;
+        for (height+=6;height<=200;height++) {
+            body.h=(height-look_body_y-25)*WINDOW_SCALE;
+            if (look_status_text(NULL,body,look_details,0,look_scale)) break;
+        }
+        if (height<=200) break;
+    }
+    if (look_scale<2) return;
+    int x=WINDOW_LEFT+box.x*WINDOW_SCALE, y=WINDOW_TOP+box.y*WINDOW_SCALE;
+    int w=width*WINDOW_SCALE,h=height*WINDOW_SCALE;
+    look_box=(PanelRect){SDL_min(x,1880-w),SDL_min(y,1040-h),w,h};
+}
+
+/* Map the extra stone to a neutral point in the original status area.
+ * Use the same split for drawing and for the game's button hit tests. */
+static int look_source(int x,int y,int *sx,int *sy)
+{
+    int dx=look_box.w/WINDOW_SCALE-92, dy=look_box.h/WINDOW_SCALE-77;
+    *sx=x; *sy=y;
+    if (y<16) {
+        if (x>=6 && x<86+dx) *sx=6+(x-6)*80/(80+dx);
+        else if (x>=86+dx) *sx-=dx;
+        return 1;
+    }
+    if (y>=LOOK_FOOT+dy) {
+        *sy-=dy;
+        if (x<LOOK_SPLIT) return 1;
+        if (x>=LOOK_SPLIT+dx) { *sx-=dx; return 1; }
+    } else {
+        if (y<LOOK_FOOT && x<90) return 1;
+        if (x>=89+dx && y<LOOK_FOOT) { *sx-=dx; return 1; }
+    }
+    *sx=44; *sy=40;
+    return 0;
+}
+
+static void draw_look(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
+                      const uint8_t *mask,PanelRect box)
+{
+    const uint8_t *stone=look_background();
+    int width=look_box.w/WINDOW_SCALE,height=look_box.h/WINDOW_SCALE;
+    int colour_index=sequel?0xf3:31;
+    int rows[4]={0,1,2,3},hide_mr=0;
+    if ((*look_details && *look_text) || strstr(look_text,"\nAC: ")) {
+        int count=0;
+        for (int i=0;i<4;i++) {
+            int x=box.x+6,y=box.y+30+7*i;
+            if (!look_stat_row(live,colour_index,x,y,"HP") &&
+                !look_stat_row(live,colour_index,x,y,"THAC0")) rows[count++]=i;
+        }
+        while (count<4) rows[count++]=-1;
+        hide_mr=look_stat_row(live,colour_index,box.x+60,box.y+23,"MR");
+    }
+    for (int y=0;y<height;y++) for (int x=0;x<width;x++) {
+        int sx,sy;
+        unsigned colour;
+        int native=look_source(x,y,&sx,&sy);
+        if (x>=6 && x<90 && y>=31 && y<59) {
+            int row=(y-31)/7;
+            if (rows[row]<0) native=0;
+            else sy+=7*(rows[row]-row);
+        }
+        if (hide_mr && x>=60 && x<90 && y>=24 && y<31) native=0;
+        if (native) {
+            int at=(box.y+sy)*320+box.x+sx;
+            if (!mask[at]) continue;
+            colour=live[at];
+            /* Keep only the letters of a moved row or of one reaching
+             * into the original bevel. Continue the stone behind them. */
+            if (y>=16 && y<LOOK_FOOT && (sy!=y || x==89) &&
+                colour!=colour_index && colour!=(sequel?0xaf:17))
+                colour=stone[y*92+(x==89?9:x)];
+        } else {
+            sx=x<6?x:x>=width-6?92-width+x:6+(x-6)%80;
+            sy=y<LOOK_FOOT?y:y>=height-19?77-height+y:48+(y-LOOK_FOOT)%10;
+            colour=stone[sy*92+sx];
+        }
+        uint32_t *p=dst+(look_box.y+y*WINDOW_SCALE)*1920+look_box.x+x*WINDOW_SCALE;
+        for (int j=0;j<WINDOW_SCALE;j++) for (int i=0;i<WINDOW_SCALE;i++)
+            p[j*1920+i]=palette[colour];
+    }
+    PanelRect area={look_box.x+LOOK_COLUMN*WINDOW_SCALE,look_box.y+16*WINDOW_SCALE,
+                    look_box.w-(LOOK_COLUMN+6)*WINDOW_SCALE,look_box.h-35*WINDOW_SCALE};
+    uint32_t ink=palette[colour_index];
+    look_status_text(dst,area,look_text,ink,look_scale);
+    if (*look_details) {
+        PanelRect body={look_box.x+6*WINDOW_SCALE,look_box.y+(look_body_y+2)*WINDOW_SCALE,
+                        look_box.w-12*WINDOW_SCALE,look_box.h-(look_body_y+25)*WINDOW_SCALE};
+        look_status_text(dst,body,look_details,ink,look_scale);
+    }
+}
+
 /* Read the activation list maintained by the window-open/close services. A
  * menu above a known parent must get stock routing. Window extents can change
  * while a conversation is open, so read them with the identities. */
@@ -474,6 +683,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
             }
         }
     }
+    look_box.w=0;
     top_id=base_id=layout.count=windows.count=overlays.count=0;
     stats_region=-1;
     selected_text=NULL;
@@ -532,10 +742,14 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
             if (base) break;
             /* (the Look box, 3020 in both games, has no drop shadow: in a margin round it, the
              * creature looked at, drawn dark and back, showed as a strip beside the box) */
-            windows.bare[windows.count]=each.id==3020;
+            windows.bare[windows.count]=each.id==LOOK_WINDOW;
             windows.boxes[windows.count++]=each.box;
         }
         if (!windows.count) return;
+        if (windows.count==1 && w.id==LOOK_WINDOW) {
+            read_look(cpu,ds,ravager);
+            layout_look(w.box);
+        }
         windows.scale=0;
         if (windows.count==1 && w.id>=17500 && w.id<=17502) window_zoom(&windows); /* learn, train, dual */
         if (windows.scale)
@@ -571,6 +785,12 @@ static int guest_column(unsigned i,PanelRegion r,int col)
 
 int wide_screen_hit(int x,int y,int *gx,int *gy)
 {
+    if (look_box.w && panel_contains(look_box,x,y)) {
+        look_source((x-look_box.x)/WINDOW_SCALE,(y-look_box.y)/WINDOW_SCALE,gx,gy);
+        *gx+=windows.boxes[0].x;
+        *gy+=windows.boxes[0].y;
+        return 1;
+    }
     for (unsigned i=0;i<layout.count;i++) {
         PanelRegion r=layout.regions[i];
         if (!panel_contains(r.display,x,y)) continue;
@@ -1378,6 +1598,10 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
         if (dump && before) {
             FILE *f=fopen(dump,"wb");
             if (f) { fwrite(live,1,64000,f); fwrite(before,2,64000,f); fwrite(mask,1,64000,f); fwrite(palette,4,256,f); fclose(f); }
+        }
+        if (look_box.w) {
+            draw_look(dst,palette,live,mask,windows.boxes[0]);
+            memset(mask,0,sizeof mask); /* only the pointer remains */
         }
         window_paint(dst,palette,live,mask,pointer,&windows);
         return;
