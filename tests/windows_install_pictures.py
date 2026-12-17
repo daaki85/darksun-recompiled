@@ -38,6 +38,7 @@ user32.SetProcessDPIAware()
 
 INPUT_MOUSE, INPUT_KEYBOARD = 0, 1
 MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP = 0x0002, 0x0004
+MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP = 0x0008, 0x0010
 KEYEVENTF_KEYUP, KEYEVENTF_UNICODE = 0x0002, 0x0004
 VK = {"ESC": 0x1B, "RET": 0x0D, "TAB": 0x09, "SHIFT": 0x10, "CTRL": 0x11, "ALT": 0x12, "F10": 0x79,
       "A": 0x41, "R": 0x52, "SPACE": 0x20}
@@ -106,6 +107,14 @@ def click(x, y):
     send(INPUT(INPUT_MOUSE, _U(mi=MOUSEINPUT(0, 0, 0, MOUSEEVENTF_LEFTDOWN, 0, 0))))
     time.sleep(0.12)
     send(INPUT(INPUT_MOUSE, _U(mi=MOUSEINPUT(0, 0, 0, MOUSEEVENTF_LEFTUP, 0, 0))))
+
+
+def right_click(x, y):
+    move(x, y)
+    time.sleep(0.2)
+    send(INPUT(INPUT_MOUSE, _U(mi=MOUSEINPUT(0, 0, 0, MOUSEEVENTF_RIGHTDOWN, 0, 0))))
+    time.sleep(0.12)
+    send(INPUT(INPUT_MOUSE, _U(mi=MOUSEINPUT(0, 0, 0, MOUSEEVENTF_RIGHTUP, 0, 0))))
 
 
 def process_name(pid):
@@ -231,7 +240,7 @@ def extract_with_wizard(run, zip_path, dest, tag):
     """Explorer's Extract All (the zip's own verb), DEST typed in, Extract pressed."""
     folder, name = os.path.split(zip_path)
     ps = ("$s = New-Object -ComObject Shell.Application; "
-          f"$s.Namespace('{folder}').ParseName('{name}').InvokeVerb('extract')")
+          f"$s.Namespace('{folder}').ParseName('{name}').InvokeVerb('extract'); Start-Sleep 900")
     subprocess.Popen(["powershell", "-NoProfile", "-Command", ps])
     wiz = wait_for(lambda: find(title="Extract Compressed"), 30)
     if not wiz:
@@ -278,6 +287,10 @@ def main():
         os.makedirs(gog, exist_ok=True)
         shutil.move(os.path.abspath(a.sl_dir), sl_gog)
         rav_away = os.path.abspath(a.rav_dir)
+        # (the runner's own terminal out of the pictures)
+        for hwnd, t, c, p, pid, f in windows():
+            if p.lower() in ("windowsterminal.exe", "cmd.exe", "powershell.exe", "pwsh.exe", "conhost.exe"):
+                user32.ShowWindow(hwnd, 6)  # SW_MINIMIZE
         # 1. The zip in Downloads
         close_explorer_windows()
         subprocess.Popen(["explorer.exe", "/select,", zip_path])
@@ -285,7 +298,8 @@ def main():
         time.sleep(3)
         front(ex)
         run.shot("zip-in-downloads")
-        key(VK["F10"], VK["SHIFT"])  # (the selected file's right-click menu)
+        # (the zip, the list's one row: 271, 207 from the window's corner at 1024x768)
+        right_click(ex[5][0] + 271, ex[5][1] + 207)
         time.sleep(2)
         run.shot("zip-menu")
         key(VK["ESC"])
