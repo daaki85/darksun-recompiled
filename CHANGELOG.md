@@ -6,7 +6,7 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.2.6 alpha (17 December 2026; for Obsidian Edition 2.21.6)
 
-**Docs: Codex's second documentation review**
+**Docs: save folders when switching engines, and party transfers** (#274, Codex's second documentation review)
 - PLAYING warns before a first start over saves made in DOSBox, adds a table on switching engines or the mod, says `--transfer` is SSI's transfer, and that the Loader starts the game with your saved options; README's save promise, START-HERE and TEST-SESSION (Celgor or an empty pen, a Born check, the calendar) brought up to date.
 
 **The guides acted on Codex's documentation review** (#261, branch `claude/codex-docs-review`)
