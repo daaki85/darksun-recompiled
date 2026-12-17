@@ -117,6 +117,34 @@ def right_click(x, y):
     send(INPUT(INPUT_MOUSE, _U(mi=MOUSEINPUT(0, 0, 0, MOUSEEVENTF_RIGHTUP, 0, 0))))
 
 
+class DEVMODEW(ctypes.Structure):
+    _fields_ = [("dmDeviceName", wt.WCHAR * 32), ("dmSpecVersion", wt.WORD), ("dmDriverVersion", wt.WORD),
+                ("dmSize", wt.WORD), ("dmDriverExtra", wt.WORD), ("dmFields", wt.DWORD),
+                ("dmPositionX", wt.LONG), ("dmPositionY", wt.LONG), ("dmDisplayOrientation", wt.DWORD),
+                ("dmDisplayFixedOutput", wt.DWORD), ("dmColor", ctypes.c_short), ("dmDuplex", ctypes.c_short),
+                ("dmYResolution", ctypes.c_short), ("dmTTOption", ctypes.c_short), ("dmCollate", ctypes.c_short),
+                ("dmFormName", wt.WCHAR * 32), ("dmLogPixels", wt.WORD), ("dmBitsPerPel", wt.DWORD),
+                ("dmPelsWidth", wt.DWORD), ("dmPelsHeight", wt.DWORD), ("dmDisplayFlags", wt.DWORD),
+                ("dmDisplayFrequency", wt.DWORD), ("dmICM", wt.DWORD * 8)]
+
+
+def bigger_screen():
+    """The runner's screen at 1600x900 or so when its display takes it (1024x768 left the Loader's
+    window hanging off the edge)."""
+    for w, h in ((1600, 900), (1680, 1050), (1440, 900), (1366, 768), (1280, 1024)):
+        dm = DEVMODEW()
+        dm.dmSize = ctypes.sizeof(DEVMODEW)
+        if not user32.EnumDisplaySettingsW(None, -1, ctypes.byref(dm)):
+            return
+        dm.dmPelsWidth, dm.dmPelsHeight = w, h
+        dm.dmFields = 0x80000 | 0x100000  # DM_PELSWIDTH | DM_PELSHEIGHT
+        r = user32.ChangeDisplaySettingsW(ctypes.byref(dm), 0)
+        print(f"screen {w}x{h}: {'set' if r == 0 else f'refused ({r})'}", flush=True)
+        if r == 0:
+            time.sleep(3)
+            return
+
+
 def process_name(pid):
     h = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
     if not h:
@@ -249,7 +277,7 @@ def extract_with_wizard(run, zip_path, dest, tag):
         return False
     front(wiz)
     time.sleep(1)
-    move(990, 420)
+    move(user32.GetSystemMetrics(0) - 30, user32.GetSystemMetrics(1) // 2)
     run.shot(f"{tag}-extract-window")
     key(VK["A"], VK["CTRL"])
     type_text(dest)
@@ -278,6 +306,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     run = Run(out)
     zip_path = os.path.abspath(a.zip)
+    bigger_screen()
     w, h = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
     print(f"screen {w}x{h}", flush=True)
     gog = "C:\\GOG Games"
@@ -299,7 +328,7 @@ def main():
         ex = wait_for(lambda: find(cls="CabinetWClass"), 30)
         time.sleep(3)
         front(ex)
-        move(990, 420)
+        move(w - 30, h // 2)
         time.sleep(1)
         run.shot("zip-in-downloads")
         # (the zip, the list's one row: 271, 207 from the window's corner at 1024x768)
@@ -322,35 +351,49 @@ def main():
         ex = wait_for(lambda: find(cls="CabinetWClass", title="darksun-recompiled"), 30)
         time.sleep(3)
         front(ex)
-        move(990, 420)
+        move(w - 30, h // 2)
         time.sleep(1)
         run.shot("program-folder")
         # (dsun, the list's second row; the pointer then off the window, no tooltip in the picture)
         click(ex[5][0] + 230, ex[5][1] + 235)
-        move(990, 420)
+        move(w - 30, h // 2)
         time.sleep(1.5)
         run.shot("program-folder-selected")
         # (Explorer opens it, as a double-click does: Windows' check of a downloaded program runs
         # there; this script's own ShellExecute would wait on the answer)
         subprocess.Popen(["explorer.exe", dsun])
-        got = wait_for(lambda: picker_window() or find(proc="smartscreen.exe") or find(title="Security Warning"), 40)
+        # (SmartScreen's "Windows protected your PC" is a window of Explorer's with no title)
+        def smartscreen():
+            for hwnd, t, c, p, pid, f in windows():
+                if p.lower() in ("explorer.exe", "smartscreen.exe") and not t and 400 < f[2] - f[0] < 700 and 350 < f[3] - f[1] < 650:
+                    return (hwnd, t, c, p, pid, f)
+            return None
+        got = wait_for(lambda: picker_window() or smartscreen() or find(title="Security Warning"), 40)
         time.sleep(2)
+        got = picker_window() or smartscreen() or find(title="Security Warning")
+        move(w - 30, h // 2)
         run.shot("first-start")
-        if got and got[3].lower() == "smartscreen.exe":
-            front(got)
-            run.shot("smartscreen")
+        if got and smartscreen():
             f = got[5]
             print("smartscreen window", f, flush=True)
-            # ("More info" is a link under the text at the window's left; "Run anyway" then a
-            # button at the bottom right, beside "Don't run")
-            for i in range(6):
-                key(VK["TAB"])
-                time.sleep(0.6)
-                run.shot(f"smartscreen-tab{i + 1}")
+            # ("More info", the link under the text; then "Run anyway", left of "Don't run" at the bottom right)
+            click(f[0] + 52, f[1] + 128)
+            time.sleep(2)
+            move(w - 30, h // 2)
+            time.sleep(0.5)
+            run.shot("smartscreen-more-info")
+            move(f[0] + 353, f[1] + 456)
+            time.sleep(1)
+            run.shot("smartscreen-run-anyway-pointer")
+            click(f[0] + 353, f[1] + 456)
         elif got and "security warning" in got[1].lower():
             front(got)
             run.shot("security-warning")
             key(VK["R"], VK["ALT"])
+        if not wait_for(lambda: picker_window(), 15) and smartscreen():
+            ss = smartscreen()
+            run.shot("smartscreen-still-up")
+            user32.PostMessageW(ss[0], 0x0010, 0, 0)
         if not wait_for(lambda: picker_window(), 30):
             run.shot("no-picker-yet")
             print("the shell's start brought no picker: started directly", flush=True)
@@ -407,7 +450,7 @@ def main():
         while time.time() - t0 < 12 * 60:
             time.sleep(5)
             ws = [x for x in windows() if x[3].lower() == "dsun.exe"]
-            game_seen = next((x for x in ws if x[1].startswith("Dark Sun: Shattered Lands")), None)
+            game_seen = next((x for x in ws if "Shattered Lands" in x[1] and "Building" not in x[1]), None)
             if game_seen:
                 break
             if int(time.time() - t0) // 30 > i:
