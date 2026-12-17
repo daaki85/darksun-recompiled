@@ -61,8 +61,9 @@ What changed, newest first. The dates are the commits'.
   Loader's sheet file (a new tail after the natural attacks; an older Loader's file shows no Born line). The rows
   are laid out again as Daaki chose: `AC DEF REAC PSI`, then `THAC0 AGE Born 16 Fortuary` with the year under the
   day; Saving Throws, Skills and Weapons 8 pixels lower, weapon rows 36 apart (four rows start 10 higher).
-- The creation board writes `BORN: 16 FORTUARY` under the alignment, worked out from the name and race as the
-  Loader does. Test in `tests/wide_creation.c`; `tests/wide_sheet.py` follows the new rows.
+- `tests/wide_sheet.py` follows the new rows. (The creation board wrote `BORN: 16 FORTUARY` under the alignment
+  too, but that is the class's row once a class is chosen, and the two were drawn over each other: taken off again
+  before the release, Daaki's call; the birthday is on the wide inventory.)
 
 **A save the Loader puts in a slot is the one the game loads** (Codex's issue #255; both games, Linux)
 - With two files for one slot that differ only in case (`SAVE01.SAV` and `save01.sav`) in a Linux game folder, the
