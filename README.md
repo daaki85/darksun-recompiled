@@ -7,7 +7,9 @@ SSI's *Dark Sun: Shattered Lands* (1993) and *Dark Sun: Wake of the Ravager* (19
 native Windows and Linux programs instead of in DOSBox. The games' own 16-bit DOS code is
 translated once to C and compiled for your PC; what is left emulated is the small world around it
 (DOS, the BIOS, the VGA, the timer, the mouse, the sound cards). The rules, the dice and the
-scripts are the games' own, so saves move back and forth between this program and DOSBox.
+scripts are the games' own, so a game's saves load in this program and in DOSBox alike. Before you
+switch engines, or switch the Obsidian Edition off, back the saves up and read
+[which copy each engine reads](docs/PLAYING.md#switching-engines-or-the-mod).
 
 ![The same street in Tyr at noon and at 11 at night, the Eternal Light Coin's wide pool of light around the party (Wake of the Ravager with the Obsidian Edition)](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/wide-tyr-day-night.png)
 

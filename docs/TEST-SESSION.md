@@ -58,12 +58,16 @@ mouse event in `dsun.log` (beside `dsun.exe`); that log settles it.
 6. **Save and load.** Escape, SAVE, a row, a name, SAVE: the game saves
    and exits (that is the game's EXIT menu). Start again, LOAD SAVED GAME,
    PgDn and PgUp between the pages, load the save.
-7. **After the fight**, into the pens: talk to people (Kalzith, or Celgor if he won the
-   opening show, is in a pen of his own in the middle column), the Trustee, a shop.
+7. **After the fight**, into the pens: talk to people, the Trustee, a shop. Celgor, if he won the
+   opening show, is in a pen of his own in the middle column; after his death in the show, or in a
+   game started before Obsidian Edition 2.21.5, that pen is empty.
 8. **The wide view.** The mouse wheel zooms the map in and out; a left click on the map outside
    the original view walks the party there; a talk's replies light under the pointer; an item
    opened in the inventory shows on its parchment; each member's classes and kits show under the
-   inventory's message bar.
+   inventory's message bar, and the inventory shows Born, the birthday, with the year under it.
+9. **The calendar** (Obsidian Edition 2.21.6 or later). Click the date in the combat log: the game pauses and the Calendar of Tyr
+   opens at today's month. Left and Right turn the months, Home goes back to today, and Escape
+   (or Done) closes it and play goes on.
 
 ## When something goes wrong
 

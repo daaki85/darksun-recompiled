@@ -8,8 +8,9 @@ to do when something goes wrong. How the program works inside is in
 
 **Read this first.** The project is an alpha. Only the opening areas of each game have been
 played on it ([STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md#the-games)
-lists them); past them it may stop with an error. Keep your DOSBox installation; your saves work
-in both (see [Saving and loading](#saving-and-loading)).
+lists them); past them it may stop with an error. Keep your DOSBox installation: a game's saves
+load in both, but each engine may read a different copy of them (see [Switching engines or the
+mod](#switching-engines-or-the-mod)).
 
 ## Quick start
 
@@ -34,6 +35,11 @@ in both (see [Saving and loading](#saving-and-loading)).
    minutes, once, and the game starts when it is done.
    See [The first start: building the game](#the-first-start-building-the-game).
 
+**Played in DOSBox before?** Back up your saves first, and don't save into a slot that looks empty
+or old: in *Shattered Lands* DOSBox may have kept the newer copy in the game folder's `cloud_saves`,
+which this program doesn't read. [Switching engines or the mod](#switching-engines-or-the-mod) says
+which copy each engine reads.
+
 **With the Obsidian Edition mod:**
 
 1. Install the mod as its own README says (it needs Python; its *Start
@@ -43,12 +49,13 @@ in both (see [Saving and loading](#saving-and-loading)).
    [Installing on Linux](#installing-on-linux).
 3. Start the program as above and click a button marked OBSIDIAN EDITION. The
    picker hands the start to the mod's Loader, which prepares the mod's
-   files and starts the game on this program with everything switched on:
-   kits, the mod's rules, outfits and shadows on the map, dust, scrolling
-   with the middle button, the dice log; the Loader's window opens beside
+   files and starts the game on this program with the options saved in its Options tab
+   (kits, the mod's rules, outfits and shadows on the map, dust, scrolling with the middle
+   button and the dice log, unless you switched some off); the Loader's window opens beside
    the game, as it does in DOSBox. The game window's title then ends
-   in *(Obsidian Edition)*. The first start of each game with the mod, and the first after
-   each update of the mod, builds the mod's game first: click **Build it**.
+   in *(Obsidian Edition)*. The first start of each game with the mod builds the mod's game
+   first, and so does the first after a mod update that changes its helper (or a Loader choice
+   that changes the patched game, [below](#the-obsidian-edition-mod)): click **Build it**.
    *Start Obsidian Edition.bat* works too; which engine it starts is in
    [The Obsidian Edition mod](#the-obsidian-edition-mod).
 
@@ -235,8 +242,10 @@ remembered. The picker lights the button chosen last time (`pick=` in `dsun.ini`
 These skip the picker:
 
 - `dsun --game <folder>` starts the game in that folder.
-- `dsun --transfer` starts the party transfer ([Taking a party to Wake of the
-  Ravager](#taking-a-party-to-wake-of-the-ravager)).
+- `dsun --transfer` starts SSI's party transfer utility directly, the picker's **SSI transfer**
+  ([Taking a party to Wake of the Ravager](#taking-a-party-to-wake-of-the-ravager)). It knows only
+  the original game's items: with the Obsidian Edition use the picker's **Obsidian Loader**
+  instead, which asks which save to take the party from (check the save's date before you choose).
 - `dsun --mod <folder>` starts the mod's prepared files without its Loader
   ([The Obsidian Edition mod](#the-obsidian-edition-mod)).
 - The environment variable `DS_GAME=ds1` or `ds2` starts that game of those found.
@@ -346,6 +355,24 @@ LOAD SAVED GAME.
 
 Back your saves up now and then. The program is an alpha, and an error
 past the tested part of the game could leave a half-written file.
+
+### Switching engines or the mod
+
+The same save files load in this program and in DOSBox, but not always the same copy of them, and
+the Obsidian Edition changes what the games without it can read. Back up the save and roster files
+of both games' folders (and Shattered Lands' `cloud_saves` folder, if it has one) before any of
+these:
+
+| What you change | What to know |
+|---|---|
+| *Shattered Lands*: from DOSBox or DOSBox-X to this program, or back | DOSBox and DOSBox-X (GOG's setup and the mod's Loader) mount the game folder's `cloud_saves` over it and read a slot there first, from the game folder only when `cloud_saves` lacks it. This program reads the game folder alone. A slot that looks empty or old may have its newer copy in the other folder: compare the files' dates before you save over it. |
+| *Shattered Lands*: from the Obsidian Edition to the game without it | The game without the mod reads only page 1 of the save window (`SAVE01.SAV` to `SAVE10.SAV`), and only a save holding none of the mod's items. The mod's other pages (`SAVB`, `SAVC`, `SAVD`, and QUICK's `SAVQ`) need the mod. |
+| *Wake of the Ravager*: from the Obsidian Edition to the game without it, on either engine | Each start from the mod's Loader converts the sequel's roster and saves to its wider character sheets, which the game without the mod can't read. Keep starting the sequel from the Loader until you have converted them back with it ([your sequel saves are converted](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/RAVAGER.md#your-sequel-saves-are-converted)), and do that before you delete the Loader. Converting back drops the weapon specialties. |
+
+If your saves look empty or older than you left them, don't save into that slot: follow the mod's
+[My saves look empty](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/README.md#troubleshooting)
+(its Troubleshooting list) and [Where your saves
+are](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/README.md#where-your-saves-are).
 
 ## Sound
 
@@ -543,8 +570,9 @@ still seems stuck, the picker's **Rebuild** builds the game again.
 (`DSUNLOG2.EXE`) and its helper (`DSCLOG2.EXE`) are built the same way
 (`build\ds2o`). The Loader starts it on this program when the program has
 that build or can make it (its `builder` folder), and DOSBox otherwise; it
-prepares the sequel's copies (its widened character sheets included)
-before each start, as for DOSBox. The game reads the CD's files from the
+prepares the sequel's copies before each start, as for DOSBox, and converts the sequel's roster and
+saves to its widened character sheets, which the sequel without the mod can't read ([Switching
+engines or the mod](#switching-engines-or-the-mod)). The game reads the CD's files from the
 same `cd` folder as the plain sequel ([Wake of the Ravager's
 CD](#wake-of-the-ravagers-cd)), as drive F: (D: is the mod's folder).
 
