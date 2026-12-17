@@ -35,10 +35,6 @@ const CreationEntry *creation_find(const char *key);
 /* The subjects of the character being made, as its sheet has them: its kit
  * when one is chosen, else its classes (one record each). Returns how many. */
 int creation_subjects(int race, const uint8_t classes[3], int kit_byte, const CreationEntry *out[3]);
-/* The character's birthday (the year's day, 1-375, the Calendar of Tyr's) from its name and race, as
- * the Loader's tyrcalendar.birthday; and the creation board's "BORN: 30 FLAGSTAAD" (empty without both). */
-int creation_birthday(const char *name, int race);
-void creation_born_line(const char *name, int race, char *out, size_t n);
 /* A priest's sphere (the creation byte: 80h air, 40h earth, 20h fire, 10h water), a psionic
  * discipline (80h, 40h, 20h) and a race (the sheet's byte, 1-8): NULL if none. */
 const CreationEntry *creation_sphere(int bits);

@@ -161,32 +161,6 @@ int creation_fold(int t, int length, int source, int offset, int edge)
     return u < lo ? lo + k : hi - 1 - k;
 }
 
-/* The Calendar of Tyr's months and festivals (the Loader's tyrcalendar.MONTHS), for the BORN line. */
-static const struct { const char *name; int first, days; } tyr_months[] = {
-    {"DOMINARY",1,30},{"SEDULOUS",31,30},{"FORTUARY",61,30},{"MACRO",91,30},{"DESSALIA",121,5},
-    {"FIFTHOVER",126,30},{"HEXAMERON",156,30},{"MORROW",186,30},{"OCTAVUS",216,30},{"ASSALIA",246,5},
-    {"THAUMAST",251,30},{"ANABASIS",281,30},{"HOARD",311,30},{"FLAGSTAAD",341,30},{"ZENALIA",371,5}};
-
-int creation_birthday(const char *name, int race)
-{
-    uint16_t h = (uint16_t)(0x5459 + race*257);
-    for (int i = 0; i < 15 && name[i]; i++) h = (uint16_t)(h*31 + (uint8_t)name[i]);
-    h = (uint16_t)(h*25173 + 13849);
-    return h % 375 + 1;
-}
-
-void creation_born_line(const char *name, int race, char *out, size_t n)
-{
-    out[0] = 0;
-    if (race < 1 || race > 8 || !name[0]) return;
-    int day = creation_birthday(name, race);
-    for (size_t m = 0; m < sizeof tyr_months/sizeof tyr_months[0]; m++)
-        if (day >= tyr_months[m].first && day < tyr_months[m].first + tyr_months[m].days) {
-            snprintf(out, n, "BORN: %d %s", day - tyr_months[m].first + 1, tyr_months[m].name);
-            return;
-        }
-}
-
 #ifndef CREATION_PURE
 static int active, loaded, sequel, modded, focus, picking;
 static volatile int run_kind;
@@ -295,13 +269,6 @@ static int power_due(CPU *cpu, int psion, int level, int discipline)
     return due_n;
 }
 
-/* The creation board's BORN line ("BORN: 30 FLAGSTAAD", on the free row beside CON, under the
- * alignment): the character's birthday, the Calendar of Tyr's, worked out from its name and race as
- * the Loader's tyrcalendar.birthday does (h = h*31 + byte from 5459h + race*257, the name's first 15
- * bytes; then h*25173 + 13849; all 16-bit; the year's day h % 375 + 1), so the day shown is the one it
- * will age on. Empty with no race or name yet. */
-static char born_line[32];
-enum { BORN_X = CREATION_LEFT + 4*85 + 2, BORN_Y = CREATION_TOP + 4*148 + 2 };   /* (screen 362, 734) */
 
 void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
 {
@@ -408,14 +375,6 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
     else if (discipline != last_discipline && discipline) focus = 2;
     last_subject = subject; last_sphere = sphere; last_discipline = discipline;
     race_shown = nshown ? NULL : creation_race(cpu->mem[at+race]);
-    unsigned who = mem_read32(cpu, ds, ravager ? 0x142d : 0x11a0);         /* (the creature being made) */
-    unsigned wat = (who >> 16)*16 + (who & 65535), name_at = ravager ? 0x21 : 0x28, name_n = ravager ? 16 : 18;
-    born_line[0] = 0;
-    if (who && guest_data(wat + name_at, name_n)) {
-        char name[20] = {0};
-        memcpy(name, cpu->mem + wat + name_at, name_n);
-        creation_born_line(name, cpu->mem[at+race], born_line, sizeof born_line);
-    }
     picked = focus == 1 ? creation_sphere(sphere)
            : focus == 2 ? creation_discipline(discipline) : NULL;
     /* Who picks what after DONE (DSCLOG's PROBE_CR_SPELLS, PSI_GRANT, CR_WEAPONS): every character
@@ -730,10 +689,7 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
             newer_at = now;
             have_before = 1;
         }
-        int drawn = active && draw_board(dst, pal, live, pointer);
-        if (drawn && born_line[0])
-            conversation_line(dst, BORN_X, BORN_Y, born_line, CREATION_SCALE, sequel ? 0xffffffff : 0xffd7d7e3);
-        return drawn;
+        return active && draw_board(dst, pal, live, pointer);
     }
     /* Spells, powers or weapon specs for a new character: the board behind, darkened, and the
      * window large and centred, as over the map (window_zoom). */
