@@ -300,6 +300,7 @@ def main():
     ap.add_argument("--sl-dir", required=True)
     ap.add_argument("--rav-dir", required=True)
     ap.add_argument("--mod", required=True)
+    ap.add_argument("--mod-zip", help="the mod's release zip, as a player downloads it (else --mod's folder is copied)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     out = os.path.abspath(a.out)
@@ -461,16 +462,39 @@ def main():
         run.shot("game-started")
         kill_dsun()
         # 5. The Obsidian Edition: the zip extracted into the mod's folder
-        mod_home = os.path.join(games, "Dark Sun Obsidian Edition")
-        shutil.copytree(os.path.abspath(a.mod), mod_home)
         close_explorer_windows()
-        subprocess.Popen(["explorer.exe", mod_home])
-        ex = wait_for(lambda: find(cls="CabinetWClass", title="Dark Sun Obsidian Edition"), 30)
+        mod_home = None
+        if a.mod_zip and os.path.exists(a.mod_zip):
+            mzip = os.path.join(os.path.dirname(zip_path), os.path.basename(a.mod_zip))
+            shutil.copy(a.mod_zip, mzip)
+            if not extract_with_wizard(run, mzip, games, "5-mod"):
+                return 1
+            for root, dirs, files in os.walk(games):
+                if "Start Obsidian Edition.bat" in files:
+                    mod_home = root
+                    break
+        if not mod_home:
+            mod_home = os.path.join(games, "Dark Sun Obsidian Edition")
+            shutil.copytree(os.path.abspath(a.mod), mod_home)
+        print("the mod's folder:", mod_home, flush=True)
+        close_explorer_windows()
+        subprocess.Popen(["explorer.exe", "/select,", os.path.join(mod_home, "Start Obsidian Edition.bat")])
+        ex = wait_for(lambda: find(cls="CabinetWClass", title=os.path.basename(mod_home)), 30)
         time.sleep(3)
         front(ex)
+        move(w - 30, h // 2)
+        time.sleep(1)
         run.shot("mod-folder")
-        if not extract_with_wizard(run, zip_path, mod_home, "5"):
+        if not extract_with_wizard(run, zip_path, mod_home, "6"):
             return 1
+        close_explorer_windows()
+        subprocess.Popen(["explorer.exe", "/select,", os.path.join(mod_home, "darksun-recompiled")])
+        ex = wait_for(lambda: find(cls="CabinetWClass", title=os.path.basename(mod_home)), 30)
+        time.sleep(3)
+        front(ex)
+        move(w - 30, h // 2)
+        time.sleep(1)
+        run.shot("mod-folder-with-program")
         mdsun = os.path.join(mod_home, "darksun-recompiled", "dsun.exe")
         mhome = os.path.dirname(mdsun)
         p = subprocess.Popen([mdsun], cwd=mhome)
@@ -507,8 +531,11 @@ def main():
         run.shot("mod-game-started")
         return 0
     finally:
-        for home in ("C:\\Games\\darksun-recompiled", "C:\\Games\\Dark Sun Obsidian Edition\\darksun-recompiled",
-                     "C:\\Games\\Dark Sun Obsidian Edition"):
+        homes = ["C:\\Games\\darksun-recompiled"]
+        for root, dirs, files in os.walk("C:\\Games"):
+            if "dsun.exe" in files or "loader.log" in files:
+                homes.append(root)
+        for home in homes:
             for log in ("loader.log", "dsun.log", "build.log", "dsun.ini"):
                 path = os.path.join(home, log)
                 if os.path.exists(path):

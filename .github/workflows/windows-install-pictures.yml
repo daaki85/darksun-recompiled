@@ -1,7 +1,7 @@
 # The pictures of installing the release on Windows for docs/PLAYING.md and the README, taken on a
 # Windows runner's desktop as a player installs it (tests/windows_install_pictures.py): the zip in
 # Downloads, Extract All, the folder, the first start, the picker, the build, the game; then the
-# same zip extracted into the Obsidian Edition's folder. Run it from the Actions tab (Run workflow)
+# mod's latest release zip extracted and this zip extracted into its folder, and the mod's game. Run it from the Actions tab (Run workflow)
 # when the install steps or their windows change:
 #   build_run  a build.yml run whose darksun-recompiled-windows-x64 artifact is the program pictured
 #              (empty: the newest successful build of main)
@@ -78,6 +78,11 @@ jobs:
           git clone -q --filter=blob:none https://github.com/daaki85/darksun-obsidian-edition mod
           git -C mod checkout -q --detach "${{ steps.pick.outputs.mod }}"
           git -C mod log -1 --format='the mod at %h %cs %s'
+      - name: The mod's latest release zip, as a player downloads it
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download -R daaki85/darksun-obsidian-edition -p 'Dark-Sun-*.zip' -D modrel || echo "no release zip: the mod's folder is copied instead"
+          ls -l modrel 2>/dev/null || true
       - name: The zip in Downloads, marked as a browser marks a download
         shell: pwsh
         run: |
@@ -90,7 +95,7 @@ jobs:
           "ZIP=$zip" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - name: Install as a player does, with pictures
         timeout-minutes: 45
-        run: python tests/windows_install_pictures.py --zip "$ZIP" --sl-dir game/ds1 --rav-dir game/ds2 --mod mod/obsidian-edition --out out/install
+        run: python tests/windows_install_pictures.py --zip "$ZIP" --sl-dir game/ds1 --rav-dir game/ds2 --mod mod/obsidian-edition --mod-zip "$(ls modrel/*.zip 2>/dev/null | head -1)" --out out/install
       - name: The pictures and logs, encrypted
         if: always()
         run: |
@@ -112,4 +117,4 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue game, mod, out, pack, 'C:\GOG Games', 'C:\Games'
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue game, mod, modrel, out, pack, 'C:\GOG Games', 'C:\Games'
