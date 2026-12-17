@@ -32,8 +32,10 @@ typedef struct {
  * kept and changed in place. Returns the number of records, 0 if not one. */
 int creation_index_parse(char *data, size_t length);
 const CreationEntry *creation_find(const char *key);
-/* The subjects of the character being made, as its sheet has them: its kit
- * when one is chosen, else its classes (one record each). Returns how many. */
+/* The subjects of the character being made, as its sheet has them, tried in this order: its
+ * kit's entry when a kit is chosen and the index has it (returns 1); else, for two or three
+ * classes, the combination's own entry ("multi a,b[,c]") when the index has one (returns 1);
+ * else one entry for each of its classes the index has, in class order (returns 0 to 3). */
 int creation_subjects(int race, const uint8_t classes[3], int kit_byte, const CreationEntry *out[3]);
 /* A priest's sphere (the creation byte: 80h air, 40h earth, 20h fire, 10h water), a psionic
  * discipline (80h, 40h, 20h) and a race (the sheet's byte, 1-8): NULL if none. */
