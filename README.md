@@ -3,23 +3,25 @@
 [![Shattered Lands on Decomp Buddy](https://decompbuddy.com/badge.svg)](https://decompbuddy.com/games/dark-sun-shattered-lands-ibm-pc-ms-dos)
 [![Wake of the Ravager on Decomp Buddy](https://decompbuddy.com/badge.svg)](https://decompbuddy.com/games/dark-sun-wake-of-the-ravager-ibm-pc-ms-dos)
 
-SSI's *Dark Sun: Shattered Lands* (1993) and *Dark Sun: Wake of the Ravager* (1994), running as
-native Windows and Linux programs instead of in DOSBox. The games' own 16-bit DOS code is
-translated once to C and compiled for your PC; what is left emulated is the small world around it
-(DOS, the BIOS, the VGA, the timer, the mouse, the sound cards). The rules, the dice and the
-scripts are the games' own, so a game's saves load in this program and in DOSBox alike. Before you
-switch engines, or switch the Obsidian Edition off, back the saves up and read
-[which copy each engine reads](docs/PLAYING.md#switching-engines-or-the-mod).
+Dark Sun Recompiled runs SSI's *Dark Sun: Shattered Lands* (1993) and *Dark Sun: Wake of the
+Ravager* (1994) as native Windows and Linux programs, instead of in DOSBox. It translates the games'
+16-bit DOS code to C once and compiles it for your PC. What it still emulates is the small world
+around the games: DOS, the BIOS, the VGA, the timer, the mouse and the sound cards. The rules, the
+dice and the scripts are still SSI's, so a game's saves load in this program and in DOSBox alike.
+
+Switching from DOSBox, or turning the Obsidian Edition off? Back up your saves first, and read
+[which copy each engine reads](docs/PLAYING.md#switching-engines-or-the-mod) and when Wake of the
+Ravager's saves need converting back.
 
 ![The same street in Tyr at noon and at 11 at night, the Eternal Light Coin's wide pool of light around the party (Wake of the Ravager with the Obsidian Edition)](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/wide-tyr-day-night.png)
 
 *Wake of the Ravager with the Obsidian Edition: a street in Tyr at noon and at 11 at night, where the Eternal Light
 Coin at the leader's neck lights the cobbles around the party and the corner of the house beside it.*
 
-> **No game inside.** This repository and its downloads hold none of either game. The first time
-> you start a game, the program builds it on your computer from your own GOG copy (a few minutes,
-> once). Nothing is downloaded and nothing is sent anywhere, and the program built from the game
-> is never published.
+> **Bring your own GOG copy.** Neither game is included in this repository or its downloads. The
+> first time you start each game, the program builds it on your computer from your GOG copy; it
+> usually takes a few minutes. Nothing is downloaded and nothing is sent anywhere, and the program
+> built from the game is never published.
 
 ## What it does
 

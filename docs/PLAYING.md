@@ -17,22 +17,26 @@ mod](#switching-engines-or-the-mod)).
 1. Install *Dark Sun: Shattered Lands* and/or *Wake of the Ravager* from
    GOG, as you would to play them in DOSBox.
 2. On Linux, follow [Installing on Linux](#installing-on-linux). On Windows, unzip `darksun-recompiled-windows-x64.zip` anywhere you can write to.
-3. Start `./dsun` on Linux or double-click `dsun.exe` on Windows. Its picker opens with four
-   buttons, always in this order, under two headings: **Obsidian Edition**, with *Shattered
-   Lands* and *Wake of the Ravager* with the mod (each marked OBSIDIAN EDITION), then **Without
-   the mod**, the same two games as GOG ships them. A third heading, **Transfer a party**, follows
-   when both games are found: with the mod, **Obsidian Loader** (the mod Loader's transfer) and
-   **SSI transfer** (SSI's own utility); without it, **SSI transfer** alone (see [Taking a party to
-   Wake of the Ravager](#taking-a-party-to-wake-of-the-ravager)). Click one, or press its number
-   and Return (a gold outline and arrow mark the button Return starts); Escape closes the picker. A
-   button that can't start yet stays in the list and says why:
+3. Start `./dsun` on Linux or double-click `dsun.exe` on Windows. In the picker that opens, choose
+   your game: under **Obsidian Edition** to play *Shattered Lands* or *Wake of the Ravager* with the
+   mod (each button marked OBSIDIAN EDITION), or under **Without the mod** to play it as GOG ships it.
+   Click a button, or press its number and then Return; a gold outline and arrow mark the button
+   Return starts. Escape closes the picker.
+
+   When both games are found, a third heading, **Transfer a party**, follows. With the mod it has
+   **Obsidian Loader** (the mod Loader's transfer, for a party played with the mod) and **SSI
+   transfer** (SSI's own utility, for a party from the original game); without the mod, **SSI
+   transfer** alone (see [Taking a party to Wake of the
+   Ravager](#taking-a-party-to-wake-of-the-ravager)).
+
+   A button that can't start yet stays in the list and says why:
    - *Not found yet*: click it and show the program the game's GOG folder (the one with
      DSUN.EXE). The folder is remembered, and the picker comes back with the game found.
    - *The mod's folder not found*: an OBSIDIAN EDITION button with no mod in or beside the
      program's folder. Clicking it says where the program must go.
-4. The first time it starts each game it says it will build it from your
-   copy: click **Build it**. A window shows the steps; it takes a few
-   minutes, once, and the game starts when it is done.
+4. The first time you start each game, the program asks to build it from your GOG copy: choose
+   **Build it**. The build window shows how far it has got; after a few minutes the game starts by
+   itself.
    See [The first start: building the game](#the-first-start-building-the-game).
 
 **Played in DOSBox before?** Back up your saves first, and don't save into a slot that looks empty
@@ -345,27 +349,29 @@ folder could not be written, and the next start unpacks again.
 
 ## Saving and loading
 
-The games save where they always did: `SAVE01.SAV` to `SAVE10.SAV` in the
-game folder, with `CHARSAVE.GFF` (the roster of characters). These are the
-same files DOSBox writes, so a game saved here loads in DOSBox and the other
-way round. Saving in *Shattered Lands* is in its exit menu: Escape opens
-"Exit: save game?", SAVE names a slot and writes it, and the game then
-exits to DOS, which here closes the program. Load from the title menu's
-LOAD SAVED GAME.
+**To save in *Shattered Lands***, press Escape for the exit menu ("Exit: save game?"), choose SAVE,
+then pick a slot and name the save. **Saving closes the game**: it exits to DOS, which here closes the
+program. To go on, start the game again and choose LOAD SAVED GAME on the title menu.
+
+The games save where they always did: `SAVE01.SAV` to `SAVE10.SAV` in the game folder, with
+`CHARSAVE.GFF` (the roster of characters). The files are in the same format as DOSBox's, so a game
+saved here loads in DOSBox and the other way round; but each engine may read its own copy, so read
+[Switching engines or the mod](#switching-engines-or-the-mod) before you change how you play.
 
 Back your saves up now and then. The program is an alpha, and an error
 past the tested part of the game could leave a half-written file.
 
 ### Switching engines or the mod
 
-The same save files load in this program and in DOSBox, but not always the same copy of them, and
-the Obsidian Edition changes what the games without it can read. Back up the save and roster files
-of both games' folders (and Shattered Lands' `cloud_saves` folder, if it has one) before any of
-these:
+**A slot looks empty, or older than you remember?** Don't save over it: its newer copy may be in the
+other folder (the first row below). The same save files load in this program and in DOSBox, but not
+always the same copy of them, and the Obsidian Edition changes what the games without it can read.
+Before any of these changes, back up the save and roster files of both games' folders (and
+Shattered Lands' `cloud_saves` folder, if it has one):
 
 | What you change | What to know |
 |---|---|
-| *Shattered Lands*: from DOSBox or DOSBox-X to this program, or back | DOSBox and DOSBox-X (GOG's setup and the mod's Loader) mount the game folder's `cloud_saves` over it and read a slot there first, from the game folder only when `cloud_saves` lacks it. This program reads the game folder alone. A slot that looks empty or old may have its newer copy in the other folder: compare the files' dates before you save over it. |
+| *Shattered Lands*: from DOSBox or DOSBox-X to this program, or back | DOSBox and DOSBox-X (GOG's setup and the mod's Loader) look for a slot in the game folder's `cloud_saves` first, and use the game folder's copy only when `cloud_saves` lacks it. This program reads the game folder alone. So a slot that looks empty or old may have its newer copy in the other folder: compare the two files' dates before you save over it. |
 | *Shattered Lands*: from the Obsidian Edition to the game without it | The game without the mod reads only page 1 of the save window (`SAVE01.SAV` to `SAVE10.SAV`), and only a save holding none of the mod's items. The mod's other pages (`SAVB`, `SAVC`, `SAVD`, and QUICK's `SAVQ`) need the mod. |
 | *Wake of the Ravager*: from the Obsidian Edition to the game without it, on either engine | Each start from the mod's Loader converts the sequel's roster and saves to its wider character sheets, which the game without the mod can't read. Keep starting the sequel from the Loader until you have converted them back with it ([your sequel saves are converted](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/RAVAGER.md#your-sequel-saves-are-converted)), and do that before you delete the Loader. Converting back drops the weapon specialties. |
 

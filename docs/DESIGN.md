@@ -3,12 +3,12 @@
 ## The pipeline
 
 1. **`tools/build_image.py`** builds the guest's memory as DOS would leave it
-   at the program's first instruction: the PSP at 0090 (low, as DOS puts a
-   program: DOSBox has it at 0192), the resident image at 00A0 with its 4,853
-   MZ relocations applied, and **every overlay module
-   loaded at once**, from C000 up (52 modules, 247 KB, ending at FDE3). For each
-   module it does what Borland's overlay manager (VROOMM) does when it loads
-   one: copy the code, apply the module's relocation table (segment-table byte
+   at the program's first instruction. The layout: DOS's Program Segment Prefix
+   (PSP; not the psionic strength points of the player's glossary) at segment
+   0090, low, as DOS puts a program (DOSBox has it at 0192); the resident image at
+   00A0 with its 4,853 MZ relocations applied; and **every overlay module loaded
+   at once**, from C000 up (52 modules, 247 KB, ending at FDE3). For each module
+   it does what Borland's overlay manager (VROOMM) does when it loads one: copy the code, apply the module's relocation table (segment-table byte
    offsets replaced by the segments they name), and rewrite each of its entry
    stubs from `INT 3Fh` to `JMP FAR entry:segment`. From then on an overlay
    call is a far call to a stub that jumps into code that never moves, and the
