@@ -6,6 +6,9 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.2.6 alpha (17 December 2026; for Obsidian Edition 2.21.6)
 
+**Docs: the order `creation_subjects` tries** (#277, Codex's #276)
+- `runtime/wide_creation.h` now gives the order: the kit's entry, then a two- or three-class combination's own entry, then one entry for each class the index has. It also says how many each case returns. Before, the comment said a multiclass character always got one record for each class.
+
 **Docs: clearer first start, saving and switching engines** (#275, editorial review)
 - README says what to bring (your GOG copy) and what is emulated; PLAYING's picker step starts with the choice of game, the first build names who does what, saving in Shattered Lands says up front that it closes the game, and the switching table leads with an empty-looking slot. START-HERE lists Launch, Build and Rebuild; BUILDING, DESIGN (PSP spelled out), TRANSLATING, RELEASE, STATUS (play and test coverage apart) and TEST-SESSION (what a pass looks like) read more plainly.
 
