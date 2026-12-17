@@ -1,16 +1,18 @@
 # Building Dark Sun Recompiled from source
 
-For contributors and players who build it themselves. Players who take a release need none of
-this: see [PLAYING.md](PLAYING.md). The repository holds no game data or code: every step below
-reads your own copy of the games and writes what it makes under `game/` and `build/`, which stay
+**Using a downloaded release?** You need none of this: follow [PLAYING.md](PLAYING.md). The
+downloaded program builds either game on its own.
+
+**Building from source?** This page is for you. The repository holds no game data or code: every step
+below reads your own copy of the games and writes what it makes under `game/` and `build/`, which stay
 out of git.
 
 ## The steps
 
-Needs Python 3, GCC (or MinGW-w64 for Windows), CMake, Ninja and SDL2 (and NASM for the Obsidian
-Edition's helpers). A source build needs *Shattered Lands* in `game/ds1`; *Wake of the Ravager*
-in `game/ds2` is optional, and with it comes the party transfer. (The downloaded program builds
-either game on its own: this requirement is the source build's alone.)
+- **The games:** a source build needs *Shattered Lands* in `game/ds1`. *Wake of the Ravager* in
+  `game/ds2` is optional, and brings the party transfer with it.
+- **The tools:** Python 3, GCC (or MinGW-w64 for Windows), CMake, Ninja and SDL2, and NASM for the
+  Obsidian Edition's helpers.
 
 ```sh
 git clone --recursive https://github.com/daaki85/darksun-recompiled

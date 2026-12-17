@@ -5,11 +5,12 @@ Dark Sun Recompiled builds each game from the player's own `DSUN.EXE` (see
 build takes in. Two things it adds over the original game, in both Shattered Lands and Wake of
 the Ravager:
 
-- **The program's own text from a file, any length.** `DSUN_STRINGS.TXT` beside `DSUN.EXE` lists
-  the game's strings with their translations. A translation longer than the English is moved to
-  room made for it, so the length of the original is no longer a limit for nearly every string.
-- **8-bit text in the scripts.** The scripts (`GPLDATA.GFF`) store their text seven bits a
-  character, which reaches no letter past 127. A script string of kind 2 is now a byte a
+- **Longer text in the program, for nearly every string.** `DSUN_STRINGS.TXT` beside `DSUN.EXE`
+  lists the game's strings with their translations. A translation longer than the English is moved
+  to room made for it, so the original's length is no longer a limit, but for a few strings the
+  build can't move ([strings.log](#the-programs-text-dsun_stringstxt) says which, and why).
+- **Every letter of the font in the scripts.** The scripts (`GPLDATA.GFF`) store their text seven
+  bits a character, which reaches no letter past 127. Here a script string of kind 2 is a byte a
   character, so a translation can use every letter the font has.
 
 The font is the game's own: `RESOURCE.GFF`'s fonts have the Western European letters of code
@@ -33,11 +34,12 @@ EXIT GAME?	ВЫЙТИ ИЗ ИГРЫ?
 @2E6A	a translation of the string at that offset of the game's data
 ```
 
-- The English on the left, then a **tab**, then the translation. Every string of the game that is
-  exactly the left side (a whole string, not part of one) is replaced, as the game has it: a
-  translation that happens to be another line's English is not translated again. When the same English
-  stands for two things that need different words, `@` and the string's offset (hexadecimal, in
-  the game's data segment: `strings.log` gives them) name one of them.
+- Write the English, then a **tab**, then the translation. Every string of the game that is
+  exactly the English (a whole string, not part of one) is replaced, once: a translation that
+  happens to be another line's English is not translated again.
+- When the same English stands for two things that need different words, name one of them by `@`
+  and the string's offset instead of the English (`@2E6A` above): the offset is hexadecimal, in the
+  game's data segment, and `strings.log` gives them.
 - The file is **raw bytes**, not Unicode: each byte is the font's code for the letter drawn. Save
   it in the code page the translation's font uses (above: a font with Cyrillic at the codes of
   code page 866, saved as 866). `\t`, `\n`, `\r`, `\\` and `\xHH` (two hex digits) write what a

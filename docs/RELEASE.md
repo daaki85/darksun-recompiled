@@ -1,8 +1,9 @@
 # Making a release
 
-What a release of Dark Sun Recompiled is, and the steps, so that a build becomes something
-others can run and report on. The workflow builds, checks and publishes a release once it is
-tagged (Tagging, below); the checklist is what comes before.
+What a release of Dark Sun Recompiled is, and the steps that turn a build into something others can
+run and report on. First the maintainer works through [Before tagging](#before-tagging); then, once
+the release is [tagged](#tagging), the workflow builds the packages, checks them and publishes the
+release.
 
 ## What is shipped
 

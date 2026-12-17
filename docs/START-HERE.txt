@@ -24,10 +24,12 @@ DARK SUN RECOMPILED - HOW TO START
    specialties. SSI transfer is SSI's own utility, for a party from the
    game without the mod; without the mod it is the only transfer (5).
 
-   Click one, or press its number and Return. Escape closes the window.
-   A button says Launch when its game is built and starts at once, Build
-   when it is made first from your copy (a few minutes, once). A built
-   game's Rebuild button (or R) builds it again at its next start.
+   Click one, or press its number and then Return. Escape closes the
+   window. Each game's button shows what it will do:
+     Launch        starts the game at once (it is built).
+     Build         builds the game from your GOG copy first, then starts
+                   it (a few minutes).
+     Rebuild (R)   on a built game: builds it again at its next start.
 
    - A game marked "Not found yet": click it and choose the game's GOG
      folder (the one with DSUN.EXE). It is remembered.

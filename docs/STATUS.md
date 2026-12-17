@@ -21,17 +21,21 @@ and a Linux tarball that build each game from the player's own GOG copy on its f
 | Wake of the Ravager with the Obsidian Edition | as above, with the mod's helper | through the Templar quarter to Kalaobuta's fight (30 November) | wotr-mod-start, wotr-mod-recall, wotr-mod-board-spells, wotr-mod-board-psionics, wotr-mod-board-weapons |
 | The character transfer (`CHARTRAN.EXE`) | carries a Shattered Lands party into the sequel's roster | the arena party, byte for byte as DOSBox | transfer |
 
-The music devices have two more cases: `mt32-port` and `gus-port`. That makes twenty-three cases in all
-(`tests/run.py`). Past the stretches in the table, nothing has been played on this program.
+Two kinds of evidence are in the table, and they answer different questions:
+
+- **Played through** says how far a player has got in each game on this program. Past those
+  stretches, nothing has been played on it.
+- **Regression cases** are the automated runs that compare the program with DOSBox. With the music
+  devices' two (`mt32-port` and `gus-port`) there are twenty-three in all (`tests/run.py`).
 
 **The wide view** (on by default; `DS_WIDE=0` gives the original 4:3 picture): a 16:9 map in both
 games, the mouse wheel zooming it from 2x to 5x, and wide layouts for talks, the inventory, shops,
 character creation with the mod (its board picks a new character's spells, psionic powers and weapon
 specialties before DONE), and every other window ([WIDE-SCREENS.md](WIDE-SCREENS.md),
-[SHATTERED-LANDS-WIDE.md](SHATTERED-LANDS-WIDE.md), [RAVAGER-WIDE-MAP.md](RAVAGER-WIDE-MAP.md)). The
+[SHATTERED-LANDS-WIDE.md](SHATTERED-LANDS-WIDE.md), [RAVAGER-WIDE-MAP.md](RAVAGER-WIDE-MAP.md)). Play: the
 owner has played it on Windows in both games with the mod (the arena guard fight, the sequel's
-merchant). The regression cases run the classic picture, but for the wide creation board's six
-(`*-mod-board-*`, `DS_WIDE=1`); the wide view also has its own unit checks (`tests/wide_*`).
+merchant). Tests: the regression cases run the classic picture, but for the wide creation board's six
+(`*-mod-board-*`, `DS_WIDE=1`), and the wide view has its own unit checks (`tests/wide_*`).
 
 **Memory.** The overlays' code runs from above the first megabyte and the game's big blocks
 (its picture pool, sound buffers, the drivers) come from the upper memory that frees, so both games

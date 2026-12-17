@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Docs: clearer first start, saving and switching engines**
+- README says what to bring (your GOG copy) and what is emulated; PLAYING's picker step starts with the choice of game, the first build names who does what, saving in Shattered Lands says up front that it closes the game, and the switching table leads with an empty-looking slot. START-HERE lists Launch, Build and Rebuild; BUILDING, DESIGN (PSP spelled out), TRANSLATING, RELEASE, STATUS (play and test coverage apart) and TEST-SESSION (what a pass looks like) read more plainly.
+
 **Docs: Codex's second documentation review**
 - PLAYING warns before a first start over saves made in DOSBox, adds a table on switching engines or the mod, says `--transfer` is SSI's transfer, and that the Loader starts the game with your saved options; README's save promise, START-HERE and TEST-SESSION (Celgor or an empty pen, a Born check, the calendar) brought up to date.
 
