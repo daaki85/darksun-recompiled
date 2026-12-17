@@ -189,10 +189,8 @@ class (or each class of a multiclass character), the kit, the priest's sphere (w
 it may wield only for a character its sphere binds: a cleric, a cleric's kit, a Seeker, a Grove
 Warden; the Battle Dancer's own rule instead) or the psionic discipline (what it is). The class, kit and sphere come from the creation sheet; the lists' marks, which the
 game keeps outside it until DONE, from SL DS:4980h and Ravager DS:42C0h (the discipline: 80h the
-first row) and the byte two on (the sphere: 80h air, 40h earth, 20h fire, 10h water). Beside CON, under the
-alignment, `BORN: 16 FORTUARY` is the character's birthday on the Calendar of Tyr, worked out here from the name
-on the creature being made (SL DS:11A0h, +28h; Ravager DS:142Dh, +21h) and the sheet's race (`creation_birthday`:
-the same sum as the Loader's `tyrcalendar.birthday`, so the inventory shows the same day later). Titles and
+first row) and the byte two on (the sphere: 80h air, 40h earth, 20h fire, 10h water). The board writes no
+birthday (the free-looking row beside CON is the class's once one is chosen): the wide inventory shows it. Titles and
 labels are in the class buttons' capitals; the text is in the game font in a dark ink, at the
 board's own 4× (the manual's kit texts are kept short enough to fit whole; a race gives up its
 last notes, and a title too long for the parchment, as PSYCHOMETABOLISM, sets its letters closer).
