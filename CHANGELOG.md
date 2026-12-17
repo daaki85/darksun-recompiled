@@ -6,6 +6,13 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.2.6 alpha (17 December 2026; for Obsidian Edition 2.21.6)
 
+**The guides acted on Codex's documentation review** (#261, branch `claude/codex-docs-review`)
+- README, PLAYING, BUILDING and TEST-SESSION describe the picker as `runtime/main.c` draws it; one start-up
+  procedure; which settings have `dsun.ini` lines; `dsun.log` on Windows (beside the program, else `%TEMP%`) and
+  standard error on Linux; an unsigned-publisher notice told apart from an antivirus detection (never override a
+  detection: report it); the transfer section; the wide map's rim clicks. Links to other pages work from the
+  unzipped folder.
+
 **Calendar of Tyr** (Codex's #264; both games with the Obsidian Edition Loader, with its #977)
 - Click the combat log date to pause the game. The calendar runs in the game window, with the festivals
   beside the month in wide view. Done or Escape resumes play.
@@ -35,11 +42,11 @@ What changed, newest first. The dates are the commits'.
 
 **The picker's party transfer keeps the Obsidian Edition's items** (Daaki: "a pretty big issue"; with the mod's
 `dsloader transfer`)
-- With the mod's folder found, **Transfer a party** (marked OBSIDIAN EDITION) hands the transfer to the mod's
+- With the mod's folder found, the picker's **Obsidian Loader** button (under *Transfer a party*) hands the transfer to the mod's
   Loader (`dsloader transfer --game-dir SL --ravager WOTR`, `loader_transfer` in `runtime/loader_start.c`): its
   **Take the party to Wake of the Ravager...**, which keeps the mod's own items, kits, weapon specs, ages and
   ceramic pieces. SSI's utility (CHARTRAN), which knew only the original game's items and made the mod's money
-  bags, is the second **Transfer a party**, its line warning that the mod's items are lost; without the mod it is the only one, as before, and
+  bags, is the **SSI transfer** button beside it, its line warning that the mod's items are lost; without the mod it is the only one, as before, and
   `--transfer` still starts it. The picker comes back once the Loader's report is closed, Wake of the Ravager
   with the mod lit. Played: the mod's arrows, ring and short sword on the party in the sequel, where SSI's
   utility gave money bags.
