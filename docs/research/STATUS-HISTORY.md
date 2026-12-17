@@ -454,7 +454,7 @@ what that took:
 
 - **The rules never reached the helper**: its header's signature is
   `DSCLOGve` from 2.18 (`DSCLOGva` to 2.17; the last letter is the header's
-  version), so `DS_RULES` found no header, said so, and every run went with
+  version), so `DS_RULES` found no header, logged it, and every run went with
   the rules off. It now takes `DSCLOGv` and any version letter, as the
   Loader's dicelog.py does; the rule words are still at +170 and +270.
 - **Convergence**: 157 helper entries (2.17.1's, 161), about forty rounds

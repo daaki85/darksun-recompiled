@@ -725,7 +725,7 @@ with the mod; Daaki, from the trailer recording)
   pointer, apart from the one Return takes.
 - **Build both** beside Build it and Not now, when the other game is installed: it builds this game
   and the other one. Then the picker comes up again to choose what to play. With the Obsidian
-  Edition the program ends with code 75 after the first build, and the Loader (one that says so with
+  Edition the program ends with code 75 after the first build, and the Loader (one that offers it with
   `DS_LOADER_BUILD_BOTH`) makes the other game's files and starts its build with `--build-only
   --build-yes`; then the Loader's window is there, with its Play buttons.
 
@@ -1152,7 +1152,7 @@ with the mod; Daaki, from the trailer recording)
 - The picker's Obsidian Edition: the Loader's Python's own output goes to `loader.log` beside `dsun.exe`
   (pythonw has no console, so it was lost), and the picker's log to `dsun-picker.log`. A Python that ends
   with an error within six seconds (the py launcher with no 64-bit Python 3, a Python the Loader can't
-  run in) is followed by the next one; when none starts, a message says so and where to look. Before,
+  run in) is followed by the next one; when none starts, a message tells the player and where to look. Before,
   the picker closed and nothing came.
 - No window, or no renderer: said in a message box, and a computer with no accelerated renderer (a
   virtual machine, a remote desktop) gets SDL's software one. The log names the renderer.
@@ -1331,7 +1331,7 @@ in darksun-obsidian-edition)
 - Saves identical to DOSBox's; the transfer utility's CHARSAVE.GFF byte for byte DOSBox's.
 - A picker at start, a window of its own (`runtime/picker.c`; it was SDL's message box, whose
   buttons Windows cut short): each game with the Obsidian Edition (marked) or as GOG ships it, and
-  the party transfer; a game not found says so and asks for its folder when clicked, and the last
+  the party transfer; a game not found asks for its folder when clicked, and the last
   choice is lit at the next start. The games are found where GOG put them; `dsun.ini` remembers
   the folders, the mod's folder, the window's size and full screen (`window=`, `fullscreen=`,
   `scale=`). Message boxes on Linux break long lines at a space (SDL's own don't wrap).

@@ -89,8 +89,9 @@ Windows 10 or 11 or an x86-64 Linux, and about 150 MB free beside the program. T
 build.
 
 **Windows:** unzip `darksun-recompiled-windows-x64.zip` somewhere you can write to (not
-`C:\Program Files`) and double-click `dsun.exe`. Its picker has four buttons, each game with the Obsidian Edition and as
-GOG ships it, and a fifth, **Transfer a party**, when both games are found. A game it hasn't found
+`C:\Program Files`) and double-click `dsun.exe`. Its picker has four buttons, each game with the Obsidian Edition and
+without the mod, and, when both games are found, the party transfer under **Transfer a party**
+(two buttons with the mod: **Obsidian Loader** and **SSI transfer**). A game it hasn't found
 says *Not found yet*: click it and show the program the game's GOG folder. The first start of each
 game asks to build it: click **Build it**. The zip carries a compiler (GCC) for that, so there is
 nothing else to install.
@@ -143,8 +144,9 @@ out of every release.
 
 This project is written with AI assistance: its code, tools and documentation are written with
 Claude, Anthropic's AI model, and checked against the games running in DOSBox. Codex, OpenAI's
-coding model, reviews its pull requests and has reported issues (#179 to #183, #187); many fixes
-in the changelog came from its reviews. Its maintainer directs the work, plays the builds and
+coding model, reviews its pull requests and has reported many issues; many fixes in the changelog
+came from its reviews. It also drew the stone look of the picker, the build window and the program's
+messages. Its maintainer directs the work, plays the builds and
 decides what goes in.
 
 ## Credits
@@ -172,9 +174,9 @@ decides what goes in.
 
 ## License
 
-The picker horizon, jewels, lettering, borders and markers are original artwork under the [MIT license](LICENSE).
-The project's own code, tools and documentation are under the [MIT license](LICENSE).
-The build meter, lettering, jewel and stone artwork is original to this project and uses the same MIT license.
+The project's own code, tools and documentation are under the [MIT license](LICENSE), and so is
+the artwork of the picker, the build window and the messages (the stone frame, jewel, horizon,
+lettering, buttons and markers), which the program draws itself (`runtime/desert.h`, `runtime/picker.c`).
 That covers nothing of the game: the code translated from `DSUN.EXE` and every file
 made from the game are generated on the player's machine from their own copy and are
 not part of this repository. The libraries under `third_party/` keep their own

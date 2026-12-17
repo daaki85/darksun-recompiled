@@ -107,7 +107,7 @@ carry its tag, `ds1_`, `ds1o_` and `ds2o_` (the mod's builds), `ds2_` or `ct_`).
 the size of its `DSUN.EXE`: `--game <folder>` names one; without it, the program looks in the
 places [PLAYING.md](PLAYING.md#starting-a-game) lists (`game/ds1` and `game/ds2` first) and shows
 its picker whenever it has a window: all four game rows, each found or not, and the transfer when
-both games are found (`DS_GAME=ds1|ds2` or `--headless` skips it). `--build` defaults to
+both games are found (with the mod found, two: the mod Loader's and SSI's) (`DS_GAME=ds1|ds2` or `--headless` skips it). `--build` defaults to
 `build/<tag>` beside the current folder or the program.
 
 **The Obsidian Edition mod.** `tools/build_mod.sh <mod>/obsidian-edition`
