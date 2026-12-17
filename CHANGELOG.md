@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Entry lists for new helper releases** (both of the mod's helpers)
+- Entry lists for the mod's DSCLOG `e04ea710` and DSCLOG2 `10e20c0f` (daaki85/darksun-obsidian-edition#1041: the
+  area editor, whose COPY rows cover every region, and DSCLOG2 opening the regions' copies):
+  `entries/ds1o-e04ea710`, `entries/ds2o-10e20c0f`. `tools/converge_mod.sh` was clean in round 1 for each; the regression suite's 23 cases pass with the mod.
+
 **Docs: the order `creation_subjects` tries** (Codex's #276)
 - `runtime/wide_creation.h` now gives the order: the kit's entry, then a two- or three-class combination's own entry, then one entry for each class the index has. It also says how many each case returns. Before, the comment said a multiclass character always got one record for each class.
 
