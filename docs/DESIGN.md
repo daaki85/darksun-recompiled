@@ -124,8 +124,12 @@ flags rather than `cpu.h`'s functions: written for a compiler that doesn't optim
 a flag, one load or store for a word, the rare cases in `module_stubs.c`), and checked against
 `cpu.h`'s on every 8- and 16-bit input and millions of 32-bit ones.
 It writes `built-from.txt`: the builder's format and the sizes and CRC-32s of the files it read.
-While it works it redraws a progress line at its window's foot and the window's title each second,
-and writes `progress.json` in the build folder every two seconds (the game, state, percent, step,
+While it works it writes a progress line each second: started by the program (not headless) with
+`--progress-pipe`, the builder prints the line on its output and the program draws it in its own
+build window (`meter_open`, `meter_update` in `runtime/picker.c`; Escape or closing it hides the
+window and the build goes on), and a failed build's last error goes into the program's message
+**The build stopped**; run by hand in a terminal, it redraws the line at the terminal's foot and
+the window's title. It also writes `progress.json` in the build folder every two seconds (the game, state, percent, step,
 what it is doing, the time so far and left, its pid), which the mod's Loader reads for its status
 line; a finished build keeps its steps' times in `build/step-times.json` for the next estimate.
 
@@ -155,7 +159,7 @@ against the player's helper and keeps what still matches (`entries=carried`); on
 that held every routine a full convergence found. A run that still reaches a routine the build
 missed adds it to `misses.txt`, and the next start, seeing more there than `built-from.txt`
 counted (`misses=`), builds again with it (the lists of the same helper kept whole). With nothing
-to carry (no nasm, no helper source) the builder warns, and the program says so.
+to carry (no nasm, no helper source) the builder warns, and the program shows **Built, with a gap**.
 
 ### The character transfer utility
 
@@ -477,7 +481,8 @@ research/RAVAGER-REDRAW-WRITES.md and research/SL-WIDE-REDRAW-WRITES.md.
   or the Loader would take the copy for the game.
 - The Obsidian Edition's Loader hands the wide screens their text in files it names in
   environment variables: `DS_WIDE_CREATION` ([the creation parchment](WIDE-SCREENS.md#character-creation)),
-  `DS_WIDE_ITEMS` and `DS_WIDE_SHEETS` ([the inventory board](WIDE-SCREENS.md#the-inventory-and-shop-board)).
+  `DS_WIDE_ITEMS` and `DS_WIDE_SHEETS` ([the inventory board](WIDE-SCREENS.md#the-inventory-and-shop-board)),
+  and `DS_CALENDAR` ([the Calendar of Tyr](WIDE-SCREENS.md#calendar-of-tyr)).
 
 ## Checking the translation
 
@@ -537,11 +542,14 @@ per-function constant.)
   psionic picks, among much else) never runs: the convergence and the
   suite set the Loader's defaults (`game.rules_from_settings`).
 - `DS_DIV0_TRACE=1`: a divide error's line adds the call chain. `DS_DIALOG_SHOT=<file.bmp>`: saves a
-  picker message's picture and closes it. `DS_WIDE_ITEM_TRACE`, `DS_WIDE_SHOP_TRACE`: log the item
+  picker message's picture and closes it; `DS_PROGRESS_SHOT=<file.bmp>`: saves the build window's
+  picture at each update (`DS_DIALOG_SHOT` too when this is not set). `tests/unit/test_build_meter.py`
+  replays recorded builder lines into the build window and its failure message, given
+  `DS_METER_EXE`, a Linux `dsun` configured with `-DGAME_BUILDS=none`. `DS_WIDE_ITEM_TRACE`, `DS_WIDE_SHOP_TRACE`: log the item
   parchment's and the shop shelf's reads. `DS_RAV_REFERENCE=1`: the sequel's outer map drawn by the
   game's own sprite code instead of the native one. `DS_BUILD_ARGS`: extra arguments for the builder.
   `DS_BUILD_JOBS=N`: the builder's GCC runs at once (default: the cores, at most 16, fewer when the free memory
-  holds fewer). `DS_BUILD_PLAIN=1`: no live progress line at the build window's foot (a console that
+  holds fewer). `DS_BUILD_PLAIN=1`: no live progress line at the foot of a terminal running the builder (one that
   can't redraw; the title and `progress.json` stay). `DS_TRACE_PICKS=1`: the wide creation board's
   pick buttons log the powers due and the game windows that open (`[picks]` lines).
 - A miss prints the call chain and the bytes at the address; a timeout prints
