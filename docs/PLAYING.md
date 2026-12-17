@@ -17,13 +17,14 @@ in both (see [Saving and loading](#saving-and-loading)).
    GOG, as you would to play them in DOSBox.
 2. On Linux, follow [Installing on Linux](#installing-on-linux). On Windows, unzip `darksun-recompiled-windows-x64.zip` anywhere you can write to.
 3. Start `./dsun` on Linux or double-click `dsun.exe` on Windows. Its picker opens with four
-   buttons, always in this order: **Shattered Lands** and **Wake of the Ravager** with the
-   Obsidian Edition (the two marked OBSIDIAN EDITION, at the top), then the same two games as GOG
-   ships them. **Transfer a party** follows when both games are found: twice with the mod, its
-   Loader's (marked OBSIDIAN EDITION) and SSI's own (see [Taking a party to Wake of the
-   Ravager](#taking-a-party-to-wake-of-the-ravager)). Click one, or
-   press its number and Return; Escape closes the picker. A button that can't start yet stays in
-   the list and says why:
+   buttons, always in this order, under two headings: **Obsidian Edition**, with *Shattered
+   Lands* and *Wake of the Ravager* with the mod (each marked OBSIDIAN EDITION), then **Without
+   the mod**, the same two games as GOG ships them. A third heading, **Transfer a party**, follows
+   when both games are found: with the mod, **Obsidian Loader** (the mod Loader's transfer) and
+   **SSI transfer** (SSI's own utility); without it, **SSI transfer** alone (see [Taking a party to
+   Wake of the Ravager](#taking-a-party-to-wake-of-the-ravager)). Click one, or press its number
+   and Return (a gold outline and arrow mark the button Return starts); Escape closes the picker. A
+   button that can't start yet stays in the list and says why:
    - *Not found yet*: click it and show the program the game's GOG folder (the one with
      DSUN.EXE). The folder is remembered, and the picker comes back with the game found.
    - *The mod's folder not found*: an OBSIDIAN EDITION button with no mod in or beside the
@@ -177,23 +178,24 @@ first time you start that game:
    after the other, then shows the picker to choose what to play; with
    the Obsidian Edition its Loader prepares the other game's files,
    builds it, and its window is there with its Play buttons. The
-   button under the mouse is lit with a double gold edge and the hand
-   pointer.
+   button under the mouse brightens; the gold outline and arrow mark the
+   one Return presses (Left and Right move it).
 2. A window shows the builder's steps: it reads the game's `DSUN.EXE`,
    finds its routines, translates them to C, translates the sound drivers,
    and compiles the result with GCC (from your environment on Linux, bundled on Windows).
    If GCC fails and TinyCC is available, the builder tries TinyCC. It builds in seconds,
    and the resulting game runs at about a third of GCC's speed. On a slow PC it can be slower than DOSBox.
-   The line at the foot of that window moves every second while it works: how far it is in all, the step,
-   the files compiled, the time so far and, once it can tell, a rough time left (the window's title, seen
-   in the taskbar, says the same). With the Obsidian Edition its Loader's status line says it too, in place
-   of "Not connected", until the game starts. A build that seems slow is still working while that line
-   moves; a rebuild on the same PC guesses the time left from that PC's last build.
+   The window's meter and the lines under it move every second while it works: how far it is in all,
+   the step, the files compiled, the time so far and, once it can tell, a rough time left. With the
+   Obsidian Edition its Loader's status line says it too, in place of "Not connected", until the game
+   starts. A build that seems slow is still working while the meter moves; a rebuild on the same PC
+   guesses the time left from that PC's last build. Escape, or closing the window, hides it: the build
+   goes on, and the game (or the build's message) comes up when it is done.
 3. The game starts. Next time it starts at once.
 
-![The build question with the Obsidian Edition: Not now, Build both and Build it, each shown lit with its double gold edge as the mouse is over it](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/build-question-hover.png)
+![The build question for Shattered Lands with the Obsidian Edition: Not now, Build both and Build it on stone buttons, Build it marked with the gold outline and arrow as the one Return presses](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/build-question-hover.png)
 
-![The picker with Shattered Lands built and nothing else: rows 1 and 2 the two games with the Obsidian Edition, rows 3 and 4 the two as GOG ships them, row 5 the party transfer (shown only when both games are found). Row 3, built, says Launch and has a Rebuild button, and is lit under the mouse; the others say Build. Row 1 keeps a lit edge as Return's choice](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/picker-hover.png)
+![The picker with both games found and all built but Wake of the Ravager with the mod (row 2 says Build), under three headings: Obsidian Edition (rows 1 and 2, the two games with the mod, marked OBSIDIAN EDITION), Without the mod (rows 3 and 4, the two games as they ship) and Transfer a party (row 5, Obsidian Loader, and row 6, SSI transfer). The mouse is over row 1, lit, and row 3 has the gold outline and arrow as Return's choice](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/picker-hover.png)
 
 The picker says what each button does: **Launch** before a game that is
 built and starts at once, **Build** before one that is made first. A built
@@ -288,9 +290,7 @@ folder could not be written, and the next start unpacks again.
 ## While you play
 
 - **The window** can be resized. Both games show a 16:9 map with the centred interface.
-  With the mod, the combat log opens at bottom right. Click its date to pause the game and open the
-  Calendar of Tyr. Browse with Left and Right, return to today with Home, and resume with Done or Esc.
-  The wide calendar shows the dates of all three festivals beside the month.
+  With the mod, the combat log opens at bottom right.
   **The mouse wheel zooms the map** while you walk or fight: forward to zoom in, back to zoom
   out, in five steps (2x, 2.5x, 3x, 4x and 5x the game's pixels on a 1080-line screen; 3x at
   first, 5x the original view's size). The interface and the combat log keep their size; the
@@ -323,6 +323,10 @@ folder could not be written, and the next start unpacks again.
   by the game (in the wide view, where the game cannot be told where the mouse is, the program
   draws the game's pointer shape there itself). The right button opens the games' pop-up menus (on the
   character roster, a right click on a slot gives NEW / ADD / CANCEL).
+- **The Calendar of Tyr** (both games, started through the Obsidian Edition's Loader 2.21.6 or
+  later): click the date in the combat log. The game pauses and the calendar opens in the game
+  window at today's month; Left and Right (or its buttons) turn the months, Home goes back to today,
+  and Done or Escape resumes play. In the wide view the festivals are beside the month.
 - **The keys** are the games' own: Escape for the menus, the games' letter
   shortcuts (such as E for Effects) and so on, as in the manuals. Holding
   **Shift** during the intro of *Wake of the Ravager* skips it, as the game
@@ -421,8 +425,8 @@ or chorus.
 save. There are two ways, and which to use depends on the party:
 
 - **A party from the Obsidian Edition** (its own items, kits and weapon specialties): the
-  picker's first **Transfer a party** (marked OBSIDIAN EDITION: *carries mod items, kits and weapon
-  specs*), which is the mod Loader's **Take the party to Wake of the Ravager...**. The Loader asks
+  picker's **Obsidian Loader**, under *Transfer a party* (marked OBSIDIAN EDITION: *carries mod
+  items, kits and weapon specs*; it needs Obsidian Edition 2.21.6 or later), which is the mod Loader's **Take the party to Wake of the Ravager...**. The Loader asks
   which *Shattered Lands* save, puts its party into the sequel's roster with the mod's own items,
   kits, weapon specs, ages and ceramic pieces (a weapon a spell made stays behind), and shows what
   came across. Close that window and
@@ -430,13 +434,13 @@ save. There are two ways, and which to use depends on the party:
   characters on its CREATE CHARACTERS screen. It needs Python, as the Loader does (see [The
   Obsidian Edition mod](#the-obsidian-edition-mod)). SSI's utility knows only the original game,
   and turns the mod's items into money bags.
-- **A party from the game as GOG ships it**: SSI's utility, below (the second **Transfer a
-  party**, *the original game's items only*, when the mod is there).
+- **A party from the game as GOG ships it**: SSI's utility, below (the picker's **SSI
+  transfer**, which says *the original game's items only* when the mod is there).
 
 SSI's utility, `CHARTRAN.EXE` in the *Wake of the Ravager*
 folder, is built into the program too. Start it with both games installed
 where the program finds them (see [Starting a game](#starting-a-game)):
-when it finds both, its picker offers **Transfer a party** as well. Or from a command prompt:
+when it finds both, its picker offers **SSI transfer** under *Transfer a party*. Or from a command prompt:
 
 ```
 dsun.exe --transfer
@@ -521,7 +525,7 @@ it that way, for tests (`DS_RULES=<hex>` sets the rules); so does the
 picker with `DS_NO_LOADER=1`.
 
 Each release of this program knows the mod's releases up to its own: with
-a newer mod it still builds the mod's game and says so, and the game may
+a newer mod it still builds the mod's game and shows **Built, with a gap**, and the game may
 stop where it reaches a routine that build did not find. The next start
 asks to build the game again with that routine in it.
 
@@ -553,9 +557,9 @@ CD](#wake-of-the-ravagers-cd)), as drive F: (D: is the mod's folder).
   `--game`, or write it into `dsun.ini`. A `DSUN.EXE` of another size
   (another release, or a patched one) is not recognised, and the log
   names the size it saw.
-- **"... could not be built"**: the builder stopped. Its window says why,
-  and so does `build.log` in the game's folder under `build` beside
-  `dsun.exe`. A game folder the program can't read, a `build` folder it
+- **"The build stopped"**: the builder stopped. The message gives the builder's
+  own reason, and its **Show the log** opens `build.log`, in the game's folder under
+  `build` beside `dsun.exe`. A game folder the program can't read, a `build` folder it
   can't write (unzip the program somewhere other than `Program Files`), or
   a `builder` folder left out of the unzip are the usual causes. For the
   mod's game: start the mod once through its Loader first, so its `dos`

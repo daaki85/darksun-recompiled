@@ -21,7 +21,8 @@ to send back when something is off.
 3. For the plain game, double-click `dsun.exe`: its picker always has four
    buttons, the two games with the Obsidian Edition (marked OBSIDIAN EDITION,
    which start them through the mod's Loader) and the same two games as GOG
-   ships them, and a fifth, *Transfer a party*, when both games are found. A
+   ships them, and, when both games are found, the party transfer under
+   *Transfer a party* (*Obsidian Loader* and *SSI transfer* with the mod). A
    game it hasn't found says *Not found yet*.
 
 ## The mouse, first
