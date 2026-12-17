@@ -241,7 +241,7 @@ def extract_with_wizard(run, zip_path, dest, tag):
     folder, name = os.path.split(zip_path)
     ps = ("$s = New-Object -ComObject Shell.Application; "
           f"$s.Namespace('{folder}').ParseName('{name}').InvokeVerb('extract'); Start-Sleep 900")
-    subprocess.Popen(["powershell", "-NoProfile", "-Command", ps])
+    sh = subprocess.Popen(["powershell", "-NoProfile", "-Command", ps], creationflags=0x08000000)  # CREATE_NO_WINDOW
     wiz = wait_for(lambda: find(title="Extract Compressed"), 30)
     if not wiz:
         run.shot(f"{tag}-no-extract-window")
@@ -249,6 +249,7 @@ def extract_with_wizard(run, zip_path, dest, tag):
         return False
     front(wiz)
     time.sleep(1)
+    move(990, 420)
     run.shot(f"{tag}-extract-window")
     key(VK["A"], VK["CTRL"])
     type_text(dest)
@@ -261,6 +262,7 @@ def extract_with_wizard(run, zip_path, dest, tag):
     if got:
         front(got)
     run.shot(f"{tag}-extracted")
+    sh.kill()
     return True
 
 
@@ -297,6 +299,8 @@ def main():
         ex = wait_for(lambda: find(cls="CabinetWClass"), 30)
         time.sleep(3)
         front(ex)
+        move(990, 420)
+        time.sleep(1)
         run.shot("zip-in-downloads")
         # (the zip, the list's one row: 271, 207 from the window's corner at 1024x768)
         right_click(ex[5][0] + 271, ex[5][1] + 207)
@@ -318,8 +322,17 @@ def main():
         ex = wait_for(lambda: find(cls="CabinetWClass", title="darksun-recompiled"), 30)
         time.sleep(3)
         front(ex)
+        move(990, 420)
+        time.sleep(1)
         run.shot("program-folder")
-        os.startfile(dsun)
+        # (dsun, the list's second row; the pointer then off the window, no tooltip in the picture)
+        click(ex[5][0] + 230, ex[5][1] + 235)
+        move(990, 420)
+        time.sleep(1.5)
+        run.shot("program-folder-selected")
+        # (Explorer opens it, as a double-click does: Windows' check of a downloaded program runs
+        # there; this script's own ShellExecute would wait on the answer)
+        subprocess.Popen(["explorer.exe", dsun])
         got = wait_for(lambda: picker_window() or find(proc="smartscreen.exe") or find(title="Security Warning"), 40)
         time.sleep(2)
         run.shot("first-start")
@@ -391,15 +404,15 @@ def main():
         t0 = time.time()
         game_seen = None
         i = 0
-        while time.time() - t0 < 15 * 60:
-            time.sleep(20)
-            i += 1
-            dw = picker_window()
-            title = dw[1] if dw else ""
-            run.shot(f"building-{i:02d}")
-            if dw and "build" not in title.lower() and time.time() - t0 > 30 and "shattered" in title.lower():
-                game_seen = dw
+        while time.time() - t0 < 12 * 60:
+            time.sleep(5)
+            ws = [x for x in windows() if x[3].lower() == "dsun.exe"]
+            game_seen = next((x for x in ws if x[1].startswith("Dark Sun: Shattered Lands")), None)
+            if game_seen:
                 break
+            if int(time.time() - t0) // 30 > i:
+                i = int(time.time() - t0) // 30
+                run.shot(f"building-{i:02d}")
         print(f"build: {time.time() - t0:.0f} s, game window {game_seen[1] if game_seen else None!r}", flush=True)
         time.sleep(15)
         run.shot("game-started")
@@ -424,18 +437,29 @@ def main():
         time.sleep(1)
         run.shot("mod-picker")
         digit(1)
+        time.sleep(0.5)
+        run.shot("mod-picker-lit")
         key(VK["RET"])
         t0 = time.time()
         i = 0
-        while time.time() - t0 < 14 * 60:
-            time.sleep(20)
-            i += 1
-            run.shot(f"mod-{i:02d}")
+        answered = False
+        while time.time() - t0 < 16 * 60:
+            time.sleep(5)
             ws = [x for x in windows() if x[3].lower() == "dsun.exe"]
-            if any("obsidian edition" in x[1].lower() and "build" not in x[1].lower() for x in ws) and time.time() - t0 > 60:
-                q = [x for x in ws if "build" in x[1].lower()]
-                if not q:
-                    break
+            ask = [x for x in ws if x[1] == "Dark Sun Recompiled"]
+            if ask and not answered and time.time() - t0 > 8:
+                time.sleep(3)
+                front(ask[0])
+                run.shot("mod-build-question")
+                key(VK["RET"])
+                answered = True
+                continue
+            if int(time.time() - t0) // 30 > i:
+                i = int(time.time() - t0) // 30
+                run.shot(f"mod-{i:02d}")
+            if any("obsidian edition" in x[1].lower() for x in ws) and not any("building" in x[1].lower() for x in ws):
+                break
+        print(f"mod build and start: {time.time() - t0:.0f} s", flush=True)
         time.sleep(15)
         run.shot("mod-game-started")
         return 0
