@@ -42,10 +42,12 @@ mouse event in `dsun.log` (beside `dsun.exe`); that log settles it.
 ## Then, in this order
 
 1. **Intro and menu.** Escape through the intro. The menu's music plays.
-2. **Create a character.** The roster's NEW opens the mod's screen with
-   SUM. Roll the die a few times; STORE, roll again, RECALL. Click the class off and another on; KITS; in the wide
-   view, the board's SPELLS, PSIONICS and WEAPONS (where shown) open the game's pick windows
-   before DONE; DONE, and pick what is left (weapon specialties, if WEAPONS was not used). The dice log shows each roll.
+2. **Create a character.** Press the roster's NEW: the mod's creation screen opens, with SUM. Roll
+   the die a few times, note the scores and press STORE; roll again, then RECALL: the stored scores
+   come back. The dice log shows each roll. Click the class off and another on, and open KITS. In
+   the wide view, press each of the board's SPELLS, PSIONICS and WEAPONS that is shown, before DONE:
+   each opens the game's own pick window. Then press DONE and pick what is left (weapon specialties,
+   if WEAPONS was not used).
 3. **Start the game.** After the announcer's box (click it away) the
    scripted bout plays, then the party stands at the gate, all four,
    dressed, with shadows.
