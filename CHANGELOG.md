@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Docs: Codex's second documentation review**
+- PLAYING warns before a first start over saves made in DOSBox, adds a table on switching engines or the mod, says `--transfer` is SSI's transfer, and that the Loader starts the game with your saved options; README's save promise, START-HERE and TEST-SESSION (Celgor or an empty pen, a Born check, the calendar) brought up to date.
+
 **Calendar of Tyr** (both games with the Obsidian Edition Loader)
 - Click the combat log date to pause the game. The calendar runs in the game window, with the festivals
   beside the month in wide view. Done or Escape resumes play.
