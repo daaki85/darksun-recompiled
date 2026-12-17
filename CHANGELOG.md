@@ -4,7 +4,7 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-## 0.2.6 alpha (16 December 2026; for Obsidian Edition 2.21.6)
+## 0.2.6 alpha (17 December 2026; for Obsidian Edition 2.21.6)
 
 **Calendar of Tyr** (Codex's #264; both games with the Obsidian Edition Loader, with its #977)
 - Click the combat log date to pause the game. The calendar runs in the game window, with the festivals
