@@ -10,11 +10,13 @@ real desktop, with the mouse and keys a player has (SendInput) and pictures of t
 3. The picker with Wake of the Ravager not found: its button clicked, the folder window, cancelled.
 4. Both games in GOG's folders: the picker (Build), Shattered Lands without the mod chosen, the
    build question, Build it, the build window as it goes, and the game's first screen.
-5. The Obsidian Edition: the zip extracted into the mod's folder, the picker there (the OBSIDIAN
-   EDITION buttons), Shattered Lands with the mod: the Loader, the build, the game.
+5. The Obsidian Edition: the mod's release zip extracted, this zip extracted into the mod's folder,
+   the picker there (the OBSIDIAN EDITION buttons), Shattered Lands with the mod: the Loader, the
+   build, the game.
 
     python tests/windows_install_pictures.py --zip Downloads/darksun-recompiled-windows-x64.zip \\
-        --sl-dir game/ds1 --rav-dir game/ds2 --mod mod/obsidian-edition --out out/install
+        --sl-dir game/ds1 --rav-dir game/ds2 --mod mod/obsidian-edition \\
+        --mod-zip modrel/Dark-Sun-Shattered-Lands-Obsidian-Edition-X.zip --out out/install
 
 OUT gets NN-<what>.png (the whole screen; the game's pictures among them, so only ever encrypted)
 and windows.txt (each picture's foreground window and visible windows, with their rectangles, for
@@ -416,7 +418,7 @@ def main():
         time.sleep(0.5)
         run.shot("picker-ravager-lit")
         key(VK["RET"])
-        fw = wait_for(lambda: find(cls="#32770", title=""), 15) or wait_for(lambda: find(title="Browse For Folder"), 5)
+        wait_for(lambda: find(title="Browse For Folder"), 15)
         time.sleep(2)
         run.shot("folder-window")
         key(VK["ESC"])

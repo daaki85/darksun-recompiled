@@ -72,21 +72,24 @@ program remembers it.
 
 ### With the Obsidian Edition mod
 
-1. Install the mod as its own README says. It needs Python; its *Start Obsidian Edition.bat* offers
-   to install it.
+1. Install the mod as its own README says: extract its zip the same way (for example into
+   `C:\Games`). It needs Python; its *Start Obsidian Edition.bat* offers to install it.
 2. Do step 3 above, but extract the zip **into the mod's folder** (the one with *Start Obsidian
-   Edition.bat*) instead of `C:\Games`.
+   Edition.bat*) instead of `C:\Games`: type that folder in Extract All's window.
 
-   ![The mod's folder in Explorer with the darksun-recompiled folder in it, beside the mod's own folders](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/11-mod-folder.png)
+   ![Extract All's window with the mod's folder typed in: C:\Games\Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.5](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/11-mod-extract.png)
 
-3. Start `darksun-recompiled\dsun` there and click a game marked **OBSIDIAN EDITION**.
+   ![The mod's folder in Explorer with the new darksun-recompiled folder in it, among the mod's own folders (art, docs, dos, dosbox-x, dsloader)](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/12-mod-folder.png)
 
-   ![The picker inside the mod's folder: 1 Build Shattered Lands and 2 Build Wake of the Ravager, marked OBSIDIAN EDITION, "The whole mod: kits, outfits, shadows, dust"; 3 and 4 the games without the mod; 5 Obsidian Loader and 6 SSI transfer under Transfer a party](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/12-mod-picker.png)
+3. Open that `darksun-recompiled` folder, double-click `dsun`, and click a game marked
+   **OBSIDIAN EDITION**.
 
-   The mod's Loader opens, and the first start builds the mod's game (click **Build it**; it takes a
-   few minutes more than the game alone). Then the game starts beside the Loader, as it does in DOSBox.
+   ![The picker inside the mod's folder: 1 Build Shattered Lands and 2 Build Wake of the Ravager, marked OBSIDIAN EDITION, "The whole mod: kits, outfits, shadows, dust"; 3 and 4 the games without the mod; 5 Obsidian Loader and 6 SSI transfer under Transfer a party](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/13-mod-picker.png)
 
-   ![The mod's Loader window, its status line saying it is building Shattered Lands (Obsidian Edition) for Dark Sun Recompiled, and the program's build window in front of it, marked OBSIDIAN EDITION](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/13-mod-building.png)
+   The mod's Loader opens. The first start builds the mod's game: click **Build it**, and wait a few
+   minutes more than for the game alone. Then the game starts beside the Loader, as it does in DOSBox.
+
+   ![The mod's Loader window, its status line saying it is building Shattered Lands (Obsidian Edition) for Dark Sun Recompiled, and the program's build window in front of it, marked OBSIDIAN EDITION](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/14-mod-building.png)
 
 The mod's *Start Obsidian Edition.bat* uses this program too once it is there
 ([how the Loader chooses](#the-obsidian-edition-mod)).
