@@ -1,0 +1,115 @@
+# The pictures of installing the release on Windows for docs/PLAYING.md and the README, taken on a
+# Windows runner's desktop as a player installs it (tests/windows_install_pictures.py): the zip in
+# Downloads, Extract All, the folder, the first start, the picker, the build, the game; then the
+# same zip extracted into the Obsidian Edition's folder. Run it from the Actions tab (Run workflow)
+# when the install steps or their windows change:
+#   build_run  a build.yml run whose darksun-recompiled-windows-x64 artifact is the program pictured
+#              (empty: the newest successful build of main)
+#   mod_ref    the mod's branch, tag or commit (default obsidian-edition)
+#
+# The games come from the owner's private installers (INSTALL_FILES_TOKEN), as build.yml's. Some
+# pictures show the games, and this repository's artifacts and logs are public: they leave the runner
+# only encrypted to tests/windows_play/shots-key.pem, whose private half the owner's project keeps.
+name: windows-install-pictures
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: 'build.yml run id of the program pictured (empty: the newest successful build of main)'
+        required: false
+        default: ''
+      mod_ref:
+        description: "the mod's branch, tag or commit"
+        required: false
+        default: 'obsidian-edition'
+  push:
+    branches-ignore: [main]
+    paths: ['tests/windows_install_pictures.py', '.github/workflows/windows-install-pictures.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  pictures:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: The build and the mod
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.build_run }}
+          MOD_REF: ${{ inputs.mod_ref || 'obsidian-edition' }}
+        run: |
+          if [ -z "$RUN" ]; then
+            RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?branch=main&status=success&per_page=1" \
+              --jq '.workflow_runs[0].id')
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq '"the program: build run \(.id), \(.head_branch) \(.head_sha[:7]) \(.created_at)"'
+          MOD=$(gh api "repos/daaki85/darksun-obsidian-edition/commits/$MOD_REF" --jq .sha)
+          echo "the mod: $MOD_REF = $MOD"
+          { echo "run=$RUN"; echo "mod=$MOD"; } >> "$GITHUB_OUTPUT"
+      - name: The release zip the build run made
+        uses: actions/download-artifact@v4
+        with:
+          name: darksun-recompiled-windows-x64
+          path: rel
+          run-id: ${{ steps.pick.outputs.run }}
+          github-token: ${{ github.token }}
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python -m pip install -q pillow
+      - name: Is the installers' token set?
+        env: { TOKEN: "${{ secrets.INSTALL_FILES_TOKEN }}" }
+        run: |
+          if [ -z "$TOKEN" ]; then echo "::error::no INSTALL_FILES_TOKEN secret"; exit 1; fi
+      - name: The installers (private)
+        uses: actions/checkout@v4
+        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false }
+      - name: The games
+        run: |
+          curl -sSL -o ie.zip https://github.com/dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip
+          echo "6989342c9b026a00a72a38f23b62a8e6a22cc5de69805cf47d68ac2fec993065 *ie.zip" | sha256sum -c -   # (that release's zip and nothing else, before it runs on the installers)
+          7z x -y -oie ie.zip >/dev/null
+          PATH="$PWD/ie:$PATH" sh tools/ci_games.sh install game && rm -rf install ie ie.zip
+      - name: The mod
+        run: |
+          git clone -q --filter=blob:none https://github.com/daaki85/darksun-obsidian-edition mod
+          git -C mod checkout -q --detach "${{ steps.pick.outputs.mod }}"
+          git -C mod log -1 --format='the mod at %h %cs %s'
+      - name: The zip in Downloads, marked as a browser marks a download
+        shell: pwsh
+        run: |
+          $dl = Join-Path $env:USERPROFILE 'Downloads'
+          New-Item -ItemType Directory -Force $dl | Out-Null
+          $zip = Join-Path $dl 'darksun-recompiled-windows-x64.zip'
+          Compress-Archive -Path rel/darksun-recompiled -DestinationPath $zip -Force
+          Set-Content -Path $zip -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=https://github.com/"
+          Get-Item $zip | Format-List FullName, Length
+          "ZIP=$zip" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Install as a player does, with pictures
+        timeout-minutes: 45
+        run: python tests/windows_install_pictures.py --zip "$ZIP" --sl-dir game/ds1 --rav-dir game/ds2 --mod mod/obsidian-edition --out out/install
+      - name: The pictures and logs, encrypted
+        if: always()
+        run: |
+          mkdir -p pack
+          [ -d out/install ] && cp out/install/* pack/
+          tar -cf shots.tar pack
+          openssl rand -hex 32 | tr -d '\r\n' > k.txt
+          openssl pkeyutl -encrypt -pubin -inkey tests/windows_play/shots-key.pem -pkeyopt rsa_padding_mode:oaep -in k.txt -out key.bin
+          openssl enc -aes-256-cbc -pbkdf2 -pass file:k.txt -in shots.tar -out shots.tar.enc
+          rm -f k.txt shots.tar
+          mkdir -p enc && mv key.bin shots.tar.enc enc/
+          ls -l enc
+          echo "=====KEY-BEGIN====="; base64 -w 76 enc/key.bin; echo "=====KEY-END====="
+          echo "=====SHOTS-BEGIN====="; base64 -w 76 enc/shots.tar.enc; echo "=====SHOTS-END====="
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-install-pictures-encrypted, path: enc, retention-days: 7 }
+      - name: Nothing made from the game left behind
+        if: always()
+        shell: pwsh
+        run: |
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue game, mod, out, pack, 'C:\GOG Games', 'C:\Games'

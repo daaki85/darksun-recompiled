@@ -1,0 +1,441 @@
+#!/usr/bin/env python3
+"""windows_install_pictures.py: pictures of installing the release on Windows, as a player does it,
+for docs/PLAYING.md's "Installing on Windows" (and the README's short version). On the runner's
+real desktop, with the mouse and keys a player has (SendInput) and pictures of the whole screen:
+
+1. The zip in Downloads (marked as downloaded from the internet, as a browser marks it), its
+   right-click menu, and Extract All's window with C:\\Games typed in.
+2. The extracted folder, and dsun.exe double-clicked (opened through the shell, as Explorer opens
+   it): whatever Windows shows for a downloaded program (SmartScreen, or the security warning).
+3. The picker with Wake of the Ravager not found: its button clicked, the folder window, cancelled.
+4. Both games in GOG's folders: the picker (Build), Shattered Lands without the mod chosen, the
+   build question, Build it, the build window as it goes, and the game's first screen.
+5. The Obsidian Edition: the zip extracted into the mod's folder, the picker there (the OBSIDIAN
+   EDITION buttons), Shattered Lands with the mod: the Loader, the build, the game.
+
+    python tests/windows_install_pictures.py --zip Downloads/darksun-recompiled-windows-x64.zip \\
+        --sl-dir game/ds1 --rav-dir game/ds2 --mod mod/obsidian-edition --out out/install
+
+OUT gets NN-<what>.png (the whole screen; the game's pictures among them, so only ever encrypted)
+and windows.txt (each picture's foreground window and visible windows, with their rectangles, for
+cropping). Windows only.
+"""
+import argparse
+import ctypes
+import ctypes.wintypes as wt
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+from PIL import ImageGrab
+
+user32 = ctypes.windll.user32
+kernel32 = ctypes.windll.kernel32
+dwmapi = ctypes.windll.dwmapi
+user32.SetProcessDPIAware()
+
+INPUT_MOUSE, INPUT_KEYBOARD = 0, 1
+MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP = 0x0002, 0x0004
+KEYEVENTF_KEYUP, KEYEVENTF_UNICODE = 0x0002, 0x0004
+VK = {"ESC": 0x1B, "RET": 0x0D, "TAB": 0x09, "SHIFT": 0x10, "CTRL": 0x11, "ALT": 0x12, "F10": 0x79,
+      "A": 0x41, "R": 0x52, "SPACE": 0x20}
+
+
+class MOUSEINPUT(ctypes.Structure):
+    _fields_ = [("dx", wt.LONG), ("dy", wt.LONG), ("mouseData", wt.DWORD), ("dwFlags", wt.DWORD),
+                ("time", wt.DWORD), ("dwExtraInfo", ctypes.c_size_t)]
+
+
+class KEYBDINPUT(ctypes.Structure):
+    _fields_ = [("wVk", wt.WORD), ("wScan", wt.WORD), ("dwFlags", wt.DWORD), ("time", wt.DWORD),
+                ("dwExtraInfo", ctypes.c_size_t)]
+
+
+class _U(ctypes.Union):
+    _fields_ = [("mi", MOUSEINPUT), ("ki", KEYBDINPUT), ("pad", ctypes.c_byte * 32)]
+
+
+class INPUT(ctypes.Structure):
+    _fields_ = [("type", wt.DWORD), ("u", _U)]
+
+
+def send(*inputs):
+    arr = (INPUT * len(inputs))(*inputs)
+    user32.SendInput(len(inputs), arr, ctypes.sizeof(INPUT))
+
+
+def kdown(vk):
+    send(INPUT(INPUT_KEYBOARD, _U(ki=KEYBDINPUT(vk, user32.MapVirtualKeyW(vk, 0), 0, 0, 0))))
+
+
+def kup(vk):
+    send(INPUT(INPUT_KEYBOARD, _U(ki=KEYBDINPUT(vk, user32.MapVirtualKeyW(vk, 0), KEYEVENTF_KEYUP, 0, 0))))
+
+
+def key(vk, *mods, hold=0.08):
+    for m in mods:
+        kdown(m)
+    kdown(vk)
+    time.sleep(hold)
+    kup(vk)
+    for m in reversed(mods):
+        kup(m)
+    time.sleep(0.15)
+
+
+def digit(d):
+    key(0x30 + d)
+
+
+def type_text(s):
+    for ch in s:
+        send(INPUT(INPUT_KEYBOARD, _U(ki=KEYBDINPUT(0, ord(ch), KEYEVENTF_UNICODE, 0, 0))))
+        send(INPUT(INPUT_KEYBOARD, _U(ki=KEYBDINPUT(0, ord(ch), KEYEVENTF_UNICODE | KEYEVENTF_KEYUP, 0, 0))))
+        time.sleep(0.02)
+
+
+def move(x, y):
+    user32.SetCursorPos(int(x), int(y))
+
+
+def click(x, y):
+    move(x, y)
+    time.sleep(0.2)
+    send(INPUT(INPUT_MOUSE, _U(mi=MOUSEINPUT(0, 0, 0, MOUSEEVENTF_LEFTDOWN, 0, 0))))
+    time.sleep(0.12)
+    send(INPUT(INPUT_MOUSE, _U(mi=MOUSEINPUT(0, 0, 0, MOUSEEVENTF_LEFTUP, 0, 0))))
+
+
+def process_name(pid):
+    h = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return "?"
+    buf = ctypes.create_unicode_buffer(1024)
+    n = wt.DWORD(1024)
+    ok = kernel32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n))
+    kernel32.CloseHandle(h)
+    return os.path.basename(buf.value) if ok else "?"
+
+
+def frame(hwnd):
+    """The window's rectangle on the screen as drawn (DWM's bounds, without the invisible borders)."""
+    r = wt.RECT()
+    if dwmapi.DwmGetWindowAttribute(hwnd, 9, ctypes.byref(r), ctypes.sizeof(r)) != 0:  # DWMWA_EXTENDED_FRAME_BOUNDS
+        user32.GetWindowRect(hwnd, ctypes.byref(r))
+    return (r.left, r.top, r.right, r.bottom)
+
+
+def info(hwnd):
+    n = user32.GetWindowTextLengthW(hwnd)
+    title = ctypes.create_unicode_buffer(n + 1)
+    user32.GetWindowTextW(hwnd, title, n + 1)
+    cls = ctypes.create_unicode_buffer(256)
+    user32.GetClassNameW(hwnd, cls, 256)
+    pid = wt.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return title.value, cls.value, process_name(pid.value), pid.value
+
+
+def windows():
+    """Visible top-level windows, top first: (hwnd, title, class, process, pid, frame)."""
+    found = []
+
+    @ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+    def each(hwnd, _):
+        if user32.IsWindowVisible(hwnd):
+            t, c, p, pid = info(hwnd)
+            f = frame(hwnd)
+            if f[2] - f[0] > 20 and f[3] - f[1] > 20:
+                found.append((hwnd, t, c, p, pid, f))
+        return True
+    user32.EnumWindows(each, 0)
+    return found
+
+
+class Run:
+    def __init__(self, out):
+        self.out = out
+        self.n = 0
+        self.notes = open(os.path.join(out, "windows.txt"), "w", encoding="utf-8")
+
+    def shot(self, what):
+        self.n += 1
+        name = f"{self.n:02d}-{what}.png"
+        ImageGrab.grab(all_screens=True).save(os.path.join(self.out, name))
+        fg = user32.GetForegroundWindow()
+        t, c, p, pid = info(fg) if fg else ("", "", "", 0)
+        self.notes.write(f"== {name}\n  foreground {frame(fg) if fg else None} {p} {c!r} {t!r}\n")
+        for hwnd, title, cls, proc, pid, f in windows():
+            self.notes.write(f"  {f} {proc} pid {pid} {cls!r} {title!r}\n")
+        self.notes.flush()
+        print("picture", name, "| foreground:", p, repr(t), flush=True)
+
+
+def wait_for(pred, seconds, step=0.5):
+    end = time.time() + seconds
+    while time.time() < end:
+        got = pred()
+        if got:
+            return got
+        time.sleep(step)
+    return None
+
+
+def find(proc=None, title=None, cls=None, exclude=()):
+    for w in windows():
+        hwnd, t, c, p, pid, f = w
+        if pid in exclude:
+            continue
+        if proc and p.lower() != proc.lower():
+            continue
+        if title and title.lower() not in t.lower():
+            continue
+        if cls and cls != c:
+            continue
+        return w
+    return None
+
+
+def front(w):
+    if w:
+        user32.ShowWindow(w[0], 9)  # SW_RESTORE
+        # (Windows lets a process bring a window forward only after its own input: an Alt tap first)
+        key(VK["ALT"])
+        user32.SetForegroundWindow(w[0])
+        time.sleep(0.8)
+
+
+def close_explorer_windows():
+    for hwnd, t, c, p, pid, f in windows():
+        if p.lower() == "explorer.exe" and c == "CabinetWClass":
+            user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
+    time.sleep(1.5)
+
+
+def kill_dsun():
+    subprocess.run(["taskkill", "/F", "/IM", "dsun.exe", "/T"], capture_output=True)
+    for hwnd, t, c, p, pid, f in windows():
+        if p.lower() in ("python.exe", "pythonw.exe", "py.exe") and pid != os.getpid():
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True)
+    time.sleep(2)
+
+
+def picker_window(exclude=()):
+    w = find(proc="dsun.exe", exclude=exclude)
+    return w if w and w[5][2] - w[5][0] >= 400 else None
+
+
+def extract_with_wizard(run, zip_path, dest, tag):
+    """Explorer's Extract All (the zip's own verb), DEST typed in, Extract pressed."""
+    folder, name = os.path.split(zip_path)
+    ps = ("$s = New-Object -ComObject Shell.Application; "
+          f"$s.Namespace('{folder}').ParseName('{name}').InvokeVerb('extract')")
+    subprocess.Popen(["powershell", "-NoProfile", "-Command", ps])
+    wiz = wait_for(lambda: find(title="Extract Compressed"), 30)
+    if not wiz:
+        run.shot(f"{tag}-no-extract-window")
+        print("FAIL: no Extract Compressed (Zipped) Folders window")
+        return False
+    front(wiz)
+    time.sleep(1)
+    run.shot(f"{tag}-extract-window")
+    key(VK["A"], VK["CTRL"])
+    type_text(dest)
+    time.sleep(0.5)
+    run.shot(f"{tag}-extract-window-typed")
+    key(VK["RET"])
+    # (Show extracted files when complete: Explorer opens the folder it made)
+    got = wait_for(lambda: not find(title="Extract Compressed") and find(cls="CabinetWClass", title=os.path.basename(dest.rstrip("\\"))), 60)
+    time.sleep(2)
+    if got:
+        front(got)
+    run.shot(f"{tag}-extracted")
+    return True
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--zip", required=True)
+    ap.add_argument("--sl-dir", required=True)
+    ap.add_argument("--rav-dir", required=True)
+    ap.add_argument("--mod", required=True)
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+    out = os.path.abspath(a.out)
+    os.makedirs(out, exist_ok=True)
+    run = Run(out)
+    zip_path = os.path.abspath(a.zip)
+    w, h = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
+    print(f"screen {w}x{h}", flush=True)
+    gog = "C:\\GOG Games"
+    sl_gog = os.path.join(gog, "Dark Sun Shattered Lands")
+    rav_gog = os.path.join(gog, "Dark Sun Wake of the Ravager")
+    games = "C:\\Games"
+    try:
+        # Shattered Lands where GOG puts it; Wake of the Ravager elsewhere for now (step 3)
+        os.makedirs(gog, exist_ok=True)
+        shutil.move(os.path.abspath(a.sl_dir), sl_gog)
+        rav_away = os.path.abspath(a.rav_dir)
+        # 1. The zip in Downloads
+        close_explorer_windows()
+        subprocess.Popen(["explorer.exe", "/select,", zip_path])
+        ex = wait_for(lambda: find(cls="CabinetWClass"), 30)
+        time.sleep(3)
+        front(ex)
+        run.shot("zip-in-downloads")
+        key(VK["F10"], VK["SHIFT"])  # (the selected file's right-click menu)
+        time.sleep(2)
+        run.shot("zip-menu")
+        key(VK["ESC"])
+        time.sleep(0.5)
+        key(VK["ESC"])
+        if not extract_with_wizard(run, zip_path, games, "1"):
+            return 1
+        home = os.path.join(games, "darksun-recompiled")
+        dsun = os.path.join(home, "dsun.exe")
+        if not os.path.exists(dsun):
+            print("FAIL: no", dsun)
+            return 1
+        # 2. The folder, and dsun.exe opened as a double-click opens it
+        close_explorer_windows()
+        subprocess.Popen(["explorer.exe", "/select,", dsun])
+        ex = wait_for(lambda: find(cls="CabinetWClass", title="darksun-recompiled"), 30)
+        time.sleep(3)
+        front(ex)
+        run.shot("program-folder")
+        os.startfile(dsun)
+        got = wait_for(lambda: picker_window() or find(proc="smartscreen.exe") or find(title="Security Warning"), 40)
+        time.sleep(2)
+        run.shot("first-start")
+        if got and got[3].lower() == "smartscreen.exe":
+            front(got)
+            run.shot("smartscreen")
+            f = got[5]
+            print("smartscreen window", f, flush=True)
+            # ("More info" is a link under the text at the window's left; "Run anyway" then a
+            # button at the bottom right, beside "Don't run")
+            for i in range(6):
+                key(VK["TAB"])
+                time.sleep(0.6)
+                run.shot(f"smartscreen-tab{i + 1}")
+        elif got and "security warning" in got[1].lower():
+            front(got)
+            run.shot("security-warning")
+            key(VK["R"], VK["ALT"])
+        if not wait_for(lambda: picker_window(), 30):
+            run.shot("no-picker-yet")
+            print("the shell's start brought no picker: started directly", flush=True)
+            for hwnd, t, c, p, pid, f in windows():
+                if p.lower() == "smartscreen.exe":
+                    subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True)
+            subprocess.Popen([dsun], cwd=home)
+        pk = wait_for(lambda: picker_window(), 30)
+        if not pk:
+            run.shot("no-picker")
+            print("FAIL: no picker")
+            return 1
+        # 3. Wake of the Ravager not found: its button, the folder window
+        front(pk)
+        move(pk[5][2] + 40, pk[5][3] - 40)
+        time.sleep(1)
+        run.shot("picker-ravager-not-found")
+        digit(4)
+        time.sleep(0.5)
+        run.shot("picker-ravager-lit")
+        key(VK["RET"])
+        fw = wait_for(lambda: find(cls="#32770", title=""), 15) or wait_for(lambda: find(title="Browse For Folder"), 5)
+        time.sleep(2)
+        run.shot("folder-window")
+        key(VK["ESC"])
+        time.sleep(3)
+        run.shot("after-folder-window")
+        kill_dsun()
+        # 4. Both games in GOG's folders
+        shutil.move(rav_away, rav_gog)
+        ini = os.path.join(home, "dsun.ini")
+        if os.path.exists(ini):
+            print("dsun.ini:\n" + open(ini, encoding="utf-8", errors="replace").read(), flush=True)
+        close_explorer_windows()
+        p = subprocess.Popen([dsun], cwd=home)
+        pk = wait_for(lambda: picker_window(), 30)
+        front(pk)
+        move(pk[5][2] + 40, pk[5][3] - 40)
+        time.sleep(1)
+        run.shot("picker-both-found")
+        digit(3)
+        time.sleep(0.5)
+        run.shot("picker-sl-lit")
+        key(VK["RET"])
+        q = wait_for(lambda: picker_window(exclude=(pk[4],)) or picker_window(), 30)
+        time.sleep(3)
+        q = picker_window()
+        front(q)
+        run.shot("build-question")
+        key(VK["RET"])
+        t0 = time.time()
+        game_seen = None
+        i = 0
+        while time.time() - t0 < 15 * 60:
+            time.sleep(20)
+            i += 1
+            dw = picker_window()
+            title = dw[1] if dw else ""
+            run.shot(f"building-{i:02d}")
+            if dw and "build" not in title.lower() and time.time() - t0 > 30 and "shattered" in title.lower():
+                game_seen = dw
+                break
+        print(f"build: {time.time() - t0:.0f} s, game window {game_seen[1] if game_seen else None!r}", flush=True)
+        time.sleep(15)
+        run.shot("game-started")
+        kill_dsun()
+        # 5. The Obsidian Edition: the zip extracted into the mod's folder
+        mod_home = os.path.join(games, "Dark Sun Obsidian Edition")
+        shutil.copytree(os.path.abspath(a.mod), mod_home)
+        close_explorer_windows()
+        subprocess.Popen(["explorer.exe", mod_home])
+        ex = wait_for(lambda: find(cls="CabinetWClass", title="Dark Sun Obsidian Edition"), 30)
+        time.sleep(3)
+        front(ex)
+        run.shot("mod-folder")
+        if not extract_with_wizard(run, zip_path, mod_home, "5"):
+            return 1
+        mdsun = os.path.join(mod_home, "darksun-recompiled", "dsun.exe")
+        mhome = os.path.dirname(mdsun)
+        p = subprocess.Popen([mdsun], cwd=mhome)
+        pk = wait_for(lambda: picker_window(), 30)
+        front(pk)
+        move(pk[5][2] + 40, pk[5][3] - 40)
+        time.sleep(1)
+        run.shot("mod-picker")
+        digit(1)
+        key(VK["RET"])
+        t0 = time.time()
+        i = 0
+        while time.time() - t0 < 14 * 60:
+            time.sleep(20)
+            i += 1
+            run.shot(f"mod-{i:02d}")
+            ws = [x for x in windows() if x[3].lower() == "dsun.exe"]
+            if any("obsidian edition" in x[1].lower() and "build" not in x[1].lower() for x in ws) and time.time() - t0 > 60:
+                q = [x for x in ws if "build" in x[1].lower()]
+                if not q:
+                    break
+        time.sleep(15)
+        run.shot("mod-game-started")
+        return 0
+    finally:
+        for home in ("C:\\Games\\darksun-recompiled", "C:\\Games\\Dark Sun Obsidian Edition\\darksun-recompiled",
+                     "C:\\Games\\Dark Sun Obsidian Edition"):
+            for log in ("loader.log", "dsun.log", "build.log", "dsun.ini"):
+                path = os.path.join(home, log)
+                if os.path.exists(path):
+                    with open(path, encoding="utf-8", errors="replace") as f:
+                        print(f"{path}:\n" + f.read()[-3000:])
+        kill_dsun()
+        run.notes.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
