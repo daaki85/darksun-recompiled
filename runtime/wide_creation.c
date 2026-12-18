@@ -1016,6 +1016,7 @@ int wide_creation_press(int wx, int wy, int button)
 static void call_game(CPU *cpu, unsigned seg, unsigned off, unsigned arg)
 {
     CPU saved = *cpu;
+    cpu->flags |= FLAG_IF;          /* (the window waits on the mouse and the timer: interrupts on) */
     cpu->sp -= 2; mem_write16(cpu, cpu->ss, cpu->sp, arg);
     cpu->sp -= 2; mem_write16(cpu, cpu->ss, cpu->sp, 0xF000);
     cpu->sp -= 2; mem_write16(cpu, cpu->ss, cpu->sp, 0xFFFF);
