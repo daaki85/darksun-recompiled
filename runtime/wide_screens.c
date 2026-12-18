@@ -94,7 +94,7 @@ typedef struct {
 static PartyText party_text[4];
 static const PartyText *selected_text;
 static int8_t natural_hit[4][2];
-/* (each row's birthday and the year it was born in, the Calendar of Tyr's, after the natural attacks:
+/* (each row's birthday and the year it was born in, the Merchants' Calendar's, after the natural attacks:
  * "16 Fortuary", "Friend's Defiance"; empty from a Loader before them) */
 typedef struct { char day[24], year[40]; } BornText;
 static BornText born_text[4];

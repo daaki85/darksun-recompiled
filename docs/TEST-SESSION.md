@@ -67,7 +67,7 @@ mouse event in `dsun.log` (beside `dsun.exe`); that log settles it.
    the original view walks the party there; a talk's replies light under the pointer; an item
    opened in the inventory shows on its parchment; each member's classes and kits show under the
    inventory's message bar, and the inventory shows Born, the birthday, with the year under it.
-9. **The calendar** (Obsidian Edition 2.21.6 or later). Click the date in the combat log: the game pauses and the Calendar of Tyr
+9. **The calendar** (Obsidian Edition 2.21.6 or later). Click the date in the combat log: the game pauses and the Merchants' Calendar
    opens at today's month. Left and Right turn the months, Home goes back to today, and Escape
    (or Done) closes it and play goes on.
 

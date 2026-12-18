@@ -29,7 +29,7 @@ What changed, newest first. The dates are the commits'.
 **Docs: Codex's second documentation review**
 - PLAYING warns before a first start over saves made in DOSBox, adds a table on switching engines or the mod, says `--transfer` is SSI's transfer, and that the Loader starts the game with your saved options; README's save promise, START-HERE and TEST-SESSION (Celgor or an empty pen, a Born check, the calendar) brought up to date.
 
-**Calendar of Tyr** (both games with the Obsidian Edition Loader)
+**Merchants' Calendar** (both games with the Obsidian Edition Loader)
 - Click the combat log date to pause the game. The calendar runs in the game window, with the festivals
   beside the month in wide view. Done or Escape resumes play.
 
@@ -56,7 +56,7 @@ What changed, newest first. The dates are the commits'.
   capitals (#255). The search now lists only the entry an open reads, once. Test in `tests/dos_files.c`.
 
 **Tyrian birthdays on the wide inventory and creation board** (Daaki; both games; with Obsidian Edition 2.21.6)
-- The wide inventory shows each character's birthday on the Calendar of Tyr and the year they were born, from the
+- The wide inventory shows each character's birthday on the Merchants' Calendar and the year they were born, from the
   Loader's sheet file (a new tail after the natural attacks; an older Loader's file shows no Born line). The rows
   are laid out again as Daaki chose: `AC DEF REAC PSI`, then `THAC0 AGE Born 16 Fortuary` with the year under the
   day; Saving Throws, Skills and Weapons 8 pixels lower, weapon rows 36 apart (four rows start 10 higher).
