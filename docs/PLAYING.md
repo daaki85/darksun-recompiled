@@ -14,62 +14,94 @@ mod](#switching-engines-or-the-mod)).
 
 ## Quick start
 
-1. Install *Dark Sun: Shattered Lands* and/or *Wake of the Ravager* from
-   GOG, as you would to play them in DOSBox.
-2. On Linux, follow [Installing on Linux](#installing-on-linux). On Windows, unzip `darksun-recompiled-windows-x64.zip` anywhere you can write to.
-3. Start `./dsun` on Linux or double-click `dsun.exe` on Windows. In the picker that opens, choose
-   your game: under **Obsidian Edition** to play *Shattered Lands* or *Wake of the Ravager* with the
-   mod (each button marked OBSIDIAN EDITION), or under **Without the mod** to play it as GOG ships it.
-   Click a button, or press its number and then Return; a gold outline and arrow mark the button
-   Return starts. Escape closes the picker.
+### On Windows
 
-   When both games are found, a third heading, **Transfer a party**, follows. With the mod it has
-   **Obsidian Loader** (the mod Loader's transfer, for a party played with the mod) and **SSI
-   transfer** (SSI's own utility, for a party from the original game); without the mod, **SSI
-   transfer** alone (see [Taking a party to Wake of the
-   Ravager](#taking-a-party-to-wake-of-the-ravager)).
+Five steps. The pictures show Windows 11; on Windows 10 the same windows look a little different.
 
-   A button that can't start yet stays in the list and says why:
-   - *Not found yet*: click it and show the program the game's GOG folder (the one with
-     DSUN.EXE). The folder is remembered, and the picker comes back with the game found.
-   - *The mod's folder not found*: an OBSIDIAN EDITION button with no mod in or beside the
-     program's folder. Clicking it says where the program must go.
-4. The first time you start each game, the program asks to build it from your GOG copy: choose
-   **Build it**. The build window shows how far it has got; after a few minutes the game starts by
-   itself.
-   See [The first start: building the game](#the-first-start-building-the-game).
+**1. Install the games.** Install *Dark Sun: Shattered Lands* and/or *Wake of the Ravager* from GOG,
+as you would to play them in DOSBox.
+
+**2. Download the program.** Get `darksun-recompiled-windows-x64.zip` from the
+[latest release](https://github.com/daaki85/darksun-recompiled/releases/latest).
+
+**3. Unzip it.** Right-click the zip and choose **Extract All...**.
+
+![Windows Explorer's Downloads folder with darksun-recompiled-windows-x64.zip right-clicked: the menu's Extract All... item](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/1-extract-all.png)
+
+Type `C:\Games` as the folder and click **Extract**. Any folder you can write to will do, but not
+`C:\Program Files`: the program keeps the games it builds beside itself.
+
+![The Extract Compressed (Zipped) Folders window with C:\Games typed as the folder, and its Extract button](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/2-extract-to.png)
+
+**4. Start it.** Open `C:\Games\darksun-recompiled` and double-click `dsun` (`dsun.exe`).
+
+![Explorer in C:\Games\darksun-recompiled: the builder folder, dsun (the program, selected), the licences, PLAYING.md, README.md and SDL2.dll](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/3-dsun.png)
+
+The first time, Windows may say **Windows protected your PC**, because the program is not signed by a
+known publisher. That is not a virus warning. Click **More info**, then
+**Run anyway**.
+
+![SmartScreen's blue "Windows protected your PC" window, with its More info link](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/4-protected.png)
+
+![The same window after More info: the app dsun.exe, Unknown publisher, and the Run anyway and Don't run buttons](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/5-run-anyway.png)
+
+(If an antivirus program names a *threat*, that is something else: don't override it, and report it
+in the [issue tracker](https://github.com/daaki85/darksun-recompiled/issues) with the release's
+version, the antivirus program and the alert's exact name.)
+
+**5. Choose a game.** Click a game in the window that opens: under **Without the mod** to play it as
+GOG ships it, under **Obsidian Edition** to play it with the mod (see
+[With the Obsidian Edition mod](#with-the-obsidian-edition-mod)).
+
+![The picker with no mod beside the program: 3 Build Shattered Lands and 4 Build Wake of the Ravager, the games as GOG ships them, not built yet; 1 and 2, the games with the Obsidian Edition, say the mod's folder was not found; 5, SSI's party transfer](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/6-picker.png)
+
+The first time you start each game, the program builds it from your copy of the game. Click
+**Build it**, and wait: a few minutes, once. Then the game starts by itself; next time it starts at once.
+
+![The build question for Shattered Lands, with Not now, Build both and Build it](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/7-build-it.png)
+
+![The build window: its meter, the step it is on and the time so far](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/8-building.png)
+
+**A game says *Not found yet*?** The program looks for the games where GOG installs them. If yours is
+somewhere else, click the game's button and choose its folder (the one with `DSUN.EXE` in it). The
+program remembers it.
+
+![The picker with Wake of the Ravager's buttons saying Not found yet: click to show where Wake of the Ravager is](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/9-not-found.png)
+
+![The Browse For Folder window that opens: Where is Dark Sun installed? Pick the game folder with DSUN.EXE in it](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/10-folder-window.png)
+
+### With the Obsidian Edition mod
+
+1. Install the mod as its own README says: extract its zip the same way (for example into
+   `C:\Games`). It needs Python; its *Start Obsidian Edition.bat* offers to install it.
+2. Do step 3 above, but extract the zip **into the mod's folder** (the one with *Start Obsidian
+   Edition.bat*) instead of `C:\Games`: type that folder in Extract All's window.
+
+   ![Extract All's window with the mod's folder typed in: C:\Games\Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.5](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/11-mod-extract.png)
+
+   ![The mod's folder in Explorer with the new darksun-recompiled folder in it, among the mod's own folders (art, docs, dos, dosbox-x, dsloader)](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/12-mod-folder.png)
+
+3. Open that `darksun-recompiled` folder, double-click `dsun`, and click a game marked
+   **OBSIDIAN EDITION**.
+
+   ![The picker inside the mod's folder: 1 Build Shattered Lands and 2 Build Wake of the Ravager, marked OBSIDIAN EDITION, "The whole mod: kits, outfits, shadows, dust"; 3 and 4 the games without the mod; 5 Obsidian Loader and 6 SSI transfer under Transfer a party](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/13-mod-picker.png)
+
+   The mod's Loader opens. The first start builds the mod's game: click **Build it**, and wait a few
+   minutes more than for the game alone. Then the game starts beside the Loader, as it does in DOSBox.
+
+   ![The mod's Loader window, its status line saying it is building Shattered Lands (Obsidian Edition) for Dark Sun Recompiled, and the program's build window in front of it, marked OBSIDIAN EDITION](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/14-mod-building.png)
+
+The mod's *Start Obsidian Edition.bat* uses this program too once it is there
+([how the Loader chooses](#the-obsidian-edition-mod)).
+
+### On Linux
+
+See [Installing on Linux](#installing-on-linux).
 
 **Played in DOSBox before?** Back up your saves first, and don't save into a slot that looks empty
 or old: in *Shattered Lands* DOSBox may have kept the newer copy in the game folder's `cloud_saves`,
 which this program doesn't read. [Switching engines or the mod](#switching-engines-or-the-mod) says
 which copy each engine reads.
-
-**With the Obsidian Edition mod:**
-
-1. Install the mod as its own README says (it needs Python; its *Start
-   Obsidian Edition.bat* offers to install it).
-2. Unzip `darksun-recompiled-windows-x64.zip` **into the mod's folder**
-   (the one with *Start Obsidian Edition.bat*), or next to it. On Linux, see
-   [Installing on Linux](#installing-on-linux).
-3. Start the program as above and click a button marked OBSIDIAN EDITION. The
-   picker hands the start to the mod's Loader, which prepares the mod's
-   files and starts the game on this program with the options saved in its Options tab
-   (kits, the mod's rules, outfits and shadows on the map, dust, scrolling with the middle
-   button and the dice log, unless you switched some off); the Loader's window opens beside
-   the game, as it does in DOSBox. The game window's title then ends
-   in *(Obsidian Edition)*. The first start of each game with the mod builds the mod's game
-   first, and so does the first after a mod update that changes its helper (or a Loader choice
-   that changes the patched game, [below](#the-obsidian-edition-mod)): click **Build it**.
-   *Start Obsidian Edition.bat* works too; which engine it starts is in
-   [The Obsidian Edition mod](#the-obsidian-edition-mod).
-
-**Windows warnings.** Windows SmartScreen may say "Windows protected your PC". That is a notice
-that the program is not signed by a known publisher, not a virus detection. If you downloaded the
-zip from the project's [releases page](https://github.com/daaki85/darksun-recompiled/releases),
-**More info**, then **Run anyway**, starts it. An antivirus *detection* (Windows Security naming a
-threat, say) is a different thing: don't override it. Report it in the
-[issue tracker](https://github.com/daaki85/darksun-recompiled/issues) with the release's version,
-the antivirus program and the alert's exact name.
 
 ## Contents
 
@@ -123,17 +155,17 @@ For *Wake of the Ravager* the program unpacks the CD's files from GOG's
 
 ## Installing on Windows
 
-1. Download `darksun-recompiled-windows-x64.zip` and unzip it anywhere, for
-   example `C:\Games\DarkSunRecompiled`. It holds:
-   - `dsun.exe`, the program, and `SDL2.dll`, which it needs beside it;
-   - `builder`, the builder that makes each game from your copy of it the
-     first time (see [The first start](#the-first-start-building-the-game));
-   - this guide and the licences of the libraries used.
+The [Quick start](#on-windows) has the steps, with pictures. The zip holds one folder,
+`darksun-recompiled`:
 
-   Unzip it somewhere you can write to (not `C:\Program Files`): the games
-   it builds go into a `build` folder beside `dsun.exe`.
-2. Start it as in the [Quick start](#quick-start). The folders it finds or you
-   show it are remembered in `dsun.ini` beside the program.
+- `dsun.exe`, the program, and `SDL2.dll`, which it needs beside it;
+- `builder`, which makes each game from your copy of it the first time (see
+  [The first start](#the-first-start-building-the-game));
+- this guide, the README and the licences of the libraries used.
+
+The games it builds go into a `build` folder beside `dsun.exe`, so unzip it somewhere you can write to
+(not `C:\Program Files`). The game folders it finds, or you show it, are remembered in `dsun.ini`
+beside the program.
 
 ## Installing on Linux
 
@@ -231,8 +263,36 @@ build did: it is the first file to look at when a build stops.
 
 ## Starting a game
 
-Started with no option, the program shows the picker of the [Quick start](#quick-start)
-whenever it has a window to show. Before it does, it looks for each game in this order: `game/ds1`
+### The picker
+
+Started with no option, the program opens the picker. Choose your game: under **Obsidian Edition**
+to play *Shattered Lands* or *Wake of the Ravager* with the mod (each button marked OBSIDIAN
+EDITION), or under **Without the mod** to play it as GOG ships it. Click a button, or press its
+number and then Return; a gold outline and arrow mark the button Return starts. Escape closes the
+picker.
+
+When both games are found, a third heading, **Transfer a party**, follows. With the mod it has
+**Obsidian Loader** (the mod Loader's transfer, for a party played with the mod) and **SSI
+transfer** (SSI's own utility, for a party from the original game); without the mod, **SSI
+transfer** alone (see [Taking a party to Wake of the Ravager](#taking-a-party-to-wake-of-the-ravager)).
+
+A button that can't start yet stays in the list and says why:
+- *Not found yet*: click it and show the program the game's GOG folder (the one with
+  DSUN.EXE). The folder is remembered, and the picker comes back with the game found.
+- *The mod's folder not found*: an OBSIDIAN EDITION button with no mod in or beside the
+  program's folder. Clicking it says where the program must go.
+
+The OBSIDIAN EDITION buttons hand the start to the mod's Loader, which prepares the mod's files and
+starts the game on this program with the options saved in its Options tab (kits, the mod's rules,
+outfits and shadows on the map, dust, scrolling with the middle button and the dice log, unless you
+switched some off); the Loader's window opens beside the game, as it does in DOSBox. The game
+window's title then ends in *(Obsidian Edition)*. The first start of each game with the mod builds
+the mod's game first, and so does the first after a mod update that changes its helper (or a Loader
+choice that changes the patched game, [below](#the-obsidian-edition-mod)).
+
+### Where it looks for the games
+
+Before the picker opens, the program looks for each game in this order: `game/ds1`
 or `game/ds2` beside itself and beside the folder it was started from; the folder remembered in
 `dsun.ini` beside the program; GOG's usual install folders
 (on Windows `GOG Games`, `GOG Galaxy\Games`, also under `Program Files`, and `Games` on drives C
@@ -242,6 +302,8 @@ GOG's name for the game or GOG Galaxy's (`Dark Sun`, `Dark Sun 2`). A game not f
 marked *Not found yet* on the picker and asked for with a folder picker (on Linux, zenity's or
 kdialog's, when one is installed) when its button is clicked; the folder you choose is
 remembered. The picker lights the button chosen last time (`pick=` in `dsun.ini`).
+
+### Starting without the picker
 
 These skip the picker:
 
