@@ -27,6 +27,8 @@ sdl="$(pkg-config --cflags sdl2)"; sdl_libs="$(pkg-config --libs sdl2)"
 cc -O1 -w -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/calendar" tests/calendar.c $sdl_libs
 timeout 10 "$out/calendar" "$out/pages"
 wide_srcs="runtime/wide_screens.c runtime/wide_windows.c runtime/wide_things.c runtime/wide_creation.c runtime/conversation_art.c runtime/ravager_blit.c runtime/shop_shelf.c"
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_look" tests/wide_look.c runtime/conversation_art.c $sdl_libs
+"$out/wide_look"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_rim_panel" tests/wide_rim_panel.c $wide_srcs $sdl_libs
 "$out/wide_rim_panel"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_busy_click" tests/wide_busy_click.c $wide_srcs $sdl_libs
