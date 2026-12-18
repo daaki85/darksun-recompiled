@@ -6,6 +6,14 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.2.6 alpha (18 December 2026; for Obsidian Edition 2.21.6)
 
+**Entry lists for free look in the enemies' turns** (#279, both of the mod's helpers)
+- Entry lists for the mod's DSCLOG `e803e61c` and DSCLOG2 `c237afa3` (daaki85/darksun-obsidian-edition#1058, free look
+  in the foes' turns, and #1065, its fight test, level with #1022/#1053/#1063): `entries/ds1o-e803e61c`, with
+  `entries/ds2o-c237afa3` joined to #282's list (and the stepping-stone lists `ds1o-746e3cf0`, `ds2o-414db2e8`).
+- The wide creation board opens a pick window (PSIONICS, WEAPONS, SPELLS) only from the game's own code with
+  interrupts on, never inside a helper's hook: one opened there was deaf to the mouse (`runtime/bios.c`,
+  `runtime/wide_creation.c`; the `sl-mod-board-*` cases).
+
 **A wider monster Look box with Obsidian Edition's monster details enabled** (#278, Codex's)
 - In widescreen, both games show combat stats beside the original Look rows and expand the box vertically for longer descriptions. Without the mod or with monster details switched off, the original 92-pixel box stays unchanged.
 
