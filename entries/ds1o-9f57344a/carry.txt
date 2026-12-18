@@ -1,4 +1,4 @@
-# helper c6da16e5, loaded at B010h (tools/entries_carry.py)
+# helper 9f57344a, loaded at B010h (tools/entries_carry.py)
 misses 00001
 misses 00002
 misses 000BA
@@ -1131,15 +1131,15 @@ misses @fl_space+0.0000
 misses @fl_plan_far+0.0000
 misses @fig_draws+2Bh=9a5c
 misses @fig_draws+3Eh=2707
-misses @box_put.fresh+27h=367e
 misses @fl_foe+0.0000
+misses @box_put.fresh+27h=6d06
 inside 01C33 01C31 01F5C 304B2 19D2F 15B21 00A00
 inside 01B29 01B27 3053C 19D2F 15B21 00A00
-inside 30CF7 30778 @end+3B1E3h @end+3AAF0h @end+34BEh @end+CF78h 15B21 00A00
+inside 30CF7 30778 @end+3B1D3h @end+3AAE0h @end+34AEh @end+CF68h 15B21 00A00
 inside 180AE 15B21 00A00
-inside 30C5C @ring_px.none+Fh=0b11 30BFF @end+3B841h @end+3ADB0h @end+377Eh @end+D238h 15B21 00A00
-inside 30C68 @ring_px.none+Fh=0b11 30BFF @end+3B841h @end+3ADB0h @end+377Eh @end+D238h 15B21 00A00
-inside 271AB @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label+0.0000 @probe_win+0.0000 26ED8 9F5ED 9F3C0 @end+1A240h
+inside 30C5C @ring_px.put+0.0000 30BFF @end+3B831h @end+3ADA0h @end+376Eh @end+D228h 15B21 00A00
+inside 30C68 @ring_px.put+0.0000 30BFF @end+3B831h @end+3ADA0h @end+376Eh @end+D228h 15B21 00A00
+inside 271AB @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label+0.0000 @probe_win+0.0000 26ED8 9F5ED 9F3C0 @end+1A230h
 inside 094BD 09424 9879D 98097 17DB3 18061 15B21 00A00
 inside 20F30 1998D 19AD6 9879D 98097 17DB3 18061 15B21 00A00
 inside @end+3950h @end+D108h 15B21 00A00
@@ -1197,3 +1197,6 @@ inside @shadow_drain+0.0000 @end+24F79h @end+23659h @end+235E8h @end+54EAh @end+
 inside @tari_bite+0.0000 @end+23659h @end+235E8h @end+54EAh @end+4CC9h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
 inside @cah_hit+0.0000 @end+4CC9h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
 inside @cah_two+0.0000 @end+4CC9h @end+451Dh @end+3E17h 17DB3 18061 15B21 00A00
+inside @wp_reopen_disc+4.58a1 @wp_reopen_disc+0.0000 @framed+0.0000 @probe_wp_class+0.0000 @end+122E3h @end+120EEh 2644A 26417 15B21 00A00
+inside @end+239F5h @end+239F3h @end+17326h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside 180B1 @probe_scroll+0.0000 18061 15B21 00A00
