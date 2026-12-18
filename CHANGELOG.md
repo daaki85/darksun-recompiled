@@ -9,6 +9,10 @@ What changed, newest first. The dates are the commits'.
 - `tests/windows_install_pictures.py` and the `windows-install-pictures` workflow take those pictures again, as a player installs the release, when the steps or their windows change.
 
 **Entry lists for new helper releases** (both of the mod's helpers)
+- Entry lists for the mod's DSCLOG `dcf658f4` and DSCLOG2 `c237afa3` (daaki85/darksun-obsidian-edition#1022, #1053
+  and #1063: the high-level spells, Dragon Kings' slots past 20th, thieves' illusions):
+  `entries/ds1o-dcf658f4`, `entries/ds2o-c237afa3`. `tools/converge_mod.sh` was clean in round 1 for each; the
+  regression suite's 23 cases pass with the mod.
 - Entry lists for the mod's DSCLOG `e04ea710` and DSCLOG2 `10e20c0f` (daaki85/darksun-obsidian-edition#1041: the
   area editor, whose COPY rows cover every region, and DSCLOG2 opening the regions' copies):
   `entries/ds1o-e04ea710`, `entries/ds2o-10e20c0f`. `tools/converge_mod.sh` was clean in round 1 for each; the regression suite's 23 cases pass with the mod.

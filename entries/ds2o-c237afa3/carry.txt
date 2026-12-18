@@ -25,6 +25,7 @@ misses 4092C
 misses 40A39
 misses 441A7
 misses 768F0
+misses @end+2D103h
 misses @end+2F703h
 misses @hdr+0.0000
 misses @int_rand+0.0000
@@ -1017,6 +1018,7 @@ misses @ns_held+0.0000
 misses @end+2DFD3h
 misses @light_outer_radius+0.0000
 misses @stamp_levels+0.0000
+misses @end+2D933h
 misses @end+2DAD3h
 misses @end+2DB33h
 misses @end+2DC03h
@@ -1048,25 +1050,25 @@ misses @end+2DB13h
 misses @con_share_t+0.0000
 misses @prot_scan_t+0.0000
 misses @ws_build_t+0.0000
-misses @fl_wait+0.0000
-misses @fl_hold+0.0000
-misses @fl_view+0.0000
-misses @fl_space+0.0000
-misses @fl_look+0.0000
 misses @rift_cut+0.0000
 misses @sh_rogue_is+0.0000
 misses @sh_high_top+0.0000
 misses @mc_friend+0.0000
+misses @fl_wait+0.0000
+misses @fl_hold+0.0000
+misses @fl_view+0.0000
+misses @fl_space+0.0000
 misses @rw_round+0.0000
 misses @rw_in_t+0.0000
 misses @rw_count_t+0.0000
 misses @wa_tick+0.0000
 misses @mc_friend_t+0.0000
-inside 1D2BB 1D261 @end+DD41h @dk_spheres+11h=4cb9 @pace_draw.low+1h=a2b9 1B9B2 181D4 00A00
-inside 1D2FF 1D261 @end+DD41h @dk_spheres+11h=4cb9 @pace_draw.low+1h=a2b9 1B9B2 181D4 00A00
+misses @fl_look+0.0000
+inside 1D2BB 1D261 @end+DF01h @dk_spheres+11h=4cb9 @pace_draw.low+1h=a2b9 1B9B2 181D4 00A00
+inside 1D2FF 1D261 @end+DF01h @dk_spheres+11h=4cb9 @pace_draw.low+1h=a2b9 1B9B2 181D4 00A00
 inside 1FDAF 1B4D1 1B56B 1B9B2 181D4 00A00
-inside 9F163 9F160 @end+14E67h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
-inside 34B87 @end+123C7h 2AE62 2AE2F 181D4 00A00
+inside 9F163 9F160 @end+15027h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
+inside 34B87 @end+12587h 2AE62 2AE2F 181D4 00A00
 inside @pl_feet_far+1.a12e @fig_keep+0.0000 25A8F 225AE 1D129 @end+D247h @end+23080h 2AE62 2AE2F 181D4 00A00
 inside @end+29493h @end+29490h @end+17367h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @end+25923h @end+25920h @end+17367h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
@@ -1115,6 +1117,11 @@ inside @end+23F83h @end+23F80h @end+153E7h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1
 inside @end+23EA3h @end+23EA0h @end+15857h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @end+23E33h @end+23E30h 9FDC7 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @end+23E23h @end+23E20h @end+13337h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
+inside @end+23B53h @end+23B50h @end+14607h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
+inside @end+23323h @end+23320h @end+17367h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
+inside 1D2BB 1D261 @end+DD41h @dk_spheres+11h=4cb9 @pace_draw.low+1h=a2b9 1B9B2 181D4 00A00
+inside 1D2FF 1D261 @end+DD41h @dk_spheres+11h=4cb9 @pace_draw.low+1h=a2b9 1B9B2 181D4 00A00
+inside 9F163 9F160 @end+14E67h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
+inside 34B87 @end+123C7h 2AE62 2AE2F 181D4 00A00
 inside @end+23A83h @end+23A80h @end+11957h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @end+238E3h @end+238E0h @end+117B7h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
-inside @end+23323h @end+23320h @end+17367h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
