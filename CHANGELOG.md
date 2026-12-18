@@ -4,16 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-<<<<<<< HEAD
 ## 0.2.6 alpha (18 December 2026; for Obsidian Edition 2.21.6)
-=======
-**A wider monster Look box with Obsidian Edition's monster details enabled**
-- In widescreen, both games show combat stats beside the original Look rows and expand the box vertically for longer descriptions. Without the mod or with monster details switched off, the original 92-pixel box stays unchanged.
 
-**Docs: installing on Windows, shorter and with pictures**
-- README and PLAYING's Quick start give the Windows install as four or five plain steps (download, Extract All to `C:\Games`, double-click `dsun`, More info and Run anyway at SmartScreen's box, click a game and Build it), each with a picture from a Windows runner, and the same for the Obsidian Edition (the zip extracted into the mod's folder). The picker's details moved to "Starting a game".
-- `tests/windows_install_pictures.py` and the `windows-install-pictures` workflow take those pictures again, as a player installs the release, when the steps or their windows change.
->>>>>>> origin/main
+**A wider monster Look box with Obsidian Edition's monster details enabled** (#278, Codex's)
+- In widescreen, both games show combat stats beside the original Look rows and expand the box vertically for longer descriptions. Without the mod or with monster details switched off, the original 92-pixel box stays unchanged.
 
 **Entry lists for new helper releases** (#282, both of the mod's helpers)
 - Entry lists for the mod's DSCLOG `dcf658f4` and DSCLOG2 `c237afa3` (daaki85/darksun-obsidian-edition#1022, #1053
