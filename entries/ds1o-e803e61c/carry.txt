@@ -1,4 +1,4 @@
-# helper 9f57344a, loaded at B010h (tools/entries_carry.py)
+# helper e803e61c, loaded at B010h (tools/entries_carry.py)
 misses 00001
 misses 00002
 misses 000BA
@@ -1092,35 +1092,11 @@ misses @night_sight+0.0000
 misses @pk_pack+0.0000
 misses @pk_init+0.0000
 misses @pk_icon+0.0000
-misses @pick_spells.one+Eh=80b9
 misses @psi_on+0.0000
 misses @board_weapons+0.0000
 misses @board_put+0.0000
 misses @race_save+0.0000
 misses @race_bonus+0.0000
-misses @th_hit.diff+1Dh=e230
-misses @th_hit.part+17h=6741
-misses @rainbow_hurt.free+28h=68a6
-misses @chill_undead+4Fh=4172
-misses @shadow_drain.drain+5Ah=3920
-misses @djinn_turn+79h=c3cc
-misses @djinn_turn+9Dh=e0a0
-misses @rp_pass.level+16h=c488
-misses @rp_pass.level+22h=0e6b
-misses @rp_cast_at+71h=8564
-misses @stink_hit+4Ch=bbfa
-misses @stink_hit+90h=39e4
-misses @stink_hit+C4h=1063
-misses @reach_line+38h=c404
-misses @unseen.who+Ah=0511
-misses @aoo_near.each+4Bh=2a6a
-misses @aoo_near.each+5Ah=cf1c
-misses @aoo_near.each+71h=6b74
-misses @aoo_near.each+81h=3920
-misses @tu_site.done+47h=ff81
-misses @ns_blow.rolled+35h=dd91
-misses @ns_npp+3Ah=65cc
-misses @fig_draws+10h=0f79
 misses @fl_wait+0.0000
 misses @free_look+0.0000
 misses @fl_hold+0.0000
@@ -1129,10 +1105,34 @@ misses @fl_step+0.0000
 misses @fl_view+0.0000
 misses @fl_space+0.0000
 misses @fl_plan_far+0.0000
-misses @fig_draws+2Bh=9a5c
-misses @fig_draws+3Eh=2707
 misses @fl_foe+0.0000
-misses @box_put.fresh+27h=6d06
+misses @pick_spells.one+Eh=a2d1
+misses @th_hit.diff+1Dh=bc23
+misses @th_hit.part+17h=f606
+misses @tu_site.done+47h=cb59
+misses @rainbow_hurt.free+28h=1570
+misses @chill_undead+4Fh=984c
+misses @shadow_drain.drain+5Ah=6160
+misses @djinn_turn+79h=b2ac
+misses @djinn_turn+9Dh=484b
+misses @rp_pass.level+16h=0b36
+misses @rp_pass.level+22h=4c50
+misses @rp_cast_at+71h=4b5d
+misses @stink_hit+4Ch=f3c8
+misses @stink_hit+90h=6b7d
+misses @stink_hit+C4h=16b6
+misses @reach_line+38h=0734
+misses @unseen.who+Ah=111e
+misses @aoo_near.each+4Bh=6a21
+misses @aoo_near.each+5Ah=883a
+misses @aoo_near.each+71h=ecbf
+misses @aoo_near.each+81h=2b40
+misses @ns_blow.rolled+35h=50f5
+misses @box_put.fresh+27h=fc72
+misses @ns_npp+3Ah=180a
+misses @fig_draws+10h=ae3d
+misses @fig_draws+2Bh=4eb6
+misses @fig_draws+3Eh=3f48
 inside 01C33 01C31 01F5C 304B2 19D2F 15B21 00A00
 inside 01B29 01B27 3053C 19D2F 15B21 00A00
 inside 30CF7 30778 @end+3B1D3h @end+3AAE0h @end+34AEh @end+CF68h 15B21 00A00
@@ -1371,3 +1371,5 @@ inside @end+1F575h @end+1F573h @end+157F6h 06925 04F98 04E71 04DD1 1C337 1BCBD 1
 inside @end+1F3A5h @end+1F3A3h 9FD86 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
 inside @end+1F435h @end+1F433h @end+12D66h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
 inside @end+1F395h @end+1F393h @end+F146h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @end+1EFB5h @end+1EFB3h @end+128E6h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @end+1DA0h @end+1D9Eh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
