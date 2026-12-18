@@ -135,7 +135,7 @@ window, so the board is taken from the newest of the last few pictures without t
   (the label gold, the day white), the year the character was born on the line under the day at the same x
   (`BORN_YEAR_Y` 348); Saving Throws, Skills, Weapons and what follows are 8 pixels lower (`SHEET_DROP`), the
   weapon rows 36 apart (`WEAPON_ROW_H`, as the saving throws), started 10 higher when there are four (a thri-kreen's
-  two hands, a missile and its bite). The birthday is the Calendar of Tyr's, the Loader's (`tyrcalendar.py`).
+  two hands, a missile and its bite). The birthday is the Merchants' Calendar's, the Loader's (`tyrcalendar.py`).
 
 That text is the Loader's (its `widesheet.py`), in two files named in environment variables:
 `DS_WIDE_SHEETS` (`DSS1`: each member's classes, kits, languages and natural attacks, then each member's birthday
@@ -316,7 +316,7 @@ needed; CI runs it). `DS_WIDE_PROBE=1` logs every change of screen word and wind
 picture it is compared with (64,000 little-endian words, FFFEh HUD, FFFFh pointer), the mask
 (64,000 bytes) and the palette (256 ARGB words).
 
-## Calendar of Tyr
+## Merchants' Calendar
 
 The Obsidian Edition Loader handles a date click in the log. It reads the character creation
 art and font from the installed game. A private file named by `DS_CALENDAR` belongs to one launch.

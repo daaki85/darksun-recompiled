@@ -48,7 +48,7 @@ What changed, newest first. The dates are the commits'.
   detection: report it); the transfer section; the wide map's rim clicks. Links to other pages work from the
   unzipped folder.
 
-**Calendar of Tyr** (Codex's #264; both games with the Obsidian Edition Loader, with its #977)
+**Merchants' Calendar** (Codex's #264; both games with the Obsidian Edition Loader, with its #977; named after the book by #283)
 - Click the combat log date to pause the game. The calendar runs in the game window, with the festivals
   beside the month in wide view. Done or Escape resumes play.
 
@@ -92,7 +92,7 @@ What changed, newest first. The dates are the commits'.
   capitals (#255). The search now lists only the entry an open reads, once. Test in `tests/dos_files.c`.
 
 **Tyrian birthdays on the wide inventory and creation board** (Daaki; both games; with Obsidian Edition 2.21.6)
-- The wide inventory shows each character's birthday on the Calendar of Tyr and the year they were born, from the
+- The wide inventory shows each character's birthday on the Merchants' Calendar and the year they were born, from the
   Loader's sheet file (a new tail after the natural attacks; an older Loader's file shows no Born line). The rows
   are laid out again as Daaki chose: `AC DEF REAC PSI`, then `THAC0 AGE Born 16 Fortuary` with the year under the
   day; Saving Throws, Skills and Weapons 8 pixels lower, weapon rows 36 apart (four rows start 10 higher).

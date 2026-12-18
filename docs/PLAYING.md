@@ -398,7 +398,7 @@ folder could not be written, and the next start unpacks again.
   by the game (in the wide view, where the game cannot be told where the mouse is, the program
   draws the game's pointer shape there itself). The right button opens the games' pop-up menus (on the
   character roster, a right click on a slot gives NEW / ADD / CANCEL).
-- **The Calendar of Tyr** (both games, started through the Obsidian Edition's Loader 2.21.6 or
+- **The Merchants' Calendar** (both games, started through the Obsidian Edition's Loader 2.21.6 or
   later): click the date in the combat log. The game pauses and the calendar opens in the game
   window at today's month; Left and Right (or its buttons) turn the months, Home goes back to today,
   and Done or Escape resumes play. In the wide view the festivals are beside the month.
