@@ -89,31 +89,29 @@ You need *Dark Sun: Shattered Lands* and/or *Wake of the Ravager* from GOG, inst
 Windows 10 or 11 or an x86-64 Linux, and about 150 MB free beside the program. There is no macOS
 build.
 
-**Windows:** unzip `darksun-recompiled-windows-x64.zip` somewhere you can write to (not
-`C:\Program Files`) and double-click `dsun.exe`. Its picker has four buttons, each game with the Obsidian Edition and
-without the mod, and, when both games are found, the party transfer under **Transfer a party**
-(two buttons with the mod: **Obsidian Loader** and **SSI transfer**). A game it hasn't found
-says *Not found yet*: click it and show the program the game's GOG folder. The first start of each
-game asks to build it: click **Build it**. The zip carries a compiler (GCC) for that, so there is
-nothing else to install.
+**Windows** ([the steps with pictures](docs/PLAYING.md#on-windows)):
 
-Windows SmartScreen may say "Windows protected your PC" because the program is not signed by a
-known publisher. That notice is not a virus detection: for a zip from the
-[releases page](https://github.com/daaki85/darksun-recompiled/releases), **More info**, then
-**Run anyway**, starts it. If an antivirus program reports a detection, don't override it: report
-it in the [issue tracker](https://github.com/daaki85/darksun-recompiled/issues) with the release's
-version, the antivirus program and the alert's exact name.
+1. Download `darksun-recompiled-windows-x64.zip` from the
+   [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest).
+2. Right-click it, choose **Extract All...**, type `C:\Games` and click **Extract** (any folder you can
+   write to, but not `C:\Program Files`).
+3. Open `C:\Games\darksun-recompiled` and double-click `dsun`. If Windows says "Windows protected
+   your PC" (the program isn't signed; it is not a virus warning): **More info**, then **Run anyway**.
+4. Click a game. The first time, click **Build it** and wait a few minutes while it builds the game
+   from your copy. Then the game starts; next time it starts at once.
+
+A game that says *Not found yet*: click it and choose the game's folder (the one with `DSUN.EXE`).
+If an antivirus program names a threat, don't override it: report it in the
+[issue tracker](https://github.com/daaki85/darksun-recompiled/issues) with the release's version,
+the antivirus program and the alert's exact name.
+
+**With the Obsidian Edition:** install the mod as its own README says, extract the zip **into the
+mod's folder** (the one with *Start Obsidian Edition.bat*) instead of `C:\Games`, and click a game
+marked OBSIDIAN EDITION ([with pictures](docs/PLAYING.md#with-the-obsidian-edition-mod)).
 
 **Linux:** extract `darksun-recompiled-linux-x64.tar.gz` in a writable folder and start
 `./darksun-recompiled/dsun`. It needs SDL2, Python 3 and GCC; Ubuntu, Fedora and Steam Deck
 Desktop Mode setup is in [Installing on Linux](docs/PLAYING.md#installing-on-linux).
-
-**With the Obsidian Edition:** install the mod as its own README says, then unzip this program
-**into the mod's folder** (the one with *Start Obsidian Edition.bat*) or next to it, and click a
-button marked OBSIDIAN EDITION. The mod's *Start Obsidian Edition.bat* uses this program too once
-it is there, unless its Options tab names a DOSBox engine or its Loader was told `--dosbox`
-([how the Loader chooses](docs/PLAYING.md#the-obsidian-edition-mod)). The first start with the
-mod, and the first after a mod update with a new helper, builds the mod's game first.
 
 [docs/PLAYING.md](docs/PLAYING.md) is the full guide: the first build, starting each game, the
 window and its keys (**F11** or **Alt+Enter** for full screen), saves, sound, the mod, and what
