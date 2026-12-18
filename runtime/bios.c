@@ -279,8 +279,10 @@ void recomp_tick(CPU *cpu)
     peek_tick(cpu);
     wide_sample_windows(cpu);
     /* (the creation board's pick buttons open the game's own windows here, on the game's thread
-     * and outside an interrupt: wide_creation.c) */
-    if (!g_in_irq) wide_creation_tick(cpu);
+     * and outside an interrupt: wide_creation.c. Not in a guest handler either: a tick inside one of
+     * the helper's INT sites (the free look's pass in the main loop, 2026-12-18) opened the window with
+     * the INT's interrupts off, and no mouse or timer reached it) */
+    if (bios_game_level()) wide_creation_tick(cpu);
     { static int dbg = -1; static unsigned n; static uint64_t last; if (dbg < 0) dbg = getenv("DS_TRACE_MOUSE") != NULL;
       if (dbg) { n++; if (host_us() - last > 1000000) { last = host_us(); fprintf(stderr, "[mouse] %u tick polls in the last second (cs:ip %04X:%04X in_irq %d IF %d)\n", n, cpu->cs, cpu->ip, g_in_irq, (cpu->flags & FLAG_IF) != 0); n = 0; } } }
     if (g_want_backtrace) {
