@@ -482,7 +482,7 @@ research/RAVAGER-REDRAW-WRITES.md and research/SL-WIDE-REDRAW-WRITES.md.
 - The Obsidian Edition's Loader hands the wide screens their text in files it names in
   environment variables: `DS_WIDE_CREATION` ([the creation parchment](WIDE-SCREENS.md#character-creation)),
   `DS_WIDE_ITEMS` and `DS_WIDE_SHEETS` ([the inventory board](WIDE-SCREENS.md#the-inventory-and-shop-board)),
-  and `DS_CALENDAR` ([the Calendar of Tyr](WIDE-SCREENS.md#calendar-of-tyr)).
+  and `DS_CALENDAR` ([the Merchants' Calendar](WIDE-SCREENS.md#merchants-calendar)).
 
 ## Checking the translation
 
