@@ -8,6 +8,11 @@ What changed, newest first. The dates are the commits'.
 - README and PLAYING's Quick start give the Windows install as four or five plain steps (download, Extract All to `C:\Games`, double-click `dsun`, More info and Run anyway at SmartScreen's box, click a game and Build it), each with a picture from a Windows runner, and the same for the Obsidian Edition (the zip extracted into the mod's folder). The picker's details moved to "Starting a game".
 - `tests/windows_install_pictures.py` and the `windows-install-pictures` workflow take those pictures again, as a player installs the release, when the steps or their windows change.
 
+**Entry lists for new helper releases** (both of the mod's helpers)
+- Entry lists for the mod's DSCLOG `e04ea710` and DSCLOG2 `10e20c0f` (daaki85/darksun-obsidian-edition#1041: the
+  area editor, whose COPY rows cover every region, and DSCLOG2 opening the regions' copies):
+  `entries/ds1o-e04ea710`, `entries/ds2o-10e20c0f`. `tools/converge_mod.sh` was clean in round 1 for each; the regression suite's 23 cases pass with the mod.
+
 **Docs: the order `creation_subjects` tries** (Codex's #276)
 - `runtime/wide_creation.h` now gives the order: the kit's entry, then a two- or three-class combination's own entry, then one entry for each class the index has. It also says how many each case returns. Before, the comment said a multiclass character always got one record for each class.
 
