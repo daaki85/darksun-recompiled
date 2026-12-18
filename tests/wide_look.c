@@ -31,7 +31,7 @@ static void check(int rav)
     mem_write16(&cpu,thing,off+1,6);
     mem_write32(&cpu,ds,rav?0x19c9:0x1665,0x50000000);
     mem_write32(&cpu,ds,rav?0x19c5:0x1661,0x60000000);
-    unsigned rec=0x50000+6*(rav?0x31:0x3a), sheet=0x60000+2*(rav?0x42:0x47);
+    unsigned rec=0x50000+6*(rav?0x31:0x3a), sheet=0x60000+2*(rav?0x48:0x47);
     memory[rec]=27;
     memory[rec+4]=2;
     memory[rec+(rav?0x16:0x1f)]=254;
@@ -39,7 +39,7 @@ static void check(int rav)
     memory[sheet+(rav?0x23:0x29)]=30;
     memory[sheet+(rav?0x14:0x1a)]=9;
     read_look(&cpu,ds,rav);
-    assert(!strcmp(look_text,"HP: 27/45\nTHAC0: -2\nMagic resist: 30%\nChaotic evil"));
+    assert(!*look_text && !*look_details);
 
     game.tsr_code=hdr;
     memcpy(memory+hdr*16,rav?"DSCLOGR1":"DSCLOGvf",8);
@@ -49,12 +49,14 @@ static void check(int rav)
     mem_write16(&cpu,hdr,1834,0xc000);
     memset(memory+0xc0100,'W',LOOK_SIZE-1);
     memory[0xc0100+LOOK_SIZE-2]='!';
-    look_text[0]=0;
+    /* A completed reply must stay hidden while the option is off. */
+    mem_write16(&cpu,hdr,152,7);
     read_look(&cpu,ds,rav);
-    assert(!look_text[0]);
+    assert(!*look_text && !*look_details);
+    mem_write16(&cpu,hdr,152,6);
     mem_write16(&cpu,hdr,160,1);
     read_look(&cpu,ds,rav);
-    assert(!look_text[0]);
+    assert(!*look_text && !*look_details);
     mem_write16(&cpu,hdr,152,7);
     read_look(&cpu,ds,rav);
     assert(strlen(look_details)==LOOK_SIZE-1);
@@ -65,7 +67,7 @@ static void check(int rav)
     mem_write16(&cpu,hdr,156,0x900);
     strcpy((char *)memory+hdr*16+0x900,"HP27/45 AC-3|THAC0 -2 AL CE");
     read_look(&cpu,ds,rav);
-    assert(strstr(look_text,"AC: -3\nTHAC0: -2") && !*look_details);
+    assert(!strcmp(look_text,"HP: 27/45\nAC: -3\nTHAC0: -2\nMagic resist: 30%\nChaotic evil") && !*look_details);
     memset(memory+0xc0100,'W',LOOK_SIZE-1);
     read_look(&cpu,ds,rav);
 
@@ -78,22 +80,29 @@ static void check(int rav)
     memset(mask,1,sizeof mask);
     memset(live,1,sizeof live);
     for (int i=0;i<256;i++) palette[i]=0xff000000u+i;
-    for (int x=0;x<=228;x+=114) {
+    for (int x=0;x<=228;x+=76) {
         PanelRect box={x,123,92,77};
         windows.boxes[0]=box;
         look_box.w=0;
-        if (x==114) {
+        if (x==76) {
             look_description("Example: HP 64/72, AC -4, THAC0 7, 2 attacks a round, magic resistance 25 pct, chaotic evil. Half damage from fire. Immune to cold.");
             assert(!strcmp(look_text,"HP 64/72\nAC -4\nTHAC0 7\n2 APR\nMR 25%\nChaotic evil"));
             assert(!strcmp(look_details,"Half damage from fire.\nImmune to cold."));
         }
+        if (x==152) {
+            memory[0xc0100]=0;
+            read_look(&cpu,ds,rav);
+        }
         if (x==228) {
             game.tsr_code=0;
             read_look(&cpu,ds,rav);
-            assert(!*look_details);
+            assert(!*look_text && !*look_details);
+            layout_look(box);
+            assert(!look_box.w && windows.boxes[0].w==92);
+            continue;
         }
         layout_look(box);
-        if (x==228) assert(look_scale==WINDOW_SCALE && look_box.h==box.h*5);
+        if (x==152) assert(look_scale==WINDOW_SCALE && look_box.h==box.h*5);
         else assert(look_box.h>box.h*5);
         assert(look_box.w==910 && look_box.w>box.w*5 && look_box.x>=40 && look_box.x+look_box.w<=1880);
         assert(look_box.y>=40 && look_box.y+look_box.h<=1040);

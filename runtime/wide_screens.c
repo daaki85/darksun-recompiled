@@ -480,6 +480,11 @@ static void look_description(const char *full)
 static void read_look(CPU *cpu,unsigned ds,int ravager)
 {
     look_text[0]=look_details[0]=0;
+    /* Only the Loader's monster details option enables the wider window. */
+    unsigned hdr=g_game->tsr_code;
+    if (!hdr || hdr*16+1836>MEM_SIZE || memcmp(cpu->mem+hdr*16,ravager?"DSCLOGR1":"DSCLOGvf",8) ||
+        !mem_read16(cpu,hdr,160)) return;
+
     unsigned who=mem_read16(cpu,ds,ravager?0x8ca:0x844);
     if (who>=(ravager?RAV_THINGS_MAX:SL_THINGS_MAX)) return;
     unsigned seg=g_game->entry_cs+(ravager?0x3f49:0x3972);
@@ -490,27 +495,22 @@ static void read_look(CPU *cpu,unsigned ds,int ravager)
     /* DSCLOG and DSCLOG2 keep the longer description for the dialogue
      * after Look closes. Only use a completed reply for this target. */
     char armour[16]="";
-    unsigned hdr=g_game->tsr_code;
-    if (hdr) {
-        if (hdr*16+1836>MEM_SIZE || memcmp(cpu->mem+hdr*16,ravager?"DSCLOGR1":"DSCLOGvf",8) ||
-            !mem_read16(cpu,hdr,160) || mem_read16(cpu,hdr,154)!=who ||
-            mem_read16(cpu,hdr,150)!=mem_read16(cpu,hdr,152)) return;
-        unsigned tail=mem_read16(cpu,hdr,1834), full=mem_read16(cpu,hdr,158);
-        unsigned at=tail*16+full;
-        if (tail && full && at+LOOK_SIZE<=MEM_SIZE && cpu->mem[at] && memchr(cpu->mem+at,0,LOOK_SIZE)) {
-            look_description((const char *)cpu->mem+at);
-            return;
-        }
-        /* Ordinary enemies only get a short reply. Preserve the Loader's
-         * counted AC when moving its HP and THAC0 rows into the summary. */
-        unsigned base=hdr*16-mem_read16(cpu,hdr,20),off=mem_read16(cpu,hdr,156);
-        if (off && base<MEM_SIZE && base+off+80<=MEM_SIZE) {
-            const char *line=(const char *)cpu->mem+base+off;
-            const char *ac=memchr(line,0,80)?strstr(line," AC"):NULL;
-            int score;
-            if (ac && sscanf(ac," AC%4d",&score)==1)
-                snprintf(armour,sizeof armour,"AC: %d\n",score);
-        }
+    if (mem_read16(cpu,hdr,154)!=who || mem_read16(cpu,hdr,150)!=mem_read16(cpu,hdr,152)) return;
+    unsigned tail=mem_read16(cpu,hdr,1834), full=mem_read16(cpu,hdr,158);
+    unsigned at=tail*16+full;
+    if (tail && full && at+LOOK_SIZE<=MEM_SIZE && cpu->mem[at] && memchr(cpu->mem+at,0,LOOK_SIZE)) {
+        look_description((const char *)cpu->mem+at);
+        return;
+    }
+    /* Ordinary enemies only get a short reply. Preserve the Loader's
+     * counted AC when moving its HP and THAC0 rows into the summary. */
+    unsigned base=hdr*16-mem_read16(cpu,hdr,20),short_off=mem_read16(cpu,hdr,156);
+    if (short_off && base<MEM_SIZE && base+short_off+80<=MEM_SIZE) {
+        const char *line=(const char *)cpu->mem+base+short_off;
+        const char *ac=memchr(line,0,80)?strstr(line," AC"):NULL;
+        int score;
+        if (ac && sscanf(ac," AC%4d",&score)==1)
+            snprintf(armour,sizeof armour,"AC: %d\n",score);
     }
 
     unsigned creatures=mem_read32(cpu,ds,ravager?0x19c9:0x1665);
@@ -520,7 +520,7 @@ static void read_look(CPU *cpu,unsigned ds,int ravager)
     if (!creatures || !sheets || !guest_data(rec,stride)) return;
     const uint8_t *c=cpu->mem+rec;
     unsigned index=c[4]+256*c[5];
-    stride=ravager?(hdr?0x48:0x42):0x47;
+    stride=ravager?0x48:0x47;
     unsigned sheet=(sheets>>16)*16+(sheets&65535)+index*stride;
     if (!guest_data(sheet,stride)) return;
     const uint8_t *s=cpu->mem+sheet;
