@@ -67,7 +67,16 @@ static void check(int rav)
     mem_write16(&cpu,hdr,156,0x900);
     strcpy((char *)memory+hdr*16+0x900,"HP27/45 AC-3|THAC0 -2 AL CE");
     read_look(&cpu,ds,rav);
-    assert(!strcmp(look_text,"HP: 27/45\nAC: -3\nTHAC0: -2\nMagic resist: 30%\nChaotic evil") && !*look_details);
+    assert(!strcmp(look_text,"HP 27/45\nAC -3\nTHAC0 -2\nMR 30%\nChaotic evil") && !*look_details);
+    memory[sheet+(rav?0x23:0x29)]=0;
+    read_look(&cpu,ds,rav);
+    assert(!strcmp(look_text,"HP 27/45\nAC -3\nTHAC0 -2\nChaotic evil"));
+    char short_text[LOOK_SIZE];
+    strcpy(short_text,look_text);
+    look_description("Example: HP 27/45, AC -3, THAC0 -2, magic resistance 0 pct, chaotic evil. Immune to cold.");
+    assert(!strcmp(look_text,short_text));
+    look_description("Example: HP 27/45, AC -3, THAC0 -2, magic resistance 0%. Immune to cold.");
+    assert(!strcmp(look_text,"HP 27/45\nAC -3\nTHAC0 -2"));
     memset(memory+0xc0100,'W',LOOK_SIZE-1);
     read_look(&cpu,ds,rav);
 
@@ -110,8 +119,26 @@ static void check(int rav)
         int button=(box.y+67)*320+box.x+78;
         live[button]=2;
         live[(box.y+66)*320+box.x+58]=3; /* right tip of third diamond */
+        /* Mark the end of the last status row and the map behind the corner. */
+        if (x==152) {
+            /* Six native rows, as on a Thug with two clubs. */
+            int ink=rav?0xf3:31;
+            conversation_line(pixels,0,0,"THAC0",1,ink);
+            for (int j=2;j<8;j++) for (int i=0;i<50;i++)
+                if (pixels[j*1920+i]==ink) live[(box.y+51+j)*320+box.x+6+i]=ink;
+            assert(look_stat_row(live,ink,box.x+6,box.y+51,"THAC0"));
+            memset(pixels,0,sizeof pixels);
+        }
+        live[(box.y+58)*320+box.x+56]=4;
+        live[box.y*320+box.x+91]=5;
         draw_look(pixels,palette,live,mask,box);
         int right=look_box.x+look_box.w,bottom=look_box.y+look_box.h;
+        assert(!pixels[look_box.y*1920+right-1]);
+        assert(pixels[look_box.y*1920+right-6*5]==palette[1]);
+        /* Keep a real sixth row, but remove every pixel of a redundant one. */
+        assert((pixels[(look_box.y+58*5)*1920+look_box.x+56*5]==palette[4])==(x!=152));
+        if (look_box.h>77*5)
+            assert(pixels[(bottom-19*5)*1920+look_box.x+56*5]!=palette[4]);
         int gx,gy;
         assert(pixels[(bottom-55)*1920+look_box.x+58*5]==palette[3]);
         assert(pixels[(bottom-50)*1920+right-70]==palette[2]);

@@ -464,7 +464,9 @@ static void look_description(const char *full)
      * the DOS dialogue printer. The wide font can print the sign. */
     char *out=look_text;
     for (const char *p=look_text;*p;) {
-        if (!strncmp(p,", ",2)) { *out++='\n'; p+=2; }
+        if (!strncmp(p,", magic resistance 0 pct",24)) p+=24;
+        else if (!strncmp(p,", magic resistance 0%",21)) p+=21;
+        else if (!strncmp(p,", ",2)) { *out++='\n'; p+=2; }
         else if (!strncmp(p,"magic resistance ",17)) { memcpy(out,"MR ",3); out+=3; p+=17; }
         else if (!strncmp(p," pct",4)) { *out++='%'; p+=4; }
         else if (!strncmp(p," attacks a round",16)) { memcpy(out," APR",4); out+=4; p+=16; }
@@ -510,7 +512,7 @@ static void read_look(CPU *cpu,unsigned ds,int ravager)
         const char *ac=memchr(line,0,80)?strstr(line," AC"):NULL;
         int score;
         if (ac && sscanf(ac," AC%4d",&score)==1)
-            snprintf(armour,sizeof armour,"AC: %d\n",score);
+            snprintf(armour,sizeof armour,"AC %d\n",score);
     }
 
     unsigned creatures=mem_read32(cpu,ds,ravager?0x19c9:0x1665);
@@ -527,15 +529,19 @@ static void read_look(CPU *cpu,unsigned ds,int ravager)
     static const char *alignment[]={"","Lawful good","Lawful neutral","Lawful evil",
         "Neutral good","True neutral","Neutral evil","Chaotic good","Chaotic neutral","Chaotic evil"};
     unsigned al=s[ravager?0x14:0x1a];
-    snprintf(look_text,sizeof look_text,"HP: %d/%d\n%sTHAC0: %d\nMagic resist: %u%%%s%s",
+    unsigned mr=s[ravager?0x23:0x29];
+    char resistance[16]="";
+    if (mr) snprintf(resistance,sizeof resistance,"\nMR %u%%",mr);
+    snprintf(look_text,sizeof look_text,"HP %d/%d\n%sTHAC0 %d%s%s%s",
              (int16_t)(c[0]+256*c[1]),(int16_t)(s[8]+256*s[9]),armour,(int8_t)c[ravager?0x16:0x1f],
-             s[ravager?0x23:0x29],al && al<=9?"\n":"",al<=9?alignment[al]:"");
+             resistance,al && al<=9?"\n":"",al<=9?alignment[al]:"");
 }
 
 /* The 92x77 Look window has a live health bar across the top, status
- * rows below it and controls in the last 19 rows. Extend the original
+ * rows below it and controls in the last 18 rows. Extend the original
  * artwork between those controls, keeping each button at native scale. */
-enum { LOOK_FOOT=58, LOOK_SPLIT=60, LOOK_COLUMN=93 };
+/* The last status row includes its shadow at y=58. */
+enum { LOOK_FOOT=59, LOOK_CONTROLS=77-LOOK_FOOT, LOOK_SPLIT=60, LOOK_COLUMN=93 };
 static PanelRect look_box;
 static int look_scale,look_body_y;
 
@@ -549,15 +555,15 @@ static void layout_look(PanelRect box)
     PanelRect body={0,0,(width-12)*WINDOW_SCALE,0};
     for (look_scale=WINDOW_SCALE;look_scale>=2;look_scale--) {
         look_body_y=LOOK_FOOT;
-        for (;look_body_y<=181;look_body_y++) {
+        for (;look_body_y<=200-LOOK_CONTROLS;look_body_y++) {
             stats.h=(look_body_y-16)*WINDOW_SCALE;
             if (look_status_text(NULL,stats,look_text,0,look_scale)) break;
         }
-        if (look_body_y>181) continue;
-        height=look_body_y+19;
+        if (look_body_y>200-LOOK_CONTROLS) continue;
+        height=look_body_y+LOOK_CONTROLS;
         if (!*look_details) break;
         for (height+=6;height<=200;height++) {
-            body.h=(height-look_body_y-25)*WINDOW_SCALE;
+            body.h=(height-look_body_y-LOOK_CONTROLS-6)*WINDOW_SCALE;
             if (look_status_text(NULL,body,look_details,0,look_scale)) break;
         }
         if (height<=200) break;
@@ -598,7 +604,7 @@ static void draw_look(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
     int width=look_box.w/WINDOW_SCALE,height=look_box.h/WINDOW_SCALE;
     int colour_index=sequel?0xf3:31;
     int rows[4]={0,1,2,3},hide_mr=0;
-    if ((*look_details && *look_text) || strstr(look_text,"\nAC: ")) {
+    if ((*look_details && *look_text) || strstr(look_text,"\nAC ")) {
         int count=0;
         for (int i=0;i<4;i++) {
             int x=box.x+6,y=box.y+30+7*i;
@@ -612,7 +618,7 @@ static void draw_look(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
         int sx,sy;
         unsigned colour;
         int native=look_source(x,y,&sx,&sy);
-        if (x>=6 && x<90 && y>=31 && y<59) {
+        if (x>=6 && x<90 && y>=31 && y<LOOK_FOOT) {
             int row=(y-31)/7;
             if (rows[row]<0) native=0;
             else sy+=7*(rows[row]-row);
@@ -620,6 +626,9 @@ static void draw_look(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
         if (hide_mr && x>=60 && x<90 && y>=24 && y<31) native=0;
         if (native) {
             int at=(box.y+sy)*320+box.x+sx;
+            /* The rounded corners expose the map at the original location.
+             * Never move those pixels with the enlarged frame. */
+            if ((sx<6 || sx>=86) && (sy<6 || sy>=71) && !stone[sy*92+sx]) continue;
             if (!mask[at]) continue;
             colour=live[at];
             /* Keep only the letters of a moved row or of one reaching
@@ -629,7 +638,7 @@ static void draw_look(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
                 colour=stone[y*92+(x==89?9:x)];
         } else {
             sx=x<6?x:x>=width-6?92-width+x:6+(x-6)%80;
-            sy=y<LOOK_FOOT?y:y>=height-19?77-height+y:48+(y-LOOK_FOOT)%10;
+            sy=y<LOOK_FOOT?y:y>=height-LOOK_CONTROLS?77-height+y:48+(y-LOOK_FOOT)%10;
             colour=stone[sy*92+sx];
         }
         uint32_t *p=dst+(look_box.y+y*WINDOW_SCALE)*1920+look_box.x+x*WINDOW_SCALE;
@@ -637,12 +646,12 @@ static void draw_look(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
             p[j*1920+i]=palette[colour];
     }
     PanelRect area={look_box.x+LOOK_COLUMN*WINDOW_SCALE,look_box.y+16*WINDOW_SCALE,
-                    look_box.w-(LOOK_COLUMN+6)*WINDOW_SCALE,look_box.h-35*WINDOW_SCALE};
+                    look_box.w-(LOOK_COLUMN+6)*WINDOW_SCALE,look_box.h-(16+LOOK_CONTROLS)*WINDOW_SCALE};
     uint32_t ink=palette[colour_index];
     look_status_text(dst,area,look_text,ink,look_scale);
     if (*look_details) {
         PanelRect body={look_box.x+6*WINDOW_SCALE,look_box.y+(look_body_y+2)*WINDOW_SCALE,
-                        look_box.w-12*WINDOW_SCALE,look_box.h-(look_body_y+25)*WINDOW_SCALE};
+                        look_box.w-12*WINDOW_SCALE,look_box.h-(look_body_y+LOOK_CONTROLS+6)*WINDOW_SCALE};
         look_status_text(dst,body,look_details,ink,look_scale);
     }
 }
