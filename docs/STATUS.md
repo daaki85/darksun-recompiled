@@ -6,9 +6,9 @@ comes next, by phase, is in [PLAN.md](PLAN.md).
 
 ## The release
 
-The latest release is the **0.2.5 alpha** (15 December 2026, for Obsidian Edition 2.21.5), a Windows zip
+The latest release is the **0.2.6 alpha** (18 December 2026, for Obsidian Edition 2.21.6), a Windows zip
 and a Linux tarball that build each game from the player's own GOG copy on its first start
-([RELEASE.md](RELEASE.md)). What each brought is in its notes ([0.2.5](releases/v0.2.5-alpha.md), [0.2.4](releases/v0.2.4-alpha.md), [0.2.3](releases/v0.2.3-alpha.md), [0.2.2](releases/v0.2.2-alpha.md), [0.2.1](releases/v0.2.1-alpha.md),
+([RELEASE.md](RELEASE.md)). What each brought is in its notes ([0.2.6](releases/v0.2.6-alpha.md), [0.2.5](releases/v0.2.5-alpha.md), [0.2.4](releases/v0.2.4-alpha.md), [0.2.3](releases/v0.2.3-alpha.md), [0.2.2](releases/v0.2.2-alpha.md), [0.2.1](releases/v0.2.1-alpha.md),
 [0.2.0](releases/v0.2.0-alpha.md)).
 
 ## The games

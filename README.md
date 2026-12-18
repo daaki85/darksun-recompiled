@@ -73,7 +73,10 @@ find in the [issue tracker](https://github.com/daaki85/darksun-recompiled/issues
 [docs/STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md) has the details, and [CHANGELOG.md](https://github.com/daaki85/darksun-recompiled/blob/main/CHANGELOG.md) what changed.
 
 The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is
-0.2.5-alpha, for Windows and Linux, made for Obsidian Edition 2.21.5: the sound as loud as in DOSBox, and a new
+0.2.6-alpha, for Windows and Linux, made for Obsidian Edition 2.21.6: the Merchants' Calendar and Tyrian birthdays in
+the game, the party transfer through the mod's Loader (the mod's items kept), a carved-stone picker and a build window
+that shows the real progress, clicks on the wide map no longer lost, and the fixes from Codex's review of the builder
+and the runtime. 0.2.5 made the sound as loud as in DOSBox, and had a new
 character's spells, psionic powers and weapon specialties picked from the wide creation board. 0.2.3 took the games past DOS's 640 KB. The 0.2.0 alpha was the first with the wide view and the zoom, the combat log's panel, day
 and night, the freeze report's status record and the Linux download.
 

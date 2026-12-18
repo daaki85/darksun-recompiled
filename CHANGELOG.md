@@ -4,32 +4,51 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-**A wider monster Look box with Obsidian Edition's monster details enabled**
+## 0.2.6 alpha (18 December 2026; for Obsidian Edition 2.21.6)
+
+**Entry lists for free look in the enemies' turns** (#279, both of the mod's helpers)
+- Entry lists for the mod's DSCLOG `e803e61c` and DSCLOG2 `c237afa3` (daaki85/darksun-obsidian-edition#1058, free look
+  in the foes' turns, and #1065, its fight test, level with #1022/#1053/#1063): `entries/ds1o-e803e61c`, with
+  `entries/ds2o-c237afa3` joined to #282's list (and the stepping-stone lists `ds1o-746e3cf0`, `ds2o-414db2e8`).
+- The wide creation board opens a pick window (PSIONICS, WEAPONS, SPELLS) only from the game's own code with
+  interrupts on, never inside a helper's hook: one opened there was deaf to the mouse (`runtime/bios.c`,
+  `runtime/wide_creation.c`; the `sl-mod-board-*` cases).
+
+**A wider monster Look box with Obsidian Edition's monster details enabled** (#278, Codex's)
 - In widescreen, both games show combat stats beside the original Look rows and expand the box vertically for longer descriptions. Without the mod or with monster details switched off, the original 92-pixel box stays unchanged.
 
-**Docs: installing on Windows, shorter and with pictures**
-- README and PLAYING's Quick start give the Windows install as four or five plain steps (download, Extract All to `C:\Games`, double-click `dsun`, More info and Run anyway at SmartScreen's box, click a game and Build it), each with a picture from a Windows runner, and the same for the Obsidian Edition (the zip extracted into the mod's folder). The picker's details moved to "Starting a game".
-- `tests/windows_install_pictures.py` and the `windows-install-pictures` workflow take those pictures again, as a player installs the release, when the steps or their windows change.
-
-**Entry lists for new helper releases** (both of the mod's helpers)
+**Entry lists for new helper releases** (#282, both of the mod's helpers)
 - Entry lists for the mod's DSCLOG `dcf658f4` and DSCLOG2 `c237afa3` (daaki85/darksun-obsidian-edition#1022, #1053
   and #1063: the high-level spells, Dragon Kings' slots past 20th, thieves' illusions):
   `entries/ds1o-dcf658f4`, `entries/ds2o-c237afa3`. `tools/converge_mod.sh` was clean in round 1 for each; the
   regression suite's 23 cases pass with the mod.
+
+**Docs: installing on Windows, shorter and with pictures** (#280)
+- README and PLAYING's Quick start give the Windows install as four or five plain steps (download, Extract All to `C:\Games`, double-click `dsun`, More info and Run anyway at SmartScreen's box, click a game and Build it), each with a picture from a Windows runner, and the same for the Obsidian Edition (the zip extracted into the mod's folder). The picker's details moved to "Starting a game".
+- `tests/windows_install_pictures.py` and the `windows-install-pictures` workflow take those pictures again, as a player installs the release, when the steps or their windows change.
+
+**Entry lists for new helper releases** (#281, both of the mod's helpers)
 - Entry lists for the mod's DSCLOG `e04ea710` and DSCLOG2 `10e20c0f` (daaki85/darksun-obsidian-edition#1041: the
   area editor, whose COPY rows cover every region, and DSCLOG2 opening the regions' copies):
   `entries/ds1o-e04ea710`, `entries/ds2o-10e20c0f`. `tools/converge_mod.sh` was clean in round 1 for each; the regression suite's 23 cases pass with the mod.
 
-**Docs: the order `creation_subjects` tries** (Codex's #276)
+**Docs: the order `creation_subjects` tries** (#277, Codex's #276)
 - `runtime/wide_creation.h` now gives the order: the kit's entry, then a two- or three-class combination's own entry, then one entry for each class the index has. It also says how many each case returns. Before, the comment said a multiclass character always got one record for each class.
 
-**Docs: clearer first start, saving and switching engines**
+**Docs: clearer first start, saving and switching engines** (#275, editorial review)
 - README says what to bring (your GOG copy) and what is emulated; PLAYING's picker step starts with the choice of game, the first build names who does what, saving in Shattered Lands says up front that it closes the game, and the switching table leads with an empty-looking slot. START-HERE lists Launch, Build and Rebuild; BUILDING, DESIGN (PSP spelled out), TRANSLATING, RELEASE, STATUS (play and test coverage apart) and TEST-SESSION (what a pass looks like) read more plainly.
 
-**Docs: Codex's second documentation review**
+**Docs: save folders when switching engines, and party transfers** (#274, Codex's second documentation review)
 - PLAYING warns before a first start over saves made in DOSBox, adds a table on switching engines or the mod, says `--transfer` is SSI's transfer, and that the Loader starts the game with your saved options; README's save promise, START-HERE and TEST-SESSION (Celgor or an empty pen, a Born check, the calendar) brought up to date.
 
-**Merchants' Calendar** (both games with the Obsidian Edition Loader)
+**The guides acted on Codex's documentation review** (#261, branch `claude/codex-docs-review`)
+- README, PLAYING, BUILDING and TEST-SESSION describe the picker as `runtime/main.c` draws it; one start-up
+  procedure; which settings have `dsun.ini` lines; `dsun.log` on Windows (beside the program, else `%TEMP%`) and
+  standard error on Linux; an unsigned-publisher notice told apart from an antivirus detection (never override a
+  detection: report it); the transfer section; the wide map's rim clicks. Links to other pages work from the
+  unzipped folder.
+
+**Merchants' Calendar** (Codex's #264; both games with the Obsidian Edition Loader, with its #977; named after the book by #283)
 - Click the combat log date to pause the game. The calendar runs in the game window, with the festivals
   beside the month in wide view. Done or Escape resumes play.
 
@@ -39,13 +58,30 @@ What changed, newest first. The dates are the commits'.
   tail for room): `entries/ds1o-4d90d285`, `entries/ds2o-176a5ab5`, `tools/converge_mod.sh` clean in round 1 for
   each; the regression suite's 23 cases pass with the mod.
 
+**The picker, build window and dialogs carved in stone** (Codex's #267, #268 and #270; both games)
+- #267: the build window's stone rails, cut corner ornaments and an inset amber meter; progress parsing and process
+  handling unchanged. #268: larger mixed-case lettering in the picker (Dark Sun once, in the title), rows and controls
+  in the same places. #270: Rebuild, the build questions' and the messages' buttons as raised stone slabs with
+  serif capitals: hover brightens the face apart from the gold Return marker, a press reverses the bevel, and a
+  release must land on the same control (R still rebuilds). All original procedural art in `runtime/desert.h`
+  (MIT). Played on Linux under Xvfb; Windows not yet run.
+
+**A live build window, and the picker grouped** (Codex's #265 and #266; both games)
+- A foreground build pipes the builder's whole lines into an SDL meter (steps, file counts, timing; Escape hides it
+  while the build goes on); a failure opens the wrapped log dialog with the builder's own error and Show the log.
+  Headless builds and `progress.json` are as before. Tests in `tests/unit/test_build_meter.py`.
+- The picker groups its choices under Obsidian Edition / Without the mod / Transfer a party (empty groups left out),
+  and marks Return's choice with an arrow and outline apart from pointer hover. The picker, meter and dialogs share an
+  original frame drawn in code (`runtime/desert.h`: stone border, jewel, burning horizon, fire lettering; MIT).
+  Played on Linux; the meter's window on Windows not yet seen (CI's Windows builds are headless).
+
 **The picker's party transfer keeps the Obsidian Edition's items** (Daaki: "a pretty big issue"; with the mod's
 `dsloader transfer`)
-- With the mod's folder found, **Transfer a party** (marked OBSIDIAN EDITION) hands the transfer to the mod's
+- With the mod's folder found, the picker's **Obsidian Loader** button (under *Transfer a party*) hands the transfer to the mod's
   Loader (`dsloader transfer --game-dir SL --ravager WOTR`, `loader_transfer` in `runtime/loader_start.c`): its
   **Take the party to Wake of the Ravager...**, which keeps the mod's own items, kits, weapon specs, ages and
   ceramic pieces. SSI's utility (CHARTRAN), which knew only the original game's items and made the mod's money
-  bags, is the second **Transfer a party**, said so; without the mod it is the only one, as before, and
+  bags, is the **SSI transfer** button beside it, its line warning that the mod's items are lost; without the mod it is the only one, as before, and
   `--transfer` still starts it. The picker comes back once the Loader's report is closed, Wake of the Ravager
   with the mod lit. Played: the mod's arrows, ring and short sword on the party in the sequel, where SSI's
   utility gave money bags.
