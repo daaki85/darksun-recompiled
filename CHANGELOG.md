@@ -4,8 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-**A wider monster Look box in both games**
-- In widescreen, the monster Look box keeps its original frame and buttons. The health bar spans the wider box, with room below for HP, THAC0, magic resistance and alignment when known. With Obsidian Edition's monster details enabled, longer descriptions appear inside the box and still open as usual after Look closes.
+**A wider monster Look box with Obsidian Edition's monster details enabled**
+- In widescreen, both games show combat stats beside the original Look rows and expand the box vertically for longer descriptions. Without the mod or with monster details switched off, the original 92-pixel box stays unchanged.
+
+**Entry lists for new helper releases** (both of the mod's helpers)
+- Entry lists for the mod's DSCLOG `e04ea710` and DSCLOG2 `10e20c0f` (daaki85/darksun-obsidian-edition#1041: the
+  area editor, whose COPY rows cover every region, and DSCLOG2 opening the regions' copies):
+  `entries/ds1o-e04ea710`, `entries/ds2o-10e20c0f`. `tools/converge_mod.sh` was clean in round 1 for each; the regression suite's 23 cases pass with the mod.
 
 **Docs: the order `creation_subjects` tries** (Codex's #276)
 - `runtime/wide_creation.h` now gives the order: the kit's entry, then a two- or three-class combination's own entry, then one entry for each class the index has. It also says how many each case returns. Before, the comment said a multiclass character always got one record for each class.
