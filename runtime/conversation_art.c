@@ -226,6 +226,13 @@ static int matches_ink(const uint8_t *live,int ink,int x,int y,const char *text)
     return 1;
 }
 
+/* DSCLOG prints these abbreviated fields in the game's status rows.
+ * Identify only the rows repeated in the wider summary. */
+int look_stat_row(const uint8_t *live,int ink,int x,int y,const char *label)
+{
+    return matches_ink(live,ink,x,y+2,label);
+}
+
 int inventory_sheet_ink(const uint8_t *live)
 {
     int ink=live[15*320+236];
@@ -343,6 +350,10 @@ static void load_shop_rects(Bytes file,int sequel)
     if (r.x+r.w<=320 && r.y+r.h<=200) shop_face=r;
 }
 
+static uint8_t look_stone[92*77];
+static int have_look;
+const uint8_t *look_background(void) { return have_look?look_stone:NULL; }
+
 int conversation_art_load(int sequel,int mod)
 {
     /* (read again for another game or build than the first look's) */
@@ -373,6 +384,7 @@ int conversation_art_load(int sequel,int mod)
         }
         memset(slab,0,sizeof slab);
         if(ok && decode_image(entry(file,"BMP ",sequel?12003:3007,1),slab,320,200)){
+            have_look=decode_image(entry(file,"BMP ",sequel?15003:3020,1),look_stone,92,77);
             load_capitals(file);
             load_shop_rects(file,sequel);
             ready=1;
@@ -494,7 +506,7 @@ static int wrapped_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,
     if (r.x < 0 || r.y < 0 || r.w <= 0 || r.h <= 0 ||
         r.w > WIDE_OUTPUT_W-r.x || r.h > WIDE_OUTPUT_H-r.y) return 0;
     const unsigned char *s=(const unsigned char *)text;
-    int x=0,y=0,wrapped=0,pitch=(sheet<0?8:9)*scale;   /* (ink alone: no shadow row) */
+    int x=0,y=0,wrapped=0,pitch=(sheet==2?7:sheet<0?8:9)*scale;   /* (ink alone: no shadow row) */
     for(;*s;s++){
         unsigned w=u16(font+glyph[*s]);
         if(*s=='\r' || *s=='\n'){if(*s=='\r' && s[1]=='\n')s++;x=0;y+=pitch;wrapped=0;continue;}
@@ -517,6 +529,12 @@ static int wrapped_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,
         if(x)wrapped=0;
     }
     return 1;
+}
+
+/* Look uses seven-pixel rows, with the same glyphs as the inventory. */
+int look_status_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,int scale)
+{
+    return wrapped_text(dst,r,text,ink,scale,2);
 }
 
 int inventory_text_scaled(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,int scale)
