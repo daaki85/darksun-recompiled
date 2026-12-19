@@ -134,6 +134,11 @@ class Run:
         print("picture", name, flush=True)
 
 
+def title_height(hwnd):
+    # This workflow can also run against an older release with a native caption.
+    return 0 if user32.GetWindowLongW(hwnd, -16) & 0x00C00000 else 40  # GWL_STYLE, WS_CAPTION
+
+
 def dsun_window(exclude=()):
     for hwnd, title, proc, pid, rect in windows():
         if proc.lower() == "dsun.exe" and pid not in exclude and rect[2] >= 400:
@@ -186,6 +191,7 @@ def main():
         time.sleep(1)
         run.shot("picker")
         # (picker.c: the first button at (50, 157), 584 x 52; its Rebuild 80 x 23 at its bottom right)
+        y += title_height(hwnd)
         move(x + 300, y + 177)
         time.sleep(1)
         run.shot("picker-hover-launch")
@@ -204,6 +210,9 @@ def main():
             return 1
         hwnd, title, gpid, (x, y, cw, ch) = game
         print(f"game window {title!r} pid {gpid} at {x},{y} {cw}x{ch}", flush=True)
+        bar = title_height(hwnd)
+        if bar:
+            x, y, cw, ch = x + 5, y + bar, cw - 10, ch - bar - 5
         scale = min(cw / 1920, ch / 1080)
         ox, oy = x + (cw - 1920 * scale) / 2, y + (ch - 1080 * scale) / 2
 

@@ -180,12 +180,26 @@ static void bar_draw(TitleBar *bar, SDL_Renderer *r, int width)
         }
         SDL_Renderer *ink = SDL_CreateSoftwareRenderer(s);
         if (!ink) { SDL_FreeSurface(s); return; }
-        int length = 8*(int)strlen(title);
+        /* Wrap long game names at a word boundary before condensing the
+         * font. Even the smallest 320-wide setting keeps the edition. */
+        char lines[200];
+        SDL_strlcpy(lines,title,sizeof lines);
+        int n = (int)strlen(lines), split = 0;
+        if (8*n > w-142) {
+            for (int i=1; i<n; ++i)
+                if (lines[i] == ' ' && SDL_abs(2*i-n) < SDL_abs(2*split-n)) split = i;
+        }
+        if (split) lines[split] = 0;
+        int length = 8*(split ? SDL_max(split,n-split-1) : n);
         float scale = length > w-142 ? (float)(w-142)/length : 1;
         SDL_RenderSetScale(ink,scale,1);
         int start = (int)(47/scale);
-        text(ink,start+1,13,title,1,BG);
-        text(ink,start,12,title,1,GOLD);
+        for (int i=0; i<(split ? 2 : 1); ++i) {
+            const char *line = i ? lines+split+1 : lines;
+            int y = split ? 5+14*i : 12;
+            text(ink,start+1,y+1,line,1,BG);
+            text(ink,start,y,line,1,GOLD);
+        }
         SDL_RenderSetScale(ink,1,1);
         for (int i=MINIMISE; i<=CLOSE; ++i) {
             SDL_Rect b = control(width,i);
