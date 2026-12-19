@@ -75,7 +75,7 @@ int main(int argc, char **argv)
         fclose(f);
         SDL_Delay(60);
         assert(SDL_AddTimer(10, keys, NULL));
-        calendar_poll(ren);
+        calendar_poll(ren,NULL);
         assert(SDL_AtomicGet(&pause_state) == RUNNING);
         /* Left from Dominary wraps to the last page. */
         assert((*(Uint32 *)surface->pixels & 0xffffff) == 0x0b0b0b);
