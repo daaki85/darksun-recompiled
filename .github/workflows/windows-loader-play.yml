@@ -144,6 +144,18 @@ jobs:
             --mod mod/obsidian-edition --sl-dir game/ds1 --out out/desktop | tee -a play.txt; status=${PIPESTATUS[0]}
           { echo "### desktop"; echo '```'; grep -v '^picture' play.txt | tail -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $status
+      # The "ravager" scenario's calendar on the desktop: the picker's Wake of the Ravager with the mod, the
+      # scenario's save, a click on the combat log's date (tests/windows_desktop_check.py --calendar-only;
+      # the "sl" scenario's desktop check has the same step).
+      - name: The calendar from the date in Wake of the Ravager, on the desktop
+        if: always() && matrix.scenario == 'ravager'
+        timeout-minutes: 10
+        run: |
+          set +e
+          python tests/windows_desktop_check.py --calendar-only --dsun rel/darksun-recompiled/dsun.exe \
+            --mod mod/obsidian-edition --sl-dir game/ds1 --rav-dir game/ds2 --out out/desktop | tee -a play.txt; status=${PIPESTATUS[0]}
+          { echo "### calendar"; echo '```'; grep -v '^picture' play.txt | tail -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
       # The "sl" scenario also takes a party across with the picker's own "Transfer a party" button, the
       # mod's Loader's (`dsloader transfer`): the picker, the Loader's file window, its question, its report,
       # the picker again (tests/windows_transfer_check.py; a party whose items the Loader must make).
