@@ -340,7 +340,13 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
             }
             if (getenv("DS_TRACE_PICKS") && (!was_creating || new_slot != traced)) fprintf(stderr, "[picks] the new character's slot: %d\n", new_slot);
         }
-        if (was_creating && !creating && new_slot >= 0 && getenv("DS_TRACE_PICKS")) {   /* (DONE's end: its specs) */
+        /* (DONE's end: its specs, once the roster shows the new member, CR_WEAPONS done: the board's
+         * windows close a moment before it runs) */
+        static int specs_due;
+        if (was_creating && !creating && new_slot >= 0) specs_due = 1;
+        if (creating) specs_due = 0;
+        if (specs_due && top == 11500 && getenv("DS_TRACE_PICKS")) {
+            specs_due = 0;
             unsigned sheets = mem_read32(cpu, ds, ravager ? 0x19c5 : 0x1661), n = ravager ? 0x48 : 0x47;
             unsigned at = (sheets >> 16)*16 + (sheets & 65535) + (unsigned)new_slot*n + (ravager ? 0x42 : 0x14);
             fprintf(stderr, "[picks] after DONE, slot %d's spec bytes: %02X %02X %02X %02X %02X %02X\n", new_slot,
@@ -495,9 +501,11 @@ static WindowStack pick_stack(void)
 {
     /* (no shadow margin: round the zoomed window it holds the board's own pixels under the game's
      * small shadow, which the board behind, darkened, already shows) */
-    WindowStack stack = { .boxes = { pick_box }, .bare = { 1 }, .count = 1 };
-    window_zoom(&stack);
-    if (!stack.scale) { stack.scale = WINDOW_SCALE; stack.left = WINDOW_LEFT; stack.top = WINDOW_TOP; }
+    /* (all at one size, the game's screen at 5x as for the windows over the map: zoomed each to its
+     * own box, the spell and power windows came at 8x and the bigger weapon window at 5x, and their
+     * EXIT questions at those sizes too (Daaki, 2026-12-19). 5x is the most the weapon window takes.) */
+    WindowStack stack = { .boxes = { pick_box }, .bare = { 1 }, .count = 1,
+                          .scale = WINDOW_SCALE, .left = WINDOW_LEFT, .top = WINDOW_TOP };
     return stack;
 }
 
@@ -692,7 +700,7 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
         return active && draw_board(dst, pal, live, pointer);
     }
     /* Spells, powers or weapon specs for a new character: the board behind, darkened, and the
-     * window large and centred, as over the map (window_zoom). */
+     * window over it at 5x, where the game puts it (pick_stack). */
     const uint8_t *board = have_before ? before : live;
     if (!(have_before ? before_board : active) || !draw_board(dst, pal, board, NULL)) {
         unsigned edge = board[0]==board[319] && board[0]==board[63680] && board[0]==board[63999] ? board[0] : 0;
@@ -786,22 +794,65 @@ static int pick_button_at(int wx, int wy)
     return -1;
 }
 
-static void carved_button(uint32_t *dst, const uint32_t *pal, const uint8_t *live, int x0, int y0, int w,
-                          const char *label)
+/* STORE as the live board shows it (guest (88,185), 52 x 15), kept unlit and lit: the pick buttons
+ * are carved from it, and each lights only with the mouse over it (Daaki, 2026-12-19: they lit
+ * all together with STORE, as they were drawn from the live STORE, and never under the mouse
+ * themselves). Which look STORE has: its face's colour (2,2) against the one it first showed (the
+ * board opens with the mouse elsewhere). Lit unseen yet: the unlit look brightened, as SL's lit
+ * STORE is (its face 65657Dh to 8A8AA2h). */
+enum { STORE_W = 52, STORE_BRIGHTER = 0x25 };
+static uint8_t store_look[2][STORE_W*PICK_BUTTON_H];
+static int store_seen[2], store_face = -1;
+static int pick_hover = -1;   /* the pick button under the mouse, -1 none */
+
+static void keep_store(const uint8_t *live)
 {
-    /* STORE on the live board: guest (88,185), 52 x 15; its S's top left at (92,188) the letters'
-     * light, under it (92,189) their middle tone, right of its top stroke (97,188) their shadow */
-    enum { SX = BUTTONS_X, SY = BUTTONS_Y, SW = 52, END = 4 };   /* (52: SL's right outline) */
+    int face = live[(BUTTONS_Y + 2)*320 + BUTTONS_X + 2];
+    /* (only STORE drawn whole, its edge and letters not its face's colour: a frame the board was
+     * being drawn in, or cleared, showed a black STORE, kept as lit; and lit only with the mouse
+     * over it) */
+    if (live[BUTTONS_Y*320 + BUTTONS_X] == face || live[(BUTTONS_Y + 3)*320 + BUTTONS_X + 4] == face) return;
+    int over = pointer_x >= BUTTONS_X && pointer_x < BUTTONS_X + STORE_W && pointer_y >= BUTTONS_Y && pointer_y < BUTTONS_Y + PICK_BUTTON_H;
+    if (store_face < 0) {
+        if (over) return;
+        store_face = face;
+    }
+    int lit = face != store_face;
+    if (lit && !over) return;
+    for (int ty = 0; ty < PICK_BUTTON_H; ty++)
+        memcpy(store_look[lit] + ty*STORE_W, live + (BUTTONS_Y + ty)*320 + BUTTONS_X, STORE_W);
+    store_seen[lit] = 1;
+}
+
+static uint32_t brighter(uint32_t c)
+{
+    uint32_t out = c & 0xff000000;
+    for (int shift = 0; shift < 24; shift += 8) {
+        unsigned v = (c >> shift & 255) + STORE_BRIGHTER;
+        out |= (v > 255 ? 255 : v) << shift;
+    }
+    return out;
+}
+
+static void carved_button(uint32_t *dst, const uint32_t *pal, int x0, int y0, int w, const char *label, int lit)
+{
+    /* (from STORE: its S's top left at (4,3) the letters' light, under it (4,4) their middle tone,
+     * right of its top stroke (9,3) their shadow) */
+    int own = lit && store_seen[1], brighten = lit && !own;
+    const uint8_t *store = store_look[own];
+#define COLOUR(index) (brighten ? brighter(pal[index]) : pal[index])
+    enum { END = 4 };   /* (52: SL's right outline) */
     for (int ty = 0; ty < PICK_BUTTON_H; ty++)
         for (int tx = 0; tx < w; tx++) {
-            int sx = tx < END ? tx : tx >= w - END ? SW - (w - tx) : END;  /* (its ends, its face between) */
-            unsigned index = live[(SY + ty)*320 + SX + sx];
+            int sx = tx < END ? tx : tx >= w - END ? STORE_W - (w - tx) : END;  /* (its ends, its face between) */
+            unsigned index = store[ty*STORE_W + sx];
             if (tx >= 2 && tx < w - 2 && ty >= 2 && ty < PICK_BUTTON_H - 3)
-                index = live[(SY + 2)*320 + SX + 2];          /* (the face, its letters gone) */
-            texel(dst, x0 + tx, y0 + ty, pal[index]);
+                index = store[2*STORE_W + 2];          /* (the face, its letters gone) */
+            texel(dst, x0 + tx, y0 + ty, COLOUR(index));
         }
-    uint32_t light = pal[live[(SY + 3)*320 + SX + 4]], middle = pal[live[(SY + 4)*320 + SX + 4]];
-    uint32_t shadow = pal[live[(SY + 3)*320 + SX + 9]];
+    uint32_t light = COLOUR(store[3*STORE_W + 4]), middle = COLOUR(store[4*STORE_W + 4]);
+    uint32_t shadow = COLOUR(store[3*STORE_W + 9]);
+#undef COLOUR
     uint8_t mask[7*LABEL_MAX];
     int lw = label_mask(label, mask);
     int lx = x0 + (w - lw - 1)/2, ly = y0 + PICK_INK_TOP;
@@ -819,14 +870,15 @@ static void carved_button(uint32_t *dst, const uint32_t *pal, const uint8_t *liv
 static void draw_pick_buttons(uint32_t *dst, const uint32_t *pal, const uint8_t *live)
 {
     lay_pick_buttons();
-    /* (the diamond in STORE's letters' light and shadow too) */
-    uint32_t light = pal[live[(BUTTONS_Y + 3)*320 + BUTTONS_X + 4]];
-    uint32_t shadow = pal[live[(BUTTONS_Y + 3)*320 + BUTTONS_X + 9]];
+    keep_store(live);
+    /* (the diamond in unlit STORE's letters' light and shadow too) */
+    uint32_t light = pal[store_look[0][3*STORE_W + 4]];
+    uint32_t shadow = pal[store_look[0][3*STORE_W + 9]];
     for (int k = 0; k < PICK_KINDS; k++) {
         if (!pick_due[k]) continue;
         /* all its picks made: the board's mark of a choice in it */
         int due = pick_due_count(k), marked = due && npicks[k] >= due;
-        carved_button(dst, pal, live, pick_buttons[k].x, PICK_BUTTON_Y, pick_buttons[k].w, pick_labels[k]);
+        carved_button(dst, pal, pick_buttons[k].x, PICK_BUTTON_Y, pick_buttons[k].w, pick_labels[k], k == pick_hover);
         if (marked)                                /* (a diamond, as the lists' mark) */
             for (int r = -2; r <= 2; r++)        /* (above the button, on the stone) */
                 for (int q = -(2 - (r < 0 ? -r : r)); q <= 2 - (r < 0 ? -r : r); q++) {
@@ -1005,6 +1057,13 @@ int wide_creation_press(int wx, int wy, int button)
     return 1;
 }
 
+/* What the game's windows change of the board's and are put back after each (SL DS:119Ch, the
+ * sequel's DS:1429h, then on): the sheet on show, the creature being made (+4) and the window on
+ * show (+8). The windows leave the creature their member's and the window none: the board then
+ * drew its next class change from the party slot's creature into no window, the scores gone and
+ * every class out of reach (Daaki, 2026-12-19, a class changed after a pick). */
+enum { SHOWN_N = 12 };
+
 /* The pick buttons open the game's own windows (Daaki, 2026-12-13: "I want the actual game windows
  * for spells and psionics"): CHOOSE A SPELL, through the stub the helpers call it by (SL DS less 4Ch,
  * its 5Ch; the sequel DS less 30h, its 66h), for the new character's party slot, on the guest's
@@ -1077,9 +1136,9 @@ static void power_tick(CPU *cpu)
     unsigned powers_at = sequel ? (ds + 0x3E71 - 0x47E0)*16 + 0x9CD + member*0x22 : (ds - (0x4356 - 0x37F0))*16 + 0x77 + member*0x22;
     unsigned disc_shown = ds*16 + (sequel ? 0x9D7B : 0x9CE2) + member, shown_at = ds*16 + (sequel ? 0x1429 : 0x119c);
     if (!guest_data(powers_at, 34) || !guest_data(disc_shown, 1)) return;
-    uint8_t kept[34], was[34], shown_kept[4], disc_kept = cpu->mem[disc_shown];
+    uint8_t kept[34], was[34], shown_kept[SHOWN_N], disc_kept = cpu->mem[disc_shown];
     memcpy(kept, cpu->mem + powers_at, 34);
-    memcpy(shown_kept, cpu->mem + shown_at, 4);
+    memcpy(shown_kept, cpu->mem + shown_at, SHOWN_N);
     vga_keep();
     own_window = 1;
     npicks[k] = 0;
@@ -1095,7 +1154,7 @@ static void power_tick(CPU *cpu)
         if (!board_psion || !windows) cpu->mem[disc_shown] = board_psion ? 0 : (uint8_t)(board_disc - 1);
         call_game(cpu, (ds - (sequel ? 0x30 : 0x4C)) & 0xFFFF, sequel ? 0x61 : 0x57, member);
         cpu->mem[hdr + 172] = 0;
-        memcpy(cpu->mem + shown_at, shown_kept, 4);
+        memcpy(cpu->mem + shown_at, shown_kept, SHOWN_N);
         int n = -1;
         for (int p = 0; p < 34 && n < 0; p++) if (!(was[p] & known) && (cpu->mem[powers_at + p] & known)) n = p;
         if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] board pop-up %d: power %d\n", windows, n);
@@ -1104,7 +1163,7 @@ static void power_tick(CPU *cpu)
     }
     memcpy(cpu->mem + powers_at, kept, 34);
     cpu->mem[disc_shown] = disc_kept;
-    memcpy(cpu->mem + shown_at, shown_kept, 4);
+    memcpy(cpu->mem + shown_at, shown_kept, SHOWN_N);
     vga_back();
     own_window = 0;
 }
@@ -1138,8 +1197,8 @@ static void weapon_tick(CPU *cpu)
     unsigned ds = game_ds, member = (unsigned)new_slot, hdr = helper_header(cpu), who = board_weapons_at(cpu);
     if (!who) return;
     unsigned shown_at = ds*16 + (sequel ? 0x1429 : 0x119c);
-    uint8_t shown_kept[4];
-    memcpy(shown_kept, cpu->mem + shown_at, 4);
+    uint8_t shown_kept[SHOWN_N];
+    memcpy(shown_kept, cpu->mem + shown_at, SHOWN_N);
     vga_keep();
     own_window = 1;
     npicks[k] = 0;
@@ -1147,7 +1206,7 @@ static void weapon_tick(CPU *cpu)
     cpu->ds = ds;                                       /* (BOARD_WEAPONS takes the game's DS) */
     call_game(cpu, hdr >> 4, mem_read16(cpu, hdr >> 4, (hdr & 15) + 174) + (hdr & 15), member);
     cpu->ds = ds_was;
-    memcpy(cpu->mem + shown_at, shown_kept, 4);
+    memcpy(cpu->mem + shown_at, shown_kept, SHOWN_N);
     if (cpu->mem[who] == member + 1)
         for (int i = 0; i < (sequel ? 8 : 4) && npicks[k] < PICK_MAX; i++)
             if (cpu->mem[who + 1 + i]) picks[k][npicks[k]++] = cpu->mem[who + 1 + i] - 1;
@@ -1174,10 +1233,10 @@ void wide_creation_tick(CPU *cpu)
     unsigned shown_at = ds*16 + (sequel ? 0x1429 : 0x119c);
     if (!guest_data(known_at, known_n) || !guest_data(sheet_at, sheet_n)) return;
     static uint8_t known_kept[0x8A], sheet_kept[0x48], known_was[0x8A], sheet_was[0x48];
-    uint8_t shown_kept[4];
+    uint8_t shown_kept[SHOWN_N];
     memcpy(known_kept, cpu->mem + known_at, known_n);
     memcpy(sheet_kept, cpu->mem + sheet_at, sheet_n);
-    memcpy(shown_kept, cpu->mem + shown_at, 4);
+    memcpy(shown_kept, cpu->mem + shown_at, SHOWN_N);
     vga_keep();
     memset(board_levels, 0, sizeof board_levels);
     for (int n = 0; n < (sequel ? 115 : 0x45); n++) board_levels[n] = (uint8_t)spell_level(cpu, ds, n);
@@ -1185,13 +1244,22 @@ void wide_creation_tick(CPU *cpu)
     own_window = 1;
     npicks[k] = 0;
     for (int windows = 0; npicks[k] < pick_due_count(k) && npicks[k] < PICK_MAX && windows < 2*PICK_MAX + 8; windows++) {
+        /* (a sheet with its kit taken back, or none picked yet, KIT_OPEN, FFh: the byte holds the mod's
+         * new Friends' bit too, which the window's learning then never changed, so
+         * Friends read as EXIT, the window gone after every pick of it (Daaki, 2026-12-19, a
+         * Spellarcher). For the windows "no kit", 0, which the helpers read the same: no kit, no new
+         * spell known. The sheet is put back as it was at the end.) */
+        if (cpu->mem[sheet_at + (sequel ? 0x3d : 0x43)] == 0xFF) {
+            cpu->mem[sheet_at + (sequel ? 0x3d : 0x43)] = 0;
+            if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] the slot's sheet has no kit (FFh): 0 for the window\n");
+        }
         memcpy(known_was, cpu->mem + known_at, known_n);
         memcpy(sheet_was, cpu->mem + sheet_at, sheet_n);
         board_cap = pick_cap(k);
         page_check = 1;
         call_game(cpu, (ds - (sequel ? 0x30 : 0x4C)) & 0xFFFF, sequel ? 0x66 : 0x5C, member);
         page_check = 0;
-        memcpy(cpu->mem + shown_at, shown_kept, 4);
+        memcpy(cpu->mem + shown_at, shown_kept, SHOWN_N);
         int n = taught(known_was, cpu->mem + known_at, sheet_was, cpu->mem + sheet_at);
         if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] board window %d: spell %d (level %d, turn %d)\n", windows, n, n < 0 ? 0 : spell_level(cpu, ds, n), pick_cap(k));
         if (n < 0) break;                               /* (EXIT) */
@@ -1204,7 +1272,7 @@ void wide_creation_tick(CPU *cpu)
     }
     memcpy(cpu->mem + known_at, known_kept, known_n);
     memcpy(cpu->mem + sheet_at, sheet_kept, sheet_n);
-    memcpy(cpu->mem + shown_at, shown_kept, 4);
+    memcpy(cpu->mem + shown_at, shown_kept, SHOWN_N);
     vga_back();
     own_window = 0;
 }
@@ -1231,6 +1299,7 @@ int wide_creation_pointer_scale(void)
 
 int wide_creation_mouse(int wx, int wy, int *x, int *y, int *hit)
 {
+    pick_hover = picking || !active ? -1 : pick_button_at(wx, wy);
     if (picking) {
         WindowStack stack = pick_stack();
         int s = stack.scale;
