@@ -111,6 +111,23 @@ def click(x, y):
     send(INPUT(INPUT_MOUSE, _U(mi=MOUSEINPUT(0, 0, 0, MOUSEEVENTF_LEFTUP, 0, 0))))
 
 
+def drag(x0, y0, x1, y1, alt=False):
+    """A left-button drag (with Alt held when ALT): the windows have no title bar (2026-12-19)."""
+    if alt:
+        kdown(VK["ALT"])
+    move(x0, y0)
+    time.sleep(0.3)
+    send(INPUT(INPUT_MOUSE, _U(mi=MOUSEINPUT(0, 0, 0, MOUSEEVENTF_LEFTDOWN, 0, 0))))
+    for i in range(1, 13):
+        time.sleep(0.05)
+        move(x0 + (x1 - x0) * i // 12, y0 + (y1 - y0) * i // 12)
+    time.sleep(0.2)
+    send(INPUT(INPUT_MOUSE, _U(mi=MOUSEINPUT(0, 0, 0, MOUSEEVENTF_LEFTUP, 0, 0))))
+    if alt:
+        kup(VK["ALT"])
+    time.sleep(0.8)
+
+
 def right_click(x, y):
     move(x, y)
     time.sleep(0.2)
@@ -437,6 +454,12 @@ def main():
         move(pk[5][2] + 40, pk[5][3] - 40)
         time.sleep(1)
         run.shot("picker-both-found")
+        # (no title bar: the stone frame is dragged, at its left rail half way down)
+        f0 = pk[5]
+        drag(f0[0] + 25, (f0[1] + f0[3]) // 2, f0[0] - 175, (f0[1] + f0[3]) // 2 + 60)
+        pk = picker_window() or pk
+        print(f"picker dragged by its frame: {f0} -> {pk[5]}", flush=True)
+        run.shot("picker-dragged")
         digit(3)
         time.sleep(0.5)
         run.shot("picker-sl-lit")
@@ -462,6 +485,13 @@ def main():
         print(f"build: {time.time() - t0:.0f} s, game window {game_seen[1] if game_seen else None!r}", flush=True)
         time.sleep(15)
         run.shot("game-started")
+        if game_seen:
+            g0 = game_seen[5]
+            cx, cy = (g0[0] + g0[2]) // 2, (g0[1] + g0[3]) // 2
+            drag(cx, cy, cx - 150, cy - 100, alt=True)
+            g = next((x for x in windows() if x[0] == game_seen[0]), None)
+            print(f"game window moved with Alt and a drag: {g0} -> {g[5] if g else None}", flush=True)
+            run.shot("game-alt-dragged")
         kill_dsun()
         # 5. The Obsidian Edition: the zip extracted into the mod's folder
         close_explorer_windows()
