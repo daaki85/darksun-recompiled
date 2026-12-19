@@ -49,6 +49,13 @@ def exercise(h,name):
         assert user32.WindowFromPoint(wt.POINT(l+1,t+1)) != h, name+" opaque corner"
         assert user32.WindowFromPoint(wt.POINT(x,y)) == h, name+" missing stone"
         snap(h,name)
+        if name=='picker':
+            sky=wt.POINT(l+342,t)
+            sun=wt.POINT(l+342,t+40)
+            assert user32.WindowFromPoint(sky) != h
+            assert user32.WindowFromPoint(sun) == h
+            assert ImageGrab.grab(frame(h)).getpixel((342,40))[:3]==(0,0,0)
+            print("Black sun opaque, sky transparent",flush=True)
         print(name,"transparent corner and solid frame passed",flush=True)
     else:
         x,y=l+195,t+19
