@@ -4,7 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-**No Windows title bar on the program's windows** (Daaki, 2026-12-19)
+## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)
+
+**No Windows title bar on the program's windows** (#286, Daaki, 2026-12-19)
 - The picker, the build question, the Building window and the game's window are borderless. The first
   three move by dragging their stone frame (anywhere but a button). The game's window moves with Alt
   held and a drag, and resizes with Alt held and a drag near an edge or a corner; without Alt every
