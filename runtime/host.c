@@ -407,6 +407,9 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, g_scale_linear ? "linear" : "nearest");
         char title[200];                             /* (the game's title: "... (Obsidian Edition)" with the mod) */
         snprintf(title, sizeof title, "Dark Sun Recompiled - %s", g_game ? g_game->title : "");
+        /* SDL 2.30 otherwise omits WS_THICKFRAME on borderless windows.
+         * Windows then ignores even a successful corner hit test. */
+        SDL_SetHint("SDL_BORDERLESS_RESIZABLE_STYLE", "1");
         win = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                ww+2*GRIP, wh+BAR_H+GRIP, SDL_WINDOW_RESIZABLE | SDL_WINDOW_BORDERLESS |
                                (full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));

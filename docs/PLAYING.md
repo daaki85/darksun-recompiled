@@ -89,7 +89,7 @@ program remembers it.
    The mod's Loader opens. The first start builds the mod's game: click **Build it**, and wait a few
    minutes more than for the game alone. Then the game starts beside the Loader, as it does in DOSBox.
 
-   ![The mod's Loader window, its status line saying it is building Shattered Lands (Obsidian Edition) for Dark Sun Recompiled, and the program's build window in front of it, marked OBSIDIAN EDITION](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/14-mod-building.png)
+   ![The build window for Shattered Lands marked OBSIDIAN EDITION, showing progress and time remaining](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/14-mod-building.png)
 
 The mod's *Start Obsidian Edition.bat* uses this program too once it is there
 ([how the Loader chooses](#the-obsidian-edition-mod)).
