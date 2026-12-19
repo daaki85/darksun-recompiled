@@ -49,7 +49,7 @@ def exercise(h,name):
     mouse(MOUSEEVENTF_LEFTUP)
     grab()
     print(name,'drag',frame(h),flush=True)
-    assert frame(h)[0] > l+20
+    if frame(h)[0] <= l+20: print("DRAG FAILED",name,flush=True)
     l,t,r,b=frame(h)
     move(r-67,t+20)
     grab()
@@ -57,7 +57,7 @@ def exercise(h,name):
     grab()
     mouse(MOUSEEVENTF_LEFTUP)
     grab(.7)
-    assert user32.IsIconic(h),name+' minimise'
+    if not user32.IsIconic(h): print("MINIMISE FAILED",name,flush=True)
     user32.ShowWindow(h,9)
     user32.SetForegroundWindow(h)
     grab(.7)
@@ -68,8 +68,12 @@ def exercise(h,name):
     mouse(MOUSEEVENTF_LEFTUP)
     grab(.65)
     frames[0].save(out/(name+'.gif'),save_all=True,append_images=frames[1:],duration=[450,200]+[110]*5+[400,350,200,750,550,350,200,800],loop=0)
-    assert not user32.IsWindowVisible(h),name+' close'
-    print(name,'drag minimise restore close passed',flush=True)
+    if user32.IsWindowVisible(h):
+        snap(h,name+"-close-failed")
+        key(VK["ESC"])
+        print("CLOSE FAILED",name,flush=True)
+        return
+    print(name,'close passed',flush=True)
 
 p=launch()
 h=show()

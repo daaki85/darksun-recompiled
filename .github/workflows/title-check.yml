@@ -39,7 +39,7 @@ jobs:
       - name: The mod
         run: |
           git clone -q --filter=blob:none https://github.com/daaki85/darksun-obsidian-edition mod
-          git -C mod checkout -q --detach "obsidian-edition"
+          git -C mod checkout -q --detach origin/obsidian-edition
           git -C mod log -1 --format='the mod at %h %cs %s'
       - run: python tests/windows_bar.py
       - name: The pictures and logs, encrypted
