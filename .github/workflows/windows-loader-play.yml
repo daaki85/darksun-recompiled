@@ -169,6 +169,20 @@ jobs:
             --save mod/playtest/saves/trap-user/SAVE01.SAV --out out/transfer | tee -a play.txt; status=${PIPESTATUS[0]}
           { echo "### transfer"; echo '```'; grep -v '^picture' play.txt | tail -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $status
+      # The "pointer" scenario: the pointer self-test on the desktop (runtime/pointer_test.h), the trace's numbers
+      # in the summary; its shots go into the encrypted pack below.
+      - name: The pointer self-test on the desktop
+        if: always() && matrix.scenario == 'pointer'
+        timeout-minutes: 12
+        run: |
+          set +e
+          export DS_GAME=ds1 DS_POINTER_SELFTEST=1 DS_POINTER_SELFTEST_DIR="$PWD/out/pointer" DS_POINTER_SELFTEST_AT=40
+          (cd rel/darksun-recompiled && ./dsun.exe --game "$GITHUB_WORKSPACE/game/ds1" --seconds 240)
+          echo "the self-test's exit code: $?"
+          cp rel/darksun-recompiled/dsun.log out/pointer/ 2>/dev/null
+          { echo "### pointer self-test"; echo '```'; python tests/pointer_trace_check.py out/pointer/trace.csv; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p out/desktop && for f in out/pointer/*.bmp; do [ -f "$f" ] && python -c "import sys; from PIL import Image; Image.open(sys.argv[1]).convert('RGB').save(sys.argv[2])" "$f" "out/desktop/pointer-$(basename "${f%.bmp}").png"; done
+          cp out/pointer/trace.csv out/pointer/*.json out/desktop/ 2>/dev/null; true
       - name: The pictures and logs, encrypted
         if: always()
         run: |
