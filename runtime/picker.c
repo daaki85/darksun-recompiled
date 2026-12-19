@@ -14,6 +14,7 @@
 #include "runtime.h"
 #include "font8x16.h"
 #include "desert.h"
+#include <SDL_shape.h>
 
 #define PICK_W 684
 #define PAD 50
@@ -54,6 +55,53 @@ static void choice_arrow(SDL_Renderer *r, SDL_Rect b)
     SDL_SetRenderDrawColor(r, GOLD.r, GOLD.g, GOLD.b, 255);
     for (int i = 0; i < 7; ++i)
         SDL_RenderDrawLine(r, b.x+7+i, b.y+b.h/2-6+i, b.x+7+i, b.y+b.h/2+6-i);
+}
+
+/* No title bar (Daaki, 2026-12-19): each window here is a borderless one in its own desert frame.
+ * It is moved by dragging the frame, anywhere but a button; Escape closes it, as before. HOLD is
+ * the window's buttons in its logical size (LW x LH, which SDL scales to fit the window). */
+typedef struct { int lw, lh, n; SDL_Rect hold[9]; } DragFrame;
+
+static SDL_HitTestResult drag_frame(SDL_Window *w, const SDL_Point *pt, void *data)
+{
+    const DragFrame *f = data;
+    int ww, wh;
+    SDL_GetWindowSize(w, &ww, &wh);
+    if (ww <= 0 || wh <= 0 || f->lw <= 0 || f->lh <= 0) return SDL_HITTEST_DRAGGABLE;
+    float sx = (float)ww / f->lw, sy = (float)wh / f->lh, s = sx < sy ? sx : sy;
+    SDL_Point p = { (int)((pt->x - (ww - f->lw * s) / 2) / s), (int)((pt->y - (wh - f->lh * s) / 2) / s) };
+    for (int i = 0; i < f->n; i++)
+        if (SDL_PointInRect(&p, &f->hold[i])) return SDL_HITTEST_NORMAL;
+    return SDL_HITTEST_DRAGGABLE;
+}
+
+static void frame_drag(SDL_Window *w, DragFrame *f)
+{
+    if (SDL_SetWindowHitTest(w, drag_frame, f) != 0)
+        fprintf(stderr, "[window] no dragging by the frame (%s)\n", SDL_GetError());
+}
+
+/* A window cut to the shape of its stone frame (Daaki, 2026-12-19): no title bar, and nothing of
+ * the black around the stone; the desktop shows through. Not resizable (SDL's shaped windows never
+ * are). Where the shape can't be set, a plain borderless window. */
+static SDL_Window *stone_window(const char *title, int w, int h, Uint32 flags, int sky)
+{
+    SDL_Window *win = SDL_CreateShapedWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, flags);
+    if (!win) {
+        fprintf(stderr, "[window] no shaped window (%s): a plain one\n", SDL_GetError());
+        return SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, flags | SDL_WINDOW_BORDERLESS);
+    }
+    SDL_Surface *s = desert_surface(w, h, sky);
+    SDL_WindowShapeMode mode;
+    mode.mode = ShapeModeBinarizeAlpha;
+    mode.parameters.binarizationCutoff = 128;
+    if (!s || SDL_SetWindowShape(win, s, &mode) != 0) {
+        fprintf(stderr, "[window] the stone's shape not set (%s)\n", SDL_GetError());
+        SDL_SetWindowPosition(win, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);   /* (made off screen) */
+    }
+    SDL_FreeSurface(s);
+    SDL_ShowWindow(win);
+    return win;
 }
 
 /* An engraved inscription using our title capitals, with smaller cuts for Rebuild.
@@ -187,7 +235,7 @@ static int menu_type(SDL_Renderer *r, int x, int y, const char *s, SDL_Color c)
 
 static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *rows, SDL_Texture *art, int h, int lit, int hover, int hover_rb, int pressed)
 {
-    SDL_SetRenderDrawColor(r, BG.r, BG.g, BG.b, 255);
+    SDL_SetRenderDrawColor(r, 0, 0, 0, 255);           /* (outside the stone: cut away, see stone_window) */
     SDL_RenderClear(r);
     if (art) SDL_RenderCopy(r, art, NULL, NULL);
     inscription(r, "DARK SUN RECOMPILED", PICK_W/2, 87, 3, 3);
@@ -239,9 +287,12 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
     if (SDL_Init(SDL_INIT_VIDEO) != 0) fprintf(stderr, "[picker] SDL's video: %s\n", SDL_GetError());
     SDL_Rect rows[9];
     int h = layout(e, n, rows);
-    SDL_Window *w = SDL_CreateWindow("Dark Sun Recompiled", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                     PICK_W, h, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE);
+    SDL_Window *w = stone_window("Dark Sun Recompiled", PICK_W, h, SDL_WINDOW_ALLOW_HIGHDPI, 1);
     if (!w) { fprintf(stderr, "[picker] no window (%s): the first entry\n", SDL_GetError()); return first; }
+    static DragFrame drag;
+    drag = (DragFrame){ .lw = PICK_W, .lh = h, .n = n };
+    for (int i = 0; i < n; i++) drag.hold[i] = rows[i];
+    frame_drag(w, &drag);
     SDL_Renderer *r = SDL_CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
     if (!r) { fprintf(stderr, "[picker] no renderer (%s): the first entry\n", SDL_GetError()); SDL_DestroyWindow(w); return first; }
     fprintf(stderr, "[picker] up, %d entries (video driver %s)\n", n, SDL_GetCurrentVideoDriver());
@@ -366,7 +417,7 @@ static SDL_Rect ask_button(int i, int h)
 static void ask_draw(SDL_Renderer *r, SDL_Texture *art, const char *game, int mod, const char *title, const AskLine *l, int n, int h,
                      const char *const *labels, int k, int lit, int hover, int pressed)
 {
-    SDL_SetRenderDrawColor(r, BG.r, BG.g, BG.b, 255);
+    SDL_SetRenderDrawColor(r, 0, 0, 0, 255);           /* (outside the stone: cut away, see stone_window) */
     SDL_RenderClear(r);
     if (art) SDL_RenderCopy(r, art, NULL, NULL);
     int y;
@@ -419,9 +470,12 @@ static int dialog(const char *game, int mod, const char *title, const char *body
      * opened behind the Loader's window, which Windows keeps in front of a newcomer (2026-12-05). The
      * hint (SDL 2.24 on, by name for older headers) has SDL take the foreground from the Loader. */
     SDL_SetHint("SDL_HINT_FORCE_RAISEWINDOW", "1");
-    SDL_Window *w = SDL_CreateWindow("Dark Sun Recompiled", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                     ASK_W, h, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALWAYS_ON_TOP);
+    SDL_Window *w = stone_window("Dark Sun Recompiled", ASK_W, h, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_ALWAYS_ON_TOP, 0);
     if (!w) { fprintf(stderr, "[ask] no window (%s)\n", SDL_GetError()); return -1; }
+    static DragFrame drag;
+    drag = (DragFrame){ .lw = ASK_W, .lh = h, .n = k < 9 ? k : 9 };
+    for (int i = 0; i < k && i < 9; i++) drag.hold[i] = ask_button(i, h);
+    frame_drag(w, &drag);
     SDL_Renderer *r = SDL_CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
     if (!r) { fprintf(stderr, "[ask] no renderer (%s)\n", SDL_GetError()); SDL_DestroyWindow(w); return -1; }
     SDL_RenderSetLogicalSize(r, ASK_W, h);
@@ -526,7 +580,7 @@ struct BuildMeter {
 static void meter_draw(BuildMeter *m)
 {
     SDL_Renderer *r = m->renderer;
-    SDL_SetRenderDrawColor(r, 27, 25, 41, 255);
+    SDL_SetRenderDrawColor(r, 0, 0, 0, 255);
     SDL_RenderClear(r);
     if (m->frame) SDL_RenderCopy(r, m->frame, NULL, NULL);
     text(r, (METER_W-19*8)/2, 43, "DARK SUN RECOMPILED", 1, DIM);
@@ -624,8 +678,9 @@ BuildMeter *meter_open(const char *game, int mod)
     char *suffix = strstr(m->game, " (Obsidian Edition)");
     if (suffix) *suffix = 0;
     m->mod = mod;
-    m->window = SDL_CreateWindow("Dark Sun Recompiled - Building", SDL_WINDOWPOS_CENTERED,
-        SDL_WINDOWPOS_CENTERED, METER_W, METER_H, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE);
+    m->window = stone_window("Dark Sun Recompiled - Building", METER_W, METER_H, SDL_WINDOW_ALLOW_HIGHDPI, 0);
+    static DragFrame drag = { .lw = METER_W, .lh = METER_H };
+    if (m->window) frame_drag(m->window, &drag);
     if (m->window) m->renderer = SDL_CreateRenderer(m->window, -1, SDL_RENDERER_SOFTWARE);
     if (!m->renderer) { meter_close(m); return NULL; }
     SDL_RenderSetLogicalSize(m->renderer, METER_W, METER_H);
