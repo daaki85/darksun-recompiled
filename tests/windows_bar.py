@@ -43,18 +43,34 @@ def exercise(h,name):
         x,y=p.x-area[0],p.y-area[1]
         ImageDraw.Draw(im).polygon([(x,y),(x+1,y+17),(x+5,y+13),(x+9,y+20),(x+12,y+18),(x+8,y+11),(x+15,y+11)], fill='white',outline='black')
         frames.append(im)
-    move(l+195,t+19)
+    art=name in ('picker','question','building')
+    if art:
+        x,y=l+25,(t+b)//2
+        assert user32.WindowFromPoint(wt.POINT(l+1,t+1)) != h, name+" opaque corner"
+        assert user32.WindowFromPoint(wt.POINT(x,y)) == h, name+" missing stone"
+        snap(h,name)
+        print(name,"transparent corner and solid frame passed",flush=True)
+    else:
+        x,y=l+195,t+19
+    move(x,y)
     grab()
     mouse(MOUSEEVENTF_LEFTDOWN)
     grab()
     for step in range(1,6):
-        move(l+195+step*13,t+19+step*5)
+        move(x+step*13,y+step*5)
         grab(.13)
     mouse(MOUSEEVENTF_LEFTUP)
     grab()
     print(name,'drag',frame(h),flush=True)
     assert frame(h)[0] > l+20, name+" drag"
     l,t,r,b=frame(h)
+    if art:
+        grab(.3)
+        key(VK['ESC'])
+        grab(.75)
+        frames[0].save(out/(name+'.gif'),save_all=True,append_images=frames[1:],duration=[550,300]+[140]*5+[400,500,700],loop=0)
+        assert not user32.IsWindowVisible(h),name+" Escape"
+        return
     move(r-67,t+20)
     grab()
     mouse(MOUSEEVENTF_LEFTDOWN)
