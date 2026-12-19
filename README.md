@@ -73,7 +73,8 @@ find in the [issue tracker](https://github.com/daaki85/darksun-recompiled/issues
 [docs/STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md) has the details, and [CHANGELOG.md](https://github.com/daaki85/darksun-recompiled/blob/main/CHANGELOG.md) what changed.
 
 The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is
-0.2.6-alpha, for Windows and Linux, made for Obsidian Edition 2.21.6: the Merchants' Calendar and Tyrian birthdays in
+0.2.7-alpha, for Windows and Linux, made for Obsidian Edition 2.21.7: the program's windows without Windows' title bar, the calendar opening from the date on Windows, and the wide creation board's pick windows fixed.
+0.2.6 brought the Merchants' Calendar and Tyrian birthdays in
 the game, the party transfer through the mod's Loader (the mod's items kept), a carved-stone picker and a build window
 that shows the real progress, clicks on the wide map no longer lost, and the fixes from Codex's review of the builder
 and the runtime. 0.2.5 made the sound as loud as in DOSBox, and had a new

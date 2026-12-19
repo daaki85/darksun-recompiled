@@ -4,19 +4,21 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-**The calendar opens from the combat log's date on Windows** (Daaki, 2026-12-19)
+## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)
+
+**The calendar opens from the combat log's date on Windows** (#288, Daaki, 2026-12-19)
 - A click on the date did nothing in Recompiled on Windows: the Loader handed the calendar over, but the
   program kept the mailbox's name in SDL_getenv's one Windows buffer, which the next setting read
   overwrote, so it never looked in the right file. It now keeps a copy of its own (`runtime/calendar.c`;
   `tests/calendar.c` overwrites the name after the start, as Windows did). Linux and DOSBox were fine.
 
-**No Windows title bar on the program's windows** (Daaki, 2026-12-19)
+**No Windows title bar on the program's windows** (#286, Daaki, 2026-12-19)
 - The picker, the build question, the Building window and the game's window are borderless. The first
   three move by dragging their stone frame (anywhere but a button). The game's window moves with Alt
   held and a drag, and resizes with Alt held and a drag near an edge or a corner; without Alt every
   click is the game's. Alt+F4 closes it. Full screen (F11, Alt+Enter) is as before.
 
-**The wide creation board's pick windows: a class change after a pick, Friends, one size, the buttons' light**
+**The wide creation board's pick windows: a class change after a pick, Friends, one size, the buttons' light** (#287)
 - A class changed on the board after SPELLS, PSIONICS or WEAPONS left the scores blank and no class to pick (and
   could end in "Failed to open window"): the game's windows left the board's creature being made and window on
   show their own (SL DS:11A0h/11A4h, the sequel's DS:142Dh/1431h). Both are put back after each window, with the
