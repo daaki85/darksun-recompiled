@@ -21,6 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / 'build' / 'ds1o'
 SHOTS = ROOT / 'build' / 'tests' / 'curse-memory'
 MIN_FREE = 2048
+# Window points around the 320x240 display, see runtime/titlebar.h.
+GRIP, BAR_H = 5, 40
 # The measured 567,920 B cutoff was 57,392 B below the ordinary image.
 # Deduct it at the cast so a growing helper can use the 2 KB allowance
 # without hitting the game's separate startup minimum first.
@@ -46,7 +48,7 @@ def xdotool(*args):
 
 def screenshot(window):
     data = subprocess.check_output(['import', '-window', window, 'png:-'], timeout=5)
-    return Image.open(io.BytesIO(data)).convert('RGB')
+    return Image.open(io.BytesIO(data)).convert('RGB').crop((GRIP, BAR_H, GRIP + 320, BAR_H + 240))
 
 
 def purple(frame):
@@ -57,8 +59,12 @@ def purple(frame):
                for r, g, b in zip(pixels[::3], pixels[1::3], pixels[2::3]))
 
 
+def move(window, x, y):
+    xdotool('mousemove', '--window', window, GRIP + x, BAR_H + (y * 6 + 4) // 5)
+
+
 def click(window, x, y):
-    xdotool('mousemove', '--window', window, x, (y * 6 + 4) // 5)
+    move(window, x, y)
     time.sleep(.20)
     xdotool('mousedown', 1, 'sleep', .12, 'mouseup', 1)
 
@@ -75,7 +81,7 @@ def cast(kit, process):
     from dsloader import game, heapcheck, moveback
 
     window = xdotool('search', '--name', 'Dark Sun Recompiled').splitlines()[0]
-    xdotool('windowsize', window, 320, 240, 'windowfocus', window)
+    xdotool('windowsize', window, 320 + 2 * GRIP, 240 + BAR_H + GRIP, 'windowfocus', window)
     mem = connect(process.pid)
     gd = game.GameData(mem, game.find_data_segment(mem))
     for _ in range(12):
@@ -144,7 +150,7 @@ def cast(kit, process):
         # Let the USE screen paint and process the hover before the slow press.
         time.sleep(.7)
         use_screen = purple(screenshot(window))
-        xdotool('mousemove', '--window', window, 194, (59 * 6 + 4) // 5)
+        move(window, 194, 59)
         time.sleep(.6)
         click(window, 194, 59)
         time.sleep(.5)

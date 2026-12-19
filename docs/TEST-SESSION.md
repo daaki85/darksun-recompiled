@@ -29,7 +29,7 @@ to send back when something is off.
 
 - Move the pointer to each corner of the game window. The game's own
   pointer should reach each corner, and sit under the Windows pointer.
-- Resize the window (hold Alt and drag a corner: the window has no title bar or frame), then try the corners again. Hold Alt and drag the middle to move it. Press F11
+- Resize the window (drag a corner outside the picture), then try the corners again. Drag the title bar, then try Alt and a drag in the middle. Press F11
   for full screen, try again, F11 back.
 - Click the main menu's START GAME; right-click a figure on the map (the
   look pointer appears).
