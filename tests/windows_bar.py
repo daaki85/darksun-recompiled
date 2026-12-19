@@ -73,10 +73,17 @@ def exercise(h,name):
     l,t,r,b=frame(h)
     if art:
         grab(.3)
-        key(VK['ESC'])
+        if name == 'picker':
+            move(r-104,b-63)
+            grab()
+            mouse(MOUSEEVENTF_LEFTDOWN)
+            grab()
+            mouse(MOUSEEVENTF_LEFTUP)
+        else:
+            key(VK['ESC'])
         grab(.75)
-        frames[0].save(out/(name+'.gif'),save_all=True,append_images=frames[1:],duration=[550,300]+[140]*5+[400,500,700],loop=0)
-        assert not user32.IsWindowVisible(h),name+" Escape"
+        frames[0].save(out/(name+'.gif'),save_all=True,append_images=frames[1:],duration=[550,300]+[140]*5+[400,500]+([450,400] if name=="picker" else [])+[700],loop=0)
+        assert not user32.IsWindowVisible(h),name+" dismiss"
         return
     move(r-67,t+20)
     grab()
