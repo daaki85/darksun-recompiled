@@ -13,12 +13,21 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
+      - name: Wait for the PR head Windows artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in {1..35}; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/50508087070/artifacts" --jq '.artifacts[].name' | grep -qx darksun-recompiled-windows-x64; then exit 0; fi
+            sleep 20
+          done
+          exit 1
       - name: The release zip the build run made
         uses: actions/download-artifact@v4
         with:
           name: darksun-recompiled-windows-x64
           path: rel
-          run-id: 50505892899
+          run-id: 50508087070
           github-token: ${{ github.token }}
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
@@ -54,8 +63,6 @@ jobs:
           rm -f k.txt shots.tar
           mkdir -p enc && mv key.bin shots.tar.enc enc/
           ls -l enc
-          echo "=====KEY-BEGIN====="; base64 -w 76 enc/key.bin; echo "=====KEY-END====="
-          echo "=====SHOTS-BEGIN====="; base64 -w 76 enc/shots.tar.enc; echo "=====SHOTS-END====="
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: windows-install-pictures-encrypted, path: enc, retention-days: 7 }
