@@ -125,7 +125,9 @@ static inline Uint32 slate_face(int x, int y, int w, int h, int inset, int top)
     return basalt(62 + field + stipple + edge + chip);
 }
 
-static inline SDL_Texture *desert_frame(SDL_Renderer *r, int w, int h, int sky)
+/* The frame's picture. What lies outside the stone (and, with SKY, outside the fire above it) is
+ * see-through (alpha 0): the windows are cut to that shape (picker.c's stone_window, 2026-12-19). */
+static inline SDL_Surface *desert_surface(int w, int h, int sky)
 {
     SDL_Surface *s = SDL_CreateRGBSurfaceWithFormat(0,w,h,32,SDL_PIXELFORMAT_ARGB8888);
     if (!s) return NULL;
@@ -149,8 +151,10 @@ static inline SDL_Texture *desert_frame(SDL_Renderer *r, int w, int h, int sky)
                 row[x] = sage_stone(dx,dy);
             else if (corner <= 18)
                 row[x] = basalt(boss(x<w/2 ? cx : -cx,y<h/2 ? cy : -cy)+grit);
-            else if (outer < 0)
-                row[x] = sky && y<top ? horizon(x,y,w) : 0xff000000;
+            else if (outer < 0) {
+                Uint32 c = sky && y<top ? horizon(x,y,w) : 0xff000000;
+                row[x] = c == 0xff000000 ? 0 : c;
+            }
             else if (inner < 0) {
                 int lit = a-13 < b+5 ? x<w/2 : y<h/2;
                 int v = rail(outer,-inner,lit ? 1 : -1);
@@ -166,6 +170,13 @@ static inline SDL_Texture *desert_frame(SDL_Renderer *r, int w, int h, int sky)
             }
         }
     }
+    return s;
+}
+
+static inline SDL_Texture *desert_frame(SDL_Renderer *r, int w, int h, int sky)
+{
+    SDL_Surface *s = desert_surface(w,h,sky);
+    if (!s) return NULL;
     SDL_Texture *tex = SDL_CreateTextureFromSurface(r,s);
     SDL_FreeSurface(s);
     return tex;

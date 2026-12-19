@@ -232,7 +232,7 @@ first time you start that game:
    the step, the files compiled, the time so far and, once it can tell, a rough time left. With the
    Obsidian Edition its Loader's status line says it too, in place of "Not connected", until the game
    starts. A build that seems slow is still working while the meter moves; a rebuild on the same PC
-   guesses the time left from that PC's last build. Escape, or closing the window, hides it: the build
+   guesses the time left from that PC's last build. Escape hides it: the build
    goes on, and the game (or the build's message) comes up when it is done.
 3. The game starts. Next time it starts at once.
 
@@ -270,6 +270,10 @@ to play *Shattered Lands* or *Wake of the Ravager* with the mod (each button mar
 EDITION), or under **Without the mod** to play it as GOG ships it. Click a button, or press its
 number and then Return; a gold outline and arrow mark the button Return starts. Escape closes the
 picker.
+
+The program's windows have no Windows title bar. Drag the picker, the build question or the
+Building window by its stone frame (anywhere but a button) to move it. To move the game's window,
+hold **Alt** and drag it; hold Alt and drag near an edge or a corner to resize it.
 
 When both games are found, a third heading, **Transfer a party**, follows. With the mod it has
 **Obsidian Loader** (the mod Loader's transfer, for a party played with the mod) and **SSI
@@ -387,7 +391,7 @@ folder could not be written, and the next start unpacks again.
   title, main menu, character creation without the mod and cut scenes at the same size on their
   own background.
   Set `DS_WIDE=0` to use the original 4:3 display throughout. **F11** or **Alt+Enter** switches to full
-  screen and back. Closing the window ends the game at once, without saving.
+  screen and back. **Alt+F4** closes the window and ends the game at once, without saving.
   The size and full screen are remembered for the next start in `dsun.ini`
   beside the program (`window=960x540`, `fullscreen=0`, `zoom=3`); another line,
   `scale=linear`, smooths the picture instead of the sharp pixels

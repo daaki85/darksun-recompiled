@@ -373,14 +373,24 @@ void host_exit(int code)
     exit(code);
 }
 
-/* The game's window has no title bar (Daaki, 2026-12-19): it is moved by holding Alt and dragging
- * it anywhere, which the game never sees as a click; without Alt every click is the game's. Full
- * screen (F11, Alt+Enter) is never dragged. Closing is the game's own quit, or Alt+F4. */
+/* The game's window has no title bar and no frame (Daaki, 2026-12-19). With Alt held, a drag moves
+ * it, and a drag within a few pixels of an edge or corner resizes it; the game never sees those
+ * clicks. Without Alt every click is the game's (the map's edge scrolling included). Full screen
+ * (F11, Alt+Enter) is never dragged. Closing is the game's own quit, or Alt+F4. */
 static SDL_HitTestResult alt_drag(SDL_Window *w, const SDL_Point *pt, void *data)
 {
-    (void)pt; (void)data;
+    (void)data;
     if (SDL_GetWindowFlags(w) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_FULLSCREEN_DESKTOP)) return SDL_HITTEST_NORMAL;
-    return (SDL_GetModState() & KMOD_ALT) ? SDL_HITTEST_DRAGGABLE : SDL_HITTEST_NORMAL;
+    if (!(SDL_GetModState() & KMOD_ALT)) return SDL_HITTEST_NORMAL;
+    enum { EDGE = 12 };
+    int ww, wh;
+    SDL_GetWindowSize(w, &ww, &wh);
+    int left = pt->x < EDGE, right = pt->x >= ww - EDGE, top = pt->y < EDGE, bottom = pt->y >= wh - EDGE;
+    if (top) return left ? SDL_HITTEST_RESIZE_TOPLEFT : right ? SDL_HITTEST_RESIZE_TOPRIGHT : SDL_HITTEST_RESIZE_TOP;
+    if (bottom) return left ? SDL_HITTEST_RESIZE_BOTTOMLEFT : right ? SDL_HITTEST_RESIZE_BOTTOMRIGHT : SDL_HITTEST_RESIZE_BOTTOM;
+    if (left) return SDL_HITTEST_RESIZE_LEFT;
+    if (right) return SDL_HITTEST_RESIZE_RIGHT;
+    return SDL_HITTEST_DRAGGABLE;
 }
 
 int host_run(int headless, double seconds, const char *shots, const char *input)

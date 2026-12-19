@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**No Windows title bar on the program's windows** (Daaki, 2026-12-19)
+- The picker, the build question, the Building window and the game's window are borderless. The first
+  three move by dragging their stone frame (anywhere but a button). The game's window moves with Alt
+  held and a drag, and resizes with Alt held and a drag near an edge or a corner; without Alt every
+  click is the game's. Alt+F4 closes it. Full screen (F11, Alt+Enter) is as before.
+
 ## 0.2.6 alpha (18 December 2026; for Obsidian Edition 2.21.6)
 
 **Entry lists for free look in the enemies' turns** (#279, both of the mod's helpers)
