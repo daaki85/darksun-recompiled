@@ -7,7 +7,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const char *path;
+/* The mailbox's name, in a copy of our own: on Windows SDL_getenv answers every name in one buffer,
+ * so the name kept from it became the next setting read (an SDL hint's) and the Loader's calendar
+ * was never seen there (Daaki, 2026-12-19; wide_env's story, 2026-12-08). */
+static char *path;
 static SDL_atomic_t pause_state;
 enum { RUNNING, REQUESTED, PAUSED };
 
@@ -41,8 +44,9 @@ void calendar_init(void)
     int fresh = SDL_RWsize(f) == 1 && SDL_ReadU8(f) == '?';
     SDL_RWclose(f);
     if (fresh) {
-        path = name;
-        ready();
+        SDL_free(path);
+        path = SDL_strdup(name);
+        if (path) ready();
     }
 }
 

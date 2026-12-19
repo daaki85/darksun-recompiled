@@ -6,6 +6,12 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)
 
+**The calendar opens from the combat log's date on Windows** (#288, Daaki, 2026-12-19)
+- A click on the date did nothing in Recompiled on Windows: the Loader handed the calendar over, but the
+  program kept the mailbox's name in SDL_getenv's one Windows buffer, which the next setting read
+  overwrote, so it never looked in the right file. It now keeps a copy of its own (`runtime/calendar.c`;
+  `tests/calendar.c` overwrites the name after the start, as Windows did). Linux and DOSBox were fine.
+
 **No Windows title bar on the program's windows** (#286, Daaki, 2026-12-19)
 - The picker, the build question, the Building window and the game's window are borderless. The first
   three move by dragging their stone frame (anywhere but a button). The game's window moves with Alt
