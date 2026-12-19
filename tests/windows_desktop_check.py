@@ -231,6 +231,39 @@ def main():
         click(*guest(250, 48))
         time.sleep(30)
         run.shot("loaded-map")
+        # The Merchants' Calendar from the combat log's date (Daaki, 2026-12-19: nothing opened on Windows).
+        # The mailbox the Loader made for this game (calendarscreen.environment, %TEMP%\\tyr-*\\calendar):
+        # "W"/"C" when the program can show it, "TYR1..." while a calendar waits.
+        import glob
+        def mailbox():
+            got = []
+            for f in glob.glob(os.path.join(os.environ.get("TEMP", "."), "tyr-*", "calendar")):
+                try:
+                    with open(f, "rb") as h:
+                        got.append(f"{f}: {h.read(4)!r} ({os.path.getsize(f)} bytes)")
+                except OSError as e:
+                    got.append(f"{f}: {e}")
+            return got or ["no mailbox"]
+        print("calendar mailbox before:", mailbox(), flush=True)
+        move(*wide(1300, 500))
+        time.sleep(1)
+        for step in range(6):
+            move(*wide(1300 + (1120 - 1300) * (step + 1) / 6, 500 + (722 - 500) * (step + 1) / 6))
+            time.sleep(0.05)
+        time.sleep(1.5)
+        run.shot("calendar-pointer-on-date")
+        click(*wide(1120, 722))
+        for t in range(6):
+            time.sleep(0.5)
+            print(f"calendar mailbox +{(t + 1) / 2}s:", mailbox(), flush=True)
+        run.shot("calendar-after-click")
+        time.sleep(3)
+        run.shot("calendar-after-4s")
+        if any("b'TYR1'" in m for m in mailbox()):  # (Escape with nothing open brings the game's EXIT question)
+            key(VK["ESC"])
+        time.sleep(2)
+        print("calendar mailbox after Esc:", mailbox(), flush=True)
+        run.shot("calendar-after-esc")
         for px, py in ((500, 400), (1400, 300), (1500, 800), (300, 900)):
             for step in range(6):  # (moving, as a player's hand: the doubled arrow showed while moving)
                 move(*wide(960 + (px - 960) * (step + 1) / 6, 540 + (py - 540) * (step + 1) / 6))
