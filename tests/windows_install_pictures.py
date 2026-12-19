@@ -203,6 +203,10 @@ class Run:
         self.n += 1
         name = f"{self.n:02d}-{what}.png"
         ImageGrab.grab(all_screens=True).save(os.path.join(self.out, name))
+        if what in ("picker-ravager-not-found", "picker-sl-lit", "build-question", "mod-picker-lit") or what in ("building-02","building-03","mod-02","mod-03"):
+            wnd = find(proc="dsun.exe")
+            if wnd and wnd[1] in ("Dark Sun Recompiled","Dark Sun Recompiled - Building"):
+                ImageGrab.grab(wnd[5]).save(os.path.join(self.out,"doc-"+what+".png"))
         fg = user32.GetForegroundWindow()
         t, c, p, pid = info(fg) if fg else ("", "", "", 0)
         self.notes.write(f"== {name}\n  foreground {frame(fg) if fg else None} {p} {c!r} {t!r}\n")

@@ -39,7 +39,7 @@ jobs:
         id: pick
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN: ${{ inputs.build_run }}
+          RUN: 50505892899
           MOD_REF: ${{ inputs.mod_ref || 'obsidian-edition' }}
         run: |
           if [ -z "$RUN" ]; then
@@ -113,6 +113,20 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: windows-install-pictures-encrypted, path: enc, retention-days: 7 }
+      - name: Only PR 285 documentation window crops
+        if: always()
+        run: |
+          mkdir -p pack
+          mkdir -p docs-only && cp out/install/doc-*.png docs-only/
+          tar -cf shots.tar docs-only
+          openssl rand -hex 32 | tr -d '\r\n' > k.txt
+          openssl pkeyutl -encrypt -pubin -inkey tests/capture-public.pem -pkeyopt rsa_padding_mode:oaep -in k.txt -out key.bin
+          openssl enc -aes-256-cbc -pbkdf2 -pass file:k.txt -in shots.tar -out shots.tar.enc
+          rm -f k.txt shots.tar
+          mkdir -p crops && mv key.bin shots.tar.enc crops/
+          ls -l enc
+          echo "=====CROP-KEY-BEGIN=====CROP-"; base64 -w 76 crops/key.bin; echo "=====CROP-KEY-END=====CROP-"
+          echo "=====CROP-SHOTS-BEGIN=====CROP-"; base64 -w 76 crops/shots.tar.enc; echo "=====CROP-SHOTS-END=====CROP-"
       - name: Nothing made from the game left behind
         if: always()
         shell: pwsh
