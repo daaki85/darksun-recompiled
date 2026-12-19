@@ -28,12 +28,14 @@ static inline Uint32 horizon(int x, int y, int w)
     int sparks = grain(wind, y);
     int plume = grain(wind/4, 0)/18 + grain(wind/10, 1)/23;
     int f = 7 - SDL_abs(arc + plume/2 - 5)/2 + sparks/77 - 1;
-    if (arc < -plume && sparks < 254) return 0xff000000;
+    if (arc < -plume && sparks < 254) return 0;
     if (arc > 5) {
         int eddy = grain(x/7,y/4)/53 + sparks/67;
         f = SDL_max(eddy + 3 - arc/2, eddy - 5);
     }
-    if (f < 0) return 0xff000000;
+    /* Black below the fiery rim is the sun itself. Only empty sky above
+     * the curve lets the desktop through. */
+    if (f < 0) return arc >= 0 ? 0xff000000 : 0;
     return 0xff000000 | heat[SDL_min(f,7)];
 }
 
@@ -151,10 +153,8 @@ static inline SDL_Surface *desert_surface(int w, int h, int sky)
                 row[x] = sage_stone(dx,dy);
             else if (corner <= 18)
                 row[x] = basalt(boss(x<w/2 ? cx : -cx,y<h/2 ? cy : -cy)+grit);
-            else if (outer < 0) {
-                Uint32 c = sky && y<top ? horizon(x,y,w) : 0xff000000;
-                row[x] = c == 0xff000000 ? 0 : c;
-            }
+            else if (outer < 0)
+                row[x] = sky && y<top ? horizon(x,y,w) : 0;
             else if (inner < 0) {
                 int lit = a-13 < b+5 ? x<w/2 : y<h/2;
                 int v = rail(outer,-inner,lit ? 1 : -1);

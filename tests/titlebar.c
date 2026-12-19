@@ -72,6 +72,11 @@ int main(void)
         assert(!pixels[0] && !pixels[683] && !pixels[327*stride]);
         assert(pixels[164*stride+342] >> 24 == 255);
         assert((pixels[27*stride+342] >> 24) == 255);
+        if (sky) {
+            assert(pixels[342] == 0);                       /* empty sky */
+            assert(pixels[40*stride+342] == 0xff000000);    /* black sun */
+            assert(pixels[45*stride+200] & 0x00ffffff);     /* fire */
+        }
         SDL_FreeSurface(art);
     }
     DragFrame menu = { .lw = 684, .lh = 400, .n = 1, .hold = {{50,157,584,52}} };
