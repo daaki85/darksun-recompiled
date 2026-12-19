@@ -1,6 +1,7 @@
 /* Shattered Lands map projection. All guest calls run synchronously at the game's
  * page flip on a private CPU, conventional memory and VGA aperture. */
 #include "wide.h"
+#include "pointer_test.h"
 #include "shop_shelf.h"
 #include "conversation_art.h"
 #include "wide_creation.h"
@@ -1756,6 +1757,7 @@ static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, co
     int my = map.mouse_seen ? map.mouse_y - 5*map.hotspot_y : display_y(map.pointer_y);
     if (host_map_pointer) {
         wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, mouse_wx, mouse_wy, 5);
+        ptest_drawn(mouse_wx, mouse_wy, 5);
         return;
     }
     /* One shape: the pass's pointer, or the live one when the pass drew none. Both
@@ -1771,8 +1773,10 @@ static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, co
         if (sx < 0 || sx >= 320 || sy < 0 || sy >= 200 ||
             dx < 0 || dx+5 > WIDE_OUTPUT_W || dy < 0 || dy+5 > WIDE_OUTPUT_H) continue;
         int i = sy*320 + sx;
-        if (pass_shape ? map.pointer[i] : pointer[i])
+        if (pass_shape ? map.pointer[i] : pointer[i]) {
             block(rgba, dx, dy, 5, pal[pass_shape ? map.cursor[i] : live[i]]);
+            ptest_drawn(mx + 5*map.hotspot_x, my + 5*map.hotspot_y, 5);
+        }
     }
 }
 
@@ -1855,6 +1859,10 @@ static void live_fallback_check(const uint8_t *live, const uint8_t *tags)
     if (stats && live_fallback != was) fprintf(stderr, "[wide-centre] live page shown: %d\n", live_fallback);
 }
 
+/* (for the pointer tests' report: the kind of picture last composed and the pointer's flags then) */
+static const char *report_view = "screen";
+static int report_own, report_cover;
+
 int wide_present(uint32_t *rgba)
 {
     static int shown;            /* (a busy lock: the last picture again, as it was) */
@@ -1923,6 +1931,8 @@ int wide_present(uint32_t *rgba)
      * game lights the option or button under the arrow as it comes: half-lit letters and
      * smeared edges stayed where the arrow had been. */
     int cover = own_pointer && board && !mouse_off_game;
+    report_own = own_pointer; report_cover = cover;
+    report_view = modal ? "window" : board ? "board" : fallback ? "screen" : "map";
     /* and every other whole copy of its shape on its way (where the game said it drew it lately,
      * or where the mouse is) with it: the picture is read while the game moves its arrow (it may be drawn already where the game has not yet said, or not yet
      * taken from where it was), or a copy of the screen kept one; on the shop board, drawn
@@ -1951,9 +1961,11 @@ int wide_present(uint32_t *rgba)
         if (screen==0 && wide_creation_draw(rgba, pal, live, cover ? found : pointer)) {
             int cx = mouse_wx, cy = mouse_wy;
             if (cover) wide_creation_pointer_at(gx, gy, &cx, &cy);
-            if (own_pointer)
+            if (own_pointer) {
                 wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal,
                                   cx, cy, wide_creation_pointer_scale());
+                ptest_drawn(cx, cy, wide_creation_pointer_scale());
+            }
             SDL_UnlockMutex(lock);
             return 1;
         }
@@ -1969,9 +1981,11 @@ int wide_present(uint32_t *rgba)
             const uint8_t *src = live + (y*4/fallback_q)*320;
             for (int x = 0; x < fallback_w; x++) dst[x] = pal[src[x*4/fallback_q]];
         }
-        if (own_pointer)
+        if (own_pointer) {
             wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, mouse_wx, mouse_wy,
                               fallback_q >= 18 ? 5 : fallback_q/4);
+            ptest_drawn(mouse_wx, mouse_wy, fallback_q >= 18 ? 5 : fallback_q/4);
+        }
         SDL_UnlockMutex(lock);
         return 1;
     }
@@ -1979,9 +1993,11 @@ int wide_present(uint32_t *rgba)
         int backdrop=retained && map.region==mem_read16(g_cpu,ds,region_offset);
         scale_world(rgba,pal,live,pointer,1,backdrop);
         wide_screen_draw(rgba,pal,live,pointer,backdrop && have_before ? before_windows : NULL);
-        if (own_pointer)
+        if (own_pointer) {
             wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal,
                               mouse_wx, mouse_wy, wide_screen_pointer_scale());
+            ptest_drawn(mouse_wx, mouse_wy, wide_screen_pointer_scale());
+        }
     } else {
         /* The map's pointer is ours too, the game's live shape where the mouse is: the
          * game's own stops at the edge of its 320x200 view (a sliver there, or none), and
@@ -2170,6 +2186,7 @@ int wide_rim_point(int wx, int wy, int *x, int *y)
             *x = edge_point(wx, WIDE_OUTPUT_W, 319, nx, 0, 319);
             *y = edge_point(wy, WIDE_OUTPUT_H, 199, ny, 0, 199);
         }
+        if (found) ptest_answer(at_window_edge(wx, wy) ? "rim-edge" : "rim");
     }
     SDL_UnlockMutex(lock);
     return found;
@@ -2310,10 +2327,11 @@ static int map_mouse(int wx, int wy, int *x, int *y)
 {
     const uint8_t *pic;
     int px, py, pw, ph;
-    if (!window_lock()) return 0;
+    if (!window_lock()) { ptest_answer("busy"); return 0; }
     int on_board;
     if (fallback && wide_creation_mouse(wx, wy, x, y, &on_board)) {
         SDL_UnlockMutex(lock);
+        ptest_answer(on_board ? "creation" : "creation-off");
         return on_board;
     }
     if (fallback || wide_screen_open()) {
@@ -2321,6 +2339,7 @@ static int map_mouse(int wx, int wy, int *x, int *y)
                          : wide_screen_hit(wx,wy,x,y);
         if (fallback && hit) { *x=(wx-fallback_left)*4/fallback_q; *y=(wy-fallback_top)*4/fallback_q; }
         SDL_UnlockMutex(lock);
+        ptest_answer(fallback ? (hit ? "screen" : "screen-off") : (hit ? "window" : "window-off"));
         return hit;
     }
     map.mouse_x = wx;
@@ -2332,6 +2351,7 @@ static int map_mouse(int wx, int wy, int *x, int *y)
         wx < WIDE_OUTPUT_W && wy < WIDE_OUTPUT_H) {
         *x = px + (wx - (WIDE_OUTPUT_W - 5*pw)) / 5;
         *y = py + (wy - (WIDE_OUTPUT_H - 5*ph)) / 5;
+        ptest_answer("panel");
         return 1;
     }
     if (wx >= UI_LEFT && wy >= UI_TOP && wx < UI_LEFT + 1600 && wy < UI_TOP + 1000) {
@@ -2339,18 +2359,19 @@ static int map_mouse(int wx, int wy, int *x, int *y)
         if (!window_lock()) return 0;
         int ui = map.ui[uy*320 + ux];
         SDL_UnlockMutex(lock);
-        if (ui) { *x = ux; *y = uy; return 1; }
+        if (ui) { *x = ux; *y = uy; ptest_answer("ui"); return 1; }
     }
     if (!window_lock()) return 0;   /* (the zoom and insets change in the game's passes: read them under the lock) */
     if (wx < display_x(0) || wx >= display_x(320) || wy < display_y(0) || wy >= display_y(200)) {
         SDL_UnlockMutex(lock);
+        ptest_answer("map-off");
         return 0;
     }
     *x = clamp(native_x(wx), 319);
     *y = clamp(native_y(wy), 199);
     int covered = map.ui[*y*320 + *x];
     SDL_UnlockMutex(lock);
-    if (panel && *x >= px && *x < px+pw && *y >= py && *y < py+ph) return 0;
+    if (panel && *x >= px && *x < px+pw && *y >= py && *y < py+ph) { ptest_answer("map-under-panel"); return 0; }
     /* The game scrolls with its pointer on its screen's outer columns or rows (Ravager at
      * x 318), which lie inside the wide window: there the map ran on with the mouse still.
      * The pointer stays off them, but at the window's own edge (where the game's view
@@ -2360,7 +2381,33 @@ static int map_mouse(int wx, int wy, int *x, int *y)
         *y = edge_point(wy, WIDE_OUTPUT_H, 199, *y, GAME_EDGE, 199-GAME_EDGE);
         /* (the point moved in from the edge may be the log's rectangle again: the click is the map
          *  around's then, wide_rim_click's walk towards it, never a press of the hidden log, Codex #250) */
-        if (panel && *x >= px && *x < px+pw && *y >= py && *y < py+ph) return 0;
+        if (panel && *x >= px && *x < px+pw && *y >= py && *y < py+ph) { ptest_answer("map-under-panel"); return 0; }
     }
+    ptest_answer(covered ? "map-covered" : "map");
     return !covered;
+}
+
+/* ---- the pointer tests' report (pointer_test.h) ---- */
+unsigned wide_lock_misses(void) { return window_lock_misses; }
+
+void wide_pointer_report(PointerReport *r)
+{
+    if (!lock || !g_cpu) return;
+    r->view = report_view;
+    r->screen = mem_read16(g_cpu, ds, screen_offset);
+    r->zoom = zoom; r->inset_x = inset_x; r->inset_y = inset_y;
+    r->fallback_q = fallback_q; r->fallback_left = fallback_left; r->fallback_top = fallback_top;
+    r->game_x = (int16_t)mem_read16(g_cpu, ds, pointer_pos); r->game_y = (int16_t)mem_read16(g_cpu, ds, pointer_pos+2);
+    r->tip_x = (int16_t)mem_read16(g_cpu, ds, pointer_pos-12); r->tip_y = (int16_t)mem_read16(g_cpu, ds, pointer_pos-10);
+    r->mode = mem_read16(g_cpu, ds, ravager ? 0x1440 : 0x11B8);
+    r->own_pointer = report_own; r->cover = report_cover; r->host_map = mouse_known && host_pointer.have_shape;
+    r->off_game = mouse_off_game; r->seen = host_pointer.seen; r->mouse_wx = mouse_wx; r->mouse_wy = mouse_wy;
+    r->have_shape = host_pointer.have_shape; r->shape_dx = host_pointer.dx; r->shape_dy = host_pointer.dy;
+    memcpy(r->shape, host_pointer.shape, sizeof r->shape); memcpy(r->mask, host_pointer.mask, sizeof r->mask);
+    r->known_count = host_pointer.known_count < PTEST_KNOWN ? host_pointer.known_count : PTEST_KNOWN;
+    for (int k = 0; k < r->known_count; k++) {
+        memcpy(r->known_shape[k], host_pointer.known[k].shape, sizeof r->known_shape[k]);
+        memcpy(r->known_mask[k], host_pointer.known[k].mask, sizeof r->known_mask[k]);
+    }
+    wide_vga_palette(r->palette);
 }

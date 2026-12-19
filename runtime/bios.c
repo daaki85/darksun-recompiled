@@ -732,6 +732,7 @@ static int g_mouse_shown;
  * call waits until the last one has returned (mouse_poll). */
 static int g_mouse_ev, g_mouse_ev_x, g_mouse_ev_y, g_mouse_ev_b;   /* events for the handler, not yet delivered */
 int mouse_events_pending(void) { return g_mouse_ev != 0; }
+void mouse_driver_point(int *x, int *y) { *x = g_mouse_last_x; *y = g_mouse_last_y; }   /* (the pointer tests' trace) */
 
 static void mouse_pos(int *x, int *y, int *b)
 {
