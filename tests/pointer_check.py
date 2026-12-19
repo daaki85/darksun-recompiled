@@ -30,7 +30,7 @@ FIELDS = ['case', 'game', 'engine', 'window', 'full', 'zoom', 'view', 'screen', 
           'answer', 'expected_x', 'expected_y', 'given_x', 'given_y', 'driver_x', 'driver_y', 'game_drew_x',
           'game_drew_y', 'ours_drawn', 'ours_scale', 'drawn_tip_x', 'drawn_tip_y', 'tip_error', 'arrows',
           'arrow_list', 'leftover_px', 'mode', 'own_pointer', 'cover', 'rule1_point', 'rule2_drawn', 'rule3_one',
-          'rule5_icon', 'rule6_under_tip', 'moved_alone', 'result', 'grade', 'notes', 'shot']
+          'rule5_icon', 'rule6_under_tip', 'rule7_reach', 'moved_alone', 'result', 'grade', 'notes', 'shot']
 
 
 def read_json(p):
@@ -206,6 +206,8 @@ def expected_point(d, answer):
     if not d['wide']:
         # the 4:3 picture: pw x pw*3/4 logical, the game's 200 lines in its 240
         return clamp(cx, d['canvas_w'] - 1), clamp(cy * d['canvas_h'] // (d['canvas_w'] * 3 // 4), d['canvas_h'] - 1)
+    if answer.startswith('creation'):
+        return None                         # (the board and its pick windows: wide_creation.c's own layout)
     if d['view'] == 'screen':
         q, l, t = d['fallback_q'], d['fallback_left'], d['fallback_top']
         return clamp((cx - l) * 4 // q, 319), clamp((cy - t) * 4 // q, 199)
@@ -356,6 +358,11 @@ def check_shot(path, events, meta, library=None, every_shape=None):
             notes.append(f'game point {d["game_point_x"]},{d["game_point_y"]} not {exp[0]},{exp[1]}')
     if 'dropped' in answer:
         notes.append('move dropped' + (' (map busy)' if 'busy' in answer else ''))
+    # rule 7: the black bars round the picture (a window not 16:9) act as the nearest edge
+    in_bars = not (d['picture_left'] <= d['hand_x'] < d['picture_right'] and d['picture_top'] <= d['hand_y'] < d['picture_bottom'])
+    r7 = not (in_bars and 'dropped' in answer)
+    if not r7:
+        notes.append('in the black bars: the point held, not the nearest edge')
     # the game's point moved with no move of the hand (the driver's function 04, the rim's follow, a board's
     # auto-click): it is no longer the last event's
     if ev and not ev.get('dropped') and ev['game_x'] and \
@@ -378,7 +385,8 @@ def check_shot(path, events, meta, library=None, every_shape=None):
         row['moved_alone'] = ''
     r6 = r1 and r2 and not row['moved_alone']
     row['rule6_under_tip'] = 'pass' if r6 else 'fail'
-    row['result'] = 'pass' if (r1 and r2 and r3 and r5 and r6) else 'fail'
+    row['rule7_reach'] = 'pass' if r7 else 'fail'
+    row['result'] = 'pass' if (r1 and r2 and r3 and r5 and r6 and r7) else 'fail'
     if row['result'] == 'fail':
         if not r1 and exp and (abs(exp[0] - d['game_point_x']) > 2 or abs(exp[1] - d['game_point_y']) > 2) \
                 and 'dropped' not in answer:
@@ -387,7 +395,7 @@ def check_shot(path, events, meta, library=None, every_shape=None):
             row['grade'] = 'major'
         elif not r1 and 'dropped' in answer:
             row['grade'] = 'minor'
-        elif not r3 or not r5 or (best and best[0] > 2 * tolerance) or not tips or row['moved_alone']:
+        elif not r3 or not r5 or not r7 or (best and best[0] > 2 * tolerance) or not tips or row['moved_alone']:
             row['grade'] = 'major'
         else:
             row['grade'] = 'minor'

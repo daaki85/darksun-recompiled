@@ -18,6 +18,7 @@ import sys
 
 
 def causes(r):
+    """The suspected cause of a failing row, from its notes (the test plan's letters, and what was seen)."""
     n = r['notes']
     out = []
     if 'map busy' in n:
@@ -26,10 +27,16 @@ def causes(r):
         out.append('D')
     if 'event scaled for' in n:
         out.append('C')
-    if r['rule3_one'] == 'fail' or 'no arrow' in n or (r['rule2_drawn'] == 'fail' and 'dropped' not in r['answer']):
-        out.append('A')
+    if 'black bars' in n:
+        out.append('B: bars give no point')
+    if 'changed outside the arrows' in n:
+        out.append('B: point held on new art, its light left on')
+    if r['rule3_one'] == 'fail' or ('no arrow' in n and 'black bars' not in n):
+        out.append('A: arrow missing or doubled')
+    if r['rule2_drawn'] == 'fail' and 'dropped' not in r['answer'] and 'no arrow' not in n:
+        out.append('B: arrow drawn off the hand')
     if r['rule1_point'] == 'fail':
-        out.append('B')
+        out.append('B: point not under the hand')
     return out or ['?']
 
 
