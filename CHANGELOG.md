@@ -10,6 +10,18 @@ What changed, newest first. The dates are the commits'.
   held and a drag, and resizes with Alt held and a drag near an edge or a corner; without Alt every
   click is the game's. Alt+F4 closes it. Full screen (F11, Alt+Enter) is as before.
 
+**The wide creation board's pick windows: a class change after a pick, Friends, one size, the buttons' light**
+- A class changed on the board after SPELLS, PSIONICS or WEAPONS left the scores blank and no class to pick (and
+  could end in "Failed to open window"): the game's windows left the board's creature being made and window on
+  show their own (SL DS:11A0h/11A4h, the sequel's DS:142Dh/1431h). Both are put back after each window, with the
+  sheet on show as before (`sl-mod-board-class-change`, `wotr-mod-board-class-change`).
+- Friends picked on CHOOSE A SPELL closed the window, as if EXIT, when the slot's sheet had no kit (KIT_OPEN,
+  FFh): its bit is in that byte. The window now sees "no kit", 0, which the helpers read the same.
+- The spell, power and weapon windows (and the EXIT question over them) are all drawn at 5x where the game puts
+  them; each zoomed to its own box, the spell and power windows came at 8x and the weapon window at 5x.
+- SPELLS, PSIONICS and WEAPONS light up with the mouse over them, each alone, and no longer with STORE: they are
+  carved from STORE's unlit look, and the lit one when the mouse is over them.
+
 ## 0.2.6 alpha (18 December 2026; for Obsidian Edition 2.21.6)
 
 **Entry lists for free look in the enemies' turns** (#279, both of the mod's helpers)

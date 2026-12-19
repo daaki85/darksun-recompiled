@@ -1,0 +1,13 @@
+# A class changed on the wide creation board after a pick (2026-12-19): a 3rd-level gladiator's weapon
+# specs picked on the game's weapon window from the WEAPONS button, then the gladiator taken back and
+# a fighter picked. The game's windows left the board's creature being made and window on show their
+# own (DS:11A0h, DS:11A4h): the scores went blank and no class could be picked. The board must show
+# the fighter with its scores (and WEAPONS again: a new class, its picks start over).
+game = "ds1o"
+seconds = 100
+input = "20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,90 41:click=160,90 50:rclick=65,55 53:move=130,57 55:click=130,57 56:move=250,106 57:click=250,106 58:move=250,37 59:click=250,37 63:widemove=1740,990 65:widemove=1740,990 66:wideclick=1740,990 72:move=72,46 73:click=72,46 77:move=72,46 78:click=72,46 83:move=250,37 84:click=250,37 88:move=250,29 89:click=250,29 93:move=250,45"
+screen = [ { at = 97, ref = "board-fighter-after", min_colours = 40, tolerance = 0.08 } ]
+log_has = ["[picks] board weapon window: 2 picked", "[picks] the helper's board weapons forgotten"]
+keeps = ["CHARSAVE.GFF"]
+creation_index = true
+env = { DS_WIDE = "1", DS_TRACE_PICKS = "1" }
