@@ -1,0 +1,11 @@
+# sl-mod-board-class-change's in the sequel (its creature being made and window on show DS:142Dh,
+# DS:1431h): a gladiator's specs picked from the board's WEAPONS button, the gladiator taken back,
+# a fighter picked; the board shows the fighter with its scores.
+game = "ds2o"
+seconds = 80
+input = "6:key=LSHIFT/500 10:key=LSHIFT/500 14:key=LSHIFT/500 18:key=LSHIFT/500 24:move=160,92 25:click=160,92 32:rclick=70,56 34:move=110,57 36:click=110,57 38:move=250,106 39:click=250,106 40:move=250,37 41:click=250,37 47:widemove=1740,990 48:wideclick=1740,990 54:move=72,46 55:click=72,46 58:move=72,46 59:click=72,46 62:move=72,46 63:click=72,46 67:move=250,37 68:click=250,37 72:move=250,29 73:click=250,29 76:move=250,45"
+screen = [ { at = 78, ref = "board-fighter-after", min_colours = 40, tolerance = 0.08 } ]
+log_has = ["[picks] board weapon window: 3 picked", "[picks] the helper's board weapons forgotten"]
+keeps = ["CHARSAVE.GFF"]
+creation_index = true
+env = { DS_WIDE = "1", DS_TRACE_PICKS = "1" }
