@@ -78,6 +78,25 @@ def game_copy(game, work):
     return dst
 
 
+def shrink(folder, older):
+    """The program's BMP shots as PNG (the composed picture, exact) and JPEG (the window, for looking at)."""
+    from PIL import Image
+    now = time.time()
+    for name in sorted(os.listdir(folder)):
+        p = os.path.join(folder, name)
+        if not name.endswith('.bmp') or now - os.path.getmtime(p) < older:
+            continue
+        try:
+            im = Image.open(p).convert('RGB')
+            if name.endswith('-window.bmp'):
+                im.save(p[:-4] + '.jpg', quality=88)
+            else:
+                im.save(p[:-4] + '.png', compress_level=6)
+            os.remove(p)
+        except OSError:
+            pass                            # (still being written: next time)
+
+
 def mod_python(code, *args):
     return subprocess.run([sys.executable, '-c', code, *args], cwd=MOD, capture_output=True, text=True)
 
@@ -169,7 +188,7 @@ def main():
     if a.narrow:
         env['DS_WIDE'] = '0'
     if a.zoom:
-        env['DS_WIDE_ZOOM'] = str(a.zoom)
+        env['DS_WIDE_ZOOM'] = str(a.zoom / 4)      # (the setting is the zoom itself: 2, 2.5, 3, 4 or 5)
     if a.game in ('ds1o', 'ds2o') and 'DS_RULES' not in env:
         mask = ' & ravager.RULES_PORTED' if a.game == 'ds2o' else ''
         r = mod_python('from dsloader import game, launch, ravager; '
@@ -183,8 +202,14 @@ def main():
     with open(os.path.join(out, 'run.txt'), 'w') as f:
         f.write(' '.join(cmd) + '\n')
     with open(os.path.join(out, 'dsun.log'), 'w') as log:
-        p = subprocess.run(cmd, cwd=folder, env=env, stdout=log, stderr=subprocess.STDOUT,
-                           timeout=seconds + 120)
+        p = subprocess.Popen(cmd, cwd=folder, env=env, stdout=log, stderr=subprocess.STDOUT)
+        began = time.time()
+        while p.poll() is None:            # (the shots made smaller as they come: a BMP is 8 MB, the PNG a fifth)
+            time.sleep(2)
+            shrink(os.path.join(out, 'shots'), 1.5)
+            if time.time() - began > seconds + 120:
+                p.kill()
+        shrink(os.path.join(out, 'shots'), 0)
     print(f'{out}: exit {p.returncode}, {len([f for f in os.listdir(os.path.join(out, "shots")) if f.endswith(".json")])} shots')
     return p.returncode
 

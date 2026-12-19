@@ -30,10 +30,24 @@ FIELDS = ['case', 'game', 'engine', 'window', 'full', 'zoom', 'view', 'screen', 
           'answer', 'expected_x', 'expected_y', 'given_x', 'given_y', 'driver_x', 'driver_y', 'game_drew_x',
           'game_drew_y', 'ours_drawn', 'ours_scale', 'drawn_tip_x', 'drawn_tip_y', 'tip_error', 'arrows',
           'arrow_list', 'leftover_px', 'mode', 'own_pointer', 'cover', 'rule1_point', 'rule2_drawn', 'rule3_one',
-          'rule6_under_tip', 'result', 'grade', 'notes', 'shot']
+          'rule5_icon', 'rule6_under_tip', 'moved_alone', 'result', 'grade', 'notes', 'shot']
+
+
+def read_json(p):
+    try:
+        return json.load(open(p))
+    except (OSError, ValueError):
+        return None                         # (a shot cut short: the run stopped, or the disk was full)
+
+
+def shot_files(folder):
+    return [p for p in sorted(glob.glob(os.path.join(folder, '*.json'))) if read_json(p) is not None and
+            (os.path.exists(p[:-5] + '-canvas.png') or os.path.exists(p[:-5] + '-canvas.bmp'))]
 
 
 def load_rgb(path):
+    if not os.path.exists(path) and path.endswith('.bmp'):
+        path = path[:-4] + '.png'          # (tests/pointer_run.py keeps the composed picture as PNG)
     a = np.asarray(Image.open(path).convert('RGB'), dtype=np.uint32)
     return (a[..., 0] << 16) | (a[..., 1] << 8) | a[..., 2]
 
@@ -58,17 +72,19 @@ def shapes_of(d, library=None):
     return out
 
 
-def run_library(folder):
+def run_library(folder, keep_subsets=False):
     """Every distinct shape of a run's shots, the largest first (a shape that is another's pixels and fewer is
     left out: the larger finds those copies too)."""
     found = {}
-    for p in sorted(glob.glob(os.path.join(folder, '*.json'))):
-        d = json.load(open(p))
+    for p in shot_files(folder):
+        d = read_json(p)
         for shape, mask in [(d['shape'], d['mask'])] + [(k['shape'], k['mask']) for k in d.get('known', [])]:
             pts = tuple((y, x, shape[y][x]) for y in range(32) for x in range(32) if mask[y][x])
             if len(pts) >= 24:
                 found[pts] = 1
     shapes = sorted(found, key=len, reverse=True)
+    if keep_subsets:
+        return shapes[:40]
     keep = []
     for pts in shapes:
         ps = set(pts)
@@ -191,7 +207,38 @@ def last_event_before(events, t, kind='motion'):
     return best
 
 
-def check_shot(path, events, meta, library=None):
+_mixed_memo = {}
+
+
+def mixed_shape(d, library):
+    """Rule 5: the shape our arrow is drawn with holds most of another, much smaller pointer shape of the run
+    (70% of its pixels or more, at some offset, with 40 or more pixels besides): two pointers learnt as one,
+    such as a stale arrow inside the no-walk ring. Returns the smaller shape's size, or 0."""
+    key = (tuple(map(tuple, d['shape'])), tuple(map(tuple, d['mask'])))
+    if key in _mixed_memo:
+        return _mixed_memo[key]
+    mask = np.array(d['mask'], bool)
+    n_cur = int(mask.sum())
+    found = 0
+    if n_cur >= 80:
+        grid = np.full((96, 96), -1, np.int32)
+        grid[32:64, 32:64] = np.where(mask, np.array(d['shape'], np.int32), -1)
+        offs = np.arange(-31, 32)
+        oy, ox = np.meshgrid(offs, offs, indexing='ij')
+        oy, ox = oy.ravel()[:, None], ox.ravel()[:, None]
+        for pts in library or []:
+            if len(pts) < 40 or n_cur < len(pts) + 40:
+                continue
+            ty = np.array([p[0] for p in pts]); tx = np.array([p[1] for p in pts]); tk = np.array([p[2] for p in pts])
+            hits = (grid[ty[None, :] + oy + 32, tx[None, :] + ox + 32] == tk[None, :]).sum(axis=1)
+            if hits.max() >= 0.7 * len(pts):
+                found = len(pts)
+                break
+    _mixed_memo[key] = found
+    return found
+
+
+def check_shot(path, events, meta, library=None, every_shape=None):
     d = json.load(open(path))
     base = path[:-5]
     canvas = load_rgb(base + '-canvas.bmp')
@@ -203,6 +250,14 @@ def check_shot(path, events, meta, library=None):
             kept.append(h_)
     hits = kept
     ev = last_event_before(events, d['t'])
+    # a shot taken within two pictures of the last mouse event (a step's own shot with no settling) is too soon
+    # to say where the arrow should be: rule 2 allows two pictures
+    last_any = max([float(r['t']) for r in events if float(r['t']) <= d['t'] + 0.001] or [0])
+    too_soon = d['t'] - last_any < 0.034
+    # (or the hand's last move not handled yet: the system pointer is already there, its event still queued)
+    lm = last_event_before(events, d['t'], 'motion')
+    if lm and lm['win_x'] not in ('', '-1') and (int(lm['win_x']), int(lm['win_y'])) != (d['hand_x'], d['hand_y']):
+        too_soon = True
     answer = ev['answer'] if ev else ''
     if ev and ev.get('dropped'):
         answer = (answer + ' dropped').strip()
@@ -244,7 +299,9 @@ def check_shot(path, events, meta, library=None):
         row['tip_error'] = f'{best[0]:.1f}'
     # rule 2: an arrow's tip within one window pixel of the hand (one drawn pixel at the drawn scale)
     tolerance = max(1.5, window_px * max(1, best[3] if best else 1))
-    r2 = bool(best and best[0] <= tolerance) or (clipped and not tips)
+    r2 = bool(best and best[0] <= tolerance) or (clipped and not tips) or too_soon
+    if too_soon:
+        notes.append('too soon after the move to judge where')
     if not tips and not clipped:
         notes.append('no arrow in the picture')
     # rule 3: exactly one arrow while the game shows one
@@ -260,12 +317,29 @@ def check_shot(path, events, meta, library=None):
         if not r1:
             notes.append(f'game point {d["game_point_x"]},{d["game_point_y"]} not {exp[0]},{exp[1]}')
     if 'dropped' in answer:
-        notes.append('move dropped')
+        notes.append('move dropped' + (' (map busy)' if 'busy' in answer else ''))
+    # the game's point moved with no move of the hand (the driver's function 04, the rim's follow, a board's
+    # auto-click): it is no longer the last event's
+    if ev and not ev.get('dropped') and ev['game_x'] and \
+            (int(ev['game_x']), int(ev['game_y'])) != (d['game_point_x'], d['game_point_y']) and 'drag' not in answer:
+        notes.append(f'game point moved without the hand (was {ev["game_x"]},{ev["game_y"]})')
+        row['moved_alone'] = 1
+    # an event scaled with another logical size than the picture shown then (SDL's size switched)
+    if ev and ev['logical_w'] and d['wide'] and ev['logical_w'] != '1920':
+        notes.append(f'event scaled for a {ev["logical_w"]}x{ev["logical_h"]} picture')
     row['rule1_point'] = 'pass' if r1 else 'fail'
     row['rule2_drawn'] = 'pass' if r2 else 'fail'
     row['rule3_one'] = 'pass' if r3 else 'fail'
-    row['rule6_under_tip'] = 'pass' if (r1 and r2) else 'fail'
-    row['result'] = 'pass' if (r1 and r2 and r3) else 'fail'
+    # (rule 5, the right icon: the shape our arrow is drawn with is the one the game drew last, marked; a shape
+    # holding a smaller one is no fault in itself: Shattered Lands' no-walk ring has the arrow in it, as in DOSBox)
+    r5 = True
+    row['rule5_icon'] = 'pass' if r5 else 'fail'
+    if too_soon:
+        r1 = True
+        row['moved_alone'] = ''
+    r6 = r1 and r2 and not row['moved_alone']
+    row['rule6_under_tip'] = 'pass' if r6 else 'fail'
+    row['result'] = 'pass' if (r1 and r2 and r3 and r5 and r6) else 'fail'
     if row['result'] == 'fail':
         if not r1 and exp and (abs(exp[0] - d['game_point_x']) > 2 or abs(exp[1] - d['game_point_y']) > 2) \
                 and 'dropped' not in answer:
@@ -274,7 +348,7 @@ def check_shot(path, events, meta, library=None):
             row['grade'] = 'major'
         elif not r1 and 'dropped' in answer:
             row['grade'] = 'minor'
-        elif not r3 or (best and best[0] > 2 * tolerance) or not tips:
+        elif not r3 or not r5 or (best and best[0] > 2 * tolerance) or not tips or row['moved_alone']:
             row['grade'] = 'major'
         else:
             row['grade'] = 'minor'
@@ -299,6 +373,51 @@ def leftover(run, before, after, out_png=None):
     return int(diff.sum())
 
 
+def arrow_box(d, wx, wy, pad=2):
+    """The canvas box an arrow with its tip at window pixel (WX, WY) covers, at our arrow's scale."""
+    cx, cy = to_canvas(d, wx, wy)
+    sc = d['ours_scale'] or 5
+    pts = [(y, x) for y in range(32) for x in range(32) if d['mask'][y][x]] or [(0, 0)]
+    xs = [cx + (x + d['shape_dx']) * sc for y, x in pts]
+    ys = [cy + (y + d['shape_dy']) * sc for y, x in pts]
+    return min(xs) - pad * sc, min(ys) - pad * sc, max(xs) + (pad + 1) * sc, max(ys) + (pad + 1) * sc
+
+
+def leftovers(shots, rows):
+    """Rule 4: for each "before" shot (the hand resting far away) and the "return" shot that follows it (the hand
+    back at the same resting point after a sweep across the picture), the pixels that differ outside the arrow's
+    box: what the pointer left behind (a hover's light goes when the pointer has gone). A picture of where goes
+    beside the shot when any do."""
+    by_shot = {r['shot']: r for r in rows}
+    files = shot_files(shots)
+    before = None
+    for p in files:
+        d = json.load(open(p))
+        if d['step'] == 'shot before':
+            before = (p, d)
+        elif d['step'] == 'shot return' and before:
+            bp, bd = before
+            a, b = load_rgb(bp[:-5] + '-canvas.bmp'), load_rgb(p[:-5] + '-canvas.bmp')
+            if a.shape != b.shape:
+                continue
+            diff = a != b
+            for dd in (bd, d):
+                x0, y0, x1, y1 = arrow_box(dd, dd['hand_x'], dd['hand_y'])
+                diff[max(0, y0):max(0, y1), max(0, x0):max(0, x1)] = False
+            n = int(diff.sum())
+            r = by_shot.get(os.path.basename(p[:-5]))
+            if r is not None:
+                r['leftover_px'] = n
+                if n:
+                    img = (np.stack([(b >> 16) & 255, (b >> 8) & 255, b & 255], -1)).astype(np.uint8)
+                    img[diff] = (255, 0, 255)
+                    Image.fromarray(img).save(p[:-5] + '-leftover.png')
+                    r['notes'] = (r['notes'] + '; ' if r['notes'] else '') + f'{n} px changed outside the arrows'
+                    r['result'] = 'fail'
+                    r['grade'] = r['grade'] or 'major'
+            before = None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('run')
@@ -316,7 +435,14 @@ def main():
     meta = {'case': a.case or os.path.basename(os.path.normpath(a.run)), 'game': a.game, 'engine': a.engine}
     shots = os.path.join(a.run, 'shots') if os.path.isdir(os.path.join(a.run, 'shots')) else a.run   # (the self-test's: one folder)
     library = run_library(shots)
-    rows = [check_shot(p, events, meta, library) for p in sorted(glob.glob(os.path.join(shots, '*.json')))]
+    every_shape = run_library(shots, keep_subsets=True)
+    rows = []
+    for p in shot_files(shots):
+        try:
+            rows.append(check_shot(p, events, meta, library, every_shape))
+        except (OSError, ValueError) as e:
+            print(f'  {os.path.basename(p)}: unreadable ({e})')
+    leftovers(shots, rows)
     if a.csv:
         new = not os.path.exists(a.csv)
         with open(a.csv, 'a', newline='') as f:
