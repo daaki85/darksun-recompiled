@@ -1,0 +1,25 @@
+name: Collect encrypted PR 285 install window crops
+on:
+  push:
+    branches: [codex/desert-capture]
+    paths: [.github/workflows/doc-crops.yml]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Collect only the separately encrypted documentation crops from the installation check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/155841287130/logs" > job.log
+          mkdir crops
+          for part in KEY SHOTS; do
+            if [ "$part" = KEY ]; then dest=key.bin; else dest=shots.tar.enc; fi
+            awk -v p="$part" '$2=="=====CROP-"p"-END=====CROP-"{on=0} on {print $2} $2=="=====CROP-"p"-BEGIN=====CROP-"{on=1}' job.log | base64 -d > crops/$dest
+            test -s crops/$dest
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: encrypted-crops, path: crops, retention-days: 1 }
