@@ -419,7 +419,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             return 1;
         }
         SDL_SetWindowMinimumSize(win,320+2*GRIP,200+BAR_H+GRIP);
-        bar_open(&bar,win,0,0);
+        bar_open(&bar,win);
         ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_PRESENTVSYNC);
         if (!ren) {                              /* no graphics driver for it (a virtual machine, a remote desktop) */
             fprintf(stderr, "[host] no accelerated renderer (%s): the software one\n", SDL_GetError());

@@ -232,7 +232,7 @@ first time you start that game:
    the step, the files compiled, the time so far and, once it can tell, a rough time left. With the
    Obsidian Edition its Loader's status line says it too, in place of "Not connected", until the game
    starts. A build that seems slow is still working while the meter moves; a rebuild on the same PC
-   guesses the time left from that PC's last build. Escape, or closing the window, hides it: the build
+   guesses the time left from that PC's last build. Escape hides it: the build
    goes on, and the game (or the build's message) comes up when it is done.
 3. The game starts. Next time it starts at once.
 
@@ -269,9 +269,11 @@ Started with no option, the program opens the picker. Choose your game: under **
 to play *Shattered Lands* or *Wake of the Ravager* with the mod (each button marked OBSIDIAN
 EDITION), or under **Without the mod** to play it as GOG ships it. Click a button, or press its
 number and then Return; a gold outline and arrow mark the button Return starts. Escape closes the
-picker. Drag the stone title bar to move a window. The two buttons on the right minimise
-and close it. Closing the build question cancels the request. Once the build has started,
-closing its progress window hides it and the build continues.
+picker.
+
+The picker, build question, messages and Building window have no title bar. On Windows the
+desktop shows through around the stone and the picker's fire. Drag anywhere on the artwork
+except a button to move the window. Escape hides the Building window while the build continues.
 
 When both games are found, a third heading, **Transfer a party**, follows. With the mod it has
 **Obsidian Loader** (the mod Loader's transfer, for a party played with the mod) and **SSI
@@ -389,10 +391,11 @@ folder could not be written, and the next start unpacks again.
   title, main menu, character creation without the mod and cut scenes at the same size on their
   own background.
   Set `DS_WIDE=0` to use the original 4:3 display throughout. **F11** or **Alt+Enter** switches to full
-  screen and back. In a window, drag the title bar or hold **Alt** and drag the picture to
-  move it. Drag the outer edges or corners to resize it. The bar and border disappear in
-  full screen. Closing the window ends the game at once, without saving your progress.
-  The picture size and full screen setting are remembered for the next start in `dsun.ini`
+  screen and back. Drag the game's stone title bar or hold **Alt** and drag the picture to move
+  the window. Drag its outer edges or corners to resize it. The bar and border disappear in
+  full screen. The two buttons minimise and close the game. Closing it or pressing **Alt+F4**
+  ends the game at once without saving your progress.
+  The size and full screen are remembered for the next start in `dsun.ini`
   beside the program (`window=960x540`, `fullscreen=0`, `zoom=3`); another line,
   `scale=linear`, smooths the picture instead of the sharp pixels
   (`scale=nearest`, the default). Started from the Obsidian Edition's Loader, the size and full

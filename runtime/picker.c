@@ -15,6 +15,7 @@
 #include "font8x16.h"
 #include "desert.h"
 #include "titlebar.h"
+#include <SDL_shape.h>
 
 #define PICK_W 684
 #define PAD 50
@@ -55,6 +56,53 @@ static void choice_arrow(SDL_Renderer *r, SDL_Rect b)
     SDL_SetRenderDrawColor(r, GOLD.r, GOLD.g, GOLD.b, 255);
     for (int i = 0; i < 7; ++i)
         SDL_RenderDrawLine(r, b.x+7+i, b.y+b.h/2-6+i, b.x+7+i, b.y+b.h/2+6-i);
+}
+
+/* No title bar (Daaki, 2026-12-19): each window here is a borderless one in its own desert frame.
+ * It is moved by dragging the frame, anywhere but a button; Escape closes it, as before. HOLD is
+ * the window's buttons in its logical size (LW x LH, which SDL scales to fit the window). */
+typedef struct { int lw, lh, n; SDL_Rect hold[9]; } DragFrame;
+
+static SDL_HitTestResult drag_frame(SDL_Window *w, const SDL_Point *pt, void *data)
+{
+    const DragFrame *f = data;
+    int ww, wh;
+    SDL_GetWindowSize(w, &ww, &wh);
+    if (ww <= 0 || wh <= 0 || f->lw <= 0 || f->lh <= 0) return SDL_HITTEST_DRAGGABLE;
+    float sx = (float)ww / f->lw, sy = (float)wh / f->lh, s = sx < sy ? sx : sy;
+    SDL_Point p = { (int)((pt->x - (ww - f->lw * s) / 2) / s), (int)((pt->y - (wh - f->lh * s) / 2) / s) };
+    for (int i = 0; i < f->n; i++)
+        if (SDL_PointInRect(&p, &f->hold[i])) return SDL_HITTEST_NORMAL;
+    return SDL_HITTEST_DRAGGABLE;
+}
+
+static void frame_drag(SDL_Window *w, DragFrame *f)
+{
+    if (SDL_SetWindowHitTest(w, drag_frame, f) != 0)
+        fprintf(stderr, "[window] no dragging by the frame (%s)\n", SDL_GetError());
+}
+
+/* A window cut to the shape of its stone frame (Daaki, 2026-12-19): no title bar, and nothing of
+ * the black around the stone; the desktop shows through. Not resizable (SDL's shaped windows never
+ * are). Where the shape can't be set, a plain borderless window. */
+static SDL_Window *stone_window(const char *title, int w, int h, Uint32 flags, int sky)
+{
+    SDL_Window *win = SDL_CreateShapedWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, flags);
+    if (!win) {
+        fprintf(stderr, "[window] no shaped window (%s): a plain one\n", SDL_GetError());
+        return SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, flags | SDL_WINDOW_BORDERLESS);
+    }
+    SDL_Surface *s = desert_surface(w, h, sky);
+    SDL_WindowShapeMode mode;
+    mode.mode = ShapeModeBinarizeAlpha;
+    mode.parameters.binarizationCutoff = 128;
+    if (!s || SDL_SetWindowShape(win, s, &mode) != 0) {
+        fprintf(stderr, "[window] the stone's shape not set (%s)\n", SDL_GetError());
+        SDL_SetWindowPosition(win, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);   /* (made off screen) */
+    }
+    SDL_FreeSurface(s);
+    SDL_ShowWindow(win);
+    return win;
 }
 
 /* An engraved inscription using our title capitals, with smaller cuts for Rebuild.
@@ -122,38 +170,29 @@ static int control_at(int width, SDL_Point p)
     return 0;
 }
 
-static SDL_HitTestResult SDLCALL drag_frame(SDL_Window *w, const SDL_Point *pt, void *data)
+static SDL_HitTestResult SDLCALL game_hit(SDL_Window *w, const SDL_Point *pt, void *data)
 {
-    TitleBar *bar = data;
+    (void)data;
     if (SDL_GetWindowFlags(w) & SDL_WINDOW_FULLSCREEN) return SDL_HITTEST_NORMAL;
     int width, height;
     SDL_GetWindowSize(w, &width, &height);
     SDL_Point p = *pt;
-    if (bar->width) {
-        /* SDL scales menu events, but the native hit test gets window points. */
-        float s = SDL_min((float)width/bar->width, (float)height/bar->height);
-        if (s <= 0) return SDL_HITTEST_NORMAL;
-        p.x = (int)((p.x - (width-bar->width*s)/2)/s);
-        p.y = (int)((p.y - (height-bar->height*s)/2)/s);
-        width = bar->width;
-    } else {
-        int left = p.x < GRIP, right = p.x >= width-GRIP;
-        if (p.y < GRIP) return left ? SDL_HITTEST_RESIZE_TOPLEFT :
-            right ? SDL_HITTEST_RESIZE_TOPRIGHT : SDL_HITTEST_RESIZE_TOP;
-        if (p.y >= height-GRIP) return left ? SDL_HITTEST_RESIZE_BOTTOMLEFT :
-            right ? SDL_HITTEST_RESIZE_BOTTOMRIGHT : SDL_HITTEST_RESIZE_BOTTOM;
-        if (left) return SDL_HITTEST_RESIZE_LEFT;
-        if (right) return SDL_HITTEST_RESIZE_RIGHT;
-        if (p.y >= BAR_H && (SDL_GetModState() & KMOD_ALT)) return SDL_HITTEST_DRAGGABLE;
-    }
+    int left = p.x < GRIP, right = p.x >= width-GRIP;
+    if (p.y < GRIP) return left ? SDL_HITTEST_RESIZE_TOPLEFT :
+        right ? SDL_HITTEST_RESIZE_TOPRIGHT : SDL_HITTEST_RESIZE_TOP;
+    if (p.y >= height-GRIP) return left ? SDL_HITTEST_RESIZE_BOTTOMLEFT :
+        right ? SDL_HITTEST_RESIZE_BOTTOMRIGHT : SDL_HITTEST_RESIZE_BOTTOM;
+    if (left) return SDL_HITTEST_RESIZE_LEFT;
+    if (right) return SDL_HITTEST_RESIZE_RIGHT;
+    if (p.y >= BAR_H && (SDL_GetModState() & KMOD_ALT)) return SDL_HITTEST_DRAGGABLE;
     return p.x >= 0 && p.x < width && p.y >= 0 && p.y < BAR_H && !control_at(width,p)
         ? SDL_HITTEST_DRAGGABLE : SDL_HITTEST_NORMAL;
 }
 
-void bar_open(TitleBar *bar, SDL_Window *window, int width, int height)
+void bar_open(TitleBar *bar, SDL_Window *window)
 {
-    *bar = (TitleBar){ .window = window, .width = width, .height = height };
-    if (SDL_SetWindowHitTest(window, drag_frame, bar))
+    *bar = (TitleBar){ .window = window };
+    if (SDL_SetWindowHitTest(window, game_hit, NULL))
         fprintf(stderr, "[window] no dragging or resizing (%s)\n", SDL_GetError());
 }
 
@@ -313,25 +352,6 @@ int game_event(TitleBar *bar, SDL_Event *e, int width, int height, int calendar)
     return 0;
 }
 
-static void menu_event(TitleBar *bar, SDL_Event *e)
-{
-    bar_event(bar,e,bar->width);
-    if (e->type == SDL_MOUSEMOTION) e->motion.y -= BAR_H;
-    if (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP) e->button.y -= BAR_H;
-}
-
-/* Retain the original coordinates throughout the menu artwork. Restore
- * SDL's letterboxed viewport before reading pixels or waiting for input. */
-static SDL_Rect menu_body(TitleBar *bar, SDL_Renderer *r)
-{
-    SDL_Rect viewport;
-    SDL_RenderGetViewport(r,&viewport);
-    bar_draw(bar,r,bar->width);
-    SDL_Rect body = {viewport.x,viewport.y+BAR_H,bar->width,bar->height-BAR_H};
-    SDL_RenderSetViewport(r,&body);
-    return viewport;
-}
-
 static void hand_pointer(int on)              /* the hand over a button, the arrow elsewhere */
 {
     static SDL_Cursor *hand, *arrow;
@@ -412,11 +432,10 @@ static int menu_type(SDL_Renderer *r, int x, int y, const char *s, SDL_Color c)
     return x;
 }
 
-static void draw(TitleBar *bar, SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *rows, SDL_Texture *art, int h, int lit, int hover, int hover_rb, int pressed)
+static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *rows, SDL_Texture *art, int h, int lit, int hover, int hover_rb, int pressed)
 {
-    SDL_SetRenderDrawColor(r, BG.r, BG.g, BG.b, 255);
+    SDL_SetRenderDrawColor(r, 0, 0, 0, 255);           /* (outside the stone: cut away, see stone_window) */
     SDL_RenderClear(r);
-    SDL_Rect viewport = menu_body(bar,r);
     if (art) SDL_RenderCopy(r, art, NULL, NULL);
     inscription(r, "DARK SUN RECOMPILED", PICK_W/2, 87, 3, 3);
     const char *hint = "Click or press a number and Return   /   R to rebuild";
@@ -456,7 +475,6 @@ static void draw(TitleBar *bar, SDL_Renderer *r, const PickEntry *e, int n, cons
             text(r, t.x + 6, t.y + 2, TAG, 1, GOLD);
         }
     }
-    SDL_RenderSetViewport(r,&viewport);
     SDL_RenderPresent(r);
 }
 
@@ -468,18 +486,19 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
     if (SDL_Init(SDL_INIT_VIDEO) != 0) fprintf(stderr, "[picker] SDL's video: %s\n", SDL_GetError());
     SDL_Rect rows[9];
     int h = layout(e, n, rows);
-    SDL_Window *w = SDL_CreateWindow("Dark Sun Recompiled", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                     PICK_W, h+BAR_H, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE | SDL_WINDOW_BORDERLESS);
+    SDL_Window *w = stone_window("Dark Sun Recompiled", PICK_W, h, SDL_WINDOW_ALLOW_HIGHDPI, 1);
     if (!w) { fprintf(stderr, "[picker] no window (%s): the first entry\n", SDL_GetError()); return first; }
-    TitleBar bar;
-    bar_open(&bar,w,PICK_W,h+BAR_H);
+    static DragFrame drag;
+    drag = (DragFrame){ .lw = PICK_W, .lh = h, .n = n };
+    for (int i = 0; i < n; i++) drag.hold[i] = rows[i];
+    frame_drag(w, &drag);
     SDL_Renderer *r = SDL_CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
     if (!r) { fprintf(stderr, "[picker] no renderer (%s): the first entry\n", SDL_GetError()); SDL_DestroyWindow(w); return first; }
     fprintf(stderr, "[picker] up, %d entries (video driver %s)\n", n, SDL_GetCurrentVideoDriver());
-    SDL_RenderSetLogicalSize(r, PICK_W, h+BAR_H);
+    SDL_RenderSetLogicalSize(r, PICK_W, h);
     SDL_Texture *art = desert_frame(r,PICK_W,h,1);
     int lit = first, hover = -1, hover_rb = 0, chosen = -2, pressed = -1, pressed_rb = 0;
-    draw(&bar, r, e, n, rows, art, h, lit, hover, hover_rb, pressed_rb ? pressed : -1);
+    draw(r, e, n, rows, art, h, lit, hover, hover_rb, pressed_rb ? pressed : -1);
     while (chosen == -2) {
         SDL_Event ev;
         /* SDL_WaitEvent can come back with no event and no error at once (on a player's Windows,
@@ -490,7 +509,6 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
             if (!said++) fprintf(stderr, "[picker] a wait with no event (%s): waiting again\n", SDL_GetError());
             continue;
         }
-        menu_event(&bar,&ev);
         switch (ev.type) {
         case SDL_QUIT: fprintf(stderr, "[picker] closed (a quit event)\n"); chosen = -1; break;
         case SDL_WINDOWEVENT:
@@ -532,8 +550,8 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
             else if (k >= SDLK_KP_1 && k < SDLK_KP_1 + n) lit = (int)(k - SDLK_KP_1);
             break; }
         }
-        hand_pointer(bar.hover || hover >= 0);
-        if (chosen == -2) draw(&bar, r, e, n, rows, art, h, lit, hover, hover_rb, pressed_rb ? pressed : -1);
+        hand_pointer(hover >= 0);
+        if (chosen == -2) draw(r, e, n, rows, art, h, lit, hover, hover_rb, pressed_rb ? pressed : -1);
     }
     hand_pointer(0);
     if (art) SDL_DestroyTexture(art);
@@ -595,12 +613,11 @@ static SDL_Rect ask_button(int i, int h)
     return b;
 }
 
-static void ask_draw(TitleBar *bar, SDL_Renderer *r, SDL_Texture *art, const char *game, int mod, const char *title, const AskLine *l, int n, int h,
+static void ask_draw(SDL_Renderer *r, SDL_Texture *art, const char *game, int mod, const char *title, const AskLine *l, int n, int h,
                      const char *const *labels, int k, int lit, int hover, int pressed)
 {
-    SDL_SetRenderDrawColor(r, BG.r, BG.g, BG.b, 255);
+    SDL_SetRenderDrawColor(r, 0, 0, 0, 255);           /* (outside the stone: cut away, see stone_window) */
     SDL_RenderClear(r);
-    SDL_Rect viewport = menu_body(bar,r);
     if (art) SDL_RenderCopy(r, art, NULL, NULL);
     int y;
     if (game) {
@@ -634,7 +651,6 @@ static void ask_draw(TitleBar *bar, SDL_Renderer *r, SDL_Texture *art, const cha
         SDL_Rect b = ask_button(i, h);
         slab(r, b, labels[i], i == lit, i == hover, i == pressed && i == hover);
     }
-    SDL_RenderSetViewport(r,&viewport);
     SDL_RenderPresent(r);
 }
 
@@ -653,20 +669,20 @@ static int dialog(const char *game, int mod, const char *title, const char *body
      * opened behind the Loader's window, which Windows keeps in front of a newcomer (2026-12-05). The
      * hint (SDL 2.24 on, by name for older headers) has SDL take the foreground from the Loader. */
     SDL_SetHint("SDL_HINT_FORCE_RAISEWINDOW", "1");
-    SDL_Window *w = SDL_CreateWindow("Dark Sun Recompiled", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                     ASK_W, h+BAR_H, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALWAYS_ON_TOP |
-                                     SDL_WINDOW_BORDERLESS);
+    SDL_Window *w = stone_window("Dark Sun Recompiled", ASK_W, h, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_ALWAYS_ON_TOP, 0);
     if (!w) { fprintf(stderr, "[ask] no window (%s)\n", SDL_GetError()); return -1; }
-    TitleBar bar;
-    bar_open(&bar,w,ASK_W,h+BAR_H);
+    static DragFrame drag;
+    drag = (DragFrame){ .lw = ASK_W, .lh = h, .n = k < 9 ? k : 9 };
+    for (int i = 0; i < k && i < 9; i++) drag.hold[i] = ask_button(i, h);
+    frame_drag(w, &drag);
     SDL_Renderer *r = SDL_CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
     if (!r) { fprintf(stderr, "[ask] no renderer (%s)\n", SDL_GetError()); SDL_DestroyWindow(w); return -1; }
-    SDL_RenderSetLogicalSize(r, ASK_W, h+BAR_H);
+    SDL_RenderSetLogicalSize(r, ASK_W, h);
     SDL_RaiseWindow(w);
     SDL_SetWindowInputFocus(w);
     SDL_Texture *art = desert_frame(r,ASK_W,h,0);
     int lit = 0, hover = -1, chosen = -2, pressed = -1;
-    ask_draw(&bar, r, art, game, mod, title, l, n, h, labels, k, lit, hover, pressed);
+    ask_draw(r, art, game, mod, title, l, n, h, labels, k, lit, hover, pressed);
     const char *shot = getenv("DS_DIALOG_SHOT");
     if (shot && *shot) {
         int width, height;
@@ -680,7 +696,6 @@ static int dialog(const char *game, int mod, const char *title, const char *body
     while (chosen == -2) {
         SDL_Event ev;
         if (!SDL_WaitEventTimeout(&ev, 250)) continue;  /* (an empty wait: issue #49, as the picker) */
-        menu_event(&bar,&ev);
         switch (ev.type) {
         case SDL_QUIT: chosen = esc; break;
         case SDL_WINDOWEVENT:
@@ -716,8 +731,8 @@ static int dialog(const char *game, int mod, const char *title, const char *body
             else if (key == SDLK_RIGHT || key == SDLK_TAB) lit = (lit + k - 1) % k;
             break; }
         }
-        hand_pointer(bar.hover || hover >= 0);
-        if (chosen == -2) ask_draw(&bar, r, art, game, mod, title, l, n, h, labels, k, lit, hover, pressed);
+        hand_pointer(hover >= 0);
+        if (chosen == -2) ask_draw(r, art, game, mod, title, l, n, h, labels, k, lit, hover, pressed);
     }
     hand_pointer(0);
     if (art) SDL_DestroyTexture(art);
@@ -754,7 +769,6 @@ int picker_tell(const char *game, int mod, const char *title, const char *body, 
 #define METER_H 328
 #define METER_W 684
 struct BuildMeter {
-    TitleBar bar;
     SDL_Window *window;
     SDL_Renderer *renderer;
     SDL_Texture *frame;
@@ -765,9 +779,8 @@ struct BuildMeter {
 static void meter_draw(BuildMeter *m)
 {
     SDL_Renderer *r = m->renderer;
-    SDL_SetRenderDrawColor(r, 27, 25, 41, 255);
+    SDL_SetRenderDrawColor(r, 0, 0, 0, 255);
     SDL_RenderClear(r);
-    SDL_Rect viewport = menu_body(&m->bar,r);
     if (m->frame) SDL_RenderCopy(r, m->frame, NULL, NULL);
     text(r, (METER_W-19*8)/2, 43, "DARK SUN RECOMPILED", 1, DIM);
     char title[200];
@@ -832,7 +845,6 @@ static void meter_draw(BuildMeter *m)
             y += 26;
         }
     } else text(r, 52, 189, "Starting the builder...", 1, TEXT);
-    SDL_RenderSetViewport(r,&viewport);
     const char *shot = getenv("DS_PROGRESS_SHOT");
     if (!shot) shot = getenv("DS_DIALOG_SHOT");
     if (shot && *shot && m->line[0]) {
@@ -865,12 +877,12 @@ BuildMeter *meter_open(const char *game, int mod)
     char *suffix = strstr(m->game, " (Obsidian Edition)");
     if (suffix) *suffix = 0;
     m->mod = mod;
-    m->window = SDL_CreateWindow("Dark Sun Recompiled - Building", SDL_WINDOWPOS_CENTERED,
-        SDL_WINDOWPOS_CENTERED, METER_W, METER_H+BAR_H, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE | SDL_WINDOW_BORDERLESS);
-    if (m->window) bar_open(&m->bar,m->window,METER_W,METER_H+BAR_H);
+    m->window = stone_window("Dark Sun Recompiled - Building", METER_W, METER_H, SDL_WINDOW_ALLOW_HIGHDPI, 0);
+    static DragFrame drag = { .lw = METER_W, .lh = METER_H };
+    if (m->window) frame_drag(m->window, &drag);
     if (m->window) m->renderer = SDL_CreateRenderer(m->window, -1, SDL_RENDERER_SOFTWARE);
     if (!m->renderer) { meter_close(m); return NULL; }
-    SDL_RenderSetLogicalSize(m->renderer, METER_W, METER_H+BAR_H);
+    SDL_RenderSetLogicalSize(m->renderer, METER_W, METER_H);
     m->frame = desert_frame(m->renderer,METER_W,METER_H,0);
     meter_draw(m);
     return m;
@@ -881,9 +893,6 @@ void meter_update(BuildMeter *m, const char *line)
     SDL_Event e;
     int redraw = 0;
     while (SDL_PollEvent(&e)) {
-        int hover = m->bar.hover, pressed = m->bar.pressed;
-        menu_event(&m->bar,&e);
-        if (hover != m->bar.hover || pressed != m->bar.pressed) redraw = 1;
         if (e.type == SDL_QUIT || (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) ||
             (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_CLOSE))
             SDL_HideWindow(m->window);

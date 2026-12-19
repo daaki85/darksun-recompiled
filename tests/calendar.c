@@ -62,6 +62,10 @@ int main(int argc, char **argv)
         f = fopen(argv[1], "rb");
         assert(fgetc(f) == (wide ? 'W' : 'C'));
         fclose(f);
+        /* The name as Windows' SDL_getenv leaves it once another setting is read: its one buffer
+         * overwritten. The mailbox is still the one calendar_init was given. */
+        char *env = getenv("DS_CALENDAR"), first = env[0];
+        env[0] = '?';
         Uint8 header[HEADER] = "TYR1";
         header[4] = wide;
         f = fopen(argv[1], "wb");
@@ -77,6 +81,7 @@ int main(int argc, char **argv)
         assert(SDL_AddTimer(10, keys, NULL));
         calendar_poll(ren,NULL);
         assert(SDL_AtomicGet(&pause_state) == RUNNING);
+        env[0] = first;
         /* Left from Dominary wraps to the last page. */
         assert((*(Uint32 *)surface->pixels & 0xffffff) == 0x0b0b0b);
         int before = SDL_AtomicGet(&ticks);

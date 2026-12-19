@@ -6,7 +6,7 @@
 static SDL_HitTestResult hit(TitleBar *bar, int x, int y)
 {
     SDL_Point p = {x,y};
-    return drag_frame(bar->window,&p,bar);
+    return game_hit(bar->window,&p,NULL);
 }
 
 static SDL_Event button(TitleBar *bar, Uint32 type, int x, int y, int swallowed)
@@ -63,14 +63,23 @@ int main(void)
     e = button(&bar,SDL_MOUSEBUTTONUP,944,20,0);
     assert(e.type == SDL_QUIT);
 
+    /* Startup windows keep the outline of their stone and fire. */
+    for (int sky = 0; sky <= 1; ++sky) {
+        SDL_Surface *art = desert_surface(684,328,sky);
+        assert(art);
+        Uint32 *pixels = art->pixels;
+        int stride = art->pitch / 4;
+        assert(!pixels[0] && !pixels[683] && !pixels[327*stride]);
+        assert(pixels[164*stride+342] >> 24 == 255);
+        assert((pixels[27*stride+342] >> 24) == 255);
+        SDL_FreeSurface(art);
+    }
+    DragFrame menu = { .lw = 684, .lh = 400, .n = 1, .hold = {{50,157,584,52}} };
     SDL_SetWindowSize(w,1368,800);
-    bar.width = 684;
-    bar.height = 400;
-    assert(hit(&bar,400,40) == SDL_HITTEST_DRAGGABLE);
-    assert(hit(&bar,1314,40) == SDL_HITTEST_NORMAL);
-    assert(hit(&bar,400,80) == SDL_HITTEST_NORMAL);
+    SDL_Point stone = {50,400}, row = {400,360};
+    assert(drag_frame(w,&stone,&menu) == SDL_HITTEST_DRAGGABLE);
+    assert(drag_frame(w,&row,&menu) == SDL_HITTEST_NORMAL);
     assert(!SDL_SetWindowFullscreen(w,SDL_WINDOW_FULLSCREEN_DESKTOP));
-    bar.width = bar.height = 0;
     SDL_SetModState(KMOD_ALT);
     assert(hit(&bar,0,0) == SDL_HITTEST_NORMAL);
     assert(hit(&bar,400,20) == SDL_HITTEST_NORMAL);

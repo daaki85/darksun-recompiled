@@ -79,7 +79,7 @@ def click(x, y):
     send(INPUT(INPUT_MOUSE, _U(mi=MOUSEINPUT(0, 0, 0, MOUSEEVENTF_LEFTUP, 0, 0))))
 
 
-VK = {"ESC": 0x1B, "RET": 0x0D, "1": 0x31, "I": 0x49}
+VK = {"ESC": 0x1B, "RET": 0x0D, "1": 0x31, "2": 0x32, "I": 0x49, "LSHIFT": 0xA0}
 
 
 def process_name(pid):
@@ -134,11 +134,6 @@ class Run:
         print("picture", name, flush=True)
 
 
-def title_height(hwnd):
-    # This workflow can also run against an older release with a native caption.
-    return 0 if user32.GetWindowLongW(hwnd, -16) & 0x00C00000 else 40  # GWL_STYLE, WS_CAPTION
-
-
 def dsun_window(exclude=()):
     for hwnd, title, proc, pid, rect in windows():
         if proc.lower() == "dsun.exe" and pid not in exclude and rect[2] >= 400:
@@ -156,13 +151,145 @@ def wait_for(pred, seconds):
     return None
 
 
+def mailbox():
+    """The calendar mailbox the Loader made for this game (calendarscreen.environment, %TEMP%\\tyr-*\\calendar):
+    "W"/"C" once the program can show it, "TYR1..." while a calendar waits or shows."""
+    import glob
+    got = []
+    for f in glob.glob(os.path.join(os.environ.get("TEMP", "."), "tyr-*", "calendar")):
+        try:
+            with open(f, "rb") as h:
+                got.append(f"{f}: {h.read(4)!r} ({os.path.getsize(f)} bytes)")
+        except OSError as e:
+            got.append(f"{f}: {e}")
+    return got or ["no mailbox"]
+
+
+def calendar_step(run, wide):
+    """The Merchants' Calendar from the combat log's date (Daaki, 2026-12-19: nothing opened on Windows,
+    the program having lost the mailbox's name): the pointer onto the date (wide 1120, 722), a click,
+    pictures, and Escape only if a calendar is up (with nothing open it brings the game's EXIT question)."""
+    print("calendar mailbox before:", mailbox(), flush=True)
+    move(*wide(1300, 500))
+    time.sleep(1)
+    for step in range(6):
+        move(*wide(1300 + (1120 - 1300) * (step + 1) / 6, 500 + (722 - 500) * (step + 1) / 6))
+        time.sleep(0.05)
+    time.sleep(1.5)
+    run.shot("calendar-pointer-on-date")
+    click(*wide(1120, 722))
+    for t in range(6):
+        time.sleep(0.5)
+        print(f"calendar mailbox +{(t + 1) / 2}s:", mailbox(), flush=True)
+    run.shot("calendar-after-click")
+    time.sleep(3)
+    run.shot("calendar-after-4s")
+    shown = any("b'TYR1'" in m for m in mailbox())
+    if shown:
+        key(VK["ESC"])
+    time.sleep(2)
+    print("calendar mailbox after Esc:", mailbox(), flush=True)
+    run.shot("calendar-after-esc")
+    return shown
+
+
+def calendar_only(a):
+    """The calendar check on its own, in either game: the picker's mod entry (1 Shattered Lands, 2 Wake of
+    the Ravager), the intro skipped, slot 1 loaded, then calendar_step. Exit 1 when no calendar showed."""
+    dsun = os.path.abspath(a.dsun)
+    home = os.path.dirname(dsun)
+    os.makedirs(a.out, exist_ok=True)
+    run = Run(a.out)
+    sequel = bool(a.rav_dir)
+    with open(os.path.join(home, "dsun.ini"), "a", encoding="utf-8") as f:
+        f.write(f"ds1={os.path.abspath(a.sl_dir)}\nmod={os.path.abspath(a.mod)}\n")
+        if sequel:
+            f.write(f"ds2={os.path.abspath(a.rav_dir)}\n")
+    sys.path.insert(0, os.path.abspath(a.mod))
+    from dsloader import launch
+    launch.update_settings({launch.WIDE_SETTING: "960x540"})
+    procs = []
+    try:
+        picker = subprocess.Popen([dsun], cwd=home)
+        procs.append(picker)
+        got = wait_for(lambda: dsun_window(), 20)
+        if not got:
+            run.shot("no-picker")
+            print("FAIL: no picker window")
+            return 1
+        user32.SetForegroundWindow(got[0])
+        time.sleep(1)
+        key(VK["2" if sequel else "1"])
+        time.sleep(0.3)
+        run.shot("picker-chosen")
+        key(VK["RET"])
+        game = wait_for(lambda: dsun_window(exclude=(picker.pid,)), 90)
+        time.sleep(8)
+        if not game:
+            run.shot("no-game")
+            print("FAIL: no game window after Launch (see loader.log beside dsun.exe)")
+            return 1
+        hwnd, title, gpid, (x, y, cw, ch) = game
+        print(f"game window {title!r} pid {gpid} at {x},{y} {cw}x{ch}", flush=True)
+        # Both runs request 960x540. Earlier builds have no game frame.
+        if (cw, ch) == (970, 585):
+            x, y, cw, ch = x + 5, y + 40, cw - 10, ch - 45
+        scale = min(cw / 1920, ch / 1080)
+        ox, oy = x + (cw - 1920 * scale) / 2, y + (ch - 1080 * scale) / 2
+
+        def guest(gx, gy):
+            return ox + (160 + 5 * gx) * scale, oy + (40 + 5 * gy) * scale
+
+        def wide(px, py):
+            return ox + px * scale, oy + py * scale
+        user32.SetForegroundWindow(hwnd)
+        move(*wide(960, 540))
+        time.sleep(4)
+        for _ in range(5):  # (the intro: Shift skips the sequel's, Escape Shattered Lands')
+            key(VK["LSHIFT" if sequel else "ESC"], hold=0.5 if sequel else 0.08)
+            time.sleep(3)
+        run.shot("title-menu")
+        # (LOAD SAVED GAME, the first slot, LOAD: playtest/ravload_recomp.sh's for the sequel)
+        load = ((159, 110), (127, 46), (252, 47)) if sequel else ((160, 106), (130, 67), (250, 48))
+        click(*guest(*load[0]))
+        time.sleep(8)
+        run.shot("load-list")
+        click(*guest(*load[1]))
+        time.sleep(4)
+        click(*guest(*load[2]))
+        time.sleep(30)
+        run.shot("loaded-map")
+        if not calendar_step(run, wide):
+            print("FAIL: no calendar after the click on the date")
+            return 1
+        print("calendar shown", flush=True)
+        return 0
+    finally:
+        log = os.path.join(home, "loader.log")
+        if os.path.exists(log):
+            with open(log, encoding="utf-8", errors="replace") as f:
+                print("loader.log:\n" + f.read()[-4000:])
+        for hwnd, title, proc, pid, rect in windows():
+            if proc.lower() in ("dsun.exe", "python.exe", "pythonw.exe", "py.exe") and pid != os.getpid():
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True)
+        for p in procs:
+            if p.poll() is None:
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
+        run.notes.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dsun", required=True)
     ap.add_argument("--mod", required=True)
     ap.add_argument("--sl-dir", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--rav-dir", help="with --calendar-only: Wake of the Ravager's folder, played instead")
+    ap.add_argument("--calendar-only", action="store_true",
+                    help="the picker's mod entry, the save in slot 1 loaded, the calendar from the date, and no more")
     a = ap.parse_args()
+    if a.calendar_only:
+        return calendar_only(a)
     dsun = os.path.abspath(a.dsun)
     home = os.path.dirname(dsun)
     os.makedirs(a.out, exist_ok=True)
@@ -191,7 +318,6 @@ def main():
         time.sleep(1)
         run.shot("picker")
         # (picker.c: the first button at (50, 157), 584 x 52; its Rebuild 80 x 23 at its bottom right)
-        y += title_height(hwnd)
         move(x + 300, y + 177)
         time.sleep(1)
         run.shot("picker-hover-launch")
@@ -210,9 +336,9 @@ def main():
             return 1
         hwnd, title, gpid, (x, y, cw, ch) = game
         print(f"game window {title!r} pid {gpid} at {x},{y} {cw}x{ch}", flush=True)
-        bar = title_height(hwnd)
-        if bar:
-            x, y, cw, ch = x + 5, y + bar, cw - 10, ch - bar - 5
+        # Both runs request 960x540. Earlier builds have no game frame.
+        if (cw, ch) == (970, 585):
+            x, y, cw, ch = x + 5, y + 40, cw - 10, ch - 45
         scale = min(cw / 1920, ch / 1080)
         ox, oy = x + (cw - 1920 * scale) / 2, y + (ch - 1080 * scale) / 2
 
@@ -240,6 +366,7 @@ def main():
         click(*guest(250, 48))
         time.sleep(30)
         run.shot("loaded-map")
+        calendar_step(run, wide)
         for px, py in ((500, 400), (1400, 300), (1500, 800), (300, 900)):
             for step in range(6):  # (moving, as a player's hand: the doubled arrow showed while moving)
                 move(*wide(960 + (px - 960) * (step + 1) / 6, 540 + (py - 540) * (step + 1) / 6))

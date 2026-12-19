@@ -51,9 +51,7 @@ sys.exit(1)
                     # The 43% fill must reach 40% of the trough but stop before 45%.
                     bmp = shot.read_bytes()
                     offset = int.from_bytes(bmp[10:14], 'little')
-                    height = int.from_bytes(bmp[22:26], 'little')
-                    self.assertEqual(height, 40 + 328)
-                    row = offset + (height - 1 - (40 + 156)) * 684 * 4
+                    row = offset + (328 - 1 - 156) * 684 * 4
 
                     def pixel(x):
                         return bmp[row + x * 4:row + x * 4 + 3]
