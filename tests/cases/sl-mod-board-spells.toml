@@ -4,7 +4,7 @@
 # learning the same six in the game's window by itself before the psionic powers' pop-up.
 game = "ds1o"
 seconds = 136
-input = "20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,90 41:click=160,90 50:rclick=65,55 53:move=130,57 55:click=130,57 58:move=250,45 59:click=250,45 62:move=250,106 63:click=250,106 65:widemove=1180,990 66:wideclick=1180,990 72:move=112,73 73:click=112,73 80:click=112,73 87:click=112,73 94:click=112,73 98:click=112,73 102:click=112,73 108:move=270,182 109:click=270,182"
+input = "20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,90 41:click=160,90 50:rclick=65,55 53:move=130,57 55:click=130,57 58:move=250,45 59:click=250,45 62:move=250,106 63:click=250,106 65:widemove=1478,990 66:wideclick=1478,990 72:move=112,73 73:click=112,73 80:click=112,73 87:click=112,73 94:click=112,73 98:click=112,73 102:click=112,73 108:move=270,182 109:click=270,182"
 screen = [ { at = 104, ref = "board-spells-picked", min_colours = 60, tolerance = 0.08 } ]
 log_has = [": spell 13 (level 2, turn 2)", "[picks] DONE: spell 0 clicked", "[picks] DONE: spell 13 clicked", "[picks] game window 17501 (own 0)"]
 keeps = ["CHARSAVE.GFF"]

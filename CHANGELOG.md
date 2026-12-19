@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The wide creation board's pick buttons packed to the right** (Daaki, 2026-12-19)
+- SPELLS, PSIONICS and WEAPONS sit side by side against the parchment's right edge, only those due: one not
+  due leaves no gap (PSIONICS alone, or SPELLS for a preserver with no discipline, used to sit where it would
+  with the others beside it). The `*-mod-board-spells` and `*-mod-board-psionics` cases click the new places.
+
 ## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)
 
 **The calendar opens from the combat log's date on Windows** (#288, Daaki, 2026-12-19)

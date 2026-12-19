@@ -768,18 +768,19 @@ static void lay_pick_buttons(void)
     for (int k = 0; k < PICK_KINDS; k++) {
         if (!width[k]) width[k] = label_mask(pick_labels[k], mask) + 1 + 2*PICK_BUTTON_PAD;
         pick_buttons[k].w = width[k];
-        total += width[k] + (shown++ ? PICK_BUTTON_GAP : 0);
+        if (pick_due[k]) total += width[k] + (shown++ ? PICK_BUTTON_GAP : 0);
     }
-    /* (each in its own place whichever are shown, so none moves when another comes: side by side
-     * under the parchment, centred, but kept on the board: the words at STORE's size take more than
-     * the parchment's width, so the row reaches left under DONE, clear of STORE and RECALL) */
-    int x = CREATION_PATCH_X + CREATION_PATCH_W/2 - total/2;
-    if (x + total > CREATION_PATCH_X + CREATION_PATCH_W) x = CREATION_PATCH_X + CREATION_PATCH_W - total;
+    /* (side by side under the parchment, those shown packed against its right edge, so one not due
+     * leaves no gap (Daaki, 2026-12-19: PSIONICS alone sat where it would with WEAPONS beside it);
+     * the three take more than the parchment's width at STORE's size, so their row reaches left
+     * under DONE, clear of STORE and RECALL) */
+    int x = CREATION_PATCH_X + CREATION_PATCH_W - total;
     static int traced[PICK_KINDS];
     for (int k = 0; k < PICK_KINDS; k++) {
-        if (getenv("DS_TRACE_PICKS") && pick_due[k] && traced[k] != x + 1) fprintf(stderr, "[picks] %s button at wide %d..%d\n",
+        if (!pick_due[k]) { pick_buttons[k].x = -1000; continue; }
+        if (getenv("DS_TRACE_PICKS") && traced[k] != x + 1) fprintf(stderr, "[picks] %s button at wide %d..%d\n",
             pick_labels[k], x*CREATION_SCALE, (x + pick_buttons[k].w)*CREATION_SCALE);
-        if (pick_due[k]) traced[k] = x + 1;
+        traced[k] = x + 1;
         pick_buttons[k].x = x; x += pick_buttons[k].w + PICK_BUTTON_GAP;
     }
 }
