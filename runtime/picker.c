@@ -56,6 +56,30 @@ static void choice_arrow(SDL_Renderer *r, SDL_Rect b)
         SDL_RenderDrawLine(r, b.x+7+i, b.y+b.h/2-6+i, b.x+7+i, b.y+b.h/2+6-i);
 }
 
+/* No title bar (Daaki, 2026-12-19): each window here is a borderless one in its own desert frame.
+ * It is moved by dragging the frame, anywhere but a button; Escape closes it, as before. HOLD is
+ * the window's buttons in its logical size (LW x LH, which SDL scales to fit the window). */
+typedef struct { int lw, lh, n; SDL_Rect hold[9]; } DragFrame;
+
+static SDL_HitTestResult drag_frame(SDL_Window *w, const SDL_Point *pt, void *data)
+{
+    const DragFrame *f = data;
+    int ww, wh;
+    SDL_GetWindowSize(w, &ww, &wh);
+    if (ww <= 0 || wh <= 0 || f->lw <= 0 || f->lh <= 0) return SDL_HITTEST_DRAGGABLE;
+    float sx = (float)ww / f->lw, sy = (float)wh / f->lh, s = sx < sy ? sx : sy;
+    SDL_Point p = { (int)((pt->x - (ww - f->lw * s) / 2) / s), (int)((pt->y - (wh - f->lh * s) / 2) / s) };
+    for (int i = 0; i < f->n; i++)
+        if (SDL_PointInRect(&p, &f->hold[i])) return SDL_HITTEST_NORMAL;
+    return SDL_HITTEST_DRAGGABLE;
+}
+
+static void frame_drag(SDL_Window *w, DragFrame *f)
+{
+    if (SDL_SetWindowHitTest(w, drag_frame, f) != 0)
+        fprintf(stderr, "[window] no dragging by the frame (%s)\n", SDL_GetError());
+}
+
 /* An engraved inscription using our title capitals, with smaller cuts for Rebuild.
  * Draw the shadow in a separate pass so adjacent letters never overwrite the ink. */
 static void slab(SDL_Renderer *r, SDL_Rect b, const char *label, int lit, int hover, int down)
@@ -240,8 +264,12 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
     SDL_Rect rows[9];
     int h = layout(e, n, rows);
     SDL_Window *w = SDL_CreateWindow("Dark Sun Recompiled", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                     PICK_W, h, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE);
+                                     PICK_W, h, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE | SDL_WINDOW_BORDERLESS);
     if (!w) { fprintf(stderr, "[picker] no window (%s): the first entry\n", SDL_GetError()); return first; }
+    static DragFrame drag;
+    drag = (DragFrame){ .lw = PICK_W, .lh = h, .n = n };
+    for (int i = 0; i < n; i++) drag.hold[i] = rows[i];
+    frame_drag(w, &drag);
     SDL_Renderer *r = SDL_CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
     if (!r) { fprintf(stderr, "[picker] no renderer (%s): the first entry\n", SDL_GetError()); SDL_DestroyWindow(w); return first; }
     fprintf(stderr, "[picker] up, %d entries (video driver %s)\n", n, SDL_GetCurrentVideoDriver());
@@ -420,8 +448,13 @@ static int dialog(const char *game, int mod, const char *title, const char *body
      * hint (SDL 2.24 on, by name for older headers) has SDL take the foreground from the Loader. */
     SDL_SetHint("SDL_HINT_FORCE_RAISEWINDOW", "1");
     SDL_Window *w = SDL_CreateWindow("Dark Sun Recompiled", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                     ASK_W, h, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALWAYS_ON_TOP);
+                                     ASK_W, h, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALWAYS_ON_TOP |
+                                     SDL_WINDOW_BORDERLESS);
     if (!w) { fprintf(stderr, "[ask] no window (%s)\n", SDL_GetError()); return -1; }
+    static DragFrame drag;
+    drag = (DragFrame){ .lw = ASK_W, .lh = h, .n = k < 9 ? k : 9 };
+    for (int i = 0; i < k && i < 9; i++) drag.hold[i] = ask_button(i, h);
+    frame_drag(w, &drag);
     SDL_Renderer *r = SDL_CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
     if (!r) { fprintf(stderr, "[ask] no renderer (%s)\n", SDL_GetError()); SDL_DestroyWindow(w); return -1; }
     SDL_RenderSetLogicalSize(r, ASK_W, h);
@@ -625,7 +658,9 @@ BuildMeter *meter_open(const char *game, int mod)
     if (suffix) *suffix = 0;
     m->mod = mod;
     m->window = SDL_CreateWindow("Dark Sun Recompiled - Building", SDL_WINDOWPOS_CENTERED,
-        SDL_WINDOWPOS_CENTERED, METER_W, METER_H, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE);
+        SDL_WINDOWPOS_CENTERED, METER_W, METER_H, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_RESIZABLE | SDL_WINDOW_BORDERLESS);
+    static DragFrame drag = { .lw = METER_W, .lh = METER_H };
+    if (m->window) frame_drag(m->window, &drag);
     if (m->window) m->renderer = SDL_CreateRenderer(m->window, -1, SDL_RENDERER_SOFTWARE);
     if (!m->renderer) { meter_close(m); return NULL; }
     SDL_RenderSetLogicalSize(m->renderer, METER_W, METER_H);

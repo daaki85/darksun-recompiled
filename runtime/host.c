@@ -373,6 +373,16 @@ void host_exit(int code)
     exit(code);
 }
 
+/* The game's window has no title bar (Daaki, 2026-12-19): it is moved by holding Alt and dragging
+ * it anywhere, which the game never sees as a click; without Alt every click is the game's. Full
+ * screen (F11, Alt+Enter) is never dragged. Closing is the game's own quit, or Alt+F4. */
+static SDL_HitTestResult alt_drag(SDL_Window *w, const SDL_Point *pt, void *data)
+{
+    (void)pt; (void)data;
+    if (SDL_GetWindowFlags(w) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_FULLSCREEN_DESKTOP)) return SDL_HITTEST_NORMAL;
+    return (SDL_GetModState() & KMOD_ALT) ? SDL_HITTEST_DRAGGABLE : SDL_HITTEST_NORMAL;
+}
+
 int host_run(int headless, double seconds, const char *shots, const char *input)
 {
     g_headless = headless;
@@ -406,12 +416,15 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         char title[200];                             /* (the game's title: "... (Obsidian Edition)" with the mod) */
         snprintf(title, sizeof title, "Dark Sun Recompiled - %s", g_game ? g_game->title : "");
         win = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                               ww, wh, SDL_WINDOW_RESIZABLE | (full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
+                               ww, wh, SDL_WINDOW_RESIZABLE | SDL_WINDOW_BORDERLESS |
+                               (full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
         if (!win) {                              /* (said, not a window that comes and goes: issue #49) */
             char m[600]; snprintf(m, sizeof m, "Your computer said: %s", SDL_GetError());
             tell_player(0, g_game, "The game's window couldn't open", m, NULL);
             return 1;
         }
+        if (SDL_SetWindowHitTest(win, alt_drag, NULL) != 0)
+            fprintf(stderr, "[host] no Alt+drag to move the window (%s)\n", SDL_GetError());
         ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_PRESENTVSYNC);
         if (!ren) {                              /* no graphics driver for it (a virtual machine, a remote desktop) */
             fprintf(stderr, "[host] no accelerated renderer (%s): the software one\n", SDL_GetError());
