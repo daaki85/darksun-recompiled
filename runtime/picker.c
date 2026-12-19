@@ -61,7 +61,7 @@ static void choice_arrow(SDL_Renderer *r, SDL_Rect b)
 /* No title bar (Daaki, 2026-12-19): each window here is a borderless one in its own desert frame.
  * It is moved by dragging the frame, anywhere but a button; Escape closes it, as before. HOLD is
  * the window's buttons in its logical size (LW x LH, which SDL scales to fit the window). */
-typedef struct { int lw, lh, n; SDL_Rect hold[9]; } DragFrame;
+typedef struct { int lw, lh, n; SDL_Rect hold[10];  /* nine entries and Exit */ } DragFrame;
 
 static SDL_HitTestResult drag_frame(SDL_Window *w, const SDL_Point *pt, void *data)
 {
@@ -377,7 +377,7 @@ static int layout(const PickEntry *e, int n, SDL_Rect *rows)
         rows[i] = (SDL_Rect){PAD, y, PICK_W - 2 * PAD, ROW_H - 10};
         y += ROW_H;
     }
-    return y + 68;
+    return y + 80;
 }
 
 #define REBUILD_W 80
@@ -432,6 +432,11 @@ static int menu_type(SDL_Renderer *r, int x, int y, const char *s, SDL_Color c)
     return x;
 }
 
+static SDL_Rect exit_button(int h)
+{
+    return (SDL_Rect){PICK_W-PAD-108, h-79, 108, 32};
+}
+
 static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *rows, SDL_Texture *art, int h, int lit, int hover, int hover_rb, int pressed)
 {
     SDL_SetRenderDrawColor(r, 0, 0, 0, 255);           /* (outside the stone: cut away, see stone_window) */
@@ -439,7 +444,9 @@ static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *row
     if (art) SDL_RenderCopy(r, art, NULL, NULL);
     inscription(r, "DARK SUN RECOMPILED", PICK_W/2, 87, 3, 3);
     const char *hint = "Click or press a number and Return   /   R to rebuild";
-    text(r, (PICK_W - (int)strlen(hint)*8)/2, h-61, hint, 1, DIM);
+    SDL_Rect exit = exit_button(h);
+    text(r, PAD + (exit.x-PAD-(int)strlen(hint)*8)/2, exit.y+8, hint, 1, DIM);
+    slab(r, exit, "Exit", 0, hover == n, hover == n && pressed == n);
     for (int i = 0; i < n; i++) {
         SDL_Rect b = rows[i];
         if (!i || section(e+i) != section(e+i-1)) {
@@ -491,6 +498,7 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
     static DragFrame drag;
     drag = (DragFrame){ .lw = PICK_W, .lh = h, .n = n };
     for (int i = 0; i < n; i++) drag.hold[i] = rows[i];
+    drag.hold[drag.n++] = exit_button(h);
     frame_drag(w, &drag);
     SDL_Renderer *r = SDL_CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
     if (!r) { fprintf(stderr, "[picker] no renderer (%s): the first entry\n", SDL_GetError()); SDL_DestroyWindow(w); return first; }
@@ -498,7 +506,7 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
     SDL_RenderSetLogicalSize(r, PICK_W, h);
     SDL_Texture *art = desert_frame(r,PICK_W,h,1);
     int lit = first, hover = -1, hover_rb = 0, chosen = -2, pressed = -1, pressed_rb = 0;
-    draw(r, e, n, rows, art, h, lit, hover, hover_rb, pressed_rb ? pressed : -1);
+    draw(r, e, n, rows, art, h, lit, hover, hover_rb, (pressed_rb || pressed == n) ? pressed : -1);
     while (chosen == -2) {
         SDL_Event ev;
         /* SDL_WaitEvent can come back with no event and no error at once (on a player's Windows,
@@ -519,9 +527,12 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
         case SDL_MOUSEMOTION: case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP: {
             int x = ev.type == SDL_MOUSEMOTION ? ev.motion.x : ev.button.x;
             int y = ev.type == SDL_MOUSEMOTION ? ev.motion.y : ev.button.y;
-            hover = -1; hover_rb = 0;
+            /* Exit follows the entries in the hit list, with no game index. */
+            SDL_Point p = {x,y};
+            hover = SDL_PointInRect(&p, &drag.hold[n]) ? n : -1;
+            hover_rb = 0;
             for (int i = 0; i < n; i++) {
-                SDL_Rect b = rows[i], rb = rebuild_button(b); SDL_Point p = { x, y };
+                SDL_Rect b = rows[i], rb = rebuild_button(b);
                 if (SDL_PointInRect(&p, &b)) {
                     hover = i;
                     hover_rb = e[i].state == PICK_LAUNCH && SDL_PointInRect(&p, &rb);
@@ -533,7 +544,7 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
             }
             if (ev.type == SDL_MOUSEBUTTONUP && ev.button.button == SDL_BUTTON_LEFT) {
                 if (hover >= 0 && pressed == hover && pressed_rb == hover_rb) {
-                    chosen = hover;
+                    chosen = hover == n ? -1 : hover;
                     *rebuild = hover_rb;
                 }
                 pressed = -1;
@@ -551,7 +562,7 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
             break; }
         }
         hand_pointer(hover >= 0);
-        if (chosen == -2) draw(r, e, n, rows, art, h, lit, hover, hover_rb, pressed_rb ? pressed : -1);
+        if (chosen == -2) draw(r, e, n, rows, art, h, lit, hover, hover_rb, (pressed_rb || pressed == n) ? pressed : -1);
     }
     hand_pointer(0);
     if (art) SDL_DestroyTexture(art);

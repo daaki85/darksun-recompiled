@@ -84,11 +84,33 @@ int main(void)
     SDL_Point stone = {50,400}, row = {400,360};
     assert(drag_frame(w,&stone,&menu) == SDL_HITTEST_DRAGGABLE);
     assert(drag_frame(w,&row,&menu) == SDL_HITTEST_NORMAL);
+    menu.hold[menu.n++] = exit_button(400);
+    SDL_Point exit_point = {2*(PICK_W-PAD-54), 2*(400-63)};
+    assert(drag_frame(w,&exit_point,&menu) == SDL_HITTEST_NORMAL);
     assert(!SDL_SetWindowFullscreen(w,SDL_WINDOW_FULLSCREEN_DESKTOP));
     SDL_SetModState(KMOD_ALT);
     assert(hit(&bar,0,0) == SDL_HITTEST_NORMAL);
     assert(hit(&bar,400,20) == SDL_HITTEST_NORMAL);
     SDL_DestroyWindow(w);
+    SDL_SetModState(KMOD_NONE);
+    /* Even with all nine entries, Exit cancels without selecting a game. */
+    PickEntry entries[9];
+    for (int i=0; i<9; ++i) entries[i] = (PickEntry){"Game","Ready",0,PICK_LAUNCH};
+    SDL_Rect rows[9];
+    SDL_Rect quit = exit_button(layout(entries,9,rows));
+    assert(quit.y > rows[8].y + rows[8].h);
+    SDL_Event click = {.type = SDL_MOUSEBUTTONDOWN};
+    click.button.button = SDL_BUTTON_LEFT;
+    click.button.x = quit.x+10;
+    click.button.y = quit.y+10;
+    assert(SDL_PushEvent(&click) == 1);
+    click.type = SDL_MOUSEBUTTONUP;
+    assert(SDL_PushEvent(&click) == 1);
+    SDL_Event fallback = {.type = SDL_KEYDOWN};
+    fallback.key.keysym.sym = SDLK_RETURN;
+    assert(SDL_PushEvent(&fallback) == 1);
+    int rebuild = 1;
+    assert(picker_choose(entries,9,0,&rebuild) == -1 && !rebuild);
     SDL_Quit();
     puts("title bar hit tests and picture coordinates passed");
 }

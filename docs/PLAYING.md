@@ -268,8 +268,8 @@ build did: it is the first file to look at when a build stops.
 Started with no option, the program opens the picker. Choose your game: under **Obsidian Edition**
 to play *Shattered Lands* or *Wake of the Ravager* with the mod (each button marked OBSIDIAN
 EDITION), or under **Without the mod** to play it as GOG ships it. Click a button, or press its
-number and then Return; a gold outline and arrow mark the button Return starts. Escape closes the
-picker.
+number and then Return; a gold outline and arrow mark the button Return starts. Click **Exit** or press Escape
+to close the picker.
 
 The picker, build question, messages and Building window have no title bar. On Windows the
 desktop shows through around the stone and the picker's fire. Drag anywhere on the artwork
