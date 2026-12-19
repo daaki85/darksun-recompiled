@@ -80,7 +80,7 @@ def run_library(folder, keep_subsets=False):
         d = read_json(p)
         for shape, mask in [(d['shape'], d['mask'])] + [(k['shape'], k['mask']) for k in d.get('known', [])]:
             pts = tuple((y, x, shape[y][x]) for y in range(32) for x in range(32) if mask[y][x])
-            if len(pts) >= 24:
+            if len(pts) >= 40:
                 found[pts] = 1
     shapes = sorted(found, key=len, reverse=True)
     if keep_subsets:
@@ -116,6 +116,13 @@ def find(img, pts, least=0.9, palette=None):
             count += img[dy:dy + hh, dx:dx + ww] == ref
     need = int(len(pts) * least + 0.999)
     ok = count >= need
+    # and most pixels in the pointer's own colours (the interface's, which the hour's light never tints): a
+    # patch of map art that only follows the pattern is not a pointer
+    if palette is not None:
+        exact = np.zeros((hh, ww), dtype=np.uint16)
+        for dy, dx, k in pts:
+            exact += img[dy:dy + hh, dx:dx + ww] == palette[k]
+        ok &= exact >= int(len(pts) * 0.6)
     # the largest three indices' colours unlike each other where the palette has them unlike (a flat patch
     # matches any pattern)
     keys = [k for k, _ in sorted(groups.items(), key=lambda g: -len(g[1]))]
@@ -144,8 +151,12 @@ def arrows_in(canvas, d, library=None):
     for s in sorted(scales):
         sub = canvas[::s, ::s] if s > 1 else canvas
         for k, pts in enumerate(shapes):
-            for y, x, n in find(sub, pts, palette=d['palette']):
-                hits.append((s, (x - dx) * s, (y - dy) * s, k, n / len(pts)))
+            got = find(sub, pts, palette=d['palette'])
+            if len(got) > 6:
+                continue                    # (a pattern the picture repeats is the art's, not a pointer)
+            for y, x, n in got:
+                hits.append((s, (x - dx) * s, (y - dy) * s, k, n / len(pts), len(pts),
+                             (x * s, y * s, (x + 32) * s, (y + 32) * s)))
     # the map's world at a zoom that is no whole number (2.5x): sampled at each crop pixel's first canvas pixel
     z = d.get('zoom') or 0
     if d['wide'] and d['view'] in ('map', 'window') and z % 4:
@@ -154,9 +165,24 @@ def arrows_in(canvas, d, library=None):
         ys = np.minimum((np.arange(ch) * z + 3) // 4, canvas.shape[0] - 1)
         crop = canvas[np.ix_(ys, xs)]
         for k, pts in enumerate(shapes):
-            for y, x, n in find(crop, pts, palette=d['palette']):
-                hits.append((z / 4, ((x - dx) * z + 3) // 4, ((y - dy) * z + 3) // 4, k, n / len(pts)))
-    return hits
+            got = find(crop, pts, palette=d['palette'])
+            if len(got) > 6:
+                continue
+            for y, x, n in got:
+                hits.append((z / 4, ((x - dx) * z + 3) // 4, ((y - dy) * z + 3) // 4, k, n / len(pts), len(pts),
+                             ((x * z + 3) // 4, (y * z + 3) // 4, ((x + 32) * z + 3) // 4, ((y + 32) * z + 3) // 4)))
+    # one copy found by several shapes (the no-walk ring holds the arrow) or scales: the largest shape's alone
+    def box_of(h_):
+        y0 = min(p[0] for p in shapes[h_[3]]); y1 = max(p[0] for p in shapes[h_[3]])
+        x0 = min(p[1] for p in shapes[h_[3]]); x1 = max(p[1] for p in shapes[h_[3]])
+        bx, by = h_[6][0], h_[6][1]
+        return bx + x0 * h_[0], by + y0 * h_[0], bx + (x1 + 1) * h_[0], by + (y1 + 1) * h_[0]
+    kept = []
+    for h_ in sorted(hits, key=lambda h_: -h_[5] * h_[0] * h_[0]):
+        a = box_of(h_)
+        if not any(a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3] for b in (box_of(k) for k in kept)):
+            kept.append(h_)
+    return [h_[:5] for h_ in kept]
 
 
 def to_window(d, cx, cy):
@@ -187,7 +213,13 @@ def expected_point(d, answer):
         return clamp((cx - 160) // 5, 319), clamp((cy - 40) // 5, 199)
     if answer in ('map', 'map-covered'):
         z = d['zoom']
-        return clamp(cx * 4 // z - d['inset_x'], 319), clamp(cy * 4 // z - d['inset_y'], 199)
+        x, y = clamp(cx * 4 // z - d['inset_x'], 319), clamp(cy * 4 // z - d['inset_y'], 199)
+        if answer == 'map':
+            # (kept 3 pixels in from the game's screen's edges, where the game scrolls by itself, but at the window's
+            # own edge: wide.c's GAME_EDGE)
+            x = 0 if cx < 12 else 319 if cx >= d['canvas_w'] - 12 else max(3, min(316, x))
+            y = 0 if cy < 12 else 199 if cy >= d['canvas_h'] - 12 else max(3, min(196, y))
+        return x, y
     return None
 
 
@@ -321,7 +353,8 @@ def check_shot(path, events, meta, library=None, every_shape=None):
     # the game's point moved with no move of the hand (the driver's function 04, the rim's follow, a board's
     # auto-click): it is no longer the last event's
     if ev and not ev.get('dropped') and ev['game_x'] and \
-            (int(ev['game_x']), int(ev['game_y'])) != (d['game_point_x'], d['game_point_y']) and 'drag' not in answer:
+            (int(ev['game_x']), int(ev['game_y'])) != (d['game_point_x'], d['game_point_y']) and 'drag' not in answer \
+            and 'winwheel' not in d['step']:    # (a zoom points the pointer at another map spot: mapped again on purpose)
         notes.append(f'game point moved without the hand (was {ev["game_x"]},{ev["game_y"]})')
         row['moved_alone'] = 1
     # an event scaled with another logical size than the picture shown then (SDL's size switched)
