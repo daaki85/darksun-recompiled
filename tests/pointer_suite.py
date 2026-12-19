@@ -129,6 +129,12 @@ def case_list():
         m, t = motion(w, h, 1.0)
         cases.append({'name': f'{tag}-motion-map2x', 'game': game, 'start': ['--save', save, '--zoom', '8'],
                       'window': f'{w}x{h}', 'steps': m, 'extra': ['--settle', '0.0']})
+        # the board's pick windows: SPELLS pressed (below the board, right), a grid over the window it opens, and
+        # quick sweeps; then the same for PSIONICS
+        g1, t = grid(w, h, 16, 9, 3.0)
+        m1, t = motion(w, h, t + 0.5)
+        cases.append({'name': f'{tag}-board-picks', 'game': game, 'start': ['--board'], 'window': f'{w}x{h}',
+                      'steps': [f'0:winclick={w * 61 // 100},{h * 913 // 1000}'] + g1 + m1, 'extra': ['--settle', '0.35']})
         # the first click with no move after a screen change (cause D): the inventory opened by key with the
         # mouse resting over the sheet's right side, a shot, then a click there with no move; and the map again
         cases.append({'name': f'{tag}-rest-click', 'game': game, 'start': ['--save', save, '--zoom', '12'],

@@ -177,7 +177,10 @@ jobs:
         run: |
           set +e
           export DS_GAME=ds1 DS_POINTER_SELFTEST=1 DS_POINTER_SELFTEST_DIR="$PWD/out/pointer" DS_POINTER_SELFTEST_AT=40
-          (cd rel/darksun-recompiled && ./dsun.exe --game "$GITHUB_WORKSPACE/game/ds1" --seconds 240)
+          # (the mod's build, which the Loader's run above made: the plain game's is not built, and its build question
+          #  would wait for a click)
+          (cd rel/darksun-recompiled && timeout 300 ./dsun.exe --game "$GITHUB_WORKSPACE/game/ds1" \
+             --build "$PWD/build/ds1o" --mod "$GITHUB_WORKSPACE/mod/obsidian-edition" --seconds 240)
           echo "the self-test's exit code: $?"
           cp rel/darksun-recompiled/dsun.log out/pointer/ 2>/dev/null
           { echo "### pointer self-test"; echo '```'; python tests/pointer_trace_check.py out/pointer/trace.csv; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"

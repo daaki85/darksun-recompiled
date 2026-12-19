@@ -346,6 +346,12 @@ def check_shot(path, events, meta, library=None, every_shape=None):
     if exp is not None:
         row['expected_x'], row['expected_y'] = exp
         r1 = exp == (d['game_point_x'], d['game_point_y'])
+        # (a window pixel that spans more than one canvas pixel, at a window smaller than the canvas, can fall
+        # either side of a game pixel's edge as SDL rounds it: one game pixel either way is that rounding)
+        if not r1 and (d['picture_right'] - d['picture_left']) < d['canvas_w'] and \
+                abs(exp[0] - d['game_point_x']) <= 1 and abs(exp[1] - d['game_point_y']) <= 1:
+            r1 = True
+            notes.append('one game pixel off, as a small window rounds')
         if not r1:
             notes.append(f'game point {d["game_point_x"]},{d["game_point_y"]} not {exp[0]},{exp[1]}')
     if 'dropped' in answer:
@@ -428,6 +434,8 @@ def leftovers(shots, rows):
         d = json.load(open(p))
         if d['step'] == 'shot before':
             before = (p, d)
+        elif d['step'] == 'shot return' and before and d['view'] == 'map':
+            before = None                   # (the map animates: fires, water, figures; no leftover check there)
         elif d['step'] == 'shot return' and before:
             bp, bd = before
             a, b = load_rgb(bp[:-5] + '-canvas.bmp'), load_rgb(p[:-5] + '-canvas.bmp')
