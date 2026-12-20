@@ -711,13 +711,13 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 int inside = SDL_PointInRect(&hand,&dst);
                 int cursor = inside ? SDL_DISABLE : SDL_ENABLE;
                 if (SDL_ShowCursor(SDL_QUERY) != cursor) SDL_ShowCursor(cursor);
-                if (inside)
-                    wide_window_pointer(wide_pixels, (hand.x-dst.x)*WIDE_OUTPUT_W/dst.w,
-                                        (hand.y-dst.y)*WIDE_OUTPUT_H/dst.h);
+                wide_window_overlays(wide_pixels, inside,
+                                     inside ? (hand.x-dst.x)*WIDE_OUTPUT_W/dst.w : 0,
+                                     inside ? (hand.y-dst.y)*WIDE_OUTPUT_H/dst.h : 0);
                 SDL_UpdateTexture(wide_tex, NULL, wide_pixels, WIDE_OUTPUT_W * 4);
                 ptest_picture(&bar, 1, wide_pixels, WIDE_OUTPUT_W, WIDE_OUTPUT_H, g_mx, g_my, now);
                 game_present(&bar,ren,wide_tex,NULL,WIDE_OUTPUT_W,WIDE_OUTPUT_H);
-                if (inside) wide_window_restore(wide_pixels);
+                wide_window_restore(wide_pixels);
             } else {
                 showing_wide = 0;
                 vga_render(px, &w, &h);

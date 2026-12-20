@@ -43,7 +43,7 @@ int wide_enabled(void);
 int wide_active(void);
 int wide_present(uint32_t *rgba);
 int wide_window_background(uint32_t *rgba);
-void wide_window_pointer(uint32_t *rgba, int x, int y);
+void wide_window_overlays(uint32_t *rgba, int inside, int x, int y);
 void wide_window_restore(uint32_t *rgba);
 unsigned wide_presented_sequence(int wide);
 int wide_benchmark_in_fight(void);
