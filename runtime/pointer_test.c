@@ -53,15 +53,23 @@ static int SDLCALL raw_watch(void *data, SDL_Event *e)
     return 1;
 }
 
-/* The hand: the system's own pointer in window pixels (SDL's record of it is the last point it saw, which a
- * resize or full screen leaves behind until the next move). */
-static void hand_point(int *x, int *y)
+/* The hand: the system's own pointer in window pixels, and its buttons. SDL's own record is the last point it
+ * saw, which a resize or full screen leaves behind on Windows (the window moves or grows under a still
+ * hand); there the system is asked. Elsewhere SDL's record (a window without a window manager reports a
+ * place that is not where it is shown, and Wayland has no global pointer). */
+uint32_t host_hand(SDL_Window *win, int *x, int *y)
 {
+#ifdef _WIN32
     int gx, gy, wx = 0, wy = 0;
-    SDL_GetGlobalMouseState(&gx, &gy);
-    if (window) SDL_GetWindowPosition(window, &wx, &wy);
+    uint32_t b = SDL_GetGlobalMouseState(&gx, &gy);
+    if (win) SDL_GetWindowPosition(win, &wx, &wy);
     *x = gx - wx;
     *y = gy - wy;
+    return b;
+#else
+    (void)win;
+    return SDL_GetMouseState(x, y);
+#endif
 }
 
 static void header(void)
@@ -150,7 +158,7 @@ void ptest_mouse_event(const SDL_Event *e, int gx, int gy, const char *dropped)
     int dx, dy, w, h, full, hx, hy;
     mouse_driver_point(&dx, &dy);
     window_state(&w, &h, &full);
-    hand_point(&hx, &hy);
+    host_hand(window, &hx, &hy);
     unsigned misses = wide_enabled() ? wide_lock_misses() : 0;
     const char *side = e->type == SDL_MOUSEMOTION || e->type == SDL_MOUSEWHEEL ? "" :
                        e->button.button == SDL_BUTTON_LEFT ? "-left" : e->button.button == SDL_BUTTON_RIGHT ? "-right" : "-middle";
@@ -189,7 +197,7 @@ static void shot(int wide, const uint32_t *pixels, int pw, int ph, int gx, int g
     report_now(r);
     int w, h, full, hx, hy, ow = 0, oh = 0, lw = 0, lh = 0;
     window_state(&w, &h, &full);
-    hand_point(&hx, &hy);
+    host_hand(window, &hx, &hy);
     /* The whole window as shown, bars too: with no logical size the read covers the output. */
     if (renderer) {
         SDL_GetRendererOutputSize(renderer, &ow, &oh);
@@ -268,7 +276,7 @@ void ptest_picture(int wide, const uint32_t *pixels, int pw, int ph, int gx, int
             report_now(r);
             int w, h, full, hx, hy, owx = 0, owy = 0, dx, dy;
             window_state(&w, &h, &full);
-            hand_point(&hx, &hy);
+            host_hand(window, &hx, &hy);
             if (r->drawn) canvas_to_window(r->drawn_x, r->drawn_y, &owx, &owy);
             mouse_driver_point(&dx, &dy);
             unsigned misses = wide_enabled() ? wide_lock_misses() : 0;

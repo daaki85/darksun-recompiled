@@ -63,4 +63,6 @@ void wide_pointer_report(PointerReport *r);
 unsigned wide_lock_misses(void);
 /* bios.c: the driver's last ranged point */
 void mouse_driver_point(int *x, int *y);
+/* The hand in window pixels, and its buttons (runtime/host.c) */
+uint32_t host_hand(SDL_Window *win, int *x, int *y);
 #endif
