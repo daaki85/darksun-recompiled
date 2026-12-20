@@ -29,6 +29,8 @@ timeout 10 "$out/calendar" "$out/pages"
 cc -O1 -Wall -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/titlebar" tests/titlebar.c $sdl_libs
 SDL_VIDEODRIVER=dummy "$out/titlebar"
 wide_srcs="runtime/pointer_test.c runtime/wide_screens.c runtime/wide_windows.c runtime/wide_things.c runtime/wide_creation.c runtime/conversation_art.c runtime/ravager_blit.c runtime/shop_shelf.c"
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_panel_layer" tests/wide_panel_layer.c runtime/wide_pointer.c runtime/pointer_test.c $sdl_libs
+"$out/wide_panel_layer"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_look" tests/wide_look.c runtime/conversation_art.c $sdl_libs
 "$out/wide_look"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_rim_panel" tests/wide_rim_panel.c $wide_srcs $sdl_libs

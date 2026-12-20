@@ -1796,16 +1796,6 @@ static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, co
         unsigned colour = pointer[i] || centre_from_pass ? map.ui_colour[i] : live[i];
         block(rgba, UI_LEFT + (i % 320)*5, UI_TOP + (i / 320)*5, 5, pal[colour]);
     }
-    const uint8_t *pic = picture.panel;
-    int pw = picture.pw, ph = picture.ph;
-    if (pw) {
-        for (int y = 0; y < ph; y++) {
-            for (int x = 0; x < pw; x++) {
-                unsigned colour = pic[y*pw + (x % 4)*(pw / 4) + x / 4];
-                block(rgba, WIDE_OUTPUT_W - 5*(pw-x), WIDE_OUTPUT_H - 5*(ph-y), 5, pal[colour]);
-            }
-        }
-    }
 }
 
 static void check_composite(int source_differences, const uint32_t *native, const uint32_t *palette,
@@ -1873,6 +1863,37 @@ static void draw_fallback(uint32_t *rgba, const uint32_t *pal, const uint8_t *li
         uint32_t *dst = rgba + (fallback_top+y)*WIDE_OUTPUT_W + fallback_left;
         const uint8_t *src = live + (y*4/fallback_q)*320;
         for (int x = 0; x < fallback_w; x++) dst[x] = pal[src[x*4/fallback_q]];
+    }
+}
+
+/* The display keeps its own log with the palette and pointer for this frame.
+ * A busy lock repeats all three, even if the game has since resized the log.
+ * The retained map and the pixels used to identify windows never contain it. */
+static struct {
+    int w, h;
+    uint8_t pixels[320*200];
+} display_panel;
+
+static void select_panel(int on_map)
+{
+    display_panel.w = on_map ? picture.pw : 0;
+    display_panel.h = on_map ? picture.ph : 0;
+    memcpy(display_panel.pixels, picture.panel, display_panel.w * display_panel.h);
+}
+
+/* Expand one planar row at a time, anchored to the canvas at every zoom. */
+static void draw_panel(uint32_t *rgba)
+{
+    int w = display_panel.w, h = display_panel.h;
+    if (!w || !h) return;
+    for (int y = 0; y < h; y++) {
+        const uint8_t *src = display_panel.pixels + y*w;
+        uint32_t *row = rgba + (WIDE_OUTPUT_H - 5*(h-y))*WIDE_OUTPUT_W + WIDE_OUTPUT_W - 5*w;
+        for (int x = 0; x < w; x++) {
+            uint32_t colour = report_palette[src[(x%4)*(w/4) + x/4]];
+            for (int i = 0; i < 5; i++) row[5*x+i] = colour;
+        }
+        for (int i = 1; i < 5; i++) memcpy(row + i*WIDE_OUTPUT_W, row, 5*w*sizeof *row);
     }
 }
 
@@ -1944,6 +1965,7 @@ static int wide_background(uint32_t *rgba, int window)
             before_windows[i] = map.ui[i] ? 0xFFFE : live[i];
         have_before = 1;
     }
+    select_panel(!fallback && !modal);
     draw_x = cx;
     draw_y = cy;
     draw_scale = scale;
@@ -1958,10 +1980,24 @@ int wide_present(uint32_t *rgba)
     static int shown;
     int fresh = wide_background(rgba, 0);
     if (fresh < 0) return shown;
+    if (fresh) draw_panel(rgba);
     if (fresh && report_own)
         wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, report_palette,
                           draw_x, draw_y, draw_scale);
     return shown = fresh;
+}
+
+/* Save only the rectangle covered by the log. panel_picture bounds it
+ * to the native 320x200 screen, at the interface's fixed 5x scale. */
+static uint32_t panel_under[320*200*25];
+static void panel_background(uint32_t *rgba, int restore)
+{
+    int w = 5*display_panel.w, h = 5*display_panel.h;
+    for (int y = 0; y < h; y++) {
+        uint32_t *row = rgba + (WIDE_OUTPUT_H-h+y)*WIDE_OUTPUT_W + WIDE_OUTPUT_W-w;
+        if (restore) memcpy(row, panel_under+y*w, w*sizeof *row);
+        else memcpy(panel_under+y*w, row, w*sizeof *row);
+    }
 }
 
 int wide_window_background(uint32_t *rgba)
@@ -1978,10 +2014,12 @@ enum { POINTER_SIDE = WIDE_POINTER_MAX * WINDOW_SCALE };
 static uint32_t under[POINTER_SIDE][POINTER_SIDE];
 static SDL_Rect covered;
 
-void wide_window_pointer(uint32_t *rgba, int x, int y)
+void wide_window_overlays(uint32_t *rgba, int inside, int x, int y)
 {
+    panel_background(rgba, 0);
+    draw_panel(rgba);
     covered.h = 0;
-    if (!report_own) return;
+    if (!inside || !report_own) return;
     int side = WIDE_POINTER_MAX * draw_scale;
     SDL_Rect area = { x + host_pointer.dx * draw_scale, y + host_pointer.dy * draw_scale, side, side };
     SDL_Rect canvas = { 0, 0, WIDE_OUTPUT_W, WIDE_OUTPUT_H };
@@ -1996,6 +2034,7 @@ void wide_window_restore(uint32_t *rgba)
 {
     for (int i = 0; i < covered.h; i++)
         memcpy(rgba + (covered.y+i)*WIDE_OUTPUT_W + covered.x, under[i], covered.w * sizeof *rgba);
+    panel_background(rgba, 1);
 }
 
 void wide_zoom_set(int quarters) { SDL_AtomicSet(&zoom_wanted, zoom_nearest(quarters)); }
