@@ -446,6 +446,28 @@ def arrow_box(d, wx, wy, pad=2):
     return min(xs) - pad * sc, min(ys) - pad * sc, max(xs) + (pad + 1) * sc, max(ys) + (pad + 1) * sc
 
 
+def animated(files):
+    """The canvas pixels that change by themselves: those that differ between two settled shots with the hand
+    still between them (a sweep's "after-0.6" and "after-1.2"). The magic items' icons and the backpack's glow
+    in both games, so a sweep's "return" shot differed from its "before" there whatever the pointer did (the
+    pointer tests, 20 December 2026: about half the failures of the quick sweeps). None when the run has no
+    such pair."""
+    mask, prev = None, None
+    for p in files:
+        d = json.load(open(p))
+        if (prev and d['step'] == 'shot after-1.2' and prev[1]['step'] == 'shot after-0.6' and
+                (d['hand_x'], d['hand_y']) == (prev[1]['hand_x'], prev[1]['hand_y'])):
+            a, b = load_rgb(prev[0][:-5] + '-canvas.bmp'), load_rgb(p[:-5] + '-canvas.bmp')
+            if a.shape == b.shape:
+                m = a != b
+                for dd in (prev[1], d):     # (not the arrow's own box: the arrow is no animation)
+                    x0, y0, x1, y1 = arrow_box(dd, dd['hand_x'], dd['hand_y'])
+                    m[max(0, y0):max(0, y1), max(0, x0):max(0, x1)] = False
+                mask = m if mask is None else mask | m
+        prev = (p, d)
+    return mask
+
+
 def leftovers(shots, rows):
     """Rule 4: for each "before" shot (the hand resting far away) and the "return" shot that follows it (the hand
     back at the same resting point after a sweep across the picture), the pixels that differ outside the arrow's
@@ -453,6 +475,7 @@ def leftovers(shots, rows):
     beside the shot when any do."""
     by_shot = {r['shot']: r for r in rows}
     files = shot_files(shots)
+    moving = animated(files)
     before = None
     for p in files:
         d = json.load(open(p))
@@ -466,6 +489,8 @@ def leftovers(shots, rows):
             if a.shape != b.shape:
                 continue
             diff = a != b
+            if moving is not None and moving.shape == diff.shape:
+                diff &= ~moving             # (what changes by itself: the magic items' and the backpack's glow)
             for dd in (bd, d):
                 x0, y0, x1, y1 = arrow_box(dd, dd['hand_x'], dd['hand_y'])
                 diff[max(0, y0):max(0, y1), max(0, x0):max(0, x1)] = False
