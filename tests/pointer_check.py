@@ -206,6 +206,10 @@ def expected_point(d, answer):
     if not d['wide']:
         # the 4:3 picture: pw x pw*3/4 logical, the game's 200 lines in its 240
         return clamp(cx, d['canvas_w'] - 1), clamp(cy * d['canvas_h'] // (d['canvas_w'] * 3 // 4), d['canvas_h'] - 1)
+    if answer == 'aside':
+        return 160, 3                       # (the hand over the new art beside a screen: wide_aside_point's spot)
+    if answer == 'bars':
+        return 160, 100                     # (the hand over the black bars on the map: the middle of the view)
     if answer.startswith('creation'):
         return None                         # (the board and its pick windows: wide_creation.c's own layout)
     if d['view'] == 'screen':
