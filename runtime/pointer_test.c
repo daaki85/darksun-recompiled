@@ -4,6 +4,7 @@
  */
 #include "pointer_test.h"
 #include "wide.h"
+#include "titlebar.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,11 +22,10 @@ static int inited, selftest;
 static SDL_Window *window;
 static SDL_Renderer *renderer;
 
-/* The raw window point of each mouse event, taken before the renderer's own watch rewrites it into
- * logical coordinates, with the logical size in force then (events are handled in the order they came). */
-typedef struct { uint32_t type; int wx, wy, lw, lh; } Raw;
-static Raw raws[256];
-static int raw_r, raw_w;
+/* Save the event before game_event maps it. A title-bar event may be
+ * consumed, so pair by dispatch, not by a queue of matching types. */
+static struct { int wx, wy, lw, lh; } raw;
+static SDL_Rect picture;
 static const char *answer = "";
 static int drawn, drawn_x, drawn_y, drawn_scale;
 static unsigned shot_number;
@@ -38,19 +38,14 @@ static int is_mouse(uint32_t t)
     return t == SDL_MOUSEMOTION || t == SDL_MOUSEBUTTONDOWN || t == SDL_MOUSEBUTTONUP || t == SDL_MOUSEWHEEL;
 }
 
-static int SDLCALL raw_watch(void *data, SDL_Event *e)
+void ptest_raw(const SDL_Event *e, int lw, int lh)
 {
-    (void)data;
-    if (!is_mouse(e->type)) return 1;
-    Raw r = { e->type, 0, 0, 0, 0 };
-    if (e->type == SDL_MOUSEMOTION) { r.wx = e->motion.x; r.wy = e->motion.y; }
-    else if (e->type == SDL_MOUSEWHEEL) SDL_GetMouseState(&r.wx, &r.wy);
-    else { r.wx = e->button.x; r.wy = e->button.y; }
-    if (renderer) SDL_RenderGetLogicalSize(renderer, &r.lw, &r.lh);
-    int n = (raw_w + 1) % 256;
-    if (n == raw_r) raw_r = (raw_r + 1) % 256;      /* (full: the oldest goes) */
-    raws[raw_w] = r; raw_w = n;
-    return 1;
+    if (!trace_file || !is_mouse(e->type)) return;
+    raw.lw = lw;
+    raw.lh = lh;
+    if (e->type == SDL_MOUSEMOTION) { raw.wx = e->motion.x; raw.wy = e->motion.y; }
+    else if (e->type == SDL_MOUSEWHEEL) SDL_GetMouseState(&raw.wx, &raw.wy);
+    else { raw.wx = e->button.x; raw.wy = e->button.y; }
 }
 
 static void header(void)
@@ -58,7 +53,7 @@ static void header(void)
     fprintf(trace_file, "t,line,sdl,win_x,win_y,logical_w,logical_h,logical_x,logical_y,answer,game_x,game_y,dropped,"
             "driver_x,driver_y,view,screen,zoom,game_drew_x,game_drew_y,game_tip_x,game_tip_y,mode,own_pointer,cover,"
             "host_map,off_game,ours_drawn,ours_x,ours_y,ours_scale,ours_win_x,ours_win_y,hand_win_x,hand_win_y,"
-            "window_w,window_h,full,lock_misses\n");
+            "window_w,window_h,full,lock_misses,picture_left,picture_top,picture_right,picture_bottom,system_cursor\n");
 }
 
 void ptest_init(SDL_Window *win)
@@ -84,7 +79,6 @@ void ptest_init(SDL_Window *win)
     }
     if (s && *s) { snprintf(shots_dir, sizeof shots_dir, "%s", s); make_dir(shots_dir); }
     if (trace_file || shots_dir[0]) {
-        if (win) SDL_AddEventWatch(raw_watch, NULL);
         fprintf(stderr, "[pointer-test] trace %s, window shots %s%s\n", t ? t : "off", shots_dir[0] ? shots_dir : "off",
                 selftest ? ", self-test" : "");
     }
@@ -124,14 +118,6 @@ static void report_now(PointerReport *r)
     r->drawn = drawn; r->drawn_x = drawn_x; r->drawn_y = drawn_y; r->drawn_scale = drawn_scale;
 }
 
-static void canvas_to_window(int cx, int cy, int *wx, int *wy)
-{
-    float x = (float)cx, y = (float)cy;
-    int ox, oy;
-    if (renderer) { SDL_RenderLogicalToWindow(renderer, x, y, &ox, &oy); *wx = ox; *wy = oy; }
-    else { *wx = cx; *wy = cy; }
-}
-
 static void window_state(int *w, int *h, int *full)
 {
     *w = *h = *full = 0;
@@ -143,11 +129,6 @@ static void window_state(int *w, int *h, int *full)
 void ptest_mouse_event(const SDL_Event *e, int gx, int gy, const char *dropped)
 {
     if (!is_mouse(e->type)) return;
-    Raw r = { e->type, -1, -1, 0, 0 };
-    while (raw_r != raw_w) {                       /* (the raw copy of this event: the first of its type) */
-        Raw c = raws[raw_r]; raw_r = (raw_r + 1) % 256;
-        if (c.type == e->type) { r = c; break; }
-    }
     if (!trace_file) { answer = ""; return; }
     int lx, ly;
     if (e->type == SDL_MOUSEMOTION) { lx = e->motion.x; ly = e->motion.y; }
@@ -162,9 +143,10 @@ void ptest_mouse_event(const SDL_Event *e, int gx, int gy, const char *dropped)
     unsigned misses = wide_enabled() ? wide_lock_misses() : 0;
     const char *side = e->type == SDL_MOUSEMOTION || e->type == SDL_MOUSEWHEEL ? "" :
                        e->button.button == SDL_BUTTON_LEFT ? "-left" : e->button.button == SDL_BUTTON_RIGHT ? "-right" : "-middle";
-    fprintf(trace_file, "%.4f,event,%s%s,%d,%d,%d,%d,%d,%d,%s,%d,%d,%s,%d,%d,,,,,,,,,,,,,,,,,,,%d,%d,%d,%d,%d,%u\n",
-            SDL_GetTicks() / 1000.0, sdl, side, r.wx, r.wy, r.lw, r.lh, lx, ly, answer, gx, gy, dropped ? dropped : "",
-            dx, dy, hx, hy, w, h, full, misses);
+    fprintf(trace_file, "%.4f,event,%s%s,%d,%d,%d,%d,%d,%d,%s,%d,%d,%s,%d,%d,,,,,,,,,,,,,,,,,,,%d,%d,%d,%d,%d,%u,%d,%d,%d,%d,%d\n",
+            SDL_GetTicks() / 1000.0, sdl, side, raw.wx, raw.wy, raw.lw, raw.lh, lx, ly, answer, gx, gy, dropped ? dropped : "",
+            dx, dy, hx, hy, w, h, full, misses, picture.x, picture.y, picture.x + picture.w, picture.y + picture.h,
+            SDL_ShowCursor(SDL_QUERY) == SDL_ENABLE);
     answer = "";
 }
 
@@ -201,35 +183,28 @@ static void shot(int wide, const uint32_t *pixels, int pw, int ph, int gx, int g
     /* The whole window as shown, bars too: with no logical size the read covers the output. */
     if (renderer) {
         SDL_GetRendererOutputSize(renderer, &ow, &oh);
-        SDL_RenderGetLogicalSize(renderer, &lw, &lh);
-        SDL_Rect vp; float sx, sy;
-        SDL_RenderGetViewport(renderer, &vp); SDL_RenderGetScale(renderer, &sx, &sy);
+        lw = pw;
+        lh = wide ? ph : pw * 3 / 4;
         uint32_t *win_px = malloc((size_t)ow * oh * 4);
-        int tx = 0, ty = 0;
-        canvas_to_window(0, 0, &tx, &ty);
-        SDL_RenderSetLogicalSize(renderer, 0, 0);
-        SDL_RenderSetViewport(renderer, NULL);
-        SDL_RenderSetScale(renderer, 1, 1);
         if (win_px && SDL_RenderReadPixels(renderer, NULL, SDL_PIXELFORMAT_ARGB8888, win_px, ow * 4) == 0) {
             snprintf(p, sizeof p, "%s-window.bmp", base);
             save_bmp(p, win_px, ow, oh, ow);
         }
         free(win_px);
-        SDL_RenderSetLogicalSize(renderer, lw, lh);
         FILE *f;
         snprintf(p, sizeof p, "%s-canvas.bmp", base);
         save_bmp(p, pixels, pw, ph, pw);
         snprintf(p, sizeof p, "%s.json", base);
         if ((f = fopen(p, "w"))) {
-            int ox0, oy0, ox1, oy1;
-            SDL_RenderLogicalToWindow(renderer, 0, 0, &ox0, &oy0);
-            SDL_RenderLogicalToWindow(renderer, (float)pw, (float)(wide ? ph : pw * 3 / 4), &ox1, &oy1);
+            int ox0 = picture.x, oy0 = picture.y;
+            int ox1 = ox0 + picture.w, oy1 = oy0 + picture.h;
             fprintf(f, "{\"step\":\"%s\",\"t\":%.4f,\"wide\":%d,\"view\":\"%s\",\"canvas_w\":%d,\"canvas_h\":%d,"
                        "\"logical_w\":%d,\"logical_h\":%d,\"window_w\":%d,\"window_h\":%d,\"output_w\":%d,\"output_h\":%d,"
                        "\"full\":%d,\"picture_left\":%d,\"picture_top\":%d,\"picture_right\":%d,\"picture_bottom\":%d,"
                        "\"hand_x\":%d,\"hand_y\":%d,\"game_point_x\":%d,\"game_point_y\":%d,",
                     shot_step, SDL_GetTicks() / 1000.0, wide, r->view, pw, ph, lw, lh, w, h, ow, oh, full,
                     ox0, oy0, ox1, oy1, hx, hy, gx, gy);
+            fprintf(f, "\"system_cursor\":%d,", SDL_ShowCursor(SDL_QUERY) == SDL_ENABLE);
             int dx, dy; mouse_driver_point(&dx, &dy);
             fprintf(f, "\"driver_x\":%d,\"driver_y\":%d,\"screen\":%d,\"zoom\":%d,\"inset_x\":%d,\"inset_y\":%d,"
                        "\"fallback_q\":%d,\"fallback_left\":%d,\"fallback_top\":%d,\"game_drew_x\":%d,\"game_drew_y\":%d,"
@@ -252,7 +227,6 @@ static void shot(int wide, const uint32_t *pixels, int pw, int ph, int gx, int g
             fprintf(f, "]}\n");
             fclose(f);
         }
-        (void)vp; (void)sx; (void)sy; (void)tx; (void)ty;
     }
     free(r);
 }
@@ -267,9 +241,18 @@ void ptest_want_shot(const char *step, double now)
     shot_at = now + settle;
 }
 
-void ptest_picture(int wide, const uint32_t *pixels, int pw, int ph, int gx, int gy, double now)
+static struct {
+    int wide, pw, ph, gx, gy;
+    const uint32_t *pixels;
+    double now;
+} frame;
+
+static void capture(SDL_Rect dst)
 {
-    if (!trace_file && !shots_dir[0]) return;
+    picture = dst;
+    int wide = frame.wide, pw = frame.pw, ph = frame.ph, gx = frame.gx, gy = frame.gy;
+    double now = frame.now;
+    const uint32_t *pixels = frame.pixels;
     if (trace_file) {
         PointerReport *r = calloc(1, sizeof *r);
         if (r) {
@@ -277,14 +260,18 @@ void ptest_picture(int wide, const uint32_t *pixels, int pw, int ph, int gx, int
             int w, h, full, hx, hy, owx = 0, owy = 0, dx, dy;
             window_state(&w, &h, &full);
             SDL_GetMouseState(&hx, &hy);
-            if (r->drawn) canvas_to_window(r->drawn_x, r->drawn_y, &owx, &owy);
+            if (r->drawn) {
+                owx = picture.x + r->drawn_x * picture.w / pw;
+                owy = picture.y + r->drawn_y * picture.h / ph;
+            }
             mouse_driver_point(&dx, &dy);
             unsigned misses = wide_enabled() ? wide_lock_misses() : 0;
-            fprintf(trace_file, "%.4f,picture,,,,,,,,,%d,%d,%s,%d,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u\n",
+            fprintf(trace_file, "%.4f,picture,,,,,,,,,%d,%d,%s,%d,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d,%d,%d,%d,%d\n",
                     now, gx, gy, misses != misses_before ? "lock-missed" : "", dx, dy, wide ? r->view : "43",
                     r->screen, r->zoom, r->game_x, r->game_y, r->tip_x, r->tip_y, r->mode, r->own_pointer, r->cover,
                     r->host_map, r->off_game, r->drawn, r->drawn_x, r->drawn_y, r->drawn_scale, owx, owy, hx, hy,
-                    w, h, full, misses);
+                    w, h, full, misses, picture.x, picture.y, picture.x + picture.w, picture.y + picture.h,
+                    SDL_ShowCursor(SDL_QUERY) == SDL_ENABLE);
             misses_before = misses;
             free(r);
         }
@@ -330,4 +317,17 @@ const char *ptest_selftest_steps(SDL_Window *win)
     }
     n += snprintf(steps + n, sizeof steps - n, "%.1f:winfull=0 ", t);
     return steps;
+}
+
+void ptest_picture(TitleBar *bar, int wide, const uint32_t *pixels, int pw, int ph, int gx, int gy, double now)
+{
+    if (!trace_file && !shots_dir[0]) return;
+    frame.wide = wide;
+    frame.pixels = pixels;
+    frame.pw = pw;
+    frame.ph = ph;
+    frame.gx = gx;
+    frame.gy = gy;
+    frame.now = now;
+    bar->capture = capture;
 }

@@ -4,7 +4,7 @@
  * Each is off unless its environment setting is given, and none changes what the game is told or shown:
  *
  *   DS_POINTER_TRACE=FILE  a CSV line for each mouse event the window takes (where it was in the window, the
- *                          logical point SDL made of it, which conversion answered, the game point handed over,
+ *                          logical point from game_event, which conversion answered, the game point handed over,
  *                          the driver's ranged point, a move dropped) and for each picture shown (where the game
  *                          says it drew its arrow, ours and its scale, the zoom, the kind of view)
  *   DS_WINDOW_SHOTS=DIR    after each window step (win* in --input) and each winshot: the window read back as the
@@ -17,7 +17,7 @@
  * The window steps (host.c's parse_input) post real input: winmove warps the system pointer
  * (SDL_WarpMouseInWindow, so the motion comes back through the window system and SDL's renderer as a
  * hand's does), and the buttons and the wheel are posted as SDL events at window pixels, which the
- * renderer's event watch scales as it scales a hand's. */
+ * game_event function maps as it maps a hand's. */
 #include <SDL.h>
 #include <stdint.h>
 
@@ -39,7 +39,9 @@ typedef struct {
     uint32_t palette[256];
 } PointerReport;
 
-void ptest_init(SDL_Window *win);        /* before the renderer is made (its raw event watch goes first) */
+struct TitleBar;
+void ptest_init(SDL_Window *win);
+void ptest_raw(const SDL_Event *e, int lw, int lh);
 void ptest_renderer(SDL_Renderer *ren);
 int ptest_tracing(void);
 int ptest_shots(void);
@@ -52,7 +54,7 @@ void ptest_frame_begin(void);
 void ptest_mouse_event(const SDL_Event *e, int gx, int gy, const char *dropped);
 /* host.c, for each picture shown, after it is drawn and before it is presented (a shot reads it back
  * then): WIDE says which picture, PIXELS (PW x PH) the canvas. */
-void ptest_picture(int wide, const uint32_t *pixels, int pw, int ph, int gx, int gy, double now);
+void ptest_picture(struct TitleBar *bar, int wide, const uint32_t *pixels, int pw, int ph, int gx, int gy, double now);
 /* A shot wanted at NOW + the settling time (DS_SHOT_SETTLE, default 0.3 s), labelled with STEP. */
 void ptest_want_shot(const char *step, double now);
 /* The self-test's steps (DS_POINTER_SELFTEST), as --input text; NULL when off. */

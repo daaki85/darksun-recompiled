@@ -291,7 +291,7 @@ static void bar_event(TitleBar *bar, SDL_Event *e, int width)
 
 /* One rectangle for texture placement and the inverse mouse transform. SDL's
  * automatic logical size would letterbox against the entire decorated window. */
-static SDL_Rect game_picture(TitleBar *bar, int width, int height, float *scale)
+SDL_Rect game_picture(TitleBar *bar, int width, int height, float *scale)
 {
     if (!bar) return (SDL_Rect){0,0,width,height};
     int w, h;
@@ -327,6 +327,10 @@ void game_present(TitleBar *bar, SDL_Renderer *r, SDL_Texture *tex, const SDL_Re
         int w;
         SDL_GetWindowSize(bar->window,&w,NULL);
         bar_draw(bar,r,w);
+    }
+    if (bar && bar->capture) {
+        bar->capture(dst);
+        bar->capture = NULL;
     }
     SDL_RenderPresent(r);
 }

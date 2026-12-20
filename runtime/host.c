@@ -561,6 +561,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         double now = host_us() / 1e6;
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
+            ptest_raw(&e, showing_wide ? WIDE_OUTPUT_W : pw, showing_wide ? WIDE_OUTPUT_H : pw*3/4);
             if (win && game_event(&bar,&e,showing_wide ? WIDE_OUTPUT_W : pw,
                                   showing_wide ? WIDE_OUTPUT_H : pw*3/4,0)) continue;
             if (e.type == SDL_QUIT) {
@@ -570,7 +571,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 host_remember_fullscreen(g_full);
                 host_exit(0);
             }
-            /* F11, or Alt+Enter, switches between the window and g_full screen (the game's 4:3
+            /* F11, or Alt+Enter, switches between the window and full screen (the game's 4:3
              * picture scaled to fit); F11 also reaches the game */
             int fs_key = e.type == SDL_KEYDOWN && !e.key.repeat &&
                          (e.key.keysym.scancode == SDL_SCANCODE_F11 ||
@@ -589,11 +590,8 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             }
             if (e.type == SDL_KEYUP) key(e.key.keysym.scancode, 0, e.key.keysym.mod);
             if (e.type == SDL_MOUSEMOTION) {
-                /* SDL's renderer, with a logical size set, rewrites mouse events into
-                 * logical coordinates by itself (pw x pw*3/4, the 4:3 area the picture
-                 * fills): scaling them again here by the window's size left the
-                 * pointer covering a third of a big window. Only the picture's height
-                 * is left to apply: a 320x200 picture fills a 320x240 area. */
+                /* game_event has already mapped window pixels into the picture.
+                 * In 4:3 the 200 game lines fill a 240-line area. */
                 int wx = e.motion.x, wy = e.motion.y;
                 last_wx = wx; last_wy = wy;
                 int x = wx, y = wy * ph / (pw * 3 / 4);
@@ -705,28 +703,29 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 wide_tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
                                              WIDE_OUTPUT_W, WIDE_OUTPUT_H);
             if (showing_wide && wide_tex) {
-                SDL_RenderSetLogicalSize(ren, WIDE_OUTPUT_W, WIDE_OUTPUT_H);
-                /* A resize can move the hand on the canvas without a mouse
-                 * event. This point is only for drawing the top layer. */
-                int hx, hy;
-                float cx, cy;
-                SDL_GetMouseState(&hx, &hy);
-                SDL_RenderWindowToLogical(ren, hx, hy, &cx, &cy);
-                wide_window_pointer(wide_pixels, (int)cx, (int)cy);
+                /* A resize can move the picture under a stationary hand. Use
+                 * the same rectangle as game_present, even between game frames. */
+                SDL_Rect dst = game_picture(&bar,WIDE_OUTPUT_W,WIDE_OUTPUT_H,NULL);
+                SDL_Point hand;
+                SDL_GetMouseState(&hand.x,&hand.y);
+                int inside = SDL_PointInRect(&hand,&dst);
+                int cursor = inside ? SDL_DISABLE : SDL_ENABLE;
+                if (SDL_ShowCursor(SDL_QUERY) != cursor) SDL_ShowCursor(cursor);
+                if (inside)
+                    wide_window_pointer(wide_pixels, (hand.x-dst.x)*WIDE_OUTPUT_W/dst.w,
+                                        (hand.y-dst.y)*WIDE_OUTPUT_H/dst.h);
                 SDL_UpdateTexture(wide_tex, NULL, wide_pixels, WIDE_OUTPUT_W * 4);
-                SDL_RenderClear(ren);
-                SDL_RenderCopy(ren, wide_tex, NULL, NULL);
-                ptest_picture(1, wide_pixels, WIDE_OUTPUT_W, WIDE_OUTPUT_H, g_mx, g_my, now);
-                wide_window_restore(wide_pixels);
-                SDL_RenderPresent(ren);
+                ptest_picture(&bar, 1, wide_pixels, WIDE_OUTPUT_W, WIDE_OUTPUT_H, g_mx, g_my, now);
+                game_present(&bar,ren,wide_tex,NULL,WIDE_OUTPUT_W,WIDE_OUTPUT_H);
+                if (inside) wide_window_restore(wide_pixels);
             } else {
                 showing_wide = 0;
                 vga_render(px, &w, &h);
                 pw = w; ph = h;
                 SDL_Rect src = {0, 0, w, h};
                 SDL_UpdateTexture(tex, &src, px, w * 4);
+                ptest_picture(&bar, 0, px, w, h, g_mx, g_my, now);
                 game_present(&bar,ren,tex,&src,w,w*3/4);
-                ptest_picture(0, px, w, h, g_mx, g_my, now);
             }
             if (measure_display) {
                 uint64_t end = host_us();
