@@ -169,6 +169,14 @@ jobs:
             --save mod/playtest/saves/trap-user/SAVE01.SAV --out out/transfer | tee -a play.txt; status=${PIPESTATUS[0]}
           { echo "### transfer"; echo '```'; grep -v '^picture' play.txt | tail -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $status
+      - name: Check Ravager's pointer after a jump and a right click on the desktop
+        if: matrix.scenario == 'rav-pointer-jump'
+        timeout-minutes: 12
+        run: |
+          python -m pip install -q numpy
+          set -o pipefail
+          python tests/ravager_pointer_jump.py rel/darksun-recompiled/dsun.exe game/ds2 mod/obsidian-edition/dos |
+            tee -a "$GITHUB_STEP_SUMMARY"
       # The "pointer" scenario: the pointer self-test on the desktop (runtime/pointer_test.h), the trace's numbers
       # in the summary; its shots go into the encrypted pack below.
       - name: The pointer self-test on the desktop

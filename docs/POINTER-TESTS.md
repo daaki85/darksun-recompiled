@@ -42,3 +42,14 @@ them changes what the game is told or shown (`runtime/pointer_test.h`).
 
 The games come only from the owner's own copies (`game/ds1`, `game/ds2`); the shots are the game's pictures and
 stay on the machine that made them.
+
+### Ravager on the Windows desktop
+
+Run `windows-loader-play` with `scenarios` set to `rav-pointer-jump` and
+`build_run` set to the PR's Windows build. After the Loader playback, the
+desktop check starts the game three times with the same save. It moves the
+hand across the map, sends the right click directly to the game, waits at
+least 15 seconds after the shape changes, then moves back. Each of the five
+named pictures must show one pointer at the hand. A missed mode change fails
+the check. Only the results go to the job summary. The separate `pointer`
+scenario checks Shattered Lands at the window sizes that fit the desktop.
