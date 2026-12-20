@@ -8,7 +8,7 @@ Use the connected GitHub account `daaki85` for repository operations and uploads
 Try the integration first. Request browser sign-in only if the integration cannot
 complete the operation and sign-in would resolve the blocker.
 
-Use only original review graphics independent of the game files, such as synthetic test renders. The game-file rule in [CLAUDE.md](CLAUDE.md) applies on every branch. Never commit or link game files or images derived from them here.
+Screenshots and comparison pictures of the games running are fine as review images. Never commit or link the games' installation files, their data, or the third-party walkthrough: those stay in the private repository `daaki85/darksun-installation-files` (the game-file rule in [CLAUDE.md](CLAUDE.md), on every branch).
 
 1. For review screenshots and comparisons, reuse this repository's shared
    `pr-assets` branch. If missing, create it from `main` on the first upload.
