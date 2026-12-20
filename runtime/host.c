@@ -16,6 +16,7 @@
 #include "titlebar.h"
 #include "wide_creation.h"
 #include "build.h"
+#include "pointer_test.h"
 #include <SDL.h>
 #include <stdarg.h>
 #include <stdlib.h>
@@ -24,6 +25,8 @@
 
 static int g_headless;
 static SDL_mutex *g_lock;
+static SDL_Window *g_win;            /* (the window steps of --input: win*) */
+static int g_full;                   /* full screen now (F11, or dsun.ini's fullscreen=1) */
 
 int host_headless(void) { return g_headless; }
 
@@ -271,11 +274,112 @@ static void parse_input(const char *s)
         else if (sscanf(what, "rdrag=%d,%d,%d,%d", &a->a, &a->b, &a->c, &a->d) == 4) strcpy(a->what, "@rdrag");
         else if (sscanf(what, "mdrag=%d,%d,%d,%d", &a->a, &a->b, &a->c, &a->d) == 4) strcpy(a->what, "@mdrag");
         else if (sscanf(what, "move=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@move");
+        /* The window steps (pointer_test.h): window pixels, through the window system and SDL as a hand's
+         * input comes. -1 for a coordinate is the window's far edge. */
+        else if (sscanf(what, "winmove=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@winmove");
+        else if (sscanf(what, "winclick=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@winclick");
+        else if (sscanf(what, "winrclick=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@winrclick");
+        else if (sscanf(what, "winmclick=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@winmclick");
+        else if (sscanf(what, "windouble=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@windouble");
+        else if (sscanf(what, "winpress=%d,%d,%d", &a->a, &a->b, &a->c) == 3) strcpy(a->what, "@winpress");   /* button 1 2 3 held */
+        else if (sscanf(what, "winrelease=%d,%d,%d", &a->a, &a->b, &a->c) == 3) strcpy(a->what, "@winrelease");
+        else if (sscanf(what, "winmdrag=%d,%d,%d,%d", &a->a, &a->b, &a->c, &a->d) == 4) strcpy(a->what, "@winmdrag");
+        else if (sscanf(what, "winsweep=%d,%d,%d,%d", &a->a, &a->b, &a->c, &a->d) == 4) strcpy(a->what, "@winsweep");
+        else if (sscanf(what, "winwheel=%d", &a->a) == 1) strcpy(a->what, "@winwheel");
+        else if (sscanf(what, "winresize=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@winresize");
+        else if (sscanf(what, "winfull=%d", &a->a) == 1) strcpy(a->what, "@winfull");
+        else if (!strncmp(what, "winshot=", 8)) snprintf(a->what, sizeof a->what, "@winshot:%.50s", what + 8);
         else if (sscanf(what, "wheel=%d@%d,%d", &a->a, &a->b, &a->c) == 3) strcpy(a->what, "@wheel"); /* the wheel turned with the pointer at a canvas point */
         else if (sscanf(what, "wheel=%d", &a->a) == 1) { strcpy(a->what, "@wheel"); a->b = a->c = -1; }   /* +1 zooms the wide map in, -1 out */
         g_nacts++;
         s = strchr(s, ' ');
     }
+}
+
+/* ---- the window steps (pointer_test.h) ---- */
+static int win_x(int v) { int w, h; SDL_GetWindowSize(g_win, &w, &h); return v < 0 ? w + v : v; }
+static int win_y(int v) { int w, h; SDL_GetWindowSize(g_win, &w, &h); return v < 0 ? h + v : v; }
+/* The system pointer to window pixel (X, Y); the motion comes back as a hand's (waited for a moment, so a
+ * button posted next comes after it). */
+static void win_warp(int x, int y)
+{
+    SDL_WarpMouseInWindow(g_win, x, y);
+    for (int k = 0; k < 20; k++) {
+        int mx, my;
+        SDL_PumpEvents();
+        SDL_GetMouseState(&mx, &my);
+        if (mx == x && my == y) break;
+        SDL_Delay(5);
+    }
+}
+static void win_button(int button, int down, int x, int y, int clicks)
+{
+    SDL_Event e;
+    memset(&e, 0, sizeof e);
+    e.type = down ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP;
+    e.button.timestamp = SDL_GetTicks();
+    e.button.windowID = SDL_GetWindowID(g_win);
+    e.button.button = (Uint8)button;
+    e.button.state = down ? SDL_PRESSED : SDL_RELEASED;
+    e.button.clicks = (Uint8)clicks;
+    e.button.x = x; e.button.y = y;
+    SDL_PushEvent(&e);
+}
+/* (a button let go later: a click's release, at the turn of the window's loop it is due) */
+static struct { double at; int button, x, y, clicks; } win_up[8];
+static void win_release_later(double at, int button, int x, int y, int clicks)
+{
+    for (int k = 0; k < 8; k++) if (!win_up[k].at) { win_up[k].at = at; win_up[k].button = button; win_up[k].x = x; win_up[k].y = y; win_up[k].clicks = clicks; return; }
+}
+static void win_releases(double now)
+{
+    for (int k = 0; k < 8; k++) if (win_up[k].at && now >= win_up[k].at) {
+        win_button(win_up[k].button, 0, win_up[k].x, win_up[k].y, win_up[k].clicks);
+        win_up[k].at = 0;
+    }
+}
+static int win_step(Act *a, double now)
+{
+    if (strncmp(a->what, "@win", 4)) return 0;
+    if (!g_win) return 1;                       /* (headless: no window to post to) */
+    int x = win_x(a->a), y = win_y(a->b);
+    if (!strcmp(a->what, "@winmove")) win_warp(x, y);
+    else if (!strcmp(a->what, "@winclick") || !strcmp(a->what, "@winrclick") || !strcmp(a->what, "@winmclick")) {
+        int b = a->what[4] == 'r' ? SDL_BUTTON_RIGHT : a->what[4] == 'm' ? SDL_BUTTON_MIDDLE : SDL_BUTTON_LEFT;
+        win_warp(x, y); win_button(b, 1, x, y, 1); win_release_later(now + 0.12, b, x, y, 1);
+    } else if (!strcmp(a->what, "@windouble")) {
+        win_warp(x, y); win_button(SDL_BUTTON_LEFT, 1, x, y, 1); win_button(SDL_BUTTON_LEFT, 0, x, y, 1);
+        win_button(SDL_BUTTON_LEFT, 1, x, y, 2); win_release_later(now + 0.08, SDL_BUTTON_LEFT, x, y, 2);
+    } else if (!strcmp(a->what, "@winpress") || !strcmp(a->what, "@winrelease")) {
+        int b = a->c == 2 ? SDL_BUTTON_RIGHT : a->c == 3 ? SDL_BUTTON_MIDDLE : SDL_BUTTON_LEFT;
+        win_warp(x, y); win_button(b, a->what[4] == 'p', x, y, 1);
+    } else if (!strcmp(a->what, "@winmdrag") || !strcmp(a->what, "@winsweep")) {
+        /* the middle button held from one point to another in steps (winmdrag), or the pointer swept across
+         * fast with no button (winsweep: 16 steps, no wait) */
+        int drag = a->what[4] == 'm', x2 = win_x(a->c), y2 = win_y(a->d);
+        win_warp(x, y);
+        if (drag) { win_button(SDL_BUTTON_MIDDLE, 1, x, y, 1); SDL_Delay(100); }
+        for (int k = 1; k <= 16; k++) { SDL_WarpMouseInWindow(g_win, x + (x2 - x)*k/16, y + (y2 - y)*k/16); if (drag) SDL_Delay(30); }
+        win_warp(x2, y2);
+        if (drag) win_release_later(now + 0.15, SDL_BUTTON_MIDDLE, x2, y2, 1);
+    } else if (!strcmp(a->what, "@winwheel")) {
+        SDL_Event e; memset(&e, 0, sizeof e);
+        e.type = SDL_MOUSEWHEEL; e.wheel.timestamp = SDL_GetTicks(); e.wheel.windowID = SDL_GetWindowID(g_win);
+        e.wheel.y = a->a; e.wheel.direction = SDL_MOUSEWHEEL_NORMAL;
+        SDL_PushEvent(&e);
+    } else if (!strcmp(a->what, "@winresize")) {
+        if (g_full) { SDL_SetWindowFullscreen(g_win, 0); g_full = 0; }
+        SDL_SetWindowSize(g_win, a->a, a->b);
+    } else if (!strcmp(a->what, "@winfull")) {
+        g_full = a->a != 0;
+        SDL_SetWindowFullscreen(g_win, g_full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+    }
+    /* (winshot: only the shot) */
+    char step[96];
+    snprintf(step, sizeof step, "%s=%d,%d,%d,%d", a->what + 1, a->a, a->b, a->c, a->d);
+    if (!strncmp(a->what, "@winshot:", 9)) snprintf(step, sizeof step, "shot %s", a->what + 9);
+    ptest_want_shot(step, now);
+    return 1;
 }
 
 static void run_actions(double now, int realtime)
@@ -284,9 +388,11 @@ static void run_actions(double now, int realtime)
     static SDL_Scancode held_key;
     if (release_mouse && now >= release_mouse) { g_mb = 0; release_mouse = 0; }
     if (release_key && now >= release_key) { key(held_key, 0, SDL_GetModState()); release_key = 0; }
+    win_releases(now);
     while (g_next_act < g_nacts && g_acts[g_next_act].t <= now) {
         Act *a = &g_acts[g_next_act++];
         fprintf(stderr, "[input] %.1fs %s\n", now, a->what);
+        if (win_step(a, now)) continue;
         if (!strcmp(a->what,"@wideclick") || !strcmp(a->what,"@widerclick")) {
             int x,y,button=!strcmp(a->what,"@wideclick")?1:2;
             /* (the left button's shelf press is wide_left_click's first step: kept with it when the map is busy) */
@@ -397,13 +503,12 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     parse_input(input);
     TitleBar bar = {0};
     SDL_Window *win = NULL; SDL_Renderer *ren = NULL; SDL_Texture *tex = NULL, *wide_tex = NULL;
-    static int full;                                /* full screen now (F11, or dsun.ini's fullscreen=1) */
     if (!headless) {
         /* dsun.ini's display lines (runtime/main.c reads them): window=WxH, fullscreen=0|1,
          * scale=nearest|linear; the window's size and full screen are written back at exit */
         int ww = g_window_w > 0 ? g_window_w : 960, wh = g_window_h > 0 ? g_window_h : (wide_enabled() ? 540 : 720);
         if (measure_display) { ww = WIDE_OUTPUT_W; wh = WIDE_OUTPUT_H; }
-        full = g_fullscreen;
+        g_full = g_fullscreen;
         SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, g_scale_linear ? "linear" : "nearest");
         char title[200];                             /* (the game's title: "... (Obsidian Edition)" with the mod) */
         snprintf(title, sizeof title, "Dark Sun Recompiled - %s", g_game ? g_game->title : "");
@@ -412,7 +517,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         SDL_SetHint("SDL_BORDERLESS_RESIZABLE_STYLE", "1");
         win = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                ww+2*GRIP, wh+BAR_H+GRIP, SDL_WINDOW_RESIZABLE | SDL_WINDOW_BORDERLESS |
-                               (full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
+                               (g_full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
         if (!win) {                              /* (said, not a window that comes and goes: issue #49) */
             char m[600]; snprintf(m, sizeof m, "Your computer said: %s", SDL_GetError());
             tell_player(0, g_game, "The game's window couldn't open", m, NULL);
@@ -420,11 +525,14 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         }
         SDL_SetWindowMinimumSize(win,320+2*GRIP,200+BAR_H+GRIP);
         bar_open(&bar,win);
+        g_win = win;
+        ptest_init(win);
         ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_PRESENTVSYNC);
         if (!ren) {                              /* no graphics driver for it (a virtual machine, a remote desktop) */
             fprintf(stderr, "[host] no accelerated renderer (%s): the software one\n", SDL_GetError());
             ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
         }
+        ptest_renderer(ren);
         if (ren) {
             SDL_RendererInfo ri;
             if (SDL_GetRendererInfo(ren, &ri) == 0) fprintf(stderr, "[host] renderer %s, video driver %s\n", ri.name, SDL_GetCurrentVideoDriver());
@@ -437,6 +545,8 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         }
         SDL_ShowCursor(SDL_DISABLE);
     }
+    if (headless) ptest_init(NULL);
+    parse_input(ptest_selftest_steps(win));
     g_game_thread = SDL_CreateThreadWithStackSize(game_main, "game", 256u << 20, NULL);
     if (!g_game_thread) { fprintf(stderr, "[host] the game's thread could not be started: %s\n", SDL_GetError()); return 1; }
     static uint32_t px[640 * 400];       /* mode 13h's 320x200 (or 240), or text mode's 640x400 */
@@ -451,13 +561,14 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         double now = host_us() / 1e6;
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
+            ptest_raw(&e, showing_wide ? WIDE_OUTPUT_W : pw, showing_wide ? WIDE_OUTPUT_H : pw*3/4);
             if (win && game_event(&bar,&e,showing_wide ? WIDE_OUTPUT_W : pw,
                                   showing_wide ? WIDE_OUTPUT_H : pw*3/4,0)) continue;
             if (e.type == SDL_QUIT) {
                 /* the window as it is, for next time (dsun.ini: window=, fullscreen=) */
                 int cw, ch; SDL_GetWindowSize(win, &cw, &ch);
-                if (!full && cw > 2*GRIP && ch > BAR_H+GRIP) host_remember_window(cw-2*GRIP, ch-BAR_H-GRIP);
-                host_remember_fullscreen(full);
+                if (!g_full && cw > 2*GRIP && ch > BAR_H+GRIP) host_remember_window(cw-2*GRIP, ch-BAR_H-GRIP);
+                host_remember_fullscreen(g_full);
                 host_exit(0);
             }
             /* F11, or Alt+Enter, switches between the window and full screen (the game's 4:3
@@ -466,8 +577,8 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                          (e.key.keysym.scancode == SDL_SCANCODE_F11 ||
                           (e.key.keysym.scancode == SDL_SCANCODE_RETURN && (e.key.keysym.mod & KMOD_ALT)));
             if (fs_key) {
-                if (!SDL_SetWindowFullscreen(win, full ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP)) {
-                    full = !full;
+                if (!SDL_SetWindowFullscreen(win, g_full ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP)) {
+                    g_full = !g_full;
                     bar.hover = bar.pressed = 0;
                     SDL_ShowCursor(SDL_DISABLE);
                 }
@@ -479,21 +590,25 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             }
             if (e.type == SDL_KEYUP) key(e.key.keysym.scancode, 0, e.key.keysym.mod);
             if (e.type == SDL_MOUSEMOTION) {
-                /* SDL's renderer, with a logical size set, rewrites mouse events into
-                 * logical coordinates by itself (pw x pw*3/4, the 4:3 area the picture
-                 * fills): scaling them again here by the window's size left the
-                 * pointer covering a third of a big window. Only the picture's height
-                 * is left to apply: a 320x200 picture fills a 320x240 area. */
+                /* game_event has already mapped window pixels into the picture.
+                 * In 4:3 the 200 game lines fill a 240-line area. */
                 int wx = e.motion.x, wy = e.motion.y;
                 last_wx = wx; last_wy = wy;
                 int x = wx, y = wy * ph / (pw * 3 / 4);
                 if (showing_wide && map_drag.on && (g_mb & 4) && wide_drag_point(wx, wy, &x, &y)) {
                     drag_to(x, y);
+                    ptest_answer("drag");
+                    ptest_mouse_event(&e, g_mx, g_my, NULL);
                     continue;
                 }
-                if (showing_wide && !wide_mouse(wx, wy, &x, &y) && !wide_rim_point(wx, wy, &x, &y)) continue;
+                if (showing_wide && !wide_mouse(wx, wy, &x, &y) && !wide_rim_point(wx, wy, &x, &y)) {
+                    ptest_mouse_event(&e, g_mx, g_my, "dropped");
+                    continue;
+                }
+                if (!showing_wide) ptest_answer("43");
                 g_mx = x < 0 ? 0 : x >= pw ? pw - 1 : x;
                 g_my = y < 0 ? 0 : y >= ph ? ph - 1 : y;
+                ptest_mouse_event(&e, g_mx, g_my, NULL);
                 static int dbg = -1; if (dbg < 0) dbg = getenv("DS_TRACE_MOUSE") != NULL;
                 if (dbg) { int ww, wh; SDL_GetWindowSize(win, &ww, &wh);
                            fprintf(stderr, "[mouse] event %d,%d (window %dx%d) -> picture %d,%d of %dx%d\n", wx, wy, ww, wh, g_mx, g_my, pw, ph); }
@@ -503,7 +618,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             if (e.type == SDL_MOUSEBUTTONDOWN) {
                 int x, y;
                 if (showing_wide) {
-                    if (bit != 1 && wide_shop_press(e.button.x,e.button.y,bit)) continue;   /* (the left: wide_left_click's) */
+                    if (bit != 1 && wide_shop_press(e.button.x,e.button.y,bit)) { ptest_answer("shop"); ptest_mouse_event(&e, g_mx, g_my, NULL); continue; }   /* (the left: wide_left_click's) */
                     int vx, vy;
                     if (bit == 4 && wide_drag_point(e.button.x, e.button.y, &vx, &vy)) {
                         /* a drag from anywhere on the map: from the game's middle when outside it */
@@ -511,24 +626,28 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                         map_drag.on = 1; map_drag.ox = vx - x; map_drag.oy = vy - y;
                         g_mx = x; g_my = y;
                         mouse_button(g_mb | bit);
+                        ptest_answer("drag-start"); ptest_mouse_event(&e, g_mx, g_my, NULL);
                         continue;
                     }
                     /* (a left click on the map around the view walks the party there; one the busy map could not
                      * take is tried again a moment later, wide_rim_follow) */
-                    if (bit == 1) { if (!wide_left_click(e.button.x, e.button.y, &x, &y)) continue; }
+                    if (bit == 1) { if (!wide_left_click(e.button.x, e.button.y, &x, &y)) { ptest_mouse_event(&e, g_mx, g_my, "dropped"); continue; } }
                     else if (wide_mouse(e.button.x, e.button.y, &x, &y)) wide_rim_cancel();
-                    else if (bit != 2 || !wide_rim_point(e.button.x, e.button.y, &x, &y)) continue;
+                    else if (bit != 2 || !wide_rim_point(e.button.x, e.button.y, &x, &y)) { ptest_mouse_event(&e, g_mx, g_my, "dropped"); continue; }
                     g_mx = x; g_my = y;
-                }
+                } else ptest_answer("43");
                 mouse_button(g_mb | bit);
+                ptest_mouse_event(&e, g_mx, g_my, NULL);
             }
             if (e.type == SDL_MOUSEBUTTONUP) {
                 if (bit == 4) map_drag.on = 0;
                 mouse_button(g_mb & ~bit);
+                ptest_mouse_event(&e, g_mx, g_my, NULL);
             }
             /* The wheel zooms the wide map (2x to 5x, 3x at first): away from you
              * in, towards you out. The game itself has no use for it. The pointer
              * then points at another map spot, so map it again from where it is. */
+            if (e.type == SDL_MOUSEWHEEL) ptest_mouse_event(&e, g_mx, g_my, NULL);
             if (e.type == SDL_MOUSEWHEEL && showing_wide) {
                 int steps = e.wheel.y > 0 ? 1 : e.wheel.y < 0 ? -1 : 0;
                 if (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) steps = -steps;
@@ -577,20 +696,35 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         bios_status();
         if (!headless) {
             int w, h;
-            showing_wide = wide_present(wide_pixels);
+            ptest_frame_begin();
+            showing_wide = wide_window_background(wide_pixels);
             unsigned sequence = measure_display ? wide_presented_sequence(showing_wide) : 0;
             if (showing_wide && !wide_tex)
                 wide_tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
                                              WIDE_OUTPUT_W, WIDE_OUTPUT_H);
             if (showing_wide && wide_tex) {
+                /* A resize can move the picture under a stationary hand. Use
+                 * the same rectangle as game_present, even between game frames. */
+                SDL_Rect dst = game_picture(&bar,WIDE_OUTPUT_W,WIDE_OUTPUT_H,NULL);
+                SDL_Point hand;
+                SDL_GetMouseState(&hand.x,&hand.y);
+                int inside = SDL_PointInRect(&hand,&dst);
+                int cursor = inside ? SDL_DISABLE : SDL_ENABLE;
+                if (SDL_ShowCursor(SDL_QUERY) != cursor) SDL_ShowCursor(cursor);
+                if (inside)
+                    wide_window_pointer(wide_pixels, (hand.x-dst.x)*WIDE_OUTPUT_W/dst.w,
+                                        (hand.y-dst.y)*WIDE_OUTPUT_H/dst.h);
                 SDL_UpdateTexture(wide_tex, NULL, wide_pixels, WIDE_OUTPUT_W * 4);
+                ptest_picture(&bar, 1, wide_pixels, WIDE_OUTPUT_W, WIDE_OUTPUT_H, g_mx, g_my, now);
                 game_present(&bar,ren,wide_tex,NULL,WIDE_OUTPUT_W,WIDE_OUTPUT_H);
+                if (inside) wide_window_restore(wide_pixels);
             } else {
                 showing_wide = 0;
                 vga_render(px, &w, &h);
                 pw = w; ph = h;
                 SDL_Rect src = {0, 0, w, h};
                 SDL_UpdateTexture(tex, &src, px, w * 4);
+                ptest_picture(&bar, 0, px, w, h, g_mx, g_my, now);
                 game_present(&bar,ren,tex,&src,w,w*3/4);
             }
             if (measure_display) {

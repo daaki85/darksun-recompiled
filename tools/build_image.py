@@ -646,6 +646,11 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         # marks what the game's pointer routine draws, to be kept over the panel; the helper keeps
         # all else (when the panel is on, its clicks, its bookkeeping). Linear addresses; nothing
         # without the symbols (an older helper: it draws the panel itself, as before).
+        # During the intro the helper draws and erases its own pointer.
+        cp_labels = ('cp_pass', 'cp_op', 'cp_x', 'cp_y')
+        cp = helper_symbols.symbols(asm, tsr_path, needed=cp_labels, assembled=assembled) if assembled else None
+        if cp and cp['cp_y'] == cp['cp_x'] + 2:
+            tsr['cine_pointer'] = {k: cp[k] for k in cp_labels}
         damage_labels = ('wide_damage_begin', 'wide_damage_emit')
         damage = helper_symbols.symbols(asm, tsr_path, needed=damage_labels, assembled=assembled) if assembled else None
         if damage:

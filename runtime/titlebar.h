@@ -7,10 +7,12 @@ typedef struct TitleBar {
     SDL_Window *window;
     int hover, pressed;
     SDL_Texture *art;
+    void (*capture)(SDL_Rect picture);  /* read the completed window before the next swap */
     int cached_width, cached_hover, cached_pressed;
 } TitleBar;
 
 void bar_open(TitleBar *bar, SDL_Window *window);
+SDL_Rect game_picture(TitleBar *bar, int width, int height, float *scale);
 void game_present(TitleBar *bar, SDL_Renderer *r, SDL_Texture *tex, const SDL_Rect *src,
                   int width, int height);
 int game_event(TitleBar *bar, SDL_Event *event, int width, int height, int calendar);

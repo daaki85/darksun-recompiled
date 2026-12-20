@@ -385,6 +385,12 @@ uint16_t port_in16(CPU *cpu, uint16_t port)
 
 void port_out16(CPU *cpu, uint16_t port, uint16_t val)
 {
+    /* The lifted intro routine uses a word to distinguish its pointer
+     * from the game's byte tags. No port writes reach the guest. */
+    if (port == PORT_POINTER_TAG) {
+        if (!wide_drawing && wide_enabled()) wide_cine_pointer(cpu, val);
+        return;
+    }
     port_out8(cpu, port, (uint8_t)val);
     port_out8(cpu, (uint16_t)(port + 1), (uint8_t)(val >> 8));
     if (port == 0x3D4 && (uint8_t)val == 0x0C) wide_flip(cpu);
@@ -732,6 +738,7 @@ static int g_mouse_shown;
  * call waits until the last one has returned (mouse_poll). */
 static int g_mouse_ev, g_mouse_ev_x, g_mouse_ev_y, g_mouse_ev_b;   /* events for the handler, not yet delivered */
 int mouse_events_pending(void) { return g_mouse_ev != 0; }
+void mouse_driver_point(int *x, int *y) { *x = g_mouse_last_x; *y = g_mouse_last_y; }   /* (the pointer tests' trace) */
 
 static void mouse_pos(int *x, int *y, int *b)
 {

@@ -153,12 +153,9 @@ and draws it again, a step at a time. Two things the wide view did with that:
   steady drag sets the next camera straight after each flip, so no picture
   saw them agree: the copy went stale and the centre trailed the outer map
   by a step or two, the view tearing at the centre's edges as it moved.)
-- Between the steps the game copies a whole page onto the one on show
-  (DSUN.EXE 2FFF8h, latch mode) with its arrow already at the mouse's new
-  place, drawn by no pointer routine, so it has no pointer mark: it stood
-  beside the arrow drawn at the mouse, a white tick or a second arrow.
-  `mark_copied_pointer` finds it where the game says its pointer is (or the
-  flip had it), as the shape the flip's pass drew, and marks it as pointer.
+- Between steps Shattered Lands copies a whole page through the VGA latches
+  (DSUN.EXE 2FFF8h). Both pages stay free of the pointer, so the copy
+  carries only the background. See [the pointer layer](WIDE-SCREENS.md#the-pointer-layer).
 
 ## Scrolling at an edge
 
@@ -244,9 +241,8 @@ label no longer cuts it. In the pens' walk the
 two differed in 0 to 400 pixels a flip (dust and shadows a moment apart); in
 Shattered Lands' fountain fight 211 for the blinking outline. A page that
 differs in a quarter of its pixels or more is another view (a fade, the game
-half way to a new camera): no marks then. The game's arrow is never a mark
-(an arrow copied without its tag is found as `mark_copied_pointer` finds it,
-and no mark is drawn where the pointer is now).
+half way to a new camera): no marks then. The pointer has its own layer and
+never enters this comparison.
 
 If the live page's map differs from the last comparison's and no comparison
 has come for 150 ms (an animation the game plays inside one call, with no

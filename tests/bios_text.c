@@ -55,6 +55,9 @@ uint8_t host_scancode(void) { return 0; }
 static int mouse_x, mouse_y, set_x = -1, set_y = -1;      /* the host's pointer on the game's 320x200 screen, and where the driver last put it */
 void host_mouse(int *x, int *y, int *buttons) { *x = mouse_x; *y = mouse_y; *buttons = 0; }
 void host_mouse_set(int x, int y) { set_x = x; set_y = y; }
+static int wide, intro_tag = -1;
+int wide_enabled(void) { return wide; }
+void wide_cine_pointer(CPU *cpu, uint16_t pos) { intro_tag = pos; }
 void wide_shop_mouse(int *x, int *y, int *buttons) {}
 uint8_t vga_port_in(uint16_t port) { return 0; }
 void vga_port_out(uint16_t port, uint8_t val) {}
@@ -91,6 +94,17 @@ static void mouse_to(uint16_t x, uint16_t y) { set_x = set_y = -1; mouse(4, x, y
 
 int main(void)
 {
+    /* The intro has its own draw, erase and return tags in wide view. */
+    port_out16(&cpu, PORT_POINTER_TAG, 0x1234);
+    assert(intro_tag == -1);
+    wide = 1;
+    port_out16(&cpu, PORT_POINTER_TAG, 0x1234);
+    assert(intro_tag == 0x1234);
+    port_out16(&cpu, PORT_POINTER_TAG, 0xffff);
+    assert(intro_tag == 0xffff);
+    port_out16(&cpu, PORT_POINTER_TAG, 0);
+    assert(intro_tag == 0);
+    wide = 0;
     cpu.mem = calloc(1, MEM_SIZE + XMS_KB * 1024u); assert(cpu.mem);   /* (memory, and the XMS pool after it) */
     g_cpu = &cpu;
     for (unsigned i = 0; i < DS_CODE_N; i++) code_base[i] = (DS_CODE_LO + i) << 4;

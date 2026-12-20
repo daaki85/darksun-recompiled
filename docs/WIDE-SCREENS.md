@@ -19,95 +19,29 @@ DS:A12Fh, Ravager DS:A105h, count two bytes below). The same ids serve both game
 draft (mod pull request 573, closed once its screens were built), kept at
 [`reports/2026-12-widescreen-screens.md`](https://github.com/daaki85/darksun-obsidian-edition/blob/299918cd655e4be42c6ba362a7d593f52b32aaf7/reports/2026-12-widescreen-screens.md).
 
-## The pointer off the game's screen
+## The pointer layer
 
-Over a part of the canvas with no place in the game's 320×200 screen (the stone around a window or
-a 5× screen, the creation board's parchment and widened stone, a redrawn sheet's own columns, the
-wide map past the game's own view) the game is not told where the mouse is, and its pointer stays
-at the edge of its screen, cut there. So the program hides the game's pointer and draws the game's
-own pointer shape itself where the mouse is (`runtime/wide_pointer.c`): off the board on the 5×
-screens, over every window over the map (a talk box is drawn again from its words, so no game
-pixel of it shows the game's pointer), everywhere on the creation board (which moves STORE and RECALL lower, and
-leaves room past the board's right edge), and everywhere on the wide map, at the interface's 5×
-whatever the zoom. The shape is kept from the mouse point the game drew it for (DS:A133h in
-Shattered Lands, A109h in Wake of the Ravager), so a pointer drawn a picture late does not shift.
+The lifter brackets the game's pointer routine with PORT_POINTER_TAG in both the plain games
+and the mod builds. In the wide view the VGA sends writes to either display page during this
+call to a separate layer. The game still saves and restores its background. Shattered Lands
+reads the clean pixels into its saved rectangle. Wake of the Ravager copies clean pixels from
+the other page through the VGA latches. A repeated item or spell icon in a slot is ordinary
+picture data. The compositor never searches for a matching icon.
 
-With the mouse on the creation board itself the game's arrow is where the mouse is, so it is not
-taken out: ours is drawn right over it, at the place the board shows the game's point, whole past
-the board's edge where the game's is cut. Taking it out put back an older picture under it, and
-the game lights an option or button as the arrow comes onto it: half-lit letters and lines smeared
-from a button's edge stayed behind. (The stock game in DOSBox wipes no letters: its arrow only
-covers them.)
+During the intro the mod draws its own arrow. The build reads the helper's cp_pass,
+cp_op and position symbols. The lifted call sends a word on the same port to identify
+a draw or an erase. Both leave the display page clean.
 
-The shape comes from the pointer marks the lifter puts on the game's pointer routine in the mod's
-builds. An arrow can come without the mark: Wake of the Ravager's menus and creation copy theirs
-from the page they drew it on, and Shattered Lands puts its arrow back from a saved copy after a
-click or a redraw. There the arrow is found in a 24-pixel box at the place the game says it drew it
-(SL DS:A13Fh, Ravager DS:A115h): just moved, it is what differs from what the picture had there
-before; resting, it is where most of the last shape is found in its colours (what changes under a
-resting arrow, a figure walking past or a scene drawn in, is not taken for it). A move that also
-changed the picture right around the box (8 or more pixels in an 8-pixel band, outside where the
-arrow was before) is taken as resting: Wake of the Ravager lights the reply line the arrow comes
-onto, and those letters once rode along with the pointer. Once the game has drawn its pointer
-marked, the box takes no shape of its own any more: it looks for one of the last 16 whole shapes the
-game drew marked (7 in 8 of its pixels on the screen, where the game says it drew it), and the rest
-of the box is picture. Learning from what changed let lit options, reply letters, a button's edge or
-a piece of an icon ride along with the pointer off the board. A new picture (more
-than 3,200 pixels changed around the box at once: a fade, another screen) makes what lay under the
-box unknown; a pointer hidden there takes the picture beside it in its row, unless the game's
-other Mode X page holds the same picture without the arrow (31 in 32 of the pixels within 6 of it
-the same, and different under it): then what lies under it is read from that page
-(`wide_pointer_hide_from`; a screen opened by a key with the mouse still, Shattered Lands' Effects,
-had its letters smeared). A picture caught while
-the game has its arrow lifted does not drop ours: only 30 pictures in a row without it do (the game
-hid it). A pointer cut by the screen's edge is not taken for the shape, which once left a thin bar.
-Only one copy of a marked pointer is taken for the shape: the group of its pixels (each within 2 of
-the next) nearest where the game says it drew it. The game can be caught with its arrow drawn twice
-in one picture, both marked; taken whole, that pair was the shape, and ours showed as two arrows a
-fixed distance apart (Daaki's Windows video, 8 December; not seen on Linux). The other copy is still
-hidden; the log's `[wide] the game's pointer was in ... twice` line says when it happens.
-A map pass copies nothing still marked as the pointer's into the wide picture, nor most of a copy
-of the current shape or any shape the game drew lately at one of its last places, marked or not
-(`wide_pointer_left_copies`): after a right click changed the shape, the game's unmarked pointer
-stayed in the map as a no-walk sign at the map's size.
-Wherever ours is drawn, every other whole copy of the shape the game draws now is hidden too (from
-the picture beside it in its row), if it lies where the game said it drew its pointer in the last 8
-places or where the mouse is (2 pixels either way): the picture is read while the game moves its
-arrow, so it can hold the arrow where the game has not yet said it is, or not yet taken it from
-where it was. Not a copy anywhere, nor of a shape it drew once: an item or spell the pointer
-carried is also the picture in its square, and those vanished (Daaki's videos, 7 December). The
-inventory and shop board is drawn from a picture two pictures old, and there such a copy trailed
-ours at a fixed distance (Daaki's double pointer, Windows, 7 December). The log's `[wide] ... stray`
-line says when it happens.
+The destination is at DS:A137h in Shattered Lands and DS:A10Dh in Wake of the Ravager.
+The tip is four bytes earlier. The game records the destination eight bytes later when it
+finishes. The host keeps the colours and mask from one completed call. When the game clips
+a frame at the edge, the same sprite and frame can supply the clipped pixels from its previous
+draw. A move into the margin before the first draw gets a small outlined arrow.
 
-A speaker's words come to the redrawn box in the pieces the game prints them in, with the game's own
-line breaks: its scripts give a break as a piece of its own (`"Citizens of Draj!"`, `"\n"`, `"Before
-you is..."`), and the spaces sit inside the pieces (`"Do not worry, "`, `"Gerakis"`, `". Your turn"`).
-The box keeps each break and a blank line between paragraphs, as the game's 4:3 box shows them; when
-that is too tall, the blank lines go, then the breaks become spaces. (Before, the breaks were dropped
-and the sentences ran together: "Draj!Before", Notaku's "mind.In the meantime".)
-
-The talk boxes are drawn wider than the game's, but their controls column (MORE, the arrows) keeps
-the square 5×, for drawing and for clicks, its last pixel just inside the box's bevel: stretched
-with the rest, MORE's arrow ran into the bevel, and set against the box's very edge (where the game
-draws it) the bevel laid over it cut the arrow's right side. The reply the game lights under its pointer is lit the same in the redrawn replies, in the game's
-colour. The game's own reply lines are read in its reply box, each line in one ink: Shattered Lands'
-at their fixed places (the first 17 rows below the box's top, then every 8: so close that a
-hanging letter joins two lines, which ran two replies into one when they were found by the blank
-rows between them), Wake of the Ravager's as bands of warm ink; the lit line is the one in an ink of its own (Shattered Lands' red against its orange,
-Wake of the Ravager's red against its yellow; with two replies, the ink seen when none was lit, else
-the redder; a lone reply, Continue, when its ink is red: green under half its red). A point on a redrawn reply is handed to the game at the middle of that reply's own
-line: Shattered Lands' lines sit higher and closer than the redrawn rows (a yes-or-no box's under
-its heading), so a point by height lit and chose the reply below.
-
-While a speaker's words are up with no replies, a click off the talk box still reaches the game, at
-the point the stock screen at 5× has there (kept on the screen): the game takes a click anywhere to
-go on, as on its own screen.
-
-On the zoomed-out map, the rim (the map around the game's 320x200 view) gives the game the open
-point of its view on the line from the middle to the mouse, for the mouse's moves and right clicks
-too: the game shows its pointer for the mode it is in there and a right click there changes the
-mode, so the pointer we draw at the mouse is always the mode chosen (it stayed on one shape before).
+The game thread copies the page, palette, pointer and panel at flips and during game ticks
+under the wide lock. The window draws the pointer last, at the mouse and at the scale of the
+board, window or screen. On the map it stays at 5× at every zoom. The 4:3 view keeps the
+game's VGA drawing and the marks that put it over the combat log.
 
 ## The inventory and shop board
 

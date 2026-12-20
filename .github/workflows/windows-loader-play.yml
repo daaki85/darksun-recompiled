@@ -169,6 +169,31 @@ jobs:
             --save mod/playtest/saves/trap-user/SAVE01.SAV --out out/transfer | tee -a play.txt; status=${PIPESTATUS[0]}
           { echo "### transfer"; echo '```'; grep -v '^picture' play.txt | tail -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $status
+      - name: Check Ravager's pointer after a jump and a right click on the desktop
+        if: matrix.scenario == 'rav-pointer-jump'
+        timeout-minutes: 12
+        run: |
+          python -m pip install -q numpy
+          set -o pipefail
+          python tests/ravager_pointer_jump.py rel/darksun-recompiled/dsun.exe game/ds2 mod/obsidian-edition/dos |
+            tee -a "$GITHUB_STEP_SUMMARY"
+      # The "pointer" scenario: the pointer self-test on the desktop (runtime/pointer_test.h), the trace's numbers
+      # in the summary; its shots go into the encrypted pack below.
+      - name: The pointer self-test on the desktop
+        if: always() && matrix.scenario == 'pointer'
+        timeout-minutes: 12
+        run: |
+          set +e
+          export DS_GAME=ds1 DS_POINTER_SELFTEST=1 DS_POINTER_SELFTEST_DIR="$PWD/out/pointer" DS_POINTER_SELFTEST_AT=40
+          # (the mod's build, which the Loader's run above made: the plain game's is not built, and its build question
+          #  would wait for a click)
+          (cd rel/darksun-recompiled && timeout 300 ./dsun.exe --game "$GITHUB_WORKSPACE/game/ds1" \
+             --build "$PWD/build/ds1o" --mod "$GITHUB_WORKSPACE/mod/obsidian-edition" --seconds 240)
+          echo "the self-test's exit code: $?"
+          cp rel/darksun-recompiled/dsun.log out/pointer/ 2>/dev/null
+          { echo "### pointer self-test"; echo '```'; python tests/pointer_trace_check.py out/pointer/trace.csv; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p out/desktop && for f in out/pointer/*.bmp; do [ -f "$f" ] && python -c "import sys; from PIL import Image; Image.open(sys.argv[1]).convert('RGB').save(sys.argv[2])" "$f" "out/desktop/pointer-$(basename "${f%.bmp}").png"; done
+          cp out/pointer/trace.csv out/pointer/*.json out/desktop/ 2>/dev/null; true
       - name: The pictures and logs, encrypted
         if: always()
         run: |
