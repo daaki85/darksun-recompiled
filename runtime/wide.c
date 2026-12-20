@@ -2403,6 +2403,26 @@ static int map_mouse(int wx, int wy, int *x, int *y)
     return !covered;
 }
 
+/* The game's point for a hand that no conversion above takes: over the wide picture's own art beside a
+ * screen or window (the creation board's info box, the inventory sheet's redrawn side), or over the black
+ * bars of a window that is not 16:9. Holding the last point there left the option, portrait, backpack
+ * square or name line under it lit while the hand was away (the pointer tests on main, both games, 20
+ * December 2026). A screen or window is given the top of the game's screen, in from its edge: the stone
+ * or frame above every screen's options, with nothing to light. The map is given the middle of the game's
+ * view for a hand in the bars, so that a point held at its edge does not go on scrolling it there (the
+ * bars are the desktop's, Daaki's choice); beside the view inside the picture the rim answers instead. */
+int wide_aside_point(int wx, int wy, int *x, int *y)
+{
+    if (!lock || !window_lock()) return 0;
+    int aside = fallback || wide_screen_open();
+    SDL_UnlockMutex(lock);
+    if (aside) { *x = 160; *y = GAME_EDGE; ptest_answer("aside"); return 1; }
+    if (wx >= 0 && wy >= 0 && wx < WIDE_OUTPUT_W && wy < WIDE_OUTPUT_H) return 0;
+    *x = 160; *y = 100;
+    ptest_answer("bars");
+    return 1;
+}
+
 /* ---- the pointer tests' report (pointer_test.h) ---- */
 unsigned wide_lock_misses(void) { return window_lock_misses; }
 

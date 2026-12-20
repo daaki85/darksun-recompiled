@@ -223,7 +223,37 @@ void host_mouse(int *x, int *y, int *b)
     }
     *x = g_mx; *y = g_my; *b = g_mb;
 }
-void host_mouse_set(int x, int y) { g_mx = x; g_my = y; }
+/* The game's point follows the hand: the mouse is a pointer on the desktop, never moved by the program. So
+ * once the hand has been seen over the window, a place the game sets (INT 33h function 04: a screen's start
+ * centring it, the inventory sheet among them) is taken back from the hand at the next pass, else a click
+ * with no move landed in the middle of the screen, away from the arrow drawn at the hand (the pointer tests
+ * on main, both games, 20 December 2026). Scripted game points (--input move= and the like) leave it to the
+ * script. */
+static volatile int hand_in_charge, hand_again;
+void host_mouse_set(int x, int y) { g_mx = x; g_my = y; if (hand_in_charge) hand_again = 1; }
+
+/* The hand's place in the window from the system, posted as a move (game_event maps it as any other): after
+ * a resize, and after the game set its point. Nothing when the hand is outside the window. */
+static void hand_move(SDL_Window *win)
+{
+    /* (the window's own pixels, which a resize from the right or bottom edge leaves where they were; the
+     * desktop place less the window's was off by the frame and a stale window place under X: the
+     * pointer tests, 20 December 2026) */
+    int x, y, ww, wh;
+    if (!win) return;
+    SDL_Window *focus = SDL_GetMouseFocus();
+    if (focus && focus != win) return;
+    Uint32 buttons = SDL_GetMouseState(&x, &y);
+    SDL_GetWindowSize(win, &ww, &wh);
+    if (x < 0 || y < 0 || x >= ww || y >= wh) return;
+    SDL_Event m;
+    memset(&m, 0, sizeof m);
+    m.type = SDL_MOUSEMOTION;
+    m.motion.windowID = SDL_GetWindowID(win);
+    m.motion.x = x; m.motion.y = y;
+    m.motion.state = buttons;
+    SDL_PushEvent(&m);
+}
 
 /* A drag of the wide map with the wheel held (the mod's SCROLLING moves the view by how far
  * the game's pointer has gone since the press). The game's pointer can only go to its own
@@ -393,6 +423,8 @@ static void run_actions(double now, int realtime)
         Act *a = &g_acts[g_next_act++];
         fprintf(stderr, "[input] %.1fs %s\n", now, a->what);
         if (win_step(a, now)) continue;
+        if (strstr(a->what, "click") || strstr(a->what, "move") || strstr(a->what, "drag"))
+            hand_in_charge = 0;                 /* (a scripted game point: the script has the mouse now) */
         if (!strcmp(a->what,"@wideclick") || !strcmp(a->what,"@widerclick")) {
             int x,y,button=!strcmp(a->what,"@wideclick")?1:2;
             /* (the left button's shelf press is wide_left_click's first step: kept with it when the map is busy) */
@@ -563,7 +595,18 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         while (SDL_PollEvent(&e)) {
             ptest_raw(&e, showing_wide ? WIDE_OUTPUT_W : pw, showing_wide ? WIDE_OUTPUT_H : pw*3/4);
             if (win && game_event(&bar,&e,showing_wide ? WIDE_OUTPUT_W : pw,
-                                  showing_wide ? WIDE_OUTPUT_H : pw*3/4,0)) continue;
+                                  showing_wide ? WIDE_OUTPUT_H : pw*3/4,0)) {
+                /* The hand on the title bar or the frame's grip is off the picture, as over the black bars:
+                 * the game lets go of its last point there, so no hover light stays on under the bar (a drag
+                 * of the window, or a button held from the game, keeps it) */
+                int x, y;
+                if (e.type == SDL_MOUSEMOTION && showing_wide && !bar.pressed && !g_mb &&
+                    wide_aside_point(-1, -1, &x, &y)) {
+                    g_mx = x; g_my = y;
+                    ptest_mouse_event(&e, g_mx, g_my, NULL);
+                }
+                continue;
+            }
             if (e.type == SDL_QUIT) {
                 /* the window as it is, for next time (dsun.ini: window=, fullscreen=) */
                 int cw, ch; SDL_GetWindowSize(win, &cw, &ch);
@@ -589,7 +632,13 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 key(e.key.keysym.scancode, 1, e.key.keysym.mod);
             }
             if (e.type == SDL_KEYUP) key(e.key.keysym.scancode, 0, e.key.keysym.mod);
+            /* The window resized with the hand still: the picture is laid out anew under it, so the hand is
+             * over another spot of it. Its place is taken again (else a click before a move went to the spot
+             * it was over before: the pointer tests on main, both games, 20 December 2026) */
+            if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED && hand_in_charge)
+                hand_again = 1;
             if (e.type == SDL_MOUSEMOTION) {
+                hand_in_charge = 1;
                 /* game_event has already mapped window pixels into the picture.
                  * In 4:3 the 200 game lines fill a 240-line area. */
                 int wx = e.motion.x, wy = e.motion.y;
@@ -601,7 +650,8 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                     ptest_mouse_event(&e, g_mx, g_my, NULL);
                     continue;
                 }
-                if (showing_wide && !wide_mouse(wx, wy, &x, &y) && !wide_rim_point(wx, wy, &x, &y)) {
+                if (showing_wide && !wide_mouse(wx, wy, &x, &y) && !wide_rim_point(wx, wy, &x, &y) &&
+                    !wide_aside_point(wx, wy, &x, &y)) {
                     ptest_mouse_event(&e, g_mx, g_my, "dropped");
                     continue;
                 }
@@ -684,6 +734,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             zoom_saved = z;
             zoom_changed = 0;
         }
+        if (hand_again && !headless) { hand_again = 0; hand_move(win); }
         run_actions(now, measure_display && now >= 25.0);
         {   /* the picks made on the wide creation board, clicked into the game's own windows after DONE */
             int ax, ay, press;
