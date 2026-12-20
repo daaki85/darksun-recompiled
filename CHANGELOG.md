@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The picker drawn whole on Linux again** (#296)
+- The picker, build question and Building window are cut to the stone's shape on Windows only. On Linux (SDL 2.32,
+  KDE Plasma, Wayland and X11 drivers) the shaped window painted white with a garbled strip; it is now a plain
+  borderless window there, with the black around the stone, as before 0.2.7.
+
 **The wide creation board's pick buttons packed to the right** (Daaki, 2026-12-19)
 - SPELLS, PSIONICS and WEAPONS sit side by side against the parchment's right edge, only those due: one not
   due leaves no gap (PSIONICS alone, or SPELLS for a preserver with no discipline, used to sit where it would
