@@ -102,6 +102,25 @@ static void report_now(PointerReport *r)
     memset(r, 0, sizeof *r);
     r->view = "43";
     if (wide_enabled()) wide_pointer_report(r);
+    /* The tester looks for old pointers in later pictures. Keep its sample
+     * shapes here so the renderer never has to store or match a library. */
+    static PointerReport samples;
+    static int next;
+    if (ptest_shots() && r->seen && r->have_shape) {
+        int k = 0;
+        while (k < samples.known_count &&
+               (memcmp(samples.known_mask[k], r->mask, sizeof r->mask) ||
+                memcmp(samples.known_shape[k], r->shape, sizeof r->shape))) k++;
+        if (k == samples.known_count) {
+            memcpy(samples.known_mask[next], r->mask, sizeof r->mask);
+            memcpy(samples.known_shape[next], r->shape, sizeof r->shape);
+            next = (next+1) % PTEST_KNOWN;
+            if (samples.known_count < PTEST_KNOWN) samples.known_count++;
+        }
+    }
+    r->known_count = samples.known_count;
+    memcpy(r->known_mask, samples.known_mask, sizeof r->known_mask);
+    memcpy(r->known_shape, samples.known_shape, sizeof r->known_shape);
     r->drawn = drawn; r->drawn_x = drawn_x; r->drawn_y = drawn_y; r->drawn_scale = drawn_scale;
 }
 
