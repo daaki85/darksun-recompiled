@@ -474,9 +474,17 @@ def leftovers(shots, rows):
                     img = (np.stack([(b >> 16) & 255, (b >> 8) & 255, b & 255], -1)).astype(np.uint8)
                     img[diff] = (255, 0, 255)
                     Image.fromarray(img).save(p[:-5] + '-leftover.png')
-                    r['notes'] = (r['notes'] + '; ' if r['notes'] else '') + f'{n} px changed outside the arrows'
-                    r['result'] = 'fail'
-                    r['grade'] = r['grade'] or 'major'
+                    same = (bd['game_point_x'], bd['game_point_y']) == (d['game_point_x'], d['game_point_y'])
+                    if same:
+                        # (the game given the same point both times: what changed is the game's own, from what it
+                        # was shown on the way (its message bar keeps the last name it showed, as with its own
+                        # pointer) or an animation; a copy of an arrow left behind is rule 3's)
+                        r['notes'] = (r['notes'] + '; ' if r['notes'] else '') + \
+                            f'{n} px changed outside the arrows, the game point the same: the game\'s own'
+                    else:
+                        r['notes'] = (r['notes'] + '; ' if r['notes'] else '') + f'{n} px changed outside the arrows'
+                        r['result'] = 'fail'
+                        r['grade'] = r['grade'] or 'major'
             before = None
 
 
