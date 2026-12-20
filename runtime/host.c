@@ -595,7 +595,18 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         while (SDL_PollEvent(&e)) {
             ptest_raw(&e, showing_wide ? WIDE_OUTPUT_W : pw, showing_wide ? WIDE_OUTPUT_H : pw*3/4);
             if (win && game_event(&bar,&e,showing_wide ? WIDE_OUTPUT_W : pw,
-                                  showing_wide ? WIDE_OUTPUT_H : pw*3/4,0)) continue;
+                                  showing_wide ? WIDE_OUTPUT_H : pw*3/4,0)) {
+                /* The hand on the title bar or the frame's grip is off the picture, as over the black bars:
+                 * the game lets go of its last point there, so no hover light stays on under the bar (a drag
+                 * of the window, or a button held from the game, keeps it) */
+                int x, y;
+                if (e.type == SDL_MOUSEMOTION && showing_wide && !bar.pressed && !g_mb &&
+                    wide_aside_point(-1, -1, &x, &y)) {
+                    g_mx = x; g_my = y;
+                    ptest_mouse_event(&e, g_mx, g_my, NULL);
+                }
+                continue;
+            }
             if (e.type == SDL_QUIT) {
                 /* the window as it is, for next time (dsun.ini: window=, fullscreen=) */
                 int cw, ch; SDL_GetWindowSize(win, &cw, &ch);
