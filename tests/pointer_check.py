@@ -198,11 +198,23 @@ def to_canvas(d, wx, wy):
     return int((wx - l) * d['canvas_w'] // max(1, r - l)), int((wy - t) * ch // max(1, b - t))
 
 
+def aim(d):
+    """The window pixel the arrow should point at: the hand, or in the black bars round a picture that does not
+    fill the window, the picture's pixel nearest the hand (the bars are its nearest edge)."""
+    if not d['wide']:
+        return d['hand_x'], d['hand_y']
+    return (max(d['picture_left'], min(d['picture_right'] - 1, d['hand_x'])),
+            max(d['picture_top'], min(d['picture_bottom'] - 1, d['hand_y'])))
+
+
 def expected_point(d, answer):
     """The game pixel under the hand, by the conversion that answered: None when that conversion has no fixed
     point to compare with (the rim's walk to the view's edge, a drag)."""
-    cx, cy = to_canvas(d, d['hand_x'], d['hand_y'])
+    ax, ay = aim(d)
+    cx, cy = to_canvas(d, ax, ay)
     clamp = lambda v, hi: max(0, min(hi, v))
+    if d['wide'] and answer.startswith('aside'):
+        return 160, 3                       # (the hand over the wide picture's own art: wide_aside_point's spot)
     if not d['wide']:
         # the 4:3 picture: pw x pw*3/4 logical, the game's 200 lines in its 240
         return clamp(cx, d['canvas_w'] - 1), clamp(cy * d['canvas_h'] // (d['canvas_w'] * 3 // 4), d['canvas_h'] - 1)
@@ -313,7 +325,8 @@ def check_shot(path, events, meta, library=None, every_shape=None):
     row['arrow_list'] = ' '.join(f'{s}x@{wx:.0f},{wy:.0f}' for s, wx, wy, k, share in tips)
     # an arrow whose tip is so near the picture's right or bottom edge that most of it is cut (as the game's own is
     # at its screen's edge) is not looked for
-    hx, hy = to_canvas(d, d['hand_x'], d['hand_y'])
+    ax, ay = aim(d)
+    hx, hy = to_canvas(d, ax, ay)
     sc = d['ours_scale'] or 5
     pts = [(y, x) for y in range(32) for x in range(32) if d['mask'][y][x]]
     cut = sum(1 for y, x in pts if not (0 <= hx + (x + d['shape_dx']) * sc < d['canvas_w'] and
@@ -324,7 +337,7 @@ def check_shot(path, events, meta, library=None, every_shape=None):
     # our arrow: the copy at its scale nearest the hand; else the nearest of any
     best = None
     for s, wx, wy, k, share in tips:
-        e = max(abs(wx - d['hand_x']), abs(wy - d['hand_y']))
+        e = max(abs(wx - ax), abs(wy - ay))
         if best is None or e < best[0]:
             best = (e, wx, wy, s)
     window_px = (d['picture_right'] - d['picture_left']) / d['canvas_w']    # window pixels per canvas pixel

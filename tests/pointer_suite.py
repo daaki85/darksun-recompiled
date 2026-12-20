@@ -135,6 +135,15 @@ def case_list():
         m1, t = motion(w, h, t + 0.5)
         cases.append({'name': f'{tag}-board-picks', 'game': game, 'start': ['--board'], 'window': f'{w}x{h}',
                       'steps': [f'0:winclick={w * 61 // 100},{h * 913 // 1000}'] + g1 + m1, 'extra': ['--settle', '0.35']})
+        # the window resized and put to full screen and back with the hand still (the arrow must follow the hand
+        # to its new spot of the picture at once), on the map and on the board
+        rs = [f'0:winmove={w * 2 // 3},{h // 3}', '1:winshot=still', '2:winresize=1000,700', '3.5:winshot=resized-4-3',
+              '4:winresize=1600,900', '5.5:winshot=resized-16-9', '6:winfull=1', '8:winshot=full', '9:winfull=0',
+              '11:winshot=back', '12:winresize=1280,720', '13.5:winshot=as-before']
+        cases.append({'name': f'{tag}-resize-map', 'game': game, 'start': ['--save', save, '--zoom', '12'],
+                      'window': f'{w}x{h}', 'steps': rs, 'extra': ['--settle', '0.4']})
+        cases.append({'name': f'{tag}-resize-board', 'game': game, 'start': ['--board'], 'window': f'{w}x{h}',
+                      'steps': rs, 'extra': ['--settle', '0.4']})
         # the first click with no move after a screen change (cause D): the inventory opened by key with the
         # mouse resting over the sheet's right side, a shot, then a click there with no move; and the map again
         cases.append({'name': f'{tag}-rest-click', 'game': game, 'start': ['--save', save, '--zoom', '12'],

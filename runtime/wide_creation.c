@@ -1306,6 +1306,11 @@ int wide_creation_mouse(int wx, int wy, int *x, int *y, int *hit)
         int s = stack.scale;
         *hit = wx >= stack.left && wy >= stack.top && wx < stack.left + 320*s && wy < stack.top + 200*s;
         if (*hit) { *x = (wx - stack.left)/s; *y = (wy - stack.top)/s; }
+        /* Only the window is shown of the game's screen behind it, the board round it: a hand over the board
+         * (the info box, the board's options) is off the game's screen, where our arrow is drawn. Taken as
+         * the game's point there, the game drew its arrow in the hidden screen, and the hand had none (a
+         * sliver of it showing at the window's edge: Daaki's pointer tests, 19 December 2026). */
+        if (*hit) *hit = *x >= pick_box.x && *y >= pick_box.y && *x < pick_box.x + pick_box.w && *y < pick_box.y + pick_box.h;
         return 1;
     }
     if (!active) return 0;

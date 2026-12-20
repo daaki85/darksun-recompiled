@@ -479,6 +479,14 @@ void host_exit(int code)
     exit(code);
 }
 
+/* A point SDL gave in the wide picture's logical pixels, kept inside the picture: in the black bars of a
+ * window that is not 16:9 SDL gives points outside it (or after full screen on a 21:9 or 16:10 monitor). */
+static void bar_to_edge(int *x, int *y)
+{
+    *x = *x < 0 ? 0 : *x >= WIDE_OUTPUT_W ? WIDE_OUTPUT_W - 1 : *x;
+    *y = *y < 0 ? 0 : *y >= WIDE_OUTPUT_H ? WIDE_OUTPUT_H - 1 : *y;
+}
+
 /* The game's window has no title bar and no frame (Daaki, 2026-12-19). With Alt held, a drag moves
  * it, and a drag within a few pixels of an edge or corner resizes it; the game never sees those
  * clicks. Without Alt every click is the game's (the map's edge scrolling included). Full screen
@@ -599,6 +607,19 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 key(e.key.keysym.scancode, 1, e.key.keysym.mod);
             }
             if (e.type == SDL_KEYUP) key(e.key.keysym.scancode, 0, e.key.keysym.mod);
+            /* The window resized or put to full screen (or back) with the hand still: the picture is laid
+             * out anew under it, so the hand is over another spot of it. Taken again as a move (SDL's
+             * renderer scales it to the new layout on the way), else our arrow stayed at its old spot of
+             * the picture, away from the hand, until the mouse moved (the Windows self-test, 91 px) */
+            if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED &&
+                win && SDL_GetMouseFocus() == win) {
+                SDL_Event m;
+                memset(&m, 0, sizeof m);
+                m.type = SDL_MOUSEMOTION;
+                m.motion.windowID = SDL_GetWindowID(win);
+                m.motion.state = SDL_GetMouseState(&m.motion.x, &m.motion.y);
+                SDL_PushEvent(&m);
+            }
             if (e.type == SDL_MOUSEMOTION) {
                 /* SDL's renderer, with a logical size set, rewrites mouse events into
                  * logical coordinates by itself (pw x pw*3/4, the 4:3 area the picture
@@ -606,6 +627,10 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                  * pointer covering a third of a big window. Only the picture's height
                  * is left to apply: a 320x200 picture fills a 320x240 area. */
                 int wx = e.motion.x, wy = e.motion.y;
+                /* A window not 16:9 has black bars round the wide picture, where SDL gives points
+                 * outside it: there the bars are the picture's nearest edge (its scroll edge on the
+                 * map), not a place no conversion takes (the moves were dropped and the point held) */
+                if (showing_wide) bar_to_edge(&wx, &wy);
                 last_wx = wx; last_wy = wy;
                 int x = wx, y = wy * ph / (pw * 3 / 4);
                 if (showing_wide && map_drag.on && (g_mb & 4) && wide_drag_point(wx, wy, &x, &y)) {
@@ -614,7 +639,8 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                     ptest_mouse_event(&e, g_mx, g_my, NULL);
                     continue;
                 }
-                if (showing_wide && !wide_mouse(wx, wy, &x, &y) && !wide_rim_point(wx, wy, &x, &y)) {
+                if (showing_wide && !wide_mouse(wx, wy, &x, &y) && !wide_rim_point(wx, wy, &x, &y) &&
+                    !wide_aside_point(&x, &y)) {
                     ptest_mouse_event(&e, g_mx, g_my, "dropped");
                     continue;
                 }
@@ -628,6 +654,8 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             }
             /* the driver's bits: 1 left, 2 right, 4 middle (the mod scrolls the map with the middle one held) */
             int bit = e.button.button == SDL_BUTTON_LEFT ? 1 : e.button.button == SDL_BUTTON_RIGHT ? 2 : e.button.button == SDL_BUTTON_MIDDLE ? 4 : 0;
+            if (showing_wide && (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP))
+                bar_to_edge(&e.button.x, &e.button.y);
             if (e.type == SDL_MOUSEBUTTONDOWN) {
                 int x, y;
                 if (showing_wide) {

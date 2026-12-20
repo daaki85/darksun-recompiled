@@ -2311,6 +2311,22 @@ int wide_rim_follow(int *x, int *y)
 
 static int map_mouse(int wx, int wy, int *x, int *y);
 
+/* (the top of the game's screen, in from its edge: the stone or frame above every screen's options and
+ * buttons, the creation board's, the inventory's and the menus' alike. Holding the last point instead left
+ * its option, portrait or backpack square lit while the hand was over the new art, Daaki's pointer tests,
+ * 19 December 2026) */
+int wide_aside_point(int *x, int *y)
+{
+    if (!lock || !window_lock()) return 0;
+    int aside = fallback || wide_screen_open();
+    SDL_UnlockMutex(lock);
+    if (!aside) return 0;
+    *x = 160;
+    *y = GAME_EDGE;
+    ptest_answer("aside");
+    return 1;
+}
+
 int wide_mouse(int wx, int wy, int *x, int *y)
 {
     int hit = map_mouse(wx, wy, x, y);

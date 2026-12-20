@@ -36,8 +36,11 @@ them changes what the game is told or shown (`runtime/pointer_test.h`).
   hand, an event scaled for another picture, and what a sweep left behind (a "before" and a "return" shot at the
   same resting point). One CSV row per shot.
 - `tests/pointer_suite.py`: the cases (the creation board, the wide inventory, the map at each zoom and the map
-  around the view, in both games at several window sizes; quick sweeps; the first click after a screen change),
-  run side by side, checked.
+  around the view, in both games at several window sizes; quick sweeps; the first click after a screen change;
+  the window resized and put to full screen with the hand still), run side by side, checked. In the black bars
+  round a picture that does not fill the window, the arrow and the game point are those of the picture's pixel
+  nearest the hand; over the wide picture's own art beside a screen the game is given the top of its screen
+  (`wide_aside_point`).
 - `tests/pointer_table.py ROWS`: the failing rows grouped by area, conversion and cause, as Markdown.
 
 The games come only from the owner's own copies (`game/ds1`, `game/ds2`); the shots are the game's pictures and

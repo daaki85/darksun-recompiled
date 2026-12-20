@@ -65,6 +65,11 @@ int wide_rim_point(int wx, int wy, int *x, int *y);
 int wide_drag_point(int wx, int wy, int *x, int *y);
 int wide_rim_follow(int *x, int *y);
 void wide_rim_cancel(void);
+/* The game's point for a hand over the wide picture's own art beside a screen or window (the creation
+ * board's info box, the inventory sheet's redrawn side, the black round a stock screen): a spot of the
+ * game's screen with nothing on it, so that whatever the game lit under its last point goes out. 0 on
+ * the map (its rim answers there) and while the map is busy. */
+int wide_aside_point(int *x, int *y);
 extern int wide_world_objects, wide_world_terrain;
 int ravager_tile(CPU *cpu);
 extern unsigned ravager_native_draws, ravager_native_tiles;
