@@ -25,6 +25,11 @@ keeping, and start a new branch rather than pushing to one whose pull request ha
 the games are fine there and in pull requests (the user's rule, 2026-12-20); the game files
 themselves stay out, as below.
 
+**Game text.** Any line this program adds or changes that a player reads in the games' boxes
+(messages, labels, button words) follows the mod's
+[writing style guide](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/grey-isles/WRITING-STYLE.md)
+and its checklist (the user's rule, 2026-12-20).
+
 **Game files.** This repository holds no game data or code (README.md): never commit the game's
 files, their data or anything extracted from them, or a link to a copy of them (screenshots of
 the games running are fine). They come from the user's private
