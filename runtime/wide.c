@@ -1879,7 +1879,7 @@ static void draw_fallback(uint32_t *rgba, const uint32_t *pal, const uint8_t *li
 /* The window retains the clean canvas while the game is busy. Its pointer
  * still follows the hand on each display refresh. */
 static int draw_x, draw_y, draw_scale;
-static int wide_background(uint32_t *rgba)
+static int wide_background(uint32_t *rgba, int window)
 {
     if (!lock || !g_cpu) return 0;
     if (!window_lock()) return -1;
@@ -1890,7 +1890,10 @@ static int wide_background(uint32_t *rgba)
     host_pointer = picture.pointer;
     report_screen = screen;
     memcpy(report_palette, pal, sizeof report_palette);
-    if (!host_pointer.have_shape && mouse_known && mouse_off_game && screen == 0)
+    /* The hand can move back from a margin before the first draw.
+     * Keep it visible as the intro changes films and opens the menu. */
+    int intro = window && screen == 0 && !map.ready;
+    if (!host_pointer.have_shape && (intro || (mouse_known && mouse_off_game && screen == 0)))
         wide_pointer_initial(&host_pointer, pal);
     fallback = !modal && (!map.ready || screen!=1);
     if (!modal && map.ready && screen==1 && !wide_screen_open()) {
@@ -1902,7 +1905,7 @@ static int wide_background(uint32_t *rgba)
     static unsigned hidden;
     if (host_pointer.seen) hidden = 0;
     else if (hidden < 30) hidden++;
-    int own_pointer = host_pointer.have_shape && (hidden < 30 || mouse_off_game);
+    int own_pointer = host_pointer.have_shape && (intro || hidden < 30 || mouse_off_game);
     report_own = own_pointer;
     report_view = modal ? "window" : board ? "board" : fallback ? "screen" : "map";
     int cx = mouse_wx, cy = mouse_wy, scale = 5;
@@ -1953,7 +1956,7 @@ static int wide_background(uint32_t *rgba)
 int wide_present(uint32_t *rgba)
 {
     static int shown;
-    int fresh = wide_background(rgba);
+    int fresh = wide_background(rgba, 0);
     if (fresh < 0) return shown;
     if (fresh && report_own)
         wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, report_palette,
@@ -1964,7 +1967,7 @@ int wide_present(uint32_t *rgba)
 int wide_window_background(uint32_t *rgba)
 {
     static int shown;
-    int fresh = wide_background(rgba);
+    int fresh = wide_background(rgba, 1);
     if (fresh >= 0) shown = fresh;
     return shown;
 }

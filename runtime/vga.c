@@ -161,7 +161,8 @@ static __attribute__((noinline)) int video_write(uint32_t addr, uint8_t val)
 {
     ravager_video_writes++;
     uint16_t a = (uint16_t)(addr - 0xA0000);
-    if (chain4()) { g_plane[a & 3][a >> 2] = val; return 1; }
+    /* A film uses chained mode 13h. Its pointer still belongs to the layer. */
+    if (chain4()) { put_pixel(a & 3, a >> 2, val, 0); return 1; }
     planar_write(a, val);
     return 1;
 }

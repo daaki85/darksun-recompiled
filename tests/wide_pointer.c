@@ -20,6 +20,18 @@ int wide_pointer_pixel(unsigned a, unsigned plane, uint8_t colour)
 int main(void)
 {
     vga_init();
+    /* The Ravager intro uses chained mode 13h. Its save-under reads
+     * must see the film even after the helper draws at this address. */
+    g_seq[4] = 8;
+    unsigned pixel = 0xA0000 + 8*320 + 10;
+    uint8_t background;
+    video_write(pixel, 27);
+    vga_tag(1);
+    video_write(pixel, 233);
+    vga_tag(0);
+    video_read(pixel, &background);
+    assert(background == 27 && last.mask[0][0] && last.shape[0][0] == 233);
+    last = (WidePointer){0};
     g_seq[4] = 0;
     g_seq[2] = 4;
     g_gc[4] = 2;
@@ -80,6 +92,12 @@ int main(void)
     planar_write(at, 200);
     vga_tag(0);
     assert(planar_read(at) == 200 && g_tag[2][at]);
+    g_seq[4] = 8;
+    vga_tag(1);
+    video_write(pixel, 90);
+    vga_tag(0);
+    video_read(pixel, &background);
+    assert(background == 90);
     puts("wide pointer: ok");
     return 0;
 }
