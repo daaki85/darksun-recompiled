@@ -55,6 +55,11 @@ window, so the board is taken from the newest of the last few pictures without t
   picture, its name, its lines as labelled rows (Value, Hands, Material, Small / Large, Hit,
   Weapon) and, after INFO, who can use it. INFO and the power square keep their own hit boxes
   there; a click elsewhere on the parchment closes the box, as on the game's own.
+- **The merchant's shelf** shows up to four of the game's six-item pages at once. With the mouse on a
+  good of the game's own page, the game's point is put on that good in its hidden panel, so the game
+  prints its name in the name strip as for any item. A good on another page gets the point once the
+  mouse has rested on it a quarter of a second: the game's page is turned to it first, as a click there
+  turns it. The name strip keeps the last name when the mouse leaves, as the game's own does.
 - **Windows over the board** (the portrait menu, a spell's text, INFO's list, a shop's question)
   open at 5× where their corner lies on the wide board, kept on the screen, with a soft shadow in
   place of the game's black block.

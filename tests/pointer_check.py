@@ -208,6 +208,10 @@ def expected_point(d, answer):
         return clamp(cx, d['canvas_w'] - 1), clamp(cy * d['canvas_h'] // (d['canvas_w'] * 3 // 4), d['canvas_h'] - 1)
     if answer == 'aside':
         return 160, 3                       # (the hand over the new art beside a screen: wide_aside_point's spot)
+    if answer == 'shelf-other':
+        return 160, 3                       # (a good on another page of the wide shelf: nothing lit until its page is turned to)
+    if answer == 'shelf':
+        return None                         # (a good of the game's own page: the game's point on it, shop_shelf.c's layout)
     if answer == 'bars':
         return 160, 100                     # (the hand over the black bars on the map: the middle of the view)
     if answer.startswith('creation'):
