@@ -1314,8 +1314,12 @@ int wide_creation_mouse(int wx, int wy, int *x, int *y, int *hit)
         return 1;
     }
     if (!active) return 0;
-    int bx = wx >= CREATION_LEFT ? (wx - CREATION_LEFT)/CREATION_SCALE : -1;
-    int by = wy >= CREATION_TOP ? (wy - CREATION_TOP)/CREATION_SCALE : -1;
+    /* (the board pixel whose corner is nearest the hand: our arrow is drawn over the game's, at that
+     * corner, so its tip is never more than half a board pixel from the hand. The pixel the hand is in
+     * put the tip up to a whole board pixel up and left of it, 2.5 window pixels at 1000x700: Daaki's
+     * pointer tests, 19 December 2026) */
+    int bx = wx >= CREATION_LEFT - CREATION_SCALE/2 ? (wx - CREATION_LEFT + CREATION_SCALE/2)/CREATION_SCALE : -1;
+    int by = wy >= CREATION_TOP - CREATION_SCALE/2 ? (wy - CREATION_TOP + CREATION_SCALE/2)/CREATION_SCALE : -1;
     pointer_dy = 0;
     if (in_buttons(bx, by - BUTTONS_DROP)) pointer_dy = BUTTONS_DROP;
     else if (in_buttons(bx, by)) pointer_dy = by - (BUTTONS_Y - 1);  /* where they were: the bare row above them */
