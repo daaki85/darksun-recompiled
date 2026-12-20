@@ -39,7 +39,8 @@ them changes what the game is told or shown (`runtime/pointer_test.h`).
   scale an arrow is drawn at there), and checks the arrow's tip against the hand, the number of arrows, the game
   point against the pixel under the hand for the conversion that answered, a point moved with no move of the
   hand, an event scaled for another picture, and what a sweep left behind (a "before" and a "return" shot at the
-  same resting point). One CSV row per shot.
+  same resting point, less what changed by itself between two settled shots with the hand still, such as the
+  glowing item icons). One CSV row per shot.
 - `tests/pointer_suite.py`: the cases (the creation board, the wide inventory, the map at each zoom and the map
   around the view, in both games at several window sizes; quick sweeps; the first click after a screen change),
   run side by side, checked.

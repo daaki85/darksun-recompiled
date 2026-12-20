@@ -52,7 +52,7 @@ def start_display(display, size):
         return
     subprocess.Popen(['Xvfb', display, '-screen', '0', f'{size}x24', '-nolisten', 'tcp'],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    for _ in range(20):
+    for _ in range(120):                # (Xvfb's first start compiles its keymap: several seconds)
         time.sleep(0.25)
         if display_up(display):
             return
