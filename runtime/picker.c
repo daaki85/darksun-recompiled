@@ -84,9 +84,15 @@ static void frame_drag(SDL_Window *w, DragFrame *f)
 
 /* A window cut to the shape of its stone frame (Daaki, 2026-12-19): no title bar, and nothing of
  * the black around the stone; the desktop shows through. Not resizable (SDL's shaped windows never
- * are). Where the shape can't be set, a plain borderless window. */
+ * are). Where the shape can't be set, a plain borderless window. Shaped on Windows only: on Linux
+ * (SDL 2.32, KDE Plasma Wayland and X11 drivers) the shaped window painted white with a garbled
+ * strip although every call succeeded, and the plain window draws whole (issue #296). */
 static SDL_Window *stone_window(const char *title, int w, int h, Uint32 flags, int sky)
 {
+#ifndef _WIN32
+    (void)sky;
+    return SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, flags | SDL_WINDOW_BORDERLESS);
+#else
     SDL_Window *win = SDL_CreateShapedWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, flags);
     if (!win) {
         fprintf(stderr, "[window] no shaped window (%s): a plain one\n", SDL_GetError());
@@ -103,6 +109,7 @@ static SDL_Window *stone_window(const char *title, int w, int h, Uint32 flags, i
     SDL_FreeSurface(s);
     SDL_ShowWindow(win);
     return win;
+#endif
 }
 
 /* An engraved inscription using our title capitals, with smaller cuts for Rebuild.

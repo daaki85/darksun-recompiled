@@ -272,7 +272,8 @@ number and then Return; a gold outline and arrow mark the button Return starts. 
 to close the picker.
 
 The picker, build question, messages and Building window have no title bar. On Windows the
-desktop shows through around the stone and the picker's fire. Drag anywhere on the artwork
+desktop shows through around the stone and the picker's fire; elsewhere they are plain rectangles
+with black around the stone (issue #296). Drag anywhere on the artwork
 except a button to move the window. Escape hides the Building window while the build continues.
 
 When both games are found, a third heading, **Transfer a party**, follows. With the mod it has
