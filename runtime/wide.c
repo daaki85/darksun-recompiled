@@ -1980,7 +1980,6 @@ void wide_window_pointer(uint32_t *rgba, int x, int y)
 {
     covered.h = 0;
     if (!report_own) return;
-    if (!mouse_known) { x = draw_x; y = draw_y; }
     int side = WIDE_POINTER_MAX * draw_scale;
     SDL_Rect area = { x + host_pointer.dx * draw_scale, y + host_pointer.dy * draw_scale, side, side };
     SDL_Rect canvas = { 0, 0, WIDE_OUTPUT_W, WIDE_OUTPUT_H };
