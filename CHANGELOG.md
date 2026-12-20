@@ -9,6 +9,12 @@ What changed, newest first. The dates are the commits'.
   due leaves no gap (PSIONICS alone, or SPELLS for a preserver with no discipline, used to sit where it would
   with the others beside it). The `*-mod-board-spells` and `*-mod-board-psionics` cases click the new places.
 
+**A Dark Sun title bar for the game**
+- Drag the stone bar or Alt-drag the picture to move the game. Drag an outer edge or corner to
+  resize it. The minimise and close buttons disappear with the bar in full screen.
+- The picker, questions, messages and Building window keep their stone outlines without a bar.
+  The picker has an Exit button and keeps the sun black while the desktop shows through above its fire.
+
 ## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)
 
 **The calendar opens from the combat log's date on Windows** (#288, Daaki, 2026-12-19)
