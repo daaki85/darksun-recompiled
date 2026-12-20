@@ -49,8 +49,17 @@ def main():
             last_point = (r['game_x'], r['game_y'])
         if r['ours_drawn'] == '1' and still >= 2:
             drawn += 1
-            dx = abs(int(r['ours_win_x']) - int(r['hand_win_x']))
-            dy = abs(int(r['ours_win_y']) - int(r['hand_win_y']))
+            hx, hy = int(r['hand_win_x']), int(r['hand_win_y'])
+            ww, wh = int(r['window_w'] or 1920), int(r['window_h'] or 1080)
+            if r['view'] != '43':
+                # (in the black bars round the 16:9 picture, the arrow is at the picture's pixel nearest the hand)
+                s = min(ww / 1920, wh / 1080)
+                pw, ph = 1920 * s, 1080 * s
+                left, top = (ww - pw) / 2, (wh - ph) / 2
+                hx = int(max(left, min(left + pw - 1, hx)))
+                hy = int(max(top, min(top + ph - 1, hy)))
+            dx = abs(int(r['ours_win_x']) - hx)
+            dy = abs(int(r['ours_win_y']) - hy)
             scale = int(r['ours_scale'] or 1) * int(r['window_w'] or 1920) / 1920
             if max(dx, dy) > max(1.5, scale):
                 far += 1

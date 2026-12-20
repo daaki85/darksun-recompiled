@@ -53,6 +53,17 @@ static int SDLCALL raw_watch(void *data, SDL_Event *e)
     return 1;
 }
 
+/* The hand: the system's own pointer in window pixels (SDL's record of it is the last point it saw, which a
+ * resize or full screen leaves behind until the next move). */
+static void hand_point(int *x, int *y)
+{
+    int gx, gy, wx = 0, wy = 0;
+    SDL_GetGlobalMouseState(&gx, &gy);
+    if (window) SDL_GetWindowPosition(window, &wx, &wy);
+    *x = gx - wx;
+    *y = gy - wy;
+}
+
 static void header(void)
 {
     fprintf(trace_file, "t,line,sdl,win_x,win_y,logical_w,logical_h,logical_x,logical_y,answer,game_x,game_y,dropped,"
@@ -139,7 +150,7 @@ void ptest_mouse_event(const SDL_Event *e, int gx, int gy, const char *dropped)
     int dx, dy, w, h, full, hx, hy;
     mouse_driver_point(&dx, &dy);
     window_state(&w, &h, &full);
-    SDL_GetMouseState(&hx, &hy);
+    hand_point(&hx, &hy);
     unsigned misses = wide_enabled() ? wide_lock_misses() : 0;
     const char *side = e->type == SDL_MOUSEMOTION || e->type == SDL_MOUSEWHEEL ? "" :
                        e->button.button == SDL_BUTTON_LEFT ? "-left" : e->button.button == SDL_BUTTON_RIGHT ? "-right" : "-middle";
@@ -178,7 +189,7 @@ static void shot(int wide, const uint32_t *pixels, int pw, int ph, int gx, int g
     report_now(r);
     int w, h, full, hx, hy, ow = 0, oh = 0, lw = 0, lh = 0;
     window_state(&w, &h, &full);
-    SDL_GetMouseState(&hx, &hy);
+    hand_point(&hx, &hy);
     /* The whole window as shown, bars too: with no logical size the read covers the output. */
     if (renderer) {
         SDL_GetRendererOutputSize(renderer, &ow, &oh);
@@ -257,7 +268,7 @@ void ptest_picture(int wide, const uint32_t *pixels, int pw, int ph, int gx, int
             report_now(r);
             int w, h, full, hx, hy, owx = 0, owy = 0, dx, dy;
             window_state(&w, &h, &full);
-            SDL_GetMouseState(&hx, &hy);
+            hand_point(&hx, &hy);
             if (r->drawn) canvas_to_window(r->drawn_x, r->drawn_y, &owx, &owy);
             mouse_driver_point(&dx, &dy);
             unsigned misses = wide_enabled() ? wide_lock_misses() : 0;

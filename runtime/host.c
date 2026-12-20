@@ -611,14 +611,21 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
              * out anew under it, so the hand is over another spot of it. Taken again as a move (SDL's
              * renderer scales it to the new layout on the way), else our arrow stayed at its old spot of
              * the picture, away from the hand, until the mouse moved (the Windows self-test, 91 px) */
-            if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED &&
-                win && SDL_GetMouseFocus() == win) {
+            if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED && win) {
+                /* (from the system's own pointer, not SDL's last record of it: SDL keeps the window
+                 * point it last saw, which a resize leaves behind, and the arrow went to the picture's
+                 * far corner on the Windows self-test) */
                 SDL_Event m;
                 memset(&m, 0, sizeof m);
                 m.type = SDL_MOUSEMOTION;
                 m.motion.windowID = SDL_GetWindowID(win);
-                m.motion.state = SDL_GetMouseState(&m.motion.x, &m.motion.y);
-                SDL_PushEvent(&m);
+                int gx, gy, wx, wy, ww, wh;
+                m.motion.state = SDL_GetGlobalMouseState(&gx, &gy);
+                SDL_GetWindowPosition(win, &wx, &wy);
+                SDL_GetWindowSize(win, &ww, &wh);
+                m.motion.x = gx - wx;
+                m.motion.y = gy - wy;
+                if (m.motion.x >= 0 && m.motion.y >= 0 && m.motion.x < ww && m.motion.y < wh) SDL_PushEvent(&m);
             }
             if (e.type == SDL_MOUSEMOTION) {
                 /* SDL's renderer, with a logical size set, rewrites mouse events into
