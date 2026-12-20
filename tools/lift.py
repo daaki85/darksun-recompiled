@@ -534,7 +534,7 @@ def main(argv=None):
         if cine and lin == helper['load'] * 16 + cine['cp_pass']:
             body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__cine(CPU *cpu)', 1)
             body += (f'\nvoid {name}(CPU *cpu) {{ port_out16(cpu, PORT_POINTER_TAG, '
-                     f'mem_read8(cpu, g_game->tsr_code, 0x{cine["cp_op"]:04X}) ? 0xffff : 0x{cine["cp_x"]:04X}); '
+                     f'mem_read8(cpu, SEG_{cs:04X}, 0x{cine["cp_op"]:04X}) ? 0xffff : 0x{cine["cp_x"]:04X}); '
                      f'{name}__cine(cpu); port_out16(cpu, PORT_POINTER_TAG, 0); }}')
         if lin == hp_pointer:
             body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__pointer(CPU *cpu)', 1)
