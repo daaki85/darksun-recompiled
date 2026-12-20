@@ -968,7 +968,7 @@ void wide_cine_pointer(CPU *cpu, uint16_t pos)
     } else {
         vga_tag(0);
         if (cine_op == CINE_DRAW) wide_pointer_finish(&cine, &cine_draw);
-        else cine.have_shape = 0;
+        cine.seen = cine_op == CINE_DRAW && cine.have_shape;
         cine_op = CINE_IDLE;
     }
 }
@@ -1019,10 +1019,9 @@ static void publish_picture(CPU *cpu)
     picture.pointer = completed;
     picture.pointer.seen = completed.have_shape && !mem_read16(cpu, ds, ravager ? 0x332C : 0x3C46)
                            && mem_read16(cpu, ds, pointer_pos+0x40) != 0xffff;
-    if (cine.have_shape) {
-        picture.pointer = cine;
-        picture.pointer.seen = 1;
-    }
+    /* A tick can fall between the helper's erase and redraw. Keep the
+     * last shape through the same short hide as the game's pointer. */
+    if (cine.seen || !completed.have_shape) picture.pointer = cine;
     const uint8_t *pic;
     int x, y;
     picture.pw = picture.ph = 0;
