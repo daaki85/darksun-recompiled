@@ -756,16 +756,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 ptest_picture(0, px, w, h, g_mx, g_my, now);
                 SDL_RenderPresent(ren);
             }
-            if (rehand && --rehand == 0) {
-                SDL_Event m;
-                memset(&m, 0, sizeof m);
-                m.type = SDL_MOUSEMOTION;
-                m.motion.windowID = SDL_GetWindowID(win);
-                int ww, wh;
-                m.motion.state = host_hand(win, &m.motion.x, &m.motion.y);
-                SDL_GetWindowSize(win, &ww, &wh);
-                if (m.motion.x >= 0 && m.motion.y >= 0 && m.motion.x < ww && m.motion.y < wh) SDL_PushEvent(&m);
-            }
+            if (rehand && --rehand == 0) host_hand_again(win);
             if (measure_display) {
                 uint64_t end = host_us();
                 fprintf(stderr, "[rav-present] at=%llu dt=%llu wide=%d seq=%u\n",

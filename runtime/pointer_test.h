@@ -65,4 +65,6 @@ unsigned wide_lock_misses(void);
 void mouse_driver_point(int *x, int *y);
 /* The hand in window pixels, and its buttons (runtime/host.c) */
 uint32_t host_hand(SDL_Window *win, int *x, int *y);
+/* A move of the hand to its place now, posted as the window's own (after a resize) */
+void host_hand_again(SDL_Window *win);
 #endif

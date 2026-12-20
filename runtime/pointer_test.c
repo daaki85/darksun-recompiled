@@ -55,20 +55,58 @@ static int SDLCALL raw_watch(void *data, SDL_Event *e)
 
 /* The hand: the system's own pointer in window pixels, and its buttons. SDL's own record is the last point it
  * saw, which a resize or full screen leaves behind on Windows (the window moves or grows under a still
- * hand); there the system is asked. Elsewhere SDL's record (a window without a window manager reports a
- * place that is not where it is shown, and Wayland has no global pointer). */
+ * hand); there the system is asked, less the difference between its answer and SDL's own point at the last
+ * move (the window's place as SDL reports it is that of its frame, some pixels from the picture's corner:
+ * 8 on the Windows runner). Elsewhere SDL's record (a window without a window manager reports a place that
+ * is not where it is shown, and Wayland has no global pointer). */
+#ifdef _WIN32
+static int hand_dx, hand_dy, hand_pushing;
+static int SDLCALL hand_watch(void *data, SDL_Event *e)
+{
+    SDL_Window *win = data;
+    if (e->type == SDL_MOUSEMOTION && !hand_pushing && e->motion.windowID == SDL_GetWindowID(win)) {
+        int gx, gy, wx, wy;
+        SDL_GetGlobalMouseState(&gx, &gy);
+        SDL_GetWindowPosition(win, &wx, &wy);
+        hand_dx = gx - wx - e->motion.x;
+        hand_dy = gy - wy - e->motion.y;
+    }
+    return 1;
+}
+#endif
+
 uint32_t host_hand(SDL_Window *win, int *x, int *y)
 {
 #ifdef _WIN32
     int gx, gy, wx = 0, wy = 0;
     uint32_t b = SDL_GetGlobalMouseState(&gx, &gy);
     if (win) SDL_GetWindowPosition(win, &wx, &wy);
-    *x = gx - wx;
-    *y = gy - wy;
+    *x = gx - wx - hand_dx;
+    *y = gy - wy - hand_dy;
     return b;
 #else
     (void)win;
     return SDL_GetMouseState(x, y);
+#endif
+}
+
+/* A move of the hand to its place now (host_hand), as the window takes it from the system: a resize. */
+void host_hand_again(SDL_Window *win)
+{
+    SDL_Event m;
+    memset(&m, 0, sizeof m);
+    m.type = SDL_MOUSEMOTION;
+    m.motion.windowID = SDL_GetWindowID(win);
+    int ww, wh;
+    m.motion.state = host_hand(win, &m.motion.x, &m.motion.y);
+    SDL_GetWindowSize(win, &ww, &wh);
+    if (m.motion.x < 0 || m.motion.y < 0 || m.motion.x >= ww || m.motion.y >= wh) return;
+#ifdef _WIN32
+    hand_pushing = 1;
+#endif
+    SDL_PushEvent(&m);
+#ifdef _WIN32
+    hand_pushing = 0;
 #endif
 }
 
@@ -85,6 +123,9 @@ void ptest_init(SDL_Window *win)
     window = win;
     if (inited) return;
     inited = 1;
+#ifdef _WIN32
+    if (win) SDL_AddEventWatch(hand_watch, win);   /* (before the renderer's, which makes the point logical) */
+#endif
     selftest = getenv("DS_POINTER_SELFTEST") && atoi(getenv("DS_POINTER_SELFTEST")) > 0;
     const char *t = getenv("DS_POINTER_TRACE"), *s = getenv("DS_WINDOW_SHOTS");
     if (selftest) {
