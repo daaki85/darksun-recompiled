@@ -699,15 +699,26 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         if (!headless) {
             int w, h;
             ptest_frame_begin();
-            showing_wide = wide_present(wide_pixels);
+            showing_wide = wide_window_background(wide_pixels);
             unsigned sequence = measure_display ? wide_presented_sequence(showing_wide) : 0;
             if (showing_wide && !wide_tex)
                 wide_tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
                                              WIDE_OUTPUT_W, WIDE_OUTPUT_H);
             if (showing_wide && wide_tex) {
+                SDL_RenderSetLogicalSize(ren, WIDE_OUTPUT_W, WIDE_OUTPUT_H);
+                /* A resize can move the hand on the canvas without a mouse
+                 * event. This point is only for drawing the top layer. */
+                int hx, hy;
+                float cx, cy;
+                SDL_GetMouseState(&hx, &hy);
+                SDL_RenderWindowToLogical(ren, hx, hy, &cx, &cy);
+                wide_window_pointer(wide_pixels, (int)cx, (int)cy);
                 SDL_UpdateTexture(wide_tex, NULL, wide_pixels, WIDE_OUTPUT_W * 4);
-                game_present(&bar,ren,wide_tex,NULL,WIDE_OUTPUT_W,WIDE_OUTPUT_H);
+                SDL_RenderClear(ren);
+                SDL_RenderCopy(ren, wide_tex, NULL, NULL);
                 ptest_picture(1, wide_pixels, WIDE_OUTPUT_W, WIDE_OUTPUT_H, g_mx, g_my, now);
+                wide_window_restore(wide_pixels);
+                SDL_RenderPresent(ren);
             } else {
                 showing_wide = 0;
                 vga_render(px, &w, &h);

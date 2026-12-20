@@ -1847,12 +1847,13 @@ static void draw_fallback(uint32_t *rgba, const uint32_t *pal, const uint8_t *li
     }
 }
 
-int wide_present(uint32_t *rgba)
+/* The window retains the clean canvas while the game is busy. Its pointer
+ * still follows the hand on each display refresh. */
+static int draw_x, draw_y, draw_scale;
+static int wide_background(uint32_t *rgba)
 {
-    static int shown;            /* (a busy lock: the last picture again, as it was) */
     if (!lock || !g_cpu) return 0;
-    if (!window_lock()) return shown;
-    shown = 1;
+    if (!window_lock()) return -1;
     int screen = picture.screen;
     int modal = screen==2 && wide_screen_open();
     uint32_t *pal = picture.palette;
@@ -1911,13 +1912,59 @@ int wide_present(uint32_t *rgba)
             before_windows[i] = map.ui[i] ? 0xFFFE : live[i];
         have_before = 1;
     }
-    if (own_pointer) {
-        wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, cx, cy, scale);
-        ptest_drawn(cx, cy, scale);
-    }
+    draw_x = cx;
+    draw_y = cy;
+    draw_scale = scale;
     if (!fallback && stats && ravager) sampled_sequence = map.sequence;
     SDL_UnlockMutex(lock);
     return 1;
+}
+
+/* Headless runs and the game's own snapshots have no SDL window. */
+int wide_present(uint32_t *rgba)
+{
+    static int shown;
+    int fresh = wide_background(rgba);
+    if (fresh < 0) return shown;
+    if (fresh && report_own)
+        wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, report_palette,
+                          draw_x, draw_y, draw_scale);
+    return shown = fresh;
+}
+
+int wide_window_background(uint32_t *rgba)
+{
+    static int shown;
+    int fresh = wide_background(rgba);
+    if (fresh >= 0) shown = fresh;
+    return shown;
+}
+
+/* Keep the canvas clean between uploads. Save only the rectangle under
+ * this layer, including any pixels clipped by the canvas edge. */
+enum { POINTER_SIDE = WIDE_POINTER_MAX * WINDOW_SCALE };
+static uint32_t under[POINTER_SIDE][POINTER_SIDE];
+static SDL_Rect covered;
+
+void wide_window_pointer(uint32_t *rgba, int x, int y)
+{
+    covered.h = 0;
+    if (!report_own) return;
+    if (!mouse_known) { x = draw_x; y = draw_y; }
+    int side = WIDE_POINTER_MAX * draw_scale;
+    SDL_Rect area = { x + host_pointer.dx * draw_scale, y + host_pointer.dy * draw_scale, side, side };
+    SDL_Rect canvas = { 0, 0, WIDE_OUTPUT_W, WIDE_OUTPUT_H };
+    if (side > POINTER_SIDE || !SDL_IntersectRect(&area, &canvas, &covered)) return;
+    for (int i = 0; i < covered.h; i++)
+        memcpy(under[i], rgba + (covered.y+i)*WIDE_OUTPUT_W + covered.x, covered.w * sizeof *rgba);
+    wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, report_palette, x, y, draw_scale);
+    ptest_drawn(x, y, draw_scale);
+}
+
+void wide_window_restore(uint32_t *rgba)
+{
+    for (int i = 0; i < covered.h; i++)
+        memcpy(rgba + (covered.y+i)*WIDE_OUTPUT_W + covered.x, under[i], covered.w * sizeof *rgba);
 }
 
 void wide_zoom_set(int quarters) { SDL_AtomicSet(&zoom_wanted, zoom_nearest(quarters)); }
