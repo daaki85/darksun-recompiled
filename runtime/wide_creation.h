@@ -67,6 +67,8 @@ void wide_creation_tick(CPU *cpu);
 /* The creation board is up (not a pick list over it). */
 int wide_creation_board(void);
 /* How large the board's pixels are drawn now (the pointer drawn off the board, wide_pointer.h). */
+/* The board point the mouse was last mapped to (wide_creation_mouse), 0 off the board or in a pick window. */
+int wide_creation_hand(int *x, int *y);
 int wide_creation_pointer_scale(void);
 /* Where on the wide picture the board shows the game's point (GX, GY) of its screen, as the
  * last picture had it (STORE and RECALL lower): 0 when the board is not up. */

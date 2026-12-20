@@ -35,6 +35,7 @@ static uint8_t lit[WIDE_H][WIDE_W];
 static int night, retained;
 enum { WIDE_SCROLL_EDGE = 12 };   /* (canvas pixels: the window's edge that scrolls the map) */
 enum { GAME_EDGE = 3 };           /* (the game's own screen's outer columns and rows, kept from its pointer) */
+enum { ASIDE_X = 160, ASIDE_Y = GAME_EDGE };   /* (the game's point with the hand over the new art: wide_aside_point) */
 static int centre_from_pass;    /* (hold_centre_till_flip) */
 /* The whole map from the passes, the centre too (one_picture below); 0 with
  * DS_WIDE_LIVE_CENTRE=1: the game's live page in the centre, as before. */
@@ -1931,6 +1932,13 @@ int wide_present(uint32_t *rgba)
      * game lights the option or button under the arrow as it comes: half-lit letters and
      * smeared edges stayed where the arrow had been. */
     int cover = own_pointer && board && !mouse_off_game;
+    /* (until the game has its arrow at the hand's board point, a picture or two after the hand came back
+     * onto the board from the new art, where the game was given the top of its screen: covering its arrow
+     * there flashed ours at the board's top, Daaki's pointer tests. Ours goes at the hand, the game's taken out.) */
+    {
+        int hx, hy;
+        if (cover && gx == ASIDE_X && gy == ASIDE_Y && wide_creation_hand(&hx, &hy) && (hx != gx || hy != gy)) cover = 0;
+    }
     report_own = own_pointer; report_cover = cover;
     report_view = modal ? "window" : board ? "board" : fallback ? "screen" : "map";
     /* and every other whole copy of its shape on its way (where the game said it drew it lately,
@@ -2321,8 +2329,8 @@ int wide_aside_point(int *x, int *y)
     int aside = fallback || wide_screen_open();
     SDL_UnlockMutex(lock);
     if (!aside) return 0;
-    *x = 160;
-    *y = GAME_EDGE;
+    *x = ASIDE_X;
+    *y = ASIDE_Y;
     ptest_answer("aside");
     return 1;
 }

@@ -1292,6 +1292,13 @@ int wide_creation_pointer_at(int gx, int gy, int *x, int *y)
     return 1;
 }
 
+int wide_creation_hand(int *x, int *y)
+{
+    if (picking || !active || pointer_x < 0) return 0;
+    *x = pointer_x; *y = pointer_y;
+    return 1;
+}
+
 int wide_creation_pointer_scale(void)
 {
     if (picking) return pick_stack().scale;
