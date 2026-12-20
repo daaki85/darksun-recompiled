@@ -20,6 +20,10 @@ unmerged, or three days after its tip is already in `main`; never one with an op
 branch with no pull request and commits of its own stays, so open a pull request for work worth
 keeping, and start a new branch rather than pushing to one whose pull request has merged.
 
+**Review images.** Follow [Pull request images](AGENTS.md#pull-request-images). The shared
+`pr-assets` branch is exempt from the task branch naming and pull request rules. The game-file
+restriction below still applies.
+
 **Game files.** This repository holds no game data or code (README.md): never commit the game's
 files, anything made from them, or a link to a copy of them. They come from the user's private
 repository `daaki85/darksun-installation-files`.
