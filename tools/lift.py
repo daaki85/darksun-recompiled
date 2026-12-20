@@ -377,7 +377,9 @@ def main(argv=None):
     hp = (img.layout.get('tsr') or {}).get('host_panel')
     hp_vals = [int(hp[k], 16) if isinstance(hp[k], str) else hp[k] for k in HOST_PANEL_ORDER] if hp else None
     hp_blit = hp_vals[0] if hp_vals else None
-    hp_pointer = hp_vals[-1] if hp_vals else None
+    # The plain games use the same drawing routines as the patched ones.
+    pointer_offsets = {'ds1': 0x2964D, 'ds2': 0x2E062}
+    hp_pointer = hp_vals[-1] if hp_vals else (res_base + pointer_offsets[TAG] if TAG in pointer_offsets else None)
     far_heap = {res_base + off: k for k, off in enumerate(FAR_HEAP.get(exe_size, ()))}
     # Each overlay module's name (runtime/code_names.h), by the segment the image gave it, and the
     # image's words holding that segment (its stubs' far jumps, its descriptor), which the runtime

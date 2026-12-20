@@ -12,7 +12,7 @@ cc -O1 -Wall -o "$out/panel_hit" tests/panel_hit.c
 "$out/panel_hit"
 cc -O1 -Wall -DCREATION_PURE -o "$out/wide_creation" tests/wide_creation.c runtime/wide_creation.c
 "$out/wide_creation"
-cc -O1 -Wall -o "$out/wide_pointer" tests/wide_pointer.c runtime/wide_pointer.c
+cc -O1 -Wall -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/wide_pointer" tests/wide_pointer.c runtime/wide_pointer.c
 "$out/wide_pointer"
 cc -O1 -Wall -o "$out/wide_zoom" tests/wide_zoom.c
 "$out/wide_zoom"

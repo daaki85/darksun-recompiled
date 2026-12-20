@@ -31,7 +31,12 @@ static _Thread_local Planes *planes = &live;
 #define g_gc_i (planes->gc_i)
 #define g_tag_on (planes->tag_on)
 static unsigned g_row_at[240];
-void vga_tag(int on) { g_tag_on = on; }
+void vga_tag(int on)
+{
+    if (on == g_tag_on) return;
+    g_tag_on = on;
+    if (planes == &live && wide_enabled()) wide_pointer_tag(on);
+}
 static uint8_t g_crtc[32], g_crtc_i;
 static uint8_t g_attr[32], g_attr_i, g_attr_flip;
 static uint8_t g_dac[256][3];
@@ -81,12 +86,22 @@ static uint8_t alu(uint8_t v, uint8_t latch)
     return v;
 }
 
+/* Both VGA latch copies and reads into a saved rectangle must see the
+ * background. Keep the pointer out of both pages from the first write. */
+static inline void put_pixel(int p, uint16_t a, uint8_t colour, uint8_t tag)
+{
+    if (g_tag_on && planes == &live && wide_pointer_pixel(a, p, colour)) return;
+    g_plane[p][a] = colour;
+    g_tag[p][a] = tag;
+}
+
 static void planar_write(uint16_t a, uint8_t val)
 {
     uint8_t mask = g_seq[2] & 0x0F;
     int wm = g_gc[5] & 3;
     if (wm == 1) {                                     /* latch copy */
-        for (int p = 0; p < 4; p++) if (mask & (1 << p)) { g_plane[p][a] = g_latch[p]; g_tag[p][a] = g_tag_on ? g_tag_on : g_latch_tag[p]; }
+        for (int p = 0; p < 4; p++) if (mask & (1 << p))
+            put_pixel(p, a, g_latch[p], g_tag_on ? g_tag_on : g_latch_tag[p]);
         return;
     }
     uint8_t bitmask = g_gc[8];
@@ -108,8 +123,7 @@ static void planar_write(uint16_t a, uint8_t val)
             v = (g_gc[0] & (1 << p)) ? 0xFF : 0x00;
             v = (uint8_t)((v & bm) | (g_latch[p] & ~bm));
         }
-        g_plane[p][a] = v;
-        g_tag[p][a] = (uint8_t)g_tag_on;
+        put_pixel(p, a, v, g_tag_on);
     }
 }
 
@@ -374,26 +388,6 @@ void wide_vga_live(uint8_t *pixels, uint8_t *pointer)
             pointer[y*320 + x] = live.tag[x & 3][at];
         }
     }
-}
-
-/* The Mode X page not on show (of the two at 0 and 4000h), read as the page on show is, with its
- * pointer marks; 0 (nothing read) when the page on show starts elsewhere. */
-int wide_vga_other(uint8_t *pixels, uint8_t *pointer)
-{
-    unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
-    if (start != 0 && start != 0x4000) return 0;
-    start ^= 0x4000;
-    unsigned pitch = g_crtc[0x13] * 2u;
-    if (pitch != 80 || split_row() < 200) return 0;
-    for (int y = 0; y < 200; y++) {
-        unsigned row = start + (unsigned)y * pitch;
-        for (int x = 0; x < 320; x++) {
-            unsigned at = (row + (unsigned)(x >> 2)) & 65535;
-            pixels[y*320 + x] = live.plane[x & 3][at];
-            pointer[y*320 + x] = live.tag[x & 3][at];
-        }
-    }
-    return 1;
 }
 
 void wide_vga_palette(uint32_t *pal)

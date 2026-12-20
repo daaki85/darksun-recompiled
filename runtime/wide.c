@@ -21,8 +21,8 @@ typedef struct {
     int var_x, var_y;            /* (the game's camera variable at that flip) */
     unsigned sequence;
     uint8_t world[WIDE_H][WIDE_W], visible[WIDE_H][WIDE_W];
-    uint8_t ui[64000], ui_colour[64000], pointer[64000], cursor[64000];
-    int pointer_x, pointer_y, hotspot_x, hotspot_y, mouse_x, mouse_y, mouse_seen;
+    uint8_t ui[64000], ui_colour[64000];
+    int mouse_x, mouse_y, mouse_seen;
 } WideMap;
 
 static WideMap map;
@@ -66,14 +66,14 @@ static uint8_t before_shown[WIDE_H][WIDE_W], before_visible[WIDE_H][WIDE_W];
 static int before_ready;
 static uint32_t centre_seen;
 static uint64_t centre_passes;
-/* The last wide map frame's 320x200 picture (0xFFFF under the pointer), and
+/* The last wide map frame's 320x200 picture, and
  * whether the stock picture is showing at 5x on black (any other screen). */
 static uint16_t before_windows[64000];
 static int have_before, fallback;
 /* The pointer over the wide view's own drawings (wide_pointer.h): the mouse's
  * last place on the wide picture, and whether the game was told of it. */
 static WidePointer host_pointer;
-static int mouse_wx, mouse_wy, mouse_known, mouse_off_game, host_map_pointer;
+static int mouse_wx, mouse_wy, mouse_known, mouse_off_game;
 static uint32_t world_palette[256];
 static SDL_mutex *lock;
 static unsigned ds, gfx;
@@ -345,19 +345,15 @@ static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint
 
 /* Copy the entire usable part of this page. In a diagonal move the
  * vertical and horizontal strips share their corner page. */
-static void put_page(const uint8_t *pixels, const uint8_t *stray, int x, int y, int wx, int wy, int dest_x, int dest_y);
+static void put_page(const uint8_t *pixels, int x, int y, int wx, int wy, int dest_x, int dest_y);
 static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
 {
     int dest_x = zoom_page_origin(col, zoom_pages(crop_w, 320), crop_w, 320);
     int dest_y = zoom_page_origin(row, zoom_pages(crop_h, 200), crop_h, 200);
     int wx = left + dest_x, wy = top + dest_y;
     int x = min_x + clamp(wx-min_x, end_x-min_x-320), y = min_y + clamp(wy-min_y, end_y-min_y-200);
-    static uint8_t pixels[64000], reference[64000], stray[64000];
+    static uint8_t pixels[64000], reference[64000];
     render_world_page(cpu, x, y, page, native_sprites, pixels);
-    /* The pass starts from the live pages, the game's pointer in them: a
-     * pixel still marked as the pointer's after the pass is a leftover of it
-     * (a stray arrow, or bits of one, in the wide map). Keep the map's own. */
-    wide_vga_mask(page, stray);
     if (native_sprites && getenv("DS_WIDE_CHECK_RIM")) {
         render_world_page(cpu, x, y, page, 0, reference);
         int different = 0;
@@ -365,22 +361,20 @@ static void draw_page(CPU *cpu, int left, int top, int col, int row, int page)
         fprintf(stderr, "[rav-rim] camera=%d,%d different=%d native_draws=%u tiles=%u objects=%u\n", x, y, different, ravager_native_draws, ravager_native_tiles, ravager_native_objects);
     }
     pages++;
-    put_page(pixels, stray, x, y, wx, wy, dest_x, dest_y);
+    put_page(pixels, x, y, wx, wy, dest_x, dest_y);
 }
 
 /* A page drawn at camera X,Y into the cache: its part inside the cache's
- * 320x200 window at world WX,WY (cache DEST_X,DEST_Y), but the pointer's
- * leftovers (STRAY). */
-static void put_page(const uint8_t *pixels, const uint8_t *stray, int x, int y, int wx, int wy, int dest_x, int dest_y)
+ * 320x200 window at world WX,WY (cache DEST_X,DEST_Y). */
+static void put_page(const uint8_t *pixels, int x, int y, int wx, int wy, int dest_x, int dest_y)
 {
     int width = crop_w-dest_x < 320 ? crop_w-dest_x : 320, height = crop_h-dest_y < 200 ? crop_h-dest_y : 200;
     int first = clamp(x - wx, width), end = clamp(x + 320 - wx, width);
     if (first == end) return;
     for (int r = clamp(y - wy, height); r < clamp(y + 200 - wy, height); r++) {
-        const uint8_t *from = pixels + (wy+r-y)*320 + (wx+first-x), *skip = stray + (wy+r-y)*320 + (wx+first-x);
+        const uint8_t *from = pixels + (wy+r-y)*320 + (wx+first-x);
         uint8_t *to = map.world[dest_y+r] + dest_x+first;
-        for (int c = 0; c < end-first; c++)
-            if (!skip[c]) to[c] = from[c];
+        memcpy(to, from, end-first);
     }
 }
 
@@ -396,12 +390,11 @@ static void put_page(const uint8_t *pixels, const uint8_t *stray, int x, int y, 
  * (centre_when_still). */
 static void draw_centre(CPU *cpu, int x, int y, int page)
 {
-    static uint8_t pixels[64000], stray[64000];
+    static uint8_t pixels[64000];
     render_world_page(cpu, x, y, page, native_sprites, pixels);
-    wide_vga_mask(page, stray);
     pages++;
     centre_passes++;
-    put_page(pixels, stray, x, y, x, y, x-world_left, y-world_top);
+    put_page(pixels, x, y, x, y, x-world_left, y-world_top);
 }
 
 /* Keep the crop inside the world; a world smaller than the crop sits in its middle. */
@@ -665,31 +658,19 @@ static uint32_t map_key(const uint8_t *shown, const uint8_t *tags)
 {
     uint32_t key = 2166136261u;
     for (int i = 0; i < 64000; i++)
-        if (!map.ui[i] && !tags[i] && !map.pointer[i]) key = (key ^ shown[i]) * 16777619u;
+        if (!map.ui[i] && !tags[i]) key = (key ^ shown[i]) * 16777619u;
     return key;
 }
 
-static void mark_copied_pointer(const uint8_t *live, uint8_t *pointer);
 static void take_overlay(void)
 {
     static uint8_t shown[64000], tags[64000];
     wide_vga_live(shown, tags);
-    mark_copied_pointer(shown, tags);   /* (the game's arrow copied without its mark is no mark of the map) */
-    /* nor the game's pointer left at a place it had lately, in the shape it has now or one it had
-     * (wide_pointer_strays, wide_pointer_left_copies): after a right click changed the shape, the
-     * pass's shape was the old one, and the game's, left unmarked where the mouse went off the game's
-     * screen, was taken for something the map showed: a no-walk sign at the map's size stayed where
-     * the pointer had been while ours went on at the mouse (Ravager's Windows run, 8 December) */
-    if (host_pointer.have_shape) {
-        wide_pointer_strays(&host_pointer, shown, tags, (int16_t)mem_read16(g_cpu, ds, pointer_pos-12),
-                            (int16_t)mem_read16(g_cpu, ds, pointer_pos-10));
-        wide_pointer_left_copies(&host_pointer, shown, tags);
-    }
     unsigned different = 0, seen = 0;
     for (int i = 0; i < 64000; i++) {
         int cx = i % 320 + inset_x, cy = i / 320 + inset_y;
         overlay[i] = 0;
-        if (map.ui[i] || tags[i] || map.pointer[i] || !map.visible[cy][cx]) continue;
+        if (map.ui[i] || tags[i] || !map.visible[cy][cx]) continue;
         seen++;
         if (shown[i] == (night ? lit[cy][cx] : map.world[cy][cx])) continue;
         overlay[i] = 1;
@@ -965,6 +946,61 @@ static void light_world(CPU *cpu, int left, int top)
     }
 }
 
+/* Only the game thread touches the unfinished stroke. The game sets the
+ * destination eight bytes before the position it records on return. */
+static WidePointer stroke, completed;
+static int capturing;
+void wide_pointer_tag(int on)
+{
+    capturing = on;
+    if (on) {
+        memset(&stroke, 0, sizeof stroke);
+        stroke.at_x = (int16_t)mem_read16(g_cpu, ds, pointer_pos-8);
+        stroke.at_y = (int16_t)mem_read16(g_cpu, ds, pointer_pos-6);
+        stroke.tip_x = (int16_t)mem_read16(g_cpu, ds, pointer_pos-12);
+        stroke.tip_y = (int16_t)mem_read16(g_cpu, ds, pointer_pos-10);
+        stroke.mode = mem_read16(g_cpu, ds, ravager ? 0x1440 : 0x11B8);
+        /* The sprite handle and frame are the arguments to the games'
+         * width and height calls, including carried items and spells. */
+        stroke.kind = mem_read16(g_cpu, ds, pointer_pos+0x28);
+        stroke.sprite = mem_read32(g_cpu, ds, pointer_pos+0x30);
+    } else wide_pointer_finish(&completed, &stroke);
+}
+
+int wide_pointer_pixel(unsigned address, unsigned plane, uint8_t colour)
+{
+    return capturing && wide_pointer_write(&stroke, address, plane, colour);
+}
+
+/* The display thread reads this copy under the wide lock. It never walks
+ * the VGA planes while the game is updating them. */
+static struct {
+    uint8_t pixels[64000], tags[64000], panel[64000];
+    uint32_t palette[256];
+    int screen, region, camera_x, camera_y, pw, ph;
+    WidePointer pointer;
+} picture;
+
+static void publish_picture(CPU *cpu)
+{
+    if (capturing) return;
+    wide_vga_live(picture.pixels, picture.tags);
+    wide_vga_palette(picture.palette);
+    picture.screen = mem_read16(cpu, ds, screen_offset);
+    picture.region = mem_read16(cpu, ds, region_offset);
+    picture.camera_x = (int16_t)mem_read16(cpu, ds, camera);
+    picture.camera_y = (int16_t)mem_read16(cpu, ds, camera+2);
+    picture.pointer = completed;
+    picture.pointer.seen = completed.have_shape && !mem_read16(cpu, ds, ravager ? 0x332C : 0x3C46)
+                           && mem_read16(cpu, ds, pointer_pos+0x40) != 0xffff;
+    const uint8_t *pic;
+    int x, y;
+    picture.pw = picture.ph = 0;
+    if (panel_picture(200, &pic, &x, &y, &picture.pw, &picture.ph))
+        memcpy(picture.panel, pic, picture.pw * picture.ph);
+    read_labels();
+}
+
 static void draw_ui(CPU *cpu, int x, int y, int page)
 {
     start_pass(cpu, x, y);
@@ -975,17 +1011,6 @@ static void draw_ui(CPU *cpu, int x, int y, int page)
     call_view(status, 2);
     wide_vga_mask(page, map.ui);
     wide_vga_page(page, map.ui_colour);
-    wide_vga_mark(2);
-    call_view(draw_pointer, 0);
-    map.pointer_x = (int16_t)mem_read16(&guest, ds, pointer_pos);
-    map.pointer_y = (int16_t)mem_read16(&guest, ds, pointer_pos+2);
-    map.hotspot_x = (int16_t)mem_read16(&guest, ds, pointer_pos-12) - map.pointer_x;
-    map.hotspot_y = (int16_t)mem_read16(&guest, ds, pointer_pos-10) - map.pointer_y;
-    /* The pointer draws on the shown page, while the UI targeted logical page one. */
-    int shown = mem_read16(&guest, gfx, 4);
-    if (shown != 0xA000 && shown != 0xA400) shown = page;
-    wide_vga_mask(shown, map.pointer);
-    wide_vga_page(shown, map.cursor);
 }
 
 static void check_composite(int source_differences, const uint32_t *native, const uint32_t *palette,
@@ -1185,7 +1210,7 @@ static void true_view(int *x, int *y, int region)
         unsigned bad = 0, seen = 0;
         for (int sy = 3; sy < 200; sy += STEP) for (int sx = 2; sx < 320; sx += STEP) {
             int i = sy*320 + sx;
-            if (map.ui[i] || tags[i] || map.pointer[i] || !map.visible[oy+sy][ox+sx]) continue;
+            if (map.ui[i] || tags[i] || !map.visible[oy+sy][ox+sx]) continue;
             seen++;
             bad += shown[i] != (night ? lit[oy+sy][ox+sx] : map.world[oy+sy][ox+sx]);
             if (bad*20 > seen + 200) break;   /* (already a poor fit) */
@@ -1241,6 +1266,7 @@ void wide_flip(CPU *cpu)
     }
     if (!lock) { if (stats && ravager) frame_end=host_us(); return; }
     game_lock(__func__);
+    publish_picture(cpu);
     if (ravager) {
         min_x = (int16_t)mem_read16(cpu, ds, 0x14D7);
         min_y = (int16_t)mem_read16(cpu, ds, 0x14D9);
@@ -1296,6 +1322,14 @@ void wide_sample_windows(CPU *cpu)
 {
     static int previous=-1;
     if (!lock || wide_drawing) return;
+    static uint64_t next_picture;
+    uint64_t sample = host_us();
+    if (sample >= next_picture && !capturing) {
+        next_picture = sample + 8000;
+        game_lock(__func__);
+        publish_picture(cpu);
+        SDL_UnlockMutex(lock);
+    }
     zoom_when_still(cpu);
     figures_when_still(cpu);
     int screen=mem_read16(cpu,ds,screen_offset);
@@ -1627,31 +1661,21 @@ static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t
     uint32_t colour = map.visible[y][x] ? pal[night ? lit[y][x] : map.world[y][x]] : 0xFF000000;
     if (x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200) {
         int i = (y-inset_y)*320 + x-inset_x;
-        if (!map.ui[i] && !pointer[i] && !map.pointer[i] && !centre_from_pass && (!one_picture || live_fallback))
+        if (!map.ui[i] && !pointer[i] && !centre_from_pass && (!one_picture || live_fallback))
             colour = pal[live[i]];
     }
     if (one_picture && overlay_valid && !live_fallback) {
         int ox = x - overlay_x, oy = y - overlay_y;
         /* (not where the game's pointer is now: ours is drawn there, as over the live centre) */
         int i = oy*320+ox;
-        if (ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[i] && !map.ui[i] && !pointer[i] && !map.pointer[i])
+        if (ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[i] && !map.ui[i] && !pointer[i])
             colour = pal[overlay_colour[i]];
     }
     if (labels_on && x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200) {
         int i = (y-inset_y)*320 + x-inset_x;
-        if (labels[i] && !map.ui[i] && !pointer[i] && !map.pointer[i]) colour = pal[labels[i]-1];
+        if (labels[i] && !map.ui[i] && !pointer[i]) colour = pal[labels[i]-1];
     }
     return colour;
-}
-
-/* For the windows' mask (window_mask): the map's pixel under the pointer at centre pixel I, from
- * the outer map's copy of the centre in the hour's colours, marked WINDOW_UNDER_POINTER; 0xFFFF
- * over the game's interface or off the map. */
-static uint16_t under_pointer(int i)
-{
-    int x = i % 320 + inset_x, y = i / 320 + inset_y;
-    if (map.ui[i] || x < 0 || y < 0 || x >= crop_w || y >= crop_h || !map.visible[y][x]) return 0xFFFF;
-    return WINDOW_UNDER_POINTER | (night ? lit[y][x] : map.world[y][x]);
 }
 
 /* Position of a native-centre coordinate on the display, before UI placement. */
@@ -1740,42 +1764,17 @@ static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, co
     scale_world(rgba, pal, live, pointer, 0, 0);
     for (int i = 0; i < 64000; i++) {
         if (!map.ui[i]) continue;
-        unsigned colour = pointer[i] || map.pointer[i] || centre_from_pass ? map.ui_colour[i] : live[i];
+        unsigned colour = pointer[i] || centre_from_pass ? map.ui_colour[i] : live[i];
         block(rgba, UI_LEFT + (i % 320)*5, UI_TOP + (i / 320)*5, 5, pal[colour]);
     }
-    const uint8_t *pic;
-    int px, py, pw, ph;
-    if (panel_picture(200, &pic, &px, &py, &pw, &ph)) {
+    const uint8_t *pic = picture.panel;
+    int pw = picture.pw, ph = picture.ph;
+    if (pw) {
         for (int y = 0; y < ph; y++) {
             for (int x = 0; x < pw; x++) {
                 unsigned colour = pic[y*pw + (x % 4)*(pw / 4) + x / 4];
                 block(rgba, WIDE_OUTPUT_W - 5*(pw-x), WIDE_OUTPUT_H - 5*(ph-y), 5, pal[colour]);
             }
-        }
-    }
-    int mx = map.mouse_seen ? map.mouse_x - 5*map.hotspot_x : display_x(map.pointer_x);
-    int my = map.mouse_seen ? map.mouse_y - 5*map.hotspot_y : display_y(map.pointer_y);
-    if (host_map_pointer) {
-        wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, mouse_wx, mouse_wy, 5);
-        ptest_drawn(mouse_wx, mouse_wy, 5);
-        return;
-    }
-    /* One shape: the pass's pointer, or the live one when the pass drew none. Both
-     * together put a stale arrow inside a new pointer (the no-entry sign's). */
-    int pass_shape = 0;
-    for (int y = 0; y < 32 && !pass_shape; y++) for (int x = 0; x < 32; x++) {
-        int sx = map.pointer_x + x, sy = map.pointer_y + y;
-        if (sx >= 0 && sx < 320 && sy >= 0 && sy < 200 && map.pointer[sy*320 + sx]) { pass_shape = 1; break; }
-    }
-    for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
-        int sx = map.pointer_x + x, sy = map.pointer_y + y;
-        int dx = mx + 5*x, dy = my + 5*y;
-        if (sx < 0 || sx >= 320 || sy < 0 || sy >= 200 ||
-            dx < 0 || dx+5 > WIDE_OUTPUT_W || dy < 0 || dy+5 > WIDE_OUTPUT_H) continue;
-        int i = sy*320 + sx;
-        if (pass_shape ? map.pointer[i] : pointer[i]) {
-            block(rgba, dx, dy, 5, pal[pass_shape ? map.cursor[i] : live[i]]);
-            ptest_drawn(mx + 5*map.hotspot_x, my + 5*map.hotspot_y, 5);
         }
     }
 }
@@ -1787,52 +1786,20 @@ static void check_composite(int source_differences, const uint32_t *native, cons
     if (!output) output = malloc(WIDE_OUTPUT_W * WIDE_OUTPUT_H * sizeof *output);
     if (!output) { fprintf(stderr,"[rav-centre-error] allocation failed\n"); return; }
     compose(output,palette,source,pointer);
-    int px = map.mouse_seen ? map.mouse_x - 5*map.hotspot_x : display_x(map.pointer_x);
-    int py = map.mouse_seen ? map.mouse_y - 5*map.hotspot_y : display_y(map.pointer_y);
     unsigned world = 0, ui = 0, different = 0;
     for (int y = display_y(0); y < display_y(200); y++) for (int x = display_x(0); x < display_x(320); x++) {
-        /* The pointer has an independent size and hotspot on the wide canvas. */
-        if (x >= px && x < px+160 && y >= py && y < py+160) continue;
         int layer = (y-UI_TOP)/5*320 + (x-UI_LEFT)/5;
         int i = native_y(y)*320 + native_x(x);
         if (x >= UI_LEFT && x < UI_LEFT+1600 && y >= UI_TOP && y < UI_TOP+1000 && map.ui[layer]) { i = layer; ui++; }
         else if (map.ui[i]) continue; /* Stock has the bar over the underlying map pixel. */
         else world++;
-        if (!pointer[i] && !map.pointer[i])
+        if (!pointer[i])
             different += output[y*WIDE_OUTPUT_W+x] != native[i];
     }
     /* The timed host can exit during a flip. Publish both results together
      * once the final pixel has been compared. */
     fprintf(stderr,"[rav-centre] source=%d world=%u ui=%u different=%u\n",
             source_differences,world,ui,different);
-}
-
-/* The game's arrow copied into the picture without its mark: dragging the
- * map with the wheel pressed, the game copies a whole page onto the one on
- * show (DSUN.EXE's 2FFF8h, in latch mode) with its arrow already at the
- * mouse's new place, and no pointer routine drew those pixels. Taken for the
- * map, that arrow stood beside the one drawn here at the mouse: a white tick
- * or a second arrow. It is found where the game says its pointer is (or
- * where the last flip had it), as the shape the flip's pass drew, every
- * pixel the same colour, and marked as pointer. */
-static void mark_copied_pointer(const uint8_t *live, uint8_t *pointer)
-{
-    const int at[2][2] = {{(int16_t)mem_read16(g_cpu, ds, pointer_pos), (int16_t)mem_read16(g_cpu, ds, pointer_pos+2)},
-                          {map.pointer_x, map.pointer_y}};
-    for (int k = 0; k < 2; k++) {
-        int ox = at[k][0] - map.pointer_x, oy = at[k][1] - map.pointer_y;
-        unsigned shape = 0, same = 0;
-        for (int mark = 0; mark < 2; mark++) {
-            if (mark && (shape < 16 || same*10 < shape*9)) break;
-            for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
-                int sx = map.pointer_x + x, sy = map.pointer_y + y, lx = sx + ox, ly = sy + oy;
-                if (sx < 0 || sx >= 320 || sy < 0 || sy >= 200 || !map.pointer[sy*320 + sx]) continue;
-                int match = lx >= 0 && lx < 320 && ly >= 0 && ly < 200 && live[ly*320 + lx] == map.cursor[sy*320 + sx];
-                if (!mark) { shape++; same += match; }
-                else if (match) pointer[ly*320 + lx] = 1;
-            }
-        }
-    }
 }
 
 /* The camera moved and the game is drawing the view for it, on the page on
@@ -1847,7 +1814,7 @@ static void mark_copied_pointer(const uint8_t *live, uint8_t *pointer)
  * saw them agree, and the centre trailed the outer map by several steps.) */
 static void hold_centre_till_flip(void)
 {
-    int x = (int16_t)mem_read16(g_cpu, ds, camera), y = (int16_t)mem_read16(g_cpu, ds, camera+2);
+    int x = picture.camera_x, y = picture.camera_y;
     centre_from_pass = (x != map.var_x || y != map.var_y) && host_us() - last_flip_redraw < 500000;
 }
 
@@ -1861,7 +1828,24 @@ static void live_fallback_check(const uint8_t *live, const uint8_t *tags)
 
 /* (for the pointer tests' report: the kind of picture last composed and the pointer's flags then) */
 static const char *report_view = "screen";
-static int report_own, report_cover;
+static int report_own, report_screen;
+static uint32_t report_palette[256];
+
+static void draw_fallback(uint32_t *rgba, const uint32_t *pal, const uint8_t *live)
+{
+    /* Continue a plain background (the four corners agree); otherwise
+     * the border colour, index 0, as on the monitor. */
+    unsigned edge = live[0]==live[319] && live[0]==live[63680] && live[0]==live[63999] ? live[0] : 0;
+    for (int i = 0; i < WIDE_OUTPUT_W*WIDE_OUTPUT_H; i++) rgba[i] = pal[edge];
+    /* The map before the game's first flip on it (a new map fades in
+     * first): at the map's own zoom, so that it does not show at 5x and
+     * then jump out once the wide map is drawn. */
+    for (int y = 0; y < fallback_h; y++) {
+        uint32_t *dst = rgba + (fallback_top+y)*WIDE_OUTPUT_W + fallback_left;
+        const uint8_t *src = live + (y*4/fallback_q)*320;
+        for (int x = 0; x < fallback_w; x++) dst[x] = pal[src[x*4/fallback_q]];
+    }
+}
 
 int wide_present(uint32_t *rgba)
 {
@@ -1869,154 +1853,69 @@ int wide_present(uint32_t *rgba)
     if (!lock || !g_cpu) return 0;
     if (!window_lock()) return shown;
     shown = 1;
-    int screen = mem_read16(g_cpu, ds, screen_offset);
+    int screen = picture.screen;
     int modal = screen==2 && wide_screen_open();
-    uint32_t pal[256];
-    static uint8_t live[64000], pointer[64000];
-    wide_vga_palette(pal);
-    wide_vga_live(live, pointer);
+    uint32_t *pal = picture.palette;
+    uint8_t *live = picture.pixels, *pointer = picture.tags;
+    host_pointer = picture.pointer;
+    report_screen = screen;
+    memcpy(report_palette, pal, sizeof report_palette);
+    if (!host_pointer.have_shape && mouse_known && mouse_off_game && screen == 0)
+        wide_pointer_initial(&host_pointer, pal);
     fallback = !modal && (!map.ready || screen!=1);
     if (!modal && map.ready && screen==1 && !wide_screen_open()) {
         hold_centre_till_flip();
-        mark_copied_pointer(live, pointer);
     } else centre_from_pass = 0;
-    live_fallback_check(live, pointer);   /* (before ours is taken out of the live page) */
-    /* Off the game's screen, its pointer is drawn by us where the mouse is (below). Its
-     * shape is kept from the mouse point the game drew it for, not the mouse now: drawn a
-     * picture late, it would else shift by the mouse's last move. */
-    int gx = (int16_t)mem_read16(g_cpu, ds, pointer_pos-12), gy = (int16_t)mem_read16(g_cpu, ds, pointer_pos-10);
-    int marked = 0;
-    for (int i = 0; i < 64000 && !marked; i++) marked = pointer[i];
-    static uint8_t boxed[64000];
-    uint8_t *found = pointer;
-    int px = (int16_t)mem_read16(g_cpu, ds, pointer_pos), py = (int16_t)mem_read16(g_cpu, ds, pointer_pos+2);
-    wide_pointer_place(&host_pointer, px, py);
-    if (marked) {
-        host_pointer.at_x = px;
-        host_pointer.at_y = py;
-        wide_pointer_track(&host_pointer, live, pointer, gx, gy);
-    } else {
-        /* Ravager's menus and creation copy their arrow from another page, and Shattered
-         * Lands' screens put theirs back from a saved copy after a click or a redraw: either
-         * way the copy carries no mark. Take it from where the game says it drew it (its top
-         * left). */
-        wide_pointer_track_box(&host_pointer, live, boxed, px-1, py-1, 24, 24, gx, gy);
-        found = boxed;
-    }
-    {   /* (the game's pointer marked twice in one picture: one copy taken for its shape) */
-        static uint32_t split_told;
-        static uint64_t split_at;
-        if (host_pointer.split != split_told && host_us() - split_at > 10000000) {
-            fprintf(stderr, "[wide] the game's pointer was in %u picture%s twice: the copy at its place %d,%d kept for the shape\n",
-                    host_pointer.split - split_told, host_pointer.split - split_told == 1 ? "" : "s", px, py);
-            split_told = host_pointer.split;
-            split_at = host_us();
-        }
-    }
-    /* A picture caught while the game has its pointer down (it lifts it to draw under it)
-     * must not drop ours: the game's pointer is lost only when it stays away for a while. */
-    static int unseen;
-    unseen = host_pointer.seen ? 0 : unseen < 1000 ? unseen + 1 : unseen;
-    /* On the creation board too: it moves STORE and RECALL lower and has room past the
-     * board's right edge, where the game's own arrow would be cut */
+    live_fallback_check(live, pointer);
     int board = fallback && screen==0 && wide_creation_board();
-    /* and over every window over the map: the talk boxes are drawn again from their words
-     * (no game pixels there, its pointer with them), and the rest at the place the game has
-     * them, where ours is the game's */
-    int own_pointer = (mouse_off_game || board || modal) && (fallback || modal) && host_pointer.have_shape &&
-                      unseen < WIDE_POINTER_LOST;
-    /* With the mouse on the creation board the game's arrow is where the mouse is: ours goes
-     * right over it (whole past the board's edge, where the game's is cut), and the game's is
-     * left in the picture. Taking it out would put back an older picture under it, and the
-     * game lights the option or button under the arrow as it comes: half-lit letters and
-     * smeared edges stayed where the arrow had been. */
-    int cover = own_pointer && board && !mouse_off_game;
-    report_own = own_pointer; report_cover = cover;
+    /* A short hide while the game updates a window must not blink the pointer. */
+    static unsigned hidden;
+    if (host_pointer.seen) hidden = 0;
+    else if (hidden < 30) hidden++;
+    int own_pointer = host_pointer.have_shape && (hidden < 30 || mouse_off_game);
+    report_own = own_pointer;
     report_view = modal ? "window" : board ? "board" : fallback ? "screen" : "map";
-    /* and every other whole copy of its shape on its way (where the game said it drew it lately,
-     * or where the mouse is) with it: the picture is read while the game moves its arrow (it may be drawn already where the game has not yet said, or not yet
-     * taken from where it was), or a copy of the screen kept one; on the shop board, drawn
-     * from a picture two pictures old, such a copy trailed ours (Daaki's Windows video,
-     * 7 December) */
-    if (own_pointer && !cover) {
-        int strays = wide_pointer_strays(&host_pointer, live, found, gx, gy);
-        static uint64_t told;
-        if (strays && host_us() - told > 10000000) {
-            told = host_us();
-            fprintf(stderr, "[wide] %d stray cop%s of the game's pointer hidden (%s, its place %d,%d, mouse %d,%d)\n",
-                    strays, strays == 1 ? "y" : "ies", marked ? "marked" : "box", px, py, gx, gy);
-        }
-    }
-    if (own_pointer && !cover) {
-        static uint8_t other[64000], other_tag[64000];
-        int have_other = wide_vga_other(other, other_tag);
-        wide_pointer_hide_from(&host_pointer, live, found, have_other ? other : NULL, have_other ? other_tag : NULL,
-                               live, pointer);
+    int cx = mouse_wx, cy = mouse_wy, scale = 5;
+    if (!mouse_known) {
+        cx = UI_LEFT + 5*host_pointer.tip_x;
+        cy = UI_TOP + 5*host_pointer.tip_y;
     }
     if (fallback) {
         /* Title, menus, creation and cut scenes: the stock picture at the
          * interface's square 5x, centred on black (the map, below, at its zoom). */
         set_fallback_scale(screen==1 ? SDL_AtomicGet(&zoom_wanted) : 20);
         if (screen==0) retained=have_before=0;
-        if (screen==0 && wide_creation_draw(rgba, pal, live, cover ? found : pointer)) {
-            int cx = mouse_wx, cy = mouse_wy;
-            if (cover) wide_creation_pointer_at(gx, gy, &cx, &cy);
-            if (own_pointer) {
-                wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal,
-                                  cx, cy, wide_creation_pointer_scale());
-                ptest_drawn(cx, cy, wide_creation_pointer_scale());
+        if (screen==0 && wide_creation_draw(rgba, pal, live, pointer)) {
+            scale = wide_creation_pointer_scale();
+            if (!mouse_known) wide_creation_pointer_at(host_pointer.tip_x, host_pointer.tip_y, &cx, &cy);
+        } else {
+            draw_fallback(rgba, pal, live);
+            scale = fallback_q >= 18 ? 5 : fallback_q/4;
+            if (!mouse_known) {
+                cx = fallback_left + host_pointer.tip_x * fallback_q / 4;
+                cy = fallback_top + host_pointer.tip_y * fallback_q / 4;
             }
-            SDL_UnlockMutex(lock);
-            return 1;
         }
-        /* Continue a plain background (the four corners agree); otherwise
-         * the border colour, index 0, as on the monitor. */
-        unsigned edge = live[0]==live[319] && live[0]==live[63680] && live[0]==live[63999] ? live[0] : 0;
-        for (int i = 0; i < WIDE_OUTPUT_W*WIDE_OUTPUT_H; i++) rgba[i] = pal[edge];
-        /* The map before the game's first flip on it (a new map fades in
-         * first): at the map's own zoom, so that it does not show at 5x and
-         * then jump out once the wide map is drawn. */
-        for (int y = 0; y < fallback_h; y++) {
-            uint32_t *dst = rgba + (fallback_top+y)*WIDE_OUTPUT_W + fallback_left;
-            const uint8_t *src = live + (y*4/fallback_q)*320;
-            for (int x = 0; x < fallback_w; x++) dst[x] = pal[src[x*4/fallback_q]];
-        }
-        if (own_pointer) {
-            wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, mouse_wx, mouse_wy,
-                              fallback_q >= 18 ? 5 : fallback_q/4);
-            ptest_drawn(mouse_wx, mouse_wy, fallback_q >= 18 ? 5 : fallback_q/4);
-        }
-        SDL_UnlockMutex(lock);
-        return 1;
-    }
-    if (modal) {
-        int backdrop=retained && map.region==mem_read16(g_cpu,ds,region_offset);
-        scale_world(rgba,pal,live,pointer,1,backdrop);
-        wide_screen_draw(rgba,pal,live,pointer,backdrop && have_before ? before_windows : NULL);
-        if (own_pointer) {
-            wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal,
-                              mouse_wx, mouse_wy, wide_screen_pointer_scale());
-            ptest_drawn(mouse_wx, mouse_wy, wide_screen_pointer_scale());
-        }
+    } else if (modal) {
+        int backdrop = retained && map.region == picture.region;
+        scale_world(rgba, pal, live, pointer, 1, backdrop);
+        wide_screen_draw(rgba, pal, live, pointer, backdrop && have_before ? before_windows : NULL);
+        scale = wide_screen_pointer_scale();
     } else {
-        /* The map's pointer is ours too, the game's live shape where the mouse is: the
-         * game's own stops at the edge of its 320x200 view (a sliver there, or none), and
-         * an unmarked one (put back from a copy) would show beside a pass's older shape. */
-        host_map_pointer = mouse_known && host_pointer.have_shape && unseen < WIDE_POINTER_LOST;
-        /* (and the game's pointer left at a place it had, as take_overlay keeps it out: the live
-         * page is shown in the centre while the passes' picture is behind it, live_fallback) */
-        if (host_map_pointer) {
-            wide_pointer_strays(&host_pointer, live, found, gx, gy);
-            wide_pointer_left_copies(&host_pointer, live, found);
+        compose(rgba, pal, live, pointer);
+        if (!mouse_known) {
+            cx = display_x(host_pointer.tip_x);
+            cy = display_y(host_pointer.tip_y);
         }
-        read_labels();
-        compose(rgba,pal,live,found);
-        host_map_pointer = 0;
         for (int i = 0; i < 64000; i++)
-            before_windows[i] = found[i] || map.pointer[i] ? under_pointer(i) : map.ui[i] ? 0xFFFE : live[i];
+            before_windows[i] = map.ui[i] ? 0xFFFE : live[i];
         have_before = 1;
     }
-    if (stats && ravager) sampled_sequence = map.sequence;
+    if (own_pointer) {
+        wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, cx, cy, scale);
+        ptest_drawn(cx, cy, scale);
+    }
+    if (!fallback && stats && ravager) sampled_sequence = map.sequence;
     SDL_UnlockMutex(lock);
     return 1;
 }
@@ -2394,20 +2293,15 @@ void wide_pointer_report(PointerReport *r)
 {
     if (!lock || !g_cpu) return;
     r->view = report_view;
-    r->screen = mem_read16(g_cpu, ds, screen_offset);
+    r->screen = report_screen;
     r->zoom = zoom; r->inset_x = inset_x; r->inset_y = inset_y;
     r->fallback_q = fallback_q; r->fallback_left = fallback_left; r->fallback_top = fallback_top;
-    r->game_x = (int16_t)mem_read16(g_cpu, ds, pointer_pos); r->game_y = (int16_t)mem_read16(g_cpu, ds, pointer_pos+2);
-    r->tip_x = (int16_t)mem_read16(g_cpu, ds, pointer_pos-12); r->tip_y = (int16_t)mem_read16(g_cpu, ds, pointer_pos-10);
-    r->mode = mem_read16(g_cpu, ds, ravager ? 0x1440 : 0x11B8);
-    r->own_pointer = report_own; r->cover = report_cover; r->host_map = mouse_known && host_pointer.have_shape;
+    r->game_x = host_pointer.at_x; r->game_y = host_pointer.at_y;
+    r->tip_x = host_pointer.tip_x; r->tip_y = host_pointer.tip_y;
+    r->mode = host_pointer.mode;
+    r->own_pointer = report_own; r->cover = 0; r->host_map = mouse_known && host_pointer.have_shape;
     r->off_game = mouse_off_game; r->seen = host_pointer.seen; r->mouse_wx = mouse_wx; r->mouse_wy = mouse_wy;
     r->have_shape = host_pointer.have_shape; r->shape_dx = host_pointer.dx; r->shape_dy = host_pointer.dy;
     memcpy(r->shape, host_pointer.shape, sizeof r->shape); memcpy(r->mask, host_pointer.mask, sizeof r->mask);
-    r->known_count = host_pointer.known_count < PTEST_KNOWN ? host_pointer.known_count : PTEST_KNOWN;
-    for (int k = 0; k < r->known_count; k++) {
-        memcpy(r->known_shape[k], host_pointer.known[k].shape, sizeof r->known_shape[k]);
-        memcpy(r->known_mask[k], host_pointer.known[k].mask, sizeof r->known_mask[k]);
-    }
-    wide_vga_palette(r->palette);
+    memcpy(r->palette, report_palette, sizeof report_palette);
 }
