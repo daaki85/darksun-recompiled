@@ -2,7 +2,7 @@
 #define DS_TITLEBAR_H
 #include <SDL.h>
 
-enum { BAR_H = 40, GRIP = 5 };
+enum { BAR_H = 28, GRIP = 5 };
 typedef struct TitleBar {
     SDL_Window *window;
     int hover, pressed;
@@ -11,7 +11,6 @@ typedef struct TitleBar {
 } TitleBar;
 
 void bar_open(TitleBar *bar, SDL_Window *window);
-SDL_Rect game_picture(TitleBar *bar, int width, int height);
 void game_present(TitleBar *bar, SDL_Renderer *r, SDL_Texture *tex, const SDL_Rect *src,
                   int width, int height);
 int game_event(TitleBar *bar, SDL_Event *event, int width, int height, int calendar);

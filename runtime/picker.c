@@ -158,7 +158,7 @@ enum { MINIMISE = 1, CLOSE = 2 };
 
 static SDL_Rect control(int width, int id)
 {
-    return (SDL_Rect){width - 6 - (3-id)*40, 5, 38, 30};
+    return (SDL_Rect){width - 6 - (3-id)*35, GRIP, 33, 20};
 }
 
 static int control_at(int width, SDL_Point p)
@@ -210,10 +210,10 @@ static void bar_draw(TitleBar *bar, SDL_Renderer *r, int width)
         for (int y=0; y<BAR_H; ++y) {
             Uint32 *row = (Uint32 *)((Uint8 *)s->pixels + y*s->pitch);
             for (int x=0; x<w; ++x) {
-                int d = SDL_min(y,BAR_H-1-y), dx = x-23, dy = y-20;
+                int d = SDL_min(y,BAR_H-1-y), dx = (x-17)*3/2, dy = (y-BAR_H/2)*3/2;
                 if (dx*dx+dy*dy <= 272) row[x] = sage_stone(dx,dy);
-                else if (d == 2) row[x] = y < 20 ? 0xffffcf68 : 0xffce8331;
-                else if (d < 6) row[x] = basalt(rail(d,6-d,y<20 ? 1 : -1));
+                else if (d == 2) row[x] = y < BAR_H/2 ? 0xffffcf68 : 0xffce8331;
+                else if (d < 6) row[x] = basalt(rail(d,6-d,y<BAR_H/2 ? 1 : -1));
                 else row[x] = slate_face(x,y,w,BAR_H,d,0);
             }
         }
@@ -224,18 +224,18 @@ static void bar_draw(TitleBar *bar, SDL_Renderer *r, int width)
         char lines[200];
         SDL_strlcpy(lines,title,sizeof lines);
         int n = (int)strlen(lines), split = 0;
-        if (8*n > w-142) {
+        if (8*n > w-120) {
             for (int i=1; i<n; ++i)
                 if (lines[i] == ' ' && SDL_abs(2*i-n) < SDL_abs(2*split-n)) split = i;
         }
         if (split) lines[split] = 0;
         int length = 8*(split ? SDL_max(split,n-split-1) : n);
-        float scale = length > w-142 ? (float)(w-142)/length : 1;
-        SDL_RenderSetScale(ink,scale,1);
-        int start = (int)(47/scale);
+        float scale = length > w-120 ? (float)(w-120)/length : 1;
+        SDL_RenderSetScale(ink,scale,split ? 0.75f : 1);
+        int start = (int)(34/scale);
         for (int i=0; i<(split ? 2 : 1); ++i) {
             const char *line = i ? lines+split+1 : lines;
-            int y = split ? 5+14*i : 12;
+            int y = split ? 3+15*i : 6;
             text(ink,start+1,y+1,line,1,BG);
             text(ink,start,y,line,1,GOLD);
         }
@@ -243,7 +243,7 @@ static void bar_draw(TitleBar *bar, SDL_Renderer *r, int width)
         for (int i=MINIMISE; i<=CLOSE; ++i) {
             SDL_Rect b = control(width,i);
             slab(ink,b,"",0,bar->hover == i,down == i);
-            int x = b.x+19+(down == i), y = b.y+15+(down == i);
+            int x = b.x+b.w/2+(down == i), y = b.y+b.h/2+(down == i);
             SDL_SetRenderDrawColor(ink,255,212,113,255);
             for (int j=-1; j<=1; ++j) {
                 if (i == MINIMISE) SDL_RenderDrawLine(ink,x-6,y+4+j,x+6,y+4+j);
@@ -291,7 +291,7 @@ static void bar_event(TitleBar *bar, SDL_Event *e, int width)
 
 /* One rectangle for texture placement and the inverse mouse transform. SDL's
  * automatic logical size would letterbox against the entire decorated window. */
-SDL_Rect game_picture(TitleBar *bar, int width, int height)
+static SDL_Rect game_picture(TitleBar *bar, int width, int height, float *scale)
 {
     if (!bar) return (SDL_Rect){0,0,width,height};
     int w, h;
@@ -300,24 +300,32 @@ SDL_Rect game_picture(TitleBar *bar, int width, int height)
     int top = framed ? BAR_H : 0, side = framed ? GRIP : 0;
     w = SDL_max(1,w-2*side);
     h = SDL_max(1,h-top-side);
-    int pw = SDL_max(1,SDL_min(w,h*width/height));
-    int ph = SDL_max(1,SDL_min(h,w*height/width));
+    /* Match SDL2 UpdateLogicalSize. The viewport rounds down, but SDL
+     * divides both event coordinates by the original floating-point scale. */
+    float want = (float)width/height, actual = (float)w/h;
+    int pw = w, ph = h;
+    float factor = (float)w/width;
+    if (SDL_fabs(want-actual) >= 0.0001) {
+        if (want > actual) ph = (int)(height*factor);
+        else {
+            factor = (float)h/height;
+            pw = (int)(width*factor);
+        }
+    }
+    if (scale) *scale = factor;
     return (SDL_Rect){side+(w-pw)/2,top+(h-ph)/2,pw,ph};
 }
 
 void game_present(TitleBar *bar, SDL_Renderer *r, SDL_Texture *tex, const SDL_Rect *src,
                   int width, int height)
 {
-    SDL_Rect dst = game_picture(bar,width,height);
+    SDL_Rect dst = game_picture(bar,width,height,NULL);
     SDL_SetRenderDrawColor(r,0,0,0,255);
     SDL_RenderClear(r);
     SDL_RenderCopy(r,tex,src,&dst);
     if (bar && !(SDL_GetWindowFlags(bar->window) & SDL_WINDOW_FULLSCREEN)) {
-        int w, h;
-        SDL_GetWindowSize(bar->window,&w,&h);
-        SDL_SetRenderDrawColor(r,92,77,68,255);
-        SDL_Rect rim = {GRIP-1,BAR_H-1,w-2*GRIP+2,h-BAR_H-GRIP+2};
-        SDL_RenderDrawRect(r,&rim);
+        int w;
+        SDL_GetWindowSize(bar->window,&w,NULL);
         bar_draw(bar,r,w);
     }
     SDL_RenderPresent(r);
@@ -346,9 +354,10 @@ int game_event(TitleBar *bar, SDL_Event *e, int width, int height, int calendar)
     if (held && (motion || e->button.button == SDL_BUTTON_LEFT)) return 1;
     /* Let releases through when a map drag ends over the bar. */
     if (outside && e->type != SDL_MOUSEBUTTONUP) return 1;
-    SDL_Rect dst = game_picture(bar,width,height);
-    *x = (*x-dst.x)*width/dst.w;
-    *y = (*y-dst.y)*height/dst.h;
+    float scale;
+    SDL_Rect dst = game_picture(bar,width,height,&scale);
+    *x = (int)((*x-dst.x)/scale);
+    *y = (int)((*y-dst.y)/scale);
     return 0;
 }
 

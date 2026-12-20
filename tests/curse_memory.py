@@ -22,7 +22,7 @@ BUILD = ROOT / 'build' / 'ds1o'
 SHOTS = ROOT / 'build' / 'tests' / 'curse-memory'
 MIN_FREE = 2048
 # Window points around the 320x240 display, see runtime/titlebar.h.
-GRIP, BAR_H = 5, 40
+GRIP, BAR_H = 5, 28
 # The measured 567,920 B cutoff was 57,392 B below the ordinary image.
 # Deduct it at the cast so a growing helper can use the 2 KB allowance
 # without hitting the game's separate startup minimum first.

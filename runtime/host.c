@@ -479,7 +479,11 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             }
             if (e.type == SDL_KEYUP) key(e.key.keysym.scancode, 0, e.key.keysym.mod);
             if (e.type == SDL_MOUSEMOTION) {
-                /* The 320x200 picture fills a 320x240 display area. */
+                /* SDL's renderer, with a logical size set, rewrites mouse events into
+                 * logical coordinates by itself (pw x pw*3/4, the 4:3 area the picture
+                 * fills): scaling them again here by the window's size left the
+                 * pointer covering a third of a big window. Only the picture's height
+                 * is left to apply: a 320x200 picture fills a 320x240 area. */
                 int wx = e.motion.x, wy = e.motion.y;
                 last_wx = wx; last_wy = wy;
                 int x = wx, y = wy * ph / (pw * 3 / 4);
@@ -515,10 +519,6 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                     else if (wide_mouse(e.button.x, e.button.y, &x, &y)) wide_rim_cancel();
                     else if (bit != 2 || !wide_rim_point(e.button.x, e.button.y, &x, &y)) continue;
                     g_mx = x; g_my = y;
-                }
-                else {
-                    g_mx = SDL_clamp(e.button.x,0,pw-1);
-                    g_my = SDL_clamp(e.button.y * ph / (pw*3/4),0,ph-1);
                 }
                 mouse_button(g_mb | bit);
             }

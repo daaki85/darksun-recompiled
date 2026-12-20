@@ -19,49 +19,85 @@ static SDL_Event button(TitleBar *bar, Uint32 type, int x, int y, int swallowed)
     return e;
 }
 
+/* Compare with events rewritten by SDL on an undecorated reference window. */
+static void grid(TitleBar *bar, int w, int h, int lw, int lh)
+{
+    SDL_SetWindowSize(bar->window,w+2*GRIP,h+BAR_H+GRIP);
+    SDL_Window *ref = SDL_CreateWindow("Reference",0,0,w,h,SDL_WINDOW_HIDDEN);
+    assert(ref);
+    SDL_Renderer *renderer = SDL_CreateRenderer(ref,-1,SDL_RENDERER_SOFTWARE);
+    assert(renderer && !SDL_RenderSetLogicalSize(renderer,lw,lh));
+    SDL_FlushEvents(SDL_FIRSTEVENT,SDL_LASTEVENT);
+    for (int y=0; y<h; y+=17) for (int x=0; x<w; x+=19) {
+        SDL_Event expected = {.type = SDL_MOUSEMOTION};
+        expected.motion.windowID = SDL_GetWindowID(ref);
+        expected.motion.x = x;
+        expected.motion.y = y;
+        assert(SDL_PushEvent(&expected) == 1);
+        assert(SDL_PeepEvents(&expected,1,SDL_GETEVENT,SDL_MOUSEMOTION,SDL_MOUSEMOTION) == 1);
+        SDL_Event motion = {.type = SDL_MOUSEMOTION}, click = {.type = SDL_MOUSEBUTTONDOWN};
+        click.button.button = SDL_BUTTON_LEFT;
+        motion.motion.x = click.button.x = x+GRIP;
+        motion.motion.y = click.button.y = y+BAR_H;
+        assert(!game_event(bar,&motion,lw,lh,0));
+        assert(!game_event(bar,&click,lw,lh,0));
+        assert(motion.motion.x == expected.motion.x && motion.motion.y == expected.motion.y);
+        assert(click.button.x == expected.motion.x && click.button.y == expected.motion.y);
+    }
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(ref);
+}
+
 int main(void)
 {
     assert(SDL_Init(SDL_INIT_VIDEO) == 0);
-    SDL_Window *w = SDL_CreateWindow("Bar",0,0,970,585,SDL_WINDOW_BORDERLESS | SDL_WINDOW_RESIZABLE);
+    SDL_Window *w = SDL_CreateWindow("Bar",0,0,970,573,SDL_WINDOW_BORDERLESS | SDL_WINDOW_RESIZABLE);
     assert(w);
     TitleBar bar = {.window = w};
     assert(hit(&bar,200,20) == SDL_HITTEST_DRAGGABLE);
     assert(hit(&bar,904,20) == SDL_HITTEST_NORMAL);
     assert(hit(&bar,944,20) == SDL_HITTEST_NORMAL);
     assert(hit(&bar,0,0) == SDL_HITTEST_RESIZE_TOPLEFT);
-    assert(hit(&bar,969,584) == SDL_HITTEST_RESIZE_BOTTOMRIGHT);
+    assert(hit(&bar,969,572) == SDL_HITTEST_RESIZE_BOTTOMRIGHT);
     assert(hit(&bar,4,200) == SDL_HITTEST_RESIZE_LEFT);
     assert(hit(&bar,5,200) == SDL_HITTEST_NORMAL);
-    assert(hit(&bar,964,579) == SDL_HITTEST_NORMAL);
+    assert(hit(&bar,964,567) == SDL_HITTEST_NORMAL);
     SDL_SetModState(KMOD_ALT);
     assert(hit(&bar,5,200) == SDL_HITTEST_DRAGGABLE);
     assert(hit(&bar,944,20) == SDL_HITTEST_NORMAL);
     SDL_SetModState(KMOD_NONE);
 
-    SDL_Rect p = game_picture(&bar,320,240);
-    assert(p.x == 125 && p.y == 40 && p.w == 720 && p.h == 540);
-    SDL_Event e = button(&bar,SDL_MOUSEBUTTONDOWN,485,310,0);
+    SDL_Rect p = game_picture(&bar,320,240,NULL);
+    assert(p.x == 125 && p.y == BAR_H && p.w == 720 && p.h == 540);
+    SDL_Event e = button(&bar,SDL_MOUSEBUTTONDOWN,485,BAR_H+270,0);
     assert(e.button.x == 160 && e.button.y == 120);
-    e = button(&bar,SDL_MOUSEBUTTONUP,844,579,0);
+    e = button(&bar,SDL_MOUSEBUTTONUP,844,567,0);
     assert(e.button.x == 319 && e.button.y == 239);
-    e = button(&bar,SDL_MOUSEBUTTONDOWN,125,40,0);
+    e = button(&bar,SDL_MOUSEBUTTONDOWN,125,BAR_H,0);
     assert(e.button.x == 0 && e.button.y == 0);
     button(&bar,SDL_MOUSEBUTTONUP,944,20,0); /* release over close */
     assert(!bar.pressed);
 
-    p = game_picture(&bar,1920,1080);
-    assert(p.x == 5 && p.y == 40 && p.w == 960 && p.h == 540);
+    p = game_picture(&bar,1920,1080,NULL);
+    assert(p.x == 5 && p.y == BAR_H && p.w == 960 && p.h == 540);
     e.type = SDL_MOUSEMOTION;
     e.motion.x = 580;
-    e.motion.y = 310;
+    e.motion.y = BAR_H+270;
     assert(!game_event(&bar,&e,1920,1080,0));
     assert(e.motion.x == 1150 && e.motion.y == 540);
     button(&bar,SDL_MOUSEBUTTONDOWN,944,20,1);
-    button(&bar,SDL_MOUSEBUTTONUP,485,310,1); /* cancel */
+    button(&bar,SDL_MOUSEBUTTONUP,485,BAR_H+270,1); /* cancel */
     assert(!bar.pressed);
     button(&bar,SDL_MOUSEBUTTONDOWN,944,20,1);
     e = button(&bar,SDL_MOUSEBUTTONUP,944,20,0);
     assert(e.type == SDL_QUIT);
+
+    assert(BAR_H == 28 && control(970,CLOSE).h >= 20 && control(970,MINIMISE).h >= 20);
+    const int sizes[][2] = {{1280,720},{1920,1080},{1000,700},{997,563}};
+    for (unsigned i=0; i<SDL_arraysize(sizes); ++i) {
+        grid(&bar,sizes[i][0],sizes[i][1],320,240);
+        grid(&bar,sizes[i][0],sizes[i][1],1920,1080);
+    }
 
     /* Startup windows keep the outline of their stone and fire. */
     for (int sky = 0; sky <= 1; ++sky) {

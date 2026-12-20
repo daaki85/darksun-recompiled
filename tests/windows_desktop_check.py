@@ -232,8 +232,8 @@ def calendar_only(a):
         hwnd, title, gpid, (x, y, cw, ch) = game
         print(f"game window {title!r} pid {gpid} at {x},{y} {cw}x{ch}", flush=True)
         # Both runs request 960x540. Earlier builds have no game frame.
-        if (cw, ch) == (970, 585):
-            x, y, cw, ch = x + 5, y + 40, cw - 10, ch - 45
+        if (cw, ch) == (970, 573):
+            x, y, cw, ch = x + 5, y + 28, cw - 10, ch - 33
         scale = min(cw / 1920, ch / 1080)
         ox, oy = x + (cw - 1920 * scale) / 2, y + (ch - 1080 * scale) / 2
 
@@ -337,8 +337,8 @@ def main():
         hwnd, title, gpid, (x, y, cw, ch) = game
         print(f"game window {title!r} pid {gpid} at {x},{y} {cw}x{ch}", flush=True)
         # Both runs request 960x540. Earlier builds have no game frame.
-        if (cw, ch) == (970, 585):
-            x, y, cw, ch = x + 5, y + 40, cw - 10, ch - 45
+        if (cw, ch) == (970, 573):
+            x, y, cw, ch = x + 5, y + 28, cw - 10, ch - 33
         scale = min(cw / 1920, ch / 1080)
         ox, oy = x + (cw - 1920 * scale) / 2, y + (ch - 1080 * scale) / 2
 
