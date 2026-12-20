@@ -79,7 +79,7 @@ int main(int argc, char **argv)
         fclose(f);
         SDL_Delay(60);
         assert(SDL_AddTimer(10, keys, NULL));
-        calendar_poll(ren);
+        calendar_poll(ren,NULL);
         assert(SDL_AtomicGet(&pause_state) == RUNNING);
         env[0] = first;
         /* Left from Dominary wraps to the last page. */

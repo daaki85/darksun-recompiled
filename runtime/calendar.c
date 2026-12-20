@@ -3,6 +3,7 @@
  * game thread parks before its next timer poll and needs no Loader to exit. */
 #include "wide.h"
 #include "calendar.h"
+#include "titlebar.h"
 #include <SDL.h>
 #include <stdlib.h>
 #include <string.h>
@@ -63,25 +64,23 @@ static int button(const Uint8 *header, int x, int y)
     return -1;
 }
 
-static void display(SDL_Renderer *ren, SDL_Texture *tex, const Uint8 *header,
+static void display(TitleBar *bar, SDL_Renderer *ren, SDL_Texture *tex, const Uint8 *header,
                     const Uint8 *pages, int w, int h)
 {
-    int old_w, old_h, today = header[5], page = today, drawn = -1;
-    SDL_RenderGetLogicalSize(ren, &old_w, &old_h);
-    SDL_RenderSetLogicalSize(ren, w, h);
-    int cursor = SDL_ShowCursor(SDL_ENABLE);
+    int today = header[5], page = today, drawn = -1;
+    int cursor = SDL_ShowCursor(SDL_QUERY);
+    SDL_ShowCursor(SDL_ENABLE);
     int down = -1, done = 0;
     while (!done) {
         if (page != drawn) {
             if (SDL_UpdateTexture(tex, NULL, pages + page*w*h*3, w*3)) break;
             drawn = page;
         }
-        SDL_RenderClear(ren);
-        if (SDL_RenderCopy(ren, tex, NULL, NULL)) break;
-        SDL_RenderPresent(ren);
+        game_present(bar,ren,tex,NULL,w,h);
         bios_status();
         SDL_Event e;
         if (!SDL_WaitEventTimeout(&e, 50)) continue;
+        if (game_event(bar,&e,w,h,1)) continue;
         int action = -1;
         if (e.type == SDL_QUIT) {
             SDL_PushEvent(&e);
@@ -109,10 +108,9 @@ static void display(SDL_Renderer *ren, SDL_Texture *tex, const Uint8 *header,
         }
     }
     SDL_ShowCursor(cursor);
-    SDL_RenderSetLogicalSize(ren, old_w, old_h);
 }
 
-void calendar_poll(SDL_Renderer *ren)
+void calendar_poll(SDL_Renderer *ren, TitleBar *bar)
 {
     static uint64_t next;
     if (!path || host_us() < next) return;
@@ -137,7 +135,7 @@ void calendar_poll(SDL_Renderer *ren)
             SDL_AtomicSet(&pause_state, REQUESTED);
             uint64_t until = host_us() + 500000;
             while (SDL_AtomicGet(&pause_state) == REQUESTED && host_us() < until) SDL_Delay(1);
-            if (SDL_AtomicGet(&pause_state) == PAUSED) display(ren, tex, header, pages, w, h);
+            if (SDL_AtomicGet(&pause_state) == PAUSED) display(bar, ren, tex, header, pages, w, h);
             SDL_AtomicSet(&pause_state, RUNNING);
             SDL_DestroyTexture(tex);
         }

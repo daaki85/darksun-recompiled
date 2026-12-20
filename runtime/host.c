@@ -13,6 +13,7 @@
  */
 #include "wide.h"
 #include "calendar.h"
+#include "titlebar.h"
 #include "wide_creation.h"
 #include "build.h"
 #include <SDL.h>
@@ -373,26 +374,6 @@ void host_exit(int code)
     exit(code);
 }
 
-/* The game's window has no title bar and no frame (Daaki, 2026-12-19). With Alt held, a drag moves
- * it, and a drag within a few pixels of an edge or corner resizes it; the game never sees those
- * clicks. Without Alt every click is the game's (the map's edge scrolling included). Full screen
- * (F11, Alt+Enter) is never dragged. Closing is the game's own quit, or Alt+F4. */
-static SDL_HitTestResult alt_drag(SDL_Window *w, const SDL_Point *pt, void *data)
-{
-    (void)data;
-    if (SDL_GetWindowFlags(w) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_FULLSCREEN_DESKTOP)) return SDL_HITTEST_NORMAL;
-    if (!(SDL_GetModState() & KMOD_ALT)) return SDL_HITTEST_NORMAL;
-    enum { EDGE = 12 };
-    int ww, wh;
-    SDL_GetWindowSize(w, &ww, &wh);
-    int left = pt->x < EDGE, right = pt->x >= ww - EDGE, top = pt->y < EDGE, bottom = pt->y >= wh - EDGE;
-    if (top) return left ? SDL_HITTEST_RESIZE_TOPLEFT : right ? SDL_HITTEST_RESIZE_TOPRIGHT : SDL_HITTEST_RESIZE_TOP;
-    if (bottom) return left ? SDL_HITTEST_RESIZE_BOTTOMLEFT : right ? SDL_HITTEST_RESIZE_BOTTOMRIGHT : SDL_HITTEST_RESIZE_BOTTOM;
-    if (left) return SDL_HITTEST_RESIZE_LEFT;
-    if (right) return SDL_HITTEST_RESIZE_RIGHT;
-    return SDL_HITTEST_DRAGGABLE;
-}
-
 int host_run(int headless, double seconds, const char *shots, const char *input)
 {
     g_headless = headless;
@@ -414,6 +395,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     uint64_t previous_present = 0;
     int bench = headless && getenv("DS_WIDE_STATS") != NULL;
     parse_input(input);
+    TitleBar bar = {0};
     SDL_Window *win = NULL; SDL_Renderer *ren = NULL; SDL_Texture *tex = NULL, *wide_tex = NULL;
     static int full;                                /* full screen now (F11, or dsun.ini's fullscreen=1) */
     if (!headless) {
@@ -425,16 +407,19 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, g_scale_linear ? "linear" : "nearest");
         char title[200];                             /* (the game's title: "... (Obsidian Edition)" with the mod) */
         snprintf(title, sizeof title, "Dark Sun Recompiled - %s", g_game ? g_game->title : "");
+        /* SDL 2.30 otherwise omits WS_THICKFRAME on borderless windows.
+         * Windows then ignores even a successful corner hit test. */
+        SDL_SetHint("SDL_BORDERLESS_RESIZABLE_STYLE", "1");
         win = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                               ww, wh, SDL_WINDOW_RESIZABLE | SDL_WINDOW_BORDERLESS |
+                               ww+2*GRIP, wh+BAR_H+GRIP, SDL_WINDOW_RESIZABLE | SDL_WINDOW_BORDERLESS |
                                (full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
         if (!win) {                              /* (said, not a window that comes and goes: issue #49) */
             char m[600]; snprintf(m, sizeof m, "Your computer said: %s", SDL_GetError());
             tell_player(0, g_game, "The game's window couldn't open", m, NULL);
             return 1;
         }
-        if (SDL_SetWindowHitTest(win, alt_drag, NULL) != 0)
-            fprintf(stderr, "[host] no Alt+drag to move the window (%s)\n", SDL_GetError());
+        SDL_SetWindowMinimumSize(win,320+2*GRIP,200+BAR_H+GRIP);
+        bar_open(&bar,win);
         ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_PRESENTVSYNC);
         if (!ren) {                              /* no graphics driver for it (a virtual machine, a remote desktop) */
             fprintf(stderr, "[host] no accelerated renderer (%s): the software one\n", SDL_GetError());
@@ -443,7 +428,6 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         if (ren) {
             SDL_RendererInfo ri;
             if (SDL_GetRendererInfo(ren, &ri) == 0) fprintf(stderr, "[host] renderer %s, video driver %s\n", ri.name, SDL_GetCurrentVideoDriver());
-            SDL_RenderSetLogicalSize(ren, 320, 240);
             tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 640, 400);
         }
         if (!ren || !tex) {
@@ -463,14 +447,16 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     double next_shot = 1.0;
     int shot = 0;
     while (g_exit_code < 0) {
-        if (!headless && !g_mb) calendar_poll(ren);
+        if (!headless && !g_mb) calendar_poll(ren,&bar);
         double now = host_us() / 1e6;
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
+            if (win && game_event(&bar,&e,showing_wide ? WIDE_OUTPUT_W : pw,
+                                  showing_wide ? WIDE_OUTPUT_H : pw*3/4,0)) continue;
             if (e.type == SDL_QUIT) {
                 /* the window as it is, for next time (dsun.ini: window=, fullscreen=) */
                 int cw, ch; SDL_GetWindowSize(win, &cw, &ch);
-                if (!full && cw > 0 && ch > 0) host_remember_window(cw, ch);
+                if (!full && cw > 2*GRIP && ch > BAR_H+GRIP) host_remember_window(cw-2*GRIP, ch-BAR_H-GRIP);
                 host_remember_fullscreen(full);
                 host_exit(0);
             }
@@ -480,8 +466,11 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                          (e.key.keysym.scancode == SDL_SCANCODE_F11 ||
                           (e.key.keysym.scancode == SDL_SCANCODE_RETURN && (e.key.keysym.mod & KMOD_ALT)));
             if (fs_key) {
-                full = !full;
-                SDL_SetWindowFullscreen(win, full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+                if (!SDL_SetWindowFullscreen(win, full ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP)) {
+                    full = !full;
+                    bar.hover = bar.pressed = 0;
+                    SDL_ShowCursor(SDL_DISABLE);
+                }
             }
             if (e.type == SDL_KEYDOWN && !e.key.repeat &&
                 (!fs_key || e.key.keysym.scancode == SDL_SCANCODE_F11)) {
@@ -595,20 +584,14 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                                              WIDE_OUTPUT_W, WIDE_OUTPUT_H);
             if (showing_wide && wide_tex) {
                 SDL_UpdateTexture(wide_tex, NULL, wide_pixels, WIDE_OUTPUT_W * 4);
-                SDL_RenderSetLogicalSize(ren, WIDE_OUTPUT_W, WIDE_OUTPUT_H);
-                SDL_RenderClear(ren);
-                SDL_RenderCopy(ren, wide_tex, NULL, NULL);
-                SDL_RenderPresent(ren);
+                game_present(&bar,ren,wide_tex,NULL,WIDE_OUTPUT_W,WIDE_OUTPUT_H);
             } else {
                 showing_wide = 0;
                 vga_render(px, &w, &h);
                 pw = w; ph = h;
                 SDL_Rect src = {0, 0, w, h};
                 SDL_UpdateTexture(tex, &src, px, w * 4);
-                SDL_RenderSetLogicalSize(ren, w, w * 3 / 4);               /* 4:3 */
-                SDL_RenderClear(ren);
-                SDL_RenderCopy(ren, tex, &src, NULL);
-                SDL_RenderPresent(ren);
+                game_present(&bar,ren,tex,&src,w,w*3/4);
             }
             if (measure_display) {
                 uint64_t end = host_us();

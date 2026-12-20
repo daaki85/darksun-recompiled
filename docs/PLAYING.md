@@ -89,7 +89,7 @@ program remembers it.
    The mod's Loader opens. The first start builds the mod's game: click **Build it**, and wait a few
    minutes more than for the game alone. Then the game starts beside the Loader, as it does in DOSBox.
 
-   ![The mod's Loader window, its status line saying it is building Shattered Lands (Obsidian Edition) for Dark Sun Recompiled, and the program's build window in front of it, marked OBSIDIAN EDITION](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/14-mod-building.png)
+   ![The build window for Shattered Lands marked OBSIDIAN EDITION, showing progress and time remaining](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/14-mod-building.png)
 
 The mod's *Start Obsidian Edition.bat* uses this program too once it is there
 ([how the Loader chooses](#the-obsidian-edition-mod)).
@@ -268,12 +268,12 @@ build did: it is the first file to look at when a build stops.
 Started with no option, the program opens the picker. Choose your game: under **Obsidian Edition**
 to play *Shattered Lands* or *Wake of the Ravager* with the mod (each button marked OBSIDIAN
 EDITION), or under **Without the mod** to play it as GOG ships it. Click a button, or press its
-number and then Return; a gold outline and arrow mark the button Return starts. Escape closes the
-picker.
+number and then Return; a gold outline and arrow mark the button Return starts. Click **Exit** or press Escape
+to close the picker.
 
-The program's windows have no Windows title bar. Drag the picker, the build question or the
-Building window by its stone frame (anywhere but a button) to move it. To move the game's window,
-hold **Alt** and drag it; hold Alt and drag near an edge or a corner to resize it.
+The picker, build question, messages and Building window have no title bar. On Windows the
+desktop shows through around the stone and the picker's fire. Drag anywhere on the artwork
+except a button to move the window. Escape hides the Building window while the build continues.
 
 When both games are found, a third heading, **Transfer a party**, follows. With the mod it has
 **Obsidian Loader** (the mod Loader's transfer, for a party played with the mod) and **SSI
@@ -391,7 +391,10 @@ folder could not be written, and the next start unpacks again.
   title, main menu, character creation without the mod and cut scenes at the same size on their
   own background.
   Set `DS_WIDE=0` to use the original 4:3 display throughout. **F11** or **Alt+Enter** switches to full
-  screen and back. **Alt+F4** closes the window and ends the game at once, without saving.
+  screen and back. Drag the game's stone title bar or hold **Alt** and drag the picture to move
+  the window. Drag its outer edges or corners to resize it. The bar and border disappear in
+  full screen. The two buttons minimise and close the game. Closing it or pressing **Alt+F4**
+  ends the game at once without saving your progress.
   The size and full screen are remembered for the next start in `dsun.ini`
   beside the program (`window=960x540`, `fullscreen=0`, `zoom=3`); another line,
   `scale=linear`, smooths the picture instead of the sharp pixels
