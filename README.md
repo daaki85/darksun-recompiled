@@ -73,7 +73,8 @@ find in the [issue tracker](https://github.com/daaki85/darksun-recompiled/issues
 [docs/STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md) has the details, and [CHANGELOG.md](https://github.com/daaki85/darksun-recompiled/blob/main/CHANGELOG.md) what changed.
 
 The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is
-0.2.7-alpha, for Windows and Linux, made for Obsidian Edition 2.21.7: the program's windows without Windows' title bar, the calendar opening from the date on Windows, and the wide creation board's pick windows fixed.
+0.2.8-alpha, for Windows and Linux, made for Obsidian Edition 2.21.8: a Dark Sun title bar on the game's window, the wide view's pointer and combat log each on a layer of their own, and the creation board's pick buttons side by side.
+0.2.7 took Windows' title bar off the program's windows, opened the calendar from the date on Windows and fixed the wide creation board's pick windows.
 0.2.6 brought the Merchants' Calendar and Tyrian birthdays in
 the game, the party transfer through the mod's Loader (the mod's items kept), a carved-stone picker and a build window
 that shows the real progress, clicks on the wide map no longer lost, and the fixes from Codex's review of the builder

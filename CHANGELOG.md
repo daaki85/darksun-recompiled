@@ -4,17 +4,40 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-**The picker drawn whole on Linux again** (#296)
+## 0.2.8 alpha (21 December 2026; for Obsidian Edition 2.21.8)
+
+**The wide view's pointer on a layer of its own** (#293)
+- The lifter marks both games' pointer calls; in wide mode a pointer draw's writes go to a mask and a colour
+  layer instead of the page, and the window places the layer at the mouse's place at every refresh, between
+  game frames too. The compositor's screen searches for stray pointer copies are gone.
+
+**Pointer faults the tests found** (#301, after the checker's glow fix #300)
+- Hover lights go out when the mouse leaves the game's screen (wide art, black bars, title bar); a resize posts
+  the mouse's new place at once; INT 33h function 04 no longer moves the game's point off the arrow.
+- #300: the leftover check leaves out the item icons' own glow (test tools only).
+
+**The combat log on its own layer** (#295)
+- The window draws the wide combat log just before the pointer and restores the covered map pixels after
+  presenting, so a repeated frame while scrolling leaves no doubled border.
+
+**Entry lists for the mod's new helpers** (#298, #299)
+- `ds1o-60d70fae` (mod #1184, Kalzith gone at the load) and `ds1o-c769a066` / `ds2o-66bf5d56` (mod #1192,
+  the combat log off while the map edge-scrolls in DOSBox).
+
+**Docs** (#302)
+- CLAUDE.md points to the mod's writing style guide for any game text.
+
+**The picker drawn whole on Linux again** (#297, issue #296)
 - The picker, build question and Building window are cut to the stone's shape on Windows only. On Linux (SDL 2.32,
   KDE Plasma, Wayland and X11 drivers) the shaped window painted white with a garbled strip; it is now a plain
   borderless window there, with the black around the stone, as before 0.2.7.
 
-**The wide creation board's pick buttons packed to the right** (Daaki, 2026-12-19)
+**The wide creation board's pick buttons packed to the right** (#290, Daaki, 2026-12-19)
 - SPELLS, PSIONICS and WEAPONS sit side by side against the parchment's right edge, only those due: one not
   due leaves no gap (PSIONICS alone, or SPELLS for a preserver with no discipline, used to sit where it would
   with the others beside it). The `*-mod-board-spells` and `*-mod-board-psionics` cases click the new places.
 
-**A Dark Sun title bar for the game**
+**A Dark Sun title bar for the game** (#285, Codex)
 - Drag the stone bar or Alt-drag the picture to move the game. Drag an outer edge or corner to
   resize it. The minimise and close buttons disappear with the bar in full screen.
 - The picker, questions, messages and Building window keep their stone outlines without a bar.
