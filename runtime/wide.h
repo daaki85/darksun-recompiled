@@ -78,6 +78,7 @@ extern unsigned ravager_native_objects, ravager_video_writes;
 void ravager_clear_sprites(void);
 void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels);
 void wide_pointer_tag(int on);
+void wide_cine_pointer(CPU *cpu, uint16_t pos);
 int wide_pointer_pixel(unsigned address, unsigned plane, uint8_t colour);
 void wide_vga_begin(void);
 void wide_vga_end(void);

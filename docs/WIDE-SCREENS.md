@@ -28,6 +28,10 @@ reads the clean pixels into its saved rectangle. Wake of the Ravager copies clea
 the other page through the VGA latches. A repeated item or spell icon in a slot is ordinary
 picture data. The compositor never searches for a matching icon.
 
+During the intro the mod draws its own arrow. The build reads the helper's cp_pass,
+cp_op and position symbols. The lifted call sends a word on the same port to identify
+a draw or an erase. Both leave the display page clean.
+
 The destination is at DS:A137h in Shattered Lands and DS:A10Dh in Wake of the Ravager.
 The tip is four bytes earlier. The game records the destination eight bytes later when it
 finishes. The host keeps the colours and mask from one completed call. When the game clips

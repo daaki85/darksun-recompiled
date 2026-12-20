@@ -950,8 +950,32 @@ static void light_world(CPU *cpu, int left, int top)
  * destination eight bytes before the position it records on return. */
 static WidePointer stroke, completed;
 static int capturing;
+static WidePointer cine, cine_draw;
+static enum { CINE_IDLE, CINE_DRAW, CINE_ERASE } cine_op;
+
+/* The helper saves the background and later restores pixels of the
+ * matching colour. Both writes stay off the clean display page. */
+void wide_cine_pointer(CPU *cpu, uint16_t pos)
+{
+    if (pos) {
+        cine_op = pos == 0xffff ? CINE_ERASE : CINE_DRAW;
+        if (cine_op == CINE_DRAW) {
+            memset(&cine_draw, 0, sizeof cine_draw);
+            cine_draw.at_x = cine_draw.tip_x = mem_read16(cpu, g_game->tsr_code, pos);
+            cine_draw.at_y = cine_draw.tip_y = mem_read16(cpu, g_game->tsr_code, pos+2);
+        }
+        vga_tag(1);
+    } else {
+        vga_tag(0);
+        if (cine_op == CINE_DRAW) wide_pointer_finish(&cine, &cine_draw);
+        else cine.have_shape = 0;
+        cine_op = CINE_IDLE;
+    }
+}
+
 void wide_pointer_tag(int on)
 {
+    if (cine_op) return;
     capturing = on;
     if (on) {
         memset(&stroke, 0, sizeof stroke);
@@ -969,6 +993,8 @@ void wide_pointer_tag(int on)
 
 int wide_pointer_pixel(unsigned address, unsigned plane, uint8_t colour)
 {
+    if (cine_op == CINE_ERASE) return 1;
+    if (cine_op == CINE_DRAW) return wide_pointer_write(&cine_draw, address, plane, colour);
     return capturing && wide_pointer_write(&stroke, address, plane, colour);
 }
 
@@ -983,7 +1009,7 @@ static struct {
 
 static void publish_picture(CPU *cpu)
 {
-    if (capturing) return;
+    if (capturing || cine_op) return;
     wide_vga_live(picture.pixels, picture.tags);
     wide_vga_palette(picture.palette);
     picture.screen = mem_read16(cpu, ds, screen_offset);
@@ -993,6 +1019,10 @@ static void publish_picture(CPU *cpu)
     picture.pointer = completed;
     picture.pointer.seen = completed.have_shape && !mem_read16(cpu, ds, ravager ? 0x332C : 0x3C46)
                            && mem_read16(cpu, ds, pointer_pos+0x40) != 0xffff;
+    if (cine.have_shape) {
+        picture.pointer = cine;
+        picture.pointer.seen = 1;
+    }
     const uint8_t *pic;
     int x, y;
     picture.pw = picture.ph = 0;

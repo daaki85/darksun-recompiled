@@ -379,6 +379,8 @@ def main(argv=None):
     hp_blit = hp_vals[0] if hp_vals else None
     # The plain games use the same drawing routines as the patched ones.
     pointer_offsets = {'ds1': 0x2964D, 'ds2': 0x2E062}
+    helper = img.layout.get('tsr') or {}
+    cine = helper.get('cine_pointer')
     hp_pointer = hp_vals[-1] if hp_vals else (res_base + pointer_offsets[TAG] if TAG in pointer_offsets else None)
     far_heap = {res_base + off: k for k, off in enumerate(FAR_HEAP.get(exe_size, ()))}
     # Each overlay module's name (runtime/code_names.h), by the segment the image gave it, and the
@@ -529,6 +531,11 @@ def main(argv=None):
             body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__body(CPU *cpu)', 1)
             body += (f'\nvoid {name}(CPU *cpu) {{ uint16_t _s = cpu->sp, _ss = cpu->ss, _bp = cpu->bp; '
                      f'{name}__body(cpu); recomp_sp_check(0x{lin:05X}, _s, _ss, _bp, cpu); }}')
+        if cine and lin == helper['load'] * 16 + cine['cp_pass']:
+            body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__cine(CPU *cpu)', 1)
+            body += (f'\nvoid {name}(CPU *cpu) {{ port_out16(cpu, PORT_POINTER_TAG, '
+                     f'mem_read8(cpu, g_game->tsr_code, 0x{cine["cp_op"]:04X}) ? 0xffff : 0x{cine["cp_x"]:04X}); '
+                     f'{name}__cine(cpu); port_out16(cpu, PORT_POINTER_TAG, 0); }}')
         if lin == hp_pointer:
             body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__pointer(CPU *cpu)', 1)
             body += (f'\n/* the game putting its pointer on: what it draws is kept over the program\'s panel */'

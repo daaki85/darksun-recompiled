@@ -385,6 +385,12 @@ uint16_t port_in16(CPU *cpu, uint16_t port)
 
 void port_out16(CPU *cpu, uint16_t port, uint16_t val)
 {
+    /* The lifted intro routine uses a word to distinguish its pointer
+     * from the game's byte tags. No port writes reach the guest. */
+    if (port == PORT_POINTER_TAG) {
+        if (!wide_drawing && wide_enabled()) wide_cine_pointer(cpu, val);
+        return;
+    }
     port_out8(cpu, port, (uint8_t)val);
     port_out8(cpu, (uint16_t)(port + 1), (uint8_t)(val >> 8));
     if (port == 0x3D4 && (uint8_t)val == 0x0C) wide_flip(cpu);
