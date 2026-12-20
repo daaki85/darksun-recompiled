@@ -6,11 +6,16 @@ them changes what the game is told or shown (`runtime/pointer_test.h`).
 
 ## In the program
 
-- `DS_POINTER_TRACE=FILE`: a CSV line for each mouse event the window takes (its window pixel before SDL's
-  renderer scaled it, the logical point SDL made of it and the logical size then, which conversion answered,
+- `DS_POINTER_TRACE=FILE`: a CSV line for each mouse event the window takes (its window pixel before
+  game_event, the logical point and the logical size then, which conversion answered,
   the game point handed over, the driver's ranged point, a move dropped) and for each picture shown (where the
   game says it drew its arrow and the mouse point it drew it for, the mode word, our arrow's tip and scale on
   the canvas and in the window, the zoom, the kind of view, how often the busy map was missed).
+- `--window` and `winresize` use the outer size. The runner subtracts the 28-pixel title bar,
+  two 5-pixel side grips and the 5-pixel bottom grip for `DS_WINDOW`. Window steps still use
+  raw pixels. The JSON and trace record the rectangle passed to SDL, including letterboxing.
+  Right and bottom are exclusive. Full screen has no frame. Outside the picture expect
+  `system_cursor=1` and `ours_drawn=0` in wide mode.
 - The window steps of `--input`, in window pixels (`-1` is the far edge): `winmove=X,Y` warps the system pointer
   (`SDL_WarpMouseInWindow`, so the motion comes back through the window system and SDL as a hand's),
   `winclick`, `winrclick`, `winmclick`, `windouble`, `winpress=X,Y,B` and `winrelease=X,Y,B` post the

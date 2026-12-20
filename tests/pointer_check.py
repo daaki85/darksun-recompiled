@@ -311,6 +311,19 @@ def check_shot(path, events, meta, library=None, every_shape=None):
         tips.append((s, wx, wy, k, share))
     row['arrows'] = len(tips)
     row['arrow_list'] = ' '.join(f'{s}x@{wx:.0f},{wy:.0f}' for s, wx, wy, k, share in tips)
+    outside = not (d['picture_left'] <= d['hand_x'] < d['picture_right'] and
+                   d['picture_top'] <= d['hand_y'] < d['picture_bottom'])
+    if d['wide'] and 'system_cursor' in d and outside:
+        # The bar and grips consume motion. The last game event can belong
+        # to a different place. Item icons can also match a carried sprite.
+        system = d['system_cursor'] and not d['ours_drawn']
+        row.update(rule2_drawn='pass' if system else 'fail',
+                   rule3_one='pass' if system and not tips else 'fail',
+                   result='pass' if system and not tips else 'fail',
+                   notes='outside picture, expect system cursor only')
+        if row['result'] == 'fail':
+            row['grade'] = 'major'
+        return row
     # an arrow whose tip is so near the picture's right or bottom edge that most of it is cut (as the game's own is
     # at its screen's edge) is not looked for
     hx, hy = to_canvas(d, d['hand_x'], d['hand_y'])
@@ -334,6 +347,9 @@ def check_shot(path, events, meta, library=None, every_shape=None):
     # rule 2: an arrow's tip within one window pixel of the hand (one drawn pixel at the drawn scale)
     tolerance = max(1.5, window_px * max(1, best[3] if best else 1))
     r2 = bool(best and best[0] <= tolerance) or (clipped and not tips) or too_soon
+    if d['wide'] and d.get('system_cursor'):
+        r2 = False
+        notes.append('system cursor over the picture')
     if too_soon:
         notes.append('too soon after the move to judge where')
     if not tips and not clipped:

@@ -110,11 +110,20 @@ def shift(steps, base):
     return ' '.join(out)
 
 
+def client_size(window):
+    """--window and winresize use outer pixels. DS_WINDOW names the space inside the frame."""
+    w, h = map(int, window.split('x'))
+    grip, bar = 5, 28  # runtime/titlebar.h
+    if w < 320 + 2 * grip or h < 200 + bar + grip:
+        raise ValueError('window too small for the minimum 320x200 game area')
+    return f'{w - 2 * grip}x{h - bar - grip}'
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--game', default='ds1o', choices=['ds1o', 'ds2o', 'ds1', 'ds2'])
     ap.add_argument('--save', help='a save of the mod\'s playtest/saves, loaded into slot 1 first')
-    ap.add_argument('--window', default='1280x720')
+    ap.add_argument('--window', default='1280x720', help='outer window size including the title bar and grips')
     ap.add_argument('--full', action='store_true', help='start full screen')
     ap.add_argument('--steps', default='', help='the window steps, times from the moment the game is ready')
     ap.add_argument('--steps-file', help='the steps in a file (one or more per line)')
@@ -181,7 +190,7 @@ def main():
         cmd += ['--game', folder, '--build', os.path.join(ROOT, 'build', 'ds2o'), '--cd', os.path.join(MOD, 'dos')]
     else:
         cmd += ['--game', folder, '--build', os.path.join(ROOT, 'build', a.game)]
-    env = dict(os.environ, DISPLAY=a.display, SDL_AUDIODRIVER='dummy', DS_WINDOW=a.window,
+    env = dict(os.environ, DISPLAY=a.display, SDL_AUDIODRIVER='dummy', DS_WINDOW=client_size(a.window),
                DS_FULLSCREEN='1' if a.full else '0', DS_POINTER_TRACE=os.path.join(out, 'trace.csv'),
                DS_WINDOW_SHOTS=os.path.join(out, 'shots'), DS_SHOT_SETTLE=a.settle)
     env.pop('DS_QUIET', None)

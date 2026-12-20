@@ -21,6 +21,7 @@ def main():
     ev = [i for i, r in enumerate(rows) if r['line'] == 'event']
     rows = rows[ev[1]:] if len(ev) > 1 else rows
     pics = events = drawn = far = dropped = busy = scaled = alone = 0
+    outside = cursor_errors = 0
     worst = []
     last_view = None
     last_event_t = -1.0
@@ -47,11 +48,21 @@ def main():
         if last_point and (r['game_x'], r['game_y']) != last_point and r['dropped'] != 'lock-missed':
             alone += 1
             last_point = (r['game_x'], r['game_y'])
+        width = int(r['window_w'] or 1920)
+        if r.get('picture_right') and last_view != '43':
+            left, top, right, bottom = (int(r['picture_' + k]) for k in ('left', 'top', 'right', 'bottom'))
+            width = right - left
+            inside = left <= int(hand[0]) < right and top <= int(hand[1]) < bottom
+            if not inside:
+                outside += 1
+                cursor_errors += r['system_cursor'] != '1' or r['ours_drawn'] == '1'
+                continue
+            cursor_errors += r['system_cursor'] == '1' or (r['own_pointer'] == '1' and r['ours_drawn'] != '1')
         if r['ours_drawn'] == '1' and still >= 2:
             drawn += 1
             dx = abs(int(r['ours_win_x']) - int(r['hand_win_x']))
             dy = abs(int(r['ours_win_y']) - int(r['hand_win_y']))
-            scale = int(r['ours_scale'] or 1) * int(r['window_w'] or 1920) / 1920
+            scale = int(r['ours_scale'] or 1) * width / 1920
             if max(dx, dy) > max(1.5, scale):
                 far += 1
                 if len(worst) < 12:
@@ -60,6 +71,7 @@ def main():
     print(f'{pics} pictures, {events} mouse events')
     print(f'our arrow drawn with the hand still: {drawn} pictures, {far} with its tip off the hand by more than a drawn pixel')
     print('\n'.join(worst))
+    print(f'outside the picture: {outside} frames, cursor visibility errors across all wide frames: {cursor_errors}')
     print(f'moves dropped: {dropped} ({busy} while the map was busy)')
     print(f'events scaled for another picture than the one shown: {scaled}')
     print(f'game point changed with no mouse event: {alone}')
