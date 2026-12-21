@@ -53,7 +53,8 @@ static void header(void)
     fprintf(trace_file, "t,line,sdl,win_x,win_y,logical_w,logical_h,logical_x,logical_y,answer,game_x,game_y,dropped,"
             "driver_x,driver_y,view,screen,zoom,game_drew_x,game_drew_y,game_tip_x,game_tip_y,mode,own_pointer,cover,"
             "host_map,off_game,ours_drawn,ours_x,ours_y,ours_scale,ours_win_x,ours_win_y,hand_win_x,hand_win_y,"
-            "window_w,window_h,full,lock_misses,picture_left,picture_top,picture_right,picture_bottom,system_cursor\n");
+            "window_w,window_h,full,lock_misses,picture_left,picture_top,picture_right,picture_bottom,system_cursor,"
+            "game_events,game_item_x,game_item_y,game_pointer_mode\n");
 }
 
 void ptest_init(SDL_Window *win)
@@ -141,12 +142,14 @@ void ptest_mouse_event(const SDL_Event *e, int gx, int gy, const char *dropped)
     window_state(&w, &h, &full);
     SDL_GetMouseState(&hx, &hy);
     unsigned misses = wide_enabled() ? wide_lock_misses() : 0;
+    int ge, ghx, ghy, gwhat;
+    wide_game_cells(&ge, &ghx, &ghy, &gwhat);
     const char *side = e->type == SDL_MOUSEMOTION || e->type == SDL_MOUSEWHEEL ? "" :
                        e->button.button == SDL_BUTTON_LEFT ? "-left" : e->button.button == SDL_BUTTON_RIGHT ? "-right" : "-middle";
-    fprintf(trace_file, "%.4f,event,%s%s,%d,%d,%d,%d,%d,%d,%s,%d,%d,%s,%d,%d,,,,,,,,,,,,,,,,,,,%d,%d,%d,%d,%d,%u,%d,%d,%d,%d,%d\n",
+    fprintf(trace_file, "%.4f,event,%s%s,%d,%d,%d,%d,%d,%d,%s,%d,%d,%s,%d,%d,,,,,,,,,,,,,,,,,,,%d,%d,%d,%d,%d,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
             SDL_GetTicks() / 1000.0, sdl, side, raw.wx, raw.wy, raw.lw, raw.lh, lx, ly, answer, gx, gy, dropped ? dropped : "",
             dx, dy, hx, hy, w, h, full, misses, picture.x, picture.y, picture.x + picture.w, picture.y + picture.h,
-            SDL_ShowCursor(SDL_QUERY) == SDL_ENABLE);
+            SDL_ShowCursor(SDL_QUERY) == SDL_ENABLE, ge, ghx, ghy, gwhat);
     answer = "";
 }
 
@@ -266,12 +269,14 @@ static void capture(SDL_Rect dst)
             }
             mouse_driver_point(&dx, &dy);
             unsigned misses = wide_enabled() ? wide_lock_misses() : 0;
-            fprintf(trace_file, "%.4f,picture,,,,,,,,,%d,%d,%s,%d,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d,%d,%d,%d,%d\n",
+            int ge, ghx, ghy, gwhat;
+            wide_game_cells(&ge, &ghx, &ghy, &gwhat);
+            fprintf(trace_file, "%.4f,picture,,,,,,,,,%d,%d,%s,%d,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
                     now, gx, gy, misses != misses_before ? "lock-missed" : "", dx, dy, wide ? r->view : "43",
                     r->screen, r->zoom, r->game_x, r->game_y, r->tip_x, r->tip_y, r->mode, r->own_pointer, r->cover,
                     r->host_map, r->off_game, r->drawn, r->drawn_x, r->drawn_y, r->drawn_scale, owx, owy, hx, hy,
                     w, h, full, misses, picture.x, picture.y, picture.x + picture.w, picture.y + picture.h,
-                    SDL_ShowCursor(SDL_QUERY) == SDL_ENABLE);
+                    SDL_ShowCursor(SDL_QUERY) == SDL_ENABLE, ge, ghx, ghy, gwhat);
             misses_before = misses;
             free(r);
         }
