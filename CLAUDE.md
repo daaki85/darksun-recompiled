@@ -28,7 +28,9 @@ themselves stay out, as below.
 **Game text.** Any line this program adds or changes that a player reads in the games' boxes
 (messages, labels, button words) follows the mod's
 [writing style guide](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/grey-isles/WRITING-STYLE.md)
-and its checklist (the user's rule, 2026-12-20).
+and its checklist (the user's rule, 2026-12-20). Read the guide in full before writing, not from
+memory, run every line through all of its checklist items, and say in the pull request which checks
+ran (the user's ask, 2026-12-21).
 
 **Game files.** This repository holds no game data or code (README.md): never commit the game's
 files, their data or anything extracted from them, or a link to a copy of them (screenshots of
