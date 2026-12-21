@@ -7,29 +7,30 @@ What changed, newest first. The dates are the commits'.
 **The wide shop's shelf names the good under the mouse** (#305, both games)
 - The merchant's wide shelf is drawn by the program, so the game never saw the mouse over it and its name
   strip stayed blank. A good on the game's own page now gets the game's point, and the game prints its name
-  as for any item; a good on another shelf page gets it after a quarter of a second's rest, the game's page
+  as for any item. A good on another shelf page gets it after a quarter of a second's rest, the game's page
   turned to it first. The strip keeps the last name when the mouse leaves, as the game's own shop does.
 
 **No hover light left on when the mouse leaves the game's picture** (#301, both games)
-- Over the wide view's own art beside a screen (the creation board's information panel, the inventory's
-  side), the black bars, the title bar or the window's edge, the game kept its last point, so the option,
-  portrait, backpack square or name line under it stayed lit. The game is now given a point with nothing to
-  light there; over the bars and the title bar the system pointer shows and the map doesn't scroll. A window
+- The game kept its last point when the mouse was over the wide view's own art beside a screen (the
+  creation board's information panel, the inventory's side), the black bars, the title bar or the window's
+  edge. The option, portrait, backpack square or name line under that point stayed lit. The game is now
+  given a point with nothing to light there. Over the bars and the title bar the system pointer shows and
+  the map doesn't scroll. A window
   drag, or a button held from the game, keeps the point.
-- After a resize with the mouse still, a click acted where the mouse had been before the resize; the
+- After a resize with the mouse still, a click acted where the mouse had been before the resize. The
   mouse's place is now taken again. A screen that centres the game's point as it opens (the inventory)
   no longer moves it away from the arrow at the mouse.
 
 **The combat log drawn beneath the pointer in the wide view** (#295, both games, with the mod)
-- The window draws the combat log just before the pointer and puts the map's pixels under both back after
-  showing the frame, so a frame repeated while the map scrolls can't leave a copy of the log's border on
-  the map (`tests/wide_panel_layer.c`).
+- The window draws the combat log just before the pointer, and after showing the frame it puts the map's
+  pixels under both back. A frame repeated while the map scrolls so can't leave a copy of the log's border
+  on the map (`tests/wide_panel_layer.c`).
 
 **The pointer on a layer of its own in the wide view** (#293, both games)
 - The game's own pointer routine now draws into a separate layer, kept off both of the game's display
-  pages, and the window draws it last at the mouse on every refresh, even between the game's frames: at 5×
+  pages. The window draws it last at the mouse on every refresh, even between the game's frames: at 5×
   on the map at every zoom, at the screen's or window's size elsewhere. The searches that hunted for stray
-  copies of the arrow in the picture are gone; Wake of the Ravager's SSI film, drawn with chained VGA
+  copies of the arrow in the picture are gone. Wake of the Ravager's SSI film, drawn with chained VGA
   writes, takes the same path. Outside the picture (the title bar, its grips, the black bars) only the
   system pointer shows. The 4:3 view (`DS_WIDE=0`) keeps the game's own drawing.
 - The pointer tests (#291, #300; [docs/POINTER-TESTS.md](docs/POINTER-TESTS.md)): a trace of every mouse

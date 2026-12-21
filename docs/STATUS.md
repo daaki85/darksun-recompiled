@@ -35,7 +35,7 @@ specialties before DONE), and every other window ([WIDE-SCREENS.md](WIDE-SCREENS
 [SHATTERED-LANDS-WIDE.md](SHATTERED-LANDS-WIDE.md), [RAVAGER-WIDE-MAP.md](RAVAGER-WIDE-MAP.md)). Play: the
 owner has played it on Windows in both games with the mod (the arena guard fight, the sequel's
 merchant). Tests: the regression cases run the classic picture, but for the wide creation board's eight
-(`*-mod-board-*`, `DS_WIDE=1`), and the wide view has its own unit checks (`tests/wide_*`) and pointer tests ([POINTER-TESTS.md](POINTER-TESTS.md)).
+(`*-mod-board-*`, `DS_WIDE=1`). The wide view has its own unit checks (`tests/wide_*`) and pointer tests ([POINTER-TESTS.md](POINTER-TESTS.md)).
 
 **Memory.** The overlays' code runs from above the first megabyte and the game's big blocks
 (its picture pool, sound buffers, the drivers) come from the upper memory that frees, so both games

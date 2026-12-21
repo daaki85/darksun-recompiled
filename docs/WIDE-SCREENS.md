@@ -44,16 +44,16 @@ board, window or screen. On the map it stays at 5× at every zoom. The 4:3 view 
 game's VGA drawing and the marks that put it over the combat log.
 
 Where no conversion takes the mouse (`wide_mouse`, then `wide_rim_point`), `wide_aside_point`
-gives the game a point with nothing to light, so no hover light stays on under a mouse that has
-left the game: over the wide art beside a screen or window (the creation board's information
-panel, the inventory's side) the top of the game's screen (160, `GAME_EDGE`); over the black bars
-of a window that isn't 16:9, on the map, the middle of the view (160, 100), so a point held at its
-edge doesn't go on scrolling. A move over the title bar or a grip takes the same point, unless the
-window is being dragged or a button is held from the game. The bars and the bar show the system
-pointer. The mouse's window place is posted again after a resize, and after the game sets its own
-point (INT 33h function 04, the inventory centring it as it opens) once the mouse has been seen
-over the window; a scripted point (`--input move=`) is left to the script (`runtime/host.c`,
-`hand_move`). The tools that check all this are in [POINTER-TESTS.md](POINTER-TESTS.md).
+gives the game a point with nothing to light. No hover light then stays on under a mouse that has
+left the game. Over the wide art beside a screen or window (the creation board's information
+panel, the inventory's side), the point is the top of the game's screen (160, `GAME_EDGE`). Over
+the black bars of a window that isn't 16:9, on the map, it is the middle of the view (160, 100), so
+a point held at its edge doesn't go on scrolling. A move over the title bar or a grip takes the
+same point, unless the window is being dragged or a button is held from the game. The black bars
+and the title bar show the system pointer. The mouse's window place is posted again after a
+resize. It is also posted after the game sets its own point (INT 33h function 04, the inventory
+centring it as it opens), once the mouse has been seen over the window. A scripted point
+(`--input move=`) is left to the script (`runtime/host.c`, `hand_move`). The tools that check all this are in [POINTER-TESTS.md](POINTER-TESTS.md).
 
 ## The inventory and shop board
 
@@ -63,8 +63,8 @@ lines moved onto it ink for ink (`runtime/wide_screens.c`); in a shop the mercha
 from its lists (`runtime/shop_shelf.c`). The game draws an item box a picture before it lists its
 window, so the board is taken from the newest of the last few pictures without the box.
 
-- **The item box** (15502) is drawn on a parchment docked where the character sheet is: the box's
-  picture, its name, its lines as labelled rows (Value, Weapon, Hands, Material, Hit,
+- **The item box** (15502) is drawn on a parchment docked where the character sheet is. It shows the
+  box's picture, its name, its lines as labelled rows (Value, Weapon, Hands, Material, Hit,
   Small / Large or Damage) and, after INFO, who can use it. INFO and the power square keep their own hit boxes
   there; a click elsewhere on the parchment closes the box, as on the game's own.
 - **The merchant's shelf** shows up to four of the game's six-item pages at once. With the mouse on a

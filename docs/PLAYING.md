@@ -402,10 +402,10 @@ folder could not be written, and the next start unpacks again.
   (`scale=nearest`, the default). Started from the Obsidian Edition's Loader, the size and full
   screen are the Loader's **Game window** choice instead (16:9 sizes with the wide view), which it
   passes as `DS_WINDOW=WxH` and `DS_FULLSCREEN=0|1`.
-- **The mouse** is the game's: the pointer is the game's own pointer, drawn
-  by the game (in the wide view the program draws it at the mouse, over everything, combat log
-  included). Over the title bar, the window's edges and the black bars of a window that isn't 16:9
-  the desktop's pointer shows instead, and nothing in the game stays lit under it. In a shop's wide
+- **The mouse** is the game's: the pointer is the game's own pointer, drawn by the game. In the
+  wide view the program draws it at the mouse, over everything, combat log included. Over the title
+  bar, the window's edges and the black bars of a window that isn't 16:9, the desktop's pointer
+  shows instead. Nothing in the game stays lit under it. In a shop's wide
   shelf the good under the mouse is named in the name strip, as in the game's own shop. The right
   button opens the games' pop-up menus (on the character roster, a right click on a slot gives NEW /
   ADD / CANCEL).
