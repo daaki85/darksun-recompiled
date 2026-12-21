@@ -1,0 +1,6 @@
+#!/bin/sh
+# An AppImage runs AppRun: start the program beside it (or under $APPDIR, as RecompLauncher unpacks it).
+# dsun's $ORIGIN rpath finds the SDL2 and C++ libraries beside it, and SDL_GetBasePath() returns this
+# folder, so builder/ and build/ sit beside it exactly as in the unpacked tarball.
+d=${0%/*}; [ "$d" = "$0" ] && d=.
+exec "${APPDIR:-$d}/dsun" "$@"

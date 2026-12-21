@@ -143,7 +143,7 @@ game's data files from your GOG installation as it plays.
   contains none of the games' code or data. Each game is recognised by the size of
   its `DSUN.EXE` (611,408 bytes for Shattered Lands, 634,416 for Wake of the
   Ravager, GOG's versions).
-- **Windows 10 or 11, 64-bit**, or a Linux with SDL2. There is no macOS
+- **Windows 10 or 11, 64-bit**, or an x86-64 Linux (the Linux downloads carry SDL2). There is no macOS
   build.
 - A mouse. The games are played with the mouse and a few keys.
 - About 150 MB free beside the program for the games it builds (some 40 MB
@@ -169,22 +169,13 @@ beside the program.
 
 ## Installing on Linux
 
-Download `darksun-recompiled-linux-x64.tar.gz` (every release since the 0.2.0 alpha) on an x86-64 desktop, or build it from source: [BUILDING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/BUILDING.md). The launcher uses SDL2.
-The builder uses Python 3 and GCC with the C development headers. The Obsidian Edition also
-uses NASM and its Python Loader uses Tkinter. TinyCC is an optional fallback and runs the
-game at about a third of GCC's speed.
-
-- Ubuntu 22.04 or newer: `sudo apt install libsdl2-2.0-0 python3 build-essential nasm python3-tk`.
-- Fedora: `sudo dnf install 'libSDL2-2.0.so.0()(64bit)' python3 gcc glibc-devel nasm python3-tkinter`.
-- Steam Deck Desktop Mode, or any of these desktops without administrator access: use
-  the Linux x86-64 [Miniforge installer](https://github.com/conda-forge/miniforge/releases)
-  in your home folder. In Konsole, with the default installation location:
-
-  ```sh
-  source ~/miniforge3/bin/activate
-  conda create -y -n darksun -c conda-forge python=3.12 tk gcc_linux-64 nasm sdl2
-  conda activate darksun
-  ```
+Each release has two Linux downloads (x86-64): `darksun-recompiled-linux-x64.tar.gz` and
+`darksun-recompiled-linux-x64.AppImage`, the same folder packed both ways. Both carry everything the
+program and the builder need: SDL2 and the C++ and GCC runtime libraries beside `dsun`, and the
+builder's own Python 3 and GCC (with TinyCC as the fallback). Playing the base games needs neither
+SDL2, Python nor GCC installed beforehand, nor administrator access, nor the network. The Obsidian
+Edition's Loader still needs Python 3 with Tkinter and NASM, as before (below). Or build it from
+source: [BUILDING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/BUILDING.md).
 
 Extract the whole archive into a writable folder and start the picker from the terminal:
 
@@ -195,19 +186,29 @@ cd darksun-recompiled
 ./dsun
 ```
 
-With Miniforge, activate the environment each time and start with
-`LD_LIBRARY_PATH="$CONDA_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ./dsun`
-so the launcher can find its SDL2. GCC comes from the activated environment's `CC`.
-The first build writes `build/<game>/game.so` beside the launcher. The archive needs
-neither FUSE nor changes to the Steam Deck's read-only system partition.
+RecompLauncher installs the AppImage itself: it unpacks the AppImage into its library and runs its
+`AppRun`. To start the AppImage by hand, unpack it first, because the program writes the game's
+build beside itself and an AppImage mounted by FUSE is read-only:
+
+```sh
+chmod +x ~/Downloads/darksun-recompiled-linux-x64.AppImage
+~/Downloads/darksun-recompiled-linux-x64.AppImage --appimage-extract
+./squashfs-root/AppRun
+```
+
+The first build writes `build/<game>/game.so` beside the launcher. Neither download needs FUSE nor
+changes to the Steam Deck's read-only system partition.
 
 Install your own supported games first. For another Steam library or a custom Heroic
-location, pass `./dsun --game "/path/to/folder containing DSUN.EXE"`. For the mod,
-extract beside or inside its `obsidian-edition` directory and select an Obsidian button.
-The picker starts `python3 -m dsloader launch` in that directory with the selected
-game and the absolute path to this launcher. Set `PYTHON` to choose another interpreter.
-Run `python3 -m tkinter` to check that it opens a window. The separate `--mod` option
-starts the mod's already-prepared files directly; use the picker for the Loader window.
+location, pass `./dsun --game "/path/to/folder containing DSUN.EXE"` (or
+`./squashfs-root/AppRun --game "..."` for an unpacked AppImage). For the Obsidian Edition, also
+install NASM and Python 3 with Tkinter (for example `sudo apt install nasm python3-tk` or
+`sudo dnf install nasm python3-tkinter`; the bundled Python has no Tkinter), extract beside or
+inside the mod's `obsidian-edition` directory and select an Obsidian button. The picker starts
+`python3 -m dsloader launch` in that directory with the selected game and the absolute path to this
+launcher. Set `PYTHON` to choose another interpreter. Run `python3 -m tkinter` to check that it opens
+a window. The separate `--mod` option starts the mod's already-prepared files directly; use the
+picker for the Loader window.
 
 ## The first start: building the game
 
@@ -225,7 +226,7 @@ first time you start that game:
    one Return presses (Left and Right move it).
 2. A window shows the builder's steps: it reads the game's `DSUN.EXE`,
    finds its routines, translates them to C, translates the sound drivers,
-   and compiles the result with GCC (from your environment on Linux, bundled on Windows).
+   and compiles the result with GCC (bundled on Windows and Linux).
    If GCC fails and TinyCC is available, the builder tries TinyCC. It builds in seconds,
    and the resulting game runs at about a third of GCC's speed. On a slow PC it can be slower than DOSBox.
    The window's meter and the lines under it move every second while it works: how far it is in all,

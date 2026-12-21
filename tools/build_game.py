@@ -369,8 +369,12 @@ def find(folder, name, exact_wins=True):
 def run(args, step=None):
     """One of the tools, with this Python; its output goes to the log (the last lines shown)."""
     # (run through runpy with tools/ put on the path by hand: the release's embeddable Python
-    # does not put a script's own folder on it, and the tools import each other)
-    cmd = [sys.executable, '-c', 'import runpy, sys; sys.path.insert(0, sys.argv[1]); sys.argv = sys.argv[2:]; '
+    # does not put a script's own folder on it, and the tools import each other. The release's own
+    # Python runs with -E -s like the builder itself, so PYTHON* variables and user site cannot change it.)
+    python = [sys.executable]
+    if os.path.abspath(sys.executable).startswith(os.path.join(ROOT, 'python') + os.sep):
+        python += ['-E', '-s']
+    cmd = python + ['-c', 'import runpy, sys; sys.path.insert(0, sys.argv[1]); sys.argv = sys.argv[2:]; '
            'runpy.run_path(sys.argv[0], run_name="__main__")', TOOLS, os.path.join(TOOLS, args[0])] + list(args[1:])
     env = dict(os.environ)
     nasm_dir = os.path.join(ROOT, 'nasm')
@@ -548,6 +552,11 @@ def helper_seeds(out, helper):
 
 
 # ---- the compiler -----------------------------------------------------------------------------------
+def runnable(p):
+    """A compiler path: present, and executable here (Windows only checks that it exists)."""
+    return os.path.exists(p) and (os.name == 'nt' or os.access(p, os.X_OK))
+
+
 def compiler(want=None):
     """[command, kind]: --cc, else $CC, else the release's GCC (builder/gcc), else its TinyCC
     (builder/tcc), else gcc, cc or tcc on the PATH. kind is 'cc' (GCC's options) or 'tcc'."""
@@ -564,24 +573,23 @@ def compiler(want=None):
         if given and given.strip():
             cmd = command(given)
             return cmd, kind_of(cmd[0])
-    for p in (os.path.join(ROOT, 'gcc', 'mingw64', 'bin', 'gcc.exe'), os.path.join(ROOT, 'tcc', 'tcc.exe'),
-              os.path.join(ROOT, 'tcc', 'tcc')):
-        if os.path.exists(p):
+
+    for p in (os.path.join(ROOT, 'gcc', 'mingw64', 'bin', 'gcc.exe'), os.path.join(ROOT, 'gcc', 'bin', 'gcc'),
+              os.path.join(ROOT, 'tcc', 'tcc.exe'), os.path.join(ROOT, 'tcc', 'tcc')):
+        if runnable(p):
             return [p], kind_of(p)
     for name in ('gcc', 'cc', 'tcc'):
         p = shutil.which(name)
         if p:
             return [p], kind_of(name)
-    if os.name != 'nt':
-        raise BuildError('install GCC and the C development headers, or activate the Linux environment in PLAYING.md')
-    raise BuildError('no C compiler: the release carries TinyCC in builder/tcc (unzip it again, whole), '
+    raise BuildError('no C compiler: the release carries GCC and TinyCC in builder/ (unzip it again, whole), '
                      'or set CC')
 
 
 def fallback_tcc():
     """The release's TinyCC, or tcc on the PATH: what a failed GCC build falls back on."""
     for p in (os.path.join(ROOT, 'tcc', 'tcc.exe'), os.path.join(ROOT, 'tcc', 'tcc'), shutil.which('tcc')):
-        if p and os.path.exists(p):
+        if p and runnable(p):
             return p
     return None
 
@@ -688,7 +696,10 @@ def elapsed(seconds):
 
 
 def run_compiler(cwd, argv):
-    p = run_saying(argv, cwd=cwd, creationflags=NO_WINDOW, env=compiler_env(argv))
+    try:
+        p = run_saying(argv, cwd=cwd, creationflags=NO_WINDOW, env=compiler_env(argv))
+    except OSError as e:
+        raise BuildError(f'{argv[0]}: {e}')
     if LOG and p.stdout.strip():
         LOG.write(p.stdout); LOG.flush()
     if p.returncode != 0:

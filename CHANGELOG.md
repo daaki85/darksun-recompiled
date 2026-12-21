@@ -4,6 +4,17 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A Linux release that needs nothing installed, as a tarball and an AppImage**
+- `darksun-recompiled-linux-x64.tar.gz` now carries what the builder and the program need, as the
+  Windows zip does: SDL2 and the C++ and GCC runtime libraries beside `dsun` (found through an
+  `$ORIGIN` run path), and `builder/` with a trimmed Python 3 (python-build-standalone) that runs
+  `tools/build_game.py`, a cut-down Ubuntu 22.04 GCC and a native TinyCC as its fallback. Stock
+  Linux, Steam Deck Desktop Mode and RecompLauncher's Flatpak no longer need system SDL2, Python or
+  GCC to play the base games; the Obsidian Edition still needs NASM and Tkinter.
+- Each Linux release also has `darksun-recompiled-linux-x64.AppImage`: the same folder with
+  `AppRun`, a desktop entry and an icon, what RecompLauncher installs, with a repository
+  `recomplauncher.json` at its root when there is one. Nothing is downloaded at first start.
+
 **The wide shop's shelf names the good under the mouse** (#305, both games)
 - The merchant's wide shelf is drawn by the program, so the game never saw the mouse over it and its name
   strip stayed blank. A good on the game's own page now gets the game's point, and the game prints its name
