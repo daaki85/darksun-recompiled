@@ -20,9 +20,11 @@ What changed, newest first. The dates are the commits'.
 - The window draws the wide combat log just before the pointer and restores the covered map pixels after
   presenting, so a repeated frame while scrolling leaves no doubled border.
 
-**Entry lists for the mod's new helpers** (#298, #299)
-- `ds1o-60d70fae` (mod #1184, Kalzith gone at the load) and `ds1o-c769a066` / `ds2o-66bf5d56` (mod #1192,
-  the combat log off while the map edge-scrolls in DOSBox).
+**Entry lists for the mod's new helpers** (#298, #299, #304, #306)
+- `ds1o-60d70fae` (mod #1184, Kalzith gone at the load); `ds1o-c769a066` / `ds2o-66bf5d56` (mod #1192,
+  the combat log off while the map edge-scrolls in DOSBox); `ds1o-d1f2965d` / `ds2o-bc55f902` (mod #1187,
+  Body Weaponry a broadsword and the spells by the books); `ds1o-5c6cf0f8` / `ds2o-688864f0` (mod #1211,
+  room in both helpers' segments): the lists 2.21.8's helpers use.
 
 **Docs** (#302)
 - CLAUDE.md points to the mod's writing style guide for any game text.
