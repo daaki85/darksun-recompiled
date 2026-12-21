@@ -6,34 +6,53 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.2.8 alpha (21 December 2026; for Obsidian Edition 2.21.8)
 
-**The wide view's pointer on a layer of its own** (#293)
-- The lifter marks both games' pointer calls; in wide mode a pointer draw's writes go to a mask and a colour
-  layer instead of the page, and the window places the layer at the mouse's place at every refresh, between
-  game frames too. The compositor's screen searches for stray pointer copies are gone.
+**The wide shop's shelf names the good under the mouse** (#305, both games)
+- The merchant's wide shelf is drawn by the program, so the game never saw the mouse over it and its name
+  strip stayed blank. A good on the game's own page now gets the game's point, and the game prints its name
+  as for any item. A good on another shelf page gets it after a quarter of a second's rest, the game's page
+  turned to it first. The strip keeps the last name when the mouse leaves, as the game's own shop does.
 
-**A merchant's shelf names its goods in the wide view** (#305, both games)
-- The wide shelf's cells put the game's point on the good under the mouse, so the game prints its name; a good
-  on another page turns the page first (after a quarter-second rest), and the name stays when the mouse leaves.
-- The pointer trace logs the game's own mouse cells (`game_events`, `game_item_x/y`, `game_pointer_mode`), and
-  the checker knows the answers `shelf` and `shelf-other`.
+**No hover light left on when the mouse leaves the game's picture** (#301, both games)
+- The game kept its last point when the mouse was over the wide view's own art beside a screen (the
+  creation board's information panel, the inventory's side), the black bars, the title bar or the window's
+  edge. The option, portrait, backpack square or name line under that point stayed lit. The game is now
+  given a point with nothing to light there. Over the bars and the title bar the system pointer shows and
+  the map doesn't scroll. A window
+  drag, or a button held from the game, keeps the point.
+- After a resize with the mouse still, a click acted where the mouse had been before the resize. The
+  mouse's place is now taken again. A screen that centres the game's point as it opens (the inventory)
+  no longer moves it away from the arrow at the mouse.
 
-**Pointer faults the tests found** (#301, after the checker's glow fix #300)
-- Hover lights go out when the mouse leaves the game's screen (wide art, black bars, title bar); a resize posts
-  the mouse's new place at once; INT 33h function 04 no longer moves the game's point off the arrow.
-- #300: the leftover check leaves out the item icons' own glow (test tools only).
+**The combat log drawn beneath the pointer in the wide view** (#295, both games, with the mod)
+- The window draws the combat log just before the pointer, and after showing the frame it puts the map's
+  pixels under both back. A frame repeated while the map scrolls so can't leave a copy of the log's border
+  on the map (`tests/wide_panel_layer.c`).
 
-**The combat log on its own layer** (#295)
-- The window draws the wide combat log just before the pointer and restores the covered map pixels after
-  presenting, so a repeated frame while scrolling leaves no doubled border.
+**The pointer on a layer of its own in the wide view** (#293, both games)
+- The game's own pointer routine now draws into a separate layer, kept off both of the game's display
+  pages. The window draws it last at the mouse on every refresh, even between the game's frames: at 5×
+  on the map at every zoom, at the screen's or window's size elsewhere. The searches that hunted for stray
+  copies of the arrow in the picture are gone. Wake of the Ravager's SSI film, drawn with chained VGA
+  writes, takes the same path. Outside the picture (the title bar, its grips, the black bars) only the
+  system pointer shows. The 4:3 view (`DS_WIDE=0`) keeps the game's own drawing.
+- The pointer tests (#291, #300; [docs/POINTER-TESTS.md](docs/POINTER-TESTS.md)): a trace of every mouse
+  event and picture, window steps and shots, a checker that finds each arrow in a shot, the suite of cases
+  in both games, and a self-test for Windows' display scaling. Off unless their settings are given.
 
-**Entry lists for the mod's new helpers** (#298, #299, #304, #306)
-- `ds1o-60d70fae` (mod #1184, Kalzith gone at the load); `ds1o-c769a066` / `ds2o-66bf5d56` (mod #1192,
-  the combat log off while the map edge-scrolls in DOSBox); `ds1o-d1f2965d` / `ds2o-bc55f902` (mod #1187,
-  Body Weaponry a broadsword and the spells by the books); `ds1o-5c6cf0f8` / `ds2o-688864f0` (mod #1211,
-  room in both helpers' segments): the lists 2.21.8's helpers use.
+**Entry lists for new helper releases** (#298, #299, #304, #306, the mod's helpers)
+- DSCLOG `60d70fae` (daaki85/darksun-obsidian-edition#1184, the pens' defiler gone at the load):
+  `entries/ds1o-60d70fae`.
+- DSCLOG `c769a066` and DSCLOG2 `66bf5d56` (daaki85/darksun-obsidian-edition#1192, the combat log panel
+  off while the map edge-scrolls): `entries/ds1o-c769a066`, `entries/ds2o-66bf5d56`.
+- DSCLOG `d1f2965d` and DSCLOG2 `bc55f902` (daaki85/darksun-obsidian-edition#1187, Body Weaponry as a
+  broadsword, the spells as the books have them): `entries/ds1o-d1f2965d`, `entries/ds2o-bc55f902`.
+- DSCLOG `5c6cf0f8` and DSCLOG2 `688864f0` (daaki85/darksun-obsidian-edition#1211, the helpers' segment
+  room): `entries/ds1o-5c6cf0f8`, `entries/ds2o-688864f0`. Each converged clean with
+  `tools/converge_mod.sh`.
 
-**Docs** (#302)
-- CLAUDE.md points to the mod's writing style guide for any game text.
+**Docs** (#302, #307, #308)
+- CLAUDE.md points to the mod's writing style guide for any game text, and asks for the guide read in full and
+  every checklist item run (#307); the docs review of 21 December (#308).
 
 **The picker drawn whole on Linux again** (#297, issue #296)
 - The picker, build question and Building window are cut to the stone's shape on Windows only. On Linux (SDL 2.32,
@@ -45,7 +64,7 @@ What changed, newest first. The dates are the commits'.
   due leaves no gap (PSIONICS alone, or SPELLS for a preserver with no discipline, used to sit where it would
   with the others beside it). The `*-mod-board-spells` and `*-mod-board-psionics` cases click the new places.
 
-**A Dark Sun title bar for the game** (#285, Codex)
+**A Dark Sun title bar for the game** (#285, Codex's)
 - Drag the stone bar or Alt-drag the picture to move the game. Drag an outer edge or corner to
   resize it. The minimise and close buttons disappear with the bar in full screen.
 - The picker, questions, messages and Building window keep their stone outlines without a bar.
