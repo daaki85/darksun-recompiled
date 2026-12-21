@@ -209,6 +209,22 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: builder-gcc, path: build/builder-tools/gcc }
 
+  # The GCC the Linux release carries (tools/pack_gcc_linux.sh): Ubuntu 22.04's GCC and binutils cut
+  # down to what a module's compile uses, checked to work on its own.
+  gcc-pack-linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - name: Packages
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources   # (the image's own Microsoft source, which no job uses: its 403s stopped runs)
+          sudo apt-get update -q
+          sudo apt-get install -y -q gcc libc6-dev binutils
+      - run: sh tools/pack_gcc_linux.sh build/builder-tools/linux/gcc
+      - uses: actions/upload-artifact@v4
+        with: { name: builder-gcc-linux, path: build/builder-tools/linux/gcc }
+
   # The public release: this project's code and the free tools it builds with, and none of the
   # games (tools/package_release.sh refuses to pack anything made from one). No secret needed.
   release:
@@ -242,15 +258,27 @@ jobs:
 
   linux-release:
     runs-on: ubuntu-22.04
+    needs: gcc-pack-linux
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
-      - run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources && sudo apt-get update -q && sudo apt-get install -y ninja-build libsdl2-dev
-      - run: python3 tools/check_release.py --self-test && sh tools/package_linux.sh
+      - name: Packages
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources   # (the image's own Microsoft source, which no job uses: its 403s stopped runs)
+          sudo apt-get update -q
+          sudo apt-get install -y ninja-build libsdl2-dev gcc libc6-dev make git curl xz-utils
+      - name: Python, TinyCC and appimagetool for the builder and the AppImage
+        run: sh tools/setup_builder_tools_linux.sh
+      - uses: actions/download-artifact@v4
+        with: { name: builder-gcc-linux, path: build/builder-tools/linux/gcc }
+      - name: The Linux downloads (tarball and AppImage), checked
+        run: python3 tools/check_release.py --self-test && sh tools/package_linux.sh
       - uses: actions/upload-artifact@v4
         with:
           name: darksun-recompiled-linux-x64
-          path: build/release/darksun-recompiled-linux-x64.tar.gz
+          path: |
+            build/release/darksun-recompiled-linux-x64.tar.gz
+            build/release/darksun-recompiled-linux-x64.AppImage
           if-no-files-found: error
 
   linux-release-smoke:
@@ -260,17 +288,27 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: darksun-recompiled-linux-x64, path: rel }
-      - run: |
+      - name: The downloads start on Ubuntu with no system SDL2, GCC or TinyCC
+        run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources   # (the image's own Microsoft source, which no job uses: its 403s stopped runs)
           sudo apt-get update -q
-          sudo apt-get install -y libsdl2-2.0-0 gcc nasm innoextract python3-pil
+          sudo apt-get install -y squashfs-tools libasound2t64 libpulse0 libx11-6 libxext6 libxcursor1 libxinerama1 libxi6 libxfixes3 libxrandr2 libxss1 libxxf86vm1 libdrm2 libgbm1 libwayland-egl1 libwayland-client0 libwayland-cursor0 libxkbcommon0 libdecor-0-0 innoextract python3-pil
+          cp rel/darksun-recompiled-linux-x64.AppImage /tmp/rel.AppImage && chmod +x /tmp/rel.AppImage
+          unsquashfs -ll -o "$(/tmp/rel.AppImage --appimage-offset)" /tmp/rel.AppImage | grep -E 'squashfs-root/(AppRun|dsun|builder/python/bin/python3|builder/gcc/bin/gcc|builder/tcc/tcc)$'
           cd "$RUNNER_TEMP"
+          sh "$GITHUB_WORKSPACE/tools/linux_release_startup.sh" "$GITHUB_WORKSPACE/rel/darksun-recompiled-linux-x64.AppImage"
+          rm -rf squashfs-root darksun-recompiled.AppImage startup.log
           sh "$GITHUB_WORKSPACE/tools/linux_release_startup.sh" "$GITHUB_WORKSPACE/rel/darksun-recompiled-linux-x64.tar.gz"
-      - name: Start the same download as an ordinary user on Fedora
+      - name: Start the downloads as an ordinary user on minimal Fedora
         run: |
-          docker run --rm -v "$PWD/rel:/download:ro" -v "$PWD/tools/linux_release_startup.sh:/startup.sh:ro" fedora:44 \
-            bash -ec 'dnf -y install "libSDL2-2.0.so.0()(64bit)" python3 gcc glibc-devel nasm python3-tkinter tar gzip util-linux
-                      cd /tmp && runuser -u nobody -- sh /startup.sh /download/darksun-recompiled-linux-x64.tar.gz'
+          docker run --rm -v "$PWD/rel:/download:ro" -v "$PWD/tools:/tools:ro" fedora:44 bash -ec '
+            dnf install -y -q --setopt=install_weak_deps=False alsa-lib pulseaudio-libs libX11 libXext libXcursor libXinerama libXi libXfixes libXrandr libXScrnSaver libXxf86vm libdrm mesa-libgbm libwayland-egl libwayland-client libwayland-cursor libxkbcommon libdecor util-linux >/dev/null
+            rpm -e --nodeps python3 python3-libs python-pip-wheel >/dev/null 2>&1 || true   # (libdecor pulled them in; the builder uses its own Python)
+            if ldconfig -p | grep -q "libSDL2-2.0.so.0"; then echo "system SDL2 is installed"; exit 1; fi
+            for c in python3 gcc cc tcc nasm; do if command -v $c >/dev/null; then echo "$c is installed"; exit 1; fi; done
+            mkdir -p /tmp/work && chown nobody /tmp/work
+            runuser -u nobody -- sh -c "cd /tmp/work && sh /tools/linux_release_startup.sh /download/darksun-recompiled-linux-x64.tar.gz"
+            runuser -u nobody -- sh -c "cd /tmp/work && rm -rf darksun-recompiled startup.log && sh /tools/linux_release_startup.sh /download/darksun-recompiled-linux-x64.AppImage"'
       - id: games
         env: { TOKEN: "${{ secrets.INSTALL_FILES_TOKEN }}" }
         run: |
@@ -283,6 +321,32 @@ jobs:
         run: |
           sh tools/ci_games.sh install game
           /usr/bin/python3 tests/release_title.py "$RUNNER_TEMP/darksun-recompiled/dsun" game/ds1
+      - name: Build Shattered Lands with the bundled tools in minimal Ubuntu 24.04 (tarball and AppImage)
+        if: steps.games.outputs.have
+        run: |
+          docker run --rm -v "$PWD/rel:/download:ro" -v "$PWD/game:/game:ro" -v "$PWD/tools:/tools:ro" ubuntu:24.04 bash -ec '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends libasound2t64 libpulse0 libx11-6 libxext6 libxcursor1 libxinerama1 libxi6 libxfixes3 libxrandr2 libxss1 libxxf86vm1 libdrm2 libgbm1 libwayland-egl1 libwayland-client0 libwayland-cursor0 libxkbcommon0 libdecor-0-0 >/dev/null
+            if ldconfig -p | grep -q "libSDL2-2.0.so.0"; then echo "system SDL2 is installed"; exit 1; fi
+            for c in python3 gcc cc tcc nasm; do if command -v $c >/dev/null; then echo "$c is installed"; exit 1; fi; done
+            mkdir -p /tmp/work && chown nobody /tmp/work
+            runuser -u nobody -- sh -c "cd /tmp/work && sh /tools/linux_release_build.sh /download/darksun-recompiled-linux-x64.tar.gz /game/ds1"
+            runuser -u nobody -- sh -c "cd /tmp/work && sh /tools/linux_release_build.sh /download/darksun-recompiled-linux-x64.AppImage /game/ds1"'
+      - name: Build Shattered Lands with the bundled tools in minimal Fedora (tarball and AppImage)
+        if: steps.games.outputs.have
+        run: |
+          docker run --rm -v "$PWD/rel:/download:ro" -v "$PWD/game:/game:ro" -v "$PWD/tools:/tools:ro" fedora:44 bash -ec '
+            dnf install -y -q --setopt=install_weak_deps=False alsa-lib pulseaudio-libs libX11 libXext libXcursor libXinerama libXi libXfixes libXrandr libXScrnSaver libXxf86vm libdrm mesa-libgbm libwayland-egl libwayland-client libwayland-cursor libxkbcommon libdecor util-linux >/dev/null
+            rpm -e --nodeps python3 python3-libs python-pip-wheel >/dev/null 2>&1 || true
+            if ldconfig -p | grep -q "libSDL2-2.0.so.0"; then echo "system SDL2 is installed"; exit 1; fi
+            for c in python3 gcc cc tcc nasm; do if command -v $c >/dev/null; then echo "$c is installed"; exit 1; fi; done
+            mkdir -p /tmp/work && chown nobody /tmp/work
+            runuser -u nobody -- sh -c "cd /tmp/work && sh /tools/linux_release_build.sh /download/darksun-recompiled-linux-x64.tar.gz /game/ds1"
+            runuser -u nobody -- sh -c "cd /tmp/work && sh /tools/linux_release_build.sh /download/darksun-recompiled-linux-x64.AppImage /game/ds1"'
+      - name: Nothing made from the game left behind
+        if: always()
+        run: rm -rf game install
 
   # Wake of the Ravager's wide map on Windows, measured (docs/RAVAGER-WIDE-MAP.md: the stock and
   # wide pictures, a lower rim rate, zoom 2 and 5, in town and in a fight; tools/bench_ravager_wide.py
@@ -506,11 +570,13 @@ jobs:
           (cd rel && zip -qr ../darksun-recompiled-windows-x64.zip darksun-recompiled)
           python3 tools/check_release.py darksun-recompiled-windows-x64.zip
           linux=rel-linux/darksun-recompiled-linux-x64.tar.gz
+          appimage=rel-linux/darksun-recompiled-linux-x64.AppImage
           python3 tools/check_release.py "$linux"
+          [ -f "$appimage" ] || { echo "no $appimage"; exit 1; }
           [ -f "docs/releases/$TAG.md" ] || { echo "no docs/releases/$TAG.md"; exit 1; }
           case "$TAG" in v[0-9]*) ;; *) echo "not a release tag: $TAG"; exit 1;; esac
           if [ "$GITHUB_REF_NAME" = "$TAG" ]; then AT=--verify-tag; else AT="--target $GITHUB_SHA"; fi
-          gh release create "$TAG" darksun-recompiled-windows-x64.zip "$linux" $AT --latest \
+          gh release create "$TAG" darksun-recompiled-windows-x64.zip "$linux" "$appimage" $AT --latest \
             --title "Dark Sun Recompiled $(echo "${TAG#v}" | tr - ' ')" --notes-file "docs/releases/$TAG.md"
       # Decomp Buddy (decompbuddy.com, which lists this project) checks the new release within half an hour
       # instead of a day; its failure never fails the release

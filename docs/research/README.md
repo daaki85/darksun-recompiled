@@ -13,4 +13,5 @@ wide-view pages it links). Each page gives its own date.
 | [RAVAGER-FIGURES.md](RAVAGER-FIGURES.md) | Wake of the Ravager's figures, each row what was changed (pictures made from the owner's own copies, not kept here) |
 | [STATUS-HISTORY.md](STATUS-HISTORY.md) | How the program got where it is, phase by phase, as STATUS.md recorded it until 6 December 2026 |
 | [FIRST-BUILD-TIMES.md](FIRST-BUILD-TIMES.md) | How long first builds took on GitHub's Windows machines with Obsidian Edition 2.20.3, and the 0.2.5 alpha's lighter optimization of giant routines |
+| [SL-ROUTINE-RULES.md](SL-ROUTINE-RULES.md) | Shattered Lands routines whose rules are proven by ElWardoLoco's matching compile (21 December 2026): time, the screen flip, input, drawing order, scripts, creation, sound, and Wake's twins |
 | [kalzith-shop.md](../playtest/kalzith-shop.md) | Why Kalzith's shop stopped Shattered Lands with "Stack overflow!" on the 0.1.3 alpha: an instruction decoded across the helper's site number (fixed in the 0.2.0 alpha) |

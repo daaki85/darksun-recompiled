@@ -254,7 +254,7 @@ static void games_replace(const GameDesc *old, const GameDesc *g)
 }
 
 /* The builder: tools/build_game.py, in the release's builder folder (builder/tools, with its own
- * Python and TinyCC) or, in a developer's checkout, two folders up from build/cmake/dsun. */
+ * Python, GCC and TinyCC) or, in a developer's checkout, two folders up from build/cmake/dsun. */
 static const char *builder_root(void)
 {
     static char buf[1300];
@@ -482,6 +482,23 @@ static int pipe_builder(BuildOutput *b, char *const args[])
 }
 #endif
 
+#ifndef _WIN32
+/* The builder's Python: $PYTHON if set, else the release's own (builder/python/bin/python3), else
+ * python3 on the PATH. BUNDLED is 1 for the release's own, which runs with -E -s (no PYTHON*
+ * environment and no user site folder can change it). */
+static const char *builder_python(const char *root, int *bundled)
+{
+    static char path[1400];
+    struct stat st;
+    const char *env = getenv("PYTHON");
+    *bundled = 0;
+    if (env && env[0]) return env;
+    snprintf(path, sizeof path, "%spython/bin/python3", root);
+    if (stat(path, &st) == 0 && S_ISREG(st.st_mode)) { *bundled = 1; return path; }
+    return "python3";
+}
+#endif
+
 /* Run the builder for one game and wait for it: a window of its own shows its progress. */
 static int run_builder(const char *root, const char *tag, const char *game_dir, const char *mod_dos, const char *out, int headless, BuildOutput *b)
 {
@@ -525,13 +542,27 @@ static int run_builder(const char *root, const char *tag, const char *game_dir, 
     (void)headless;
     char script[1600];
     snprintf(script, sizeof script, "%stools/build_game.py", root);
-    char *py = getenv("PYTHON") ? getenv("PYTHON") : "python3";
-    char *args[] = {py, script, (char *)tag, "--game", (char *)game_dir, "--out", (char *)out,
-                    NULL, NULL, NULL, NULL};
-    int next = 7;
-    if (mod_dos) { args[next++] = "--mod-dos"; args[next++] = (char *)mod_dos; }
+    int bundled;
+    const char *py = builder_python(root, &bundled);
+    char *args[16] = {0};
+    int next = 0;
+    args[next++] = (char *)py;
+    if (bundled) { args[next++] = "-E"; args[next++] = "-s"; }
+    args[next++] = script;
+    args[next++] = (char *)tag;
+    args[next++] = "--game";
+    args[next++] = (char *)game_dir;
+    args[next++] = "--out";
+    args[next++] = (char *)out;
+    args[next] = NULL;
+    if (mod_dos) { args[next++] = "--mod-dos"; args[next++] = (char *)mod_dos; args[next] = NULL; }
+    fprintf(stderr, "[main] building:");
+    for (int i = 0; i < next; i++) fprintf(stderr, " %s", args[i]);
+    fputc('\n', stderr);
+    fflush(stderr);
     if (b->meter) {
         args[next] = "--progress-pipe";
+        args[next + 1] = NULL;
         int rc = pipe_builder(b, args);
         if (rc >= 0) return rc;
         args[next] = NULL;
@@ -552,9 +583,13 @@ static const char *builder_python_missing(const char *root)
     if (SearchPathA(NULL, "py.exe", NULL, sizeof found, found, NULL)) return NULL;
     return "The builder's Python is missing from the builder folder.\n* Unzip the release again, whole.";
 #else
-    char *py = getenv("PYTHON") ? getenv("PYTHON") : "python3";
-    char *args[] = {py, "-c", "", NULL};
-    return run_and_wait(py, args) == 0 ? NULL : "The builder needs Python 3.\n* See Installing on Linux in PLAYING.md.";
+    int bundled;
+    const char *py = builder_python(root, &bundled);
+    char *args[] = {(char *)py, "-c", "", NULL};
+    char *bargs[] = {(char *)py, "-E", "-s", "-c", "", NULL};
+    if (run_and_wait(py, bundled ? bargs : args) == 0) return NULL;
+    if (bundled) return "The builder's Python will not run.\n* Unzip the release again, whole.";
+    return "The builder needs Python 3.\n* Unzip the release again, whole, or install Python 3 (Installing on Linux in PLAYING.md).";
 #endif
 }
 
