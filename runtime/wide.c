@@ -1618,6 +1618,45 @@ int wide_shop_press(int wx,int wy,int button)
     return consumed;
 }
 
+/* The hand over the shelf (the pointer tests, 20 December 2026: a good's name never showed, the hand's moves
+ * there went nowhere). On a good of the game's own page the game's point is put on that good in its six-item
+ * panel, so the game lights it and prints its name as for any item. A good on another page of the shelf is not
+ * in the game's panel: once the hand has rested on it a moment, the game's page is turned to it (as a click
+ * there turns it first) and the point then put on it. shop_hover_* is the window thread's, read by the game's
+ * mouse poll (wide_shop_mouse), both under the lock. */
+enum { SHOP_HOVER_REST = 250000 };   /* (µs on a good of another page before its page is turned to) */
+static int shop_hover_on, shop_hover_page, shop_hover_slot, shop_hover_turned;
+static uint64_t shop_hover_since;
+
+static const ShelfOffer *shelf_offer_at(int wx,int wy)
+{
+    for (unsigned p=0;p<SHELF_PAGES;p++) for (unsigned i=0;i<6;i++) {
+        const ShelfPage *page=&shelf[p];
+        if (page->offers[i].price[0] && panel_contains(shelf_cell(page->page,i),wx,wy)) return &page->offers[i];
+    }
+    return NULL;
+}
+
+int wide_shop_hover(int wx,int wy,int *x,int *y)
+{
+    if (!lock || !window_lock()) return 0;
+    const ShelfOffer *f=wide_screen_inventory() && shop_ready ? shelf_offer_at(wx,wy) : NULL;
+    int on_page=0;
+    if (!f) shop_hover_on=0;
+    else {
+        if (!shop_hover_on || shop_hover_page!=(int)f->page || shop_hover_slot!=(int)f->slot) {
+            shop_hover_on=1; shop_hover_page=f->page; shop_hover_slot=f->slot;
+            shop_hover_since=host_us(); shop_hover_turned=0;
+        }
+        on_page=f->page==shown.page;
+        if (on_page) { *x=f->x; *y=f->y-8; }
+        else { *x=160; *y=GAME_EDGE; }    /* (nothing lit until its page is turned to: wide_aside_point's spot) */
+    }
+    SDL_UnlockMutex(lock);
+    if (f) ptest_answer(on_page ? "shelf" : "shelf-other");
+    return f!=NULL;
+}
+
 /* Only the guest mouse poll delivers a routed click. The initial MORE click
  * builds the native page and recomputes its quote. A changed party member,
  * offer, quantity or price cancels the requested transaction. */
@@ -1661,6 +1700,19 @@ void wide_shop_mouse(int *x,int *y,int *b)
             *x=selected.x;*y=selected.y-8;
             if (now<shop_deadline) *b=select_button;
             else { shop_action=SHOP_IDLE; shop_swallow=1; }
+        }
+    }
+    /* the hand resting on the shelf: its good under the game's point, its page turned to first when it is
+     * another (once for each rest: a turn that did not land is not tried again until the hand moves) */
+    if (shop_action==SHOP_IDLE && shop_hover_on && !*b) {
+        if (!wide_screen_inventory() || !shop_ready) shop_hover_on=0;
+        else if ((unsigned)shop_hover_page==shown.page) {
+            const ShelfOffer *f=&shown.offers[shop_hover_slot];
+            if (f->price[0]) { *x=f->x; *y=f->y-8; }
+        } else if (!shop_hover_turned && now-shop_hover_since>=SHOP_HOVER_REST) {
+            shop_hover_turned=1;
+            selected_buyer=shown.buyer;selected_seller=shown.seller;
+            target_page=shop_hover_page;turn_only=1;shop_deadline=0;shop_started=now;shop_action=SHOP_TURN;
         }
     }
     SDL_UnlockMutex(lock);
@@ -2421,6 +2473,21 @@ int wide_aside_point(int wx, int wy, int *x, int *y)
     *x = 160; *y = 100;
     ptest_answer("bars");
     return 1;
+}
+
+/* The pointer tests' trace: the game's own mouse cells (the map of the games' pointer code, 20 December 2026):
+ * whether its handler queues events (SL DS:3CF3h, Wake DS:33D9h), and its pointer's mode by what it is over
+ * (SL 38D1:0630, Wake 3D72:0635: 0 the plain arrow, 2 an item drawn with it, 3 a drag) with the item's drawn
+ * place (SL A167h/A169h, mode A185h; Wake A13Dh/A13Fh, A15Bh). Read without the lock: a word may be a tick
+ * old. -1 everywhere before the game is known. */
+void wide_game_cells(int *events, int *ix, int *iy, int *mode)
+{
+    *events = *ix = *iy = *mode = -1;
+    if (!ds || !g_cpu) return;
+    *events = mem_read8(g_cpu, ds, ravager ? 0x33D9 : 0x3CF3);
+    *ix = (int16_t)mem_read16(g_cpu, ds, ravager ? 0xA13D : 0xA167);
+    *iy = (int16_t)mem_read16(g_cpu, ds, ravager ? 0xA13F : 0xA169);
+    *mode = (int16_t)mem_read16(g_cpu, ds, ravager ? 0xA15B : 0xA185);
 }
 
 /* ---- the pointer tests' report (pointer_test.h) ---- */

@@ -11,6 +11,9 @@ them changes what the game is told or shown (`runtime/pointer_test.h`).
   the game point handed over, the driver's ranged point, a move dropped) and for each picture shown (where the
   game says it drew its arrow and the mouse point it drew it for, the mode word, our arrow's tip and scale on
   the canvas and in the window, the zoom, the kind of view, how often the busy map was missed).
+  Each line ends with the game's own mouse cells (`game_events`: whether its handler queues events;
+  `game_item_x`, `game_item_y`, `game_pointer_mode`: an item drawn with the pointer and its mode, 0 the plain
+  arrow, 2 an item, 3 a drag; Shattered Lands DS:3CF3h, A167h, A169h, A185h, Wake DS:33D9h, A13Dh, A13Fh, A15Bh).
 - `--window` and `winresize` use the outer size. The runner subtracts the 28-pixel title bar,
   two 5-pixel side grips and the 5-pixel bottom grip for `DS_WINDOW`. Window steps still use
   raw pixels. The JSON and trace record the rectangle passed to SDL, including letterboxing.

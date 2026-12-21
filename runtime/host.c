@@ -650,7 +650,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                     ptest_mouse_event(&e, g_mx, g_my, NULL);
                     continue;
                 }
-                if (showing_wide && !wide_mouse(wx, wy, &x, &y) && !wide_rim_point(wx, wy, &x, &y) &&
+                if (showing_wide && !wide_shop_hover(wx, wy, &x, &y) && !wide_mouse(wx, wy, &x, &y) && !wide_rim_point(wx, wy, &x, &y) &&
                     !wide_aside_point(wx, wy, &x, &y)) {
                     ptest_mouse_event(&e, g_mx, g_my, "dropped");
                     continue;
