@@ -284,7 +284,9 @@ static void remember(const char *tag, const char *dir)   /* dsun.ini: this game'
     f = fopen(path, "w");
     if (!f) return;
     fprintf(f, "# Dark Sun Recompiled: where each game is, and the display (window=WxH, fullscreen=0|1, scale=nearest|linear, zoom=2..5); edit or delete freely\n");
-    for (int i = 0; i < nk; i++) if (keep[i][0] != '#') fputs(keep[i], f);
+    /* (each on a line of its own: the last of a file edited by hand often has no line end, and the
+     *  next one written ran on from it: "mt32roms=C:\MT32window=960x540", both lost) */
+    for (int i = 0; i < nk; i++) if (keep[i][0] != '#') fprintf(f, strchr(keep[i], '\n') ? "%s" : "%s\n", keep[i]);
     fprintf(f, "%s=%s\n", tag, dir);
     fclose(f);
     if (strcmp(tag, "window") && strcmp(tag, "fullscreen") && strcmp(tag, "zoom")) fprintf(stderr, "[main] %s remembered in %s\n", dir, path);

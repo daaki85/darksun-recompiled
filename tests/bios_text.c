@@ -13,9 +13,14 @@
  * order: a maximum given first does not mirror the pointer, and limits one apart the wrong way
  * round leave function 04h something to divide by. Function 00h (reset) and 21h (software reset) put
  * the default limits back, as a driver does; function 09h (the pointer's shape), which each game calls
- * once, is taken (the runtime draws no driver pointer: the games draw their own). */
+ * once, is taken (the runtime draws no driver pointer: the games draw their own).
+ *
+ * And the timer: every period gone by between two polls has its interrupt (Wake of the Ravager's 1000 Hz
+ * with polls a little over a millisecond apart ran slow, one interrupt standing for two), but a long stall
+ * is not made up for in a burst. */
 #include "../runtime/runtime.h"
 #include "../runtime/xms.h"
+#include "../runtime/ivt.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -46,7 +51,8 @@ static int unhandled;                                   /* trace lines that say 
 void trace(const char *fmt, ...) { if (strstr(fmt, "unhandled")) unhandled++; }
 void dos_service(CPU *cpu) {}
 int recomp_dispatch(CPU *cpu, unsigned seg, unsigned off) { return 0; }
-uint64_t host_us(void) { return 0; }
+static uint64_t clock_us;
+uint64_t host_us(void) { return clock_us; }
 void host_sleep_us(unsigned us) {}
 void calendar_wait(void) {}
 int calendar_active(void) { return 0; }
@@ -90,6 +96,16 @@ static void xms_move(uint32_t len, uint16_t from_handle, uint32_t from, uint16_t
 /* INT 33h: function AX with CX and DX (07h, 08h: the pointer's limits across and down; 04h: put it at CX, DX;
  * 03h: where it is, in CX and DX) */
 static void mouse(uint16_t ax, uint16_t cx, uint16_t dx) { cpu.ax = ax; cpu.cx = cx; cpu.dx = dx; bios_service(&cpu, 0x33); }
+/* The BIOS's count of timer interrupts (0040:006C) after POLLS polls EVERY microseconds apart, the timer at HZ */
+static unsigned ticks(unsigned hz, unsigned polls, unsigned every)
+{
+    unsigned div = 1193182 / hz;
+    pit_write(0x43, 0x36); pit_write(0x40, (uint8_t)div); pit_write(0x40, (uint8_t)(div >> 8));
+    memset(cpu.mem + 0x46C, 0, 4);
+    cpu.flags |= FLAG_IF;
+    while (polls--) { clock_us += every; irq_poll(&cpu); }
+    return cpu.mem[0x46C] | cpu.mem[0x46D] << 8;
+}
 static void mouse_to(uint16_t x, uint16_t y) { set_x = set_y = -1; mouse(4, x, y); }
 
 int main(void)
@@ -221,6 +237,21 @@ int main(void)
     unhandled = 0;
     cpu.bx = 0; cpu.es = 0x2000; mouse(9, 0, 0x100); assert(!unhandled);
     mouse(0x7F, 0, 0); assert(unhandled == 1);              /* (the trace still tells a call that is not handled) */
+    static const uint8_t timer[] = { 0x08, 0x1C };          /* (nobody took them: the BIOS's own) */
+    for (int i = 0; i < 2; i++) {
+        uint16_t at[2] = { IVT_STUB_OFF(timer[i]), IVT_STUB_SEG(timer[i]) };
+        memcpy(cpu.mem + timer[i] * 4, at, 4);
+    }
+    cpu.ss = 0x7000; cpu.sp = 0x1000;
+    clock_us = 1000000;
+    unsigned n = ticks(1000, 1000, 1400);
+    assert(n >= 1399 && n <= 1403);                         /* (1.4 seconds) */
+    n = ticks(1000, 1000, 500);
+    assert(n >= 499 && n <= 502);                           /* (half a second: none twice) */
+    n = ticks(120, 60, 100000);
+    assert(n >= 60 && n <= 120);                            /* (stalls of a tenth of a second, 12 periods each: two at most) */
+    n = ticks(120, 1000, 1000);
+    assert(n >= 119 && n <= 121);
     puts("BIOS text tests passed");
     return 0;
 }
