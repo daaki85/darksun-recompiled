@@ -56,7 +56,7 @@ mouse event in `dsun.log` (beside `dsun.exe`); that log settles it.
    Monster Trainer's lines. In the fight: Tab chooses an enemy (red ring),
    Enter attacks it; right-click a monster for the Look box; L opens the
    combat log. Watch the Loader's dice log fill.
-5. **Screens.** V, I, U, E, M, O and Escape out of each; the inventory's
+5. **Screens.** V, I, U, E and M (the overhead map: the mod's key for it, as it drops O), and Escape out of each; the inventory's
    THAC0 per weapon; the Effects screen's kit lines.
 6. **Save and load.** Escape, SAVE, a row, a name, SAVE: the game saves
    and exits (that is the game's EXIT menu). Start again, LOAD SAVED GAME,

@@ -64,8 +64,8 @@ from its lists (`runtime/shop_shelf.c`). The game draws an item box a picture be
 window, so the board is taken from the newest of the last few pictures without the box.
 
 - **The item box** (15502) is drawn on a parchment docked where the character sheet is: the box's
-  picture, its name, its lines as labelled rows (Value, Hands, Material, Small / Large, Hit,
-  Weapon) and, after INFO, who can use it. INFO and the power square keep their own hit boxes
+  picture, its name, its lines as labelled rows (Value, Weapon, Hands, Material, Hit,
+  Small / Large or Damage) and, after INFO, who can use it. INFO and the power square keep their own hit boxes
   there; a click elsewhere on the parchment closes the box, as on the game's own.
 - **The merchant's shelf** shows up to four of the game's six-item pages at once. With the mouse on a
   good of the game's own page, the game's point is put on that good in its hidden panel, so the game

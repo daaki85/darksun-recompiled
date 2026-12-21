@@ -92,7 +92,7 @@ Dark Sun Recompiled only. (The Obsidian Edition's script tools read kind 2 the s
 ## The wide view's own text
 
 The wide view (on by default since the 0.2.0 alpha) draws some words of its own: the item
-parchment's row names (Value, Hands, Material, Small / Large, Hit, Weapon), the character sheet's
+parchment's row names (Value, Weapon, Hands, Material, Hit, Small / Large, Damage), the character sheet's
 labels, the creation parchment's headings, and with the mod the creation board's SPELLS, PSIONICS
 and WEAPONS buttons and its "Learning the spells picked" and "Learning the powers picked" notes.
 They are in the program's code, in English, and
