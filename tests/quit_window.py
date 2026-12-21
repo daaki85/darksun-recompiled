@@ -27,6 +27,22 @@ def xdotool(*args):
     return subprocess.run(['xdotool', *map(str, args)], capture_output=True, text=True, timeout=5).stdout
 
 
+def resize(window, width, height):
+    """The window at this size, and still so a moment later (on a busy machine the program was still opening its
+    window, and put its own size back)."""
+    kept = 0
+    for _ in range(20):
+        if f'Geometry: {width}x{height}' in xdotool('getwindowgeometry', window):
+            kept += 1
+            if kept == 3:
+                return
+        else:
+            kept = 0
+            xdotool('windowsize', window, width, height)
+        time.sleep(.5)
+    raise SystemExit(f'the window did not take {width}x{height}')
+
+
 def played(game, full_screen):
     """dsun.ini's lines after a run whose window was resized (or made full screen) and that ended by the menu."""
     with tempfile.TemporaryDirectory() as folder:
@@ -53,7 +69,7 @@ def played(game, full_screen):
                 if full_screen:
                     xdotool('windowfocus', window[0], 'key', 'F11')
                 else:
-                    xdotool('windowsize', window[0], 800 + 2 * GRIP, 450 + BAR_H + GRIP)
+                    resize(window[0], 800 + 2 * GRIP, 450 + BAR_H + GRIP)
                 code = run.wait(timeout=60)
             except subprocess.TimeoutExpired:
                 log.seek(0)
