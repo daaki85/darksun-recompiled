@@ -102,11 +102,18 @@ A release carries none of the games: the translated code is SSI's program in ano
 made on the player's machine from their own copy, as the mod's Loader patches the player's own files.
 The release's `dsun.exe` is built with no game linked in (`GAME_BUILDS=none`); beside it,
 `builder/` holds `tools/build_game.py` with the tools it runs (a small copy of this repository's
-layout: `tools/`, `runtime/`'s headers, pcrecomp's decoder and lifter, `entries/`), GCC, TinyCC,
-NASM and an embeddable Python (`tools/setup_builder_tools.sh` makes or fetches the last three, CI's
-`gcc-pack` job cuts MSYS2's MinGW-w64 GCC down to what a module's compile reads,
-`tools/pack_gcc.sh`; `tools/package_release.sh` packs the zip and refuses to pack anything made
-from a game, and `tools/check_release.py` refuses the finished zip if it holds any).
+layout: `tools/`, `runtime/`'s headers, pcrecomp's decoder and lifter, `entries/`), GCC and TinyCC
+on both systems, NASM and an embeddable Python on Windows, and a trimmed Python 3 on Linux (its
+`bin/python3` runs `build_game.py` with `-E -s`; `runtime/build.c` takes `$PYTHON` if set, else the
+release's own Python, else `python3` on the PATH). `tools/setup_builder_tools.sh` and
+`tools/setup_builder_tools_linux.sh` make or fetch the builder's tools, CI's `gcc-pack` and
+`gcc-pack-linux` jobs cut MSYS2's MinGW-w64 GCC and Ubuntu 22.04's GCC down to what a module's
+compile reads (`tools/pack_gcc.sh`, `tools/pack_gcc_linux.sh`; the Linux copy's `bin/gcc` wrapper
+points it at its own headers, start files and C library wherever the release is unpacked, and its
+needed shared libraries stay in the bundle), `tools/package_release.sh` packs the Windows zip and
+`tools/package_linux.sh` the Linux tarball and AppImage (the same folder with `AppRun`, a desktop
+entry and an icon), refusing to pack anything made from a game, and `tools/check_release.py`
+refuses the finished archive if it holds any.
 
 `build_game.py <tag> --game <folder> --out build/<tag>` does for one game what
 `tools/build_all.sh` and `tools/build_mod.sh` do (the image, the kept entry-point lists, the

@@ -135,6 +135,15 @@ yourself, and `build/builder-tools/python.stamp` remakes the folder when the ver
 builds that zip on each pull request and push to `main`, with no game anywhere near it, except a
 change to documents alone ([RELEASE.md](RELEASE.md#the-checks)).
 
+**Linux releases** are the same folder as a tarball and an AppImage. On Ubuntu 22.04,
+`tools/setup_builder_tools_linux.sh` once fetches Python 3 (python-build-standalone, trimmed),
+builds TinyCC from source and fetches the pinned appimagetool and type 2 runtime;
+`tools/pack_gcc_linux.sh build/builder-tools/linux/gcc` (the workflow's `gcc-pack-linux` job, or
+run on Ubuntu 22.04) cuts down Ubuntu's GCC; then `tools/package_linux.sh` makes
+`build/release/darksun-recompiled-linux-x64.tar.gz` and `darksun-recompiled-linux-x64.AppImage`.
+`tools/linux_release_startup.sh` and `tools/linux_release_build.sh` are the smoke checks the
+workflow runs in minimal Ubuntu and Fedora containers.
+
 **Windows, with the games built in** (a private test build; cross-built from Linux): `tools/setup_mingw_sdl.sh` once, then
 `tools/package_windows.sh` makes `build/darksun-recompiled-windows-x64.zip`
 with `dsun.exe` and `SDL2.dll`. The translated code is the same; only the

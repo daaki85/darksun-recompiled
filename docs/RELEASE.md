@@ -13,11 +13,20 @@ release.
   GCC (the workflow's gcc-pack job, `tools/pack_gcc.sh`), TinyCC, NASM and an embeddable Python,
   with their licences and where their source is), the licences of what is linked in
   (SDL2, Nuked OPL3, stb_vorbis, Spleen, mt32emu), `README.md`, `PLAYING.md`.
-- `darksun-recompiled-linux-x64.tar.gz` (`tools/package_linux.sh`), with the native launcher,
-  builder sources and notices, `README.md` and `PLAYING.md` (`tools/stage_release_builder.sh`, shared
-  with the zip). The linux-release job targets Ubuntu 22.04 and checks the tarball.
-  The smoke job extracts it on Ubuntu 24.04 and, with the installers' secret, builds Shattered
-  Lands and compares its title screen against the regression reference.
+- `darksun-recompiled-linux-x64.tar.gz` and `darksun-recompiled-linux-x64.AppImage`
+  (`tools/package_linux.sh`; the same folder packed both ways, the AppImage for RecompLauncher):
+  `dsun` with no game linked in, the libraries it needs beside it (SDL2, libstdc++, libgcc_s, found
+  through an `$ORIGIN` run path), `builder/` (the player-side builder, `tools/build_game.py` and the
+  tools it runs, the entry-point lists in `entries/`, and GCC (the workflow's `gcc-pack-linux` job,
+  `tools/pack_gcc_linux.sh`), TinyCC and a Python 3 (`tools/setup_builder_tools_linux.sh`), with
+  their licences and where their source is), the licences of what is linked in, `README.md`,
+  `PLAYING.md`, and the AppImage's `AppRun`, desktop entry and icon (plus `recomplauncher.json`
+  when the repository has one). The linux-release job targets Ubuntu 22.04, checks the tarball
+  and unpacks the AppImage to verify it matches the tarball's folder. The smoke job checks the
+  AppImage is type 2, starts both downloads with no system SDL2, GCC or TinyCC (on Ubuntu and in a
+  minimal Fedora container) and, with the installers' secret, builds Shattered Lands from both
+  downloads in minimal Ubuntu 24.04 and Fedora containers (no system SDL2, Python or GCC either),
+  then compares its title screen against the regression reference.
 - The tagged source.
 
 Nothing made from a game is shipped (the owner's decision, 29 November 2026): the translated code
@@ -88,7 +97,8 @@ The `build` workflow (`.github/workflows/build.yml`) runs two sizes of checks:
   `tests/sound_units.sh`, `tests/ravager_wide.sh`), the whole regression suite,
   the fountain ambush replayed to check the free memory at Ester's Curse (`tests/curse_memory.py`), the timed Shattered Lands walk
   (`tools/bench_wide.py`), the program with no game built in building Shattered Lands' module, the Linux
-  release's starts (Ubuntu and Fedora), the Windows zip with its Defender scan, and on Windows the
+  release's starts (Ubuntu and Fedora) and builds of Shattered Lands with its bundled tools, the
+  Windows zip with its Defender scan, and on Windows the
   first starts of Shattered Lands (GCC) and of both games with the Obsidian Edition.
 - **The full set**, every night (03:23 UTC), on a release, on a run started by hand, and on a pull
   request labelled `full checks`: the smaller set, and the Linux and Windows speed measurements,

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Dark Sun Recompiled
+Comment=Play Dark Sun: Shattered Lands and Wake of the Ravager natively
+Exec=AppRun
+Icon=darksun-recompiled
+Categories=Game;
+Terminal=false
