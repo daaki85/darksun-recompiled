@@ -11,6 +11,12 @@ What changed, newest first. The dates are the commits'.
   layer instead of the page, and the window places the layer at the mouse's place at every refresh, between
   game frames too. The compositor's screen searches for stray pointer copies are gone.
 
+**A merchant's shelf names its goods in the wide view** (#305, both games)
+- The wide shelf's cells put the game's point on the good under the mouse, so the game prints its name; a good
+  on another page turns the page first (after a quarter-second rest), and the name stays when the mouse leaves.
+- The pointer trace logs the game's own mouse cells (`game_events`, `game_item_x/y`, `game_pointer_mode`), and
+  the checker knows the answers `shelf` and `shelf-other`.
+
 **Pointer faults the tests found** (#301, after the checker's glow fix #300)
 - Hover lights go out when the mouse leaves the game's screen (wide art, black bars, title bar); a resize posts
   the mouse's new place at once; INT 33h function 04 no longer moves the game's point off the arrow.
