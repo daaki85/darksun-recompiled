@@ -16,9 +16,9 @@ and a Linux tarball that build each game from the player's own GOG copy on its f
 | | Plays | Played through on the program | Regression cases |
 |---|---|---|---|
 | Shattered Lands (GOG 1.10, `DSUN.EXE` 611,408 bytes) | the intro, menu, character creation, the arena, saving and loading | the arena and the slave pens (the plain game) | intro, menu, start, walk, create, save1-write, save2-load |
-| Shattered Lands with the Obsidian Edition | as above, with the mod's helper, the Loader attached | into the sewers as far as the Tari warren; a rest and a fight at the fountain (29 and 30 November) | mod-recall, mod-spread, mod-done, sl-mod-board-spells, sl-mod-board-psionics, sl-mod-board-weapons |
+| Shattered Lands with the Obsidian Edition | as above, with the mod's helper, the Loader attached | into the sewers as far as the Tari warren; a rest and a fight at the fountain (29 and 30 November) | mod-recall, mod-spread, mod-done, sl-mod-board-spells, sl-mod-board-psionics, sl-mod-board-weapons, sl-mod-board-class-change |
 | Wake of the Ravager (GOG 1.1, `DSUN.EXE` 634,416 bytes) | the intro, menu, START GAME, the first scene in Tyr, its CD music | the first conversation in Tyr | wotr-intro, wotr-start |
-| Wake of the Ravager with the Obsidian Edition | as above, with the mod's helper | through the Templar quarter to Kalaobuta's fight (30 November) | wotr-mod-start, wotr-mod-recall, wotr-mod-board-spells, wotr-mod-board-psionics, wotr-mod-board-weapons |
+| Wake of the Ravager with the Obsidian Edition | as above, with the mod's helper | through the Templar quarter to Kalaobuta's fight (30 November) | wotr-mod-start, wotr-mod-recall, wotr-mod-board-spells, wotr-mod-board-psionics, wotr-mod-board-weapons, wotr-mod-board-class-change |
 | The character transfer (`CHARTRAN.EXE`) | carries a Shattered Lands party into the sequel's roster | the arena party, byte for byte as DOSBox | transfer |
 
 Two kinds of evidence are in the table, and they answer different questions:
@@ -26,7 +26,7 @@ Two kinds of evidence are in the table, and they answer different questions:
 - **Played through** says how far a player has got in each game on this program. Past those
   stretches, nothing has been played on it.
 - **Regression cases** are the automated runs that compare the program with DOSBox. With the music
-  devices' two (`mt32-port` and `gus-port`) there are twenty-three in all (`tests/run.py`).
+  devices' two (`mt32-port` and `gus-port`) there are twenty-five in all (`tests/run.py`).
 
 **The wide view** (on by default; `DS_WIDE=0` gives the original 4:3 picture): a 16:9 map in both
 games, the mouse wheel zooming it from 2x to 5x, and wide layouts for talks, the inventory, shops,
@@ -34,8 +34,8 @@ character creation with the mod (its board picks a new character's spells, psion
 specialties before DONE), and every other window ([WIDE-SCREENS.md](WIDE-SCREENS.md),
 [SHATTERED-LANDS-WIDE.md](SHATTERED-LANDS-WIDE.md), [RAVAGER-WIDE-MAP.md](RAVAGER-WIDE-MAP.md)). Play: the
 owner has played it on Windows in both games with the mod (the arena guard fight, the sequel's
-merchant). Tests: the regression cases run the classic picture, but for the wide creation board's six
-(`*-mod-board-*`, `DS_WIDE=1`), and the wide view has its own unit checks (`tests/wide_*`).
+merchant). Tests: the regression cases run the classic picture, but for the wide creation board's eight
+(`*-mod-board-*`, `DS_WIDE=1`), and the wide view has its own unit checks (`tests/wide_*`) and pointer tests ([POINTER-TESTS.md](POINTER-TESTS.md)).
 
 **Memory.** The overlays' code runs from above the first megabyte and the game's big blocks
 (its picture pool, sound buffers, the drivers) come from the upper memory that frees, so both games

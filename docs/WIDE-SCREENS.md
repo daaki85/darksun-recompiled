@@ -43,6 +43,18 @@ under the wide lock. The window draws the pointer last, at the mouse and at the 
 board, window or screen. On the map it stays at 5× at every zoom. The 4:3 view keeps the
 game's VGA drawing and the marks that put it over the combat log.
 
+Where no conversion takes the mouse (`wide_mouse`, then `wide_rim_point`), `wide_aside_point`
+gives the game a point with nothing to light, so no hover light stays on under a mouse that has
+left the game: over the wide art beside a screen or window (the creation board's information
+panel, the inventory's side) the top of the game's screen (160, `GAME_EDGE`); over the black bars
+of a window that isn't 16:9, on the map, the middle of the view (160, 100), so a point held at its
+edge doesn't go on scrolling. A move over the title bar or a grip takes the same point, unless the
+window is being dragged or a button is held from the game. The bars and the bar show the system
+pointer. The mouse's window place is posted again after a resize, and after the game sets its own
+point (INT 33h function 04, the inventory centring it as it opens) once the mouse has been seen
+over the window; a scripted point (`--input move=`) is left to the script (`runtime/host.c`,
+`hand_move`). The tools that check all this are in [POINTER-TESTS.md](POINTER-TESTS.md).
+
 ## The inventory and shop board
 
 With the inventory (13500) under the windows on top, the board is redrawn at 16:9 from the game's

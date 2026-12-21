@@ -35,8 +35,9 @@ Coin at the leader's neck lights the cobbles around the party and the corner of 
   first), and a click on the extra map walks the party there. The inventory, shops and
   conversations have wide layouts of their own, and so, with the mod, does character creation,
   whose board picks a new character's spells, psionic powers and weapon specialties in the game's
-  own windows before DONE; every other window opens over the darkened map. `DS_WIDE=0` brings back
-  the original 4:3 picture.
+  own windows before DONE; every other window opens over the darkened map. The pointer is drawn
+  at the mouse over everything, the combat log included, and a shop's wide shelf names the good
+  under it. `DS_WIDE=0` brings back the original 4:3 picture.
 - **The [Obsidian Edition](https://github.com/daaki85/darksun-obsidian-edition) mod**, in both
   games. Unzip the program into the mod's folder and its picker's two OBSIDIAN EDITION buttons
   start the mod: its Loader starts the game on this program instead of DOSBox, with its kits,
@@ -118,7 +119,7 @@ marked OBSIDIAN EDITION ([with pictures](docs/PLAYING.md#with-the-obsidian-editi
 Desktop Mode setup is in [Installing on Linux](docs/PLAYING.md#installing-on-linux).
 
 [docs/PLAYING.md](docs/PLAYING.md) is the full guide: the first build, starting each game, the
-window and its keys (**F11** or **Alt+Enter** for full screen), saves, sound, the mod, and what
+window, its stone title bar and its keys (**F11** or **Alt+Enter** for full screen), saves, sound, the mod, and what
 to do when something goes wrong.
 
 ## Documentation
@@ -131,6 +132,7 @@ to do when something goes wrong.
 | [PLAN.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/PLAN.md) | What comes next, phase by phase |
 | [DESIGN.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/DESIGN.md) | How it works: the translation, the builder, the mod, sound |
 | [WIDE-SCREENS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/WIDE-SCREENS.md) | How each screen is drawn in the wide view |
+| [POINTER-TESTS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/POINTER-TESTS.md) | The tools that test the mouse pointer in the wide view |
 | [TRANSLATING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/TRANSLATING.md) | Translating the games' text |
 | [TEST-SESSION.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/TEST-SESSION.md) | A test session on Windows, and what to send back |
 | [RELEASE.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/RELEASE.md) | How a release is made |
