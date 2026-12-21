@@ -28,7 +28,8 @@ to send back when something is off.
 ## The mouse, first
 
 - Move the pointer to each corner of the game window. The game's own
-  pointer should reach each corner, and sit under the Windows pointer.
+  pointer should reach each corner, at the mouse, and only one arrow should show. Over the title
+  bar and any black bars the Windows pointer shows instead, and nothing in the game stays lit.
 - Resize the window (drag a corner outside the picture), then try the corners again. Drag the title bar, then try Alt and a drag in the middle. Press F11
   for full screen, try again, F11 back.
 - Click the main menu's START GAME; right-click a figure on the map (the
@@ -55,7 +56,7 @@ mouse event in `dsun.log` (beside `dsun.exe`); that log settles it.
    Monster Trainer's lines. In the fight: Tab chooses an enemy (red ring),
    Enter attacks it; right-click a monster for the Look box; L opens the
    combat log. Watch the Loader's dice log fill.
-5. **Screens.** V, I, U, E, M, O and Escape out of each; the inventory's
+5. **Screens.** V, I, U, E and M (the overhead map: the mod's key for it, as it drops O), and Escape out of each; the inventory's
    THAC0 per weapon; the Effects screen's kit lines.
 6. **Save and load.** Escape, SAVE, a row, a name, SAVE: the game saves
    and exits (that is the game's EXIT menu). Start again, LOAD SAVED GAME,

@@ -380,7 +380,9 @@ which a wider map can later be drawn.
 - `vga.c` marks the bytes of the planes written while the pointer routine runs (and carries the
   mark through latch copies, as the pointer moves between pages); `panel_overlay` draws the panel
   where the helper's `panel_live` would say it is on screen, leaving those pixels, so the pointer
-  stays over the panel.
+  stays over the panel. That is the 4:3 view's way. The wide view draws the panel and then the
+  pointer on the window's canvas just before it is shown, and puts the map back under both after
+  ([the combat log's layer](SHATTERED-LANDS-WIDE.md), [the pointer layer](WIDE-SCREENS.md#the-pointer-layer)).
 - `DS_HOST_PANEL=0` leaves the panel to the helper, as under DOS.
 
 ### Wake of the Ravager with the mod (`ds2o`)
