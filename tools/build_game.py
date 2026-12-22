@@ -109,6 +109,9 @@ def stop_reason(e, out):
         return 'The disk is full. Free some space (1 GB is plenty), then start the game again.'
     if isinstance(e, BuildError):
         return text
+    if getattr(e, 'errno', None) == errno.EROFS:    # (an AppImage started as it is: its folder is mounted read-only)
+        return (f'{out} is on a read-only disk, and the game is made beside this program. Move the program to a '
+                f'folder you can write in; an AppImage has to be unpacked first (PLAYING.md says how).')
     if isinstance(e, PermissionError):  # (Windows: also a game.dll that a running game has open)
         return (f'{e.filename or out} can\'t be changed. Close the game if it is running, and check that '
                 f'you may write in that folder.')

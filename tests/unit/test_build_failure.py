@@ -166,6 +166,10 @@ class Reason(unittest.TestCase):
     def test_a_file_in_use_or_read_only_is_named(self):
         self.assertIn('/x/game.dll', self.reason(PermissionError(13, 'Permission denied', '/x/game.dll')))
 
+    def test_a_read_only_disk_is_said(self):
+        # (an AppImage started without unpacking it: "Read-only file system" with a mount's name was all)
+        self.assertIn('unpacked first', self.reason(OSError(errno.EROFS, os.strerror(errno.EROFS), '/tmp/.mount_dark/build')))
+
     def test_anything_else_keeps_its_own_words(self):
         self.assertEqual(self.reason(build_game.BuildError('no RESOURCE.GFF')), 'no RESOURCE.GFF')
         self.assertIn("KeyError: 'tsr'", self.reason(KeyError('tsr')))
