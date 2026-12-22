@@ -168,17 +168,23 @@ def _zip(files: dict) -> bytes:
     return buf.getvalue()
 
 
+def a_mod():
+    """The files of a release's Obsidian Edition with nothing wrong in it (for the self-test and the unit tests)."""
+    helper = b"MZ the mod's own"
+    return {"r/obsidian-edition/LICENSE": b"GPL 3", "r/obsidian-edition/SOURCE.txt": b"from", "r/obsidian-edition/art/a.png": b"\x89PNG\x00",
+            "r/obsidian-edition/dsloader/__main__.py": b"", "r/obsidian-edition/dos/DSCLOG.EXE": helper,
+            "r/obsidian-edition/dos/DSCLOG2.EXE": helper,
+            **{f"r/builder/entries/{tag}-{hashlib.md5(helper).hexdigest()[:8]}/misses.txt": b"" for tag in ("ds1o", "ds2o")}}
+
+
 def self_test() -> None:
     """The check passes a clean release and fails each kind of game code planted in it."""
     clean = {"r/dsun.exe": b"MZ...DSUN_BUILTIN_GAMES=none\x00...", "r/SDL2.dll": b"MZ...",
              "r/builder/tools/build_game.py": b"print('builds the player\\'s own game')\n",
              "r/builder/tools/syms.py": b"# names like ds1_fn_2E27E are looked up here\n",
              "r/builder/entries/ds1o-5bed4834/misses.txt": b"083FC\n"}
-    helper = b"MZ the mod's own"
-    mod = {"r/obsidian-edition/LICENSE": b"GPL 3", "r/obsidian-edition/SOURCE.txt": b"from", "r/obsidian-edition/art/a.png": b"\x89PNG\x00",
-           "r/obsidian-edition/dsloader/__main__.py": b"", "r/obsidian-edition/dos/DSCLOG.EXE": helper,
-           "r/obsidian-edition/dos/DSCLOG2.EXE": helper,
-           **{f"r/builder/entries/{tag}-{hashlib.md5(helper).hexdigest()[:8]}/misses.txt": b"" for tag in ("ds1o", "ds2o")}}
+    mod = a_mod()
+    helper = mod["r/obsidian-edition/dos/DSCLOG.EXE"]
     clean.update(mod)
     assert problems(_zip(clean)) == [], problems(_zip(clean))
     planted = {
