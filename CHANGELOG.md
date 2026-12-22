@@ -4,6 +4,23 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A detailed code audit: safer builds, plain messages, and clicks that got lost** (both games)
+- A game made by an older Dark Sun Recompiled is made again once after this update. Before, an old one was
+  kept, and Shattered Lands' menu showed a second pointer that stood still. A game without the mod is made
+  again when its DSUN.EXE changes too.
+- A build that fails or is stopped no longer costs you the game you had. When it stops, the box says why:
+  another start still making it, a full disk, or a folder that can't be written to.
+- The program says so when a game stops on an error, when it is started from a read-only place, and when
+  `--game` names a folder that isn't a game's. Before, it just closed.
+- On Windows, a line in another alphabet in a translation's DSUN_STRINGS.TXT no longer stops the build.
+- Wide map: the ground at the original place of the icons and status box can be clicked, and changing the
+  pointer with a right click cancels a walk to the outer map (its spot could be attacked on arrival).
+- Wide shop: a click on an item made while its page is turning is no longer lost.
+- Character creation: a double click on SPELLS, PSIONICS or WEAPONS no longer throws away the picks made.
+- `dsun.ini` keeps your own `#` lines, and all its lines however many.
+- For developers: the release check knows every file of both games, and CI runs the build window's tests,
+  which were always skipped.
+
 **Wake of the Ravager's CD found when RecompLauncher starts it**
 - With a data folder (`--data` or `RECOMPLAUNCHER_DATA`) the program looked for the CD's files only in
   that folder's `cache/ds2`. A copy whose `cd` folder was unpacked before, with no `game.gog` beside it,
