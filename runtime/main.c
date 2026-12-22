@@ -1,13 +1,17 @@
 /*
  * main.c - start the recompiled game.
  *
- *   dsun [--game DIR] [--build DIR] [--headless] [--seconds N] [--shots DIR]
- *        [--input "SECONDS:ACTION ..."]
+ *   dsun [--game DIR|--game=DIR] [--data DIR|--data=DIR] [--build DIR] [--headless]
+ *        [--seconds N] [--shots DIR] [--input "SECONDS:ACTION ..."]
+ *   dsun --prepare --game=DIR ...     (build the game's module without a window, for RecompLauncher)
  *   dsun --built-in      (DSUN_BUILTIN_GAMES=none, or the games linked in)
  *
  * --game is the folder with the game's data files; the game is recognised by
  * the size of its DSUN.EXE. --build is the folder with image.bin and
  * misses.txt (default build/<tag>, beside the current folder or the program).
+ * --data (or RECOMPLAUNCHER_DATA, which wins when --data is not given) moves
+ * everything the program writes (dsun.ini, build/, the log and the saves)
+ * under that folder instead of beside the program.
  * Without --game, game/ds1 and game/ds2 are looked for in the same places and
  * a message box asks when both are there. The image is the guest's memory as
  * DOS would leave it at the program's first instruction, every overlay already
@@ -18,6 +22,7 @@
 #include "dsmodule.h"
 #include "build.h"
 #include "loader_start.h"
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -28,6 +33,7 @@
 #include <dirent.h>
 #include <strings.h>
 #else
+#include <direct.h>
 #include <io.h>
 #include <process.h>
 #include <windows.h>        /* (the builder's process, the folder picker) */
@@ -179,6 +185,73 @@ static const GameDesc *by_tag(const char *tag)
 }
 
 char g_base[1024];                             /* the folder the program is in */
+char g_data[1024];                             /* where dsun.ini, build/ and the log go: --data or RECOMPLAUNCHER_DATA, else g_base */
+static int g_have_data;                        /* a data folder was given (g_data is not g_base) */
+
+static void set_data_dir(const char *dir)
+{
+    size_t n = strlen(dir);
+#ifdef _WIN32
+    while (n > 1 && (dir[n - 1] == '/' || dir[n - 1] == '\\')) n--;
+    const char sep = '\\';
+#else
+    while (n > 1 && dir[n - 1] == '/') n--;
+    const char sep = '/';
+#endif
+    if (n > sizeof g_data - 2) n = sizeof g_data - 2;
+    memcpy(g_data, dir, n);
+    g_data[n] = 0;
+    if (!n || g_data[n - 1] != sep) { g_data[n++] = sep; g_data[n] = 0; }
+}
+
+static int make_dirs(const char *path)          /* mkdir -p, for the data folder and its cache and saves */
+{
+    char tmp[1600];
+    if (strlen(path) >= sizeof tmp) return -1;
+    snprintf(tmp, sizeof tmp, "%s", path);
+    size_t n = strlen(tmp);
+    while (n > 1 && (tmp[n - 1] == '/'
+#ifdef _WIN32
+                     || tmp[n - 1] == '\\'
+#endif
+                     )) tmp[--n] = 0;
+    for (size_t i = 1; i < n; i++) {
+#ifdef _WIN32
+        if (tmp[i] != '/' && tmp[i] != '\\') continue;
+        if (i == 2 && tmp[1] == ':') continue;
+#else
+        if (tmp[i] != '/') continue;
+#endif
+        char save = tmp[i]; tmp[i] = 0;
+#ifdef _WIN32
+        _mkdir(tmp);
+#else
+        mkdir(tmp, 0755);
+#endif
+        tmp[i] = save;
+    }
+#ifdef _WIN32
+    if (_mkdir(tmp) && errno != EEXIST) return -1;
+#else
+    if (mkdir(tmp, 0755) && errno != EEXIST) return -1;
+#endif
+    struct stat st;
+    return stat(tmp, &st) == 0 && S_ISDIR(st.st_mode) ? 0 : -1;
+}
+
+/* Under --data the saves go in the game's own folder there (shatteredlands or wakeofravager);
+ * without one they stay in the game folder, as they always have (dos.c's dos_saves_dir). */
+static void setup_saves(const char *tag)
+{
+    const char *saves = !strcmp(tag, "ds1") || !strcmp(tag, "ds1o") ? "shatteredlands"
+                      : !strcmp(tag, "ds2") || !strcmp(tag, "ds2o") ? "wakeofravager" : NULL;
+    if (!g_have_data || !saves) return;
+    char dir[1500];
+    snprintf(dir, sizeof dir, "%ssaves/%s", g_data, saves);
+    if (make_dirs(dir)) fprintf(stderr, "[main] cannot make %s: %s\n", dir, strerror(errno));
+    dos_saves_dir(dir);
+    fprintf(stderr, "[main] saves in %s\n", dir);
+}
 
 static const char *find_dir(const char *rel)   /* rel, or rel beside the program, if it exists */
 {
@@ -207,12 +280,12 @@ static const char *GOG_ROOTS[] = { "GOG Games", "Program Files (x86)\\GOG Galaxy
 static const char *GOG_ROOTS[] = { "GOG Games", ".wine/drive_c/GOG Games", "Games", ".local/share/games" };
 #endif
 
-static void ini_path(char *out, size_t n) { snprintf(out, n, "%sdsun.ini", g_base); }
+static void ini_path(char *out, size_t n) { snprintf(out, n, "%sdsun.ini", g_data); }
 
 static const char *remembered(const char *tag)         /* dsun.ini's folder for a game, if any */
 {
     static char line[1200];
-    char path[1100]; ini_path(path, sizeof path);
+    char path[1500]; ini_path(path, sizeof path);
     FILE *f = fopen(path, "r");
     if (!f) return NULL;
     const char *hit = NULL;
@@ -272,7 +345,7 @@ static void display_settings(void)                       /* dsun.ini: window=WxH
 
 static void remember(const char *tag, const char *dir)   /* dsun.ini: this game's folder (the others' lines kept) */
 {
-    char path[1100]; ini_path(path, sizeof path);
+    char path[1500]; ini_path(path, sizeof path);
     char keep[24][1200]; int nk = 0;
     FILE *f = fopen(path, "r");
     if (f) {
@@ -697,19 +770,23 @@ static void crashed(int sig)
 }
 
 #ifdef _WIN32
-/* The log on Windows: dsun.log beside dsun.exe, whatever folder the program was started from (a
- * shortcut's or the Loader's), with the last run's kept as dsun-previous.log (the picker's start of
- * the mod is one run, the game the Loader starts is the next). Not buffered: Windows' C library
- * has no line buffering (_IOLBF buffers whole blocks), so a program that died at once left an empty
- * log (issue #49). %TEMP%\dsun.log when the program's folder can't be written. */
-static char g_log_path[MAX_PATH + 32];
+/* The log on Windows: dsun.log beside dsun.exe (or, with --data / RECOMPLAUNCHER_DATA, in the
+ * data folder), whatever folder the program was started from (a shortcut's or the Loader's), with
+ * the last run's kept as dsun-previous.log (the picker's start of the mod is one run, the game the
+ * Loader starts is the next). Not buffered: Windows' C library has no line buffering (_IOLBF
+ * buffers whole blocks), so a program that died at once left an empty log (issue #49).
+ * %TEMP%\dsun.log when the program's folder can't be written. */
+static char g_log_path[1500];
 static void open_log(void)
 {
-    char dir[MAX_PATH];
-    DWORD n = GetModuleFileNameA(NULL, dir, sizeof dir);
-    char *slash = n && n < sizeof dir ? strrchr(dir, '\\') : NULL;
-    if (slash) slash[1] = 0; else dir[0] = 0;
-    char old[MAX_PATH + 40];
+    char dir[1400];
+    if (g_have_data) snprintf(dir, sizeof dir, "%s", g_data);
+    else {
+        DWORD n = GetModuleFileNameA(NULL, dir, sizeof dir);
+        char *slash = n && n < sizeof dir ? strrchr(dir, '\\') : NULL;
+        if (slash) slash[1] = 0; else dir[0] = 0;
+    }
+    char old[1500];
     snprintf(g_log_path, sizeof g_log_path, "%sdsun.log", dir);
     snprintf(old, sizeof old, "%sdsun-previous.log", dir);
     MoveFileExA(g_log_path, old, MOVEFILE_REPLACE_EXISTING);
@@ -731,9 +808,10 @@ static void open_log(void)
 void log_move_to(const char *name)
 {
     if (!g_log_path[0]) return;
-    char to[MAX_PATH + 40];
+    char to[1500];
     snprintf(to, sizeof to, "%s", g_log_path);
-    char *slash = strrchr(to, '\\');
+    char *slash = strrchr(to, '\\'), *fwd = strrchr(to, '/');
+    if (fwd && (!slash || fwd > slash)) slash = fwd;
     snprintf(slash ? slash + 1 : to, sizeof to - (slash ? (size_t)(slash + 1 - to) : 0), "%s", name);
     if (!freopen("NUL", "w", stderr)) return;
     MoveFileExA(g_log_path, to, MOVEFILE_REPLACE_EXISTING);
@@ -763,6 +841,20 @@ static LONG WINAPI unhandled(EXCEPTION_POINTERS *x)
     if (h != INVALID_HANDLE_VALUE && h != GetStdHandle(STD_ERROR_HANDLE)) WriteFile(h, line, k > 0 ? (DWORD)k : 0, &w, NULL);
     return g_crt_filter ? g_crt_filter(x) : EXCEPTION_CONTINUE_SEARCH;
 }
+#else
+/* With a data folder the log is a file there too (RecompLauncher's crash reports look there),
+ * with the start before kept as dsun-previous.log as on Windows. Without one it stays stderr,
+ * as it always has been on Linux. */
+static void open_log(void)
+{
+    if (!g_have_data) return;
+    char path[1500], old[1500];
+    snprintf(path, sizeof path, "%sdsun.log", g_data);
+    snprintf(old, sizeof old, "%sdsun-previous.log", g_data);
+    rename(path, old);
+    if (!freopen(path, "w", stderr)) { fprintf(stderr, "[main] cannot write %s: %s\n", path, strerror(errno)); return; }
+    setvbuf(stderr, NULL, _IONBF, 0);
+}
 #endif
 
 int main(int argc, char **argv)
@@ -774,18 +866,25 @@ int main(int argc, char **argv)
 #ifndef _WIN32
     signal(SIGBUS, crashed);
 #endif
-#ifdef _WIN32
-    open_log();                              /* no terminal: the log goes to a file */
-    g_crt_filter = SetUnhandledExceptionFilter(unhandled);
-    { ULONG keep = 64 << 10; SetThreadStackGuarantee(&keep); }   /* (room for unhandled() after a stack overflow) */
-#endif
     int headless = 0;
     double seconds = 0;
     const char *shots = NULL, *input = NULL, *wav = NULL;
     int transfer = 0; const char *ds1 = NULL, *ds2 = NULL, *mod = NULL;
-    int build_only = 0, rebuild = 0;
+    int build_only = 0, rebuild = 0, prepare = 0;
+    const char *data_arg = NULL;
+    const char *prep_games[32]; int n_prep_games = 0;
     for (int i = 1; i < argc; i++) {
-        if (!strcmp(argv[i], "--game") && i + 1 < argc) g_game_dir = argv[++i];
+        if (!strcmp(argv[i], "--game") && i + 1 < argc) {
+            g_game_dir = argv[++i];
+            if (n_prep_games < (int)(sizeof prep_games / sizeof *prep_games)) prep_games[n_prep_games++] = g_game_dir;
+        }
+        else if (!strncmp(argv[i], "--game=", 7)) {
+            g_game_dir = argv[i] + 7;
+            if (n_prep_games < (int)(sizeof prep_games / sizeof *prep_games)) prep_games[n_prep_games++] = g_game_dir;
+        }
+        else if (!strcmp(argv[i], "--data") && i + 1 < argc) data_arg = argv[++i];
+        else if (!strncmp(argv[i], "--data=", 7)) data_arg = argv[i] + 7;
+        else if (!strcmp(argv[i], "--prepare")) prepare = 1;
         else if (!strcmp(argv[i], "--transfer")) transfer = 1;
         else if (!strcmp(argv[i], "--mod") && i + 1 < argc) mod = argv[++i];
         else if (!strcmp(argv[i], "--ds1") && i + 1 < argc) { ds1 = argv[++i]; transfer = 1; }
@@ -808,10 +907,46 @@ int main(int argc, char **argv)
 #endif
     }
     { char *b = SDL_GetBasePath(); if (b) { snprintf(g_base, sizeof g_base, "%s", b); SDL_free(b); } }
+    { const char *dir = data_arg && data_arg[0] ? data_arg : getenv("RECOMPLAUNCHER_DATA");
+      if (dir && dir[0]) {
+          set_data_dir(dir);
+          g_have_data = 1;
+          if (make_dirs(g_data)) fprintf(stderr, "[main] cannot make %s: %s\n", g_data, strerror(errno));
+          char cache[1500]; snprintf(cache, sizeof cache, "%scache", g_data);
+          make_dirs(cache);
+      } else snprintf(g_data, sizeof g_data, "%s", g_base);
+    }
+    if (!prepare) {
+#ifdef _WIN32
+        open_log();                          /* no terminal: the log goes to a file */
+        g_crt_filter = SetUnhandledExceptionFilter(unhandled);
+        { ULONG keep = 64 << 10; SetThreadStackGuarantee(&keep); }   /* (room for unhandled() after a stack overflow) */
+#else
+        open_log();
+#endif
+    }
+    games_init();
+    if (prepare) {
+        if (!n_prep_games) {
+            fprintf(stderr, "No game folder given: use --prepare --game=DIR.\n");
+            return 1;
+        }
+        for (int i = 0; i < n_prep_games; i++) {
+            const char *dir = prep_games[i];
+            const GameDesc *g = dir[0] ? game_in(dir) : NULL;
+            if (!g) {
+                fprintf(stderr, "Can't build from %s: it is not a Dark Sun game folder (the one with DSUN.EXE).\n", dir);
+                return 1;
+            }
+            g_game = g;
+            setup_saves(g->tag);
+            if (prepare_game(g, dir)) return 1;
+        }
+        return 0;
+    }
     { const char *l = getenv("DS_LOG"); if (!l) l = remembered("log");
       g_log_full = l && !strcmp(l, "full");
       if (g_log_full) fprintf(stderr, "[main] the full log (log=full): every line, no limit per place\n"); }
-    games_init();
     if (transfer) g_game = transfer_setup(ds1, ds2, headless);
     else if (mod) g_game = mod_setup(mod, headless);
     else if (g_game_dir) g_game = game_in(g_game_dir);
@@ -857,7 +992,8 @@ int main(int argc, char **argv)
           g_build_dir = strdup(mine);
       } else if (rebuild) fprintf(stderr, "[main] %s is linked into this program: --rebuild does nothing (tools/build_all.sh)\n", g_game->tag);
       if (build_only) { fprintf(stderr, "[main] %s is built\n", g_game->title); return 0; } }
-    char build_rel[64], cd_rel[1200];
+    setup_saves(g_game->tag);
+    char build_rel[64], cd_rel[1500];
     if (!g_build_dir) {
         snprintf(build_rel, sizeof build_rel, "build/%s", g_game->build);
         g_build_dir = find_dir(build_rel);
@@ -866,7 +1002,8 @@ int main(int argc, char **argv)
     { extern const char *g_cd_dir, *g_disc_dir; extern int g_disc_drive;
       int beside = g_cd_dir && !strcmp(g_game->tag, "ds2o");   /* (the mod's folder on D:, the CD on F:) */
       if ((!g_cd_dir || beside) && g_game->cd_sub[0]) {
-          snprintf(cd_rel, sizeof cd_rel, "%s/%s", g_game_dir, g_game->cd_sub);
+          if (g_have_data) snprintf(cd_rel, sizeof cd_rel, "%scache/%s", g_data, g_game->tag);
+          else snprintf(cd_rel, sizeof cd_rel, "%s/%s", g_game_dir, g_game->cd_sub);
           /* the CD's files: if they are not unpacked yet (or an unpacking stopped part-way), they
            * are now, from GOG's image (once; a few seconds) */
           extern int iso_prepare(const char *, const char *);

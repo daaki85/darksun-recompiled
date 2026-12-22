@@ -4,6 +4,23 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**RecompLauncher support: Easy Setup, saves and settings under its data folder**
+- A `recomplauncher.json` at the top of both release archives (and of the AppImage): a folder input
+  for each game, a tile that starts straight into that game, a setup step, the saves and log
+  folders and a Saves action. `dsun` takes `--game=<folder>` as one argument, and
+  `--prepare --game=<folder>` builds the game's module without a window, printing the builder's
+  progress as `progress 0.NN <text>` lines for RecompLauncher and `progress 1 Already built` when
+  `built-from.txt` shows the module is current (the builder removes it before it starts and writes
+  it only when done).
+- `--data <folder>`, or the `RECOMPLAUNCHER_DATA` environment variable, moves everything the
+  program writes under that folder instead of beside the program: `dsun.ini`, `build/<game>`,
+  `cache/<game>` (Wake of the Ravager's unpacked CD) and `dsun.log` (on Linux too, the start before
+  kept as `dsun-previous.log`), with the saves
+  and rosters in `saves/shatteredlands` or `saves/wakeofravager`. A save only in the game folder is
+  still read and is copied into the saves folder before it is written; creates, deletes, renames
+  and searches use the saves folder with the game folder's older copies hidden. Without it,
+  everything stays beside the program and in the game folder as before.
+
 **A Linux release that needs nothing installed, as a tarball and an AppImage**
 - `darksun-recompiled-linux-x64.tar.gz` now carries what the builder and the program need, as the
   Windows zip does: SDL2 and the C++ and GCC runtime libraries beside `dsun` (found through an
