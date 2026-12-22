@@ -26,6 +26,7 @@ The mod's builds (ds1o, ds2o) take the files the mod's Loader prepares in its do
 them with nasm, which the release carries too) and the mod's dsloader beside that folder.
 """
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -73,9 +74,45 @@ def say(text):
         print(text, flush=True)
     except (OSError, ValueError):            # (no console to write to: the log has it all)
         sys.stdout = open(os.devnull, 'w')
-    if LOG:
-        LOG.write(text + '\n'); LOG.flush()
+    log(text + '\n')
     PROGRESS.said()
+
+
+def log(text):
+    """TEXT into build.log. A log that can't be written (the disk full) is not what stops a build:
+    the step that needs the space says so."""
+    if LOG:
+        try:
+            LOG.write(text); LOG.flush()
+        except OSError:
+            pass
+
+
+# A full disk in the words of Python, GCC and TinyCC on each system: a tool's own words are all there is.
+DISK_FULL = ('No space left on device', 'There is not enough space on the disk', 'Disk quota exceeded')
+
+
+def stop_reason(e, out):
+    """Why the build stopped, for the player: the program shows it in its box (runtime/build.c's
+    consume). A plain sentence for what a player can put right (a full disk, a file held or not
+    theirs to write), else the error's own words. OUT: the build folder."""
+    text = str(e)
+    full = getattr(e, 'errno', None) in (errno.ENOSPC, getattr(errno, 'EDQUOT', None)) or any(w in text for w in DISK_FULL)
+    if not full:                        # (TinyCC says only that it could not write)
+        try:
+            full = shutil.disk_usage(out).free < 8 * MB
+        except OSError:
+            pass
+    if full:
+        return 'The disk is full. Free some space (1 GB is plenty), then start the game again.'
+    if isinstance(e, BuildError):
+        return text
+    if isinstance(e, PermissionError):  # (Windows: also a game.dll that a running game has open)
+        return (f'{e.filename or out} can\'t be changed. Close the game if it is running, and check that '
+                f'you may write in that folder.')
+    if isinstance(e, OSError):
+        return f'{e.filename or out}: {e.strerror or text}.'
+    return f'the builder itself failed ({type(e).__name__}: {text}).'
 
 
 # ---- how far the build has got --------------------------------------------------------------------------
@@ -386,10 +423,13 @@ def run(args, step=None):
         stages = PROFILE['tools']
         stages[args[0]] = stages.get(args[0], 0) + (time.perf_counter() - start)
     out = p.stdout.strip()
-    if LOG and out:
-        LOG.write(out + '\n'); LOG.flush()
+    if out:
+        log(out + '\n')
     if p.returncode != 0:
-        tail = '\n'.join(out.splitlines()[-15:])
+        lines = out.splitlines()
+        if 'Traceback (most recent call last):' in lines:      # (its last line is the reason; the log has it all,
+            lines = lines[-1:]                                 #  and the program's box had room for the rest alone)
+        tail = '\n'.join(lines[-15:])
         raise BuildError(f'{args[0]} stopped (code {p.returncode}):\n{tail}')
     last = out.splitlines()[-1] if out else ''
     if step and last:
@@ -700,8 +740,8 @@ def run_compiler(cwd, argv):
         p = run_saying(argv, cwd=cwd, creationflags=NO_WINDOW, env=compiler_env(argv))
     except OSError as e:
         raise BuildError(f'{argv[0]}: {e}')
-    if LOG and p.stdout.strip():
-        LOG.write(p.stdout); LOG.flush()
+    if p.stdout.strip():
+        log(p.stdout)
     if p.returncode != 0:
         raise BuildError('the compiler stopped:\n' + '\n'.join(p.stdout.splitlines()[-15:]))
 
@@ -921,8 +961,8 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
                 running.remove(r); r['log'].close()
                 with open(r['obj'] + '.log', errors='replace') as f:
                     text = f.read()
-                if LOG and text.strip():
-                    LOG.write(text); LOG.flush()
+                if text.strip():
+                    log(text)
                 if slow or code != 0:
                     why = (f'{name} took over {elapsed(COMPILE_LIMIT)}' if slow
                            else f'the compiler stopped on {name} (code {code})')
@@ -1033,8 +1073,8 @@ def lighten_giants(src, obj):
 def start_compile(cmd, flags, out, src, o, opt):
     log = open(o + '.log', 'w')
     path, giants = lighten_giants(src, os.path.dirname(o)) if opt == '-O1' else (src, 0)
-    if giants and LOG:
-        LOG.write(f'{os.path.basename(src)}: {giants} routines over {GIANT_FUNCTION // 1000} KB of C at -Og\n')
+    if giants:
+        log(f'{os.path.basename(src)}: {giants} routines over {GIANT_FUNCTION // 1000} KB of C at -Og\n')
     argv = cmd + ['-c', opt, '-fno-strict-aliasing'] + flags + ['-o', o, path]
     process = subprocess.Popen(argv, cwd=out, stdout=log, stderr=subprocess.STDOUT,
                                creationflags=NO_WINDOW, env=compiler_env(cmd), **own_group())
@@ -1212,6 +1252,16 @@ def main(argv=None):
         argv = sys.argv[1:] + shlex.split(os.environ.get('DS_BUILD_ARGS', ''))
     a = ap.parse_args(argv)
     PROGRESS.pipe = a.progress_pipe
+    if hasattr(sys.stdout, 'reconfigure'):      # (a letter the console can't show is a ?, not the end of its lines)
+        sys.stdout.reconfigure(errors='replace')
+    try:
+        return locked_build(a)
+    except OSError as e:                        # (the build folder, its lock or its log could not be made)
+        say(f'The build stopped: {stop_reason(e, a.out)}')
+        return 1
+
+
+def locked_build(a):
     os.makedirs(a.out, exist_ok=True)
     # Two Loader starts can select different patches for the same output folder.
     # The OS releases the lock even if the builder is interrupted.
@@ -1227,7 +1277,14 @@ def main(argv=None):
                 import fcntl
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as e:
-            say(f'Cannot lock {a.out} for building ({e}). If another build is running, let it finish and start the game again.')
+            # (closing the first build's window leaves it at work, so a second start comes here. The words
+            # "The build stopped: " are what the program looks for: without them its box said only to read
+            # the log, and that log is the other build's)
+            if e.errno in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                say('The build stopped: this game is still being made by an earlier start. Let that one finish '
+                    '(a few minutes), then start the game again.')
+            else:
+                say(f'The build stopped: {a.out} can\'t be locked for building ({e}).')
             return 1
         return build_with_log(a)
 
@@ -1279,7 +1336,9 @@ def build_with_log(a):
     front_window()
     kill_on_exit()
     stop_on_terminate()
-    LOG = open(os.path.join(a.out, 'build.log'), 'w')
+    # (UTF-8, whatever the system's encoding: a tool's words can hold any letter, and one that Windows'
+    # encoding has no place for ended the build with nothing said)
+    LOG = open(os.path.join(a.out, 'build.log'), 'w', encoding='utf-8', errors='replace')
     t0 = time.perf_counter()
     say(f'Dark Sun Recompiled: building {a.tag} from {a.game}' + (f' and {a.mod_dos}' if a.mod_dos else ''))
     say('Everything is made here, from your own copy of the game, and stays in ' + os.path.abspath(a.out))
@@ -1290,9 +1349,12 @@ def build_with_log(a):
             profiled_build(a)
         else:
             build(a.tag, a.game, a.out, a.mod_dos, a.cc)
-    except BuildError as e:
+    except Exception as e:
         PROGRESS.finish('failed')
-        say(f'\nThe build stopped: {e}\n(The whole log is {os.path.join(os.path.abspath(a.out), "build.log")}.)')
+        if not isinstance(e, BuildError):
+            import traceback
+            log(traceback.format_exc())
+        say(f'\nThe build stopped: {stop_reason(e, a.out)}\n(The whole log is {os.path.join(os.path.abspath(a.out), "build.log")}.)')
         if os.name == 'nt' and not a.no_pause and sys.stdin and sys.stdin.isatty():
             input('Press Enter to close this window.')
         return 1
