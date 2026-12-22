@@ -18,6 +18,7 @@
 #include "dsmodule.h"
 #include "build.h"
 #include "loader_start.h"
+#include "ini_file.h"
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -273,22 +274,7 @@ static void display_settings(void)                       /* dsun.ini: window=WxH
 static void remember(const char *tag, const char *dir)   /* dsun.ini: this game's folder (the others' lines kept) */
 {
     char path[1100]; ini_path(path, sizeof path);
-    char keep[24][1200]; int nk = 0;
-    FILE *f = fopen(path, "r");
-    if (f) {
-        char line[1200];
-        while (fgets(line, sizeof line, f) && nk < 24)
-            if (strncmp(line, tag, strlen(tag)) || line[strlen(tag)] != '=') snprintf(keep[nk++], sizeof keep[0], "%s", line);
-        fclose(f);
-    }
-    f = fopen(path, "w");
-    if (!f) return;
-    fprintf(f, "# Dark Sun Recompiled: where each game is, and the display (window=WxH, fullscreen=0|1, scale=nearest|linear, zoom=2..5); edit or delete freely\n");
-    /* (each on a line of its own: the last of a file edited by hand often has no line end, and the
-     *  next one written ran on from it: "mt32roms=C:\MT32window=960x540", both lost) */
-    for (int i = 0; i < nk; i++) if (keep[i][0] != '#') fprintf(f, strchr(keep[i], '\n') ? "%s" : "%s\n", keep[i]);
-    fprintf(f, "%s=%s\n", tag, dir);
-    fclose(f);
+    if (!ini_set(path, tag, dir)) return;
     if (strcmp(tag, "window") && strcmp(tag, "fullscreen") && strcmp(tag, "zoom")) fprintf(stderr, "[main] %s remembered in %s\n", dir, path);
 }
 
