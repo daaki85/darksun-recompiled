@@ -29,10 +29,10 @@
 #include <sys/stat.h>
 #include <setjmp.h>
 #include <signal.h>
-#ifndef _WIN32
-#include <unistd.h>
 #include <dirent.h>
 #include <strings.h>
+#ifndef _WIN32
+#include <unistd.h>
 #else
 #include <direct.h>
 #include <io.h>
