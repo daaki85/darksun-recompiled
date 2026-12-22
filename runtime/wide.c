@@ -2014,7 +2014,7 @@ static int wide_background(uint32_t *rgba, int window)
             cy = display_y(host_pointer.tip_y);
         }
         for (int i = 0; i < 64000; i++)
-            before_windows[i] = map.ui[i] ? 0xFFFE : live[i];
+            before_windows[i] = map.ui[i] ? WINDOW_HUD | live[i] : live[i];
         have_before = 1;
     }
     select_panel(!fallback && !modal);
@@ -2132,9 +2132,27 @@ int wide_zoom_wheel(int steps, int wx, int wy)
  * the view, wide_rim_follow clicks it; if the party stops short, the edge
  * click is repeated after a second's standstill, five times at most. A new
  * click, an area change or ten seconds drop it. */
-static struct { int pending, x, y, region, tries, still_x, still_y; uint64_t deadline, still_since; } rim;
+static struct { int pending, x, y, region, tries, still_x, still_y, turn, pointer, scroll; uint64_t deadline, still_since; } rim;
+
+/* That is a walk's click, out of a fight. A spell, an attack or a look acts on the very spot the game is
+ * given: a Conjure Fire Elemental aimed at the outer map came at the view's edge instead. So with another
+ * pointer than the walk's, and in a fight with any, the game scrolls first: its point is held at its own
+ * screen's edge on the spot's side, as a hand would, till the spot is in the view and the map still. Then
+ * the spot itself is clicked, once. */
+enum { WALK_POINTER = 1, SCROLL_STILL_US = 200000 };
+static int pointer_mode(void) { return ds ? mem_read16(g_cpu, ds, ravager ? 0x1440 : 0x11B8) : WALK_POINTER; }
+
+/* Whose turn it is (out of a fight, the leader), and whether a fight is on: a click waiting for the map is
+ * that one's alone. The next member walked off for it when the turn had passed. */
+static int whose_turn(void)
+{
+    if (!ds) return 0;
+    int fight = mem_read16(g_cpu, (uint16_t)(ds - (ravager ? 0x47E0 - 0x3C10 : 0x4356 - 0x377E)), 0x19) != 0;
+    return fight << 16 | mem_read16(g_cpu, ds, ravager ? 0x426D : 0x4979);
+}
 /* (a left click the busy map could not take, kept: wide_left_click) */
 static struct { int on, wx, wy, region, window; uint64_t since; } click_later;
+enum { RIM_IN = 4 };                         /* (how far in from the view's edge a spot is clicked itself) */
 static int seen_region = -1, seen_window;   /* (the map's area and whether a window was up, when last seen) */
 
 static int rim_open(int x, int y)
@@ -2223,12 +2241,17 @@ int wide_rim_click(int wx, int wy, int *x, int *y)
             rim.y = world_top + cy;
             rim.region = map.region;
             rim.tries = 1;
+            rim.turn = whose_turn();
+            rim.pointer = pointer_mode();
+            rim.scroll = rim.pointer != WALK_POINTER || rim.turn >> 16;
             rim.still_x = map.camera_x;
             rim.still_y = map.camera_y;
             rim.still_since = host_us();
             rim.deadline = rim.still_since + 10000000;
-            rim.pending = done = 1;
-            if (stats) fprintf(stderr, "[wide-rim] click %d,%d: world %d,%d, edge %d,%d\n", wx, wy, rim.x, rim.y, *x, *y);
+            rim.pending = 1;
+            done = !rim.scroll;             /* (to scroll to: wide_rim_follow holds the game's point) */
+            if (stats) fprintf(stderr, "[wide-rim] click %d,%d: world %d,%d, %s %d,%d\n", wx, wy, rim.x, rim.y,
+                               rim.scroll ? "scrolled to, not" : "edge", *x, *y);
         }
     }
     SDL_UnlockMutex(lock);
@@ -2329,6 +2352,17 @@ keep:
 
 int wide_left_click(int wx, int wy, int *x, int *y) { return left_click(wx, wy, x, y, host_us()); }
 
+/* The game's point that scrolls the map till view point (NX,NY) is open: its screen's edge on that side.
+ * For a point in the view under the panel or the game's interface, the edge it moves away from them by. */
+static void scroll_point(int nx, int ny, int *x, int *y)
+{
+    int in_view = nx >= RIM_IN && ny >= RIM_IN && nx < 320-RIM_IN && ny < 200-RIM_IN;
+    *x = nx < RIM_IN ? 0 : nx >= 320-RIM_IN ? 319 : in_view ? 160 : nx;
+    *y = ny < RIM_IN ? 0 : ny >= 200-RIM_IN ? 199 : in_view ? (ny < 100 ? 0 : 199) : ny;
+}
+
+/* 1 to click the game at *X, *Y; 2 to hold its point there with no button (the map scrolling to a spot);
+ * 0 for neither. */
 int wide_rim_follow(int *x, int *y)
 {
     if (!lock) return 0;
@@ -2350,11 +2384,22 @@ int wide_rim_follow(int *x, int *y)
     seen_region = map.region; seen_window = wide_screen_open();
     int click = 0;
     uint64_t now = host_us();
-    if (rim.pending && (now > rim.deadline || fallback || !map.ready || map.region != rim.region))
+    if (rim.pending && (now > rim.deadline || fallback || !map.ready || map.region != rim.region ||
+                        whose_turn() != rim.turn || (rim.scroll && pointer_mode() != rim.pointer)))
         rim.pending = 0;
     if (rim.pending && !wide_screen_open()) {
         int nx = rim.x - map.camera_x, ny = rim.y - map.camera_y;
-        if (nx >= 4 && ny >= 4 && nx < 316 && ny < 196 && rim_open(nx, ny)) {
+        int open = nx >= RIM_IN && ny >= RIM_IN && nx < 320-RIM_IN && ny < 200-RIM_IN && rim_open(nx, ny);
+        if (rim.scroll) {
+            int moved = map.camera_x != rim.still_x || map.camera_y != rim.still_y;
+            if (moved) { rim.still_x = map.camera_x; rim.still_y = map.camera_y; rim.still_since = now; }
+            if (open) { *x = nx; *y = ny; } else scroll_point(nx, ny, x, y);
+            click = 2;
+            if (open && now - rim.still_since > SCROLL_STILL_US) { click = 1; rim.pending = 0; }
+            else if (now - rim.still_since > 1000000) click = rim.pending = 0;      /* (as far as the map goes) */
+            if (stats && !rim.pending) fprintf(stderr, "[wide-rim] scrolled to camera %d,%d: %s %d,%d\n",
+                                               map.camera_x, map.camera_y, click ? "click" : "out of reach", nx, ny);
+        } else if (open) {
             *x = nx; *y = ny;
             click = 1;
             rim.pending = 0;

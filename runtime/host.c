@@ -538,6 +538,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     double zoom_changed = 0;
     int pending_remap = 0;
     double rim_release = 0;
+    int rim_held = 0;
     int measure_display = !headless && getenv("DS_RAV_DISPLAY_STATS") &&
         (!strcmp(g_game->tag, "ds2") || !strcmp(g_game->tag, "ds2o"));
     uint64_t previous_present = 0;
@@ -731,8 +732,12 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
          * into the view, click it (a press, released a moment later). */
         if (rim_release && now >= rim_release) { mouse_button(g_mb & ~1); rim_release = 0; }
         if (wide_enabled() && !rim_release && !(g_mb & 1)) {
-            int x, y;
-            if (wide_rim_follow(&x, &y)) { g_mx = x; g_my = y; mouse_button(g_mb | 1); rim_release = now + 0.12; }
+            int x, y, follow = wide_rim_follow(&x, &y);
+            if (follow) { g_mx = x; g_my = y; }
+            if (follow == 1) { mouse_button(g_mb | 1); rim_release = now + 0.12; }
+            /* (the map scrolled to a spot, and that spot clicked: the hand's own place again) */
+            if (rim_held && !follow) hand_again = 1;
+            rim_held = follow == 2 || (rim_held && follow);
         }
         /* dsun.ini keeps the zoom once the wheel has been still a second. */
         if (zoom_changed && now - zoom_changed > 1.0) {
