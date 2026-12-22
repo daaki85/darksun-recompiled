@@ -9,7 +9,9 @@ A branch is STALE, and deleted, when any of these holds:
   2. a pull request that had it as its head was closed without merging more than CLOSED_GRACE_DAYS
      ago, and the tip is still that PR's head commit;
   3. its tip is already in a base branch (BASES, plus the default branch), and the tip commit is
-     older than CONTAINED_GRACE_DAYS (a branch made a moment ago from the base looks the same).
+     older than CONTAINED_GRACE_DAYS (a branch made a moment ago from the base looks the same);
+  4. DELETE_ONCE names it with its full tip commit: a list the user approved. A branch whose tip
+     has moved since is kept.
 
 A branch is NEVER deleted when:
   - it is the default branch, a base in BASES, a name in KEEP_BRANCHES, or matches KEEP_PATTERNS
@@ -22,7 +24,8 @@ A deleted branch's commits stay reachable: a pull request keeps refs/pull/N/head
 "Restore branch" button.
 
 Environment: GH_TOKEN (contents: write), REPO (owner/name), DRY_RUN ("true" lists, deletes nothing),
-BASES, KEEP_BRANCHES (comma-separated), GITHUB_STEP_SUMMARY (optional).
+BASES, KEEP_BRANCHES (comma-separated), DELETE_ONCE (NAME=SHA, separated by spaces, optional),
+GITHUB_STEP_SUMMARY (optional).
 """
 
 import datetime
@@ -74,6 +77,7 @@ def main():
     default = api(f"repos/{repo}")["default_branch"]
     bases = [default] + [b for b in split("BASES") if b != default]
     keep_names = set(split("KEEP_BRANCHES")) | set(bases)
+    once = dict(item.rsplit("=", 1) for item in os.environ.get("DELETE_ONCE", "").split())
 
     branches = {b["name"]: b["commit"]["sha"] for b in pages(f"repos/{repo}/branches")}
     bases = [b for b in bases if b in branches]
@@ -90,8 +94,11 @@ def main():
         if name in open_heads or name in open_bases:
             kept.append((name, "an open pull request"))
             continue
-        reason = None
-        for p in own:
+        if name in once and once[name] != tip:
+            kept.append((name, "on the one-time list, but changed since it was approved"))
+            continue
+        reason = "on the one-time list" if name in once else None
+        for p in own if reason is None else ():
             if p["head"]["ref"] != name or p["head"]["sha"] != tip:
                 continue
             if p["merged_at"]:

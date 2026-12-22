@@ -154,6 +154,29 @@ class Prepare(unittest.TestCase):
         self.assertTrue((data / 'build/ds1/image.bin').is_file())
         self.assertEqual(self.runs(), ['ds1', 'ds2'])
 
+    def test_the_game_folders_own_cd_is_read(self):
+        """Wake with a data folder: a cd folder unpacked before is the CD, with no game.gog there; with
+        neither, the log says the CD is missing."""
+        global MODULE_C
+        plain = MODULE_C
+        MODULE_C = (plain.replace('"ds1"', '"ds2"').replace('611408', '634416')
+                    .replace('.cd_sub = ""', '.cd_sub = "cd"'))
+        try:
+            self.module = build_module_so(self.root)
+        finally:
+            MODULE_C = plain
+        self.script_write(BUILDER)
+        (self.game / 'DSUN.EXE').write_bytes(bytes(634416))
+        for there in (False, True):
+            with self.subTest(cd=there):
+                if there:
+                    (self.game / 'cd').mkdir()
+                subprocess.run([str(self.exe), '--headless', '--build-yes', '--seconds', '1', f'--game={self.game}'],
+                               env=self.env, capture_output=True, text=True, timeout=30)
+                log = (self.root / 'recompdata/dsun.log').read_text(errors='replace')
+                self.assertIn('[main] Dark Sun: Shattered Lands: game', log)   # (it got past the CD)
+                self.assertEqual("the CD's files are missing" in log, not there, log)
+
     def test_a_folder_that_is_no_game_fails(self):
         self.script_write(BUILDER)
         empty = self.root / 'empty'

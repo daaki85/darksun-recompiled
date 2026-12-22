@@ -6,6 +6,26 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.2.8 alpha (21 December 2026; for Obsidian Edition 2.21.8)
 
+**The guides tested as a new player, and put right** (#319)
+- Where to unzip the program for the Obsidian Edition (inside the mod's folder), what the Linux download
+  of 0.2.7 needs and what comes with 0.2.8, saving in Wake of the Ravager, its `cloud_saves`, the starting
+  files of a game unpacked with `innoextract`, what Rebuild does (it asks first), and the size of a build.
+
+**The Obsidian Edition comes with the program** (#318)
+- Each release has the mod in its `obsidian-edition` folder, and a Python with Tk that runs its Loader, so
+  the picker's OBSIDIAN EDITION buttons work with nothing else to install. A mod the player put beside
+  the program is still used first. Linux releases carry NASM too, which the mod's builds need.
+- RecompLauncher installs both at once: each game has a tile with the mod and one without
+  (`dsun --obsidian --game=<folder>`). There the mod runs from a copy in the data folder that an update
+  refreshes, with the player's settings kept (`tools/start_mod.py`), and its saves are in
+  `saves/shatteredlands-obsidian` and `saves/wakeofravager-obsidian`.
+- `tools/check_release.py` refuses a release without the mod, or with a helper it has no entry lists for.
+
+**Wake of the Ravager's CD found when RecompLauncher starts it** (#317)
+- With a data folder (`--data` or `RECOMPLAUNCHER_DATA`) the program looked for the CD's files only in
+  that folder's `cache/ds2`. A copy whose `cd` folder was unpacked before, with no `game.gog` beside it,
+  played with no music, speech or CD scenes. The game folder's own `cd` is now read first.
+
 **RecompLauncher support: Easy Setup, saves and settings under its data folder** (#316, Justin Watt)
 - A `recomplauncher.json` at the top of both release archives (and of the AppImage): a folder input
   for each game, a tile that starts straight into that game, a setup step, the saves and log
