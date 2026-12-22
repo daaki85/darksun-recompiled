@@ -43,6 +43,18 @@ def resize(window, width, height):
     raise SystemExit(f'the window did not take {width}x{height}')
 
 
+def to_full_screen(window, log_file):
+    """F11 pressed until the program says it took it (on a busy machine the window was not up yet to be given the
+    keyboard, and the key went nowhere)."""
+    for _ in range(10):
+        xdotool('windowfocus', window, 'key', 'F11')
+        for _ in range(20):
+            time.sleep(.1)
+            if '[host] full screen on' in log_file.read_text(errors='replace'):
+                return
+    raise SystemExit('F11 did not give full screen')
+
+
 def played(game, full_screen):
     """dsun.ini's lines after a run whose window was resized (or made full screen) and that ended by the menu."""
     with tempfile.TemporaryDirectory() as folder:
@@ -58,16 +70,17 @@ def played(game, full_screen):
             run = subprocess.Popen([program, '--game', data, '--build', ROOT / 'build' / game, '--input', INPUT[game]],
                                    cwd=folder, env=env, stdout=log, stderr=log)
             try:
-                for _ in range(50):
+                # (SDL can make the window anew for its renderer: one found before that takes no key)
+                for _ in range(300):
                     time.sleep(.1)
-                    window = xdotool('search', '--pid', run.pid, '--name', 'Dark Sun Recompiled').split()
-                    if window:
-                        break
+                    if '[host] renderer' in (Path(folder) / 'log.txt').read_text(errors='replace'):
+                        window = xdotool('search', '--pid', run.pid, '--name', 'Dark Sun Recompiled').split()
+                        if window:
+                            break
                 else:
                     raise SystemExit(f'{game}: no window')
-                time.sleep(2)
                 if full_screen:
-                    xdotool('windowfocus', window[0], 'key', 'F11')
+                    to_full_screen(window[0], Path(folder) / 'log.txt')
                 else:
                     resize(window[0], 800 + 2 * GRIP, 450 + BAR_H + GRIP)
                 code = run.wait(timeout=60)

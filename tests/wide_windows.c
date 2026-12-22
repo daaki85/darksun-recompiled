@@ -30,11 +30,17 @@ int main(void)
     for (int y = 0; y < 200; y++) for (int x = 0; x < 320; x++)
         if (x < 92 || x >= 208 || y < 62 || y >= 138) assert(!mask[y*320+x]);
 
-    /* The HUD (0xFFFE) inside the box stays; the pointer (0xFFFF) clears with the map. */
-    before[71*320+101] = 0xFFFE;
+    /* The HUD inside the box stays; the pointer (0xFFFF) clears with the map. */
+    before[71*320+101] = WINDOW_HUD | live[71*320+101];
     before[72*320+102] = 0xFFFF;
     window_mask(&stack, live, before, mask);
     assert(mask[71*320+101] && !mask[72*320+102]);
+    /* In the margin it goes with the map where nothing covers it (a strip of the fight's status
+     * box stayed above a menu over the rest of it), and stays under the window's shadow. */
+    before[66*320+150] = WINDOW_HUD | live[66*320+150];
+    before[132*320+150] = WINDOW_HUD | 99;
+    window_mask(&stack, live, before, mask);
+    assert(!mask[66*320+150] && mask[132*320+150]);
 
     /* Where the pointer was with the map's pixel under it known: in the box, the window's own
      * pixel stays (the eye's square left of the Look box once cut a bite out of its edge, the

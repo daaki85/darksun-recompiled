@@ -17,23 +17,59 @@ int wide_pointer_write(WidePointer *p, unsigned address, unsigned plane, uint8_t
     return 1;
 }
 
+static int on_screen(const WidePointer *p, int x, int y)
+{
+    return (unsigned)(p->at_x + x) < 320 && (unsigned)(p->at_y + y) < 200;
+}
+
+/* The whole pictures drawn before. The guest clips the sprite to 320 by 200 even when the host has
+ * room, and a pointer that changes near the right or bottom edge (a right-click, the edge of a foe)
+ * is a new picture drawn cut there. The games put new pictures in the same memory under the same
+ * handle, so a picture is known by its pixels too. */
+enum { PICTURES = 32 };
+static WidePointer pictures[PICTURES];
+static unsigned next_picture;
+
+static int whole(const WidePointer *p)
+{
+    for (int y = 0; y < WIDE_POINTER_MAX; y++)
+        for (int x = 0; x < WIDE_POINTER_MAX; x++)
+            if (p->mask[y][x] && (p->at_x + x == 319 || p->at_y + y == 199)) return 0;
+    return p->at_x >= 0 && p->at_y >= 0 && p->at_x < 319 && p->at_y < 199;
+}
+
+/* The newest whole picture that agrees with all of p on the guest's screen, or NULL. */
+static const WidePointer *known_picture(const WidePointer *p)
+{
+    for (unsigned n = 1; n <= PICTURES; n++) {
+        const WidePointer *q = &pictures[(next_picture - n) % PICTURES];
+        if (!q->have_shape || q->sprite != p->sprite || q->kind != p->kind || q->mode != p->mode) continue;
+        int same = 1;
+        for (int y = 0; same && y < WIDE_POINTER_MAX; y++)
+            for (int x = 0; same && x < WIDE_POINTER_MAX; x++)
+                same = !on_screen(p, x, y) || (q->mask[y][x] == p->mask[y][x] &&
+                       (!p->mask[y][x] || q->shape[y][x] == p->shape[y][x]));
+        if (same) return q;
+    }
+    return NULL;
+}
+
 void wide_pointer_finish(WidePointer *last, const WidePointer *draw)
 {
     if (!draw->have_shape) return;
     WidePointer next = *draw;
     next.dx = next.at_x - next.tip_x;
     next.dy = next.at_y - next.tip_y;
-    /* The guest clips the sprite to 320 by 200 even when the host has
-     * room. Keep only the clipped rows and columns of the same frame. */
-    if (last->have_shape && last->sprite == next.sprite && last->kind == next.kind &&
-        last->mode == next.mode) {
+    const WidePointer *known = known_picture(&next);
+    if (!known) {
+        if (whole(&next)) pictures[next_picture++ % PICTURES] = next;
+    } else
         for (int y = 0; y < WIDE_POINTER_MAX; y++)
             for (int x = 0; x < WIDE_POINTER_MAX; x++)
-                if ((unsigned)(next.at_x + x) >= 320 || (unsigned)(next.at_y + y) >= 200) {
-                    next.shape[y][x] = last->shape[y][x];
-                    next.mask[y][x] = last->mask[y][x];
+                if (!on_screen(&next, x, y)) {
+                    next.shape[y][x] = known->shape[y][x];
+                    next.mask[y][x] = known->mask[y][x];
                 }
-    }
     *last = next;
 }
 

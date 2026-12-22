@@ -25,6 +25,26 @@ What changed, newest first. The dates are the commits'.
   joined to the next line the program wrote: `mt32roms=C:\MT32window=960x540`. The MT-32 or UltraSound
   music and the window's size were then both lost. Each line now stays on its own.
 
+**In the wide view's fights, a click on the outer map lands where it points** (#313, both games)
+- With the wide view, a spell, a shot or a look aimed outside the original game's own 320×200 view went to
+  that view's edge instead: a Conjure Fire Elemental came there, not where the player clicked. A member's walk
+  there could also be finished by the next member. In a fight, and with any pointer but the walk's, the map now
+  scrolls until the spot is in the game's view, and the spot is clicked once
+  (`docs/SHATTERED-LANDS-WIDE.md`, `tests/wide_rim_aim.c`).
+
+**A fight's END MOVE menu no longer shrinks the wide map** (#313, Shattered Lands)
+- The game puts that menu to the left of the member whose turn it is, and it can start a few pixels past the
+  left edge of its screen. The wide view did not take such a window for one, and showed the original small
+  picture in a coloured border while the menu was up. It now shows the part that is on the screen. A strip of
+  the box with the member's name also no longer stays above or beside the menu that covers the rest of it.
+  (Wake of the Ravager moves its map before it opens the menu, so the menu never starts past the edge there.)
+
+**The pointer is no longer cut in half near the edge of the game's own view** (#313, both games)
+- The game cuts its pointer at the edge of its 320×200 screen. In the wide view, a pointer that changed there
+  (a right-click, or the edge of a foe) was drawn as the half the game had left. The program now keeps each
+  pointer picture it has seen whole and fills in what was cut. A picture never seen whole since the start is
+  still cut until the pointer comes away from the edge (`runtime/wide_pointer.c`, `tests/wide_pointer.c`).
+
 **Wake of the Ravager's timer no longer runs slow** (#311)
 - That game runs its timer at 1000 Hz. When two of its periods passed between two of the program's checks,
   it got one interrupt for both: about 0.5% of them were lost on a free computer and 4% on a busy one, and
@@ -64,7 +84,7 @@ What changed, newest first. The dates are the commits'.
   event and picture, window steps and shots, a checker that finds each arrow in a shot, the suite of cases
   in both games, and a self-test for Windows' display scaling. Off unless their settings are given.
 
-**Entry lists for new helper releases** (#298, #299, #304, #306, the mod's helpers)
+**Entry lists for new helper releases** (#298, #299, #304, #306, #314, the mod's helpers)
 - DSCLOG `60d70fae` (daaki85/darksun-obsidian-edition#1184, the pens' defiler gone at the load):
   `entries/ds1o-60d70fae`.
 - DSCLOG `c769a066` and DSCLOG2 `66bf5d56` (daaki85/darksun-obsidian-edition#1192, the combat log panel
@@ -72,8 +92,11 @@ What changed, newest first. The dates are the commits'.
 - DSCLOG `d1f2965d` and DSCLOG2 `bc55f902` (daaki85/darksun-obsidian-edition#1187, Body Weaponry as a
   broadsword, the spells as the books have them): `entries/ds1o-d1f2965d`, `entries/ds2o-bc55f902`.
 - DSCLOG `5c6cf0f8` and DSCLOG2 `688864f0` (daaki85/darksun-obsidian-edition#1211, the helpers' segment
-  room): `entries/ds1o-5c6cf0f8`, `entries/ds2o-688864f0`. Each converged clean with
-  `tools/converge_mod.sh`.
+  room): `entries/ds1o-5c6cf0f8`, `entries/ds2o-688864f0`.
+- DSCLOG `ad4eded8` and DSCLOG2 `6c886aae` (#314; daaki85/darksun-obsidian-edition#1266, the greater
+  doppelgangers' mirror images, and #1270, Wake of the Ravager answering after an attack and shadows that no
+  longer flash): `entries/ds1o-ad4eded8`, `entries/ds2o-6c886aae`, the helpers Obsidian Edition 2.21.8 ships.
+  Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)
 - CLAUDE.md points to the mod's writing style guide for any game text, and asks for the guide read in full and
