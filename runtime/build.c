@@ -564,7 +564,8 @@ static int run_builder(const char *root, const char *tag, const char *game_dir, 
     char game_q[1500], out_q[1500], mod_q[1500];
     win_quote(game_q, sizeof game_q, game_dir);
     win_quote(out_q, sizeof out_q, out);
-    int n = snprintf(cmd, sizeof cmd, "\"%s\" \"%stools\\build_game.py\" %s --game %s --out %s", py, root, tag, game_q, out_q);
+    /* (-E -s: no PYTHON* variable and no user site folder changes the release's own Python) */
+    int n = snprintf(cmd, sizeof cmd, "\"%s\" -E -s \"%stools\\build_game.py\" %s --game %s --out %s", py, root, tag, game_q, out_q);
     if (!strcmp(py, "py")) n = snprintf(cmd, sizeof cmd, "py -3 \"%stools\\build_game.py\" %s --game %s --out %s", root, tag, game_q, out_q);
     if (mod_dos) { win_quote(mod_q, sizeof mod_q, mod_dos); snprintf(cmd + n, sizeof cmd - n, " --mod-dos %s", mod_q); }
     if (getenv("DS_BUILD_ARGS")) {   /* (after a space, as on Linux below) */
@@ -626,6 +627,80 @@ static int run_builder(const char *root, const char *tag, const char *game_dir, 
         b->meter = NULL;
     }
     return run_and_wait(py, args);
+#endif
+}
+
+const char *bundled_loader_python(void)
+{
+    const char *root = builder_root();
+    static char path[1400];
+    char tk[1400]; struct stat st;
+    if (!root) return NULL;
+#ifdef _WIN32
+    snprintf(path, sizeof path, "%spython\\pythonw.exe", root);
+    snprintf(tk, sizeof tk, "%spython\\Lib\\tkinter\\__init__.py", root);
+#else
+    snprintf(path, sizeof path, "%spython/bin/python3", root);
+    snprintf(tk, sizeof tk, "%spython/lib/python3.12/tkinter/__init__.py", root);
+#endif
+    if (stat(path, &st) != 0 || stat(tk, &st) != 0) return NULL;
+    static char whole[1400];                         /* (the Loader runs from the mod's folder) */
+#ifdef _WIN32
+    if (!_fullpath(whole, path, sizeof whole)) return NULL;
+#else
+    char *r = realpath(path, NULL);
+    if (!r) return NULL;
+    snprintf(whole, sizeof whole, "%s", r);
+    free(r);
+#endif
+    return whole;
+}
+
+int run_loader_tool(const char *tool, const char *const *args)
+{
+    const char *root = builder_root(), *py = bundled_loader_python();
+    if (!root) return -1;
+    char script[1500];
+#ifdef _WIN32
+    snprintf(script, sizeof script, "%stools\\%s", root, tool);
+    char cmd[8000], q[1600];
+    int n = 0;
+    if (py) { win_quote(q, sizeof q, py); n = snprintf(cmd, sizeof cmd, "%s -E -s", q); }
+    else n = snprintf(cmd, sizeof cmd, "pyw -3");    /* (a developer's: the Python launcher) */
+    win_quote(q, sizeof q, script);
+    n += snprintf(cmd + n, sizeof cmd - n, " %s", q);
+    for (int i = 0; args[i]; i++) {
+        win_quote(q, sizeof q, args[i]);
+        n += snprintf(cmd + n, sizeof cmd - n, " %s", q);
+        if (n >= (int)sizeof cmd) return -1;
+    }
+    fprintf(stderr, "[main] running: %s\n", cmd);
+    STARTUPINFOA si = { sizeof si };
+    PROCESS_INFORMATION pi;
+    if (!CreateProcessA(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) {
+        fprintf(stderr, "[main] it would not start (error %lu)\n", (unsigned long)GetLastError());
+        return -1;
+    }
+    AllowSetForegroundWindow(pi.dwProcessId);
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    DWORD code = 1;
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
+    return (int)code;
+#else
+    snprintf(script, sizeof script, "%stools/%s", root, tool);
+    const char *env = getenv("PYTHON");
+    char *argv[32]; int k = 0;
+    if (env && env[0]) argv[k++] = (char *)env;
+    else if (py) { argv[k++] = (char *)py; argv[k++] = "-E"; argv[k++] = "-s"; }
+    else argv[k++] = "python3";
+    argv[k++] = script;
+    for (int i = 0; args[i] && k < 31; i++) argv[k++] = (char *)args[i];
+    argv[k] = NULL;
+    fprintf(stderr, "[main] running:");
+    for (int i = 0; i < k; i++) fprintf(stderr, " %s", argv[i]);
+    fputc('\n', stderr);
+    return run_and_wait(argv[0], argv);
 #endif
 }
 

@@ -14,7 +14,8 @@ import check_release  # noqa: E402
 
 CLEAN = {'r/dsun.exe': b'MZ...DSUN_BUILTIN_GAMES=none\x00...', 'r/SDL2.dll': b'MZ...',
          'r/builder/gcc/mingw64/lib/gcc/libgcc.a': b'!<arch>\n__udivdi3\x00',
-         'r/builder/tools/build_game.py': b"print('builds the player\\'s own game')\n"}
+         'r/builder/tools/build_game.py': b"print('builds the player\\'s own game')\n",
+         **check_release.a_mod()}
 
 
 class EveryFileRead(unittest.TestCase):

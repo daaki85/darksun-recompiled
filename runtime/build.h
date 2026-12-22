@@ -18,6 +18,11 @@ int prepare_game(const GameDesc *g, const char *game_dir);
  * the game's folder, for a translation's text, or NULL. The same test as the start's (slot_matches),
  * but a best guess all the same: the start checks again and asks to build when a file has changed. */
 int game_built(const GameDesc *g, const char *mod_dos, const char *game_dir);
+/* The release's own Python when it can show the Loader's window (it has tkinter), whole path, else NULL. */
+const char *bundled_loader_python(void);
+/* A Python tool of the builder's folder (tools/TOOL) run with that Python (else the system's) and ARGS, a
+ * NULL-ended list, with no console, and waited for: its exit code, -1 when it could not start. */
+int run_loader_tool(const char *tool, const char *const *args);
 void game_rebuild_next(const GameDesc *g);       /* the picker's Rebuild: G's next start builds it again */
 const char *box_text(const char *text);         /* a message box's text, its lines broken where SDL won't */
 int ask(int headless, const GameDesc *g, const char *text, const char *no);   /* build G now? (1), NO (0), both games (2); headless: 1 */

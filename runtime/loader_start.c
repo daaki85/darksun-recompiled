@@ -131,7 +131,9 @@ static int loader_run(const char *root_rel, const char *verb, const char *flag0,
     char userpy[MAX_PATH] = "";
     const char *lad = getenv("LOCALAPPDATA");
     if (lad) snprintf(userpy, sizeof userpy, "\"%s\\Programs\\Python\\Python312\\pythonw.exe\"", lad);
-    const char *pys[] = { "pyw.exe -3-64", "pythonw.exe", userpy };
+    char ownpy[1500] = "";                           /* the release's own Python first: known to run the Loader */
+    { const char *own = bundled_loader_python(); if (own) snprintf(ownpy, sizeof ownpy, "\"%s\" -E -s", own); }
+    const char *pys[] = { ownpy, "pyw.exe -3-64", "pythonw.exe", userpy };
     /* What the Loader's Python says goes to loader.log beside dsun.exe (pythonw has no console, so it
      * was lost). A Python that stops within a few seconds with an error (the launcher with no 64-bit
      * Python 3, a Python too old for the Loader) did not start the game: the next one is tried, and
@@ -218,7 +220,9 @@ static int loader_run(const char *root_rel, const char *verb, const char *flag0,
     snprintf(loader_log, sizeof loader_log, "%s", self);
     { char *slash = strrchr(loader_log, '/'); if (slash) slash[1] = 0; else loader_log[0] = 0; }
     strncat(loader_log, "loader.log", sizeof loader_log - strlen(loader_log) - 1);
-    const char *py = getenv("PYTHON") ? getenv("PYTHON") : "python3";
+    /* $PYTHON, else the release's own (it has tkinter), else the system's */
+    const char *own = getenv("PYTHON") ? NULL : bundled_loader_python();
+    const char *py = getenv("PYTHON") ? getenv("PYTHON") : own ? own : "python3";
     long log_from = size_of(loader_log);
     pid_t pid = fork();
     if (pid < 0) return 0;
@@ -227,8 +231,10 @@ static int loader_run(const char *root_rel, const char *verb, const char *flag0,
         int fd = open(loader_log, O_WRONLY | O_CREAT | O_APPEND, 0644);
         if (fd >= 0) { dup2(fd, 1); dup2(fd, 2); close(fd); }
         if (chdir(root) != 0) _exit(127);
-        const char *argv[12]; int k = 0;
-        argv[k++] = py; argv[k++] = "-m"; argv[k++] = "dsloader"; argv[k++] = verb; argv[k++] = flag0; argv[k++] = game;
+        const char *argv[14]; int k = 0;
+        argv[k++] = py;
+        if (own) { argv[k++] = "-E"; argv[k++] = "-s"; }
+        argv[k++] = "-m"; argv[k++] = "dsloader"; argv[k++] = verb; argv[k++] = flag0; argv[k++] = game;
         if (game1[0]) { argv[k++] = flag1; argv[k++] = game1; }
         if (self_named) { argv[k++] = "--recompiled"; argv[k++] = self; }
         argv[k] = NULL;
@@ -260,6 +266,37 @@ static int loader_run(const char *root_rel, const char *verb, const char *flag0,
     }
 #endif
     fprintf(stderr, "[main] %s handed to its Loader in %s\n", transfer ? "the party transfer" : "the Obsidian Edition", root);
+    return 1;
+}
+
+int bundled_mod_start(const char *what, const char *mod, const char *home, const char *ds1, const char *ds2,
+                      const char *log, const GameDesc *og, int headless)
+{
+    char self[1200];
+#ifdef _WIN32
+    if (!GetModuleFileNameA(NULL, self, sizeof self)) return 1;
+    log_move_to("dsun-picker.log");                  /* (the game the Loader starts writes dsun.log) */
+#else
+    ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
+    if (n <= 0) return 1;
+    self[n] = 0;
+#endif
+    const char *args[16]; int k = 0;
+    args[k++] = what;
+    args[k++] = "--mod"; args[k++] = mod;
+    args[k++] = "--home"; args[k++] = home;
+    if (ds1) { args[k++] = "--ds1"; args[k++] = ds1; }
+    if (ds2) { args[k++] = "--ds2"; args[k++] = ds2; }
+    args[k++] = "--program"; args[k++] = self;
+    args[k++] = "--log"; args[k++] = log;
+    args[k] = NULL;
+    long log_from = size_of(log);
+    int code = run_loader_tool("start_mod.py", args);
+    if (!code) return 0;
+    fprintf(stderr, "[main] the Obsidian Edition's Loader stopped (code %d): see %s\n", code, log);
+    if (!headless && loader_said_busy(log, log_from)) tell_game_busy(og, log);
+    else tell_player(headless, og, "The mod's Loader stopped", "The Obsidian Edition's Loader stopped with an error.\n"
+                     "* Start it again. If it stops again, send the log below with a bug report.", log);
     return 1;
 }
 

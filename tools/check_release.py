@@ -12,10 +12,10 @@ reads the packed archive itself, as a player would get it, and fails (exit 1, na
 - a file the builder or a developer's build makes from a game, by name: image.bin, game.dll or
   game.so, the lifted code (recomp_*.c, drv_*.c, recomp_all.h, layout.h, drivers.h), the lift's
   lists (functions.json, layout.json, tag.txt), built-from.txt, build.log;
-- a game file: the games' programs (DSUN.EXE, DSUNLOG.EXE, DSUNLOG2.EXE, CHARTRAN.EXE, the mod's
-  DSCLOG.EXE and DSCLOG2.EXE, which the mod's Loader brings itself), their data (*.GFF, *.FLI,
-  *.SAV, *.DRV, *.ADV, *.MDI, *.OPL), the sequel's CD (game.gog, its music and speech) and the rest
-  of what GOG installs with them, by name;
+- a game file: the games' programs (DSUN.EXE, DSUNLOG.EXE, DSUNLOG2.EXE, CHARTRAN.EXE; the mod's own
+  DSCLOG.EXE and DSCLOG2.EXE only in its folder's dos), their data (*.GFF, *.FLI, *.SAV, *.DRV, *.ADV,
+  *.MDI, *.OPL), the sequel's CD (game.gog, its music and speech) and the rest of what GOG installs
+  with them, by name;
 - any file defining a lifted routine ("void ds1_fn_2E27E(CPU *cpu)", whatever its name or suffix);
 - any file holding a lifted routine's symbol (a program, a library, an object or debug file: every
   file of the archive is read, whatever its name says it is);
@@ -23,12 +23,18 @@ reads the packed archive itself, as a player would get it, and fails (exit 1, na
   says anything but none. The release's dsun.exe must carry
   that marker, and say none: a program built with games in it is never published.
 
+A release carries the Obsidian Edition mod too, a separate program in a folder of its own
+(obsidian-edition/, tools/fetch_mod.sh), read by the same rules: it must have its licence and say where
+it came from, and its two helpers must be ones this release has entry lists for (builder/entries/), so
+the two always fit each other.
+
 A Linux release also carries the libraries beside dsun (SDL2, libstdc++, libgcc_s) and the builder's
-bundled Python, GCC and TinyCC under builder/{python,gcc,tcc}/; those files are allowed, and still
+bundled Python, GCC, TinyCC and NASM under builder/{python,gcc,tcc,nasm}/; those files are allowed, and still
 read for lifted code and its symbols like every other file. A file under those bundled folders must
 be an ELF program/library/object, an archive, or text (headers, scripts, licences, linker scripts):
 anything else, a link, or a second `dsun` outside the top folder is refused.
 """
+import hashlib
 import io
 import os
 import re
@@ -46,12 +52,15 @@ LIFTED_TEXT = re.compile(rb"^\s*(static\s+)?void\s+(ds1o?|ds2o?|ct)_fn_[0-9A-Fa-
 LIFTED_SYMBOL = re.compile(rb"(ds1o?|ds2o?|ct)_fn_[0-9A-F]{5}\x00")
 MARKER = re.compile(rb"DSUN_BUILTIN_GAMES=([A-Za-z0-9_,]*)")
 BINARY = (".exe", ".dll", ".so", ".pyd")
+MOD = "obsidian-edition"
+MOD_HELPERS = {"dos/DSCLOG.EXE": "ds1o", "dos/DSCLOG2.EXE": "ds2o"}
+MOD_FILES = ("LICENSE", "SOURCE.txt", "dsloader/__main__.py", *MOD_HELPERS)
 LINUX_LIBS = {"libsdl2-2.0.so.0", "libstdc++.so.6", "libgcc_s.so.1"}
 
 
 def linux_bundled(parts):
     """Whether PARTS names a file under the bundled Python, GCC or TinyCC folder."""
-    return len(parts) >= 3 and parts[1] == "builder" and parts[2] in ("python", "gcc", "tcc")
+    return len(parts) >= 3 and parts[1] == "builder" and parts[2] in ("python", "gcc", "tcc", "nasm")
 
 
 def linux_allowed(low, parts):
@@ -62,7 +71,7 @@ def linux_allowed(low, parts):
         return True
     if len(parts) == 2 and (low in LINUX_LIBS or low == "recomplauncher.json"):
         return True
-    return linux_bundled(parts)
+    return linux_bundled(parts) or (len(parts) > 2 and parts[1] == MOD)
 
 
 def linux_bundle_ok(data):
@@ -100,6 +109,7 @@ def problems(archive_bytes: bytes) -> list:
     program = "dsun" if linux else "dsun.exe"
     out = []
     programs = 0
+    mod, entries = {}, set()                  # the mod's files that must be there; the entry lists' folders
     for name, read in archive_members(io.BytesIO(archive_bytes), linux):
         if read is None:
             out.append(f"{name}: a link, not a file")
@@ -107,6 +117,11 @@ def problems(archive_bytes: bytes) -> list:
         base = os.path.basename(name)
         parts = name.split("/")
         low = base.lower()
+        inside = "/".join(parts[2:])
+        if len(parts) > 3 and parts[1:3] == ["builder", "entries"]:
+            entries.add(parts[3])
+        if len(parts) > 2 and parts[1] == MOD and inside in MOD_FILES:
+            mod[inside] = read()
         if low == program:
             if len(parts) != 2:
                 out.append(f"{name}: {program} outside the release's top folder")
@@ -115,7 +130,7 @@ def problems(archive_bytes: bytes) -> list:
         elif "gen" in parts or MADE.match(base):
             out.append(f"{name}: made from a game by the builder or a build")
             continue
-        elif GAME_FILES.search(base):
+        elif GAME_FILES.search(base) and not (len(parts) == 4 and parts[1] == MOD and inside in MOD_HELPERS):
             out.append(f"{name}: a game's file")
             continue
         binary = low.endswith(BINARY) or low == program
@@ -137,6 +152,13 @@ def problems(archive_bytes: bytes) -> list:
                     out.append(f"{name}: built with games in it (DSUN_BUILTIN_GAMES={m.group(1).decode()})")
             if low == program and not MARKER.search(data):
                 out.append(f"{name}: no DSUN_BUILTIN_GAMES marker: not a program this check knows has no game")
+    for f in MOD_FILES:
+        if f not in mod:
+            out.append(f"{MOD}/{f}: not in the release")
+        elif f in MOD_HELPERS:
+            lists = f"{MOD_HELPERS[f]}-{hashlib.md5(mod[f]).hexdigest()[:8]}"
+            if lists not in entries:
+                out.append(f"{MOD}/{f}: no entry lists for it (builder/entries/{lists})")
     if programs != 1:
         out.append(f"the archive has {programs} {program} at its top folder, not one")
     return out
@@ -150,12 +172,24 @@ def _zip(files: dict) -> bytes:
     return buf.getvalue()
 
 
+def a_mod():
+    """The files of a release's Obsidian Edition with nothing wrong in it (for the self-test and the unit tests)."""
+    helper = b"MZ the mod's own"
+    return {"r/obsidian-edition/LICENSE": b"GPL 3", "r/obsidian-edition/SOURCE.txt": b"from", "r/obsidian-edition/art/a.png": b"\x89PNG\x00",
+            "r/obsidian-edition/dsloader/__main__.py": b"", "r/obsidian-edition/dos/DSCLOG.EXE": helper,
+            "r/obsidian-edition/dos/DSCLOG2.EXE": helper,
+            **{f"r/builder/entries/{tag}-{hashlib.md5(helper).hexdigest()[:8]}/misses.txt": b"" for tag in ("ds1o", "ds2o")}}
+
+
 def self_test() -> None:
     """The check passes a clean release and fails each kind of game code planted in it."""
     clean = {"r/dsun.exe": b"MZ...DSUN_BUILTIN_GAMES=none\x00...", "r/SDL2.dll": b"MZ...",
              "r/builder/tools/build_game.py": b"print('builds the player\\'s own game')\n",
              "r/builder/tools/syms.py": b"# names like ds1_fn_2E27E are looked up here\n",
              "r/builder/entries/ds1o-5bed4834/misses.txt": b"083FC\n"}
+    mod = a_mod()
+    helper = mod["r/obsidian-edition/dos/DSCLOG.EXE"]
+    clean.update(mod)
     assert problems(_zip(clean)) == [], problems(_zip(clean))
     planted = {
         "r/builder/gen/recomp_3.c": b"x",
@@ -167,12 +201,17 @@ def self_test() -> None:
         "r/game/RESOURCE.GFF": b"GFF",
         "r/builder/obj/recomp_3.o": b"\x7fELF\x00ds1_fn_2E27E\x00",
         "r/builder/libgame.a": b"!<arch>\nds1o_fn_2E27E\x00",
+        "r/obsidian-edition/dos/DSUNLOG.EXE": b"MZ",
+        "r/obsidian-edition/dos/GPLDATA.GFF": b"GFF",
+        "r/dos/DSCLOG.EXE": helper,
         "r/game.pdb": b"Microsoft C/C++ MSF\x00ds2_fn_1A2B3\x00",
         "r/notes/lifted.cpp": b"void ct_fn_0ABCD(CPU *cpu)\n{\n",
     }
     for name, data in planted.items():
         found = problems(_zip({**clean, name: data}))
         assert found and found[0].startswith(name), (name, found)
+    for name in ("r/obsidian-edition/LICENSE", f"r/builder/entries/ds2o-{hashlib.md5(helper).hexdigest()[:8]}/misses.txt"):
+        assert len(problems(_zip({k: v for k, v in clean.items() if k != name}))) == 1, name
     built = problems(_zip({**clean, "r/dsun.exe": b"MZ...DSUN_BUILTIN_GAMES=ds1,ds1o\x00"}))
     assert built and "built with games" in built[0], built
     unmarked = problems(_zip({**clean, "r/dsun.exe": b"MZ..."}))
@@ -192,7 +231,7 @@ def self_test() -> None:
                 "r/LICENSE-SDL2.txt": b"zlib licence\n", "r/recomplauncher.json": b"{}\n",
                 "r/builder/python/bin/python3.12": b"\x7fELF", "r/builder/python/lib/libz.so.1": b"\x7fELF",
                 "r/builder/gcc/bin/gcc": b"#!/bin/sh\n", "r/builder/gcc/lib/fake.a": b"!<arch>\n",
-                "r/builder/tcc/tcc.real": b"\x7fELF", "r/builder/README.txt": b"builder\n"}
+                "r/builder/tcc/tcc.real": b"\x7fELF", "r/builder/README.txt": b"builder\n", **mod}
     assert not problems(linux_archive(launcher)), problems(linux_archive(launcher))
     for name, data in {**planted, "r/build/game.so": b"ELF", "r/gen/x.txt": b"x",
                        "r/title.png": b"x", "r/dsun": b"ELF...DSUN_BUILTIN_GAMES=ds1",

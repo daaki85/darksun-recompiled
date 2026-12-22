@@ -37,9 +37,9 @@ Coin at the leader's neck lights the cobbles around the party and the corner of 
   Its board picks a new character's spells, psionic powers and weapon specialties in the game's
   own windows before DONE. Every other window opens over the darkened map. The pointer is drawn
   at the mouse over everything, the combat log included, and a shop's wide shelf names the good
-  under it. `DS_WIDE=0` brings back the original 4:3 picture.
+  under it (from 0.2.8, the next release). `DS_WIDE=0` brings back the original 4:3 picture.
 - **The [Obsidian Edition](https://github.com/daaki85/darksun-obsidian-edition) mod**, in both
-  games. Unzip the program into the mod's folder and its picker's two OBSIDIAN EDITION buttons
+  games. Unzip the program into the mod's folder (the one with *Start Obsidian Edition.bat*) and its picker's two OBSIDIAN EDITION buttons
   start the mod: its Loader starts the game on this program instead of DOSBox, with its kits,
   rules, outfits, shadows, dice log and window as in DOSBox, and the combat log drawn by the
   program at the bottom right of the wide view.
@@ -91,15 +91,16 @@ slig claws K'ratchek the thri-kreen for 3 (1d4 = 3), then misses with its second
 ## Playing
 
 You need *Dark Sun: Shattered Lands* and/or *Wake of the Ravager* from GOG, installed, a 64-bit
-Windows 10 or 11 or an x86-64 Linux, and about 150 MB free beside the program. There is no macOS
-build.
+Windows 10 or 11 or an x86-64 Linux, and about 150 MB free beside the program, as much again or more with
+the Obsidian Edition. There is no macOS build. Back up your saves first: this is an [alpha](#status-alpha).
 
 **Windows** ([the steps with pictures](docs/PLAYING.md#on-windows)):
 
 1. Download `darksun-recompiled-windows-x64.zip` from the
    [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest).
 2. Right-click it, choose **Extract All...**, type `C:\Games` and click **Extract** (any folder you can
-   write to, but not `C:\Program Files`).
+   write to, but not `C:\Program Files`). To play with the Obsidian Edition, extract it into the mod's folder
+   instead ([below](#playing)).
 3. Open `C:\Games\darksun-recompiled` and double-click `dsun`. If Windows says "Windows protected
    your PC" (the program isn't signed; it is not a virus warning): **More info**, then **Run anyway**.
 4. Click a game. The first time, click **Build it** and wait a few minutes while it builds the game
@@ -112,12 +113,15 @@ the antivirus program and the alert's exact name.
 
 **With the Obsidian Edition:** install the mod as its own README says, extract the zip **into the
 mod's folder** (the one with *Start Obsidian Edition.bat*) instead of `C:\Games`, and click a game
-marked OBSIDIAN EDITION ([with pictures](docs/PLAYING.md#with-the-obsidian-edition-mod)).
+marked OBSIDIAN EDITION ([with pictures](docs/PLAYING.md#with-the-obsidian-edition-mod)). From 0.2.8, the next
+release, [the mod comes with this program](docs/PLAYING.md#the-obsidian-edition-that-comes-with-it), so there is
+nothing else to install.
 
-**Linux:** download `darksun-recompiled-linux-x64.tar.gz` or `darksun-recompiled-linux-x64.AppImage`
-and follow [Installing on Linux](docs/PLAYING.md#installing-on-linux). Both carry SDL2, the
-builder's own Python 3 and GCC, so nothing needs installing first for the base games (the Obsidian
-Edition still needs NASM and Python with Tkinter).
+**Linux:** download `darksun-recompiled-linux-x64.tar.gz` and follow [Installing on
+Linux](docs/PLAYING.md#installing-on-linux). The latest release, 0.2.7, needs SDL2, Python 3 and GCC installed
+first, and NASM and Tkinter for the Obsidian Edition (the commands are there). From 0.2.8, the next release, the
+download carries all of them, with the Obsidian Edition or without it, and there is a
+`darksun-recompiled-linux-x64.AppImage` too.
 
 [docs/PLAYING.md](docs/PLAYING.md) is the full guide: the first build, starting each game, the
 window, its stone title bar and its keys (**F11** or **Alt+Enter** for full screen), saves, sound, the mod, and what
@@ -171,7 +175,7 @@ decides what goes in.
 - [Spleen](https://github.com/fcambus/spleen) (BSD-2-Clause): the 8x16 font of the transfer
   utility's text screen.
 - The Windows release's builder carries [TinyCC](https://github.com/TinyCC/tinycc) (LGPL-2.1),
-  [NASM](https://www.nasm.us/) (BSD-2-Clause), Python's embeddable package (PSF licence) and
+  [NASM](https://www.nasm.us/) (BSD-2-Clause), Python 3 (python-build-standalone, PSF licence) and
   MSYS2's MinGW-w64 GCC (GPL-3, with GCC's runtime library exception); the Linux release's builder
   carries TinyCC, Python 3 (python-build-standalone, PSF licence), Ubuntu 22.04's GCC 11 and
   binutils (GPL-3, with GCC's runtime library exception), glibc's headers and start files

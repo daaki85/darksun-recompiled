@@ -78,9 +78,9 @@ class Downloads(unittest.TestCase):
         self.assertNotIn('installed', out.stdout)
         self.assertEqual(list((root / 'tmp').iterdir()), [])            # (the download is not left behind)
 
-    def test_a_download_that_is_not_pythons_zip_unpacks_nothing(self):
+    def test_a_download_that_is_not_pythons_archive_unpacks_nothing(self):
         """tools/setup_builder_tools.sh in a copy of its own (TinyCC and NASM already made there), with stand-ins
-        for curl and unzip: Python's embeddable zip was unpacked into the release's tools whatever came down."""
+        for curl and tar: Python's archive was unpacked into the release's tools whatever came down."""
         root = Path(tempfile.mkdtemp(prefix='pyzip-'))
         self.addCleanup(shutil.rmtree, root, True)
         for d in ('bin', 'tmp', 'tree/tools', 'tree/build/builder-tools/tcc', 'tree/build/builder-tools/nasm'):
@@ -88,23 +88,23 @@ class Downloads(unittest.TestCase):
         (root / 'tree/build/builder-tools/tcc/tcc.exe').write_text('')
         (root / 'tree/build/builder-tools/nasm/nasm.exe').write_text('')
         shutil.copy(REPO / 'tools' / 'setup_builder_tools.sh', root / 'tree/tools')
-        for name, text in (('curl', CURL), ('unzip', RECORD)):
+        for name, text in (('curl', CURL), ('tar', RECORD)):
             (root / 'bin' / name).write_text(text)
             (root / 'bin' / name).chmod(0o755)
         env = dict(os.environ, PATH=f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}", CALLS=str(root / 'calls.txt'),
                    TMPDIR=str(root / 'tmp'))
-        env.pop('PYTHON_ZIP', None)
+        env.pop('PYTHON_TAR', None)
         out = subprocess.run(['sh', str(root / 'tree/tools/setup_builder_tools.sh')], capture_output=True, text=True, env=env)
         self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
         self.assertIn('SHA-256 mismatch', out.stderr)
-        self.assertFalse((root / 'calls.txt').exists(), 'unzip ran on the download')
+        self.assertFalse((root / 'calls.txt').exists(), 'tar ran on the download')
         self.assertEqual(list((root / 'tree/build/builder-tools/python').iterdir()) if (root / 'tree/build/builder-tools/python').exists() else [], [])
         self.assertEqual(list((root / 'tmp').iterdir()), [])            # (the download is not left behind)
 
     def test_an_older_python_left_from_an_earlier_run_is_replaced(self):
         """build/builder-tools/python from an earlier run (3.12.8, before the version moved) was kept because a
         python.exe was there, and the release packed it (Codex's review of #200). A folder with no stamp, or
-        another version's, is made again from the pinned zip; one with this version's stamp is kept."""
+        another version's, is made again from the pinned archive; one with this version's stamp is kept."""
         root = Path(tempfile.mkdtemp(prefix='pystamp-'))
         self.addCleanup(shutil.rmtree, root, True)
         tools = root / 'tree/build/builder-tools'
@@ -115,14 +115,14 @@ class Downloads(unittest.TestCase):
         (tools / 'nasm/nasm.exe').write_text('')
         (tools / 'python/python.exe').write_text('3.12.8')
         shutil.copy(REPO / 'tools' / 'setup_builder_tools.sh', root / 'tree/tools')
-        for name, text in (('curl', CURL), ('unzip', RECORD)):
+        for name, text in (('curl', CURL), ('tar', RECORD)):
             (root / 'bin' / name).write_text(text)
             (root / 'bin' / name).chmod(0o755)
         env = dict(os.environ, PATH=f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}", CALLS=str(root / 'calls.txt'),
                    TMPDIR=str(root / 'tmp'))
-        env.pop('PYTHON_ZIP', None)
+        env.pop('PYTHON_TAR', None)
         run = lambda: subprocess.run(['sh', str(root / 'tree/tools/setup_builder_tools.sh')], capture_output=True, text=True, env=env)
-        out = run()                                                     # (no stamp: fetched again, here a wrong zip)
+        out = run()                                                     # (no stamp: fetched again, here a wrong archive)
         self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
         self.assertIn('SHA-256 mismatch', out.stderr)
         text = (REPO / 'tools' / 'setup_builder_tools.sh').read_text()
@@ -133,12 +133,12 @@ class Downloads(unittest.TestCase):
         (tools / 'python.stamp').write_text(f'{version} {digest}\n')
         out = run()                                                     # (this version's: kept, nothing fetched)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-        self.assertNotIn('embeddable package', out.stdout)
+        self.assertNotIn('python-build-standalone', out.stdout)
         self.assertEqual((tools / 'python/python.exe').read_text(), '3.12.8')
 
-    def test_a_local_zip_replaced_in_place_is_unpacked_again(self):
-        """PYTHON_ZIP's stamp was its path: a zip replaced at the same path kept the folder of the old one (Codex's
-        review of #204). The stamp is the zip's SHA-256 now."""
+    def test_a_local_archive_replaced_in_place_is_unpacked_again(self):
+        """The local archive's stamp was its path: one replaced at the same path kept the folder of the old one (Codex's
+        review of #204). The stamp is its SHA-256 now."""
         root = Path(tempfile.mkdtemp(prefix='pyzip-local-'))
         self.addCleanup(shutil.rmtree, root, True)
         tools = root / 'tree/build/builder-tools'
@@ -147,22 +147,22 @@ class Downloads(unittest.TestCase):
         (tools / 'tcc/tcc.exe').write_text('')
         (tools / 'nasm/nasm.exe').write_text('')
         shutil.copy(REPO / 'tools' / 'setup_builder_tools.sh', root / 'tree/tools')
-        unzip = '#!/bin/sh\n# unzip -q ZIP -d DIR: the "zip" is a text file, its text the python.exe\ncp "$2" "$4/python.exe"\n'
-        (root / 'bin/unzip').write_text(unzip)
-        (root / 'bin/unzip').chmod(0o755)
-        local = root / 'python.zip'
+        tar = '#!/bin/sh\n# tar -xzf FILE -C DIR: the "archive" is a text file, its text the python.exe\nmkdir -p "$4/python" && cp "$2" "$4/python/python.exe"\n'
+        (root / 'bin/tar').write_text(tar)
+        (root / 'bin/tar').chmod(0o755)
+        local = root / 'python.tar.gz'
         env = dict(os.environ, PATH=f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}", TMPDIR=str(root / 'tmp'),
-                   PYTHON_ZIP=str(local))
+                   PYTHON_TAR=str(local))
         run = lambda: subprocess.run(['sh', str(root / 'tree/tools/setup_builder_tools.sh')], capture_output=True, text=True, env=env)
         local.write_text('A')
         self.assertEqual(run().returncode, 0)
         self.assertEqual((tools / 'python/python.exe').read_text(), 'A')
-        local.write_text('B')                                           # (the same path, another zip)
+        local.write_text('B')                                           # (the same path, another archive)
         out = run()
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertEqual((tools / 'python/python.exe').read_text(), 'B')
-        out = run()                                                     # (the same zip again: kept)
-        self.assertNotIn('embeddable package', out.stdout)
+        out = run()                                                     # (the same archive again: kept)
+        self.assertNotIn('python-build-standalone', out.stdout)
 
     def test_python_is_not_the_revoked_release(self):
         """3.12.8's Windows programs were signed with a certificate python.org revoked (2025-08-28): Windows may
