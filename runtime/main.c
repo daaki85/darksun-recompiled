@@ -561,17 +561,20 @@ static const char *unzipped_mod(const char *where)
     return top[0] >= 0 ? best : NULL;
 }
 
-/* The I-th place a mod may be in, "" for one with none, NULL after the last. The one that came with the
- * program is last: a mod the player put beside it is their choice. */
+/* The I-th place a mod may be in, "" for one with none, NULL after the last: each under the folder the
+ * program was started from, then under its own. The one that came with the program is last: a mod the
+ * player put beside it is their choice. */
 static const char *mod_place(size_t i)
 {
     static const char *rels[] = { "mod", "darksun-obsidian-edition/obsidian-edition",
                                   "..", "../obsidian-edition", "../darksun-obsidian-edition/obsidian-edition",
-                                  "../..", "../../obsidian-edition" };
-    size_t n = sizeof rels / sizeof *rels;
-    const char *at = i < n ? find_dir(rels[i]) : i == n ? unzipped_mod("") : i == n + 1 ? unzipped_mod("../")
-                   : i == n + 2 ? find_dir("obsidian-edition") : NULL;
-    return at ? at : i <= n + 2 ? "" : NULL;
+                                  "../..", "../../obsidian-edition", NULL, "obsidian-edition" };   /* (NULL: a release's zip unzipped) */
+    static char at[1300];
+    if (i / 2 >= sizeof rels / sizeof *rels) return NULL;
+    const char *rel = rels[i / 2], *zip;
+    if (!rel) return (zip = unzipped_mod(i % 2 ? "../" : "")) ? zip : "";
+    snprintf(at, sizeof at, "%s%s", i % 2 ? g_base : "", rel);
+    return at;
 }
 
 static const char *find_mod_for(int sequel)
