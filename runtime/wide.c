@@ -2131,7 +2131,7 @@ int wide_zoom_wheel(int steps, int wx, int wy)
  * coordinates. Once the camera has followed far enough that the spot is in
  * the view, wide_rim_follow clicks it; if the party stops short, the edge
  * click is repeated after a second's standstill, five times at most. A new
- * click, an area change or ten seconds drop it. */
+ * click, another pointer, an area change or ten seconds drop it. */
 static struct { int pending, x, y, region, tries, still_x, still_y, turn, pointer, scroll; uint64_t deadline, still_since; } rim;
 
 /* That is a walk's click, out of a fight. A spell, an attack or a look acts on the very spot the game is
@@ -2141,6 +2141,10 @@ static struct { int pending, x, y, region, tries, still_x, still_y, turn, pointe
  * the spot itself is clicked, once. */
 enum { WALK_POINTER = 1, SCROLL_STILL_US = 200000 };
 static int pointer_mode(void) { return ds ? mem_read16(g_cpu, ds, ravager ? 0x1440 : 0x11B8) : WALK_POINTER; }
+/* Another pointer taken up since a click made with WAS: the click is dropped, a walk's too (its spot, once in
+ * the view, was attacked with the sword a right click had changed the arrow to on the way). 0 is no choice of
+ * the player's: the sequel puts it there while it moves its map to a spot, and the pointer back after. */
+static int other_pointer(int was) { int now = pointer_mode(); return now && now != was; }
 
 /* Whose turn it is (out of a fight, the leader), and whether a fight is on: a click waiting for the map is
  * that one's alone. The next member walked off for it when the turn had passed. */
@@ -2385,7 +2389,7 @@ int wide_rim_follow(int *x, int *y)
     int click = 0;
     uint64_t now = host_us();
     if (rim.pending && (now > rim.deadline || fallback || !map.ready || map.region != rim.region ||
-                        whose_turn() != rim.turn || (rim.scroll && pointer_mode() != rim.pointer)))
+                        whose_turn() != rim.turn || other_pointer(rim.pointer)))
         rim.pending = 0;
     if (rim.pending && !wide_screen_open()) {
         int nx = rim.x - map.camera_x, ny = rim.y - map.camera_y;
