@@ -18,7 +18,9 @@ CPU *g_cpu = &cpu;
 static uint32_t code_base[DS_CODE_N];
 uint32_t *ds_code_base = code_base;
 static int irqs;                                    /* interrupts the DSP asked for (IRQ 5) */
-void irq_raise(int irq) { assert(irq == 5); irqs++; }
+static int next_block;                              /* the handler starts another block of four at once */
+static void play_four(void);
+void irq_raise(int irq) { assert(irq == 5); irqs++; if (next_block) { next_block = 0; play_four(); } }
 void trace(const char *fmt, ...) { (void)fmt; }
 
 static void dsp(uint8_t v) { assert(sb_port_out(0x22C, v)); }
@@ -77,6 +79,30 @@ static int dma_line(void)
     return 0;
 }
 
+/* The game's interrupt handler starts the next block as soon as one ends, and on another thread than
+ * the one that plays: the end of the first block (its playing flag cleared after the interrupt was
+ * asked for) stopped the second, which never played or asked for its own interrupt. */
+static void play_four(void)
+{
+    sb_port_out(0x0A, 5); sb_port_out(0x0C, 0); sb_port_out(0x0B, 0x49);
+    sb_port_out(0x02, 0x00); sb_port_out(0x02, 0x10); sb_port_out(0x83, 0x02);
+    sb_port_out(0x03, 3); sb_port_out(0x03, 0);
+    sb_port_out(0x0A, 1);
+    dsp(0x14); dsp(3); dsp(0);
+}
+
+static int block_after_block(void)
+{
+    reset();
+    dsp(0xD1);
+    dsp(0x40); dsp(156);
+    next_block = 1;
+    play_four();
+    for (int i = 0; i < 64; i++) sb_sample(40000);
+    if (irqs != 2) { fprintf(stderr, "a DMA block started by the interrupt of the one before: %d interrupts, not 2\n", irqs); return 1; }
+    return 0;
+}
+
 int main(void)
 {
     /* the version: 3.02, a Sound Blaster Pro 2 */
@@ -116,6 +142,7 @@ int main(void)
         if (irqs != own + 1) { fprintf(stderr, "DSP command %02Xh took more than its %d data bytes\n", cmds[i].cmd, cmds[i].data); return 1; }
     }
     if (dma_line()) return 1;
+    if (block_after_block()) return 1;
     puts("Sound Blaster DSP tests passed");
     return 0;
 }

@@ -194,3 +194,18 @@ int audio_init(void)
 }
 
 int audio_on(void) { return g_on; }
+
+/* The Sound Blaster's ports are written on the game's thread while the device's callback plays its DMA
+ * stream (sb_sample): a write waits for the callback's buffer, so a block's start or a DMA channel's
+ * two-byte address is never seen half made. */
+int sb_port_out(uint16_t port, uint8_t v);
+
+int audio_sb_out(uint16_t port, uint8_t v)
+{
+    if (!g_dev || !((port <= 0x0F) || (port >= 0x81 && port <= 0x87) || (port >= 0x220 && port <= 0x22F)))
+        return sb_port_out(port, v);
+    SDL_LockAudioDevice(g_dev);
+    int done = sb_port_out(port, v);
+    SDL_UnlockAudioDevice(g_dev);
+    return done;
+}

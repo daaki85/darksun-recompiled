@@ -20,6 +20,9 @@ What changed, newest first. The dates are the commits'.
   refreshes, with the player's settings kept (`tools/start_mod.py`), and its saves are in
   `saves/shatteredlands-obsidian` and `saves/wakeofravager-obsidian`.
 - `tools/check_release.py` refuses a release without the mod, or with a helper it has no entry lists for.
+- **Fixed**: the mod's release unzipped beside the program (or in its folder) is found under the zip's own
+  name, `Dark-Sun-Shattered-Lands-Obsidian-Edition-<version>`, and in the second folder of that name that
+  Windows' Extract All makes. With several there, the newest is used.
 
 **Wake of the Ravager's CD found when RecompLauncher starts it** (#317)
 - With a data folder (`--data` or `RECOMPLAUNCHER_DATA`) the program looked for the CD's files only in
@@ -42,6 +45,18 @@ What changed, newest first. The dates are the commits'.
   still read and is copied into the saves folder before it is written; creates, deletes, renames
   and searches use the saves folder with the game folder's older copies hidden. Without it,
   everything stays beside the program and in the game folder as before.
+
+**A mod release unzipped beside the program is found under its zip's name** (#323)
+- The program looked for the mod only in a folder named `obsidian-edition`. It now also finds the newest
+  `Dark-Sun-Shattered-Lands-Obsidian-Edition-<version>` folder beside the program or in its folder.
+
+**A memory pass: sound blocks and the wide view's item box** (both games) (#320)
+- A sound could stop dead: when the Sound Blaster told the game that one block had ended, and the game started the
+  next at once, the end of the first block could cancel the second. The block is now closed before the game is told.
+  The game's writes to the card also wait for the sound device's own turn, so an address or a block's start is never
+  read half made (`tests/sb_dsp.c`).
+- The wide view's item box kept 18 rows for an item whose lines can make more, so an item with very many properties
+  wrote past them. It now has room for every row, and stops at the last (`tests/wide_item_rows.c`).
 
 **A Linux release that needs nothing installed, as a tarball and an AppImage** (#309, Justin Watt)
 - `darksun-recompiled-linux-x64.tar.gz` now carries what the builder and the program need, as the

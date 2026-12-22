@@ -29,10 +29,10 @@
 #include <sys/stat.h>
 #include <setjmp.h>
 #include <signal.h>
-#ifndef _WIN32
-#include <unistd.h>
 #include <dirent.h>
 #include <strings.h>
+#ifndef _WIN32
+#include <unistd.h>
 #else
 #include <direct.h>
 #include <io.h>
@@ -531,16 +531,59 @@ static const char *bundled_mod(void)
     return came_with(root) ? root : NULL;
 }
 
+/* A mod's release unzipped in WHERE (a folder of the program's) under the zip's own name, with its Loader:
+ * the newest version's, or NULL. Windows' Extract All puts the zip's folder in another of the same name. */
+#define MOD_ZIP "Dark-Sun-Shattered-Lands-Obsidian-Edition-"
+static const char *unzipped_mod(const char *where)
+{
+    static char best[1300];
+    int top[3] = { -1, -1, -1 };
+    char dir[1100];
+    snprintf(dir, sizeof dir, "%s%s", g_base, where);
+    DIR *d = opendir(dir[0] ? dir : ".");
+    if (!d) return NULL;
+    for (struct dirent *e; (e = readdir(d)); ) {
+        int v[3] = { 0, 0, 0 };
+        if (strncasecmp(e->d_name, MOD_ZIP, strlen(MOD_ZIP))
+            || sscanf(e->d_name + strlen(MOD_ZIP), "%d.%d.%d", &v[0], &v[1], &v[2]) < 1) continue;
+        int newer = v[0] != top[0] ? v[0] > top[0] : v[1] != top[1] ? v[1] > top[1] : v[2] > top[2];
+        for (int inner = 0; newer && inner < 2; inner++) {
+            char root[1300], probe[1400];
+            int n = inner ? snprintf(root, sizeof root, "%s%s/%s", dir, e->d_name, e->d_name)
+                          : snprintf(root, sizeof root, "%s%s", dir, e->d_name);
+            if (n < 0 || n >= (int)sizeof root) continue;
+            snprintf(probe, sizeof probe, "%s/dsloader/__main__.py", root);
+            if (file_size(probe) < 0) continue;
+            strcpy(best, root); memcpy(top, v, sizeof top); newer = 0;
+        }
+    }
+    closedir(d);
+    return top[0] >= 0 ? best : NULL;
+}
+
+/* The I-th place a mod may be in, "" for one with none, NULL after the last: each under the folder the
+ * program was started from, then under its own. The one that came with the program is last: a mod the
+ * player put beside it is their choice. */
+static const char *mod_place(size_t i)
+{
+    static const char *rels[] = { "mod", "darksun-obsidian-edition/obsidian-edition",
+                                  "..", "../obsidian-edition", "../darksun-obsidian-edition/obsidian-edition",
+                                  "../..", "../../obsidian-edition", NULL, "obsidian-edition" };   /* (NULL: a release's zip unzipped) */
+    static char at[1300];
+    if (i / 2 >= sizeof rels / sizeof *rels) return NULL;
+    const char *rel = rels[i / 2], *zip;
+    if (!rel) return (zip = unzipped_mod(i % 2 ? "../" : "")) ? zip : "";
+    snprintf(at, sizeof at, "%s%s", i % 2 ? g_base : "", rel);
+    return at;
+}
+
 static const char *find_mod_for(int sequel)
 {
-    /* (the one that came with the program last: a mod the player put beside it is their choice) */
-    static const char *rels[] = { "mod", "darksun-obsidian-edition/obsidian-edition",
-                                  "..", "../obsidian-edition", "../darksun-obsidian-edition/obsidian-edition", "obsidian-edition" };
     const char *d = mod_dos_dir_for(remembered("mod"), sequel);
     if (d) return d;
-    for (size_t i = 0; i < sizeof rels / sizeof *rels; i++) {
-        const char *r = find_dir(rels[i]);
-        d = r ? mod_dos_dir_for(r, sequel) : NULL;
+    const char *r;
+    for (size_t i = 0; (r = mod_place(i)); i++) {
+        d = *r ? mod_dos_dir_for(r, sequel) : NULL;
         if (d) { if (!came_with(r)) remember("mod", r); return d; }
     }
     return NULL;
@@ -645,22 +688,18 @@ static const GameDesc *transfer_setup(const char *ds1, const char *ds2, int head
  * 0 when the mod's folder has no Loader (or it can't be started): the mod then runs without it. */
 static const char *find_mod_root(void)      /* the mod's folder with its Loader (dsloader), or NULL */
 {
-    static const char *rels[] = { "mod", "darksun-obsidian-edition/obsidian-edition",
-                                  "..", "../obsidian-edition", "../darksun-obsidian-edition/obsidian-edition",
-                                  "../..", "../../obsidian-edition", "obsidian-edition" };   /* (last: as find_mod_for's) */
     static char buf[1300];
     const char *saved = remembered("mod");
     if (saved) {
         snprintf(buf, sizeof buf, "%s/dsloader/__main__.py", saved);
         if (file_size(buf) >= 0) { snprintf(buf, sizeof buf, "%s", saved); return buf; }
     }
-    for (size_t i = 0; i < sizeof rels / sizeof *rels; i++) {
-        char probe[256];
-        snprintf(probe, sizeof probe, "%s/dsloader/__main__.py", rels[i]);
-        const char *entry = find_dir(probe);
-        if (!entry || strlen(entry) >= sizeof buf) continue;
-        strcpy(buf, entry);
-        buf[strlen(buf) - strlen("/dsloader/__main__.py")] = 0;
+    const char *r;
+    for (size_t i = 0; (r = mod_place(i)); i++) {
+        char probe[2300];
+        snprintf(probe, sizeof probe, "%s/dsloader/__main__.py", r);
+        if (!*r || strlen(r) >= sizeof buf || file_size(probe) < 0) continue;
+        strcpy(buf, r);
         if (!came_with(buf)) remember("mod", buf);
         return buf;
     }

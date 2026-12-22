@@ -1413,10 +1413,13 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
     sorted_lines(&box_main,lines);
     char name[160]="";
     int heavy=0;
+    /* (a line gives one row, or two: "2 handed Bone" is Hands and Material, and the thief gear's
+     * bonuses stop at LINE_ROWS; the magic plus, Weapon, Hands and HEAVY add at most one each after) */
+    enum { LINE_ROWS=2*BOX_LINES, ITEM_ROWS=LINE_ROWS+4 };
     typedef struct { const char *label; char value[64]; } Row;
-    Row rows[BOX_LINES+2];
+    Row rows[ITEM_ROWS];
     int nrows=0;
-    for (unsigned i=0;i<box_main.count;i++) {
+    for (unsigned i=0;i<box_main.count && nrows<LINE_ROWS-1;i++) {   /* (room for a line's two rows) */
         const char *t=lines[i]->text;
         size_t n=strlen(t);
         if (!n) continue;
@@ -1442,7 +1445,7 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
         } else if (starts_with(t,"Hit ")) {
             rows[nrows].label="Hit"; snprintf(rows[nrows++].value,64,"%s",t+4);
         } else if (colon && colon>t) {
-            static char labels[BOX_LINES][32];
+            static char labels[LINE_ROWS][32];
             snprintf(labels[nrows],32,"%.*s",(int)(colon-t),t);
             for (char *q=labels[nrows]+1;*q;q++) if (*q>='A' && *q<='Z' && q[-1]!=' ') *q+=32;
             if (!SDL_strcasecmp(labels[nrows],"ac bonus")) strcpy(labels[nrows],"AC bonus");
@@ -1455,7 +1458,7 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
              * named in full, so the bonus doesn't read as part of the item's name) */
             char part[64];
             snprintf(part,sizeof part,"%s",t);
-            for (char *q=part,*next;q && *q && nrows<BOX_LINES;q=next) {
+            for (char *q=part,*next;q && *q && nrows<LINE_ROWS;q=next) {
                 next=strstr(q,", ");
                 if (next) { *next=0; next+=2; }
                 char *sp=strchr(q,' ');
@@ -1512,7 +1515,7 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
     }
     /* (in the board's order; other labelled lines after) */
     static const char *const order[]={"Value","Weapon","Hands","Material","Hit","Small / Large","Damage"};
-    Row sorted[BOX_LINES+2];
+    Row sorted[ITEM_ROWS];
     int nsorted=0;
     for (unsigned k=0;k<=sizeof order/sizeof order[0];k++)
         for (int i=0;i<nrows;i++) {
