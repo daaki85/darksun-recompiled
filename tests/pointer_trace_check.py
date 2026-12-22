@@ -75,7 +75,7 @@ def main():
     print(f'moves dropped: {dropped} ({busy} while the map was busy)')
     print(f'events scaled for another picture than the one shown: {scaled}')
     print(f'game point changed with no mouse event: {alone}')
-    return 0
+    return 0 if pics else 1        # (a trace with no picture in it checked nothing)
 
 
 if __name__ == '__main__':

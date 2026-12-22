@@ -13,8 +13,9 @@ reads the packed archive itself, as a player would get it, and fails (exit 1, na
   game.so, the lifted code (recomp_*.c, drv_*.c, recomp_all.h, layout.h, drivers.h), the lift's
   lists (functions.json, layout.json, tag.txt), built-from.txt, build.log;
 - a game file: the games' programs (DSUN.EXE, DSUNLOG.EXE, DSUNLOG2.EXE, CHARTRAN.EXE, the mod's
-  DSCLOG.EXE and DSCLOG2.EXE, which the mod's Loader brings itself) and their data (*.GFF, *.FLI,
-  *.SAV, *.DRV, *.ADV, *.MDI, *.OPL);
+  DSCLOG.EXE and DSCLOG2.EXE, which the mod's Loader brings itself), their data (*.GFF, *.FLI,
+  *.SAV, *.DRV, *.ADV, *.MDI, *.OPL), the sequel's CD (game.gog, its music and speech) and the rest
+  of what GOG installs with them, by name;
 - any file defining a lifted routine ("void ds1_fn_2E27E(CPU *cpu)", whatever its name or suffix);
 - any file holding a lifted routine's symbol (a program, a library, an object or debug file: every
   file of the archive is read, whatever its name says it is);
@@ -37,7 +38,10 @@ import zipfile
 
 MADE = re.compile(r"^(image\.bin|game\.(dll|so)|recomp_.*\.c|drv_.*\.c|recomp_all\.h|layout\.h|drivers\.h"
                   r"|functions\.json|layout\.json|tag\.txt|built-from\.txt|build\.log)$", re.I)
-GAME_FILES = re.compile(r"^(dsun|dsunlog|dsunlog2|chartran|dsclog|dsclog2)\.exe$|\.(gff|fli|sav|drv|adv|mdi|opl)$", re.I)
+GAME_FILES = re.compile(r"^(dsun|dsunlog|dsunlog2|chartran|dsclog|dsclog2|sview|patch|sound_ds|gravis|miditsr|ultramid)\.exe$"
+                        r"|^(items\.bin|dj\.dat|dsun_strings\.txt|patch\.rtp|(darksun|ravager|sound)\.bat|sound\.(cfg|ini)"
+                        r"|(ssi1|um\d+a?)\.ini|(cluebook|manual)\.pdf|track\d\d\.ogg|goggame-.*)$"
+                        r"|\.(gff|fli|sav|drv|adv|mdi|opl|voc|gog|ins|bnk|ad|42h)$", re.I)
 LIFTED_TEXT = re.compile(rb"^\s*(static\s+)?void\s+(ds1o?|ds2o?|ct)_fn_[0-9A-Fa-f]{5}\s*\(\s*CPU\s*\*", re.M)
 LIFTED_SYMBOL = re.compile(rb"(ds1o?|ds2o?|ct)_fn_[0-9A-F]{5}\x00")
 MARKER = re.compile(rb"DSUN_BUILTIN_GAMES=([A-Za-z0-9_,]*)")
