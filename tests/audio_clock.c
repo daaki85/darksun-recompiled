@@ -41,6 +41,7 @@ void gus_init(const char *patches, int r) { (void)patches; (void)r; }
 void gus_install(CPU *c) { (void)c; }
 int mpu_available(void) { return 0; }
 int16_t sb_sample(unsigned r) { (void)r; return 0; }
+int sb_port_out(uint16_t port, uint8_t v) { (void)port; (void)v; return 0; }
 void cd_sample(unsigned r, int *left, int *right) { (void)r; *left = *right = 0; }
 void mpu_sample(unsigned r, int *left, int *right) { (void)r; *left = *right = 0; }
 void gus_sample(uint64_t t, int *left, int *right) { (void)t; *left = *right = 0; }

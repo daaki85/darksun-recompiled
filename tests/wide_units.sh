@@ -54,4 +54,7 @@ cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${P
 # (DONE's search for a pick starts afresh with each board: the real pick_autoclick, icons and a clock of the test's own)
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_done_search" tests/wide_done_search.c $sdl_libs
 "$out/wide_done_search"
+# (the item board's rows, with the address checks: a box of any sixteen lines)
+cc -O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=all -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_item_rows" tests/wide_item_rows.c runtime/conversation_art.c $sdl_libs
+"$out/wide_item_rows"
 echo "wide unit tests passed"

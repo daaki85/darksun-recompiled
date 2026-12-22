@@ -59,6 +59,14 @@ What changed, newest first. The dates are the commits'.
   and searches use the saves folder with the game folder's older copies hidden. Without it,
   everything stays beside the program and in the game folder as before.
 
+**A memory pass: sound blocks and the wide view's item box** (both games)
+- A sound could stop dead: when the Sound Blaster told the game that one block had ended, and the game started the
+  next at once, the end of the first block could cancel the second. The block is now closed before the game is told.
+  The game's writes to the card also wait for the sound device's own turn, so an address or a block's start is never
+  read half made (`tests/sb_dsp.c`).
+- The wide view's item box kept 18 rows for an item whose lines can make more, so an item with very many properties
+  wrote past them. It now has room for every row, and stops at the last (`tests/wide_item_rows.c`).
+
 **A Linux release that needs nothing installed, as a tarball and an AppImage**
 - `darksun-recompiled-linux-x64.tar.gz` now carries what the builder and the program need, as the
   Windows zip does: SDL2 and the C++ and GCC runtime libraries beside `dsun` (found through an

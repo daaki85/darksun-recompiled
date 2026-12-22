@@ -189,10 +189,10 @@ int16_t sb_sample(unsigned out_rate)
         dma.cur[SB_DMA] = (dma.cur[SB_DMA] & 0xF0000) | ((dma.cur[SB_DMA] + 1) & 0xFFFF);   /* a channel never crosses a page */
         dma.left[SB_DMA]--;
         if (--dsp.block_left == 0) {
-            dsp.irq_pending = 1;
-            irq_raise(SB_IRQ);
             if (dsp.autoinit) dsp.block_left = dsp.block + 1;
             else { dsp.playing = 0; g_prev = g_last = 0; }      /* back to silence, not the last level */
+            dsp.irq_pending = 1;
+            irq_raise(SB_IRQ);       /* (last: the game's handler can start the next block at once, on its own thread) */
         }
     }
     if (!dsp.speaker) return 0;

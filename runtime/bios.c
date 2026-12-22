@@ -335,7 +335,7 @@ void kbd_irq(CPU *cpu)
 int opl_port_in(uint16_t port, uint8_t *v);
 int opl_port_out(uint16_t port, uint8_t v);
 int sb_port_in(uint16_t port, uint8_t *v);
-int sb_port_out(uint16_t port, uint8_t v);
+int audio_sb_out(uint16_t port, uint8_t v);
 int mpu_port_in(uint16_t port, uint8_t *v);
 int mpu_port_out(uint16_t port, uint8_t v);
 
@@ -383,7 +383,7 @@ void port_out8(CPU *cpu, uint16_t port, uint8_t val)
     if (port >= 0x3B0 && port <= 0x3DF) { vga_port_out(port, val); return; }
     if (panel_port_out(port, val)) return;
     if (opl_port_out(port, val)) return;
-    if (sb_port_out(port, val)) return;
+    if (audio_sb_out(port, val)) return;
     if (mpu_port_out(port, val)) return;
     switch (port) {
     case 0x20: case 0xA0: return;                 /* EOI */
