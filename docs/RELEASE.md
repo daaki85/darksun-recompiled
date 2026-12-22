@@ -65,11 +65,16 @@ the check, and its self-test, before the zip is uploaded).
    pictures are encrypted to `tests/windows_play/shots-key.pem`; the owner's project holds the key.
    Other scenarios (`tests/windows_play/*.env`: pointer, fights, combat log, relaunch) can be named in
    its `scenarios` input.
-4. docs/STATUS.md says what was played through on this build, and what was not.
-5. CHANGELOG.md has the release's section, with an entry for every user-visible pull request merged
+4. A player who unzips the new release over the old one keeps the games built before. If the translated
+   code changed since the last tag in a way this program needs (`git diff <last tag> --
+   tools/lift.py tools/build_image.py tools/find_funcs.py tools/lift_drivers.py patches runtime/module_fast.h`),
+   `DS_BUILD_CODE` in `runtime/build.c` and `CODE` in `tools/build_game.py` go up by one, and each
+   game is built again once. The same for a fault put right in the lifter.
+5. docs/STATUS.md says what was played through on this build, and what was not.
+6. CHANGELOG.md has the release's section, with an entry for every user-visible pull request merged
    since the last tag (`git log --first-parent <last tag>..main`), none of them left under an older
    release's heading.
-6. README.md's "Status: alpha" section names this release, and no longer lists what it ships as
+7. README.md's "Status: alpha" section names this release, and no longer lists what it ships as
    coming with the next one.
 
 ## Tagging

@@ -189,11 +189,14 @@ jobs:
           #  would wait for a click)
           (cd rel/darksun-recompiled && timeout 300 ./dsun.exe --game "$GITHUB_WORKSPACE/game/ds1" \
              --build "$PWD/build/ds1o" --mod "$GITHUB_WORKSPACE/mod/obsidian-edition" --seconds 240)
-          echo "the self-test's exit code: $?"
+          status=$?   # (a run that crashed, or left no trace, fails the step: the trace's numbers are for reading)
+          echo "the self-test's exit code: $status"
           cp rel/darksun-recompiled/dsun.log out/pointer/ 2>/dev/null
-          { echo "### pointer self-test"; echo '```'; python tests/pointer_trace_check.py out/pointer/trace.csv; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          python tests/pointer_trace_check.py out/pointer/trace.csv > trace.txt 2>&1 || status=1
+          { echo "### pointer self-test"; echo '```'; cat trace.txt; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
           mkdir -p out/desktop && for f in out/pointer/*.bmp; do [ -f "$f" ] && python -c "import sys; from PIL import Image; Image.open(sys.argv[1]).convert('RGB').save(sys.argv[2])" "$f" "out/desktop/pointer-$(basename "${f%.bmp}").png"; done
-          cp out/pointer/trace.csv out/pointer/*.json out/desktop/ 2>/dev/null; true
+          cp out/pointer/trace.csv out/pointer/*.json out/desktop/ 2>/dev/null
+          exit $status
       - name: The pictures and logs, encrypted
         if: always()
         run: |

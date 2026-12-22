@@ -1396,7 +1396,7 @@ static uint64_t next_stock_check;
 static enum { SHOP_IDLE, SHOP_TURN, SHOP_WAIT, SHOP_PRESS, SHOP_RELEASE } shop_action;
 static ShelfOffer selected;
 static unsigned selected_buyer,selected_seller,target_page;
-static int select_button,turn_only;
+static int select_button,turn_only,shop_then;   /* (shop_then: a good clicked while the page only turned) */
 static uint64_t shop_deadline,shop_started;
 
 int wide_shop_ready(void) { return shop_ready; }
@@ -1597,7 +1597,12 @@ int wide_shop_press(int wx,int wy,int button)
             const ShelfPage *page=&shelf[p];
             if (!panel_contains(shelf_cell(page->page,i),wx,wy)) continue;
             consumed=1;
-            if (shop_action!=SHOP_IDLE || !page->offers[i].price[0]) continue;
+            /* (a page being turned to under the resting hand, wide_shop_hover: the good clicked meanwhile is
+             *  taken up once it has turned. Such a click was lost.) */
+            int turning=turn_only && (shop_action==SHOP_TURN || shop_action==SHOP_WAIT) &&
+                        target_page/SHELF_PAGES==page->page/SHELF_PAGES;
+            if ((shop_action!=SHOP_IDLE && !turning) || !page->offers[i].price[0]) continue;
+            if (turning) { selected=page->offers[i]; select_button=button; shop_then=1; continue; }
             selected=page->offers[i];
             selected_buyer=shown.buyer;selected_seller=shown.seller;
             target_page=page->page;select_button=button;turn_only=0;
@@ -1610,7 +1615,7 @@ int wide_shop_press(int wx,int wy,int button)
                 selected_buyer=shown.buyer;selected_seller=shown.seller;
                 unsigned next=shown.page-shown.page%SHELF_PAGES+SHELF_PAGES;
                 target_page=next*6<shop_total?next:0;
-                turn_only=1;shop_deadline=0;shop_started=host_us();shop_action=SHOP_TURN;
+                turn_only=1;shop_then=0;shop_deadline=0;shop_started=host_us();shop_action=SHOP_TURN;
             }
         }
     }
@@ -1684,6 +1689,10 @@ void wide_shop_mouse(int *x,int *y,int *b)
             else if (shop_ready && shown.page==target_page) {
                 shop_action=turn_only?SHOP_IDLE:SHOP_PRESS;
                 shop_deadline=now+80000;
+                if (turn_only && shop_then) {        /* (the good clicked as it turned: here, or a turn further) */
+                    shop_action=selected.page==shown.page?SHOP_PRESS:SHOP_TURN;
+                    target_page=selected.page;turn_only=0;shop_started=now;
+                }
             }
         } else if (shop_action==SHOP_PRESS && now>=shop_deadline) {
             if (!shop_ready || selected_seller!=shop_object || selected_buyer!=wide_inventory_member(g_cpu) ||
@@ -1712,7 +1721,7 @@ void wide_shop_mouse(int *x,int *y,int *b)
         } else if (!shop_hover_turned && now-shop_hover_since>=SHOP_HOVER_REST) {
             shop_hover_turned=1;
             selected_buyer=shown.buyer;selected_seller=shown.seller;
-            target_page=shop_hover_page;turn_only=1;shop_deadline=0;shop_started=now;shop_action=SHOP_TURN;
+            target_page=shop_hover_page;turn_only=1;shop_then=0;shop_deadline=0;shop_started=now;shop_action=SHOP_TURN;
         }
     }
     SDL_UnlockMutex(lock);
@@ -2131,7 +2140,7 @@ int wide_zoom_wheel(int steps, int wx, int wy)
  * coordinates. Once the camera has followed far enough that the spot is in
  * the view, wide_rim_follow clicks it; if the party stops short, the edge
  * click is repeated after a second's standstill, five times at most. A new
- * click, an area change or ten seconds drop it. */
+ * click, another pointer, an area change or ten seconds drop it. */
 static struct { int pending, x, y, region, tries, still_x, still_y, turn, pointer, scroll; uint64_t deadline, still_since; } rim;
 
 /* That is a walk's click, out of a fight. A spell, an attack or a look acts on the very spot the game is
@@ -2141,6 +2150,10 @@ static struct { int pending, x, y, region, tries, still_x, still_y, turn, pointe
  * the spot itself is clicked, once. */
 enum { WALK_POINTER = 1, SCROLL_STILL_US = 200000 };
 static int pointer_mode(void) { return ds ? mem_read16(g_cpu, ds, ravager ? 0x1440 : 0x11B8) : WALK_POINTER; }
+/* Another pointer taken up since a click made with WAS: the click is dropped, a walk's too (its spot, once in
+ * the view, was attacked with the sword a right click had changed the arrow to on the way). 0 is no choice of
+ * the player's: the sequel puts it there while it moves its map to a spot, and the pointer back after. */
+static int other_pointer(int was) { int now = pointer_mode(); return now && now != was; }
 
 /* Whose turn it is (out of a fight, the leader), and whether a fight is on: a click waiting for the map is
  * that one's alone. The next member walked off for it when the turn had passed. */
@@ -2175,6 +2188,14 @@ static int under_panel(int x, int y)
     int gx = x < GAME_EDGE ? GAME_EDGE : x > 319-GAME_EDGE ? 319-GAME_EDGE : x;
     int gy = y < GAME_EDGE ? GAME_EDGE : y > 199-GAME_EDGE ? 199-GAME_EDGE : y;
     return panel_picture(200, &pic, &px, &py, &pw, &ph) && gx >= px && gx < px+pw && gy >= py && gy < py+ph;
+}
+
+/* Whether view point (NX,NY) is ground the game cannot be given: outside its own view, or in it under its
+ * interface (map.ui; drawn at the canvas's own 5x place, so the map shows at the native one) or under the
+ * combat log's rectangle. The hand is not on the interface or the log here: wide_mouse took those. */
+static int ground_out_of_reach(int nx, int ny)
+{
+    return nx < 0 || ny < 0 || nx >= 320 || ny >= 200 || map.ui[ny*320 + nx] || under_panel(nx, ny);
 }
 
 /* The open view point nearest the edge on the line from the middle to (tx,ty),
@@ -2233,10 +2254,10 @@ int wide_rim_click(int wx, int wy, int *x, int *y)
         /* (or a spot of the view itself the game cannot be sent to: ground under the combat log's own
          *  rectangle in the game's screen, which the wide view shows beside its panel, drawn at the canvas's
          *  corner. A click there went to the game's panel, and was refused: dead ground left of the
-         *  expanded log, Codex #246. The party is sent towards it, on the line from the middle, as to a spot
-         *  outside, and the spot clicked once it is open.) */
-        int outside = nx < 0 || ny < 0 || nx >= 320 || ny >= 200;
-        if (map.visible[cy][cx] && (outside || under_panel(nx, ny)) && rim_edge(nx, ny, x, y)) {
+         *  expanded log, Codex #246; and so was one on the ground at the native place of the icons and the
+         *  status box. The party is sent towards it, on the line from the middle, as to a spot outside,
+         *  and the spot clicked once it is open.) */
+        if (map.visible[cy][cx] && ground_out_of_reach(nx, ny) && rim_edge(nx, ny, x, y)) {
             rim.x = world_left + cx;
             rim.y = world_top + cy;
             rim.region = map.region;
@@ -2268,7 +2289,7 @@ int wide_rim_point(int wx, int wy, int *x, int *y)
         int nx = cx-inset_x, ny = cy-inset_y;
         /* (far enough in that the game's pointer, hanging right and down from its point,
          * is drawn whole, in the mode the game is in) */
-        found = map.visible[cy][cx] && (nx < 0 || ny < 0 || nx >= 320 || ny >= 200) &&
+        found = map.visible[cy][cx] && ground_out_of_reach(nx, ny) &&
                 rim_edge_within(nx, ny, 16, 16, WIDE_POINTER_MAX+2, WIDE_POINTER_MAX+2, x, y);
         /* At the window's edge the game is shown its own screen's edge there, so it scrolls
          * the map as at its own edge; anywhere else in the outer map it is not (the point
@@ -2385,7 +2406,7 @@ int wide_rim_follow(int *x, int *y)
     int click = 0;
     uint64_t now = host_us();
     if (rim.pending && (now > rim.deadline || fallback || !map.ready || map.region != rim.region ||
-                        whose_turn() != rim.turn || (rim.scroll && pointer_mode() != rim.pointer)))
+                        whose_turn() != rim.turn || other_pointer(rim.pointer)))
         rim.pending = 0;
     if (rim.pending && !wide_screen_open()) {
         int nx = rim.x - map.camera_x, ny = rim.y - map.camera_y;

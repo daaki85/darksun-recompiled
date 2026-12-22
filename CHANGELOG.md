@@ -4,6 +4,29 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The playing guide says when a game is built again** (both games). **Docs**: after an update that needs newer game code, and
+when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game made before as it was.
+
+**A detailed code audit: safer builds, plain messages, and clicks that got lost** (both games)
+- A game made by an older Dark Sun Recompiled is made again once after this update. Before, an old one was
+  kept, and Shattered Lands' menu showed a second pointer that stood still. A game without the mod is made
+  again when its DSUN.EXE changes too.
+- A build that fails or is stopped no longer costs you the game you had. When it stops, the box says why:
+  another start still making it, a full disk, or a folder that can't be written to.
+- The program says so when a game stops on an error, when it is started from a read-only place, and when
+  `--game` names a folder that isn't a game's. Before, it just closed.
+- On Windows, a line in another alphabet in a translation's DSUN_STRINGS.TXT no longer stops the build.
+- Wide map: the ground at the original place of the icons and status box can be clicked, and changing the
+  pointer with a right click cancels a walk to the outer map (its spot could be attacked on arrival).
+- Wide shop: a click on an item made while its page is turning is no longer lost.
+- Character creation: a double click on SPELLS, PSIONICS or WEAPONS no longer throws away the picks made.
+- Character creation: on a busy or slow computer the spells, psionics or weapons window could stay unseen for as
+  long as it was open, with only the darkened board on the screen.
+- `dsun.ini` keeps your own `#` lines, and all its lines however many.
+- Entry lists for the mod's new Wake of the Ravager helper (`ds2o-130766c8`): the runs found no routine missing.
+- For developers: the release check knows every file of both games, and CI runs the build window's tests,
+  which were always skipped.
+
 **The guides tested as a new player, and put right**
 - Where to unzip the program for the Obsidian Edition (inside the mod's folder), what the Linux download
   of 0.2.7 needs and what comes with 0.2.8, saving in Wake of the Ravager, its `cloud_saves`, the starting

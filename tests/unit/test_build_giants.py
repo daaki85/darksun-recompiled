@@ -57,6 +57,19 @@ class Giants(unittest.TestCase):
         src = self.write('drv_11.c', routine('0A5BE', 200))
         self.assertEqual(build_game.lighten_giants(src, str(self.obj)), (src, 0))
 
+    def test_a_giant_s_compile_starts(self):
+        """The compile of a file with a giant routine starts and build.log names the file (12-22: the note's
+        log() was the compiler's open log file, and every such build stopped there)."""
+        src = self.write('recomp_006.c', routine('0A5BE', 200))
+        said = []
+        with mock.patch.object(build_game, 'log', said.append):
+            r = build_game.start_compile([sys.executable, '-c', 'print("made")'], [], str(self.root), src,
+                                         str(self.obj / 'recomp_006.o'), '-O1')
+            self.addCleanup(r['log'].close)
+            self.assertEqual(r['process'].wait(60), 0)
+        self.assertEqual(said, ['recomp_006.c: 1 routines over 2 KB of C at -Og\n'])
+        self.assertIn('made', (self.obj / 'recomp_006.o.log').read_text())
+
 
 if __name__ == '__main__':
     unittest.main()

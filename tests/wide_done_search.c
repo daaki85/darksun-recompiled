@@ -62,9 +62,36 @@ static void run(int seq, uint64_t gap)
     assert(auto_next[PICK_POWERS] == 1);                         /* clicked, not given up */
 }
 
+/* each letter 6 texels wide, for the pick buttons' places */
+int parchment_capitals(uint32_t *dst, int x, int y, const char *text, int scale, int gap, uint32_t ink)
+{
+    (void)dst; (void)x; (void)y; (void)scale; (void)gap; (void)ink;
+    return 6*(int)strlen(text);
+}
+
+/* A pick button pressed twice (a double click): the second press comes while the game's window the first asked
+ * for is opening, not in the list yet. It was kept, and once the picks were made the window opened again and
+ * they were thrown away. */
+static void pressed_twice(int seq)
+{
+    sequel = seq; active = 1; picking = own_window = 0; run_kind = 0;
+    memset(pick_due, 0, sizeof pick_due); memset(due, 0, sizeof due);
+    pick_due[PICK_SPELLS] = 1; due[PICK_SPELLS][0] = 2; npicks[PICK_SPELLS] = 0;
+    lay_pick_buttons();
+    int x = (pick_buttons[PICK_SPELLS].x + 3)*CREATION_SCALE, y = (PICK_BUTTON_Y + 3)*CREATION_SCALE;
+    assert(wide_creation_press(x, y, 1) && run_kind == PICK_SPELLS + 1);
+    run_kind = 0; own_window = 1;                                /* (the game's thread has taken it: the window opens) */
+    npicks[PICK_SPELLS] = 1;
+    assert(wide_creation_press(x, y, 1));                        /* (the board's own, not passed on) */
+    assert(!run_kind && npicks[PICK_SPELLS] == 1);
+    own_window = 0;
+    assert(wide_creation_press(x, y, 1) && run_kind == PICK_SPELLS + 1 && !npicks[PICK_SPELLS]);   /* later: anew */
+    run_kind = 0; active = 0;
+}
+
 int main(void)
 {
-    for (int seq = 0; seq < 2; seq++) { run(seq, 1000); run(seq, 32000); }
+    for (int seq = 0; seq < 2; seq++) { run(seq, 1000); run(seq, 32000); pressed_twice(seq); }
     puts("wide DONE search tests passed");
     return 0;
 }

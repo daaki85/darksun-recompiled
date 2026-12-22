@@ -273,7 +273,10 @@ folder when one is given (as RecompLauncher starts it):
 the memory image, the translated code, and the game's code compiled, `game.dll` on Windows and
 `game.so` on Linux. Nothing is downloaded and nothing is sent anywhere. After the mod is
 updated to a release with a new helper, the next start of each of its games asks to build it
-again. To build a game again by hand, delete its folder, use the picker's
+again. So does the first start after an update of this program that needs newer game code than
+the one that made the game (0.2.8 does, for every game made by 0.2.7 or earlier), and a game
+without the mod whose `DSUN.EXE` has changed. A build that fails or is stopped leaves the game
+made before as it was, and the message says why it stopped. To build a game again by hand, delete its folder, use the picker's
 **Rebuild**, or start `dsun --rebuild` once (for a game without the mod). Each way asks before it builds. Each folder's `build.log` says what its
 build did: it is the first file to look at when a build stops.
 

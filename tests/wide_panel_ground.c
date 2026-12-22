@@ -3,7 +3,8 @@
  * rows, spans the view's middle). A click there was refused by both handlers at every zoom, in both games. It is
  * taken now as a walk towards the spot (wide_rim_click): an open point of the view outside the panel's rectangle
  * is clicked, the spot kept in world coordinates; the docked log's click and the panel's own buttons are as they
- * were. The real wide.c handlers, a synthetic visible map with no interface pixels, the Loader's panel geometry.
+ * were. The ground at the native place of the game's own icons was as dead, for the left button and the right. The
+ * real wide.c handlers, a synthetic visible map, the Loader's panel geometry.
  * Needs SDL2. */
 #define main ravager_wide_main
 #define panel_picture unused_panel
@@ -44,7 +45,25 @@ int main(void)
             assert(!(x >= 136 && y >= 68));                         /* (an open point, outside the panel) */
             int cx = zoom_to_crop(940, zoom), cy = zoom_to_crop(490, zoom);
             assert(rim.x == world_left + cx && rim.y == world_top + cy);
-
+            assert(wide_rim_point(940, 490, &x, &y));               /* (a right click there: the pointer changed) */
+            assert(!(x >= 136 && y >= 68));
+            /* The game's icons in its screen's bottom left corner (40 x 20 here): drawn at the canvas's own 5x
+             * place, so the map shows, and is clicked, at the native one. */
+            rows = 0;
+            for (int j = 180; j < 200; j++) memset(map.ui + j*320, 1, 40);
+            assert(wide_mouse(UI_LEFT + 50, UI_TOP + 950, &x, &y) && x == 10 && y == 190);   /* (an icon) */
+            if (zoom < 20) {                                        /* (at 5x the icon is on that ground itself) */
+                int wx = display_x(20), wy = display_y(190);
+                assert(wx >= 0 && wy < WIDE_OUTPUT_H);
+                rim.pending = 0;
+                if (wx >= UI_LEFT + 200 || wy < UI_TOP + 900) {     /* (not where an icon is drawn over it) */
+                    assert(!wide_mouse(wx, wy, &x, &y) && wide_rim_click(wx, wy, &x, &y));
+                    assert(rim.pending && !map.ui[y*320 + x]);
+                    assert(rim.x == world_left + inset_x + 20 && rim.y == world_top + inset_y + 190);
+                    assert(wide_rim_point(wx, wy, &x, &y) && !map.ui[y*320 + x]);
+                }
+            }
+            memset(map.ui, 0, sizeof map.ui);
         }
     }
     puts("wide ground beside the expanded log tests passed");

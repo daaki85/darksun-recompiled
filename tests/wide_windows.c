@@ -101,5 +101,22 @@ int main(void)
     WindowStack big = {.boxes = {{0,9,320,189}}, .count = 1};
     window_zoom(&big);
     assert(big.scale == 0);
+
+    /* The outline: a window drawn long after it opened is shown, its corners' later redraws are not. */
+    static uint8_t shape[64000], still[64000];
+    uint64_t at = 1000;
+    PanelRect box = {100, 80, 40, 30};
+    memset(mask, 0, sizeof mask);
+    window_outline(shape, mask, &box, &at, 1000, 400);
+    window_outline(shape, mask, &box, &at, 5000, 400);              /* (nothing drawn for four seconds) */
+    for (int y = 80; y < 110; y++) memset(mask + y*320 + 101, 1, 39);   /* (a cut corner: column 100) */
+    memcpy(still, mask, sizeof mask);
+    window_outline(shape, mask, &box, &at, 9000, 400);
+    assert(!memcmp(mask, still, sizeof mask) && !memcmp(shape, still, sizeof shape));
+    window_outline(shape, mask, &box, &at, 9500, 400);
+    assert(!memcmp(mask, still, sizeof mask));
+    mask[80*320+100] = 1;                                           /* (the corner, redrawn after a pick) */
+    window_outline(shape, mask, &box, &at, 9600, 400);
+    assert(!memcmp(mask, still, sizeof mask));
     return 0;
 }
