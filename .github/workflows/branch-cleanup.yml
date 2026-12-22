@@ -38,4 +38,11 @@ jobs:
           REPO: ${{ github.repository }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
           KEEP_BRANCHES: ""
+          # Approved by the user on 2026-12-22, each at the commit that was checked. Empty this once they are gone.
+          DELETE_ONCE: >-
+            claude/windows-ravager-long-play=f79da87b2e4e8c6530a038bed9aee994a51796e4
+            claude/windows-calendar-click=aa7af8ddb615f54bfb486d5d55c82d4e6a30373e
+            claude/wide-inventory-cursor=fcb9074d1a8ad20320caf2be13d44e3f0f7ff4c1
+            codex/desert-evidence=16a6c65d28db06052c48d77b365a7f6a7e99165b
+            codex/desert-capture=18b5b637ff0afa169a4445cf9f1f8d6ac0821a2d
         run: python3 .github/scripts/branch_cleanup.py
