@@ -4,11 +4,15 @@
 #include "runtime.h"
 
 extern char g_base[1024];                       /* the folder the program is in (main.c) */
+extern char g_data[1024];                       /* where dsun.ini, build/ and the log go: --data or RECOMPLAUNCHER_DATA, else g_base (main.c) */
 extern const GameDesc *g_games[32];             /* the games this program can start (main.c) */
 extern int g_ngames;
 
 void games_init(void);                          /* g_games: those linked in, those built, stand-ins for the rest */
 const GameDesc *build_module(const GameDesc *g, int headless, int force, const char **selected_dir);   /* the game ready, or NULL (said why) */
+/* --prepare (RecompLauncher's Easy Setup): build G from GAME_DIR without a window, printing
+ * `progress <0-1> <text>` lines, or print that it is already built. 0 when ready. */
+int prepare_game(const GameDesc *g, const char *game_dir);
 /* Is G built and current, so that starting it launches it at once (the picker's Launch, Daaki
  * 2026-12-08)? MOD_DOS: the mod's prepared folder, for its helper and patched game, or NULL; GAME_DIR:
  * the game's folder, for a translation's text, or NULL. The same test as the start's (slot_matches),

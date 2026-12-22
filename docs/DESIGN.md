@@ -168,6 +168,29 @@ missed adds it to `misses.txt`, and the next start, seeing more there than `buil
 counted (`misses=`), builds again with it (the lists of the same helper kept whole). With nothing
 to carry (no nasm, no helper source) the builder warns, and the program shows **Built, with a gap**.
 
+### RecompLauncher and the data folder
+
+`recomplauncher.json` (at the top of both release archives) gives RecompLauncher the games' two
+folder inputs, a tile for each game, a setup step and the saves and log folders. The setup step is
+`dsun --prepare --game=<folder>` (the single-argument form `--game=DIR` is what a dropped input
+leaves behind). `prepare_game` in `runtime/build.c` takes each `--game=<folder>`, checks
+`game_built` and, when the module in `build/<tag>` is not current, runs the builder through
+`build_module_impl` with a `BuildOutput` that turns the `--progress-pipe` lines (`NN% | step ...`)
+into RecompLauncher's `progress 0.NN <text>` lines and sends the rest to standard error; a current
+module prints `progress 1 Already built` without running the builder. `tools/build_game.py`
+removes `built-from.txt` before it starts and writes it only when done, so a cancelled build never
+looks current.
+
+`--data <folder>` (or `RECOMPLAUNCHER_DATA`, which RecompLauncher sets; `--data` wins) moves
+everything the program writes under that folder: `dsun.ini`, `build/` (`g_data`, `runtime/main.c`;
+the builder folder stays beside the program), `cache/<tag>` for Wake of the Ravager's unpacked CD,
+`dsun.log` on both systems and `saves/<game>`. `runtime/dos.c` keeps the saves overlay
+(`dos_saves_dir`): the games' saves and rosters at C:'s root (`SAVE01.SAV` to `SAVE10.SAV`, the
+mod's `SAVB`, `SAVC`, `SAVD` and `SAVQ` pages, `CHARSAVE.GFF`, `DARKSAVE.GFF`, `DARKRUN.GFF`)
+resolve to the saves folder; an open to write copies the game folder's copy there first, and a
+search of C:\ lists both folders with the game folder's shadowed copies left out. Without a data
+folder the program behaves as before.
+
 ### The character transfer utility
 
 `CHARTRAN.EXE` (Wake of the Ravager's folder) is a third program in the

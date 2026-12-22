@@ -346,6 +346,79 @@ int dos_host_path(const char *dos, char *out, size_t n, int must_exist)
     return !must_exist || stat(out, &st) == 0;
 }
 
+/* ---- the saves folder -------------------------------------------------------------------
+ * With --data (or RECOMPLAUNCHER_DATA) the games' saves and rosters live under the data
+ * folder instead of the player's game folder, so RecompLauncher can back them up and their
+ * copy stays untouched. A save there is read first; one only in the game folder is still read,
+ * and is copied there before it is opened to be written. Everything else is the game folder's. */
+static char g_saves_dir[1400];
+void dos_saves_dir(const char *dir)
+{
+    snprintf(g_saves_dir, sizeof g_saves_dir, "%s", dir ? dir : "");
+}
+
+/* SAVE01.SAV to SAVE10.SAV (the mod's pages SAVB, SAVC, SAVD and SAVQ too, any two digits) and
+ * the games' rosters (CHARSAVE.GFF, DARKSAVE.GFF, DARKRUN.GFF). */
+static int is_save_name(const char *name)
+{
+    if (!strcasecmp(name, "CHARSAVE.GFF") || !strcasecmp(name, "DARKSAVE.GFF") || !strcasecmp(name, "DARKRUN.GFF")) return 1;
+    if (strlen(name) != 10 || strcasecmp(name + 6, ".SAV")) return 0;
+    static const char *pages[] = { "SAVE", "SAVB", "SAVC", "SAVD", "SAVQ" };
+    for (size_t i = 0; i < sizeof pages / sizeof *pages; i++)
+        if (!strncasecmp(name, pages[i], 4)) return isdigit((unsigned char)name[4]) && isdigit((unsigned char)name[5]);
+    return 0;
+}
+
+/* If DOS names a save file at C:'s root (any spelling), SAVE gets the host path for it in the
+ * saves folder, matching its spelling there (or in capitals for a new one), and 1 is returned. */
+static int save_name_of(const char *dos, char *save, size_t n)
+{
+    if (!g_saves_dir[0]) return 0;
+    const char *p = dos;
+    if (p[0] && p[1] == ':') {
+        if (toupper((unsigned char)p[0]) != 'C') return 0;
+        p += 2;
+    }
+    char canon[256];
+    if (!dos_canonical(p, canon, sizeof canon) || strchr(canon, '\\') || !is_save_name(canon)) return 0;
+    char found[256] = "";
+    host_spelling(g_saves_dir, canon, found, sizeof found);
+    if (!found[0]) {
+        size_t k;
+        for (k = 0; canon[k] && k + 1 < sizeof found; k++) found[k] = (char)toupper((unsigned char)canon[k]);
+        found[k] = 0;
+    }
+    int len = snprintf(save, n, "%s/%s", g_saves_dir, found);
+    return len > 0 && (size_t)len < n;
+}
+
+/* A copy of a save, for one the saves folder does not have yet that is opened to be written. */
+static int copy_host_file(const char *from, const char *to)
+{
+    FILE *in = fopen(from, "rb");
+    if (!in) return -1;
+    FILE *out = fopen(to, "wb");
+    if (!out) { fclose(in); return -1; }
+    unsigned char buf[65536]; size_t got; int ok = 1;
+    while ((got = fread(buf, 1, sizeof buf, in)) > 0)
+        if (fwrite(buf, 1, got, out) != got) { ok = 0; break; }
+    if (ferror(in)) ok = 0;
+    fclose(in);
+    if (fclose(out)) ok = 0;
+    if (!ok) remove(to);
+    return ok ? 0 : -1;
+}
+
+/* Has the saves folder a copy of the save NAME (in any case)? A search of the game folder leaves
+ * the game folder's own copy out when it has: the saves folder's one is what an open reads. */
+static int save_in_saves(const char *name)
+{
+    char sp[1500];
+    if (!is_save_name(name) || !save_name_of(name, sp, sizeof sp)) return 0;
+    struct stat st;
+    return stat(sp, &st) == 0;
+}
+
 /* Files the runtime supplies itself, whatever is in the game folder.
  *
  * SOUND.CFG chooses the AIL drivers and their settings. GOG's Shattered Lands
@@ -500,36 +573,58 @@ static uint8_t dos_attr(const struct stat *st)
     return S_ISDIR(st->st_mode) ? 0x10 : (st->st_mode & S_IWUSR) ? 0x20 : 0x21;
 }
 
-/* The next file of the search the DTA at M holds, in the host folder FOLDER; 0 when there is none. */
+/* Does NAME in FOLDER match the search in the DTA M? If so, describe it in M and return 1. */
+static int dta_take(const char *folder, const char *name, uint8_t *m)
+{
+    uint8_t fcb[11]; int k;
+    if (name[0] == '.' || !fcb_name(name, fcb, 0)) return 0;
+    for (k = 0; k < 11 && (m[DTA_TEMPLATE + k] == '?' || m[DTA_TEMPLATE + k] == fcb[k]); k++) ;
+    if (k < 11) return 0;
+    char pick[256];                     /* (of names that differ only in case, the one an open reads: #259) */
+    host_spelling(folder, name, pick, sizeof pick);
+    if (strcmp(pick, name)) return 0;
+    char full[1300]; struct stat st;
+    snprintf(full, sizeof full, "%s/%s", folder, name);
+    if (stat(full, &st)) return 0;
+    int dir = S_ISDIR(st.st_mode);
+    if (dir && !(m[DTA_ATTR] & 0x10)) return 0;
+    m[0x15] = dos_attr(&st);
+    uint16_t fdate, ftime = dos_time(st.st_mtime, &fdate);
+    m[0x16] = (uint8_t)ftime; m[0x17] = (uint8_t)(ftime >> 8);
+    m[0x18] = (uint8_t)fdate; m[0x19] = (uint8_t)(fdate >> 8);
+    uint32_t sz = (uint32_t)st.st_size;
+    memcpy(m + 0x1A, &sz, 4);
+    memset(m + 0x1E, 0, 13);
+    for (k = 0; k < 12 && name[k]; k++) m[0x1E + k] = (uint8_t)toupper((unsigned char)name[k]);
+    return 1;
+}
+
+/* The next file of the search the DTA at M holds, in the host folder FOLDER; 0 when there is none.
+ * With a saves folder, a search of the game folder lists its saves first and the game folder's
+ * other files after (its own copies of those saves left out: the saves folder's are what opens). */
 static int find_next(const char *folder, uint8_t *m)
 {
     unsigned pos = (unsigned)(m[DTA_ENTRY] | m[DTA_ENTRY + 1] << 8), i = 0;
     DIR *d = opendir(folder);
     if (!d) return 0;
     struct dirent *e;
-    while (i < 0xFFFF && (e = readdir(d))) {         /* (the count is a word, as DOS's own) */
+    int overlay = g_saves_dir[0] && g_game_dir && !strcmp(folder, g_game_dir);
+    if (overlay) {
+        DIR *s = opendir(g_saves_dir);
+        while (s && i < 0xFFFF && (e = readdir(s))) {         /* (the count is a word, as DOS's own) */
+            if (i++ < pos) continue;
+            m[DTA_ENTRY] = (uint8_t)i; m[DTA_ENTRY + 1] = (uint8_t)(i >> 8);
+            if (!dta_take(g_saves_dir, e->d_name, m)) continue;
+            closedir(s); closedir(d);
+            return 1;
+        }
+        if (s) closedir(s);
+    }
+    while (i < 0xFFFF && (e = readdir(d))) {
         if (i++ < pos) continue;
         m[DTA_ENTRY] = (uint8_t)i; m[DTA_ENTRY + 1] = (uint8_t)(i >> 8);
-        uint8_t fcb[11]; int k;
-        if (e->d_name[0] == '.' || !fcb_name(e->d_name, fcb, 0)) continue;
-        for (k = 0; k < 11 && (m[DTA_TEMPLATE + k] == '?' || m[DTA_TEMPLATE + k] == fcb[k]); k++) ;
-        if (k < 11) continue;
-        char pick[256];                     /* (of names that differ only in case, the one an open reads: #259) */
-        host_spelling(folder, e->d_name, pick, sizeof pick);
-        if (strcmp(pick, e->d_name)) continue;
-        char full[1300]; struct stat st;
-        snprintf(full, sizeof full, "%s/%s", folder, e->d_name);
-        if (stat(full, &st)) continue;
-        int dir = S_ISDIR(st.st_mode);
-        if (dir && !(m[DTA_ATTR] & 0x10)) continue;
-        m[0x15] = dos_attr(&st);
-        uint16_t fdate, ftime = dos_time(st.st_mtime, &fdate);
-        m[0x16] = (uint8_t)ftime; m[0x17] = (uint8_t)(ftime >> 8);
-        m[0x18] = (uint8_t)fdate; m[0x19] = (uint8_t)(fdate >> 8);
-        uint32_t sz = (uint32_t)st.st_size;
-        memcpy(m + 0x1A, &sz, 4);
-        memset(m + 0x1E, 0, 13);
-        for (k = 0; k < 12 && e->d_name[k]; k++) m[0x1E + k] = (uint8_t)toupper((unsigned char)e->d_name[k]);
+        if (overlay && save_in_saves(e->d_name)) continue;
+        if (!dta_take(folder, e->d_name, m)) continue;
         closedir(d);
         return 1;
     }
@@ -709,12 +804,21 @@ void dos_service(CPU *cpu)
     case 0x3B: set_cf(cpu, 0); break;
     case 0x3C: case 0x5B: {
         if (!guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name)) { trace("[dos] a name past %d bytes: refused\n", (int)sizeof name - 1); fail(cpu, 3); break; }
-        if (!host_path(name, path, sizeof path, 0)) { trace("[dos] create %s: no such path\n", name); fail(cpu, g_path_error); break; }
+        char target[1500];
+        int save = save_name_of(name, target, sizeof target);
+        if (!save) {
+            if (!host_path(name, path, sizeof path, 0)) { trace("[dos] create %s: no such path\n", name); fail(cpu, g_path_error); break; }
+            snprintf(target, sizeof target, "%s", path);
+        }
         /* (no handle left: "too many open files" before the disk is touched, as DOS takes the handle
          * first; else the old file would be emptied, or the new one made, for nothing) */
         if (!handle_free()) { trace("[dos] create %s: no handle left\n", name); fail(cpu, 4); break; }
         /* (5Bh makes a new file only: one that is there stays as it is, "file exists") */
-        int fd = open(path, O_RDWR | O_CREAT | (ah == 0x5B ? O_EXCL : O_TRUNC) | O_BINARY, 0644);
+        if (save && ah == 0x5B) {
+            struct stat st;
+            if (stat(target, &st) == 0 || (host_path(name, path, sizeof path, 1) && stat(path, &st) == 0)) { fail(cpu, 0x50); break; }
+        }
+        int fd = open(target, O_RDWR | O_CREAT | (ah == 0x5B ? O_EXCL : O_TRUNC) | O_BINARY, 0644);
         int exists = fd < 0 && errno == EEXIST;
         trace("[dos] create %s -> %s\n", name, fd >= 0 ? "ok" : "failed");
         int h = fd >= 0 ? new_handle(fd) : -1;
@@ -730,11 +834,21 @@ void dos_service(CPU *cpu)
             fprintf(stderr, "[dos] could not make the runtime's own %s (no temporary file): the game folder's is read\n", name);
         if (bfd >= 0) { int h = new_handle(bfd); trace("[dos] open %s -> the runtime's own\n", name);
                   if (h < 0) { close(bfd); fail(cpu, 4); } else { cpu->ax = (uint16_t)h; set_cf(cpu, 0); } break; }
-        if (!host_path(name, path, sizeof path, 1)) { trace("[dos] open %s: not found\n", name); fail(cpu, g_path_error); break; }
+        char spath[1500], target[1500];
         struct stat what;                        /* (a folder: Linux's open() would take it for reading; DOS, and Windows's open(), refuse) */
-        if (stat(path, &what) == 0 && S_ISDIR(what.st_mode)) { trace("[dos] open %s: a folder\n", name); fail(cpu, 5); break; }
-        int fd = open(path, (mode == 0 ? O_RDONLY : O_RDWR) | O_BINARY);
-        if (fd < 0 && mode) fd = open(path, O_RDONLY | O_BINARY);
+        int save = save_name_of(name, spath, sizeof spath);
+        if (save && stat(spath, &what) == 0) snprintf(target, sizeof target, "%s", spath);
+        else {
+            if (!host_path(name, path, sizeof path, 1)) { trace("[dos] open %s: not found\n", name); fail(cpu, g_path_error); break; }
+            if (save && mode) {                  /* (the game folder's copy, to be written: copy it into the saves folder first) */
+                if (copy_host_file(path, spath)) { trace("[dos] open %s: cannot copy the save into the saves folder\n", name); fail(cpu, 5); break; }
+                trace("[dos] open %s: the game folder's save copied into the saves folder\n", name);
+                snprintf(target, sizeof target, "%s", spath);
+            } else snprintf(target, sizeof target, "%s", path);
+        }
+        if (stat(target, &what) == 0 && S_ISDIR(what.st_mode)) { trace("[dos] open %s: a folder\n", name); fail(cpu, 5); break; }
+        int fd = open(target, (mode == 0 ? O_RDONLY : O_RDWR) | O_BINARY);
+        if (fd < 0 && mode) fd = open(target, O_RDONLY | O_BINARY);
         trace("[dos] open %s (mode %d) -> %s (ss:sp %04X:%04X)\n", name, mode, fd >= 0 ? "ok" : "failed", cpu->ss, cpu->sp);
         int h = fd >= 0 ? new_handle(fd) : -1;
         if (h < 0) { if (fd >= 0) close(fd); fail(cpu, fd >= 0 ? 4 : 5); break; }
@@ -785,6 +899,21 @@ void dos_service(CPU *cpu)
         break; }
     case 0x41: {
         if (!guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name)) { trace("[dos] a name past %d bytes: refused\n", (int)sizeof name - 1); fail(cpu, 3); break; }
+        char spath[1500];
+        if (save_name_of(name, spath, sizeof spath)) {
+            /* The saves folder's copy, and the game folder's old copy if it still has one: a delete
+             * must not be undone by the fallback reading that one. */
+            struct stat sw, sg;
+            int in_saves = stat(spath, &sw) == 0;
+            int in_game = host_path(name, path, sizeof path, 1) && stat(path, &sg) == 0;
+            if (in_saves && (S_ISDIR(sw.st_mode) || (dos_attr(&sw) & 1))) { fail(cpu, 5); break; }
+            if (in_game && (S_ISDIR(sg.st_mode) || (dos_attr(&sg) & 1))) { fail(cpu, 5); break; }
+            if (!in_saves && !in_game) { fail(cpu, 2); break; }
+            if (in_saves && remove(spath)) { fail(cpu, 2); break; }
+            if (in_game) remove(path);
+            set_cf(cpu, 0);
+            break;
+        }
         if (!host_path(name, path, sizeof path, 1)) { fail(cpu, g_path_error); break; }
         struct stat what;                        /* (a folder: Linux's remove() would take an empty one; DOS, and Windows's remove(), refuse) */
         if (stat(path, &what) == 0 && S_ISDIR(what.st_mode)) { fail(cpu, 5); break; }
@@ -807,13 +936,21 @@ void dos_service(CPU *cpu)
         if (cpu->al > 1) { fail(cpu, 1); break; }
         if (!guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name)) { trace("[dos] a name past %d bytes: refused\n", (int)sizeof name - 1); fail(cpu, 3); break; }
         struct stat st;
-        if (!host_path(name, path, sizeof path, 1)) { fail(cpu, g_path_error); break; }
-        if (stat(path, &st)) { fail(cpu, 2); break; }
+        char spath[1500];
+        int save = save_name_of(name, spath, sizeof spath);
+        if (save && cpu->al == 1 && stat(spath, &st) != 0) {
+            /* setting a save's attributes: work on a copy in the saves folder, never the game folder's */
+            if (!host_path(name, path, sizeof path, 1) || copy_host_file(path, spath)) { fail(cpu, 2); break; }
+        }
+        const char *target = path;
+        if (save && stat(spath, &st) == 0) target = spath;
+        else if (!host_path(name, path, sizeof path, 1)) { fail(cpu, g_path_error); break; }
+        if (stat(target, &st)) { fail(cpu, 2); break; }
         if (cpu->al == 0) {                              /* (read-only is the one the host keeps; every file is "archive") */
             cpu->cx = dos_attr(&st);
         } else {                                         /* (hidden, system and archive: taken, not kept) */
             if (((cpu->cx & 0x10) != 0) != (S_ISDIR(st.st_mode) != 0) || (cpu->cx & 0x08)) { fail(cpu, 5); break; }
-            if (!S_ISDIR(st.st_mode) && chmod(path, (cpu->cx & 1) ? (st.st_mode & ~0222) : (st.st_mode | S_IWUSR))) { fail(cpu, 5); break; }
+            if (!S_ISDIR(st.st_mode) && chmod(target, (cpu->cx & 1) ? (st.st_mode & ~0222) : (st.st_mode | S_IWUSR))) { fail(cpu, 5); break; }
         }
         set_cf(cpu, 0);
         break; }
@@ -917,6 +1054,29 @@ void dos_service(CPU *cpu)
     case 0x56: {
         char to[256], pto[1024];
         if (!guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name) || !guest_str(cpu, cpu->es, cpu->di, to, sizeof to)) { fail(cpu, 3); break; }
+        char spath[1500], sdst[1500];
+        int ssave = save_name_of(name, spath, sizeof spath);
+        int dsave = save_name_of(to, sdst, sizeof sdst);
+        if (ssave || dsave) {
+            char src[1500], dst[1500];
+            struct stat st;
+            if (ssave && stat(spath, &st) == 0) snprintf(src, sizeof src, "%s", spath);
+            else if (!host_path(name, path, sizeof path, 1)) { fail(cpu, g_path_error); break; }
+            else snprintf(src, sizeof src, "%s", path);
+            if (dsave) {
+                snprintf(dst, sizeof dst, "%s", sdst);
+                if (stat(dst, &st) == 0 || (host_path(to, pto, sizeof pto, 1) && stat(pto, &st) == 0)) { fail(cpu, 5); break; }
+            } else {
+                if (!host_path(to, pto, sizeof pto, 0)) { fail(cpu, g_path_error); break; }
+                snprintf(dst, sizeof dst, "%s", pto);
+                if (stat(dst, &st) == 0) { fail(cpu, 5); break; }
+            }
+            if (rename(src, dst)) {
+                if (copy_host_file(src, dst) || remove(src)) { remove(dst); fail(cpu, 5); break; }
+            }
+            set_cf(cpu, 0);
+            break;
+        }
         if (!host_path(name, path, sizeof path, 1) || !host_path(to, pto, sizeof pto, 0)) { fail(cpu, g_path_error); break; }
         struct stat taken;                      /* (DOS refuses a name that is taken; Linux's rename() would replace that file) */
         if (stat(pto, &taken) == 0 || rename(path, pto)) fail(cpu, 5); else set_cf(cpu, 0);

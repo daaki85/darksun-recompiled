@@ -31,6 +31,7 @@ NAME=darksun-recompiled
 OUT=build/package/release/$NAME
 rm -rf build/package/release && mkdir -p "$OUT"
 cp build/win-release/dsun.exe "$OUT/"
+cp recomplauncher.json "$OUT/"
 cp /usr/x86_64-w64-mingw32/bin/SDL2.dll "$OUT/"
 sh tools/stage_release_builder.sh "$OUT"
 B=$OUT/builder
