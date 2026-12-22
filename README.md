@@ -116,8 +116,8 @@ marked OBSIDIAN EDITION ([with pictures](docs/PLAYING.md#with-the-obsidian-editi
 
 **Linux:** download `darksun-recompiled-linux-x64.tar.gz` or `darksun-recompiled-linux-x64.AppImage`
 and follow [Installing on Linux](docs/PLAYING.md#installing-on-linux). Both carry SDL2, the
-builder's own Python 3 and GCC, so nothing needs installing first for the base games (the Obsidian
-Edition still needs NASM and Python with Tkinter).
+builder's own Python 3 and GCC, so nothing needs installing first, with the Obsidian Edition or
+without it.
 
 [docs/PLAYING.md](docs/PLAYING.md) is the full guide: the first build, starting each game, the
 window, its stone title bar and its keys (**F11** or **Alt+Enter** for full screen), saves, sound, the mod, and what
@@ -171,7 +171,7 @@ decides what goes in.
 - [Spleen](https://github.com/fcambus/spleen) (BSD-2-Clause): the 8x16 font of the transfer
   utility's text screen.
 - The Windows release's builder carries [TinyCC](https://github.com/TinyCC/tinycc) (LGPL-2.1),
-  [NASM](https://www.nasm.us/) (BSD-2-Clause), Python's embeddable package (PSF licence) and
+  [NASM](https://www.nasm.us/) (BSD-2-Clause), Python 3 (python-build-standalone, PSF licence) and
   MSYS2's MinGW-w64 GCC (GPL-3, with GCC's runtime library exception); the Linux release's builder
   carries TinyCC, Python 3 (python-build-standalone, PSF licence), Ubuntu 22.04's GCC 11 and
   binutils (GPL-3, with GCC's runtime library exception), glibc's headers and start files

@@ -273,7 +273,7 @@ jobs:
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources   # (the image's own Microsoft source, which no job uses: its 403s stopped runs)
           sudo apt-get update -q
-          sudo apt-get install -y ninja-build libsdl2-dev gcc libc6-dev make git curl xz-utils
+          sudo apt-get install -y ninja-build libsdl2-dev gcc libc6-dev make git curl nasm xz-utils
       - name: Python, TinyCC and appimagetool for the builder and the AppImage
         run: sh tools/setup_builder_tools_linux.sh
       - uses: actions/download-artifact@v4

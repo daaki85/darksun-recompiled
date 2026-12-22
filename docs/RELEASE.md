@@ -10,8 +10,9 @@ release.
 - `darksun-recompiled-windows-x64.zip` (`tools/package_release.sh`; the GitHub workflow builds it
   on each pull request and each push to `main`, except a change to documents alone: [The checks](#the-checks)): `dsun.exe` with no game linked in, `SDL2.dll`, `builder/` (the player-side
   builder, `tools/build_game.py` and the tools it runs, the entry-point lists in `entries/`, and
-  GCC (the workflow's gcc-pack job, `tools/pack_gcc.sh`), TinyCC, NASM and an embeddable Python,
-  with their licences and where their source is), the licences of what is linked in
+  GCC (the workflow's gcc-pack job, `tools/pack_gcc.sh`), TinyCC, NASM and a Python 3,
+  with their licences and where their source is), `obsidian-edition/` (the mod, a separate program under
+  its own licence, `tools/fetch_mod.sh`), the licences of what is linked in
   (SDL2, Nuked OPL3, stb_vorbis, Spleen, mt32emu), `README.md`, `PLAYING.md`,
   `recomplauncher.json`.
 - `darksun-recompiled-linux-x64.tar.gz` and `darksun-recompiled-linux-x64.AppImage`
@@ -19,8 +20,8 @@ release.
   `dsun` with no game linked in, the libraries it needs beside it (SDL2, libstdc++, libgcc_s, found
   through an `$ORIGIN` run path), `builder/` (the player-side builder, `tools/build_game.py` and the
   tools it runs, the entry-point lists in `entries/`, and GCC (the workflow's `gcc-pack-linux` job,
-  `tools/pack_gcc_linux.sh`), TinyCC and a Python 3 (`tools/setup_builder_tools_linux.sh`), with
-  their licences and where their source is), the licences of what is linked in, `README.md`,
+  `tools/pack_gcc_linux.sh`), TinyCC, NASM and a Python 3 (`tools/setup_builder_tools_linux.sh`), with
+  their licences and where their source is), `obsidian-edition/`, the licences of what is linked in, `README.md`,
   `PLAYING.md`, `recomplauncher.json`, and the AppImage's `AppRun`, desktop entry and icon.
   The linux-release job targets Ubuntu 22.04, checks the tarball
   and unpacks the AppImage to verify it matches the tarball's folder. The smoke job checks the
@@ -50,6 +51,8 @@ the check, and its self-test, before the zip is uploaded).
    committed, with the `carry.txt` that `save` writes; CI's `entries_carry.py check` fails without
    it): the player's builder takes them from there, and carries every release's lists onto a
    helper it has none for.
+   Set `commit=` in `packaging/obsidian-edition.txt` to the mod's released commit (its tag's): the
+   release carries the mod at that commit, and the package fails when its helpers have no lists.
 3. The release zip rebuilt after the last change (`tools/package_release.sh`, or the workflow's
    artifact), unzipped into an empty folder and run once under Wine or Windows: each game built
    from a GOG folder on its first start (the window, the pointer at three sizes, a game started).

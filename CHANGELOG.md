@@ -4,6 +4,16 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The Obsidian Edition comes with the program**
+- Each release has the mod in its `obsidian-edition` folder, and a Python with Tk that runs its Loader, so
+  the picker's OBSIDIAN EDITION buttons work with nothing else to install. A mod the player put beside
+  the program is still used first. Linux releases carry NASM too, which the mod's builds need.
+- RecompLauncher installs both at once: each game has a tile with the mod and one without
+  (`dsun --obsidian --game=<folder>`). There the mod runs from a copy in the data folder that an update
+  refreshes, with the player's settings kept (`tools/start_mod.py`), and its saves are in
+  `saves/shatteredlands-obsidian` and `saves/wakeofravager-obsidian`.
+- `tools/check_release.py` refuses a release without the mod, or with a helper it has no entry lists for.
+
 **Wake of the Ravager's CD found when RecompLauncher starts it**
 - With a data folder (`--data` or `RECOMPLAUNCHER_DATA`) the program looked for the CD's files only in
   that folder's `cache/ds2`. A copy whose `cd` folder was unpacked before, with no `game.gog` beside it,

@@ -3,12 +3,14 @@
 # (tools/build_game.py), made or fetched once into build/builder-tools/linux/ for tools/package_linux.sh:
 #
 #   python/  Python 3 for x86-64 Linux from python-build-standalone (PSF licence), trimmed to the
-#            standard library the builder uses: runs the builder.
+#            standard library: runs the builder and the mod's Loader.
+#   nasm/    NASM (BSD 2-clause), this system's own package: the mod's builds read the helper's
+#            routines from its source with it.
 #   tcc/     TinyCC for x86-64 Linux (LGPL 2.1), built here from its source at a pinned commit:
 #            compiles each game's translated code into its module when GCC fails.
 #
 # It also fetches the pinned appimagetool and its type 2 runtime into build/appimage-tools/ for
-# tools/package_linux.sh. Needs git, gcc (for TinyCC), make, curl, tar and sha256sum.
+# tools/package_linux.sh. Needs git, gcc (for TinyCC), make, curl, tar, nasm and sha256sum.
 # PYTHON_TAR=<the release's .tar.gz> skips the Python download.
 set -e
 cd "$(dirname "$0")/.."
@@ -87,19 +89,18 @@ if [ ! -f "$OUT/python/bin/python3" ] || [ "$(cat "$OUT/python.stamp" 2>/dev/nul
   rm -rf "$T/py" "$OUT/python" && mkdir -p "$T/py" "$OUT/python"
   tar -xzf "$Z" -C "$T/py"
   mv "$T/py/python/"* "$OUT/python/"
-  # Trim what the builder never loads: Tcl/Tk and its modules, pip/ensurepip, idlelib, tests, the
-  # embedding headers and shared libpython, and the curses/readline modules.
+  # Trim what neither the builder nor the mod's Loader loads (Tcl/Tk stays: the Loader's window):
+  # pip/ensurepip, idlelib, tests, the embedding headers and shared libpython, the curses/readline modules.
   rm -rf "$OUT/python/include" "$OUT/python/share" \
-         "$OUT/python/lib"/libpython3* "$OUT/python/lib"/libtcl9* \
-         "$OUT/python/lib/tcl9" "$OUT/python/lib/tcl9.0" "$OUT/python/lib/tk9.0" \
+         "$OUT/python/lib"/libpython3* "$OUT/python/lib/tk9.0/demos" "$OUT/python/lib/tcl9.0/tzdata" \
          "$OUT/python/lib/itcl4.3.9" "$OUT/python/lib/thread3.0.7" "$OUT/python/lib/pkgconfig" \
          "$OUT/python/lib/libncursesw.so.6" \
          "$OUT/python/lib/python3.12/site-packages" "$OUT/python/lib/python3.12/ensurepip" \
-         "$OUT/python/lib/python3.12/idlelib" "$OUT/python/lib/python3.12/tkinter" \
+         "$OUT/python/lib/python3.12/idlelib" \
          "$OUT/python/lib/python3.12/turtledemo" "$OUT/python/lib/python3.12/turtle.py" \
          "$OUT/python/lib/python3.12/pydoc_data" "$OUT/python/lib/python3.12/lib2to3" \
          "$OUT/python/lib/python3.12/config-3.12-x86_64-linux-gnu"
-  rm -f "$OUT/python/lib/python3.12/lib-dynload/"_tkinter*.so "$OUT/python/lib/python3.12/lib-dynload/"_curses*.so \
+  rm -f "$OUT/python/lib/python3.12/lib-dynload/"_curses*.so \
         "$OUT/python/lib/python3.12/lib-dynload"/readline*.so "$OUT/python/lib/python3.12/lib-dynload"/_crypt*.so
   rm -f "$OUT/python/bin"/2to3* "$OUT/python/bin"/idle3* "$OUT/python/bin"/pip* "$OUT/python/bin"/pydoc3* \
         "$OUT/python/bin"/python*-config
@@ -109,9 +110,17 @@ if [ ! -f "$OUT/python/bin/python3" ] || [ "$(cat "$OUT/python.stamp" 2>/dev/nul
   mv "$OUT/python/bin/python3.12" "$OUT/python/bin/python3"
   find "$OUT/python" -name __pycache__ -type d -prune -exec rm -rf {} +
   cp "$OUT/python/lib/python3.12/LICENSE.txt" "$OUT/python/LICENSE.txt"
-  printf 'Python %s, python-build-standalone %s (%s), PSF licence (LICENSE.txt), trimmed to the standard\nlibrary the builder uses (no Tcl/Tk, pip, ensurepip, idlelib or tests).\nSource: %s\nSHA-256: %s\n' \
+  printf 'Python %s, python-build-standalone %s (%s), PSF licence (LICENSE.txt), trimmed to the standard\nlibrary the builder and the Obsidian Edition'"'"'s Loader use (no pip, ensurepip, idlelib or tests).\nSource: %s\nSHA-256: %s\n' \
     "$PY_VERSION" "$PY_RELEASE" "$PY_ASSET" "$PY_URL" "$PY_SHA256" > "$OUT/python/SOURCE.txt"
   echo "$PY_STAMP" > "$OUT/python.stamp"    # (only once it is all unpacked)
+fi
+
+if [ ! -f "$OUT/nasm/nasm" ]; then
+  echo "NASM (this system's package)"
+  mkdir -p "$OUT/nasm"
+  cp -L "$(command -v nasm)" "$OUT/nasm/nasm"
+  cp /usr/share/doc/nasm/copyright "$OUT/nasm/LICENSE.txt"
+  printf '%s, from the Ubuntu package nasm %s (BSD 2-clause, LICENSE.txt).\n' "$("$OUT/nasm/nasm" -v)" "$(dpkg-query -W -f '${Version}' nasm)" > "$OUT/nasm/SOURCE.txt"
 fi
 
 fetch() {   # fetch URL SHA-256 FILE
