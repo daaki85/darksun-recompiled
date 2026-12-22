@@ -18,6 +18,7 @@ What changed, newest first. The dates are the commits'.
 - Wide shop: a click on an item made while its page is turning is no longer lost.
 - Character creation: a double click on SPELLS, PSIONICS or WEAPONS no longer throws away the picks made.
 - `dsun.ini` keeps your own `#` lines, and all its lines however many.
+- Entry lists for the mod's new Wake of the Ravager helper (`ds2o-130766c8`): the runs found no routine missing.
 - For developers: the release check knows every file of both games, and CI runs the build window's tests,
   which were always skipped.
 
