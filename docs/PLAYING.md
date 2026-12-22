@@ -387,8 +387,8 @@ game asks for its CD audio tracks, and unpacks the data files from
 `game.gog` by itself the first time it starts the game, into a folder
 called `cd` inside the game folder (264 files, 90 MB, a few seconds). That
 folder is the game's drive D: from then on. With `--data` or `RECOMPLAUNCHER_DATA` it is unpacked
-into `cache/ds2` under the data folder instead, so the game folder stays untouched. Nothing to
-install for it; the folder it unpacks into must be writable for that first start. The log says
+into `cache/ds2` under the data folder instead, so the game folder stays untouched; a `cd` folder
+the game folder has already is read where it is. Nothing to install for it; the folder it unpacks into must be writable for that first start. The log says
 `unpacking the CD's files from ... (once)` when it does it, and `no .../cd
 and no game.gog: the CD's files are missing` when it finds neither. If
 the unpacking fails, the game does not start without its CD: a window,
@@ -656,7 +656,7 @@ sphere's colour) and kits, READ, and a thri-kreen's claw and bite THAC0.
 
 The Loader's Options tab has a **Dark Sun Recompiled (from the next
 start)** section for the settings only this program reads, in both games
-([the mod's README](https://github.com/daaki85/darksun-obsidian-edition/blob/main/obsidian-edition/README.md#its-switches-on-the-options-tab)
+([the mod's page on Dark Sun Recompiled](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/RECOMPILED.md#its-switches-on-the-options-tab)
 describes each). A switch not left at its default is passed as its
 variable: **Wide view** off as `DS_WIDE=0`, **Smooth scrolling** off as
 `DS_WIDE_GLIDE=0`, **Map zoom at the start** as `DS_WIDE_ZOOM`, **Wake of
