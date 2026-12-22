@@ -3,7 +3,7 @@
  * screen's edge till the map has scrolled the spot in and stands still, then clicked there once; a walk out of
  * a fight still clicks the edge first. A spell aimed at the outer map went off at the view's edge, and the
  * click's next tries walked the next member (Shattered Lands' fountain fight, 21 December 2026). A turn that
- * passes, another pointer or a map at its end drop the click. Both games' mod builds. */
+ * passes, another pointer or a map at its end drop the click; another pointer drops a walk's too. Both games' mod builds. */
 #define main ravager_wide_main
 #define host_us real_host_us
 #include "ravager_wide.c"
@@ -63,6 +63,16 @@ int main(void)
         ravager = k; game.tag = k ? "ds2o" : "ds1o";
         turn(0); fight(0); pointer(1);
         assert(click());                                      /* a walk out of a fight: the edge, as before */
+        int spot_x = rim.x;
+        pointer(0);                                           /* (the sequel's own while it moves its map: no pointer of the player's) */
+        assert(!follow(&x, &y, 16) && rim.pending);
+        map.camera_x = spot_x - 300;
+        pointer(4);                                           /* the sword taken up on the way (a right click) */
+        assert(!follow(&x, &y, 16) && !rim.pending);          /* the walk's spot is not attacked */
+        pointer(1);
+        assert(click());
+        map.camera_x = rim.x - 300;
+        assert(follow(&x, &y, 16) == 1 && x == 300);          /* a walk left alone: its spot */
         static const int aims[] = { 2, 4, 5 };                /* look, attack, a spell */
         for (unsigned i = 0; i < 3; i++) { pointer(aims[i]); scrolled_to(); }
         fight(1); pointer(1);
