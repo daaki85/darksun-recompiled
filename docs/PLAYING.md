@@ -374,8 +374,8 @@ game asks for its CD audio tracks, and unpacks the data files from
 `game.gog` by itself the first time it starts the game, into a folder
 called `cd` inside the game folder (264 files, 90 MB, a few seconds). That
 folder is the game's drive D: from then on. With `--data` or `RECOMPLAUNCHER_DATA` it is unpacked
-into `cache/ds2` under the data folder instead, so the game folder stays untouched. Nothing to
-install for it; the folder it unpacks into must be writable for that first start. The log says
+into `cache/ds2` under the data folder instead, so the game folder stays untouched; a `cd` folder
+the game folder has already is read where it is. Nothing to install for it; the folder it unpacks into must be writable for that first start. The log says
 `unpacking the CD's files from ... (once)` when it does it, and `no .../cd
 and no game.gog: the CD's files are missing` when it finds neither. If
 the unpacking fails, the game does not start without its CD: a window,
