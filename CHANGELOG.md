@@ -4,7 +4,7 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-## 0.2.8 alpha (21 December 2026; for Obsidian Edition 2.21.8)
+## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
 **The playing guide says when a game is built again** (#324, both games). **Docs**: after an update that needs newer game code, and
 when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game made before as it was.
@@ -31,7 +31,7 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
 
 **The guides tested as a new player, and put right** (#319)
 - Where to unzip the program for the Obsidian Edition (inside the mod's folder), what the Linux download
-  of 0.2.7 needs and what comes with 0.2.8, saving in Wake of the Ravager, its `cloud_saves`, the starting
+  of 0.2.7 needs and what comes with 0.3.0, saving in Wake of the Ravager, its `cloud_saves`, the starting
   files of a game unpacked with `innoextract`, what Rebuild does (it asks first), and the size of a build.
 
 **The Obsidian Edition comes with the program** (#318)
@@ -172,7 +172,7 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   doppelgangers' mirror images, and #1270, Wake of the Ravager answering after an attack and shadows that no
   longer flash): `entries/ds1o-ad4eded8`, `entries/ds2o-6c886aae`.
 - DSCLOG2 `62c5c3f1` (#315; daaki85/darksun-obsidian-edition#1310, Wake of the Ravager's shade in the new area's
-  colours at once): `entries/ds2o-62c5c3f1`. With DSCLOG `ad4eded8`, the helpers Obsidian Edition 2.21.8 ships.
+  colours at once): `entries/ds2o-62c5c3f1`. With DSCLOG `ad4eded8`, the helpers Obsidian Edition 2.22.0 ships.
   Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)

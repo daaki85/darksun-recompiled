@@ -37,7 +37,7 @@ Coin at the leader's neck lights the cobbles around the party and the corner of 
   Its board picks a new character's spells, psionic powers and weapon specialties in the game's
   own windows before DONE. Every other window opens over the darkened map. The pointer is drawn
   at the mouse over everything, the combat log included, and a shop's wide shelf names the good
-  under it (from 0.2.8, the next release). `DS_WIDE=0` brings back the original 4:3 picture.
+  under it (from 0.3.0, the next release). `DS_WIDE=0` brings back the original 4:3 picture.
 - **The [Obsidian Edition](https://github.com/daaki85/darksun-obsidian-edition) mod**, in both
   games. Unzip the program into the mod's folder (the one with *Start Obsidian Edition.bat*) and its picker's two OBSIDIAN EDITION buttons
   start the mod: its Loader starts the game on this program instead of DOSBox, with its kits,
@@ -74,7 +74,7 @@ find in the [issue tracker](https://github.com/daaki85/darksun-recompiled/issues
 [docs/STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md) has the details, and [CHANGELOG.md](https://github.com/daaki85/darksun-recompiled/blob/main/CHANGELOG.md) what changed.
 
 The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is
-0.2.8-alpha, for Windows and Linux, made for Obsidian Edition 2.21.8: a Dark Sun title bar on the game's window, the wide view's pointer and combat log each on a layer of their own, and the creation board's pick buttons side by side.
+0.3.0-alpha, for Windows and Linux, made for Obsidian Edition 2.22.0: a Dark Sun title bar on the game's window, the wide view's pointer and combat log each on a layer of their own, and the creation board's pick buttons side by side.
 0.2.7 took Windows' title bar off the program's windows, opened the calendar from the date on Windows and fixed the wide creation board's pick windows.
 0.2.6 brought the Merchants' Calendar and Tyrian birthdays in
 the game, the party transfer through the mod's Loader (the mod's items kept), a carved-stone picker and a build window
@@ -114,13 +114,13 @@ the antivirus program and the alert's exact name.
 
 **With the Obsidian Edition:** install the mod as its own README says, extract the zip **into the
 mod's folder** (the one with *Start Obsidian Edition.bat*) instead of `C:\Games`, and click a game
-marked OBSIDIAN EDITION ([with pictures](docs/PLAYING.md#with-the-obsidian-edition-mod)). From 0.2.8, the next
+marked OBSIDIAN EDITION ([with pictures](docs/PLAYING.md#with-the-obsidian-edition-mod)). From 0.3.0, the next
 release, [the mod comes with this program](docs/PLAYING.md#the-obsidian-edition-that-comes-with-it), so there is
 nothing else to install.
 
 **Linux:** download `darksun-recompiled-linux-x64.tar.gz` and follow [Installing on
 Linux](docs/PLAYING.md#installing-on-linux). The latest release, 0.2.7, needs SDL2, Python 3 and GCC installed
-first, and NASM and Tkinter for the Obsidian Edition (the commands are there). From 0.2.8, the next release, the
+first, and NASM and Tkinter for the Obsidian Edition (the commands are there). From 0.3.0, the next release, the
 download carries all of them, with the Obsidian Edition or without it, and there is a
 `darksun-recompiled-linux-x64.AppImage` too.
 

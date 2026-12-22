@@ -48,7 +48,7 @@ class ModBeside(unittest.TestCase):
         return None
 
     def test_the_zips_folder_beside_or_in_the_programs_folder(self):
-        for at in ((ZIP + '2.21.8',), (ZIP + '2.21.8', ZIP + '2.21.8'), ('darksun-recompiled', ZIP + '2.21.8')):
+        for at in ((ZIP + '2.22.0',), (ZIP + '2.22.0', ZIP + '2.22.0'), ('darksun-recompiled', ZIP + '2.22.0')):
             root = self.mod(*at)
             for tag in ('ds1o', 'ds2o'):
                 self.assertEqual(self.found(tag), root, (at, tag))
@@ -62,7 +62,7 @@ class ModBeside(unittest.TestCase):
 
     def test_the_mod_that_came_with_the_program_is_last(self):
         self.mod('darksun-recompiled', 'obsidian-edition')
-        own = self.mod(ZIP + '2.21.8')
+        own = self.mod(ZIP + '2.22.0')
         self.assertEqual(self.found('ds1o'), own)
 
 
