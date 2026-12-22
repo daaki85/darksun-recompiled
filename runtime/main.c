@@ -24,6 +24,7 @@
 #include "build.h"
 #include "loader_start.h"
 #include <errno.h>
+#include "ini_file.h"
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -359,22 +360,7 @@ static void display_settings(void)                       /* dsun.ini: window=WxH
 static void remember(const char *tag, const char *dir)   /* dsun.ini: this game's folder (the others' lines kept) */
 {
     char path[1500]; ini_path(path, sizeof path);
-    char keep[24][1200]; int nk = 0;
-    FILE *f = fopen(path, "r");
-    if (f) {
-        char line[1200];
-        while (fgets(line, sizeof line, f) && nk < 24)
-            if (strncmp(line, tag, strlen(tag)) || line[strlen(tag)] != '=') snprintf(keep[nk++], sizeof keep[0], "%s", line);
-        fclose(f);
-    }
-    f = fopen(path, "w");
-    if (!f) return;
-    fprintf(f, "# Dark Sun Recompiled: where each game is, and the display (window=WxH, fullscreen=0|1, scale=nearest|linear, zoom=2..5); edit or delete freely\n");
-    /* (each on a line of its own: the last of a file edited by hand often has no line end, and the
-     *  next one written ran on from it: "mt32roms=C:\MT32window=960x540", both lost) */
-    for (int i = 0; i < nk; i++) if (keep[i][0] != '#') fprintf(f, strchr(keep[i], '\n') ? "%s" : "%s\n", keep[i]);
-    fprintf(f, "%s=%s\n", tag, dir);
-    fclose(f);
+    if (!ini_set(path, tag, dir)) return;
     if (strcmp(tag, "window") && strcmp(tag, "fullscreen") && strcmp(tag, "zoom")) fprintf(stderr, "[main] %s remembered in %s\n", dir, path);
 }
 
@@ -588,7 +574,6 @@ static const char *find_mod_for(int sequel)
     }
     return NULL;
 }
-static const char *find_mod(void) { return find_mod_for(0); }
 
 /* G's Obsidian Edition is not in this copy of the program (a build made without build/<tag>o). */
 static void tell_not_in_copy(int headless, const GameDesc *g)
@@ -888,6 +873,7 @@ static void crashed(int sig)
  * buffers whole blocks), so a program that died at once left an empty log (issue #49).
  * %TEMP%\dsun.log when the program's folder can't be written. */
 static char g_log_path[1500];
+const char *log_path(void) { return g_log_path[0] ? g_log_path : NULL; }
 static void open_log(void)
 {
     char dir[1400];
@@ -956,6 +942,8 @@ static LONG WINAPI unhandled(EXCEPTION_POINTERS *x)
 /* With a data folder the log is a file there too (RecompLauncher's crash reports look there),
  * with the start before kept as dsun-previous.log as on Windows. Without one it stays stderr,
  * as it always has been on Linux. */
+static char g_log_path[1500];
+const char *log_path(void) { return g_log_path[0] ? g_log_path : NULL; }   /* (NULL: the terminal's, or the Loader's file) */
 static void open_log(void)
 {
     if (!g_have_data) return;
@@ -965,6 +953,7 @@ static void open_log(void)
     rename(path, old);
     if (!freopen(path, "w", stderr)) { fprintf(stderr, "[main] cannot write %s: %s\n", path, strerror(errno)); return; }
     setvbuf(stderr, NULL, _IONBF, 0);
+    snprintf(g_log_path, sizeof g_log_path, "%s", path);
 }
 #endif
 
@@ -1073,8 +1062,12 @@ int main(int argc, char **argv)
     if (obsidian && g_game_dir) return play_obsidian(g_game_dir, headless);
     if (transfer) g_game = transfer_setup(ds1, ds2, headless);
     else if (mod) g_game = mod_setup(mod, headless);
-    else if (g_game_dir) g_game = game_in(g_game_dir);
-    else g_game = choose_game(headless);
+    else if (g_game_dir) {
+        g_game = game_in(g_game_dir);
+        if (!g_game) tell_player(headless, NULL, "That isn't the game's folder", "The folder given with --game has no DSUN.EXE this program knows.\n"
+                                 "* It knows the ones GOG sells: Shattered Lands and Wake of the Ravager.\n"
+                                 "* Give the folder with DSUN.EXE in it.", NULL);
+    } else g_game = choose_game(headless);
     if (!g_game) {                           /* (said why, or the player closed the picker; a line in the log either way) */
         fprintf(stderr, "[main] no game to start%s%s\n", g_game_dir ? ": none known in " : "", g_game_dir ? g_game_dir : "");
         return 1;

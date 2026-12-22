@@ -34,6 +34,29 @@ class EveryFileRead(unittest.TestCase):
             found = check_release.problems(check_release._zip({**CLEAN, name: text}))
             self.assertTrue(found and found[0].startswith(name), (name, found))
 
+    def test_every_file_of_the_games(self):
+        # (the sequel's whole CD, game.gog, its speech and its music went through: only the programs and
+        # seven kinds of data were known. The names are those of GOG's two folders)
+        names = ['CHARTRAN.EXE', 'RESOURCE.GFF', '1.FLI', 'game.gog', 'game.ins', 'MUSIC/Track02.ogg', 'SPCH100.VOC', 'SOUND001.VOC',
+                 'ITEMS.BIN', 'DJ.DAT', 'GM1.BNK', 'STDPATCH.AD', 'SVIEW.EXE', 'PATCH.EXE', 'PATCH.RTP', 'SOUND_DS.EXE',
+                 'SOUND.CFG', 'SOUND.INI', 'SOUND.BAT', 'RAVAGER.BAT', 'DARKSUN.BAT', 'GRAVIS.EXE', 'MIDITSR.EXE',
+                 'ULTRAMID.EXE', 'SSI1.INI', 'UM206A.INI', 'Cluebook.PDF', 'Manual.pdf', 'goggame-1432903719.info']
+        for name in names:
+            for spelt in (name, name.lower()):
+                found = check_release.problems(check_release._zip({**CLEAN, f'r/game/{spelt}': b'x'}))
+                self.assertEqual(found, [f"r/game/{spelt}: a game's file"])
+
+    def test_the_game_folders_themselves(self):
+        # GOG's own extras beside the game: a DOSBox, its installer's folders, a readme
+        other = {'dosbox', '__redist', '__support', 'app', 'commonappdata', 'tmp'}
+        for folder in (os.environ.get('DSUN_SL'), os.environ.get('DSUN_WOTR')):
+            if not folder or not os.path.isdir(folder):
+                continue
+            for name in sorted(os.listdir(folder)):
+                if name.lower() in other or name.lower() == 'readme.txt' or os.path.isdir(os.path.join(folder, name)):
+                    continue
+                self.assertTrue(check_release.GAME_FILES.search(name), f'{folder}/{name}')
+
     def test_self_test(self):
         check_release.self_test()
 

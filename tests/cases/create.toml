@@ -8,7 +8,7 @@ input = "20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,90 41:click=160
 screen = [
   { at = 52, ref = "menu",   min_colours = 30, tolerance = 0.05 },
   { at = 60, min_colours = 90 },
-  { at = 68, ref = "roster", min_colours = 60, tolerance = 0.25 },
+  { at = 68, ref = "roster", min_colours = 60, tolerance = 0.1 },
   { at = 149, ref = "arena", min_colours = 90, tolerance = 0.35 },
 ]
 keeps = ["CHARSAVE.GFF"]

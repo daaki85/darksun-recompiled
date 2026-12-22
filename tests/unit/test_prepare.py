@@ -27,7 +27,7 @@ const GameDesc *ds_module_init(const DsRuntimeApi *api)
 }
 '''
 BUILDER = r'''
-import os, pathlib, shutil, sys
+import os, pathlib, shutil, sys, zlib
 tag = sys.argv[1]
 out = pathlib.Path(sys.argv[sys.argv.index('--out') + 1])
 root = pathlib.Path(__file__).resolve().parents[2]
@@ -40,7 +40,8 @@ print('100% | step 8 of 8: Done | 1:00 so far', flush=True)
 (out / 'image.bin').write_bytes(b'')
 os.truncate(out / 'image.bin', MEM_SIZE)
 shutil.copyfile(MODULE, out / 'game.so')
-(out / 'built-from.txt').write_text(f'format=2\ntag={tag}\nsource=0\nstrings=none\nentries=known\nmisses=0\n')
+exe = next(f for f in pathlib.Path(sys.argv[sys.argv.index('--game') + 1]).iterdir() if f.name.upper() == 'DSUN.EXE').read_bytes()
+(out / 'built-from.txt').write_text(f'format=2\ncode=1\ntag={tag}\nsource={len(exe)} {zlib.crc32(exe):08x}\nstrings=none\nentries=known\nmisses=0\n')
 print('Built in 1:00 (60 seconds).', flush=True)
 '''
 FAILING = r'''
