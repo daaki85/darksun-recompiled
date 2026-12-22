@@ -416,7 +416,10 @@ def run(args, step=None):
     python = [sys.executable]
     if os.path.abspath(sys.executable).startswith(os.path.join(ROOT, 'python') + os.sep):
         python += ['-E', '-s']
+    # (Its words in UTF-8, as run_saying reads them: in Windows' own encoding, a letter it has no place for,
+    # in the game folder's name or a translation's line, stopped the tool as it printed.)
     cmd = python + ['-c', 'import runpy, sys; sys.path.insert(0, sys.argv[1]); sys.argv = sys.argv[2:]; '
+           '[s.reconfigure(encoding="utf-8", errors="replace") for s in (sys.stdout, sys.stderr)]; '
            'runpy.run_path(sys.argv[0], run_name="__main__")', TOOLS, os.path.join(TOOLS, args[0])] + list(args[1:])
     env = dict(os.environ)
     nasm_dir = os.path.join(ROOT, 'nasm')

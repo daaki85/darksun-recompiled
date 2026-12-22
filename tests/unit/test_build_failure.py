@@ -66,6 +66,14 @@ class Failure(unittest.TestCase):
             p, said = self.build(tag)
             self.assertEqual((p.returncode, said), (0, []), p.stderr)
 
+    def test_a_tool_may_print_a_letter_the_system_has_no_place_for(self):
+        # (Windows' encoding for a Western system, and a translation's line or a folder's name in Russian)
+        (self.tools / 'find_funcs.py').write_text(r"print('line 5 (\u0418\u0433\u0440\u0430): not in the game')")
+        for tag in SIZES:
+            p, said = self.build(tag, PYTHONIOENCODING='cp1252', PYTHONUTF8='0')
+            self.assertEqual((p.returncode, said), (0, []))
+            self.assertIn('\u0418\u0433\u0440\u0430', (self.out / 'build.log').read_text(encoding='utf-8'))
+
     def test_a_second_start_says_the_first_is_still_building(self):
         for tag in SIZES:
             out = self.root / 'build' / tag
