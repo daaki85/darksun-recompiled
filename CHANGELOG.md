@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Docs: two README pictures retaken, and the mod found under its zip's name**
+- The arena at night and Tyr by day and night, with the party's present figures and weapons. PLAYING and
+  BUILDING say that the picker finds the mod's download beside the program under the zip's own name (#323).
+
 **The playing guide says when a game is built again** (both games). **Docs**: after an update that needs newer game code, and
 when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game made before as it was.
 

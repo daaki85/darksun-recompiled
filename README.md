@@ -82,11 +82,11 @@ and the runtime. 0.2.5 made the sound as loud as in DOSBox, and had a new
 character's spells, psionic powers and weapon specialties picked from the wide creation board. 0.2.3 took the games past DOS's 640 KB. The 0.2.0 alpha was the first with the wide view and the zoom, the combat log's panel, day
 and night, the freeze report's status record and the Linux download.
 
-![The party fighting a slig and a screamer beetle in Draj's arena at night, under the blue night light, the combat log showing the rolls](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/wide-arena-night-fight.png)
+![The party fighting sligs and a screamer beetle in Draj's arena at night, under the blue night light, the combat log showing the rolls](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/wide-arena-night-fight.png)
 
 *Shattered Lands with the Obsidian Edition: the party fights a bout in Draj's arena just after 11 at night, under the
 open sky, so the sand and the walls take the night's blue. The combat log, in its Detail mode, shows the rolls: a
-slig claws K'ratchek the thri-kreen for 3 (1d4 = 3), then misses with its second attack (d20 = 3, it needed 17).*
+slig claws K'ratchek the thri-kreen for 2, then misses with its next attack (d20 = 12, it needed 17).*
 
 ## Playing
 
