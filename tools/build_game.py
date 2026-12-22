@@ -1119,14 +1119,14 @@ def lighten_giants(src, obj):
 
 
 def start_compile(cmd, flags, out, src, o, opt):
-    log = open(o + '.log', 'w')
+    words = open(o + '.log', 'w')            # (the compiler's own; log() is build.log's)
     path, giants = lighten_giants(src, os.path.dirname(o)) if opt == '-O1' else (src, 0)
     if giants:
         log(f'{os.path.basename(src)}: {giants} routines over {GIANT_FUNCTION // 1000} KB of C at -Og\n')
     argv = cmd + ['-c', opt, '-fno-strict-aliasing'] + flags + ['-o', o, path]
-    process = subprocess.Popen(argv, cwd=out, stdout=log, stderr=subprocess.STDOUT,
+    process = subprocess.Popen(argv, cwd=out, stdout=words, stderr=subprocess.STDOUT,
                                creationflags=NO_WINDOW, env=compiler_env(cmd), **own_group())
-    return {'process': process, 'log': log, 'obj': o, 'src': src, 'started': time.perf_counter(),
+    return {'process': process, 'log': words, 'obj': o, 'src': src, 'started': time.perf_counter(),
             'beside': 0}                  # (the most compilers that ran beside it)
 
 
