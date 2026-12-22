@@ -20,7 +20,7 @@ cd "$(dirname "$0")/.."
 ROOT=$PWD
 [ "$(uname -sm)" = 'Linux x86_64' ]
 TOOLS_DIR=build/builder-tools/linux
-for f in gcc/bin/gcc tcc/tcc python/bin/python3; do
+for f in gcc/bin/gcc tcc/tcc nasm/nasm python/bin/python3; do
   [ -f "$TOOLS_DIR/$f" ] || { echo "no $TOOLS_DIR/$f: run tools/setup_builder_tools_linux.sh and tools/pack_gcc_linux.sh first"; exit 1; }
 done
 APPIMAGE_TOOLS=build/appimage-tools
@@ -51,15 +51,17 @@ done
 sh tools/stage_release_builder.sh "$OUT"
 cp third_party/licenses/AppImage-runtime.txt "$OUT/LICENSE-AppImage-runtime.txt"
 B=$OUT/builder
-cp -r "$TOOLS_DIR/tcc" "$TOOLS_DIR/gcc" "$TOOLS_DIR/python" "$B/"
+cp -r "$TOOLS_DIR/tcc" "$TOOLS_DIR/gcc" "$TOOLS_DIR/nasm" "$TOOLS_DIR/python" "$B/"
 # upload-artifact does not keep execute bits: make the builder's own programs executable whatever
 # the tools folder came with, and check they are before packing them.
-for x in python/bin/python3 tcc/tcc tcc/tcc.real gcc/bin/gcc gcc/bin/gcc.real gcc/bin/as gcc/bin/ld; do
+for x in python/bin/python3 nasm/nasm tcc/tcc tcc/tcc.real gcc/bin/gcc gcc/bin/gcc.real gcc/bin/as gcc/bin/ld; do
   chmod +x "$B/$x"
   [ -x "$B/$x" ] || { echo "package_linux.sh: $B/$x is not executable"; exit 1; }
 done
 find "$B/gcc" -type f \( -name cc1 -o -name collect2 \) -exec chmod +x {} +
 printf 'This folder is the builder: the first time dsun starts a game it runs\npython/bin/python3 tools/build_game.py, which makes the game'"'"'s module (build/<game>/game.so\nbeside dsun) from your own copy of the game, with gcc/bin/gcc (or tcc/tcc when GCC fails).\nNothing it makes is sent anywhere.\n' > "$B/README.txt"
+# The Obsidian Edition, in a folder of its own with its own licence
+sh tools/fetch_mod.sh "$OUT"
 # The RecompLauncher profile, when the repository has one: at the top of the tarball's folder and at
 # the AppDir's root (where RecompLauncher reads it in preference to any downloaded metadata).
 if [ -f recomplauncher.json ]; then cp recomplauncher.json "$OUT/"; fi

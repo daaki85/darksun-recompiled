@@ -38,4 +38,5 @@ jobs:
           REPO: ${{ github.repository }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
           KEEP_BRANCHES: ""
+          DELETE_ONCE: ""
         run: python3 .github/scripts/branch_cleanup.py

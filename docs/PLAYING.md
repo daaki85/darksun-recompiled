@@ -183,9 +183,9 @@ On a Steam Deck, or without administrator access, follow the `PLAYING.md` inside
 **From 0.2.8, the next release,** there are two Linux downloads: that `.tar.gz` and
 `darksun-recompiled-linux-x64.AppImage`, the same folder packed both ways. Both carry everything the
 program and the builder need: SDL2 and the C++ and GCC runtime libraries beside `dsun`, and the
-builder's own Python 3 and GCC (with TinyCC as the fallback). Playing the base games needs neither
-SDL2, Python nor GCC installed beforehand, nor administrator access, nor the network. The Obsidian
-Edition's Loader still needs Python 3 with Tkinter and NASM, as before (below). Or build it from
+builder's own Python 3, NASM and GCC (with TinyCC as the fallback). Playing either game, with the
+[Obsidian Edition that comes with it](#the-obsidian-edition-that-comes-with-it) or without, needs
+none of them installed beforehand, nor administrator access, nor the network. Or build it from
 source: [BUILDING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/BUILDING.md).
 
 Extract the whole archive into a writable folder and start the picker from the terminal:
@@ -201,6 +201,8 @@ From 0.2.8, RecompLauncher installs the AppImage itself: it unpacks the AppImage
 `AppRun`. Its Easy Setup asks for each game's folder (the one with `DSUN.EXE`) and runs
 `dsun --prepare` to build that game's module without a window; the tile then starts straight into
 the game, and its settings, build, log and saves stay in RecompLauncher's data folder for it (below).
+Each game has two tiles: one with the [Obsidian Edition](#the-obsidian-edition-that-comes-with-it),
+which opens the mod's Loader, and one as the game ships.
 To start the AppImage by hand, unpack it first, because the program writes the game's build beside
 itself and an AppImage mounted by FUSE is read-only:
 
@@ -215,13 +217,11 @@ changes to the Steam Deck's read-only system partition.
 
 Install your own supported games first. For another Steam library or a custom Heroic
 location, pass `./dsun --game "/path/to/folder containing DSUN.EXE"` (or
-`./squashfs-root/AppRun --game "..."` for an unpacked AppImage). For the Obsidian Edition, also
-install NASM and Python 3 with Tkinter (for example `sudo apt install nasm python3-tk` or
-`sudo dnf install nasm python3-tkinter`; the bundled Python has no Tkinter), extract inside the
-mod's folder (the one with `dsloader` in it) and select an Obsidian button. The picker starts
-`python3 -m dsloader launch` in that directory with the selected game and the absolute path to this
-launcher. Set `PYTHON` to choose another interpreter. Run `python3 -m tkinter` to check that it opens
-a window. The separate `--mod` option starts the mod's already-prepared files directly; use the
+`./squashfs-root/AppRun --game "..."` for an unpacked AppImage). For the Obsidian Edition
+(0.2.8 and later; with 0.2.7, extract inside the mod's folder first), select an Obsidian button:
+the picker starts the mod's Loader (`dsloader launch`) with the bundled Python, the selected game and the absolute path to this launcher. To use another copy of the mod,
+extract the release beside or inside its `obsidian-edition` directory. Set `PYTHON` to choose another
+interpreter (`python3 -m tkinter` checks that it can open a window). The separate `--mod` option starts the mod's already-prepared files directly; use the
 picker for the Loader window.
 
 ## The first start: building the game
@@ -342,6 +342,9 @@ These skip the picker:
   ([Taking a party to Wake of the Ravager](#taking-a-party-to-wake-of-the-ravager)). It knows only
   the original game's items: with the Obsidian Edition use the picker's **Obsidian Loader**
   instead, which asks which save to take the party from (check the save's date before you choose).
+- `dsun --obsidian --game=<folder>` (RecompLauncher's Obsidian Edition tiles) starts that game with the
+  [Obsidian Edition that comes with the program](#the-obsidian-edition-that-comes-with-it), through
+  its Loader, and ends when the Loader's window closes.
 - `dsun --mod <folder>` starts the mod's prepared files without its Loader
   ([The Obsidian Edition mod](#the-obsidian-edition-mod)).
 - The environment variable `DS_GAME=ds1` or `ds2` starts that game of those found.
@@ -470,7 +473,8 @@ rosters are kept in `<data>/saves/shatteredlands` or `<data>/saves/wakeofravager
 game's folder is left untouched: a save already in the game folder is still read when the saves
 folder has none, and is copied into the saves folder when the game writes it. The files mapped are
 `SAVE01.SAV` to `SAVE10.SAV` (and the mod's `SAVB`, `SAVC`, `SAVD` and `SAVQ` pages),
-`CHARSAVE.GFF`, `DARKSAVE.GFF` and `DARKRUN.GFF`.
+`CHARSAVE.GFF`, `DARKSAVE.GFF` and `DARKRUN.GFF`. The Obsidian Edition's saves are in
+[folders of their own](#the-obsidian-edition-that-comes-with-it).
 
 Back your saves up now and then. The program is an alpha, and an error
 past the tested part of the game could leave a half-written file.
@@ -616,6 +620,21 @@ The *Shattered Lands* folder needs the save you want to transfer in it
 program or by DOSBox is the same file.
 
 ## The Obsidian Edition mod
+
+### The Obsidian Edition that comes with it
+
+From 0.2.8, each release carries the Obsidian Edition it was made for, in the `obsidian-edition` folder beside the
+program, and a Python that runs its Loader: the picker's OBSIDIAN EDITION buttons work at once, with
+nothing else to install. It is a separate program under its own licence (GPL 3, the folder's `LICENSE`).
+A copy of the mod you put beside the program yourself, or unzip the program into, is used before it.
+
+With `--data` or `RECOMPLAUNCHER_DATA` (as RecompLauncher starts the program) the mod runs from a copy in
+`obsidian-edition` under the data folder. An update of the program brings that copy up to date and keeps
+what is yours in it: the Loader's settings, named saves and the Journal. The mod's saves are in
+`saves/shatteredlands-obsidian` and `saves/wakeofravager-obsidian`, apart from the unmodded games', and
+a save only your game folder has is copied there when the mod starts. The game folder itself is not changed.
+
+### Installing the mod yourself
 
 [Obsidian Edition](https://github.com/daaki85/darksun-obsidian-edition) is a
 mod for *Shattered Lands* and *Wake of the Ravager*, run through its Loader. It patches the game's

@@ -113,12 +113,15 @@ the antivirus program and the alert's exact name.
 
 **With the Obsidian Edition:** install the mod as its own README says, extract the zip **into the
 mod's folder** (the one with *Start Obsidian Edition.bat*) instead of `C:\Games`, and click a game
-marked OBSIDIAN EDITION ([with pictures](docs/PLAYING.md#with-the-obsidian-edition-mod)).
+marked OBSIDIAN EDITION ([with pictures](docs/PLAYING.md#with-the-obsidian-edition-mod)). From 0.2.8, the next
+release, [the mod comes with this program](docs/PLAYING.md#the-obsidian-edition-that-comes-with-it), so there is
+nothing else to install.
 
 **Linux:** download `darksun-recompiled-linux-x64.tar.gz` and follow [Installing on
 Linux](docs/PLAYING.md#installing-on-linux). The latest release, 0.2.7, needs SDL2, Python 3 and GCC installed
-first (the commands are there). From 0.2.8, the next release, the download carries all three, and there is a
-`darksun-recompiled-linux-x64.AppImage` too. The Obsidian Edition needs NASM and Python with Tkinter either way.
+first, and NASM and Tkinter for the Obsidian Edition (the commands are there). From 0.2.8, the next release, the
+download carries all of them, with the Obsidian Edition or without it, and there is a
+`darksun-recompiled-linux-x64.AppImage` too.
 
 [docs/PLAYING.md](docs/PLAYING.md) is the full guide: the first build, starting each game, the
 window, its stone title bar and its keys (**F11** or **Alt+Enter** for full screen), saves, sound, the mod, and what
@@ -172,7 +175,7 @@ decides what goes in.
 - [Spleen](https://github.com/fcambus/spleen) (BSD-2-Clause): the 8x16 font of the transfer
   utility's text screen.
 - The Windows release's builder carries [TinyCC](https://github.com/TinyCC/tinycc) (LGPL-2.1),
-  [NASM](https://www.nasm.us/) (BSD-2-Clause), Python's embeddable package (PSF licence) and
+  [NASM](https://www.nasm.us/) (BSD-2-Clause), Python 3 (python-build-standalone, PSF licence) and
   MSYS2's MinGW-w64 GCC (GPL-3, with GCC's runtime library exception); the Linux release's builder
   carries TinyCC, Python 3 (python-build-standalone, PSF licence), Ubuntu 22.04's GCC 11 and
   binutils (GPL-3, with GCC's runtime library exception), glibc's headers and start files

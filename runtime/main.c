@@ -4,6 +4,7 @@
  *   dsun [--game DIR|--game=DIR] [--data DIR|--data=DIR] [--build DIR] [--headless]
  *        [--seconds N] [--shots DIR] [--input "SECONDS:ACTION ..."]
  *   dsun --prepare --game=DIR ...     (build the game's module without a window, for RecompLauncher)
+ *   dsun --obsidian --game=DIR        (that game with the Obsidian Edition that came with this program)
  *   dsun --built-in      (DSUN_BUILTIN_GAMES=none, or the games linked in)
  *
  * --game is the folder with the game's data files; the game is recognised by
@@ -239,12 +240,24 @@ static int make_dirs(const char *path)          /* mkdir -p, for the data folder
     return stat(tmp, &st) == 0 && S_ISDIR(st.st_mode) ? 0 : -1;
 }
 
-/* Under --data the saves go in the game's own folder there (shatteredlands or wakeofravager);
+static void pass_on(const char *name, const char *value)   /* an environment variable for the programs this one starts */
+{
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+
+/* Under --data the saves go in the game's own folder there (shatteredlands or wakeofravager,
+ * with -obsidian for the mod's);
  * without one they stay in the game folder, as they always have (dos.c's dos_saves_dir). */
 static void setup_saves(const char *tag)
 {
-    const char *saves = !strcmp(tag, "ds1") || !strcmp(tag, "ds1o") ? "shatteredlands"
-                      : !strcmp(tag, "ds2") || !strcmp(tag, "ds2o") ? "wakeofravager" : NULL;
+    /* (the mod's apart: the unmodded Wake of the Ravager can't read the Loader's bigger character sheets.
+     * The mod's Loader knows the names: its ownsaves.py) */
+    const char *saves = !strcmp(tag, "ds1") ? "shatteredlands" : !strcmp(tag, "ds1o") ? "shatteredlands-obsidian"
+                      : !strcmp(tag, "ds2") ? "wakeofravager" : !strcmp(tag, "ds2o") ? "wakeofravager-obsidian" : NULL;
     if (!g_have_data || !saves) return;
     char dir[1500];
     snprintf(dir, sizeof dir, "%ssaves/%s", g_data, saves);
@@ -503,16 +516,32 @@ static const char *mod_dos_dir_for(const char *mod, int sequel)   /* the prepare
 }
 static const char *mod_dos_dir(const char *mod) { return mod_dos_dir_for(mod, 0); }
 
+/* The mod that came with this program: obsidian-edition beside it, with the SOURCE.txt tools/fetch_mod.sh
+ * wrote (a mod the player put there has none). Never remembered: the next release brings its own. */
+static int came_with(const char *root)
+{
+    char probe[1400];
+    snprintf(probe, sizeof probe, "%s/SOURCE.txt", root);
+    return file_size(probe) >= 0;
+}
+static const char *bundled_mod(void)
+{
+    static char root[1300];
+    snprintf(root, sizeof root, "%sobsidian-edition", g_base);
+    return came_with(root) ? root : NULL;
+}
+
 static const char *find_mod_for(int sequel)
 {
-    static const char *rels[] = { "mod", "obsidian-edition", "darksun-obsidian-edition/obsidian-edition",
-                                  "..", "../obsidian-edition", "../darksun-obsidian-edition/obsidian-edition" };
+    /* (the one that came with the program last: a mod the player put beside it is their choice) */
+    static const char *rels[] = { "mod", "darksun-obsidian-edition/obsidian-edition",
+                                  "..", "../obsidian-edition", "../darksun-obsidian-edition/obsidian-edition", "obsidian-edition" };
     const char *d = mod_dos_dir_for(remembered("mod"), sequel);
     if (d) return d;
     for (size_t i = 0; i < sizeof rels / sizeof *rels; i++) {
         const char *r = find_dir(rels[i]);
         d = r ? mod_dos_dir_for(r, sequel) : NULL;
-        if (d) { remember("mod", r); return d; }
+        if (d) { if (!came_with(r)) remember("mod", r); return d; }
     }
     return NULL;
 }
@@ -616,9 +645,9 @@ static const GameDesc *transfer_setup(const char *ds1, const char *ds2, int head
  * 0 when the mod's folder has no Loader (or it can't be started): the mod then runs without it. */
 static const char *find_mod_root(void)      /* the mod's folder with its Loader (dsloader), or NULL */
 {
-    static const char *rels[] = { "mod", "obsidian-edition", "darksun-obsidian-edition/obsidian-edition",
+    static const char *rels[] = { "mod", "darksun-obsidian-edition/obsidian-edition",
                                   "..", "../obsidian-edition", "../darksun-obsidian-edition/obsidian-edition",
-                                  "../..", "../../obsidian-edition" };
+                                  "../..", "../../obsidian-edition", "obsidian-edition" };   /* (last: as find_mod_for's) */
     static char buf[1300];
     const char *saved = remembered("mod");
     if (saved) {
@@ -632,10 +661,50 @@ static const char *find_mod_root(void)      /* the mod's folder with its Loader 
         if (!entry || strlen(entry) >= sizeof buf) continue;
         strcpy(buf, entry);
         buf[strlen(buf) - strlen("/dsloader/__main__.py")] = 0;
-        remember("mod", buf);
+        if (!came_with(buf)) remember("mod", buf);
         return buf;
     }
     return NULL;
+}
+
+/* With a data folder the mod that came with this program runs from its copy there (bundled_mod_start). */
+static const char *mod_home(void)
+{
+    static char home[1200];
+    snprintf(home, sizeof home, "%sobsidian-edition", g_data);
+    return home;
+}
+
+/* That mod started: WHAT is "ds1", "ds2" or "transfer"; the exit code. */
+static int start_bundled(const char *what, const char *ds1, const char *ds2, int headless)
+{
+    char log[1200];
+    snprintf(log, sizeof log, "%sloader.log", g_data);
+    return bundled_mod_start(what, bundled_mod(), mod_home(), ds1, ds2, log, by_tag(!strcmp(what, "ds2") ? "ds2o" : "ds1o"), headless);
+}
+
+/* --obsidian: the game in GAME_DIR with that mod; the exit code. */
+static int play_obsidian(const char *game_dir, int headless)
+{
+    const GameDesc *g = game_in(game_dir);
+    int sequel = g && !strcmp(g->tag, "ds2");
+    if (!g || (!sequel && strcmp(g->tag, "ds1"))) {
+        fprintf(stderr, "[main] no game to start: none known in %s\n", game_dir);
+        return 1;
+    }
+    if (!bundled_mod()) {
+        fprintf(stderr, "[main] no Obsidian Edition came with this program (%sobsidian-edition)\n", g_base);
+        tell_not_in_copy(headless, g);
+        return 1;
+    }
+    if (!g_have_data) {                              /* (the program's own folder: the mod runs where it is) */
+        return !loader_start(bundled_mod(), sequel, game_dir, by_tag(sequel ? "ds2o" : "ds1o"));
+    }
+    char one[1300], two[1300] = "";
+    snprintf(one, sizeof one, "%s", game_dir);
+    const char *other = locate(by_tag(sequel ? "ds1" : "ds2"));
+    if (other) snprintf(two, sizeof two, "%s", other);
+    return start_bundled(g->tag, sequel ? (two[0] ? two : NULL) : one, sequel ? one : (two[0] ? two : NULL), headless);
 }
 
 /* The start-up picker's choices, always all four (each game, with the Obsidian Edition or as GOG
@@ -649,6 +718,8 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         const char *dir[2] = { NULL, NULL };            /* each game's folder: Shattered Lands, Wake of the Ravager */
         for (int i = 0; i < n; i++) dir[!strcmp(found[i]->tag, "ds2")] = dirs[i];
         const char *root = find_mod_root();
+        int bundled = g_have_data && root && came_with(root);
+        const char *ready_root = bundled ? mod_home() : root;   /* (where the mod's prepared files are) */
         PickEntry e[6]; int k = 0;
         for (int sequel = 0; sequel < 2; sequel++) {     /* 0, 1: the mod's; 2, 3: the plain games */
             const GameDesc *o = by_tag(sequel ? "ds2o" : "ds1o");
@@ -659,7 +730,7 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
                 : !o ? "This program was built without it"
                 : !root ? "The mod's folder not found: click to see where it goes"
                 : "The whole mod: kits, outfits, shadows, dust", 1,
-                !ready ? PICK_PLAIN : game_built(o, mod_dos_dir_for(root, sequel), dir[sequel]) ? PICK_LAUNCH : PICK_BUILD };
+                !ready ? PICK_PLAIN : game_built(o, mod_dos_dir_for(ready_root, sequel), dir[sequel]) ? PICK_LAUNCH : PICK_BUILD };
         }
         for (int sequel = 0; sequel < 2; sequel++)
             e[k++] = (PickEntry){ sequel ? WR : SL,
@@ -690,7 +761,7 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         if (rebuild && id < 4) game_rebuild_next(by_tag(id < 2 ? (id & 1 ? "ds2o" : "ds1o") : (id & 1 ? "ds2" : "ds1")));
         if (id == plain_ct) return transfer_setup(NULL, NULL, 0);
         if (id == mod_ct) {                              /* (then the picker again, the sequel with the mod lit) */
-            if (loader_transfer(root, dir[0], dir[1])) remember("pick", "1");
+            if (bundled ? !start_bundled("transfer", dir[0], dir[1], 0) : loader_transfer(root, dir[0], dir[1])) remember("pick", "1");
             continue;
         }
         int sequel = id & 1, mod = id < 2;
@@ -719,6 +790,7 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
                  "* Put this program's folder inside the mod's obsidian-edition folder, or beside it, and start it again.", NULL);
             continue;
         }
+        if (bundled) exit(start_bundled(sequel ? "ds2" : "ds1", dir[0], dir[1], 0));
         if (!getenv("DS_NO_LOADER") && loader_start(root, sequel, dir[sequel], by_tag(sequel ? "ds2o" : "ds1o"))) exit(0);
         g_game_dir = NULL;                               /* (no Loader to be had: the mod's files alone) */
         return mod_setup_game(NULL, sequel, 0);
@@ -870,7 +942,7 @@ int main(int argc, char **argv)
     double seconds = 0;
     const char *shots = NULL, *input = NULL, *wav = NULL;
     int transfer = 0; const char *ds1 = NULL, *ds2 = NULL, *mod = NULL;
-    int build_only = 0, rebuild = 0, prepare = 0;
+    int build_only = 0, rebuild = 0, prepare = 0, obsidian = 0;
     const char *data_arg = NULL;
     const char *prep_games[32]; int n_prep_games = 0;
     for (int i = 1; i < argc; i++) {
@@ -885,6 +957,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--data") && i + 1 < argc) data_arg = argv[++i];
         else if (!strncmp(argv[i], "--data=", 7)) data_arg = argv[i] + 7;
         else if (!strcmp(argv[i], "--prepare")) prepare = 1;
+        else if (!strcmp(argv[i], "--obsidian")) obsidian = 1;
         else if (!strcmp(argv[i], "--transfer")) transfer = 1;
         else if (!strcmp(argv[i], "--mod") && i + 1 < argc) mod = argv[++i];
         else if (!strcmp(argv[i], "--ds1") && i + 1 < argc) { ds1 = argv[++i]; transfer = 1; }
@@ -912,8 +985,18 @@ int main(int argc, char **argv)
           set_data_dir(dir);
           g_have_data = 1;
           if (make_dirs(g_data)) fprintf(stderr, "[main] cannot make %s: %s\n", g_data, strerror(errno));
+          /* (whole: the Loader and the program it starts run in other folders) */
+#ifdef _WIN32
+          { char whole[1000]; if (_fullpath(whole, g_data, sizeof whole)) set_data_dir(whole); }
+#else
+          { char *whole = realpath(g_data, NULL); if (whole) { set_data_dir(whole); free(whole); } }
+#endif
           char cache[1500]; snprintf(cache, sizeof cache, "%scache", g_data);
           make_dirs(cache);
+          /* the mod's Loader, and the program it starts, use the same folder and its saves */
+          char saves[1500]; snprintf(saves, sizeof saves, "%ssaves", g_data);
+          pass_on("RECOMPLAUNCHER_DATA", g_data);
+          pass_on("DS_LOADER_SAVES", saves);
       } else snprintf(g_data, sizeof g_data, "%s", g_base);
     }
     if (!prepare) {
@@ -941,12 +1024,14 @@ int main(int argc, char **argv)
             g_game = g;
             setup_saves(g->tag);
             if (prepare_game(g, dir)) return 1;
+            if (g_have_data) remember(g->tag, dir);   /* (each game's Loader finds the other: the party transfer) */
         }
         return 0;
     }
     { const char *l = getenv("DS_LOG"); if (!l) l = remembered("log");
       g_log_full = l && !strcmp(l, "full");
       if (g_log_full) fprintf(stderr, "[main] the full log (log=full): every line, no limit per place\n"); }
+    if (obsidian && g_game_dir) return play_obsidian(g_game_dir, headless);
     if (transfer) g_game = transfer_setup(ds1, ds2, headless);
     else if (mod) g_game = mod_setup(mod, headless);
     else if (g_game_dir) g_game = game_in(g_game_dir);
