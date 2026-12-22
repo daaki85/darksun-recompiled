@@ -30,11 +30,12 @@ What changed, newest first. The dates are the commits'.
   scrolls until the spot is in the game's view, and the spot is clicked once
   (`docs/SHATTERED-LANDS-WIDE.md`, `tests/wide_rim_aim.c`).
 
-**A fight's END MOVE menu no longer shrinks the wide map** (both games)
+**A fight's END MOVE menu no longer shrinks the wide map** (Shattered Lands)
 - The game puts that menu to the left of the member whose turn it is, and it can start a few pixels past the
   left edge of its screen. The wide view did not take such a window for one, and showed the original small
   picture in a coloured border while the menu was up. It now shows the part that is on the screen. A strip of
   the box with the member's name also no longer stays above or beside the menu that covers the rest of it.
+  (Wake of the Ravager moves its map before it opens the menu, so the menu never starts past the edge there.)
 
 **Wake of the Ravager's timer no longer runs slow**
 - That game runs its timer at 1000 Hz. When two of its periods passed between two of the program's checks,
