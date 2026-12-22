@@ -630,6 +630,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             if (fs_key) {
                 if (!SDL_SetWindowFullscreen(win, g_full ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP)) {
                     g_full = !g_full;
+                    fprintf(stderr, "[host] full screen %s\n", g_full ? "on" : "off");
                     bar.hover = bar.pressed = 0;
                     SDL_ShowCursor(SDL_DISABLE);
                 }
