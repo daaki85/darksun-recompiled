@@ -2190,6 +2190,14 @@ static int under_panel(int x, int y)
     return panel_picture(200, &pic, &px, &py, &pw, &ph) && gx >= px && gx < px+pw && gy >= py && gy < py+ph;
 }
 
+/* Whether view point (NX,NY) is ground the game cannot be given: outside its own view, or in it under its
+ * interface (map.ui; drawn at the canvas's own 5x place, so the map shows at the native one) or under the
+ * combat log's rectangle. The hand is not on the interface or the log here: wide_mouse took those. */
+static int ground_out_of_reach(int nx, int ny)
+{
+    return nx < 0 || ny < 0 || nx >= 320 || ny >= 200 || map.ui[ny*320 + nx] || under_panel(nx, ny);
+}
+
 /* The open view point nearest the edge on the line from the middle to (tx,ty),
  * kept ml, mt, mr and mb pixels in from the left, top, right and bottom. */
 static int rim_edge_within(int tx, int ty, int ml, int mt, int mr, int mb, int *x, int *y)
@@ -2246,10 +2254,10 @@ int wide_rim_click(int wx, int wy, int *x, int *y)
         /* (or a spot of the view itself the game cannot be sent to: ground under the combat log's own
          *  rectangle in the game's screen, which the wide view shows beside its panel, drawn at the canvas's
          *  corner. A click there went to the game's panel, and was refused: dead ground left of the
-         *  expanded log, Codex #246. The party is sent towards it, on the line from the middle, as to a spot
-         *  outside, and the spot clicked once it is open.) */
-        int outside = nx < 0 || ny < 0 || nx >= 320 || ny >= 200;
-        if (map.visible[cy][cx] && (outside || under_panel(nx, ny)) && rim_edge(nx, ny, x, y)) {
+         *  expanded log, Codex #246; and so was one on the ground at the native place of the icons and the
+         *  status box. The party is sent towards it, on the line from the middle, as to a spot outside,
+         *  and the spot clicked once it is open.) */
+        if (map.visible[cy][cx] && ground_out_of_reach(nx, ny) && rim_edge(nx, ny, x, y)) {
             rim.x = world_left + cx;
             rim.y = world_top + cy;
             rim.region = map.region;
@@ -2281,7 +2289,7 @@ int wide_rim_point(int wx, int wy, int *x, int *y)
         int nx = cx-inset_x, ny = cy-inset_y;
         /* (far enough in that the game's pointer, hanging right and down from its point,
          * is drawn whole, in the mode the game is in) */
-        found = map.visible[cy][cx] && (nx < 0 || ny < 0 || nx >= 320 || ny >= 200) &&
+        found = map.visible[cy][cx] && ground_out_of_reach(nx, ny) &&
                 rim_edge_within(nx, ny, 16, 16, WIDE_POINTER_MAX+2, WIDE_POINTER_MAX+2, x, y);
         /* At the window's edge the game is shown its own screen's edge there, so it scrolls
          * the map as at its own edge; anywhere else in the outer map it is not (the point
