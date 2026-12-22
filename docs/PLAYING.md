@@ -629,7 +629,8 @@ program or by DOSBox is the same file.
 From 0.2.8, each release carries the Obsidian Edition it was made for, in the `obsidian-edition` folder beside the
 program, and a Python that runs its Loader: the picker's OBSIDIAN EDITION buttons work at once, with
 nothing else to install. It is a separate program under its own licence (GPL 3, the folder's `LICENSE`).
-A copy of the mod you put beside the program yourself, or unzip the program into, is used before it.
+A copy of the mod you put beside the program's folder yourself (its zip's own folder name is fine), or
+unzip the program into, is used before it.
 
 With `--data` or `RECOMPLAUNCHER_DATA` (as RecompLauncher starts the program) the mod runs from a copy in
 `obsidian-edition` under the data folder. An update of the program brings that copy up to date and keeps
