@@ -551,9 +551,14 @@ jobs:
           export DS_BUILD_TIMINGS=1
           RELEASE_SMOKE_GAMES=$TAG sh "$GITHUB_WORKSPACE/tools/release_smoke.sh" ./dsun.exe "$G1" "$G2" "$M"
           cat "build/$TAG/timings.json"
+      - name: The Obsidian Edition the release carries, as RecompLauncher starts it
+        if: steps.games.outputs.have && (matrix.part == 'sl-mod' || matrix.part == 'ravager-mod')
+        run: |
+          mkdir data
+          python tests/bundled_mod_start.py rel/darksun-recompiled "game/${{ matrix.part == 'sl-mod' && 'ds1' || 'ds2' }}" data
       - name: Nothing made from the game left behind
         if: always()
-        run: rm -rf game install mod rel/darksun-recompiled/build
+        run: rm -rf game install mod data rel/darksun-recompiled/build
 
   # A pushed tag vX.Y (or vX.Y-alpha), or a run started by hand with release_tag on a
   # branch (the tag is then made on that run's commit), publishes its GitHub release: the zip the
