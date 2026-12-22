@@ -1396,7 +1396,7 @@ static uint64_t next_stock_check;
 static enum { SHOP_IDLE, SHOP_TURN, SHOP_WAIT, SHOP_PRESS, SHOP_RELEASE } shop_action;
 static ShelfOffer selected;
 static unsigned selected_buyer,selected_seller,target_page;
-static int select_button,turn_only;
+static int select_button,turn_only,shop_then;   /* (shop_then: a good clicked while the page only turned) */
 static uint64_t shop_deadline,shop_started;
 
 int wide_shop_ready(void) { return shop_ready; }
@@ -1597,7 +1597,12 @@ int wide_shop_press(int wx,int wy,int button)
             const ShelfPage *page=&shelf[p];
             if (!panel_contains(shelf_cell(page->page,i),wx,wy)) continue;
             consumed=1;
-            if (shop_action!=SHOP_IDLE || !page->offers[i].price[0]) continue;
+            /* (a page being turned to under the resting hand, wide_shop_hover: the good clicked meanwhile is
+             *  taken up once it has turned. Such a click was lost.) */
+            int turning=turn_only && (shop_action==SHOP_TURN || shop_action==SHOP_WAIT) &&
+                        target_page/SHELF_PAGES==page->page/SHELF_PAGES;
+            if ((shop_action!=SHOP_IDLE && !turning) || !page->offers[i].price[0]) continue;
+            if (turning) { selected=page->offers[i]; select_button=button; shop_then=1; continue; }
             selected=page->offers[i];
             selected_buyer=shown.buyer;selected_seller=shown.seller;
             target_page=page->page;select_button=button;turn_only=0;
@@ -1610,7 +1615,7 @@ int wide_shop_press(int wx,int wy,int button)
                 selected_buyer=shown.buyer;selected_seller=shown.seller;
                 unsigned next=shown.page-shown.page%SHELF_PAGES+SHELF_PAGES;
                 target_page=next*6<shop_total?next:0;
-                turn_only=1;shop_deadline=0;shop_started=host_us();shop_action=SHOP_TURN;
+                turn_only=1;shop_then=0;shop_deadline=0;shop_started=host_us();shop_action=SHOP_TURN;
             }
         }
     }
@@ -1684,6 +1689,10 @@ void wide_shop_mouse(int *x,int *y,int *b)
             else if (shop_ready && shown.page==target_page) {
                 shop_action=turn_only?SHOP_IDLE:SHOP_PRESS;
                 shop_deadline=now+80000;
+                if (turn_only && shop_then) {        /* (the good clicked as it turned: here, or a turn further) */
+                    shop_action=selected.page==shown.page?SHOP_PRESS:SHOP_TURN;
+                    target_page=selected.page;turn_only=0;shop_started=now;
+                }
             }
         } else if (shop_action==SHOP_PRESS && now>=shop_deadline) {
             if (!shop_ready || selected_seller!=shop_object || selected_buyer!=wide_inventory_member(g_cpu) ||
@@ -1712,7 +1721,7 @@ void wide_shop_mouse(int *x,int *y,int *b)
         } else if (!shop_hover_turned && now-shop_hover_since>=SHOP_HOVER_REST) {
             shop_hover_turned=1;
             selected_buyer=shown.buyer;selected_seller=shown.seller;
-            target_page=shop_hover_page;turn_only=1;shop_deadline=0;shop_started=now;shop_action=SHOP_TURN;
+            target_page=shop_hover_page;turn_only=1;shop_then=0;shop_deadline=0;shop_started=now;shop_action=SHOP_TURN;
         }
     }
     SDL_UnlockMutex(lock);
