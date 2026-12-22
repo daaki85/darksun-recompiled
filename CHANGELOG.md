@@ -172,7 +172,8 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   doppelgangers' mirror images, and #1270, Wake of the Ravager answering after an attack and shadows that no
   longer flash): `entries/ds1o-ad4eded8`, `entries/ds2o-6c886aae`.
 - DSCLOG2 `62c5c3f1` (#315; daaki85/darksun-obsidian-edition#1310, Wake of the Ravager's shade in the new area's
-  colours at once): `entries/ds2o-62c5c3f1`. With DSCLOG `ad4eded8`, the helpers Obsidian Edition 2.22.0 ships.
+  colours at once): `entries/ds2o-62c5c3f1`. DSCLOG2 `130766c8` (#324; daaki85/darksun-obsidian-edition#1370, Reverse Winds, the helms and Turn Undead), with
+  DSCLOG `ad4eded8`, are the helpers Obsidian Edition 2.22.0 ships.
   Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)
