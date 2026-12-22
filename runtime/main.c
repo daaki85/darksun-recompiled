@@ -429,7 +429,6 @@ static const char *find_mod_for(int sequel)
     }
     return NULL;
 }
-static const char *find_mod(void) { return find_mod_for(0); }
 
 /* G's Obsidian Edition is not in this copy of the program (a build made without build/<tag>o). */
 static void tell_not_in_copy(int headless, const GameDesc *g)
