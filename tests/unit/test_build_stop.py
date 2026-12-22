@@ -61,9 +61,9 @@ class BuilderCommandLine(unittest.TestCase):
 
     def holding(self, fifo):
         """pids of the processes, not yet ended, whose command line names FIFO (gcc and cc1 reading it)"""
-        rows = subprocess.check_output(['ps', '-eo', 'pid=,stat=,args='], text=True)
+        rows = subprocess.check_output(['ps', '-wweo', 'pid=,stat=,args='], text=True)
         return [int(r.split(None, 2)[0]) for r in rows.splitlines()
-                if str(fifo) in r and not r.split(None, 2)[1].startswith('Z') and 'ps -eo' not in r]
+                if str(fifo) in r and not r.split(None, 2)[1].startswith('Z') and 'ps -wweo' not in r]
 
     def stopped_build(self, tag, sig, driver_only=False):
         fifo = self.root / 'hold.h'
@@ -72,14 +72,14 @@ class BuilderCommandLine(unittest.TestCase):
         p = self.start(tag, f'{GCC} -include {fifo}')
         try:
             for _ in range(300):                                        # (until cc1 is reading the FIFO)
-                rows = subprocess.check_output(['ps', '-eo', 'args='], text=True)
+                rows = subprocess.check_output(['ps', '-wweo', 'args='], text=True)
                 if any('cc1' in r and str(fifo) in r for r in rows.splitlines()):
                     break
                 time.sleep(0.05)
             else:
                 self.fail('cc1 never started')
             if driver_only:             # (to the gcc the builder started alone: under ccache, gcc runs gcc)
-                rows = subprocess.check_output(['ps', '-eo', 'pid=,ppid=,args='], text=True).splitlines()
+                rows = subprocess.check_output(['ps', '-wweo', 'pid=,ppid=,args='], text=True).splitlines()
                 gcc = [int(r.split(None, 2)[0]) for r in rows if str(fifo) in r
                        and int(r.split(None, 2)[1]) == p.pid]
                 self.assertEqual(len(gcc), 1, [r for r in rows if str(fifo) in r])
@@ -111,13 +111,13 @@ class BuilderCommandLine(unittest.TestCase):
             p = self.start(tag, f'{GCC} -Wl,--version-script={fifo}')
             try:
                 for _ in range(600):                                    # (until ld is reading the FIFO)
-                    rows = subprocess.check_output(['ps', '-eo', 'comm=,args='], text=True)
+                    rows = subprocess.check_output(['ps', '-wweo', 'comm=,args='], text=True)
                     if any(r.split(None, 1)[0] == 'ld' and str(fifo) in r for r in rows.splitlines()):
                         break
                     time.sleep(0.05)
                 else:
                     self.fail('ld never started')
-                rows = subprocess.check_output(['ps', '-eo', 'pid=,ppid=,args='], text=True).splitlines()
+                rows = subprocess.check_output(['ps', '-wweo', 'pid=,ppid=,args='], text=True).splitlines()
                 gcc = [int(r.split(None, 2)[0]) for r in rows if str(fifo) in r
                        and int(r.split(None, 2)[1]) == p.pid]
                 self.assertEqual(len(gcc), 1, [r for r in rows if str(fifo) in r])
