@@ -122,7 +122,7 @@ into `build/ds1o`, a fourth entry in the one `dsun` (see DESIGN.md,
 "The mod"); `dsun --mod <mod>/obsidian-edition` runs it (or `--game
 game/ds1 --build build/ds1o --cd <mod>/obsidian-edition/dos`), and the
 program finds the mod's folder on its own when its own folder is inside the
-mod's, or beside it with the mod's named `obsidian-edition`, offering it in the choice box. `tools/build_mod.sh <mod>/obsidian-edition
+mod's, or beside it with the mod's named `obsidian-edition` or after its release's zip, offering it in the choice box. `tools/build_mod.sh <mod>/obsidian-edition
 ravager` does the same for Wake of the Ravager with the mod (`build/ds2o`,
 DSUNLOG2.EXE and DSCLOG2.EXE), offered beside it. The mod's Loader starts the program
 instead of DOSBox when the program is unzipped into or beside the mod's

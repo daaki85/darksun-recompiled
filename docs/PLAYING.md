@@ -302,8 +302,9 @@ A button that can't start yet stays in the list and says why:
   DSUN.EXE). The folder is remembered, and the picker comes back with the game found.
 - *The mod's folder not found*: an OBSIDIAN EDITION button when the program isn't inside the
   mod's folder. Put its `darksun-recompiled` folder in the one with *Start Obsidian Edition.bat*, or write the
-  mod's folder into `dsun.ini` as `mod=C:\path\to\that\folder`. (Beside the mod's folder, the picker finds
-  it only under the name `obsidian-edition`, which the mod's download doesn't have.)
+  mod's folder into `dsun.ini` as `mod=C:\path\to\that\folder`. (From 0.2.8 the
+  picker also finds the mod's download unzipped beside the program or inside its folder, under the zip's own
+  name; the newest version is used.)
 
 The OBSIDIAN EDITION buttons hand the start to the mod's Loader, which prepares the mod's files and
 starts the game on this program with the options saved in its Options tab (kits, the mod's rules,
