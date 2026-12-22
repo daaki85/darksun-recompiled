@@ -1002,8 +1002,10 @@ int main(int argc, char **argv)
     { extern const char *g_cd_dir, *g_disc_dir; extern int g_disc_drive;
       int beside = g_cd_dir && !strcmp(g_game->tag, "ds2o");   /* (the mod's folder on D:, the CD on F:) */
       if ((!g_cd_dir || beside) && g_game->cd_sub[0]) {
-          if (g_have_data) snprintf(cd_rel, sizeof cd_rel, "%scache/%s", g_data, g_game->tag);
-          else snprintf(cd_rel, sizeof cd_rel, "%s/%s", g_game_dir, g_game->cd_sub);
+          extern int iso_unpacked(const char *);
+          snprintf(cd_rel, sizeof cd_rel, "%s/%s", g_game_dir, g_game->cd_sub);
+          /* (with a data folder it is unpacked there, but one the game folder has already is read where it is) */
+          if (g_have_data && !iso_unpacked(cd_rel)) snprintf(cd_rel, sizeof cd_rel, "%scache/%s", g_data, g_game->tag);
           /* the CD's files: if they are not unpacked yet (or an unpacking stopped part-way), they
            * are now, from GOG's image (once; a few seconds) */
           extern int iso_prepare(const char *, const char *);

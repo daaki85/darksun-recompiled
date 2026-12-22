@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Wake of the Ravager's CD found when RecompLauncher starts it**
+- With a data folder (`--data` or `RECOMPLAUNCHER_DATA`) the program looked for the CD's files only in
+  that folder's `cache/ds2`. A copy whose `cd` folder was unpacked before, with no `game.gog` beside it,
+  played with no music, speech or CD scenes. The game folder's own `cd` is now read first.
+
 **RecompLauncher support: Easy Setup, saves and settings under its data folder**
 - A `recomplauncher.json` at the top of both release archives (and of the AppImage): a folder input
   for each game, a tile that starts straight into that game, a setup step, the saves and log
