@@ -103,8 +103,8 @@ made on the player's machine from their own copy, as the mod's Loader patches th
 The release's `dsun.exe` is built with no game linked in (`GAME_BUILDS=none`); beside it,
 `builder/` holds `tools/build_game.py` with the tools it runs (a small copy of this repository's
 layout: `tools/`, `runtime/`'s headers, pcrecomp's decoder and lifter, `entries/`), GCC and TinyCC
-on both systems, NASM and an embeddable Python on Windows, and a trimmed Python 3 on Linux (its
-`bin/python3` runs `build_game.py` with `-E -s`; `runtime/build.c` takes `$PYTHON` if set, else the
+on both systems, NASM, and a trimmed Python 3 (python-build-standalone; it
+runs `build_game.py` with `-E -s`, and keeps Tcl/Tk for the mod's Loader; `runtime/build.c` takes `$PYTHON` if set, else the
 release's own Python, else `python3` on the PATH). `tools/setup_builder_tools.sh` and
 `tools/setup_builder_tools_linux.sh` make or fetch the builder's tools, CI's `gcc-pack` and
 `gcc-pack-linux` jobs cut MSYS2's MinGW-w64 GCC and Ubuntu 22.04's GCC down to what a module's
@@ -190,6 +190,20 @@ mod's `SAVB`, `SAVC`, `SAVD` and `SAVQ` pages, `CHARSAVE.GFF`, `DARKSAVE.GFF`, `
 resolve to the saves folder; an open to write copies the game folder's copy there first, and a
 search of C:\ lists both folders with the game folder's shadowed copies left out. Without a data
 folder the program behaves as before.
+
+### The Obsidian Edition a release carries
+
+`tools/fetch_mod.sh` puts the mod, at the commit `packaging/obsidian-edition.txt` names, in the
+release's `obsidian-edition/` folder, whole, with its licence and a `SOURCE.txt`. The translated helper
+must be one this release has entry lists for, which is why the two ship together:
+`tools/check_release.py` refuses a release whose `DSCLOG.EXE` or `DSCLOG2.EXE` has none.
+`find_mod_root` takes it last, after any mod the player has beside the program, and never remembers it
+in `dsun.ini`. `--obsidian --game=DIR` starts it: without a data folder the Loader runs in that folder;
+with one, `tools/start_mod.py` keeps a copy in the data folder (a launcher's update replaces the
+release's folder, and the Loader writes in its own) and waits for the Loader, so the launcher sees a
+game running until its window closes. `main.c` names the saves' folder to the Loader in
+`DS_LOADER_SAVES`; the mod's saves have folders apart (`setup_saves`), as the unmodded Wake of the
+Ravager can't read the Loader's bigger character sheets.
 
 ### The character transfer utility
 

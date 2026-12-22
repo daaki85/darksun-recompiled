@@ -6,20 +6,24 @@
 #            it compiles each game's translated code into its module on the player's machine.
 #   nasm/    NASM for Windows (BSD 2-clause), built here from Ubuntu's source package: the mod's
 #            builds read the helper's routines from its source with it.
-#   python/  Python's embeddable package for Windows (PSF licence): runs the builder.
+#   python/  Python 3 for Windows from python-build-standalone (PSF licence), trimmed: runs the builder
+#            and the mod's Loader.
 #
-# Needs git, MinGW-w64 (x86_64-w64-mingw32-gcc), a C compiler, make, curl, unzip, and apt's source
-# packages (deb-src) for nasm. PYTHON_ZIP=<a python-X.Y.Z-embed-amd64.zip> skips the download.
+# Needs git, MinGW-w64 (x86_64-w64-mingw32-gcc), a C compiler, make, curl, tar, and apt's source
+# packages (deb-src) for nasm. PYTHON_TAR=<the archive below> skips the download.
 set -e
 cd "$(dirname "$0")/.."
 OUT=$PWD/build/builder-tools
 TCC_REPO=https://github.com/TinyCC/tinycc.git
 TCC_COMMIT=e23dabed154a8495f3ac1ff3cc9d04fa1c207893     # mob, 2026-10-16
-# 3.12.10, not 3.12.8: the certificate 3.12.8's Windows programs were signed with was revoked (python.org, 2025-08-28),
-# so Windows may warn about or refuse its python.exe. python.org's release page gives the zip's MD5,
-# fe8ef205f2e9c3ba44d0cf9954e1abd3; the SHA-256 below is of the zip with that MD5, fetched from python.org.
-PY_VERSION=3.12.10
-PY_SHA256=4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3
+# python-build-standalone 20261215, CPython 3.12.16, the Linux release's: python.org's embeddable package,
+# used before, has no tkinter, which the mod's Loader needs. The SHA-256 is of the archive below. (Never
+# 3.12.8: its Windows programs' certificate was revoked, python.org, 2025-08-28.)
+PY_VERSION=3.12.16
+PY_RELEASE=20261215
+PY_ASSET="cpython-$PY_VERSION+$PY_RELEASE-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
+PY_URL="https://github.com/astral-sh/python-build-standalone/releases/download/$PY_RELEASE/cpython-$PY_VERSION%2B$PY_RELEASE-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
+PY_SHA256=51ce1061f62891598a63d3adefd55d4e6381ac82f2d2dbc7fe352511789831da
 mkdir -p "$OUT"
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
@@ -57,26 +61,34 @@ if [ ! -f "$OUT/nasm/nasm.exe" ]; then
 fi
 
 # What python/ was unpacked from, in python.stamp beside it (not in it: the release copies the folder whole). A
-# folder from another version or zip, or with no stamp (one made before the stamp was), is made again: a 3.12.8
+# folder from another version or archive, or with no stamp (one made before the stamp was), is made again: a 3.12.8
 # left from an earlier run was kept by a check of python.exe alone and packed into the release (Codex's review of #200).
-# (a zip given as PYTHON_ZIP by its own SHA-256, not its name: one replaced in place is a new zip; Codex's review of #204)
+# (an archive given as PYTHON_TAR by its own SHA-256, not its name: one replaced in place is a new one; Codex's review of #204)
 PY_STAMP="$PY_VERSION $PY_SHA256"
-if [ -n "$PYTHON_ZIP" ]; then
-  [ -f "$PYTHON_ZIP" ] || { echo "setup_builder_tools.sh: no file $PYTHON_ZIP (PYTHON_ZIP)" >&2; exit 1; }
-  PY_STAMP="$PY_VERSION zip $(sha256sum < "$PYTHON_ZIP" | cut -c1-64)"
+if [ -n "$PYTHON_TAR" ]; then
+  [ -f "$PYTHON_TAR" ] || { echo "setup_builder_tools.sh: no file $PYTHON_TAR (PYTHON_TAR)" >&2; exit 1; }
+  PY_STAMP="$PY_VERSION tar $(sha256sum < "$PYTHON_TAR" | cut -c1-64)"
 fi
 if [ ! -f "$OUT/python/python.exe" ] || [ "$(cat "$OUT/python.stamp" 2>/dev/null)" != "$PY_STAMP" ]; then
-  echo "Python $PY_VERSION (embeddable package)"
+  echo "Python $PY_VERSION (python-build-standalone $PY_RELEASE)"
   rm -f "$OUT/python.stamp"
-  Z=${PYTHON_ZIP:-$T/python.zip}
-  if [ -z "$PYTHON_ZIP" ]; then
-    curl -sSfL -o "$Z" "https://www.python.org/ftp/python/$PY_VERSION/python-$PY_VERSION-embed-amd64.zip"
-    echo "$PY_SHA256 *$Z" | sha256sum -c - >/dev/null || { echo "setup_builder_tools.sh: the download is not python-$PY_VERSION-embed-amd64.zip (SHA-256 mismatch; it has MD5 $(md5sum < "$Z" | cut -c1-32), SHA-256 $(sha256sum < "$Z" | cut -c1-64)): nothing unpacked" >&2; exit 1; }
+  Z=${PYTHON_TAR:-$T/python.tar.gz}
+  if [ -z "$PYTHON_TAR" ]; then
+    curl -sSfL -o "$Z" "$PY_URL"
+    echo "$PY_SHA256 *$Z" | sha256sum -c - >/dev/null || { echo "setup_builder_tools.sh: the download is not $PY_ASSET (SHA-256 mismatch; it has SHA-256 $(sha256sum < "$Z" | cut -c1-64)): nothing unpacked" >&2; exit 1; }
   fi
-  rm -rf "$OUT/python" && mkdir -p "$OUT/python" && unzip -q "$Z" -d "$OUT/python"
+  rm -rf "$T/py" "$OUT/python" && mkdir -p "$T/py" "$OUT"
+  tar -xzf "$Z" -C "$T/py"
+  mv "$T/py/python" "$OUT/python"
+  # Trim what neither the builder nor the mod's Loader loads (Tcl/Tk stays: the Loader's window)
+  L=$OUT/python/Lib
+  rm -rf "$OUT/python/include" "$OUT/python/libs" "$OUT/python/Scripts" "$L/site-packages" "$L/ensurepip" "$L/idlelib" \
+         "$L/lib2to3" "$L/pydoc_data" "$L/turtledemo" "$L/turtle.py" "$L/test" "$L/venv" \
+         "$OUT/python/tcl/nmake" "$OUT/python/tcl"/tix* "$OUT/python/tcl"/*.lib "$OUT/python/tcl"/*.sh \
+         "$OUT/python/tcl/tk8.6/demos" "$OUT/python/tcl/tcl8.6/tzdata" "$OUT/python/DLLs"/_test*.pyd
+  find "$OUT/python" -name __pycache__ -type d -prune -exec rm -rf {} +
+  printf 'Python %s, python-build-standalone %s (%s), PSF licence (LICENSE.txt), trimmed to the standard\r\nlibrary the builder and the Obsidian Edition'"'"'s Loader use.\r\nSource: %s\r\nSHA-256: %s\r\n' \
+    "$PY_VERSION" "$PY_RELEASE" "$PY_ASSET" "$PY_URL" "$PY_SHA256" > "$OUT/python/SOURCE.txt"
   echo "$PY_STAMP" > "$OUT/python.stamp"    # (only once it is all unpacked)
-  # The embeddable package ignores PYTHONPATH and the script's folder unless its ._pth says so:
-  # the builder's tools import each other from their own folder (they put it on sys.path
-  # themselves), so the default ._pth (the zip of the standard library, and this folder) is kept.
 fi
 du -sh "$OUT"/*

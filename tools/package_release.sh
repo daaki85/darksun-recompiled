@@ -8,8 +8,8 @@
 # The zip is this project's own work and the free tools it runs on: dsun.exe built with no game in
 # it (it loads each game's module), SDL2.dll, and builder/, the player-side builder
 # (tools/build_game.py with the tools it runs, pcrecomp's decoder and lifter, the headers the
-# translated code is compiled against, the entry-point lists in entries/, TinyCC, NASM and an
-# embeddable Python). On the player's machine the program finds their games and, the first time
+# translated code is compiled against, the entry-point lists in entries/, TinyCC, NASM and a
+# Python), and obsidian-edition/, the mod. On the player's machine the program finds their games and, the first time
 # it starts each one, builds its module from their own DSUN.EXE into build/<tag> beside itself.
 # Nothing made from a game is in the zip: the script refuses to pack one, and tools/check_release.py
 # refuses the zip itself (run here and by CI's release job before the zip is uploaded).
@@ -40,6 +40,8 @@ cp -r "$TOOLS_DIR/tcc" "$TOOLS_DIR/nasm" "$TOOLS_DIR/python" "$B/"
 # (the game about three times as fast as with TinyCC), else TinyCC alone
 if [ -f "$TOOLS_DIR/gcc/mingw64/bin/gcc.exe" ]; then cp -r "$TOOLS_DIR/gcc" "$B/"; else echo "no GCC in $TOOLS_DIR/gcc: the release builds with TinyCC only"; fi
 printf 'This folder is the builder: the first time dsun.exe starts a game it runs\r\npython\\python.exe tools\\build_game.py, which makes the game'"'"'s module (build\\<game>\\game.dll\r\nbeside dsun.exe) from your own copy of the game, with gcc\\mingw64\\bin\\gcc.exe (or tcc\\tcc.exe when GCC fails).\r\nNothing it makes is sent anywhere.\r\n' > "$B/README.txt"
+# The Obsidian Edition, in a folder of its own with its own licence
+sh tools/fetch_mod.sh "$OUT"
 # Nothing of a game: no image, no translated code, no module, no game file.
 bad=$(find "$OUT" \( -iname 'image.bin' -o -iname 'game.dll' -o -iname 'game.so' -o -iname 'recomp_*.c' -o -iname 'drv_*.c' \
                     -o -iname '*.gff' -o -iname 'dsun.exe' -path '*/builder/*' -o -iname 'functions.json' -o -iname 'layout.json' \) -print)
