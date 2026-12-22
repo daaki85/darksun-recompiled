@@ -61,6 +61,16 @@ void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *
 #undef SAME
 }
 
+void window_outline(uint8_t *shape, uint8_t *mask, const PanelRect *box, uint64_t *at, uint64_t now, unsigned ms)
+{
+    int outlined = 0;
+    for (int i = 0; i < 64000; i++) outlined += shape[i];
+    if (2*outlined < box->w*box->h) *at = now;
+    for (int i = 0; i < 64000; i++)
+        if (now - *at < ms) shape[i] |= mask[i];
+        else mask[i] &= shape[i];
+}
+
 void window_zoom(WindowStack *stack)
 {
     PanelRect b = stack->boxes[0];

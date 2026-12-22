@@ -17,6 +17,8 @@ What changed, newest first. The dates are the commits'.
   pointer with a right click cancels a walk to the outer map (its spot could be attacked on arrival).
 - Wide shop: a click on an item made while its page is turning is no longer lost.
 - Character creation: a double click on SPELLS, PSIONICS or WEAPONS no longer throws away the picks made.
+- Character creation: on a busy or slow computer the spells, psionics or weapons window could stay unseen for as
+  long as it was open, with only the darkened board on the screen.
 - `dsun.ini` keeps your own `#` lines, and all its lines however many.
 - Entry lists for the mod's new Wake of the Ravager helper (`ds2o-130766c8`): the runs found no routine missing.
 - For developers: the release check knows every file of both games, and CI runs the build window's tests,

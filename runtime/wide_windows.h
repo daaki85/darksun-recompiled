@@ -33,6 +33,12 @@ void window_zoom(WindowStack *stack);
  * status box showed above a menu that covers the rest);
  * NULL keeps every box whole. */
 void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *before, uint8_t *mask);
+
+/* A window's outline, SHAPE, learned from its first moments and kept after them: MASK is added to it until MS
+ * milliseconds after most of BOX is drawn, then cut to it. *AT is when those moments began: NOW for as long as
+ * most of the window is still to come. (Counted from the window's opening, they were over before a busy computer
+ * had drawn it: an outline of nothing, and the window unseen for as long as it was up.) */
+void window_outline(uint8_t *shape, uint8_t *mask, const PanelRect *box, uint64_t *at, uint64_t now, unsigned ms);
 /* The marked pixels and the game's pointer, at the stack's placement (NULL: 5x in place). */
 void window_paint(uint32_t *dst, const uint32_t *palette, const uint8_t *live,
                   const uint8_t *mask, const uint8_t *pointer, const WindowStack *stack);

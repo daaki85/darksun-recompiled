@@ -731,9 +731,7 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
         shape_box = pick_box;
         shape_at = now;
     }
-    for (int i = 0; i < 64000; i++)
-        if (now - shape_at < PICK_SHAPE_MS) shape[i] |= mask[i];
-        else mask[i] &= shape[i];
+    window_outline(shape, mask, &pick_box, &shape_at, now, PICK_SHAPE_MS);
     window_paint(dst, pal, live, mask, pointer, &stack);
     return 1;
 }
