@@ -37,6 +37,12 @@ What changed, newest first. The dates are the commits'.
   the box with the member's name also no longer stays above or beside the menu that covers the rest of it.
   (Wake of the Ravager moves its map before it opens the menu, so the menu never starts past the edge there.)
 
+**The pointer is no longer cut in half near the edge of the game's own view** (both games)
+- The game cuts its pointer at the edge of its 320×200 screen. In the wide view, a pointer that changed there
+  (a right-click, or the edge of a foe) was drawn as the half the game had left. The program now keeps each
+  pointer picture it has seen whole and fills in what was cut. A picture never seen whole since the start is
+  still cut until the pointer comes away from the edge (`runtime/wide_pointer.c`, `tests/wide_pointer.c`).
+
 **Wake of the Ravager's timer no longer runs slow**
 - That game runs its timer at 1000 Hz. When two of its periods passed between two of the program's checks,
   it got one interrupt for both: about 0.5% of them were lost on a free computer and 4% on a busy one, and
