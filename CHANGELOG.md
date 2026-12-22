@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The guides tested as a new player, and put right**
+- Where to unzip the program for the Obsidian Edition (inside the mod's folder), what the Linux download
+  of 0.2.7 needs and what comes with 0.2.8, saving in Wake of the Ravager, its `cloud_saves`, the starting
+  files of a game unpacked with `innoextract`, what Rebuild does (it asks first), and the size of a build.
+
 **The Obsidian Edition comes with the program**
 - Each release has the mod in its `obsidian-edition` folder, and a Python with Tk that runs its Loader, so
   the picker's OBSIDIAN EDITION buttons work with nothing else to install. A mod the player put beside

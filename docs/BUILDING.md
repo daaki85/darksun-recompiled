@@ -11,20 +11,21 @@ out of git.
 
 - **The games:** a source build needs *Shattered Lands* in `game/ds1`. *Wake of the Ravager* in
   `game/ds2` is optional, and brings the party transfer with it.
-- **The tools:** Python 3, GCC (or MinGW-w64 for Windows), CMake, Ninja and SDL2, and NASM for the
-  Obsidian Edition's helpers.
+- **The tools:** Python 3, GCC with its C++ compiler (or MinGW-w64 for Windows), CMake 3.20 or later,
+  Ninja and SDL2, NASM for the Obsidian Edition's helpers, and innoextract to unpack a GOG installer.
 
 ```sh
 git clone --recursive https://github.com/daaki85/darksun-recompiled
 cd darksun-recompiled
+mkdir -p game
 # the game: innoextract the GOG installer, or copy an installed game folder
 innoextract -s -d game/ds1 setup_dark_sun_shattered_lands_1.1_cs_\(28043\).exe
 tools/build_all.sh                      # every game folder present; with the mod: tools/build_all.sh <mod>/obsidian-edition
 ./build/cmake/dsun                      # finds game/ds1 (and game/ds2) itself
 ```
 
-`tools/build_all.sh` copies the starting saves GOG's installer puts in place (innoextract
-doesn't; the game quits at START GAME without them), applies this project's fixes to pcrecomp
+`tools/build_all.sh` copies the starting saves into the game's folder (innoextract leaves
+them in `__support/save`; the game quits as it starts without them), applies this project's fixes to pcrecomp
 (`tools/apply_patches.sh`), and builds each game folder present (and the mod's build with the
 mod's folder as its argument). For one game, by hand, those steps are:
 
@@ -57,7 +58,7 @@ fine-grained token that can only read that repository's contents) and unpacked b
 and its data CD is `game.gog`, a raw MODE2/2352 track (2,048 data bytes at
 offset 24 of each 2,352-byte sector). The program unpacks it into
 `game/ds2/cd` the first time it starts the game (`runtime/iso.c`) and uses
-that folder as drive D:; `tools/cd_extract.py` does the same by hand. Its music is CD audio,
+that folder as drive D:; `tools/cd_extract.py` does the same by hand (it needs `7z`). Its music is CD audio,
 read from GOG's `MUSIC/TrackNN.ogg` files through an emulated MSCDEX drive (`runtime/cd.c`), and
 its regression cases (`tests/cases/wotr-*.toml`) run with the rest of the regression suite.
 
@@ -103,6 +104,9 @@ saves, rosters and other files in `game/` are left as they were, even when a cas
 python3 tests/run.py            # every case (-j 4: four side by side; a name or names: those alone)
 ```
 
+The mod's cases need its `obsidian-edition` folder: name it in `DS_MOD` (the default is
+`../daaki85/darksun-obsidian-edition/obsidian-edition`). `DS_TEST_JOBS=4` is the same as `-j 4`.
+
 **One program, both games.** CMake builds every game whose `build/<tag>/gen`
 exists into the one `dsun` (the list is `GAME_BUILDS`; each game's symbols
 carry its tag, `ds1_`, `ds1o_` and `ds2o_` (the mod's builds), `ds2_` or `ct_`). The program recognises a game folder by
@@ -117,8 +121,8 @@ builds Shattered Lands with the mod's patched EXE and its resident helper
 into `build/ds1o`, a fourth entry in the one `dsun` (see DESIGN.md,
 "The mod"); `dsun --mod <mod>/obsidian-edition` runs it (or `--game
 game/ds1 --build build/ds1o --cd <mod>/obsidian-edition/dos`), and the
-program finds the mod's folder on its own when it sits in or beside its
-own, offering it in the choice box. `tools/build_mod.sh <mod>/obsidian-edition
+program finds the mod's folder on its own when its own folder is inside the
+mod's, or beside it with the mod's named `obsidian-edition`, offering it in the choice box. `tools/build_mod.sh <mod>/obsidian-edition
 ravager` does the same for Wake of the Ravager with the mod (`build/ds2o`,
 DSUNLOG2.EXE and DSCLOG2.EXE), offered beside it. The mod's Loader starts the program
 instead of DOSBox when the program is unzipped into or beside the mod's

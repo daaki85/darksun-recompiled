@@ -139,15 +139,18 @@ game's data files from your GOG installation as it plays.
 ## What you need
 
 - **The games from GOG**: *Dark Sun: Shattered Lands* and/or *Dark Sun:
-  Wake of the Ravager*, installed, or their installers unpacked. The program
-  contains none of the games' code or data. Each game is recognised by the size of
+  Wake of the Ravager*, installed. The program contains none of the games' code or data. If you unpacked
+  GOG's installer with `innoextract` instead, first copy what is in the game folder's `__support/save` into
+  the game folder itself: without those starting files [the game quits as it
+  starts](#when-something-goes-wrong). Each game is recognised by the size of
   its `DSUN.EXE` (611,408 bytes for Shattered Lands, 634,416 for Wake of the
   Ravager, GOG's versions).
-- **Windows 10 or 11, 64-bit**, or an x86-64 Linux (the Linux downloads carry SDL2). There is no macOS
+- **Windows 10 or 11, 64-bit**, or an x86-64 Linux (what Linux needs is
+  [below](#installing-on-linux)). There is no macOS
   build.
 - A mouse. The games are played with the mouse and a few keys.
-- About 150 MB free beside the program for the games it builds (some 40 MB
-  for each game, more for the mod's).
+- About 150 MB free beside the program for both games and the party transfer (nearly 60 MB
+  for each game), and as much again or more for the mod's two.
 
 For *Wake of the Ravager* the program unpacks the CD's files from GOG's
 `game.gog` by itself the first time, see
@@ -169,7 +172,15 @@ beside the program.
 
 ## Installing on Linux
 
-Each release has two Linux downloads (x86-64): `darksun-recompiled-linux-x64.tar.gz` and
+**The latest release, 0.2.7,** has one Linux download (x86-64), `darksun-recompiled-linux-x64.tar.gz`, and
+needs SDL2, Python 3 and GCC installed first. These commands add what the Obsidian Edition needs too:
+
+- Ubuntu 22.04 or newer: `sudo apt install libsdl2-2.0-0 python3 build-essential nasm python3-tk`.
+- Fedora: `sudo dnf install 'libSDL2-2.0.so.0()(64bit)' python3 gcc glibc-devel nasm python3-tkinter`.
+
+On a Steam Deck, or without administrator access, follow the `PLAYING.md` inside the 0.2.7 download.
+
+**From 0.2.8, the next release,** there are two Linux downloads: that `.tar.gz` and
 `darksun-recompiled-linux-x64.AppImage`, the same folder packed both ways. Both carry everything the
 program and the builder need: SDL2 and the C++ and GCC runtime libraries beside `dsun`, and the
 builder's own Python 3, NASM and GCC (with TinyCC as the fallback). Playing either game, with the
@@ -186,7 +197,7 @@ cd darksun-recompiled
 ./dsun
 ```
 
-RecompLauncher installs the AppImage itself: it unpacks the AppImage into its library and runs its
+From 0.2.8, RecompLauncher installs the AppImage itself: it unpacks the AppImage into its library and runs its
 `AppRun`. Its Easy Setup asks for each game's folder (the one with `DSUN.EXE`) and runs
 `dsun --prepare` to build that game's module without a window; the tile then starts straight into
 the game, and its settings, build, log and saves stay in RecompLauncher's data folder for it (below).
@@ -206,9 +217,9 @@ changes to the Steam Deck's read-only system partition.
 
 Install your own supported games first. For another Steam library or a custom Heroic
 location, pass `./dsun --game "/path/to/folder containing DSUN.EXE"` (or
-`./squashfs-root/AppRun --game "..."` for an unpacked AppImage). For the Obsidian Edition,
-select an Obsidian button: the picker starts the mod's Loader (`dsloader launch`) with the bundled
-Python, the selected game and the absolute path to this launcher. To use another copy of the mod,
+`./squashfs-root/AppRun --game "..."` for an unpacked AppImage). For the Obsidian Edition
+(0.2.8 and later; with 0.2.7, extract inside the mod's folder first), select an Obsidian button:
+the picker starts the mod's Loader (`dsloader launch`) with the bundled Python, the selected game and the absolute path to this launcher. To use another copy of the mod,
 extract the release beside or inside its `obsidian-edition` directory. Set `PYTHON` to choose another
 interpreter (`python3 -m tkinter` checks that it can open a window). The separate `--mod` option starts the mod's already-prepared files directly; use the
 picker for the Loader window.
@@ -229,7 +240,7 @@ first time you start that game:
    one Return presses (Left and Right move it).
 2. A window shows the builder's steps: it reads the game's `DSUN.EXE`,
    finds its routines, translates them to C, translates the sound drivers,
-   and compiles the result with GCC (bundled on Windows and Linux).
+   and compiles the result with GCC (bundled on Windows, and on Linux from 0.2.8).
    If GCC fails and TinyCC is available, the builder tries TinyCC. It builds in seconds,
    and the resulting game runs at about a third of GCC's speed. On a slow PC it can be slower than DOSBox.
    The window's meter and the lines under it move every second while it works: how far it is in all,
@@ -247,12 +258,12 @@ first time you start that game:
 The picker says what each button does: **Launch** before a game that is
 built and starts at once, **Build** before one that is made first. A built
 game has a small **Rebuild** button at its right (or press R with it lit):
-the game's next start asks to build it again, and **Just launch** in that
-question plays it as it is.
+it starts the game, which asks first whether to build it again. **Just launch**
+in that question plays it as it is.
 
 How long a first build takes depends on the computer and the game: expect a few minutes for
 a game, longer for a game with the mod, under a minute for the party transfer. The progress line
-says how far it has got. Each build needs room for the game it makes (some 40 MB, more for the
+says how far it has got. Each build needs room for the game it makes (nearly 60 MB, more for the
 mod's) beside the program. Measured times, dated, are kept in
 [research/FIRST-BUILD-TIMES.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/research/FIRST-BUILD-TIMES.md).
 
@@ -260,10 +271,10 @@ What it makes goes into `build/<game>` beside the program (`ds1`, `ds2`, `ct`
 for the party transfer, and `ds1o` and `ds2o` for the Obsidian Edition), or under the `--data`
 folder when one is given (as RecompLauncher starts it):
 the memory image, the translated code, and the game's code compiled, `game.dll` on Windows and
-`game.so` on Linux. Nothing is downloaded and nothing is sent anywhere. The mod's two
-games are built again by themselves when the mod is updated to a new
-release of its helper. To build a game again by hand, delete its folder, use the picker's
-**Rebuild**, or start `dsun --rebuild` once. Each folder's `build.log` says what its
+`game.so` on Linux. Nothing is downloaded and nothing is sent anywhere. After the mod is
+updated to a release with a new helper, the next start of each of its games asks to build it
+again. To build a game again by hand, delete its folder, use the picker's
+**Rebuild**, or start `dsun --rebuild` once (for a game without the mod). Each way asks before it builds. Each folder's `build.log` says what its
 build did: it is the first file to look at when a build stops.
 
 ## Starting a game
@@ -289,8 +300,10 @@ transfer** alone (see [Taking a party to Wake of the Ravager](#taking-a-party-to
 A button that can't start yet stays in the list and says why:
 - *Not found yet*: click it and show the program the game's GOG folder (the one with
   DSUN.EXE). The folder is remembered, and the picker comes back with the game found.
-- *The mod's folder not found*: an OBSIDIAN EDITION button with no mod in or beside the
-  program's folder. Clicking it says where the program must go.
+- *The mod's folder not found*: an OBSIDIAN EDITION button when the program isn't inside the
+  mod's folder. Put its `darksun-recompiled` folder in the one with *Start Obsidian Edition.bat*, or write the
+  mod's folder into `dsun.ini` as `mod=C:\path\to\that\folder`. (Beside the mod's folder, the picker finds
+  it only under the name `obsidian-edition`, which the mod's download doesn't have.)
 
 The OBSIDIAN EDITION buttons hand the start to the mod's Loader, which prepares the mod's files and
 starts the game on this program with the options saved in its Options tab (kits, the mod's rules,
@@ -310,7 +323,7 @@ to H; on Linux `~/GOG Games`, `~/.wine/drive_c/GOG Games`, `~/Games`, `~/.local/
 the games under `~/Games/Heroic` and `~/.local/share/Steam/steamapps/common`), in a folder with
 GOG's name for the game or GOG Galaxy's (`Dark Sun`, `Dark Sun 2`). A game not found there is
 marked *Not found yet* on the picker and asked for with a folder picker (on Linux, zenity's or
-kdialog's, when one is installed) when its button is clicked; the folder you choose is
+kdialog's; with neither installed the click does nothing, so use `./dsun --game FOLDER`) when its button is clicked; the folder you choose is
 remembered. The picker lights the button chosen last time (`pick=` in `dsun.ini`).
 
 ### Starting without the picker
@@ -383,7 +396,8 @@ the game folder has already is read where it is. Nothing to install for it; the 
 and no game.gog: the CD's files are missing` when it finds neither. If
 the unpacking fails, the game does not start without its CD: a window,
 **The CD couldn't be unpacked**, says whether `game.gog` is damaged or the
-folder could not be written, and the next start unpacks again.
+folder could not be written, and the next start unpacks again. (With no `game.gog` at all it does start, with no
+music and without the CD's speech and scenes.)
 
 ## While you play
 
@@ -402,7 +416,8 @@ folder could not be written, and the next start unpacks again.
   towards that edge of the view and, once the view has followed far enough, walks on to the
   spot (a wall or a closed area stops it as in the game). If the party stops short, the click is
   repeated after a second, five times at most. A right click there changes the pointer's mode, as
-  on the original view. Inventory, shops and
+  on the original view. From 0.2.8: in a fight, or with a spell, a shot or the look pointer, the map scrolls
+  until the spot is in the game's view, and then the click lands there. Inventory, shops and
   conversations have wide layouts of their own, and with the Obsidian Edition so does character
   creation, whose board has SPELLS, PSIONICS and WEAPONS buttons that open the game's own pick
   windows before DONE; every other window (menus, save and load, USE,
@@ -424,7 +439,7 @@ folder could not be written, and the next start unpacks again.
   wide view the program draws it at the mouse, over everything, combat log included. Over the title
   bar, the window's edges and the black bars of a window that isn't 16:9, the desktop's pointer
   shows instead. Nothing in the game stays lit under it. In a shop's wide
-  shelf the good under the mouse is named in the name strip, as in the game's own shop. The right
+  shelf the good under the mouse is named in the name strip, as in the game's own shop (from 0.2.8). The right
   button opens the games' pop-up menus (on the character roster, a right click on a slot gives NEW /
   ADD / CANCEL).
 - **The Merchants' Calendar** (both games, started through the Obsidian Edition's Loader 2.21.6 or
@@ -440,9 +455,13 @@ folder could not be written, and the next start unpacks again.
 
 ## Saving and loading
 
-**To save in *Shattered Lands***, press Escape for the exit menu ("Exit: save game?"), choose SAVE,
-then pick a slot and name the save. **Saving closes the game**: it exits to DOS, which here closes the
-program. To go on, start the game again and choose LOAD SAVED GAME on the title menu.
+**To save and play on**, press **F1** on the map, in either game: the save window opens. Pick a slot and name
+the save. **F2** opens the load window. Neither game saves in a fight. With the Obsidian Edition, **F5** saves at
+once and **F9** loads ([its saves](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/PLAYING-WITH-THE-MOD.md#saving-and-loading)).
+
+**To save and leave *Shattered Lands***, press Escape for the exit menu ("Exit: save game?"), choose SAVE,
+then pick a slot and name the save. **Saving from that menu closes the game**: it exits to DOS, which here
+closes the program. To go on, start the game again and choose LOAD SAVED GAME on the title menu.
 
 The games save where they always did: `SAVE01.SAV` to `SAVE10.SAV` in the game folder, with
 `CHARSAVE.GFF` (the roster of characters). The files are in the same format as DOSBox's, so a game
@@ -466,11 +485,12 @@ past the tested part of the game could leave a half-written file.
 other folder (the first row below). The same save files load in this program and in DOSBox, but not
 always the same copy of them, and the Obsidian Edition changes what the games without it can read.
 Before any of these changes, back up the save and roster files of both games' folders (and
-Shattered Lands' `cloud_saves` folder, if it has one):
+of their `cloud_saves` folders, where there is one):
 
 | What you change | What to know |
 |---|---|
 | *Shattered Lands*: from DOSBox or DOSBox-X to this program, or back | DOSBox and DOSBox-X (GOG's setup and the mod's Loader) look for a slot in the game folder's `cloud_saves` first, and use the game folder's copy only when `cloud_saves` lacks it. This program reads the game folder alone. So a slot that looks empty or old may have its newer copy in the other folder: compare the two files' dates before you save over it. |
+| *Wake of the Ravager*: from GOG's own shortcut to this program or the mod's Loader | GOG's setup for the sequel looks in its `cloud_saves` first too. This program and the Loader read the sequel's folder alone: copy a save you miss from `cloud_saves` into it, and keep a copy of any file it would replace. |
 | *Shattered Lands*: from the Obsidian Edition to the game without it | The game without the mod reads only page 1 of the save window (`SAVE01.SAV` to `SAVE10.SAV`), and only a save holding none of the mod's items. The mod's other pages (`SAVB`, `SAVC`, `SAVD`, and QUICK's `SAVQ`) need the mod. |
 | *Wake of the Ravager*: from the Obsidian Edition to the game without it, on either engine | Each start from the mod's Loader converts the sequel's roster and saves to its wider character sheets, which the game without the mod can't read. Keep starting the sequel from the Loader until you have converted them back with it ([your sequel saves are converted](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/RAVAGER.md#your-sequel-saves-are-converted)), and do that before you delete the Loader. Converting back drops the weapon specialties. |
 
@@ -507,6 +527,9 @@ device is configured; they are harmless.
 
 ### MT-32 music
 
+(With the Obsidian Edition, **MT-32 ROMs** and **GUS patches** on its Loader's Options tab do what the
+`dsun.ini` lines below do.)
+
 The games were scored for the Roland MT-32, and GOG's Shattered Lands copy
 even asks for one; without it the program plays the Sound Blaster Pro FM
 music GOG's Wake of the Ravager is set up with. The program carries an MT-32
@@ -536,7 +559,7 @@ patch files (`.pat`) you supply; none are shipped here. Either kind works:
   for those files).
 - **A patch set with a TiMidity configuration**, such as eawpats or freepats:
   name its `.cfg` file, or a folder holding `timidity.cfg`, `gravis.cfg`,
-  `freepats.cfg` or `ultrasnd.cfg`. The `dir`, `source`, `bank 0`,
+  `freepats.cfg`, `ultrasnd.cfg` or `gus.cfg`. The `dir`, `source`, `bank 0`,
   `drumset 0` lines and the instruments' `amp=` and `note=` are read.
 
 1. Add a line to `dsun.ini` beside the program:
@@ -600,7 +623,7 @@ program or by DOSBox is the same file.
 
 ### The Obsidian Edition that comes with it
 
-Each release carries the Obsidian Edition it was made for, in the `obsidian-edition` folder beside the
+From 0.2.8, each release carries the Obsidian Edition it was made for, in the `obsidian-edition` folder beside the
 program, and a Python that runs its Loader: the picker's OBSIDIAN EDITION buttons work at once, with
 nothing else to install. It is a separate program under its own licence (GPL 3, the folder's `LICENSE`).
 A copy of the mod you put beside the program yourself, or unzip the program into, is used before it.
@@ -622,8 +645,8 @@ The mod's game is built by this program as well (the patched game and
 the helper, translated together, beside the plain game), from the files the
 mod's Loader makes from your own copy of the game into the mod's `dos`
 folder the first time it starts the game. So, as in the quick start:
-install the mod, start it once through its own *Start Obsidian Edition.bat*,
-then unzip this program into the mod's folder (or next to it). The first
+install the mod, start its *Start Obsidian Edition.bat* once (it installs Python if you have none),
+then unzip this program into the mod's folder. The first
 start of the mod's game on this program builds it (a few minutes), and so
 does the first start after you update the mod to a release with a new
 helper. Two ways to play from then on:
@@ -631,8 +654,8 @@ helper. Two ways to play from then on:
 - **Through the Loader** (*Start Obsidian Edition.bat*): it starts this
   program instead of DOSBox, with its dice log and window attached as usual,
   when it has one: the program last named with `--recompiled`, or else
-  `dsun.exe` found in or beside its folder. Two things make it start an
-  emulator instead. A DOSBox chosen in its Options tab's **Engine** section
+  `dsun.exe` found in its folder, or in a `darksun-recompiled...` folder beside it. Two things make it start an
+  emulator instead. A DOSBox chosen under **Engine** in its Options tab's **DOSBox** section
   wins over a program found. And `py -3-64 -m dsloader launch --dosbox`, in
   a command prompt in the mod's folder, is remembered: the Loader looks for
   no program until one is named again with `py -3-64 -m dsloader launch
@@ -642,8 +665,8 @@ helper. Two ways to play from then on:
   naming this program with `--recompiled`, which wins over the engine
   chosen on the Options tab for that start): the game starts, and the
   Loader's window opens beside it with its dice log and Options tab. The
-  picker finds the mod's folder in or beside its own folder (or
-  remembered in `dsun.ini` as `mod=`).
+  picker finds the mod when the program's folder is inside the mod's
+  (or the mod's folder is in `dsun.ini` as `mod=`: [the picker](#the-picker)).
 
 In the wide view the Loader also hands the program the mod's own text: the
 creation screen's panel on each race, class and kit, the item parchment's
@@ -652,7 +675,7 @@ sphere's colour) and kits, READ, and a thri-kreen's claw and bite THAC0.
 
 The Loader's Options tab has a **Dark Sun Recompiled (from the next
 start)** section for the settings only this program reads, in both games
-([the mod's README](https://github.com/daaki85/darksun-obsidian-edition/blob/main/obsidian-edition/README.md#its-switches-on-the-options-tab)
+([the mod's page on Dark Sun Recompiled](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/RECOMPILED.md#its-switches-on-the-options-tab)
 describes each). A switch not left at its default is passed as its
 variable: **Wide view** off as `DS_WIDE=0`, **Smooth scrolling** off as
 `DS_WIDE_GLIDE=0`, **Map zoom at the start** as `DS_WIDE_ZOOM`, **Wake of
@@ -672,8 +695,9 @@ it that way, for tests (`DS_RULES=<hex>` sets the rules); so does the
 picker with `DS_NO_LOADER=1`.
 
 Each release of this program knows the mod's releases up to its own: with
-a newer mod it still builds the mod's game and shows **Built, with a gap**, and the game may
-stop where it reaches a routine that build did not find. The next start
+a newer mod it still builds the mod's game, and the game may stop where it reaches a routine
+that build did not find. If it knows no earlier release of the helper to go by, it shows
+**Built, with a gap**. The next start
 asks to build the game again with that routine in it.
 
 The program builds the game the Loader prepared. A Loader choice that
@@ -705,6 +729,10 @@ CD](#wake-of-the-ravagers-cd)), as drive F: (D: is the mod's folder).
   `--game`, or write it into `dsun.ini`. A `DSUN.EXE` of another size
   (another release, or a patched one) is not recognised, and the log
   names the size it saw.
+- **"DARKSAVE.GFF to DARKRUN.GFF failed"** in the log, or a game that stops on a black window as it
+  starts: the game couldn't copy its starting file. Either `DARKSAVE.GFF` and `CHARSAVE.GFF` aren't in the
+  folder with `DSUN.EXE` (a game unpacked with `innoextract` has them only in `__support/save`: copy what is
+  there into the game folder, leaving any file already in it), or the game folder can't be written to.
 - **"The build stopped"**: the builder stopped. The message gives the builder's
   own reason, and its **Show the log** opens `build.log`, in the game's folder under
   `build` beside `dsun.exe`. A game folder the program can't read, a `build` folder it
@@ -712,8 +740,7 @@ CD](#wake-of-the-ravagers-cd)), as drive F: (D: is the mod's folder).
   a `builder` folder left out of the unzip are the usual causes. For the
   mod's game: start the mod once through its Loader first, so its `dos`
   folder is prepared. Report the `build.log` if it is none of those.
-- **"... is not built yet, and the builder ... is not beside this program"**:
-  the `builder` folder was not unzipped with `dsun.exe`. Unzip the release
+- **"The builder is missing"**: the `builder` folder was not unzipped with `dsun.exe`. Unzip the release
   again, whole.
 - **"A game is already running"**: a game started from the same
   Obsidian Edition folder is still open. Close it, or go back to it.
@@ -743,8 +770,7 @@ CD](#wake-of-the-ravagers-cd)), as drive F: (D: is the mod's folder).
   that file. Lines saying `no function at ...` mean the game
   reached code that has not been translated yet; the addresses are also
   written to `misses.txt` in the game's build folder, and the next start
-  offers to build the game again with them (`dsun.exe --rebuild` does it
-  at once; **Just launch** plays the build you have, and asks again next time). Report the log, what you were doing, and which
+  offers to build the game again with them (**Just launch** plays the build you have, and asks again next time). Report the log, what you were doing, and which
   game, in the project's issue tracker.
 - **The game freezes** (the window stops answering, or the picture stands still): wait ten
   seconds, as a slow scene is not a freeze, then keep `dsun.log`. A line `a map pass ran away`
@@ -762,8 +788,7 @@ CD](#wake-of-the-ravagers-cd)), as drive F: (D: is the mod's folder).
   movement with what Windows reported and what the game was given, and
   the game's own requests to the mouse driver.
 - **The game quits with a message of its own** (such as a file it could
-  not find): its text screen stays up until you press a key, and the
-  message is in the log too.
+  not find): the window stays, sometimes black, until you press a key. The message is in the log.
 
 ## What is not there yet
 
