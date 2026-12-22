@@ -44,8 +44,8 @@ EXIT GAME?	ВЫЙТИ ИЗ ИГРЫ?
   it in the code page the translation's font uses (above: a font with Cyrillic at the codes of
   code page 866, saved as 866). `\t`, `\n`, `\r`, `\\` and `\xHH` (two hex digits) write what a
   line can't hold. A UTF-8 mark at the file's start, which Notepad may write, is passed over.
-- The build reads it: the first start builds the game with it, and the program builds the game
-  again by itself whenever the file has changed (or appeared, or gone) since. A translation of the
+- The build reads it: the first start builds the game with it, and the program asks to build
+  the game again whenever the file has changed (or appeared, or gone) since. A translation of the
   sequel's text goes beside the sequel's `DSUN.EXE`.
 
 What became of each line is in `strings.log` in the game's build folder (`build\ds1`, `build\ds2`):

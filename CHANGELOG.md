@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The guides tested as a new player, and put right**
+- Where to unzip the program for the Obsidian Edition (inside the mod's folder), what the Linux download
+  of 0.2.7 needs and what comes with 0.2.8, saving in Wake of the Ravager, its `cloud_saves`, the starting
+  files of a game unpacked with `innoextract`, what Rebuild does (it asks first), and the size of a build.
+
 **RecompLauncher support: Easy Setup, saves and settings under its data folder**
 - A `recomplauncher.json` at the top of both release archives (and of the AppImage): a folder input
   for each game, a tile that starts straight into that game, a setup step, the saves and log

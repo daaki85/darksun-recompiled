@@ -80,8 +80,8 @@ or, where a tag can't be pushed (a cloud session), start the workflow by hand on
 as its `release_tag` (`gh api repos/daaki85/darksun-recompiled/actions/workflows/build.yml/dispatches
 -f ref=main -f inputs[release_tag]=vX.Y`): the release then makes the tag on that commit.
 
-After both smoke jobs pass, the workflow's `publish` job publishes the Windows zip and Linux
-tarball from the tagged commit, with `docs/releases/<tag>.md` as the release text: merge that file
+After both smoke jobs pass, the workflow's `publish` job publishes the Windows zip, the Linux
+tarball and the AppImage from the tagged commit, with `docs/releases/<tag>.md` as the release text: merge that file
 before tagging, or the job stops. It then tells Decomp Buddy, which lists the project from
 `.decompbuddy.json` (keep its description and status in step with the README's).
 
@@ -117,7 +117,7 @@ instead, which checks the documents' links in the checkout and as the release la
 the workflow's other runs, so it gets the runners to itself, and starts them again when it is done.
 
 The suite runs four cases side by side (`tests/run.py -j 4`, each in its own copy of the game
-folders, as one at a time does too): the cases run in real time, so one after another they take about 24 minutes. The Linux
+folders, as one at a time does too): the cases run in real time, so one after another they take about 48 minutes. The Linux
 job keeps a compiler cache (ccache) between runs, so a run compiles again only what changed; as
 everything it compiles is made from a game, GitHub keeps it as one file encrypted with the
 installers' secret, which a run without the secret can't open.
