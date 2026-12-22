@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The playing guide says when a game is built again** (both games). **Docs**: after an update that needs newer game code, and
+when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game made before as it was.
+
 **A detailed code audit: safer builds, plain messages, and clicks that got lost** (both games)
 - A game made by an older Dark Sun Recompiled is made again once after this update. Before, an old one was
   kept, and Shattered Lands' menu showed a second pointer that stood still. A game without the mod is made
