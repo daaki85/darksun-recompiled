@@ -553,7 +553,8 @@ per-function constant.)
 - `DS_DIV0_TRACE=1`: a divide error's line adds the call chain. `DS_DIALOG_SHOT=<file.bmp>`: saves a
   picker message's picture and closes it; `DS_PROGRESS_SHOT=<file.bmp>`: saves the build window's
   picture at each update (`DS_DIALOG_SHOT` too when this is not set). `tests/unit/test_build_meter.py`
-  replays recorded builder lines into the build window and its failure message, given
+  replays recorded builder lines into the build window and its failure message, and
+  `tests/unit/test_build_choice.py` checks which build is played and when one is made again, given
   `DS_METER_EXE`, a Linux `dsun` configured with `-DGAME_BUILDS=none`. `DS_WIDE_ITEM_TRACE`, `DS_WIDE_SHOP_TRACE`: log the item
   parchment's and the shop shelf's reads. `DS_RAV_REFERENCE=1`: the sequel's outer map drawn by the
   game's own sprite code instead of the native one. `DS_BUILD_ARGS`: extra arguments for the builder.
