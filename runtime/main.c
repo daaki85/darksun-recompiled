@@ -689,6 +689,7 @@ static void crashed(int sig)
  * has no line buffering (_IOLBF buffers whole blocks), so a program that died at once left an empty
  * log (issue #49). %TEMP%\dsun.log when the program's folder can't be written. */
 static char g_log_path[MAX_PATH + 32];
+const char *log_path(void) { return g_log_path[0] ? g_log_path : NULL; }
 static void open_log(void)
 {
     char dir[MAX_PATH];
@@ -749,6 +750,8 @@ static LONG WINAPI unhandled(EXCEPTION_POINTERS *x)
     if (h != INVALID_HANDLE_VALUE && h != GetStdHandle(STD_ERROR_HANDLE)) WriteFile(h, line, k > 0 ? (DWORD)k : 0, &w, NULL);
     return g_crt_filter ? g_crt_filter(x) : EXCEPTION_CONTINUE_SEARCH;
 }
+#else
+const char *log_path(void) { return NULL; }            /* (the terminal's, or the Loader's file) */
 #endif
 
 int main(int argc, char **argv)
@@ -800,7 +803,15 @@ int main(int argc, char **argv)
     games_init();
     if (transfer) g_game = transfer_setup(ds1, ds2, headless);
     else if (mod) g_game = mod_setup(mod, headless);
-    else if (g_game_dir) g_game = game_in(g_game_dir);
+    else if (g_game_dir) {
+        g_game = game_in(g_game_dir);
+        if (!g_game) {
+            char m[1400];
+            snprintf(m, sizeof m, "This folder has no Dark Sun game this program knows:\n%s\n"
+                     "* Start Dark Sun Recompiled by itself to choose the game's folder.", g_game_dir);
+            tell_player(headless, NULL, "The game wasn't found", m, NULL);
+        }
+    }
     else g_game = choose_game(headless);
     if (!g_game) {                           /* (said why, or the player closed the picker; a line in the log either way) */
         fprintf(stderr, "[main] no game to start%s%s\n", g_game_dir ? ": none known in " : "", g_game_dir ? g_game_dir : "");

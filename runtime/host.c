@@ -71,6 +71,8 @@ void trace(const char *fmt, ...)
     va_end(ap);
 }
 
+static volatile int g_fatal;             /* the program can't run the game on: said once its window is away (tell_fatal) */
+
 void fatal(const char *fmt, ...)
 {
     va_list ap; va_start(ap, fmt);
@@ -78,6 +80,7 @@ void fatal(const char *fmt, ...)
     vfprintf(stderr, fmt, ap);
     fprintf(stderr, "\n");
     va_end(ap);
+    g_fatal = 1;
     extern void host_exit(int);
     host_exit(99);
 }
@@ -523,6 +526,15 @@ static void remember_display(SDL_Window *win, int zoom_saved)
     if (wide_zoom_get() != zoom_saved) host_remember_zoom(wide_zoom_get());
 }
 
+/* The game stopped by fatal(), on its own thread: the window only vanished, with no word but the log's. */
+static void tell_fatal(SDL_Window *win, int headless)
+{
+    if (!g_fatal) return;
+    if (win) { SDL_HideWindow(win); SDL_ShowCursor(SDL_ENABLE); }
+    tell_player(headless, g_game, "The game stopped", "Something went wrong inside the game, and it can't go on.\n"
+                "* Start it again and load your last save.", log_path());
+}
+
 int host_run(int headless, double seconds, const char *shots, const char *input)
 {
     g_headless = headless;
@@ -592,7 +604,11 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     if (headless) ptest_init(NULL);
     parse_input(ptest_selftest_steps(win));
     g_game_thread = SDL_CreateThreadWithStackSize(game_main, "game", 256u << 20, NULL);
-    if (!g_game_thread) { fprintf(stderr, "[host] the game's thread could not be started: %s\n", SDL_GetError()); return 1; }
+    if (!g_game_thread) {
+        char m[600]; snprintf(m, sizeof m, "Your computer said: %s", SDL_GetError());
+        tell_player(headless, g_game, "The game couldn't start", m, NULL);
+        return 1;
+    }
     static uint32_t px[640 * 400];       /* mode 13h's 320x200 (or 240), or text mode's 640x400 */
     static int pw = 320, ph = 200;       /* the picture as last drawn, shown in a 4:3 logical area pw x pw*3/4 */
     static uint32_t wide_pixels[WIDE_OUTPUT_W * WIDE_OUTPUT_H];
@@ -823,5 +839,6 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     }
     if (shots) { char p[1024]; snprintf(p, sizeof p, "%s/final.bmp", shots); vga_save_bmp(p); }   /* the screen the program ended on */
     remember_display(win, zoom_saved);      /* (the game ended by itself: its own menu's way out) */
+    tell_fatal(win, headless);
     return g_exit_code;
 }
