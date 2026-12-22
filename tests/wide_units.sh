@@ -48,6 +48,9 @@ cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${P
 # (the wide shop's shelf: the good clicked while its page turns under the resting hand)
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_shop_click" tests/wide_shop_click.c $wide_srcs $sdl_libs
 "$out/wide_shop_click"
+# (what dsun.ini keeps of the window: nothing from a run without one)
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/host_display" tests/host_display.c $wide_srcs $sdl_libs
+"$out/host_display"
 # (DONE's search for a pick starts afresh with each board: the real pick_autoclick, icons and a clock of the test's own)
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_done_search" tests/wide_done_search.c $sdl_libs
 "$out/wide_done_search"

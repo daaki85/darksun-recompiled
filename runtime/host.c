@@ -516,6 +516,7 @@ void host_exit(int code)
  * turn is not written yet), whichever way the player leaves: the window's close or the game's own menu. */
 static void remember_display(SDL_Window *win, int zoom_saved)
 {
+    if (!win) return;                          /* (a headless run stopped from outside: no window to remember) */
     int w, h; SDL_GetWindowSize(win, &w, &h);
     if (!g_full && w > 2*GRIP && h > BAR_H+GRIP) host_remember_window(w-2*GRIP, h-BAR_H-GRIP);
     host_remember_fullscreen(g_full);
@@ -821,6 +822,6 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         }
     }
     if (shots) { char p[1024]; snprintf(p, sizeof p, "%s/final.bmp", shots); vga_save_bmp(p); }   /* the screen the program ended on */
-    if (win) remember_display(win, zoom_saved);      /* (the game ended by itself: its own menu's way out) */
+    remember_display(win, zoom_saved);      /* (the game ended by itself: its own menu's way out) */
     return g_exit_code;
 }
