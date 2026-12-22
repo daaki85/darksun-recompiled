@@ -17,6 +17,19 @@ What changed, newest first. The dates are the commits'.
   `AppRun`, a desktop entry and an icon, what RecompLauncher installs, with a repository
   `recomplauncher.json` at its root when there is one. Nothing is downloaded at first start.
 
+**The window kept when you leave by EXIT TO DOS, and `dsun.ini` lines kept whole** (#311, both games)
+- The window's size and full screen were written to `dsun.ini` only when the window was closed. Leaving by
+  the game's own menu forgot them, so the next start had the old window. They are now kept either way, and
+  so is a turn of the wheel's zoom made in the last second (`tests/quit_window.py`).
+- A line added to the end of `dsun.ini` by hand with no Enter after it (`mt32roms=`, `guspatches=`) was
+  joined to the next line the program wrote: `mt32roms=C:\MT32window=960x540`. The MT-32 or UltraSound
+  music and the window's size were then both lost. Each line now stays on its own.
+
+**Wake of the Ravager's timer no longer runs slow** (#311)
+- That game runs its timer at 1000 Hz. When two of its periods passed between two of the program's checks,
+  it got one interrupt for both: about 0.5% of them were lost on a free computer and 4% on a busy one, and
+  what the game times by them ran that much slow. Each period now has its own, up to 20 milliseconds' worth
+  after a stall. Shattered Lands' timer runs at 120 Hz and lost none.
 
 **The wide shop's shelf names the good under the mouse** (#305, both games)
 - The merchant's wide shelf is drawn by the program, so the game never saw the mouse over it and its name

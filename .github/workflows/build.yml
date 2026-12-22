@@ -159,6 +159,12 @@ jobs:
         run: |
           [ -f build/cmake/dsun ] || exit 0
           DS_MOD=$PWD/mod/obsidian-edition xvfb-run -a python3 tests/curse_memory.py
+      - name: The window kept in dsun.ini when each game is left by its own menu
+        run: |
+          [ -f build/cmake/dsun ] || exit 0
+          xvfb-run -n 97 python3 tests/quit_window.py ds1 & sl=$!
+          xvfb-run -n 98 python3 tests/quit_window.py ds2
+          wait $sl
       - name: The program with no game in it, building Shattered Lands' module as a player's does
         run: |
           [ -f build/cmake/dsun ] || exit 0

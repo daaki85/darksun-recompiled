@@ -140,6 +140,12 @@ static uint16_t g_pit_load;
 static uint8_t g_port61;
 
 static unsigned long g_ticks_delivered;
+/* Timer periods gone by whose interrupt the guest has not had yet. Wake of the Ravager runs the timer at
+ * 1000 Hz and the polls come about a millisecond apart, so two periods often pass between two of them: with
+ * one interrupt for both, its clock ran some 4% slow. They are delivered one after the other instead, up to
+ * PIT_CATCH_UP microseconds' worth, so that a longer stall is not made up for in a burst. */
+enum { PIT_CATCH_UP = 20000 };
+static unsigned g_pit_owed;
 
 void irq_raise(int irq) { __atomic_fetch_or(&g_irq_pending, 1u << irq, __ATOMIC_SEQ_CST); }
 
@@ -166,6 +172,7 @@ void pit_write(uint16_t port, uint8_t val)
             g_pit_load |= (uint16_t)val << 8; g_pit_wlo = 1;
             g_pit_div = g_pit_load ? g_pit_load : 65536;
             g_pit_last = host_us();
+            g_pit_owed = 0;
             trace("[pit] channel 0 divisor %u (%.1f Hz)\n", g_pit_div, 1193182.0 / g_pit_div);
         }
     }
@@ -193,6 +200,9 @@ static void pit_update(void)
         uint64_t n = (now - g_pit_last) / period;
         g_pit_last += n * period;
         if (now - g_pit_last > 100000) g_pit_last = now;   /* do not catch up forever */
+        uint64_t most = PIT_CATCH_UP / period;
+        if (most < 1) most = 1;
+        g_pit_owed = (unsigned)(g_pit_owed + n > most ? most : g_pit_owed + n);
         irq_raise(0);
     }
 }
@@ -230,7 +240,16 @@ void irq_poll(CPU *cpu)
         unsigned bit = 1u << irq;
         if (!(g_irq_pending & bit) || (g_pic_mask & bit)) continue;
         __atomic_fetch_and(&g_irq_pending, ~bit, __ATOMIC_SEQ_CST);
-        if (irq == 0) { g_ticks_delivered++; hw_interrupt(cpu, 0x08); }
+        if (irq == 0) {
+            /* (those owed as it starts: a handler slower than the timer must not keep the game out) */
+            for (unsigned n = g_pit_owed ? g_pit_owed : 1; n && !(g_pic_mask & 1); n--) {
+                if (g_pit_owed) g_pit_owed--;
+                g_ticks_delivered++;
+                hw_interrupt(cpu, 0x08);
+            }
+            if (g_pit_owed) irq_raise(0);
+            else __atomic_fetch_and(&g_irq_pending, ~1u, __ATOMIC_SEQ_CST);
+        }
         else if (irq == 1) kbd_irq(cpu);
         else hw_interrupt(cpu, 0x08 + irq);
     }
