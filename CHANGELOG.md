@@ -13,6 +13,9 @@ What changed, newest first. The dates are the commits'.
   refreshes, with the player's settings kept (`tools/start_mod.py`), and its saves are in
   `saves/shatteredlands-obsidian` and `saves/wakeofravager-obsidian`.
 - `tools/check_release.py` refuses a release without the mod, or with a helper it has no entry lists for.
+- **Fixed**: the mod's release unzipped beside the program (or in its folder) is found under the zip's own
+  name, `Dark-Sun-Shattered-Lands-Obsidian-Edition-<version>`, and in the second folder of that name that
+  Windows' Extract All makes. With several there, the newest is used.
 
 **Wake of the Ravager's CD found when RecompLauncher starts it**
 - With a data folder (`--data` or `RECOMPLAUNCHER_DATA`) the program looked for the CD's files only in
