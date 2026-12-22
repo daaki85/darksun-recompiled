@@ -23,6 +23,26 @@ What changed, newest first. The dates are the commits'.
   joined to the next line the program wrote: `mt32roms=C:\MT32window=960x540`. The MT-32 or UltraSound
   music and the window's size were then both lost. Each line now stays on its own.
 
+**In the wide view's fights, a click on the outer map lands where it points** (both games)
+- With the wide view, a spell, a shot or a look aimed outside the original game's own 320×200 view went to
+  that view's edge instead: a Conjure Fire Elemental came there, not where the player clicked. A member's walk
+  there could also be finished by the next member. In a fight, and with any pointer but the walk's, the map now
+  scrolls until the spot is in the game's view, and the spot is clicked once
+  (`docs/SHATTERED-LANDS-WIDE.md`, `tests/wide_rim_aim.c`).
+
+**A fight's END MOVE menu no longer shrinks the wide map** (Shattered Lands)
+- The game puts that menu to the left of the member whose turn it is, and it can start a few pixels past the
+  left edge of its screen. The wide view did not take such a window for one, and showed the original small
+  picture in a coloured border while the menu was up. It now shows the part that is on the screen. A strip of
+  the box with the member's name also no longer stays above or beside the menu that covers the rest of it.
+  (Wake of the Ravager moves its map before it opens the menu, so the menu never starts past the edge there.)
+
+**The pointer is no longer cut in half near the edge of the game's own view** (both games)
+- The game cuts its pointer at the edge of its 320×200 screen. In the wide view, a pointer that changed there
+  (a right-click, or the edge of a foe) was drawn as the half the game had left. The program now keeps each
+  pointer picture it has seen whole and fills in what was cut. A picture never seen whole since the start is
+  still cut until the pointer comes away from the edge (`runtime/wide_pointer.c`, `tests/wide_pointer.c`).
+
 **Wake of the Ravager's timer no longer runs slow**
 - That game runs its timer at 1000 Hz. When two of its periods passed between two of the program's checks,
   it got one interrupt for both: about 0.5% of them were lost on a free computer and 4% on a busy one, and

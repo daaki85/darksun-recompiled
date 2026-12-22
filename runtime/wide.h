@@ -70,6 +70,8 @@ int wide_aside_point(int wx, int wy, int *x, int *y);
 /* The mouse anywhere over the wide map, in map pixels from the window's corner (a drag with the
  * wheel held follows it there); 0 off the map (a window open, a full screen). */
 int wide_drag_point(int wx, int wy, int *x, int *y);
+/* The next click of a rim click under way, in the game's points: 1 a click, 2 the point alone (the
+ * hand held there while the map scrolls to a fight's or a pointer's target), 0 nothing now. */
 int wide_rim_follow(int *x, int *y);
 void wide_rim_cancel(void);
 extern int wide_world_objects, wide_world_terrain;

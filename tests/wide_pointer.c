@@ -72,14 +72,37 @@ int main(void)
     vga_tag(0);
     assert(planar_read(0x8000) == 12 && last.shape[0][4] == 200);
 
-    /* Only the same sprite can supply pixels cut off by the guest edge. */
-    stroke.at_x = 319;
-    assert(wide_pointer_write(&stroke, 8*80+79, 3, 201));
-    wide_pointer_finish(&last, &stroke);
-    assert(last.mask[0][4] && last.shape[0][0] == 201);
-    stroke.kind++;
-    wide_pointer_finish(&last, &stroke);
-    assert(!last.mask[0][4]);
+    /* Only the same picture can supply pixels cut off by the guest edge. */
+    WidePointer whole = {.at_x=100, .at_y=100, .tip_x=100, .tip_y=100, .mode=2, .sprite=9, .have_shape=1};
+    whole.mask[0][0] = whole.mask[0][4] = whole.mask[4][0] = 1;
+    whole.shape[0][0] = 201; whole.shape[0][4] = 202; whole.shape[4][0] = 203;
+    WidePointer twin = whole, cut = {.at_x=319, .at_y=8, .tip_x=319, .tip_y=8, .mode=2, .sprite=9, .have_shape=1};
+    twin.shape[0][0] = 77; twin.mask[4][0] = 0;
+    wide_pointer_finish(&last, &whole);
+    wide_pointer_finish(&last, &twin);     /* (another picture in the same memory, under the same handle) */
+    cut.mask[0][0] = cut.mask[4][0] = 1;
+    cut.shape[0][0] = 201; cut.shape[4][0] = 203;
+    wide_pointer_finish(&last, &cut);
+    assert(last.mask[0][4] && last.shape[0][4] == 202 && last.at_x == 319);
+    cut.at_x = 40; cut.at_y = 199;
+    cut.mask[4][0] = 0; cut.mask[0][4] = 1; cut.shape[0][4] = 202;
+    wide_pointer_finish(&last, &cut);
+    assert(last.mask[4][0] && last.shape[4][0] == 203);
+    cut.shape[0][0] = 77;
+    wide_pointer_finish(&last, &cut);
+    assert(!last.mask[4][0]);
+    cut.kind++;
+    cut.shape[0][0] = 201;
+    wide_pointer_finish(&last, &cut);
+    assert(!last.mask[4][0] && last.shape[0][0] == 201);
+    /* A picture first seen cut is never taken for a whole one. */
+    cut.at_y = 198;
+    wide_pointer_finish(&last, &cut);
+    cut.at_y = 100; cut.mask[4][0] = 1; cut.shape[4][0] = 9;
+    wide_pointer_finish(&last, &cut);
+    cut.at_y = 199; cut.mask[4][0] = 0;
+    wide_pointer_finish(&last, &cut);
+    assert(last.mask[4][0] && last.shape[4][0] == 9);
 
     uint32_t pal[256] = {[201]=123, [255]=0xffffffff}, dst[80*100] = {0};
     wide_pointer_initial(&last, pal);

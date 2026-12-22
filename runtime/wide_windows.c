@@ -22,16 +22,23 @@ void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *
     for (unsigned i = 0; i < stack->count && i < WINDOW_STACK; i++) {
         PanelRect b = stack->boxes[i];
         for (int y = b.y < 0 ? 0 : b.y; y < b.y+b.h && y < 200; y++)
-            for (int x = b.x < 0 ? 0 : b.x; x < b.x+b.w && x < 320; x++) inside[y*320+x] = 1;
+            for (int x = b.x < 0 ? 0 : b.x; x < b.x+b.w && x < 320; x++) {
+                /* (a menu's box holds its own drop shadow, down and to the right: the corners
+                 * that leaves at the top right and the bottom left are the map's) */
+                int right = b.x+b.w-x <= WINDOW_NOTCH, left = x-b.x < WINDOW_NOTCH;
+                int top = y-b.y < WINDOW_NOTCH, foot = b.y+b.h-y <= WINDOW_NOTCH;
+                if (stack->bare[i] || b.w == 320 || !((right && top) || (left && foot))) inside[y*320+x] = 1;
+            }
     }
     static uint16_t queue[64000];
     unsigned head = 0, tail = 0;
-    /* Still the map: the same as before (0xFFFE, the game's own HUD, never is: kept). Where the
+    /* Still the map: the same as before (the game's own HUD in a box never is: kept). Where the
      * pointer was, in the drop shadow, always; in a box itself only if it shows the map's pixel
      * from under the pointer (WINDOW_UNDER_POINTER): the Look box opens beside the creature the
      * eye was on, and the eye's square, taken for map, cut a bite out of the box's edge. */
 #define SAME(i) (before[i] == 0xFFFF ? 1 : \
-                 (before[i] & WINDOW_UNDER_POINTER) && before[i] != 0xFFFE ? \
+                 before[i] & WINDOW_HUD ? !inside[i] && (before[i] & 0xFF) == live[i] : \
+                 before[i] & WINDOW_UNDER_POINTER ? \
                      !inside[i] || (before[i] & 0xFF) == live[i] : \
                  before[i] == live[i])
     for (int y = 0; y < 200; y++) for (int x = 0; x < 320; x++) {

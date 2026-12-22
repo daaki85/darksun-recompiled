@@ -23,6 +23,9 @@ static unsigned top_id;
 static WindowStack windows; /* any other stack: windows.count != 0 */
 
 
+/* A window's box as far as it is on the screen. The game places a turn's END MOVE menu 146
+ * pixels left of the member with no lower limit, so its left edge can be a few pixels past the
+ * screen's (its open service refuses only the right and bottom edges). */
 static int get_window(CPU *cpu, unsigned ptr, Window *w, unsigned *next)
 {
     unsigned at = (ptr >> 16)*16 + (ptr & 65535);
@@ -33,7 +36,9 @@ static int get_window(CPU *cpu, unsigned ptr, Window *w, unsigned *next)
                        (int16_t)mem_read16(cpu,seg,off+0x98),
                        mem_read16(cpu,seg,off+0xbe),mem_read16(cpu,seg,off+0xc0)};
     *next=mem_read32(cpu,seg,off+0xee);
-    return w->box.x>=0 && w->box.y>=0 && w->box.w>0 && w->box.h>0 &&
+    if (w->box.x<0) { w->box.w+=w->box.x; w->box.x=0; }
+    if (w->box.y<0) { w->box.h+=w->box.y; w->box.y=0; }
+    return w->box.w>0 && w->box.h>0 &&
            w->box.x+w->box.w<=320 && w->box.y+w->box.h<=200;
 }
 

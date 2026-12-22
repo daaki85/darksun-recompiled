@@ -35,6 +35,8 @@ cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${P
 "$out/wide_look"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_rim_panel" tests/wide_rim_panel.c $wide_srcs $sdl_libs
 "$out/wide_rim_panel"
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_rim_aim" tests/wide_rim_aim.c $wide_srcs $sdl_libs
+"$out/wide_rim_aim"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_busy_click" tests/wide_busy_click.c $wide_srcs $sdl_libs
 "$out/wide_busy_click"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_panel_busy" tests/wide_panel_busy.c $wide_srcs $sdl_libs
