@@ -1,0 +1,58 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "daaki85/darksun-recompiled",
+  "inputs": [
+    {
+      "id": "ds1",
+      "label": "Dark Sun: Shattered Lands — your game folder (the one with DSUN.EXE)",
+      "help": "GOG: the game's install folder (Dark Sun Shattered Lands, or Dark Sun). Steam: steamapps/common/Dungeons & Dragons Dark Sun Series/games/Dark Sun-ENG/GAME/DARKSUN.",
+      "formats": [{ "type": "folder" }],
+      "check": { "file": "DSUN.EXE" }
+    },
+    {
+      "id": "ds2",
+      "label": "Dark Sun: Wake of the Ravager — your game folder (the one with DSUN.EXE)",
+      "help": "GOG: the game's install folder (Dark Sun Wake of the Ravager, or Dark Sun 2). Steam: steamapps/common/Dungeons & Dragons Dark Sun Series/games/Dark Sun 2/GAME/RAVAGER.",
+      "formats": [{ "type": "folder" }],
+      "check": { "file": "DSUN.EXE" }
+    }
+  ],
+  "start": {
+    "program": ["dsun.exe", "dsun"]
+  },
+  "games": [
+    {
+      "id": "shatteredlands",
+      "name": "Dark Sun: Shattered Lands",
+      "inputs": ["ds1"],
+      "args": ["--game={input:ds1}"],
+      "saves": ["{data}/saves/shatteredlands"]
+    },
+    {
+      "id": "wakeofravager",
+      "name": "Dark Sun: Wake of the Ravager",
+      "inputs": ["ds2"],
+      "args": ["--game={input:ds2}"],
+      "saves": ["{data}/saves/wakeofravager"]
+    }
+  ],
+  "prepare": {
+    "program": ["dsun.exe", "dsun"],
+    "args": ["--prepare", "--game={input:ds1}", "--game={input:ds2}"],
+    "label": "Building the game's module from your copy"
+  },
+  "folders": {
+    "saves": [{ "path": "{data}/saves" }],
+    "logs": [{ "path": "{data}" }]
+  },
+  "saves": ["{data}/saves"],
+  "actions": [
+    {
+      "id": "saves",
+      "label": "Saves",
+      "help": "Saves of both games, made with the unmodded game.",
+      "open": "saves"
+    }
+  ]
+}

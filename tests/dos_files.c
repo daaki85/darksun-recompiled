@@ -27,7 +27,10 @@
  *   A host path too long for the runtime's room: AX=3 (path not found), never a path cut short to another file's.
  *   Names that differ only in case (SAVE01.SAV and save01.sav, a Linux folder): every spelling opens the one in
  *   capitals, the slot the Loader restores, whatever the folder's order (#255); a lone other spelling still opens.
- *   AH=4Eh, 4Fh lists such a name once, with the size of the file an open reads (#259). */
+ *   AH=4Eh, 4Fh lists such a name once, with the size of the file an open reads (#259).
+ *   A saves folder (dos_saves_dir): creates, writes, deletes and renames of the games' saves and rosters go there,
+ *   a save only in the game folder is read there and copied into the saves folder when opened to be written, and a
+ *   search of C:\ lists both folders' saves with the game folder's hidden copies left out. */
 #include "../runtime/wide.h"
 #include <assert.h>
 #include <stdarg.h>
@@ -657,6 +660,143 @@ int main(void)
             listed++;
         }
         assert(cpu.ax == 18 && listed == 1);
+    }
+
+    /* The saves folder (--data / RECOMPLAUNCHER_DATA): the games' saves and rosters live there, the
+     * game folder is read when it has a save the saves folder does not, and one opened to write is
+     * copied there first; everything else stays in the game folder. */
+    {
+        char saves[256]; snprintf(saves, sizeof saves, "%s/SAVES", top); assert(!mkdir(saves, 0755));
+        dos_saves_dir(saves);
+        char spath[300]; FILE *f; char buf[32]; size_t got;
+
+        /* SAVEnn.SAV is made in the saves folder, in capitals whatever spelling the game uses */
+        name_at(0x2000, 0x100, "C:\\SAVE01.SAV");
+        assert(!dos(0x3C, 0)); uint16_t h = cpu.ax;
+        memcpy(cpu.mem + 0x20100, "new save", 8); assert(!write_file(h, 0x2000, 0x100, 8));
+        cpu.bx = h; assert(!dos(0x3E, 0));
+        snprintf(spath, sizeof spath, "%s/SAVE01.SAV", saves);
+        f = fopen(spath, "rb"); assert(f); got = fread(buf, 1, sizeof buf, f); fclose(f);
+        assert(got == 8 && !memcmp(buf, "new save", 8));
+        assert(!get_file("SAVE01.SAV"));
+        name_at(0x2000, 0x100, "c:\\savq01.sav");                  /* the mod's QUICK page too */
+        assert(!dos(0x3C, 0)); cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
+        snprintf(spath, sizeof spath, "%s/SAVQ01.SAV", saves);
+        { struct stat st; assert(!stat(spath, &st)); }
+        assert(!get_file("SAVQ01.SAV"));
+        /* a file that is no save stays in the game folder */
+        name_at(0x2000, 0x100, "C:\\SAVE01.TXT");
+        assert(!dos(0x3C, 0)); cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
+        assert(get_file("SAVE01.TXT"));
+        snprintf(spath, sizeof spath, "%s/SAVE01.TXT", saves);
+        { struct stat st; assert(stat(spath, &st)); }
+
+        /* a save only in the game folder is read there ... */
+        put_file("SAVE02.SAV", "old save");
+        assert(!open_file("C:\\SAVE02.SAV")); h = cpu.ax;
+        cpu.mem[0x20100] = 0; assert(!read_file(h, 0x2000, 0x100, 8) && cpu.ax == 8);
+        assert(!memcmp(cpu.mem + 0x20100, "old save", 8));
+        cpu.bx = h; assert(!dos(0x3E, 0));
+        /* ... and opened to write, it is copied into the saves folder first; the game folder's stays as it was */
+        name_at(0x2000, 0x100, "C:\\SAVE02.SAV");
+        assert(!dos(0x3D, 2)); h = cpu.ax;
+        snprintf(spath, sizeof spath, "%s/SAVE02.SAV", saves);
+        f = fopen(spath, "rb"); assert(f); got = fread(buf, 1, sizeof buf, f); fclose(f);
+        assert(got == 8 && !memcmp(buf, "old save", 8));
+        memcpy(cpu.mem + 0x20100, "NEW", 3); assert(!write_file(h, 0x2000, 0x100, 3));
+        cpu.bx = h; assert(!dos(0x3E, 0));
+        assert(!strcmp(get_file("SAVE02.SAV"), "old save"));
+        f = fopen(spath, "rb"); assert(f); got = fread(buf, 1, sizeof buf, f); fclose(f);
+        assert(got == 8 && !memcmp(buf, "NEW save", 8));
+        /* 5Bh refuses a new save whose old copy is in the game folder */
+        put_file("SAVE05.SAV", "old");
+        name_at(0x2000, 0x100, "C:\\SAVE05.SAV");
+        assert(dos(0x5B, 0) && cpu.ax == 0x50);
+        snprintf(spath, sizeof spath, "%s/SAVE05.SAV", saves);
+        { struct stat st; assert(stat(spath, &st)); }
+
+        /* the roster and the mod's other save names go there as well */
+        name_at(0x2000, 0x100, "C:\\CHARSAVE.GFF");
+        assert(!dos(0x3C, 0)); h = cpu.ax;
+        memcpy(cpu.mem + 0x20100, "party", 5); assert(!write_file(h, 0x2000, 0x100, 5));
+        cpu.bx = h; assert(!dos(0x3E, 0));
+        snprintf(spath, sizeof spath, "%s/CHARSAVE.GFF", saves);
+        f = fopen(spath, "rb"); assert(f); got = fread(buf, 1, sizeof buf, f); fclose(f);
+        assert(got == 5 && !memcmp(buf, "party", 5));
+        assert(!get_file("CHARSAVE.GFF"));
+        name_at(0x2000, 0x100, "C:\\DARKRUN.GFF");
+        assert(!dos(0x3C, 0)); cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
+        snprintf(spath, sizeof spath, "%s/DARKRUN.GFF", saves);
+        { struct stat st; assert(!stat(spath, &st)); }
+
+        /* rename in the saves folder */
+        name_at(0x2000, 0x100, "C:\\SAVE06.SAV");
+        assert(!dos(0x3C, 0)); cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
+        name_at(0x2000, 0x100, "C:\\SAVE06.SAV"); name_at(0x2000, 0x200, "C:\\SAVE07.SAV");
+        assert(!dos(0x56, 0));
+        snprintf(spath, sizeof spath, "%s/SAVE06.SAV", saves); { struct stat st; assert(stat(spath, &st)); }
+        snprintf(spath, sizeof spath, "%s/SAVE07.SAV", saves); { struct stat st; assert(!stat(spath, &st)); }
+        assert(!get_file("SAVE07.SAV"));
+
+        /* a search of C:\ lists the saves folder's saves and the game folder's old ones, once each */
+        name_at(0x2000, 0x100, "C:\\SAVE03.SAV");
+        assert(!dos(0x3C, 0)); h = cpu.ax;
+        memcpy(cpu.mem + 0x20100, "abcde", 5); assert(!write_file(h, 0x2000, 0x100, 5));
+        cpu.bx = h; assert(!dos(0x3E, 0));
+        put_file("SAVE03.SAV", "old");
+        put_file("SAVE04.SAV", "legacy");
+        int seen1 = 0, seen2 = 0, seen3 = 0, seen4 = 0, seen5 = 0, seen7 = 0;
+        for (int cf = find_first("C:\\SAVE??.SAV", 0); !cf; cf = find_next()) {
+            const char *nm = found(); uint32_t size; memcpy(&size, cpu.mem + 0x10000 + 0x80 + 0x1A, 4);
+            if (!strcmp(nm, "SAVE01.SAV")) { assert(size == 8); seen1++; }
+            else if (!strcmp(nm, "SAVE02.SAV")) { assert(size == 8); seen2++; }
+            else if (!strcmp(nm, "SAVE03.SAV")) { assert(size == 5); seen3++; }
+            else if (!strcmp(nm, "SAVE04.SAV")) { assert(size == 6); seen4++; }
+            else if (!strcmp(nm, "SAVE05.SAV")) { assert(size == 3); seen5++; }
+            else if (!strcmp(nm, "SAVE07.SAV")) { assert(size == 0); seen7++; }
+            else assert(0);
+        }
+        assert(cpu.ax == 18 && seen1 == 1 && seen2 == 1 && seen3 == 1 && seen4 == 1 && seen5 == 1 && seen7 == 1);
+
+        /* a save only in the game folder, renamed, moves into the saves folder; a taken name stays refused */
+        put_file("SAVE09.SAV", "legacy save");
+        name_at(0x2000, 0x100, "C:\\SAVE09.SAV"); name_at(0x2000, 0x200, "C:\\SAVE10.SAV");
+        assert(!dos(0x56, 0));
+        assert(!get_file("SAVE09.SAV") && !get_file("SAVE10.SAV"));
+        snprintf(spath, sizeof spath, "%s/SAVE10.SAV", saves);
+        f = fopen(spath, "rb"); assert(f); got = fread(buf, 1, sizeof buf, f); fclose(f);
+        assert(got == 11 && !memcmp(buf, "legacy save", 11));
+        name_at(0x2000, 0x100, "C:\\SAVE10.SAV"); name_at(0x2000, 0x200, "C:\\SAVE04.SAV");
+        assert(dos(0x56, 0) && cpu.ax == 5);
+        { struct stat st; assert(!stat(spath, &st)); }
+
+        /* setting a save's attributes works on a copy in the saves folder, never on the game folder's */
+        put_file("SAVE08.SAV", "locked");
+        name_at(0x2000, 0x100, "C:\\save08.sav");
+        cpu.cx = 0x21; assert(!dos(0x43, 1));
+        char gpath[300]; snprintf(gpath, sizeof gpath, "%s/SAVE08.SAV", dir);
+        snprintf(spath, sizeof spath, "%s/SAVE08.SAV", saves);
+        struct stat gst, sst;
+        assert(!stat(gpath, &gst) && (gst.st_mode & S_IWUSR));
+        assert(!stat(spath, &sst) && !(sst.st_mode & S_IWUSR));
+        f = fopen(spath, "rb"); assert(f); got = fread(buf, 1, sizeof buf, f); fclose(f);
+        assert(got == 6 && !memcmp(buf, "locked", 6));
+        name_at(0x2000, 0x100, "C:\\SAVE08.SAV");
+        assert(!dos(0x43, 0) && cpu.cx == 0x21);
+
+        /* delete takes the saves folder's copy and the game folder's old one; what is in neither is not there */
+        put_file("SAVE02.SAV", "old save");
+        name_at(0x2000, 0x100, "C:\\save02.sav");
+        assert(!dos(0x41, 0));
+        assert(!get_file("SAVE02.SAV"));
+        snprintf(spath, sizeof spath, "%s/SAVE02.SAV", saves);
+        { struct stat st; assert(stat(spath, &st)); }
+        name_at(0x2000, 0x100, "C:\\SAVE01.SAV");
+        assert(!dos(0x41, 0));
+        snprintf(spath, sizeof spath, "%s/SAVE01.SAV", saves);
+        { struct stat st; assert(stat(spath, &st)); }
+        assert(dos(0x41, 0) && cpu.ax == 2);
+        dos_saves_dir(NULL);
     }
 
     /* AH=67h, set the handle count: DOS 3.3 and later take it (the runtime's table is its own size) */

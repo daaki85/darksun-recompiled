@@ -51,11 +51,12 @@ static int is_unbuilt(const GameDesc *g) { return g->dispatch == NULL; }   /* a 
  * again rather than run: 2 since the game loads at 00A0h (it was 0810h; 2026-12-01). */
 #define DS_BUILD_FORMAT 2
 
-/* Prefer the release folder, including when only its kept slot survived. */
+/* Prefer the release folder, including when only its kept slot survived. Under --data (or
+ * RECOMPLAUNCHER_DATA) the modules live only there, so the program folder stays untouched. */
 static const char *module_root(const char *tag)
 {
-    const char *roots[] = { g_base, "" };
-    for (int i = 0; i < 2; i++) {
+    const char *roots[] = { g_data, strcmp(g_data, g_base) ? NULL : "" };
+    for (int i = 0; i < 2 && roots[i]; i++) {
         char path[1400];
         struct stat st;
         snprintf(path, sizeof path, "%sbuild/%s/%s", roots[i], tag, module_file());
@@ -63,7 +64,7 @@ static const char *module_root(const char *tag)
         snprintf(path, sizeof path, "%sbuild/previous/%s/%s", roots[i], tag, module_file());
         if (!stat(path, &st)) return roots[i];
     }
-    return g_base;
+    return g_data;
 }
 
 static unsigned long crc32_file(const char *path, long *size)   /* zlib's CRC-32 (the builder's zlib.crc32) */
@@ -374,9 +375,30 @@ int ask(int headless, const GameDesc *g, const char *text, const char *no)
  * line per tick in --progress-pipe mode. Keep the diagnostic for tell_player. */
 typedef struct {
     BuildMeter *meter;
+    int prepare;                 /* --prepare: progress lines as `progress <0-1> <text>`, the rest on stderr */
     char line[2048], error[768];
     size_t used;
 } BuildOutput;
+
+/* A builder progress line (`NN% | step ...`) as RecompLauncher's `progress 0.NN <text>`. */
+static int prepare_progress(const char *line)
+{
+    size_t k = strspn(line, "0123456789");
+    if (!k || k > 3 || line[k] != '%' || strncmp(line + k, "% | step ", 9)) return 0;
+    int pct = atoi(line);
+    if (pct < 0 || pct > 100) return 0;
+    const char *in = line + k + 4;             /* (past "NN% | ") */
+    char text[2048];
+    size_t n = 0;
+    while (*in && n + 3 < sizeof text) {
+        if (!strncmp(in, " | ", 3)) { text[n++] = ','; text[n++] = ' '; in += 3; }
+        else text[n++] = *in++;
+    }
+    text[n] = 0;
+    printf("progress %d.%02d %s\n", pct / 100, pct % 100, text);
+    fflush(stdout);
+    return 1;
+}
 
 static void consume(BuildOutput *b, const char *data, size_t size)
 {
@@ -387,7 +409,9 @@ static void consume(BuildOutput *b, const char *data, size_t size)
             continue;
         }
         b->line[b->used] = 0;
-        meter_update(b->meter, b->line);
+        if (b->prepare) {
+            if (!prepare_progress(b->line) && *b->line) fprintf(stderr, "%s\n", b->line);
+        } else if (b->meter) meter_update(b->meter, b->line);
         if (!strncmp(b->line, "The build stopped: ", 19))
             SDL_strlcpy(b->error, b->line + 19, sizeof b->error);
         else if (*b->error && *b->line && strncmp(b->line, "(The whole log", 14)) {
@@ -424,7 +448,7 @@ static int pipe_builder(BuildOutput *b, char *cmd)
     for (;;) {
         char buf[4096];
         DWORD avail = 0, n;
-        meter_update(b->meter, NULL);
+        if (b->meter) meter_update(b->meter, NULL);
         if (PeekNamedPipe(rd, NULL, 0, NULL, &avail, NULL) && avail &&
             ReadFile(rd, buf, sizeof buf, &n, NULL) && n) {
             consume(b, buf, n);
@@ -458,15 +482,14 @@ static int pipe_builder(BuildOutput *b, char *const args[])
     struct pollfd p = { fd[0], POLLIN, 0 };
     int status = 0, exited = 0;
     for (;;) {
-        meter_update(b->meter, NULL);
+        if (b->meter) meter_update(b->meter, NULL);
         int ready = poll(&p, 1, exited ? 0 : 40);
         if (ready < 0 && errno == EINTR) continue;
         if (ready > 0 && (p.revents & POLLIN)) {
             char buf[4096];
             ssize_t n = read(fd[0], buf, sizeof buf);
             if (n > 0) {
-                fwrite(buf, 1, n, stdout);
-                fflush(stdout);
+                if (!b->prepare) { fwrite(buf, 1, n, stdout); fflush(stdout); }
                 consume(b, buf, n);
                 continue;
             }
@@ -520,7 +543,7 @@ static int run_builder(const char *root, const char *tag, const char *game_dir, 
     }
     fprintf(stderr, "[main] building: %s\n", cmd);
     fflush(stderr);
-    if (b->meter) {
+    if (b->meter || b->prepare) {
         int rc = pipe_builder(b, cmd);
         if (rc >= 0) return rc;
         meter_close(b->meter);
@@ -560,11 +583,14 @@ static int run_builder(const char *root, const char *tag, const char *game_dir, 
     for (int i = 0; i < next; i++) fprintf(stderr, " %s", args[i]);
     fputc('\n', stderr);
     fflush(stderr);
-    if (b->meter) {
-        args[next] = "--progress-pipe";
-        args[next + 1] = NULL;
+    if (b->meter || b->prepare) {
+        int pipe_at = next;
+        args[next++] = "--progress-pipe";
+        if (b->prepare) args[next++] = "--no-pause";
+        args[next] = NULL;
         int rc = pipe_builder(b, args);
         if (rc >= 0) return rc;
+        next = pipe_at;
         args[next] = NULL;
         meter_close(b->meter);
         b->meter = NULL;
@@ -595,8 +621,9 @@ static const char *builder_python_missing(const char *root)
 
 /* The chosen game's translated code: its module, built first if it is missing or was made from
  * other files (the mod's helper or patched game of another release). Returns the game, ready, or
- * NULL (said why). FORCE: build it again whatever. */
-const GameDesc *build_module(const GameDesc *g, int headless, int force, const char **selected_dir)
+ * NULL (said why). FORCE: build it again whatever. SINK: where --prepare takes the builder's
+ * output, or NULL for the window. */
+static const GameDesc *build_module_impl(const GameDesc *g, int headless, int force, const char **selected_dir, BuildOutput *sink)
 {
     for (int i = 0; i < g_nbuiltin_games; i++) if (g_builtin_games[i] == g) return g;   /* linked in: never rebuilt */
     extern const char *g_cd_dir;
@@ -610,7 +637,7 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
         snprintf(patched, sizeof patched, "%s/%s", g_cd_dir, patched_name(g));
     }
     static char out[1400];  /* also returned to main, which reads this module's image */
-    snprintf(out, sizeof out, "%sbuild/%s", g_base, g->tag);
+    snprintf(out, sizeof out, "%sbuild/%s", g_data, g->tag);
     const char *base = module_root(g->tag);
     char dir[1400];
     snprintf(dir, sizeof dir, "%sbuild/%s", base, g->tag);
@@ -668,11 +695,11 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
             text = strings_changed(kept, g_game_dir);
             more = found_more(kept);
         }
-        if (usable && !strcmp(base, g_base) && (current || !last_was_kept)) build_previous = 1;
+        if (usable && !strcmp(base, g_data) && (current || !last_was_kept)) build_previous = 1;
     }
     if (build_previous)
-        snprintf(out, sizeof out, "%sbuild/previous/%s", g_base, g->tag);
-    snprintf(marker, sizeof marker, "%sbuild/%s/using-previous", g_base, g->tag);
+        snprintf(out, sizeof out, "%sbuild/previous/%s", g_data, g->tag);
+    snprintf(marker, sizeof marker, "%sbuild/%s/using-previous", g_data, g->tag);
     const char *root = builder_root();
     if (!root) {
         fprintf(stderr, "[main] %s not built, and no builder folder beside this program\n", g->title);
@@ -743,15 +770,17 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
         g = k;
     }
     const char *game_dir = g_game_dir;
-    BuildOutput output = {0};
-    if (!headless) output.meter = meter_open(g->title, mod);
-    int rc = run_builder(root, g->tag, game_dir ? game_dir : "", mod ? g_cd_dir : NULL, out, headless, &output);
-    meter_close(output.meter);
+    BuildOutput local = {0};
+    BuildOutput *output = sink ? sink : &local;
+    if (!headless) output->meter = meter_open(g->title, mod);
+    int rc = run_builder(root, g->tag, game_dir ? game_dir : "", mod ? g_cd_dir : NULL, out, headless, output);
+    meter_close(output->meter);
+    output->meter = NULL;
     if (rc != 0) {
         char log[1500];
         snprintf(log, sizeof log, "%s/build.log", out);
         fprintf(stderr, "[main] %s not built: the builder stopped with code %d\n", g->title, rc);
-        tell_player(headless, g, "The build stopped", *output.error ? output.error : "The builder stopped before the game was made.\n"
+        tell_player(headless, g, "The build stopped", *output->error ? output->error : "The builder stopped before the game was made.\n"
              "* Its window, or its log, says why.", log);
         return NULL;
     }
@@ -773,6 +802,33 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
     if (mod) remember_slot(marker, build_previous);
     *selected_dir = out;
     return b;
+}
+
+const GameDesc *build_module(const GameDesc *g, int headless, int force, const char **selected_dir)
+{
+    return build_module_impl(g, headless, force, selected_dir, NULL);
+}
+
+int prepare_game(const GameDesc *g, const char *game_dir)
+{
+    g_game_dir = game_dir;
+    if (game_built(g, NULL, game_dir)) {
+        printf("progress 1 Already built\n");
+        fflush(stdout);
+        return 0;
+    }
+    printf("progress 0 Building %s\n", g->title);
+    fflush(stdout);
+    const char *mine = NULL;
+    BuildOutput output = {0};
+    output.prepare = 1;
+    if (!build_module_impl(g, 1, 0, &mine, &output)) {
+        if (*output.error) { fprintf(stderr, "The build stopped: %s\n", output.error); fflush(stderr); }
+        return 1;
+    }
+    printf("progress 1 Built\n");
+    fflush(stdout);
+    return 0;
 }
 
 /* Build both, without the mod: both games built, this program started again with no arguments, so

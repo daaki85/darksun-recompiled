@@ -137,6 +137,7 @@ uint16_t code_name_of(uint16_t seg);
 void code_shadow_range(uint32_t *lo, uint32_t *hi);    /* the part of the memory array the modules' code is in (none: lo == hi) */           /* a module's name for the segment the image gave it (the segment itself if none) */
 void dos_set_psp(uint16_t psp);
 void dos_mount(const char *name, const char *dir);   /* C:\<name> stands for this host folder */
+void dos_saves_dir(const char *dir);                 /* the saves' folder in place of the game folder (NULL: none) */
 
 /* ---- the machine ---------------------------------------------------------- */
 extern CPU *g_cpu;

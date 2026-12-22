@@ -187,8 +187,11 @@ cd darksun-recompiled
 ```
 
 RecompLauncher installs the AppImage itself: it unpacks the AppImage into its library and runs its
-`AppRun`. To start the AppImage by hand, unpack it first, because the program writes the game's
-build beside itself and an AppImage mounted by FUSE is read-only:
+`AppRun`. Its Easy Setup asks for each game's folder (the one with `DSUN.EXE`) and runs
+`dsun --prepare` to build that game's module without a window; the tile then starts straight into
+the game, and its settings, build, log and saves stay in RecompLauncher's data folder for it (below).
+To start the AppImage by hand, unpack it first, because the program writes the game's build beside
+itself and an AppImage mounted by FUSE is read-only:
 
 ```sh
 chmod +x ~/Downloads/darksun-recompiled-linux-x64.AppImage
@@ -254,7 +257,8 @@ mod's) beside the program. Measured times, dated, are kept in
 [research/FIRST-BUILD-TIMES.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/research/FIRST-BUILD-TIMES.md).
 
 What it makes goes into `build/<game>` beside the program (`ds1`, `ds2`, `ct`
-for the party transfer, and `ds1o` and `ds2o` for the Obsidian Edition):
+for the party transfer, and `ds1o` and `ds2o` for the Obsidian Edition), or under the `--data`
+folder when one is given (as RecompLauncher starts it):
 the memory image, the translated code, and the game's code compiled, `game.dll` on Windows and
 `game.so` on Linux. Nothing is downloaded and nothing is sent anywhere. The mod's two
 games are built again by themselves when the mod is updated to a new
@@ -313,7 +317,14 @@ remembered. The picker lights the button chosen last time (`pick=` in `dsun.ini`
 
 These skip the picker:
 
-- `dsun --game <folder>` starts the game in that folder.
+- `dsun --game <folder>` (or `dsun --game=<folder>`) starts the game in that folder.
+- `dsun --prepare --game=<folder>` (RecompLauncher's setup step) builds the game's module without
+  a window, printing `progress 0.NN <text>` lines, and says `progress 1 Already built` when the
+  module is current.
+- `--data <folder>` (or `RECOMPLAUNCHER_DATA`, which RecompLauncher sets) keeps everything the
+  program writes under that folder: `dsun.ini`, `build/`, `cache/` (the unpacked CD), `dsun.log`
+  and the saves (`saves/shatteredlands` and `saves/wakeofravager`). Without it they are beside the
+  program and in the game folder, as below.
 - `dsun --transfer` starts SSI's party transfer utility directly, the picker's **SSI transfer**
   ([Taking a party to Wake of the Ravager](#taking-a-party-to-wake-of-the-ravager)). It knows only
   the original game's items: with the Obsidian Edition use the picker's **Obsidian Loader**
@@ -342,8 +353,10 @@ program or the current folder); the program builds it when it is missing.
 
 The program writes a log of what it does. On Windows it is `dsun.log`
 beside `dsun.exe`, written on every start (the start before is kept as
-`dsun-previous.log`), or `%TEMP%\dsun.log` when the program's folder can't be written. On
-Linux it is the standard error; to keep it, redirect it:
+`dsun-previous.log`), or `%TEMP%\dsun.log` when the program's folder can't be written. With
+`--data` or `RECOMPLAUNCHER_DATA` it is `dsun.log` in the data folder on both systems, the start
+before kept as `dsun-previous.log`. On Linux without a data folder it is the standard error; to
+keep it, redirect it:
 
 ```
 ./dsun --game ~/"GOG Games/Dark Sun Shattered Lands" 2> log.txt
@@ -360,8 +373,9 @@ every line: otherwise each place in the program writes at most 300.
 game asks for its CD audio tracks, and unpacks the data files from
 `game.gog` by itself the first time it starts the game, into a folder
 called `cd` inside the game folder (264 files, 90 MB, a few seconds). That
-folder is the game's drive D: from then on. Nothing to install for it; the
-game folder must be writable for that first start. The log says
+folder is the game's drive D: from then on. With `--data` or `RECOMPLAUNCHER_DATA` it is unpacked
+into `cache/ds2` under the data folder instead, so the game folder stays untouched. Nothing to
+install for it; the folder it unpacks into must be writable for that first start. The log says
 `unpacking the CD's files from ... (once)` when it does it, and `no .../cd
 and no game.gog: the CD's files are missing` when it finds neither. If
 the unpacking fails, the game does not start without its CD: a window,
@@ -431,6 +445,13 @@ The games save where they always did: `SAVE01.SAV` to `SAVE10.SAV` in the game f
 `CHARSAVE.GFF` (the roster of characters). The files are in the same format as DOSBox's, so a game
 saved here loads in DOSBox and the other way round; but each engine may read its own copy, so read
 [Switching engines or the mod](#switching-engines-or-the-mod) before you change how you play.
+
+With `--data <folder>` or `RECOMPLAUNCHER_DATA` (how RecompLauncher starts the program), saves and
+rosters are kept in `<data>/saves/shatteredlands` or `<data>/saves/wakeofravager` instead, and the
+game's folder is left untouched: a save already in the game folder is still read when the saves
+folder has none, and is copied into the saves folder when the game writes it. The files mapped are
+`SAVE01.SAV` to `SAVE10.SAV` (and the mod's `SAVB`, `SAVC`, `SAVD` and `SAVQ` pages),
+`CHARSAVE.GFF`, `DARKSAVE.GFF` and `DARKRUN.GFF`.
 
 Back your saves up now and then. The program is an alpha, and an error
 past the tested part of the game could leave a half-written file.
