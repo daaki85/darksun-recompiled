@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The guides tested as a new player, and put right**
+- Where to unzip the program for the Obsidian Edition (inside the mod's folder), what the Linux download
+  of 0.2.7 needs and what comes with 0.2.8, saving in Wake of the Ravager, its `cloud_saves`, the starting
+  files of a game unpacked with `innoextract`, what Rebuild does (it asks first), and the size of a build.
+
 **The Obsidian Edition comes with the program**
 - Each release has the mod in its `obsidian-edition` folder, and a Python with Tk that runs its Loader, so
   the picker's OBSIDIAN EDITION buttons work with nothing else to install. A mod the player put beside
@@ -38,6 +43,14 @@ What changed, newest first. The dates are the commits'.
   still read and is copied into the saves folder before it is written; creates, deletes, renames
   and searches use the saves folder with the game folder's older copies hidden. Without it,
   everything stays beside the program and in the game folder as before.
+
+**A memory pass: sound blocks and the wide view's item box** (both games)
+- A sound could stop dead: when the Sound Blaster told the game that one block had ended, and the game started the
+  next at once, the end of the first block could cancel the second. The block is now closed before the game is told.
+  The game's writes to the card also wait for the sound device's own turn, so an address or a block's start is never
+  read half made (`tests/sb_dsp.c`).
+- The wide view's item box kept 18 rows for an item whose lines can make more, so an item with very many properties
+  wrote past them. It now has room for every row, and stops at the last (`tests/wide_item_rows.c`).
 
 **A Linux release that needs nothing installed, as a tarball and an AppImage**
 - `darksun-recompiled-linux-x64.tar.gz` now carries what the builder and the program need, as the
