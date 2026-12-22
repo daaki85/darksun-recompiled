@@ -1053,6 +1053,9 @@ int wide_creation_press(int wx, int wy, int button)
     int k = pick_button_at(wx, wy);
     if (k < 0) return 0;
     if (!pick_due_count(k)) return 1;
+    /* (its window is on its way up: a double click's second press, kept, threw away the picks then made and
+     * opened the window again) */
+    if (own_window) return 1;
     npicks[k] = 0;                             /* (a second click: that kind's picks start over) */
     run_kind = k + 1;                          /* (the game's window, from the guest's thread) */
     return 1;
