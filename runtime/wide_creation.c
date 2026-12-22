@@ -731,9 +731,7 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
         shape_box = pick_box;
         shape_at = now;
     }
-    for (int i = 0; i < 64000; i++)
-        if (now - shape_at < PICK_SHAPE_MS) shape[i] |= mask[i];
-        else mask[i] &= shape[i];
+    window_outline(shape, mask, &pick_box, &shape_at, now, PICK_SHAPE_MS);
     window_paint(dst, pal, live, mask, pointer, &stack);
     return 1;
 }
@@ -1053,6 +1051,9 @@ int wide_creation_press(int wx, int wy, int button)
     int k = pick_button_at(wx, wy);
     if (k < 0) return 0;
     if (!pick_due_count(k)) return 1;
+    /* (its window is on its way up: a double click's second press, kept, threw away the picks then made and
+     * opened the window again) */
+    if (own_window) return 1;
     npicks[k] = 0;                             /* (a second click: that kind's picks start over) */
     run_kind = k + 1;                          /* (the game's window, from the guest's thread) */
     return 1;

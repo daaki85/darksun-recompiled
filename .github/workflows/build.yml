@@ -165,11 +165,16 @@ jobs:
           xvfb-run -n 97 python3 tests/quit_window.py ds1 & sl=$!
           xvfb-run -n 98 python3 tests/quit_window.py ds2
           wait $sl
+      # (the build window, and which build is played or made again: they run the program itself, so the unit
+      # tests above skip them. No game is needed: a run without the secret has them too)
+      - name: The program with no game in it, its build window and its choice of build
+        run: |
+          cmake -S . -B build/cmake-modules -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME_BUILDS=none >/dev/null
+          cmake --build build/cmake-modules
+          DS_METER_EXE=$PWD/build/cmake-modules/dsun python3 -m unittest -v tests/unit/test_build_meter.py tests/unit/test_build_choice.py
       - name: The program with no game in it, building Shattered Lands' module as a player's does
         run: |
           [ -f build/cmake/dsun ] || exit 0
-          cmake -S . -B build/cmake-modules -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME_BUILDS=none >/dev/null
-          cmake --build build/cmake-modules
           ./build/cmake-modules/dsun --headless --build-only --game game/ds1
           DSUN=$PWD/build/cmake-modules/dsun DS_MOD=$PWD/mod/obsidian-edition python3 tests/run.py -j 2 menu create
           DS_METER_EXE=$PWD/build/cmake-modules/dsun python3 -m unittest -v tests.unit.test_build_meter tests.unit.test_prepare tests.unit.test_start_mod tests.unit.test_mod_beside
