@@ -98,21 +98,44 @@ static const char *stamp_value(const char *dir, const char *key)   /* built-from
     return hit;
 }
 
+/* DIR/NAME in whatever case the folder has it, as it is spelt here first (build_game.py's find). */
+static int file_in(const char *dir, const char *name, char *path, size_t size)
+{
+    struct stat st;
+    snprintf(path, size, "%s/%s", dir, name);
+    if (!stat(path, &st)) return 1;
+    int found = 0;
+    DIR *d = opendir(dir);
+    struct dirent *e;
+    while (d && !found && (e = readdir(d)))
+        if (!strcasecmp(e->d_name, name)) { snprintf(path, size, "%s/%s", dir, e->d_name); found = 1; }
+    if (d) closedir(d);
+    return found;
+}
+
+/* A plain game's own program is not the one its module was made from: another file of the same size
+ * (a patched or translated DSUN.EXE, or GOG's put back over one), which the game's folder is still
+ * recognised by. The module holds the program's code and text, so the old one played on whatever
+ * was in the folder. (The mod's games are made from the Loader's patched copy: "patched".) */
+static int program_changed(const char *dir, const char *tag, const char *game_dir)
+{
+    const char *exe = !strcmp(tag, "ds1") || !strcmp(tag, "ds2") ? "DSUN.EXE" : !strcmp(tag, "ct") ? "CHARTRAN.EXE" : NULL;
+    char path[1400], want[64];
+    if (!exe || !game_dir || !file_in(game_dir, exe, path, sizeof path)) return 0;
+    long size; unsigned long crc = crc32_file(path, &size);
+    snprintf(want, sizeof want, "%ld %08lx", size, crc);
+    const char *v = stamp_value(dir, "source");
+    return v && size >= 0 && strcmp(v, want) != 0;
+}
+
 /* A translation's text for the game's program (tools/game_strings.py), beside its DSUN.EXE: the
  * build took it in, so one made with another (or none) is made again. built-from.txt has
  * strings=none, or the file's size and CRC-32; a build from before the key had none. */
 #define STRINGS_FILE "DSUN_STRINGS.TXT"
 static int strings_changed(const char *dir, const char *game_dir)   /* GAME_DIR: the game's folder (NULL: no text) */
 {
-    char path[1400] = "", want[64] = "none";
-    if (game_dir) {
-        DIR *d = opendir(game_dir);
-        struct dirent *e;
-        while (d && (e = readdir(d)))
-            if (!strcasecmp(e->d_name, STRINGS_FILE)) { snprintf(path, sizeof path, "%s/%s", game_dir, e->d_name); break; }
-        if (d) closedir(d);
-    }
-    if (path[0]) { long size; unsigned long crc = crc32_file(path, &size); if (size >= 0) snprintf(want, sizeof want, "%ld %08lx", size, crc); }
+    char path[1400], want[64] = "none";
+    if (game_dir && file_in(game_dir, STRINGS_FILE, path, sizeof path)) { long size; unsigned long crc = crc32_file(path, &size); if (size >= 0) snprintf(want, sizeof want, "%ld %08lx", size, crc); }
     const char *v = stamp_value(dir, "strings");
     return strcmp(v ? v : "none", want) != 0;
 }
@@ -201,13 +224,14 @@ static const char *helper_name(const GameDesc *g)
 static const char *patched_name(const GameDesc *g) { return !strcmp(g->tag, "ds2o") ? "DSUNLOG2.EXE" : "DSUNLOG.EXE"; }
 
 /* Is the build in DIR one that today's files make: complete, from this builder, made from HELPER and
- * PATCHED (the mod's helper and patched game; NULL: not asked) and from GAME_DIR's translation, or
- * none? build_module asks it of the second slot, game_built of both. */
+ * PATCHED (the mod's helper and patched game; NULL: not asked), from GAME_DIR's own program (a plain
+ * game's) and from its translation, or none? build_module asks it of the second slot, game_built of both. */
 static int slot_matches(const char *dir, const char *tag, const char *helper, const char *patched, const char *game_dir)
 {
     return complete_build(dir) && current_module(dir, tag)
         && (!helper || stamp_matches_file(dir, "helper", helper))
         && (!patched || stamp_matches_file(dir, "patched", patched))
+        && !program_changed(dir, tag, game_dir)
         && !strings_changed(dir, game_dir);
 }
 
@@ -620,8 +644,9 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
     int helper_same = usable && mod && stamp_matches_file(dir, "helper", helper);
     int stale = usable && mod && (!helper_same || !stamp_matches_file(dir, "patched", patched));
     int text = usable && strcmp(g->tag, "ct") && strings_changed(dir, g_game_dir);
+    int program = usable && program_changed(dir, g->tag, g_game_dir);
     int more = usable && found_more(dir);
-    if (usable && !stale && !text && !more && !force) {
+    if (usable && !stale && !program && !text && !more && !force) {
         if (mod) remember_slot(marker, 0);
         snprintf(out, sizeof out, "%s", dir);
         *selected_dir = out;
@@ -684,7 +709,10 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
     const char *why = builder_python_missing(root);
     if (why) { tell_player(headless, g, "The builder can't start", why, NULL); if (kept_game) module_unload(kept_game); return NULL; }
     char msg[1600];
-    if (text && !stale) snprintf(msg, sizeof msg, "The translation's %s beside %s has changed since this game was made.\n"
+    if (program) snprintf(msg, sizeof msg, "%s in the game's folder has changed since this game was made.\n"
+                       "* Dark Sun Recompiled makes it again from the new one: a few minutes, once.\n"
+                       "* A window shows how far it has got.", g->exe);
+    else if (text && !stale) snprintf(msg, sizeof msg, "The translation's %s beside %s has changed since this game was made.\n"
                        "* Dark Sun Recompiled makes it again with the new text: a few minutes, once.\n"
                        "* A window shows how far it has got.", STRINGS_FILE, g->exe);
     else if (more && !stale) snprintf(msg, sizeof msg, "Last time this game reached routines its build had missed.\n"
@@ -706,7 +734,7 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
                   "* Nothing is sent anywhere.");
     /* No to a build that can be played as it is (current, only missing routines a run reached, or
      * a Rebuild asked for): Just launch (Daaki, 2026-12-08); otherwise Not now, which ends here. */
-    int playable = kept_game || (usable && !stale && !text && (more || force) && compare == dir);
+    int playable = kept_game || (usable && !stale && !program && !text && (more || force) && compare == dir);
     int answer = ask(headless, g, msg, playable ? "Just launch" : "Not now");
     if (answer == 2) g_build_both_chosen = 1;
     if (!answer) {

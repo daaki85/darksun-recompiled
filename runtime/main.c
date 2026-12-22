@@ -814,8 +814,12 @@ int main(int argc, char **argv)
     games_init();
     if (transfer) g_game = transfer_setup(ds1, ds2, headless);
     else if (mod) g_game = mod_setup(mod, headless);
-    else if (g_game_dir) g_game = game_in(g_game_dir);
-    else g_game = choose_game(headless);
+    else if (g_game_dir) {
+        g_game = game_in(g_game_dir);
+        if (!g_game) tell_player(headless, NULL, "That isn't the game's folder", "The folder given with --game has no DSUN.EXE this program knows.\n"
+                                 "* It knows the ones GOG sells: Shattered Lands and Wake of the Ravager.\n"
+                                 "* Give the folder with DSUN.EXE in it.", NULL);
+    } else g_game = choose_game(headless);
     if (!g_game) {                           /* (said why, or the player closed the picker; a line in the log either way) */
         fprintf(stderr, "[main] no game to start%s%s\n", g_game_dir ? ": none known in " : "", g_game_dir ? g_game_dir : "");
         return 1;
