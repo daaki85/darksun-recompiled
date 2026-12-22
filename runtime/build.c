@@ -50,6 +50,12 @@ static int is_unbuilt(const GameDesc *g) { return g->dispatch == NULL; }   /* a 
  * The format goes up when the image's layout changes, so a module made by an older builder is made
  * again rather than run: 2 since the game loads at 00A0h (it was 0810h; 2026-12-01). */
 #define DS_BUILD_FORMAT 2
+/* What the translated code does for this program, beside what the game's own code did: it goes up
+ * when a module made before would run wrong here though its layout is the same (build_game.py's CODE;
+ * RELEASE.md, "Before tagging"). 1: the plain games' code says when it draws the pointer
+ * (PORT_POINTER_TAG), which the wide view's pointer needs since 2026-12-20; one made by 0.2.7 left a
+ * second pointer on the menus. (And the shop price site's number read as a number, 2026-12.) */
+#define DS_BUILD_CODE 1
 
 /* Prefer the release folder, including when only its kept slot survived. */
 static const char *module_root(const char *tag)
@@ -187,12 +193,12 @@ static void remember_slot(const char *marker, int previous)
     } else remove(marker);
 }
 
-static int current_module(const char *dir, const char *tag)
+static int current_module(const char *dir)
 {
-    const char *format = stamp_value(dir, "format");
-    if (!format || atoi(format) != DS_BUILD_FORMAT) return 0;
-    /* Older SL mod modules decoded the shop price site's number as an instruction. */
-    return strcmp(tag, "ds1o") || stamp_value(dir, "shop_price_site");
+    const char *v = stamp_value(dir, "format");
+    if (!v || atoi(v) != DS_BUILD_FORMAT) return 0;
+    v = stamp_value(dir, "code");
+    return v && atoi(v) == DS_BUILD_CODE;
 }
 
 void games_init(void)
@@ -207,7 +213,7 @@ void games_init(void)
         char dir[1400];
         snprintf(dir, sizeof dir, "%sbuild/%s", module_root(KNOWN[k].tag), KNOWN[k].tag);
         char why[1600];
-        if (current_module(dir, KNOWN[k].tag)) {
+        if (current_module(dir)) {
             g = module_load(dir, why, sizeof why);
             if (!g) fprintf(stderr, "[main] %s: %s (it will be built again)\n", KNOWN[k].tag, why);
             else if (strcmp(g->tag, KNOWN[k].tag)) { module_unload(g); g = NULL; }
@@ -228,7 +234,7 @@ static const char *patched_name(const GameDesc *g) { return !strcmp(g->tag, "ds2
  * game's) and from its translation, or none? build_module asks it of the second slot, game_built of both. */
 static int slot_matches(const char *dir, const char *tag, const char *helper, const char *patched, const char *game_dir)
 {
-    return complete_build(dir) && current_module(dir, tag)
+    return complete_build(dir) && current_module(dir)
         && (!helper || stamp_matches_file(dir, "helper", helper))
         && (!patched || stamp_matches_file(dir, "patched", patched))
         && !program_changed(dir, tag, game_dir)
@@ -725,7 +731,11 @@ const GameDesc *build_module(const GameDesc *g, int headless, int force, const c
                  "* A window shows how far it has got.",
                  pace_changed ? "The Steady pace setting in the Loader changed." :
                                 "The Loader's patched game or helper has changed.");
-    } else if (force) snprintf(msg, sizeof msg, "Build this game again from the current game files?\n"
+    } else if (complete_build(dir) && !current_module(dir))
+        snprintf(msg, sizeof msg, "This Dark Sun Recompiled is newer than the one that made this game.\n"
+                 "* It makes the game again: a few minutes, once.\n"
+                 "* A window shows how far it has got.");
+    else if (force) snprintf(msg, sizeof msg, "Build this game again from the current game files?\n"
                        "* A window shows how far it has got.");
     else snprintf(msg, sizeof msg, "Before your first steps across Athas, Dark Sun Recompiled makes this game "
                   "from your own copy of it, here on your computer.\n"

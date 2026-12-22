@@ -4,6 +4,7 @@ dsun.exe), and the one the folder happened to list first was taken: another one 
 or after the folder was copied. The name as the game ships it now wins for the programs, which is how
 the program itself looks for them; two files of a name that leave no such choice stop the build."""
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -18,6 +19,14 @@ import build_game  # noqa: E402
 
 class Stop(Exception):
     """The first tool the builder runs: as far as a test lets a build go."""
+
+
+class Numbers(unittest.TestCase):
+    def test_the_program_and_the_builder_agree(self):
+        # (a build stamped with a number the program does not take would be made again at every start)
+        c = (REPO / 'runtime' / 'build.c').read_text()
+        for name, value in (('DS_BUILD_FORMAT', build_game.FORMAT), ('DS_BUILD_CODE', build_game.CODE)):
+            self.assertEqual(re.findall(rf'^#define {name} (\d+)$', c, re.M), [str(value)])
 
 
 class Find(unittest.TestCase):

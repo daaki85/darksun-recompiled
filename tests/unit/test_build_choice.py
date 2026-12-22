@@ -26,12 +26,12 @@ files = {f.name.upper(): f for f in arg('--game').iterdir()}
 text = files.get('DSUN_STRINGS.TXT')
 mod = {f.name: f for f in arg('--mod-dos').iterdir()} if tag.endswith('o') else None
 made = mod['DSUNLOG2.EXE' if tag == 'ds2o' else 'DSUNLOG.EXE'] if mod else files['CHARTRAN.EXE' if tag == 'ct' else 'DSUN.EXE']
-more = (f'shop_price_site=1\\npatched={stamp(made)}\\nhelper={stamp(mod["DSCLOG2.EXE" if tag == "ds2o" else "DSCLOG.EXE"])}\\n'
+more = (f'patched={stamp(made)}\\nhelper={stamp(mod["DSCLOG2.EXE" if tag == "ds2o" else "DSCLOG.EXE"])}\\n'
         if mod else '')
 with open(out / 'image.bin', 'wb') as f:
     f.truncate(int((here / 'mem_size').read_text()))
 shutil.copy(here / (tag + '.so'), out / 'game.so')
-(out / 'built-from.txt').write_text(f'format=2\\nsource={stamp(made)}\\n{more}'
+(out / 'built-from.txt').write_text(f'format=2\\ncode=1\\nsource={stamp(made)}\\n{more}'
                                     f'strings={stamp(text) if text and tag != "ct" else "none"}\\nmisses=0\\n')
 with open(here / 'runs', 'a') as f:
     f.write(tag + '\\n')
@@ -95,6 +95,16 @@ class Choice(unittest.TestCase):
         for tag, (name, size) in PROGRAM.items():
             self.start(tag)
             (self.games[tag] / name).write_bytes(b'another' + bytes(size - 7))
+            self.assertEqual([self.start(tag), self.start(tag)], [1, 0], tag)
+
+    def test_a_build_an_older_program_made_is_built_again(self):
+        # (0.2.7's builds: the same format, no code=)
+        for tag in list(PROGRAM) + list(MOD):
+            if tag in MOD:
+                self.mod(tag, b'steady', b'helper 1')
+            self.start(tag)
+            stamp = self.root / 'build' / tag / 'built-from.txt'
+            stamp.write_text(stamp.read_text().replace('code=1\n', ''))
             self.assertEqual([self.start(tag), self.start(tag)], [1, 0], tag)
 
     def test_the_mod_s_builds(self):

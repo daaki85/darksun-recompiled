@@ -44,6 +44,8 @@ FORMAT = 2           # built-from.txt's format: runtime/build.c's DS_BUILD_FORMA
                      # LAYOUT_FORMAT (layout.json's layout_format, for a folder whose build stopped); it goes up when the
                      # image's layout moves (2: the game at 00A0h, not 0810h, 2026-12-01), and a build
                      # folder of another format has its lists and layout dropped (same_layout)
+CODE = 1             # what the translated code does for the program that runs it: runtime/build.c's DS_BUILD_CODE
+                     # (which says when it goes up). A build of another number is made again, its lists kept
 
 GAMES = {            # tag: (the file it is made from, the game's command tail, the plain game's tag)
     'ds1': ('DSUN.EXE', '', None),
@@ -1245,9 +1247,7 @@ def build_over(tag, game, out, mod_dos, cc):
     stamp = os.path.join(out, 'built-from.txt')
     with open(stamp + '.new', 'w') as f:
         f.write(f'# Dark Sun Recompiled: what {os.path.basename(target)} here was made from, on this machine\n')
-        f.write(f'format={FORMAT}\ntag={tag}\nsource={source_stamp}\n')
-        if tag == 'ds1o':
-            f.write('shop_price_site=1\n')
+        f.write(f'format={FORMAT}\ncode={CODE}\ntag={tag}\nsource={source_stamp}\n')
         if plain:
             f.write(f'patched={patched_stamp}\nhelper={helper_stamp}\n')
             if layout['mod']['other_pace']:
