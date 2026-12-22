@@ -521,6 +521,46 @@ def drop_layout(d):
             os.remove(p)
 
 
+# ---- the build that was there --------------------------------------------------------------------------
+# A build is made over the last one, which can be one the player still plays (Rebuild, or a build with the
+# routines a run reached). One that failed or was stopped left neither: the old game.dll with no image and no
+# built-from.txt, so nothing to play until a whole build worked, and a mod's build had lost the routines its
+# runs had found. What the new build writes over is kept here until its module takes the old one's place.
+KEPT = ('built-from.txt', 'image.bin', 'layout.json')
+KEPT_LISTS = ('misses.txt', 'inside.txt')           # (copied: the build adds to them where they are)
+
+
+def module_name():
+    return 'game.dll' if os.name == 'nt' else 'game.so'
+
+
+def keep_build(out):
+    if not all(os.path.exists(os.path.join(out, f)) for f in ('built-from.txt', module_name())):
+        return
+    kept = os.path.join(out, 'kept')
+    os.makedirs(kept, exist_ok=True)
+    for f in KEPT_LISTS:
+        if os.path.exists(os.path.join(out, f)):
+            shutil.copyfile(os.path.join(out, f), os.path.join(kept, f + '.new'))
+            os.replace(os.path.join(kept, f + '.new'), os.path.join(kept, f))
+    for f in KEPT:
+        if os.path.exists(os.path.join(out, f)):
+            os.replace(os.path.join(out, f), os.path.join(kept, f))
+
+
+def put_back(out):
+    """The build kept in OUT goes back where it was, if its module is still there (after a build that
+    stopped, and before the next one when the last was killed)."""
+    kept = os.path.join(out, 'kept')
+    if not os.path.isdir(kept):
+        return
+    if os.path.exists(os.path.join(out, module_name())):
+        for f in KEPT_LISTS + KEPT:
+            if os.path.exists(os.path.join(kept, f)):
+                os.replace(os.path.join(kept, f), os.path.join(out, f))
+    shutil.rmtree(kept, ignore_errors=True)
+
+
 def build_root(out):
     """The two mod slots share the plain game's entries and one lock per tag."""
     parent = os.path.dirname(os.path.abspath(out))
@@ -639,8 +679,7 @@ def compile_module(out, tag, cc=None):
     srcs = sorted(os.path.join(gen, f) for f in os.listdir(gen)
                   if f.endswith('.c') and (f.startswith('recomp_') or f.startswith('drv_')))
     srcs.append(os.path.join(ROOT, 'runtime', 'module_stubs.c'))
-    name = 'game.dll' if os.name == 'nt' else 'game.so'
-    target = os.path.join(out, name)
+    target = os.path.join(out, module_name())
     tmp = target + '.new'
     cmd, kind = compiler(cc)
     flags = ['-w', '-DDS_MODULE', f'-DDS_MODULE_GAME={tag}_game',
@@ -662,7 +701,8 @@ def compile_module(out, tag, cc=None):
         cmd, kind = [t], 'tcc'
         run_compiler(out, cmd + ['-shared'] + flags + ['-o', tmp] + srcs)
     if os.path.exists(target):
-        os.remove(target)
+        os.remove(target)               # (Windows refuses while a game that runs has it open)
+    shutil.rmtree(os.path.join(out, 'kept'), ignore_errors=True)       # (the last build: keep_build)
     os.replace(tmp, target)
     return target, os.path.basename(cmd[0])
 
@@ -1086,13 +1126,23 @@ def start_compile(cmd, flags, out, src, o, opt):
 def build(tag, game, out, mod_dos=None, cc=None):
     if tag not in GAMES:
         raise BuildError(f'no game {tag}: one of {", ".join(GAMES)}')
-    exe_name, args, plain = GAMES[tag]
     out = os.path.abspath(out)
     game = os.path.abspath(game) if game else game
     mod_dos = os.path.abspath(mod_dos) if mod_dos else mod_dos
     os.makedirs(out, exist_ok=True)
     if os.path.basename(os.path.normpath(out)) != tag:
         raise BuildError(f'the output folder must be named {tag} (the lifter names the build after it): {out}')
+    put_back(out)
+    try:
+        return build_over(tag, game, out, mod_dos, cc)
+    except BaseException:
+        put_back(out)
+        raise
+
+
+def build_over(tag, game, out, mod_dos, cc):
+    """build's work, over the build in OUT (absolute paths)."""
+    exe_name, args, plain = GAMES[tag]
     # (misses.txt and inside.txt stay: what the game reached in play that the last build missed goes
     # into this one, as in a developer's rebuild; the mod's builds keep only their part below the
     # video memory, which a new helper does not move, mod_lists)
@@ -1110,6 +1160,7 @@ def build(tag, game, out, mod_dos=None, cc=None):
                 p = os.path.join(out, f + '.txt')
                 if os.path.exists(p):
                     same_helper[f] = open(p).read().splitlines()
+    keep_build(out)
     for stale in ('gen', 'functions.json', 'built-from.txt', 'timings.json'):
         p = os.path.join(out, stale)
         shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else (os.path.exists(p) and os.remove(p))

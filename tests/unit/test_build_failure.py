@@ -108,6 +108,36 @@ class Failure(unittest.TestCase):
             self.assertEqual(len(said), 1, p.stderr)
             self.assertIn(str(self.root / 'build'), said[0])
 
+    def built(self):
+        return {f: (self.out / f).read_bytes() for f in ('built-from.txt', 'image.bin', 'layout.json', 'misses.txt', 'game.so')}
+
+    def test_a_rebuild_that_stops_leaves_the_build_that_was_there(self):
+        image = ("import pathlib, sys, time\nout = pathlib.Path(sys.argv[3])\n"
+                 "(out / 'image.bin').write_text(str(time.time_ns()))\n(out / 'layout.json').write_text('{\"layout_format\": 2}')\n")
+        fails = {'a failed step': 'raise SystemExit("no")\n',
+                 'the builder killed': 'import os\nos.kill(os.getppid(), 9)\n'}
+        for tag in SIZES:
+            (self.tools / 'build_image.py').write_text(image)
+            (self.tools / 'lift.py').write_text(LIFT)
+            self.build(tag)
+            (self.out / 'misses.txt').write_text('12345\n')              # (a run found a routine)
+            before = self.built()
+            for name, step in fails.items():
+                (self.tools / 'build_image.py').write_text(image + "(out / 'misses.txt').write_text('')\n")
+                (self.tools / 'lift.py').write_text(step)
+                p, _ = self.build(tag)
+                self.assertNotEqual(p.returncode, 0)
+                if name == 'the builder killed':                         # (the next build finds it, and stops too)
+                    (self.tools / 'lift.py').write_text(fails['a failed step'])
+                    self.build(tag)
+                self.assertEqual(self.built(), before, (tag, name))
+                self.assertFalse((self.out / 'kept').exists())
+            (self.tools / 'build_image.py').write_text(image)
+            (self.tools / 'lift.py').write_text(LIFT)
+            self.assertEqual(self.build(tag)[0].returncode, 0)           # (and one that works takes its place)
+            self.assertNotEqual(self.built()['image.bin'], before['image.bin'])
+            self.assertFalse((self.out / 'kept').exists())
+
     def test_an_accent_in_a_failed_tool_s_words(self):
         # (LC_ALL=C with Python's own UTF-8 turned off stands for Windows: a log in an encoding that
         # can't hold every character)
