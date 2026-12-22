@@ -84,7 +84,7 @@ What changed, newest first. The dates are the commits'.
   event and picture, window steps and shots, a checker that finds each arrow in a shot, the suite of cases
   in both games, and a self-test for Windows' display scaling. Off unless their settings are given.
 
-**Entry lists for new helper releases** (#298, #299, #304, #306, #314, the mod's helpers)
+**Entry lists for new helper releases** (#298, #299, #304, #306, #314, #315, the mod's helpers)
 - DSCLOG `60d70fae` (daaki85/darksun-obsidian-edition#1184, the pens' defiler gone at the load):
   `entries/ds1o-60d70fae`.
 - DSCLOG `c769a066` and DSCLOG2 `66bf5d56` (daaki85/darksun-obsidian-edition#1192, the combat log panel
@@ -95,7 +95,9 @@ What changed, newest first. The dates are the commits'.
   room): `entries/ds1o-5c6cf0f8`, `entries/ds2o-688864f0`.
 - DSCLOG `ad4eded8` and DSCLOG2 `6c886aae` (#314; daaki85/darksun-obsidian-edition#1266, the greater
   doppelgangers' mirror images, and #1270, Wake of the Ravager answering after an attack and shadows that no
-  longer flash): `entries/ds1o-ad4eded8`, `entries/ds2o-6c886aae`, the helpers Obsidian Edition 2.21.8 ships.
+  longer flash): `entries/ds1o-ad4eded8`, `entries/ds2o-6c886aae`.
+- DSCLOG2 `62c5c3f1` (#315; daaki85/darksun-obsidian-edition#1310, Wake of the Ravager's shade in the new area's
+  colours at once): `entries/ds2o-62c5c3f1`. With DSCLOG `ad4eded8`, the helpers Obsidian Edition 2.21.8 ships.
   Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)
