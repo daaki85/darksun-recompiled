@@ -92,7 +92,7 @@ if [ ! -f "$OUT/python/bin/python3" ] || [ "$(cat "$OUT/python.stamp" 2>/dev/nul
   # Trim what neither the builder nor the mod's Loader loads (Tcl/Tk stays: the Loader's window):
   # pip/ensurepip, idlelib, tests, the embedding headers and shared libpython, the curses/readline modules.
   rm -rf "$OUT/python/include" "$OUT/python/share" \
-         "$OUT/python/lib"/libpython3* "$OUT/python/lib/tk9.0/demos" "$OUT/python/lib/tcl9.0/tzdata" \
+         "$OUT/python/lib"/libpython3* "$OUT/python/lib/tk9.0/demos" "$OUT/python/lib/tk9.0/images" "$OUT/python/lib/tcl9.0/tzdata" "$OUT/python/lib"/tcl9.0/cookiejar* \
          "$OUT/python/lib/itcl4.3.9" "$OUT/python/lib/thread3.0.7" "$OUT/python/lib/pkgconfig" \
          "$OUT/python/lib/libncursesw.so.6" \
          "$OUT/python/lib/python3.12/site-packages" "$OUT/python/lib/python3.12/ensurepip" \
