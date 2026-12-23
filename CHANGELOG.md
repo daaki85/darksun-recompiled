@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Entry lists for the mod's redrawn wall shade** (Wake of the Ravager). **Dev**: `entries/ds2o-bea6208a`, for the mod's pull request
+#1444 (the walls' shade of Tyr, the forest ruins and the ruined keep drawn from a table). `tools/converge_mod.sh` was clean in
+round 1. The shade is on the same pixels as the mod's own picture of each map, in the 4:3 picture and across the whole wide view.
+A whole fight with Tyr's thieves and a rest at the volcano's fire ring ran without a missing function. Shattered Lands' helper is
+the one before it, `ds1o-45dcab7b`.
+
 **Entry lists for the mod's helpers with the City of Draj** (both games). **Dev**: `entries/ds1o-2be18bf9` and
 `entries/ds2o-85690daf`, for the mod's pull request #1429, which opens Draj (Moonlight's glow) and takes in #1426 (Prismatic
 Spray). `tools/converge_mod.sh` was clean in round 1 for each. In Shattered Lands a fight in Draj's pyramid and a rest in the
