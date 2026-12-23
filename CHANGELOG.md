@@ -8,6 +8,10 @@ What changed, newest first. The dates are the commits'.
 - The arena at night and Tyr by day and night, with the party's present figures and weapons. PLAYING and
   BUILDING say that the picker finds the mod's download beside the program under the zip's own name (#323).
 
+**A failing Linux test stops a release.** **Dev**: the build workflow's `publish` job waits for the `linux` job (the unit
+tests and the whole regression suite) as it does for the Windows and the Linux start-up jobs. Before, a release could go out
+with that job red or still running.
+
 **The playing guide says when a game is built again** (both games). **Docs**: after an update that needs newer game code, and
 when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game made before as it was.
 
