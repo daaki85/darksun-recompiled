@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Docs: three slips of the original seen in play** (`docs/research/SL-ROUTINE-RULES.md`): the first three were made to happen in both
+games, and the Obsidian Edition mends them (its pull request #1419). No new entry lists: its helpers are unchanged.
+
 **The mod's creature spells play in a fight** (both games). **Fixed**: the places where the mod gives a map's creatures spells of
 their own (its pull request #1409) carry a byte after the site's number, which the build counted as code: in Wake of the Ravager
 the first foe's turn of any fight ended in "Stack overflow!". **Dev**: `tools/build_image.py`; `tests/unit/test_site_args.py`.

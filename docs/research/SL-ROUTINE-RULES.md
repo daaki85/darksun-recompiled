@@ -195,12 +195,15 @@ The decomp's report on these gives test cases for the tie.
 
 ## Slips the match shows
 
-Faults in the original's own code that this program carries over as they are. The first three were also read in both games' `DSUN.EXE`; **none has been seen in play yet**.
+Faults in the original's own code that this program carries over as they are. The first three were also read in both games'
+`DSUN.EXE` and **made to happen in both games** in DOSBox, each set up by editing the game's memory. The Obsidian Edition mends
+those three in both games ([its pull request #1419](https://github.com/daaki85/darksun-obsidian-edition/pull/1419), 2026-12-23), so a build with
+the mod hasn't them.
 
 | Slip | Place | What happens | Wake of the Ravager |
 |---|---|---|---|
-| The USE button asks the wrong item | ovl_0640 e01, 8AEE0h | For a power that is neither for wearing nor marked otherwise, the button is meant to be grey on a cursed item. It reads the plus of the item whose **number is this item's type**, not of the item itself. So the button can be wrong either way: grey for a sound item, or live for a cursed one. | Same slip in the Wake code (at 9943Fh). |
-| A seventh extra effect never returns | ovl_05b8 e50, 790D2h; ovl_05b8 e08, 7AD8Ah | With six waiting, adding one calls a routine that adds one, for ever, until the stack runs out. It takes seven in one blow or spell, for example an area spell that catches seven wearers of Cloak of Fear. | The same in Wake (65591h, which calls itself). |
+| The USE button asks the wrong item | ovl_0640 e01, 8AEE0h | For a power that is neither for wearing nor marked otherwise, the button is meant to be grey on a cursed item. It reads the plus of the item whose **number is this item's type**, not of the item itself. So the button can be wrong either way: grey for a sound item, or live for a cursed one. No item in either game's records has a plus below 0. | Same slip in the Wake code (at 9943Fh). |
+| A seventh extra effect never returns | ovl_05b8 e50, 790D2h; ovl_05b8 e08, 7AD8Ah | With six waiting, adding one calls a routine that adds one, for ever, until the stack runs out. It takes seven in one blow or spell, for example an area spell that catches seven wearers of Cloak of Fear. That froze Shattered Lands and closed Wake's DOSBox. | The same in Wake (65591h, which calls itself). |
 | A timed effect that never ends | 3267:020D, 27C7Dh | Past 100 timed events the one that would end the effect is dropped, while there is room for 192 effects. | Wake's insert tests the same limits, 100 and 50. |
 | One left unasked in an area | ovl_0618 e13, 849AAh | When a creature is taken out of an area's list, the next one slides into its place and is not asked. The landing asks again, so nothing shows. | Not looked at. |
 | The place in hand emptied | ovl_0588 e15, 73C40h | When an item has to go on the ground and no object can be made for it (1,250 on the map), the hand is emptied all the same and the item is lost. | Not looked at. |
