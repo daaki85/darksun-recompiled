@@ -6,6 +6,14 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**The mod's creature spells play in a fight** (both games, #329). **Fixed**: the places where the mod gives a map's creatures spells of
+their own (its pull request #1409) carry a byte after the site's number, which the build counted as code: in Wake of the Ravager
+the first foe's turn of any fight ended in "Stack overflow!". **Dev**: `tools/build_image.py`; `tests/unit/test_site_args.py`.
+
+**Entry lists for the mod's helpers of 2026-12-23** (both games, #329). **Dev**: `entries/ds1o-49faeb11` and `entries/ds2o-0d8823cc`, for
+the mod's pull requests #1408 (fights that stopped), #1407 (map numbers up to 98) and #1409 (creature spells). `tools/converge_mod.sh`
+was clean in round 1 for each; a fight in both games and a rest in Shattered Lands ran without a missing function.
+
 **Continual darkness in the wide view** (both games, #327). **New**: the wide map draws the mod's new light kind 6, magical
 darkness, over every other light; where it meets continual light both go out, as the helper's own pass does it.
 
@@ -186,7 +194,8 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   colours at once): `entries/ds2o-62c5c3f1`. DSCLOG2 `130766c8` (#324; daaki85/darksun-obsidian-edition#1370, Reverse Winds, the helms and Turn Undead).
   DSCLOG `aecb87f6` and DSCLOG2 `99ba9639` (#327; the mod's #1374, the two lanterns):
   `entries/ds1o-aecb87f6`, `entries/ds2o-99ba9639`. DSCLOG `93ae7226` and DSCLOG2 `546a2a37` (#328;
-  the mod's #1372, magic for the vendors) are the helpers Obsidian Edition 2.22.0 ships.
+  the mod's #1372, magic for the vendors): `entries/ds1o-93ae7226`, `entries/ds2o-546a2a37`. DSCLOG `49faeb11` and DSCLOG2
+  `0d8823cc` (#329; the mod's #1407, #1408 and #1409) are the helpers Obsidian Edition 2.22.0 ships.
   Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)
