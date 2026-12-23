@@ -6,6 +6,10 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**Entry lists for the mod's caught thief** (both games, #333). **Dev**: `entries/ds1o-caeabbb8` and `entries/ds2o-043936f6`, for the mod's
+pull requests #1424 (a failed pick starts a fight) and #1422 (lamps light the night again). `tools/converge_mod.sh` was clean in round 1 for each. Played in Shattered
+Lands: a giant caught the thief and his camp joined the fight, with no missing function.
+
 **Docs: three slips of the original seen in play** (#332, `docs/research/SL-ROUTINE-RULES.md`): the first three were made to happen in both
 games, and the Obsidian Edition mends them (its pull request #1419). No new entry lists: its helpers are unchanged.
 
@@ -198,7 +202,8 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   DSCLOG `aecb87f6` and DSCLOG2 `99ba9639` (#327; the mod's #1374, the two lanterns):
   `entries/ds1o-aecb87f6`, `entries/ds2o-99ba9639`. DSCLOG `93ae7226` and DSCLOG2 `546a2a37` (#328;
   the mod's #1372, magic for the vendors): `entries/ds1o-93ae7226`, `entries/ds2o-546a2a37`. DSCLOG `49faeb11` and DSCLOG2
-  `0d8823cc` (#329; the mod's #1407, #1408 and #1409) are the helpers Obsidian Edition 2.22.0 ships.
+  `0d8823cc` (#329; the mod's #1407, #1408 and #1409): `entries/ds1o-49faeb11`, `entries/ds2o-0d8823cc`. DSCLOG `caeabbb8` and
+  DSCLOG2 `043936f6` (#333; the mod's #1422 and #1424) are the helpers Obsidian Edition 2.22.0 ships.
   Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)
