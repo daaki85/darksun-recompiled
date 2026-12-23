@@ -6,6 +6,10 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**Entry lists for the mod's next helpers** (both games, #328). **Dev**: `entries/ds1o-93ae7226` and `entries/ds2o-546a2a37`, for the
+mod's pull request #1372 (six new magic items, and with it the lanterns, the code audit and the item icons: #1394, #1390).
+`tools/converge_mod.sh` was clean in round 1 for each, Shattered Lands' slave pens included.
+
 **A failing Linux test stops a release** (#326). **Dev**: the build workflow's `publish` job waits for the `linux` job (the unit
 tests and the whole regression suite) as it does for the Windows and the Linux start-up jobs. Before, a release could go out
 with that job red or still running.
@@ -176,8 +180,10 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   doppelgangers' mirror images, and #1270, Wake of the Ravager answering after an attack and shadows that no
   longer flash): `entries/ds1o-ad4eded8`, `entries/ds2o-6c886aae`.
 - DSCLOG2 `62c5c3f1` (#315; daaki85/darksun-obsidian-edition#1310, Wake of the Ravager's shade in the new area's
-  colours at once): `entries/ds2o-62c5c3f1`. DSCLOG2 `130766c8` (#324; daaki85/darksun-obsidian-edition#1370, Reverse Winds, the helms and Turn Undead), with
-  DSCLOG `ad4eded8`, are the helpers Obsidian Edition 2.22.0 ships.
+  colours at once): `entries/ds2o-62c5c3f1`. DSCLOG2 `130766c8` (#324; daaki85/darksun-obsidian-edition#1370, Reverse Winds, the helms and Turn Undead).
+  DSCLOG `aecb87f6` and DSCLOG2 `99ba9639` (#327; the mod's #1374, the two lanterns):
+  `entries/ds1o-aecb87f6`, `entries/ds2o-99ba9639`. DSCLOG `93ae7226` and DSCLOG2 `546a2a37` (#328;
+  the mod's #1372, magic for the vendors) are the helpers Obsidian Edition 2.22.0 ships.
   Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)

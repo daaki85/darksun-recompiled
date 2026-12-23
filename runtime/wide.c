@@ -863,6 +863,15 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
 /* Keep the cache in the game's original colours. Remapping after the crop
  * lets a new quarter-hour, room or carrier position affect every tile on
  * the same flip. The Loader publishes these tables behind the NIGHT mark. */
+/* Row Y's columns within R of a light at (CX, CY), FROM up to TO. */
+static void light_columns(int cx, int cy, int r, int y, int *from, int *to)
+{
+    int d = abs(y-cy), w = r-d/2;
+    if (2*(r-d) < w) w = 2*(r-d);
+    *from = clamp(cx-w, crop_w);
+    *to = clamp(cx+w+1, crop_w);
+}
+
 static void light_world(CPU *cpu, int left, int top)
 {
     night = 0;
@@ -877,10 +886,13 @@ static void light_world(CPU *cpu, int left, int top)
     for (int y = 0; y < crop_h; y++)
         for (int x = 0; x < crop_w; x++) lit[y][x] = table[map.world[y][x]];
     if (at + 1541 > MEM_SIZE || memcmp(cpu->mem + at-10, "LIGHT", 5)) return;
-    /* After the tables: the party's four lights (1 torch, 2 lantern, 3 coin),
-     * then WLD1, WORLD_ON and the map things' profiles (a kind 1-5 and the
-     * flame's depth below the picture's top, a thing), then the helpers'
-     * radii and tables (light_sizes.inc's LIGHT_SIZE_TABLES: 15 and 15). */
+    /* After the tables: the party's four lights (1 torch, 2 lantern, 3 the
+     * coin and other continual light, 6 continual darkness), then WLD1,
+     * WORLD_ON and the map things' profiles (a kind 1-6 and the flame's depth
+     * below the picture's top, a thing), then the helpers' radii and tables
+     * (light_sizes.inc's LIGHT_SIZE_TABLES: 15 and 15), then DARK and the
+     * dark's three radii, its three tables from the ninth on. */
+    enum { CONTINUAL = 3-1, DARKNESS = 6-1, DARK_PAGE = 9 };
     const uint8_t *equipment = table + 1536;
     const uint8_t *world = equipment + 4, *profiles = world + 5, *sizes = profiles + 640;
     int world_on = at + 1541 + 5 + 640 + 30 <= MEM_SIZE && !memcmp(world, "WLD1", 4) && world[4];
@@ -889,7 +901,7 @@ static void light_world(CPU *cpu, int left, int top)
      * swapped here) */
     static const uint8_t before[30] = {20,13,6, 29,19,9, 40,28,15, 10,6,2, 14,9,4,
                                        1,2,3, 1,2,2, 1,4,5, 1,1,2, 1,1,2};
-    uint8_t radius[5][3], level[5][3];
+    uint8_t radius[6][3], level[5][3];
     int ours = at + 1541 + 5 + 640 + 30 <= MEM_SIZE && !memcmp(world, "WLD1", 4);
     for (int k = 0; k < 15 && ours; k++)
         ours = sizes[k] && sizes[k] <= 80 && (k % 3 == 0 || sizes[k] < sizes[k-1]) && sizes[15+k] && sizes[15+k] <= 5;
@@ -897,6 +909,9 @@ static void light_world(CPU *cpu, int left, int top)
         radius[k/3][k%3] = ours ? sizes[k] : before[k];
         level[k/3][k%3] = ours ? sizes[15+k] : before[15+k];
     }
+    const uint8_t *dark = sizes + 30;
+    int has_dark = at + 1 + (DARK_PAGE+3)*256 <= MEM_SIZE && !memcmp(world, "WLD1", 4) && !memcmp(dark, "DARK", 4);
+    memcpy(radius[DARKNESS], has_dark ? dark + 4 : before, 3);
     if (!(equipment[0] | equipment[1] | equipment[2] | equipment[3]) && !world_on) return;
     /* Same draw list, centre, inclusive row spans and ordering as DSCLOG's
      * carrier_light.inc. Reapply each band to the original colour. The map's
@@ -912,7 +927,8 @@ static void light_world(CPU *cpu, int left, int top)
         if (i >= count) continue;
         uint16_t record = off + i*8;
         unsigned id = mem_read16(cpu, seg, record+6);
-        if (id >= 4 || (seen & (1<<id)) || !equipment[id] || equipment[id] > 3) continue;
+        if (id >= 4 || (seen & (1<<id)) || !equipment[id] ||
+            (equipment[id] > 3 && !(has_dark && equipment[id] == DARKNESS+1))) continue;
         if (ravager && id != n) continue;
         seen |= 1<<id;
         kind[found] = equipment[id]-1;
@@ -920,8 +936,8 @@ static void light_world(CPU *cpu, int left, int top)
         cy[found++] = (int16_t)mem_read16(cpu, seg, record+2) - top - 8;
     }
     for (unsigned t = 0; world_on && t < 320; t++) {
-        unsigned k = profiles[2*t] & 0x7F;   /* (the top bit: the thing stands in a light, NIGHT_HIT's) */
-        if (!k || k > 5) continue;
+        unsigned k = profiles[2*t] & 0x3F;   /* (the top bits: the thing stands in a light, or in the dark) */
+        if (!k || k > (has_dark ? DARKNESS+1 : 5)) continue;
         unsigned at_thing = thing_at(things(cpu), t);
         if (ravager && mem_read8(cpu, ds, at_thing) == 0xFF) continue;
         int width = mem_read8(cpu, ds, at_thing + (ravager ? 0x13 : 0x12));
@@ -934,14 +950,33 @@ static void light_world(CPU *cpu, int left, int top)
         cx[found] = x;
         cy[found++] = y;
     }
+    int darkness = 0;
     for (int b = 0; b < 3; b++) for (int i = 0; i < found; i++) {
+        if (kind[i] == DARKNESS) { darkness = 1; continue; }
         int r = radius[kind[i]][b];
         const uint8_t *band = table + 256*level[kind[i]][b];
         for (int y = clamp(cy[i]-r+1, crop_h); y < clamp(cy[i]+r, crop_h); y++) {
-            int d = abs(y-cy[i]), w = r-d/2;
-            if (2*(r-d) < w) w = 2*(r-d);
-            for (int x = clamp(cx[i]-w, crop_w); x < clamp(cx[i]+w+1, crop_w); x++)
-                lit[y][x] = band[map.world[y][x]];
+            int from, to;
+            light_columns(cx[i], cy[i], r, y, &from, &to);
+            for (int x = from; x < to; x++) lit[y][x] = band[map.world[y][x]];
+        }
+    }
+    /* Magical darkness over every light (DSCLOG's DARK_ROW): where it meets
+     * continual light, both cancel to the hour's own light. */
+    for (int y = 0; darkness && y < crop_h; y++) {
+        uint8_t continual[WIDE_W] = {0};
+        for (int i = 0; i < found; i++) {
+            int r = radius[CONTINUAL][0], from, to;
+            if (kind[i] != CONTINUAL || abs(y-cy[i]) >= r) continue;
+            light_columns(cx[i], cy[i], r, y, &from, &to);
+            if (to > from) memset(continual + from, 1, to - from);
+        }
+        for (int b = 0; b < 3; b++) for (int i = 0; i < found; i++) {
+            int r = radius[DARKNESS][b], from, to;
+            if (kind[i] != DARKNESS || abs(y-cy[i]) >= r) continue;
+            light_columns(cx[i], cy[i], r, y, &from, &to);
+            for (int x = from; x < to; x++)
+                lit[y][x] = table[256*(continual[x] ? 0 : DARK_PAGE+b) + map.world[y][x]];
         }
     }
 }
