@@ -5,9 +5,10 @@ What changed, newest first. The dates are the commits'.
 ## Unreleased
 
 **Entry lists for the mod's helpers with the City of Draj** (both games). **Dev**: `entries/ds1o-2be18bf9` and
-`entries/ds2o-6a535b2f`, for the mod's pull requests #1422 (lamps at night), #1424 (a caught thief is attacked) and the one that opens Draj
-(Moonlight's glow). `tools/converge_mod.sh` was clean in round 1 for each; in Shattered Lands a fight in Draj's pyramid and a rest in the
-pens ran without a missing function, and in Wake of the Ravager a fight with Tyr's miners did.
+`entries/ds2o-85690daf`, for the mod's pull request #1429, which opens Draj (Moonlight's glow) and takes in #1426 (Prismatic
+Spray). `tools/converge_mod.sh` was clean in round 1 for each. In Shattered Lands a fight in Draj's pyramid and a rest in the
+pens ran without a missing function. In Wake of the Ravager a whole fight with Tyr's miners did on the helper before #1426, and
+the opening of the same fight on this one.
 
 **Entry lists for the mod's caught thief** (both games). **Dev**: `entries/ds1o-caeabbb8` and `entries/ds2o-043936f6`, for the mod's
 pull request #1424 (a failed pick starts a fight). `tools/converge_mod.sh` was clean in round 1 for each. Played in Shattered
