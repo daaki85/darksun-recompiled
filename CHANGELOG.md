@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A failing Linux test stops a release.** **Dev**: the build workflow's `publish` job waits for the `linux` job (the unit
+tests and the whole regression suite) as it does for the Windows and the Linux start-up jobs. Before, a release could go out
+with that job red or still running.
+
 **The playing guide says when a game is built again** (both games). **Docs**: after an update that needs newer game code, and
 when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game made before as it was.
 

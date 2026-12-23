@@ -88,10 +88,15 @@ or, where a tag can't be pushed (a cloud session), start the workflow by hand on
 as its `release_tag` (`gh api repos/daaki85/darksun-recompiled/actions/workflows/build.yml/dispatches
 -f ref=main -f inputs[release_tag]=vX.Y`): the release then makes the tag on that commit.
 
-After both smoke jobs pass, the workflow's `publish` job publishes the Windows zip, the Linux
-tarball and the AppImage from the tagged commit, with `docs/releases/<tag>.md` as the release text: merge that file
+After every job that tests has passed (`linux` with the regression suite, `windows` and
+`linux-release-smoke`), the workflow's `publish` job publishes the Windows zip, the Linux tarball and
+the AppImage from the tagged commit, with `docs/releases/<tag>.md` as the release text: merge that file
 before tagging, or the job stops. It then tells Decomp Buddy, which lists the project from
 `.decompbuddy.json` (keep its description and status in step with the README's).
+
+If one of those jobs fails, nothing is published and no tag is made by the run. Find the cause first. A
+case that failed by chance can be run again on its own (the run's page, Re-run failed jobs): `publish`
+follows when it passes. A release that is put right needs a new run on the commit with the fix.
 
 An alpha uses the tag `vX.Y-alpha` and is published as a full release marked latest so it appears
 on the repository page. The title and release text identify it as an alpha. The text names the
