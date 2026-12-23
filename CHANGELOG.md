@@ -5,9 +5,10 @@ What changed, newest first. The dates are the commits'.
 ## Unreleased
 
 **Saves, folders and the mod's copy with a data folder** (both games, as RecompLauncher starts them; issues #339 to #351).
-**Fixed**: deleting or renaming a save changed the game folder's own copy too, and so a DOSBox save (#343); SSI's party transfer
+**Fixed**: SSI's party transfer
 didn't see the saves in the data folder (#342); a game started, and lost every save, when the saves folder couldn't be written:
-the program now says so first (#340). Two game folders given the wrong way round are named (#339), a game that isn't found is
+the program now says so first (#340). A save's delete or rename through DOS leaves the game folder's own copy (#343; neither
+game's save window has such a button, so it is a safeguard). Two game folders given the wrong way round are named (#339), a game that isn't found is
 said in a window (#348), and a folder given as `../Dark Sun` is found again from anywhere (#350). A damaged game module is built
 again (#347). An empty CD folder no longer stands for the CD (#341), and a CD that can't be unpacked says which folder (#349). The
 mod's copy in the data folder gets back files that are missing or cut short (#344), leaves the player's own files alone (#345) and

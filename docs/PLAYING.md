@@ -478,10 +478,10 @@ saved here loads in DOSBox and the other way round; but each engine may read its
 With `--data <folder>` or `RECOMPLAUNCHER_DATA` (how RecompLauncher starts the program), saves and
 rosters are kept in `<data>/saves/shatteredlands` or `<data>/saves/wakeofravager` instead, and the
 game's folder is left untouched: a save already in the game folder is still read when the saves
-folder has none, and is copied into the saves folder when the game writes it. A save deleted in the
-game goes from the saves folder only: the game folder keeps its own copy, and a small file such as
-`SAVE01.SAV.deleted` in the saves folder keeps that copy out of the game's list (delete that file to
-see it again). If nothing can be written in the saves folder, the program says so and doesn't start
+folder has none, and is copied into the saves folder when the game writes it. The game
+folder's own copy is never deleted or renamed (the games' save windows have no button for either). If
+one ever is through the program, a small file such as `SAVE01.SAV.deleted` in the saves folder keeps
+that copy out of the game's list; delete that file to see it again. If nothing can be written in the saves folder, the program says so and doesn't start
 the game. The files mapped are
 `SAVE01.SAV` to `SAVE10.SAV` (and the mod's `SAVB`, `SAVC`, `SAVD` and `SAVQ` pages),
 `CHARSAVE.GFF`, `DARKSAVE.GFF` and `DARKRUN.GFF`. The Obsidian Edition's saves are in

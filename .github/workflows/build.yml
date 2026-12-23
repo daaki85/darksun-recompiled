@@ -520,7 +520,8 @@ jobs:
       - name: Build and play Shattered Lands with GCC, then with TinyCC (the full set)
         if: steps.games.outputs.have && matrix.part == 'sl'
         run: |
-          cd rel/darksun-recompiled
+          mv rel/darksun-recompiled "rel/Café"          # (a player's folder with a letter outside ASCII: #346)
+          cd "rel/Café"
           G=$(cygpath -w "$GITHUB_WORKSPACE/game/ds1")
           echo "### Windows ($(nproc) cores)" >> "$GITHUB_STEP_SUMMARY"
           DS_BUILD_TIMINGS=1 sh "$GITHUB_WORKSPACE/tools/bench_title.sh" ./dsun.exe "$G" "windows, module built with the release's GCC" || { cat build/ds1/build.log; exit 1; }
@@ -563,7 +564,7 @@ jobs:
           python tests/bundled_mod_start.py rel/darksun-recompiled "game/${{ matrix.part == 'sl-mod' && 'ds1' || 'ds2' }}" data
       - name: Nothing made from the game left behind
         if: always()
-        run: rm -rf game install mod data rel/darksun-recompiled/build
+        run: rm -rf game install mod data rel/*/build
 
   # A pushed tag vX.Y (or vX.Y-alpha), or a run started by hand with release_tag on a
   # branch (the tag is then made on that run's commit), publishes its GitHub release: the zip the
