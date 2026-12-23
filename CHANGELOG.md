@@ -10,6 +10,11 @@ Spray). `tools/converge_mod.sh` was clean in round 1 for each. In Shattered Land
 pens ran without a missing function. In Wake of the Ravager a whole fight with Tyr's miners did on the helper before #1426, and
 the opening of the same fight on this one.
 
+**Entry lists for the mod's Prismatic Spray** (Wake of the Ravager). **Dev**: `entries/ds2o-8c142030`, for the mod's pull request
+#1426 (the spell's seven rays, and a creature turned to stone that holds still). `tools/converge_mod.sh` was clean in round 1.
+The last battle, with the Lord Warrior casting the spell, and a rest ran without a missing function. Shattered Lands' helper is
+the one before it, `ds1o-caeabbb8`.
+
 **Entry lists for the mod's caught thief** (both games). **Dev**: `entries/ds1o-caeabbb8` and `entries/ds2o-043936f6`, for the mod's
 pull request #1424 (a failed pick starts a fight). `tools/converge_mod.sh` was clean in round 1 for each. Played in Shattered
 Lands: a giant caught the thief and his camp joined the fight, with no missing function.
