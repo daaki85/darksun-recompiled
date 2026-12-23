@@ -1,6 +1,7 @@
 # Shattered Lands routines proven by a matching compile
 
-*Recorded 21 December 2026, from ElWardoLoco's Preserver Decomp (the oracle package of that day).*
+*Recorded 21 December 2026 from ElWardoLoco's Preserver Decomp, and brought up to date on 23 December with his package of
+22 December.*
 
 ElWardoLoco, who makes the Preserver Engine, also runs the Preserver Decomp. It writes C or assembly for
 one routine of the game at a time, then builds it with the game's own tools (Borland C++ 3.1, Turbo
@@ -23,9 +24,11 @@ How to read the tables:
   not a decompilation.
 - Wake of the Ravager has 14 of these routines unchanged; they are listed at the end.
 
-On 21 December his table held 182 matched routines: 127 of Shattered Lands' from C, 41 from assembly,
-and Wake's 14. The rules below are the ones that bear on what this program has to get right: time,
-the screen, input, drawing order, scripts and sound.
+On 22 December his table held 512 matched routines: 456 of Shattered Lands' from C, 42 from assembly, and Wake's
+14 (on 21 December, 182 in all). The rules below are the ones that bear on what this program has to get right,
+and the ones that say most about how the game plays. They are the original game's rules: the Obsidian Edition changes some.
+
+A creature's **status** is a number: 1 is Okay, 2 Stunned, 3 Out Cold, 4 Dying, 5 Dead and 8 Gone.
 
 ## Time
 
@@ -107,6 +110,109 @@ The decomp's report on these gives test cases for the tie.
 | A cast's pictures | ovl_0598 e20, 7511Bh, 58Ch | C | Aims at the target's centre. With a target, the line's ends are set crosswise (x1 and y2 get the x, y1 and x2 the y), a quirk of the game. The cast pictures are drawn only in map mode, and only when the caster stands inside the map's 800h × 620h area. |
 | Re-centre | 2587:3866, 1E4D6h, DAh | C | Only in a fight: runs once for each change of the figure in focus or of the game clock, not more often. |
 | The camera's move | 2587:371D, 1E38Dh, 149h | C | Aims the view at the figure less (A0h, 64h), rounded down to 8 and kept inside the map, and steps the view there one walk step at a time. |
+
+## Timed events
+
+| Routine | Place | How | Rule |
+|---|---|---|---|
+| Queue an event | 3267:020D, 27C7Dh, 13Bh | C | Two lists, kept in order of time; an event goes in behind those due at the same moment. **A full list drops the new event and tells nobody**: the limits in the file are 100 events in the first list and 50 in the second. |
+| Run what is due | 3267:0382, 27DF2h, DFh | C | Takes the first event off a list and runs it, for as long as the first one's time has come. It waits for nothing. |
+| What an event does | 3267:0461, 27ED1h, 60h | C | Kind 3 takes an area's pictures off the map, 5 looks at a creature's areas again, 6 ends a creature's effects of one kind, 7 ends one effect by its number. Other kinds do nothing. |
+| An area's pictures taken away | 3267:051C, 27F8Ch, 234h | C | At most 10 a call, unless all are asked for; if some may be left it queues itself again. It rolls no dice. |
+
+## A blow
+
+| Routine | Place | How | Rule |
+|---|---|---|---|
+| The dice | ovl_0538 e21, 648C1h, 4Ch; ovl_04e0 e15, 58C52h, 3Dh | C | Each die is rand × sides ÷ 32768 + 1, added up. With fewer than one die nothing is drawn. The second routine also adds a bonus. |
+| The attack | ovl_04e0 e16, 5883Ah, 418h | C | Attacks come in halves: doubled by haste, halved by slow, then the odd half goes by the game clock's minute. Each blow draws a d20: 20 hits, 1 misses, otherwise it hits when the number needed less the bonus is at most the roll. **A miss draws one number, a hit one plus its damage dice**; damage is at least 1. The loop ends at the first blow that does damage. A missile is used up whether it hits or not. |
+| Damage taken | ovl_04e0 e13, 5859Ah, 1D5h | C | Damage of the hit points + 10 or more gives status 5 (8 from 10,000 damage); damage of the hit points or more gives status 3; both leave 0 hit points. Anyone not at status 1 after it loses the turn; above status 2 nobody aims at them any more. |
+| A metal check on a hit | ovl_04e0 e38, 59B58h, 121h | C | For a weapon that is neither metal nor magic: one number is always drawn (1 in 8), and a second only after it (1 in 20), so 1 in 160. |
+| Armour class | ovl_04e0 e19, 58DD3h, 1ECh; ovl_05b8 e42, 7C557h, 17Bh | C | The base from the sheet or the worn armour, then the other pieces, the gladiator's 1 for each 5 levels, DEX unless struck from behind, and the effects. |
+| A step in a fight | ovl_04e0 e23, 59106h, CEh | C | Takes the direction's cost off the movement left. Below 10, what is left becomes 0 and the turn's moving ends. |
+| Experience for a fight | ovl_04e0 e26, 592B2h, 67h; ovl_0568 e12, 6B817h, E9h | C | A fallen enemy's experience is divided by how many party slots are filled, whatever their state; only members of status 2 or less get their share, which is divided again by their number of classes. The total stops at 2,000,000,000. |
+
+## Spells, powers and effects
+
+| Routine | Place | How | Rule |
+|---|---|---|---|
+| The caster's level | ovl_0500 e11, 5E25Ch, 17Bh | C | The best level among the caster's classes that can cast the spell. For a human with a second class, that class counts only while its level is below the first's. |
+| A spell's dice | ovl_0598 e16, 76DA2h, 126h | C | The level counts up to 10 here. |
+| A spell's length | ovl_0598 e17, 76CB3h, EFh | C | The level is at least 1 and has no upper limit; the result stops at 32,767. |
+| A saving throw | ovl_05b8 e03, 79A71h, 154h | C | None at all when the spell allows none, or for a target of status 3. A 1 fails and a 20 saves; otherwise the roll and its bonuses are held in one unsigned byte against the number needed. |
+| Landing on a target | ovl_05b8 e01, 78C19h, 3E1h | C | In order: may it be refused, does something on the target catch it, is the target immune; then the save, the effect, the damage. A save halves the damage or, for some spells, stops all of it, and no effect is given. |
+| An effect added | ovl_0598 e05, 763E1h, 61h; ovl_0598 e06, 76442h, 166h | C | At most 192 effects in all: beyond that a new one is dropped. A timed effect gets a kind 7 event; one without a time gets a count of uses. |
+| An effect used up | ovl_0598 e11, 76803h, FFh; ovl_05a8 e09, 7897Bh, 59h | C | Each use takes one off the count. **2d4 is rolled every time, for every kind**, and used only for the acid's burn. |
+| The turn's start | ovl_05a8 e03, 78223h, 14Bh | C | In order: regeneration of 3, the poison's count, the acid, the aura that protects those near, then the slow healing. |
+| Slow healing and bleeding | ovl_05a8 +0x02EE, 783AEh, 71h | C | Only on every 11th of these passes. Hit points above the most fall by one; otherwise a CON of 20 or more brings one back now and then, more often the higher it is. |
+| A power kept up | ovl_04f8 e09, 5CD77h, 146h | C | Party members only. Each round the power is cast again and its cost taken; when it can't be paid the power ends. |
+| Extra effects of a blow or spell | ovl_05b8 e50, 790D2h, 4Ch; ovl_05b8 e51, 7911Eh, 68h; ovl_05b8 e08, 7AD8Ah, 16h; ovl_05b8 e02, 78FFAh, D8h | C | Kept in a list of six and run from the last to the first once the blow or spell is over. See the slips below for a seventh. |
+| Whom an area takes | ovl_0618 e08, 846D0h, 2DAh; ovl_04e0 e37, 59A8Ch, CCh; ovl_04e0 e35, 59759h, 210h; ovl_04e0 e34, 59642h, 117h | C | By the spell's shape: a circle, a strip or a cone, everyone of the sides asked for who is in sight from its middle. Nobody asks whether they are down. A spell with no area takes one at most. |
+| The aim | ovl_0618 e07, 84C54h, 26Fh | C | For one target: its side, then the range, then the sight. For a place on the map: the sight, then the range. A Shift key held lets a target of any side be chosen. |
+| A direction | ovl_0518 e09, 60898h, 162h | C | 256 steps, 0 up and 64 right, always rounded to the step at or past the true one, never the nearest. |
+| Resting | ovl_05e8 e00, 8066Dh, 335h | C | Refused in a fight. A priest of 5th level brings three free cures, one of 7th a fourth. Members of status 1 get all hit points and points back. |
+
+## Walking
+
+| Routine | Place | How | Rule |
+|---|---|---|---|
+| The straight line | 18BB:0000, 0DFB0h, B9h | C | Steps toward the goal, the direction asked anew at each tile. |
+| Round a wall | 18BB:02D2, 0E282h, 2EFh; 18BB:01D5, 0E185h, FDh | C | Two walkers set out from each blocked place, one keeping the wall on each side, a step each in turn; the first to reach a later place on the line wins. It gives up after 500 rounds at one place. |
+| The whole plan | 18BB:07F3, 0E7A3h, F8h | C | The straight line, cut back to its last free tile, then the ways round. At most 80 steps and 30 turning places. |
+| One figure's walk | 2A0A:0B0F, 1FFAFh, 6CCh | C | Holds 16 steps at most and plans again when they are used. If there is no way it tries once more from where it stands, then stops. |
+| The acting figure's step | 2587:1346, 1BFB6h, 40Eh | C | If the tile ahead is taken it plans again, but stands still for that pass even when the new way is free. |
+| All other figures | 2A0A:121D, 206BDh, 67Ah | C | Goes on from figure to figure while fewer than 4 ticks have passed, and takes up there at the next pass. So how many figures move in a pass depends on the machine's speed. |
+| Is the tile free | 2A0A:11DB, 2067Bh, 42h | C | Asks every tile the figure covers. |
+
+## Things that go off on the map
+
+| Routine | Place | How | Rule |
+|---|---|---|---|
+| Tiles and boxes | 139D:01D1, 08FA1h, 4Eh | C | The tiles are asked first, and the boxes only when no tile's script ran: one script at most for a landing. |
+| A tile | 139D:04E9, 092B9h, D5h | C | The first record with exactly that place. |
+| A box | 139D:0630, 09400h, 120h | C | The first box with the place in it, edges included. Nothing marks a box as used. |
+
+## Levels
+
+| Routine | Place | How | Rule |
+|---|---|---|---|
+| Who goes up | ovl_0628 e14, 87AF6h, 1E9h | C | Slots 0 to 3, status 2 or less. Each class is taken up as long as the experience is enough and its level is below 9. |
+| Hit points for a level | ovl_0628 e00, 87250h, 145h | C | Rolled only once the classes' levels add up to more than the hit dice already had; past the class's last rolled level a flat number. A half-giant's are doubled. Divided among the classes, and never lowered. |
+| Saves | ovl_0628 e09, 877EBh, 159h | C | The lowest (best) number of each kind among the classes. |
+| The number to hit | ovl_0628 e06, 87666h, 5Dh | C | 20 less the best class's progress. |
+| Random encounter | ovl_05e8 e07, 80BE4h, 1E2h; ovl_05e8 e08, 80DC6h, 86h | C | Three draws from the region's ten monsters; the one nearest the party's strength stays. The strength is each member's highest level plus one for each further class. |
+
+## Items and the inventory
+
+| Routine | Place | How | Rule |
+|---|---|---|---|
+| An item moved | 2A0A:20EC, 2158Ch, 2DDh | C | At most 79 things in a list. Like items are never merged here; a taken place refuses the move or, in the lists that allow it, chains the old one behind the new. |
+| Two stacks put together | ovl_0578 e21, 6E2B2h, 828h | C | Only by a press with one in hand on another of the same number: the counts are added, and no limit is asked. |
+| An item given to a member | ovl_0588 e15, 73C40h, 27Dh | C | With no room for it, the other members are tried in order, then the ground. Whether the member is down isn't asked. |
+| May it go there | ovl_0578 e02, 6EF52h, 4F9h | C | Refused in this order: no such character, a thing that can't be carried, a hand kept busy by an effect, the wrong place, a container in a container, the weight, a full list; then the two hands' rules. |
+| A worn item's power | ovl_0578 e06, 6F7F7h, C2h; ovl_0578 e07, 6F8B9h, 3Ah | C | Putting it on casts a power of the kind that works by wearing (or a cursed item's) at 6th level. Taking it off ends **every** effect of that power on the wearer, wherever it came from. |
+| The leader changed | 2587:2FE0, 1DC50h, 129h | C | Not to a member above status 2. The orders that named the old leader name the new one. |
+
+## Slips the match shows
+
+Faults in the original's own code that this program carries over as they are. The first three were also read in both games'
+`DSUN.EXE` and **made to happen in both games** in DOSBox, each set up by editing the game's memory. The Obsidian Edition mends
+those three in both games ([its pull request #1419](https://github.com/daaki85/darksun-obsidian-edition/pull/1419), 2026-12-23), so a build with
+the mod hasn't them.
+
+| Slip | Place | What happens | Wake of the Ravager |
+|---|---|---|---|
+| The USE button asks the wrong item | ovl_0640 e01, 8AEE0h | For a power that is neither for wearing nor marked otherwise, the button is meant to be grey on a cursed item. It reads the plus of the item whose **number is this item's type**, not of the item itself. So the button can be wrong either way: grey for a sound item, or live for a cursed one. No item in either game's records has a plus below 0. | Same slip in the Wake code (at 9943Fh). |
+| A seventh extra effect never returns | ovl_05b8 e50, 790D2h; ovl_05b8 e08, 7AD8Ah | With six waiting, adding one calls a routine that adds one, for ever, until the stack runs out. It takes seven in one blow or spell, for example an area spell that catches seven wearers of Cloak of Fear. That froze Shattered Lands and closed Wake's DOSBox. | The same in Wake (65591h, which calls itself). |
+| A timed effect that never ends | 3267:020D, 27C7Dh | Past 100 timed events the one that would end the effect is dropped, while there is room for 192 effects. | Wake's insert tests the same limits, 100 and 50. |
+| One left unasked in an area | ovl_0618 e13, 849AAh | When a creature is taken out of an area's list, the next one slides into its place and is not asked. The landing asks again, so nothing shows. | Not looked at. |
+| The place in hand emptied | ovl_0588 e15, 73C40h | When an item has to go on the ground and no object can be made for it (1,250 on the map), the hand is emptied all the same and the item is lost. | Not looked at. |
+| The scroll buttons after Home and End | ovl_05c8 e06, 7CC50h | In the text window the lower button is set by the view before the jump. | Not looked at. |
+
+The match also proves faults that the Obsidian Edition already fixes, among them: Bless and Aid measuring from the wrong
+square (ovl_05b8 e82), a figure walking to another measuring to the wrong square (2A0A:121D), Extra Hit Points renewing from
+another's record (ovl_05a8 e08), the random encounter's count using the next monster's strength (ovl_05e8 e07), an armour
+class limit never set (ovl_05b8 e42), and a rest that killed the poisoned after curing them (ovl_05e8 e00).
 
 ## Wake of the Ravager's twins
 
