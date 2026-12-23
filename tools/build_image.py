@@ -83,6 +83,11 @@ FAR_CUT_SKIP = 3
 # Wake of the Ravager's helper's SITE (INT F5h): the byte after the INT is the site's number in its
 # SITE_TABLE (the mod's ravager._site), stepped over as VEC_CR_SPELLS' is in Shattered Lands.
 RAV_VEC_SITE = 0xF5
+# ... and the sites with a byte of their own after the number, which their routine steps over itself: OWN
+# SPELLS' in both games, which of its places it is (Shattered Lands' number is its gamepatch.CAST_LIST_SITE).
+# Counted without it, the place's byte ran as code, and in the sequel the first foe's turn of any fight
+# ended in "Stack overflow!" (2026-12-23).
+RAV_OWN_SPELLS = 188
 
 # The helper's SEG_MOVE: at the game's first file open it points two entries
 # of the game's segment table (selector 3B8h, a small stack; 3C0h, the
@@ -294,6 +299,7 @@ def mod_sites(mod_dir, exe, hdr, base, modules):
 
     sites, vectors, applied, originals = {}, set(), 0, {}
     patches = rav.PATCHES if ravager else gamepatch.PATCHES
+    own_spells = RAV_OWN_SPELLS if ravager else getattr(gamepatch, 'CAST_LIST_SITE', None)
     for pt in patches:
         here = exe[pt.offset:pt.offset + len(pt.original)]
         if here == pt.replacement and pt.replacement != pt.original:
@@ -320,6 +326,8 @@ def mod_sites(mod_dir, exe, hdr, base, modules):
             skip = FAR_CUT_SKIP                         # (the first 3 bytes of a far call: past its segment)
         if ravager and skip == 1 and pt.replacement[1] == site_vec:
             skip = cut_skip(pt, exe, skip)
+        if skip == 1 and pt.replacement[1] == site_vec and pt.replacement[2] == own_spells:
+            skip = 2
         lin = linear(pt.offset)
         if lin is None:
             raise ImageError(f'patch {pt.name} at {pt.offset:X} is outside the loaded code')

@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The mod's creature spells play in a fight** (both games). **Fixed**: the places where the mod gives a map's creatures spells of
+their own (its pull request #1409) carry a byte after the site's number, which the build counted as code: in Wake of the Ravager
+the first foe's turn of any fight ended in "Stack overflow!". **Dev**: `tools/build_image.py`; `tests/unit/test_site_args.py`.
+
 **Entry lists for the mod's next helpers** (both games). **Dev**: `entries/ds1o-93ae7226` and `entries/ds2o-546a2a37`, for the
 mod's pull request #1372 (six new magic items, and with it the lanterns, the code audit and the item icons: #1394, #1390).
 `tools/converge_mod.sh` was clean in round 1 for each, Shattered Lands' slave pens included.
