@@ -6,6 +6,10 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**Entry lists for the mod's helper with Spiritual Hammer's level mended** (Wake of the Ravager, #353). **Dev**: `entries/ds2o-ae394392`,
+for the mod's pull request #1481. `tools/converge_mod.sh` was clean in round 1. A whole fight with Tyr's Draxans, the hammer's
+hits in it, ran without a missing function. Shattered Lands' helper is the one before it, `ds1o-45dcab7b`.
+
 **Saves, folders and the mod's copy with a data folder** (both games, as RecompLauncher starts them; #352; issues #339 to #351).
 **Fixed**: SSI's party transfer
 didn't see the saves in the data folder (#342); a game started, and lost every save, when the saves folder couldn't be written:
@@ -238,8 +242,9 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   `0d8823cc` (#329; the mod's #1407, #1408 and #1409): `entries/ds1o-49faeb11`, `entries/ds2o-0d8823cc`. DSCLOG `caeabbb8` and
   DSCLOG2 `043936f6` (#333; the mod's #1422 and #1424): `entries/ds1o-caeabbb8`, `entries/ds2o-043936f6`. DSCLOG `2be18bf9`
   and DSCLOG2 `85690daf` (#334, #335; the mod's #1426 and #1429): `entries/ds1o-2be18bf9`, `entries/ds2o-85690daf`. DSCLOG
-  `45dcab7b` (#337; the mod's #1437) and DSCLOG2 `bea6208a` (#338; the mod's #1444, the walls' shade) are the helpers Obsidian
-  Edition 2.22.0 ships.
+  `45dcab7b` (#337; the mod's #1437), DSCLOG2 `bea6208a` (#338; the mod's #1444, the walls' shade):
+  `entries/ds2o-bea6208a`. DSCLOG `45dcab7b` and DSCLOG2 `ae394392` (#353; the mod's #1481) are the helpers Obsidian Edition
+  2.22.0 ships.
   Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)
