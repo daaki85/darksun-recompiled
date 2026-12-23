@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Entry lists for the mod's helper with Spiritual Hammer's level mended** (Wake of the Ravager). **Dev**: `entries/ds2o-ae394392`,
+for the mod's pull request #1481. `tools/converge_mod.sh` was clean in round 1. A whole fight with Tyr's Draxans, the hammer's
+hits in it, ran without a missing function. Shattered Lands' helper is the one before it, `ds1o-45dcab7b`.
+
 **Saves, folders and the mod's copy with a data folder** (both games, as RecompLauncher starts them; issues #339 to #351).
 **Fixed**: SSI's party transfer
 didn't see the saves in the data folder (#342); a game started, and lost every save, when the saves folder couldn't be written:
