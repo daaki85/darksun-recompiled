@@ -6,6 +6,17 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**Entry lists for the mod's helpers with the City of Draj** (both games, #334). **Dev**: `entries/ds1o-2be18bf9` and
+`entries/ds2o-85690daf`, for the mod's pull request #1429, which opens Draj (Moonlight's glow) and takes in #1426 (Prismatic
+Spray). `tools/converge_mod.sh` was clean in round 1 for each. In Shattered Lands a fight in Draj's pyramid and a rest in the
+pens ran without a missing function. In Wake of the Ravager a whole fight with Tyr's miners did on the helper before #1426, and
+the opening of the same fight on this one.
+
+**Entry lists for the mod's Prismatic Spray** (Wake of the Ravager, #335). **Dev**: `entries/ds2o-8c142030`, for the mod's pull request
+#1426 (the spell's seven rays, and a creature turned to stone that holds still). `tools/converge_mod.sh` was clean in round 1.
+The last battle, with the Lord Warrior casting the spell, and a rest ran without a missing function. Shattered Lands' helper is
+the one before it, `ds1o-caeabbb8`.
+
 **Entry lists for the mod's caught thief** (both games, #333). **Dev**: `entries/ds1o-caeabbb8` and `entries/ds2o-043936f6`, for the mod's
 pull requests #1424 (a failed pick starts a fight) and #1422 (lamps light the night again). `tools/converge_mod.sh` was clean in round 1 for each. Played in Shattered
 Lands: a giant caught the thief and his camp joined the fight, with no missing function.
@@ -203,7 +214,8 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   `entries/ds1o-aecb87f6`, `entries/ds2o-99ba9639`. DSCLOG `93ae7226` and DSCLOG2 `546a2a37` (#328;
   the mod's #1372, magic for the vendors): `entries/ds1o-93ae7226`, `entries/ds2o-546a2a37`. DSCLOG `49faeb11` and DSCLOG2
   `0d8823cc` (#329; the mod's #1407, #1408 and #1409): `entries/ds1o-49faeb11`, `entries/ds2o-0d8823cc`. DSCLOG `caeabbb8` and
-  DSCLOG2 `043936f6` (#333; the mod's #1422 and #1424) are the helpers Obsidian Edition 2.22.0 ships.
+  DSCLOG2 `043936f6` (#333; the mod's #1422 and #1424): `entries/ds1o-caeabbb8`, `entries/ds2o-043936f6`. DSCLOG `2be18bf9`
+  and DSCLOG2 `85690daf` (#334, #335; the mod's #1426 and #1429) are the helpers Obsidian Edition 2.22.0 ships.
   Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)
