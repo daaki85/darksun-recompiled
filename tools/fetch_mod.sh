@@ -2,7 +2,8 @@
 # fetch_mod.sh OUT: the Obsidian Edition mod as its own release has it (without DOSBox-X, which this
 # program stands in for), at the commit packaging/obsidian-edition.txt names, into OUT/obsidian-edition.
 # It is a separate program under its own licence (GPL 3, its LICENSE): it stays in a folder of its own,
-# whole and unchanged, and its files are its source. SOURCE.txt there says where it came from.
+# whole and unchanged, and its files are its source. SOURCE.txt there says where it came from, and
+# FILES.txt lists its files: what the Loader writes there later is the player's (tools/start_mod.py).
 # MOD_REPO=<a local clone> takes the commit from there.
 set -eu
 cd "$(dirname "$0")/.."
@@ -22,4 +23,6 @@ for f in LICENSE dsloader/__main__.py dos/DSCLOG.EXE dos/DSCLOG2.EXE; do
 done
 printf 'Dark Sun: Obsidian Edition, a separate program under the GNU General Public License, version 3\n(LICENSE). Dark Sun Recompiled, beside this folder, has its own licence (LICENSE.txt there).\nThis folder is its source. It came from\n%s\nat commit %s\n' \
   "$(sed -n 's/^repo=//p' packaging/obsidian-edition.txt)" "$commit" > "$OUT/obsidian-edition/SOURCE.txt"
+(cd "$OUT/obsidian-edition" && find . -type f | sed 's,^\./,,' | LC_ALL=C sort) > "$T/files"
+mv "$T/files" "$OUT/obsidian-edition/FILES.txt"
 echo "the Obsidian Edition at $commit"

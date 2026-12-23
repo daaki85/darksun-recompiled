@@ -91,8 +91,7 @@ static void tell_game_busy(const GameDesc *og, const char *log)
                 "* Close it, or go back to it, before starting another.", NULL);
 }
 
-/* A path made whole into OUT (the Loader runs from the mod's folder); 0 if it can't be. */
-static int whole_path(const char *rel, char *out, size_t size)
+int whole_path(const char *rel, char *out, size_t size)
 {
 #ifdef _WIN32
     return _fullpath(out, rel, size) != NULL;

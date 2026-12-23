@@ -20,7 +20,7 @@ def install_loader(root):
 def check(launcher, layout):
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
-        program = base / 'install' / 'recompiled' / launcher.name
+        program = base / 'Café' / 'recompiled' / launcher.name           # (a letter outside ASCII: recompiled #346)
         program.parent.mkdir(parents=True)
         shutil.copy2(launcher, program)
         if os.name == 'nt':

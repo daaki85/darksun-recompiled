@@ -4,6 +4,7 @@
  *   dsun [--game DIR|--game=DIR] [--data DIR|--data=DIR] [--build DIR] [--headless]
  *        [--seconds N] [--shots DIR] [--input "SECONDS:ACTION ..."]
  *   dsun --prepare --game=DIR ...     (build the game's module without a window, for RecompLauncher)
+ *   --game-ds1=DIR, --game-ds2=DIR    (--game, and the folder must be Shattered Lands', or Wake of the Ravager's)
  *   dsun --obsidian --game=DIR        (that game with the Obsidian Edition that came with this program)
  *   dsun --built-in      (DSUN_BUILTIN_GAMES=none, or the games linked in)
  *
@@ -23,6 +24,7 @@
 #include "dsmodule.h"
 #include "build.h"
 #include "loader_start.h"
+#include "host_names.h"
 #include <errno.h>
 #include "ini_file.h"
 #include <stdlib.h>
@@ -253,18 +255,48 @@ static void pass_on(const char *name, const char *value)   /* an environment var
 /* Under --data the saves go in the game's own folder there (shatteredlands or wakeofravager,
  * with -obsidian for the mod's);
  * without one they stay in the game folder, as they always have (dos.c's dos_saves_dir). */
-static void setup_saves(const char *tag)
+static int saves_folder(const char *tag, char *dir, size_t size)   /* TAG's; 0 when its saves are in the game folder */
 {
     /* (the mod's apart: the unmodded Wake of the Ravager can't read the Loader's bigger character sheets.
      * The mod's Loader knows the names: its ownsaves.py) */
     const char *saves = !strcmp(tag, "ds1") ? "shatteredlands" : !strcmp(tag, "ds1o") ? "shatteredlands-obsidian"
                       : !strcmp(tag, "ds2") ? "wakeofravager" : !strcmp(tag, "ds2o") ? "wakeofravager-obsidian" : NULL;
-    if (!g_have_data || !saves) return;
+    if (!g_have_data || !saves) return 0;
+    snprintf(dir, size, "%ssaves/%s", g_data, saves);
+    return 1;
+}
+
+/* That folder made, and a file written in it to see that a save can be: 0 when it can't (the player told).
+ * A game started without it lost every save made (#340). */
+static int saves_ready(const char *dir, const GameDesc *g, int headless)
+{
+    char probe[1600], body[2200];
+    int ok = !make_dirs(dir);
+    if (ok) {
+        snprintf(probe, sizeof probe, "%s/.write-test", dir);
+        FILE *f = fopen(probe, "w");
+        ok = f && fputc('x', f) != EOF;
+        if (f && fclose(f)) ok = 0;
+        int why = errno;
+        if (f) remove(probe);
+        errno = why;
+    }
+    if (ok) return 1;
+    fprintf(stderr, "[main] cannot write saves in %s: %s\n", dir, strerror(errno));
+    snprintf(body, sizeof body, "The folder for saves can't be written: its disk is full, or it is locked.\n"
+             "* The folder is %s.\n* Free some room or unlock it, then start again.", dir);
+    tell_player(headless, g, "The game can't be saved", body, NULL);
+    return 0;
+}
+
+static int setup_saves(const char *tag, int headless)      /* 0: they can't be written (said) */
+{
     char dir[1500];
-    snprintf(dir, sizeof dir, "%ssaves/%s", g_data, saves);
-    if (make_dirs(dir)) fprintf(stderr, "[main] cannot make %s: %s\n", dir, strerror(errno));
+    if (!saves_folder(tag, dir, sizeof dir)) return 1;
+    if (!saves_ready(dir, by_tag(tag), headless)) return 0;
     dos_saves_dir(dir);
     fprintf(stderr, "[main] saves in %s\n", dir);
+    return 1;
 }
 
 static const char *find_dir(const char *rel)   /* rel, or rel beside the program, if it exists */
@@ -357,9 +389,20 @@ static void display_settings(void)                       /* dsun.ini: window=WxH
     if (v && (v[0] == '0' || v[0] == '1')) g_fullscreen = v[0] == '1';
 }
 
+static int is_whole(const char *path)                    /* does PATH name its folder from anywhere? */
+{
+#ifdef _WIN32
+    return (isalpha((unsigned char)path[0]) && path[1] == ':' && (path[2] == '\\' || path[2] == '/')) || (path[0] == '\\' && path[1] == '\\');
+#else
+    return path[0] == '/';
+#endif
+}
+
 static void remember(const char *tag, const char *dir)   /* dsun.ini: this game's folder (the others' lines kept) */
 {
-    char path[1500]; ini_path(path, sizeof path);
+    char path[1500], whole[1300]; ini_path(path, sizeof path);
+    /* (a folder is kept whole: the next start may be from another folder, which "../Dark Sun" is not beside: #350) */
+    if ((!strcmp(tag, "ds1") || !strcmp(tag, "ds2") || !strcmp(tag, "mod")) && !is_whole(dir) && whole_path(dir, whole, sizeof whole)) dir = whole;
     if (!ini_set(path, tag, dir)) return;
     if (strcmp(tag, "window") && strcmp(tag, "fullscreen") && strcmp(tag, "zoom")) fprintf(stderr, "[main] %s remembered in %s\n", dir, path);
 }
@@ -464,6 +507,17 @@ static const char *pick_folder(void)                   /* zenity or kdialog, whe
 }
 #endif
 
+static const char *game_name(const char *tag) { return strcmp(tag, "ds2") ? "Shattered Lands" : "Wake of the Ravager"; }
+
+/* --prepare's word to RecompLauncher that the folder picked for TAG is wrong: Easy Setup opens that row again,
+ * with WHY. (The inputs' ids in recomplauncher.json are the tags.) */
+static void wrong_input(const char *tag, const char *why)
+{
+    if (!tag) return;
+    printf("wrong-input %s %s\n", tag, why);
+    fflush(stdout);
+}
+
 static const char *locate(const GameDesc *g)           /* the game's folder, by the search order above */
 {
     char rel[64];
@@ -503,18 +557,31 @@ static const char *mod_dos_dir_for(const char *mod, int sequel)   /* the prepare
 static const char *mod_dos_dir(const char *mod) { return mod_dos_dir_for(mod, 0); }
 
 /* The mod that came with this program: obsidian-edition beside it, with the SOURCE.txt tools/fetch_mod.sh
- * wrote (a mod the player put there has none). Never remembered: the next release brings its own. */
-static int came_with(const char *root)
-{
-    char probe[1400];
-    snprintf(probe, sizeof probe, "%s/SOURCE.txt", root);
-    return file_size(probe) >= 0;
-}
+ * wrote (a mod the player put there has none). Never remembered: the next release brings its own.
+ * With a data folder it is that folder with a Loader, SOURCE.txt or not: run where it is, it would keep the
+ * player's settings and Journal beside the program, apart from the data folder's (#351). */
 static const char *bundled_mod(void)
 {
     static char root[1300];
+    char probe[1400];
     snprintf(root, sizeof root, "%sobsidian-edition", g_base);
-    return came_with(root) ? root : NULL;
+    snprintf(probe, sizeof probe, "%s/SOURCE.txt", root);
+    if (file_size(probe) >= 0) return root;
+    snprintf(probe, sizeof probe, "%s/dsloader/__main__.py", root);
+    return g_have_data && file_size(probe) >= 0 ? root : NULL;
+}
+static int came_with(const char *root)                   /* is ROOT, however it is named, that mod? */
+{
+    char probe[1400], one[1300], two[1300];
+    snprintf(probe, sizeof probe, "%s/SOURCE.txt", root);
+    if (file_size(probe) >= 0) return 1;
+    const char *own = bundled_mod();
+    if (!own || !whole_path(own, one, sizeof one) || !whole_path(root, two, sizeof two)) return 0;
+#ifdef _WIN32
+    return !_stricmp(one, two);
+#else
+    return !strcmp(one, two);
+#endif
 }
 
 /* A mod's release unzipped in WHERE (a folder of the program's) under the zip's own name, with its Loader:
@@ -656,6 +723,15 @@ static const GameDesc *transfer_setup(const char *ds1, const char *ds2, int head
     g_game_dir = ds2;
     dos_mount("DSUN", ds1);
     dos_mount("RAVAGER", ds2);
+    /* (with a data folder each game's saves are there, and the roster the utility writes goes there: #342) */
+    char saves1[1500], saves2[1500];
+    if (saves_folder("ds1", saves1, sizeof saves1) && saves_folder("ds2", saves2, sizeof saves2)) {
+        if (!saves_ready(saves1, NULL, headless) || !saves_ready(saves2, NULL, headless)) return NULL;
+        dos_mount_saves("DSUN", saves1);
+        dos_mount_saves("RAVAGER", saves2);
+        dos_saves_dir(saves2);                       /* (C:'s root is the sequel's folder too) */
+        fprintf(stderr, "[main] saves in %s and %s\n", saves1, saves2);
+    }
     fprintf(stderr, "[main] character transfer: C:\\DSUN is %s, C:\\RAVAGER is %s\n", ds1, ds2);
     return ct;
 }
@@ -702,9 +778,30 @@ static const char *mod_home(void)
 /* That mod started: WHAT is "ds1", "ds2" or "transfer"; the exit code. */
 static int start_bundled(const char *what, const char *ds1, const char *ds2, int headless)
 {
-    char log[1200];
+    char log[1200], saves[1500];
     snprintf(log, sizeof log, "%sloader.log", g_data);
+    for (int sequel = 0; sequel < 2; sequel++) {     /* (now: the Loader copies saves there before it starts the game) */
+        const char *tag = sequel ? "ds2o" : "ds1o";
+        if (strcmp(what, "transfer") && strncmp(what, tag, 3)) continue;
+        if (saves_folder(tag, saves, sizeof saves) && !saves_ready(saves, by_tag(tag), headless)) return 1;
+    }
     return bundled_mod_start(what, bundled_mod(), mod_home(), ds1, ds2, log, by_tag(!strcmp(what, "ds2") ? "ds2o" : "ds1o"), headless);
+}
+
+static void tell_no_game(int headless)                   /* the folder given holds neither game (moved, or another) */
+{
+    tell_player(headless, NULL, "That isn't the game's folder", "The folder given with --game has no DSUN.EXE this program knows.\n"
+                "* It knows the ones GOG sells: Shattered Lands and Wake of the Ravager.\n"
+                "* Give the folder with DSUN.EXE in it.", NULL);
+}
+
+/* --game-ds1 and --game-ds2 (RecompLauncher's two folders): is DIR's game the one asked for (TAG, or NULL for
+ * either)? Both folders hold a DSUN.EXE, all RecompLauncher can look for, and one picked for the other
+ * started the wrong game under the right one's name (#339). A folder with no game in it is said elsewhere. */
+static int right_game(const char *dir, const char *tag)
+{
+    const GameDesc *g = tag ? game_in(dir) : NULL;
+    return !g || !strcmp(g->tag, tag);
 }
 
 /* --obsidian: the game in GAME_DIR with that mod; the exit code. */
@@ -714,11 +811,13 @@ static int play_obsidian(const char *game_dir, int headless)
     int sequel = g && !strcmp(g->tag, "ds2");
     if (!g || (!sequel && strcmp(g->tag, "ds1"))) {
         fprintf(stderr, "[main] no game to start: none known in %s\n", game_dir);
+        tell_no_game(headless);
         return 1;
     }
     if (!bundled_mod()) {
         fprintf(stderr, "[main] no Obsidian Edition came with this program (%sobsidian-edition)\n", g_base);
-        tell_not_in_copy(headless, g);
+        tell_player(headless, g, "The Obsidian Edition is missing", "Its folder, obsidian-edition, isn't beside this program.\n"
+                    "* Unzip the release again, whole.", NULL);
         return 1;
     }
     if (!g_have_data) {                              /* (the program's own folder: the mod runs where it is) */
@@ -972,15 +1071,15 @@ int main(int argc, char **argv)
     int transfer = 0; const char *ds1 = NULL, *ds2 = NULL, *mod = NULL;
     int build_only = 0, rebuild = 0, prepare = 0, obsidian = 0;
     const char *data_arg = NULL;
-    const char *prep_games[32]; int n_prep_games = 0;
+    const char *prep_games[32], *prep_tags[32]; int n_prep_games = 0;
+    const char *want_tag = NULL;                 /* (--game-ds1, --game-ds2: the game that folder must hold) */
     for (int i = 1; i < argc; i++) {
-        if (!strcmp(argv[i], "--game") && i + 1 < argc) {
-            g_game_dir = argv[++i];
-            if (n_prep_games < (int)(sizeof prep_games / sizeof *prep_games)) prep_games[n_prep_games++] = g_game_dir;
-        }
-        else if (!strncmp(argv[i], "--game=", 7)) {
-            g_game_dir = argv[i] + 7;
-            if (n_prep_games < (int)(sizeof prep_games / sizeof *prep_games)) prep_games[n_prep_games++] = g_game_dir;
+        const char *dir = !strcmp(argv[i], "--game") && i + 1 < argc ? argv[++i] : !strncmp(argv[i], "--game=", 7) ? argv[i] + 7
+                        : !strncmp(argv[i], "--game-ds1=", 11) || !strncmp(argv[i], "--game-ds2=", 11) ? argv[i] + 11 : NULL;
+        if (dir) {
+            g_game_dir = dir;
+            want_tag = strncmp(argv[i], "--game-ds", 9) ? NULL : argv[i][9] == '1' ? "ds1" : "ds2";
+            if (n_prep_games < (int)(sizeof prep_games / sizeof *prep_games)) { prep_tags[n_prep_games] = want_tag; prep_games[n_prep_games++] = dir; }
         }
         else if (!strcmp(argv[i], "--data") && i + 1 < argc) data_arg = argv[++i];
         else if (!strncmp(argv[i], "--data=", 7)) data_arg = argv[i] + 7;
@@ -1007,7 +1106,7 @@ int main(int argc, char **argv)
         headless = 1;
 #endif
     }
-    { char *b = SDL_GetBasePath(); if (b) { snprintf(g_base, sizeof g_base, "%s", b); SDL_free(b); } }
+    { char *b = SDL_GetBasePath(); if (b) { host_from_utf8(g_base, sizeof g_base, b); SDL_free(b); } }   /* (UTF-8, and every file call here isn't: #346) */
     { const char *dir = data_arg && data_arg[0] ? data_arg : getenv("RECOMPLAUNCHER_DATA");
       if (dir && dir[0]) {
           set_data_dir(dir);
@@ -1046,11 +1145,19 @@ int main(int argc, char **argv)
             const char *dir = prep_games[i];
             const GameDesc *g = dir[0] ? game_in(dir) : NULL;
             if (!g) {
+                wrong_input(prep_tags[i], "This folder has no DSUN.EXE this program knows.");
                 fprintf(stderr, "Can't build from %s: it is not a Dark Sun game folder (the one with DSUN.EXE).\n", dir);
                 return 1;
             }
+            if (!right_game(dir, prep_tags[i])) {
+                char why[200];
+                snprintf(why, sizeof why, "This folder holds %s, not %s.", game_name(g->tag), game_name(prep_tags[i]));
+                wrong_input(prep_tags[i], why);
+                fprintf(stderr, "Can't build from %s: %s\n", dir, why);
+                return 1;
+            }
             g_game = g;
-            setup_saves(g->tag);
+            if (!setup_saves(g->tag, headless)) return 1;
             if (prepare_game(g, dir)) return 1;
             if (g_have_data) remember(g->tag, dir);   /* (each game's Loader finds the other: the party transfer) */
         }
@@ -1059,14 +1166,21 @@ int main(int argc, char **argv)
     { const char *l = getenv("DS_LOG"); if (!l) l = remembered("log");
       g_log_full = l && !strcmp(l, "full");
       if (g_log_full) fprintf(stderr, "[main] the full log (log=full): every line, no limit per place\n"); }
+    if (g_game_dir && !right_game(g_game_dir, want_tag)) {
+        char body[400];
+        const char *other = game_in(g_game_dir)->tag;
+        fprintf(stderr, "[main] %s holds %s, not %s\n", g_game_dir, game_name(other), game_name(want_tag));
+        snprintf(body, sizeof body, "The folder given for %s holds %s.\n* Give the folder of %s, the one with DSUN.EXE.",
+                 game_name(want_tag), game_name(other), game_name(want_tag));
+        tell_player(headless, by_tag(want_tag), "That is the other game's folder", body, NULL);
+        return 1;
+    }
     if (obsidian && g_game_dir) return play_obsidian(g_game_dir, headless);
     if (transfer) g_game = transfer_setup(ds1, ds2, headless);
     else if (mod) g_game = mod_setup(mod, headless);
     else if (g_game_dir) {
         g_game = game_in(g_game_dir);
-        if (!g_game) tell_player(headless, NULL, "That isn't the game's folder", "The folder given with --game has no DSUN.EXE this program knows.\n"
-                                 "* It knows the ones GOG sells: Shattered Lands and Wake of the Ravager.\n"
-                                 "* Give the folder with DSUN.EXE in it.", NULL);
+        if (!g_game) tell_no_game(headless);
     } else g_game = choose_game(headless);
     if (!g_game) {                           /* (said why, or the player closed the picker; a line in the log either way) */
         fprintf(stderr, "[main] no game to start%s%s\n", g_game_dir ? ": none known in " : "", g_game_dir ? g_game_dir : "");
@@ -1109,7 +1223,7 @@ int main(int argc, char **argv)
           g_build_dir = strdup(mine);
       } else if (rebuild) fprintf(stderr, "[main] %s is linked into this program: --rebuild does nothing (tools/build_all.sh)\n", g_game->tag);
       if (build_only) { fprintf(stderr, "[main] %s is built\n", g_game->title); return 0; } }
-    setup_saves(g_game->tag);
+    if (!setup_saves(g_game->tag, headless)) return 1;
     char build_rel[64], cd_rel[1500];
     if (!g_build_dir) {
         snprintf(build_rel, sizeof build_rel, "build/%s", g_game->build);
@@ -1133,9 +1247,11 @@ int main(int argc, char **argv)
                * start all the same, without its CD: no music, the CD's speech and scenes missing,
                * and no word of why. The player is told what to put right instead; the next start
                * unpacks again. */
+              char body[2200];                /* (the folder by name: with a data folder it isn't the game's, #349) */
+              snprintf(body, sizeof body, "The files of the game's CD couldn't be written: the disk is full, or the folder is locked.\n"
+                       "* The folder is %s.\n* Free 100 MB there or unlock it, then start the game again.", cd_rel);
               tell_player(headless, g_game, "The CD couldn't be unpacked",
-                          cd == -2 ? "The files of the game's CD couldn't be written into the game's folder: its disk is full, or the folder can't be written.\n"
-                                     "* Free 100 MB there and make sure the folder can be written, then start the game again."
+                          cd == -2 ? body
                                    : "The game's CD image, game.gog in the game's folder, is damaged or not all there.\n"
                                      "* Reinstall the game, then start it again.", NULL);
               return 1;
