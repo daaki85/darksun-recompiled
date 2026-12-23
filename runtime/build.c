@@ -257,6 +257,9 @@ int game_built(const GameDesc *g, const char *mod_dos, const char *game_dir)
     const char *p = patched[0] && stat(patched, &st) == 0 ? patched : NULL;
     for (int slot = 0; slot < 2; slot++) {           /* build/<tag>, then the kept one (build/previous/<tag>) */
         char dir[1400];
+        /* (a stand-in: games_init could not load the module there, damaged or cut short, whatever its stamp
+         * says, and a start builds it again: #347. Only the mod's games keep a second one.) */
+        if (slot ? !g->variant[0] : is_unbuilt(g)) continue;
         snprintf(dir, sizeof dir, slot ? "%sbuild/previous/%s" : "%sbuild/%s", base, g->tag);
         if (slot_matches(dir, g->tag, h, p, strcmp(g->tag, "ct") ? game_dir : NULL) && !found_more(dir)) return 1;
     }

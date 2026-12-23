@@ -19,6 +19,9 @@ int loader_transfer(const char *root, const char *sl_dir, const char *wotr_dir);
 int bundled_mod_start(const char *what, const char *mod, const char *home, const char *ds1, const char *ds2,
                       const char *log, const GameDesc *og, int headless);
 
+/* A path made whole into OUT (the Loader, and the next start, run from other folders); 0 if it can't be. */
+int whole_path(const char *rel, char *out, size_t size);
+
 #ifdef _WIN32
 void log_move_to(const char *name);   /* main.c: the picker's log moved aside, as the Loader's game writes dsun.log */
 #endif

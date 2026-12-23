@@ -4,6 +4,7 @@
 #include "wide.h"
 #include "calendar.h"
 #include "titlebar.h"
+#include "host_names.h"
 #include <SDL.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,17 +39,18 @@ static void ready(void)
 
 void calendar_init(void)
 {
-    const char *name = SDL_getenv("DS_CALENDAR");
-    if (!name || !*name) return;
+    const char *given = SDL_getenv("DS_CALENDAR");
+    if (!given || !*given) return;
+    char *name = host_to_utf8(given);            /* (SDL reads a file's name as UTF-8: host_names.h) */
     SDL_RWops *f = SDL_RWFromFile(name, "rb");
-    if (!f) return;
+    if (!f) { SDL_free(name); return; }
     int fresh = SDL_RWsize(f) == 1 && SDL_ReadU8(f) == '?';
     SDL_RWclose(f);
     if (fresh) {
         SDL_free(path);
-        path = SDL_strdup(name);
-        if (path) ready();
-    }
+        path = name;
+        ready();
+    } else SDL_free(name);
 }
 
 enum { MONTHS = 12, BUTTONS = 4, HEADER = 6 + BUTTONS * 8 };

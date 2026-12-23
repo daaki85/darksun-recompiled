@@ -76,6 +76,53 @@ class Sync(Case):
         self.assertTrue((self.home / 'dsloader/new.py').exists())
         self.assertFalse((self.home / 'areas/old.json').exists())
 
+    def test_a_file_gone_from_the_copy_comes_back(self):
+        """#344: with the version the same nothing was copied, and the Loader stopped at every start."""
+        self.put(self.mod, {'dsloader/data.json': '{}'})
+        start_mod.sync(str(self.mod), str(self.home))
+        main, data = self.home / 'dsloader/__main__.py', self.home / 'dsloader/data.json'
+        main.unlink()
+        self.put(self.home, {'settings.json': 'mine', 'dsloader/data.json': 'written by the Loader'})
+        self.assertTrue(start_mod.sync(str(self.mod), str(self.home)))
+        self.assertEqual(main.read_text(), LOADER)
+        main.write_text('')                                             # (cut short)
+        self.assertTrue(start_mod.sync(str(self.mod), str(self.home)))
+        self.assertEqual(main.read_text(), LOADER)
+        self.assertFalse(start_mod.sync(str(self.mod), str(self.home)))
+        self.assertEqual(data.read_text(), 'written by the Loader')
+        self.assertEqual((self.home / 'settings.json').read_text(), 'mine')
+
+    def test_what_a_loader_run_in_the_release_left_there_is_not_the_mods(self):
+        """#345: settings made by the mod started without a data folder went over the player's, and an update
+        without them then took the player's away. With the release's list of files, and without one."""
+        left = {'settings.json': 'the release folder', 'Journal/one.json': 'j', 'dos/DSUNLOG.EXE': 'made'}
+        mine = {name: 'mine' for name in left}
+        for listed in (True, False):
+            with self.subTest(listed=listed):
+                shutil.rmtree(self.home, ignore_errors=True)
+                self.put(self.mod, {'SOURCE.txt': 'one', **left, 'FILES.txt': 'SOURCE.txt\nareas/old.json\ndsloader/__main__.py\n'})
+                if not listed:
+                    (self.mod / 'FILES.txt').unlink()
+                    (self.mod / 'dos/DSUNLOG.EXE').unlink()              # (made again at each start: no loss)
+                self.put(self.home, mine)
+                start_mod.sync(str(self.mod), str(self.home))
+                for name in left:
+                    self.assertEqual((self.home / name).read_text(), 'mine', name)
+                    (self.mod / name).unlink(missing_ok=True)
+                self.put(self.mod, {'SOURCE.txt': 'two'})
+                start_mod.sync(str(self.mod), str(self.home))
+                for name in left:
+                    self.assertEqual((self.home / name).read_text(), 'mine', name)
+
+    def test_settings_an_older_start_took_for_the_mods_are_kept(self):
+        start_mod.sync(str(self.mod), str(self.home))
+        stamp = self.home / (start_mod.STAMP + '.files')
+        stamp.write_text(json.dumps(json.loads(stamp.read_text()) + ['settings.json']))
+        self.put(self.home, {'settings.json': 'mine'})
+        self.put(self.mod, {'SOURCE.txt': 'two'})
+        start_mod.sync(str(self.mod), str(self.home))
+        self.assertEqual((self.home / 'settings.json').read_text(), 'mine')
+
     def test_the_loader_is_told_where_the_games_are_unless_it_knows(self):
         self.home.mkdir(parents=True)
         folders = {'game_dir': str(self.games['ds1']), 'wotr_dir': str(self.games['ds2'])}
@@ -124,14 +171,41 @@ class Start(Case):
         self.assertEqual(r.returncode, 1)
         self.assertIn("Loader stopped (code 3)", (self.data / 'dsun.log').read_text())
 
+    def test_a_saves_folder_that_cannot_be_made_is_said_before_the_loader_starts(self):
+        self.put(self.data, {'saves': 'in the way'})
+        r = self.run_it('--obsidian', f"--game-ds2={self.games['ds2']}")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("[say] The game can't be saved", (self.data / 'dsun.log').read_text())
+        self.assertFalse((self.home / 'started.json').exists())
+
     def test_no_game_or_no_mod_is_said(self):
         r = self.run_it('--obsidian', f'--game={self.root}')
         self.assertEqual(r.returncode, 1)
         self.assertIn('no game to start', (self.data / 'dsun.log').read_text())
+        self.assertIn("[say] That isn't the game's folder", (self.data / 'dsun.log').read_text())    # (a box: #348)
         shutil.rmtree(self.mod)
         r = self.run_it('--obsidian', f"--game={self.games['ds1']}")
         self.assertEqual(r.returncode, 1)
         self.assertIn('no Obsidian Edition came with this program', (self.data / 'dsun.log').read_text())
+        self.assertIn('[say] The Obsidian Edition is missing', (self.data / 'dsun.log').read_text())
+
+    def test_without_its_marker_the_mod_still_runs_from_the_data_folder(self):
+        """#351: the tile refused it, and the picker ran it in the program's own folder and remembered that."""
+        (self.mod / 'SOURCE.txt').unlink()
+        r = self.run_it('--obsidian', f"--game-ds1={self.games['ds1']}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.started()['cwd'], str(self.home))
+        (self.home / 'started.json').unlink()
+        (self.data / 'dsun.ini').write_text(f"ds1={self.games['ds1']}\n")
+        # (the picker, with no window to be had, takes its first button: the mod's Shattered Lands)
+        env = {k: v for k, v in os.environ.items() if k not in ('WAYLAND_DISPLAY', 'DS_LOADER_SAVES')}
+        env.update(PYTHON=sys.executable, HOME=str(self.root), RECOMPLAUNCHER_DATA=str(self.data), DISPLAY=':0', SDL_VIDEODRIVER='missing-test-driver')
+        subprocess.run([str(self.exe)], cwd=self.root, env=env, capture_output=True, timeout=60)
+        self.assertEqual(self.started()['cwd'], str(self.home))
+        self.assertFalse((self.mod / 'started.json').exists())
+        self.assertNotIn('mod=', (self.data / 'dsun.ini').read_text())
+        r = self.run_it('--obsidian', f"--game-ds1={self.games['ds1']}")
+        self.assertFalse('copied' in (self.data / 'loader.log').read_text().split('Starting:')[-1])
 
 
 if __name__ == '__main__':

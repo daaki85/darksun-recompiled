@@ -109,7 +109,15 @@ int main(void)
 
     /* a folder this code did not write (an earlier release's, the player's own copy) is the CD */
     snprintf(path, sizeof path, "%s/own", tmp);
-    assert(mkdir(path, 0755) == 0 && iso_unpacked(path));
+    assert(mkdir(path, 0755) == 0 && !iso_unpacked(path));   /* (an empty one is not: #341) */
+    snprintf(path, sizeof path, "%s/own/.DS_Store", tmp);
+    { FILE *f = fopen(path, "wb"); assert(f); fclose(f); }
+    snprintf(path, sizeof path, "%s/own", tmp);
+    assert(!iso_unpacked(path));
+    snprintf(path, sizeof path, "%s/own/GPLDATA.GFF", tmp);
+    { FILE *f = fopen(path, "wb"); assert(f); fclose(f); }
+    snprintf(path, sizeof path, "%s/own", tmp);
+    assert(iso_unpacked(path));
 
     /* ---- a start: 1, the folder is the CD; 0, there is no CD and no image to unpack (the game
      * starts without, as it always did); below 0, the image is there and its unpacking failed: the
@@ -120,6 +128,13 @@ int main(void)
     snprintf(cd, sizeof cd, "%s/cd", game);
     assert(mkdir(game, 0755) == 0);
     assert(iso_prepare(image, cd) == 0);                 /* no folder, no image: no CD */
+    assert(mkdir(cd, 0755) == 0);
+    assert(iso_prepare(image, cd) == 0);                 /* an empty folder is no CD either (#341) */
+    write_image(image, SECTORS, DATA);
+    assert(iso_prepare(image, cd) == 1);                 /* and the image is unpacked into it */
+    snprintf(path, sizeof path, "%s/A.TXT", cd);
+    assert(file_size(path) == 5);
+    { char rm[96]; snprintf(rm, sizeof rm, "rm -rf '%s' '%s'", cd, image); assert(system(rm) == 0); }
     assert(file_size(cd) == -1);                         /* (and nothing made) */
     write_image(image, SECTORS - 1, DATA);
     assert(iso_prepare(image, cd) == -1);                /* a short image: stop */

@@ -54,7 +54,7 @@ MARKER = re.compile(rb"DSUN_BUILTIN_GAMES=([A-Za-z0-9_,]*)")
 BINARY = (".exe", ".dll", ".so", ".pyd")
 MOD = "obsidian-edition"
 MOD_HELPERS = {"dos/DSCLOG.EXE": "ds1o", "dos/DSCLOG2.EXE": "ds2o"}
-MOD_FILES = ("LICENSE", "SOURCE.txt", "dsloader/__main__.py", *MOD_HELPERS)
+MOD_FILES = ("LICENSE", "SOURCE.txt", "FILES.txt", "dsloader/__main__.py", *MOD_HELPERS)
 LINUX_LIBS = {"libsdl2-2.0.so.0", "libstdc++.so.6", "libgcc_s.so.1"}
 
 
@@ -175,7 +175,8 @@ def _zip(files: dict) -> bytes:
 def a_mod():
     """The files of a release's Obsidian Edition with nothing wrong in it (for the self-test and the unit tests)."""
     helper = b"MZ the mod's own"
-    return {"r/obsidian-edition/LICENSE": b"GPL 3", "r/obsidian-edition/SOURCE.txt": b"from", "r/obsidian-edition/art/a.png": b"\x89PNG\x00",
+    return {"r/obsidian-edition/LICENSE": b"GPL 3", "r/obsidian-edition/SOURCE.txt": b"from", "r/obsidian-edition/FILES.txt": b"LICENSE",
+            "r/obsidian-edition/art/a.png": b"\x89PNG\x00",
             "r/obsidian-edition/dsloader/__main__.py": b"", "r/obsidian-edition/dos/DSCLOG.EXE": helper,
             "r/obsidian-edition/dos/DSCLOG2.EXE": helper,
             **{f"r/builder/entries/{tag}-{hashlib.md5(helper).hexdigest()[:8]}/misses.txt": b"" for tag in ("ds1o", "ds2o")}}

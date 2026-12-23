@@ -21,6 +21,7 @@
 #include "runtime.h"
 #include <string.h>
 #include <stdlib.h>
+#include <dirent.h>
 #include <errno.h>
 #include <sys/stat.h>
 #ifdef _WIN32
@@ -113,12 +114,23 @@ static int mark_path(const char *out_dir, char *mark, size_t n)
     return (size_t)snprintf(mark, n, "%s.unpacking", out_dir) < n;
 }
 
-/* Is out_dir a whole CD: a folder, and no unpacking of it left unfinished? */
+/* A folder with something in it (names that begin with a dot are the system's own). An empty one was taken for
+ * the CD, over the image and over a copy unpacked before (#341). */
+static int has_files(const char *dir)
+{
+    DIR *d = opendir(dir);
+    int found = 0;
+    for (struct dirent *e; d && !found && (e = readdir(d)); ) found = e->d_name[0] != '.';
+    if (d) closedir(d);
+    return found;
+}
+
+/* Is out_dir a whole CD: a folder with files, and no unpacking of it left unfinished? */
 int iso_unpacked(const char *out_dir)
 {
     char mark[1200];
     struct stat st;
-    return stat(out_dir, &st) == 0 && mark_path(out_dir, mark, sizeof mark) && stat(mark, &st) != 0;
+    return has_files(out_dir) && mark_path(out_dir, mark, sizeof mark) && stat(mark, &st) != 0;
 }
 
 /* Unpack image_path into out_dir (made if missing). Returns the number of

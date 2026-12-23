@@ -4,6 +4,18 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Saves, folders and the mod's copy with a data folder** (both games, as RecompLauncher starts them; issues #339 to #351).
+**Fixed**: deleting or renaming a save changed the game folder's own copy too, and so a DOSBox save (#343); SSI's party transfer
+didn't see the saves in the data folder (#342); a game started, and lost every save, when the saves folder couldn't be written:
+the program now says so first (#340). Two game folders given the wrong way round are named (#339), a game that isn't found is
+said in a window (#348), and a folder given as `../Dark Sun` is found again from anywhere (#350). A damaged game module is built
+again (#347). An empty CD folder no longer stands for the CD (#341), and a CD that can't be unpacked says which folder (#349). The
+mod's copy in the data folder gets back files that are missing or cut short (#344), leaves the player's own files alone (#345) and
+is used even without its `SOURCE.txt` (#351). On Windows the program works in a folder with letters such as é in its name (#346),
+and so do the wide windows' texts and the calendar for a user name with one. **Dev**: `runtime/host_names.c`, `--game-ds1=`,
+`--game-ds2=`, `FILES.txt`; tests in `tests/dos_files.c`, `tests/iso_unpack.c`, `tests/unit/test_prepare.py`,
+`tests/unit/test_start_mod.py` and, for #346, `tests/release_mod_search.py` on the Windows runner.
+
 **Entry lists for the mod's redrawn wall shade** (Wake of the Ravager). **Dev**: `entries/ds2o-bea6208a`, for the mod's pull request
 #1444 (the walls' shade of Tyr, the forest ruins and the ruined keep drawn from a table). `tools/converge_mod.sh` was clean in
 round 1. The shade is on the same pixels as the mod's own picture of each map, in the 4:3 picture and across the whole wide view.
