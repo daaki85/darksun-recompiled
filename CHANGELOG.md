@@ -6,6 +6,9 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**Entry lists for the mod's caught thief fix** (Shattered Lands, #337). **Dev**: `entries/ds1o-45dcab7b`, for the mod's pull
+request #1437 (a caught thief's victim with no friends near fights too). Wake of the Ravager's helper is unchanged (`ds2o-85690daf`).
+
 **Entry lists for the mod's helpers with the City of Draj** (both games, #334). **Dev**: `entries/ds1o-2be18bf9` and
 `entries/ds2o-85690daf`, for the mod's pull request #1429, which opens Draj (Moonlight's glow) and takes in #1426 (Prismatic
 Spray). `tools/converge_mod.sh` was clean in round 1 for each. In Shattered Lands a fight in Draj's pyramid and a rest in the
@@ -215,7 +218,8 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   the mod's #1372, magic for the vendors): `entries/ds1o-93ae7226`, `entries/ds2o-546a2a37`. DSCLOG `49faeb11` and DSCLOG2
   `0d8823cc` (#329; the mod's #1407, #1408 and #1409): `entries/ds1o-49faeb11`, `entries/ds2o-0d8823cc`. DSCLOG `caeabbb8` and
   DSCLOG2 `043936f6` (#333; the mod's #1422 and #1424): `entries/ds1o-caeabbb8`, `entries/ds2o-043936f6`. DSCLOG `2be18bf9`
-  and DSCLOG2 `85690daf` (#334, #335; the mod's #1426 and #1429) are the helpers Obsidian Edition 2.22.0 ships.
+  and DSCLOG2 `85690daf` (#334, #335; the mod's #1426 and #1429): `entries/ds1o-2be18bf9`, `entries/ds2o-85690daf`. DSCLOG
+  `45dcab7b` (#337; the mod's #1437) and DSCLOG2 `85690daf` are the helpers Obsidian Edition 2.22.0 ships.
   Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)
