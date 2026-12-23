@@ -69,6 +69,11 @@ def click(window, x, y):
     xdotool('mousedown', 1, 'sleep', .12, 'mouseup', 1)
 
 
+def press(key):
+    """A key held as a hand holds it: half the presses of no length were missed."""
+    xdotool('keydown', key, 'sleep', .08, 'keyup', key)
+
+
 def foes(kit):
     for line in playtest(kit, 'foepos.py'):
         slot, rest = line.split(maxsplit=1)
@@ -78,7 +83,7 @@ def foes(kit):
 
 def cast(kit, process):
     from hostbase import connect
-    from dsloader import game, heapcheck, moveback
+    from dsloader import game, heapcheck, moveback, quicksave
 
     window = xdotool('search', '--name', 'Dark Sun Recompiled').splitlines()[0]
     xdotool('windowsize', window, 320 + 2 * GRIP, 240 + BAR_H + GRIP, 'windowfocus', window)
@@ -118,16 +123,34 @@ def cast(kit, process):
             if time.monotonic() >= deadline:
                 raise RuntimeError(f'the overhead map did not {"open" if opening else "close"}')
             # The encounter may be animating when input first arrives.
-            # Check the native flag before sending another M. Held as a hand holds it: half the presses
-            # of no length were missed. About one opening in 200 takes no M at all to close it, however
-            # often it is pressed, and Escape does (seen here and in CI, 2026-12-18 on): not this test's to judge.
+            # Check the native flag before sending another M. About one opening in 200 takes no M at all
+            # to close it, however often it is pressed, and Escape does (seen here and in CI, 2026-12-18
+            # on): not this test's to judge.
             presses += 1
-            key = 'm' if opening or presses <= 3 else 'Escape'
-            xdotool('keydown', key, 'sleep', .08, 'keyup', key)
+            press('m' if opening or presses <= 3 else 'Escape')
             for _ in range(10):
                 time.sleep(.1)
                 if overhead_open() == opening:
                     break
+
+    def on_map():
+        return struct.unpack('<H', mem.read(gd.ds * 16 + quicksave.SCREEN_IS, 2))[0] == quicksave.ON_MAP
+
+    def end_turn():
+        """The member's turn ended by the END menu: Q opens it, E is its END TURN. E goes in only with the
+        menu seen up: on the map it opens the Effects screen, and every key after it then does nothing.
+        (A click on the figure opened the menu here before; one as the view scrolled missed the figure and
+        walked the member instead, the E after it opened Effects, and Ester's second turn never came:
+        CI, 2026-12-23.)"""
+        if not on_map():
+            press('Escape')   # (Effects, the USE screen, or a menu left up)
+            time.sleep(.5)
+        press('q')
+        for _ in range(10):
+            time.sleep(.1)
+            if not on_map():
+                press('e')
+                return
 
     # The turn can still be passing as U is pressed, or Ester was hit before it: the USE screen
     # then opens with every spell crossed out and the press does nothing. Close it, pass her turn
@@ -142,10 +165,7 @@ def cast(kit, process):
                 if points >= moveback.STEP:
                     break
             if turn is not None and 0 <= turn <= 3:
-                x, y = map(int, playtest(kit, 'memberpos.py', turn)[-1].split())
-                if 0 <= x < 320 and 0 <= y < 200:
-                    click(window, x, y)
-                xdotool('key', 'e')
+                end_turn()
             time.sleep(.6)
         else:
             raise RuntimeError('Ester did not get a combat turn')
@@ -193,10 +213,7 @@ def cast(kit, process):
         for _ in range(10):
             if gd.whose_turn() != 2:
                 break
-            x, y = map(int, playtest(kit, 'memberpos.py', 2)[-1].split())
-            if 0 <= x < 320 and 0 <= y < 200:
-                click(window, x, y)
-            xdotool('key', 'e')
+            end_turn()
             time.sleep(1)
         hold_all()   # (guards sent in since the last hold)
     raise RuntimeError('the Curse animation was never seen')
