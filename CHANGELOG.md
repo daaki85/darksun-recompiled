@@ -6,6 +6,12 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**Entry lists for the mod's redrawn wall shade** (Wake of the Ravager, #338). **Dev**: `entries/ds2o-bea6208a`, for the mod's pull request
+#1444 (the walls' shade of Tyr, the forest ruins and the ruined keep drawn from a table). `tools/converge_mod.sh` was clean in
+round 1. The shade is on the same pixels as the mod's own picture of each map, in the 4:3 picture and across the whole wide view.
+A whole fight with Tyr's thieves and a rest at the volcano's fire ring ran without a missing function. Shattered Lands' helper is
+the one before it, `ds1o-45dcab7b`.
+
 **Entry lists for the mod's caught thief fix** (Shattered Lands, #337). **Dev**: `entries/ds1o-45dcab7b`, for the mod's pull
 request #1437 (a caught thief's victim with no friends near fights too). Wake of the Ravager's helper is unchanged (`ds2o-85690daf`).
 
@@ -219,7 +225,8 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   `0d8823cc` (#329; the mod's #1407, #1408 and #1409): `entries/ds1o-49faeb11`, `entries/ds2o-0d8823cc`. DSCLOG `caeabbb8` and
   DSCLOG2 `043936f6` (#333; the mod's #1422 and #1424): `entries/ds1o-caeabbb8`, `entries/ds2o-043936f6`. DSCLOG `2be18bf9`
   and DSCLOG2 `85690daf` (#334, #335; the mod's #1426 and #1429): `entries/ds1o-2be18bf9`, `entries/ds2o-85690daf`. DSCLOG
-  `45dcab7b` (#337; the mod's #1437) and DSCLOG2 `85690daf` are the helpers Obsidian Edition 2.22.0 ships.
+  `45dcab7b` (#337; the mod's #1437) and DSCLOG2 `bea6208a` (#338; the mod's #1444, the walls' shade) are the helpers Obsidian
+  Edition 2.22.0 ships.
   Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)
