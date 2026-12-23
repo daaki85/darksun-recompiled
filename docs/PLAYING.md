@@ -335,6 +335,9 @@ remembered. The picker lights the button chosen last time (`pick=` in `dsun.ini`
 These skip the picker:
 
 - `dsun --game <folder>` (or `dsun --game=<folder>`) starts the game in that folder.
+- `--game-ds1=<folder>` and `--game-ds2=<folder>` (what RecompLauncher's tiles use) do the same, and
+  the folder must be that game's: *Shattered Lands* for `ds1`, *Wake of the Ravager* for `ds2`. With
+  the two swapped the program says which game the folder holds, and starts nothing.
 - `dsun --prepare --game=<folder>` (RecompLauncher's setup step) builds the game's module without
   a window, printing `progress 0.NN <text>` lines, and says `progress 1 Already built` when the
   module is current.
@@ -475,7 +478,11 @@ saved here loads in DOSBox and the other way round; but each engine may read its
 With `--data <folder>` or `RECOMPLAUNCHER_DATA` (how RecompLauncher starts the program), saves and
 rosters are kept in `<data>/saves/shatteredlands` or `<data>/saves/wakeofravager` instead, and the
 game's folder is left untouched: a save already in the game folder is still read when the saves
-folder has none, and is copied into the saves folder when the game writes it. The files mapped are
+folder has none, and is copied into the saves folder when the game writes it. The game
+folder's own copy is never deleted or renamed (the games' save windows have no button for either). If
+one ever is through the program, a small file such as `SAVE01.SAV.deleted` in the saves folder keeps
+that copy out of the game's list; delete that file to see it again. If nothing can be written in the saves folder, the program says so and doesn't start
+the game. The files mapped are
 `SAVE01.SAV` to `SAVE10.SAV` (and the mod's `SAVB`, `SAVC`, `SAVD` and `SAVQ` pages),
 `CHARSAVE.GFF`, `DARKSAVE.GFF` and `DARKRUN.GFF`. The Obsidian Edition's saves are in
 [folders of their own](#the-obsidian-edition-that-comes-with-it).
@@ -621,7 +628,9 @@ result), so a party transferred here is the same party.
 
 The *Shattered Lands* folder needs the save you want to transfer in it
 (`SAVEnn.SAV`); the utility reads it as it is, and a game saved by this
-program or by DOSBox is the same file.
+program or by DOSBox is the same file. With `--data` or `RECOMPLAUNCHER_DATA` it also lists the saves in
+`<data>/saves/shatteredlands`, and the roster it writes goes to `<data>/saves/wakeofravager`, where the
+sequel started that way reads it.
 
 ## The Obsidian Edition mod
 
@@ -635,7 +644,8 @@ unzip the program into, is used before it.
 
 With `--data` or `RECOMPLAUNCHER_DATA` (as RecompLauncher starts the program) the mod runs from a copy in
 `obsidian-edition` under the data folder. An update of the program brings that copy up to date and keeps
-what is yours in it: the Loader's settings, named saves and the Journal. The mod's saves are in
+what is yours in it: the Loader's settings, named saves and the Journal. A file of the mod's that is missing
+from the copy, or cut short, is put back at the next start. The mod's saves are in
 `saves/shatteredlands-obsidian` and `saves/wakeofravager-obsidian`, apart from the unmodded games', and
 a save only your game folder has is copied there when the mod starts. The game folder itself is not changed.
 

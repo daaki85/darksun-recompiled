@@ -236,11 +236,17 @@ int g_disc_drive = 3;          /* the CD's drive, 0 = A: */
 
 /* Folders of C:\ that stand for host folders elsewhere: the character
  * transfer utility expects both games, as C:\DSUN and C:\RAVAGER. */
-static struct { char name[32]; const char *dir; } g_mounts[4];
+static struct { char name[32]; const char *dir; char saves[1400]; } g_mounts[4];   /* (SAVES: its saves' folder, "" for none) */
 static int g_nmounts;
 void dos_mount(const char *name, const char *dir)
 {
     if (g_nmounts < 4) { snprintf(g_mounts[g_nmounts].name, 32, "%s", name); g_mounts[g_nmounts++].dir = dir; }
+}
+
+void dos_mount_saves(const char *name, const char *dir)
+{
+    for (int m = 0; m < g_nmounts; m++)
+        if (!strcasecmp(g_mounts[m].name, name)) snprintf(g_mounts[m].saves, sizeof g_mounts[m].saves, "%s", dir);
 }
 
 /* FOLDER's entry for the DOS name NAME, case ignored, in FOUND (empty if there is none). Where names differ only in
@@ -350,7 +356,9 @@ int dos_host_path(const char *dos, char *out, size_t n, int must_exist)
  * With --data (or RECOMPLAUNCHER_DATA) the games' saves and rosters live under the data
  * folder instead of the player's game folder, so RecompLauncher can back them up and their
  * copy stays untouched. A save there is read first; one only in the game folder is still read,
- * and is copied there before it is opened to be written. Everything else is the game folder's. */
+ * and is copied there before it is opened to be written. The game folder's own save is never
+ * deleted or renamed: the saves folder notes that it is gone (gone_note). Everything else is the
+ * game folder's. The party transfer has two games' folders (dos_mount), each with its own saves. */
 static char g_saves_dir[1400];
 void dos_saves_dir(const char *dir)
 {
@@ -369,27 +377,86 @@ static int is_save_name(const char *name)
     return 0;
 }
 
-/* If DOS names a save file at C:'s root (any spelling), SAVE gets the host path for it in the
- * saves folder, matching its spelling there (or in capitals for a new one), and 1 is returned. */
+/* The saves folder that stands over the host folder FOLDER, or NULL. */
+static const char *saves_over(const char *folder)
+{
+    if (g_saves_dir[0] && g_game_dir && !strcmp(folder, g_game_dir)) return g_saves_dir;
+    for (int m = 0; m < g_nmounts; m++) if (g_mounts[m].saves[0] && !strcmp(folder, g_mounts[m].dir)) return g_mounts[m].saves;
+    return NULL;
+}
+
+/* If DOS names a save file at C:'s root, or in a mounted game's folder (any spelling), SAVE gets the
+ * host path for it in that game's saves folder, matching its spelling there (or in capitals for a new
+ * one), and 1 is returned. */
 static int save_name_of(const char *dos, char *save, size_t n)
 {
-    if (!g_saves_dir[0]) return 0;
     const char *p = dos;
     if (p[0] && p[1] == ':') {
         if (toupper((unsigned char)p[0]) != 'C') return 0;
         p += 2;
     }
     char canon[256];
-    if (!dos_canonical(p, canon, sizeof canon) || strchr(canon, '\\') || !is_save_name(canon)) return 0;
+    if (!dos_canonical(p, canon, sizeof canon)) return 0;
+    const char *saves = g_saves_dir, *name = canon;
+    char *folder_end = strchr(canon, '\\');
+    if (folder_end) {
+        *folder_end = 0; name = folder_end + 1; saves = "";
+        for (int m = 0; m < g_nmounts; m++) if (!strcasecmp(canon, g_mounts[m].name)) { saves = g_mounts[m].saves; break; }
+    }
+    if (!saves[0] || !is_save_name(name)) return 0;
     char found[256] = "";
-    host_spelling(g_saves_dir, canon, found, sizeof found);
+    host_spelling(saves, name, found, sizeof found);
     if (!found[0]) {
         size_t k;
-        for (k = 0; canon[k] && k + 1 < sizeof found; k++) found[k] = (char)toupper((unsigned char)canon[k]);
+        for (k = 0; name[k] && k + 1 < sizeof found; k++) found[k] = (char)toupper((unsigned char)name[k]);
         found[k] = 0;
     }
-    int len = snprintf(save, n, "%s/%s", g_saves_dir, found);
+    int len = snprintf(save, n, "%s/%s", saves, found);
     return len > 0 && (size_t)len < n;
+}
+
+/* The note that the game folder's own copy of the save SAVE (its host path in the saves folder) is gone,
+ * as the game deleted or renamed it: SAVE01.SAV.deleted beside it, a name no DOS file has. It holds the
+ * size and time of the copy it is about, so another save the player puts there later is seen. (The mod's
+ * Loader reads it too: its ownsaves.py.) */
+static int gone_note(const char *save, char *note, size_t n)
+{
+    int len = snprintf(note, n, "%s.deleted", save);
+    if (len < 0 || (size_t)len >= n) return 0;
+    char *name = strrchr(note, '/');
+    for (char *c = name ? name + 1 : note; c < note + strlen(save); c++) *c = (char)toupper((unsigned char)*c);
+    return 1;
+}
+
+static int noted_gone(const char *save, const struct stat *copy)
+{
+    char note[1600];
+    long long size = -1, when = -1;
+    FILE *f = gone_note(save, note, sizeof note) ? fopen(note, "r") : NULL;
+    if (!f) return 0;
+    int got = fscanf(f, "%lld %lld", &size, &when);
+    fclose(f);
+    return got == 2 && size == (long long)copy->st_size && when == (long long)copy->st_mtime;
+}
+
+static int note_gone(const char *save, const struct stat *copy)      /* 0: it could not be written */
+{
+    char note[1600];
+    FILE *f = gone_note(save, note, sizeof note) ? fopen(note, "w") : NULL;
+    if (!f) return 0;
+    int ok = fprintf(f, "%lld %lld\n", (long long)copy->st_size, (long long)copy->st_mtime) > 0;
+    if (fclose(f)) ok = 0;
+    if (!ok) remove(note);
+    return ok;
+}
+
+/* The game folder's own copy of the save DOS names, in PATH and ST, unless the game deleted it (SAVE: its
+ * host path in the saves folder). 0, and why in g_path_error, when there is none. */
+static int game_copy(const char *dos, const char *save, char *path, size_t n, struct stat *st)
+{
+    if (!dos_host_path(dos, path, n, 1)) return 0;
+    g_path_error = 2;
+    return stat(path, st) == 0 && !noted_gone(save, st);
 }
 
 /* A copy of a save, for one the saves folder does not have yet that is opened to be written. */
@@ -409,14 +476,19 @@ static int copy_host_file(const char *from, const char *to)
     return ok ? 0 : -1;
 }
 
-/* Has the saves folder a copy of the save NAME (in any case)? A search of the game folder leaves
- * the game folder's own copy out when it has: the saves folder's one is what an open reads. */
-static int save_in_saves(const char *name)
+/* Does the saves folder SAVES stand in for FOLDER's own copy of the save NAME (in any case)? A search
+ * leaves that copy out when it does: with a copy in SAVES, which is what an open reads, or a note that
+ * the game deleted it. */
+static int save_in_saves(const char *saves, const char *folder, const char *name)
 {
-    char sp[1500];
-    if (!is_save_name(name) || !save_name_of(name, sp, sizeof sp)) return 0;
+    char found[256] = "", copy[1700], save[1700];
     struct stat st;
-    return stat(sp, &st) == 0;
+    if (!is_save_name(name)) return 0;
+    host_spelling(saves, name, found, sizeof found);
+    if (found[0]) return 1;
+    snprintf(save, sizeof save, "%s/%s", saves, name);
+    snprintf(copy, sizeof copy, "%s/%s", folder, name);
+    return stat(copy, &st) == 0 && noted_gone(save, &st);
 }
 
 /* Files the runtime supplies itself, whatever is in the game folder.
@@ -608,13 +680,13 @@ static int find_next(const char *folder, uint8_t *m)
     DIR *d = opendir(folder);
     if (!d) return 0;
     struct dirent *e;
-    int overlay = g_saves_dir[0] && g_game_dir && !strcmp(folder, g_game_dir);
-    if (overlay) {
-        DIR *s = opendir(g_saves_dir);
+    const char *saves = saves_over(folder);
+    if (saves) {
+        DIR *s = opendir(saves);
         while (s && i < 0xFFFF && (e = readdir(s))) {         /* (the count is a word, as DOS's own) */
             if (i++ < pos) continue;
             m[DTA_ENTRY] = (uint8_t)i; m[DTA_ENTRY + 1] = (uint8_t)(i >> 8);
-            if (!dta_take(g_saves_dir, e->d_name, m)) continue;
+            if (!dta_take(saves, e->d_name, m)) continue;
             closedir(s); closedir(d);
             return 1;
         }
@@ -623,7 +695,7 @@ static int find_next(const char *folder, uint8_t *m)
     while (i < 0xFFFF && (e = readdir(d))) {
         if (i++ < pos) continue;
         m[DTA_ENTRY] = (uint8_t)i; m[DTA_ENTRY + 1] = (uint8_t)(i >> 8);
-        if (overlay && save_in_saves(e->d_name)) continue;
+        if (saves && save_in_saves(saves, folder, e->d_name)) continue;
         if (!dta_take(folder, e->d_name, m)) continue;
         closedir(d);
         return 1;
@@ -816,7 +888,7 @@ void dos_service(CPU *cpu)
         /* (5Bh makes a new file only: one that is there stays as it is, "file exists") */
         if (save && ah == 0x5B) {
             struct stat st;
-            if (stat(target, &st) == 0 || (host_path(name, path, sizeof path, 1) && stat(path, &st) == 0)) { fail(cpu, 0x50); break; }
+            if (stat(target, &st) == 0 || game_copy(name, target, path, sizeof path, &st)) { fail(cpu, 0x50); break; }
         }
         int fd = open(target, O_RDWR | O_CREAT | (ah == 0x5B ? O_EXCL : O_TRUNC) | O_BINARY, 0644);
         int exists = fd < 0 && errno == EEXIST;
@@ -839,7 +911,7 @@ void dos_service(CPU *cpu)
         int save = save_name_of(name, spath, sizeof spath);
         if (save && stat(spath, &what) == 0) snprintf(target, sizeof target, "%s", spath);
         else {
-            if (!host_path(name, path, sizeof path, 1)) { trace("[dos] open %s: not found\n", name); fail(cpu, g_path_error); break; }
+            if (save ? !game_copy(name, spath, path, sizeof path, &what) : !host_path(name, path, sizeof path, 1)) { trace("[dos] open %s: not found\n", name); fail(cpu, g_path_error); break; }
             if (save && mode) {                  /* (the game folder's copy, to be written: copy it into the saves folder first) */
                 if (copy_host_file(path, spath)) { trace("[dos] open %s: cannot copy the save into the saves folder\n", name); fail(cpu, 5); break; }
                 trace("[dos] open %s: the game folder's save copied into the saves folder\n", name);
@@ -901,16 +973,17 @@ void dos_service(CPU *cpu)
         if (!guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name)) { trace("[dos] a name past %d bytes: refused\n", (int)sizeof name - 1); fail(cpu, 3); break; }
         char spath[1500];
         if (save_name_of(name, spath, sizeof spath)) {
-            /* The saves folder's copy, and the game folder's old copy if it still has one: a delete
-             * must not be undone by the fallback reading that one. */
+            /* The saves folder's copy goes; the game folder's own stays, noted as gone, or the next
+             * open would fall back to it. (It went too once, and with it the save of a DOSBox or
+             * another program that plays from that folder: #343.) */
             struct stat sw, sg;
             int in_saves = stat(spath, &sw) == 0;
-            int in_game = host_path(name, path, sizeof path, 1) && stat(path, &sg) == 0;
-            if (in_saves && (S_ISDIR(sw.st_mode) || (dos_attr(&sw) & 1))) { fail(cpu, 5); break; }
-            if (in_game && (S_ISDIR(sg.st_mode) || (dos_attr(&sg) & 1))) { fail(cpu, 5); break; }
+            int in_game = game_copy(name, spath, path, sizeof path, &sg);
             if (!in_saves && !in_game) { fail(cpu, 2); break; }
+            const struct stat *seen = in_saves ? &sw : &sg;
+            if (S_ISDIR(seen->st_mode) || (dos_attr(seen) & 1)) { fail(cpu, 5); break; }
+            if (in_game && !note_gone(spath, &sg)) { fail(cpu, 5); break; }
             if (in_saves && remove(spath)) { fail(cpu, 2); break; }
-            if (in_game) remove(path);
             set_cf(cpu, 0);
             break;
         }
@@ -940,11 +1013,11 @@ void dos_service(CPU *cpu)
         int save = save_name_of(name, spath, sizeof spath);
         if (save && cpu->al == 1 && stat(spath, &st) != 0) {
             /* setting a save's attributes: work on a copy in the saves folder, never the game folder's */
-            if (!host_path(name, path, sizeof path, 1) || copy_host_file(path, spath)) { fail(cpu, 2); break; }
+            if (!game_copy(name, spath, path, sizeof path, &st) || copy_host_file(path, spath)) { fail(cpu, 2); break; }
         }
         const char *target = path;
         if (save && stat(spath, &st) == 0) target = spath;
-        else if (!host_path(name, path, sizeof path, 1)) { fail(cpu, g_path_error); break; }
+        else if (save ? !game_copy(name, spath, path, sizeof path, &st) : !host_path(name, path, sizeof path, 1)) { fail(cpu, g_path_error); break; }
         if (stat(target, &st)) { fail(cpu, 2); break; }
         if (cpu->al == 0) {                              /* (read-only is the one the host keeps; every file is "archive") */
             cpu->cx = dos_attr(&st);
@@ -1059,20 +1132,27 @@ void dos_service(CPU *cpu)
         int dsave = save_name_of(to, sdst, sizeof sdst);
         if (ssave || dsave) {
             char src[1500], dst[1500];
-            struct stat st;
-            if (ssave && stat(spath, &st) == 0) snprintf(src, sizeof src, "%s", spath);
-            else if (!host_path(name, path, sizeof path, 1)) { fail(cpu, g_path_error); break; }
-            else snprintf(src, sizeof src, "%s", path);
+            struct stat st, own;
+            /* (the game folder's own save stays where it is, noted as gone under its old name: #343) */
+            int in_saves = ssave && stat(spath, &st) == 0;
+            int in_game = ssave && game_copy(name, spath, path, sizeof path, &own);
+            if (ssave ? !in_saves && !in_game : !host_path(name, path, sizeof path, 1)) { fail(cpu, g_path_error); break; }
+            snprintf(src, sizeof src, "%s", in_saves ? spath : path);
             if (dsave) {
                 snprintf(dst, sizeof dst, "%s", sdst);
-                if (stat(dst, &st) == 0 || (host_path(to, pto, sizeof pto, 1) && stat(pto, &st) == 0)) { fail(cpu, 5); break; }
+                if (stat(dst, &st) == 0 || game_copy(to, sdst, pto, sizeof pto, &st)) { fail(cpu, 5); break; }
             } else {
                 if (!host_path(to, pto, sizeof pto, 0)) { fail(cpu, g_path_error); break; }
                 snprintf(dst, sizeof dst, "%s", pto);
                 if (stat(dst, &st) == 0) { fail(cpu, 5); break; }
             }
-            if (rename(src, dst)) {
-                if (copy_host_file(src, dst) || remove(src)) { remove(dst); fail(cpu, 5); break; }
+            int keep = ssave && !in_saves;           /* (the only copy is the game folder's own: copied, not moved) */
+            if (keep || rename(src, dst)) {
+                if (copy_host_file(src, dst) || (!keep && remove(src))) { remove(dst); fail(cpu, 5); break; }
+            }
+            if (in_game && !note_gone(spath, &own)) {
+                if (keep) remove(dst); else rename(dst, src);
+                fail(cpu, 5); break;
             }
             set_cf(cpu, 0);
             break;

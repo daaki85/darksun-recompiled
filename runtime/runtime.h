@@ -138,6 +138,7 @@ void code_shadow_range(uint32_t *lo, uint32_t *hi);    /* the part of the memory
 void dos_set_psp(uint16_t psp);
 void dos_mount(const char *name, const char *dir);   /* C:\<name> stands for this host folder */
 void dos_saves_dir(const char *dir);                 /* the saves' folder in place of the game folder (NULL: none) */
+void dos_mount_saves(const char *name, const char *dir);   /* the same for the folder C:\<name> stands for */
 
 /* ---- the machine ---------------------------------------------------------- */
 extern CPU *g_cpu;

@@ -3,6 +3,7 @@
 The actual module-free executable with a fake builder; set DS_METER_EXE to it (as
 test_build_meter.py does).
 """
+import json
 import os
 from pathlib import Path
 import shutil
@@ -172,11 +173,99 @@ class Prepare(unittest.TestCase):
             with self.subTest(cd=there):
                 if there:
                     (self.game / 'cd').mkdir()
+                    (self.game / 'cd/GPLDATA.GFF').write_bytes(b'x')
                 subprocess.run([str(self.exe), '--headless', '--build-yes', '--seconds', '1', f'--game={self.game}'],
                                env=self.env, capture_output=True, text=True, timeout=30)
                 log = (self.root / 'recompdata/dsun.log').read_text(errors='replace')
                 self.assertIn('[main] Dark Sun: Shattered Lands: game', log)   # (it got past the CD)
                 self.assertEqual("the CD's files are missing" in log, not there, log)
+
+    def prepare(self, *args, cwd=None, code=0):
+        r = subprocess.run([str(self.exe), '--prepare', *args], env=self.env, cwd=cwd, capture_output=True, text=True, timeout=20)
+        self.assertEqual(r.returncode, code, r.stdout + r.stderr)
+        return r
+
+    def test_the_other_games_folder_is_refused(self):
+        """#339: RecompLauncher can only see that a folder has a DSUN.EXE, and both games' have."""
+        self.script_write(BUILDER)
+        ravager = self.root / 'ravager'
+        ravager.mkdir()
+        (ravager / 'DSUN.EXE').write_bytes(bytes(634416))
+        r = self.prepare(f'--game-ds1={ravager}', f'--game-ds2={ravager}', code=1)
+        self.assertIn("wrong-input ds1 This folder holds Wake of the Ravager, not Shattered Lands.", r.stdout)
+        r = self.prepare(f'--game-ds1={self.game}', f'--game-ds2={self.game}', code=1)
+        self.assertIn("wrong-input ds2 This folder holds Shattered Lands, not Wake of the Ravager.", r.stdout)
+        self.assertIn('wrong-input ds2 This folder has no', self.prepare(f'--game-ds2={self.root}', code=1).stdout)
+        self.prepare(f'--game-ds1={self.game}', f'--game-ds2={ravager}')
+        self.assertEqual(self.runs(), ['ds1', 'ds1', 'ds2'][-len(self.runs()):])
+        for args in ([], ['--obsidian']):
+            r = subprocess.run([str(self.exe), *args, f'--game-ds1={ravager}'], env=self.env, capture_output=True, text=True, timeout=20)
+            self.assertEqual(r.returncode, 1)
+            log = (self.root / 'recompdata/dsun.log').read_text()
+            self.assertIn("[say] That is the other game's folder", log)
+
+    def test_the_launchers_file_names_the_game_each_folder_must_hold(self):
+        text = json.loads((REPO / 'recomplauncher.json').read_text(encoding='utf-8'))
+        ids = [i['id'] for i in text['inputs']]
+        self.assertEqual(text['prepare']['args'][1:], [f'--game-{i}={{input:{i}}}' for i in ids])
+        for game in text['games']:
+            self.assertEqual(game['args'][-1], f"--game-{game['inputs'][0]}={{input:{game['inputs'][0]}}}")
+
+    def test_a_saves_folder_that_cannot_be_made_stops_the_setup_and_the_start(self):
+        """#340: a file where the folder should be (a locked folder and a full disk end the same way)."""
+        self.script_write(BUILDER)
+        self.prepare(f'--game={self.game}')
+        saves = self.root / 'recompdata/saves'
+        shutil.rmtree(saves)
+        saves.write_text('in the way')
+        r = self.prepare(f'--game={self.game}', code=1)
+        self.assertNotIn('Already built', r.stdout)
+        self.assertIn("The game can't be saved", r.stderr)
+        r = subprocess.run([str(self.exe), '--headless', '--seconds', '1', f'--game={self.game}'], env=self.env,
+                           capture_output=True, text=True, timeout=20)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("[say] The game can't be saved", (self.root / 'recompdata/dsun.log').read_text())
+        saves.unlink()
+        self.assertIn('Already built', self.prepare(f'--game={self.game}').stdout)
+        self.assertEqual(list((saves / 'shatteredlands').iterdir()), [])   # (nothing left of the check)
+
+    def test_a_damaged_module_is_built_again(self):
+        """#347: its stamp and its image are as they were, and it can't be loaded."""
+        self.script_write(BUILDER)
+        self.prepare(f'--game={self.game}')
+        (self.root / 'recompdata/build/ds1/game.so').write_bytes(b'x')
+        r = self.prepare(f'--game={self.game}')
+        self.assertIn('progress 1 Built', r.stdout)
+        self.assertEqual(self.runs(), ['ds1', 'ds1'])
+
+    def test_a_relative_folder_is_remembered_whole(self):
+        """#350: the next start is from another folder."""
+        self.script_write(BUILDER)
+        self.prepare('--game=game', cwd=self.root)
+        self.assertIn(f'ds1={self.game.resolve()}\n', (self.root / 'recompdata/dsun.ini').read_text())
+
+    def test_an_unwritable_cache_is_named(self):
+        """#349: with a data folder the CD is unpacked there, and the game's folder is not at fault."""
+        global MODULE_C
+        plain = MODULE_C
+        MODULE_C = plain.replace('"ds1"', '"ds2"').replace('611408', '634416').replace('.cd_sub = ""', '.cd_sub = "cd"')
+        try:
+            self.module = build_module_so(self.root)
+        finally:
+            MODULE_C = plain
+        self.script_write(BUILDER)
+        (self.game / 'DSUN.EXE').write_bytes(bytes(634416))
+        image = bytearray(24 * 2352)
+        image[16 * 2352 + 24:16 * 2352 + 30] = b'\x01CD001'
+        (self.game / 'game.gog').write_bytes(image)
+        self.prepare(f'--game={self.game}')
+        cache = self.root / 'recompdata/cache'
+        shutil.rmtree(cache)
+        cache.write_text('in the way')
+        r = subprocess.run([str(self.exe), '--headless', '--seconds', '1', f'--game={self.game}'], env=self.env,
+                           capture_output=True, text=True, timeout=20)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn(f'* The folder is {cache}/ds2.', (self.root / 'recompdata/dsun.log').read_text())
 
     def test_a_folder_that_is_no_game_fails(self):
         self.script_write(BUILDER)

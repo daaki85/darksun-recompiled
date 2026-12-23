@@ -172,8 +172,9 @@ to carry (no nasm, no helper source) the builder warns, and the program shows **
 
 `recomplauncher.json` (at the top of both release archives) gives RecompLauncher the games' two
 folder inputs, a tile for each game, a setup step and the saves and log folders. The setup step is
-`dsun --prepare --game=<folder>` (the single-argument form `--game=DIR` is what a dropped input
-leaves behind). `prepare_game` in `runtime/build.c` takes each `--game=<folder>`, checks
+`dsun --prepare --game-ds1=<folder> --game-ds2=<folder>` (the single-argument form is what a dropped input
+leaves behind). Those two are `--game` with a check that the folder holds that game; a wrong one prints
+RecompLauncher's `wrong-input <id> <reason>` line, so its setup opens that row again. `prepare_game` in `runtime/build.c` takes each `--game=<folder>`, checks
 `game_built` and, when the module in `build/<tag>` is not current, runs the builder through
 `build_module_impl` with a `BuildOutput` that turns the `--progress-pipe` lines (`NN% | step ...`)
 into RecompLauncher's `progress 0.NN <text>` lines and sends the rest to standard error; a current
@@ -188,19 +189,25 @@ the builder folder stays beside the program), `cache/<tag>` for Wake of the Rava
 (`dos_saves_dir`): the games' saves and rosters at C:'s root (`SAVE01.SAV` to `SAVE10.SAV`, the
 mod's `SAVB`, `SAVC`, `SAVD` and `SAVQ` pages, `CHARSAVE.GFF`, `DARKSAVE.GFF`, `DARKRUN.GFF`)
 resolve to the saves folder; an open to write copies the game folder's copy there first, and a
-search of C:\ lists both folders with the game folder's shadowed copies left out. Without a data
+search of C:\ lists both folders with the game folder's shadowed copies left out. The game folder's own
+saves are never deleted or renamed: `<SAVE>.deleted` in the saves folder, holding that copy's size and
+time, stands for its deletion (`gone_note`), and another save put there later is seen again. The party
+transfer maps both games' folders the same way (`dos_mount_saves`). `saves_ready` (`main.c`) writes a
+probe file first and stops the start when it can't. Without a data
 folder the program behaves as before.
 
 ### The Obsidian Edition a release carries
 
 `tools/fetch_mod.sh` puts the mod, at the commit `packaging/obsidian-edition.txt` names, in the
-release's `obsidian-edition/` folder, whole, with its licence and a `SOURCE.txt`. The translated helper
+release's `obsidian-edition/` folder, whole, with its licence, a `SOURCE.txt` and a list of its files
+(`FILES.txt`). The translated helper
 must be one this release has entry lists for, which is why the two ship together:
 `tools/check_release.py` refuses a release whose `DSCLOG.EXE` or `DSCLOG2.EXE` has none.
 `find_mod_root` takes it last, after any mod the player has beside the program, and never remembers it
 in `dsun.ini`. `--obsidian --game=DIR` starts it: without a data folder the Loader runs in that folder;
 with one, `tools/start_mod.py` keeps a copy in the data folder (a launcher's update replaces the
-release's folder, and the Loader writes in its own) and waits for the Loader, so the launcher sees a
+release's folder, and the Loader writes in its own), puts back any file of `FILES.txt` that is missing or
+cut short there, leaves every other file alone as the player's, and waits for the Loader, so the launcher sees a
 game running until its window closes. `main.c` names the saves' folder to the Loader in
 `DS_LOADER_SAVES`; the mod's saves have folders apart (`setup_saves`), as the unmodded Wake of the
 Ravager can't read the Loader's bigger character sheets.

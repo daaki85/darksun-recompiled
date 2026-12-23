@@ -23,46 +23,85 @@ import sys
 STAMP = 'came-with-recompiled.json'   # HOME's: the mod's version and the files it was made of
 
 
+def players(rel):
+    """Is REL (a path in the mod's folder) something the Loader writes there for the player? The release has
+    none, but a mod started where it is unpacked, without a data folder, leaves them in it."""
+    top, name = rel.split('/')[0], rel.split('/')[-1]
+    return top in ('Named saves', 'Journal', 'crash-logs') or name.startswith('settings.') or name.endswith(('.lock', '.log', '.SAV'))
+
+
 def files_of(root):
-    """ROOT's files, as paths from it with forward slashes."""
+    """The files the mod in ROOT is made of, as paths from it with forward slashes: those its FILES.txt lists
+    (tools/fetch_mod.sh), or without one all that is there but the player's own."""
+    try:
+        with open(os.path.join(root, 'FILES.txt'), encoding='utf-8') as f:
+            return [rel for rel in f.read().splitlines() if rel and os.path.isfile(os.path.join(root, *rel.split('/')))]
+    except OSError:
+        pass
     out = []
     for folder, dirs, names in os.walk(root):
         dirs[:] = sorted(d for d in dirs if d != '__pycache__')
         rel = os.path.relpath(folder, root)
         out += [(name if rel == '.' else rel.replace(os.sep, '/') + '/' + name) for name in sorted(names)]
-    return out
+    return [rel for rel in out if not players(rel)]
+
+
+def version_of(mod, files):
+    """What tells one release's mod from another's: its SOURCE.txt, or without one its files and their sizes."""
+    try:
+        with open(os.path.join(mod, 'SOURCE.txt'), encoding='utf-8') as f:
+            return f.read()
+    except FileNotFoundError:
+        return [[rel, os.path.getsize(os.path.join(mod, *rel.split('/')))] for rel in files]
+
+
+def copy(mod, home, rel):
+    to = os.path.join(home, *rel.split('/'))
+    os.makedirs(os.path.dirname(to), exist_ok=True)
+    shutil.copyfile(os.path.join(mod, *rel.split('/')), to + '.new')
+    os.replace(to + '.new', to)
+
+
+def damaged(mod, home, rel):
+    """Is HOME's copy of the mod's file REL gone, or, for the Loader's own code, not the size it was?"""
+    try:
+        size = os.path.getsize(os.path.join(home, *rel.split('/')))
+    except OSError:
+        return True
+    return rel.endswith('.py') and size != os.path.getsize(os.path.join(mod, *rel.split('/')))
 
 
 def sync(mod, home):
     """HOME made the mod in MOD, unless it is already. True when files were copied. The stamp is taken
-    away first and written last: a copy that stopped part-way is made again at the next start."""
-    with open(os.path.join(mod, 'SOURCE.txt'), encoding='utf-8') as f:
-        version = f.read()
+    away first and written last: a copy that stopped part-way is made again at the next start. In a HOME
+    of the same version only the files that are gone or cut short are copied: with one of them missing the
+    Loader stopped at every start, and nothing the player did to the download mended it (#344)."""
+    now = files_of(mod)
+    version = version_of(mod, now)
     stamp = os.path.join(home, STAMP)
     listed = stamp + '.files'                 # (kept through a copy that stops: which files are the mod's)
     try:
         with open(stamp, encoding='utf-8') as f:
             if json.load(f) == version:
-                return False
+                again = [rel for rel in now if damaged(mod, home, rel)]
+                for rel in again:
+                    copy(mod, home, rel)
+                return bool(again)
     except (OSError, ValueError):
         pass
     os.makedirs(home, exist_ok=True)
     try:
         with open(listed, encoding='utf-8') as f:
-            before = set(json.load(f))
+            before = {rel for rel in json.load(f) if not players(rel)}
     except (OSError, ValueError):
         before = set()
     if os.path.exists(stamp):
         os.remove(stamp)
-    now = files_of(mod)
     with open(listed + '.new', 'w', encoding='utf-8') as f:
         json.dump(sorted(before | set(now)), f)
     os.replace(listed + '.new', listed)
     for rel in now:
-        to = os.path.join(home, *rel.split('/'))
-        os.makedirs(os.path.dirname(to), exist_ok=True)
-        shutil.copyfile(os.path.join(mod, *rel.split('/')), to + '.new')
-        os.replace(to + '.new', to)
+        copy(mod, home, rel)
     for rel in before - set(now):             # (a file the mod no longer has: an old module or layout would still load)
         try:
             os.remove(os.path.join(home, *rel.split('/')))

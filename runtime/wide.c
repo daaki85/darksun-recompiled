@@ -10,6 +10,7 @@
 #include "wide_pointer.h"
 #include "wide_windows.h"
 #include "wide_things.h"
+#include "host_names.h"
 #include <SDL.h>
 #include <setjmp.h>
 #include <stdlib.h>
@@ -109,7 +110,7 @@ const char *wide_env(const char *name)
     while (i < places && kept[i].name && strcmp(kept[i].name, name)) i++;
     if (i < places && !kept[i].name) {
         const char *value = SDL_getenv(name);
-        kept[i].value = value ? SDL_strdup(value) : NULL;
+        kept[i].value = value ? host_to_utf8(value) : NULL;
         kept[i].name = name;
     }
     const char *value = i < places ? kept[i].value : SDL_getenv(name);   /* (no place left: as it comes) */

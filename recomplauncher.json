@@ -26,34 +26,34 @@
       "id": "obsidiansl",
       "name": "Dark Sun: Shattered Lands (Obsidian Edition)",
       "inputs": ["ds1"],
-      "args": ["--obsidian", "--game={input:ds1}"],
+      "args": ["--obsidian", "--game-ds1={input:ds1}"],
       "saves": ["{data}/saves/shatteredlands-obsidian"]
     },
     {
       "id": "obsidianravager",
       "name": "Dark Sun: Wake of the Ravager (Obsidian Edition)",
       "inputs": ["ds2"],
-      "args": ["--obsidian", "--game={input:ds2}"],
+      "args": ["--obsidian", "--game-ds2={input:ds2}"],
       "saves": ["{data}/saves/wakeofravager-obsidian"]
     },
     {
       "id": "shatteredlands",
       "name": "Dark Sun: Shattered Lands",
       "inputs": ["ds1"],
-      "args": ["--game={input:ds1}"],
+      "args": ["--game-ds1={input:ds1}"],
       "saves": ["{data}/saves/shatteredlands"]
     },
     {
       "id": "wakeofravager",
       "name": "Dark Sun: Wake of the Ravager",
       "inputs": ["ds2"],
-      "args": ["--game={input:ds2}"],
+      "args": ["--game-ds2={input:ds2}"],
       "saves": ["{data}/saves/wakeofravager"]
     }
   ],
   "prepare": {
     "program": ["dsun.exe", "dsun"],
-    "args": ["--prepare", "--game={input:ds1}", "--game={input:ds2}"],
+    "args": ["--prepare", "--game-ds1={input:ds1}", "--game-ds2={input:ds2}"],
     "label": "Building the game's module from your copy"
   },
   "folders": {
