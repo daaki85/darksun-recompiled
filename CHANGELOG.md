@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Entry lists for the mod's caught thief** (both games). **Dev**: `entries/ds1o-caeabbb8` and `entries/ds2o-043936f6`, for the mod's
+pull request #1424 (a failed pick starts a fight). `tools/converge_mod.sh` was clean in round 1 for each. Played in Shattered
+Lands: a giant caught the thief and his camp joined the fight, with no missing function.
+
 **Docs: three slips of the original seen in play** (`docs/research/SL-ROUTINE-RULES.md`): the first three were made to happen in both
 games, and the Obsidian Edition mends them (its pull request #1419). No new entry lists: its helpers are unchanged.
 
