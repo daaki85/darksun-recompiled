@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Entry lists for the mod's next helpers** (both games). **Dev**: `entries/ds1o-93ae7226` and `entries/ds2o-546a2a37`, for the
+mod's pull request #1372 (six new magic items, and with it the lanterns, the code audit and the item icons: #1394, #1390).
+`tools/converge_mod.sh` was clean in round 1 for each, Shattered Lands' slave pens included.
+
 **Docs: two README pictures retaken, and the mod found under its zip's name**
 - The arena at night and Tyr by day and night, with the party's present figures and weapons. PLAYING and
   BUILDING say that the picker finds the mod's download beside the program under the zip's own name (#323).
