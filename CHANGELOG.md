@@ -6,6 +6,9 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**Continual darkness in the wide view** (both games, #327). **New**: the wide map draws the mod's new light kind 6, magical
+darkness, over every other light; where it meets continual light both go out, as the helper's own pass does it.
+
 **Entry lists for the mod's next helpers** (both games, #328). **Dev**: `entries/ds1o-93ae7226` and `entries/ds2o-546a2a37`, for the
 mod's pull request #1372 (six new magic items, and with it the lanterns, the code audit and the item icons: #1394, #1390).
 `tools/converge_mod.sh` was clean in round 1 for each, Shattered Lands' slave pens included.
