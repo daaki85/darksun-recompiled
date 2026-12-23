@@ -11,6 +11,11 @@ games, and the Obsidian Edition mends them (its pull request #1419). No new entr
 their own (its pull request #1409) carry a byte after the site's number, which the build counted as code: in Wake of the Ravager
 the first foe's turn of any fight ended in "Stack overflow!". **Dev**: `tools/build_image.py`; `tests/unit/test_site_args.py`.
 
+**Entry lists for the mod's helpers with the City of Draj** (both games). **Dev**: `entries/ds1o-2be18bf9` and
+`entries/ds2o-6a535b2f`, for the mod's pull requests #1422 (lamps at night), #1424 (a caught thief is attacked) and the one that opens Draj
+(Moonlight's glow). `tools/converge_mod.sh` was clean in round 1 for each; in Shattered Lands a fight in Draj's pyramid and a rest in the
+pens ran without a missing function.
+
 **Entry lists for the mod's helpers of 2026-12-23** (both games). **Dev**: `entries/ds1o-49faeb11` and `entries/ds2o-0d8823cc`, for
 the mod's pull requests #1408 (fights that stopped), #1407 (map numbers up to 98) and #1409 (creature spells). `tools/converge_mod.sh`
 was clean in round 1 for each; a fight in both games and a rest in Shattered Lands ran without a missing function.
