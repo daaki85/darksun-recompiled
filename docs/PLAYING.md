@@ -180,7 +180,7 @@ needs SDL2, Python 3 and GCC installed first. These commands add what the Obsidi
 
 On a Steam Deck, or without administrator access, follow the `PLAYING.md` inside the 0.2.7 download.
 
-**From 0.2.8, the next release,** there are two Linux downloads: that `.tar.gz` and
+**From 0.3.0, the next release,** there are two Linux downloads: that `.tar.gz` and
 `darksun-recompiled-linux-x64.AppImage`, the same folder packed both ways. Both carry everything the
 program and the builder need: SDL2 and the C++ and GCC runtime libraries beside `dsun`, and the
 builder's own Python 3, NASM and GCC (with TinyCC as the fallback). Playing either game, with the
@@ -197,7 +197,7 @@ cd darksun-recompiled
 ./dsun
 ```
 
-From 0.2.8, RecompLauncher installs the AppImage itself: it unpacks the AppImage into its library and runs its
+From 0.3.0, RecompLauncher installs the AppImage itself: it unpacks the AppImage into its library and runs its
 `AppRun`. Its Easy Setup asks for each game's folder (the one with `DSUN.EXE`) and runs
 `dsun --prepare` to build that game's module without a window; the tile then starts straight into
 the game, and its settings, build, log and saves stay in RecompLauncher's data folder for it (below).
@@ -218,7 +218,7 @@ changes to the Steam Deck's read-only system partition.
 Install your own supported games first. For another Steam library or a custom Heroic
 location, pass `./dsun --game "/path/to/folder containing DSUN.EXE"` (or
 `./squashfs-root/AppRun --game "..."` for an unpacked AppImage). For the Obsidian Edition
-(0.2.8 and later; with 0.2.7, extract inside the mod's folder first), select an Obsidian button:
+(0.3.0 and later; with 0.2.7, extract inside the mod's folder first), select an Obsidian button:
 the picker starts the mod's Loader (`dsloader launch`) with the bundled Python, the selected game and the absolute path to this launcher. To use another copy of the mod,
 extract the release beside or inside its `obsidian-edition` directory. Set `PYTHON` to choose another
 interpreter (`python3 -m tkinter` checks that it can open a window). The separate `--mod` option starts the mod's already-prepared files directly; use the
@@ -240,7 +240,7 @@ first time you start that game:
    one Return presses (Left and Right move it).
 2. A window shows the builder's steps: it reads the game's `DSUN.EXE`,
    finds its routines, translates them to C, translates the sound drivers,
-   and compiles the result with GCC (bundled on Windows, and on Linux from 0.2.8).
+   and compiles the result with GCC (bundled on Windows, and on Linux from 0.3.0).
    If GCC fails and TinyCC is available, the builder tries TinyCC. It builds in seconds,
    and the resulting game runs at about a third of GCC's speed. On a slow PC it can be slower than DOSBox.
    The window's meter and the lines under it move every second while it works: how far it is in all,
@@ -274,7 +274,7 @@ the memory image, the translated code, and the game's code compiled, `game.dll` 
 `game.so` on Linux. Nothing is downloaded and nothing is sent anywhere. After the mod is
 updated to a release with a new helper, the next start of each of its games asks to build it
 again. So does the first start after an update of this program that needs newer game code than
-the one that made the game (0.2.8 does, for every game made by 0.2.7 or earlier), and a game
+the one that made the game (0.3.0 does, for every game made by 0.2.7 or earlier), and a game
 without the mod whose `DSUN.EXE` has changed. A build that fails or is stopped leaves the game
 made before as it was, and the message says why it stopped. To build a game again by hand, delete its folder, use the picker's
 **Rebuild**, or start `dsun --rebuild` once (for a game without the mod). Each way asks before it builds. Each folder's `build.log` says what its
@@ -305,8 +305,9 @@ A button that can't start yet stays in the list and says why:
   DSUN.EXE). The folder is remembered, and the picker comes back with the game found.
 - *The mod's folder not found*: an OBSIDIAN EDITION button when the program isn't inside the
   mod's folder. Put its `darksun-recompiled` folder in the one with *Start Obsidian Edition.bat*, or write the
-  mod's folder into `dsun.ini` as `mod=C:\path\to\that\folder`. (Beside the mod's folder, the picker finds
-  it only under the name `obsidian-edition`, which the mod's download doesn't have.)
+  mod's folder into `dsun.ini` as `mod=C:\path\to\that\folder`. (From 0.3.0 the
+  picker also finds the mod's download unzipped beside the program or inside its folder, under the zip's own
+  name; the newest version is used.)
 
 The OBSIDIAN EDITION buttons hand the start to the mod's Loader, which prepares the mod's files and
 starts the game on this program with the options saved in its Options tab (kits, the mod's rules,
@@ -419,7 +420,7 @@ music and without the CD's speech and scenes.)
   towards that edge of the view and, once the view has followed far enough, walks on to the
   spot (a wall or a closed area stops it as in the game). If the party stops short, the click is
   repeated after a second, five times at most. A right click there changes the pointer's mode, as
-  on the original view. From 0.2.8: in a fight, or with a spell, a shot or the look pointer, the map scrolls
+  on the original view. From 0.3.0: in a fight, or with a spell, a shot or the look pointer, the map scrolls
   until the spot is in the game's view, and then the click lands there. Inventory, shops and
   conversations have wide layouts of their own, and with the Obsidian Edition so does character
   creation, whose board has SPELLS, PSIONICS and WEAPONS buttons that open the game's own pick
@@ -442,7 +443,7 @@ music and without the CD's speech and scenes.)
   wide view the program draws it at the mouse, over everything, combat log included. Over the title
   bar, the window's edges and the black bars of a window that isn't 16:9, the desktop's pointer
   shows instead. Nothing in the game stays lit under it. In a shop's wide
-  shelf the good under the mouse is named in the name strip, as in the game's own shop (from 0.2.8). The right
+  shelf the good under the mouse is named in the name strip, as in the game's own shop (from 0.3.0). The right
   button opens the games' pop-up menus (on the character roster, a right click on a slot gives NEW /
   ADD / CANCEL).
 - **The Merchants' Calendar** (both games, started through the Obsidian Edition's Loader 2.21.6 or
@@ -626,7 +627,7 @@ program or by DOSBox is the same file.
 
 ### The Obsidian Edition that comes with it
 
-From 0.2.8, each release carries the Obsidian Edition it was made for, in the `obsidian-edition` folder beside the
+From 0.3.0, each release carries the Obsidian Edition it was made for, in the `obsidian-edition` folder beside the
 program, and a Python that runs its Loader: the picker's OBSIDIAN EDITION buttons work at once, with
 nothing else to install. It is a separate program under its own licence (GPL 3, the folder's `LICENSE`).
 A copy of the mod you put beside the program's folder yourself (its zip's own folder name is fine), or

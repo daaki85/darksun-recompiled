@@ -37,7 +37,7 @@ Coin at the leader's neck lights the cobbles around the party and the corner of 
   Its board picks a new character's spells, psionic powers and weapon specialties in the game's
   own windows before DONE. Every other window opens over the darkened map. The pointer is drawn
   at the mouse over everything, the combat log included, and a shop's wide shelf names the good
-  under it (from 0.2.8, the next release). `DS_WIDE=0` brings back the original 4:3 picture.
+  under it (from 0.3.0, the next release). `DS_WIDE=0` brings back the original 4:3 picture.
 - **The [Obsidian Edition](https://github.com/daaki85/darksun-obsidian-edition) mod**, in both
   games. Unzip the program into the mod's folder (the one with *Start Obsidian Edition.bat*) and its picker's two OBSIDIAN EDITION buttons
   start the mod: its Loader starts the game on this program instead of DOSBox, with its kits,
@@ -83,11 +83,11 @@ and the runtime. 0.2.5 made the sound as loud as in DOSBox, and had a new
 character's spells, psionic powers and weapon specialties picked from the wide creation board. 0.2.3 took the games past DOS's 640 KB. The 0.2.0 alpha was the first with the wide view and the zoom, the combat log's panel, day
 and night, the freeze report's status record and the Linux download.
 
-![The party fighting a slig and a screamer beetle in Draj's arena at night, under the blue night light, the combat log showing the rolls](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/wide-arena-night-fight.png)
+![The party fighting sligs and a screamer beetle in Draj's arena at night, under the blue night light, the combat log showing the rolls](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/wide-arena-night-fight.png)
 
 *Shattered Lands with the Obsidian Edition: the party fights a bout in Draj's arena just after 11 at night, under the
 open sky, so the sand and the walls take the night's blue. The combat log, in its Detail mode, shows the rolls: a
-slig claws K'ratchek the thri-kreen for 3 (1d4 = 3), then misses with its second attack (d20 = 3, it needed 17).*
+slig claws K'ratchek the thri-kreen for 2, then misses with its next attack (d20 = 12, it needed 17).*
 
 ## Playing
 
@@ -114,13 +114,13 @@ the antivirus program and the alert's exact name.
 
 **With the Obsidian Edition:** install the mod as its own README says, extract the zip **into the
 mod's folder** (the one with *Start Obsidian Edition.bat*) instead of `C:\Games`, and click a game
-marked OBSIDIAN EDITION ([with pictures](docs/PLAYING.md#with-the-obsidian-edition-mod)). From 0.2.8, the next
+marked OBSIDIAN EDITION ([with pictures](docs/PLAYING.md#with-the-obsidian-edition-mod)). From 0.3.0, the next
 release, [the mod comes with this program](docs/PLAYING.md#the-obsidian-edition-that-comes-with-it), so there is
 nothing else to install.
 
 **Linux:** download `darksun-recompiled-linux-x64.tar.gz` and follow [Installing on
 Linux](docs/PLAYING.md#installing-on-linux). The latest release, 0.2.7, needs SDL2, Python 3 and GCC installed
-first, and NASM and Tkinter for the Obsidian Edition (the commands are there). From 0.2.8, the next release, the
+first, and NASM and Tkinter for the Obsidian Edition (the commands are there). From 0.3.0, the next release, the
 download carries all of them, with the Obsidian Edition or without it, and there is a
 `darksun-recompiled-linux-x64.AppImage` too.
 

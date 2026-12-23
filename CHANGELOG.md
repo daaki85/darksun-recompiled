@@ -4,6 +4,14 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Docs: two README pictures retaken, and the mod found under its zip's name**
+- The arena at night and Tyr by day and night, with the party's present figures and weapons. PLAYING and
+  BUILDING say that the picker finds the mod's download beside the program under the zip's own name (#323).
+
+**A failing Linux test stops a release.** **Dev**: the build workflow's `publish` job waits for the `linux` job (the unit
+tests and the whole regression suite) as it does for the Windows and the Linux start-up jobs. Before, a release could go out
+with that job red or still running.
+
 **The playing guide says when a game is built again** (both games). **Docs**: after an update that needs newer game code, and
 when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game made before as it was.
 
@@ -29,7 +37,7 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
 
 **The guides tested as a new player, and put right**
 - Where to unzip the program for the Obsidian Edition (inside the mod's folder), what the Linux download
-  of 0.2.7 needs and what comes with 0.2.8, saving in Wake of the Ravager, its `cloud_saves`, the starting
+  of 0.2.7 needs and what comes with 0.3.0, saving in Wake of the Ravager, its `cloud_saves`, the starting
   files of a game unpacked with `innoextract`, what Rebuild does (it asks first), and the size of a build.
 
 **The Obsidian Edition comes with the program**

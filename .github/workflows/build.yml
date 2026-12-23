@@ -573,7 +573,7 @@ jobs:
   publish:
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     runs-on: ubuntu-24.04
-    needs: [release, windows, linux-release-smoke]
+    needs: [release, linux, windows, linux-release-smoke]   # (every job that tests: one that fails stops the release)
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
