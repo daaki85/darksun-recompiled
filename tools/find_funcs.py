@@ -260,6 +260,27 @@ class Finder:
         rest of the bytes it stands in for): they pushed that INT out of the window."""
         return [seen[a] for a in sorted(seen) if a < ip and seen[a].mnemonic != 'nop'][-n:]
 
+    @staticmethod
+    def masked_index(prev):
+        """The mask of the last `and di, mask` before a call through a table at DI, when nothing after it
+        changes DI and it is a small table's (words: an odd mask, 3 to 3Fh); None otherwise."""
+        for p in reversed(prev):
+            m = p.mnemonic.split()[-1]                  # (less a `rep`)
+            if m.startswith(('scas', 'stos', 'cmps', 'ins', 'popa')) or m in ('movsb', 'movsw', 'movsd'):
+                return None                             # (these change DI without naming it)
+            if m == 'xchg' and 'di' in repr(p.op2):
+                return None
+            if p.op1 and repr(p.op1) in ('di', 'edi') and m not in ('cmp', 'test', 'push'):
+                mask = p.op2.disp & 0xFFFF if p.mnemonic == 'and' and p.op2 and p.op2.type in (
+                    OpType.IMM8, OpType.IMM16) else 0
+                return mask if 3 <= mask <= 0x3F and (mask & (mask + 1)) == 0 else None
+        return None
+
+    def is_code(self, cs, ip):
+        """Does IP decode as an instruction, not as zeroed data (`00 00`, add [bx+si],al)?"""
+        ins = self.img.decode_at(cs, ip)
+        return bool(ins and ins.mnemonic != 'db' and ins.raw[:2] != b'\x00\x00')
+
     def body(self, lin, cs):
         ip0 = lin - cs * 16
         seen = {}
@@ -353,6 +374,13 @@ class Finder:
                             ins2 = self.img.decode_at(cs, t)
                             if ins2 and ins2.mnemonic != 'db':
                                 calls.add(cs * 16 + t)
+                    # `and di, 2N-2 / ... / call [di+table]`: the mask is the bound (the text printer's
+                    # four ways to set a line, "%P"; found by ElWardoLoco's Preserver Decomp, 2026-12-24).
+                    if prev and self.masked_index(prev):
+                        for k in range(0, self.masked_index(prev) + 1, 2):
+                            t = self.img.u16(cs * 16 + ((o.disp + k) & 0xFFFF))
+                            if self.is_code(cs, t):
+                                calls.add(cs * 16 + t)
                 if m == 'call' and o and o.type == OpType.REL16:
                     calls.add(cs * 16 + (o.disp & 0xFFFF))
                 elif m == 'call' and o and o.type == OpType.FAR:
@@ -386,6 +414,13 @@ class Finder:
                     # real add is code: the mod's helper opens a handler with one)
                     if ins and ins.mnemonic != 'db' and not (ins.mnemonic == 'add' and ins.raw[:1] == b'\x00') and t < 0xFFF0:
                         calls.add(cs * 16 + t)
+        # `mov ax, imm16 / push cs / push ax`: a far pointer to a routine of this segment, handed to a
+        # callee (the sound library gives the sample driver the routine to call when a part has ended).
+        for ip, i in seen.items():
+            if (i.mnemonic == 'mov' and i.op1 and repr(i.op1) == 'ax' and i.op2 and i.op2.type == OpType.IMM16
+                    and self.img.mem[cs * 16 + ip + i.length:cs * 16 + ip + i.length + 2] == b'\x0E\x50'
+                    and self.is_code(cs, i.op2.disp & 0xFFFF)):
+                calls.add(cs * 16 + (i.op2.disp & 0xFFFF))
         return dict(cs=cs, ips=sorted(seen), tables=tables), calls
 
     def run(self, misses=()):
