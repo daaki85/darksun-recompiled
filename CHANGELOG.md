@@ -6,6 +6,12 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**Magic gear that gives light, in the wide view** (both games, #364). The mod's weapons of fire, the Fire Ruby, the Light of Dawn and the
+Crystal Sword light the whole wide map here as they do in DOSBox. The last two shine blue-white, smaller than the Eternal Light
+Coin: the mod's two new kinds of light, 7 and 8. **Dev**: `light_world` in `runtime/wide.c`, for helpers with the mark `COOL`;
+`entries/ds1o-d1ce379f` and `entries/ds2o-634df47f`, for the mod's last helpers before 2.22.0. A list carried from an older
+helper no longer brings a table's own label along as code (`tools/entries_carry.py`): one of Wake's took the compiler over 20 minutes.
+
 **Keys, and clicks beside them, no longer break the pick windows of the wide creation board** (both games, #363). With the window that `SPELLS`, `PSIONICS` or
 `WEAPONS` opens on the board, Escape threw the new character away, and E could turn the window into the EFFECTS page, which then
 didn't close. The game now gets no key presses while such a window is up; its own EXIT closes it, as before.
@@ -299,7 +305,8 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   DSCLOG2 `59153104` (#357; the mod's #1524, a Cloak of Displacement's opening blow): `entries/ds1o-28d2d97b`, `entries/ds2o-59153104`.
   DSCLOG `8b128806` and DSCLOG2 `e4a2c004` (#360; the mod's #1539, the weapon window and Wake's kits): `entries/ds1o-8b128806`,
   `entries/ds2o-e4a2c004`. DSCLOG `e9554c16` and DSCLOG2 `1833b3b3` (#362; the mod's #1553 and #1559, the view after a fight and travel
-  time) are the helpers Obsidian Edition 2.22.0 ships.
+  time): `entries/ds1o-e9554c16`, `entries/ds2o-1833b3b3`. DSCLOG `d1ce379f` and DSCLOG2 `634df47f` (#364; the mod's #1579,
+  magic gear that gives light and creation's pick windows) are the helpers Obsidian Edition 2.22.0 ships.
   Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)
