@@ -61,6 +61,7 @@ class Helper:
         for m in re.finditer(r'^\s*([0-9A-Fa-f]+)\s+([0-9A-Fa-f]+)\s+([\w.@$?]+)\s*$', text, re.M):
             self.labels.setdefault(m.group(3), int(m.group(1), 16) - hdr)
         self.by_place = sorted((o, n) for n, o in self.labels.items() if 0 <= o < len(self.image))
+        self.data_labels = helper_symbols.data_labels(asm)
         secs = helper_symbols.sections(asm) or {}
         self.code = [secs[k] for k in ('image', 'tail') if k in secs]
 
@@ -191,6 +192,11 @@ def resolve(carry_files, mod_dos, tag, tsr_load):
             if not line or line.startswith('#'):
                 continue
             kind, *toks = line.split()
+            # (old lists hold a table's own label as code, DSCLOG2's site_table: from an early seeding)
+            m = re.match(r'@(\w+)\+0\.', toks[0]) if kind == 'misses' and toks else None
+            if m and m.group(1) in helper.data_labels:
+                lost += 1
+                continue
             addrs = [from_symbolic(t, helper, tsr_lin) for t in toks]
             if None in addrs or kind not in got:
                 lost += 1
