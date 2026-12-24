@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Entry lists for the mod's helpers with the opening blow against a Cloak of Displacement** (both games). **Dev**: `entries/ds1o-28d2d97b` and
+`entries/ds2o-59153104`, for the mod's issues #1510 and #1511. `tools/converge_mod.sh` was clean in round 1 for each.
+
 **Six routines of each game that no call names are translated too** (both games). Found by ElWardoLoco's Preserver Decomp in
 Shattered Lands; Wake of the Ravager has the same six. Four are the text printer's ways to set a line ("%P" in a text's format: no
 text of either game or the mod has it), two are called by a sample driver this program never chooses. So nothing a player met was
