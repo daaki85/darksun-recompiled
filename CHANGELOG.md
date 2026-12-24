@@ -11,6 +11,9 @@ playing now start with the download that carries the mod, on Linux too, and say 
 one of their own. `docs/BUILDING.md`, `docs/DESIGN.md`, `docs/RELEASE.md` and `docs/WIDE-SCREENS.md` had small facts mended, and
 two wide-view pictures (the arena at night, Tyr by day and night) were retaken.
 
+**Entry lists for the mod's helpers with clean names in the weapon window** (both games, #360). **Dev**: `entries/ds1o-8b128806` and
+`entries/ds2o-e4a2c004`, for the mod's pull request #1539. `tools/converge_mod.sh` was clean in round 1 for each.
+
 **Entry lists for the mod's helpers with the opening blow against a Cloak of Displacement** (both games, #357). **Dev**: `entries/ds1o-28d2d97b` and
 `entries/ds2o-59153104`, for the mod's issues #1510 and #1511. `tools/converge_mod.sh` was clean in round 1 for each.
 
@@ -270,7 +273,8 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   `45dcab7b` (#337; the mod's #1437), DSCLOG2 `bea6208a` (#338; the mod's #1444, the walls' shade):
   `entries/ds2o-bea6208a`. DSCLOG2 `ae394392` (#353; the mod's #1481): `entries/ds2o-ae394392`. DSCLOG `cf821fba` and DSCLOG2 `774ce64c`
   (#356; the mod's #1504, a fire weapon's last kill): `entries/ds1o-cf821fba`, `entries/ds2o-774ce64c`. DSCLOG `28d2d97b` and
-  DSCLOG2 `59153104` (#357; the mod's #1524, a Cloak of Displacement's opening blow) are the helpers Obsidian Edition 2.22.0 ships.
+  DSCLOG2 `59153104` (#357; the mod's #1524, a Cloak of Displacement's opening blow): `entries/ds1o-28d2d97b`, `entries/ds2o-59153104`.
+  DSCLOG `8b128806` and DSCLOG2 `e4a2c004` (#360; the mod's #1539, the weapon window and Wake's kits) are the helpers Obsidian Edition 2.22.0 ships.
   Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)
