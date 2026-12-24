@@ -1,6 +1,7 @@
 /* dsun.ini's writing: one line changed, every other line the player's as it was (main.c reads the file; tests/ini_file.c). */
 #ifndef DS_INI_FILE_H
 #define DS_INI_FILE_H
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,9 +9,10 @@
 #define INI_HEAD "# Dark Sun Recompiled:"             /* (how the program's own first line begins) */
 
 /* TAG=VALUE in the file at PATH, in the place of its line when it has one (the first is the one read; a second
- * goes), else at the end. 0 when the file could not be read or written: one that is there but can't be read is
- * left alone. The whole file is held, however long: a table of 24 lines once dropped the settings past it, and
- * the player's own # lines went at every write (a setting put aside with a # was gone when the window closed). */
+ * goes), else at the end. 0 when the file could not be read or written: it is then left as it was. The new file is
+ * written beside the old and takes its place once whole: on a full disk every setting was lost. The whole file is
+ * held, however long: a table of 24 lines once dropped the settings past it, and the player's own # lines went at
+ * every write (a setting put aside with a # was gone when the window closed). */
 static int ini_set(const char *path, const char *tag, const char *value)
 {
     char *old = NULL;
@@ -31,8 +33,10 @@ static int ini_set(const char *path, const char *tag, const char *value)
         fclose(f);
         if (bad) { free(old); return 0; }
         old[n] = 0;
-    }
-    f = fopen(path, "w");
+    } else if (errno != ENOENT) return 0;         /* (there, but not to be read) */
+    char fresh[1600];
+    int len = snprintf(fresh, sizeof fresh, "%s.new", path);
+    f = len > 0 && len < (int)sizeof fresh ? fopen(fresh, "w") : NULL;
     if (!f) { free(old); return 0; }
     fprintf(f, INI_HEAD " where each game is, and the display (window=WxH, fullscreen=0|1, scale=nearest|linear, zoom=2..5); edit or delete freely\n");
     size_t t = strlen(tag);
@@ -48,6 +52,12 @@ static int ini_set(const char *path, const char *tag, const char *value)
     }
     if (!done) fprintf(f, "%s=%s\n", tag, value);
     free(old);
-    return !fclose(f);
+    int ok = !ferror(f);
+    if (fclose(f)) ok = 0;
+#ifdef _WIN32
+    if (ok) remove(path);                         /* (Windows' rename takes no name that is there) */
+#endif
+    if (!ok || rename(fresh, path)) { remove(fresh); return 0; }
+    return 1;
 }
 #endif
