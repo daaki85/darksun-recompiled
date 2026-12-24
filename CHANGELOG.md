@@ -4,6 +4,15 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The list of entries a play adds to keeps all its lines** (both games). When a play found a new place in the middle of a
+routine, the program wrote `inside.txt` again with only its first 64 lines, so the next build could miss entries it had before.
+Only a program built again after such a play was touched. **Dev**: `runtime/inside_list.h`, `tests/inside_list.c`.
+
+**Entry lists for the mod's helpers with travel time and waiting** (both games). A trip between regions moves the clock, and a
+fire ring asks whether to rest or to wait, on this program as in DOSBox. The lists also cover the mod's view after a fight and
+its walk arrow in the computer's turns. **Dev**: `entries/ds1o-e9554c16` and `entries/ds2o-1833b3b3`, for the mod's pull requests
+#1553 and #1559. `tools/converge_mod.sh` was clean in round 1 for each.
+
 **A translation's longer words no longer change numbers in the game's code** (both games). A longer text for `PSIONIC BLAST` in
 Shattered Lands changed the sound timer's sums and one for `LAWFUL GOOD` in Wake of the Ravager broke a table, because each text sits
 in memory at a number that the code also uses for something else. Only a game built with a `DSUN_STRINGS.TXT` was touched.
