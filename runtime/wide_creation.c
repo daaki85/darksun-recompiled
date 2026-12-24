@@ -169,7 +169,8 @@ static int new_slot = -1, own_window;
  * the window's page is still to be looked at (it opens at its highest: LEVEL is clicked down to a
  * page with spells of the turn's level) */
 static uint8_t board_levels[340];
-static volatile int board_cap, page_check;
+static volatile int board_cap, page_check, page_ready;   /* (page_ready: looked at and right) */
+static volatile int page_window;   /* (counts the windows opened: each is drawn before its page is looked at) */
 static unsigned game_ds;
 static PanelRect pick_box;
 static void board_weapons_clear(CPU *cpu);
@@ -184,7 +185,7 @@ static const CreationEntry *shown[3], *race_shown;
  * the picture of the board behind it was taken with the window in it, which then showed through the
  * large one as debris (the trailer's CHOOSE A SPELL, 2026-12-09). */
 static uint64_t pick_seen, shape_at;   /* (and when the drawing began to learn its outline) */
-enum { PICK_HOLD_MS = 250, PICK_SETTLE_MS = 600, PICK_SHAPE_MS = 400 };
+enum { PICK_HOLD_MS = 250, PICK_HOLD_BUSY_MS = 5000, PICK_SETTLE_MS = 600, PICK_SHAPE_MS = 400 };
 static int nshown;
 /* The pick buttons under the parchment (SPELLS, PSIONICS, WEAPONS): which the character being made
  * has picks of. */
@@ -215,6 +216,14 @@ static int kept_picks[PICK_KINDS][PICK_MAX], kept_n[PICK_KINDS], auto_next[PICK_
 static uint64_t wanted_since, page_at;
 static int wanted = -1, pages;
 static uint32_t page_sum;
+/* A LEVEL click the window has not taken (the picture SUM the same as when it was clicked) is no page looked at:
+ * on a busy computer the window takes it late, and one more click by then turned past the page wanted, round and
+ * round (24 December 2026). Wait for it, up to a second and a half. */
+static int page_wait(uint32_t sum, uint64_t now, int *taken)
+{
+    *taken = !page_at || sum != page_sum;
+    return !*taken && now - page_at < 1500;
+}
 static void search_reset(void) { wanted = -1; wanted_since = page_at = 0; pages = 0; page_sum = 0; }
 static int clicked = -1;   /* (the spell DONE clicked last, waiting to leave the game's window) */
 
@@ -227,6 +236,14 @@ static void replay_set(const int (*picks)[PICK_MAX], const int *npicks)
     memset(auto_next, 0, sizeof auto_next);
     clicked = -1;
     search_reset();
+}
+/* DONE has clicked some of the board's picks and has more to click, or one still to be taken: the board is not
+ * back however long the window is out of the game's list. (On a busy computer it was gone for more than
+ * PICK_HOLD_MS, and the board's picks, whose sheet DONE has changed, were forgotten: the rest never clicked.) */
+static int replaying(void)
+{
+    return clicked >= 0 || ((auto_next[PICK_SPELLS] || auto_next[PICK_POWERS]) &&
+        (auto_next[PICK_SPELLS] < kept_n[PICK_SPELLS] || auto_next[PICK_POWERS] < kept_n[PICK_POWERS]));
 }
 static volatile int auto_move, auto_x, auto_y, auto_seq;
 static int auto_taken;
@@ -356,7 +373,7 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
     }
     uint64_t now = SDL_GetTicks64();
     if (picking) pick_seen = now;
-    else if (creating && pick_seen && now - pick_seen < PICK_HOLD_MS) picking = 1;   /* (the last box) */
+    else if (creating && pick_seen && now - pick_seen < (replaying() ? PICK_HOLD_BUSY_MS : PICK_HOLD_MS)) picking = 1;   /* (the last box) */
     load_index();
     /* (the board's art too: without it the stock picture is drawn, and clicks must follow it) */
     if (!creating || !nentries || !conversation_art_load(ravager, g_game->tsr_cs != 0) ||
@@ -573,7 +590,7 @@ static void draw_pick_note(uint32_t *dst, const uint32_t *pal, const char *text)
  * window is up (the player picking), only its page: turned to one the turn's level allows. */
 static void pick_autoclick(const uint8_t *live)
 {
-    static uint32_t last_sum;
+    static uint32_t last_sum, clicked_sum;
     static uint64_t still_since, clicked_at;
     int kind = auto_kind();
     uint64_t now = SDL_GetTicks64();
@@ -584,6 +601,14 @@ static void pick_autoclick(const uint8_t *live)
     static uint64_t moving_since;
     static int last_kind = -1;
     if (kind != last_kind) { last_kind = kind; moving_since = 0; }   /* (another pick session) */
+    /* The next window of the board's own is not drawn yet while the picture is the last one's: that one's page
+     * was taken for its, on a busy computer, and the new window stayed at its highest level. (Ten seconds: past
+     * them it is the same picture drawn again.) */
+    static int window_seen;
+    static uint32_t old_sum;
+    static uint64_t window_at;
+    if (window_seen != page_window) { window_seen = page_window; old_sum = last_sum; window_at = now; }
+    if (own_window && page_check && sum == old_sum && now - window_at < 10000) { still_since = now; return; }
     if (sum != last_sum) {
         last_sum = sum; still_since = now;
         /* (never still for two seconds: something under the pointer is lit and unlit, as EXIT under
@@ -602,7 +627,9 @@ static void pick_autoclick(const uint8_t *live)
     int cx, cy;
     if (own_window) {                    /* (the board's own window: the player's; only its page) */
         static int flips;
-        if (!page_check) { flips = 0; return; }
+        if (!page_check) { flips = 0; page_at = 0; return; }
+        int taken;
+        if (page_wait(sum, now, &taken)) { still_since = now; return; }
         /* a page holds one level: the level most of the spells found on it have (some spells share
          * a picture, and its first place moves with how many it shows) */
         int votes[PICK_LEVELS + 1] = { 0 }, page = 0;
@@ -614,16 +641,20 @@ static void pick_autoclick(const uint8_t *live)
         if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] the window's page: level %d (turn %d)\n", page, board_cap);
         if ((page > board_cap || !page) && flips < 9) {   /* (none found: a page with nothing left) */
             flips++;
+            page_sum = sum; page_at = now;
             auto_x = pick_box.x + pick_box.w*19/100; auto_y = pick_box.y + pick_box.h*91/100; auto_seq++;
             still_since = now;
             return;
         }
-        page_check = 0;
+        page_check = 0; page_ready = 1;
         return;
     }
     if (clicked >= 0) {
         if (find_icon(live, pick_box, pick_icon(kind, clicked), &cx, &cy)) {
-            if (now - clicked_at < 4000) return;       /* (still saying it is learned) */
+            /* (still saying it is learned: much longer on a busy computer, so only a window that looks as it did
+             * at the click is given up on so soon) */
+            if (now - clicked_at < (sum == clicked_sum ? 4000 : 15000)) return;
+            if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] DONE: spell %d never taken\n", clicked);
             auto_next[kind] = kept_n[kind];            /* (never taken: the player's from here) */
         }
         clicked = -1;
@@ -636,13 +667,12 @@ static void pick_autoclick(const uint8_t *live)
     int spell = kept_picks[kind][auto_next[kind]];
     if (wanted != (kind << 8 | auto_next[kind])) { wanted = kind << 8 | auto_next[kind]; wanted_since = now; page_at = 0; }
     if (!find_icon(live, pick_box, pick_icon(kind, spell), &cx, &cy)) {
-        /* A LEVEL click the window has not taken (the picture the same as when it was clicked: still saying
-         * the last spell is learned, which lasts longer on a busy computer) is no page looked at. Wait for
-         * it, up to a second and a half, then ask again without counting it: nine such clicks used to give
-         * up on the last spell, the window left open on the page before its own (Codex, #234). Not past
-         * 30 seconds for one spell in all. */
-        int taken = !page_at || sum != page_sum;
-        if (!taken && now - page_at < 1500) { still_since = now; return; }
+        /* A LEVEL click not taken (the window still saying the last spell is learned, which lasts longer on a
+         * busy computer) is asked again without counting it: nine such clicks used to give up on the last
+         * spell, the window left open on the page before its own (Codex, #234). Not past 30 seconds for one
+         * spell in all. */
+        int taken;
+        if (page_wait(sum, now, &taken)) { still_since = now; return; }
         if (!taken && pages) pages--;
         if (kind == PICK_POWERS && !board_psion) {   /* (one discipline: wait for it, up to 8 s) */
             if (now - wanted_since < 8000) { still_since = now; return; }
@@ -668,6 +698,7 @@ static void pick_autoclick(const uint8_t *live)
     auto_next[kind]++;
     clicked = spell;
     clicked_at = now;
+    clicked_sum = sum;
 }
 
 int wide_creation_autoclick(int *x, int *y, int *press)
@@ -1264,9 +1295,9 @@ void wide_creation_tick(CPU *cpu)
         memcpy(known_was, cpu->mem + known_at, known_n);
         memcpy(sheet_was, cpu->mem + sheet_at, sheet_n);
         board_cap = pick_cap(k);
-        page_check = 1;
+        page_ready = 0; page_window++; page_check = 1;
         call_game(cpu, (ds - (sequel ? 0x30 : 0x4C)) & 0xFFFF, sequel ? 0x66 : 0x5C, member);
-        page_check = 0;
+        page_check = page_ready = 0;
         memcpy(cpu->mem + shown_at, shown_kept, SHOWN_N);
         int n = taught(known_was, cpu->mem + known_at, sheet_was, cpu->mem + sheet_at);
         if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] board window %d: spell %d (level %d, turn %d)\n", windows, n, n < 0 ? 0 : spell_level(cpu, ds, n), pick_cap(k));
@@ -1294,6 +1325,14 @@ int wide_creation_window(void)
 int wide_creation_board(void)
 {
     return active && !picking;
+}
+
+int wide_creation_reached(const char *what, int n)
+{
+    if (!strcmp(what, "picks")) return own_window && picking && npicks[PICK_SPELLS] == n && page_ready;
+    if (!strcmp(what, "board")) return wide_creation_board() && !own_window;
+    if (!strcmp(what, "window")) return picking && !own_window && pick_id == (unsigned)n;
+    return 0;
 }
 
 int wide_creation_pointer_at(int gx, int gy, int *x, int *y)
