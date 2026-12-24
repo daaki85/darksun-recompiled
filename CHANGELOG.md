@@ -6,6 +6,10 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**Entry lists for the mod's helpers that keep a fire weapon's kill** (both games, #356). **Dev**: `entries/ds1o-cf821fba` and
+`entries/ds2o-774ce64c`, for the mod's pull request #1504. `tools/converge_mod.sh` was clean in round 1 for each. In both games the
+last foe of a fight, killed by a weapon that casts Produce Fire, counts for its quest, without a missing function.
+
 **A bug hunt before 0.3.0** (both games; #355, branch `claude/bug-hunt-0-3-0`). **Fixed**: the game's window always opens whole on the screen, its title bar
 within reach: with a window of 1920x1080, a size the mod's Loader offers, on a screen of that size, most of the bar was above the top. A full disk
 no longer empties `dsun.ini`. The check of the saves folder never touches a file that was there (#354). A newer mod unzipped beside the program is used,
@@ -250,8 +254,8 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   DSCLOG2 `043936f6` (#333; the mod's #1422 and #1424): `entries/ds1o-caeabbb8`, `entries/ds2o-043936f6`. DSCLOG `2be18bf9`
   and DSCLOG2 `85690daf` (#334, #335; the mod's #1426 and #1429): `entries/ds1o-2be18bf9`, `entries/ds2o-85690daf`. DSCLOG
   `45dcab7b` (#337; the mod's #1437), DSCLOG2 `bea6208a` (#338; the mod's #1444, the walls' shade):
-  `entries/ds2o-bea6208a`. DSCLOG `45dcab7b` and DSCLOG2 `ae394392` (#353; the mod's #1481) are the helpers Obsidian Edition
-  2.22.0 ships.
+  `entries/ds2o-bea6208a`. DSCLOG2 `ae394392` (#353; the mod's #1481): `entries/ds2o-ae394392`. DSCLOG `cf821fba` and DSCLOG2 `774ce64c`
+  (#356; the mod's #1504, a fire weapon's last kill) are the helpers Obsidian Edition 2.22.0 ships.
   Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)
