@@ -658,7 +658,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             if (e.type == SDL_KEYDOWN && !e.key.repeat &&
                 (!fs_key || e.key.keysym.scancode == SDL_SCANCODE_F11)) {
                 if (g_hold) { g_exit_code = 1; break; }
-                key(e.key.keysym.scancode, 1, e.key.keysym.mod);
+                if (!wide_creation_window()) key(e.key.keysym.scancode, 1, e.key.keysym.mod);
             }
             if (e.type == SDL_KEYUP) key(e.key.keysym.scancode, 0, e.key.keysym.mod);
             /* The window resized with the hand still: the picture is laid out anew under it, so the hand is

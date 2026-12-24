@@ -234,6 +234,12 @@ two) and `wotr-mod-board-weapons` (a 7th-level gladiator's three), each pressing
 checking the sheet's spec bytes after DONE and that DONE opened no weapon window (`log_lacks`, a
 runner key for lines a log must not have).
 
+**While a pick button's window is up the game gets no key presses** (24 December 2026, both games). The window runs inside the
+board, so the board's and the character screens' own keys still counted: Escape left creation without the character, and E turned
+the psionics window into the EFFECTS page with no way out. `runtime/host.c` asks `wide_creation_window` before it hands on a key
+that goes down (one that comes up always goes on, so none stays held). The windows after DONE are the game's own and keep the
+game's keys.
+
 **The pick buttons are carved as STORE and RECALL** (2026-12-14, Daaki: they looked a little
 different): each button's ends and face are STORE's own pixels from the live board (guest 88,185,
 52 x 15, its right outline column in SL included), and its word is a texel a pixel in the class

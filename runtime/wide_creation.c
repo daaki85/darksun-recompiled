@@ -1280,6 +1280,11 @@ void wide_creation_tick(CPU *cpu)
 }
 
 
+int wide_creation_window(void)
+{
+    return own_window;
+}
+
 int wide_creation_board(void)
 {
     return active && !picking;

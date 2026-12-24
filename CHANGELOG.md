@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Keys no longer break the pick windows of the wide creation board** (both games). With the window that `SPELLS`, `PSIONICS` or
+`WEAPONS` opens on the board, Escape threw the new character away, and E could turn the window into the EFFECTS page, which then
+didn't close. The game now gets no key presses while such a window is up; its own EXIT closes it, as before. The 4:3 board and DOSBox don't
+have these buttons. **Dev**: `wide_creation_window` in `runtime/wide_creation.c`, asked in `runtime/host.c`.
+
 **The list of entries a play adds to keeps all its lines** (both games). When a play found a new place in the middle of a
 routine, the program wrote `inside.txt` again with only its first 64 lines, so the next build could miss entries it had before.
 Only a program built again after such a play was touched. **Dev**: `runtime/inside_list.h`, `tests/inside_list.c`.
