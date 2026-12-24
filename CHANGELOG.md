@@ -170,7 +170,7 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   `$ORIGIN` run path), and `builder/` with a trimmed Python 3 (python-build-standalone) that runs
   `tools/build_game.py`, a cut-down Ubuntu 22.04 GCC and a native TinyCC as its fallback. Stock
   Linux, Steam Deck Desktop Mode and RecompLauncher's Flatpak no longer need system SDL2, Python or
-  GCC to play the base games; the Obsidian Edition still needs NASM and Tkinter.
+  GCC to play the base games (the Obsidian Edition's NASM and Tk came with it later, in this release).
 - Each Linux release also has `darksun-recompiled-linux-x64.AppImage`: the same folder with
   `AppRun`, a desktop entry and an icon, what RecompLauncher installs, with a repository
   `recomplauncher.json` at its root when there is one. Nothing is downloaded at first start.
