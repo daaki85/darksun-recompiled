@@ -228,8 +228,8 @@ class, kit or sphere once picks were made (not while a pick window is up, so DON
 than the psionicists' and could not open while the creation screen held its pictures under
 DOSBox ("Failed to open window": why the helpers ask after DONE there); on Recompiled, whose far
 heap has room above 1 MB (#172), it opens from the board in both games, and again after a second
-press. The buttons keep their places whichever are shown (the row reaches left under DONE: the words
-at STORE's size are wider than the parchment). Tests `sl-mod-board-weapons` (a 3rd-level gladiator's
+press. The buttons shown are packed against the parchment's right edge, so one that isn't due leaves no gap (all
+three at STORE's size are wider than the parchment, so their row reaches left under DONE). Tests `sl-mod-board-weapons` (a 3rd-level gladiator's
 two) and `wotr-mod-board-weapons` (a 7th-level gladiator's three), each pressing WEAPONS twice and
 checking the sheet's spec bytes after DONE and that DONE opened no weapon window (`log_lacks`, a
 runner key for lines a log must not have).
@@ -240,7 +240,7 @@ different): each button's ends and face are STORE's own pixels from the live boa
 buttons' capitals, two texels apart as STORE's letters are, in STORE's letters' own colours read
 from the board (the light at 92,188 on a stroke's left and top edge, the middle tone at 92,189
 inside, the shadow at 97,188 a texel right of and below the strokes), so both games' buttons
-match their own STORE. Widths follow the words; the row is centred under the parchment. The
+match their own STORE. Widths follow the words; the row ends at the parchment's right edge. The
 diamond over a finished button takes the same light and shadow.
 
 The Loader writes the text (its `dsloader/creationinfo.py`, read from the manual itself so the

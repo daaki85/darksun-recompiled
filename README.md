@@ -37,9 +37,9 @@ Coin at the leader's neck lights the cobbles around the party and the corner of 
   Its board picks a new character's spells, psionic powers and weapon specialties in the game's
   own windows before DONE. Every other window opens over the darkened map. The pointer is drawn
   at the mouse over everything, the combat log included, and a shop's wide shelf names the good
-  under it (from 0.3.0, the next release). `DS_WIDE=0` brings back the original 4:3 picture.
+  under it (from 0.3.0). `DS_WIDE=0` brings back the original 4:3 picture.
 - **The [Obsidian Edition](https://github.com/daaki85/darksun-obsidian-edition) mod**, in both
-  games. Unzip the program into the mod's folder (the one with *Start Obsidian Edition.bat*) and its picker's two OBSIDIAN EDITION buttons
+  games. It comes with the program from 0.3.0, and a copy of your own works too. The picker's two OBSIDIAN EDITION buttons
   start the mod: its Loader starts the game on this program instead of DOSBox, with its kits,
   rules, outfits, shadows, dice log and window as in DOSBox, and the combat log drawn by the
   program at the bottom right of the wide view.
@@ -101,8 +101,7 @@ the Obsidian Edition. There is no macOS build. Back up your saves first: this is
 1. Download `darksun-recompiled-windows-x64.zip` from the
    [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest).
 2. Right-click it, choose **Extract All...**, type `C:\Games` and click **Extract** (any folder you can
-   write to, but not `C:\Program Files`). To play with the Obsidian Edition, extract it into the mod's folder
-   instead ([below](#playing)).
+   write to, but not `C:\Program Files`).
 3. Open `C:\Games\darksun-recompiled` and double-click `dsun`. If Windows says "Windows protected
    your PC" (the program isn't signed; it is not a virus warning): **More info**, then **Run anyway**.
 4. Click a game. The first time, click **Build it** and wait a few minutes while it builds the game
@@ -113,17 +112,16 @@ If an antivirus program names a threat, don't override it: report it in the
 [issue tracker](https://github.com/daaki85/darksun-recompiled/issues) with the release's version,
 the antivirus program and the alert's exact name.
 
-**With the Obsidian Edition:** install the mod as its own README says, extract the zip **into the
-mod's folder** (the one with *Start Obsidian Edition.bat*) instead of `C:\Games`, and click a game
-marked OBSIDIAN EDITION ([with pictures](docs/PLAYING.md#with-the-obsidian-edition-mod)). From 0.3.0, the next
-release, [the mod comes with this program](docs/PLAYING.md#the-obsidian-edition-that-comes-with-it), so there is
-nothing else to install.
+**With the Obsidian Edition:** click a game marked OBSIDIAN EDITION. From 0.3.0
+[the mod comes with this program](docs/PLAYING.md#the-obsidian-edition-that-comes-with-it), so there is
+nothing else to install. To play a copy of the mod you installed yourself (0.2.7 and earlier need one), extract
+the zip **into the mod's folder** (the one with *Start Obsidian Edition.bat*) instead of `C:\Games`
+([with pictures](docs/PLAYING.md#with-the-obsidian-edition-mod)).
 
 **Linux:** download `darksun-recompiled-linux-x64.tar.gz` and follow [Installing on
-Linux](docs/PLAYING.md#installing-on-linux). The latest release, 0.2.7, needs SDL2, Python 3 and GCC installed
-first, and NASM and Tkinter for the Obsidian Edition (the commands are there). From 0.3.0, the next release, the
-download carries all of them, with the Obsidian Edition or without it, and there is a
-`darksun-recompiled-linux-x64.AppImage` too.
+Linux](docs/PLAYING.md#installing-on-linux). From 0.3.0 the download carries all it needs, with the Obsidian
+Edition or without it, and there is a `darksun-recompiled-linux-x64.AppImage` too. 0.2.7 and earlier need SDL2,
+Python 3 and GCC installed first, and NASM and Tkinter for the Obsidian Edition (the commands are there).
 
 [docs/PLAYING.md](docs/PLAYING.md) is the full guide: the first build, starting each game, the
 window, its stone title bar and its keys (**F11** or **Alt+Enter** for full screen), saves, sound, the mod, and what

@@ -7,7 +7,8 @@ to send back when something is off.
 
 1. Unzip `darksun-recompiled-windows-x64.zip` into the mod's folder (the
    one with *Start Obsidian Edition.bat*) or next to it. The zip holds
-   `dsun.exe`, `SDL2.dll` and a `builder` folder; keep them together. It
+   `dsun.exe`, `SDL2.dll`, a `builder` folder and, from 0.3.0, the mod in
+   `obsidian-edition`; keep them together. It
    carries none of the games: the first start of each one builds it from
    your own copy (click **Build it**; a few minutes, once), into a `build`
    folder beside `dsun.exe`.

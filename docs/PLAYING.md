@@ -35,7 +35,7 @@ Type `C:\Games` as the folder and click **Extract**. Any folder you can write to
 
 **4. Start it.** Open `C:\Games\darksun-recompiled` and double-click `dsun` (`dsun.exe`).
 
-![Explorer in C:\Games\darksun-recompiled: the builder folder, dsun (the program, selected), the licences, PLAYING.md, README.md and SDL2.dll](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/3-dsun.png)
+![Explorer in C:\Games\darksun-recompiled: the builder folder, dsun (the program), the licences, PLAYING.md, README.md and SDL2.dll](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/3-dsun.png)
 
 The first time, Windows may say **Windows protected your PC**, because the program is not signed by a
 known publisher. That is not a virus warning. Click **More info**, then
@@ -71,6 +71,11 @@ program remembers it.
 ![The Browse For Folder window that opens: Where is Dark Sun installed? Pick the game folder with DSUN.EXE in it](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/10-folder-window.png)
 
 ### With the Obsidian Edition mod
+
+From 0.3.0 the mod comes with the program: follow the steps above and, at step 5, click a game marked
+**OBSIDIAN EDITION**. There is nothing else to install.
+
+To play a copy of the mod you install yourself (0.2.7 and earlier need one):
 
 1. Install the mod as its own README says: extract its zip the same way (for example into
    `C:\Games`). It needs Python; its *Start Obsidian Edition.bat* offers to install it.
@@ -164,6 +169,8 @@ The [Quick start](#on-windows) has the steps, with pictures. The zip holds one f
 - `dsun.exe`, the program, and `SDL2.dll`, which it needs beside it;
 - `builder`, which makes each game from your copy of it the first time (see
   [The first start](#the-first-start-building-the-game));
+- `obsidian-edition`, [the mod](#the-obsidian-edition-that-comes-with-it) (from 0.3.0);
+- `recomplauncher.json`, which tells RecompLauncher how to start the games (from 0.3.0);
 - this guide, the README and the licences of the libraries used.
 
 The games it builds go into a `build` folder beside `dsun.exe`, so unzip it somewhere you can write to
@@ -172,15 +179,15 @@ beside the program.
 
 ## Installing on Linux
 
-**The latest release, 0.2.7,** has one Linux download (x86-64), `darksun-recompiled-linux-x64.tar.gz`, and
-needs SDL2, Python 3 and GCC installed first. These commands add what the Obsidian Edition needs too:
+**0.2.7 and earlier** have one Linux download (x86-64), `darksun-recompiled-linux-x64.tar.gz`, and
+need SDL2, Python 3 and GCC installed first. These commands add what the Obsidian Edition needs too:
 
 - Ubuntu 22.04 or newer: `sudo apt install libsdl2-2.0-0 python3 build-essential nasm python3-tk`.
 - Fedora: `sudo dnf install 'libSDL2-2.0.so.0()(64bit)' python3 gcc glibc-devel nasm python3-tkinter`.
 
-On a Steam Deck, or without administrator access, follow the `PLAYING.md` inside the 0.2.7 download.
+On a Steam Deck, or without administrator access, follow the `PLAYING.md` inside that download.
 
-**From 0.3.0, the next release,** there are two Linux downloads: that `.tar.gz` and
+**From 0.3.0** there are two Linux downloads: that `.tar.gz` and
 `darksun-recompiled-linux-x64.AppImage`, the same folder packed both ways. Both carry everything the
 program and the builder need: SDL2 and the C++ and GCC runtime libraries beside `dsun`, and the
 builder's own Python 3, NASM and GCC (with TinyCC as the fallback). Playing either game, with the
@@ -303,8 +310,9 @@ transfer** alone (see [Taking a party to Wake of the Ravager](#taking-a-party-to
 A button that can't start yet stays in the list and says why:
 - *Not found yet*: click it and show the program the game's GOG folder (the one with
   DSUN.EXE). The folder is remembered, and the picker comes back with the game found.
-- *The mod's folder not found*: an OBSIDIAN EDITION button when the program isn't inside the
-  mod's folder. Put its `darksun-recompiled` folder in the one with *Start Obsidian Edition.bat*, or write the
+- *The mod's folder not found*: an OBSIDIAN EDITION button when the program finds no copy of the mod. From
+  0.3.0 the mod comes with it, so its `obsidian-edition` folder is missing: unzip the release again, whole. To use
+  a copy of your own, put its `darksun-recompiled` folder in the one with *Start Obsidian Edition.bat*, or write the
   mod's folder into `dsun.ini` as `mod=C:\path\to\that\folder`. (From 0.3.0 the
   picker also finds the mod's download unzipped beside the program or inside its folder, under the zip's own
   name; the newest version is used.)
@@ -434,7 +442,8 @@ music and without the CD's speech and scenes.)
   Set `DS_WIDE=0` to use the original 4:3 display throughout. **F11** or **Alt+Enter** switches to full
   screen and back. Drag the game's stone title bar or hold **Alt** and drag the picture to move
   the window. Drag its outer edges or corners to resize it. The bar and border disappear in
-  full screen. The two buttons minimise and close the game. Closing it or pressing **Alt+F4**
+  full screen. A window too big for the screen is made smaller to fit it, in the same shape.
+  The two buttons minimise and close the game. Closing it or pressing **Alt+F4**
   ends the game at once without saving your progress.
   The size and full screen are remembered for the next start in `dsun.ini`
   beside the program (`window=960x540`, `fullscreen=0`, `zoom=3`); another line,
@@ -640,12 +649,13 @@ From 0.3.0, each release carries the Obsidian Edition it was made for, in the `o
 program, and a Python that runs its Loader: the picker's OBSIDIAN EDITION buttons work at once, with
 nothing else to install. It is a separate program under its own licence (GPL 3, the folder's `LICENSE`).
 A copy of the mod you put beside the program's folder yourself (its zip's own folder name is fine), or
-unzip the program into, is used before it.
+unzip the program into, is used before it, even when it is older. To play the one that comes with the program,
+move your own copy away and delete the `mod=` line from `dsun.ini`, if there is one.
 
 With `--data` or `RECOMPLAUNCHER_DATA` (as RecompLauncher starts the program) the mod runs from a copy in
 `obsidian-edition` under the data folder. An update of the program brings that copy up to date and keeps
 what is yours in it: the Loader's settings, named saves and the Journal. A file of the mod's that is missing
-from the copy, or cut short, is put back at the next start. The mod's saves are in
+from the copy, or a file of the Loader's program cut short, is put back at the next start. The mod's saves are in
 `saves/shatteredlands-obsidian` and `saves/wakeofravager-obsidian`, apart from the unmodded games', and
 a save only your game folder has is copied there when the mod starts. The game folder itself is not changed.
 
@@ -766,9 +776,9 @@ CD](#wake-of-the-ravagers-cd)), as drive F: (D: is the mod's folder).
 - **"The CD couldn't be unpacked"** (Wake of the Ravager): the first start
   could not unpack `game.gog` into the `cd` folder. The window says which
   of the two it was. *The game's CD image is damaged or not all there*:
-  install the game again from GOG. *The files couldn't be written*: free
-  100 MB on the game folder's disk and make sure the folder can be
-  written. Then start the game again; it unpacks again.
+  install the game again from GOG. *The files of the game's CD couldn't be written*: free
+  100 MB on the disk of the folder it names (the game's folder, or the `--data` folder when one is
+  given) and make sure the folder can be written. Then start the game again; it unpacks again.
 - **The window opens and closes at once**: on Windows, send the logs
   beside `dsun.exe`: `dsun.log`, and for the Obsidian Edition from the
   picker also `dsun-picker.log` (the picker's part) and `loader.log` (what
@@ -777,7 +787,7 @@ CD](#wake-of-the-ravagers-cd)), as drive F: (D: is the mod's folder).
   that can run it) is said in a message with a **Show the log** button
   that opens `loader.log`; the mod's `Start Obsidian Edition.bat` checks
   its Python. On Linux the Loader's words go to `loader.log` beside `dsun`
-  too.
+  too. With `--data` or `RECOMPLAUNCHER_DATA`, `loader.log` is in that folder.
 - **The game stops or the screen goes wrong**: on Windows the program's
   log is `dsun.log`, written beside `dsun.exe` on every start (on Linux,
   redirect its standard error to a file, see
