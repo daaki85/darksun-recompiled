@@ -3,6 +3,8 @@
  * close, once deleted every # line and whatever stood past the 24th line. */
 #include "../runtime/ini_file.h"
 #include <assert.h>
+#include <signal.h>
+#include <sys/resource.h>
 
 static char text[65536];
 static void put(const char *path, const char *s) { FILE *f = fopen(path, "w"); assert(f); fputs(s, f); fclose(f); }
@@ -38,6 +40,17 @@ int main(int argc, char **argv)
     assert(ini_set(path, "zoom", "3"));
     strcat(many, "zoom=3\n");
     assert(!strcmp(get(path), many));
+    /* a full disk (here: no file may grow past 16 bytes): the file stays as it was */
+    char *before = strdup(get(path));
+    struct rlimit all, few;
+    signal(SIGXFSZ, SIG_IGN);
+    getrlimit(RLIMIT_FSIZE, &all);
+    few = all; few.rlim_cur = 16;
+    setrlimit(RLIMIT_FSIZE, &few);
+    int wrote = ini_set(path, "zoom", "5");
+    setrlimit(RLIMIT_FSIZE, &all);
+    assert(!wrote && !strcmp(get(path), before));
+    free(before);
     remove(path);
     puts("dsun.ini tests passed");
     return 0;

@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -163,6 +164,28 @@ class Downloads(unittest.TestCase):
         self.assertEqual((tools / 'python/python.exe').read_text(), 'B')
         out = run()                                                     # (the same archive again: kept)
         self.assertNotIn('python-build-standalone', out.stdout)
+
+    def test_the_release_blanks_what_0_2_7s_python_left_in_its_folder(self):
+        """The next release is unzipped over the old one: up to 0.2.7 builder/python had python312._pth, which hides
+        Lib, with it tkinter (the Loader's window) and the folder a module is run from, and python312.zip, the old
+        library, read before Lib. An empty file of each name goes over them."""
+        root = Path(tempfile.mkdtemp(prefix='pyover-'))
+        self.addCleanup(shutil.rmtree, root, True)
+        tools = root / 'tree/build/builder-tools'
+        for d in ('tree/tools', 'tree/build/builder-tools/tcc', 'tree/build/builder-tools/nasm', 'tree/build/builder-tools/python'):
+            (root / d).mkdir(parents=True)
+        for f in ('tcc/tcc.exe', 'nasm/nasm.exe', 'python/python.exe'):
+            (tools / f).write_text('')
+        shutil.copy(REPO / 'tools' / 'setup_builder_tools.sh', root / 'tree/tools')
+        text = (REPO / 'tools' / 'setup_builder_tools.sh').read_text()
+        version, digest = (re.search(rf'^{k}=(\S+)', text, re.M).group(1) for k in ('PY_VERSION', 'PY_SHA256'))
+        (tools / 'python.stamp').write_text(f'{version} {digest}\n')
+        env = {k: v for k, v in os.environ.items() if k != 'PYTHON_TAR'}
+        out = subprocess.run(['sh', str(root / 'tree/tools/setup_builder_tools.sh')], capture_output=True, text=True, env=env)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertEqual((tools / 'python/python312._pth').read_bytes(), b'')
+        with zipfile.ZipFile(tools / 'python/python312.zip') as z:
+            self.assertEqual(z.namelist(), [])
 
     def test_python_is_not_the_revoked_release(self):
         """3.12.8's Windows programs were signed with a certificate python.org revoked (2025-08-28): Windows may

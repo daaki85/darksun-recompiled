@@ -37,9 +37,10 @@ class ModBeside(unittest.TestCase):
             (root / name).write_text('x')
         return root
 
-    def found(self, tag):
-        """The mod's folder the program takes for TAG's game, or None."""
-        (self.program / 'dsun.ini').unlink(missing_ok=True)
+    def found(self, tag, again=False):
+        """The mod's folder the program takes for TAG's game, or None. AGAIN: what the last start remembered is kept."""
+        if not again:
+            (self.program / 'dsun.ini').unlink(missing_ok=True)
         run = subprocess.run([str(self.exe), '--headless', '--build-only'], cwd=self.root, env={**os.environ, 'DS_GAME': tag},
                              capture_output=True, text=True, timeout=60)
         for line in (run.stdout + run.stderr).splitlines():
@@ -59,6 +60,26 @@ class ModBeside(unittest.TestCase):
         for version in ('2.21.10', '2.21.9', '2.9.12'):
             self.mod(ZIP + version)
         self.assertEqual(self.found('ds1o'), self.root / (ZIP + '2.21.10'))
+
+    def test_a_newer_version_unzipped_later_is_taken(self):
+        self.mod(ZIP + '2.21.10')
+        self.assertEqual(self.found('ds1o'), self.root / (ZIP + '2.21.10'))
+        self.mod(ZIP + '2.22.0')
+        for tag in ('ds1o', 'ds2o'):
+            self.assertEqual(self.found(tag, again=True), self.root / (ZIP + '2.22.0'), tag)
+
+    def test_a_folder_named_in_dsun_ini_is_kept(self):
+        self.mod(ZIP + '2.22.0')
+        mine = self.mod('elsewhere', ZIP + '2.21.10')
+        (self.program / 'dsun.ini').write_text(f'mod={mine}\n')
+        self.assertEqual(self.found('ds1o', again=True), mine)
+
+    def test_a_second_download_s_folder(self):
+        """The browser names a zip it has already "... (1).zip", and Extract All its folder so; the one in it has the plain name."""
+        for copy in (' (1)', ' - Copy', '(1)'):
+            root = self.mod(ZIP + '2.21.8' + copy, ZIP + '2.21.8')
+            self.assertEqual(self.found('ds1o'), root, copy)
+            shutil.rmtree(root.parent)
 
     def test_the_mod_that_came_with_the_program_is_last(self):
         self.mod('darksun-recompiled', 'obsidian-edition')

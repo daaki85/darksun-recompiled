@@ -12,6 +12,9 @@ typedef struct TitleBar {
 } TitleBar;
 
 void bar_open(TitleBar *bar, SDL_Window *window);
+/* The game's window for a picture of *W by *H, title bar and frame and all, inside ROOM: the picture made
+ * smaller in its own shape when it is too big. The window's place and size. */
+SDL_Rect window_in(SDL_Rect room, int *w, int *h);
 SDL_Rect game_picture(TitleBar *bar, int width, int height, float *scale);
 void game_present(TitleBar *bar, SDL_Renderer *r, SDL_Texture *tex, const SDL_Rect *src,
                   int width, int height);

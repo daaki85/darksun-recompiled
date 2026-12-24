@@ -27,7 +27,8 @@ def check(launcher, layout):
             shutil.copy2(launcher.with_name('SDL2.dll'), program.parent)
         cwd = base / 'shortcut working folder'
         cwd.mkdir()
-        game = program.parent / 'game' / 'ds1'
+        slash = layout == 'last backslash'       # (dsun.ini's folder written with a separator at its end)
+        game = base / 'Dark Sun' if slash else program.parent / 'game' / 'ds1'
         game.mkdir(parents=True)
         # Only the size is used to recognise the install before the Loader handoff.
         with (game / 'DSUN.EXE').open('wb') as fixture:
@@ -38,12 +39,16 @@ def check(launcher, layout):
             'enclosing': program.parent.parent,
             'sibling': program.parent.parent / 'obsidian-edition',
             'remembered': base / 'custom mod location',
+            'last backslash': program.parent / 'obsidian-edition',
         }
         root = locations[layout]
         install_loader(root)
         if layout == 'remembered':
             install_loader(locations['beside'])  # remembered location must take precedence
             program.with_name('dsun.ini').write_text(f'mod={root}\n')
+
+        if slash:
+            program.with_name('dsun.ini').write_text(f'ds1={game}{os.sep}\n')
 
         # With no usable video driver the picker takes its highlighted (first Obsidian) button.
         env = dict(os.environ, SDL_VIDEODRIVER='missing-test-driver', DISPLAY=':0')
@@ -52,6 +57,7 @@ def check(launcher, layout):
         if result.returncode or not marker.is_file():
             raise AssertionError(f'{layout}: the picker did not start the expected Loader in {root}')
         args = json.loads(marker.read_text())
+        assert len(args) == 5, args
         command, game_option, game_path, program_option, program_path = args
         assert (command, game_option, program_option) == ('launch', '--game-dir', '--recompiled'), args
         assert game.samefile(game_path) and program.samefile(program_path), args
@@ -60,5 +66,5 @@ def check(launcher, layout):
 
 if __name__ == '__main__':
     launcher = Path(sys.argv[1]).resolve()
-    for layout in ('beside', 'enclosing', 'sibling', 'remembered'):
+    for layout in ('beside', 'enclosing', 'sibling', 'remembered', 'last backslash'):
         check(launcher, layout)
