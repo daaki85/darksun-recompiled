@@ -238,7 +238,8 @@ runner key for lines a log must not have).
 board, so the board's and the character screens' own keys still counted: Escape left creation without the character, and E turned
 the psionics window into the EFFECTS page with no way out. `runtime/host.c` asks `wide_creation_window` before it hands on a key
 that goes down (one that comes up always goes on, so none stays held). The windows after DONE are the game's own and keep the
-game's keys.
+game's keys. A press beside any of these windows is taken by `wide_creation_press`: the picture maps it to the game's screen, where
+the board under the window has its DONE and EXIT, and a click on `WEAPONS`' place made the character inside the open spells window.
 
 **The pick buttons are carved as STORE and RECALL** (2026-12-14, Daaki: they looked a little
 different): each button's ends and face are STORE's own pixels from the live board (guest 88,185,
