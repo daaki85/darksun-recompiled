@@ -64,6 +64,10 @@ int wide_creation_press(int wx, int wy, int button);
 int wide_creation_autoclick(int *x, int *y, int *press);
 /* The game's own pick window a pick button asked for, opened on the game's thread (bios.c's tick) */
 void wide_creation_tick(CPU *cpu);
+/* A pick button's window (SPELLS, PSIONICS, WEAPONS) is up over the board. The host then keeps the
+ * keyboard from the game: E, the character screen's own key for EFFECTS, turned the window into that
+ * page, which nothing closes there (24 December 2026). The mouse does everything the window has. */
+int wide_creation_window(void);
 /* The creation board is up (not a pick list over it). */
 int wide_creation_board(void);
 /* How large the board's pixels are drawn now (the pointer drawn off the board, wide_pointer.h). */
