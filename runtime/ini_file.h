@@ -5,6 +5,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #define INI_HEAD "# Dark Sun Recompiled:"             /* (how the program's own first line begins) */
 
@@ -55,9 +58,11 @@ static int ini_set(const char *path, const char *tag, const char *value)
     int ok = !ferror(f);
     if (fclose(f)) ok = 0;
 #ifdef _WIN32
-    if (ok) remove(path);                         /* (Windows' rename takes no name that is there) */
+    ok = ok && MoveFileExA(fresh, path, MOVEFILE_REPLACE_EXISTING);   /* (its rename takes no name that is there) */
+#else
+    ok = ok && !rename(fresh, path);
 #endif
-    if (!ok || rename(fresh, path)) { remove(fresh); return 0; }
-    return 1;
+    if (!ok) remove(fresh);
+    return ok;
 }
 #endif

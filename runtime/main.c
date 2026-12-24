@@ -26,6 +26,7 @@
 #include "loader_start.h"
 #include "host_names.h"
 #include <errno.h>
+#include <fcntl.h>
 #include "ini_file.h"
 #include <stdlib.h>
 #include <string.h>
@@ -267,18 +268,22 @@ static int saves_folder(const char *tag, char *dir, size_t size)   /* TAG's; 0 w
 }
 
 /* That folder made, and a file written in it to see that a save can be: 0 when it can't (the player told).
- * A game started without it lost every save made (#340). */
+ * A game started without it lost every save made (#340). The file is one of its own: never one that was there (#354). */
 static int saves_ready(const char *dir, const GameDesc *g, int headless)
 {
     char probe[1600], body[2200];
     int ok = !make_dirs(dir);
     if (ok) {
-        snprintf(probe, sizeof probe, "%s/.write-test", dir);
-        FILE *f = fopen(probe, "w");
-        ok = f && fputc('x', f) != EOF;
-        if (f && fclose(f)) ok = 0;
+        int fd = -1;
+        for (int i = 0; i < 1000 && fd < 0; i++) {
+            snprintf(probe, sizeof probe, "%s/.write-test-%d", dir, i);
+            fd = open(probe, O_CREAT | O_EXCL | O_WRONLY, 0666);
+            if (fd < 0 && errno != EEXIST) break;
+        }
+        ok = fd >= 0 && write(fd, "x", 1) == 1;
         int why = errno;
-        if (f) remove(probe);
+        if (fd >= 0 && close(fd) && ok) { ok = 0; why = errno; }
+        if (fd >= 0) remove(probe);
         errno = why;
     }
     if (ok) return 1;
