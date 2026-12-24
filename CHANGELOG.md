@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The docs read in full before 0.3.0.** Every page was checked against the program and the scripts. The README and the guide to
+playing now start with the download that carries the mod, on Linux too, and say which copy of the mod is used when a player has
+one of their own. `docs/BUILDING.md`, `docs/DESIGN.md`, `docs/RELEASE.md` and `docs/WIDE-SCREENS.md` had small facts mended, and
+two wide-view pictures (the arena at night, Tyr by day and night) were retaken.
+
 **Six routines of each game that no call names are translated too** (both games). Found by ElWardoLoco's Preserver Decomp in
 Shattered Lands; Wake of the Ravager has the same six. Four are the text printer's ways to set a line ("%P" in a text's format: no
 text of either game or the mod has it), two are called by a sample driver this program never chooses. So nothing a player met was
