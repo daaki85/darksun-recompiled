@@ -6,6 +6,9 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**Entry lists for the mod's helpers with the opening blow against a Cloak of Displacement** (both games, #357). **Dev**: `entries/ds1o-28d2d97b` and
+`entries/ds2o-59153104`, for the mod's issues #1510 and #1511. `tools/converge_mod.sh` was clean in round 1 for each.
+
 **Six routines of each game that no call names are translated too** (both games, #358). Found by ElWardoLoco's Preserver Decomp in
 Shattered Lands; Wake of the Ravager has the same six. Four are the text printer's ways to set a line ("%P" in a text's format: no
 text of either game or the mod has it), two are called by a sample driver this program never chooses. So nothing a player met was
@@ -261,7 +264,8 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   and DSCLOG2 `85690daf` (#334, #335; the mod's #1426 and #1429): `entries/ds1o-2be18bf9`, `entries/ds2o-85690daf`. DSCLOG
   `45dcab7b` (#337; the mod's #1437), DSCLOG2 `bea6208a` (#338; the mod's #1444, the walls' shade):
   `entries/ds2o-bea6208a`. DSCLOG2 `ae394392` (#353; the mod's #1481): `entries/ds2o-ae394392`. DSCLOG `cf821fba` and DSCLOG2 `774ce64c`
-  (#356; the mod's #1504, a fire weapon's last kill) are the helpers Obsidian Edition 2.22.0 ships.
+  (#356; the mod's #1504, a fire weapon's last kill): `entries/ds1o-cf821fba`, `entries/ds2o-774ce64c`. DSCLOG `28d2d97b` and
+  DSCLOG2 `59153104` (#357; the mod's #1524, a Cloak of Displacement's opening blow) are the helpers Obsidian Edition 2.22.0 ships.
   Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)
