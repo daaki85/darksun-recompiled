@@ -68,6 +68,12 @@ class MaskedTable(unittest.TestCase):
         # and di,7 / add di,20h / call [di+400h] / ret
         self.assertEqual(calls('83e707 83c720 ff950004 c3'), [])
 
+    def test_index_changed_without_a_first_operand(self):
+        for change in ('97', '87c7', '87f8',                       # xchg ax,di, both ways round
+                       'af', 'ae', 'f2ae', 'ab', 'aa', 'f3ab', 'a5', 'a4', 'a7', 'a6', '6d', '61', '5f',
+                       '66ab', '6697', '665f'):
+            self.assertEqual(calls('83e707' + change + 'ff950004 c3'), [], change)
+
     def test_a_mask_that_is_no_bound(self):
         self.assertEqual(calls('83e7fe ff950004 c3'), [])          # and di, FFFEh
 

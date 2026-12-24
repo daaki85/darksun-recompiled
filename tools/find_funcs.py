@@ -265,7 +265,12 @@ class Finder:
         """The mask of the last `and di, mask` before a call through a table at DI, when nothing after it
         changes DI and it is a small table's (words: an odd mask, 3 to 3Fh); None otherwise."""
         for p in reversed(prev):
-            if p.op1 and repr(p.op1) == 'di' and p.mnemonic not in ('cmp', 'test', 'push'):
+            m = p.mnemonic.split()[-1]                  # (less a `rep`)
+            if m.startswith(('scas', 'stos', 'cmps', 'ins', 'popa')) or m in ('movsb', 'movsw', 'movsd'):
+                return None                             # (these change DI without naming it)
+            if m == 'xchg' and 'di' in repr(p.op2):
+                return None
+            if p.op1 and repr(p.op1) in ('di', 'edi') and m not in ('cmp', 'test', 'push'):
                 mask = p.op2.disp & 0xFFFF if p.mnemonic == 'and' and p.op2 and p.op2.type in (
                     OpType.IMM8, OpType.IMM16) else 0
                 return mask if 3 <= mask <= 0x3F and (mask & (mask + 1)) == 0 else None
