@@ -203,6 +203,21 @@ void bar_open(TitleBar *bar, SDL_Window *window)
         fprintf(stderr, "[window] no dragging or resizing (%s)\n", SDL_GetError());
 }
 
+SDL_Rect window_in(SDL_Rect room, int *w, int *h)
+{
+    int most_w = SDL_max(320,room.w-2*GRIP), most_h = SDL_max(200,room.h-BAR_H-GRIP);
+    double fit = SDL_min((double)most_w / *w, (double)most_h / *h);
+    if (fit < 1) {
+        *w = SDL_max(320,(int)(*w*fit+0.5));
+        *h = SDL_max(200,(int)(*h*fit+0.5));
+    }
+    SDL_Rect all = {0,0,*w+2*GRIP,*h+BAR_H+GRIP};
+    /* (a screen smaller than the smallest window: its bar is what must be reached) */
+    all.x = room.x + SDL_max(0,(room.w-all.w)/2);
+    all.y = room.y + SDL_max(0,(room.h-all.h)/2);
+    return all;
+}
+
 /* Cache the relief and lettering together. The game redraws at 60 Hz. */
 static void bar_draw(TitleBar *bar, SDL_Renderer *r, int width)
 {
