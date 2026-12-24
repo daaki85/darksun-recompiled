@@ -6,6 +6,22 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**The list of entries a play adds to keeps all its lines** (both games, #362). When a play found a new place in the middle of a
+routine, the program wrote `inside.txt` again with only its first 64 lines, so the next build could miss entries it had before.
+Only a program built again after such a play was touched. **Dev**: `runtime/inside_list.h`, `tests/inside_list.c`.
+
+**Entry lists for the mod's helpers with travel time and waiting** (both games, #362). A trip between regions moves the clock, and a
+fire ring asks whether to rest or to wait, on this program as in DOSBox. The lists also cover the mod's view after a fight and
+its walk arrow in the computer's turns. **Dev**: `entries/ds1o-e9554c16` and `entries/ds2o-1833b3b3`, for the mod's pull requests
+#1553 and #1559. `tools/converge_mod.sh` was clean in round 1 for each.
+
+**A translation's longer words no longer change numbers in the game's code** (both games, #361). A longer text for `PSIONIC BLAST` in
+Shattered Lands changed the sound timer's sums and one for `LAWFUL GOOD` in Wake of the Ravager broke a table, because each text sits
+in memory at a number that the code also uses for something else. Only a game built with a `DSUN_STRINGS.TXT` was touched.
+Found with ElWardoLoco's Preserver Decomp's table of every place in Shattered Lands that points at a text. **Dev**:
+`tools/game_strings.py` takes a number for a pointer only where it is used as one, and knows the overlays' stubs are code;
+`tests/unit/test_game_strings.py`.
+
 **The docs read in full before 0.3.0** (#359). Every page was checked against the program and the scripts. The README and the guide to
 playing now start with the download that carries the mod, on Linux too, and say which copy of the mod is used when a player has
 one of their own. `docs/BUILDING.md`, `docs/DESIGN.md`, `docs/RELEASE.md` and `docs/WIDE-SCREENS.md` had small facts mended, and
@@ -274,7 +290,9 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   `entries/ds2o-bea6208a`. DSCLOG2 `ae394392` (#353; the mod's #1481): `entries/ds2o-ae394392`. DSCLOG `cf821fba` and DSCLOG2 `774ce64c`
   (#356; the mod's #1504, a fire weapon's last kill): `entries/ds1o-cf821fba`, `entries/ds2o-774ce64c`. DSCLOG `28d2d97b` and
   DSCLOG2 `59153104` (#357; the mod's #1524, a Cloak of Displacement's opening blow): `entries/ds1o-28d2d97b`, `entries/ds2o-59153104`.
-  DSCLOG `8b128806` and DSCLOG2 `e4a2c004` (#360; the mod's #1539, the weapon window and Wake's kits) are the helpers Obsidian Edition 2.22.0 ships.
+  DSCLOG `8b128806` and DSCLOG2 `e4a2c004` (#360; the mod's #1539, the weapon window and Wake's kits): `entries/ds1o-8b128806`,
+  `entries/ds2o-e4a2c004`. DSCLOG `e9554c16` and DSCLOG2 `1833b3b3` (#362; the mod's #1553 and #1559, the view after a fight and travel
+  time) are the helpers Obsidian Edition 2.22.0 ships.
   Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)

@@ -17,7 +17,9 @@ tools/lift.py (which bakes the code's numbers into the C):
   2. The references, found from the code and the data:
        - an instruction's 16-bit immediate (`push 2E6Ah`, `mov ax, 2E6Ah`, `mov word [x], 2E6Ah`),
          when the instructions round it name DS or SS (a far pointer to a string is built with
-         DGROUP's segment: the game's code is large-model, so every string pointer is far);
+         DGROUP's segment: the game's code is large-model, so every string pointer is far) and
+         the number is used as a pointer is (pushed, or stored or returned beside DS): a string can
+         sit at the same number as a video port (3D4h) or a factor (2710h, ten thousand);
        - a far pointer in data, the offset followed by DGROUP's segment;
        - a near pointer in a table: the offset among others at the same stride that point at
          other strings (the spell list's names are those).
@@ -53,6 +55,7 @@ from dsimage import Image, OpType
 FILE_NAME = 'DSUN_STRINGS.TXT'      # beside DSUN.EXE: tools/build_game.py and runtime/build.c look for it
 STACK_MARGIN = 0x10                 # DGROUP's top (its stack's) stays below 64 KB by this much
 NEAR = 12                           # instructions either side of an immediate that may name DGROUP (DS, SS)
+STUB = 5                            # the bytes of an overlay's stub in the image: jmp far seg:off
 STRIDES = range(2, 65)              # the strides a table of near pointers is looked for at
 
 
@@ -161,6 +164,10 @@ class Game:
         self.disp = {}                                # value -> [linear of the instruction]
         self.listing = {}                             # function -> [(ip, ins)]
         self.own_ds = set()                           # functions that load DS themselves (a library's own data)
+        for m in self.img.layout['modules']:          # the overlays' stubs are code too: a far jump each, whose
+            if m['seg'] is not None:                  # bytes can hold any number (Shattered Lands' "Blind", 201Fh)
+                for s in m['stubs']:
+                    self.code[s['stub']:s['stub'] + STUB] = b'\x01' * STUB
         for key, f in self.funcs.items():
             cs = f['cs']
             ins_list = []
@@ -199,6 +206,28 @@ class Game:
                 if op is not None and op.type == OpType.IMM16 and (op.disp & 0xFFFF) == self.dseg:
                     return True
         return False
+
+    def as_pointer(self, key, n):
+        """Whether the n-th instruction of a function uses its immediate as a far pointer's offset: it
+        pushes it; stores it just after DS's own word; or puts it in a register that is pushed next (after
+        a jump too: one of two strings chosen), or that goes back to the caller with DS in DX."""
+        lst = self.listing[key]
+        ins = lst[n][1]
+        if ins.mnemonic == 'push':
+            return True
+        if n and lst[n - 1][1].mnemonic == 'mov':
+            to, what = lst[n - 1][1].op1, lst[n - 1][1].op2
+            names = (what.type == OpType.SREG and what.reg in (2, 3)
+                     or what.type == OpType.IMM16 and (what.disp & 0xFFFF) == self.dseg)
+            if names and (to.type != OpType.REG16) == (ins.op1.type != OpType.REG16):
+                return True                           # mov [x+2], ds / mov [x], imm; mov dx, ds / mov ax, imm
+        if ins.op1.type != OpType.REG16 or n + 1 >= len(lst):
+            return False
+        after = lst[n + 1][1]
+        if after.mnemonic == 'jmp' and after.op1 is not None and after.op1.type in (OpType.REL8, OpType.REL16):
+            after = next((i for ip, i in lst if ip == after.op1.disp), None)
+        return (after is not None and after.mnemonic == 'push' and after.op1.type == OpType.REG16
+                and after.op1.reg == ins.op1.reg)
 
     def starts(self):
         """Every string's start in DGROUP's initialised data: after a NUL, two or more printable
@@ -240,7 +269,10 @@ class Game:
         alone = set()
         for lin, key, n in self.imm.get(off, []):
             if self.names_ds(key, n):
-                found.append(('code', lin))
+                if self.as_pointer(key, n):
+                    found.append(('code', lin))
+                else:
+                    doubts.append(f'the number {off:04X} in the code at {lin:05X}, not used as a pointer: left alone')
             else:
                 alone.add(lin)
         if alone:

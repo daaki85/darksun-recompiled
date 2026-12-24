@@ -95,8 +95,38 @@ class LongerStringMoved(unittest.TestCase):
         self.check('ds2')
 
 
-if __name__ == '__main__':
-    unittest.main()
+class NumbersLeftAlone(unittest.TestCase):
+    """A string can sit at the same number as something that is no pointer to it: moving the string
+    leaves that number as it was (each here was changed before)."""
+
+    def check(self, tag, strings):
+        src = built(tag)
+        if not src:
+            self.skipTest(f'no build/{tag}')
+        g = game_strings.Game(src)
+        starts = g.starts()
+        for text, numbers, pointers in strings:
+            off = game_strings.u16(g.mem, numbers[0])
+            self.assertIn(off, g.find(text))
+            refs = {lin for _, lin in g.refs(off, starts)[0]}
+            for lin in numbers:                           # (the number is there, and isn't taken for a pointer)
+                self.assertEqual(game_strings.u16(g.mem, lin), off, text)
+                self.assertNotIn(lin, refs, text)
+            for lin in pointers:
+                self.assertIn(lin, refs, text)
+
+    def test_shattered_lands(self):
+        self.check('ds1', [
+            (b'Failed to open window\n', [0x0FA5C], []),                 # the video port 3D4h
+            (b'Blind', [0x42C8D], [0x402FA]),                            # inside an overlay's stub
+            (b'PSIONIC BLAST', [0x34A2C, 0x34E3A, 0xC2374], [0x4068E]),  # ten thousand
+        ])
+
+    def test_ravager(self):
+        self.check('ds2', [
+            (b'LAWFUL GOOD', [0xDC1B9], [0x4999C]),                      # a switch's table in the code
+            (b'%c:\\RESOURCE.GFF', [0x393FC, 0x3980A], []),              # ten thousand
+        ])
 
 
 class TheFile(unittest.TestCase):
@@ -120,3 +150,7 @@ class TheFile(unittest.TestCase):
         self.assertEqual(game_strings.unescape(bs + b'x41B'), b'AB')
         for odd in (b'x4 A', b'x+fA', b'x-1A', b'x 4A', b'x4'):  # (not two hex digits: kept as written)
             self.assertEqual(game_strings.unescape(bs + odd), bs + odd, odd)
+
+
+if __name__ == '__main__':
+    unittest.main()
