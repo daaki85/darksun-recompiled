@@ -9,6 +9,9 @@ playing now start with the download that carries the mod, on Linux too, and say 
 one of their own. `docs/BUILDING.md`, `docs/DESIGN.md`, `docs/RELEASE.md` and `docs/WIDE-SCREENS.md` had small facts mended, and
 two wide-view pictures (the arena at night, Tyr by day and night) were retaken.
 
+**Entry lists for the mod's helpers with clean names in the weapon window** (both games). **Dev**: `entries/ds1o-8b128806` and
+`entries/ds2o-e4a2c004`, for the mod's pull request #1539. `tools/converge_mod.sh` was clean in round 1 for each.
+
 **Entry lists for the mod's helpers with the opening blow against a Cloak of Displacement** (both games). **Dev**: `entries/ds1o-28d2d97b` and
 `entries/ds2o-59153104`, for the mod's issues #1510 and #1511. `tools/converge_mod.sh` was clean in round 1 for each.
 
