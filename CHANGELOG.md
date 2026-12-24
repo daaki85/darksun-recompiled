@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A translation's longer words no longer change numbers in the game's code** (both games). A longer text for `PSIONIC BLAST` in
+Shattered Lands changed the sound timer's sums and one for `LAWFUL GOOD` in Wake of the Ravager broke a table, because each text sits
+in memory at a number that the code also uses for something else. Only a game built with a `DSUN_STRINGS.TXT` was touched.
+Found with ElWardoLoco's Preserver Decomp's table of every place in Shattered Lands that points at a text. **Dev**:
+`tools/game_strings.py` takes a number for a pointer only where it is used as one, and knows the overlays' stubs are code;
+`tests/unit/test_game_strings.py`.
+
 **The docs read in full before 0.3.0.** Every page was checked against the program and the scripts. The README and the guide to
 playing now start with the download that carries the mod, on Linux too, and say which copy of the mod is used when a player has
 one of their own. `docs/BUILDING.md`, `docs/DESIGN.md`, `docs/RELEASE.md` and `docs/WIDE-SCREENS.md` had small facts mended, and
