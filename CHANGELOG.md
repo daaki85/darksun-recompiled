@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Entry lists for the mod's helpers that keep a fire weapon's kill** (both games). **Dev**: `entries/ds1o-cf821fba` and
+`entries/ds2o-774ce64c`, for the mod's pull request #1504. `tools/converge_mod.sh` was clean in round 1 for each. In both games the
+last foe of a fight, killed by a weapon that casts Produce Fire, counts for its quest, without a missing function.
+
 **A bug hunt before 0.3.0** (both games; branch `claude/bug-hunt-0-3-0`). **Fixed**: the game's window always opens whole on the screen, its title bar
 within reach: with a window of 1920x1080, a size the mod's Loader offers, on a screen of that size, most of the bar was above the top. A full disk
 no longer empties `dsun.ini`. The check of the saves folder never touches a file that was there (#354). A newer mod unzipped beside the program is used,
