@@ -11,6 +11,7 @@
  * exit; find_funcs.py turns them into entry points on the next build.
  */
 #include "wide.h"
+#include "inside_list.h"
 #include <stdlib.h>
 #include <string.h>
 #ifdef __linux__
@@ -118,8 +119,6 @@ void dispatch_backtrace(void)
  * inside.txt, it gets an entry of its own on the next build (tools/lift.py:
  * a wrapper sets recomp_enter_ip and the function starts at that ip). */
 uint16_t recomp_enter_ip;
-#define NINSIDE 64
-#define NCHAIN 16
 static unsigned g_inside[NINSIDE];
 static unsigned g_inside_chain[NINSIDE][NCHAIN];  /* the lifted functions on the way there (0-ended) */
 static int g_ninside;
@@ -154,20 +153,7 @@ static void dump_inside(const char *path)
     char q[1024]; strncpy(q, path, sizeof q - 1); q[sizeof q - 1] = 0;
     char *slash = strrchr(q, '/');
     snprintf(slash ? slash + 1 : q, sizeof q - (slash ? (size_t)(slash + 1 - q) : 0), "inside.txt");
-    char old[NINSIDE][256]; int n = 0;
-    FILE *f = fopen(q, "r");
-    if (f) { while (n < NINSIDE && fgets(old[n], sizeof old[n], f)) if (strtoul(old[n], NULL, 16)) n++; fclose(f); }
-    if (!(f = fopen(q, "w"))) return;
-    for (int i = 0; i < n; i++) fputs(old[i], f);
-    for (int i = 0; i < g_ninside; i++) {
-        int dup = 0;
-        for (int k = 0; k < n; k++) if (strtoul(old[k], NULL, 16) == g_inside[i]) dup = 1;
-        if (dup) continue;
-        fprintf(f, "%05X", g_inside[i]);
-        for (int c = 0; g_inside_chain[i][c]; c++) fprintf(f, " %05X", g_inside_chain[i][c]);
-        fprintf(f, "\n");
-    }
-    fclose(f);
+    inside_list_add(q, g_inside, g_inside_chain, g_ninside);
     fprintf(stderr, "[dispatch] %d interior address(es) for the next build -> %s\n", g_ninside, q);
 }
 
