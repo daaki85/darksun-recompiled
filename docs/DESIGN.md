@@ -206,8 +206,8 @@ must be one this release has entry lists for, which is why the two ship together
 `find_mod_root` takes it last, after any mod the player has beside the program, and never remembers it
 in `dsun.ini`. `--obsidian --game=DIR` starts it: without a data folder the Loader runs in that folder;
 with one, `tools/start_mod.py` keeps a copy in the data folder (a launcher's update replaces the
-release's folder, and the Loader writes in its own), puts back any file of `FILES.txt` that is missing or
-cut short there, leaves every other file alone as the player's, and waits for the Loader, so the launcher sees a
+release's folder, and the Loader writes in its own), puts back any file of `FILES.txt` that is missing there and any
+`.py` file cut short, leaves every other file alone as the player's, and waits for the Loader, so the launcher sees a
 game running until its window closes. `main.c` names the saves' folder to the Loader in
 `DS_LOADER_SAVES`; the mod's saves have folders apart (`setup_saves`), as the unmodded Wake of the
 Ravager can't read the Loader's bigger character sheets.
@@ -726,6 +726,11 @@ full, the FM music 6 dB under and the CD's 1.4 dB under.
   too), and a `TrackNN.ogg` that cannot be opened keeps its number with two
   seconds that play nothing. HSG sector numbers count from the data, Red Book
   addresses from two seconds before it. `DS_TRACE_CD` prints every request.
+
+`tools/bench_ravager_wide.py` sets these for Wake of the Ravager: `DS_RAV_DISPLAY_STATS=1` measures the display
+of a run with a window, and `DS_RAV_BATTLE_INPUT` is the input script such a run plays in a fight;
+`DS_WIDE_CHECK_CENTRE=1` and `DS_WIDE_CHECK_RIM=1` compare the wide map's middle and its outer pages with the
+game's own drawing and log how many pixels differ.
 
 `DS_OPL_LOG=file` writes every FM register write with its time, and a replay
 through the chip offline tells whether a problem is in the stream or in the

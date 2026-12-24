@@ -114,7 +114,9 @@ The `build` workflow (`.github/workflows/build.yml`) runs two sizes of checks:
   (`tools/bench_wide.py`), the program with no game built in building Shattered Lands' module, the Linux
   release's starts (Ubuntu and Fedora) and builds of Shattered Lands with its bundled tools, the
   Windows zip with its Defender scan, and on Windows the
-  first starts of Shattered Lands (GCC) and of both games with the Obsidian Edition.
+  packaged picker finding the mod (`tests/release_mod_search.py`), the
+  first starts of Shattered Lands (GCC) and of both games with the Obsidian Edition, and the mod the
+  release carries started as RecompLauncher starts it (`tests/bundled_mod_start.py`).
 - **The full set**, every night (03:23 UTC), on a release, on a run started by hand, and on a pull
   request labelled `full checks`: the smaller set, and the Linux and Windows speed measurements,
   Shattered Lands built with TinyCC on Windows, and Wake of the Ravager's and the transfer utility's

@@ -133,7 +133,8 @@ and attaches its dice log and window to it.
 `tools/setup_mingw_sdl.sh` and `tools/setup_builder_tools.sh` once (TinyCC, NASM and Python for
 Windows, every download checked against a SHA-256; `PYTHON_TAR=<archive>` gives Python's archive
 yourself, and `build/builder-tools/python.stamp` remakes the folder when the version or archive changes; the GCC the zip also carries is made on Windows by the workflow, `tools/pack_gcc.sh`), then `tools/package_release.sh` makes `build/release/darksun-recompiled-windows-x64.zip`:
-`dsun.exe` with no game linked in, and `builder/`, which makes each game's module
+`dsun.exe` with no game linked in, the Obsidian Edition in `obsidian-edition/` (fetched by `tools/fetch_mod.sh` at
+the commit `packaging/obsidian-edition.txt` names; `MOD_REPO=<local clone>` takes it from there), and `builder/`, which makes each game's module
 (`build/<tag>/game.dll`) from the player's own copy the first time the program starts that game
 (`tools/build_game.py`; DESIGN.md, "Built on the player's machine"). The GitHub workflow
 builds that zip on each pull request and push to `main`, with no game anywhere near it, except a
@@ -141,10 +142,10 @@ change to documents alone ([RELEASE.md](RELEASE.md#the-checks)).
 
 **Linux releases** are the same folder as a tarball and an AppImage. On Ubuntu 22.04,
 `tools/setup_builder_tools_linux.sh` once fetches Python 3 (python-build-standalone, trimmed),
-builds TinyCC from source and fetches the pinned appimagetool and type 2 runtime;
+builds TinyCC from source, copies the system's NASM (install `nasm` first) and fetches the pinned appimagetool and type 2 runtime;
 `tools/pack_gcc_linux.sh build/builder-tools/linux/gcc` (the workflow's `gcc-pack-linux` job, or
 run on Ubuntu 22.04) cuts down Ubuntu's GCC; then `tools/package_linux.sh` makes
-`build/release/darksun-recompiled-linux-x64.tar.gz` and `darksun-recompiled-linux-x64.AppImage`.
+`build/release/darksun-recompiled-linux-x64.tar.gz` and `darksun-recompiled-linux-x64.AppImage`, with the Obsidian Edition in them as in the Windows zip.
 `tools/linux_release_startup.sh` and `tools/linux_release_build.sh` are the smoke checks the
 workflow runs in minimal Ubuntu and Fedora containers.
 
