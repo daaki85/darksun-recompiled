@@ -6,6 +6,13 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**A bug hunt before 0.3.0** (both games; #355, branch `claude/bug-hunt-0-3-0`). **Fixed**: the game's window always opens whole on the screen, its title bar
+within reach: with a window of 1920x1080, a size the mod's Loader offers, on a screen of that size, most of the bar was above the top. A full disk
+no longer empties `dsun.ini`. The check of the saves folder never touches a file that was there (#354). A newer mod unzipped beside the program is used,
+and one from a second download, in a folder ending in " (1)", is found. Windows: the mod's Loader finds its Python after 0.3.0 is unzipped over 0.2.7, and a game folder
+written with a backslash at its end starts with the mod. **Dev**: `window_in` (`runtime/picker.c`), `tests/titlebar.c`, `tests/ini_file.c`,
+`tests/unit/test_mod_beside.py`, `tests/unit/test_downloads.py`, `tests/unit/test_prepare.py`, `tests/release_mod_search.py`.
+
 **Entry lists for the mod's helper with Spiritual Hammer's level mended** (Wake of the Ravager, #353). **Dev**: `entries/ds2o-ae394392`,
 for the mod's pull request #1481. `tools/converge_mod.sh` was clean in round 1. A whole fight with Tyr's Draxans, the hammer's
 hits in it, ran without a missing function. Shattered Lands' helper is the one before it, `ds1o-45dcab7b`.

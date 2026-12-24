@@ -564,6 +564,10 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
          * scale=nearest|linear; the window's size and full screen are written back at exit */
         int ww = g_window_w > 0 ? g_window_w : 960, wh = g_window_h > 0 ? g_window_h : (wide_enabled() ? 540 : 720);
         if (measure_display) { ww = WIDE_OUTPUT_W; wh = WIDE_OUTPUT_H; }
+        /* (a picture as big as the screen, a choice the mod's Loader offers, or a size kept from a bigger
+         *  screen: the title bar and its buttons were above the screen's top) */
+        SDL_Rect at = {SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, ww+2*GRIP, wh+BAR_H+GRIP}, room;
+        if (!measure_display && !SDL_GetDisplayUsableBounds(0,&room)) at = window_in(room,&ww,&wh);
         g_full = g_fullscreen;
         SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, g_scale_linear ? "linear" : "nearest");
         char title[200];                             /* (the game's title: "... (Obsidian Edition)" with the mod) */
@@ -571,8 +575,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         /* SDL 2.30 otherwise omits WS_THICKFRAME on borderless windows.
          * Windows then ignores even a successful corner hit test. */
         SDL_SetHint("SDL_BORDERLESS_RESIZABLE_STYLE", "1");
-        win = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                               ww+2*GRIP, wh+BAR_H+GRIP, SDL_WINDOW_RESIZABLE | SDL_WINDOW_BORDERLESS |
+        win = SDL_CreateWindow(title, at.x, at.y, at.w, at.h, SDL_WINDOW_RESIZABLE | SDL_WINDOW_BORDERLESS |
                                (g_full ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
         if (!win) {                              /* (said, not a window that comes and goes: issue #49) */
             char m[600]; snprintf(m, sizeof m, "Your computer said: %s", SDL_GetError());

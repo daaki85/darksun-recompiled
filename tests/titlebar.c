@@ -99,6 +99,20 @@ int main(void)
         grid(&bar,sizes[i][0],sizes[i][1],1920,1080);
     }
 
+    /* The Loader's 1920x1080 on such a screen (its taskbar 40 high), and a size kept from a bigger one: the
+     * whole window on the screen, the picture in its shape. */
+    const int asked[][2] = {{1920,1080},{2560,1440},{960,720},{960,540}};
+    const SDL_Rect rooms[] = {{0,0,1920,1040},{0,25,1366,700},{-1280,0,1280,1024}};
+    for (unsigned i=0; i<SDL_arraysize(asked); ++i) for (unsigned j=0; j<SDL_arraysize(rooms); ++j) {
+        int ww = asked[i][0], wh = asked[i][1];
+        SDL_Rect room = rooms[j], at = window_in(room,&ww,&wh), both;
+        assert(at.w == ww+2*GRIP && at.h == wh+BAR_H+GRIP);
+        assert(SDL_IntersectRect(&at,&room,&both) && both.w == at.w && both.h == at.h);
+        assert(SDL_abs(ww*asked[i][1] - wh*asked[i][0]) <= asked[i][0]);
+        if (asked[i][0]+2*GRIP <= room.w && asked[i][1]+BAR_H+GRIP <= room.h) assert(ww == asked[i][0] && wh == asked[i][1]);
+        else assert(at.w >= room.w-2 || at.h >= room.h-2);
+    }
+
     /* Startup windows keep the outline of their stone and fire. */
     for (int sky = 0; sky <= 1; ++sky) {
         SDL_Surface *art = desert_surface(684,328,sky);

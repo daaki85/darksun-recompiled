@@ -229,6 +229,17 @@ class Prepare(unittest.TestCase):
         self.assertIn('Already built', self.prepare(f'--game={self.game}').stdout)
         self.assertEqual(list((saves / 'shatteredlands').iterdir()), [])   # (nothing left of the check)
 
+    def test_the_check_of_the_saves_folder_leaves_what_is_there(self):
+        """#354: it wrote over a file that had the name it used, and took it away."""
+        self.script_write(BUILDER)
+        saves = self.root / 'recompdata/saves/shatteredlands'
+        saves.mkdir(parents=True)
+        mine = {name: f'mine: {name}' for name in ('.write-test', '.write-test-0', '.write-test-1')}
+        for name, text in mine.items():
+            (saves / name).write_text(text)
+        self.prepare(f'--game={self.game}')
+        self.assertEqual({p.name: p.read_text() for p in saves.iterdir()}, mine)
+
     def test_a_damaged_module_is_built_again(self):
         """#347: its stamp and its image are as they were, and it can't be loaded."""
         self.script_write(BUILDER)

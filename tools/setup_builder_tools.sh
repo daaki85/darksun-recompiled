@@ -91,4 +91,10 @@ if [ ! -f "$OUT/python/python.exe" ] || [ "$(cat "$OUT/python.stamp" 2>/dev/null
     "$PY_VERSION" "$PY_RELEASE" "$PY_ASSET" "$PY_URL" "$PY_SHA256" > "$OUT/python/SOURCE.txt"
   echo "$PY_STAMP" > "$OUT/python.stamp"    # (only once it is all unpacked)
 fi
+# A release is unzipped over the one before it, and up to 0.2.7 python/ was python.org's embeddable package. Its
+# python312._pth, left there, made this Python look in python312.zip and its own folder alone: no Lib, so no
+# tkinter for the Loader's window. Its python312.zip is read before Lib. An empty one of each goes over them:
+# Python takes an empty ._pth as none, and finds nothing in the zip.
+: > "$OUT/python/python312._pth"
+printf 'PK\005\006\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000' > "$OUT/python/python312.zip"
 du -sh "$OUT"/*

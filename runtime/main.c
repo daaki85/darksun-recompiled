@@ -26,6 +26,7 @@
 #include "loader_start.h"
 #include "host_names.h"
 #include <errno.h>
+#include <fcntl.h>
 #include "ini_file.h"
 #include <stdlib.h>
 #include <string.h>
@@ -267,18 +268,22 @@ static int saves_folder(const char *tag, char *dir, size_t size)   /* TAG's; 0 w
 }
 
 /* That folder made, and a file written in it to see that a save can be: 0 when it can't (the player told).
- * A game started without it lost every save made (#340). */
+ * A game started without it lost every save made (#340). The file is one of its own: never one that was there (#354). */
 static int saves_ready(const char *dir, const GameDesc *g, int headless)
 {
     char probe[1600], body[2200];
     int ok = !make_dirs(dir);
     if (ok) {
-        snprintf(probe, sizeof probe, "%s/.write-test", dir);
-        FILE *f = fopen(probe, "w");
-        ok = f && fputc('x', f) != EOF;
-        if (f && fclose(f)) ok = 0;
+        int fd = -1;
+        for (int i = 0; i < 1000 && fd < 0; i++) {
+            snprintf(probe, sizeof probe, "%s/.write-test-%d", dir, i);
+            fd = open(probe, O_CREAT | O_EXCL | O_WRONLY, 0666);
+            if (fd < 0 && errno != EEXIST) break;
+        }
+        ok = fd >= 0 && write(fd, "x", 1) == 1;
         int why = errno;
-        if (f) remove(probe);
+        if (fd >= 0 && close(fd) && ok) { ok = 0; why = errno; }
+        if (fd >= 0) remove(probe);
         errno = why;
     }
     if (ok) return 1;
@@ -585,7 +590,8 @@ static int came_with(const char *root)                   /* is ROOT, however it 
 }
 
 /* A mod's release unzipped in WHERE (a folder of the program's) under the zip's own name, with its Loader:
- * the newest version's, or NULL. Windows' Extract All puts the zip's folder in another of the same name. */
+ * the newest version's, or NULL. Windows' Extract All puts the zip's folder in another of the same name, or,
+ * from a download of it the browser already had, in one with " (1)" after it. */
 #define MOD_ZIP "Dark-Sun-Shattered-Lands-Obsidian-Edition-"
 static const char *unzipped_mod(const char *where)
 {
@@ -600,9 +606,10 @@ static const char *unzipped_mod(const char *where)
         if (strncasecmp(e->d_name, MOD_ZIP, strlen(MOD_ZIP))
             || sscanf(e->d_name + strlen(MOD_ZIP), "%d.%d.%d", &v[0], &v[1], &v[2]) < 1) continue;
         int newer = v[0] != top[0] ? v[0] > top[0] : v[1] != top[1] ? v[1] > top[1] : v[2] > top[2];
+        int plain = (int)strcspn(e->d_name, " (");    /* (the name with no " (1)") */
         for (int inner = 0; newer && inner < 2; inner++) {
             char root[1300], probe[1400];
-            int n = inner ? snprintf(root, sizeof root, "%s%s/%s", dir, e->d_name, e->d_name)
+            int n = inner ? snprintf(root, sizeof root, "%s%s/%.*s", dir, e->d_name, plain, e->d_name)
                           : snprintf(root, sizeof root, "%s%s", dir, e->d_name);
             if (n < 0 || n >= (int)sizeof root) continue;
             snprintf(probe, sizeof probe, "%s/dsloader/__main__.py", root);
@@ -617,17 +624,25 @@ static const char *unzipped_mod(const char *where)
 /* The I-th place a mod may be in, "" for one with none, NULL after the last: each under the folder the
  * program was started from, then under its own. The one that came with the program is last: a mod the
  * player put beside it is their choice. */
+#define ZIP_PLACE 7
 static const char *mod_place(size_t i)
 {
     static const char *rels[] = { "mod", "darksun-obsidian-edition/obsidian-edition",
                                   "..", "../obsidian-edition", "../darksun-obsidian-edition/obsidian-edition",
-                                  "../..", "../../obsidian-edition", NULL, "obsidian-edition" };   /* (NULL: a release's zip unzipped) */
+                                  "../..", "../../obsidian-edition", [ZIP_PLACE] = NULL, "obsidian-edition" };   /* (NULL: a release's zip unzipped) */
     static char at[1300];
     if (i / 2 >= sizeof rels / sizeof *rels) return NULL;
     const char *rel = rels[i / 2], *zip;
     if (!rel) return (zip = unzipped_mod(i % 2 ? "../" : "")) ? zip : "";
     snprintf(at, sizeof at, "%s%s", i % 2 ? g_base : "", rel);
     return at;
+}
+
+/* A mod found in the I-th place, ROOT: remembered in dsun.ini, but not the one that came with the program, nor one
+ * under its zip's name, which a newer one unzipped beside it takes over from. */
+static void remember_mod(size_t i, const char *root)
+{
+    if (i / 2 != ZIP_PLACE && !came_with(root)) remember("mod", root);
 }
 
 static const char *find_mod_for(int sequel)
@@ -637,7 +652,7 @@ static const char *find_mod_for(int sequel)
     const char *r;
     for (size_t i = 0; (r = mod_place(i)); i++) {
         d = *r ? mod_dos_dir_for(r, sequel) : NULL;
-        if (d) { if (!came_with(r)) remember("mod", r); return d; }
+        if (d) { remember_mod(i, r); return d; }
     }
     return NULL;
 }
@@ -761,7 +776,7 @@ static const char *find_mod_root(void)      /* the mod's folder with its Loader 
         snprintf(probe, sizeof probe, "%s/dsloader/__main__.py", r);
         if (!*r || strlen(r) >= sizeof buf || file_size(probe) < 0) continue;
         strcpy(buf, r);
-        if (!came_with(buf)) remember("mod", buf);
+        remember_mod(i, buf);
         return buf;
     }
     return NULL;
