@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Magic gear that gives light, in the wide view** (both games). The mod's weapons of fire, the Fire Ruby, the Light of Dawn and the
+Crystal Sword light the whole wide map here as they do in DOSBox. The last two shine blue-white, smaller than the Eternal Light
+Coin: the mod's two new kinds of light, 7 and 8. **Dev**: `light_world` in `runtime/wide.c`, for helpers with the mark `COOL`;
+`entries/ds1o-8366fc9e` and `entries/ds2o-9afd901f`. `tools/converge_mod.sh` was clean in round 1 for each.
+
 **The list of entries a play adds to keeps all its lines** (both games). When a play found a new place in the middle of a
 routine, the program wrote `inside.txt` again with only its first 64 lines, so the next build could miss entries it had before.
 Only a program built again after such a play was touched. **Dev**: `runtime/inside_list.h`, `tests/inside_list.c`.

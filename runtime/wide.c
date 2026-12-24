@@ -888,12 +888,14 @@ static void light_world(CPU *cpu, int left, int top)
         for (int x = 0; x < crop_w; x++) lit[y][x] = table[map.world[y][x]];
     if (at + 1541 > MEM_SIZE || memcmp(cpu->mem + at-10, "LIGHT", 5)) return;
     /* After the tables: the party's four lights (1 torch, 2 lantern, 3 the
-     * coin and other continual light, 6 continual darkness), then WLD1,
-     * WORLD_ON and the map things' profiles (a kind 1-6 and the flame's depth
+     * coin and other continual light, 6 continual darkness, 7 and 8 the
+     * coin's blue-white as small as a torch's and a lantern's), then WLD1,
+     * WORLD_ON and the map things' profiles (a kind 1-8 and the flame's depth
      * below the picture's top, a thing), then the helpers' radii and tables
      * (light_sizes.inc's LIGHT_SIZE_TABLES: 15 and 15), then DARK and the
-     * dark's three radii, its three tables from the ninth on. */
-    enum { CONTINUAL = 3-1, DARKNESS = 6-1, DARK_PAGE = 9 };
+     * dark's three radii, COOL (a helper that has kinds 7 and 8), the dark's
+     * three tables from the ninth on. */
+    enum { CONTINUAL = 3-1, DARKNESS = 6-1, COOL_TORCH = 7-1, COOL_LANTERN = 8-1, KINDS = 8, DARK_PAGE = 9 };
     const uint8_t *equipment = table + 1536;
     const uint8_t *world = equipment + 4, *profiles = world + 5, *sizes = profiles + 640;
     int world_on = at + 1541 + 5 + 640 + 30 <= MEM_SIZE && !memcmp(world, "WLD1", 4) && world[4];
@@ -902,7 +904,7 @@ static void light_world(CPU *cpu, int left, int top)
      * swapped here) */
     static const uint8_t before[30] = {20,13,6, 29,19,9, 40,28,15, 10,6,2, 14,9,4,
                                        1,2,3, 1,2,2, 1,4,5, 1,1,2, 1,1,2};
-    uint8_t radius[6][3], level[5][3];
+    uint8_t radius[KINDS][3], level[KINDS][3];
     int ours = at + 1541 + 5 + 640 + 30 <= MEM_SIZE && !memcmp(world, "WLD1", 4);
     for (int k = 0; k < 15 && ours; k++)
         ours = sizes[k] && sizes[k] <= 80 && (k % 3 == 0 || sizes[k] < sizes[k-1]) && sizes[15+k] && sizes[15+k] <= 5;
@@ -913,6 +915,11 @@ static void light_world(CPU *cpu, int left, int top)
     const uint8_t *dark = sizes + 30;
     int has_dark = at + 1 + (DARK_PAGE+3)*256 <= MEM_SIZE && !memcmp(world, "WLD1", 4) && !memcmp(dark, "DARK", 4);
     memcpy(radius[DARKNESS], has_dark ? dark + 4 : before, 3);
+    int kinds = !has_dark ? 5 : memcmp(dark + 7, "COOL", 4) ? DARKNESS+1 : KINDS;
+    memcpy(radius[COOL_TORCH], radius[0], 3);
+    memcpy(radius[COOL_LANTERN], radius[1], 3);
+    memcpy(level[COOL_TORCH], level[CONTINUAL], 3);
+    memcpy(level[COOL_LANTERN], level[CONTINUAL], 3);
     if (!(equipment[0] | equipment[1] | equipment[2] | equipment[3]) && !world_on) return;
     /* Same draw list, centre, inclusive row spans and ordering as DSCLOG's
      * carrier_light.inc. Reapply each band to the original colour. The map's
@@ -929,7 +936,7 @@ static void light_world(CPU *cpu, int left, int top)
         uint16_t record = off + i*8;
         unsigned id = mem_read16(cpu, seg, record+6);
         if (id >= 4 || (seen & (1<<id)) || !equipment[id] ||
-            (equipment[id] > 3 && !(has_dark && equipment[id] == DARKNESS+1))) continue;
+            (equipment[id] > 3 && (equipment[id] <= DARKNESS || equipment[id] > kinds))) continue;
         if (ravager && id != n) continue;
         seen |= 1<<id;
         kind[found] = equipment[id]-1;
@@ -938,7 +945,7 @@ static void light_world(CPU *cpu, int left, int top)
     }
     for (unsigned t = 0; world_on && t < 320; t++) {
         unsigned k = profiles[2*t] & 0x3F;   /* (the top bits: the thing stands in a light, or in the dark) */
-        if (!k || k > (has_dark ? DARKNESS+1 : 5)) continue;
+        if (!k || k > (unsigned)kinds) continue;
         unsigned at_thing = thing_at(things(cpu), t);
         if (ravager && mem_read8(cpu, ds, at_thing) == 0xFF) continue;
         int width = mem_read8(cpu, ds, at_thing + (ravager ? 0x13 : 0x12));
