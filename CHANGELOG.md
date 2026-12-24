@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Entry lists for the mod's helpers with the opening blow against a Cloak of Displacement** (both games). **Dev**: `entries/ds1o-28d2d97b` and
+`entries/ds2o-59153104`, for the mod's issues #1510 and #1511. `tools/converge_mod.sh` was clean in round 1 for each.
+
 **Entry lists for the mod's helpers that keep a fire weapon's kill** (both games). **Dev**: `entries/ds1o-cf821fba` and
 `entries/ds2o-774ce64c`, for the mod's pull request #1504. `tools/converge_mod.sh` was clean in round 1 for each. In both games the
 last foe of a fight, killed by a weapon that casts Produce Fire, counts for its quest, without a missing function.
