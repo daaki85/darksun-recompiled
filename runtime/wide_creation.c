@@ -1046,8 +1046,14 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, c
 
 int wide_creation_press(int wx, int wy, int button)
 {
-    if (!active || picking) return 0;
-    if (button != 1) return 0;
+    /* A press beside the window up over the board is no one's: the game's board under it would take it
+     * (WEAPONS' place on the wide picture is its DONE's: the character was made inside the open spells window) */
+    if (picking) {
+        int x, y, hit;
+        wide_creation_mouse(wx, wy, &x, &y, &hit);
+        return !hit || x < pick_box.x || y < pick_box.y || x >= pick_box.x + pick_box.w || y >= pick_box.y + pick_box.h;
+    }
+    if (!active || button != 1) return 0;
     int k = pick_button_at(wx, wy);
     if (k < 0) return 0;
     if (!pick_due_count(k)) return 1;
@@ -1279,6 +1285,11 @@ void wide_creation_tick(CPU *cpu)
     own_window = 0;
 }
 
+
+int wide_creation_window(void)
+{
+    return own_window;
+}
 
 int wide_creation_board(void)
 {
