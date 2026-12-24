@@ -24,6 +24,7 @@
 #include <sys/wait.h>
 #else
 #include <windows.h>
+#include "win_quote.h"
 #endif
 
 static long size_of(const char *path)
@@ -149,10 +150,12 @@ static int loader_run(const char *root_rel, const char *verb, const char *flag0,
     DWORD code = 0; const char *last = NULL;
     for (size_t i = 0; i < sizeof pys / sizeof *pys && !started; i++) {
         if (!pys[i][0] || !loader_python_ok(pys[i], root)) continue;
-        char cmd[MAX_PATH * 4];
-        int k0 = snprintf(cmd, sizeof cmd, "%s -m dsloader %s %s \"%s\"", pys[i], verb, flag0, game);
-        if (k0 > 0 && game1[0]) k0 += snprintf(cmd + k0, sizeof cmd - k0, " %s \"%s\"", flag1, game1);
-        if (k0 > 0 && self_named) snprintf(cmd + k0, sizeof cmd - k0, " --recompiled \"%s\"", self);
+        /* (a folder written C:\Games\Dark Sun\ in dsun.ini, or a drive's root, ends in a backslash: win_quote) */
+        char cmd[MAX_PATH * 4], q[1400];
+        win_quote(q, sizeof q, game);
+        int k0 = snprintf(cmd, sizeof cmd, "%s -m dsloader %s %s %s", pys[i], verb, flag0, q);
+        if (k0 > 0 && k0 < (int)sizeof cmd && game1[0]) { win_quote(q, sizeof q, game1); k0 += snprintf(cmd + k0, sizeof cmd - k0, " %s %s", flag1, q); }
+        if (k0 > 0 && k0 < (int)sizeof cmd && self_named) { win_quote(q, sizeof q, self); snprintf(cmd + k0, sizeof cmd - k0, " --recompiled %s", q); }
         if (out != INVALID_HANDLE_VALUE) {
             SYSTEMTIME t; GetLocalTime(&t);
             char head[MAX_PATH * 4 + 80]; DWORD w;
