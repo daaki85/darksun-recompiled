@@ -44,7 +44,8 @@ Wake of the Ravager over four times: [DESIGN.md](DESIGN.md), "The pipeline").
 Played on it so far: the regression cases and the scripted runs in the pull request that made it.
 
 **Windows and Linux.** The owner plays both games with the mod on Windows. CI builds the Windows zip
-and starts each game from it, and builds the Linux download.
+and starts each game from it, and builds the Linux download, starts it on Ubuntu and Fedora and builds
+Shattered Lands with it.
 
 ## The checks
 

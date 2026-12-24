@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The docs read in full before 0.3.0.** Every page was checked against the program and the scripts. The README and the guide to
+playing now start with the download that carries the mod, on Linux too, and say which copy of the mod is used when a player has
+one of their own. `docs/BUILDING.md`, `docs/DESIGN.md`, `docs/RELEASE.md` and `docs/WIDE-SCREENS.md` had small facts mended, and
+two wide-view pictures (the arena at night, Tyr by day and night) were retaken.
+
 **Entry lists for the mod's helpers with the opening blow against a Cloak of Displacement** (both games). **Dev**: `entries/ds1o-28d2d97b` and
 `entries/ds2o-59153104`, for the mod's issues #1510 and #1511. `tools/converge_mod.sh` was clean in round 1 for each.
 

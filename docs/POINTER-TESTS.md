@@ -30,7 +30,8 @@ them changes what the game is told or shown (`runtime/pointer_test.h`).
   JSON record of what the program knew then, with the arrow's shape and the shapes the game drew marked.
 - `DS_POINTER_SELFTEST=1`: the program escapes the intro and moves the system pointer itself through a 5 x 5
   grid of its window at each window size that fits the screen and then full screen, with the trace and the
-  shots on (`DS_POINTER_SELFTEST_DIR`, default `pointer-selftest`). `tests/pointer_selftest.bat` runs it on
+  shots on (`DS_POINTER_SELFTEST_DIR`, default `pointer-selftest`). The grid starts
+  `DS_POINTER_SELFTEST_AT` seconds after the program's start (default 40). `tests/pointer_selftest.bat` runs it on
   Windows and zips the result, for each display scaling.
 
 ## The scripts
