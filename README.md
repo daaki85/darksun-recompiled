@@ -9,6 +9,9 @@ Ravager* (1994) as native Windows and Linux programs, instead of in DOSBox. It t
 around the games: DOS, the BIOS, the VGA, the timer, the mouse and the sound cards. The rules, the
 dice and the scripts are still SSI's, so a game's saves load in this program and in DOSBox alike.
 
+**Playing Obsidian Edition 2.22.0? Use 0.3.0 alpha or newer.** 0.2.7 and older can't play it: update this program
+together with the mod.
+
 Switching from DOSBox, or turning the Obsidian Edition off? Back up your saves first, and read
 [which copy each engine reads](docs/PLAYING.md#switching-engines-or-the-mod) and when Wake of the
 Ravager's saves need converting back.
