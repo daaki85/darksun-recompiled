@@ -1,4 +1,4 @@
 # The Obsidian Edition a release carries: its repository and the exact commit. tools/fetch_mod.sh takes it.
 # Its helpers must have entry lists in entries/ (tools/check_release.py refuses a release without them).
 repo=https://github.com/daaki85/darksun-obsidian-edition.git
-commit=44060aeaad91db82356f88bcc6dd28c4483f195d
+commit=7d4440c4f66c98cda6de086237d3f80c9244aca1

@@ -1,0 +1,145 @@
+/* A map pass that takes too long, and the map after it (wide_pass_tick, map_when_rested in runtime/wide.c; #377).
+ * On a busy computer a sound pass took over half a second by the clock, and the wide map gave way to the small
+ * plain picture; on a still map (a fight that waits for the player's move) no flip came to bring it back. Now the
+ * pass's own processor time decides, with a longer limit by the clock, and after the rest a tick draws the map
+ * the last flip asked for. Both games; the real wide_flip, wide_sample_windows and redraw, on a clock of the test's,
+ * the games' drawing replaced by one that takes as long as the test says. */
+#define main ravager_wide_main
+#define host_us fixture_clock
+#include "ravager_wide.c"
+#undef main
+#undef host_us
+uint64_t host_us(void);
+uint64_t host_thread_us(void);
+#include "../runtime/wide.c"
+
+int g_recomp_tick_budget, g_in_int;
+uint16_t recomp_enter_ip;
+static uint64_t clock_us = 1000000, own_us;
+uint64_t host_us(void) { return clock_us; }
+uint64_t host_thread_us(void) { return own_us; }
+int bios_game_level(void) { return 1; }
+void wide_dos_reset(void) {}
+void wide_xms_reset(void) {}
+void wide_returns_save(void) {}
+void wide_returns_restore(void) {}
+void panel_hide_in_pass(CPU *copy) { (void)copy; }
+void wide_vga_begin(void) {}
+void wide_vga_end(void) {}
+void wide_vga_mark(int on) { (void)on; }
+void wide_vga_mask(int page, uint8_t *out) { (void)page; memset(out, 0, 64000); }
+void wide_vga_page(int page, uint8_t *out) { (void)page; memset(out, 7, 64000); }
+void wide_vga_live(uint8_t *out, uint8_t *tags) { memset(out, 7, 64000); memset(tags, 0, 64000); }
+void wide_vga_palette(uint32_t *out) { memset(out, 0, 256 * sizeof *out); }
+
+unsigned ravager_native_tiles;
+void vga_render(uint32_t *out, int *w, int *h) { (void)out; *w = *h = 0; }
+int recomp_mem_write8(CPU *c, uint32_t at, uint8_t v) { (void)c; (void)at; (void)v; return 0; }
+int dos_host_path(const char *name, char *out, size_t size) { (void)name; (void)out; (void)size; return 0; }
+
+static int passes, slow, slow_own;       /* (how long the next pass takes, by the clock and of its own; 0: 3 ms) */
+static void drawing(CPU *c)
+{
+    passes++;
+    clock_us += 3000; own_us += 3000;
+    for (int t = 0; t < slow; t += 10000) {
+        clock_us += 10000;
+        own_us += slow_own ? 10000 : 100;
+        wide_pass_tick(c);
+    }
+}
+static void nothing(CPU *c) { (void)c; }
+static void word(unsigned at, int v) { cpu.mem[ds*16 + at] = (uint8_t)v; cpu.mem[ds*16 + at + 1] = (uint8_t)(v >> 8); }
+
+/* The game's ticks for MS, a millisecond apart, with no flip; whether the map was ready after them. */
+static int still(int ms)
+{
+    for (int i = 0; i < ms; i++) { clock_us += 1000; wide_sample_windows(&cpu); }
+    return map.ready;
+}
+
+int main(void)
+{
+    cpu.mem = calloc(1, MEM_SIZE);
+    lock = SDL_CreateMutex();
+    assert(cpu.mem && lock);
+    ds = 0x3000; gfx = cpu.cs = 0x5000; cpu.ss = 0x1000; cpu.sp = 0x8000;
+    camera = 0x100; screen_offset = 0x104; region_offset = 0x106; pointer_pos = 0x200;
+    terrain = drawing; objects = icons = status = draw_pointer = nothing;
+    cpu.mem[gfx*16 + 6] = 0; cpu.mem[gfx*16 + 7] = 0xA0;
+    for (ravager = 0; ravager < 2; ravager++) {
+        game.tag = ravager ? "ds2o" : "ds1o";
+        memset(&owed, 0, sizeof owed);
+        pass_rest_until = 0; pass_runaways = 0; slow = 0;
+        if (ravager) { word(0x14DB, 2048); word(0x14DD, 1568); }
+        word(screen_offset, 1); word(region_offset, 5); word(camera, 640); word(camera + 2, 480);
+        wide_flip(&cpu);
+        assert(map.ready && !owed.on);
+
+        slow_own = 0;                               /* (a busy computer: long by the clock, little of its own) */
+        map.ready = 0;                              /* (the whole map drawn) */
+        int pages_before = passes;
+        slow = 90000;                               /* (each page 90 ms, the redraw over half a second) */
+        wide_flip(&cpu);
+        assert(map.ready && !pass_runaways && passes > pages_before);
+        slow = 600000;                              /* (each page over half a second: sound still) */
+        zoom = 0; SDL_AtomicSet(&zoom_wanted, 20);  /* (the map in as few pages as it goes) */
+        wide_flip(&cpu);
+        assert(map.ready && !pass_runaways);
+
+        slow_own = 1; slow = 100000000;             /* (a loop that never ends) */
+        map.ready = 0;
+        uint64_t began = clock_us;
+        wide_flip(&cpu);
+        assert(!map.ready && pass_runaways == 1 && clock_us - began < 600000);
+        slow = 0;
+        assert(!still(2900));                       /* (it rests) */
+        assert(still(300));                         /* (and is back, with no flip) */
+        assert(map.region == 5 && map.camera_x == 640 && map.var_y == 480 && !owed.on);
+        int settled = passes;
+        still(1000);
+        assert(map.ready);
+
+        slow_own = 0; slow = 100000000;             /* (one that waits for ever: the clock's limit) */
+        map.ready = 0; began = clock_us;
+        wide_flip(&cpu);
+        assert(!map.ready && pass_runaways == 2 && clock_us - began < 2100000);
+        slow = 0;
+        word(camera, 656); clock_us += 100000;      /* (flips while it rests: the last one's view is drawn) */
+        wide_flip(&cpu);
+        assert(!map.ready);
+        assert(still(3200) && map.camera_x == 656);
+
+        slow_own = 1; slow = 100000000; map.ready = 0;    /* (a cause that stays: tried at 3, 6, 12 s ...) */
+        wide_flip(&cpu);
+        int runs = pass_runaways;
+        assert(!still(40000));
+        assert(pass_runaways > runs + 1 && pass_runaways <= runs + 4);
+        word(screen_offset, 2);                     /* (a window over the map: not drawn, till its flip) */
+        slow = 0;
+        settled = passes;
+        assert(!still(70000) && passes == settled);
+        word(screen_offset, 1);
+        assert(still(200));
+
+        slow_own = 1; slow = 100000000;             /* (a figures tick that gives up: the map stays, and they move again) */
+        centre_seen = 0;
+        next_figure_redraw = 0;
+        still(200);
+        assert(map.ready && map.region == -1 && owed.on);
+        slow = 0;
+        assert(still(3200) && map.region == 5 && !owed.on);
+
+        SDL_AtomicSet(&zoom_wanted, 8);             /* (a new zoom that gives up: the old one stays, then the new) */
+        slow = 100000000;
+        still(200);
+        assert(map.ready && zoom == 20 && zoom_tick_failed == 8);
+        slow = 0;
+        assert(still(3300) && zoom == 8);
+        word(camera, 640);
+        map.ready = 0;
+        SDL_AtomicSet(&zoom_wanted, 12);
+    }
+    puts("wide map rest tests passed");
+    return 0;
+}

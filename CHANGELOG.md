@@ -6,6 +6,15 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**Travel by the world map** (both games). In the mod's world map a click on a place the party has been to shows how far it is, and TRAVEL
+takes it there, area by area, with the hours on the calendar; foes who see it on the way stop the trip. The map lights up the place under
+the pointer. **Dev**: the entry lists of the mod's new helpers (`entries/`); no code of this program but the pages' buttons below (#378).
+
+**The wide map stays on a busy computer** (both games). When other programs held the computer for a moment, one drawing of the map could take
+over half a second, and the wide view gave way to the small picture with plain borders. On a still map, such as a fight waiting for your move, it stayed
+so until something moved. Time that other programs take no longer counts, and a map that did give way comes back by itself after three seconds (#377).
+**Dev**: `wide_pass_tick` and `map_when_rested` in `runtime/wide.c`, `runtime/host_thread.c`, `tests/wide_rest.c` (#379).
+
 **No jump to the small 4:3 picture as a window opens or closes, and clean corners on the talk boxes** (both games, the wide view). When a
 message closed and the game still had work to do before it was back on the map (a crowd throwing down its coins), the game's bare 4:3 page showed
 for a quarter of a second; NO PATH FROM HERE could do it too. The last picture now stays until the map or the window is there. And the cut corners
