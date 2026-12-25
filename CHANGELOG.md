@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Pages from the Loader, not the calendar alone** (both games, with the mod's world map and new game menu). The window
+that shows the Merchants' Calendar over the paused game now shows any pages the Loader sends, with their own buttons and
+keys, and a button can ask the Loader for the next page. A Loader from before this still opens its calendar. **Dev**: the `PAG1`
+packet in `runtime/calendar.c` ([WIDE-SCREENS](docs/WIDE-SCREENS.md#merchants-calendar)), `tests/calendar.c`.
+
 **The spells window of the wide creation board no longer stays at too high a level when the game is slow to take clicks** (both games). The window opens at
 its highest level, and the program clicks `LEVEL` down to the level you pick from. It gave up after nine clicks, also when the game had
 taken none of them. It now counts only the clicks the game took, and gives up after 30 seconds: `LEVEL` is then yours to click. **Dev**: `pick_autoclick`
