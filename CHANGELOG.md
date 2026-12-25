@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Travel by the world map** (both games). In the mod's world map a click on a place the party has been to shows how far it is, and TRAVEL
+takes it there, area by area, with the hours on the calendar; foes who see it on the way stop the trip. The map lights up the place under
+the pointer. **Dev**: the entry lists of the mod's new helpers (`entries/`); no code of this program but the pages' buttons below.
+
 **The buttons of the mod's pages light up** (both games). In the Journal, the world map, the Keys page and the calendar a button lights up
 under the pointer, as the games' own do, and sinks while the mouse is held on it. **Dev**: each button's two looks follow the pages in `PAG1`
 ([WIDE-SCREENS](docs/WIDE-SCREENS.md#merchants-calendar)); `draw_page` in `runtime/calendar.c`, `tests/calendar.c`.
