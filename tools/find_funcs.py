@@ -187,8 +187,14 @@ class Finder:
                 and not o.index):
             return None
         bound = bx_imm = cx_imm = None
-        add_bx_cx = False
+        add_bx_cx = read = False
         for j in insns_before[-12:]:
+            # (the mod's bigger game menu starts its search a word early and steps BX before each look:
+            # `mov bx,list-2 / next: inc bx / inc bx / cmp ax,cs:[bx] / je / loop next`, gamepatch.big_menu)
+            if any(p and p.type == OpType.MEM and p.seg == 'cs' and p.base == 'bx' for p in (j.op1, j.op2)):
+                read = True
+            elif j.mnemonic == 'inc' and repr(j.op1) == 'bx' and bx_imm is not None and not read:
+                bx_imm += 1
             if j.mnemonic == 'add' and repr(j.op1) == 'bx' and j.op2 and repr(j.op2) == 'cx':
                 add_bx_cx = True
             if j.mnemonic == 'int':
@@ -213,7 +219,7 @@ class Finder:
             if j.mnemonic == 'cmp' and reg == 'bx':
                 bound = (j.op2.disp & 0xFFFF) + 1
             elif j.mnemonic == 'mov' and reg == 'bx':
-                bx_imm = j.op2.disp & 0xFFFF
+                bx_imm, read = j.op2.disp & 0xFFFF, False
             elif j.mnemonic == 'mov' and reg == 'cx':
                 cx_imm = j.op2.disp & 0xFFFF
         # Borland's sparse switch: bx walks a list of N case values, cx counts
@@ -342,7 +348,7 @@ class Finder:
                     if o and o.type == OpType.FAR:
                         calls.add(self.far_lin(o.far_seg, o.disp))
                         break
-                    prev = self.before(seen, ip)
+                    prev = self.before(seen, ip, 12)            # (as many as jump_table looks at)
                     arms = self.jump_table(cs, prev, ins)
                     if arms:
                         tables[ip] = arms
