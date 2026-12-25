@@ -32,7 +32,7 @@ int wide_screen_hit(int x, int y, int *gx, int *gy);
 /* How large the open screen's pixels are drawn (the pointer drawn off it, wide_pointer.h). */
 int wide_screen_pointer_scale(void);
 void wide_screen_draw(uint32_t *dst, const uint32_t *palette, const uint8_t *live, const uint8_t *pointer,
-                      const uint16_t *before);
+                      const uint16_t *before, const uint16_t *map);
 void wide_flip(CPU *cpu);
 void wide_frame_scope(int kind);
 void wide_abort(const char *service);

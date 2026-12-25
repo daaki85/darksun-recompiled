@@ -1,5 +1,5 @@
-/* A paused game thread, an SDL renderer in memory and twelve distinct
- * solid-colour months. No window or game files needed. */
+/* A paused game thread, an SDL renderer in memory and solid-colour pages: the older Loader's twelve months
+ * (TYR1), then a packet with an ask and its answer (PAG1). No window or game files needed. */
 #include <assert.h>
 #include "../runtime/calendar.c"
 
@@ -30,15 +30,77 @@ static int event_watch(void *arg, SDL_Event *event)
     return 1;
 }
 
+static void push(SDL_Keycode sym)
+{
+    SDL_Event e = { .type = SDL_KEYDOWN };
+    e.key.keysym.sym = sym;
+    SDL_PushEvent(&e);
+}
+
 static Uint32 keys(Uint32 interval, void *arg)
 {
     if (SDL_AtomicGet(&pause_state) != PAUSED) return 5;
-    SDL_Event e = { .type = SDL_KEYDOWN };
-    e.key.keysym.sym = SDLK_LEFT;
-    SDL_PushEvent(&e);
-    e.key.keysym.sym = SDLK_ESCAPE;
-    SDL_PushEvent(&e);
+    push(SDLK_LEFT);
+    push(SDLK_ESCAPE);
     return 0;
+}
+
+static void le16(FILE *f, int v) { fputc(v & 255, f); fputc(v >> 8, f); }
+
+static void solid(FILE *f, int colour)
+{
+    int n = (wide ? 480*270 : 320*200) * 3;
+    while (n--) fputc(colour, f);
+}
+
+/* COUNT pages of the colours COLOUR, COLOUR + 1...; each has one button on Right, to TARGET. */
+static void pages(const char *name, int answer, int count, int target, int colour)
+{
+    FILE *f = fopen(name, "wb");
+    assert(f);
+    fwrite("PAG1", 1, 4, f);
+    fputc(wide, f); fputc(answer, f); fputc(0, f); fputc(count, f);
+    for (int i = 0; i < count; ++i) {
+        fputc(1, f);
+        le16(f, 10); le16(f, 10); le16(f, 20); le16(f, 20);
+        le16(f, target); fputc(KEY_RIGHT, f);
+    }
+    for (int i = 0; i < count; ++i) solid(f, colour + i);
+    fclose(f);
+}
+
+/* The Loader's part: Right asks for number 5, its answer has two pages, Right turns to the second. */
+static int loader(void *arg)
+{
+    const char *name = arg;
+    char part[600];
+    SDL_snprintf(part, sizeof part, "%s.part", name);
+    while (SDL_AtomicGet(&pause_state) != PAUSED) SDL_Delay(2);
+    push(SDLK_RIGHT);
+    for (;;) {
+        FILE *f = fopen(name, "rb");
+        Uint8 got[4];
+        size_t n = f ? fread(got, 1, 4, f) : 0;
+        if (f) fclose(f);
+        if (n == 3 && got[0] == 'R') { assert(got[1] == 5 && got[2] == 0); break; }
+        SDL_Delay(2);
+    }
+    pages(part, 1, 2, 1, 40);
+    remove(name);                            /* (Windows won't rename over a file) */
+    assert(rename(part, name) == 0);
+    SDL_Delay(120);
+    push(SDLK_RIGHT);
+    push(SDLK_ESCAPE);
+    return 0;
+}
+
+static int mode(const char *name)
+{
+    FILE *f = fopen(name, "rb");
+    int c = fgetc(f), p = fgetc(f);
+    assert(p == 'P' && fgetc(f) == EOF);
+    fclose(f);
+    return c;
 }
 
 int main(int argc, char **argv)
@@ -59,23 +121,16 @@ int main(int argc, char **argv)
         fputc('?', f);
         fclose(f);
         calendar_init();
-        f = fopen(argv[1], "rb");
-        assert(fgetc(f) == (wide ? 'W' : 'C'));
-        fclose(f);
+        assert(mode(argv[1]) == (wide ? 'W' : 'C'));
         /* The name as Windows' SDL_getenv leaves it once another setting is read: its one buffer
          * overwritten. The mailbox is still the one calendar_init was given. */
         char *env = getenv("DS_CALENDAR"), first = env[0];
         env[0] = '?';
-        Uint8 header[HEADER] = "TYR1";
-        header[4] = wide;
         f = fopen(argv[1], "wb");
-        fwrite(header, 1, HEADER, f);
-        Uint8 *pixels = malloc(w*h*3);
-        for (int i = 0; i < MONTHS; ++i) {
-            memset(pixels, i, w*h*3);
-            fwrite(pixels, 1, w*h*3, f);
-        }
-        free(pixels);
+        fwrite("TYR1", 1, 4, f);
+        fputc(wide, f); fputc(0, f);
+        for (int i = 0; i < MONTH_BUTTONS * 4; ++i) le16(f, 0);
+        for (int i = 0; i < MONTHS; ++i) solid(f, i);
         fclose(f);
         SDL_Delay(60);
         assert(SDL_AddTimer(10, keys, NULL));
@@ -84,6 +139,23 @@ int main(int argc, char **argv)
         env[0] = first;
         /* Left from Dominary wraps to the last page. */
         assert((*(Uint32 *)surface->pixels & 0xffffff) == 0x0b0b0b);
+        pages(argv[1], 0, 1, ASK + 5, 30);
+        SDL_Delay(60);
+        SDL_Thread *other = SDL_CreateThread(loader, "loader", argv[1]);
+        assert(other);
+        calendar_poll(ren, NULL);
+        SDL_WaitThread(other, NULL);
+        assert((*(Uint32 *)surface->pixels & 0xffffff) == 0x292929);
+        assert(mode(argv[1]) == (wide ? 'W' : 'C'));
+        /* An answer after its screen was closed, a target past the last page and a packet too long show nothing. */
+        for (int bad = 0; bad < 3; ++bad) {
+            pages(argv[1], bad == 0, 1, bad == 1 ? 1 : 0, 50);
+            if (bad == 2) { f = fopen(argv[1], "ab"); fputc(0, f); fclose(f); }
+            SDL_Delay(60);
+            calendar_poll(ren, NULL);
+            assert((*(Uint32 *)surface->pixels & 0xffffff) == 0x292929);
+            assert(mode(argv[1]) == (wide ? 'W' : 'C'));
+        }
         int before = SDL_AtomicGet(&ticks);
         SDL_Delay(20);
         assert(SDL_AtomicGet(&ticks) > before);
@@ -93,5 +165,5 @@ int main(int argc, char **argv)
     SDL_AtomicSet(&stop, 1);
     SDL_WaitThread(thread, NULL);
     SDL_Quit();
-    puts("Calendar pause and navigation passed");
+    puts("Pages: pause, navigation, asks and bad packets passed");
 }

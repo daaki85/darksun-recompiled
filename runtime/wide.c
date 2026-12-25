@@ -70,6 +70,7 @@ static uint64_t centre_passes;
 /* The last wide map frame's 320x200 picture, and
  * whether the stock picture is showing at 5x on black (any other screen). */
 static uint16_t before_windows[64000];
+static uint16_t before_map[64000];     /* the map's own pixels then, under the HUD too (0xFFFF: not drawn) */
 static int have_before, fallback;
 /* The pointer over the wide view's own drawings (wide_pointer.h): the mouse's
  * last place on the wide picture, and whether the game was told of it. */
@@ -2057,7 +2058,7 @@ static int wide_background(uint32_t *rgba, int window)
     } else if (modal) {
         int backdrop = retained && map.region == picture.region;
         scale_world(rgba, pal, live, pointer, 1, backdrop);
-        wide_screen_draw(rgba, pal, live, pointer, backdrop && have_before ? before_windows : NULL);
+        wide_screen_draw(rgba, pal, live, pointer, backdrop && have_before ? before_windows : NULL, before_map);
         scale = wide_screen_pointer_scale();
     } else {
         compose(rgba, pal, live, pointer);
@@ -2065,8 +2066,11 @@ static int wide_background(uint32_t *rgba, int window)
             cx = display_x(host_pointer.tip_x);
             cy = display_y(host_pointer.tip_y);
         }
-        for (int i = 0; i < 64000; i++)
+        for (int i = 0; i < 64000; i++) {
+            int mx = i % 320 + inset_x, my = i / 320 + inset_y;
             before_windows[i] = map.ui[i] ? WINDOW_HUD | live[i] : live[i];
+            before_map[i] = map.visible[my][mx] ? night ? lit[my][mx] : map.world[my][mx] : 0xFFFF;
+        }
         have_before = 1;
     }
     select_panel(!fallback && !modal);

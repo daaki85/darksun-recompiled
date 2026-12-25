@@ -6,6 +6,17 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**The mod's bigger game menu works here** (both games). A click on one of the game's own buttons in it ended the program with
+"Stack overflow!", and in the wide view the menu was cut off round the options window and a corner of the map's menu button showed
+beside its frame. **Dev**: `jump_table` in `tools/find_funcs.py` reads the mod's own search in the menu's click routine;
+`over_hud` in `runtime/wide_windows.c`, `menu_box` in `runtime/wide_screens.c` and `before_map` in `runtime/wide.c`; the test case `mod-game-menu`. The entry
+lists for the mod's helpers are as they were (#372).
+
+**Pages from the Loader, not the calendar alone** (both games, with the mod's world map and new game menu). The window
+that shows the Merchants' Calendar over the paused game now shows any pages the Loader sends, with their own buttons and
+keys, and a button can ask the Loader for the next page. A Loader from before this still opens its calendar. **Dev**: the `PAG1`
+packet in `runtime/calendar.c` ([WIDE-SCREENS](docs/WIDE-SCREENS.md#merchants-calendar)), `tests/calendar.c` (#369).
+
 **The ADD list with a card of the chosen character** (both games, with the mod). The mod's new list of saved characters works here as it does in
 DOSBox. **Dev**: `entries/ds1o-675060cf` and `entries/ds2o-3bda9151`, for the mod's helpers with the card; `tools/converge_mod.sh` opens the list (#370).
 

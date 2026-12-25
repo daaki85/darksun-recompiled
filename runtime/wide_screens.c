@@ -444,6 +444,8 @@ static void read_menu_line(CPU *cpu,unsigned ds,unsigned at,char out[52])
     out[used]=0;
 }
 
+enum { MENU_WINDOW=10500, OPTIONS_WINDOW=16500 };   /* the game menu; the options it opens */
+static PanelRect menu_box;                          /* the menu's, while the game's screen still has it drawn */
 enum { LOOK_WINDOW=3020, LOOK_SIZE=700 };
 static char look_text[LOOK_SIZE],look_details[LOOK_SIZE];
 
@@ -704,6 +706,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     selected_hit=NULL;
     kreen=zero_psp=0;
     sequel=ravager;
+    if (screen!=2) menu_box.w=0;
     if (screen!=0) wide_creation_read(cpu,ds,ravager,screen);
     if (screen!=2) {
         wide_shop_close();
@@ -757,9 +760,18 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
             /* (the Look box, 3020 in both games, has no drop shadow: in a margin round it, the
              * creature looked at, drawn dark and back, showed as a strip beside the box) */
             windows.bare[windows.count]=each.id==LOOK_WINDOW;
+            windows.over_hud[windows.count]=each.id==MENU_WINDOW;
+            if (each.id==MENU_WINDOW) menu_box=each.box;
             windows.boxes[windows.count++]=each.box;
         }
         if (!windows.count) return;
+        /* (The options take the menu's place in the list with the menu still drawn: a menu bigger than
+         * their box, the Obsidian Edition's, was cut off round it) */
+        if (windows.count==1 && w.id==OPTIONS_WINDOW && menu_box.w) {
+            windows.bare[1]=0;
+            windows.over_hud[1]=1;
+            windows.boxes[windows.count++]=menu_box;
+        } else if (w.id!=MENU_WINDOW && parent.id!=MENU_WINDOW) menu_box.w=0;
         if (windows.count==1 && w.id==LOOK_WINDOW) {
             read_look(cpu,ds,ravager);
             layout_look(w.box);
@@ -1606,10 +1618,19 @@ int wide_screen_pointer_scale(void)
 }
 
 void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,const uint8_t *pointer,
-                      const uint16_t *before)
+                      const uint16_t *before, const uint16_t *map)
 {
     if (windows.count) {
         static uint8_t mask[64000];
+        static uint16_t under[64000];
+        int over=0;
+        for (unsigned i=0;i<windows.count;i++) over|=windows.over_hud[i];
+        if (before && over) {
+            /* (The menu puts the map back where its button on the map was, and covers all but a corner of
+             * that: the map's there too, or it stood bright beside the dimmed map) */
+            for (int i=0;i<64000;i++) under[i]=before[i]&WINDOW_HUD && map[i]==live[i] ? live[i] : before[i];
+            before=under;
+        }
         window_mask(&windows,live,before,mask);
         const char *dump=wide_env("DS_WIDE_DUMP");
         if (dump && before) {
