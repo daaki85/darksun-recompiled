@@ -72,6 +72,17 @@ static void pages(const char *name, int answer, int count, int key, int target, 
     fclose(f);
 }
 
+/* The older Loader's calendar: its four buttons at 10, 10 to 20, 20, the pages 0 to 11 in their own colours. */
+static void months(const char *path)
+{
+    FILE *f = fopen(path, "wb");
+    fwrite("TYR1", 1, 4, f);
+    fputc(wide, f); fputc(0, f);
+    for (int i = 0; i < MONTH_BUTTONS; ++i) { le16(f, 10); le16(f, 10); le16(f, 20); le16(f, 20); }
+    for (int i = 0; i < MONTHS; ++i) solid(f, i);
+    fclose(f);
+}
+
 /* The pointer to X, Y, then the left button pressed there (PRESS), then Escape. */
 typedef struct { int x, y, press; } Hand;
 
@@ -156,12 +167,7 @@ int main(int argc, char **argv)
          * overwritten. The mailbox is still the one calendar_init was given. */
         char *env = getenv("DS_CALENDAR"), first = env[0];
         env[0] = '?';
-        f = fopen(argv[1], "wb");
-        fwrite("TYR1", 1, 4, f);
-        fputc(wide, f); fputc(0, f);
-        for (int i = 0; i < MONTH_BUTTONS * 4; ++i) le16(f, 0);
-        for (int i = 0; i < MONTHS; ++i) solid(f, i);
-        fclose(f);
+        months(argv[1]);
         SDL_Delay(60);
         assert(SDL_AddTimer(10, keys, NULL));
         calendar_poll(ren,NULL);
@@ -169,6 +175,17 @@ int main(int argc, char **argv)
         env[0] = first;
         /* Left from Dominary wraps to the last page. */
         assert((*(Uint32 *)surface->pixels & 0xffffff) == 0x0b0b0b);
+        /* Those buttons came without looks: the pointer over one, and a press, leave the page as it is. */
+        static const Hand over = { 20, 10, 1 };
+        months(argv[1]);
+        SDL_Delay(60);
+        SDL_Thread *pointer = SDL_CreateThread(hand, "hand", (void *)&over);
+        assert(pointer);
+        calendar_poll(ren, NULL);
+        SDL_WaitThread(pointer, NULL);
+        for (int y = 10; y <= 20; ++y)
+            for (int x = 10; x <= 20; ++x)
+                assert((((Uint32 *)((Uint8 *)surface->pixels + y*surface->pitch))[x] & 0xffffff) == 0);
         pages(argv[1], 0, 1, KEY_DOWN, ASK + 5, 30);
         SDL_Delay(60);
         SDL_Thread *other = SDL_CreateThread(loader, "loader", argv[1]);
