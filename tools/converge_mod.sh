@@ -1,7 +1,7 @@
 #!/bin/sh
 # converge_mod.sh [MOD]: the mod's build converged: the creation screen's RECALL and its DONE
 # (the weapon window, the psionic picks), the arena's start, the scripted bout to its end (the suite's
-# mod-spread; 2.19's helper had entries no other run reached) and (with the playtest kit's save pens-kurzak-door, $PENS_SAVE) the pens' USE screen are
+# mod-spread; 2.19's helper had entries no other run reached), the roster's ADD list and (with the playtest kit's save pens-kurzak-door, $PENS_SAVE) the pens' USE screen are
 # run headless, side by side, each on its own copy of the game folder and of the build's lists;
 # every address in the helper's segment (B0000-BFFFF) a run found no function at is kept (a screen's handlers
 # come one after another: a miss ends the handler early, not the run), an address in the game's
@@ -28,8 +28,8 @@ MOD=$(cd "$MOD" && pwd)
 [ "$2" = ravager ] && RAVAGER=1
 S=$R/build/converge; [ -n "$RAVAGER" ] && S=$R/build/converge2
 mkdir -p $S; cd $R
-G=ds1; B=ds1o; RUNS="recall arena done spread pens"
-[ -n "$RAVAGER" ] && { G=ds2; B=ds2o; RUNS="start create load"; }
+G=ds1; B=ds1o; RUNS="recall arena done spread add pens"
+[ -n "$RAVAGER" ] && { G=ds2; B=ds2o; RUNS="start create load add"; }
 for f in image.bin layout.json functions.json misses.txt; do   # (what each run gets a copy of)
   [ -f build/$B/$f ] || { echo "converge_mod.sh: no build/$B/$f: the mod's build is not there, or not whole (tools/build_mod.sh makes it)" >&2; exit 1; }
 done
@@ -46,6 +46,9 @@ ARENA="20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,76 41:click=160,7
 DONE="20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,90 41:click=160,90 50:rclick=65,55 53:move=130,57 55:click=130,57 63:click=250,29 66:click=250,106 70:click=270,182 76:click=123,62 80:click=123,62 84:click=123,62 88:click=123,62 94:click=72,46"   # (FIGHTER and P-KINESIS, since the screen opens with nothing chosen (mod #626), DONE, PICK A PSIONIC POWER's four picks, then the weapon window: the order since 2026-11-29)
 SPREAD="20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,76 41:click=160,76 90:click=160,40 100:click=160,20 104:click=160,20 108:click=160,20 124:mdrag=160,60,160,150"   # (the suite's mod-spread: the announcer's box clicked away, the scripted bout to its end, the gate)
 PENS="20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,106 41:click=160,106 50:click=130,55 56:click=250,48 90:key=u 93:click=60,125 96:click=180,60 99:click=160,104 102:key=ESC 105:click=160,104 110:key=u 114:key=ESC 117:click=157,92 121:key=u"
+# (the roster's ADD list, its card of the chosen character (the mod's, 2026-12-25): a row chosen, the list scrolled, DELETE's NO, ADD)
+ADD2="6:key=LSHIFT/500 12:move=150,90 13:click=150,90 24:rclick=65,55 27:move=115,66 29:click=115,66 36:click=100,67 40:click=123,163 44:click=250,163 48:click=115,104 52:click=70,165"
+ADD="20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,90 41:click=160,90 50:rclick=65,55 53:move=112,66 55:click=112,66 62:click=100,89 66:click=123,163 70:click=250,163 74:click=120,104 78:click=70,165"
 SAVE=${PENS_SAVE:-$MOD/../playtest/saves/pens-kurzak-door}
 # The mod's rule switches as its Loader would set them (its defaults, or the settings beside it):
 # without them the helper's rule-gated code (the creation screen's weapon window and psionic
@@ -90,9 +93,9 @@ stall=0
 for round in $(seq 1 ${ROUNDS:-12}); do
   rm -f $S/*.log $S/*.rc
   if [ -n "$RAVAGER" ]; then
-    prep start; prep create; prep load; run start 100 "$START2"; run create 78 "$CREATE2"; run load 50 "$LOAD2"
+    prep start; prep create; prep load; prep add; run start 100 "$START2"; run create 78 "$CREATE2"; run load 50 "$LOAD2"; run add 60 "$ADD2"
   else
-  prep recall; prep arena; prep done; prep spread; run recall 80 "$RECALL"; run arena 150 "$ARENA"; run done 102 "$DONE"; run spread 134 "$SPREAD"
+  prep recall; prep arena; prep done; prep spread; prep add; run recall 80 "$RECALL"; run arena 150 "$ARENA"; run done 102 "$DONE"; run spread 134 "$SPREAD"; run add 86 "$ADD"
   if [ -f "$SAVE/SAVE01.SAV" ]; then
     prep pens; cp $SAVE/SAVE01.SAV $SAVE/DARKSAVE.GFF $SAVE/CHARSAVE.GFF $S/g_pens/; run pens 125 "$PENS"
   fi

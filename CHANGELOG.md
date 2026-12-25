@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The ADD list with a card of the chosen character** (both games, with the mod). The mod's new list of saved characters works here as it does in
+DOSBox. **Dev**: `entries/ds1o-675060cf` and `entries/ds2o-3bda9151`, for the mod's helpers with the card; `tools/converge_mod.sh` opens the list.
+
 **A newer mod no longer stops Wake of the Ravager as it starts** (both games' lists). For a mod newer than the program, the program carries the
 lists of older ones over. The addresses in the game's overlays were moved all alike, but a helper of another size has each overlay in another place,
 and one wrong address stopped Wake at its start. They now go with their own overlay. **Dev**: `@mod<N>+Xh` in `carry.txt` (`tools/entries_carry.py`).
