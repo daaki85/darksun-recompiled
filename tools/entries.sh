@@ -35,8 +35,7 @@ case "$cmd" in
     for f in misses.txt inside.txt; do [ -f "$B/$f" ] && cp "$B/$f" "$E/$f"; done
     # a mod build's lists also as carry.txt, by the helper's labels: what a release of the mod newer
     # than the program's carries over (tools/entries_carry.py; nasm and the helper's source needed)
-    case "$name" in ds1o-*|ds2o-*) python3 tools/entries_carry.py save "$E" "$MOD/dos" --tsr-load \
-      "$(python3 -c "import json,sys; print('%X' % json.load(open(sys.argv[1]))['tsr']['load'])" "$B/layout.json")";; esac
+    case "$name" in ds1o-*|ds2o-*) python3 tools/entries_carry.py save "$E" "$MOD/dos" --layout "$B/layout.json";; esac
     echo "saved $B's lists to $E (commit them)"
     ;;
   *) echo "usage: tools/entries.sh seed|save BUILD [MOD]"; exit 1;;

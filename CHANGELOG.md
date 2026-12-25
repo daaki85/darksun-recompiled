@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The ADD list with a card of the chosen character** (both games, with the mod). The mod's new list of saved characters works here as it does in
+DOSBox. **Dev**: `entries/ds1o-675060cf` and `entries/ds2o-3bda9151`, for the mod's helpers with the card; `tools/converge_mod.sh` opens the list.
+
+**A newer mod no longer stops Wake of the Ravager as it starts** (both games' lists). For a mod newer than the program, the program carries the
+lists of older ones over. The addresses in the game's overlays were moved all alike, but a helper of another size has each overlay in another place,
+and one wrong address stopped Wake at its start. They now go with their own overlay. **Dev**: `@mod<N>+Xh` in `carry.txt` (`tools/entries_carry.py`).
+
 **The spells window of the wide creation board no longer stays at too high a level when the game is slow to take clicks** (both games). The window opens at
 its highest level, and the program clicks `LEVEL` down to the level you pick from. It gave up after nine clicks, also when the game had
 taken none of them. It now counts only the clicks the game took, and gives up after 30 seconds: `LEVEL` is then yours to click. **Dev**: `pick_autoclick`

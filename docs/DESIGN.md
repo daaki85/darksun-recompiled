@@ -160,8 +160,8 @@ rebuilt.
 A mod release newer than the program has no lists of its own in `entries/`. Each saved mod list has
 a `carry.txt` beside it (`tools/entries_carry.py`, written by `tools/entries.sh save`): its addresses
 in the helper written as a label of nasm's map plus a count of instructions with a checksum of
-them, the game's overlays (loaded after the helper, all moved alike) as an offset past the
-helper's image, and the game's own code as it is. The builder reads every release's `carry.txt`
+them, the game's overlays as an offset in their module (the image builder fits the modules into what
+memory the helper leaves, so each moves its own way), and the game's own code as it is. The builder reads every release's `carry.txt`
 against the player's helper and keeps what still matches (`entries=carried`); on today's helpers
 that held every routine a full convergence found. A run that still reaches a routine the build
 missed adds it to `misses.txt`, and the next start, seeing more there than `built-from.txt`

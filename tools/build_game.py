@@ -472,9 +472,9 @@ def seed(out, name, mod_dos=None):
             import entries_carry
             files = entries_carry.carry_files(os.path.join(ROOT, 'entries'), tag)
             if files:
-                load = json.load(open(os.path.join(out, 'layout.json')))['tsr']['load']
+                layout = json.load(open(os.path.join(out, 'layout.json')))
                 try:
-                    got, kept, lost = entries_carry.resolve(files, mod_dos, tag, load)
+                    got, kept, lost = entries_carry.resolve(files, mod_dos, tag, layout)
                 except SystemExit as why:           # (no nasm, or the helper's source not beside it)
                     say(f'      the earlier releases\' entry points were not carried: {why}')
                     got = None
