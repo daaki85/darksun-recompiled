@@ -11,6 +11,10 @@ of a talk's two stone boxes show the dimmed map behind them, not a few of its br
 (`runtime/wide.c`), `TALK_CORNER` in `wide_screen_draw` (`runtime/wide_screens.c`), `CONVERSATION_CORNER` in `runtime/conversation_art.c`,
 `tests/wide_window_closing.c`.
 
+**The buttons of the mod's pages light up** (both games). In the Journal, the world map, the Keys page and the calendar a button lights up
+under the pointer, as the games' own do, and sinks while the mouse is held on it. **Dev**: each button's two looks follow the pages in `PAG1`
+([WIDE-SCREENS](docs/WIDE-SCREENS.md#merchants-calendar)); `draw_page` in `runtime/calendar.c`, `tests/calendar.c`.
+
 **Arrows, thrown weapons and spell bolts are seen in flight** (both games). A bow was drawn and the foe was hit, with nothing seen between:
 the games' flight has no timer, so here it was over between two pictures, and the wide view, which draws the map itself, left it out as well.
 Each step now takes 2 ms, DOSBox's pace (a shot across the street about a twentieth of a second), and the wide view shows it.
