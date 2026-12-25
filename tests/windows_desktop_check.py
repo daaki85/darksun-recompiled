@@ -153,7 +153,7 @@ def wait_for(pred, seconds):
 
 def mailbox():
     """The calendar mailbox the Loader made for this game (calendarscreen.environment, %TEMP%\\tyr-*\\calendar):
-    "W"/"C" once the program can show it, "TYR1..." while a calendar waits or shows."""
+    "W"/"C" once the program can show it, "PAG1..." ("TYR1..." from an older Loader) while a calendar waits or shows."""
     import glob
     got = []
     for f in glob.glob(os.path.join(os.environ.get("TEMP", "."), "tyr-*", "calendar")):
@@ -184,7 +184,7 @@ def calendar_step(run, wide):
     run.shot("calendar-after-click")
     time.sleep(3)
     run.shot("calendar-after-4s")
-    shown = any("b'TYR1'" in m for m in mailbox())
+    shown = any(f"b'{magic}'" in m for m in mailbox() for magic in ("PAG1", "TYR1"))
     if shown:
         key(VK["ESC"])
     time.sleep(2)

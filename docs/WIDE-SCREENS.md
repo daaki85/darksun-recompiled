@@ -282,12 +282,24 @@ picture it is compared with (64,000 little-endian words, FFFEh HUD, FFFFh pointe
 
 The Obsidian Edition Loader handles a date click in the log. It reads the character creation
 art and font from the installed game. A private file named by `DS_CALENDAR` belongs to one launch.
-The Loader initializes it with `?`. The window replies with `W` for 480×270 or `C` for 320×200.
-On a click the Loader atomically replaces that byte with `TYR1`, a byte for wide mode, a zero-based
-month byte, four inclusive button rectangles (left, top, right, bottom as little-endian 16-bit
-coordinates) and twelve RGB24 pages. Closing restores the layout byte.
+The Loader initializes it with `?`. The window replies with `W` for 480×270 or `C` for 320×200, then `P`:
+it takes `PAG1` packets.
+On a click the Loader atomically replaces those bytes with a packet. All its numbers are little-endian:
+
+- `PAG1`; a byte each for wide mode, an answer (below), the first page and the number of pages (64 at most);
+- for each page, a byte with its number of buttons (64 at most) and the buttons: left, top, right and bottom
+  (16-bit, inclusive), a 16-bit target and a byte for the key that does the same (0 none, 1 Left, 2 Right,
+  3 Home, 4 Up, 5 Down);
+- the pages as RGB24.
+
+A target is a page, `FFFFh` to close, or `8000h` + a number to ask the Loader. For an ask the window writes `R` and
+the 16-bit number, keeps the page shown and waits for the next packet, marked as an answer. An answer that comes after
+the player closed the screen shows nothing. Escape always closes. Closing restores the layout bytes.
+
+The Loader's calendar, world map and menu pages all open this way. A Loader from before `PAG1` sends `TYR1`: a byte
+for wide mode, a zero-based month byte, four button rectangles and twelve RGB24 pages.
 
 The window waits for the game thread to pause at an interrupt poll before showing a page.
 The window keeps publishing its status, with byte 39 set while paused. The Loader can still
 detect an unresponsive window without reporting a stopped game. Browsing and closing need
-no further communication with the Loader.
+no further communication with the Loader; an ask does.

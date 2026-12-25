@@ -12,8 +12,13 @@ survives a new release:
     and lengths' kinds, so a routine whose code changed before that point is not trusted;
   - an address in the room the helper keeps for the game's moved segments (seg_space): `@seg_space+Xh`,
     a byte offset (the game's code copied there keeps its shape);
-  - an address in the game's overlays, which the image builder loads after the helper (in the upper
-    memory, all moved alike when the helper's size changes): `@end+Xh`, past the helper's image;
+  - an address in one of the game's overlay modules: `@mod<N>+Xh`, an offset in module N. The image
+    builder fits the modules into what memory the helper leaves, below the video memory and above the
+    helper, so a helper of another size moves each of them its own way;
+  - `@end+Xh`, past the helper's image: how a carry.txt from before 2026-12-25 has the modules above the
+    helper. It held only while the builder fitted them alike. From such a file (no `@mod` in its first
+    line) nothing in a module is taken: one wild entry ran on past the overlays over the BIOS's stubs,
+    and Wake of the Ravager ended as it started;
   - an address the walk can't reach (data among the instructions, as `call X / db ARG`):
     `@label+Xh=crc`, bytes, with a checksum of the bytes from the label to just past it.
 
@@ -22,11 +27,12 @@ back as addresses, what doesn't is dropped. tools/build_game.py uses it when the
 lists for the helper a player has (a release of the mod newer than this program's): the lists of
 every earlier release, carried, instead of nothing.
 
-    python3 tools/entries_carry.py save ENTRIES_DIR MOD_DOS [--tsr-load B010]
-    python3 tools/entries_carry.py resolve CARRY_TXT... --mod-dos MOD_DOS --tag ds1o [--out BUILD]
+    python3 tools/entries_carry.py save ENTRIES_DIR MOD_DOS --layout BUILD/layout.json
+    python3 tools/entries_carry.py resolve CARRY_TXT... --mod-dos MOD_DOS --tag ds1o --layout BUILD/layout.json [--out BUILD]
     python3 tools/entries_carry.py check [ENTRIES]     (CI: every mod release's lists have a carry.txt)
 """
 import argparse
+import json
 import os
 import re
 import struct
@@ -38,6 +44,7 @@ import helper_symbols  # noqa: E402
 
 HELPERS = {'ds1o': ('DSCLOG.EXE', 'dsclog.asm'), 'ds2o': ('DSCLOG2.EXE', 'dsclog2.asm')}
 RAW_LABELS = ('seg_space',)         # room the game's code is copied into: offsets in bytes
+BY_MODULE = 'the overlays by module'   # in a carry.txt's first line
 MAX_STEPS = 4000                    # instructions walked from a label at most
 
 
@@ -100,19 +107,24 @@ class Helper:
         return pos, n, sig & 0xFFFF
 
 
-def image_end(helper, tsr_lin):
-    """Where the game's overlays start, less the gap DOS leaves: the paragraph after the helper's
-    image. The overlays are loaded after the helper (tools/build_image.py), all moved by the same
-    amount when its image grows or shrinks."""
-    return (tsr_lin + len(helper.image) + 15) & ~15
+def module_places(layout):
+    """{module's number: (its linear address, its size)} of a build's layout.json."""
+    return {m['index']: (m['seg'] * 16, m['size']) for m in layout['modules'] if m['seg'] and m['size']}
 
 
-def to_symbolic(addr, helper, tsr_lin):
+def module_at(addr, modules):
+    return next((n for n, (at, size) in modules.items() if at <= addr < at + size), None)
+
+
+def to_symbolic(addr, helper, tsr_lin, modules):
+    n = module_at(addr, modules)
+    if n is not None:
+        return f'@mod{n}+{addr - modules[n][0]:X}h'
     off = addr - tsr_lin
     if off < 0 or addr >= 0x100000:
         return f'{addr:05X}'                          # the game's own code, the HMA: they don't move
     if off >= len(helper.image):
-        return f'@end+{addr - image_end(helper, tsr_lin):X}h'      # the game's overlays, after the helper
+        return None                                   # (between the helper and the overlays, or past them: a wild jump)
     lb = helper.label_before(off)
     if not lb:
         return None
@@ -129,12 +141,16 @@ def to_symbolic(addr, helper, tsr_lin):
     return f'@{name}+{off - place:X}h={zlib.crc32(span) & 0xFFFF:04x}'
 
 
-def from_symbolic(tok, helper, tsr_lin):
+def from_symbolic(tok, helper, tsr_lin, modules, by_module):
     if not tok.startswith('@'):
-        return int(tok, 16)
-    m = re.match(r'@end\+([0-9A-Fa-f]+)h$', tok)
+        addr = int(tok, 16)
+        return addr if by_module or module_at(addr, modules) is None else None
+    m = re.match(r'@mod(\d+)\+([0-9A-Fa-f]+)h$', tok)
     if m:
-        return image_end(helper, tsr_lin) + int(m.group(1), 16)
+        at, size = modules.get(int(m.group(1)), (0, 0))
+        return at + int(m.group(2), 16) if int(m.group(2), 16) < size else None
+    if tok.startswith('@end+'):
+        return None
     m = re.match(r'@seg_space\+([0-9A-Fa-f]+)h$', tok)
     if m:
         base = helper.labels.get('seg_space')
@@ -158,11 +174,12 @@ def from_symbolic(tok, helper, tsr_lin):
     return tsr_lin + w[0]
 
 
-def save(entries_dir, mod_dos, tsr_load):
+def save(entries_dir, mod_dos, layout):
     tag = os.path.basename(entries_dir.rstrip('/')).split('-')[0]
     helper = Helper(mod_dos, tag)
+    tsr_load, modules = layout['tsr']['load'], module_places(layout)
     tsr_lin = tsr_load * 16
-    out, kept, lost = [f'# helper {helper.md5}, loaded at {tsr_load:04X}h (tools/entries_carry.py)'], 0, 0
+    out, kept, lost = [f'# helper {helper.md5}, loaded at {tsr_load:04X}h, {BY_MODULE} (tools/entries_carry.py)'], 0, 0
     for f in ('misses.txt', 'inside.txt'):
         p = os.path.join(entries_dir, f)
         if not os.path.exists(p):
@@ -171,7 +188,7 @@ def save(entries_dir, mod_dos, tsr_load):
             toks = line.split()
             if not toks:
                 continue
-            sym = [to_symbolic(int(t, 16), helper, tsr_lin) for t in toks]
+            sym = [to_symbolic(int(t, 16), helper, tsr_lin, modules) for t in toks]
             if None in sym:
                 lost += 1
                 continue
@@ -180,15 +197,17 @@ def save(entries_dir, mod_dos, tsr_load):
     return kept, lost
 
 
-def resolve(carry_files, mod_dos, tag, tsr_load):
+def resolve(carry_files, mod_dos, tag, layout):
     """{'misses': [lines], 'inside': [lines]} of every carry.txt given, read against this helper."""
     helper = Helper(mod_dos, tag)
-    tsr_lin = tsr_load * 16
+    tsr_lin, modules = layout['tsr']['load'] * 16, module_places(layout)
     got = {'misses': [], 'inside': []}
     seen = {'misses': set(), 'inside': set()}
     kept = lost = 0
     for cf in carry_files:
-        for line in open(cf).read().splitlines():
+        text = open(cf).read()
+        by_module = BY_MODULE in text.split('\n', 1)[0]
+        for line in text.splitlines():
             if not line or line.startswith('#'):
                 continue
             kind, *toks = line.split()
@@ -197,7 +216,7 @@ def resolve(carry_files, mod_dos, tag, tsr_load):
             if m and m.group(1) in helper.data_labels:
                 lost += 1
                 continue
-            addrs = [from_symbolic(t, helper, tsr_lin) for t in toks]
+            addrs = [from_symbolic(t, helper, tsr_lin, modules, by_module) for t in toks]
             if None in addrs or kind not in got:
                 lost += 1
                 continue
@@ -231,7 +250,7 @@ def carry_files(entries_root, tag):
     return sorted(out)
 
 
-TOKEN = re.compile(r'^(?:[0-9A-F]{5,6}|@end\+[0-9A-F]+h|@seg_space\+[0-9A-F]+h|'
+TOKEN = re.compile(r'^(?:[0-9A-F]{5,6}|@mod\d+\+[0-9A-F]+h|@end\+[0-9A-F]+h|@seg_space\+[0-9A-F]+h|'
                    r'@[\w.@$?]+\+[0-9A-F]+h=[0-9a-f]{4}|@[\w.@$?]+\+\d+\.[0-9a-f]{4})$')
 
 
@@ -260,9 +279,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
     s = sub.add_parser('save'); s.add_argument('entries_dir'); s.add_argument('mod_dos')
-    s.add_argument('--tsr-load', default='B010')
+    s.add_argument('--layout', required=True, help="the build's layout.json")
     r = sub.add_parser('resolve'); r.add_argument('carry', nargs='+'); r.add_argument('--mod-dos', required=True)
-    r.add_argument('--tag', required=True); r.add_argument('--tsr-load', default='B010')
+    r.add_argument('--tag', required=True); r.add_argument('--layout', required=True, help="the build's layout.json")
     r.add_argument('--out', help='merge into this build folder\'s lists')
     c = sub.add_parser('check'); c.add_argument('entries', nargs='?',
                                                  default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'entries'))
@@ -273,10 +292,10 @@ def main():
             print(b)
         sys.exit(1 if bad else 0)
     if a.cmd == 'save':
-        kept, lost = save(a.entries_dir, a.mod_dos, int(a.tsr_load, 16))
+        kept, lost = save(a.entries_dir, a.mod_dos, json.load(open(a.layout)))
         print(f'{a.entries_dir}: {kept} lines carried, {lost} left out')
     else:
-        got, kept, lost = resolve(a.carry, a.mod_dos, a.tag, int(a.tsr_load, 16))
+        got, kept, lost = resolve(a.carry, a.mod_dos, a.tag, json.load(open(a.layout)))
         if a.out:
             merge_into(a.out, got)
         else:
