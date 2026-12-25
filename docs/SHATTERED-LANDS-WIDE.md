@@ -253,6 +253,10 @@ one comes (`live_fallback_check`; `[wide-centre] live page shown: 1`). A whole
 fountain fight in Shattered Lands did that twice, a Ravager fight 64 times,
 for a frame or two each.
 
+A missile's or a spell bolt's flight (both games) is such a mark too, drawn on the live page with no flip and over before the quiet
+that a redraw between flips waits for (`FIGURE_QUIET_US`). `wide_flight_step`, called at each of its steps (`flight_step` in
+`runtime/bios.c`, which also gives the steps their time), makes the comparison every 8 ms while it flies.
+
 Checked as well: Minute Meteors in the fountain fight (the casting sparkle
 and the spell's floating name show), Ravager's damage bursts, hourglass and
 turn outline, a talk box and a look box over the map, and the night's colours
