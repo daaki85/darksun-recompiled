@@ -339,6 +339,22 @@ int audio_sb_out(uint16_t port, uint8_t v);
 int mpu_port_in(uint16_t port, uint8_t *v);
 int mpu_port_out(uint16_t port, uint8_t v);
 
+/* A missile, a thrown weapon or a spell's bolt was drawn 4 pixels further on. The game's loop has no
+ * timer (the PC's own speed was its pace), and here a whole flight fell between two pictures of the
+ * window, so nothing was seen to fly. Each step now takes FLIGHT_STEP_US, DOSBox's pace at the mod's
+ * speed: some 100 pixels in three pictures. The steps keep to a clock, so a long sleep of the system's
+ * is made up in the next ones. */
+#define FLIGHT_STEP_US 2000
+static void flight_step(CPU *cpu)
+{
+    wide_flight_step(cpu);
+    static uint64_t due;
+    uint64_t now = host_us();
+    if (now > due + 20 * FLIGHT_STEP_US) due = now;      /* (a new flight) */
+    due += FLIGHT_STEP_US;
+    if (due > now) host_sleep_us((unsigned)(due - now));
+}
+
 uint8_t port_in8(CPU *cpu, uint16_t port)
 {
     if (port == PORT_RAVAGER_TILE) return ravager_tile(cpu) ? 0x71 : 0;
@@ -370,6 +386,7 @@ uint8_t port_in8(CPU *cpu, uint16_t port)
 void port_out8(CPU *cpu, uint16_t port, uint8_t val)
 {
     if (port == PORT_WIDE_TEXT) { wide_text_event(cpu,val); return; }
+    if (port == PORT_FLIGHT_STEP) { if (!wide_drawing) flight_step(cpu); return; }
     if (port == PORT_RAVAGER_FRAME) { wide_frame_scope(val); return; }
     if (port == PORT_RAVAGER_OBJECT) { ravager_object_done(cpu); return; }
     if (wide_drawing && port == PORT_POINTER_TAG) return;

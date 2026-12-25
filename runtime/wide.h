@@ -37,6 +37,7 @@ void wide_flip(CPU *cpu);
 void wide_frame_scope(int kind);
 void wide_abort(const char *service);
 void wide_pass_tick(CPU *cpu);
+void wide_flight_step(CPU *cpu);   /* (a missile or a spell's bolt was drawn a step on: bios.c) */
 typedef struct { unsigned passes, runaways; int drawing; uint32_t pass_ms, window_waited_ms; const char *holder; } WideStatus;
 void wide_status(WideStatus *out);
 void bios_status(void);  /* the Loader's status record (bios.c), after each frame */  /* (the window's thread: for bios_status) */  /* (recomp_tick in a pass: the budget again, or a runaway's end) */

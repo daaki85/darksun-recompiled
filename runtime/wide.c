@@ -440,7 +440,7 @@ static int crop_origin(int want, int low, int high, int crop)
  * STEALTH bits and GHOST_TAB, changed, draw every figure's pages again. */
 enum { FIGURE_LEFT = 48, FIGURE_RIGHT = 64, FIGURE_UP = 104, FIGURE_DOWN = 24,
        FIGURES_MAX = 1024, FIGURE_IDS = 4096, PENDING_MAX = 256, FIGURE_TICK_US = 25000,
-       FIGURE_QUIET_US = 60000 };
+       FIGURE_QUIET_US = 60000, FLIGHT_MARK_US = 8000 };
 typedef struct { int x0, y0, x1, y1; } Box;
 typedef struct { int id, x, y, look; unsigned pose; } Figure;
 static Figure seen[FIGURES_MAX], now_figures[FIGURES_MAX];
@@ -1223,6 +1223,24 @@ static void figures_when_still(CPU *cpu)
         uint64_t spent = host_us() - now;
         if (3*spent > FIGURE_TICK_US) next_figure_redraw = now + 3*spent;
     }
+    SDL_UnlockMutex(lock);
+}
+
+/* A missile or a spell's bolt was drawn a step further on (flight_step in bios.c), on the game's live
+ * page alone and with no flip, and its whole flight takes less than FIGURE_QUIET_US: the live page is
+ * compared here, on the guest's thread, so that it shows as a mark over the centre. The flip at the
+ * flight's end compares again, and the mark is gone. */
+void wide_flight_step(CPU *cpu)
+{
+    static uint64_t next;
+    uint64_t now = host_us();
+    if (!lock || !one_picture || now < next) return;
+    next = now + FLIGHT_MARK_US;
+    int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
+    game_lock(__func__);
+    if (map.ready && !fallback && mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
+        x == map.var_x && y == map.var_y && mem_read16(cpu, ds, region_offset) == map.region)
+        take_overlay();
     SDL_UnlockMutex(lock);
 }
 
