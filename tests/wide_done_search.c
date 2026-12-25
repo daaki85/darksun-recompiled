@@ -1,7 +1,7 @@
 /* wide_done_search.c: DONE's search for a pick (runtime/wide_creation.c pick_autoclick) starts afresh with each
  * board. A second character's first power is (PICK_POWERS, 0) as the first's was, and the search's clock kept
  * from the first gave it up at once, "not offered", when the first page did not show it (Codex on #243).
- * Synthetic icons, a clock of the test's own; the real pick_autoclick and replay_set. Both games. */
+ * The board's own window turned to the turn's level too. Synthetic icons, a clock of the test's own; the real pick_autoclick and replay_set. Both games. */
 #include <assert.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -89,9 +89,36 @@ static void pressed_twice(int seq)
     run_kind = 0; active = 0;
 }
 
+/* The board's own spells window opens at its highest level and the program clicks LEVEL down to the turn's. The game
+ * lets the first DEAD clicks go by: they don't count among the nine (#366), but past 30 seconds the program stops, and
+ * a script's wait=picks doesn't take the page for the right one. */
+static void own_page(int seq, int dead, int right)
+{
+    sequel = seq; own_window = picking = 1; pick_id = 17500;
+    pick_box = (PanelRect){ 0, 0, 120, 80 };
+    int top = 4, x, y, press, asked = 0;
+    memset(board_levels, 0, sizeof board_levels);
+    for (int l = 1; l <= top; l++) board_levels[l] = (uint8_t)l;             /* (spell L is the only one of level L) */
+    npicks[PICK_SPELLS] = 0;
+    board_cap = 1; page_ready = 0; page_window++; page_check = 1;
+    int page = top;
+    fake_now += 60000;
+    for (int i = 0; i < 1200 && page_check; i++) {                          /* (two minutes, a picture every 100 ms) */
+        memset(live, 1 + seq*2 + page_window % 2, sizeof live);              /* (each window's picture its own) */
+        for (int k = 0; k < 4; k++) memset(live + (20 + k)*320 + 20, (21000 + page) % 200 + 20, 4);
+        pick_autoclick(live); fake_now += 100;
+        if (wide_creation_autoclick(&x, &y, &press) && press && ++asked > dead) page = page > 1 ? page - 1 : top;
+    }
+    assert(!page_check);                                                    /* (never asked for ever) */
+    assert((page == 1) == right);
+    assert(wide_creation_reached("picks", 0) == right);
+    own_window = picking = 0;
+}
+
 int main(void)
 {
-    for (int seq = 0; seq < 2; seq++) { run(seq, 1000); run(seq, 32000); pressed_twice(seq); }
+    for (int seq = 0; seq < 2; seq++) { run(seq, 1000); run(seq, 32000); pressed_twice(seq);
+        own_page(seq, 0, 1); own_page(seq, 12, 1); own_page(seq, 1000, 0); own_page(seq, 0, 1); }
     puts("wide DONE search tests passed");
     return 0;
 }

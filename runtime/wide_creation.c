@@ -169,7 +169,7 @@ static int new_slot = -1, own_window;
  * the window's page is still to be looked at (it opens at its highest: LEVEL is clicked down to a
  * page with spells of the turn's level) */
 static uint8_t board_levels[340];
-static volatile int board_cap, page_check, page_ready;   /* (page_ready: looked at and right) */
+static volatile int board_cap, page_check, page_ready;   /* (page_ready: looked at, and not above the turn's level) */
 static volatile int page_window;   /* (counts the windows opened: each is drawn before its page is looked at) */
 static unsigned game_ds;
 static PanelRect pick_box;
@@ -626,10 +626,15 @@ static void pick_autoclick(const uint8_t *live)
     moving_since = 0;
     int cx, cy;
     if (own_window) {                    /* (the board's own window: the player's; only its page) */
-        static int flips;
-        if (!page_check) { flips = 0; page_at = 0; return; }
+        static int flips, flips_window;
+        static uint64_t flips_since;
+        if (!page_check) return;
+        if (flips_window != page_window) { flips_window = page_window; flips = 0; page_at = 0; flips_since = now; }
+        /* (a click not taken is asked again without counting it, as DONE's below: nine of them left the window
+         * at a level the player can't pick from, #366. Not past 30 seconds: LEVEL may be dead) */
         int taken;
         if (page_wait(sum, now, &taken)) { still_since = now; return; }
+        if (!taken && flips) flips--;
         /* a page holds one level: the level most of the spells found on it have (some spells share
          * a picture, and its first place moves with how many it shows) */
         int votes[PICK_LEVELS + 1] = { 0 }, page = 0;
@@ -639,14 +644,14 @@ static void pick_autoclick(const uint8_t *live)
         for (int l = 1; l <= PICK_LEVELS; l++)
             if (votes[l] > votes[page]) page = l;
         if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] the window's page: level %d (turn %d)\n", page, board_cap);
-        if ((page > board_cap || !page) && flips < 9) {   /* (none found: a page with nothing left) */
+        if ((page > board_cap || !page) && flips < 9 && now - flips_since <= 30000) {   /* (none found: a page with nothing left) */
             flips++;
             page_sum = sum; page_at = now;
             auto_x = pick_box.x + pick_box.w*19/100; auto_y = pick_box.y + pick_box.h*91/100; auto_seq++;
             still_since = now;
             return;
         }
-        page_check = 0; page_ready = 1;
+        page_check = 0; page_at = 0; page_ready = page <= board_cap;   /* (given up on above it: LEVEL is the player's) */
         return;
     }
     if (clicked >= 0) {
