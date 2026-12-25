@@ -53,8 +53,8 @@ static void solid(FILE *f, int colour)
     while (n--) fputc(colour, f);
 }
 
-/* COUNT pages of the colours COLOUR, COLOUR + 1...; each has one button on Right, to TARGET. */
-static void pages(const char *name, int answer, int count, int target, int colour)
+/* COUNT pages of the colours COLOUR, COLOUR + 1...; each has one button on KEY, to TARGET. */
+static void pages(const char *name, int answer, int count, int key, int target, int colour)
 {
     FILE *f = fopen(name, "wb");
     assert(f);
@@ -63,20 +63,23 @@ static void pages(const char *name, int answer, int count, int target, int colou
     for (int i = 0; i < count; ++i) {
         fputc(1, f);
         le16(f, 10); le16(f, 10); le16(f, 20); le16(f, 20);
-        le16(f, target); fputc(KEY_RIGHT, f);
+        le16(f, target); fputc(key, f);
     }
     for (int i = 0; i < count; ++i) solid(f, colour + i);
     fclose(f);
 }
 
-/* The Loader's part: Right asks for number 5, its answer has two pages, Right turns to the second. */
+/* The Loader's part: the mouse wheel, turned down, asks for number 5 as Down does, its answer has two pages, Right turns to the second. */
 static int loader(void *arg)
 {
     const char *name = arg;
     char part[600];
     SDL_snprintf(part, sizeof part, "%s.part", name);
     while (SDL_AtomicGet(&pause_state) != PAUSED) SDL_Delay(2);
-    push(SDLK_RIGHT);
+    SDL_Event wheel = { .type = SDL_MOUSEWHEEL };
+    wheel.wheel.y = wide ? 1 : -1;           /* (the second time on a mouse that reports its wheel flipped) */
+    wheel.wheel.direction = wide ? SDL_MOUSEWHEEL_FLIPPED : SDL_MOUSEWHEEL_NORMAL;
+    SDL_PushEvent(&wheel);
     for (;;) {
         FILE *f = fopen(name, "rb");
         Uint8 got[4];
@@ -85,7 +88,7 @@ static int loader(void *arg)
         if (n == 3 && got[0] == 'R') { assert(got[1] == 5 && got[2] == 0); break; }
         SDL_Delay(2);
     }
-    pages(part, 1, 2, 1, 40);
+    pages(part, 1, 2, KEY_RIGHT, 1, 40);
     remove(name);                            /* (Windows won't rename over a file) */
     assert(rename(part, name) == 0);
     SDL_Delay(120);
@@ -139,7 +142,7 @@ int main(int argc, char **argv)
         env[0] = first;
         /* Left from Dominary wraps to the last page. */
         assert((*(Uint32 *)surface->pixels & 0xffffff) == 0x0b0b0b);
-        pages(argv[1], 0, 1, ASK + 5, 30);
+        pages(argv[1], 0, 1, KEY_DOWN, ASK + 5, 30);
         SDL_Delay(60);
         SDL_Thread *other = SDL_CreateThread(loader, "loader", argv[1]);
         assert(other);
@@ -149,7 +152,7 @@ int main(int argc, char **argv)
         assert(mode(argv[1]) == (wide ? 'W' : 'C'));
         /* An answer after its screen was closed, a target past the last page and a packet too long show nothing. */
         for (int bad = 0; bad < 3; ++bad) {
-            pages(argv[1], bad == 0, 1, bad == 1 ? 1 : 0, 50);
+            pages(argv[1], bad == 0, 1, KEY_RIGHT, bad == 1 ? 1 : 0, 50);
             if (bad == 2) { f = fopen(argv[1], "ab"); fputc(0, f); fclose(f); }
             SDL_Delay(60);
             calendar_poll(ren, NULL);
