@@ -1617,6 +1617,7 @@ int wide_screen_pointer_scale(void)
     return windows.count && windows.scale ? windows.scale : 5;
 }
 
+enum { TALK_CORNER = 5*CONVERSATION_CORNER };
 void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,const uint8_t *pointer,
                       const uint16_t *before, const uint16_t *map)
 {
@@ -1679,8 +1680,11 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
             int gy=r.guest.y+row*r.guest.h/r.display.h;
             uint32_t *out=dst+(r.display.y+row)*WIDE_OUTPUT_W+r.display.x;
             for (int col=0; col<r.display.w; col++) {
-                if (!inventory && col>=r.display.w-20 && (row<20 || row>=r.display.h-20) &&
-                    (i==layout.count || (i==1 && replies(top_id))) &&
+                /* (the cut corners at a talk box's ends show the dimmed map, not the bright pixels the game has there;
+                 * the portrait is the left end of its box, the speech beside it the right end) */
+                if (!inventory && (row<TALK_CORNER || row>=r.display.h-TALK_CORNER) &&
+                    ((i<layout.count && col<TALK_CORNER) ||
+                     ((i==layout.count || (i==1 && replies(top_id))) && col>=r.display.w-TALK_CORNER)) &&
                     !conversation_stone_pixel(r.display,col,row)) continue;
                 unsigned offset=gy*320+guest_column(i-1,r,col);
                 /* (an item open: the board as it was only under its box and shadow; the

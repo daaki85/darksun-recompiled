@@ -6,6 +6,13 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**No jump to the small 4:3 picture as a window opens or closes, and clean corners on the talk boxes** (both games, the wide view). When a
+message closed and the game still had work to do before it was back on the map (a crowd throwing down its coins), the game's bare 4:3 page showed
+for a quarter of a second; NO PATH FROM HERE could do it too. The last picture now stays until the map or the window is there. And the cut corners
+of a talk's two stone boxes show the dimmed map behind them, not a few of its bright pixels. **Dev**: `BARE_PAGE_US` in `wide_background`
+(`runtime/wide.c`), `TALK_CORNER` in `wide_screen_draw` (`runtime/wide_screens.c`), `CONVERSATION_CORNER` in `runtime/conversation_art.c`,
+`tests/wide_window_closing.c` (#376).
+
 **The buttons of the mod's pages light up** (both games). In the Journal, the world map, the Keys page and the calendar a button lights up
 under the pointer, as the games' own do, and sinks while the mouse is held on it. **Dev**: each button's two looks follow the pages in `PAG1`
 ([WIDE-SCREENS](docs/WIDE-SCREENS.md#merchants-calendar)); `draw_page` in `runtime/calendar.c`, `tests/calendar.c` (#375).
