@@ -190,6 +190,7 @@ extern volatile unsigned long g_vga_frames;      /* retraces the game waited on 
 
 /* The host: clock, window, input */
 uint64_t host_us(void);
+uint64_t host_thread_us(void);   /* the processor time the calling thread has had (host_thread.c) */
 void host_sleep_us(unsigned us);
 int  host_key_pop(uint16_t *word, int peek);     /* BIOS keyboard buffer */
 uint8_t host_scancode(void);                     /* port 60h */
