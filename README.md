@@ -73,19 +73,22 @@ Both games are partly playable: an alpha, not yet played from start to finish. E
 intro through the opening areas, checked against DOSBox (the dice, the saves, the fights):
 *Shattered Lands*' arena and slave pens and, with the mod, the sewers as far as the Tari warren;
 *Wake of the Ravager*'s Tyr and, with the mod, the Templar quarter to Kalaobuta's fight. Past
-that is untested and may stop with an error: keep your DOSBox installation, and report what you
-find in the [issue tracker](https://github.com/daaki85/darksun-recompiled/issues).
+that only parts have been tried, among them the mod's Grey Isles and Draj, so the program may stop with an
+error: keep your DOSBox installation, and report what you find in the
+[issue tracker](https://github.com/daaki85/darksun-recompiled/issues).
 [docs/STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md) has the details, and [CHANGELOG.md](https://github.com/daaki85/darksun-recompiled/blob/main/CHANGELOG.md) what changed.
 
-The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is
-0.3.0-alpha, for Windows and Linux, made for Obsidian Edition 2.22.0 (which needs it): the mod comes with the program, the mod's bigger game menu, world map, Journal and ADD list card work here, the game's window has a Dark Sun title bar, the wide view's pointer and combat log each sit on a layer of their own, and the creation board's pick buttons stand side by side.
-0.2.7 took Windows' title bar off the program's windows, opened the calendar from the date on Windows and fixed the wide creation board's pick windows.
-0.2.6 brought the Merchants' Calendar and Tyrian birthdays in
-the game, the party transfer through the mod's Loader (the mod's items kept), a carved-stone picker and a build window
-that shows the real progress, clicks on the wide map no longer lost, and the fixes from Codex's review of the builder
-and the runtime. 0.2.5 made the sound as loud as in DOSBox, and had a new
-character's spells, psionic powers and weapon specialties picked from the wide creation board. 0.2.3 took the games past DOS's 640 KB. The 0.2.0 alpha was the first with the wide view and the zoom, the combat log's panel, day
-and night, the freeze report's status record and the Linux download.
+The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is the 0.3.0 alpha,
+for Windows and Linux. It is made for Obsidian Edition 2.22.0, which needs it:
+
+- The mod comes with the program, so there is nothing else to install.
+- The mod's new screens open over the game here too: its game menu, the Journal, a world map to travel by and the
+  ADD list with a card of the character.
+- Arrows, thrown weapons and spell bolts are seen in flight, and the wide view stays on when the computer is busy.
+- The game's window has a Dark Sun title bar.
+
+[Its notes](https://github.com/daaki85/darksun-recompiled/blob/main/docs/releases/v0.3.0-alpha.md) tell the rest, and
+[docs/releases](https://github.com/daaki85/darksun-recompiled/tree/main/docs/releases) has the notes of the releases before it.
 
 ![The party fighting sligs and a screamer beetle in Draj's arena at night, under the blue night light, the combat log showing the rolls](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/wide-arena-night-fight.png)
 

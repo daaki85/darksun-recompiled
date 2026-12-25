@@ -24,7 +24,7 @@ of a talk's two stone boxes show the dimmed map behind them, not a few of its br
 
 **The buttons of the mod's pages light up** (both games). In the Journal, the world map, the Keys page and the calendar a button lights up
 under the pointer, as the games' own do, and sinks while the mouse is held on it. **Dev**: each button's two looks follow the pages in `PAG1`
-([WIDE-SCREENS](docs/WIDE-SCREENS.md#merchants-calendar)); `draw_page` in `runtime/calendar.c`, `tests/calendar.c` (#375).
+([WIDE-SCREENS](docs/WIDE-SCREENS.md#the-loaders-pages)); `draw_page` in `runtime/calendar.c`, `tests/calendar.c` (#375).
 
 **Arrows, thrown weapons and spell bolts are seen in flight** (both games). A bow was drawn and the foe was hit, with nothing seen between:
 the games' flight has no timer, so here it was over between two pictures, and the wide view, which draws the map itself, left it out as well.
@@ -46,7 +46,7 @@ lists for the mod's helpers are as they were (#372).
 **Pages from the Loader, not the calendar alone** (both games, with the mod's world map and new game menu). The window
 that shows the Merchants' Calendar over the paused game now shows any pages the Loader sends, with their own buttons and
 keys, and a button can ask the Loader for the next page. A Loader from before this still opens its calendar. **Dev**: the `PAG1`
-packet in `runtime/calendar.c` ([WIDE-SCREENS](docs/WIDE-SCREENS.md#merchants-calendar)), `tests/calendar.c` (#369).
+packet in `runtime/calendar.c` ([WIDE-SCREENS](docs/WIDE-SCREENS.md#the-loaders-pages)), `tests/calendar.c` (#369).
 
 **The ADD list with a card of the chosen character** (both games, with the mod). The mod's new list of saved characters works here as it does in
 DOSBox. **Dev**: `entries/ds1o-675060cf` and `entries/ds2o-3bda9151`, for the mod's helpers with the card; `tools/converge_mod.sh` opens the list (#370).
@@ -371,7 +371,8 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   `entries/ds2o-e4a2c004`. DSCLOG `e9554c16` and DSCLOG2 `1833b3b3` (#362; the mod's #1553 and #1559, the view after a fight and travel
   time): `entries/ds1o-e9554c16`, `entries/ds2o-1833b3b3`. DSCLOG `d1ce379f` and DSCLOG2 `634df47f` (#364; the mod's #1579,
   magic gear that gives light and creation's pick windows): `entries/ds1o-d1ce379f`, `entries/ds2o-634df47f`. DSCLOG `675060cf` and
-  DSCLOG2 `3bda9151` (#370; the mod's #1601, the ADD list's card) are the helpers Obsidian Edition 2.22.0 ships.
+  DSCLOG2 `3bda9151` (#370; the mod's #1601, the ADD list's card): `entries/ds1o-675060cf`, `entries/ds2o-3bda9151`. DSCLOG `e3e96303` and
+  DSCLOG2 `184a9cd1` (#378; the mod's #1642, travel by the world map) are the helpers Obsidian Edition 2.22.0 ships.
   Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)
@@ -1506,7 +1507,7 @@ with the mod; Daaki, from the trailer recording)
 
 **Faster first-start builds** (2 December, #63)
 - The builder skips data buffers in both mod helpers that it previously compiled as routines.
-  GCC starts large files first and spends less time compiling unused sound drivers. On GitHub’s
+  GCC starts large files first and spends less time compiling unused sound drivers. On GitHub's
   Windows machines, Shattered Lands with the mod built in 207–334 seconds and Wake of the
   Ravager with the mod in 158–275 seconds. See the [times for all five builds](docs/releases/v0.2.0-alpha.md).
 
@@ -1521,7 +1522,7 @@ with the mod; Daaki, from the trailer recording)
   nightly and on a release (docs/RELEASE.md, "The checks").
 
 **Loader patch switches in both games** (2 December, #62)
-- Shattered Lands and Wake of the Ravager use the Loader’s selected patches.
+- Shattered Lands and Wake of the Ravager use the Loader's selected patches.
   Each game keeps two builds. Switching Steady pace back reuses its matching
   build. A new selection prompts with the measured rebuild times.
 - A settings change during compilation can no longer stamp the previous selection
