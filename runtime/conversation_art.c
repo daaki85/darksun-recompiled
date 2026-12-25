@@ -400,7 +400,7 @@ int conversation_art_load(int sequel,int mod)
  * original thickness; flips alternate at the ends of the texture. */
 static int sample(int p,int total,int extent)
 {
-    const int edge=4;
+    const int edge=CONVERSATION_CORNER;
     if(p<edge) return p;
     if(p>=total-edge) return extent-(total-p);
     int span=extent-2*edge,q=(p-edge)%(2*span);
