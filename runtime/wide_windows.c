@@ -17,7 +17,7 @@ void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *
     }
     if (!before) return;
     /* (the boxes themselves, without their shadow: under the pointer, see SAME) */
-    static uint8_t inside[64000];
+    static uint8_t inside[64000];           /* 1, or 2 where the window is over the HUD */
     memset(inside, 0, sizeof inside);
     for (unsigned i = 0; i < stack->count && i < WINDOW_STACK; i++) {
         PanelRect b = stack->boxes[i];
@@ -27,7 +27,8 @@ void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *
                  * that leaves at the top right and the bottom left are the map's) */
                 int right = b.x+b.w-x <= WINDOW_NOTCH, left = x-b.x < WINDOW_NOTCH;
                 int top = y-b.y < WINDOW_NOTCH, foot = b.y+b.h-y <= WINDOW_NOTCH;
-                if (stack->bare[i] || b.w == 320 || !((right && top) || (left && foot))) inside[y*320+x] = 1;
+                if (stack->bare[i] || b.w == 320 || !((right && top) || (left && foot)))
+                    inside[y*320+x] = stack->over_hud[i] ? 2 : inside[y*320+x] ? inside[y*320+x] : 1;
             }
     }
     static uint16_t queue[64000];
@@ -37,7 +38,7 @@ void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *
      * from under the pointer (WINDOW_UNDER_POINTER): the Look box opens beside the creature the
      * eye was on, and the eye's square, taken for map, cut a bite out of the box's edge. */
 #define SAME(i) (before[i] == 0xFFFF ? 1 : \
-                 before[i] & WINDOW_HUD ? !inside[i] && (before[i] & 0xFF) == live[i] : \
+                 before[i] & WINDOW_HUD ? inside[i] != 1 && (before[i] & 0xFF) == live[i] : \
                  before[i] & WINDOW_UNDER_POINTER ? \
                      !inside[i] || (before[i] & 0xFF) == live[i] : \
                  before[i] == live[i])

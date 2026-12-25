@@ -35,6 +35,12 @@ int main(void)
     before[72*320+102] = 0xFFFF;
     window_mask(&stack, live, before, mask);
     assert(mask[71*320+101] && !mask[72*320+102]);
+    stack.over_hud[0] = 1;                                  /* (a menu drawn over the HUD: only its own pixels stay) */
+    before[80*320+100] = WINDOW_HUD | 99;
+    window_mask(&stack, live, before, mask);
+    assert(!mask[71*320+101] && mask[80*320+100]);
+    stack.over_hud[0] = 0;
+    before[80*320+100] = live[80*320+99];
     /* In the margin it goes with the map where nothing covers it (a strip of the fight's status
      * box stayed above a menu over the rest of it), and stays under the window's shadow. */
     before[66*320+150] = WINDOW_HUD | live[66*320+150];
