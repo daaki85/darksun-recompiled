@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The buttons of the mod's pages light up** (both games). In the Journal, the world map, the Keys page and the calendar a button lights up
+under the pointer, as the games' own do, and sinks while the mouse is held on it. **Dev**: each button's two looks follow the pages in `PAG1`
+([WIDE-SCREENS](docs/WIDE-SCREENS.md#merchants-calendar)); `draw_page` in `runtime/calendar.c`, `tests/calendar.c`.
+
 **Arrows, thrown weapons and spell bolts are seen in flight** (both games). A bow was drawn and the foe was hit, with nothing seen between:
 the games' flight has no timer, so here it was over between two pictures, and the wide view, which draws the map itself, left it out as well.
 Each step now takes 2 ms, DOSBox's pace (a shot across the street about a twentieth of a second), and the wide view shows it.
