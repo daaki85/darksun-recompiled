@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**No jump to the small 4:3 picture as a window opens or closes, and clean corners on the talk boxes** (both games, the wide view). When a
+message closed and the game still had work to do before it was back on the map (a crowd throwing down its coins), the game's bare 4:3 page showed
+for a quarter of a second; NO PATH FROM HERE could do it too. The last picture now stays until the map or the window is there. And the cut corners
+of a talk's two stone boxes show the dimmed map behind them, not a few of its bright pixels. **Dev**: `BARE_PAGE_US` in `wide_background`
+(`runtime/wide.c`), `TALK_CORNER` in `wide_screen_draw` (`runtime/wide_screens.c`), `CONVERSATION_CORNER` in `runtime/conversation_art.c`,
+`tests/wide_window_closing.c`.
+
 **The mouse wheel moves through the mod's Journal** (both games). In the Loader's pages over the paused game the wheel does what
 Up and Down do, so it picks the quest or talk above or below, and the list follows. The mod's game menu opens with Escape now, in place
 of the question EXIT: SAVE GAME?; no entry lists change with it. **Dev**: `display` in `runtime/calendar.c`, `tests/calendar.c`; the test plays that open the menu

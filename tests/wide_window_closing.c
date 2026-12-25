@@ -1,0 +1,63 @@
+/* The game's bare page is on show between the map and a window. A script with work to do there (Draj's crowd lays
+ * down ten heaps of coins after its message) left it for a quarter of a second, in 4:3 at 5x. Now the last canvas
+ * stays until the map or the next window is there, half a second at most. The real wide_background, a window and a clock of the test's
+ * own. Needs SDL2. */
+#define main ravager_wide_main
+#define host_us fixture_clock
+#define trace fixture_trace
+#include "ravager_wide.c"
+#undef main
+#undef trace
+#undef host_us
+#include "../runtime/host.c"
+static uint64_t now_us = 1000000;
+static uint64_t test_clock(void) { return now_us; }
+static int window_up;
+static int test_window(void) { return window_up; }
+static void test_draw(uint32_t *dst, const uint32_t *palette, const uint8_t *live, const uint8_t *pointer,
+                      const uint16_t *before, const uint16_t *under) {}     /* (the window's own drawing: other tests') */
+#define host_us test_clock
+#define wide_screen_open test_window
+#define wide_screen_draw test_draw
+#include "../runtime/wide.c"
+#undef host_us
+#undef wide_screen_open
+#undef wide_screen_draw
+void irq_raise(int irq) { (void)irq; }
+int dos_host_path(const char *dos, char *out, size_t n, int must_exist) { (void)dos; (void)out; (void)n; (void)must_exist; return 0; }
+
+static uint32_t canvas[WIDE_OUTPUT_W * WIDE_OUTPUT_H];
+/* What a refresh shows: 'm' the map, 'w' a window, 's' the bare page, '-' the canvas as it was. */
+static char refresh(int screen, int window, int ms)
+{
+    now_us += (uint64_t)ms * 1000;
+    picture.screen = screen; window_up = window;
+    canvas[0] = 0x12345678;
+    int fresh = wide_background(canvas, 1);
+    if (fresh < 0) { assert(canvas[0] == 0x12345678); return '-'; }
+    return !strcmp(report_view, "map") ? 'm' : !strcmp(report_view, "window") ? 'w' : 's';
+}
+
+int main(void)
+{
+    static CPU cpu;
+    lock = SDL_CreateMutex(); assert(lock);
+    g_cpu = &cpu;
+    map.ready = 1; memset(map.visible, 1, sizeof map.visible);
+    zoom = 12; crop_w = 640; crop_h = 360; inset_x = 320; inset_y = 170;
+    map.camera_x = inset_x; map.camera_y = inset_y;
+    assert(refresh(2, 0, 16) == 's');       /* a page with nothing before it */
+    assert(refresh(1, 0, 16) == 'm');
+    assert(refresh(2, 0, 16) == '-');       /* the window on its way */
+    assert(refresh(2, 1, 16) == 'w');
+    assert(refresh(2, 0, 16) == '-');       /* the window gone, the script at work */
+    assert(refresh(2, 0, 230) == '-');
+    assert(refresh(1, 0, 16) == 'm');       /* the map is back: no page in between */
+    assert(refresh(2, 1, 16) == 'w');
+    assert(refresh(2, 0, 16) == '-');
+    assert(refresh(2, 1, 16) == 'w');       /* one window after another */
+    assert(refresh(2, 0, 499) == '-');
+    assert(refresh(2, 0, 2) == 's');        /* the game stays there: its page after all */
+    puts("wide window closing tests passed");
+    return 0;
+}
