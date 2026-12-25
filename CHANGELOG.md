@@ -378,6 +378,8 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
 **Docs** (#302, #307, #308)
 - CLAUDE.md points to the mod's writing style guide for any game text, and asks for the guide read in full and
   every checklist item run (#307); the docs review of 21 December (#308).
+- The docs review of 25 December: the guide and the test session tell the mod's own pages (the menu, the Journal, the world map, the keys), and
+  every page how much of the games past their opening areas has been tried on this program.
 
 **The picker drawn whole on Linux again** (#297, issue #296)
 - The picker, build question and Building window are cut to the stone's shape on Windows only. On Linux (SDL 2.32,
