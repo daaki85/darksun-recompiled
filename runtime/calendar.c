@@ -58,6 +58,7 @@ void calendar_init(void)
 /* A packet from the Loader (dsloader/pagescreen.py), all numbers little-endian:
  *   PAG1  u8 wide, u8 answer (1: to an ask of the packet before), u8 first page, u8 page count; for each page
  *         a u8 count and its buttons: u16 left, top, right, bottom (inclusive), u16 target, u8 key.
+ *         An answer of no pages closes the screen (the ask has done something in the game).
  *   TYR1  the calendar of an older Loader: u8 wide, u8 first page, four rectangles, for twelve pages.
  * Each ends with its pages' RGB24 pixels. */
 enum { MONTHS = 12, MONTH_BUTTONS = 4, MAX_PAGES = 64, MAX_BUTTONS = 64 };
@@ -101,6 +102,7 @@ static int read_pages(SDL_RWops *f, Book *book)
     book->answer = SDL_ReadU8(f);
     book->first = SDL_ReadU8(f);
     book->count = SDL_ReadU8(f);
+    if (book->answer && !book->count) return 1;
     if (book->count > MAX_PAGES || book->first >= book->count) return 0;
     for (int page = 0; page < book->count; ++page) {
         int n = book->buttons[page] = SDL_ReadU8(f);
@@ -136,8 +138,8 @@ static Book *read_book(int wide, int w, int h)
     }
     if (ok) {
         size_t bytes = (size_t)book->count*w*h*3;
-        ok = SDL_RWsize(f) - SDL_RWtell(f) == (Sint64)bytes && (book->pixels = malloc(bytes))
-             && SDL_RWread(f, book->pixels, bytes, 1) == 1;
+        ok = SDL_RWsize(f) - SDL_RWtell(f) == (Sint64)bytes
+             && (!bytes || ((book->pixels = malloc(bytes)) && SDL_RWread(f, book->pixels, bytes, 1) == 1));
     }
     SDL_RWclose(f);
     if (ok) return book;
@@ -195,6 +197,10 @@ static void display(TitleBar *bar, SDL_Renderer *ren, SDL_Texture *tex, Book *bo
         if (asked && host_us() >= look) {
             look = host_us() + 20000;
             Book *next = waiting() ? read_book(wide, w, h) : NULL;
+            if (next && !next->count) {
+                free_book(next);
+                break;
+            }
             if (next) {
                 free(book->pixels);
                 *book = *next;
