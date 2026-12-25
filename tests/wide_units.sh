@@ -60,4 +60,7 @@ cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${P
 # (the item board's rows, with the address checks: a box of any sixteen lines)
 cc -O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=all -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_item_rows" tests/wide_item_rows.c runtime/conversation_art.c $sdl_libs
 "$out/wide_item_rows"
+# (a map pass that takes too long, on a busy computer or in a loop, and the map after its rest)
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_rest" tests/wide_rest.c $wide_srcs runtime/host_names.c $sdl_libs
+"$out/wide_rest" 2>"$out/wide_rest.log" || { cat "$out/wide_rest.log"; exit 1; }
 echo "wide unit tests passed"

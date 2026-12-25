@@ -145,31 +145,39 @@ void wide_abort(const char *service)
  * there. The tick budget was the only bound, and at INT_MAX it let such a
  * pass hold the lock for many seconds: the window stopped answering and
  * Windows closed the game (Daaki's freeze after the guard fight,
- * 2026-12-05). Now the budget comes in chunks and the clock decides: a
+ * 2026-12-05). Now the budget comes in chunks and the time decides: a
  * page takes a few milliseconds (100 at most, measured), half a second is
- * a runaway. After one the map rests a while on the plain picture, so a
- * cause that stays does not stall every flip. */
-enum { PASS_CHUNK = 1 << 20, PASS_MOST_US = 500000, PASS_HOLD_MOST_US = 1500000, PASS_REST_US = 3000000 };
+ * a runaway. That is the thread's own processor time: on a computer busy
+ * with other work a sound pass can take that long by the clock, and the
+ * map gave way to the plain picture for it (#377). A pass that only waits
+ * has no such time, so the clock has a limit of its own. After a runaway
+ * the map rests a while, so a cause that stays does not stall every flip,
+ * and is then drawn again (map_when_rested). */
+enum { PASS_CHUNK = 1 << 20, PASS_MOST_US = 500000, PASS_HOLD_MOST_US = 1500000, PASS_REST_US = 3000000,
+       PASS_CLOCK_US = 2000000, PASS_HOLD_CLOCK_US = 3000000, PASS_REST_MOST_US = 60000000 };
 /* A redraw runs up to nine pages (eighteen checking the rim) and a shop
  * one per shelf page, all under one hold of the lock the window's thread
- * waits on: so the hold has a limit too, well inside the five seconds
+ * waits on: so the hold has its limits too, well inside the five seconds
  * after which Windows calls the window not responding. */
-static uint64_t pass_began, hold_began, pass_rest_until;
+static uint64_t pass_began, pass_began_own, hold_began, hold_began_own, pass_rest_until;
 static int pass_runaways;
 static unsigned pass_count;
 
+static void hold_begin(void) { hold_began = host_us(); hold_began_own = host_thread_us(); }
+
 void wide_pass_tick(CPU *cpu)
 {
-    uint64_t now = host_us(), spent = now - pass_began;
-    if (spent < PASS_MOST_US && (!hold_began || now - hold_began < PASS_HOLD_MOST_US)) {
+    uint64_t now = host_us(), spent = now - pass_began, spent_own = host_thread_us() - pass_began_own;
+    if (spent_own < PASS_MOST_US && spent < PASS_CLOCK_US &&
+        (!hold_began || (host_thread_us() - hold_began_own < PASS_HOLD_MOST_US && now - hold_began < PASS_HOLD_CLOCK_US))) {
         g_recomp_tick_budget = PASS_CHUNK;
         return;
     }
-    pass_rest_until = host_us() + PASS_REST_US;
+    pass_rest_until = now + PASS_REST_US;
     if (pass_runaways++ < 20)
-        fprintf(stderr, "[wide] a map pass ran away (%llu ms, the copy's code at %04X:%04X): "
-                "the plain picture for %d s\n", (unsigned long long)(spent / 1000), cpu->cs, cpu->ip,
-                PASS_REST_US / 1000000);
+        fprintf(stderr, "[wide] a map pass ran away (%llu ms, %llu of them its own, the copy's code at %04X:%04X): "
+                "the map rests for %d s\n", (unsigned long long)(spent / 1000), (unsigned long long)(spent_own / 1000),
+                cpu->cs, cpu->ip, PASS_REST_US / 1000000);
     wide_abort("runaway redraw");
 }
 
@@ -311,6 +319,7 @@ static void start_pass(CPU *cpu, int x, int y)
     g_recomp_tick_budget = PASS_CHUNK;
     pass_count++;
     pass_began = host_us();
+    pass_began_own = host_thread_us();
 }
 
 static void call_view(recomp_fn fn, int words)
@@ -1110,6 +1119,25 @@ static void compare_fresh(CPU *cpu, int page, int tick)
     fprintf(stderr, "[wide-stale] %s different=%u rim=%u\n", tick ? "tick" : "flip", different, rim);
 }
 
+/* A redraw that gave up leaves the map to the next flip, and a still map
+ * (a fight that waits for the player's move) need not flip at all: the
+ * small plain picture stayed until something moved (#377). So the view the
+ * map is owed is kept, and map_when_rested draws it. */
+static struct {
+    int on, x, y, region, page, var_x, var_y;
+    uint64_t at;        /* (not before) */
+    unsigned rest;      /* (doubled each time it fails again) */
+} owed;
+static void owe_map(CPU *cpu, int x, int y, int region, int page)
+{
+    owed.on = 1;
+    owed.x = x; owed.y = y;
+    owed.region = region;
+    owed.page = page;
+    owed.var_x = (int16_t)mem_read16(cpu, ds, camera);
+    owed.var_y = (int16_t)mem_read16(cpu, ds, camera+2);
+}
+
 /* The map pages (and with ui the interface layers) from the game's state
  * now, on a private copy of it. Called with the lock held. */
 static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tick)
@@ -1119,7 +1147,7 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
     uint16_t enter_ip = recomp_enter_ip;
     uint64_t start = stats ? host_us() : 0;
     failure = NULL;
-    hold_began = host_us();
+    hold_begin();
     wide_returns_save();
     wide_drawing = 1;
     volatile int drawn = 1;
@@ -1141,6 +1169,11 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
      * drew it: keep showing it, and draw it all at the next flip. */
     int abandoned_tick = tick && failure;
     if (!abandoned_tick) map.ready = retained = !failure;
+    if (failure) {
+        owe_map(cpu, x, y, region, page);
+        owed.rest = !owed.rest ? PASS_REST_US : owed.rest < PASS_REST_MOST_US/2 ? 2*owed.rest : PASS_REST_MOST_US;
+        owed.at = host_us() + owed.rest;
+    } else if (!tick) memset(&owed, 0, sizeof owed);
     if (retained) wide_vga_palette(world_palette);
     if (stats && ravager) map.sequence = SDL_AtomicGet(&flip_sequence);
     map.camera_x = x;
@@ -1319,6 +1352,41 @@ static void true_view(int *x, int *y, int region)
                        best_x, best_y, (unsigned long long)(host_us() - began));
 }
 
+/* The map a redraw gave up on, or a flip came for while it rested, drawn
+ * from the game's next tick after the rest (owed). */
+static void map_when_rested(CPU *cpu)
+{
+    uint64_t now = host_us();
+    if (!owed.on || now < owed.at || !bios_game_level() || pass_resting()) return;
+    owed.at = now + 100000;    /* (a window over the map, or the view moved: its flip draws it, or this then) */
+    int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
+    int region = mem_read16(cpu, ds, region_offset);
+    game_lock(__func__);
+    if (mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
+        x == owed.var_x && y == owed.var_y && region == owed.region) {
+        if (map.ready && map.region == region) {    /* (a new zoom that gave up: zoom_when_still has it again) */
+            zoom_tick_failed = 0;
+            owed.on = 0;
+        } else {
+            if (ravager) ravager_clear_sprites();
+            int page = owed.page, view_x = x, view_y = y;
+            redraw(cpu, owed.x, owed.y, region, page, 1, 0);
+            if (!failure) {
+                /* (the flips while it rested could not be matched with a map) */
+                true_view(&view_x, &view_y, region);
+                if ((view_x != x || view_y != y) && (view_x != map.camera_x || view_y != map.camera_y))
+                    redraw(cpu, view_x, view_y, region, page, 1, 0);
+            }
+            start_glide(0, 0, 0);
+            map.var_x = x;
+            map.var_y = y;
+            if (one_picture && map.ready) centre_seen = live_map_key();
+            last_flip_redraw = host_us();
+        }
+    }
+    SDL_UnlockMutex(lock);
+}
+
 void wide_flip(CPU *cpu)
 {
     if ((!lock && !stats) || cpu->cs != gfx || wide_drawing) return;
@@ -1364,8 +1432,11 @@ void wide_flip(CPU *cpu)
         end_x = (int16_t)mem_read16(cpu, ds, 0x14DB);
         end_y = (int16_t)mem_read16(cpu, ds, 0x14DD);
     }
-    if (screen != 1 || x < min_x || x > end_x-320 || y < min_y || y > end_y-200 ||
-        (page != 0xA000 && page != 0xA400) || pass_resting()) {
+    int on_map = screen == 1 && x >= min_x && x <= end_x-320 && y >= min_y && y <= end_y-200 &&
+                 (page == 0xA000 || page == 0xA400);
+    if (!on_map || pass_resting()) {
+        if (on_map) owe_map(cpu, x, y, region, page);
+        else owed.on = 0;
         map.ready = 0;
         SDL_UnlockMutex(lock);
         return;
@@ -1421,6 +1492,7 @@ void wide_sample_windows(CPU *cpu)
         publish_picture(cpu);
         SDL_UnlockMutex(lock);
     }
+    map_when_rested(cpu);
     zoom_when_still(cpu);
     figures_when_still(cpu);
     int screen=mem_read16(cpu,ds,screen_offset);
@@ -1537,7 +1609,7 @@ static void shop_page(CPU *cpu)
         if ((ref!=0xffff)!=(shown.offers[i].price[0]!=0)) return;
     }
     unsigned first=current-current%SHELF_PAGES;
-    hold_began=host_us();
+    hold_begin();
     for (unsigned p=0;p<SHELF_PAGES;p++) {
         ShelfPage *target=&shelf[p];
         target->page=first+p;
