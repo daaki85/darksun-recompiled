@@ -1446,3 +1446,5 @@ inside @end+1DB65h @end+1DB63h @end+15156h 06925 04F98 04E71 04DD1 1C337 1BCBD 1
 inside @end+1EDE5h @end+1EDE3h 979D6 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
 inside @cr_hp+19.2def @fig_draws+2Bh=2901 @fig_draws+10h=b51b @fig_draws+0.0000 @cr_hp+0.0000 @end+FD75h @end+120EEh 2644A 26417 15B21 00A00
 inside @wp_close_panel+6.bc8a @wp_close_panel+0.0000 @kit_open+0.0000 @wp_click+0.0000 @end+103D7h 2644A 26417 15B21 00A00
+inside @sp_want.row+13.0b9f @probe_save_click+0.0000 @end+1708Ah 2644A 26417 15B21 00A00
+inside @sp_want.row+17.58bc @probe_save_click+0.0000 @end+1708Ah 2644A 26417 15B21 00A00

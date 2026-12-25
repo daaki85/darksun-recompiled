@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Entry lists for the mod's last helpers, two entries more** (Shattered Lands). Both are in the helper's pages of the save window, met
+while the Grey Isles' rebuilt talks were played here. **Dev**: `entries/ds1o-d1ce379f`.
+
 **The spells window of the wide creation board keeps up on a slow computer** (both games). On a very busy computer the window could turn
 past the page with the spells you can pick, or open at a level you can't pick from yet, and after `DONE` the program could stop after
 one of your spells and leave the rest for you to pick again. It now waits for the window to be drawn and for each of its own clicks to be taken.
