@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The wide map stays on a busy computer** (both games). When other programs held the computer for a moment, one drawing of the map could take
+over half a second, and the wide view gave way to the small picture with plain borders. On a still map, such as a fight waiting for your move, it stayed
+so until something moved. Time that other programs take no longer counts, and a map that did give way comes back by itself after three seconds (#377).
+**Dev**: `wide_pass_tick` and `map_when_rested` in `runtime/wide.c`, `runtime/host_thread.c`, `tests/wide_rest.c`.
+
 **The buttons of the mod's pages light up** (both games). In the Journal, the world map, the Keys page and the calendar a button lights up
 under the pointer, as the games' own do, and sinks while the mouse is held on it. **Dev**: each button's two looks follow the pages in `PAG1`
 ([WIDE-SCREENS](docs/WIDE-SCREENS.md#merchants-calendar)); `draw_page` in `runtime/calendar.c`, `tests/calendar.c`.
