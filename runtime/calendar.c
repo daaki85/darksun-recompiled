@@ -83,7 +83,7 @@ static void read_rect(SDL_RWops *f, Button *b)
 static int read_months(SDL_RWops *f, Book *book)
 {
     static const int keys[MONTH_BUTTONS] = { KEY_LEFT, KEY_HOME, KEY_RIGHT, KEY_NONE };
-    Button b[MONTH_BUTTONS];
+    Button b[MONTH_BUTTONS] = { { 0 } };     /* (no looks in this packet) */
     book->count = MONTHS;
     book->first = SDL_ReadU8(f);
     for (int i = 0; i < MONTH_BUTTONS; ++i) { read_rect(f, &b[i]); b[i].key = keys[i]; }
