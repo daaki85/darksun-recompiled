@@ -118,7 +118,7 @@ place matches anything. A pixel inside a window that happens to equal the map st
 clearing only runs inward from the outside.
 
 The Obsidian Edition's game menu (10500, 304×184 at 8,8) covers the game's HUD, so what its edge leaves of the HUD is cleared
-like the map (`over_hud`), the flames of the map's menu button with it (`menu_button`: they move while the menu is up). The
+like the map (`over_hud`), and so is the map the menu puts back where its button on the map was (`before_map`). The
 options (16500) take the menu's place in the window list with the menu still drawn under them: its box is kept while they are up (`menu_box`).
 
 ### The learn, train and dual-class windows

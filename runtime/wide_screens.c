@@ -446,9 +446,6 @@ static void read_menu_line(CPU *cpu,unsigned ds,unsigned at,char out[52])
 
 enum { MENU_WINDOW=10500, OPTIONS_WINDOW=16500 };   /* the game menu; the options it opens */
 static PanelRect menu_box;                          /* the menu's, while the game's screen still has it drawn */
-/* The map's menu button (28x16, both games), lit from the menu's opening on: the Obsidian Edition's
- * bigger menu covers it but for a corner. */
-static const PanelRect menu_button={10,10,28,16};
 enum { LOOK_WINDOW=3020, LOOK_SIZE=700 };
 static char look_text[LOOK_SIZE],look_details[LOOK_SIZE];
 
@@ -1621,7 +1618,7 @@ int wide_screen_pointer_scale(void)
 }
 
 void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,const uint8_t *pointer,
-                      const uint16_t *before)
+                      const uint16_t *before, const uint16_t *map)
 {
     if (windows.count) {
         static uint8_t mask[64000];
@@ -1629,14 +1626,9 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
         int over=0;
         for (unsigned i=0;i<windows.count;i++) over|=windows.over_hud[i];
         if (before && over) {
-            /* (the button's flames, red well above blue, are none of the menu's stone: the map's here) */
-            memcpy(under,before,sizeof under);
-            for (int y=menu_button.y;y<menu_button.y+menu_button.h;y++)
-                for (int x=menu_button.x;x<menu_button.x+menu_button.w;x++) {
-                    int i=y*320+x;
-                    uint32_t c=palette[live[i]];
-                    if (before[i]&WINDOW_HUD && (int)(c>>16&255)-(int)(c&255)>60) under[i]=live[i];
-                }
+            /* (The menu puts the map back where its button on the map was, and covers all but a corner of
+             * that: the map's there too, or it stood bright beside the dimmed map) */
+            for (int i=0;i<64000;i++) under[i]=before[i]&WINDOW_HUD && map[i]==live[i] ? live[i] : before[i];
             before=under;
         }
         window_mask(&windows,live,before,mask);
