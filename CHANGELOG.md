@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The mod's bigger game menu works here** (both games). A click on one of the game's own buttons in it ended the program with
+"Stack overflow!", and in the wide view the menu was cut off round the options window and a corner of the map's menu button showed
+beside its frame. **Dev**: `jump_table` in `tools/find_funcs.py` reads the mod's own search in the menu's click routine;
+`over_hud` in `runtime/wide_windows.c` and `menu_box` in `runtime/wide_screens.c`; the test case `mod-game-menu`. The entry
+lists for the mod's helpers are as they were.
+
 **The spells window of the wide creation board no longer stays at too high a level when the game is slow to take clicks** (both games). The window opens at
 its highest level, and the program clicks `LEVEL` down to the level you pick from. It gave up after nine clicks, also when the game had
 taken none of them. It now counts only the clicks the game took, and gives up after 30 seconds: `LEVEL` is then yours to click. **Dev**: `pick_autoclick`

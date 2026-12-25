@@ -13,6 +13,7 @@ enum { WINDOW_SCALE = 5, WINDOW_LEFT = (1920-320*5)/2, WINDOW_TOP = (1080-200*5)
 typedef struct {
     PanelRect boxes[WINDOW_STACK];
     uint8_t bare[WINDOW_STACK];     /* a box with no drop shadow: no margin round it */
+    uint8_t over_hud[WINDOW_STACK]; /* drawn over the game's HUD: what its edge leaves of the HUD is the map's */
     unsigned count;
     int scale, left, top;
 } WindowStack;
@@ -29,7 +30,7 @@ void window_zoom(WindowStack *stack);
  * (taken as the map in the shadow, in a box only if the picture shows that
  * index) or 0xFFFF when that is not known (the map either way); WINDOW_HUD with
  * its index on the game's HUD: kept in a box (the Ravager status box overlaps full-screen
- * windows), cleared where it is unchanged in the shadow's margin (a strip of the fight's
+ * windows) that isn't over_hud, cleared where it is unchanged in the shadow's margin (a strip of the fight's
  * status box showed above a menu that covers the rest);
  * NULL keeps every box whole. */
 void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *before, uint8_t *mask);
