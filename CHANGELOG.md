@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Travel by the world map** (both games). In the mod's world map a click on a place the party has been to shows how far it is, and TRAVEL
+takes it there, area by area, with the hours on the calendar; foes who see it on the way stop the trip. The map lights up the place under
+the pointer. **Dev**: the entry lists of the mod's new helpers (`entries/`); no code of this program but the pages' buttons below.
+
 **The wide map stays on a busy computer** (both games). When other programs held the computer for a moment, one drawing of the map could take
 over half a second, and the wide view gave way to the small picture with plain borders. On a still map, such as a fight waiting for your move, it stayed
 so until something moved. Time that other programs take no longer counts, and a map that did give way comes back by itself after three seconds (#377).
