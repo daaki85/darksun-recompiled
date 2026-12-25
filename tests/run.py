@@ -186,7 +186,7 @@ def run_case(path, update, root=ROOT):
     problems = []
     try:
         result = subprocess.run(cmd, cwd=root, env=env, capture_output=True, text=True,
-                                timeout=case['seconds'] + 60)
+                                timeout=case['seconds'] + 60 + 150*case.get('input', '').count(':wait='))
         log = result.stderr
         if result.returncode != case.get('exit', 0):   # (an engine that failed after the checks were met)
             problems.append(f'the program exited with code {result.returncode}, wanted {case.get("exit", 0)}')

@@ -296,7 +296,7 @@ static void parse_input(const char *s)
     while (s && *s && (size_t)g_nacts < sizeof g_acts / sizeof *g_acts) {
         while (*s == ' ') s++;
         Act *a = &g_acts[g_nacts];
-        char what[64];
+        char what[64], state[50];
         if (sscanf(s, "%lf:%63[^ ]", &a->t, what) != 2) break;
         if (!strncmp(what, "key=", 4)) { snprintf(a->what, sizeof a->what, "%s", what + 4); a->a = -1; }
         else if (sscanf(what, "wideclick=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@wideclick");
@@ -307,6 +307,9 @@ static void parse_input(const char *s)
         else if (sscanf(what, "rdrag=%d,%d,%d,%d", &a->a, &a->b, &a->c, &a->d) == 4) strcpy(a->what, "@rdrag");
         else if (sscanf(what, "mdrag=%d,%d,%d,%d", &a->a, &a->b, &a->c, &a->d) == 4) strcpy(a->what, "@mdrag");
         else if (sscanf(what, "move=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@move");
+        /* wait=picks/N, board, window/ID: the script's clock stands until the creation board is there
+         * (wide_creation_reached), so a slow computer gets its next click when a player would give it */
+        else if (sscanf(what, "wait=%49[a-z]/%d", state, &a->a) >= 1) snprintf(a->what, sizeof a->what, "@wait:%s", state);
         /* The window steps (pointer_test.h): window pixels, through the window system and SDL as a hand's
          * input comes. -1 for a coordinate is the window's far edge. */
         else if (sscanf(what, "winmove=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@winmove");
@@ -415,16 +418,39 @@ static int win_step(Act *a, double now)
     return 1;
 }
 
+/* A click the script holds a moment, through the queue as a hand's is: a game kept from reading its mouse
+ * by a busy computer still finds the press there (one set on the button alone was gone in 120 ms). */
+static void script_click(int x, int y, int button)
+{
+    g_mx = x; g_my = y; mouse_button(button);
+}
+
+static double g_script_late;     /* (how long the script has stood at its wait steps in all) */
+static int g_script_waiting;     /* (it stands at one now) */
+enum { SCRIPT_WAIT_MAX = 150 };   /* (seconds one wait stands at most: past it the script goes on, and the case's checks tell) */
+
 static void run_actions(double now, int realtime)
 {
+    static double wait_since;
     static double release_mouse, release_key;
     static SDL_Scancode held_key;
-    if (release_mouse && now >= release_mouse) { g_mb = 0; release_mouse = 0; }
+    if (release_mouse && now >= release_mouse) { mouse_button(0); release_mouse = 0; }
     if (release_key && now >= release_key) { key(held_key, 0, SDL_GetModState()); release_key = 0; }
     win_releases(now);
-    while (g_next_act < g_nacts && g_acts[g_next_act].t <= now) {
-        Act *a = &g_acts[g_next_act++];
-        fprintf(stderr, "[input] %.1fs %s\n", now, a->what);
+    while (g_next_act < g_nacts && g_acts[g_next_act].t <= now - g_script_late) {
+        Act *a = &g_acts[g_next_act];
+        if (!strncmp(a->what, "@wait:", 6)) {
+            if (!wait_since) wait_since = now;
+            int there = wide_creation_reached(a->what + 6, a->a);
+            g_script_late = now - a->t;                   /* (the clock at this step's own time) */
+            g_script_waiting = !there && now - wait_since < SCRIPT_WAIT_MAX;
+            if (g_script_waiting) return;
+            fprintf(stderr, "[input] %.1fs %s %d: %s after %.1f s\n", a->t, a->what, a->a, there ? "there" : "NOT there", now - wait_since);
+            wait_since = 0; g_next_act++;
+            continue;
+        }
+        g_next_act++;
+        fprintf(stderr, "[input] %.1fs %s\n", now - g_script_late, a->what);
         if (win_step(a, now)) continue;
         if (strstr(a->what, "click") || strstr(a->what, "move") || strstr(a->what, "drag"))
             hand_in_charge = 0;                 /* (a scripted game point: the script has the mouse now) */
@@ -444,11 +470,11 @@ static void run_actions(double now, int realtime)
             int x, y;
             if (wide_enabled() && (wide_mouse(a->a, a->b, &x, &y) || wide_rim_point(a->a, a->b, &x, &y))) { g_mx = x; g_my = y; }
         } else if (!strcmp(a->what, "@click")) {
-            g_mx = a->a; g_my = a->b; g_mb = 1;
+            script_click(a->a, a->b, 1);
             if (realtime) release_mouse = now + 0.120;
-            else { SDL_Delay(120); g_mb = 0; }
+            else { SDL_Delay(120); mouse_button(0); }
         } else if (!strcmp(a->what, "@rclick")) {
-            g_mx = a->a; g_my = a->b; g_mb = 2; SDL_Delay(120); g_mb = 0;
+            script_click(a->a, a->b, 2); SDL_Delay(120); mouse_button(0);
         } else if (!strcmp(a->what, "@rdrag")) {         /* the right button held from one point to another: the game's pop-up menus */
             g_mx = a->a; g_my = a->b; g_mb = 2; SDL_Delay(300); g_mx = a->c; g_my = a->d; SDL_Delay(300); g_mb = 0;
         } else if (!strcmp(a->what, "@mdrag")) {         /* the middle button held from one point to another: the mod drags the map with it */
@@ -818,6 +844,10 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 previous_present = end;
             }
         } else {
+            /* (a script that waits takes no shots, and nothing else draws here: the creation board's window
+             * looks at its page only when drawn) */
+            static double next_look;
+            if (g_script_waiting && !bench && now >= next_look) { wide_present(wide_pixels); next_look = now + 0.1; }
             if (bench) {
                 uint64_t begin = host_us();
                 if (wide_present(wide_pixels))
@@ -825,13 +855,14 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             }
             SDL_Delay(16);
         }
-        if (shots && now >= next_shot) {
+        double script = now - g_script_late;      /* (the shots and the run's end keep the script's time) */
+        if (shots && script >= next_shot) {
             char p[1024];
             snprintf(p, sizeof p, "%s/shot_%03d.bmp", shots, shot++);
             vga_save_bmp(p);
             next_shot += 1.0;
         }
-        if (seconds > 0 && now >= seconds) {
+        if (seconds > 0 && script >= seconds) {
             fprintf(stderr, "[host] %.0f s are up; %lu retraces waited on\n", seconds, g_vga_frames);
             { extern void far_heap_log(void); far_heap_log(); }
             { extern void recomp_trace_dump(const char *); recomp_trace_dump("timeout"); }
