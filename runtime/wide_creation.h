@@ -68,6 +68,10 @@ void wide_creation_tick(CPU *cpu);
  * keyboard from the game: E, the character screen's own key for EFFECTS, turned the window into that
  * page, which nothing closes there (24 December 2026). The mouse does everything the window has. */
 int wide_creation_window(void);
+/* A script's wait step (host.c): the board has come to WHAT. "picks": its own spells window is up at the page
+ * the turn allows, N spells picked; "board": the board itself, no window over it; "window": the game's
+ * window N is up after DONE. */
+int wide_creation_reached(const char *what, int n);
 /* The creation board is up (not a pick list over it). */
 int wide_creation_board(void);
 /* How large the board's pixels are drawn now (the pointer drawn off the board, wide_pointer.h). */

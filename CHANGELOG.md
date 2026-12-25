@@ -6,6 +6,13 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**The spells window of the wide creation board keeps up on a slow computer** (both games, #365). On a very busy computer the window could turn
+past the page with the spells you can pick, or open at a level you can't pick from yet, and after `DONE` the program could stop after
+one of your spells and leave the rest for you to pick again. It now waits for the window to be drawn and for each of its own clicks to be taken.
+**Dev**: `pick_autoclick` in `runtime/wide_creation.c`. A script's `click=` and `rclick=` go through the same queue as a player's: a
+press set only for 120 ms was lost when the game didn't read its mouse in that time, which failed `sl-mod-board-spells` on GitHub. The new step
+`wait=` stops a script's clock until the creation board is ready, and both games' spells tests use it.
+
 **Magic gear that gives light, in the wide view** (both games, #364). The mod's weapons of fire, the Fire Ruby, the Light of Dawn and the
 Crystal Sword light the whole wide map here as they do in DOSBox. The last two shine blue-white, smaller than the Eternal Light
 Coin: the mod's two new kinds of light, 7 and 8. **Dev**: `light_world` in `runtime/wide.c`, for helpers with the mark `COOL`;

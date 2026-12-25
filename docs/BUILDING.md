@@ -156,6 +156,7 @@ runtime is compiled for Windows.
 
 `--headless --seconds 20 --shots build/shots` runs it without a window and
 saves the screen once a second; `--input "3:key=ESC 5:click=160,100"`
-scripts keys and clicks. Addresses the game reached that no translated
+scripts keys and clicks, and `73:wait=picks/0` stops the script's clock until the creation board's own
+spells window is ready (`parse_input` in `runtime/host.c` has every step). Addresses the game reached that no translated
 function covered are written to `build/ds1/misses.txt`; `tools/rebuild.sh`
 feeds them back in.
