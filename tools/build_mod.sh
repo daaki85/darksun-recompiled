@@ -77,8 +77,7 @@ sh tools/entries.sh seed build/$B "$MOD"
 # ended with "Stack overflow!" (2026-11-29, a helper only 16 bytes longer); the convergence runs
 # find misses, not those.
 if [ ! -d "entries/$B-$(md5sum "$MOD/dos/$HELPER" | cut -c1-8)" ]; then
-  python3 tools/entries_carry.py resolve entries/$B-*/carry.txt --mod-dos "$MOD/dos" --tag $B --out build/$B \
-    --tsr-load "$(python3 -c "import json,sys; print('%X' % json.load(open(sys.argv[1]))['tsr']['load'])" build/$B/layout.json)"
+  python3 tools/entries_carry.py resolve entries/$B-*/carry.txt --mod-dos "$MOD/dos" --tag $B --out build/$B --layout build/$B/layout.json
 fi
 # The helper's routines the finder can't follow to (DSCLOG2's install reaches them through a segment
 # it works out; both helpers' handlers go into the vectors at run time, and their tails' code is

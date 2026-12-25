@@ -9,6 +9,10 @@ that shows the Merchants' Calendar over the paused game now shows any pages the 
 keys, and a button can ask the Loader for the next page. A Loader from before this still opens its calendar. **Dev**: the `PAG1`
 packet in `runtime/calendar.c` ([WIDE-SCREENS](docs/WIDE-SCREENS.md#merchants-calendar)), `tests/calendar.c`.
 
+**A newer mod no longer stops Wake of the Ravager as it starts** (both games' lists). For a mod newer than the program, the program carries the
+lists of older ones over. The addresses in the game's overlays were moved all alike, but a helper of another size has each overlay in another place,
+and one wrong address stopped Wake at its start. They now go with their own overlay. **Dev**: `@mod<N>+Xh` in `carry.txt` (`tools/entries_carry.py`).
+
 **The spells window of the wide creation board no longer stays at too high a level when the game is slow to take clicks** (both games). The window opens at
 its highest level, and the program clicks `LEVEL` down to the level you pick from. It gave up after nine clicks, also when the game had
 taken none of them. It now counts only the clicks the game took, and gives up after 30 seconds: `LEVEL` is then yours to click. **Dev**: `pick_autoclick`
