@@ -1,10 +1,10 @@
-# The mod's bigger game menu (gamepatch.big_menu): a save loaded, Tab, and its Character button. The mod's own
+# The mod's bigger game menu (gamepatch.big_menu): a save loaded, Escape, and its Character button. The mod's own
 # search in the menu's click routine hid the routine's switch from the finder, and a click on
-# Character ended the program with "Stack overflow!" (2026-12-25). With a mod from before that menu
-# the click falls on the menu's frame and the case checks no more than that.
+# Character ended the program with "Stack overflow!" (2026-12-25). With a mod from before that menu,
+# or from before Escape opened it, the click falls beside the buttons and the case checks no more than that.
 game = "ds1o"
 seconds = 100
-input = "20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,106 41:click=160,106 50:click=130,46 56:click=250,48 80:key=Tab 85:click=59,49 92:key=ESC"
+input = "20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,106 41:click=160,106 50:click=130,46 56:click=250,48 80:key=ESC 85:click=59,49 92:key=ESC"
 screen = [
   { at = 78, min_colours = 90 },
   { at = 84, min_colours = 60 },

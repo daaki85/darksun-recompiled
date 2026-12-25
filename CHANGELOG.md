@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The mouse wheel moves through the mod's Journal** (both games). In the Loader's pages over the paused game the wheel does what
+Up and Down do, so it picks the quest or talk above or below, and the list follows. The mod's game menu opens with Escape now, in place
+of the question EXIT: SAVE GAME?; no entry lists change with it. **Dev**: `display` in `runtime/calendar.c`, `tests/calendar.c`; the test plays that open the menu
+press Escape.
+
 **The mod's bigger game menu works here** (both games). A click on one of the game's own buttons in it ended the program with
 "Stack overflow!", and in the wide view the menu was cut off round the options window and a corner of the map's menu button showed
 beside its frame. **Dev**: `jump_table` in `tools/find_funcs.py` reads the mod's own search in the menu's click routine;

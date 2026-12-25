@@ -140,7 +140,7 @@ def case_list():
                       'window': f'{w}x{h}', 'extra': ['--settle', '0.4'],
                       'steps': [f'0:winmove={w * 3 // 4},{h // 3}', '1:winshot=map-rest', f'2:key={inv_key}',
                                 '4:winshot=sheet-rest', '5:winshot=sheet-rest-2', f'6:winclick={w * 3 // 4},{h // 3}',
-                                '8:key=ESC', '10:winshot=map-back', f'11:winmove={w // 5},{h // 2}', '12:key=TAB',
+                                '8:key=ESC', '10:winshot=map-back', f'11:winmove={w // 5},{h // 2}', '12:key=ESC',
                                 '14:winshot=menu-rest', '15:key=ESC', '17:winshot=map-again']})
     return cases
 
