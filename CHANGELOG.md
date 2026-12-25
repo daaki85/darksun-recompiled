@@ -11,6 +11,12 @@ of a talk's two stone boxes show the dimmed map behind them, not a few of its br
 (`runtime/wide.c`), `TALK_CORNER` in `wide_screen_draw` (`runtime/wide_screens.c`), `CONVERSATION_CORNER` in `runtime/conversation_art.c`,
 `tests/wide_window_closing.c`.
 
+**Arrows, thrown weapons and spell bolts are seen in flight** (both games). A bow was drawn and the foe was hit, with nothing seen between:
+the games' flight has no timer, so here it was over between two pictures, and the wide view, which draws the map itself, left it out as well.
+Each step now takes 2 ms, DOSBox's pace (a shot across the street about a twentieth of a second), and the wide view shows it.
+**Dev**: `flight_steps` in `tools/lift.py` (Shattered Lands 82314h, Wake of the Ravager 8F0BEh in DSUN.EXE), `flight_step` in `runtime/bios.c`,
+`wide_flight_step` in `runtime/wide.c`.
+
 **The mouse wheel moves through the mod's Journal** (both games). In the Loader's pages over the paused game the wheel does what
 Up and Down do, so it picks the quest or talk above or below, and the list follows. The mod's game menu opens with Escape now, in place
 of the question EXIT: SAVE GAME?; no entry lists change with it. **Dev**: `display` in `runtime/calendar.c`, `tests/calendar.c`; the test plays that open the menu
