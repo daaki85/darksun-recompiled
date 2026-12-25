@@ -64,8 +64,27 @@ handler:
             subprocess.run(['nasm', '-f', 'bin', '-o', str(Path(folder, 'DSCLOG2.EXE')), str(source)], check=True)
             carry = Path(folder, 'carry.txt')
             carry.write_text(''.join(f'misses @{name}+0.0000\n' for name in ('table', 'mark', 'handler')))
-            got, kept, lost = entries_carry.resolve([carry], folder, 'ds2o', 0xB010)
+            got, kept, lost = entries_carry.resolve([carry], folder, 'ds2o', {'tsr': {'load': 0xB010}, 'modules': []})
             self.assertEqual((got['misses'], kept, lost), (['B0104'], 1, 2))
+
+    def test_an_address_in_a_module_goes_with_its_module(self):
+        # (a helper 2.5 KB longer had the modules fitted another way: an entry carried past the helper's end by the
+        # same amount as the others ran over the BIOS's stubs, and Wake of the Ravager ended as it started, 2026-12-25)
+        def layout(*places):
+            return {'tsr': {'load': 0xB010}, 'modules': [{'index': n, 'seg': seg, 'size': 0x100} for n, seg in enumerate(places)]}
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder, 'dsclog2.asm')
+            source.write_text("bits 16\nsection mz start=0\ndb 'MZ'\ntimes 6 db 0\ndw 1\ntimes 6 db 0\n"
+                              "section image follows=mz vstart=0\nentry:\n    ret\n")
+            subprocess.run(['nasm', '-f', 'bin', '-o', str(Path(folder, 'DSCLOG2.EXE')), str(source)], check=True)
+            lists = Path(folder, 'ds2o-new')
+            lists.mkdir()
+            Path(lists, 'misses.txt').write_text('01234\nC8010\n90020\nB8000\n')
+            self.assertEqual(entries_carry.save(str(lists), folder, layout(0xC800, 0x9000)), (3, 1))
+            old = Path(folder, 'old.txt')
+            old.write_text('# helper 00000000, loaded at B010h (tools/entries_carry.py)\nmisses @end+30h\nmisses 98008\nmisses 05678\n')
+            got, _, lost = entries_carry.resolve([str(lists / 'carry.txt'), old], folder, 'ds2o', layout(0x9800, 0xD000))
+            self.assertEqual((got['misses'], lost), (['01234', '98010', 'D0020', '05678'], 2))
 
 
 if __name__ == '__main__':
