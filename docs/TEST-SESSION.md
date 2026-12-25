@@ -59,7 +59,7 @@ mouse event in `dsun.log` (beside `dsun.exe`); that log settles it.
    combat log. Watch the Loader's dice log fill.
 5. **Screens.** V, I, U, E and M (the overhead map: the mod's key for it, as it drops O), and Escape out of each; the inventory's
    THAC0 per weapon; the Effects screen's kit lines.
-6. **Save and load.** Escape, SAVE, a row, a name, SAVE: the game saves
+6. **Save and load.** F3, SAVE, a row, a name, SAVE: the game saves
    and exits (that is the game's EXIT menu). Start again, LOAD SAVED GAME,
    PgDn and PgUp between the pages, load the save.
 7. **After the fight**, into the pens: talk to people, the Trustee, a shop. Celgor, if he won the

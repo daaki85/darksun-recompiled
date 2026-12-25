@@ -294,7 +294,8 @@ On a click the Loader atomically replaces those bytes with a packet. All its num
 
 A target is a page, `FFFFh` to close, or `8000h` + a number to ask the Loader. For an ask the window writes `R` and
 the 16-bit number, keeps the page shown and waits for the next packet, marked as an answer. An answer that comes after
-the player closed the screen shows nothing. Escape always closes. Closing restores the layout bytes.
+the player closed the screen shows nothing. The mouse wheel is Up and
+Down. Escape always closes. Closing restores the layout bytes.
 
 The Loader's calendar, world map and menu pages all open this way. A Loader from before `PAG1` sends `TYR1`: a byte
 for wide mode, a zero-based month byte, four button rectangles and twelve RGB24 pages.

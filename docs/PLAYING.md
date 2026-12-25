@@ -462,7 +462,7 @@ music and without the CD's speech and scenes.)
   later): click the date in the combat log. The game pauses and the calendar opens in the game
   window at today's month; Left and Right (or its buttons) turn the months, Home goes back to today,
   and Done or Escape resumes play. In the wide view the festivals are beside the month.
-- **The keys** are the games' own: Escape for the menus, the games' letter
+- **The keys** are the games' own: Escape for the menus (with the Obsidian Edition, the game menu), the games' letter
   shortcuts (such as E for Effects) and so on, as in the manuals. Holding
   **Shift** during the intro of *Wake of the Ravager* skips it, as the game
   itself allows.
@@ -475,7 +475,8 @@ music and without the CD's speech and scenes.)
 the save. **F2** opens the load window. Neither game saves in a fight. With the Obsidian Edition, **F5** saves at
 once and **F9** loads ([its saves](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/PLAYING-WITH-THE-MOD.md#saving-and-loading)).
 
-**To save and leave *Shattered Lands***, press Escape for the exit menu ("Exit: save game?"), choose SAVE,
+**To save and leave *Shattered Lands***, press **F3** for the exit menu ("Exit: save game?"; without the Obsidian
+Edition, Escape opens it too), choose SAVE,
 then pick a slot and name the save. **Saving from that menu closes the game**: it exits to DOS, which here
 closes the program. To go on, start the game again and choose LOAD SAVED GAME on the title menu.
 
