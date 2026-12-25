@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Pages from the Loader, not the calendar alone** (both games, with the mod's world map and new game menu). The window
+that shows the Merchants' Calendar over the paused game now shows any pages the Loader sends, with their own buttons and
+keys, and a button can ask the Loader for the next page. A Loader from before this still opens its calendar. **Dev**: the `PAG1`
+packet in `runtime/calendar.c` ([WIDE-SCREENS](docs/WIDE-SCREENS.md#merchants-calendar)), `tests/calendar.c`.
+
 **The ADD list with a card of the chosen character** (both games, with the mod). The mod's new list of saved characters works here as it does in
 DOSBox. **Dev**: `entries/ds1o-675060cf` and `entries/ds2o-3bda9151`, for the mod's helpers with the card; `tools/converge_mod.sh` opens the list.
 
