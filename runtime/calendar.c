@@ -223,8 +223,10 @@ static void display(TitleBar *bar, SDL_Renderer *ren, SDL_Texture *tex, Book *bo
             if (e.key.keysym.sym == SDLK_ESCAPE) break;
             hit = button_of_key(book, page, e.key.keysym.sym);
         }
-        if (e.type == SDL_MOUSEWHEEL && e.wheel.y)      /* (the wheel is Up and Down) */
-            hit = button_of_key(book, page, e.wheel.y > 0 ? SDLK_UP : SDLK_DOWN);
+        if (e.type == SDL_MOUSEWHEEL && e.wheel.y) {    /* (the wheel is Up and Down, turned the way the map's zoom reads it) */
+            int up = (e.wheel.y > 0) != (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED);
+            hit = button_of_key(book, page, up ? SDLK_UP : SDLK_DOWN);
+        }
         if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT)
             down = button(book, page, e.button.x, e.button.y);
         if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT) {

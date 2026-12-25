@@ -77,7 +77,8 @@ static int loader(void *arg)
     SDL_snprintf(part, sizeof part, "%s.part", name);
     while (SDL_AtomicGet(&pause_state) != PAUSED) SDL_Delay(2);
     SDL_Event wheel = { .type = SDL_MOUSEWHEEL };
-    wheel.wheel.y = -1;
+    wheel.wheel.y = wide ? 1 : -1;           /* (the second time on a mouse that reports its wheel flipped) */
+    wheel.wheel.direction = wide ? SDL_MOUSEWHEEL_FLIPPED : SDL_MOUSEWHEEL_NORMAL;
     SDL_PushEvent(&wheel);
     for (;;) {
         FILE *f = fopen(name, "rb");
