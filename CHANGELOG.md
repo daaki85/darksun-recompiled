@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The spells window of the wide creation board no longer stays at too high a level when the game is slow to take clicks** (both games). The window opens at
+its highest level, and the program clicks `LEVEL` down to the level you pick from. It gave up after nine clicks, also when the game had
+taken none of them. It now counts only the clicks the game took, and gives up after 30 seconds: `LEVEL` is then yours to click. **Dev**: `pick_autoclick`
+in `runtime/wide_creation.c`, `own_page` in `tests/wide_done_search.c` (#366).
+
 **The spells window of the wide creation board keeps up on a slow computer** (both games). On a very busy computer the window could turn
 past the page with the spells you can pick, or open at a level you can't pick from yet, and after `DONE` the program could stop after
 one of your spells and leave the rest for you to pick again. It now waits for the window to be drawn and for each of its own clicks to be taken.

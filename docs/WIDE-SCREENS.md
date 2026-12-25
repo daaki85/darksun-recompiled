@@ -178,7 +178,7 @@ slot, once a spell, as the helpers do. That slot is the one whose creature came 
 (VIEW CHARACTER, 11500, nothing over it) was last read: the game makes it on NEW, before the board
 (the sequel a moment after), and is looked for until it shows; EDIT gives none and no button. The
 window opens at its highest page: LEVEL is clicked for the player until the spell in its first
-place is of a level the turn allows (`pick_autoclick`), and a spell above it is taken back and the
+place is of a level the turn allows (`pick_autoclick`: nine clicks that the game took, 30 seconds at most), and a spell above it is taken back and the
 window opened again. What each window changed is put back once the picks end: the slot's known
 spells (SL a byte a spell at DS less B56h, 168h + 8Ah a member; the sequel's bits at DS + 3D62h
 less 47E0h, 39Ch + 15 a member), its sheet (the mod's new spells are bits there: SL +45h 10h, 20h,
