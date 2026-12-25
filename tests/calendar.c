@@ -53,7 +53,7 @@ static void solid(FILE *f, int colour)
     while (n--) fputc(colour, f);
 }
 
-/* COUNT pages of the colours COLOUR, COLOUR + 1...; each has one button on KEY, to TARGET. */
+/* COUNT pages of the colours COLOUR, COLOUR + 1...; each has one button on KEY, to TARGET, its looks 100 more and 200 more. */
 static void pages(const char *name, int answer, int count, int key, int target, int colour)
 {
     FILE *f = fopen(name, "wb");
@@ -66,7 +66,34 @@ static void pages(const char *name, int answer, int count, int key, int target, 
         le16(f, target); fputc(key, f);
     }
     for (int i = 0; i < count; ++i) solid(f, colour + i);
+    for (int i = 0; i < count; ++i)
+        for (int look = 1; look <= 2; ++look)
+            for (int n = 0; n < 11*11*3; ++n) fputc(colour + i + look*100, f);
     fclose(f);
+}
+
+/* The pointer to X, Y, then the left button pressed there (PRESS), then Escape. */
+typedef struct { int x, y, press; } Hand;
+
+static int hand(void *arg)
+{
+    const Hand *to = arg;
+    while (SDL_AtomicGet(&pause_state) != PAUSED) SDL_Delay(2);
+    SDL_Event e = { .type = SDL_MOUSEMOTION };
+    e.motion.x = 15; e.motion.y = 15;
+    SDL_PushEvent(&e);
+    SDL_Delay(30);
+    if (to->press) {
+        SDL_Event b = { .type = SDL_MOUSEBUTTONDOWN };
+        b.button.button = SDL_BUTTON_LEFT; b.button.x = 15; b.button.y = 15;
+        SDL_PushEvent(&b);
+        SDL_Delay(30);
+    }
+    e.motion.x = to->x; e.motion.y = to->y;
+    SDL_PushEvent(&e);
+    SDL_Delay(120);
+    push(SDLK_ESCAPE);
+    return 0;
 }
 
 /* The Loader's part: the mouse wheel, turned down, asks for number 5 as Down does, its answer has two pages, Right turns to the second. */
@@ -158,6 +185,20 @@ int main(int argc, char **argv)
             calendar_poll(ren, NULL);
             assert((*(Uint32 *)surface->pixels & 0xffffff) == 0x292929);
             assert(mode(argv[1]) == (wide ? 'W' : 'C'));
+        }
+        /* A button lights up under the pointer, sinks while pressed, and is itself again once the pointer is off it. */
+        static const struct { Hand hand; int colour; } looks[] = {
+            { { 15, 15, 0 }, 120 }, { { 20, 10, 1 }, 220 }, { { 21, 15, 0 }, 20 }, { { 40, 40, 1 }, 20 } };
+        for (int i = 0; i < 4; ++i) {
+            pages(argv[1], 0, 1, KEY_RIGHT, 0, 20);
+            SDL_Delay(60);
+            SDL_Thread *mouse = SDL_CreateThread(hand, "hand", (void *)&looks[i].hand);
+            assert(mouse);
+            calendar_poll(ren, NULL);
+            SDL_WaitThread(mouse, NULL);
+            const Uint8 *row = (Uint8 *)surface->pixels + 15*surface->pitch;
+            assert((((Uint32 *)row)[15] & 0xff) == (Uint32)looks[i].colour);
+            assert((((Uint32 *)row)[21] & 0xff) == 20);
         }
         int before = SDL_AtomicGet(&ticks);
         SDL_Delay(20);

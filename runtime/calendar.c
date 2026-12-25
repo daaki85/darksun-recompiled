@@ -60,12 +60,13 @@ void calendar_init(void)
  *         a u8 count and its buttons: u16 left, top, right, bottom (inclusive), u16 target, u8 key.
  *         An answer of no pages closes the screen (the ask has done something in the game).
  *   TYR1  the calendar of an older Loader: u8 wide, u8 first page, four rectangles, for twelve pages.
- * Each ends with its pages' RGB24 pixels. */
+ * Then its pages' RGB24 pixels, and in PAG1 each button's two looks, page by page: its rectangle's pixels under
+ * the pointer, then pressed. */
 enum { MONTHS = 12, MONTH_BUTTONS = 4, MAX_PAGES = 64, MAX_BUTTONS = 64 };
 enum { CLOSE = 0xffff, ASK = 0x8000 };       /* targets: a page, CLOSE, or ASK + a number for the Loader */
 enum { KEY_NONE, KEY_LEFT, KEY_RIGHT, KEY_HOME, KEY_UP, KEY_DOWN, KEYS };
 
-typedef struct { int l, t, r, b, target, key; } Button;
+typedef struct { int l, t, r, b, target, key; size_t looks; } Button;    /* (looks: where in the pixels; 0 none) */
 typedef struct {
     int first, count, answer;
     int buttons[MAX_PAGES];
@@ -117,6 +118,20 @@ static int read_pages(SDL_RWops *f, Book *book)
     return 1;
 }
 
+/* Where each button's looks are, after the pages: the bytes of it all, or 0 for a button off its page. */
+static size_t place_looks(Book *book, int w, int h)
+{
+    size_t at = (size_t)book->count*w*h*3;
+    for (int page = 0; page < book->count; ++page)
+        for (int i = 0; i < book->buttons[page]; ++i) {
+            Button *b = &book->button[page][i];
+            if (b->r < b->l || b->b < b->t || b->r >= w || b->b >= h) return 0;
+            b->looks = at;
+            at += (size_t)(b->r - b->l + 1)*(b->b - b->t + 1)*3*2;
+        }
+    return at;
+}
+
 static void free_book(Book *book)
 {
     if (book) free(book->pixels);
@@ -130,15 +145,14 @@ static Book *read_book(int wide, int w, int h)
     if (!f) return NULL;
     char magic[4];
     Book *book = calloc(1, sizeof *book);
-    int ok = book && SDL_RWread(f, magic, 4, 1) == 1;
+    int ok = book && SDL_RWread(f, magic, 4, 1) == 1, months = ok && !memcmp(magic, "TYR1", 4);
     if (ok) {
-        int months = !memcmp(magic, "TYR1", 4);
         ok = (months || !memcmp(magic, "PAG1", 4)) && SDL_ReadU8(f) == wide
              && (months ? read_months(f, book) : read_pages(f, book));
     }
     if (ok) {
-        size_t bytes = (size_t)book->count*w*h*3;
-        ok = SDL_RWsize(f) - SDL_RWtell(f) == (Sint64)bytes
+        size_t bytes = months ? (size_t)MONTHS*w*h*3 : place_looks(book, w, h);
+        ok = (bytes || !book->count) && SDL_RWsize(f) - SDL_RWtell(f) == (Sint64)bytes
              && (!bytes || ((book->pixels = malloc(bytes)) && SDL_RWread(f, book->pixels, bytes, 1) == 1));
     }
     SDL_RWclose(f);
@@ -186,13 +200,23 @@ static const Button *button_of_key(const Book *book, int page, SDL_Keycode sym)
     return NULL;
 }
 
+/* The page as it is, the button B on it (or NULL) lit under the pointer or pressed. */
+static int draw_page(SDL_Texture *tex, const Book *book, int page, const Button *b, int pressed, int w, int h)
+{
+    if (SDL_UpdateTexture(tex, NULL, book->pixels + (size_t)page*w*h*3, w*3)) return 0;
+    if (!b || !b->looks) return 1;
+    SDL_Rect at = { b->l, b->t, b->r - b->l + 1, b->b - b->t + 1 };
+    return !SDL_UpdateTexture(tex, &at, book->pixels + b->looks + (pressed ? (size_t)at.w*at.h*3 : 0), at.w*3);
+}
+
 static void display(TitleBar *bar, SDL_Renderer *ren, SDL_Texture *tex, Book *book, int wide, int w, int h)
 {
-    int page = book->first, drawn = -1, asked = 0;
+    int page = book->first, asked = 0, x = -1, y = -1;       /* (x, y: the pointer, once it has moved) */
     uint64_t look = 0;
     int cursor = SDL_ShowCursor(SDL_QUERY);
     SDL_ShowCursor(SDL_ENABLE);
-    const Button *down = NULL;
+    const Button *down = NULL, *lit = NULL;
+    int drawn = -1, sunk = 0;                /* (the page, the button lit on it and whether pressed, as last drawn) */
     for (;;) {
         if (asked && host_us() >= look) {
             look = host_us() + 20000;
@@ -211,15 +235,25 @@ static void display(TitleBar *bar, SDL_Renderer *ren, SDL_Texture *tex, Book *bo
                 down = NULL;
             }
         }
-        if (page != drawn) {
-            if (SDL_UpdateTexture(tex, NULL, book->pixels + (size_t)page*w*h*3, w*3)) break;
-            drawn = page;
+        if (!SDL_HasEvent(SDL_MOUSEMOTION)) {                /* (a fast mouse's moves are read first, then one picture) */
+            const Button *under = button(book, page, x, y);
+            if (down && under != down) under = NULL;         /* (held and moved off: no other lights up, as in the games) */
+            if (page != drawn || under != lit || !!down != sunk) {
+                if (!draw_page(tex, book, page, under, !!down, w, h)) break;
+                drawn = page;
+                lit = under;
+                sunk = !!down;
+            }
+            game_present(bar,ren,tex,NULL,w,h);
+            bios_status();
         }
-        game_present(bar,ren,tex,NULL,w,h);
-        bios_status();
         SDL_Event e;
         if (!SDL_WaitEventTimeout(&e, asked ? 10 : 50)) continue;
-        if (game_event(bar,&e,w,h,1)) continue;
+        if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_LEAVE) x = y = -1;
+        if (game_event(bar,&e,w,h,1)) {      /* (the frame's: the pointer is off the page) */
+            if (e.type == SDL_MOUSEMOTION) x = y = -1;
+            continue;
+        }
         const Button *hit = NULL;
         if (e.type == SDL_QUIT) {
             SDL_PushEvent(&e);
@@ -233,6 +267,14 @@ static void display(TitleBar *bar, SDL_Renderer *ren, SDL_Texture *tex, Book *bo
             int up = (e.wheel.y > 0) != (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED);
             hit = button_of_key(book, page, up ? SDLK_UP : SDLK_DOWN);
         }
+        if (e.type == SDL_MOUSEMOTION) {
+            x = e.motion.x;
+            y = e.motion.y;
+        }
+        if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
+            x = e.button.x;
+            y = e.button.y;
+        }
         if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT)
             down = button(book, page, e.button.x, e.button.y);
         if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT) {
@@ -243,7 +285,10 @@ static void display(TitleBar *bar, SDL_Renderer *ren, SDL_Texture *tex, Book *bo
         if (hit->target == CLOSE) break;
         if (asked) continue;                 /* (one ask at a time: its answer brings the next page) */
         if (hit->target >= ASK) asked = ask(hit->target - ASK);
-        else page = hit->target;
+        else {
+            page = hit->target;
+            down = NULL;
+        }
     }
     SDL_ShowCursor(cursor);
 }
