@@ -2095,12 +2095,23 @@ static void draw_panel(uint32_t *rgba)
 /* The window retains the clean canvas while the game is busy. Its pointer
  * still follows the hand on each display refresh. */
 static int draw_x, draw_y, draw_scale;
+enum { BARE_PAGE_US = 500000 };
 static int wide_background(uint32_t *rgba, int window)
 {
     if (!lock || !g_cpu) return 0;
     if (!window_lock()) return -1;
     int screen = picture.screen;
     int modal = screen==2 && wide_screen_open();
+    /* The game opens and closes a window with its bare page on show, and a
+     * script can have work to do before the map is back (ten heaps of coins
+     * laid down after a message: a quarter of a second). Keep the last canvas
+     * until the map or the next window is there. */
+    static uint64_t whole_at;
+    if (modal || (screen==1 && map.ready)) whole_at = host_us();
+    else if (screen==2 && whole_at && host_us() - whole_at < BARE_PAGE_US) {
+        SDL_UnlockMutex(lock);
+        return -1;
+    }
     uint32_t *pal = picture.palette;
     uint8_t *live = picture.pixels, *pointer = picture.tags;
     host_pointer = picture.pointer;
