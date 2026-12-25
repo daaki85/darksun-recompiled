@@ -273,12 +273,21 @@ def main(argv=None):
     shelf_draw = None
     quote_site = None
     sheet_sites = {}
+    flight_steps = {}
     if TAG in ('ds1', 'ds1o', 'ds2', 'ds2o'):
         sequel = TAG.startswith('ds2')
         damage = (img.layout.get('tsr') or {}).get('inventory_damage', {})
         if damage:
             panel_hooks[damage['wide_damage_begin']] = 3
             panel_hooks[damage['wide_damage_emit']] = 4
+        # A missile, a thrown weapon and a spell's bolt all fly in one loop with no timer in it: each
+        # of its 4-pixel steps is drawn, then the program waits a little (flight_step in runtime/bios.c).
+        flight, step = (0x8EC58, 0x8F0BE) if sequel else (0x81ED5, 0x82314)
+        for module in img.layout['modules']:
+            if module['file'] <= flight < step < module['file'] + module['size']:
+                delta = module['seg'] * 16 - module['file']
+                if img.mem[delta+step:delta+step+7] == bytes.fromhex('83 46 f8 04 c4 5e fc'):
+                    flight_steps[delta+flight] = step - module['file']
         # Ravager also services an open inventory from its outer event pump.
         if sequel and shop_waits:
             poll = res_base + 0x2A42F
@@ -474,6 +483,8 @@ def main(argv=None):
         if lin in sheet_sites:
             # The stock lift normally omits labels on straight-line instructions.
             lf.jump_tables[-2] = [cs * 16 + sheet_sites[lin][0]]
+        if lin in flight_steps:
+            lf.jump_tables[-3] = [cs * 16 + flight_steps[lin]]
         if resumes or lin in inside:                 # every instruction gets a label: the resume switch needs them
             lf.jump_tables[-1] = [cs * 16 + ip for ip in f['ips']]
         entry_ip = lin - cs * 16
@@ -594,6 +605,11 @@ def main(argv=None):
             if mark not in body:
                 raise ValueError(f'missing inventory text draw at {mark}')
             body = body.replace(mark, mark + f'\n    port_out8(cpu, PORT_WIDE_TEXT, {event});', 1)
+        if lin in flight_steps:
+            mark = f'L_{name}_{flight_steps[lin]:06X}:;'
+            if mark not in body:
+                raise ValueError(f'missing the flight step at {mark}')
+            body = body.replace(mark, mark + '\n    port_out8(cpu, PORT_FLIGHT_STEP, 0);', 1)
         if quote_site and lin == quote_site[0]:
             mark = f'L_{name}_{quote_site[1]:06X}:;'
             body = body.replace(mark, mark + '\n    port_out8(cpu, PORT_WIDE_TEXT, 7);', 1)
