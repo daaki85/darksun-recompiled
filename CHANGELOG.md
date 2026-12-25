@@ -6,6 +6,9 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**The ADD list with a card of the chosen character** (both games, with the mod). The mod's new list of saved characters works here as it does in
+DOSBox. **Dev**: `entries/ds1o-675060cf` and `entries/ds2o-3bda9151`, for the mod's helpers with the card; `tools/converge_mod.sh` opens the list (#370).
+
 **A newer mod no longer stops Wake of the Ravager as it starts** (both games' lists). For a mod newer than the program, the program carries the
 lists of older ones over. The addresses in the game's overlays were moved all alike, but a helper of another size has each overlay in another place,
 and one wrong address stopped Wake at its start. They now go with their own overlay. **Dev**: `@mod<N>+Xh` in `carry.txt` (`tools/entries_carry.py`, #371).
@@ -325,7 +328,8 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   DSCLOG `8b128806` and DSCLOG2 `e4a2c004` (#360; the mod's #1539, the weapon window and Wake's kits): `entries/ds1o-8b128806`,
   `entries/ds2o-e4a2c004`. DSCLOG `e9554c16` and DSCLOG2 `1833b3b3` (#362; the mod's #1553 and #1559, the view after a fight and travel
   time): `entries/ds1o-e9554c16`, `entries/ds2o-1833b3b3`. DSCLOG `d1ce379f` and DSCLOG2 `634df47f` (#364; the mod's #1579,
-  magic gear that gives light and creation's pick windows) are the helpers Obsidian Edition 2.22.0 ships.
+  magic gear that gives light and creation's pick windows): `entries/ds1o-d1ce379f`, `entries/ds2o-634df47f`. DSCLOG `675060cf` and
+  DSCLOG2 `3bda9151` (#370; the mod's #1601, the ADD list's card) are the helpers Obsidian Edition 2.22.0 ships.
   Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)
