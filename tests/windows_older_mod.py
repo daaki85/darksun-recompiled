@@ -47,7 +47,7 @@ def text(path):
 class Place:
     """A folder of games: the program's and the old mod's, side by side."""
     def __init__(self, base, a, mine):
-        self.base, self.a = Path(base).resolve(), a
+        self.base, self.a = Path(base).resolve() / 'g' / 'g', a      # (deeper than the program looks up, or it finds the other cases' mods)
         self.program, self.old = self.base / 'darksun-recompiled', self.base / OLD
         shutil.copytree(a.rel, self.program)
         self.own = self.program / 'obsidian-edition'
