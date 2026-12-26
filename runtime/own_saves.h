@@ -26,7 +26,8 @@
  *     by now. (Just after a save it has the same bytes as that, and there are programs that make one file of two such.)
  * What no program can rule out: on Windows, and on the few drives of Linux that can't swap two files, one that another
  * program puts under a save's name in the instant between the last look at it (C) and the next step, the one that takes its
- * place; and a folder for saves whose drive is off, which is there and empty, as a new one is.
+ * place; a file that another program makes one with DARKRUN.GFF (E) in the instant between the last look at that and the
+ * write, which goes to both; and a folder for saves whose drive is off, which is there and empty, as a new one is.
  */
 #include "new_file.h"
 
@@ -37,7 +38,7 @@ typedef struct {                                            /* a file that the g
     int used, refs, wrote, created;
     int dirty, broken, failed, told;                        /* written, and not on the disk yet; not all of it is here; it won't be; the player knows */
     int had; Mark was;                                      /* the save in its place as the game opened it, or as it was last put there, if it HAD one */
-    int runs, fd, behind; time_t tried; Mark now;           /* (E: in place too, by FD; BEHIND: the disk hasn't got it all; the file as the last write left it) */
+    int runs, fd, behind; time_t tried; Mark now, folder;   /* (E: in place too, by FD; BEHIND: the disk hasn't got it all; the file as the last write left it, and its folder as links_apart saw it) */
     Bytes all;
     char at[SAVE_PATH], dos[260];                           /* (and DOS's name for it, whole; "", it has none) */
 } OwnSave;                                                  /* (with no handle on it: made, and closed with nothing in it; one that FAILED; or E) */
@@ -275,6 +276,8 @@ static int is_locked(const char *at, const struct stat *st)
 
 static int place_of(const char *dos, char *at, struct stat *st, int *own);
 static int real_place(const char *dos, char *at);
+static int is_running(const char *at);
+static int links_apart(const char *at);
 
 static int own_placed(OwnSave *p)                /* P's bytes are the save in its place: 0, or -1 */
 {
@@ -282,7 +285,7 @@ static int own_placed(OwnSave *p)                /* P's bytes are the save in it
     struct stat st;
     char at[SAVE_PATH];
     int own, there = place_of(p->dos[0] ? p->dos : p->at, at, &st, &own);
-    if (there < 0 || (there && !real_place(p->dos, at))) return -1;
+    if (there < 0 || (there && (links_apart(at) || !real_place(p->dos, at)))) return -1;
     if (strcmp(p->at, at)) strcpy(p->at, at);    /* (where the game will look for it: that can be another place by now) */
     int locked = there == 1 ? is_locked(p->at, &st) : 0;
     if (locked < 0) return -1;
@@ -316,21 +319,25 @@ static OwnSave *own_new(const char *dos, const char *at, int had, const Mark *wa
     return p;
 }
 
-/* Is the file AT, as M has it, one with another: by a second name, or as a link? */
-static int is_shared(const char *at, const Mark *m)
+/* Is AT a link? Yes too, if that can't be told: then it is taken care of as one. */
+static int is_link(const char *at)
 {
 #ifdef _WIN32
     WIN32_FIND_DATAA is;
     DWORD a = GetFileAttributesA(at);
-    if (m->links > 1 || a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_REPARSE_POINT)) return m->links > 1;
+    if (a == INVALID_FILE_ATTRIBUTES) return look(at, NULL) != 0;
+    if (!(a & FILE_ATTRIBUTE_REPARSE_POINT)) return 0;
     HANDLE h = FindFirstFileA(at, &is);
     if (h != INVALID_HANDLE_VALUE) FindClose(h);
-    return h != INVALID_HANDLE_VALUE && is.dwReserved0 == IO_REPARSE_TAG_SYMLINK;
+    return h == INVALID_HANDLE_VALUE || is.dwReserved0 == IO_REPARSE_TAG_SYMLINK;
 #else
     struct stat st;
-    return m->links > 1 || (lstat(at, &st) == 0 && S_ISLNK(st.st_mode));
+    return lstat(at, &st) ? errno != ENOENT && errno != ENOTDIR : S_ISLNK(st.st_mode);
 #endif
 }
+
+/* Is the file AT, as M has it, one with another: by a second name, or as a link? */
+static int is_shared(const char *at, const Mark *m) { return m->links > 1 || is_link(at); }
 
 /* The file AT, as WAS has it, is one by itself from now on, with the bytes ALL (dated as WAS, if SAME): 0, or -1. */
 static int alone(const char *at, const Bytes *all, const Mark *was, int same)
@@ -348,10 +355,43 @@ static int alone(const char *at, const Bytes *all, const Mark *was, int same)
     return -1;
 }
 
+/* The file AT is about to change, or to go. Another save in its folder that is a link to it (some programs make that of two files
+ * alike) gets a file of its own first, with the bytes it has now. 0, or -1. */
+static int links_apart(const char *at)
+{
+    char folder[SAVE_PATH], other[SAVE_PATH + 256];
+    Mark is, one, was;
+    if (mark(at, &is)) return look(at, NULL) ? -1 : 0;
+    snprintf(folder, sizeof folder, "%s", at);
+    char *name = strrchr(folder, '/');
+    if (!name) return 0;
+    *name++ = 0;
+    DIR *d = open_folder(folder);
+    if (!d) return -1;
+    int bad = 0;
+    for (struct dirent *e; !bad && (errno = 0, (e = readdir(d))); ) {
+        if (!strcmp(e->d_name, name) || !is_save_name(e->d_name)) continue;
+        snprintf(other, sizeof other, "%s/%s", folder, e->d_name);
+        if (!is_link(other)) continue;
+        if (mark(other, &one)) { bad = look(other, NULL) != 0; continue; }       /* (it leads nowhere, or that can't be told) */
+        if (one.disk != is.disk || one.id != is.id) continue;
+        Bytes all = { 0 };
+        int fd = open(other, O_RDONLY | O_BINARY);
+        bad = fd < 0 || load(fd, &all, &was);
+        if (fd >= 0) close(fd);
+        bad = bad || alone(other, &all, &was, 1);
+        free(all.b);
+    }
+    int why = errno;
+    closedir(d);
+    errno = why;
+    return bad || why ? -1 : 0;
+}
+
 static int open_alone(const char *at)            /* AT, there or not, to be written in place: -1 if it is one with another */
 {
     Mark is;
-    int fd = open(at, O_RDWR | O_CREAT | O_BINARY, 0644);
+    int fd = is_link(at) ? (errno = EACCES, -1) : open(at, O_RDWR | O_CREAT | O_BINARY, 0644);
     if (fd < 0 || (mark_fd(fd, &is) == 0 && is.links < 2)) return fd;
     close(fd);
     errno = EACCES;
@@ -366,13 +406,27 @@ static void in_place(OwnSave *p, size_t at, size_t n, int now)
     int late = p->behind;
     Mark is;
     if (late && !now && t == p->tried) return;   /* (a drive that is off can take long to say so) */
-    int there = mark(p->at, &is) == 0, shared = there && is_shared(p->at, &is);
+    char folder[SAVE_PATH];
+    Mark as = { 0 };
+    snprintf(folder, sizeof folder, "%s", p->at);
+    char *name = strrchr(folder, '/');
+    if (name) *name = 0;
+    int there = mark(p->at, &is) == 0, shared = there && is_shared(p->at, &is), known = name && mark(folder, &as) == 0;
+    if (there && !(known && same_file(&as, &p->folder))) {              /* (a link that is made changes the folder's date) */
+        if (links_apart(p->at)) { p->behind = 1; p->tried = t; return; }
+        if (known) p->folder = as;
+    }
     if (!there || shared || !same_file(&is, &p->now)) p->behind = 1;
     if (p->behind) {
         if (p->fd >= 0) close(p->fd);
         p->fd = -1; at = 0; n = p->all.size;
     } else if (!n) return;
     if (p->fd < 0 && !(shared && alone(p->at, &p->all, &is, 0))) p->fd = open_alone(p->at);
+    if (p->fd >= 0 && mark_fd(p->fd, &is) == 0 && is.links > 1) {       /* (made one with another since that look: the last one before the write) */
+        close(p->fd);
+        p->behind = 1; at = 0; n = p->all.size;
+        p->fd = mark(p->at, &is) || alone(p->at, &p->all, &is, 0) ? -1 : open_alone(p->at);
+    }
     int bad = p->fd < 0 || (p->behind && ftruncate(p->fd, (off_t)n)) || lseek(p->fd, (off_t)at, SEEK_SET) < 0 || write_all(p->fd, p->all.b + at, n);
     if (!bad) { keep_time(p->fd, 0); bad = mark_fd(p->fd, &p->now) != 0; }
     if (bad && !late) fprintf(stderr, "[dos] %s could not be written (%s): the game goes on with what it has in memory\n", p->at, strerror(errno));
@@ -676,7 +730,9 @@ static int find_save(const char *dos, char *at, char *from, struct stat *st, int
 static int denied(void) { g_path_error = 5; return 0; }
 
 /* Where a save in the place AT is written: what a link there leads to, unless that is the game folder's own copy of the save
- * DOS names, which stays. 0 if it leads nowhere. (On Windows a link's own place: what it leads to stays as it is.) */
+ * DOS names, or has the name of another save or of the game as it runs (a program that makes one file of two alike did it, say):
+ * those stay, and the save gets a file of its own in the link's place. 0 if it leads nowhere. (On Windows a link's own place: what
+ * it leads to stays as it is.) */
 static int real_place(const char *dos, char *at)
 {
 #ifndef _WIN32
@@ -685,6 +741,8 @@ static int real_place(const char *dos, char *at)
     if (lstat(at, &link)) return 0;
     if (!S_ISLNK(link.st_mode)) return 1;
     if (!realpath(at, real) || strlen(real) >= SAVE_PATH || look(real, &st) != 1) return 0;
+    const char *to = strrchr(real, '/'), *name = strrchr(at, '/');
+    if (!name || (strcasecmp(to, name) && (is_save_name(to + 1) || is_running(to)))) return 1;
     if (dos_host_path(dos, game, sizeof game, 1)) {
         if (look(game, &other) != 1) return 0;
         if (strcmp(game, at) && other.st_dev == st.st_dev && other.st_ino == st.st_ino) return 1;
@@ -766,7 +824,7 @@ static int open_now(const char *dos, int mode, int created, int only_new, char a
         Mark copy;
         Bytes all = { 0 };
         if (runs) {
-            if (had ? own_bytes(dos, at) : there && !created && copy_save(from, at, &was, &copy)) return denied();
+            if (had ? links_apart(at) || own_bytes(dos, at) : there && !created && copy_save(from, at, &was, &copy)) return denied();
             if ((!created && look(at, NULL) != 1) || (fd = open_alone(at)) < 0) return denied();
             if (created && ftruncate(fd, 0)) { close(fd); return denied(); }
         } else if (created ? had && mark(at, &was) : (fd = open(from, O_RDONLY | O_BINARY)) < 0) return denied();
@@ -830,6 +888,7 @@ static int delete_save(const char *dos)
         if (save_name_of(dos, save, sizeof save) > 0 && (in_game = game_copy(dos, at, game, sizeof game, &own)) < 0) return 0;
     } else { strcpy(game, from); own = st; }
     g_path_error = 5;
+    if (had && links_apart(at)) return 0;
     if (in_game && !note_gone(at, game, &own)) return 0;
     if (had && take_away(at, &was)) return 0;
     other_spellings(at);
@@ -908,6 +967,7 @@ static int rename_save(const char *name, const char *to)
     }
     int in_game = save_name_of(name, save, sizeof save) > 0 ? game_copy(name, at, game, sizeof game, &own) : 0;
     g_path_error = 5;
+    if (links_apart(at)) return 0;
     if (in_game < 0 || (in_game && !note_gone(at, game, &own))) return 0;    /* (first: a stop after the move brought the old one up) */
     if (take_name(at, dst) == 0) { other_spellings(at); return 1; }
     if (errno == EXDEV && copy_save(at, dst, &was, &made) == 0) {
@@ -924,13 +984,7 @@ static int own_bytes(const char *dos, char *at)
 {
     Mark m;
     if (!real_place(dos, at) || mark(at, &m)) return -1;
-#ifndef _WIN32
-    struct stat st;
-    if (lstat(at, &st)) return -1;
-    if (S_ISLNK(st.st_mode)) m.links = 2;
-    if (stat(at, &st)) return -1;
-#endif
-    if (m.links < 2) return 0;
+    if (!is_shared(at, &m)) return 0;
     Mark was;
     Bytes all;
     int fd = open(at, O_RDONLY | O_BINARY);

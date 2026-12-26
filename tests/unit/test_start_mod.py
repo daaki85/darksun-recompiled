@@ -641,7 +641,7 @@ class Start(Case):
         subprocess.run([str(self.exe)], cwd=self.root, env=env, capture_output=True, timeout=60)
         self.assertEqual(self.started()['cwd'], str(self.home))
         self.assertFalse((self.mod / 'started.json').exists())
-        self.assertNotIn('mod=', (self.data / 'dsun.ini').read_text())
+        self.assertEqual([line for line in (self.data / 'dsun.ini').read_text().splitlines() if line.startswith('mod')], ['mod=own'])
         r = self.run_it('--obsidian', f"--game-ds1={self.games['ds1']}")
         self.assertFalse('copied' in (self.data / 'loader.log').read_text().split('Starting:')[-1])
 

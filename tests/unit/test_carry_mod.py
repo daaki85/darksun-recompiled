@@ -6,6 +6,7 @@ import errno
 import io
 import itertools
 import linecache
+import opcode
 import os
 from pathlib import Path
 import re
@@ -29,6 +30,7 @@ STOP = '--stop'                                 # (this file as a program: a cop
 OWN = re.compile(r'.+\.[0-9a-f]{12}\.tmp|carried-over\.txt(\.[0-9a-f]{12}\.new)?')
 MEMORY = '/dev/shm' if os.path.isdir('/dev/shm') else None    # (hundreds of copies, each flushed to the disk: a drive that is quick)
 carry_mod.TRIES, carry_mod.PAUSE = 2, 0.001
+RETURN = opcode.opmap['RETURN_VALUE'] if sys.version_info[:2] == (3, 12) else None
 STEP = 1 if hasattr(os, 'fork') else 7         # (Windows: a new Python for each stop takes long, so every seventh line)
 
 
@@ -40,7 +42,8 @@ class At:
     def __call__(self, frame, event, arg):
         if frame.f_code.co_filename not in (carry_mod.__file__, new_file.__file__):
             return None
-        if event == 'line':
+        # (Python 3.12 tells of a line `return a and b` a second time, once b has been asked: no moment before a line)
+        if event == 'line' and (RETURN is None or frame.f_code.co_code[frame.f_lasti] != RETURN):
             self.lines += 1
             if self.n and self.lines >= self.n:
                 self.line = linecache.getline(frame.f_code.co_filename, frame.f_lineno)
@@ -135,9 +138,9 @@ class CarryMod(unittest.TestCase):
 
     def folders(self, saves_in=None):
         """The two mods' folders, the new one's Named saves in the folder SAVES_IN of another drive if given."""
-        tmp = tempfile.TemporaryDirectory(dir=MEMORY, ignore_cleanup_errors=os.name == 'nt')     # (a stop played in this process can leave a file open there)
-        self.addCleanup(tmp.cleanup)
-        old, new = Path(tmp.name).resolve() / 'old', Path(tmp.name).resolve() / 'new'
+        tmp = tempfile.mkdtemp(dir=MEMORY)
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=os.name == 'nt')    # (a stop played in this process can leave a file open there)
+        old, new = Path(tmp).resolve() / 'old', Path(tmp).resolve() / 'new'
         put(old, MINE)
         new.mkdir()
         if saves_in:
@@ -1025,6 +1028,15 @@ class CarryMod(unittest.TestCase):
         old, new = self.folders()
         lead(old / 'Named saves/far', old.parent / 'drive')
         self.assertEqual((self.carry(old, new, None, *more, '--rest'), noted(new)), (5, [False] * 2))
+
+    def test_again_copies_what_was_played_since_it_was_noted(self):
+        """The player went back to the old one, and then to the new one again. Without --again a noted one is done."""
+        old, new = self.folders()
+        self.assertEqual(self.carry(old, new), 0)
+        replace(old, {SAVE: 'played on', 'Named saves/three.sav': 'three'})
+        self.assertEqual((self.carry(old, new), self.files(new)), (0, MINE))
+        self.assertEqual((self.carry(old, new, None, '--again'), self.noted(old, new)), (0, True))
+        self.all_there({**MINE, SAVE: 'played on', 'Named saves/three.sav': 'three'}, self.files(new))
 
     def test_an_old_folder_picked_later_comes_beside(self):
         """Its line taken out of the note: what is there stays."""

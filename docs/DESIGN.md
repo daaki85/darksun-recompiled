@@ -220,7 +220,7 @@ save, quick save, load, save and exit, creation screens, party transfer):
 | --- | --- | --- | --- |
 | `SAVEnn.SAV`, `SAVBnn` to `SAVDnn`, `SAVQnn` | at a save: made, closed, opened, a copy of `DARKRUN.GFF` written in one go, closed | new file | the mod: its Loader's lists and copies, the freeze report. Before the close they find the older one, never a part |
 | `CHARSAVE.GFF` | after each save from the SAVE window (not a quick save), in the creation screens, and by the transfer utility for Wake; open for a moment each time | new file | the mod: the freeze report, a transferred party's ceramic pieces (Wake) |
-| `DARKRUN.GFF` | made anew at each load, then at each change of area and before each save | in place, as DOS, and in memory, which is what the game reads: a full disk, or the same game started twice, never gets into a save. Written whole again if another program deleted or changed it, and to a new file if it was made one with another, such as the save just made of it | the mod: the world map and travel, the freeze report |
+| `DARKRUN.GFF` | made anew at each load, then at each change of area and before each save | in place, as DOS, and in memory, which is what the game reads: a full disk, or the same game started twice, never gets into a save. Written whole again if another program deleted or changed it, and to a new file if it was made one with another, such as the save just made of it (a save that is a link to it gets a file of its own first: `links_apart`) | the mod: the world map and travel, the freeze report |
 | `DARKSAVE.GFF` | never: copied to `DARKRUN.GFF` as a new game starts | in place, if ever | the mod: the freeze report |
 | `RGNxx.GFF`, `OBJEX.GFF` | never, though they are opened for writing | in place, if ever | the mod's Loader |
 
@@ -236,8 +236,8 @@ release's `obsidian-edition/` folder, whole, with its licence, a `SOURCE.txt` an
 (`FILES.txt`). The translated helper
 must be one this release has entry lists for, which is why the two ship together:
 `tools/check_release.py` refuses a release whose `DSCLOG.EXE` or `DSCLOG2.EXE` has none.
-`find_mod_root` takes it last, after any mod the player has beside the program, and never remembers it
-in `dsun.ini`. `--obsidian --game=DIR` starts it: without a data folder the Loader runs in that folder;
+`find_mod_root` takes the mod that was started last (`mod=` in `dsun.ini`, `own` for this one), or a newer one if there is any, and
+`settle_older_mod` asks before a newer one, or any other than the last, starts. `--obsidian --game=DIR` starts it: without a data folder the Loader runs in that folder;
 with one, `tools/start_mod.py` keeps a copy in the data folder (a launcher's update replaces the
 release's folder, and the Loader writes in its own), puts back any file of `FILES.txt` that is missing there and any
 `.py` file cut short, leaves every other file alone as the player's, and waits for the Loader, so the launcher sees a

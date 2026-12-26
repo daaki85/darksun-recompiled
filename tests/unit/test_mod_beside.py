@@ -6,6 +6,7 @@ Needs the module-free executable in DS_METER_EXE (as test_prepare.py does).
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -152,8 +153,18 @@ class ModBeside(unittest.TestCase):
             self.assertNotIn('is in ' + str(old), self.pick(pick=pick))
             self.assertEqual((own / 'settings.json').read_text(), '{"mine": 2}')
             self.assertFalse((own / 'Journal' / 'one.json').exists())
-            self.assertNotIn('mod=', (self.program / 'dsun.ini').read_text())
+            self.assertEqual(self.last(), ['mod=own'])
+            (self.program / 'dsun.ini').unlink()
             shutil.rmtree(old), shutil.rmtree(own)
+
+    def last(self, *lines):
+        """What dsun.ini has of the mods; with LINES, those in their place."""
+        ini = self.program / 'dsun.ini'
+        kept = ini.read_text().splitlines() if ini.exists() else []
+        of_mods = [line for line in kept if re.match('(old)?mod[2-9]?=', line)]
+        if lines:
+            ini.write_text(''.join(line + '\n' for line in kept if line not in of_mods) + ''.join(line + '\n' for line in lines))
+        return of_mods
 
     def all_of(self, root):
         return {p.relative_to(root): p.read_bytes() for p in root.rglob('*') if p.is_file()}
@@ -355,8 +366,7 @@ FILE *fopen(const char *at, const char *how) { return fails(at) ? NULL : REAL(fo
         self.assertEqual((self.here(own), (own / 'called.json').exists()), (MINE, True))
         self.assertNotIn(' is in ', self.pick(*run))
         (own / 'called.json').unlink()
-        with open(self.program / 'dsun.ini', 'a') as f:                  # (as after the box's Old version)
-            f.write(f'mod={old}\noldmod=2.22.0\n')
+        self.last(f'mod={old}', 'oldmod=2.22.0')                         # (as after the box's Old version)
         self.pick(*run)
         self.assertEqual(((old / 'called.json').exists(), (own / 'called.json').exists()), (True, False))
 
@@ -633,20 +643,101 @@ FILE *fopen(const char *at, const char *how) { return fails(at) ? NULL : REAL(fo
         return did
 
     def test_the_same_version_unzipped_too_is_no_empty_start(self):
-        """Never played, it is passed over for the program's own, which has the player's files or asks about them. Played, it is theirs."""
+        """The one that was started last goes on, whatever else has that version (9R2). One with a Journal or saves is asked about once."""
         for way in self.ways():
-            old, own = self.versions()
-            second = self.version('2.22.0', ZIP + '2.22.0')
-            self.assertIn(f'is in {old}', self.pick(*way))
-            self.assertEqual((self.started(own, second, old), self.here(own), self.here(second)), ([True, False, False], MINE, {}), way)
+            own = self.version('2.22.0', 'darksun-recompiled', 'obsidian-edition', source=True)
+            self.pick(*way)
+            self.version('2.22.0', 'darksun-recompiled', 'obsidian-edition', files={'Journal/journal.jsonl': 'months', 'settings.json': 'mine'})
+            second = self.version('2.22.0', ZIP + '2.22.0', files={'settings.json': '{}'})
+            self.assertEqual(self.started(own, second), [True, False])
+            for _ in range(2):
+                self.assertNotIn(' is in ', self.pick(*way))
+                self.assertEqual((self.started(own, second), self.last()), ([True, False], ['mod=own']), way)
+            self.version('2.22.0', ZIP + '2.22.0', files={'Named saves/one.sav': 'its own'})
+            self.assertIn(f'is in {second}', self.pick(*way))
+            self.assertEqual((self.started(own, second), (own / 'Named saves/one.sav').read_text()), ([True, False], 'its own'))
             self.assertNotIn(' is in ', self.pick(*way))
-            self.assertEqual(self.started(own, second, old), [True, False, False])
-            self.version('2.22.0', ZIP + '2.22.0', files=MINE)
-            self.assertNotIn(' is in ', self.pick(*way))
-            self.assertEqual(self.started(own, second, old), [False, True, False], way)
             (self.program / 'dsun.ini').unlink()
-            for root in (old, own, second):
+            for root in (own, second):
                 shutil.rmtree(root)
+
+    def test_a_newer_one_with_things_in_it_never_starts_unasked(self):
+        """The player's own folder, updated in place, over months in the program's own (9R1): those come too, though it has files under
+        their names, and also if they were copied there once before. If they aren't, the next start asks again."""
+        for way in self.ways():
+            mine = self.version('2.21.7', 'obsidian-edition', files={'Journal/journal.jsonl': 'spring'})
+            own = self.version('2.22.0', 'darksun-recompiled', 'obsidian-edition', source=True)
+            self.pick(*way)
+            self.assertEqual((self.started(own, mine), self.last()), ([True, False], ['mod=own']))
+            (own / 'Journal/journal.jsonl').write_text('months')
+            self.version('2.23.0', 'obsidian-edition')
+            (mine / 'carried-over.txt').write_text(f'2.22.0 {own}\n')
+            log = self.pick(*way)
+            self.assertIn(f'is in {own}', log)
+            self.assertEqual({at.name: at.read_text() for at in (mine / 'Journal').iterdir()},
+                             {'journal.jsonl': 'spring', 'Older version - journal.jsonl': 'months'}, log)
+            self.assertEqual((self.started(own, mine), self.last()), ([False, True], [f'mod={mine}']))
+            self.assertNotIn(' is in ', self.pick(*way))
+            self.assertEqual(self.started(own, mine), [False, True])
+            self.last('mod=own')
+            (own / 'settings.json').write_text('later')
+            os.mkdir(mine / 'settings.json')                             # (it can't be copied)
+            shutil.move(mine / 'Journal', self.root / 'kept')
+            (mine / 'Journal').write_text('a file')
+            self.pick(*way)
+            self.assertEqual((self.started(own, mine), self.last()), ([True, False], ['mod=own']))
+            (self.program / 'dsun.ini').unlink()
+            for root in (own, mine, self.root / 'kept'):
+                shutil.rmtree(root)
+
+    def test_the_old_version_chosen_over_the_player_s_own_newer_one(self):
+        """It is asked about once, not at every start (9R4), and again when a still newer one is there."""
+        old = self.version('2.21.7', ZIP + '2.21.7', files=MINE)
+        new = self.version('2.23.0', ZIP + '2.23.0')
+        own = self.version('2.22.0', 'darksun-recompiled', 'obsidian-edition', source=True)
+        self.last(f'mod={old}', 'oldmod=2.23.0')
+        for way in self.ways():
+            self.assertNotIn(' is in ', self.pick(*way))
+            self.assertEqual(self.started(own, new, old), [False, False, True])
+        self.version('2.24.0', 'darksun-recompiled', 'obsidian-edition')
+        self.assertIn(f'is in {old}', self.pick())
+        self.assertEqual((self.started(own, new, old), self.last()), ([True, False, False], ['mod=own', 'oldmod=none', f'mod2={old}']))
+
+    def test_a_new_version_ends_what_the_old_one_was_chosen_over(self):
+        """The Old version of long ago came back with the release that had the version it was chosen over (9R3)."""
+        old = self.version('2.21.7', ZIP + '2.21.7', files=MINE)
+        new = self.version('2.23.0', ZIP + '2.23.0')
+        own = self.version('2.22.0', 'darksun-recompiled', 'obsidian-edition', source=True)
+        self.last(f'mod={old}')                                          # (its oldmod= taken out, or another version's)
+        self.pick()
+        self.assertEqual((self.started(own, new, old), self.last()), ([False, True, False], [f'mod={new}', f'mod2={old}']))
+        self.version('2.23.0', 'darksun-recompiled', 'obsidian-edition')
+        for way in self.ways():
+            self.assertNotIn(' is in ', self.pick(*way))
+            self.assertEqual(self.started(own, new, old), [False, True, False])
+
+    def test_the_program_s_own_with_and_without_a_data_folder(self):
+        """Two places of one mod (9R6): what was played in the one is asked about in the other, both ways round."""
+        data = self.root / 'data'
+        at = '--data=' + str(data)
+        for first, then in (((), (at,)), ((at,), ())):
+            own = self.version('2.22.0', 'darksun-recompiled', 'obsidian-edition', source=True)
+            places = {(): own, (at,): data / 'obsidian-edition'}
+            data.mkdir()
+            self.pick(*first)
+            files = {'Journal/journal.jsonl': 'months', 'settings.json': 'mine'}
+            for name, text in files.items():
+                (places[first] / name).parent.mkdir(exist_ok=True)
+                (places[first] / name).write_text(text)
+            log = self.pick(*then) + (data / 'dsun.log').read_text()
+            self.assertIn(f'is in {places[first]}', log)
+            self.assertEqual({name: (places[then] / name).read_text() for name in files}, files, log)
+            self.pick(*first)                                            # (asked about once in each: what was played in one isn't in the other)
+            for way in first, then:
+                (data / 'dsun.log').unlink(missing_ok=True)
+                self.assertNotIn(' is in ', self.pick(*way) + ((data / 'dsun.log').read_text() if way else ''))
+            shutil.rmtree(data), shutil.rmtree(own)
+            (self.program / 'dsun.ini').unlink()
 
     def test_a_newer_one_of_the_player_s_own_gets_their_files_too(self):
         """The mod's next release, unzipped beside a program that came with an older one: that one, played, is asked about."""
@@ -661,6 +752,7 @@ FILE *fopen(const char *at, const char *how) { return fails(at) ? NULL : REAL(fo
             (own / 'settings.json').write_text('later')
             self.assertNotIn(' is in ', self.pick(*way))
             (new / 'carried-over.txt').unlink()                          # (a copy cut off: it has files of the player's by then, and still asks)
+            self.last('mod=own')
             self.assertIn(f'is in {own}', self.pick(*way))
             (self.program / 'dsun.ini').unlink()
             for root in (own, new):
@@ -683,8 +775,7 @@ FILE *fopen(const char *at, const char *how) { return fails(at) ? NULL : REAL(fo
         old = self.version('2.22.0', 'obsidian-edition', files=MINE, source=True)
         self.assertIn(f'is in {old}', self.pick())
         self.assertEqual((self.started(own, old), self.here(own), (old / 'carried-over.txt').exists()), ([True, False], MINE, False))
-        with open(self.program / 'dsun.ini', 'a') as f:                  # (as after the box's Old version)
-            f.write(f'mod={old}\noldmod=2.23.0\n')
+        self.last(f'mod={old}', 'oldmod=2.23.0')                         # (as after the box's Old version)
         self.pick()
         self.assertEqual(self.started(own, old), [False, True])
 
