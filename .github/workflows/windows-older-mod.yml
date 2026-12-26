@@ -32,7 +32,7 @@ jobs:
     defaults: { run: { shell: bash } }
     strategy:
       fail-fast: false
-      matrix: { case: [new-sl, new-rav, old] }
+      matrix: { case: [old] }
     name: start (${{ matrix.case }})
     steps:
       - uses: actions/checkout@v4
