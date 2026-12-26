@@ -175,26 +175,48 @@ static const GameDesc *game_in(const char *dir)
     return NULL;
 }
 
-/* DIR has the archive NAME, all of it: its table of contents (its place and length are at 12 and 16) is the last
- * thing in a GFF file, so an empty one or one half copied hasn't got it. */
-static int holds_archive(const char *dir, const char *name)
+static int has_something(const char *path)      /* (a folder has a size too) */
 {
-    char path[1300];
-    uint32_t h[5];
-    FILE *f = file_in(dir, name, path, sizeof path) ? fopen(path, "rb") : NULL;
-    if (!f) return 0;
-    int gff = fread(h, 1, sizeof h, f) == sizeof h && !memcmp(h, "GFFI", 4);
-    fclose(f);
-    return gff && (uint64_t)h[3] + h[4] <= (uint64_t)file_size(path);
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0;
 }
 
-/* DIR holds a copy of TAG's game whole enough to take pictures from, any copy of it: its program, its resources and its
- * objects (their file has another name in each game), not a program left behind when the rest was moved (#387). The
- * mod's Loader has the same rule (dsloader/bothgames.py's whole), tested on the same cases (tests/unit/whole_copies.py). */
+/* The archive PATH has its table of contents, with something in the table. It is the last thing in a GFF file (its place
+ * and length are at 12 and 16, how many kinds it lists 8 into it): an empty archive or one half copied hasn't got it. */
+static int whole_archive(const char *path)
+{
+    uint32_t h[5];
+    unsigned char kinds[2];
+    FILE *f = has_something(path) ? fopen(path, "rb") : NULL;
+    if (!f) return 0;
+    int whole = fread(h, 1, sizeof h, f) == sizeof h && !memcmp(h, "GFFI", 4) &&
+                (uint64_t)h[3] + h[4] <= (uint64_t)file_size(path) &&
+                !fseek(f, (long)h[3] + 8, SEEK_SET) && fread(kinds, 1, sizeof kinds, f) == sizeof kinds && (kinds[0] || kinds[1]);
+    fclose(f);
+    return whole;
+}
+
+static int has_file(const char *dir, const char *name, int (*fits)(const char *path))   /* a file NAME in DIR, in any case, that FITS */
+{
+    int found = 0;
+    DIR *d = opendir(dir);
+    for (struct dirent *e; d && !found && (e = readdir(d)); ) {
+        char path[1300];
+        if (strcasecmp(e->d_name, name) || snprintf(path, sizeof path, "%s/%s", dir, e->d_name) >= (int)sizeof path) continue;
+        found = fits(path);
+    }
+    if (d) closedir(d);
+    return found;
+}
+
+/* DIR holds a copy of TAG's game whole enough to take pictures from, any copy of it: its program (nothing is read from
+ * it), its resources and its objects (their file has another name in each game), not a program left behind when the rest
+ * was moved (#387). The mod's Loader has the same rule (dsloader/bothgames.py's whole), tested on the same cases
+ * (tests/unit/whole_copies.py). When in doubt a copy counts: one wrongly refused keeps a player out for good. */
 static int holds_copy(const char *dir, const char *tag)
 {
-    return exe_size_in(dir, "DSUN.EXE") > 0 && holds_archive(dir, "RESOURCE.GFF") &&
-           holds_archive(dir, strcmp(tag, "ds2") ? "SEGOBJEX.GFF" : "OBJEX.GFF");
+    return has_file(dir, "DSUN.EXE", has_something) && has_file(dir, "RESOURCE.GFF", whole_archive) &&
+           has_file(dir, strcmp(tag, "ds2") ? "SEGOBJEX.GFF" : "OBJEX.GFF", whole_archive);
 }
 
 /* G's game is in DIR; WHOLE: with the files the mod takes pictures from too. */
