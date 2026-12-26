@@ -14,8 +14,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: early-before, mod: 5c26e684aff79447eb0692d1ea47c773a7cbd8dc, args: --early }
-          - { name: early, mod: 759941c9051b9249cdfaa3c02f024e80b44bf1ee, args: --early }
+          - { name: early-before, mod: c53bb750c85a15cd6a848b2532d0be6de28a6c85, args: --early }
+          - { name: early, mod: c2c8a836f8f2ea3e57eda11bbeb8af62950b4cc0, args: --early }
+          - { name: both-before, mod: c53bb750c85a15cd6a848b2532d0be6de28a6c85, args: --both }
+          - { name: both, mod: c2c8a836f8f2ea3e57eda11bbeb8af62950b4cc0, args: --both }
+          - { name: whole, mod: c2c8a836f8f2ea3e57eda11bbeb8af62950b4cc0, args: "" }
     name: start (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4

@@ -141,17 +141,53 @@ def close(got):
         user32.PostMessageW(got[0], WM_CLOSE, 0, 0)
 
 
+def began():
+    """When each running dsun.exe began, by Windows' own word."""
+    said = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Process dsun -ErrorAction SilentlyContinue | ForEach-Object "
+                           "{ ([DateTimeOffset]$_.StartTime).ToUnixTimeMilliseconds() }"], capture_output=True, text=True).stdout
+    return [int(line) / 1000 for line in said.split()]
+
+
+def both(run, a, dsun, home):
+    """Build both chosen, and the Loader's window closed as it makes the second game's files: no second build."""
+    t0, picker = from_picker(dsun, "1")
+
+    def of_game():
+        return [(h, t) for h, t, n, p, r in windows() if n.lower() == "dsun.exe" and p != picker.pid]
+    check(bool(wait_for(of_game, 120)), "the build question comes up")
+    time.sleep(3)
+    user32.SetForegroundWindow(of_game()[0][0])
+    time.sleep(0.5)
+    run.shot("both-question")
+    x, y, w, h = next(r for hwnd, t, n, p, r in windows() if n.lower() == "dsun.exe" and p != picker.pid)
+    click(x + w // 2, y + int(h * 0.83))  # (Build both, the middle one of its three buttons)
+    check(bool(wait_for(lambda: [t for _, t in of_game() if BUILD in t], 30)), "the first game is being built")
+    while of_game() and time.time() - t0 < 900:
+        time.sleep(0.2)
+    check(not of_game(), "the first build ends")
+    time.sleep(3)
+    run.shot("both-between")
+    check(not began(), "the second game's files are being made")
+    close(find(LOADER))
+    closed = time.time()
+    print(f"  the window's close sent at {closed:.2f}", flush=True)
+    check(bool(wait_for(lambda: not find(LOADER), 120)), "the window goes")
+    time.sleep(20)
+    run.shot("both-after")
+    late = began()
+    print(f"  dsun.exe began at {late}", flush=True)
+    check(not late, "no second build starts")
+    with open(os.path.join(home, "loader.log"), encoding="utf-8", errors="replace") as f:
+        said = f.read()
+    for word in ("Traceback", "invalid command", "can't invoke"):
+        check(word not in said, f"no {word!r} in loader.log")
+
+
 def early(run, a, dsun, home):
     """The Loader's window closed at once, while the files are made, and under a failed start's box: gone with no
     game after it and nothing in loader.log; then a start as ever, which the lock lets through."""
     def programs(but):
         return [t for h, t, n, p, r in windows() if n.lower() == "dsun.exe" and p != but]
-
-    def began():
-        """When each running dsun.exe began, by Windows' own word."""
-        said = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Process dsun -ErrorAction SilentlyContinue | ForEach-Object "
-                               "{ ([DateTimeOffset]$_.StartTime).ToUnixTimeMilliseconds() }"], capture_output=True, text=True).stdout
-        return [int(line) / 1000 for line in said.split()]
 
     def gone(picker, what, closed=0.0):
         check(bool(wait_for(lambda: not find(LOADER), 90)), f"closed {what}: the window goes")
@@ -167,7 +203,7 @@ def early(run, a, dsun, home):
             if n.lower() == "dsun.exe":
                 subprocess.run(["taskkill", "/F", "/T", "/PID", str(p)], capture_output=True)
 
-    steps = ((5, "as the files are made"), (0, "at once"), (0, "at once again"), (0.5, "half a second on"), (1, "a second on"))  # (made once, they are kept: in this order)
+    steps = ((5, "as the files are made"), (0, "at once"), (0, "at once again"), *((n / 10, f"{n} tenths on") for n in range(3, 11)))  # (made once, they are kept: in this order)
     for wait, what in steps:
         print("==", what, flush=True)
         _, picker = from_picker(dsun, "1")
@@ -216,6 +252,7 @@ def main():
     for name in ("dsun", "mod", "sl-dir", "rav-dir", "out"):
         ap.add_argument("--" + name, required=True)
     ap.add_argument("--early", action="store_true", help="only the window closed early")
+    ap.add_argument("--both", action="store_true", help="only Build both, its second build closed")
     a = ap.parse_args()
     dsun, home = os.path.abspath(a.dsun), os.path.dirname(os.path.abspath(a.dsun))
     os.makedirs(a.out, exist_ok=True)
@@ -224,8 +261,8 @@ def main():
         f.write(f"ds1={os.path.abspath(a.sl_dir)}\nds2={os.path.abspath(a.rav_dir)}\nmod={os.path.abspath(a.mod)}\n")
     try:
         screen(1920, 1080)
-        if a.early:
-            early(run, a, dsun, home)
+        if a.early or a.both:
+            (early if a.early else both)(run, a, dsun, home)
             return 1 if FAILED else 0
         print("== 1. a first start", flush=True)
         t0, picker = from_picker(dsun, "1")
