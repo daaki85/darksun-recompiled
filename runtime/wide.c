@@ -887,7 +887,8 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
      * pages of figures that moved or changed, and one page in turn every
      * flip, which keeps still figures' poses within nine flips.) */
     int must = rezoom || !map.ready || map.partial || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
-    int full = must || (ravager && !rim_hz && !tick && cols*rows <= 4);
+    int still = one_picture && !must && !dx && !dy && !rim_hz;
+    int full = must || (ravager && !rim_hz && !tick && cols*rows <= 4 && !still);
     thin_poses = ravager && cols*rows > 4;
     if (!full && (dx || dy)) {
         int x0 = dx < 0 ? -dx : 0, n = crop_w - abs(dx);
@@ -905,7 +906,7 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
         next = due ? refresh_quadrant++ % count : count;
         if (due) last_rim_page = now;
     } else if (idle || (thin_poses && !tick)) next = refresh_quadrant++ % count;
-    close_views = !ravager && one_picture && !full && !dx && !dy && !rim_hz && !getenv("DS_WIDE_PAGES");
+    close_views = still;
     if (close_views && idle) {
         static uint64_t next_turn;
         uint64_t now = host_us();
