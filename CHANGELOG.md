@@ -423,8 +423,9 @@ Windows' device names are no files: `runtime/safe_names.h`), `inside` in `tools/
 middle left neither. What a game writes now goes to a new file, which takes the save's place in one step when it is all on the disk; until then
 the old one stays. A drive that failed once could have an older save from the game's folder put over a newer one, a rename write over a save, a deleted
 save come back, or every slot look empty: such an error is told to the game now, never taken for "there is none". A save that another
-program put in the slot meanwhile is kept beside it, as `SAVE01.SAV.other`, and a backup made of links stays as it was. The game is told the disk's
-real free space, and doesn't start with a saves folder that has no room for a save. **Dev**: `runtime/own_saves.h`, `runtime/new_file.h`, `tests/own_saves.c`
+program put in the slot meanwhile is kept beside it, as `SAVE01.SAV.other`, and a backup made of links stays as it was. If the disk is full or
+another program holds the file, a message asks whether to try again, and nothing of the save is lost while it waits: the games themselves said "GAME SAVED"
+to some such errors, and closed at others. The game is told the disk's real free space, and doesn't start with a saves folder that has no room for a save. **Dev**: `runtime/own_saves.h`, `runtime/new_file.h`, `tests/own_saves.c`
 ([DESIGN](docs/DESIGN.md)); the `.deleted` note holds a checksum too.
 
 **An older Obsidian Edition beside the program no longer starts in the new one's place** (both games). Unzipped beside the folder of the 2.21.7 you had,

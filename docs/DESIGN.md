@@ -210,7 +210,9 @@ put there later is seen again. The party transfer maps both games' folders the s
 `saves_ready` (`main.c`) writes 1 MB there first and stops the start when it can't.
 
 With a data folder or without, what a game writes in a save goes to a new file, which takes the save's place in one step
-when the game closes it. The rules, and what no program can rule out, are at the top of `runtime/own_saves.h`;
+when the game closes it. If it can't, the player is asked to try again
+(`g_save_refused`, `host.c`'s box). `DARKRUN.GFF`, the game as it runs, is written in place: the games keep it open, and the mod's world map reads it.
+The rules, and what no program can rule out, are at the top of `runtime/own_saves.h`;
 `tests/own_saves.c` puts a failure, a stop or another program at every call that `dos.c` makes to the system.
 
 ### The Obsidian Edition a release carries

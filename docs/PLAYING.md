@@ -558,7 +558,8 @@ the game. The files mapped are
 
 A save is written beside the old one and takes its place once it is whole, so a full disk, a crash or a power cut while the game
 saves leaves the one before as it was. If another program, such as a cloud drive, put a save of its own in that slot
-meanwhile, that one is kept beside it as `SAVE01.SAV.other`. A file ending in `.new` is one that a stop cut off: you can delete it.
+meanwhile, that one is kept beside it as `SAVE01.SAV.other`. If the save can't be written, a message says so: free some room or close
+the program that holds the file, then **Try again**; **Give up** goes on without that save. A file ending in `.new` is one that a stop cut off: you can delete it.
 
 Back your saves up now and then all the same: the program is an alpha.
 

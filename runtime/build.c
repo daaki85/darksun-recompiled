@@ -388,7 +388,7 @@ int ask(int headless, const GameDesc *g, const char *text, const char *no)
     if (g_build_both_offer) snprintf(body, sizeof body, "%s\n* Build both makes %s too.", text, g_build_both_offer);
     else snprintf(body, sizeof body, "%s", text);
     text = body;
-    int yes = picker_ask(name, g->variant[0] != 0, text, "Build it", no, g_build_both_offer ? "Build both" : NULL);
+    int yes = picker_ask(name, g->variant[0] != 0, NULL, text, "Build it", no, g_build_both_offer ? "Build both" : NULL);
     if (yes >= 0) return yes;
     char plain[2400];                                  /* SDL's box: the points as plain lines */
     snprintf(plain, sizeof plain, "%s\n\n", g->title);

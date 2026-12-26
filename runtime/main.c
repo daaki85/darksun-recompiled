@@ -990,7 +990,7 @@ static const char *settle_older_mod(const char *root, const GameDesc *g)
              "* Old version: %s starts, now and next time.\n"
              "* The old folder stays as it is. A game saved in %s may not load in %s.", ours, old, old, ours, old);
     fprintf(stderr, "[main] the Obsidian Edition %s came with this program; %s is in %s\n", ours, old, older);
-    int c = picker_ask(g ? g->title : NULL, g != NULL, body, "New version", "Back", "Old version");   /* (the buttons' letters have no figures) */
+    int c = picker_ask(g ? g->title : NULL, g != NULL, NULL, body, "New version", "Back", "Old version");   /* (the buttons' letters have no figures) */
     if (c == 0) return NULL;
     if (c == 2) { remember("mod", older); return older; }
     char done_line[2 * sizeof older] = "";           /* (in hex: the note is compared byte for byte, whatever the code page) */
