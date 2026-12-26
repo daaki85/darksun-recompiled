@@ -185,12 +185,12 @@ def damaged(mod, home, rel):
     """Is HOME's copy of the mod's file REL gone, or empty, or, for the Loader's own code, not the size it was? (An error is
     no proof that a map is gone, which may be the player's own by now.)"""
     try:
-        if is_map(rel):
-            return not there(path(home, rel))
+        if not there(path(home, rel)):
+            return True
         size = os.path.getsize(os.path.join(home, *rel.split('/')))
     except OSError:
         return not is_map(rel)
-    return (not size or rel.endswith('.py')) and size != os.path.getsize(os.path.join(mod, *rel.split('/')))
+    return (not size or (rel.endswith('.py') and not is_map(rel))) and size != os.path.getsize(os.path.join(mod, *rel.split('/')))
 
 
 def make_way(home, rel, known):
@@ -207,7 +207,7 @@ def make_way(home, rel, known):
         held = digest(aside)
     except OSError:
         held = None
-    if held and held in known.get(rel.lower(), ()):
+    if held and (held in known.get(rel.lower(), ()) or not os.path.getsize(aside)):    # (or a power cut left nothing in it)
         return os.remove(aside)
     for name in itertools.islice(names_for(rel), 1, None):
         to = path(home, name)

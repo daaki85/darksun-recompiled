@@ -151,6 +151,30 @@ class ModBeside(unittest.TestCase):
             self.assertNotIn('mod=', (self.program / 'dsun.ini').read_text())
             shutil.rmtree(old), shutil.rmtree(own)
 
+    def test_every_older_one_s_files_are_carried(self):
+        """Wherever they are, and whichever is the newest: only one was asked about, and the others' saves stayed behind unsaid."""
+        for up in ((), ('darksun-recompiled',)):
+            old, own = self.versions(files={'settings.json': '{"tried": 1}'})
+            older, _ = self.versions(old='2.19.0', at=up)
+            third = self.versions(old='2.20.0', files={'Named saves/third.sav': 'third'})[0]
+            log = self.pick()
+            self.assertTrue((own / 'called.json').exists(), log)
+            self.assertEqual(self.here(own), {**MINE, 'settings.json': '{"tried": 1}'})
+            self.assertEqual(((own / 'Older version - settings.json').read_text(), (own / 'Named saves/third.sav').read_text()), (MINE['settings.json'], 'third'))
+            self.assertEqual([str(root) in (own / 'carried-over.txt').read_text() for root in (old, older, third)], [True] * 3)
+            self.assertNotIn(' is in ', self.pick())
+            for root in (old, older, third, own):
+                shutil.rmtree(root)
+
+    @unittest.skipIf(os.name == 'nt', 'no such names there')
+    def test_a_folder_with_a_line_s_end_in_its_name(self):
+        old, own = self.versions()
+        odd = old.with_name(old.name + ' (my\nown)')
+        os.rename(old, odd)
+        self.assertIn(' is in ', self.pick())
+        self.assertEqual(self.here(own), MINE)
+        self.assertNotIn(' is in ', self.pick())
+
     def test_with_a_data_folder_they_go_to_its_copy(self):
         old, own = self.versions()
         data = self.root / 'data'
