@@ -291,6 +291,7 @@ static void make(const World *w)
     world = w;
 }
 static int fault;                                    /* (the mode, for other_program) */
+static int theirs;                                   /* (it could save: Windows refuses it while the game has the file open, and it knows) */
 static void other_program(void)
 {
     if (fault == DOSBOX) { put(G, "SAVE01.SAV", DOSBOXS); return; }
@@ -299,10 +300,11 @@ static void other_program(void)
     PATH(at, "%s/%s", folder, world->file[1].name && islower((unsigned char)world->file[1].name[0]) ? "save01.sav" : "SAVE01.SAV");
     FILE *f = fopen(temp, "wb"); assert(f); fputs(ANOTHERS, f); fclose(f);
 #ifdef _WIN32
-    MoveFileExA(temp, at, MOVEFILE_REPLACE_EXISTING);
+    theirs = MoveFileExA(temp, at, MOVEFILE_REPLACE_EXISTING);
     remove(temp);
 #else
     assert(!rename(temp, at));
+    theirs = 1;
 #endif
 }
 
@@ -370,7 +372,7 @@ static void every_fault(const World *w, const char *steps)
 #ifdef _WIN32
                 if (!strcmp(hit, "SetFileInformationByHandle")) continue;       /* (the one instant that own_saves.h names) */
 #endif
-                if (fault == OTHER && saves && done && !anywhere(ANOTHERS)) broke(steps, "what another program saved is gone", now);
+                if (fault == OTHER && theirs && saves && done && !anywhere(ANOTHERS)) broke(steps, "what another program saved is gone", now);
                 continue;
             }
             for (int i = 0; i < n; i++) known |= !strcmp(now, states[i]);
