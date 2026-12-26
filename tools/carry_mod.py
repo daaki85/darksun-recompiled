@@ -19,8 +19,9 @@ What holds at every moment, wherever this is stopped and whatever other programs
     What can't be put in place yet, as on a drive that is off, stays whole and is tried at every start; the player may
     start without it.
  E. This removes no bytes of the player's that the new folder doesn't have in place: a file whose name is another's
-    already is kept beside that one, as "... (older version)", unless the two are the same. (But for a map: the mods
-    bring maps of their own under the same names, and a second one would be loaded beside the first.)
+    already is kept beside that one, as "Older version - ...", unless the two are the same. (In front, as the Loader's
+    "Replaced - ": it takes "Page 1 slot 01 - ....SAV" for its own copy of that slot, and removes a second one. But for
+    a map: the mods bring maps of their own under the same names, and a second one would be loaded beside the first.)
  F. NOTE has the old folder's line only once every file is in place, or was and somebody removed it. A line cut off is
     none.
 The steps are prepare (up to READY) and place. NOTE is locked throughout, so a second dsun waits, and finds it done.
@@ -275,6 +276,9 @@ def decided(new):
     last = read_list(new, READY)
     if last:
         return [last]
+    for top in FOLDERS:
+        if there(path(new, top)):
+            os.stat(path(new, top))           # (an error for a link to a drive that is off: its files can't be found now)
     found = {}
     for rel in names(new) + [rel for top in (*FOLDERS, *OWN_MAPS, 'dos') for rel in walk(new, top)]:
         name = re.fullmatch(r'(.+)[.]([0-9a-f]{12})[.]tmp', rel, re.DOTALL)
@@ -364,9 +368,9 @@ def place_one(new, last, rel):
                 if os.stat(path(new, folder)).st_ino != last['folders'].get(folder):
                     raise OSError(errno.ENODEV, 'another folder is in its place', path(new, folder))
         return False
-    start, end = os.path.splitext(at)
+    folder, name = os.path.split(at)
     for n in range(1000):
-        to = at if not n else f"{start} (older version{'' if n == 1 else f' {n}'}){end}"
+        to = at if not n else os.path.join(folder, f"Older version{'' if n == 1 else f' {n}'} - {name}")
         try:
             put(whole, to)
             return True
