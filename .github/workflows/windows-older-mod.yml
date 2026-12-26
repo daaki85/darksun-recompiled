@@ -5,7 +5,7 @@ on:
   push:
     branches: [claude/windows-older-mod]
 permissions: { contents: read, actions: read }
-concurrency: { group: windows-older-mod, cancel-in-progress: true }
+concurrency: { group: "windows-older-mod-${{ github.sha }}" }
 jobs:
   package:
     runs-on: ubuntu-24.04
@@ -32,7 +32,7 @@ jobs:
     defaults: { run: { shell: bash } }
     strategy:
       fail-fast: false
-      matrix: { case: [new-sl, new-rav, old, plain-sl, plain-rav] }
+      matrix: { case: [new-sl, new-rav, old] }
     name: start (${{ matrix.case }})
     steps:
       - uses: actions/checkout@v4

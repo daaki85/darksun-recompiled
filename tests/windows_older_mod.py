@@ -11,6 +11,7 @@ runner's desktop. The program's folder (REL, its own mod set to 2.22.0) and the 
 
     python tests/windows_older_mod.py CASE --rel R --old O --saves S --sl-dir A --rav-dir B --out OUT"""
 import argparse
+import ctypes
 import hashlib
 import json
 import os
@@ -27,7 +28,8 @@ from windows_loader_start import FAILED, GAME, LOADER, check, close, find, scree
 
 OLD = 'Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7'
 VK.update({'3': 0x33, '4': 0x34, 'RIGHT': 0x27, 'LEFT': 0x25})
-MINE = {'Named saves/My party/SAVE01.SAV': 'one', 'Named saves (Wake of the Ravager)/Later/SAVE02.SAV': 'two', 'Journal/kept.txt': 'my journal'}
+MINE = {'Named saves/My party/SAVE01.SAV': 'one', 'Named saves (Wake of the Ravager)/Later/SAVE02.SAV': 'two', 'Journal/kept.txt': 'my journal',
+        'area-test-saves/made-in-test/SAVE01.SAV': 'three'}
 MORE = {'settings.json.bad1': 'x', 'dos/RAVITEMS.GFF': 'items', 'areas/sl/my own.json': '{}', 'areas/wotr/my own.json': '{}'}
 
 
@@ -224,11 +226,52 @@ def new(run, a, sequel):
     check('mod=' not in text(place.program / 'dsun.ini'), 'no mod= in dsun.ini')
 
 
+def told(run, place, name, words):
+    """New version chosen, and a message instead of a start: WORDS in the log, the message shut, the old one started."""
+    p = place.start('1')
+    got = question(run, place, p, f'question-{name}')
+    user32.SetForegroundWindow(got[0])
+    key(VK['RET'])
+    said = wait_for(lambda: words in text(place.program / 'dsun.log'), 30)
+    box = wait_for(lambda: place.window(p, big=False), 10)
+    time.sleep(1.5)
+    run.shot(f'told-{name}')
+    check(bool(said and box), f'the program says {words!r}')
+    user32.SetForegroundWindow((box or got)[0])
+    key(VK['RET'])
+    check(bool(wait_for(lambda: find(LOADER), 60)), 'the old one starts')
+    check('handed to its Loader in' in place.log() and OLD in place.log().rsplit('handed to its Loader in', 1)[-1], 'it is the old one')
+    end_all()
+    left = [n for n in place.mine if (place.own / n).exists()] + [f.name for f in place.own.glob('carrying-over*')]
+    check(not left and not (place.own / 'carried-over.txt').exists(), f'the new folder got nothing {left}')
+
+
+def stopped(run, place):
+    """A copy that can't be made (#395) and a map's test still to be put back (#396), before the one that works."""
+    print('== a file another program holds', flush=True)
+    kernel32 = ctypes.windll.kernel32
+    kernel32.CreateFileW.restype = ctypes.c_void_p
+    held = kernel32.CreateFileW(str(place.old / 'Journal' / 'kept.txt'), 0x80000000, 0, None, 3, 0, None)   # (shared with nobody)
+    told(run, place, 'locked', "Your files couldn't be copied")
+    kernel32.CloseHandle(ctypes.c_void_p(held))
+    print('== a test cut short', flush=True)
+    listed = place.old / 'area-test-saves' / 'saves.json'
+    listed.write_text('{}')
+    told(run, place, 'test', 'The old version has to finish first')
+    listed.unlink()
+    for n in ('Journal/kept.txt', 'dos/RAVITEMS.GFF', 'settings.json'):   # (the old one played meanwhile)
+        place.mine[n] = json.dumps({'wide_window': '1280x720'}) if n == 'settings.json' else 'played on'
+        (place.old / n).write_text(place.mine[n], encoding='utf-8')
+    place.was = digest(place.old)
+
+
 def old(run, a):
     mine = {**MINE, **MORE, 'settings.json': json.dumps({'wide_window': '960x540', 'autosave': False})}
     print('== with a data folder, and a letter outside ASCII', flush=True)
     for name, data in (('data', True), ('Caf\u00e9', False)):
-        place = Place(Path(a.work) / name, a, mine)
+        place = Place(Path(a.work) / name, a, dict(mine))
+        if not data:
+            stopped(run, place)
         args = []
         to = place.own
         if data:
