@@ -998,9 +998,9 @@ class CarryMod(unittest.TestCase):
     def test_names_in_another_case(self):
         """#432: a mod from Windows on a drive that tells them apart. Two of one name are both kept."""
         old, new = self.old.parent / 'other', self.new
-        put(old, {'named saves/one.sav': 'a', 'Settings.JSON': 's', 'Journal/one.json': 'j', 'DOS/ravitems.gff': 'i', 'Areas/SL/mine.JSON': 'm',
+        put(old, {'named saves/one.sav': 'a', 'Settings.JSON': 's', 'Journal/one.json': 'j', 'DOS/ravitems.gff': 'i', 'DOS/WOTR-area-items.json': 'w', 'Areas/SL/mine.JSON': 'm',
                   'settings.json.BAD1': 'b'})
-        want = {SAVE: 'a', 'settings.json': 's', 'Journal/one.json': 'j', 'dos/RAVITEMS.GFF': 'i', 'areas/sl/mine.JSON': 'm', 'settings.json.bad1': 'b'}
+        want = {SAVE: 'a', 'settings.json': 's', 'Journal/one.json': 'j', 'dos/RAVITEMS.GFF': 'i', 'dos/wotr-area-items.json': 'w', 'areas/sl/mine.JSON': 'm', 'settings.json.bad1': 'b'}
         if not (old / 'named saveS').exists():                           # (a drive that tells them apart)
             put(old, {'Named saves/one.sav': 'first', 'settings.json': 'first'})
             want.update({SAVE: 'first', OLDER: 'a', 'settings.json': 'first', 'Older version - settings.json': 's'})
