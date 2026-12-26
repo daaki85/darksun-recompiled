@@ -704,9 +704,9 @@ static int zip_mods(const char *where, ZipMod *found, int n, int room)      /* p
         int plain = (int)strcspn(e->d_name, " (");    /* (the name with no " (1)") */
         for (int inner = 0; inner < 2; inner++) {
             char root[1300], probe[1400];
-            int n = inner ? snprintf(root, sizeof root, "%s%s/%.*s", dir, e->d_name, plain, e->d_name)
-                          : snprintf(root, sizeof root, "%s%s", dir, e->d_name);
-            if (n < 0 || n >= (int)sizeof root) continue;
+            int len = inner ? snprintf(root, sizeof root, "%s%s/%.*s", dir, e->d_name, plain, e->d_name)
+                            : snprintf(root, sizeof root, "%s%s", dir, e->d_name);
+            if (len < 0 || len >= (int)sizeof root) continue;
             snprintf(probe, sizeof probe, "%s/dsloader/__main__.py", root);
             if (file_size(probe) < 0) continue;
             strcpy(found[n].at, root); memcpy(found[n++].v, v, sizeof v);
