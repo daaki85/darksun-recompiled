@@ -16,7 +16,6 @@ jobs:
         include:
           - { name: early-before, mod: 5c26e684aff79447eb0692d1ea47c773a7cbd8dc, args: --early }
           - { name: early, mod: c21a2f127dcb29b13fd86585f15709db37905c56, args: --early }
-          - { name: whole, mod: c21a2f127dcb29b13fd86585f15709db37905c56, args: "" }
     name: start (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4

@@ -155,8 +155,12 @@ def early(run, a, dsun, home):
             after += [t for t in programs(picker.pid) if t not in after]
         run.shot("early-" + what.replace(" ", "-"))
         check(not after, f"closed {what}: nothing comes up after it {after or ''}")
+        for h, t, n, p, r in windows():  # (what came up all the same, out of the next step's way)
+            if n.lower() == "dsun.exe":
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(p)], capture_output=True)
 
-    for wait, what in ((0, "at once"), (5, "as the files are made")):
+    steps = ((5, "as the files are made"), (0, "at once"))  # (made once, they are kept: in this order)
+    for wait, what in steps:
         print("==", what, flush=True)
         _, picker = from_picker(dsun, "1")
         check(bool(wait_for(lambda: find(LOADER), 40)), "the Loader's window comes up")
