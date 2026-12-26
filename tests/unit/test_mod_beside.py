@@ -161,7 +161,7 @@ class ModBeside(unittest.TestCase):
         """What dsun.ini has of the mods; with LINES, those in their place."""
         ini = self.program / 'dsun.ini'
         kept = ini.read_text().splitlines() if ini.exists() else []
-        of_mods = [line for line in kept if re.match('(old)?mod[2-9]?=', line)]
+        of_mods = [line for line in kept if re.match(r'(old)?mod\d*=', line)]
         if lines:
             ini.write_text(''.join(line + '\n' for line in kept if line not in of_mods) + ''.join(line + '\n' for line in lines))
         return of_mods
@@ -808,6 +808,11 @@ FILE *fopen(const char *at, const char *how) { return fails(at) ? NULL : REAL(fo
         self.assertEqual((self.started(far, own, new), self.here(new)), ([False, False, True], MINE))
         lines = (self.program / 'dsun.ini').read_text().splitlines()
         self.assertTrue(f'mod={new}' in lines and f'mod2={far}' in lines, lines)
+        away = [f'mod{n}=/gone/{n}' for n in range(2, 10)]               # (nine lines were all it kept: the next folder was forgotten)
+        self.last(f'mod={far}', *away)
+        (new / 'carried-over.txt').unlink()
+        self.pick()
+        self.assertEqual(self.last(), [f'mod={new}', *away, f'mod10={far}'])
 
     @unittest.skipUnless(shutil.which('Xvfb') and shutil.which('xdotool'), 'needs Xvfb and xdotool')
     def test_the_old_version_whose_drive_is_off_is_told_of(self):
@@ -850,6 +855,62 @@ FILE *fopen(const char *at, const char *how) { return fails(at) ? NULL : REAL(fo
         os.rename(self.root / 'elsewhere', own)
         self.assertIn(f'is in {old}', self.pick())
         self.assertEqual((self.started(own, old), (own / 'Journal/journal.jsonl').read_text()), ([True, False], 'months'))
+
+    @unittest.skipUnless(shutil.which('Xvfb') and shutil.which('xdotool'), 'needs Xvfb and xdotool')
+    def test_another_old_version_chosen_while_the_last_one_is_away(self):
+        """The message said that it is asked about once it is back, and it never was (10R2)."""
+        far = self.version('2.21.5', 'drive', 'deep', 'mine', files={'Named saves/months.sav': 'months'})
+        other = self.version('2.21.7', ZIP + '2.21.7', files=MINE)
+        own = self.version('3.0.0', 'darksun-recompiled', 'obsidian-edition', source=True)
+        self.last(f'mod={far}', 'oldmod=3.0.0')
+        os.rename(self.root / 'drive', self.root / 'off')
+        self.in_a_window(other, [('[picker] up', ['Return']), ("isn't there: ", ['Left', 'Return']), (f'is in {other}', ['Left', 'Return'])])
+        self.assertEqual((self.started(own, other), self.last()), ([False, True], [f'mod={other}', f'oldmod=3.0.0 {far}', f'mod2={far}']))
+        for way in self.ways():                                          # (still away: nothing to ask)
+            self.assertNotIn(' is in ', self.pick(*way))
+            self.assertEqual(self.started(own, other), [False, True])
+        os.rename(self.root / 'off', self.root / 'drive')
+        log = self.pick()
+        self.assertTrue(f'is in {far}' in log and f'is in {other}' in log, log)
+        self.last(f'mod={other}', 'oldmod=3.0.0', f'mod2={far}')         # (chosen again, with that one there)
+        self.assertNotIn(' is in ', self.pick())
+        self.assertEqual(self.started(own, other), [True, True])
+
+    def test_the_games_folder_moved(self):
+        """The message said that the files aren't there, and the next one had them (10R3)."""
+        old, own = self.versions()
+        for at, said in ((f'/gone/{ZIP}2.21.7', True), ('/gone/another', False)):
+            self.last(f'mod={at}', 'oldmod=3.0.0')
+            log = self.pick()
+            self.assertEqual((f"isn't there: {at}\n" in log, 'one of the same name in another place' in log, f'* The one here is {old}.' in log),
+                             (True, said, said), log)
+            shutil.rmtree(own)
+            self.version('3.0.0', 'darksun-recompiled', 'obsidian-edition', source=True)
+        self.last(f'mod=/gone/{ZIP}2.21.7', f'mod2={old}')               # (known where it is: another one)
+        self.assertNotIn('one of the same name', self.pick())
+        newer = self.version('3.1.0', ZIP + '3.1.0')
+        self.last(f'mod=/gone/{ZIP}3.1.0')
+        log = self.pick()
+        self.assertTrue('it starts with your files.\n' in log and f'* The one here is {newer}.' in log, log)
+
+    def test_the_question_says_what_the_new_one_keeps(self):
+        """Opened once, it has options of its own, and the old ones went beside them with no word (10R1). So did the Journal of a time back
+        in the old one (11R2)."""
+        old, own = self.versions(files={'settings.json': 'months', 'Journal/journal.jsonl': 'a'})
+        self.assertNotIn('has options of its own', self.pick())
+        (own / 'carried-over.txt').unlink()
+        shutil.rmtree(own / 'Journal')
+        (own / 'settings.json').write_text('{}')
+        log = self.pick()
+        self.assertIn('3.0.0 has options of its own already', log)
+        self.assertNotIn("New entries in", log)
+        self.assertEqual((own / 'Older version - settings.json').read_text(), 'months')
+        (own / 'Journal/journal.jsonl').write_text('a, and b')
+        (old / 'Journal/journal.jsonl').write_text('a, and c')
+        self.last(f'mod={old}')                                          # (played again since)
+        self.assertIn("New entries in 2.21.7's Journal won't show in 3.0.0", self.pick())
+        self.assertEqual({at.read_text() for at in (own / 'Journal').iterdir()}, {'a, and b', 'a, and c'})
+        self.assertEqual((own / 'carried-over.txt').read_text().count('\n'), 1)
 
     def test_a_newer_one_under_any_name_is_asked_about(self):
         """Under its zip's name it was, and under one of the player's own it was passed over with no word (#448)."""

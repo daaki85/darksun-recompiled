@@ -765,7 +765,9 @@ takes its place:
   over, and **Other one** plays that one from then on. If you play the program's own both with a data folder and without,
   it asks about that too, since each has a Journal and named saves of its own.
 - **The one you played last isn't there**, as on a drive that is off. A message says so, once. **Start anyway** plays
-  without your files, and you are asked about them when the folder is back.
+  without your files, and you are asked about them when the folder is back, also if you play another old version meanwhile.
+  If you moved the whole games folder, the message names the one of the same name that is there now, and
+  **Start anyway** goes on with that one.
 
 **An older one is found** under any name in the program's folder, beside it, or beside the folder that holds it:
 `C:\Games\Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, say, for `C:\Games\Recompiled-0.3.0\darksun-recompiled`. So
@@ -786,13 +788,17 @@ every file is in the new folder, the same byte for byte, and not again after tha
   others stay as they are, and you aren't asked about them again. If you picked the wrong one, delete
   `carried-over.txt` in the new folder and start again: the other one's files are then put beside those that are there.
 - A file the new folder already has is kept, also one written there during the copy. If yours from the old folder is
-  different, it is put beside it with `Older version -` before its name. An area map also gets `.kept` after it, so the
+  different, it is put beside it with `Older version -` before its name. So are your old options, if the new version was
+  opened before you brought them over: to use them, close it and give them the name `settings.json`. An area map also gets `.kept` after it, so the
   mod doesn't load both. To use it, take that off and give the map a name of its own.
 - If the new folder has named saves of its own already, all of the old folder's are named that way, since the Loader
   keeps one copy for each slot.
 - If a file can't be copied, as with a full disk, the old version starts this time, and the next start asks again. So it
   does after a power cut in the middle of a copy. On a memory card or a network drive that may also leave files ending
   in `.tmp`. Once all is copied, you can delete them.
+- If you go back to the old version for a while and then to the new one again, everything new in it is copied too. But the entries its
+  Journal got in that time are kept in a file beside the new one's, `Older version - journal.jsonl`, and don't show: both number their entries, and the
+  saves hold the numbers.
 - What isn't copied: the old version's crash reports, its logs, and copies of the program's own files that you changed.
 - A drive that can't have a file's name gets it under a similar one: on a memory card, `Before Tyr 12:30.SAV` becomes
   `Before Tyr 12_30.SAV`.
@@ -804,7 +810,8 @@ every file is in the new folder, the same byte for byte, and not again after tha
 
 **Old version** starts the one you had, now and next time. The picker shows its version if it is older than the
 program's own. A release newer than the one you turned down asks again. To be asked sooner, delete the `oldmod=` line in
-`dsun.ini`: what you have played in the old one since is then copied too. Leave the lines `mod=`, `mod2=` and so on. They
+`dsun.ini`: what you have played in the old one since is then copied too. (A folder after the version there is one
+that was away as you chose. You are asked again once it is back.) Leave the lines `mod=`, `mod2=` and so on. They
 may be all that says where your files are. (`mod=own` is the one that came with the program.)
 
 Without a data folder both versions use the same saves, in the game's folder. A game saved in the newer one may not load in the older.
