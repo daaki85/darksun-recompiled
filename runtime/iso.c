@@ -8,7 +8,10 @@
  * sector 16 names the root directory, and every directory is a list of
  * records (length, extent, size, flags, name). The files are written to
  * <game>/cd, which the program then serves as drive D:. Names are written
- * as the image spells them (upper case), without the ";1" version.
+ * as the image spells them (upper case), without the ";1" version. An image
+ * with a name that is no plain file name ("../X", a drive, a Windows device)
+ * is a damaged or tampered one: it is refused there, so nothing is written
+ * outside the folder.
  *
  * While the files are being written a mark stands beside the folder
  * (<game>/cd.unpacking), taken away after the last file: an unpacking that
@@ -19,6 +22,7 @@
  * writing, and main.c stops and tells the player.
  */
 #include "runtime.h"
+#include "safe_names.h"
 #include <string.h>
 #include <stdlib.h>
 #include <dirent.h>
@@ -41,7 +45,7 @@ static int g_not_written;     /* the unpacking stopped at something it could not
 
 static int read_sector(unsigned lba, uint8_t *out)
 {
-    if ((long)lba >= g_sectors) return 0;
+    if (lba >= (unsigned long)g_sectors) return 0;
     if (fseek(g_f, (long)lba * RAW + SKIP, SEEK_SET) != 0) return 0;
     return fread(out, 1, DATA, g_f) == DATA;
 }
@@ -73,6 +77,15 @@ static int write_file(unsigned lba, uint32_t size, const char *path)
     return 1;
 }
 
+/* Is NAME a file's name, and nothing else on any system: no part of a path, no drive, stream or device, no letter
+ * Windows has none for, nor a space or dot at its end, which Windows drops ("..." and "X. " among them)? */
+static int plain_name(const char *name)
+{
+    size_t n = strlen(name);
+    for (size_t i = 0; i < n; i++) if ((unsigned char)name[i] < ' ' || strchr("/\\:*?\"<>|", name[i])) return 0;
+    return n && name[n - 1] != '.' && name[n - 1] != ' ' && !device_name(name);
+}
+
 static int walk(unsigned lba, uint32_t size, const char *out, int depth, int *files)
 {
     if (depth > 8) return 0;
@@ -87,6 +100,11 @@ static int walk(unsigned lba, uint32_t size, const char *out, int depth, int *fi
         uint8_t len = dir[p];
         if (!len) { p = (p / DATA + 1) * DATA; continue; }    /* records never cross a sector: pad to the next */
         const uint8_t *r = dir + p;
+        /* (a record holds its 33 bytes of fields and its name, and ends in its sector) */
+        if (len < 34 || 33 + r[32] > len || p % DATA + len > DATA) {
+            fprintf(stderr, "[cd] a directory record of %d bytes for a name of %d: a damaged image\n", len, len < 34 ? 0 : r[32]);
+            free(dir); return 0;
+        }
         uint32_t extent = le32(r + 2), fsize = le32(r + 10);
         uint8_t flags = r[25], nlen = r[32];
         char name[256];
@@ -95,8 +113,14 @@ static int walk(unsigned lba, uint32_t size, const char *out, int depth, int *fi
         size_t l = strlen(name); if (l && name[l - 1] == '.') name[l - 1] = 0;
         p += len;
         if (nlen == 1 && (name[0] == 0 || name[0] == 1)) continue;   /* . and .. */
+        if (!plain_name(name)) {
+            fprintf(stderr, "[cd] the image names a file \"%s\": not a file's name, so nothing more of it is unpacked\n", name);
+            free(dir); return 0;
+        }
         char path[1200];
-        snprintf(path, sizeof path, "%s/%s", out, name);
+        if ((size_t)snprintf(path, sizeof path, "%s/%s", out, name) >= sizeof path) {   /* (cut short it would be another file's) */
+            errno = ENAMETOOLONG; not_written(path); free(dir); return 0;
+        }
         if (flags & 2) {
             MKDIR(path);
             if (!walk(extent, fsize, path, depth + 1, files)) { free(dir); return 0; }

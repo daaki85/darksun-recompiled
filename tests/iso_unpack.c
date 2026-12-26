@@ -53,6 +53,20 @@ static void write_image(const char *path, int sectors, uint32_t root_size)
     fclose(f);
 }
 
+/* The image with A.TXT's record under another NAME (up to 200 characters), a folder's when DIR; LEN, when not 0, is
+ * the record's length in place of its own. */
+static void write_named(const char *path, const char *name, int nlen, int dir, int len)
+{
+    write_image(path, SECTORS, DATA);
+    uint8_t *root = sector(18);
+    memset(root + 68, 0, DATA - 68);                     /* (after "." and "..", 34 bytes each) */
+    record(root + 68, name, nlen, dir ? 20 : 19, dir ? DATA : 5, dir);
+    if (len) root[68] = (uint8_t)len;
+    FILE *f = fopen(path, "wb");
+    assert(f && fwrite(img, RAW, SECTORS, f) == SECTORS);
+    fclose(f);
+}
+
 static long file_size(const char *path)
 {
     struct stat st;
@@ -89,6 +103,57 @@ int main(void)
     assert(iso_extract(image, path) == -1);
     write_image(image, SECTORS, 0xFFFFF800u);
     assert(iso_extract(image, path) == -1);
+
+    /* a tampered image: a name that is no plain file name (one that leaves the CD's folder, a Windows drive, stream or
+     * device) is refused with the image, and nothing is written under it, in the folder or out of it */
+    {
+        static const struct { const char *name; int len; } bad[] = {
+            { "../OUT.SAV", 10 }, { "../OUT.SAV;1", 12 }, { "..", 2 }, { "...", 3 }, { "..;1", 4 }, { "SUB/OUT.SAV", 11 }, { "/tmp/OUT.SAV", 12 },
+            { "..\\OUT.SAV", 10 }, { "C:OUT.SAV", 9 }, { "A.TXT:OUT", 9 }, { "NUL", 3 }, { "con.txt;1", 9 }, { "LPT1.", 5 },
+            { "OUT.SAV..", 9 }, { "OUT.SAV ", 8 }, { "OUT\n.SAV", 8 }, { "OUT?.SAV", 8 }, { ";1", 2 }, { "\0OUT", 4 }, { "", 0 } };
+        char outside[96], cmd[256];
+        snprintf(cd, sizeof cd, "%s/in/cd", tmp);
+        snprintf(path, sizeof path, "%s/in", tmp); assert(!mkdir(path, 0755));
+        snprintf(outside, sizeof outside, "%s/in/OUT.SAV", tmp);
+        for (size_t i = 0; i < sizeof bad / sizeof *bad; i++)
+            for (int dir = 0; dir < 2; dir++) {
+                { FILE *f = fopen(outside, "wb"); assert(f); fputs("a player's own", f); fclose(f); }
+                write_named(image, bad[i].name, bad[i].len, dir, 0);
+                int n = iso_extract(image, cd);
+                snprintf(cmd, sizeof cmd, "test -z \"$(find '%s' -mindepth 1)\"", cd);
+                if (n != -1 || iso_unpacked(cd) || file_size(outside) != 14 || system(cmd)) {
+                    fprintf(stderr, "a name of the image (%s, %s) was not refused: %d\n", bad[i].name, dir ? "a folder" : "a file", n);
+                    return 1;
+                }
+            }
+        /* a record shorter than its own fields, or longer than its sector */
+        static const int lens[] = { 1, 33, 34, 39, 255 };
+        for (size_t i = 0; i < sizeof lens / sizeof *lens; i++) {
+            write_named(image, "OUT.SAV", 7, 0, lens[i]);
+            if (lens[i] == 255) {                            /* (the last record of the sector, running past it) */
+                uint8_t *root = sector(18);
+                for (int p = 68; p < 2006; p += 34) record(root + p, "\0", 1, 18, DATA, 1);
+                record(root + 2006, "Z", 1, 19, 5, 0); root[2006] = 60;
+                FILE *f = fopen(image, "wb"); assert(f && fwrite(img, RAW, SECTORS, f) == SECTORS); fclose(f);
+            }
+            assert(iso_extract(image, cd) == -1);
+        }
+        /* names of real CDs go on: digits, underscores, a dot at the end, no version, a dash */
+        static const char *const good[] = { "GPLDATA.GFF;1", "README.;1", "TRACK_01.VOC", "A-B.TXT;1", "NULL.DAT;1", "LONGER_NAME.TEXT;1", ".HIDDEN" };
+        for (size_t i = 0; i < sizeof good / sizeof *good; i++) {
+            write_named(image, good[i], (int)strlen(good[i]), 0, 0);
+            assert(iso_extract(image, cd) == 1);
+        }
+        snprintf(path, sizeof path, "%s/README", cd); assert(file_size(path) == 5);
+        /* a file whose path is too long for the runtime's room: the writing fails, and no file is made under a path cut short */
+        char deep[1300], file[64]; size_t at = (size_t)snprintf(deep, sizeof deep, "%s/in", tmp);
+        while (at < 1180) { size_t k = 1180 - at > 200 ? 200 : 1180 - at; deep[at] = '/'; memset(deep + at + 1, 'D', k - 1); at += k; deep[at] = 0; assert(!mkdir(deep, 0755)); }
+        memset(file, 'F', 40); file[40] = 0;
+        write_named(image, file, 40, 0, 0);
+        assert(iso_extract(image, deep) == -2);
+        { char *q = malloc(2000); snprintf(q, 2000, "test -z \"$(find '%s' -type f)\"", deep); assert(!system(q)); free(q); }
+        snprintf(path, sizeof path, "%s/cd", tmp);
+    }
 
     /* a full disk, found as a file is closed: A.TXT's five bytes wait in the C library until then.
      * Here A.TXT is a link to /dev/full (Linux's device that has no room for a byte), so writing

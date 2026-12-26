@@ -8,6 +8,7 @@
  */
 #include "wide.h"
 #include "ivt.h"
+#include "safe_names.h"
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
@@ -279,9 +280,11 @@ static int g_path_error;
 
 /* DOS takes "." and ".." out of a path before it looks at the disk: ".." drops the folder named before
  * it, there or not. Above a drive's root there is nothing, "path not found"; on the host that would be
- * the folder the game's is in, and from there the rest of the player's disk. The path's folders and
- * file with a backslash between them, in CANON; 0 for a path that climbs out of its root (or is longer
- * than a name DOS is given). */
+ * the folder the game's is in, and from there the rest of the player's disk. A name's spaces and dots
+ * at its end are no part of it (SAVE01.SAV. is SAVE01.SAV): Windows drops them too, but only as it opens
+ * the file, after the saves folder and the folder's spelling were asked for the longer name. The path's
+ * folders and file with a backslash between them, in CANON; 0 for a path that climbs out of its root (or
+ * is longer than a name DOS is given), or with a name of dots and spaces alone. */
 static int dos_canonical(const char *p, char *canon, size_t n)
 {
     size_t len = 0;
@@ -292,9 +295,11 @@ static int dos_canonical(const char *p, char *canon, size_t n)
             if (!len) return 0;
             while (len && canon[--len] != '\\') ;
         } else if (k && !(k == 1 && p[0] == '.')) {
-            if (len + k + 2 > n) return 0;
+            size_t name = k;
+            while (name && (p[name - 1] == ' ' || p[name - 1] == '.')) name--;
+            if (!name || len + name + 2 > n) return 0;
             if (len) canon[len++] = '\\';
-            memcpy(canon + len, p, k); len += k;
+            memcpy(canon + len, p, name); len += name;
         }
         p += k;
         while (*p == '\\' || *p == '/') p++;
@@ -329,6 +334,11 @@ int dos_host_path(const char *dos, char *out, size_t n, int must_exist)
         while (*p && *p != '\\') part[k++] = *p++;
         part[k] = 0;
         if (*p) p++;
+        if (strchr(part, ':') || device_name(part)) {   /* (no file, whatever Windows would open: safe_names.h) */
+            g_path_error = *p || !must_exist ? 3 : 2;
+            out[0] = 0;
+            return 0;
+        }
         if (first && root == g_game_dir) {
             int m;
             for (m = 0; m < g_nmounts; m++) if (!strcasecmp(part, g_mounts[m].name)) break;
@@ -573,7 +583,7 @@ static int handle_free(void) { for (int h = 5; h < MAXF; h++) if (g_files[h] < 0
  * The bytes are DOS 5's: the drive (1 = A:), the template as a directory holds names (8 characters
  * and 3, '?' for any), the attributes asked for, the number of directory entries read so far and,
  * where DOS has the directory's first cluster, the number of the host folder in the list below. */
-enum { DTA_DRIVE = 0, DTA_TEMPLATE = 1, DTA_ATTR = 12, DTA_ENTRY = 13, DTA_FOLDER = 15 };
+enum { DTA_DRIVE = 0, DTA_TEMPLATE = 1, DTA_ATTR = 12, DTA_ENTRY = 13, DTA_FOLDER = 15, DTA_SIZE = 43 };
 
 /* The host folders with a search under way. A folder keeps its number as long as it is in the list;
  * when the list is full, the folder least lately searched gives up its place, and a search still
@@ -752,6 +762,18 @@ static int con_line(CPU *cpu, char *line, int max)
     return len;
 }
 
+/* Of COUNT bytes at LIN, those before the end of the guest's memory (or, for a segment that names an
+ * overlay's code, of the code's shadow: code_names.h). FFFFh's 64 KB ends past it, and behind it are the
+ * XMS blocks, or nothing of the program's: a read or a write there moves the bytes that fit, as many as
+ * its answer says. */
+static unsigned guest_room(uint32_t lin, unsigned count)
+{
+    uint32_t end = lin < DS_CODE_SHADOW ? MEM_SIZE : DS_CODE_SHADOW + MEM_SIZE;
+    unsigned room = lin >= end ? 0 : count < end - lin ? count : end - lin;
+    if (room < count) trace("[dos] %u bytes at %05X: %u of them in memory\n", count, lin, room);
+    return room;
+}
+
 /* COUNT bytes of a file into guest memory at LIN (AH=3Fh): read()'s answer. Video memory is not the
  * memory array: the VGA's planes are behind A000h-AFFFh (vga.c), and what a byte stored there does is
  * the VGA's to say (the map mask, the write mode, the latches). So the bytes of a read that reaches
@@ -833,8 +855,9 @@ void dos_service(CPU *cpu)
         mem_write8(cpu, cpu->ds, (uint16_t)(cpu->dx + 2 + len), '\r');
         break; }
     case 0x09: {
-        char txt[201]; int k = 0;
-        for (uint16_t o = cpu->dx; ; o++) { char c = (char)mem_read8(cpu, cpu->ds, o); if (c == '$') break; con_out(cpu, (uint8_t)c); if (k < 200) txt[k++] = c; }
+        char txt[201]; int k = 0;                               /* (a segment with no '$' is said once, not round and round for ever) */
+        uint16_t o = cpu->dx;
+        for (long left = 0x10000; left; left--, o++) { char c = (char)mem_read8(cpu, cpu->ds, o); if (c == '$') break; con_out(cpu, (uint8_t)c); if (k < 200) txt[k++] = c; }
         txt[k] = 0;
         if (strstr(txt, "overflow") || strstr(txt, "rror")) {
             fprintf(stderr, "[dos] the game says \"%s\" (ss:sp=%04X:%04X ds=%04X)\n", txt, cpu->ss, cpu->sp, cpu->ds);
@@ -941,7 +964,8 @@ void dos_service(CPU *cpu)
             cpu->ax = (uint16_t)len; set_cf(cpu, 0); break;
         }
         if (!valid(h)) { fail(cpu, 6); break; }
-        ssize_t n = read_to_guest(cpu, g_files[h], SEG_OFF(cpu->ds, cpu->dx), cpu->cx);
+        uint32_t lin = SEG_OFF(cpu->ds, cpu->dx);
+        ssize_t n = read_to_guest(cpu, g_files[h], lin, guest_room(lin, cpu->cx));
         if (n < 0) { fail(cpu, 5); break; }
         cpu->ax = (uint16_t)n; set_cf(cpu, 0);
         break; }
@@ -954,18 +978,19 @@ void dos_service(CPU *cpu)
             if (at < 0 || ftruncate(g_files[h], at)) { fail(cpu, 5); break; }
             cpu->ax = 0; set_cf(cpu, 0); break;
         }
-        if (h <= 2 && cpu->cx < 200) {                   /* the game's own last words: say where from */
-            char txt[201]; memcpy(txt, cpu->mem + lin, cpu->cx); txt[cpu->cx] = 0;
+        unsigned count = guest_room(lin, cpu->cx);
+        if (h <= 2 && count < 200) {                     /* the game's own last words: say where from */
+            char txt[201]; memcpy(txt, cpu->mem + lin, count); txt[count] = 0;
             if (strstr(txt, "overflow") || strstr(txt, "Null pointer") || strstr(txt, "rror")) {
                 fprintf(stderr, "[dos] the game writes \"%s\" (ss:sp=%04X:%04X)\n", txt, cpu->ss, cpu->sp);
                 extern void dispatch_backtrace(void); dispatch_backtrace();
             }
         }
         if (h <= 2) {                                    /* the console: the text screen, and the log */
-            for (unsigned i = 0; i < cpu->cx; i++) con_out(cpu, cpu->mem[lin + i]);
-            cpu->ax = cpu->cx; set_cf(cpu, 0); break;
+            for (unsigned i = 0; i < count; i++) con_out(cpu, cpu->mem[lin + i]);
+            cpu->ax = (uint16_t)count; set_cf(cpu, 0); break;
         }
-        ssize_t n = write_from_guest(cpu, g_files[h], lin, cpu->cx);
+        ssize_t n = write_from_guest(cpu, g_files[h], lin, count);
         if (n < 0) { fail(cpu, 5); break; }
         cpu->ax = (uint16_t)n; set_cf(cpu, 0);
         break; }
@@ -1100,7 +1125,9 @@ void dos_service(CPU *cpu)
          * folder, the one an open of the same path reads: D:*.* is the CD's root, as D:FILE is a file there. */
         char *pat = name + strlen(name);
         while (pat > name && pat[-1] != '\\' && pat[-1] != '/' && !(pat[-1] == ':' && pat == name + 2)) pat--;
-        uint8_t template[11], *m = cpu->mem + SEG_OFF(g_dta_seg, g_dta_off);
+        uint32_t dta = SEG_OFF(g_dta_seg, g_dta_off);
+        if (guest_room(dta, DTA_SIZE) < DTA_SIZE) { fail(cpu, 18); break; }
+        uint8_t template[11], *m = cpu->mem + dta;
         fcb_name(pat, template, 1);
         *pat = 0;
         m[DTA_FOLDER] = m[DTA_FOLDER + 1] = 0;          /* (the search that was in this DTA is over, whatever comes of the new one) */
@@ -1116,7 +1143,9 @@ void dos_service(CPU *cpu)
         set_cf(cpu, 0);
         break; }
     case 0x4F: {
-        uint8_t *m = cpu->mem + SEG_OFF(g_dta_seg, g_dta_off);
+        uint32_t dta = SEG_OFF(g_dta_seg, g_dta_off);
+        if (guest_room(dta, DTA_SIZE) < DTA_SIZE) { fail(cpu, 18); break; }
+        uint8_t *m = cpu->mem + dta;
         int at = find_folder_at((uint16_t)(m[DTA_FOLDER] | m[DTA_FOLDER + 1] << 8));
         if (at < 0) { fail(cpu, 18); break; }            /* (no search in this DTA, or its folder's place went to another) */
         g_find_folder[at].used = ++g_find_clock;

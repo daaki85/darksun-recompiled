@@ -7,10 +7,18 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
 EXE = os.environ.get('DS_METER_EXE')
+TOOLS = Path(__file__).resolve().parents[2] / 'tools'
+sys.path.insert(0, str(TOOLS))
+import carry_mod  # noqa: E402
+
+LOADER = "import json, sys\njson.dump(sys.argv[1:], open('called.json', 'w'))\n"
+MINE = {'settings.json': '{"mine": 1}', 'settings.json.bad1': 'x', 'Named saves/a/SAVE01.SAV': 's', 'Journal/one.json': 'j',
+        'Named saves (Wake of the Ravager)/b/SAVE02.SAV': 'w', 'dos/RAVITEMS.GFF': 'items', 'areas/sl/mine.json': 'm', 'areas/wotr/mine.json': 'n'}
 ZIP = 'Dark-Sun-Shattered-Lands-Obsidian-Edition-'
 
 
@@ -37,11 +45,12 @@ class ModBeside(unittest.TestCase):
             (root / name).write_text('x')
         return root
 
-    def found(self, tag, again=False):
-        """The mod's folder the program takes for TAG's game, or None. AGAIN: what the last start remembered is kept."""
+    def found(self, tag, again=False, cwd=None):
+        """The mod's folder the program takes for TAG's game, or None. AGAIN: what the last start remembered is kept.
+        CWD: the folder it is started from."""
         if not again:
             (self.program / 'dsun.ini').unlink(missing_ok=True)
-        run = subprocess.run([str(self.exe), '--headless', '--build-only'], cwd=self.root, env={**os.environ, 'DS_GAME': tag},
+        run = subprocess.run([str(self.exe), '--headless', '--build-only'], cwd=cwd or self.root, env={**os.environ, 'DS_GAME': tag},
                              capture_output=True, text=True, timeout=60)
         for line in (run.stdout + run.stderr).splitlines():
             if "the mod's files from " in line:
@@ -55,6 +64,16 @@ class ModBeside(unittest.TestCase):
                 self.assertEqual(self.found(tag), root, (at, tag))
             shutil.rmtree(self.root.joinpath(*at))
             self.assertIsNone(self.found('ds1o'))
+
+    def test_a_mod_in_the_folder_it_is_started_from_is_not_taken(self):
+        """Its Loader is a program: one in the current folder, a folder of another's making, was run (and remembered
+        in dsun.ini) before the mod beside the program."""
+        for at in ('mod', 'obsidian-edition', 'darksun-obsidian-edition/obsidian-edition'):
+            self.mod('a download', at)
+        self.assertIsNone(self.found('ds1o', cwd=self.root / 'a download'))
+        mine = self.mod(ZIP + '2.22.0')
+        for tag in ('ds1o', 'ds2o'):
+            self.assertEqual(self.found(tag, cwd=self.root / 'a download'), mine)
 
     def test_the_newest_version_is_taken(self):
         for version in ('2.21.10', '2.21.9', '2.9.12'):
@@ -80,6 +99,107 @@ class ModBeside(unittest.TestCase):
             root = self.mod(ZIP + '2.21.8' + copy, ZIP + '2.21.8')
             self.assertEqual(self.found('ds1o'), root, copy)
             shutil.rmtree(root.parent)
+
+    # ---- an older one than the program's own
+    def versions(self, old='2.21.7', own='2.22.0', files=MINE, at=()):
+        """The program's own mod, version OWN, and OLD under its zip's name with FILES of the player's."""
+        mods = (self.mod(*at, ZIP + old), old), (self.mod('darksun-recompiled', 'obsidian-edition'), own)
+        for root, version in mods:
+            (root / 'dsloader' / '__main__.py').write_text(LOADER)
+            (root / 'dsloader' / '__init__.py').write_text(f'"""The Loader."""\n\n__version__ = "{version}"  # (the release)\n')
+        for name, text in files.items():
+            (mods[0][0] / name).parent.mkdir(parents=True, exist_ok=True)
+            (mods[0][0] / name).write_text(text)
+        (mods[1][0] / 'SOURCE.txt').write_text('ours')
+        return mods[0][0], mods[1][0]
+
+    def pick(self, *args, tools=True, pick=0):
+        """The picker with no window to be had: it takes the lit button, and a question's first one. Its log."""
+        if tools and not (self.program / 'builder').exists():
+            shutil.copytree(TOOLS, self.program / 'builder' / 'tools', ignore=shutil.ignore_patterns('__pycache__'))
+            shutil.copytree(TOOLS.parent / 'runtime', self.program / 'builder' / 'runtime')
+        ini = self.program / 'dsun.ini'
+        kept = [l for l in ini.read_text().splitlines() if not l.startswith('pick=')] if ini.exists() else []
+        ini.write_text(''.join(l + '\n' for l in kept + [f'pick={pick}']))
+        env = {k: v for k, v in os.environ.items() if k not in ('WAYLAND_DISPLAY', 'RECOMPLAUNCHER_DATA')}
+        env.update(PYTHON=sys.executable, DISPLAY=':0', SDL_VIDEODRIVER='missing-test-driver', HOME=str(self.root))
+        return subprocess.run([str(self.exe), *args], cwd=self.root, env=env, capture_output=True, text=True, timeout=60).stderr
+
+    def here(self, root):
+        return {name: (root / name).read_text() for name in MINE if (root / name).exists()}
+
+    def test_an_older_one_is_passed_over_with_the_players_files_carried(self):
+        for pick, at in ((0, ()), (1, ()), (0, ('darksun-recompiled',))):
+            old, own = self.versions(at=at)
+            log = self.pick(pick=pick)
+            self.assertTrue((own / 'called.json').exists(), log)
+            self.assertFalse((old / 'called.json').exists())
+            self.assertEqual(self.here(own), MINE)
+            self.assertEqual(self.here(old), MINE)
+            self.assertIn('is in ' + str(old), log)
+            (own / 'settings.json').write_text('{"mine": 2}')            # (asked and carried once)
+            (own / 'Journal' / 'one.json').unlink()
+            self.assertNotIn('is in ' + str(old), self.pick(pick=pick))
+            self.assertEqual((own / 'settings.json').read_text(), '{"mine": 2}')
+            self.assertFalse((own / 'Journal' / 'one.json').exists())
+            self.assertNotIn('mod=', (self.program / 'dsun.ini').read_text())
+            shutil.rmtree(old), shutil.rmtree(own)
+
+    def test_with_a_data_folder_they_go_to_its_copy(self):
+        old, own = self.versions()
+        data = self.root / 'data'
+        data.mkdir()
+        (data / 'dsun.ini').write_text(''.join(f"{tag}={self.program / 'game' / tag}\n" for tag in ('ds1', 'ds2')))
+        self.pick('--data', str(data))
+        home = data / 'obsidian-edition'
+        self.assertTrue((home / 'called.json').exists(), (data / 'dsun.log').read_text())
+        got = self.here(home)
+        self.assertIn('"mine": 1', got.pop('settings.json'))             # (with the games' folders added)
+        self.assertEqual(got, {name: text for name, text in MINE.items() if name != 'settings.json'})
+        self.assertEqual(self.here(own), {})
+        self.assertFalse((old / 'called.json').exists())
+
+    def test_the_old_one_starts_when_the_files_cannot_be_copied(self):
+        old, own = self.versions()
+        (own / 'Journal').write_text('in the way')
+        log = self.pick()
+        self.assertIn("[say] Your files couldn't be copied", log)
+        self.assertTrue((old / 'called.json').exists(), log)
+        self.assertFalse((own / 'called.json').exists())
+        self.assertNotIn('mod=', (self.program / 'dsun.ini').read_text())
+        (own / 'Journal').unlink()                                       # (mended: asked again)
+        self.pick()
+        self.assertTrue((own / 'called.json').exists())
+        self.assertEqual(self.here(own), MINE)
+
+    def test_one_as_new_or_named_in_dsun_ini_is_the_players(self):
+        for version in ('2.22.0', '2.22.1', '2.100.0'):
+            old, own = self.versions(version)
+            self.pick()
+            self.assertTrue((old / 'called.json').exists(), version)
+            self.assertEqual(self.found('ds1o'), old, version)
+            shutil.rmtree(old), shutil.rmtree(own)
+        old, own = self.versions()
+        self.assertEqual(self.found('ds1o'), own)
+        (self.program / 'dsun.ini').write_text(f'mod={old}\n')
+        self.pick()
+        self.assertTrue((old / 'called.json').exists())
+        self.assertEqual(self.here(own), {})
+
+    def test_a_file_there_already_is_kept_and_a_cut_copy_leaves_none(self):
+        old, own = self.versions(files={**MINE, 'Journal/x.lock': 'l', 'crash-logs/a.log': 'c', 'dos/DSUNLOG.EXE': 'old'})
+        (own / 'settings.json').write_text('new')
+        self.assertEqual(carry_mod.main(['--from', str(old), '--to', str(own)]), 0)
+        self.assertEqual(self.here(own), {**MINE, 'settings.json': 'new'})
+        self.assertFalse((own / 'Journal' / 'x.lock').exists() or (own / 'crash-logs').exists())
+        self.assertEqual((own / 'dos' / 'DSUNLOG.EXE').read_text(), 'x')
+        (own / 'Journal' / 'one.json').unlink()
+        real, carry_mod.os.replace = os.replace, lambda *a: (_ for _ in ()).throw(OSError('full'))
+        try:
+            self.assertEqual(carry_mod.main(['--from', str(old), '--to', str(own)]), 1)
+        finally:
+            carry_mod.os.replace = real
+        self.assertEqual(list((own / 'Journal').iterdir()), [])
 
     def test_the_mod_that_came_with_the_program_is_last(self):
         self.mod('darksun-recompiled', 'obsidian-edition')

@@ -5,11 +5,14 @@ on it, and only parts of the rest, so it may stop with an error. Copy your
 game folders somewhere safe first, and keep DOSBox.
 
 1. Install Dark Sun: Shattered Lands and/or Wake of the Ravager from GOG.
+   The Obsidian Edition needs both, whichever one you play.
 
 2. The Obsidian Edition mod is in this folder already, with the Python it
-   needs. Keep this folder away from older copies of the mod: one beside it
-   is started instead. To play a copy you installed yourself, move this
-   folder INTO that mod's folder (the one with "Start Obsidian Edition.bat").
+   needs. If you have an older copy of the mod beside this folder, the
+   program asks which to play: "New version" first copies your options,
+   Journal, named saves and own maps over. To play a copy you installed
+   yourself, move this folder INTO that mod's folder (the one with
+   "Start Obsidian Edition.bat").
 
 3. Double-click dsun.exe. A window opens with one button for each choice:
 
@@ -37,6 +40,9 @@ game folders somewhere safe first, and keep DOSBox.
 
    - A game marked "Not found yet": click it and choose the game's GOG
      folder (the one with DSUN.EXE). It is remembered.
+   - An Obsidian Edition button that "Needs" the other game too: click it
+     and choose that game's folder. A GOG, Steam or original disc copy
+     will do.
    - The Obsidian Edition buttons start the game through the mod's Loader,
      with the options saved in its Options tab (kits, rules, outfits,
      shadows, dust, middle-button scrolling and the dice log, unless you

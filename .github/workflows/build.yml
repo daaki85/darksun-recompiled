@@ -561,7 +561,7 @@ jobs:
         if: steps.games.outputs.have && (matrix.part == 'sl-mod' || matrix.part == 'ravager-mod')
         run: |
           mkdir data
-          python tests/bundled_mod_start.py rel/darksun-recompiled "game/${{ matrix.part == 'sl-mod' && 'ds1' || 'ds2' }}" data
+          python tests/bundled_mod_start.py rel/darksun-recompiled ${{ matrix.part == 'sl-mod' && 'game/ds1 game/ds2' || 'game/ds2 game/ds1' }} data
       - name: Nothing made from the game left behind
         if: always()
         run: rm -rf game install mod data rel/*/build

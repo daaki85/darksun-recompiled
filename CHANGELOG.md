@@ -6,6 +6,12 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**The Obsidian Edition needs both games.** The mod now takes pictures from the files of both, so it starts only with *Shattered Lands* and
+*Wake of the Ravager* both on the computer, whichever one you play. The picker says which one is missing; a click asks for its folder, and a
+GOG, Steam or original disc copy will do. Nothing is started or changed until it is found, saves included. The games without the mod still need only
+themselves. **Dev**: `other_game`, `ask_other_game` and `DS_OTHER_GAME` in `runtime/main.c`
+([DESIGN](docs/DESIGN.md#both-games-for-the-mod)); the mod's two tiles in `recomplauncher.json` take both folders; `tests/unit/test_start_mod.py`.
+
 **The wide map stays through a fight's blows and kills** (both games). Now and then, at a killing blow or as a spell hit, the wide view gave
 way to the small picture with plain borders for three seconds, and a talk box that opened then stood on black. To show a new picture the game
 moves its others about in memory, and a drawing of the wide map begun halfway through that never ended. None begins there now. Should a
@@ -15,6 +21,7 @@ drawing give up for some other reason, the game goes on drawing the map, and the
 **Travel by the world map** (both games). In the mod's world map a click on a place the party has been to shows how far it is, and TRAVEL
 takes it there, area by area, with the hours on the calendar; foes who see it on the way stop the trip. The map lights up the place under
 the pointer. **Dev**: the entry lists of the mod's new helpers (`entries/`); no code of this program but the pages' buttons below (#378).
+
 
 **The wide map stays on a busy computer** (both games). When other programs held the computer for a moment, one drawing of the map could take
 over half a second, and the wide view gave way to the small picture with plain borders. On a still map, such as a fight waiting for your move, it stayed
@@ -403,6 +410,20 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   resize it. The minimise and close buttons disappear with the bar in full screen.
 - The picker, questions, messages and Building window keep their stone outlines without a bar.
   The picker has an Exit button and keeps the sun black while the desktop shows through above its fire.
+
+**Files from somebody else can do less harm** (both games). The program ran a game's compiled code from a `build` folder in the folder it was started
+from, and took an Obsidian Edition from there too, before its own: started in a downloaded or shared folder, it could run a stranger's program. Now it looks
+only beside itself and in its data folder. A damaged or tampered CD image (`game.gog`) can't write files outside the game's `cd` folder any more: it is
+refused, and the message says to reinstall the game. The mod's list of files can't name one outside the mod's folder. And a game's call that reads or
+writes past the end of its memory moves only the bytes that fit. Nothing needs building again. **Dev**: `module_root` and `checkout_root` in `runtime/build.c`, `mod_place` in
+`runtime/main.c`, `plain_name` in `runtime/iso.c`, `guest_room` and `dos_canonical` in `runtime/dos.c` (a name's last dots and spaces are dropped, as DOS does;
+Windows' device names are no files: `runtime/safe_names.h`), `inside` in `tools/start_mod.py`, each with its tests.
+
+**An older Obsidian Edition beside the program no longer starts in the new one's place** (both games). Unzipped beside the folder of the 2.21.7 you had,
+0.3.0 would have started 2.21.7 and not said so. The first OBSIDIAN EDITION button now asks which to play. The new one first copies your settings, Journal,
+named saves, the items made for a party taken to Wake of the Ravager, and your own areas from the old folder, which stays as it is. Keep the old one, and the
+picker shows its version. **Dev**: `mod_place`, `older_than_ours` (by `__version__`) and `settle_older_mod` in `runtime/main.c`, `tools/carry_mod.py`;
+`tests/unit/test_mod_beside.py`. A mod named by `mod=`, one the program is unzipped into, and a developer's checkout are used as before.
 
 ## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)
 

@@ -149,7 +149,8 @@ The stubs in the module forward through the table; one X-macro list makes both s
 checks the table's version and the sizes of `CPU` and `GameDesc`, and refuses another program's.
 
 `main.c` (with `build.c`, which holds the modules' list and the builder, and `loader_start.c`, which hands the picker's Obsidian Edition to the mod's Loader) starts with the games linked in, adds the modules it finds in `build/<tag>` (beside the
-current folder or the program) whose `built-from.txt` has the current format, and stands in for
+program, or in the data folder; for a developer's program in the checkout's `build` too, but never in the folder it was
+started from, which may be anybody's: a module is run as it is loaded) whose `built-from.txt` has the current format, and stands in for
 the rest with what it knows of each (`KNOWN`: its tag, files and sizes), so the games are found as
 before. When the chosen game is a stand-in, or a mod build whose helper or patched game is not the
 one its `built-from.txt` names, it asks, runs the builder in a window of its own and waits, loads
@@ -168,10 +169,20 @@ missed adds it to `misses.txt`, and the next start, seeing more there than `buil
 counted (`misses=`), builds again with it (the lists of the same helper kept whole). With nothing
 to carry (no nasm, no helper source) the builder warns, and the program shows **Built, with a gap**.
 
+### Both games for the mod
+
+The Obsidian Edition needs both games installed, whichever one is played (`main.c`, "the Obsidian Edition needs
+both games"). Its Loader checks and asks (`dsloader/bothgames.py`); this program passes the folder it knows as
+`DS_OTHER_GAME`, and the Loader passes back the one it has when it starts the game, which `dsun.ini` keeps. A copy
+the program can't play counts too, known by DSUN.EXE with SEGOBJEX.GFF (Shattered Lands) or OBJEX.GFF (Wake of the
+Ravager), and is kept as `ds1files=` or `ds2files=`. A start without the Loader (`--mod`, or the picker when the
+Loader can't run) asks by itself (`ask_other_game`). A run with `--headless` is not checked, nor is a game without
+the mod.
+
 ### RecompLauncher and the data folder
 
 `recomplauncher.json` (at the top of both release archives) gives RecompLauncher the games' two
-folder inputs, a tile for each game, a setup step and the saves and log folders. The setup step is
+folder inputs, a tile for each game (the mod's two need both inputs), a setup step and the saves and log folders. The setup step is
 `dsun --prepare --game-ds1=<folder> --game-ds2=<folder>` (the single-argument form is what a dropped input
 leaves behind). Those two are `--game` with a check that the folder holds that game; a wrong one prints
 RecompLauncher's `wrong-input <id> <reason>` line, so its setup opens that row again. `prepare_game` in `runtime/build.c` takes each `--game=<folder>`, checks
