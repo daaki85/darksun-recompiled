@@ -469,7 +469,7 @@ static int crop_origin(int want, int low, int high, int crop)
  * STEALTH bits and GHOST_TAB, changed, draw every figure's pages again. */
 enum { FIGURE_LEFT = 48, FIGURE_RIGHT = 64, FIGURE_UP = 104, FIGURE_DOWN = 24,
        FIGURES_MAX = 1024, FIGURE_IDS = 4096, PENDING_MAX = 256, FIGURE_TICK_US = 25000,
-       FIGURE_QUIET_US = 60000, FLIGHT_MARK_US = 8000 };
+       FIGURE_QUIET_US = 60000, PAGE_TURN_US = 200000, FLIGHT_MARK_US = 8000 };
 typedef struct { int x0, y0, x1, y1; } Box;
 typedef struct { int id, x, y, look; unsigned pose; } Figure;
 static Figure seen[FIGURES_MAX], now_figures[FIGURES_MAX];
@@ -628,7 +628,7 @@ static void keep_figures(void)
  * a redraw that draws pages for figures anyway or a camera move. Returns
  * 0 when no page need be drawn for them. After a full redraw it only
  * notes where they are. */
-static int thin_poses;
+static int thin_poses, close_views;
 static int choose_figure_boxes(CPU *cpu, int camera_moved, int tick, int vx, int vy)
 {
     redraw_count = 0;
@@ -647,7 +647,9 @@ static int choose_figure_boxes(CPU *cpu, int camera_moved, int tick, int vx, int
      * entry and thing don't show) to the page drawn in turn on every flip
      * (draw_world): nine fresh pages a flip there cost about 25 ms. Moves,
      * new looks and new poses stay every flip. */
-    int poses = !tick && !thin_poses;
+    /* (close_views: Shattered Lands with the camera still, which draws what
+     * changed alone, and one page in turn) */
+    int poses = !tick && !thin_poses && !close_views;
     for (int i = 0; poses && i < now_count; i++) {
         Box b = figure_box(now_figures[i].x, now_figures[i].y);
         if (!in_view(b, vx, vy)) { add_box(b); outside++; }
@@ -814,6 +816,52 @@ static void read_labels(void)
     }
 }
 
+/* Shattered Lands with the camera still: what changed, by as few passes as
+ * cover it, each the game's 320x200 view set where the figures are. The
+ * cache's own pages meet in the middle of the picture, where the party is:
+ * one figure there that moves while it stands (the mod's idle animations)
+ * lay on all four, and had all four drawn some nine times a second. A box
+ * wholly inside the centre is left to its own pass when CENTRE is drawn.
+ * Returns 0 for a change too big for one view: every page then. */
+static int draw_close_views(CPU *cpu, int page, int centre, int cx, int cy)
+{
+    enum { VIEW_W = 320-16, VIEW_H = 200-16 };   /* (the views start at whole tiles) */
+    static uint8_t pixels[64000];
+    static Box left_over[sizeof redraw_boxes / sizeof *redraw_boxes];
+    int n = 0;
+    for (int i = 0; i < redraw_count; i++) {
+        Box b = redraw_boxes[i];
+        if (centre && in_view(b, cx, cy)) continue;
+        int lo_x = world_left > min_x ? world_left : min_x, hi_x = world_left+crop_w < end_x ? world_left+crop_w : end_x;
+        int lo_y = world_top > min_y ? world_top : min_y, hi_y = world_top+crop_h < end_y ? world_top+crop_h : end_y;
+        if (b.x0 < lo_x) b.x0 = lo_x;
+        if (b.y0 < lo_y) b.y0 = lo_y;
+        if (b.x1 > hi_x) b.x1 = hi_x;
+        if (b.y1 > hi_y) b.y1 = hi_y;
+        if (b.x0 >= b.x1 || b.y0 >= b.y1) continue;
+        if (b.x1-b.x0 > VIEW_W || b.y1-b.y0 > VIEW_H) return 0;
+        left_over[n++] = b;
+    }
+    while (n) {
+        Box v = left_over[0];
+        int kept = 0;
+        for (int i = 1; i < n; i++) {
+            Box b = left_over[i], u = {b.x0 < v.x0 ? b.x0 : v.x0, b.y0 < v.y0 ? b.y0 : v.y0,
+                                       b.x1 > v.x1 ? b.x1 : v.x1, b.y1 > v.y1 ? b.y1 : v.y1};
+            if (u.x1-u.x0 <= VIEW_W && u.y1-u.y0 <= VIEW_H) v = u;
+            else left_over[kept++] = b;
+        }
+        n = kept;
+        int x = min_x + clamp((v.x0-min_x) & ~15, end_x-min_x-320), y = min_y + clamp((v.y0-min_y) & ~15, end_y-min_y-200);
+        render_world_page(cpu, x, y, page, native_sprites, pixels);
+        pages++;
+        /* (the view's part inside the cache) */
+        int wx = x < world_left ? world_left : x, wy = y < world_top ? world_top : y;
+        put_page(pixels, x, y, wx, wy, wx-world_left, wy-world_top);
+    }
+    return 1;
+}
+
 static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
 {
     /* A new zoom takes effect here, on the guest thread, so the cache, its
@@ -857,6 +905,13 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
         next = due ? refresh_quadrant++ % count : count;
         if (due) last_rim_page = now;
     } else if (idle || (thin_poses && !tick)) next = refresh_quadrant++ % count;
+    close_views = !ravager && one_picture && !full && !dx && !dy && !rim_hz && !getenv("DS_WIDE_PAGES");
+    if (close_views && idle) {
+        static uint64_t next_turn;
+        uint64_t now = host_us();
+        if (now < next_turn) next = count;
+        else next_turn = now + PAGE_TURN_US;
+    }
     if (must) forget_figures();
     int figures = choose_figure_boxes(cpu, dx || dy, tick, x, y);
     int centre = one_picture && (!tick || centre_wanted);
@@ -872,13 +927,14 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
         return 0;
     }
     int centre_left = 0;   /* (pages over the centre not drawn now) */
+    int close = close_views && figures && draw_close_views(cpu, page, centre, x, y);
     for (int row = 0; row < rows; row++) for (int col = 0; col < cols; col++) {
         int px = left + zoom_page_origin(col, cols, crop_w, 320), py = top + zoom_page_origin(row, rows, crop_h, 200);
         int over_centre = px < x+320 && px+320 > x && py < y+200 && py+200 > y;
         centre_left += over_centre;
         if (full || ((idle || rim_hz || thin_poses) && next == (unsigned)(row*cols+col)) ||
             (!rim_hz && ((dx && col == (dx > 0 ? cols-1 : 0)) || (dy && row == (dy > 0 ? rows-1 : 0)))) ||
-            (figures && page_has_figure(px, py, px+320, py+200)))
+            (figures && !close && page_has_figure(px, py, px+320, py+200)))
             { draw_page(cpu, left, top, col, row, page); centre_left -= over_centre; }
     }
     /* (every page over it drawn: the centre is in them, of this same moment) */
