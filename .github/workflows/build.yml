@@ -45,7 +45,7 @@ env:
   # A release: a pushed tag, or a run started by hand with release_tag
   RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '') }}
   # The mod commit the suite plays (empty: obsidian-edition's newest with saved lists, tools/ci_mod.sh).
-  CI_MOD_COMMIT: 'e8c1752f3a7006e41675da248f56c01cae8c0397'
+  CI_MOD_COMMIT: 'cfb8fcddbd476a58d79fb9c5e52b543ecdc69d9a'
 jobs:
   # A release goes first: the other runs of this workflow (pull requests' checks, main's) are
   # cancelled while it builds, and give-back starts them again once it is done.
