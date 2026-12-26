@@ -134,7 +134,7 @@ instead, which checks the documents' links in the checkout and as the release la
 the workflow's other runs, so it gets the runners to itself, and starts them again when it is done.
 
 The Linux checks run on several machines at once. `linux-build` makes the program with every game built in and hands it
-on. Five `linux-tests` machines test it: three share the regression suite, one has the unit tests, the Curse replay
+on. Six `linux-tests` machines test it: three share the regression suite, one has the unit tests, one the Curse replay
 and the window tests, and one the speed measurements. `linux-module` checks the program with no game in it, which needs
 no build. The `linux` job adds them up: it passes only when all of them did, and when every case of the suite ran in exactly one
 part (`tests/run.py --part`, `--counts` and `--total`). On Windows the picker and the Defender scan have a machine of their own.
