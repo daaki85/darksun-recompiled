@@ -1,0 +1,504 @@
+/* own_saves.c: the games' saves (runtime/own_saves.h) keep their promises whatever fails. Every call that dos.c makes to the
+ * system goes through `at_call` below, and each one of them, for everything a game does with a save, in turn
+ *   - fails, once or from there on (an error of the drive, a full disk);
+ *   - is where the program is stopped;
+ *   - is where another program saves the same slot, or one that plays from the game folder saves there.
+ * After each, every save is on the disk, whole, what the game was told is so, and the game folder is as it was.
+ * On Windows too: x86_64-w64-mingw32-gcc -w -I runtime -I third_party/pcrecomp/runtime/recomp16 -o own_saves.exe tests/own_saves.c
+ * Run by tests/dos_units.sh. No game needed. */
+#define _GNU_SOURCE
+#include "runtime.h"
+#include <assert.h>
+#include <ctype.h>
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <setjmp.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+#include <utime.h>
+#ifdef _WIN32
+#include <direct.h>
+#include <io.h>
+#include <windows.h>
+#define mkdir(at, mode) _mkdir(at)
+#else
+#include <sys/statvfs.h>
+#include <sys/syscall.h>
+#endif
+
+/* ---- a fault at the Nth call ---- */
+enum { NONE, ONCE, FROM_THERE, STOP, OTHER, DOSBOX };
+static const char *MODE[] = { "no fault", "fails once", "fails from there on", "the program is stopped", "another program saves the slot", "the game folder's save changes" };
+static int mode, nth, calls, code, steps_done, done;    /* (DONE: the steps of the game that were done when it happened) */
+static const char *hit, *only;                       /* the call it happened at; the only one it is to happen at */
+static jmp_buf stopped;
+static void other_program(void);
+static int at_call(const char *what)
+{
+    if (!mode || (only && strcmp(what, only)) || (++calls != nth && !(mode == FROM_THERE && calls > nth))) return 0;
+    if (!hit) { hit = what; done = steps_done; }
+    if (mode == STOP) { mode = NONE; longjmp(stopped, 1); }
+    if (mode >= OTHER) { int m = mode; mode = NONE; other_program(); mode = m; return 0; }
+    errno = code;
+#ifdef _WIN32
+    SetLastError(code == ENOSPC ? ERROR_DISK_FULL : ERROR_IO_DEVICE);
+#endif
+    return 1;
+}
+#define stat(a, b) (at_call("stat") ? -1 : stat(a, b))
+#define fstat(a, b) (at_call("fstat") ? -1 : fstat(a, b))
+#define remove(a) (at_call("remove") ? -1 : remove(a))
+#define access(a, b) (at_call("access") ? -1 : access(a, b))
+#define chmod(a, b) (at_call("chmod") ? -1 : chmod(a, b))
+#define ftruncate(a, b) (at_call("ftruncate") ? -1 : ftruncate(a, b))
+#define lseek(a, b, c) (at_call("lseek") ? -1 : lseek(a, b, c))
+#define read(a, b, c) (at_call("read") ? -1 : read(a, b, c))
+#define write(a, b, c) (at_call("write") ? -1 : write(a, b, c))
+#define open(...) (at_call("open") ? -1 : open(__VA_ARGS__))
+#define close(a) (at_call("close") ? (close(a), errno = code, -1) : close(a))
+#define opendir(a) (at_call("opendir") ? NULL : opendir(a))
+#define readdir(a) (at_call("readdir") ? NULL : readdir(a))
+#define usleep(a) ((void)(a))
+#ifdef _WIN32
+#define TO_DISK "_commit"
+#define RENAMING "MoveFileEx"
+#define _commit(a) (at_call("_commit") ? -1 : _commit(a))
+#define CreateFileA(...) (at_call("CreateFile") ? INVALID_HANDLE_VALUE : CreateFileA(__VA_ARGS__))
+#define MoveFileExA(a, b, c) (at_call("MoveFileEx") ? 0 : MoveFileExA(a, b, c))
+#define SetFileInformationByHandle(a, b, c, d) (at_call("SetFileInformationByHandle") ? 0 : SetFileInformationByHandle(a, b, c, d))
+#define GetFileInformationByHandle(a, b) (at_call("GetFileInformationByHandle") ? 0 : GetFileInformationByHandle(a, b))
+#define Sleep(a) ((void)(a))
+#else
+#define TO_DISK "fsync"
+#define RENAMING "renameat2"
+#define lstat(a, b) (at_call("lstat") ? -1 : lstat(a, b))
+#define link(a, b) (at_call("link") ? -1 : link(a, b))
+#define linkat(a, b, c, d, e) (at_call("linkat") ? -1 : linkat(a, b, c, d, e))
+#define unlink(a) (at_call("unlink") ? -1 : unlink(a))
+#define rename(a, b) (at_call("rename") ? -1 : rename(a, b))
+#define syscall(...) (at_call("renameat2") ? -1 : syscall(__VA_ARGS__))
+#define realpath(a, b) (at_call("realpath") ? NULL : realpath(a, b))
+#define fsync(a) (at_call("fsync") ? -1 : fsync(a))
+#define fchmod(a, b) (at_call("fchmod") ? -1 : fchmod(a, b))
+#endif
+#define fprintf(...) ((void)0)                       /* (it tells the log of every fault) */
+#include "../runtime/dos.c"
+#undef fprintf
+
+/* ---- what dos.c needs of the rest of the program ---- */
+static const GameDesc game = { .psp = 0x1000 };
+const GameDesc *g_game = &game;
+const char *g_game_dir;
+int g_hma_owner;
+static uint32_t code_base[DS_CODE_N];
+uint32_t *ds_code_base = code_base;
+int recomp_mem_write8(CPU *cpu, uint32_t addr, uint8_t val) { (void)cpu; (void)addr; (void)val; return 0; }
+int recomp_mem_read8(CPU *cpu, uint32_t addr, uint8_t *out) { (void)cpu; (void)addr; (void)out; return 0; }
+uint64_t host_us(void) { return 0; }
+void host_sleep_us(unsigned us) { (void)us; }
+int host_key_pop(uint16_t *word, int peek) { (void)word; (void)peek; return 0; }
+void irq_poll(CPU *cpu) { (void)cpu; }
+int vga_text_mode(void) { return 0; }
+void bios_teletype(CPU *cpu, uint8_t ch) { (void)cpu; (void)ch; }
+void wide_abort(const char *service) { (void)service; abort(); }
+void fatal(const char *fmt, ...) { (void)fmt; abort(); }
+void trace(const char *fmt, ...) { (void)fmt; }
+void dispatch_backtrace(void) {}
+void recomp_trace_last(int n) { (void)n; }
+void host_tsr_done(void) {}
+void host_exit(int c) { longjmp(stopped, c + 1); }
+int mpu_available(void) { return 0; }
+int gus_available(void) { return 0; }
+
+/* ---- the folders ---- */
+static CPU cpu;
+static char top[600], G[700], S[700];                /* the game folder, and the saves' own */
+#define PATH(out, ...) char out[1500]; snprintf(out, sizeof out, __VA_ARGS__)
+
+static void put(const char *folder, const char *name, const char *text)
+{
+    PATH(at, "%s/%s", folder, name);
+    FILE *f = fopen(at, "wb"); assert(f); fputs(text, f); fclose(f);
+    struct utimbuf old = { 1000000000, 1000000000 };
+    assert(!utime(at, &old));
+}
+static const char *get(const char *folder, const char *name)     /* its text; NULL, it isn't there */
+{
+    static char text[8][200]; static int k;
+    PATH(at, "%s/%s", folder, name);
+    FILE *f = fopen(at, "rb"); if (!f) return NULL;
+    char *t = text[k = (k + 1) % 8];
+    t[fread(t, 1, 199, f)] = 0; fclose(f);
+    return t;
+}
+static void empty(const char *folder)
+{
+    DIR *d = opendir(folder); assert(d);
+    for (struct dirent *e; (e = readdir(d)); ) if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) {
+        PATH(at, "%s/%s", folder, e->d_name);
+        chmod(at, 0666);
+        if (remove(at)) assert(!rmdir(at));
+    }
+    closedir(d);
+}
+/* Is there a file in FOLDER with TEXT in it (NULL: any), whose name ends in END (NULL: any)? */
+static int has(const char *folder, const char *text, const char *end)
+{
+    int n = 0;
+    DIR *d = opendir(folder); assert(d);
+    for (struct dirent *e; (e = readdir(d)); ) {
+        if (e->d_name[0] == '.' || (end && (strlen(e->d_name) < strlen(end) || strcmp(e->d_name + strlen(e->d_name) - strlen(end), end)))) continue;
+        const char *t = get(folder, e->d_name);
+        n += !text || (t && !strcmp(t, text));
+    }
+    closedir(d);
+    return n;
+}
+
+/* ---- the game ---- */
+static int handle;
+static void restart(void)                            /* the program ended (as it was: a stop closes what it has open), and starts again */
+{
+    int seen[MAXF], n = 0;
+    for (int i = 0; i < MAXF; i++) if (g_own[i].used && g_own[i].f.fd >= 0) seen[n++] = g_own[i].f.fd;
+    for (int i = 5; i < MAXF; i++) if (g_files[i] >= 0 && !g_save_of[i].own) seen[n++] = g_files[i];
+    for (int i = 0; i < n; i++) close(seen[i]);
+    memset(g_own, 0, sizeof g_own); memset(g_spot, 0, sizeof g_spot); memset(g_save_of, 0, sizeof g_save_of);
+    for (int i = 5; i < MAXF; i++) g_files[i] = -1;
+    handle = 0;
+}
+static int dos(int ah, int al)                       /* 1 if it set carry */
+{
+    cpu.ah = (uint8_t)ah; cpu.al = (uint8_t)al; cpu.ds = cpu.es = 0x2000; cpu.dx = 0x100; cpu.di = 0x400;
+    dos_service(&cpu);
+    return (cpu.flags & FLAG_CF) != 0;
+}
+static void name_at(int off, const char *name) { snprintf((char *)cpu.mem + 0x20000 + off, 100, "C:\\%s", name); }
+
+/* One step of a game: "create N", "new N", "read N" and "write N" (opened), "put TEXT", "get", "top", "close", "delete N",
+ * "rename N N", "lock N", "list". 1, or 0 if it failed. What it read is in LAST. */
+static char last[400];
+static int said;                                     /* the error that a step failed with */
+static int step(const char *what)
+{
+    char w[4][40] = { "", "", "", "" };
+    sscanf(what, "%39s %39s %39s", w[0], w[1], w[2]);
+    name_at(0x100, w[1]); name_at(0x400, w[2]);
+    int bad = 0, opens = 0;
+    if (!strcmp(w[0], "create") || !strcmp(w[0], "new")) { cpu.cx = 0; bad = dos(w[0][0] == 'n' ? 0x5B : 0x3C, 0); opens = 1; }
+    else if (!strcmp(w[0], "read") || !strcmp(w[0], "write")) { bad = dos(0x3D, w[0][0] == 'w' ? 2 : 0); opens = 1; }
+    else if (!strcmp(w[0], "put")) {
+        strcpy((char *)cpu.mem + 0x20100, w[1]);
+        cpu.bx = (uint16_t)handle; cpu.cx = (uint16_t)strlen(w[1]);
+        bad = dos(0x40, 0) || cpu.ax != strlen(w[1]);
+    } else if (!strcmp(w[0], "get")) {
+        cpu.bx = (uint16_t)handle; cpu.cx = 300; bad = dos(0x3F, 0);
+        snprintf(last, sizeof last, "%.*s", bad ? 0 : cpu.ax, (char *)cpu.mem + 0x20100);
+    } else if (!strcmp(w[0], "top")) {
+        cpu.ah = 0x42; cpu.al = 0; cpu.bx = (uint16_t)handle; cpu.cx = cpu.dx = 0;
+        dos_service(&cpu); bad = (cpu.flags & FLAG_CF) != 0;
+    } else if (!strcmp(w[0], "close")) { cpu.bx = (uint16_t)handle; bad = dos(0x3E, 0); handle = 0; }
+    else if (!strcmp(w[0], "delete")) bad = dos(0x41, 0);
+    else if (!strcmp(w[0], "rename")) bad = dos(0x56, 0);
+    else if (!strcmp(w[0], "lock")) { cpu.cx = 1; bad = dos(0x43, 1); }
+    else if (!strcmp(w[0], "list")) {
+        last[0] = 0; name_at(0x100, "SAV*.*"); cpu.cx = 0;
+        for (bad = dos(0x4E, 0); !bad; bad = dos(0x4F, 0)) { strcat(last, (char *)cpu.mem + 0x1009E); strcat(last, " "); }
+        bad = cpu.ax != 18;
+    } else assert(!"a step");
+    if (opens) handle = bad ? 0 : cpu.ax;
+    return !bad;
+}
+/* STEPS with commas between them, up to the first that fails (and what is open is closed then) or the UPTOth. */
+static int play(const char *steps, int upto)
+{
+    char s[300]; snprintf(s, sizeof s, "%s", steps);
+    int n = 0;
+    steps_done = 0;
+    for (char *p = strtok(s, ","); p && n < upto; p = strtok(NULL, ","), n++)
+        if (step(p)) steps_done++; else { said = cpu.ax; if (handle) step("close"); return 0; }
+    return 1;
+}
+static void slots(char *out)                         /* what a game reads in the slots, after a start of its own */
+{
+    restart();
+    out[0] = 0;
+    for (int i = 1; i <= 3; i++) {
+        char s[20]; snprintf(s, sizeof s, "read SAVE0%d.SAV", i);
+        if (step(s)) { step("get"); strcat(out, "["); strcat(out, last); strcat(out, "] "); step("close"); }
+        else strcat(out, cpu.ax == 2 ? "- " : "! ");
+    }
+}
+
+/* ---- every fault ---- */
+#define ANOTHERS "ANOTHER-program's"
+#define DOSBOXS "CHANGED-by-DOSBox"
+typedef struct { const char *what; struct { int in_s; const char *name, *text; } file[4]; int no_s; } World;
+static const World WORLDS[] = {
+    { "nothing", { { 0 } } },
+    { "saves in both", { { 0, "SAVE01.SAV", "OLD1" }, { 1, "SAVE01.SAV", "NEW1" }, { 1, "SAVE02.SAV", "NEW2" } } },
+    { "saves in the game folder", { { 0, "SAVE01.SAV", "OLD1" }, { 0, "SAVE02.SAV", "OLD2" } } },
+    { "saves in the saves folder", { { 1, "SAVE01.SAV", "NEW1" }, { 1, "SAVE02.SAV", "NEW2" } } },
+    { "a save that was deleted", { { 0, "SAVE01.SAV", "OLD1" }, { 1, "SAVE01.SAV.deleted", "4 1000000000 5e7869e8\n" }, { 1, "SAVE02.SAV", "NEW2" } } },
+#ifndef _WIN32
+    { "names in small letters", { { 0, "SAVE01.SAV", "OLD1" }, { 1, "save01.sav", "NEW1" }, { 1, "save02.sav", "NEW2" } } },
+    { "a link to the game folder's", { { 0, "SAVE01.SAV", "OLD1" }, { 2, "SAVE01.SAV", "../G/SAVE01.SAV" } } },
+    { "a hard link of the game folder's", { { 0, "SAVE01.SAV", "OLD1" }, { 3, "SAVE01.SAV", NULL } } },
+#endif
+    { "no saves folder", { { 0, "SAVE01.SAV", "OLD1" }, { 0, "SAVE02.SAV", "OLD2" } }, 1 },
+};
+#define SAVING "create SAVE01.SAV,close,write SAVE01.SAV,put Gam,put e_1,close"
+static const char *PLAYS[] = { SAVING, "create SAVE01.SAV,put Gam,put e_1,close", "write SAVE01.SAV,get,top,put Gam,put e_1,close",
+    "write SAVE01.SAV,get,close", "read SAVE01.SAV,get,close", "delete SAVE01.SAV", "rename SAVE01.SAV SAVE03.SAV", "rename SAVE01.SAV SAVE02.SAV",
+    "rename SAVE01.SAV KEEP.DAT", "lock SAVE01.SAV", "list", SAVING ",delete SAVE01.SAV" };
+#define N(a) (int)(sizeof a / sizeof *a)
+static const World *world;
+
+static void make(const World *w)
+{
+    empty(G); empty(S);
+    for (int i = 0; i < 4 && w->file[i].name; i++) {
+#ifndef _WIN32
+        PATH(at, "%s/%s", S, w->file[i].name);
+        if (w->file[i].in_s == 2) { assert(!symlink(w->file[i].text, at)); continue; }
+        if (w->file[i].in_s == 3) { PATH(old, "%s/%s", G, w->file[i].name); assert(!link(old, at)); continue; }
+#endif
+        put(w->file[i].in_s ? S : G, w->file[i].name, w->file[i].text);
+    }
+    dos_saves_dir(w->no_s ? NULL : S);
+    world = w;
+}
+static int fault;                                    /* (the mode, for other_program) */
+static void other_program(void)
+{
+    if (fault == DOSBOX) { put(G, "SAVE01.SAV", DOSBOXS); return; }
+    const char *folder = world->no_s ? G : S;
+    PATH(temp, "%s/another.tmp", folder);
+    PATH(at, "%s/%s", folder, world->file[1].name && islower((unsigned char)world->file[1].name[0]) ? "save01.sav" : "SAVE01.SAV");
+    FILE *f = fopen(temp, "wb"); assert(f); fputs(ANOTHERS, f); fclose(f);
+#ifdef _WIN32
+    MoveFileExA(temp, at, MOVEFILE_REPLACE_EXISTING);
+    remove(temp);
+#else
+    assert(!rename(temp, at));
+#endif
+}
+
+static int tried, faults;
+static void broke(const char *play, const char *why, const char *now)
+{
+    fprintf(stderr, "own_saves: %s; %s; %s at call %d, %s: %s (%s)\n", world->what, play, MODE[fault], nth, hit, why, now);
+    faults++;
+}
+/* Is every save in FOLDER one that somebody saved, whole? */
+static int whole_ones(const char *folder)
+{
+    int ok = 1;
+    DIR *d = opendir(folder); assert(d);
+    for (struct dirent *e; (e = readdir(d)); ) {
+        const char *t = e->d_name[0] == '.' || strstr(e->d_name, "deleted") ? NULL : get(folder, e->d_name);
+        int known = !t || !*t || !strcmp(t, ANOTHERS) || !strcmp(t, DOSBOXS) || !strcmp(t, "Game_1");
+        for (int k = 0; k < 4 && !known; k++) known = world->file[k].text && !strcmp(t, world->file[k].text);
+        ok &= known;
+    }
+    closedir(d);
+    return ok;
+}
+static int anywhere(const char *text) { return has(G, text, NULL) || has(S, text, NULL); }
+
+static void every_fault(const World *w, const char *steps)
+{
+    char before[300], after[300], states[10][300], now[300], listed[400], as_told[400];
+    int n = 1, keeps[4], told_ok;
+    for (const char *c = steps; *c; c++) n += *c == ',';
+    make(w); slots(before);
+    for (int i = 1; i <= n; i++) { make(w); restart(); told_ok = play(steps, i); if (i == n) { snprintf(as_told, sizeof as_told, "%s", last); dos_close_all(); for (int k = 0; k < 4; k++) keeps[k] = w->file[k].text && !strstr(w->file[k].name, "deleted") && w->file[k].in_s < 2 && anywhere(w->file[k].text); } slots(states[i - 1]); }
+    snprintf(after, sizeof after, "%s", states[n - 1]);
+    int saves = strstr(steps, "put") != NULL && !strstr(steps, "delete"), reads = strstr(steps, "get") != NULL, lists = !strcmp(steps, "list");
+    for (fault = ONCE; fault <= DOSBOX; fault++) for (int full = 0; full < (fault <= FROM_THERE ? 2 : 1); full++) {
+        if (fault == DOSBOX && (w->no_s || !w->file[0].name || w->file[0].in_s || (w->file[1].name && w->file[1].in_s > 1))) continue;
+        for (nth = 1; nth < 2000; nth++) {
+            make(w); restart();
+            calls = 0; hit = NULL; code = full ? ENOSPC : EIO; last[0] = 0;
+            int told = 0;
+            mode = fault;
+            if (!setjmp(stopped)) { told = play(steps, n); dos_close_all(); }
+            mode = NONE;
+            if (!hit) break;
+            tried++;
+            snprintf(listed, sizeof listed, "%s", last);
+            slots(now);
+            int another = !strcmp(listed, DOSBOXS) || !strcmp(listed, ANOTHERS), known = !strcmp(now, before);
+            for (int k = 0; k < 4; k++)                   /* no save's bytes are gone but those of one that was replaced or deleted */
+                if (keeps[k] && !anywhere(w->file[k].text) && !(fault == OTHER && !strcmp(w->file[k].name, "SAVE01.SAV")) && !(fault == OTHER && !strcmp(w->file[k].name, "save01.sav"))
+                    && !(fault == DOSBOX && !k)) broke(steps, w->file[k].text, "is lost");
+            if (!w->no_s && fault != DOSBOX) for (int k = 0; k < 4; k++) if (w->file[k].name && !w->file[k].in_s) {
+                const char *t = get(G, w->file[k].name);
+                if (!t || strcmp(t, w->file[k].text)) broke(steps, "the game folder's save changed", t ? t : "gone");
+                PATH(at, "%s/%s", G, w->file[k].name);
+                struct stat st;
+                if (t && !stat(at, &st) && !(st.st_mode & S_IWUSR)) broke(steps, "the game folder's save changed", "read-only");
+            }
+            if (fault != STOP && fault != FROM_THERE && (has(S, NULL, ".new") || has(G, NULL, ".new"))) broke(steps, "a file is left", ".new");
+            if (fault >= OTHER) {
+                if (saves && told && told_ok && !another && !anywhere("Game_1") && !strstr(now, ANOTHERS)) broke(steps, "what the game saved is gone", now);
+                if (!another && (!whole_ones(G) || !whole_ones(S))) broke(steps, "a mixture", now);
+#ifdef _WIN32
+                if (!strcmp(hit, "SetFileInformationByHandle")) continue;       /* (the one instant that own_saves.h names) */
+#endif
+                if (fault == OTHER && saves && done && !anywhere(ANOTHERS)) broke(steps, "what another program saved is gone", now);
+                continue;
+            }
+            for (int i = 0; i < n; i++) known |= !strcmp(now, states[i]);
+            /* (a rename of the game folder's save is a copy and a note: a stop between them leaves both) */
+            if (!known && strstr(steps, "rename") && fault != ONCE && strstr(now, "[OLD1] ") == now && has(S, "OLD1", NULL)) known = 1;
+            if (fault != STOP && !told && told_ok && said == 2) broke(steps, "the game was told that the save isn't there", now);
+            if (!known) broke(steps, "a slot is neither as before nor as after", now);
+            if (fault == STOP) continue;
+            if (told && strcmp(now, after)) broke(steps, "the game was told that it is done", now);
+            if (told && (reads || lists) && !strcmp(before, after) && strcmp(listed, as_told)) broke(steps, "the game read something else", listed);
+            if (fault == ONCE && !told && told_ok && !strcmp(now, after) && strcmp(before, after)) broke(steps, "the game was told that it failed", now);
+        }
+    }
+}
+
+/* ---- one by one ---- */
+#define IS(folder, name, text) do { const char *t_ = get(folder, name); if (!t_ || strcmp(t_, text)) { fprintf(stderr, "own_saves.c:%d: %s is %s, not %s\n", __LINE__, name, t_ ? t_ : "not there", text); exit(1); } } while (0)
+#define GONE(folder, name) assert(!get(folder, name))
+static void afresh(int saves_folder) { empty(G); empty(S); dos_saves_dir(saves_folder ? S : NULL); restart(); }
+static int all(const char *steps) { return play(steps, 99); }
+
+static void one_by_one(void)
+{
+    /* the note that a save is deleted is never written over a file of the player's */
+    afresh(1); put(G, "SAVE01.SAV", "OLD"); put(S, "SAVE01.SAV.deleted", "my only copy");
+    assert(!all("delete SAVE01.SAV") && cpu.ax == 5);
+    IS(S, "SAVE01.SAV.deleted", "my only copy"); IS(G, "SAVE01.SAV", "OLD");
+    /* it is about that save's bytes: another date changes nothing, another save of the same size and date is seen */
+    afresh(1); put(G, "SAVE01.SAV", "OLD"); assert(all("delete SAVE01.SAV,delete SAVE01.SAV") == 0 && cpu.ax == 2);
+    { PATH(at, "%s/SAVE01.SAV", G); struct utimbuf later = { 1000003600, 1000003600 }; assert(!utime(at, &later)); }
+    assert(!step("read SAVE01.SAV") && cpu.ax == 2);
+    put(G, "SAVE01.SAV", "ABC"); assert(all("read SAVE01.SAV,get,close") && !strcmp(last, "ABC"));
+    /* one written before there were checksums still counts, by the date */
+    afresh(1); put(G, "SAVE01.SAV", "OLD"); put(S, "SAVE01.SAV.deleted", "3 1000000000\n");
+    assert(!step("read SAVE01.SAV") && cpu.ax == 2);
+    /* another program's save, made while the game has the slot open, is kept beside */
+    afresh(1); put(S, "SAVE01.SAV", "BEFORE");
+    assert(all("create SAVE01.SAV,put MINE")); put(S, "SAVE01.SAV", "THEIR OWN"); assert(all("close"));
+    IS(S, "SAVE01.SAV", "MINE"); IS(S, "SAVE01.SAV.other", "THEIR OWN");
+    put(S, "SAVE01.SAV", "4"); assert(all("create SAVE01.SAV,put 5")); put(S, "SAVE01.SAV", "THIRD"); assert(all("close"));
+    IS(S, "SAVE01.SAV.other", "THEIR OWN"); IS(S, "SAVE01.SAV.other2", "THIRD");
+    /* the save the game reads and then writes in is never one half and another's other half */
+    afresh(1); put(G, "SAVE01.SAV", "OLD-ONE"); assert(all("write SAVE01.SAV,get,top")); put(G, "SAVE01.SAV", "ANOTHER ONE");
+    assert(!all("put NEW")); IS(G, "SAVE01.SAV", "ANOTHER ONE"); GONE(S, "SAVE01.SAV");
+    /* a save that fails half way is not there; the game may clear it away, and the one before it stays */
+    for (int in_s = 0; in_s < 2; in_s++) {
+        afresh(1); put(in_s ? S : G, "SAVE01.SAV", "BEFORE");
+        assert(all("create SAVE01.SAV,close,write SAVE01.SAV,put 12"));
+        mode = ONCE; nth = 1; calls = 0; code = ENOSPC; only = "write";
+        assert(!step("put 34"));
+        mode = NONE; only = NULL;
+        assert(!all("close") && cpu.ax == 5 && all("delete SAVE01.SAV"));
+        IS(in_s ? S : G, "SAVE01.SAV", "BEFORE"); assert(all("read SAVE01.SAV,get,close") && !strcmp(last, "BEFORE"));
+        assert(all("delete SAVE01.SAV") && !step("read SAVE01.SAV"));         /* (and now the player's own delete is one) */
+    }
+    /* ... and one of which the drive says at its close that it isn't on it */
+    afresh(1); put(S, "SAVE01.SAV", "BEFORE"); assert(all("create SAVE01.SAV,put NEW"));
+    world = &WORLDS[0]; mode = ONCE; nth = 1; calls = 0; code = ENOSPC; only = TO_DISK;
+    assert(!step("close") && cpu.ax == 5); mode = NONE; only = NULL; IS(S, "SAVE01.SAV", "BEFORE");
+    /* another program saves in the slot in the moment it is deleted: that one isn't */
+    afresh(1); put(S, "SAVE01.SAV", "BEFORE"); mode = fault = OTHER; nth = 1; calls = 0; only = RENAMING; hit = NULL;
+    assert(!all("delete SAVE01.SAV") && hit); mode = NONE; only = NULL; IS(S, "SAVE01.SAV", ANOTHERS);
+    /* ... or writes in the very file, as long as it was */
+    afresh(1); put(S, "SAVE01.SAV", "BEFORE"); assert(all("create SAVE01.SAV,put MINE"));
+    { PATH(at, "%s/SAVE01.SAV", S); FILE *f = fopen(at, "r+b"); assert(f); fputs("AFTER!", f); fclose(f); }
+    assert(all("close")); IS(S, "SAVE01.SAV", "MINE"); IS(S, "SAVE01.SAV.other", "AFTER!");
+    /* a save that is new and fails leaves nothing */
+    afresh(1); assert(all("create SAVE01.SAV,close,write SAVE01.SAV,put 12"));
+    own_of(handle)->failed = 1; assert(!all("close")); GONE(S, "SAVE01.SAV"); assert(!has(S, NULL, NULL));
+    /* two handles on one save are one file: its place is each handle's own but for a duplicate's, and both see what is written */
+    afresh(1); put(S, "SAVE01.SAV", "abcdef");
+    assert(all("write SAVE01.SAV")); int a = handle; assert(all("write SAVE01.SAV,put XY")); int b = handle;
+    handle = a; assert(all("get") && !strcmp(last, "XYcdef"));
+    cpu.bx = (uint16_t)b; assert(!dos(0x45, 0)); int c = cpu.ax; handle = c; assert(all("put Z,close"));
+    IS(S, "SAVE01.SAV", "abcdef"); handle = b; assert(all("put W,close")); handle = a; assert(all("close")); IS(S, "SAVE01.SAV", "XYZWef");
+    /* a save made anew while another handle has it is emptied for both */
+    afresh(1); put(S, "SAVE01.SAV", "abcdef"); assert(all("read SAVE01.SAV")); a = handle; assert(all("create SAVE01.SAV,put xy")); b = handle;
+    handle = a; assert(all("get") && !strcmp(last, "xy") && all("close")); handle = b; assert(all("close")); IS(S, "SAVE01.SAV", "xy");
+    /* a save made empty, and another program's there since: that one is what is read, and what is written is kept beside it */
+    afresh(1); assert(all("create SAVE01.SAV,close")); put(S, "SAVE01.SAV", "THEIR OWN"); assert(all("read SAVE01.SAV,get,close") && !strcmp(last, "THEIR OWN"));
+    afresh(1); assert(all("create SAVE01.SAV,close")); put(S, "SAVE01.SAV", "THEIR OWN"); assert(all("write SAVE01.SAV,put MINE,close"));
+    IS(S, "SAVE01.SAV", "MINE"); IS(S, "SAVE01.SAV.other", "THEIR OWN");
+    /* what is open when the game ends is closed as DOS does it; when the program is only shut, a save half written is not kept */
+    afresh(1); put(S, "SAVE01.SAV", "BEFORE"); assert(all("create SAVE01.SAV,put WHOLE")); if (!setjmp(stopped)) dos(0x4C, 0); IS(S, "SAVE01.SAV", "WHOLE");
+    assert(all("create SAVE01.SAV,put HALF")); own_end(); restart(); IS(S, "SAVE01.SAV", "WHOLE"); assert(has(S, NULL, NULL) == 1);
+    /* a read-only save can be loaded, by a game that opens it to write too, and not written, replaced or deleted */
+    afresh(1); put(S, "SAVE01.SAV", "LOCKED"); assert(all("lock SAVE01.SAV,write SAVE01.SAV,get") && !strcmp(last, "LOCKED"));
+    assert(!step("put NO")); step("close"); assert(!step("create SAVE01.SAV") && !step("delete SAVE01.SAV")); IS(S, "SAVE01.SAV", "LOCKED");
+    /* the saves folder is gone (its drive went off): nothing is read from the game folder in its place, and nothing is lost */
+    afresh(1); put(G, "SAVE01.SAV", "OLDER"); { PATH(off, "%s/off", top); assert(!rename(S, off));
+        assert(!step("read SAVE01.SAV") && cpu.ax == 5 && !step("create SAVE01.SAV") && !step("delete SAVE01.SAV") && !step("list"));
+        assert(!rename(off, S)); }
+    assert(all("read SAVE01.SAV,get,close") && !strcmp(last, "OLDER"));
+    /* the room the game is told of is the drive's */
+    cpu.dx = 0; cpu.ah = 0x36; dos_service(&cpu); assert(cpu.bx <= 0x7FFF);
+#ifndef _WIN32
+    struct statvfs v; assert(!statvfs(S, &v));
+    unsigned long long left = (unsigned long long)v.f_bavail * v.f_frsize / 32768;
+    assert(left > 0x7FFF ? cpu.bx == 0x7FFF : cpu.bx <= left + 64 && cpu.bx + 64 >= left);
+    /* a note that is a link: what it leads to stays as it is */
+    afresh(1); put(G, "SAVE01.SAV", "OLD"); put(S, "SAVE03.SAV", "3 1000000000\n"); { PATH(at, "%s/SAVE01.SAV.deleted", S); assert(!symlink("SAVE03.SAV", at)); }
+    assert(!all("delete SAVE01.SAV")); IS(S, "SAVE03.SAV", "3 1000000000\n");
+    /* names that differ only in case: one deleted or renamed, the other isn't in its place */
+    for (int i = 0; i < 2; i++) {
+        afresh(1); put(S, "SAVE01.SAV", "BIG"); put(S, "save01.sav", "small");
+        assert(all(i ? "rename SAVE01.SAV SAVE02.SAV" : "delete SAVE01.SAV") && !step("read SAVE01.SAV") && cpu.ax == 2);
+        IS(S, "save01.sav.other", "small");
+    }
+    /* a save that is one file with another (a backup made of links, a program that looks for duplicates) */
+    static const char *WAYS[] = { "create SAVE01.SAV,put NEW,close", "write SAVE01.SAV,put NEW,close", "lock SAVE01.SAV" };
+    for (int i = 0; i < 3; i++) {
+        struct stat st;
+        afresh(1); put(S, "SAVE01.SAV", "SAME"); { PATH(at, "%s/SAVE01.SAV", S); PATH(copy, "%s/BACKUP", G); assert(!link(at, copy)); }
+        assert(all(WAYS[i])); IS(G, "BACKUP", "SAME"); { PATH(copy, "%s/BACKUP", G); assert(!stat(copy, &st) && (st.st_mode & S_IWUSR)); }
+        IS(S, "SAVE01.SAV", i == 0 ? "NEW" : i == 1 ? "NEWE" : "SAME");
+    }
+    /* a save only its owner may read stays so */
+    afresh(1); put(S, "SAVE01.SAV", "MINE"); { PATH(at, "%s/SAVE01.SAV", S); struct stat st; assert(!chmod(at, 0600));
+        assert(all(SAVING) && !stat(at, &st) && (st.st_mode & 0777) == 0600); }
+    /* a save that is a link to a drive of the player's is written there */
+    afresh(1); { PATH(far, "%s/far", top); mkdir(far, 0755); put(far, "MINE.SAV", "FAR"); PATH(at, "%s/SAVE01.SAV", S); assert(!symlink("../far/MINE.SAV", at));
+        assert(all(SAVING)); IS(far, "MINE.SAV", "Game_1"); struct stat st; assert(!lstat(at, &st) && S_ISLNK(st.st_mode));
+        PATH(off, "%s/off", top); assert(!rename(far, off)); assert(!step("read SAVE01.SAV") && cpu.ax == 5 && !step("create SAVE01.SAV") && cpu.ax == 5);
+        assert(!rename(off, far)); empty(far); assert(!rmdir(far)); }
+#endif
+}
+
+int main(void)
+{
+#ifdef _WIN32
+    char temp[MAX_PATH]; GetTempPathA(sizeof temp, temp);
+    snprintf(top, sizeof top, "%sown_saves.%lu", temp, (unsigned long)GetCurrentProcessId());
+#else
+    const char *temp = getenv("TMPDIR");
+    snprintf(top, sizeof top, "%s/own_saves.%d", temp ? temp : "/tmp", (int)getpid());
+#endif
+    snprintf(G, sizeof G, "%s/G", top); snprintf(S, sizeof S, "%s/S", top);
+    assert(!mkdir(top, 0755) && !mkdir(G, 0755) && !mkdir(S, 0755));
+    g_game_dir = G;
+    cpu.mem = calloc(1, MEM_SIZE); assert(cpu.mem);
+    for (unsigned i = 0; i < DS_CODE_N; i++) code_base[i] = (DS_CODE_LO + i) << 4;
+    dos_init(&cpu);
+    one_by_one();
+    for (int w = 0; w < N(WORLDS); w++) for (int p = 0; p < N(PLAYS); p++) every_fault(&WORLDS[w], PLAYS[p]);
+    empty(G); empty(S); rmdir(G); rmdir(S); rmdir(top);
+    if (faults) { fprintf(stderr, "own saves: %d of %d faults broke a promise\n", faults, tried); return 1; }
+    printf("own saves tests passed (%d faults)\n", tried);
+    return 0;
+}

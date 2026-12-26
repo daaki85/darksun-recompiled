@@ -547,7 +547,7 @@ saved here loads in DOSBox and the other way round; but each engine may read its
 With `--data <folder>` or `RECOMPLAUNCHER_DATA` (how RecompLauncher starts the program), saves and
 rosters are kept in `<data>/saves/shatteredlands` or `<data>/saves/wakeofravager` instead, and the
 game's folder is left untouched: a save already in the game folder is still read when the saves
-folder has none, and is copied into the saves folder when the game writes it. The game
+folder has none, and what the game writes goes to the saves folder. The game
 folder's own copy is never deleted or renamed (the games' save windows have no button for either). If
 one ever is through the program, a small file such as `SAVE01.SAV.deleted` in the saves folder keeps
 that copy out of the game's list; delete that file to see it again. If nothing can be written in the saves folder, the program says so and doesn't start
@@ -556,8 +556,11 @@ the game. The files mapped are
 `CHARSAVE.GFF`, `DARKSAVE.GFF` and `DARKRUN.GFF`. The Obsidian Edition's saves are in
 [folders of their own](#the-obsidian-edition-that-comes-with-it).
 
-Back your saves up now and then. The program is an alpha, and an error
-past the tested part of the game could leave a half-written file.
+A save is written beside the old one and takes its place once it is whole, so a full disk, a crash or a power cut while the game
+saves leaves the one before as it was. If another program, such as a cloud drive, put a save of its own in that slot
+meanwhile, that one is kept beside it as `SAVE01.SAV.other`. A file ending in `.new` is one that a stop cut off: you can delete it.
+
+Back your saves up now and then all the same: the program is an alpha.
 
 ### Switching engines or the mod
 
