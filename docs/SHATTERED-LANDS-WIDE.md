@@ -151,6 +151,18 @@ the game still loads pictures, a figure's shadow for one, which no entry shows: 
 Loaded and with the menu opened and closed, the pens then had at most one stale pixel in a check (before: up to 464) and Tyr none (up to
 60,882). That pixel lies where two pages of the zoomed out map overlap. At rest the map takes the same time as before (8% in the pens).
 
+The shadows had a gap of their own (#412), which showed most with the figures that move while they stand. The Obsidian Edition's helper casts them while
+the floor is drawn, before the figures: from a figure's picture if the game has it in memory, else from that frame's shadow as last kept, or
+another frame's. The game loads no picture of a figure far from its own view, so out in the wide map a figure had none, or another step's, by
+what happened to be in memory at each pass. A pass loads the pictures itself, but in its copy of the memory, which is
+thrown away. Now `runtime/wide_shadows.h` notes what the helper keeps in the copy, and each pass begins with the shadows of the figures round its
+view, put into the helper's table in the copy (the game's own memory is never written). A view with a figure whose frame isn't known yet is
+drawn once more when the pass has learned it. Wake of the Ravager's helper keeps a frame as the figure is drawn, so each is learned at once; Shattered
+Lands' as the floor is drawn, so its floor is drawn again for it, and as the game lets go of pictures even within a pass, a frame is asked for
+three times at most (`SHADOW_TRIES`) and the nearest one known is cast till then. At rest in the pens with the dice log attached (the
+Loader switches Shattered Lands' shadows on) some 60% of the checks had stale pixels, up to 721; now 6 of 400 had, up to 18, besides the pixel above.
+Tyr had 16 of 1,010, up to 90, and now none of 1,338. It takes 17 µs of a pass's 6 ms, and 3 passes in 1,000 are drawn twice.
+
 Such a figure moves by whole dots, each two to five pixels of the screen, so its breath went up and down in jumps. In the
 picture shown, a dot of the map that changes in one of them now goes from the old color to the new one over the time the step
 lasts, 60 to 300 ms, at the window's own rate (`runtime/wide_ease.h`, `ease_figures`): a head a dot higher slides there. The passes' map stays as
