@@ -161,17 +161,8 @@ static int is_game(const GameDesc *g) { return !strcmp(g->exe, "DSUN.EXE") && !g
 
 static long exe_size_in(const char *dir, const char *exe)   /* the size of dir/exe, in any case */
 {
-    char path[1200], lower[64], cap[64];
-    snprintf(lower, sizeof lower, "%s", exe); snprintf(cap, sizeof cap, "%s", exe);
-    for (char *c = lower; *c; c++) *c = (char)tolower((unsigned char)*c);
-    for (char *c = cap + 1; *c; c++) *c = (char)tolower((unsigned char)*c);
-    const char *names[] = { exe, lower, cap };
-    for (size_t i = 0; i < 3; i++) {
-        snprintf(path, sizeof path, "%s/%s", dir, names[i]);
-        long n = file_size(path);
-        if (n >= 0) return n;
-    }
-    return -1;
+    char path[1300];
+    return file_in(dir, exe, path, sizeof path) ? file_size(path) : -1;
 }
 
 static const GameDesc *game_in(const char *dir)
@@ -184,12 +175,26 @@ static const GameDesc *game_in(const char *dir)
     return NULL;
 }
 
-/* DIR holds a copy of TAG's game whole enough to take pictures from, any copy of it: its program, its objects (their
- * file has another name in each game) and its resources, not a program left behind when the rest was moved (#387). */
+/* DIR has the archive NAME, all of it: its table of contents (its place and length are at 12 and 16) is the last
+ * thing in a GFF file, so an empty one or one half copied hasn't got it. */
+static int holds_archive(const char *dir, const char *name)
+{
+    char path[1300];
+    uint32_t h[5];
+    FILE *f = file_in(dir, name, path, sizeof path) ? fopen(path, "rb") : NULL;
+    if (!f) return 0;
+    int gff = fread(h, 1, sizeof h, f) == sizeof h && !memcmp(h, "GFFI", 4);
+    fclose(f);
+    return gff && (uint64_t)h[3] + h[4] <= (uint64_t)file_size(path);
+}
+
+/* DIR holds a copy of TAG's game whole enough to take pictures from, any copy of it: its program, its resources and its
+ * objects (their file has another name in each game), not a program left behind when the rest was moved (#387). The
+ * mod's Loader has the same rule (dsloader/bothgames.py's whole), tested on the same cases (tests/unit/whole_copies.py). */
 static int holds_copy(const char *dir, const char *tag)
 {
-    return exe_size_in(dir, "DSUN.EXE") > 0 && exe_size_in(dir, "RESOURCE.GFF") > 0 &&
-           exe_size_in(dir, strcmp(tag, "ds2") ? "SEGOBJEX.GFF" : "OBJEX.GFF") > 0;
+    return exe_size_in(dir, "DSUN.EXE") > 0 && holds_archive(dir, "RESOURCE.GFF") &&
+           holds_archive(dir, strcmp(tag, "ds2") ? "SEGOBJEX.GFF" : "OBJEX.GFF");
 }
 
 /* G's game is in DIR; WHOLE: with the files the mod takes pictures from too. */
@@ -957,7 +962,10 @@ static const char *settle_older_mod(const char *root, const GameDesc *g)
     snprintf(note, sizeof note, "%s/carried-over.txt", to);
     FILE *f = fopen(note, "r");
     int done = 0;
-    while (f && !done && fgets(line, sizeof line, f)) { line[strcspn(line, "\r\n")] = 0; done = !strcmp(line, older); }
+    while (f && !done && fgets(line, sizeof line, f)) {
+        size_t n = strcspn(line, "\n");              /* (a line cut off as it was written is none) */
+        done = line[n] && n == strlen(older) && !memcmp(line, older, n);
+    }
     if (f) fclose(f);
     if (done) return root;
     snprintf(body, sizeof body, "This program came with Obsidian Edition %s. You also have %s.\n"
@@ -968,7 +976,9 @@ static const char *settle_older_mod(const char *root, const GameDesc *g)
     int c = picker_ask(g ? g->title : NULL, g != NULL, body, "New version", "Back", "Old version");   /* (the buttons' letters have no figures) */
     if (c == 0) return NULL;
     if (c == 2) { remember("mod", older); return older; }
-    const char *args[] = { "--from", older, "--to", to, NULL };
+    char done_line[2 * sizeof older] = "";           /* (in hex: the note is compared byte for byte, whatever the code page) */
+    for (size_t i = 0; older[i]; i++) snprintf(done_line + 2 * i, 3, "%02x", (unsigned char)older[i]);
+    const char *args[] = { "--from", older, "--to", to, "--done", done_line, NULL };
     int failed = run_loader_tool("carry_mod.py", args);
     if (failed == 3) {                               /* (the older one's own saves are still to be put back: #396) */
         snprintf(body, sizeof body, "A map's test in %s ended early, so your own saves aren't back yet. %s starts now and puts them back.\n"
@@ -982,15 +992,7 @@ static const char *settle_older_mod(const char *root, const GameDesc *g)
         tell_player(c < 0, g, "Your files couldn't be copied", body, NULL);
         return older;
     }
-    f = fopen(note, "a");
-    if (f) {
-        int kept = fprintf(f, "%s\n", older) > 0;
-        if (!fclose(f) && kept) {                    /* (done: the copy is no longer one to take back, carry_mod.py's undo) */
-            snprintf(note, sizeof note, "%s/carrying-over.json", to);
-            remove(note);
-        }
-    }
-    return root;
+    return root;                                     /* (carry_mod.py has written the note) */
 }
 
 static void tell_no_game(int headless)                   /* the folder given holds neither game (moved, or another) */
@@ -1055,7 +1057,7 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         /* (an older mod than the program's own, in a folder of the player's: said, or nothing would say it) */
         char old[24], ours[24], version[100] = "The whole mod: kits, outfits, shadows, dust";
         if (root && !came_with(root) && older_than_ours(root, old, ours))
-            snprintf(version, sizeof version, "Version %s of the mod. %s came with this program", old, ours);
+            snprintf(version, sizeof version, "Version %s. This program came with %s", old, ours);
         PickEntry e[6]; int k = 0;
         for (int sequel = 0; sequel < 2; sequel++) {     /* 0, 1: the mod's; 2, 3: the plain games */
             const GameDesc *o = by_tag(sequel ? "ds2o" : "ds1o");
