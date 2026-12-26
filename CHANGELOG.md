@@ -417,6 +417,10 @@ or none and the old one starts (#395, #399), wherever the copy is cut off and on
 picker shows its version. **Dev**: `mod_place`, `older_than_ours` (by `__version__`) and `settle_older_mod` in `runtime/main.c`, `tools/carry_mod.py`;
 `tests/unit/test_mod_beside.py`, `test_carry_mod.py`. A mod named by `mod=`, one the program is unzipped into, and a developer's checkout are used as before.
 
+**Dev: the checks run on several machines at once.** One Linux machine built the program and then ran every test in a row, 30 to 40 minutes.
+Now one builds it and hands it, encrypted, to six that share the tests, and the `linux` job fails unless every case of the suite ran in exactly one of
+them ([RELEASE](docs/RELEASE.md#the-checks)). `tools/ci_bundle.sh`, `--part`, `--counts` and `--total` in `tests/run.py`, `tests/unit/test_ci_bundle.py`.
+
 ## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)
 
 **The calendar opens from the combat log's date on Windows** (#288, Daaki, 2026-12-19)
