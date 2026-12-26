@@ -428,8 +428,8 @@ middle left neither. What a game writes now goes to a new file, which takes the 
 the old one stays. A drive that failed once could have an older save from the game's folder put over a newer one, a rename write over a save, a deleted
 save come back, or every slot look empty: such an error is told to the game now, never taken for "there is none". A save that another
 program put in the slot meanwhile is kept beside it, as `SAVE01.SAV.other`, and a backup made of links stays as it was. With the same game started twice by
-mistake, or a disk that filled up as you changed area, the next save could be made of parts of two games: now each saves its own, whole. If the disk is full or
-another program holds the file, a message asks whether to try again, and nothing of the save is lost while it waits: the games themselves said "GAME SAVED"
+mistake, or a disk that filled up as you changed area, the next save could be made of parts of two games: now each saves its own, whole. If the disk is full, the save is read-only or
+another program holds the file, a message asks whether to try again, also as you close the game's window, and nothing of the save is lost while it waits: the games themselves said "GAME SAVED"
 to some such errors, and closed at others. The game is told the disk's real free space, and doesn't start with a saves folder that has no room for a save. **Dev**: `runtime/own_saves.h`, `runtime/new_file.h`, `tests/own_saves.c`
 ([DESIGN](docs/DESIGN.md)); the `.deleted` note holds a checksum too.
 
