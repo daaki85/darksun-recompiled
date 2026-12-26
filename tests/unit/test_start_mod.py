@@ -14,8 +14,9 @@ import tempfile
 import unittest
 
 REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / 'tools'))
+sys.path[:0] = [str(REPO / 'tools'), str(REPO / 'tests/unit')]
 import start_mod  # noqa: E402
+import whole_copies  # noqa: E402
 
 LOADER = r'''
 import json, os, sys
@@ -26,6 +27,8 @@ sys.exit(int(open('exit').read()) if os.path.exists('exit') else 0)
 '''
 
 OBJECTS = {'ds1': 'SEGOBJEX.GFF', 'ds2': 'OBJEX.GFF'}            # (each game's objects: what tells its copy)
+ARCHIVE = whole_copies.archive()
+MOD_TESTS = Path(os.environ.get('DS_MOD') or REPO.parent / 'darksun-obsidian-edition/obsidian-edition') / 'tests'
 
 
 class Case(unittest.TestCase):
@@ -39,12 +42,12 @@ class Case(unittest.TestCase):
         self.put(self.mod, {'SOURCE.txt': 'one', 'dsloader/__main__.py': LOADER, 'dsloader/__init__.py': '', 'areas/old.json': '{}'})
         self.games = {tag: self.root / tag for tag in ('ds1', 'ds2')}
         for tag, size in (('ds1', 611408), ('ds2', 634416)):
-            self.put(self.games[tag], {'DSUN.EXE': '\0' * size, OBJECTS[tag]: 'x', 'RESOURCE.GFF': 'x'})
+            self.put(self.games[tag], {'DSUN.EXE': '\0' * size, OBJECTS[tag]: ARCHIVE, 'RESOURCE.GFF': ARCHIVE})
 
     def put(self, root, files):
         for name, text in files.items():
             (root / name).parent.mkdir(parents=True, exist_ok=True)
-            (root / name).write_text(text)
+            (root / name).write_bytes(text if isinstance(text, bytes) else text.encode())
 
     def started(self):
         return json.loads((self.home / 'started.json').read_text())
@@ -199,7 +202,7 @@ class Start(Case):
 
     def disc(self):
         disc = self.root / 'disc'
-        self.put(disc, {'DSUN.EXE': 'another version', 'OBJEX.GFF': 'x', 'RESOURCE.GFF': 'x'})
+        self.put(disc, {'DSUN.EXE': 'another version', 'OBJEX.GFF': ARCHIVE, 'RESOURCE.GFF': ARCHIVE})
         return disc
 
     def without_the_loader(self, *picked, played='ds1'):
@@ -240,18 +243,42 @@ class Start(Case):
                     self.assertNotIn("the mod's files from", log)
                     (self.root / 'aside').rename(whole)
                 (self.games[other] / OBJECTS[other]).unlink()
-                self.put(moved, {'DSUN.EXE': (self.games[other] / 'DSUN.EXE').read_text(), OBJECTS[other]: 'x', 'RESOURCE.GFF': 'x'})
+                self.put(moved, {'DSUN.EXE': (self.games[other] / 'DSUN.EXE').read_text(), OBJECTS[other]: ARCHIVE, 'RESOURCE.GFF': ARCHIVE})
                 self.assertIn("the mod's files from", self.without_the_loader(moved, played=played))
                 self.assertIn(f'{other}={moved}\n', (self.data / 'dsun.ini').read_text())
                 self.run_it('--obsidian', f'--game={self.games[played]}')
                 self.assertEqual(self.started()['other'], str(moved))
-                self.put(self.games[other], {OBJECTS[other]: 'x'})
+                self.put(self.games[other], {OBJECTS[other]: ARCHIVE})
+
+    def test_what_counts_as_a_whole_copy(self):
+        """The cases the mod's Loader is tested on too, where the same answers are needed (whole_copies.py; #397, #398)."""
+        for played, other in (('ds1', 'ds2'), ('ds2', 'ds1')):
+            for number, (what, change, counts) in enumerate(whole_copies.CASES):
+                with self.subTest(other=other, folder=what):
+                    folder = whole_copies.lay(self.root / f'{other}-{number}', other == 'ds2', change)
+                    self.put(self.data, {'dsun.ini': f'{other}={folder}\n{other}files={folder}\n'})
+                    self.run_it('--obsidian', f'--game={self.games[played]}')
+                    self.assertEqual(self.started()['other'], folder if counts else None)
+
+    def test_a_folder_named_in_mixed_case_is_taken_without_the_loader(self):
+        """#397: a player with both games was asked for one of them."""
+        change = next(change for what, change, counts in whole_copies.CASES if 'Objex.GFF' in what)
+        folder = whole_copies.lay(self.root / 'mixed', True, change)
+        self.put(self.data, {'dsun.ini': f'ds2={folder}\n'})
+        log = self.without_the_loader()
+        self.assertNotIn('needs both games', log)
+        self.assertIn("the mod's files from", log)
+
+    @unittest.skipUnless((MOD_TESTS / 'whole_copies.py').is_file(), "needs the mod's tests beside this repository")
+    def test_the_cases_are_the_mods(self):
+        self.assertEqual((MOD_TESTS / 'whole_copies.py').read_text(), Path(whole_copies.__file__).read_text(),
+                         "whole_copies.py is one list for both repositories: change both")
 
     def test_a_whole_copy_in_the_usual_place_beats_a_program_left_behind(self):
         (self.games['ds2'] / 'OBJEX.GFF').unlink()
         self.put(self.data, {'dsun.ini': f"ds2={self.games['ds2']}\n"})
         gog = self.root / 'GOG Games/Dark Sun Wake of the Ravager'
-        self.put(gog, {'DSUN.EXE': '\0' * 634416, 'OBJEX.GFF': 'x', 'RESOURCE.GFF': 'x'})
+        self.put(gog, {'DSUN.EXE': '\0' * 634416, 'OBJEX.GFF': ARCHIVE, 'RESOURCE.GFF': ARCHIVE})
         self.run_it('--obsidian', f"--game={self.games['ds1']}")
         self.assertEqual(self.started()['other'], str(gog))
 

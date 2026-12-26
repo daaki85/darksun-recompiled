@@ -9,6 +9,9 @@ extern char g_data[1024];                       /* where dsun.ini, build/ and th
 extern const GameDesc *g_games[32];             /* the games this program can start (main.c) */
 extern int g_ngames;
 
+/* PATH: the file NAME in DIR in whatever case the folder has it, as it is spelt here first (build_game.py's find,
+ * the Loader's find_file). 0: DIR has none; a folder of that name isn't it. */
+int file_in(const char *dir, const char *name, char *path, size_t size);
 void games_init(void);                          /* g_games: those linked in, those built, stand-ins for the rest */
 const GameDesc *build_module(const GameDesc *g, int headless, int force, const char **selected_dir);   /* the game ready, or NULL (said why) */
 /* --prepare (RecompLauncher's Easy Setup): build G from GAME_DIR without a window, printing
