@@ -181,7 +181,6 @@ mark db 'M'
 handler:
     ret
 """)
-            self.assertEqual(helper_symbols.data_labels(source), {'table', 'mark'})
             subprocess.run(['nasm', '-f', 'bin', '-o', str(Path(folder, 'DSCLOG2.EXE')), str(source)], check=True)
             carry = Path(folder, 'carry.txt')
             carry.write_text(''.join(f'misses @{name}+0.0000\n' for name in ('table', 'mark', 'handler')))

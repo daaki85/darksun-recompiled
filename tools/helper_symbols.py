@@ -196,29 +196,6 @@ def instructions(listing, secs):
     return out
 
 
-def data_labels(asm_path):
-    """The labels that name data (`site_table:` over its `dw`s, `tail_sig db`), in the source and the files
-    it includes. Read as code, a table is another run of nonsense in every release, since its words move."""
-    folder = os.path.dirname(os.path.abspath(asm_path))
-    files, out = [os.path.basename(asm_path)], set()
-    for f in files:
-        text = open(os.path.join(folder, f), encoding='latin-1').read()
-        files += [i for i in dict.fromkeys(re.findall(r'^\s*%include\s+"([^"]+)"', text, re.M)) if i not in files]
-        pending = None
-        for line in text.split('\n'):
-            body = line.split(';', 1)[0].strip()
-            if not body:
-                continue
-            m = re.match(r'([A-Za-z_]\w*):?\s+(\w+)', body)
-            if m and m.group(2).lower() in DATA_DECLARED:
-                out.add(m.group(1))
-            elif pending and body.split()[0].lower() in DATA_DECLARED:
-                out.add(pending)
-            m = CODE_RE.match(line.strip())
-            pending = m.group(1) if m else None
-    return out
-
-
 def code_labels(asm_path, exe_path=None):
     """The image offsets of the helper's routines in the code that stays (its segment and its tail):
     every label of its own line, outside a macro's definition, that stands at an instruction in nasm's
