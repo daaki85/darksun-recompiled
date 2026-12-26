@@ -93,10 +93,18 @@ static void status_box(void)
     box_known = 0;
 }
 
+/* The pixels of the map that no page has drawn anew (they draw 7). */
+static int stale(void)
+{
+    int n = 0;
+    for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++) n += map.world[y][x] != 7;
+    return n;
+}
 /* The camera and all figures still (#411): the whole map is drawn anew, page after page, whatever the rate of the
  * flips. Every page has its turn in as many turns as there are pages; a turn waits for the first flip after it is due. */
 static void page_turns(void)
 {
+    clock_us += SETTLE_US;
     static const int zooms[] = { 12, 8 }, flips_a_second[] = { 5, 9, 10, 12, 20, 40, 60 };
     for (unsigned z = 0; z < sizeof zooms / sizeof *zooms; z++) {
         SDL_AtomicSet(&zoom_wanted, zooms[z]);
@@ -111,9 +119,43 @@ static void page_turns(void)
                 clock_us = now;
                 wide_flip(&cpu);
             }
-            for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++) assert(map.world[y][x] == 7);
+            assert(!stale());
         }
     }
+}
+/* After a load, a new area or a closed window the game still loads pictures (#412): the whole map with every flip for a
+ * second, and its pages in turn after it. */
+static void settles(void)
+{
+    map.ready = 0;
+    wide_flip(&cpu);
+    for (int i = 0; i < 2; i++) {
+        memset(map.world, 6, sizeof map.world);
+        clock_us += i ? SETTLE_US : SETTLE_US/2;
+        wide_flip(&cpu);
+        assert(!stale() == !i);
+    }
+}
+/* What changed is drawn whole, and the first columns of its view, where the game leaves out part of a wall (#412), are
+ * not shown but at the map's own edge. */
+static void close_view_edge(void)
+{
+    memset(map.world, 6, sizeof map.world);
+    Box b = { world_left+200, world_top+20, world_left+312, world_top+148 };
+    int from = b.x0 & ~15;
+    redraw_boxes[0] = b; redraw_count = 1;
+    assert(draw_close_views(&cpu, 0xA000, 0, 0, 0));
+    for (int y = 20; y < 148; y++) {
+        assert(map.world[y][from-world_left-1] == 6);
+        for (int x = from-world_left; x < 312; x++) assert(map.world[y][x] == 7);
+    }
+    int was = world_left;
+    world_left = min_x;
+    redraw_boxes[0] = (Box){ min_x, b.y0, min_x+64, b.y1 }; redraw_count = 1;
+    memset(map.world, 6, sizeof map.world);
+    assert(draw_close_views(&cpu, 0xA000, 0, 0, 0) && map.world[20][0] == 7);
+    world_left = was;
+    redraw_count = 0;
 }
 int main(void)
 {
@@ -266,7 +308,9 @@ int main(void)
         word(camera, 640);
         map.ready = 0;
         SDL_AtomicSet(&zoom_wanted, 12);
+        settles();
         page_turns();
+        close_view_edge();
         SDL_AtomicSet(&zoom_wanted, 12);
     }
     puts("wide map rest tests passed");

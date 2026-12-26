@@ -6,7 +6,9 @@ What changed, newest first. The dates are the commits'.
 
 **The edges of the wide map keep up with the game** (both games). With the camera still, the map is drawn anew a part at a time, and at some
 steady speeds the same few parts got every turn: what changed near the picture's edges could stay as it was until the camera moved (#411).
-Now each part has its turn, whatever the speed. **Dev**: `draw_world` in `runtime/wide.c`, `page_turns` in `tests/wide_rest.c`.
+Now each part has its turn, whatever the speed. For the first moments after a load or a closed window, shadows and other pictures could be
+missing there too, and a strip of wall beside a figure could flicker (#412). **Dev**: `draw_world` and `draw_close_views` in `runtime/wide.c`;
+`page_turns`, `settles` and `close_view_edge` in `tests/wide_rest.c`; [the measurements](docs/SHATTERED-LANDS-WIDE.md#figures-in-the-outer-map).
 
 **The status box keeps its own words in a fight** (both games). A blow's red splash, its number or a "Miss" that fell where the game's small
 view has its status box showed a second time, much bigger, on the wide view's box, and was cut off on the map (#382). They now stay off the box
