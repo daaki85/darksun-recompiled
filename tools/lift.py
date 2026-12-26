@@ -170,7 +170,8 @@ class SiteLifter(Lifter):
                 new[j] = code.rstrip() + f' if (_rp) recomp_real_return_pop_to(0x{ret_lin:05X}); }}' + (sep + comment if sep else '')
                 self.output[n0:] = new
             return
-        if (self.real_returns and inst.mnemonic == 'jmp' and inst.op1 and inst.op1.type == OpType.REG16
+        near = inst.op1 and (inst.op1.type == OpType.REG16 or inst.op1.type == OpType.MEM and inst.op1.size != 4)
+        if (self.real_returns and inst.mnemonic == 'jmp' and near
                 and not getattr(self, 'jump_tables', {}).get(inst.address)):
             # `pop dx ... jmp dx`: a helper routine that came back by hand to the real return address
             # its caller pushed (DSCLOG's REC_FRAME, under MN_REC and the other records). That
@@ -178,7 +179,9 @@ class SiteLifter(Lifter):
             # dispatch finds none and leaves CS:IP as they were (the last callee's way back), so the
             # caller took it for a return elsewhere and the game went astray (the cahulaks' tangle
             # in a fight, 2026-11-29). CS:IP set to the target first, as a ret would leave them: the
-            # caller's check then finds its own way back and carries on.
+            # caller's check then finds its own way back and carries on. So too through a word (`pop
+            # word [cs:pp_ret] ... jmp word [cs:pp_ret]`: DSCLOG2's PP_DRAW, a second button beside Turn
+            # Undead on the sequel's USE screen, ended the game, 2026-12-26).
             n0 = len(self.output)
             super().lift_instruction(inst, func_start)
             new = self.output[n0:]

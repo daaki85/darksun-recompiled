@@ -46,11 +46,6 @@ static int game_code(unsigned lin)
     return g_game->tsr_code ? !helper_code(lin) && lin >= ((unsigned)g_game->tsr_code << 4) : lin >= 0xC0000;
 }
 
-static int after_helper_call(unsigned lin)     /* the helper's code after a near CALL, inside a lifted function? */
-{
-    return g_game->tsr_cs && !game_code(lin) && lin >= 3 && g_cpu->mem[lin - 3] == 0xE8 && inside_function(lin);
-}
-
 static void note_miss(unsigned lin)
 {
     /* Something built on the stack (Borland's int86x thunk, on the program's own stack, SS its data
@@ -68,7 +63,7 @@ static void note_miss(unsigned lin)
      * routine that left by a pushed address and RETF (DSCLOG's TAIL_CALL, TAIL_GO): the caller's
      * resume block carries on there (inside.txt). Lifted as a function of its own it was called as
      * one, and Shattered Lands' fight went astray (2026-11-28: BCC0E, after `call build_dark`). */
-    if (after_helper_call(lin)) return;
+    if (g_game->tsr_cs && !game_code(lin) && lin >= 3 && g_cpu->mem[lin - 3] == 0xE8 && inside_function(lin)) return;
     for (int i = 0; i < g_nmiss; i++)
         if (g_miss[i] == lin) return;
     if (g_nmiss < MAXMISS) g_miss[g_nmiss++] = lin;
@@ -317,11 +312,6 @@ int recomp_dispatch(CPU *cpu, unsigned seg, unsigned off)
          * code is the mod's helper sending the game on from the INT it came
          * from: leave the address in CS:IP, and the code after that INT
          * continues there (tools/lift.py, SiteLifter). */
-        /* The helper's code after a near CALL, inside a lifted function: a routine that popped its way
-         * back and jumps to it (DSCLOG2's PP_DRAW). Its caller asks CS:IP whether it came back, and a
-         * call into the game on the way left them elsewhere (2026-12-26: a second button beside Turn
-         * Undead on the sequel's USE screen ended the game). */
-        if (after_helper_call(lin)) { cpu->cs = (uint16_t)seg; cpu->ip = (uint16_t)off; }
         note_miss(lin);
         return 0;
     }

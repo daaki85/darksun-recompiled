@@ -73,18 +73,12 @@ handler:
             at = helper_symbols.symbols(source, needed=('entry_far', 'handler'))
             self.assertEqual(helper_symbols.code_labels(source), [at['entry_far'], at['handler'], at['handler'] + 11])
 
-    def test_the_tail_routines_the_segment_calls(self):
-        # (both helpers' ways to a routine of the tail, whose label a macro may have made: DSCLOG2's SHAPE_ALL_FAR was
-        # in no list, and a fight won in Wake as a beast stayed one, 2026-12-26)
-        calls = {'dsclog2 call': ('push word made_far\n call tail_call', 'tail_call'),
-                 'dsclog2 jump': ('push word made_far\n times 200 nop\n jmp tail_site', None),     # (not beside it: not read)
-                 'dsclog2 site': ('push word made_far\n jmp near tail_site', 'tail_site'),
-                 'dsclog call': ('mov ax, made_far\n call tail_call', 'tail_call'),
-                 'dsclog stub': ('call tail_go\n dw made_far', 'tail_go')}
-        for name, (call, found) in calls.items():
-            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
-                source = Path(folder, 'helper.asm')
-                source.write_text(f"""bits 16
+    def tail_labels(self, call, end='times 15 db 0', tail=''):
+        """(code_labels, MADE_FAR's place) of a small helper whose segment ends with CALL, then END: MADE_FAR's label is a
+        macro's own, so only a call site gives it away; TAIL's lines come first in the tail, after its mark."""
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder, 'helper.asm')
+            source.write_text(f"""bits 16
 %macro made 1
 %1: nop
     ret
@@ -98,16 +92,74 @@ section image follows=mz vstart=0
 tail_call: ret
 tail_site: ret
 tail_go: ret
-site:
-    {call}
-    ret
-times 15 db 0
+{call}
+{end}
 section tail follows=image vstart=0
 tail_start: db 'TAIL'
+{tail}
     made made_far
 """)
-                at = helper_symbols.symbols(source, needed=('made_far',))['made_far']
-                self.assertEqual(at in helper_symbols.code_labels(source), found is not None)
+            at = helper_symbols.symbols(source, needed=('made_far', 'tail_start'))
+            return helper_symbols.code_labels(source), at['made_far']
+
+    def test_the_tail_routines_the_segment_calls(self):
+        # (both helpers' ways to a routine of the tail, whose label a macro may have made: DSCLOG2's SHAPE_ALL_FAR was
+        # in no list, and a fight won in Wake as a beast stayed one, 2026-12-26)
+        for call in ('push word made_far\n call tail_call', 'mov ax, made_far\n call tail_call',
+                     'push word made_far\n jmp near tail_site', 'push word made_far\n jmp short tail_site',   # (#390)
+                     'call tail_go\n dw made_far'):
+            for end in ('ret\n times 15 db 0', ''):                                    # (the segment's last bytes: #391)
+                with self.subTest(call, end=end):
+                    labels, made = self.tail_labels(call, end)
+                    self.assertEqual(labels, [made])
+
+    def test_bytes_like_a_tail_call_in_a_table(self):
+        # (#393: the bytes of `push word 2 / call tail_call`, a call of what is data, and a call with no word beside it)
+        for call in ('db 0x68, 2, 0, 0xE8, 0xF7, 0xFF', 'push word tail_start\n call tail_call',
+                     'push word made_far\n nop\n call tail_call'):
+            with self.subTest(call):
+                self.assertEqual(self.tail_labels(call)[0], [])
+
+    def test_bytes_like_seg_near_in_a_table(self):
+        # (#393: a SEG_NEAR site's bytes, their way back into the text after them)
+        table = "table: db 0x0E, 0x68, 14, 0, 0x0F, 0xA8, 0x68, 0, 0, 0xCB, 'ABCD'"
+        self.assertEqual(self.tail_labels('nop', tail=table)[0], [])
+
+    def test_tables_a_macro_writes_are_no_code(self):
+        # (#389: DSCLOG's AREA_NEW and seven more, whose first line is a macro's name)
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder, 'helper.asm')
+            source.write_text("""bits 16
+%macro row 2
+    db %1
+    dw %2
+%endmacro
+%macro go 1
+    mov ax, %1
+%endmacro
+section mz start=0
+db 'MZ'
+times 6 db 0
+dw 1
+times 6 db 0
+section image follows=mz vstart=0
+table:
+    row 0x90, 0xC3C3
+rows:
+    %rep 2
+    row 1, 2
+    %endrep
+filled:
+    times 4 db 0x90
+routine:
+    go 5
+    ret
+idle:
+    times 3 nop
+    ret
+""")
+            at = helper_symbols.symbols(source, needed=('routine', 'idle'))
+            self.assertEqual(helper_symbols.code_labels(source), [at['routine'], at['idle']])
 
     def test_a_table_carried_as_code_is_left_out(self):
         # (DSCLOG2's site_table: its words, read as code, called into the zeros after the tail, and one
