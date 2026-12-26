@@ -44,9 +44,9 @@ has to go inside anything else. **The mod in DOSBox and this program may read di
 ([which copy each reads](docs/PLAYING.md#switching-engines-or-the-mod)). Back up both games again before you change from
 one to the other.
 
-**Updating?** Unzip the new version into a folder of its own, not over the old one. If the program finds an older copy of
-the mod beside it, it asks which to play: **New version** first copies your options, Journal, named saves and own maps
-over. Otherwise [copy them
+**Updating?** Unzip the new version into a folder of its own, not over the old one. If your old mod folder is beside it
+(both in `C:\Games`, say), the program asks which to play: **New version** first copies your options, Journal, named saves
+and own maps over. Otherwise [copy them
 yourself](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/README.md#updating).
 The mod's 2.22.0 needs 0.3.0 or newer of this program. The title bar of the mod's Loader shows which version you are
 playing.
