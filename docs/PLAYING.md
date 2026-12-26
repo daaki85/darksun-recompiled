@@ -6,9 +6,9 @@ to do when something goes wrong. How the program works inside is in
 [DESIGN.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/DESIGN.md); where the project stands is in
 [STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md).
 
-**Read this first.** The project is an alpha. Only the opening areas of each game have been
-played on it ([STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md#the-games)
-lists them); past them it may stop with an error. Keep your DOSBox installation: a game's saves
+**Read this first.** The project is an alpha. The opening areas of each game have been played through on it, and only
+parts of the rest ([STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md#the-games)
+lists them), so it may stop with an error. Keep your DOSBox installation: a game's saves
 load in both, but each engine may read a different copy of them (see [Switching engines or the
 mod](#switching-engines-or-the-mod)).
 
@@ -53,7 +53,7 @@ version, the antivirus program and the alert's exact name.)
 GOG ships it, under **Obsidian Edition** to play it with the mod (see
 [With the Obsidian Edition mod](#with-the-obsidian-edition-mod)).
 
-![The picker with no mod beside the program: 3 Build Shattered Lands and 4 Build Wake of the Ravager, the games as GOG ships them, not built yet; 1 and 2, the games with the Obsidian Edition, say the mod's folder was not found; 5, SSI's party transfer](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/6-picker.png)
+![The picker with both games found, none built yet: 1 Build Shattered Lands and 2 Build Wake of the Ravager, marked OBSIDIAN EDITION, "The whole mod: kits, outfits, shadows, dust"; 3 and 4 the games without the mod; 5 Obsidian Loader and 6 SSI transfer under Transfer a party](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/13-mod-picker.png)
 
 The first time you start each game, the program builds it from your copy of the game. Click
 **Build it**, and wait: a few minutes, once. Then the game starts by itself; next time it starts at once.
@@ -75,6 +75,9 @@ program remembers it.
 From 0.3.0 the mod comes with the program: follow the steps above and, at step 5, click a game marked
 **OBSIDIAN EDITION**. There is nothing else to install.
 
+Obsidian Edition 2.22.0 needs 0.3.0 or newer: with 0.2.7 or older, Shattered Lands stops as a save loads and Wake
+of the Ravager's build never ends. Update the program and the mod together.
+
 To play a copy of the mod you install yourself (0.2.7 and earlier need one):
 
 1. Install the mod as its own README says: extract its zip the same way (for example into
@@ -87,9 +90,7 @@ To play a copy of the mod you install yourself (0.2.7 and earlier need one):
    ![The mod's folder in Explorer with the new darksun-recompiled folder in it, among the mod's own folders (art, docs, dos, dosbox-x, dsloader)](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/12-mod-folder.png)
 
 3. Open that `darksun-recompiled` folder, double-click `dsun`, and click a game marked
-   **OBSIDIAN EDITION**.
-
-   ![The picker inside the mod's folder: 1 Build Shattered Lands and 2 Build Wake of the Ravager, marked OBSIDIAN EDITION, "The whole mod: kits, outfits, shadows, dust"; 3 and 4 the games without the mod; 5 Obsidian Loader and 6 SSI transfer under Transfer a party](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/13-mod-picker.png)
+   **OBSIDIAN EDITION**: the window is the one in step 5's picture.
 
    The mod's Loader opens. The first start builds the mod's game: click **Build it**, and wait a few
    minutes more than for the game alone. Then the game starts beside the Loader, as it does in DOSBox.
@@ -317,6 +318,8 @@ A button that can't start yet stays in the list and says why:
   picker also finds the mod's download unzipped beside the program or inside its folder, under the zip's own
   name; the newest version is used.)
 
+  ![The picker with no mod beside the program: 3 Build Shattered Lands and 4 Build Wake of the Ravager, the games as GOG ships them, not built yet; 1 and 2, the games with the Obsidian Edition, say the mod's folder was not found; 5, SSI's party transfer](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/6-picker.png)
+
 The OBSIDIAN EDITION buttons hand the start to the mod's Loader, which prepares the mod's files and
 starts the game on this program with the options saved in its Options tab (kits, the mod's rules,
 outfits and shadows on the map, dust, scrolling with the middle button and the dice log, unless you
@@ -458,10 +461,12 @@ music and without the CD's speech and scenes.)
   shelf the good under the mouse is named in the name strip, as in the game's own shop (from 0.3.0). The right
   button opens the games' pop-up menus (on the character roster, a right click on a slot gives NEW /
   ADD / CANCEL).
-- **The Merchants' Calendar** (both games, started through the Obsidian Edition's Loader 2.21.6 or
-  later): click the date in the combat log. The game pauses and the calendar opens in the game
-  window at today's month; Left and Right (or its buttons) turn the months, Home goes back to today,
-  and Done or Escape resumes play. In the wide view the festivals are beside the month.
+- **The mod's own pages** (both games, started through the Obsidian Edition's Loader): the Journal, the world map to
+  travel by, the Keys page and the Merchants' Calendar. They open from the game menu (Escape), and outside a fight the
+  calendar also opens with a click on the date in the combat log. The game pauses while a page is up, and Done or Escape resumes play.
+  [Playing with the mod](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/PLAYING-WITH-THE-MOD.md)
+  tells how each works. The Journal, the world map, the Keys page and that menu need Obsidian Edition 2.22.0; the
+  calendar needs 2.21.6 or later.
 - **The keys** are the games' own: Escape for the menus (with the Obsidian Edition, the game menu), the games' letter
   shortcuts (such as E for Effects) and so on, as in the manuals. Holding
   **Shift** during the intro of *Wake of the Ravager* skips it, as the game
@@ -818,7 +823,7 @@ CD](#wake-of-the-ravagers-cd)), as drive F: (D: is the mod's folder).
 
 ## What is not there yet
 
-- Play past the opening areas of either game: untested. Expect errors and
+- A play of either game from start to finish: past the opening areas only parts have been tried. Expect errors there and
   report them.
 - Wake of the Ravager zoomed out to 2.5x or 2x: a still figure's idle movement in the outer map
   can lag a fraction of a second behind the game.

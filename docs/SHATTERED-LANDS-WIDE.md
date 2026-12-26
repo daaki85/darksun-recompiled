@@ -15,7 +15,7 @@ A pass gets a private CPU, 1,114,112 bytes of conventional/HMA storage and a cop
 ### Helper lighting and image identification
 
 The cache holds the original palette indices. On each map flip the compositor
-reads the installed SL helper’s tail segment (header +1834) and NIGHT offset
+reads the installed SL helper's tail segment (header +1834) and NIGHT offset
 (+1901). With the pass enabled and the floor visible it remaps the entire
 world crop from the current table. The extended LIGHTNIGHT layout supplies
 five additional tables and four equipment bytes. For things 0–3 present in
@@ -30,14 +30,14 @@ it, so the wide rim has the braziers and bearers the middle has. The radii and
 tables are the helper's (the mod's `dos/light_sizes.inc`, 15 and 15 bytes
 right after the profiles; a helper of before 2026-12-08 has other bytes there
 and gets its own sizes from the program). Bands use the
-helper’s inclusive spans, draw order and original source colours. The
+helper's inclusive spans, draw order and original source colours. The
 centre, drawn by a pass too, is remapped with the rest; the UI pixels and the
 game's own marks laid over the centre keep the colours they were drawn in. Only
 the live centre (`DS_WIDE_LIVE_CENTRE=1`, or the live page shown while no
 comparison comes) shows the game's own picture, already tinted by the helper.
 
 Startup compares eight bytes at each of the five SL draw entries (just
-beyond the helper’s six-byte terrain patch at that entry). Flipping one bit in
+beyond the helper's six-byte terrain patch at that entry). Flipping one bit in
 a private test image at linear 1E5D2h disabled wide rendering and logged
 the mismatched address. Stock and #556 images passed.
 

@@ -1,8 +1,8 @@
 DARK SUN RECOMPILED - HOW TO START
 
-This is an alpha: only the opening areas of each game have been played on
-it, and past them it may stop with an error. Copy your game folders
-somewhere safe first, and keep DOSBox.
+This is an alpha: the opening areas of each game have been played through
+on it, and only parts of the rest, so it may stop with an error. Copy your
+game folders somewhere safe first, and keep DOSBox.
 
 1. Install Dark Sun: Shattered Lands and/or Wake of the Ravager from GOG.
 

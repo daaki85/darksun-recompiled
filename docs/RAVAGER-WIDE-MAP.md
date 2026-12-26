@@ -3,7 +3,7 @@
 The target is a 640×360 world crop at 3× on a 1920×1080 canvas, with the
 native interface at 5×. Acceptance is a Windows p95 of 33.3 ms or better
 in each of town walking, combat and scrolling. Each route also needs the
-median, p99 and a same-state native-centre comparison. Daaki’s decision
+median, p99 and a same-state native-centre comparison. Daaki's decision
 supersedes the decorative-frame recommendation in the earlier reuse study.
 
 ## Starting measurements
@@ -113,7 +113,7 @@ the visible world at 3× and overlapping UI at 5× with their stock pixels.
 It excludes the relocated cursor and the world obscured in the stock
 source. The final-canvas comparison passed on 178 flips in that tile run.
 
-With #556’s actual DSCLOG2 helper and the Loader's midnight tables, a Tyr
+With #556's actual DSCLOG2 helper and the Loader's midnight tables, a Tyr
 checkpoint changed 164,485 rim indices. A fixture placed one lantern
 carrier two pixels beyond the centre's right edge in the private lighting
 snapshot. The light remap changed 1,247 rim indices beyond the ambient

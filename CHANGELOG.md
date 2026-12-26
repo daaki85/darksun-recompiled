@@ -4,138 +4,140 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
+
 **The wide map stays through a fight's blows and kills** (both games). Now and then, at a killing blow or as a spell hit, the wide view gave
 way to the small picture with plain borders for three seconds, and a talk box that opened then stood on black. To show a new picture the game
 moves its others about in memory, and a drawing of the wide map begun halfway through that never ended. None begins there now. Should a
 drawing give up for some other reason, the game goes on drawing the map, and the last whole one stays dimmed behind a window.
-**Dev**: `store_ways` in `tools/lift.py`, `wide_store_scope`, `tick_may_draw`, `flip_gave_up` and `keep_map` in `runtime/wide.c`, `tests/wide_rest.c`.
+**Dev**: `store_ways` in `tools/lift.py`, `wide_store_scope`, `tick_may_draw`, `flip_gave_up` and `keep_map` in `runtime/wide.c`, `tests/wide_rest.c` (#386).
 
 **Travel by the world map** (both games). In the mod's world map a click on a place the party has been to shows how far it is, and TRAVEL
 takes it there, area by area, with the hours on the calendar; foes who see it on the way stop the trip. The map lights up the place under
-the pointer. **Dev**: the entry lists of the mod's new helpers (`entries/`); no code of this program but the pages' buttons below.
+the pointer. **Dev**: the entry lists of the mod's new helpers (`entries/`); no code of this program but the pages' buttons below (#378).
 
 **The wide map stays on a busy computer** (both games). When other programs held the computer for a moment, one drawing of the map could take
 over half a second, and the wide view gave way to the small picture with plain borders. On a still map, such as a fight waiting for your move, it stayed
 so until something moved. Time that other programs take no longer counts, and a map that did give way comes back by itself after three seconds (#377).
-**Dev**: `wide_pass_tick` and `map_when_rested` in `runtime/wide.c`, `runtime/host_thread.c`, `tests/wide_rest.c`.
+**Dev**: `wide_pass_tick` and `map_when_rested` in `runtime/wide.c`, `runtime/host_thread.c`, `tests/wide_rest.c` (#379).
 
 **No jump to the small 4:3 picture as a window opens or closes, and clean corners on the talk boxes** (both games, the wide view). When a
 message closed and the game still had work to do before it was back on the map (a crowd throwing down its coins), the game's bare 4:3 page showed
 for a quarter of a second; NO PATH FROM HERE could do it too. The last picture now stays until the map or the window is there. And the cut corners
 of a talk's two stone boxes show the dimmed map behind them, not a few of its bright pixels. **Dev**: `BARE_PAGE_US` in `wide_background`
 (`runtime/wide.c`), `TALK_CORNER` in `wide_screen_draw` (`runtime/wide_screens.c`), `CONVERSATION_CORNER` in `runtime/conversation_art.c`,
-`tests/wide_window_closing.c`.
+`tests/wide_window_closing.c` (#376).
 
 **The buttons of the mod's pages light up** (both games). In the Journal, the world map, the Keys page and the calendar a button lights up
 under the pointer, as the games' own do, and sinks while the mouse is held on it. **Dev**: each button's two looks follow the pages in `PAG1`
-([WIDE-SCREENS](docs/WIDE-SCREENS.md#merchants-calendar)); `draw_page` in `runtime/calendar.c`, `tests/calendar.c`.
+([WIDE-SCREENS](docs/WIDE-SCREENS.md#the-loaders-pages)); `draw_page` in `runtime/calendar.c`, `tests/calendar.c` (#375).
 
 **Arrows, thrown weapons and spell bolts are seen in flight** (both games). A bow was drawn and the foe was hit, with nothing seen between:
 the games' flight has no timer, so here it was over between two pictures, and the wide view, which draws the map itself, left it out as well.
 Each step now takes 2 ms, DOSBox's pace (a shot across the street about a twentieth of a second), and the wide view shows it.
 **Dev**: `flight_steps` in `tools/lift.py` (Shattered Lands 82314h, Wake of the Ravager 8F0BEh in DSUN.EXE), `flight_step` in `runtime/bios.c`,
-`wide_flight_step` in `runtime/wide.c`.
+`wide_flight_step` in `runtime/wide.c` (#374).
 
 **The mouse wheel moves through the mod's Journal** (both games). In the Loader's pages over the paused game the wheel does what
 Up and Down do, so it picks the quest or talk above or below, and the list follows. The mod's game menu opens with Escape now, in place
 of the question EXIT: SAVE GAME?; no entry lists change with it. **Dev**: `display` in `runtime/calendar.c`, `tests/calendar.c`; the test plays that open the menu
-press Escape.
+press Escape (#373).
 
 **The mod's bigger game menu works here** (both games). A click on one of the game's own buttons in it ended the program with
 "Stack overflow!", and in the wide view the menu was cut off round the options window and a corner of the map's menu button showed
 beside its frame. **Dev**: `jump_table` in `tools/find_funcs.py` reads the mod's own search in the menu's click routine;
 `over_hud` in `runtime/wide_windows.c`, `menu_box` in `runtime/wide_screens.c` and `before_map` in `runtime/wide.c`; the test case `mod-game-menu`. The entry
-lists for the mod's helpers are as they were.
+lists for the mod's helpers are as they were (#372).
 
 **Pages from the Loader, not the calendar alone** (both games, with the mod's world map and new game menu). The window
 that shows the Merchants' Calendar over the paused game now shows any pages the Loader sends, with their own buttons and
 keys, and a button can ask the Loader for the next page. A Loader from before this still opens its calendar. **Dev**: the `PAG1`
-packet in `runtime/calendar.c` ([WIDE-SCREENS](docs/WIDE-SCREENS.md#merchants-calendar)), `tests/calendar.c`.
+packet in `runtime/calendar.c` ([WIDE-SCREENS](docs/WIDE-SCREENS.md#the-loaders-pages)), `tests/calendar.c` (#369).
 
 **The ADD list with a card of the chosen character** (both games, with the mod). The mod's new list of saved characters works here as it does in
-DOSBox. **Dev**: `entries/ds1o-675060cf` and `entries/ds2o-3bda9151`, for the mod's helpers with the card; `tools/converge_mod.sh` opens the list.
+DOSBox. **Dev**: `entries/ds1o-675060cf` and `entries/ds2o-3bda9151`, for the mod's helpers with the card; `tools/converge_mod.sh` opens the list (#370).
 
 **A newer mod no longer stops Wake of the Ravager as it starts** (both games' lists). For a mod newer than the program, the program carries the
 lists of older ones over. The addresses in the game's overlays were moved all alike, but a helper of another size has each overlay in another place,
-and one wrong address stopped Wake at its start. They now go with their own overlay. **Dev**: `@mod<N>+Xh` in `carry.txt` (`tools/entries_carry.py`).
+and one wrong address stopped Wake at its start. They now go with their own overlay. **Dev**: `@mod<N>+Xh` in `carry.txt` (`tools/entries_carry.py`, #371).
 
 **The spells window of the wide creation board no longer stays at too high a level when the game is slow to take clicks** (both games). The window opens at
 its highest level, and the program clicks `LEVEL` down to the level you pick from. It gave up after nine clicks, also when the game had
 taken none of them. It now counts only the clicks the game took, and gives up after 30 seconds: `LEVEL` is then yours to click. **Dev**: `pick_autoclick`
-in `runtime/wide_creation.c`, `own_page` in `tests/wide_done_search.c` (#366).
+in `runtime/wide_creation.c`, `own_page` in `tests/wide_done_search.c` (#367, issue #366).
 
-**Entry lists for the mod's last helpers, two entries more** (Shattered Lands). Both are in the helper's pages of the save window, met
+**Entry lists for the mod's last helpers, two entries more** (Shattered Lands, #368). Both are in the helper's pages of the save window, met
 while the Grey Isles' rebuilt talks were played here. **Dev**: `entries/ds1o-d1ce379f`.
 
-**The spells window of the wide creation board keeps up on a slow computer** (both games). On a very busy computer the window could turn
+**The spells window of the wide creation board keeps up on a slow computer** (both games, #365). On a very busy computer the window could turn
 past the page with the spells you can pick, or open at a level you can't pick from yet, and after `DONE` the program could stop after
 one of your spells and leave the rest for you to pick again. It now waits for the window to be drawn and for each of its own clicks to be taken.
 **Dev**: `pick_autoclick` in `runtime/wide_creation.c`. A script's `click=` and `rclick=` go through the same queue as a player's: a
 press set only for 120 ms was lost when the game didn't read its mouse in that time, which failed `sl-mod-board-spells` on GitHub. The new step
 `wait=` stops a script's clock until the creation board is ready, and both games' spells tests use it.
 
-**Magic gear that gives light, in the wide view** (both games). The mod's weapons of fire, the Fire Ruby, the Light of Dawn and the
+**Magic gear that gives light, in the wide view** (both games, #364). The mod's weapons of fire, the Fire Ruby, the Light of Dawn and the
 Crystal Sword light the whole wide map here as they do in DOSBox. The last two shine blue-white, smaller than the Eternal Light
 Coin: the mod's two new kinds of light, 7 and 8. **Dev**: `light_world` in `runtime/wide.c`, for helpers with the mark `COOL`;
 `entries/ds1o-d1ce379f` and `entries/ds2o-634df47f`, for the mod's last helpers before 2.22.0. A list carried from an older
 helper no longer brings a table's own label along as code (`tools/entries_carry.py`): one of Wake's took the compiler over 20 minutes.
 
-**Keys, and clicks beside them, no longer break the pick windows of the wide creation board** (both games). With the window that `SPELLS`, `PSIONICS` or
+**Keys, and clicks beside them, no longer break the pick windows of the wide creation board** (both games, #363). With the window that `SPELLS`, `PSIONICS` or
 `WEAPONS` opens on the board, Escape threw the new character away, and E could turn the window into the EFFECTS page, which then
 didn't close. The game now gets no key presses while such a window is up; its own EXIT closes it, as before.
 A click beside the window reached the board under it (where `WEAPONS` stands is the game's DONE, so the character was made with the window
 still open); it does nothing now, also with the windows that open after DONE. The 4:3 board and DOSBox don't
 have these buttons. **Dev**: `wide_creation_window` and `wide_creation_press` in `runtime/wide_creation.c`, `runtime/host.c`.
 
-**The list of entries a play adds to keeps all its lines** (both games). When a play found a new place in the middle of a
+**The list of entries a play adds to keeps all its lines** (both games, #362). When a play found a new place in the middle of a
 routine, the program wrote `inside.txt` again with only its first 64 lines, so the next build could miss entries it had before.
 Only a program built again after such a play was touched. **Dev**: `runtime/inside_list.h`, `tests/inside_list.c`.
 
-**Entry lists for the mod's helpers with travel time and waiting** (both games). A trip between regions moves the clock, and a
+**Entry lists for the mod's helpers with travel time and waiting** (both games, #362). A trip between regions moves the clock, and a
 fire ring asks whether to rest or to wait, on this program as in DOSBox. The lists also cover the mod's view after a fight and
 its walk arrow in the computer's turns. **Dev**: `entries/ds1o-e9554c16` and `entries/ds2o-1833b3b3`, for the mod's pull requests
 #1553 and #1559. `tools/converge_mod.sh` was clean in round 1 for each.
 
-**A translation's longer words no longer change numbers in the game's code** (both games). A longer text for `PSIONIC BLAST` in
+**A translation's longer words no longer change numbers in the game's code** (both games, #361). A longer text for `PSIONIC BLAST` in
 Shattered Lands changed the sound timer's sums and one for `LAWFUL GOOD` in Wake of the Ravager broke a table, because each text sits
 in memory at a number that the code also uses for something else. Only a game built with a `DSUN_STRINGS.TXT` was touched.
 Found with ElWardoLoco's Preserver Decomp's table of every place in Shattered Lands that points at a text. **Dev**:
 `tools/game_strings.py` takes a number for a pointer only where it is used as one, and knows the overlays' stubs are code;
 `tests/unit/test_game_strings.py`.
 
-**The docs read in full before 0.3.0.** Every page was checked against the program and the scripts. The README and the guide to
+**The docs read in full before 0.3.0** (#359). Every page was checked against the program and the scripts. The README and the guide to
 playing now start with the download that carries the mod, on Linux too, and say which copy of the mod is used when a player has
 one of their own. `docs/BUILDING.md`, `docs/DESIGN.md`, `docs/RELEASE.md` and `docs/WIDE-SCREENS.md` had small facts mended, and
 two wide-view pictures (the arena at night, Tyr by day and night) were retaken.
 
-**Entry lists for the mod's helpers with clean names in the weapon window** (both games). **Dev**: `entries/ds1o-8b128806` and
+**Entry lists for the mod's helpers with clean names in the weapon window** (both games, #360). **Dev**: `entries/ds1o-8b128806` and
 `entries/ds2o-e4a2c004`, for the mod's pull request #1539. `tools/converge_mod.sh` was clean in round 1 for each.
 
-**Entry lists for the mod's helpers with the opening blow against a Cloak of Displacement** (both games). **Dev**: `entries/ds1o-28d2d97b` and
+**Entry lists for the mod's helpers with the opening blow against a Cloak of Displacement** (both games, #357). **Dev**: `entries/ds1o-28d2d97b` and
 `entries/ds2o-59153104`, for the mod's issues #1510 and #1511. `tools/converge_mod.sh` was clean in round 1 for each.
 
-**Six routines of each game that no call names are translated too** (both games). Found by ElWardoLoco's Preserver Decomp in
+**Six routines of each game that no call names are translated too** (both games, #358). Found by ElWardoLoco's Preserver Decomp in
 Shattered Lands; Wake of the Ravager has the same six. Four are the text printer's ways to set a line ("%P" in a text's format: no
 text of either game or the mod has it), two are called by a sample driver this program never chooses. So nothing a player met was
 missing. **Dev**: `tools/find_funcs.py` follows a near table indexed by DI under a mask, and a routine handed on as
 `mov ax, imm / push cs / push ax`; `tests/unit/test_find_funcs_pointers.py`.
 
-**Entry lists for the mod's helpers that keep a fire weapon's kill** (both games). **Dev**: `entries/ds1o-cf821fba` and
+**Entry lists for the mod's helpers that keep a fire weapon's kill** (both games, #356). **Dev**: `entries/ds1o-cf821fba` and
 `entries/ds2o-774ce64c`, for the mod's pull request #1504. `tools/converge_mod.sh` was clean in round 1 for each. In both games the
 last foe of a fight, killed by a weapon that casts Produce Fire, counts for its quest, without a missing function.
 
-**A bug hunt before 0.3.0** (both games; branch `claude/bug-hunt-0-3-0`). **Fixed**: the game's window always opens whole on the screen, its title bar
+**A bug hunt before 0.3.0** (both games; #355, branch `claude/bug-hunt-0-3-0`). **Fixed**: the game's window always opens whole on the screen, its title bar
 within reach: with a window of 1920x1080, a size the mod's Loader offers, on a screen of that size, most of the bar was above the top. A full disk
 no longer empties `dsun.ini`. The check of the saves folder never touches a file that was there (#354). A newer mod unzipped beside the program is used,
 and one from a second download, in a folder ending in " (1)", is found. Windows: the mod's Loader finds its Python after 0.3.0 is unzipped over 0.2.7, and a game folder
 written with a backslash at its end starts with the mod. **Dev**: `window_in` (`runtime/picker.c`), `tests/titlebar.c`, `tests/ini_file.c`,
 `tests/unit/test_mod_beside.py`, `tests/unit/test_downloads.py`, `tests/unit/test_prepare.py`, `tests/release_mod_search.py`.
 
-**Entry lists for the mod's helper with Spiritual Hammer's level mended** (Wake of the Ravager). **Dev**: `entries/ds2o-ae394392`,
+**Entry lists for the mod's helper with Spiritual Hammer's level mended** (Wake of the Ravager, #353). **Dev**: `entries/ds2o-ae394392`,
 for the mod's pull request #1481. `tools/converge_mod.sh` was clean in round 1. A whole fight with Tyr's Draxans, the hammer's
 hits in it, ran without a missing function. Shattered Lands' helper is the one before it, `ds1o-45dcab7b`.
 
-**Saves, folders and the mod's copy with a data folder** (both games, as RecompLauncher starts them; issues #339 to #351).
+**Saves, folders and the mod's copy with a data folder** (both games, as RecompLauncher starts them; #352; issues #339 to #351).
 **Fixed**: SSI's party transfer
 didn't see the saves in the data folder (#342); a game started, and lost every save, when the saves folder couldn't be written:
 the program now says so first (#340). A save's delete or rename through DOS leaves the game folder's own copy (#343; neither
@@ -148,54 +150,56 @@ and so do the wide windows' texts and the calendar for a user name with one. **D
 `--game-ds2=`, `FILES.txt`; tests in `tests/dos_files.c`, `tests/iso_unpack.c`, `tests/unit/test_prepare.py`,
 `tests/unit/test_start_mod.py` and, for #346, `tests/release_mod_search.py` on the Windows runner.
 
-**Entry lists for the mod's redrawn wall shade** (Wake of the Ravager). **Dev**: `entries/ds2o-bea6208a`, for the mod's pull request
+**Entry lists for the mod's redrawn wall shade** (Wake of the Ravager, #338). **Dev**: `entries/ds2o-bea6208a`, for the mod's pull request
 #1444 (the walls' shade of Tyr, the forest ruins and the ruined keep drawn from a table). `tools/converge_mod.sh` was clean in
 round 1. The shade is on the same pixels as the mod's own picture of each map, in the 4:3 picture and across the whole wide view.
 A whole fight with Tyr's thieves and a rest at the volcano's fire ring ran without a missing function. Shattered Lands' helper is
 the one before it, `ds1o-45dcab7b`.
 
-**Entry lists for the mod's helpers with the City of Draj** (both games). **Dev**: `entries/ds1o-2be18bf9` and
+**Entry lists for the mod's caught thief fix** (Shattered Lands, #337). **Dev**: `entries/ds1o-45dcab7b`, for the mod's pull
+request #1437 (a caught thief's victim with no friends near fights too). Wake of the Ravager's helper is unchanged (`ds2o-85690daf`).
+
+**Entry lists for the mod's helpers with the City of Draj** (both games, #334). **Dev**: `entries/ds1o-2be18bf9` and
 `entries/ds2o-85690daf`, for the mod's pull request #1429, which opens Draj (Moonlight's glow) and takes in #1426 (Prismatic
 Spray). `tools/converge_mod.sh` was clean in round 1 for each. In Shattered Lands a fight in Draj's pyramid and a rest in the
 pens ran without a missing function. In Wake of the Ravager a whole fight with Tyr's miners did on the helper before #1426, and
 the opening of the same fight on this one.
 
-**Entry lists for the mod's Prismatic Spray** (Wake of the Ravager). **Dev**: `entries/ds2o-8c142030`, for the mod's pull request
+**Entry lists for the mod's Prismatic Spray** (Wake of the Ravager, #335). **Dev**: `entries/ds2o-8c142030`, for the mod's pull request
 #1426 (the spell's seven rays, and a creature turned to stone that holds still). `tools/converge_mod.sh` was clean in round 1.
 The last battle, with the Lord Warrior casting the spell, and a rest ran without a missing function. Shattered Lands' helper is
 the one before it, `ds1o-caeabbb8`.
 
-**Entry lists for the mod's caught thief** (both games). **Dev**: `entries/ds1o-caeabbb8` and `entries/ds2o-043936f6`, for the mod's
-pull request #1424 (a failed pick starts a fight). `tools/converge_mod.sh` was clean in round 1 for each. Played in Shattered
+**Entry lists for the mod's caught thief** (both games, #333). **Dev**: `entries/ds1o-caeabbb8` and `entries/ds2o-043936f6`, for the mod's
+pull requests #1424 (a failed pick starts a fight) and #1422 (lamps light the night again). `tools/converge_mod.sh` was clean in round 1 for each. Played in Shattered
 Lands: a giant caught the thief and his camp joined the fight, with no missing function.
 
-**Docs: three slips of the original seen in play** (`docs/research/SL-ROUTINE-RULES.md`): the first three were made to happen in both
+**Docs: three slips of the original seen in play** (#332, `docs/research/SL-ROUTINE-RULES.md`): the first three were made to happen in both
 games, and the Obsidian Edition mends them (its pull request #1419). No new entry lists: its helpers are unchanged.
 
-**The mod's creature spells play in a fight** (both games). **Fixed**: the places where the mod gives a map's creatures spells of
+**The mod's creature spells play in a fight** (both games, #329). **Fixed**: the places where the mod gives a map's creatures spells of
 their own (its pull request #1409) carry a byte after the site's number, which the build counted as code: in Wake of the Ravager
 the first foe's turn of any fight ended in "Stack overflow!". **Dev**: `tools/build_image.py`; `tests/unit/test_site_args.py`.
 
-**Entry lists for the mod's helpers of 2026-12-23** (both games). **Dev**: `entries/ds1o-49faeb11` and `entries/ds2o-0d8823cc`, for
+**Entry lists for the mod's helpers of 2026-12-23** (both games, #329). **Dev**: `entries/ds1o-49faeb11` and `entries/ds2o-0d8823cc`, for
 the mod's pull requests #1408 (fights that stopped), #1407 (map numbers up to 98) and #1409 (creature spells). `tools/converge_mod.sh`
 was clean in round 1 for each; a fight in both games and a rest in Shattered Lands ran without a missing function.
 
-**Entry lists for the mod's next helpers** (both games). **Dev**: `entries/ds1o-93ae7226` and `entries/ds2o-546a2a37`, for the
+**Continual darkness in the wide view** (both games, #327). **New**: the wide map draws the mod's new light kind 6, magical
+darkness, over every other light; where it meets continual light both go out, as the helper's own pass does it.
+
+**Entry lists for the mod's next helpers** (both games, #328). **Dev**: `entries/ds1o-93ae7226` and `entries/ds2o-546a2a37`, for the
 mod's pull request #1372 (six new magic items, and with it the lanterns, the code audit and the item icons: #1394, #1390).
 `tools/converge_mod.sh` was clean in round 1 for each, Shattered Lands' slave pens included.
 
-**Docs: two README pictures retaken, and the mod found under its zip's name**
-- The arena at night and Tyr by day and night, with the party's present figures and weapons. PLAYING and
-  BUILDING say that the picker finds the mod's download beside the program under the zip's own name (#323).
-
-**A failing Linux test stops a release.** **Dev**: the build workflow's `publish` job waits for the `linux` job (the unit
+**A failing Linux test stops a release** (#326). **Dev**: the build workflow's `publish` job waits for the `linux` job (the unit
 tests and the whole regression suite) as it does for the Windows and the Linux start-up jobs. Before, a release could go out
 with that job red or still running.
 
-**The playing guide says when a game is built again** (both games). **Docs**: after an update that needs newer game code, and
+**The playing guide says when a game is built again** (#324, both games). **Docs**: after an update that needs newer game code, and
 when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game made before as it was.
 
-**A detailed code audit: safer builds, plain messages, and clicks that got lost** (both games)
+**A detailed code audit: safer builds, plain messages, and clicks that got lost** (#324, both games)
 - A game made by an older Dark Sun Recompiled is made again once after this update. Before, an old one was
   kept, and Shattered Lands' menu showed a second pointer that stood still. A game without the mod is made
   again when its DSUN.EXE changes too.
@@ -215,12 +219,12 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
 - For developers: the release check knows every file of both games, and CI runs the build window's tests,
   which were always skipped.
 
-**The guides tested as a new player, and put right**
+**The guides tested as a new player, and put right** (#319)
 - Where to unzip the program for the Obsidian Edition (inside the mod's folder), what the Linux download
   of 0.2.7 needs and what comes with 0.3.0, saving in Wake of the Ravager, its `cloud_saves`, the starting
   files of a game unpacked with `innoextract`, what Rebuild does (it asks first), and the size of a build.
 
-**The Obsidian Edition comes with the program**
+**The Obsidian Edition comes with the program** (#318)
 - Each release has the mod in its `obsidian-edition` folder, and a Python with Tk that runs its Loader, so
   the picker's OBSIDIAN EDITION buttons work with nothing else to install. A mod the player put beside
   the program is still used first. Linux releases carry NASM too, which the mod's builds need.
@@ -233,12 +237,12 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   name, `Dark-Sun-Shattered-Lands-Obsidian-Edition-<version>`, and in the second folder of that name that
   Windows' Extract All makes. With several there, the newest is used.
 
-**Wake of the Ravager's CD found when RecompLauncher starts it**
+**Wake of the Ravager's CD found when RecompLauncher starts it** (#317)
 - With a data folder (`--data` or `RECOMPLAUNCHER_DATA`) the program looked for the CD's files only in
   that folder's `cache/ds2`. A copy whose `cd` folder was unpacked before, with no `game.gog` beside it,
   played with no music, speech or CD scenes. The game folder's own `cd` is now read first.
 
-**RecompLauncher support: Easy Setup, saves and settings under its data folder**
+**RecompLauncher support: Easy Setup, saves and settings under its data folder** (#316, Justin Watt)
 - A `recomplauncher.json` at the top of both release archives (and of the AppImage): a folder input
   for each game, a tile that starts straight into that game, a setup step, the saves and log
   folders and a Saves action. `dsun` takes `--game=<folder>` as one argument, and
@@ -255,7 +259,11 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   and searches use the saves folder with the game folder's older copies hidden. Without it,
   everything stays beside the program and in the game folder as before.
 
-**A memory pass: sound blocks and the wide view's item box** (both games)
+**A mod release unzipped beside the program is found under its zip's name** (#323)
+- The program looked for the mod only in a folder named `obsidian-edition`. It now also finds the newest
+  `Dark-Sun-Shattered-Lands-Obsidian-Edition-<version>` folder beside the program or in its folder.
+
+**A memory pass: sound blocks and the wide view's item box** (both games) (#320)
 - A sound could stop dead: when the Sound Blaster told the game that one block had ended, and the game started the
   next at once, the end of the first block could cancel the second. The block is now closed before the game is told.
   The game's writes to the card also wait for the sound device's own turn, so an address or a block's start is never
@@ -263,18 +271,18 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
 - The wide view's item box kept 18 rows for an item whose lines can make more, so an item with very many properties
   wrote past them. It now has room for every row, and stops at the last (`tests/wide_item_rows.c`).
 
-**A Linux release that needs nothing installed, as a tarball and an AppImage**
+**A Linux release that needs nothing installed, as a tarball and an AppImage** (#309, Justin Watt)
 - `darksun-recompiled-linux-x64.tar.gz` now carries what the builder and the program need, as the
   Windows zip does: SDL2 and the C++ and GCC runtime libraries beside `dsun` (found through an
   `$ORIGIN` run path), and `builder/` with a trimmed Python 3 (python-build-standalone) that runs
   `tools/build_game.py`, a cut-down Ubuntu 22.04 GCC and a native TinyCC as its fallback. Stock
   Linux, Steam Deck Desktop Mode and RecompLauncher's Flatpak no longer need system SDL2, Python or
-  GCC to play the base games; the Obsidian Edition still needs NASM and Tkinter.
+  GCC to play the base games (the Obsidian Edition's NASM and Tk came with it later, in this release).
 - Each Linux release also has `darksun-recompiled-linux-x64.AppImage`: the same folder with
   `AppRun`, a desktop entry and an icon, what RecompLauncher installs, with a repository
   `recomplauncher.json` at its root when there is one. Nothing is downloaded at first start.
 
-**The window kept when you leave by EXIT TO DOS, and `dsun.ini` lines kept whole** (both games)
+**The window kept when you leave by EXIT TO DOS, and `dsun.ini` lines kept whole** (#311, both games)
 - The window's size and full screen were written to `dsun.ini` only when the window was closed. Leaving by
   the game's own menu forgot them, so the next start had the old window. They are now kept either way, and
   so is a turn of the wheel's zoom made in the last second (`tests/quit_window.py`).
@@ -282,27 +290,27 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   joined to the next line the program wrote: `mt32roms=C:\MT32window=960x540`. The MT-32 or UltraSound
   music and the window's size were then both lost. Each line now stays on its own.
 
-**In the wide view's fights, a click on the outer map lands where it points** (both games)
+**In the wide view's fights, a click on the outer map lands where it points** (#313, both games)
 - With the wide view, a spell, a shot or a look aimed outside the original game's own 320×200 view went to
   that view's edge instead: a Conjure Fire Elemental came there, not where the player clicked. A member's walk
   there could also be finished by the next member. In a fight, and with any pointer but the walk's, the map now
   scrolls until the spot is in the game's view, and the spot is clicked once
   (`docs/SHATTERED-LANDS-WIDE.md`, `tests/wide_rim_aim.c`).
 
-**A fight's END MOVE menu no longer shrinks the wide map** (Shattered Lands)
+**A fight's END MOVE menu no longer shrinks the wide map** (#313, Shattered Lands)
 - The game puts that menu to the left of the member whose turn it is, and it can start a few pixels past the
   left edge of its screen. The wide view did not take such a window for one, and showed the original small
   picture in a coloured border while the menu was up. It now shows the part that is on the screen. A strip of
   the box with the member's name also no longer stays above or beside the menu that covers the rest of it.
   (Wake of the Ravager moves its map before it opens the menu, so the menu never starts past the edge there.)
 
-**The pointer is no longer cut in half near the edge of the game's own view** (both games)
+**The pointer is no longer cut in half near the edge of the game's own view** (#313, both games)
 - The game cuts its pointer at the edge of its 320×200 screen. In the wide view, a pointer that changed there
   (a right-click, or the edge of a foe) was drawn as the half the game had left. The program now keeps each
   pointer picture it has seen whole and fills in what was cut. A picture never seen whole since the start is
   still cut until the pointer comes away from the edge (`runtime/wide_pointer.c`, `tests/wide_pointer.c`).
 
-**Wake of the Ravager's timer no longer runs slow**
+**Wake of the Ravager's timer no longer runs slow** (#311)
 - That game runs its timer at 1000 Hz. When two of its periods passed between two of the program's checks,
   it got one interrupt for both: about 0.5% of them were lost on a free computer and 4% on a busy one, and
   what the game times by them ran that much slow. Each period now has its own, up to 20 milliseconds' worth
@@ -341,7 +349,7 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   event and picture, window steps and shots, a checker that finds each arrow in a shot, the suite of cases
   in both games, and a self-test for Windows' display scaling. Off unless their settings are given.
 
-**Entry lists for new helper releases** (#298, #299, #304, #306, the mod's helpers)
+**Entry lists for new helper releases** (#298, #299, #304, #306, #314, #315, the mod's helpers)
 - DSCLOG `60d70fae` (daaki85/darksun-obsidian-edition#1184, the pens' defiler gone at the load):
   `entries/ds1o-60d70fae`.
 - DSCLOG `c769a066` and DSCLOG2 `66bf5d56` (daaki85/darksun-obsidian-edition#1192, the combat log panel
@@ -349,10 +357,37 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
 - DSCLOG `d1f2965d` and DSCLOG2 `bc55f902` (daaki85/darksun-obsidian-edition#1187, Body Weaponry as a
   broadsword, the spells as the books have them): `entries/ds1o-d1f2965d`, `entries/ds2o-bc55f902`.
 - DSCLOG `5c6cf0f8` and DSCLOG2 `688864f0` (daaki85/darksun-obsidian-edition#1211, the helpers' segment
-  room): `entries/ds1o-5c6cf0f8`, `entries/ds2o-688864f0`. Each converged clean with
-  `tools/converge_mod.sh`.
+  room): `entries/ds1o-5c6cf0f8`, `entries/ds2o-688864f0`.
+- DSCLOG `ad4eded8` and DSCLOG2 `6c886aae` (#314; daaki85/darksun-obsidian-edition#1266, the greater
+  doppelgangers' mirror images, and #1270, Wake of the Ravager answering after an attack and shadows that no
+  longer flash): `entries/ds1o-ad4eded8`, `entries/ds2o-6c886aae`.
+- DSCLOG2 `62c5c3f1` (#315; daaki85/darksun-obsidian-edition#1310, Wake of the Ravager's shade in the new area's
+  colours at once): `entries/ds2o-62c5c3f1`. DSCLOG2 `130766c8` (#324; daaki85/darksun-obsidian-edition#1370, Reverse Winds, the helms and Turn Undead).
+  DSCLOG `aecb87f6` and DSCLOG2 `99ba9639` (#327; the mod's #1374, the two lanterns):
+  `entries/ds1o-aecb87f6`, `entries/ds2o-99ba9639`. DSCLOG `93ae7226` and DSCLOG2 `546a2a37` (#328;
+  the mod's #1372, magic for the vendors): `entries/ds1o-93ae7226`, `entries/ds2o-546a2a37`. DSCLOG `49faeb11` and DSCLOG2
+  `0d8823cc` (#329; the mod's #1407, #1408 and #1409): `entries/ds1o-49faeb11`, `entries/ds2o-0d8823cc`. DSCLOG `caeabbb8` and
+  DSCLOG2 `043936f6` (#333; the mod's #1422 and #1424): `entries/ds1o-caeabbb8`, `entries/ds2o-043936f6`. DSCLOG `2be18bf9`
+  and DSCLOG2 `85690daf` (#334, #335; the mod's #1426 and #1429): `entries/ds1o-2be18bf9`, `entries/ds2o-85690daf`. DSCLOG
+  `45dcab7b` (#337; the mod's #1437), DSCLOG2 `bea6208a` (#338; the mod's #1444, the walls' shade):
+  `entries/ds2o-bea6208a`. DSCLOG2 `ae394392` (#353; the mod's #1481): `entries/ds2o-ae394392`. DSCLOG `cf821fba` and DSCLOG2 `774ce64c`
+  (#356; the mod's #1504, a fire weapon's last kill): `entries/ds1o-cf821fba`, `entries/ds2o-774ce64c`. DSCLOG `28d2d97b` and
+  DSCLOG2 `59153104` (#357; the mod's #1524, a Cloak of Displacement's opening blow): `entries/ds1o-28d2d97b`, `entries/ds2o-59153104`.
+  DSCLOG `8b128806` and DSCLOG2 `e4a2c004` (#360; the mod's #1539, the weapon window and Wake's kits): `entries/ds1o-8b128806`,
+  `entries/ds2o-e4a2c004`. DSCLOG `e9554c16` and DSCLOG2 `1833b3b3` (#362; the mod's #1553 and #1559, the view after a fight and travel
+  time): `entries/ds1o-e9554c16`, `entries/ds2o-1833b3b3`. DSCLOG `d1ce379f` and DSCLOG2 `634df47f` (#364; the mod's #1579,
+  magic gear that gives light and creation's pick windows): `entries/ds1o-d1ce379f`, `entries/ds2o-634df47f`. DSCLOG `675060cf` and
+  DSCLOG2 `3bda9151` (#370; the mod's #1601, the ADD list's card): `entries/ds1o-675060cf`, `entries/ds2o-3bda9151`. DSCLOG `e3e96303` and
+  DSCLOG2 `184a9cd1` (#378; the mod's #1642, travel by the world map) are the helpers Obsidian Edition 2.22.0 ships.
+  Each converged clean with `tools/converge_mod.sh`.
 
-**The picker drawn whole on Linux again** (#296)
+**Docs** (#302, #307, #308)
+- CLAUDE.md points to the mod's writing style guide for any game text, and asks for the guide read in full and
+  every checklist item run (#307); the docs review of 21 December (#308).
+- The docs review of 25 December: the guide and the test session tell the mod's own pages (the menu, the Journal, the world map, the keys), and
+  every page how much of the games past their opening areas has been tried on this program.
+
+**The picker drawn whole on Linux again** (#297, issue #296)
 - The picker, build question and Building window are cut to the stone's shape on Windows only. On Linux (SDL 2.32,
   KDE Plasma, Wayland and X11 drivers) the shaped window painted white with a garbled strip; it is now a plain
   borderless window there, with the black around the stone, as before 0.2.7.
@@ -1480,7 +1515,7 @@ with the mod; Daaki, from the trailer recording)
 
 **Faster first-start builds** (2 December, #63)
 - The builder skips data buffers in both mod helpers that it previously compiled as routines.
-  GCC starts large files first and spends less time compiling unused sound drivers. On GitHub’s
+  GCC starts large files first and spends less time compiling unused sound drivers. On GitHub's
   Windows machines, Shattered Lands with the mod built in 207–334 seconds and Wake of the
   Ravager with the mod in 158–275 seconds. See the [times for all five builds](docs/releases/v0.2.0-alpha.md).
 
@@ -1495,7 +1530,7 @@ with the mod; Daaki, from the trailer recording)
   nightly and on a release (docs/RELEASE.md, "The checks").
 
 **Loader patch switches in both games** (2 December, #62)
-- Shattered Lands and Wake of the Ravager use the Loader’s selected patches.
+- Shattered Lands and Wake of the Ravager use the Loader's selected patches.
   Each game keeps two builds. Switching Steady pace back reuses its matching
   build. A new selection prompts with the measured rebuild times.
 - A settings change during compilation can no longer stamp the previous selection

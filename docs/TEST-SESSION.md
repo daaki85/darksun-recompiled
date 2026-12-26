@@ -72,6 +72,10 @@ mouse event in `dsun.log` (beside `dsun.exe`); that log settles it.
 9. **The calendar** (Obsidian Edition 2.21.6 or later). Click the date in the combat log: the game pauses and the Merchants' Calendar
    opens at today's month. Left and Right turn the months, Home goes back to today, and Escape
    (or Done) closes it and play goes on.
+10. **The mod's game menu and its pages** (Obsidian Edition 2.22.0). Press Escape on the map: the menu opens with a name beside each
+    button. Open Journal (the mouse wheel moves through the list), World map, Keys and Calendar in turn. A button lights up under the
+    pointer and sinks while the mouse is held on it, and Escape closes each page. On the world map click a place the party has been
+    to, then TRAVEL: the party arrives there with the hours gone by on the calendar.
 
 ## When something goes wrong
 
