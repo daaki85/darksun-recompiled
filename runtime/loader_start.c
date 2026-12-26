@@ -33,12 +33,12 @@ static long size_of(const char *path)
     return stat(path, &st) == 0 ? (long)st.st_size : -1;
 }
 
-/* A Loader that didn't start: TITLE, LEAD (what happened), then that the game starts without it, and
+/* A Loader that didn't start: TITLE, LEAD (what happened), then what the game lacks without it, and
  * FIX (what to do); LOG, what it said. */
 static void tell_no_loader(const GameDesc *og, const char *title, const char *lead, const char *fix, const char *log)
 {
     char body[600];
-    snprintf(body, sizeof body, "%s\n* The game starts now without the Loader: no kits, shadows, dust or scrolling.\n* To fix it, %s", lead, fix);
+    snprintf(body, sizeof body, "%s\n* Without the Loader the game has no kits, shadows, dust or scrolling.\n* To fix it, %s", lead, fix);
     tell_player(0, og, title, body, log);
 }
 

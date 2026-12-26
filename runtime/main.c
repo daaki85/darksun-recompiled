@@ -536,6 +536,76 @@ static const char *locate(const GameDesc *g)           /* the game's folder, by 
     return NULL;
 }
 
+/* ---- the Obsidian Edition needs both games (Daaki, 2026-12-26) ----------------
+ * Whichever one is played, the mod makes pictures from the other's files. Any copy of the other game will do
+ * (GOG, Steam or the original disc: only its files are read), so one this program can't play counts too: it is
+ * remembered in dsun.ini on a line of its own (ds1files=, ds2files=). The mod's Loader asks for a game that is
+ * missing (its dsloader/bothgames.py). DS_OTHER_GAME tells it the folder known here, and tells this program, when
+ * the Loader starts it, the folder the Loader has. Only a start without the Loader is asked about here. */
+static const char *other_tag(int sequel) { return sequel ? "ds1" : "ds2"; }   /* (SEQUEL: Wake of the Ravager is the one played) */
+static const char *files_line(const char *tag) { return strcmp(tag, "ds2") ? "ds1files" : "ds2files"; }
+
+static int holds_copy(const char *dir, const char *tag)    /* TAG's game, any copy: its objects' file has another name in each */
+{
+    return exe_size_in(dir, "DSUN.EXE") > 0 && exe_size_in(dir, strcmp(tag, "ds2") ? "SEGOBJEX.GFF" : "OBJEX.GFF") > 0;
+}
+
+static const char *other_game(int sequel)              /* the folder of the game not being played, or NULL */
+{
+    const GameDesc *g = by_tag(other_tag(sequel));
+    const char *d = g ? locate(g) : NULL;
+    if (d) return d;
+    d = remembered(files_line(other_tag(sequel)));
+    return d && holds_copy(d, other_tag(sequel)) ? strdup(d) : NULL;
+}
+
+static void remember_other_game(int sequel, const char *dir)
+{
+    const char *tag = other_tag(sequel);
+    const GameDesc *g = game_in(dir);
+    remember(g && !strcmp(g->tag, tag) ? tag : files_line(tag), dir);
+}
+
+/* The other game asked for, and remembered; NULL when the player shows none. A wrong folder is said, and it is asked again. */
+static const char *ask_other_game(int sequel)
+{
+    static const char title[] = "Obsidian Edition needs both games";
+    const char *tag = other_tag(sequel), *name = game_name(tag);
+    for (;;) {
+        char body[600];
+        snprintf(body, sizeof body, "It takes pictures from both, whichever one you play. %s isn't found.\n"
+                 "* If you have it, pick its folder, the one with DSUN.EXE. A GOG, Steam or original disc copy will do.\n"
+                 "* If not, install it first. GOG and Steam sell the two games together, so you may already own it.", name);
+        int c = picker_tell(NULL, 0, title, body, "Pick folder");
+        fprintf(stderr, "[ask] %s: %s isn't found; %s\n", title, name, c == 0 ? "no folder shown" : "a folder to pick");
+        if (c == 0) return NULL;
+        if (c < 0) tell_player(0, NULL, title, body, NULL);     /* (no window of ours: SDL's box, then the folder) */
+        const char *d = pick_folder();
+        if (!d) return NULL;
+        if (holds_copy(d, tag)) {
+            d = strdup(d);
+            remember_other_game(sequel, d);
+            return d;
+        }
+        fprintf(stderr, "[main] %s doesn't hold %s\n", d, name);
+        snprintf(body, sizeof body, "That folder doesn't hold %s.\n* Pick the one with that game's DSUN.EXE.", name);
+        tell_player(0, NULL, "That isn't the game's folder", body, NULL);
+    }
+}
+
+static void tell_loader(const char *other)              /* the mod's Loader told where the other game is */
+{
+    char whole[1300];
+    if (other && whole_path(other, whole, sizeof whole)) pass_on("DS_OTHER_GAME", whole);
+}
+
+/* The folder the Loader has for the other game, kept: the picker says it is there from now on. */
+static void keep_loaders_other_game(int sequel)
+{
+    const char *dir = getenv("DS_OTHER_GAME");
+    if (dir && holds_copy(dir, other_tag(sequel)) && !other_game(sequel)) remember_other_game(sequel, dir);
+}
+
 /* ---- the Obsidian Edition mod -------------------------------------------------
  * The mod's build of Shattered Lands (tag ds1o: its patched game and its
  * helper, translated together) runs the plain game folder with the mod's
@@ -700,6 +770,10 @@ static const GameDesc *mod_setup_game(const char *mod, int sequel, int headless)
                                                      "* Install the game, or start this program with --game and its folder.", NULL);
         return NULL;
     }
+    if (!headless && !other_game(sequel) && !ask_other_game(sequel)) {   /* (a headless run is a test's) */
+        fprintf(stderr, "[main] the Obsidian Edition not started: %s isn't found\n", game_name(other_tag(sequel)));
+        return NULL;
+    }
     extern const char *g_cd_dir;
     g_cd_dir = dos;
     fprintf(stderr, "[main] Obsidian Edition: the mod's files from %s\n", dos);
@@ -838,12 +912,13 @@ static int play_obsidian(const char *game_dir, int headless)
                     "* Unzip the release again, whole.", NULL);
         return 1;
     }
+    const char *other = other_game(sequel);
+    tell_loader(other);
     if (!g_have_data) {                              /* (the program's own folder: the mod runs where it is) */
         return !loader_start(bundled_mod(), sequel, game_dir, by_tag(sequel ? "ds2o" : "ds1o"));
     }
     char one[1300], two[1300] = "";
     snprintf(one, sizeof one, "%s", game_dir);
-    const char *other = locate(by_tag(sequel ? "ds1" : "ds2"));
     if (other) snprintf(two, sizeof two, "%s", other);
     return start_bundled(g->tag, sequel ? (two[0] ? two : NULL) : one, sequel ? one : (two[0] ? two : NULL), headless);
 }
@@ -861,6 +936,8 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         const char *root = find_mod_root();
         int bundled = g_have_data && root && came_with(root);
         const char *ready_root = bundled ? mod_home() : root;   /* (where the mod's prepared files are) */
+        /* (the game each one with the mod needs beside it) */
+        const char *other[2] = { dir[1] ? dir[1] : other_game(0), dir[0] ? dir[0] : other_game(1) };
         PickEntry e[6]; int k = 0;
         for (int sequel = 0; sequel < 2; sequel++) {     /* 0, 1: the mod's; 2, 3: the plain games */
             const GameDesc *o = by_tag(sequel ? "ds2o" : "ds1o");
@@ -870,6 +947,8 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
                                        : "Not found yet: click to show where Shattered Lands is")
                 : !o ? "This program was built without it"
                 : !root ? "The mod's folder not found: click to see where it goes"
+                : !other[sequel] ? (sequel ? "Needs Shattered Lands too, which isn't found yet"
+                                           : "Needs Wake of the Ravager too, which isn't found yet")
                 : "The whole mod: kits, outfits, shadows, dust", 1,
                 !ready ? PICK_PLAIN : game_built(o, mod_dos_dir_for(ready_root, sequel), dir[sequel]) ? PICK_LAUNCH : PICK_BUILD };
         }
@@ -931,6 +1010,7 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
                  "* Put this program's folder inside the mod's obsidian-edition folder, or beside it, and start it again.", NULL);
             continue;
         }
+        tell_loader(other[sequel]);                      /* (one not found: the Loader looks further, and asks) */
         if (bundled) exit(start_bundled(sequel ? "ds2" : "ds1", dir[0], dir[1], 0));
         if (!getenv("DS_NO_LOADER") && loader_start(root, sequel, dir[sequel], by_tag(sequel ? "ds2o" : "ds1o"))) exit(0);
         g_game_dir = NULL;                               /* (no Loader to be had: the mod's files alone) */
@@ -1219,7 +1299,9 @@ int main(int argc, char **argv)
           }
           g_game = by_tag("ds2o");
           fprintf(stderr, "[main] Wake of the Ravager's Obsidian Edition: the mod's files from %s\n", g_cd_dir);
-      } }
+      }
+      if (g_cd_dir && g_game->variant[0] && !headless) keep_loaders_other_game(!strcmp(g_game->tag, "ds2o"));
+    }
     { int linked = 0;
       for (int i = 0; i < g_nbuiltin_games; i++) if (g_builtin_games[i] == g_game) linked = 1;
       if (!linked) {                          /* a release's game: its module, made first if need be */

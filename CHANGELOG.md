@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The Obsidian Edition needs both games.** The mod now takes pictures from the files of both, so it starts only with *Shattered Lands* and
+*Wake of the Ravager* both on the computer, whichever one you play. The picker says which one is missing; a click asks for its folder, and a
+GOG, Steam or original disc copy will do. Nothing is started or changed until it is found, saves included. The games without the mod still need only
+themselves. **Dev**: `other_game`, `ask_other_game` and `DS_OTHER_GAME` in `runtime/main.c`
+([DESIGN](docs/DESIGN.md#both-games-for-the-mod)); the mod's two tiles in `recomplauncher.json` take both folders; `tests/unit/test_start_mod.py`.
+
 **Travel by the world map** (both games). In the mod's world map a click on a place the party has been to shows how far it is, and TRAVEL
 takes it there, area by area, with the hours on the calendar; foes who see it on the way stop the trip. The map lights up the place under
 the pointer. **Dev**: the entry lists of the mod's new helpers (`entries/`); no code of this program but the pages' buttons below.
