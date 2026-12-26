@@ -395,6 +395,10 @@ named saves, the items made for a party taken to Wake of the Ravager, and your o
 picker shows its version. **Dev**: `mod_place`, `older_than_ours` (by `__version__`) and `settle_older_mod` in `runtime/main.c`, `tools/carry_mod.py`;
 `tests/unit/test_mod_beside.py`. A mod named by `mod=`, one the program is unzipped into, and a developer's checkout are used as before.
 
+**The build tool in three files**: `tools/build_game.py` keeps the steps of a build; the compiler's part is
+`tools/build_compiler.py`, and what a build says as it goes `tools/build_progress.py`. Moved, not changed: the C it makes
+of Shattered Lands is the same to the byte.
+
 ## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)
 
 **The calendar opens from the combat log's date on Windows** (#288, Daaki, 2026-12-19)
