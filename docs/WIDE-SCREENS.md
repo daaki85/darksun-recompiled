@@ -71,7 +71,10 @@ window, so the board is taken from the newest of the last few pictures without t
   Small / Large or Damage) and, after INFO, who can use it. Under them come the Loader's rows of what the item does
   (saving throws, ability scores, its spell; hidden while INFO is up). The program finds them by the item itself, whose
   number is the box routine's own argument as it prints the first line (`read_box_item`), so two items of one name have
-  their own, and leaves out a row the box prints already. INFO and the power square keep their own hit boxes
+  their own, and leaves out a row the box prints already. Every word has to fit: `item_board` measures the
+  board first (`board_words`) and, where it would run over, leaves out the item's description, then sets the rows closer,
+  then names a power without its effect, then lets the last lines run beside INFO (#444). `tests/wide_item_fit.c` checks it
+  in the games' own letters, where `game/ds1` and `game/ds2` have them. INFO and the power square keep their own hit boxes
   there; a click elsewhere on the parchment closes the box, as on the game's own.
 - **The merchant's shelf** shows up to four of the game's six-item pages at once. With the mouse on a
   good of the game's own page, the game's point is put on that good in its hidden panel, so the game
@@ -279,8 +282,8 @@ picture reach the game; the margin takes none. The art is the original's; nothin
 
 ## Checking
 
-`tests/wide_units.sh` builds and runs the C tests of the window mask, the hit regions and the creation panel's index (no game
-needed; CI runs it). `DS_WIDE_PROBE=1` logs every change of screen word and window stack
+`tests/wide_units.sh` builds and runs the wide view's C tests; CI runs it. Only the words of the item box need a game: they are
+read in its letters where `game/ds1` or `game/ds2` has them. `DS_WIDE_PROBE=1` logs every change of screen word and window stack
 (`[wide-probe] seconds screen=N n=count [id x,y wxh] ...`), the way to identify a new screen.
 `DS_WIDE_MEMDUMP=file` writes the guest's first megabyte (upper memory too) to file.N at each change the probe logs, and once a second as well with `DS_WIDE_MEMDUMP_EVERY=1` (for finding what a screen reads). `DS_WIDE_DUMP=file` writes, at each window-layer frame, the live picture (64,000 bytes), the map
 picture it is compared with (64,000 little-endian words, FFFEh HUD, FFFFh pointer), the mask

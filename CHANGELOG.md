@@ -16,6 +16,8 @@ at a time (#412). The map now remembers the shadows itself. **Dev**: `runtime/wi
 protection, a spell cast on a hit or kept while worn, a robe's extra spells or Shapeshift, movement and light: each has a row under the game's
 own lines. The words come from the Loader (Obsidian Edition 2.22.0). **Dev**: `read_item_powers`, `read_box_item` and `powers_of_box` in
 `runtime/wide_screens.c`; `powers` in `tests/wide_item_rows.c`; [WIDE-SCREENS](docs/WIDE-SCREENS.md).
+A weapon's own text, such as the cahulaks' TANGLE, keeps its last line under them (#444): the rows stand closer where the room is short.
+**Dev**: `board_words`; `tests/wide_item_fit.c` reads every word in the games' own letters.
 
 **Entry lists for the mod's helpers with the Wyrm Silk Robe** (both games). The robe is worn on the chest and grants no wizard spells, and both
 helpers now know it from the Veiled Robe. **Dev**: `entries/ds1o-dbdfcfae` and `entries/ds2o-8c87a421`; `tools/converge_mod.sh` was clean in
@@ -482,7 +484,7 @@ opened any more. It is refused now, as in DOS (`controls` in `runtime/dos.c`). A
 middle left neither. What a game writes now goes to a new file, which takes the save's place in one step when it is all on the disk; until then
 the old one stays. A drive that failed once could have an older save from the game's folder put over a newer one, a rename write over a save, a deleted
 save come back, or every slot look empty: such an error is told to the game now, never taken for "there is none". A save that another
-program put in the slot meanwhile is kept beside it, as `SAVE01.SAV.other`, and a backup made of links stays as it was; so does a save that a program which looks for equal files made one with the running game or with another save, by a second name or by a link. With the same game started twice by
+program put in the slot meanwhile is kept beside it, as `SAVE01.SAV.other`, also when it is just as long and has the old one's date (#445), and a backup made of links stays as it was; so does a save that a program which looks for equal files made one with the running game or with another save, by a second name or by a link. With the same game started twice by
 mistake, or a disk that filled up as you changed area, the next save could be made of parts of two games: now each saves its own, whole. If the disk is full, the save is read-only or
 another program holds the file, a message asks whether to try again, also as you close the game's window, which then waits until the save is made, and nothing of the save is lost while it waits: the games themselves said "GAME SAVED"
 to some such errors, and closed at others. The game is told the disk's real free space, and doesn't start with a saves folder that has no room for a save. **Dev**: `runtime/own_saves.h`, `runtime/new_file.h`, `tests/own_saves.c`

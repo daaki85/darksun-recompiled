@@ -27,7 +27,9 @@
  * What no program can rule out: on Windows, and on the few drives of Linux that can't swap two files, one that another
  * program puts under a save's name in the instant between the last look at it (C) and the next step, the one that takes its
  * place; a file that another program makes one with DARKRUN.GFF (E) in the instant between the last look at that and the
- * write, which goes to both; and a folder for saves whose drive is off, which is there and empty, as a new one is.
+ * write, which goes to both; one that is written over the save itself in the instant between the last look at its bytes (C) and
+ * the swap, just as long and with its date put back; and a folder for saves whose drive is off, which is there and empty, as a new
+ * one is.
  */
 #include "new_file.h"
 
@@ -38,6 +40,7 @@ typedef struct {                                            /* a file that the g
     int used, refs, wrote, created;
     int dirty, broken, failed, told;                        /* written, and not on the disk yet; not all of it is here; it won't be; the player knows */
     int had; Mark was;                                      /* the save in its place as the game opened it, or as it was last put there, if it HAD one */
+    int summed; uint32_t sum;                               /* (and the checksum of its bytes; SUMMED 0: they couldn't be read) */
     int runs, fd, behind; time_t tried; Mark now, folder;   /* (E: in place too, by FD; BEHIND: the disk hasn't got it all; the file as the last write left it, and its folder as links_apart saw it) */
     Bytes all;
     char at[SAVE_PATH], dos[260];                           /* (and DOS's name for it, whole; "", it has none) */
@@ -179,6 +182,32 @@ static int load(int fd, Bytes *a, Mark *m)
     return -1;
 }
 
+/* CRC-32, as the mod's zlib has it: of the bytes A, and of the file AT. */
+static uint32_t crc_on(uint32_t c, const unsigned char *b, size_t n)
+{
+    for (size_t i = 0; i < n; i++) {
+        c ^= b[i];
+        for (int k = 0; k < 8; k++) c = c >> 1 ^ (0xEDB88320u & -(c & 1));
+    }
+    return c;
+}
+static uint32_t sum_of(const Bytes *a) { return ~crc_on(0xFFFFFFFFu, a->b, a->size); }
+static uint32_t checksum(const char *at, int *ok)
+{
+    unsigned char buf[65536];
+    uint32_t c = 0xFFFFFFFFu;
+    ssize_t n = -1;
+    int fd = open(at, O_RDONLY | O_BINARY);
+    if (fd >= 0) {
+        while ((n = read(fd, buf, sizeof buf)) > 0) c = crc_on(c, buf, (size_t)n);
+        close(fd);
+    }
+    *ok = n == 0;
+    return ~c;
+}
+/* Has the file AT the checksum SUM? (No, if that can't be told.) */
+static int has_sum(const char *at, uint32_t sum) { int ok; uint32_t is = checksum(at, &ok); return ok && is == sum; }
+
 static int write_all(int fd, const unsigned char *b, size_t size)
 {
     for (size_t done = 0; done < size; ) {
@@ -236,8 +265,10 @@ static int aside_from(const char *from, const char *at)
     return 0;
 }
 
-/* F, which is whole, is the save AT from now on, instead of the one that was there as WAS (HAD). Another one that is there is kept. */
-static int own_place(NewFile *f, const char *at, int had, const Mark *was)
+/* F, which is whole, is the save AT from now on, instead of the one that was there as WAS (HAD). Another one that is there is kept. SUM:
+ * the checksum of that one's bytes, or NULL. (A program that brings a save from elsewhere can write over the file and give it back
+ * its date: only the bytes tell.) */
+static int own_place(NewFile *f, const char *at, int had, const Mark *was, const uint32_t *sum)
 {
     struct stat st;
     char other[1700], to[SAVE_PATH + 32];
@@ -246,12 +277,13 @@ static int own_place(NewFile *f, const char *at, int had, const Mark *was)
         int there = look(at, &st), linked = 0, moved = 0;
         if (there < 0 || (there && mark(at, &now))) return -1;
         if (there && S_ISDIR(st.st_mode)) { errno = EISDIR; return -1; }
-        if (there && !(had && same_file(&now, was))) {
+        int same = there && had && same_file(&now, was) && (!sum || has_sum(at, *sum));
+        if (there && !same) {
             linked = aside_to(at, at, to, 1) == 0;             /* (two names for a moment, never none) */
             if (linked && (mark(to, &kept) || !same_file(&now, &kept))) { take_away(to, &now); continue; }
             if (!linked && !(moved = !aside_to(at, at, to, 0)) && errno != ENOENT) return -1;
         }
-        int over = there && !moved && (linked || (had && same_file(&now, was)));
+        int over = there && !moved && (linked || same);
         if (name_file(f, at, over ? &now : NULL, other) == 0) {
             if (over && other[0]) aside_from(other, at);
             if (linked || moved) told_aside(at, to);
@@ -294,7 +326,7 @@ static int own_placed(OwnSave *p)                /* P's bytes are the save in it
 #ifndef _WIN32
     if (p->had && there) fchmod(f.fd, st.st_mode & 0777);
 #endif
-    if (own_place(&f, p->at, p->had, &p->was) == 0) { p->had = 1; p->was = f.is; return 0; }
+    if (own_place(&f, p->at, p->had && p->summed, &p->was, &p->sum) == 0) { p->had = p->summed = 1; p->was = f.is; p->sum = sum_of(&p->all); return 0; }
     int why = errno;
     drop_file(&f);
     errno = why;
@@ -348,7 +380,7 @@ static int alone(const char *at, const Bytes *all, const Mark *was, int same)
     struct stat st;
     if (stat(at, &st) == 0) fchmod(f.fd, st.st_mode & 0777);
 #endif
-    if (own_place(&f, at, 1, was) == 0) return 0;
+    if (own_place(&f, at, 1, was, NULL) == 0) return 0;
     int why = errno;
     drop_file(&f);
     errno = why;
@@ -583,24 +615,6 @@ static void dos_close_all(int code)
 }
 
 /* ---- the note that the game folder's save is gone ---- */
-static uint32_t checksum(const char *at, int *ok)          /* (CRC-32, as the mod's zlib has it) */
-{
-    unsigned char buf[65536];
-    uint32_t c = 0xFFFFFFFFu;
-    ssize_t n = -1;
-    int fd = open(at, O_RDONLY | O_BINARY);
-    if (fd >= 0) {
-        while ((n = read(fd, buf, sizeof buf)) > 0)
-            for (ssize_t i = 0; i < n; i++) {
-                c ^= buf[i];
-                for (int k = 0; k < 8; k++) c = c >> 1 ^ (0xEDB88320u & -(c & 1));
-            }
-        close(fd);
-    }
-    *ok = n == 0;
-    return ~c;
-}
-
 /* The note's name: SAVE01.SAV.deleted beside the save SAVE (its host path in the saves folder), a name no DOS file has. */
 static int gone_note(const char *save, char *note, size_t n)
 {
@@ -808,7 +822,7 @@ static int open_now(const char *dos, int mode, int created, int only_new, char a
     if (p && !p->runs && strcmp(p->at, at)) strcpy(p->at, at);
     if (p && !p->refs && !p->runs && !write_it) {        /* (made, and closed empty: another program saved there since? Then that is read) */
         if (had && mark(at, &was)) return denied();
-        theirs = had != p->had || (had && !same_file(&was, &p->was));
+        theirs = had != p->had || (had && !(p->summed && same_file(&was, &p->was) && has_sum(at, p->sum)));
     }
     if (!there && (!p || theirs) && !created) { g_path_error = 2; return 0; }
     if (only_new && (there || p)) { g_path_error = 0x50; return 0; }
@@ -830,7 +844,10 @@ static int open_now(const char *dos, int mode, int created, int only_new, char a
         } else if (created ? had && mark(at, &was) : (fd = open(from, O_RDONLY | O_BINARY)) < 0) return denied();
         if (!created && load(fd, &all, &was)) { close(fd); return denied(); }
         if (!runs && fd >= 0) { close(fd); fd = -1; }
-        if (!(p && p->refs) && !(p = own_new(whole, at, had, &was))) { if (fd >= 0) close(fd); free(all.b); return denied(); }
+        int summed = 1, before = p && p->refs;
+        uint32_t sum = !had || runs || before ? 0 : created ? checksum(at, &summed) : sum_of(&all);
+        if (!before && !(p = own_new(whole, at, had, &was))) { if (fd >= 0) close(fd); free(all.b); return denied(); }
+        if (!before) { p->sum = sum; p->summed = summed; }
         free(p->all.b);
         p->all = all;
         p->created |= created;

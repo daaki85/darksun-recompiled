@@ -455,6 +455,27 @@ static void one_by_one(void)
     IS(S, "SAVE01.SAV", "MINE"); IS(S, "SAVE01.SAV.other", "THEIR OWN");
     put(S, "SAVE01.SAV", "4"); assert(all("create SAVE01.SAV,put 5")); put(S, "SAVE01.SAV", "THIRD"); assert(all("close"));
     IS(S, "SAVE01.SAV.other", "THEIR OWN"); IS(S, "SAVE01.SAV.other2", "THIRD");
+    /* ... also one that is written over the same file, just as long, and gets its date back (#445): as the game makes its save, between two
+     * closes of one, or before it reads one that it made with nothing in it. An untouched one is not kept beside */
+    static const struct { const char *first, *then, *now; } SYNCED[] = {
+        { "create SAVE01.SAV,close,write SAVE01.SAV,put MINE", "close", "MINE" }, { "create SAVE01.SAV,put MINE", "close", "MINE" },
+        { "create SAVE01.SAV,close", "write SAVE01.SAV,put MINE,close", "MINE" }, { "write SAVE01.SAV,put MINE", "close", "MINERE" },
+        { "create SAVE01.SAV,close", "read SAVE01.SAV,get,close", "THEIRS" } };
+    for (size_t i = 0; i < 2 * sizeof SYNCED / sizeof *SYNCED; i++) {
+        PATH(at, "%s/SAVE01.SAV", S); struct utimbuf date = { 1700000000, 1700000000 }; int theirs = i & 1;
+        afresh(1); put(S, "SAVE01.SAV", "BEFORE"); assert(!utime(at, &date) && all(SYNCED[i / 2].first));
+        if (theirs) { put(S, "SAVE01.SAV", "THEIRS"); assert(!utime(at, &date)); }
+        assert(all(SYNCED[i / 2].then));
+        if (i / 2 == 4) { if (theirs) assert(!strcmp(last, "THEIRS")); continue; }
+        IS(S, "SAVE01.SAV", SYNCED[i / 2].now);
+        if (theirs) IS(S, "SAVE01.SAV.other", "THEIRS"); else GONE(S, "SAVE01.SAV.other");
+    }
+#ifndef _WIN32
+    { PATH(at, "%s/SAVE01.SAV", S); struct stat st; afresh(1); assert(all("create SAVE01.SAV,put MINE")); int first = handle;
+        cpu.bx = (uint16_t)first; assert(!dos(0x45, 0)); int second = cpu.ax; assert(all("close") && !stat(at, &st)); IS(S, "SAVE01.SAV", "MINE");
+        put(S, "SAVE01.SAV", "YOUR"); struct timespec date[2] = { st.st_atim, st.st_mtim }; assert(!utimensat(AT_FDCWD, at, date, 0));
+        handle = second; assert(all("put S,close")); IS(S, "SAVE01.SAV", "MINES"); IS(S, "SAVE01.SAV.other", "YOUR"); }
+#endif
     /* the save the game reads and then writes in is never one half and another's other half */
     afresh(1); put(G, "SAVE01.SAV", "OLD-ONE"); assert(all("write SAVE01.SAV,get,top")); put(G, "SAVE01.SAV", "ANOTHER ONE");
     assert(all("put NEW,close")); IS(G, "SAVE01.SAV", "ANOTHER ONE"); IS(S, "SAVE01.SAV", "NEW-ONE");
