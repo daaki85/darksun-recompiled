@@ -320,6 +320,14 @@ A button that can't start yet stays in the list and says why:
 - *Needs Wake of the Ravager too, which isn't found yet* (or *Shattered Lands*): the mod needs both games. Click
   the button and choose the missing game's folder.
 
+The OBSIDIAN EDITION buttons hand the start to the mod's Loader, which prepares the mod's files and
+starts the game on this program with the options saved in its Options tab (kits, the mod's rules,
+outfits and shadows on the map, dust, scrolling with the middle button and the dice log, unless you
+switched some off); the Loader's window opens beside the game, as it does in DOSBox. The game
+window's title then ends in *(Obsidian Edition)*. The first start of each game with the mod builds
+the mod's game first, and so does the first after a mod update that changes its helper (or a Loader
+choice that changes the patched game, [below](#the-obsidian-edition-mod)).
+
 #### The Obsidian Edition needs both games
 
 From 0.3.0 the Obsidian Edition starts only with both games on the computer, whichever one you play, because it
@@ -330,14 +338,6 @@ copy will do: GOG's, Steam's or the original disc's.
 
 Answering **No** starts nothing and changes nothing, your saves included. The games **Without the mod** still
 need only the one you play.
-
-The OBSIDIAN EDITION buttons hand the start to the mod's Loader, which prepares the mod's files and
-starts the game on this program with the options saved in its Options tab (kits, the mod's rules,
-outfits and shadows on the map, dust, scrolling with the middle button and the dice log, unless you
-switched some off); the Loader's window opens beside the game, as it does in DOSBox. The game
-window's title then ends in *(Obsidian Edition)*. The first start of each game with the mod builds
-the mod's game first, and so does the first after a mod update that changes its helper (or a Loader
-choice that changes the patched game, [below](#the-obsidian-edition-mod)).
 
 ### Where it looks for the games
 
