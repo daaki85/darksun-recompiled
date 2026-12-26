@@ -256,6 +256,8 @@ class Old:
                 except (Busy, FileNotFoundError, NotADirectoryError):
                     raise
                 except OSError as e:
+                    if os.name == 'nt' and being_written(at):    # (or held by one that shares it with nobody)
+                        raise Busy(f'{at} is held by another program') from e
                     out.pop(rel, None)
                     self.gone(at, e)
         except (FileNotFoundError, NotADirectoryError) as e:

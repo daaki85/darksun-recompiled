@@ -817,6 +817,7 @@ static int dialog(const char *game, int mod, const char *title, const char *body
             break; }
         case SDL_KEYDOWN: {
             SDL_Keycode key = ev.key.keysym.sym;
+            if (ev.key.repeat && key != SDLK_UP && key != SDLK_DOWN) break;     /* (Enter still held from the window before) */
             if (key == SDLK_ESCAPE) chosen = esc;
             else if (key == SDLK_RETURN || key == SDLK_KP_ENTER || key == SDLK_SPACE) chosen = lit;
             else if (list.n && (key == SDLK_UP || key == SDLK_DOWN)) lit = lit < k ? home : home + (lit - home + (key == SDLK_UP ? list.n - 1 : 1)) % list.n;
