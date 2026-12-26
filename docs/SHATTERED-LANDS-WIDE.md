@@ -141,6 +141,14 @@ bigger than a view), and one page in turn every 200 ms (`PAGE_TURN_US`). The sam
 clock at 96, and the crowd's clock is at 82 to 90; Wake of the Ravager's fight went from 59% to 29%, its clock from 88 to 95.
 Both games had 0 stale pixels in every check (`DS_WIDE_CHECK_STALE`).
 
+Three gaps in that were closed later (#411, #412). The page in turn moved on at every flip, also when its 200 ms weren't over,
+so a steady rate of flips gave the same few pages every turn (at 12 a second one column of nine pages); now only a turn that is
+taken counts. The game leaves out part of a wall that begins left of its view, wrong in up to 16 columns, so the close views begin a tile
+further left and don't show it (in the pens a strip of 8×16 pixels changed back and forth). And after a load, a new area or a closed window
+the game still loads pictures, a figure's shadow for one, which no entry shows: for a second (`SETTLE_US`) every flip draws the whole map.
+Loaded and with the menu opened and closed, the pens then had at most one stale pixel in a check (before: up to 464) and Tyr none (up to
+60,882). That pixel lies where two pages of the zoomed out map overlap. At rest the map takes the same time as before (8% in the pens).
+
 The tick redraws, and the zoom's redraw at rest, run only while the game's
 own code runs outside its interrupts (`bios_game_level`). With the Obsidian
 Edition the helper's INT 21h EXEC stays open the whole game, so that counts

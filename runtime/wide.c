@@ -476,7 +476,7 @@ static int crop_origin(int want, int low, int high, int crop)
  * STEALTH bits and GHOST_TAB, changed, draw every figure's pages again. */
 enum { FIGURE_LEFT = 48, FIGURE_RIGHT = 64, FIGURE_UP = 104, FIGURE_DOWN = 24,
        FIGURES_MAX = 1024, FIGURE_IDS = 4096, PENDING_MAX = 256, FIGURE_TICK_US = 25000,
-       FIGURE_QUIET_US = 60000, PAGE_TURN_US = 200000, FLIGHT_MARK_US = 8000 };
+       FIGURE_QUIET_US = 60000, PAGE_TURN_US = 200000, SETTLE_US = 1000000, FLIGHT_MARK_US = 8000 };
 typedef struct { int x0, y0, x1, y1; } Box;
 typedef struct { int id, x, y, look; unsigned pose; } Figure;
 static Figure seen[FIGURES_MAX], now_figures[FIGURES_MAX];
@@ -876,10 +876,12 @@ static void read_labels(void)
  * one figure there that moves while it stands (the mod's idle animations)
  * lay on all four, and had all four drawn some nine times a second. A box
  * wholly inside the centre is left to its own pass when CENTRE is drawn.
+ * The game leaves out part of a wall that begins left of its view, so the
+ * view's first EDGE columns aren't shown but at the map's own edge.
  * Returns 0 for a change too big for one view: every page then. */
 static int draw_close_views(CPU *cpu, int page, int centre, int cx, int cy)
 {
-    enum { VIEW_W = 320-16, VIEW_H = 200-16 };   /* (the views start at whole tiles) */
+    enum { EDGE = 16, VIEW_W = 320-16-EDGE, VIEW_H = 200-16 };   /* (the views start at whole tiles) */
     static uint8_t pixels[64000];
     static Box left_over[sizeof redraw_boxes / sizeof *redraw_boxes];
     int n = 0;
@@ -906,11 +908,11 @@ static int draw_close_views(CPU *cpu, int page, int centre, int cx, int cy)
             else left_over[kept++] = b;
         }
         n = kept;
-        int x = min_x + clamp((v.x0-min_x) & ~15, end_x-min_x-320), y = min_y + clamp((v.y0-min_y) & ~15, end_y-min_y-200);
+        int x = min_x + clamp(((v.x0-min_x) & ~15) - EDGE, end_x-min_x-320), y = min_y + clamp((v.y0-min_y) & ~15, end_y-min_y-200);
         render_world_page(cpu, x, y, page, native_sprites, pixels);
         pages++;
         /* (the view's part inside the cache) */
-        int wx = x < world_left ? world_left : x, wy = y < world_top ? world_top : y;
+        int from = x > min_x ? x+EDGE : x, wx = from < world_left ? world_left : from, wy = y < world_top ? world_top : y;
         put_page(pixels, x, y, wx, wy, wx-world_left, wy-world_top);
     }
     return 1;
@@ -942,7 +944,13 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
      * flip, which keeps still figures' poses within nine flips.) */
     int must = rezoom || !map.ready || map.partial || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
     int still = one_picture && !must && !dx && !dy && !rim_hz;
-    int full = must || (ravager && !rim_hz && !tick && cols*rows <= 4 && !still);
+    /* (a second of whole maps after a load, a new area or a closed window: the
+     * game still loads pictures then, a figure's shadow say, which no figure's
+     * entry shows, and each page came right at its turn only) */
+    static uint64_t settled_at;
+    if (must && (!map.ready || map.partial || map.region != region)) settled_at = host_us() + SETTLE_US;
+    int settling = still && !tick && host_us() < settled_at;
+    int full = must || settling || (ravager && !rim_hz && !tick && cols*rows <= 4 && !still);
     thin_poses = ravager && cols*rows > 4;
     if (!full && (dx || dy)) {
         int x0 = dx < 0 ? -dx : 0, n = crop_w - abs(dx);
@@ -954,19 +962,22 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
     }
     int idle = !full && !dx && !dy && !tick;
     unsigned count = cols*rows, next = count;   /* (none) */
+    close_views = still;
     if (rim_hz && !full) {
         uint64_t now = host_us();
         int due = now-last_rim_page >= 1000000u/(count*rim_hz);
         next = due ? refresh_quadrant++ % count : count;
         if (due) last_rim_page = now;
-    } else if (idle || (thin_poses && !tick)) next = refresh_quadrant++ % count;
-    close_views = still;
-    if (close_views && idle) {
+    } else if (close_views && idle) {
+        /* (only a turn that is taken moves on to the next page: counted at every
+         * flip, a steady rate of flips gave the same few pages every turn) */
         static uint64_t next_turn;
         uint64_t now = host_us();
-        if (now < next_turn) next = count;
-        else next_turn = now + PAGE_TURN_US;
-    }
+        if (now >= next_turn) {
+            next = refresh_quadrant++ % count;
+            next_turn = now + PAGE_TURN_US;
+        }
+    } else if (idle || (thin_poses && !tick)) next = refresh_quadrant++ % count;
     if (must) forget_figures();
     int figures = choose_figure_boxes(cpu, dx || dy, tick, x, y);
     int centre = one_picture && (!tick || centre_wanted);
