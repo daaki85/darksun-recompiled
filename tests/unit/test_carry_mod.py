@@ -299,13 +299,19 @@ class CarryMod(unittest.TestCase):
             (self.new / carry_mod.NOTE).unlink()                         # (and a second run makes no third one)
 
     def test_the_loader_does_not_take_it_for_its_own_copy_of_a_slot(self):
-        """It removes a second copy of a slot (the mod's dsloader/namedsaves.py, COPY and sync)."""
-        name = 'Page 1 slot 01 - Tyr.SAV'
-        put(self.old, {'Named saves/' + name: 'old'})
-        put(self.new, {'Named saves/' + name: 'new'})
-        self.assertEqual(self.carry(self.old, self.new), 0)
-        self.assertEqual([n for n in os.listdir(self.new / 'Named saves') if re.match(r'(?i)^Page \d+ slot \d+ - .*\.SAV$', n)], [name])
-        self.assertEqual((self.new / 'Named saves' / f'Older version - {name}').read_text(), 'old')
+        """It removes a slot's earlier copy, whatever its name, where its list says that it is its own (the mod's
+        dsloader/namedsaves.py, COPY and sync). The old one's list never holds in the new one."""
+        slot = re.compile(r'(?i)^Page \d+ slot \d+ - .*\.SAV$')
+        put(self.old, {'Named saves/Page 1 slot 01 - Tyr.SAV': 'old', 'Named saves/copied-from.json': '{"1-1": ["old", "1"]}'})
+        for here, name in (({}, 'Page 1 slot 01 - Tyr.SAV'), ({'Page 1 slot 01 - Tyr.SAV': 'new'}, None),
+                           ({'Page 1 slot 01 - Draj.SAV': 'new', 'copied-from.json': '{"1-1": ["new", "2"]}'}, None)):
+            _, new = self.folders()
+            put(new, {'Named saves/' + n: text for n, text in here.items()})
+            self.assertEqual(self.carry(self.old, new), 0)
+            got = {n: (new / 'Named saves' / n).read_text() for n in os.listdir(new / 'Named saves')}
+            self.assertEqual({n: text for n, text in got.items() if slot.match(n) or n == 'copied-from.json'}, here or {name: 'old'})
+            self.assertEqual(got[name or 'Older version - Page 1 slot 01 - Tyr.SAV'], 'old')
+            self.assertIn('Older version - copied-from.json', got)
 
     # ---- the copy stops
     def test_stopped_at_any_line_the_next_run_completes_it(self):
@@ -513,7 +519,9 @@ class CarryMod(unittest.TestCase):
         self.assertEqual(self.files(self.new), MINE)
 
     def test_saves_to_put_back_turn_up_meanwhile(self):
-        """#396"""
+        """#396, and in any case (#432)."""
+        put(self.old, {'Area-test-saves/saves.JSON': '{}'})
+        self.assertEqual((self.carry(self.old, self.new), self.files(self.new)), (3, {}))
         for n in range(1, self.lines() + 1):
             old, new = self.folders()
             code = self.carry(old, new, At(n, lambda: put(old, {carry_mod.PENDING: '{}'})))
@@ -536,6 +544,20 @@ class CarryMod(unittest.TestCase):
                 os.rename(f'{drive}-off', drive)
                 self.assertEqual(self.carry(old, new), 0, link)
                 self.assertEqual(self.files(new), {**MINE, **({there: 'three'} if there else {})})
+
+    def test_a_drive_that_leaves_an_empty_folder(self):
+        """A place for a drive on Linux is there without it. A folder of the old one's own may be empty."""
+        drive = self.old.parent / 'drive'
+        drive.mkdir()
+        lead(self.old / 'Journal', drive)
+        self.assertEqual((self.carry(self.old, self.new), self.noted(self.old, self.new)), (5, False))
+        self.assertEqual((self.carry(self.old, self.new, None, '--rest'), self.files(self.new)), (5, MINE))
+        put(drive, {'one.json': 'j'})
+        self.assertEqual(self.carry(self.old, self.new), 0)
+        self.assertEqual(self.files(self.new), {**MINE, 'Journal/one.json': 'j'})
+        old, new = self.folders()
+        (old / 'Journal').mkdir()
+        self.assertEqual(self.carry(old, new), 0)
 
     def test_the_player_starts_without_a_drive_that_is_off(self):
         """--rest: all that can be reached is copied, and nothing noted; once the drive is back, or its link removed, all is well."""
@@ -600,6 +622,18 @@ class CarryMod(unittest.TestCase):
         lead(new / 'Named saves', old / 'Named saves')
         self.assertEqual(self.carry(old, new), 1)
         self.assertEqual((self.files(old), self.noted(old, new)), (MINE, False))
+        old, new = self.folders()                                        # (the old one's is itself a link, to where they really are)
+        os.rename(old / 'Named saves', old.parent / 'drive')
+        lead(old / 'Named saves', old.parent / 'drive')
+        lead(new / 'Named saves', old / 'Named saves')
+        self.assertEqual(self.carry(old, new), 1)
+        self.assertEqual((self.files(old), self.noted(old, new)), (MINE, False))
+        old, new = self.folders()                                        # (both to there: they stay when the old one goes)
+        os.rename(old / 'Named saves', old.parent / 'drive')
+        lead(old / 'Named saves', old.parent / 'drive')
+        lead(new / 'Named saves', old.parent / 'drive')
+        self.assertEqual(self.carry(old, new), 0)
+        self.assertEqual(self.files(new), MINE)
 
     def test_the_new_one_inside_the_old_one(self):
         """The program's folder may stand in the old mod's own."""
