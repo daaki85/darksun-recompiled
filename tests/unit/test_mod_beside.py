@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 EXE = os.environ.get('DS_METER_EXE')
@@ -238,6 +239,57 @@ class ModBeside(unittest.TestCase):
             self.assertEqual(self.here(own), MINE)
             self.assertTrue((own / 'called.json').exists(), log)
             shutil.rmtree(old), shutil.rmtree(own)
+
+    @unittest.skipUnless(shutil.which('Xvfb') and shutil.which('xdotool'), 'needs Xvfb and xdotool')
+    def test_start_anyway_asks_nothing_more(self):
+        """The new one starts without the files that can't be placed, and isn't asked about again: it was chosen."""
+        old, own = self.versions()
+        self.cut_off(old, own)
+        (own / 'carried-over.txt').unlink()
+        (own / 'carried-over.txt').mkdir()
+        self.pick()                                                      # (the program's tools put beside it)
+        r, w = os.pipe()
+        x = subprocess.Popen(['Xvfb', '-displayfd', str(w), '-screen', '0', '1280x800x24', '-nolisten', 'tcp'],
+                             pass_fds=(w,), stderr=subprocess.DEVNULL)
+        self.addCleanup(x.wait)
+        self.addCleanup(x.terminate)
+        os.close(w)
+        with os.fdopen(r) as number:
+            display = ':' + number.readline().strip()
+        env = {k: v for k, v in os.environ.items() if k not in ('WAYLAND_DISPLAY', 'RECOMPLAUNCHER_DATA')}
+        env.update(PYTHON=sys.executable, DISPLAY=display, SDL_VIDEODRIVER='x11', HOME=str(self.root))
+        log = self.root / 'log.txt'
+        with open(log, 'w') as f:
+            p = subprocess.Popen([str(self.exe)], cwd=self.root, env=env, stdout=f, stderr=f)
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+
+        def tool(*args):
+            return subprocess.run(['xdotool', *args], env=env, capture_output=True, text=True).stdout
+
+        def press(after, act):
+            """ACT on the window once the log has AFTER, until it goes on (a window just made may miss it)."""
+            end = time.time() + 30
+            while after not in log.read_text() and time.time() < end:
+                time.sleep(0.1)
+            size = log.stat().st_size
+            while log.stat().st_size == size and p.poll() is None and time.time() < end:
+                time.sleep(0.5)
+                found = tool('search', '--name', 'Dark Sun Recompiled').split()
+                if found:
+                    act(found[-1])
+
+        def start_anyway(window):                                        # (picker.c ask_button(1): left of OK)
+            height = int(tool('getwindowgeometry', window).split('x')[-1])
+            tool('mousemove', '--window', window, str(684 - 50 - 182 - 12 - 91), str(height - 50 - 18), 'click', '1')
+        press('[picker] up', lambda window: tool('key', '--window', window, 'Return'))
+        press("aren't all copied yet", start_anyway)
+        end = time.time() + 20
+        while not (own / 'called.json').exists() and 'is in ' + str(old) not in log.read_text() and time.time() < end:
+            time.sleep(0.1)
+        self.assertNotIn('is in ' + str(old), log.read_text())
+        self.assertTrue((own / 'called.json').exists(), log.read_text())
+        self.assertFalse((old / 'called.json').exists())
 
     def test_an_old_one_that_is_playing_is_to_be_closed_first(self):
         old, own = self.versions(files={**MINE, 'game.lock': '1 the Loader\n'})

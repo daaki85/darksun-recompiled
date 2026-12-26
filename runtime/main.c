@@ -965,14 +965,16 @@ static int start_unfinished(int headless, const GameDesc *g, const char *to)
 }
 
 /* The rest of a copy from an older mod that was cut off once it was decided (carry_mod.py's READY), whatever is beside
- * the program by now: before ROOT, the mod that came with it, starts without the player's files. 0: it is not to start. */
+ * the program by now: before ROOT, the mod that came with it, starts without the player's files. */
+enum { NOT_TO_START, ALL_THERE, WITHOUT_SOME };
 static int copy_gone_on_with(const char *root, const GameDesc *g, int headless)
 {
     char to[1300], ready[1400];
-    if (!runs_from(root, to, sizeof to)) return 1;
+    if (!runs_from(root, to, sizeof to)) return ALL_THERE;
     snprintf(ready, sizeof ready, "%s/carrying-over-ready.json", to);
     const char *args[] = { "--to", to, NULL };
-    return file_size(ready) < 0 || !run_loader_tool("carry_mod.py", args) || start_unfinished(headless, g, to);
+    if (file_size(ready) < 0 || !run_loader_tool("carry_mod.py", args)) return ALL_THERE;
+    return start_unfinished(headless, g, to) ? WITHOUT_SOME : NOT_TO_START;
 }
 
 /* The mod that came with this program, ROOT, is about to start for the first time with an older one unzipped beside
@@ -985,7 +987,9 @@ static const char *settle_older_mod(const char *root, const GameDesc *g)
     char old[24], ours[24], note[1400], body[700], line[1400];
     char to[1300];
     if (!root || !came_with(root)) return root;
-    if (!copy_gone_on_with(root, g, 0)) return NULL;
+    int gone_on = copy_gone_on_with(root, g, 0);
+    if (gone_on == NOT_TO_START) return NULL;
+    if (gone_on == WITHOUT_SOME) return root;        /* (the player chose the new version: not asked again) */
     if (!g_older_mod[0] || !older_than_ours(g_older_mod, old, ours) || !whole_path(g_older_mod, older, sizeof older)
         || !runs_from(root, to, sizeof to)) return root;
     snprintf(note, sizeof note, "%s/carried-over.txt", to);
@@ -1063,7 +1067,7 @@ static int play_obsidian(const char *game_dir, int headless)
                     "* Unzip the release again, whole.", NULL);
         return 1;
     }
-    if (!copy_gone_on_with(bundled_mod(), g, headless)) return 1;
+    if (copy_gone_on_with(bundled_mod(), g, headless) == NOT_TO_START) return 1;
     const char *other = other_game(sequel);
     tell_loader(other);
     if (!g_have_data) {                              /* (the program's own folder: the mod runs where it is) */
