@@ -1,9 +1,10 @@
-"""The player's files carried from an older Obsidian Edition (tools/carry_mod.py), stopped or met by another
-program at every line it runs: what is anybody else's stays, and the next copy ends as a whole one."""
+"""The player's files carried from an older Obsidian Edition: the rules A to F at the top of tools/carry_mod.py, held
+with the copy stopped, or met by another program, at every line it runs."""
 import contextlib
 import io
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -14,19 +15,22 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 import carry_mod  # noqa: E402
 
-MINE = {'settings.json': '{"mine": 1}', 'Named saves/a/SAVE01.SAV': 'one ' * 9, 'Named saves (Wake of the Ravager)/b/SAVE02.SAV': 'two ' * 9}
-SAVE = 'Named saves/a/SAVE01.SAV'
+SAVE = 'Named saves/one.sav'
+MINE = {'settings.json': '{"mine": 1}', SAVE: 'original game', 'Named saves (Wake of the Ravager)/b/two.sav': 'two ' * 9}
+LATER = {**MINE, 'settings.json': '{"mine": 2}', SAVE: 'played on'}
 STOP = '--stop'                                 # (this file as a program: a copy to end, where there is no fork)
-CODE = {carry_mod.__file__, shutil.__file__}
+OWN = re.compile(r'.+\.[0-9a-f]{12}(\.part)?\.tmp|carrying-over(-ready)?\.json|carried-over\.txt')
+MEMORY = '/dev/shm' if os.path.isdir('/dev/shm') else None    # (hundreds of copies, each flushed to the disk: a drive that is quick)
+carry_mod.TRIES, carry_mod.PAUSE = 2, 0.001
 
 
 class At:
-    """Runs DO just before the line numbered N of the copy's code (and of shutil's under it), counted as they run."""
+    """Runs DO just before the line numbered N of the copy's code, counted as they run."""
     def __init__(self, n, do):
         self.n, self.do, self.lines = n, do, 0
 
     def __call__(self, frame, event, arg):
-        if frame.f_code.co_filename not in CODE:
+        if frame.f_code.co_filename != carry_mod.__file__:
             return None
         if event == 'line':
             self.lines += 1
@@ -51,10 +55,46 @@ class At:
             self.act()
 
 
+class Watch:
+    """Rules A and B, by the system calls themselves (Python's audit events): what the copy does to a file that is not
+    its own, while it is at work."""
+    CALLS = {'open', 'os.remove', 'os.rename', 'os.link', 'os.rmdir', 'os.mkdir', 'os.truncate', 'shutil.rmtree', 'shutil.move'}
+    roots = None
+
+    @classmethod
+    def event(cls, name, args):
+        if not cls.roots or name not in cls.CALLS:
+            return
+        f = sys._getframe(1)
+        while f and f.f_code.co_filename not in (__file__, carry_mod.__file__):
+            f = f.f_back
+        if not f or f.f_code.co_filename == __file__:    # (the other program's doing)
+            return
+        def ours(at):
+            at = os.path.abspath(os.fsdecode(at))
+            return at.startswith(str(cls.roots[1]) + os.sep) and OWN.fullmatch(os.path.basename(at))
+        if name == 'open' and isinstance(args[0], (str, bytes)) and args[2] & (os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND):
+            cls.wrong += [] if ours(args[0]) else [(name, args)]
+        elif name == 'os.mkdir':
+            cls.wrong += [] if (str(args[0]) + os.sep).startswith(str(cls.roots[1]) + os.sep) else [(name, args)]
+        elif name != 'open':                  # (what a rename or a link makes is put()'s, never over another)
+            cls.wrong += [] if ours(args[0]) else [(name, args)]
+
+
+sys.addaudithook(Watch.event)
+
+
 def put(root, files):
     for name, text in files.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(text)
+
+
+def replace(root, files):
+    """FILES written as a careful program does: whole, then in one step."""
+    for name, text in files.items():
+        put(root, {name + '.other.tmp': text})
+        os.replace(root / (name + '.other.tmp'), root / name)
 
 
 class CarryMod(unittest.TestCase):
@@ -63,11 +103,11 @@ class CarryMod(unittest.TestCase):
 
     def folders(self, saves_in=None):
         """The two mods' folders, the new one's Named saves in the folder SAVES_IN of another drive if given."""
-        tmp = tempfile.TemporaryDirectory()
+        tmp = tempfile.TemporaryDirectory(dir=MEMORY)
         self.addCleanup(tmp.cleanup)
         old, new = Path(tmp.name).resolve() / 'old', Path(tmp.name).resolve() / 'new'
         put(old, MINE)
-        put(new, {'SOURCE.txt': 'ours'})
+        new.mkdir()
         if saves_in:
             there = tempfile.TemporaryDirectory(dir=saves_in)
             self.addCleanup(there.cleanup)
@@ -75,26 +115,27 @@ class CarryMod(unittest.TestCase):
         return old, new
 
     def carry(self, old, new, at=None):
-        with contextlib.redirect_stderr(io.StringIO()), at or contextlib.nullcontext():
-            return carry_mod.main(['--from', str(old), '--to', str(new), '--done', os.fsencode(old).hex()])
+        """One run; its exit code. A None OLD: what is left of an earlier one."""
+        which = ['--from', str(old), '--done', os.fsencode(old).hex()] if old else []
+        Watch.roots, Watch.wrong = [old, new], []
+        try:
+            with contextlib.redirect_stderr(io.StringIO()), at or contextlib.nullcontext():
+                return carry_mod.main(['--to', str(new), *which])
+        finally:
+            Watch.roots = None
+            self.assertEqual(Watch.wrong, [])
 
     def files(self, new):
-        """What NEW has but its own SOURCE.txt and the copy's note."""
+        """What NEW has but the copy's note."""
         return {os.path.relpath(os.path.join(folder, name), new).replace(os.sep, '/'): Path(folder, name).read_text()
-                for folder, _, names in os.walk(new, followlinks=True) for name in names if name not in ('SOURCE.txt', carry_mod.NOTE)}
+                for folder, _, names in os.walk(new, followlinks=True) for name in names if name != carry_mod.NOTE}
 
-    def lines(self, fails=False):
-        """How many lines a copy runs, one that FAILS at its end or a good one."""
-        old, new = self.folders()
-        with self.failing(fails):
-            at = At(0, None)
-            self.carry(old, new, at)
-        self.assertGreater(at.lines, 50)
-        return at.lines
+    def noted(self, old, new):
+        return os.fsencode(old) in (new / carry_mod.NOTE).read_bytes().split(b'\n')[:-1] if (new / carry_mod.NOTE).exists() else False
 
     @contextlib.contextmanager
     def failing(self, fails=True):
-        """The note that a copy is done can't be written, so all of it is taken back."""
+        """The note that a copy is done can't be written."""
         real = carry_mod.finish
         def full(*a):
             raise OSError('the disk is full')
@@ -104,76 +145,202 @@ class CarryMod(unittest.TestCase):
         finally:
             carry_mod.finish = real
 
-    def test_a_save_written_there_meanwhile_is_never_written_over_or_taken_away(self):
-        """#409, at every line of a copy that ends well and of one that is taken back."""
-        for fails in (False, True):
-            for n in range(1, self.lines(fails) + 1):
-                old, new = self.folders()
-                def write():
-                    put(new, {'Named saves/a/mine.tmp': 'played here'})
-                    os.replace(new / 'Named saves/a/mine.tmp', new / SAVE)
-                with self.failing(fails):
-                    code = self.carry(old, new, At(n, write))
-                self.assertEqual(code, int(fails), n)
-                self.assertEqual(self.files(new), {**({} if fails else MINE), SAVE: 'played here'}, (n, fails))
+    def lines(self):
+        """How many lines a copy runs."""
+        at = At(0, None)
+        self.assertEqual(self.carry(*self.folders(), at), 0)
+        self.assertGreater(at.lines, 50)
+        return at.lines
 
-    def stopped(self, old, new, n, fails):
+    def stopped(self, old, new, n):
         """The copy in a process of its own, ended there and then at its N-th line; False if it had fewer."""
         if not hasattr(os, 'fork'):
-            return subprocess.run([sys.executable, __file__, STOP, old, new, str(n), str(int(fails))]).returncode == 9
+            return subprocess.run([sys.executable, __file__, STOP, old, new, str(n)]).returncode == 9
         pid = os.fork()
         if not pid:
             try:
-                self.stop(old, new, n, fails)
+                self.stop(old, new, n)
             finally:
                 os._exit(0)
         return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 9
 
-    def stop(self, old, new, n, fails):
-        with self.failing(fails):
-            self.carry(old, new, At(n, lambda: os._exit(9)))
+    def stop(self, old, new, n):
+        self.carry(old, new, At(n, lambda: os._exit(9)))
 
-    def test_a_copy_stopped_at_any_line_leaves_whole_files_and_the_next_one_is_complete(self):
-        """#410, and #395 with it: the program ended there and then, its Named saves on the same drive and on another;
-        and in a copy that fails at its end, so as it is taken back."""
-        drives = [None] + ['/dev/shm'] * (os.path.isdir('/dev/shm') and os.stat('/dev/shm').st_dev != os.stat(tempfile.gettempdir()).st_dev)
-        for drive, fails in [(drive, False) for drive in drives] + [(None, True)]:
-            for n in range(1, 100000):
-                old, new = self.folders(drive)
-                stopped = self.stopped(old, new, n, fails)
-                for name, text in self.files(new).items():
-                    if name in MINE:
-                        self.assertEqual(text, MINE[name], (drive, n))
-                if not stopped:
-                    break
-                done = (new / carry_mod.NOTE).exists() and (new / carry_mod.NOTE).read_bytes() == os.fsencode(old) + b'\n'
-                later = MINE if done else {**MINE, 'settings.json': '{"mine": 2}', SAVE: 'played on'}
-                put(old, {**MINE, 'settings.json': '{"mine": 2}', SAVE: 'played on'})
+    def every_stop(self, drive=None):
+        for n in range(1, 100000):
+            old, new = self.folders(drive)
+            if not self.stopped(old, new, n):
+                self.assertGreater(n, 50)
+                return
+            for name, text in self.files(new).items():
+                if name in MINE:
+                    self.assertEqual(text, MINE[name], n)
+            yield n, old, new, self.noted(old, new) or (new / carry_mod.READY).exists()
+
+    # ---- another program writes in the new folder
+    def test_a_save_written_there_meanwhile_stays(self):
+        """#409, at every line; its bytes the same as the copy's, or not."""
+        for text in ('played here', MINE[SAVE]):
+            for n in range(1, self.lines() + 1):
+                old, new = self.folders()
+                self.assertEqual(self.carry(old, new, At(n, lambda: replace(new, {SAVE: text}))), 0, n)
+                self.assertEqual(self.files(new), {**MINE, SAVE: text}, n)
+
+    def test_a_save_written_there_after_a_stop_stays(self):
+        """#414: also one with the very bytes the copy had for it, and the old one played on since."""
+        for text in ('played here', MINE[SAVE]):
+            for n, old, new, decided in self.every_stop():
+                replace(new, {SAVE: text})
+                replace(old, LATER)
                 self.assertEqual(self.carry(old, new), 0)
-                self.assertEqual(self.files(new), later, (drive, n))
-            self.assertGreater(n, 50)
-    def test_the_old_folder_s_files_change_meanwhile(self):
-        """The older one is running: what is copied is whole and of one moment, its last if it came in time."""
-        now = {**MINE, 'settings.json': '{"mine": 2}', SAVE: 'played on'}
-        def write():
-            for name in ('settings.json', SAVE):
-                put(old, {'other.tmp': now[name]})
-                os.replace(old / 'other.tmp', old / name)
+                got = self.files(new)
+                if decided and text != MINE[SAVE]:    # (nobody else has the copy's by now, unless it was in place: rule E)
+                    self.assertEqual(got.pop('Named saves/one (older version).sav', MINE[SAVE]), MINE[SAVE], n)
+                self.assertEqual(got, {**(MINE if decided else LATER), SAVE: text}, n)
+
+    def test_two_saves_written_there_as_the_copy_fails(self):
+        """#415: the first is moved away by its own program, and another written under the name."""
+        with self.failing():
+            total = At(0, None)
+            self.carry(*self.folders(), total)
+            for n in range(1, total.lines + 1):
+                old, new = self.folders()
+                def write():
+                    replace(new, {SAVE: 'save A'})
+                    os.rename(new / SAVE, new / 'Named saves/moved.sav')
+                    replace(new, {SAVE: 'save B'})
+                self.assertEqual(self.carry(old, new, At(n, write)), carry_mod.Unfinished.code, n)
+                got = self.files(new)
+                self.assertEqual((got[SAVE], got['Named saves/moved.sav']), ('save B', 'save A'), n)
+
+    def test_one_whose_name_was_taken_is_kept_when_no_other_has_it(self):
+        """Rule E: the old folder is gone by the time the copy goes on."""
+        for n, old, new, decided in self.every_stop():
+            if not decided or self.files(new).get(SAVE):
+                continue
+            replace(new, {SAVE: 'played here', 'Named saves/one (older version).sav': 'mine too'})
+            shutil.rmtree(old)
+            self.assertEqual(self.carry(None, new), 0)
+            self.assertEqual(self.files(new), {**MINE, SAVE: 'played here', 'Named saves/one (older version).sav': 'mine too',
+                                               'Named saves/one (older version 2).sav': MINE[SAVE]}, n)
+
+    def test_one_of_its_own_files_taken_away(self):
+        """A cleaning program's doing, between two runs: that one is copied afresh."""
+        for n, old, new, decided in self.every_stop():
+            for gone in new.glob('Named saves/*.tmp'):
+                gone.unlink()
+            self.assertEqual(self.carry(old, new), 0)
+            self.assertEqual(self.files(new), MINE, n)
+
+    # ---- the copy stops
+    def test_stopped_at_any_line_the_next_run_completes_it(self):
+        """#395, #410: on the same drive and with the Named saves on another."""
+        there = tempfile.gettempdir()
+        for drive in [None] + [there] * bool(MEMORY and os.stat(MEMORY).st_dev != os.stat(there).st_dev):
+            for n, old, new, decided in self.every_stop(drive):
+                if not decided:
+                    self.assertFalse(set(self.files(new)) & set(MINE), n)
+                replace(old, LATER)
+                self.assertEqual(self.carry(old, new), 0)
+                self.assertEqual(self.files(new), MINE if decided else LATER, (drive, n))
+
+    def test_once_decided_it_goes_on_without_the_old_folder(self):
+        for n, old, new, decided in self.every_stop():
+            shutil.rmtree(old)
+            self.assertEqual(self.carry(None, new), 0)
+            if decided:
+                self.assertEqual(self.files(new), MINE, n)
+                self.assertTrue(self.noted(old, new))
+            else:
+                self.assertFalse(set(self.files(new)) & set(MINE) or self.noted(old, new), n)
+
+    def test_an_error_after_it_is_decided_puts_off_the_rest(self):
+        with self.failing():
+            self.assertEqual(self.carry(self.old, self.new), 5)
+        self.assertFalse(self.noted(self.old, self.new))
+        self.assertEqual(self.carry(None, self.new), 0)
+        self.assertEqual(self.files(self.new), MINE)
+
+    def test_a_line_cut_off_in_the_note_is_none(self):
+        """#417: a cut off line, whatever it has, is not made whole by the next copy's."""
+        other = self.old.parent / 'other'
+        for cut in (os.fsencode(self.old), os.fsencode(self.old)[:-1], b'x'):
+            for before in (b'', b'/some/where\n'):
+                old, new = self.folders()
+                put(other, {'Journal/one.json': 'j'})
+                (new / carry_mod.NOTE).write_bytes(before + cut)
+                self.assertEqual(self.carry(other, new), 0)
+                self.assertEqual((new / carry_mod.NOTE).read_bytes(), before + os.fsencode(other) + b'\n')
+                self.assertEqual(self.carry(self.old, new), 0)
+                self.assertEqual(self.files(new), {**MINE, 'Journal/one.json': 'j'})
+
+    # ---- another program writes in the old folder
+    def test_a_save_half_written_in_the_old_one_is_not_copied(self):
+        """#416: its writer pauses with the file open; then it is whole."""
+        for n in range(self.lines()):
+            old, new = self.folders()
+            writer = []
+            def write():
+                writer.append(open(old / SAVE, 'w'))
+                writer[0].write('ori')
+                writer[0].flush()
+            if n:
+                code = self.carry(old, new, At(n, write))
+            else:
+                write()
+                code = self.carry(old, new)
+            self.assertIn(code, (0, carry_mod.Busy.code) if n else (carry_mod.Busy.code,), n)
+            self.assertEqual(set(self.files(new)) & set(MINE), set() if code else set(MINE), n)
+            if not code:                      # (it was decided before the writer came, with what was there then)
+                self.assertEqual(self.files(new)[SAVE], MINE[SAVE], n)
+            writer[0].write('ginal game')
+            writer[0].close()
+            self.assertEqual(self.carry(old, new), 0)
+            self.assertEqual(self.files(new), MINE, n)
+
+    def test_a_save_changed_as_it_is_read_is_not_copied_mixed(self):
+        """#416: written over in place, with the time it had."""
+        a, b = 'A' * (2 << 20), 'B' * (2 << 20)
+        for n in range(1, self.lines() + 9, 3):    # (slow: the saves are of more than one read)
+            old, new = self.folders()
+            put(old, {SAVE: a})
+            def write():
+                was = os.stat(old / SAVE)
+                put(old, {SAVE: b})
+                os.utime(old / SAVE, ns=(was.st_atime_ns, was.st_mtime_ns))
+            self.assertEqual(self.carry(old, new, At(n, write)), 0)
+            self.assertIn(self.files(new)[SAVE], (a, b), n)
+
+    def test_the_old_folder_s_files_are_of_one_moment(self):
+        """The older one is running: its last, if it came in time."""
         early = 0
         for n in range(1, self.lines() + 1):
             old, new = self.folders()
-            self.assertEqual(self.carry(old, new, At(n, write)), 0)
+            self.assertEqual(self.carry(old, new, At(n, lambda: replace(old, LATER))), 0)
             got = self.files(new)
-            self.assertIn(got, (MINE, now), n)
-            early += got == now
+            self.assertIn(got, (MINE, LATER), n)
+            early += got == LATER
         self.assertGreater(early, 50)
 
+    def test_the_old_one_is_playing(self):
+        """Its Loader holds the lock on its game (tools/carry_mod.py's GAME_LOCK)."""
+        put(self.old, {carry_mod.GAME_LOCK: '1 the Loader\n'})
+        with open(self.old / carry_mod.GAME_LOCK, 'r+b') as f:
+            carry_mod.lock(f.fileno())
+            self.assertEqual(self.carry(self.old, self.new), 4)
+        self.assertEqual(self.files(self.new), {})
+        self.assertEqual(self.carry(self.old, self.new), 0)
+        self.assertEqual(self.files(self.new), MINE)
+
     def test_saves_to_put_back_turn_up_meanwhile(self):
+        """#396"""
         for n in range(1, self.lines() + 1):
             old, new = self.folders()
             code = self.carry(old, new, At(n, lambda: put(old, {carry_mod.PENDING: '{}'})))
-            self.assertEqual((code, self.files(new)), (0, MINE) if not code else (carry_mod.WAITS, {}), n)
+            self.assertEqual((code, self.files(new)), (0, MINE) if not code else (3, {}), n)
 
+    # ---- the rest
     def test_a_drive_without_links(self):
         """A memory card's: the file is still put there whole, and never over another's."""
         def none(*a):
@@ -189,22 +356,15 @@ class CarryMod(unittest.TestCase):
             carry_mod.os.link = real
         self.assertEqual((self.new / 'b').read_text(), 'theirs')
 
-    def test_a_list_left_by_a_copy_that_was_done_takes_nothing_back(self):
-        """The program ended between the note and the list's removal; then the files of another older folder are copied."""
-        def left(at):
-            if not at.endswith(carry_mod.LIST):
-                real(at)
-        real, carry_mod.remove = carry_mod.remove, left
-        try:
-            self.assertEqual(self.carry(self.old, self.new), 0)
-        finally:
-            carry_mod.remove = real
-        self.assertTrue((self.new / carry_mod.LIST).exists())
-        other = self.old.parent / 'other'
-        put(other, {'settings.json': '{"mine": 0}', 'Journal/one.json': 'j'})
-        self.assertEqual(self.carry(other, self.new), 0)
-        self.assertEqual(self.files(self.new), {**MINE, 'Journal/one.json': 'j'})
-        self.assertEqual((self.new / carry_mod.NOTE).read_bytes(), os.fsencode(self.old) + b'\n' + os.fsencode(other) + b'\n')
+    @unittest.skipIf(os.name == 'nt', 'links are for administrators there')
+    def test_folders_that_are_links(self):
+        """Their saves are copied too, and one that leads back up is not walked for ever."""
+        put(self.old.parent, {'elsewhere/three.sav': 'three'})
+        (self.old / 'Named saves/far').symlink_to(self.old.parent / 'elsewhere')
+        (self.old / 'Named saves/near').symlink_to(self.old.parent / 'elsewhere')
+        (self.old / 'Named saves/ring').symlink_to(self.old / 'Named saves')
+        self.assertEqual(self.carry(self.old, self.new), 0)
+        self.assertEqual(self.files(self.new), {**MINE, 'Named saves/far/three.sav': 'three', 'Named saves/near/three.sav': 'three'})
 
     def test_a_second_one_waits_and_finds_it_done(self):
         real, second = carry_mod.finish, []
@@ -222,15 +382,21 @@ class CarryMod(unittest.TestCase):
         self.assertIn('0 files', second[0].communicate(timeout=30)[1])
         self.assertEqual((second[0].returncode, self.files(self.new)), (0, MINE))
 
+    def test_a_name_the_new_folder_cannot_take(self):
+        """Found out before the copy is decided, or neither version could start again."""
+        put(self.old, {'Named saves/' + 'n' * 250: 'long'})
+        self.assertEqual(self.carry(self.old, self.new), 1)
+        self.assertEqual(self.files(self.new), {})
+
     def test_an_old_folder_that_is_gone_is_not_a_copy_done(self):
         shutil.rmtree(self.old)
         self.assertEqual(self.carry(self.old, self.new), 1)
         self.assertEqual(self.files(self.new), {})
-        self.assertFalse((self.new / carry_mod.NOTE).exists())
+        self.assertFalse(self.noted(self.old, self.new))
 
 
 if __name__ == '__main__':
     if sys.argv[1:2] == [STOP]:
-        CarryMod().stop(*sys.argv[2:4], *map(int, sys.argv[4:]))
+        CarryMod().stop(*map(Path, sys.argv[2:4]), int(sys.argv[4]))
         sys.exit()
     unittest.main()
