@@ -190,6 +190,16 @@ class CarryMod(unittest.TestCase):
                 self.assertEqual(self.files(new), MINE, n)
             yield n, old, new
 
+    @contextlib.contextmanager
+    def patched(self, where, name, make):
+        """WHERE's NAME is MAKE(the real one) meanwhile."""
+        real = getattr(where, name)
+        setattr(where, name, make(real))
+        try:
+            yield
+        finally:
+            setattr(where, name, real)
+
     # ---- another program writes in the new folder
     def test_a_save_written_there_meanwhile_stays(self):
         """#409, at every line; its bytes the same as the copy's, or not."""
@@ -415,7 +425,55 @@ class CarryMod(unittest.TestCase):
                 self.assertEqual(self.files(new, all=True), MINE)
                 self.assertTrue(folders or not failed)                   # (also what the first run put there)
 
+    @unittest.skipIf(os.name == 'nt', 'there Own has done it, and a name has no such thing')
+    def test_what_an_earlier_run_put_there_is_flushed_too(self):
+        """That run may have been cut off before it was on the disk; and the note itself."""
+        def no_note(real):
+            def fails(*a):
+                raise OSError('the computer went off')
+            return fails
+        with self.patched(carry_mod, 'finish', no_note):
+            self.assertEqual(self.carry(self.old, self.new), 1)
+        self.assertEqual(self.files(self.new), MINE)
+        flushed = set()
+        def fsync(real):
+            return lambda fd: (flushed.add(os.readlink(f'/proc/self/fd/{fd}')), real(fd))
+        with self.patched(carry_mod.os, 'fsync', fsync):
+            self.assertEqual(self.carry(self.old, self.new), 0)
+        self.assertEqual({str(self.new / name) for name in [*MINE, carry_mod.NOTE, 'Named saves', '.']} - {os.path.normpath(at) for at in flushed}, set())
+
     # ---- the note
+    def test_a_note_there_is_no_room_for(self):
+        class Full(io.FileIO):
+            def write(self, text):
+                return super().write(text[:5])
+        with Full(self.new / 'note', 'a+') as note, self.assertRaises(OSError):
+            carry_mod.finish(note, b'/some/where')
+
+    @unittest.skipIf(os.name == 'nt', 'an open file is not moved there')
+    def test_a_note_changed_as_it_is_opened(self):
+        """#423, between the look and the opening: a link, one to nothing, another file."""
+        for number in range(3):
+            old, new = self.folders()
+            put(new, {'personal.sav': 'SAVEGAME'})
+            note = new / carry_mod.NOTE
+            def opens(real):
+                def swapped(at, *a, **k):
+                    if at != str(note):
+                        return real(at, *a, **k)
+                    if number < 2:
+                        note.symlink_to(['personal.sav', 'none'][number])
+                        return real(at, *a, **k)
+                    fd = real(at, *a, **k)
+                    note.unlink()
+                    os.rename(new / 'personal.sav', note)
+                    return fd
+                return swapped
+            with self.patched(carry_mod.os, 'open', opens):
+                self.assertNotEqual(self.carry(old, new), 0)
+            self.assertEqual({at.name: at.read_bytes() for at in new.iterdir() if at.is_file()},
+                             [{'personal.sav': b'SAVEGAME', note.name: b'SAVEGAME'}, {'personal.sav': b'SAVEGAME'}, {note.name: b'SAVEGAME'}][number])
+
     def test_a_line_cut_off_in_the_note_is_none(self):
         """#417: a cut off line, whatever it has, is not made whole by the next copy's."""
         other = self.old.parent / 'other'
@@ -508,6 +566,33 @@ class CarryMod(unittest.TestCase):
                 self.all_there(MINE, got, n)
                 self.all_there(LATER, got, n)
         self.assertGreater(early, 50 // STEP)
+
+    def test_a_save_written_in_the_old_one_once_the_names_are_given(self):
+        """The one before it is there by then: both are kept, or the note would be of a save that isn't there."""
+        def flushes(real):
+            return lambda *a: (real(*a), replace(self.old, LATER))
+        with self.patched(carry_mod, 'flush_all', flushes):
+            self.assertEqual(self.carry(self.old, self.new), 0)
+        got = self.files(self.new)
+        self.all_there(MINE, got)
+        self.all_there(LATER, got)
+
+    def test_a_save_changed_as_it_is_copied_and_back(self):
+        """Both looks at the old folder find the same, and the copy isn't that."""
+        done = []
+        def inits(real):
+            def init(own, source, at):
+                if source == str(self.old / SAVE) and not done:
+                    done.append(put(self.old, {SAVE: 'for a moment'}))
+                    real(own, source, at)
+                    put(self.old, {SAVE: MINE[SAVE]})
+                else:
+                    real(own, source, at)
+            return init
+        with self.patched(carry_mod.Own, '__init__', inits):
+            self.assertEqual(self.carry(self.old, self.new), 0)
+        self.assertTrue(done)
+        self.assertEqual(self.files(self.new, all=True), MINE)
 
     def test_the_old_one_is_playing(self):
         """Its Loader holds the lock on its game: game.lock beside settings.json (the mod's dsloader/launch.py, GAME_LOCK)."""
