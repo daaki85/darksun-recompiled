@@ -25,6 +25,14 @@ jobs:
       - run: sh tools/package_release.sh
       - uses: actions/upload-artifact@v4
         with: { name: joined-windows-x64, path: build/package/release, retention-days: 3 }
+  copy:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python -m unittest -v tests.unit.test_carry_mod
   start:
     needs: package
     runs-on: windows-latest
@@ -32,7 +40,7 @@ jobs:
     defaults: { run: { shell: bash } }
     strategy:
       fail-fast: false
-      matrix: { case: [old] }
+      matrix: { case: [new-sl, new-rav, old] }
     name: start (${{ matrix.case }})
     steps:
       - uses: actions/checkout@v4

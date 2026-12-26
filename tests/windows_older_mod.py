@@ -253,8 +253,8 @@ def told(run, place, name, words):
     check(' 2.21.7 ' in title + ' ', f'it is the old one: {title!r}')
     run.shot(f'after-{name}')
     end_all()
-    left = [n for n in place.mine if (place.own / n).exists()] + [f.name for f in place.own.glob('carrying-over*')]
-    check(not left and not (place.own / 'carried-over.txt').exists(), f'the new folder got nothing {left}')
+    left = [n for n in place.mine if (place.own / n).exists()] + [f.name for f in place.own.rglob('carrying-*')]
+    check(not left and not text(place.own / 'carried-over.txt'), f'the new folder got nothing {left}')
 
 
 def stopped(run, place):
@@ -279,7 +279,7 @@ def stopped(run, place):
 def old(run, a):
     mine = {**MINE, **MORE, 'settings.json': json.dumps({'wide_window': '960x540', 'autosave': False})}
     print('== with a data folder, and a letter outside ASCII', flush=True)
-    for name, data in (('Caf\u00e9', False),):
+    for name, data in (('data', True), ('Caf\u00e9', False)):
         place = Place(Path(a.work) / name, a, dict(mine))
         if not data:
             stopped(run, place)
@@ -303,8 +303,13 @@ def old(run, a):
         place.untouched()
         if data:
             check(not (place.own / 'settings.json').exists() and not (place.own / 'Journal').exists(), "the program's own folder got none")
+        note = (to / 'carried-over.txt').read_bytes() if (to / 'carried-over.txt').exists() else b''
+        check(note.count(b'\n') == 1 and not list(to.rglob('carrying-*')), f'the copy is noted, and nothing of it is left over: {note!r}')
+        if not data:                              # (its accented name noted as the program writes it)
+            p = place.start('1')
+            check(ask_none(place, 60, lambda: find(LOADER)), 'the next start asks nothing')
+            end_all()
         print(text(folder / 'dsun.log')[-1500:] if data else place.log()[-1500:], flush=True)
-    return   # (this run: the two messages alone)
     print('== Old version', flush=True)
     place = Place(Path(a.work) / 'My Games', a, {**MINE, 'settings.json': json.dumps({'wide_window': '960x540', 'autosave': False})})
     fresh = digest(place.own)
