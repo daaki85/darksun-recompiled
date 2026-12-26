@@ -132,11 +132,12 @@ def question(run, place, p, name):
     return got
 
 
-def ask_none(place, seconds, until):
-    """No question of the program's before UNTIL()."""
+def ask_none(place, p, seconds, until):
+    """No question of P's before UNTIL()? (The game the Loader starts asks its own: Build it?)"""
     t0 = time.time()
     while time.time() - t0 < seconds:
-        if any(n.lower() == 'dsun.exe' and t == 'Dark Sun Recompiled' and 250 < r[3] < 550 for h, t, n, pid, r in windows()):
+        if place.window(p, big=False):
+            print('  asked:', place.window(p, big=False), flush=True)
             return False
         if until():
             return True
@@ -225,8 +226,8 @@ def new(run, a, sequel):
     finish(place)
     place.untouched()
     place.carried(place.own)
-    place.start(digit)
-    check(ask_none(place, 120, lambda: find(GAME)), 'the next start asks nothing, and the game comes up')
+    p = place.start(digit)
+    check(ask_none(place, p, 120, lambda: find(GAME)), 'the next start asks nothing, and the game comes up')
     time.sleep(5)
     run.shot('new-second-start')
     finish(place)
@@ -324,8 +325,8 @@ def cut_off(run, a):
     check(' 2.22.0 ' in title + ' ', f'it is the new one: {title!r}')
     end_all()
     note.rmdir()
-    place.start('1')
-    check(ask_none(place, 60, lambda: find(LOADER)), 'the next start asks nothing')
+    p = place.start('1')
+    check(ask_none(place, p, 60, lambda: find(LOADER)), 'the next start asks nothing')
     title = (find(LOADER) or ('', ''))[1]
     check(' 2.22.0 ' in title + ' ', f'it is the new one: {title!r}')
     end_all()
@@ -385,7 +386,7 @@ def old(run, a):
         check(note.count(b'\n') == 1 and not list(to.rglob('*.tmp')), f'the copy is noted, and nothing of it is left over: {note!r}')
         if not data:                              # (its accented name noted as the program writes it)
             p = place.start('1')
-            check(ask_none(place, 60, lambda: find(LOADER)), 'the next start asks nothing')
+            check(ask_none(place, p, 60, lambda: find(LOADER)), 'the next start asks nothing')
             end_all()
         print(text(folder / 'dsun.log')[-1500:] if data else place.log()[-1500:], flush=True)
     cut_off(run, a)
@@ -415,7 +416,7 @@ def old(run, a):
     time.sleep(1)
     run.shot('old-picker-next')
     place.choose(got, '1')
-    check(ask_none(place, 120, lambda: find(GAME)), 'the next start asks nothing, and the game comes up')
+    check(ask_none(place, q, 120, lambda: find(GAME)), 'the next start asks nothing, and the game comes up')
     finish(place)
     place.no_stranger()
 
