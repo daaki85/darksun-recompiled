@@ -663,9 +663,20 @@ sequel started that way reads it.
 From 0.3.0, each release carries the Obsidian Edition it was made for, in the `obsidian-edition` folder beside the
 program, and a Python that runs its Loader: the picker's OBSIDIAN EDITION buttons work at once, with
 nothing else to install. It is a separate program under its own licence (GPL 3, the folder's `LICENSE`).
-A copy of the mod you put beside the program's folder yourself (its zip's own folder name is fine), or
-unzip the program into, is used before it, even when it is older. To play the one that comes with the program,
-move your own copy away and delete the `mod=` line from `dsun.ini`, if there is one.
+A copy of the mod you put beside the program's folder yourself, or unzip the program into, is used before it.
+
+**An older one from its own zip** (a folder such as `Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, beside the
+program's folder or in it) no longer starts in the new one's place. The first OBSIDIAN EDITION button you press asks which to play:
+
+- **New version** (the one that came with the program) first copies what is yours from the old folder: the Loader's
+  settings, both **Named saves** folders, the **Journal**, `dos/RAVITEMS.GFF` and your own areas. A file the new folder
+  already has is kept, and the old folder stays as it is. You are asked only once.
+- **Old version** keeps the one you had, noted as `mod=` in `dsun.ini`. The picker then shows its version. To play the new
+  one later, delete that line, and you are asked again.
+
+Without a data folder both versions use the same saves, in the game's folder. A game saved in the newer one may not load in the older.
+An older copy under another folder name, or named by `mod=`, is still used, and the picker shows its version. To play the
+one that comes with the program, move your own copy away and delete the `mod=` line from `dsun.ini`, if there is one.
 
 With `--data` or `RECOMPLAUNCHER_DATA` (as RecompLauncher starts the program) the mod runs from a copy in
 `obsidian-edition` under the data folder. An update of the program brings that copy up to date and keeps

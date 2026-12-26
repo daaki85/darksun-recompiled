@@ -691,6 +691,36 @@ static const char *unzipped_mod(const char *where)
     return top[0] >= 0 ? best : NULL;
 }
 
+/* The version of the mod in ROOT, as its Loader has it (dsloader/__init__.py), in V; 0 when it says none. */
+static int mod_version(const char *root, int v[3])
+{
+    char path[1500], line[300];
+    int got = 0;
+    snprintf(path, sizeof path, "%s/dsloader/__init__.py", root);
+    FILE *f = fopen(path, "r");
+    v[0] = v[1] = v[2] = 0;
+    while (f && !got && fgets(line, sizeof line, f)) got = sscanf(line, "__version__ = \"%d.%d.%d", &v[0], &v[1], &v[2]) >= 2;
+    if (f) fclose(f);
+    return got;
+}
+
+/* Is the mod in ROOT an older version than the one that came with this program? OLD and OURS: the two, as text. */
+static int older_than_ours(const char *root, char old[24], char ours[24])
+{
+    int a[3], b[3];
+    const char *own = bundled_mod();
+    if (!own || !mod_version(root, a) || !mod_version(own, b)) return 0;
+    snprintf(old, 24, "%d.%d.%d", a[0] % 1000, a[1] % 1000, a[2] % 1000);
+    snprintf(ours, 24, "%d.%d.%d", b[0] % 1000, b[1] % 1000, b[2] % 1000);
+    for (int i = 0; i < 3; i++) if (a[i] != b[i]) return a[i] < b[i];
+    return 0;
+}
+
+/* The mod unzipped beside the program (ZIP_PLACE) that the last search passed over, as the program's own is newer:
+ * a player who unzipped this program beside the 2.21.7 they had got 2.21.7 from it, and was not told
+ * (2026-12-26). "" for none. settle_older_mod asks about it. */
+static char g_older_mod[1300];
+
 /* The I-th place a mod may be in, "" for one with none, NULL after the last: each under a developer's
  * checkout, then under the program's own folder. (Never the folder it was started from: the mod's Loader
  * is a program, and that folder may be anybody's.) The one that came with the program is last: a mod the
@@ -704,7 +734,14 @@ static const char *mod_place(size_t i)
     static char at[1300];
     if (i / 2 >= sizeof rels / sizeof *rels) return NULL;
     const char *rel = rels[i / 2], *zip;
-    if (!rel) return (zip = unzipped_mod(i % 2 ? "../" : "")) ? zip : "";
+    if (!i) g_older_mod[0] = 0;
+    if (!rel) {
+        char old[24], ours[24];
+        if (!(zip = unzipped_mod(i % 2 ? "../" : ""))) return "";
+        if (!older_than_ours(zip, old, ours)) return zip;
+        if (!g_older_mod[0]) snprintf(g_older_mod, sizeof g_older_mod, "%s", zip);
+        return "";
+    }
     const char *under = i % 2 ? g_base : checkout_root();
     if (!under) return "";
     snprintf(at, sizeof at, "%s%s", under, rel);
@@ -880,6 +917,45 @@ static int start_bundled(const char *what, const char *ds1, const char *ds2, int
     return bundled_mod_start(what, bundled_mod(), mod_home(), ds1, ds2, log, by_tag(!strcmp(what, "ds2") ? "ds2o" : "ds1o"), headless);
 }
 
+/* The mod that came with this program, ROOT, is about to start for the first time with an older one unzipped beside
+ * it, which holds the player's options, Journal and named saves: the player says which one to play. The program's
+ * own then gets what is the player's in the other (tools/carry_mod.py), and notes that folder, so it is asked once;
+ * the older one is remembered in dsun.ini, as one named there by hand. The mod's folder to start, or NULL for Back. */
+static const char *settle_older_mod(const char *root, const GameDesc *g)
+{
+    static char older[1300];
+    char old[24], ours[24], note[1400], body[700], line[1400];
+    if (!root || !g_older_mod[0] || !came_with(root) || !older_than_ours(g_older_mod, old, ours)
+        || !whole_path(g_older_mod, older, sizeof older)) return root;
+    char to[1300];
+    if (g_have_data) snprintf(to, sizeof to, "%s", mod_home());
+    else if (!whole_path(root, to, sizeof to)) return root;
+    snprintf(note, sizeof note, "%s/carried-over.txt", to);
+    FILE *f = fopen(note, "r");
+    int done = 0;
+    while (f && !done && fgets(line, sizeof line, f)) { line[strcspn(line, "\r\n")] = 0; done = !strcmp(line, older); }
+    if (f) fclose(f);
+    if (done) return root;
+    snprintf(body, sizeof body, "This program came with Obsidian Edition %s. You also have %s.\n"
+             "* New version: your options, Journal, named saves and own maps are copied over first.\n"
+             "* Old version: %s starts, now and next time.\n"
+             "* The old folder stays as it is. A game saved in %s may not load in %s.", ours, old, old, ours, old);
+    fprintf(stderr, "[main] the Obsidian Edition %s came with this program; %s is in %s\n", ours, old, older);
+    int c = picker_ask(g ? g->title : NULL, g != NULL, body, "New version", "Back", "Old version");   /* (the buttons' letters have no figures) */
+    if (c == 0) return NULL;
+    if (c == 2) { remember("mod", older); return older; }
+    const char *args[] = { "--from", older, "--to", to, NULL };
+    if (run_loader_tool("carry_mod.py", args)) {
+        snprintf(body, sizeof body, "The disk may be full, or a folder locked. %s starts this time, with your files as they were.\n"
+                 "* Free some room or unlock the folder, then start this program again.\n* The folder is %.300s.", old, to);
+        tell_player(c < 0, g, "Your files couldn't be copied", body, NULL);
+        return older;
+    }
+    f = fopen(note, "a");
+    if (f) { fprintf(f, "%s\n", older); fclose(f); }
+    return root;
+}
+
 static void tell_no_game(int headless)                   /* the folder given holds neither game (moved, or another) */
 {
     tell_player(headless, NULL, "That isn't the game's folder", "The folder given with --game has no DSUN.EXE this program knows.\n"
@@ -938,6 +1014,10 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         const char *ready_root = bundled ? mod_home() : root;   /* (where the mod's prepared files are) */
         /* (the game each one with the mod needs beside it) */
         const char *other[2] = { dir[1] ? dir[1] : other_game(0), dir[0] ? dir[0] : other_game(1) };
+        /* (an older mod than the program's own, in a folder of the player's: said, or nothing would say it) */
+        char old[24], ours[24], version[100] = "The whole mod: kits, outfits, shadows, dust";
+        if (root && !came_with(root) && older_than_ours(root, old, ours))
+            snprintf(version, sizeof version, "Version %s of the mod. %s came with this program", old, ours);
         PickEntry e[6]; int k = 0;
         for (int sequel = 0; sequel < 2; sequel++) {     /* 0, 1: the mod's; 2, 3: the plain games */
             const GameDesc *o = by_tag(sequel ? "ds2o" : "ds1o");
@@ -949,7 +1029,7 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
                 : !root ? "The mod's folder not found: click to see where it goes"
                 : !other[sequel] ? (sequel ? "Needs Shattered Lands too, which isn't found yet"
                                            : "Needs Wake of the Ravager too, which isn't found yet")
-                : "The whole mod: kits, outfits, shadows, dust", 1,
+                : version, 1,
                 !ready ? PICK_PLAIN : game_built(o, mod_dos_dir_for(ready_root, sequel), dir[sequel]) ? PICK_LAUNCH : PICK_BUILD };
         }
         for (int sequel = 0; sequel < 2; sequel++)
@@ -980,6 +1060,11 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         char num[16]; snprintf(num, sizeof num, "%d", id); remember("pick", num);
         if (rebuild && id < 4) game_rebuild_next(by_tag(id < 2 ? (id & 1 ? "ds2o" : "ds1o") : (id & 1 ? "ds2" : "ds1")));
         if (id == plain_ct) return transfer_setup(NULL, NULL, 0);
+        if (root && (id == mod_ct || (id < 2 && dir[id & 1] && by_tag(id & 1 ? "ds2o" : "ds1o")))) {
+            const char *use = settle_older_mod(root, id == mod_ct ? NULL : by_tag(id & 1 ? "ds2" : "ds1"));
+            if (!use) continue;
+            if (use != root) { root = use; bundled = 0; }
+        }
         if (id == mod_ct) {                              /* (then the picker again, the sequel with the mod lit) */
             if (bundled ? !start_bundled("transfer", dir[0], dir[1], 0) : loader_transfer(root, dir[0], dir[1])) remember("pick", "1");
             continue;
