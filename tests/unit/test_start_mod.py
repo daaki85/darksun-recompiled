@@ -256,9 +256,10 @@ class Start(Case):
             for number, (what, change, counts) in enumerate(whole_copies.CASES):
                 with self.subTest(other=other, folder=what):
                     folder = whole_copies.lay(self.root / f'{other}-{number}', other == 'ds2', change)
-                    self.put(self.data, {'dsun.ini': f'{other}={folder}\n{other}files={folder}\n'})
-                    self.run_it('--obsidian', f'--game={self.games[played]}')
-                    self.assertEqual(self.started()['other'], folder if counts else None)
+                    for line in (other, f'{other}files'):                 # (each line alone: one hid the other's fault, #419)
+                        self.put(self.data, {'dsun.ini': f'{line}={folder}\n'})
+                        self.run_it('--obsidian', f'--game={self.games[played]}')
+                        self.assertEqual(self.started()['other'], folder if counts else None, line)
 
     def test_a_folder_named_in_mixed_case_is_taken_without_the_loader(self):
         """#397: a player with both games was asked for one of them."""
@@ -268,6 +269,59 @@ class Start(Case):
         log = self.without_the_loader()
         self.assertNotIn('needs both games', log)
         self.assertIn("the mod's files from", log)
+
+    def test_a_copy_deep_down(self):
+        """#420: a folder's name longer than the room it was read into was cut off, and the game asked for again."""
+        for played, other in (('ds1', 'ds2'), ('ds2', 'ds1')):
+            folder = whole_copies.lay(self.root / other / whole_copies.DEEP, other == 'ds2', dict)
+            for line in (other, f'{other}files'):
+                with self.subTest(line=line):
+                    self.put(self.data, {'dsun.ini': f'{line}={folder}\n'})
+                    self.run_it('--obsidian', f'--game={self.games[played]}')
+                    self.assertEqual(self.started()['other'], folder)
+                    self.assertNotIn('needs both games', self.without_the_loader(played=played))
+            (self.data / 'dsun.ini').unlink()
+            self.assertIn("the mod's files from", self.without_the_loader(folder, played=played))
+            self.assertIn(f'{other}={folder}\n', (self.data / 'dsun.ini').read_text())
+
+    def test_steams_folders(self):
+        """Found by itself in Steam's library, and wherever the player points in it ("Browse local files" opens the
+        product's folder, four above the game's files), as in the mod's Loader."""
+        steam = self.root / '.local/share/Steam'
+        places = {tag: whole_copies.lay(steam / whole_copies.STEAM[tag == 'ds2'], tag == 'ds2', dict) for tag in ('ds1', 'ds2')}
+        for played, other in (('ds1', 'ds2'), ('ds2', 'ds1')):
+            (self.data / 'dsun.ini').unlink(missing_ok=True)
+            self.run_it('--obsidian', f'--game={self.games[played]}')
+            self.assertEqual(self.started()['other'], places[other])
+        steam.rename(self.root / 'elsewhere')
+        for played, other in (('ds1', 'ds2'), ('ds2', 'ds1')):
+            place = chosen = self.root / 'elsewhere' / whole_copies.STEAM[other == 'ds2']
+            while chosen != self.root:
+                with self.subTest(other=other, chosen=chosen):
+                    self.put(self.data, {'dsun.ini': f'{other}files={chosen}\n'})
+                    self.run_it('--obsidian', f'--game={self.games[played]}')
+                    self.assertEqual(self.started()['other'], str(place))
+                chosen = chosen.parent
+
+    def test_a_folder_on_a_drive_that_is_out_stays_remembered(self):
+        self.put(self.data, {'dsun.ini': 'ds2=/no/such/drive/Dark Sun 2\n'})
+        gog = self.root / 'GOG Games/Dark Sun Wake of the Ravager'
+        whole_copies.lay(gog, True, dict)
+        self.run_it('--obsidian', f"--game={self.games['ds1']}")
+        self.assertEqual(self.started()['other'], str(gog))
+        lines = (self.data / 'dsun.ini').read_text().splitlines()
+        self.assertIn('ds2=/no/such/drive/Dark Sun 2', lines)
+        self.assertIn(f'ds2files={gog}', lines)
+
+    def test_the_folder_above_the_other_game_will_do(self):
+        """As in the mod's Loader (bothgames.folder_in): chosen, or in the settings."""
+        folder = whole_copies.lay(self.root / 'Dark Sun 2/RAVAGER', True, dict)
+        self.put(self.root, {'Dark Sun 2/another folder/read.me': 'x'})
+        self.assertIn("the mod's files from", self.without_the_loader(self.root / 'Dark Sun 2'))
+        self.assertIn(f'ds2={folder}\n', (self.data / 'dsun.ini').read_text())
+        self.put(self.data, {'dsun.ini': f"ds2files={self.root / 'Dark Sun 2'}\n"})
+        self.run_it('--obsidian', f"--game={self.games['ds1']}")
+        self.assertEqual(self.started()['other'], folder)
 
     @unittest.skipUnless((MOD_TESTS / 'whole_copies.py').is_file(), "needs the mod's tests beside this repository")
     def test_the_cases_are_the_mods(self):

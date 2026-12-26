@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 EXE = os.environ.get('DS_METER_EXE')
@@ -183,7 +184,7 @@ class ModBeside(unittest.TestCase):
         (own / 'areas').write_text('in the way')                         # (own maps come last: the rest was copied)
         self.assertIn("[say] Your files couldn't be copied", self.pick())
         self.assertEqual(self.here(own), {})
-        self.assertEqual(sorted(p.name for p in own.rglob('carrying-*')), [])
+        self.assertEqual(sorted(p.name for p in own.rglob('*.tmp')), [])
         later = {**MINE, 'settings.json': '{"mine": 5}', 'dos/RAVITEMS.GFF': 'more items', 'Journal/one.json': 'j2'}
         for name, text in later.items():
             (old / name).write_text(text)
@@ -191,18 +192,17 @@ class ModBeside(unittest.TestCase):
         self.pick()
         self.assertEqual(self.here(own), later)
         self.assertTrue((own / 'called.json').exists())
-        self.assertEqual(sorted(p.name for p in own.rglob('carrying-*')), [])
+        self.assertEqual(sorted(p.name for p in own.rglob('*.tmp')), [])
 
-    def test_a_copy_cut_off_is_taken_back_but_for_what_was_changed_since(self):
-        """The program or the computer stopped as the files were put in place: the next copy starts from what is there now."""
-        old, own = self.versions()
-        real, moved = carry_mod.put, []
+    def cut_off(self, old, own):
+        """A copy that stopped as the files were given their names: four of them were."""
+        real, named = carry_mod.put, []
 
         def stops(a, b):
-            if len(moved) == 4:
+            if len(named) == len(MINE) + 4:      # (first each its own, as it is copied)
                 raise KeyboardInterrupt
             real(a, b)
-            moved.append(b)
+            named.append(b)
         carry_mod.put = stops
         try:
             with self.assertRaises(KeyboardInterrupt):
@@ -210,24 +210,109 @@ class ModBeside(unittest.TestCase):
         finally:
             carry_mod.put = real
         self.assertEqual(len(self.here(own)), 4)
-        self.assertEqual(len(list(own.rglob('carrying-*'))), 1 + len(MINE) - 4)
-        first, second = [Path(p).relative_to(own).as_posix() for p in moved[:2]]
-        (own / first).write_text('changed here')
-        (old / second).write_text('changed there')
-        self.assertEqual(self.carry(old, own), 0)
-        self.assertEqual(self.here(own), {**MINE, first: 'changed here', second: 'changed there'})
-        self.assertEqual(list(own.rglob('carrying-*')), [])
+
+    def test_a_copy_cut_off_is_gone_on_with_at_the_next_start(self):
+        """Nothing is asked, whatever became of the older one, and the new one starts with all the files."""
+        for gone in (False, True):
+            old, own = self.versions()
+            self.cut_off(old, own)
+            if gone:
+                shutil.rmtree(old)
+            log = self.pick()
+            self.assertNotIn('is in ' + str(old), log)
+            self.assertEqual(self.here(own), MINE)
+            self.assertTrue((own / 'called.json').exists(), log)
+            self.assertEqual(list(own.rglob('*.tmp')), [])
+            shutil.rmtree(old, ignore_errors=True), shutil.rmtree(own)
+
+    def test_neither_starts_while_a_copy_cut_off_cannot_be_gone_on_with(self):
+        for args in ((), ('--headless', '--obsidian', '--game', str(self.program / 'game' / 'ds1'))):
+            old, own = self.versions()
+            self.cut_off(old, own)
+            (own / 'carried-over.txt').unlink()
+            (own / 'carried-over.txt').mkdir()                           # (its note can't be written)
+            log = self.pick(*args)
+            self.assertIn("[say] Your files aren't all copied yet", log)
+            self.assertFalse((own / 'called.json').exists() or (old / 'called.json').exists(), log)
+            (own / 'carried-over.txt').rmdir()
+            log = self.pick(*args)
+            self.assertEqual(self.here(own), MINE)
+            self.assertTrue((own / 'called.json').exists(), log)
+            shutil.rmtree(old), shutil.rmtree(own)
+
+    @unittest.skipUnless(shutil.which('Xvfb') and shutil.which('xdotool'), 'needs Xvfb and xdotool')
+    def test_start_anyway_asks_nothing_more(self):
+        """The new one starts without the files that can't be placed, and isn't asked about again: it was chosen."""
+        old, own = self.versions()
+        self.cut_off(old, own)
+        (own / 'carried-over.txt').unlink()
+        (own / 'carried-over.txt').mkdir()
+        self.pick()                                                      # (the program's tools put beside it)
+        r, w = os.pipe()
+        x = subprocess.Popen(['Xvfb', '-displayfd', str(w), '-screen', '0', '1280x800x24', '-nolisten', 'tcp'],
+                             pass_fds=(w,), stderr=subprocess.DEVNULL)
+        self.addCleanup(x.wait)
+        self.addCleanup(x.terminate)
+        os.close(w)
+        with os.fdopen(r) as number:
+            display = ':' + number.readline().strip()
+        env = {k: v for k, v in os.environ.items() if k not in ('WAYLAND_DISPLAY', 'RECOMPLAUNCHER_DATA')}
+        env.update(PYTHON=sys.executable, DISPLAY=display, SDL_VIDEODRIVER='x11', HOME=str(self.root))
+        log = self.root / 'log.txt'
+        with open(log, 'w') as f:
+            p = subprocess.Popen([str(self.exe)], cwd=self.root, env=env, stdout=f, stderr=f)
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+
+        def tool(*args):
+            return subprocess.run(['xdotool', *args], env=env, capture_output=True, text=True).stdout
+
+        def press(after, act):
+            """ACT on the window once the log has AFTER, until it goes on (a window just made may miss it)."""
+            end = time.time() + 30
+            while after not in log.read_text() and time.time() < end:
+                time.sleep(0.1)
+            size = log.stat().st_size
+            while log.stat().st_size == size and p.poll() is None and time.time() < end:
+                time.sleep(0.5)
+                found = tool('search', '--name', 'Dark Sun Recompiled').split()
+                if found:
+                    act(found[-1])
+
+        def start_anyway(window):                                        # (picker.c ask_button(1): left of OK)
+            height = int(tool('getwindowgeometry', window).split('x')[-1])
+            tool('mousemove', '--window', window, str(684 - 50 - 182 - 12 - 91), str(height - 50 - 18), 'click', '1')
+        press('[picker] up', lambda window: tool('key', '--window', window, 'Return'))
+        press("aren't all copied yet", start_anyway)
+        end = time.time() + 20
+        while not (own / 'called.json').exists() and 'is in ' + str(old) not in log.read_text() and time.time() < end:
+            time.sleep(0.1)
+        self.assertNotIn('is in ' + str(old), log.read_text())
+        self.assertTrue((own / 'called.json').exists(), log.read_text())
+        self.assertFalse((old / 'called.json').exists())
+
+    def test_an_old_one_that_is_playing_is_to_be_closed_first(self):
+        old, own = self.versions(files={**MINE, 'game.lock': '1 the Loader\n'})
+        with open(old / 'game.lock', 'r+b') as f:
+            carry_mod.lock(f.fileno())
+            log = self.pick()
+        self.assertIn('[say] Close the old version first', log)
+        self.assertFalse((own / 'called.json').exists() or (old / 'called.json').exists(), log)
+        self.assertEqual(self.here(own), {})
+        self.pick()
+        self.assertEqual(self.here(own), MINE)
 
     def test_a_list_of_a_stranger_s_takes_nothing_away_outside_the_folder(self):
-        old, own = self.versions()
-        for at in (self.root / 'keep.txt', own.parent / 'keep.txt'):
-            at.write_text('x')
-        was = carry_mod.digest(self.root / 'keep.txt')
-        (own / 'carrying-over.json').write_text(json.dumps({
-            'from': str(old), 'done': '', 'token': '0' * 12, 'dirs': ['../../keep'], 'files': {'../keep.txt': was, '../../keep.txt': was}}))
-        (self.root / 'keep').mkdir()
-        self.assertEqual(self.carry(old, own), 0)
-        self.assertTrue((self.root / 'keep.txt').exists() and (own.parent / 'keep.txt').exists() and (self.root / 'keep').exists())
+        for name in (carry_mod.PREPARING, carry_mod.READY):
+            old, own = self.versions()
+            theirs = [at / f'keep.txt.{"0" * 12}.tmp' for at in (own.parent, self.root)]
+            for at in theirs:
+                at.write_text('x')
+            (own / name).write_text(json.dumps({'from': str(old), 'done': '', 'token': '0' * 12, 'files': ['../keep.txt', '../../keep.txt']}))
+            self.assertEqual(self.carry(old, own), 0)
+            self.assertEqual(self.here(own), MINE)
+            self.assertTrue(all(at.exists() for at in theirs))
+            shutil.rmtree(old), shutil.rmtree(own)
 
     def test_the_old_one_puts_back_the_saves_of_a_map_s_test_first(self):
         """#396: the area editor's test was cut short in the old one, and the player's own saves wait in its folder."""
@@ -275,11 +360,11 @@ class ModBeside(unittest.TestCase):
         self.assertEqual((own / 'dos' / 'DSUNLOG.EXE').read_text(), 'x')
         (own / 'Journal' / 'one.json').unlink()
         (own / 'carried-over.txt').unlink()
-        real, carry_mod.os.replace = os.replace, lambda *a: (_ for _ in ()).throw(OSError('full'))
+        real, carry_mod.os.rename = os.rename, lambda *a: (_ for _ in ()).throw(OSError('full'))
         try:
             self.assertEqual(self.carry(old, own), 1)
         finally:
-            carry_mod.os.replace = real
+            carry_mod.os.rename = real
         self.assertEqual(list((own / 'Journal').iterdir()), [])
 
     def test_the_mod_that_came_with_the_program_is_last(self):

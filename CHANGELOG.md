@@ -4,11 +4,20 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The game's clock keeps its time in a crowd** (both games). While the wide map draws moving figures the game stands still for a moment, and the
+clock lost what went past a 50th of a second: with the mod's figures moving in the slave pens *Shattered Lands* ran at 95 of its 96 ticks a second, and
+at 78 on a busy computer. It now makes up as much as a tenth of a second each time: 96, and 92 on the busy one; *Wake of the Ravager* there went
+from 83 to 96 (#413). **Dev**: `PIT_CATCH_UP` in `runtime/bios.c`, `ticks` in `tests/bios_text.c`; `DS_TRACE_IRQ` tells the ticks lost.
+
 **The edges of the wide map keep up with the game** (both games). With the camera still, the map is drawn anew a part at a time, and at some
 steady speeds the same few parts got every turn: what changed near the picture's edges could stay as it was until the camera moved (#411).
 Now each part has its turn, whatever the speed. For the first moments after a load or a closed window, shadows and other pictures could be
 missing there too, and a strip of wall beside a figure could flicker (#412). **Dev**: `draw_world` and `draw_close_views` in `runtime/wide.c`;
 `page_turns`, `settles` and `close_view_edge` in `tests/wide_rest.c`; [the measurements](docs/SHATTERED-LANDS-WIDE.md#figures-in-the-outer-map).
+
+**Dev: the checks run on several machines at once.** One Linux machine built the program and then ran every test in a row, 30 to 40 minutes.
+Now one builds it and hands it, encrypted, to six that share the tests, and the `linux` job fails unless every case of the suite ran in exactly one of
+them ([RELEASE](docs/RELEASE.md#the-checks)). `tools/ci_bundle.sh`, `--part`, `--counts` and `--total` in `tests/run.py`, `tests/unit/test_ci_bundle.py`.
 
 **The status box keeps its own words in a fight** (both games). A blow's red splash, its number or a "Miss" that fell where the game's small
 view has its status box showed a second time, much bigger, on the wide view's box, and was cut off on the map (#382). They now stay off the box
@@ -413,7 +422,7 @@ Windows' device names are no files: `runtime/safe_names.h`), `inside` in `tools/
 **An older Obsidian Edition beside the program no longer starts in the new one's place** (both games). Unzipped beside the folder of the 2.21.7 you had,
 0.3.0 would have started 2.21.7 and not said so. The first OBSIDIAN EDITION button now asks which to play. The new one first copies your settings, Journal,
 named saves, the items made for a party taken to Wake of the Ravager, saves kept from a map's test, and your own areas from the old folder, which stays as it is: all of them,
-or none and the old one starts (#395, #399), wherever the copy is cut off and on any drive (#410), and a file written there meanwhile is kept (#409). After a map's test that was cut short, the old one starts first, to put your own saves back (#396). Keep the old one, and the
+or none and the old one starts (#395, #399). Nothing in the new folder is written over, moved or taken back (#409, #414, #415), a copy cut off is finished at the next start, on any drive (#410, #417), and none is made while the old version plays or writes a file (#416). After a map's test that was cut short, the old one starts first, to put your own saves back (#396). Keep the old one, and the
 picker shows its version. **Dev**: `mod_place`, `older_than_ours` (by `__version__`) and `settle_older_mod` in `runtime/main.c`, `tools/carry_mod.py`;
 `tests/unit/test_mod_beside.py`, `test_carry_mod.py`. A mod named by `mod=`, one the program is unzipped into, and a developer's checkout are used as before.
 
