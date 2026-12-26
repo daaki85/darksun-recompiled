@@ -105,7 +105,8 @@ python3 tests/run.py            # every case (-j 4: four side by side; a name or
 ```
 
 The mod's cases need its `obsidian-edition` folder: name it in `DS_MOD` (the default is
-`../daaki85/darksun-obsidian-edition/obsidian-edition`). `DS_TEST_JOBS=4` is the same as `-j 4`.
+`../daaki85/darksun-obsidian-edition/obsidian-edition`). `DS_TEST_JOBS=4` is the same as `-j 4`, and `--part 2/3` runs the
+second of three parts, as the workflow's machines share the suite.
 
 **One program, both games.** CMake builds every game whose `build/<tag>/gen`
 exists into the one `dsun` (the list is `GAME_BUILDS`; each game's symbols
