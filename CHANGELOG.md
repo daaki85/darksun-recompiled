@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Play with a game controller** (both games, with the mod or without). The left stick moves the pointer, A and X are the mouse's buttons, the
+D-pad walks, the shoulder buttons change the leader or, in a fight, pick the enemy, and Start opens the menu; holding the right trigger gives the
+rest. Nothing to switch on, and a handheld's built-in controller works too: [With a controller](docs/PLAYING.md#with-a-controller). **Dev**:
+`runtime/pad.c` turns the controller into SDL's own mouse and key events for every window; `pad_look` in `runtime/host.c`, `controller_settings`
+in `runtime/main.c`, `tests/pad.c`; `DS_PAD_PLAY` plays a scripted one in a test.
+
 **The wide map stays through a fight's blows and kills** (both games). Now and then, at a killing blow or as a spell hit, the wide view gave
 way to the small picture with plain borders for three seconds, and a talk box that opened then stood on black. To show a new picture the game
 moves its others about in memory, and a drawing of the wide map begun halfway through that never ended. None begins there now. Should a
