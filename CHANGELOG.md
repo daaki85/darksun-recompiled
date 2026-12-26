@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Saves that are links to one another stay apart** (both games, Linux). Somebody who keeps saves on another drive can make a slot a link to a file
+there. If a second save in that folder was itself a link to the same file, saving changed both, and the second one's game was lost (#446).
+The same could happen with three links in a row in one folder. Each such save now gets a file of its own before the game writes. And a slot that leads to
+a drive that is off no longer stops the game from starting, loading or saving in the other slots. **Dev**: `way_apart`, `links_split` and `real_place`
+in `runtime/own_saves.h`; `one_by_one` in `tests/own_saves.c`.
+
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 3.0.0)
 
 **Far figures on the wide map keep their shadows** (both games, with the mod). A figure casts its shadow from its picture, and the game keeps only the
