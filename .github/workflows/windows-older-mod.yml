@@ -1,0 +1,77 @@
+# A test branch's own check (2026-12-26): the joined 0.3.0 unzipped beside the published 2.21.7 on Windows
+# (tests/windows_older_mod.py). Nothing here is for main.
+name: windows-older-mod
+on:
+  push:
+    branches: [claude/windows-older-mod]
+permissions: { contents: read, actions: read }
+concurrency: { group: windows-older-mod, cancel-in-progress: true }
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - name: Packages
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get update -q
+          sudo apt-get install -y -q cmake ninja-build mingw-w64 zip unzip
+          sudo sh tools/setup_mingw_sdl.sh
+          sh tools/setup_builder_tools.sh
+      - uses: actions/download-artifact@v4
+        with: { name: builder-gcc, path: build/builder-tools/gcc, run-id: 51889225471, github-token: "${{ github.token }}" }
+      - run: sh tools/package_release.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: joined-windows-x64, path: build/package/release, retention-days: 3 }
+  start:
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults: { run: { shell: bash } }
+    strategy:
+      fail-fast: false
+      matrix: { case: [new-sl, new-rav, old, plain-sl, plain-rav] }
+    name: start (${{ matrix.case }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: joined-windows-x64, path: rel }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python -m pip install -q pillow
+      - name: The installers (private)
+        uses: actions/checkout@v4
+        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false }
+      - name: The games, the published 2.21.7 and the saves
+        run: |
+          curl -sSL -o ie.zip https://github.com/dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip
+          echo "6989342c9b026a00a72a38f23b62a8e6a22cc5de69805cf47d68ac2fec993065 *ie.zip" | sha256sum -c -
+          7z x -y -oie ie.zip >/dev/null
+          PATH="$PWD/ie:$PATH" sh tools/ci_games.sh install game && rm -rf install ie ie.zip
+          Z=Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7
+          curl -sSL -o old.zip https://github.com/daaki85/darksun-obsidian-edition/releases/download/v2.21.7/$Z.zip
+          7z x -y -oold old.zip >/dev/null; ls old old/* | head -40
+          git clone -q --filter=blob:none --no-checkout https://github.com/daaki85/darksun-obsidian-edition mod
+          git -C mod sparse-checkout set playtest/saves && git -C mod checkout -q 0a38762e57663b46a0fc20a738aa8e3bbce3b6bf
+      - name: The starts, on the desktop
+        timeout-minutes: 38
+        run: |
+          python -X utf8 tests/windows_older_mod.py ${{ matrix.case }} --rel rel/darksun-recompiled \
+            --old "$(dirname "$(dirname "$(find old -path '*dsloader/__main__.py' | head -1)")")" --saves mod/playtest/saves \
+            --sl-dir game/ds1 --rav-dir game/ds2 --out out --work work
+      - name: The pictures (into the log, as small JPEGs)
+        if: always()
+        run: |
+          python - <<'PY'
+          import base64, glob, io, os
+          from PIL import Image
+          for p in sorted(glob.glob('out/*.png')):
+              im = Image.open(p).convert('RGB'); im.thumbnail((1280, 720))
+              b = io.BytesIO(); im.save(b, 'JPEG', quality=72)
+              print('=====PIC', os.path.basename(p)); print(base64.encodebytes(b.getvalue()).decode(), end=''); print('=====END')
+          PY
+      - name: Nothing made from the game left behind
+        if: always()
+        run: rm -rf game install mod out work rel
