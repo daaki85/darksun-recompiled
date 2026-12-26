@@ -3,6 +3,7 @@
  * rows (DS_WIDE_ITEMS) to try in place of the longest ones below. Each weapon with a trait is shown with each power, with
  * and without INFO: no line may be left out, and none may run into the INFO button (issue #444, where TANGLE lost its last line). */
 #include <assert.h>
+#include <string.h>
 #include "../runtime/conversation_art.h"
 int placed_text(uint32_t *dst, PanelRect r, const char *text, uint32_t ink, int scale);
 int blank_art(int rav, int mod, uint8_t *stone, uint8_t *patch)
