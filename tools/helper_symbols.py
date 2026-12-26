@@ -242,6 +242,7 @@ def code_labels(asm_path, exe_path=None):
     names += [n for n in stored if '.' in n or n in names]
     out = {places[n] for n in names if n in places and any(a <= places[n] < a + l for a, l in kept)}
     out |= set(far_game_returns(image[hdr:], places, secs))
+    out |= set(seg_near_returns(image[hdr:], secs))
     return sorted(out)
 
 
@@ -261,6 +262,19 @@ def far_game_returns(body, places, secs):
                 (p - a + 4 + struct.unpack_from('<h', body, p + 2)[0]) & 0xFFFF == fg:
             out.append(p + 8)
     return out
+
+
+def seg_near_returns(body, secs):
+    """The ways back of DSCLOG's SEG_NEAR sites (`push cs / push BACK / push gs / push ROUTINE / retf`,
+    BACK the next instruction): the tail's code runs a routine of the helper's segment, which comes
+    back by a RETF, so the code from there on is reached by no call the finder follows. Found in the
+    assembled tail by the bytes, the pushed word the site's own offset + 10."""
+    if 'tail' not in secs:
+        return []
+    a, l = secs['tail']
+    return [p + 10 for p in range(a, a + l - 10)
+            if body[p:p + 2] == b'\x0E\x68' and body[p + 4:p + 7] == b'\x0F\xA8\x68' and body[p + 9] == 0xCB
+            and struct.unpack_from('<H', body, p + 2)[0] == p - a + 10]
 
 
 if __name__ == '__main__':

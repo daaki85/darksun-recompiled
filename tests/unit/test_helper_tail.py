@@ -40,6 +40,39 @@ handler:
                     self.assertIsNotNone(labels)
                     self.assertEqual(helper_symbols.code_labels(source), [labels['entry'], labels['handler']])
 
+    def test_the_way_back_of_seg_near(self):
+        # (DSCLOG's tail runs a routine of the segment by RETF, and nothing calls the code it comes back to:
+        # the druid's room of 2026-12-26 put six such sites in the tail, most reached by no convergence run)
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder, 'helper.asm')
+            source.write_text("""bits 16
+%macro seg_near 1
+    push cs
+    push word %%back
+    push gs
+    push word %1
+    retf
+%%back:
+%endmacro
+section mz start=0
+db 'MZ'
+times 6 db 0
+dw 1
+times 6 db 0
+section image follows=mz vstart=0
+entry_far:
+    retf
+times 15 db 0
+section tail follows=image vstart=0
+tail_start: db 'TAIL'
+handler:
+    nop
+    seg_near entry_far
+    ret
+""")
+            at = helper_symbols.symbols(source, needed=('entry_far', 'handler'))
+            self.assertEqual(helper_symbols.code_labels(source), [at['entry_far'], at['handler'], at['handler'] + 11])
+
     def test_a_table_carried_as_code_is_left_out(self):
         # (DSCLOG2's site_table: its words, read as code, called into the zeros after the tail, and one
         # function of 3,292 instructions kept the compiler busy for over 20 minutes)
