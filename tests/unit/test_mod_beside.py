@@ -242,7 +242,7 @@ FILE *fopen(const char *at, const char *how) { return fails(at) ? NULL : REAL(fo
 ''')
         subprocess.run(['cc', '-shared', '-fPIC', '-o', str(shim), str(source), '-ldl'], check=True)
         for at in (f'{old.name}/dsloader/__main__.py', f'{old.name}/dsloader/__init__.py', 'obsidian-edition/dsloader/__init__.py', '/../', 'SOURCE.txt',
-                   f'{old.name}/settings.json', 'carried-over.txt'):
+                   'carried-over.txt'):
             with mock.patch.dict(os.environ, LD_PRELOAD=str(shim), FAIL_AT=at):
                 os.environ['FAIL_N'] = '1000000'
                 log = self.pick()

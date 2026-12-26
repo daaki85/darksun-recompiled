@@ -1055,34 +1055,27 @@ static int is_noted(const char *note, const char *older)
  * game last changed (0: there is none, it was never played), which is told to the player and decides nothing. Files' own dates
  * alone: a folder's is new when it is moved to another computer, or a file is taken out of it. */
 typedef struct { char at[1300], version[24]; int v[3]; time_t changed; } OlderMod;
-static time_t last_changed(const char *root)
+static time_t last_changed(const char *root)               /* (what can't be read here, such as a link to a drive that is off, is the copy's to say) */
 {
     static const char *const FILES[] = { "Journal/journal.jsonl", "Journal/quests.json",
                                          "settings.json", "game.lock", "play.log", "dosbox_dicelog.conf", "dos/DSUNLOG.EXE", "dos/DSUNLOG2.EXE",
                                          "dos/RAVITEMS.GFF" };                  /* (the release has none of them) */
     static const char *const SAVES[] = { "Named saves", "Named saves (Wake of the Ravager)" };
     time_t last = 0;
-    char at[1700];
+    char at[2100];
     struct stat st;
     for (size_t i = 0; i < sizeof FILES / sizeof *FILES; i++) {
         snprintf(at, sizeof at, "%s/%s", root, FILES[i]);
-        if (look_at(at, &st) && st.st_mtime > last) last = st.st_mtime;
+        if (!stat(at, &st) && st.st_mtime > last) last = st.st_mtime;
     }
     for (int i = 0; i < 2; i++) {
-        int looks = 0, failed;
         snprintf(at, sizeof at, "%s/%s", root, SAVES[i]);
-        do {
-            DIR *d = opendir(at);
-            if ((failed = !d)) continue;
-            for (struct dirent *e; errno = 0, (e = readdir(d)); ) {
-                char save[2100];
-                snprintf(save, sizeof save, "%s/%s", at, e->d_name);
-                if (look_at(save, &st) && !S_ISDIR(st.st_mode) && st.st_mtime > last) last = st.st_mtime;
-            }
-            int why = errno;
-            closedir(d);
-            failed = errno = why;
-        } while (failed && again(at, &looks));
+        DIR *d = opendir(at);
+        for (struct dirent *e; d && (e = readdir(d)); ) {
+            snprintf(at, sizeof at, "%s/%s/%s", root, SAVES[i], e->d_name);
+            if (!stat(at, &st) && !S_ISDIR(st.st_mode) && st.st_mtime > last) last = st.st_mtime;
+        }
+        if (d) closedir(d);
     }
     return last;
 }
