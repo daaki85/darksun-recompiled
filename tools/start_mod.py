@@ -15,8 +15,6 @@ window closes. The exit code is the Loader's. dsun has named the saves' folder i
 """
 import argparse
 import contextlib
-import errno
-import hashlib
 import itertools
 import json
 import os
@@ -24,6 +22,8 @@ import secrets
 import shutil
 import subprocess
 import sys
+
+from new_file import NewFile, digest, move, there
 
 STAMP = 'came-with-recompiled.json'   # HOME's: the mod's version and the files it was made of
 OWN_MAPS = ('areas/sl', 'areas/wotr')  # (where the area editor puts the player's maps, among the mod's own)
@@ -48,23 +48,6 @@ def is_map(rel):
 
 def path(root, rel):
     return os.path.join(root, *rel.split('/'))
-
-
-def there(at):
-    """Is anything called AT? An error is one (os.path.lexists takes a drive that fails for a file that is gone)."""
-    try:
-        os.lstat(at)
-        return True
-    except (FileNotFoundError, NotADirectoryError):
-        return False
-
-
-def digest(at):
-    held = hashlib.sha256()
-    with open(at, 'rb') as f:
-        while part := f.read(1 << 20):
-            held.update(part)
-    return held.hexdigest()
 
 
 def fitted(front, name, end):
@@ -125,71 +108,27 @@ def version_of(mod, files):
         return [[rel, os.path.getsize(os.path.join(mod, *rel.split('/')))] for rel in files]
 
 
-def rename(at, to):
-    """In one step, and never over another file: Windows' own does that, and Linux where it is asked to."""
-    if os.name == 'nt':
-        return os.rename(at, to)
-    import ctypes
-    do = getattr(ctypes.CDLL(None, use_errno=True), 'renameat2', None)
-    if not do or do(-100, os.fsencode(at), -100, os.fsencode(to), 1):    # (AT_FDCWD, RENAME_NOREPLACE)
-        error = ctypes.get_errno() if do else errno.ENOSYS
-        raise OSError(error, os.strerror(error), to)
-
-
-def move(at, to):
-    """The same where the drive has no such step: a second name, then the first removed, or a look just before."""
-    try:
-        return rename(at, to)
-    except OSError as e:
-        if os.name == 'nt' or e.errno not in (errno.EINVAL, errno.ENOSYS, errno.ENOTSUP):
-            raise
-    try:
-        os.link(at, to)
-    except FileExistsError:
-        raise
-    except OSError:
-        if there(to):
-            raise FileExistsError(errno.EEXIST, 'there already', to) from None
-        return os.rename(at, to)
-    os.remove(at)
-
-
-@contextlib.contextmanager
-def whole(to, mode='xb', put=os.replace):
-    """A new file to write, which takes TO's place (PUT) once it is whole. One of a fixed name could be there already, a link
-    to a file of the player's (#436)."""
-    part = f'{to}.{secrets.token_hex(6)}.new'
-    f = open(part, mode, encoding=None if 'b' in mode else 'utf-8')
-    try:
-        with f:
-            yield f
-        put(part, to)
-    except BaseException:
-        with contextlib.suppress(OSError):
-            os.remove(part)
-        raise
-
-
 def write(at, what, indent=None):
-    with whole(at, 'x') as f:
-        json.dump(what, f, indent=indent)
+    with contextlib.closing(NewFile(f'{at}.{secrets.token_hex(6)}.new')) as f:
+        f.write(json.dumps(what, indent=indent).encode())
+        f.name(at, over=True)
 
 
 def copy(mod, home, rel, known):
     """The mod's file REL put in HOME, in the place of the one there. Of those only a map may be the player's (KNOWN, make_way)."""
     to = path(home, rel)
     os.makedirs(os.path.dirname(to), exist_ok=True)
-    def put(part, to):
-        while True:
-            make_way(home, rel, known)
-            with contextlib.suppress(FileExistsError):    # (one saved there just now)
-                return move(part, to)
     if is_map(rel):
         with contextlib.suppress(OSError):
             if digest(to) == digest(path(mod, rel)):
                 return
-    with whole(to, put=put if is_map(rel) else os.replace) as t, open(path(mod, rel), 'rb') as f:
+    with contextlib.closing(NewFile(f'{to}.{secrets.token_hex(6)}.new')) as t, open(path(mod, rel), 'rb') as f:
         shutil.copyfileobj(f, t)
+        while is_map(rel):
+            make_way(home, rel, known)
+            with contextlib.suppress(FileExistsError):    # (one saved there just now)
+                return t.name(to)
+        t.name(to, over=True)
 
 
 def damaged(mod, home, rel):

@@ -320,7 +320,8 @@ class Start(Case):
         self.exe = self.root / 'dsun'
         shutil.copy(os.environ['DS_METER_EXE'], self.exe)
         (self.root / 'builder/tools').mkdir(parents=True)
-        shutil.copy(REPO / 'tools/start_mod.py', self.root / 'builder/tools')
+        for name in ('start_mod.py', 'new_file.py'):
+            shutil.copy(REPO / 'tools' / name, self.root / 'builder/tools')
         (self.root / 'builder/tools/build_game.py').write_text('')
 
     def run_it(self, *args, data=True, **more):

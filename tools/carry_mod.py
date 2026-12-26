@@ -12,13 +12,13 @@ is one, dsun asks again and this begins again, from the old folder's files as th
 wherever this is stopped and whatever other programs write meanwhile:
  A. The old folder is only read.
  B. In the new folder this makes folders and new files, and adds lines to NOTE. It writes over nothing, moves nothing and
-    removes nothing, but a file that this very run made and hasn't given its name yet (Own, which knows it by its number
-    on the drive and its bytes). One that a stop leaves stays there, as "....tmp": nobody can tell whose it is any more.
+    removes nothing. A file it makes has no name that another program could use before its own (new_file.py), but on the
+    drives named there: on those it is called "....tmp" first, this very run removes that name, and one that a stop
+    leaves stays, as nobody can tell whose it is any more.
  C. A file of the player's gets its name in one step, whole, and only if the name is free. If it is another's, the file is
-    kept beside that one (names_for).
-    (B and C know a file by what is there just before it is removed or gets its name. No system does both in one step: if
-    another program puts a file of its own under that "....tmp", whose name nobody else has, in the moment between, that
-    one is removed, or gets the name. By F the player's file is then copied again, beside it.)
+    kept beside that one (names_for). (On those drives alone, if another program puts a file of its own under that
+    "....tmp" in the instant between a look and the next step, that one may be removed, or get the name. No program can
+    rule that out there: new_file.py has why. By F the player's own file is then copied again, beside it.)
  D. No file gets its name before all were found whole on that drive, read again there, each as the old folder had it at
     one moment when nobody was writing it, and before NOTE has the room for its line: a copy that fails for want of room,
     or for a locked folder, leaves nothing of it. (Once names are given, what stops it is the drive's failing, a name that
@@ -40,7 +40,6 @@ or plays the old one; 5 not yet, since some of the old one's files can't be reac
 import argparse
 import contextlib
 import errno
-import hashlib
 import os
 import re
 import secrets
@@ -49,7 +48,8 @@ import stat
 import sys
 import time
 
-from start_mod import OWN_MAPS, digest, files_of, fitted, names_for, path, rename, sync, there
+from new_file import NewFile, digest, patiently, there, windows
+from start_mod import OWN_MAPS, files_of, fitted, names_for, path, sync
 
 FOLDERS = ('Named saves', 'Named saves (Wake of the Ravager)', 'Journal', 'area-test-saves')
 PENDING = 'area-test-saves/saves.json'        # (the saves an old one is to put back)
@@ -78,13 +78,9 @@ def being_written(at):
     otherwise, if its writer pauses."""
     if os.name == 'nt':
         import ctypes
-        from ctypes import wintypes
-        k32 = ctypes.WinDLL('kernel32', use_last_error=True)
-        k32.CreateFileW.restype = wintypes.HANDLE
-        k32.CreateFileW.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE)
-        k32.CloseHandle.argtypes = (wintypes.HANDLE,)
+        k32 = windows()
         handle = k32.CreateFileW(at, 0x80000000, 1 | 4, None, 3, 0, None)    # (to read, beside others that read)
-        if handle == wintypes.HANDLE(-1).value:
+        if handle == ctypes.c_void_p(-1).value:
             return ctypes.get_last_error() == 32    # (ERROR_SHARING_VIOLATION)
         k32.CloseHandle(handle)
         return False
@@ -219,17 +215,6 @@ class Old:
 
 
 # ---- the new folder
-def patiently(do, *args):
-    """DO(*ARGS), tried for two seconds on Windows, where a virus scanner holds a file just written for a moment."""
-    for left in range(20 if os.name == 'nt' else 0, -1, -1):
-        try:
-            return do(*args)
-        except PermissionError:
-            if not left:
-                raise
-            time.sleep(0.1)
-
-
 def flush(at):
     """The file AT, or the names in the folder AT, on the disk itself, for a computer that stops. (Windows gives no handle
     for that but to who writes: Own has flushed its files, and the names are Windows' to see to.)"""
@@ -245,51 +230,19 @@ def flush(at):
         os.close(fd)
 
 
-class Own:
-    """A file this run makes: the file SOURCE copied to AT, a new one, down to the disk, with its time but not its rights (a
-    read-only file could not be removed on Windows)."""
+class Own(NewFile):
+    """The file SOURCE copied to a new one, down to the disk, with its time but not its rights (a read-only file could not
+    be removed on Windows)."""
     def __init__(self, source, at):
-        self.at, held = at, hashlib.sha256()
-        was = os.stat(source)
-        with open(source, 'rb') as f, open(at, 'xb', buffering=0) as t:
-            self.number = os.fstat(t.fileno())
-            try:
-                while part := memoryview(f.read(1 << 20)):
-                    while part:
-                        n = t.write(part)
-                        held.update(part[:n])
-                        part = part[n:]
-                os.fsync(t.fileno())
-                bad = None
-            except OSError as e:
-                bad = e
-        self.held = held.hexdigest()
-        if bad:
-            self.remove()
-            raise bad
-        with contextlib.suppress(OSError):    # (a drive that keeps no such time)
-            os.utime(at, ns=(was.st_atime_ns, was.st_mtime_ns))
-
-    def still(self):
-        """Is it the file this run made, with the bytes it wrote?"""
-        return there(self.at) and os.path.samestat(os.lstat(self.at), self.number) and patiently(digest, self.at) == self.held
-
-    def remove(self):
-        with contextlib.suppress(OSError):    # (then it is left there)
-            if self.still():
-                patiently(os.remove, self.at)
-
-    def name(self, to):
-        """It gets the name TO in the same folder; FileExistsError if there is one of that name, however lately it came."""
-        if not self.still():
-            raise Busy(f'{self.at} was changed')
+        super().__init__(at)
         try:
-            patiently(rename, self.at, to)
-        except OSError as e:
-            if os.name == 'nt' or e.errno not in (errno.EINVAL, errno.ENOSYS, errno.ENOTSUP):
-                raise
-            os.link(self.at, to)              # (a drive that can't: a second name, and the first removed)
-            self.remove()
+            with open(source, 'rb') as f:
+                while part := f.read(1 << 20):
+                    self.write(part)
+                self.flush(os.fstat(f.fileno()))
+        except BaseException:
+            self.close()
+            raise
 
 
 def find(old, new, rel, held, source):
@@ -347,6 +300,10 @@ def ways(at):
 def carry(old, new):
     """Every file of the player's in OLD put in NEW but those that are there; how many."""
     made, n = {}, 0
+    if os.name != 'nt':                       # (each copy stays open until it has its name)
+        import resource
+        with contextlib.suppress(OSError, ValueError):
+            resource.setrlimit(resource.RLIMIT_NOFILE, (resource.getrlimit(resource.RLIMIT_NOFILE)[1],) * 2)
     files = old.files()
     try:
         for rel, (name, *_) in files.items():
@@ -359,24 +316,28 @@ def carry(old, new):
                     made[rel] = Own(path(old.root, rel), to)
                 except FileNotFoundError as e:
                     raise Busy(f'a file went away meanwhile: {e}') from e
-        if old.files() != files or any(own.held != files[rel][1] or not own.still() for rel, own in made.items()):
+        if old.files() != files or any(own.wrote.hexdigest() != files[rel][1] or not own.whole() for rel, own in made.items()):
             raise Busy(f'{old.root} or a copy changed as it was copied')
         for rel, own in made.items():
             while True:
                 name, done = find(old, new, *files[rel])
                 if done:
                     break
-                with contextlib.suppress(FileExistsError):    # (somebody's, just now: it stays)
+                try:
                     own.name(path(new, name))
                     n += 1
                     break
+                except FileExistsError:       # (somebody's, just now: it stays)
+                    pass
+                except FileNotFoundError as e:
+                    raise Busy(f'a copy went away meanwhile: {e}') from e
         flush_all(new, [find(old, new, *file)[0] for file in files.values()])
         if old.files() != files or not all(find(old, new, *file)[1] for file in files.values()):
             raise Busy(f'{old.root} or {new} changed as it was copied')
         return n
     finally:
         for own in made.values():
-            own.remove()
+            own.close()
 
 
 def flush_all(new, names):
