@@ -371,6 +371,42 @@ jobs:
         if: always()
         run: rm -rf game install
 
+  # Both games with the Obsidian Edition, as a Linux player builds them: from the packed tarball, with its own
+  # Python, GCC and NASM (issue 405: its NASM could not read the mod's helper, and no check built the mod with it),
+  # then played past the title to the first scene: the suite's start cases on that program and those two modules.
+  # A job of its own beside linux-release-smoke, so a pull request waits no longer for it. Nothing made from a
+  # game is kept, and it uploads nothing.
+  linux-release-mod:
+    runs-on: ubuntu-24.04
+    needs: linux-release
+    steps:
+      - uses: actions/checkout@v4
+      - id: games
+        env: { TOKEN: "${{ secrets.INSTALL_FILES_TOKEN }}" }
+        run: |
+          if [ -n "$TOKEN" ]; then echo "have=1" >> "$GITHUB_OUTPUT"; else echo "no INSTALL_FILES_TOKEN secret: nothing to build"; fi
+      - uses: actions/download-artifact@v4
+        if: steps.games.outputs.have
+        with: { name: darksun-recompiled-linux-x64, path: rel }
+      - uses: actions/checkout@v4
+        if: steps.games.outputs.have
+        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false }
+      - name: The games, the mod and the download
+        if: steps.games.outputs.have
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources   # (as linux-release-smoke)
+          sudo apt-get update -q
+          sudo apt-get install -y -q innoextract python3-pil python3-tk libasound2t64 libpulse0 libxss1 libxxf86vm1 libdecor-0-0
+          sh tools/ci_games.sh install game && rm -rf install
+          sh tools/ci_mod.sh mod
+          tar -xzf rel/darksun-recompiled-linux-x64.tar.gz -C "$RUNNER_TEMP"
+      - name: Build both games with the mod from the download, and play them to the first scene
+        if: steps.games.outputs.have
+        run: sh tools/linux_release_mod.sh "$RUNNER_TEMP/darksun-recompiled" game/ds1 game/ds2 mod/obsidian-edition
+      - name: Nothing made from the games left behind
+        if: always()
+        run: rm -rf game install mod build "$RUNNER_TEMP/darksun-recompiled"
+
   # Wake of the Ravager's wide map on Windows, measured (docs/RAVAGER-WIDE-MAP.md: the stock and
   # wide pictures, a lower rim rate, zoom 2 and 5, in town and in a fight; tools/bench_ravager_wide.py
   # into the run's summary). Not in either set of checks: a pull request labelled "ravager wide bench",
@@ -586,7 +622,7 @@ jobs:
   publish:
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     runs-on: ubuntu-24.04
-    needs: [release, linux, windows, linux-release-smoke]   # (every job that tests: one that fails stops the release)
+    needs: [release, linux, windows, linux-release-smoke, linux-release-mod]   # (every job that tests: one that fails stops the release)
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
