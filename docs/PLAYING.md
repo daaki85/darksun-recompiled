@@ -799,7 +799,9 @@ every file is in the new folder, the same byte for byte, and not again after tha
 - If you go back to the old version for a while and then to the new one again, everything new in it is copied too. But the entries its
   Journal got in that time are kept in a file beside the new one's, `Older version - journal.jsonl`, and don't show: both number their entries, and the
   saves hold the numbers.
-- What isn't copied: the old version's crash reports, its logs, and copies of the program's own files that you changed.
+- A map that wasn't saved as the area editor was cut off isn't copied. The question tells you of it: open the old version's area
+  editor once more, which offers you the map.
+- What isn't copied either: the old version's crash reports, its logs, and copies of the program's own files that you changed.
 - A drive that can't have a file's name gets it under a similar one: on a memory card, `Before Tyr 12:30.SAV` becomes
   `Before Tyr 12_30.SAV`.
 - If some of your files are on a drive that isn't connected, or in a folder your account can't read, a message says so.

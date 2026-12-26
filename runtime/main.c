@@ -896,6 +896,21 @@ static int both_have(const char *one, const char *two, const char *rel)
     return !stat(any_case(at, strlen(one)), &st) && !stat(any_case(also, strlen(two)), &st);
 }
 
+/* Has the mod in ROOT a map that its area editor was cut off with (areaeditrecovery.py)? It isn't copied: it says where it is to be saved,
+ * which is in that folder, and that one's own editor offers it. */
+static int has_unsaved_map(const char *root)
+{
+    static const char START[] = "area-recovery-", END[] = ".json";
+    int any = 0;
+    DIR *d = opendir(root);
+    for (struct dirent *e; d && !any && (e = readdir(d)); ) {
+        size_t n = strlen(e->d_name);
+        any = n > sizeof START + sizeof END - 2 && !strncmp(e->d_name, START, sizeof START - 1) && !strcmp(e->d_name + n - (sizeof END - 1), END);
+    }
+    if (d) closedir(d);
+    return any;
+}
+
 /* When a file that the Loader of the mod in ROOT writes for the player or for a game last changed: 0, there is none, it was never
  * played. Files' own dates alone: a folder's is new when it is moved to another computer, or a file is taken out of it. (What can't
  * be read here, such as a link to a drive that is off, is the copy's to say.) */
@@ -1447,6 +1462,8 @@ static const char *settle_older_mod(const char *root, const GameDesc *g, int *fa
     else if (both_have(it->at, to, "settings.json")) snprintf(kept, sizeof kept, "* %s has options of its own already, and those stay. The old ones are kept beside them.\n", ours);
     if (is_noted(note, it->at, it->version) && both_have(it->at, to, "Journal/journal.jsonl"))    /* (played again since: each Journal numbers its lines, and the saves have the numbers) */
         snprintf(kept + strlen(kept), sizeof kept - strlen(kept), "* New entries in %s's Journal won't show in %s. They are kept in a file beside its own.\n", it->version, ours);
+    if (has_unsaved_map(it->at))
+        snprintf(kept + strlen(kept), sizeof kept - strlen(kept), "* A map of yours in %s isn't saved yet. To keep it, open the area editor there once more.\n", it->same ? "that folder" : it->version);
     if (it->same) snprintf(body, sizeof body, "%s Obsidian Edition %s. You also have it in another folder, with a Journal or saves in it.\n"
              "* Copy: your options, Journal, named saves and own maps in that folder are copied first.\n%s%s"
              "* That folder stays as it is. It is %.300s.", first, ours, here ? "" : "* Other one: that one starts, now and next time.\n", kept, it->at);
