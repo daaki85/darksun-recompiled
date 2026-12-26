@@ -374,6 +374,10 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
 - The picker, questions, messages and Building window keep their stone outlines without a bar.
   The picker has an Exit button and keeps the sun black while the desktop shows through above its fire.
 
+**A test of the link with the mod**: the checks fail when this program and the Obsidian Edition no longer agree on where the
+helper's header has its fields, what the Loader's private files hold, or which switches it sets (`tests/unit/test_mod_contract.py`,
+no game needed). Such a mismatch showed only in play, as names over figures or the night's colours gone.
+
 ## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)
 
 **The calendar opens from the combat log's date on Windows** (#288, Daaki, 2026-12-19)
