@@ -417,6 +417,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
     # Wake of the Ravager's helper (DSCLOG2.EXE, from dsclog2.asm) has no cb_is and no SEG_MOVE, and
     # no table to fall back on: without its symbols the build stops.
     inline_args, plain_sites, seg_space = dict(HELPER_INLINE_ARGS), set(HELPER_INLINE_PLAIN_SITES), HELPER_SEG_SPACE
+    far_call = None                             # the helper's routine that calls the game's (DSCLOG's FAR_GAME)
     assembled = None
     asm = None
     if tsr_path and mod_dir:
@@ -426,7 +427,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         syms = None
         if os.path.exists(asm):
             assembled = helper_symbols.assemble(asm)
-            syms = helper_symbols.symbols(asm, tsr_path, need, extra=('tail_go', 'tail_sig', 'lbl_slots'), assembled=assembled)
+            syms = helper_symbols.symbols(asm, tsr_path, need, extra=('tail_go', 'far_game', 'tail_sig', 'lbl_slots'), assembled=assembled)
         if syms:
             inline_args = {syms[k]: 1 for k in ('kit_is_b', 'cr_is', 'cb_is') if k in syms}
             # DSCLOG's `call tail_go / dw ROUTINE` (since the mod's #425): the routine's word is data,
@@ -434,6 +435,10 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
             # run that reached it (BD2FD, PAGE_SETUP's, first loading fountain-user, 2026-11-30)
             if 'tail_go' in syms:
                 inline_args[syms['tail_go']] = 2
+            # (`push cs / call far_game / dw SEG, OFF`: the game's routine it runs returns past the words)
+            if 'far_game' in syms:
+                inline_args[syms['far_game']] = 4
+                far_call = syms['far_game']
             plain_sites = {syms['cr_is_back'] - 3}          # cr_is's `call kit_is_b`, right before cr_is_back
             seg_space = syms.get('seg_space')
         elif sequel:
@@ -622,6 +627,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         tsr['inline_args'] = {f'{tsr["load"] * 16 + off:05X}': n for off, n in inline_args.items()}
         tsr['inline_plain_sites'] = [f'{tsr["load"] * 16 + off:05X}' for off in sorted(plain_sites)]
         tsr['seg_space'] = seg_space
+        tsr['far_call'] = None if far_call is None else f'{tsr["load"] * 16 + far_call:05X}'
     if tsr:
         # The helper's code: its segment, its tail (code run with CS the tail's segment, through
         # TAIL_CALL and PL_CALL, after the tables) and, for DSCLOG2, its install, which runs from a

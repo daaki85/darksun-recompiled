@@ -34,6 +34,22 @@ class WayBack(unittest.TestCase):
                 self.assertIn('recomp_dispatch(', text)
                 self.assertNotIn('cpu->ip = _t;', text)
 
+    def test_the_game_s_routine_comes_back_to_the_call(self):
+        """`push cs / call far_game / dw SEG, OFF`: the game's retf goes to past the words, and this call goes on there. Run
+        as a function of its own, SHAPE_PLAY's loop went one call deeper each turn (2026-12-26)."""
+        call, far = b'\xE8\x0D\x00', 0xB0110                 # (to 0010h)
+        for far_call, listed in ((far, True), (None, False)):
+            with self.subTest(far_call=far_call):
+                lf = SiteLifter({far: 'far_game'}, set(), 0xB010, real_returns=True, far_call=far_call)
+                inst = Decoder(call + bytes(16), base_offset=0).decode_one()
+                inst.length += 4                            # (DsImage.decode_at's, from inline_args)
+                lf.lift_instruction(inst, 0xB0100)
+                text = ' '.join(lf.output)
+                self.assertIn('push16(cpu, 0x0003);', text)
+                self.assertIn('if (cpu->ip != 0x0007)', text)
+                self.assertEqual(listed, 'recomp_real_return_push(0xB0107)' in text)
+                self.assertEqual(listed, 'cpu->ip = 0x0007; } }' in text)
+
 
 if __name__ == '__main__':
     unittest.main()
