@@ -665,7 +665,7 @@ int run_loader_tool(const char *tool, const char *const *args)
     char script[1500];
 #ifdef _WIN32
     snprintf(script, sizeof script, "%stools\\%s", root, tool);
-    char cmd[8000], q[1600];
+    static char cmd[32000]; char q[3200];       /* (Windows takes no longer one) */
     int n = 0;
     if (py) { win_quote(q, sizeof q, py); n = snprintf(cmd, sizeof cmd, "%s -E -s", q); }
     else n = snprintf(cmd, sizeof cmd, "pyw -3");    /* (a developer's: the Python launcher) */
@@ -692,12 +692,14 @@ int run_loader_tool(const char *tool, const char *const *args)
 #else
     snprintf(script, sizeof script, "%stools/%s", root, tool);
     const char *env = getenv("PYTHON");
-    char *argv[32]; int k = 0;
+    int all = 0, k = 0;
+    while (args[all]) all++;
+    char *argv[all + 6];
     if (env && env[0]) argv[k++] = (char *)env;
     else if (py) { argv[k++] = (char *)py; argv[k++] = "-E"; argv[k++] = "-s"; }
     else argv[k++] = "python3";
     argv[k++] = script;
-    for (int i = 0; args[i] && k < 31; i++) argv[k++] = (char *)args[i];
+    for (int i = 0; i < all; i++) argv[k++] = (char *)args[i];
     argv[k] = NULL;
     fprintf(stderr, "[main] running:");
     for (int i = 0; i < k; i++) fprintf(stderr, " %s", argv[i]);

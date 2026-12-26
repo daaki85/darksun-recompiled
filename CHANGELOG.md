@@ -428,8 +428,8 @@ and nothing is copied while the old version plays or writes a file (#416, #427, 
 has no name another program could use until it is whole (#438, #440). Saves on a drive that isn't connected are not taken for none: a message says so, and
 Start anyway plays without them for now (#424), nor are ones whose drive goes off during the copy (#434). Folders from Windows with names in another case count too (#432). After a map's test that was cut short, the old one
 starts first, to put your own saves back (#396). With a data folder, an update no longer takes saves that wait to be put back for the mod's own files (#422),
-nor an area of yours that has the name of a new one (#436, #437). With several older ones there, the files of all of them are copied, the
-newest one's first. Keep the old one, and the picker shows its version. **Dev**: `mod_place`, `older_than_ours` (by `__version__`) and `settle_older_mod` in `runtime/main.c`, `tools/carry_mod.py`, `tools/new_file.py`;
+nor an area of yours that has the name of a new one (#436, #437). With several older ones there, all are copied or none, and
+the message says when each was last played: that one's files come first, and Old version starts it. A start with `--obsidian` asks too. Keep the old one, and the picker shows its version. **Dev**: `mod_place`, `older_than_ours` (by `__version__`) and `settle_older_mod` in `runtime/main.c`, `tools/carry_mod.py`, `tools/new_file.py`;
 `tests/unit/test_mod_beside.py`, `test_carry_mod.py`. A mod named by `mod=`, one the program is unzipped into, and a developer's checkout are used as before.
 
 ## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)

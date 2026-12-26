@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO / 'tools'), str(REPO / 'tests/unit')]
@@ -408,6 +409,14 @@ class Sync(Case):
         settings.write_text('{held')
         start_mod.know_folders(str(self.home), folders)
         self.assertEqual(settings.read_text(), '{held')
+        with unittest.mock.patch('builtins.open', side_effect=FileNotFoundError):    # (a drive's slip: it is there a moment later)
+            start_mod.know_folders(str(self.home), folders)
+        self.assertEqual(settings.read_text(), '{held')
+        settings.unlink()
+        if os.name != 'nt':                                              # (and on a drive that is off: a file here would hide it)
+            settings.symlink_to(self.root / 'drive/settings.json')
+            start_mod.know_folders(str(self.home), folders)
+            self.assertTrue(settings.is_symlink())
 
 
 @unittest.skipUnless(os.environ.get('DS_METER_EXE') and os.name == 'posix', 'needs module-free dsun')
