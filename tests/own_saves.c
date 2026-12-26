@@ -36,13 +36,13 @@
 /* ---- a fault at the Nth call ---- */
 enum { NONE, ONCE, FROM_THERE, STOP, OTHER, DOSBOX };
 static const char *MODE[] = { "no fault", "fails once", "fails from there on", "the program is stopped", "another program saves the slot", "the game folder's save changes" };
-static int mode, nth, calls, code, steps_done, done;    /* (DONE: the steps of the game that were done when it happened) */
+static int mode, nth, also, calls, code, steps_done, done;    /* (DONE: the steps of the game that were done when it happened) */
 static const char *hit, *only;                       /* the call it happened at; the only ones it is to happen at */
 static jmp_buf stopped;
 static void other_program(void);
 static int at_call(const char *what)
 {
-    if (!mode || (only && !strstr(only, what)) || (++calls != nth && !(mode == FROM_THERE && calls > nth))) return 0;
+    if (!mode || (only && !strstr(only, what)) || (++calls != nth && calls != also && !(mode == FROM_THERE && calls > nth))) return 0;
     if (!hit) { hit = what; done = steps_done; }
     if (mode == STOP) { mode = NONE; longjmp(stopped, 1); }
     if (mode >= OTHER) { int m = mode; mode = NONE; other_program(); mode = m; return 0; }
@@ -185,7 +185,7 @@ static int handle;
 static void restart(void)                            /* the program ended (as it was: a stop closes what it has open), and starts again */
 {
     stop_closes();
-    memset(g_own, 0, sizeof g_own); memset(g_spot, 0, sizeof g_spot); memset(g_save_of, 0, sizeof g_save_of);
+    for (int i = 0; i < MAXF; i++) if (g_own[i].used) { g_own[i].fd = -1; own_forget(&g_own[i]); } memset(g_spot, 0, sizeof g_spot); memset(g_save_of, 0, sizeof g_save_of);
     for (int i = 5; i < MAXF; i++) g_files[i] = -1;
     handle = 0;
 }
@@ -418,18 +418,17 @@ static void one_by_one(void)
     IS(S, "SAVE01.SAV.other", "THEIR OWN"); IS(S, "SAVE01.SAV.other2", "THIRD");
     /* the save the game reads and then writes in is never one half and another's other half */
     afresh(1); put(G, "SAVE01.SAV", "OLD-ONE"); assert(all("write SAVE01.SAV,get,top")); put(G, "SAVE01.SAV", "ANOTHER ONE");
-    assert(!all("put NEW")); IS(G, "SAVE01.SAV", "ANOTHER ONE"); GONE(S, "SAVE01.SAV");
-    /* a save that fails half way is not there; the game may clear it away, and the one before it stays */
+    assert(all("put NEW,close")); IS(G, "SAVE01.SAV", "ANOTHER ONE"); IS(S, "SAVE01.SAV", "NEW-ONE");
+    /* a save that the drive doesn't take is not there, and the one before it stays: the game is told, and may delete that one */
     for (int in_s = 0; in_s < 2; in_s++) {
         afresh(1); put(in_s ? S : G, "SAVE01.SAV", "BEFORE");
-        assert(all("create SAVE01.SAV,close,write SAVE01.SAV,put 12"));
-        mode = ONCE; nth = 1; calls = 0; code = ENOSPC; only = "write";
-        assert(!step("put 34"));
-        mode = NONE; only = NULL;
-        assert(!all("close") && cpu.ax == 5 && all("delete SAVE01.SAV"));
+        assert(all("create SAVE01.SAV,close,write SAVE01.SAV,put 12,put 34"));
+        mode = ONCE; nth = 1; calls = 0; code = ENOSPC; only = "write"; assert(!step("close") && cpu.ax == 5); mode = NONE; only = NULL;
         IS(in_s ? S : G, "SAVE01.SAV", "BEFORE"); assert(all("read SAVE01.SAV,get,close") && !strcmp(last, "BEFORE"));
-        assert(all("delete SAVE01.SAV") && !step("read SAVE01.SAV"));         /* (and now the player's own delete is one) */
+        assert(all("delete SAVE01.SAV") && !step("read SAVE01.SAV"));
     }
+    afresh(1); put(S, "SAVE01.SAV", "BEFORE"); assert(all("create SAVE01.SAV,close")); GONE(S, "SAVE01.SAV.other"); IS(S, "SAVE01.SAV", "BEFORE");
+    afresh(1); assert(all("create SAVE01.SAV,close,read SAVE01.SAV,close")); GONE(S, "SAVE01.SAV"); assert(step("delete SAVE01.SAV") && !step("read SAVE01.SAV"));
     /* ... and one of which the drive says at its close that it isn't on it */
     afresh(1); put(S, "SAVE01.SAV", "BEFORE"); assert(all("create SAVE01.SAV,put NEW"));
     world = &WORLDS[0]; mode = ONCE; nth = 1; calls = 0; code = ENOSPC; only = TO_DISK;
@@ -439,21 +438,38 @@ static void one_by_one(void)
     for (int no = 0; no < 2; no++) for (int at = 0; at < 2; at++) {
         afresh(1); put(S, "SAVE01.SAV", "BEFORE"); assert(all("create SAVE01.SAV,put MINE"));
         mode = no ? FROM_THERE : ONCE; nth = 1; calls = asked = 0; code = ENOSPC; only = at ? "write" : TO_DISK;
-        assert(step("put _AND_ALL_OF_IT") == !(no && at));
+        assert(step("put _AND_ALL_OF_IT"));
         assert(step("close")); mode = NONE; only = NULL;
         assert(asked == (no ? 4 : 1)); IS(S, "SAVE01.SAV", no ? "BEFORE" : "MINE_AND_ALL_OF_IT");
+        if (no) { assert(all("delete SAVE01.SAV")); IS(S, "SAVE01.SAV", "BEFORE"); assert(all("read SAVE01.SAV,close,delete SAVE01.SAV") && !step("read SAVE01.SAV")); }   /* (clears its own away, then the player's delete) */
     }
     g_save_refused = NULL;
-    /* a first write that fails is no reason to make a save of the ones after it */
-    static const char *const FIRST[] = { "open CreateFile", "write", "read", "fstat GetFileInformationByHandle" };
-    for (int i = 0; i < N(FIRST); i++) for (int ask = 0; ask < 2; ask++) {
-        afresh(1); put(S, "CHARSAVE.GFF", "hero1hero2hero3"); assert(all("write CHARSAVE.GFF"));
-        g_save_refused = ask ? player : NULL; asked = 3; mode = ONCE; nth = 1; calls = 0; hit = NULL; code = ENOSPC; only = FIRST[i];
-        int made = step("put HERO1"); mode = NONE; only = NULL;   /* (made: a drive that has no unnamed files, and another way) */
-        assert(hit && step("put HERO2") == made); assert(step("close") == (made || ask));
-        IS(S, "CHARSAVE.GFF", made ? "HERO1HERO2hero3" : "hero1hero2hero3");
+    /* two faults of the drive, wherever they are, and a player who tries again: nothing of it is lost. One who gives up isn't asked again. */
+    for (int two = 1; two < 60; two++) for (int first = 1; first < two; first++) {
+        afresh(1); put(S, "CHARSAVE.GFF", "hero1hero2hero3"); assert(all("write CHARSAVE.GFF,put HERO1,put HERO2"));
+        g_save_refused = player; asked = 0; mode = ONCE; nth = first; also = two; calls = 0; code = EIO;
+        int closed = step("close"); mode = NONE; also = 0;
+        if (!closed || asked > 2 || strcmp(get(S, "CHARSAVE.GFF"), "HERO1HERO2hero3")) { fprintf(stderr, "own_saves: faults at %d and %d: asked %d times, and it is %s\n", first, two, asked, get(S, "CHARSAVE.GFF")); exit(1); }
     }
+    afresh(1); put(S, "CHARSAVE.GFF", "hero1hero2"); asked = 3; mode = FROM_THERE; nth = 1; calls = 0; only = "write";
+    assert(all("write CHARSAVE.GFF,put HERO1,put HERO2,close") && asked == 4); mode = NONE; only = NULL; IS(S, "CHARSAVE.GFF", "hero1hero2");
+    /* a write by a handle that only reads fails, and does nothing to the others */
+    afresh(1); put(S, "SAVE01.SAV", "BEFORE"); assert(all("create SAVE01.SAV,put MINE")); { int mine = handle;
+        assert(all("read SAVE01.SAV") && !step("put NO") && cpu.ax == 5 && step("close")); handle = mine; assert(all("put -TOO,close") && asked == 4); } IS(S, "SAVE01.SAV", "MINE-TOO");
     g_save_refused = NULL;
+    /* the game as it runs: whatever the disk does with it, and whoever writes there too, a save made from it holds what the game wrote */
+    #define SAVE_THAT(what) do { assert(all("top,get") && !strcmp(last, what)); int runs_ = handle; assert(all("create SAVE01.SAV,close,write SAVE01.SAV")); \
+        strcpy((char *)cpu.mem + 0x20100, last); cpu.bx = (uint16_t)handle; cpu.cx = (uint16_t)strlen(last); assert(!dos(0x40, 0)); assert(step("close")); handle = runs_; IS(S, "SAVE01.SAV", what); } while (0)
+    for (fault = ONCE; fault <= FROM_THERE; fault++) for (nth = 1; nth < 99; nth++) {
+        afresh(1); put(G, "DARKRUN.GFF", "as-loaded"); assert(all("create DARKRUN.GFF,put area-1"));
+        calls = 0; hit = NULL; code = ENOSPC; mode = fault; assert(all("put +area-2,top,put AREA,put -1+")); mode = NONE;
+        if (!hit) break;
+        SAVE_THAT("AREA-1+area-2"); g_own[0].tried = 0; assert(all("top,put a,close")); IS(S, "DARKRUN.GFF", "aREA-1+area-2");
+    }
+    afresh(1); assert(all("create DARKRUN.GFF,put MY-GAME")); put(S, "DARKRUN.GFF", "the-other-game-s"); SAVE_THAT("MY-GAME");
+    { int runs = handle; assert(all("read DARKRUN.GFF,get,close") && !strcmp(last, "MY-GAME")); handle = runs; }
+    assert(step("close")); put(S, "DARKRUN.GFF", "the-other-game-s"); assert(all("write DARKRUN.GFF")); SAVE_THAT("MY-GAME"); assert(step("close"));
+    assert(all("create DARKRUN.GFF,put NEXT")); SAVE_THAT("NEXT"); assert(step("close"));
     /* another program's save stays in the slot if ours can't take it */
     static const char *const LAST[] = { TO_DISK,
 #ifndef _WIN32
@@ -520,7 +536,7 @@ static void one_by_one(void)
     IS(S, "SAVE01.SAV", "MINE"); IS(S, "SAVE01.SAV.other", "THEIR OWN");
     /* what is open when the game ends is closed as DOS does it; when the program is only shut, a save half written is not kept */
     afresh(1); put(S, "SAVE01.SAV", "BEFORE"); assert(all("create SAVE01.SAV,put WHOLE")); if (!setjmp(stopped)) dos(0x4C, 0); IS(S, "SAVE01.SAV", "WHOLE");
-    assert(all("create SAVE01.SAV,put HALF")); own_end(); restart(); IS(S, "SAVE01.SAV", "WHOLE"); assert(has(S, NULL, NULL) == 1);
+    assert(all("create SAVE01.SAV,put HALF")); restart(); IS(S, "SAVE01.SAV", "WHOLE"); assert(has(S, NULL, NULL) == 1);
     /* a read-only save can be loaded, by a game that opens it to write too, and not written, replaced or deleted */
     afresh(1); put(S, "SAVE01.SAV", "LOCKED"); assert(all("lock SAVE01.SAV,write SAVE01.SAV,get") && !strcmp(last, "LOCKED"));
     assert(!step("put NO")); step("close"); assert(!step("create SAVE01.SAV") && !step("delete SAVE01.SAV")); IS(S, "SAVE01.SAV", "LOCKED");

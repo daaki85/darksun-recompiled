@@ -527,7 +527,7 @@ class CarryMod(unittest.TestCase):
             def write(self, text):
                 return super().write(text[:5])
         put(self.new, {'note': '/other\n/cut'})
-        with Full(self.new / 'note', 'r+') as note, self.assertRaises(OSError), carry_mod.room_for(note, b'/some/where'):
+        with Full(self.new / 'note', 'r+') as note, self.assertRaises(OSError), carry_mod.room_for(note, [b'/some/where']):
             self.fail()
         self.assertEqual((self.new / 'note').read_text(), '/other\n/cut')
 
@@ -536,11 +536,11 @@ class CarryMod(unittest.TestCase):
         for undone in (True, False):
             old, new = self.folders()
             def last(real):
-                def finish(note, at):
+                def finish(note, *lines):
                     carry_mod.finish = real
                     note.truncate = lambda *a: (_ for _ in ()).throw(OSError()) if not undone else type(note).truncate(note, *a)
                     with self.patched(carry_mod.os, 'fsync', lambda real: lambda fd: (_ for _ in ()).throw(OSError(errno.EIO, 'it failed'))):
-                        real(note, at)
+                        real(note, *lines)
                 return finish
             with self.patched(carry_mod, 'finish', last):
                 self.assertEqual(self.carry(old, new), 1)
@@ -975,6 +975,70 @@ class CarryMod(unittest.TestCase):
                 locked += 1
                 self.all_there({**MINE, SAVE: 'played on', 'Named saves/three.sav': 'three'}, self.files(new), n)
         self.assertGreater(locked, 20 // STEP)
+
+    def test_a_save_of_an_old_one_opened_and_closed_as_it_is_noted(self):
+        """At every line, by a Loader that had made no game.lock: noted only with that save, or before it."""
+        seen = 0
+        for n in range(1, self.lines() + 1, STEP):
+            old, new = self.folders()
+            was = []
+            def saves():
+                was.append(self.noted(old, new))
+                replace(old, {SAVE: 'played on'})
+            at = At(n, saves)
+            self.assertEqual(self.carry(old, new, at), 0, n)
+            if 'played on' in self.files(new).values():
+                seen += was[0]
+            else:                                                        # (after the last look at it)
+                self.assertTrue(was[0], (n, at.line))
+        self.assertGreater(seen, 5 // STEP)
+
+    def several(self):
+        old, new = self.folders()
+        other = old.parent / 'other'
+        put(other, {**MINE, SAVE: 'another', 'Named saves/three.sav': 'three'})
+        return old, other, new
+
+    def test_two_old_ones_are_one_copy(self):
+        """Stopped at every line, or the second one played on: neither is noted without the other, and both come whole."""
+        def both(old, other, new, at=None):
+            return self.carry(old, new, at, '--from', str(other), '--done', os.fsencode(other).hex())
+        def all_there(got, one, two, n=None):
+            self.all_there(one, got, n), self.all_there(two, got, n)
+        two = {**MINE, SAVE: 'another', 'Named saves/three.sav': 'three'}
+        old, other, new = self.several()
+        at = At(0, None)
+        self.assertEqual(both(old, other, new, at), 0)
+        self.assertEqual(self.files(new), {**MINE, 'Named saves/three.sav': 'three', OLDER: 'another'})
+        class Stop(BaseException):
+            pass
+        def stop():
+            raise Stop
+        for n in range(1, at.lines + 1, max(STEP, 3)):
+            old, other, new = self.several()
+            with contextlib.suppress(Stop):
+                both(old, other, new, At(n, stop))
+            self.assertEqual(self.noted(old, new), self.noted(other, new), n)
+            if not self.noted(old, new):
+                replace(old, {SAVE: 'played on'})
+            self.assertEqual(both(old, other, new), 0, n)
+            all_there(self.files(new), {SAVE: 'played on'} if (old / SAVE).read_text() == 'played on' else MINE, two, n)
+            old, other, new = self.several()
+            self.assertEqual(both(old, other, new, At(n, lambda: replace(other, {SAVE: 'played on'}))), 0, n)
+            all_there(self.files(new), MINE, two if self.noted(old, new) and 'played on' not in self.files(new).values() else {SAVE: 'played on'}, n)
+
+    def test_the_code_says_which_old_one(self):
+        old, other, new = self.several()
+        third = old.parent / 'third'
+        put(third, {**MINE, carry_mod.PENDING: '{}'})
+        more = [a for one in (other, third) for a in ('--from', str(one), '--done', os.fsencode(one).hex())]
+        self.assertEqual((self.carry(old, new, None, *more), self.files(new)), (3 + 16, {}))
+        (third / carry_mod.PENDING).unlink()
+        lead(other / 'Named saves/far', old.parent / 'drive')
+        self.assertEqual((self.carry(old, new, None, *more), self.files(new)), (5 + 8, {}))
+        self.assertEqual(self.carry(old, new, None, *more, '--rest'), 5 + 8)
+        self.assertEqual([self.noted(one, new) for one in (old, other, third)], [False] * 3)
+        self.assertEqual(self.files(new)['Named saves/three.sav'], 'three')
 
     def test_the_player_starts_without_a_drive_that_is_off(self):
         """--rest: all that can be reached is copied, and nothing noted; once the drive is back, or its link removed, all is well."""

@@ -166,6 +166,79 @@ class ModBeside(unittest.TestCase):
             for root in (old, older, third, own):
                 shutil.rmtree(root)
 
+    def played(self, root, day):
+        for at in [p for p in root.rglob('*') if p.is_file()] + [p for p in root.rglob('*') if p.is_dir()]:
+            os.utime(at, (day * 86400,) * 2)
+
+    def test_the_one_played_last_comes_first(self):
+        """The newer one was only tried: its Journal and items got the names, and the campaign's saves showed nothing."""
+        tried, own = self.versions(files={'settings.json': 'tried', 'Journal/journal.jsonl': 'ten lines', 'dos/RAVITEMS.GFF': 'none'})
+        campaign, _ = self.versions(old='2.20.0', files={**MINE, 'Journal/journal.jsonl': 'the campaign'})
+        self.played(tried, 20000), self.played(campaign, 20003)
+        log = self.pick()
+        self.assertTrue((own / 'called.json').exists(), log)
+        self.assertEqual(self.here(own), MINE)
+        self.assertEqual(((own / 'Journal/journal.jsonl').read_text(), (own / 'Journal/Older version - journal.jsonl').read_text()), ('the campaign', 'ten lines'))
+        self.assertLess(log.index(f'2.20.0 is in {campaign}'), log.index(f'2.21.7 is in {tried}'))
+
+    def test_all_of_them_are_copied_or_none(self):
+        """One that can't be: the one played last starts, and nothing is noted, so what is played there comes too."""
+        for wait, said in ((lambda root: (root / 'game.lock'), 'Close the old version first'),
+                           (lambda root: (root / 'area-test-saves/saves.json'), 'The old version has to finish first')):
+            first, own = self.versions(files={'settings.json': '{"tried": 1}', 'Named saves/first.sav': 'first'})
+            second, _ = self.versions(old='2.19.0')
+            self.played(second, 20000)
+            at = wait(second)
+            at.write_text('1 the Loader\n')
+            os.utime(at, (20000 * 86400,) * 2)
+            with open(at, 'r+b') as f:
+                carry_mod.lock(f.fileno(), 5)
+                log = self.pick()
+            self.assertIn(f'[say] {said}', log)
+            self.assertIn('2.19.0', log[log.index('[say]'):])
+            self.assertEqual(((own / 'called.json').exists(), self.here(own)), (False, {}))
+            self.assertEqual((second / 'called.json').exists(), 'finish' in said, log)
+            (first / 'Named saves/first.sav').write_text('played on')
+            at.unlink()
+            log = self.pick()
+            self.assertEqual((own / 'Named saves/first.sav').read_text(), 'played on', log)
+            self.assertEqual((own / 'settings.json').read_text(), '{"tried": 1}')
+            self.assertNotIn(' is in ', self.pick())
+            for root in (first, second, own):
+                shutil.rmtree(root)
+
+    def test_a_folder_of_its_own_around_each_zip_s(self):
+        """Windows' Extract All makes one: the old mod is two folders up."""
+        self.exe.unlink()
+        inner = self.program / 'darksun-recompiled'
+        inner.mkdir()
+        shutil.move(self.program / 'game', inner / 'game')
+        shutil.copy2(EXE, inner / self.exe.name)
+        for lib in Path(EXE).parent.glob('*.dll'):
+            shutil.copy2(lib, inner)
+        old, _ = self.versions(at=(ZIP + '2.21.7',))
+        own = inner / 'obsidian-edition'
+        shutil.move(self.program / 'obsidian-edition', own)
+        self.program, self.exe = inner, inner / self.exe.name
+        self.assertIn(f'is in {old}', self.pick())
+        self.assertEqual(self.here(own), MINE)
+
+    def test_a_start_straight_into_the_mod_asks_too(self):
+        """--obsidian, as a shortcut or RecompLauncher has it: it started the new one with none of the player's files."""
+        old, own = self.versions()
+        self.pick()
+        shutil.rmtree(own), shutil.rmtree(old)
+        old, own = self.versions()
+        run = '--obsidian', f"--game={self.program / 'game/ds1'}"
+        self.assertIn(f'is in {old}', self.pick(*run))
+        self.assertEqual((self.here(own), (own / 'called.json').exists()), (MINE, True))
+        self.assertNotIn(' is in ', self.pick(*run))
+        (own / 'called.json').unlink()
+        with open(self.program / 'dsun.ini', 'a') as f:                  # (as after the box's Old version)
+            f.write(f'mod={old}\n')
+        self.pick(*run)
+        self.assertEqual(((old / 'called.json').exists(), (own / 'called.json').exists()), (True, False))
+
     @unittest.skipIf(os.name == 'nt', 'no such names there')
     def test_a_folder_with_a_line_s_end_in_its_name(self):
         old, own = self.versions()

@@ -125,6 +125,19 @@ static inline int take_name(const char *from, const char *to)
 #endif
 }
 
+/* FROM is called TO too, never over another file (errno EEXIST): 0; or -1, as on a drive that has no second names. */
+static inline int second_name(const char *from, const char *to)
+{
+#ifdef _WIN32
+    if (CreateHardLinkA(to, from, NULL)) return 0;
+    DWORD e = GetLastError();
+    errno = e == ERROR_ALREADY_EXISTS || e == ERROR_FILE_EXISTS ? EEXIST : EACCES;
+    return -1;
+#else
+    return link(from, to);
+#endif
+}
+
 #ifdef _WIN32
 static inline int file_goes(HANDLE h, int yes)                              /* it is removed when it is closed */
 {

@@ -715,7 +715,9 @@ nothing else to install. It is a separate program under its own licence (GPL 3, 
 A copy of the mod you put beside the program's folder yourself, or unzip the program into, is used before it.
 
 **An older one from its own zip** (a folder such as `Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, beside the
-program's folder or in it) no longer starts in the new one's place. The first OBSIDIAN EDITION button you press asks which to play:
+program's folder, in it, or beside the folder that holds it, as when Windows' **Extract All** gave each zip a folder of its own) no
+longer starts in the new one's place. The first OBSIDIAN EDITION button you press asks which to play, and so does a start with
+`--obsidian`:
 
 - **New version** (the one that came with the program) first copies what is yours from the old folder: the Loader's
   settings, both **Named saves** folders, the **Journal**, the lists in `dos` that your saves need (`RAVITEMS.GFF`, and
@@ -725,11 +727,14 @@ program's folder or in it) no longer starts in the new one's place. The first OB
     old folder is put beside it with `Older version -` before its name. An area map also gets `.kept` after it, so that the mod doesn't load
     both; take that off, and give it a name of its own, to use it. If the new folder has named saves of its own, all of the old folder's
     get that name, since the Loader keeps one copy for each slot.
-  - With several older versions there, the files of all of them are copied, the newest one's first. **Old version** starts the newest of them.
+  - With several older versions there, the message says when each was last played. The files of all of them are copied, or none if one
+    of them can't be: first those of the one played last, whose files keep their names. **Old version** starts that one. To play another
+    of them, choose **Back**, move the folder played last somewhere else, and start again.
   - Close the old version first. While it plays, or a file of it is being written, a message asks you to close it.
   - If a file can't be copied, as with a full disk, the old one starts this time, and the next start asks again. So it does after a power
     cut in the middle of a copy. On a memory card or a network drive that may also leave files ending in `.tmp`: once all is
     copied, you can delete them.
+  - What isn't copied: the old one's crash reports, its logs, and copies of the program's own files that you changed.
   - A drive that can't have a file's name gets it under a similar one: on a memory card `Before Tyr 12:30.SAV` becomes `Before Tyr 12_30.SAV`.
   - If some of your files are on a drive that isn't connected, a message says so. **Start anyway** copies the rest and plays
     without them, and the next start asks again. If the drive is gone for good, remove the link to it from the old folder.
@@ -738,6 +743,7 @@ program's folder or in it) no longer starts in the new one's place. The first OB
   one later, delete that line, and you are asked again.
 
 Without a data folder both versions use the same saves, in the game's folder. A game saved in the newer one may not load in the older.
+A mod's zip of the same version as the one that came with the program is not asked about: nothing of it is copied.
 An older copy under another folder name, or named by `mod=`, is still used, and the picker shows its version. To play the
 one that comes with the program, move your own copy away and delete the `mod=` line from `dsun.ini`, if there is one.
 

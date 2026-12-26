@@ -772,7 +772,7 @@ int main(void)
         assert(got == 8 && !memcmp(buf, "new save", 8));
         assert(!get_file("SAVE01.SAV"));
         name_at(0x2000, 0x100, "c:\\savq01.sav");                  /* the mod's QUICK page too */
-        assert(!dos(0x3C, 0)); cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
+        assert(!dos(0x3C, 0)); h = cpu.ax; assert(!write_file(h, 0x2000, 0x100, 8)); cpu.bx = h; assert(!dos(0x3E, 0));
         snprintf(spath, sizeof spath, "%s/SAVQ01.SAV", saves);
         { struct stat st; assert(!stat(spath, &st)); }
         assert(!get_file("SAVQ01.SAV"));
