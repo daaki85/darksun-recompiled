@@ -969,14 +969,27 @@ static const char *settle_older_mod(const char *root, const GameDesc *g)
     if (c == 0) return NULL;
     if (c == 2) { remember("mod", older); return older; }
     const char *args[] = { "--from", older, "--to", to, NULL };
-    if (run_loader_tool("carry_mod.py", args)) {
+    int failed = run_loader_tool("carry_mod.py", args);
+    if (failed == 3) {                               /* (the older one's own saves are still to be put back: #396) */
+        snprintf(body, sizeof body, "A map's test in %s ended early, so your own saves aren't back yet. %s starts now and puts them back.\n"
+                 "* Then close it, start this program again and choose New version.", old, old);
+        tell_player(c < 0, g, "The old version has to finish first", body, NULL);
+        return older;
+    }
+    if (failed) {
         snprintf(body, sizeof body, "The disk may be full, or a folder locked. %s starts this time, with your files as they were.\n"
                  "* Free some room or unlock the folder, then start this program again.\n* The folder is %.300s.", old, to);
         tell_player(c < 0, g, "Your files couldn't be copied", body, NULL);
         return older;
     }
     f = fopen(note, "a");
-    if (f) { fprintf(f, "%s\n", older); fclose(f); }
+    if (f) {
+        int kept = fprintf(f, "%s\n", older) > 0;
+        if (!fclose(f) && kept) {                    /* (done: the copy is no longer one to take back, carry_mod.py's undo) */
+            snprintf(note, sizeof note, "%s/carrying-over.json", to);
+            remove(note);
+        }
+    }
     return root;
 }
 
