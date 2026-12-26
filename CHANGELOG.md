@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The question which Obsidian Edition to play comes in three more cases** (both games). If the program's own `obsidian-edition` folder was moved
+away, a message says so before an older version beside the program starts (#447). A newer version is found under any name, not only its zip's (#448).
+And on Linux a `named saves` or `journal` folder in other letters counts as the player's (#449). **Dev**: `last_mod`, `find_mod_root` and `has_things` in
+`runtime/main.c`; `tests/unit/test_mod_beside.py`.
+
 **Saves that are links to one another stay apart** (both games, Linux). Somebody who keeps saves on another drive can make a slot a link to a file
 there. If a second save in that folder was itself a link to the same file, saving changed both, and the second one's game was lost (#446).
 The same could happen with three links in a row in one folder. Each such save now gets a file of its own before the game writes. And a slot that leads to

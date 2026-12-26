@@ -765,15 +765,14 @@ takes its place:
   over, and **Other one** plays that one from then on. If you play the program's own both with a data folder and without,
   it asks about that too, since each has a Journal and named saves of its own.
 - **The one you played last isn't there**, as on a drive that is off. A message says so, once. **Start anyway** plays
-  without your files, and you are asked about them when the folder is back. If the program's own `obsidian-edition`
-  folder is gone, though, an older one starts without a question.
+  without your files, and you are asked about them when the folder is back.
 
 **An older one is found** under any name in the program's folder, beside it, or beside the folder that holds it:
 `C:\Games\Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, say, for `C:\Games\Recompiled-0.3.0\darksun-recompiled`. So
 is one that the program is unzipped into, one that came with an earlier release of it, and one that `dsun.ini` names.
 
-**A newer one of your own is found** if the program is unzipped into it, or if it is in or beside the program's folder
-under the name its zip gave it. It is played instead of the program's. To go back to the program's, move yours away.
+**A newer one of your own is found** in the same places, under any name too. The mod that came with a newer release of this program
+is left alone, though: it was made for that release. Yours is played instead of the program's. To go back to the program's, move yours away.
 Your files stay in yours: nothing is copied from a newer version to an older one.
 
 **New version** first copies what is yours from the old folder: the Loader's settings, both **Named saves** folders, the
