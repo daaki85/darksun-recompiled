@@ -19,6 +19,7 @@
  * DOS would leave it at the program's first instruction, every overlay already
  * in place (tools/build_image.py).
  */
+#define _GNU_SOURCE        /* (new_file.h: a file without a name) */
 #include "runtime.h"
 #include "xms.h"
 #include "dsmodule.h"
@@ -29,6 +30,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include "ini_file.h"
+#include "new_file.h"
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -266,23 +268,26 @@ static int saves_folder(const char *tag, char *dir, size_t size)   /* TAG's; 0 w
     return 1;
 }
 
-/* That folder made, and a file written in it to see that a save can be: 0 when it can't (the player told).
- * A game started without it lost every save made (#340). The file is one of its own: never one that was there (#354). */
+/* That folder made, and room in it for a few saves: 0 when a save can't be written there (the player told).
+ * A game started without it lost every save made (#340). What is written to see that is a file of its own (new_file.h). */
 static int saves_ready(const char *dir, const GameDesc *g, int headless)
 {
+    enum { ROOM = 1 << 20 };                    /* (a save has 200 KB or so, and a new one is written before the old one goes) */
+    static char part[65536];
     char probe[1600], body[2200];
     int ok = !make_dirs(dir);
     if (ok) {
-        int fd = -1;
-        for (int i = 0; i < 1000 && fd < 0; i++) {
-            snprintf(probe, sizeof probe, "%s/.write-test-%d", dir, i);
-            fd = open(probe, O_CREAT | O_EXCL | O_WRONLY, 0666);
-            if (fd < 0 && errno != EEXIST) break;
+        NewFile f;
+        snprintf(probe, sizeof probe, "%s/room", dir);
+        ok = !new_file(&f, probe, 0644);
+        memset(part, 'x', sizeof part);         /* (zeros take no room on some drives) */
+        for (int n = 0; ok && n < ROOM; n += (int)sizeof part) {
+            ssize_t got = write(f.fd, part, sizeof part);
+            if (got != (ssize_t)sizeof part) { if (got >= 0) errno = ENOSPC; ok = 0; }
         }
-        ok = fd >= 0 && write(fd, "x", 1) == 1;
+        if (ok && to_disk(f.fd)) ok = 0;
         int why = errno;
-        if (fd >= 0 && close(fd) && ok) { ok = 0; why = errno; }
-        if (fd >= 0) remove(probe);
+        drop_file(&f);
         errno = why;
     }
     if (ok) return 1;

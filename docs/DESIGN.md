@@ -202,13 +202,16 @@ the builder folder stays beside the program), `cache/<tag>` for Wake of the Rava
 `dsun.log` on both systems and `saves/<game>`. `runtime/dos.c` keeps the saves overlay
 (`dos_saves_dir`): the games' saves and rosters at C:'s root (`SAVE01.SAV` to `SAVE10.SAV`, the
 mod's `SAVB`, `SAVC`, `SAVD` and `SAVQ` pages, `CHARSAVE.GFF`, `DARKSAVE.GFF`, `DARKRUN.GFF`)
-resolve to the saves folder; an open to write copies the game folder's copy there first, and a
+resolve to the saves folder; a save only in the game folder is read there and written here, and a
 search of C:\ lists both folders with the game folder's shadowed copies left out. The game folder's own
-saves are never deleted or renamed: `<SAVE>.deleted` in the saves folder, holding that copy's size and
-time, stands for its deletion (`gone_note`), and another save put there later is seen again. The party
-transfer maps both games' folders the same way (`dos_mount_saves`). `saves_ready` (`main.c`) writes a
-probe file first and stops the start when it can't. Without a data
-folder the program behaves as before.
+saves are never deleted or renamed: `<SAVE>.deleted` in the saves folder, holding that copy's size,
+time and CRC-32, stands for its deletion (`gone_note`; the mod's `ownsaves.gone` reads it too), and another save
+put there later is seen again. The party transfer maps both games' folders the same way (`dos_mount_saves`).
+`saves_ready` (`main.c`) writes 1 MB there first and stops the start when it can't.
+
+With a data folder or without, what a game writes in a save goes to a new file, which takes the save's place in one step
+when the game closes it. The rules, and what no program can rule out, are at the top of `runtime/own_saves.h`;
+`tests/own_saves.c` puts a failure, a stop or another program at every call that `dos.c` makes to the system.
 
 ### The Obsidian Edition a release carries
 

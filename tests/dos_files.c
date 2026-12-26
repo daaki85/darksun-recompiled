@@ -714,7 +714,8 @@ int main(void)
         dos_saves_dir(saves);
         const char *spelt[] = { "C:\\SAVE98.SAV.", "C:\\SAVE98.SAV " };
         for (int i = 0; i < 2; i++) {
-            name_at(0x2000, 0x100, spelt[i]); assert(!dos(0x3C, 0)); cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
+            name_at(0x2000, 0x100, spelt[i]); assert(!dos(0x3C, 0));
+            uint16_t h = cpu.ax; assert(!write_file(h, 0x2000, 0x100, 8)); cpu.bx = h; assert(!dos(0x3E, 0));
             char host[256]; snprintf(host, sizeof host, "%s/SAVE98.SAV", saves);
             assert(!remove(host));
             assert(!strcmp(get_file("SAVE98.SAV"), "the game folder's"));
@@ -788,13 +789,12 @@ int main(void)
         cpu.mem[0x20100] = 0; assert(!read_file(h, 0x2000, 0x100, 8) && cpu.ax == 8);
         assert(!memcmp(cpu.mem + 0x20100, "old save", 8));
         cpu.bx = h; assert(!dos(0x3E, 0));
-        /* ... and opened to write, it is copied into the saves folder first; the game folder's stays as it was */
+        /* ... and written, it is in the saves folder once it is closed, whole; the game folder's stays as it was */
         name_at(0x2000, 0x100, "C:\\SAVE02.SAV");
         assert(!dos(0x3D, 2)); h = cpu.ax;
         snprintf(spath, sizeof spath, "%s/SAVE02.SAV", saves);
-        f = fopen(spath, "rb"); assert(f); got = fread(buf, 1, sizeof buf, f); fclose(f);
-        assert(got == 8 && !memcmp(buf, "old save", 8));
         memcpy(cpu.mem + 0x20100, "NEW", 3); assert(!write_file(h, 0x2000, 0x100, 3));
+        assert(!fopen(spath, "rb"));
         cpu.bx = h; assert(!dos(0x3E, 0));
         assert(!strcmp(get_file("SAVE02.SAV"), "old save"));
         f = fopen(spath, "rb"); assert(f); got = fread(buf, 1, sizeof buf, f); fclose(f);
