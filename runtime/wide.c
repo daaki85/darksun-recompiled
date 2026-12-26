@@ -10,6 +10,7 @@
 #include "wide_pointer.h"
 #include "wide_windows.h"
 #include "wide_things.h"
+#include "wide_view.h"
 #include "host_names.h"
 #include <SDL.h>
 #include <setjmp.h>
@@ -1348,6 +1349,7 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
     map.camera_y = y;
     map.region = region;
     map.page = page;
+    if (!failure) view_seen(cpu, inset_x, inset_y, crop_w, crop_h);   /* (the figures the mod moves while they stand) */
     if (stats && drawn) fprintf(stderr, "[wide] region=%x camera=%d,%d pages=%d us=%llu %s%s\n",
         region,x,y,pages,(unsigned long long)(host_us()-start),failure ? failure : "ok",
         ui ? "" : tick ? " figures" : " zoom");
