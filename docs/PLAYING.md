@@ -714,14 +714,18 @@ A copy of the mod you put beside the program's folder yourself, or unzip the pro
 program's folder or in it) no longer starts in the new one's place. The first OBSIDIAN EDITION button you press asks which to play:
 
 - **New version** (the one that came with the program) first copies what is yours from the old folder: the Loader's
-  settings, both **Named saves** folders, the **Journal**, `dos/RAVITEMS.GFF`, `area-test-saves` and your own areas. A file the new folder
-  already has is kept, also one written there during the copy. Where the two differ, yours from the old folder is put beside it with
-  `Older version -` before its name, but for an area map. The old folder stays as it is. You are asked only once.
-  Close the old version first: while it plays, or a file of it is being written, nothing is copied and a message asks you to close it.
-  All the files are first copied whole, and only then given their names. If one can't be copied, nothing is changed, the old one
-  starts, and the next start asks again. A copy cut off later, as by a power cut, is finished at the next start without asking.
-  If it can't be, as with a drive that is off, a message offers **Start anyway**, and each later start tries again. If a map's test from the area editor
-  was cut short in the old one, it starts once more first, to put your own saves back.
+  settings, both **Named saves** folders, the **Journal**, `dos/RAVITEMS.GFF`, `area-test-saves` and your own areas. The old
+  folder stays as it is. You are asked until every file is found in the new folder, the same byte for byte, and never again after that.
+  - A file the new folder already has is kept, also one written there during the copy. Where the two differ, yours from the
+    old folder is put beside it with `Older version -` before its name. An area map also gets `.kept` after it, so that the mod doesn't load
+    both; take that off, and give it a name of its own, to use it. If the new folder has named saves of its own, all of the old folder's
+    get that name, since the Loader keeps one copy for each slot.
+  - Close the old version first. While it plays, or a file of it is being written, a message asks you to close it.
+  - If a file can't be copied, as with a full disk, the old one starts this time, and the next start asks again. So it does after a power
+    cut in the middle of a copy, which may also leave files ending in `.tmp`: once all is copied, you can delete them.
+  - If some of your files are on a drive that isn't connected, a message says so. **Start anyway** copies the rest and plays
+    without them, and the next start asks again. If the drive is gone for good, remove the link to it from the old folder.
+  - If a map's test from the area editor was cut short in the old one, it starts once more first, to put your own saves back.
 - **Old version** keeps the one you had, noted as `mod=` in `dsun.ini`. The picker then shows its version. To play the new
   one later, delete that line, and you are asked again.
 
@@ -731,7 +735,8 @@ one that comes with the program, move your own copy away and delete the `mod=` l
 
 With `--data` or `RECOMPLAUNCHER_DATA` (as RecompLauncher starts the program) the mod runs from a copy in
 `obsidian-edition` under the data folder. An update of the program brings that copy up to date and keeps
-what is yours in it: the Loader's settings, named saves and the Journal. A file of the mod's that is missing
+what is yours in it: the Loader's settings, named saves, the Journal and your own areas (one that has the name of a new one of
+the mod's becomes `Older version - NAME.json.kept`). A file of the mod's that is missing
 from the copy, or a file of the Loader's program cut short, is put back at the next start. The mod's saves are in
 `saves/shatteredlands-obsidian` and `saves/wakeofravager-obsidian`, apart from the unmodded games', and
 a save only your game folder has is copied there when the mod starts. The game folder itself is not changed.
