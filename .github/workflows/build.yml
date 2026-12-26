@@ -736,6 +736,10 @@ jobs:
       - name: The Obsidian Edition the release carries, as RecompLauncher starts it
         if: steps.games.outputs.have && (matrix.part == 'sl-mod' || matrix.part == 'ravager-mod')
         run: |
+          # (the suite's mod checkout above is the mod branch's tip, which may be older than the release's own
+          # mod; beside the release it would bring up the question about an older copy, which this unattended
+          # start can't answer. That question has tests of its own: tests/unit/test_carry_mod.py.)
+          rm -rf mod
           mkdir data
           python tests/bundled_mod_start.py rel/darksun-recompiled ${{ matrix.part == 'sl-mod' && 'game/ds1 game/ds2' || 'game/ds2 game/ds1' }} data
       - name: Nothing made from the game left behind
