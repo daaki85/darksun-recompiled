@@ -34,11 +34,9 @@ static inline uint32_t ease_dot(EaseDot *d, uint8_t to, unsigned ms, uint16_t no
     unsigned gone = (uint16_t)(now - d->at);
     if (d->ms && gone >= d->ms) d->ms = 0;
     if (to != d->to) {
-        if (d->ms && to == d->from) {        /* (back again: from where it is) */
-            unsigned left = d->ms - gone;
+        if (d->ms && to == d->from) {        /* (back again, from where it is: what it hadn't gone yet is behind it now) */
+            d->at = (uint16_t)(now - (d->ms - gone)*ms/d->ms);
             d->from = d->to;
-            d->at = (uint16_t)(now - (ms - left*ms/d->ms));
-            if (left*ms/d->ms > ms) d->at = now;
         } else {                             /* (from the nearer of the two it is between) */
             if (!d->ms || gone*2 >= d->ms) d->from = d->to;
             d->at = now;

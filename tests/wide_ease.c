@@ -28,6 +28,25 @@ int main(void)
     int half = red(look(&d, 1, 200, 1100)), back = red(look(&d, 2, 200, 1100));
     assert(half == 100 && back >= 99 && back <= 101 && red(look(&d, 2, 200, 1150)) >= 149);
     assert(look(&d, 2, 200, 1201) == pal[2]);
+    /* ... and from anywhere on the way, into a step of another length too (Codex's review of 0.3.0: a quarter of the way was
+     * taken for three quarters, so a wing flashed as it went). */
+    for (unsigned gone = 10; gone < 200; gone += 10)
+        for (int ms = 60; ms <= 300; ms += 60) {
+            unsigned start = 10000 + gone*100 + ms;
+            picture++;                                   /* (afresh) */
+            look(&d, 1, 200, start);
+            look(&d, 2, 200, start);
+            int was = red(look(&d, 2, 200, start + gone)), turned = red(look(&d, 1, ms, start + gone));
+            assert(turned >= was - 4 && turned <= was + 4);
+            for (int t = 5, before = turned; t <= ms; t += 5) {
+                int now = red(look(&d, 1, ms, start + gone + t));
+                assert(now <= before);
+                before = now;
+            }
+            assert(look(&d, 1, ms, start + gone + ms) == pal[1]);
+        }
+    d = (EaseDot){0};
+    look(&d, 2, 200, 1950);
     /* A third color on the way: from the nearer of the two. */
     look(&d, 1, 200, 2000);
     look(&d, 1, 200, 2150);
