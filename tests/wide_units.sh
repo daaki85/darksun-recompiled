@@ -1,5 +1,5 @@
 #!/bin/sh
-# wide_units.sh: the wide view's C unit tests (no game needed): window mask, hit regions, creation panel, the pointer off the game's screen, map zoom, the passes' memory copy, where game data may be read; and the builder's command line on Windows; the map's clicks beside
+# wide_units.sh: the wide view's C unit tests (no game needed): window mask, hit regions, creation panel, the pointer off the game's screen, map zoom, the glide of standing figures, the passes' memory copy, where game data may be read; and the builder's command line on Windows; the map's clicks beside
 # the combat log and while the map is busy.
 # One command a line, so set -e stops at a compile failure too.
 set -e
@@ -16,6 +16,8 @@ cc -O1 -Wall -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"
 "$out/wide_pointer"
 cc -O1 -Wall -o "$out/wide_zoom" tests/wide_zoom.c
 "$out/wide_zoom"
+cc -O1 -Wall -o "$out/wide_ease" tests/wide_ease.c
+"$out/wide_ease"
 cc -O1 -Wall -o "$out/wide_copy" tests/wide_copy.c
 "$out/wide_copy"
 cc -O1 -Wall -o "$out/guest_data" tests/guest_data.c

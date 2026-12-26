@@ -26,9 +26,10 @@ view has its status box showed a second time, much bigger, on the wide view's bo
 and show whole over the one who is hit. **Dev**: `take_status`, `box_mark` and `box_changed` in `runtime/wide.c`, `status_box` in `tests/wide_rest.c`.
 
 **Beasts and people move while they stand** (both games, with the mod). A wyvern keeps its wings going where it stands and most people
-breathe; **A** stops it. With the camera still, the wide map now draws only the parts around what changed: a crowd of 15 such figures took
-half of the game's time before, and slowed its clock. Figures half cut off at the wide view's edges move too. **Dev**: `draw_close_views` in `runtime/wide.c`;
-`runtime/wide_view.h` tells the game how much of the map is seen (mod #1718); the mod's figures are for this program alone, so
+breathe; **A** stops it. In the wide view each of their drawings slides into the next, so a chest or a head no longer jumps by a dot; whoever walks
+or fights stays as sharp as before. With the camera still, the wide map now draws only the parts around what changed: a crowd of 15 such figures took
+half of the game's time before, and slowed its clock. Figures half cut off at the wide view's edges move too. **Dev**: `draw_close_views` and
+`ease_figures` in `runtime/wide.c`, `runtime/wide_ease.h`; `runtime/wide_view.h` tells the game how much of the map is seen (mod #1718); the mod's figures are for this program alone, so
 `tools/build_mod.sh` and the build check tell its Loader so (`launch.RECOMPILED_NOW`).
 
 **The Obsidian Edition needs both games.** The mod now takes pictures from the files of both, so it starts only with *Shattered Lands* and
