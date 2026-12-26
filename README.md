@@ -149,7 +149,7 @@ decides what goes in.
 - The Windows release's builder carries [TinyCC](https://github.com/TinyCC/tinycc) (LGPL-2.1),
   [NASM](https://www.nasm.us/) (BSD-2-Clause), Python 3 (python-build-standalone, PSF licence) and
   MSYS2's MinGW-w64 GCC (GPL-3, with GCC's runtime library exception); the Linux release's builder
-  carries TinyCC, Python 3 (python-build-standalone, PSF licence), Ubuntu 22.04's GCC 11 and
+  carries TinyCC, NASM, Python 3 (python-build-standalone, PSF licence), Ubuntu 22.04's GCC 11 and
   binutils (GPL-3, with GCC's runtime library exception), glibc's headers and start files
   (LGPL-2.1), and the libstdc++ and libgcc runtime libraries; the AppImage carries the MIT AppImage
   runtime. Each with its licence and where its source is.
