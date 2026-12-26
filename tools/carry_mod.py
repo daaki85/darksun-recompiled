@@ -435,6 +435,8 @@ def room_for(note, line):
 
 def finish(note, at):
     write(note, at, b'\n')
+    with contextlib.suppress(OSError):        # (an empty line after it says nothing)
+        note.truncate(at + 1)
 
 
 def write(note, at, what):
