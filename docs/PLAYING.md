@@ -379,8 +379,8 @@ On Windows, other ways to name a game:
   `ds2=...`. Delete the line to be asked again.
 
 Each game needs what the builder made for it, `build/ds1` or `build/ds2`
-(its memory image and its compiled code), found the same way (beside the
-program or the current folder); the program builds it when it is missing.
+(its memory image and its compiled code), beside the program or, with
+`--data`, in the data folder; the program builds it when it is missing.
 
 The program writes a log of what it does. On Windows it is `dsun.log`
 beside `dsun.exe`, written on every start (the start before is kept as

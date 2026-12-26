@@ -37,11 +37,12 @@ class ModBeside(unittest.TestCase):
             (root / name).write_text('x')
         return root
 
-    def found(self, tag, again=False):
-        """The mod's folder the program takes for TAG's game, or None. AGAIN: what the last start remembered is kept."""
+    def found(self, tag, again=False, cwd=None):
+        """The mod's folder the program takes for TAG's game, or None. AGAIN: what the last start remembered is kept.
+        CWD: the folder it is started from."""
         if not again:
             (self.program / 'dsun.ini').unlink(missing_ok=True)
-        run = subprocess.run([str(self.exe), '--headless', '--build-only'], cwd=self.root, env={**os.environ, 'DS_GAME': tag},
+        run = subprocess.run([str(self.exe), '--headless', '--build-only'], cwd=cwd or self.root, env={**os.environ, 'DS_GAME': tag},
                              capture_output=True, text=True, timeout=60)
         for line in (run.stdout + run.stderr).splitlines():
             if "the mod's files from " in line:
@@ -55,6 +56,16 @@ class ModBeside(unittest.TestCase):
                 self.assertEqual(self.found(tag), root, (at, tag))
             shutil.rmtree(self.root.joinpath(*at))
             self.assertIsNone(self.found('ds1o'))
+
+    def test_a_mod_in_the_folder_it_is_started_from_is_not_taken(self):
+        """Its Loader is a program: one in the current folder, a folder of another's making, was run (and remembered
+        in dsun.ini) before the mod beside the program."""
+        for at in ('mod', 'obsidian-edition', 'darksun-obsidian-edition/obsidian-edition'):
+            self.mod('a download', at)
+        self.assertIsNone(self.found('ds1o', cwd=self.root / 'a download'))
+        mine = self.mod(ZIP + '2.22.0')
+        for tag in ('ds1o', 'ds2o'):
+            self.assertEqual(self.found(tag, cwd=self.root / 'a download'), mine)
 
     def test_the_newest_version_is_taken(self):
         for version in ('2.21.10', '2.21.9', '2.9.12'):

@@ -114,6 +114,24 @@ class Sync(Case):
                 for name in left:
                     self.assertEqual((self.home / name).read_text(), 'mine', name)
 
+    def test_a_list_that_names_files_outside_the_mods_folder(self):
+        """A FILES.txt, or the copy's own list, with ../ in it copied and deleted files beside the data folder."""
+        mine = {'data/dsun.ini': 'mine', 'outside.txt': 'mine'}
+        self.put(self.root, mine)
+        bad = ['../dsun.ini', '../../outside.txt', 'areas/../../dsun.ini', '..\\dsun.ini', 'areas\\..\\..\\dsun.ini', str(self.root / 'outside.txt'),
+               'C:\\outside.txt', 'C:outside.txt', 'areas//old.json', './areas/old.json', '.. /dsun.ini', '', '.']
+        self.put(self.mod.parent, {'dsun.ini': 'theirs'})
+        self.put(self.mod, {'FILES.txt': '\n'.join(['SOURCE.txt', 'areas/old.json', 'dsloader/__main__.py', *bad]) + '\n'})
+        self.assertEqual(start_mod.files_of(str(self.mod)), ['SOURCE.txt', 'areas/old.json', 'dsloader/__main__.py'])
+        start_mod.sync(str(self.mod), str(self.home))
+        stamp = self.home / (start_mod.STAMP + '.files')
+        stamp.write_text(json.dumps(json.loads(stamp.read_text()) + bad + [7, None]))
+        self.put(self.mod, {'SOURCE.txt': 'two'})
+        self.assertTrue(start_mod.sync(str(self.mod), str(self.home)))
+        for name, text in mine.items():
+            self.assertEqual((self.root / name).read_text(), text, name)
+        self.assertEqual((self.home / 'areas/old.json').read_text(), '{}')
+
     def test_settings_an_older_start_took_for_the_mods_are_kept(self):
         start_mod.sync(str(self.mod), str(self.home))
         stamp = self.home / (start_mod.STAMP + '.files')

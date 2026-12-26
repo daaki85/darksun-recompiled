@@ -621,8 +621,9 @@ static const char *unzipped_mod(const char *where)
     return top[0] >= 0 ? best : NULL;
 }
 
-/* The I-th place a mod may be in, "" for one with none, NULL after the last: each under the folder the
- * program was started from, then under its own. The one that came with the program is last: a mod the
+/* The I-th place a mod may be in, "" for one with none, NULL after the last: each under a developer's
+ * checkout, then under the program's own folder. (Never the folder it was started from: the mod's Loader
+ * is a program, and that folder may be anybody's.) The one that came with the program is last: a mod the
  * player put beside it is their choice. */
 #define ZIP_PLACE 7
 static const char *mod_place(size_t i)
@@ -634,7 +635,9 @@ static const char *mod_place(size_t i)
     if (i / 2 >= sizeof rels / sizeof *rels) return NULL;
     const char *rel = rels[i / 2], *zip;
     if (!rel) return (zip = unzipped_mod(i % 2 ? "../" : "")) ? zip : "";
-    snprintf(at, sizeof at, "%s%s", i % 2 ? g_base : "", rel);
+    const char *under = i % 2 ? g_base : checkout_root();
+    if (!under) return "";
+    snprintf(at, sizeof at, "%s%s", under, rel);
     return at;
 }
 
@@ -1122,6 +1125,10 @@ int main(int argc, char **argv)
 #endif
     }
     { char *b = SDL_GetBasePath(); if (b) { host_from_utf8(g_base, sizeof g_base, b); SDL_free(b); } }   /* (UTF-8, and every file call here isn't: #346) */
+    if (!g_base[0]) {                        /* (its files would be looked for in the current folder, which may be anybody's) */
+        fprintf(stderr, "[main] this program can't tell which folder it is in: %s\n", SDL_GetError());
+        return 1;
+    }
     { const char *dir = data_arg && data_arg[0] ? data_arg : getenv("RECOMPLAUNCHER_DATA");
       if (dir && dir[0]) {
           set_data_dir(dir);

@@ -149,7 +149,8 @@ The stubs in the module forward through the table; one X-macro list makes both s
 checks the table's version and the sizes of `CPU` and `GameDesc`, and refuses another program's.
 
 `main.c` (with `build.c`, which holds the modules' list and the builder, and `loader_start.c`, which hands the picker's Obsidian Edition to the mod's Loader) starts with the games linked in, adds the modules it finds in `build/<tag>` (beside the
-current folder or the program) whose `built-from.txt` has the current format, and stands in for
+program, or in the data folder; for a developer's program in the checkout's `build` too, but never in the folder it was
+started from, which may be anybody's: a module is run as it is loaded) whose `built-from.txt` has the current format, and stands in for
 the rest with what it knows of each (`KNOWN`: its tag, files and sizes), so the games are found as
 before. When the chosen game is a stand-in, or a mod build whose helper or patched game is not the
 one its `built-from.txt` names, it asks, runs the builder in a window of its own and waits, loads

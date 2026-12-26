@@ -362,6 +362,14 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
 - The picker, questions, messages and Building window keep their stone outlines without a bar.
   The picker has an Exit button and keeps the sun black while the desktop shows through above its fire.
 
+**Files from somebody else can do less harm** (both games). The program ran a game's compiled code from a `build` folder in the folder it was started
+from, and took an Obsidian Edition from there too, before its own: started in a downloaded or shared folder, it could run a stranger's program. Now it looks
+only beside itself and in its data folder. A damaged or tampered CD image (`game.gog`) can't write files outside the game's `cd` folder any more: it is
+refused, and the message says to reinstall the game. The mod's list of files can't name one outside the mod's folder. And a game's call that reads or
+writes past the end of its memory moves only the bytes that fit. Nothing needs building again. **Dev**: `module_root` and `checkout_root` in `runtime/build.c`, `mod_place` in
+`runtime/main.c`, `plain_name` in `runtime/iso.c`, `guest_room` and `dos_canonical` in `runtime/dos.c` (a name's last dots and spaces are dropped, as DOS does;
+Windows' device names are no files: `runtime/safe_names.h`), `inside` in `tools/start_mod.py`, each with its tests.
+
 ## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)
 
 **The calendar opens from the combat log's date on Windows** (#288, Daaki, 2026-12-19)

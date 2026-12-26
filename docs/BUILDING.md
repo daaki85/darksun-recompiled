@@ -114,7 +114,8 @@ the size of its `DSUN.EXE`: `--game <folder>` names one; without it, the program
 places [PLAYING.md](PLAYING.md#starting-a-game) lists (`game/ds1` and `game/ds2` first) and shows
 its picker whenever it has a window: all four game rows, each found or not, and the transfer when
 both games are found (with the mod found, two: the mod Loader's and SSI's) (`DS_GAME=ds1|ds2` or `--headless` skips it). `--build` defaults to
-`build/<tag>` beside the current folder or the program.
+`build/<tag>` beside the current folder or the program. (The players' way, a module `tools/build_game.py` made, is
+loaded only from `build/<tag>` beside the program, from the checkout the program was built in, or from the `--data` folder.)
 
 **The Obsidian Edition mod.** `tools/build_mod.sh <mod>/obsidian-edition`
 builds Shattered Lands with the mod's patched EXE and its resident helper

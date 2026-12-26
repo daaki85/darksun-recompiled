@@ -30,12 +30,18 @@ def players(rel):
     return top in ('Named saves', 'Journal', 'crash-logs') or name.startswith('settings.') or name.endswith(('.lock', '.log', '.SAV'))
 
 
+def inside(rel):
+    """Is REL, a line of a list of files, a path that stays in the folder it is from, on Linux and Windows alike? No
+    "..", drive, backslash or absolute path, nor a part of dots and spaces alone, which Windows shortens."""
+    return isinstance(rel, str) and not set(rel) & set('\\:\0') and all(part.strip(' .') for part in rel.split('/'))
+
+
 def files_of(root):
     """The files the mod in ROOT is made of, as paths from it with forward slashes: those its FILES.txt lists
     (tools/fetch_mod.sh), or without one all that is there but the player's own."""
     try:
         with open(os.path.join(root, 'FILES.txt'), encoding='utf-8') as f:
-            return [rel for rel in f.read().splitlines() if rel and os.path.isfile(os.path.join(root, *rel.split('/')))]
+            return [rel for rel in f.read().splitlines() if inside(rel) and os.path.isfile(os.path.join(root, *rel.split('/')))]
     except OSError:
         pass
     out = []
@@ -92,7 +98,7 @@ def sync(mod, home):
     os.makedirs(home, exist_ok=True)
     try:
         with open(listed, encoding='utf-8') as f:
-            before = {rel for rel in json.load(f) if not players(rel)}
+            before = {rel for rel in json.load(f) if inside(rel) and not players(rel)}
     except (OSError, ValueError):
         before = set()
     if os.path.exists(stamp):
