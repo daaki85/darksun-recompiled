@@ -29,6 +29,9 @@ import threading
 from new_file import NewFile, digest, kind, locked, move, there
 
 STAMP = 'came-with-recompiled.json'   # HOME's: the mod's version and the files it was made of
+IN_DOS = ('dos/RAVITEMS.GFF', *(f'dos/{game}-area-{what}.json' for game in ('sl', 'wotr') for what in ('items', 'numbers')))
+#           (the player's among what the Loader makes anew in dos: Wake's items, and which number each thing on the player's
+#            own maps has: a save holds the numbers alone, and without the lists its items turn into others)
 OWN_MAPS = ('areas/sl', 'areas/wotr')  # (where the area editor puts the player's maps, among the mod's own)
 
 
@@ -38,7 +41,7 @@ def players(rel):
     rel = rel.lower()                         # (Windows' names are the same in any case)
     top, name = rel.split('/')[0], rel.split('/')[-1]
     return (top in ('named saves', 'named saves (wake of the ravager)', 'journal', 'area-test-saves', 'crash-logs') or name.startswith('settings.')
-            or name.endswith(('.lock', '.log', '.sav')) or rel in ('dos/ravitems.gff', 'carried-over.txt'))
+            or name.endswith(('.lock', '.log', '.sav')) or rel in (*(name.lower() for name in IN_DOS), 'carried-over.txt'))
 
 
 def of_maps(folder):

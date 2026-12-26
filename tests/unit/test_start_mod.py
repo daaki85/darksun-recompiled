@@ -127,6 +127,7 @@ class Sync(Case):
         """#422: what a map's test from the area editor put aside, the player's items and the note of a copy are the player's,
         whichever list names them: none, one that can't be read, or an older start's own."""
         left = {'area-test-saves/0.sav': 'the release folder', 'area-test-saves/saves.json': 'the release folder', 'dos/RAVITEMS.GFF': 'x',
+                'dos/sl-area-items.json': 'x', 'dos/wotr-area-numbers.json': 'x',
                 'carried-over.txt': 'x', 'Named saves (Wake of the Ravager)/a/one.sav': 'x'}
         mine = {name: 'mine' for name in left}
         for listed in (None, b'\xff\xfe\x00', '\n'.join(['SOURCE.txt', 'dsloader/__main__.py', *left]).encode()):
