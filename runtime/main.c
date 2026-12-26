@@ -1265,7 +1265,8 @@ static int older_mods(const char *root, const char *to, const char *note, const 
         OlderMod one;
         char probe[1400];
         int here = 0, known = 0;
-        if (!really_at(all[i].at, one.at, sizeof one.at) || !strcmp(one.at, here_now)) continue;
+        /* (Windows gives a whole path to a folder that isn't there too: one that dsun.ini names, its drive off, was asked about by its name's version) */
+        if (!really_at(all[i].at, one.at, sizeof one.at) || !strcmp(one.at, here_now) || !is_there(one.at)) continue;
         /* (its version, if it can't be read, is in the name it has here, which may be a link) */
         one.same = 0;
         if (!older_than(one.at, root, one.version, ours) && !older_than(all[i].at, root, one.version, ours)) {
