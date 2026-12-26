@@ -17,7 +17,9 @@
  *
  * And the timer: every period gone by between two polls has its interrupt (Wake of the Ravager's 1000 Hz
  * with polls a little over a millisecond apart ran slow, one interrupt standing for two), but a long stall
- * is not made up for in a burst. */
+ * is not made up for in a burst. And a loop that has interrupts off at every place the regular polls fall has
+ * them all the same, each as soon as they are on (Wake's opening stopped for good at its narrator's second
+ * piece of speech: issue 388). */
 #include "../runtime/runtime.h"
 #include "../runtime/xms.h"
 #include "../runtime/ivt.h"
@@ -77,8 +79,11 @@ UNUSED(cd_device_request) UNUSED(dispatch_backtrace) UNUSED(host_key_commit) UNU
 UNUSED(opl_port_in) UNUSED(opl_port_out) UNUSED(ravager_blit) UNUSED(ravager_object) UNUSED(ravager_object_done)
 UNUSED(ravager_tile) UNUSED(recomp_entered) UNUSED(recomp_last_entered) UNUSED(rtc_read) UNUSED(rtc_select)
 UNUSED(sb_port_in) UNUSED(audio_sb_out) UNUSED(wide_abort) UNUSED(wide_dos_read) UNUSED(wide_flip)
-UNUSED(wide_creation_tick) UNUSED(wide_frame_scope) UNUSED(wide_store_scope) UNUSED(wide_pass_tick) UNUSED(wide_flight_step) UNUSED(wide_sample_windows)
+UNUSED(wide_frame_scope) UNUSED(wide_store_scope) UNUSED(wide_pass_tick) UNUSED(wide_flight_step)
 UNUSED(wide_status) UNUSED(wide_text_event)
+
+void wide_creation_tick(CPU *cpu) {}
+void wide_sample_windows(CPU *cpu) {}
 
 static CPU cpu;
 static void cursor(int col, int row) { cpu.ah = 2; cpu.bh = 0; cpu.dl = (uint8_t)col; cpu.dh = (uint8_t)row; bios_service(&cpu, 0x10); }
@@ -104,6 +109,22 @@ static unsigned ticks(unsigned hz, unsigned polls, unsigned every)
     memset(cpu.mem + 0x46C, 0, 4);
     cpu.flags |= FLAG_IF;
     while (polls--) { clock_us += every; irq_poll(&cpu); }
+    return cpu.mem[0x46C] | cpu.mem[0x46D] << 8;
+}
+/* The same count after MS milliseconds of a loop that polls a sound driver: of the 10 ticks of a round (100
+ * microseconds) the last alone has interrupts on. The polls are 2000 ticks apart, so each falls at the same
+ * place of a round, FIRST ticks into it. */
+extern int g_recomp_tick_budget;
+void recomp_tick(CPU *cpu);
+static unsigned driver_loop(unsigned ms, int first)
+{
+    ticks(1000, 0, 0);
+    g_recomp_tick_budget = 2000 + first;
+    for (unsigned tick = 0; tick < ms * 100; tick++) {
+        if (tick % 10 == 9) cpu.flags |= FLAG_IF; else cpu.flags &= ~FLAG_IF;
+        clock_us += 10;
+        if (--g_recomp_tick_budget <= 0) recomp_tick(&cpu);
+    }
     return cpu.mem[0x46C] | cpu.mem[0x46D] << 8;
 }
 static void mouse_to(uint16_t x, uint16_t y) { set_x = set_y = -1; mouse(4, x, y); }
@@ -252,6 +273,7 @@ int main(void)
     assert(n >= 60 && n <= 120);                            /* (stalls of a tenth of a second, 12 periods each: two at most) */
     n = ticks(120, 1000, 1000);
     assert(n >= 119 && n <= 121);
+    for (int first = 1; first <= 10; first++) { n = driver_loop(1000, first); assert(n >= 980 && n <= 1001); }   /* (a second, less a poll's 20 ms) */
     puts("BIOS text tests passed");
     return 0;
 }

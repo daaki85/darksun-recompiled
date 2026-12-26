@@ -46,6 +46,12 @@ int bios_game_level(void)
 }
 
 static volatile unsigned g_irq_pending;
+/* A poll found an interrupt pending and the guest's interrupts off: it waits for the first tick or function
+ * entry that finds them on (recomp_tick, recomp_enter), as the hardware delivers it at the sti or popf. Left to
+ * the next poll it could wait for ever: a loop that polls a sound driver with interrupts off most of the time
+ * passes the polls, 32 function entries or 2000 ticks apart, always at the same places (issue 388: the
+ * narrator's next piece in Wake of the Ravager's opening was never asked for). */
+int g_irq_held;
 void irq_poll(CPU *cpu);
 void wide_interrupt(CPU *cpu, int vec)
 {
@@ -231,6 +237,7 @@ void irq_poll(CPU *cpu)
         if (now - last > 1000000) { last = now; trace("[irq] polls %u, IF off %u, in irq %u, irq0 pending %u, mask %02X, delivered %lu, div %u\n",
                                                     polls, no_if, in_irq, had0, g_pic_mask, g_ticks_delivered, g_pit_div); polls = no_if = in_irq = had0 = 0; }
     }
+    g_irq_held = !g_in_irq && !(cpu->flags & FLAG_IF) && (g_irq_pending & ~g_pic_mask) != 0;
     if (g_in_irq || !(cpu->flags & FLAG_IF)) {
         static int mdbg = -1; static uint64_t mlast; if (mdbg < 0) mdbg = getenv("DS_TRACE_MOUSE") != NULL;
         if (mdbg && host_us() - mlast > 1000000) { mlast = host_us(); fprintf(stderr, "[mouse] polls blocked: in_irq %d IF %d (cs:ip %04X:%04X)\n", g_in_irq, (cpu->flags & FLAG_IF) != 0, cpu->cs, cpu->ip); }
@@ -258,13 +265,15 @@ void irq_poll(CPU *cpu)
 
 volatile int g_want_backtrace;
 
+static void tick_poll(CPU *cpu);
+
 void recomp_tick_timed(CPU *cpu)        /* from function entries: poll when a millisecond has passed */
 {
     static uint64_t last;
     uint64_t now = host_us();
     if (now - last < 1000) return;
     last = now;
-    recomp_tick(cpu);
+    tick_poll(cpu);
 }
 
 /* DS_PEEK=<lin>:<bytes>[,<lin>:<bytes>...] (hex): those guest bytes printed whenever they change
@@ -294,6 +303,14 @@ static void peek_tick(CPU *cpu)
 void recomp_tick(CPU *cpu)
 {
     if (wide_drawing) { wide_pass_tick(cpu); return; }   /* (a pass: only its clock, wide.c) */
+    static int waited;                                   /* ticks an interrupt has been held for, since the last poll */
+    if (g_irq_held && !(cpu->flags & FLAG_IF) && ++waited < 2000) { g_recomp_tick_budget = 1; return; }
+    waited = 0;
+    tick_poll(cpu);
+}
+
+static void tick_poll(CPU *cpu)
+{
     g_recomp_tick_budget = 2000;
     peek_tick(cpu);
     wide_sample_windows(cpu);
@@ -311,6 +328,7 @@ void recomp_tick(CPU *cpu)
         dispatch_backtrace();
     }
     irq_poll(cpu);
+    if (g_irq_held) g_recomp_tick_budget = 1;            /* (from here on every tick looks) */
 }
 
 /* ---- keyboard ---------------------------------------------------------------- */

@@ -433,6 +433,7 @@ void recomp_enter(const char *fn)
      * waiting for the clock on the game's behalf) never passes one, and
      * starved the timer and the mouse. So time is checked here as well. */
     if (!(g_entered & 31)) { extern void recomp_tick_timed(CPU *); recomp_tick_timed(g_cpu); }
+    else if (g_irq_held) irq_if_on(g_cpu);               /* (one that came while interrupts were off, bios.c) */
     /* DS_SP_WATCH=<ss>:<sp> (hex): the first time that stack gets below the mark, say how it got there */
     static long watch = -2, watch_ss;
     if (watch == -2) { const char *w = getenv("DS_SP_WATCH"), *c = w ? strchr(w, ':') : NULL;
