@@ -39,7 +39,8 @@ class BuilderCommandLine(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.root, True)
         tools = self.root / 'tools'
         tools.mkdir()
-        shutil.copy(REPO / 'tools' / 'build_game.py', tools)
+        for name in ('build_game.py', 'build_compiler.py', 'build_progress.py'):
+            shutil.copy(REPO / 'tools' / name, tools)
         for name in ('build_image', 'find_funcs', 'lift_drivers', 'game_strings'):
             (tools / f'{name}.py').touch()
         (tools / 'lift.py').write_text(LIFT)
