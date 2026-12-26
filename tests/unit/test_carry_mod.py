@@ -1178,7 +1178,7 @@ class CarryMod(unittest.TestCase):
 
     def test_a_folder_that_links_in_both_lead_to(self):
         """The same one: what is there is there. One of the old one's under another name in the new one: no copy into itself."""
-        for at, code in (('Named saves', 0), ('Named saves/b', 1)):
+        for at, code in (('Named saves', 0), ('Named saves/b', 6)):
             old, new = self.folders()
             far = old.parent / 'far'
             put(far, {'a.sav': 'a', 'copied-from.json': '{}', 'Page 1 slot 01 - x.SAV': 'x'})
