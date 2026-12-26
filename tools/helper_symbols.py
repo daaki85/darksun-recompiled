@@ -243,6 +243,7 @@ def code_labels(asm_path, exe_path=None):
     out = {places[n] for n in names if n in places and any(a <= places[n] < a + l for a, l in kept)}
     out |= set(far_game_returns(image[hdr:], places, secs))
     out |= set(seg_near_returns(image[hdr:], secs))
+    out |= set(tail_routines(image[hdr:], places, secs))
     return sorted(out)
 
 
@@ -275,6 +276,33 @@ def seg_near_returns(body, secs):
     return [p + 10 for p in range(a, a + l - 10)
             if body[p:p + 2] == b'\x0E\x68' and body[p + 4:p + 7] == b'\x0F\xA8\x68' and body[p + 9] == 0xCB
             and struct.unpack_from('<H', body, p + 2)[0] == p - a + 10]
+
+
+def tail_routines(body, places, secs):
+    """The tail's routines the segment's code names where it calls them, by the tail's offset: DSCLOG's `mov ax, X /
+    call tail_call` and `call tail_go / dw X`, DSCLOG2's `push word X / call tail_call` (or `jmp tail_site`). The call goes
+    through a word worked out at run time, and a label a macro makes (SHAPE_ENTRY's SHAPE_ALL_FAR, 2026-12-26: Wake's
+    fight that ended with a druid still a beast) is none of the labels read from the source."""
+    if 'tail' not in secs or 'image' not in secs:
+        return []
+    a, l = secs['image']
+    tail, size = secs['tail']
+    ways = {places[n] - a: n for n in ('tail_call', 'tail_site', 'tail_go') if n in places}
+    out = set()
+    for p in range(a, a + l - 5):
+        if body[p] not in (0xE8, 0xE9):
+            continue
+        way = ways.get((p - a + 3 + struct.unpack_from('<h', body, p + 1)[0]) & 0xFFFF)
+        if way == 'tail_go':
+            at = p + 3
+        elif way and p - 3 >= a and body[p - 3] in (0x68, 0xB8):        # (push word X, mov ax, X)
+            at = p - 2
+        else:
+            continue
+        x, = struct.unpack_from('<H', body, at)
+        if x < size:
+            out.add(tail + x)
+    return sorted(out)
 
 
 if __name__ == '__main__':
