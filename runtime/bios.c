@@ -387,6 +387,7 @@ void port_out8(CPU *cpu, uint16_t port, uint8_t val)
 {
     if (port == PORT_WIDE_TEXT) { wide_text_event(cpu,val); return; }
     if (port == PORT_FLIGHT_STEP) { if (!wide_drawing) flight_step(cpu); return; }
+    if (port == PORT_PICTURE_STORE) { wide_store_scope(val); return; }
     if (port == PORT_RAVAGER_FRAME) { wide_frame_scope(val); return; }
     if (port == PORT_RAVAGER_OBJECT) { ravager_object_done(cpu); return; }
     if (wide_drawing && port == PORT_POINTER_TAG) return;

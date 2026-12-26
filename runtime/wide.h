@@ -35,6 +35,7 @@ void wide_screen_draw(uint32_t *dst, const uint32_t *palette, const uint8_t *liv
                       const uint16_t *before, const uint16_t *map);
 void wide_flip(CPU *cpu);
 void wide_frame_scope(int kind);
+void wide_store_scope(int on);   /* (the game is moving its pictures about in memory: no pass from a tick) */
 void wide_abort(const char *service);
 void wide_pass_tick(CPU *cpu);
 void wide_flight_step(CPU *cpu);   /* (a missile or a spell's bolt was drawn a step on: bios.c) */
