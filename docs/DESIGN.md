@@ -529,9 +529,15 @@ research/RAVAGER-REDRAW-WRITES.md and research/SL-WIDE-REDRAW-WRITES.md.
   gives up after half a second of its thread's own processor time (`host_thread_us`: a computer busy
   with other programs doesn't count against it), or after two seconds by the clock, the map shows the
   plain picture for three seconds, and dsun.log says where the copy's code was (`a map pass ran away`).
-  Then the game's next tick draws the map again, as a still map need not flip (`map_when_rested`). The window's thread never waits on a
+  Then the game's next tick draws the map again, as a still map need not flip (`map_when_rested`). When it was a
+  tick's pass that gave up, only the ticks rest: the game's flips go on drawing the map. The window's thread never waits on a
   pass: busy, it shows the last picture again, and after two seconds of that it logs who holds the
   map (`runtime/wide.c`).
+- No pass begins on a tick while the game is putting a picture in its memory. To make room it moves the other
+  pictures down over the gaps, and only then corrects their addresses; a pass on a copy of that moment reads a
+  figure from another picture's bytes, whose rows may never end. The two routines that lead there
+  (`store_ways` in `tools/lift.py`: Shattered Lands 1E93:2A3A and 2C76, Wake of the Ravager's `ds2_fn_259F7`
+  and `ds2_fn_25D68`) report their start and end (`PORT_PICTURE_STORE`, `wide_store_scope`).
 - The copy leaves out the marks the Loader finds the game's memory by (`runtime/wide_copy.h`),
   or the Loader would take the copy for the game.
 - The Obsidian Edition's Loader hands the wide screens their text in files it names in

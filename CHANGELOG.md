@@ -10,6 +10,12 @@ rest. Nothing to switch on, and a handheld's built-in controller works too: [Wit
 `runtime/pad.c` turns the controller into SDL's own mouse and key events for every window; `pad_look` in `runtime/host.c`, `controller_settings`
 in `runtime/main.c`, `tests/pad.c`; `DS_PAD_PLAY` plays a scripted one in a test.
 
+**The wide map stays through a fight's blows and kills** (both games). Now and then, at a killing blow or as a spell hit, the wide view gave
+way to the small picture with plain borders for three seconds, and a talk box that opened then stood on black. To show a new picture the game
+moves its others about in memory, and a drawing of the wide map begun halfway through that never ended. None begins there now. Should a
+drawing give up for some other reason, the game goes on drawing the map, and the last whole one stays dimmed behind a window.
+**Dev**: `store_ways` in `tools/lift.py`, `wide_store_scope`, `tick_may_draw`, `flip_gave_up` and `keep_map` in `runtime/wide.c`, `tests/wide_rest.c`.
+
 **Travel by the world map** (both games). In the mod's world map a click on a place the party has been to shows how far it is, and TRAVEL
 takes it there, area by area, with the hours on the calendar; foes who see it on the way stop the trip. The map lights up the place under
 the pointer. **Dev**: the entry lists of the mod's new helpers (`entries/`); no code of this program but the pages' buttons below.
