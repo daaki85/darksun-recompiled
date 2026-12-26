@@ -1,41 +1,39 @@
 #!/usr/bin/env python3
 """carry_mod.py: what is the player's in an older Obsidian Edition's folder, copied to the one that starts in its place.
 
-    python carry_mod.py --to <the new folder> [--from <the old folder> --done <hex>]
+    python carry_mod.py --from <the old folder> --to <the new folder> --done <hex> [--mod <release>] [--rest]
 
 The mod's Loader keeps in its own folder what the player made with it: the files the mod's README lists under
 "Updating". dsun runs this before the Obsidian Edition that came with it first starts in place of an older one
 unzipped beside it, or it would start as if the player had never played (runtime/main.c, settle_older_mod).
 
-What holds at every moment, wherever this is stopped and whatever other programs write meanwhile:
+Nothing is remembered from one run to the next but the lines of NOTE, one for each old folder that is done. Until there
+is one, dsun asks again and this begins again, from the old folder's files as they are. What holds at every moment,
+wherever this is stopped and whatever other programs write meanwhile:
  A. The old folder is only read.
- B. In the new folder this makes folders, and writes, renames and removes nothing but its own files (own, PREPARING,
-    READY, NOTE). A file of the player's gets its name there in one step (put), whole, and only if the name is free.
-    Nothing ever takes one back, so there is no question whose a file is.
- C. No file of the player's gets its name before all of them are whole on that drive, each as the old folder had it
-    at one moment when nobody was writing it. Until then a stop leaves nothing, and the copy starts afresh (clear).
- D. From then on (READY has its name) the copy is decided. A stop or an error only puts off the rest: the next run, or
-    dsun's next start, goes on from there (place), before either version starts, and the old folder is not asked again.
-    What can't be put in place yet, as on a drive that is off, stays whole and is tried at every start; the player may
-    start without it.
- E. This removes no bytes of the player's that the new folder doesn't have in place: a file whose name is another's
-    already is kept beside that one, as "Older version - ...", unless the two are the same. (In front, as the Loader's
-    "Replaced - ": it takes "Page 1 slot 01 - ....SAV" for its own copy of that slot, and removes a second one. But for
-    a map: the mods bring maps of their own under the same names, and a second one would be loaded beside the first.)
- F. NOTE has the old folder's line only once every file is in place, or was and somebody removed it. A line cut off is
-    none.
-The steps are prepare (up to READY) and place. NOTE is locked throughout, so a second dsun waits, and finds it done.
+ B. In the new folder this makes folders and new files, and adds lines to NOTE. It writes over nothing, moves nothing and
+    removes nothing, but a file that this very run made and hasn't given its name yet (Own, which knows it by its number
+    on the drive and its bytes). One that a stop leaves stays there, as "....tmp": nobody can tell whose it is any more.
+ C. A file of the player's gets its name in one step, whole, and only if the name is free. If it is another's, the file
+    is kept beside that one (names_for).
+ D. No file gets its name before all are whole on that drive, each as the old folder had it at one moment when nobody was
+    writing it: a copy that fails for want of room, or for a locked folder, leaves nothing of it.
+ E. A folder or a file that can't be reached is not one that isn't there. The old folder's files are looked up anew each
+    time, and an error is an error, as is one of the drive's when the files are flushed to it.
+ F. NOTE gets its line only after every file of the old folder was found in the new one, both read again and the same byte
+    for byte. So whatever was lost, changed or cut short on the way is copied again, and at worst there are two of it.
+    With --rest, for a drive that is gone for good, the player starts without some: that is never noted as done.
 
---done is dsun's name for the old folder, as bytes. Without --from only a copy that is decided is gone on with. The
-exit codes: 0 done; 1 not copied, nothing is changed; 3 the same, since a map's test from the area editor was cut short
-in the old one: the player's own saves wait in its folder, and its Loader puts them back at its next start (the mod's
-dsloader/areatest.py); 4 the same, since a program is writing there, or plays the old one; 5 decided but not all in place.
+--done is dsun's name for the old folder, as bytes. --mod is for a data folder: the mod that came with the program, put in
+the new folder first (start_mod.sync), so that its own maps have their names. The exit codes: 0 done; 1 not copied; 3 not
+yet, since a map's test from the area editor was cut short in the old one: the player's own saves wait in its folder, and
+its Loader puts them back at its next start (the mod's dsloader/areatest.py); 4 not yet, since a program is writing there,
+or plays the old one; 5 not yet, since some of the old one's files can't be reached.
 """
 import argparse
 import contextlib
 import errno
 import hashlib
-import json
 import os
 import re
 import secrets
@@ -44,49 +42,32 @@ import stat
 import sys
 import time
 
-from start_mod import inside
+import start_mod
 
 FOLDERS = ('Named saves', 'Named saves (Wake of the Ravager)', 'Journal', 'area-test-saves')
 PENDING = 'area-test-saves/saves.json'        # (the saves an old one is to put back)
+ITEMS = 'dos/RAVITEMS.GFF'
 OWN_MAPS = ('areas/sl', 'areas/wotr')         # (the player's among the mod's own, which the new folder has)
-PREPARING, READY, NOTE = 'carrying-over.json', 'carrying-over-ready.json', 'carried-over.txt'
+NOTE = 'carried-over.txt'
 GAME_LOCK = 'game.lock'                       # (the old Loader's, held while it plays: its launch.GAME_LOCK)
 LOCK_AT, LOCK_WAIT = 1 << 20, 60              # (Windows locks bytes: the Loader's own place, far past a file's lines; seconds)
 TRIES, PAUSE = 5, 1                           # (for a file that is being written: a save takes a moment)
 
 
-class NotCopied(OSError):
-    """Nothing is copied, and nothing is changed."""
-    code = 1
-
-
-class Waits(NotCopied):
+class Waits(OSError):
     code = 3
 
 
-class Busy(NotCopied):
+class Busy(OSError):
     code = 4
 
 
-class Unfinished(OSError):
-    """The copy is decided, but not all files are in place."""
+class Unreachable(OSError):
     code = 5
 
 
 def path(root, rel):
     return os.path.join(root, *rel.split('/'))
-
-
-def within(rel):
-    """Is REL, from LIST, a path that stays in its folder? (On Linux a save's name may have a colon in it.)"""
-    return isinstance(rel, str) and (inside(rel) if os.name == 'nt' else '\0' not in rel and not {'', '.', '..'} & set(rel.split('/')))
-
-
-def is_file(at):
-    try:
-        return stat.S_ISREG(os.stat(at).st_mode)
-    except (FileNotFoundError, NotADirectoryError):
-        return False
 
 
 def there(at):
@@ -98,73 +79,6 @@ def there(at):
         return False
 
 
-def names(folder):
-    try:
-        return sorted(os.listdir(folder))
-    except (FileNotFoundError, NotADirectoryError):
-        return []
-
-
-def walk(root, top):
-    """The files under ROOT's folder TOP, as paths from ROOT with forward slashes. A folder may be a link, but one that
-    leads back up is left out."""
-    def unreadable(error):                    # (os.walk passes over a folder it can't read)
-        if not isinstance(error, (FileNotFoundError, NotADirectoryError)):
-            raise error
-    for folder, dirs, files in os.walk(os.path.join(root, top), onerror=unreadable, followlinks=True):
-        here = os.path.realpath(folder) + os.sep
-        dirs[:] = sorted(name for name in dirs if not here.startswith(os.path.realpath(os.path.join(folder, name)) + os.sep))
-        yield from (os.path.relpath(os.path.join(folder, name), root).replace(os.sep, '/') for name in sorted(files))
-
-
-def theirs(old):
-    """The player's files in the mod's folder OLD."""
-    out = [name for name in names(old) if name == 'settings.json' or name.startswith('settings.json.bad')] + ['dos/RAVITEMS.GFF']
-    for top in FOLDERS:
-        out += walk(old, top)
-    out += [f'{top}/{name}' for top in OWN_MAPS for name in names(path(old, top)) if name.lower().endswith('.json')]
-    return [rel for rel in out if not rel.endswith(('.tmp', '.lock')) and is_file(path(old, rel))]
-
-
-def patiently(do, *args):
-    """DO(*ARGS), tried for two seconds on Windows, where a virus scanner holds a file just written for a moment."""
-    for left in range(20 if os.name == 'nt' else 0, -1, -1):
-        try:
-            return do(*args)
-        except PermissionError:
-            if not left:
-                raise
-            time.sleep(0.1)
-
-
-def flush(folder):
-    """The names in FOLDER on the disk itself, for a computer that stops (Windows sees to it alone)."""
-    if os.name == 'nt':
-        return
-    fd = os.open(folder, os.O_RDONLY)
-    try:
-        os.fsync(fd)
-    except OSError:                           # (a drive that can't)
-        pass
-    finally:
-        os.close(fd)
-
-
-def copy(at, to):
-    """The file AT copied to TO, a new one, down to the disk, with its time but not its rights (a read-only file could
-    not be removed on Windows); the digest of what was read."""
-    was, held = os.stat(at), hashlib.sha256()
-    with open(at, 'rb') as f, open(to, 'xb') as t:
-        while part := f.read(1 << 20):
-            held.update(part)
-            t.write(part)
-        t.flush()
-        os.fsync(t.fileno())
-    with contextlib.suppress(OSError):        # (a drive that keeps no such time)
-        os.utime(to, ns=(was.st_atime_ns, was.st_mtime_ns))
-    return held.hexdigest()
-
-
 def digest(at):
     held = hashlib.sha256()
     with open(at, 'rb') as f:
@@ -173,17 +87,9 @@ def digest(at):
     return held.hexdigest()
 
 
-def same(a, b):
-    return is_file(a) and is_file(b) and digest(a) == digest(b)
-
-
-def being_written(old, rel):
-    """Has a program OLD's file REL open to write in it, as far as the system can tell? A save half written looks whole
-    otherwise, if its writer pauses. (A network drive may refuse every file so: also the Loader's own, then.)"""
-    return refused(path(old, rel)) and not refused(path(old, 'dsloader/__init__.py'))
-
-
-def refused(at):
+def being_written(at):
+    """Has a program the file AT open to write in it, as far as the system can tell? A save half written looks whole
+    otherwise, if its writer pauses."""
     if os.name == 'nt':
         import ctypes
         from ctypes import wintypes
@@ -206,181 +112,272 @@ def refused(at):
     try:                                      # (Linux gives no lease to read on a file that is open to be written)
         fcntl.fcntl(fd, fcntl.F_SETSIG, signal.SIGURG)    # (one who opens it just now is told so by a signal: one that does nothing)
         return bool(fcntl.fcntl(fd, fcntl.F_SETLEASE, fcntl.F_RDLCK) or fcntl.fcntl(fd, fcntl.F_SETLEASE, fcntl.F_UNLCK))    # (given back at once)
-    except OSError as e:                      # (another's file, or a drive without leases: not known)
-        return e.errno == errno.EAGAIN
+    except OSError as e:                      # (else another's file, or a drive without leases: not known)
+        return e.errno == errno.EAGAIN and not shared_drive(fd)
     finally:
         os.close(fd)
 
 
-def put(whole, to):
-    """The file WHOLE given the name TO in the same folder; FileExistsError if there is one of that name, however
-    lately it came."""
-    if os.name == 'nt':
-        return patiently(os.rename, whole, to)    # (Windows' own never writes over one)
-    try:
-        os.link(whole, to)
-    except FileExistsError:
-        raise
-    except OSError as e:                      # (a drive without links, as a memory card's: the system's own way to say it)
-        import ctypes
+def shared_drive(fd):
+    """Is FD's file on a Windows share, whose driver gives Linux no lease on any file, written or not?"""
+    dev = os.fstat(fd).st_dev
+    with contextlib.suppress(OSError), open('/proc/self/mountinfo', encoding='utf-8', errors='replace') as f:
+        for line in f:
+            if line.split()[2] == f'{os.major(dev)}:{os.minor(dev)}':
+                return line.split(' - ')[1].split()[0] in ('cifs', 'smb3')
+    return False
+
+
+class Old:
+    """The old folder ROOT. REST: the files that can't be reached are left out (LOST), and the others are looked up."""
+    def __init__(self, root, rest=False):
+        self.root, self.rest, self.lost = root, rest, []
+
+    def names(self, folder=''):
+        """What is in its folder FOLDER, which is there. (An empty one in its own place is where a drive was.)"""
         try:
-            rename = ctypes.CDLL(None, use_errno=True).renameat2
-        except (AttributeError, OSError):
-            raise e from None
-        if rename(-100, os.fsencode(whole), -100, os.fsencode(to), 1):    # (AT_FDCWD, RENAME_NOREPLACE)
-            error = ctypes.get_errno()
-            raise OSError(error, os.strerror(error), to) from None
-    else:
-        os.unlink(whole)
+            names = sorted(os.listdir(path(self.root, folder)))
+        except (FileNotFoundError, NotADirectoryError) as e:
+            if folder:
+                raise Busy(f'a folder went away meanwhile: {e}') from e    # (looked up again: it may be all that did)
+            names = []
+        if not names and not folder:
+            raise Unreachable(f'{self.root} is gone')
+        return names
 
-
-def remove(at):
-    try:
-        patiently(os.remove, at)
-    except OSError:
-        if os.path.lexists(at):               # (else it never came to be: its folder is none, or the name is too long)
+    def kind(self, rel):
+        """What its REL is, a name found there: the kind in os.stat's number, or 0 if it is a link to a drive that is off."""
+        at = path(self.root, rel)
+        try:
+            return stat.S_IFMT(os.stat(at).st_mode)
+        except PermissionError:
             raise
+        except OSError as e:
+            if not there(at):
+                raise Busy(f'{at} went away meanwhile') from e
+            if not self.rest:
+                raise Unreachable(f"{at} can't be reached: {e}") from e
+            self.lost.append(at)
+            return 0
 
+    def spelled(self, rel):
+        """The ways REL is spelled there, its own first: in any case, as in a mod from Windows on a drive that tells them
+        apart (#432)."""
+        found = ['']
+        for part in rel.split('/'):
+            found = [folder + name for folder in found for name in sorted(self.names(folder.rstrip('/')), key=lambda name: name != part)
+                     if name.lower() == part.lower()]
+            if part != rel.split('/')[-1]:
+                found = [folder + '/' for folder in found if self.kind(folder) == stat.S_IFDIR]
+        return found
 
-def own(token, rel, what=''):
-    """This copy's own name (TOKEN's) beside the file REL. It has REL's name in it: a folder that can't take that, for
-    its letters or its length, is found out before the copy is decided, and a damaged READY can be done without."""
-    return f'{rel}.{token}{what}.tmp'
-
-
-def above(rel):
-    """The folders REL is in, the outermost first."""
-    parts = rel.split('/')
-    return ['/'.join(parts[:n]) for n in range(1, len(parts))]
-
-
-def read_list(new, name):
-    """The copy that the file NAME, PREPARING or READY, is of: 'from' the old folder, 'done' its line for NOTE in hex,
-    'token' what tells this copy's own files, 'files' the player's, 'folders' the ones they go in, each with its number
-    on the drive. None without one that can be read as such."""
-    try:
-        with open(os.path.join(new, name), encoding='utf-8') as f:
-            last = json.load(f)
-        good = (isinstance(last['from'], str) and isinstance(bytes.fromhex(last['done']), bytes) and re.fullmatch('[0-9a-f]{12}', last['token'])
-                and isinstance(last['files'], list) and all(map(within, last['files'])) and isinstance(last['folders'], dict))
-    except (FileNotFoundError, ValueError, KeyError, TypeError):
-        return None
-    return last if good else None
-
-
-def decided(new):
-    """The copies that are decided and not done: READY's. Where that is damaged, by the names of their files: those with
-    a copy's own name are whole."""
-    if not there(os.path.join(new, READY)):
-        return []
-    last = read_list(new, READY)
-    if last:
-        return [last]
-    for top in FOLDERS:
-        if there(path(new, top)):
-            os.stat(path(new, top))           # (an error for a link to a drive that is off: its files can't be found now)
-    found = {}
-    for rel in names(new) + [rel for top in (*FOLDERS, *OWN_MAPS, 'dos') for rel in walk(new, top)]:
-        name = re.fullmatch(r'(.+)[.]([0-9a-f]{12})[.]tmp', rel, re.DOTALL)
-        if name:
-            found.setdefault(name[2], []).append(name[1])
-    return [{'from': '', 'done': '', 'token': token, 'files': files, 'folders': {}} for token, files in found.items()]
-
-
-def clear(new):
-    """A copy that stopped before it was decided: its own files removed."""
-    last = read_list(new, PREPARING)
-    for rel in last['files'] if last else ():
-        remove(path(new, own(last['token'], rel, '.part')))
-        remove(path(new, own(last['token'], rel)))
-    remove(os.path.join(new, PREPARING))
-
-
-def write_list(new, last):
-    with open(os.path.join(new, PREPARING), 'x', encoding='utf-8') as f:
-        json.dump(last, f)
-        f.flush()
-        os.fsync(f.fileno())
-
-
-def prepare(old, new, line):
-    """The player's files in OLD, copied whole beside their places in NEW. READY has its name once all are."""
-    rels = theirs(old)
-    if os.path.lexists(path(old, PENDING)):   # (after the look: one that comes later makes another list below)
-        raise Waits(f"{old} has saves of the player's to put back first ({PENDING})")
-    files = [rel for rel in rels if not (rel.startswith(OWN_MAPS) and there(path(new, rel)))]
-    folders = sorted({folder for rel in files for folder in above(rel)})
-    for folder in folders:
-        os.makedirs(path(new, folder), exist_ok=True)
-    last = {'from': os.path.abspath(old), 'done': line.hex(), 'token': secrets.token_hex(6), 'files': files,
-            'folders': {folder: os.stat(path(new, folder)).st_ino for folder in folders}}
-    write_list(new, last)
-    held = {}
-    for rel in files:
-        part = path(new, own(last['token'], rel, '.part'))
-        held[rel] = copy(path(old, rel), part)
-        put(part, path(new, own(last['token'], rel)))    # (as place does: a drive where that can't be done is found out here)
-    for rel, was in held.items():             # (all of them again, now that all are copied: they are of one moment)
-        if being_written(old, rel) or digest(path(old, rel)) != was or being_written(old, rel):
-            raise Busy(f'{path(old, rel)} is being written')
-    if theirs(old) != rels:
-        raise Busy(f'{old} changed as it was copied')
-    for folder in ['', *folders]:
-        flush(path(new, folder))
-    patiently(os.rename, os.path.join(new, PREPARING), os.path.join(new, READY))
-
-
-def place(new, note):
-    """The files of a copy that is decided given their names, and its line added to NOTE; how many files."""
-    n, wrong = 0, None
-    try:
-        for last in decided(new):
-            line = bytes.fromhex(last['done'])
-            if line and line in lines_of(note):    # (it was stopped just before READY went)
+    def walk(self, top, chain=()):
+        """The files under its folder TOP, as paths from there with forward slashes. A folder may be a link, but one that
+        leads back up, or to one it is in already (CHAIN), is left out."""
+        here = os.path.realpath(path(self.root, top))
+        chain = (*chain, here)
+        for name in self.names(top):
+            if name.endswith(('.tmp', '.lock')):
                 continue
-            flush(new)
-            for rel in last['files']:
-                try:
-                    n += place_one(new, last, rel)
-                except OSError as e:          # (the others are put in place all the same)
-                    wrong = wrong or e
-            if wrong:
-                raise wrong
-            for folder in last['folders']:
-                if there(path(new, folder)):
-                    flush(path(new, folder))
-            if line and not any(is_file(path(last['from'], rel)) and not there(path(new, rel)) for rel in last['files']):
-                finish(note, line)            # (else somebody removed one meanwhile: it is copied afresh)
-        remove(os.path.join(new, READY))
-    except OSError as e:
-        raise Unfinished(f'not all in place in {new}: {e}') from e
-    return n
+            kind = self.kind(f'{top}/{name}')
+            if kind == stat.S_IFREG:
+                yield name
+            elif kind == stat.S_IFDIR:
+                real = os.path.realpath(path(self.root, f'{top}/{name}'))
+                if real not in chain and not here.startswith(os.path.join(real, '')):
+                    yield from (f'{name}/{rel}' for rel in self.walk(f'{top}/{name}', chain))
 
+    def theirs(self):
+        """The player's files there, each with its name in the new one."""
+        self.lost, out = [], {}
+        if there(path(self.root, PENDING)):
+            raise Waits(f"{self.root} has saves of the player's to put back first ({PENDING})")
+        settings = sorted((name for name in self.names() if re.match(r'settings\.json($|\.bad)', name, re.I)), key=lambda name: name != name.lower())
+        for rel in settings + self.spelled(ITEMS):
+            if self.kind(rel) == stat.S_IFREG and not rel.endswith(('.tmp', '.lock')):
+                out[rel] = rel.lower() if rel in settings else ITEMS
+        for folder in (*FOLDERS, *OWN_MAPS):
+            for top in self.spelled(folder):
+                if self.kind(top) == stat.S_IFDIR:
+                    out.update({f'{top}/{rel}': f'{folder}/{rel}' for rel in self.walk(top)
+                                if folder not in OWN_MAPS or '/' not in rel and rel.lower().endswith('.json')})
+        return out
 
-def place_one(new, last, rel):
-    """The copy LAST's file REL given its name in NEW; whether it was."""
-    whole, at = path(new, own(last['token'], rel)), path(new, rel)
-    if not there(whole):                      # (it was put in place before the stop, and may be gone since)
-        if not there(at):
-            for folder in above(rel):         # (or this is not where it was put: a drive that is off)
-                if not there(path(new, folder)):
-                    break
-                if os.stat(path(new, folder)).st_ino != last['folders'].get(folder):
-                    raise OSError(errno.ENODEV, 'another folder is in its place', path(new, folder))
-        return False
-    folder, name = os.path.split(at)
-    for n in range(1000):
-        to = at if not n else os.path.join(folder, f"Older version{'' if n == 1 else f' {n}'} - {name}")
+    def files(self):
+        """The same, each with its digest too; Busy if a program has one open to write."""
+        out = {}
         try:
-            put(whole, to)
-            return True
-        except FileExistsError:               # (somebody's: it stays)
-            if same(whole, to):
-                remove(whole)
-                return False
-    raise FileExistsError(errno.EEXIST, 'no name left', at)
+            for rel, name in self.theirs().items():
+                out[rel] = name, digest(path(self.root, rel))
+                if being_written(path(self.root, rel)):
+                    raise Busy(f'{path(self.root, rel)} is being written')
+        except (FileNotFoundError, NotADirectoryError) as e:
+            raise Busy(f'a file went away meanwhile: {e}') from e
+        return out
 
 
+# ---- the new folder
+def patiently(do, *args):
+    """DO(*ARGS), tried for two seconds on Windows, where a virus scanner holds a file just written for a moment."""
+    for left in range(20 if os.name == 'nt' else 0, -1, -1):
+        try:
+            return do(*args)
+        except PermissionError:
+            if not left:
+                raise
+            time.sleep(0.1)
+
+
+def flush(at):
+    """The file AT, or the names in the folder AT, on the disk itself, for a computer that stops. (Windows gives no handle
+    for that but to who writes: Own has flushed its files, and the names are Windows' to see to.)"""
+    if os.name == 'nt':
+        return
+    fd = os.open(at, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    except OSError as e:
+        if e.errno not in (errno.EINVAL, errno.ENOTSUP, errno.ENOSYS, errno.EBADF):    # (a drive that has no such thing)
+            raise
+    finally:
+        os.close(fd)
+
+
+def rename(at, to):
+    """In one step, and never over another file: Windows' own does that, and Linux where it is asked to."""
+    if os.name == 'nt':
+        return os.rename(at, to)
+    import ctypes
+    do = getattr(ctypes.CDLL(None, use_errno=True), 'renameat2', None)
+    if not do or do(-100, os.fsencode(at), -100, os.fsencode(to), 1):    # (AT_FDCWD, RENAME_NOREPLACE)
+        error = ctypes.get_errno() if do else errno.ENOSYS
+        raise OSError(error, os.strerror(error), to)
+
+
+class Own:
+    """A file this run makes: the file SOURCE copied to AT, a new one, down to the disk, with its time but not its rights (a
+    read-only file could not be removed on Windows)."""
+    def __init__(self, source, at):
+        self.at, held = at, hashlib.sha256()
+        was = os.stat(source)
+        with open(source, 'rb') as f, open(at, 'xb', buffering=0) as t:
+            self.number = os.fstat(t.fileno())
+            try:
+                while part := memoryview(f.read(1 << 20)):
+                    while part:
+                        n = t.write(part)
+                        held.update(part[:n])
+                        part = part[n:]
+                os.fsync(t.fileno())
+                bad = None
+            except OSError as e:
+                bad = e
+        self.held = held.hexdigest()
+        if bad:
+            self.remove()
+            raise bad
+        with contextlib.suppress(OSError):    # (a drive that keeps no such time)
+            os.utime(at, ns=(was.st_atime_ns, was.st_mtime_ns))
+
+    def still(self):
+        """Is it the file this run made, with the bytes it wrote?"""
+        return there(self.at) and os.path.samestat(os.lstat(self.at), self.number) and patiently(digest, self.at) == self.held
+
+    def remove(self):
+        with contextlib.suppress(OSError):    # (then it is left there)
+            if self.still():
+                patiently(os.remove, self.at)
+
+    def name(self, to):
+        """It gets the name TO in the same folder; FileExistsError if there is one of that name, however lately it came."""
+        if not self.still():
+            raise Busy(f'{self.at} was changed')
+        try:
+            patiently(rename, self.at, to)
+        except OSError as e:
+            if os.name == 'nt' or e.errno not in (errno.EINVAL, errno.ENOSYS, errno.ENOTSUP):
+                raise
+            os.link(self.at, to)              # (a drive that can't: a second name, and the first removed)
+            self.remove()
+
+
+def names_for(rel):
+    """The names the old folder's file REL may have in the new one, the best first. Its own, then beside another's of that
+    name: "Older version - " stands in front, as the Loader's "Replaced - ", since it takes "Page 1 slot 01 - ....SAV" for
+    its own copy of that slot, and removes a second one. A map gets an end besides that the mod doesn't load: the mods
+    bring maps of their own under the same names, and both would be there."""
+    yield rel
+    folder, name = rel.rpartition('/')[::2]
+    for n in range(1, 1000):
+        yield (folder and folder + '/') + f"Older version{'' if n == 1 else f' {n}'} - {name}" + ('.kept' if folder in OWN_MAPS else '')
+
+
+def find(old, new, rel, held):
+    """The name in NEW of the file with the digest HELD that would be REL there, and True; or the first free one for it, and
+    False. One that is only a link into the old folder is none: it goes when that does."""
+    for name in names_for(rel):
+        at = path(new, name)
+        if not there(at):
+            return name, False
+        if os.path.isfile(at) and not in_old(old, new, at) and patiently(digest, at) == held:
+            return name, True
+    raise OSError(errno.EEXIST, 'no name left', path(new, rel))
+
+
+def in_old(old, new, at):
+    """Is AT, a path in NEW, really in OLD? (NEW itself may be in a folder of OLD's.)"""
+    old, new, at = (os.path.join(os.path.realpath(p), '') for p in (old.root, new, at))
+    return at.startswith(old) and not at.startswith(new)
+
+
+def carry(old, new):
+    """Every file of the player's in OLD put in NEW but those that are there; how many."""
+    made, n = {}, 0
+    files = old.files()
+    try:
+        for rel, (name, held) in files.items():
+            if not find(old, new, name, held)[1]:
+                to = path(new, f'{name}.{secrets.token_hex(6)}.tmp')
+                os.makedirs(os.path.dirname(to), exist_ok=True)
+                if in_old(old, new, os.path.dirname(to)):
+                    raise OSError(errno.EINVAL, 'this folder is the old one', os.path.dirname(to))
+                try:
+                    made[rel] = Own(path(old.root, rel), to)
+                except FileNotFoundError as e:
+                    raise Busy(f'a file went away meanwhile: {e}') from e
+        if old.files() != files or any(own.held != files[rel][1] for rel, own in made.items()):
+            raise Busy(f'{old.root} changed as it was copied')
+        for rel, own in made.items():
+            while True:
+                name, done = find(old, new, *files[rel])
+                if done:
+                    break
+                with contextlib.suppress(FileExistsError):    # (somebody's, just now: it stays)
+                    own.name(path(new, name))
+                    n += 1
+                    break
+        flush_all(new, [find(old, new, *file)[0] for file in files.values()])
+        if old.files() != files or not all(find(old, new, *file)[1] for file in files.values()):
+            raise Busy(f'{old.root} or {new} changed as it was copied')
+        return n
+    finally:
+        for own in made.values():
+            own.remove()
+
+
+def flush_all(new, names):
+    """NEW's files NAMES on the disk, and the names themselves: also those a run before this one put there."""
+    folders = {new}
+    for name in names:
+        with contextlib.suppress(FileNotFoundError):    # (it is missed in a moment)
+            flush(path(new, name))
+        while name := name.rpartition('/')[0]:
+            folders.add(path(new, name))
+    for folder in folders:
+        flush(folder)
+
+
+# ---- one at a time, and once
 def lock(fd, wait=LOCK_WAIT):
     """FD's file held by this process alone until it is closed, for up to WAIT seconds of another's. On a drive that
     has no locks, nothing."""
@@ -418,72 +415,80 @@ def not_playing(old):
         yield
 
 
+@contextlib.contextmanager
+def the_note(new):
+    """NOTE, open and locked throughout, so a second dsun waits, and finds it done. A link, or a file with a second name, is
+    refused: what is written there would be in a file of the player's."""
+    at = os.path.join(new, NOTE)
+    def plain(got):
+        if not stat.S_ISREG(got.st_mode) or got.st_nlink > 1:
+            raise OSError(errno.EINVAL, 'not a file of its own', at)
+        return got
+    if there(at):
+        plain(os.lstat(at))
+    fd = os.open(at, os.O_RDWR | os.O_CREAT | os.O_APPEND | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOINHERIT', 0), 0o666)
+    with os.fdopen(fd, 'a+b', buffering=0) as note:
+        lock(fd)
+        if not os.path.samestat(plain(os.lstat(at)), plain(os.fstat(fd))):
+            raise Busy(f'{at} was changed')
+        yield note
+
+
 def lines_of(note):
-    """The lines of NOTE, the open file. What a stop left of one after them is cut off, or the next would make it whole
-    (#417)."""
+    """NOTE's whole lines, and what a stop left of one after them."""
     note.seek(0)
-    text = note.read()
-    whole = text[:text.rfind(b'\n') + 1]
-    if whole != text:
-        note.truncate(len(whole))
-    return whole.split(b'\n')[:-1]
+    *lines, rest = note.read().split(b'\n')
+    return lines, rest
 
 
 def finish(note, line):
-    """LINE added to NOTE: whole, or it is as it was."""
-    lines_of(note)
-    size = note.seek(0, os.SEEK_END)
-    try:
-        if note.write(line + b'\n') != len(line) + 1:
-            raise OSError(errno.ENOSPC, 'no room for the note that the files are copied')
-        os.fsync(note.fileno())
-    except OSError:
-        note.truncate(size)
-        raise
+    """LINE added to NOTE. After one that was cut off comes a zero, which no folder's name has, or it would be a whole one
+    now (#417). (settle_older_mod reads it the same way.)"""
+    text = (b'\0\n' if lines_of(note)[1] else b'') + line + b'\n'
+    if note.write(text) != len(text):
+        raise OSError(errno.ENOSPC, 'no room for the note that the files are copied')
+    os.fsync(note.fileno())
 
 
-def carry_once(old, new, line):
-    """What is left of a copy that was decided, then the one from OLD (None for none) unless NOTE has its LINE; how many
-    files are put in place."""
-    with open(os.path.join(new, NOTE), 'a+b', buffering=0) as note:
-        lock(note.fileno())
-        n = place(new, note)
-        clear(new)
-        if old is None or line in lines_of(note):
-            return n
+def carry_once(old, new, line, rest=False):
+    """The copy from OLD, unless NOTE has its LINE; how many files are put in place. REST: what can be reached of them, and
+    then it is no more done than before."""
+    old = Old(old, rest)
+    with the_note(new) as note:
+        if line in lines_of(note)[0]:
+            return 0
         for left in range(TRIES - 1, -1, -1):
             try:
-                with not_playing(old):
-                    prepare(old, new, line)
+                with not_playing(old.root):
+                    n = carry(old, new)
                 break
-            except OSError as e:
-                clear(new)
-                if not left or not isinstance(e, Busy):
+            except Busy:
+                if not left:
                     raise
             time.sleep(PAUSE)
-        n += place(new, note)
-        if line not in lines_of(note):
-            raise Unfinished(f'files were removed in {new} meanwhile')
+        if old.lost:
+            raise Unreachable(f"{n} files copied, but not all could be reached: {', '.join(old.lost)}")
+        finish(note, line)
         return n
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Copy the player's files from an older Obsidian Edition's folder.")
+    ap.add_argument('--from', dest='old', required=True)
     ap.add_argument('--to', dest='new', required=True)
-    ap.add_argument('--from', dest='old')
-    ap.add_argument('--done', type=bytes.fromhex, help='the line for carried-over.txt once all is copied, in hex')
+    ap.add_argument('--done', type=bytes.fromhex, required=True, help='the line for carried-over.txt once all is copied, in hex')
+    ap.add_argument('--mod', help='the mod that came with the program, where the new folder is its copy')
+    ap.add_argument('--rest', action='store_true', help="copy what can be reached, though something can't (still 5)")
     a = ap.parse_args(argv)
-    if (a.old is None) != (a.done is None):
-        ap.error('--from and --done go together')
     try:
-        if a.old is not None and not os.path.isdir(a.old):
-            raise NotCopied(f'{a.old} is gone')
         os.makedirs(a.new, exist_ok=True)
-        n = carry_once(a.old, a.new, a.done)
+        if a.mod:
+            start_mod.sync(a.mod, a.new)
+        n = carry_once(a.old, a.new, a.done, a.rest)
     except OSError as e:
         print(f'not copied: {e}', file=sys.stderr)
         return getattr(e, 'code', 1)
-    print(f"{n} files of the player's copied to {a.new}" + (f' from {a.old}' if a.old else ''), file=sys.stderr)
+    print(f"{n} files of the player's copied to {a.new} from {a.old}", file=sys.stderr)
     return 0
 
 

@@ -118,6 +118,28 @@ class Sync(Case):
                 for name in left:
                     self.assertEqual((self.home / name).read_text(), 'mine', name)
 
+    def test_saves_that_wait_to_be_put_back(self):
+        """#422: what a map's test from the area editor put aside, the player's items and the note of a copy are the player's,
+        whichever list names them: none, one that can't be read, or an older start's own."""
+        left = {'area-test-saves/0.sav': 'the release folder', 'area-test-saves/saves.json': 'the release folder', 'dos/RAVITEMS.GFF': 'x',
+                'carried-over.txt': 'x', 'Named saves (Wake of the Ravager)/a/one.sav': 'x'}
+        mine = {name: 'mine' for name in left}
+        for listed in (None, b'\xff\xfe\x00', '\n'.join(['SOURCE.txt', 'dsloader/__main__.py', *left]).encode()):
+            with self.subTest(listed=listed):
+                shutil.rmtree(self.home, ignore_errors=True)
+                (self.mod / 'FILES.txt').unlink(missing_ok=True)
+                self.put(self.mod, {'SOURCE.txt': 'one', **left, **({'FILES.txt': listed} if listed else {})})
+                self.put(self.home, mine)
+                start_mod.sync(str(self.mod), str(self.home))
+                stamp = self.home / (start_mod.STAMP + '.files')
+                self.assertEqual(set(json.loads(stamp.read_text())) & set(left), set())
+                stamp.write_text(json.dumps(json.loads(stamp.read_text()) + list(left)))
+                for name in left:
+                    (self.mod / name).unlink()
+                self.put(self.mod, {'SOURCE.txt': 'two'})
+                start_mod.sync(str(self.mod), str(self.home))
+                self.assertEqual({name: (self.home / name).read_text() for name in left}, mine)
+
     def test_a_list_that_names_files_outside_the_mods_folder(self):
         """A FILES.txt, or the copy's own list, with ../ in it copied and deleted files beside the data folder."""
         mine = {'data/dsun.ini': 'mine', 'outside.txt': 'mine'}
