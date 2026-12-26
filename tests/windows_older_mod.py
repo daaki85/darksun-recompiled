@@ -119,9 +119,8 @@ class Place:
 
 
 def end_all():
-    for h, t, n, pid, r in windows():
-        if n.lower() in ('dsun.exe', 'python.exe', 'pythonw.exe') and pid != os.getpid():
-            subprocess.run(['taskkill', '/F', '/T', '/PID', str(pid)], capture_output=True)
+    for name in ('dsun.exe', 'pythonw.exe', 'dsun.exe'):          # (the start screen's program first: it tells of a Loader that stops)
+        subprocess.run(['taskkill', '/F', '/IM', name], capture_output=True)
     time.sleep(2)
 
 
