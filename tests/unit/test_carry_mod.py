@@ -4,6 +4,7 @@ import contextlib
 import errno
 import io
 import itertools
+import linecache
 import os
 from pathlib import Path
 import re
@@ -16,6 +17,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 import carry_mod  # noqa: E402
+import new_file  # noqa: E402
 
 SAVE = 'Named saves/one.sav'
 MINE = {'settings.json': '{"mine": 1}', SAVE: 'original game', 'Named saves (Wake of the Ravager)/b/two.sav': 'two ' * 9}
@@ -34,11 +36,12 @@ class At:
         self.n, self.do, self.lines = n, do, 0
 
     def __call__(self, frame, event, arg):
-        if frame.f_code.co_filename != carry_mod.__file__:
+        if frame.f_code.co_filename not in (carry_mod.__file__, new_file.__file__):
             return None
         if event == 'line':
             self.lines += 1
             if self.n and self.lines >= self.n:
+                self.line = linecache.getline(frame.f_code.co_filename, frame.f_lineno)
                 self.act()
         return self
 
@@ -76,6 +79,8 @@ class Watch:
             return
         def ours(at):
             at = os.path.abspath(os.fsdecode(at))
+            if name == 'os.link' and at.startswith('/proc/self/fd/') or name == 'open' and args[2] & getattr(os, 'O_TMPFILE', 0) == getattr(os, 'O_TMPFILE', -1):
+                return True                   # (one that has no name yet)
             return at.startswith(str(cls.roots[1]) + os.sep) and OWN.fullmatch(os.path.basename(at))
         if name == 'open' and isinstance(args[0], (str, bytes)) and args[2] & (os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND):
             cls.wrong += [] if ours(args[0]) else [(name, args)]
@@ -86,7 +91,7 @@ class Watch:
 
 
 sys.addaudithook(Watch.event)
-real_rename = carry_mod.rename
+real_rename, real_nameless, real_second = new_file.rename, new_file.nameless, new_file.second_name
 
 
 def renamed(at, to):                          # (on Linux by a call of the system's that Python tells nobody of)
@@ -94,7 +99,11 @@ def renamed(at, to):                          # (on Linux by a call of the syste
     real_rename(at, to)
 
 
-carry_mod.rename = renamed
+new_file.rename = renamed
+
+
+def cannot(*a):
+    raise OSError(errno.EPERM, 'not here')
 
 
 def put(root, files):
@@ -202,10 +211,27 @@ class CarryMod(unittest.TestCase):
         finally:
             setattr(where, name, real)
 
+    @contextlib.contextmanager
+    def on_a_drive(self, links=True, renames=True):
+        """On Linux one that has no nameless files (a network's), or no second names either (FAT), nor a rename that is never
+        over another."""
+        new_file.nameless = lambda folder: None
+        new_file.second_name = real_second if links else cannot
+        new_file.rename = renamed if renames else cannot
+        try:
+            yield
+        finally:
+            new_file.nameless, new_file.second_name, new_file.rename = real_nameless, real_second, renamed
+
+    def every_drive(self):
+        return [contextlib.nullcontext(), *(self.on_a_drive(*a) for a in ((), (False,), (False, False)) if os.name != 'nt')]
+
     # ---- another program writes in the new folder
     def test_a_save_written_there_meanwhile_stays(self):
         """#409, at every line; its bytes the same as the copy's, or not."""
-        for text in ('played here', MINE[SAVE]):
+        for text, drive in (('played here', self.every_drive()[0]), (MINE[SAVE], self.every_drive()[-1])):
+            drive.__enter__()
+            self.addCleanup(drive.__exit__, None, None, None)
             for n in range(1, self.lines() + 1, STEP):
                 old, new = self.folders()
                 before = []
@@ -250,20 +276,34 @@ class CarryMod(unittest.TestCase):
             self.assertEqual((got[SAVE], got['Named saves/moved.sav']), ('save B', 'save A'), n)
 
     def test_what_happens_to_its_own_files_after_a_stop(self):
-        """#425, #426: taken away or cut short by a cleaning program, or the disk. They count for nothing."""
+        """#425, #426: taken away or cut short by a cleaning program, or the disk. They count for nothing. On Linux's own drives,
+        and on Windows, there are none."""
+        for n, _, new in self.every_stop():
+            self.assertEqual(list(new.rglob('*.tmp')), [], n)
+        if os.name != 'nt':
+            with self.on_a_drive():
+                self.what_happens_to_its_own_files_after_a_stop()
+
+    def what_happens_to_its_own_files_after_a_stop(self):
         for n, old, new in self.every_stop():
             left, cut = list(new.rglob('*.tmp')), n % 2
-            for at in left:
-                at.write_text('co') if cut else at.unlink()
+            for at in left:                                              # (one more name of a save that has its own by now: only removed)
+                at.write_text('co') if cut and at.stat().st_nlink == 1 else at.unlink()
+            left = [at for at in left if at.exists()]
             self.assertEqual(self.carry(old, new), 0)
             self.assertEqual(self.files(new), MINE, n)
-            self.assertEqual({at.read_text() for at in left if cut}, {'co'} if cut and left else set(), n)
+            self.assertEqual({at.read_text() for at in left}, {'co'} if left else set(), n)
             self.assertTrue(self.noted(old, new))
 
+    @unittest.skipIf(os.name == 'nt', 'nobody can there')
     def test_its_own_files_changed_under_its_hands(self):
-        """Each at every line, another program's file in its place: that one stays, and the save is copied all the same."""
-        found = 0
-        for text in ('independent', MINE[SAVE][:3]):
+        """Each at every line, another program's file in its place: that one stays, and the save is copied all the same. Only just
+        before the line that removes the name it goes: Linux has no way to remove a file but by its name (new_file.py)."""
+        found, removed = 0, set()
+        for text, links in (('independent', True), (MINE[SAVE][:3], False)):
+            drive = self.on_a_drive(links)
+            drive.__enter__()
+            self.addCleanup(drive.__exit__, None, None, None)
             for n in range(1, self.lines() + 1, STEP):
                 old, new = self.folders()
                 theirs = []
@@ -272,40 +312,62 @@ class CarryMod(unittest.TestCase):
                         at.unlink()
                         at.write_text(text)
                         theirs.append(at)
-                self.assertEqual(self.carry(old, new, At(n, write)), 0, n)
+                at = At(n, write)
+                self.assertEqual(self.carry(old, new, at), 0, n)
                 got = self.files(new, all=True)
                 self.all_there(MINE, got, n)
-                if theirs:
+                if theirs and text not in got.values():
+                    removed.add(at.line.strip())
+                elif theirs:
                     found += 1
-                    self.assertIn(text, got.values(), n)
         self.assertGreater(found, 50 // STEP)
+        self.assertLessEqual(removed, {'os.remove(self.at)'})
 
     def test_a_name_of_its_own_that_another_program_has(self):
         """#429: it wasn't made by the copy, so it isn't removed."""
         real, carry_mod.secrets.token_hex = carry_mod.secrets.token_hex, lambda n: '0' * 12
+        drive = self.every_drive()[-1]
         try:
-            put(self.new, {SAVE + '.000000000000.tmp': 'independent'})
-            self.assertEqual(self.carry(self.old, self.new), 1)
-            self.assertEqual(self.files(self.new, all=True), {SAVE + '.000000000000.tmp': 'independent'})
+            with drive:
+                put(self.new, {SAVE + '.000000000000.tmp': 'independent'})
+                self.assertEqual(self.carry(self.old, self.new), 1)
+                self.assertEqual(self.files(self.new, all=True), {SAVE + '.000000000000.tmp': 'independent'})
         finally:
             carry_mod.secrets.token_hex = real
         self.assertEqual(self.carry(self.old, self.new), 0)
         self.assertEqual(self.files(self.new, all=True), {**MINE, SAVE + '.000000000000.tmp': 'independent'})
 
+    @unittest.skipIf(os.name == 'nt', 'nobody can there')
     def test_only_the_very_file_it_made_is_its_own(self):
         """Another's in its place, though with the same bytes, or its own with other bytes in it: neither named nor removed."""
         put(self.new, {'from': 'mine'})
         at = self.new / 'x.000000000000.tmp'
         for change in (lambda: replace(self.new, {at.name: 'mine'}), lambda: replace(self.new, {at.name: 'other'}), lambda: at.write_text('other')):
-            own = carry_mod.Own(str(self.new / 'from'), str(at))
-            self.assertTrue(own.still())
-            change()
-            there = at.read_text()
-            with self.assertRaises(carry_mod.Busy):
-                own.name(str(self.new / 'x'))
-            own.remove()
-            self.assertEqual((at.read_text(), (self.new / 'x').exists()), (there, False))
-            at.unlink()
+            for drive in self.every_drive()[1:]:
+                with drive:
+                    own = carry_mod.Own(str(self.new / 'from'), str(at))
+                    self.assertTrue(own.ours() and own.whole())
+                    change()
+                    there = at.read_text()
+                    with self.assertRaises(FileNotFoundError):
+                        own.name(str(self.new / 'x'))
+                    own.close()
+                self.assertEqual((at.read_text(), (self.new / 'x').exists()), (there, False))
+                at.unlink()
+
+    @unittest.skipUnless(os.name == 'nt', 'Linux gives it no name')
+    def test_nobody_else_has_its_own_files(self):
+        """#438 on Windows: while it is made no other program can write in it, take its name or remove it."""
+        put(self.new, {'from': 'mine', 'other': 'other'})
+        at = self.new / 'x.tmp'
+        own = carry_mod.Own(str(self.new / 'from'), str(at))
+        for do in (lambda: at.write_text('other'), at.unlink, lambda: os.replace(self.new / 'other', at), lambda: os.rename(at, self.new / 'y')):
+            self.assertRaises(PermissionError, do)
+        own.name(str(self.new / 'x'))
+        self.assertEqual(self.files(self.new, all=True), {'from': 'mine', 'other': 'other', 'x': 'mine'})
+        self.assertEqual(int((self.new / 'x').stat().st_mtime), int((self.new / 'from').stat().st_mtime))
+        carry_mod.Own(str(self.new / 'from'), str(at)).close()
+        self.assertFalse(at.exists())
 
     def test_files_and_lists_that_look_like_a_copy_s_own(self):
         """#428, #430, #433: nothing left there is read or moved, whatever its name."""
@@ -404,7 +466,7 @@ class CarryMod(unittest.TestCase):
                 carry_mod.os.fsync = real
             wrong.append(code)
             self.assertEqual([at for at in self.files(new, all=True) if at.endswith('.tmp')], [])
-            if fails <= len(MINE):
+            if fails <= len(MINE) + 1:                                   # (the first is the note's room)
                 self.assertEqual((code, self.files(new)), (1, {}))
             self.assertEqual(self.carry(old, new), 0)
             self.assertEqual(self.files(new, all=True), MINE)
@@ -464,8 +526,36 @@ class CarryMod(unittest.TestCase):
         class Full(io.FileIO):
             def write(self, text):
                 return super().write(text[:5])
-        with Full(self.new / 'note', 'a+') as note, self.assertRaises(OSError):
-            carry_mod.finish(note, b'/some/where')
+        put(self.new, {'note': '/other\n/cut'})
+        with Full(self.new / 'note', 'r+') as note, self.assertRaises(OSError), carry_mod.room_for(note, b'/some/where'):
+            self.fail()
+        self.assertEqual((self.new / 'note').read_text(), '/other\n/cut')
+
+    def test_a_note_whose_last_step_fails(self):
+        """It isn't noted then, and where that can't be undone the line is there, for dsun to find (settle_older_mod)."""
+        for undone in (True, False):
+            old, new = self.folders()
+            def last(real):
+                def finish(note, at):
+                    carry_mod.finish = real
+                    note.truncate = lambda *a: (_ for _ in ()).throw(OSError()) if not undone else type(note).truncate(note, *a)
+                    with self.patched(carry_mod.os, 'fsync', lambda real: lambda fd: (_ for _ in ()).throw(OSError(errno.EIO, 'it failed'))):
+                        real(note, at)
+                return finish
+            with self.patched(carry_mod, 'finish', last):
+                self.assertEqual(self.carry(old, new), 1)
+            self.assertEqual(self.noted(old, new), not undone)
+            self.assertEqual(self.carry(old, new), 0)
+            self.assertEqual(self.files(new), MINE)
+
+    @unittest.skipUnless(os.path.exists('/dev/full'), 'no such device')
+    def test_a_log_there_is_no_room_for(self):
+        """The exit code tells what was done all the same."""
+        for code in (0, 4):
+            with open('/dev/full', 'w') as full, open(self.old / SAVE) if code == 0 else open(self.old / SAVE, 'a'):
+                self.assertEqual(subprocess.run([sys.executable, carry_mod.__file__, '--from', self.old, '--to', self.new, '--done',
+                                                 os.fsencode(self.old).hex()], stderr=full).returncode, code)
+            shutil.rmtree(self.new)
 
     @unittest.skipIf(os.name == 'nt', 'an open file is not moved there')
     def test_a_note_changed_as_it_is_opened(self):
@@ -500,7 +590,7 @@ class CarryMod(unittest.TestCase):
                 put(other, {'Journal/one.json': 'j'})
                 (new / carry_mod.NOTE).write_bytes(before + cut)
                 self.assertEqual(self.carry(other, new), 0)
-                self.assertEqual((new / carry_mod.NOTE).read_bytes(), before + cut + b'\0\n' + os.fsencode(other) + b'\n')
+                self.assertEqual((new / carry_mod.NOTE).read_bytes(), before + cut + b'\0\n' + os.fsencode(other) + b'\n\n')
                 self.assertFalse(self.noted(self.old, new))
                 self.assertEqual(self.carry(self.old, new), 0)
                 self.assertEqual(self.files(new), {**MINE, 'Journal/one.json': 'j'})
@@ -628,6 +718,7 @@ class CarryMod(unittest.TestCase):
             self.assertEqual(self.carry(self.old, self.new), 0)
         self.assertEqual(self.files(self.new), MINE)
 
+    @unittest.skipIf(os.name == 'nt', 'nobody can there')
     def test_a_copy_damaged_before_the_first_has_its_name(self):
         """#440: none gets one then."""
         looks = []
@@ -637,29 +728,37 @@ class CarryMod(unittest.TestCase):
                 looks.append(1)
                 if len(looks) == 2:
                     self.assertEqual(self.files(self.new), {})
-                    next(self.new.glob(SAVE + '.*.tmp')).write_text('co')
+                    for at in self.new.glob(SAVE + '.*.tmp'):
+                        at.write_text('co')
                 return got
             return look
         named = []
         def names(real):
             return lambda own, to: (named.append(len(looks)), real(own, to))
-        with self.patched(carry_mod.Old, 'files', files), self.patched(carry_mod.Own, 'name', names):
+        with self.every_drive()[-1], self.patched(carry_mod.Old, 'files', files), self.patched(carry_mod.Own, 'name', names):
             self.assertEqual(self.carry(self.old, self.new), 0)
         self.assertEqual(self.files(self.new), MINE)
         self.assertGreater(min(named), 2)
 
+    @unittest.skipIf(os.name == 'nt', 'nobody can there')
     def test_a_copy_changed_in_the_moment_it_gets_its_name(self):
-        """#438: another program's file has the name then, and the save is there too."""
-        done = []
-        def renames(real):
-            def swapped(at, to):
-                if to == str(self.new / SAVE) and not done:
-                    done.append(replace(self.new, {os.path.relpath(at, self.new): 'other'}))
-                real(at, to)
-            return swapped
-        with self.patched(carry_mod, 'rename', renames):
-            self.assertEqual(self.carry(self.old, self.new), 0)
-        self.assertEqual(self.files(self.new), {**MINE, SAVE: 'other', OLDER: MINE[SAVE]})
+        """#438: the save gets it all the same, and the other program's file stays. Where only a rename can name it (FAT) that
+        one has the name then, and the save is there too."""
+        for links, at_last in ((True, {SAVE: MINE[SAVE]}), (False, {SAVE: 'other', OLDER: MINE[SAVE]})):
+            old, new = self.folders()
+            done = []
+            def swap(real):
+                def swapped(at, to):
+                    if to == str(new / SAVE) and not done:
+                        done.append(next(new.glob(SAVE + '.*.tmp')))
+                        replace(new, {os.path.relpath(done[0], new): 'other'})
+                    real(at, to)
+                return swapped
+            with self.on_a_drive(links), self.patched(new_file, 'second_name' if links else 'rename', swap):
+                self.assertEqual(self.carry(old, new), 0)
+            got = self.files(new, all=True)
+            self.assertEqual('other' in got.values(), True)
+            self.assertEqual({name: text for name, text in got.items() if not name.endswith('.tmp')}, {**MINE, **at_last})
 
     def test_saves_to_put_back_turn_up_meanwhile(self):
         """#396, and in any case (#432)."""
@@ -899,28 +998,20 @@ class CarryMod(unittest.TestCase):
             self.assertEqual(self.files(new), MINE)
 
     @unittest.skipIf(os.name == 'nt', "Windows' own rename does it on every drive")
-    def test_a_drive_that_cannot_rename_so(self):
-        """An older network drive: the file is still put there whole, and never over another's."""
-        def cannot(at, to):
-            raise OSError(errno.EINVAL, 'not here')
-        carry_mod.rename = cannot
-        try:
-            self.assertEqual(self.carry(self.old, self.new), 0)
-            self.assertEqual(self.files(self.new, all=True), MINE)
-        finally:
-            carry_mod.rename = renamed
-        for rename in (cannot, renamed):
-            carry_mod.rename = rename
-            try:
-                put(self.new, {'a': 'mine', 'b': 'theirs'})
-                own = carry_mod.Own(str(self.new / 'a'), str(self.new / 'c'))
+    def test_drives_that_can_do_less(self):
+        """A memory card, a network drive: the file is still put there whole, and never over another's."""
+        for drive in self.every_drive()[1:]:
+            with drive:
+                old, new = self.folders()
+                self.assertEqual(self.carry(old, new), 0)
+                self.assertEqual(self.files(new, all=True), MINE)
+                put(new, {'a': 'mine', 'b': 'theirs'})
+                own = carry_mod.Own(str(new / 'a'), str(new / 'c'))
                 with self.assertRaises(FileExistsError):
-                    own.name(str(self.new / 'b'))
-                own.remove()
-            finally:
-                carry_mod.rename = renamed
-            self.assertEqual((self.new / 'b').read_text(), 'theirs')
-            self.assertFalse((self.new / 'c').exists())
+                    own.name(str(new / 'b'))
+                own.close()
+                self.assertEqual((new / 'b').read_text(), 'theirs')
+                self.assertFalse((new / 'c').exists())
 
     def test_folders_that_are_links(self):
         """Their saves are copied too, and one that leads back up, or two to each other, is not walked for ever."""
@@ -951,11 +1042,37 @@ class CarryMod(unittest.TestCase):
         self.assertIn('0 files', second[0].communicate(timeout=30)[1])
         self.assertEqual((second[0].returncode, self.files(self.new)), (0, MINE))
 
-    def test_a_name_the_new_folder_cannot_take(self):
-        """Found out before any file has its name."""
-        put(self.old, {'Named saves/' + 'n' * 250: 'long'})
-        self.assertEqual(self.carry(self.old, self.new), 1)
-        self.assertEqual(self.files(self.new), {})
+    def test_folders_whose_names_end_as_files_left_out_do(self):
+        more = {'Named saves/before the fight.lock/a.sav': 'a', 'Journal/old.tmp/b.json': 'b', 'areas/sl/my/isle.json': 'isle',
+                'areas/wotr/Older version - isle.json.kept': 'older'}
+        put(self.old, more)
+        self.assertEqual(self.carry(self.old, self.new), 0)
+        self.assertEqual(self.files(self.new), {**MINE, **more})
+
+    @unittest.skipIf(os.name == 'nt', 'Windows has no paths that long')
+    def test_names_as_long_as_a_drive_takes(self):
+        long = {f'Named saves/{"n" * 251}.sav': 'one', f'Named saves/{"д" * 125}.sav': 'two', f'Journal/a.{"e" * 250}': 'three'}
+        put(self.old, long)
+        put(self.new, {name: 'another' for name in long})
+        self.assertEqual(self.carry(self.old, self.new), 0)
+        got = self.files(self.new)
+        self.assertEqual(sorted(got.values()), sorted([*MINE.values(), *long.values(), *['another'] * 3]))
+        self.assertEqual(self.carry(self.old, self.new), 0)
+        self.assertEqual(self.files(self.new), got)
+
+    def test_a_folder_that_links_in_both_lead_to(self):
+        """The same one: what is there is there. One of the old one's under another name in the new one: no copy into itself."""
+        for at, code in (('Named saves', 0), ('Named saves/b', 1)):
+            old, new = self.folders()
+            far = old.parent / 'far'
+            put(far, {'a.sav': 'a', 'copied-from.json': '{}', 'Page 1 slot 01 - x.SAV': 'x'})
+            shutil.rmtree(old / 'Named saves')
+            (old / at).parent.mkdir(exist_ok=True)
+            lead(old / at, far)
+            lead(new / 'Named saves', far)
+            for _ in range(2):
+                self.assertEqual(self.carry(old, new), code)
+                self.assertEqual(self.files(far), {'a.sav': 'a', 'copied-from.json': '{}', 'Page 1 slot 01 - x.SAV': 'x'})
 
     def test_an_old_folder_that_is_gone_is_not_a_copy_done(self):
         shutil.rmtree(self.old)

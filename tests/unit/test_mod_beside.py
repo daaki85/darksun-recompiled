@@ -178,6 +178,19 @@ class ModBeside(unittest.TestCase):
         self.assertTrue((own / 'called.json').exists())
         self.assertEqual(self.here(own), MINE)
 
+    def test_a_copy_that_is_noted_but_ends_with_an_error(self):
+        """It is done: the old one, played once more, would keep what is saved in it then."""
+        old, own = self.versions()
+        shutil.copytree(TOOLS, self.program / 'builder/tools', ignore=shutil.ignore_patterns('__pycache__'))
+        shutil.copytree(TOOLS.parent / 'runtime', self.program / 'builder/runtime')
+        at = self.program / 'builder/tools/carry_mod.py'
+        self.assertIn('    os._exit(main())', at.read_text())
+        at.write_text(at.read_text().replace('    os._exit(main())', '    main()\n    os._exit(1)'))
+        log = self.pick()
+        self.assertTrue((own / 'called.json').exists(), log)
+        self.assertFalse((old / 'called.json').exists())
+        self.assertEqual(self.here(own), MINE)
+
     def test_files_changed_in_the_old_one_after_a_copy_that_failed_are_copied_as_they_are_now(self):
         """#395: the old one is played after a copy that failed, and the next copy kept what the first had put there."""
         old, own = self.versions()
@@ -204,12 +217,12 @@ class ModBeside(unittest.TestCase):
             real(file, to)
             named.append(to)
         carry_mod.Own.name = stops
-        carry_mod.Own.remove, remove = lambda file: None, carry_mod.Own.remove
+        carry_mod.Own.close, close = lambda file: None, carry_mod.Own.close
         try:
             with self.assertRaises(KeyboardInterrupt):
                 self.carry(old, own)
         finally:
-            carry_mod.Own.name, carry_mod.Own.remove = real, remove
+            carry_mod.Own.name, carry_mod.Own.close = real, close
         self.assertEqual(len(self.here(own)), 4)
 
     def test_a_copy_cut_off_is_asked_about_again(self):
@@ -361,11 +374,11 @@ class ModBeside(unittest.TestCase):
         self.assertEqual((own / 'dos' / 'DSUNLOG.EXE').read_text(), 'x')
         (own / 'Journal' / 'one.json').unlink()
         (own / 'carried-over.txt').unlink()
-        real, carry_mod.rename = carry_mod.rename, lambda *a: (_ for _ in ()).throw(OSError('full'))
+        real, carry_mod.Own.name = carry_mod.Own.name, lambda *a: (_ for _ in ()).throw(OSError('full'))
         try:
             self.assertEqual(self.carry(old, own), 1)
         finally:
-            carry_mod.rename = real
+            carry_mod.Own.name = real
         self.assertEqual(list((own / 'Journal').iterdir()), [])
 
     def test_the_mod_that_came_with_the_program_is_last(self):
