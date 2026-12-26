@@ -328,6 +328,8 @@ static int dos_canonical(const char *p, char *canon, size_t n)
     return 1;
 }
 
+static int controls(const char *name) { while (*name) if ((unsigned char)*name++ < ' ') return 1; return 0; }
+
 int dos_host_path(const char *dos, char *out, size_t n, int must_exist)
 {
     const char *p = dos;
@@ -354,7 +356,9 @@ int dos_host_path(const char *dos, char *out, size_t n, int must_exist)
         while (*p && *p != '\\') part[k++] = *p++;
         part[k] = 0;
         if (*p) p++;
-        if (strchr(part, ':') || device_name(part)) {   /* (no file, whatever Windows would open: safe_names.h) */
+        /* (no file, whatever Windows would open: safe_names.h. Nor one with a control character in its name, which DOS refuses:
+         * Wake of the Ravager makes one from an unset name at each change of area, and never closed it) */
+        if (strchr(part, ':') || device_name(part) || controls(part)) {
             g_path_error = *p || !must_exist ? 3 : 2;
             out[0] = 0;
             return 0;

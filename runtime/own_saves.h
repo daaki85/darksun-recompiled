@@ -10,7 +10,7 @@
  *     error 5, "access denied", rather than take the save for gone, or fill its place with an older one.
  *  C. A save that another program put there since the game opened its own is not written over: it is moved aside,
  *     "SAVE01.SAV.other". The game folder's own saves, under a saves folder, are only read.
- *     DARKRUN.GFF, the game as it runs, is no save: it is written in place (is_running).
+ *     DARKRUN.GFF and DARKSAVE.GFF are no saves: they are written in place, as DOS does (is_running, docs/DESIGN.md's table).
  *  D. The note that the game folder's save is deleted (SAVE01.SAV.deleted) is only ever written where there is none, or
  *     another such note. It holds the save's size, time and checksum.
  * What no program can rule out: on Windows, and on the few drives of Linux that can't swap two files, one that another
@@ -478,11 +478,12 @@ static void other_spellings(const char *at)
 }
 
 /* DARKRUN.GFF is the game as it runs, no save: the games make it anew at each load and keep it open, and the mod reads it
- * meanwhile (what its world map shows). So it is written in place; only where it is is a save's. */
+ * meanwhile (what its world map shows). DARKSAVE.GFF, what a new game starts from, is one the games only read. Both are written
+ * in place; only where they are is a save's. */
 static int is_running(const char *at)
 {
     const char *name = strrchr(at, '/');
-    return name && !strcasecmp(name + 1, "DARKRUN.GFF");
+    return name && (!strcasecmp(name + 1, "DARKRUN.GFF") || !strcasecmp(name + 1, "DARKSAVE.GFF"));
 }
 
 static int copy_save(const char *from, const char *to, Mark *m, Mark *made);

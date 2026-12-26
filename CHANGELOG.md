@@ -419,6 +419,10 @@ writes past the end of its memory moves only the bytes that fit. Nothing needs b
 `runtime/main.c`, `plain_name` in `runtime/iso.c`, `guest_room` and `dos_canonical` in `runtime/dos.c` (a name's last dots and spaces are dropped, as DOS does;
 Windows' device names are no files: `runtime/safe_names.h`), `inside` in `tools/start_mod.py`, each with its tests.
 
+**Wake of the Ravager on Linux: no more empty files with a nonsense name.** At each change of area the game makes a file from a name it never set. DOS and
+Windows refuse such a name; on Linux an empty file was left in the game's folder and stayed open, so some 45 areas into one sitting no save or area could have been
+opened any more. It is refused now, as in DOS (`controls` in `runtime/dos.c`). A file of that kind already there (`\203X\024`, 0 bytes) can be deleted.
+
 **A save is always a whole one** (both games, with the mod or without). The games write over the old save as they go, so a full disk or a crash in the
 middle left neither. What a game writes now goes to a new file, which takes the save's place in one step when it is all on the disk; until then
 the old one stays. A drive that failed once could have an older save from the game's folder put over a newer one, a rename write over a save, a deleted
