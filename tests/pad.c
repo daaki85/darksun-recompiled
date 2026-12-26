@@ -29,6 +29,16 @@ static void run(int ms)
     }
 }
 
+/* A button's event as SDL queues it: several can wait for one look. */
+static void raw(int b, int down)
+{
+    SDL_Event e = { .type = down ? SDL_CONTROLLERBUTTONDOWN : SDL_CONTROLLERBUTTONUP };
+    e.cbutton.button = (Uint8)b;
+    e.cbutton.state = (Uint8)down;
+    e.cbutton.which = SDL_JoystickInstanceID(pretend());
+    SDL_PushEvent(&e);
+}
+
 static void press(const char *name, const char *want)
 {
     pad_pretend_button(name, 1); run(80);
@@ -111,14 +121,18 @@ int main(void)
     pad_pretend_button("dpleft", 0); run(300); assert(!strcmp(got, "+Down -Down "));
     pad_pretend_button("dpdown", 0); run(60);
     /* a tap pressed and let go while a slow picture was drawn (#381) */
-    for (int down = 1; down >= 0; down--) {
-        SDL_Event tap = { .type = down ? SDL_CONTROLLERBUTTONDOWN : SDL_CONTROLLERBUTTONUP };
-        tap.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
-        tap.cbutton.state = (Uint8)down;
-        tap.cbutton.which = SDL_JoystickInstanceID(pretend());
-        SDL_PushEvent(&tap);
-    }
+    raw(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 1); raw(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 0);
     run(300); assert(!strcmp(got, "+Right -Right "));
+    /* two such taps are two steps, each its own way; a third press goes on as a hold */
+    raw(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 1); raw(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 0);
+    raw(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 1); raw(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 0);
+    run(300); assert(!strcmp(got, "+Right -Right +Right -Right "));
+    raw(SDL_CONTROLLER_BUTTON_DPAD_LEFT, 1); raw(SDL_CONTROLLER_BUTTON_DPAD_LEFT, 0);
+    raw(SDL_CONTROLLER_BUTTON_DPAD_DOWN, 1); raw(SDL_CONTROLLER_BUTTON_DPAD_DOWN, 0);
+    raw(SDL_CONTROLLER_BUTTON_DPAD_UP, 1);
+    run(150); assert(!strcmp(got, "+Left -Left +Down -Down +Up -Up "));
+    raw(SDL_CONTROLLER_BUTTON_DPAD_UP, 0);
+    run(300); assert(!got[0]);
     /* a quick diagonal looked at only after its first button, whatever is let go first */
     for (int late = 0; late < 2; late++) {
         const PadLook *l = &look;
@@ -164,6 +178,29 @@ int main(void)
     look = game;
     run(40); assert(count("-Left Alt") == 1 && count("-I") == 1);
 
+    /* let go in the game's last look before the page: the game has the release within that look */
+    SDL_Event e;
+    look.fight = 1;
+    for (int lost = 0; lost < 2; lost++) {
+        pad_pretend_button("leftshoulder", 1); run(60); assert(count("+^Tab") == 1);
+        if (lost) { SDL_Event gone = { .type = SDL_WINDOWEVENT }; gone.window.event = SDL_WINDOWEVENT_FOCUS_LOST; SDL_PushEvent(&gone); }
+        else raw(SDL_CONTROLLER_BUTTON_LEFTSHOULDER, 0);
+        int ups = 0;
+        while (pad_poll(win, &look, &e)) ups += e.type == SDL_KEYUP;
+        assert(ups == 2);                                                         /* Tab and Shift */
+        look = page;
+        while (pad_wait(win, &look, &e, 40)) assert(e.type != SDL_KEYUP);
+        look = game; look.fight = 1;
+        pad_pretend_button("leftshoulder", 0); run(40); assert(!strstr(got, "+"));
+    }
+    look = game;
+    /* a way still waiting for its step when a page opens is gone after it */
+    pad_pretend_button("dpup", 1); run(15); assert(!got[0]);
+    look = page; run(20); pad_pretend_button("dpup", 0); run(40);
+    look = game; run(300); assert(!strstr(got, "+"));
+    raw(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 1); raw(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 0);
+    run(300); assert(!strcmp(got, "+Right -Right "));
+
     /* a second controller taken away lets go of what is held on it alone (#385) */
     int second = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0);
     SDL_Joystick *j2 = SDL_JoystickOpen(second);
@@ -179,7 +216,6 @@ int main(void)
     look = page;
 
     /* the wait: nothing for as long as asked, a press at once, and the pointer moves while it waits */
-    SDL_Event e;
     Uint64 t = SDL_GetTicks64();
     while (pad_wait(win, &look, &e, 100)) ;
     assert(SDL_GetTicks64() - t >= 90);

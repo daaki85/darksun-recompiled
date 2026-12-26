@@ -48,10 +48,13 @@ static struct {
     int walk; Uint64 walk_due; int walk_sent; /* the D-pad's way, and its next step */
     int pressed;                              /* the D-pad's buttons pressed since dpad_steps looked, let go again or not */
     int unsent;                               /* those of a way that waits for its second button, no step made yet */
+    Uint8 taps[16]; int ntaps;                /* the D-pad let go with a step still to make: the buttons of each such tap */
+    int queued;                               /* events of ours went into SDL's queue since it was last read to its end */
     int leader_want; Uint64 leader_at;
     Uint64 turn_due;                          /* the right stick's next turn of a page's list */
 } P;
 
+static void queue(SDL_Event *e) { SDL_PushEvent(e); P.queued = 1; }
 static float axis(int a) { return P.axis[a]; }
 static int trigger(int a) { return axis(a) >= TRIGGER_AT; }
 
@@ -66,7 +69,7 @@ static void push_key(SDL_Window *win, SDL_Scancode s, int down, int shift)
     e.key.keysym.scancode = s;
     e.key.keysym.sym = SDL_GetKeyFromScancode(s);
     e.key.keysym.mod = shift ? KMOD_LSHIFT : KMOD_NONE;
-    SDL_PushEvent(&e);
+    queue(&e);
 }
 
 static void push_motion(SDL_Window *win)
@@ -77,7 +80,7 @@ static void push_motion(SDL_Window *win)
     e.motion.timestamp = SDL_GetTicks();
     e.motion.windowID = SDL_GetWindowID(win);
     e.motion.x = P.at_x; e.motion.y = P.at_y;
-    SDL_PushEvent(&e);
+    queue(&e);
 }
 
 static void send(SDL_Window *win, Send s, int down)
@@ -98,7 +101,7 @@ static void send(SDL_Window *win, Send s, int down)
         e.button.state = down ? SDL_PRESSED : SDL_RELEASED;
         e.button.clicks = 1;
         e.button.x = P.at_x; e.button.y = P.at_y;
-        SDL_PushEvent(&e);
+        queue(&e);
     } else if (s.kind == WHEEL && down) {
         SDL_Event e;
         SDL_zero(e);
@@ -107,7 +110,7 @@ static void send(SDL_Window *win, Send s, int down)
         e.wheel.windowID = SDL_GetWindowID(win);
         e.wheel.y = s.code;
         e.wheel.direction = SDL_MOUSEWHEEL_NORMAL;
-        SDL_PushEvent(&e);
+        queue(&e);
     }
 }
 
@@ -225,11 +228,39 @@ static void end(SDL_Window *win, const PadLook *look, int b)
     P.sent[b].kind = NOTHING;
 }
 
+static int way_of(int buttons);
+
+/* The D-pad's buttons held to walk or to nudge the pointer (those held with the right trigger sent a key). */
+static int walking(void)
+{
+    int held = 0;
+    for (int b = SDL_CONTROLLER_BUTTON_DPAD_UP; b <= SDL_CONTROLLER_BUTTON_DPAD_RIGHT; b++)
+        if (P.down[b] && P.sent[b].kind == NOTHING) held |= DPAD(b);
+    return held;
+}
+
+static void no_steps(void) { P.walk = P.pressed = P.unsent = P.ntaps = 0; }
+
+/* The D-pad's last button let go: a step still to make is a tap of its own, whatever is pressed before the next
+ * look at it, and the next press starts anew. */
+static void tapped(void)
+{
+    int buttons = P.pressed | P.unsent;
+    if (!way_of(buttons)) buttons = P.pressed;
+    if (way_of(buttons) && P.ntaps < (int)SDL_arraysize(P.taps)) P.taps[P.ntaps++] = (Uint8)buttons;
+    P.walk = P.pressed = P.unsent = 0;
+}
+
 static void button(SDL_Window *win, const PadLook *look, int b, int down)
 {
     if (b < 0 || b >= NBUTTONS || P.down[b] == down) return;
     P.down[b] = (Uint8)down;
-    if (!down) { end(win, look, b); return; }
+    if (!down) {
+        int walked = is_dpad(b) && P.sent[b].kind == NOTHING;
+        end(win, look, b);
+        if (walked && !walking()) tapped();
+        return;
+    }
     if (is_dpad(b)) {
         P.pointing = 0;
         if (look->place == PAD_GAME && !trigger(SDL_CONTROLLER_AXIS_TRIGGERRIGHT)) { P.pressed |= DPAD(b); return; }   /* (dpad_steps) */
@@ -247,7 +278,7 @@ static void let_go(SDL_Window *win, const PadLook *look)
     SDL_zeroa(P.axis);
     SDL_zeroa(P.axis_of);
     SDL_zeroa(P.down_on);
-    P.walk = P.pressed = P.unsent = 0;                      /* (Alt: tick, with the trigger back) */
+    no_steps();                              /* (Alt: tick, with the trigger back) */
 }
 
 /* The way some of the D-pad's buttons point, 1 to 9 as the rows of a number pad from the top; 0 none. */
@@ -259,43 +290,15 @@ static int way_of(int buttons)
     return dx || dy ? 1 + (dy + 1) * 3 + (dx + 1) : 0;
 }
 
-/* The D-pad on the map: a step the way it points, the diagonals too, and another every STEP_MS. Off it, and in a
- * fight, where the games' arrow keys do nothing: the pointer a little that way. */
-static void dpad_steps(SDL_Window *win, const PadLook *look, SDL_Rect r, Uint64 now)
+/* One step of the D-pad's, and when the next is due: on the map the game's own key; off it, and in a fight, where
+ * the games' arrow keys do nothing, the pointer a little that way. */
+static void step(SDL_Window *win, const PadLook *look, SDL_Rect r, int way, Uint64 now)
 {
     static const SDL_Scancode keys[3][3] = {
         { SDL_SCANCODE_HOME, SDL_SCANCODE_UP, SDL_SCANCODE_PAGEUP },
         { SDL_SCANCODE_LEFT, SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_RIGHT },
         { SDL_SCANCODE_END, SDL_SCANCODE_DOWN, SDL_SCANCODE_PAGEDOWN },
     };
-    int held = 0, pressed = P.pressed;
-    P.pressed = 0;
-    if (look->place == PAD_GAME)
-        for (int b = SDL_CONTROLLER_BUTTON_DPAD_UP; b <= SDL_CONTROLLER_BUTTON_DPAD_RIGHT; b++)
-            if (P.down[b] && P.sent[b].kind == NOTHING) held |= DPAD(b);
-    int way = way_of(held), was = P.walk, was_sent = P.walk_sent;
-    P.walk = way;
-    if (look->place != PAD_GAME) return;
-    if (pressed & ~held) {                       /* pressed and let go between two looks: a step all the same (#381) */
-        way = way_of(held | pressed | P.unsent);     /* (with a first button still waiting: its diagonal) */
-        if (!way) way = way_of(held | pressed);
-        P.unsent = 0;
-        if (!way) return;
-    } else if (way != was && pressed) {          /* a new way: a moment first, for a diagonal's second button */
-        P.walk_sent = 0;
-        P.unsent = held;
-        P.walk_due = now + SETTLE_MS;
-        return;
-    } else if (way != was) {                     /* only let go: a tap too short for its step makes it now, and the
-                                                  * end of a diagonal is no step of its own (#380) */
-        P.walk_sent = 1;
-        P.unsent = 0;
-        P.walk_due = now + STEP_MS;
-        if (was_sent || !was) return;
-        way = was;
-    } else if (!way || (now < P.walk_due && !(pressed && was_sent))) return;
-    P.walk_sent = 1;
-    P.unsent = 0;
     int dx = (way - 1) % 3 - 1, dy = (way - 1) / 3 - 1;
     if (look->map && !look->fight) {
         SDL_Scancode s = keys[dy + 1][dx + 1];
@@ -308,6 +311,38 @@ static void dpad_steps(SDL_Window *win, const PadLook *look, SDL_Rect r, Uint64 
         put(win, SDL_clamp(P.x + dx * d, r.x, r.x + r.w - 1), SDL_clamp(P.y + dy * d, r.y, r.y + r.h - 1));
         P.walk_due = now + 40;
     }
+}
+
+/* The D-pad in the game: a step the way it points, the diagonals too, and another every STEP_MS while it is held. */
+static void dpad_steps(SDL_Window *win, const PadLook *look, SDL_Rect r, Uint64 now)
+{
+    if (look->place != PAD_GAME) return;
+    for (int i = 0; i < P.ntaps; i++) step(win, look, r, way_of(P.taps[i]), now);
+    P.ntaps = 0;
+    int held = walking(), pressed = P.pressed, way = way_of(held), was = P.walk, was_sent = P.walk_sent;
+    P.pressed = 0;
+    P.walk = way;
+    if (pressed & ~held) {                       /* one pressed and let go beside another that is held (#381) */
+        way = way_of(held | pressed | P.unsent);
+        if (!way) way = way_of(held | pressed);
+        P.unsent = 0;
+        if (!way) return;
+    } else if (way != was && pressed) {          /* a new way: a moment first, for a diagonal's second button */
+        P.walk_sent = 0;
+        P.unsent = held;
+        P.walk_due = now + SETTLE_MS;
+        return;
+    } else if (way != was) {                     /* one of two let go: a diagonal too short for its step makes it now,
+                                                  * and its end is no step of its own (#380) */
+        P.walk_sent = 1;
+        P.unsent = 0;
+        P.walk_due = now + STEP_MS;
+        if (was_sent || !was) return;
+        way = was;
+    } else if (!way || (now < P.walk_due && !(pressed && was_sent))) return;
+    P.walk_sent = 1;
+    P.unsent = 0;
+    step(win, look, r, way, now);
 }
 
 /* The right stick: in the game the pointer is held at the picture's edge that way, which scrolls the map in every
@@ -342,6 +377,7 @@ static void play(void);
 static void tick(SDL_Window *win, const PadLook *look)
 {
     play();
+    if (look->place != PAD_GAME) no_steps();     /* (no way of the map's is left over for after a page) */
     Uint64 now = SDL_GetTicks64();
     if (!win || now - P.last < 8) return;
     float seconds = SDL_min(now - P.last, 50) / 1000.0f;
@@ -351,7 +387,7 @@ static void tick(SDL_Window *win, const PadLook *look)
         int alt = trigger(SDL_CONTROLLER_AXIS_TRIGGERLEFT);
         if (alt != P.alt) { push_key(win, SDL_SCANCODE_LALT, alt, 0); P.alt = alt; }
     }
-    if (!busy() && !P.pressed && !P.down[SDL_CONTROLLER_BUTTON_DPAD_UP] && !P.down[SDL_CONTROLLER_BUTTON_DPAD_DOWN] &&
+    if (!busy() && !P.pressed && !P.ntaps && !P.down[SDL_CONTROLLER_BUTTON_DPAD_UP] && !P.down[SDL_CONTROLLER_BUTTON_DPAD_DOWN] &&
         !P.down[SDL_CONTROLLER_BUTTON_DPAD_LEFT] && !P.down[SDL_CONTROLLER_BUTTON_DPAD_RIGHT]) return;
     SDL_Rect r = room(win, look);
     scroll(win, look, r, now);
@@ -442,8 +478,13 @@ static int taken(SDL_Window *win, const PadLook *look, const SDL_Event *e)
 int pad_poll(SDL_Window *win, const PadLook *look, SDL_Event *e)
 {
     if (win) { start(); tick(win, look); }
-    while (SDL_PollEvent(e)) if (!taken(win, look, e)) return 1;
-    return 0;
+    /* (SDL ends a round of polling before what was put into its queue meanwhile. The caller may read for another
+     * window next, a page over the game, so ours are handed out first: #384) */
+    for (;;) {
+        while (SDL_PollEvent(e)) if (!taken(win, look, e)) return 1;
+        if (!P.queued) return 0;
+        P.queued = 0;
+    }
 }
 
 int pad_wait(SDL_Window *win, const PadLook *look, SDL_Event *e, int ms)
