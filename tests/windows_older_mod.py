@@ -15,6 +15,7 @@ import ctypes
 import hashlib
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -52,7 +53,7 @@ class Place:
         shutil.copytree(a.rel, self.program)
         self.own = self.program / 'obsidian-edition'
         init = self.own / 'dsloader' / '__init__.py'
-        init.write_text(init.read_text(encoding='utf-8').replace('"2.21.7"', '"2.22.0"'), encoding='utf-8', newline='\n')
+        init.write_text(re.sub('__version__ = "[^"]*"', '__version__ = "2.22.0"', init.read_text(encoding='utf-8')), encoding='utf-8', newline='\n')
         assert '"2.22.0"' in init.read_text(encoding='utf-8')
         self.mine = mine
         if mine is not None:
@@ -463,6 +464,22 @@ def old(run, a):
     check(ask_none(place, q, 120, lambda: find(GAME)), 'the next start asks nothing, and the game comes up')
     finish(place)
     place.no_stranger()
+    print('== the whole games folder moved', flush=True)
+    there, now = place.base, place.base.parent / 'moved'
+    os.rename(there, now)
+    for name in ('base', 'program', 'old', 'own', 'cwd'):
+        setattr(place, name, now / getattr(place, name).relative_to(there))
+    p = place.start('1')
+    said = wait_for(lambda: 'There is one of the same name in another place' in place.log(), 40)
+    box = wait_for(lambda: place.window(p, big=False), 10)
+    time.sleep(1.5)
+    run.shot('told-moved')
+    check(bool(said and box) and f'* The one here is {place.old}.' in place.log(), 'the program says that it may have been moved, and where it is')
+    press_middle(place, p, box)
+    got = question(run, place, p, 'question-moved')
+    press_middle(place, p, got)
+    check(bool(wait_for(lambda: find(LOADER), 60)) and f'mod={place.old}' in text(place.program / 'dsun.ini'), 'the old version starts from there, and that is remembered')
+    end_all()
 
 
 def bad_image(path, name, size=5):
