@@ -253,8 +253,71 @@ def told(run, place, name, words):
     check(' 2.21.7 ' in title + ' ', f'it is the old one: {title!r}')
     run.shot(f'after-{name}')
     end_all()
-    left = [n for n in place.mine if (place.own / n).exists()] + [f.name for f in place.own.rglob('carrying-*')]
+    left = [n for n in place.mine if (place.own / n).exists()] + [f.name for f in place.own.rglob('*.tmp')]
     check(not left and not text(place.own / 'carried-over.txt'), f'the new folder got nothing {left}')
+
+
+def written(run, place):
+    """A save of the old one's that a program is writing (#416): nothing is copied and neither starts."""
+    print('== a file being written', flush=True)
+    f = open(place.old / 'Journal' / 'kept.txt', 'r+')
+    p = place.start('1')
+    got = question(run, place, p, 'question-written')
+    user32.SetForegroundWindow(got[0])
+    key(VK['RET'])
+    said = wait_for(lambda: 'Close the old version first' in text(place.program / 'dsun.log'), 40)
+    box = wait_for(lambda: place.window(p, big=False), 10)
+    time.sleep(1.5)
+    run.shot('told-written')
+    check(bool(said and box), 'the program asks to close the old version')
+    user32.SetForegroundWindow((box or got)[0])
+    key(VK['RET'])
+    check(bool(wait_for(lambda: place.window(p), 20)) and not find(LOADER), 'the start screen is back, and neither version has started')
+    f.close()
+    end_all()
+    left = [n for n in place.mine if (place.own / n).exists()] + [f.name for f in place.own.rglob('*.tmp')]
+    check(not left and not text(place.own / 'carried-over.txt'), f'the new folder got nothing {left}')
+
+
+def cut_off(run, a):
+    """The copy stopped once it was decided (the computer went off): the next start goes on with it and asks nothing."""
+    print('== a copy cut off', flush=True)
+    place = Place(Path(a.work) / 'Cut', a, {**MINE, **MORE, 'settings.json': json.dumps({'wide_window': '960x540', 'autosave': False})})
+    sys.path.insert(0, str(place.program / 'builder' / 'tools'))
+    import carry_mod
+    real, n = carry_mod.put, [0]
+
+    def stops(whole, to):
+        n[0] += 1
+        if n[0] == len(place.mine) + 4:
+            raise KeyboardInterrupt
+        real(whole, to)
+    carry_mod.put = stops
+    try:
+        carry_mod.main(['--from', str(place.old), '--to', str(place.own), '--done', os.fsencode(place.old).hex()])
+    except KeyboardInterrupt:
+        pass
+    there = [x for x in place.mine if (place.own / x).exists()]
+    check(len(there) == 3 and (place.own / 'carrying-over-ready.json').exists(), f'three files have their names: {there}')
+    note = place.own / 'carried-over.txt'
+    note.unlink()
+    note.mkdir()                                  # (it can't be written: the copy can't end)
+    p = place.start('1')
+    said = wait_for(lambda: "Your files aren't all copied yet" in text(place.program / 'dsun.log'), 40)
+    box = wait_for(lambda: place.window(p, big=False), 10)
+    time.sleep(1.5)
+    run.shot('told-unfinished')
+    check(bool(said and box) and not find(LOADER), "the program says that the files aren't all copied, and neither version starts")
+    end_all()
+    note.rmdir()
+    place.start('1')
+    check(ask_none(place, 60, lambda: find(LOADER)), 'the next start asks nothing')
+    title = (find(LOADER) or ('', ''))[1]
+    check(' 2.22.0 ' in title + ' ', f'it is the new one: {title!r}')
+    end_all()
+    place.carried(place.own)
+    place.untouched()
+    check(text(note).count('\n') == 1 and not list(place.own.rglob('*.tmp')) and not list(place.own.glob('carrying-*')), 'the copy is noted, and nothing of it is left over')
 
 
 def stopped(run, place):
@@ -282,6 +345,7 @@ def old(run, a):
     for name, data in (('data', True), ('Caf\u00e9', False)):
         place = Place(Path(a.work) / name, a, dict(mine))
         if not data:
+            written(run, place)
             stopped(run, place)
         args = []
         to = place.own
@@ -304,12 +368,13 @@ def old(run, a):
         if data:
             check(not (place.own / 'settings.json').exists() and not (place.own / 'Journal').exists(), "the program's own folder got none")
         note = (to / 'carried-over.txt').read_bytes() if (to / 'carried-over.txt').exists() else b''
-        check(note.count(b'\n') == 1 and not list(to.rglob('carrying-*')), f'the copy is noted, and nothing of it is left over: {note!r}')
+        check(note.count(b'\n') == 1 and not list(to.rglob('*.tmp')), f'the copy is noted, and nothing of it is left over: {note!r}')
         if not data:                              # (its accented name noted as the program writes it)
             p = place.start('1')
             check(ask_none(place, 60, lambda: find(LOADER)), 'the next start asks nothing')
             end_all()
         print(text(folder / 'dsun.log')[-1500:] if data else place.log()[-1500:], flush=True)
+    cut_off(run, a)
     print('== Old version', flush=True)
     place = Place(Path(a.work) / 'My Games', a, {**MINE, 'settings.json': json.dumps({'wide_window': '960x540', 'autosave': False})})
     fresh = digest(place.own)
