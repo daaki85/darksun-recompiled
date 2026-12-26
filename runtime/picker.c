@@ -661,8 +661,46 @@ static SDL_Rect ask_button(int i, int h)
     return b;
 }
 
+/* A dialog's list: its rows stand between the text and the buttons, LIST_ROWS of them at a time, from FIRST on. */
+#define LIST_ROWS 6
+#define LIST_ROW_H 46
+#define LIST_MORE_H 20
+typedef struct { const PickEntry *e; int n, first; } AskList;
+static int list_shown(const AskList *a) { return a->n < LIST_ROWS ? a->n : LIST_ROWS; }
+static int list_h(const AskList *a) { return a->n ? 10 + list_shown(a) * (LIST_ROW_H + 6) + (a->n > LIST_ROWS ? LIST_MORE_H : 0) : 0; }
+static SDL_Rect list_row(const AskList *a, int i, int h)     /* the I-th of those shown, in a dialog H high */
+{
+    SDL_Rect b = { PAD, h - PAD - ASK_BTN_H - 14 - list_h(a) + 10 + i * (LIST_ROW_H + 6), ASK_W - 2 * PAD, LIST_ROW_H };
+    return b;
+}
+
+static void list_draw(SDL_Renderer *r, const AskList *a, int h, int lit, int hover)     /* (LIT and HOVER: of all of them) */
+{
+    char line[(ASK_W - 2 * PAD - 24) / 8 + 1];
+    for (int i = 0; i < list_shown(a); i++) {
+        SDL_Rect b = list_row(a, i, h);
+        const PickEntry *e = &a->e[a->first + i];
+        int is_lit = a->first + i == lit;
+        size_t len = strlen(e->note), room = sizeof line - 1;
+        box(r, b, MOD, is_lit || a->first + i == hover ? GOLD : EDGE, is_lit ? 2 : 1);
+        text(r, b.x + 12, b.y + 7, e->label, 1, is_lit ? GOLD : TEXT);
+        if (len <= room) snprintf(line, sizeof line, "%s", e->note);
+        else {                                       /* (a path's end tells it from the others) */
+            const char *end = e->note + len - (room - 3);
+            while ((*end & 0xC0) == 0x80) end++;     /* (not from the middle of a letter) */
+            snprintf(line, sizeof line, "...%s", end);
+        }
+        text(r, b.x + 12, b.y + 25, line, 1, DIM);
+    }
+    if (a->n > LIST_ROWS) {
+        SDL_Rect b = list_row(a, list_shown(a), h);
+        snprintf(line, sizeof line, "%d to %d of %d. Up and Down show the others.", a->first + 1, a->first + LIST_ROWS, a->n);
+        text(r, PAD, b.y, line, 1, DIM);
+    }
+}
+
 static void ask_draw(SDL_Renderer *r, SDL_Texture *art, const char *game, int mod, const char *title, const AskLine *l, int n, int h,
-                     const char *const *labels, int k, int lit, int hover, int pressed)
+                     const char *const *labels, int k, const AskList *list, int lit, int hover, int pressed)
 {
     SDL_SetRenderDrawColor(r, 0, 0, 0, 255);           /* (outside the stone: cut away, see stone_window) */
     SDL_RenderClear(r);
@@ -695,6 +733,7 @@ static void ask_draw(SDL_Renderer *r, SDL_Texture *art, const char *game, int mo
         text(r, x, y, buf, 1, TEXT);
         y += ASK_LINE;
     }
+    list_draw(r, list, h, lit - k, hover - k);
     for (int i = 0; i < k; i++) {
         SDL_Rect b = ask_button(i, h);
         slab(r, b, labels[i], i == lit, i == hover, i == pressed && i == hover);
@@ -702,16 +741,16 @@ static void ask_draw(SDL_Renderer *r, SDL_Texture *art, const char *game, int mo
     SDL_RenderPresent(r);
 }
 
-/* The window of a question or a message: LABELS[0..K-1] from the right, [0] lit at the start.
- * Returns the button chosen (clicked, or Return with it lit), ESC for Escape or the window closed,
+/* The window of a question or a message: LABELS[0..K-1] from the right, [0] lit at the start, or the first of LIST's
+ * rows, which are K and on. Returns the button chosen (clicked, or Return with it lit), ESC for Escape or the window closed,
  * -1 when no window could be made. DS_DIALOG_SHOT=<file.bmp> saves the first picture and closes
  * with [0] (tests, and the pictures in the docs). */
-static int dialog(const char *game, int mod, const char *title, const char *body, const char *const *labels, int k, int esc)
+static int dialog(const char *game, int mod, const char *title, const char *body, const char *const *labels, int k, int esc, AskList list)
 {
     AskLine l[ASK_MAX_LINES];
     int n = ask_lines(body, l), gaps = 0;
     for (int i = 0; i < n; i++) gaps += l[i].gap;
-    int h = ask_head_h(game, mod) + 16 + (title ? ASK_LINE + 8 : 0) + n * ASK_LINE + gaps + 14 + ASK_BTN_H + PAD;
+    int h = ask_head_h(game, mod) + 16 + (title ? ASK_LINE + 8 : 0) + n * ASK_LINE + gaps + list_h(&list) + 14 + ASK_BTN_H + PAD;
     if (SDL_Init(SDL_INIT_VIDEO) != 0) fprintf(stderr, "[ask] SDL's video: %s\n", SDL_GetError());
     /* Above every other window, and given the keyboard: started by the Obsidian Edition's Loader, it
      * opened behind the Loader's window, which Windows keeps in front of a newcomer (2026-12-05). The
@@ -720,8 +759,8 @@ static int dialog(const char *game, int mod, const char *title, const char *body
     SDL_Window *w = stone_window("Dark Sun Recompiled", ASK_W, h, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_ALWAYS_ON_TOP, 0);
     if (!w) { fprintf(stderr, "[ask] no window (%s)\n", SDL_GetError()); return -1; }
     static DragFrame drag;
-    drag = (DragFrame){ .lw = ASK_W, .lh = h, .n = k < 9 ? k : 9 };
-    for (int i = 0; i < k && i < 9; i++) drag.hold[i] = ask_button(i, h);
+    drag = (DragFrame){ .lw = ASK_W, .lh = h, .n = k + list_shown(&list) };         /* (3 and LIST_ROWS at most) */
+    for (int i = 0; i < drag.n; i++) drag.hold[i] = i < k ? ask_button(i, h) : list_row(&list, i - k, h);
     frame_drag(w, &drag);
     SDL_Renderer *r = SDL_CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
     if (!r) { fprintf(stderr, "[ask] no renderer (%s)\n", SDL_GetError()); SDL_DestroyWindow(w); return -1; }
@@ -729,8 +768,8 @@ static int dialog(const char *game, int mod, const char *title, const char *body
     SDL_RaiseWindow(w);
     SDL_SetWindowInputFocus(w);
     SDL_Texture *art = desert_frame(r,ASK_W,h,0);
-    int lit = 0, hover = -1, chosen = -2, pressed = -1;
-    ask_draw(r, art, game, mod, title, l, n, h, labels, k, lit, hover, pressed);
+    int home = list.n ? k : 0, lit = home, hover = -1, chosen = -2, pressed = -1;
+    ask_draw(r, art, game, mod, title, l, n, h, labels, k, &list, lit, hover, pressed);
     const char *shot = getenv("DS_DIALOG_SHOT");
     if (shot && *shot) {
         int width, height;
@@ -739,7 +778,7 @@ static int dialog(const char *game, int mod, const char *title, const char *body
             if (s && !SDL_RenderReadPixels(r, NULL, s->format->format, s->pixels, s->pitch)) SDL_SaveBMP(s, shot);
             SDL_FreeSurface(s);
         }
-        chosen = 0;
+        chosen = home;
     }
     const PadLook pad = {0};
     while (chosen == -2) {
@@ -762,6 +801,10 @@ static int dialog(const char *game, int mod, const char *title, const char *body
                     hover = i;
                 }
             }
+            for (int i = 0; i < list_shown(&list); i++) {
+                SDL_Rect b = list_row(&list, i, h);
+                if (SDL_PointInRect(&p, &b)) hover = k + list.first + i;
+            }
             if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT) {
                 pressed = hover;
             }
@@ -774,14 +817,25 @@ static int dialog(const char *game, int mod, const char *title, const char *body
             break; }
         case SDL_KEYDOWN: {
             SDL_Keycode key = ev.key.keysym.sym;
+            if (ev.key.repeat && key != SDLK_UP && key != SDLK_DOWN) break;     /* (Enter still held from the window before) */
             if (key == SDLK_ESCAPE) chosen = esc;
             else if (key == SDLK_RETURN || key == SDLK_KP_ENTER || key == SDLK_SPACE) chosen = lit;
+            else if (list.n && (key == SDLK_UP || key == SDLK_DOWN)) lit = lit < k ? home : home + (lit - home + (key == SDLK_UP ? list.n - 1 : 1)) % list.n;
+            else if (list.n && (key == SDLK_LEFT || key == SDLK_RIGHT || key == SDLK_TAB)) lit = lit < k - 1 ? lit + 1 : lit < k ? home + list.first : 0;
             else if (key == SDLK_LEFT) lit = (lit + 1) % k;
             else if (key == SDLK_RIGHT || key == SDLK_TAB) lit = (lit + k - 1) % k;
             break; }
+        case SDL_MOUSEWHEEL:
+            if (list.n > LIST_ROWS && ev.wheel.y) {
+                lit = home + SDL_clamp((lit < k ? list.first : lit - home) + (ev.wheel.y > 0 ? -1 : 1), 0, list.n - 1);
+                hover = pressed = -1;                /* (another row may be under the pointer now) */
+            }
+            break;
         }
+        if (lit >= home + list.first + LIST_ROWS) list.first = lit - home - LIST_ROWS + 1;
+        if (list.n && lit >= k && lit < home + list.first) list.first = lit - home;
         hand_pointer(hover >= 0);
-        if (chosen == -2) ask_draw(r, art, game, mod, title, l, n, h, labels, k, lit, hover, pressed);
+        if (chosen == -2) ask_draw(r, art, game, mod, title, l, n, h, labels, k, &list, lit, hover, pressed);
     }
     hand_pointer(0);
     if (art) SDL_DestroyTexture(art);
@@ -791,11 +845,11 @@ static int dialog(const char *game, int mod, const char *title, const char *body
     return chosen;
 }
 
-int picker_ask(const char *game, int mod, const char *body, const char *yes, const char *no, const char *both)
+int picker_ask(const char *game, int mod, const char *title, const char *body, const char *yes, const char *no, const char *both)
 {
     const char *labels[3] = { yes, both ? both : no, no };   /* (from the right: yes, both, no) */
     int k = both ? 3 : 2;
-    int c = dialog(game, mod, NULL, body, labels, k, k - 1);
+    int c = dialog(game, mod, title, body, labels, k, k - 1, (AskList){0});
     if (c < 0) return -1;
     int answer = c == 0 ? 1 : c == k - 1 ? 0 : 2;
     fprintf(stderr, "[ask] %s\n", answer == 2 ? both : answer ? yes : no);
@@ -810,8 +864,18 @@ int picker_ask(const char *game, int mod, const char *body, const char *yes, con
 int picker_tell(const char *game, int mod, const char *title, const char *body, const char *extra)
 {
     const char *labels[2] = { "OK", extra };
-    int c = dialog(game, mod, title, body, labels, extra ? 2 : 1, 0);
+    int c = dialog(game, mod, title, body, labels, extra ? 2 : 1, 0, (AskList){0});
     return c < 0 ? -1 : c == 1;
+}
+
+/* Which of the N entries E, each a row to press with its label and its note under it: its place, -1 for Back (Escape, the
+ * window closed), -2 when no window could be made. TITLE and BODY as picker_tell's. */
+int picker_list(const char *game, int mod, const char *title, const char *body, const PickEntry *e, int n)
+{
+    const char *labels[1] = { "Back" };
+    int c = dialog(game, mod, title, body, labels, 1, 0, (AskList){ e, n, 0 });
+    fprintf(stderr, "[list] %s\n", c < 0 ? "no window" : c ? e[c - 1].note : "Back");
+    return c < 0 ? -2 : c - 1;
 }
 
 /* Foreground builds only. Dismissing the meter leaves the build running. */

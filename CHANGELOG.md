@@ -424,17 +424,36 @@ writes past the end of its memory moves only the bytes that fit. Nothing needs b
 `runtime/main.c`, `plain_name` in `runtime/iso.c`, `guest_room` and `dos_canonical` in `runtime/dos.c` (a name's last dots and spaces are dropped, as DOS does;
 Windows' device names are no files: `runtime/safe_names.h`), `inside` in `tools/start_mod.py`, each with its tests.
 
+**Wake of the Ravager on Linux: no more empty files with a nonsense name.** At each change of area the game makes a file from a name it never set. DOS and
+Windows refuse such a name; on Linux an empty file was left in the game's folder and stayed open, so some 45 areas into one sitting no save or area could have been
+opened any more. It is refused now, as in DOS (`controls` in `runtime/dos.c`). A file of that kind already there (`\203X\024`, 0 bytes) can be deleted.
+
+**A save is always a whole one** (both games, with the mod or without). The games write over the old save as they go, so a full disk or a crash in the
+middle left neither. What a game writes now goes to a new file, which takes the save's place in one step when it is all on the disk; until then
+the old one stays. A drive that failed once could have an older save from the game's folder put over a newer one, a rename write over a save, a deleted
+save come back, or every slot look empty: such an error is told to the game now, never taken for "there is none". A save that another
+program put in the slot meanwhile is kept beside it, as `SAVE01.SAV.other`, and a backup made of links stays as it was; so does a save that a program which looks for equal files made one with the running game. With the same game started twice by
+mistake, or a disk that filled up as you changed area, the next save could be made of parts of two games: now each saves its own, whole. If the disk is full, the save is read-only or
+another program holds the file, a message asks whether to try again, also as you close the game's window, which then waits until the save is made, and nothing of the save is lost while it waits: the games themselves said "GAME SAVED"
+to some such errors, and closed at others. The game is told the disk's real free space, and doesn't start with a saves folder that has no room for a save. **Dev**: `runtime/own_saves.h`, `runtime/new_file.h`, `tests/own_saves.c`
+([DESIGN](docs/DESIGN.md)); the `.deleted` note holds a checksum too.
+
 **An older Obsidian Edition beside the program no longer starts in the new one's place** (both games). Unzipped beside the folder of the 2.21.7 you had,
 0.3.0 would have started 2.21.7 and not said so. The first OBSIDIAN EDITION button now asks which to play. The new one first copies your settings, Journal,
-named saves, the items made for a party taken to Wake of the Ravager, saves kept from a map's test, and your own areas from the old folder, which stays as it is. It asks until every file
+named saves, the items made for a party taken to Wake of the Ravager, the numbers of the items on maps of your own, saves kept from a map's test, and your own areas from the old folder, which stays as it is. It asks until every file
 is found in the new folder, the same byte for byte: nothing else is remembered between two starts, so a copy that was cut off, or files lost or changed on the way,
 are made good by the next one (#395, #410, #414, #417, #425, #426, #428 to #431, #433). Nothing in the new folder is written over, moved or removed (#399, #409, #415, #423),
-and nothing is copied while the old version plays or writes a file (#416, #427). Saves on a drive that isn't connected are not taken for none: a message says so, and
-Start anyway plays without them for now (#424). Folders from Windows with names in another case count too (#432). After a map's test that was cut short, the old one
+and nothing is copied while the old version plays or writes a file (#416, #427, #435). A new file
+has no name another program could use until it is whole (#438, #440). Saves on a drive that isn't connected are not taken for none: a message says so, and
+Start anyway plays without them for now (#424), nor are ones whose drive goes off during the copy (#434). Folders from Windows with names in another case count too (#432). After a map's test that was cut short, the old one
 starts first, to put your own saves back (#396). With a data folder, an update no longer takes saves that wait to be put back for the mod's own files (#422),
-nor an area of yours that has the name of a new one. Keep the old one, and the
-picker shows its version. **Dev**: `mod_place`, `older_than_ours` (by `__version__`) and `settle_older_mod` in `runtime/main.c`, `tools/carry_mod.py`;
-`tests/unit/test_mod_beside.py`, `test_carry_mod.py`. A mod named by `mod=`, one the program is unzipped into, and a developer's checkout are used as before.
+nor an area of yours that has the name of a new one (#436, #437). With several older ones there, a list asks
+which one is yours: only that one is copied, or starts with Old version, and the others stay as they are. A drive that fails as the program looks
+for them is said, where one of them started by itself or was passed over, and Start anyway leaves out a folder your account can't read. A start with `--obsidian` asks too. Keep the old one, and the picker shows its version. **Dev**: `mod_place`, `older_than_ours` (by `__version__`) and `settle_older_mod` in `runtime/main.c`, `tools/carry_mod.py`, `tools/new_file.py`;
+`tests/unit/test_mod_beside.py`, `test_carry_mod.py`. An older one is asked about wherever it is, also under
+another name, or where the program is unzipped into it, or where `mod=` names it (#442), or where the mod of an earlier release of this program lies. If the folder that was yours isn't there, as on a drive that is off, a
+message says so. A newer mod of your own beside the program gets your files the same way; one of the same version that you never played is passed over. The
+picker and `--obsidian` start the same mod.
 
 ## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)
 

@@ -4,6 +4,8 @@ RecompLauncher's tile to the mod's Loader.
 The start through the program itself needs the module-free executable in DS_METER_EXE (as
 test_prepare.py does); a stand-in Loader says how it was started.
 """
+import contextlib
+import errno
 import json
 import os
 from pathlib import Path
@@ -11,10 +13,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
+import unittest.mock
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO / 'tools'), str(REPO / 'tests/unit')]
+import new_file  # noqa: E402
 import start_mod  # noqa: E402
 import whole_copies  # noqa: E402
 
@@ -70,12 +76,12 @@ class Sync(Case):
         start_mod.sync(str(self.mod), str(self.home))
         (self.mod / 'areas/old.json').unlink()
         self.put(self.mod, {'SOURCE.txt': 'two', 'dsloader/new.py': 'new'})
-        copy, start_mod.shutil.copyfile = shutil.copyfile, None
+        copy, start_mod.shutil.copyfileobj = shutil.copyfileobj, None
         try:
             with self.assertRaises(TypeError):
                 start_mod.sync(str(self.mod), str(self.home))
         finally:
-            start_mod.shutil.copyfile = copy
+            start_mod.shutil.copyfileobj = copy
         self.assertTrue(start_mod.sync(str(self.mod), str(self.home)))
         self.assertTrue((self.home / 'dsloader/new.py').exists())
         self.assertFalse((self.home / 'areas/old.json').exists())
@@ -122,6 +128,7 @@ class Sync(Case):
         """#422: what a map's test from the area editor put aside, the player's items and the note of a copy are the player's,
         whichever list names them: none, one that can't be read, or an older start's own."""
         left = {'area-test-saves/0.sav': 'the release folder', 'area-test-saves/saves.json': 'the release folder', 'dos/RAVITEMS.GFF': 'x',
+                'dos/sl-area-items.json': 'x', 'dos/wotr-area-numbers.json': 'x',
                 'carried-over.txt': 'x', 'Named saves (Wake of the Ravager)/a/one.sav': 'x'}
         mine = {name: 'mine' for name in left}
         for listed in (None, b'\xff\xfe\x00', '\n'.join(['SOURCE.txt', 'dsloader/__main__.py', *left]).encode()):
@@ -156,19 +163,13 @@ class Sync(Case):
             return {at.name: at.read_text() for at in (self.home / 'areas/sl').iterdir()}
         want = {'pens.json': 'two', 'isle.json': 'two', 'well.json': 'two',
                 'Older version - isle.json.kept': 'mine', 'Older version - well.json.kept': 'changed'}
-        fsync, start_mod.os.fsync = os.fsync, lambda fd: (_ for _ in ()).throw(OSError(28, 'no room'))
-        try:
-            with self.assertRaises(OSError):
-                start_mod.sync(str(self.mod), str(self.home))
-        finally:
-            start_mod.os.fsync = fsync
-        self.assertEqual((maps()['isle.json'], [name for name in maps() if name.endswith('.kept')]), ('mine', []))
-        copy, start_mod.shutil.copyfile = shutil.copyfile, None              # (a copy that stops, too)
+        copy, start_mod.shutil.copyfileobj = shutil.copyfileobj, None              # (a copy that stops)
         try:
             with self.assertRaises(TypeError):
                 start_mod.sync(str(self.mod), str(self.home))
         finally:
-            start_mod.shutil.copyfile = copy
+            start_mod.shutil.copyfileobj = copy
+        self.assertEqual((maps()['isle.json'], [name for name in maps() if name.endswith('.kept')]), ('mine', []))
         start_mod.sync(str(self.mod), str(self.home))
         self.assertEqual(maps(), want)
         (self.mod / 'FILES.txt').unlink()
@@ -179,6 +180,195 @@ class Sync(Case):
         self.put(self.mod, {'SOURCE.txt': 'four', **names(['areas/sl/pens.json', 'areas/sl/isle.json', 'areas/sl/well.json'])})
         start_mod.sync(str(self.mod), str(self.home))
         self.assertEqual(maps(), {**want, 'Older version - made.json.kept': 'mine'})
+
+    def test_a_map_in_folders_of_another_case(self):
+        """#437"""
+        self.put(self.mod, {'Areas/SL/m.json': 'release'})
+        self.put(self.home, {'Areas/SL/m.json': 'mine'})
+        start_mod.sync(str(self.mod), str(self.home))
+        self.assertEqual({at.name: at.read_text() for at in (self.home / 'Areas/SL').iterdir()},
+                         {'m.json': 'release', 'Older version - m.json.kept': 'mine'})
+
+    def test_a_map_the_drive_fails_to_tell_of(self):
+        """An error at any one look is no proof that the player's map is gone: at an update, and at a start like the last."""
+        self.put(self.mod, {'areas/sl/isle.json': 'release', 'FILES.txt': 'areas/sl/isle.json\n'})
+        real = os.stat, os.lstat
+        for source in ('one', 'two'):
+            for fails in range(1, 12):
+                shutil.rmtree(self.home, ignore_errors=True)
+                start_mod.sync(str(self.mod), str(self.home))
+                self.put(self.home, {'areas/sl/isle.json': 'mine'})
+                self.put(self.mod, {'SOURCE.txt': source})
+                looks = []
+                def failing(do):
+                    def look(at, *a, **k):
+                        if str(at).endswith('isle.json') and str(at).startswith(str(self.home)):
+                            looks.append(at)
+                            if len(looks) == fails:
+                                raise OSError(errno.EIO, 'it failed', at)
+                        return do(at, *a, **k)
+                    return look
+                os.stat, os.lstat = map(failing, real)
+                try:
+                    with contextlib.suppress(OSError):
+                        start_mod.sync(str(self.mod), str(self.home))
+                finally:
+                    os.stat, os.lstat = real
+                self.put(self.mod, {'SOURCE.txt': 'one'})
+                self.assertIn('mine', [at.read_text() for at in (self.home / 'areas/sl').iterdir()], (source, fails))
+                if source == 'one':
+                    self.assertEqual((self.home / 'areas/sl/isle.json').read_text(), 'mine')
+
+    def test_a_map_saved_as_it_is_updated(self):
+        """At every line: the player's stays, the first and the second."""
+        for gone in (False, True):
+            for n in range(1, 10000, 1 if os.name != 'nt' else 5):
+                shutil.rmtree(self.home, ignore_errors=True)
+                self.put(self.mod, {'SOURCE.txt': 'one', 'areas/sl/isle.json': 'old', 'FILES.txt': 'areas/sl/isle.json\n'})
+                start_mod.sync(str(self.mod), str(self.home))
+                at, lines = self.home / 'areas/sl/isle.json', []
+                at.write_text('first')
+                self.put(self.mod, {'SOURCE.txt': 'two', 'areas/sl/isle.json': 'new'})
+                if gone:
+                    (self.mod / 'areas/sl/isle.json').unlink()
+                def trace(frame, event, arg):
+                    if frame.f_code.co_filename != start_mod.__file__:
+                        return None
+                    if event == 'line':
+                        lines.append(frame.f_lineno)
+                        if len(lines) == n:
+                            (at.parent / 'x').write_text('second')
+                            try:
+                                os.replace(at.parent / 'x', at)
+                            except PermissionError:       # (Windows keeps it out while the map is open here)
+                                kept_out.append(n)
+                                os.remove(at.parent / 'x')
+                    return trace
+                kept_out = []
+                sys.settrace(trace)
+                try:
+                    start_mod.sync(str(self.mod), str(self.home))
+                finally:
+                    sys.settrace(None)
+                if len(lines) < n:
+                    break
+                got = sorted(at.read_text() for at in at.parent.iterdir())
+                self.assertTrue('second' in got or (kept_out and os.name == 'nt'), (n, got))
+                self.assertLessEqual(len(got), 3, (n, got))
+            self.assertGreater(n, 50)
+
+    @unittest.skipIf(not hasattr(os, 'getuid') or os.getuid() == 0, 'not for an administrator')
+    def test_a_folder_that_can_t_be_written(self):
+        """With nothing to copy there the mod starts all the same."""
+        start_mod.sync(str(self.mod), str(self.home))
+        self.home.chmod(0o555)
+        self.addCleanup(self.home.chmod, 0o755)
+        with start_mod.only_one(str(self.home)):
+            self.assertFalse(start_mod.sync(str(self.mod), str(self.home)))
+
+    def test_a_file_that_a_power_cut_left_empty(self):
+        self.put(self.mod, {'dos/table.bin': 'the mod\'s'})
+        start_mod.sync(str(self.mod), str(self.home))
+        (self.home / 'dos/table.bin').write_text('')
+        self.assertTrue(start_mod.sync(str(self.mod), str(self.home)))
+        self.assertEqual((self.home / 'dos/table.bin').read_text(), "the mod's")
+
+    def test_a_map_that_a_power_cut_left_empty(self):
+        self.put(self.mod, {'areas/sl/m.json': "the mod's"})
+        start_mod.sync(str(self.mod), str(self.home))
+        (self.home / 'areas/sl/m.json').write_text('')
+        self.assertTrue(start_mod.sync(str(self.mod), str(self.home)))
+        self.assertEqual((self.home / 'areas/sl/m.json').read_text(), "the mod's")
+        self.assertEqual(os.listdir(self.home / 'areas/sl'), ['m.json'])
+
+    def test_the_files_are_on_the_disk_before_the_stamp_says_so(self):
+        seen, settle = [], start_mod.settle
+        def settles(home, names):
+            seen.append(((self.home / start_mod.STAMP).exists(), sorted(names)))
+            settle(home, names)
+        start_mod.settle = settles
+        try:
+            start_mod.sync(str(self.mod), str(self.home))
+            (self.home / 'SOURCE.txt').unlink()
+            start_mod.sync(str(self.mod), str(self.home))
+            start_mod.sync(str(self.mod), str(self.home))
+        finally:
+            start_mod.settle = settle
+        self.assertEqual(seen, [(False, sorted(start_mod.files_of(str(self.mod)))), (True, ['SOURCE.txt'])])
+
+    def test_what_a_stop_left_is_cleared_away(self):
+        start_mod.sync(str(self.mod), str(self.home))
+        self.put(self.home, {'SOURCE.txt.0123456789ab.new': 'half', 'dsloader/x.py.0123456789ab.new': 'half', 'areas/mine.new': 'mine'})
+        start_mod.sync(str(self.mod), str(self.home))
+        self.assertEqual([str(at.relative_to(self.home)) for at in self.home.rglob('*.new')], [os.path.join('areas', 'mine.new')])
+
+    def test_a_list_that_is_none(self):
+        start_mod.sync(str(self.mod), str(self.home))
+        self.put(self.mod, {'SOURCE.txt': 'two'})
+        for end in ('.files', '.maps'):
+            self.put(self.home, {start_mod.STAMP + end: '5'})
+        self.assertTrue(start_mod.sync(str(self.mod), str(self.home)))
+        self.assertEqual((self.home / 'SOURCE.txt').read_text(), 'two')
+
+    def test_another_loader_changes_the_settings_meanwhile(self):
+        """It holds settings.lock for that (the mod's launch.update_settings): neither change is lost."""
+        self.put(self.home, {'settings.json': '{"mine": 1}'})
+        with open(self.home / 'settings.lock', 'w+b') as f:
+            self.assertTrue(new_file.lock(f.fileno(), 5))
+            started = threading.Thread(target=start_mod.know_folders, args=(str(self.home), {'game_dir': str(self.games['ds1'])}))
+            started.start()
+            time.sleep(0.3)
+            self.assertEqual((self.home / 'settings.json').read_text(), '{"mine": 1}')
+            self.put(self.home, {'settings.json': '{"mine": 2}'})
+        started.join()
+        self.assertEqual(json.loads((self.home / 'settings.json').read_text()), {'mine': 2, 'game_dir': str(self.games['ds1'])})
+
+    def test_a_folder_that_can_t_be_looked_at_stays_chosen(self):
+        self.put(self.home, {'settings.json': json.dumps({'game_dir': 'far'})})
+        def fails(at):
+            raise OSError(errno.EIO, 'the drive fails', at)
+        kind, start_mod.kind = start_mod.kind, fails
+        try:
+            start_mod.know_folders(str(self.home), {'game_dir': str(self.games['ds1'])})
+        finally:
+            start_mod.kind = kind
+        self.assertEqual(json.loads((self.home / 'settings.json').read_text()), {'game_dir': 'far'})
+
+    def test_two_starts_at_once(self):
+        """One waits for the other: neither finds the mod half made."""
+        self.put(self.mod, {f'dsloader/m{n}.py': 'x' * n for n in range(40)})
+        code = ('import sys; sys.path.insert(0, sys.argv[1]); import start_mod\n'
+                'with start_mod.only_one(sys.argv[3]): start_mod.sync(*sys.argv[2:])')
+        for _ in range(4):
+            shutil.rmtree(self.home, ignore_errors=True)
+            both = [subprocess.Popen([sys.executable, '-c', code, str(REPO / 'tools'), str(self.mod), str(self.home)]) for _ in range(3)]
+            self.assertEqual([p.wait() for p in both], [0, 0, 0])
+            self.assertFalse(start_mod.sync(str(self.mod), str(self.home)))
+
+    def test_a_file_that_only_changed_its_case(self):
+        """The old name isn't removed where it is the new one's too (Windows, or here a second name of the same file)."""
+        self.put(self.mod, {'areas/sl/m.json': 'release'})
+        start_mod.sync(str(self.mod), str(self.home))
+        shutil.move(self.mod / 'areas/sl', self.mod / 'areas/SL')
+        self.put(self.mod, {'SOURCE.txt': 'two'})
+        if not (self.home / 'areas/SL').exists():
+            (self.home / 'areas/SL').symlink_to(self.home / 'areas/sl')
+        start_mod.sync(str(self.mod), str(self.home))
+        self.assertEqual((self.home / 'areas/SL/m.json').read_text(), 'release')
+        self.assertEqual(len(list((self.home / 'areas/sl').iterdir())), 1)
+
+    @unittest.skipIf(os.name == 'nt', 'links are for administrators there')
+    def test_a_link_where_a_new_file_is_written(self):
+        """#436: neither the names the copy had for its own, nor the files it puts there, are written through a link."""
+        for name in ('SOURCE.txt', start_mod.STAMP, start_mod.STAMP + '.files', start_mod.STAMP + '.maps', 'settings.json'):
+            for end in ('.new', ''):
+                shutil.rmtree(self.home, ignore_errors=True)
+                self.put(self.home, {'Named saves/only.sav': '{}'})
+                (self.home / (name + end)).symlink_to(self.home / 'Named saves/only.sav')
+                start_mod.sync(str(self.mod), str(self.home))
+                start_mod.know_folders(str(self.home), {'game_dir': str(self.games['ds1'])})
+                self.assertEqual((self.home / 'Named saves/only.sav').read_text(), '{}', name + end)
+                self.assertFalse(start_mod.sync(str(self.mod), str(self.home)))
 
     def test_a_list_that_names_files_outside_the_mods_folder(self):
         """A FILES.txt, or the copy's own list, with ../ in it copied and deleted files beside the data folder."""
@@ -219,6 +409,14 @@ class Sync(Case):
         settings.write_text('{held')
         start_mod.know_folders(str(self.home), folders)
         self.assertEqual(settings.read_text(), '{held')
+        with unittest.mock.patch('builtins.open', side_effect=FileNotFoundError):    # (a drive's slip: it is there a moment later)
+            start_mod.know_folders(str(self.home), folders)
+        self.assertEqual(settings.read_text(), '{held')
+        settings.unlink()
+        if os.name != 'nt':                                              # (and on a drive that is off: a file here would hide it)
+            settings.symlink_to(self.root / 'drive/settings.json')
+            start_mod.know_folders(str(self.home), folders)
+            self.assertTrue(settings.is_symlink())
 
 
 @unittest.skipUnless(os.environ.get('DS_METER_EXE') and os.name == 'posix', 'needs module-free dsun')
@@ -228,7 +426,8 @@ class Start(Case):
         self.exe = self.root / 'dsun'
         shutil.copy(os.environ['DS_METER_EXE'], self.exe)
         (self.root / 'builder/tools').mkdir(parents=True)
-        shutil.copy(REPO / 'tools/start_mod.py', self.root / 'builder/tools')
+        for name in ('start_mod.py', 'new_file.py'):
+            shutil.copy(REPO / 'tools' / name, self.root / 'builder/tools')
         (self.root / 'builder/tools/build_game.py').write_text('')
 
     def run_it(self, *args, data=True, **more):
