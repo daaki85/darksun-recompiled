@@ -6,6 +6,12 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 3.0.0)
 
+**The Linux downloads start on an ordinary desktop.** They carry SDL2, but the copy they had was Ubuntu's, and that one doesn't load unless a
+dozen and a half other libraries are installed. A fresh Ubuntu 22.04, 25.10 or 26.04 lacks one of them (`libdecor-0.so.0` or `libXss.so.1`), and there
+`dsun` ended at once with "cannot open shared object file". The downloads now carry an SDL2 built from its own source, which looks for those
+libraries as it starts and does without any that is missing. **Dev**: `sdl2/` in `tools/setup_builder_tools_linux.sh`; `tools/package_linux.sh`
+refuses a package that needs any library but the C library's to start; the smoke job no longer installs the ones a desktop may lack.
+
 **Far figures on the wide map keep their shadows** (both games, with the mod). A figure casts its shadow from its picture, and the game keeps only the
 pictures it needs near the party. So people farther off stood without one, or theirs came, went and changed from moment to moment while they
 stood still: a guard's in the slave pens 41 times in 8 seconds. In *Wake of the Ravager* a walker's shadow was missing for about a seventh of a second

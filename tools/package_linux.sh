@@ -3,7 +3,7 @@
 # AppImage of the same folder (the two Linux downloads RecompLauncher expects).
 #
 #   tools/pack_gcc_linux.sh build/builder-tools/linux/gcc   (CI's gcc-pack-linux job)
-#   tools/setup_builder_tools_linux.sh                      (once: Python, TinyCC and appimagetool)
+#   tools/setup_builder_tools_linux.sh                      (once: Python, TinyCC, SDL2 and appimagetool)
 #   tools/package_linux.sh       -> build/release/darksun-recompiled-linux-x64.tar.gz
 #                                   build/release/darksun-recompiled-linux-x64.AppImage
 #
@@ -20,7 +20,7 @@ cd "$(dirname "$0")/.."
 ROOT=$PWD
 [ "$(uname -sm)" = 'Linux x86_64' ]
 TOOLS_DIR=build/builder-tools/linux
-for f in gcc/bin/gcc tcc/tcc nasm/nasm python/bin/python3; do
+for f in gcc/bin/gcc tcc/tcc nasm/nasm python/bin/python3 sdl2/libSDL2-2.0.so.0; do
   [ -f "$TOOLS_DIR/$f" ] || { echo "no $TOOLS_DIR/$f: run tools/setup_builder_tools_linux.sh and tools/pack_gcc_linux.sh first"; exit 1; }
 done
 APPIMAGE_TOOLS=build/appimage-tools
@@ -41,12 +41,21 @@ OUT=build/package/release/$NAME
 rm -rf build/package/release build/package/appimage && mkdir -p "$OUT" build/release
 cp build/linux-release/dsun "$OUT/"
 # The libraries dsun loads that the GNOME runtime and a stock desktop do not promise: SDL2, and the
-# C++ and GCC runtimes the static MT-32 emulator brings. Read from the build host's copies (the
-# builder links them itself); the linker finds them through dsun's $ORIGIN.
-for lib in libSDL2-2.0.so.0 libstdc++.so.6 libgcc_s.so.1; do
+# C++ and GCC runtimes the static MT-32 emulator brings. SDL2 is our own build (tools/setup_builder_tools_linux.sh
+# says why), the other two the build host's copies; the linker finds them through dsun's $ORIGIN.
+cp "$TOOLS_DIR/sdl2/libSDL2-2.0.so.0" "$OUT/"
+for lib in libstdc++.so.6 libgcc_s.so.1; do
   p=$(ldd build/linux-release/dsun | awk -v lib="$lib" '$1 == lib && $2 == "=>" { print $3; exit }')
   [ -n "$p" ] && [ -f "$p" ] || { echo "package_linux.sh: dsun does not link $lib"; exit 1; }
   cp -L "$p" "$OUT/$lib"
+done
+# Nothing else may be needed to start: only the C library's own files and those beside dsun. Any other library
+# is one some desktop lacks, and there the program ends at once with "cannot open shared object file".
+for f in dsun libSDL2-2.0.so.0 libstdc++.so.6 libgcc_s.so.1; do
+  for need in $(readelf -d "$OUT/$f" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p'); do
+    case $need in libc.so.6|libm.so.6|libdl.so.2|libpthread.so.0|librt.so.1|ld-linux-x86-64.so.2) continue ;; esac
+    [ -f "$OUT/$need" ] || { echo "package_linux.sh: $f needs $need, which a desktop may not have"; exit 1; }
+  done
 done
 sh tools/stage_release_builder.sh "$OUT"
 cp third_party/licenses/AppImage-runtime.txt "$OUT/LICENSE-AppImage-runtime.txt"

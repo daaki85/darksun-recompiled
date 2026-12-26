@@ -18,7 +18,8 @@ release.
 - `darksun-recompiled-linux-x64.tar.gz` and `darksun-recompiled-linux-x64.AppImage`
   (`tools/package_linux.sh`; the same folder packed both ways, the AppImage for RecompLauncher):
   `dsun` with no game linked in, the libraries it needs beside it (SDL2, libstdc++, libgcc_s, found
-  through an `$ORIGIN` run path), `builder/` (the player-side builder, `tools/build_game.py` and the
+  through an `$ORIGIN` run path; SDL2 is built from its source, so that it starts without the X11, Wayland
+  and sound libraries a desktop may lack), `builder/` (the player-side builder, `tools/build_game.py` and the
   tools it runs, the entry-point lists in `entries/`, and GCC (the workflow's `gcc-pack-linux` job,
   `tools/pack_gcc_linux.sh`), TinyCC, NASM and a Python 3 (`tools/setup_builder_tools_linux.sh`), with
   their licences and where their source is), `obsidian-edition/`, the licences of what is linked in, `README.md`,
