@@ -423,7 +423,7 @@ static const char *saves_over(const char *folder)
 
 /* If DOS names a save file at C:'s root, or in a mounted game's folder (any spelling), SAVE gets the
  * host path for it in that game's saves folder, matching its spelling there (or in capitals for a new
- * one), and 1 is returned. 0, it names none; -1, the saves folder can't be read. */
+ * one), and 1 is returned. 0, it names none; -1, the saves folder can't be read (SAVE: where it would be). */
 static int save_name_of(const char *dos, char *save, size_t n)
 {
     const char *p = dos;
@@ -441,6 +441,7 @@ static int save_name_of(const char *dos, char *save, size_t n)
     }
     if (!saves[0] || !is_save_name(name)) return 0;
     char found[256] = "";
+    snprintf(save, n, "%s/%s", saves, name);
     if (host_spelling(saves, name, found, sizeof found) < 0) return -1;
     if (!found[0]) {
         if (look(saves, NULL) != 1) return -1;           /* (it was made before the start: its drive has gone) */
@@ -1145,7 +1146,7 @@ static void dos_call(CPU *cpu)
         break; }
     case 0x57: if (cpu->al == 0) { cpu->cx = 0; cpu->dx = 0x2121; } set_cf(cpu, 0); break;
     case 0x59: cpu->ax = g_last_error; cpu->bh = 1; cpu->bl = 4; cpu->ch = 1; break;
-    case 0x68: set_cf(cpu, 0); break;
+    case 0x68: if (cpu->bx >= 5 && !valid(cpu->bx)) { fail(cpu, 6); break; } if (cpu->bx >= 5) h_commit(cpu->bx); set_cf(cpu, 0); break;
     case 0x67: set_cf(cpu, 0); break;                   /* set the handle count: the runtime's table is its own size */
     default:
         trace("[dos] unhandled INT 21h AH=%02X AL=%02X\n", ah, cpu->al);
@@ -1156,7 +1157,7 @@ static void dos_call(CPU *cpu)
 
 void dos_service(CPU *cpu)
 {
-    static const char CHANGES[] = "\x3C\x3E\x40\x41\x43\x56\x5B";       /* (calls that change what is on the disk) */
+    static const char CHANGES[] = "\x3C\x3E\x40\x41\x43\x56\x5B\x68";       /* (calls that change what is on the disk) */
     int changes = cpu->ah && strchr(CHANGES, cpu->ah) != NULL;
     if (changes) disk_begins();
     dos_call(cpu);

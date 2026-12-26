@@ -209,17 +209,18 @@ time and CRC-32, stands for its deletion (`gone_note`; the mod's `ownsaves.gone`
 put there later is seen again. The party transfer maps both games' folders the same way (`dos_mount_saves`).
 `saves_ready` (`main.c`) writes 1 MB there first and stops the start when it can't.
 
-With a data folder or without, what a game writes in a save stays in memory (`OwnSave`) until the game closes it. Then all of it
-goes to a new file, which takes the save's place in one step. If it can't, the player is asked to try again (`g_save_refused`, `host.c`'s
-box), each time with the bytes in memory. Only the save slots and the roster take
-this way. These are all the files that the games open for writing, seen with `strace` in both, with the mod and without (new game, visits, travel,
+With a data folder or without, what a game writes in a save stays in memory (`OwnSave`) until the game closes the handle it wrote by. Then all of it
+goes to a new file, which takes the save's place in one step, whoever else has the save open. If it can't, as on a full disk or for a read-only
+save, the player is asked to try again (`g_save_refused`, `host.c`'s box), each time with the bytes in memory, also while the window is
+being shut (`saves_first`). A commit (AH=68h) puts no save on the disk: both games keep to one handle on a save and close it, and Wake commits the roster
+while a part of it is taken out. Only the save slots and the roster take this way. These are all the files that the games open for writing, seen with `strace` in both, with the mod and without (new game, visits, travel,
 save, quick save, load, save and exit, creation screens, party transfer):
 
 | File | When the games write it | How | Who else reads it while a game runs |
 | --- | --- | --- | --- |
 | `SAVEnn.SAV`, `SAVBnn` to `SAVDnn`, `SAVQnn` | at a save: made, closed, opened, a copy of `DARKRUN.GFF` written in one go, closed | new file | the mod: its Loader's lists and copies, the freeze report. Before the close they find the older one, never a part |
 | `CHARSAVE.GFF` | after each save from the SAVE window (not a quick save), in the creation screens, and by the transfer utility for Wake; open for a moment each time | new file | the mod: the freeze report, a transferred party's ceramic pieces (Wake) |
-| `DARKRUN.GFF` | made anew at each load, then at each change of area and before each save | in place, as DOS, and in memory, which is what the game reads: a full disk, or the same game started twice, never gets into a save | the mod: the world map and travel, the freeze report |
+| `DARKRUN.GFF` | made anew at each load, then at each change of area and before each save | in place, as DOS, and in memory, which is what the game reads: a full disk, or the same game started twice, never gets into a save. Written whole again if another program deleted or changed it | the mod: the world map and travel, the freeze report |
 | `DARKSAVE.GFF` | never: copied to `DARKRUN.GFF` as a new game starts | in place, if ever | the mod: the freeze report |
 | `RGNxx.GFF`, `OBJEX.GFF` | never, though they are opened for writing | in place, if ever | the mod's Loader |
 

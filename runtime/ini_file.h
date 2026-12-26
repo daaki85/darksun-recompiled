@@ -64,7 +64,7 @@ static int ini_once(const char *path, const char *tag, const char *value)      /
     if (fclose(f)) ok = 0;
     char other[1700] = "";
     if (ok && name_file(&fresh, path, there ? &was : NULL, other)) ok = errno == EEXIST ? -1 : 0;
-    if (other[0]) remove(other);
+    if (other[0] && rename(other, path) == 0) ok = -1;       /* (another program's, there in the last instant: it is the one to change) */
     drop_file(&fresh);
     return ok;
 }

@@ -565,29 +565,29 @@ static void tell_fatal(SDL_Window *win, int headless)
 /* A save that the drive refuses (own_saves.h): the game's thread waits here while the main one asks the player, who may make
  * room and lose nothing. */
 extern int (*g_save_refused)(const char *at);
+extern int dos_ends(const char **at);
 static struct { const char *at; int again; } g_refused;
 static SDL_sem *g_refused_asked, *g_refused_answered;
 static int save_refused(const char *at)
 {
-    if (SDL_ThreadID() != SDL_GetThreadID(g_game_thread)) return 0;
+    if (SDL_ThreadID() != SDL_GetThreadID(g_game_thread)) return -1;
     g_refused.at = at;
     SDL_SemPost(g_refused_asked);
     SDL_SemWait(g_refused_answered);
     return g_refused.again;
 }
-static void answer_refused(SDL_Window *win)
+static int refused_box(SDL_Window *win, const char *at)      /* 1: try again */
 {
-    if (!g_refused_asked || SDL_SemTryWait(g_refused_asked)) return;
-    const char *name = strrchr(g_refused.at, '/');
-    int folder = name ? (int)(name - g_refused.at) : 1;
+    const char *name = strrchr(at, '/');
+    int folder = name ? (int)(name - at) : 1;
     char title[120], body[2000], shown[128];
     snprintf(shown, sizeof shown, "%.127s", g_game->title);
     char *mark = strstr(shown, " (Obsidian Edition)");
     if (mark) *mark = '\0';                          /* (the mark says it) */
-    snprintf(title, sizeof title, "%.60s can't be saved", name ? name + 1 : g_refused.at);
-    snprintf(body, sizeof body, "The disk may be full, or another program is using the file.\n"
-             "* Try again: free some room or close that program first. Nothing is lost.\n"
-             "* Give up: this save isn't made. The older one stays as it is.\n* The folder is %.*s.", folder < 1000 ? folder : 1000, name ? g_refused.at : ".");
+    snprintf(title, sizeof title, "%.60s can't be saved", name ? name + 1 : at);
+    snprintf(body, sizeof body, "The disk may be full, the file may be read-only, or another program is using it.\n"
+             "* Try again: free some room, unlock the file or close that program first. Nothing is lost.\n"
+             "* Give up: this save isn't made. The older one stays as it is.\n* The folder is %.*s.", folder < 1000 ? folder : 1000, name ? at : ".");
     fprintf(stderr, "[say] %s: %s\n", title, body);
     /* what is held down now is let go of: its release goes to the box */
     const Uint8 *down = SDL_GetKeyboardState(NULL);
@@ -602,8 +602,27 @@ static void answer_refused(SDL_Window *win)
         yes = SDL_ShowMessageBox(&box, &yes) == 0 && yes == 1;
     }
     SDL_ShowWindow(win); SDL_RaiseWindow(win);
-    g_refused.again = yes;
+    return yes;
+}
+static int answer_refused(SDL_Window *win)                   /* 1: the player was asked */
+{
+    if (!g_refused_asked || SDL_SemTryWait(g_refused_asked)) return 0;
+    g_refused.again = refused_box(win, g_refused.at);
     SDL_SemPost(g_refused_answered);
+    return 1;
+}
+
+/* The program is about to end, by the window's close: a save that is on its way to the disk gets there first, and if the drive
+ * refuses it, or says nothing for half a minute, the player is asked as ever: the save was gone, and nobody said so. */
+static void saves_first(SDL_Window *win)
+{
+    const char *at;
+    for (int left = 3000; dos_ends(&at); left--) {
+        if (answer_refused(win)) left = 3000;
+        else if (!left && !(win && at && refused_box(win, at))) return;
+        else if (!left) left = 3000;
+        SDL_Delay(10);
+    }
 }
 
 /* What the game shows, for a controller's buttons (pad.c): the games' own words, read as the wide view and the
@@ -730,6 +749,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             }
             if (e.type == SDL_QUIT) {
                 remember_display(win, zoom_saved);
+                saves_first(win);
                 host_exit(0);
             }
             /* F11, or Alt+Enter, switches between the window and full screen (the game's 4:3
