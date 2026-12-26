@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Play with a game controller** (both games, with the mod or without). The left stick moves the pointer, A and X are the mouse's buttons, the
+D-pad walks, the shoulder buttons change the leader or, in a fight, pick the enemy, and Start opens the menu; holding the right trigger gives the
+rest. Nothing to switch on, and a handheld's built-in controller works too: [With a controller](docs/PLAYING.md#with-a-controller). **Dev**:
+`runtime/pad.c` turns the controller into SDL's own mouse and key events for every window; `pad_look` in `runtime/host.c`, `controller_settings`
+in `runtime/main.c`, `tests/pad.c`; `DS_PAD_PLAY` plays a scripted one in a test.
+
 **Travel by the world map** (both games). In the mod's world map a click on a place the party has been to shows how far it is, and TRAVEL
 takes it there, area by area, with the hours on the calendar; foes who see it on the way stop the trip. The map lights up the place under
 the pointer. **Dev**: the entry lists of the mod's new helpers (`entries/`); no code of this program but the pages' buttons below.

@@ -20,7 +20,7 @@ typedef struct {
 int pad_poll(SDL_Window *win, const PadLook *look, SDL_Event *e);
 int pad_wait(SDL_Window *win, const PadLook *look, SDL_Event *e, int ms);
 
-/* The tests' pretend controller (--input's pad=, padstick= steps): NAME is SDL's name of a button or an axis. */
+/* The tests' pretend controller (DS_PAD_PLAY in pad.c): NAME is SDL's name of a button or an axis. */
 void pad_pretend_button(const char *name, int down);
 void pad_pretend_axis(const char *name, int percent);
 #endif

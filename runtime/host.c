@@ -326,10 +326,6 @@ static void parse_input(const char *s)
         else if (sscanf(what, "winresize=%d,%d", &a->a, &a->b) == 2) strcpy(a->what, "@winresize");
         else if (sscanf(what, "winfull=%d", &a->a) == 1) strcpy(a->what, "@winfull");
         else if (!strncmp(what, "winshot=", 8)) snprintf(a->what, sizeof a->what, "@winshot:%.50s", what + 8);
-        /* pad=NAME[/HOLD_MS] and padstick=NAME/PERCENT: a pretend controller's button pressed, its stick or trigger
-         * put there and left (SDL's names: a, dpup, leftshoulder; leftx, righttrigger), in a real window */
-        else if (!strncmp(what, "padstick=", 9)) snprintf(a->what, sizeof a->what, "@padstick:%.50s", what + 9);
-        else if (!strncmp(what, "pad=", 4)) snprintf(a->what, sizeof a->what, "@pad:%.55s", what + 4);
         else if (sscanf(what, "wheel=%d@%d,%d", &a->a, &a->b, &a->c) == 3) strcpy(a->what, "@wheel"); /* the wheel turned with the pointer at a canvas point */
         else if (sscanf(what, "wheel=%d", &a->a) == 1) { strcpy(a->what, "@wheel"); a->b = a->c = -1; }   /* +1 zooms the wide map in, -1 out */
         g_nacts++;
@@ -430,26 +426,6 @@ static void script_click(int x, int y, int button)
     g_mx = x; g_my = y; mouse_button(button);
 }
 
-/* The pretend controller's steps (pad.c). */
-static struct { double at; char name[24]; } pad_up[8];
-static void pad_releases(double now)
-{
-    for (int k = 0; k < 8; k++) if (pad_up[k].at && now >= pad_up[k].at) { pad_pretend_button(pad_up[k].name, 0); pad_up[k].at = 0; }
-}
-static int pad_step(const char *what, double now)
-{
-    char name[24];
-    int n = 120;
-    if (strncmp(what, "@pad", 4)) return 0;
-    if (!g_win) return 1;                       /* (headless: no window to play in) */
-    if (sscanf(what, "@padstick:%23[a-z]/%d", name, &n) == 2) { pad_pretend_axis(name, n); return 1; }
-    if (sscanf(what, "@pad:%23[a-z]/%d", name, &n) < 1) return 1;
-    pad_pretend_button(name, 1);
-    for (int k = 0; k < 8; k++) if (!pad_up[k].at) { pad_up[k].at = now + n / 1000.0; strcpy(pad_up[k].name, name); return 1; }
-    pad_pretend_button(name, 0);
-    return 1;
-}
-
 static double g_script_late;     /* (how long the script has stood at its wait steps in all) */
 static int g_script_waiting;     /* (it stands at one now) */
 enum { SCRIPT_WAIT_MAX = 150 };   /* (seconds one wait stands at most: past it the script goes on, and the case's checks tell) */
@@ -462,7 +438,6 @@ static void run_actions(double now, int realtime)
     if (release_mouse && now >= release_mouse) { mouse_button(0); release_mouse = 0; }
     if (release_key && now >= release_key) { key(held_key, 0, SDL_GetModState()); release_key = 0; }
     win_releases(now);
-    pad_releases(now);
     while (g_next_act < g_nacts && g_acts[g_next_act].t <= now - g_script_late) {
         Act *a = &g_acts[g_next_act];
         if (!strncmp(a->what, "@wait:", 6)) {
@@ -477,7 +452,7 @@ static void run_actions(double now, int realtime)
         }
         g_next_act++;
         fprintf(stderr, "[input] %.1fs %s\n", now - g_script_late, a->what);
-        if (win_step(a, now) || pad_step(a->what, now)) continue;
+        if (win_step(a, now)) continue;
         if (strstr(a->what, "click") || strstr(a->what, "move") || strstr(a->what, "drag"))
             hand_in_charge = 0;                 /* (a scripted game point: the script has the mouse now) */
         if (!strcmp(a->what,"@wideclick") || !strcmp(a->what,"@widerclick")) {

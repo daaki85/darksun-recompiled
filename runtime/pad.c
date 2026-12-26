@@ -29,6 +29,7 @@ typedef struct {
 
 static struct {
     int tried;                                /* the controllers were asked for */
+    int playing;                              /* the tests' script has steps left (play) */
     SDL_GameController *pad[PADS];
     float axis[SDL_CONTROLLER_AXIS_MAX];
     Uint8 down[NBUTTONS];
@@ -288,11 +289,13 @@ static void scroll(SDL_Window *win, const PadLook *look, SDL_Rect r, Uint64 now)
 static int busy(void)
 {
     for (int a = 0; a < 4; a++) if (fabsf(axis(a)) > DEAD) return 1;
-    return P.walk || P.scrolling;
+    return P.walk || P.scrolling || P.playing;
 }
 
+static void play(void);
 static void tick(SDL_Window *win, const PadLook *look)
 {
+    play();
     Uint64 now = SDL_GetTicks64();
     if (!win || now - P.last < 8) return;
     float seconds = SDL_min(now - P.last, 50) / 1000.0f;
@@ -415,4 +418,56 @@ void pad_pretend_axis(const char *name, int percent)
     int v = SDL_clamp(percent, -100, 100) * 32767 / 100;
     if (a >= SDL_CONTROLLER_AXIS_TRIGGERLEFT) v = v * 2 - 32767;     /* (a trigger's rest is its axis's far end) */
     SDL_JoystickSetVirtualAxis(j, a, (Sint16)v);
+}
+
+/* DS_PAD_PLAY="SECONDS:STEP ...", from the first window's opening, read in every window (--input's steps are the
+ * game's own loop's, and stand still under the picker and the mod's pages). A step: NAME[/HOLD_MS] a button,
+ * NAME=PERCENT an axis put there and left, go=X,Y the left stick steering the pointer to a point of the window. */
+static void play(void)
+{
+    static const char *next;
+    static Uint64 begun;
+    static struct { Uint64 at; char name[24]; } up[8];
+    static int going, gx, gy;
+    if (!begun) {
+        const char *given = getenv("DS_PAD_PLAY");
+        begun = SDL_GetTicks64() + 1;
+        if (given && *given) { next = SDL_strdup(given); P.playing = 1; }
+    }
+    if (!P.playing) return;
+    Uint64 now = SDL_GetTicks64();
+    int held = 0;
+    for (int k = 0; k < 8; k++) {
+        if (up[k].at && now >= up[k].at) { pad_pretend_button(up[k].name, 0); up[k].at = 0; }
+        held += up[k].at != 0;
+    }
+    while (next && *next) {
+        double at;
+        char step[40], name[24];
+        int used, n = 120;
+        if (sscanf(next, " %lf:%39s%n", &at, step, &used) != 2) { next = NULL; break; }
+        if (now < begun + (Uint64)(at * 1000)) break;
+        next += used;
+        fprintf(stderr, "[pad] %.3f %s\n", now / 1000.0, step);
+        if (sscanf(step, "go=%d,%d", &gx, &gy) == 2) going = 1;
+        else if (sscanf(step, "%23[a-z]=%d", name, &n) == 2) pad_pretend_axis(name, n);
+        else if (sscanf(step, "%23[a-z]/%d", name, &n) >= 1) {
+            int k = 0;
+            while (k < 7 && up[k].at) k++;
+            pad_pretend_button(name, 1);
+            up[k].at = now + n;
+            SDL_strlcpy(up[k].name, name, sizeof up[k].name);
+            held++;
+        }
+    }
+    if (going) {
+        int x, y;
+        SDL_GetMouseState(&x, &y);
+        float dx = gx - x, dy = gy - y, far = SDL_sqrtf(dx * dx + dy * dy);
+        float push = far < 2 ? 0 : SDL_clamp(far / 4, 42, 100);
+        going = push > 0;
+        pad_pretend_axis("leftx", going ? (int)(push * dx / far) : 0);
+        pad_pretend_axis("lefty", going ? (int)(push * dy / far) : 0);
+    }
+    P.playing = held || going || (next && *next);
 }
