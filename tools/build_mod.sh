@@ -23,6 +23,7 @@ import os, sys
 mod, here = sys.argv[1:]
 sys.path.insert(0, mod)
 from dsloader import launch, ravager
+launch.RECOMPILED_NOW = 'dsun'   # (what the mod gives this program alone: figures that move while they stand)
 r = ravager.prepare(os.path.join(here, 'game', 'ds2'), os.path.join(mod, 'dos'), launch.load_settings(),
                     os.path.join(here, 'game', 'ds1'))
 print(r) if r else None
@@ -35,6 +36,7 @@ import os, sys
 mod, here = sys.argv[1:]
 sys.path.insert(0, mod)
 from dsloader import launch
+launch.RECOMPILED_NOW = 'dsun'   # (as above)
 r = launch.prepare_patched_game(os.path.join(here, 'game', 'ds1'))
 sys.exit(r or 0)
 PY

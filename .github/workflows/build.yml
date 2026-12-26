@@ -45,7 +45,7 @@ env:
   # A release: a pushed tag, or a run started by hand with release_tag
   RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '') }}
   # The mod commit the suite plays (empty: obsidian-edition's newest with saved lists, tools/ci_mod.sh).
-  CI_MOD_COMMIT: ''
+  CI_MOD_COMMIT: 'ddc3dafd806e3224b4237734b8fe9dd174e08c0c'
 jobs:
   # A release goes first: the other runs of this workflow (pull requests' checks, main's) are
   # cancelled while it builds, and give-back starts them again once it is done.
@@ -281,6 +281,17 @@ jobs:
           sudo apt-get install -y ninja-build libsdl2-dev gcc libc6-dev make git curl nasm xz-utils
       - name: Python, TinyCC and appimagetool for the builder and the AppImage
         run: sh tools/setup_builder_tools_linux.sh
+      - name: The NASM in the downloads reads both of the mod's helpers
+        # (this Ubuntu's 2.15.05 is older than the one the mod's helpers are built with, and the smoke build below is the
+        # game without the mod: issue 405, a download that could not build Shattered Lands with it)
+        run: |
+          sh tools/ci_mod.sh mod
+          export PATH="$PWD/build/builder-tools/linux/nasm:$PATH"
+          nasm -v
+          for helper in dsclog:DSCLOG dsclog2:DSCLOG2; do
+            python3 tools/helper_symbols.py "mod/obsidian-edition/dos/${helper%:*}.asm" "mod/obsidian-edition/dos/${helper#*:}.EXE" >/dev/null
+          done
+          rm -rf mod
       - uses: actions/download-artifact@v4
         with: { name: builder-gcc-linux, path: build/builder-tools/linux/gcc }
       - name: The Linux downloads (tarball and AppImage), checked
@@ -359,6 +370,42 @@ jobs:
       - name: Nothing made from the game left behind
         if: always()
         run: rm -rf game install
+
+  # Both games with the Obsidian Edition, as a Linux player builds them: from the packed tarball, with its own
+  # Python, GCC and NASM (issue 405: its NASM could not read the mod's helper, and no check built the mod with it),
+  # then played past the title to the first scene: the suite's start cases on that program and those two modules.
+  # A job of its own beside linux-release-smoke, so a pull request waits no longer for it. Nothing made from a
+  # game is kept, and it uploads nothing.
+  linux-release-mod:
+    runs-on: ubuntu-24.04
+    needs: linux-release
+    steps:
+      - uses: actions/checkout@v4
+      - id: games
+        env: { TOKEN: "${{ secrets.INSTALL_FILES_TOKEN }}" }
+        run: |
+          if [ -n "$TOKEN" ]; then echo "have=1" >> "$GITHUB_OUTPUT"; else echo "no INSTALL_FILES_TOKEN secret: nothing to build"; fi
+      - uses: actions/download-artifact@v4
+        if: steps.games.outputs.have
+        with: { name: darksun-recompiled-linux-x64, path: rel }
+      - uses: actions/checkout@v4
+        if: steps.games.outputs.have
+        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false }
+      - name: The games, the mod and the download
+        if: steps.games.outputs.have
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources   # (as linux-release-smoke)
+          sudo apt-get update -q
+          sudo apt-get install -y -q innoextract python3-pil python3-tk libasound2t64 libpulse0 libxss1 libxxf86vm1 libdecor-0-0
+          sh tools/ci_games.sh install game && rm -rf install
+          sh tools/ci_mod.sh mod
+          tar -xzf rel/darksun-recompiled-linux-x64.tar.gz -C "$RUNNER_TEMP"
+      - name: Build both games with the mod from the download, and play them to the first scene
+        if: steps.games.outputs.have
+        run: sh tools/linux_release_mod.sh "$RUNNER_TEMP/darksun-recompiled" game/ds1 game/ds2 mod/obsidian-edition
+      - name: Nothing made from the games left behind
+        if: always()
+        run: rm -rf game install mod build "$RUNNER_TEMP/darksun-recompiled"
 
   # Wake of the Ravager's wide map on Windows, measured (docs/RAVAGER-WIDE-MAP.md: the stock and
   # wide pictures, a lower rim rate, zoom 2 and 5, in town and in a fight; tools/bench_ravager_wide.py
@@ -551,6 +598,7 @@ jobs:
           python -c "
           import sys; sys.path.insert(0, sys.argv[1])
           from dsloader import launch, ravager
+          launch.RECOMPILED_NOW = 'dsun'  # (what the edition changes in the program for Dark Sun Recompiled alone)
           sys.exit(launch.prepare_patched_game(sys.argv[2]) or ravager.prepare(sys.argv[3], sys.argv[1] + '\\\\dos', launch.load_settings(), sys.argv[2]) and 1 or 0)
           " "$M" "$G1" "$G2"
           cd rel/darksun-recompiled
@@ -574,7 +622,7 @@ jobs:
   publish:
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
     runs-on: ubuntu-24.04
-    needs: [release, linux, windows, linux-release-smoke]   # (every job that tests: one that fails stops the release)
+    needs: [release, linux, windows, linux-release-smoke, linux-release-mod]   # (every job that tests: one that fails stops the release)
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4

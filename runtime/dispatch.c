@@ -46,11 +46,6 @@ static int game_code(unsigned lin)
     return g_game->tsr_code ? !helper_code(lin) && lin >= ((unsigned)g_game->tsr_code << 4) : lin >= 0xC0000;
 }
 
-static int after_helper_call(unsigned lin)     /* the helper's code after a near CALL, inside a lifted function? */
-{
-    return g_game->tsr_cs && !game_code(lin) && lin >= 3 && g_cpu->mem[lin - 3] == 0xE8 && inside_function(lin);
-}
-
 static void note_miss(unsigned lin)
 {
     /* Something built on the stack (Borland's int86x thunk, on the program's own stack, SS its data
@@ -68,7 +63,7 @@ static void note_miss(unsigned lin)
      * routine that left by a pushed address and RETF (DSCLOG's TAIL_CALL, TAIL_GO): the caller's
      * resume block carries on there (inside.txt). Lifted as a function of its own it was called as
      * one, and Shattered Lands' fight went astray (2026-11-28: BCC0E, after `call build_dark`). */
-    if (after_helper_call(lin)) return;
+    if (g_game->tsr_cs && !game_code(lin) && lin >= 3 && g_cpu->mem[lin - 3] == 0xE8 && inside_function(lin)) return;
     for (int i = 0; i < g_nmiss; i++)
         if (g_miss[i] == lin) return;
     if (g_nmiss < MAXMISS) g_miss[g_nmiss++] = lin;
@@ -317,15 +312,10 @@ int recomp_dispatch(CPU *cpu, unsigned seg, unsigned off)
          * code is the mod's helper sending the game on from the INT it came
          * from: leave the address in CS:IP, and the code after that INT
          * continues there (tools/lift.py, SiteLifter). */
-        /* The helper's code after a near CALL, inside a lifted function: a routine that popped its way
-         * back and jumps to it (DSCLOG2's PP_DRAW). Its caller asks CS:IP whether it came back, and a
-         * call into the game on the way left them elsewhere (2026-12-26: a second button beside Turn
-         * Undead on the sequel's USE screen ended the game). */
-        if (after_helper_call(lin)) { cpu->cs = (uint16_t)seg; cpu->ip = (uint16_t)off; }
         note_miss(lin);
         return 0;
     }
-    if (++g_depth > 2000) fatal("dispatch nested %d deep at %05X", g_depth, lin);
+    if (++g_depth > 2000) { dispatch_backtrace(); fatal("dispatch nested %d deep at %05X", g_depth, lin); }
     fn(cpu);
     g_depth--;
     return 1;
@@ -442,7 +432,7 @@ void recomp_enter(const char *fn)
      * loop that cycles through calls, returns and an INT (the mod's helper
      * waiting for the clock on the game's behalf) never passes one, and
      * starved the timer and the mouse. So time is checked here as well. */
-    if (!(g_entered & 31)) { extern void recomp_tick_timed(CPU *); recomp_tick_timed(g_cpu); }
+    irq_at_entry(g_cpu, g_entered);
     /* DS_SP_WATCH=<ss>:<sp> (hex): the first time that stack gets below the mark, say how it got there */
     static long watch = -2, watch_ss;
     if (watch == -2) { const char *w = getenv("DS_SP_WATCH"), *c = w ? strchr(w, ':') : NULL;

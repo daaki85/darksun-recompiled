@@ -175,12 +175,12 @@ The Obsidian Edition needs both games installed, whichever one is played (`main.
 both games"). Its Loader checks and asks (`dsloader/bothgames.py`); this program passes the folder it knows as
 `DS_OTHER_GAME`, and the Loader passes back the one it has when it starts the game, which `dsun.ini` keeps. A copy
 the program can't play counts too and is kept as `ds1files=` or `ds2files=`. Every folder found must hold DSUN.EXE,
-RESOURCE.GFF and SEGOBJEX.GFF (Shattered Lands) or OBJEX.GFF (Wake of the Ravager), files with their names in any case,
-the archives not cut short: a program left behind when the rest was moved isn't the game (`holds_copy`, #387). The
-Loader has the same rule, and both are tested on the cases in `tests/unit/whole_copies.py` (the same file as the
-mod's `tests/whole_copies.py`). A start without the Loader (`--mod`, or the picker when the
-Loader can't run) asks by itself (`ask_other_game`). A run with `--headless` is not checked, nor is a game without
-the mod.
+RESOURCE.GFF and SEGOBJEX.GFF (Shattered Lands) or OBJEX.GFF (Wake of the Ravager), files with their names in any
+case, each archive with its table of contents: a program left behind when the rest was moved isn't the game
+(`holds_copy`, #387, #407). The Loader has the same rule, and both are tested on the cases in
+`tests/unit/whole_copies.py` (the same file as the mod's `tests/whole_copies.py`). A start without the Loader
+(`--mod`, or the picker when the Loader can't run) asks by itself (`ask_other_game`). A run with `--headless` is not
+checked, nor is a game without the mod.
 
 ### RecompLauncher and the data folder
 
@@ -409,6 +409,12 @@ holding `DSUNLOG.EXE`):
   find them off, and the timer never fires: `run_guest_interrupt` now
   delivers what is pending as soon as a handler's iret has them on again.
   Found as a black screen with the game spinning at 340,000 INTs a second.
+- A poll that finds the game's interrupts off with one pending holds it (`g_irq_held`):
+  from then on every tick point and function entry looks, and the first with interrupts
+  on delivers it. The regular polls alone (2000 ticks, or 32 function entries and a
+  millisecond, apart) can fall at the same places of a loop each time round, all with
+  interrupts off: Wake's opening then waited for ever for its narrator's second piece
+  of speech, in an unoptimized build (issue 388).
 - The 2.12.1 helper keeps its big buffers (ring, panel, shadow cache, text)
   in the HMA, asked for through XMS function 01h, which the runtime now
   grants; the HMA is then off the DOS allocator's list (`g_hma_owner`).

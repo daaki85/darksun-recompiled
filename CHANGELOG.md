@@ -4,11 +4,26 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The status box keeps its own words in a fight** (both games). A blow's red splash, its number or a "Miss" that fell where the game's small
+view has its status box showed a second time, much bigger, on the wide view's box, and was cut off on the map (#382). They now stay off the box
+and show whole over the one who is hit. **Dev**: `take_status`, `box_mark` and `box_changed` in `runtime/wide.c`, `status_box` in `tests/wide_rest.c`.
+
+**Beasts and people move while they stand** (both games, with the mod). A wyvern keeps its wings going where it stands and most people
+breathe; **A** stops it. With the camera still, the wide map now draws only the parts around what changed: a crowd of 15 such figures took
+half of the game's time before, and slowed its clock. **Dev**: `draw_close_views` in `runtime/wide.c`; the mod's figures are for this program alone, so
+`tools/build_mod.sh` and the build check tell its Loader so (`launch.RECOMPILED_NOW`).
+
 **The Obsidian Edition needs both games.** The mod now takes pictures from the files of both, so it starts only with *Shattered Lands* and
 *Wake of the Ravager* both on the computer, whichever one you play. The picker says which one is missing; a click asks for its folder, and a
 GOG, Steam or original disc copy will do. Nothing is started or changed until it is found, saves included. The games without the mod still need only
 themselves. **Dev**: `other_game`, `ask_other_game` and `DS_OTHER_GAME` in `runtime/main.c`
 ([DESIGN](docs/DESIGN.md#both-games-for-the-mod)); the mod's two tiles in `recomplauncher.json` take both folders; `tests/unit/test_start_mod.py`.
+
+**Wake's opening no longer stops while the narrator speaks**. On a slow computer, or in a build made without optimization, the opening
+of Wake of the Ravager could stay on the dragon's picture for ever: START GAME never reached Tyr. The narrator's voice is played in pieces, and the
+sound card's call for the next piece was looked for only at moments when the game had such calls switched off. A call that finds them
+off now comes through as soon as they are on again (#388). **Dev**: `g_irq_held` in `runtime/bios.c`, `recomp_enter` in `runtime/dispatch.c`,
+`driver_loop` in `tests/bios_text.c`.
 
 **Play with a game controller** (both games, with the mod or without). The left stick moves the pointer, A and X are the mouse's buttons, the
 D-pad walks, the shoulder buttons change the leader or, in a fight, pick the enemy, and Start opens the menu; holding the right trigger gives the
@@ -392,7 +407,7 @@ Windows' device names are no files: `runtime/safe_names.h`), `inside` in `tools/
 **An older Obsidian Edition beside the program no longer starts in the new one's place** (both games). Unzipped beside the folder of the 2.21.7 you had,
 0.3.0 would have started 2.21.7 and not said so. The first OBSIDIAN EDITION button now asks which to play. The new one first copies your settings, Journal,
 named saves, the items made for a party taken to Wake of the Ravager, saves kept from a map's test, and your own areas from the old folder, which stays as it is: all of them,
-or none and the old one starts (#395, #399), wherever the copy is cut off and on any drive (#410), and a file written there meanwhile is kept (#409). After a map's test that was cut short, the old one starts first, to put your own saves back (#396). Keep the old one, and the
+or none and the old one starts (#395, #399). Nothing in the new folder is written over, moved or taken back (#409, #414, #415), a copy cut off is finished at the next start, on any drive (#410, #417), and none is made while the old version plays or writes a file (#416). After a map's test that was cut short, the old one starts first, to put your own saves back (#396). Keep the old one, and the
 picker shows its version. **Dev**: `mod_place`, `older_than_ours` (by `__version__`) and `settle_older_mod` in `runtime/main.c`, `tools/carry_mod.py`;
 `tests/unit/test_mod_beside.py`, `test_carry_mod.py`. A mod named by `mod=`, one the program is unzipped into, and a developer's checkout are used as before.
 

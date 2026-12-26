@@ -112,7 +112,7 @@ typedef struct BuildMeter BuildMeter;
 BuildMeter *meter_open(const char *game, int mod);
 void meter_update(BuildMeter *m, const char *line);
 void meter_close(BuildMeter *m);
-int picker_choose(const PickEntry *e, int n, int first, int *rebuild);   /* picker.c: the one chosen, -1 none; *REBUILD 1 for its Rebuild */
+int picker_choose(const PickEntry *e, int n, int first, int *rebuild);   /* picker.c: the one chosen, -1 none; *REBUILD 1 for its Rebuild, -1 with no window to be had */
 int picker_ask(const char *game, int mod, const char *body, const char *yes, const char *no, const char *both);   /* picker.c: 1 yes, 0 no, 2 both (BOTH not NULL), -1 no window */
 int picker_tell(const char *game, int mod, const char *title, const char *body, const char *extra);   /* picker.c: a message; 1 EXTRA, 0 OK, -1 no window */
 extern const GameDesc *g_games[];             /* the ones this program can start: built in, from modules, or to be built (main.c) */
@@ -167,6 +167,15 @@ void pit_write(uint16_t port, uint8_t val);
 uint8_t pit_read(uint16_t port);
 void irq_poll(CPU *cpu);                         /* deliver what is pending */
 void irq_if_on(CPU *cpu);                        /* deliver what is pending, if interrupts are on */
+extern int g_irq_held;                           /* one waits for the guest to turn its interrupts on */
+void recomp_tick_timed(CPU *cpu);                /* a poll, when a millisecond has passed since the last of these */
+/* At every lifted function's entry, the program's ENTERED-th: a timed poll every 32nd, and one held is looked
+ * at on every entry, those 32nds too (in a loop of 64 entries they can be the only ones with interrupts on). */
+static inline void irq_at_entry(CPU *cpu, unsigned long entered)
+{
+    if (!(entered & 31)) recomp_tick_timed(cpu);
+    if (g_irq_held) irq_if_on(cpu);
+}
 
 /* VGA */
 void vga_init(void);

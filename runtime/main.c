@@ -175,26 +175,48 @@ static const GameDesc *game_in(const char *dir)
     return NULL;
 }
 
-/* DIR has the archive NAME, all of it: its table of contents (its place and length are at 12 and 16) is the last
- * thing in a GFF file, so an empty one or one half copied hasn't got it. */
-static int holds_archive(const char *dir, const char *name)
+static int has_something(const char *path)      /* (a folder has a size too) */
 {
-    char path[1300];
-    uint32_t h[5];
-    FILE *f = file_in(dir, name, path, sizeof path) ? fopen(path, "rb") : NULL;
-    if (!f) return 0;
-    int gff = fread(h, 1, sizeof h, f) == sizeof h && !memcmp(h, "GFFI", 4);
-    fclose(f);
-    return gff && (uint64_t)h[3] + h[4] <= (uint64_t)file_size(path);
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0;
 }
 
-/* DIR holds a copy of TAG's game whole enough to take pictures from, any copy of it: its program, its resources and its
- * objects (their file has another name in each game), not a program left behind when the rest was moved (#387). The
- * mod's Loader has the same rule (dsloader/bothgames.py's whole), tested on the same cases (tests/unit/whole_copies.py). */
+/* The archive PATH has its table of contents, with something in the table. It is the last thing in a GFF file (its place
+ * and length are at 12 and 16, how many kinds it lists 8 into it): an empty archive or one half copied hasn't got it. */
+static int whole_archive(const char *path)
+{
+    uint32_t h[5];
+    unsigned char kinds[2];
+    FILE *f = has_something(path) ? fopen(path, "rb") : NULL;
+    if (!f) return 0;
+    int whole = fread(h, 1, sizeof h, f) == sizeof h && !memcmp(h, "GFFI", 4) &&
+                (uint64_t)h[3] + h[4] <= (uint64_t)file_size(path) &&
+                !fseek(f, (long)h[3] + 8, SEEK_SET) && fread(kinds, 1, sizeof kinds, f) == sizeof kinds && (kinds[0] || kinds[1]);
+    fclose(f);
+    return whole;
+}
+
+static int has_file(const char *dir, const char *name, int (*fits)(const char *path))   /* a file NAME in DIR, in any case, that FITS */
+{
+    int found = 0;
+    DIR *d = opendir(dir);
+    for (struct dirent *e; d && !found && (e = readdir(d)); ) {
+        char path[1300];
+        if (strcasecmp(e->d_name, name) || snprintf(path, sizeof path, "%s/%s", dir, e->d_name) >= (int)sizeof path) continue;
+        found = fits(path);
+    }
+    if (d) closedir(d);
+    return found;
+}
+
+/* DIR holds a copy of TAG's game whole enough to take pictures from, any copy of it: its program (nothing is read from
+ * it), its resources and its objects (their file has another name in each game), not a program left behind when the rest
+ * was moved (#387). The mod's Loader has the same rule (dsloader/bothgames.py's whole), tested on the same cases
+ * (tests/unit/whole_copies.py). When in doubt a copy counts: one wrongly refused keeps a player out for good. */
 static int holds_copy(const char *dir, const char *tag)
 {
-    return exe_size_in(dir, "DSUN.EXE") > 0 && holds_archive(dir, "RESOURCE.GFF") &&
-           holds_archive(dir, strcmp(tag, "ds2") ? "SEGOBJEX.GFF" : "OBJEX.GFF");
+    return has_file(dir, "DSUN.EXE", has_something) && has_file(dir, "RESOURCE.GFF", whole_archive) &&
+           has_file(dir, strcmp(tag, "ds2") ? "SEGOBJEX.GFF" : "OBJEX.GFF", whole_archive);
 }
 
 /* G's game is in DIR; WHOLE: with the files the mod takes pictures from too. */
@@ -946,6 +968,34 @@ static int start_bundled(const char *what, const char *ds1, const char *ds2, int
     return bundled_mod_start(what, bundled_mod(), mod_home(), ds1, ds2, log, by_tag(!strcmp(what, "ds2") ? "ds2o" : "ds1o"), headless);
 }
 
+/* The folder the mod that came with this program, ROOT, runs from: with a data folder, its copy there. */
+static int runs_from(const char *root, char *out, size_t size)
+{
+    if (g_have_data) return snprintf(out, size, "%s", mod_home()) > 0;
+    return whole_path(root, out, size);
+}
+
+static void tell_unfinished(int headless, const GameDesc *g, const char *to)    /* (carry_mod.py's 5) */
+{
+    char body[700];
+    snprintf(body, sizeof body, "Some of them couldn't be put in the new version's folder. Nothing is lost.\n"
+             "* The disk may be full, or the folder locked. Free some room or unlock it, then try again.\n* The folder is %.300s.", to);
+    tell_player(headless, g, "Your files aren't all copied yet", body, NULL);
+}
+
+/* The rest of a copy from an older mod that was cut off once it was decided (carry_mod.py's READY), whatever is beside
+ * the program by now: before ROOT, the mod that came with it, starts without the player's files. 0 if it can't be. */
+static int copy_gone_on_with(const char *root, const GameDesc *g, int headless)
+{
+    char to[1300], ready[1400];
+    if (!runs_from(root, to, sizeof to)) return 1;
+    snprintf(ready, sizeof ready, "%s/carrying-over-ready.json", to);
+    const char *args[] = { "--to", to, NULL };
+    if (file_size(ready) < 0 || !run_loader_tool("carry_mod.py", args)) return 1;
+    tell_unfinished(headless, g, to);
+    return 0;
+}
+
 /* The mod that came with this program, ROOT, is about to start for the first time with an older one unzipped beside
  * it, which holds the player's options, Journal and named saves: the player says which one to play. The program's
  * own then gets what is the player's in the other (tools/carry_mod.py), and notes that folder, so it is asked once;
@@ -954,11 +1004,11 @@ static const char *settle_older_mod(const char *root, const GameDesc *g)
 {
     static char older[1300];
     char old[24], ours[24], note[1400], body[700], line[1400];
-    if (!root || !g_older_mod[0] || !came_with(root) || !older_than_ours(g_older_mod, old, ours)
-        || !whole_path(g_older_mod, older, sizeof older)) return root;
     char to[1300];
-    if (g_have_data) snprintf(to, sizeof to, "%s", mod_home());
-    else if (!whole_path(root, to, sizeof to)) return root;
+    if (!root || !came_with(root)) return root;
+    if (!copy_gone_on_with(root, g, 0)) return NULL;
+    if (!g_older_mod[0] || !older_than_ours(g_older_mod, old, ours) || !whole_path(g_older_mod, older, sizeof older)
+        || !runs_from(root, to, sizeof to)) return root;
     snprintf(note, sizeof note, "%s/carried-over.txt", to);
     FILE *f = fopen(note, "r");
     int done = 0;
@@ -986,6 +1036,13 @@ static const char *settle_older_mod(const char *root, const GameDesc *g)
         tell_player(c < 0, g, "The old version has to finish first", body, NULL);
         return older;
     }
+    if (failed == 4) {
+        snprintf(body, sizeof body, "%s is still open, or another program is using its files. Nothing was copied.\n"
+                 "* Close %s and its game, then try again.", old, old);
+        tell_player(c < 0, g, "Close the old version first", body, NULL);
+        return NULL;
+    }
+    if (failed == 5) { tell_unfinished(c < 0, g, to); return NULL; }
     if (failed) {
         snprintf(body, sizeof body, "The disk may be full, or a folder locked. %s starts this time, with your files as they were.\n"
                  "* Free some room or unlock the folder, then start this program again.\n* The folder is %.300s.", old, to);
@@ -1027,6 +1084,7 @@ static int play_obsidian(const char *game_dir, int headless)
                     "* Unzip the release again, whole.", NULL);
         return 1;
     }
+    if (!copy_gone_on_with(bundled_mod(), g, headless)) return 1;
     const char *other = other_game(sequel);
     tell_loader(other);
     if (!g_have_data) {                              /* (the program's own folder: the mod runs where it is) */
@@ -1098,10 +1156,11 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         int id = picker_choose(e, k, lit, &rebuild);
         if (id < 0) { fprintf(stderr, "[main] nothing chosen: the program ends\n"); return NULL; }   /* (closed, or Escape) */
         char num[16]; snprintf(num, sizeof num, "%d", id); remember("pick", num);
-        if (rebuild && id < 4) game_rebuild_next(by_tag(id < 2 ? (id & 1 ? "ds2o" : "ds1o") : (id & 1 ? "ds2" : "ds1")));
+        if (rebuild > 0 && id < 4) game_rebuild_next(by_tag(id < 2 ? (id & 1 ? "ds2o" : "ds1o") : (id & 1 ? "ds2" : "ds1")));
         if (id == plain_ct) return transfer_setup(NULL, NULL, 0);
         if (root && (id == mod_ct || (id < 2 && dir[id & 1] && by_tag(id & 1 ? "ds2o" : "ds1o")))) {
             const char *use = settle_older_mod(root, id == mod_ct ? NULL : by_tag(id & 1 ? "ds2" : "ds1"));
+            if (!use && rebuild < 0) return NULL;        /* (nobody can choose again: it would go round for ever) */
             if (!use) continue;
             if (use != root) { root = use; bundled = 0; }
         }

@@ -91,11 +91,12 @@ class SiteLifter(Lifter):
     they differ, jumps there through a switch over the function's labels (or
     dispatches, for an address outside the function)."""
 
-    def __init__(self, known_funcs, sites, seg, real_returns=False, real_ret_sites=()):
+    def __init__(self, known_funcs, sites, seg, real_returns=False, real_ret_sites=(), far_call=None):
         super().__init__(known_funcs=known_funcs)
         self.sites = sites          # function-relative IPs of the INT sites
         self.seg = seg
         self.real_ret_sites = set(real_ret_sites)   # linear return addresses the helper reads off the stack
+        self.far_call = far_call    # the helper's routine (linear) that calls the game's far, its address after the call
         self.used = False
         # The helper's near calls push their real return address: some of its
         # routines read an argument byte after the call through it (and one
@@ -136,8 +137,18 @@ class SiteLifter(Lifter):
             # function already, and the iret at the end of that left the game's
             # address there; carrying on here would run it a second time.
             self._emit(f'cpu->cs = SEG_{self.seg:04X}; cpu->ip = 0x{back:04X};', 'where a ret comes back to')
+            far = self.far_call is not None and self.seg * 16 + (inst.op1.disp & 0xFFFF) == self.far_call
+            if far:
+                # The game's routine returns here by its own retf, whose dispatch would run the code here as a new
+                # function: a turn of a loop deeper each time (DSCLOG's SHAPE_PLAY, a frame a turn, ended Shattered
+                # Lands with 2,000 calls inside one another as a druid changed, 2026-12-26). Listed as a real return
+                # address, it is a return to this call; with the list full, it goes the old way.
+                self._emit(f'{{ int _rp = recomp_real_return_push(0x{self.seg * 16 + back:05X});')
             self._emit(f'push16(cpu, 0x{ret:04X});', 'near call: the real return address')
             self._emit(f'{target}(cpu);', f'call {inst.op1!r}')
+            if far:
+                self._emit(f'if (_rp) {{ recomp_real_return_pop_to(0x{self.seg * 16 + back:05X}); '
+                           f'cpu->cs = SEG_{self.seg:04X}; cpu->ip = 0x{back:04X}; }} }}', 'the game\'s routine came back')
             self.func_calls.add(target)
             if getattr(self, 'unwind_sp', False):
                 self._emit('if (cpu->ss == _ss0 && (int16_t)(cpu->sp - _sp0) > 0) return;', 'a callee unwound past this frame')
@@ -170,7 +181,8 @@ class SiteLifter(Lifter):
                 new[j] = code.rstrip() + f' if (_rp) recomp_real_return_pop_to(0x{ret_lin:05X}); }}' + (sep + comment if sep else '')
                 self.output[n0:] = new
             return
-        if (self.real_returns and inst.mnemonic == 'jmp' and inst.op1 and inst.op1.type == OpType.REG16
+        near = inst.op1 and (inst.op1.type == OpType.REG16 or inst.op1.type == OpType.MEM and inst.op1.size != 4)
+        if (self.real_returns and inst.mnemonic == 'jmp' and near
                 and not getattr(self, 'jump_tables', {}).get(inst.address)):
             # `pop dx ... jmp dx`: a helper routine that came back by hand to the real return address
             # its caller pushed (DSCLOG's REC_FRAME, under MN_REC and the other records). That
@@ -178,7 +190,9 @@ class SiteLifter(Lifter):
             # dispatch finds none and leaves CS:IP as they were (the last callee's way back), so the
             # caller took it for a return elsewhere and the game went astray (the cahulaks' tangle
             # in a fight, 2026-11-29). CS:IP set to the target first, as a ret would leave them: the
-            # caller's check then finds its own way back and carries on.
+            # caller's check then finds its own way back and carries on. So too through a word (`pop
+            # word [cs:pp_ret] ... jmp word [cs:pp_ret]`: DSCLOG2's PP_DRAW, a second button beside Turn
+            # Undead on the sequel's USE screen, ended the game, 2026-12-26).
             n0 = len(self.output)
             super().lift_instruction(inst, func_start)
             new = self.output[n0:]
@@ -475,7 +489,7 @@ def main(argv=None):
         # every INT of the mod's gets the resume check: any handler may move the return address
         sites_here = {i.address for i in insns if i.mnemonic == 'int' and i.op1 and i.op1.disp in img.mod_vectors}
         lf = SiteLifter(known, sites_here, cs, real_returns=(cs in img.tsr_segs),
-                        real_ret_sites=real_ret)
+                        real_ret_sites=real_ret, far_call=img.far_call)
         lf.dispatch = True
         lf.far_base = 0
         lf.iret_frame = True
