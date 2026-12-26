@@ -10,12 +10,17 @@ import struct
 PROGRAM, RESOURCES = "DSUN.EXE", "RESOURCE.GFF"
 OBJECTS = {False: "SEGOBJEX.GFF", True: "OBJEX.GFF"}  # (Shattered Lands', Wake of the Ravager's)
 GOG_SIZE = {False: 611408, True: 634416}  # (GOG's DSUN.EXE of each)
+TWO_CASES = not os.path.exists(os.path.abspath(__file__).swapcase())  # (two names here may differ by their case alone)
 
 
 def archive() -> bytes:
-    """A GFF archive with nothing in it: its header, some room, and its table of contents at the end."""
-    table = struct.pack("<IIH", 8, 8, 0)
+    """A GFF archive with one empty picture: its header, the picture, and its table of contents at the end."""
+    table = struct.pack("<IIH4s4I", 8, 30, 1, b"BMP ", 1, 1, 28, 100)
     return struct.pack("<4s6I", b"GFFI", 0x30000, 28, 128, len(table), 0, 1) + bytes(100) + table
+
+
+class Locked(bytes):
+    """What a file holds that nobody may read."""
 
 
 def _names(change):
@@ -30,6 +35,13 @@ def _without(which):
 def _holding(which, change):
     """The file WHICH gives holds CHANGE(what it held): None for a folder of that name."""
     return lambda files: {name: change(data) if name == which(files) else data for name, data in files.items()}
+
+
+def _beside(data):
+    """Next to each file, DATA (None: a folder) under the same name with one of its letters small, each letter in turn:
+    folders list their names in no order, and one of these should come before the file."""
+    return lambda files: {**files, **{name[:i] + name[i].lower() + name[i + 1:]: data
+                                      for name in files for i in range(len(name)) if name[i] != "."}}
 
 
 def _program(files):
@@ -63,7 +75,19 @@ for _what, _which in (("the program", _program), ("the resources", _resources), 
         CASES += [
             (f"{_what} half copied", _holding(_which, lambda data: data[:len(data) // 2]), False),
             (f"{_what} all zeros", _holding(_which, lambda data: bytes(len(data))), False),
+            (f"{_what} at full length, only the start copied",
+             _holding(_which, lambda data: data[:64] + bytes(len(data) - 64)), False),
         ]
+if TWO_CASES:
+    CASES += [
+        ("whole, folders beside the files with the same names in another case", _beside(None), True),
+        ("whole, empty files beside them with the same names in another case", _beside(b""), True),
+    ]
+if os.name == "posix":
+    CASES.append(("a program nobody may read: nothing is read from it", _holding(_program, Locked), True))
+    if os.geteuid():  # (root reads everything)
+        CASES += [("resources nobody may read", _holding(_resources, Locked), False),
+                  ("objects nobody may read", _holding(_objects, Locked), False)]
 
 
 def lay(folder, sequel: bool, change) -> str:
@@ -77,4 +101,6 @@ def lay(folder, sequel: bool, change) -> str:
             continue
         with open(path, "wb") as f:
             f.write(data)
+        if isinstance(data, Locked):
+            os.chmod(path, 0)
     return str(folder)
