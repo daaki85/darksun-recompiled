@@ -42,12 +42,12 @@ import stat
 import sys
 import time
 
-import start_mod
+from start_mod import OWN_MAPS, digest, names_for, path, patiently, rename, sync, there
 
 FOLDERS = ('Named saves', 'Named saves (Wake of the Ravager)', 'Journal', 'area-test-saves')
 PENDING = 'area-test-saves/saves.json'        # (the saves an old one is to put back)
 ITEMS = 'dos/RAVITEMS.GFF'
-OWN_MAPS = ('areas/sl', 'areas/wotr')         # (the player's among the mod's own, which the new folder has)
+COPIED_FROM = 'copied-from.json'              # (in the first two folders: the Loader's list of whose slot each copy is of)
 NOTE = 'carried-over.txt'
 GAME_LOCK = 'game.lock'                       # (the old Loader's, held while it plays: its launch.GAME_LOCK)
 LOCK_AT, LOCK_WAIT = 1 << 20, 60              # (Windows locks bytes: the Loader's own place, far past a file's lines; seconds)
@@ -64,27 +64,6 @@ class Busy(OSError):
 
 class Unreachable(OSError):
     code = 5
-
-
-def path(root, rel):
-    return os.path.join(root, *rel.split('/'))
-
-
-def there(at):
-    """Is anything called AT? An error is one (os.path.lexists takes a drive that fails for a file that is gone)."""
-    try:
-        os.lstat(at)
-        return True
-    except (FileNotFoundError, NotADirectoryError):
-        return False
-
-
-def digest(at):
-    held = hashlib.sha256()
-    with open(at, 'rb') as f:
-        while part := f.read(1 << 20):
-            held.update(part)
-    return held.hexdigest()
 
 
 def being_written(at):
@@ -134,7 +113,8 @@ class Old:
         self.root, self.rest, self.lost = root, rest, []
 
     def names(self, folder=''):
-        """What is in its folder FOLDER, which is there. (An empty one in its own place is where a drive was.)"""
+        """What is in its folder FOLDER, which is there. One with nothing in it that a link leads to, or that is another
+        drive's, is where a drive that is off would be, and so is ROOT."""
         try:
             names = sorted(os.listdir(path(self.root, folder)))
         except (FileNotFoundError, NotADirectoryError) as e:
@@ -143,7 +123,16 @@ class Old:
             names = []
         if not names and not folder:
             raise Unreachable(f'{self.root} is gone')
+        if not names:
+            at = path(self.root, folder)
+            if os.path.ismount(at) or os.path.realpath(at) != os.path.join(os.path.realpath(os.path.dirname(at)), os.path.basename(at)):
+                self.gone(at, 'nothing is there')
         return names
+
+    def gone(self, at, why):
+        if not self.rest:
+            raise Unreachable(f"{at} can't be reached: {why}")
+        self.lost.append(at)
 
     def kind(self, rel):
         """What its REL is, a name found there: the kind in os.stat's number, or 0 if it is a link to a drive that is off."""
@@ -155,9 +144,7 @@ class Old:
         except OSError as e:
             if not there(at):
                 raise Busy(f'{at} went away meanwhile') from e
-            if not self.rest:
-                raise Unreachable(f"{at} can't be reached: {e}") from e
-            self.lost.append(at)
+            self.gone(at, e)
             return 0
 
     def spelled(self, rel):
@@ -190,7 +177,7 @@ class Old:
     def theirs(self):
         """The player's files there, each with its name in the new one."""
         self.lost, out = [], {}
-        if there(path(self.root, PENDING)):
+        if self.spelled(PENDING):
             raise Waits(f"{self.root} has saves of the player's to put back first ({PENDING})")
         settings = sorted((name for name in self.names() if re.match(r'settings\.json($|\.bad)', name, re.I)), key=lambda name: name != name.lower())
         for rel in settings + self.spelled(ITEMS):
@@ -217,17 +204,6 @@ class Old:
 
 
 # ---- the new folder
-def patiently(do, *args):
-    """DO(*ARGS), tried for two seconds on Windows, where a virus scanner holds a file just written for a moment."""
-    for left in range(20 if os.name == 'nt' else 0, -1, -1):
-        try:
-            return do(*args)
-        except PermissionError:
-            if not left:
-                raise
-            time.sleep(0.1)
-
-
 def flush(at):
     """The file AT, or the names in the folder AT, on the disk itself, for a computer that stops. (Windows gives no handle
     for that but to who writes: Own has flushed its files, and the names are Windows' to see to.)"""
@@ -241,17 +217,6 @@ def flush(at):
             raise
     finally:
         os.close(fd)
-
-
-def rename(at, to):
-    """In one step, and never over another file: Windows' own does that, and Linux where it is asked to."""
-    if os.name == 'nt':
-        return os.rename(at, to)
-    import ctypes
-    do = getattr(ctypes.CDLL(None, use_errno=True), 'renameat2', None)
-    if not do or do(-100, os.fsencode(at), -100, os.fsencode(to), 1):    # (AT_FDCWD, RENAME_NOREPLACE)
-        error = ctypes.get_errno() if do else errno.ENOSYS
-        raise OSError(error, os.strerror(error), to)
 
 
 class Own:
@@ -301,23 +266,19 @@ class Own:
             self.remove()
 
 
-def names_for(rel):
-    """The names the old folder's file REL may have in the new one, the best first. Its own, then beside another's of that
-    name: "Older version - " stands in front, as the Loader's "Replaced - ", since it takes "Page 1 slot 01 - ....SAV" for
-    its own copy of that slot, and removes a second one. A map gets an end besides that the mod doesn't load: the mods
-    bring maps of their own under the same names, and both would be there."""
-    yield rel
-    folder, name = rel.rpartition('/')[::2]
-    for n in range(1, 1000):
-        yield (folder and folder + '/') + f"Older version{'' if n == 1 else f' {n}'} - {name}" + ('.kept' if folder in OWN_MAPS else '')
-
-
 def find(old, new, rel, held):
     """The name in NEW of the file with the digest HELD that would be REL there, and True; or the first free one for it, and
-    False. One that is only a link into the old folder is none: it goes when that does."""
+    False. One that is only a link into the old folder is none: it goes when that does. In the named saves' folders the
+    Loader removes its own copy of a slot, "Page 1 slot 01 - ....SAV", for a later one, and its list there tells it which are
+    its own: the old one's list never holds in the new one, nor the new one's for the old one's copies."""
+    folder, name = rel.rpartition('/')[::2]
+    beside = folder in FOLDERS[:2] and (name.lower() == COPIED_FROM or re.match(r'page \d+ slot \d+ - ', name, re.I)
+                                        and there(path(new, f'{folder}/{COPIED_FROM}')))
     for name in names_for(rel):
         at = path(new, name)
         if not there(at):
+            if name == rel and beside:
+                continue
             return name, False
         if os.path.isfile(at) and not in_old(old, new, at) and patiently(digest, at) == held:
             return name, True
@@ -325,9 +286,24 @@ def find(old, new, rel, held):
 
 
 def in_old(old, new, at):
-    """Is AT, a path in NEW, really in OLD? (NEW itself may be in a folder of OLD's.)"""
-    old, new, at = (os.path.join(os.path.realpath(p), '') for p in (old.root, new, at))
-    return at.startswith(old) and not at.startswith(new)
+    """Is AT, a path in NEW, really in OLD, or only to be had through it? (NEW itself may be in a folder of OLD's.)"""
+    olds, news = (tuple(os.path.join(p, '') for p in (os.path.abspath(root), os.path.realpath(root))) for root in (old.root, new))
+    return any(place.startswith(olds) and not place.startswith(news) for place in ways(at))
+
+
+def ways(at):
+    """AT, each path its links lead through, and where it really is."""
+    yield os.path.join(os.path.realpath(at), '')
+    link = getattr(os.path, 'isjunction', os.path.islink)
+    for _ in range(100):                      # (more than any system follows)
+        at = top = os.path.abspath(at)
+        yield os.path.join(at, '')
+        while not os.path.islink(top) and not link(top):
+            if os.path.dirname(top) == top:
+                return
+            top = os.path.dirname(top)
+        to = os.readlink(top)
+        at = os.path.join(os.path.dirname(top), to[4:] if to.startswith('\\\\?\\') else to, os.path.relpath(at, top))
 
 
 def carry(old, new):
@@ -483,7 +459,7 @@ def main(argv=None):
     try:
         os.makedirs(a.new, exist_ok=True)
         if a.mod:
-            start_mod.sync(a.mod, a.new)
+            sync(a.mod, a.new)
         n = carry_once(a.old, a.new, a.done, a.rest)
     except OSError as e:
         print(f'not copied: {e}', file=sys.stderr)

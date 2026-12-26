@@ -140,6 +140,39 @@ class Sync(Case):
                 start_mod.sync(str(self.mod), str(self.home))
                 self.assertEqual({name: (self.home / name).read_text() for name in left}, mine)
 
+    def test_a_map_of_the_player_s_is_not_the_mod_s(self):
+        """One the mod brings later under the same name, one changed with the area editor, and one made where the mod is unpacked,
+        which without its list looks like the mod's: each is kept, under a name the mod doesn't load."""
+        def names(files):
+            return {'FILES.txt': '\n'.join(['SOURCE.txt', 'dsloader/__main__.py', *files])}
+        self.put(self.mod, {'areas/sl/pens.json': 'one', 'areas/sl/gone.json': 'one', 'areas/sl/well.json': 'one'})
+        self.put(self.mod, names(['areas/sl/pens.json', 'areas/sl/gone.json', 'areas/sl/well.json']))
+        start_mod.sync(str(self.mod), str(self.home))
+        self.put(self.home, {'areas/sl/isle.json': 'mine', 'areas/sl/well.json': 'changed'})
+        (self.mod / 'areas/sl/gone.json').unlink()
+        self.put(self.mod, {'SOURCE.txt': 'two', 'areas/sl/pens.json': 'two', 'areas/sl/isle.json': 'two', 'areas/sl/well.json': 'two'})
+        self.put(self.mod, names(['areas/sl/pens.json', 'areas/sl/isle.json', 'areas/sl/well.json']))
+        def maps():
+            return {at.name: at.read_text() for at in (self.home / 'areas/sl').iterdir()}
+        want = {'pens.json': 'two', 'isle.json': 'two', 'well.json': 'two',
+                'Older version - isle.json.kept': 'mine', 'Older version - well.json.kept': 'changed'}
+        copy, start_mod.shutil.copyfile = shutil.copyfile, None              # (a copy that stops, too)
+        try:
+            with self.assertRaises(TypeError):
+                start_mod.sync(str(self.mod), str(self.home))
+        finally:
+            start_mod.shutil.copyfile = copy
+        start_mod.sync(str(self.mod), str(self.home))
+        self.assertEqual(maps(), want)
+        (self.mod / 'FILES.txt').unlink()
+        self.put(self.mod, {'SOURCE.txt': 'three', 'areas/sl/made.json': 'mine'})
+        start_mod.sync(str(self.mod), str(self.home))
+        self.assertEqual(maps(), {**want, 'made.json': 'mine'})
+        (self.mod / 'areas/sl/made.json').unlink()
+        self.put(self.mod, {'SOURCE.txt': 'four', **names(['areas/sl/pens.json', 'areas/sl/isle.json', 'areas/sl/well.json'])})
+        start_mod.sync(str(self.mod), str(self.home))
+        self.assertEqual(maps(), {**want, 'Older version - made.json.kept': 'mine'})
+
     def test_a_list_that_names_files_outside_the_mods_folder(self):
         """A FILES.txt, or the copy's own list, with ../ in it copied and deleted files beside the data folder."""
         mine = {'data/dsun.ini': 'mine', 'outside.txt': 'mine'}
