@@ -319,18 +319,20 @@ static OwnSave *own_new(const char *dos, const char *at, int had, const Mark *wa
     return p;
 }
 
+/* Is AT a link? Yes too, if that can't be told: then it is taken care of as one. */
 static int is_link(const char *at)
 {
 #ifdef _WIN32
     WIN32_FIND_DATAA is;
     DWORD a = GetFileAttributesA(at);
-    if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_REPARSE_POINT)) return 0;
+    if (a == INVALID_FILE_ATTRIBUTES) return look(at, NULL) != 0;
+    if (!(a & FILE_ATTRIBUTE_REPARSE_POINT)) return 0;
     HANDLE h = FindFirstFileA(at, &is);
     if (h != INVALID_HANDLE_VALUE) FindClose(h);
-    return h != INVALID_HANDLE_VALUE && is.dwReserved0 == IO_REPARSE_TAG_SYMLINK;
+    return h == INVALID_HANDLE_VALUE || is.dwReserved0 == IO_REPARSE_TAG_SYMLINK;
 #else
     struct stat st;
-    return lstat(at, &st) == 0 && S_ISLNK(st.st_mode);
+    return lstat(at, &st) ? errno != ENOENT && errno != ENOTDIR : S_ISLNK(st.st_mode);
 #endif
 }
 
@@ -370,7 +372,9 @@ static int links_apart(const char *at)
     for (struct dirent *e; !bad && (errno = 0, (e = readdir(d))); ) {
         if (!strcmp(e->d_name, name) || !is_save_name(e->d_name)) continue;
         snprintf(other, sizeof other, "%s/%s", folder, e->d_name);
-        if (!is_link(other) || mark(other, &one) || one.disk != is.disk || one.id != is.id) continue;
+        if (!is_link(other)) continue;
+        if (mark(other, &one)) { bad = look(other, NULL) != 0; continue; }       /* (it leads nowhere, or that can't be told) */
+        if (one.disk != is.disk || one.id != is.id) continue;
         Bytes all = { 0 };
         int fd = open(other, O_RDONLY | O_BINARY);
         bad = fd < 0 || load(fd, &all, &was);
@@ -387,7 +391,7 @@ static int links_apart(const char *at)
 static int open_alone(const char *at)            /* AT, there or not, to be written in place: -1 if it is one with another */
 {
     Mark is;
-    int fd = open(at, O_RDWR | O_CREAT | O_BINARY, 0644);
+    int fd = is_link(at) ? (errno = EACCES, -1) : open(at, O_RDWR | O_CREAT | O_BINARY, 0644);
     if (fd < 0 || (mark_fd(fd, &is) == 0 && is.links < 2)) return fd;
     close(fd);
     errno = EACCES;
@@ -980,13 +984,7 @@ static int own_bytes(const char *dos, char *at)
 {
     Mark m;
     if (!real_place(dos, at) || mark(at, &m)) return -1;
-#ifndef _WIN32
-    struct stat st;
-    if (lstat(at, &st)) return -1;
-    if (S_ISLNK(st.st_mode)) m.links = 2;
-    if (stat(at, &st)) return -1;
-#endif
-    if (m.links < 2) return 0;
+    if (!is_shared(at, &m)) return 0;
     Mark was;
     Bytes all;
     int fd = open(at, O_RDONLY | O_BINARY);
