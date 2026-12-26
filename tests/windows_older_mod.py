@@ -308,22 +308,22 @@ def cut_off(run, a):
     place = Place(Path(a.work) / 'Cut', a, {**MINE, **MORE, 'settings.json': json.dumps({'wide_window': '960x540', 'autosave': False})})
     sys.path.insert(0, str(place.program / 'builder' / 'tools'))
     import carry_mod
-    real, remove, n = carry_mod.Own.name, carry_mod.Own.remove, [0]
+    real, n = carry_mod.Own.name, [0]
 
     def stops(own, to):
         n[0] += 1
         if n[0] == 4:
             raise KeyboardInterrupt
         real(own, to)
-    carry_mod.Own.name, carry_mod.Own.remove = stops, lambda own: None
+    carry_mod.Own.name = stops
     try:
         carry_mod.main(['--from', str(place.old), '--to', str(place.own), '--done', os.fsencode(place.old).hex()])
     except KeyboardInterrupt:
         pass
-    carry_mod.Own.name, carry_mod.Own.remove = real, remove
+    carry_mod.Own.name = real
     there = [x for x in place.mine if (place.own / x).exists()]
     left = len(list(place.own.rglob('*.tmp')))
-    check(len(there) == 3 and left == len(place.mine) - 3, f'three files have their names: {there}')
+    check(len(there) == 3 and not left, f'three files have their names, and nothing else is left: {there}')
     p = place.start('1')
     got = question(run, place, p, 'question-cut')
     user32.SetForegroundWindow(got[0])
