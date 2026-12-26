@@ -28,7 +28,6 @@
 #include <errno.h>
 #include <fcntl.h>
 #include "ini_file.h"
-#include "pad.h"
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -47,6 +46,7 @@
 #include <ctype.h>
 #define SDL_MAIN_HANDLED          /* our main stays main; SDL must not rename it */
 #include <SDL.h>
+#include "pad.h"
 
 CPU *g_cpu;
 const GameDesc *g_game;

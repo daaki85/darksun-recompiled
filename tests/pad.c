@@ -97,6 +97,27 @@ int main(void)
     pad_pretend_button("dpleft", 1); run(5); pad_pretend_button("dpdown", 1); run(700);
     assert(count("+End") >= 3 && count("+End") <= 4 && !strstr(got, "Left") && !strstr(got, "Down"));
     pad_pretend_button("dpleft", 0); pad_pretend_button("dpdown", 0); run(100);
+    assert(!got[0]);
+    /* a diagonal's two buttons are let go one after the other: one step, the diagonal's (#380) */
+    for (int hold = 20; hold <= 100; hold += 80) {
+        pad_pretend_button("dpleft", 1); pad_pretend_button("dpdown", 1); run(hold);
+        char first[2048]; strcpy(first, got);
+        pad_pretend_button("dpleft", 0); run(hold - 10); strcat(first, got);
+        pad_pretend_button("dpdown", 0); run(100); strcat(first, got);
+        if (strcmp(first, "+End -End ")) { fprintf(stderr, "a diagonal held %d ms: %s\n", hold, first); assert(0); }
+    }
+    /* one button of the two kept: the walk goes on that way */
+    pad_pretend_button("dpleft", 1); pad_pretend_button("dpdown", 1); run(80);
+    pad_pretend_button("dpleft", 0); run(300); assert(!strcmp(got, "+Down -Down "));
+    pad_pretend_button("dpdown", 0); run(60);
+    /* a tap pressed and let go while a slow picture was drawn (#381) */
+    for (int down = 1; down >= 0; down--) {
+        SDL_Event tap = { .type = down ? SDL_CONTROLLERBUTTONDOWN : SDL_CONTROLLERBUTTONUP };
+        tap.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
+        tap.cbutton.state = (Uint8)down;
+        SDL_PushEvent(&tap);
+    }
+    run(300); assert(!strcmp(got, "+Right -Right "));
     look.fight = 1; at = px;
     pad_pretend_button("dpright", 1); run(60); pad_pretend_button("dpright", 0); run(60);
     assert(!got[0] && px > at && px < at + 12);
