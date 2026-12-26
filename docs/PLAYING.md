@@ -817,7 +817,9 @@ the mod's becomes `Older version - NAME.json.kept`). A file of the mod's that is
 from the copy, or a file of the Loader's program cut short, is put back at the next start. The mod's saves are in
 `saves/shatteredlands-obsidian` and `saves/wakeofravager-obsidian`, apart from the unmodded games'. A save that
 only your game folder has, or its `cloud_saves`, is copied there when the mod starts. If both have a save in one
-slot, *Shattered Lands* gets the newer, and the Loader names the other. The game folder itself is not changed.
+slot, *Shattered Lands* gets the newer, and the Loader names the other. If you save in that slot in the game folder again,
+say in DOSBox, the next start copies the new save, unless you have saved over the copy. The first copy stays beside it, with
+`.BAK` after its name. The game folder itself is not changed.
 
 ### Installing the mod yourself
 
