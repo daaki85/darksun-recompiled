@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The game's clock keeps its time in a crowd** (both games). While the wide map draws moving figures the game stands still for a moment, and the
+clock lost what went past a 50th of a second: with the mod's figures moving in the slave pens *Shattered Lands* ran at 95 of its 96 ticks a second, and
+at 78 on a busy computer. It now makes up as much as a tenth of a second each time: 96, and 92 on the busy one; *Wake of the Ravager* there went
+from 83 to 96 (#413). **Dev**: `PIT_CATCH_UP` in `runtime/bios.c`, `ticks` in `tests/bios_text.c`; `DS_TRACE_IRQ` tells the ticks lost.
+
 **The edges of the wide map keep up with the game** (both games). With the camera still, the map is drawn anew a part at a time, and at some
 steady speeds the same few parts got every turn: what changed near the picture's edges could stay as it was until the camera moved (#411).
 Now each part has its turn, whatever the speed. For the first moments after a load or a closed window, shadows and other pictures could be
