@@ -157,7 +157,9 @@ Found with ElWardoLoco's Preserver Decomp's table of every place in Shattered La
 **The docs read in full before 0.3.0** (#359). Every page was checked against the program and the scripts. The README and the guide to
 playing now start with the download that carries the mod, on Linux too, and say which copy of the mod is used when a player has
 one of their own. `docs/BUILDING.md`, `docs/DESIGN.md`, `docs/RELEASE.md` and `docs/WIDE-SCREENS.md` had small facts mended, and
-two wide-view pictures (the arena at night, Tyr by day and night) were retaken.
+two wide-view pictures (the arena at night, Tyr by day and night) were retaken. From issue #442: updating with an older mod still there, naming a
+game's folder on Linux with no folder window, a first start step by step in `docs/START-HERE.txt`, the key that stops the figures' movements, and a
+new picture of a game that isn't found.
 
 **Entry lists for the mod's helpers with clean names in the weapon window** (both games, #360). **Dev**: `entries/ds1o-8b128806` and
 `entries/ds2o-e4a2c004`, for the mod's pull request #1539. `tools/converge_mod.sh` was clean in round 1 for each.

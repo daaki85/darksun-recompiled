@@ -5,16 +5,12 @@ on it, and only parts of the rest, so it may stop with an error. Copy your
 game folders somewhere safe first, and keep DOSBox.
 
 1. Install Dark Sun: Shattered Lands and/or Wake of the Ravager from GOG.
-   The Obsidian Edition needs both, whichever one you play.
+   The Obsidian Edition needs both, whichever one you play. The mod is in
+   this folder already (obsidian-edition), with the Python it needs. In a
+   test build without that folder, move this folder INTO the mod's own, the
+   one with "Start Obsidian Edition.bat".
 
-2. The Obsidian Edition mod is in this folder already, with the Python it
-   needs. If you have an older copy of the mod beside this folder, the
-   program asks which to play: "New version" first copies your options,
-   Journal, named saves and own maps over. To play a copy you installed
-   yourself, move this folder INTO that mod's folder (the one with
-   "Start Obsidian Edition.bat").
-
-3. Double-click dsun.exe. A window opens with one button for each choice:
+2. Double-click dsun.exe. A window opens with one button for each choice:
 
    Obsidian Edition
    1  Shattered Lands      [OBSIDIAN EDITION]  the whole mod
@@ -31,7 +27,7 @@ game folders somewhere safe first, and keep DOSBox.
    specialties. SSI transfer is SSI's own utility, for a party from the
    game without the mod; without the mod it is the only transfer (5).
 
-   Click one, or press its number and then Return. Escape closes the
+3. Click one, or press its number and then Return. Escape closes the
    window. Each game's button shows what it will do:
      Launch        starts the game at once (it is built).
      Build         builds the game from your GOG copy first, then starts
@@ -39,15 +35,32 @@ game folders somewhere safe first, and keep DOSBox.
      Rebuild (R)   on a built game: asks to build it again, then starts it.
 
    - A game marked "Not found yet": click it and choose the game's GOG
-     folder (the one with DSUN.EXE). It is remembered.
-   - An Obsidian Edition button that "Needs" the other game too: click it
-     and choose that game's folder. A GOG, Steam or original disc copy
-     will do.
-   - The Obsidian Edition buttons start the game through the mod's Loader,
-     with the options saved in its Options tab (kits, rules, outfits,
-     shadows, dust, middle-button scrolling and the dice log, unless you
-     switched some off), and the Loader's window opens beside the game. The game window's title ends
-     in "(Obsidian Edition)" when the mod is running.
+     folder (the one with DSUN.EXE). It is remembered. Then click the game
+     again.
+   - An Obsidian Edition button that "Needs" the other game too: click it,
+     answer Yes and choose that game's folder. A GOG, Steam or original
+     disc copy will do.
+   - If the program finds an older copy of the mod, an Obsidian Edition
+     button asks which to play: see UPDATING below.
+
+4. With the Obsidian Edition the mod's Loader opens first. It makes the
+   game's files ready, which can take a minute, and stays open beside the
+   game. The game runs with the options saved in its Options tab (kits,
+   rules, outfits, shadows, dust, middle-button scrolling and the dice log,
+   unless you switched some off), and its title ends in "(Obsidian
+   Edition)".
+
+5. The first time you start a game, a box asks about building it. Click
+   Build it and wait a few minutes: then the game starts. Next time it
+   starts at once. (Build both makes both games, then lets you choose which
+   to play.)
+
+UPDATING. Unzip the new version into a folder of its own, C:\Games\0.3.0
+say, with your old mod folder still in C:\Games. When you click a game with
+the Obsidian Edition, the program asks about the old folder: "New version"
+first copies your options, Journal, named saves and own maps over. If it
+doesn't ask, copy them yourself: "Updating" in obsidian-edition\README.md
+has the steps.
 
 Windows may say "Windows protected your PC". That notice means the
 program is not signed by a known publisher; it is not a virus detection.

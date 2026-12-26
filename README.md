@@ -31,7 +31,7 @@ GOG sells together. Without the mod, one game is enough.
    PC", click **More info**, then **Run anyway**: the program isn't signed yet. (An antivirus alert that names a threat
    is something else. Don't override it: [report it](https://github.com/daaki85/darksun-recompiled/issues).)
 5. **Click a game**, with the mod (OBSIDIAN EDITION) or without it, then **Build it**. The first start takes a few
-   minutes. If a button says a game isn't found yet, click it and choose that game's folder.
+   minutes. If a button says a game isn't found yet, click it, choose that game's folder, then click the game again.
 
 With the mod, start a new game: an old save loads, but without some of it. The player's guide has [the steps with
 pictures](docs/PLAYING.md#on-windows). **On Linux**, download
@@ -44,9 +44,9 @@ has to go inside anything else. **The mod in DOSBox and this program may read di
 ([which copy each reads](docs/PLAYING.md#switching-engines-or-the-mod)). Back up both games again before you change from
 one to the other.
 
-**Updating?** Unzip the new version into a folder of its own, not over the old one. If your old mod folder is beside it
-(both in `C:\Games`, say), the program asks which to play: **New version** first copies your options, Journal, named saves
-and own maps over. Otherwise [copy them
+**Updating?** Unzip the new version into a folder of its own, not over the old one: `C:\Games\0.3.0`, say, with your old
+mod folder still in `C:\Games`. When you click a game marked OBSIDIAN EDITION, the program asks about the old folder.
+**New version** first copies your options, Journal, named saves and own maps over. If it doesn't ask, [copy them
 yourself](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/README.md#updating).
 The mod's 2.22.0 needs 0.3.0 or newer of this program. The title bar of the mod's Loader shows which version you are
 playing.
