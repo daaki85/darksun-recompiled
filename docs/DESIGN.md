@@ -220,7 +220,7 @@ save, quick save, load, save and exit, creation screens, party transfer):
 | --- | --- | --- | --- |
 | `SAVEnn.SAV`, `SAVBnn` to `SAVDnn`, `SAVQnn` | at a save: made, closed, opened, a copy of `DARKRUN.GFF` written in one go, closed | new file | the mod: its Loader's lists and copies, the freeze report. Before the close they find the older one, never a part |
 | `CHARSAVE.GFF` | after each save from the SAVE window (not a quick save), in the creation screens, and by the transfer utility for Wake; open for a moment each time | new file | the mod: the freeze report, a transferred party's ceramic pieces (Wake) |
-| `DARKRUN.GFF` | made anew at each load, then at each change of area and before each save | in place, as DOS, and in memory, which is what the game reads: a full disk, or the same game started twice, never gets into a save. Written whole again if another program deleted or changed it | the mod: the world map and travel, the freeze report |
+| `DARKRUN.GFF` | made anew at each load, then at each change of area and before each save | in place, as DOS, and in memory, which is what the game reads: a full disk, or the same game started twice, never gets into a save. Written whole again if another program deleted or changed it, and to a new file if it was made one with another, such as the save just made of it | the mod: the world map and travel, the freeze report |
 | `DARKSAVE.GFF` | never: copied to `DARKRUN.GFF` as a new game starts | in place, if ever | the mod: the freeze report |
 | `RGNxx.GFF`, `OBJEX.GFF` | never, though they are opened for writing | in place, if ever | the mod's Loader |
 

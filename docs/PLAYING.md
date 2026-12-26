@@ -712,11 +712,11 @@ sequel started that way reads it.
 From 0.3.0, each release carries the Obsidian Edition it was made for, in the `obsidian-edition` folder beside the
 program, and a Python that runs its Loader: the picker's OBSIDIAN EDITION buttons work at once, with
 nothing else to install. It is a separate program under its own licence (GPL 3, the folder's `LICENSE`).
-A copy of the mod you put beside the program's folder yourself, or unzip the program into, is used before it, unless it is older.
+A copy of the mod you put beside the program's folder yourself, or unzip the program into, is used before it, unless it is older, or of the same version and never played.
 
 **An older one you have** no longer starts in the new one's place. It is found under any name in the program's folder, beside
 it, or beside the folder that holds it, as with `C:\Games\Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7` and
-`C:\Games\0.3.0\darksun-recompiled`. So is one the program is unzipped into, and one that `mod=` in `dsun.ini` names. The first OBSIDIAN EDITION button you press asks which to play, and so does a start with
+`C:\Games\0.3.0\darksun-recompiled`. So is one the program is unzipped into, and one that `mod=` in `dsun.ini` names, or one that came with an earlier release of this program. The first OBSIDIAN EDITION button you press asks which to play, and so does a start with
 `--obsidian`:
 
 - **New version** (the one that came with the program) first copies what is yours from the old folder: the Loader's
@@ -741,12 +741,16 @@ it, or beside the folder that holds it, as with `C:\Games\Dark-Sun-Shattered-Lan
     without them, and the next start asks again. If the drive is gone for good, remove the link to it from the old folder.
   - If a map's test from the area editor was cut short in the old one, it starts once more first, to put your own saves back.
 - **Old version** keeps the one you had, noted as `mod=` and `oldmod=` in `dsun.ini`. The picker then shows its version. To play the new
-  one later, delete those lines, and you are asked again. The next release asks again too.
+  one later, delete the `oldmod=` line, and you are asked again. Leave the `mod=` lines (`mod2=` and so on are folders it named
+  before): they may be all that says where your files are. The next release asks again too.
+- If a folder that `dsun.ini` names isn't there, as on a drive that is off, a message says so, once. **Start anyway** plays the
+  new version without your files, and you are asked about them once the folder is back.
 
 Without a data folder both versions use the same saves, in the game's folder. A game saved in the newer one may not load in the older.
-A mod's zip of the same version as the one that came with the program is not asked about: nothing of it is copied.
-A copy of your own that is as new, or newer, is used in place of the one that comes with the program, and the picker shows its version. To
-play the program's, move your own copy away and delete the `mod=` line from `dsun.ini`, if there is one.
+A copy of your own that is newer than the one that comes with the program is used in its place, and the first start asks about
+your older ones in the same way, the program's own among them if you have played it. One of the same version is used only if you have
+played it: never started, it is passed over for the program's own. The picker and `--obsidian` start the same one. To play
+the program's, move your own copy away.
 
 With `--data` or `RECOMPLAUNCHER_DATA` (as RecompLauncher starts the program) the mod runs from a copy in
 `obsidian-edition` under the data folder. An update of the program brings that copy up to date and keeps
