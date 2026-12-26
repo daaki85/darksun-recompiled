@@ -1060,7 +1060,7 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         /* (an older mod than the program's own, in a folder of the player's: said, or nothing would say it) */
         char old[24], ours[24], version[100] = "The whole mod: kits, outfits, shadows, dust";
         if (root && !came_with(root) && older_than_ours(root, old, ours))
-            snprintf(version, sizeof version, "Version %s of the mod. %s came with this program", old, ours);
+            snprintf(version, sizeof version, "Version %s. This program came with %s", old, ours);
         PickEntry e[6]; int k = 0;
         for (int sequel = 0; sequel < 2; sequel++) {     /* 0, 1: the mod's; 2, 3: the plain games */
             const GameDesc *o = by_tag(sequel ? "ds2o" : "ds1o");
