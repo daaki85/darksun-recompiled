@@ -14,9 +14,11 @@ party transfer between them) and waits for it, so the launcher sees a game runni
 window closes. The exit code is the Loader's. dsun has named the saves' folder in DS_LOADER_SAVES.
 """
 import argparse
+import contextlib
 import hashlib
 import json
 import os
+import secrets
 import shutil
 import subprocess
 import sys
@@ -63,7 +65,7 @@ def names_for(rel):
     yield rel
     folder, name = rel.rpartition('/')[::2]
     for n in range(1, 1000):
-        yield (folder and folder + '/') + f"Older version{'' if n == 1 else f' {n}'} - {name}" + ('.kept' if folder in OWN_MAPS else '')
+        yield (folder and folder + '/') + f"Older version{'' if n == 1 else f' {n}'} - {name}" + ('.kept' if folder.lower() in OWN_MAPS else '')
 
 
 def inside(rel):
@@ -105,11 +107,32 @@ def version_of(mod, files):
         return [[rel, os.path.getsize(os.path.join(mod, *rel.split('/')))] for rel in files]
 
 
+@contextlib.contextmanager
+def whole(to, mode='xb'):
+    """A new file to write, which takes TO's place once it is whole. One of a fixed name could be there already, a link to a
+    file of the player's (#436)."""
+    part = f'{to}.{secrets.token_hex(6)}.new'
+    f = open(part, mode, encoding=None if 'b' in mode else 'utf-8')
+    try:
+        with f:
+            yield f
+        os.replace(part, to)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.remove(part)
+        raise
+
+
+def write(at, what, indent=None):
+    with whole(at, 'x') as f:
+        json.dump(what, f, indent=indent)
+
+
 def copy(mod, home, rel):
-    to = os.path.join(home, *rel.split('/'))
+    to = path(home, rel)
     os.makedirs(os.path.dirname(to), exist_ok=True)
-    shutil.copyfile(os.path.join(mod, *rel.split('/')), to + '.new')
-    os.replace(to + '.new', to)
+    with whole(to) as t, open(path(mod, rel), 'rb') as f:
+        shutil.copyfileobj(f, t)
 
 
 def damaged(mod, home, rel):
@@ -122,7 +145,7 @@ def damaged(mod, home, rel):
 
 
 def is_map(rel):
-    return rel.rpartition('/')[0] in OWN_MAPS and rel.lower().endswith('.json')
+    return rel.rpartition('/')[0].lower() in OWN_MAPS and rel.lower().endswith('.json')
 
 
 def make_way(home, rel, known, coming=None):
@@ -132,7 +155,7 @@ def make_way(home, rel, known, coming=None):
     if not is_map(rel) or not os.path.isfile(at):
         return
     held = digest(at)
-    if held in known.get(rel, ()) or coming and digest(coming) == held:
+    if held in known.get(rel.lower(), ()) or coming and digest(coming) == held:
         return
     for name in list(names_for(rel))[1:]:
         to = path(home, name)
@@ -147,16 +170,10 @@ def make_way(home, rel, known, coming=None):
                 shutil.copyfileobj(f, t)
                 t.flush()
                 os.fsync(t.fileno())
-        except OSError:
+        except BaseException:
             os.remove(to)
             raise
         return
-
-
-def write(at, what):
-    with open(at + '.new', 'w', encoding='utf-8') as f:
-        json.dump(what, f)
-    os.replace(at + '.new', at)
 
 
 def sync(mod, home):
@@ -181,10 +198,10 @@ def sync(mod, home):
     maps = stamp + '.maps'                    # (the mod's own, as its list names them: how each came)
     try:
         with open(maps, encoding='utf-8') as f:
-            known = {rel: list(held) for rel, held in json.load(f).items()}
+            known = {rel.lower(): list(held) for rel, held in json.load(f).items()}
     except (OSError, ValueError, AttributeError, TypeError):
         known = {}
-    ours = {rel: [digest(path(mod, rel))] for rel in files_listed(mod) or () if is_map(rel)}
+    ours = {rel.lower(): [digest(path(mod, rel))] for rel in files_listed(mod) or () if is_map(rel)}
     known = {rel: known.get(rel, []) + ours.get(rel, []) for rel in {*known, *ours}}
     write(maps, known)
     try:
@@ -192,13 +209,17 @@ def sync(mod, home):
             before = {rel for rel in json.load(f) if inside(rel) and not players(rel)}
     except (OSError, ValueError):
         before = set()
-    if os.path.exists(stamp):
+    if os.path.lexists(stamp):
         os.remove(stamp)
     write(listed, sorted(before | set(now)))
     for rel in now:
         make_way(home, rel, known, path(mod, rel))
         copy(mod, home, rel)
+    theirs = {rel.lower(): rel for rel in now}
     for rel in before - set(now):             # (a file the mod no longer has: an old module or layout would still load)
+        with contextlib.suppress(OSError):
+            if rel.lower() in theirs and os.path.samefile(path(home, rel), path(home, theirs[rel.lower()])):
+                continue                      # (only spelled another way now, on a drive that doesn't tell them apart)
         make_way(home, rel, known)
         try:
             os.remove(path(home, rel))
@@ -206,8 +227,7 @@ def sync(mod, home):
             pass
     write(listed, now)
     write(maps, ours)
-    with open(stamp, 'w', encoding='utf-8') as f:
-        json.dump(version, f)
+    write(stamp, version)
     return True
 
 
@@ -215,9 +235,9 @@ def know_folders(home, folders):
     """The Loader's settings told where the games are (FOLDERS: its setting's name to a folder), so its party
     transfer and its other game's button need no folder chosen: only one it has no working folder for, and
     never when its settings can't be read (they may be held for a moment)."""
-    path = os.path.join(home, 'settings.json')
+    at = os.path.join(home, 'settings.json')
     try:
-        with open(path, encoding='utf-8') as f:
+        with open(at, encoding='utf-8') as f:
             settings = json.load(f)
     except FileNotFoundError:
         settings = {}
@@ -228,9 +248,7 @@ def know_folders(home, folders):
     new = {key: os.path.abspath(folder) for key, folder in folders.items()
            if folder and not (isinstance(settings.get(key), str) and os.path.isdir(settings[key]))}
     if new:
-        with open(path + '.new', 'w', encoding='utf-8') as f:
-            json.dump({**settings, **new}, f, indent=2)
-        os.replace(path + '.new', path)
+        write(at, {**settings, **new}, 2)
 
 
 def main(argv=None):

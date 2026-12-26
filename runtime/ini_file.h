@@ -39,7 +39,11 @@ static int ini_set(const char *path, const char *tag, const char *value)
     } else if (errno != ENOENT) return 0;         /* (there, but not to be read) */
     char fresh[1600];
     int len = snprintf(fresh, sizeof fresh, "%s.new", path);
-    f = len > 0 && len < (int)sizeof fresh ? fopen(fresh, "w") : NULL;
+    f = NULL;
+    if (len > 0 && len < (int)sizeof fresh) {
+        remove(fresh);                            /* (one that a stop left, or a link: what it leads to stays as it is) */
+        f = fopen(fresh, "w");
+    }
     if (!f) { free(old); return 0; }
     fprintf(f, INI_HEAD " where each game is, and the display (window=WxH, fullscreen=0|1, scale=nearest|linear, zoom=2..5); edit or delete freely\n");
     size_t t = strlen(tag);

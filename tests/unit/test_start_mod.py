@@ -70,12 +70,12 @@ class Sync(Case):
         start_mod.sync(str(self.mod), str(self.home))
         (self.mod / 'areas/old.json').unlink()
         self.put(self.mod, {'SOURCE.txt': 'two', 'dsloader/new.py': 'new'})
-        copy, start_mod.shutil.copyfile = shutil.copyfile, None
+        copy, start_mod.shutil.copyfileobj = shutil.copyfileobj, None
         try:
             with self.assertRaises(TypeError):
                 start_mod.sync(str(self.mod), str(self.home))
         finally:
-            start_mod.shutil.copyfile = copy
+            start_mod.shutil.copyfileobj = copy
         self.assertTrue(start_mod.sync(str(self.mod), str(self.home)))
         self.assertTrue((self.home / 'dsloader/new.py').exists())
         self.assertFalse((self.home / 'areas/old.json').exists())
@@ -163,12 +163,12 @@ class Sync(Case):
         finally:
             start_mod.os.fsync = fsync
         self.assertEqual((maps()['isle.json'], [name for name in maps() if name.endswith('.kept')]), ('mine', []))
-        copy, start_mod.shutil.copyfile = shutil.copyfile, None              # (a copy that stops, too)
+        copy, start_mod.shutil.copyfileobj = shutil.copyfileobj, None              # (a copy that stops, too)
         try:
             with self.assertRaises(TypeError):
                 start_mod.sync(str(self.mod), str(self.home))
         finally:
-            start_mod.shutil.copyfile = copy
+            start_mod.shutil.copyfileobj = copy
         start_mod.sync(str(self.mod), str(self.home))
         self.assertEqual(maps(), want)
         (self.mod / 'FILES.txt').unlink()
@@ -179,6 +179,39 @@ class Sync(Case):
         self.put(self.mod, {'SOURCE.txt': 'four', **names(['areas/sl/pens.json', 'areas/sl/isle.json', 'areas/sl/well.json'])})
         start_mod.sync(str(self.mod), str(self.home))
         self.assertEqual(maps(), {**want, 'Older version - made.json.kept': 'mine'})
+
+    def test_a_map_in_folders_of_another_case(self):
+        """#437"""
+        self.put(self.mod, {'Areas/SL/m.json': 'release'})
+        self.put(self.home, {'Areas/SL/m.json': 'mine'})
+        start_mod.sync(str(self.mod), str(self.home))
+        self.assertEqual({at.name: at.read_text() for at in (self.home / 'Areas/SL').iterdir()},
+                         {'m.json': 'release', 'Older version - m.json.kept': 'mine'})
+
+    def test_a_file_that_only_changed_its_case(self):
+        """The old name isn't removed where it is the new one's too (Windows, or here a second name of the same file)."""
+        self.put(self.mod, {'areas/sl/m.json': 'release'})
+        start_mod.sync(str(self.mod), str(self.home))
+        shutil.move(self.mod / 'areas/sl', self.mod / 'areas/SL')
+        self.put(self.mod, {'SOURCE.txt': 'two'})
+        if not (self.home / 'areas/SL').exists():
+            (self.home / 'areas/SL').symlink_to(self.home / 'areas/sl')
+        start_mod.sync(str(self.mod), str(self.home))
+        self.assertEqual((self.home / 'areas/SL/m.json').read_text(), 'release')
+        self.assertEqual(len(list((self.home / 'areas/sl').iterdir())), 1)
+
+    @unittest.skipIf(os.name == 'nt', 'links are for administrators there')
+    def test_a_link_where_a_new_file_is_written(self):
+        """#436: neither the names the copy had for its own, nor the files it puts there, are written through a link."""
+        for name in ('SOURCE.txt', start_mod.STAMP, start_mod.STAMP + '.files', start_mod.STAMP + '.maps', 'settings.json'):
+            for end in ('.new', ''):
+                shutil.rmtree(self.home, ignore_errors=True)
+                self.put(self.home, {'Named saves/only.sav': '{}'})
+                (self.home / (name + end)).symlink_to(self.home / 'Named saves/only.sav')
+                start_mod.sync(str(self.mod), str(self.home))
+                start_mod.know_folders(str(self.home), {'game_dir': str(self.games['ds1'])})
+                self.assertEqual((self.home / 'Named saves/only.sav').read_text(), '{}', name + end)
+                self.assertFalse(start_mod.sync(str(self.mod), str(self.home)))
 
     def test_a_list_that_names_files_outside_the_mods_folder(self):
         """A FILES.txt, or the copy's own list, with ../ in it copied and deleted files beside the data folder."""

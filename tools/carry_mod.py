@@ -14,14 +14,19 @@ wherever this is stopped and whatever other programs write meanwhile:
  B. In the new folder this makes folders and new files, and adds lines to NOTE. It writes over nothing, moves nothing and
     removes nothing, but a file that this very run made and hasn't given its name yet (Own, which knows it by its number
     on the drive and its bytes). One that a stop leaves stays there, as "....tmp": nobody can tell whose it is any more.
- C. A file of the player's gets its name in one step, whole, and only if the name is free. If it is another's, the file
-    is kept beside that one (names_for).
- D. No file gets its name before all are whole on that drive, each as the old folder had it at one moment when nobody was
-    writing it: a copy that fails for want of room, or for a locked folder, leaves nothing of it.
+ C. A file of the player's gets its name in one step, whole, and only if the name is free. If it is another's, the file is
+    kept beside that one (names_for).
+    (B and C know a file by what is there just before it is removed or gets its name. No system does both in one step: if
+    another program puts a file of its own under that "....tmp", whose name nobody else has, in the moment between, that
+    one is removed, or gets the name. By F the player's file is then copied again, beside it.)
+ D. No file gets its name before all were found whole on that drive, read again there, each as the old folder had it at
+    one moment when nobody was writing it: a copy that fails for want of room, or for a locked folder, leaves nothing of it.
  E. A folder or a file that can't be reached is not one that isn't there. The old folder's files are looked up anew each
-    time, and an error is an error, as is one of the drive's when the files are flushed to it.
+    time, and an error is an error, as is one of the drive's when the files are flushed to it. So is a file or a folder
+    that was there at any moment of this run and isn't any more. (One that was gone before, without a link or an empty
+    folder in its place, can't be told from one that never was.)
  F. NOTE gets its line only after every file of the old folder was found in the new one, both read again and the same byte
-    for byte. So whatever was lost, changed or cut short on the way is copied again, and at worst there are two of it.
+    for byte, with the old one's Loader kept from the game until the line is there. So whatever was lost, changed or cut short on the way is copied again, and at worst there are two of it.
     With --rest, for a drive that is gone for good, the player starts without some: that is never noted as done.
 
 --done is dsun's name for the old folder, as bytes. --mod is for a data folder: the mod that came with the program, put in
@@ -42,7 +47,7 @@ import stat
 import sys
 import time
 
-from start_mod import OWN_MAPS, digest, names_for, path, sync, there
+from start_mod import OWN_MAPS, digest, files_of, names_for, path, sync, there
 
 FOLDERS = ('Named saves', 'Named saves (Wake of the Ravager)', 'Journal', 'area-test-saves')
 PENDING = 'area-test-saves/saves.json'        # (the saves an old one is to put back)
@@ -110,7 +115,7 @@ def shared_drive(fd):
 class Old:
     """The old folder ROOT. REST: the files that can't be reached are left out (LOST), and the others are looked up."""
     def __init__(self, root, rest=False):
-        self.root, self.rest, self.lost = root, rest, []
+        self.root, self.rest, self.lost, self.met, self.seen = root, rest, [], set(), set()
 
     def names(self, folder=''):
         """What is in its folder FOLDER, which is there. One with nothing in it that a link leads to, or that is another
@@ -137,6 +142,7 @@ class Old:
     def kind(self, rel):
         """What its REL is, a name found there: the kind in os.stat's number, or 0 if it is a link to a drive that is off."""
         at = path(self.root, rel)
+        self.seen.add(rel)
         try:
             return stat.S_IFMT(os.stat(at).st_mode)
         except PermissionError:
@@ -181,7 +187,7 @@ class Old:
             raise Waits(f"{self.root} has saves of the player's to put back first ({PENDING})")
         settings = sorted((name for name in self.names() if re.match(r'settings\.json($|\.bad)', name, re.I)), key=lambda name: name != name.lower())
         for rel in settings + self.spelled(ITEMS):
-            if self.kind(rel) == stat.S_IFREG and not rel.endswith(('.tmp', '.lock')):
+            if not rel.endswith(('.tmp', '.lock')) and self.kind(rel) == stat.S_IFREG:
                 out[rel] = rel.lower() if rel in settings else ITEMS
         for folder in (*FOLDERS, *OWN_MAPS):
             for top in self.spelled(folder):
@@ -191,8 +197,9 @@ class Old:
         return out
 
     def files(self):
-        """The same, each with its digest too; Busy if a program has one open to write."""
-        out = {}
+        """The same, each with its digest too; Busy if a program has one open to write, or if anything that this run has met
+        there (MET, and SEEN this time) is gone: its folder may be a drive's, and the next look would find no such files."""
+        out, self.seen = {}, set()
         try:
             for rel, name in self.theirs().items():
                 out[rel] = name, digest(path(self.root, rel))
@@ -200,6 +207,11 @@ class Old:
                     raise Busy(f'{path(self.root, rel)} is being written')
         except (FileNotFoundError, NotADirectoryError) as e:
             raise Busy(f'a file went away meanwhile: {e}') from e
+        finally:
+            gone = self.met - self.seen
+            self.met |= self.seen
+        if gone:
+            raise Busy(f'went away meanwhile: {", ".join(sorted(gone))}')
         return out
 
 
@@ -313,6 +325,12 @@ def in_old(old, new, at):
     return any(place.startswith(olds) and not place.startswith(news) for place in ways(at))
 
 
+def not_there(old, new, folder):
+    """An error if FOLDER, a path in NEW to write in, is in OLD."""
+    if in_old(old, new, folder):
+        raise OSError(errno.EINVAL, 'this folder is the old one', folder)
+
+
 def ways(at):
     """AT, each path its links lead through, and where it really is."""
     yield os.path.join(os.path.realpath(at), '')
@@ -336,15 +354,14 @@ def carry(old, new):
         for rel, (name, held) in files.items():
             if not find(old, new, name, held)[1]:
                 to = path(new, f'{name}.{secrets.token_hex(6)}.tmp')
+                not_there(old, new, os.path.dirname(to))    # (before a folder is made)
                 os.makedirs(os.path.dirname(to), exist_ok=True)
-                if in_old(old, new, os.path.dirname(to)):
-                    raise OSError(errno.EINVAL, 'this folder is the old one', os.path.dirname(to))
                 try:
                     made[rel] = Own(path(old.root, rel), to)
                 except FileNotFoundError as e:
                     raise Busy(f'a file went away meanwhile: {e}') from e
-        if old.files() != files or any(own.held != files[rel][1] for rel, own in made.items()):
-            raise Busy(f'{old.root} changed as it was copied')
+        if old.files() != files or any(own.held != files[rel][1] or not own.still() for rel, own in made.items()):
+            raise Busy(f'{old.root} or a copy changed as it was copied')
         for rel, own in made.items():
             while True:
                 name, done = find(old, new, *files[rel])
@@ -457,17 +474,16 @@ def carry_once(old, new, line, rest=False):
             return 0
         for left in range(TRIES - 1, -1, -1):
             try:
-                with not_playing(old.root):
+                with not_playing(old.root):   # (until it is noted: a save it writes after that is one of the old version's)
                     n = carry(old, new)
-                break
+                    if old.lost:
+                        raise Unreachable(f"{n} files copied, but not all could be reached: {', '.join(old.lost)}")
+                    finish(note, line)
+                    return n
             except Busy:
                 if not left:
                     raise
             time.sleep(PAUSE)
-        if old.lost:
-            raise Unreachable(f"{n} files copied, but not all could be reached: {', '.join(old.lost)}")
-        finish(note, line)
-        return n
 
 
 def main(argv=None):
@@ -481,6 +497,8 @@ def main(argv=None):
     try:
         os.makedirs(a.new, exist_ok=True)
         if a.mod:
+            for folder in sorted({os.path.dirname(rel) for rel in files_of(a.mod)}):
+                not_there(Old(a.old), a.new, path(a.new, folder))
             sync(a.mod, a.new)
         n = carry_once(a.old, a.new, a.done, a.rest)
     except OSError as e:
