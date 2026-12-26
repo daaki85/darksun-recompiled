@@ -12,8 +12,8 @@
 # Lands' and both mod games' Windows first starts, the Linux release's starts and the whole suite stay.
 # A change to docs alone (Markdown, docs/) runs nothing. A new push to a pull request (or to main)
 # cancels the run it replaces, and a release run stops the other runs while it builds and starts them
-# again when it is done (make-room, give-back). The Linux job keeps its compiler cache between runs,
-# encrypted with the INSTALL_FILES_TOKEN secret, as everything it compiles is made from a game.
+# again when it is done (make-room, give-back). linux-build keeps its compiler cache between runs and hands its
+# build to the Linux test machines, both encrypted with the INSTALL_FILES_TOKEN secret, as they are made from a game.
 name: build
 on:
   push:
@@ -45,7 +45,7 @@ env:
   # A release: a pushed tag, or a run started by hand with release_tag
   RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '') }}
   # The mod commit the suite plays (empty: obsidian-edition's newest with saved lists, tools/ci_mod.sh).
-  CI_MOD_COMMIT: 'ddc3dafd806e3224b4237734b8fe9dd174e08c0c'
+  CI_MOD_COMMIT: '39e8d74fe90bd7c413b8403906ca34022e69ecd6'
 jobs:
   # A release goes first: the other runs of this workflow (pull requests' checks, main's) are
   # cancelled while it builds, and give-back starts them again once it is done.
@@ -67,8 +67,11 @@ jobs:
           done
           echo "runs=$runs" >> "$GITHUB_OUTPUT"
 
-  linux:
+  # The Linux checks, on several machines at once: linux-build makes the program with all five builds and hands it on,
+  # linux-tests tests it, linux-module checks the program with no game in it (it needs no build), and linux adds them up.
+  linux-build:
     runs-on: ubuntu-24.04
+    outputs: { have: "${{ steps.games.outputs.have }}" }
     steps:
       - uses: actions/checkout@v4
         with: { submodules: recursive }
@@ -106,7 +109,7 @@ jobs:
       - name: The installers (private)
         if: steps.games.outputs.have
         uses: actions/checkout@v4
-        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false }
+        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false, sparse-checkout: "shattered-lands\nwake-of-the-ravager" }
       - name: The games
         if: steps.games.outputs.have
         run: sh tools/ci_games.sh install game && rm -rf install
@@ -118,23 +121,6 @@ jobs:
           [ -f game/ds1/DSUN.EXE ] || exit 0
           sh tools/build_all.sh "$PWD/mod/obsidian-edition"
           ccache --show-stats || true
-      - name: Python unit tests (the finder's switches, strings, shop price, keys)
-        run: python3 -m unittest discover -s tests/unit -p 'test_*.py' -v
-      - name: Wide view unit tests (window mask, hit regions)
-        run: sh tests/wide_units.sh
-      - name: DOS, far heap and BIOS unit tests (INT 21h's file calls, the upper blocks in a wide pass, the text screen's cells)
-        run: sh tests/dos_units.sh
-      - name: CD unit tests (unpacking the sequel's CD image, a music track's end)
-        run: sh tests/cd_units.sh
-      - name: Sound unit tests (the Sound Blaster's DSP commands and their data bytes, the sound output's clock)
-        run: sh tests/sound_units.sh
-      - name: Check Ravager sprite bounds, draw signatures and rim clicks
-        run: |
-          if [ -f build/ds2/image.bin ]; then
-            sh tests/ravager_wide.sh build/ds2/image.bin
-          else
-            sh tests/ravager_wide.sh
-          fi
       - name: Profile and compare the five first starts
         if: inputs.profile_first_start && steps.games.outputs.have
         env: { DS_BUILD_TIMINGS: "1" }
@@ -147,52 +133,16 @@ jobs:
             cmp "build/$tag/image.bin" "$dir/image.bin"
             diff -qr "build/$tag/gen" "$dir/gen"
           done
-      - name: The mod's entry lists carry to its next helper (each saved release has its carry.txt)
-        run: python3 tools/entries_carry.py check
-      # The cases run in real time, four side by side (each in its own copy of the games): about
-      # a quarter of the 24 minutes they take one after another
-      - name: Regression suite
-        run: |
-          [ -f build/cmake/dsun ] || exit 0
-          DS_MOD=$PWD/mod/obsidian-edition python3 tests/run.py -j 4
-      - name: Conventional memory during the Shattered Lands Curse replay
-        run: |
-          [ -f build/cmake/dsun ] || exit 0
-          DS_MOD=$PWD/mod/obsidian-edition xvfb-run -a python3 tests/curse_memory.py
-      - name: The window kept in dsun.ini when each game is left by its own menu
-        run: |
-          [ -f build/cmake/dsun ] || exit 0
-          xvfb-run -n 97 python3 tests/quit_window.py ds1 & sl=$!
-          xvfb-run -n 98 python3 tests/quit_window.py ds2
-          wait $sl
-      # (the build window, and which build is played or made again: they run the program itself, so the unit
-      # tests above skip them. No game is needed: a run without the secret has them too)
-      - name: The program with no game in it, its build window and its choice of build
-        run: |
-          cmake -S . -B build/cmake-modules -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME_BUILDS=none >/dev/null
-          cmake --build build/cmake-modules
-          DS_METER_EXE=$PWD/build/cmake-modules/dsun python3 -m unittest -v tests/unit/test_build_meter.py tests/unit/test_build_choice.py
-      - name: The program with no game in it, building Shattered Lands' module as a player's does
-        run: |
-          [ -f build/cmake/dsun ] || exit 0
-          ./build/cmake-modules/dsun --headless --build-only --game game/ds1
-          DSUN=$PWD/build/cmake-modules/dsun DS_MOD=$PWD/mod/obsidian-edition python3 tests/run.py -j 2 menu create
-          DS_METER_EXE=$PWD/build/cmake-modules/dsun python3 -m unittest -v tests.unit.test_build_meter tests.unit.test_prepare tests.unit.test_start_mod tests.unit.test_mod_beside tests.unit.test_carry_mod
-      - name: How fast the game runs on Linux (as the windows job measures it)
-        if: env.FULL == 'true'
-        run: |
-          [ -f build/cmake/dsun ] || exit 0
-          echo "### Linux" >> "$GITHUB_STEP_SUMMARY"
-          sh tools/bench_title.sh build/cmake/dsun game/ds1 "linux, game linked in (developer build)"
-          sh tools/bench_title.sh build/cmake-modules/dsun game/ds1 "linux, module built with GCC"
-          DS_BUILD_ARGS="--cc tcc" sh tools/bench_title.sh build/cmake-modules/dsun game/ds1 "linux, module built with TinyCC"
-      - name: Measure the Shattered Lands walk
+      # What the test machines need of all this (tools/ci_bundle.sh). It is made from the games, so it is encrypted, as the
+      # compiler cache is, and goes to the cache of this run alone, never into an artifact (those are public).
+      - name: Pack the build for the test machines (encrypted)
         if: steps.games.outputs.have
-        run: python3 tools/bench_wide.py build/cmake/dsun game/ds1
-      - name: Keep the logs of failed cases
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with: { name: test-logs, path: build/tests/*/log.txt }
+        env: { KEY: "${{ secrets.INSTALL_FILES_TOKEN }}" }
+        run: tools/ci_bundle.sh pack bundle.enc
+      - name: Hand it on
+        if: steps.games.outputs.have
+        uses: actions/cache/save@v4
+        with: { path: bundle.enc, key: "linux-bundle-${{ github.run_id }}" }
       - name: Close the compiler cache (encrypted)
         if: always() && steps.games.outputs.have
         env: { KEY: "${{ secrets.INSTALL_FILES_TOKEN }}" }
@@ -206,6 +156,162 @@ jobs:
         if: always() && steps.games.outputs.have && hashFiles('ccache.enc') != ''
         uses: actions/cache/save@v4
         with: { path: ccache.enc, key: "ccache-linux-${{ github.run_id }}" }
+
+
+  # Six machines, each with the build above. suite-1 to suite-3 share the regression suite (tests/run.py --part: every
+  # case in exactly one of them), units has the unit tests, replays the Curse fight and the window tests, speed
+  # the measurements. The cases run in real time, four side by side (each in its own copy of the games).
+  linux-tests:
+    runs-on: ubuntu-24.04
+    needs: linux-build
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [suite-1, suite-2, suite-3, units, replays, speed]
+    name: linux (${{ matrix.part }})
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - name: Packages
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources   # (the image's own Microsoft source, which no job uses: its 403s stopped runs)
+          sudo apt-get update -q
+          sudo apt-get install -y -q cmake ninja-build libsdl2-dev python3-pil tcc innoextract nasm xvfb xauth xdotool imagemagick ccache zstd
+      - name: The build from linux-build
+        if: needs.linux-build.outputs.have
+        uses: actions/cache/restore@v4
+        with: { path: bundle.enc, key: "linux-bundle-${{ github.run_id }}", fail-on-cache-miss: true }
+      - name: Open it
+        if: needs.linux-build.outputs.have
+        env: { KEY: "${{ secrets.INSTALL_FILES_TOKEN }}" }
+        run: tools/ci_bundle.sh open bundle.enc && sh tools/apply_patches.sh >/dev/null
+      - name: Regression suite, a third of it
+        if: startsWith(matrix.part, 'suite-') && needs.linux-build.outputs.have
+        env: { PART: "${{ matrix.part }}" }
+        run: DS_MOD=$PWD/mod/obsidian-edition python3 tests/run.py -j 4 --part "${PART#suite-}/3" --counts "$RUNNER_TEMP/$PART.json"
+      - name: Which cases ran (their names alone)
+        if: always() && startsWith(matrix.part, 'suite-') && needs.linux-build.outputs.have
+        uses: actions/upload-artifact@v4
+        with: { name: "cases-${{ matrix.part }}", path: "${{ runner.temp }}/${{ matrix.part }}.json", retention-days: 7 }
+      - name: Python unit tests (the finder's switches, strings, shop price, keys)
+        if: matrix.part == 'units'
+        run: python3 -m unittest discover -s tests/unit -p 'test_*.py' -v
+      - name: Wide view unit tests (window mask, hit regions)
+        if: matrix.part == 'units'
+        run: sh tests/wide_units.sh
+      - name: DOS, far heap and BIOS unit tests (INT 21h's file calls, the upper blocks in a wide pass, the text screen's cells)
+        if: matrix.part == 'units'
+        run: sh tests/dos_units.sh
+      - name: CD unit tests (unpacking the sequel's CD image, a music track's end)
+        if: matrix.part == 'units'
+        run: sh tests/cd_units.sh
+      - name: Sound unit tests (the Sound Blaster's DSP commands and their data bytes, the sound output's clock)
+        if: matrix.part == 'units'
+        run: sh tests/sound_units.sh
+      - name: Check Ravager sprite bounds, draw signatures and rim clicks
+        if: matrix.part == 'units'
+        run: |
+          if [ -f build/ds2/image.bin ]; then
+            sh tests/ravager_wide.sh build/ds2/image.bin
+          else
+            sh tests/ravager_wide.sh
+          fi
+      - name: The mod's entry lists carry to its next helper (each saved release has its carry.txt)
+        if: matrix.part == 'units'
+        run: python3 tools/entries_carry.py check
+      - name: Conventional memory during the Shattered Lands Curse replay
+        if: matrix.part == 'replays'
+        run: |
+          [ -f build/cmake/dsun ] || exit 0
+          DS_MOD=$PWD/mod/obsidian-edition xvfb-run -a python3 tests/curse_memory.py
+      - name: The window kept in dsun.ini when each game is left by its own menu
+        if: matrix.part == 'replays'
+        run: |
+          [ -f build/cmake/dsun ] || exit 0
+          xvfb-run -n 97 python3 tests/quit_window.py ds1 & sl=$!
+          xvfb-run -n 98 python3 tests/quit_window.py ds2
+          wait $sl
+      - name: How fast the game runs on Linux (as the windows job measures it)
+        if: matrix.part == 'speed' && env.FULL == 'true'
+        run: |
+          [ -f build/cmake/dsun ] || exit 0
+          cmake -S . -B build/cmake-modules -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME_BUILDS=none >/dev/null
+          cmake --build build/cmake-modules
+          echo "### Linux" >> "$GITHUB_STEP_SUMMARY"
+          sh tools/bench_title.sh build/cmake/dsun game/ds1 "linux, game linked in (developer build)"
+          sh tools/bench_title.sh build/cmake-modules/dsun game/ds1 "linux, module built with GCC"
+          DS_BUILD_ARGS="--cc tcc" sh tools/bench_title.sh build/cmake-modules/dsun game/ds1 "linux, module built with TinyCC"
+      - name: Measure the Shattered Lands walk
+        if: matrix.part == 'speed' && needs.linux-build.outputs.have
+        run: python3 tools/bench_wide.py build/cmake/dsun game/ds1
+      - name: Keep the logs of failed cases
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: "test-logs-${{ matrix.part }}", path: build/tests/*/log.txt }
+
+  linux-module:
+    runs-on: ubuntu-24.04
+    name: linux (no game in it)
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - name: Packages
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources   # (the image's own Microsoft source, which no job uses: its 403s stopped runs)
+          sudo apt-get update -q
+          sudo apt-get install -y -q cmake ninja-build libsdl2-dev python3-pil tcc innoextract nasm xvfb xauth xdotool imagemagick
+      - name: Is the installers' token set?
+        id: games
+        env: { TOKEN: "${{ secrets.INSTALL_FILES_TOKEN }}" }
+        run: |
+          if [ -n "$TOKEN" ]; then echo "have=1" >> "$GITHUB_OUTPUT"; else echo "no INSTALL_FILES_TOKEN secret: the build needs the games"; fi
+      - name: The installers (private)
+        if: steps.games.outputs.have
+        uses: actions/checkout@v4
+        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false, sparse-checkout: "shattered-lands\nwake-of-the-ravager" }
+      - name: The games
+        if: steps.games.outputs.have
+        run: sh tools/ci_games.sh install game && rm -rf install
+      - name: The mod (public), at its newest helpers with saved lists, for the suite's cases with it
+        if: steps.games.outputs.have
+        run: sh tools/ci_mod.sh mod
+      # (the build window, and which build is played or made again: they run the program itself, so the unit
+      # tests above skip them. No game is needed: a run without the secret has them too)
+      - name: The program with no game in it, its build window and its choice of build
+        run: |
+          cmake -S . -B build/cmake-modules -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME_BUILDS=none >/dev/null
+          cmake --build build/cmake-modules
+          DS_METER_EXE=$PWD/build/cmake-modules/dsun python3 -m unittest -v tests/unit/test_build_meter.py tests/unit/test_build_choice.py
+      - name: The program with no game in it, building Shattered Lands' module as a player's does
+        run: |
+          [ -f game/ds1/DSUN.EXE ] || exit 0
+          sh tools/apply_patches.sh >/dev/null   # (as tools/build_all.sh does first)
+          ./build/cmake-modules/dsun --headless --build-only --game game/ds1
+          DSUN=$PWD/build/cmake-modules/dsun DS_MOD=$PWD/mod/obsidian-edition python3 tests/run.py -j 2 menu create
+          DS_METER_EXE=$PWD/build/cmake-modules/dsun python3 -m unittest -v tests.unit.test_build_meter tests.unit.test_prepare tests.unit.test_start_mod tests.unit.test_mod_beside tests.unit.test_carry_mod
+      - name: Keep the logs of failed cases
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: test-logs-module, path: build/tests/*/log.txt }
+
+  # Green only when every Linux machine above is, and when the suite's parts together ran every case once.
+  linux:
+    if: always()
+    runs-on: ubuntu-24.04
+    needs: [linux-build, linux-tests, linux-module]
+    steps:
+      - name: Every Linux machine passed
+        env: { RESULTS: "${{ join(needs.*.result, ' ') }}" }
+        run: |
+          echo "linux-build, linux-tests, linux-module: $RESULTS"
+          [ "$RESULTS" = "success success success" ]
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        if: needs.linux-build.outputs.have
+        with: { pattern: cases-suite-*, path: cases, merge-multiple: true }
+      - name: Every case of the suite ran, in one part each
+        if: needs.linux-build.outputs.have
+        run: python3 tests/run.py --total cases/suite-1.json cases/suite-2.json cases/suite-3.json
 
   # The GCC a release carries (tools/pack_gcc.sh): MSYS2's MinGW-w64 GCC cut down to what a
   # module's compile uses, checked to work on its own.
@@ -304,14 +410,22 @@ jobs:
             build/release/darksun-recompiled-linux-x64.AppImage
           if-no-files-found: error
 
+  # Three machines: start (both downloads start on Ubuntu and Fedora, and build and show Shattered Lands' title), and
+  # ubuntu and fedora (each builds it with both downloads' own tools in a container with none of its own).
   linux-release-smoke:
     runs-on: ubuntu-24.04
     needs: linux-release
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [start, ubuntu, fedora]
+    name: linux-release-smoke (${{ matrix.part }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: darksun-recompiled-linux-x64, path: rel }
       - name: The downloads start on Ubuntu with no system SDL2, GCC or TinyCC
+        if: matrix.part == 'start'
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources   # (the image's own Microsoft source, which no job uses: its 403s stopped runs)
           sudo apt-get update -q
@@ -323,6 +437,7 @@ jobs:
           rm -rf squashfs-root darksun-recompiled.AppImage startup.log
           sh "$GITHUB_WORKSPACE/tools/linux_release_startup.sh" "$GITHUB_WORKSPACE/rel/darksun-recompiled-linux-x64.tar.gz"
       - name: Start the downloads as an ordinary user on minimal Fedora
+        if: matrix.part == 'start'
         run: |
           docker run --rm -v "$PWD/rel:/download:ro" -v "$PWD/tools:/tools:ro" fedora:44 bash -ec '
             dnf install -y -q --setopt=install_weak_deps=False alsa-lib pulseaudio-libs libX11 libXext libXcursor libXinerama libXi libXfixes libXrandr libXScrnSaver libXxf86vm libdrm mesa-libgbm libwayland-egl libwayland-client libwayland-cursor libxkbcommon libdecor util-linux >/dev/null
@@ -338,14 +453,22 @@ jobs:
           if [ -n "$TOKEN" ]; then echo "have=1" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
         if: steps.games.outputs.have
-        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false }
-      - name: First build and Shattered Lands' title screen from the extracted release
+        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false, sparse-checkout: "shattered-lands\nwake-of-the-ravager" }
+      - name: The games
         if: steps.games.outputs.have
         run: |
+          if [ "${{ matrix.part }}" != start ]; then
+            sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources   # (as above)
+            sudo apt-get update -q
+            sudo apt-get install -y -q innoextract
+          fi
           sh tools/ci_games.sh install game
+      - name: First build and Shattered Lands' title screen from the extracted release
+        if: steps.games.outputs.have && matrix.part == 'start'
+        run: |
           /usr/bin/python3 tests/release_title.py "$RUNNER_TEMP/darksun-recompiled/dsun" game/ds1
       - name: Build Shattered Lands with the bundled tools in minimal Ubuntu 24.04 (tarball and AppImage)
-        if: steps.games.outputs.have
+        if: steps.games.outputs.have && matrix.part == 'ubuntu'
         run: |
           docker run --rm -v "$PWD/rel:/download:ro" -v "$PWD/game:/game:ro" -v "$PWD/tools:/tools:ro" ubuntu:24.04 bash -ec '
             export DEBIAN_FRONTEND=noninteractive
@@ -357,7 +480,7 @@ jobs:
             runuser -u nobody -- sh -c "cd /tmp/work && sh /tools/linux_release_build.sh /download/darksun-recompiled-linux-x64.tar.gz /game/ds1"
             runuser -u nobody -- sh -c "cd /tmp/work && sh /tools/linux_release_build.sh /download/darksun-recompiled-linux-x64.AppImage /game/ds1"'
       - name: Build Shattered Lands with the bundled tools in minimal Fedora (tarball and AppImage)
-        if: steps.games.outputs.have
+        if: steps.games.outputs.have && matrix.part == 'fedora'
         run: |
           docker run --rm -v "$PWD/rel:/download:ro" -v "$PWD/game:/game:ro" -v "$PWD/tools:/tools:ro" fedora:44 bash -ec '
             dnf install -y -q --setopt=install_weak_deps=False alsa-lib pulseaudio-libs libX11 libXext libXcursor libXinerama libXi libXfixes libXrandr libXScrnSaver libXxf86vm libdrm mesa-libgbm libwayland-egl libwayland-client libwayland-cursor libxkbcommon libdecor util-linux >/dev/null
@@ -379,6 +502,11 @@ jobs:
   linux-release-mod:
     runs-on: ubuntu-24.04
     needs: linux-release
+    strategy:
+      fail-fast: false
+      matrix:
+        game: [ds1o, ds2o]
+    name: linux-release-mod (${{ matrix.game }})
     steps:
       - uses: actions/checkout@v4
       - id: games
@@ -390,7 +518,7 @@ jobs:
         with: { name: darksun-recompiled-linux-x64, path: rel }
       - uses: actions/checkout@v4
         if: steps.games.outputs.have
-        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false }
+        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false, sparse-checkout: "shattered-lands\nwake-of-the-ravager" }
       - name: The games, the mod and the download
         if: steps.games.outputs.have
         run: |
@@ -400,9 +528,9 @@ jobs:
           sh tools/ci_games.sh install game && rm -rf install
           sh tools/ci_mod.sh mod
           tar -xzf rel/darksun-recompiled-linux-x64.tar.gz -C "$RUNNER_TEMP"
-      - name: Build both games with the mod from the download, and play them to the first scene
+      - name: Build the game with the mod from the download, and play it to the first scene
         if: steps.games.outputs.have
-        run: sh tools/linux_release_mod.sh "$RUNNER_TEMP/darksun-recompiled" game/ds1 game/ds2 mod/obsidian-edition
+        run: sh tools/linux_release_mod.sh "$RUNNER_TEMP/darksun-recompiled" game/ds1 game/ds2 mod/obsidian-edition ${{ matrix.game }}
       - name: Nothing made from the games left behind
         if: always()
         run: rm -rf game install mod build "$RUNNER_TEMP/darksun-recompiled"
@@ -429,7 +557,7 @@ jobs:
       - name: The installers (private)
         if: steps.games.outputs.have
         uses: actions/checkout@v4
-        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false }
+        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false, sparse-checkout: "shattered-lands\nwake-of-the-ravager" }
       - name: The games (innoextract 1.9, its own Windows build, as Linux's)
         if: steps.games.outputs.have
         run: |
@@ -480,14 +608,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON((github.event_name != 'pull_request' && github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.pull_request.labels.*.name, 'full checks')) && '["sl","ravager","sl-mod","ravager-mod"]' || '["sl","sl-mod","ravager-mod"]') }}
+        part: ${{ fromJSON((github.event_name != 'pull_request' && github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.pull_request.labels.*.name, 'full checks')) && '["defender","sl","ravager","sl-mod","ravager-mod"]' || '["defender","sl","sl-mod","ravager-mod"]') }}
     name: windows (${{ matrix.part }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: darksun-recompiled-windows-x64, path: rel }
       - name: Find the Obsidian Loader from the packaged Windows picker
-        if: matrix.part == 'sl'
+        if: matrix.part == 'defender'
         run: python tests/release_mod_search.py rel/darksun-recompiled/dsun.exe
       # Windows Defender on the zip as a player downloads it, and on each program in it, with today's
       # signatures: the 0.1 alpha's zip was removed as a "Trojan" on a player's PC (2026-11-30). Each
@@ -496,7 +624,7 @@ jobs:
       # mark, so a cloud or reputation verdict on a player's PC is not reproduced here. The alpha's
       # files were all clean by signature.)
       - name: Windows Defender on the release
-        if: matrix.part == 'sl'
+        if: matrix.part == 'defender'
         shell: pwsh
         run: |
           $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
@@ -524,7 +652,7 @@ jobs:
       - name: The installers (private)
         if: steps.games.outputs.have
         uses: actions/checkout@v4
-        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false }
+        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false, sparse-checkout: "shattered-lands\nwake-of-the-ravager" }
       - name: The games (innoextract 1.9, its own Windows build, as Linux's)
         if: steps.games.outputs.have
         run: |

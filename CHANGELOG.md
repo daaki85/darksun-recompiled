@@ -6,6 +6,16 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
 
+**The edges of the wide map keep up with the game** (both games). With the camera still, the map is drawn anew a part at a time, and at some
+steady speeds the same few parts got every turn: what changed near the picture's edges could stay as it was until the camera moved (#411).
+Now each part has its turn, whatever the speed. For the first moments after a load or a closed window, shadows and other pictures could be
+missing there too, and a strip of wall beside a figure could flicker (#412). **Dev**: `draw_world` and `draw_close_views` in `runtime/wide.c`;
+`page_turns`, `settles` and `close_view_edge` in `tests/wide_rest.c`; [the measurements](docs/SHATTERED-LANDS-WIDE.md#figures-in-the-outer-map).
+
+**Dev: the checks run on several machines at once.** One Linux machine built the program and then ran every test in a row, 30 to 40 minutes.
+Now one builds it and hands it, encrypted, to six that share the tests, and the `linux` job fails unless every case of the suite ran in exactly one of
+them ([RELEASE](docs/RELEASE.md#the-checks)). `tools/ci_bundle.sh`, `--part`, `--counts` and `--total` in `tests/run.py`, `tests/unit/test_ci_bundle.py`.
+
 **The status box keeps its own words in a fight** (both games). A blow's red splash, its number or a "Miss" that fell where the game's small
 view has its status box showed a second time, much bigger, on the wide view's box, and was cut off on the map (#382). They now stay off the box
 and show whole over the one who is hit. **Dev**: `take_status`, `box_mark` and `box_changed` in `runtime/wide.c`, `status_box` in `tests/wide_rest.c`.

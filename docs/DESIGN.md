@@ -176,8 +176,8 @@ both games"). Its Loader checks and asks (`dsloader/bothgames.py`); this program
 `DS_OTHER_GAME`, and the Loader passes back the one it has when it starts the game, which `dsun.ini` keeps. A copy
 the program can't play counts too and is kept as `ds1files=` or `ds2files=`. Every folder found must hold DSUN.EXE,
 RESOURCE.GFF and SEGOBJEX.GFF (Shattered Lands) or OBJEX.GFF (Wake of the Ravager), files with their names in any
-case, each archive with its table of contents: a program left behind when the rest was moved isn't the game
-(`holds_copy`, #387, #407). The Loader has the same rule, and both are tested on the cases in
+case, and pictures listed in each archive: a program left behind when the rest was moved isn't the game, nor is a copy
+that stopped (`runtime/game_files.c`, #387, #407, #418). When in doubt a copy counts. The Loader has the same rule, and both are tested on the cases in
 `tests/unit/whole_copies.py` (the same file as the mod's `tests/whole_copies.py`). A start without the Loader
 (`--mod`, or the picker when the Loader can't run) asks by itself (`ask_other_game`). A run with `--headless` is not
 checked, nor is a game without the mod.
