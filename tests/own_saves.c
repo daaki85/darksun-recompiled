@@ -443,7 +443,7 @@ static void one_by_one(void)
     }
     g_save_refused = NULL;
     /* a first write that fails is no reason to make a save of the ones after it */
-    static const char *const FIRST[] = { "open", "write", "read", "fstat" };
+    static const char *const FIRST[] = { "open CreateFile", "write", "read", "fstat GetFileInformationByHandle" };
     for (int i = 0; i < N(FIRST); i++) for (int ask = 0; ask < 2; ask++) {
         afresh(1); put(S, "CHARSAVE.GFF", "hero1hero2hero3"); assert(all("write CHARSAVE.GFF"));
         g_save_refused = ask ? player : NULL; asked = 3; mode = ONCE; nth = 1; calls = 0; hit = NULL; code = ENOSPC; only = FIRST[i];
