@@ -236,8 +236,13 @@ class Sync(Case):
                         lines.append(frame.f_lineno)
                         if len(lines) == n:
                             (at.parent / 'x').write_text('second')
-                            os.replace(at.parent / 'x', at)
+                            try:
+                                os.replace(at.parent / 'x', at)
+                            except PermissionError:       # (Windows keeps it out while the map is open here)
+                                kept_out.append(n)
+                                os.remove(at.parent / 'x')
                     return trace
+                kept_out = []
                 sys.settrace(trace)
                 try:
                     start_mod.sync(str(self.mod), str(self.home))
@@ -246,7 +251,7 @@ class Sync(Case):
                 if len(lines) < n:
                     break
                 got = sorted(at.read_text() for at in at.parent.iterdir())
-                self.assertIn('second', got, n)
+                self.assertTrue('second' in got or (kept_out and os.name == 'nt'), (n, got))
                 self.assertLessEqual(len(got), 3, (n, got))
             self.assertGreater(n, 50)
 
