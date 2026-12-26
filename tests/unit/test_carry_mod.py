@@ -705,13 +705,13 @@ class CarryMod(unittest.TestCase):
         """Its Loader holds the lock on its game: game.lock beside settings.json (the mod's dsloader/launch.py, GAME_LOCK)."""
         put(self.old, {'game.lock': '1 the Loader\n'})
         with open(self.old / 'game.lock', 'r+b') as f:
-            carry_mod.lock(f.fileno())
+            self.assertTrue(carry_mod.lock(f.fileno(), 5))
             self.assertEqual(self.carry(self.old, self.new), 4)
         self.assertEqual(self.files(self.new), {})
         def finishes(real):                                              # (#435: until it is noted)
             def finish(*a):
-                with open(self.old / 'game.lock', 'r+b') as f, self.assertRaises(carry_mod.Busy):
-                    carry_mod.lock(f.fileno(), 0)
+                with open(self.old / 'game.lock', 'r+b') as f:
+                    self.assertFalse(carry_mod.lock(f.fileno(), 0))
                 real(*a)
             return finish
         with self.patched(carry_mod, 'finish', finishes):
@@ -811,9 +811,99 @@ class CarryMod(unittest.TestCase):
         self.assertEqual(self.carry(self.old, self.new), 0)
         self.assertEqual(self.files(self.new), MINE)
 
+    @unittest.skipIf(os.name == 'nt', 'links are for administrators there')
+    def test_a_save_s_link_to_a_drive_that_is_off_with_a_loader_s_file_s_name(self):
+        """A save may be called "Party.lock": only a plain file of such a name is the Loader's own."""
+        put(self.old, {'Named saves/plain.lock': '1', 'Named saves/plain.tmp': 'half'})
+        self.assertEqual((self.carry(self.old, self.new), self.files(self.new)), (0, MINE))
+        for name in ('Party.lock', 'Party.tmp'):
+            old, new = self.folders()
+            (old / 'Named saves' / name).symlink_to(old.parent / 'off/Party.sav')
+            self.assertEqual((self.carry(old, new), self.noted(old, new)), (5, False), name)
+            (old.parent / 'off/Party').mkdir(parents=True)
+            (old / 'Named saves' / name).unlink()
+            put(old.parent / 'off/Party', {'one.sav': 'far'})
+            (old / 'Named saves' / name).symlink_to(old.parent / 'off/Party')
+            self.assertEqual((self.carry(old, new), self.files(new)), (0, {**MINE, f'Named saves/{name}/one.sav': 'far'}), name)
+
+    def test_a_loader_s_temporary_file_that_comes_and_goes(self):
+        """It is no save that went away."""
+        for n in range(1, self.lines() + 1, max(STEP, 5)):
+            old, new = self.folders()
+            put(old, {'Named saves/x.tmp': 'half', 'settings.json.tmp': 'half'})
+            def goes():
+                (old / 'Named saves/x.tmp').unlink()
+                (old / 'settings.json.tmp').unlink()
+            self.assertEqual((self.carry(old, new, At(n, goes)), self.files(new)), (0, MINE), n)
+
+    @unittest.skipIf(os.name == 'nt', "Linux's way")
+    def test_the_old_one_is_playing_on_a_network_drive(self):
+        """Linux gives a file that is only open to be read no exclusive lock there."""
+        import fcntl
+        put(self.old, {'game.lock': '1 the Loader\n'})
+        def network(real):
+            def flock(fd, how):
+                if how & fcntl.LOCK_EX and fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE == os.O_RDONLY:
+                    raise OSError(errno.EBADF, 'Bad file descriptor')
+                return real(fd, how)
+            return flock
+        with self.patched(fcntl, 'flock', network):
+            with open(self.old / 'game.lock', 'r+b') as f:
+                self.assertTrue(carry_mod.lock(f.fileno(), 5))
+                self.assertEqual(self.carry(self.old, self.new), 4)
+            self.assertEqual(self.carry(self.old, self.new), 0)
+
+    def test_a_lock_that_is_no_file(self):
+        (self.old / 'game.lock').mkdir()
+        self.assertEqual(self.carry(self.old, self.new), 0)
+        if hasattr(os, 'mkfifo'):
+            old, new = self.folders()
+            os.mkfifo(old / 'game.lock')
+            self.assertEqual(self.carry(old, new), 0)
+
+    def test_a_drive_that_contradicts_itself(self):
+        """It says that a name is taken, and that nothing is there: this ends, and says that it isn't copied."""
+        def taken(real):
+            def name(self, to, over=False):
+                raise FileExistsError(errno.EEXIST, 'there already', to)
+            return name
+        with self.patched(carry_mod.Own, 'name', taken):
+            self.assertEqual((self.carry(self.old, self.new), self.noted(self.old, self.new)), (4, False))
+        self.assertEqual(self.files(self.new), {})
+
+    @unittest.skipIf(os.name == 'nt', "the old one can't have such names there")
+    def test_a_name_that_the_new_drive_can_t_have(self):
+        """A memory card's takes no colon, and some no long names: the save is there under one it can have, once."""
+        odd = {'Named saves/Before Tyr 12:30.sav': 'at noon', 'Named saves/act: two/a?.sav': 'deep', 'Named saves/' + 'n' * 200 + '.sav': 'long'}
+        at_last = {'Named saves/Before Tyr 12_30.sav': 'at noon', 'Named saves/act_ two/a_.sav': 'deep', 'Named saves/' + 'n' * 116 + '.sav': 'long'}
+        put(self.old, odd)
+        def refuses(real, which=0):
+            def do(*a, **k):
+                at = os.fsdecode(a[which]) if not isinstance(a[which], int) else ''
+                if at.startswith(str(self.new)) and (set(at) & set(':?') or any(len(part) > 150 for part in at.split('/'))):
+                    raise OSError(errno.ENAMETOOLONG if len(at) > 170 else errno.EINVAL, 'no such name here', at)
+                return real(*a, **k)
+            return do
+        for drive in self.every_drive():
+            shutil.rmtree(self.new)
+            self.new.mkdir()
+            (self.old / 'Named saves/new.sav').unlink(missing_ok=True)
+            with drive, self.patched(carry_mod.os, 'mkdir', refuses), self.patched(new_file, 'second_name', lambda real: refuses(real, 1)), \
+                    self.patched(new_file, 'move', lambda real: refuses(real, 1)), self.patched(new_file.os, 'open', refuses):
+                self.assertEqual((self.carry(self.old, self.new), self.files(self.new, all=True)), (0, {**MINE, **at_last}))
+                (self.new / carry_mod.NOTE).unlink()
+                put(self.old, {'Named saves/new.sav': 'since'})
+                self.assertEqual((self.carry(self.old, self.new), self.files(self.new, all=True)), (0, {**MINE, **at_last, 'Named saves/new.sav': 'since'}))
+
+    def test_nothing_that_hides_an_error(self):
+        """os.path's looks, and glob, say of a drive that fails that nothing is there: these tools have their own (new_file.kind)."""
+        for tool in (carry_mod, new_file, sys.modules['start_mod']):
+            text = Path(tool.__file__).read_text()
+            self.assertEqual(re.findall(r'os\.path\.(?:is(?:file|dir|link|mount|junction)|l?exists)\((?!\'/proc)|\bglob\.', text), [], tool.__name__)
+
     def test_an_empty_place_for_a_drive(self):
         (self.old / 'Journal').mkdir()
-        with self.patched(carry_mod.os.path, 'ismount', lambda real: lambda at: at == str(self.old / 'Journal') or real(at)):
+        with self.patched(carry_mod, 'elsewhere', lambda real: lambda at: at == str(self.old / 'Journal') or real(at)):
             self.assertEqual((self.carry(self.old, self.new), self.noted(self.old, self.new)), (5, False))
         self.assertEqual(self.carry(self.old, self.new), 0)
 
@@ -848,8 +938,9 @@ class CarryMod(unittest.TestCase):
             put(old, {'game.lock': ''})
             saved = []
             def plays():
-                with open(old / 'game.lock', 'r+b') as f, contextlib.suppress(carry_mod.Busy):
-                    carry_mod.lock(f.fileno(), 0)
+                with open(old / 'game.lock', 'r+b') as f:
+                    if not carry_mod.lock(f.fileno(), 0):
+                        return
                     saved.append(self.noted(old, new))
                     replace(old, {SAVE: 'played on', 'Named saves/three.sav': 'three'})
             code = self.carry(old, new, At(n, plays))

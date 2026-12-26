@@ -13,10 +13,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO / 'tools'), str(REPO / 'tests/unit')]
+import new_file  # noqa: E402
 import start_mod  # noqa: E402
 import whole_copies  # noqa: E402
 
@@ -246,6 +249,86 @@ class Sync(Case):
                 self.assertIn('second', got, n)
                 self.assertLessEqual(len(got), 3, (n, got))
             self.assertGreater(n, 50)
+
+    @unittest.skipIf(not hasattr(os, 'getuid') or os.getuid() == 0, 'not for an administrator')
+    def test_a_folder_that_can_t_be_written(self):
+        """With nothing to copy there the mod starts all the same."""
+        start_mod.sync(str(self.mod), str(self.home))
+        self.home.chmod(0o555)
+        self.addCleanup(self.home.chmod, 0o755)
+        with start_mod.only_one(str(self.home)):
+            self.assertFalse(start_mod.sync(str(self.mod), str(self.home)))
+
+    def test_a_file_that_a_power_cut_left_empty(self):
+        self.put(self.mod, {'dos/table.bin': 'the mod\'s'})
+        start_mod.sync(str(self.mod), str(self.home))
+        (self.home / 'dos/table.bin').write_text('')
+        self.assertTrue(start_mod.sync(str(self.mod), str(self.home)))
+        self.assertEqual((self.home / 'dos/table.bin').read_text(), "the mod's")
+
+    def test_the_files_are_on_the_disk_before_the_stamp_says_so(self):
+        seen, settle = [], start_mod.settle
+        def settles(home, names):
+            seen.append(((self.home / start_mod.STAMP).exists(), sorted(names)))
+            settle(home, names)
+        start_mod.settle = settles
+        try:
+            start_mod.sync(str(self.mod), str(self.home))
+            (self.home / 'SOURCE.txt').unlink()
+            start_mod.sync(str(self.mod), str(self.home))
+            start_mod.sync(str(self.mod), str(self.home))
+        finally:
+            start_mod.settle = settle
+        self.assertEqual(seen, [(False, sorted(start_mod.files_of(str(self.mod)))), (True, ['SOURCE.txt'])])
+
+    def test_what_a_stop_left_is_cleared_away(self):
+        start_mod.sync(str(self.mod), str(self.home))
+        self.put(self.home, {'SOURCE.txt.0123456789ab.new': 'half', 'dsloader/x.py.0123456789ab.new': 'half', 'areas/mine.new': 'mine'})
+        start_mod.sync(str(self.mod), str(self.home))
+        self.assertEqual([str(at.relative_to(self.home)) for at in self.home.rglob('*.new')], [os.path.join('areas', 'mine.new')])
+
+    def test_a_list_that_is_none(self):
+        start_mod.sync(str(self.mod), str(self.home))
+        self.put(self.mod, {'SOURCE.txt': 'two'})
+        for end in ('.files', '.maps'):
+            self.put(self.home, {start_mod.STAMP + end: '5'})
+        self.assertTrue(start_mod.sync(str(self.mod), str(self.home)))
+        self.assertEqual((self.home / 'SOURCE.txt').read_text(), 'two')
+
+    def test_another_loader_changes_the_settings_meanwhile(self):
+        """It holds settings.lock for that (the mod's launch.update_settings): neither change is lost."""
+        self.put(self.home, {'settings.json': '{"mine": 1}'})
+        with open(self.home / 'settings.lock', 'w+b') as f:
+            self.assertTrue(new_file.lock(f.fileno(), 5))
+            started = threading.Thread(target=start_mod.know_folders, args=(str(self.home), {'game_dir': str(self.games['ds1'])}))
+            started.start()
+            time.sleep(0.3)
+            self.assertEqual((self.home / 'settings.json').read_text(), '{"mine": 1}')
+            self.put(self.home, {'settings.json': '{"mine": 2}'})
+        started.join()
+        self.assertEqual(json.loads((self.home / 'settings.json').read_text()), {'mine': 2, 'game_dir': str(self.games['ds1'])})
+
+    def test_a_folder_that_can_t_be_looked_at_stays_chosen(self):
+        self.put(self.home, {'settings.json': json.dumps({'game_dir': 'far'})})
+        def fails(at):
+            raise OSError(errno.EIO, 'the drive fails', at)
+        kind, start_mod.kind = start_mod.kind, fails
+        try:
+            start_mod.know_folders(str(self.home), {'game_dir': str(self.games['ds1'])})
+        finally:
+            start_mod.kind = kind
+        self.assertEqual(json.loads((self.home / 'settings.json').read_text()), {'game_dir': 'far'})
+
+    def test_two_starts_at_once(self):
+        """One waits for the other: neither finds the mod half made."""
+        self.put(self.mod, {f'dsloader/m{n}.py': 'x' * n for n in range(40)})
+        code = ('import sys; sys.path.insert(0, sys.argv[1]); import start_mod\n'
+                'with start_mod.only_one(sys.argv[3]): start_mod.sync(*sys.argv[2:])')
+        for _ in range(4):
+            shutil.rmtree(self.home, ignore_errors=True)
+            both = [subprocess.Popen([sys.executable, '-c', code, str(REPO / 'tools'), str(self.mod), str(self.home)]) for _ in range(3)]
+            self.assertEqual([p.wait() for p in both], [0, 0, 0])
+            self.assertFalse(start_mod.sync(str(self.mod), str(self.home)))
 
     def test_a_file_that_only_changed_its_case(self):
         """The old name isn't removed where it is the new one's too (Windows, or here a second name of the same file)."""

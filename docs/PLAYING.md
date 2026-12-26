@@ -724,6 +724,7 @@ program's folder or in it) no longer starts in the new one's place. The first OB
   - If a file can't be copied, as with a full disk, the old one starts this time, and the next start asks again. So it does after a power
     cut in the middle of a copy. On a memory card or a network drive that may also leave files ending in `.tmp`: once all is
     copied, you can delete them.
+  - A drive that can't have a file's name gets it under a similar one: on a memory card `Before Tyr 12:30.SAV` becomes `Before Tyr 12_30.SAV`.
   - If some of your files are on a drive that isn't connected, a message says so. **Start anyway** copies the rest and plays
     without them, and the next start asks again. If the drive is gone for good, remove the link to it from the old folder.
   - If a map's test from the area editor was cut short in the old one, it starts once more first, to put your own saves back.
