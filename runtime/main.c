@@ -161,17 +161,8 @@ static int is_game(const GameDesc *g) { return !strcmp(g->exe, "DSUN.EXE") && !g
 
 static long exe_size_in(const char *dir, const char *exe)   /* the size of dir/exe, in any case */
 {
-    char path[1200], lower[64], cap[64];
-    snprintf(lower, sizeof lower, "%s", exe); snprintf(cap, sizeof cap, "%s", exe);
-    for (char *c = lower; *c; c++) *c = (char)tolower((unsigned char)*c);
-    for (char *c = cap + 1; *c; c++) *c = (char)tolower((unsigned char)*c);
-    const char *names[] = { exe, lower, cap };
-    for (size_t i = 0; i < 3; i++) {
-        snprintf(path, sizeof path, "%s/%s", dir, names[i]);
-        long n = file_size(path);
-        if (n >= 0) return n;
-    }
-    return -1;
+    char path[1300];
+    return file_in(dir, exe, path, sizeof path) ? file_size(path) : -1;
 }
 
 static const GameDesc *game_in(const char *dir)
@@ -184,12 +175,26 @@ static const GameDesc *game_in(const char *dir)
     return NULL;
 }
 
-/* DIR holds a copy of TAG's game whole enough to take pictures from, any copy of it: its program, its objects (their
- * file has another name in each game) and its resources, not a program left behind when the rest was moved (#387). */
+/* DIR has the archive NAME, all of it: its table of contents (its place and length are at 12 and 16) is the last
+ * thing in a GFF file, so an empty one or one half copied hasn't got it. */
+static int holds_archive(const char *dir, const char *name)
+{
+    char path[1300];
+    uint32_t h[5];
+    FILE *f = file_in(dir, name, path, sizeof path) ? fopen(path, "rb") : NULL;
+    if (!f) return 0;
+    int gff = fread(h, 1, sizeof h, f) == sizeof h && !memcmp(h, "GFFI", 4);
+    fclose(f);
+    return gff && (uint64_t)h[3] + h[4] <= (uint64_t)file_size(path);
+}
+
+/* DIR holds a copy of TAG's game whole enough to take pictures from, any copy of it: its program, its resources and its
+ * objects (their file has another name in each game), not a program left behind when the rest was moved (#387). The
+ * mod's Loader has the same rule (dsloader/bothgames.py's whole), tested on the same cases (tests/unit/whole_copies.py). */
 static int holds_copy(const char *dir, const char *tag)
 {
-    return exe_size_in(dir, "DSUN.EXE") > 0 && exe_size_in(dir, "RESOURCE.GFF") > 0 &&
-           exe_size_in(dir, strcmp(tag, "ds2") ? "SEGOBJEX.GFF" : "OBJEX.GFF") > 0;
+    return exe_size_in(dir, "DSUN.EXE") > 0 && holds_archive(dir, "RESOURCE.GFF") &&
+           holds_archive(dir, strcmp(tag, "ds2") ? "SEGOBJEX.GFF" : "OBJEX.GFF");
 }
 
 /* G's game is in DIR; WHOLE: with the files the mod takes pictures from too. */

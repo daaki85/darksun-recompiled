@@ -118,17 +118,21 @@ static const char *stamp_value(const char *dir, const char *key)   /* built-from
     return hit;
 }
 
-/* DIR/NAME in whatever case the folder has it, as it is spelt here first (build_game.py's find). */
-static int file_in(const char *dir, const char *name, char *path, size_t size)
+static int is_file(const char *path)            /* (a folder has a size too) */
 {
     struct stat st;
+    return !stat(path, &st) && S_ISREG(st.st_mode);
+}
+
+int file_in(const char *dir, const char *name, char *path, size_t size)
+{
     snprintf(path, size, "%s/%s", dir, name);
-    if (!stat(path, &st)) return 1;
+    if (is_file(path)) return 1;
     int found = 0;
     DIR *d = opendir(dir);
     struct dirent *e;
     while (d && !found && (e = readdir(d)))
-        if (!strcasecmp(e->d_name, name)) { snprintf(path, size, "%s/%s", dir, e->d_name); found = 1; }
+        if (!strcasecmp(e->d_name, name)) { snprintf(path, size, "%s/%s", dir, e->d_name); found = is_file(path); }
     if (d) closedir(d);
     return found;
 }
