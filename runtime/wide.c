@@ -2137,7 +2137,11 @@ static void ease_figures(void)
         if (b.x1 > crop_w) b.x1 = crop_w;
         if (b.y1 > crop_h) b.y1 = crop_h;
         if (b.x0 >= b.x1 || b.y0 >= b.y1) continue;
-        for (int y = b.y0; y < b.y1; y++) memset(ease_time[y]+b.x0, picture.eased[i].ms/4, b.x1-b.x0);
+        /* (where two stand close the quicker one's time counts: at the slower one's its wings would never be there. The ones on
+         * their way come last: 0) */
+        uint8_t takes = (uint8_t)(picture.eased[i].ms/4);
+        for (int y = b.y0; y < b.y1; y++) for (int x = b.x0; x < b.x1; x++)
+            if (!takes || !ease_time[y][x] || takes < ease_time[y][x]) ease_time[y][x] = takes;
         marked[marks++] = b;
     }
 }
