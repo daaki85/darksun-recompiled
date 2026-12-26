@@ -20,7 +20,7 @@ import start_mod  # noqa: E402
 LOADER = r'''
 import json, os, sys
 json.dump({'args': sys.argv[1:], 'cwd': os.getcwd(), 'saves': os.environ.get('DS_LOADER_SAVES'),
-           'data': os.environ.get('RECOMPLAUNCHER_DATA')}, open('started.json', 'w'))
+           'data': os.environ.get('RECOMPLAUNCHER_DATA'), 'other': os.environ.get('DS_OTHER_GAME')}, open('started.json', 'w'))
 print('the Loader speaks', flush=True)
 sys.exit(int(open('exit').read()) if os.path.exists('exit') else 0)
 '''
@@ -147,9 +147,9 @@ class Start(Case):
         shutil.copy(REPO / 'tools/start_mod.py', self.root / 'builder/tools')
         (self.root / 'builder/tools/build_game.py').write_text('')
 
-    def run_it(self, *args, data=True):
-        env = {k: v for k, v in os.environ.items() if k not in ('DISPLAY', 'WAYLAND_DISPLAY', 'RECOMPLAUNCHER_DATA', 'DS_LOADER_SAVES')}
-        env.update(PYTHON=sys.executable, HOME=str(self.root), **({'RECOMPLAUNCHER_DATA': 'data'} if data else {}))
+    def run_it(self, *args, data=True, **more):
+        env = {k: v for k, v in os.environ.items() if k not in ('DISPLAY', 'WAYLAND_DISPLAY', 'RECOMPLAUNCHER_DATA', 'DS_LOADER_SAVES', 'DS_OTHER_GAME')}
+        env.update(PYTHON=sys.executable, HOME=str(self.root), **({'RECOMPLAUNCHER_DATA': 'data'} if data else {}), **more)
         return subprocess.run([str(self.exe), *args], cwd=self.root, env=env, capture_output=True, text=True, timeout=60)
 
     def test_each_tile_starts_the_loader_on_its_game(self):
@@ -159,11 +159,58 @@ class Start(Case):
             r = self.run_it('--obsidian', f'--game={self.games[tag]}')
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(self.started(), {'args': ['launch', flag, str(self.games[tag]), '--recompiled', str(self.exe)],
-                                              'cwd': str(self.home), 'saves': str(self.data / 'saves'), 'data': str(self.data) + '/'})
+                                              'cwd': str(self.home), 'saves': str(self.data / 'saves'), 'data': str(self.data) + '/',
+                                              'other': str(self.games['ds2' if tag == 'ds1' else 'ds1'])})
         self.assertEqual(json.loads((self.home / 'settings.json').read_text()),
                          {'game_dir': str(self.games['ds1']), 'wotr_dir': str(self.games['ds2'])})
         self.assertIn('the Loader speaks', (self.data / 'loader.log').read_text())
         self.assertFalse((self.mod / 'started.json').exists())          # (the release's own folder is left alone)
+
+    def test_the_loader_is_told_of_a_copy_this_program_cannot_play(self):
+        """An original disc's Wake of the Ravager is enough for the mod's Shattered Lands, which needs its files."""
+        self.run_it('--obsidian', f"--game={self.games['ds1']}")
+        self.assertIsNone(self.started()['other'])                      # (none known: the Loader looks, and asks)
+        disc = self.disc()
+        self.put(self.data, {'dsun.ini': f'ds2files={disc}\n'})
+        self.run_it('--obsidian', f"--game={self.games['ds1']}")
+        self.assertEqual(self.started()['other'], str(disc))
+        (disc / 'OBJEX.GFF').unlink()                                   # (it is gone since)
+        self.run_it('--obsidian', f"--game={self.games['ds1']}")
+        self.assertIsNone(self.started()['other'])
+
+    def disc(self):
+        disc = self.root / 'disc'
+        self.put(disc, {'DSUN.EXE': 'another version', 'OBJEX.GFF': 'x'})
+        return disc
+
+    def without_the_loader(self, *picked):
+        """--mod with a screen but no window to be had, a folder chooser that answers PICKED in turn: what the log says."""
+        self.put(self.mod, {'dos/DSUNLOG.EXE': 'x'})
+        self.put(self.root, {'answers': ''.join(f'{p}\n' for p in picked),
+                             'bin/zenity': f'#!/bin/sh\nhead -n 1 "{self.root}/answers"\nsed -i 1d "{self.root}/answers"\n'})
+        (self.root / 'bin/zenity').chmod(0o755)
+        self.run_it('--mod', str(self.mod), f"--game={self.games['ds1']}", '--build-only', DISPLAY=':0',
+                    SDL_VIDEODRIVER='missing-test-driver', PATH=f"{self.root}/bin:{os.environ['PATH']}")
+        return (self.data / 'dsun.log').read_text()
+
+    def test_a_start_without_the_loader_asks_for_the_other_game(self):
+        log = self.without_the_loader()
+        self.assertIn("Obsidian Edition needs both games: Wake of the Ravager isn't found", log)
+        self.assertIn("the Obsidian Edition not started: Wake of the Ravager isn't found", log)
+        self.assertNotIn("the mod's files from", log)
+        disc = self.disc()
+        log = self.without_the_loader(self.games['ds1'], disc)           # (the wrong game's folder first)
+        self.assertIn("doesn't hold Wake of the Ravager", log)
+        self.assertIn("the mod's files from", log)
+        self.assertIn(f'ds2files={disc}', (self.data / 'dsun.ini').read_text())
+        self.assertNotIn('needs both games', self.without_the_loader())  # (remembered)
+
+    def test_the_folder_the_loader_has_is_kept(self):
+        self.put(self.mod, {'dos/DSUNLOG.EXE': 'x'})
+        self.put(self.games['ds2'], {'OBJEX.GFF': 'x'})
+        self.run_it(f"--game={self.games['ds1']}", '--cd', str(self.mod / 'dos'), '--build-only', DISPLAY=':0',
+                    SDL_VIDEODRIVER='missing-test-driver', DS_OTHER_GAME=str(self.games['ds2']))
+        self.assertIn(f"ds2={self.games['ds2']}", (self.data / 'dsun.ini').read_text())
 
     def test_the_loaders_failure_is_the_programs(self):
         self.put(self.home, {'exit': '3'})

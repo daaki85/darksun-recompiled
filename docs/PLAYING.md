@@ -19,7 +19,7 @@ mod](#switching-engines-or-the-mod)).
 Five steps. The pictures show Windows 11; on Windows 10 the same windows look a little different.
 
 **1. Install the games.** Install *Dark Sun: Shattered Lands* and/or *Wake of the Ravager* from GOG,
-as you would to play them in DOSBox.
+as you would to play them in DOSBox. To play with the Obsidian Edition, install **both**.
 
 **2. Download the program.** Get `darksun-recompiled-windows-x64.zip` from the
 [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest).
@@ -144,7 +144,8 @@ game's data files from your GOG installation as it plays.
 ## What you need
 
 - **The games from GOG**: *Dark Sun: Shattered Lands* and/or *Dark Sun:
-  Wake of the Ravager*, installed. The program contains none of the games' code or data. If you unpacked
+  Wake of the Ravager*, installed. With the Obsidian Edition you need both, whichever one you play
+  ([below](#the-obsidian-edition-needs-both-games)). The program contains none of the games' code or data. If you unpacked
   GOG's installer with `innoextract` instead, first copy what is in the game folder's `__support/save` into
   the game folder itself: without those starting files [the game quits as it
   starts](#when-something-goes-wrong). Each game is recognised by the size of
@@ -206,7 +207,7 @@ cd darksun-recompiled
 
 From 0.3.0, RecompLauncher installs the AppImage itself: it unpacks the AppImage into its library and runs its
 `AppRun`. Its Easy Setup asks for each game's folder (the one with `DSUN.EXE`) and runs
-`dsun --prepare` to build that game's module without a window; the tile then starts straight into
+`dsun --prepare` to build that game's module without a window (an Obsidian Edition tile asks for both games' folders); the tile then starts straight into
 the game, and its settings, build, log and saves stay in RecompLauncher's data folder for it (below).
 Each game has two tiles: one with the [Obsidian Edition](#the-obsidian-edition-that-comes-with-it),
 which opens the mod's Loader, and one as the game ships.
@@ -316,6 +317,19 @@ A button that can't start yet stays in the list and says why:
   mod's folder into `dsun.ini` as `mod=C:\path\to\that\folder`. (From 0.3.0 the
   picker also finds the mod's download unzipped beside the program or inside its folder, under the zip's own
   name; the newest version is used.)
+- *Needs Wake of the Ravager too, which isn't found yet* (or *Shattered Lands*): the mod needs both games. Click
+  the button and choose the missing game's folder.
+
+#### The Obsidian Edition needs both games
+
+From 0.3.0 the Obsidian Edition starts only with both games on the computer, whichever one you play, because it
+takes pictures from the files of both. GOG and Steam sell the two together, so you probably own both already:
+install the missing one. If it is installed somewhere the program doesn't look, click the game's OBSIDIAN EDITION
+button, answer **Yes** and choose the missing game's folder. It is remembered. For the game you aren't playing any
+copy will do: GOG's, Steam's or the original disc's.
+
+Answering **No** starts nothing and changes nothing, your saves included. The games **Without the mod** still
+need only the one you play.
 
 The OBSIDIAN EDITION buttons hand the start to the mod's Loader, which prepares the mod's files and
 starts the game on this program with the options saved in its Options tab (kits, the mod's rules,
@@ -718,7 +732,8 @@ rules (kits, the creation screen's picks), the shadows, the dust, the
 outfits on the map and the middle button's scrolling are all the Loader's
 to switch on. `dsun.exe --mod "C:\path\to\obsidian-edition"` starts
 it that way, for tests (`DS_RULES=<hex>` sets the rules); so does the
-picker with `DS_NO_LOADER=1`.
+picker with `DS_NO_LOADER=1`. Then this program asks for the other game itself, and remembers it in `dsun.ini`
+(`ds1=` or `ds2=`; `ds1files=` or `ds2files=` for a copy it can't play).
 
 Each release of this program knows the mod's releases up to its own: with
 a newer mod it still builds the mod's game, and the game may stop where it reaches a routine

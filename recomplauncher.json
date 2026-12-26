@@ -25,14 +25,14 @@
     {
       "id": "obsidiansl",
       "name": "Dark Sun: Shattered Lands (Obsidian Edition)",
-      "inputs": ["ds1"],
+      "inputs": ["ds1", "ds2"],
       "args": ["--obsidian", "--game-ds1={input:ds1}"],
       "saves": ["{data}/saves/shatteredlands-obsidian"]
     },
     {
       "id": "obsidianravager",
       "name": "Dark Sun: Wake of the Ravager (Obsidian Edition)",
-      "inputs": ["ds2"],
+      "inputs": ["ds2", "ds1"],
       "args": ["--obsidian", "--game-ds2={input:ds2}"],
       "saves": ["{data}/saves/wakeofravager-obsidian"]
     },
