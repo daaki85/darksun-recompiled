@@ -404,7 +404,7 @@ class CarryMod(unittest.TestCase):
                 carry_mod.os.fsync = real
             wrong.append(code)
             self.assertEqual([at for at in self.files(new, all=True) if at.endswith('.tmp')], [])
-            if fails <= len(MINE):
+            if fails <= len(MINE) + 1:                                   # (the first is the note's room)
                 self.assertEqual((code, self.files(new)), (1, {}))
             self.assertEqual(self.carry(old, new), 0)
             self.assertEqual(self.files(new, all=True), MINE)
@@ -464,8 +464,36 @@ class CarryMod(unittest.TestCase):
         class Full(io.FileIO):
             def write(self, text):
                 return super().write(text[:5])
-        with Full(self.new / 'note', 'a+') as note, self.assertRaises(OSError):
-            carry_mod.finish(note, b'/some/where')
+        put(self.new, {'note': '/other\n/cut'})
+        with Full(self.new / 'note', 'r+') as note, self.assertRaises(OSError), carry_mod.room_for(note, b'/some/where'):
+            self.fail()
+        self.assertEqual((self.new / 'note').read_text(), '/other\n/cut')
+
+    def test_a_note_whose_last_step_fails(self):
+        """It isn't noted then, and where that can't be undone the line is there, for dsun to find (settle_older_mod)."""
+        for undone in (True, False):
+            old, new = self.folders()
+            def last(real):
+                def finish(note, at):
+                    carry_mod.finish = real
+                    note.truncate = lambda *a: (_ for _ in ()).throw(OSError()) if not undone else type(note).truncate(note, *a)
+                    with self.patched(carry_mod.os, 'fsync', lambda real: lambda fd: (_ for _ in ()).throw(OSError(errno.EIO, 'it failed'))):
+                        real(note, at)
+                return finish
+            with self.patched(carry_mod, 'finish', last):
+                self.assertEqual(self.carry(old, new), 1)
+            self.assertEqual(self.noted(old, new), not undone)
+            self.assertEqual(self.carry(old, new), 0)
+            self.assertEqual(self.files(new), MINE)
+
+    @unittest.skipUnless(os.path.exists('/dev/full'), 'no such device')
+    def test_a_log_there_is_no_room_for(self):
+        """The exit code tells what was done all the same."""
+        for code in (0, 4):
+            with open('/dev/full', 'w') as full, open(self.old / SAVE) if code == 0 else open(self.old / SAVE, 'a'):
+                self.assertEqual(subprocess.run([sys.executable, carry_mod.__file__, '--from', self.old, '--to', self.new, '--done',
+                                                 os.fsencode(self.old).hex()], stderr=full).returncode, code)
+            shutil.rmtree(self.new)
 
     @unittest.skipIf(os.name == 'nt', 'an open file is not moved there')
     def test_a_note_changed_as_it_is_opened(self):
@@ -500,7 +528,7 @@ class CarryMod(unittest.TestCase):
                 put(other, {'Journal/one.json': 'j'})
                 (new / carry_mod.NOTE).write_bytes(before + cut)
                 self.assertEqual(self.carry(other, new), 0)
-                self.assertEqual((new / carry_mod.NOTE).read_bytes(), before + cut + b'\0\n' + os.fsencode(other) + b'\n')
+                self.assertEqual((new / carry_mod.NOTE).read_bytes(), before + cut + b'\0\n' + os.fsencode(other) + b'\n\n')
                 self.assertFalse(self.noted(self.old, new))
                 self.assertEqual(self.carry(self.old, new), 0)
                 self.assertEqual(self.files(new), {**MINE, 'Journal/one.json': 'j'})
@@ -951,11 +979,37 @@ class CarryMod(unittest.TestCase):
         self.assertIn('0 files', second[0].communicate(timeout=30)[1])
         self.assertEqual((second[0].returncode, self.files(self.new)), (0, MINE))
 
-    def test_a_name_the_new_folder_cannot_take(self):
-        """Found out before any file has its name."""
-        put(self.old, {'Named saves/' + 'n' * 250: 'long'})
-        self.assertEqual(self.carry(self.old, self.new), 1)
-        self.assertEqual(self.files(self.new), {})
+    def test_folders_whose_names_end_as_files_left_out_do(self):
+        more = {'Named saves/before the fight.lock/a.sav': 'a', 'Journal/old.tmp/b.json': 'b', 'areas/sl/my/isle.json': 'isle',
+                'areas/wotr/Older version - isle.json.kept': 'older'}
+        put(self.old, more)
+        self.assertEqual(self.carry(self.old, self.new), 0)
+        self.assertEqual(self.files(self.new), {**MINE, **more})
+
+    @unittest.skipIf(os.name == 'nt', 'Windows has no paths that long')
+    def test_names_as_long_as_a_drive_takes(self):
+        long = {f'Named saves/{"n" * 251}.sav': 'one', f'Named saves/{"д" * 125}.sav': 'two', f'Journal/a.{"e" * 250}': 'three'}
+        put(self.old, long)
+        put(self.new, {name: 'another' for name in long})
+        self.assertEqual(self.carry(self.old, self.new), 0)
+        got = self.files(self.new)
+        self.assertEqual(sorted(got.values()), sorted([*MINE.values(), *long.values(), *['another'] * 3]))
+        self.assertEqual(self.carry(self.old, self.new), 0)
+        self.assertEqual(self.files(self.new), got)
+
+    def test_a_folder_that_links_in_both_lead_to(self):
+        """The same one: what is there is there. One of the old one's under another name in the new one: no copy into itself."""
+        for at, code in (('Named saves', 0), ('Named saves/b', 1)):
+            old, new = self.folders()
+            far = old.parent / 'far'
+            put(far, {'a.sav': 'a', 'copied-from.json': '{}', 'Page 1 slot 01 - x.SAV': 'x'})
+            shutil.rmtree(old / 'Named saves')
+            (old / at).parent.mkdir(exist_ok=True)
+            lead(old / at, far)
+            lead(new / 'Named saves', far)
+            for _ in range(2):
+                self.assertEqual(self.carry(old, new), code)
+                self.assertEqual(self.files(far), {'a.sav': 'a', 'copied-from.json': '{}', 'Page 1 slot 01 - x.SAV': 'x'})
 
     def test_an_old_folder_that_is_gone_is_not_a_copy_done(self):
         shutil.rmtree(self.old)

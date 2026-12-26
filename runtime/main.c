@@ -951,6 +951,20 @@ static int runs_from(const char *root, char *out, size_t size)
     return whole_path(root, out, size);
 }
 
+/* Has the NOTE of tools/carry_mod.py a line for the folder OLDER? */
+static int is_noted(const char *note, const char *older)
+{
+    char line[1400];
+    int done = 0;
+    FILE *f = fopen(note, "r");
+    while (f && !done && fgets(line, sizeof line, f)) {
+        size_t n = strcspn(line, "\n");              /* (one cut off as it was written is none, nor with a zero after it) */
+        done = line[n] && n == strlen(older) && !memcmp(line, older, n);
+    }
+    if (f) fclose(f);
+    return done;
+}
+
 /* The mod that came with this program, ROOT, is about to start for the first time with an older one unzipped beside
  * it, which holds the player's options, Journal and named saves: the player says which one to play. The program's
  * own then gets what is the player's in the other (tools/carry_mod.py), which notes that folder once every file is there:
@@ -959,20 +973,13 @@ static int runs_from(const char *root, char *out, size_t size)
 static const char *settle_older_mod(const char *root, const GameDesc *g)
 {
     static char older[1300];
-    char old[24], ours[24], note[1400], body[900], line[1400];
+    char old[24], ours[24], note[1400], body[900];
     char to[1300];
     if (!root || !came_with(root)) return root;
     if (!g_older_mod[0] || !older_than_ours(g_older_mod, old, ours) || !whole_path(g_older_mod, older, sizeof older)
         || !runs_from(root, to, sizeof to)) return root;
     snprintf(note, sizeof note, "%s/carried-over.txt", to);
-    FILE *f = fopen(note, "r");
-    int done = 0;
-    while (f && !done && fgets(line, sizeof line, f)) {
-        size_t n = strcspn(line, "\n");              /* (one cut off as it was written is none, nor with a zero after it) */
-        done = line[n] && n == strlen(older) && !memcmp(line, older, n);
-    }
-    if (f) fclose(f);
-    if (done) return root;
+    if (is_noted(note, older)) return root;
     snprintf(body, sizeof body, "This program came with Obsidian Edition %s. You also have %s.\n"
              "* New version: your options, Journal, named saves and own maps are copied over first.\n"
              "* Old version: %s starts, now and next time.\n"
@@ -998,6 +1005,7 @@ static const char *settle_older_mod(const char *root, const GameDesc *g)
         failed = run_loader_tool("carry_mod.py", args);
         if (failed == 5) return root;
     }
+    if (failed && is_noted(note, older)) return root;    /* (it was stopped after its last step: the next start won't ask) */
     if (failed == 3) {                               /* (the older one's own saves are still to be put back: #396) */
         snprintf(body, sizeof body, "A map's test in %s ended early, so your own saves aren't back yet. %s starts now and puts them back.\n"
                  "* Then close it, start this program again and choose New version.", old, old);

@@ -4,6 +4,8 @@ RecompLauncher's tile to the mod's Loader.
 The start through the program itself needs the module-free executable in DS_METER_EXE (as
 test_prepare.py does); a stand-in Loader says how it was started.
 """
+import contextlib
+import errno
 import json
 import os
 from pathlib import Path
@@ -156,19 +158,13 @@ class Sync(Case):
             return {at.name: at.read_text() for at in (self.home / 'areas/sl').iterdir()}
         want = {'pens.json': 'two', 'isle.json': 'two', 'well.json': 'two',
                 'Older version - isle.json.kept': 'mine', 'Older version - well.json.kept': 'changed'}
-        fsync, start_mod.os.fsync = os.fsync, lambda fd: (_ for _ in ()).throw(OSError(28, 'no room'))
-        try:
-            with self.assertRaises(OSError):
-                start_mod.sync(str(self.mod), str(self.home))
-        finally:
-            start_mod.os.fsync = fsync
-        self.assertEqual((maps()['isle.json'], [name for name in maps() if name.endswith('.kept')]), ('mine', []))
-        copy, start_mod.shutil.copyfileobj = shutil.copyfileobj, None              # (a copy that stops, too)
+        copy, start_mod.shutil.copyfileobj = shutil.copyfileobj, None              # (a copy that stops)
         try:
             with self.assertRaises(TypeError):
                 start_mod.sync(str(self.mod), str(self.home))
         finally:
             start_mod.shutil.copyfileobj = copy
+        self.assertEqual((maps()['isle.json'], [name for name in maps() if name.endswith('.kept')]), ('mine', []))
         start_mod.sync(str(self.mod), str(self.home))
         self.assertEqual(maps(), want)
         (self.mod / 'FILES.txt').unlink()
@@ -187,6 +183,69 @@ class Sync(Case):
         start_mod.sync(str(self.mod), str(self.home))
         self.assertEqual({at.name: at.read_text() for at in (self.home / 'Areas/SL').iterdir()},
                          {'m.json': 'release', 'Older version - m.json.kept': 'mine'})
+
+    def test_a_map_the_drive_fails_to_tell_of(self):
+        """An error at any one look is no proof that the player's map is gone: at an update, and at a start like the last."""
+        self.put(self.mod, {'areas/sl/isle.json': 'release', 'FILES.txt': 'areas/sl/isle.json\n'})
+        real = os.stat, os.lstat
+        for source in ('one', 'two'):
+            for fails in range(1, 12):
+                shutil.rmtree(self.home, ignore_errors=True)
+                start_mod.sync(str(self.mod), str(self.home))
+                self.put(self.home, {'areas/sl/isle.json': 'mine'})
+                self.put(self.mod, {'SOURCE.txt': source})
+                looks = []
+                def failing(do):
+                    def look(at, *a, **k):
+                        if str(at).endswith('isle.json') and str(at).startswith(str(self.home)):
+                            looks.append(at)
+                            if len(looks) == fails:
+                                raise OSError(errno.EIO, 'it failed', at)
+                        return do(at, *a, **k)
+                    return look
+                os.stat, os.lstat = map(failing, real)
+                try:
+                    with contextlib.suppress(OSError):
+                        start_mod.sync(str(self.mod), str(self.home))
+                finally:
+                    os.stat, os.lstat = real
+                self.put(self.mod, {'SOURCE.txt': 'one'})
+                self.assertIn('mine', [at.read_text() for at in (self.home / 'areas/sl').iterdir()], (source, fails))
+                if source == 'one':
+                    self.assertEqual((self.home / 'areas/sl/isle.json').read_text(), 'mine')
+
+    def test_a_map_saved_as_it_is_updated(self):
+        """At every line: the player's stays, the first and the second."""
+        for gone in (False, True):
+            for n in range(1, 10000, 1 if os.name != 'nt' else 5):
+                shutil.rmtree(self.home, ignore_errors=True)
+                self.put(self.mod, {'SOURCE.txt': 'one', 'areas/sl/isle.json': 'old', 'FILES.txt': 'areas/sl/isle.json\n'})
+                start_mod.sync(str(self.mod), str(self.home))
+                at, lines = self.home / 'areas/sl/isle.json', []
+                at.write_text('first')
+                self.put(self.mod, {'SOURCE.txt': 'two', 'areas/sl/isle.json': 'new'})
+                if gone:
+                    (self.mod / 'areas/sl/isle.json').unlink()
+                def trace(frame, event, arg):
+                    if frame.f_code.co_filename != start_mod.__file__:
+                        return None
+                    if event == 'line':
+                        lines.append(frame.f_lineno)
+                        if len(lines) == n:
+                            (at.parent / 'x').write_text('second')
+                            os.replace(at.parent / 'x', at)
+                    return trace
+                sys.settrace(trace)
+                try:
+                    start_mod.sync(str(self.mod), str(self.home))
+                finally:
+                    sys.settrace(None)
+                if len(lines) < n:
+                    break
+                got = sorted(at.read_text() for at in at.parent.iterdir())
+                self.assertIn('second', got, n)
+                self.assertLessEqual(len(got), 3, (n, got))
+            self.assertGreater(n, 50)
 
     def test_a_file_that_only_changed_its_case(self):
         """The old name isn't removed where it is the new one's too (Windows, or here a second name of the same file)."""

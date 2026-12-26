@@ -15,7 +15,9 @@ window closes. The exit code is the Loader's. dsun has named the saves' folder i
 """
 import argparse
 import contextlib
+import errno
 import hashlib
+import itertools
 import json
 import os
 import secrets
@@ -34,6 +36,14 @@ def players(rel):
     top, name = rel.split('/')[0], rel.split('/')[-1]
     return (top in ('named saves', 'named saves (wake of the ravager)', 'journal', 'area-test-saves', 'crash-logs') or name.startswith('settings.')
             or name.endswith(('.lock', '.log', '.sav')) or rel in ('dos/ravitems.gff', 'carried-over.txt'))
+
+
+def of_maps(folder):
+    return (folder.lower() + '/').startswith(tuple(own + '/' for own in OWN_MAPS))
+
+
+def is_map(rel):
+    return of_maps(rel.rpartition('/')[0]) and rel.lower().endswith('.json')
 
 
 def path(root, rel):
@@ -57,6 +67,14 @@ def digest(at):
     return held.hexdigest()
 
 
+def fitted(front, name, end):
+    """FRONT, NAME and END as one name, NAME cut shorter where a drive wouldn't take it: 255 bytes, or letters on Windows."""
+    stem, ext = os.path.splitext(name)
+    while len(os.fsencode(front + stem + ext + end)) > 250:
+        stem, ext = (stem[:-1], ext) if stem else (stem, ext[:-1])
+    return front + stem + ext + end
+
+
 def names_for(rel):
     """The names a file of the player's, REL, may have in the mod's folder, the best first. Its own, then beside another's
     of that name: "Older version - " stands in front, as the Loader's "Replaced - ", since it takes "Page 1 slot 01 -
@@ -65,7 +83,7 @@ def names_for(rel):
     yield rel
     folder, name = rel.rpartition('/')[::2]
     for n in range(1, 1000):
-        yield (folder and folder + '/') + f"Older version{'' if n == 1 else f' {n}'} - {name}" + ('.kept' if folder.lower() in OWN_MAPS else '')
+        yield (folder and folder + '/') + fitted(f"Older version{'' if n == 1 else f' {n}'} - ", name, '.kept' if of_maps(folder) else '')
 
 
 def inside(rel):
@@ -107,16 +125,45 @@ def version_of(mod, files):
         return [[rel, os.path.getsize(os.path.join(mod, *rel.split('/')))] for rel in files]
 
 
+def rename(at, to):
+    """In one step, and never over another file: Windows' own does that, and Linux where it is asked to."""
+    if os.name == 'nt':
+        return os.rename(at, to)
+    import ctypes
+    do = getattr(ctypes.CDLL(None, use_errno=True), 'renameat2', None)
+    if not do or do(-100, os.fsencode(at), -100, os.fsencode(to), 1):    # (AT_FDCWD, RENAME_NOREPLACE)
+        error = ctypes.get_errno() if do else errno.ENOSYS
+        raise OSError(error, os.strerror(error), to)
+
+
+def move(at, to):
+    """The same where the drive has no such step: a second name, then the first removed, or a look just before."""
+    try:
+        return rename(at, to)
+    except OSError as e:
+        if os.name == 'nt' or e.errno not in (errno.EINVAL, errno.ENOSYS, errno.ENOTSUP):
+            raise
+    try:
+        os.link(at, to)
+    except FileExistsError:
+        raise
+    except OSError:
+        if there(to):
+            raise FileExistsError(errno.EEXIST, 'there already', to) from None
+        return os.rename(at, to)
+    os.remove(at)
+
+
 @contextlib.contextmanager
-def whole(to, mode='xb'):
-    """A new file to write, which takes TO's place once it is whole. One of a fixed name could be there already, a link to a
-    file of the player's (#436)."""
+def whole(to, mode='xb', put=os.replace):
+    """A new file to write, which takes TO's place (PUT) once it is whole. One of a fixed name could be there already, a link
+    to a file of the player's (#436)."""
     part = f'{to}.{secrets.token_hex(6)}.new'
     f = open(part, mode, encoding=None if 'b' in mode else 'utf-8')
     try:
         with f:
             yield f
-        os.replace(part, to)
+        put(part, to)
     except BaseException:
         with contextlib.suppress(OSError):
             os.remove(part)
@@ -128,79 +175,86 @@ def write(at, what, indent=None):
         json.dump(what, f, indent=indent)
 
 
-def copy(mod, home, rel):
+def copy(mod, home, rel, known):
+    """The mod's file REL put in HOME, in the place of the one there. Of those only a map may be the player's (KNOWN, make_way)."""
     to = path(home, rel)
     os.makedirs(os.path.dirname(to), exist_ok=True)
-    with whole(to) as t, open(path(mod, rel), 'rb') as f:
+    def put(part, to):
+        while True:
+            make_way(home, rel, known)
+            with contextlib.suppress(FileExistsError):    # (one saved there just now)
+                return move(part, to)
+    if is_map(rel):
+        with contextlib.suppress(OSError):
+            if digest(to) == digest(path(mod, rel)):
+                return
+    with whole(to, put=put if is_map(rel) else os.replace) as t, open(path(mod, rel), 'rb') as f:
         shutil.copyfileobj(f, t)
 
 
 def damaged(mod, home, rel):
-    """Is HOME's copy of the mod's file REL gone, or, for the Loader's own code, not the size it was?"""
+    """Is HOME's copy of the mod's file REL gone, or, for the Loader's own code, not the size it was? (An error is no proof
+    that a map is gone, which may be the player's own by now.)"""
     try:
+        if is_map(rel):
+            return not there(path(home, rel))
         size = os.path.getsize(os.path.join(home, *rel.split('/')))
     except OSError:
-        return True
+        return not is_map(rel)
     return rel.endswith('.py') and size != os.path.getsize(os.path.join(mod, *rel.split('/')))
 
 
-def is_map(rel):
-    return rel.rpartition('/')[0].lower() in OWN_MAPS and rel.lower().endswith('.json')
-
-
-def make_way(home, rel, known, coming=None):
-    """HOME's file REL is about to be written over, with the file COMING, or removed. A map may be the player's, made or
-    changed with the area editor: unless it is the mod's own as it came (KNOWN: the digests by name), it is kept beside."""
+def make_way(home, rel, known):
+    """HOME's map REL off its name, for another or for none. It may be the player's, made or changed with the area editor:
+    unless it is the mod's own as it came (KNOWN: the digests by name), it is kept beside. It is moved first and looked at
+    then, so one that is saved meanwhile is moved too, and one that can't be read is kept."""
     at = path(home, rel)
-    if not is_map(rel) or not os.path.isfile(at):
+    aside = os.path.join(os.path.dirname(at), fitted('', os.path.basename(at), f'.{secrets.token_hex(6)}.kept'))
+    try:
+        move(at, aside)
+    except (FileNotFoundError, NotADirectoryError):
         return
-    held = digest(at)
-    if held in known.get(rel.lower(), ()) or coming and digest(coming) == held:
-        return
-    for name in list(names_for(rel))[1:]:
+    try:
+        held = digest(aside)
+    except OSError:
+        held = None
+    if held and held in known.get(rel.lower(), ()):
+        return os.remove(aside)
+    for name in itertools.islice(names_for(rel), 1, None):
         to = path(home, name)
-        if os.path.isfile(to) and digest(to) == held:
-            return
-        try:
-            t = open(to, 'xb')
-        except FileExistsError:
-            continue
-        try:
-            with t, open(at, 'rb') as f:
-                shutil.copyfileobj(f, t)
-                t.flush()
-                os.fsync(t.fileno())
-        except BaseException:
-            os.remove(to)
-            raise
-        return
+        with contextlib.suppress(OSError):
+            if held and digest(to) == held:
+                return os.remove(aside)
+        with contextlib.suppress(FileExistsError):
+            return move(aside, to)
 
 
 def sync(mod, home):
     """HOME made the mod in MOD, unless it is already. True when files were copied. The stamp is taken
     away first and written last: a copy that stopped part-way is made again at the next start. In a HOME
     of the same version only the files that are gone or cut short are copied: with one of them missing the
-    Loader stopped at every start, and nothing the player did to the download mended it (#344)."""
+    Loader stopped at every start, and nothing the player did to the download mended it (#344).
+    The mod's own files are the mod's: what somebody changed in one goes, but in a map (make_way)."""
     now = files_of(mod)
     version = version_of(mod, now)
     stamp = os.path.join(home, STAMP)
     listed = stamp + '.files'                 # (kept through a copy that stops: which files are the mod's)
-    try:
-        with open(stamp, encoding='utf-8') as f:
-            if json.load(f) == version:
-                again = [rel for rel in now if damaged(mod, home, rel)]
-                for rel in again:
-                    copy(mod, home, rel)
-                return bool(again)
-    except (OSError, ValueError):
-        pass
-    os.makedirs(home, exist_ok=True)
     maps = stamp + '.maps'                    # (the mod's own, as its list names them: how each came)
     try:
         with open(maps, encoding='utf-8') as f:
             known = {rel.lower(): list(held) for rel, held in json.load(f).items()}
     except (OSError, ValueError, AttributeError, TypeError):
         known = {}
+    try:
+        with open(stamp, encoding='utf-8') as f:
+            if json.load(f) == version:
+                again = [rel for rel in now if damaged(mod, home, rel)]
+                for rel in again:
+                    copy(mod, home, rel, known)
+                return bool(again)
+    except (OSError, ValueError):
+        pass
+    os.makedirs(home, exist_ok=True)
     ours = {rel.lower(): [digest(path(mod, rel))] for rel in files_listed(mod) or () if is_map(rel)}
     known = {rel: known.get(rel, []) + ours.get(rel, []) for rel in {*known, *ours}}
     write(maps, known)
@@ -213,18 +267,17 @@ def sync(mod, home):
         os.remove(stamp)
     write(listed, sorted(before | set(now)))
     for rel in now:
-        make_way(home, rel, known, path(mod, rel))
-        copy(mod, home, rel)
+        copy(mod, home, rel, known)
     theirs = {rel.lower(): rel for rel in now}
     for rel in before - set(now):             # (a file the mod no longer has: an old module or layout would still load)
         with contextlib.suppress(OSError):
             if rel.lower() in theirs and os.path.samefile(path(home, rel), path(home, theirs[rel.lower()])):
                 continue                      # (only spelled another way now, on a drive that doesn't tell them apart)
-        make_way(home, rel, known)
-        try:
-            os.remove(path(home, rel))
-        except FileNotFoundError:
-            pass
+        if is_map(rel):
+            make_way(home, rel, known)
+        else:
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(path(home, rel))
     write(listed, now)
     write(maps, ours)
     write(stamp, version)
