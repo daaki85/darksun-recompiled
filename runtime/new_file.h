@@ -30,7 +30,6 @@
 #error "_GNU_SOURCE has to be defined before the first #include: without it a new file has a name others can use"
 #endif
 
-typedef struct { int fd; char at[1600]; } NewFile;   /* (AT: its name until it has the right one; "" where it has none) */
 
 /* What is called AT: 1, and what in ST (that of what a link leads to); 0, nothing; -1, it can't be told: errno. An error is no
  * proof that a file is gone. A drive that fails once is asked again for a while. */
@@ -51,6 +50,8 @@ static inline int look(const char *at, struct stat *st)
 
 /* A file and how it is now: the same Mark later, the same file and nobody wrote to it. */
 typedef struct { unsigned long long disk, id, size, time; unsigned links; } Mark;
+/* AT: its name until it has the right one; "" where it has none. IS: the file, as it got that (name_file). */
+typedef struct { int fd; char at[1600]; Mark is; } NewFile;
 static inline int same_file(const Mark *a, const Mark *b) { return a->disk == b->disk && a->id == b->id && a->size == b->size && a->time == b->time; }
 
 #ifdef _WIN32
@@ -216,14 +217,14 @@ static inline int name_by_copy(NewFile *f, const char *to)
 {
     char buf[65536];
     struct stat st;
-    NewFile g = { -1, "" };
+    NewFile g = { .fd = -1 };
     beside(g.at, sizeof g.at, to);
     if (fstat(f->fd, &st) || !g.at[0]) return -1;
     if ((g.fd = open(g.at, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, st.st_mode & 0777)) < 0) return -1;
     off_t at = 0;
     ssize_t n;
     while ((n = pread(f->fd, buf, sizeof buf, at)) > 0 && write(g.fd, buf, (size_t)n) == n) at += n;
-    if (n || at != st.st_size || to_disk(g.fd)) { drop_file(&g); errno = EIO; return -1; }
+    if (n || at != st.st_size || to_disk(g.fd) || mark_fd(g.fd, &g.is)) { drop_file(&g); errno = EIO; return -1; }
     close(f->fd);
     *f = g;
     return 0;
@@ -251,7 +252,7 @@ static inline int take_away(const char *at, const Mark *m)
 static inline int name_file(NewFile *f, const char *to, const Mark *over, char *other)
 {
     if (over) other[0] = 0;
-    if (to_disk(f->fd)) return -1;                                   /* (first, it can take long) */
+    if (to_disk(f->fd) || mark_fd(f->fd, &f->is)) return -1;         /* (first, it can take long) */
 #ifdef _WIN32
     HANDLE h = (HANDLE)_get_osfhandle(f->fd);
     char full[1600];
@@ -293,6 +294,7 @@ static inline int name_file(NewFile *f, const char *to, const Mark *over, char *
         int swapped = 0;
 #ifdef SYS_renameat2
         swapped = syscall(SYS_renameat2, AT_FDCWD, f->at, AT_FDCWD, to, 2) == 0;       /* (RENAME_EXCHANGE: the old one gets this one's name) */
+        if (!swapped && errno != EINVAL && errno != ENOSYS && errno != ENOTSUP) return -1;      /* (an error is no drive that can't swap) */
 #endif
         if (!swapped && rename(f->at, to)) return -1;
         if (swapped && (mark(f->at, &now) || !same_file(&now, over) || unlink(f->at))) snprintf(other, 1700, "%s", f->at);
