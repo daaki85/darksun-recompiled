@@ -120,6 +120,9 @@ jobs:
           ccache --show-stats || true
       - name: Python unit tests (the finder's switches, strings, shop price, keys)
         run: python3 -m unittest discover -s tests/unit -p 'test_*.py' -v
+      - name: What this program and the mod must agree on (the helper's header, the Loader's files and switches)
+        if: steps.games.outputs.have
+        run: DS_MOD=$PWD/mod/obsidian-edition python3 tests/unit/test_mod_contract.py -v
       - name: Wide view unit tests (window mask, hit regions)
         run: sh tests/wide_units.sh
       - name: DOS, far heap and BIOS unit tests (INT 21h's file calls, the upper blocks in a wide pass, the text screen's cells)

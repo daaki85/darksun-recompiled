@@ -6,7 +6,9 @@ one says nothing in play: the wide map's night or the names over the figures jus
 
 - the helper's header (DSCLOG, DSCLOG2): each field's offset here against nasm's map of the helper;
 - the helpers' signatures;
-- the private files' shapes: DSS1 and DSI4 (the Loader's widesheet.py, runtime/wide_screens.c);
+- the private files' shapes: DSS1 and DSI4 (the Loader's widesheet.py, runtime/wide_screens.c), DSC1
+  (creationinfo.py, wide_creation.c), PAG1 and TYR1 (pagescreen.py, calendarscreen.py, calendar.c);
+- the night's and the lights' tables in the helpers' tail (light_world in runtime/wide.c);
 - the status record (runtime/bios.c, the Loader's freeze.py);
 - the environment variables the Loader sets.
 
@@ -122,6 +124,49 @@ class ModContract(unittest.TestCase):
         self.assertIn('"DSS1"', text)
         version = int(re.search(r'b"DSI(\d)"', written).group(1))
         self.assertIn(f"header[3]<='{version}'", text)
+
+    def test_the_creation_index(self):
+        loader, text = MOD / 'dsloader' / 'creationinfo.py', source('wide_creation.c')
+        self.assertIn('lines = ["DSC1"]', loader.read_text(encoding='utf-8'))
+        self.assertIn(r'"DSC1\n"', text)
+        for field in constants(loader)['FIELDS']:
+            with self.subTest(field=field):
+                self.assertIn(f'strcmp(p, "{field}")', text)
+
+    def test_the_pages_over_the_game(self):
+        path, text = MOD / 'dsloader' / 'pagescreen.py', source('calendar.c')
+        written, names = path.read_text(encoding='utf-8'), constants(path)
+        older = (MOD / 'dsloader' / 'calendarscreen.py').read_text(encoding='utf-8')
+        for mark, loader in (('PAG1', written), ('TYR1', older)):
+            self.assertIn(f'b"{mark}"', loader)
+            self.assertIn(f'"{mark}"', text)
+        self.assertIn('struct.pack("<5HB", *b[:5], KEYS.index(b.key))', written)    # (left, top, right, bottom, target; key)
+        self.assertRegex(text, r'read_rect\(f, b\);\s+b->target = SDL_ReadLE16\(f\);\s+b->key = SDL_ReadU8\(f\);')
+        self.assertIn('struct.pack("<4H", *r)', older)
+        keys = [k.strip() for k in re.search(r'enum \{ (KEY_NONE[^}]*), KEYS \}', text).group(1).split(',')]
+        self.assertEqual(['KEY_' + (k or 'None').upper() for k in names['KEYS']], keys)
+        close, ask = re.search(r'CLOSE = (\w+), ASK = (\w+)', text).groups()
+        self.assertEqual((names['CLOSE'], names['ASK']), (int(close, 0), int(ask, 0)))
+        most = {int(n) for n in re.search(r'MAX_PAGES = (\d+), MAX_BUTTONS = (\d+)', text).groups()}
+        self.assertEqual(most, {int(re.search(r'MOST_PAGES = MOST_BUTTONS = (\d+)', written).group(1))})
+
+    @unittest.skipUnless(shutil.which('nasm'), 'needs NASM')
+    def test_the_night_and_light_tables(self):
+        # (light_world: NIGHT_ON, then the hour's 256 colours and five light tables, the party's four lights,
+        # WLD1 and WORLD_ON, 640 bytes of profiles, 30 of sizes, DARK and its radii, COOL)
+        night_to_world, world_to_dark = 1 + 1536 + 4, 5 + 640 + 30
+        for name in ('DSCLOG', 'DSCLOG2'):
+            with self.subTest(helper=name):
+                exe = MOD / 'dos' / f'{name}.EXE'
+                found = helper_symbols.symbols(MOD / 'dos' / f'{name.lower()}.asm', exe, needed=(),
+                                               extra=('night_on', 'night_tab', 'world_mark'))
+                self.assertEqual(found['night_tab'] - found['night_on'], 1)
+                self.assertEqual(found['world_mark'] - found['night_on'], night_to_world)
+                data = exe.read_bytes()
+                image = data[struct.unpack_from('<H', data, 8)[0] * 16:]
+                night, dark = found['night_on'], found['world_mark'] + world_to_dark
+                self.assertEqual((image[night - 10:night], image[dark:dark + 4], image[dark + 7:dark + 11]),
+                                 (b'LIGHTNIGHT', b'DARK', b'COOL'))
 
     def test_the_status_record(self):
         loader, text = constants(MOD / 'dsloader' / 'freeze.py'), source('bios.c')
