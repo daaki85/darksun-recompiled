@@ -135,7 +135,7 @@ class CarryMod(unittest.TestCase):
 
     def folders(self, saves_in=None):
         """The two mods' folders, the new one's Named saves in the folder SAVES_IN of another drive if given."""
-        tmp = tempfile.TemporaryDirectory(dir=MEMORY)
+        tmp = tempfile.TemporaryDirectory(dir=MEMORY, ignore_cleanup_errors=os.name == 'nt')     # (a stop played in this process can leave a file open there)
         self.addCleanup(tmp.cleanup)
         old, new = Path(tmp.name).resolve() / 'old', Path(tmp.name).resolve() / 'new'
         put(old, MINE)
