@@ -84,5 +84,5 @@ jobs:
       - name: The locks' and the saves' tests, on Windows' own files
         run: |
           cd mod/obsidian-edition; r=0
-          set -o pipefail; for t in lock_promise save_guards gamelock ownsaves namedsaves close_wins start_window areatest; do
+          set -o pipefail; for t in lock_attacks lock_promise saves_kept save_guards gamelock ownsaves namedsaves close_wins start_window areatest; do
             echo "== $t"; PYTHONPATH=tests python -X utf8 -m unittest -v tests.test_$t 2>&1 | tail -150 || r=1; done; exit $r
