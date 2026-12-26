@@ -3,6 +3,7 @@
 
 Needs the module-free executable in DS_METER_EXE (as test_prepare.py does).
 """
+import json
 import os
 from pathlib import Path
 import shutil
@@ -18,7 +19,8 @@ import carry_mod  # noqa: E402
 
 LOADER = "import json, sys\njson.dump(sys.argv[1:], open('called.json', 'w'))\n"
 MINE = {'settings.json': '{"mine": 1}', 'settings.json.bad1': 'x', 'Named saves/a/SAVE01.SAV': 's', 'Journal/one.json': 'j',
-        'Named saves (Wake of the Ravager)/b/SAVE02.SAV': 'w', 'dos/RAVITEMS.GFF': 'items', 'areas/sl/mine.json': 'm', 'areas/wotr/mine.json': 'n'}
+        'Named saves (Wake of the Ravager)/b/SAVE02.SAV': 'w', 'dos/RAVITEMS.GFF': 'items', 'areas/sl/mine.json': 'm', 'areas/wotr/mine.json': 'n',
+        'area-test-saves/made-in-test/SAVE01.SAV': 't'}
 ZIP = 'Dark-Sun-Shattered-Lands-Obsidian-Edition-'
 
 
@@ -170,6 +172,79 @@ class ModBeside(unittest.TestCase):
         (own / 'Journal').unlink()                                       # (mended: asked again)
         self.pick()
         self.assertTrue((own / 'called.json').exists())
+        self.assertEqual(self.here(own), MINE)
+
+    def test_files_changed_in_the_old_one_after_a_copy_that_failed_are_copied_as_they_are_now(self):
+        """#395: the old one is played after a copy that failed, and the next copy kept what the first had put there."""
+        old, own = self.versions()
+        (own / 'areas').write_text('in the way')                         # (own maps come last: the rest was copied)
+        self.assertIn("[say] Your files couldn't be copied", self.pick())
+        self.assertEqual(self.here(own), {})
+        self.assertEqual(sorted(p.name for p in own.glob('carrying-over*')), [])
+        later = {**MINE, 'settings.json': '{"mine": 5}', 'dos/RAVITEMS.GFF': 'more items', 'Journal/one.json': 'j2'}
+        for name, text in later.items():
+            (old / name).write_text(text)
+        (own / 'areas').unlink()
+        self.pick()
+        self.assertEqual(self.here(own), later)
+        self.assertTrue((own / 'called.json').exists())
+        self.assertEqual(sorted(p.name for p in own.glob('carrying-over*')), [])
+
+    def test_a_copy_cut_off_is_taken_back_but_for_what_was_changed_since(self):
+        """The program or the computer stopped as the files were put in place: the next copy starts from what is there now."""
+        old, own = self.versions()
+        real, moved = shutil.move, []
+
+        def stops(a, b):
+            if len(moved) == 4:
+                raise KeyboardInterrupt
+            moved.append(real(a, b))
+        rmtree, carry_mod.shutil.move, carry_mod.shutil.rmtree = shutil.rmtree, stops, lambda *a, **k: None
+        try:
+            with self.assertRaises(KeyboardInterrupt):
+                carry_mod.carry(str(old), str(own))
+        finally:
+            carry_mod.shutil.move, carry_mod.shutil.rmtree = real, rmtree
+        self.assertEqual(len(self.here(own)), 4)
+        self.assertEqual(len(list(own.glob('carrying-over*'))), 2)
+        first, second = [Path(p).relative_to(own).as_posix() for p in moved[:2]]
+        (own / first).write_text('changed here')
+        (old / second).write_text('changed there')
+        self.assertEqual(carry_mod.main(['--from', str(old), '--to', str(own)]), 0)
+        self.assertEqual(self.here(own), {**MINE, first: 'changed here', second: 'changed there'})
+        self.assertEqual([p.name for p in own.glob('carrying-over*')], ['carrying-over.json'])
+
+    def test_a_list_of_a_stranger_s_takes_nothing_away_outside_the_folder(self):
+        old, own = self.versions()
+        for at in (self.root / 'keep.txt', own.parent / 'keep.txt'):
+            at.write_text('x')
+        was = carry_mod.digest(self.root / 'keep.txt')
+        (own / 'carrying-over.json').write_text(json.dumps({'from': str(old), 'aside': '../../keep', 'files': {'../keep.txt': was, '../../keep.txt': was}}))
+        (self.root / 'keep').mkdir()
+        self.assertEqual(carry_mod.main(['--from', str(old), '--to', str(own)]), 0)
+        self.assertTrue((self.root / 'keep.txt').exists() and (own.parent / 'keep.txt').exists() and (self.root / 'keep').exists())
+
+    def test_the_old_one_puts_back_the_saves_of_a_map_s_test_first(self):
+        """#396: the area editor's test was cut short in the old one, and the player's own saves wait in its folder."""
+        old, own = self.versions(files={**MINE, 'area-test-saves/0.sav': 'mine', 'area-test-saves/saves.json': '{}'})
+        log = self.pick()
+        self.assertIn('[say] The old version has to finish first', log)
+        self.assertTrue((old / 'called.json').exists() and not (own / 'called.json').exists(), log)
+        self.assertEqual(self.here(own), {})
+        self.assertNotIn('mod=', (self.program / 'dsun.ini').read_text())
+        for name in ('0.sav', 'saves.json'):                             # (as its Loader does)
+            (old / 'area-test-saves' / name).unlink()
+        self.pick()
+        self.assertTrue((own / 'called.json').exists())
+        self.assertEqual(self.here(own), MINE)
+
+    def test_a_file_there_under_a_name_with_new_after_it_is_left(self):
+        """#399"""
+        old, own = self.versions()
+        (own / 'Journal').mkdir()
+        (own / 'Journal' / 'one.json.new').write_text('mine')
+        self.assertEqual(carry_mod.main(['--from', str(old), '--to', str(own)]), 0)
+        self.assertEqual((own / 'Journal' / 'one.json.new').read_text(), 'mine')
         self.assertEqual(self.here(own), MINE)
 
     def test_one_as_new_or_named_in_dsun_ini_is_the_players(self):
