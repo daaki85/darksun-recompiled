@@ -1021,7 +1021,7 @@ static const char *settle_older_mod(const char *root, const GameDesc *g)
     if (failed) {
         snprintf(body, sizeof body, "The disk may be full, or a folder locked. %s starts this time, with your files as they were.\n"
                  "* Free some room or unlock the folder, then start this program again.\n* The folder is %.300s.", old, to);
-        tell_player(c < 0, g, "Your files couldn't be copied", body, NULL);
+        tell_player(c < 0, g, "Your files couldn't be copied", body, log_path());    /* (it says which file) */
         return older;
     }
     return root;                                     /* (carry_mod.py has written the note) */

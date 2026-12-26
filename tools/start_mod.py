@@ -18,12 +18,15 @@ import contextlib
 import itertools
 import json
 import os
+import re
 import secrets
 import shutil
+import stat
 import subprocess
 import sys
+import threading
 
-from new_file import NewFile, digest, move, there
+from new_file import NewFile, digest, kind, locked, move, there
 
 STAMP = 'came-with-recompiled.json'   # HOME's: the mod's version and the files it was made of
 OWN_MAPS = ('areas/sl', 'areas/wotr')  # (where the area editor puts the player's maps, among the mod's own)
@@ -50,10 +53,10 @@ def path(root, rel):
     return os.path.join(root, *rel.split('/'))
 
 
-def fitted(front, name, end):
+def fitted(front, name, end, most=250):
     """FRONT, NAME and END as one name, NAME cut shorter where a drive wouldn't take it: 255 bytes, or letters on Windows."""
     stem, ext = os.path.splitext(name)
-    while len(os.fsencode(front + stem + ext + end)) > 250:
+    while len(os.fsencode(front + stem + ext + end)) > most:
         stem, ext = (stem[:-1], ext) if stem else (stem, ext[:-1])
     return front + stem + ext + end
 
@@ -69,6 +72,12 @@ def names_for(rel):
         yield (folder and folder + '/') + fitted(f"Older version{'' if n == 1 else f' {n}'} - ", name, '.kept' if of_maps(folder) else '')
 
 
+def plain(rel):
+    """REL without what a memory card's drive or Windows takes in no name ("Before Tyr 12:30.sav"), and short enough for
+    any, also with "Older version - " before it: for a drive that says no to REL."""
+    return '/'.join(fitted('', re.sub(r'[<>:"|?*\\\x00-\x1f]|[. ]$', '_', part.encode(errors='replace').decode()), '', 120) for part in rel.split('/'))
+
+
 def inside(rel):
     """Is REL, a line of a list of files, a path that stays in the folder it is from, on Linux and Windows alike? No
     "..", drive, backslash or absolute path, nor a part of dots and spaces alone, which Windows shortens."""
@@ -80,8 +89,8 @@ def files_listed(root):
     try:
         with open(os.path.join(root, 'FILES.txt'), encoding='utf-8') as f:
             return [rel for rel in f.read().splitlines()
-                    if inside(rel) and not players(rel) and os.path.isfile(os.path.join(root, *rel.split('/')))]
-    except (OSError, ValueError):
+                    if inside(rel) and not players(rel) and kind(path(root, rel)) == stat.S_IFREG]
+    except (FileNotFoundError, ValueError):
         return None
 
 
@@ -92,7 +101,9 @@ def files_of(root):
     if listed is not None:
         return listed
     out = []
-    for folder, dirs, names in os.walk(root):
+    def failed(e):
+        raise e
+    for folder, dirs, names in os.walk(root, onerror=failed):
         dirs[:] = sorted(d for d in dirs if d != '__pycache__')
         rel = os.path.relpath(folder, root)
         out += [(name if rel == '.' else rel.replace(os.sep, '/') + '/' + name) for name in sorted(names)]
@@ -111,6 +122,7 @@ def version_of(mod, files):
 def write(at, what, indent=None):
     with contextlib.closing(NewFile(f'{at}.{secrets.token_hex(6)}.new')) as f:
         f.write(json.dumps(what, indent=indent).encode())
+        f.flush()
         f.name(at, over=True)
 
 
@@ -124,23 +136,61 @@ def copy(mod, home, rel, known):
                 return
     with contextlib.closing(NewFile(f'{to}.{secrets.token_hex(6)}.new')) as t, open(path(mod, rel), 'rb') as f:
         shutil.copyfileobj(f, t)
-        while is_map(rel):
+        if not is_map(rel):
+            return t.name(to, over=True)
+        for left in range(99, -1, -1):
             make_way(home, rel, known)
-            with contextlib.suppress(FileExistsError):    # (one saved there just now)
+            try:
                 return t.name(to)
-        t.name(to, over=True)
+            except FileExistsError:           # (one saved there just now)
+                if not left:
+                    raise
+
+
+def settle(home, names):
+    """HOME's files NAMES on the disk itself, or a power cut leaves some with nothing in them, under a stamp that says that
+    all is well. (All at once: one by one it can take a minute.)"""
+    if os.name != 'nt':
+        import ctypes
+        fd = os.open(home, os.O_RDONLY)
+        try:
+            do = getattr(ctypes.CDLL(None, use_errno=True), 'syncfs', None)    # (that drive's alone: another may be off, and never answer)
+            if not do:
+                return os.sync()
+            if do(fd):
+                raise OSError(ctypes.get_errno(), os.strerror(ctypes.get_errno()), home)
+            return
+        finally:
+            os.close(fd)
+    rest, failed = list(names), []
+    def flush():
+        while rest:
+            try:
+                with open(path(home, rest.pop()), 'r+b') as f:
+                    os.fsync(f.fileno())
+            except IndexError:                # (another thread took the last)
+                return
+            except OSError as e:
+                failed.append(e)
+    threads = [threading.Thread(target=flush) for _ in range(16)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    if failed:
+        raise failed[0]
 
 
 def damaged(mod, home, rel):
-    """Is HOME's copy of the mod's file REL gone, or, for the Loader's own code, not the size it was? (An error is no proof
-    that a map is gone, which may be the player's own by now.)"""
+    """Is HOME's copy of the mod's file REL gone, or empty, or, for the Loader's own code, not the size it was? (An error is
+    no proof that a map is gone, which may be the player's own by now.)"""
     try:
         if is_map(rel):
             return not there(path(home, rel))
         size = os.path.getsize(os.path.join(home, *rel.split('/')))
     except OSError:
         return not is_map(rel)
-    return rel.endswith('.py') and size != os.path.getsize(os.path.join(mod, *rel.split('/')))
+    return (not size or rel.endswith('.py')) and size != os.path.getsize(os.path.join(mod, *rel.split('/')))
 
 
 def make_way(home, rel, known):
@@ -168,6 +218,27 @@ def make_way(home, rel, known):
             return move(aside, to)
 
 
+@contextlib.contextmanager
+def only_one(home):
+    """One start at a time at the files of HOME."""
+    os.makedirs(home, exist_ok=True)
+    with locked(os.path.join(home, STAMP + '.lock'), 60):
+        yield
+
+
+def sweep(home, files):
+    """What a start that was stopped left in the folders of the mod's FILES, half written, under a name of its own."""
+    for folder in {os.path.dirname(rel) for rel in files}:
+        try:
+            names = os.listdir(path(home, folder))
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        for name in names:
+            if re.search(r'\.[0-9a-f]{12}\.new$', name):
+                with contextlib.suppress(OSError):
+                    os.remove(path(home, f'{folder}/{name}'))
+
+
 def sync(mod, home):
     """HOME made the mod in MOD, unless it is already. True when files were copied. The stamp is taken
     away first and written last: a copy that stopped part-way is made again at the next start. In a HOME
@@ -184,12 +255,15 @@ def sync(mod, home):
             known = {rel.lower(): list(held) for rel, held in json.load(f).items()}
     except (OSError, ValueError, AttributeError, TypeError):
         known = {}
+    sweep(home, now)
     try:
         with open(stamp, encoding='utf-8') as f:
             if json.load(f) == version:
                 again = [rel for rel in now if damaged(mod, home, rel)]
                 for rel in again:
                     copy(mod, home, rel, known)
+                if again:
+                    settle(home, again)
                 return bool(again)
     except (OSError, ValueError):
         pass
@@ -200,9 +274,9 @@ def sync(mod, home):
     try:
         with open(listed, encoding='utf-8') as f:
             before = {rel for rel in json.load(f) if inside(rel) and not players(rel)}
-    except (OSError, ValueError):
+    except (OSError, ValueError, TypeError):
         before = set()
-    if os.path.lexists(stamp):
+    with contextlib.suppress(FileNotFoundError):
         os.remove(stamp)
     write(listed, sorted(before | set(now)))
     for rel in now:
@@ -217,6 +291,7 @@ def sync(mod, home):
         else:
             with contextlib.suppress(FileNotFoundError):
                 os.remove(path(home, rel))
+    settle(home, now)
     write(listed, now)
     write(maps, ours)
     write(stamp, version)
@@ -226,21 +301,31 @@ def sync(mod, home):
 def know_folders(home, folders):
     """The Loader's settings told where the games are (FOLDERS: its setting's name to a folder), so its party
     transfer and its other game's button need no folder chosen: only one it has no working folder for, and
-    never when its settings can't be read (they may be held for a moment)."""
-    at = os.path.join(home, 'settings.json')
+    never when its settings can't be read (they may be held for a moment). A Loader that is open has the same lock for
+    a change of its own (the mod's launch.update_settings), so neither loses the other's."""
+    at = os.path.join(home, 'settings.json')  # (if a link, a file of its own from now on, as after the Loader's own changes)
+    with locked(os.path.join(home, 'settings.lock'), 2) as alone:
+        try:
+            with open(at, encoding='utf-8') as f:
+                settings = json.load(f)
+        except FileNotFoundError:
+            settings = {}
+        except (OSError, ValueError):
+            return
+        if not alone or not isinstance(settings, dict):
+            return
+        new = {key: os.path.abspath(folder) for key, folder in folders.items()
+               if folder and not (isinstance(settings.get(key), str) and is_folder(settings[key]))}
+        if new:
+            write(at, {**settings, **new}, 2)
+
+
+def is_folder(at):
+    """(One that can't be looked at just now stays the player's choice.)"""
     try:
-        with open(at, encoding='utf-8') as f:
-            settings = json.load(f)
-    except FileNotFoundError:
-        settings = {}
-    except (OSError, ValueError):
-        return
-    if not isinstance(settings, dict):
-        return
-    new = {key: os.path.abspath(folder) for key, folder in folders.items()
-           if folder and not (isinstance(settings.get(key), str) and os.path.isdir(settings[key]))}
-    if new:
-        write(at, {**settings, **new}, 2)
+        return kind(at) == stat.S_IFDIR
+    except OSError:
+        return True
 
 
 def main(argv=None):
@@ -260,7 +345,9 @@ def main(argv=None):
             log.write(text + '\n')
             log.flush()
         try:
-            if sync(a.mod, a.home):
+            with only_one(a.home):
+                made = sync(a.mod, a.home)
+            if made:
                 say(f'The Obsidian Edition copied to {a.home}')
             know_folders(a.home, {'game_dir': a.ds1, 'wotr_dir': a.ds2})
         except OSError as e:

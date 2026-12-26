@@ -17,6 +17,7 @@ import contextlib
 import errno
 import hashlib
 import os
+import stat
 import time
 
 WINDOWS = os.name == 'nt'
@@ -30,6 +31,15 @@ def there(at):
         return True
     except (FileNotFoundError, NotADirectoryError):
         return False
+
+
+def kind(at):
+    """What AT is, or what a link there leads to: S_IFREG, S_IFDIR or another of os.stat's; 0, nothing. An error is one: for
+    os.path's isfile, isdir, exists and the like, and for glob, a drive that fails is a file that isn't there."""
+    try:
+        return stat.S_IFMT(os.stat(at).st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        return 0
 
 
 def patiently(do, *args):
@@ -143,6 +153,54 @@ def named(handle, to, over):
 
 def second_name(fd, to):
     os.link(f'/proc/self/fd/{fd}', to, src_dir_fd=fd, follow_symlinks=True)    # (with a src_dir_fd Python calls linkat, which can)
+
+
+LOCK_AT = 1 << 20                             # (Windows locks bytes: the mod's Loader's own place, far past a file's lines)
+
+
+def lock(fd, wait, shared=False):
+    """FD's file held by this process alone until it is closed, for up to WAIT seconds of another's, who then has it: False.
+    On a drive that has no locks, nothing. SHARED: beside others that hold it so, for a file open to be read: a network
+    drive gives that no other lock."""
+    if WINDOWS:
+        import msvcrt
+        def take():
+            os.lseek(fd, LOCK_AT, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        def take():
+            fcntl.flock(fd, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | fcntl.LOCK_NB)
+    until = time.monotonic() + wait
+    while True:
+        try:
+            take()
+            return True
+        except OSError as e:
+            if e.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                if WINDOWS or e.errno in (*CANNOT, errno.ENOLCK):
+                    return True
+                raise
+            if time.monotonic() >= until:
+                return False
+        time.sleep(0.05)
+
+
+@contextlib.contextmanager
+def locked(at, wait):
+    """The lock of the file AT, made if it isn't there, held inside; for up to WAIT seconds of another's, and then without.
+    In a folder that can't be written there is none."""
+    try:
+        fd = os.open(at, os.O_RDWR | os.O_CREAT | getattr(os, 'O_NOINHERIT', 0), 0o644)
+    except OSError as e:
+        if e.errno not in (errno.EACCES, errno.EPERM, errno.EROFS):
+            raise
+        yield True
+        return
+    try:
+        yield lock(fd, wait)
+    finally:
+        os.close(fd)
 
 
 class NewFile:
