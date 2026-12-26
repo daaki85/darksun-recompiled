@@ -69,14 +69,14 @@ class Helper:
             self.labels.setdefault(m.group(3), int(m.group(1), 16) - hdr)
         self.by_place = sorted((o, n) for n, o in self.labels.items() if 0 <= o < len(self.image))
         secs = helper_symbols.sections(asm, assembled=(text, image)) or {}
-        self.code = [secs[k] for k in ('image', 'tail') if k in secs]
+        self.parts = list(secs.values())            # (tailz too, DSCLOG2's buffers: nothing there is code, #400)
         self.instructions = helper_symbols.instructions(listing, secs)
 
     def is_code(self, off):
         """Whether the image has an instruction at OFF, or it is none of the image's to say: the room for the game's moved
-        segments, and all outside the code that stays."""
+        segments, and all outside the helper."""
         room = self.labels.get('seg_space')
-        return off in self.instructions or not any(a <= off < a + n for a, n in self.code) or \
+        return off in self.instructions or not any(a <= off < a + n for a, n in self.parts) or \
             (room is not None and self.label_before(off)[0] == room)
 
     def label_before(self, off):

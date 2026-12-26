@@ -192,12 +192,14 @@ table:                  ; (a word each)
 mark db 'M'
 handler:
     ret
+section tailz follows=image vstart=0
+buffer times 8 db 0         ; (DSCLOG2's ww_table, fx_table, way_text: issue 400)
 """)
             subprocess.run(['nasm', '-f', 'bin', '-o', str(Path(folder, 'DSCLOG2.EXE')), str(source)], check=True)
             carry = Path(folder, 'carry.txt')
-            carry.write_text(''.join(f'misses @{name}+0.0000\n' for name in ('table', 'mark', 'handler')))
+            carry.write_text(''.join(f'misses @{name}+0.0000\n' for name in ('table', 'mark', 'handler', 'buffer')))
             got, kept, lost = entries_carry.resolve([carry], folder, 'ds2o', {'tsr': {'load': 0xB010}, 'modules': []})
-            self.assertEqual((got['misses'], kept, lost), (['B0104'], 1, 2))
+            self.assertEqual((got['misses'], kept, lost), (['B0104'], 1, 3))
 
     def test_an_address_in_a_module_goes_with_its_module(self):
         # (a helper 2.5 KB longer had the modules fitted another way: an entry carried past the helper's end by the
