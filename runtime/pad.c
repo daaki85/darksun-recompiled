@@ -47,6 +47,7 @@ static struct {
     int scrolling, back_x, back_y;
     int walk; Uint64 walk_due; int walk_sent; /* the D-pad's way, and its next step */
     int pressed;                              /* the D-pad's buttons pressed since dpad_steps looked, let go again or not */
+    int unsent;                               /* those of a way that waits for its second button, no step made yet */
     int leader_want; Uint64 leader_at;
     Uint64 turn_due;                          /* the right stick's next turn of a page's list */
 } P;
@@ -246,7 +247,7 @@ static void let_go(SDL_Window *win, const PadLook *look)
     SDL_zeroa(P.axis);
     SDL_zeroa(P.axis_of);
     SDL_zeroa(P.down_on);
-    P.walk = P.pressed = 0;                      /* (Alt: tick, with the trigger back) */
+    P.walk = P.pressed = P.unsent = 0;                      /* (Alt: tick, with the trigger back) */
 }
 
 /* The way some of the D-pad's buttons point, 1 to 9 as the rows of a number pad from the top; 0 none. */
@@ -276,20 +277,25 @@ static void dpad_steps(SDL_Window *win, const PadLook *look, SDL_Rect r, Uint64 
     P.walk = way;
     if (look->place != PAD_GAME) return;
     if (pressed & ~held) {                       /* pressed and let go between two looks: a step all the same (#381) */
-        way = way_of(held | pressed);
+        way = way_of(held | pressed | P.unsent);     /* (with a first button still waiting: its diagonal) */
+        if (!way) way = way_of(held | pressed);
+        P.unsent = 0;
         if (!way) return;
     } else if (way != was && pressed) {          /* a new way: a moment first, for a diagonal's second button */
         P.walk_sent = 0;
+        P.unsent = held;
         P.walk_due = now + SETTLE_MS;
         return;
     } else if (way != was) {                     /* only let go: a tap too short for its step makes it now, and the
                                                   * end of a diagonal is no step of its own (#380) */
         P.walk_sent = 1;
+        P.unsent = 0;
         P.walk_due = now + STEP_MS;
         if (was_sent || !was) return;
         way = was;
     } else if (!way || (now < P.walk_due && !(pressed && was_sent))) return;
     P.walk_sent = 1;
+    P.unsent = 0;
     int dx = (way - 1) % 3 - 1, dy = (way - 1) / 3 - 1;
     if (look->map && !look->fight) {
         SDL_Scancode s = keys[dy + 1][dx + 1];

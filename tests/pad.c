@@ -119,6 +119,20 @@ int main(void)
         SDL_PushEvent(&tap);
     }
     run(300); assert(!strcmp(got, "+Right -Right "));
+    /* a quick diagonal looked at only after its first button, whatever is let go first */
+    for (int late = 0; late < 2; late++) {
+        const PadLook *l = &look;
+        SDL_Rect all = look.area;
+        Uint64 now = SDL_GetTicks64() + 1000;
+        run(20);
+        button(win, l, SDL_CONTROLLER_BUTTON_DPAD_UP, 1); dpad_steps(win, l, all, now);
+        button(win, l, SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 1);
+        if (late) dpad_steps(win, l, all, now + 10);
+        button(win, l, SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 0); button(win, l, SDL_CONTROLLER_BUTTON_DPAD_UP, 0);
+        dpad_steps(win, l, all, now + 20); dpad_steps(win, l, all, now + 100);
+        run(20);
+        if (strcmp(got, "+PageUp -PageUp ")) { fprintf(stderr, "a quick northeast tap: %s\n", got); assert(0); }
+    }
     look.fight = 1; at = px;
     pad_pretend_button("dpright", 1); run(60); pad_pretend_button("dpright", 0); run(60);
     assert(!got[0] && px > at && px < at + 12);
