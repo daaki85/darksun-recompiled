@@ -31,9 +31,13 @@ static struct {
     int tried;                                /* the controllers were asked for */
     int playing;                              /* the tests' script has steps left (play) */
     SDL_GameController *pad[PADS];
-    float axis[SDL_CONTROLLER_AXIS_MAX];
-    Uint8 down[NBUTTONS];
+    float axis_of[PADS][SDL_CONTROLLER_AXIS_MAX]; /* each controller's own sticks */
+    Uint8 down_on[NBUTTONS];                  /* the controllers a button is held on, a bit each */
+    float axis[SDL_CONTROLLER_AXIS_MAX];      /* of them all, the stick pushed furthest */
+    Uint8 down[NBUTTONS];                     /* held on any */
     Send sent[NBUTTONS];                      /* what each held button sent: its release ends that, whatever it means by now */
+    Uint8 in_game[NBUTTONS];                  /* sent to the game, not to a page over it */
+    Send owed[NBUTTONS];                      /* let go over a page: the game's release, for when it reads its keys again */
     int alt;                                  /* the left trigger holds Alt */
     Uint64 last;                              /* the last look at the sticks */
     float x, y; int at_x, at_y;               /* the pointer, and the whole pixel it is on */
@@ -211,27 +215,38 @@ static void take_pointer(SDL_Window *win, SDL_Rect r)
     if (cx != P.x || cy != P.y) put(win, cx, cy);
 }
 
+/* What button B sent ends. A key the game was given ends in the game: a page over it would keep the release for
+ * itself, and the game would have the key held for good (#384). */
+static void end(SDL_Window *win, const PadLook *look, int b)
+{
+    if (P.sent[b].kind == KEY && P.in_game[b] && look->place != PAD_GAME) P.owed[b] = P.sent[b];
+    else send(win, P.sent[b], 0);
+    P.sent[b].kind = NOTHING;
+}
+
 static void button(SDL_Window *win, const PadLook *look, int b, int down)
 {
     if (b < 0 || b >= NBUTTONS || P.down[b] == down) return;
     P.down[b] = (Uint8)down;
-    if (!down) { send(win, P.sent[b], 0); P.sent[b].kind = NOTHING; return; }
+    if (!down) { end(win, look, b); return; }
     if (is_dpad(b)) {
         P.pointing = 0;
         if (look->place == PAD_GAME && !trigger(SDL_CONTROLLER_AXIS_TRIGGERRIGHT)) { P.pressed |= DPAD(b); return; }   /* (dpad_steps) */
     } else if (P.scrolling) return;                  /* (the pointer is at the edge, not where the player left it) */
     P.sent[b] = meaning(b, look);
+    P.in_game[b] = look->place == PAD_GAME;
     if (P.sent[b].kind == CLICK) take_pointer(win, room(win, look));
     send(win, P.sent[b], 1);
 }
 
-/* Every button and stick let go: the controller was pulled out, or its window lost the keyboard. */
-static void let_go(SDL_Window *win)
+/* Every button and stick let go: the window lost the keyboard. */
+static void let_go(SDL_Window *win, const PadLook *look)
 {
-    for (int b = 0; b < NBUTTONS; b++) if (P.down[b]) { P.down[b] = 0; send(win, P.sent[b], 0); P.sent[b].kind = NOTHING; }
+    for (int b = 0; b < NBUTTONS; b++) if (P.down[b]) { P.down[b] = 0; end(win, look, b); }
     SDL_zeroa(P.axis);
-    if (P.alt) { push_key(win, SDL_SCANCODE_LALT, 0, 0); P.alt = 0; }
-    P.walk = P.pressed = 0;
+    SDL_zeroa(P.axis_of);
+    SDL_zeroa(P.down_on);
+    P.walk = P.pressed = 0;                      /* (Alt: tick, with the trigger back) */
 }
 
 /* The way some of the D-pad's buttons point, 1 to 9 as the rows of a number pad from the top; 0 none. */
@@ -325,8 +340,11 @@ static void tick(SDL_Window *win, const PadLook *look)
     if (!win || now - P.last < 8) return;
     float seconds = SDL_min(now - P.last, 50) / 1000.0f;
     P.last = now;
-    int alt = look->place == PAD_GAME && trigger(SDL_CONTROLLER_AXIS_TRIGGERLEFT);
-    if (alt != P.alt) { push_key(win, SDL_SCANCODE_LALT, alt, 0); P.alt = alt; }
+    if (look->place == PAD_GAME) {               /* (the game's keys, Alt's release too, only where the game reads them) */
+        for (int b = 0; b < NBUTTONS; b++) if (P.owed[b].kind != NOTHING) { send(win, P.owed[b], 0); P.owed[b].kind = NOTHING; }
+        int alt = trigger(SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+        if (alt != P.alt) { push_key(win, SDL_SCANCODE_LALT, alt, 0); P.alt = alt; }
+    }
     if (!busy() && !P.pressed && !P.down[SDL_CONTROLLER_BUTTON_DPAD_UP] && !P.down[SDL_CONTROLLER_BUTTON_DPAD_DOWN] &&
         !P.down[SDL_CONTROLLER_BUTTON_DPAD_LEFT] && !P.down[SDL_CONTROLLER_BUTTON_DPAD_RIGHT]) return;
     SDL_Rect r = room(win, look);
@@ -364,29 +382,54 @@ static void plugged(int index)
     SDL_GameControllerClose(c);
 }
 
-static void unplugged(SDL_Window *win, SDL_JoystickID id)
+static int slot(SDL_JoystickID id)
 {
     SDL_GameController *c = SDL_GameControllerFromInstanceID(id);
-    for (int i = 0; i < PADS; i++) if (P.pad[i] && P.pad[i] == c) {
-        SDL_GameControllerClose(c);
-        P.pad[i] = NULL;
-        let_go(win);
-        fprintf(stderr, "[pad] a controller was taken away\n");
-    }
+    for (int i = 0; i < PADS; i++) if (c && P.pad[i] == c) return i;
+    return -1;
+}
+
+/* One controller's button or stick: held on two, a button ends with the last (#385). */
+static void button_on(SDL_Window *win, const PadLook *look, int i, int b, int down)
+{
+    if (b < 0 || b >= NBUTTONS) return;
+    if (down) P.down_on[b] |= 1 << i; else P.down_on[b] &= ~(1 << i);
+    button(win, look, b, P.down_on[b] != 0);
+}
+
+static void axis_on(int i, int a, float v)
+{
+    P.axis_of[i][a] = v;
+    P.axis[a] = 0;
+    for (int k = 0; k < PADS; k++) if (fabsf(P.axis_of[k][a]) > fabsf(P.axis[a])) P.axis[a] = P.axis_of[k][a];
+}
+
+static void unplugged(SDL_Window *win, const PadLook *look, SDL_JoystickID id)
+{
+    int i = slot(id);
+    if (i < 0) return;
+    for (int b = 0; b < NBUTTONS; b++) button_on(win, look, i, b, 0);
+    for (int a = 0; a < SDL_CONTROLLER_AXIS_MAX; a++) axis_on(i, a, 0);
+    SDL_GameControllerClose(P.pad[i]);
+    P.pad[i] = NULL;
+    fprintf(stderr, "[pad] a controller was taken away\n");
 }
 
 /* 1: a controller's own event, dealt with. */
 static int taken(SDL_Window *win, const PadLook *look, const SDL_Event *e)
 {
     if (e->type == SDL_MOUSEMOTION && win && win == P.win) hand_moved();
-    if (e->type == SDL_WINDOWEVENT && e->window.event == SDL_WINDOWEVENT_FOCUS_LOST) let_go(win);
+    if (e->type == SDL_WINDOWEVENT && e->window.event == SDL_WINDOWEVENT_FOCUS_LOST) let_go(win, look);
     if (e->type < SDL_JOYAXISMOTION || e->type >= SDL_FINGERDOWN) return 0;
     if (e->type == SDL_CONTROLLERDEVICEADDED) plugged(e->cdevice.which);
-    else if (e->type == SDL_CONTROLLERDEVICEREMOVED) unplugged(win, e->cdevice.which);
-    else if (e->type == SDL_CONTROLLERAXISMOTION && e->caxis.axis < SDL_CONTROLLER_AXIS_MAX)
-        P.axis[e->caxis.axis] = SDL_max(-1.0f, e->caxis.value / FULL);
-    else if (win && (e->type == SDL_CONTROLLERBUTTONDOWN || e->type == SDL_CONTROLLERBUTTONUP))
-        button(win, look, e->cbutton.button, e->type == SDL_CONTROLLERBUTTONDOWN);
+    else if (e->type == SDL_CONTROLLERDEVICEREMOVED) unplugged(win, look, e->cdevice.which);
+    else if (e->type == SDL_CONTROLLERAXISMOTION && e->caxis.axis < SDL_CONTROLLER_AXIS_MAX) {
+        int i = slot(e->caxis.which);
+        if (i >= 0) axis_on(i, e->caxis.axis, SDL_max(-1.0f, e->caxis.value / FULL));
+    } else if (win && (e->type == SDL_CONTROLLERBUTTONDOWN || e->type == SDL_CONTROLLERBUTTONUP)) {
+        int i = slot(e->cbutton.which);
+        if (i >= 0) button_on(win, look, i, e->cbutton.button, e->type == SDL_CONTROLLERBUTTONDOWN);
+    }
     return 1;
 }
 

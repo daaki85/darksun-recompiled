@@ -115,6 +115,7 @@ int main(void)
         SDL_Event tap = { .type = down ? SDL_CONTROLLERBUTTONDOWN : SDL_CONTROLLERBUTTONUP };
         tap.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
         tap.cbutton.state = (Uint8)down;
+        tap.cbutton.which = SDL_JoystickInstanceID(pretend());
         SDL_PushEvent(&tap);
     }
     run(300); assert(!strcmp(got, "+Right -Right "));
@@ -136,6 +137,32 @@ int main(void)
     g_pad_swap = 1;
     press("a", "+Escape -Escape ");
     g_pad_swap = 0;
+
+    /* a page over the game: what the game was given ends in the game, not on the page (#384) */
+    PadLook page = look, game = look;
+    game.place = PAD_GAME; game.mod = game.map = 1;
+    look = game;
+    pad_pretend_axis("lefttrigger", 100); pad_pretend_button("y", 1); run(60);
+    assert(count("+Left Alt") == 1 && count("+I") == 1);
+    look = page;
+    run(40); assert(!got[0]);
+    pad_pretend_axis("lefttrigger", 0); pad_pretend_button("y", 0); run(60); assert(!got[0]);
+    look = game;
+    run(40); assert(count("-Left Alt") == 1 && count("-I") == 1);
+
+    /* a second controller taken away lets go of what is held on it alone (#385) */
+    int second = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0);
+    SDL_Joystick *j2 = SDL_JoystickOpen(second);
+    assert(j2);
+    run(40);
+    pad_pretend_button("a", 1);
+    SDL_JoystickSetVirtualButton(j2, SDL_CONTROLLER_BUTTON_B, SDL_PRESSED);
+    run(60); assert(count("+click1") == 1 && count("+Escape") == 1);
+    SDL_JoystickDetachVirtual(second);
+    run(60); assert(!strcmp(got, "-Escape "));
+    pad_pretend_button("a", 0); run(40); assert(!strcmp(got, "-click1 "));
+    SDL_JoystickClose(j2);
+    look = page;
 
     /* the wait: nothing for as long as asked, a press at once, and the pointer moves while it waits */
     SDL_Event e;
