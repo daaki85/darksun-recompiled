@@ -424,11 +424,12 @@ Windows' device names are no files: `runtime/safe_names.h`), `inside` in `tools/
 named saves, the items made for a party taken to Wake of the Ravager, saves kept from a map's test, and your own areas from the old folder, which stays as it is. It asks until every file
 is found in the new folder, the same byte for byte: nothing else is remembered between two starts, so a copy that was cut off, or files lost or changed on the way,
 are made good by the next one (#395, #410, #414, #417, #425, #426, #428 to #431, #433). Nothing in the new folder is written over, moved or removed (#399, #409, #415, #423),
-and nothing is copied while the old version plays or writes a file (#416, #427). Saves on a drive that isn't connected are not taken for none: a message says so, and
-Start anyway plays without them for now (#424). Folders from Windows with names in another case count too (#432). After a map's test that was cut short, the old one
+and nothing is copied while the old version plays or writes a file (#416, #427, #435). A new file
+has no name another program could use until it is whole (#438, #440). Saves on a drive that isn't connected are not taken for none: a message says so, and
+Start anyway plays without them for now (#424), nor are ones whose drive goes off during the copy (#434). Folders from Windows with names in another case count too (#432). After a map's test that was cut short, the old one
 starts first, to put your own saves back (#396). With a data folder, an update no longer takes saves that wait to be put back for the mod's own files (#422),
-nor an area of yours that has the name of a new one. Keep the old one, and the
-picker shows its version. **Dev**: `mod_place`, `older_than_ours` (by `__version__`) and `settle_older_mod` in `runtime/main.c`, `tools/carry_mod.py`;
+nor an area of yours that has the name of a new one (#436, #437). Keep the old one, and the
+picker shows its version. **Dev**: `mod_place`, `older_than_ours` (by `__version__`) and `settle_older_mod` in `runtime/main.c`, `tools/carry_mod.py`, `tools/new_file.py`;
 `tests/unit/test_mod_beside.py`, `test_carry_mod.py`. A mod named by `mod=`, one the program is unzipped into, and a developer's checkout are used as before.
 
 ## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)

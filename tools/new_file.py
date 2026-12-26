@@ -4,8 +4,8 @@
 A name says little: whatever program runs beside this one can put another file under it between a look and the next step
 (#438). So a new file is known by its handle, and has no name that another program could use until it is whole:
  - On Linux it has none at all (O_TMPFILE), and gets its own from the handle (linkat). A stop leaves nothing of it.
- - On Windows nobody else can open, change, rename or remove it while it is held, and it goes by itself if this is stopped;
-   it gets its name by the handle too.
+ - On Windows nobody else can open, change, rename or remove it while it is held, and it goes by itself if this is stopped
+   (but between the two calls that make it, or that name it); it gets its name by the handle too.
  - On a drive that Linux can't do that on (a memory card's FAT, some network drives) it needs a name of its own, one that
    nobody else has. Where the drive has second names it still gets its real one from the handle (a stop just then leaves
    the file with both). Two steps are left that
