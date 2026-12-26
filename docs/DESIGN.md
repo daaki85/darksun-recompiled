@@ -395,6 +395,12 @@ holding `DSUNLOG.EXE`):
   find them off, and the timer never fires: `run_guest_interrupt` now
   delivers what is pending as soon as a handler's iret has them on again.
   Found as a black screen with the game spinning at 340,000 INTs a second.
+- A poll that finds the game's interrupts off with one pending holds it (`g_irq_held`):
+  from then on every tick point and function entry looks, and the first with interrupts
+  on delivers it. The regular polls alone (2000 ticks, or 32 function entries and a
+  millisecond, apart) can fall at the same places of a loop each time round, all with
+  interrupts off: Wake's opening then waited for ever for its narrator's second piece
+  of speech, in an unoptimized build (issue 388).
 - The 2.12.1 helper keeps its big buffers (ring, panel, shadow cache, text)
   in the HMA, asked for through XMS function 01h, which the runtime now
   grants; the HMA is then off the DOS allocator's list (`g_hma_owner`).

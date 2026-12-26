@@ -432,7 +432,7 @@ void recomp_enter(const char *fn)
      * loop that cycles through calls, returns and an INT (the mod's helper
      * waiting for the clock on the game's behalf) never passes one, and
      * starved the timer and the mouse. So time is checked here as well. */
-    if (!(g_entered & 31)) { extern void recomp_tick_timed(CPU *); recomp_tick_timed(g_cpu); }
+    irq_at_entry(g_cpu, g_entered);
     /* DS_SP_WATCH=<ss>:<sp> (hex): the first time that stack gets below the mark, say how it got there */
     static long watch = -2, watch_ss;
     if (watch == -2) { const char *w = getenv("DS_SP_WATCH"), *c = w ? strchr(w, ':') : NULL;
