@@ -18,7 +18,7 @@ import carry_mod  # noqa: E402
 SAVE = 'Named saves/one.sav'
 MINE = {'settings.json': '{"mine": 1}', SAVE: 'original game', 'Named saves (Wake of the Ravager)/b/two.sav': 'two ' * 9}
 LATER = {**MINE, 'settings.json': '{"mine": 2}', SAVE: 'played on'}
-OLDER = 'Named saves/one (older version).sav'
+OLDER = 'Named saves/Older version - one.sav'
 STOP = '--stop'                                 # (this file as a program: a copy to end, where there is no fork)
 OWN = re.compile(r'.+\.[0-9a-f]{12}(\.part)?\.tmp|carrying-over(-ready)?\.json|carried-over\.txt')
 MEMORY = '/dev/shm' if os.path.isdir('/dev/shm') else None    # (hundreds of copies, each flushed to the disk: a drive that is quick)
@@ -229,7 +229,7 @@ class CarryMod(unittest.TestCase):
             shutil.rmtree(old)
             self.assertEqual(self.carry(None, new), 0)
             self.assertEqual(self.files(new), {**MINE, SAVE: 'played here', OLDER: 'mine too',
-                                               'Named saves/one (older version 2).sav': MINE[SAVE]}, n)
+                                               'Named saves/Older version 2 - one.sav': MINE[SAVE]}, n)
 
     def test_one_of_its_own_files_taken_away(self):
         """A cleaning program's doing, between two runs: that one is copied afresh."""
@@ -246,6 +246,15 @@ class CarryMod(unittest.TestCase):
         self.assertEqual(self.carry(self.old, self.new), 0)
         self.assertEqual(self.files(self.new), {**MINE, SAVE: 'played here', OLDER: MINE[SAVE], 'areas/sl/isle.json': 'the new release\'s',
                                                 'areas/sl/mine.json': 'm'})
+
+    def test_the_loader_does_not_take_it_for_its_own_copy_of_a_slot(self):
+        """It removes a second copy of a slot (the mod's dsloader/namedsaves.py, COPY and sync)."""
+        name = 'Page 1 slot 01 - Tyr.SAV'
+        put(self.old, {'Named saves/' + name: 'old'})
+        put(self.new, {'Named saves/' + name: 'new'})
+        self.assertEqual(self.carry(self.old, self.new), 0)
+        self.assertEqual([n for n in os.listdir(self.new / 'Named saves') if re.match(r'(?i)^Page \d+ slot \d+ - .*\.SAV$', n)], [name])
+        self.assertEqual((self.new / 'Named saves' / f'Older version - {name}').read_text(), 'old')
 
     # ---- the copy stops
     def test_stopped_at_any_line_the_next_run_completes_it(self):
@@ -301,6 +310,19 @@ class CarryMod(unittest.TestCase):
             ready = new / carry_mod.READY
             ready.write_bytes(ready.read_bytes()[:n % 3 * 40])
             shutil.rmtree(old)
+            self.assertEqual(self.carry(None, new), 0)
+            self.assertEqual(self.files(new), MINE, n)
+
+    def test_a_damaged_list_and_the_drive_of_the_saves_off(self):
+        for n, old, new, decided in self.every_stop(MEMORY or tempfile.gettempdir()):
+            if not decided or self.noted(old, new):
+                continue
+            (new / carry_mod.READY).write_text('')
+            shutil.rmtree(old)
+            drive = (new / 'Named saves').resolve()
+            os.rename(drive, f'{drive}-off')
+            self.assertEqual(self.carry(None, new), 5, n)
+            os.rename(f'{drive}-off', drive)
             self.assertEqual(self.carry(None, new), 0)
             self.assertEqual(self.files(new), MINE, n)
 
