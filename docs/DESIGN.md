@@ -174,8 +174,9 @@ to carry (no nasm, no helper source) the builder warns, and the program shows **
 The Obsidian Edition needs both games installed, whichever one is played (`main.c`, "the Obsidian Edition needs
 both games"). Its Loader checks and asks (`dsloader/bothgames.py`); this program passes the folder it knows as
 `DS_OTHER_GAME`, and the Loader passes back the one it has when it starts the game, which `dsun.ini` keeps. A copy
-the program can't play counts too, known by DSUN.EXE with SEGOBJEX.GFF (Shattered Lands) or OBJEX.GFF (Wake of the
-Ravager), and is kept as `ds1files=` or `ds2files=`. A start without the Loader (`--mod`, or the picker when the
+the program can't play counts too and is kept as `ds1files=` or `ds2files=`. Every folder found must hold DSUN.EXE,
+RESOURCE.GFF and SEGOBJEX.GFF (Shattered Lands) or OBJEX.GFF (Wake of the Ravager): a program left behind when the
+rest was moved isn't the game (`holds_copy`, #387). A start without the Loader (`--mod`, or the picker when the
 Loader can't run) asks by itself (`ask_other_game`). A run with `--headless` is not checked, nor is a game without
 the mod.
 
