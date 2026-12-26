@@ -47,7 +47,7 @@ class At:
 
     def __exit__(self, *a):
         sys.settrace(None)
-        if self.n:
+        if 0 < self.n <= self.lines:
             self.act()
 
 
