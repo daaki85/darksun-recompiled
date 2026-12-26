@@ -1425,6 +1425,105 @@ static uint32_t native_box_ink(const uint32_t *palette,const uint8_t *src)
     return count[best]>=8 ? palette[best] : 0;
 }
 
+/* What the item board says under the item's picture, and how its lines stand: the space from one row
+ * to the next, each power with what it does (or its name alone), the space over a trait's heading, and
+ * the line that says what the item is. */
+enum { BOARD_LINE=32 };
+typedef struct { const char *label; char value[64]; } BoardRow;
+typedef struct {
+    const BoardRow *rows;
+    int nrows;
+    const ItemPowers *does;
+    const char *blurb,*heading,*trait;
+    PanelRect room;           /* (from the first row down to INFO) */
+    int below_w,below_end;    /* (beside INFO: how wide, and down to where; its end the room's for none) */
+    uint32_t ink;
+} BoardWords;
+typedef struct { int row,explained,over,blurb; } BoardFit;
+
+/* TEXT in lines as wide as AT, down to AT's end, then the rest of it beside INFO. Returns the end of
+ * it, or 0 where there is no room for its last line (the lines before it are drawn all the same). */
+static int board_text(uint32_t *dst,PanelRect at,const char *text,const BoardWords *b)
+{
+    PanelRect all={at.x,at.y,at.w,BOARD_LINE};
+    for (;all.h<=at.h;all.h+=BOARD_LINE)
+        if (parchment_text(NULL,all,text,b->ink,4)) {
+            if (dst) parchment_text(dst,all,text,b->ink,4);
+            return all.y+all.h;
+        }
+    char above[256];
+    size_t cut=0;
+    all.h-=BOARD_LINE;
+    for (size_t i=0;all.h>0 && text[i] && i<sizeof above-1;i++) {   /* (the most whole words the lines above hold) */
+        above[i]=text[i];
+        above[i+1]=0;
+        if (text[i+1]!=' ') continue;
+        if (!parchment_text(NULL,all,above,b->ink,4)) break;
+        cut=i+1;
+    }
+    above[cut]=0;
+    if (cut && dst) parchment_text(dst,all,above,b->ink,4);
+    const char *rest=text+cut+(text[cut]==' ');
+    PanelRect below={all.x,all.y+all.h,b->below_w,BOARD_LINE};
+    for (;below.y+below.h<=b->below_end;below.h+=BOARD_LINE)
+        if (parchment_text(NULL,below,rest,b->ink,4)) {
+            if (dst) parchment_text(dst,below,rest,b->ink,4);
+            return below.y+below.h;
+        }
+    below.h-=BOARD_LINE;
+    if (below.h>0 && dst) parchment_text(dst,below,rest,b->ink,4);
+    return 0;
+}
+
+/* The board's words as F has them: drawn to DST, or only measured with none. Returns the end of the
+ * last, or 0 where they don't fit. */
+static int board_words(uint32_t *dst,const BoardWords *b,BoardFit f)
+{
+    const int left=b->room.x,value_x=left+330,label_w=value_x-left-10,value_w=left+b->room.w-value_x;
+    const int bottom=b->room.y+b->room.h;
+    int y=b->room.y,fits=1;
+    for (int i=0;i<b->nrows;i++,y+=f.row) {
+        if (!dst) continue;
+        parchment_text(dst,(PanelRect){left,y,label_w,40},b->rows[i].label,b->ink,4);
+        parchment_text(dst,(PanelRect){value_x,y,value_w,40},b->rows[i].value,b->ink,4);
+    }
+    /* (what the item does, in rows of the same kind, each as many lines as its words take) */
+    for (int i=0;b->does && i<POWER_ROWS && b->does->rows[i].label[0];i++) {
+        const char *does=b->does->rows[i].label;
+        int said=0;   /* (a row the game's own box has too: a cloak whose AC it says) */
+        for (int k=0;k<b->nrows;k++) said|=!strcmp(b->rows[k].label,does);
+        if (said) continue;
+        char value[sizeof b->does->rows[i].value];
+        snprintf(value,sizeof value,"%s",b->does->rows[i].value);
+        char *colon=f.explained?NULL:strstr(value,": ");
+        if (colon) *colon=0;
+        int h=BOARD_LINE;
+        while (y+h<bottom && !parchment_text(NULL,(PanelRect){value_x,y,value_w,h},value,b->ink,4)) h+=BOARD_LINE;
+        if (dst) {
+            parchment_text(dst,(PanelRect){left,y,label_w,40},does,b->ink,4);
+            parchment_text(dst,(PanelRect){value_x,y,value_w,h},value,b->ink,4);
+        }
+        y+=h+f.row-BOARD_LINE;
+        fits&=y<=bottom+f.row-BOARD_LINE;
+    }
+    if (f.blurb && b->blurb) {
+        int h=BOARD_LINE;
+        while (y+16+h<=bottom && !parchment_text(NULL,(PanelRect){left,y+16,b->room.w,h},b->blurb,b->ink,4)) h+=BOARD_LINE;
+        fits&=y+16+h<=bottom;
+        if (dst) parchment_text(dst,(PanelRect){left,y+16,b->room.w,h},b->blurb,b->ink,4);
+        y+=16+h;
+    }
+    if (b->trait) {
+        y+=f.over;
+        if (dst) parchment_text(dst,(PanelRect){left,y,b->room.w,40},b->heading,b->ink,4);
+        y+=f.row;
+        int under=board_text(dst,(PanelRect){left,y,b->room.w,bottom-y},b->trait,b);
+        fits&=under>0;
+        y=under?under:bottom;
+    }
+    return fits?y:0;
+}
+
 static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
 {
     static uint8_t stone[320*200],patch[90*125];
@@ -1444,7 +1543,7 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
         uint32_t found=native_box_ink(palette,src);
         if (found) box_ink=found;
     }
-    const uint32_t ink=box_ink?box_ink:sequel?0xff2a1408:0xff240c04, label=ink;
+    const uint32_t ink=box_ink?box_ink:sequel?0xff2a1408:0xff240c04;
     /* The picture, the power square and INFO as the box has them now (its
      * picture kept from its first page while INFO's list shows). */
     if (!box_showing_info) {
@@ -1483,8 +1582,7 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
     /* (a line gives one row, or two: "2 handed Bone" is Hands and Material, and the thief gear's
      * bonuses stop at LINE_ROWS; the magic plus, Weapon, Hands and HEAVY add at most one each after) */
     enum { LINE_ROWS=2*BOX_LINES, ITEM_ROWS=LINE_ROWS+4 };
-    typedef struct { const char *label; char value[64]; } Row;
-    Row rows[ITEM_ROWS];
+    BoardRow rows[ITEM_ROWS];
     int nrows=0;
     for (unsigned i=0;i<box_main.count && nrows<LINE_ROWS-1;i++) {   /* (room for a line's two rows) */
         const char *t=lines[i]->text;
@@ -1582,7 +1680,7 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
     }
     /* (in the board's order; other labelled lines after) */
     static const char *const order[]={"Value","Weapon","Hands","Material","Hit","Small / Large","Damage"};
-    Row sorted[ITEM_ROWS];
+    BoardRow sorted[ITEM_ROWS];
     int nsorted=0;
     for (unsigned k=0;k<=sizeof order/sizeof order[0];k++)
         for (int i=0;i<nrows;i++) {
@@ -1612,53 +1710,22 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
     if (parchment_capitals(NULL,0,0,name,head_scale,head_scale,ink)<=room)
         parchment_capitals(dst,head_x,top+50-head_scale*7/2,name,head_scale,head_scale,ink);
     else parchment_text(dst,(PanelRect){head_x,top+10,room,90},name,ink,3);
-    int y=top+ITEM_PIC*5+30;
-    const int value_x=left+330, width=p.w-88, bottom=item_info_display.y-12;
-    for (int i=0;i<nsorted;i++,y+=44) {
-        parchment_text(dst,(PanelRect){left,y,value_x-left-10,40},sorted[i].label,label,4);
-        parchment_text(dst,(PanelRect){value_x,y,p.x+p.w-44-value_x,40},sorted[i].value,ink,4);
-    }
-    /* (what the item does, in rows of the same kind, each as many lines as its words take) */
-    const ItemPowers *does=powers_of_box();
-    for (int i=0;does && !box_info.count && i<POWER_ROWS && does->rows[i].label[0];i++) {
-        int said=0;   /* (a row the game's own box has too: a cloak whose AC it says) */
-        for (int k=0;k<nrows;k++) said|=!strcmp(sorted[k].label,does->rows[i].label);
-        if (said) continue;
-        int h=32;
-        while (y+h<bottom && !parchment_text(NULL,(PanelRect){value_x,y,p.x+p.w-44-value_x,h},does->rows[i].value,ink,4)) h+=32;
-        parchment_text(dst,(PanelRect){left,y,value_x-left-10,40},does->rows[i].label,label,4);
-        parchment_text(dst,(PanelRect){value_x,y,p.x+p.w-44-value_x,h},does->rows[i].value,ink,4);
-        y+=h+12;
-    }
     /* What the weapon is (until INFO's numbers need the room), then its
      * trait: its whole effect, and its exceptions once INFO is pressed. All
      * in the rows' font and size (Daaki: shorten text, never shrink the
-     * font): the blurb gives way when the trait needs its room. */
-    const char *trait=weapon && weapon->heading[0]?
-        (box_info.count && weapon->info[0]?weapon->info:weapon->sentence):NULL;
-    int trait_h=0;
-    if (trait) {
-        for (trait_h=32;trait_h<bottom-y;trait_h+=32)
-            if (parchment_text(NULL,(PanelRect){left,y,width,trait_h},trait,ink,4)) break;
-    }
-    const int trait_need=trait?20+44+trait_h:0;
-    if (weapon && weapon->blurb[0] && !box_info.count) {
-        int h=32;
-        while (y+16+h+trait_need<=bottom &&
-               !parchment_text(NULL,(PanelRect){left,y+16,width,h},weapon->blurb,label,4)) h+=32;
-        if (y+16+h+trait_need<=bottom) {
-            parchment_text(dst,(PanelRect){left,y+16,width,h},weapon->blurb,label,4);
-            y+=16+h;
-        }
-    }
-    if (trait) {
-        y+=20;
-        parchment_text(dst,(PanelRect){left,y,width,40},weapon->heading,ink,4);
-        y+=44;
-        int h=trait_h<bottom-y?trait_h:bottom-y;
-        if (h>0) parchment_text(dst,(PanelRect){left,y,width,h},trait,ink,4);
-        y+=h;
-    }
+     * font): the first of these ways that has room for every word is taken. */
+    static const BoardFit fits[]={{44,1,20,1},{44,1,20,0},{36,1,12,0},{36,0,12,0},{35,0,4,0}};
+    enum { FITS=sizeof fits/sizeof fits[0] };
+    const int listing=box_info.count>0, from=top+ITEM_PIC*5+30, width=p.w-88, end=p.y+p.h-40;
+    const int bottom=listing?end-24-44-2*BOARD_LINE:item_info_display.y-12;   /* (INFO's heading and names come under it) */
+    BoardWords words={sorted,nsorted,listing?NULL:powers_of_box(),weapon && !listing && weapon->blurb[0]?weapon->blurb:NULL,
+        weapon?weapon->heading:"",
+        weapon && weapon->heading[0]?(listing && weapon->info[0]?weapon->info:weapon->sentence):NULL,
+        {left,from,width,bottom-from},item_info_display.x-24-left,listing?bottom:end,ink};
+    unsigned fit=0;
+    while (fit<FITS-1 && !board_words(NULL,&words,fits[fit])) fit++;
+    int y=board_words(dst,&words,fits[fit]);
+    if (!y) y=bottom;
     if (!box_info.count) return;
     /* INFO's heading and its party, docked under the item. */
     sorted_lines(&box_info,lines);

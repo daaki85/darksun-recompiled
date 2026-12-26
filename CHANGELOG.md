@@ -14,6 +14,8 @@ at a time (#412). The map now remembers the shadows itself. **Dev**: `runtime/wi
 protection, a spell cast on a hit or kept while worn, a robe's extra spells or Shapeshift, movement and light: each has a row under the game's
 own lines. The words come from the Loader (Obsidian Edition 2.22.0). **Dev**: `read_item_powers`, `read_box_item` and `powers_of_box` in
 `runtime/wide_screens.c`; `powers` in `tests/wide_item_rows.c`; [WIDE-SCREENS](docs/WIDE-SCREENS.md).
+A weapon's own text, such as the cahulaks' TANGLE, keeps its last line under them (#444): the rows stand closer where the room is short.
+**Dev**: `board_words`; `tests/wide_item_fit.c` reads every word in the games' own letters.
 
 **Entry lists for the mod's helpers with the Wyrm Silk Robe** (both games). The robe is worn on the chest and grants no wizard spells, and both
 helpers now know it from the Veiled Robe. **Dev**: `entries/ds1o-dbdfcfae` and `entries/ds2o-8c87a421`; `tools/converge_mod.sh` was clean in

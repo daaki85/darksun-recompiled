@@ -1,5 +1,5 @@
 #!/bin/sh
-# wide_units.sh: the wide view's C unit tests (no game needed): window mask, hit regions, creation panel, the pointer off the game's screen, map zoom, the glide of standing figures, the far figures' shadows, the passes' memory copy, where game data may be read; and the builder's command line on Windows; the map's clicks beside
+# wide_units.sh: the wide view's C unit tests (no game needed, but for wide_item_fit's letters): window mask, hit regions, creation panel, the pointer off the game's screen, map zoom, the glide of standing figures, the far figures' shadows, the passes' memory copy, where game data may be read; and the builder's command line on Windows; the map's clicks beside
 # the combat log and while the map is busy.
 # One command a line, so set -e stops at a compile failure too.
 set -e
@@ -67,6 +67,10 @@ cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${P
 # (the item board's rows, with the address checks: a box of any sixteen lines)
 cc -O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=all -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_item_rows" tests/wide_item_rows.c runtime/conversation_art.c $sdl_libs
 "$out/wide_item_rows"
+# (every word of the board in the games' own letters, where game/ has them: the weapon texts keep their last line)
+cc -O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=all -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_item_fit" tests/wide_item_fit.c runtime/conversation_art.c $sdl_libs
+if [ -f game/ds1/RESOURCE.GFF ]; then ASAN_OPTIONS=detect_leaks=0 "$out/wide_item_fit" game/ds1 0; fi
+if [ -f game/ds2/RESOURCE.GFF ]; then ASAN_OPTIONS=detect_leaks=0 "$out/wide_item_fit" game/ds2 1; fi
 # (a map pass that takes too long, on a busy computer or in a loop, and the map after its rest)
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_rest" tests/wide_rest.c $wide_srcs runtime/host_names.c $sdl_libs
 "$out/wide_rest" 2>"$out/wide_rest.log" || { cat "$out/wide_rest.log"; exit 1; }
