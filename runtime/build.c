@@ -6,6 +6,7 @@
 #include "runtime.h"
 #include "dsmodule.h"
 #include "build.h"
+#include "game_files.h"
 #include <dirent.h>
 #include <stdlib.h>
 #include <string.h>
@@ -116,25 +117,6 @@ static const char *stamp_value(const char *dir, const char *key)   /* built-from
     }
     fclose(f);
     return hit;
-}
-
-static int is_file(const char *path)            /* (a folder has a size too) */
-{
-    struct stat st;
-    return !stat(path, &st) && S_ISREG(st.st_mode);
-}
-
-int file_in(const char *dir, const char *name, char *path, size_t size)
-{
-    snprintf(path, size, "%s/%s", dir, name);
-    if (is_file(path)) return 1;
-    int found = 0;
-    DIR *d = opendir(dir);
-    struct dirent *e;
-    while (d && !found && (e = readdir(d)))
-        if (!strcasecmp(e->d_name, name)) { snprintf(path, size, "%s/%s", dir, e->d_name); found = is_file(path); }
-    if (d) closedir(d);
-    return found;
 }
 
 /* A plain game's own program is not the one its module was made from: another file of the same size
