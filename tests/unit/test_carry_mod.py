@@ -290,6 +290,21 @@ class CarryMod(unittest.TestCase):
         self.assertEqual(self.carry(self.old, self.new), 0)
         self.assertEqual(self.files(self.new, all=True), {**MINE, SAVE + '.000000000000.tmp': 'independent'})
 
+    def test_only_the_very_file_it_made_is_its_own(self):
+        """Another's in its place, though with the same bytes, or its own with other bytes in it: neither named nor removed."""
+        put(self.new, {'from': 'mine'})
+        at = self.new / 'x.000000000000.tmp'
+        for change in (lambda: replace(self.new, {at.name: 'mine'}), lambda: replace(self.new, {at.name: 'other'}), lambda: at.write_text('other')):
+            own = carry_mod.Own(str(self.new / 'from'), str(at))
+            self.assertTrue(own.still())
+            change()
+            there = at.read_text()
+            with self.assertRaises(carry_mod.Busy):
+                own.name(str(self.new / 'x'))
+            own.remove()
+            self.assertEqual((at.read_text(), (self.new / 'x').exists()), (there, False))
+            at.unlink()
+
     def test_files_and_lists_that_look_like_a_copy_s_own(self):
         """#428, #430, #433: nothing left there is read or moved, whatever its name."""
         theirs = {'Journal/player.123456abcdef.tmp': 'personal', SAVE + '.000000000000.tmp': 'another', 'carrying-over-ready.json': '{',
@@ -645,6 +660,22 @@ class CarryMod(unittest.TestCase):
         (old / 'Journal').mkdir()
         self.assertEqual(self.carry(old, new), 0)
 
+    def test_the_old_folder_s_own_drive_leaves_an_empty_folder(self):
+        os.rename(self.old, self.old.parent / 'off')
+        self.old.mkdir()
+        for more in ((), ('--rest',)):
+            self.assertEqual((self.carry(self.old, self.new, None, *more), self.noted(self.old, self.new)), (5, False))
+        self.old.rmdir()
+        os.rename(self.old.parent / 'off', self.old)
+        self.assertEqual(self.carry(self.old, self.new), 0)
+        self.assertEqual(self.files(self.new), MINE)
+
+    def test_an_empty_place_for_a_drive(self):
+        (self.old / 'Journal').mkdir()
+        with self.patched(carry_mod.os.path, 'ismount', lambda real: lambda at: at == str(self.old / 'Journal') or real(at)):
+            self.assertEqual((self.carry(self.old, self.new), self.noted(self.old, self.new)), (5, False))
+        self.assertEqual(self.carry(self.old, self.new), 0)
+
     def test_the_player_starts_without_a_drive_that_is_off(self):
         """--rest: all that can be reached is copied, and nothing noted; once the drive is back, or its link removed, all is well."""
         for back in (True, False):
@@ -697,6 +728,46 @@ class CarryMod(unittest.TestCase):
                     self.assertEqual(self.files(new), MINE, n)
 
     # ---- the rest
+    @unittest.skipIf(os.name == 'nt', "Windows' own drives say it right")
+    def test_a_windows_share(self):
+        """Its driver on Linux says of every file that somebody may be writing it, and the mod there is copied all the same."""
+        dev = os.stat(self.old).st_dev
+        def opens(kind):
+            line = f'36 35 {os.major(dev)}:{os.minor(dev)} / /mnt rw,noatime shared:1 - {kind} //pc/share rw\n'
+            def opened(at, *a, **k):
+                return io.StringIO('1 0 999:9 / / rw - ext4 /dev/sda rw\n' + line) if at == '/proc/self/mountinfo' else open(at, *a, **k)
+            return opened
+        try:
+            with open(self.old / SAVE, 'a'):
+                for kind, code in (('ext4', 4), ('cifs', 0)):
+                    carry_mod.open = opens(kind)
+                    self.assertEqual(self.carry(self.old, self.new), code, kind)
+        finally:
+            del carry_mod.open
+        self.assertEqual(self.files(self.new), MINE)
+
+    def test_a_drive_that_takes_a_part_of_each_write(self):
+        class Slow(io.FileIO):
+            def write(self, part):
+                return super().write(part[:5])
+        carry_mod.open = lambda at, mode='r', *a, **k: Slow(at, mode) if mode == 'xb' else open(at, mode, *a, **k)
+        try:
+            self.assertEqual(self.carry(self.old, self.new), 0)
+        finally:
+            del carry_mod.open
+        self.assertEqual(self.files(self.new, all=True), MINE)
+
+    def test_the_time_of_a_save_is_kept(self):
+        """The Loader sorts by it."""
+        os.utime(self.old / SAVE, (10 ** 9, 10 ** 9))
+        self.assertEqual(self.carry(self.old, self.new), 0)
+        self.assertEqual(int(os.stat(self.new / SAVE).st_mtime), 10 ** 9)
+
+    def test_files_that_programs_leave_are_not_the_player_s(self):
+        put(self.old, {'Named saves/one.sav.x1.tmp': 'half', 'Named saves/deep/saves.lock': '1'})
+        self.assertEqual(self.carry(self.old, self.new), 0)
+        self.assertEqual(self.files(self.new), MINE)
+
     def test_a_new_one_whose_saves_are_links_into_the_old_one(self):
         """They would go with the old folder: a file is copied, and a folder is refused, since the old one is only read."""
         if os.name != 'nt':                                              # (a file's link is for administrators there)
