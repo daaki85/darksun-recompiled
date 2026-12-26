@@ -233,7 +233,7 @@ def new(run, a, sequel):
     finish(place)
     place.untouched()
     place.no_stranger()
-    check('mod=' not in text(place.program / 'dsun.ini'), 'no mod= in dsun.ini')
+    check('mod=own' in text(place.program / 'dsun.ini'), 'mod=own in dsun.ini')
 
 
 def told(run, place, name, words, starts=True):
