@@ -3,13 +3,14 @@
  *
  * What holds, in the saves folder and, without one, in the game folder:
  *  A. A save on the disk is always a whole one. What the game writes in it is kept in memory. When the game closes the handle
- *     it wrote by, or a duplicate of it, or asks for it to be on the disk (AH=68h), all of it goes to a new file (new_file.h),
- *     which takes the save's place in one step once it is on the disk, whoever else has the save open. If that fails, as on a
- *     full disk, or as the save is read-only, the player is asked to try again (g_save_refused), each time from the bytes in
- *     memory; if they give up, or the program ends first, the save is as it was before. Whoever was not asked, the game is
- *     told. (DOS wrote over the old one. One made and closed with nothing in it, as the games do first, is not on the disk
- *     before it is written. The games take a failed close for none, "GAME SAVED", or end with an error.) A window that is shut
- *     ends the program after that: also after the player's answer (dos_ends).
+ *     it wrote by, or a duplicate of it, all of it goes to a new file (new_file.h), which takes the save's place in one step
+ *     once it is on the disk, whoever else has the save open. If that fails, as on a full disk, or as the save is read-only,
+ *     the player is asked to try again (g_save_refused), each time from the bytes in memory; if they give up, or the program
+ *     ends first, the save is as it was before. Whoever was not asked, the game is told. (DOS wrote over the old one. One made
+ *     and closed with nothing in it, as the games do first, is not on the disk before it is written. The games take a failed
+ *     close for none, "GAME SAVED", or end with an error. Asked in between to have it on the disk, AH=68h, the program says
+ *     yes and waits for the close: a game asks with the roster half made.) A window that is shut ends the program after that:
+ *     also after the player's answer (dos_ends).
  *  B. An error is no answer. A save is not there only when the system says so. When it can't tell, the call fails with
  *     error 5, "access denied", rather than take the save for gone, or fill its place with an older one.
  *  C. A save that another program put there since the game opened its own is not lost: it is kept as "SAVE01.SAV.other".
@@ -404,7 +405,7 @@ static ssize_t h_write(int h, const void *from, size_t n)
 }
 
 /* What was written by the handle H, or a duplicate of it, is on the disk now: 0; or -1. */
-static int h_commit(int h)
+static int h_saved(int h)
 {
     int spot = g_save_of[h].spot;
     if (!spot || !g_spot[spot - 1].wrote) return 0;
@@ -412,9 +413,13 @@ static int h_commit(int h)
     return own_saved(own_of(h));
 }
 
+/* The game asks for it (AH=68h). A save waits for its close: Wake commits the roster four times as it saves, twice of them with a
+ * part of it, such as the preferences, taken out and not yet put back. */
+static void h_commit(int h) { if (own_of(h) && own_of(h)->runs) h_saved(h); }
+
 static int close_handle(int h)                   /* 0, or -1: what was written isn't on the disk */
 {
-    int bad = h_commit(h), spot = g_save_of[h].spot, fd = g_files[h];
+    int bad = h_saved(h), spot = g_save_of[h].spot, fd = g_files[h];
     OwnSave *p = own_of(h);
     g_files[h] = -1;
     memset(&g_save_of[h], 0, sizeof g_save_of[h]);

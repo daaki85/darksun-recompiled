@@ -513,13 +513,15 @@ static void one_by_one(void)
     afresh(1); assert(all("create SAVE01.SAV,put ONE")); { int first = handle; assert(all("write SAVE01.SAV,put TWO!,close")); IS(S, "SAVE01.SAV", "TWO!");
         handle = first; assert(all("put _AND,close")); IS(S, "SAVE01.SAV", "TWO_AND"); GONE(S, "SAVE01.SAV.other"); }
     afresh(1); assert(all("create SAVE01.SAV,put ONE")); assert(all("write SAVE01.SAV,put TWO!,close")); dos_close_all(1); IS(S, "SAVE01.SAV", "TWO!");
-    /* ... and one that the game asks to be there (AH=68h), or whose duplicate it closes; not one that a handle which only read is closed on */
+    /* ... and one whose duplicate it closes; not one that a handle which only read is closed on, nor one it only asks to be there (AH=68h): it may be half made */
     afresh(1); put(S, "SAVE01.SAV", "BEFORE"); assert(all("create SAVE01.SAV,put MINE")); { int mine = handle;
         assert(all("write SAVE01.SAV,get,close")); IS(S, "SAVE01.SAV", "BEFORE");
-        cpu.bx = (uint16_t)mine; assert(!dos(0x68, 0)); IS(S, "SAVE01.SAV", "MINE"); handle = mine; assert(all("put -TOO"));
+        cpu.bx = (uint16_t)mine; assert(!dos(0x68, 0)); IS(S, "SAVE01.SAV", "BEFORE"); handle = mine; assert(all("put -TOO"));
         cpu.bx = (uint16_t)mine; assert(!dos(0x45, 0)); handle = cpu.ax; assert(all("close")); IS(S, "SAVE01.SAV", "MINE-TOO"); handle = mine;
-        from_here(FROM_THERE, ENOSPC, "write"); assert(step("put -NOT")); cpu.bx = (uint16_t)mine; assert(dos(0x68, 0) && cpu.ax == 5); no_more();
+        from_here(FROM_THERE, ENOSPC, "write"); assert(step("put -NOT")); cpu.bx = (uint16_t)mine; assert(!dos(0x68, 0)); no_more();
         assert(all("put -YET,close")); IS(S, "SAVE01.SAV", "MINE-TOO-NOT-YET"); GONE(S, "SAVE01.SAV.other"); }
+    afresh(1); assert(all("create DARKRUN.GFF,put RUNS")); from_here(FROM_THERE, ENOSPC, "write"); assert(step("put -ON")); cpu.bx = (uint16_t)handle;
+    no_more(); assert(!dos(0x68, 0)); IS(S, "DARKRUN.GFF", "RUNS-ON");
     cpu.bx = 40; assert(dos(0x68, 0) && cpu.ax == 6);
     /* no memory for what the game writes: nobody to ask, and the write and the close both say so; a player tries again; or gives up */
     for (int who = 0; who < 3; who++) {

@@ -1146,7 +1146,7 @@ static void dos_call(CPU *cpu)
         break; }
     case 0x57: if (cpu->al == 0) { cpu->cx = 0; cpu->dx = 0x2121; } set_cf(cpu, 0); break;
     case 0x59: cpu->ax = g_last_error; cpu->bh = 1; cpu->bl = 4; cpu->ch = 1; break;
-    case 0x68: if (cpu->bx >= 5 && !valid(cpu->bx)) fail(cpu, 6); else if (cpu->bx >= 5 && h_commit(cpu->bx)) fail(cpu, 5); else set_cf(cpu, 0); break;
+    case 0x68: if (cpu->bx >= 5 && !valid(cpu->bx)) { fail(cpu, 6); break; } if (cpu->bx >= 5) h_commit(cpu->bx); set_cf(cpu, 0); break;
     case 0x67: set_cf(cpu, 0); break;                   /* set the handle count: the runtime's table is its own size */
     default:
         trace("[dos] unhandled INT 21h AH=%02X AL=%02X\n", ah, cpu->al);
