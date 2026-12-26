@@ -685,6 +685,12 @@ static void one_by_one(void)
         const char *where = saves ? S : G;
         afresh(saves); put(where, LINKS[k].to, "SAVED"); { PATH(at, "%s/%s", where, LINKS[k].at); if (a_link(LINKS[k].to, at)) continue; }
         assert(all(LINKS[k].steps)); IS(where, LINKS[k].keeps, "SAVED");
+        for (int fault = ONCE; fault <= FROM_THERE; fault++) for (int n = 1; ; n++) {     /* (whatever call fails meanwhile) */
+            afresh(saves); put(where, LINKS[k].to, "SAVED"); { PATH(at, "%s/%s", where, LINKS[k].at); assert(!a_link(LINKS[k].to, at)); }
+            from_here(fault, EIO, NULL); nth = n; all(LINKS[k].steps); no_more();
+            IS(where, LINKS[k].keeps, "SAVED");
+            if (!hit) break;
+        }
     }
     /* what is open when the game ends is closed as DOS does it; when the program is only shut, a save half written is not kept */
     afresh(1); put(S, "SAVE01.SAV", "BEFORE"); assert(all("create SAVE01.SAV,put WHOLE")); if (!setjmp(stopped)) dos(0x4C, 0); IS(S, "SAVE01.SAV", "WHOLE");
