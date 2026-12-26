@@ -26,8 +26,10 @@ STAMP = 'came-with-recompiled.json'   # HOME's: the mod's version and the files 
 def players(rel):
     """Is REL (a path in the mod's folder) something the Loader writes there for the player? The release has
     none, but a mod started where it is unpacked, without a data folder, leaves them in it."""
+    rel = rel.lower()                         # (Windows' names are the same in any case)
     top, name = rel.split('/')[0], rel.split('/')[-1]
-    return top in ('Named saves', 'Journal', 'crash-logs') or name.startswith('settings.') or name.endswith(('.lock', '.log', '.SAV'))
+    return (top in ('named saves', 'named saves (wake of the ravager)', 'journal', 'area-test-saves', 'crash-logs') or name.startswith('settings.')
+            or name.endswith(('.lock', '.log', '.sav')) or rel in ('dos/ravitems.gff', 'carried-over.txt'))
 
 
 def inside(rel):
@@ -41,8 +43,9 @@ def files_of(root):
     (tools/fetch_mod.sh), or without one all that is there but the player's own."""
     try:
         with open(os.path.join(root, 'FILES.txt'), encoding='utf-8') as f:
-            return [rel for rel in f.read().splitlines() if inside(rel) and os.path.isfile(os.path.join(root, *rel.split('/')))]
-    except OSError:
+            return [rel for rel in f.read().splitlines()
+                    if inside(rel) and not players(rel) and os.path.isfile(os.path.join(root, *rel.split('/')))]
+    except (OSError, ValueError):
         pass
     out = []
     for folder, dirs, names in os.walk(root):
