@@ -27,9 +27,10 @@ void panel_hide_in_pass(CPU *copy) { (void)copy; }
 void wide_vga_begin(void) {}
 void wide_vga_end(void) {}
 void wide_vga_mark(int on) { (void)on; }
+static uint8_t live_page[64000];
 void wide_vga_mask(int page, uint8_t *out) { (void)page; memset(out, 0, 64000); }
 void wide_vga_page(int page, uint8_t *out) { (void)page; memset(out, 7, 64000); }
-void wide_vga_live(uint8_t *out, uint8_t *tags) { memset(out, 7, 64000); memset(tags, 0, 64000); }
+void wide_vga_live(uint8_t *out, uint8_t *tags) { memcpy(out, live_page, 64000); memset(tags, 0, 64000); }
 void wide_vga_palette(uint32_t *out) { memset(out, 0, 256 * sizeof *out); }
 
 unsigned ravager_native_tiles;
@@ -58,8 +59,44 @@ static int still(int ms)
     return map.ready;
 }
 
+/* A blow's splash over the status box (#382): grey (20) with words (21, 22) in a box of 40 by 10 at the top left, and
+ * the mark's red (90). */
+enum { BOX_GREY = 20, BOX_WORD, BOX_SHADOW, SPLASH = 90 };
+static void words(uint8_t *page, int at) { for (int i = 0; i < 12; i++) { page[2*320 + at + i] = BOX_WORD; page[3*320 + at + i] = BOX_SHADOW; } }
+static void empty_box(uint8_t *page) { for (int y = 0; y < 10; y++) memset(page + y*320, BOX_GREY, 40); }
+static int marks(void) { int n = 0; for (int i = 0; i < 64000; i++) n += box_mark(i, live_page[i]); return n; }
+static void status_box(void)
+{
+    memset(box, 0, sizeof box); memset(map.ui, 0, sizeof map.ui);
+    for (int y = 0; y < 10; y++) { memset(box + y*320, 1, 40); memset(map.ui + y*320, 1, 40); }
+    empty_box(live_page); empty_box(map.ui_colour);
+    words(live_page, 2); words(map.ui_colour, 2);
+    take_status();
+    assert(!marks());
+
+    empty_box(map.ui_colour); words(map.ui_colour, 20);       /* (the hit points changed, the box not painted yet) */
+    take_status();
+    assert(!marks() && box_under[2*320 + 2] == BOX_WORD);
+
+    for (int y = 0; y < 5; y++) memset(live_page + y*320, SPLASH, 8);     /* (and the splash on it, over a word) */
+    take_status();
+    assert(marks() == 40 && box_under[2*320 + 2] == BOX_WORD && box_under[2*320 + 20] == BOX_GREY);
+
+    empty_box(live_page); words(live_page, 20);               /* (painted anew: the splash is gone, the new words are in) */
+    take_status();
+    assert(!marks() && box_under[2*320 + 20] == BOX_WORD && box_under[2*320 + 2] == BOX_GREY);
+
+    empty_box(live_page); words(live_page, 28);               /* (words the game never drew for us aren't a mark) */
+    take_status();
+    assert(!marks() && box_under[2*320 + 28] == BOX_WORD);
+    memset(box, 0, sizeof box); memset(map.ui, 0, sizeof map.ui); memset(live_page, 7, sizeof live_page);
+    box_known = 0;
+}
+
 int main(void)
 {
+    memset(live_page, 7, sizeof live_page);
+    status_box();
     cpu.mem = calloc(1, MEM_SIZE);
     lock = SDL_CreateMutex();
     assert(cpu.mem && lock);

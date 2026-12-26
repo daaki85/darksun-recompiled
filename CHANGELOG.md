@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The status box keeps its own words in a fight** (both games). A blow's red splash, its number or a "Miss" that fell where the game's small
+view has its status box showed a second time, much bigger, on the wide view's box, and was cut off on the map (#382). They now stay off the box
+and show whole over the one who is hit. **Dev**: `take_status`, `box_mark` and `box_changed` in `runtime/wide.c`, `status_box` in `tests/wide_rest.c`.
+
 **Beasts and people move while they stand** (both games, with the mod). A wyvern keeps its wings going where it stands and most people
 breathe; **A** stops it. With the camera still, the wide map now draws only the parts around what changed: a crowd of 15 such figures took
 half of the game's time before, and slowed its clock. **Dev**: `draw_close_views` in `runtime/wide.c`; the mod's figures are for this program alone, so

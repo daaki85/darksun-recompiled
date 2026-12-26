@@ -40,13 +40,20 @@ enum { GAME_EDGE = 3 };           /* (the game's own screen's outer columns and 
 static int centre_from_pass;    /* (hold_centre_till_flip) */
 /* The whole map from the passes, the centre too (one_picture below); 0 with
  * DS_WIDE_LIVE_CENTRE=1: the game's live page in the centre, as before. */
-static int one_picture = 1, centre_wanted, centre_fresh;
+static int one_picture = 1, centre_wanted, centre_fresh, box_wanted;
 /* What the game drew on its live page that no pass draws, from the last
  * moment the two were compared (take_overlay), in the centre's 320x200. */
 static uint8_t overlay[64000], overlay_colour[64000];
 static int overlay_x, overlay_y, overlay_valid;
 static uint32_t overlay_key;
 static uint64_t overlay_at;
+/* The status box as the game drew it anew (draw_ui) beside the live page's at the same moment: a blow's
+ * splash lies on the live page over both the map and the box, and the box stands elsewhere at five times
+ * its size here, so the splash showed on it a second time (#382). Where the two differ is a mark, which goes
+ * on the map with the others, and the box shows what is under it (take_status, box_mark). */
+static uint8_t box[64000], box_under[64000], box_live[64000];
+static int box_known, box_marked;
+enum { BOX_HOLD_US = 150000 };   /* (a change not compared yet: the last box this long, then the live page's) */
 /* The live page's map differs from the last comparison's, and no
  * comparison came for a while: the game is drawing with no flip and no tick
  * to draw passes on (an animation inside one call), so the centre is the
@@ -687,12 +694,58 @@ static void compare_fresh(CPU *cpu, int page, int tick);
  * pixels are kept, in the live page's colours, and shown over the centre
  * until the next comparison. A live page that differs almost everywhere is
  * another view (the game half way to a new camera, a fade): no marks then. */
-static uint32_t map_key(const uint8_t *shown, const uint8_t *tags)
+static uint32_t map_key(const uint8_t *shown, const uint8_t *tags, int with_box)
 {
     uint32_t key = 2166136261u;
     for (int i = 0; i < 64000; i++)
-        if (!map.ui[i] && !tags[i]) key = (key ^ shown[i]) * 16777619u;
+        if ((!map.ui[i] || (with_box && box[i])) && !tags[i]) key = (key ^ shown[i]) * 16777619u;
     return key;
+}
+
+/* Right after draw_ui, of this same moment. The game may change a figure's hit points a while before it paints
+ * the box again, so the live page's box is held against the one it showed last as well as the new one, and is
+ * the one it differs least from. What still differs is a mark if its colours aren't the box's own. */
+static void take_status(void)
+{
+    static uint8_t shown[64000], tags[64000], was[64000];
+    wide_vga_live(shown, tags);
+    int moved = memcmp(was, box, sizeof was) != 0;
+    unsigned from_last = 0, from_new = 0, different = 0, foreign = 0;
+    uint8_t own[256] = {0};
+    for (int i = 0; i < 64000; i++) {
+        if (!box[i]) continue;
+        own[map.ui_colour[i]] = 1;
+        if (tags[i]) continue;
+        from_new += shown[i] != map.ui_colour[i];
+        from_last += shown[i] != box_under[i];
+    }
+    if (moved || from_new <= from_last)
+        for (int i = 0; i < 64000; i++) if (box[i]) box_under[i] = map.ui_colour[i];
+    memcpy(was, box, sizeof was);
+    for (int i = 0; i < 64000; i++) {
+        if (!box[i]) continue;
+        box_live[i] = tags[i] ? box_under[i] : shown[i];
+        if (box_live[i] == box_under[i]) continue;
+        different++;
+        foreign += !own[box_live[i]];
+    }
+    box_marked = 2*foreign > different;
+    if (!box_marked) for (int i = 0; i < 64000; i++) if (box[i]) box_under[i] = box_live[i];
+    box_known = 1;
+    if (stats && different) fprintf(stderr, "[wide-box] different=%u foreign=%u\n", different, foreign);
+}
+
+/* The box's pixel I with the live page showing SHOWN there. */
+static int box_mark(int i, unsigned shown)
+{
+    return box_known && box_marked && box[i] && box_live[i] != box_under[i] && shown == box_live[i];
+}
+
+/* Whether the live page's box is another than the last one compared (LIVE; under the pointer, POINTER, not known). */
+static int box_changed(const uint8_t *live, const uint8_t *pointer)
+{
+    for (int i = 0; i < 64000; i++) if (box[i] && !pointer[i] && live[i] != box_live[i]) return 1;
+    return 0;
 }
 
 static void take_overlay(void)
@@ -703,6 +756,7 @@ static void take_overlay(void)
     for (int i = 0; i < 64000; i++) {
         int cx = i % 320 + inset_x, cy = i / 320 + inset_y;
         overlay[i] = 0;
+        if (!tags[i] && map.visible[cy][cx] && box_mark(i, shown[i])) { overlay[i] = 1; overlay_colour[i] = shown[i]; }
         if (map.ui[i] || tags[i] || !map.visible[cy][cx]) continue;
         seen++;
         if (shown[i] == (night ? lit[cy][cx] : map.world[cy][cx])) continue;
@@ -711,7 +765,7 @@ static void take_overlay(void)
         different++;
     }
     overlay_valid = different*4 < seen;
-    overlay_key = map_key(shown, tags);
+    overlay_key = map_key(shown, tags, 0);
     overlay_at = host_us();
     overlay_x = inset_x;
     overlay_y = inset_y;
@@ -1166,9 +1220,11 @@ static void draw_ui(CPU *cpu, int x, int y, int page)
     wide_vga_mark(1);
     push16(&guest, 1);
     call_view(icons, 1);
+    wide_vga_mask(page, box);        /* (the icons, till the box is in) */
     push32(&guest, 1);
     call_view(status, 2);
     wide_vga_mask(page, map.ui);
+    for (int i = 0; i < 64000; i++) box[i] = map.ui[i] && !box[i];
     wide_vga_page(page, map.ui_colour);
 }
 
@@ -1247,7 +1303,8 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
         drawn = draw_world(cpu, x, y, region, page, tick);
         if (drawn && check_stale) compare_fresh(cpu, page, tick);
         if (drawn) light_world(cpu, world_left, world_top);
-        if (ui) draw_ui(cpu, x, y, page);
+        if (ui || (drawn && box_wanted)) { box_known = 0; draw_ui(cpu, x, y, page); if (one_picture) take_status(); }
+        box_wanted = 0;
         if (drawn && centre_fresh) take_overlay();   /* (after the interface's layers: they are not marks) */
     }
     wide_vga_end();
@@ -1323,7 +1380,14 @@ static uint32_t live_map_key(void)
 {
     static uint8_t shown[64000], tags[64000];
     wide_vga_live(shown, tags);
-    return map_key(shown, tags);
+    return map_key(shown, tags, 1);
+}
+
+static int box_differs(void)
+{
+    static uint8_t shown[64000], tags[64000];
+    wide_vga_live(shown, tags);
+    return box_changed(shown, tags);
 }
 
 static void figures_when_still(CPU *cpu)
@@ -1342,6 +1406,7 @@ static void figures_when_still(CPU *cpu)
         uint32_t key = one_picture ? live_map_key() : 0;
         centre_wanted = key != centre_seen;
         centre_seen = key;
+        box_wanted = centre_wanted && box_differs();
         redraw(cpu, map.camera_x, map.camera_y, region, map.page, 0, 1);
         /* (a redraw takes at most a third of the game's time: Tyr's street
          * keeps all of Ravager's pages busy, about 9 ms each) */
@@ -1991,7 +2056,7 @@ static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t
         int ox = x - overlay_x, oy = y - overlay_y;
         /* (not where the game's pointer is now: ours is drawn there, as over the live centre) */
         int i = oy*320+ox;
-        if (ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[i] && !map.ui[i] && !pointer[i])
+        if (ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[i] && (!map.ui[i] || box[i]) && !pointer[i])
             colour = pal[overlay_colour[i]];
     }
     if (labels_on && x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200) {
@@ -2085,9 +2150,14 @@ static void set_fallback_scale(int q)
 static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
 {
     scale_world(rgba, pal, live, pointer, 0, 0);
+    static uint64_t changed_at;
+    int changed = box_known && box_changed(live, pointer), hold;
+    if (!changed) changed_at = 0;
+    else if (!changed_at) changed_at = host_us();
+    hold = box_known && (!changed || host_us() - changed_at < BOX_HOLD_US);
     for (int i = 0; i < 64000; i++) {
         if (!map.ui[i]) continue;
-        unsigned colour = pointer[i] || centre_from_pass ? map.ui_colour[i] : live[i];
+        unsigned colour = pointer[i] || centre_from_pass ? map.ui_colour[i] : hold && box[i] ? box_under[i] : live[i];
         block(rgba, UI_LEFT + (i % 320)*5, UI_TOP + (i / 320)*5, 5, pal[colour]);
     }
 }
@@ -2135,7 +2205,7 @@ static void live_fallback_check(const uint8_t *live, const uint8_t *tags)
 {
     int was = live_fallback;
     live_fallback = one_picture && map.ready && host_us() - overlay_at >= LIVE_FALLBACK_US &&
-                    map_key(live, tags) != overlay_key;
+                    map_key(live, tags, 0) != overlay_key;
     if (stats && live_fallback != was) fprintf(stderr, "[wide-centre] live page shown: %d\n", live_fallback);
 }
 
