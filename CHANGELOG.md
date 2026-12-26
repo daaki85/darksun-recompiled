@@ -464,7 +464,7 @@ for them is said, where one of them started by itself or was passed over, and St
 `tests/unit/test_mod_beside.py`, `test_carry_mod.py`. An older one is asked about wherever it is, also under
 another name, or where the program is unzipped into it, or where `mod=` names it (#442), or where the mod of an earlier release of this program lies. If the folder that was yours isn't there, as on a drive that is off, a
 message says so. A newer mod of your own beside the program gets your files the same way; one of the same version that you never played is passed over. The
-picker and `--obsidian` start the same mod.
+picker and `--obsidian` start the same mod. Enter held down on the picker answers no question after it.
 
 ## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)
 

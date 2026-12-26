@@ -194,6 +194,15 @@ class ModBeside(unittest.TestCase):
         self.assertNotIn(' is in ', self.pick())
 
     @unittest.skipUnless(shutil.which('Xvfb') and shutil.which('xdotool'), 'needs Xvfb and xdotool')
+    def test_enter_held_down_answers_one_question(self):
+        """It answered the next ones too, before anybody saw them: SDL forgets the keys that are down as a window goes."""
+        campaign, tried, copy, own = self.several()
+        self.pick(tools=True, pick=3)
+        log = self.in_a_window(own, [('[picker] up', ['hold Return']), ('is in ' + str(copy), ['Down', 'hold Return']), ('[list] ', ['Return'])])
+        self.assertEqual([('[list] ' in text, '[ask] ' in text) for text in self.held], [(False, False)] * 2)     # (an answer is told as its key is let go)
+        self.assertIn(f'[list] {tried}\n', log)
+
+    @unittest.skipUnless(shutil.which('Xvfb') and shutil.which('xdotool'), 'needs Xvfb and xdotool')
     def test_the_old_version_that_starts_is_the_one_picked(self):
         campaign, tried, copy, own = self.several()
         self.pick(tools=True, pick=3)
@@ -496,7 +505,8 @@ FILE *fopen(const char *at, const char *how) { return fails(at) ? NULL : REAL(fo
 
         def tool(*args):
             return subprocess.run(['xdotool', *args], env=env, capture_output=True, text=True).stdout
-        end = time.time() + 40
+        end, held = time.time() + 40, []
+        self.held = held
         for after, keys in steps:
             while after not in log.read_text() and time.time() < end:
                 time.sleep(0.1)
@@ -504,7 +514,13 @@ FILE *fopen(const char *at, const char *how) { return fails(at) ? NULL : REAL(fo
             while log.stat().st_size == size and time.time() < end:      # (a window just made may miss them all)
                 time.sleep(1)
                 for key in keys:
-                    tool('key', key)
+                    if key.startswith('hold '):
+                        tool('keydown', key[5:])
+                        time.sleep(2)
+                        held.append(log.read_text())
+                        tool('keyup', key[5:])
+                    else:
+                        tool('key', key)
                     time.sleep(0.1)
                 time.sleep(0.5)
         while not (starts / 'called.json').exists() and time.time() < end:
