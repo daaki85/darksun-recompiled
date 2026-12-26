@@ -562,6 +562,7 @@ jobs:
           python -c "
           import sys; sys.path.insert(0, sys.argv[1])
           from dsloader import launch, ravager
+          launch.RECOMPILED_NOW = 'dsun'  # (what the edition changes in the program for Dark Sun Recompiled alone)
           sys.exit(launch.prepare_patched_game(sys.argv[2]) or ravager.prepare(sys.argv[3], sys.argv[1] + '\\\\dos', launch.load_settings(), sys.argv[2]) and 1 or 0)
           " "$M" "$G1" "$G2"
           cd rel/darksun-recompiled
