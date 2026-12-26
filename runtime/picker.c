@@ -521,6 +521,16 @@ static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *row
     SDL_RenderPresent(r);
 }
 
+/* The key that chose is let go before its window goes: SDL forgets the keys that are down as a window goes, so the first repeat of one
+ * still held was a new press in the next window, and answered a question nobody had seen. (The window keeps the keyboard meanwhile; if
+ * it loses it, the key counts as up.) */
+static void key_let_go(SDL_Scancode key)
+{
+    const Uint8 *down = SDL_GetKeyboardState(NULL);
+    SDL_Event ev;
+    while (down[key] && SDL_WaitEventTimeout(&ev, 10000)) {}
+}
+
 int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
 {
     *rebuild = 0;
@@ -596,6 +606,7 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
             else if (k == SDLK_DOWN || k == SDLK_TAB) lit = (lit + 1) % n;
             else if (k >= SDLK_1 && k < SDLK_1 + n) lit = (int)(k - SDLK_1);
             else if (k >= SDLK_KP_1 && k < SDLK_KP_1 + n) lit = (int)(k - SDLK_KP_1);
+            if (chosen != -2) key_let_go(ev.key.keysym.scancode);
             break; }
         }
         hand_pointer(hover >= 0);
@@ -824,6 +835,7 @@ static int dialog(const char *game, int mod, const char *title, const char *body
             else if (list.n && (key == SDLK_LEFT || key == SDLK_RIGHT || key == SDLK_TAB)) lit = lit < k - 1 ? lit + 1 : lit < k ? home + list.first : 0;
             else if (key == SDLK_LEFT) lit = (lit + 1) % k;
             else if (key == SDLK_RIGHT || key == SDLK_TAB) lit = (lit + k - 1) % k;
+            if (chosen != -2) key_let_go(ev.key.keysym.scancode);
             break; }
         case SDL_MOUSEWHEEL:
             if (list.n > LIST_ROWS && ev.wheel.y) {
