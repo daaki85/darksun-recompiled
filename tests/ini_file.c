@@ -5,6 +5,7 @@
 #include <assert.h>
 #include <signal.h>
 #include <sys/resource.h>
+#include <unistd.h>
 
 static char text[65536];
 static void put(const char *path, const char *s) { FILE *f = fopen(path, "w"); assert(f); fputs(s, f); fclose(f); }
@@ -51,6 +52,13 @@ int main(int argc, char **argv)
     setrlimit(RLIMIT_FSIZE, &all);
     assert(!wrote && !strcmp(get(path), before));
     free(before);
+    /* the new file's name taken by a link: what it leads to stays as it is */
+    char fresh[1500], other[1500];
+    snprintf(fresh, sizeof fresh, "%s.new", path); snprintf(other, sizeof other, "%s.other", path);
+    put(other, "a save");
+    assert(!symlink(other, fresh) && ini_set(path, "zoom", "4") && strstr(get(path), "zoom=4\n"));
+    FILE *f = fopen(other, "r"); assert(f && fgets(text, sizeof text, f) && !strcmp(text, "a save"));
+    fclose(f); remove(other);
     remove(path);
     puts("dsun.ini tests passed");
     return 0;
