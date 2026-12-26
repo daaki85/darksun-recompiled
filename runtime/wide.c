@@ -1158,12 +1158,26 @@ static void owe_map(CPU *cpu, int x, int y, int region, int page)
     owed.var_y = (int16_t)mem_read16(cpu, ds, camera+2);
 }
 
+/* The last whole map and where it lies in its crop, kept while a pass draws over it: one that gives up
+ * leaves half a map, maybe at another zoom or place, and the old one is put back. */
+static void keep_map(int restore)
+{
+    static uint8_t world[WIDE_H][WIDE_W], visible[WIDE_H][WIDE_W], kept_lit[WIDE_H][WIDE_W];
+    static int was[8];
+    int *now[] = { &zoom, &crop_w, &crop_h, &world_left, &world_top, &inset_x, &inset_y, &night };
+    for (int i = 0; i < 8; i++) if (restore) *now[i] = was[i]; else was[i] = *now[i];
+    memcpy(restore ? map.world : world, restore ? world : map.world, sizeof world);
+    memcpy(restore ? map.visible : visible, restore ? visible : map.visible, sizeof visible);
+    if (night) memcpy(restore ? lit : kept_lit, restore ? kept_lit : lit, sizeof lit);
+}
+
 /* The map pages (and with ui the interface layers) from the game's state
  * now, on a private copy of it. Called with the lock held. */
 static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tick)
 {
     pages = 0;
-    int kept = retained && map.region == region && SDL_AtomicGet(&zoom_wanted) == zoom;
+    int kept = !tick && retained && map.region == region;
+    if (kept) keep_map(0);
     int budget = g_recomp_tick_budget, interrupt_depth = g_in_int;
     uint16_t enter_ip = recomp_enter_ip;
     uint64_t start = stats ? host_us() : 0;
@@ -1188,14 +1202,15 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
     g_recomp_tick_budget = budget;
     /* A tick's pass that gave up leaves the cache as the last redraw
      * drew it: keep showing it, and draw it all at the next flip. A flip's
-     * leaves the map to the plain picture, and the cache, if it is this
-     * area's, to dim behind a window that opens meanwhile (a talk box stood
-     * on black). */
+     * leaves the map to the plain picture, and the last whole one, if it is
+     * this area's, to dim behind a window that opens meanwhile (a talk box
+     * stood on black). */
     int abandoned_tick = tick && failure;
     map.partial = failure != NULL;
     if (!abandoned_tick) {
         map.ready = !failure;
         retained = !failure || kept;
+        if (failure && kept) keep_map(1);
     }
     if (failure) {
         owe_map(cpu, x, y, region, page);
@@ -1230,20 +1245,11 @@ static void zoom_when_still(CPU *cpu)
     if (map.ready && !map.partial && !fallback && mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
         x == map.var_x && y == map.var_y && region == map.region) {
         x = map.camera_x; y = map.camera_y;
-        /* A pass that gives up here would leave half a cache at another
-         * zoom, and the plain picture shown until the next flip: keep the
-         * map as it was instead, at its zoom, for the flip to redo. */
-        static uint8_t kept_world[WIDE_H][WIDE_W], kept_visible[WIDE_H][WIDE_W];
-        int was[] = { zoom, crop_w, crop_h, world_left, world_top, inset_x, inset_y };
-        memcpy(kept_world, map.world, sizeof kept_world);
-        memcpy(kept_visible, map.visible, sizeof kept_visible);
+        /* A pass that gives up here leaves the map as it was, at its zoom
+         * (keep_map): go on showing that, for the flip to redo. */
         redraw(cpu, x, y, region, map.page, 0, 0);
         if (failure) {
-            zoom = was[0]; crop_w = was[1]; crop_h = was[2];
-            world_left = was[3]; world_top = was[4]; inset_x = was[5]; inset_y = was[6];
-            memcpy(map.world, kept_world, sizeof kept_world);
-            memcpy(map.visible, kept_visible, sizeof kept_visible);
-            map.ready = retained = 1;
+            map.ready = retained;
             map.partial = 0;
             zoom_tick_failed = wanted;
         }

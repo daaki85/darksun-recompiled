@@ -187,6 +187,23 @@ int main(void)
         assert(map.ready && zoom == 20 && zoom_tick_failed == 8);
         slow = 0;
         assert(still(3300) && zoom == 8);
+
+        SDL_AtomicSet(&zoom_wanted, 12);            /* (a new zoom that gives up at a flip, before any tick: the last map,
+                                                     * at its own zoom and place, stays to dim behind a window) */
+        int place[] = { zoom, crop_w, crop_h, world_left, world_top, inset_x, inset_y };
+        static uint8_t whole[sizeof map.world];
+        memset(map.world, 9, sizeof map.world);
+        memcpy(whole, map.world, sizeof whole);
+        word(camera, 672);
+        slow = 100000000;
+        wide_flip(&cpu);
+        int kept_place[] = { zoom, crop_w, crop_h, world_left, world_top, inset_x, inset_y };
+        assert(!map.ready && retained && map.region == 5);
+        assert(!memcmp(place, kept_place, sizeof place) && !memcmp(whole, map.world, sizeof whole));
+        slow = 0;
+        assert(still(200000) && zoom == 12);
+        SDL_AtomicSet(&zoom_wanted, 8);
+        assert(still(200) && zoom == 8);
         word(camera, 640);
         map.ready = 0;
         SDL_AtomicSet(&zoom_wanted, 12);
