@@ -951,52 +951,24 @@ static int runs_from(const char *root, char *out, size_t size)
     return whole_path(root, out, size);
 }
 
-/* Some of the player's files can't be put in TO, the new version's folder, now (carry_mod.py's 5): does the player start
- * it without them? A drive that is gone for good must not keep them from playing. */
-static int start_unfinished(int headless, const GameDesc *g, const char *to)
-{
-    static const char title[] = "Your files aren't all copied yet";
-    char body[800];
-    snprintf(body, sizeof body, "Some of them couldn't be put in the new version's folder. Nothing is lost.\n"
-             "* The disk may be full, the folder locked or a drive not connected. Put that right, then try again.\n"
-             "* Start anyway plays without them for now. The next start tries again.\n* The folder is %.300s.", to);
-    fprintf(stderr, "[say] %s: %s\n", title, body);
-    return !headless && picker_tell(g ? g->title : NULL, g != NULL, title, body, "Start anyway") == 1;
-}
-
-/* The rest of a copy from an older mod that was cut off once it was decided (carry_mod.py's READY), whatever is beside
- * the program by now: before ROOT, the mod that came with it, starts without the player's files. */
-enum { NOT_TO_START, ALL_THERE, WITHOUT_SOME };
-static int copy_gone_on_with(const char *root, const GameDesc *g, int headless)
-{
-    char to[1300], ready[1400];
-    if (!runs_from(root, to, sizeof to)) return ALL_THERE;
-    snprintf(ready, sizeof ready, "%s/carrying-over-ready.json", to);
-    const char *args[] = { "--to", to, NULL };
-    if (file_size(ready) < 0 || !run_loader_tool("carry_mod.py", args)) return ALL_THERE;
-    return start_unfinished(headless, g, to) ? WITHOUT_SOME : NOT_TO_START;
-}
-
 /* The mod that came with this program, ROOT, is about to start for the first time with an older one unzipped beside
  * it, which holds the player's options, Journal and named saves: the player says which one to play. The program's
- * own then gets what is the player's in the other (tools/carry_mod.py), and notes that folder, so it is asked once;
- * the older one is remembered in dsun.ini, as one named there by hand. The mod's folder to start, or NULL for Back. */
+ * own then gets what is the player's in the other (tools/carry_mod.py), which notes that folder once every file is there:
+ * until then each start asks. The older one is remembered in dsun.ini, as one named there by hand. The mod's folder to
+ * start, or NULL for Back. */
 static const char *settle_older_mod(const char *root, const GameDesc *g)
 {
     static char older[1300];
-    char old[24], ours[24], note[1400], body[700], line[1400];
+    char old[24], ours[24], note[1400], body[900], line[1400];
     char to[1300];
     if (!root || !came_with(root)) return root;
-    int gone_on = copy_gone_on_with(root, g, 0);
-    if (gone_on == NOT_TO_START) return NULL;
-    if (gone_on == WITHOUT_SOME) return root;        /* (the player chose the new version: not asked again) */
     if (!g_older_mod[0] || !older_than_ours(g_older_mod, old, ours) || !whole_path(g_older_mod, older, sizeof older)
         || !runs_from(root, to, sizeof to)) return root;
     snprintf(note, sizeof note, "%s/carried-over.txt", to);
     FILE *f = fopen(note, "r");
     int done = 0;
     while (f && !done && fgets(line, sizeof line, f)) {
-        size_t n = strcspn(line, "\n");              /* (a line cut off as it was written is none) */
+        size_t n = strcspn(line, "\n");              /* (one cut off as it was written is none, nor with a zero after it) */
         done = line[n] && n == strlen(older) && !memcmp(line, older, n);
     }
     if (f) fclose(f);
@@ -1011,8 +983,21 @@ static const char *settle_older_mod(const char *root, const GameDesc *g)
     if (c == 2) { remember("mod", older); return older; }
     char done_line[2 * sizeof older] = "";           /* (in hex: the note is compared byte for byte, whatever the code page) */
     for (size_t i = 0; older[i]; i++) snprintf(done_line + 2 * i, 3, "%02x", (unsigned char)older[i]);
-    const char *args[] = { "--from", older, "--to", to, "--done", done_line, NULL };
+    const char *args[10] = { "--from", older, "--to", to, "--done", done_line };
+    int n = 6;
+    if (g_have_data) { args[n++] = "--mod"; args[n++] = root; }
     int failed = run_loader_tool("carry_mod.py", args);
+    if (failed == 5) {                               /* (a link to a drive that is off: the old one's folder of saves, say) */
+        static const char title[] = "Some of your files can't be reached";
+        snprintf(body, sizeof body, "%s keeps them on a drive that isn't connected.\n* Connect the drive, then try again.\n"
+                 "* Start anyway copies the rest and plays without them. The next start asks again.\n"
+                 "* If the drive is gone for good, remove the link to it.\n* The folder is %.300s.", old, older);
+        fprintf(stderr, "[say] %s: %s\n", title, body);
+        if (c < 0 || picker_tell(g ? g->title : NULL, g != NULL, title, body, "Start anyway") != 1) return NULL;
+        args[n] = "--rest";                          /* (a drive that is gone must not keep them from playing) */
+        failed = run_loader_tool("carry_mod.py", args);
+        if (failed == 5) return root;
+    }
     if (failed == 3) {                               /* (the older one's own saves are still to be put back: #396) */
         snprintf(body, sizeof body, "A map's test in %s ended early, so your own saves aren't back yet. %s starts now and puts them back.\n"
                  "* Then close it, start this program again and choose New version.", old, old);
@@ -1020,12 +1005,11 @@ static const char *settle_older_mod(const char *root, const GameDesc *g)
         return older;
     }
     if (failed == 4) {
-        snprintf(body, sizeof body, "%s is still open, or another program is using its files. Nothing was copied.\n"
+        snprintf(body, sizeof body, "%s is still open, or another program is using its files. Yours aren't copied yet.\n"
                  "* Close %s and its game, then try again.", old, old);
         tell_player(c < 0, g, "Close the old version first", body, NULL);
         return NULL;
     }
-    if (failed == 5) return start_unfinished(c < 0, g, to) ? root : NULL;
     if (failed) {
         snprintf(body, sizeof body, "The disk may be full, or a folder locked. %s starts this time, with your files as they were.\n"
                  "* Free some room or unlock the folder, then start this program again.\n* The folder is %.300s.", old, to);
@@ -1067,7 +1051,6 @@ static int play_obsidian(const char *game_dir, int headless)
                     "* Unzip the release again, whole.", NULL);
         return 1;
     }
-    if (copy_gone_on_with(bundled_mod(), g, headless) == NOT_TO_START) return 1;
     const char *other = other_game(sequel);
     tell_loader(other);
     if (!g_have_data) {                              /* (the program's own folder: the mod runs where it is) */
