@@ -274,6 +274,7 @@ def main(argv=None):
     quote_site = None
     sheet_sites = {}
     flight_steps = {}
+    store_ways = set()
     if TAG in ('ds1', 'ds1o', 'ds2', 'ds2o'):
         sequel = TAG.startswith('ds2')
         damage = (img.layout.get('tsr') or {}).get('inventory_damage', {})
@@ -288,6 +289,15 @@ def main(argv=None):
                 delta = module['seg'] * 16 - module['file']
                 if img.mem[delta+step:delta+step+7] == bytes.fromhex('83 46 f8 04 c4 5e fc'):
                     flight_steps[delta+flight] = step - module['file']
+        # The two ways into the game's picture memory: a picture read back from the store, and one
+        # looked up or read anew. Either makes room first, moving the other pictures down over the
+        # gaps before their addresses follow, so a map pass begun in there reads pictures that are
+        # not where the table says (wide_store_scope in runtime/wide.c).
+        for off, code in (((0x24FF7, '55 8b ec 83 ec 04 8b 56 06'), (0x25368, '55 8b ec 83 ec 08 56 80 7e 08 00')) if sequel else
+                          ((0x2096A, '55 8b ec 83 ec 04 8b 56 06'), (0x20BA6, '55 8b ec 83 ec 08 56 57 8b 7e 06'))):
+            code = bytes.fromhex(code)
+            if img.mem[res_base+off:res_base+off+len(code)] == code:
+                store_ways.add(res_base + off)
         # Ravager also services an open inventory from its outer event pump.
         if sequel and shop_waits:
             poll = res_base + 0x2A42F
@@ -559,6 +569,10 @@ def main(argv=None):
             body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__frame(CPU *cpu)', 1)
             body += (f'\nvoid {name}(CPU *cpu) {{ port_out8(cpu, PORT_RAVAGER_FRAME, {kind}); '
                      f'{name}__frame(cpu); port_out8(cpu, PORT_RAVAGER_FRAME, 0); }}')
+        if lin in store_ways:
+            body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__store(CPU *cpu)', 1)
+            body += (f'\nvoid {name}(CPU *cpu) {{ port_out8(cpu, PORT_PICTURE_STORE, 1); {name}__store(cpu); '
+                     f'port_out8(cpu, PORT_PICTURE_STORE, 0); }}')
         if TAG in ('ds2', 'ds2o') and lin - res_base in (0x14087, 0x14F52, 0x1708A):
             port = 'PORT_RAVAGER_TILE' if lin == res_base + 0x1708A else 'PORT_RAVAGER_PLNR'
             # The host accepts a bounded blit only while drawing the
