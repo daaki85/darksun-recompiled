@@ -278,6 +278,7 @@ static const World *world;
 
 static void make(const World *w)
 {
+    restart();                                       /* (Windows removes no file that is open) */
     empty(G); empty(S);
     for (int i = 0; i < 4 && w->file[i].name; i++) {
 #ifndef _WIN32
@@ -393,7 +394,7 @@ static void every_fault(const World *w, const char *steps)
 /* ---- one by one ---- */
 #define IS(folder, name, text) do { const char *t_ = get(folder, name); if (!t_ || strcmp(t_, text)) { fprintf(stderr, "own_saves.c:%d: %s is %s, not %s\n", __LINE__, name, t_ ? t_ : "not there", text); exit(1); } } while (0)
 #define GONE(folder, name) assert(!get(folder, name))
-static void afresh(int saves_folder) { empty(G); empty(S); dos_saves_dir(saves_folder ? S : NULL); restart(); }
+static void afresh(int saves_folder) { restart(); empty(G); empty(S); dos_saves_dir(saves_folder ? S : NULL); }
 static int all(const char *steps) { return play(steps, 99); }
 
 static void one_by_one(void)
@@ -596,7 +597,7 @@ int main(void)
     dos_init(&cpu);
     one_by_one();
     for (asks = 0; asks < 2; asks++, g_save_refused = player) for (int w = 0; w < N(WORLDS); w++) for (int p = 0; p < N(PLAYS); p++) every_fault(&WORLDS[w], PLAYS[p]);
-    empty(G); empty(S); rmdir(G); rmdir(S); rmdir(top);
+    restart(); empty(G); empty(S); rmdir(G); rmdir(S); rmdir(top);
     if (faults) { fprintf(stderr, "own saves: %d of %d faults broke a promise\n", faults, tried); return 1; }
     printf("own saves tests passed (%d faults)\n", tried);
     return 0;
