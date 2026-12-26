@@ -132,6 +132,15 @@ while nothing changes, every half second, as `[wide-quiet] [wide-stale]`:
 in the thieves' fight 397 of 737 such checks found up to 147 stale pixels
 before, 0 of 733 after.
 
+The Obsidian Edition's figures move while they stand, on this program alone (its `idle.py`): the game then flips
+some nine times a second for as long as one is in view. The four pages meet in the middle of the picture, where the party
+is, so one wyvern there had all four drawn at every flip: 28% of the game's time on a slow computer, and a crowd of 15 took 49% and
+slowed the game's clock from 96 to 70 a second. With the camera still, `draw_close_views` now draws only what
+changed, by as few 320×200 views as cover it, each set where the figures are (whole pages when one box is
+bigger than a view), and one page in turn every 200 ms (`PAGE_TURN_US`). The same wyvern takes 8% of the time, with the
+clock at 96, and the crowd's clock is at 82 to 90; Wake of the Ravager's fight went from 59% to 29%, its clock from 88 to 95.
+Both games had 0 stale pixels in every check (`DS_WIDE_CHECK_STALE`).
+
 The tick redraws, and the zoom's redraw at rest, run only while the game's
 own code runs outside its interrupts (`bios_game_level`). With the Obsidian
 Edition the helper's INT 21h EXEC stays open the whole game, so that counts

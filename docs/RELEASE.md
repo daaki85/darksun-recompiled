@@ -88,8 +88,8 @@ or, where a tag can't be pushed (a cloud session), start the workflow by hand on
 as its `release_tag` (`gh api repos/daaki85/darksun-recompiled/actions/workflows/build.yml/dispatches
 -f ref=main -f inputs[release_tag]=vX.Y`): the release then makes the tag on that commit.
 
-After every job that tests has passed (`linux` with the regression suite, `windows` and
-`linux-release-smoke`), the workflow's `publish` job publishes the Windows zip, the Linux tarball and
+After every job that tests has passed (`linux` with the regression suite, `windows`,
+`linux-release-smoke` and `linux-release-mod`), the workflow's `publish` job publishes the Windows zip, the Linux tarball and
 the AppImage from the tagged commit, with `docs/releases/<tag>.md` as the release text: merge that file
 before tagging, or the job stops. It then tells Decomp Buddy, which lists the project from
 `.decompbuddy.json` (keep its description and status in step with the README's).
@@ -112,7 +112,9 @@ The `build` workflow (`.github/workflows/build.yml`) runs two sizes of checks:
   the fountain ambush replayed to check the free memory at Ester's Curse (`tests/curse_memory.py`), each game left by its own
   menu with its window kept (`tests/quit_window.py`), the timed Shattered Lands walk
   (`tools/bench_wide.py`), the program with no game built in building Shattered Lands' module, the Linux
-  release's starts (Ubuntu and Fedora) and builds of Shattered Lands with its bundled tools, the
+  release's starts (Ubuntu and Fedora) and builds of Shattered Lands with its bundled tools, both games
+  with the Obsidian Edition built from the Linux tarball and played to their first scenes
+  (`tools/linux_release_mod.sh`), the
   Windows zip with its Defender scan, and on Windows the
   packaged picker finding the mod (`tests/release_mod_search.py`), the
   first starts of Shattered Lands (GCC) and of both games with the Obsidian Edition, and the mod the

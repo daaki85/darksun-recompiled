@@ -83,6 +83,7 @@ Edition 2.22.0:
 
 - The mod comes with the program, and so does the Python it needs.
 - Both games can be played with a game controller.
+- With the mod, creatures and people move while they stand: wyverns flap their wings and people breathe.
 - The mod's new screens open over the game here too: its game menu, the Journal, a world map to travel by and the
   ADD list with a card of the character.
 - Arrows, thrown weapons and spell bolts are seen in flight, and the wide view stays on in fights and when the computer is
