@@ -1,6 +1,7 @@
 """The player's files carried from an older Obsidian Edition: the rules A to F at the top of tools/carry_mod.py, held
 with the copy stopped, or met by another program, at every line it runs."""
 import contextlib
+import gc
 import errno
 import io
 import itertools
@@ -1018,6 +1019,7 @@ class CarryMod(unittest.TestCase):
             old, other, new = self.several()
             with contextlib.suppress(Stop):
                 both(old, other, new, At(n, stop))
+            gc.collect()                                                 # (a stop closes all; Windows replaces no file that is open)
             self.assertEqual(self.noted(old, new), self.noted(other, new), n)
             if not self.noted(old, new):
                 replace(old, {SAVE: 'played on'})
