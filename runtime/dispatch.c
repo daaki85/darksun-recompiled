@@ -315,7 +315,7 @@ int recomp_dispatch(CPU *cpu, unsigned seg, unsigned off)
         note_miss(lin);
         return 0;
     }
-    if (++g_depth > 2000) fatal("dispatch nested %d deep at %05X", g_depth, lin);
+    if (++g_depth > 2000) { dispatch_backtrace(); fatal("dispatch nested %d deep at %05X", g_depth, lin); }
     fn(cpu);
     g_depth--;
     return 1;

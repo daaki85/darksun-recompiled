@@ -4,6 +4,37 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The game's clock keeps its time in a crowd** (both games). While the wide map draws moving figures the game stands still for a moment, and the
+clock lost what went past a 50th of a second: with the mod's figures moving in the slave pens *Shattered Lands* ran at 95 of its 96 ticks a second, and
+at 78 on a busy computer. It now makes up as much as a tenth of a second each time: 96, and 92 on the busy one; *Wake of the Ravager* there went
+from 83 to 96 (#413). **Dev**: `PIT_CATCH_UP` in `runtime/bios.c`, `ticks` in `tests/bios_text.c`; `DS_TRACE_IRQ` tells the ticks lost.
+
+**The edges of the wide map keep up with the game** (both games). With the camera still, the map is drawn anew a part at a time, and at some
+steady speeds the same few parts got every turn: what changed near the picture's edges could stay as it was until the camera moved (#411).
+Now each part has its turn, whatever the speed. For the first moments after a load or a closed window, shadows and other pictures could be
+missing there too, and a strip of wall beside a figure could flicker (#412). **Dev**: `draw_world` and `draw_close_views` in `runtime/wide.c`;
+`page_turns`, `settles` and `close_view_edge` in `tests/wide_rest.c`; [the measurements](docs/SHATTERED-LANDS-WIDE.md#figures-in-the-outer-map).
+
+**Dev: the checks run on several machines at once.** One Linux machine built the program and then ran every test in a row, 30 to 40 minutes.
+Now one builds it and hands it, encrypted, to six that share the tests, and the `linux` job fails unless every case of the suite ran in exactly one of
+them ([RELEASE](docs/RELEASE.md#the-checks)). `tools/ci_bundle.sh`, `--part`, `--counts` and `--total` in `tests/run.py`, `tests/unit/test_ci_bundle.py`.
+
+**The status box keeps its own words in a fight** (both games). A blow's red splash, its number or a "Miss" that fell where the game's small
+view has its status box showed a second time, much bigger, on the wide view's box, and was cut off on the map (#382). They now stay off the box
+and show whole over the one who is hit. **Dev**: `take_status`, `box_mark` and `box_changed` in `runtime/wide.c`, `status_box` in `tests/wide_rest.c`.
+
+**Beasts and people move while they stand** (both games, with the mod). A wyvern keeps its wings going where it stands and most people
+breathe; **A** stops it. Each of their drawings slides into the next, so a chest or a head no longer jumps by a dot; whoever walks or fights stays
+as sharp as before. With the camera still, the wide map now draws only the parts around what changed: a crowd of 15 such figures took
+half of the game's time before, and slowed its clock. **Dev**: `draw_close_views` and `ease_figures` in `runtime/wide.c`, `runtime/wide_ease.h`; the mod's figures are for this program alone, so
+`tools/build_mod.sh` and the build check tell its Loader so (`launch.RECOMPILED_NOW`).
+
+**The Obsidian Edition needs both games.** The mod now takes pictures from the files of both, so it starts only with *Shattered Lands* and
+*Wake of the Ravager* both on the computer, whichever one you play. The picker says which one is missing; a click asks for its folder, and a
+GOG, Steam or original disc copy will do. Nothing is started or changed until it is found, saves included. The games without the mod still need only
+themselves. **Dev**: `other_game`, `ask_other_game` and `DS_OTHER_GAME` in `runtime/main.c`
+([DESIGN](docs/DESIGN.md#both-games-for-the-mod)); the mod's two tiles in `recomplauncher.json` take both folders; `tests/unit/test_start_mod.py`.
+
 **Wake's opening no longer stops while the narrator speaks**. On a slow computer, or in a build made without optimization, the opening
 of Wake of the Ravager could stay on the dragon's picture for ever: START GAME never reached Tyr. The narrator's voice is played in pieces, and the
 sound card's call for the next piece was looked for only at moments when the game had such calls switched off. A call that finds them
@@ -25,6 +56,7 @@ drawing give up for some other reason, the game goes on drawing the map, and the
 **Travel by the world map** (both games). In the mod's world map a click on a place the party has been to shows how far it is, and TRAVEL
 takes it there, area by area, with the hours on the calendar; foes who see it on the way stop the trip. The map lights up the place under
 the pointer. **Dev**: the entry lists of the mod's new helpers (`entries/`); no code of this program but the pages' buttons below.
+
 
 **The wide map stays on a busy computer** (both games). When other programs held the computer for a moment, one drawing of the map could take
 over half a second, and the wide view gave way to the small picture with plain borders. On a still map, such as a fight waiting for your move, it stayed
@@ -379,6 +411,26 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   resize it. The minimise and close buttons disappear with the bar in full screen.
 - The picker, questions, messages and Building window keep their stone outlines without a bar.
   The picker has an Exit button and keeps the sun black while the desktop shows through above its fire.
+
+**Files from somebody else can do less harm** (both games). The program ran a game's compiled code from a `build` folder in the folder it was started
+from, and took an Obsidian Edition from there too, before its own: started in a downloaded or shared folder, it could run a stranger's program. Now it looks
+only beside itself and in its data folder. A damaged or tampered CD image (`game.gog`) can't write files outside the game's `cd` folder any more: it is
+refused, and the message says to reinstall the game. The mod's list of files can't name one outside the mod's folder. And a game's call that reads or
+writes past the end of its memory moves only the bytes that fit. Nothing needs building again. **Dev**: `module_root` and `checkout_root` in `runtime/build.c`, `mod_place` in
+`runtime/main.c`, `plain_name` in `runtime/iso.c`, `guest_room` and `dos_canonical` in `runtime/dos.c` (a name's last dots and spaces are dropped, as DOS does;
+Windows' device names are no files: `runtime/safe_names.h`), `inside` in `tools/start_mod.py`, each with its tests.
+
+**An older Obsidian Edition beside the program no longer starts in the new one's place** (both games). Unzipped beside the folder of the 2.21.7 you had,
+0.3.0 would have started 2.21.7 and not said so. The first OBSIDIAN EDITION button now asks which to play. The new one first copies your settings, Journal,
+named saves, the items made for a party taken to Wake of the Ravager, saves kept from a map's test, and your own areas from the old folder, which stays as it is. It asks until every file
+is found in the new folder, the same byte for byte: nothing else is remembered between two starts, so a copy that was cut off, or files lost or changed on the way,
+are made good by the next one (#395, #410, #414, #417, #425, #426, #428 to #431, #433). Nothing in the new folder is written over, moved or removed (#399, #409, #415, #423),
+and nothing is copied while the old version plays or writes a file (#416, #427). Saves on a drive that isn't connected are not taken for none: a message says so, and
+Start anyway plays without them for now (#424). Folders from Windows with names in another case count too (#432). After a map's test that was cut short, the old one
+starts first, to put your own saves back (#396). With a data folder, an update no longer takes saves that wait to be put back for the mod's own files (#422),
+nor an area of yours that has the name of a new one. Keep the old one, and the
+picker shows its version. **Dev**: `mod_place`, `older_than_ours` (by `__version__`) and `settle_older_mod` in `runtime/main.c`, `tools/carry_mod.py`;
+`tests/unit/test_mod_beside.py`, `test_carry_mod.py`. A mod named by `mod=`, one the program is unzipped into, and a developer's checkout are used as before.
 
 ## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)
 

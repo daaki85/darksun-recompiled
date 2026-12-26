@@ -11,7 +11,7 @@ whole screen (PIL's ImageGrab). After windows_loader_play.py has built the mod's
 3. dsun.exe again, 1 and Return, while that game runs: the "A game is already running" box.
 
     python tests/windows_desktop_check.py --dsun rel/darksun-recompiled/dsun.exe \\
-        --mod mod/obsidian-edition --sl-dir game/ds1 --out out/desktop
+        --mod mod/obsidian-edition --sl-dir game/ds1 --rav-dir game/ds2 --out out/desktop
 
 OUT gets NN-<what>.png (the whole screen: the game's pictures, so only ever encrypted) and
 windows.txt (each step's visible windows: title, process, rectangle). Windows only.
@@ -200,11 +200,9 @@ def calendar_only(a):
     home = os.path.dirname(dsun)
     os.makedirs(a.out, exist_ok=True)
     run = Run(a.out)
-    sequel = bool(a.rav_dir)
+    sequel = a.play_ravager
     with open(os.path.join(home, "dsun.ini"), "a", encoding="utf-8") as f:
-        f.write(f"ds1={os.path.abspath(a.sl_dir)}\nmod={os.path.abspath(a.mod)}\n")
-        if sequel:
-            f.write(f"ds2={os.path.abspath(a.rav_dir)}\n")
+        f.write(f"ds1={os.path.abspath(a.sl_dir)}\nds2={os.path.abspath(a.rav_dir)}\nmod={os.path.abspath(a.mod)}\n")
     sys.path.insert(0, os.path.abspath(a.mod))
     from dsloader import launch
     launch.update_settings({launch.WIDE_SETTING: "960x540"})
@@ -284,7 +282,8 @@ def main():
     ap.add_argument("--mod", required=True)
     ap.add_argument("--sl-dir", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--rav-dir", help="with --calendar-only: Wake of the Ravager's folder, played instead")
+    ap.add_argument("--rav-dir", required=True, help="Wake of the Ravager's folder (the mod needs both games)")
+    ap.add_argument("--play-ravager", action="store_true", help="with --calendar-only: Wake of the Ravager played")
     ap.add_argument("--calendar-only", action="store_true",
                     help="the picker's mod entry, the save in slot 1 loaded, the calendar from the date, and no more")
     a = ap.parse_args()
@@ -295,7 +294,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     run = Run(a.out)
     with open(os.path.join(home, "dsun.ini"), "a", encoding="utf-8") as f:  # (a player's remembered folders)
-        f.write(f"ds1={os.path.abspath(a.sl_dir)}\nmod={os.path.abspath(a.mod)}\n")
+        f.write(f"ds1={os.path.abspath(a.sl_dir)}\nds2={os.path.abspath(a.rav_dir)}\nmod={os.path.abspath(a.mod)}\n")
     # The Loader's Game window 960x540 (its Options' smallest 16:9 size), so the whole window is on the
     # runner's 1024x768 screen: the default 1280x720 hung off its left edge.
     sys.path.insert(0, os.path.abspath(a.mod))

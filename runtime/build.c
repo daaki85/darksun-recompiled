@@ -6,6 +6,7 @@
 #include "runtime.h"
 #include "dsmodule.h"
 #include "build.h"
+#include "game_files.h"
 #include <dirent.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,7 +45,7 @@ static const GameDesc KNOWN[] = {
 static int is_unbuilt(const GameDesc *g) { return g->dispatch == NULL; }   /* a stand-in from KNOWN */
 
 /* ---- the modules --------------------------------------------------------------
- * build/<tag>, beside the current folder or the program, holds a game's image and, in a release,
+ * build/<tag>, beside the program or in the data folder, holds a game's image and, in a release,
  * its module and built-from.txt: the builder's format and the files it was made from (their
  * sizes and CRC-32s), so a module made from another release of the mod's helper is made again.
  * The format goes up when the image's layout changes, so a module made by an older builder is made
@@ -57,11 +58,24 @@ static int is_unbuilt(const GameDesc *g) { return g->dispatch == NULL; }   /* a 
  * second pointer on the menus. (And the shop price site's number read as a number, 2026-12.) */
 #define DS_BUILD_CODE 1
 
-/* Prefer the release folder, including when only its kept slot survived. Under --data (or
- * RECOMPLAUNCHER_DATA) the modules live only there, so the program folder stays untouched. */
+/* A developer's program is in build/cmake of its checkout: that checkout's folder; NULL for a release's. */
+const char *checkout_root(void)
+{
+    static char root[1100];
+    char builder[1200];
+    struct stat st;
+    snprintf(root, sizeof root, "%s../../", g_base);
+    snprintf(builder, sizeof builder, "%stools/build_game.py", root);
+    return stat(builder, &st) == 0 ? root : NULL;
+}
+
+/* Prefer the release folder, including when only its kept slot survived; a developer's program has the
+ * checkout's builds too. Under --data (or RECOMPLAUNCHER_DATA) the modules live only there, so the
+ * program folder stays untouched. Never the current folder: a module is a program, run at once, and that
+ * folder may be anybody's (a download, a shared one). */
 static const char *module_root(const char *tag)
 {
-    const char *roots[] = { g_data, strcmp(g_data, g_base) ? NULL : "" };
+    const char *roots[] = { g_data, strcmp(g_data, g_base) ? NULL : checkout_root() };
     for (int i = 0; i < 2 && roots[i]; i++) {
         char path[1400];
         struct stat st;
@@ -103,21 +117,6 @@ static const char *stamp_value(const char *dir, const char *key)   /* built-from
     }
     fclose(f);
     return hit;
-}
-
-/* DIR/NAME in whatever case the folder has it, as it is spelt here first (build_game.py's find). */
-static int file_in(const char *dir, const char *name, char *path, size_t size)
-{
-    struct stat st;
-    snprintf(path, size, "%s/%s", dir, name);
-    if (!stat(path, &st)) return 1;
-    int found = 0;
-    DIR *d = opendir(dir);
-    struct dirent *e;
-    while (d && !found && (e = readdir(d)))
-        if (!strcasecmp(e->d_name, name)) { snprintf(path, size, "%s/%s", dir, e->d_name); found = 1; }
-    if (d) closedir(d);
-    return found;
 }
 
 /* A plain game's own program is not the one its module was made from: another file of the same size

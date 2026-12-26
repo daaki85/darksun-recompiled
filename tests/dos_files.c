@@ -25,6 +25,11 @@
  *   AH=40h with CX=0 (cut the file here): a handle opened to read fails with AX=5 and cuts nothing.
  *   AH=3Ch, 5Bh (create) with no handle left: AX=4 (too many open files), and no file is emptied or made.
  *   A host path too long for the runtime's room: AX=3 (path not found), never a path cut short to another file's.
+ *   AH=3Fh, 40h with a buffer that runs past the end of the guest's memory (FFFF:FFF0h and up): the bytes that fit,
+ *   and never one of the runtime's own behind it. A search's DTA there: "no more files", with nothing written.
+ *   AH=09h with no '$' in the segment: the segment once, then back to the game (it went round for ever).
+ *   A name's spaces and dots at its end are no part of it (SAVE01.SAV. is SAVE01.SAV, in the saves folder too), and
+ *   Windows' device names (NUL, CON.SAV, COM1) and a name with a colon in it are no file: nothing is opened or made.
  *   Names that differ only in case (SAVE01.SAV and save01.sav, a Linux folder): every spelling opens the one in
  *   capitals, the slot the Loader restores, whatever the folder's order (#255); a lone other spelling still opens.
  *   AH=4Eh, 4Fh lists such a name once, with the size of the file an open reads (#259).
@@ -630,6 +635,92 @@ int main(void)
         char spec[300]; snprintf(spec, sizeof spec, "%.*sABCDEFGH\\*.*", (int)strlen(guest) - 9, guest);   /* (...\SUB\ABCDEFGH\*.*) */
         assert(strlen(spec) > 255 && find_first(spec, 0) && cpu.ax == 3);
         struct stat kept; assert(!stat(host, &kept) && kept.st_size == 4);
+    }
+
+    /* AH=3Fh, 40h at the end of the guest's memory: FFFF:FFE0h is 32 bytes and FFFFh's 16 short of it. Behind it are
+     * the extended memory's blocks (here a mark): a read of more filled them, and a write put them in the file */
+    {
+        uint8_t *was = cpu.mem;
+        cpu.mem = calloc(1, DS_CODE_SHADOW + MEM_SIZE + 0x10000); assert(cpu.mem);
+        memcpy(cpu.mem, was, MEM_SIZE);
+        const uint32_t end = MEM_SIZE, lin = 0xFFFF0 + 0xFFE0, shadow_end = DS_CODE_SHADOW + MEM_SIZE;
+        const unsigned room = end - lin;                     /* (48) */
+        put_file("LONG.DAT", "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ");
+        memset(cpu.mem + end, 0x5A, 64);
+        assert(!open_file("C:\\LONG.DAT")); h = cpu.ax;
+        assert(!read_file(h, 0xFFFF, 0xFFE0, 62) && cpu.ax == room);
+        assert(!memcmp(cpu.mem + lin, "0123456789", 10) && cpu.mem[end - 1] == 'L' && cpu.mem[end] == 0x5A && cpu.mem[end + 13] == 0x5A);
+        assert(!read_file(h, 0x4000, 0, 62) && cpu.ax == 14 && cpu.mem[0x40000] == 'M');      /* (the file goes on from there) */
+        assert(!seek(h, 0, 40) && !read_file(h, 0xFFFF, 0xFFE0, 0xFFFF) && cpu.ax == 22);      /* (what fits is read whole, whatever was asked) */
+        cpu.bx = h; assert(!dos(0x3E, 0));
+        name_at(0x2000, 0x100, "C:\\OUT.DAT"); assert(!dos(0x3C, 0)); h = cpu.ax;
+        memset(cpu.mem + lin, 'g', room);
+        assert(!write_file(h, 0xFFFF, 0xFFE0, 60) && cpu.ax == room);
+        cpu.bx = h; assert(!dos(0x3E, 0));
+        assert(strlen(get_file("OUT.DAT")) == room && !strchr(get_file("OUT.DAT"), 0x5A));
+        /* ... and at the end of the overlays' code, a module's name standing for the last of it: the end of all there is */
+        uint32_t base = code_base[5];
+        code_base[5] = shadow_end - 16;
+        memset(cpu.mem + shadow_end, 0x5A, 64);
+        assert(!open_file("C:\\LONG.DAT")); h = cpu.ax;
+        assert(!read_file(h, DS_CODE_LO + 5, 0, 62) && cpu.ax == 16 && cpu.mem[shadow_end - 1] == 'f' && cpu.mem[shadow_end] == 0x5A);
+        cpu.bx = h; assert(!dos(0x3E, 0));
+        code_base[5] = base;
+        /* a search whose DTA (43 bytes) does not fit */
+        memset(cpu.mem + lin, 0, room);
+        set_dta(0xFFFF, 0xFFF0);
+        assert(find_first("C:\\LONG.DAT", 0) && cpu.ax == 18 && cpu.mem[end] == 0x5A);
+        assert(find_next() && cpu.ax == 18);
+        set_dta(g_game->psp, 0x80);
+        /* AH=09h: a segment with no '$' in it */
+        memset(cpu.mem + 0x50000, 0, 0x10000);
+        alarm(20);                                           /* (it never came back) */
+        cpu.ah = 9; cpu.ds = 0x5000; cpu.dx = 0x1234; dos_service(&cpu);
+        alarm(0);
+        free(cpu.mem); cpu.mem = was;
+    }
+
+    /* Names as DOS reads them: spaces and dots at the end are dropped (Windows drops them too, but only as the file is
+     * opened: the runtime had looked for the longer name by then); Windows' devices and streams are no files */
+    {
+        put_file("PLAIN.DAT", "plain");
+        assert(!open_file("C:\\PLAIN.DAT. .")); cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
+        name_at(0x2000, 0x100, "C:\\plain.dat "); assert(dos(0x5B, 0) && cpu.ax == 0x50);   /* (it is there) */
+        name_at(0x2000, 0x100, "C:\\MADE."); assert(!dos(0x3C, 0)); cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
+        assert(get_file("MADE") && !get_file("MADE."));
+        assert(open_file("C:\\...\\PLAIN.DAT") && cpu.ax == 3);
+        assert(open_file("C:\\SAVES\\.. \\PLAIN.DAT") && cpu.ax == 3);
+        const char *no_file[] = { "NUL", "nul.dat", "CON", "CON .SAV", "Aux.x.y", "PRN", "COM1", "LPT9.TXT", "CLOCK$", "CONOUT$",
+                                  "PLAIN.DAT:X", "C:PLAIN.DAT" };
+        for (size_t i = 0; i < sizeof no_file / sizeof *no_file; i++) {
+            char guest[64]; snprintf(guest, sizeof guest, "C:\\%s", no_file[i]);
+            name_at(0x2000, 0x100, guest);
+            assert(dos(0x3C, 0) && cpu.ax == 3 && dos(0x5B, 0) && cpu.ax == 3);
+            assert(!get_file(no_file[i]));
+            put_file(no_file[i], "x");                       /* (Linux can have such a file: Windows' answer all the same) */
+            assert(open_file(guest) && cpu.ax == 2);
+            assert(dos(0x41, 0) && cpu.ax == 2);
+            char host[256]; snprintf(host, sizeof host, "%s/%s", dir, no_file[i]); assert(!remove(host));
+        }
+        const char *files[] = { "CONTROL.DAT", "NULL.DAT", "COM10", "COM", "LPT0", "AUXILIAR.Y", "X.CON" };
+        for (size_t i = 0; i < sizeof files / sizeof *files; i++) {
+            char guest[64]; snprintf(guest, sizeof guest, "C:\\%s", files[i]);
+            name_at(0x2000, 0x100, guest); assert(!dos(0x3C, 0)); cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
+            assert(get_file(files[i]));
+        }
+        /* a save's name with a dot or a space after it is the save's: it goes to the saves folder, not the game's */
+        char saves[128]; snprintf(saves, sizeof saves, "%s/OVER", top); assert(!mkdir(saves, 0755));
+        put_file("SAVE98.SAV", "the game folder's");
+        dos_saves_dir(saves);
+        const char *spelt[] = { "C:\\SAVE98.SAV.", "C:\\SAVE98.SAV " };
+        for (int i = 0; i < 2; i++) {
+            name_at(0x2000, 0x100, spelt[i]); assert(!dos(0x3C, 0)); cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
+            char host[256]; snprintf(host, sizeof host, "%s/SAVE98.SAV", saves);
+            assert(!remove(host));
+            assert(!strcmp(get_file("SAVE98.SAV"), "the game folder's"));
+        }
+        { char host[256]; snprintf(host, sizeof host, "%s/SAVE98.SAV", dir); assert(!remove(host)); }
+        dos_saves_dir(NULL);
     }
 
     /* Two spellings of one save: the capitals win, made first or last; the game's spellings both reach it */

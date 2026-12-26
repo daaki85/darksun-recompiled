@@ -32,23 +32,59 @@ NEEDED_RAVAGER = ('kit_is_b', 'cr_is', 'cr_is_back')                  # (DSCLOG2
 OPTIONAL = ('cb_is', 'seg_space')
 
 
+def run_nasm(asm_path, folder):
+    """nasm's run on asm_path, its map, its bytes and its listing left in folder as a.map, a.bin and a.lst; None with no nasm."""
+    mp, out, lst = (os.path.join(folder, 'a.' + end) for end in ('map', 'bin', 'lst'))
+    try:
+        return subprocess.run(['nasm', '--before', f'[map all {mp}]', '-f', 'bin', '-l', lst, '-o', out,
+                               os.path.basename(asm_path)],
+                              cwd=os.path.dirname(os.path.abspath(asm_path)), capture_output=True, text=True)
+    except FileNotFoundError:
+        return None
+
+
+def assemble_listed(asm_path):
+    """(nasm's map file, the assembled bytes, its listing), or three Nones: no nasm, or it fails."""
+    with tempfile.TemporaryDirectory() as d:
+        start = time.perf_counter()
+        r = run_nasm(asm_path, d)
+        if r is None:
+            return None, None, None
+        if os.environ.get('DS_NASM_TIMES'):
+            with open(os.environ['DS_NASM_TIMES'], 'a') as times:
+                print(time.perf_counter() - start, file=times)
+        mp, out, lst = (os.path.join(d, 'a.' + end) for end in ('map', 'bin', 'lst'))
+        if r.returncode != 0 or not os.path.exists(mp):
+            return None, None, None
+        return open(mp, encoding='latin-1').read(), open(out, 'rb').read(), open(lst, encoding='latin-1').read()
+
+
+def why_not_read(asm_path, exe_path=None):
+    """Why this module gave None for a helper, in a few words for the build's message: nasm's own first error, with its
+    version, when it has one (issue 405: "nasm is needed" was said of a nasm too old for the source)."""
+    if not os.path.exists(asm_path):
+        return 'the mod\'s source is not beside its helper'
+    with tempfile.TemporaryDirectory() as d:
+        r = run_nasm(asm_path, d)
+        if r is None:
+            return 'nasm was not found'
+        if r.returncode != 0:
+            version = subprocess.run(['nasm', '-v'], capture_output=True, text=True).stdout
+            found = re.search(r'version (\S+)', version)
+            errors = [line for line in r.stderr.splitlines() if 'error' in line or 'fatal' in line]
+            return f'nasm {found.group(1) if found else ""} stopped: {errors[0] if errors else r.stderr.strip()[:200]}'
+        with open(os.path.join(d, 'a.bin'), 'rb') as f:
+            image = f.read()
+    if exe_path:
+        with open(exe_path, 'rb') as f:
+            if f.read() != image:
+                return f'the source does not assemble to {os.path.basename(exe_path)}'
+    return 'a routine the build needs is missing from the source'
+
+
 def assemble(asm_path):
     """(nasm's map file, the assembled bytes), or (None, None): no nasm, or it fails."""
-    with tempfile.TemporaryDirectory() as d:
-        mp, out = os.path.join(d, 'a.map'), os.path.join(d, 'a.bin')
-        try:
-            start = time.perf_counter()
-            r = subprocess.run(['nasm', '--before', f'[map all {mp}]', '-f', 'bin', '-o', out,
-                                os.path.basename(asm_path)],
-                               cwd=os.path.dirname(os.path.abspath(asm_path)), capture_output=True, text=True)
-            if os.environ.get('DS_NASM_TIMES'):
-                with open(os.environ['DS_NASM_TIMES'], 'a') as times:
-                    print(time.perf_counter() - start, file=times)
-        except FileNotFoundError:
-            return None, None
-        if r.returncode != 0 or not os.path.exists(mp):
-            return None, None
-        return open(mp, encoding='latin-1').read(), open(out, 'rb').read()
+    return assemble_listed(asm_path)[:2]
 
 
 def symbols(asm_path, exe_path=None, needed=NEEDED, extra=(), assembled=None):
@@ -154,41 +190,51 @@ def equs(asm_path, names):
 CODE_RE = re.compile(r'^([A-Za-z_][\w]*):\s*(?:;.*)?$')
 GLOBAL_RE = re.compile(r'^([A-Za-z_]\w*):')
 STORED_RE = re.compile(r'^mov\s+word\s+\[(?:cs|gs):\w+\]\s*,\s*(\.?[A-Za-z_][\w.]*)\s*$', re.I)
-DATA_WORDS = ('db', 'dw', 'dd', 'dq', 'times', 'resb', 'resw', 'resd', 'equ', 'incbin', 'align', '%')
 DATA_DECLARED = ('db', 'dw', 'dd', 'dq', 'times', 'resb', 'resw', 'resd', 'incbin')
 
+# A listing's line with bytes: its number, their place in the section, the bytes (a run as `00<rep 4h>`), a macro's
+# level, the source.
+LISTED_RE = re.compile(r'^\s*\d+ ([0-9A-F]{8}) ((?:[0-9A-F\[\]()-]|<\w+ [^>]*>)+)\s*(?:<\d+>)?\s*(.*)$')
+SECTION_RE = re.compile(r'^\s*\d+\s+(?:<\d+>)?\s*\[?(section|segment|absolute)\s+([^\s\]]+)', re.I)
 
-def data_labels(asm_path):
-    """The labels that name data (`site_table:` over its `dw`s, `tail_sig db`), in the source and the files
-    it includes. Read as code, a table is another run of nonsense in every release, since its words move."""
-    folder = os.path.dirname(os.path.abspath(asm_path))
-    files, out = [os.path.basename(asm_path)], set()
-    for f in files:
-        text = open(os.path.join(folder, f), encoding='latin-1').read()
-        files += [i for i in dict.fromkeys(re.findall(r'^\s*%include\s+"([^"]+)"', text, re.M)) if i not in files]
-        pending = None
-        for line in text.split('\n'):
-            body = line.split(';', 1)[0].strip()
-            if not body:
-                continue
-            m = re.match(r'([A-Za-z_]\w*):?\s+(\w+)', body)
-            if m and m.group(2).lower() in DATA_DECLARED:
-                out.add(m.group(1))
-            elif pending and body.split()[0].lower() in DATA_DECLARED:
-                out.add(pending)
-            m = CODE_RE.match(line.strip())
-            pending = m.group(1) if m else None
+
+def instructions(listing, secs):
+    """The image offsets where nasm's listing has an instruction begin, macros written out: a table is none, whatever its
+    bytes, nor is the middle of an instruction."""
+    out, base, joined = set(), None, False
+    for line in listing.split('\n'):
+        turn = SECTION_RE.match(line)
+        if turn:
+            base = secs[turn.group(2)][0] if turn.group(1).lower() != 'absolute' and turn.group(2) in secs else None
+            continue
+        m = LISTED_RE.match(line)
+        if not m:
+            continue
+        at, shown, source = int(m.group(1), 16), m.group(2), m.group(3)
+        goes_on, joined = joined, shown.endswith('-')       # (one statement's bytes on two lines)
+        if goes_on or base is None:
+            continue
+        words = re.sub(r'^(?:[\w.$%?@]+:\s*)+', '', source.split(';', 1)[0]).lower().split()
+        if words[1:] and words[1] in DATA_DECLARED:         # (a table's name without its colon)
+            del words[0]
+        if words and words[0] == 'times':                   # (`times 3 nop` is code)
+            words = [w for w in words[1:] if w in DATA_DECLARED] or ['nop']
+        if not words or words[0] in DATA_DECLARED or words[0] in ('align', 'alignb'):
+            continue
+        times = re.search(r'<rep ([0-9A-F]+)h>', shown)
+        length = len(re.sub(r'<[^>]*>|[^0-9A-F]', '', shown)) // 2
+        out.update(base + at + length * i for i in range(int(times.group(1), 16) if times else 1))
     return out
 
 
 def code_labels(asm_path, exe_path=None):
     """The image offsets of the helper's routines in the code that stays (its segment and its tail):
-    every label of its own line, outside a macro's definition, whose next line is an instruction
-    (not data), in the source and the files it includes. For a helper whose install calls its
+    every label of its own line, outside a macro's definition, that stands at an instruction in nasm's
+    listing (not at data), in the source and the files it includes. For a helper whose install calls its
     routines through a segment worked out at run time (DSCLOG2), and whose handlers the install
     puts in the vectors, where the finder cannot follow: the image builder's seeds, so a first
     build need not find each one by a run. None without nasm or with an EXE that does not match."""
-    text, image = assemble(asm_path)
+    text, image, listing = assemble_listed(asm_path)
     if text is None or (exe_path and image != open(exe_path, 'rb').read()):
         return None
     hdr = struct.unpack_from('<H', image, 8)[0] * 16
@@ -198,6 +244,9 @@ def code_labels(asm_path, exe_path=None):
     secs = sections(asm_path, assembled=(text, image))
     if not secs or 'image' not in secs:
         return None
+    code = instructions(listing, secs)
+    if not code:
+        return None                                                # (a listing it can't read)
     kept = [secs[k] for k in ('image', 'tail') if k in secs]       # (the code that stays: the segment and the tail's)
     names = []
     stored = []
@@ -208,12 +257,9 @@ def code_labels(asm_path, exe_path=None):
         for inc in re.findall(r'^\s*%include\s+"([^"]+)"', '\n'.join(lines), re.M):
             if inc not in files:
                 files.append(inc)
-        pending = None
         owner = None                # (the global label a local one belongs to)
         for line in lines:
             body = line.split(';', 1)[0].strip()
-            if not body:
-                continue
             g = GLOBAL_RE.match(body)
             if g:
                 owner = g.group(1)
@@ -224,42 +270,73 @@ def code_labels(asm_path, exe_path=None):
                 stored.append(owner + r.group(1) if r.group(1).startswith('.') else r.group(1))
             m = CODE_RE.match(line.strip())
             if m:
-                pending = m.group(1)
-                continue
-            if pending:
-                words = body.lower().split()
-                word = words[0]
-                # NASM also accepts named data without a colon: tail_sig db, lbl_slots times,
-                # and RESIDENT_PARAS equ all follow standalone labels in the helpers.
-                if len(words) > 1 and words[1] in DATA_WORDS:
-                    pending = None
-                    continue
-                if not word.startswith(DATA_WORDS) and not word.endswith(':') and not word.startswith('.'):
-                    names.append(pending)
-                pending = None
-    # (a stored local label is a routine; a stored global one only when it is code: a text's
-    # label is stored the same way, `mov word [cs:show_text], look_full`)
-    names += [n for n in stored if '.' in n or n in names]
-    out = {places[n] for n in names if n in places and any(a <= places[n] < a + l for a, l in kept)}
-    out |= set(far_game_returns(image[hdr:], places, secs))
-    return sorted(out)
+                names.append(m.group(1))
+    # (a text's label is stored as a routine's is, `mov word [cs:show_text], look_full`: CODE leaves it out)
+    out = {places[n] for n in names + stored if n in places and any(a <= places[n] < a + l for a, l in kept)}
+    body = image[hdr:]
+    out |= far_game_returns(body, places, secs, code) | seg_near_ends(body, secs, code) | tail_routines(body, places, secs, code)
+    return sorted(out & code)
 
 
-def far_game_returns(body, places, secs):
+def near_target(body, at, base):
+    """Where the near call or jump at AT goes, as an offset in its section (it starts at BASE), or None."""
+    if body[at] in (0xE8, 0xE9):
+        return (at - base + 3 + struct.unpack_from('<h', body, at + 1)[0]) & 0xFFFF
+    if body[at] == 0xEB:
+        return (at - base + 2 + struct.unpack_from('<b', body, at + 1)[0]) & 0xFFFF
+    return None
+
+
+def far_game_returns(body, places, secs, code):
     """The ways back of DSCLOG's GAME_FAR sites (`push cs / call far_game / dw SEG, OFF`, th_far's
     too): FAR_GAME RETFs to the game's routine, which returns past the two words, so the code there
-    is reached by no call the finder follows. Found in the assembled segment by the call's bytes
-    (0Eh E8h and a rel16 to far_game), each site's address + 8. A rest's pass (RP_PASS's two
-    th_far, 2026-11-30) was the first a convergence run never reached."""
+    is reached by no call the finder follows. Found among the assembled segment's instructions (CODE),
+    each site's address + 8. A rest's pass (RP_PASS's two th_far, 2026-11-30) was the first a
+    convergence run never reached."""
     if 'far_game' not in places or 'image' not in secs:
-        return []
+        return set()
     a, l = secs['image']
-    fg = places['far_game'] - a
-    out = []
-    for p in range(a, a + l - 8):
-        if body[p] == 0x0E and body[p + 1] == 0xE8 and \
-                (p - a + 4 + struct.unpack_from('<h', body, p + 2)[0]) & 0xFFFF == fg:
-            out.append(p + 8)
+    return {p + 8 for p in code if a <= p < a + l and body[p] == 0x0E and p + 1 in code and body[p + 1] == 0xE8
+            and near_target(body, p + 1, a) == places['far_game'] - a}
+
+
+def seg_near_ends(body, secs, code):
+    """The routine and the way back of each of DSCLOG's SEG_NEAR sites (`push cs / push BACK / push gs /
+    push ROUTINE / retf`, BACK the next instruction): the tail's code runs a routine of the helper's
+    segment, which comes back by a RETF, so neither is reached by a call the finder follows. Found among
+    the assembled tail's instructions (CODE)."""
+    if 'tail' not in secs or 'image' not in secs:
+        return set()
+    a, l = secs['tail']
+    out = set()
+    for p in code:
+        if a <= p < a + l and all(p + n in code for n in (1, 4, 6, 9, 10)) and body[p:p + 2] == b'\x0E\x68' \
+                and body[p + 4:p + 7] == b'\x0F\xA8\x68' and body[p + 9] == 0xCB:
+            back, = struct.unpack_from('<H', body, p + 2)
+            if back == p - a + 10:
+                out |= {p + 10, secs['image'][0] + struct.unpack_from('<H', body, p + 7)[0]}
+    return out
+
+
+def tail_routines(body, places, secs, code):
+    """The tail's routines the segment's code names where it calls them, by the tail's offset: DSCLOG's `mov ax, X /
+    call tail_call` and `call tail_go / dw X`, DSCLOG2's `push word X / call tail_call` (or `jmp tail_site`). The call goes
+    through a word worked out at run time, and a label a macro makes (SHAPE_ENTRY's SHAPE_ALL_FAR, 2026-12-26: Wake's
+    fight that ended with a druid still a beast) is none of the labels read from the source."""
+    if 'tail' not in secs or 'image' not in secs:
+        return set()
+    a, l = secs['image']
+    ways = {places[n] - a: n for n in ('tail_call', 'tail_site', 'tail_go') if n in places}
+    out = set()
+    for p in code:
+        way = ways.get(near_target(body, p, a)) if a <= p < a + l else None
+        if way == 'tail_go' and p + 5 <= a + l:
+            named = p + 3                                   # (the word after the call)
+        elif way in ('tail_call', 'tail_site') and p - 3 in code and body[p - 3] in (0x68, 0xB8):
+            named = p - 2                                   # (push word X; mov ax, X)
+        else:
+            continue
+        out.add(secs['tail'][0] + struct.unpack_from('<H', body, named)[0])
     return out
 
 
@@ -268,6 +345,6 @@ if __name__ == '__main__':
     need = NEEDED_RAVAGER if os.path.basename(asm).lower() == 'dsclog2.asm' else NEEDED
     syms = symbols(asm, sys.argv[2] if len(sys.argv) > 2 else None, need)
     if not syms:
-        sys.exit('no symbols (nasm missing, or the assembly does not match the EXE)')
+        sys.exit(f'no symbols: {why_not_read(asm, *sys.argv[2:3])}')
     for k, v in syms.items():
         print(f'{k:12} {v:04X}')

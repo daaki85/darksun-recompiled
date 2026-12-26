@@ -3,14 +3,25 @@
 
 Needs the module-free executable in DS_METER_EXE (as test_prepare.py does).
 """
+import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
 
 EXE = os.environ.get('DS_METER_EXE')
+TOOLS = Path(__file__).resolve().parents[2] / 'tools'
+sys.path.insert(0, str(TOOLS))
+import carry_mod  # noqa: E402
+
+LOADER = "import json, sys\njson.dump(sys.argv[1:], open('called.json', 'w'))\n"
+MINE = {'settings.json': '{"mine": 1}', 'settings.json.bad1': 'x', 'Named saves/a/SAVE01.SAV': 's', 'Journal/one.json': 'j',
+        'Named saves (Wake of the Ravager)/b/SAVE02.SAV': 'w', 'dos/RAVITEMS.GFF': 'items', 'areas/sl/mine.json': 'm', 'areas/wotr/mine.json': 'n',
+        'area-test-saves/made-in-test/SAVE01.SAV': 't'}
 ZIP = 'Dark-Sun-Shattered-Lands-Obsidian-Edition-'
 
 
@@ -37,11 +48,12 @@ class ModBeside(unittest.TestCase):
             (root / name).write_text('x')
         return root
 
-    def found(self, tag, again=False):
-        """The mod's folder the program takes for TAG's game, or None. AGAIN: what the last start remembered is kept."""
+    def found(self, tag, again=False, cwd=None):
+        """The mod's folder the program takes for TAG's game, or None. AGAIN: what the last start remembered is kept.
+        CWD: the folder it is started from."""
         if not again:
             (self.program / 'dsun.ini').unlink(missing_ok=True)
-        run = subprocess.run([str(self.exe), '--headless', '--build-only'], cwd=self.root, env={**os.environ, 'DS_GAME': tag},
+        run = subprocess.run([str(self.exe), '--headless', '--build-only'], cwd=cwd or self.root, env={**os.environ, 'DS_GAME': tag},
                              capture_output=True, text=True, timeout=60)
         for line in (run.stdout + run.stderr).splitlines():
             if "the mod's files from " in line:
@@ -55,6 +67,16 @@ class ModBeside(unittest.TestCase):
                 self.assertEqual(self.found(tag), root, (at, tag))
             shutil.rmtree(self.root.joinpath(*at))
             self.assertIsNone(self.found('ds1o'))
+
+    def test_a_mod_in_the_folder_it_is_started_from_is_not_taken(self):
+        """Its Loader is a program: one in the current folder, a folder of another's making, was run (and remembered
+        in dsun.ini) before the mod beside the program."""
+        for at in ('mod', 'obsidian-edition', 'darksun-obsidian-edition/obsidian-edition'):
+            self.mod('a download', at)
+        self.assertIsNone(self.found('ds1o', cwd=self.root / 'a download'))
+        mine = self.mod(ZIP + '2.22.0')
+        for tag in ('ds1o', 'ds2o'):
+            self.assertEqual(self.found(tag, cwd=self.root / 'a download'), mine)
 
     def test_the_newest_version_is_taken(self):
         for version in ('2.21.10', '2.21.9', '2.9.12'):
@@ -80,6 +102,271 @@ class ModBeside(unittest.TestCase):
             root = self.mod(ZIP + '2.21.8' + copy, ZIP + '2.21.8')
             self.assertEqual(self.found('ds1o'), root, copy)
             shutil.rmtree(root.parent)
+
+    # ---- an older one than the program's own
+    def versions(self, old='2.21.7', own='2.22.0', files=MINE, at=()):
+        """The program's own mod, version OWN, and OLD under its zip's name with FILES of the player's."""
+        mods = (self.mod(*at, ZIP + old), old), (self.mod('darksun-recompiled', 'obsidian-edition'), own)
+        for root, version in mods:
+            (root / 'dsloader' / '__main__.py').write_text(LOADER)
+            (root / 'dsloader' / '__init__.py').write_text(f'"""The Loader."""\n\n__version__ = "{version}"  # (the release)\n')
+        for name, text in files.items():
+            (mods[0][0] / name).parent.mkdir(parents=True, exist_ok=True)
+            (mods[0][0] / name).write_text(text)
+        (mods[1][0] / 'SOURCE.txt').write_text('ours')
+        return mods[0][0], mods[1][0]
+
+    def pick(self, *args, tools=True, pick=0):
+        """The picker with no window to be had: it takes the lit button, and a question's first one. Its log."""
+        if tools and not (self.program / 'builder').exists():
+            shutil.copytree(TOOLS, self.program / 'builder' / 'tools', ignore=shutil.ignore_patterns('__pycache__'))
+            shutil.copytree(TOOLS.parent / 'runtime', self.program / 'builder' / 'runtime')
+        ini = self.program / 'dsun.ini'
+        kept = [l for l in ini.read_text().splitlines() if not l.startswith('pick=')] if ini.exists() else []
+        ini.write_text(''.join(l + '\n' for l in kept + [f'pick={pick}']))
+        env = {k: v for k, v in os.environ.items() if k not in ('WAYLAND_DISPLAY', 'RECOMPLAUNCHER_DATA')}
+        env.update(PYTHON=sys.executable, DISPLAY=':0', SDL_VIDEODRIVER='missing-test-driver', HOME=str(self.root))
+        return subprocess.run([str(self.exe), *args], cwd=self.root, env=env, capture_output=True, text=True, timeout=60).stderr
+
+    def carry(self, old, own):
+        return carry_mod.main(['--from', str(old), '--to', str(own), '--done', os.fsencode(old).hex()])
+
+    def here(self, root):
+        return {name: (root / name).read_text() for name in MINE if (root / name).exists()}
+
+    def test_an_older_one_is_passed_over_with_the_players_files_carried(self):
+        for pick, at in ((0, ()), (1, ()), (0, ('darksun-recompiled',))):
+            old, own = self.versions(at=at)
+            log = self.pick(pick=pick)
+            self.assertTrue((own / 'called.json').exists(), log)
+            self.assertFalse((old / 'called.json').exists())
+            self.assertEqual(self.here(own), MINE)
+            self.assertEqual(self.here(old), MINE)
+            self.assertIn('is in ' + str(old), log)
+            (own / 'settings.json').write_text('{"mine": 2}')            # (asked and carried once)
+            (own / 'Journal' / 'one.json').unlink()
+            self.assertNotIn('is in ' + str(old), self.pick(pick=pick))
+            self.assertEqual((own / 'settings.json').read_text(), '{"mine": 2}')
+            self.assertFalse((own / 'Journal' / 'one.json').exists())
+            self.assertNotIn('mod=', (self.program / 'dsun.ini').read_text())
+            shutil.rmtree(old), shutil.rmtree(own)
+
+    def test_with_a_data_folder_they_go_to_its_copy(self):
+        old, own = self.versions()
+        data = self.root / 'data'
+        data.mkdir()
+        (data / 'dsun.ini').write_text(''.join(f"{tag}={self.program / 'game' / tag}\n" for tag in ('ds1', 'ds2')))
+        self.pick('--data', str(data))
+        home = data / 'obsidian-edition'
+        self.assertTrue((home / 'called.json').exists(), (data / 'dsun.log').read_text())
+        got = self.here(home)
+        self.assertIn('"mine": 1', got.pop('settings.json'))             # (with the games' folders added)
+        self.assertEqual(got, {name: text for name, text in MINE.items() if name != 'settings.json'})
+        self.assertEqual(self.here(own), {})
+        self.assertFalse((old / 'called.json').exists())
+
+    def test_the_old_one_starts_when_the_files_cannot_be_copied(self):
+        old, own = self.versions()
+        (own / 'Journal').write_text('in the way')
+        log = self.pick()
+        self.assertIn("[say] Your files couldn't be copied", log)
+        self.assertTrue((old / 'called.json').exists(), log)
+        self.assertFalse((own / 'called.json').exists())
+        self.assertNotIn('mod=', (self.program / 'dsun.ini').read_text())
+        (own / 'Journal').unlink()                                       # (mended: asked again)
+        self.pick()
+        self.assertTrue((own / 'called.json').exists())
+        self.assertEqual(self.here(own), MINE)
+
+    def test_files_changed_in_the_old_one_after_a_copy_that_failed_are_copied_as_they_are_now(self):
+        """#395: the old one is played after a copy that failed, and the next copy kept what the first had put there."""
+        old, own = self.versions()
+        (own / 'areas').write_text('in the way')                         # (own maps come last: the rest was copied)
+        self.assertIn("[say] Your files couldn't be copied", self.pick())
+        self.assertEqual(self.here(own), {})
+        self.assertEqual(sorted(p.name for p in own.rglob('*.tmp')), [])
+        later = {**MINE, 'settings.json': '{"mine": 5}', 'dos/RAVITEMS.GFF': 'more items', 'Journal/one.json': 'j2'}
+        for name, text in later.items():
+            (old / name).write_text(text)
+        (own / 'areas').unlink()
+        self.pick()
+        self.assertEqual(self.here(own), later)
+        self.assertTrue((own / 'called.json').exists())
+        self.assertEqual(sorted(p.name for p in own.rglob('*.tmp')), [])
+
+    def cut_off(self, old, own):
+        """A copy that stopped as the files were given their names: four of them were."""
+        real, named = carry_mod.Own.name, []
+
+        def stops(file, to):
+            if len(named) == 4:
+                raise KeyboardInterrupt
+            real(file, to)
+            named.append(to)
+        carry_mod.Own.name = stops
+        carry_mod.Own.remove, remove = lambda file: None, carry_mod.Own.remove
+        try:
+            with self.assertRaises(KeyboardInterrupt):
+                self.carry(old, own)
+        finally:
+            carry_mod.Own.name, carry_mod.Own.remove = real, remove
+        self.assertEqual(len(self.here(own)), 4)
+
+    def test_a_copy_cut_off_is_asked_about_again(self):
+        """The new one starts only with all the files, and none is there twice."""
+        old, own = self.versions()
+        self.cut_off(old, own)
+        log = self.pick()
+        self.assertIn('is in ' + str(old), log)
+        self.assertEqual(self.here(own), MINE)
+        self.assertEqual(list(own.rglob('Older version*')), [])
+        self.assertTrue((own / 'called.json').exists(), log)
+        self.assertNotIn('is in ' + str(old), self.pick())
+
+    @unittest.skipIf(os.name == 'nt', 'links are for administrators there')
+    def test_saves_on_a_drive_that_is_off(self):
+        """#424: neither starts, and once the drive is back the new one gets them."""
+        old, own = self.versions()
+        os.rename(old / 'Named saves', self.root / 'drive-off')
+        (old / 'Named saves').symlink_to(self.root / 'drive')
+        log = self.pick()
+        self.assertIn("[say] Some of your files can't be reached", log)
+        self.assertFalse((own / 'called.json').exists() or (old / 'called.json').exists(), log)
+        self.assertEqual(self.here(own), {})
+        os.rename(self.root / 'drive-off', self.root / 'drive')
+        self.pick()
+        self.assertEqual(self.here(own), MINE)
+        self.assertTrue((own / 'called.json').exists())
+
+    @unittest.skipUnless(shutil.which('Xvfb') and shutil.which('xdotool'), 'needs Xvfb and xdotool')
+    def test_start_anyway(self):
+        """The new one starts with all but what is on the drive that is off, and the next start asks again."""
+        old, own = self.versions()
+        shutil.rmtree(old / 'Journal')
+        (old / 'Journal').symlink_to(self.root / 'drive')
+        self.pick()                                                      # (the program's tools put beside it)
+        self.assertEqual(self.here(own), {})
+        r, w = os.pipe()
+        x = subprocess.Popen(['Xvfb', '-displayfd', str(w), '-screen', '0', '1280x800x24', '-nolisten', 'tcp'],
+                             pass_fds=(w,), stderr=subprocess.DEVNULL)
+        self.addCleanup(x.wait)
+        self.addCleanup(x.terminate)
+        os.close(w)
+        with os.fdopen(r) as number:
+            display = ':' + number.readline().strip()
+        env = {k: v for k, v in os.environ.items() if k not in ('WAYLAND_DISPLAY', 'RECOMPLAUNCHER_DATA')}
+        env.update(PYTHON=sys.executable, DISPLAY=display, SDL_VIDEODRIVER='x11', HOME=str(self.root))
+        log = self.root / 'log.txt'
+        with open(log, 'w') as f:
+            p = subprocess.Popen([str(self.exe)], cwd=self.root, env=env, stdout=f, stderr=f)
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+
+        def tool(*args):
+            return subprocess.run(['xdotool', *args], env=env, capture_output=True, text=True).stdout
+
+        def press(after, act):
+            """ACT on the window once the log has AFTER, until it goes on (a window just made may miss it)."""
+            end = time.time() + 30
+            while after not in log.read_text() and time.time() < end:
+                time.sleep(0.1)
+            size = log.stat().st_size
+            while log.stat().st_size == size and p.poll() is None and time.time() < end:
+                time.sleep(0.5)
+                found = tool('search', '--name', 'Dark Sun Recompiled').split()
+                if found:
+                    act(found[-1])
+
+        def start_anyway(window):                                        # (picker.c ask_button(1): left of OK)
+            height = int(tool('getwindowgeometry', window).split('x')[-1])
+            tool('mousemove', '--window', window, str(684 - 50 - 182 - 12 - 91), str(height - 50 - 18), 'click', '1')
+        press('[picker] up', lambda window: tool('key', '--window', window, 'Return'))
+        press('is in ' + str(old), lambda window: tool('key', '--window', window, 'Return'))
+        press("can't be reached:", start_anyway)
+        end = time.time() + 20
+        while not (own / 'called.json').exists() and time.time() < end:
+            time.sleep(0.1)
+        self.assertTrue((own / 'called.json').exists(), log.read_text())
+        self.assertFalse((old / 'called.json').exists())
+        self.assertEqual(self.here(own), {name: text for name, text in MINE.items() if name != 'Journal/one.json'})
+        self.assertIn('is in ' + str(old), self.pick())
+
+    def test_with_a_data_folder_the_new_one_s_own_maps_come_first(self):
+        """Or the copy there of the mod that came with the program went over the player's map of the same name."""
+        old, own = self.versions()
+        (own / 'areas/sl').mkdir(parents=True)
+        (own / 'areas/sl/mine.json').write_text('the new release has one of that name')
+        data = self.root / 'data'
+        data.mkdir()
+        (data / 'dsun.ini').write_text(''.join(f"{tag}={self.program / 'game' / tag}\n" for tag in ('ds1', 'ds2')))
+        self.pick('--data', str(data))
+        maps = data / 'obsidian-edition/areas/sl'
+        self.assertEqual({at.name: at.read_text() for at in maps.iterdir()},
+                         {'mine.json': 'the new release has one of that name', 'Older version - mine.json.kept': 'm'})
+
+    def test_an_old_one_that_is_playing_is_to_be_closed_first(self):
+        old, own = self.versions(files={**MINE, 'game.lock': '1 the Loader\n'})
+        with open(old / 'game.lock', 'r+b') as f:
+            carry_mod.lock(f.fileno())
+            log = self.pick()
+        self.assertIn('[say] Close the old version first', log)
+        self.assertFalse((own / 'called.json').exists() or (old / 'called.json').exists(), log)
+        self.assertEqual(self.here(own), {})
+        self.pick()
+        self.assertEqual(self.here(own), MINE)
+
+    def test_the_old_one_puts_back_the_saves_of_a_map_s_test_first(self):
+        """#396: the area editor's test was cut short in the old one, and the player's own saves wait in its folder."""
+        old, own = self.versions(files={**MINE, 'area-test-saves/0.sav': 'mine', 'area-test-saves/saves.json': '{}'})
+        log = self.pick()
+        self.assertIn('[say] The old version has to finish first', log)
+        self.assertTrue((old / 'called.json').exists() and not (own / 'called.json').exists(), log)
+        self.assertEqual(self.here(own), {})
+        self.assertNotIn('mod=', (self.program / 'dsun.ini').read_text())
+        for name in ('0.sav', 'saves.json'):                             # (as its Loader does)
+            (old / 'area-test-saves' / name).unlink()
+        self.pick()
+        self.assertTrue((own / 'called.json').exists())
+        self.assertEqual(self.here(own), MINE)
+
+    def test_a_file_there_under_a_name_with_new_after_it_is_left(self):
+        """#399"""
+        old, own = self.versions()
+        (own / 'Journal').mkdir()
+        (own / 'Journal' / 'one.json.new').write_text('mine')
+        self.assertEqual(self.carry(old, own), 0)
+        self.assertEqual((own / 'Journal' / 'one.json.new').read_text(), 'mine')
+        self.assertEqual(self.here(own), MINE)
+
+    def test_one_as_new_or_named_in_dsun_ini_is_the_players(self):
+        for version in ('2.22.0', '2.22.1', '2.100.0'):
+            old, own = self.versions(version)
+            self.pick()
+            self.assertTrue((old / 'called.json').exists(), version)
+            self.assertEqual(self.found('ds1o'), old, version)
+            shutil.rmtree(old), shutil.rmtree(own)
+        old, own = self.versions()
+        self.assertEqual(self.found('ds1o'), own)
+        (self.program / 'dsun.ini').write_text(f'mod={old}\n')
+        self.pick()
+        self.assertTrue((old / 'called.json').exists())
+        self.assertEqual(self.here(own), {})
+
+    def test_a_file_there_already_is_kept_and_a_cut_copy_leaves_none(self):
+        old, own = self.versions(files={**MINE, 'Journal/x.lock': 'l', 'crash-logs/a.log': 'c', 'dos/DSUNLOG.EXE': 'old'})
+        (own / 'settings.json').write_text('new')
+        self.assertEqual(self.carry(old, own), 0)
+        self.assertEqual(self.here(own), {**MINE, 'settings.json': 'new'})
+        self.assertFalse((own / 'Journal' / 'x.lock').exists() or (own / 'crash-logs').exists())
+        self.assertEqual((own / 'dos' / 'DSUNLOG.EXE').read_text(), 'x')
+        (own / 'Journal' / 'one.json').unlink()
+        (own / 'carried-over.txt').unlink()
+        real, carry_mod.rename = carry_mod.rename, lambda *a: (_ for _ in ()).throw(OSError('full'))
+        try:
+            self.assertEqual(self.carry(old, own), 1)
+        finally:
+            carry_mod.rename = real
+        self.assertEqual(list((own / 'Journal').iterdir()), [])
 
     def test_the_mod_that_came_with_the_program_is_last(self):
         self.mod('darksun-recompiled', 'obsidian-edition')

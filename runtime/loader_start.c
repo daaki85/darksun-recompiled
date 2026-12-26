@@ -14,6 +14,7 @@
 #include "runtime.h"
 #include "build.h"
 #include "loader_start.h"
+#include "game_files.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,12 +34,12 @@ static long size_of(const char *path)
     return stat(path, &st) == 0 ? (long)st.st_size : -1;
 }
 
-/* A Loader that didn't start: TITLE, LEAD (what happened), then that the game starts without it, and
+/* A Loader that didn't start: TITLE, LEAD (what happened), then what the game lacks without it, and
  * FIX (what to do); LOG, what it said. */
 static void tell_no_loader(const GameDesc *og, const char *title, const char *lead, const char *fix, const char *log)
 {
     char body[600];
-    snprintf(body, sizeof body, "%s\n* The game starts now without the Loader: no kits, shadows, dust or scrolling.\n* To fix it, %s", lead, fix);
+    snprintf(body, sizeof body, "%s\n* Without the Loader the game has no kits, shadows, dust or scrolling.\n* To fix it, %s", lead, fix);
     tell_player(0, og, title, body, log);
 }
 
@@ -112,7 +113,7 @@ static int loader_run(const char *root_rel, const char *verb, const char *flag0,
                       const char *flag1, const char *dir1_rel, int self_named, int transfer, const GameDesc *og)
 {
     if (!root_rel || !dir0_rel) return 0;
-    char root[1300], game[1300], game1[1300] = "";
+    char root[PATH_ROOM], game[PATH_ROOM], game1[PATH_ROOM] = "";
     if (!whole_path(root_rel, root, sizeof root) || !whole_path(dir0_rel, game, sizeof game)) return 0;
     if (dir1_rel && !whole_path(dir1_rel, game1, sizeof game1)) return 0;
 #ifdef _WIN32

@@ -530,14 +530,14 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
     SDL_Rect rows[9];
     int h = layout(e, n, rows);
     SDL_Window *w = stone_window("Dark Sun Recompiled", PICK_W, h, SDL_WINDOW_ALLOW_HIGHDPI, 1);
-    if (!w) { fprintf(stderr, "[picker] no window (%s): the first entry\n", SDL_GetError()); return first; }
+    if (!w) { fprintf(stderr, "[picker] no window (%s): the first entry\n", SDL_GetError()); *rebuild = -1; return first; }
     static DragFrame drag;
     drag = (DragFrame){ .lw = PICK_W, .lh = h, .n = n };
     for (int i = 0; i < n; i++) drag.hold[i] = rows[i];
     drag.hold[drag.n++] = exit_button(h);
     frame_drag(w, &drag);
     SDL_Renderer *r = SDL_CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
-    if (!r) { fprintf(stderr, "[picker] no renderer (%s): the first entry\n", SDL_GetError()); SDL_DestroyWindow(w); return first; }
+    if (!r) { fprintf(stderr, "[picker] no renderer (%s): the first entry\n", SDL_GetError()); SDL_DestroyWindow(w); *rebuild = -1; return first; }
     fprintf(stderr, "[picker] up, %d entries (video driver %s)\n", n, SDL_GetCurrentVideoDriver());
     SDL_RenderSetLogicalSize(r, PICK_W, h);
     SDL_Texture *art = desert_frame(r,PICK_W,h,1);

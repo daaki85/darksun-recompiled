@@ -10,6 +10,8 @@
 #include "wide_pointer.h"
 #include "wide_windows.h"
 #include "wide_things.h"
+#include "wide_view.h"
+#include "wide_ease.h"
 #include "host_names.h"
 #include <SDL.h>
 #include <setjmp.h>
@@ -40,13 +42,20 @@ enum { GAME_EDGE = 3 };           /* (the game's own screen's outer columns and 
 static int centre_from_pass;    /* (hold_centre_till_flip) */
 /* The whole map from the passes, the centre too (one_picture below); 0 with
  * DS_WIDE_LIVE_CENTRE=1: the game's live page in the centre, as before. */
-static int one_picture = 1, centre_wanted, centre_fresh;
+static int one_picture = 1, centre_wanted, centre_fresh, box_wanted;
 /* What the game drew on its live page that no pass draws, from the last
  * moment the two were compared (take_overlay), in the centre's 320x200. */
 static uint8_t overlay[64000], overlay_colour[64000];
 static int overlay_x, overlay_y, overlay_valid;
 static uint32_t overlay_key;
 static uint64_t overlay_at;
+/* The status box as the game drew it anew (draw_ui) beside the live page's at the same moment: a blow's
+ * splash lies on the live page over both the map and the box, and the box stands elsewhere at five times
+ * its size here, so the splash showed on it a second time (#382). Where the two differ is a mark, which goes
+ * on the map with the others, and the box shows what is under it (take_status, box_mark). */
+static uint8_t box[64000], box_under[64000], box_live[64000];
+static int box_known, box_marked;
+enum { BOX_HOLD_US = 150000 };   /* (a change not compared yet: the last box this long, then the live page's) */
 /* The live page's map differs from the last comparison's, and no
  * comparison came for a while: the game is drawing with no flip and no tick
  * to draw passes on (an animation inside one call), so the centre is the
@@ -66,6 +75,8 @@ static int glide_on = 1, glide_x, glide_y, glide_us = 33000;
 static uint64_t glide_at, last_step_at;
 static uint8_t before_shown[WIDE_H][WIDE_W], before_visible[WIDE_H][WIDE_W];
 static int before_ready;
+/* The figures that move while they stand glide from step to step (wide_ease.h). DS_WIDE_EASE=0 shows each step at once. */
+static int ease_on = 1;
 static uint32_t centre_seen;
 static uint64_t centre_passes;
 /* The last wide map frame's 320x200 picture, and
@@ -273,6 +284,8 @@ void wide_init(void)
     check_stale = getenv("DS_WIDE_CHECK_STALE") != NULL;
     const char *glide = getenv("DS_WIDE_GLIDE");
     glide_on = !(glide && !strcmp(glide, "0"));
+    const char *ease = getenv("DS_WIDE_EASE");
+    ease_on = !(ease && !strcmp(ease, "0"));
     const char *live_centre = getenv("DS_WIDE_LIVE_CENTRE");
     one_picture = !(live_centre && !strcmp(live_centre, "1"));
     unsigned load = g_game->entry_cs;
@@ -469,7 +482,7 @@ static int crop_origin(int want, int low, int high, int crop)
  * STEALTH bits and GHOST_TAB, changed, draw every figure's pages again. */
 enum { FIGURE_LEFT = 48, FIGURE_RIGHT = 64, FIGURE_UP = 104, FIGURE_DOWN = 24,
        FIGURES_MAX = 1024, FIGURE_IDS = 4096, PENDING_MAX = 256, FIGURE_TICK_US = 25000,
-       FIGURE_QUIET_US = 60000, FLIGHT_MARK_US = 8000 };
+       FIGURE_QUIET_US = 60000, PAGE_TURN_US = 200000, SETTLE_US = 1000000, FLIGHT_MARK_US = 8000 };
 typedef struct { int x0, y0, x1, y1; } Box;
 typedef struct { int id, x, y, look; unsigned pose; } Figure;
 static Figure seen[FIGURES_MAX], now_figures[FIGURES_MAX];
@@ -628,7 +641,7 @@ static void keep_figures(void)
  * a redraw that draws pages for figures anyway or a camera move. Returns
  * 0 when no page need be drawn for them. After a full redraw it only
  * notes where they are. */
-static int thin_poses;
+static int thin_poses, close_views;
 static int choose_figure_boxes(CPU *cpu, int camera_moved, int tick, int vx, int vy)
 {
     redraw_count = 0;
@@ -647,7 +660,9 @@ static int choose_figure_boxes(CPU *cpu, int camera_moved, int tick, int vx, int
      * entry and thing don't show) to the page drawn in turn on every flip
      * (draw_world): nine fresh pages a flip there cost about 25 ms. Moves,
      * new looks and new poses stay every flip. */
-    int poses = !tick && !thin_poses;
+    /* (close_views: Shattered Lands with the camera still, which draws what
+     * changed alone, and one page in turn) */
+    int poses = !tick && !thin_poses && !close_views;
     for (int i = 0; poses && i < now_count; i++) {
         Box b = figure_box(now_figures[i].x, now_figures[i].y);
         if (!in_view(b, vx, vy)) { add_box(b); outside++; }
@@ -685,12 +700,58 @@ static void compare_fresh(CPU *cpu, int page, int tick);
  * pixels are kept, in the live page's colours, and shown over the centre
  * until the next comparison. A live page that differs almost everywhere is
  * another view (the game half way to a new camera, a fade): no marks then. */
-static uint32_t map_key(const uint8_t *shown, const uint8_t *tags)
+static uint32_t map_key(const uint8_t *shown, const uint8_t *tags, int with_box)
 {
     uint32_t key = 2166136261u;
     for (int i = 0; i < 64000; i++)
-        if (!map.ui[i] && !tags[i]) key = (key ^ shown[i]) * 16777619u;
+        if ((!map.ui[i] || (with_box && box[i])) && !tags[i]) key = (key ^ shown[i]) * 16777619u;
     return key;
+}
+
+/* Right after draw_ui, of this same moment. The game may change a figure's hit points a while before it paints
+ * the box again, so the live page's box is held against the one it showed last as well as the new one, and is
+ * the one it differs least from. What still differs is a mark if its colours aren't the box's own. */
+static void take_status(void)
+{
+    static uint8_t shown[64000], tags[64000], was[64000];
+    wide_vga_live(shown, tags);
+    int moved = memcmp(was, box, sizeof was) != 0;
+    unsigned from_last = 0, from_new = 0, different = 0, foreign = 0;
+    uint8_t own[256] = {0};
+    for (int i = 0; i < 64000; i++) {
+        if (!box[i]) continue;
+        own[map.ui_colour[i]] = 1;
+        if (tags[i]) continue;
+        from_new += shown[i] != map.ui_colour[i];
+        from_last += shown[i] != box_under[i];
+    }
+    if (moved || from_new <= from_last)
+        for (int i = 0; i < 64000; i++) if (box[i]) box_under[i] = map.ui_colour[i];
+    memcpy(was, box, sizeof was);
+    for (int i = 0; i < 64000; i++) {
+        if (!box[i]) continue;
+        box_live[i] = tags[i] ? box_under[i] : shown[i];
+        if (box_live[i] == box_under[i]) continue;
+        different++;
+        foreign += !own[box_live[i]];
+    }
+    box_marked = 2*foreign > different;
+    if (!box_marked) for (int i = 0; i < 64000; i++) if (box[i]) box_under[i] = box_live[i];
+    box_known = 1;
+    if (stats && different) fprintf(stderr, "[wide-box] different=%u foreign=%u\n", different, foreign);
+}
+
+/* The box's pixel I with the live page showing SHOWN there. */
+static int box_mark(int i, unsigned shown)
+{
+    return box_known && box_marked && box[i] && box_live[i] != box_under[i] && shown == box_live[i];
+}
+
+/* Whether the live page's box is another than the last one compared (LIVE; under the pointer, POINTER, not known). */
+static int box_changed(const uint8_t *live, const uint8_t *pointer)
+{
+    for (int i = 0; i < 64000; i++) if (box[i] && !pointer[i] && live[i] != box_live[i]) return 1;
+    return 0;
 }
 
 static void take_overlay(void)
@@ -701,6 +762,7 @@ static void take_overlay(void)
     for (int i = 0; i < 64000; i++) {
         int cx = i % 320 + inset_x, cy = i / 320 + inset_y;
         overlay[i] = 0;
+        if (!tags[i] && map.visible[cy][cx] && box_mark(i, shown[i])) { overlay[i] = 1; overlay_colour[i] = shown[i]; }
         if (map.ui[i] || tags[i] || !map.visible[cy][cx]) continue;
         seen++;
         if (shown[i] == (night ? lit[cy][cx] : map.world[cy][cx])) continue;
@@ -709,7 +771,7 @@ static void take_overlay(void)
         different++;
     }
     overlay_valid = different*4 < seen;
-    overlay_key = map_key(shown, tags);
+    overlay_key = map_key(shown, tags, 0);
     overlay_at = host_us();
     overlay_x = inset_x;
     overlay_y = inset_y;
@@ -814,6 +876,54 @@ static void read_labels(void)
     }
 }
 
+/* Shattered Lands with the camera still: what changed, by as few passes as
+ * cover it, each the game's 320x200 view set where the figures are. The
+ * cache's own pages meet in the middle of the picture, where the party is:
+ * one figure there that moves while it stands (the mod's idle animations)
+ * lay on all four, and had all four drawn some nine times a second. A box
+ * wholly inside the centre is left to its own pass when CENTRE is drawn.
+ * The game leaves out part of a wall that begins left of its view, so the
+ * view's first EDGE columns aren't shown but at the map's own edge.
+ * Returns 0 for a change too big for one view: every page then. */
+static int draw_close_views(CPU *cpu, int page, int centre, int cx, int cy)
+{
+    enum { EDGE = 16, VIEW_W = 320-16-EDGE, VIEW_H = 200-16 };   /* (the views start at whole tiles) */
+    static uint8_t pixels[64000];
+    static Box left_over[sizeof redraw_boxes / sizeof *redraw_boxes];
+    int n = 0;
+    for (int i = 0; i < redraw_count; i++) {
+        Box b = redraw_boxes[i];
+        if (centre && in_view(b, cx, cy)) continue;
+        int lo_x = world_left > min_x ? world_left : min_x, hi_x = world_left+crop_w < end_x ? world_left+crop_w : end_x;
+        int lo_y = world_top > min_y ? world_top : min_y, hi_y = world_top+crop_h < end_y ? world_top+crop_h : end_y;
+        if (b.x0 < lo_x) b.x0 = lo_x;
+        if (b.y0 < lo_y) b.y0 = lo_y;
+        if (b.x1 > hi_x) b.x1 = hi_x;
+        if (b.y1 > hi_y) b.y1 = hi_y;
+        if (b.x0 >= b.x1 || b.y0 >= b.y1) continue;
+        if (b.x1-b.x0 > VIEW_W || b.y1-b.y0 > VIEW_H) return 0;
+        left_over[n++] = b;
+    }
+    while (n) {
+        Box v = left_over[0];
+        int kept = 0;
+        for (int i = 1; i < n; i++) {
+            Box b = left_over[i], u = {b.x0 < v.x0 ? b.x0 : v.x0, b.y0 < v.y0 ? b.y0 : v.y0,
+                                       b.x1 > v.x1 ? b.x1 : v.x1, b.y1 > v.y1 ? b.y1 : v.y1};
+            if (u.x1-u.x0 <= VIEW_W && u.y1-u.y0 <= VIEW_H) v = u;
+            else left_over[kept++] = b;
+        }
+        n = kept;
+        int x = min_x + clamp(((v.x0-min_x) & ~15) - EDGE, end_x-min_x-320), y = min_y + clamp((v.y0-min_y) & ~15, end_y-min_y-200);
+        render_world_page(cpu, x, y, page, native_sprites, pixels);
+        pages++;
+        /* (the view's part inside the cache) */
+        int from = x > min_x ? x+EDGE : x, wx = from < world_left ? world_left : from, wy = y < world_top ? world_top : y;
+        put_page(pixels, x, y, wx, wy, wx-world_left, wy-world_top);
+    }
+    return 1;
+}
+
 static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
 {
     /* A new zoom takes effect here, on the guest thread, so the cache, its
@@ -839,7 +949,14 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
      * pages of figures that moved or changed, and one page in turn every
      * flip, which keeps still figures' poses within nine flips.) */
     int must = rezoom || !map.ready || map.partial || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
-    int full = must || (ravager && !rim_hz && !tick && cols*rows <= 4);
+    int still = one_picture && !must && !dx && !dy && !rim_hz;
+    /* (a second of whole maps after a load, a new area or a closed window: the
+     * game still loads pictures then, a figure's shadow say, which no figure's
+     * entry shows, and each page came right at its turn only) */
+    static uint64_t settled_at;
+    if (must && (!map.ready || map.partial || map.region != region)) settled_at = host_us() + SETTLE_US;
+    int settling = still && !tick && host_us() < settled_at;
+    int full = must || settling || (ravager && !rim_hz && !tick && cols*rows <= 4 && !still);
     thin_poses = ravager && cols*rows > 4;
     if (!full && (dx || dy)) {
         int x0 = dx < 0 ? -dx : 0, n = crop_w - abs(dx);
@@ -851,11 +968,21 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
     }
     int idle = !full && !dx && !dy && !tick;
     unsigned count = cols*rows, next = count;   /* (none) */
+    close_views = still;
     if (rim_hz && !full) {
         uint64_t now = host_us();
         int due = now-last_rim_page >= 1000000u/(count*rim_hz);
         next = due ? refresh_quadrant++ % count : count;
         if (due) last_rim_page = now;
+    } else if (close_views && idle) {
+        /* (only a turn that is taken moves on to the next page: counted at every
+         * flip, a steady rate of flips gave the same few pages every turn) */
+        static uint64_t next_turn;
+        uint64_t now = host_us();
+        if (now >= next_turn) {
+            next = refresh_quadrant++ % count;
+            next_turn = now + PAGE_TURN_US;
+        }
     } else if (idle || (thin_poses && !tick)) next = refresh_quadrant++ % count;
     if (must) forget_figures();
     int figures = choose_figure_boxes(cpu, dx || dy, tick, x, y);
@@ -872,13 +999,14 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
         return 0;
     }
     int centre_left = 0;   /* (pages over the centre not drawn now) */
+    int close = close_views && figures && draw_close_views(cpu, page, centre, x, y);
     for (int row = 0; row < rows; row++) for (int col = 0; col < cols; col++) {
         int px = left + zoom_page_origin(col, cols, crop_w, 320), py = top + zoom_page_origin(row, rows, crop_h, 200);
         int over_centre = px < x+320 && px+320 > x && py < y+200 && py+200 > y;
         centre_left += over_centre;
         if (full || ((idle || rim_hz || thin_poses) && next == (unsigned)(row*cols+col)) ||
             (!rim_hz && ((dx && col == (dx > 0 ? cols-1 : 0)) || (dy && row == (dy > 0 ? rows-1 : 0)))) ||
-            (figures && page_has_figure(px, py, px+320, py+200)))
+            (figures && !close && page_has_figure(px, py, px+320, py+200)))
             { draw_page(cpu, left, top, col, row, page); centre_left -= over_centre; }
     }
     /* (every page over it drawn: the centre is in them, of this same moment) */
@@ -1078,7 +1206,36 @@ static struct {
     uint32_t palette[256];
     int screen, region, camera_x, camera_y, pw, ph;
     WidePointer pointer;
+    struct { Box box; uint16_t ms; } eased[RAV_THINGS_MAX];     /* (0 ms: a figure on its way, whose dots change at once) */
+    int eased_count;
 } picture;
+
+/* The figures that move while they stand, for the window (wide_ease.h): where each may change the map, and how long
+ * its step lasts; after them those on their way, who may pass before them. (There is room round the frame: the last one may
+ * have been wider or taller, as a wing beat's are, and the shadow falls to the right and down.) A figure that comes to rest
+ * or turns takes its new stance at once, never through a mix of two: for TURN_US, by when the map shows it. */
+enum { TURN_US = 300000 };
+static void publish_eased(CPU *cpu)
+{
+    static struct { unsigned stance; uint64_t since; } stood[RAV_THINGS_MAX];
+    picture.eased_count = 0;
+    if (!ease_on || picture.screen != 1) return;
+    uint64_t now = host_us();
+    for (int busy = 0; busy < 2; busy++) for (unsigned n = 0; n < RAV_THINGS_MAX; n++) {
+        ThingRest rest = thing_rest(things(cpu), n);
+        if (!busy && (rest.how != THING_IDLE || rest.stance != stood[n].stance)) {
+            stood[n].stance = rest.how == THING_IDLE ? rest.stance : 0;
+            stood[n].since = now;
+        }
+        int glides = rest.how == THING_IDLE && now - stood[n].since >= TURN_US;
+        if (busy ? glides || (rest.how != THING_BUSY && rest.how != THING_IDLE) : !glides) continue;
+        ThingPlace p = thing_place(things(cpu), n);
+        picture.eased[picture.eased_count].box = busy ? (Box){p.x, p.y, p.x+p.w, p.y+p.h}
+                                                      : (Box){p.x-p.w/2, p.y-p.h/2, p.x+p.w+p.h, p.y+p.h*3/2};
+        picture.eased[picture.eased_count++].ms = busy ? 0 : rest.ms < EASE_LEAST_MS ? EASE_LEAST_MS :
+                                                  rest.ms > EASE_MOST_MS ? EASE_MOST_MS : rest.ms;
+    }
+}
 
 static void publish_picture(CPU *cpu)
 {
@@ -1089,6 +1246,7 @@ static void publish_picture(CPU *cpu)
     picture.region = mem_read16(cpu, ds, region_offset);
     picture.camera_x = (int16_t)mem_read16(cpu, ds, camera);
     picture.camera_y = (int16_t)mem_read16(cpu, ds, camera+2);
+    publish_eased(cpu);
     picture.pointer = completed;
     picture.pointer.seen = completed.have_shape && !mem_read16(cpu, ds, ravager ? 0x332C : 0x3C46)
                            && mem_read16(cpu, ds, pointer_pos+0x40) != 0xffff;
@@ -1109,9 +1267,11 @@ static void draw_ui(CPU *cpu, int x, int y, int page)
     wide_vga_mark(1);
     push16(&guest, 1);
     call_view(icons, 1);
+    wide_vga_mask(page, box);        /* (the icons, till the box is in) */
     push32(&guest, 1);
     call_view(status, 2);
     wide_vga_mask(page, map.ui);
+    for (int i = 0; i < 64000; i++) box[i] = map.ui[i] && !box[i];
     wide_vga_page(page, map.ui_colour);
 }
 
@@ -1190,7 +1350,8 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
         drawn = draw_world(cpu, x, y, region, page, tick);
         if (drawn && check_stale) compare_fresh(cpu, page, tick);
         if (drawn) light_world(cpu, world_left, world_top);
-        if (ui) draw_ui(cpu, x, y, page);
+        if (ui || (drawn && box_wanted)) { box_known = 0; draw_ui(cpu, x, y, page); if (one_picture) take_status(); }
+        box_wanted = 0;
         if (drawn && centre_fresh) take_overlay();   /* (after the interface's layers: they are not marks) */
     }
     wide_vga_end();
@@ -1223,6 +1384,7 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
     map.camera_y = y;
     map.region = region;
     map.page = page;
+    if (!failure) view_seen(cpu, inset_x, inset_y, crop_w, crop_h);   /* (the figures the mod moves while they stand) */
     if (stats && drawn) fprintf(stderr, "[wide] region=%x camera=%d,%d pages=%d us=%llu %s%s\n",
         region,x,y,pages,(unsigned long long)(host_us()-start),failure ? failure : "ok",
         ui ? "" : tick ? " figures" : " zoom");
@@ -1266,7 +1428,14 @@ static uint32_t live_map_key(void)
 {
     static uint8_t shown[64000], tags[64000];
     wide_vga_live(shown, tags);
-    return map_key(shown, tags);
+    return map_key(shown, tags, 1);
+}
+
+static int box_differs(void)
+{
+    static uint8_t shown[64000], tags[64000];
+    wide_vga_live(shown, tags);
+    return box_changed(shown, tags);
 }
 
 static void figures_when_still(CPU *cpu)
@@ -1285,6 +1454,7 @@ static void figures_when_still(CPU *cpu)
         uint32_t key = one_picture ? live_map_key() : 0;
         centre_wanted = key != centre_seen;
         centre_seen = key;
+        box_wanted = centre_wanted && box_differs();
         redraw(cpu, map.camera_x, map.camera_y, region, map.page, 0, 1);
         /* (a redraw takes at most a third of the game's time: Tyr's street
          * keeps all of Ravager's pages busy, about 9 ms each) */
@@ -1922,21 +2092,65 @@ static void block(uint32_t *rgba, int x, int y, int size, uint32_t colour)
         for (int c = 0; c < size; c++) rgba[(y+r)*WIDE_OUTPUT_W+x+c] = colour;
 }
 
-static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t *live,const uint8_t *pointer)
+/* The color of the map's dot at X, Y, by number (-1: outside the map). */
+static inline int world_index(int x,int y,const uint8_t *live,const uint8_t *pointer)
 {
-    uint32_t colour = map.visible[y][x] ? pal[night ? lit[y][x] : map.world[y][x]] : 0xFF000000;
+    int colour = map.visible[y][x] ? night ? lit[y][x] : map.world[y][x] : -1;
     if (x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200) {
         int i = (y-inset_y)*320 + x-inset_x;
         if (!map.ui[i] && !pointer[i] && !centre_from_pass && (!one_picture || live_fallback))
-            colour = pal[live[i]];
+            colour = live[i];
     }
     if (one_picture && overlay_valid && !live_fallback) {
         int ox = x - overlay_x, oy = y - overlay_y;
         /* (not where the game's pointer is now: ours is drawn there, as over the live centre) */
         int i = oy*320+ox;
-        if (ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[i] && !map.ui[i] && !pointer[i])
-            colour = pal[overlay_colour[i]];
+        if (ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[i] && (!map.ui[i] || box[i]) && !pointer[i])
+            colour = overlay_colour[i];
     }
+    return colour;
+}
+
+/* How long the map's dots take to change now, in 4 ms (0: at once), and what each shows (wide_ease.h). */
+static uint8_t ease_time[WIDE_H][WIDE_W];
+static EaseDot eased_dots[WIDE_H][WIDE_W];
+static uint16_t ease_now, ease_picture;
+
+/* The next picture's: what stands where, in the map as it is now. The dots begin afresh with another view of it. */
+static void ease_figures(void)
+{
+    static int shown[5];
+    static Box marked[RAV_THINGS_MAX];
+    static int marks;
+    const int view[5] = {world_left, world_top, zoom, map.region, night};
+    ease_picture += memcmp(shown, view, sizeof view) ? 2 : 1;
+    memcpy(shown, view, sizeof shown);
+    ease_now = (uint16_t)(host_us()/1000);
+    for (int i = 0; i < marks; i++)
+        for (int y = marked[i].y0; y < marked[i].y1; y++) memset(ease_time[y]+marked[i].x0, 0, marked[i].x1-marked[i].x0);
+    marks = 0;
+    for (int i = 0; i < picture.eased_count; i++) {
+        Box b = picture.eased[i].box;
+        b = (Box){b.x0-world_left, b.y0-world_top, b.x1-world_left, b.y1-world_top};
+        if (b.x0 < 0) b.x0 = 0;
+        if (b.y0 < 0) b.y0 = 0;
+        if (b.x1 > crop_w) b.x1 = crop_w;
+        if (b.y1 > crop_h) b.y1 = crop_h;
+        if (b.x0 >= b.x1 || b.y0 >= b.y1) continue;
+        /* (where two stand close the quicker one's time counts: at the slower one's its wings would never be there. The ones on
+         * their way come last: 0) */
+        uint8_t takes = (uint8_t)(picture.eased[i].ms/4);
+        for (int y = b.y0; y < b.y1; y++) for (int x = b.x0; x < b.x1; x++)
+            if (!takes || !ease_time[y][x] || takes < ease_time[y][x]) ease_time[y][x] = takes;
+        marked[marks++] = b;
+    }
+}
+
+static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t *live,const uint8_t *pointer,int ease)
+{
+    int index = world_index(x, y, live, pointer);
+    uint32_t colour = index < 0 ? 0xFF000000 : !ease || !ease_time[y][x] ? pal[index] :
+        ease_dot(&eased_dots[y][x], (uint8_t)index, ease_time[y][x]*4u, ease_now, ease_picture, pal);
     if (labels_on && x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200) {
         int i = (y-inset_y)*320 + x-inset_x;
         if (labels[i] && !map.ui[i] && !pointer[i]) colour = pal[labels[i]-1];
@@ -1965,6 +2179,7 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
     }
     int gx = 0, gy = 0;
     if (!dim) glide_offset(&gx, &gy);
+    if (!dim) ease_figures();
     if (gx || gy) { glide_world(rgba, pal, live, pointer, gx, gy); return; }
     int previous = -1;
     for (int row = 0; row < WIDE_OUTPUT_H; row++) {
@@ -1977,7 +2192,7 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
                 unsigned index = night ? lit[y][x] : map.world[y][x];
                 unsigned colour = backdrop && map.visible[y][x] ? world_palette[index] : 0;
                 line[x] = 0xff000000|((colour>>1)&0x007f7f7f);
-            } else line[x] = world_pixel(x,y,pal,live,pointer);
+            } else line[x] = world_pixel(x,y,pal,live,pointer,1);
         }
         for (int x = 0; x < WIDE_OUTPUT_W; x++) dst[x] = line[column[x]];
     }
@@ -2000,7 +2215,7 @@ static void glide_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
         previous = y;
         for (int x = -PAD; x < crop_w + PAD; x++) {
             uint32_t colour = 0xFF000000;
-            if (x >= 0 && x < crop_w && y >= 0 && y < crop_h) colour = world_pixel(x,y,pal,live,pointer);
+            if (x >= 0 && x < crop_w && y >= 0 && y < crop_h) colour = world_pixel(x,y,pal,live,pointer,0);
             else if (before_ready) {
                 int bx = x + glide_x, by = y + glide_y;
                 if (bx >= 0 && bx < crop_w && by >= 0 && by < crop_h && before_visible[by][bx])
@@ -2028,9 +2243,14 @@ static void set_fallback_scale(int q)
 static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
 {
     scale_world(rgba, pal, live, pointer, 0, 0);
+    static uint64_t changed_at;
+    int changed = box_known && box_changed(live, pointer), hold;
+    if (!changed) changed_at = 0;
+    else if (!changed_at) changed_at = host_us();
+    hold = box_known && (!changed || host_us() - changed_at < BOX_HOLD_US);
     for (int i = 0; i < 64000; i++) {
         if (!map.ui[i]) continue;
-        unsigned colour = pointer[i] || centre_from_pass ? map.ui_colour[i] : live[i];
+        unsigned colour = pointer[i] || centre_from_pass ? map.ui_colour[i] : hold && box[i] ? box_under[i] : live[i];
         block(rgba, UI_LEFT + (i % 320)*5, UI_TOP + (i / 320)*5, 5, pal[colour]);
     }
 }
@@ -2078,7 +2298,7 @@ static void live_fallback_check(const uint8_t *live, const uint8_t *tags)
 {
     int was = live_fallback;
     live_fallback = one_picture && map.ready && host_us() - overlay_at >= LIVE_FALLBACK_US &&
-                    map_key(live, tags) != overlay_key;
+                    map_key(live, tags, 0) != overlay_key;
     if (stats && live_fallback != was) fprintf(stderr, "[wide-centre] live page shown: %d\n", live_fallback);
 }
 

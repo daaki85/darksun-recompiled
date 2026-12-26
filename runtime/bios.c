@@ -12,6 +12,7 @@
 #include "wide.h"
 #include "calendar.h"
 #include "wide_creation.h"
+#include "wide_view.h"
 #include "xms.h"
 #include "ivt.h"
 #include "rtc.h"
@@ -149,9 +150,13 @@ static unsigned long g_ticks_delivered;
 /* Timer periods gone by whose interrupt the guest has not had yet. Wake of the Ravager runs the timer at
  * 1000 Hz and the polls come about a millisecond apart, so two periods often pass between two of them: with
  * one interrupt for both, its clock ran some 4% slow. They are delivered one after the other instead, up to
- * PIT_CATCH_UP microseconds' worth, so that a longer stall is not made up for in a burst. */
-enum { PIT_CATCH_UP = 20000 };
+ * PIT_CATCH_UP microseconds' worth, so that a longer stall is not made up for in a burst. The wide view's
+ * passes are such stalls (no interrupt reaches the game in one): two or three views of a crowd take 20 to 40 ms,
+ * twice that on a busy computer. At 20 ms' worth, two of Shattered Lands' 120 Hz periods, its clock lost the
+ * rest of each: 91 to 95 ticks a second for 96 with the mod's figures moving in the slave pens (#413). */
+enum { PIT_CATCH_UP = 100000 };
 static unsigned g_pit_owed;
+static unsigned long g_pit_lost;        /* periods past that, never delivered (DS_TRACE_IRQ) */
 
 void irq_raise(int irq) { __atomic_fetch_or(&g_irq_pending, 1u << irq, __ATOMIC_SEQ_CST); }
 
@@ -208,7 +213,9 @@ static void pit_update(void)
         if (now - g_pit_last > 100000) g_pit_last = now;   /* do not catch up forever */
         uint64_t most = PIT_CATCH_UP / period;
         if (most < 1) most = 1;
-        g_pit_owed = (unsigned)(g_pit_owed + n > most ? most : g_pit_owed + n);
+        n += g_pit_owed;
+        if (n > most) { g_pit_lost += (unsigned long)(n - most); n = most; }
+        g_pit_owed = (unsigned)n;
         irq_raise(0);
     }
 }
@@ -234,8 +241,8 @@ void irq_poll(CPU *cpu)
     if (dbg) {
         polls++; if (!(cpu->flags & FLAG_IF)) no_if++; if (g_in_irq) in_irq++; if (g_irq_pending & 1) had0++;
         uint64_t now = host_us();
-        if (now - last > 1000000) { last = now; trace("[irq] polls %u, IF off %u, in irq %u, irq0 pending %u, mask %02X, delivered %lu, div %u\n",
-                                                    polls, no_if, in_irq, had0, g_pic_mask, g_ticks_delivered, g_pit_div); polls = no_if = in_irq = had0 = 0; }
+        if (now - last > 1000000) { last = now; trace("[irq] polls %u, IF off %u, in irq %u, irq0 pending %u, mask %02X, delivered %lu, lost %lu, div %u\n",
+                                                    polls, no_if, in_irq, had0, g_pic_mask, g_ticks_delivered, g_pit_lost, g_pit_div); polls = no_if = in_irq = had0 = 0; }
     }
     g_irq_held = !g_in_irq && !(cpu->flags & FLAG_IF) && (g_irq_pending & ~g_pic_mask) != 0;
     if (g_in_irq || !(cpu->flags & FLAG_IF)) {
@@ -523,6 +530,7 @@ void bios_init(CPU *cpu)
     m[BDA(0x63)] = 0xD4; m[BDA(0x64)] = 0x03;            /* CRTC at 3D4 */
     m[BDA(0x60)] = 0x07; m[BDA(0x61)] = 0x06;            /* the cursor: lines 6-7, shown */
     { uint8_t *v = bios_text_mem(cpu); for (int i = 0; i < 80 * 25; i++) { v[i * 2] = ' '; v[i * 2 + 1] = 0x07; } }
+    view_seen(cpu, 0, 0, 320, 200);                      /* (till the wide map says more) */
     memcpy(&m[0xFFFF5], "01/01/92", 8);
     m[0xFFFFE] = 0xFC;                                   /* an AT */
 }
