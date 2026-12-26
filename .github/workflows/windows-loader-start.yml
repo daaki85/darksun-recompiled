@@ -15,7 +15,7 @@ jobs:
       matrix:
         include:
           - { name: joined, mod: 0a38762e57663b46a0fc20a738aa8e3bbce3b6bf }
-          - { name: no-ghost, mod: dbc7547d8ca83247224faa106e7f7fb0db410abd }
+          - { name: start-here, mod: 46a049198741ca15bbbee79294636afb808598c6 }
     name: start (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4

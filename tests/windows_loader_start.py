@@ -95,10 +95,10 @@ def from_picker(dsun, digit):
     return time.time(), picker
 
 
-def watch(run, name, t0, until, seconds, shots=(), poke=False):
+def watch(run, name, t0, until, seconds, shots=(), poke=False, skip=None):
     """What is on the screen until UNTIL() or SECONDS: each change of the windows told, a picture at each change
     and at SHOTS seconds; POKE: the Loader's window clicked as it works. The Loader's times: first seen, hung."""
-    before, shots, first, hung, poked, titled = None, list(shots), None, 0, 0, False
+    before, shots, first, hung, poked, titled, answered = None, list(shots), None, 0, 0, False, False
     while time.time() - t0 < seconds:
         now = time.time() - t0
         seen = [(t, n, r) for h, t, n, p, r in windows() if n.lower() in ("dsun.exe", "python.exe", "pythonw.exe")]
@@ -111,6 +111,15 @@ def watch(run, name, t0, until, seconds, shots=(), poke=False):
             run.shot(f"{name}-{int(now):03d}s")
         while shots and now >= shots[0]:
             shots.pop(0)
+        question = [h for h, t, n, p, r in windows() if n.lower() == "dsun.exe" and p != skip and GAME not in t and BUILD not in t]
+        if question and first and now > first + 2 and not answered:  # (the build question: Return is Build it)
+            print(f"  {now:5.1f} s: the build question, answered with Return", flush=True)
+            time.sleep(2)
+            run.shot(f"{name}-build-question")
+            user32.SetForegroundWindow(question[0])
+            time.sleep(0.5)
+            key(VK["RET"])
+            answered = True
         loader = find(LOADER)
         if loader:
             first = first or now
@@ -145,8 +154,8 @@ def main():
     try:
         screen(1920, 1080)
         print("== 1. a first start", flush=True)
-        t0, _ = from_picker(dsun, "1")
-        first, titled = watch(run, "first", t0, lambda: find(GAME), 900, (3, 6, 9, 12, 16, 20, 25, 30, 60, 180), poke=True)
+        t0, picker = from_picker(dsun, "1")
+        first, titled = watch(run, "first", t0, lambda: find(GAME), 900, (3, 6, 9, 12, 16, 20, 25, 30, 60, 180), poke=True, skip=picker.pid)
         check(first is not None and first < 12, "the Loader's window is up within 12 s of the start")
         check(not titled, "Windows never titles it Not Responding")
         check(bool(find(GAME)), "the game comes up")
