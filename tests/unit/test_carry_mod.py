@@ -6,6 +6,7 @@ import errno
 import io
 import itertools
 import linecache
+import opcode
 import os
 from pathlib import Path
 import re
@@ -29,6 +30,7 @@ STOP = '--stop'                                 # (this file as a program: a cop
 OWN = re.compile(r'.+\.[0-9a-f]{12}\.tmp|carried-over\.txt(\.[0-9a-f]{12}\.new)?')
 MEMORY = '/dev/shm' if os.path.isdir('/dev/shm') else None    # (hundreds of copies, each flushed to the disk: a drive that is quick)
 carry_mod.TRIES, carry_mod.PAUSE = 2, 0.001
+RETURN = opcode.opmap['RETURN_VALUE'] if sys.version_info[:2] == (3, 12) else None
 STEP = 1 if hasattr(os, 'fork') else 7         # (Windows: a new Python for each stop takes long, so every seventh line)
 
 
@@ -40,7 +42,8 @@ class At:
     def __call__(self, frame, event, arg):
         if frame.f_code.co_filename not in (carry_mod.__file__, new_file.__file__):
             return None
-        if event == 'line':
+        # (Python 3.12 tells of a line `return a and b` a second time, once b has been asked: no moment before a line)
+        if event == 'line' and (RETURN is None or frame.f_code.co_code[frame.f_lasti] != RETURN):
             self.lines += 1
             if self.n and self.lines >= self.n:
                 self.line = linecache.getline(frame.f_code.co_filename, frame.f_lineno)
