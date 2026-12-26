@@ -328,6 +328,8 @@ static int dos_canonical(const char *p, char *canon, size_t n)
     return 1;
 }
 
+static int controls(const char *name) { while (*name) if ((unsigned char)*name++ < ' ') return 1; return 0; }
+
 int dos_host_path(const char *dos, char *out, size_t n, int must_exist)
 {
     const char *p = dos;
@@ -354,7 +356,9 @@ int dos_host_path(const char *dos, char *out, size_t n, int must_exist)
         while (*p && *p != '\\') part[k++] = *p++;
         part[k] = 0;
         if (*p) p++;
-        if (strchr(part, ':') || device_name(part)) {   /* (no file, whatever Windows would open: safe_names.h) */
+        /* (no file, whatever Windows would open: safe_names.h. Nor one with a control character in its name, which DOS refuses:
+         * Wake of the Ravager makes one from an unset name at each change of area, and never closed it) */
+        if (strchr(part, ':') || device_name(part) || controls(part)) {
             g_path_error = *p || !must_exist ? 3 : 2;
             out[0] = 0;
             return 0;
@@ -825,7 +829,7 @@ void wide_dos_read(CPU *cpu)
     set_cf(cpu, 0);
 }
 
-void dos_service(CPU *cpu)
+static void dos_call(CPU *cpu)
 {
     char name[256], path[1024];
     uint8_t ah = cpu->ah;
@@ -960,9 +964,11 @@ void dos_service(CPU *cpu)
         if (!valid(h)) { fail(cpu, 6); break; }
         uint32_t lin = SEG_OFF(cpu->ds, cpu->dx);
         if (cpu->cx == 0 && h >= 5) {                    /* truncate here */
-            if (save_writes(h) || save_begin(h)) { fail(cpu, (uint16_t)write_failed(h)); break; }
-            off_t at = lseek(g_files[h], 0, SEEK_CUR);   /* (a handle opened to read cannot: access denied, as a write) */
-            if (at < 0 || ftruncate(g_files[h], at)) { fail(cpu, (uint16_t)write_failed(h)); break; }
+            off_t at;                                    /* (a handle opened to read cannot: access denied, as a write) */
+            int bad;
+            do bad = save_writes(h) || save_begin(h) || (at = lseek(g_files[h], 0, SEEK_CUR)) < 0 || ftruncate(g_files[h], at);
+            while (bad && write_again(h));
+            if (bad) { fail(cpu, (uint16_t)write_failed(h)); break; }
             cpu->ax = 0; set_cf(cpu, 0); break;
         }
         unsigned count = guest_room(lin, cpu->cx);
@@ -977,8 +983,9 @@ void dos_service(CPU *cpu)
             for (unsigned i = 0; i < count; i++) con_out(cpu, cpu->mem[lin + i]);
             cpu->ax = (uint16_t)count; set_cf(cpu, 0); break;
         }
-        if (save_writes(h) || save_begin(h)) { fail(cpu, (uint16_t)write_failed(h)); break; }
-        ssize_t n = write_from_guest(cpu, g_files[h], lin, count);
+        ssize_t n;
+        do n = save_writes(h) || save_begin(h) ? -1 : write_from_guest(cpu, g_files[h], lin, count);
+        while (n != (ssize_t)count && write_again(h));
         save_end(h, n);
         if (n != (ssize_t)count) write_failed(h);
         if (n < 0) { fail(cpu, 5); break; }
@@ -1100,7 +1107,7 @@ void dos_service(CPU *cpu)
               (cpu->flags & FLAG_CF) ? "fail, largest" : "ok", cpu->bx); break; }
     case 0x4C: case 0x00:
         fprintf(stderr, "[dos] the game exited (code %d)\n", cpu->al);
-        dos_close_all();
+        dos_close_all(cpu->al);
         { extern void host_exit(int); host_exit(cpu->al); }
         break;
     case 0x4E: {
@@ -1157,4 +1164,13 @@ void dos_service(CPU *cpu)
         fail(cpu, 1);
         break;
     }
+}
+
+void dos_service(CPU *cpu)
+{
+    static const char CHANGES[] = "\x3C\x3E\x40\x41\x43\x56\x5B";       /* (calls that change what is on the disk) */
+    int changes = cpu->ah && strchr(CHANGES, cpu->ah) != NULL;
+    if (changes) disk_begins();
+    dos_call(cpu);
+    if (changes) disk_ends();
 }

@@ -558,7 +558,8 @@ the game. The files mapped are
 
 A save is written beside the old one and takes its place once it is whole, so a full disk, a crash or a power cut while the game
 saves leaves the one before as it was. If another program, such as a cloud drive, put a save of its own in that slot
-meanwhile, that one is kept beside it as `SAVE01.SAV.other`. A file ending in `.new` is one that a stop cut off: you can delete it.
+meanwhile, that one is kept beside it as `SAVE01.SAV.other`. If the save can't be written, a message says so: free some room or close
+the program that holds the file, then **Try again**; **Give up** goes on without that save. A file ending in `.new` is one that a stop cut off: you can delete it.
 
 Back your saves up now and then all the same: the program is an alpha.
 
@@ -723,6 +724,7 @@ program's folder or in it) no longer starts in the new one's place. The first OB
     old folder is put beside it with `Older version -` before its name. An area map also gets `.kept` after it, so that the mod doesn't load
     both; take that off, and give it a name of its own, to use it. If the new folder has named saves of its own, all of the old folder's
     get that name, since the Loader keeps one copy for each slot.
+  - With several older versions there, the files of all of them are copied, the newest one's first. **Old version** starts the newest of them.
   - Close the old version first. While it plays, or a file of it is being written, a message asks you to close it.
   - If a file can't be copied, as with a full disk, the old one starts this time, and the next start asks again. So it does after a power
     cut in the middle of a copy. On a memory card or a network drive that may also leave files ending in `.tmp`: once all is

@@ -29,7 +29,7 @@
  *   and never one of the runtime's own behind it. A search's DTA there: "no more files", with nothing written.
  *   AH=09h with no '$' in the segment: the segment once, then back to the game (it went round for ever).
  *   A name's spaces and dots at its end are no part of it (SAVE01.SAV. is SAVE01.SAV, in the saves folder too), and
- *   Windows' device names (NUL, CON.SAV, COM1) and a name with a colon in it are no file: nothing is opened or made.
+ *   Windows' device names (NUL, CON.SAV, COM1), a name with a colon in it and one with a control character are no file: nothing is opened or made.
  *   Names that differ only in case (SAVE01.SAV and save01.sav, a Linux folder): every spelling opens the one in
  *   capitals, the slot the Loader restores, whatever the folder's order (#255); a lone other spelling still opens.
  *   AH=4Eh, 4Fh lists such a name once, with the size of the file an open reads (#259).
@@ -690,7 +690,7 @@ int main(void)
         assert(get_file("MADE") && !get_file("MADE."));
         assert(open_file("C:\\...\\PLAIN.DAT") && cpu.ax == 3);
         assert(open_file("C:\\SAVES\\.. \\PLAIN.DAT") && cpu.ax == 3);
-        const char *no_file[] = { "NUL", "nul.dat", "CON", "CON .SAV", "Aux.x.y", "PRN", "COM1", "LPT9.TXT", "CLOCK$", "CONOUT$",
+        const char *no_file[] = { "\203X\024", "A\001.DAT", "NUL", "nul.dat", "CON", "CON .SAV", "Aux.x.y", "PRN", "COM1", "LPT9.TXT", "CLOCK$", "CONOUT$",
                                   "PLAIN.DAT:X", "C:PLAIN.DAT" };
         for (size_t i = 0; i < sizeof no_file / sizeof *no_file; i++) {
             char guest[64]; snprintf(guest, sizeof guest, "C:\\%s", no_file[i]);

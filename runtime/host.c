@@ -562,6 +562,50 @@ static void tell_fatal(SDL_Window *win, int headless)
                 "* Start it again and load your last save.", log_path());
 }
 
+/* A save that the drive refuses (own_saves.h): the game's thread waits here while the main one asks the player, who may make
+ * room and lose nothing. */
+extern int (*g_save_refused)(const char *at);
+static struct { const char *at; int again; } g_refused;
+static SDL_sem *g_refused_asked, *g_refused_answered;
+static int save_refused(const char *at)
+{
+    if (SDL_ThreadID() != SDL_GetThreadID(g_game_thread)) return 0;
+    g_refused.at = at;
+    SDL_SemPost(g_refused_asked);
+    SDL_SemWait(g_refused_answered);
+    return g_refused.again;
+}
+static void answer_refused(SDL_Window *win)
+{
+    if (!g_refused_asked || SDL_SemTryWait(g_refused_asked)) return;
+    const char *name = strrchr(g_refused.at, '/');
+    int folder = name ? (int)(name - g_refused.at) : 1;
+    char title[120], body[2000], shown[128];
+    snprintf(shown, sizeof shown, "%.127s", g_game->title);
+    char *mark = strstr(shown, " (Obsidian Edition)");
+    if (mark) *mark = '\0';                          /* (the mark says it) */
+    snprintf(title, sizeof title, "%.60s can't be saved", name ? name + 1 : g_refused.at);
+    snprintf(body, sizeof body, "The disk may be full, or another program is using the file.\n"
+             "* Try again: free some room or close that program first. Nothing is lost.\n"
+             "* Give up: this save isn't made. The older one stays as it is.\n* The folder is %.*s.", folder < 1000 ? folder : 1000, name ? g_refused.at : ".");
+    fprintf(stderr, "[say] %s: %s\n", title, body);
+    /* what is held down now is let go of: its release goes to the box */
+    const Uint8 *down = SDL_GetKeyboardState(NULL);
+    for (int s = 0; s < SDL_NUM_SCANCODES; s++) if (down[s]) key((SDL_Scancode)s, 0, 0);
+    mouse_button(0);
+    SDL_HideWindow(win); SDL_ShowCursor(SDL_ENABLE);
+    int yes = picker_ask(shown, g_game->variant[0] != 0, title, body, "Try again", "Give up", NULL);
+    if (yes < 0) {                                   /* no window of ours: SDL's box */
+        const SDL_MessageBoxButtonData buttons[] = { { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Try again" },
+                                                     { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Give up" } };
+        SDL_MessageBoxData box = { SDL_MESSAGEBOX_WARNING, NULL, title, body, 2, buttons, NULL };
+        yes = SDL_ShowMessageBox(&box, &yes) == 0 && yes == 1;
+    }
+    SDL_ShowWindow(win); SDL_RaiseWindow(win);
+    g_refused.again = yes;
+    SDL_SemPost(g_refused_answered);
+}
+
 /* What the game shows, for a controller's buttons (pad.c): the games' own words, read as the wide view and the
  * mod's Loader read them (wide.c's screen_offset and whose_turn). */
 static PadLook pad_look(TitleBar *bar, int w, int h)
@@ -648,6 +692,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     }
     if (headless) ptest_init(NULL);
     parse_input(ptest_selftest_steps(win));
+    if (win && (g_refused_asked = SDL_CreateSemaphore(0)) && (g_refused_answered = SDL_CreateSemaphore(0))) g_save_refused = save_refused;
     g_game_thread = SDL_CreateThreadWithStackSize(game_main, "game", 256u << 20, NULL);
     if (!g_game_thread) {
         char m[600]; snprintf(m, sizeof m, "Your computer said: %s", SDL_GetError());
@@ -662,6 +707,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     double next_shot = 1.0;
     int shot = 0;
     while (g_exit_code < 0) {
+        if (win) answer_refused(win);
         if (!headless && !g_mb) calendar_poll(ren,&bar);
         double now = host_us() / 1e6;
         SDL_Event e;

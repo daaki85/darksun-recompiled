@@ -236,8 +236,13 @@ class Sync(Case):
                         lines.append(frame.f_lineno)
                         if len(lines) == n:
                             (at.parent / 'x').write_text('second')
-                            os.replace(at.parent / 'x', at)
+                            try:
+                                os.replace(at.parent / 'x', at)
+                            except PermissionError:       # (Windows keeps it out while the map is open here)
+                                kept_out.append(n)
+                                os.remove(at.parent / 'x')
                     return trace
+                kept_out = []
                 sys.settrace(trace)
                 try:
                     start_mod.sync(str(self.mod), str(self.home))
@@ -246,7 +251,7 @@ class Sync(Case):
                 if len(lines) < n:
                     break
                 got = sorted(at.read_text() for at in at.parent.iterdir())
-                self.assertIn('second', got, n)
+                self.assertTrue('second' in got or (kept_out and os.name == 'nt'), (n, got))
                 self.assertLessEqual(len(got), 3, (n, got))
             self.assertGreater(n, 50)
 
@@ -265,6 +270,14 @@ class Sync(Case):
         (self.home / 'dos/table.bin').write_text('')
         self.assertTrue(start_mod.sync(str(self.mod), str(self.home)))
         self.assertEqual((self.home / 'dos/table.bin').read_text(), "the mod's")
+
+    def test_a_map_that_a_power_cut_left_empty(self):
+        self.put(self.mod, {'areas/sl/m.json': "the mod's"})
+        start_mod.sync(str(self.mod), str(self.home))
+        (self.home / 'areas/sl/m.json').write_text('')
+        self.assertTrue(start_mod.sync(str(self.mod), str(self.home)))
+        self.assertEqual((self.home / 'areas/sl/m.json').read_text(), "the mod's")
+        self.assertEqual(os.listdir(self.home / 'areas/sl'), ['m.json'])
 
     def test_the_files_are_on_the_disk_before_the_stamp_says_so(self):
         seen, settle = [], start_mod.settle

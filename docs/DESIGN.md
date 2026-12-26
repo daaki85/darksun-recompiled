@@ -210,7 +210,21 @@ put there later is seen again. The party transfer maps both games' folders the s
 `saves_ready` (`main.c`) writes 1 MB there first and stops the start when it can't.
 
 With a data folder or without, what a game writes in a save goes to a new file, which takes the save's place in one step
-when the game closes it. The rules, and what no program can rule out, are at the top of `runtime/own_saves.h`;
+when the game closes it. If it can't, the player is asked to try again (`g_save_refused`, `host.c`'s box). Only the save slots and the roster take
+this way. These are all the files that the games open for writing, seen with `strace` in both, with the mod and without (new game, visits, travel,
+save, quick save, load, save and exit, creation screens, party transfer):
+
+| File | When the games write it | How | Who else reads it while a game runs |
+| --- | --- | --- | --- |
+| `SAVEnn.SAV`, `SAVBnn` to `SAVDnn`, `SAVQnn` | at a save: made, closed, opened, a copy of `DARKRUN.GFF` written in one go, closed | new file | the mod: its Loader's lists and copies, the freeze report. Before the close they find the older one, never a part |
+| `CHARSAVE.GFF` | after each save from the SAVE window (not a quick save), in the creation screens, and by the transfer utility for Wake; open for a moment each time | new file | the mod: the freeze report, a transferred party's ceramic pieces (Wake) |
+| `DARKRUN.GFF` | made anew at each load, then at each change of area and before each save | in place, as DOS | the mod: the world map and travel, the freeze report |
+| `DARKSAVE.GFF` | never: copied to `DARKRUN.GFF` as a new game starts | in place, if ever | the mod: the freeze report |
+| `RGNxx.GFF`, `OBJEX.GFF` | never, though they are opened for writing | in place, if ever | the mod's Loader |
+
+The Journal, worn powers and the rest of what the mod shows come from the game's memory, or from files of the mod's own; its area test copies saves only
+before a game starts and after it ends.
+The rules, and what no program can rule out, are at the top of `runtime/own_saves.h`;
 `tests/own_saves.c` puts a failure, a stop or another program at every call that `dos.c` makes to the system.
 
 ### The Obsidian Edition a release carries

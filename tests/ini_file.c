@@ -1,6 +1,7 @@
 /* dsun.ini written by the program (runtime/ini_file.h, main.c's remember): one setting changed at a time, the
  * player's other lines kept, their own # lines too, however many there are. The window's size, written at each
  * close, once deleted every # line and whatever stood past the 24th line. */
+#define _GNU_SOURCE
 #include "../runtime/ini_file.h"
 #include <assert.h>
 #include <signal.h>

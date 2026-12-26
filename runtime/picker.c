@@ -791,11 +791,11 @@ static int dialog(const char *game, int mod, const char *title, const char *body
     return chosen;
 }
 
-int picker_ask(const char *game, int mod, const char *body, const char *yes, const char *no, const char *both)
+int picker_ask(const char *game, int mod, const char *title, const char *body, const char *yes, const char *no, const char *both)
 {
     const char *labels[3] = { yes, both ? both : no, no };   /* (from the right: yes, both, no) */
     int k = both ? 3 : 2;
-    int c = dialog(game, mod, NULL, body, labels, k, k - 1);
+    int c = dialog(game, mod, title, body, labels, k, k - 1);
     if (c < 0) return -1;
     int answer = c == 0 ? 1 : c == k - 1 ? 0 : 2;
     fprintf(stderr, "[ask] %s\n", answer == 2 ? both : answer ? yes : no);

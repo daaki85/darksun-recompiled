@@ -5,19 +5,22 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifdef _WIN32
-#include <windows.h>
-#endif
+#include "new_file.h"
 
 #define INI_HEAD "# Dark Sun Recompiled:"             /* (how the program's own first line begins) */
 
 /* TAG=VALUE in the file at PATH, in the place of its line when it has one (the first is the one read; a second
  * goes), else at the end. 0 when the file could not be read or written: it is then left as it was. The new file is
- * written beside the old and takes its place once whole: on a full disk every setting was lost. The whole file is
+ * written beside the old and takes its place once whole: on a full disk every setting was lost; read anew when another
+ * program (a second game) changed the old one meanwhile: that one's line was lost. The whole file is
  * held, however long: a table of 24 lines once dropped the settings past it, and the player's own # lines went at
  * every write (a setting put aside with a # was gone when the window closed). */
-static int ini_set(const char *path, const char *tag, const char *value)
+static int ini_once(const char *path, const char *tag, const char *value)      /* -1: another program changed it meanwhile */
 {
+    struct stat st;
+    Mark was;
+    int there = look(path, &st);
+    if (there < 0 || (there && mark(path, &was))) return 0;
     char *old = NULL;
     size_t n = 0;
     FILE *f = fopen(path, "r");
@@ -37,14 +40,12 @@ static int ini_set(const char *path, const char *tag, const char *value)
         if (bad) { free(old); return 0; }
         old[n] = 0;
     } else if (errno != ENOENT) return 0;         /* (there, but not to be read) */
-    char fresh[1600];
-    int len = snprintf(fresh, sizeof fresh, "%s.new", path);
-    f = NULL;
-    if (len > 0 && len < (int)sizeof fresh) {
-        remove(fresh);                            /* (one that a stop left, or a link: what it leads to stays as it is) */
-        f = fopen(fresh, "w");
-    }
-    if (!f) { free(old); return 0; }
+    NewFile fresh;
+    int fd = new_file(&fresh, path, there ? st.st_mode & 0777 : 0644) ? -1 : dup(fresh.fd);
+#ifdef _WIN32
+    if (fd >= 0) _setmode(fd, _O_TEXT);           /* (its lines end as Windows' do) */
+#endif
+    if (fd < 0 || !(f = fdopen(fd, "w"))) { if (fd >= 0) close(fd); drop_file(&fresh); free(old); return 0; }
     fprintf(f, INI_HEAD " where each game is, and the display (window=WxH, fullscreen=0|1, scale=nearest|linear, zoom=2..5); edit or delete freely\n");
     size_t t = strlen(tag);
     int done = 0;
@@ -61,12 +62,16 @@ static int ini_set(const char *path, const char *tag, const char *value)
     free(old);
     int ok = !ferror(f);
     if (fclose(f)) ok = 0;
-#ifdef _WIN32
-    ok = ok && MoveFileExA(fresh, path, MOVEFILE_REPLACE_EXISTING);   /* (its rename takes no name that is there) */
-#else
-    ok = ok && !rename(fresh, path);
-#endif
-    if (!ok) remove(fresh);
+    char other[1700] = "";
+    if (ok && name_file(&fresh, path, there ? &was : NULL, other)) ok = errno == EEXIST ? -1 : 0;
+    if (other[0]) remove(other);
+    drop_file(&fresh);
     return ok;
+}
+static int ini_set(const char *path, const char *tag, const char *value)
+{
+    int ok = -1;
+    for (int left = 100; ok < 0 && left; left--) if ((ok = ini_once(path, tag, value)) < 0) usleep(1000);
+    return ok == 1;
 }
 #endif
