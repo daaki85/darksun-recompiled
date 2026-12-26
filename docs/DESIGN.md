@@ -608,6 +608,10 @@ per-function constant.)
   off, and its rule-gated code (the creation screen's weapon window and
   psionic picks, among much else) never runs: the convergence and the
   suite set the Loader's defaults (`game.rules_from_settings`).
+- `DS_PAD_PLAY="SECONDS:STEP ..."`: a pretend game controller plays the steps, counted from the first window's opening, in every
+  window, the picker and the mod's pages included (`play` in `runtime/pad.c`). A step: `a`, `dpup/500` (a button by SDL's name, held
+  that many ms, 120 without), `righty=100` (an axis put there, in hundredths, and left), `go=640,400` (the left stick steers the
+  pointer to that point of the window). `DS_CONTROLLER=0` reads no controller.
 - `DS_DIV0_TRACE=1`: a divide error's line adds the call chain. `DS_DIALOG_SHOT=<file.bmp>`: saves a
   picker message's picture and closes it; `DS_PROGRESS_SHOT=<file.bmp>`: saves the build window's
   picture at each update (`DS_DIALOG_SHOT` too when this is not set). `tests/unit/test_build_meter.py`

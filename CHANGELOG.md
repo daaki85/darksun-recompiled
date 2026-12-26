@@ -4,11 +4,17 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-**Wake's opening no longer stops while the narrator speaks** (both games). On a slow computer, or in a build made without optimization, the opening
+**Wake's opening no longer stops while the narrator speaks**. On a slow computer, or in a build made without optimization, the opening
 of Wake of the Ravager could stay on the dragon's picture for ever: START GAME never reached Tyr. The narrator's voice is played in pieces, and the
 sound card's call for the next piece was looked for only at moments when the game had such calls switched off. A call that finds them
 off now comes through as soon as they are on again (#388). **Dev**: `g_irq_held` in `runtime/bios.c`, `recomp_enter` in `runtime/dispatch.c`,
 `driver_loop` in `tests/bios_text.c`.
+
+**Play with a game controller** (both games, with the mod or without). The left stick moves the pointer, A and X are the mouse's buttons, the
+D-pad walks, the shoulder buttons change the leader or, in a fight, pick the enemy, and Start opens the menu; holding the right trigger gives the
+rest. Nothing to switch on, and a handheld's built-in controller works too: [With a controller](docs/PLAYING.md#with-a-controller). **Dev**:
+`runtime/pad.c` turns the controller into SDL's own mouse and key events for every window; `pad_look` in `runtime/host.c`, `controller_settings`
+in `runtime/main.c`, `tests/pad.c`; `DS_PAD_PLAY` plays a scripted one in a test.
 
 **The wide map stays through a fight's blows and kills** (both games). Now and then, at a killing blow or as a spell hit, the wide view gave
 way to the small picture with plain borders for three seconds, and a talk box that opened then stood on black. To show a new picture the game
