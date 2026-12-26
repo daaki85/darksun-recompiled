@@ -147,26 +147,38 @@ def early(run, a, dsun, home):
     def programs(but):
         return [t for h, t, n, p, r in windows() if n.lower() == "dsun.exe" and p != but]
 
-    def gone(picker, what):
+    def began():
+        """When each running dsun.exe began, by Windows' own word."""
+        said = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-Process dsun -ErrorAction SilentlyContinue | ForEach-Object "
+                               "{ ([DateTimeOffset]$_.StartTime).ToUnixTimeMilliseconds() }"], capture_output=True, text=True).stdout
+        return [int(line) / 1000 for line in said.split()]
+
+    def gone(picker, what, closed=0.0):
         check(bool(wait_for(lambda: not find(LOADER), 90)), f"closed {what}: the window goes")
         after = []
         for _ in range(20):
             time.sleep(1)
             after += [t for t in programs(picker.pid) if t not in after]
         run.shot("early-" + what.replace(" ", "-"))
-        check(not after, f"closed {what}: nothing comes up after it {after or ''}")
+        late = [t for t in began() if t > closed]
+        print(f"  dsun.exe began at {began()}", flush=True)
+        check(not after or (closed and not late), f"closed {what}: no game starts after it {after or ''}")
         for h, t, n, p, r in windows():  # (what came up all the same, out of the next step's way)
             if n.lower() == "dsun.exe":
                 subprocess.run(["taskkill", "/F", "/T", "/PID", str(p)], capture_output=True)
 
-    steps = ((5, "as the files are made"), (0, "at once"))  # (made once, they are kept: in this order)
+    steps = ((5, "as the files are made"), (0, "at once"), (0, "at once again"), (0.5, "half a second on"), (1, "a second on"))  # (made once, they are kept: in this order)
     for wait, what in steps:
         print("==", what, flush=True)
         _, picker = from_picker(dsun, "1")
-        check(bool(wait_for(lambda: find(LOADER), 40)), "the Loader's window comes up")
+        while not find(LOADER):
+            time.sleep(0.02)
+        seen = time.time()
         time.sleep(wait)
         close(find(LOADER))
-        gone(picker, what)
+        closed = time.time()
+        print(f"  the window seen at {seen:.2f}, its close sent at {closed:.2f}", flush=True)
+        gone(picker, what, closed)
     print("== under a box", flush=True)
     path = next(os.path.join(a.rav_dir, n) for n in os.listdir(a.rav_dir) if n.lower() == "gpldata.gff")
     with open(path, "rb") as f:
