@@ -289,50 +289,91 @@ def written(run, place):
     check(not left and not text(place.own / 'carried-over.txt'), f'the new folder got nothing {left}')
 
 
+def press_middle(place, p, box):
+    """The button left of the rightmost (picker.c ask_button(1): 684 wide, the buttons 182 by 36, 12 apart, 50 from the edge),
+    until that window is gone: a click on one just made may only wake it."""
+    for _ in range(4):
+        x, y, w, h = box[3]
+        user32.SetForegroundWindow(box[0])
+        time.sleep(0.5)
+        click(x + (684 - 50 - 182 - 12 - 91) * w / 684, y + h - (50 + 18) * w / 684)
+        if wait_for(lambda: box[0] not in [win[0] for win in windows()], 6):
+            return
+        print('  the click is made again', flush=True)
+
+
 def cut_off(run, a):
-    """The copy stopped once it was decided (the computer went off): the next start goes on with it and asks nothing."""
+    """The copy stopped as the files got their names (the computer went off): the next start asks again, and all is there once."""
     print('== a copy cut off', flush=True)
     place = Place(Path(a.work) / 'Cut', a, {**MINE, **MORE, 'settings.json': json.dumps({'wide_window': '960x540', 'autosave': False})})
     sys.path.insert(0, str(place.program / 'builder' / 'tools'))
     import carry_mod
-    real, n = carry_mod.put, [0]
+    real, remove, n = carry_mod.Own.name, carry_mod.Own.remove, [0]
 
-    def stops(whole, to):
+    def stops(own, to):
         n[0] += 1
-        if n[0] == len(place.mine) + 4:
+        if n[0] == 4:
             raise KeyboardInterrupt
-        real(whole, to)
-    carry_mod.put = stops
+        real(own, to)
+    carry_mod.Own.name, carry_mod.Own.remove = stops, lambda own: None
     try:
         carry_mod.main(['--from', str(place.old), '--to', str(place.own), '--done', os.fsencode(place.old).hex()])
     except KeyboardInterrupt:
         pass
+    carry_mod.Own.name, carry_mod.Own.remove = real, remove
     there = [x for x in place.mine if (place.own / x).exists()]
-    check(len(there) == 3 and (place.own / 'carrying-over-ready.json').exists(), f'three files have their names: {there}')
-    note = place.own / 'carried-over.txt'
-    note.unlink()
-    note.mkdir()                                  # (it can't be written: the copy can't end)
+    left = len(list(place.own.rglob('*.tmp')))
+    check(len(there) == 3 and left == len(place.mine) - 3, f'three files have their names: {there}')
     p = place.start('1')
-    said = wait_for(lambda: "Your files aren't all copied yet" in text(place.program / 'dsun.log'), 40)
-    box = wait_for(lambda: place.window(p, big=False), 10)
-    time.sleep(1.5)
-    run.shot('told-unfinished')
-    check(bool(said and box) and not find(LOADER), "the program says that the files aren't all copied, and neither version starts")
-    x, y, w, h = box[3]
-    click(x + (684 - 50 - 182 - 12 - 91) * w / 684, y + h - (50 + 18) * w / 684)    # (Start anyway, left of OK)
-    check(bool(wait_for(lambda: find(LOADER), 60)), 'Start anyway starts')
-    title = (find(LOADER) or ('', ''))[1]
-    check(' 2.22.0 ' in title + ' ', f'it is the new one: {title!r}')
-    end_all()
-    note.rmdir()
-    p = place.start('1')
-    check(ask_none(place, p, 60, lambda: find(LOADER)), 'the next start asks nothing')
+    got = question(run, place, p, 'question-cut')
+    user32.SetForegroundWindow(got[0])
+    key(VK['RET'])
+    check(bool(wait_for(lambda: find(LOADER), 60)), 'the new one starts')
     title = (find(LOADER) or ('', ''))[1]
     check(' 2.22.0 ' in title + ' ', f'it is the new one: {title!r}')
     end_all()
     place.carried(place.own)
     place.untouched()
-    check(text(note).count('\n') == 1 and not list(place.own.rglob('*.tmp')) and not list(place.own.glob('carrying-*')), 'the copy is noted, and nothing of it is left over')
+    note = place.own / 'carried-over.txt'
+    check(text(note).count('\n') == 1 and not list(place.own.rglob('Older version*')), 'the copy is noted, and nothing is there twice')
+    p = place.start('1')
+    check(ask_none(place, p, 60, lambda: find(LOADER)), 'the next start asks nothing')
+    end_all()
+
+
+def drive_off(run, a):
+    """#424: the old one's Named saves on a drive that is off (a junction to a folder that is gone)."""
+    print('== saves on a drive that is off', flush=True)
+    place = Place(Path(a.work) / 'Drive', a, {**MINE, 'settings.json': json.dumps({'wide_window': '960x540', 'autosave': False})})
+    drive, off = place.base / 'drive', place.base / 'drive-off'
+    os.rename(place.old / 'Named saves', drive)
+    subprocess.run(['cmd', '/c', 'mklink', '/J', str(place.old / 'Named saves'), str(drive)], check=True)
+    os.rename(drive, off)
+    p = place.start('1')
+    got = question(run, place, p, 'question-drive')
+    user32.SetForegroundWindow(got[0])
+    key(VK['RET'])
+    said = wait_for(lambda: "Some of your files can't be reached" in text(place.program / 'dsun.log'), 40)
+    box = wait_for(lambda: place.window(p, big=False), 10)
+    time.sleep(1.5)
+    run.shot('told-drive')
+    check(bool(said and box) and not find(LOADER) and not (place.own / 'Journal').exists(), 'the program says that some files can\'t be reached, and neither starts')
+    press_middle(place, p, box)
+    check(bool(wait_for(lambda: find(LOADER), 60)), 'Start anyway starts')
+    title = (find(LOADER) or ('', ''))[1]
+    check(' 2.22.0 ' in title + ' ', f'it is the new one: {title!r}')
+    end_all()
+    save = 'Named saves/My party/SAVE01.SAV'
+    check([n for n in place.mine if not (place.own / n).exists()] == [save] and not text(place.own / 'carried-over.txt'), 'it has all the other files, and nothing is noted')
+    os.rename(off, drive)
+    p = place.start('1')
+    got = question(run, place, p, 'question-drive-back')
+    user32.SetForegroundWindow(got[0])
+    key(VK['RET'])
+    check(bool(wait_for(lambda: find(LOADER), 60)), 'with the drive back the new one starts')
+    end_all()
+    place.carried(place.own)
+    check(text(place.own / 'carried-over.txt').count('\n') == 1, 'and it is noted')
 
 
 def stopped(run, place):
@@ -390,6 +431,7 @@ def old(run, a):
             end_all()
         print(text(folder / 'dsun.log')[-1500:] if data else place.log()[-1500:], flush=True)
     cut_off(run, a)
+    drive_off(run, a)
     print('== Old version', flush=True)
     place = Place(Path(a.work) / 'My Games', a, {**MINE, 'settings.json': json.dumps({'wide_window': '960x540', 'autosave': False})})
     fresh = digest(place.own)
@@ -397,9 +439,7 @@ def old(run, a):
     got = question(run, place, p, 'question-old')
     if not got:
         return
-    x, y, w, h = got[3]
-    # (picker.c ask_button(1): 684 wide, the buttons 182 by 36, 12 apart, 50 from the edge)
-    click(x + (684 - 50 - 182 - 12 - 91) * w / 684, y + h - (50 + 18) * w / 684)
+    press_middle(place, p, got)
     check(bool(wait_for(lambda: find(LOADER), 60)), "the old version's Loader comes up")
     time.sleep(3)
     run.shot('old-loader')
