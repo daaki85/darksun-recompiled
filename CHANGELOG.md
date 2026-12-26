@@ -10,6 +10,12 @@ GOG, Steam or original disc copy will do. Nothing is started or changed until it
 themselves. **Dev**: `other_game`, `ask_other_game` and `DS_OTHER_GAME` in `runtime/main.c`
 ([DESIGN](docs/DESIGN.md#both-games-for-the-mod)); the mod's two tiles in `recomplauncher.json` take both folders; `tests/unit/test_start_mod.py`.
 
+**Play with a game controller** (both games, with the mod or without). The left stick moves the pointer, A and X are the mouse's buttons, the
+D-pad walks, the shoulder buttons change the leader or, in a fight, pick the enemy, and Start opens the menu; holding the right trigger gives the
+rest. Nothing to switch on, and a handheld's built-in controller works too: [With a controller](docs/PLAYING.md#with-a-controller). **Dev**:
+`runtime/pad.c` turns the controller into SDL's own mouse and key events for every window; `pad_look` in `runtime/host.c`, `controller_settings`
+in `runtime/main.c`, `tests/pad.c`; `DS_PAD_PLAY` plays a scripted one in a test.
+
 **The wide map stays through a fight's blows and kills** (both games). Now and then, at a killing blow or as a spell hit, the wide view gave
 way to the small picture with plain borders for three seconds, and a talk box that opened then stood on black. To show a new picture the game
 moves its others about in memory, and a drawing of the wide map begun halfway through that never ended. None begins there now. Should a
@@ -385,7 +391,8 @@ Windows' device names are no files: `runtime/safe_names.h`), `inside` in `tools/
 
 **An older Obsidian Edition beside the program no longer starts in the new one's place** (both games). Unzipped beside the folder of the 2.21.7 you had,
 0.3.0 would have started 2.21.7 and not said so. The first OBSIDIAN EDITION button now asks which to play. The new one first copies your settings, Journal,
-named saves, the items made for a party taken to Wake of the Ravager, and your own areas from the old folder, which stays as it is. Keep the old one, and the
+named saves, the items made for a party taken to Wake of the Ravager, saves kept from a map's test, and your own areas from the old folder, which stays as it is: all of them,
+or none and the old one starts (#395, #399). After a map's test that was cut short, the old one starts first, to put your own saves back (#396). Keep the old one, and the
 picker shows its version. **Dev**: `mod_place`, `older_than_ours` (by `__version__`) and `settle_older_mod` in `runtime/main.c`, `tools/carry_mod.py`;
 `tests/unit/test_mod_beside.py`. A mod named by `mod=`, one the program is unzipped into, and a developer's checkout are used as before.
 

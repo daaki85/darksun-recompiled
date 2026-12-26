@@ -15,6 +15,7 @@
 #include "font8x16.h"
 #include "desert.h"
 #include "titlebar.h"
+#include "pad.h"
 #include <SDL_shape.h>
 
 #define PICK_W 684
@@ -542,12 +543,13 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
     SDL_Texture *art = desert_frame(r,PICK_W,h,1);
     int lit = first, hover = -1, hover_rb = 0, chosen = -2, pressed = -1, pressed_rb = 0;
     draw(r, e, n, rows, art, h, lit, hover, hover_rb, (pressed_rb || pressed == n) ? pressed : -1);
+    const PadLook pad = {0};
     while (chosen == -2) {
         SDL_Event ev;
         /* SDL_WaitEvent can come back with no event and no error at once (on a player's Windows,
          * SDL 2.30, issue #49): that closed the picker as it opened. A wait with a timeout, again
          * after an empty one; the window's close and Escape still end it. */
-        if (!SDL_WaitEventTimeout(&ev, 250)) {
+        if (!pad_wait(w, &pad, &ev, 250)) {
             static int said;
             if (!said++) fprintf(stderr, "[picker] a wait with no event (%s): waiting again\n", SDL_GetError());
             continue;
@@ -739,9 +741,10 @@ static int dialog(const char *game, int mod, const char *title, const char *body
         }
         chosen = 0;
     }
+    const PadLook pad = {0};
     while (chosen == -2) {
         SDL_Event ev;
-        if (!SDL_WaitEventTimeout(&ev, 250)) continue;  /* (an empty wait: issue #49, as the picker) */
+        if (!pad_wait(w, &pad, &ev, 250)) continue;  /* (an empty wait: issue #49, as the picker) */
         switch (ev.type) {
         case SDL_QUIT: chosen = esc; break;
         case SDL_WINDOWEVENT:
@@ -938,7 +941,8 @@ void meter_update(BuildMeter *m, const char *line)
 {
     SDL_Event e;
     int redraw = 0;
-    while (SDL_PollEvent(&e)) {
+    const PadLook pad = {0};
+    while (pad_poll(m->window, &pad, &e)) {
         if (e.type == SDL_QUIT || (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) ||
             (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_CLOSE))
             SDL_HideWindow(m->window);

@@ -154,7 +154,7 @@ game's data files from your GOG installation as it plays.
 - **Windows 10 or 11, 64-bit**, or an x86-64 Linux (what Linux needs is
   [below](#installing-on-linux)). There is no macOS
   build.
-- A mouse. The games are played with the mouse and a few keys.
+- A mouse, or [a game controller](#with-a-controller) (from 0.3.0). The games are played with the mouse and a few keys.
 - About 150 MB free beside the program for both games and the party transfer (nearly 60 MB
   for each game), and as much again or more for the mod's two.
 
@@ -483,6 +483,51 @@ music and without the CD's speech and scenes.)
 - **Speed**: the game runs at the pace of the original's timers (its 18.2 Hz
   clock and the music's 120 Hz timer), not as fast as the computer can.
 
+### With a controller
+
+From 0.3.0 both games, with the Obsidian Edition or without, can be played with a game controller: Xbox, PlayStation
+and most others, and the built-in one of a handheld such as the ROG Ally or the Steam Deck. Plug it in before or while you play; there
+is nothing to switch on. The mouse and the keys go on working beside it. The names below are an Xbox controller's.
+
+| Control | On the map | In a fight | In a window |
+|---|---|---|---|
+| Left stick | moves the pointer | the same | the same |
+| A | left click: walk there, talk, press a button | left click | left click |
+| X | right click: the next pointer | the same | right click |
+| B | Escape | Escape | closes it |
+| Y | inventory | attack the enemy picked (with the mod) | |
+| D-pad | walks, a step at a time or held | moves the pointer a little | the same |
+| LB, RB | the leader before, after | the enemy before, after | |
+| LT held | shows what can be used (with the mod) | the same | |
+| Right stick | scrolls the map | the same | turns a page's list |
+| Left stick, right stick pressed | zoom out, in | the same | |
+| Start | the game menu | the same | |
+| Back | the area map | the same | |
+
+With **RT held** the buttons do the less frequent things:
+
+| Control | On the map or in a window | In a fight |
+|---|---|---|
+| A, B | answer Y (yes), N (no) | the same |
+| X | take all, while looting | guard |
+| Y | sell plain gear, in a shop | wait |
+| LB | quick save (without the mod, the save window) | take the move back |
+| RB | the load window | the end of move menu |
+| D-pad up, right, left, down | cast a spell, USE, character, the combat log (without the mod, effects) | the same |
+| Start, Back | Enter, Space | the same (Space takes the party off computer control) |
+
+In the program's own windows (the picker, the question before the first build) the D-pad moves between the buttons, A
+presses the lit one, and B goes back. Names still need a keyboard: when you make a character, the game's own
+name can stay.
+
+- **ROG Ally**: set **Control Mode** to **Gamepad** in the Command Center. In its Desktop mode the Ally turns its
+  buttons into a mouse and keys of its own, and in Auto it may choose that mode for a game it doesn't know.
+- **Through Steam**: choose the **Gamepad** template in Steam's controller settings for the game, or both Steam and the
+  program would move the pointer.
+- **Settings**, lines of `dsun.ini` beside the program: `controller=0` switches it off, `controllerspeed=50` to `200` is
+  the pointer's speed (`100` at first), and `controllerswap=1` swaps A and B. `DS_CONTROLLER=0|1` goes before the
+  first of them.
+
 ## Saving and loading
 
 **To save and play on**, press **F1** on the map, in either game: the save window opens. Pick a slot and name
@@ -669,8 +714,10 @@ A copy of the mod you put beside the program's folder yourself, or unzip the pro
 program's folder or in it) no longer starts in the new one's place. The first OBSIDIAN EDITION button you press asks which to play:
 
 - **New version** (the one that came with the program) first copies what is yours from the old folder: the Loader's
-  settings, both **Named saves** folders, the **Journal**, `dos/RAVITEMS.GFF` and your own areas. A file the new folder
+  settings, both **Named saves** folders, the **Journal**, `dos/RAVITEMS.GFF`, `area-test-saves` and your own areas. A file the new folder
   already has is kept, and the old folder stays as it is. You are asked only once.
+  If a copy fails, none of the files is kept, the old one starts, and the next start asks again. If a map's test from the area editor
+  was cut short in the old one, it starts once more first, to put your own saves back.
 - **Old version** keeps the one you had, noted as `mod=` in `dsun.ini`. The picker then shows its version. To play the new
   one later, delete that line, and you are asked again.
 

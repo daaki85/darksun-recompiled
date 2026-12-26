@@ -46,6 +46,7 @@
 #include <ctype.h>
 #define SDL_MAIN_HANDLED          /* our main stays main; SDL must not rename it */
 #include <SDL.h>
+#include "pad.h"
 
 CPU *g_cpu;
 const GameDesc *g_game;
@@ -181,6 +182,20 @@ static const GameDesc *game_in(const char *dir)
         if (is_game(g_games[g]) && (long)g_games[g]->exe_size == n) return g_games[g];
     fprintf(stderr, "%s/DSUN.EXE is %ld bytes: not a DSUN.EXE this program was built from\n", dir, n);
     return NULL;
+}
+
+/* DIR holds a copy of TAG's game whole enough to take pictures from, any copy of it: its program, its objects (their
+ * file has another name in each game) and its resources, not a program left behind when the rest was moved (#387). */
+static int holds_copy(const char *dir, const char *tag)
+{
+    return exe_size_in(dir, "DSUN.EXE") > 0 && exe_size_in(dir, "RESOURCE.GFF") > 0 &&
+           exe_size_in(dir, strcmp(tag, "ds2") ? "SEGOBJEX.GFF" : "OBJEX.GFF") > 0;
+}
+
+/* G's game is in DIR; WHOLE: with the files the mod takes pictures from too. */
+static int game_is_in(const char *dir, const GameDesc *g, int whole)
+{
+    return game_in(dir) == g && (!whole || holds_copy(dir, g->tag));
 }
 
 static const GameDesc *by_tag(const char *tag)
@@ -394,6 +409,19 @@ static void display_settings(void)                       /* dsun.ini: window=WxH
     if (v && (v[0] == '0' || v[0] == '1')) g_fullscreen = v[0] == '1';
 }
 
+/* dsun.ini: controller=0|1, controllerspeed=50..200, controllerswap=0|1; DS_CONTROLLER=0|1 over the first */
+static void controller_settings(void)
+{
+    const char *v = getenv("DS_CONTROLLER");
+    if (!v || !*v) v = remembered("controller");
+    g_pad_off = v && v[0] == '0';
+    v = remembered("controllerspeed");
+    int speed = v ? atoi(v) : 100;
+    g_pad_speed = speed < 50 ? 50 : speed > 200 ? 200 : speed;
+    v = remembered("controllerswap");
+    g_pad_swap = v && v[0] == '1';
+}
+
 static int is_whole(const char *path)                    /* does PATH name its folder from anywhere? */
 {
 #ifdef _WIN32
@@ -415,7 +443,7 @@ static void remember(const char *tag, const char *dir)   /* dsun.ini: this game'
 #ifndef _WIN32
 /* Storefronts name the product folder differently and may put the DOS install
  * below game/ or in a collection. Only descend into Dark Sun products. */
-static int store_folder(const char *dir, const GameDesc *g, int depth, char *found, size_t size)
+static int store_folder(const char *dir, const GameDesc *g, int whole, int depth, char *found, size_t size)
 {
     DIR *d = opendir(dir);
     if (!d) return 0;
@@ -431,11 +459,11 @@ static int store_folder(const char *dir, const GameDesc *g, int depth, char *fou
         if (e->d_type != DT_DIR && e->d_type != DT_LNK && e->d_type != DT_UNKNOWN) continue;
         char path[1300];
         if (snprintf(path, sizeof path, "%s/%s", dir, e->d_name) >= (int)sizeof path) continue;
-        if (game_in(path) == g) {
+        if (game_is_in(path, g, whole)) {
             snprintf(found, size, "%s", path);
             hit = 1;
         } else if (depth < 2) {
-            hit = store_folder(path, g, depth + 1, found, size);
+            hit = store_folder(path, g, whole, depth + 1, found, size);
         }
     }
     closedir(d);
@@ -443,7 +471,7 @@ static int store_folder(const char *dir, const GameDesc *g, int depth, char *fou
 }
 #endif
 
-static const char *gog_folder(const GameDesc *g)       /* the game in one of GOG's usual places */
+static const char *gog_folder(const GameDesc *g, int whole)       /* the game in one of GOG's usual places */
 {
     static char buf[1300];
     for (int k = 0; k < 4; k++) {
@@ -453,13 +481,13 @@ static const char *gog_folder(const GameDesc *g)       /* the game in one of GOG
 #ifdef _WIN32
         for (char drive = 'C'; drive <= 'H'; drive++) {
             snprintf(buf, sizeof buf, "%c:\\%s\\%s", drive, GOG_ROOTS[r], name);
-            if (game_in(buf) == g) return buf;
+            if (game_is_in(buf, g, whole)) return buf;
         }
 #else
         const char *home = getenv("HOME");
         if (!home) continue;
         snprintf(buf, sizeof buf, "%s/%s/%s", home, GOG_ROOTS[r], name);
-        if (game_in(buf) == g) return buf;
+        if (game_is_in(buf, g, whole)) return buf;
 #endif
     }
     }
@@ -469,7 +497,7 @@ static const char *gog_folder(const GameDesc *g)       /* the game in one of GOG
     for (size_t i = 0; home && i < sizeof stores / sizeof *stores; i++) {
         char dir[1300];
         if (snprintf(dir, sizeof dir, "%s/%s", home, stores[i]) < (int)sizeof dir &&
-            store_folder(dir, g, 0, buf, sizeof buf)) return buf;
+            store_folder(dir, g, whole, 0, buf, sizeof buf)) return buf;
     }
 #endif
     return NULL;
@@ -523,18 +551,19 @@ static void wrong_input(const char *tag, const char *why)
     fflush(stdout);
 }
 
-static const char *locate(const GameDesc *g)           /* the game's folder, by the search order above */
+static const char *locate_copy(const GameDesc *g, int whole)   /* the game's folder, by the search order above (WHOLE: game_is_in) */
 {
     char rel[64];
     snprintf(rel, sizeof rel, "game/%s", g->tag);
     const char *d = find_dir(rel);
-    if (d && game_in(d) == g) return strdup(d);
+    if (d && game_is_in(d, g, whole)) return strdup(d);
     d = remembered(g->tag);
-    if (d && game_in(d) == g) return strdup(d);
-    d = gog_folder(g);
+    if (d && game_is_in(d, g, whole)) return strdup(d);
+    d = gog_folder(g, whole);
     if (d) { remember(g->tag, d); return strdup(d); }
     return NULL;
 }
+static const char *locate(const GameDesc *g) { return locate_copy(g, 0); }
 
 /* ---- the Obsidian Edition needs both games (Daaki, 2026-12-26) ----------------
  * Whichever one is played, the mod makes pictures from the other's files. Any copy of the other game will do
@@ -545,15 +574,10 @@ static const char *locate(const GameDesc *g)           /* the game's folder, by 
 static const char *other_tag(int sequel) { return sequel ? "ds1" : "ds2"; }   /* (SEQUEL: Wake of the Ravager is the one played) */
 static const char *files_line(const char *tag) { return strcmp(tag, "ds2") ? "ds1files" : "ds2files"; }
 
-static int holds_copy(const char *dir, const char *tag)    /* TAG's game, any copy: its objects' file has another name in each */
-{
-    return exe_size_in(dir, "DSUN.EXE") > 0 && exe_size_in(dir, strcmp(tag, "ds2") ? "SEGOBJEX.GFF" : "OBJEX.GFF") > 0;
-}
-
 static const char *other_game(int sequel)              /* the folder of the game not being played, or NULL */
 {
     const GameDesc *g = by_tag(other_tag(sequel));
-    const char *d = g ? locate(g) : NULL;
+    const char *d = g ? locate_copy(g, 1) : NULL;
     if (d) return d;
     d = remembered(files_line(other_tag(sequel)));
     return d && holds_copy(d, other_tag(sequel)) ? strdup(d) : NULL;
@@ -945,14 +969,27 @@ static const char *settle_older_mod(const char *root, const GameDesc *g)
     if (c == 0) return NULL;
     if (c == 2) { remember("mod", older); return older; }
     const char *args[] = { "--from", older, "--to", to, NULL };
-    if (run_loader_tool("carry_mod.py", args)) {
+    int failed = run_loader_tool("carry_mod.py", args);
+    if (failed == 3) {                               /* (the older one's own saves are still to be put back: #396) */
+        snprintf(body, sizeof body, "A map's test in %s ended early, so your own saves aren't back yet. %s starts now and puts them back.\n"
+                 "* Then close it, start this program again and choose New version.", old, old);
+        tell_player(c < 0, g, "The old version has to finish first", body, NULL);
+        return older;
+    }
+    if (failed) {
         snprintf(body, sizeof body, "The disk may be full, or a folder locked. %s starts this time, with your files as they were.\n"
                  "* Free some room or unlock the folder, then start this program again.\n* The folder is %.300s.", old, to);
         tell_player(c < 0, g, "Your files couldn't be copied", body, NULL);
         return older;
     }
     f = fopen(note, "a");
-    if (f) { fprintf(f, "%s\n", older); fclose(f); }
+    if (f) {
+        int kept = fprintf(f, "%s\n", older) > 0;
+        if (!fclose(f) && kept) {                    /* (done: the copy is no longer one to take back, carry_mod.py's undo) */
+            snprintf(note, sizeof note, "%s/carrying-over.json", to);
+            remove(note);
+        }
+    }
     return root;
 }
 
@@ -1013,7 +1050,8 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         int bundled = g_have_data && root && came_with(root);
         const char *ready_root = bundled ? mod_home() : root;   /* (where the mod's prepared files are) */
         /* (the game each one with the mod needs beside it) */
-        const char *other[2] = { dir[1] ? dir[1] : other_game(0), dir[0] ? dir[0] : other_game(1) };
+        const char *other[2] = { dir[1] && holds_copy(dir[1], "ds2") ? dir[1] : other_game(0),
+                                 dir[0] && holds_copy(dir[0], "ds1") ? dir[0] : other_game(1) };
         /* (an older mod than the program's own, in a folder of the player's: said, or nothing would say it) */
         char old[24], ours[24], version[100] = "The whole mod: kits, outfits, shadows, dust";
         if (root && !came_with(root) && older_than_ours(root, old, ours))
@@ -1096,7 +1134,7 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
             continue;
         }
         tell_loader(other[sequel]);                      /* (one not found: the Loader looks further, and asks) */
-        if (bundled) exit(start_bundled(sequel ? "ds2" : "ds1", dir[0], dir[1], 0));
+        if (bundled) exit(start_bundled(sequel ? "ds2" : "ds1", sequel ? other[1] : dir[0], sequel ? dir[1] : other[0], 0));
         if (!getenv("DS_NO_LOADER") && loader_start(root, sequel, dir[sequel], by_tag(sequel ? "ds2o" : "ds1o"))) exit(0);
         g_game_dir = NULL;                               /* (no Loader to be had: the mod's files alone) */
         return mod_setup_game(NULL, sequel, 0);
@@ -1350,6 +1388,7 @@ int main(int argc, char **argv)
         }
         return 0;
     }
+    controller_settings();
     { const char *l = getenv("DS_LOG"); if (!l) l = remembered("log");
       g_log_full = l && !strcmp(l, "full");
       if (g_log_full) fprintf(stderr, "[main] the full log (log=full): every line, no limit per place\n"); }

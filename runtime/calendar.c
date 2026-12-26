@@ -4,6 +4,7 @@
 #include "wide.h"
 #include "calendar.h"
 #include "titlebar.h"
+#include "pad.h"
 #include "host_names.h"
 #include <SDL.h>
 #include <stdlib.h>
@@ -248,7 +249,8 @@ static void display(TitleBar *bar, SDL_Renderer *ren, SDL_Texture *tex, Book *bo
             bios_status();
         }
         SDL_Event e;
-        if (!SDL_WaitEventTimeout(&e, asked ? 10 : 50)) continue;
+        const PadLook pad = { .area = game_picture(bar, w, h, NULL) };
+        if (!pad_wait(bar ? bar->window : NULL, &pad, &e, asked ? 10 : 50)) continue;
         if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_LEAVE) x = y = -1;
         if (game_event(bar,&e,w,h,1)) {      /* (the frame's: the pointer is off the page) */
             if (e.type == SDL_MOUSEMOTION) x = y = -1;
