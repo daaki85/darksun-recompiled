@@ -86,10 +86,14 @@ From 0.3.0 the mod comes with the program: follow the steps above and, at step 5
 Obsidian Edition 2.22.0 needs 0.3.0 or newer: with 0.2.7 or older, Shattered Lands stops as a save loads and Wake
 of the Ravager's build never ends. Update the program and the mod together. Unzip the new program into a folder of its
 own, not over the old one: `C:\Games\0.3.0`, say, with your old mod folder still in `C:\Games`. When you click a game
-marked **OBSIDIAN EDITION**, it [asks which to play](#the-obsidian-edition-that-comes-with-it). If it doesn't ask, it
-didn't find the old folder: follow the mod's [upgrade
+marked **OBSIDIAN EDITION**, it [asks which to play](#the-obsidian-edition-that-comes-with-it). **New version** copies your
+options, Journal, named saves and own maps first.
+
+![The question Bring your things into 2.22.0: this program came with Obsidian Edition 2.22.0, and you also have 2.21.7. Its buttons are Back, Old version and New version, which is lit](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/15-old-version.png)
+
+If it doesn't ask, it didn't find the old folder: follow the mod's [upgrade
 checklist](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/README.md#updating)
-before you delete that.
+before you delete that folder.
 
 To play a copy of the mod you install yourself (0.2.7 and earlier need one):
 
@@ -586,7 +590,7 @@ saved here loads in DOSBox and the other way round; but each engine may read its
 With `--data <folder>` or `RECOMPLAUNCHER_DATA` (how RecompLauncher starts the program), saves and
 rosters are kept in `<data>/saves/shatteredlands` or `<data>/saves/wakeofravager` instead, and the
 game's folder is left untouched: a save already in the game folder is still read when the saves
-folder has none, and is copied into the saves folder when the game writes it. The game
+folder has none, and what the game writes goes to the saves folder. The game
 folder's own copy is never deleted or renamed (the games' save windows have no button for either). If
 one ever is through the program, a small file such as `SAVE01.SAV.deleted` in the saves folder keeps
 that copy out of the game's list; delete that file to see it again. If nothing can be written in the saves folder, the program says so and doesn't start
@@ -595,8 +599,12 @@ the game. The files mapped are
 `CHARSAVE.GFF`, `DARKSAVE.GFF` and `DARKRUN.GFF`. The Obsidian Edition's saves are in
 [folders of their own](#the-obsidian-edition-that-comes-with-it).
 
-Back your saves up now and then. The program is an alpha, and an error
-past the tested part of the game could leave a half-written file.
+A save is written beside the old one and takes its place once it is whole, so a full disk, a crash or a power cut while the game
+saves leaves the one before as it was. If another program, such as a cloud drive, put a save of its own in that slot
+meanwhile, that one is kept beside it as `SAVE01.SAV.other`. If the save can't be written, a message says so, also when you are just closing the game: free some room, unlock a
+read-only file or close the program that holds it, then **Try again**; **Give up** goes on without that save. A file ending in `.new` is one that a stop cut off: you can delete it.
+
+Back your saves up now and then all the same: the program is an alpha.
 
 ### Switching engines or the mod
 
@@ -747,33 +755,51 @@ sequel started that way reads it.
 From 0.3.0, each release carries the Obsidian Edition it was made for, in the `obsidian-edition` folder beside the
 program, and a Python that runs its Loader: the picker's OBSIDIAN EDITION buttons work at once, with
 nothing else to install. It is a separate program under its own licence (GPL 3, the folder's `LICENSE`).
-A copy of the mod you put beside the program's folder yourself, or unzip the program into, is used before it.
 
-**An older one from its own zip** (a folder such as `Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, beside the
-program's folder or in it) no longer starts in the new one's place. The first OBSIDIAN EDITION button you press asks which to play:
+**A copy of your own** is one you put beside the program's folder, or one you unzip the program into. The picker's OBSIDIAN
+EDITION buttons and `--obsidian` play yours instead of the program's when it is newer, or when it is the same version and you
+have played it. A newer one asks about your older ones at its first start, as below. The picker shows the version. To
+play the program's, move your own copy away.
+
+**An older one you have** no longer starts in the new one's place. The first OBSIDIAN EDITION button you press asks which
+to play, and so does a start with `--obsidian`. The program finds an older one, whatever its name, in its own folder,
+beside it, or beside the folder that holds it: `C:\Games\Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, say, for
+`C:\Games\0.3.0\darksun-recompiled`. It also finds one that it is unzipped into, one that came with an earlier release of
+this program, and one that `mod=` in `dsun.ini` names.
 
 - **New version** (the one that came with the program) first copies what is yours from the old folder: the Loader's
-  settings, both **Named saves** folders, the **Journal**, `dos/RAVITEMS.GFF`, `area-test-saves` and your own areas.
-  The old folder stays as it is. Once every file is in the new folder, you aren't asked again.
+  settings, both **Named saves** folders, the **Journal**, `area-test-saves` and your own areas. From `dos` it takes the
+  lists your saves need: `RAVITEMS.GFF`, and `sl-area-items.json` and `wotr-area-items.json` for maps of your own. The
+  old folder stays as it is. You are asked until every file is in the new folder, the same byte for byte, and not again
+  after that.
   - Close the old version first. While it plays, or one of its files is being written, a message asks you to close it.
-  - A file the new folder already has is kept. If yours from the old folder is different, it is put beside it with
-    `Older version -` before its name. An area map also gets `.kept` after it, so the mod doesn't load both. To use it,
-    take that off and give the map a name of its own.
+  - With several older versions there, a list asks which one is yours. It shows each folder with its version and when it
+    was last played, as far as its files tell. Only the one you pick is copied, or started with **Old version**. The
+    others stay as they are, and you aren't asked about them again. If you picked the wrong one, delete
+    `carried-over.txt` in the new folder and start again: the other one's files are then put beside those that are there.
+  - A file the new folder already has is kept, also one written there during the copy. If yours from the old folder is
+    different, it is put beside it with `Older version -` before its name. An area map also gets `.kept` after it, so the
+    mod doesn't load both. To use it, take that off and give the map a name of its own.
   - If the new folder has named saves of its own already, all of the old folder's are named that way, since the Loader
     keeps one copy for each slot.
-  - If a file can't be copied, as with a full disk, the old version starts this time, and the next start asks again.
-    A power cut in the middle of a copy may leave files ending in `.tmp`. Once all is copied, you can delete them.
-  - If some of your files are on a drive that isn't connected, a message says so. **Start anyway** copies the rest and
-    plays without them, and the next start asks again. If the drive is gone for good, remove the link to it from the old
-    folder.
+  - If a file can't be copied, as with a full disk, the old version starts this time, and the next start asks again. So it
+    does after a power cut in the middle of a copy. On a memory card or a network drive that may also leave files ending
+    in `.tmp`. Once all is copied, you can delete them.
+  - What isn't copied: the old version's crash reports, its logs, and copies of the program's own files that you changed.
+  - A drive that can't have a file's name gets it under a similar one: on a memory card, `Before Tyr 12:30.SAV` becomes
+    `Before Tyr 12_30.SAV`.
+  - If some of your files are on a drive that isn't connected, or in a folder your account can't read, a message says so.
+    **Start anyway** copies the rest and plays without them, and the next start asks again. If the drive is gone for good,
+    remove the link to it from the old folder.
   - If a map's test from the area editor was cut short in the old version, that one starts once more first, to put your
     own saves back.
-- **Old version** keeps the one you had, noted as `mod=` in `dsun.ini`. The picker then shows its version. To play the new
-  one later, delete that line, and you are asked again.
+- **Old version** keeps the one you had, noted as `mod=` and `oldmod=` in `dsun.ini`. The picker then shows its version. To
+  play the new one later, delete the `oldmod=` line, and you are asked again. Leave the lines `mod=`, `mod2=` and so on:
+  they may be all that says where your files are. The next release asks again too.
+- If a folder that `dsun.ini` names isn't there, as on a drive that is off, a message says so, once. **Start anyway** plays
+  the new version without your files, and you are asked about them once the folder is back.
 
 Without a data folder both versions use the same saves, in the game's folder. A game saved in the newer one may not load in the older.
-An older copy under another folder name, or named by `mod=`, is still used, and the picker shows its version. To play the
-one that comes with the program, move your own copy away and delete the `mod=` line from `dsun.ini`, if there is one.
 
 With `--data` or `RECOMPLAUNCHER_DATA` (as RecompLauncher starts the program) the mod runs from a copy in
 `obsidian-edition` under the data folder. An update of the program brings that copy up to date and keeps
