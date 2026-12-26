@@ -156,6 +156,13 @@ class Sync(Case):
             return {at.name: at.read_text() for at in (self.home / 'areas/sl').iterdir()}
         want = {'pens.json': 'two', 'isle.json': 'two', 'well.json': 'two',
                 'Older version - isle.json.kept': 'mine', 'Older version - well.json.kept': 'changed'}
+        fsync, start_mod.os.fsync = os.fsync, lambda fd: (_ for _ in ()).throw(OSError(28, 'no room'))
+        try:
+            with self.assertRaises(OSError):
+                start_mod.sync(str(self.mod), str(self.home))
+        finally:
+            start_mod.os.fsync = fsync
+        self.assertEqual((maps()['isle.json'], [name for name in maps() if name.endswith('.kept')]), ('mine', []))
         copy, start_mod.shutil.copyfile = shutil.copyfile, None              # (a copy that stops, too)
         try:
             with self.assertRaises(TypeError):

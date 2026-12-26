@@ -14,14 +14,12 @@ party transfer between them) and waits for it, so the launcher sees a game runni
 window closes. The exit code is the Loader's. dsun has named the saves' folder in DS_LOADER_SAVES.
 """
 import argparse
-import errno
 import hashlib
 import json
 import os
 import shutil
 import subprocess
 import sys
-import time
 
 STAMP = 'came-with-recompiled.json'   # HOME's: the mod's version and the files it was made of
 OWN_MAPS = ('areas/sl', 'areas/wotr')  # (where the area editor puts the player's maps, among the mod's own)
@@ -55,28 +53,6 @@ def digest(at):
         while part := f.read(1 << 20):
             held.update(part)
     return held.hexdigest()
-
-
-def patiently(do, *args):
-    """DO(*ARGS), tried for two seconds on Windows, where a virus scanner holds a file just written for a moment."""
-    for left in range(20 if os.name == 'nt' else 0, -1, -1):
-        try:
-            return do(*args)
-        except PermissionError:
-            if not left:
-                raise
-            time.sleep(0.1)
-
-
-def rename(at, to):
-    """In one step, and never over another file: Windows' own does that, and Linux where it is asked to."""
-    if os.name == 'nt':
-        return os.rename(at, to)
-    import ctypes
-    do = getattr(ctypes.CDLL(None, use_errno=True), 'renameat2', None)
-    if not do or do(-100, os.fsencode(at), -100, os.fsencode(to), 1):    # (AT_FDCWD, RENAME_NOREPLACE)
-        error = ctypes.get_errno() if do else errno.ENOSYS
-        raise OSError(error, os.strerror(error), to)
 
 
 def names_for(rel):
@@ -159,10 +135,22 @@ def make_way(home, rel, known, coming=None):
     if held in known.get(rel, ()) or coming and digest(coming) == held:
         return
     for name in list(names_for(rel))[1:]:
+        to = path(home, name)
+        if os.path.isfile(to) and digest(to) == held:
+            return
         try:
-            return patiently(rename, at, path(home, name))
+            t = open(to, 'xb')
         except FileExistsError:
-            pass
+            continue
+        try:
+            with t, open(at, 'rb') as f:
+                shutil.copyfileobj(f, t)
+                t.flush()
+                os.fsync(t.fileno())
+        except OSError:
+            os.remove(to)
+            raise
+        return
 
 
 def write(at, what):

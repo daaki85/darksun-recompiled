@@ -42,7 +42,7 @@ import stat
 import sys
 import time
 
-from start_mod import OWN_MAPS, digest, names_for, path, patiently, rename, sync, there
+from start_mod import OWN_MAPS, digest, names_for, path, sync, there
 
 FOLDERS = ('Named saves', 'Named saves (Wake of the Ravager)', 'Journal', 'area-test-saves')
 PENDING = 'area-test-saves/saves.json'        # (the saves an old one is to put back)
@@ -204,6 +204,17 @@ class Old:
 
 
 # ---- the new folder
+def patiently(do, *args):
+    """DO(*ARGS), tried for two seconds on Windows, where a virus scanner holds a file just written for a moment."""
+    for left in range(20 if os.name == 'nt' else 0, -1, -1):
+        try:
+            return do(*args)
+        except PermissionError:
+            if not left:
+                raise
+            time.sleep(0.1)
+
+
 def flush(at):
     """The file AT, or the names in the folder AT, on the disk itself, for a computer that stops. (Windows gives no handle
     for that but to who writes: Own has flushed its files, and the names are Windows' to see to.)"""
@@ -217,6 +228,17 @@ def flush(at):
             raise
     finally:
         os.close(fd)
+
+
+def rename(at, to):
+    """In one step, and never over another file: Windows' own does that, and Linux where it is asked to."""
+    if os.name == 'nt':
+        return os.rename(at, to)
+    import ctypes
+    do = getattr(ctypes.CDLL(None, use_errno=True), 'renameat2', None)
+    if not do or do(-100, os.fsencode(at), -100, os.fsencode(to), 1):    # (AT_FDCWD, RENAME_NOREPLACE)
+        error = ctypes.get_errno() if do else errno.ENOSYS
+        raise OSError(error, os.strerror(error), to)
 
 
 class Own:

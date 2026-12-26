@@ -25,6 +25,7 @@ STOP = '--stop'                                 # (this file as a program: a cop
 OWN = re.compile(r'.+\.[0-9a-f]{12}\.tmp|carried-over\.txt')
 MEMORY = '/dev/shm' if os.path.isdir('/dev/shm') else None    # (hundreds of copies, each flushed to the disk: a drive that is quick)
 carry_mod.TRIES, carry_mod.PAUSE = 2, 0.001
+STEP = 1 if hasattr(os, 'fork') else 7         # (Windows: a new Python for each stop takes long, so every seventh line)
 
 
 class At:
@@ -179,7 +180,7 @@ class CarryMod(unittest.TestCase):
         self.carry(old, new, At(n, lambda: os._exit(9)))
 
     def every_stop(self, drive=None):
-        for n in range(1, 100000):
+        for n in range(1, 100000, STEP):
             old, new = self.folders(drive)
             if not self.stopped(old, new, n):
                 self.assertGreater(n, 50)
@@ -193,7 +194,7 @@ class CarryMod(unittest.TestCase):
     def test_a_save_written_there_meanwhile_stays(self):
         """#409, at every line; its bytes the same as the copy's, or not."""
         for text in ('played here', MINE[SAVE]):
-            for n in range(1, self.lines() + 1):
+            for n in range(1, self.lines() + 1, STEP):
                 old, new = self.folders()
                 before = []
                 def write():
@@ -226,7 +227,7 @@ class CarryMod(unittest.TestCase):
 
     def test_two_saves_written_there_one_after_the_other(self):
         """#415: the first is moved away by its own program, and another written under the name."""
-        for n in range(1, self.lines() + 1):
+        for n in range(1, self.lines() + 1, STEP):
             old, new = self.folders()
             def write():
                 replace(new, {SAVE: 'save A'})
@@ -251,7 +252,7 @@ class CarryMod(unittest.TestCase):
         """Each at every line, another program's file in its place: that one stays, and the save is copied all the same."""
         found = 0
         for text in ('independent', MINE[SAVE][:3]):
-            for n in range(1, self.lines() + 1):
+            for n in range(1, self.lines() + 1, STEP):
                 old, new = self.folders()
                 theirs = []
                 def write():
@@ -265,7 +266,7 @@ class CarryMod(unittest.TestCase):
                 if theirs:
                     found += 1
                     self.assertIn(text, got.values(), n)
-        self.assertGreater(found, 50)
+        self.assertGreater(found, 50 // STEP)
 
     def test_a_name_of_its_own_that_another_program_has(self):
         """#429: it wasn't made by the copy, so it isn't removed."""
@@ -345,7 +346,7 @@ class CarryMod(unittest.TestCase):
 
     def test_the_new_one_s_saves_go_away_meanwhile(self):
         """At every line: they are found missing before the note is written, or were there when it was."""
-        for n in range(1, self.lines() + 1):
+        for n in range(1, self.lines() + 1, STEP):
             old, new = self.folders()
             seen = []
             def away():
@@ -447,7 +448,7 @@ class CarryMod(unittest.TestCase):
     # ---- another program writes in the old folder
     def test_a_save_half_written_in_the_old_one_is_not_copied(self):
         """#416: its writer pauses with the file open; then it is whole."""
-        for n in range(self.lines()):
+        for n in range(0, self.lines(), STEP):
             old, new = self.folders()
             writer = []
             def write():
@@ -498,7 +499,7 @@ class CarryMod(unittest.TestCase):
     def test_the_old_folder_s_files_are_of_one_moment(self):
         """The older one is running: its last, if it came in time."""
         early = 0
-        for n in range(1, self.lines() + 1):
+        for n in range(1, self.lines() + 1, STEP):
             old, new = self.folders()
             self.assertEqual(self.carry(old, new, At(n, lambda: replace(old, LATER))), 0)
             got = self.files(new)
@@ -506,7 +507,7 @@ class CarryMod(unittest.TestCase):
             if got not in (MINE, LATER):      # (it came once the names were given: both are there)
                 self.all_there(MINE, got, n)
                 self.all_there(LATER, got, n)
-        self.assertGreater(early, 50)
+        self.assertGreater(early, 50 // STEP)
 
     def test_the_old_one_is_playing(self):
         """Its Loader holds the lock on its game: game.lock beside settings.json (the mod's dsloader/launch.py, GAME_LOCK)."""
@@ -522,7 +523,7 @@ class CarryMod(unittest.TestCase):
         """#396, and in any case (#432)."""
         put(self.old, {'Area-test-saves/saves.JSON': '{}'})
         self.assertEqual((self.carry(self.old, self.new), self.files(self.new)), (3, {}))
-        for n in range(1, self.lines() + 1):
+        for n in range(1, self.lines() + 1, STEP):
             old, new = self.folders()
             code = self.carry(old, new, At(n, lambda: put(old, {carry_mod.PENDING: '{}'})))
             self.assertIn(code, (0, 3), n)
@@ -593,7 +594,7 @@ class CarryMod(unittest.TestCase):
     def test_the_old_folder_goes_away_meanwhile(self):
         """#424, at every line: whole, or its folder of saves alone."""
         for part in ('', 'Named saves'):
-            for n in range(1, self.lines() + 1):
+            for n in range(1, self.lines() + 1, STEP):
                 old, new = self.folders()
                 noted = []
                 def away():
