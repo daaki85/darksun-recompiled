@@ -127,6 +127,9 @@ class ModBeside(unittest.TestCase):
         env.update(PYTHON=sys.executable, DISPLAY=':0', SDL_VIDEODRIVER='missing-test-driver', HOME=str(self.root))
         return subprocess.run([str(self.exe), *args], cwd=self.root, env=env, capture_output=True, text=True, timeout=60).stderr
 
+    def carry(self, old, own):
+        return carry_mod.main(['--from', str(old), '--to', str(own), '--done', os.fsencode(old).hex()])
+
     def here(self, root):
         return {name: (root / name).read_text() for name in MINE if (root / name).exists()}
 
@@ -180,7 +183,7 @@ class ModBeside(unittest.TestCase):
         (own / 'areas').write_text('in the way')                         # (own maps come last: the rest was copied)
         self.assertIn("[say] Your files couldn't be copied", self.pick())
         self.assertEqual(self.here(own), {})
-        self.assertEqual(sorted(p.name for p in own.glob('carrying-over*')), [])
+        self.assertEqual(sorted(p.name for p in own.rglob('carrying-*')), [])
         later = {**MINE, 'settings.json': '{"mine": 5}', 'dos/RAVITEMS.GFF': 'more items', 'Journal/one.json': 'j2'}
         for name, text in later.items():
             (old / name).write_text(text)
@@ -188,40 +191,42 @@ class ModBeside(unittest.TestCase):
         self.pick()
         self.assertEqual(self.here(own), later)
         self.assertTrue((own / 'called.json').exists())
-        self.assertEqual(sorted(p.name for p in own.glob('carrying-over*')), [])
+        self.assertEqual(sorted(p.name for p in own.rglob('carrying-*')), [])
 
     def test_a_copy_cut_off_is_taken_back_but_for_what_was_changed_since(self):
         """The program or the computer stopped as the files were put in place: the next copy starts from what is there now."""
         old, own = self.versions()
-        real, moved = shutil.move, []
+        real, moved = carry_mod.put, []
 
         def stops(a, b):
             if len(moved) == 4:
                 raise KeyboardInterrupt
-            moved.append(real(a, b))
-        rmtree, carry_mod.shutil.move, carry_mod.shutil.rmtree = shutil.rmtree, stops, lambda *a, **k: None
+            real(a, b)
+            moved.append(b)
+        carry_mod.put = stops
         try:
             with self.assertRaises(KeyboardInterrupt):
-                carry_mod.carry(str(old), str(own))
+                self.carry(old, own)
         finally:
-            carry_mod.shutil.move, carry_mod.shutil.rmtree = real, rmtree
+            carry_mod.put = real
         self.assertEqual(len(self.here(own)), 4)
-        self.assertEqual(len(list(own.glob('carrying-over*'))), 2)
+        self.assertEqual(len(list(own.rglob('carrying-*'))), 1 + len(MINE) - 4)
         first, second = [Path(p).relative_to(own).as_posix() for p in moved[:2]]
         (own / first).write_text('changed here')
         (old / second).write_text('changed there')
-        self.assertEqual(carry_mod.main(['--from', str(old), '--to', str(own)]), 0)
+        self.assertEqual(self.carry(old, own), 0)
         self.assertEqual(self.here(own), {**MINE, first: 'changed here', second: 'changed there'})
-        self.assertEqual([p.name for p in own.glob('carrying-over*')], ['carrying-over.json'])
+        self.assertEqual(list(own.rglob('carrying-*')), [])
 
     def test_a_list_of_a_stranger_s_takes_nothing_away_outside_the_folder(self):
         old, own = self.versions()
         for at in (self.root / 'keep.txt', own.parent / 'keep.txt'):
             at.write_text('x')
         was = carry_mod.digest(self.root / 'keep.txt')
-        (own / 'carrying-over.json').write_text(json.dumps({'from': str(old), 'aside': '../../keep', 'files': {'../keep.txt': was, '../../keep.txt': was}}))
+        (own / 'carrying-over.json').write_text(json.dumps({
+            'from': str(old), 'done': '', 'token': '0' * 12, 'dirs': ['../../keep'], 'files': {'../keep.txt': was, '../../keep.txt': was}}))
         (self.root / 'keep').mkdir()
-        self.assertEqual(carry_mod.main(['--from', str(old), '--to', str(own)]), 0)
+        self.assertEqual(self.carry(old, own), 0)
         self.assertTrue((self.root / 'keep.txt').exists() and (own.parent / 'keep.txt').exists() and (self.root / 'keep').exists())
 
     def test_the_old_one_puts_back_the_saves_of_a_map_s_test_first(self):
@@ -243,7 +248,7 @@ class ModBeside(unittest.TestCase):
         old, own = self.versions()
         (own / 'Journal').mkdir()
         (own / 'Journal' / 'one.json.new').write_text('mine')
-        self.assertEqual(carry_mod.main(['--from', str(old), '--to', str(own)]), 0)
+        self.assertEqual(self.carry(old, own), 0)
         self.assertEqual((own / 'Journal' / 'one.json.new').read_text(), 'mine')
         self.assertEqual(self.here(own), MINE)
 
@@ -264,14 +269,15 @@ class ModBeside(unittest.TestCase):
     def test_a_file_there_already_is_kept_and_a_cut_copy_leaves_none(self):
         old, own = self.versions(files={**MINE, 'Journal/x.lock': 'l', 'crash-logs/a.log': 'c', 'dos/DSUNLOG.EXE': 'old'})
         (own / 'settings.json').write_text('new')
-        self.assertEqual(carry_mod.main(['--from', str(old), '--to', str(own)]), 0)
+        self.assertEqual(self.carry(old, own), 0)
         self.assertEqual(self.here(own), {**MINE, 'settings.json': 'new'})
         self.assertFalse((own / 'Journal' / 'x.lock').exists() or (own / 'crash-logs').exists())
         self.assertEqual((own / 'dos' / 'DSUNLOG.EXE').read_text(), 'x')
         (own / 'Journal' / 'one.json').unlink()
+        (own / 'carried-over.txt').unlink()
         real, carry_mod.os.replace = os.replace, lambda *a: (_ for _ in ()).throw(OSError('full'))
         try:
-            self.assertEqual(carry_mod.main(['--from', str(old), '--to', str(own)]), 1)
+            self.assertEqual(self.carry(old, own), 1)
         finally:
             carry_mod.os.replace = real
         self.assertEqual(list((own / 'Journal').iterdir()), [])

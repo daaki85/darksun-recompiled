@@ -177,7 +177,7 @@ jobs:
           [ -f build/cmake/dsun ] || exit 0
           ./build/cmake-modules/dsun --headless --build-only --game game/ds1
           DSUN=$PWD/build/cmake-modules/dsun DS_MOD=$PWD/mod/obsidian-edition python3 tests/run.py -j 2 menu create
-          DS_METER_EXE=$PWD/build/cmake-modules/dsun python3 -m unittest -v tests.unit.test_build_meter tests.unit.test_prepare tests.unit.test_start_mod tests.unit.test_mod_beside
+          DS_METER_EXE=$PWD/build/cmake-modules/dsun python3 -m unittest -v tests.unit.test_build_meter tests.unit.test_prepare tests.unit.test_start_mod tests.unit.test_mod_beside tests.unit.test_carry_mod
       - name: How fast the game runs on Linux (as the windows job measures it)
         if: env.FULL == 'true'
         run: |
