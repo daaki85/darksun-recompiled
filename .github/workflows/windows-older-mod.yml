@@ -37,6 +37,19 @@ jobs:
         run: |
           grep -o 'def test_[a-zA-Z0-9_]*' tests/unit/test_carry_mod.py | sed 's/def /tests.unit.test_carry_mod.CarryMod./' > list.txt
           xargs -P 4 -I{} sh -c 'if python -m unittest {} > {}.out 2>&1; then echo "ok {} $(grep "^Ran" {}.out)"; else echo "FAILED {}"; cat {}.out; exit 1; fi' < list.txt
+  own-saves:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: recursive }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: gcc --version | head -1; gcc -w -O1 -I runtime -I third_party/pcrecomp/runtime/recomp16 -o own_saves.exe tests/own_saves.c
+      - run: ./own_saves.exe 2>&1 | head -80; exit ${PIPESTATUS[0]}
+      - run: python -m unittest tests.unit.test_start_mod.Sync
+        if: always()
   start:
     needs: package
     runs-on: windows-latest
