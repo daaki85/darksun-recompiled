@@ -91,9 +91,9 @@ slig claws K'ratchek the thri-kreen for 2, then misses with its next attack (d20
 
 ## Playing
 
-You need *Dark Sun: Shattered Lands* and/or *Wake of the Ravager* from GOG, installed (**both** for the
-Obsidian Edition, from 0.3.0), a 64-bit Windows 10 or 11 or an x86-64 Linux, and about 150 MB free beside the
-program, as much again or more with the Obsidian Edition. There is no macOS build. Back up your saves first: this is an [alpha](#status-alpha).
+You need *Dark Sun: Shattered Lands* and/or *Wake of the Ravager* from GOG, installed, a 64-bit
+Windows 10 or 11 or an x86-64 Linux, and about 150 MB free beside the program, as much again or more with
+the Obsidian Edition. There is no macOS build. Back up your saves first: this is an [alpha](#status-alpha).
 
 **Windows** ([the steps with pictures](docs/PLAYING.md#on-windows)):
 
@@ -111,8 +111,7 @@ If an antivirus program names a threat, don't override it: report it in the
 [issue tracker](https://github.com/daaki85/darksun-recompiled/issues) with the release's version,
 the antivirus program and the alert's exact name.
 
-**With the Obsidian Edition:** click a game marked OBSIDIAN EDITION. The mod needs both games installed,
-whichever one you play. GOG sells them together, so you probably have both. From 0.3.0
+**With the Obsidian Edition:** click a game marked OBSIDIAN EDITION. From 0.3.0
 [the mod comes with this program](docs/PLAYING.md#the-obsidian-edition-that-comes-with-it), so there is
 nothing else to install. To play a copy of the mod you installed yourself (0.2.7 and earlier need one), extract
 the zip **into the mod's folder** (the one with *Start Obsidian Edition.bat*) instead of `C:\Games`
