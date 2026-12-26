@@ -1,4 +1,4 @@
-# helper a817d9ee, loaded at B010h, the overlays by module (tools/entries_carry.py)
+# helper 4fc6de18, loaded at B010h, the overlays by module (tools/entries_carry.py)
 misses 00001
 misses 00002
 misses 000BA
@@ -87,6 +87,12 @@ misses 768F0
 misses 797FF
 misses 837F0
 misses 8AEF0
+misses @mod5+10ECh
+misses @mod5+306Ch
+misses @mod24+173Ch
+misses @mod28+24Ch
+misses @mod28+D6Ch
+misses @mod28+178Ch
 misses @probe_heap+0.0000
 misses @probe_heap.orig+2.a1a6
 misses @probe_chunk_id+0.0000
@@ -244,7 +250,6 @@ misses @probe_script_rand+0.0000
 misses @probe_pk_click+0.0000
 misses @arrow_hit+0.0000
 misses @psi_list+0.0000
-misses @hdr+0.0000
 misses @stub+0.0000
 misses @record+0.0000
 misses @if_frame+0.0000
@@ -542,7 +547,6 @@ misses @av_cause+0.0000
 misses @thorns_damage+0.0000
 misses @thorns_ac+0.0000
 misses @acid_burn+0.0000
-misses @cp_data+0.0000
 misses @cine_presses+0.0000
 misses @cine_mouse+0.0000
 misses @cine_where+0.0000
@@ -578,13 +582,11 @@ misses @chaos_site+0.0000
 misses @hold_hd+0.0000
 misses @sheet_level+0.0000
 misses @th_cast+0.0000
-misses @th_frame+0.0000
 misses @rec_frame+0.0000
 misses @rand_die+0.0000
 misses @tu_site+0.0000
 misses @tu_bit+0.0000
 misses @tu_cell+0.0000
-misses @tu_frame+0.0000
 misses @tu_creature+0.0000
 misses @mn_rec+0.0000
 misses @strength_dice+0.0000
@@ -671,12 +673,9 @@ misses @probe_spell_text+0.0000
 misses @probe_dos_open+0.0000
 misses @dos_write+0.0000
 misses @dos_quit+0.0000
-misses @qm_end+0.0000
-misses @area_new+0.0000
 misses @seg_move+0.0000
 misses @probe_grace_effect+0.0000
 misses @probe_grace_ability+0.0000
-misses @ns_patches+0.0000
 misses @ns_setup+0.0000
 misses @ns_new+0.0000
 misses @ns_flags+0.0000
@@ -693,7 +692,6 @@ misses @ns_caster_level+0.0000
 misses @ns_count_of+0.0000
 misses @thing_sheet+0.0000
 misses @rl_sites+0.0000
-misses @site_tab+0.0000
 misses @ns_cmp+0.0000
 misses @ns_image+0.0000
 misses @image_chance+0.0000
@@ -856,9 +854,6 @@ misses @probe_ovr_buf+0.0000
 misses @hp_enter+0.0000
 misses @install+0.0000
 misses @far_init+0.0000
-misses @all_vectors+0.0000
-misses @all_vectors_end+0.0000
-misses @copies+0.0000
 misses @save_far+0.0000
 misses @inventory_figure_far+0.0000
 misses @creation_portrait_far+0.0000
@@ -914,7 +909,6 @@ misses @tint_pass.ret+0.0000
 misses @our_key.back+0.0000
 misses @probe_heap.back+0.0000
 misses @worn_scan.item+0.0000
-misses @ticks+63.0456
 misses @seg_space+78h
 misses @save_label.state+3.3bba
 misses @save_label.done+0.0000
@@ -933,7 +927,6 @@ misses 1095E4
 misses @wc_back+0.0000
 misses @wp_reopen_disc+0.0000
 misses @framed+0.0000
-misses @probe_use_item.wait+5h=3e04
 misses @rl_sum.back+0.0000
 misses @wp_reopen_disc+10.7b2a
 misses @probe_xp_next.back+0.0000
@@ -942,10 +935,6 @@ misses @cp_pass.back+0.0000
 misses @probe_ghost.back+0.0000
 misses @probe_pace_pass.back+0.0000
 misses @box_fit+0.0000
-misses @kept_end+0.0000
-misses @sq_aoo+63.0456
-misses @look_full+3.518e
-misses @look_full+67.d04f
 misses @psp_hover+0.0000
 misses @cine_wait+0.0000
 misses @formation_site+0.0000
@@ -959,8 +948,6 @@ misses @scr_back+0.0000
 misses @scr_keep_far+0.0000
 misses @scr_back_far+0.0000
 misses @scr_far+0.0000
-misses @large_bits+16.63fa
-misses @ticks+59.e5de
 misses @aoo_test+0.0000
 misses @aoo_may+0.0000
 misses @aoo_keep+0.0000
@@ -1000,7 +987,6 @@ misses @light_row+0.0000
 misses @inventory_light_far+0.0000
 misses @puff_draw_far+0.0000
 misses @dust_build_far+0.0000
-misses @sq_aoo+47.a1bd
 misses @pp_pointer+0.0000
 misses @reach_caller_far+0.0000
 misses @reach_caller_t+0.0000
@@ -1183,36 +1169,7 @@ misses @kit_class_far+0.0000
 misses @specs_awake_far+0.0000
 misses @spec_find_far+0.0000
 misses @sphere_allows_far+0.0000
-misses @pick_spells.one+Eh=f381
-misses @spread_tick+13.b743
-misses @th_hit.diff+1Dh=873e
-misses @th_hit.part+17h=8dbf
-misses @tu_site.done+47h=e8f6
-misses @rainbow_hurt.free+28h=05db
-misses @chill_undead+4Fh=d0ae
-misses @shadow_drain.drain+5Ah=813b
-misses @djinn_turn.first+61h=2fb3
-misses @djinn_turn.images+21h=8d5c
-misses @rp_pass.level+16h=4882
-misses @rp_pass.level+22h=6781
-misses @rp_cast_at+71h=e0c4
-misses @stink_hit+4Ch=e009
-misses @stink_hit+90h=778d
-misses @stink_hit+C4h=21b3
-misses @reach_line+38h=e1f8
-misses @unseen.who+Ah=ff16
-misses @aoo_near.each+49h=cdc2
-misses @aoo_near.each+58h=1318
-misses @aoo_near.each+6Fh=67b0
-misses @aoo_near.each+7Dh=047c
 misses @ns_reflect_far+0.0000
-misses @ns_blow.rolled+35h=d00e
-misses @box_put.fresh+27h=3915
-misses @ns_npp+3Ah=6b12
-misses @fig_draws+10h=dde0
-misses @fig_draws+2Bh=e37b
-misses @fig_draws+3Eh=7484
-misses @arrows_ask.over+16h=b4e8
 misses @shape_row_shown+0.0000
 misses @shape_shown+0.0000
 misses @shape_is+0.0000
@@ -1222,7 +1179,6 @@ misses @shape_none+0.0000
 misses @shape_say+0.0000
 misses @shape_kreen_of+0.0000
 misses @shape_disarm+0.0000
-misses @shape_disarm.each+18h=583a
 misses @shape_over+0.0000
 misses @shape_tick+0.0000
 misses @shape_fall+0.0000
@@ -1235,104 +1191,243 @@ misses @shape_words_set+0.0000
 misses @shape_all_far+0.0000
 misses @shape_undo_far+0.0000
 misses @shape_words_far+0.0000
-misses @..@659.back+0.0000
 misses @kit_forbids_one_far+0.0000
 misses @..@665.back+0.0000
-misses @..@666.back+0.0000
-misses @..@667.back+0.0000
-misses @..@668.back+0.0000
 misses @ns_setup_far+0.0000
-misses @..@669.back+0.0000
+misses @pick_spells.one+Eh=57e7
+misses @spread_tick+12.f09b
+misses @th_hit.diff+1Dh=cff5
+misses @th_hit.part+17h=ad19
+misses @tu_site.done+47h=bf63
+misses @rainbow_hurt.free+28h=8461
+misses @chill_undead+4Fh=222f
+misses @shadow_drain.drain+5Ah=421d
+misses @djinn_turn.first+61h=84bd
+misses @djinn_turn.images+21h=5a22
+misses @rp_pass.level+16h=3912
+misses @rp_pass.level+22h=eebc
+misses @rp_cast_at+71h=ff19
+misses @stink_hit+4Ch=f6dc
+misses @stink_hit+90h=4113
+misses @stink_hit+C4h=daf6
+misses @reach_line+38h=8ccd
+misses @unseen.who+Ah=99f8
+misses @aoo_near.each+49h=88f3
+misses @aoo_near.each+58h=4916
+misses @aoo_near.each+6Fh=f57d
+misses @aoo_near.each+7Dh=a7d5
+misses @ns_blow.rolled+35h=8b93
+misses @box_put.fresh+27h=9a74
+misses @ns_npp+3Ah=9fe2
+misses @fig_draws+10h=f9ad
+misses @fig_draws+2Bh=bc8d
+misses @fig_draws+3Eh=75fd
+misses @arrows_ask.over+16h=6754
+misses @shape_blast+0.0000
+misses @shape_disarm.each+18h=0466
+misses @shape_tick.next+11.7fa5
+misses @edge_hold+0.0000
+misses @way_clear+0.0000
+misses @ring_points+0.0000
+misses @way_say+0.0000
+misses @..@655.back+0.0000
+misses @..@656.back+0.0000
+misses @way_round+0.0000
+misses @..@671.back+0.0000
+misses @..@672.back+0.0000
+misses @..@673.back+0.0000
+misses @..@674.back+0.0000
+misses @..@675.back+0.0000
 inside 01C33 01C31 01F5C 304B2 19D2F 15B21 00A00
 inside 01B29 01B27 3053C 19D2F 15B21 00A00
 inside 180AE 15B21 00A00
-inside 19BF0 @ghost_draw.pix+1.ee2d 18061 15B21 00A00
-inside 21C82 @ghost_draw.pix+1.ee2d 18061 15B21 00A00
-inside 0FA61 @panel_draw_pointer+14h=2882 @dust_tick.tpop+1h=3774 18061 15B21 00A00
+inside 19BF0 @ghost_draw.clip+Dh=f102 18061 15B21 00A00
+inside 21C82 @ghost_draw.clip+Dh=f102 18061 15B21 00A00
+inside 0FA61 @panel_mouse.held+7h=494e @dust_tick.thing+10h=fafb 18061 15B21 00A00
 inside 35E81 2644A 26417 15B21 00A00
-inside 180B1 @ghost_draw.pix+1.ee2d 18061 15B21 00A00
+inside 180B1 @ghost_draw.clip+Dh=f102 18061 15B21 00A00
 inside 1C2E5 179C4 17DB3 18061 15B21 00A00
 inside 09333 09331 0965C 37BB2 2142F 1D221 08100
 inside 09229 09227 37C3C 2142F 1D221 08100
 inside 1F7AE 1D221 08100
-inside 212F0 @ghost_draw.on+17h=6c1c 1F761 1D221 08100
-inside 29382 @ghost_draw.on+17h=6c1c 1F761 1D221 08100
+inside 212F0 @ghost_draw.clip+4h=21a6 1F761 1D221 08100
+inside 29382 @ghost_draw.clip+4h=21a6 1F761 1D221 08100
 inside 3D581 2DB4A 2DB17 1D221 08100
-inside 1F7B1 @ghost_draw.on+17h=6c1c 1F761 1D221 08100
+inside 1F7B1 @ghost_draw.clip+4h=21a6 1F761 1D221 08100
 inside 239E5 1F0C4 1F4B3 1F761 1D221 08100
-inside 17161 @panel_draw_pointer+8h=5dbd @dust_tick.one+0.0000 1F761 1D221 08100
+inside 17161 @panel_mouse.out+6.81dd @dust_tick.thing+3.ffb4 1F761 1D221 08100
 inside 0FFFA 2644A 26417 15B21 00A00
-inside 30CF7 30778 100773 100080 @mod3+133Eh @mod12+818h 15B21 00A00
-inside 30C5C @ring_pass+3h=e4d9 30BFF 100DD1 100340 @mod4+13Eh @mod12+AD8h 15B21 00A00
-inside 30C68 @ring_pass+3h=e4d9 30BFF 100DD1 100340 @mod4+13Eh @mod12+AD8h 15B21 00A00
-inside @mod32+F40h 18061 15B21 00A00
-inside @mod32+F43h 18061 15B21 00A00
-inside @mod32+1A4Fh 18061 15B21 00A00
-inside @mod32+1A4Eh 18061 15B21 00A00
-inside @mod32+1BE7h 18061 15B21 00A00
-inside @mod32+1BF1h 18061 15B21 00A00
-inside @mod32+15CFh 18061 15B21 00A00
-inside @mod32+1621h 18061 15B21 00A00
-inside 271AB @sp_button+2h=fe8f @save_label.state+7h=6e45 @sp_button+2h=fe8f @save_label.state+7h=6e45 @sp_button+2h=fe8f @save_label.state+7h=6e45 @sp_button+2h=fe8f @save_label.state+7h=6e45 @sp_button+2h=fe8f @sp_zero+0.0000 @probe_use+25.e910 26ED8 @mod35+3DDh @mod35+1B0h @mod43+510h
-inside 2E8AB @sp_es+3.1ead @save_label.state+4h=af1a @sp_es+3.1ead @save_label.state+4h=af1a @sp_es+3.1ead @save_label.state+4h=af1a @sp_es+3.1ead @save_label.state+4h=af1a @sp_es+3.1ead @sp_done+1h=dd18 @probe_use+23.765f 2E5D8 @mod38+119Dh @mod38+F70h @mod42+5E0h
-inside @mod32+1E33h 18061 15B21 00A00
-inside @mod24+2C10h 18061 15B21 00A00
-inside @mod24+2C13h 18061 15B21 00A00
-inside @mod32+2C60h 18061 15B21 00A00
-inside @mod32+2C62h 18061 15B21 00A00
-inside @mod32+38A5h @mod32+38A3h @mod26+B46h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
-inside @mod24+1260h 18061 15B21 00A00
-inside @mod24+1263h 18061 15B21 00A00
-inside @mod24+18EFh 18061 15B21 00A00
-inside @mod24+1941h 18061 15B21 00A00
-inside @mod24+1D6Eh 18061 15B21 00A00
-inside @mod24+1D6Fh 18061 15B21 00A00
-inside @mod24+1F07h 18061 15B21 00A00
+inside 30CF7 30778 100773 100080 @mod6+A6Eh @mod16+1EE8h 15B21 00A00
+inside 30C5C @dust_pass+14h=97d5 30BFF 100DD1 100340 @mod7+11Eh @mod17+178h 15B21 00A00
+inside 30C68 @dust_pass+14h=97d5 30BFF 100DD1 100340 @mod7+11Eh @mod17+178h 15B21 00A00
+inside @mod24+25A0h 18061 15B21 00A00
+inside @mod24+25A3h 18061 15B21 00A00
+inside @mod24+30AFh 18061 15B21 00A00
+inside @mod24+30AEh 18061 15B21 00A00
+inside @mod24+3247h 18061 15B21 00A00
+inside @mod24+3251h 18061 15B21 00A00
+inside @mod24+2C2Fh 18061 15B21 00A00
+inside @mod24+2C81h 18061 15B21 00A00
+inside 271AB @sp_es+6h=3785 @save_label.state+3h=1f0e @sp_es+6h=3785 @save_label.state+3h=1f0e @sp_es+6h=3785 @save_label.state+3h=1f0e @sp_es+6h=3785 @save_label.state+3h=1f0e @sp_es+6h=3785 @sp_done+0.0000 @probe_use+36h=1287 26ED8 @mod37+4BDh @mod37+290h @mod43+510h
+inside 2E8AB @sp_es+3h=5429 @save_label.state+0.0000 @sp_es+3h=5429 @save_label.state+0.0000 @sp_es+3h=5429 @save_label.state+0.0000 @sp_es+3h=5429 @save_label.state+0.0000 @sp_es+3h=5429 @sp_letters+4.b3ca @probe_use+33h=0bf3 2E5D8 @mod41+79Dh @mod41+570h @mod42+5E0h
+inside @mod24+3493h 18061 15B21 00A00
+inside @mod24+6F0h 18061 15B21 00A00
+inside @mod24+6F3h 18061 15B21 00A00
+inside @mod28+740h 18061 15B21 00A00
+inside @mod28+742h 18061 15B21 00A00
+inside @mod28+1385h @mod28+1383h @mod32+916h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod5+20C0h 18061 15B21 00A00
+inside @mod5+20C3h 18061 15B21 00A00
+inside @mod5+274Fh 18061 15B21 00A00
+inside @mod5+27A1h 18061 15B21 00A00
+inside @mod5+2BCEh 18061 15B21 00A00
+inside @mod5+2BCFh 18061 15B21 00A00
+inside @mod5+2D67h 18061 15B21 00A00
+inside @mod5+2D71h 18061 15B21 00A00
+inside @mod5+2FB3h 18061 15B21 00A00
+inside @mod24+BF0h 18061 15B21 00A00
+inside @mod24+BF3h 18061 15B21 00A00
+inside @mod24+1EBFh 18061 15B21 00A00
 inside @mod24+1F11h 18061 15B21 00A00
-inside @mod24+2153h 18061 15B21 00A00
-inside @mod24+3110h 18061 15B21 00A00
-inside @mod24+3113h 18061 15B21 00A00
-inside @mod32+85Fh 18061 15B21 00A00
-inside @mod32+8B1h 18061 15B21 00A00
-inside @mod32+CDEh 18061 15B21 00A00
-inside @mod32+CDFh 18061 15B21 00A00
-inside @mod32+E77h 18061 15B21 00A00
-inside @mod32+E81h 18061 15B21 00A00
-inside @mod32+10C3h 18061 15B21 00A00
-inside @mod32+1EF0h 18061 15B21 00A00
-inside @mod32+1EF2h 18061 15B21 00A00
-inside @mod32+2110h 18061 15B21 00A00
-inside @mod32+2113h 18061 15B21 00A00
-inside @mod32+279Fh 18061 15B21 00A00
-inside @mod32+27F1h 18061 15B21 00A00
-inside @mod32+2C1Eh 18061 15B21 00A00
-inside @mod32+2C1Fh 18061 15B21 00A00
-inside @mod32+2DB7h 18061 15B21 00A00
-inside @mod32+2DC1h 18061 15B21 00A00
-inside @mod32+3003h 18061 15B21 00A00
-inside @mod32+3685h @mod32+3683h @mod5+10D6h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
-inside 094BD 09424 @mod25+8DDh @mod25+1D7h 17DB3 18061 15B21 00A00
-inside 20F30 1998D 19AD6 @mod25+59Dh @mod22+1687h 17DB3 18061 15B21 00A00
-inside @mod32+2CC5h @mod32+2CC3h @mod27+636h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
-inside @mod32+23F5h @mod32+23F3h @mod21+A86h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
-inside @mod32+23E5h @mod32+23E3h @mod21+A76h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
-inside @mod32+23D5h @mod32+23D3h @mod21+A66h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
-inside @mod32+23B5h @mod32+23B3h @mod17+A06h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
-inside @mod32+23A5h @mod32+23A3h @mod25+1E16h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
-inside @mod32+2095h @mod32+2093h @mod21+FC6h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
-inside @mod41+40h 18061 15B21 00A00
-inside @mod41+42h 18061 15B21 00A00
-inside @mod41+EC0h 18061 15B21 00A00
-inside @mod41+EC3h 18061 15B21 00A00
-inside @mod32+31D0h 18061 15B21 00A00
-inside @mod32+31D3h 18061 15B21 00A00
-inside @mod32+385Fh 18061 15B21 00A00
-inside @mod32+38B1h 18061 15B21 00A00
-inside @mod41+1Eh 18061 15B21 00A00
-inside @mod41+1Fh 18061 15B21 00A00
-inside @mod41+1B7h 18061 15B21 00A00
-inside @mod41+1C1h 18061 15B21 00A00
-inside @mod41+403h 18061 15B21 00A00
+inside @mod24+233Eh 18061 15B21 00A00
+inside @mod24+233Fh 18061 15B21 00A00
+inside @mod24+24D7h 18061 15B21 00A00
+inside @mod24+24E1h 18061 15B21 00A00
+inside @mod24+2723h 18061 15B21 00A00
+inside @mod24+3550h 18061 15B21 00A00
+inside @mod24+3552h 18061 15B21 00A00
+inside @mod24+3770h 18061 15B21 00A00
+inside @mod24+3773h 18061 15B21 00A00
+inside @mod28+27Fh 18061 15B21 00A00
+inside @mod28+2D1h 18061 15B21 00A00
+inside @mod28+6FEh 18061 15B21 00A00
+inside @mod28+6FFh 18061 15B21 00A00
+inside @mod28+897h 18061 15B21 00A00
+inside @mod28+8A1h 18061 15B21 00A00
+inside @mod28+AE3h 18061 15B21 00A00
+inside @mod28+1165h @mod28+1163h @mod8+F6h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside 094BD 09424 @mod25+2DFDh @mod25+26F7h 17DB3 18061 15B21 00A00
+inside 20F30 1998D 19AD6 @mod25+2ABDh @mod25+23B7h 17DB3 18061 15B21 00A00
+inside @mod28+7A5h @mod28+7A3h @mod32+1116h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod24+3A55h @mod24+3A53h @mod22+DD6h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod24+3A45h @mod24+3A43h @mod22+DC6h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod24+3A35h @mod24+3A33h @mod22+DB6h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod24+3A15h @mod24+3A13h @mod3+B86h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod24+3A05h @mod24+3A03h @mod27+206h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod24+36F5h @mod24+36F3h @mod22+1316h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod28+17E0h 18061 15B21 00A00
+inside @mod28+17E2h 18061 15B21 00A00
+inside @mod28+2660h 18061 15B21 00A00
+inside @mod28+2663h 18061 15B21 00A00
+inside @mod28+CB0h 18061 15B21 00A00
+inside @mod28+CB3h 18061 15B21 00A00
+inside @mod28+133Fh 18061 15B21 00A00
+inside @mod28+1391h 18061 15B21 00A00
+inside @mod28+17BEh 18061 15B21 00A00
+inside @mod28+17BFh 18061 15B21 00A00
+inside @mod28+1957h 18061 15B21 00A00
+inside @mod28+1961h 18061 15B21 00A00
+inside @mod28+1BA3h 18061 15B21 00A00
+inside @mod24+3220h 18061 15B21 00A00
+inside @mod24+3223h 18061 15B21 00A00
+inside @mod28+1AFh 18061 15B21 00A00
+inside @mod28+1AEh 18061 15B21 00A00
+inside @mod28+347h 18061 15B21 00A00
+inside @mod28+351h 18061 15B21 00A00
+inside @mod24+38AFh 18061 15B21 00A00
+inside @mod24+3901h 18061 15B21 00A00
+inside @mod5+2F20h @mod5+2F1Eh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
+inside @mod28+593h 18061 15B21 00A00
+inside @mod28+13C0h 18061 15B21 00A00
+inside @mod28+13C2h 18061 15B21 00A00
+inside @mod24+1870h 18061 15B21 00A00
+inside @mod24+1873h 18061 15B21 00A00
+inside @mod24+2B3Fh 18061 15B21 00A00
+inside @mod24+2B91h 18061 15B21 00A00
+inside @mod24+2FBEh 18061 15B21 00A00
+inside @mod24+2FBFh 18061 15B21 00A00
+inside @mod24+3157h 18061 15B21 00A00
+inside @mod24+3161h 18061 15B21 00A00
+inside @mod24+33A3h 18061 15B21 00A00
+inside @mod28+650h 18061 15B21 00A00
+inside @mod28+652h 18061 15B21 00A00
+inside @mod28+870h 18061 15B21 00A00
+inside @mod28+873h 18061 15B21 00A00
+inside @mod28+EFFh 18061 15B21 00A00
+inside @mod28+F51h 18061 15B21 00A00
+inside @mod28+137Eh 18061 15B21 00A00
+inside @mod28+137Fh 18061 15B21 00A00
+inside @mod28+1517h 18061 15B21 00A00
+inside @mod28+1521h 18061 15B21 00A00
+inside @mod28+1763h 18061 15B21 00A00
+inside @mod28+1D35h @mod28+1D33h @mod24+1C6h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod5+1620h @mod5+161Eh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
+inside @mod5+1E60h @mod5+1E5Eh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
+inside @mod28+2935h @mod28+2933h @mod32+DF6h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod28+2185h @mod28+2183h @mod32+646h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod28+1425h @mod28+1423h @mod26+296h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod28+B55h @mod28+B53h @mod22+1386h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod28+B45h @mod28+B43h @mod22+1376h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod28+B35h @mod28+B33h @mod22+1366h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod28+B15h @mod28+B13h @mod3+5D6h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod28+B05h @mod28+B03h @mod5+3226h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod28+7F5h @mod28+7F3h @mod25+D6h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod24+5C0h @mod24+5BEh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
+inside @mod5+2040h @mod5+203Eh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
+inside @mod5+2880h @mod5+287Eh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
+inside @mod5+2714h @mod5+26BAh @mod5+1E99h @mod5+16EDh @mod5+FE7h 17DB3 18061 15B21 00A00
+inside @mod5+1254h @mod5+11FAh @mod4+459h @mod25+203Dh @mod25+1937h 17DB3 18061 15B21 00A00
+inside @mod5+794h @mod5+73Ah @mod3+13D9h @mod3+C2Dh @mod3+527h 17DB3 18061 15B21 00A00
+inside @mod24+15F0h @mod24+15EEh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
+inside @mod28+ED0h 18061 15B21 00A00
+inside @mod28+ED3h 18061 15B21 00A00
+inside @mod28+155Fh 18061 15B21 00A00
+inside @mod28+15B1h 18061 15B21 00A00
+inside @mod28+19DEh 18061 15B21 00A00
+inside @mod28+19DFh 18061 15B21 00A00
+inside @mod28+1B77h 18061 15B21 00A00
+inside @mod28+1B81h 18061 15B21 00A00
+inside @mod28+1DC3h 18061 15B21 00A00
+inside @mod3+794h @mod3+73Ah @mod7+6C9h @mod6+B2Dh @mod6+427h 17DB3 18061 15B21 00A00
+inside @mod5+2515h @psi_kit.kinetic+1h=16c4 @mod5+2480h @mod55+2136h @mod55+780h 26ED8 @mod55+A35h @mod32+2823h 16DDE 2644A 26417 15B21 00A00
+inside @mod5+3070h @mod5+306Eh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
+inside @mod24+530h @mod24+52Eh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
+inside @mod24+2140h 18061 15B21 00A00
+inside @mod24+2143h 18061 15B21 00A00
+inside @mod24+790h 18061 15B21 00A00
+inside @mod24+793h 18061 15B21 00A00
+inside @mod24+E1Fh 18061 15B21 00A00
+inside @mod24+E71h 18061 15B21 00A00
+inside @mod24+129Eh 18061 15B21 00A00
+inside @mod24+129Fh 18061 15B21 00A00
+inside @mod24+1437h 18061 15B21 00A00
+inside @mod24+1441h 18061 15B21 00A00
+inside @mod24+1683h 18061 15B21 00A00
+inside @mod24+2640h 18061 15B21 00A00
+inside @mod24+2643h 18061 15B21 00A00
+inside @mod24+2010h @mod24+200Eh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
+inside @mod28+18F0h 18061 15B21 00A00
+inside @mod28+18F3h 18061 15B21 00A00
+inside @mod28+1F7Fh 18061 15B21 00A00
+inside @mod28+1FD1h 18061 15B21 00A00
+inside @mod28+23FEh 18061 15B21 00A00
+inside @mod28+23FFh 18061 15B21 00A00
+inside @mod28+2597h 18061 15B21 00A00
+inside @mod28+25A1h 18061 15B21 00A00
+inside @mod28+27E3h 18061 15B21 00A00
+inside @mod24+710h @mod24+70Eh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
+inside @mod24+F50h @mod24+F4Eh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
+inside @mod24+DE4h @mod24+D8Ah @mod24+569h @mod5+313Dh @mod5+2A37h 17DB3 18061 15B21 00A00
+inside @mod28+3B0h 18061 15B21 00A00
+inside @mod28+3B3h 18061 15B21 00A00
+inside @mod28+A3Fh 18061 15B21 00A00
+inside @mod28+A91h 18061 15B21 00A00
+inside @mod28+EBEh 18061 15B21 00A00
+inside @mod28+EBFh 18061 15B21 00A00
+inside @mod28+1057h 18061 15B21 00A00
+inside @mod28+1061h 18061 15B21 00A00
+inside @mod28+12A3h 18061 15B21 00A00
+inside @mod5+2CA4h @mod5+2C4Ah @mod4+559h @mod25+5EDh @mod22+16D7h 17DB3 18061 15B21 00A00
 inside @reach_site+0.0000 1BCBD 179C4 17DB3 18061 15B21 00A00
 inside @area_site+0.0000 15B21 00A00
 inside @regen_site+0.0000 15B21 00A00
@@ -1399,7 +1494,6 @@ inside @floor_post+6.931a @floor_post+0.0000 19CE1 181F3 @mod34+C8Ah 2644A 26417
 inside @save_label.state+3.3bba @save_label+0.0000 @probe_win+0.0000 26ED8 @mod34+8EDh @mod34+6C0h @mod41+610h 2644A 26417 15B21 00A00
 inside @save_label.done+0.0000 @save_label+0.0000 @probe_win+0.0000 26ED8 @mod34+8EDh @mod34+6C0h @mod41+610h 2644A 26417 15B21 00A00
 inside @probe_attacks.missile+9.9961 @probe_attacks+0.0000 @mod5+1B7Ah @mod5+1359h @mod5+BADh @mod5+4A7h 17DB3 18061 15B21 00A00
-inside @ticks+63.0456 @int16+0.0000 30BFF 100B11 100080 @mod4+42Eh @mod13+138h 15B21 00A00
 inside @seg_space+78h @int16+0.0000 30BFF 36975 1B112 @mod41+818h 15B21 00A00
 inside @mod32+1BC0h 18061 15B21 00A00
 inside @mod32+1BC3h 18061 15B21 00A00
@@ -1415,7 +1509,6 @@ inside @mod32+26CEh 18061 15B21 00A00
 inside @mod37+430h 18061 15B21 00A00
 inside @mod37+432h 18061 15B21 00A00
 inside @ammo_okay+0.0000 @mod5+BADh @mod5+4A7h 17DB3 18061 15B21 00A00
-inside @filt+16.94f7 @cr_weapons+0.0000 @mod17+101Ch @mod17+D8Eh 2644A 26417 15B21 00A00
 inside @ammo_turn+0.0000 @mod5+1359h @mod5+BADh @mod5+4A7h 17DB3 18061 15B21 00A00
 inside @cloud_save+0.0000 @mod43+1F1h @mod42+2D9h @mod34+133Bh @mod34+1300h @mod9+615h @mod40+625h @mod6+0h @mod5+BADh @mod5+4A7h 17DB3 18061 15B21 00A00
 inside @mod32+2867h 18061 15B21 00A00
@@ -1435,19 +1528,12 @@ inside @mod25+2651h 18061 15B21 00A00
 inside @mod25+2893h 18061 15B21 00A00
 inside @mod38+2A0h 18061 15B21 00A00
 inside @mod38+2A2h 18061 15B21 00A00
-inside @sq_aoo+63.0456 @int16+0.0000 30BFF 100B11 100080 @mod4+42Eh @mod13+138h 15B21 00A00
-inside @look_full+3.518e @int16+0.0000 30BFF 36975 1B112 @mod41+818h 15B21 00A00
-inside @look_full+67.d04f @int16+0.0000 30BFF 36975 1B112 @mod41+818h 15B21 00A00
-inside @large_bits+16.63fa @int16+0.0000 30BFF 100B11 100080 @mod4+42Eh @mod13+138h 15B21 00A00
-inside @ticks+59.e5de @int16+0.0000 30BFF 36975 1B112 @mod41+818h 15B21 00A00
 inside @mod32+2AB3h 18061 15B21 00A00
 inside @mod42+535h @mod42+533h @mod27+866h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
 inside @mod36+7A5h @mod36+7A3h @mod21+1576h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
 inside @mod3+730h @mod11+9E8h 15B21 00A00
 inside @mod5+714h @mod5+6BAh @mod4+5E9h @mod3+12FDh @mod3+BF7h 17DB3 18061 15B21 00A00
 inside @mod7+445h @probe_psp_table+0.0000 @mod7+3B0h @mod57+156h @mod55+9A0h 26ED8 @mod55+C55h @mod28+20F3h 16DDE 2644A 26417 15B21 00A00
-inside @mod28+2660h 18061 15B21 00A00
-inside @mod28+2663h 18061 15B21 00A00
 inside @mod29+39Fh 18061 15B21 00A00
 inside @mod30+11h 18061 15B21 00A00
 inside @mod30+43Eh 18061 15B21 00A00
@@ -1463,7 +1549,6 @@ inside @mod47+865h @mod47+863h @mod25+996h 06925 04F98 04E71 04DD1 1C337 1BCBD 1
 inside @mod36+6D5h @probe_text+0.0000 @mod36+6D3h @mod38+1196h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
 inside @mod35+295h @probe_text+0.0000 @mod35+293h @mod21+6h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
 inside @mod35+145h @probe_text+0.0000 @mod35+143h @mod16+AA6h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
-inside @sq_aoo+47.a1bd @int16+0.0000 30BFF 100B11 100080 @mod4+42Eh @mod13+138h 15B21 00A00
 inside @mod3+6F0h @mod3+6EEh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
 inside @mod7+2A0h @mod7+29Eh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
 inside @mod7+3F0h @mod19+148h 15B21 00A00
@@ -1473,15 +1558,6 @@ inside @mod10+94h @mod10+3Ah @mod9+519h @mod8+D6Dh @mod8+667h 17DB3 18061 15B21 
 inside @mod13+5D5h @probe_psp_table+0.0000 @mod13+540h @mod55+2136h @mod55+780h 26ED8 @mod55+A35h @mod32+2823h 16DDE 2644A 26417 15B21 00A00
 inside @mod15+855h @probe_psp_table+0.0000 @mod15+7C0h @mod55+1346h @mod53+5C0h 26ED8 @mod53+875h @mod25+1433h 16DDE 2644A 26417 15B21 00A00
 inside @mod21+7E0h @mod21+7DEh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
-inside @mod28+CB0h 18061 15B21 00A00
-inside @mod28+CB3h 18061 15B21 00A00
-inside @mod28+133Fh 18061 15B21 00A00
-inside @mod28+1391h 18061 15B21 00A00
-inside @mod28+17BEh 18061 15B21 00A00
-inside @mod28+17BFh 18061 15B21 00A00
-inside @mod28+1957h 18061 15B21 00A00
-inside @mod28+1961h 18061 15B21 00A00
-inside @mod28+1BA3h 18061 15B21 00A00
 inside @mod32+210h 18061 15B21 00A00
 inside @mod32+213h 18061 15B21 00A00
 inside @mod32+14DFh 18061 15B21 00A00
@@ -1564,6 +1640,69 @@ inside @mod34+255h @mod34+253h @mod22+1576h 06925 04F98 04E71 04DD1 1C337 1BCBD 
 inside @wp_close_panel+6.bc8a @wp_close_panel+0.0000 @kit_open+0.0000 @wp_click+0.0000 @mod16+10A7h 2644A 26417 15B21 00A00
 inside @sp_want.row+13.0b9f @probe_save_click+0.0000 @mod27+5CAh 2644A 26417 15B21 00A00
 inside @sp_want.row+17.58bc @probe_save_click+0.0000 @mod27+5CAh 2644A 26417 15B21 00A00
+inside @mod32+F40h 18061 15B21 00A00
+inside @mod32+F43h 18061 15B21 00A00
+inside @mod32+1A4Fh 18061 15B21 00A00
+inside @mod32+1A4Eh 18061 15B21 00A00
+inside @mod32+1BE7h 18061 15B21 00A00
+inside @mod32+1BF1h 18061 15B21 00A00
+inside @mod32+15CFh 18061 15B21 00A00
+inside @mod32+1621h 18061 15B21 00A00
+inside @mod32+1E33h 18061 15B21 00A00
+inside @mod24+2C10h 18061 15B21 00A00
+inside @mod24+2C13h 18061 15B21 00A00
+inside @mod32+2C60h 18061 15B21 00A00
+inside @mod32+2C62h 18061 15B21 00A00
+inside @mod32+38A5h @mod32+38A3h @mod26+B46h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod24+1260h 18061 15B21 00A00
+inside @mod24+1263h 18061 15B21 00A00
+inside @mod24+18EFh 18061 15B21 00A00
+inside @mod24+1941h 18061 15B21 00A00
+inside @mod24+1D6Eh 18061 15B21 00A00
+inside @mod24+1D6Fh 18061 15B21 00A00
+inside @mod24+1F07h 18061 15B21 00A00
+inside @mod24+2153h 18061 15B21 00A00
+inside @mod24+3110h 18061 15B21 00A00
+inside @mod24+3113h 18061 15B21 00A00
+inside @mod32+85Fh 18061 15B21 00A00
+inside @mod32+8B1h 18061 15B21 00A00
+inside @mod32+CDEh 18061 15B21 00A00
+inside @mod32+CDFh 18061 15B21 00A00
+inside @mod32+E77h 18061 15B21 00A00
+inside @mod32+E81h 18061 15B21 00A00
+inside @mod32+10C3h 18061 15B21 00A00
+inside @mod32+1EF0h 18061 15B21 00A00
+inside @mod32+1EF2h 18061 15B21 00A00
+inside @mod32+2110h 18061 15B21 00A00
+inside @mod32+2113h 18061 15B21 00A00
+inside @mod32+279Fh 18061 15B21 00A00
+inside @mod32+27F1h 18061 15B21 00A00
+inside @mod32+2C1Eh 18061 15B21 00A00
+inside @mod32+2C1Fh 18061 15B21 00A00
+inside @mod32+2DB7h 18061 15B21 00A00
+inside @mod32+2DC1h 18061 15B21 00A00
+inside @mod32+3003h 18061 15B21 00A00
+inside @mod32+3685h @mod32+3683h @mod5+10D6h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod32+2CC5h @mod32+2CC3h @mod27+636h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod32+23F5h @mod32+23F3h @mod21+A86h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod32+23E5h @mod32+23E3h @mod21+A76h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod32+23D5h @mod32+23D3h @mod21+A66h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod32+23B5h @mod32+23B3h @mod17+A06h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod32+23A5h @mod32+23A3h @mod25+1E16h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod32+2095h @mod32+2093h @mod21+FC6h 06925 04F98 04E71 04DD1 1C337 1BCBD 179C4 17DB3 18061 15B21 00A00
+inside @mod41+40h 18061 15B21 00A00
+inside @mod41+42h 18061 15B21 00A00
+inside @mod41+EC0h 18061 15B21 00A00
+inside @mod41+EC3h 18061 15B21 00A00
+inside @mod32+31D0h 18061 15B21 00A00
+inside @mod32+31D3h 18061 15B21 00A00
+inside @mod32+385Fh 18061 15B21 00A00
+inside @mod32+38B1h 18061 15B21 00A00
+inside @mod41+1Eh 18061 15B21 00A00
+inside @mod41+1Fh 18061 15B21 00A00
+inside @mod41+1B7h 18061 15B21 00A00
+inside @mod41+1C1h 18061 15B21 00A00
+inside @mod41+403h 18061 15B21 00A00
 inside @mod24+2AE0h @mod24+2ADEh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
 inside @mod25+23C0h 18061 15B21 00A00
 inside @mod25+23C3h 18061 15B21 00A00
@@ -1606,3 +1745,4 @@ inside @mod47+1083h 18061 15B21 00A00
 inside @mod22+50h @mod22+4Eh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
 inside @probe_scroll.masked+15.de50 @probe_scroll+0.0000 18061 15B21 00A00
 inside @arrows_arm+18.3261 @arrows_arm+0.0000 @mod47+1782h 29C20 29714 26675 15B21 00A00
+inside @probe_scroll.masked+11.a6e2 @probe_scroll+0.0000 18061 15B21 00A00

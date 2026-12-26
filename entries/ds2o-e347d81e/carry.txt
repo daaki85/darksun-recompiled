@@ -1,4 +1,4 @@
-# helper 006e1043, loaded at B010h, the overlays by module (tools/entries_carry.py)
+# helper e347d81e, loaded at B010h, the overlays by module (tools/entries_carry.py)
 misses 00D87
 misses 01286
 misses 01BC1
@@ -26,7 +26,6 @@ misses 40A39
 misses 441A7
 misses 768F0
 misses @mod39+BF3h
-misses @hdr+0.0000
 misses @int_rand+0.0000
 misses @stub+0.0000
 misses @record+0.0000
@@ -230,7 +229,6 @@ misses @tu_bit+0.0000
 misses @tu_clear+0.0000
 misses @tu_cell+0.0000
 misses @tu_creature+0.0000
-misses @tu_frame+0.0000
 misses @th_site+0.0000
 misses @th_cast+0.0000
 misses @weapon_cast+0.0000
@@ -239,7 +237,6 @@ misses @wc_archer+0.0000
 misses @join_ready+0.0000
 misses @tome_read+0.0000
 misses @new_sheet+0.0000
-misses @th_frame+0.0000
 misses @rest_hp+0.0000
 misses @rest_con2+0.0000
 misses @rest_pre+0.0000
@@ -304,7 +301,6 @@ misses @rl_roll+0.0000
 misses @rl_con+0.0000
 misses @rl_sum+0.0000
 misses @xp_need+0.0000
-misses @xp_fixes+0.0000
 misses @priest_thac0+0.0000
 misses @scholar_thac0+0.0000
 misses @adnd_slots+0.0000
@@ -524,7 +520,6 @@ misses @mouse_init+0.0000
 misses @mouse_set+0.0000
 misses @mouse_mid+0.0000
 misses @mouse_ratio+0.0000
-misses @cp_data+0.0000
 misses @speech_wait+0.0000
 misses @fli_key+0.0000
 misses @fli_end+0.0000
@@ -966,8 +961,6 @@ misses @hs_limit+0.0000
 misses @hs_summon+0.0000
 misses @hs_blade+0.0000
 misses @ns_held+0.0000
-misses @light_outer_radius+0.0000
-misses @stamp_levels+0.0000
 misses @unseen+0.0000
 misses @night_dark+0.0000
 misses @rs_click.back+0.0000
@@ -1203,11 +1196,27 @@ misses @shape_all+0.0000
 misses @shape_undo_who+0.0000
 misses @shape_undo+0.0000
 misses @shape_words_set+0.0000
+misses @edge_hold+0.0000
+misses @way_clear+0.0000
+misses @ring_points+0.0000
+misses @shape_blast+0.0000
+misses @way_say+0.0000
+misses @way_round+0.0000
+misses @shape_all_far+0.0000
+misses @shape_undo_far+0.0000
+misses @shape_words_far+0.0000
 inside 1FDAF 1B4D1 1B56B 1B9B2 181D4 00A00
-inside 1D2BB 1D261 @mod5+BF1h @probe_cast+4h=61f1 @pace_draw.judge+6h=acab 1B9B2 181D4 00A00
-inside 1D2FF 1D261 @mod5+BF1h @probe_cast+4h=61f1 @pace_draw.judge+6h=acab 1B9B2 181D4 00A00
+inside 1D2BB 1D261 @mod9+CD1h @dk_title2+7.10bb @pace_draw.lost+0.0000 1B9B2 181D4 00A00
+inside 1D2FF 1D261 @mod9+CD1h @dk_title2+7.10bb @pace_draw.lost+0.0000 1B9B2 181D4 00A00
+inside @mod40+D13h @mod40+D10h @mod28+1697h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
+inside 34B87 @mod13+2047h 2AE62 2AE2F 181D4 00A00
+inside @mod40+743h @mod40+740h @mod28+2367h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
+inside @mod40+1613h @probe_text+0.0000 @site_int+0.0000 @mod40+1610h @mod18+2AF7h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
+inside @mod40+12F3h @probe_text+0.0000 @site_int+0.0000 @mod40+12F0h @mod24+2A77h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
+inside @mod40+1B23h @mod40+1B20h @mod29+317h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
+inside @mod40+D23h @mod40+D20h @mod28+2367h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
+inside @mod40+7D3h @mod40+7D0h @mod28+2367h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @mod28+2CD3h @mod28+2CD0h @mod21+D27h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
-inside 34B87 @mod14+D27h 2AE62 2AE2F 181D4 00A00
 inside @pl_feet_far+1.a12e @fig_keep+0.0000 25A8F 225AE 1D129 @mod14+19F7h @mod35+330h 2AE62 2AE2F 181D4 00A00
 inside @mod39+11B3h @mod39+11B0h @mod20+2B17h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @mod37+293h @mod37+290h @mod20+2B17h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
