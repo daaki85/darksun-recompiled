@@ -4,7 +4,7 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-## 0.3.0 alpha (21 December 2026; for Obsidian Edition 3.0.0)
+## 0.3.0 alpha (26 December 2026; for Obsidian Edition 3.0.0)
 
 **The Linux downloads start on an ordinary desktop.** They carry SDL2, but the copy they had was Ubuntu's, and that one doesn't load unless a
 dozen and a half other libraries are installed. A fresh Ubuntu 22.04, 25.10 or 26.04 lacks one of them (`libdecor-0.so.0` or `libXss.so.1`), and there
