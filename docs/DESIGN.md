@@ -526,8 +526,10 @@ map drawing). The measurements behind them are in research/RAVAGER-WIDE-REDRAW.m
 research/RAVAGER-REDRAW-WRITES.md and research/SL-WIDE-REDRAW-WRITES.md.
 
 - A map pass has no timer, interrupts or Loader, so code that waits on one never ends. A pass
-  gives up after half a second, the map shows the plain picture for three seconds, and dsun.log
-  says where the copy's code was (`a map pass ran away`). The window's thread never waits on a
+  gives up after half a second of its thread's own processor time (`host_thread_us`: a computer busy
+  with other programs doesn't count against it), or after two seconds by the clock, the map shows the
+  plain picture for three seconds, and dsun.log says where the copy's code was (`a map pass ran away`).
+  Then the game's next tick draws the map again, as a still map need not flip (`map_when_rested`). The window's thread never waits on a
   pass: busy, it shows the last picture again, and after two seconds of that it logs who holds the
   map (`runtime/wide.c`).
 - The copy leaves out the marks the Loader finds the game's memory by (`runtime/wide_copy.h`),
@@ -535,7 +537,7 @@ research/RAVAGER-REDRAW-WRITES.md and research/SL-WIDE-REDRAW-WRITES.md.
 - The Obsidian Edition's Loader hands the wide screens their text in files it names in
   environment variables: `DS_WIDE_CREATION` ([the creation parchment](WIDE-SCREENS.md#character-creation)),
   `DS_WIDE_ITEMS` and `DS_WIDE_SHEETS` ([the inventory board](WIDE-SCREENS.md#the-inventory-and-shop-board)),
-  and `DS_CALENDAR` ([the Merchants' Calendar](WIDE-SCREENS.md#merchants-calendar)).
+  and `DS_CALENDAR` ([the Loader's pages](WIDE-SCREENS.md#the-loaders-pages): the calendar, the Journal, the world map and the keys).
 
 ## Checking the translation
 
