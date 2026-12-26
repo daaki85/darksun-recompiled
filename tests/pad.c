@@ -29,6 +29,21 @@ static void run(int ms)
     }
 }
 
+/* A hand on the keyboard or the mouse. */
+static void hand_key(SDL_Scancode k, int down)
+{
+    SDL_Event e = { .type = down ? SDL_KEYDOWN : SDL_KEYUP };
+    e.key.keysym.scancode = k;
+    SDL_PushEvent(&e);
+}
+static void hand_button(int b, int down)
+{
+    SDL_Event e = { .type = down ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP };
+    e.button.button = (Uint8)b;
+    e.button.x = px; e.button.y = py;
+    SDL_PushEvent(&e);
+}
+
 /* A button's event as SDL queues it: several can wait for one look. */
 static void raw(int b, int down)
 {
@@ -200,6 +215,55 @@ int main(void)
     look = game; run(300); assert(!strstr(got, "+"));
     raw(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 1); raw(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 0);
     run(300); assert(!strcmp(got, "+Right -Right "));
+
+    /* a key or a mouse button held by the controller and a hand: let go with the last of them, whoever began
+     * (#402, #403), for each of the buttons */
+    static const struct { const char *pad; int fight, rt; SDL_Scancode key; int click; const char *name; } both[] = {
+        { "a", 0, 0, 0, 1, "click1" }, { "x", 0, 0, 0, 3, "click3" }, { "b", 0, 0, SDL_SCANCODE_ESCAPE, 0, "Escape" },
+        { "y", 0, 0, SDL_SCANCODE_I, 0, "I" }, { "start", 0, 0, SDL_SCANCODE_ESCAPE, 0, "Escape" }, { "back", 0, 0, SDL_SCANCODE_M, 0, "M" },
+        { "y", 1, 0, SDL_SCANCODE_RETURN, 0, "Return" }, { "rightshoulder", 1, 0, SDL_SCANCODE_TAB, 0, "Tab" },
+        { "a", 0, 1, SDL_SCANCODE_Y, 0, "Y" }, { "b", 0, 1, SDL_SCANCODE_N, 0, "N" }, { "x", 0, 1, SDL_SCANCODE_T, 0, "T" },
+        { "y", 0, 1, SDL_SCANCODE_S, 0, "S" }, { "x", 1, 1, SDL_SCANCODE_G, 0, "G" }, { "y", 1, 1, SDL_SCANCODE_W, 0, "W" },
+        { "leftshoulder", 0, 1, SDL_SCANCODE_F5, 0, "F5" }, { "rightshoulder", 0, 1, SDL_SCANCODE_F2, 0, "F2" },
+        { "leftshoulder", 1, 1, SDL_SCANCODE_F10, 0, "F10" }, { "rightshoulder", 1, 1, SDL_SCANCODE_Q, 0, "Q" },
+        { "dpup", 0, 1, SDL_SCANCODE_C, 0, "C" }, { "dpright", 0, 1, SDL_SCANCODE_U, 0, "U" },
+        { "dpdown", 0, 1, SDL_SCANCODE_L, 0, "L" }, { "dpleft", 0, 1, SDL_SCANCODE_V, 0, "V" },
+        { "start", 0, 1, SDL_SCANCODE_RETURN, 0, "Return" }, { "back", 0, 1, SDL_SCANCODE_SPACE, 0, "Space" },
+        { NULL, 0, 0, SDL_SCANCODE_LALT, 0, "Left Alt" },
+    };
+    for (unsigned i = 0; i < SDL_arraysize(both); i++) for (int order = 0; order < 4; order++) {
+        look = game; look.fight = both[i].fight;
+        pad_pretend_axis("righttrigger", both[i].rt * 100); run(30);
+        char all[4096] = "", want[64];
+        for (int n = 0; n < 4; n++) {
+            int down = n < 2, pad = down ? (n ^ order) & 1 : (n ^ order >> 1) & 1;    /* who presses first, who lets go first */
+            if (pad && both[i].pad) pad_pretend_button(both[i].pad, down);
+            else if (pad) pad_pretend_axis("lefttrigger", down * 100);
+            else if (both[i].click) hand_button(both[i].click, down);
+            else hand_key(both[i].key, down);
+            run(30); strcat(all, got);
+            if (n == 2) strcat(all, "| ");
+        }
+        snprintf(want, sizeof want, "+%s | -%s ", both[i].name, both[i].name);
+        if (strcmp(all, want)) { fprintf(stderr, "%s and a hand, order %d: %s\n", both[i].name, order, all); assert(0); }
+    }
+    pad_pretend_axis("righttrigger", 0); run(30);
+    look = game;
+    /* the keyboard's other Alt is the same to the games; two of the controller's buttons with one key are too */
+    hand_key(SDL_SCANCODE_RALT, 1); pad_pretend_axis("lefttrigger", 100); run(30);
+    pad_pretend_axis("lefttrigger", 0); run(30); assert(!got[0]);
+    hand_key(SDL_SCANCODE_RALT, 0); run(30); assert(!strcmp(got, "-Right Alt "));
+    pad_pretend_button("b", 1); run(30); pad_pretend_button("start", 1); run(30); assert(!got[0]);
+    pad_pretend_button("b", 0); run(30); assert(!got[0]);
+    /* held in the game as a page opens: the page still has its own Escape, and the game its release after */
+    look = page; press("b", "+Escape -Escape ");
+    pad_pretend_button("start", 0); run(30); assert(!got[0]);
+    look = game; run(30); assert(!strcmp(got, "-Escape "));
+    press("b", "+Escape -Escape ");
+    /* a hand's release lost with the window: the controller's click is whole again */
+    hand_button(1, 1); run(30);
+    SDL_Event away = { .type = SDL_WINDOWEVENT }; away.window.event = SDL_WINDOWEVENT_FOCUS_LOST; SDL_PushEvent(&away); run(30);
+    press("a", "+click1 -click1 ");
 
     /* a second controller taken away lets go of what is held on it alone (#385) */
     int second = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0);

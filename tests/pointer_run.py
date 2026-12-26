@@ -184,12 +184,9 @@ def main():
     last = max([float(x.split(':', 1)[0]) for x in script.split()] + [base])
     seconds = a.seconds or last + 3
     cmd = [DSUN, '--seconds', f'{seconds:.1f}', '--input', script]
-    if a.game == 'ds1o':
-        cmd += ['--game', folder, '--build', os.path.join(ROOT, 'build', 'ds1o'), '--mod', MOD]
-    elif a.game == 'ds2o':
-        cmd += ['--game', folder, '--build', os.path.join(ROOT, 'build', 'ds2o'), '--cd', os.path.join(MOD, 'dos')]
-    else:
-        cmd += ['--game', folder, '--build', os.path.join(ROOT, 'build', a.game)]
+    cmd += ['--game', folder, '--build', os.path.join(ROOT, 'build', a.game)]
+    if a.game in ('ds1o', 'ds2o'):                 # (as the mod's Loader starts them)
+        cmd += ['--cd', os.path.join(MOD, 'dos')]
     env = dict(os.environ, DISPLAY=a.display, SDL_AUDIODRIVER='dummy', DS_WINDOW=client_size(a.window),
                DS_FULLSCREEN='1' if a.full else '0', DS_POINTER_TRACE=os.path.join(out, 'trace.csv'),
                DS_WINDOW_SHOTS=os.path.join(out, 'shots'), DS_SHOT_SETTLE=a.settle)

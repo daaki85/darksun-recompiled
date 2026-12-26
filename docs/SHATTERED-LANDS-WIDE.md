@@ -132,6 +132,44 @@ while nothing changes, every half second, as `[wide-quiet] [wide-stale]`:
 in the thieves' fight 397 of 737 such checks found up to 147 stale pixels
 before, 0 of 733 after.
 
+The Obsidian Edition's figures move while they stand, on this program alone (its `idle.py`): the game then flips
+some nine times a second for as long as one is in view. The four pages meet in the middle of the picture, where the party
+is, so one wyvern there had all four drawn at every flip: 28% of the game's time on a slow computer, and a crowd of 15 took 49% and
+slowed the game's clock from 96 to 70 a second. With the camera still, `draw_close_views` now draws only what
+changed, by as few 320×200 views as cover it, each set where the figures are (whole pages when one box is
+bigger than a view), and one page in turn every 200 ms (`PAGE_TURN_US`). The same wyvern takes 8% of the time, with the
+clock at 96, and the crowd's clock is at 82 to 90; Wake of the Ravager's fight went from 59% to 29%, its clock from 88 to 95.
+Both games had 0 stale pixels in every check (`DS_WIDE_CHECK_STALE`).
+What the clock still lost were the timer's ticks in passes longer than 20 ms, two or three views of a crowd: they are now delivered once the pass is over,
+up to a tenth of a second's (`PIT_CATCH_UP` in `runtime/bios.c`). The slave pens' crowd went from 95 to 96, and with every processor busy from 78 to 92.
+
+Three gaps in that were closed later (#411, #412). The page in turn moved on at every flip, also when its 200 ms weren't over,
+so a steady rate of flips gave the same few pages every turn (at 12 a second one column of nine pages); now only a turn that is
+taken counts. The game leaves out part of a wall that begins left of its view, wrong in up to 16 columns, so the close views begin a tile
+further left and don't show it (in the pens a strip of 8×16 pixels changed back and forth). And after a load, a new area or a closed window
+the game still loads pictures, a figure's shadow for one, which no entry shows: for a second (`SETTLE_US`) every flip draws the whole map.
+Loaded and with the menu opened and closed, the pens then had at most one stale pixel in a check (before: up to 464) and Tyr none (up to
+60,882). That pixel lies where two pages of the zoomed out map overlap. At rest the map takes the same time as before (8% in the pens).
+
+The shadows had a gap of their own (#412), which showed most with the figures that move while they stand. The Obsidian Edition's helper casts them while
+the floor is drawn, before the figures: from a figure's picture if the game has it in memory, else from that frame's shadow as last kept, or
+another frame's. The game loads no picture of a figure far from its own view, so out in the wide map a figure had none, or another step's, by
+what happened to be in memory at each pass. A pass loads the pictures itself, but in its copy of the memory, which is
+thrown away. Now `runtime/wide_shadows.h` notes what the helper keeps in the copy, and each pass begins with the shadows of the figures round its
+view, put into the helper's table in the copy (the game's own memory is never written). A view with a figure whose frame isn't known yet is
+drawn once more when the pass has learned it. Wake of the Ravager's helper keeps a frame as the figure is drawn, so each is learned at once; Shattered
+Lands' as the floor is drawn, so its floor is drawn again for it, and as the game lets go of pictures even within a pass, a frame is asked for
+three times at most (`SHADOW_TRIES`) and the nearest one known is cast till then. At rest in the pens with the dice log attached (the
+Loader switches Shattered Lands' shadows on) some 60% of the checks had stale pixels, up to 721; now 6 of 400 had, up to 18, besides the pixel above.
+Tyr had 16 of 1,010, up to 90, and now none of 1,338. It takes 17 µs of a pass's 6 ms, and 3 passes in 1,000 are drawn twice.
+
+Such a figure moves by whole dots, each two to five pixels of the screen, so its breath went up and down in jumps. In the
+picture shown, a dot of the map that changes in one of them now goes from the old color to the new one over the time the step
+lasts, 60 to 300 ms, at the window's own rate (`runtime/wide_ease.h`, `ease_figures`): a head a dot higher slides there. The passes' map stays as
+it was drawn, and a figure that walks, strikes, turns or comes to rest changes at once (`thing_rest` says which is which, `TURN_US`), as
+does everything when the map moves. It takes no time of the game's, and the window's thread took 48 of 100 with it and 47 without, on a machine that
+draws without a graphics card (nine figures in view). `DS_WIDE_EASE=0` shows each step at once. Test: `tests/wide_ease.c`.
+
 The tick redraws, and the zoom's redraw at rest, run only while the game's
 own code runs outside its interrupts (`bios_game_level`). With the Obsidian
 Edition the helper's INT 21h EXEC stays open the whole game, so that counts

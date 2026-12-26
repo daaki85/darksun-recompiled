@@ -27,9 +27,10 @@ void panel_hide_in_pass(CPU *copy) { (void)copy; }
 void wide_vga_begin(void) {}
 void wide_vga_end(void) {}
 void wide_vga_mark(int on) { (void)on; }
+static uint8_t live_page[64000];
 void wide_vga_mask(int page, uint8_t *out) { (void)page; memset(out, 0, 64000); }
 void wide_vga_page(int page, uint8_t *out) { (void)page; memset(out, 7, 64000); }
-void wide_vga_live(uint8_t *out, uint8_t *tags) { memset(out, 7, 64000); memset(tags, 0, 64000); }
+void wide_vga_live(uint8_t *out, uint8_t *tags) { memcpy(out, live_page, 64000); memset(tags, 0, 64000); }
 void wide_vga_palette(uint32_t *out) { memset(out, 0, 256 * sizeof *out); }
 
 unsigned ravager_native_tiles;
@@ -58,8 +59,179 @@ static int still(int ms)
     return map.ready;
 }
 
+/* A blow's splash over the status box (#382): grey (20) with words (21, 22) in a box of 40 by 10 at the top left, and
+ * the mark's red (90). */
+enum { BOX_GREY = 20, BOX_WORD, BOX_SHADOW, SPLASH = 90 };
+static void words(uint8_t *page, int at) { for (int i = 0; i < 12; i++) { page[2*320 + at + i] = BOX_WORD; page[3*320 + at + i] = BOX_SHADOW; } }
+static void empty_box(uint8_t *page) { for (int y = 0; y < 10; y++) memset(page + y*320, BOX_GREY, 40); }
+static int marks(void) { int n = 0; for (int i = 0; i < 64000; i++) n += box_mark(i, live_page[i]); return n; }
+static void status_box(void)
+{
+    memset(box, 0, sizeof box); memset(map.ui, 0, sizeof map.ui);
+    for (int y = 0; y < 10; y++) { memset(box + y*320, 1, 40); memset(map.ui + y*320, 1, 40); }
+    empty_box(live_page); empty_box(map.ui_colour);
+    words(live_page, 2); words(map.ui_colour, 2);
+    take_status();
+    assert(!marks());
+
+    empty_box(map.ui_colour); words(map.ui_colour, 20);       /* (the hit points changed, the box not painted yet) */
+    take_status();
+    assert(!marks() && box_under[2*320 + 2] == BOX_WORD);
+
+    for (int y = 0; y < 5; y++) memset(live_page + y*320, SPLASH, 8);     /* (and the splash on it, over a word) */
+    take_status();
+    assert(marks() == 40 && box_under[2*320 + 2] == BOX_WORD && box_under[2*320 + 20] == BOX_GREY);
+
+    empty_box(live_page); words(live_page, 20);               /* (painted anew: the splash is gone, the new words are in) */
+    take_status();
+    assert(!marks() && box_under[2*320 + 20] == BOX_WORD && box_under[2*320 + 2] == BOX_GREY);
+
+    empty_box(live_page); words(live_page, 28);               /* (words the game never drew for us aren't a mark) */
+    take_status();
+    assert(!marks() && box_under[2*320 + 28] == BOX_WORD);
+    memset(box, 0, sizeof box); memset(map.ui, 0, sizeof map.ui); memset(live_page, 7, sizeof live_page);
+    box_known = 0;
+}
+
+/* The pixels of the map that no page has drawn anew (they draw 7). */
+static int stale(void)
+{
+    int n = 0;
+    for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++) n += map.world[y][x] != 7;
+    return n;
+}
+/* The camera and all figures still (#411): the whole map is drawn anew, page after page, whatever the rate of the
+ * flips. Every page has its turn in as many turns as there are pages; a turn waits for the first flip after it is due. */
+static void page_turns(void)
+{
+    clock_us += SETTLE_US;
+    static const int zooms[] = { 12, 8 }, flips_a_second[] = { 5, 9, 10, 12, 20, 40, 60 };
+    for (unsigned z = 0; z < sizeof zooms / sizeof *zooms; z++) {
+        SDL_AtomicSet(&zoom_wanted, zooms[z]);
+        wide_flip(&cpu);
+        int count = zoom_pages(crop_w, 320) * zoom_pages(crop_h, 200);
+        assert(map.ready && zoom == zooms[z] && count == (z ? 9 : 4));
+        for (unsigned f = 0; f < sizeof flips_a_second / sizeof *flips_a_second; f++) {
+            uint64_t between = 1000000 / flips_a_second[f], began = clock_us, now = began;
+            memset(map.world, 6, sizeof map.world);     /* (what stood there before: a flip draws 7) */
+            while (now - began <= count * (PAGE_TURN_US + between)) {
+                now += between;
+                clock_us = now;
+                wide_flip(&cpu);
+            }
+            assert(!stale());
+        }
+    }
+}
+/* After a load, a new area or a closed window the game still loads pictures (#412): the whole map with every flip for a
+ * second, and its pages in turn after it. */
+static void settles(void)
+{
+    map.ready = 0;
+    wide_flip(&cpu);
+    for (int i = 0; i < 2; i++) {
+        memset(map.world, 6, sizeof map.world);
+        clock_us += i ? SETTLE_US : SETTLE_US/2;
+        wide_flip(&cpu);
+        assert(!stale() == !i);
+    }
+}
+/* What changed is drawn whole, and the first columns of its view, where the game leaves out part of a wall (#412), are
+ * not shown but at the map's own edge. */
+static void close_view_edge(void)
+{
+    memset(map.world, 6, sizeof map.world);
+    Box b = { world_left+200, world_top+20, world_left+312, world_top+148 };
+    int from = b.x0 & ~15;
+    redraw_boxes[0] = b; redraw_count = 1;
+    assert(draw_close_views(&cpu, 0xA000, 0, 0, 0));
+    for (int y = 20; y < 148; y++) {
+        assert(map.world[y][from-world_left-1] == 6);
+        for (int x = from-world_left; x < 312; x++) assert(map.world[y][x] == 7);
+    }
+    int was = world_left;
+    world_left = min_x;
+    redraw_boxes[0] = (Box){ min_x, b.y0, min_x+64, b.y1 }; redraw_count = 1;
+    memset(map.world, 6, sizeof map.world);
+    assert(draw_close_views(&cpu, 0xA000, 0, 0, 0) && map.world[20][0] == 7);
+    world_left = was;
+    redraw_count = 0;
+}
+/* A far figure whose shadow no pass has seen (#412; wide_shadows.h, whose own test is tests/wide_shadows.c): the view is drawn
+ * once more with it, and from then on once. The helper keeps Wake's shadows as the figures are drawn, Shattered Lands' as the
+ * floor is, their pictures in memory by then: so its floor is drawn once in between. */
+enum { HELPER = 0x7000, FAR_BLOCK = 0x7400, FAR_FIGURE = 5, FAR_PICTURE = 1234 };
+static int floors, figures_drawn, shadows_seen, picture_loaded, never_loaded;
+static uint8_t *far_table(CPU *c) { return c->mem + FAR_BLOCK*16 + (ravager ? 0x200 + 520 : 0x5000 - 80*208); }
+static void helper_keeps(CPU *c)
+{
+    uint8_t *slot = far_table(c);
+    memset(slot, 0, 8);
+    slot[ravager ? 2 : 0] = FAR_PICTURE & 0xFF; slot[ravager ? 3 : 1] = FAR_PICTURE >> 8;
+    slot[4] = 2; slot[7] = 6;
+}
+static void far_floor(CPU *c)
+{
+    floors++;
+    shadows_seen = far_table(c)[7] == 6;
+    if (!ravager && picture_loaded) helper_keeps(c);
+}
+static void far_figures(CPU *c)
+{
+    figures_drawn++;
+    picture_loaded = !never_loaded;
+    if (ravager && picture_loaded) helper_keeps(c);
+}
+static int far_view(void)       /* (whether the view shown has the shadow) */
+{
+    static uint8_t pixels[64000];
+    int shown = 0;
+    floors = figures_drawn = 0;
+    picture_loaded = 0;
+    terrain = far_floor; objects = far_figures;
+    render_world_page(&cpu, 640, 480, 0xA000, 0, pixels);
+    shown = shadows_seen;
+    terrain = drawing; objects = nothing;
+    return shown;
+}
+static void helper_word(unsigned at, int v) { cpu.mem[HELPER*16 + at] = (uint8_t)v; cpu.mem[HELPER*16 + at + 1] = (uint8_t)(v >> 8); }
+static void far_shadows(void)
+{
+    static uint8_t before[MEM_SIZE], after[MEM_SIZE];
+    memcpy(before, cpu.mem, MEM_SIZE);
+    memset(&shadows, 0, sizeof shadows);
+    memcpy(cpu.mem + HELPER*16, ravager ? "DSCLOGR1" : "DSCLOGvf", 8);
+    helper_word(142, FAR_BLOCK); helper_word(222, 0x700); helper_word(ravager ? 1960 : 220, 1);
+    if (ravager) { helper_word(246, 0x200); helper_word(1988, 0x3800); } else { helper_word(140, 0x100); helper_word(128, 0x5000); }
+    memset(far_table(&cpu), 0, 64*152);
+    Things g = things(&cpu);
+    for (unsigned n = 0; n < (ravager ? RAV_THINGS_MAX : SL_THINGS_MAX); n++) cpu.mem[ds*16 + thing_at(g, n)] = 0xFF;
+    unsigned at = thing_at(g, FAR_FIGURE), size = ravager ? 0x13 : 0x12;
+    unsigned slot = ravager ? (ds-0x53E)*16 + 0xCA8 + 16 : (ds-0x4F6)*16 + 16;
+    cpu.mem[ds*16 + at] = 0x10;
+    word(at+3, 700); word(at+5, 520); word(at+size-3, 1); word(at+size-1, 2 | 30 << 8); cpu.mem[ds*16 + at+size+1] = 40;
+    memset(cpu.mem + slot, 0, 16);
+    cpu.mem[slot+6] = FAR_PICTURE & 0xFF; cpu.mem[slot+7] = FAR_PICTURE >> 8; cpu.mem[slot+14] = 1;
+    if (ravager) cpu.mem[(ds - (0x47E0-0x3F49))*16 + 0x0C33 + 3*FAR_FIGURE] = 2;
+    else cpu.mem[HELPER*16 + 0x700] = 1 << FAR_FIGURE;
+    game.tsr_code = HELPER;
+    memcpy(after, cpu.mem, MEM_SIZE);
+
+    never_loaded = 1;                               /* (its picture is let go of again: looked for a few times, no more) */
+    for (int i = 0; i < SHADOW_TRIES; i++) assert(!far_view() && figures_drawn == 1);
+    assert(!far_view() && floors == 1 && figures_drawn == 1);
+    never_loaded = 0;
+    memset(&shadows, 0, sizeof shadows);
+    assert(far_view() && figures_drawn == 2 && floors == (ravager ? 2 : 3));
+    assert(far_view() && figures_drawn == 1 && floors == 1);
+    assert(!memcmp(after, cpu.mem, MEM_SIZE));      /* (the game's own memory is as it was) */
+    game.tsr_code = 0;
+    memcpy(cpu.mem, before, MEM_SIZE);
+}
 int main(void)
 {
+    memset(live_page, 7, sizeof live_page);
+    status_box();
     cpu.mem = calloc(1, MEM_SIZE);
     lock = SDL_CreateMutex();
     assert(cpu.mem && lock);
@@ -206,6 +378,11 @@ int main(void)
         assert(still(200) && zoom == 8);
         word(camera, 640);
         map.ready = 0;
+        SDL_AtomicSet(&zoom_wanted, 12);
+        settles();
+        page_turns();
+        close_view_edge();
+        far_shadows();
         SDL_AtomicSet(&zoom_wanted, 12);
     }
     puts("wide map rest tests passed");

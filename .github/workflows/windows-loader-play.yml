@@ -141,7 +141,7 @@ jobs:
         run: |
           set +e   # (a FAIL still writes the summary below; the step fails by its exit status)
           python tests/windows_desktop_check.py --dsun rel/darksun-recompiled/dsun.exe \
-            --mod mod/obsidian-edition --sl-dir game/ds1 --out out/desktop | tee -a play.txt; status=${PIPESTATUS[0]}
+            --mod mod/obsidian-edition --sl-dir game/ds1 --rav-dir game/ds2 --out out/desktop | tee -a play.txt; status=${PIPESTATUS[0]}
           { echo "### desktop"; echo '```'; grep -v '^picture' play.txt | tail -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $status
       # The "ravager" scenario's calendar on the desktop: the picker's Wake of the Ravager with the mod, the
@@ -152,7 +152,7 @@ jobs:
         timeout-minutes: 10
         run: |
           set +e
-          python tests/windows_desktop_check.py --calendar-only --dsun rel/darksun-recompiled/dsun.exe \
+          python tests/windows_desktop_check.py --calendar-only --play-ravager --dsun rel/darksun-recompiled/dsun.exe \
             --mod mod/obsidian-edition --sl-dir game/ds1 --rav-dir game/ds2 --out out/desktop | tee -a play.txt; status=${PIPESTATUS[0]}
           { echo "### calendar"; echo '```'; grep -v '^picture' play.txt | tail -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $status
@@ -188,7 +188,7 @@ jobs:
           # (the mod's build, which the Loader's run above made: the plain game's is not built, and its build question
           #  would wait for a click)
           (cd rel/darksun-recompiled && timeout 300 ./dsun.exe --game "$GITHUB_WORKSPACE/game/ds1" \
-             --build "$PWD/build/ds1o" --mod "$GITHUB_WORKSPACE/mod/obsidian-edition" --seconds 240)
+             --build "$PWD/build/ds1o" --cd "$GITHUB_WORKSPACE/mod/obsidian-edition/dos" --seconds 240)
           status=$?   # (a run that crashed, or left no trace, fails the step: the trace's numbers are for reading)
           echo "the self-test's exit code: $status"
           cp rel/darksun-recompiled/dsun.log out/pointer/ 2>/dev/null

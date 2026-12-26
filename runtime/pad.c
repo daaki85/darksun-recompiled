@@ -20,6 +20,12 @@ enum { PADS = 4, NBUTTONS = SDL_CONTROLLER_BUTTON_MAX };
 #define STEP_MS 220               /* held: a step this often (host.c drops a held key's own repeats) */
 #define NUDGE 0.004f              /* one D-pad press off the map, in picture widths */
 
+/* What holds a key or a mouse button down: how many of the controller's buttons, and the keyboard or the mouse
+ * itself. The marks tell the events pad.c makes from a hand's. */
+typedef struct { Uint8 pad, hand; } Hold;
+typedef struct { Hold key[SDL_NUM_SCANCODES], button[8]; } Holds;
+enum { OURS = 0x64615021 };
+
 /* What a button sends while it is down. */
 typedef struct {
     enum { NOTHING, KEY, CLICK, WHEEL } kind;
@@ -49,6 +55,8 @@ static struct {
     int pressed;                              /* the D-pad's buttons pressed since dpad_steps looked, let go again or not */
     int unsent;                               /* those of a way that waits for its second button, no step made yet */
     Uint8 taps[16]; int ntaps;                /* the D-pad let go with a step still to make: the buttons of each such tap */
+    Holds holds[2];                           /* as the game has them, and as the page over it does */
+    int over;                                 /* a page was the last to read */
     int queued;                               /* events of ours went into SDL's queue since it was last read to its end */
     int leader_want; Uint64 leader_at;
     Uint64 turn_due;                          /* the right stick's next turn of a page's list */
@@ -69,6 +77,7 @@ static void push_key(SDL_Window *win, SDL_Scancode s, int down, int shift)
     e.key.keysym.scancode = s;
     e.key.keysym.sym = SDL_GetKeyFromScancode(s);
     e.key.keysym.mod = shift ? KMOD_LSHIFT : KMOD_NONE;
+    e.key.keysym.unused = OURS;
     queue(&e);
 }
 
@@ -100,6 +109,7 @@ static void send(SDL_Window *win, Send s, int down)
         e.button.button = (Uint8)s.code;
         e.button.state = down ? SDL_PRESSED : SDL_RELEASED;
         e.button.clicks = 1;
+        e.button.which = OURS;
         e.button.x = P.at_x; e.button.y = P.at_y;
         queue(&e);
     } else if (s.kind == WHEEL && down) {
@@ -377,6 +387,7 @@ static void play(void);
 static void tick(SDL_Window *win, const PadLook *look)
 {
     play();
+    if (look->place == PAD_GAME) P.over = 0;
     if (look->place != PAD_GAME) no_steps();     /* (no way of the map's is left over for after a page) */
     Uint64 now = SDL_GetTicks64();
     if (!win || now - P.last < 8) return;
@@ -457,11 +468,63 @@ static void unplugged(SDL_Window *win, const PadLook *look, SDL_JoystickID id)
     fprintf(stderr, "[pad] a controller was taken away\n");
 }
 
-/* 1: a controller's own event, dealt with. */
+/* The one name for keys the games can't tell apart: both Alts are one, and the number pad's are the arrows'. */
+static SDL_Scancode same_key(SDL_Scancode s)
+{
+    switch (s) {
+    case SDL_SCANCODE_RALT: return SDL_SCANCODE_LALT;
+    case SDL_SCANCODE_KP_ENTER: return SDL_SCANCODE_RETURN;
+    case SDL_SCANCODE_KP_1: return SDL_SCANCODE_END;
+    case SDL_SCANCODE_KP_2: return SDL_SCANCODE_DOWN;
+    case SDL_SCANCODE_KP_3: return SDL_SCANCODE_PAGEDOWN;
+    case SDL_SCANCODE_KP_4: return SDL_SCANCODE_LEFT;
+    case SDL_SCANCODE_KP_6: return SDL_SCANCODE_RIGHT;
+    case SDL_SCANCODE_KP_7: return SDL_SCANCODE_HOME;
+    case SDL_SCANCODE_KP_8: return SDL_SCANCODE_UP;
+    case SDL_SCANCODE_KP_9: return SDL_SCANCODE_PAGEUP;
+    default: return s;
+    }
+}
+
+/* 1: this press or release changes nothing for the one who reads it. A key or a mouse button held by the
+ * controller and by a hand too, or by two of the controller's buttons, is pressed with the first and let go with
+ * the last (#402, #403). The game and a page over it each have their own: what the game has down when a page opens
+ * must not keep the page from having the key. */
+static int held_still(const PadLook *look, const SDL_Event *e)
+{
+    int page = look->place != PAD_GAME, key = e->type == SDL_KEYDOWN || e->type == SDL_KEYUP;
+    if (page && !P.over) SDL_zero(P.holds[1]);
+    P.over = page;
+    if (e->type == SDL_WINDOWEVENT && e->window.event == SDL_WINDOWEVENT_FOCUS_LOST)
+        for (int i = 0; i < 2; i++) {            /* (a hand's release may go to another window: not waited for) */
+            for (int k = 0; k < SDL_NUM_SCANCODES; k++) P.holds[i].key[k].hand = 0;
+            for (int b = 0; b < 8; b++) P.holds[i].button[b].hand = 0;
+        }
+    if (!key && e->type != SDL_MOUSEBUTTONDOWN && e->type != SDL_MOUSEBUTTONUP) return 0;
+    int down = e->type == SDL_KEYDOWN || e->type == SDL_MOUSEBUTTONDOWN;
+    int ours = key ? e->key.keysym.unused == OURS : e->button.which == OURS;
+    int which = key ? (int)same_key(e->key.keysym.scancode) : e->button.button;
+    if (which < 0 || which >= (key ? SDL_NUM_SCANCODES : 8)) return 0;
+    Hold *h = key ? &P.holds[page].key[which] : &P.holds[page].button[which];
+    if (down) {
+        int drop = ours ? h->pad || h->hand : h->pad;
+        if (ours) h->pad++; else h->hand = 1;
+        return drop;
+    }
+    if (ours) h->pad -= h->pad > 0; else h->hand = 0;
+    if (page && !(ours && key)) {                /* (the controller's key-ups for the game wait for it: end) */
+        Hold *game = key ? &P.holds[0].key[which] : &P.holds[0].button[which];
+        if (ours) game->pad -= game->pad > 0; else game->hand = 0;
+    }
+    return h->pad || h->hand;
+}
+
+/* 1: a controller's own event, or one that changes nothing: dealt with. */
 static int taken(SDL_Window *win, const PadLook *look, const SDL_Event *e)
 {
     if (e->type == SDL_MOUSEMOTION && win && win == P.win) hand_moved();
     if (e->type == SDL_WINDOWEVENT && e->window.event == SDL_WINDOWEVENT_FOCUS_LOST) let_go(win, look);
+    if (held_still(look, e)) return 1;
     if (e->type < SDL_JOYAXISMOTION || e->type >= SDL_FINGERDOWN) return 0;
     if (e->type == SDL_CONTROLLERDEVICEADDED) plugged(e->cdevice.which);
     else if (e->type == SDL_CONTROLLERDEVICEREMOVED) unplugged(win, look, e->cdevice.which);

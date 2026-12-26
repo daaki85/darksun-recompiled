@@ -149,7 +149,8 @@ The stubs in the module forward through the table; one X-macro list makes both s
 checks the table's version and the sizes of `CPU` and `GameDesc`, and refuses another program's.
 
 `main.c` (with `build.c`, which holds the modules' list and the builder, and `loader_start.c`, which hands the picker's Obsidian Edition to the mod's Loader) starts with the games linked in, adds the modules it finds in `build/<tag>` (beside the
-current folder or the program) whose `built-from.txt` has the current format, and stands in for
+program, or in the data folder; for a developer's program in the checkout's `build` too, but never in the folder it was
+started from, which may be anybody's: a module is run as it is loaded) whose `built-from.txt` has the current format, and stands in for
 the rest with what it knows of each (`KNOWN`: its tag, files and sizes), so the games are found as
 before. When the chosen game is a stand-in, or a mod build whose helper or patched game is not the
 one its `built-from.txt` names, it asks, runs the builder in a window of its own and waits, loads
@@ -168,10 +169,23 @@ missed adds it to `misses.txt`, and the next start, seeing more there than `buil
 counted (`misses=`), builds again with it (the lists of the same helper kept whole). With nothing
 to carry (no nasm, no helper source) the builder warns, and the program shows **Built, with a gap**.
 
+### Both games for the mod
+
+The Obsidian Edition needs both games installed, whichever one is played (`main.c`, "the Obsidian Edition needs
+both games"). Its Loader checks and asks (`dsloader/bothgames.py`); this program passes the folder it knows as
+`DS_OTHER_GAME`, and the Loader passes back the one it has when it starts the game, which `dsun.ini` keeps. A copy
+the program can't play counts too and is kept as `ds1files=` or `ds2files=`. Every folder found must hold DSUN.EXE,
+RESOURCE.GFF and SEGOBJEX.GFF (Shattered Lands) or OBJEX.GFF (Wake of the Ravager), files with their names in any
+case, and pictures listed in each archive: a program left behind when the rest was moved isn't the game, nor is a copy
+that stopped (`runtime/game_files.c`, #387, #407, #418). When in doubt a copy counts. The Loader has the same rule, and both are tested on the cases in
+`tests/unit/whole_copies.py` (the same file as the mod's `tests/whole_copies.py`). A start without the Loader
+(`--mod`, or the picker when the Loader can't run) asks by itself (`ask_other_game`). A run with `--headless` is not
+checked, nor is a game without the mod.
+
 ### RecompLauncher and the data folder
 
 `recomplauncher.json` (at the top of both release archives) gives RecompLauncher the games' two
-folder inputs, a tile for each game, a setup step and the saves and log folders. The setup step is
+folder inputs, a tile for each game (the mod's two need both inputs), a setup step and the saves and log folders. The setup step is
 `dsun --prepare --game-ds1=<folder> --game-ds2=<folder>` (the single-argument form is what a dropped input
 leaves behind). Those two are `--game` with a check that the folder holds that game; a wrong one prints
 RecompLauncher's `wrong-input <id> <reason>` line, so its setup opens that row again. `prepare_game` in `runtime/build.c` takes each `--game=<folder>`, checks
@@ -188,13 +202,32 @@ the builder folder stays beside the program), `cache/<tag>` for Wake of the Rava
 `dsun.log` on both systems and `saves/<game>`. `runtime/dos.c` keeps the saves overlay
 (`dos_saves_dir`): the games' saves and rosters at C:'s root (`SAVE01.SAV` to `SAVE10.SAV`, the
 mod's `SAVB`, `SAVC`, `SAVD` and `SAVQ` pages, `CHARSAVE.GFF`, `DARKSAVE.GFF`, `DARKRUN.GFF`)
-resolve to the saves folder; an open to write copies the game folder's copy there first, and a
+resolve to the saves folder; a save only in the game folder is read there and written here, and a
 search of C:\ lists both folders with the game folder's shadowed copies left out. The game folder's own
-saves are never deleted or renamed: `<SAVE>.deleted` in the saves folder, holding that copy's size and
-time, stands for its deletion (`gone_note`), and another save put there later is seen again. The party
-transfer maps both games' folders the same way (`dos_mount_saves`). `saves_ready` (`main.c`) writes a
-probe file first and stops the start when it can't. Without a data
-folder the program behaves as before.
+saves are never deleted or renamed: `<SAVE>.deleted` in the saves folder, holding that copy's size,
+time and CRC-32, stands for its deletion (`gone_note`; the mod's `ownsaves.gone` reads it too), and another save
+put there later is seen again. The party transfer maps both games' folders the same way (`dos_mount_saves`).
+`saves_ready` (`main.c`) writes 1 MB there first and stops the start when it can't.
+
+With a data folder or without, what a game writes in a save stays in memory (`OwnSave`) until the game closes the handle it wrote by. Then all of it
+goes to a new file, which takes the save's place in one step, whoever else has the save open. If it can't, as on a full disk or for a read-only
+save, the player is asked to try again (`g_save_refused`, `host.c`'s box), each time with the bytes in memory, also while the window is
+being shut (`saves_first`). A commit (AH=68h) puts no save on the disk: both games keep to one handle on a save and close it, and Wake commits the roster
+while a part of it is taken out. Only the save slots and the roster take this way. These are all the files that the games open for writing, seen with `strace` in both, with the mod and without (new game, visits, travel,
+save, quick save, load, save and exit, creation screens, party transfer):
+
+| File | When the games write it | How | Who else reads it while a game runs |
+| --- | --- | --- | --- |
+| `SAVEnn.SAV`, `SAVBnn` to `SAVDnn`, `SAVQnn` | at a save: made, closed, opened, a copy of `DARKRUN.GFF` written in one go, closed | new file | the mod: its Loader's lists and copies, the freeze report. Before the close they find the older one, never a part |
+| `CHARSAVE.GFF` | after each save from the SAVE window (not a quick save), in the creation screens, and by the transfer utility for Wake; open for a moment each time | new file | the mod: the freeze report, a transferred party's ceramic pieces (Wake) |
+| `DARKRUN.GFF` | made anew at each load, then at each change of area and before each save | in place, as DOS, and in memory, which is what the game reads: a full disk, or the same game started twice, never gets into a save. Written whole again if another program deleted or changed it, and to a new file if it was made one with another, such as the save just made of it (a save that is a link to it gets a file of its own first: `links_apart`) | the mod: the world map and travel, the freeze report |
+| `DARKSAVE.GFF` | never: copied to `DARKRUN.GFF` as a new game starts | in place, if ever | the mod: the freeze report |
+| `RGNxx.GFF`, `OBJEX.GFF` | never, though they are opened for writing | in place, if ever | the mod's Loader |
+
+The Journal, worn powers and the rest of what the mod shows come from the game's memory, or from files of the mod's own; its area test copies saves only
+before a game starts and after it ends.
+The rules, and what no program can rule out, are at the top of `runtime/own_saves.h`;
+`tests/own_saves.c` puts a failure, a stop or another program at every call that `dos.c` makes to the system.
 
 ### The Obsidian Edition a release carries
 
@@ -203,8 +236,8 @@ release's `obsidian-edition/` folder, whole, with its licence, a `SOURCE.txt` an
 (`FILES.txt`). The translated helper
 must be one this release has entry lists for, which is why the two ship together:
 `tools/check_release.py` refuses a release whose `DSCLOG.EXE` or `DSCLOG2.EXE` has none.
-`find_mod_root` takes it last, after any mod the player has beside the program, and never remembers it
-in `dsun.ini`. `--obsidian --game=DIR` starts it: without a data folder the Loader runs in that folder;
+`find_mod_root` takes the mod that was started last (`mod=` in `dsun.ini`, `own` for this one), or a newer one if there is any, and
+`settle_older_mod` asks before a newer one, or any other than the last, starts. `--obsidian --game=DIR` starts it: without a data folder the Loader runs in that folder;
 with one, `tools/start_mod.py` keeps a copy in the data folder (a launcher's update replaces the
 release's folder, and the Loader writes in its own), puts back any file of `FILES.txt` that is missing there and any
 `.py` file cut short, leaves every other file alone as the player's, and waits for the Loader, so the launcher sees a

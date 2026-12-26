@@ -75,7 +75,7 @@ a cache hit could differ from a fresh draw. The runtime omits that cache.
 Figures outside the live centre follow the game's draw list as in Shattered
 Lands ([Figures in the outer map](SHATTERED-LANDS-WIDE.md#figures-in-the-outer-map)):
 Tyr flips every 42 ms at rest, and between flips a figure that moves redraws
-its pages on the guest's tick.
+its pages on the guest's tick. Their shadows come from the passes too (`runtime/wide_shadows.h`, the same section).
 
 A reduced rim rate, `DS_RAV_RIM_HZ=20` or `15` (the Obsidian Edition
 Loader's **Wake of the Ravager's map edge**; any other value draws every

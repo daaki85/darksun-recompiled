@@ -281,8 +281,10 @@ int main(void)
     assert(n >= 1399 && n <= 1403);                         /* (1.4 seconds) */
     n = ticks(1000, 1000, 500);
     assert(n >= 499 && n <= 502);                           /* (half a second: none twice) */
-    n = ticks(120, 60, 100000);
-    assert(n >= 60 && n <= 120);                            /* (stalls of a tenth of a second, 12 periods each: two at most) */
+    n = ticks(120, 250, 40000);
+    assert(n >= 1199 && n <= 1201);                         /* (ten seconds of the wide view's longer passes: none lost, #413) */
+    n = ticks(120, 60, 400000);
+    assert(n >= 660 && n <= 720);                           /* (stalls of 48 periods: a tenth of a second's 12 at most) */
     n = ticks(120, 1000, 1000);
     assert(n >= 119 && n <= 121);
     for (int first = 1; first <= 10; first++) { n = driver_loop(1000, first); assert(n >= 980 && n <= 1001); }   /* (a second, less a poll's 20 ms) */

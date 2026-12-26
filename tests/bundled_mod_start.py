@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """The Obsidian Edition a release carries, started as RecompLauncher's tile starts it.
 
-    python tests/bundled_mod_start.py <release folder> <the game's folder> <empty data folder>
+    python tests/bundled_mod_start.py <release folder> <the game's folder> <the other game's> <empty data folder>
 
-With no other Python the Loader could use on the PATH, `dsun --obsidian --game=DIR` with a data folder must:
+The mod needs both games: RecompLauncher's setup step has remembered both folders (dsun.ini in the data
+folder, written here). With no other Python the Loader could use on the PATH, `dsun --obsidian --game=DIR` with a data folder must:
 copy the mod there, open its Loader with the release's own Python (its window needs Tk), have it make the
 mod's game, and be started back by it on that game (which then asks whether to build it: the check ends
 there). dsun must still be running, as a launcher takes its end for the game's, and the game's folder must
@@ -30,8 +31,10 @@ def text(path):
         return ''
 
 
-def main(release, game, data):
+def main(release, game, other, data):
     before = digest(game)
+    ds1, ds2 = (other, game) if (game / 'OBJEX.GFF').exists() else (game, other)
+    (data / 'dsun.ini').write_text(f'ds1={ds1}\nds2={ds2}\n', encoding='utf-8')
     env = {k: v for k, v in os.environ.items() if not k.startswith('PYTHON') and k != 'pythonLocation'}
     env.update(RECOMPLAUNCHER_DATA=str(data), SDL_AUDIODRIVER='dummy')
     if os.name == 'nt':
@@ -67,4 +70,4 @@ def main(release, game, data):
 
 
 if __name__ == '__main__':
-    sys.exit(main(*(Path(a).resolve() for a in sys.argv[1:4])))
+    sys.exit(main(*(Path(a).resolve() for a in sys.argv[1:5])))

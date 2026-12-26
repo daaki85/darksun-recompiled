@@ -3,6 +3,7 @@
 #define DS_BUILD_H
 #include "runtime.h"
 
+const char *checkout_root(void);                /* a developer's checkout, its folder with a separator at the end; NULL for a release (build.c) */
 extern char g_base[1024];                       /* the folder the program is in (main.c) */
 extern char g_data[1024];                       /* where dsun.ini, build/ and the log go: --data or RECOMPLAUNCHER_DATA, else g_base (main.c) */
 extern const GameDesc *g_games[32];             /* the games this program can start (main.c) */
