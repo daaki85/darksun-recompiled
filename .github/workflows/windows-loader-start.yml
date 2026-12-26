@@ -14,7 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: start-here, mod: f254878a8f894e3ee0a3643972d4bb818456d5b3 }
+          - { name: early-before, mod: 5c26e684aff79447eb0692d1ea47c773a7cbd8dc, args: --early }
+          - { name: early, mod: c21a2f127dcb29b13fd86585f15709db37905c56, args: --early }
+          - { name: whole, mod: c21a2f127dcb29b13fd86585f15709db37905c56, args: "" }
     name: start (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4
@@ -49,7 +51,7 @@ jobs:
         run: |
           set -o pipefail
           python -X utf8 tests/windows_loader_start.py --dsun rel/darksun-recompiled/dsun.exe --mod mod/obsidian-edition \
-            --sl-dir game/ds1 --rav-dir game/ds2 --out out | tee play.txt
+            --sl-dir game/ds1 --rav-dir game/ds2 --out out ${{ matrix.args }} | tee play.txt
       - name: The pictures, encrypted
         if: always()
         run: |
