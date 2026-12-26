@@ -255,6 +255,44 @@ FILE *fopen(const char *at, const char *how) { return fails(at) ? NULL : REAL(fo
             shutil.rmtree(own)
             self.versions()
 
+    def test_an_older_one_wherever_it_is_never_starts_unasked(self):
+        """#442: the layout the docs show (each release in a folder of its own), a folder renamed, one called obsidian-edition, the
+        mod's own folder with the program in it, and a line that an earlier release wrote in dsun.ini: the new one started with
+        nothing of the player's, or the old one did, and nothing was said."""
+        def moved(to, program=None):
+            """The old mod at TO, and the program's folder at PROGRAM, both from the folder of games."""
+            old, own = self.versions()
+            self.pick()                                                  # (the program's tools put beside it)
+            shutil.rmtree(own)
+            old, own = self.versions()
+            games = self.root / 'games'
+            if program and Path(program).parts[0] == Path(to).parts[0]:
+                shutil.copytree(old, games / to)
+            shutil.copytree(self.program, games / (program or 'darksun-recompiled'), dirs_exist_ok=True)
+            if not (games / to).exists():
+                shutil.copytree(old, games / to)
+            shutil.rmtree(old)
+            return games / to
+        away = self.program, self.exe
+        for to, program, ini in ((ZIP + '2.21.7', '0.3.0/darksun-recompiled', ''),
+                                 (ZIP + '2.21.7', '0.3.0/darksun-recompiled-windows/darksun-recompiled', ''),
+                                 ('My Mod', None, ''), ('My Mod', '0.3.0/darksun-recompiled', ''), ('My Mod/My Mod', None, ''),
+                                 ('obsidian-edition', None, ''), ('darksun-recompiled/mod', None, ''),
+                                 ('My Mod', 'My Mod/darksun-recompiled', ''), ('elsewhere/deep/down/mine', None, 'mod')):
+            for args in ((), ('--obsidian',)):
+                self.program, self.exe = away
+                old = moved(to, program)
+                self.program = self.root / 'games' / (program or 'darksun-recompiled')
+                self.exe = self.program / self.exe.name
+                own = self.program / 'obsidian-edition'
+                (self.program / 'dsun.ini').write_text(f'mod={old}\n' if ini else '')
+                log = self.pick(*args, *(['--game', str(self.program / 'game/ds1')] if args else []))
+                self.assertIn(f'is in {old}\n', log, (to, program))
+                self.assertEqual(((own / 'called.json').exists(), (old / 'called.json').exists(), self.here(own)), (True, False, MINE), (to, program, log))
+                self.assertNotIn(' is in ', self.pick(*args, *(['--game', str(self.program / 'game/ds1')] if args else [])))
+                shutil.rmtree(self.root / 'games')
+        self.program, self.exe = away
+
     def test_obsidian_from_inside_the_player_s_own_mod_folder(self):
         """Under a name of its own: --obsidian started the program's mod with nothing of the player's, and said nothing."""
         old, _ = self.versions(at=('mine',))
@@ -308,7 +346,7 @@ FILE *fopen(const char *at, const char *how) { return fails(at) ? NULL : REAL(fo
         self.assertNotIn(' is in ', self.pick(*run))
         (own / 'called.json').unlink()
         with open(self.program / 'dsun.ini', 'a') as f:                  # (as after the box's Old version)
-            f.write(f'mod={old}\n')
+            f.write(f'mod={old}\noldmod=2.22.0\n')
         self.pick(*run)
         self.assertEqual(((old / 'called.json').exists(), (own / 'called.json').exists()), (True, False))
 
@@ -529,10 +567,12 @@ FILE *fopen(const char *at, const char *how) { return fails(at) ? NULL : REAL(fo
             shutil.rmtree(old), shutil.rmtree(own)
         old, own = self.versions()
         self.assertEqual(self.found('ds1o'), own)
-        (self.program / 'dsun.ini').write_text(f'mod={old}\n')
+        (self.program / 'dsun.ini').write_text(f'mod={old}\noldmod=2.22.0\n')
         self.pick()
         self.assertTrue((old / 'called.json').exists())
         self.assertEqual(self.here(own), {})
+        (own / 'dsloader' / '__init__.py').write_text('__version__ = "2.23.0"\n')    # (the next release asks again)
+        self.assertIn(' is in ', self.pick())
 
     def test_a_file_there_already_is_kept_and_a_cut_copy_leaves_none(self):
         old, own = self.versions(files={**MINE, 'Journal/x.lock': 'l', 'crash-logs/a.log': 'c', 'dos/DSUNLOG.EXE': 'old'})

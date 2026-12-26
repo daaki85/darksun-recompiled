@@ -445,7 +445,8 @@ starts first, to put your own saves back (#396). With a data folder, an update n
 nor an area of yours that has the name of a new one (#436, #437). With several older ones there, a list asks
 which one is yours: only that one is copied, or starts with Old version, and the others stay as they are. A drive that fails as the program looks
 for them is said, where one of them started by itself or was passed over, and Start anyway leaves out a folder your account can't read. A start with `--obsidian` asks too. Keep the old one, and the picker shows its version. **Dev**: `mod_place`, `older_than_ours` (by `__version__`) and `settle_older_mod` in `runtime/main.c`, `tools/carry_mod.py`, `tools/new_file.py`;
-`tests/unit/test_mod_beside.py`, `test_carry_mod.py`. A mod named by `mod=`, one the program is unzipped into, and a developer's checkout are used as before.
+`tests/unit/test_mod_beside.py`, `test_carry_mod.py`. An older one is asked about wherever it is, also under
+another name, or where the program is unzipped into it, or where `mod=` names it (#442); one that is as new is used as before.
 
 ## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)
 
