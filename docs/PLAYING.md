@@ -715,11 +715,12 @@ program's folder or in it) no longer starts in the new one's place. The first OB
 
 - **New version** (the one that came with the program) first copies what is yours from the old folder: the Loader's
   settings, both **Named saves** folders, the **Journal**, `dos/RAVITEMS.GFF`, `area-test-saves` and your own areas. A file the new folder
-  already has is kept, also one written there during the copy, and the old folder stays as it is. You are asked only once.
+  already has is kept, also one written there during the copy. Where the two differ, yours from the old folder is put beside it with
+  `(older version)` in its name, but for an area map. The old folder stays as it is. You are asked only once.
   Close the old version first: while it plays, or a file of it is being written, nothing is copied and a message asks you to close it.
   All the files are first copied whole, and only then given their names. If one can't be copied, nothing is changed, the old one
   starts, and the next start asks again. A copy cut off later, as by a power cut, is finished at the next start without asking.
-  Should a file of the same name have turned up by then, that one stays, and yours is put beside it with `(older version)` in its name. If a map's test from the area editor
+  If it can't be, as with a drive that is off, a message offers **Start anyway**, and each later start tries again. If a map's test from the area editor
   was cut short in the old one, it starts once more first, to put your own saves back.
 - **Old version** keeps the one you had, noted as `mod=` in `dsun.ini`. The picker then shows its version. To play the new
   one later, delete that line, and you are asked again.

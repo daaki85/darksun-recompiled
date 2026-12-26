@@ -240,8 +240,8 @@ class ModBeside(unittest.TestCase):
             shutil.rmtree(old), shutil.rmtree(own)
 
     def test_an_old_one_that_is_playing_is_to_be_closed_first(self):
-        old, own = self.versions(files={**MINE, 'dsloader/game.lock': '1 the Loader\n'})
-        with open(old / 'dsloader' / 'game.lock', 'r+b') as f:
+        old, own = self.versions(files={**MINE, 'game.lock': '1 the Loader\n'})
+        with open(old / 'game.lock', 'r+b') as f:
             carry_mod.lock(f.fileno())
             log = self.pick()
         self.assertIn('[say] Close the old version first', log)

@@ -975,25 +975,28 @@ static int runs_from(const char *root, char *out, size_t size)
     return whole_path(root, out, size);
 }
 
-static void tell_unfinished(int headless, const GameDesc *g, const char *to)    /* (carry_mod.py's 5) */
+/* Some of the player's files can't be put in TO, the new version's folder, now (carry_mod.py's 5): does the player start
+ * it without them? A drive that is gone for good must not keep them from playing. */
+static int start_unfinished(int headless, const GameDesc *g, const char *to)
 {
-    char body[700];
+    static const char title[] = "Your files aren't all copied yet";
+    char body[800];
     snprintf(body, sizeof body, "Some of them couldn't be put in the new version's folder. Nothing is lost.\n"
-             "* The disk may be full, or the folder locked. Free some room or unlock it, then try again.\n* The folder is %.300s.", to);
-    tell_player(headless, g, "Your files aren't all copied yet", body, NULL);
+             "* The disk may be full, the folder locked or a drive not connected. Put that right, then try again.\n"
+             "* Start anyway plays without them for now. The next start tries again.\n* The folder is %.300s.", to);
+    fprintf(stderr, "[say] %s: %s\n", title, body);
+    return !headless && picker_tell(g ? g->title : NULL, g != NULL, title, body, "Start anyway") == 1;
 }
 
 /* The rest of a copy from an older mod that was cut off once it was decided (carry_mod.py's READY), whatever is beside
- * the program by now: before ROOT, the mod that came with it, starts without the player's files. 0 if it can't be. */
+ * the program by now: before ROOT, the mod that came with it, starts without the player's files. 0: it is not to start. */
 static int copy_gone_on_with(const char *root, const GameDesc *g, int headless)
 {
     char to[1300], ready[1400];
     if (!runs_from(root, to, sizeof to)) return 1;
     snprintf(ready, sizeof ready, "%s/carrying-over-ready.json", to);
     const char *args[] = { "--to", to, NULL };
-    if (file_size(ready) < 0 || !run_loader_tool("carry_mod.py", args)) return 1;
-    tell_unfinished(headless, g, to);
-    return 0;
+    return file_size(ready) < 0 || !run_loader_tool("carry_mod.py", args) || start_unfinished(headless, g, to);
 }
 
 /* The mod that came with this program, ROOT, is about to start for the first time with an older one unzipped beside
@@ -1042,7 +1045,7 @@ static const char *settle_older_mod(const char *root, const GameDesc *g)
         tell_player(c < 0, g, "Close the old version first", body, NULL);
         return NULL;
     }
-    if (failed == 5) { tell_unfinished(c < 0, g, to); return NULL; }
+    if (failed == 5) return start_unfinished(c < 0, g, to) ? root : NULL;
     if (failed) {
         snprintf(body, sizeof body, "The disk may be full, or a folder locked. %s starts this time, with your files as they were.\n"
                  "* Free some room or unlock the folder, then start this program again.\n* The folder is %.300s.", old, to);

@@ -18,6 +18,7 @@ import carry_mod  # noqa: E402
 SAVE = 'Named saves/one.sav'
 MINE = {'settings.json': '{"mine": 1}', SAVE: 'original game', 'Named saves (Wake of the Ravager)/b/two.sav': 'two ' * 9}
 LATER = {**MINE, 'settings.json': '{"mine": 2}', SAVE: 'played on'}
+OLDER = 'Named saves/one (older version).sav'
 STOP = '--stop'                                 # (this file as a program: a copy to end, where there is no fork)
 OWN = re.compile(r'.+\.[0-9a-f]{12}(\.part)?\.tmp|carrying-over(-ready)?\.json|carried-over\.txt')
 MEMORY = '/dev/shm' if os.path.isdir('/dev/shm') else None    # (hundreds of copies, each flushed to the disk: a drive that is quick)
@@ -128,7 +129,7 @@ class CarryMod(unittest.TestCase):
     def files(self, new):
         """What NEW has but the copy's note."""
         return {os.path.relpath(os.path.join(folder, name), new).replace(os.sep, '/'): Path(folder, name).read_text()
-                for folder, _, names in os.walk(new, followlinks=True) for name in names if name != carry_mod.NOTE}
+                for folder, _, names in os.walk(new, followlinks=True) for name in names if name != carry_mod.NOTE and Path(folder, name).exists()}
 
     def noted(self, old, new):
         return os.fsencode(old) in (new / carry_mod.NOTE).read_bytes().split(b'\n')[:-1] if (new / carry_mod.NOTE).exists() else False
@@ -184,20 +185,25 @@ class CarryMod(unittest.TestCase):
         for text in ('played here', MINE[SAVE]):
             for n in range(1, self.lines() + 1):
                 old, new = self.folders()
-                self.assertEqual(self.carry(old, new, At(n, lambda: replace(new, {SAVE: text}))), 0, n)
-                self.assertEqual(self.files(new), {**MINE, SAVE: text}, n)
+                before = []
+                def write():
+                    before.append((new / SAVE).exists())
+                    replace(new, {SAVE: text})
+                self.assertEqual(self.carry(old, new, At(n, write)), 0, n)
+                beside = {} if before[0] or text == MINE[SAVE] else {OLDER: MINE[SAVE]}    # (the copy's own: rule E)
+                self.assertEqual(self.files(new), {**MINE, SAVE: text, **beside}, n)
 
     def test_a_save_written_there_after_a_stop_stays(self):
         """#414: also one with the very bytes the copy had for it, and the old one played on since."""
         for text in ('played here', MINE[SAVE]):
             for n, old, new, decided in self.every_stop():
+                copied = MINE if decided else LATER
+                in_place = (new / SAVE).exists() and not list(new.glob(SAVE + '.*.tmp'))
+                beside = {} if in_place or text == copied[SAVE] else {OLDER: copied[SAVE]}
                 replace(new, {SAVE: text})
                 replace(old, LATER)
                 self.assertEqual(self.carry(old, new), 0)
-                got = self.files(new)
-                if decided and text != MINE[SAVE]:    # (nobody else has the copy's by now, unless it was in place: rule E)
-                    self.assertEqual(got.pop('Named saves/one (older version).sav', MINE[SAVE]), MINE[SAVE], n)
-                self.assertEqual(got, {**(MINE if decided else LATER), SAVE: text}, n)
+                self.assertEqual(self.files(new), {**copied, SAVE: text, **beside}, n)
 
     def test_two_saves_written_there_as_the_copy_fails(self):
         """#415: the first is moved away by its own program, and another written under the name."""
@@ -214,15 +220,15 @@ class CarryMod(unittest.TestCase):
                 got = self.files(new)
                 self.assertEqual((got[SAVE], got['Named saves/moved.sav']), ('save B', 'save A'), n)
 
-    def test_one_whose_name_was_taken_is_kept_when_no_other_has_it(self):
-        """Rule E: the old folder is gone by the time the copy goes on."""
+    def test_one_whose_name_and_the_next_are_taken(self):
+        """Rule E, with the old folder gone by the time the copy goes on."""
         for n, old, new, decided in self.every_stop():
             if not decided or self.files(new).get(SAVE):
                 continue
-            replace(new, {SAVE: 'played here', 'Named saves/one (older version).sav': 'mine too'})
+            replace(new, {SAVE: 'played here', OLDER: 'mine too'})
             shutil.rmtree(old)
             self.assertEqual(self.carry(None, new), 0)
-            self.assertEqual(self.files(new), {**MINE, SAVE: 'played here', 'Named saves/one (older version).sav': 'mine too',
+            self.assertEqual(self.files(new), {**MINE, SAVE: 'played here', OLDER: 'mine too',
                                                'Named saves/one (older version 2).sav': MINE[SAVE]}, n)
 
     def test_one_of_its_own_files_taken_away(self):
@@ -232,6 +238,14 @@ class CarryMod(unittest.TestCase):
                 gone.unlink()
             self.assertEqual(self.carry(old, new), 0)
             self.assertEqual(self.files(new), MINE, n)
+
+    def test_a_save_there_from_the_start_is_kept_beside_the_copy(self):
+        """Rule E: the player may delete the old folder once all is noted as copied. A map is left out: the mods bring theirs."""
+        put(self.old, {'areas/sl/isle.json': 'the old release\'s', 'areas/sl/mine.json': 'm'})
+        put(self.new, {SAVE: 'played here', 'settings.json': MINE['settings.json'], 'areas/sl/isle.json': 'the new release\'s'})
+        self.assertEqual(self.carry(self.old, self.new), 0)
+        self.assertEqual(self.files(self.new), {**MINE, SAVE: 'played here', OLDER: MINE[SAVE], 'areas/sl/isle.json': 'the new release\'s',
+                                                'areas/sl/mine.json': 'm'})
 
     # ---- the copy stops
     def test_stopped_at_any_line_the_next_run_completes_it(self):
@@ -254,6 +268,53 @@ class CarryMod(unittest.TestCase):
                 self.assertTrue(self.noted(old, new))
             else:
                 self.assertFalse(set(self.files(new)) & set(MINE) or self.noted(old, new), n)
+
+    def test_the_drive_of_the_saves_is_off_as_it_goes_on(self):
+        """Neither noted nor forgotten, though the old folder is gone: the drive's folder missing, or an empty one in its
+        place. Once it is back all is well."""
+        for empty in (False, True):
+            for n, old, new, decided in self.every_stop(MEMORY or tempfile.gettempdir()):
+                if not decided or self.noted(old, new):
+                    continue
+                shutil.rmtree(old)
+                drive = (new / 'Named saves').resolve()
+                os.rename(drive, f'{drive}-off')
+                if empty:
+                    drive.mkdir()
+                self.assertEqual(self.carry(None, new), 5 , n)
+                self.assertFalse(self.noted(old, new))
+                self.assertEqual({k: v for k, v in self.files(new).items() if k in MINE}, {k: v for k, v in MINE.items() if k != SAVE}, n)
+                if empty:
+                    for left in drive.iterdir():
+                        self.fail(f'{n}: {left}')
+                    drive.rmdir()
+                os.rename(f'{drive}-off', drive)
+                self.assertEqual(self.carry(None, new), 0)
+                self.assertEqual(self.files(new), MINE, n)
+                self.assertTrue(self.noted(old, new))
+
+    def test_a_damaged_list_of_a_copy_that_is_decided(self):
+        """The old folder is gone too: the files' own names say whose they are."""
+        for n, old, new, decided in self.every_stop():
+            if not decided or self.noted(old, new):
+                continue
+            ready = new / carry_mod.READY
+            ready.write_bytes(ready.read_bytes()[:n % 3 * 40])
+            shutil.rmtree(old)
+            self.assertEqual(self.carry(None, new), 0)
+            self.assertEqual(self.files(new), MINE, n)
+
+    def test_a_save_the_player_removed_before_it_goes_on(self):
+        """It stays removed if the old folder is gone too, and is no reason to stop at every start."""
+        for n, old, new, decided in self.every_stop():
+            if not decided or self.noted(old, new) or not (new / SAVE).exists():
+                continue
+            for at in new.glob('Named saves/one.sav*'):
+                at.unlink()
+            shutil.rmtree(old)
+            self.assertEqual(self.carry(None, new), 0)
+            self.assertEqual(self.files(new), {name: text for name, text in MINE.items() if name != SAVE}, n)
+            self.assertTrue(self.noted(old, new))
 
     def test_an_error_after_it_is_decided_puts_off_the_rest(self):
         with self.failing():
@@ -324,9 +385,9 @@ class CarryMod(unittest.TestCase):
         self.assertGreater(early, 50)
 
     def test_the_old_one_is_playing(self):
-        """Its Loader holds the lock on its game (tools/carry_mod.py's GAME_LOCK)."""
-        put(self.old, {carry_mod.GAME_LOCK: '1 the Loader\n'})
-        with open(self.old / carry_mod.GAME_LOCK, 'r+b') as f:
+        """Its Loader holds the lock on its game: game.lock beside settings.json (the mod's dsloader/launch.py, GAME_LOCK)."""
+        put(self.old, {'game.lock': '1 the Loader\n'})
+        with open(self.old / 'game.lock', 'r+b') as f:
             carry_mod.lock(f.fileno())
             self.assertEqual(self.carry(self.old, self.new), 4)
         self.assertEqual(self.files(self.new), {})
