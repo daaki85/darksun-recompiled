@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Dev: the checks run on several machines at once.** One Linux machine built the program and then ran every test in a row, 30 to 40 minutes.
+Now one builds it and hands it, encrypted, to five that share the tests, and the `linux` job fails unless every case of the suite ran in exactly one of
+them ([RELEASE](docs/RELEASE.md#the-checks)). `tools/ci_bundle.sh`, `--part`, `--counts` and `--total` in `tests/run.py`, `tests/unit/test_ci_bundle.py`.
+
 **The status box keeps its own words in a fight** (both games). A blow's red splash, its number or a "Miss" that fell where the game's small
 view has its status box showed a second time, much bigger, on the wide view's box, and was cut off on the map (#382). They now stay off the box
 and show whole over the one who is hit. **Dev**: `take_status`, `box_mark` and `box_changed` in `runtime/wide.c`, `status_box` in `tests/wide_rest.c`.

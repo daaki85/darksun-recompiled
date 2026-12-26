@@ -133,11 +133,18 @@ instead, which checks the documents' links in the checkout and as the release la
 `main`, cancels the run it replaces. A release run (`release_tag`, or a pushed tag) first cancels
 the workflow's other runs, so it gets the runners to itself, and starts them again when it is done.
 
+The Linux checks run on several machines at once. `linux-build` makes the program with every game built in and hands it
+on. Five `linux-tests` machines test it: three share the regression suite, one has the unit tests, the Curse replay
+and the window tests, and one the speed measurements. `linux-module` checks the program with no game in it, which needs
+no build. The `linux` job adds them up: it passes only when all of them did, and when every case of the suite ran in exactly one
+part (`tests/run.py --part`, `--counts` and `--total`). On Windows the picker and the Defender scan have a machine of their own.
+
 The suite runs four cases side by side (`tests/run.py -j 4`, each in its own copy of the game
-folders, as one at a time does too): the cases run in real time, so one after another they take about 48 minutes. The Linux
-job keeps a compiler cache (ccache) between runs, so a run compiles again only what changed; as
-everything it compiles is made from a game, GitHub keeps it as one file encrypted with the
-installers' secret, which a run without the secret can't open.
+folders, as one at a time does too): the cases run in real time, so one after another they take about 48 minutes. `linux-build`
+keeps a compiler cache (ccache) between runs, so a run compiles again only what changed. That cache, and the build handed to
+the test machines (`tools/ci_bundle.sh`), are made from the games, so GitHub keeps each as one file encrypted with the
+installers' secret, which a run without the secret can't open. Of the private repository, a machine downloads the installers' two
+folders alone.
 
 ## Numbering
 
