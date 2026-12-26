@@ -2,17 +2,20 @@
  * own_saves.h - the games' saves and rosters, as dos.c opens, writes, deletes and renames them. (A part of dos.c.)
  *
  * What holds, in the saves folder and, without one, in the game folder:
- *  A. A save on the disk is always a whole one. What the game writes goes to a new file (new_file.h), which takes the save's
- *     place in one step when the game closes it, all of it on the disk. If a write failed, as on a full disk, or the program
- *     ends first, the save is as it was before. (DOS wrote over the old one.) The player is asked to try again first
- *     (g_save_refused): the games take a failed close for none, "GAME SAVED", or end with an error.
+ *  A. A save on the disk is always a whole one. What the game writes in it is kept in memory. When the game closes it, all of
+ *     it goes to a new file (new_file.h), which takes the save's place in one step once it is on the disk. If that fails, as
+ *     on a full disk, the player is asked to try again (g_save_refused), each time from the bytes in memory; if they give up,
+ *     or the program ends first, the save is as it was before. (DOS wrote over the old one. The games take a failed close for
+ *     none, "GAME SAVED", or end with an error.)
  *  B. An error is no answer. A save is not there only when the system says so. When it can't tell, the call fails with
  *     error 5, "access denied", rather than take the save for gone, or fill its place with an older one.
- *  C. A save that another program put there since the game opened its own is not written over: it is moved aside,
- *     "SAVE01.SAV.other". The game folder's own saves, under a saves folder, are only read.
- *     DARKRUN.GFF and DARKSAVE.GFF are no saves: they are written in place, as DOS does (is_running, docs/DESIGN.md's table).
+ *  C. A save that another program put there since the game opened its own is not lost: it is kept as "SAVE01.SAV.other".
+ *     The game folder's own saves, under a saves folder, are only read.
  *  D. The note that the game folder's save is deleted (SAVE01.SAV.deleted) is only ever written where there is none, or
  *     another such note. It holds the save's size, time and checksum.
+ *  E. DARKRUN.GFF, the game as it runs, from which every save is made, is no save itself: the mod reads it meanwhile, so it
+ *     is written in place too, as DOS does (docs/DESIGN.md's table). But the game reads its own bytes, from memory, whatever
+ *     the disk made of them and whoever else writes there, such as the same game started twice.
  * What no program can rule out: on Windows, and on the few drives of Linux that can't swap two files, one that another
  * program puts under a save's name in the instant between the last look at it (C) and the next step, the one that takes its
  * place; and a folder for saves whose drive is off, which is there and empty, as a new one is.
@@ -20,20 +23,20 @@
 #include "new_file.h"
 
 #define SAVE_PATH 1500
-typedef struct {
-    int used, refs, wrote, failed, created, waits;
-    int old;                                                /* there is a save to be read until it takes its place ... */
-    int had; Mark was;                                      /* ... and this one is in its very place, if it HAD one */
-    NewFile f;
+#define MOST_BYTES ((size_t)256 << 20)                      /* (far more than a save; a game gone wrong gets an error) */
+typedef struct { unsigned char *b; size_t size, room; } Bytes;
+typedef struct {                                            /* a file that the game writes, or has made */
+    int used, refs, wrote, created, failed;
+    int had; Mark was;                                      /* the save in its place as the game opened it, if it HAD one */
+    int runs, fd, behind; time_t tried;                     /* (E: in place too, by FD; BEHIND: the disk hasn't got it all) */
+    Bytes all;
     char at[SAVE_PATH];
-} OwnSave;
-enum { NOT_WAITING, WAITS_EMPTY, WAITS_FAILED };            /* (once no handle has it) */
+} OwnSave;                                                  /* (with no handle on it: made, and closed with nothing in it; or E) */
 static OwnSave g_own[MAXF];
 /* A handle on a save: its place in the file, shared with a second one of the same (AH=45h), and the save's path. */
 static struct { int used; off_t at; } g_spot[MAXF];
-static struct { int spot, own, writes, failed, had; Mark was; char at[SAVE_PATH]; } g_save_of[MAXF];   /* (SPOT and OWN: from 1; 0, none.
-     WAS: what it reads, as it was opened; HAD: that is the save in its place, not the game folder's; FAILED: its first write did,
-     before there was a new file, so no later one makes a save of its own part) */
+static struct { int spot, own, writes; char at[SAVE_PATH]; } g_save_of[MAXF];   /* (SPOT and OWN: from 1; 0, none) */
+enum { IN_MEMORY = 0x10000000 };                            /* g_files of a handle on an OwnSave: no descriptor */
 
 static OwnSave *own_of(int h) { return g_save_of[h].own ? &g_own[g_save_of[h].own - 1] : NULL; }
 
@@ -42,24 +45,24 @@ static OwnSave *own_at(const char *at)
     for (int i = 0; i < MAXF; i++) if (g_own[i].used && !strcmp(g_own[i].at, at)) return &g_own[i];
     return NULL;
 }
-static OwnSave *own_live(const char *at) { OwnSave *p = own_at(at); return p && p->waits != WAITS_FAILED ? p : NULL; }
 
-static void own_forget(OwnSave *p) { drop_file(&p->f); p->used = 0; }
+static void own_forget(OwnSave *p)
+{
+    if (p->fd >= 0) close(p->fd);
+    free(p->all.b);
+    memset(p, 0, sizeof *p);
+}
 
 /* The save AT can't be written: does the player want to try again (host.c's box)? 0: no, and they know. NULL: there is nobody to
  * ask, and the game alone is told. */
 int (*g_save_refused)(const char *at);
-static int try_again(const char *at) { return g_save_refused && g_save_refused(at); }
 
-/* The program ends: a save that is not whole is not kept. */
-static void own_end(void) { for (int i = 0; i < MAXF; i++) if (g_own[i].used) own_forget(&g_own[i]); }
-/* ... from its other thread, as the player closes the window: what is on its way to the disk gets there first. */
+/* The program ends from its other thread, as the player closes the window: what is on its way to the disk gets there first. */
 static int g_at_disk, g_ending;
 static void exit_end(void)
 {
     __atomic_store_n(&g_ending, 1, __ATOMIC_SEQ_CST);
-    for (int left = 500; left && __atomic_load_n(&g_at_disk, __ATOMIC_SEQ_CST); left--) usleep(10000);
-    own_end();
+    for (int left = 3000; left && __atomic_load_n(&g_at_disk, __ATOMIC_SEQ_CST); left--) usleep(10000);
 }
 static void disk_ends(void) { __atomic_store_n(&g_at_disk, 0, __ATOMIC_SEQ_CST); }
 static void disk_begins(void)
@@ -68,88 +71,146 @@ static void disk_begins(void)
     while (__atomic_load_n(&g_ending, __ATOMIC_SEQ_CST)) { disk_ends(); usleep(10000); }         /* (too late: the program is ending) */
 }
 
-/* The save AT, another program's, moved aside, to TO; FROM is the name it has now. */
-static int aside_to(const char *from, const char *at, char to[SAVE_PATH + 32])
+/* ---- bytes in memory, and on the disk ---- */
+static int room_for(Bytes *a, size_t size)                  /* (what is new in it is 0) */
+{
+    if (size > MOST_BYTES) { errno = EFBIG; return -1; }
+    if (size > a->room) {
+        size_t room = size + size / 2 + 65536;
+        unsigned char *b = realloc(a->b, room);
+        if (!b) return -1;
+        memset(b + a->room, 0, room - a->room);
+        a->b = b; a->room = room;
+    }
+    return 0;
+}
+static int put_bytes(Bytes *a, size_t at, const void *from, size_t n)
+{
+    if (at > MOST_BYTES || room_for(a, at + n)) return -1;
+    if (at > a->size) memset(a->b + a->size, 0, at - a->size);
+    memcpy(a->b + at, from, n);
+    if (at + n > a->size) a->size = at + n;
+    return 0;
+}
+
+/* Every byte of the file FD, one that nobody was writing meanwhile, as M has it: 0, and in A, to be freed; or -1. */
+static int load(int fd, Bytes *a, Mark *m)
+{
+    Mark now;
+    memset(a, 0, sizeof *a);
+    for (int left = 5; ; left--) {
+        ssize_t n = -1;
+        a->size = 0;
+        if (mark_fd(fd, m) || lseek(fd, 0, SEEK_SET) < 0) break;
+        while (!room_for(a, a->size + 65536) && (n = read(fd, a->b + a->size, 65536)) > 0) { a->size += (size_t)n; n = -1; }
+        if (n || mark_fd(fd, &now)) break;
+        if (same_file(m, &now) && a->size == now.size) return 0;
+        if (!left) { errno = EBUSY; break; }
+        usleep(200000);
+    }
+    int why = errno;
+    free(a->b);
+    memset(a, 0, sizeof *a);
+    errno = why;
+    return -1;
+}
+
+static int write_all(int fd, const unsigned char *b, size_t size)
+{
+    for (size_t done = 0; done < size; ) {
+        ssize_t n = write(fd, b + done, (unsigned)(size - done));
+        if (n <= 0) { if (!n) errno = ENOSPC; return -1; }
+        done += (size_t)n;
+    }
+    return 0;
+}
+
+static void keep_time(NewFile *f, unsigned long long time)       /* TIME: a Mark's */
+{
+#ifdef _WIN32
+    FILETIME t = { (DWORD)time, (DWORD)(time >> 32) };
+    SetFileTime((HANDLE)_get_osfhandle(f->fd), NULL, NULL, &t);
+#else
+    long long at = (long long)time, ns = at % 1000000000;            /* (before 1970 too) */
+    if (ns < 0) ns += 1000000000;
+    struct timespec t[2] = { { 0, UTIME_NOW }, { (time_t)((at - ns) / 1000000000), (long)ns } };
+    futimens(f->fd, t);
+#endif
+}
+
+/* F is a new file in AT's folder with the bytes A in it, all of them on the disk, dated as M is (NULL: now): 0; or -1, and there is none. */
+static int whole_file(NewFile *f, const char *at, const Bytes *a, const Mark *m)
+{
+    if (new_file(f, at, 0644)) return -1;
+    int bad = write_all(f->fd, a->b, a->size);
+    if (!bad && m) keep_time(f, m->time);
+    if (bad || to_disk(f->fd)) { int why = errno; drop_file(f); errno = why; return -1; }
+    return 0;
+}
+
+/* ---- a save takes its place ---- */
+/* Another program's save, FROM, gets the name TO, one nobody has, for the slot AT: a second name (AS WELL), or this one alone. */
+static int aside_to(const char *from, const char *at, char to[SAVE_PATH + 32], int as_well)
 {
     for (int n = 1; n < 1000; n++) {
         if (n == 1) snprintf(to, SAVE_PATH + 32, "%s.other", at); else snprintf(to, SAVE_PATH + 32, "%s.other%d", at, n);
-        if (take_name(from, to) == 0) { fprintf(stderr, "[dos] another program saved %s meanwhile: that one is %s now\n", at, to); return 0; }
+        if ((as_well ? second_name(from, to) : take_name(from, to)) == 0) return 0;
         if (errno != EEXIST) return -1;
     }
     return -1;
 }
-static int aside_from(const char *from, const char *at) { char to[SAVE_PATH + 32]; return aside_to(from, at, to); }
-static int aside(const char *at) { return aside_from(at, at); }
+static void told_aside(const char *at, const char *to) { fprintf(stderr, "[dos] another program saved %s meanwhile: that one is %s now\n", at, to); }
+static int aside_from(const char *from, const char *at)
+{
+    char to[SAVE_PATH + 32];
+    if (aside_to(from, at, to, 0)) return -1;
+    told_aside(at, to);
+    return 0;
+}
 
-/* P is whole: it takes its save's place. */
-static int own_place(OwnSave *p)
+/* F, which is whole, is the save AT from now on, instead of the one that was there as WAS (HAD). Another one that is there is kept. */
+static int own_place(NewFile *f, const char *at, int had, const Mark *was)
 {
     struct stat st;
     char other[1700], to[SAVE_PATH + 32];
-    if (to_disk(p->f.fd)) return -1;             /* (before anything is moved for it) */
     for (int i = 0; i < 100; i++) {
-        int there = look(p->at, &st), moved = 0;
-        Mark now;
-        if (there < 0 || (there && mark(p->at, &now))) return -1;
-        if (there && p->had && same_file(&now, &p->was)) {
-            if (name_file(&p->f, p->at, &p->was, other) == 0) { if (other[0]) aside_from(other, p->at); return 0; }
-            if (errno != EEXIST) return -1;
-            continue;
-        }
+        Mark now, kept;
+        int there = look(at, &st), linked = 0, moved = 0;
+        if (there < 0 || (there && mark(at, &now))) return -1;
         if (there && S_ISDIR(st.st_mode)) { errno = EISDIR; return -1; }
-        if (there && !(moved = !aside_to(p->at, p->at, to)) && errno != ENOENT) return -1;
-        if (name_file(&p->f, p->at, NULL, NULL) == 0) return 0;
+        if (there && !(had && same_file(&now, was))) {
+            linked = aside_to(at, at, to, 1) == 0;             /* (two names for a moment, never none) */
+            if (linked && (mark(to, &kept) || !same_file(&now, &kept))) { take_away(to, &now); continue; }
+            if (!linked && !(moved = !aside_to(at, at, to, 0)) && errno != ENOENT) return -1;
+        }
+        int over = there && !moved && (linked || (had && same_file(&now, was)));
+        if (name_file(f, at, over ? &now : NULL, other) == 0) {
+            if (over && other[0]) aside_from(other, at);
+            if (linked || moved) told_aside(at, to);
+            return 0;
+        }
         int why = errno;
-        if (moved && why != EEXIST) take_name(to, p->at);            /* (back: it is the save, as ours isn't) */
+        if (linked) take_away(to, &now);
+        if (moved && why != EEXIST) take_name(to, at);         /* (back: it is the save, as ours isn't) */
         errno = why;
         if (why != EEXIST) return -1;
     }
     return -1;
 }
 
-static int own_file(OwnSave *p)                  /* P's new file: 0, or -1 */
+static int own_placed(const OwnSave *p)          /* P's bytes are the save in its place: 0, or -1 */
 {
-    if (new_file(&p->f, p->at, 0644)) return -1;
+    NewFile f;
+    if (whole_file(&f, p->at, &p->all, NULL)) return -1;
 #ifndef _WIN32
     struct stat st;
-    if (p->had && stat(p->at, &st) == 0) fchmod(p->f.fd, st.st_mode & 0777);
+    if (p->had && stat(p->at, &st) == 0) fchmod(f.fd, st.st_mode & 0777);
 #endif
-    return 0;
-}
-
-/* All that is in F, in memory to be freed; NULL: it can't be read. */
-static unsigned char *all_of(const NewFile *f, size_t *size)
-{
-    struct stat st;
-    if (fstat(f->fd, &st) || lseek(f->fd, 0, SEEK_SET) < 0) return NULL;
-    unsigned char *all = malloc((size_t)st.st_size + 1);
-    size_t have = 0;
-    ssize_t n = 0;
-    while (all && have < (size_t)st.st_size && (n = read(f->fd, all + have, (size_t)st.st_size - have)) > 0) have += (size_t)n;
-    if (all && have != (size_t)st.st_size) { free(all); all = NULL; }
-    *size = have;
-    return all;
-}
-
-/* P takes its save's place, tried as often as the player wants, each time with a new file (a disk that failed once may have
- * dropped a part of the old one, and not say so again): 0, or -1. */
-static int own_placed(OwnSave *p)
-{
-    size_t size = 0, done;
-    unsigned char *all = g_save_refused ? all_of(&p->f, &size) : NULL;
-    int bad = own_place(p);
-    while (bad && try_again(p->at)) {
-        drop_file(&p->f);
-        if (!all || own_file(p)) continue;
-        for (done = 0; done < size; ) {
-            ssize_t n = write(p->f.fd, all + done, (unsigned)(size - done));
-            if (n <= 0) break;
-            done += (size_t)n;
-        }
-        if (done == size) bad = own_place(p);
-    }
-    free(all);
-    return bad ? -1 : 0;
+    if (own_place(&f, p->at, p->had, &p->was) == 0) return 0;
+    int why = errno;
+    drop_file(&f);
+    errno = why;
+    return -1;
 }
 
 /* A new file for the save AT, HAD there as WAS. NULL: errno. */
@@ -158,132 +219,131 @@ static OwnSave *own_new(const char *at, int had, const Mark *was)
     static int ends;
     if (!ends++) atexit(exit_end);
     OwnSave *p = own_at(at);
-    if (p) own_forget(p);                        /* (one that waited) */
     for (int i = 0; i < MAXF && !p; i++) if (!g_own[i].used) p = &g_own[i];
+    for (int i = 0; i < MAXF && !p; i++) if (!g_own[i].refs && !g_own[i].runs) p = &g_own[i];
     if (!p) { errno = EMFILE; return NULL; }
-    memset(p, 0, sizeof *p);
-    p->f.fd = -1;
+    if (p->used) own_forget(p);                  /* (one that waited) */
+    p->used = 1; p->fd = -1;
     snprintf(p->at, sizeof p->at, "%s", at);
     p->had = had;
     if (had) p->was = *was;
-    if (own_file(p)) return NULL;
-    p->used = 1;
     return p;
+}
+
+/* What the game wrote in P, N bytes at AT, on the disk too, in place (E). If it can't be, the whole of it is tried again later. */
+static void in_place(OwnSave *p, size_t at, size_t n, int now)
+{
+    time_t t = time(NULL);
+    if (p->behind) {
+        if (!now && t == p->tried) return;       /* (a drive that is off can take long to say so) */
+        at = 0; n = p->all.size;
+    }
+    if (p->fd < 0) p->fd = open(p->at, O_RDWR | O_CREAT | O_BINARY, 0644);
+    int bad = p->fd < 0 || (p->behind && ftruncate(p->fd, (off_t)n)) || lseek(p->fd, (off_t)at, SEEK_SET) < 0 || write_all(p->fd, p->all.b + at, n);
+    if (bad && !p->behind) fprintf(stderr, "[dos] %s could not be written (%s): the game goes on with what it has in memory\n", p->at, strerror(errno));
+    p->behind = bad; p->tried = t;
 }
 
 /* No handle has P any more: 0, or -1 if what was written isn't the save now, and only the game can be told. (A player who was
  * asked knows, and the game goes on: it would end with an error, or say "GAME SAVED" all the same.) */
 static int own_done(OwnSave *p)
 {
-    if (!p->failed) {
-        if (!p->wrote && !p->created) { own_forget(p); return 0; }
-        /* (the games make a save, close it empty, and open it again to write it: the old one stays until then) */
-        if (!p->wrote && p->old) { p->waits = WAITS_EMPTY; return 0; }
-        if (own_placed(p) == 0) {
-            int empty = !p->wrote;
-            Mark now;
-            p->used = 0;
-            /* (one made, closed empty and opened again: what is written next takes this one's place, not another program's) */
-            if (empty && mark(p->at, &now) == 0) {
-                if (now.size) memset(&now, 0, sizeof now);       /* (another's already) */
-                char at[SAVE_PATH];
-                snprintf(at, sizeof at, "%s", p->at);
-                if ((p = own_new(at, 1, &now))) { p->created = p->old = 1; p->waits = WAITS_EMPTY; }
-            }
-            return 0;
-        }
+    if (p->runs) {                               /* (the game goes on with it when it opens it again) */
+        if (p->behind) in_place(p, 0, 0, 1);
+        if (p->fd >= 0 && close(p->fd)) p->behind = 1;
+        p->fd = -1;
+        return 0;
     }
-    fprintf(stderr, "[dos] %s could not be written (%s): it is as it was before\n", p->at, p->failed ? "a write failed" : strerror(errno));
-    drop_file(&p->f);
-    p->waits = WAITS_FAILED;                     /* (what the game deletes next is its own broken file, not the save before it) */
-    if (p->had && !p->was.size) take_away(p->at, &p->was);             /* (the empty one it made first) */
+    if (!p->wrote) {                             /* (the games make a save, close it empty, and open it again to write it) */
+        if (!p->created) own_forget(p);
+        return 0;
+    }
+    int bad = p->failed || own_placed(p);
+    while (bad && !p->failed && g_save_refused && g_save_refused(p->at)) bad = own_placed(p);
+    if (bad) fprintf(stderr, "[dos] %s could not be written (%s): it is as it was before\n", p->at, p->failed ? "the game didn't finish it" : strerror(errno));
+    own_forget(p);
     errno = ENOSPC;
-    return g_save_refused ? 0 : -1;
+    return bad && !g_save_refused ? -1 : 0;
 }
 
+/* ---- a handle on a save ---- */
 static int new_spot(void)
 {
     for (int i = 0; i < MAXF; i++) if (!g_spot[i].used) { g_spot[i].used = 1; g_spot[i].at = 0; return i + 1; }
     return 0;
 }
 
-/* Handle H is on the save AT: on the new file P, or for now on the file it reads (its own descriptor), until it writes. */
-static void save_handle(int h, const char *at, OwnSave *p, int writes, int had, const Mark *was)
+/* Handle H is on the save AT: on P, or on the file it reads, until the game writes there by another one. */
+static void save_handle(int h, const char *at, OwnSave *p, int fd, int writes)
 {
     memset(&g_save_of[h], 0, sizeof g_save_of[h]);
     g_save_of[h].spot = new_spot();              /* (as many as there are handles) */
     g_save_of[h].writes = writes;
     snprintf(g_save_of[h].at, SAVE_PATH, "%s", at);
-    g_save_of[h].had = had;
-    g_save_of[h].was = *was;
-    if (p) { g_save_of[h].own = (int)(p - g_own) + 1; p->refs++; p->waits = NOT_WAITING; }
+    g_files[h] = p ? IN_MEMORY : fd;
+    if (p) { g_save_of[h].own = (int)(p - g_own) + 1; p->refs++; }
 }
 
-/* Every byte of FD in the new file F, one that nobody was writing meanwhile. */
-static int copy_whole(int fd, NewFile *f)
-{
-    unsigned char buf[65536];
-    Mark a, b;
-    for (int left = 5; ; left--) {
-        ssize_t got = 0, n = 0;
-        if (mark_fd(fd, &a) || lseek(fd, 0, SEEK_SET) < 0 || lseek(f->fd, 0, SEEK_SET) < 0 || ftruncate(f->fd, 0)) return -1;
-        unsigned long long all = 0;
-        while (n == got && (got = read(fd, buf, sizeof buf)) > 0) if ((n = write(f->fd, buf, (size_t)got)) == got) all += (unsigned long long)n;
-        if (got < 0) return -1;
-        if (got) { if (n >= 0) errno = ENOSPC; return -1; }
-        if (mark_fd(fd, &b)) return -1;
-        if (same_file(&a, &b) && all == a.size) return 0;
-        if (!left) { errno = EBUSY; return -1; }
-        usleep(200000);
-    }
-}
-
-/* Every handle on P's save is on P, the new file. */
+/* Every handle on P's save is on P: they are one file, as in DOS. */
 static void all_on(OwnSave *p)
 {
     for (int i = 5; i < MAXF; i++) {
         if (g_files[i] < 0 || !g_save_of[i].spot || g_save_of[i].own || strcmp(g_save_of[i].at, p->at)) continue;
         close(g_files[i]);
-        g_files[i] = p->f.fd;
+        g_files[i] = IN_MEMORY;
         g_save_of[i].own = (int)(p - g_own) + 1; p->refs++;
     }
 }
 
-/* H is about to write: its save gets a new file with the bytes it has now, and so has every handle on it. 0, or -1. */
-static int save_writes(int h)
+/* The handle H, on a save or any other file: where it is, after a move by OFF as WHENCE says; or -1. */
+static off_t h_seek(int h, off_t off, int whence)
 {
-    if (!g_save_of[h].spot) return 0;
-    if (!g_save_of[h].writes || g_save_of[h].failed) return -1;
-    if (!g_save_of[h].own) {
-        OwnSave *p = own_new(g_save_of[h].at, g_save_of[h].had, &g_save_of[h].was);
-        if (!p) return -1;
-        Mark now;                                /* (not on what another program changed since the game read it) */
-        if (copy_whole(g_files[h], &p->f) || mark_fd(g_files[h], &now) || !same_file(&now, &g_save_of[h].was)) { own_forget(p); return -1; }
-        all_on(p);
+    if (!g_save_of[h].spot) return lseek(g_files[h], off, whence);
+    OwnSave *p = own_of(h);
+    off_t *at = &g_spot[g_save_of[h].spot - 1].at;
+    off_t end = whence != SEEK_END ? 0 : p ? (off_t)p->all.size : lseek(g_files[h], 0, SEEK_END);
+    if (end < 0) return -1;
+    off += whence == SEEK_CUR ? *at : end;
+    if (off < 0) { errno = EINVAL; return -1; }
+    return *at = off;
+}
+static ssize_t h_read(int h, void *to, size_t n)
+{
+    if (!g_save_of[h].spot) return read(g_files[h], to, (unsigned)n);
+    OwnSave *p = own_of(h);
+    off_t *at = &g_spot[g_save_of[h].spot - 1].at;
+    ssize_t got;
+    if (p) {
+        size_t left = (size_t)*at < p->all.size ? p->all.size - (size_t)*at : 0;
+        got = (ssize_t)(n < left ? n : left);
+        if (got) memcpy(to, p->all.b + *at, (size_t)got);
+    } else got = lseek(g_files[h], *at, SEEK_SET) < 0 ? -1 : read(g_files[h], to, (unsigned)n);
+    if (got > 0) *at += got;
+    return got;
+}
+/* N bytes FROM memory written, or with NULL the file cut off where H is: N, or less; or -1. */
+static ssize_t h_write(int h, const void *from, size_t n)
+{
+    if (!g_save_of[h].spot) {
+        off_t at;
+        return from ? write(g_files[h], from, (unsigned)n) : (at = lseek(g_files[h], 0, SEEK_CUR)) < 0 ? -1 : ftruncate(g_files[h], at);
     }
-    own_of(h)->wrote = 1;
-    return 0;
+    OwnSave *p = own_of(h);
+    off_t *at = &g_spot[g_save_of[h].spot - 1].at;
+    if (!p || !g_save_of[h].writes) { errno = EACCES; return -1; }
+    size_t start = p->all.size < (size_t)*at ? p->all.size : (size_t)*at;
+    if (put_bytes(&p->all, (size_t)*at, from ? from : "", from ? n : 0)) { p->failed = !p->runs; return -1; }
+    if (!from) p->all.size = (size_t)*at;
+    if (!p->wrote) { p->wrote = 1; all_on(p); }
+    if (p->runs && !from) p->behind = 1;         /* (cut: all of it, and its length) */
+    if (p->runs) in_place(p, start, (size_t)*at + n - start, !from);
+    if (from) *at += (off_t)n;
+    return from ? (ssize_t)n : 0;
 }
-
-/* H's descriptor stands where H is, before it is read, written or moved; where H is after. */
-static int save_begin(int h)                     /* 0, or -1: it doesn't */
-{
-    if (!g_save_of[h].spot || lseek(g_files[h], g_spot[g_save_of[h].spot - 1].at, SEEK_SET) >= 0) return 0;
-    return -1;
-}
-static int write_again(int h) { return g_save_of[h].writes && try_again(g_save_of[h].at); }
-static int write_failed(int h)                   /* (the file won't take its save's place) */
-{
-    if (own_of(h) && g_save_of[h].writes) own_of(h)->failed = 1;
-    for (int i = 5; i < MAXF; i++) if (!own_of(h) && g_save_of[h].spot && g_save_of[i].spot && !strcmp(g_save_of[i].at, g_save_of[h].at)) g_save_of[i].failed = 1;
-    return 5;
-}
-static void save_at(int h, off_t at) { if (g_save_of[h].spot) g_spot[g_save_of[h].spot - 1].at = at; }
-static void save_end(int h, off_t moved) { if (g_save_of[h].spot && moved > 0) g_spot[g_save_of[h].spot - 1].at += moved; }
 
 static int close_handle(int h)                   /* 0, or -1: what was written isn't on the disk */
 {
-    int spot = g_save_of[h].spot, fd = g_files[h], failed = g_save_of[h].failed && g_save_of[h].writes;
+    int spot = g_save_of[h].spot, fd = g_files[h];
     OwnSave *p = own_of(h);
     g_files[h] = -1;
     memset(&g_save_of[h], 0, sizeof g_save_of[h]);
@@ -293,15 +353,13 @@ static int close_handle(int h)                   /* 0, or -1: what was written i
         if (!shared) g_spot[spot - 1].used = 0;
     }
     if (p) return --p->refs ? 0 : own_done(p);
-    int bad = close(fd);
-    return bad || (failed && !g_save_refused) ? -1 : 0;
+    return close(fd) ? -1 : 0;
 }
 
 /* The game ends as DOS ends a program: what it has open is closed. With an error, CODE, a save it was writing is not whole. */
 static void dos_close_all(int code)
 {
     for (int h = 5; h < MAXF; h++) if (g_files[h] >= 0) { if (code && own_of(h)) own_of(h)->failed = 1; close_handle(h); }
-    own_end();
 }
 
 /* ---- the note that the game folder's save is gone ---- */
@@ -473,13 +531,12 @@ static void other_spellings(const char *at)
     *name++ = 0;
     while (host_spelling(folder, name, found, sizeof found) > 0) {
         snprintf(other, sizeof other, "%s/%s", folder, found);
-        if (aside(other)) return;
+        if (aside_from(other, other)) return;
     }
 }
 
-/* DARKRUN.GFF is the game as it runs, no save: the games make it anew at each load and keep it open, and the mod reads it
- * meanwhile (what its world map shows). DARKSAVE.GFF, what a new game starts from, is one the games only read. Both are written
- * in place; only where they are is a save's. */
+/* DARKRUN.GFF is the game as it runs (E): the games make it anew at each load and keep it open. DARKSAVE.GFF, what a new game
+ * starts from, is one the games only read; written, it would be in the same way. */
 static int is_running(const char *at)
 {
     const char *name = strrchr(at, '/');
@@ -489,57 +546,58 @@ static int is_running(const char *at)
 static int copy_save(const char *from, const char *to, Mark *m, Mark *made);
 static int own_bytes(const char *dos, char *at);
 
+static int denied(void) { g_path_error = 5; return 0; }
+
 /* The save DOS names, opened (MODE 0 to read), or CREATED: a handle; 0, and why in g_path_error; -1, it is no save. */
 static int open_save(const char *dos, int mode, int created, int only_new)
 {
     char at[SAVE_PATH], from[SAVE_PATH];
     struct stat st;
     Mark was = { 0 };
-    int had = 0, there = find_save(dos, at, from, &st, &had);
+    int had = 0, there = find_save(dos, at, from, &st, &had), locked = 0, fd = -1;
     if (there == -2) return -1;
     if (there < 0) return 0;
-    int write_it = created || mode, running = is_running(at);
+    int write_it = created || mode, runs = is_running(at);
     if (had) {
         char real[SAVE_PATH];
         snprintf(real, sizeof real, "%s", at);
-        if (real_place(dos, real)) strcpy(at, real); else if (write_it) { g_path_error = 5; return 0; }
+        if (real_place(dos, real)) strcpy(at, real); else if (write_it) return denied();
     }
-    OwnSave *p = own_live(at);
-    if (p && p->waits == WAITS_EMPTY && !mode && !created && (p->had ? mark(at, &was) || !same_file(&was, &p->was) : had)) {
-        own_forget(p);                           /* (another program saved there since) */
-        p = NULL;
+    OwnSave *p = own_at(at);
+    if (p && !p->refs && !p->runs && !write_it) {        /* (made, and closed empty: another program saved there since?) */
+        if (had && mark(at, &was)) return denied();
+        if (had != p->had || (had && !same_file(&was, &p->was))) { own_forget(p); p = NULL; }
     }
     if (!there && !p && !created) { g_path_error = 2; return 0; }
     if (only_new && (there || p)) { g_path_error = 0x50; return 0; }
     int h = handle_free();
     if (!h) { g_path_error = 4; return 0; }
-    g_path_error = 5;
-    if (there && S_ISDIR(st.st_mode)) return 0;
-    int locked = had && ((dos_attr(&st) & 1) || access(at, W_OK));     /* (or another account's) */
-    if (running && write_it && !locked) {
-        Mark made;
-        if (had ? own_bytes(dos, at) : there && !created && copy_save(from, at, &was, &made)) { g_path_error = 5; return 0; }
-        g_files[h] = open(at, O_RDWR | O_BINARY | (created ? O_CREAT | O_TRUNC : 0), 0644);
-        g_path_error = 5;                        /* (looking there may have told another) */
-        return g_files[h] < 0 ? 0 : h;
+    if (there && S_ISDIR(st.st_mode)) return denied();
+    /* (a save that is read-only, or another account's, opens, as the games open one to load it for writing too; a write fails) */
+    if (had && write_it && !(locked = dos_attr(&st) & 1) && (locked = access(at, W_OK) != 0) && errno != EACCES && errno != EPERM && errno != EROFS) return denied();
+    if (created && locked) return denied();
+    if (write_it && !locked && (created || !p)) {
+        Mark copy;
+        Bytes all = { 0 };
+        if (runs) {
+            if (had ? own_bytes(dos, at) : there && !created && copy_save(from, at, &was, &copy)) return denied();
+            if ((fd = open(at, O_RDWR | O_BINARY | (created ? O_CREAT | O_TRUNC : 0), 0644)) < 0) return denied();
+        } else if (created ? had && mark(at, &was) : (fd = open(from, O_RDONLY | O_BINARY)) < 0) return denied();
+        if (!created && load(fd, &all, &was)) { close(fd); return denied(); }
+        if (!runs && fd >= 0) { close(fd); fd = -1; }
+        if (!(p && p->refs) && !(p = own_new(at, had, &was))) { if (fd >= 0) close(fd); free(all.b); return denied(); }
+        free(p->all.b);
+        p->all = all;
+        p->created |= created; p->wrote = p->failed = p->behind = 0;
+        if (p->fd >= 0) close(p->fd);
+        p->fd = fd; p->runs = runs;
+        if (created) all_on(p);                          /* (one that another handle has is emptied for both) */
     }
-    if (created) {
-        if (locked || (had && mark(at, &was))) return 0;
-        if (p && p->refs) {                      /* (one handle has it still: it is emptied for both) */
-            if (ftruncate(p->f.fd, 0)) return 0;
-            p->wrote = 1;
-        } else if (!(p = own_new(at, had, &was))) return 0;
-        p->created = 1; p->old = there;
-        all_on(p);
+    if (!write_it || locked) {
+        if (p && !(p->runs || p->created || p->wrote)) p = NULL;
+        if (!p && (fd = open(from, O_RDONLY | O_BINARY)) < 0) return denied();
     }
-    if (p) g_files[h] = p->f.fd;
-    else {
-        g_files[h] = open(from, O_RDONLY | O_BINARY);
-        if (g_files[h] < 0) return 0;
-        if (mark_fd(g_files[h], &was)) { close(g_files[h]); g_files[h] = -1; return 0; }
-    }
-    /* (a save that is read-only opens, as the games open one to load it for writing too; a write to it fails) */
-    save_handle(h, at, p, write_it && !locked, had, &was);
+    save_handle(h, at, p, fd, write_it && !locked);
     return h;
 }
 
@@ -559,11 +617,7 @@ static int delete_save(const char *dos)
     OwnSave *p = own_at(real);
     g_path_error = 5;
     if ((p && p->refs) || (had && mark(at, &was))) return 0;
-    if (p) {
-        int failed = p->waits == WAITS_FAILED;
-        own_forget(p);
-        if (failed) return 1;                    /* (a game that clears away what it could not write: that is gone already) */
-    }
+    if (p) own_forget(p);
     if (!there) { g_path_error = 2; return p != NULL; }
     if (S_ISDIR(st.st_mode) || (dos_attr(&st) & 1)) return 0;
     int in_game = strcmp(at, from) != 0;
@@ -578,35 +632,23 @@ static int delete_save(const char *dos)
     return 1;
 }
 
-static void keep_time(NewFile *f, unsigned long long time)       /* TIME: a Mark's */
-{
-#ifdef _WIN32
-    FILETIME t = { (DWORD)time, (DWORD)(time >> 32) };
-    SetFileTime((HANDLE)_get_osfhandle(f->fd), NULL, NULL, &t);
-#else
-    long long at = (long long)time, ns = at % 1000000000;            /* (before 1970 too) */
-    if (ns < 0) ns += 1000000000;
-    struct timespec t[2] = { { 0, UTIME_NOW }, { (time_t)((at - ns) / 1000000000), (long)ns } };
-    futimens(f->fd, t);
-#endif
-}
-
 /* FROM's bytes and date in a new file called TO, never in the place of another: 0, and both as they are; or -1. */
 static int copy_save(const char *from, const char *to, Mark *m, Mark *made)
 {
     NewFile f;
+    Bytes all;
     int fd = open(from, O_RDONLY | O_BINARY);
     if (fd < 0) return -1;
-    int ok = !mark_fd(fd, m) && !new_file(&f, to, 0644);
-    if (ok) {
-        ok = !copy_whole(fd, &f);
-        if (ok) keep_time(&f, m->time);
-        if (!ok || mark_fd(f.fd, made) || name_file(&f, to, NULL, NULL)) { int why = errno; drop_file(&f); errno = why; ok = 0; }
-    }
-    int why = errno;
+    int bad = load(fd, &all, m), why = errno;
     close(fd);
     errno = why;
-    return ok ? 0 : -1;
+    if (bad) return -1;
+    bad = whole_file(&f, to, &all, m);
+    if (!bad && (mark_fd(f.fd, made) || name_file(&f, to, NULL, NULL))) { why = errno; drop_file(&f); errno = why; bad = -1; }
+    why = errno;
+    free(all.b);
+    errno = why;
+    return bad;
 }
 
 /* A rename of DOS's NAME to TO, where one of them is a save's: 1; 0, and why in g_path_error; -1, neither is. */
@@ -620,12 +662,13 @@ static int rename_save(const char *name, const char *to)
     if (is == -2 && is_to == -2) return -1;
     if (is == -1) { find_save(name, at, from, &st, &had); return 0; }
     if (is_to == -1) return 0;
-    OwnSave *p = is == -2 ? NULL : own_at(at), *q = is_to == -2 ? NULL : own_live(dst);
+    OwnSave *p = is == -2 ? NULL : own_at(at), *q = is_to == -2 ? NULL : own_at(dst);
     g_path_error = 5;
     if (q || (p && p->refs)) return 0;
-    if (p && p->waits == WAITS_EMPTY) {          /* (the game made it, and it has nothing in it yet) */
-        if (own_place(p)) return 0;
-        p->used = 0;
+    if (p) {                                     /* (the game made it, and it has nothing in it yet; or E, which has to be there whole) */
+        if (p->runs && p->behind) { in_place(p, 0, 0, 1); if (p->fd >= 0 && close(p->fd)) p->behind = 1; p->fd = -1; }
+        if (p->runs ? p->behind : own_placed(p)) return 0;
+        own_forget(p);
         is = find_save(name, at, from, &st, &had);
     }
     if (is == -2) {
@@ -668,16 +711,24 @@ static int own_bytes(const char *dos, char *at)
     struct stat st;
     if (lstat(at, &st)) return -1;
     if (S_ISLNK(st.st_mode)) m.links = 2;
+    if (stat(at, &st)) return -1;
 #endif
     if (m.links < 2) return 0;
-    OwnSave *p = own_new(at, 1, &m);
+    Mark was;
+    Bytes all;
+    NewFile f;
     int fd = open(at, O_RDONLY | O_BINARY);
-    int ok = p && fd >= 0 && !copy_whole(fd, &p->f);
-    if (fd >= 0) close(fd);
-    if (ok) keep_time(&p->f, m.time);
-    ok = ok && !own_place(p);
-    if (p) own_forget(p);
-    return ok ? 0 : -1;
+    if (fd < 0) return -1;
+    int bad = load(fd, &all, &was);
+    close(fd);
+    if (bad) return -1;
+    bad = whole_file(&f, at, &all, &was);
+#ifndef _WIN32
+    if (!bad) fchmod(f.fd, st.st_mode & 0777);
+#endif
+    if (!bad && own_place(&f, at, 1, &was)) { drop_file(&f); bad = -1; }
+    free(all.b);
+    return bad;
 }
 
 /* The attributes of the save DOS names are set: on a copy in the saves folder, never the game folder's. 1; 0, and why in
@@ -691,7 +742,7 @@ static int mark_save(const char *dos, int read_only, int folder)
     if (there == -2) return -2;
     if (there <= 0) return 0;
     g_path_error = 5;
-    if (folder != (S_ISDIR(st.st_mode) != 0) || own_live(at)) return 0;
+    if (folder != (S_ISDIR(st.st_mode) != 0) || (own_at(at) && !own_at(at)->runs)) return 0;
     if (!had && copy_save(from, at, &was, &made)) return 0;
     if (had && !folder && own_bytes(dos, at)) there = 0;
     g_path_error = 5;                            /* (looking there may have told another) */

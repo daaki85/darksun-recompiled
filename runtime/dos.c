@@ -774,11 +774,11 @@ static unsigned guest_room(uint32_t lin, unsigned count)
  * the VGA's to say (the map mask, the write mode, the latches). So the bytes of a read that reaches
  * into it go where the processor would store them, one by one; any other read goes straight into
  * the array. */
-static ssize_t read_to_guest(CPU *cpu, int fd, uint32_t lin, unsigned count)
+static ssize_t read_to_guest(CPU *cpu, int h, uint32_t lin, unsigned count)
 {
-    if (lin >= 0xB0000 || lin + count <= 0xA0000) return read(fd, cpu->mem + lin, count);
+    if (lin >= 0xB0000 || lin + count <= 0xA0000) return h_read(h, cpu->mem + lin, count);
     uint8_t bytes[0x10000];
-    ssize_t n = read(fd, bytes, count);
+    ssize_t n = h_read(h, bytes, count);
     for (ssize_t i = 0; i < n; i++)
         if (!recomp_mem_write8(cpu, lin + (uint32_t)i, bytes[i])) cpu->mem[lin + i] = bytes[i];
     return n;
@@ -787,13 +787,13 @@ static ssize_t read_to_guest(CPU *cpu, int fd, uint32_t lin, unsigned count)
 /* COUNT bytes of guest memory at LIN into a file (AH=40h): write()'s answer. The bytes in video
  * memory are the ones the VGA gives a program that reads there, one by one (the plane the read map
  * names, the latches loaded), not the memory array's under the planes. */
-static ssize_t write_from_guest(CPU *cpu, int fd, uint32_t lin, unsigned count)
+static ssize_t write_from_guest(CPU *cpu, int h, uint32_t lin, unsigned count)
 {
-    if (lin >= 0xB0000 || lin + count <= 0xA0000) return write(fd, cpu->mem + lin, count);
+    if (lin >= 0xB0000 || lin + count <= 0xA0000) return h_write(h, cpu->mem + lin, count);
     uint8_t bytes[0x10000];
     for (unsigned i = 0; i < count; i++)
         if (!recomp_mem_read8(cpu, lin + i, &bytes[i])) bytes[i] = cpu->mem[lin + i];
-    return write(fd, bytes, count);
+    return h_write(h, bytes, count);
 }
 
 /* Speculative draws can fetch an uncached sprite from an already open resource.
@@ -806,23 +806,23 @@ void wide_dos_read(CPU *cpu)
 {
     int h = cpu->bx;
     if (h < 5 || !valid(h)) wide_abort("DOS handle");
-    int fd = g_files[h];
-    off_t live_pos = lseek(fd, 0, SEEK_CUR);
+    off_t live_pos = h_seek(h, 0, SEEK_CUR);
     if (live_pos < 0) wide_abort("nonseekable resource");
     if (!wide_positioned[h]) { wide_pos[h] = live_pos; wide_positioned[h] = 1; }
     if (cpu->ah == 0x42) {
         int32_t offset = (int32_t)(((uint32_t)cpu->cx << 16) | cpu->dx);
-        struct stat info;
-        if (cpu->al > 2 || (cpu->al == 2 && fstat(fd, &info))) wide_abort("resource size");
-        off_t pos = offset + (cpu->al == 0 ? 0 : cpu->al == 1 ? wide_pos[h] : info.st_size);
+        off_t end = cpu->al == 2 ? h_seek(h, 0, SEEK_END) : 0;
+        if (cpu->al > 2 || end < 0) wide_abort("resource size");
+        if (h_seek(h, live_pos, SEEK_SET) < 0) fatal("cannot restore resource position");
+        off_t pos = offset + (cpu->al == 0 ? 0 : cpu->al == 1 ? wide_pos[h] : end);
         if (pos < 0) wide_abort("resource offset");
         wide_pos[h] = pos;
         cpu->ax = (uint16_t)pos; cpu->dx = (uint16_t)((uint32_t)pos >> 16);
     } else {
         if (seg_off(cpu->ds, cpu->dx) + cpu->cx > MEM_SIZE) wide_abort("DOS read range");
-        if (lseek(fd, wide_pos[h], SEEK_SET) < 0) wide_abort("resource seek");
-        ssize_t n = read_to_guest(cpu, fd, seg_off(cpu->ds, cpu->dx), cpu->cx);
-        if (lseek(fd, live_pos, SEEK_SET) < 0) fatal("cannot restore resource position");
+        if (h_seek(h, wide_pos[h], SEEK_SET) < 0) wide_abort("resource seek");
+        ssize_t n = read_to_guest(cpu, h, seg_off(cpu->ds, cpu->dx), cpu->cx);
+        if (h_seek(h, live_pos, SEEK_SET) < 0) fatal("cannot restore resource position");
         if (n < 0) wide_abort("resource read");
         wide_pos[h] += n; cpu->ax = (uint16_t)n;
     }
@@ -953,9 +953,7 @@ static void dos_call(CPU *cpu)
         }
         if (!valid(h)) { fail(cpu, 6); break; }
         uint32_t lin = SEG_OFF(cpu->ds, cpu->dx);
-        if (save_begin(h)) { fail(cpu, 5); break; }
-        ssize_t n = read_to_guest(cpu, g_files[h], lin, guest_room(lin, cpu->cx));
-        save_end(h, n);
+        ssize_t n = read_to_guest(cpu, h, lin, guest_room(lin, cpu->cx));
         if (n < 0) { fail(cpu, 5); break; }
         cpu->ax = (uint16_t)n; set_cf(cpu, 0);
         break; }
@@ -964,11 +962,7 @@ static void dos_call(CPU *cpu)
         if (!valid(h)) { fail(cpu, 6); break; }
         uint32_t lin = SEG_OFF(cpu->ds, cpu->dx);
         if (cpu->cx == 0 && h >= 5) {                    /* truncate here */
-            off_t at;                                    /* (a handle opened to read cannot: access denied, as a write) */
-            int bad;
-            do bad = save_writes(h) || save_begin(h) || (at = lseek(g_files[h], 0, SEEK_CUR)) < 0 || ftruncate(g_files[h], at);
-            while (bad && write_again(h));
-            if (bad) { fail(cpu, (uint16_t)write_failed(h)); break; }
+            if (h_write(h, NULL, 0)) { fail(cpu, 5); break; }        /* (a handle opened to read cannot: access denied, as a write) */
             cpu->ax = 0; set_cf(cpu, 0); break;
         }
         unsigned count = guest_room(lin, cpu->cx);
@@ -983,11 +977,7 @@ static void dos_call(CPU *cpu)
             for (unsigned i = 0; i < count; i++) con_out(cpu, cpu->mem[lin + i]);
             cpu->ax = (uint16_t)count; set_cf(cpu, 0); break;
         }
-        ssize_t n;
-        do n = save_writes(h) || save_begin(h) ? -1 : write_from_guest(cpu, g_files[h], lin, count);
-        while (n != (ssize_t)count && write_again(h));
-        save_end(h, n);
-        if (n != (ssize_t)count) write_failed(h);
+        ssize_t n = write_from_guest(cpu, h, lin, count);
         if (n < 0) { fail(cpu, 5); break; }
         cpu->ax = (uint16_t)n; set_cf(cpu, 0);
         break; }
@@ -1009,10 +999,8 @@ static void dos_call(CPU *cpu)
         if (cpu->al > 2) { fail(cpu, 1); break; }       /* (from the start, from here, from the end: no other) */
         off_t off = (off_t)(int32_t)(((uint32_t)cpu->cx << 16) | cpu->dx);
         if (cpu->al == 0) off = (off_t)(((uint32_t)cpu->cx << 16) | cpu->dx);
-        off_t from = save_begin(h) ? -1 : lseek(g_files[h], 0, SEEK_CUR);
-        off_t pos = from < 0 ? -1 : lseek(g_files[h], off, cpu->al == 0 ? SEEK_SET : cpu->al == 1 ? SEEK_CUR : SEEK_END);
+        off_t pos = h_seek(h, off, cpu->al == 0 ? SEEK_SET : cpu->al == 1 ? SEEK_CUR : SEEK_END);
         if (pos < 0) { fail(cpu, 0x19); break; }
-        save_at(h, pos);
         cpu->ax = (uint16_t)pos; cpu->dx = (uint16_t)(pos >> 16); set_cf(cpu, 0);
         break; }
     case 0x43: {                                         /* a file's attributes: AL=0 read into CX, AL=1 set from CX */
@@ -1025,7 +1013,7 @@ static void dos_call(CPU *cpu)
         int save = cpu->al ? mark_save(name, cpu->cx & 1, folder) : find_save(name, at, from, &st, &had);
         if (save >= -1) {
             if (save > 0) { if (!cpu->al) cpu->cx = dos_attr(&st); set_cf(cpu, 0); }
-            else if (!save && !cpu->al && own_live(at)) { cpu->cx = 0x20; set_cf(cpu, 0); }     /* (made, and not closed yet) */
+            else if (!save && !cpu->al && own_at(at)) { cpu->cx = 0x20; set_cf(cpu, 0); }     /* (made, and not closed yet) */
             else fail(cpu, (uint16_t)g_path_error);
             break;
         }
@@ -1054,7 +1042,7 @@ static void dos_call(CPU *cpu)
         if (h < 5) { cpu->ax = (uint16_t)h; set_cf(cpu, 0); break; }
         if (!valid(h)) { fail(cpu, 6); break; }
         OwnSave *p = own_of(h);
-        int fd = p ? p->f.fd : dup(g_files[h]);
+        int fd = p ? IN_MEMORY : dup(g_files[h]);
         int nh = fd >= 0 ? new_handle(fd) : -1;
         if (nh < 0) { if (fd >= 0 && !p) close(fd); fail(cpu, 4); break; }
         g_save_of[nh] = g_save_of[h];                    /* (a save's place in the file is one for both) */
