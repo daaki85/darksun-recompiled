@@ -944,6 +944,39 @@ static int start_bundled(const char *what, const char *ds1, const char *ds2, int
     return bundled_mod_start(what, bundled_mod(), mod_home(), ds1, ds2, log, by_tag(!strcmp(what, "ds2") ? "ds2o" : "ds1o"), headless);
 }
 
+/* The folder the mod that came with this program, ROOT, runs from: with a data folder, its copy there. */
+static int runs_from(const char *root, char *out, size_t size)
+{
+    if (g_have_data) return snprintf(out, size, "%s", mod_home()) > 0;
+    return whole_path(root, out, size);
+}
+
+/* Some of the player's files can't be put in TO, the new version's folder, now (carry_mod.py's 5): does the player start
+ * it without them? A drive that is gone for good must not keep them from playing. */
+static int start_unfinished(int headless, const GameDesc *g, const char *to)
+{
+    static const char title[] = "Your files aren't all copied yet";
+    char body[800];
+    snprintf(body, sizeof body, "Some of them couldn't be put in the new version's folder. Nothing is lost.\n"
+             "* The disk may be full, the folder locked or a drive not connected. Put that right, then try again.\n"
+             "* Start anyway plays without them for now. The next start tries again.\n* The folder is %.300s.", to);
+    fprintf(stderr, "[say] %s: %s\n", title, body);
+    return !headless && picker_tell(g ? g->title : NULL, g != NULL, title, body, "Start anyway") == 1;
+}
+
+/* The rest of a copy from an older mod that was cut off once it was decided (carry_mod.py's READY), whatever is beside
+ * the program by now: before ROOT, the mod that came with it, starts without the player's files. */
+enum { NOT_TO_START, ALL_THERE, WITHOUT_SOME };
+static int copy_gone_on_with(const char *root, const GameDesc *g, int headless)
+{
+    char to[1300], ready[1400];
+    if (!runs_from(root, to, sizeof to)) return ALL_THERE;
+    snprintf(ready, sizeof ready, "%s/carrying-over-ready.json", to);
+    const char *args[] = { "--to", to, NULL };
+    if (file_size(ready) < 0 || !run_loader_tool("carry_mod.py", args)) return ALL_THERE;
+    return start_unfinished(headless, g, to) ? WITHOUT_SOME : NOT_TO_START;
+}
+
 /* The mod that came with this program, ROOT, is about to start for the first time with an older one unzipped beside
  * it, which holds the player's options, Journal and named saves: the player says which one to play. The program's
  * own then gets what is the player's in the other (tools/carry_mod.py), and notes that folder, so it is asked once;
@@ -952,11 +985,13 @@ static const char *settle_older_mod(const char *root, const GameDesc *g)
 {
     static char older[1300];
     char old[24], ours[24], note[1400], body[700], line[1400];
-    if (!root || !g_older_mod[0] || !came_with(root) || !older_than_ours(g_older_mod, old, ours)
-        || !whole_path(g_older_mod, older, sizeof older)) return root;
     char to[1300];
-    if (g_have_data) snprintf(to, sizeof to, "%s", mod_home());
-    else if (!whole_path(root, to, sizeof to)) return root;
+    if (!root || !came_with(root)) return root;
+    int gone_on = copy_gone_on_with(root, g, 0);
+    if (gone_on == NOT_TO_START) return NULL;
+    if (gone_on == WITHOUT_SOME) return root;        /* (the player chose the new version: not asked again) */
+    if (!g_older_mod[0] || !older_than_ours(g_older_mod, old, ours) || !whole_path(g_older_mod, older, sizeof older)
+        || !runs_from(root, to, sizeof to)) return root;
     snprintf(note, sizeof note, "%s/carried-over.txt", to);
     FILE *f = fopen(note, "r");
     int done = 0;
@@ -984,6 +1019,13 @@ static const char *settle_older_mod(const char *root, const GameDesc *g)
         tell_player(c < 0, g, "The old version has to finish first", body, NULL);
         return older;
     }
+    if (failed == 4) {
+        snprintf(body, sizeof body, "%s is still open, or another program is using its files. Nothing was copied.\n"
+                 "* Close %s and its game, then try again.", old, old);
+        tell_player(c < 0, g, "Close the old version first", body, NULL);
+        return NULL;
+    }
+    if (failed == 5) return start_unfinished(c < 0, g, to) ? root : NULL;
     if (failed) {
         snprintf(body, sizeof body, "The disk may be full, or a folder locked. %s starts this time, with your files as they were.\n"
                  "* Free some room or unlock the folder, then start this program again.\n* The folder is %.300s.", old, to);
@@ -1025,6 +1067,7 @@ static int play_obsidian(const char *game_dir, int headless)
                     "* Unzip the release again, whole.", NULL);
         return 1;
     }
+    if (copy_gone_on_with(bundled_mod(), g, headless) == NOT_TO_START) return 1;
     const char *other = other_game(sequel);
     tell_loader(other);
     if (!g_have_data) {                              /* (the program's own folder: the mod runs where it is) */
@@ -1096,10 +1139,11 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         int id = picker_choose(e, k, lit, &rebuild);
         if (id < 0) { fprintf(stderr, "[main] nothing chosen: the program ends\n"); return NULL; }   /* (closed, or Escape) */
         char num[16]; snprintf(num, sizeof num, "%d", id); remember("pick", num);
-        if (rebuild && id < 4) game_rebuild_next(by_tag(id < 2 ? (id & 1 ? "ds2o" : "ds1o") : (id & 1 ? "ds2" : "ds1")));
+        if (rebuild > 0 && id < 4) game_rebuild_next(by_tag(id < 2 ? (id & 1 ? "ds2o" : "ds1o") : (id & 1 ? "ds2" : "ds1")));
         if (id == plain_ct) return transfer_setup(NULL, NULL, 0);
         if (root && (id == mod_ct || (id < 2 && dir[id & 1] && by_tag(id & 1 ? "ds2o" : "ds1o")))) {
             const char *use = settle_older_mod(root, id == mod_ct ? NULL : by_tag(id & 1 ? "ds2" : "ds1"));
+            if (!use && rebuild < 0) return NULL;        /* (nobody can choose again: it would go round for ever) */
             if (!use) continue;
             if (use != root) { root = use; bundled = 0; }
         }

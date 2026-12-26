@@ -725,11 +725,16 @@ A copy of the mod you put beside the program's folder yourself, or unzip the pro
 program's folder or in it) no longer starts in the new one's place. The first OBSIDIAN EDITION button you press asks which to play:
 
 - **New version** (the one that came with the program) first copies what is yours from the old folder: the Loader's
-  settings, both **Named saves** folders, the **Journal**, `dos/RAVITEMS.GFF`, `area-test-saves` and your own areas. A file the new folder
-  already has is kept, also one written there during the copy, and the old folder stays as it is. You are asked only once.
-  If a copy fails, none of the files is kept, the old one starts, and the next start asks again. One cut off, as by a power cut, is
-  taken back at the next start, which asks again. If a map's test from the area editor
-  was cut short in the old one, it starts once more first, to put your own saves back.
+  settings, both **Named saves** folders, the **Journal**, `dos/RAVITEMS.GFF`, `area-test-saves` and your own areas.
+  The old folder stays as it is, and you are asked only once. Close the old version first: while it plays, nothing is
+  copied and a message asks you to close it.
+  - A file the new folder already has is kept. If yours from the old folder is different, it is put beside it with
+    `Older version -` before its name. An area map isn't copied if the new folder has one of that name.
+  - If a file can't be copied, nothing is changed: the old version starts, and the next start asks again.
+  - A copy cut off later, as by a power cut, is finished at the next start. If that can't be done, as with a drive that
+    isn't connected, a message offers **Start anyway**, and each later start tries again.
+  - If a map's test from the area editor was cut short in the old version, that one starts once more first, to put your
+    own saves back.
 - **Old version** keeps the one you had, noted as `mod=` in `dsun.ini`. The picker then shows its version. To play the new
   one later, delete that line, and you are asked again.
 
