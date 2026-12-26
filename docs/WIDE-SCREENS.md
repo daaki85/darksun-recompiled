@@ -65,7 +65,10 @@ window, so the board is taken from the newest of the last few pictures without t
 
 - **The item box** (15502) is drawn on a parchment docked where the character sheet is. It shows the
   box's picture, its name, its lines as labelled rows (Value, Weapon, Hands, Material, Hit,
-  Small / Large or Damage) and, after INFO, who can use it. INFO and the power square keep their own hit boxes
+  Small / Large or Damage) and, after INFO, who can use it. Under them come the Loader's rows of what the item does
+  (saving throws, ability scores, its spell; hidden while INFO is up). The program finds them by the item itself, whose
+  number is the box routine's own argument as it prints the first line (`read_box_item`), so two items of one name have
+  their own, and leaves out a row the box prints already. INFO and the power square keep their own hit boxes
   there; a click elsewhere on the parchment closes the box, as on the game's own.
 - **The merchant's shelf** shows up to four of the game's six-item pages at once. With the mouse on a
   good of the game's own page, the game's point is put on that good in its hidden panel, so the game
@@ -92,7 +95,9 @@ That text is the Loader's (its `widesheet.py`), in two files named in environmen
 `DS_WIDE_SHEETS` (`DSS1`: each member's classes, kits, languages and natural attacks, then each member's birthday
 and birth year, 24 and 40 bytes, NUL-ended: a file without them shows no Born line) and
 `DS_WIDE_ITEMS` (`DSI2` to `DSI4`: by the name the item box shows, a weapon's kind, the hands each
-member needs and its trait). The party file is read whole and checked: a failed or short read
+member needs and its trait; then `PWR1`: a count and, for each item with a power, its type, name, power,
+charges and plus, five words, and up to six rows of a label and its text, 14 and 96 bytes, NUL-ended. A file without
+it shows none). The party file is read whole and checked: a failed or short read
 keeps the last good copy, and its rows go only after 3 seconds without the file (the Loader
 closed). Each member's row is the one that matches the game's own sheet closest, or, for a copy
 that has drifted further, the member's own row when its race, classes and kit are the sheet's;
