@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: start-here, mod: 7fbeb3ebc633a57f04ab0ebcc5d180c6321378cd }
+          - { name: start-here, mod: f254878a8f894e3ee0a3643972d4bb818456d5b3 }
     name: start (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4
