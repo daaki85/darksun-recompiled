@@ -76,7 +76,8 @@ From 0.3.0 the mod comes with the program: follow the steps above and, at step 5
 **OBSIDIAN EDITION**. There is nothing else to install.
 
 Obsidian Edition 2.22.0 needs 0.3.0 or newer: with 0.2.7 or older, Shattered Lands stops as a save loads and Wake
-of the Ravager's build never ends. Update the program and the mod together.
+of the Ravager's build never ends. Update the program and the mod together, and unzip the new program into a new,
+empty folder: with an older copy of the mod beside it, it starts that one.
 
 To play a copy of the mod you install yourself (0.2.7 and earlier need one):
 

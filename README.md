@@ -3,135 +3,99 @@
 [![Shattered Lands on Decomp Buddy](https://decompbuddy.com/badge.svg)](https://decompbuddy.com/games/dark-sun-shattered-lands-ibm-pc-ms-dos)
 [![Wake of the Ravager on Decomp Buddy](https://decompbuddy.com/badge.svg)](https://decompbuddy.com/games/dark-sun-wake-of-the-ravager-ibm-pc-ms-dos)
 
-Dark Sun Recompiled runs SSI's *Dark Sun: Shattered Lands* (1993) and *Dark Sun: Wake of the
-Ravager* (1994) as native Windows and Linux programs, instead of in DOSBox. It translates the games'
-16-bit DOS code to C once and compiles it for your PC. What it still emulates is the small world
-around the games: DOS, the BIOS, the VGA, the timer, the mouse and the sound cards. The rules, the
-dice and the scripts are still SSI's, so a game's saves load in this program and in DOSBox alike.
+Dark Sun Recompiled runs SSI's *Dark Sun: Shattered Lands* (1993) and *Dark Sun: Wake of the Ravager* (1994) as native
+Windows and Linux programs, instead of in DOSBox. It translates each game's DOS code to C once and compiles it for your
+PC. The rules, the dice and the scripts are still SSI's.
 
-**Playing Obsidian Edition 2.22.0? Use 0.3.0 alpha or newer.** 0.2.7 and older can't play it: update this program
-together with the mod.
+**Neither game is included**, here or in the downloads: the program builds each one on your computer, from your own GOG
+copy. Nothing is downloaded or sent for it, and what it builds stays there.
 
-Switching from DOSBox, or turning the Obsidian Edition off? Back up your saves first, and read
-[which copy each engine reads](docs/PLAYING.md#switching-engines-or-the-mod) and when Wake of the
-Ravager's saves need converting back.
+## Status: alpha
+
+**Both games are only partly playable.** The opening areas of each have been played through and checked against DOSBox,
+and only parts of the rest ([which parts](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md#the-games)),
+so the program may stop with an error. Keep your DOSBox installation, and report what you find in the [issue
+tracker](https://github.com/daaki85/darksun-recompiled/issues).
+
+## Start here
+
+You need 64-bit Windows 10 or 11 and your games from GOG, installed. The [Obsidian
+Edition](https://github.com/daaki85/darksun-obsidian-edition) mod comes with the program and needs **both games**, which
+GOG sells together. Without the mod, one game is enough.
+
+1. **Back up your games.** Copy each game's whole folder, the one with `DSUN.EXE` and your saves in it, somewhere safe.
+2. **Download**
+   [`darksun-recompiled-windows-x64.zip`](https://github.com/daaki85/darksun-recompiled/releases/latest/download/darksun-recompiled-windows-x64.zip).
+3. **Unzip it.** Right-click it, choose **Extract All...**, type `C:\Games` and click **Extract**.
+4. **Start it.** Open `C:\Games\darksun-recompiled` and double-click `dsun`. If Windows says "Windows protected your
+   PC", click **More info**, then **Run anyway**: the program isn't signed yet. (An antivirus alert that names a threat
+   is something else. Don't override it: [report it](https://github.com/daaki85/darksun-recompiled/issues).)
+5. **Click a game**, with the mod (OBSIDIAN EDITION) or without it, then **Build it**. The first start takes a few
+   minutes. If a button says a game isn't found yet, click it and choose that game's folder.
+
+With the mod, start a new game: an old save loads, but without some of it. The player's guide has [the steps with
+pictures](docs/PLAYING.md#on-windows). **On Linux**, download
+[`darksun-recompiled-linux-x64.tar.gz`](https://github.com/daaki85/darksun-recompiled/releases/latest/download/darksun-recompiled-linux-x64.tar.gz)
+and follow [Installing on Linux](docs/PLAYING.md#installing-on-linux). There is no macOS build.
+
+**To play the mod in DOSBox instead**, download [the mod
+alone](https://github.com/daaki85/darksun-obsidian-edition#start-here). You need only one of the two downloads, so nothing
+has to go inside anything else. **The mod in DOSBox and this program may read different copies of the same save slot**
+([which copy each reads](docs/PLAYING.md#switching-engines-or-the-mod)). Back up both games again before you change from
+one to the other.
+
+**Updating?** Unzip the new version into a new, empty folder, such as `C:\Games\0.3.0`. With an older copy of the mod
+beside it, the program starts that one. The title bar of the mod's Loader shows which version you are playing: 2.22.0
+needs 0.3.0 or newer of this program. See [what to
+keep](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/README.md#updating) from
+the old folder.
 
 ![The same street in Tyr at noon and at 11 at night, the Eternal Light Coin's wide pool of light around the party (Wake of the Ravager with the Obsidian Edition)](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/wide-tyr-day-night.png)
 
 *Wake of the Ravager with the Obsidian Edition: a street in Tyr at noon and at 11 at night, where the Eternal Light
 Coin at the leader's neck lights the cobbles around the party and the corner of the house beside it.*
 
-> **Bring your own GOG copy.** Neither game is included in this repository or its downloads. The
-> first time you start each game, the program builds it on your computer from your GOG copy; it
-> usually takes a few minutes. Nothing is downloaded and nothing is sent anywhere, and the program
-> built from the game is never published.
-
 ## What it does
 
-- **Both games and the party transfer in one program.** `dsun` finds your GOG installations and
-  offers *Shattered Lands*, *Wake of the Ravager* and the party transfer (taking a party from
-  the first game into the second: with the Obsidian Edition its Loader's, which keeps the mod's
-  items, besides SSI's own utility) from one window. The sequel's CD is read from GOG's `game.gog`
-  and its music from GOG's OGG tracks.
-- **A wide view.** The map fills a 16:9 window around the game's own view, with the interface at
-  its usual size in the middle. **The mouse wheel zooms the map** in five steps (2x to 5x, 3x at
-  first), and a click on the extra map walks the party there. The inventory, shops and
-  conversations have wide layouts of their own, and so, with the mod, does character creation.
-  Its board picks a new character's spells, psionic powers and weapon specialties in the game's
-  own windows before DONE. Every other window opens over the darkened map. The pointer is drawn
-  at the mouse over everything, the combat log included, and a shop's wide shelf names the good
-  under it (from 0.3.0). `DS_WIDE=0` brings back the original 4:3 picture.
-- **The [Obsidian Edition](https://github.com/daaki85/darksun-obsidian-edition) mod**, in both
-  games. It comes with the program from 0.3.0, and a copy of your own works too. The picker's two OBSIDIAN EDITION buttons
-  start the mod: its Loader starts the game on this program instead of DOSBox, with its kits,
-  rules, outfits, shadows, dice log and window as in DOSBox, and the combat log drawn by the
-  program at the bottom right of the wide view.
-- **Day and night, and lights**, with the mod in both games: the map darkens and colours with the
-  game's clock in quarter-hour steps while the interface keeps its colours; rooms and caves dim
-  warm at night. A torch in hand, a hooded lantern in its own square or the Eternal Light Coin at
-  the neck lights the party, and fires, braziers, wall torches and townsfolk's lanterns light
-  their corners of the map. A Lantern of Continual Darkness puts a dark patch round whoever wears it,
-  day and night. Night changes the rules too: thieves hide better, and races without
-  infravision hit an unlit foe 1 worse by moonlight and 3 worse by starlight, and can't shoot at
-  one by starlight. It is a switch in the Loader's Options (**Day and night**,
-  on by default; from the mod's 2.21.0).
-- **Sound** as the games had it: FM music on an emulated OPL3, digital speech and effects through
-  an emulated Sound Blaster, and, with your own ROMs or patches, Roland MT-32 or Gravis UltraSound
-  music. Speech, effects and music play as loud as in GOG's DOSBox, and the game menu's SOUND
-  EFFECT VOLUME bar works.
-- **Reports you can send.** The log says what the program did: `dsun.log` beside `dsun.exe` on
-  Windows, the standard error on Linux ([where it goes](docs/PLAYING.md#starting-a-game)). With
-  the mod, the Loader's **freeze report** reads the program's own status record (where the game's code was,
-  whether the window and the game still run) and writes a report by itself when the window stops
-  answering, before Windows closes it.
-- **Translations.** The program's own text can come from a file, longer than the English, and the
-  scripts' text can use 8-bit letters, in both games: [docs/TRANSLATING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/TRANSLATING.md).
+- **Both games in one program**, and the transfer that takes a party from the first game into the second. It finds your
+  GOG installations, and reads Wake of the Ravager's CD and music from GOG's files.
+- **A wide view.** The map fills a 16:9 window, with the interface at its usual size in the middle. The mouse wheel zooms
+  the map, and a click on the extra map walks the party there. The inventory, shops, conversations and, with the mod,
+  character creation have wide layouts of their own. `DS_WIDE=0` brings back the original 4:3 picture.
+- **Play with a game controller** in both games, from 0.3.0: Xbox, PlayStation and most others, and a handheld's own.
+  *With a controller* in [the player's guide](docs/PLAYING.md) says what each button does.
+- **The [Obsidian Edition](https://github.com/daaki85/darksun-obsidian-edition) mod**, with its kits, rules, outfits, dice
+  log and window as in DOSBox, and its combat log drawn over the wide view.
+- **Day and night, and lights**, with the mod: the map darkens with the game's clock, and torches, lanterns, fires and
+  braziers light their corners of it. At night thieves hide better, and races without infravision hit an unlit foe less
+  often.
+- **Sound** as the games had it: FM music, digital speech and effects and, with your own ROMs or patches, Roland MT-32 or
+  Gravis UltraSound music.
+- **Reports you can send.** `dsun.log` beside `dsun.exe` says what the program did (on Linux, [the standard
+  error](docs/PLAYING.md#starting-a-game)). With the mod, the Loader writes a report when the game freezes.
+- **Translations** of the games' text, in both games: [docs/TRANSLATING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/TRANSLATING.md).
 
-## Status: alpha
+## What's new
 
-Both games are partly playable: an alpha, not yet played from start to finish. Each plays from its
-intro through the opening areas, checked against DOSBox (the dice, the saves, the fights):
-*Shattered Lands*' arena and slave pens and, with the mod, the sewers as far as the Tari warren;
-*Wake of the Ravager*'s Tyr and, with the mod, the Templar quarter to Kalaobuta's fight. Past
-that only parts have been tried, among them the mod's Grey Isles and Draj, so the program may stop with an
-error: keep your DOSBox installation, and report what you find in the
-[issue tracker](https://github.com/daaki85/darksun-recompiled/issues).
-[docs/STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md) has the details, and [CHANGELOG.md](https://github.com/daaki85/darksun-recompiled/blob/main/CHANGELOG.md) what changed.
+The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is the 0.3.0 alpha, made for Obsidian
+Edition 2.22.0:
 
-The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is the 0.3.0 alpha,
-for Windows and Linux. It is made for Obsidian Edition 2.22.0, which needs it:
-
-- The mod comes with the program, so there is nothing else to install.
+- The mod comes with the program, and so does the Python it needs.
+- Both games can be played with a game controller.
 - The mod's new screens open over the game here too: its game menu, the Journal, a world map to travel by and the
   ADD list with a card of the character.
 - Arrows, thrown weapons and spell bolts are seen in flight, and the wide view stays on when the computer is busy.
 - The game's window has a Dark Sun title bar.
 
-[Its notes](https://github.com/daaki85/darksun-recompiled/blob/main/docs/releases/v0.3.0-alpha.md) tell the rest, and
-[docs/releases](https://github.com/daaki85/darksun-recompiled/tree/main/docs/releases) has the notes of the releases before it.
+[Its notes](https://github.com/daaki85/darksun-recompiled/blob/main/docs/releases/v0.3.0-alpha.md) have the rest.
+[docs/releases](https://github.com/daaki85/darksun-recompiled/tree/main/docs/releases) has the notes of the releases before
+it, and [CHANGELOG.md](https://github.com/daaki85/darksun-recompiled/blob/main/CHANGELOG.md) every change.
 
 ![The party fighting sligs and a screamer beetle in Draj's arena at night, under the blue night light, the combat log showing the rolls](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/wide-arena-night-fight.png)
 
 *Shattered Lands with the Obsidian Edition: the party fights a bout in Draj's arena just after 11 at night, under the
 open sky, so the sand and the walls take the night's blue. The combat log, in its Detail mode, shows the rolls: a
 slig claws K'ratchek the thri-kreen for 2, then misses with its next attack (d20 = 12, it needed 17).*
-
-## Playing
-
-You need *Dark Sun: Shattered Lands* and/or *Wake of the Ravager* from GOG, installed, a 64-bit
-Windows 10 or 11 or an x86-64 Linux, and about 150 MB free beside the program, as much again or more with
-the Obsidian Edition. There is no macOS build. Back up your saves first: this is an [alpha](#status-alpha).
-
-**Windows** ([the steps with pictures](docs/PLAYING.md#on-windows)):
-
-1. Download `darksun-recompiled-windows-x64.zip` from the
-   [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest).
-2. Right-click it, choose **Extract All...**, type `C:\Games` and click **Extract** (any folder you can
-   write to, but not `C:\Program Files`).
-3. Open `C:\Games\darksun-recompiled` and double-click `dsun`. If Windows says "Windows protected
-   your PC" (the program isn't signed; it is not a virus warning): **More info**, then **Run anyway**.
-4. Click a game. The first time, click **Build it** and wait a few minutes while it builds the game
-   from your copy. Then the game starts; next time it starts at once.
-
-A game that says *Not found yet*: click it and choose the game's folder (the one with `DSUN.EXE`).
-If an antivirus program names a threat, don't override it: report it in the
-[issue tracker](https://github.com/daaki85/darksun-recompiled/issues) with the release's version,
-the antivirus program and the alert's exact name.
-
-**With the Obsidian Edition:** click a game marked OBSIDIAN EDITION. From 0.3.0
-[the mod comes with this program](docs/PLAYING.md#the-obsidian-edition-that-comes-with-it), so there is
-nothing else to install. To play a copy of the mod you installed yourself (0.2.7 and earlier need one), extract
-the zip **into the mod's folder** (the one with *Start Obsidian Edition.bat*) instead of `C:\Games`
-([with pictures](docs/PLAYING.md#with-the-obsidian-edition-mod)).
-
-**Linux:** download `darksun-recompiled-linux-x64.tar.gz` and follow [Installing on
-Linux](docs/PLAYING.md#installing-on-linux). From 0.3.0 the download carries all it needs, with the Obsidian
-Edition or without it, and there is a `darksun-recompiled-linux-x64.AppImage` too. 0.2.7 and earlier need SDL2,
-Python 3 and GCC installed first, and NASM and Tkinter for the Obsidian Edition (the commands are there).
-
-[docs/PLAYING.md](docs/PLAYING.md) is the full guide: the first build, starting each game, the
-window, its stone title bar and its keys (**F11** or **Alt+Enter** for full screen), saves, sound, the mod, and what
-to do when something goes wrong.
 
 ## Documentation
 
