@@ -1,0 +1,71 @@
+# A test branch's own check (2026-12-26): the mod's Loader started from this program's start screen on Windows
+# (tests/windows_loader_start.py), with the mod as it joins for 2.22.0 and with one more fix.
+name: windows-loader-start
+on:
+  push:
+    branches: [claude/windows-loader-start]
+permissions: { contents: read, actions: read }
+jobs:
+  start:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: joined, mod: 0a38762e57663b46a0fc20a738aa8e3bbce3b6bf }
+          - { name: no-ghost, mod: dbc7547d8ca83247224faa106e7f7fb0db410abd }
+    name: start (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: darksun-recompiled-windows-x64
+          path: rel
+          run-id: 51889225471
+          github-token: ${{ github.token }}
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python -m pip install -q pillow
+      - name: Is the installers' token set?
+        env: { TOKEN: "${{ secrets.INSTALL_FILES_TOKEN }}" }
+        run: |
+          if [ -z "$TOKEN" ]; then echo "::error::no INSTALL_FILES_TOKEN secret"; exit 1; fi
+      - name: The installers (private)
+        uses: actions/checkout@v4
+        with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false }
+      - name: The games
+        run: |
+          curl -sSL -o ie.zip https://github.com/dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip
+          echo "6989342c9b026a00a72a38f23b62a8e6a22cc5de69805cf47d68ac2fec993065 *ie.zip" | sha256sum -c -   # (that release's zip and nothing else, before it runs on the installers)
+          7z x -y -oie ie.zip >/dev/null
+          PATH="$PWD/ie:$PATH" sh tools/ci_games.sh install game && rm -rf install ie ie.zip
+      - name: The mod
+        run: |
+          git clone -q --filter=blob:none https://github.com/daaki85/darksun-obsidian-edition mod
+          git -C mod checkout -q --detach ${{ matrix.mod }}
+      - name: The starts, on the desktop
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          python -X utf8 tests/windows_loader_start.py --dsun rel/darksun-recompiled/dsun.exe --mod mod/obsidian-edition \
+            --sl-dir game/ds1 --rav-dir game/ds2 --out out | tee play.txt
+      - name: The pictures, encrypted
+        if: always()
+        run: |
+          mkdir -p pack && cp out/* play.txt pack/
+          python -c "import glob; from PIL import Image; [Image.open(p).convert('RGB').quantize(128).save(p, optimize=True) for p in glob.glob('pack/*.png')]"
+          tar -cf shots.tar pack
+          openssl rand -hex 32 | tr -d '\r\n' > k.txt   # (no line end: Windows' openssl and Linux's read a CRLF one differently)
+          openssl pkeyutl -encrypt -pubin -inkey tests/windows_play/shots-key.pem -pkeyopt rsa_padding_mode:oaep -in k.txt -out key.bin
+          openssl enc -aes-256-cbc -pbkdf2 -pass file:k.txt -in shots.tar -out shots.tar.enc
+          rm -f k.txt shots.tar
+          mkdir -p enc && mv key.bin shots.tar.enc enc/
+          ls -l enc
+          # (the same bytes in the log too, for a reader that can fetch logs but not artifacts)
+          echo "=====KEY-BEGIN====="; base64 -w 76 enc/key.bin; echo "=====KEY-END====="
+          echo "=====SHOTS-BEGIN====="; base64 -w 76 enc/shots.tar.enc; echo "=====SHOTS-END====="
+      - name: Nothing made from the game left behind
+        if: always()
+        run: rm -rf game install mod out pack rel
