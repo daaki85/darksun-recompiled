@@ -20,8 +20,8 @@ A weapon's own text, such as the cahulaks' TANGLE, keeps its last line under the
 **Dev**: `board_words`; `tests/wide_item_fit.c` reads every word in the games' own letters.
 
 **Entry lists for the mod's helpers with the Wyrm Silk Robe** (both games). The robe is worn on the chest and grants no wizard spells, and both
-helpers now know it from the Veiled Robe. **Dev**: `entries/ds1o-dbdfcfae` and `entries/ds2o-8c87a421`; `tools/converge_mod.sh` was clean in
-round 1 for each.
+helpers now know it from the Veiled Robe. **Dev**: `entries/ds1o-c8e6c285` and `entries/ds2o-c03bbd0f`, for the helpers that Obsidian Edition
+3.0.0 ships (they keep F5 and F9 during a save, too); `tools/converge_mod.sh` was clean in round 1 for each.
 
 **The game's clock keeps its time in a crowd** (both games). While the wide map draws moving figures the game stands still for a moment, and the
 clock lost what went past a 50th of a second: with the mod's figures moving in the slave pens *Shattered Lands* ran at 95 of its 96 ticks a second, and
@@ -141,7 +141,7 @@ press set only for 120 ms was lost when the game didn't read its mouse in that t
 **Magic gear that gives light, in the wide view** (both games, #364). The mod's weapons of fire, the Fire Ruby, the Light of Dawn and the
 Crystal Sword light the whole wide map here as they do in DOSBox. The last two shine blue-white, smaller than the Eternal Light
 Coin: the mod's two new kinds of light, 7 and 8. **Dev**: `light_world` in `runtime/wide.c`, for helpers with the mark `COOL`;
-`entries/ds1o-d1ce379f` and `entries/ds2o-634df47f`, for the mod's last helpers before 3.0.0. A list carried from an older
+`entries/ds1o-d1ce379f` and `entries/ds2o-634df47f`, for the mod's helpers with these lights. A list carried from an older
 helper no longer brings a table's own label along as code (`tools/entries_carry.py`): one of Wake's took the compiler over 20 minutes.
 
 **Keys, and clicks beside them, no longer break the pick windows of the wide creation board** (both games, #363). With the window that `SPELLS`, `PSIONICS` or
@@ -442,7 +442,8 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   time): `entries/ds1o-e9554c16`, `entries/ds2o-1833b3b3`. DSCLOG `d1ce379f` and DSCLOG2 `634df47f` (#364; the mod's #1579,
   magic gear that gives light and creation's pick windows): `entries/ds1o-d1ce379f`, `entries/ds2o-634df47f`. DSCLOG `675060cf` and
   DSCLOG2 `3bda9151` (#370; the mod's #1601, the ADD list's card): `entries/ds1o-675060cf`, `entries/ds2o-3bda9151`. DSCLOG `e3e96303` and
-  DSCLOG2 `184a9cd1` (#378; the mod's #1642, travel by the world map) are the helpers Obsidian Edition 3.0.0 ships.
+  DSCLOG2 `184a9cd1` (#378; the mod's #1642, travel by the world map): `entries/ds1o-e3e96303`, `entries/ds2o-184a9cd1`.
+  Obsidian Edition 3.0.0 ships later ones, DSCLOG `c8e6c285` and DSCLOG2 `c03bbd0f` (above, with the Wyrm Silk Robe).
   Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)
