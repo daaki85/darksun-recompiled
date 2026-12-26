@@ -93,6 +93,28 @@ static void status_box(void)
     box_known = 0;
 }
 
+/* The camera and all figures still (#411): the whole map is drawn anew, page after page, whatever the rate of the
+ * flips. Every page has its turn in as many turns as there are pages; a turn waits for the first flip after it is due. */
+static void page_turns(void)
+{
+    static const int zooms[] = { 12, 8 }, flips_a_second[] = { 5, 9, 10, 12, 20, 40, 60 };
+    for (unsigned z = 0; z < sizeof zooms / sizeof *zooms; z++) {
+        SDL_AtomicSet(&zoom_wanted, zooms[z]);
+        wide_flip(&cpu);
+        int count = zoom_pages(crop_w, 320) * zoom_pages(crop_h, 200);
+        assert(map.ready && zoom == zooms[z] && count == (z ? 9 : 4));
+        for (unsigned f = 0; f < sizeof flips_a_second / sizeof *flips_a_second; f++) {
+            uint64_t between = 1000000 / flips_a_second[f], began = clock_us, now = began;
+            memset(map.world, 6, sizeof map.world);     /* (what stood there before: a flip draws 7) */
+            while (now - began <= count * (PAGE_TURN_US + between)) {
+                now += between;
+                clock_us = now;
+                wide_flip(&cpu);
+            }
+            for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++) assert(map.world[y][x] == 7);
+        }
+    }
+}
 int main(void)
 {
     memset(live_page, 7, sizeof live_page);
@@ -243,6 +265,8 @@ int main(void)
         assert(still(200) && zoom == 8);
         word(camera, 640);
         map.ready = 0;
+        SDL_AtomicSet(&zoom_wanted, 12);
+        page_turns();
         SDL_AtomicSet(&zoom_wanted, 12);
     }
     puts("wide map rest tests passed");

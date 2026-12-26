@@ -954,19 +954,22 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
     }
     int idle = !full && !dx && !dy && !tick;
     unsigned count = cols*rows, next = count;   /* (none) */
+    close_views = still;
     if (rim_hz && !full) {
         uint64_t now = host_us();
         int due = now-last_rim_page >= 1000000u/(count*rim_hz);
         next = due ? refresh_quadrant++ % count : count;
         if (due) last_rim_page = now;
-    } else if (idle || (thin_poses && !tick)) next = refresh_quadrant++ % count;
-    close_views = still;
-    if (close_views && idle) {
+    } else if (close_views && idle) {
+        /* (only a turn that is taken moves on to the next page: counted at every
+         * flip, a steady rate of flips gave the same few pages every turn) */
         static uint64_t next_turn;
         uint64_t now = host_us();
-        if (now < next_turn) next = count;
-        else next_turn = now + PAGE_TURN_US;
-    }
+        if (now >= next_turn) {
+            next = refresh_quadrant++ % count;
+            next_turn = now + PAGE_TURN_US;
+        }
+    } else if (idle || (thin_poses && !tick)) next = refresh_quadrant++ % count;
     if (must) forget_figures();
     int figures = choose_figure_boxes(cpu, dx || dy, tick, x, y);
     int centre = one_picture && (!tick || centre_wanted);
