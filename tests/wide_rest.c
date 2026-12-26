@@ -157,6 +157,77 @@ static void close_view_edge(void)
     world_left = was;
     redraw_count = 0;
 }
+/* A far figure whose shadow no pass has seen (#412; wide_shadows.h, whose own test is tests/wide_shadows.c): the view is drawn
+ * once more with it, and from then on once. The helper keeps Wake's shadows as the figures are drawn, Shattered Lands' as the
+ * floor is, their pictures in memory by then: so its floor is drawn once in between. */
+enum { HELPER = 0x7000, FAR_BLOCK = 0x7400, FAR_FIGURE = 5, FAR_PICTURE = 1234 };
+static int floors, figures_drawn, shadows_seen, picture_loaded, never_loaded;
+static uint8_t *far_table(CPU *c) { return c->mem + FAR_BLOCK*16 + (ravager ? 0x200 + 520 : 0x5000 - 80*208); }
+static void helper_keeps(CPU *c)
+{
+    uint8_t *slot = far_table(c);
+    memset(slot, 0, 8);
+    slot[ravager ? 2 : 0] = FAR_PICTURE & 0xFF; slot[ravager ? 3 : 1] = FAR_PICTURE >> 8;
+    slot[4] = 2; slot[7] = 6;
+}
+static void far_floor(CPU *c)
+{
+    floors++;
+    shadows_seen = far_table(c)[7] == 6;
+    if (!ravager && picture_loaded) helper_keeps(c);
+}
+static void far_figures(CPU *c)
+{
+    figures_drawn++;
+    picture_loaded = !never_loaded;
+    if (ravager && picture_loaded) helper_keeps(c);
+}
+static int far_view(void)       /* (whether the view shown has the shadow) */
+{
+    static uint8_t pixels[64000];
+    int shown = 0;
+    floors = figures_drawn = 0;
+    picture_loaded = 0;
+    terrain = far_floor; objects = far_figures;
+    render_world_page(&cpu, 640, 480, 0xA000, 0, pixels);
+    shown = shadows_seen;
+    terrain = drawing; objects = nothing;
+    return shown;
+}
+static void helper_word(unsigned at, int v) { cpu.mem[HELPER*16 + at] = (uint8_t)v; cpu.mem[HELPER*16 + at + 1] = (uint8_t)(v >> 8); }
+static void far_shadows(void)
+{
+    static uint8_t before[MEM_SIZE], after[MEM_SIZE];
+    memcpy(before, cpu.mem, MEM_SIZE);
+    memset(&shadows, 0, sizeof shadows);
+    memcpy(cpu.mem + HELPER*16, ravager ? "DSCLOGR1" : "DSCLOGvf", 8);
+    helper_word(142, FAR_BLOCK); helper_word(222, 0x700); helper_word(ravager ? 1960 : 220, 1);
+    if (ravager) { helper_word(246, 0x200); helper_word(1988, 0x3800); } else { helper_word(140, 0x100); helper_word(128, 0x5000); }
+    memset(far_table(&cpu), 0, 64*152);
+    Things g = things(&cpu);
+    for (unsigned n = 0; n < (ravager ? RAV_THINGS_MAX : SL_THINGS_MAX); n++) cpu.mem[ds*16 + thing_at(g, n)] = 0xFF;
+    unsigned at = thing_at(g, FAR_FIGURE), size = ravager ? 0x13 : 0x12;
+    unsigned slot = ravager ? (ds-0x53E)*16 + 0xCA8 + 16 : (ds-0x4F6)*16 + 16;
+    cpu.mem[ds*16 + at] = 0x10;
+    word(at+3, 700); word(at+5, 520); word(at+size-3, 1); word(at+size-1, 2 | 30 << 8); cpu.mem[ds*16 + at+size+1] = 40;
+    memset(cpu.mem + slot, 0, 16);
+    cpu.mem[slot+6] = FAR_PICTURE & 0xFF; cpu.mem[slot+7] = FAR_PICTURE >> 8; cpu.mem[slot+14] = 1;
+    if (ravager) cpu.mem[(ds - (0x47E0-0x3F49))*16 + 0x0C33 + 3*FAR_FIGURE] = 2;
+    else cpu.mem[HELPER*16 + 0x700] = 1 << FAR_FIGURE;
+    game.tsr_code = HELPER;
+    memcpy(after, cpu.mem, MEM_SIZE);
+
+    never_loaded = 1;                               /* (its picture is let go of again: looked for a few times, no more) */
+    for (int i = 0; i < SHADOW_TRIES; i++) assert(!far_view() && figures_drawn == 1);
+    assert(!far_view() && floors == 1 && figures_drawn == 1);
+    never_loaded = 0;
+    memset(&shadows, 0, sizeof shadows);
+    assert(far_view() && figures_drawn == 2 && floors == (ravager ? 2 : 3));
+    assert(far_view() && figures_drawn == 1 && floors == 1);
+    assert(!memcmp(after, cpu.mem, MEM_SIZE));      /* (the game's own memory is as it was) */
+    game.tsr_code = 0;
+    memcpy(cpu.mem, before, MEM_SIZE);
+}
 int main(void)
 {
     memset(live_page, 7, sizeof live_page);
@@ -311,6 +382,7 @@ int main(void)
         settles();
         page_turns();
         close_view_edge();
+        far_shadows();
         SDL_AtomicSet(&zoom_wanted, 12);
     }
     puts("wide map rest tests passed");

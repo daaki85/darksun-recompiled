@@ -10,6 +10,7 @@
 #include "wide_pointer.h"
 #include "wide_windows.h"
 #include "wide_things.h"
+#include "wide_shadows.h"
 #include "wide_view.h"
 #include "wide_ease.h"
 #include "host_names.h"
@@ -355,6 +356,9 @@ static void start_pass(CPU *cpu, int x, int y)
     pass_began_own = host_thread_us();
 }
 
+/* The game's things as CPU's memory has them (wide_things.c reads them). */
+static Things things(CPU *cpu) { return (Things){cpu, ds, ravager}; }
+
 static void call_view(recomp_fn fn, int words)
 {
     push16(&guest, guest.cs);
@@ -368,23 +372,43 @@ static int clamp(int v, int max)
     return v < 0 ? 0 : v > max ? max : v;
 }
 
-static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint8_t *pixels)
+static void draw_floor(int x, int y, int native)
 {
-    start_pass(cpu, x, y);
     push16(&guest, y);
     push16(&guest, x);
     push16(&guest, 1);
     wide_world_terrain = native;
     call_view(terrain, 3);
     wide_world_terrain = 0;
-    push16(&guest, 3);
-    push16(&guest, 1);
-    push16(&guest, y);
-    push16(&guest, x);
-    wide_world_objects = native;
-    call_view(objects, 4);
-    wide_world_objects = 0;
-    wide_vga_page(page, pixels);
+}
+
+/* The view at X, Y as the game draws it, its figures with the shadows the passes before learned (wide_shadows.h). Where one
+ * has none yet, this pass, which has loaded its picture by now, learns it, and the view is drawn once more. (Wake's helper
+ * has kept it with the figure drawn; Shattered Lands' keeps it as the floor is drawn, so the floor is drawn again for it.) */
+static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint8_t *pixels)
+{
+    Things g = things(&guest);
+    for (int again = 0; again < 2; again++) {
+        start_pass(cpu, x, y);
+        ShadowTable table = shadow_table(g, g_game->tsr_code);
+        int wanted = 0;
+        if (table.at) {
+            learn_shadows(&table);
+            wanted = lend_shadows(g, &table, x, y);
+        }
+        draw_floor(x, y, native);
+        push16(&guest, 3);
+        push16(&guest, 1);
+        push16(&guest, y);
+        push16(&guest, x);
+        wide_world_objects = native;
+        call_view(objects, 4);
+        wide_world_objects = 0;
+        wide_vga_page(page, pixels);
+        if (wanted && !again && !ravager) draw_floor(x, y, native);
+        if (table.at) learn_shadows(&table);
+        if (!wanted || !found_shadows()) break;
+    }
 }
 
 /* Copy the entire usable part of this page. In a diagonal move the
@@ -495,9 +519,6 @@ static Box figure_box(int x, int y)
 {
     return (Box){x-FIGURE_LEFT, y-FIGURE_UP, x+FIGURE_RIGHT, y+FIGURE_DOWN};
 }
-
-/* The game's things as CPU's memory has them (wide_things.c reads them). */
-static Things things(CPU *cpu) { return (Things){cpu, ds, ravager}; }
 
 static int read_figures(CPU *cpu, Figure *out)
 {

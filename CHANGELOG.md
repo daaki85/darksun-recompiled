@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Far figures on the wide map keep their shadows** (both games, with the mod). A figure casts its shadow from its picture, and the game keeps only the
+pictures it needs near the party. So people farther off stood without one, or theirs came, went and changed from moment to moment while they
+stood still: a guard's in the slave pens 41 times in 8 seconds. In *Wake of the Ravager* a walker's shadow was missing for about a seventh of a second
+at a time (#412). The map now remembers the shadows itself. **Dev**: `runtime/wide_shadows.h`, `render_world_page` in
+`runtime/wide.c`; `tests/wide_shadows.c`, `far_shadows` in `tests/wide_rest.c`; [how it works](docs/SHATTERED-LANDS-WIDE.md#figures-in-the-outer-map).
+
 **Entry lists for the mod's helpers with the Wyrm Silk Robe** (both games). The robe is worn on the chest and grants no wizard spells, and both
 helpers now know it from the Veiled Robe. **Dev**: `entries/ds1o-dbdfcfae` and `entries/ds2o-8c87a421`; `tools/converge_mod.sh` was clean in
 round 1 for each.
