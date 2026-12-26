@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Entry lists for the mod's helpers with the Wyrm Silk Robe** (both games). The robe is worn on the chest and grants no wizard spells, and both
+helpers now know it from the Veiled Robe. **Dev**: `entries/ds1o-dbdfcfae` and `entries/ds2o-8c87a421`; `tools/converge_mod.sh` was clean in
+round 1 for each.
+
 **The game's clock keeps its time in a crowd** (both games). While the wide map draws moving figures the game stands still for a moment, and the
 clock lost what went past a 50th of a second: with the mod's figures moving in the slave pens *Shattered Lands* ran at 95 of its 96 ticks a second, and
 at 78 on a busy computer. It now makes up as much as a tenth of a second each time: 96, and 92 on the busy one; *Wake of the Ravager* there went
