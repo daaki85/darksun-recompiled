@@ -137,8 +137,17 @@ int main(void)
         still(200);
         assert(map.partial && pass_resting());
         slow = 0;
+        for (int i = 0; i < 20; i++) {              /* (and so do the flips after it, all through the ticks' rest) */
+            wide_flip(&cpu);
+            assert(map.ready && !map.partial && !owed.on && pass_resting());
+            clock_us += 100000;
+        }
+        word(screen_offset, 2);                     /* (a window opened and closed meanwhile: the map is back at once) */
         wide_flip(&cpu);
-        assert(map.ready && !map.partial && !owed.on);
+        assert(!map.ready && retained);
+        word(screen_offset, 1);
+        wide_flip(&cpu);
+        assert(map.ready && pass_resting());
         clock_us += 3100000;
 
         /* The game moving its pictures in memory: a pass begun then never ends, so no tick begins one. */

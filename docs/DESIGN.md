@@ -530,7 +530,7 @@ research/RAVAGER-REDRAW-WRITES.md and research/SL-WIDE-REDRAW-WRITES.md.
   with other programs doesn't count against it), or after two seconds by the clock, the map shows the
   plain picture for three seconds, and dsun.log says where the copy's code was (`a map pass ran away`).
   Then the game's next tick draws the map again, as a still map need not flip (`map_when_rested`). When it was a
-  tick's pass that gave up, the game's next flip draws the whole map without waiting for that. The window's thread never waits on a
+  tick's pass that gave up, only the ticks rest: the game's flips go on drawing the map. The window's thread never waits on a
   pass: busy, it shows the last picture again, and after two seconds of that it logs who holds the
   map (`runtime/wide.c`).
 - No pass begins on a tick while the game is putting a picture in its memory. To make room it moves the other

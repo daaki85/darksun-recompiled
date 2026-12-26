@@ -1381,6 +1381,10 @@ static void true_view(int *x, int *y, int region)
                        best_x, best_y, (unsigned long long)(host_us() - began));
 }
 
+/* Whether the flips rest too: a tick's pass that gave up was the tick's moment, not a flip's, so the
+ * flips draw the map all the while, and rest it only once one of theirs gives up (until it is drawn). */
+static int flip_gave_up;
+
 /* The map a redraw gave up on, or a flip came for while it rested, drawn
  * from the game's next tick after the rest (owed). */
 static void map_when_rested(CPU *cpu)
@@ -1401,6 +1405,7 @@ static void map_when_rested(CPU *cpu)
             int page = owed.page, view_x = x, view_y = y;
             redraw(cpu, owed.x, owed.y, region, page, 1, 0);
             if (!failure) {
+                flip_gave_up = 0;
                 /* (the flips while it rested could not be matched with a map) */
                 true_view(&view_x, &view_y, region);
                 if ((view_x != x || view_y != y) && (view_x != map.camera_x || view_y != map.camera_y))
@@ -1464,9 +1469,7 @@ void wide_flip(CPU *cpu)
     }
     int on_map = screen == 1 && x >= min_x && x <= end_x-320 && y >= min_y && y <= end_y-200 &&
                  (page == 0xA000 || page == 0xA400);
-    /* (a tick's pass that gave up was the tick's moment, not this one: the flip draws the map
-     * in full, and rests it only if that gives up too) */
-    if (!on_map || (pass_resting() && !(map.ready && map.partial))) {
+    if (!on_map || (flip_gave_up && pass_resting())) {
         if (on_map) owe_map(cpu, x, y, region, page);
         else owed.on = 0;
         map.ready = 0;
@@ -1485,6 +1488,7 @@ void wide_flip(CPU *cpu)
         memcpy(before_visible, map.visible, sizeof before_visible);
     }
     redraw(cpu, view_x, view_y, region, page, 1, 0);
+    flip_gave_up = failure != NULL;
     start_glide(could_glide && !failure && zoom == was_zoom, view_x - was_x, view_y - was_y);
     map.var_x = x;
     map.var_y = y;
