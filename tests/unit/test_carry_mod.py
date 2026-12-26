@@ -15,6 +15,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 import carry_mod  # noqa: E402
@@ -25,7 +26,7 @@ MINE = {'settings.json': '{"mine": 1}', SAVE: 'original game', 'Named saves (Wak
 LATER = {**MINE, 'settings.json': '{"mine": 2}', SAVE: 'played on'}
 OLDER = 'Named saves/Older version - one.sav'
 STOP = '--stop'                                 # (this file as a program: a copy to end, where there is no fork)
-OWN = re.compile(r'.+\.[0-9a-f]{12}\.tmp|carried-over\.txt')
+OWN = re.compile(r'.+\.[0-9a-f]{12}\.tmp|carried-over\.txt(\.[0-9a-f]{12}\.new)?')
 MEMORY = '/dev/shm' if os.path.isdir('/dev/shm') else None    # (hundreds of copies, each flushed to the disk: a drive that is quick)
 carry_mod.TRIES, carry_mod.PAUSE = 2, 0.001
 STEP = 1 if hasattr(os, 'fork') else 7         # (Windows: a new Python for each stop takes long, so every seventh line)
@@ -606,6 +607,11 @@ class CarryMod(unittest.TestCase):
             except OSError:
                 self.assertEqual(os.name, 'nt')                          # (a link is for administrators there)
                 continue
+            if name == 'name':                                           # (made anew under the note's name: a backup's by hard links)
+                self.assertEqual(self.carry(old, new), 0)
+                self.assertTrue(self.noted(old, new))
+                self.assertEqual((new / 'personal.sav').read_text(), 'SAVEGAME')
+                continue
             self.assertEqual(self.carry(old, new), 1, name)
             self.assertEqual(self.files(new, all=True), {'personal.sav': 'SAVEGAME'})
             (new / carry_mod.NOTE).unlink()
@@ -994,53 +1000,108 @@ class CarryMod(unittest.TestCase):
                 self.assertTrue(was[0], (n, at.line))
         self.assertGreater(seen, 5 // STEP)
 
-    def several(self):
-        old, new = self.folders()
-        other = old.parent / 'other'
-        put(other, {**MINE, SAVE: 'another', 'Named saves/three.sav': 'three'})
-        return old, other, new
-
-    def test_two_old_ones_are_one_copy(self):
-        """Stopped at every line, or the second one played on: neither is noted without the other, and both come whole."""
-        def both(old, other, new, at=None):
-            return self.carry(old, new, at, '--from', str(other), '--done', os.fsencode(other).hex())
-        def all_there(got, one, two, n=None):
-            self.all_there(one, got, n), self.all_there(two, got, n)
-        two = {**MINE, SAVE: 'another', 'Named saves/three.sav': 'three'}
-        old, other, new = self.several()
-        at = At(0, None)
-        self.assertEqual(both(old, other, new, at), 0)
-        self.assertEqual(self.files(new), {**MINE, 'Named saves/three.sav': 'three', OLDER: 'another'})
+    def test_the_others_are_noted_with_the_one_that_was_picked(self):
+        """The player isn't asked about them again, and nothing of theirs is copied or read. Stopped at every line, none is noted
+        before the one that was picked."""
+        others = [b'/games/one', b'/games/two\xff']
+        more = [a for line in others for a in ('--done', line.hex())]
+        def noted(new):
+            lines = (new / carry_mod.NOTE).read_bytes().split(b'\n') if (new / carry_mod.NOTE).exists() else []
+            return [line in lines for line in others]
         class Stop(BaseException):
             pass
         def stop():
             raise Stop
-        for n in range(1, at.lines + 1, max(STEP, 3)):
-            old, other, new = self.several()
+        old, new = self.folders()
+        at = At(0, None)
+        self.assertEqual((self.carry(old, new, at, *more), noted(new), self.files(new)), (0, [True] * 2, MINE))
+        for n in range(1, at.lines + 1, max(STEP, 5)):
+            old, new = self.folders()
             with contextlib.suppress(Stop):
-                both(old, other, new, At(n, stop))
+                self.carry(old, new, At(n, stop), *more)
             gc.collect()                                                 # (a stop closes all; Windows replaces no file that is open)
-            self.assertEqual(self.noted(old, new), self.noted(other, new), n)
-            if not self.noted(old, new):
-                replace(old, {SAVE: 'played on'})
-            self.assertEqual(both(old, other, new), 0, n)
-            all_there(self.files(new), {SAVE: 'played on'} if (old / SAVE).read_text() == 'played on' else MINE, two, n)
-            old, other, new = self.several()
-            self.assertEqual(both(old, other, new, At(n, lambda: replace(other, {SAVE: 'played on'}))), 0, n)
-            all_there(self.files(new), MINE, two if self.noted(old, new) and 'played on' not in self.files(new).values() else {SAVE: 'played on'}, n)
+            self.assertLessEqual(any(noted(new)), self.noted(old, new), n)
+            self.assertEqual((self.carry(old, new, None, *more), self.files(new)), (0, MINE), n)
+        old, new = self.folders()
+        lead(old / 'Named saves/far', old.parent / 'drive')
+        self.assertEqual((self.carry(old, new, None, *more, '--rest'), noted(new)), (5, [False] * 2))
 
-    def test_the_code_says_which_old_one(self):
-        old, other, new = self.several()
-        third = old.parent / 'third'
-        put(third, {**MINE, carry_mod.PENDING: '{}'})
-        more = [a for one in (other, third) for a in ('--from', str(one), '--done', os.fsencode(one).hex())]
-        self.assertEqual((self.carry(old, new, None, *more), self.files(new)), (3 + 16, {}))
-        (third / carry_mod.PENDING).unlink()
-        lead(other / 'Named saves/far', old.parent / 'drive')
-        self.assertEqual((self.carry(old, new, None, *more), self.files(new)), (5 + 8, {}))
-        self.assertEqual(self.carry(old, new, None, *more, '--rest'), 5 + 8)
-        self.assertEqual([self.noted(one, new) for one in (old, other, third)], [False] * 3)
-        self.assertEqual(self.files(new)['Named saves/three.sav'], 'three')
+    def test_an_old_folder_picked_later_comes_beside(self):
+        """Its line taken out of the note: what is there stays."""
+        old, new = self.folders()
+        other = old.parent / 'other'
+        put(other, {**MINE, SAVE: 'another', 'Named saves/three.sav': 'three'})
+        self.assertEqual((self.carry(old, new), self.carry(other, new)), (0, 0))
+        self.assertEqual(self.files(new), {**MINE, 'Named saves/three.sav': 'three', OLDER: 'another'})
+
+    def test_the_quests_reading_stays_with_its_journal(self):
+        """It says how far a line of its own Journal went: beside another's it showed that one's quests wrong."""
+        journal, reading = carry_mod.JOURNAL, carry_mod.READING
+        for there, name in (({}, reading), ({journal: 'mine'}, reading), ({journal: 'begun anew'}, 'Journal/Older version - quests.json')):
+            old, new = self.folders()
+            put(old, {journal: 'mine', reading: 'at line 3'})
+            put(new, there)
+            for _ in range(2):
+                self.assertEqual(self.carry(old, new), 0)
+                self.assertEqual({k: v for k, v in self.files(new).items() if 'quests' in k}, {name: 'at line 3'}, there)
+                (new / carry_mod.NOTE).unlink()
+
+    def test_what_this_account_can_t_read(self):
+        """A folder, a save or the lock: the player is told, and can start without it; it isn't noted. An error of the drive's is the same."""
+        def refuse(call, at, number):
+            def do(name, *args, **kw):
+                if not isinstance(name, int) and os.path.normpath(os.fsdecode(name)) == str(at):
+                    raise OSError(number, 'refused', name)
+                return call(name, *args, **kw)
+            return do
+        for number in (errno.EACCES, errno.EIO):
+            for what, left in (('Named saves', SAVE), (SAVE, SAVE), (carry_mod.GAME_LOCK, None), ('', '')):
+                old, new = self.folders()
+                put(old, {carry_mod.GAME_LOCK: '1'})
+                at = old / what if what else old
+                patches = [mock.patch.object(os, 'listdir', refuse(os.listdir, at, number)),
+                           mock.patch('builtins.open', refuse(open, at, number))]
+                for p in patches:
+                    p.start()
+                try:
+                    self.assertEqual((self.carry(old, new), self.files(new)), (5, {}), (what, number))
+                    self.assertEqual((self.carry(old, new, None, '--rest'), self.noted(old, new)), (5, False), (what, number))
+                finally:
+                    for p in patches:
+                        p.stop()
+                self.assertEqual(self.files(new), {} if left == '' else {k: v for k, v in MINE.items() if k != left}, (what, number))
+                self.assertEqual((self.carry(old, new), self.files(new)), (0, MINE))
+
+    def test_the_old_one_s_drive_goes_off_at_any_line_with_rest(self):
+        """Nothing is noted that wasn't copied, and the player starts."""
+        old, new = self.folders()
+        at = At(0, None)
+        self.assertEqual(self.carry(old, new, at, '--rest'), 0)
+        for n in range(1, at.lines + 1, STEP):
+            old, new = self.folders()
+            away = old.with_name('away')
+            def off():
+                with contextlib.suppress(OSError):                       # (Windows: not while a file there is open)
+                    old.rename(away)
+            code = self.carry(old, new, At(n, off), '--rest')
+            self.assertIn(code, (0, 5), n)
+            self.assertEqual(self.noted(old, new), code == 0, n)
+            if code == 0:
+                self.assertEqual(self.files(new), MINE, n)
+
+    def test_a_save_as_the_last_look_ends(self):
+        """The old Loader opened and closed after the files were read for the last time."""
+        old, new = self.folders()
+        looks, files = [], carry_mod.Old.files
+        def last(self):
+            found = files(self)
+            looks.append(1)
+            if len(looks) == 4:                                          # (before, once copied, once named, once noted)
+                put(old, {'Named saves/later.sav': 'later'})
+            return found
+        with mock.patch.object(carry_mod.Old, 'files', last):
+            self.assertEqual(self.carry(old, new), 0)
+        self.assertEqual(self.files(new), {**MINE, 'Named saves/later.sav': 'later'})
 
     def test_the_player_starts_without_a_drive_that_is_off(self):
         """--rest: all that can be reached is copied, and nothing noted; once the drive is back, or its link removed, all is well."""

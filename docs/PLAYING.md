@@ -727,16 +727,17 @@ longer starts in the new one's place. The first OBSIDIAN EDITION button you pres
     old folder is put beside it with `Older version -` before its name. An area map also gets `.kept` after it, so that the mod doesn't load
     both; take that off, and give it a name of its own, to use it. If the new folder has named saves of its own, all of the old folder's
     get that name, since the Loader keeps one copy for each slot.
-  - With several older versions there, the message says when each was last played. The files of all of them are copied, or none if one
-    of them can't be: first those of the one played last, whose files keep their names. **Old version** starts that one. To play another
-    of them, choose **Back**, move the folder played last somewhere else, and start again.
+  - With several older versions there, a list asks which one is yours. It shows each folder with its version and when it was last played,
+    as far as its files tell. Only the one you pick is copied, or started with **Old version**. The others stay as they are, and you
+    aren't asked about them again. If you picked the wrong one, delete `carried-over.txt` in the new folder and start again: the other
+    one's files are then put beside those that are there.
   - Close the old version first. While it plays, or a file of it is being written, a message asks you to close it.
   - If a file can't be copied, as with a full disk, the old one starts this time, and the next start asks again. So it does after a power
     cut in the middle of a copy. On a memory card or a network drive that may also leave files ending in `.tmp`: once all is
     copied, you can delete them.
   - What isn't copied: the old one's crash reports, its logs, and copies of the program's own files that you changed.
   - A drive that can't have a file's name gets it under a similar one: on a memory card `Before Tyr 12:30.SAV` becomes `Before Tyr 12_30.SAV`.
-  - If some of your files are on a drive that isn't connected, a message says so. **Start anyway** copies the rest and plays
+  - If some of your files are on a drive that isn't connected, or in a folder your account can't read, a message says so. **Start anyway** copies the rest and plays
     without them, and the next start asks again. If the drive is gone for good, remove the link to it from the old folder.
   - If a map's test from the area editor was cut short in the old one, it starts once more first, to put your own saves back.
 - **Old version** keeps the one you had, noted as `mod=` in `dsun.ini`. The picker then shows its version. To play the new
