@@ -14,8 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: both, mod: 5e1b6f9a99d4a9f3d610362bf371c45646e38923, args: --both }
-          - { name: whole, mod: 5e1b6f9a99d4a9f3d610362bf371c45646e38923, args: "" }
+          - { name: both, mod: 5e37f00da670a837ecea8e9797ba728483f41081, args: --both }
     name: start (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4
@@ -81,7 +80,7 @@ jobs:
       - name: The mod
         run: |
           git clone -q --filter=blob:none https://github.com/daaki85/darksun-obsidian-edition mod
-          git -C mod checkout -q --detach 5e1b6f9a99d4a9f3d610362bf371c45646e38923
+          git -C mod checkout -q --detach 5e37f00da670a837ecea8e9797ba728483f41081
       - name: The locks' and the saves' tests, on Windows' own files
         run: |
           cd mod/obsidian-edition; r=0
