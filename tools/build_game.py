@@ -629,8 +629,7 @@ def helper_seeds(out, helper):
     asm = os.path.join(os.path.dirname(helper), os.path.basename(helper).lower().replace('.exe', '.asm'))
     offs = helper_symbols.code_labels(asm, helper) if os.path.exists(asm) else None
     if offs is None:
-        raise BuildError(f"the helper's routines were not read from {asm} (nasm is needed, and the "
-                         f"mod's sources beside its helper)")
+        raise BuildError(f"the helper's routines were not read from {asm}: {helper_symbols.why_not_read(asm, helper)}")
     load = json.load(open(os.path.join(out, 'layout.json')))['tsr']['load']
     m = os.path.join(out, 'misses.txt')
     have = set(open(m).read().split())

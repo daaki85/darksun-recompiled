@@ -45,7 +45,7 @@ env:
   # A release: a pushed tag, or a run started by hand with release_tag
   RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '') }}
   # The mod commit the suite plays (empty: obsidian-edition's newest with saved lists, tools/ci_mod.sh).
-  CI_MOD_COMMIT: ''
+  CI_MOD_COMMIT: '4a471d11a7ad609aca8a3d605f3a31e8536367dd'
 jobs:
   # A release goes first: the other runs of this workflow (pull requests' checks, main's) are
   # cancelled while it builds, and give-back starts them again once it is done.
@@ -177,7 +177,7 @@ jobs:
           [ -f build/cmake/dsun ] || exit 0
           ./build/cmake-modules/dsun --headless --build-only --game game/ds1
           DSUN=$PWD/build/cmake-modules/dsun DS_MOD=$PWD/mod/obsidian-edition python3 tests/run.py -j 2 menu create
-          DS_METER_EXE=$PWD/build/cmake-modules/dsun python3 -m unittest -v tests.unit.test_build_meter tests.unit.test_prepare tests.unit.test_start_mod tests.unit.test_mod_beside
+          DS_METER_EXE=$PWD/build/cmake-modules/dsun python3 -m unittest -v tests.unit.test_build_meter tests.unit.test_prepare tests.unit.test_start_mod tests.unit.test_mod_beside tests.unit.test_carry_mod
       - name: How fast the game runs on Linux (as the windows job measures it)
         if: env.FULL == 'true'
         run: |
@@ -281,6 +281,17 @@ jobs:
           sudo apt-get install -y ninja-build libsdl2-dev gcc libc6-dev make git curl nasm xz-utils
       - name: Python, TinyCC and appimagetool for the builder and the AppImage
         run: sh tools/setup_builder_tools_linux.sh
+      - name: The NASM in the downloads reads both of the mod's helpers
+        # (this Ubuntu's 2.15.05 is older than the one the mod's helpers are built with, and the smoke build below is the
+        # game without the mod: issue 405, a download that could not build Shattered Lands with it)
+        run: |
+          sh tools/ci_mod.sh mod
+          export PATH="$PWD/build/builder-tools/linux/nasm:$PATH"
+          nasm -v
+          for helper in dsclog:DSCLOG dsclog2:DSCLOG2; do
+            python3 tools/helper_symbols.py "mod/obsidian-edition/dos/${helper%:*}.asm" "mod/obsidian-edition/dos/${helper#*:}.EXE" >/dev/null
+          done
+          rm -rf mod
       - uses: actions/download-artifact@v4
         with: { name: builder-gcc-linux, path: build/builder-tools/linux/gcc }
       - name: The Linux downloads (tarball and AppImage), checked

@@ -428,9 +428,9 @@ Windows' device names are no files: `runtime/safe_names.h`), `inside` in `tools/
 **An older Obsidian Edition beside the program no longer starts in the new one's place** (both games). Unzipped beside the folder of the 2.21.7 you had,
 0.3.0 would have started 2.21.7 and not said so. The first OBSIDIAN EDITION button now asks which to play. The new one first copies your settings, Journal,
 named saves, the items made for a party taken to Wake of the Ravager, saves kept from a map's test, and your own areas from the old folder, which stays as it is: all of them,
-or none and the old one starts (#395, #399). After a map's test that was cut short, the old one starts first, to put your own saves back (#396). Keep the old one, and the
+or none and the old one starts (#395, #399), wherever the copy is cut off and on any drive (#410), and a file written there meanwhile is kept (#409). After a map's test that was cut short, the old one starts first, to put your own saves back (#396). Keep the old one, and the
 picker shows its version. **Dev**: `mod_place`, `older_than_ours` (by `__version__`) and `settle_older_mod` in `runtime/main.c`, `tools/carry_mod.py`;
-`tests/unit/test_mod_beside.py`. A mod named by `mod=`, one the program is unzipped into, and a developer's checkout are used as before.
+`tests/unit/test_mod_beside.py`, `test_carry_mod.py`. A mod named by `mod=`, one the program is unzipped into, and a developer's checkout are used as before.
 
 ## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)
 
