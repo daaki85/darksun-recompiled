@@ -14,11 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: early-before, mod: c53bb750c85a15cd6a848b2532d0be6de28a6c85, args: --early }
-          - { name: early, mod: c2c8a836f8f2ea3e57eda11bbeb8af62950b4cc0, args: --early }
-          - { name: both-before, mod: c53bb750c85a15cd6a848b2532d0be6de28a6c85, args: --both }
-          - { name: both, mod: c2c8a836f8f2ea3e57eda11bbeb8af62950b4cc0, args: --both }
-          - { name: whole, mod: c2c8a836f8f2ea3e57eda11bbeb8af62950b4cc0, args: "" }
+          - { name: both, mod: 5e1b6f9a99d4a9f3d610362bf371c45646e38923, args: --both }
+          - { name: whole, mod: 5e1b6f9a99d4a9f3d610362bf371c45646e38923, args: "" }
     name: start (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4
@@ -72,3 +69,21 @@ jobs:
       - name: Nothing made from the game left behind
         if: always()
         run: rm -rf game install mod out pack rel
+
+  locks:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python -m pip install -q pillow
+      - name: The mod
+        run: |
+          git clone -q --filter=blob:none https://github.com/daaki85/darksun-obsidian-edition mod
+          git -C mod checkout -q --detach 5e1b6f9a99d4a9f3d610362bf371c45646e38923
+      - name: The locks' and the saves' tests, on Windows' own files
+        run: |
+          cd mod/obsidian-edition; r=0
+          set -o pipefail; for t in lock_promise save_guards gamelock ownsaves namedsaves close_wins start_window areatest; do
+            echo "== $t"; PYTHONPATH=tests python -X utf8 -m unittest -v tests.test_$t 2>&1 | tail -150 || r=1; done; exit $r
