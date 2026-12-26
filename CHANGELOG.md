@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Beasts and people move while they stand** (both games, with the mod). A wyvern keeps its wings going where it stands and most people
+breathe; **A** stops it. With the camera still, the wide map now draws only the parts around what changed: a crowd of 15 such figures took
+half of the game's time before, and slowed its clock. **Dev**: `draw_close_views` in `runtime/wide.c`; the mod's figures are for this program alone, so
+`tools/build_mod.sh` and the build check tell its Loader so (`launch.RECOMPILED_NOW`).
+
 **The Obsidian Edition needs both games.** The mod now takes pictures from the files of both, so it starts only with *Shattered Lands* and
 *Wake of the Ravager* both on the computer, whichever one you play. The picker says which one is missing; a click asks for its folder, and a
 GOG, Steam or original disc copy will do. Nothing is started or changed until it is found, saves included. The games without the mod still need only
