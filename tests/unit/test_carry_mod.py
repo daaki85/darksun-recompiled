@@ -16,6 +16,7 @@ import carry_mod  # noqa: E402
 
 MINE = {'settings.json': '{"mine": 1}', 'Named saves/a/SAVE01.SAV': 'one ' * 9, 'Named saves (Wake of the Ravager)/b/SAVE02.SAV': 'two ' * 9}
 SAVE = 'Named saves/a/SAVE01.SAV'
+STOP = '--stop'                                 # (this file as a program: a copy to end, where there is no fork)
 CODE = {carry_mod.__file__, shutil.__file__}
 
 
@@ -29,9 +30,16 @@ class At:
             return None
         if event == 'line':
             self.lines += 1
-            if self.lines == self.n:
-                self.do()
+            if self.n and self.lines >= self.n:
+                self.act()
         return self
+
+    def act(self):
+        try:
+            self.do()
+            self.n = 0
+        except PermissionError:               # (Windows: the copy has that file open; a line later, then)
+            pass
 
     def __enter__(self):
         sys.settrace(self)
@@ -39,6 +47,8 @@ class At:
 
     def __exit__(self, *a):
         sys.settrace(None)
+        if self.n:
+            self.act()
 
 
 def put(root, files):
@@ -107,7 +117,22 @@ class CarryMod(unittest.TestCase):
                 self.assertEqual(code, int(fails), n)
                 self.assertEqual(self.files(new), {**({} if fails else MINE), SAVE: 'played here'}, (n, fails))
 
-    @unittest.skipUnless(hasattr(os, 'fork'), 'stops a process of its own')
+    def stopped(self, old, new, n, fails):
+        """The copy in a process of its own, ended there and then at its N-th line; False if it had fewer."""
+        if not hasattr(os, 'fork'):
+            return subprocess.run([sys.executable, __file__, STOP, old, new, str(n), str(int(fails))]).returncode == 9
+        pid = os.fork()
+        if not pid:
+            try:
+                self.stop(old, new, n, fails)
+            finally:
+                os._exit(0)
+        return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 9
+
+    def stop(self, old, new, n, fails):
+        with self.failing(fails):
+            self.carry(old, new, At(n, lambda: os._exit(9)))
+
     def test_a_copy_stopped_at_any_line_leaves_whole_files_and_the_next_one_is_complete(self):
         """#410, and #395 with it: the program ended there and then, its Named saves on the same drive and on another;
         and in a copy that fails at its end, so as it is taken back."""
@@ -115,14 +140,7 @@ class CarryMod(unittest.TestCase):
         for drive, fails in [(drive, False) for drive in drives] + [(None, True)]:
             for n in range(1, 100000):
                 old, new = self.folders(drive)
-                pid = os.fork()
-                if not pid:
-                    try:
-                        with self.failing(fails):
-                            self.carry(old, new, At(n, lambda: os._exit(9)))
-                    finally:
-                        os._exit(0)
-                stopped = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 9
+                stopped = self.stopped(old, new, n, fails)
                 for name, text in self.files(new).items():
                     if name in MINE:
                         self.assertEqual(text, MINE[name], (drive, n))
@@ -212,4 +230,7 @@ class CarryMod(unittest.TestCase):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:2] == [STOP]:
+        CarryMod().stop(*sys.argv[2:4], *map(int, sys.argv[4:]))
+        sys.exit()
     unittest.main()
