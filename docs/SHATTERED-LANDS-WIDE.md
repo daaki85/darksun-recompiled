@@ -142,6 +142,8 @@ clock at 96, and the crowd's clock is at 82 to 90; Wake of the Ravager's fight w
 Both games had 0 stale pixels in every check (`DS_WIDE_CHECK_STALE`).
 What the clock still lost were the timer's ticks in passes longer than 20 ms, two or three views of a crowd: they are now delivered once the pass is over,
 up to a tenth of a second's (`PIT_CATCH_UP` in `runtime/bios.c`). The slave pens' crowd went from 95 to 96, and with every processor busy from 78 to 92.
+These figures move only where the player sees them. The game knows its own 320×200 view alone, so at each redraw the program writes how much of
+the map is seen in four words at 0040:00F4h, which the mod's routine reads (`view_seen` in `runtime/wide_view.h`; mod #1718).
 
 Three gaps in that were closed later (#411, #412). The page in turn moved on at every flip, also when its 200 ms weren't over,
 so a steady rate of flips gave the same few pages every turn (at 12 a second one column of nine pages); now only a turn that is
