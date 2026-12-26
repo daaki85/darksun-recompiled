@@ -714,8 +714,10 @@ A copy of the mod you put beside the program's folder yourself, or unzip the pro
 program's folder or in it) no longer starts in the new one's place. The first OBSIDIAN EDITION button you press asks which to play:
 
 - **New version** (the one that came with the program) first copies what is yours from the old folder: the Loader's
-  settings, both **Named saves** folders, the **Journal**, `dos/RAVITEMS.GFF` and your own areas. A file the new folder
+  settings, both **Named saves** folders, the **Journal**, `dos/RAVITEMS.GFF`, `area-test-saves` and your own areas. A file the new folder
   already has is kept, and the old folder stays as it is. You are asked only once.
+  If a copy fails, none of the files is kept, the old one starts, and the next start asks again. If a map's test from the area editor
+  was cut short in the old one, it starts once more first, to put your own saves back.
 - **Old version** keeps the one you had, noted as `mod=` in `dsun.ini`. The picker then shows its version. To play the new
   one later, delete that line, and you are asked again.
 
