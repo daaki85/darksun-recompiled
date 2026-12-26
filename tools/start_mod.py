@@ -15,6 +15,7 @@ window closes. The exit code is the Loader's. dsun has named the saves' folder i
 """
 import argparse
 import contextlib
+import errno
 import itertools
 import json
 import os
@@ -225,7 +226,9 @@ def make_way(home, rel, known):
 def only_one(home):
     """One start at a time at the files of HOME."""
     os.makedirs(home, exist_ok=True)
-    with locked(os.path.join(home, STAMP + '.lock'), 60):
+    with locked(os.path.join(home, STAMP + '.lock'), 60) as alone:
+        if not alone:
+            raise OSError(errno.EBUSY, 'another start is at its files', home)
         yield
 
 
@@ -311,7 +314,9 @@ def know_folders(home, folders):
         try:
             with open(at, encoding='utf-8') as f:
                 settings = json.load(f)
-        except FileNotFoundError:
+        except FileNotFoundError:             # (not there; or a link to a drive that is off, or a drive's slip: then they stay)
+            if there(at) or 'settings.json' in os.listdir(home):
+                return
             settings = {}
         except (OSError, ValueError):
             return

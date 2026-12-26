@@ -427,7 +427,8 @@ opened any more. It is refused now, as in DOS (`controls` in `runtime/dos.c`). A
 middle left neither. What a game writes now goes to a new file, which takes the save's place in one step when it is all on the disk; until then
 the old one stays. A drive that failed once could have an older save from the game's folder put over a newer one, a rename write over a save, a deleted
 save come back, or every slot look empty: such an error is told to the game now, never taken for "there is none". A save that another
-program put in the slot meanwhile is kept beside it, as `SAVE01.SAV.other`, and a backup made of links stays as it was. If the disk is full or
+program put in the slot meanwhile is kept beside it, as `SAVE01.SAV.other`, and a backup made of links stays as it was. With the same game started twice by
+mistake, or a disk that filled up as you changed area, the next save could be made of parts of two games: now each saves its own, whole. If the disk is full or
 another program holds the file, a message asks whether to try again, and nothing of the save is lost while it waits: the games themselves said "GAME SAVED"
 to some such errors, and closed at others. The game is told the disk's real free space, and doesn't start with a saves folder that has no room for a save. **Dev**: `runtime/own_saves.h`, `runtime/new_file.h`, `tests/own_saves.c`
 ([DESIGN](docs/DESIGN.md)); the `.deleted` note holds a checksum too.
@@ -441,8 +442,8 @@ and nothing is copied while the old version plays or writes a file (#416, #427, 
 has no name another program could use until it is whole (#438, #440). Saves on a drive that isn't connected are not taken for none: a message says so, and
 Start anyway plays without them for now (#424), nor are ones whose drive goes off during the copy (#434). Folders from Windows with names in another case count too (#432). After a map's test that was cut short, the old one
 starts first, to put your own saves back (#396). With a data folder, an update no longer takes saves that wait to be put back for the mod's own files (#422),
-nor an area of yours that has the name of a new one (#436, #437). With several older ones there, the files of all of them are copied, the
-newest one's first. Keep the old one, and the picker shows its version. **Dev**: `mod_place`, `older_than_ours` (by `__version__`) and `settle_older_mod` in `runtime/main.c`, `tools/carry_mod.py`, `tools/new_file.py`;
+nor an area of yours that has the name of a new one (#436, #437). With several older ones there, all are copied or none, and
+the message says when each was last played: that one's files come first, and Old version starts it. A start with `--obsidian` asks too. Keep the old one, and the picker shows its version. **Dev**: `mod_place`, `older_than_ours` (by `__version__`) and `settle_older_mod` in `runtime/main.c`, `tools/carry_mod.py`, `tools/new_file.py`;
 `tests/unit/test_mod_beside.py`, `test_carry_mod.py`. A mod named by `mod=`, one the program is unzipped into, and a developer's checkout are used as before.
 
 ## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)
