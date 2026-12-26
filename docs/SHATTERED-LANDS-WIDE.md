@@ -15,7 +15,7 @@ A pass gets a private CPU, 1,114,112 bytes of conventional/HMA storage and a cop
 ### Helper lighting and image identification
 
 The cache holds the original palette indices. On each map flip the compositor
-reads the installed SL helper’s tail segment (header +1834) and NIGHT offset
+reads the installed SL helper's tail segment (header +1834) and NIGHT offset
 (+1901). With the pass enabled and the floor visible it remaps the entire
 world crop from the current table. The extended LIGHTNIGHT layout supplies
 five additional tables and four equipment bytes. For things 0–3 present in
@@ -30,14 +30,14 @@ it, so the wide rim has the braziers and bearers the middle has. The radii and
 tables are the helper's (the mod's `dos/light_sizes.inc`, 15 and 15 bytes
 right after the profiles; a helper of before 2026-12-08 has other bytes there
 and gets its own sizes from the program). Bands use the
-helper’s inclusive spans, draw order and original source colours. The
+helper's inclusive spans, draw order and original source colours. The
 centre, drawn by a pass too, is remapped with the rest; the UI pixels and the
 game's own marks laid over the centre keep the colours they were drawn in. Only
 the live centre (`DS_WIDE_LIVE_CENTRE=1`, or the live page shown while no
 comparison comes) shows the game's own picture, already tinted by the helper.
 
 Startup compares eight bytes at each of the five SL draw entries (just
-beyond the helper’s six-byte terrain patch at that entry). Flipping one bit in
+beyond the helper's six-byte terrain patch at that entry). Flipping one bit in
 a private test image at linear 1E5D2h disabled wide rendering and logged
 the mismatched address. Stock and #556 images passed.
 
@@ -142,6 +142,8 @@ clock at 96, and the crowd's clock is at 82 to 90; Wake of the Ravager's fight w
 Both games had 0 stale pixels in every check (`DS_WIDE_CHECK_STALE`).
 What the clock still lost were the timer's ticks in passes longer than 20 ms, two or three views of a crowd: they are now delivered once the pass is over,
 up to a tenth of a second's (`PIT_CATCH_UP` in `runtime/bios.c`). The slave pens' crowd went from 95 to 96, and with every processor busy from 78 to 92.
+These figures move only where the player sees them. The game knows its own 320×200 view alone, so at each redraw the program writes how much of
+the map is seen in four words at 0040:00F4h, which the mod's routine reads (`view_seen` in `runtime/wide_view.h`; mod #1718).
 
 Three gaps in that were closed later (#411, #412). The page in turn moved on at every flip, also when its 200 ms weren't over,
 so a steady rate of flips gave the same few pages every turn (at 12 a second one column of nine pages); now only a turn that is
@@ -150,6 +152,25 @@ further left and don't show it (in the pens a strip of 8×16 pixels changed back
 the game still loads pictures, a figure's shadow for one, which no entry shows: for a second (`SETTLE_US`) every flip draws the whole map.
 Loaded and with the menu opened and closed, the pens then had at most one stale pixel in a check (before: up to 464) and Tyr none (up to
 60,882). That pixel lies where two pages of the zoomed out map overlap. At rest the map takes the same time as before (8% in the pens).
+
+The shadows had a gap of their own (#412), which showed most with the figures that move while they stand. The Obsidian Edition's helper casts them while
+the floor is drawn, before the figures: from a figure's picture if the game has it in memory, else from that frame's shadow as last kept, or
+another frame's. The game loads no picture of a figure far from its own view, so out in the wide map a figure had none, or another step's, by
+what happened to be in memory at each pass. A pass loads the pictures itself, but in its copy of the memory, which is
+thrown away. Now `runtime/wide_shadows.h` notes what the helper keeps in the copy, and each pass begins with the shadows of the figures round its
+view, put into the helper's table in the copy (the game's own memory is never written). A view with a figure whose frame isn't known yet is
+drawn once more when the pass has learned it. Wake of the Ravager's helper keeps a frame as the figure is drawn, so each is learned at once; Shattered
+Lands' as the floor is drawn, so its floor is drawn again for it, and as the game lets go of pictures even within a pass, a frame is asked for
+three times at most (`SHADOW_TRIES`) and the nearest one known is cast till then. At rest in the pens with the dice log attached (the
+Loader switches Shattered Lands' shadows on) some 60% of the checks had stale pixels, up to 721; now 6 of 400 had, up to 18, besides the pixel above.
+Tyr had 16 of 1,010, up to 90, and now none of 1,338. It takes 17 µs of a pass's 6 ms, and 3 passes in 1,000 are drawn twice.
+
+Such a figure moves by whole dots, each two to five pixels of the screen, so its breath went up and down in jumps. In the
+picture shown, a dot of the map that changes in one of them now goes from the old colour to the new one over the time the step
+lasts, 60 to 300 ms, at the window's own rate (`runtime/wide_ease.h`, `ease_figures`): a head a dot higher slides there. The passes' map stays as
+it was drawn, and a figure that walks, strikes, turns or comes to rest changes at once (`thing_rest` says which is which, `TURN_US`), as
+does everything when the map moves. It takes no time of the game's, and the window's thread took 48 of 100 with it and 47 without, on a machine that
+draws without a graphics card (nine figures in view). `DS_WIDE_EASE=0` shows each step at once. Test: `tests/wide_ease.c`.
 
 The tick redraws, and the zoom's redraw at rest, run only while the game's
 own code runs outside its interrupts (`bios_game_level`). With the Obsidian

@@ -53,6 +53,8 @@ the check, and its self-test, before the zip is uploaded).
    helper it has none for.
    Set `commit=` in `packaging/obsidian-edition.txt` to the mod's released commit (its tag's): the
    release carries the mod at that commit, and the package fails when its helpers have no lists.
+   The mod there must have its new number (`__version__` in its `dsloader/__init__.py`). The program compares it with
+   a player's own copy: with the last release's number, it would start the old copy and not ask.
 3. The release zip rebuilt after the last change (`tools/package_release.sh`, or the workflow's
    artifact), unzipped into an empty folder and run once under Wine or Windows: each game built
    from a GOG folder on its first start (the window, the pointer at three sizes, a game started).

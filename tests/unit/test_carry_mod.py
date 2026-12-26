@@ -6,6 +6,7 @@ import errno
 import io
 import itertools
 import linecache
+import opcode
 import os
 from pathlib import Path
 import re
@@ -29,6 +30,7 @@ STOP = '--stop'                                 # (this file as a program: a cop
 OWN = re.compile(r'.+\.[0-9a-f]{12}\.tmp|carried-over\.txt(\.[0-9a-f]{12}\.new)?')
 MEMORY = '/dev/shm' if os.path.isdir('/dev/shm') else None    # (hundreds of copies, each flushed to the disk: a drive that is quick)
 carry_mod.TRIES, carry_mod.PAUSE = 2, 0.001
+RETURN = opcode.opmap['RETURN_VALUE'] if sys.version_info[:2] == (3, 12) else None
 STEP = 1 if hasattr(os, 'fork') else 7         # (Windows: a new Python for each stop takes long, so every seventh line)
 
 
@@ -40,7 +42,8 @@ class At:
     def __call__(self, frame, event, arg):
         if frame.f_code.co_filename not in (carry_mod.__file__, new_file.__file__):
             return None
-        if event == 'line':
+        # (Python 3.12 tells of a line `return a and b` a second time, once b has been asked: no moment before a line)
+        if event == 'line' and (RETURN is None or frame.f_code.co_code[frame.f_lasti] != RETURN):
             self.lines += 1
             if self.n and self.lines >= self.n:
                 self.line = linecache.getline(frame.f_code.co_filename, frame.f_lineno)
@@ -1034,6 +1037,14 @@ class CarryMod(unittest.TestCase):
         self.assertEqual((self.carry(old, new), self.files(new)), (0, MINE))
         self.assertEqual((self.carry(old, new, None, '--again'), self.noted(old, new)), (0, True))
         self.all_there({**MINE, SAVE: 'played on', 'Named saves/three.sav': 'three'}, self.files(new))
+        self.assertEqual((new / carry_mod.NOTE).read_bytes(), os.fsencode(old) + b'\n')    # (noted once)
+
+    def test_options_kept_beside_go_on_to_the_next(self):
+        """Those that a copy put beside others stayed behind at the one after it."""
+        old, new = self.folders()
+        beside = {'Older version - settings.json': 'months', 'Older version 2 - settings.json': 'spring', 'Older version - settings.json.bad': 'bad'}
+        put(old, {**beside, 'Older version - notes.txt': "none of the mod's"})
+        self.assertEqual((self.carry(old, new), self.files(new)), (0, {**MINE, **beside}))
 
     def test_an_old_folder_picked_later_comes_beside(self):
         """Its line taken out of the note: what is there stays."""

@@ -14,8 +14,8 @@ to send back when something is off.
    folder beside `dsun.exe`.
 2. Start the mod once with *Start Obsidian Edition.bat*. The Loader's window
    should say the game runs as Dark Sun Recompiled, not DOSBox. If it says
-   DOSBox, check two things before anything else: **Engine** in the Options
-   tab's **DOSBox** section (a DOSBox chosen there wins over the program), and whether the
+   DOSBox, check two things before anything else: **What runs the game**, first on
+   the Options tab (a DOSBox chosen there wins over the program), and whether the
    Loader was once told `--dosbox` (it then looks for no program). In a command
    prompt in the mod's folder, `py -3-64 -m dsloader launch --recompiled <path to dsun.exe>`
    names the program and undoes `--dosbox`.
@@ -72,6 +72,10 @@ mouse event in `dsun.log` (beside `dsun.exe`); that log settles it.
 9. **The calendar** (Obsidian Edition 2.21.6 or later). Click the date in the combat log: the game pauses and the Merchants' Calendar
    opens at today's month. Left and Right turn the months, Home goes back to today, and Escape
    (or Done) closes it and play goes on.
+10. **The mod's game menu and its pages** (Obsidian Edition 3.0.0). Press Escape on the map: the menu opens with a name beside each
+    button. Open Journal (the mouse wheel moves through the list), World map, Keys and Calendar in turn. A button lights up under the
+    pointer and sinks while the mouse is held on it, and Escape closes each page. On the world map click a place the party has been
+    to, then TRAVEL: the party arrives there with the hours gone by on the calendar.
 
 ## When something goes wrong
 

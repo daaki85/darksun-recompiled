@@ -10,6 +10,9 @@
 #include "wide_pointer.h"
 #include "wide_windows.h"
 #include "wide_things.h"
+#include "wide_shadows.h"
+#include "wide_view.h"
+#include "wide_ease.h"
 #include "host_names.h"
 #include <SDL.h>
 #include <setjmp.h>
@@ -73,6 +76,8 @@ static int glide_on = 1, glide_x, glide_y, glide_us = 33000;
 static uint64_t glide_at, last_step_at;
 static uint8_t before_shown[WIDE_H][WIDE_W], before_visible[WIDE_H][WIDE_W];
 static int before_ready;
+/* The figures that move while they stand glide from step to step (wide_ease.h). DS_WIDE_EASE=0 shows each step at once. */
+static int ease_on = 1;
 static uint32_t centre_seen;
 static uint64_t centre_passes;
 /* The last wide map frame's 320x200 picture, and
@@ -280,6 +285,8 @@ void wide_init(void)
     check_stale = getenv("DS_WIDE_CHECK_STALE") != NULL;
     const char *glide = getenv("DS_WIDE_GLIDE");
     glide_on = !(glide && !strcmp(glide, "0"));
+    const char *ease = getenv("DS_WIDE_EASE");
+    ease_on = !(ease && !strcmp(ease, "0"));
     const char *live_centre = getenv("DS_WIDE_LIVE_CENTRE");
     one_picture = !(live_centre && !strcmp(live_centre, "1"));
     unsigned load = g_game->entry_cs;
@@ -349,6 +356,9 @@ static void start_pass(CPU *cpu, int x, int y)
     pass_began_own = host_thread_us();
 }
 
+/* The game's things as CPU's memory has them (wide_things.c reads them). */
+static Things things(CPU *cpu) { return (Things){cpu, ds, ravager}; }
+
 static void call_view(recomp_fn fn, int words)
 {
     push16(&guest, guest.cs);
@@ -362,23 +372,43 @@ static int clamp(int v, int max)
     return v < 0 ? 0 : v > max ? max : v;
 }
 
-static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint8_t *pixels)
+static void draw_floor(int x, int y, int native)
 {
-    start_pass(cpu, x, y);
     push16(&guest, y);
     push16(&guest, x);
     push16(&guest, 1);
     wide_world_terrain = native;
     call_view(terrain, 3);
     wide_world_terrain = 0;
-    push16(&guest, 3);
-    push16(&guest, 1);
-    push16(&guest, y);
-    push16(&guest, x);
-    wide_world_objects = native;
-    call_view(objects, 4);
-    wide_world_objects = 0;
-    wide_vga_page(page, pixels);
+}
+
+/* The view at X, Y as the game draws it, its figures with the shadows the passes before learned (wide_shadows.h). Where one
+ * has none yet, this pass, which has loaded its picture by now, learns it, and the view is drawn once more. (Wake's helper
+ * has kept it with the figure drawn; Shattered Lands' keeps it as the floor is drawn, so the floor is drawn again for it.) */
+static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint8_t *pixels)
+{
+    Things g = things(&guest);
+    for (int again = 0; again < 2; again++) {
+        start_pass(cpu, x, y);
+        ShadowTable table = shadow_table(g, g_game->tsr_code);
+        int wanted = 0;
+        if (table.at) {
+            learn_shadows(&table);
+            wanted = lend_shadows(g, &table, x, y);
+        }
+        draw_floor(x, y, native);
+        push16(&guest, 3);
+        push16(&guest, 1);
+        push16(&guest, y);
+        push16(&guest, x);
+        wide_world_objects = native;
+        call_view(objects, 4);
+        wide_world_objects = 0;
+        wide_vga_page(page, pixels);
+        if (wanted && !again && !ravager) draw_floor(x, y, native);
+        if (table.at) learn_shadows(&table);
+        if (!wanted || !found_shadows()) break;
+    }
 }
 
 /* Copy the entire usable part of this page. In a diagonal move the
@@ -489,9 +519,6 @@ static Box figure_box(int x, int y)
 {
     return (Box){x-FIGURE_LEFT, y-FIGURE_UP, x+FIGURE_RIGHT, y+FIGURE_DOWN};
 }
-
-/* The game's things as CPU's memory has them (wide_things.c reads them). */
-static Things things(CPU *cpu) { return (Things){cpu, ds, ravager}; }
 
 static int read_figures(CPU *cpu, Figure *out)
 {
@@ -1200,7 +1227,36 @@ static struct {
     uint32_t palette[256];
     int screen, region, camera_x, camera_y, pw, ph;
     WidePointer pointer;
+    struct { Box box; uint16_t ms; } eased[RAV_THINGS_MAX];     /* (0 ms: a figure on its way, whose dots change at once) */
+    int eased_count;
 } picture;
+
+/* The figures that move while they stand, for the window (wide_ease.h): where each may change the map, and how long
+ * its step lasts; after them those on their way, who may pass before them. (There is room round the frame: the last one may
+ * have been wider or taller, as a wing beat's are, and the shadow falls to the right and down.) A figure that comes to rest
+ * or turns takes its new stance at once, never through a mix of two: for TURN_US, by when the map shows it. */
+enum { TURN_US = 300000 };
+static void publish_eased(CPU *cpu)
+{
+    static struct { unsigned stance; uint64_t since; } stood[RAV_THINGS_MAX];
+    picture.eased_count = 0;
+    if (!ease_on || picture.screen != 1) return;
+    uint64_t now = host_us();
+    for (int busy = 0; busy < 2; busy++) for (unsigned n = 0; n < RAV_THINGS_MAX; n++) {
+        ThingRest rest = thing_rest(things(cpu), n);
+        if (!busy && (rest.how != THING_IDLE || rest.stance != stood[n].stance)) {
+            stood[n].stance = rest.how == THING_IDLE ? rest.stance : 0;
+            stood[n].since = now;
+        }
+        int glides = rest.how == THING_IDLE && now - stood[n].since >= TURN_US;
+        if (busy ? glides || (rest.how != THING_BUSY && rest.how != THING_IDLE) : !glides) continue;
+        ThingPlace p = thing_place(things(cpu), n);
+        picture.eased[picture.eased_count].box = busy ? (Box){p.x, p.y, p.x+p.w, p.y+p.h}
+                                                      : (Box){p.x-p.w/2, p.y-p.h/2, p.x+p.w+p.h, p.y+p.h*3/2};
+        picture.eased[picture.eased_count++].ms = busy ? 0 : rest.ms < EASE_LEAST_MS ? EASE_LEAST_MS :
+                                                  rest.ms > EASE_MOST_MS ? EASE_MOST_MS : rest.ms;
+    }
+}
 
 static void publish_picture(CPU *cpu)
 {
@@ -1211,6 +1267,7 @@ static void publish_picture(CPU *cpu)
     picture.region = mem_read16(cpu, ds, region_offset);
     picture.camera_x = (int16_t)mem_read16(cpu, ds, camera);
     picture.camera_y = (int16_t)mem_read16(cpu, ds, camera+2);
+    publish_eased(cpu);
     picture.pointer = completed;
     picture.pointer.seen = completed.have_shape && !mem_read16(cpu, ds, ravager ? 0x332C : 0x3C46)
                            && mem_read16(cpu, ds, pointer_pos+0x40) != 0xffff;
@@ -1348,6 +1405,7 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
     map.camera_y = y;
     map.region = region;
     map.page = page;
+    if (!failure) view_seen(cpu, inset_x, inset_y, crop_w, crop_h);   /* (the figures the mod moves while they stand) */
     if (stats && drawn) fprintf(stderr, "[wide] region=%x camera=%d,%d pages=%d us=%llu %s%s\n",
         region,x,y,pages,(unsigned long long)(host_us()-start),failure ? failure : "ok",
         ui ? "" : tick ? " figures" : " zoom");
@@ -2055,21 +2113,65 @@ static void block(uint32_t *rgba, int x, int y, int size, uint32_t colour)
         for (int c = 0; c < size; c++) rgba[(y+r)*WIDE_OUTPUT_W+x+c] = colour;
 }
 
-static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t *live,const uint8_t *pointer)
+/* The color of the map's dot at X, Y, by number (-1: outside the map). */
+static inline int world_index(int x,int y,const uint8_t *live,const uint8_t *pointer)
 {
-    uint32_t colour = map.visible[y][x] ? pal[night ? lit[y][x] : map.world[y][x]] : 0xFF000000;
+    int colour = map.visible[y][x] ? night ? lit[y][x] : map.world[y][x] : -1;
     if (x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200) {
         int i = (y-inset_y)*320 + x-inset_x;
         if (!map.ui[i] && !pointer[i] && !centre_from_pass && (!one_picture || live_fallback))
-            colour = pal[live[i]];
+            colour = live[i];
     }
     if (one_picture && overlay_valid && !live_fallback) {
         int ox = x - overlay_x, oy = y - overlay_y;
         /* (not where the game's pointer is now: ours is drawn there, as over the live centre) */
         int i = oy*320+ox;
         if (ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[i] && (!map.ui[i] || box[i]) && !pointer[i])
-            colour = pal[overlay_colour[i]];
+            colour = overlay_colour[i];
     }
+    return colour;
+}
+
+/* How long the map's dots take to change now, in 4 ms (0: at once), and what each shows (wide_ease.h). */
+static uint8_t ease_time[WIDE_H][WIDE_W];
+static EaseDot eased_dots[WIDE_H][WIDE_W];
+static uint16_t ease_now, ease_picture;
+
+/* The next picture's: what stands where, in the map as it is now. The dots begin afresh with another view of it. */
+static void ease_figures(void)
+{
+    static int shown[5];
+    static Box marked[RAV_THINGS_MAX];
+    static int marks;
+    const int view[5] = {world_left, world_top, zoom, map.region, night};
+    ease_picture += memcmp(shown, view, sizeof view) ? 2 : 1;
+    memcpy(shown, view, sizeof shown);
+    ease_now = (uint16_t)(host_us()/1000);
+    for (int i = 0; i < marks; i++)
+        for (int y = marked[i].y0; y < marked[i].y1; y++) memset(ease_time[y]+marked[i].x0, 0, marked[i].x1-marked[i].x0);
+    marks = 0;
+    for (int i = 0; i < picture.eased_count; i++) {
+        Box b = picture.eased[i].box;
+        b = (Box){b.x0-world_left, b.y0-world_top, b.x1-world_left, b.y1-world_top};
+        if (b.x0 < 0) b.x0 = 0;
+        if (b.y0 < 0) b.y0 = 0;
+        if (b.x1 > crop_w) b.x1 = crop_w;
+        if (b.y1 > crop_h) b.y1 = crop_h;
+        if (b.x0 >= b.x1 || b.y0 >= b.y1) continue;
+        /* (where two stand close the quicker one's time counts: at the slower one's its wings would never be there. The ones on
+         * their way come last: 0) */
+        uint8_t takes = (uint8_t)(picture.eased[i].ms/4);
+        for (int y = b.y0; y < b.y1; y++) for (int x = b.x0; x < b.x1; x++)
+            if (!takes || !ease_time[y][x] || takes < ease_time[y][x]) ease_time[y][x] = takes;
+        marked[marks++] = b;
+    }
+}
+
+static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t *live,const uint8_t *pointer,int ease)
+{
+    int index = world_index(x, y, live, pointer);
+    uint32_t colour = index < 0 ? 0xFF000000 : !ease || !ease_time[y][x] ? pal[index] :
+        ease_dot(&eased_dots[y][x], (uint8_t)index, ease_time[y][x]*4u, ease_now, ease_picture, pal);
     if (labels_on && x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200) {
         int i = (y-inset_y)*320 + x-inset_x;
         if (labels[i] && !map.ui[i] && !pointer[i]) colour = pal[labels[i]-1];
@@ -2098,6 +2200,7 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
     }
     int gx = 0, gy = 0;
     if (!dim) glide_offset(&gx, &gy);
+    if (!dim) ease_figures();
     if (gx || gy) { glide_world(rgba, pal, live, pointer, gx, gy); return; }
     int previous = -1;
     for (int row = 0; row < WIDE_OUTPUT_H; row++) {
@@ -2110,7 +2213,7 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
                 unsigned index = night ? lit[y][x] : map.world[y][x];
                 unsigned colour = backdrop && map.visible[y][x] ? world_palette[index] : 0;
                 line[x] = 0xff000000|((colour>>1)&0x007f7f7f);
-            } else line[x] = world_pixel(x,y,pal,live,pointer);
+            } else line[x] = world_pixel(x,y,pal,live,pointer,1);
         }
         for (int x = 0; x < WIDE_OUTPUT_W; x++) dst[x] = line[column[x]];
     }
@@ -2133,7 +2236,7 @@ static void glide_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
         previous = y;
         for (int x = -PAD; x < crop_w + PAD; x++) {
             uint32_t colour = 0xFF000000;
-            if (x >= 0 && x < crop_w && y >= 0 && y < crop_h) colour = world_pixel(x,y,pal,live,pointer);
+            if (x >= 0 && x < crop_w && y >= 0 && y < crop_h) colour = world_pixel(x,y,pal,live,pointer,0);
             else if (before_ready) {
                 int bx = x + glide_x, by = y + glide_y;
                 if (bx >= 0 && bx < crop_w && by >= 0 && by < crop_h && before_visible[by][bx])
