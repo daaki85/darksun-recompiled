@@ -168,6 +168,14 @@ uint8_t pit_read(uint16_t port);
 void irq_poll(CPU *cpu);                         /* deliver what is pending */
 void irq_if_on(CPU *cpu);                        /* deliver what is pending, if interrupts are on */
 extern int g_irq_held;                           /* one waits for the guest to turn its interrupts on */
+void recomp_tick_timed(CPU *cpu);                /* a poll, when a millisecond has passed since the last of these */
+/* At every lifted function's entry, the program's ENTERED-th: a timed poll every 32nd, and one held is looked
+ * at on every entry, those 32nds too (in a loop of 64 entries they can be the only ones with interrupts on). */
+static inline void irq_at_entry(CPU *cpu, unsigned long entered)
+{
+    if (!(entered & 31)) recomp_tick_timed(cpu);
+    if (g_irq_held) irq_if_on(cpu);
+}
 
 /* VGA */
 void vga_init(void);

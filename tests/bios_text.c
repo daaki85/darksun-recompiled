@@ -127,6 +127,18 @@ static unsigned driver_loop(unsigned ms, int first)
     }
     return cpu.mem[0x46C] | cpu.mem[0x46D] << 8;
 }
+/* And after a second of a loop of 64 function entries (1 ms) with no tick in it, interrupts on at the ON-th alone */
+static unsigned entry_loop(unsigned on)
+{
+    static unsigned long entered;
+    ticks(1000, 0, 0);
+    for (unsigned i = 0; i < 64000; i++) {
+        if (++entered % 64 == on) cpu.flags |= FLAG_IF; else cpu.flags &= ~FLAG_IF;
+        if (!(entered % 32)) clock_us += 500;
+        irq_at_entry(&cpu, entered);
+    }
+    return cpu.mem[0x46C] | cpu.mem[0x46D] << 8;
+}
 static void mouse_to(uint16_t x, uint16_t y) { set_x = set_y = -1; mouse(4, x, y); }
 
 int main(void)
@@ -274,6 +286,7 @@ int main(void)
     n = ticks(120, 1000, 1000);
     assert(n >= 119 && n <= 121);
     for (int first = 1; first <= 10; first++) { n = driver_loop(1000, first); assert(n >= 980 && n <= 1001); }   /* (a second, less a poll's 20 ms) */
+    for (unsigned on = 0; on < 64; on++) { n = entry_loop(on); assert(n >= 980 && n <= 1001); }
     puts("BIOS text tests passed");
     return 0;
 }
