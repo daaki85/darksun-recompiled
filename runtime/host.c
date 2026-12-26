@@ -17,6 +17,7 @@
 #include "wide_creation.h"
 #include "build.h"
 #include "pointer_test.h"
+#include "pad.h"
 #include <SDL.h>
 #include <stdarg.h>
 #include <stdlib.h>
@@ -561,6 +562,21 @@ static void tell_fatal(SDL_Window *win, int headless)
                 "* Start it again and load your last save.", log_path());
 }
 
+/* What the game shows, for a controller's buttons (pad.c): the games' own words, read as the wide view and the
+ * mod's Loader read them (wide.c's screen_offset and whose_turn). */
+static PadLook pad_look(TitleBar *bar, int w, int h)
+{
+    PadLook look = { .place = PAD_GAME, .area = game_picture(bar, w, h, NULL) };
+    int sequel = !strncmp(g_game->tag, "ds2", 3);
+    if (!g_cpu || (!sequel && strncmp(g_game->tag, "ds1", 3))) return look;   /* (the party transfer is neither) */
+    uint16_t ds = (uint16_t)(g_game->entry_cs + (sequel ? 0x47E0 : 0x4356));
+    look.mod = g_game->tsr_cs != 0;
+    look.map = mem_read16(g_cpu, ds, sequel ? 0x0DAB : 0x0BC9) == 1;
+    look.fight = look.map && mem_read16(g_cpu, (uint16_t)(g_game->entry_cs + (sequel ? 0x3C10 : 0x377E)), 0x19) != 0;
+    look.leader = mem_read16(g_cpu, ds, sequel ? 0x426D : 0x4979) & 3;
+    return look;
+}
+
 int host_run(int headless, double seconds, const char *shots, const char *input)
 {
     g_headless = headless;
@@ -649,7 +665,9 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         if (!headless && !g_mb) calendar_poll(ren,&bar);
         double now = host_us() / 1e6;
         SDL_Event e;
-        while (SDL_PollEvent(&e)) {
+        PadLook pad = {0};
+        if (win) pad = pad_look(&bar, showing_wide ? WIDE_OUTPUT_W : pw, showing_wide ? WIDE_OUTPUT_H : pw*3/4);
+        while (pad_poll(win, &pad, &e)) {
             ptest_raw(&e, showing_wide ? WIDE_OUTPUT_W : pw, showing_wide ? WIDE_OUTPUT_H : pw*3/4);
             if (win && game_event(&bar,&e,showing_wide ? WIDE_OUTPUT_W : pw,
                                   showing_wide ? WIDE_OUTPUT_H : pw*3/4,0)) {

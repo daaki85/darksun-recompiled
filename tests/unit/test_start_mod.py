@@ -25,6 +25,8 @@ print('the Loader speaks', flush=True)
 sys.exit(int(open('exit').read()) if os.path.exists('exit') else 0)
 '''
 
+OBJECTS = {'ds1': 'SEGOBJEX.GFF', 'ds2': 'OBJEX.GFF'}            # (each game's objects: what tells its copy)
+
 
 class Case(unittest.TestCase):
     def setUp(self):
@@ -37,8 +39,7 @@ class Case(unittest.TestCase):
         self.put(self.mod, {'SOURCE.txt': 'one', 'dsloader/__main__.py': LOADER, 'dsloader/__init__.py': '', 'areas/old.json': '{}'})
         self.games = {tag: self.root / tag for tag in ('ds1', 'ds2')}
         for tag, size in (('ds1', 611408), ('ds2', 634416)):
-            self.games[tag].mkdir()
-            (self.games[tag] / 'DSUN.EXE').write_bytes(b'\0' * size)
+            self.put(self.games[tag], {'DSUN.EXE': '\0' * size, OBJECTS[tag]: 'x', 'RESOURCE.GFF': 'x'})
 
     def put(self, root, files):
         for name, text in files.items():
@@ -198,16 +199,16 @@ class Start(Case):
 
     def disc(self):
         disc = self.root / 'disc'
-        self.put(disc, {'DSUN.EXE': 'another version', 'OBJEX.GFF': 'x'})
+        self.put(disc, {'DSUN.EXE': 'another version', 'OBJEX.GFF': 'x', 'RESOURCE.GFF': 'x'})
         return disc
 
-    def without_the_loader(self, *picked):
+    def without_the_loader(self, *picked, played='ds1'):
         """--mod with a screen but no window to be had, a folder chooser that answers PICKED in turn: what the log says."""
-        self.put(self.mod, {'dos/DSUNLOG.EXE': 'x'})
+        self.put(self.mod, {'dos/DSUNLOG.EXE': 'x', 'dos/DSUNLOG2.EXE': 'x'})
         self.put(self.root, {'answers': ''.join(f'{p}\n' for p in picked),
                              'bin/zenity': f'#!/bin/sh\nhead -n 1 "{self.root}/answers"\nsed -i 1d "{self.root}/answers"\n'})
         (self.root / 'bin/zenity').chmod(0o755)
-        self.run_it('--mod', str(self.mod), f"--game={self.games['ds1']}", '--build-only', DISPLAY=':0',
+        self.run_it('--mod', str(self.mod), f"--game={self.games[played]}", '--build-only', DISPLAY=':0',
                     SDL_VIDEODRIVER='missing-test-driver', PATH=f"{self.root}/bin:{os.environ['PATH']}")
         return (self.data / 'dsun.log').read_text()
 
@@ -223,9 +224,39 @@ class Start(Case):
         self.assertIn(f'ds2files={disc}', (self.data / 'dsun.ini').read_text())
         self.assertNotIn('needs both games', self.without_the_loader())  # (remembered)
 
+    def test_a_program_left_behind_is_not_the_other_game(self):
+        """#387: the rest of the game moved away, its DSUN.EXE left in the folder remembered: both ways round."""
+        for played, other, name in (('ds1', 'ds2', 'Wake of the Ravager'), ('ds2', 'ds1', 'Shattered Lands')):
+            with self.subTest(played=played):
+                moved = self.root / 'moved' / other
+                for gone in (OBJECTS[other], 'RESOURCE.GFF'):            # (either file missing is enough)
+                    self.put(self.data, {'dsun.ini': f'{other}={self.games[other]}\n'})
+                    whole = self.games[other] / gone
+                    whole.rename(self.root / 'aside')
+                    self.run_it('--obsidian', f'--game={self.games[played]}')
+                    self.assertIsNone(self.started()['other'])
+                    log = self.without_the_loader(played=played)
+                    self.assertIn(f"Obsidian Edition needs both games: {name} isn't found", log)
+                    self.assertNotIn("the mod's files from", log)
+                    (self.root / 'aside').rename(whole)
+                (self.games[other] / OBJECTS[other]).unlink()
+                self.put(moved, {'DSUN.EXE': (self.games[other] / 'DSUN.EXE').read_text(), OBJECTS[other]: 'x', 'RESOURCE.GFF': 'x'})
+                self.assertIn("the mod's files from", self.without_the_loader(moved, played=played))
+                self.assertIn(f'{other}={moved}\n', (self.data / 'dsun.ini').read_text())
+                self.run_it('--obsidian', f'--game={self.games[played]}')
+                self.assertEqual(self.started()['other'], str(moved))
+                self.put(self.games[other], {OBJECTS[other]: 'x'})
+
+    def test_a_whole_copy_in_the_usual_place_beats_a_program_left_behind(self):
+        (self.games['ds2'] / 'OBJEX.GFF').unlink()
+        self.put(self.data, {'dsun.ini': f"ds2={self.games['ds2']}\n"})
+        gog = self.root / 'GOG Games/Dark Sun Wake of the Ravager'
+        self.put(gog, {'DSUN.EXE': '\0' * 634416, 'OBJEX.GFF': 'x', 'RESOURCE.GFF': 'x'})
+        self.run_it('--obsidian', f"--game={self.games['ds1']}")
+        self.assertEqual(self.started()['other'], str(gog))
+
     def test_the_folder_the_loader_has_is_kept(self):
         self.put(self.mod, {'dos/DSUNLOG.EXE': 'x'})
-        self.put(self.games['ds2'], {'OBJEX.GFF': 'x'})
         self.run_it(f"--game={self.games['ds1']}", '--cd', str(self.mod / 'dos'), '--build-only', DISPLAY=':0',
                     SDL_VIDEODRIVER='missing-test-driver', DS_OTHER_GAME=str(self.games['ds2']))
         self.assertIn(f"ds2={self.games['ds2']}", (self.data / 'dsun.ini').read_text())

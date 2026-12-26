@@ -174,8 +174,9 @@ to carry (no nasm, no helper source) the builder warns, and the program shows **
 The Obsidian Edition needs both games installed, whichever one is played (`main.c`, "the Obsidian Edition needs
 both games"). Its Loader checks and asks (`dsloader/bothgames.py`); this program passes the folder it knows as
 `DS_OTHER_GAME`, and the Loader passes back the one it has when it starts the game, which `dsun.ini` keeps. A copy
-the program can't play counts too, known by DSUN.EXE with SEGOBJEX.GFF (Shattered Lands) or OBJEX.GFF (Wake of the
-Ravager), and is kept as `ds1files=` or `ds2files=`. A start without the Loader (`--mod`, or the picker when the
+the program can't play counts too and is kept as `ds1files=` or `ds2files=`. Every folder found must hold DSUN.EXE,
+RESOURCE.GFF and SEGOBJEX.GFF (Shattered Lands) or OBJEX.GFF (Wake of the Ravager): a program left behind when the
+rest was moved isn't the game (`holds_copy`, #387). A start without the Loader (`--mod`, or the picker when the
 Loader can't run) asks by itself (`ask_other_game`). A run with `--headless` is not checked, nor is a game without
 the mod.
 
@@ -613,6 +614,10 @@ per-function constant.)
   off, and its rule-gated code (the creation screen's weapon window and
   psionic picks, among much else) never runs: the convergence and the
   suite set the Loader's defaults (`game.rules_from_settings`).
+- `DS_PAD_PLAY="SECONDS:STEP ..."`: a pretend game controller plays the steps, counted from the first window's opening, in every
+  window, the picker and the mod's pages included (`play` in `runtime/pad.c`). A step: `a`, `dpup/500` (a button by SDL's name, held
+  that many ms, 120 without), `righty=100` (an axis put there, in hundredths, and left), `go=640,400` (the left stick steers the
+  pointer to that point of the window). `DS_CONTROLLER=0` reads no controller.
 - `DS_DIV0_TRACE=1`: a divide error's line adds the call chain. `DS_DIALOG_SHOT=<file.bmp>`: saves a
   picker message's picture and closes it; `DS_PROGRESS_SHOT=<file.bmp>`: saves the build window's
   picture at each update (`DS_DIALOG_SHOT` too when this is not set). `tests/unit/test_build_meter.py`

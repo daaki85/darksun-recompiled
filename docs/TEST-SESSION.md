@@ -14,8 +14,8 @@ to send back when something is off.
    folder beside `dsun.exe`.
 2. Start the mod once with *Start Obsidian Edition.bat*. The Loader's window
    should say the game runs as Dark Sun Recompiled, not DOSBox. If it says
-   DOSBox, check two things before anything else: **Engine** in the Options
-   tab's **DOSBox** section (a DOSBox chosen there wins over the program), and whether the
+   DOSBox, check two things before anything else: **What runs the game**, first on
+   the Options tab (a DOSBox chosen there wins over the program), and whether the
    Loader was once told `--dosbox` (it then looks for no program). In a command
    prompt in the mod's folder, `py -3-64 -m dsloader launch --recompiled <path to dsun.exe>`
    names the program and undoes `--dosbox`.

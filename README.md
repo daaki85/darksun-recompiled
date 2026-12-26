@@ -64,7 +64,7 @@ Coin at the leader's neck lights the cobbles around the party and the corner of 
   the map, and a click on the extra map walks the party there. The inventory, shops, conversations and, with the mod,
   character creation have wide layouts of their own. `DS_WIDE=0` brings back the original 4:3 picture.
 - **Play with a game controller** in both games, from 0.3.0: Xbox, PlayStation and most others, and a handheld's own.
-  *With a controller* in [the player's guide](docs/PLAYING.md) says what each button does.
+  [With a controller](docs/PLAYING.md#with-a-controller) says what each button does.
 - **The [Obsidian Edition](https://github.com/daaki85/darksun-obsidian-edition) mod**, with its kits, rules, outfits, dice
   log and window as in DOSBox, and its combat log drawn over the wide view.
 - **Day and night, and lights**, with the mod: the map darkens with the game's clock, and torches, lanterns, fires and
@@ -85,7 +85,8 @@ Edition 2.22.0:
 - Both games can be played with a game controller.
 - The mod's new screens open over the game here too: its game menu, the Journal, a world map to travel by and the
   ADD list with a card of the character.
-- Arrows, thrown weapons and spell bolts are seen in flight, and the wide view stays on when the computer is busy.
+- Arrows, thrown weapons and spell bolts are seen in flight, and the wide view stays on in fights and when the computer is
+  busy.
 - The game's window has a Dark Sun title bar.
 
 [Its notes](https://github.com/daaki85/darksun-recompiled/blob/main/docs/releases/v0.3.0-alpha.md) have the rest.

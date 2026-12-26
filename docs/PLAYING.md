@@ -157,7 +157,7 @@ game's data files from your GOG installation as it plays.
 - **Windows 10 or 11, 64-bit**, or an x86-64 Linux (what Linux needs is
   [below](#installing-on-linux)). There is no macOS
   build.
-- A mouse. The games are played with the mouse and a few keys.
+- A mouse, or [a game controller](#with-a-controller) (from 0.3.0). The games are played with the mouse and a few keys.
 - About 150 MB free beside the program for both games and the party transfer (nearly 60 MB
   for each game), and as much again or more for the mod's two.
 
@@ -490,6 +490,55 @@ music and without the CD's speech and scenes.)
 - **Speed**: the game runs at the pace of the original's timers (its 18.2 Hz
   clock and the music's 120 Hz timer), not as fast as the computer can.
 
+### With a controller
+
+From 0.3.0 both games, with the Obsidian Edition or without, can be played with a game controller: Xbox, PlayStation
+and most others, and the built-in one of a handheld such as the ROG Ally or the Steam Deck. Plug it in before or while you play; there
+is nothing to switch on. The mouse and the keys go on working beside it. The names below are an Xbox controller's.
+
+| Control | On the map | In a fight | In a window |
+|---|---|---|---|
+| Left stick | moves the pointer | the same | the same |
+| A | left click: walk there, talk, press a button | left click | left click |
+| X | right click: the next pointer | the same | right click |
+| B | Escape | Escape | closes it |
+| Y | inventory | attack the enemy picked (with the mod) | |
+| D-pad | walks, a step at a time or held | moves the pointer a little | the same |
+| LB, RB | the leader before, after | the enemy before, after | |
+| LT held | shows what can be used (with the mod) | the same | |
+| Right stick | scrolls the map | the same | turns a page's list |
+| Left stick, right stick pressed | zoom out, in | the same | |
+| Start | the game menu | the same | |
+| Back | the area map | the same | |
+
+With **RT held** the buttons do the less frequent things:
+
+| Control | On the map or in a window | In a fight |
+|---|---|---|
+| A, B | answer Y (yes), N (no) | the same |
+| X | take all, while looting | guard |
+| Y | sell plain gear, in a shop | wait |
+| LB | quick save (without the mod, the save window) | take the move back |
+| RB | the load window | the end of move menu |
+| D-pad up, right, left, down | cast a spell, USE, character, the combat log (without the mod, effects) | the same |
+| Start, Back | Enter, Space | the same (Space takes the party off computer control) |
+
+In the program's own windows (the picker, the question before the first build) the D-pad moves between the buttons, A
+presses the lit one, and B goes back. Names still need a keyboard: when you make a character, the game's own
+name can stay.
+
+On [the mod's own pages](#while-you-play) (the Journal, the world map, the calendar, Keys) the D-pad does what the arrow
+keys do, and the right stick turns the page's list. A clicks if you moved the stick last, and is Enter otherwise.
+Start is Enter too, and B closes the page. The other buttons do nothing there.
+
+- **ROG Ally**: set **Control Mode** to **Gamepad** in the Command Center. In its Desktop mode the Ally turns its
+  buttons into a mouse and keys of its own, and in Auto it may choose that mode for a game it doesn't know.
+- **Through Steam**: choose the **Gamepad** template in Steam's controller settings for the game, or both Steam and the
+  program would move the pointer.
+- **Settings**, lines of `dsun.ini` beside the program: `controller=0` switches it off, `controllerspeed=50` to `200` is
+  the pointer's speed (`100` at first), and `controllerswap=1` swaps A and B. `DS_CONTROLLER=0|1` goes before the
+  first of them.
+
 ## Saving and loading
 
 **To save and play on**, press **F1** on the map, in either game: the save window opens. Pick a slot and name
@@ -713,7 +762,7 @@ helper. Two ways to play from then on:
   program instead of DOSBox, with its dice log and window attached as usual,
   when it has one: the program last named with `--recompiled`, or else
   `dsun.exe` found in its folder, or in a `darksun-recompiled...` folder beside it. Two things make it start an
-  emulator instead. A DOSBox chosen under **Engine** in its Options tab's **DOSBox** section
+  emulator instead. A DOSBox chosen under **What runs the game**, first on its Options tab,
   wins over a program found. And `py -3-64 -m dsloader launch --dosbox`, in
   a command prompt in the mod's folder, is remembered: the Loader looks for
   no program until one is named again with `py -3-64 -m dsloader launch
