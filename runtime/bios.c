@@ -12,6 +12,7 @@
 #include "wide.h"
 #include "calendar.h"
 #include "wide_creation.h"
+#include "wide_view.h"
 #include "xms.h"
 #include "ivt.h"
 #include "rtc.h"
@@ -523,6 +524,7 @@ void bios_init(CPU *cpu)
     m[BDA(0x63)] = 0xD4; m[BDA(0x64)] = 0x03;            /* CRTC at 3D4 */
     m[BDA(0x60)] = 0x07; m[BDA(0x61)] = 0x06;            /* the cursor: lines 6-7, shown */
     { uint8_t *v = bios_text_mem(cpu); for (int i = 0; i < 80 * 25; i++) { v[i * 2] = ' '; v[i * 2 + 1] = 0x07; } }
+    view_seen(cpu, 0, 0, 320, 200);                      /* (till the wide map says more) */
     memcpy(&m[0xFFFF5], "01/01/92", 8);
     m[0xFFFFE] = 0xFC;                                   /* an AT */
 }
