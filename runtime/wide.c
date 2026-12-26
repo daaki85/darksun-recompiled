@@ -19,6 +19,7 @@
 
 typedef struct {
     int camera_x, camera_y, region, page, ready;
+    int partial;                 /* (a tick's pass gave up: whole pages, but not all of one moment. The next flip draws it all) */
     int var_x, var_y;            /* (the game's camera variable at that flip) */
     unsigned sequence;
     uint8_t world[WIDE_H][WIDE_W], visible[WIDE_H][WIDE_W];
@@ -126,6 +127,25 @@ void wide_frame_scope(int kind)
         if (!frame_depth++) { frame_kind = kind; frame_start = host_us(); }
     } else if (frame_depth && !--frame_depth) frame_start = 0;
 }
+/* The game is putting a picture in its memory (PORT_PICTURE_STORE; tools/lift.py says where). When the
+ * memory is full it lets old pictures go and moves the others down over the gaps, and only then puts
+ * their addresses right. A tick can fall in between, and a map pass begun there on a copy of that moment
+ * drew a figure from another picture's bytes: its rows had no end, and the pass ran for its whole half
+ * second (a fight's blow or kill, whose new pictures need the room; both games). So no tick draws the
+ * map in there; one a moment later does. A flip never comes from in there, so it ends a count that a
+ * routine left on its way out of an error would keep. */
+static int store_depth;
+void wide_store_scope(int on)
+{
+    if (wide_drawing) return;                /* (a pass's own, on its copy) */
+    if (on) store_depth++;
+    else if (store_depth) store_depth--;
+}
+
+/* Whether a tick may draw the map now. */
+static int pass_resting(void);
+static int tick_may_draw(void) { return bios_game_level() && !store_depth && !pass_resting(); }
+
 static _Thread_local unsigned sampled_sequence;
 
 unsigned wide_presented_sequence(int wide)
@@ -818,7 +838,7 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
      * so there it draws as Shattered Lands does: the uncovered strip, the
      * pages of figures that moved or changed, and one page in turn every
      * flip, which keeps still figures' poses within nine flips.) */
-    int must = rezoom || !map.ready || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
+    int must = rezoom || !map.ready || map.partial || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
     int full = must || (ravager && !rim_hz && !tick && cols*rows <= 4);
     thin_poses = ravager && cols*rows > 4;
     if (!full && (dx || dy)) {
@@ -1138,11 +1158,26 @@ static void owe_map(CPU *cpu, int x, int y, int region, int page)
     owed.var_y = (int16_t)mem_read16(cpu, ds, camera+2);
 }
 
+/* The last whole map and where it lies in its crop, kept while a pass draws over it: one that gives up
+ * leaves half a map, maybe at another zoom or place, and the old one is put back. */
+static void keep_map(int restore)
+{
+    static uint8_t world[WIDE_H][WIDE_W], visible[WIDE_H][WIDE_W], kept_lit[WIDE_H][WIDE_W];
+    static int was[8];
+    int *now[] = { &zoom, &crop_w, &crop_h, &world_left, &world_top, &inset_x, &inset_y, &night };
+    for (int i = 0; i < 8; i++) if (restore) *now[i] = was[i]; else was[i] = *now[i];
+    memcpy(restore ? map.world : world, restore ? world : map.world, sizeof world);
+    memcpy(restore ? map.visible : visible, restore ? visible : map.visible, sizeof visible);
+    if (night) memcpy(restore ? lit : kept_lit, restore ? kept_lit : lit, sizeof lit);
+}
+
 /* The map pages (and with ui the interface layers) from the game's state
  * now, on a private copy of it. Called with the lock held. */
 static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tick)
 {
     pages = 0;
+    int kept = !tick && retained && map.region == region;
+    if (kept) keep_map(0);
     int budget = g_recomp_tick_budget, interrupt_depth = g_in_int;
     uint16_t enter_ip = recomp_enter_ip;
     uint64_t start = stats ? host_us() : 0;
@@ -1166,9 +1201,17 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
     g_in_int = interrupt_depth;
     g_recomp_tick_budget = budget;
     /* A tick's pass that gave up leaves the cache as the last redraw
-     * drew it: keep showing it, and draw it all at the next flip. */
+     * drew it: keep showing it, and draw it all at the next flip. A flip's
+     * leaves the map to the plain picture, and the last whole one, if it is
+     * this area's, to dim behind a window that opens meanwhile (a talk box
+     * stood on black). */
     int abandoned_tick = tick && failure;
-    if (!abandoned_tick) map.ready = retained = !failure;
+    map.partial = failure != NULL;
+    if (!abandoned_tick) {
+        map.ready = !failure;
+        retained = !failure || kept;
+        if (failure && kept) keep_map(1);
+    }
     if (failure) {
         owe_map(cpu, x, y, region, page);
         owed.rest = !owed.rest ? PASS_REST_US : owed.rest < PASS_REST_MOST_US/2 ? 2*owed.rest : PASS_REST_MOST_US;
@@ -1178,7 +1221,7 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
     if (stats && ravager) map.sequence = SDL_AtomicGet(&flip_sequence);
     map.camera_x = x;
     map.camera_y = y;
-    map.region = abandoned_tick ? -1 : region;
+    map.region = region;
     map.page = page;
     if (stats && drawn) fprintf(stderr, "[wide] region=%x camera=%d,%d pages=%d us=%llu %s%s\n",
         region,x,y,pages,(unsigned long long)(host_us()-start),failure ? failure : "ok",
@@ -1193,29 +1236,21 @@ static SDL_atomic_t zoom_asked_ms;
 static void zoom_when_still(CPU *cpu)
 {
     int wanted = SDL_AtomicGet(&zoom_wanted);
-    if (wanted == zoom || wanted == zoom_tick_failed || !bios_game_level() || pass_resting()) return;
+    if (wanted == zoom || wanted == zoom_tick_failed || !tick_may_draw()) return;
     unsigned asked = (unsigned)SDL_AtomicGet(&zoom_asked_ms);
     if ((unsigned)(host_us()/1000) - asked < 100) return;
     int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
     int region = mem_read16(cpu, ds, region_offset);
     game_lock(__func__);
-    if (map.ready && !fallback && mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
+    if (map.ready && !map.partial && !fallback && mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
         x == map.var_x && y == map.var_y && region == map.region) {
         x = map.camera_x; y = map.camera_y;
-        /* A pass that gives up here would leave half a cache at another
-         * zoom, and the plain picture shown until the next flip: keep the
-         * map as it was instead, at its zoom, for the flip to redo. */
-        static uint8_t kept_world[WIDE_H][WIDE_W], kept_visible[WIDE_H][WIDE_W];
-        int was[] = { zoom, crop_w, crop_h, world_left, world_top, inset_x, inset_y };
-        memcpy(kept_world, map.world, sizeof kept_world);
-        memcpy(kept_visible, map.visible, sizeof kept_visible);
+        /* A pass that gives up here leaves the map as it was, at its zoom
+         * (keep_map): go on showing that, for the flip to redo. */
         redraw(cpu, x, y, region, map.page, 0, 0);
         if (failure) {
-            zoom = was[0]; crop_w = was[1]; crop_h = was[2];
-            world_left = was[3]; world_top = was[4]; inset_x = was[5]; inset_y = was[6];
-            memcpy(map.world, kept_world, sizeof kept_world);
-            memcpy(map.visible, kept_visible, sizeof kept_visible);
-            map.ready = retained = 1;
+            map.ready = retained;
+            map.partial = 0;
             zoom_tick_failed = wanted;
         }
     }
@@ -1236,14 +1271,14 @@ static uint32_t live_map_key(void)
 
 static void figures_when_still(CPU *cpu)
 {
-    if (!bios_game_level() || pass_resting()) return;
+    if (!tick_may_draw()) return;
     uint64_t now = host_us();
     if (now < next_figure_redraw || now - last_flip_redraw < FIGURE_QUIET_US) return;
     next_figure_redraw = now + FIGURE_TICK_US;
     int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
     int region = mem_read16(cpu, ds, region_offset);
     game_lock(__func__);
-    if (map.ready && !fallback && mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
+    if (map.ready && !map.partial && !fallback && mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
         x == map.var_x && y == map.var_y && region == map.region &&
         (SDL_AtomicGet(&zoom_wanted) == zoom || SDL_AtomicGet(&zoom_wanted) == zoom_tick_failed))
     {
@@ -1271,7 +1306,7 @@ void wide_flight_step(CPU *cpu)
     next = now + FLIGHT_MARK_US;
     int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
     game_lock(__func__);
-    if (map.ready && !fallback && mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
+    if (map.ready && !map.partial && !fallback && mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
         x == map.var_x && y == map.var_y && mem_read16(cpu, ds, region_offset) == map.region)
         take_overlay();
     SDL_UnlockMutex(lock);
@@ -1320,7 +1355,7 @@ static void glide_offset(int *ox, int *oy)
 
 static void true_view(int *x, int *y, int region)
 {
-    if (!map.ready || map.region != region || SDL_AtomicGet(&zoom_wanted) != zoom) return;
+    if (!map.ready || map.partial || map.region != region || SDL_AtomicGet(&zoom_wanted) != zoom) return;
     static uint8_t shown[64000], tags[64000];
     uint64_t began = stats ? host_us() : 0;
     wide_vga_live(shown, tags);
@@ -1352,19 +1387,23 @@ static void true_view(int *x, int *y, int region)
                        best_x, best_y, (unsigned long long)(host_us() - began));
 }
 
+/* Whether the flips rest too: a tick's pass that gave up was the tick's moment, not a flip's, so the
+ * flips draw the map all the while, and rest it only once one of theirs gives up (until it is drawn). */
+static int flip_gave_up;
+
 /* The map a redraw gave up on, or a flip came for while it rested, drawn
  * from the game's next tick after the rest (owed). */
 static void map_when_rested(CPU *cpu)
 {
     uint64_t now = host_us();
-    if (!owed.on || now < owed.at || !bios_game_level() || pass_resting()) return;
+    if (!owed.on || now < owed.at || !tick_may_draw()) return;
     owed.at = now + 100000;    /* (a window over the map, or the view moved: its flip draws it, or this then) */
     int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
     int region = mem_read16(cpu, ds, region_offset);
     game_lock(__func__);
     if (mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
         x == owed.var_x && y == owed.var_y && region == owed.region) {
-        if (map.ready && map.region == region) {    /* (a new zoom that gave up: zoom_when_still has it again) */
+        if (map.ready && !map.partial && map.region == region) {    /* (a new zoom that gave up: zoom_when_still has it again) */
             zoom_tick_failed = 0;
             owed.on = 0;
         } else {
@@ -1372,6 +1411,7 @@ static void map_when_rested(CPU *cpu)
             int page = owed.page, view_x = x, view_y = y;
             redraw(cpu, owed.x, owed.y, region, page, 1, 0);
             if (!failure) {
+                flip_gave_up = 0;
                 /* (the flips while it rested could not be matched with a map) */
                 true_view(&view_x, &view_y, region);
                 if ((view_x != x || view_y != y) && (view_x != map.camera_x || view_y != map.camera_y))
@@ -1390,6 +1430,7 @@ static void map_when_rested(CPU *cpu)
 void wide_flip(CPU *cpu)
 {
     if ((!lock && !stats) || cpu->cs != gfx || wide_drawing) return;
+    store_depth = 0;
     int screen = mem_read16(cpu, ds, screen_offset);
     int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
     int region = mem_read16(cpu, ds, region_offset), page = mem_read16(cpu, gfx, 6);
@@ -1434,18 +1475,18 @@ void wide_flip(CPU *cpu)
     }
     int on_map = screen == 1 && x >= min_x && x <= end_x-320 && y >= min_y && y <= end_y-200 &&
                  (page == 0xA000 || page == 0xA400);
-    if (!on_map || pass_resting()) {
+    if (!on_map || (flip_gave_up && pass_resting())) {
         if (on_map) owe_map(cpu, x, y, region, page);
         else owed.on = 0;
         map.ready = 0;
         SDL_UnlockMutex(lock);
         return;
     }
-    if (ravager && (!map.ready || map.region != region)) ravager_clear_sprites();
+    if (ravager && (!map.ready || map.partial || map.region != region)) ravager_clear_sprites();
     int view_x = x, view_y = y;
     true_view(&view_x, &view_y, region);
     int was_x = map.camera_x, was_y = map.camera_y, was_zoom = zoom;
-    int could_glide = one_picture && glide_on && map.ready && map.region == region &&
+    int could_glide = one_picture && glide_on && map.ready && !map.partial && map.region == region &&
                       SDL_AtomicGet(&zoom_wanted) == zoom;
     if (could_glide) {
         for (int r = 0; r < crop_h; r++) for (int c = 0; c < crop_w; c++)
@@ -1453,6 +1494,7 @@ void wide_flip(CPU *cpu)
         memcpy(before_visible, map.visible, sizeof before_visible);
     }
     redraw(cpu, view_x, view_y, region, page, 1, 0);
+    flip_gave_up = failure != NULL;
     start_glide(could_glide && !failure && zoom == was_zoom, view_x - was_x, view_y - was_y);
     map.var_x = x;
     map.var_y = y;
