@@ -32,23 +32,54 @@ NEEDED_RAVAGER = ('kit_is_b', 'cr_is', 'cr_is_back')                  # (DSCLOG2
 OPTIONAL = ('cb_is', 'seg_space')
 
 
+def run_nasm(asm_path, folder):
+    """nasm's run on asm_path, its map, its bytes and its listing left in folder as a.map, a.bin and a.lst; None with no nasm."""
+    mp, out, lst = (os.path.join(folder, 'a.' + end) for end in ('map', 'bin', 'lst'))
+    try:
+        return subprocess.run(['nasm', '--before', f'[map all {mp}]', '-f', 'bin', '-l', lst, '-o', out,
+                               os.path.basename(asm_path)],
+                              cwd=os.path.dirname(os.path.abspath(asm_path)), capture_output=True, text=True)
+    except FileNotFoundError:
+        return None
+
+
 def assemble_listed(asm_path):
     """(nasm's map file, the assembled bytes, its listing), or three Nones: no nasm, or it fails."""
     with tempfile.TemporaryDirectory() as d:
-        mp, out, lst = (os.path.join(d, 'a.' + end) for end in ('map', 'bin', 'lst'))
-        try:
-            start = time.perf_counter()
-            r = subprocess.run(['nasm', '--before', f'[map all {mp}]', '-f', 'bin', '-l', lst, '-o', out,
-                                os.path.basename(asm_path)],
-                               cwd=os.path.dirname(os.path.abspath(asm_path)), capture_output=True, text=True)
-            if os.environ.get('DS_NASM_TIMES'):
-                with open(os.environ['DS_NASM_TIMES'], 'a') as times:
-                    print(time.perf_counter() - start, file=times)
-        except FileNotFoundError:
+        start = time.perf_counter()
+        r = run_nasm(asm_path, d)
+        if r is None:
             return None, None, None
+        if os.environ.get('DS_NASM_TIMES'):
+            with open(os.environ['DS_NASM_TIMES'], 'a') as times:
+                print(time.perf_counter() - start, file=times)
+        mp, out, lst = (os.path.join(d, 'a.' + end) for end in ('map', 'bin', 'lst'))
         if r.returncode != 0 or not os.path.exists(mp):
             return None, None, None
         return open(mp, encoding='latin-1').read(), open(out, 'rb').read(), open(lst, encoding='latin-1').read()
+
+
+def why_not_read(asm_path, exe_path=None):
+    """Why this module gave None for a helper, in a few words for the build's message: nasm's own first error, with its
+    version, when it has one (issue 405: "nasm is needed" was said of a nasm too old for the source)."""
+    if not os.path.exists(asm_path):
+        return 'the mod\'s source is not beside its helper'
+    with tempfile.TemporaryDirectory() as d:
+        r = run_nasm(asm_path, d)
+        if r is None:
+            return 'nasm was not found'
+        if r.returncode != 0:
+            version = subprocess.run(['nasm', '-v'], capture_output=True, text=True).stdout
+            found = re.search(r'version (\S+)', version)
+            errors = [line for line in r.stderr.splitlines() if 'error' in line or 'fatal' in line]
+            return f'nasm {found.group(1) if found else ""} stopped: {errors[0] if errors else r.stderr.strip()[:200]}'
+        with open(os.path.join(d, 'a.bin'), 'rb') as f:
+            image = f.read()
+    if exe_path:
+        with open(exe_path, 'rb') as f:
+            if f.read() != image:
+                return f'the source does not assemble to {os.path.basename(exe_path)}'
+    return 'a routine the build needs is missing from the source'
 
 
 def assemble(asm_path):
@@ -314,6 +345,6 @@ if __name__ == '__main__':
     need = NEEDED_RAVAGER if os.path.basename(asm).lower() == 'dsclog2.asm' else NEEDED
     syms = symbols(asm, sys.argv[2] if len(sys.argv) > 2 else None, need)
     if not syms:
-        sys.exit('no symbols (nasm missing, or the assembly does not match the EXE)')
+        sys.exit(f'no symbols: {why_not_read(asm, *sys.argv[2:3])}')
     for k, v in syms.items():
         print(f'{k:12} {v:04X}')

@@ -13,6 +13,18 @@ import helper_symbols
 
 @unittest.skipUnless(shutil.which('nasm'), 'needs NASM')
 class HelperTail(unittest.TestCase):
+    def test_why_a_helper_was_not_read(self):
+        """The build's message has nasm's own error (issue 405), or that the source and the helper don't match."""
+        with tempfile.TemporaryDirectory() as folder:
+            source, built = Path(folder, 'helper.asm'), Path(folder, 'HELPER.EXE')
+            self.assertIn('not beside', helper_symbols.why_not_read(source))
+            source.write_text("db 'MZ'\ndw %no_such_function('A')\n")
+            self.assertEqual((None, None), helper_symbols.assemble(source))
+            self.assertRegex(helper_symbols.why_not_read(source), r'^nasm [0-9.]+\S* stopped: helper\.asm:2: ')
+            source.write_text("db 'MZ'\n")
+            built.write_bytes(b'MZ-')
+            self.assertEqual('the source does not assemble to HELPER.EXE', helper_symbols.why_not_read(source, built))
+
     def test_named_tail_data_and_following_routine(self):
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder, 'helper.asm')

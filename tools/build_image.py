@@ -437,8 +437,7 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
             plain_sites = {syms['cr_is_back'] - 3}          # cr_is's `call kit_is_b`, right before cr_is_back
             seg_space = syms.get('seg_space')
         elif sequel:
-            raise ImageError(f'the helper\'s symbols were not read from {asm} (nasm, and the source that '
-                             f'assembles to {os.path.basename(tsr_path)}, are needed)')
+            raise ImageError(f'the helper\'s symbols were not read from {asm}: {helper_symbols.why_not_read(asm, tsr_path)}')
         else:
             print(f'  (helper symbols not read from {asm}: using the built-in table)')
         if seg_space is not None:
