@@ -9,6 +9,7 @@ steady speeds the same few parts got every turn: what changed near the picture's
 Now each part has its turn, whatever the speed. For the first moments after a load or a closed window, shadows and other pictures could be
 missing there too, and a strip of wall beside a figure could flicker (#412). **Dev**: `draw_world` and `draw_close_views` in `runtime/wide.c`;
 `page_turns`, `settles` and `close_view_edge` in `tests/wide_rest.c`; [the measurements](docs/SHATTERED-LANDS-WIDE.md#figures-in-the-outer-map).
+
 **Dev: the checks run on several machines at once.** One Linux machine built the program and then ran every test in a row, 30 to 40 minutes.
 Now one builds it and hands it, encrypted, to six that share the tests, and the `linux` job fails unless every case of the suite ran in exactly one of
 them ([RELEASE](docs/RELEASE.md#the-checks)). `tools/ci_bundle.sh`, `--part`, `--counts` and `--total` in `tests/run.py`, `tests/unit/test_ci_bundle.py`.
