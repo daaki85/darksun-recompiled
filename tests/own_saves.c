@@ -427,6 +427,8 @@ static void one_by_one(void)
         IS(in_s ? S : G, "SAVE01.SAV", "BEFORE"); assert(all("read SAVE01.SAV,get,close") && !strcmp(last, "BEFORE"));
         assert(all("delete SAVE01.SAV") && !step("read SAVE01.SAV"));
     }
+    afresh(1); put(S, "SAVE01.SAV", "BEFORE"); assert(all("create SAVE01.SAV,close")); GONE(S, "SAVE01.SAV.other"); IS(S, "SAVE01.SAV", "BEFORE");
+    afresh(1); assert(all("create SAVE01.SAV,close,read SAVE01.SAV,close")); GONE(S, "SAVE01.SAV"); assert(step("delete SAVE01.SAV") && !step("read SAVE01.SAV"));
     /* ... and one of which the drive says at its close that it isn't on it */
     afresh(1); put(S, "SAVE01.SAV", "BEFORE"); assert(all("create SAVE01.SAV,put NEW"));
     world = &WORLDS[0]; mode = ONCE; nth = 1; calls = 0; code = ENOSPC; only = TO_DISK;
@@ -439,6 +441,7 @@ static void one_by_one(void)
         assert(step("put _AND_ALL_OF_IT"));
         assert(step("close")); mode = NONE; only = NULL;
         assert(asked == (no ? 4 : 1)); IS(S, "SAVE01.SAV", no ? "BEFORE" : "MINE_AND_ALL_OF_IT");
+        if (no) { assert(all("delete SAVE01.SAV")); IS(S, "SAVE01.SAV", "BEFORE"); assert(all("read SAVE01.SAV,close,delete SAVE01.SAV") && !step("read SAVE01.SAV")); }   /* (clears its own away, then the player's delete) */
     }
     g_save_refused = NULL;
     /* two faults of the drive, wherever they are, and a player who tries again: nothing of it is lost. One who gives up isn't asked again. */

@@ -5,7 +5,8 @@
  *  A. A save on the disk is always a whole one. What the game writes in it is kept in memory. When the game closes it, all of
  *     it goes to a new file (new_file.h), which takes the save's place in one step once it is on the disk. If that fails, as
  *     on a full disk, the player is asked to try again (g_save_refused), each time from the bytes in memory; if they give up,
- *     or the program ends first, the save is as it was before. (DOS wrote over the old one. The games take a failed close for
+ *     or the program ends first, the save is as it was before. (DOS wrote over the old one. One made and closed with
+ *     nothing in it, as the games do first, is not on the disk before it is written. The games take a failed close for
  *     none, "GAME SAVED", or end with an error.)
  *  B. An error is no answer. A save is not there only when the system says so. When it can't tell, the call fails with
  *     error 5, "access denied", rather than take the save for gone, or fill its place with an older one.
@@ -31,7 +32,7 @@ typedef struct {                                            /* a file that the g
     int runs, fd, behind; time_t tried;                     /* (E: in place too, by FD; BEHIND: the disk hasn't got it all) */
     Bytes all;
     char at[SAVE_PATH];
-} OwnSave;                                                  /* (with no handle on it: made, and closed with nothing in it; or E) */
+} OwnSave;                                                  /* (with no handle on it: made, and closed with nothing in it; one that FAILED; or E) */
 static OwnSave g_own[MAXF];
 /* A handle on a save: its place in the file, shared with a second one of the same (AH=45h), and the save's path. */
 static struct { int used; off_t at; } g_spot[MAXF];
@@ -51,6 +52,12 @@ static void own_forget(OwnSave *p)
     if (p->fd >= 0) close(p->fd);
     free(p->all.b);
     memset(p, 0, sizeof *p);
+}
+static OwnSave *own_whole(const char *at)                   /* ... and one that could not be written is none */
+{
+    OwnSave *p = own_at(at);
+    if (p && p->failed && !p->refs) { own_forget(p); p = NULL; }
+    return p;
 }
 
 /* The save AT can't be written: does the player want to try again (host.c's box)? 0: no, and they know. NULL: there is nobody to
@@ -261,7 +268,8 @@ static int own_done(OwnSave *p)
     int bad = p->failed || own_placed(p);
     while (bad && !p->failed && g_save_refused && g_save_refused(p->at)) bad = own_placed(p);
     if (bad) fprintf(stderr, "[dos] %s could not be written (%s): it is as it was before\n", p->at, p->failed ? "the game didn't finish it" : strerror(errno));
-    own_forget(p);
+    if (bad) { free(p->all.b); memset(&p->all, 0, sizeof p->all); p->failed = 1; }     /* (kept for delete_save) */
+    else own_forget(p);
     errno = ENOSPC;
     return bad && !g_save_refused ? -1 : 0;
 }
@@ -499,6 +507,8 @@ static int find_save(const char *dos, char *at, char *from, struct stat *st, int
     return there || !own ? there : game_copy(dos, at, from, SAVE_PATH, st);
 }
 
+static int denied(void) { g_path_error = 5; return 0; }
+
 /* Where a save in the place AT is written: what a link there leads to, unless that is the game folder's own copy of the save
  * DOS names, which stays. 0 if it leads nowhere. (On Windows a link's own place: what it leads to stays as it is.) */
 static int real_place(const char *dos, char *at)
@@ -546,8 +556,6 @@ static int is_running(const char *at)
 static int copy_save(const char *from, const char *to, Mark *m, Mark *made);
 static int own_bytes(const char *dos, char *at);
 
-static int denied(void) { g_path_error = 5; return 0; }
-
 /* The save DOS names, opened (MODE 0 to read), or CREATED: a handle; 0, and why in g_path_error; -1, it is no save. */
 static int open_save(const char *dos, int mode, int created, int only_new)
 {
@@ -558,12 +566,8 @@ static int open_save(const char *dos, int mode, int created, int only_new)
     if (there == -2) return -1;
     if (there < 0) return 0;
     int write_it = created || mode, runs = is_running(at);
-    if (had) {
-        char real[SAVE_PATH];
-        snprintf(real, sizeof real, "%s", at);
-        if (real_place(dos, real)) strcpy(at, real); else if (write_it) return denied();
-    }
-    OwnSave *p = own_at(at);
+    if (had && !real_place(dos, at)) return denied();
+    OwnSave *p = own_whole(at);
     if (p && !p->refs && !p->runs && !write_it) {        /* (made, and closed empty: another program saved there since?) */
         if (had && mark(at, &was)) return denied();
         if (had != p->had || (had && !same_file(&was, &p->was))) { own_forget(p); p = NULL; }
@@ -588,7 +592,7 @@ static int open_save(const char *dos, int mode, int created, int only_new)
         if (!(p && p->refs) && !(p = own_new(at, had, &was))) { if (fd >= 0) close(fd); free(all.b); return denied(); }
         free(p->all.b);
         p->all = all;
-        p->created |= created; p->wrote = p->failed = p->behind = 0;
+        p->created |= created; p->behind = 0;
         if (p->fd >= 0) close(p->fd);
         p->fd = fd; p->runs = runs;
         if (created) all_on(p);                          /* (one that another handle has is emptied for both) */
@@ -613,11 +617,15 @@ static int delete_save(const char *dos)
     if (there == -2) return -1;
     if (there < 0) return 0;
     snprintf(real, sizeof real, "%s", at);
-    if (had) real_place(dos, real);
+    if (had && !real_place(dos, real)) return denied();
     OwnSave *p = own_at(real);
     g_path_error = 5;
     if ((p && p->refs) || (had && mark(at, &was))) return 0;
-    if (p) own_forget(p);
+    if (p) {
+        int failed = p->failed;
+        own_forget(p);
+        if (failed) return 1;                    /* (a game that clears away what it could not write: that never was there) */
+    }
     if (!there) { g_path_error = 2; return p != NULL; }
     if (S_ISDIR(st.st_mode) || (dos_attr(&st) & 1)) return 0;
     int in_game = strcmp(at, from) != 0;
@@ -662,7 +670,10 @@ static int rename_save(const char *name, const char *to)
     if (is == -2 && is_to == -2) return -1;
     if (is == -1) { find_save(name, at, from, &st, &had); return 0; }
     if (is_to == -1) return 0;
-    OwnSave *p = is == -2 ? NULL : own_at(at), *q = is_to == -2 ? NULL : own_at(dst);
+    char real[SAVE_PATH], real_to[SAVE_PATH];
+    snprintf(real, sizeof real, "%s", at); snprintf(real_to, sizeof real_to, "%s", dst);
+    if ((is != -2 && had && !real_place(name, real)) || (is_to != -2 && had_to && !real_place(to, real_to))) return denied();
+    OwnSave *p = is == -2 ? NULL : own_whole(real), *q = is_to == -2 ? NULL : own_whole(real_to);
     g_path_error = 5;
     if (q || (p && p->refs)) return 0;
     if (p) {                                     /* (the game made it, and it has nothing in it yet; or E, which has to be there whole) */
@@ -742,7 +753,12 @@ static int mark_save(const char *dos, int read_only, int folder)
     if (there == -2) return -2;
     if (there <= 0) return 0;
     g_path_error = 5;
-    if (folder != (S_ISDIR(st.st_mode) != 0) || (own_at(at) && !own_at(at)->runs)) return 0;
+    char real[SAVE_PATH];
+    snprintf(real, sizeof real, "%s", at);
+    if (had && !real_place(dos, real)) return denied();
+    OwnSave *p = own_whole(real);
+    g_path_error = 5;
+    if (folder != (S_ISDIR(st.st_mode) != 0) || (p && !p->runs)) return 0;
     if (!had && copy_save(from, at, &was, &made)) return 0;
     if (had && !folder && own_bytes(dos, at)) there = 0;
     g_path_error = 5;                            /* (looking there may have told another) */

@@ -1013,7 +1013,7 @@ static void dos_call(CPU *cpu)
         int save = cpu->al ? mark_save(name, cpu->cx & 1, folder) : find_save(name, at, from, &st, &had);
         if (save >= -1) {
             if (save > 0) { if (!cpu->al) cpu->cx = dos_attr(&st); set_cf(cpu, 0); }
-            else if (!save && !cpu->al && own_at(at)) { cpu->cx = 0x20; set_cf(cpu, 0); }     /* (made, and not closed yet) */
+            else if (!save && !cpu->al && own_whole(at)) { cpu->cx = 0x20; set_cf(cpu, 0); }     /* (made, and not closed yet) */
             else fail(cpu, (uint16_t)g_path_error);
             break;
         }
