@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The game's clock keeps its time in a crowd** (both games). While the wide map draws moving figures the game stands still for a moment, and the
+clock lost what went past a 50th of a second: with the mod's figures moving in the slave pens *Shattered Lands* ran at 95 of its 96 ticks a second, and
+at 78 on a busy computer. It now makes up as much as a tenth of a second each time: 96, and 92 on the busy one; *Wake of the Ravager* there went
+from 83 to 96 (#413). **Dev**: `PIT_CATCH_UP` in `runtime/bios.c`, `ticks` in `tests/bios_text.c`; `DS_TRACE_IRQ` tells the ticks lost.
+
 **The status box keeps its own words in a fight** (both games). A blow's red splash, its number or a "Miss" that fell where the game's small
 view has its status box showed a second time, much bigger, on the wide view's box, and was cut off on the map (#382). They now stay off the box
 and show whole over the one who is hit. **Dev**: `take_status`, `box_mark` and `box_changed` in `runtime/wide.c`, `status_box` in `tests/wide_rest.c`.

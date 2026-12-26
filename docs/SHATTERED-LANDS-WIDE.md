@@ -140,6 +140,8 @@ changed, by as few 320×200 views as cover it, each set where the figures are (w
 bigger than a view), and one page in turn every 200 ms (`PAGE_TURN_US`). The same wyvern takes 8% of the time, with the
 clock at 96, and the crowd's clock is at 82 to 90; Wake of the Ravager's fight went from 59% to 29%, its clock from 88 to 95.
 Both games had 0 stale pixels in every check (`DS_WIDE_CHECK_STALE`).
+What the clock still lost were the timer's ticks in passes longer than 20 ms, two or three views of a crowd: they are now delivered once the pass is over,
+up to a tenth of a second's (`PIT_CATCH_UP` in `runtime/bios.c`). The slave pens' crowd went from 95 to 96, and with every processor busy from 78 to 92.
 
 The tick redraws, and the zoom's redraw at rest, run only while the game's
 own code runs outside its interrupts (`bios_game_level`). With the Obsidian
