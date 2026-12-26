@@ -46,6 +46,7 @@
 #include <ctype.h>
 #define SDL_MAIN_HANDLED          /* our main stays main; SDL must not rename it */
 #include <SDL.h>
+#include "pad.h"
 
 CPU *g_cpu;
 const GameDesc *g_game;
@@ -406,6 +407,19 @@ static void display_settings(void)                       /* dsun.ini: window=WxH
     }
     v = getenv("DS_FULLSCREEN");
     if (v && (v[0] == '0' || v[0] == '1')) g_fullscreen = v[0] == '1';
+}
+
+/* dsun.ini: controller=0|1, controllerspeed=50..200, controllerswap=0|1; DS_CONTROLLER=0|1 over the first */
+static void controller_settings(void)
+{
+    const char *v = getenv("DS_CONTROLLER");
+    if (!v || !*v) v = remembered("controller");
+    g_pad_off = v && v[0] == '0';
+    v = remembered("controllerspeed");
+    int speed = v ? atoi(v) : 100;
+    g_pad_speed = speed < 50 ? 50 : speed > 200 ? 200 : speed;
+    v = remembered("controllerswap");
+    g_pad_swap = v && v[0] == '1';
 }
 
 static int is_whole(const char *path)                    /* does PATH name its folder from anywhere? */
@@ -1361,6 +1375,7 @@ int main(int argc, char **argv)
         }
         return 0;
     }
+    controller_settings();
     { const char *l = getenv("DS_LOG"); if (!l) l = remembered("log");
       g_log_full = l && !strcmp(l, "full");
       if (g_log_full) fprintf(stderr, "[main] the full log (log=full): every line, no limit per place\n"); }
