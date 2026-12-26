@@ -83,13 +83,13 @@ games](#the-obsidian-edition-needs-both-games), so it also says when the other o
 From 0.3.0 the mod comes with the program: follow the steps above and, at step 5, click a game marked
 **OBSIDIAN EDITION**. There is nothing else to install.
 
-Obsidian Edition 2.22.0 needs 0.3.0 or newer: with 0.2.7 or older, Shattered Lands stops as a save loads and Wake
-of the Ravager's build never ends. Update the program and the mod together. Unzip the new program into a folder of its
-own, not over the old one: `C:\Games\0.3.0`, say, with your old mod folder still in `C:\Games`. When you click a game
-marked **OBSIDIAN EDITION**, it [asks which to play](#the-obsidian-edition-that-comes-with-it). **New version** copies your
-options, Journal, named saves and own maps first.
+Obsidian Edition 3.0.0 needs Dark Sun Recompiled 0.3.0 or newer: with 0.2.7 or older, Shattered Lands stops as a save
+loads and Wake of the Ravager's build never ends. Update the program and the mod together. Unzip the new program into a
+folder of its own, not over the old one: `C:\Games\Recompiled-0.3.0`, say, with your old mod folder still in `C:\Games`.
+When you click a game marked **OBSIDIAN EDITION**, it [asks which to play](#the-obsidian-edition-that-comes-with-it).
+**New version** copies your options, Journal, named saves and own maps first.
 
-![The question Bring your things into 2.22.0: this program came with Obsidian Edition 2.22.0, and you also have 2.21.7. Its buttons are Back, Old version and New version, which is lit](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/15-old-version.png)
+![The question Bring your things into 3.0.0: this program came with Obsidian Edition 3.0.0, and you also have 2.21.7. Its buttons are Back, Old version and New version, which is lit](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/15-old-version.png)
 
 If it doesn't ask, it didn't find the old folder: follow the mod's [upgrade
 checklist](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/README.md#updating)
@@ -510,7 +510,7 @@ music and without the CD's speech and scenes.)
   travel by, the Keys page and the Merchants' Calendar. They open from the game menu (Escape), and outside a fight the
   calendar also opens with a click on the date in the combat log. The game pauses while a page is up, and Done or Escape resumes play.
   [Playing with the mod](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/PLAYING-WITH-THE-MOD.md)
-  tells how each works. The Journal, the world map, the Keys page and that menu need Obsidian Edition 2.22.0; the
+  tells how each works. The Journal, the world map, the Keys page and that menu need Obsidian Edition 3.0.0; the
   calendar needs 2.21.6 or later.
 - **The keys** are the games' own: Escape for the menus (with the Obsidian Edition, the game menu), the games' letter
   shortcuts (such as E for Effects) and so on, as in the manuals. **A** (or **F6**) stops and starts the games'
@@ -769,8 +769,8 @@ takes its place:
   folder is gone, though, an older one starts without a question.
 
 **An older one is found** under any name in the program's folder, beside it, or beside the folder that holds it:
-`C:\Games\Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, say, for `C:\Games\0.3.0\darksun-recompiled`. So is one that
-the program is unzipped into, one that came with an earlier release of it, and one that `dsun.ini` names.
+`C:\Games\Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, say, for `C:\Games\Recompiled-0.3.0\darksun-recompiled`. So
+is one that the program is unzipped into, one that came with an earlier release of it, and one that `dsun.ini` names.
 
 **A newer one of your own is found** if the program is unzipped into it, or if it is in or beside the program's folder
 under the name its zip gave it. It is played instead of the program's. To go back to the program's, move yours away.

@@ -44,11 +44,11 @@ has to go inside anything else. **The mod in DOSBox and this program may read di
 ([which copy each reads](docs/PLAYING.md#switching-engines-or-the-mod)). Back up both games again before you change from
 one to the other.
 
-**Updating?** Unzip the new version into a folder of its own, not over the old one: `C:\Games\0.3.0`, say, with your old
-mod folder still in `C:\Games`. When you click a game marked OBSIDIAN EDITION, the program asks about the old folder.
-**New version** first copies your options, Journal, named saves and own maps over. If it doesn't ask, [copy them
-yourself](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/README.md#updating).
-The mod's 2.22.0 needs 0.3.0 or newer of this program. The title bar of the mod's Loader shows which version you are
+**Updating?** Unzip the new version into a folder of its own, not over the old one: `C:\Games\Recompiled-0.3.0`, say,
+with your old mod folder still in `C:\Games`. When you click a game marked OBSIDIAN EDITION, the program asks about the
+old folder. **New version** first copies your options, Journal, named saves and own maps over. If it doesn't ask, [copy
+them yourself](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/README.md#updating).
+The mod's 3.0.0 needs 0.3.0 or newer of this program. The title bar of the mod's Loader shows which version you are
 playing.
 
 ![The same street in Tyr at noon and at 11 at night, the Eternal Light Coin's wide pool of light around the party (Wake of the Ravager with the Obsidian Edition)](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/wide-tyr-day-night.png)
@@ -79,7 +79,7 @@ Coin at the leader's neck lights the cobbles around the party and the corner of 
 ## What's new
 
 The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is the 0.3.0 alpha, made for Obsidian
-Edition 2.22.0:
+Edition 3.0.0:
 
 - The mod comes with the program, and so does the Python it needs.
 - Both games can be played with a game controller.

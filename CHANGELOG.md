@@ -4,7 +4,7 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-## 0.3.0 alpha (21 December 2026; for Obsidian Edition 2.22.0)
+## 0.3.0 alpha (21 December 2026; for Obsidian Edition 3.0.0)
 
 **Far figures on the wide map keep their shadows** (both games, with the mod). A figure casts its shadow from its picture, and the game keeps only the
 pictures it needs near the party. So people farther off stood without one, or theirs came, went and changed from moment to moment while they
@@ -14,7 +14,7 @@ at a time (#412). The map now remembers the shadows itself. **Dev**: `runtime/wi
 
 **The wide item box lists what an item does** (both games, with the mod). Saving throws, ability scores, AC from rings and cloaks of
 protection, a spell cast on a hit or kept while worn, a robe's extra spells or Shapeshift, movement and light: each has a row under the game's
-own lines. The words come from the Loader (Obsidian Edition 2.22.0). **Dev**: `read_item_powers`, `read_box_item` and `powers_of_box` in
+own lines. The words come from the Loader (Obsidian Edition 3.0.0). **Dev**: `read_item_powers`, `read_box_item` and `powers_of_box` in
 `runtime/wide_screens.c`; `powers` in `tests/wide_item_rows.c`; [WIDE-SCREENS](docs/WIDE-SCREENS.md).
 A weapon's own text, such as the cahulaks' TANGLE, keeps its last line under them (#444): the rows stand closer where the room is short.
 **Dev**: `board_words`; `tests/wide_item_fit.c` reads every word in the games' own letters.
@@ -141,7 +141,7 @@ press set only for 120 ms was lost when the game didn't read its mouse in that t
 **Magic gear that gives light, in the wide view** (both games, #364). The mod's weapons of fire, the Fire Ruby, the Light of Dawn and the
 Crystal Sword light the whole wide map here as they do in DOSBox. The last two shine blue-white, smaller than the Eternal Light
 Coin: the mod's two new kinds of light, 7 and 8. **Dev**: `light_world` in `runtime/wide.c`, for helpers with the mark `COOL`;
-`entries/ds1o-d1ce379f` and `entries/ds2o-634df47f`, for the mod's last helpers before 2.22.0. A list carried from an older
+`entries/ds1o-d1ce379f` and `entries/ds2o-634df47f`, for the mod's last helpers before 3.0.0. A list carried from an older
 helper no longer brings a table's own label along as code (`tools/entries_carry.py`): one of Wake's took the compiler over 20 minutes.
 
 **Keys, and clicks beside them, no longer break the pick windows of the wide creation board** (both games, #363). With the window that `SPELLS`, `PSIONICS` or
@@ -442,7 +442,7 @@ when an unmodded game's `DSUN.EXE` changes; a build that fails leaves the game m
   time): `entries/ds1o-e9554c16`, `entries/ds2o-1833b3b3`. DSCLOG `d1ce379f` and DSCLOG2 `634df47f` (#364; the mod's #1579,
   magic gear that gives light and creation's pick windows): `entries/ds1o-d1ce379f`, `entries/ds2o-634df47f`. DSCLOG `675060cf` and
   DSCLOG2 `3bda9151` (#370; the mod's #1601, the ADD list's card): `entries/ds1o-675060cf`, `entries/ds2o-3bda9151`. DSCLOG `e3e96303` and
-  DSCLOG2 `184a9cd1` (#378; the mod's #1642, travel by the world map) are the helpers Obsidian Edition 2.22.0 ships.
+  DSCLOG2 `184a9cd1` (#378; the mod's #1642, travel by the world map) are the helpers Obsidian Edition 3.0.0 ships.
   Each converged clean with `tools/converge_mod.sh`.
 
 **Docs** (#302, #307, #308)
