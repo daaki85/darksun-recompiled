@@ -1,0 +1,26 @@
+/* A game controller played as the mouse and the keys (pad.c, docs/PLAYING.md "With a controller"). */
+#ifndef DS_PAD_H
+#define DS_PAD_H
+#include <SDL.h>
+
+/* dsun.ini: controller=0 (off), controllerspeed=50..200 (the pointer's, in hundredths), controllerswap=1 (A and B
+ * the other way round). Set by main.c before the first window. */
+extern int g_pad_off, g_pad_speed, g_pad_swap;
+
+/* What the buttons mean just now. AREA: where the pointer may go, in window pixels (an empty one: the whole window). */
+typedef struct {
+    enum { PAD_MENU, PAD_GAME } place;       /* one of the program's own windows, or the game */
+    int mod;                                 /* the Obsidian Edition's keys are there */
+    int map, fight, leader;                  /* the map is up (the D-pad walks); a fight is on; who leads (0 to 3) */
+    SDL_Rect area;
+} PadLook;
+
+/* SDL_PollEvent and SDL_WaitEventTimeout with a controller read as well: its moves come out as the pointer's
+ * moves, clicks, wheel turns and key presses in WIN, its own events are kept back. */
+int pad_poll(SDL_Window *win, const PadLook *look, SDL_Event *e);
+int pad_wait(SDL_Window *win, const PadLook *look, SDL_Event *e, int ms);
+
+/* The tests' pretend controller (--input's pad=, padstick= steps): NAME is SDL's name of a button or an axis. */
+void pad_pretend_button(const char *name, int down);
+void pad_pretend_axis(const char *name, int percent);
+#endif

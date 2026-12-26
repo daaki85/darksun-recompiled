@@ -1,0 +1,133 @@
+/* A pretend controller through SDL, the real runtime/pad.c, and what a window gets of it: the pointer's way, the
+ * clicks and the keys, each let go as it was pressed. SDL's dummy driver, no game. */
+#include <assert.h>
+#include <string.h>
+#include "../runtime/pad.c"
+
+static SDL_Window *win;
+static PadLook look;
+static char got[4096];
+static int px, py;
+
+static void run(int ms)
+{
+    SDL_Event e;
+    got[0] = 0;
+    for (Uint64 end = SDL_GetTicks64() + ms; SDL_GetTicks64() < end; SDL_Delay(2)) while (pad_poll(win, &look, &e)) {
+        char one[64] = "";
+        assert(e.type < SDL_JOYAXISMOTION || e.type >= SDL_FINGERDOWN);           /* the controller's own events are kept back */
+        if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP)
+            snprintf(one, sizeof one, "%s%s%s ", e.type == SDL_KEYDOWN ? "+" : "-", e.key.keysym.mod & KMOD_SHIFT ? "^" : "",
+                     SDL_GetScancodeName(e.key.keysym.scancode));
+        if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
+            snprintf(one, sizeof one, "%sclick%d ", e.type == SDL_MOUSEBUTTONDOWN ? "+" : "-", e.button.button);
+            assert(e.button.x == px && e.button.y == py);                         /* where the last move left it */
+        }
+        if (e.type == SDL_MOUSEWHEEL) snprintf(one, sizeof one, "wheel%d ", e.wheel.y);
+        if (e.type == SDL_MOUSEMOTION) { px = e.motion.x; py = e.motion.y; }
+        strcat(got, one);
+    }
+}
+
+static void press(const char *name, const char *want)
+{
+    pad_pretend_button(name, 1); run(80);
+    char first[2048]; strcpy(first, got);
+    pad_pretend_button(name, 0); run(40);
+    strcat(first, got);
+    if (strcmp(first, want)) { fprintf(stderr, "%s: got \"%s\", not \"%s\"\n", name, first, want); assert(0); }
+}
+
+static int count(const char *what) { int n = 0; for (const char *p = got; (p = strstr(p, what)); p++) n++; return n; }
+
+int main(void)
+{
+    SDL_setenv("SDL_VIDEODRIVER", "dummy", 1);
+    assert(!SDL_Init(SDL_INIT_VIDEO));
+    win = SDL_CreateWindow("pad", 0, 0, 800, 600, SDL_WINDOW_SHOWN);
+    look = (PadLook){ .place = PAD_GAME, .mod = 1, .map = 1, .area = { 5, 28, 790, 567 } };
+    SDL_WarpMouseInWindow(win, 400, 300);
+    pad_pretend_axis("leftx", 0);
+    run(50);
+
+    /* the stick: right, no further than the picture; a light push is slower; at rest the pointer stands */
+    pad_pretend_axis("leftx", 100); run(300);
+    int far = px - 400;
+    assert(far > 60 && far < 400 && py == 300);
+    pad_pretend_axis("leftx", 0); run(50);
+    int at = px;
+    run(150); assert(px == at);
+    pad_pretend_axis("leftx", 45); run(300);
+    assert(px > at && px - at < far / 3);
+    pad_pretend_axis("leftx", 10); run(40);                    /* (inside the dead middle) */
+    at = px; run(150); assert(px == at);
+    pad_pretend_axis("leftx", 100); pad_pretend_axis("lefty", -100); run(1600);
+    assert(px == 794 && py == 28);
+    pad_pretend_axis("leftx", 0); pad_pretend_axis("lefty", 0); run(40);
+    /* a hand on the mouse, and the stick carries on from there */
+    SDL_WarpMouseInWindow(win, 200, 200); run(40);
+    pad_pretend_axis("leftx", 40); run(60);
+    assert(px >= 200 && px < 260 && py == 200);
+    pad_pretend_axis("leftx", 0); run(40);
+
+    press("a", "+click1 -click1 "); press("x", "+click3 -click3 "); press("b", "+Escape -Escape ");
+    press("y", "+I -I "); press("back", "+M -M "); press("rightstick", "wheel1 ");
+    look.leader = 3;
+    press("rightshoulder", "+1 -1 ");                          /* past the last member: the first */
+    press("rightshoulder", "+2 -2 ");                          /* the first can't lead (the word stayed 3): the one after */
+    look.fight = 1;
+    press("rightshoulder", "+Tab -Tab "); press("leftshoulder", "+^Left Shift +^Tab -^Tab -Left Shift "); press("y", "+Return -Return ");
+    look.mod = 0;
+    press("rightshoulder", "+N -N "); press("start", "+Tab -Tab "); press("y", "+I -I ");
+    look.mod = 1; look.fight = 0;
+
+    /* the right trigger's second meanings, and a button let go after it ends what it began */
+    pad_pretend_axis("righttrigger", 100); run(40);
+    press("a", "+Y -Y "); press("b", "+N -N "); press("x", "+T -T "); press("dpup", "+C -C ");
+    pad_pretend_button("y", 1); run(40); assert(!strcmp(got, "+S "));
+    pad_pretend_axis("righttrigger", 0); run(40);
+    pad_pretend_button("y", 0); run(40); assert(!strcmp(got, "-S "));
+    pad_pretend_axis("lefttrigger", 100); run(40); assert(!strcmp(got, "+Left Alt "));
+    pad_pretend_axis("lefttrigger", 0); run(40); assert(!strcmp(got, "-Left Alt "));
+
+    /* the D-pad: a tap is one step, held it walks on, two make a diagonal */
+    press("dpup", "+Up -Up ");
+    pad_pretend_button("dpright", 1); run(20); pad_pretend_button("dpright", 0); run(80);
+    assert(!strcmp(got, "+Right -Right "));
+    pad_pretend_button("dpleft", 1); run(5); pad_pretend_button("dpdown", 1); run(700);
+    assert(count("+End") >= 3 && count("+End") <= 4 && !strstr(got, "Left") && !strstr(got, "Down"));
+    pad_pretend_button("dpleft", 0); pad_pretend_button("dpdown", 0); run(100);
+    look.fight = 1; at = px;
+    pad_pretend_button("dpright", 1); run(60); pad_pretend_button("dpright", 0); run(60);
+    assert(!got[0] && px > at && px < at + 12);
+    look.fight = 0;
+
+    /* the right stick: the picture's edge while it is held, and back */
+    int bx = px, by = py;
+    pad_pretend_axis("rightx", 100); run(100); assert(px == 794 && !got[0]);
+    pad_pretend_axis("rightx", 0); run(60); assert(px == bx && py == by);
+
+    /* one of the program's own windows: A is the lit button's Return until the stick points at one */
+    look = (PadLook){ .place = PAD_MENU };
+    press("dpdown", "+Down -Down "); press("a", "+Return -Return ");
+    pad_pretend_axis("leftx", 100); run(40); pad_pretend_axis("leftx", 0); run(40);
+    press("a", "+click1 -click1 ");
+    g_pad_swap = 1;
+    press("a", "+Escape -Escape ");
+    g_pad_swap = 0;
+
+    /* the wait: nothing for as long as asked, a press at once, and the pointer moves while it waits */
+    SDL_Event e;
+    Uint64 t = SDL_GetTicks64();
+    while (pad_wait(win, &look, &e, 100)) ;
+    assert(SDL_GetTicks64() - t >= 90);
+    pad_pretend_button("b", 1);
+    assert(pad_wait(win, &look, &e, 1000) && e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE);
+    /* the window left with a button down: it is let go */
+    SDL_Event lost = { .type = SDL_WINDOWEVENT };
+    lost.window.event = SDL_WINDOWEVENT_FOCUS_LOST;
+    SDL_PushEvent(&lost);
+    run(40); assert(strstr(got, "-Escape"));
+    puts("pad: a pretend controller's pointer, clicks, keys, walk and scroll");
+    return 0;
+}
