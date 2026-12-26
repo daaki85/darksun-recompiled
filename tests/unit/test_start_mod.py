@@ -266,6 +266,14 @@ class Sync(Case):
         self.assertTrue(start_mod.sync(str(self.mod), str(self.home)))
         self.assertEqual((self.home / 'dos/table.bin').read_text(), "the mod's")
 
+    def test_a_map_that_a_power_cut_left_empty(self):
+        self.put(self.mod, {'areas/sl/m.json': "the mod's"})
+        start_mod.sync(str(self.mod), str(self.home))
+        (self.home / 'areas/sl/m.json').write_text('')
+        self.assertTrue(start_mod.sync(str(self.mod), str(self.home)))
+        self.assertEqual((self.home / 'areas/sl/m.json').read_text(), "the mod's")
+        self.assertEqual(os.listdir(self.home / 'areas/sl'), ['m.json'])
+
     def test_the_files_are_on_the_disk_before_the_stamp_says_so(self):
         seen, settle = [], start_mod.settle
         def settles(home, names):

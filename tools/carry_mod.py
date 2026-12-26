@@ -31,14 +31,17 @@ wherever this is stopped and whatever other programs write meanwhile:
     that was there at any moment of this run and isn't any more. (One that was gone before, without a link or an empty
     folder in its place, can't be told from one that never was.)
  F. NOTE gets its line only after every file of the old folder was found in the new one, both read again and the same byte
-    for byte, with the old one's Loader kept from the game until the line is there. So whatever was lost, changed or cut short on the way is copied again, and at worst there are two of it.
+    for byte, with the old one's Loader kept from the game until the line is there. (Where that Loader has made no
+    game.lock yet there is nothing to keep it by: it is looked for once more just before the line.) So whatever was lost,
+    changed or cut short on the way is copied again, and at worst there are two of it.
     With --rest, for a drive that is gone for good, the player starts without some: that is never noted as done.
 
 --done is dsun's name for the old folder, as bytes. --mod is for a data folder: the mod that came with the program, put in
 the new folder first (start_mod.sync), so that its own maps have their names. The exit codes: 0 done; 1 not copied; 3 not
 yet, since a map's test from the area editor was cut short in the old one: the player's own saves wait in its folder, and
 its Loader puts them back at its next start (the mod's dsloader/areatest.py); 4 not yet, since a program is writing there,
-or plays the old one; 5 not yet, since some of the old one's files can't be reached.
+or plays the old one; 5 not yet, since some of the old one's files can't be reached; 6 not copied, since a link in the new
+folder leads to the old one.
 """
 import argparse
 import contextlib
@@ -75,6 +78,10 @@ class Busy(OSError):
 
 class Unreachable(OSError):
     code = 5
+
+
+class Linked(OSError):
+    code = 6
 
 
 def elsewhere(at):
@@ -123,11 +130,14 @@ def shared_drive(fd):
 class Old:
     """The old folder ROOT. REST: the files that can't be reached are left out (LOST), and the others are looked up."""
     def __init__(self, root, rest=False):
-        self.root, self.rest, self.lost, self.met, self.seen, self.places = root, rest, [], set(), set(), []
+        self.root, self.rest, self.lost, self.met, self.seen, self.places, self.listed = root, rest, [], set(), set(), [], {}
 
     def names(self, folder=''):
         """What is in its folder FOLDER, which is there. One with nothing in it that a link leads to, or that is another
-        drive's, is where a drive that is off would be, and so is ROOT."""
+        drive's, is where a drive that is off would be, and so is ROOT. (Each folder is listed once a look (theirs): between
+        two listings one of its names could go away and not be missed.)"""
+        if folder in self.listed:
+            return self.listed[folder]
         try:
             names = sorted(os.listdir(path(self.root, folder)))
         except (FileNotFoundError, NotADirectoryError) as e:
@@ -140,6 +150,7 @@ class Old:
             at = path(self.root, folder)
             if elsewhere(at):
                 self.gone(at, 'nothing is there')
+        self.listed[folder] = names
         return names
 
     def gone(self, at, why):
@@ -196,7 +207,7 @@ class Old:
 
     def theirs(self):
         """The player's files there, each with its name in the new one."""
-        self.lost, self.places, out = [], [], {}
+        self.lost, self.places, self.listed, out = [], [], {}, {}
         if self.spelled(PENDING):
             raise Waits(f"{self.root} has saves of the player's to put back first ({PENDING})")
         settings = sorted((name for name in self.names() if re.match(r'settings\.json($|\.bad)', name, re.I)), key=lambda name: name != name.lower())
@@ -296,7 +307,7 @@ def not_there(old, new, folder):
     while not there(up) and up != os.path.dirname(up):
         up = os.path.dirname(up)
     if in_old(old, new, folder) or any(os.path.samestat(os.stat(up), place) for place in old.places):
-        raise OSError(errno.EINVAL, 'this folder is the old one', folder)
+        raise Linked(errno.EINVAL, 'this folder is the old one', folder)
 
 
 def ways(at):
@@ -342,39 +353,44 @@ def carry(old, new):
         with contextlib.suppress(OSError, ValueError):
             resource.setrlimit(resource.RLIMIT_NOFILE, (resource.getrlimit(resource.RLIMIT_NOFILE)[1],) * 2)
     files = old.files()
+    def named(own, name, done):
+        """How many files got a name: 1, or none, as somebody has put the same there."""
+        if not done:
+            own.name(path(new, name))
+        return not done
+    def refusing(rel, do):
+        """DO(), and once more with REL's name REFUSED if the drive says that it can't have it: to a look, a new file or a name."""
+        name = files[rel][0]
+        try:
+            return do()
+        except OSError as e:
+            if e.errno not in NO_SUCH_NAME or name in refused or plain(name) == name:
+                raise
+        refused.add(name)
+        return do()
+    def place(rel):
+        return refusing(rel, lambda: find(old, new, *files[rel], refused))
+    def new_one(rel):
+        name = files[rel][0]
+        return None if place(rel)[1] else copied(old, new, path(old.root, rel), plain(name) if name in refused else name)
     try:
-        for rel, (name, *_) in files.items():
-            if not find(old, new, *files[rel])[1]:
-                try:
-                    made[rel] = copied(old, new, path(old.root, rel), name)
-                except OSError as e:
-                    if e.errno not in NO_SUCH_NAME or plain(name) == name:
-                        raise
-                    refused.add(name)
-                    if not find(old, new, *files[rel], refused)[1]:
-                        made[rel] = copied(old, new, path(old.root, rel), plain(name))
+        for rel in files:
+            if own := refusing(rel, lambda: new_one(rel)):
+                made[rel] = own
         if old.files() != files or any(own.wrote.hexdigest() != files[rel][1] or not own.whole() for rel, own in made.items()):
             raise Busy(f'{old.root} or a copy changed as it was copied')
         for rel, own in made.items():
             for left in range(99, -1, -1):
-                name, done = find(old, new, *files[rel], refused)
-                if done:
-                    break
                 try:
-                    own.name(path(new, name))
-                    n += 1
+                    n += refusing(rel, lambda: named(own, *place(rel)))
                     break
                 except FileExistsError as e:  # (somebody's, just now: it stays)
                     if not left:
                         raise Busy(f'a drive that says both that a name is taken and that it is free: {e}') from e
                 except FileNotFoundError as e:
                     raise Busy(f'a copy went away meanwhile: {e}') from e
-                except OSError as e:
-                    if e.errno not in NO_SUCH_NAME or files[rel][0] in refused or plain(name) == name:
-                        raise
-                    refused.add(files[rel][0])
-        flush_all(new, [find(old, new, *file, refused)[0] for file in files.values()])
-        if old.files() != files or not all(find(old, new, *file, refused)[1] for file in files.values()):
+        flush_all(new, [place(rel)[0] for rel in files])
+        if old.files() != files or not all(place(rel)[1] for rel in files):
             raise Busy(f'{old.root} or {new} changed as it was copied')
         return n
     finally:
@@ -397,14 +413,20 @@ def flush_all(new, names):
 # ---- one at a time, and once
 @contextlib.contextmanager
 def not_playing(old):
-    """The old one's Loader kept from the game, or Busy if it has it."""
-    if kind(path(old, GAME_LOCK)) != stat.S_IFREG:
-        yield
+    """The old one's Loader kept from the game, or Busy if it has it. What is given is called at the end: Busy if there was
+    nothing to keep it by, and now there is."""
+    at = path(old, GAME_LOCK)
+    found = kind(at)
+    def still():
+        if kind(at) != found:
+            raise Busy('the old version has started')
+    if found != stat.S_IFREG:
+        yield still
         return
-    with open(path(old, GAME_LOCK), 'rb') as f:
+    with open(at, 'rb') as f:
         if not lock(f.fileno(), 0, shared=True):
             raise Busy('the old version plays')
-        yield
+        yield still
 
 
 @contextlib.contextmanager
@@ -474,10 +496,11 @@ def carry_once(old, new, line, rest=False):
         for left in range(TRIES - 1, -1, -1):
             try:
                 # (until it is noted: a save that its Loader writes after that is one of the old version's)
-                with not_playing(old.root), room_for(note, line) as at:
+                with not_playing(old.root) as still, room_for(note, line) as at:
                     n = carry(old, new)
                     if old.lost:
                         raise Unreachable(f"{n} files copied, but not all could be reached: {', '.join(old.lost)}")
+                    still()
                     finish(note, at)
                     return n
             except Busy:

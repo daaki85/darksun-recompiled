@@ -724,6 +724,7 @@ program's folder or in it) no longer starts in the new one's place. The first OB
     old folder is put beside it with `Older version -` before its name. An area map also gets `.kept` after it, so that the mod doesn't load
     both; take that off, and give it a name of its own, to use it. If the new folder has named saves of its own, all of the old folder's
     get that name, since the Loader keeps one copy for each slot.
+  - With several older versions there, the files of all of them are copied, the newest one's first. **Old version** starts the newest of them.
   - Close the old version first. While it plays, or a file of it is being written, a message asks you to close it.
   - If a file can't be copied, as with a full disk, the old one starts this time, and the next start asks again. So it does after a power
     cut in the middle of a copy. On a memory card or a network drive that may also leave files ending in `.tmp`: once all is

@@ -853,6 +853,28 @@ class CarryMod(unittest.TestCase):
                 self.assertEqual(self.carry(self.old, self.new), 4)
             self.assertEqual(self.carry(self.old, self.new), 0)
 
+    def test_the_old_one_starts_that_has_never_made_its_lock(self):
+        """At every line: its Loader makes the lock and holds it, and what is saved then is copied too, before the note."""
+        late = 0
+        for n in range(1, self.lines() + 1, STEP):
+            old, new = self.folders()
+            held, before = [], []
+            def starts():
+                before.append(self.noted(old, new))
+                put(old, {'game.lock': '1 the Loader\n'})
+                held.append(open(old / 'game.lock', 'r+b'))
+                carry_mod.lock(held[0].fileno(), 0)
+                put(old, {'Named saves/late.sav': 'late'})
+            code = self.carry(old, new, At(n, starts))
+            for f in held:
+                f.close()
+            if code:
+                late += 1
+                self.assertEqual((code, self.noted(old, new)), (4, False), n)
+            elif held and not before[0] and 'Named saves/late.sav' not in self.files(new, all=True):
+                self.assertLess(self.lines() - n, 60, n)                     # (in the last steps, with the line about to be written)
+        self.assertGreater(late, 50 // STEP)
+
     def test_a_lock_that_is_no_file(self):
         (self.old / 'game.lock').mkdir()
         self.assertEqual(self.carry(self.old, self.new), 0)
@@ -884,11 +906,11 @@ class CarryMod(unittest.TestCase):
                     raise OSError(errno.ENAMETOOLONG if len(at) > 170 else errno.EINVAL, 'no such name here', at)
                 return real(*a, **k)
             return do
-        for drive in self.every_drive():
+        for look, drive in [(look, drive) for look in (False, True) for drive in self.every_drive()]:
             shutil.rmtree(self.new)
             self.new.mkdir()
             (self.old / 'Named saves/new.sav').unlink(missing_ok=True)
-            with drive, self.patched(carry_mod.os, 'mkdir', refuses), self.patched(new_file, 'second_name', lambda real: refuses(real, 1)), \
+            with drive, self.patched(new_file.os, 'lstat', lambda real: refuses(real) if look else real), self.patched(carry_mod.os, 'mkdir', refuses), self.patched(new_file, 'second_name', lambda real: refuses(real, 1)), \
                     self.patched(new_file, 'move', lambda real: refuses(real, 1)), self.patched(new_file.os, 'open', refuses):
                 self.assertEqual((self.carry(self.old, self.new), self.files(self.new, all=True)), (0, {**MINE, **at_last}))
                 (self.new / carry_mod.NOTE).unlink()
@@ -913,14 +935,18 @@ class CarryMod(unittest.TestCase):
         for n in range(1, self.lines() + 1, STEP):
             old, new = self.folders()
             met, before = [], []
-            def kinds(real):
-                return lambda self, rel: (met.append(rel), real(self, rel))[1]
+            def names(real):
+                def look(self, folder=''):
+                    got = real(self, folder)
+                    met.extend(got)
+                    return got
+                return look
             def away():
                 os.rename(old / 'Named saves', old.parent / 'away')
                 before.append('Named saves' in met)
-            with self.patched(carry_mod.Old, 'kind', kinds):
+            with self.patched(carry_mod.Old, 'names', names):
                 code = self.carry(old, new, At(n, away))
-            if not before[0]:                                                # (gone before it was ever looked at)
+            if not before[0]:                                                # (gone before it was ever listed)
                 continue
             if SAVE not in self.files(new):
                 missed += 1
@@ -1051,26 +1077,26 @@ class CarryMod(unittest.TestCase):
             self.assertEqual(self.files(self.new), {**MINE, OLDER: MINE[SAVE]})
         old, new = self.folders()
         lead(new / 'Named saves', old / 'Named saves')
-        self.assertEqual(self.carry(old, new), 1)
+        self.assertEqual(self.carry(old, new), 6)
         self.assertEqual((self.files(old), self.noted(old, new)), (MINE, False))
         old, new = self.folders()                                        # (#439: nor is a folder made there)
         (old / 'Journal').mkdir()
         lead(new / 'Named saves', old / 'Journal')
         (old / 'Named saves/sub').mkdir()
         os.rename(old / SAVE, old / 'Named saves/sub/one.sav')
-        self.assertEqual((self.carry(old, new), os.listdir(old / 'Journal')), (1, []))
+        self.assertEqual((self.carry(old, new), os.listdir(old / 'Journal')), (6, []))
         old, new = self.folders()                                        # (nor is the mod that comes with --mod written there)
         put(old, {'areas/sl/m.json': 'mine'})
         put(old.parent / 'mod', {'SOURCE.txt': 'x', 'areas/sl/m.json': "the mod's"})
         (new / 'areas').mkdir()
         lead(new / 'areas/sl', old / 'areas/sl')
-        self.assertEqual(self.carry(old, new, None, '--mod', str(old.parent / 'mod')), 1)
+        self.assertEqual(self.carry(old, new, None, '--mod', str(old.parent / 'mod')), 6)
         self.assertEqual(self.files(old), {**MINE, 'areas/sl/m.json': 'mine'})
         old, new = self.folders()                                        # (the old one's is itself a link, to where they really are)
         os.rename(old / 'Named saves', old.parent / 'drive')
         lead(old / 'Named saves', old.parent / 'drive')
         lead(new / 'Named saves', old / 'Named saves')
-        self.assertEqual(self.carry(old, new), 1)
+        self.assertEqual(self.carry(old, new), 6)
         self.assertEqual((self.files(old), self.noted(old, new)), (MINE, False))
         old, new = self.folders()                                        # (both to there: they stay when the old one goes)
         os.rename(old / 'Named saves', old.parent / 'drive')
