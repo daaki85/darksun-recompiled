@@ -236,7 +236,7 @@ def new(run, a, sequel):
     check('mod=' not in text(place.program / 'dsun.ini'), 'no mod= in dsun.ini')
 
 
-def told(run, place, name, words):
+def told(run, place, name, words, starts=True):
     """New version chosen, and a message instead of a start: WORDS in the log, the message shut, the old one started."""
     p = place.start('1')
     got = question(run, place, p, f'question-{name}')
@@ -249,9 +249,12 @@ def told(run, place, name, words):
     check(bool(said and box), f'the program says {words!r}')
     user32.SetForegroundWindow((box or got)[0])
     key(VK['RET'])
-    check(bool(wait_for(lambda: find(LOADER), 60)), 'the old one starts')
-    title = (find(LOADER) or ('', ''))[1]
-    check(' 2.21.7 ' in title + ' ', f'it is the old one: {title!r}')
+    if starts:
+        check(bool(wait_for(lambda: find(LOADER), 60)), 'the old one starts')
+        title = (find(LOADER) or ('', ''))[1]
+        check(' 2.21.7 ' in title + ' ', f'it is the old one: {title!r}')
+    else:
+        check(bool(wait_for(lambda: place.window(p, big=True), 20)) and not find(LOADER), 'the start screen is back, and neither version has started')
     run.shot(f'after-{name}')
     end_all()
     left = [n for n in place.mine if (place.own / n).exists()] + [f.name for f in place.own.rglob('*.tmp')]
@@ -293,6 +296,7 @@ def press_middle(place, p, box):
     """The button left of the rightmost (picker.c ask_button(1): 684 wide, the buttons 182 by 36, 12 apart, 50 from the edge),
     until that window is gone: a click on one just made may only wake it."""
     for _ in range(4):
+        box = place.window(p, big=False) or box                   # (it may have moved since)
         x, y, w, h = box[3]
         user32.SetForegroundWindow(box[0])
         time.sleep(0.5)
@@ -382,7 +386,7 @@ def stopped(run, place):
     kernel32 = ctypes.windll.kernel32
     kernel32.CreateFileW.restype = ctypes.c_void_p
     held = kernel32.CreateFileW(str(place.old / 'Journal' / 'kept.txt'), 0x80000000, 0, None, 3, 0, None)   # (shared with nobody)
-    told(run, place, 'locked', "Your files couldn't be copied")
+    told(run, place, 'locked', 'Close the old version first', starts=False)
     kernel32.CloseHandle(ctypes.c_void_p(held))
     print('== a test cut short', flush=True)
     listed = place.old / 'area-test-saves' / 'saves.json'
