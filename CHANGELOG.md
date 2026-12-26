@@ -443,7 +443,7 @@ opened any more. It is refused now, as in DOS (`controls` in `runtime/dos.c`). A
 middle left neither. What a game writes now goes to a new file, which takes the save's place in one step when it is all on the disk; until then
 the old one stays. A drive that failed once could have an older save from the game's folder put over a newer one, a rename write over a save, a deleted
 save come back, or every slot look empty: such an error is told to the game now, never taken for "there is none". A save that another
-program put in the slot meanwhile is kept beside it, as `SAVE01.SAV.other`, and a backup made of links stays as it was; so does a save that a program which looks for equal files made one with the running game. With the same game started twice by
+program put in the slot meanwhile is kept beside it, as `SAVE01.SAV.other`, and a backup made of links stays as it was; so does a save that a program which looks for equal files made one with the running game or with another save, by a second name or by a link. With the same game started twice by
 mistake, or a disk that filled up as you changed area, the next save could be made of parts of two games: now each saves its own, whole. If the disk is full, the save is read-only or
 another program holds the file, a message asks whether to try again, also as you close the game's window, which then waits until the save is made, and nothing of the save is lost while it waits: the games themselves said "GAME SAVED"
 to some such errors, and closed at others. The game is told the disk's real free space, and doesn't start with a saves folder that has no room for a save. **Dev**: `runtime/own_saves.h`, `runtime/new_file.h`, `tests/own_saves.c`
@@ -460,11 +460,12 @@ Start anyway plays without them for now (#424), nor are ones whose drive goes of
 starts first, to put your own saves back (#396). With a data folder, an update no longer takes saves that wait to be put back for the mod's own files (#422),
 nor an area of yours that has the name of a new one (#436, #437). With several older ones there, a list asks
 which one is yours: only that one is copied, or starts with Old version, and the others stay as they are. A drive that fails as the program looks
-for them is said, where one of them started by itself or was passed over, and Start anyway leaves out a folder your account can't read. A start with `--obsidian` asks too. Keep the old one, and the picker shows its version. **Dev**: `mod_place`, `older_than_ours` (by `__version__`) and `settle_older_mod` in `runtime/main.c`, `tools/carry_mod.py`, `tools/new_file.py`;
+for them is said, where one of them started by itself or was passed over, and Start anyway leaves out a folder your account can't read. A start with `--obsidian` asks too. Keep the old one, and the picker shows its version. **Dev**: `mod_place`, `find_mod_root`, `last_mod`, `older_than_ours` (by `__version__`) and `settle_older_mod` in `runtime/main.c`, `tools/carry_mod.py`, `tools/new_file.py`;
 `tests/unit/test_mod_beside.py`, `test_carry_mod.py`. An older one is asked about wherever it is, also under
 another name, or where the program is unzipped into it, or where `mod=` names it (#442), or where the mod of an earlier release of this program lies. If the folder that was yours isn't there, as on a drive that is off, a
-message says so. A newer mod of your own beside the program gets your files the same way; one of the same version that you never played is passed over. The
-picker and `--obsidian` start the same mod. Enter held down on the picker answers no question after it.
+message says so. A newer mod of your own beside the program gets your files the same way; one of the same version doesn't take over from the one you play. The
+picker and `--obsidian` start the same mod. The version you played last starts again, and another never does without a question: `dsun.ini` remembers
+which one it was (`mod=`), and which newer one you turned down for it (`oldmod=`). Enter held down on the picker answers no question after it.
 
 ## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)
 

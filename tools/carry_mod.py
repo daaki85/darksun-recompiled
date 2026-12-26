@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """carry_mod.py: what is the player's in an older Obsidian Edition's folder, copied to the one that starts in its place.
 
-    python carry_mod.py --from <the old folder> --done <hex> [--done <hex> ...] --to <the new folder> [--mod <release>] [--rest]
+    python carry_mod.py --from <the old folder> --done <hex> [--done <hex> ...] --to <the new folder> [--mod <release>] [--again] [--rest]
 
 The mod's Loader keeps in its own folder what the player made with it: the files the mod's README lists under
 "Updating". dsun runs this before the Obsidian Edition that came with it first starts in place of an older one
@@ -42,7 +42,8 @@ programs write meanwhile:
     With --rest, for a drive that is gone for good or a folder that can't be read, the player starts without some, or without
     all of it: that is never noted as done.
 
---done is dsun's name for the old folder, as bytes; those after the first are the others'. --mod is for a data folder: the mod that came with the program, put in
+--done is dsun's name for the old folder, as bytes; those after the first are the others'. --again copies one that NOTE has: the
+player went back to it, and what they played there since comes too. --mod is for a data folder: the mod that came with the program, put in
 the new folder first (start_mod.sync), so that its own maps have their names. The exit codes: 0 done; 1 not copied; 3 not
 yet, since a map's test from the area editor was cut short in the old one: the player's own saves wait in its folder, and
 its Loader puts them back at its next start (the mod's dsloader/areatest.py); 4 not yet, since a program is writing there,
@@ -594,12 +595,12 @@ def write(note, at, what):
     os.fsync(note.fileno())
 
 
-def carry_once(folder, new, own, others=(), rest=False):
+def carry_once(folder, new, own, others=(), rest=False, again=False):
     """The copy from FOLDER, the old one, unless NOTE has OWN, its line; how many files are put in place. OTHERS: the lines of those
-    the player didn't pick. REST: what can be reached of it, and then it is no more done than before."""
+    the player didn't pick. REST: what can be reached of it, and then it is no more done than before. AGAIN: though NOTE has OWN."""
     with the_note(new) as note:
         done = lines_of(note)[0]
-        if own in done:
+        if own in done and not again:
             return 0
         old = Old(folder, rest)
         for left in range(TRIES - 1, -1, -1):
@@ -630,6 +631,7 @@ def main(argv=None):
     ap.add_argument('--done', dest='lines', action='append', type=bytes.fromhex, required=True,
                     help="the old folder's line for carried-over.txt once all is copied, in hex, and then the others' that weren't picked")
     ap.add_argument('--mod', help='the mod that came with the program, where the new folder is its copy')
+    ap.add_argument('--again', action='store_true', help='copy it though it is noted: it was played since')
     ap.add_argument('--rest', action='store_true', help="copy what can be reached, though something can't (still 5)")
     a = ap.parse_args(argv)
     try:
@@ -639,7 +641,7 @@ def main(argv=None):
                 not_there(Old(a.old), a.new, path(a.new, folder))
             with only_one(a.new):
                 sync(a.mod, a.new)
-        n = carry_once(a.old, a.new, a.lines[0], a.lines[1:], a.rest)
+        n = carry_once(a.old, a.new, a.lines[0], a.lines[1:], a.rest, a.again)
     except OSError as e:
         say(f'not copied: {e}')
         return getattr(e, 'code', 1)

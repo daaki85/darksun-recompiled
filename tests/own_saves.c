@@ -41,8 +41,11 @@ static const char *hit, *only;                       /* the call it happened at;
 static jmp_buf stopped;
 static void other_program(void);
 static void (*before_swap)(void);                    /* another program, in the instant before a file takes another's place (Linux) */
+static void (*at_nth)(void);                         /* another program, at the NTHth call from here: before what */
+static int nth_left; static const char *nth_was;
 static int at_call(const char *what)
 {
+    if (at_nth && !--nth_left) { void (*now)(void) = at_nth; at_nth = NULL; nth_was = what; now(); }
     if (before_swap && !strcmp(what, "renameat2")) { void (*now)(void) = before_swap; int m = mode; before_swap = NULL; mode = NONE; now(); mode = m; }
     if (!mode || (only && !strstr(only, what)) || (++calls != nth && calls != also && !(mode == FROM_THERE && calls > nth))) return 0;
     if (!hit) { hit = what; done = steps_done; }
@@ -411,6 +414,12 @@ static int a_link(const char *to, const char *at) { return CreateSymbolicLinkA(a
 static int one_file(const char *a, const char *b) { return link(a, b); }
 static int a_link(const char *to, const char *at) { return symlink(to, at); }
 #endif
+static void one_of_two(void)                         /* a program that makes one file of two equal ones: the slot becomes the running game's */
+{
+    PATH(runs, "%s/DARKRUN.GFF", S); PATH(slot, "%s/SAVE01.SAV", S);
+    const char *one = get(S, "DARKRUN.GFF"), *two = get(S, "SAVE01.SAV");
+    if (one && two && !strcmp(one, two) && !remove(slot)) assert(!one_file(runs, slot));
+}
 static int gives_up(const char *at) { (void)at; asked++; return 0; }
 static int nobody(const char *at) { (void)at; return -1; }
 static int leaving(const char *at)                   /* the player shuts the window as the box comes up, and tries again */
@@ -643,16 +652,45 @@ static void one_by_one(void)
     afresh(1); put(S, "SAVE01.SAV", "BEFORE"); assert(all("create SAVE01.SAV,close")); { PATH(at, "%s/SAVE01.SAV", S); assert(!remove(at)); }
     assert(!step("read SAVE01.SAV") && cpu.ax == 2 && all("write SAVE01.SAV,put MINE,close")); IS(S, "SAVE01.SAV", "MINE");
     /* a program that makes one file of two equal ones finds the save and the running game, just after a save: the save stays as it is */
-    for (int way = 0; way < 4; way++) for (int then = 0; then < 4; then++) {
+    for (int way = 0; way < 5; way++) for (int then = 0; then < 4; then++) {
         static const char *const NEXT[] = { "put -ON", "put -ON,close", "close,write DARKRUN.GFF,put LATER", "close,create DARKRUN.GFF,put LATER" };
         PATH(runs, "%s/DARKRUN.GFF", S); PATH(slot, "%s/SAVE01.SAV", S); PATH(third, "%s/BACKUP.GFF", S);
         afresh(1); assert(all("create DARKRUN.GFF,put PLAYING")); int playing = handle; assert(all("create SAVE01.SAV,put PLAYING,close")); handle = playing;
         if (way == 3) { if (one_file(runs, third)) continue; }                   /* (a second name of the running game's own) */
         else if (way == 2) { if (remove(runs) || a_link("SAVE01.SAV", runs)) continue; }        /* (Windows: it is open, or there are none) */
+        else if (way == 4) { if (remove(slot) || a_link("DARKRUN.GFF", slot)) continue; }
         else { if (remove(way ? runs : slot) || one_file(way ? slot : runs, way ? runs : slot)) continue; }
-        assert(all(NEXT[then])); if (way < 3) IS(S, "SAVE01.SAV", "PLAYING"); else IS(S, "BACKUP.GFF", "PLAYING");
+        assert(all(NEXT[then])); if (way != 3) IS(S, "SAVE01.SAV", "PLAYING"); else IS(S, "BACKUP.GFF", "PLAYING");
         IS(S, "DARKRUN.GFF", then < 2 ? "PLAYING-ON" : then == 2 ? "LATERNG" : "LATER"); GONE(S, "DARKRUN.GFF.other");
         if (then != 1) assert(all("put !,close")); IS(S, "DARKRUN.GFF", then == 0 ? "PLAYING-ON!" : then == 1 ? "PLAYING-ON" : then == 2 ? "LATER!G" : "LATER!");
+    }
+    /* ... or at any moment inside a write of the running game: only in the instant between the last look and the write is it both's */
+    for (int n = 1, end = 0; !end; n++) {
+        afresh(1); assert(all("create DARKRUN.GFF,put PLAYING")); int playing = handle; assert(all("create SAVE01.SAV,put PLAYING,close")); handle = playing;
+        at_nth = one_of_two; nth_left = n; nth_was = "";
+        assert(all("put -ON")); end = at_nth != NULL; at_nth = NULL;
+        if (!strstr("lseek ftruncate write", nth_was) || !nth_was[0]) IS(S, "SAVE01.SAV", "PLAYING");
+        assert(all("put !,close")); IS(S, "DARKRUN.GFF", "PLAYING-ON!"); assert(end || n < 40);
+    }
+    /* such a link among the saves that was there before the game opened either (9O1): each is a file of its own from the first change of one */
+    static const struct { const char *at, *to, *steps, *keeps; } LINKS[] = {
+        { "DARKRUN.GFF", "SAVE01.SAV", "create DARKRUN.GFF,put LATER,close", "SAVE01.SAV" }, { "DARKRUN.GFF", "SAVE01.SAV", "write DARKRUN.GFF,put LATER,close", "SAVE01.SAV" },
+        { "SAVE01.SAV", "DARKRUN.GFF", "create DARKRUN.GFF,put LATER,close", "SAVE01.SAV" }, { "SAVE01.SAV", "DARKRUN.GFF", "write DARKRUN.GFF,put LATER,close", "SAVE01.SAV" },
+        { "SAVE02.SAV", "SAVE01.SAV", "create SAVE02.SAV,put LATER,close", "SAVE01.SAV" }, { "SAVE02.SAV", "SAVE01.SAV", "write SAVE02.SAV,put LATER,close", "SAVE01.SAV" },
+        { "SAVE02.SAV", "SAVE01.SAV", "create SAVE01.SAV,put LATER,close", "SAVE02.SAV" }, { "SAVE02.SAV", "SAVE01.SAV", "delete SAVE01.SAV", "SAVE02.SAV" },
+        { "SAVE02.SAV", "SAVE01.SAV", "rename SAVE01.SAV SAVE03.SAV", "SAVE02.SAV" }, { "SAVE02.SAV", "SAVE01.SAV", "delete SAVE02.SAV", "SAVE01.SAV" },
+        { "SAVE02.SAV", "SAVE01.SAV", "lock SAVE02.SAV,create SAVE01.SAV,put LATER,close", "SAVE02.SAV" } };
+    for (size_t i = 0; i < 2 * sizeof LINKS / sizeof *LINKS; i++) {
+        int k = (int)(i / 2), saves = i & 1;
+        const char *where = saves ? S : G;
+        afresh(saves); put(where, LINKS[k].to, "SAVED"); { PATH(at, "%s/%s", where, LINKS[k].at); if (a_link(LINKS[k].to, at)) continue; }
+        assert(all(LINKS[k].steps)); IS(where, LINKS[k].keeps, "SAVED");
+        for (int fault = ONCE; fault <= FROM_THERE; fault++) for (int n = 1; ; n++) {     /* (whatever call fails meanwhile) */
+            afresh(saves); put(where, LINKS[k].to, "SAVED"); { PATH(at, "%s/%s", where, LINKS[k].at); assert(!a_link(LINKS[k].to, at)); }
+            from_here(fault, EIO, NULL); nth = n; all(LINKS[k].steps); no_more();
+            IS(where, LINKS[k].keeps, "SAVED");
+            if (!hit) break;
+        }
     }
     /* what is open when the game ends is closed as DOS does it; when the program is only shut, a save half written is not kept */
     afresh(1); put(S, "SAVE01.SAV", "BEFORE"); assert(all("create SAVE01.SAV,put WHOLE")); if (!setjmp(stopped)) dos(0x4C, 0); IS(S, "SAVE01.SAV", "WHOLE");
