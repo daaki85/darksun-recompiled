@@ -259,6 +259,15 @@ def told(run, place, name, words):
 
 def written(run, place):
     """A save of the old one's that a program is writing (#416): nothing is copied and neither starts."""
+    print("== the old one's Loader holds its game", flush=True)
+    hold = ("import subprocess, sys\nsys.path.insert(0, '.')\nfrom dsloader import launch\nlaunch.hold_game('the Loader')\n"
+            "sys.exit(subprocess.run(sys.argv[1:]).returncode)")
+    copy = [sys.executable, str(place.program / 'builder' / 'tools' / 'carry_mod.py'), '--from', str(place.old), '--to', str(place.base / 'nowhere'), '--done', '61']
+    code = subprocess.run([sys.executable, '-c', hold, *copy], cwd=place.old).returncode
+    check(code == 4, f'nothing is copied while it does ({code})')
+    (place.old / 'game.lock').unlink(missing_ok=True)
+    for made in place.old.rglob('__pycache__'):
+        shutil.rmtree(made)
     print('== a file being written', flush=True)
     f = open(place.old / 'Journal' / 'kept.txt', 'r+')
     p = place.start('1')
@@ -308,6 +317,11 @@ def cut_off(run, a):
     time.sleep(1.5)
     run.shot('told-unfinished')
     check(bool(said and box) and not find(LOADER), "the program says that the files aren't all copied, and neither version starts")
+    x, y, w, h = box[3]
+    click(x + (684 - 50 - 182 - 12 - 91) * w / 684, y + h - (50 + 18) * w / 684)    # (Start anyway, left of OK)
+    check(bool(wait_for(lambda: find(LOADER), 60)), 'Start anyway starts')
+    title = (find(LOADER) or ('', ''))[1]
+    check(' 2.22.0 ' in title + ' ', f'it is the new one: {title!r}')
     end_all()
     note.rmdir()
     place.start('1')
