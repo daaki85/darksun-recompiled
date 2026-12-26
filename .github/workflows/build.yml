@@ -281,6 +281,17 @@ jobs:
           sudo apt-get install -y ninja-build libsdl2-dev gcc libc6-dev make git curl nasm xz-utils
       - name: Python, TinyCC and appimagetool for the builder and the AppImage
         run: sh tools/setup_builder_tools_linux.sh
+      - name: The NASM in the downloads reads both of the mod's helpers
+        # (this Ubuntu's 2.15.05 is older than the one the mod's helpers are built with, and the smoke build below is the
+        # game without the mod: issue 405, a download that could not build Shattered Lands with it)
+        run: |
+          sh tools/ci_mod.sh mod
+          export PATH="$PWD/build/builder-tools/linux/nasm:$PATH"
+          nasm -v
+          for helper in dsclog:DSCLOG dsclog2:DSCLOG2; do
+            python3 tools/helper_symbols.py "mod/obsidian-edition/dos/${helper%:*}.asm" "mod/obsidian-edition/dos/${helper#*:}.EXE" >/dev/null
+          done
+          rm -rf mod
       - uses: actions/download-artifact@v4
         with: { name: builder-gcc-linux, path: build/builder-tools/linux/gcc }
       - name: The Linux downloads (tarball and AppImage), checked
