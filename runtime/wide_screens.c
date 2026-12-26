@@ -118,6 +118,59 @@ static ItemRow item_rows[512];
 static unsigned item_row_count,board_member;
 static char one_hand_names[4][16];
 
+/* What the Loader says each item does (itempowers.py): rows of a label and its words, by the
+ * item's type, name, power, charges and plus, so two items of one name have their own. It follows the
+ * item rows in their file, as "PWR1"; a Loader before it ends there. */
+enum { POWER_ROWS=6, POWER_ITEMS=1024 };
+typedef struct { uint16_t type,name,power; int16_t charges,plus; } PowerKey;
+typedef struct { PowerKey key; struct { char label[14],value[96]; } rows[POWER_ROWS]; } ItemPowers;
+static ItemPowers item_powers[POWER_ITEMS];
+static unsigned item_powers_count,screens_ds;
+static PowerKey box_item;   /* (the item whose box is up) */
+static int box_item_known;
+
+static void read_item_powers(SDL_RWops *file)
+{
+    char mark[4];
+    uint16_t count=0;
+    if (SDL_RWread(file,mark,4,1)!=1 || memcmp(mark,"PWR1",4) || SDL_RWread(file,&count,2,1)!=1) return;
+    while (item_powers_count<count && item_powers_count<POWER_ITEMS) {
+        ItemPowers *p=&item_powers[item_powers_count];
+        if (SDL_RWread(file,p,sizeof *p,1)!=1) break;
+        for (int i=0;i<POWER_ROWS;i++) p->rows[i].label[13]=p->rows[i].value[95]=0;
+        item_powers_count++;
+    }
+}
+
+/* The item the box is being filled for: its number is the filling routine's own argument, [BP+6]
+ * where it prints a line (Shattered Lands' 8C1A1h, Ravager's 9A4FEh). */
+static void read_box_item(CPU *c)
+{
+    unsigned item=mem_read16(c,c->ss,c->bp+6), size=sequel?23:21;
+    unsigned table=mem_read32(c,screens_ds,sequel?0x19c1:0x165d);
+    uint32_t at=(((table>>16)<<4)+(table&0xffff)+item*size)&0xfffff;
+    box_item_known=0;
+    if (!screens_ds || !table || item>=9999 || !guest_data(at,size)) return;
+    const uint8_t *r=c->mem+at;
+    box_item.type=(uint16_t)(r[10]|r[11]<<8);
+    unsigned name=sequel?0x14:0x12;
+    box_item.name=(uint16_t)(r[name]|r[name+1]<<8);
+    box_item.power=sequel?(uint16_t)(r[16]|r[17]<<8):r[15];
+    box_item.charges=sequel?(int16_t)(r[14]|r[15]<<8):(int8_t)r[14];
+    box_item.plus=(int8_t)r[name+2];
+    box_item_known=1;
+    if (wide_env("DS_WIDE_ITEM_TRACE"))
+        fprintf(stderr,"[item-box] item %u: type %u name %u power %u charges %d plus %d\n",item,box_item.type,
+                box_item.name,box_item.power,box_item.charges,box_item.plus);
+}
+
+static const ItemPowers *powers_of_box(void)
+{
+    for (unsigned i=0;box_item_known && i<item_powers_count;i++)
+        if (!memcmp(&item_powers[i].key,&box_item,sizeof box_item)) return &item_powers[i];
+    return NULL;
+}
+
 static void read_item_rows(void)
 {
     static uint64_t next_read;
@@ -128,7 +181,7 @@ static void read_item_rows(void)
     SDL_RWops *file=SDL_RWFromFile(path,"rb");
     char header[4];
     uint16_t count=0;
-    item_row_count=0;
+    item_row_count=item_powers_count=0;
     int version=0;   /* (DSI3 adds the full name; DSI4 gives the trait 224 letters on the
                       * board, its whole effect; a DSI2 Loader's rows end at the blurb) */
     if (file && SDL_RWread(file,header,4,1)==1 && !memcmp(header,"DSI",3) &&
@@ -151,6 +204,7 @@ static void read_item_rows(void)
             item_row_count++;
         }
         for (unsigned i=0;i<4;i++) one_hand_names[i][15]=0;
+        if (item_row_count==count) read_item_powers(file);
     }
     { /* (each change logged, as for the party's file: a player's dsun.log says whether it came) */
         static int said=-2;
@@ -668,6 +722,7 @@ static void draw_look(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
  * while a conversation is open, so read them with the identities. */
 void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
 {
+    screens_ds=ds;
     if (wide_env("DS_WIDE_PROBE")) {
         static char last[512];
         char line[512];
@@ -1563,6 +1618,18 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
         parchment_text(dst,(PanelRect){left,y,value_x-left-10,40},sorted[i].label,label,4);
         parchment_text(dst,(PanelRect){value_x,y,p.x+p.w-44-value_x,40},sorted[i].value,ink,4);
     }
+    /* (what the item does, in rows of the same kind, each as many lines as its words take) */
+    const ItemPowers *does=powers_of_box();
+    for (int i=0;does && !box_info.count && i<POWER_ROWS && does->rows[i].label[0];i++) {
+        int said=0;   /* (a row the game's own box has too: a cloak whose AC it says) */
+        for (int k=0;k<nrows;k++) said|=!strcmp(sorted[k].label,does->rows[i].label);
+        if (said) continue;
+        int h=32;
+        while (y+h<bottom && !parchment_text(NULL,(PanelRect){value_x,y,p.x+p.w-44-value_x,h},does->rows[i].value,ink,4)) h+=32;
+        parchment_text(dst,(PanelRect){left,y,value_x-left-10,40},does->rows[i].label,label,4);
+        parchment_text(dst,(PanelRect){value_x,y,p.x+p.w-44-value_x,h},does->rows[i].value,ink,4);
+        y+=h+12;
+    }
     /* What the weapon is (until INFO's numbers need the room), then its
      * trait: its whole effect, and its exceptions once INFO is pressed. All
      * in the rows' font and size (Daaki: shorten text, never shrink the
@@ -1875,7 +1942,10 @@ void wide_screen_text(CPU *c,int kind)
         size_t n=strlen(first);
         box_showing_info=n && first[n-1]==':' && !strpbrk(first,"0123456789");
         if (box_showing_info) box_info=box_incoming;
-        else box_main=box_incoming;
+        else {
+            if (box_incoming.count==1) read_box_item(c);
+            box_main=box_incoming;
+        }
         if (wide_env("DS_WIDE_ITEM_TRACE"))
             fprintf(stderr,"[item-line] box %d,%d %dx%d at %d,%d \"%s\"\n",w.box.x,w.box.y,w.box.w,w.box.h,x,y,line->text);
         return;

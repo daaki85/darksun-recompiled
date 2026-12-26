@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The wide item box lists what an item does** (both games, with the mod). Saving throws, ability scores, AC from rings and cloaks of
+protection, a spell cast on a hit or kept while worn, a robe's extra spells or Shapeshift, movement and light: each has a row under the game's
+own lines. The words come from the Loader (Obsidian Edition 2.22.0). **Dev**: `read_item_powers`, `read_box_item` and `powers_of_box` in
+`runtime/wide_screens.c`; `powers` in `tests/wide_item_rows.c`; [WIDE-SCREENS](docs/WIDE-SCREENS.md).
+
 **Entry lists for the mod's helpers with the Wyrm Silk Robe** (both games). The robe is worn on the chest and grants no wizard spells, and both
 helpers now know it from the Veiled Robe. **Dev**: `entries/ds1o-dbdfcfae` and `entries/ds2o-8c87a421`; `tools/converge_mod.sh` was clean in
 round 1 for each.
