@@ -18,7 +18,8 @@ release.
 - `darksun-recompiled-linux-x64.tar.gz` and `darksun-recompiled-linux-x64.AppImage`
   (`tools/package_linux.sh`; the same folder packed both ways, the AppImage for RecompLauncher):
   `dsun` with no game linked in, the libraries it needs beside it (SDL2, libstdc++, libgcc_s, found
-  through an `$ORIGIN` run path), `builder/` (the player-side builder, `tools/build_game.py` and the
+  through an `$ORIGIN` run path; SDL2 is built from its source, so that it starts without the X11, Wayland
+  and sound libraries a desktop may lack), `builder/` (the player-side builder, `tools/build_game.py` and the
   tools it runs, the entry-point lists in `entries/`, and GCC (the workflow's `gcc-pack-linux` job,
   `tools/pack_gcc_linux.sh`), TinyCC, NASM and a Python 3 (`tools/setup_builder_tools_linux.sh`), with
   their licences and where their source is), `obsidian-edition/`, the licences of what is linked in, `README.md`,
@@ -53,6 +54,8 @@ the check, and its self-test, before the zip is uploaded).
    helper it has none for.
    Set `commit=` in `packaging/obsidian-edition.txt` to the mod's released commit (its tag's): the
    release carries the mod at that commit, and the package fails when its helpers have no lists.
+   The mod there must have its new number (`__version__` in its `dsloader/__init__.py`). The program compares it with
+   a player's own copy: with the last release's number, it would start the old copy and not ask.
 3. The release zip rebuilt after the last change (`tools/package_release.sh`, or the workflow's
    artifact), unzipped into an empty folder and run once under Wine or Windows: each game built
    from a GOG folder on its first start (the window, the pointer at three sizes, a game started).

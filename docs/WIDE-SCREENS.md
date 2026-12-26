@@ -12,6 +12,9 @@ both games (`runtime/wide.c`, `wide_present`):
 | Creation with its information panel | screen word 0, a creation window up (SL 3011–3013, Ravager 19503–19505), and the Obsidian Loader's index | `runtime/wide_creation.c` |
 | Whole picture at 5× | anything else: title, intro, main menu, character creation in a stock game, cut scenes, a load in progress, a map flip whose wide draw was abandoned | `wide_present` |
 
+While the game is paused, [the Loader's pages](#the-loaders-pages) (the calendar, the Journal, the world map, the keys) take the
+place of the whole picture (`runtime/calendar.c`).
+
 The window ids are the game's own (the `+08h` word of each record in the activation list, SL
 DS:A12Fh, Ravager DS:A105h, count two bytes below). The same ids serve both games: game menu
 10500, options 16500, questions 14000, USE and the character sheet 11500, overhead map 3004
@@ -279,18 +282,19 @@ picture reach the game; the margin takes none. The art is the original's; nothin
 
 ## Checking
 
-`tests/wide_units.sh` builds and runs the C tests of the window mask, the hit regions and the creation panel's index (no game
-needed; CI runs it). `DS_WIDE_PROBE=1` logs every change of screen word and window stack
+`tests/wide_units.sh` builds and runs the wide view's C tests; CI runs it. Only the words of the item box need a game: they are
+read in its letters where `game/ds1` or `game/ds2` has them. `DS_WIDE_PROBE=1` logs every change of screen word and window stack
 (`[wide-probe] seconds screen=N n=count [id x,y wxh] ...`), the way to identify a new screen.
 `DS_WIDE_MEMDUMP=file` writes the guest's first megabyte (upper memory too) to file.N at each change the probe logs, and once a second as well with `DS_WIDE_MEMDUMP_EVERY=1` (for finding what a screen reads). `DS_WIDE_DUMP=file` writes, at each window-layer frame, the live picture (64,000 bytes), the map
 picture it is compared with (64,000 little-endian words, FFFEh HUD, FFFFh pointer), the mask
 (64,000 bytes) and the palette (256 ARGB words).
 
-## Merchants' Calendar
+## The Loader's pages
 
-The Obsidian Edition Loader handles a date click in the log. It reads the character creation
-art and font from the installed game. A private file named by `DS_CALENDAR` belongs to one launch.
-The Loader initializes it with `?`. The window replies with `W` for 480×270 or `C` for 320×200, then `P`:
+The Merchants' Calendar, the Journal, the world map and the Keys page are pages the Obsidian Edition's Loader draws and this
+window shows over the paused game. The Loader handles a click on the date in the log and on the four pages' buttons in the
+mod's game menu. It reads the character creation art and font from the installed game. A private file named by `DS_CALENDAR`
+belongs to one launch. The Loader initializes it with `?`. The window replies with `W` for 480×270 or `C` for 320×200, then `P`:
 it takes `PAG1` packets.
 On a click the Loader atomically replaces those bytes with a packet. All its numbers are little-endian:
 
@@ -308,8 +312,8 @@ the 16-bit number, keeps the page shown and waits for the next packet, marked as
 the player closed the screen shows nothing. An answer of no
 pages closes them. The mouse wheel is Up and Down. Escape always closes. Closing restores the layout bytes.
 
-The Loader's calendar, world map and menu pages all open this way. A Loader from before `PAG1` sends `TYR1`: a byte
-for wide mode, a zero-based month byte, four button rectangles and twelve RGB24 pages.
+A Loader from before `PAG1` sends `TYR1`: a byte for wide mode, a zero-based month byte, four button rectangles and twelve
+RGB24 pages.
 
 The window waits for the game thread to pause at an interrupt poll before showing a page.
 The window keeps publishing its status, with byte 39 set while paused. The Loader can still

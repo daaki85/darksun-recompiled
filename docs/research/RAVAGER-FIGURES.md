@@ -1,5 +1,7 @@
 # Wake of the Ravager's figures, before and after
 
+The list as it stood when this program dressed the figures itself (26 and 27 November 2026), its Status column included. Since then the Obsidian Edition's Loader draws them (its `ravfigures`), in DOSBox and in this program alike.
+
 Each row is a Wake of the Ravager figure and what was changed. The pictures (front, side and combat frames as shipped beside the same frames after the change, in Tyr's palette at twice the game's size) are made locally: see below. How each change is made: [FIGURES.md](FIGURES.md).
 
 - **Party:** the Obsidian Edition's figures (Shattered Lands' party with the mod's elves and half-elves).
