@@ -20,7 +20,7 @@ import carry_mod  # noqa: E402
 
 LOADER = "import json, sys\njson.dump(sys.argv[1:], open('called.json', 'w'))\n"
 MINE = {'settings.json': '{"mine": 1}', 'settings.json.bad1': 'x', 'Named saves/a/SAVE01.SAV': 's', 'Journal/one.json': 'j',
-        'Named saves (Wake of the Ravager)/b/SAVE02.SAV': 'w', 'dos/RAVITEMS.GFF': 'items', 'areas/sl/mine.json': 'm', 'areas/wotr/mine.json': 'n',
+        'Named saves (Wake of the Ravager)/b/SAVE02.SAV': 'w', 'dos/RAVITEMS.GFF': 'items', 'dos/sl-area-items.json': 'slots', 'areas/sl/mine.json': 'm', 'areas/wotr/mine.json': 'n',
         'area-test-saves/made-in-test/SAVE01.SAV': 't'}
 ZIP = 'Dark-Sun-Shattered-Lands-Obsidian-Edition-'
 

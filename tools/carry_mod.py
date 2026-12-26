@@ -55,11 +55,10 @@ import sys
 import time
 
 from new_file import NewFile, digest, kind, lock, patiently, there, windows
-from start_mod import OWN_MAPS, files_of, fitted, names_for, only_one, path, plain, sync
+from start_mod import IN_DOS, OWN_MAPS, files_of, fitted, names_for, only_one, path, plain, sync
 
 FOLDERS = ('Named saves', 'Named saves (Wake of the Ravager)', 'Journal', 'area-test-saves')
 PENDING = 'area-test-saves/saves.json'        # (the saves an old one is to put back)
-ITEMS = 'dos/RAVITEMS.GFF'
 COPIED_FROM = 'copied-from.json'              # (in the first two folders: the Loader's list of whose slot each copy is of)
 NOTE = 'carried-over.txt'
 GAME_LOCK = 'game.lock'                       # (the old Loader's, held while it plays: its launch.GAME_LOCK)
@@ -211,9 +210,9 @@ class Old:
         if self.spelled(PENDING):
             raise Waits(f"{self.root} has saves of the player's to put back first ({PENDING})")
         settings = sorted((name for name in self.names() if re.match(r'settings\.json($|\.bad)', name, re.I)), key=lambda name: name != name.lower())
-        for rel in settings + self.spelled(ITEMS):
+        for rel, name in [(rel, rel.lower()) for rel in settings] + [(rel, name) for name in IN_DOS for rel in self.spelled(name)]:
             if self.kind(rel) == stat.S_IFREG:
-                out[rel] = rel.lower() if rel in settings else ITEMS
+                out[rel] = name
         for folder in (*FOLDERS, *OWN_MAPS):
             for top in self.spelled(folder):
                 if self.kind(top) == stat.S_IFDIR:

@@ -714,7 +714,8 @@ A copy of the mod you put beside the program's folder yourself, or unzip the pro
 program's folder or in it) no longer starts in the new one's place. The first OBSIDIAN EDITION button you press asks which to play:
 
 - **New version** (the one that came with the program) first copies what is yours from the old folder: the Loader's
-  settings, both **Named saves** folders, the **Journal**, `dos/RAVITEMS.GFF`, `area-test-saves` and your own areas. The old
+  settings, both **Named saves** folders, the **Journal**, the lists in `dos` that your saves need (`RAVITEMS.GFF`, and
+  `sl-area-items.json` and `wotr-area-items.json` for maps of your own), `area-test-saves` and your own areas. The old
   folder stays as it is. You are asked until every file is found in the new folder, the same byte for byte, and never again after that.
   - A file the new folder already has is kept, also one written there during the copy. Where the two differ, yours from the
     old folder is put beside it with `Older version -` before its name. An area map also gets `.kept` after it, so that the mod doesn't load

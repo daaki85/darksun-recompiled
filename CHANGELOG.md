@@ -421,7 +421,7 @@ Windows' device names are no files: `runtime/safe_names.h`), `inside` in `tools/
 
 **An older Obsidian Edition beside the program no longer starts in the new one's place** (both games). Unzipped beside the folder of the 2.21.7 you had,
 0.3.0 would have started 2.21.7 and not said so. The first OBSIDIAN EDITION button now asks which to play. The new one first copies your settings, Journal,
-named saves, the items made for a party taken to Wake of the Ravager, saves kept from a map's test, and your own areas from the old folder, which stays as it is. It asks until every file
+named saves, the items made for a party taken to Wake of the Ravager, the numbers of the items on maps of your own, saves kept from a map's test, and your own areas from the old folder, which stays as it is. It asks until every file
 is found in the new folder, the same byte for byte: nothing else is remembered between two starts, so a copy that was cut off, or files lost or changed on the way,
 are made good by the next one (#395, #410, #414, #417, #425, #426, #428 to #431, #433). Nothing in the new folder is written over, moved or removed (#399, #409, #415, #423),
 and nothing is copied while the old version plays or writes a file (#416, #427, #435). A new file
