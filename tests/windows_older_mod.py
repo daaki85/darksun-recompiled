@@ -146,7 +146,17 @@ def ask_none(place, seconds, until):
 
 
 def game_up(run, what, seconds=1100):
-    got = wait_for(lambda: find(GAME), seconds)
+    end, got, asked = time.time() + seconds, None, False
+    while time.time() < end and not got:
+        got = find(GAME)
+        box = [(h, r) for h, t, n, pid, r in windows() if n.lower() == 'dsun.exe' and t == 'Dark Sun Recompiled' and 250 < r[3] < 550]
+        if box and not got and not asked:                      # (the game built now? Build it)
+            time.sleep(1)
+            run.shot('build-asked')
+            user32.SetForegroundWindow(box[0][0])
+            key(VK['RET'])
+            asked = True
+        time.sleep(1)
     check(bool(got), f'{what} comes up')
     if not got:
         run.shot('no-game')
