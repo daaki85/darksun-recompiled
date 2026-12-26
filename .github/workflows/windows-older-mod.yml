@@ -32,7 +32,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: python -m unittest -v tests.unit.test_carry_mod
+      - name: Every test of the copy, four at a time
+        shell: bash
+        run: |
+          grep -o 'def test_[a-zA-Z0-9_]*' tests/unit/test_carry_mod.py | sed 's/def /tests.unit.test_carry_mod.CarryMod./' > list.txt
+          xargs -P 4 -I{} sh -c 'if python -m unittest {} > {}.out 2>&1; then echo "ok {} $(grep "^Ran" {}.out)"; else echo "FAILED {}"; cat {}.out; exit 1; fi' < list.txt
   start:
     needs: package
     runs-on: windows-latest
