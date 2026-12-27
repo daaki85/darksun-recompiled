@@ -12,6 +12,7 @@
  * screen once a second.
  */
 #include "wide.h"
+#include "wide_film.h"
 #include "calendar.h"
 #include "titlebar.h"
 #include "wide_creation.h"
@@ -861,7 +862,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 ptest_mouse_event(&e, g_mx, g_my, NULL);
             }
             if (e.type == SDL_MOUSEBUTTONUP) {
-                if (bit == 4) map_drag.on = 0;
+                if (bit == 4) { map_drag.on = 0; wide_drag_end(); }
                 mouse_button(g_mb & ~bit);
                 ptest_mouse_event(&e, g_mx, g_my, NULL);
             }
@@ -977,12 +978,13 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
              * looks at its page only when drawn) */
             static double next_look;
             if (g_script_waiting && !bench && now >= next_look) { wide_present(wide_pixels); next_look = now + 0.1; }
-            if (bench) {
+            if (wide_film(now, wide_pixels)) SDL_Delay(1);
+            else if (bench) {
                 uint64_t begin = host_us();
                 if (wide_present(wide_pixels))
                     fprintf(stderr, "[wide-present] us=%llu\n", (unsigned long long)(host_us()-begin));
             }
-            SDL_Delay(16);
+            if (!wide_film(now, wide_pixels)) SDL_Delay(16);
         }
         double script = now - g_script_late;      /* (the shots and the run's end keep the script's time) */
         if (shots && script >= next_shot) {

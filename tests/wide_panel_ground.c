@@ -20,9 +20,15 @@ int panel_picture(int h, const uint8_t **p, int *x, int *y, int *w, int *n)
 #include "../runtime/wide.c"
 int dos_host_path(const char *dos, char *out, size_t n, int must_exist) { (void)dos; (void)out; (void)n; (void)must_exist; return 0; }
 
+/* What wide_place says of a point, without where the hand is (POINT_HAND). */
+static int point_kind(int x, int y) { return wide_place(x, y) & (POINT_STANDS_IN | POINT_OFF_LOG); }
+
 int main(void)
 {
     lock = SDL_CreateMutex(); assert(lock);
+    static CPU game_cpu;                       /* (an empty map: nobody and nothing on it) */
+    game_cpu.mem = calloc(1, MEM_SIZE); assert(game_cpu.mem);
+    g_cpu = &game_cpu;
     map.ready = 1; memset(map.visible, 1, sizeof map.visible);
     for (int k = 0; k < 2; k++) {
         ravager = k; game.tag = k ? "ds2o" : "ds1o";
@@ -36,12 +42,12 @@ int main(void)
             assert(wide_mouse(940, 490, &x, &y));
             rows = 130;                                             /* expanded */
             assert(wide_mouse(1820, 460, &x, &y) && x == 296 && y == 74);   /* (its minus, as before) */
-            assert(!wide_place(x, y));                              /* (the log's own) */
+            assert(!point_kind(x, y));                              /* (the log's own) */
             rim.pending = 0;
             assert(wide_mouse(940, 490, &x, &y));                   /* (the ground itself, under the panel's rectangle) */
             assert(x == zoom_to_crop(940, zoom)-inset_x && y == zoom_to_crop(490, zoom)-inset_y);
-            assert(x >= 136 && y >= 68 && wide_place(x, y) == POINT_OFF_LOG);
-            assert(wide_left_click(940, 490, &x, &y) && !rim.pending && wide_place(x, y) == POINT_OFF_LOG);
+            assert(x >= 136 && y >= 68 && point_kind(x, y) == POINT_OFF_LOG);
+            assert(wide_left_click(940, 490, &x, &y) && !rim.pending && point_kind(x, y) == POINT_OFF_LOG);
             assert(!wide_rim_click(940, 490, &x, &y) && !wide_rim_point(940, 490, &x, &y));
             /* The game's icons in its screen's bottom left corner (40 x 20 here): drawn at the canvas's own 5x
              * place, so the map shows, and is clicked, at the native one. */
@@ -56,7 +62,7 @@ int main(void)
                     assert(!wide_mouse(wx, wy, &x, &y) && wide_rim_click(wx, wy, &x, &y));
                     assert(rim.pending && !map.ui[y*320 + x]);
                     assert(rim.x == world_left + inset_x + 20 && rim.y == world_top + inset_y + 190);
-                    assert(wide_rim_point(wx, wy, &x, &y) && !map.ui[y*320 + x] && wide_place(x, y) == POINT_STANDS_IN);
+                    assert(wide_rim_point(wx, wy, &x, &y) && !map.ui[y*320 + x] && point_kind(x, y) == POINT_STANDS_IN);
                 }
             }
             memset(map.ui, 0, sizeof map.ui);

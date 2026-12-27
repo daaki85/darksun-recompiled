@@ -1,7 +1,7 @@
 /* A click on the outer map that has to land on its very spot (wide_rim_click, wide_rim_follow, runtime/wide.c): a
  * spell, an attack or a look with their pointers, and in a fight any click. The game's point is held at its
  * screen's edge till the map has scrolled the spot in and stands still, then clicked there once; a walk out of
- * a fight still clicks the edge first. A spell aimed at the outer map went off at the view's edge, and the
+ * a fight clicks a point at the edge at once, which the game's walk routine finds exchanged for the spot itself. A spell aimed at the outer map went off at the view's edge, and the
  * click's next tries walked the next member (Shattered Lands' fountain fight, 21 December 2026). A turn that
  * passes, another pointer or a map at its end drop the click; another pointer drops a walk's too. Both games' mod builds. */
 #define main ravager_wide_main
@@ -51,6 +51,165 @@ static void scrolled_to(void)
     assert(!rim.pending && !follow(&x, &y, 1500));            /* once */
 }
 
+/* The game's walk routine about to read the point it was clicked at (its far call's frame): *X, *Y after it. */
+static void walk_called(int *x, int *y)
+{
+    cpu.ss = 0x7000; cpu.sp = 0x100;
+    mem_write16(&cpu, cpu.ss, 0x106, *x); mem_write16(&cpu, cpu.ss, 0x108, *y);
+    walk_beyond(&cpu);
+    *x = (int16_t)mem_read16(&cpu, cpu.ss, 0x106); *y = (int16_t)mem_read16(&cpu, cpu.ss, 0x108);
+}
+
+/* A walk's click beyond the view sends the party to the very spot, whatever stands at the view's edge before it. */
+static void walked_there(void)
+{
+    enum { GRID = 0x6000 };
+    unsigned person = thing_at(things(&cpu), 7);
+    int x, y, cam_x = inset_x + 400, cam_y = inset_y;
+    camera = ravager ? 0x1408 : 0x1178;
+    for (unsigned n = 0; n < (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX); n++) mem_write8(&cpu, DATA, thing_at(things(&cpu), n), 0xFF);
+    mem_write16(&cpu, DATA, camera, cam_x); mem_write16(&cpu, DATA, camera+2, cam_y);
+    mem_write16(&cpu, DATA, ravager ? 0x538 : 0x556, 0); mem_write16(&cpu, DATA, ravager ? 0x53A : 0x558, GRID);
+    for (int i = 0; i < SQUARES_ACROSS*SQUARES_DOWN; i++) mem_write8(&cpu, GRID, i, 0);
+
+    assert(click()); x = rim.edge_x; y = rim.edge_y;                    /* bare ground: there, and all done */
+    int spot_x = rim.x, spot_y = rim.y, at = (spot_y >> 4)*SQUARES_ACROSS + (spot_x >> 4);
+    walk_called(&x, &y);
+    assert(x == spot_x - cam_x && x > 319 && y == spot_y - cam_y && !rim.pending);
+
+    assert(click()); x = 40; y = 60;                                    /* some other walk of the game's own */
+    walk_called(&x, &y);
+    assert(x == 40 && y == 60 && rim.pending && !rim.sent);
+
+    mem_write8(&cpu, GRID, at, 0xC0); mem_write8(&cpu, GRID, at+1, 0x60); mem_write8(&cpu, GRID, at-SQUARES_ACROSS, 0x41);
+    assert(click()); x = rim.edge_x; y = rim.edge_y;                    /* a wall's face: the open square beside it */
+    walk_called(&x, &y);
+    x += cam_x; y += cam_y;
+    assert(!rim.pending && abs((x >> 4) - (spot_x >> 4)) + abs((y >> 4) - (spot_y >> 4)) == 1);
+    assert(!(mem_read8(&cpu, GRID, (y >> 4)*SQUARES_ACROSS + (x >> 4)) & 0x40));
+
+    mem_write8(&cpu, DATA, person, 0x10);                               /* somebody there: clicked too, once in the view */
+    mem_write16(&cpu, DATA, person+3, spot_x-8); mem_write16(&cpu, DATA, person+5, spot_y-10);
+    mem_write8(&cpu, DATA, person+(ravager ? 0x13 : 0x12), 16); mem_write8(&cpu, DATA, person+(ravager ? 0x14 : 0x13), 30);
+    assert(click()); x = rim.edge_x; y = rim.edge_y;
+    walk_called(&x, &y);
+    assert(rim.pending && rim.sent);
+    for (int step = 1; step < 4; step++) {                              /* the camera stands, the walker doesn't */
+        mem_write16(&cpu, DATA, thing_at(things(&cpu), whose_turn() & 0xFFFF)+3, 16*step);
+        assert(!follow(&x, &y, 700) && rim.pending);
+    }
+    mem_write16(&cpu, DATA, person+3, spot_x+2);                        /* they walked 10 dots on: the click goes along */
+    map.camera_x = spot_x - 290;
+    assert(follow(&x, &y, 16) == 1 && x == 300 && !rim.pending);
+    mem_write16(&cpu, DATA, person+3, spot_x-8);
+    assert(click()); x = rim.edge_x; y = rim.edge_y;
+    walk_called(&x, &y);
+    assert(!follow(&x, &y, 16));
+    assert(!follow(&x, &y, 1100) && !rim.pending);                      /* the walker stands: no second try */
+
+    /* A name Alt shows, beyond the view: the click is its thing's, wherever that goes meanwhile. */
+    text_place[1] = (TextBox){1780, 380, 1820, 420};
+    picture.texts.slot[1] = (FightText){.number = 9, .thing = 7, .w = 40, .h = 11};
+    for (int alt = 0; alt < 2; alt++) {
+        mem_write8(&cpu, 0x40, 0x17, alt ? 8 : 0);
+        assert(click());
+        assert(rim.named == alt && rim.x == spot_x && rim.y == spot_y + (alt ? 5 : 0));   /* (the middle of its picture) */
+    }
+    mem_write16(&cpu, DATA, person+3, spot_x+8);                        /* they walk on */
+    assert(!follow(&x, &y, 16) && rim.x == spot_x+16);
+    map.camera_x = spot_x - 200;
+    picture.texts.slot[1].put = 1;                                      /* in the view: its name, whoever stands before it */
+    picture.texts.slot[1].put_x = spot_x - 30; picture.texts.slot[1].put_y = map.camera_y + 50;
+    assert(follow(&x, &y, 16) == 1 && x == 190 && y == 55);
+    assert(click());
+    map.camera_x = spot_x - 200;
+    mem_write8(&cpu, 0x40, 0x17, 0);                                    /* Alt let go: the thing itself */
+    assert(follow(&x, &y, 16) == 1 && x == 216 && y == spot_y + 5 - map.camera_y);
+    picture.texts.slot[1].number = 0;
+    assert(!point_hand(0, 0) == 0 && point_hand(820, 372) == (POINT_HAND | 205 << 16 | 93 << 24));
+
+    /* What the pointer looks like out there is asked about the spot under the hand, not its stand-in at the edge. */
+    map.camera_x = cam_x; mouse_known = 1; mouse_wx = 1800; mouse_wy = 400;
+    for (int beside = 0; beside < 2; beside++) {                        /* (a wall there, then somebody in front of it) */
+        mem_write8(&cpu, DATA, person, beside ? 0x10 : 0xFF);
+        mem_write16(&cpu, DATA, person+3, spot_x-8);
+        for (int stands_in = 0; stands_in < 2; stands_in++) {
+            given = stands_in ? GIVEN_STAND_IN : 0;
+            mem_write16(&cpu, cpu.ss, 0x104, 300); mem_write16(&cpu, cpu.ss, 0x106, 70);
+            pointer_beyond(&cpu);
+            x = (int16_t)mem_read16(&cpu, cpu.ss, 0x104); y = (int16_t)mem_read16(&cpu, cpu.ss, 0x106);
+            if (!stands_in) assert(x == 300 && y == 70);
+            else if (!beside) assert(x == spot_x - cam_x && y == spot_y - cam_y);
+            else assert(x > 319 && square_open(&cpu, (x + cam_x) >> 4, (y + cam_y) >> 4));
+        }
+    }
+    given = 0; mouse_known = 0;
+    mem_write8(&cpu, DATA, person, 0xFF);
+}
+
+/* The player's scrolling stops where the picture meets the map's edge, and a drag comes back with the hand's first move. */
+static void scroll_kept_in(void)
+{
+    int x, y;
+    min_x = min_y = 0; end_x = 2048; end_y = 1568;
+    rim.pending = 0; held_map.on = 0; mouse_known = 1;
+    CameraRange r = camera_range();
+    int at_right = 2048 - crop_w + (crop_w-320)/2, at_bottom = 1568 - crop_h + (crop_h-200)/2;
+    assert(r.x0 <= (crop_w-320)/2 && r.x0 > (crop_w-320)/2 - 8 && r.x1 >= at_right && r.x1 < at_right + 8);   /* (all of the map shown) */
+    assert(r.y0 <= (crop_h-200)/2 && r.y0 > (crop_h-200)/2 - 8 && r.y1 >= at_bottom && r.y1 < at_bottom + 8);
+    for (int side = 0; side < 4; side++) {
+        int across = side < 2, out = side & 1;                       /* left, right, top, bottom */
+        mouse_wx = across ? (out ? WIDE_OUTPUT_W-1 : 0) : 900; mouse_wy = across ? 500 : (out ? WIDE_OUTPUT_H-1 : 0);
+        int edge = across ? (out ? r.x1 : r.x0) : (out ? r.y1 : r.y0), given_x = across ? (out ? 319 : 0) : 100, given_y = across ? 100 : (out ? 199 : 0);
+        for (int beyond = -16; beyond <= 16; beyond += 16) {        /* (short of it, there, past it) */
+            int at = edge + (out ? beyond : -beyond);
+            mem_write16(&cpu, DATA, camera, across ? at : 600); mem_write16(&cpu, DATA, camera+2, across ? 500 : at);
+            x = given_x; y = given_y;
+            wide_scroll_stop(&x, &y);
+            assert((x == given_x && y == given_y) == (beyond < 0));
+            assert(beyond < 0 || (x > 0 && x < 318 && y > 0 && y < 199));
+        }
+        /* from far past it, the hand at the other edge: at once to where the picture is */
+        int back_x = across ? (out ? -1 : 1) : 0, back_y = across ? 0 : (out ? -1 : 1);
+        x = across ? (out ? 1728 : 0) : 600; y = across ? 504 : (out ? 1368 : 0);
+        assert(scroll_kept(&x, &y, back_x, back_y));
+        assert(across ? x == edge && y == 504 : y == edge && x == 600);
+        assert(!scroll_kept(&x, &y, back_x, back_y));                                 /* once */
+    }
+    mouse_wx = 900; mouse_wy = 500; x = 1728; y = 1368;
+    assert(!scroll_kept(&x, &y, 0, 0));                              /* no scrolling: the party stands out there */
+
+    /* low on the right edge the games go down too: with the picture at the right, down alone; at the bottom too, nothing */
+    mouse_wx = WIDE_OUTPUT_W-1; mouse_wy = 900;
+    for (int bottom = 0; bottom < 2; bottom++) {
+        mem_write16(&cpu, DATA, camera, r.x1); mem_write16(&cpu, DATA, camera+2, bottom ? r.y1 : 500);
+        x = 319; y = 170; wide_scroll_stop(&x, &y);
+        int way_x, way_y;
+        assert(game_way(x, y, &way_x, &way_y) == !bottom && way_x == 0 && way_y == !bottom);
+    }
+
+    /* the foot of the picture in its middle goes down alone, though the game's own view stands to the right of it */
+    mouse_wx = WIDE_OUTPUT_W/2; mouse_wy = WIDE_OUTPUT_H-1;
+    mem_write16(&cpu, DATA, camera, r.x1 + 88); mem_write16(&cpu, DATA, camera+2, 500);
+    x = 72; y = 199; wide_scroll_stop(&x, &y);
+    assert(x == 160 && y == 199);
+    mouse_wx = WIDE_OUTPUT_W-1; mouse_wy = 900;
+
+    /* a drag: 40 dots to the right edge, 100 past it, back */
+    map.camera_x = r.x1 - 40; map.camera_y = 500;
+    drag_moved(500, 100); assert(held_map.out_x == 500);
+    drag_moved(460, 100); assert(held_map.out_x == 460);
+    drag_moved(360, 100); assert(held_map.out_x == 460 && held_map.out_y == 100);
+    drag_moved(370, 90); assert(held_map.out_x == 470 && held_map.out_y == 90);
+    held_map.on = 0; mouse_known = 0;
+
+    end_x = 700; r = camera_range();                                  /* an area narrower than the picture: it never moves that way */
+    assert(r.x0 == r.x1); mouse_known = 1; mouse_wx = 0; mouse_wy = 500;
+    mem_write16(&cpu, DATA, camera, 200); x = 0; y = 100; wide_scroll_stop(&x, &y);
+    assert(x > 0); x = 200; y = 500; assert(!scroll_kept(&x, &y, -1, 0));
+    end_x = 2048; mouse_known = 0;
+}
+
 int main(void)
 {
     lock = SDL_CreateMutex(); assert(lock);
@@ -80,6 +239,8 @@ int main(void)
         assert(click());
         map.camera_x = rim.x - 300;
         assert(follow(&x, &y, 16) == 1 && x == 300);          /* a walk left alone: its spot */
+        walked_there();
+        scroll_kept_in();
         static const int aims[] = { 2, 4, 5 };                /* look, attack, a spell */
         for (unsigned i = 0; i < 3; i++) { pointer(aims[i]); scrolled_to(); }
         fight(1); pointer(1);

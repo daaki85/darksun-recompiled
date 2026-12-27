@@ -11,6 +11,18 @@ few seconds on a slow computer. **Dev**: `calendar_awaited`, `point` in `runtime
 
 **The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-c8c28074`, `ds2o-487b05e3`). **Dev**: the lifter keeps a function of its
 
+**Scrolling stops at the map's edge** (both games). Zoomed out, the picture stood still at the map's edge while the game scrolled on unseen, and
+scrolling back did nothing for up to a second and a half. Now the map stops there and turns back at once, with the mouse at the window's edge, the right stick
+and the wheel's drag. The middle of the picture's top or foot also scrolls straight up or down near the map's sides. **Dev**: `wide_scroll_stop`,
+`scroll_pass`, `scroll_centre` and `drag_moved` in `runtime/wide.c`, events 16 and 17 of `PORT_WIDE_TEXT`.
+
+**A click far off in the wide view sends the party there** (both games). The party first walked to the edge of the game's own small screen, and
+where that was a wall the game said NO PATH FROM HERE for clear floor in plain sight, above the middle of the picture most of all. Now the game is given
+the clicked spot itself, up to 80 steps away. With the mod, Alt's rings and names reach over the whole wide picture, and a click on a far name goes to its
+thing: with the look pointer the view scrolls there and the thing is looked at, used or talked to. The game's own limits stay: it looks 20 squares
+far, and not through walls. The pointer no longer shows "no way" over clear floor out there. **Dev**: `walk_beyond`, `pointer_beyond`, `named_at` in `runtime/wide.c`, events 14 and 15 of `PORT_WIDE_TEXT` (`tools/lift.py`), `point_hand` in
+`runtime/wide_view.h`; `tests/wide_rim_aim.c`.
+
 **R shows the squares in reach again** (both games, with the mod). In a fight **R** marks each square the member whose turn it is can walk to, as in
 DOSBox; here it did nothing. The mod's Loader looks for the key in the PC's own keyboard buffer, which this program left empty. **Dev**: `bda_key` in
 `runtime/bios.c`; `tests/bios_text.c`.

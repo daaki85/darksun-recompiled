@@ -900,7 +900,8 @@ void mouse_service(CPU *cpu)
         break;
     case 0x01: g_mouse_shown++; break;
     case 0x02: g_mouse_shown--; break;
-    case 0x03: mouse_pos(&x, &y, &b); cpu->bx = (uint16_t)b; cpu->cx = (uint16_t)x; cpu->dx = (uint16_t)y; break;
+    case 0x03: mouse_pos(&x, &y, &b); if (g_mx_max == 319 && g_my_max == 199) wide_scroll_stop(&x, &y);
+               cpu->bx = (uint16_t)b; cpu->cx = (uint16_t)x; cpu->dx = (uint16_t)y; break;
     case 0x04: host_mouse_set((cpu->cx - g_mx_min) * 320 / (g_mx_max - g_mx_min + 1),
                               (cpu->dx - g_my_min) * 200 / (g_my_max - g_my_min + 1)); break;
     case 0x05: case 0x06: {                 /* button press / release information (the game's pop-up menus) */
