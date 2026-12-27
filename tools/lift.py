@@ -430,6 +430,8 @@ def main(argv=None):
     hp = (img.layout.get('tsr') or {}).get('host_panel')
     hp_vals = [int(hp[k], 16) if isinstance(hp[k], str) else hp[k] for k in HOST_PANEL_ORDER] if hp else None
     hp_blit = hp_vals[0] if hp_vals else None
+    # (and the names floating over figures: runtime/fight_text.c, tsr.host_labels)
+    label_fns = set((img.layout.get('tsr') or {}).get('host_labels') or ())
     # The plain games use the same drawing routines as the patched ones.
     pointer_offsets = {'ds1': 0x2964D, 'ds2': 0x2E062}
     helper = img.layout.get('tsr') or {}
@@ -544,6 +546,9 @@ def main(argv=None):
         if lin == hp_blit:                          # (a near routine: its RET's way back)
             body = body.replace(f'    cpu->cs = 0x{cs:04X};',
                                 f'    cpu->cs = 0x{cs:04X};\n    if (port_in8(cpu, PORT_HOST_PANEL)) {{ cpu->sp += 2; return; }}  /* the program draws the panel */', 1)
+        if lin in label_fns:                        # (a near routine too)
+            body = body.replace(f'    cpu->cs = 0x{cs:04X};',
+                                f'    cpu->cs = 0x{cs:04X};\n    if (port_in8(cpu, PORT_HOST_LABELS)) {{ cpu->sp += 2; return; }}  /* the program draws the names over figures */', 1)
         if lin in inside:
             cases = ''.join(f'        case 0x{ip:04X}: recomp_enter_ip = 0; goto L_{name}_{ip:06X};\n' for ip in sorted(inside[lin]))
             k = body.rfind('\n', 0, body.index(f'L_{name}_')) + 1   # the line of the first instruction (or of the goto to a secondary entry)

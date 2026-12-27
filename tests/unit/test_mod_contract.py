@@ -48,10 +48,11 @@ HEADER_START = 20    # up to it: the signature and the words the helper's own st
 READS = {
     'main.c': ('cpu->mem[hdr + {sl_rules}] = r & 0xFF; cpu->mem[hdr + 171] = (r >> 8) & 0xFF;',
                'cpu->mem[hdr + {sl_rules_hi}] = (r >> 16) & 0xFF; cpu->mem[hdr + 271] = (r >> 24) & 0xFF;'),
+    'fight_text.c': ('enum { HDR_TAIL = {sl_tail_seg}, HDR_SLOTS = {sl_lbl_off} };',
+                     'tail = mem_read16(cpu, hdr, HDR_TAIL); base = tail*16u + mem_read16(cpu, hdr, HDR_SLOTS);'),
     'wide.c': ('key = mem_read16(cpu, hdr, {sl_stealth}) + 1;',
                'seg = mem_read16(cpu, hdr, ravager ? {rav_far_seg} : {sl_ghost_seg}), '
                'tab = ravager ? mem_read16(cpu, hdr, {rav_ghost_tab}) : 0x2100;',
-               'tail = mem_read16(g_cpu, hdr, {sl_tail_seg}), base = tail*16u + mem_read16(g_cpu, hdr, {sl_lbl_off});',
                'at = mem_read16(cpu, hdr, {sl_tail_seg})*16u + '
                'mem_read16(cpu, hdr, ravager ? {rav_night_off} : {sl_night_off});'),
     'wide_creation.c': ('cpu->mem[hdr + {sl_board_psi}] = 1;', 'cpu->mem[hdr + {sl_board_psi}] = 0;',

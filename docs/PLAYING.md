@@ -488,8 +488,8 @@ music and without the CD's speech and scenes.)
   title, main menu, character creation without the mod and cut scenes at the same size on their
   own background.
   Set `DS_WIDE=0` to use the original 4:3 display throughout. **F11** or **Alt+Enter** switches to full
-  screen and back. Drag the game's stone title bar or hold **Alt** and drag the picture to move
-  the window. Drag its outer edges or corners to resize it. The bar and border disappear in
+  screen and back. Drag the game's stone title bar to move the window; without the Obsidian Edition, holding
+  **Alt** and dragging the picture moves it too (with it, Alt shows what can be used). Drag its outer edges or corners to resize it. The bar and border disappear in
   full screen. A window too big for the screen is made smaller to fit it, in the same shape.
   The two buttons minimise and close the game. Closing it or pressing **Alt+F4**
   ends the game at once without saving your progress.
@@ -500,7 +500,8 @@ music and without the CD's speech and scenes.)
   screen are the Loader's **Game window** choice instead (16:9 sizes with the wide view), which it
   passes as `DS_WINDOW=WxH` and `DS_FULLSCREEN=0|1`.
 - **The frames a second**: **F12** shows them in the picture's upper left corner and hides them again (off at first;
-  remembered in `dsun.ini` as `fps=1`, and `DS_FPS=0|1` goes before it). There are two numbers. **FPS** is how many pictures the window
+  remembered in `dsun.ini` as `fps=1`, and `DS_FPS=0|1` goes before it; the Loader's **Show FPS** counts until you press F12, and
+  again once you click its box). There are two numbers. **FPS** is how many pictures the window
   shows a second, up to your screen's own rate. **Game** is how many new ones the game finished in that second: up to about 70 while
   the party walks, and few when little moves. A low FPS means that your computer can't keep up, or that it saves power.
 - **The mouse** is the game's: the pointer is the game's own pointer, drawn by the game. In the
@@ -543,7 +544,7 @@ connected: press Start, then choose **Keys**. The D-pad or the right stick turns
 | Y | inventory | attack the enemy picked (with the mod) | |
 | D-pad | walks, a step at a time or held | moves the pointer a little | the same |
 | LB, RB | the leader before, after | the enemy before, after | |
-| LT held | shows what can be used (with the mod) | the same | |
+| LT held | shows what can be used (with the mod); A on a name acts on that thing | the same | |
 | Right stick | scrolls the map | the same | turns a page's list |
 | Left stick, right stick pressed | zoom out, in | the same | |
 | Start | the game menu | the same | |
@@ -611,6 +612,10 @@ A save is written beside the old one and takes its place once it is whole, so a 
 saves leaves the one before as it was. If another program, such as a cloud drive, put a save of its own in that slot
 meanwhile, that one is kept beside it as `SAVE01.SAV.other`. If the save can't be written, a message says so, also when you are just closing the game: free some room, unlock a
 read-only file or close the program that holds it, then **Try again**; **Give up** goes on without that save. A file ending in `.new` is one that a stop cut off: you can delete it.
+
+After a save that failed, the original games can write one that can't be loaded and still say it worked. The program checks each save before it takes the
+older one's place. If a message says that one came out damaged, choose **Keep older**, then save once more. If it comes again, close the game,
+start it again and load your last save.
 
 Back your saves up now and then all the same: the program is an alpha.
 
@@ -882,7 +887,7 @@ describes each). A switch not left at its default is passed as its
 variable: **Wide view** off as `DS_WIDE=0`, **Smooth scrolling** off as
 `DS_WIDE_GLIDE=0`, **Map zoom at the start** as `DS_WIDE_ZOOM`, **Wake of
 the Ravager's map edge** (20 or 15 times a second) as `DS_RAV_RIM_HZ`,
-**Show FPS** as `DS_FPS=1`, **MT-32 ROMs** as `DS_MT32_ROMS`, **GUS patches** as `DS_GUS_PATCHES` and
+**Show FPS** as `DS_FPS=1 since` and the time you clicked it, **MT-32 ROMs** as `DS_MT32_ROMS`, **GUS patches** as `DS_GUS_PATCHES` and
 **Full log** as `DS_LOG=full`. A switch left at its default passes
 nothing: the program then uses a variable set by hand, if any, or else its own setting. For the
 zoom, the frames a second, the ROMs, the patches and the log that setting is the `dsun.ini` line (`zoom=`, `fps=1`,

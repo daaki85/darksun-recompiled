@@ -37,7 +37,7 @@ SDL_VIDEODRIVER=dummy "$out/titlebar"
 # (a pretend controller: the pointer, clicks and keys a window gets of it)
 cc -O1 -Wall -Iruntime $sdl -o "$out/pad" tests/pad.c $sdl_libs -lm
 timeout 60 "$out/pad"
-wide_srcs="runtime/pointer_test.c runtime/wide_screens.c runtime/wide_windows.c runtime/wide_things.c runtime/wide_creation.c runtime/conversation_art.c runtime/ravager_blit.c runtime/shop_shelf.c runtime/pad.c"
+wide_srcs="runtime/pointer_test.c runtime/wide_screens.c runtime/wide_windows.c runtime/wide_things.c runtime/wide_creation.c runtime/conversation_art.c runtime/ravager_blit.c runtime/shop_shelf.c runtime/pad.c runtime/fight_text.c"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_panel_layer" tests/wide_panel_layer.c runtime/wide_pointer.c runtime/pointer_test.c $sdl_libs
 "$out/wide_panel_layer"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_look" tests/wide_look.c runtime/conversation_art.c $sdl_libs
@@ -79,4 +79,7 @@ if [ -f game/ds2/RESOURCE.GFF ]; then ASAN_OPTIONS=detect_leaks=0 "$out/wide_ite
 # (a map pass that takes too long, on a busy computer or in a loop, and the map after its rest)
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_rest" tests/wide_rest.c $wide_srcs runtime/host_names.c $sdl_libs
 "$out/wide_rest" 2>"$out/wide_rest.log" || { cat "$out/wide_rest.log"; exit 1; }
+# (the names over figures, read from the helper's slots: whole, and clear of the interface and each other)
+cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/fight_text" tests/fight_text.c runtime/fight_text.c runtime/wide_things.c
+"$out/fight_text"
 echo "wide unit tests passed"

@@ -32,6 +32,7 @@ static const GameDesc game = { .tsr_cs = 0x0B00 };     /* a resident helper: the
 const GameDesc *g_game = &game;
 CPU *g_cpu;
 int wide_drawing, g_disc_drive;
+int fight_text_host(void) { return 0; }
 const char *g_cd_dir, *g_disc_dir;
 static uint32_t code_base[DS_CODE_N];
 uint32_t *ds_code_base = code_base;

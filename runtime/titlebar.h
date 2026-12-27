@@ -10,9 +10,12 @@ typedef struct TitleBar {
     const char *note;           /* words in the picture's upper left corner (the frames a second), or NULL */
     void (*capture)(SDL_Rect picture);  /* read the completed window before the next swap */
     int cached_width, cached_hover, cached_pressed;
+    int alt_plays;      /* Alt and a click are the game's (bar_open) */
 } TitleBar;
 
-void bar_open(TitleBar *bar, SDL_Window *window);
+/* ALT_PLAYS: Alt and a drag on the picture doesn't move the window, as the window system would then keep each click made
+ * with Alt held from the game (the mod: Alt shows what can be used, and a click on a name takes the thing). BAR stays put. */
+void bar_open(TitleBar *bar, SDL_Window *window, int alt_plays);
 /* The game's window for a picture of *W by *H, title bar and frame and all, inside ROOM: the picture made
  * smaller in its own shape when it is too big. The window's place and size. */
 SDL_Rect window_in(SDL_Rect room, int *w, int *h);

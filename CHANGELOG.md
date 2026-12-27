@@ -4,9 +4,42 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A click with Alt held is the game's** (both games, with the mod). While Alt shows what can be used, a click on a name acts on that thing, also behind
+somebody. In a window the program took such a click for the start of a drag and moved the window. With the mod the title bar alone moves it now; without the mod
+Alt and a drag still does. On a controller: LT held, then A on the name. **Dev**: `alt_plays` in `runtime/titlebar.h`, `game_hit` in `runtime/picker.c`; `tests/titlebar.c`;
+entry lists for the mod's new helpers (`ds1o-0c161e3c`, `ds2o-f45a1c08`).
+
+**The words over figures in a fight are whole** (both games, with the mod; Daaki). "Miss", a spell's name, the chance to hit and
+the count of attacks of opportunity are drawn over the whole map now, as the combat log is. They were cut where the game's own
+small screen has its boxes, went away while the map moved, stayed hidden with a figure behind the log, and left letters behind
+that the next one lay on. Now each stays with its figure as the map scrolls and zooms, and in a fight it moves beside the log, a portrait or
+another word that is in its way. How long they stay is the same. **Dev**: `runtime/fight_text.c`, `draw_texts` in `runtime/wide.c`,
+`host_labels` in `tools/build_image.py`, the guard in `tools/lift.py`; `DS_FIGHT_TEXT=0`; `tests/fight_text.c`.
+
+**A blow's red burst shows at full color for all of its time**: the smoothing of figures that move while they stand (0.3.0)
+took in the burst with its damage drawn over them, so it faded in and out, and of its 0.4 seconds only about half were
+fully red. In the wide view of both games. A missile over a standing figure is sharp again for the same reason.
+
 ## 0.3.1 alpha (27 December 2026; for Obsidian Edition 3.0.1)
 
 **Entry lists for the mod's helpers of 3.0.1** (both games). **Dev**: `entries/ds1o-1f1b02bb` and `entries/ds2o-a6b35e70`.
+
+**The king's scroll of a new game stands alone** (*Shattered Lands*, with the mod). After RESTART and a character made on the wide creation
+screen, START GAME could show the scroll with that screen still round it. **Dev**: `shows_board` in `runtime/wide_creation.c`.
+
+**F12 goes over the Loader's Show FPS box** (both games, with the mod). The frame rate stays as F12 left it, from one start to the next, until that
+box is clicked again. **Dev**: `loaders_fps` and `fps_at_start` in `runtime/main.c`; `fpsover=` in dsun.ini.
+
+**An older Obsidian Edition whose folder is written in other letters is the same folder** (Windows). It was taken for another copy. **Dev**: `same_path`
+in `runtime/main.c`.
+
+**Building with Clang works** (`CC=clang`): options only GCC knows are left out.
+
+**A save that can't be loaded no longer takes a good one's place** (both games, with the mod and without; ElWardoLoco's find and idea, Preserver Engine).
+After a save that failed, the games left their working file open, and a later save could say it worked and be impossible to load. The program now reads
+each save's list of pieces back first. If it doesn't, a message offers **Keep older** (also Return and Escape) or **Save anyway**. After *Keep older*, saving once more
+gives a good save. With Obsidian Edition 3.0.1 the game itself is mended as well. **Dev**: `reads_back` in `runtime/own_saves.h`, `refused_box` in
+`runtime/host.c`, `picker_keep` in `runtime/picker.c`; `read_back` in `tests/own_saves.c`.
 
 **The music plays on under the Journal, the calendar, the Keys page and the world map** (*Shattered Lands*, with the mod).
 It stopped as one of them opened and came back as it closed: the page holds the whole game still, its music's driver too. The driver is

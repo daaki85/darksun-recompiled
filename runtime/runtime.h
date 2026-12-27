@@ -95,6 +95,7 @@ enum { HP_BLIT, HP_SHOWN, HP_PSEG, HP_PAGE, HP_POINTER_DS, HP_OFF, HP_SEG, HP_TO
        HP_POINTER_KIND, HP_POINTER, HP_COUNT };
 /* The ports the translated code uses to ask the program (tools/lift.py's guards; panel.c) */
 #define PORT_HOST_PANEL 0x0D5A       /* in: 1 if the program draws the panel (the helper's copy skips) */
+#define PORT_HOST_LABELS 0x0D56      /* in: 1 if the program draws the names over figures (fight_text.c; the helper's label_put skips) */
 #define PORT_WIDE_TEXT 0x0D5F       /* observe screen text on the guest thread */
 #define PORT_RAVAGER_FRAME 0x0D5E    /* benchmark scope around a native update or draw */
 #define PORT_RAVAGER_TILE 0x0D5D
@@ -114,6 +115,7 @@ void meter_update(BuildMeter *m, const char *line);
 void meter_close(BuildMeter *m);
 int picker_choose(const PickEntry *e, int n, int first, int *rebuild);   /* picker.c: the one chosen, -1 none; *REBUILD 1 for its Rebuild, -1 with no window to be had */
 int picker_ask(const char *game, int mod, const char *title, const char *body, const char *yes, const char *no, const char *both);   /* picker.c: 1 yes, 0 no, 2 both (BOTH not NULL), -1 no window */
+int picker_keep(const char *game, int mod, const char *title, const char *body, const char *keep, const char *anyway);   /* 1 ANYWAY; 0, or Return or Escape; -1 no window */
 int picker_list(const char *game, int mod, const char *title, const char *body, const PickEntry *e, int n);   /* picker.c: which of E (LABEL, and NOTE under it), -1 Back, -2 no window */
 int picker_tell(const char *game, int mod, const char *title, const char *body, const char *extra);   /* picker.c: a message; 1 EXTRA, 0 OK, -1 no window */
 extern const GameDesc *g_games[];             /* the ones this program can start: built in, from modules, or to be built (main.c) */
@@ -195,6 +197,7 @@ void vga_keep(void);                         /* the planes kept, and put back (w
 void vga_back(void);
 int vga_pointer_at(int x, int y);             /* the shown page's pixel (x, y) the pointer's (panel.c) */
 void panel_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal);   /* panel.c: the combat log's panel over the picture */
+void wide_texts_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal);   /* wide.c: the names over figures, with no wide map */
 int panel_host(void);                         /* panel.c: 1 if the program draws the panel */
 int panel_port_in(uint16_t port, uint8_t *v);  /* panel.c: PORT_HOST_PANEL */
 int panel_port_out(uint16_t port, uint8_t v);  /* panel.c: PORT_POINTER_TAG */

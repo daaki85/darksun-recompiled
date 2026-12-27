@@ -10,6 +10,7 @@
 #include "wide_pointer.h"
 #include "wide_windows.h"
 #include "wide_things.h"
+#include "fight_text.h"
 #include "wide_shadows.h"
 #include "wide_view.h"
 #include "wide_ease.h"
@@ -835,85 +836,6 @@ static void take_overlay(void)
     }
 }
 
-/* The mod's floating labels (the chance to hit over the foe under the pointer or chosen with Tab,
- * a spell's name over its caster, "Miss"), drawn by us from the helper's slots. The helper puts
- * them on the game's live page, again from the timer about sixty times a second, as the game
- * draws figures over them; the marks (take_overlay) caught that page at its own moments, often
- * with a blinking or swinging figure drawn over half a label and not yet stamped again, and kept
- * that half till the next comparison: the label flickered whole, cut, a few letters (Daaki's
- * trailer, 9 December). Here each picture has the whole label, placed as the helper places it
- * (LABEL_WHERE: centred over its thing's feet, its bottom UP rows above them, under them where it
- * would reach the game's boxes at the top, kept on the game's screen), its ink and the dark edge
- * round it (LP_VROW: off the ink, with ink among its eight neighbours). None while the view is
- * not where the last flip had it: the helper takes labels off when the view scrolls. */
-enum { LABEL_SLOTS = 4, LABEL_ROW = 16, LABEL_ROWS = 11, LABEL_SIZE = 8 + LABEL_ROW*LABEL_ROWS,
-       LABEL_TOP = 40, LABEL_HOLD_US = 150000 };
-static uint8_t labels[64000];   /* (a colour + 1 at each pixel of the game's screen; 0 none) */
-static int labels_on;
-
-static int label_ink(const uint8_t *mask, int w, int h, int x, int y)
-{
-    return x >= 0 && y >= 0 && x < w && y < h && mask[y*LABEL_ROW + x/8] >> (x%8) & 1;
-}
-
-static void read_labels(void)
-{
-    if (labels_on) memset(labels, 0, sizeof labels);
-    labels_on = 0;
-    unsigned hdr = g_game ? g_game->tsr_code : 0;
-    if (!hdr || mem_read16(g_cpu, ds, screen_offset) != 1) return;
-    if (ravager && memcmp(g_cpu->mem + hdr*16u, "DSCLOGR1", 8)) return;
-    int cam_x = (int16_t)mem_read16(g_cpu, ds, camera), cam_y = (int16_t)mem_read16(g_cpu, ds, camera+2);
-    if (cam_x != map.var_x || cam_y != map.var_y) return;
-    unsigned tail = mem_read16(g_cpu, hdr, 1834), base = tail*16u + mem_read16(g_cpu, hdr, 1838);
-    if (!tail || base + LABEL_SLOTS*LABEL_SIZE > MEM_SIZE) return;
-    DrawList list = draw_list(things(g_cpu));
-    unsigned off = list.off, seg = list.seg, count = list.count;
-    /* A label placed lately keeps its place LABEL_HOLD_US while it cannot be placed: the game
-     * empties its draw list as it builds it again (wide-figures' notes), so the thing is missing
-     * from it for a moment, and the Loader rewrites a slot with its number 0 first and last of
-     * all. The helper stamps nothing then and the live page keeps the label; the picture had
-     * the marks' half of it (one picture in twenty, Ravager in Tyr). */
-    static uint8_t held[LABEL_SLOTS][LABEL_SIZE];
-    static int held_x[LABEL_SLOTS], held_y[LABEL_SLOTS];
-    static uint64_t held_at[LABEL_SLOTS];
-    uint64_t now = host_us();
-    for (int slot = 0; slot < LABEL_SLOTS; slot++) {
-        const uint8_t *s = g_cpu->mem + base + slot*LABEL_SIZE;
-        int w = s[1], h = s[2], x = 0, y = 0, placed = 0;
-        if (s[0] && w && h && w <= LABEL_ROW*8 && h <= LABEL_ROWS) {
-            unsigned thing = s[6] | s[7] << 8, i;
-            for (i = 0; i < count && i < 4096; i++)
-                if (mem_read16(g_cpu, seg, (uint16_t)(off + i*8 + 6)) == thing) break;
-            if (i < count && i < 4096 && thing < (ravager ? RAV_THINGS_MAX : SL_THINGS_MAX)) {
-                unsigned at = thing_at(things(g_cpu), thing) + (ravager ? 0x0A : 9);
-                int feet_x = (int16_t)mem_read16(g_cpu, ds, at) - cam_x, feet_y = (int16_t)mem_read16(g_cpu, ds, at+2) - cam_y;
-                x = feet_x - w/2;
-                y = feet_y - s[3] - h;
-                if (x < 0) x = 0;
-                if (x > 320-w) x = 320-w;
-                placed = 1;
-                if (y < LABEL_TOP) { y = feet_y + 2; placed = y >= 0; }
-                if (y > 200-h) y = 200-h;
-            }
-        }
-        if (placed) {
-            memcpy(held[slot], s, LABEL_SIZE);
-            held_x[slot] = x; held_y[slot] = y; held_at[slot] = now;
-        } else if (held[slot][0] && now - held_at[slot] < LABEL_HOLD_US && (!s[0] || s[0] == held[slot][0])) {
-            s = held[slot]; w = s[1]; h = s[2]; x = held_x[slot]; y = held_y[slot];
-        } else { held[slot][0] = 0; continue; }
-        const uint8_t *mask = s + 8;
-        for (int r = 0; r < h; r++) for (int c = 0; c < w; c++) {
-            int colour = -1;
-            if (label_ink(mask, w, h, c, r)) colour = s[4];
-            else for (int dy = -1; dy <= 1 && colour < 0; dy++) for (int dx = -1; dx <= 1; dx++)
-                if (label_ink(mask, w, h, c+dx, r+dy)) { colour = s[5]; break; }
-            if (colour >= 0 && y+r >= 0 && y+r < 200) { labels[(y+r)*320 + x+c] = (uint8_t)(colour+1); labels_on = 1; }
-        }
-    }
-}
-
 /* Shattered Lands with the camera still: what changed, by as few passes as
  * cover it, each the game's 320x200 view set where the figures are. The
  * cache's own pages meet in the middle of the picture, where the party is:
@@ -1287,6 +1209,7 @@ static struct {
     uint32_t palette[256];
     int screen, region, camera_x, camera_y, pw, ph;
     WidePointer pointer;
+    FightTexts texts;            /* the names floating over figures (fight_text.c) */
     struct { Box box; uint16_t ms; } eased[RAV_THINGS_MAX];     /* (0 ms: a figure on its way, whose dots change at once) */
     int eased_count;
 } picture;
@@ -1318,6 +1241,11 @@ static void publish_eased(CPU *cpu)
     }
 }
 
+static int fight_on(void)
+{
+    return mem_read16(g_cpu, (uint16_t)(ds - (ravager ? 0x47E0 - 0x3C10 : 0x4356 - 0x377E)), 0x19) != 0;
+}
+
 static void publish_picture(CPU *cpu)
 {
     if (capturing || cine_op) return;
@@ -1339,7 +1267,8 @@ static void publish_picture(CPU *cpu)
     picture.pw = picture.ph = 0;
     if (panel_picture(200, &pic, &x, &y, &picture.pw, &picture.ph))
         memcpy(picture.panel, pic, picture.pw * picture.ph);
-    read_labels();
+    fight_text_read(cpu, things(cpu), fight_on(), &picture.texts);
+    if (picture.screen != 1) memset(&picture.texts, 0, sizeof picture.texts);
 }
 
 static void draw_ui(CPU *cpu, int x, int y, int page)
@@ -1689,9 +1618,13 @@ static void map_when_rested(CPU *cpu)
     SDL_UnlockMutex(lock);
 }
 
+static struct { int x, y; } flipped;     /* (the game's camera at its last flip: wide_texts_overlay) */
 void wide_flip(CPU *cpu)
 {
-    if ((!lock && !stats) || cpu->cs != gfx || wide_drawing) return;
+    if (cpu->cs != gfx || wide_drawing) return;
+    flipped.x = (int16_t)mem_read16(cpu, ds, camera);
+    flipped.y = (int16_t)mem_read16(cpu, ds, camera+2);
+    if (!lock && !stats) return;
     store_depth = 0;
     int screen = mem_read16(cpu, ds, screen_offset);
     int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
@@ -2184,7 +2117,18 @@ static void block(uint32_t *rgba, int x, int y, int size, uint32_t colour)
         for (int c = 0; c < size; c++) rgba[(y+r)*WIDE_OUTPUT_W+x+c] = colour;
 }
 
-/* The color of the map's dot at X, Y, by number (-1: outside the map). */
+/* The color of a mark at X, Y: what the game has put on its live page alone, such as a blow's red burst with its
+ * damage (take_overlay), or -1. */
+static inline int mark_index(int x,int y,const uint8_t *pointer)
+{
+    if (!one_picture || !overlay_valid || live_fallback) return -1;
+    int ox = x - overlay_x, oy = y - overlay_y, i = oy*320+ox;
+    /* (not where the game's pointer is now: ours is drawn there, as over the live centre) */
+    return ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[i] && (!map.ui[i] || box[i]) && !pointer[i]
+           ? overlay_colour[i] : -1;
+}
+
+/* The color of the map's dot at X, Y, by number (-1: outside the map), without the marks over it. */
 static inline int world_index(int x,int y,const uint8_t *live,const uint8_t *pointer)
 {
     int colour = map.visible[y][x] ? night ? lit[y][x] : map.world[y][x] : -1;
@@ -2192,13 +2136,6 @@ static inline int world_index(int x,int y,const uint8_t *live,const uint8_t *poi
         int i = (y-inset_y)*320 + x-inset_x;
         if (!map.ui[i] && !pointer[i] && !centre_from_pass && (!one_picture || live_fallback))
             colour = live[i];
-    }
-    if (one_picture && overlay_valid && !live_fallback) {
-        int ox = x - overlay_x, oy = y - overlay_y;
-        /* (not where the game's pointer is now: ours is drawn there, as over the live centre) */
-        int i = oy*320+ox;
-        if (ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[i] && (!map.ui[i] || box[i]) && !pointer[i])
-            colour = overlay_colour[i];
     }
     return colour;
 }
@@ -2240,14 +2177,12 @@ static void ease_figures(void)
 
 static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t *live,const uint8_t *pointer,int ease)
 {
-    int index = world_index(x, y, live, pointer);
-    uint32_t colour = index < 0 ? 0xFF000000 : !ease || !ease_time[y][x] ? pal[index] :
+    /* (a mark is there at once and gone at once: a blow's burst lasts 0.4 seconds, and eased like the standing figure
+     * under it, it was half gone before it had come) */
+    int index = mark_index(x, y, pointer), marked = index >= 0;
+    if (!marked) index = world_index(x, y, live, pointer);
+    return index < 0 ? 0xFF000000 : marked || !ease || !ease_time[y][x] ? pal[index] :
         ease_dot(&eased_dots[y][x], (uint8_t)index, ease_time[y][x]*4u, ease_now, ease_picture, pal);
-    if (labels_on && x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200) {
-        int i = (y-inset_y)*320 + x-inset_x;
-        if (labels[i] && !map.ui[i] && !pointer[i]) colour = pal[labels[i]-1];
-    }
-    return colour;
 }
 
 /* Position of a native-centre coordinate on the display, before UI placement. */
@@ -2446,6 +2381,63 @@ static void draw_panel(uint32_t *rgba)
     }
 }
 
+/* The interface's pieces (the portraits, the status box) as boxes on the canvas: what lies in one run of its
+ * columns, and of rows there. */
+static int interface_boxes(TextBox *out, int most)
+{
+    int n = 0;
+    for (int x = 0, x1; x < 320; x = x1) {
+        uint8_t row[200] = {0};
+        for (x1 = x; x1 < 320; x1++) {
+            int any = 0;
+            for (int y = 0; y < 200; y++) if (map.ui[y*320 + x1]) row[y] = any = 1;
+            if (!any) break;
+        }
+        for (int y = 0, y1; y < 200 && x1 > x; y = y1 + 1) {
+            for (y1 = y; y1 < 200 && row[y1]; y1++) ;
+            if (y1 > y && n < most)
+                out[n++] = (TextBox){UI_LEFT + 5*x, UI_TOP + 5*y, UI_LEFT + 5*x1, UI_TOP + 5*y1};
+        }
+        if (x1 == x) x1++;
+    }
+    return n;
+}
+
+/* The names over figures, last of all but the log and the pointer: with the map under them as it glides. */
+static void draw_texts(uint32_t *rgba, const uint32_t *pal, int gx, int gy)
+{
+    int any = 0;
+    for (int i = 0; i < TEXT_SLOTS; i++) any |= picture.texts.slot[i].number;
+    if (!any) return;
+    TextBox keep_off[TEXT_KEEP_OFF], place[TEXT_SLOTS];
+    int n = 0;
+    if (display_panel.w && display_panel.h)
+        keep_off[n++] = (TextBox){WIDE_OUTPUT_W - 5*display_panel.w, WIDE_OUTPUT_H - 5*display_panel.h, WIDE_OUTPUT_W, WIDE_OUTPUT_H};
+    n += interface_boxes(keep_off + n, TEXT_KEEP_OFF - n);
+    int scale = (zoom + 2) / 4;
+    fight_text_place(&picture.texts, (TextView){world_left*64 - gx, world_top*64 - gy, zoom}, scale,
+                     WIDE_OUTPUT_W, WIDE_OUTPUT_H, keep_off, n, place);
+    fight_text_draw(&picture.texts, place, scale, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, NULL);
+}
+
+/* The names on the game's own picture, with no wide map: the view is that of its last flip (the camera is set
+ * for the next one before the map is drawn there). */
+static int on_pointer(int x, int y) { return vga_pointer_at(x, y); }
+void wide_texts_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal)
+{
+    enum { BOXES = 40 };                                /* (the game's boxes at the top of its screen, in a fight) */
+    static FightTexts texts;
+    if (lock || !ds || !g_cpu) return;
+    fight_text_read(g_cpu, things(g_cpu), fight_on(), &texts);
+    if (mem_read16(g_cpu, ds, screen_offset) != 1) return;
+    const uint8_t *pic;
+    TextBox keep_off[2] = {{0, 0, w, BOXES}}, place[TEXT_SLOTS];
+    int x, y, pw, ph, n = 1;
+    if (panel_picture(h, &pic, &x, &y, &pw, &ph)) keep_off[n++] = (TextBox){x, y, x+pw, y+ph};
+    fight_text_place(&texts, (TextView){flipped.x*64, flipped.y*64, 4}, 1, w, h, keep_off, n, place);
+    fight_text_draw(&texts, place, 1, rgba, w, h, pal, on_pointer);
+}
+
 /* The window retains the clean canvas while the game is busy. Its pointer
  * still follows the hand on each display refresh. */
 static int draw_x, draw_y, draw_scale;
@@ -2504,6 +2496,12 @@ static int wide_background(uint32_t *rgba, int window)
             if (!mouse_known) wide_creation_pointer_at(host_pointer.tip_x, host_pointer.tip_y, &cx, &cy);
         } else {
             draw_fallback(rgba, pal, live);
+            if (screen==1) {        /* (the map's small picture, till the wide one is drawn) */
+                TextBox place[TEXT_SLOTS];
+                TextView view = {picture.camera_x*64 - fallback_left*256/fallback_q, picture.camera_y*64 - fallback_top*256/fallback_q, fallback_q};
+                fight_text_place(&picture.texts, view, (fallback_q+2)/4, WIDE_OUTPUT_W, WIDE_OUTPUT_H, NULL, 0, place);
+                fight_text_draw(&picture.texts, place, (fallback_q+2)/4, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, NULL);
+            }
             scale = fallback_q >= 18 ? 5 : fallback_q/4;
             if (!mouse_known) {
                 cx = fallback_left + host_pointer.tip_x * fallback_q / 4;
@@ -2516,7 +2514,11 @@ static int wide_background(uint32_t *rgba, int window)
         wide_screen_draw(rgba, pal, live, pointer, backdrop && have_before ? before_windows : NULL, before_map);
         scale = wide_screen_pointer_scale();
     } else {
+        select_panel(1);
+        int gx = 0, gy = 0;
+        glide_offset(&gx, &gy);
         compose(rgba, pal, live, pointer);
+        draw_texts(rgba, pal, gx, gy);
         if (!mouse_known) {
             cx = display_x(host_pointer.tip_x);
             cy = display_y(host_pointer.tip_y);
@@ -2662,8 +2664,7 @@ static int other_pointer(int was) { int now = pointer_mode(); return now && now 
 static int whose_turn(void)
 {
     if (!ds) return 0;
-    int fight = mem_read16(g_cpu, (uint16_t)(ds - (ravager ? 0x47E0 - 0x3C10 : 0x4356 - 0x377E)), 0x19) != 0;
-    return fight << 16 | mem_read16(g_cpu, ds, ravager ? 0x426D : 0x4979);
+    return fight_on() << 16 | mem_read16(g_cpu, ds, ravager ? 0x426D : 0x4979);
 }
 /* (a left click the busy map could not take, kept: wide_left_click) */
 static struct { int on, wx, wy, region, window; uint64_t since; } click_later;

@@ -180,7 +180,7 @@ static int control_at(int width, SDL_Point p)
 
 static SDL_HitTestResult SDLCALL game_hit(SDL_Window *w, const SDL_Point *pt, void *data)
 {
-    (void)data;
+    const TitleBar *bar = data;
     if (SDL_GetWindowFlags(w) & SDL_WINDOW_FULLSCREEN) return SDL_HITTEST_NORMAL;
     int width, height;
     SDL_GetWindowSize(w, &width, &height);
@@ -192,15 +192,15 @@ static SDL_HitTestResult SDLCALL game_hit(SDL_Window *w, const SDL_Point *pt, vo
         right ? SDL_HITTEST_RESIZE_BOTTOMRIGHT : SDL_HITTEST_RESIZE_BOTTOM;
     if (left) return SDL_HITTEST_RESIZE_LEFT;
     if (right) return SDL_HITTEST_RESIZE_RIGHT;
-    if (p.y >= BAR_H && (SDL_GetModState() & KMOD_ALT)) return SDL_HITTEST_DRAGGABLE;
+    if (p.y >= BAR_H && !(bar && bar->alt_plays) && (SDL_GetModState() & KMOD_ALT)) return SDL_HITTEST_DRAGGABLE;
     return p.x >= 0 && p.x < width && p.y >= 0 && p.y < BAR_H && !control_at(width,p)
         ? SDL_HITTEST_DRAGGABLE : SDL_HITTEST_NORMAL;
 }
 
-void bar_open(TitleBar *bar, SDL_Window *window)
+void bar_open(TitleBar *bar, SDL_Window *window, int alt_plays)
 {
-    *bar = (TitleBar){ .window = window };
-    if (SDL_SetWindowHitTest(window, game_hit, NULL))
+    *bar = (TitleBar){ .window = window, .alt_plays = alt_plays };
+    if (SDL_SetWindowHitTest(window, game_hit, bar))
         fprintf(stderr, "[window] no dragging or resizing (%s)\n", SDL_GetError());
 }
 
@@ -892,6 +892,15 @@ int picker_ask(const char *game, int mod, const char *title, const char *body, c
     int answer = c == 0 ? 1 : c == k - 1 ? 0 : 2;
     fprintf(stderr, "[ask] %s\n", answer == 2 ? both : answer ? yes : no);
     return answer;
+}
+
+/* The same with a KEEP that Return, Escape and the window's close all mean, and an ANYWAY to be clicked: 1, ANYWAY; 0; -1, no window. */
+int picker_keep(const char *game, int mod, const char *title, const char *body, const char *keep, const char *anyway)
+{
+    const char *labels[2] = { keep, anyway };
+    int c = dialog(game, mod, title, body, labels, 2, 0, (AskList){0});
+    if (c >= 0) fprintf(stderr, "[ask] %s\n", labels[c]);
+    return c;
 }
 
 /* A message in the same look (build.c's tell_player: every message this program shows the player, Daaki

@@ -213,7 +213,9 @@ put there later is seen again. The party transfer maps both games' folders the s
 With a data folder or without, what a game writes in a save stays in memory (`OwnSave`) until the game closes the handle it wrote by. Then all of it
 goes to a new file, which takes the save's place in one step, whoever else has the save open. If it can't, as on a full disk or for a read-only
 save, the player is asked to try again (`g_save_refused`, `host.c`'s box), each time with the bytes in memory, also while the window is
-being shut (`saves_first`). A commit (AH=68h) puts no save on the disk: both games keep to one handle on a save and close it, and Wake commits the roster
+being shut (`saves_first`). Before that the save's own list of pieces is read back (`reads_back`): after a save that failed, the games leave `DARKRUN.GFF`
+open, never write its list, and then copy a file that can't be loaded over a good save, with no error (ElWardoLoco's find; the mod mends it in the game,
+`save_always_closed`). The player keeps the older save unless they click *Save anyway*; with no box to ask in, it isn't made and the game is told. A commit (AH=68h) puts no save on the disk: both games keep to one handle on a save and close it, and Wake commits the roster
 while a part of it is taken out. Only the save slots and the roster take this way. These are all the files that the games open for writing, seen with `strace` in both, with the mod and without (new game, visits, travel,
 save, quick save, load, save and exit, creation screens, party transfer):
 

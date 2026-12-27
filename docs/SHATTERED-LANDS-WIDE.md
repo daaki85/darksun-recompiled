@@ -171,6 +171,8 @@ lasts, 60 to 300 ms, at the window's own rate (`runtime/wide_ease.h`, `ease_figu
 it was drawn, and a figure that walks, strikes, turns or comes to rest changes at once (`thing_rest` says which is which, `TURN_US`), as
 does everything when the map moves. It takes no time of the game's, and the window's thread took 48 of 100 with it and 47 without, on a machine that
 draws without a graphics card (nine figures in view). `DS_WIDE_EASE=0` shows each step at once. Test: `tests/wide_ease.c`.
+The marks (what the game draws on its live page alone, `take_overlay`: a blow's burst with its damage, a missile) are never eased, though they lie over
+such a figure (`mark_index`, `world_pixel`): eased, a burst of 0.4 seconds took 0.2 to come. Test: `burst_over_breathing` in `tests/wide_rest.c`.
 
 The tick redraws, and the zoom's redraw at rest, run only while the game's
 own code runs outside its interrupts (`bios_game_level`). With the Obsidian
@@ -275,11 +277,9 @@ outside the routines the passes call: the outline of the member whose turn it
 is (it blinks), a blow's burst with its damage, a waiting member's hourglass. Right after a pass of the
 centre the two pictures show the same moment, so where they differ is such a
 mark: `take_overlay` keeps those pixels in the live colours and the compositor
-draws them over the centre until the next comparison. The mod's floating labels
+draws them over the centre until the next comparison. The mod's floating texts
 (the chance to hit, "Miss", a spell's name, the attacks of opportunity) are not
-marks: the program draws them itself from the helper's four label slots, placed
-as the helper places them over their figures, so a figure drawn over half a
-label no longer cuts it. In the pens' walk the
+marks: they have a layer of their own ([below](#the-texts-over-figures)). In the pens' walk the
 two differed in 0 to 400 pixels a flip (dust and shadows a moment apart); in
 Shattered Lands' fountain fight 211 for the blinking outline. A page that
 differs in a quarter of its pixels or more is another view (a fade, the game
@@ -311,6 +311,30 @@ more a flip. `DS_WIDE_LIVE_CENTRE=1` puts the live centre back. With
 `DS_WIDE_CENTRE_DUMP=folder` (with `DS_WIDE_CENTRE_DUMP_MIN=N`) writes up to 60
 of them as pictures: the live page beside the passes' centre, the marks in
 magenta.
+
+### The texts over figures
+
+The Loader writes each text into one of the helper's four label slots (`dsloader/labels.py`), and in DOS the helper
+stamps it on the game's page about 60 times a second. Up to 0.3.1 the wide view copied that: a text was cut where the
+game's own small screen has its boxes (they lie elsewhere here), was gone while the camera moved, stayed behind the
+combat log with its figure, and left pieces for the next one to lie on. `runtime/fight_text.c` draws them now as
+`runtime/panel.c` draws the log: `label_put`, the helper's routine that puts the pixels, asks `PORT_HOST_LABELS` and
+returns (the guard is `tools/lift.py`'s, its address `tsr.host_labels` in the layout). The rest of the helper's label
+routines go on: they keep where each label is, and Wake of the Ravager's `label_tick` reads the palette the Loader
+picks the colours from.
+
+- `fight_text_read` takes the slots and each figure's feet with each picture. A slot emptied for a moment while the
+  Loader rewrites it keeps its text for 60 ms. A figure the game doesn't show gets none.
+- `fight_text_place` puts each over its figure, centred. In a fight a text goes to the nearest place clear of the log,
+  the portraits, the status box, the window's edges and the texts that came before it. Out of a fight it stays where
+  the helper reckons it (`LABEL_WHERE`), because the names Alt shows are clicked there.
+- `draw_texts` in `runtime/wide.c` draws them after the map and before the log and the pointer, moving with the map as
+  it glides, a whole number of picture pixels a dot. With the wide view off, `wide_texts_overlay` does it on the
+  game's own picture.
+
+It takes 0.1 ms a picture with four of the longest texts. `DS_FIGHT_TEXT=0` leaves the texts to the helper.
+`tests/fight_text.c` is its test; the mod's `playtest/textfilm.py` films a fight and counts the frames in which a text
+isn't whole.
 
 ### Glide: an even scroll pace
 

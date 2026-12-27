@@ -6,7 +6,7 @@
 static SDL_HitTestResult hit(TitleBar *bar, int x, int y)
 {
     SDL_Point p = {x,y};
-    return game_hit(bar->window,&p,NULL);
+    return game_hit(bar->window,&p,bar);
 }
 
 static SDL_Event button(TitleBar *bar, Uint32 type, int x, int y, int swallowed)
@@ -65,6 +65,10 @@ int main(void)
     SDL_SetModState(KMOD_ALT);
     assert(hit(&bar,5,200) == SDL_HITTEST_DRAGGABLE);
     assert(hit(&bar,944,20) == SDL_HITTEST_NORMAL);
+    bar.alt_plays = 1; /* with the mod Alt and a click are the game's; the title bar still moves the window */
+    assert(hit(&bar,5,200) == SDL_HITTEST_NORMAL);
+    assert(hit(&bar,200,20) == SDL_HITTEST_DRAGGABLE);
+    bar.alt_plays = 0;
     SDL_SetModState(KMOD_NONE);
 
     SDL_Rect p = game_picture(&bar,320,240,NULL);
