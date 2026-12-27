@@ -4,7 +4,7 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-**The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-6741eeba`, `ds2o-8517a785`). **Dev**: the lifter keeps a function of its
+**The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-c8c28074`, `ds2o-487b05e3`). **Dev**: the lifter keeps a function of its
 own where an older helper's list has an entry at the same address (`add_entries` in `tools/lift.py`); the link failed with the name defined twice.
 
 **The powers and spells picked on the wide creation screen are the character's** (both games, with the mod). In *Shattered Lands* the powers
