@@ -2608,6 +2608,34 @@ static int rim_open(int x, int y)
     return !(panel_picture(200, &pic, &px, &py, &pw, &ph) && x >= px && x < px+pw && y >= py && y < py+ph);
 }
 
+/* The figures and things within the game's view in a fight, a few pixels round each: the game's point for a hand
+ * beyond the view is kept off them (wide_rim_point). It lay on whoever stood where the line met the view's edge,
+ * and the game lit that one and the Loader gave its chance to hit, with the hand on another foe (27 December 2026). */
+enum { RIM_ROUND = 3, RIM_BOXES = 64 };
+static TextBox rim_box[RIM_BOXES];
+static int rim_boxes;
+static void rim_figures(void)
+{
+    rim_boxes = 0;
+    if (!ds || !fight_on()) return;
+    Things g = things(g_cpu);
+    for (unsigned n = 0; n < (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX) && rim_boxes < RIM_BOXES; n++) {
+        if (thing_rest(g, n).how == THING_NOWHERE) continue;
+        ThingPlace p = thing_place(g, n);
+        int rise = (int8_t)mem_read8(g_cpu, ds, thing_at(g, n) + (ravager ? 0x0E : 0x0D));
+        TextBox b = {p.x - map.camera_x - RIM_ROUND, p.y - rise - map.camera_y - RIM_ROUND, 0, 0};
+        b.x1 = b.x0 + p.w + 2*RIM_ROUND;
+        b.y1 = b.y0 + p.h + 2*RIM_ROUND;
+        if (b.x1 > 0 && b.y1 > 0 && b.x0 < 320 && b.y0 < 200) rim_box[rim_boxes++] = b;
+    }
+}
+static int rim_clear(int x, int y)
+{
+    for (int i = 0; i < rim_boxes; i++)
+        if (x >= rim_box[i].x0 && x < rim_box[i].x1 && y >= rim_box[i].y0 && y < rim_box[i].y1) return 0;
+    return 1;
+}
+
 /* Whether view point (x,y) is ground under the combat log's rectangle in the game's screen (not the game's
  * interface): the wide view shows the map there, the panel being drawn at the canvas's corner instead. */
 static int under_panel(int x, int y)
@@ -2630,7 +2658,7 @@ static int ground_out_of_reach(int nx, int ny)
     return nx < 0 || ny < 0 || nx >= 320 || ny >= 200 || map.ui[ny*320 + nx] || under_panel(nx, ny);
 }
 
-/* The open view point nearest the edge on the line from the middle to (tx,ty),
+/* The open view point nearest the edge on the line from the middle to (tx,ty), off every figure of rim_box,
  * kept ml, mt, mr and mb pixels in from the left, top, right and bottom. */
 static int rim_edge_within(int tx, int ty, int ml, int mt, int mr, int mb, int *x, int *y)
 {
@@ -2642,7 +2670,7 @@ static int rim_edge_within(int tx, int ty, int ml, int mt, int mr, int mb, int *
     int ideal_x = 160 + (int)(dx*t), ideal_y = 100 + (int)(dy*t);
     for (; t > 0.05; t -= 0.02) {
         int ex = 160 + (int)(dx*t), ey = 100 + (int)(dy*t);
-        if (rim_open(ex, ey)) { *x = ex; *y = ey; return 1; }
+        if (rim_open(ex, ey) && rim_clear(ex, ey)) { *x = ex; *y = ey; return 1; }
     }
     /* Every point of that line covered (the combat log's panel, expanded, covers the view's middle and
      * most of its right and lower part: a click beside it on the outer map did nothing, Codex #237):
@@ -2652,7 +2680,7 @@ static int rim_edge_within(int tx, int ty, int ml, int mt, int mr, int mb, int *
     if (!panel_picture(200, &pic, &px, &py, &pw, &ph)) pw = ph = 0;
     for (int vy = mt; vy <= 199-mb; vy++)
         for (int vx = ml; vx <= 319-mr; vx++) {
-            if (map.ui[vy*320 + vx] || (vx >= px && vx < px+pw && vy >= py && vy < py+ph)) continue;
+            if (map.ui[vy*320 + vx] || (vx >= px && vx < px+pw && vy >= py && vy < py+ph) || !rim_clear(vx, vy)) continue;
             int d = (vx-ideal_x)*(vx-ideal_x) + (vy-ideal_y)*(vy-ideal_y);
             if (best < 0 || d < best) { best = d; *x = vx; *y = vy; }
         }
@@ -2721,8 +2749,13 @@ int wide_rim_point(int wx, int wy, int *x, int *y)
         int nx = cx-inset_x, ny = cy-inset_y;
         /* (far enough in that the game's pointer, hanging right and down from its point,
          * is drawn whole, in the mode the game is in) */
-        found = map.visible[cy][cx] && ground_out_of_reach(nx, ny) &&
-                rim_edge_within(nx, ny, 16, 16, WIDE_POINTER_MAX+2, WIDE_POINTER_MAX+2, x, y);
+        found = map.visible[cy][cx] && ground_out_of_reach(nx, ny);
+        if (found) {
+            rim_figures();
+            found = rim_edge_within(nx, ny, 16, 16, WIDE_POINTER_MAX+2, WIDE_POINTER_MAX+2, x, y);
+            rim_boxes = 0;                  /* (a click's walk minds the ground alone) */
+            if (!found) found = rim_edge_within(nx, ny, 16, 16, WIDE_POINTER_MAX+2, WIDE_POINTER_MAX+2, x, y);
+        }
         /* At the window's edge the game is shown its own screen's edge there, so it scrolls
          * the map as at its own edge; anywhere else in the outer map it is not (the point
          * stays a few pixels in, as for a click). */

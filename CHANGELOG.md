@@ -12,6 +12,10 @@ picked were given up at DONE and had to be picked again, and clicks made while D
 the window said, and it was then forgotten. A slip over the window now names the level to pick from first: *PICK 1ST LEVEL SPELLS FIRST*. LEVEL still turns to
 the others, to read what they do. The highest level no longer shows for a moment after each pick. **Dev**: `shown_page`, `hold_window`, `draw_refused`.
 
+**The chance to hit is the foe's under the pointer** (both games, with the mod). In the wide view of a fight, a pointer on somebody beyond the
+game's own small screen could show the chance to hit another one, who stood at its edge. No chance is shown there now until the view has come nearer.
+**Dev**: `rim_figures` in `runtime/wide.c`; `tests/wide_rim_aim.c`.
+
 **A click with Alt held is the game's** (both games, with the mod). While Alt shows what can be used, a click on a name acts on that thing, also behind
 somebody. In a window the program took such a click for the start of a drag and moved the window. With the mod the title bar alone moves it now; without the mod
 Alt and a drag still does. On a controller: LT held, then A on the name. **Dev**: `alt_plays` in `runtime/titlebar.h`, `game_hit` in `runtime/picker.c`; `tests/titlebar.c`;
