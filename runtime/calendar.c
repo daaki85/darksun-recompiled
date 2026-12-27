@@ -8,6 +8,7 @@
 #include "pad.h"
 #include "host_names.h"
 #include <SDL.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -29,13 +30,70 @@ int calendar_active(void)
 enum { ANYWHERE_US = 200000, GIVE_UP_US = 500000 };
 static uint64_t requested_at;
 
+static void note_click(void);
+
 int calendar_hold(int open)
 {
+    note_click();
     int state = SDL_AtomicGet(&pause_state);
     if (state == RUNNING) return 0;
     if (state == REQUESTED && !open && host_us() - requested_at < ANYWHERE_US) return 0;
     SDL_AtomicCAS(&pause_state, REQUESTED, PAUSED);
     return calendar_active();
+}
+
+/* From a click on one of the mod's buttons in the game menu until its page is there. The game closes its menu, the
+ * Loader sees the click and draws the page, and the map stood there meanwhile, for seconds on a slow computer
+ * (Daaki, 2026-12-27). So the window keeps the menu's picture, and the game stands still as soon as the map is back
+ * under it. The Loader not seeing the click within SEEN_US, or with no page after PAGE_US, isn't waited for. */
+enum { SEEN_US = 2000000, PAGE_US = 10000000, SETTLED = 2 };
+static uint64_t awaited, seen;               /* (since the click; since the Loader has seen it) */
+static int parked;                           /* (the game stopped by us) */
+static unsigned pictures_then;
+static SDL_atomic_t click;                   /* (one not waited for yet) */
+
+/* The game's thread: the Loader may have seen a click, and wiped it, between two of the window's looks. */
+static void note_click(void)
+{
+    static int last;
+    int now = path && wide_page_clicked();
+    if (now && !last) SDL_AtomicSet(&click, 1);
+    last = now;
+}
+
+void calendar_not_awaited(void)
+{
+    if (!awaited) return;
+    if (parked) SDL_AtomicSet(&pause_state, RUNNING);
+    awaited = 0;
+}
+
+int calendar_awaited(void)
+{
+    if (!path) return 0;
+    uint64_t now = host_us();
+    if (!awaited) {
+        if (!SDL_AtomicSet(&click, 0)) return 0;
+        awaited = now;
+        seen = 0;
+        parked = 0;
+        pictures_then = 0;
+    }
+    if (!seen && !wide_page_clicked()) seen = now;
+    if (seen ? now - seen > PAGE_US : now - awaited > SEEN_US) {
+        fprintf(stderr, "[page] none came %.1f s after the click\n", (now - awaited) / 1e6);
+        calendar_not_awaited();
+        return 0;
+    }
+    if (!parked && wide_map_up()) {          /* (and drawn: the game's next pictures are the map's) */
+        if (!pictures_then) pictures_then = g_game_pictures + SETTLED;
+        else if ((int)(g_game_pictures - pictures_then) >= 0) {
+            requested_at = now;
+            SDL_AtomicSet(&pause_state, REQUESTED);
+            parked = 1;
+        }
+    }
+    return 1;
 }
 
 /* What the word says of a game controller, for the Keys page: 0 none, 'G' one is connected, 'S' its A and B are
@@ -226,12 +284,42 @@ static int draw_page(SDL_Texture *tex, const Book *book, int page, const Button 
     return !SDL_UpdateTexture(tex, &at, book->pixels + b->looks + (pressed ? (size_t)at.w*at.h*3 : 0), at.w*3);
 }
 
+/* The game's own pointer, for the pages: its size is the interface's in either view. */
+enum { POINTER_DOTS = 32 };
+typedef struct { SDL_Texture *tex; int dx, dy; } Pointer;
+
+static Pointer pointer_made(SDL_Renderer *ren)
+{
+    Pointer p = { SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, POINTER_DOTS, POINTER_DOTS), 0, 0 };
+    static uint32_t dots[POINTER_DOTS*POINTER_DOTS];
+    wide_page_pointer(dots, &p.dx, &p.dy);
+    if (p.tex && (SDL_UpdateTexture(p.tex, NULL, dots, POINTER_DOTS*4) || SDL_SetTextureBlendMode(p.tex, SDL_BLENDMODE_BLEND))) {
+        SDL_DestroyTexture(p.tex);
+        p.tex = NULL;
+    }
+    return p;
+}
+
+/* The pointer laid where the mouse is on the picture; off it (AWAY: out of the window), the system's own. */
+static void point(TitleBar *bar, const Pointer *p, int wide, int w, int h, int away)
+{
+    SDL_Rect dst = game_picture(bar, w, h, NULL);
+    SDL_Point at;
+    SDL_GetMouseState(&at.x, &at.y);
+    int ours = p->tex && !away && SDL_PointInRect(&at, &dst), across = wide ? WIDE_OUTPUT_W/5 : 320;
+    int cursor = ours ? SDL_DISABLE : SDL_ENABLE;
+    if (SDL_ShowCursor(SDL_QUERY) != cursor) SDL_ShowCursor(cursor);
+    bar->pointer = ours ? p->tex : NULL;
+    bar->pointer_at = (SDL_Rect){ at.x + p->dx*dst.w/across, at.y + p->dy*dst.w/across,
+                                  POINTER_DOTS*dst.w/across, POINTER_DOTS*dst.w/across };
+}
+
 static void display(TitleBar *bar, SDL_Renderer *ren, SDL_Texture *tex, Book *book, int wide, int w, int h)
 {
     int page = book->first, asked = 0, x = -1, y = -1;       /* (x, y: the pointer, once it has moved) */
     uint64_t look = 0;
-    int cursor = SDL_ShowCursor(SDL_QUERY);
-    SDL_ShowCursor(SDL_ENABLE);
+    int cursor = SDL_ShowCursor(SDL_QUERY), away = 0;
+    const Pointer pointer = pointer_made(ren);
     const Button *down = NULL, *lit = NULL;
     int drawn = -1, sunk = 0;                /* (the page, the button lit on it and whether pressed, as last drawn) */
     for (;;) {
@@ -261,13 +349,21 @@ static void display(TitleBar *bar, SDL_Renderer *ren, SDL_Texture *tex, Book *bo
                 lit = under;
                 sunk = !!down;
             }
+            if (bar) point(bar, &pointer, wide, w, h, away);
             game_present(bar,ren,tex,NULL,w,h);
+            if (awaited) {
+                fprintf(stderr, "[page] up %.0f ms after the click\n", (host_us() - awaited) / 1e3);
+                awaited = 0;
+            }
             bios_status();
         }
         SDL_Event e;
         const PadLook pad = { .area = game_picture(bar, w, h, NULL) };
         if (!pad_wait(bar ? bar->window : NULL, &pad, &e, asked ? 10 : 50)) continue;
-        if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_LEAVE) x = y = -1;
+        if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_LEAVE) {
+            x = y = -1;
+            away = 1;
+        } else if (e.type == SDL_MOUSEMOTION) away = 0;
         if (game_event(bar,&e,w,h,1)) {      /* (the frame's: the pointer is off the page) */
             if (e.type == SDL_MOUSEMOTION) x = y = -1;
             continue;
@@ -308,17 +404,20 @@ static void display(TitleBar *bar, SDL_Renderer *ren, SDL_Texture *tex, Book *bo
             down = NULL;
         }
     }
+    if (bar) bar->pointer = NULL;
+    if (pointer.tex) SDL_DestroyTexture(pointer.tex);
     SDL_ShowCursor(cursor);
 }
 
-void calendar_poll(SDL_Renderer *ren, TitleBar *bar)
+int calendar_poll(SDL_Renderer *ren, TitleBar *bar)
 {
     static uint64_t next;
-    if (!path || host_us() < next) return;
-    next = host_us() + 50000;
+    int shown = 0;
+    if (!path || host_us() < next) return 0;
+    next = host_us() + (awaited ? 5000 : 50000);
     if (!waiting()) {
         if (told != controller()) ready();   /* (one was plugged in, or taken away) */
-        return;
+        return 0;
     }
     int wide = !!wide_enabled(), w = wide ? 480 : 320, h = wide ? 270 : 200;
     Book *book = read_book(wide, w, h);
@@ -329,11 +428,14 @@ void calendar_poll(SDL_Renderer *ren, TitleBar *bar)
             SDL_AtomicSet(&pause_state, REQUESTED);
             uint64_t until = requested_at + GIVE_UP_US;
             while (SDL_AtomicGet(&pause_state) == REQUESTED && host_us() < until) SDL_Delay(1);
-            if (SDL_AtomicGet(&pause_state) == PAUSED) display(bar, ren, tex, book, wide, w, h);
+            if (SDL_AtomicGet(&pause_state) == PAUSED) { display(bar, ren, tex, book, wide, w, h); shown = 1; }
+            SDL_AtomicSet(&click, 0);        /* (this page's own, on a busy computer) */
             SDL_AtomicSet(&pause_state, RUNNING);
             SDL_DestroyTexture(tex);
         }
     }
+    calendar_not_awaited();                  /* (an answer with no page: the Loader has none to show) */
     free_book(book);
     ready();
+    return shown;
 }

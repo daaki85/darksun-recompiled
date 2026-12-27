@@ -339,6 +339,13 @@ When both games are found, a third heading, **Transfer a party**, follows. With 
 transfer** (SSI's own utility, for a party from the original game); without the mod, **SSI
 transfer** alone (see [Taking a party to Wake of the Ravager](#taking-a-party-to-wake-of-the-ravager)).
 
+When a newer version of the program is out, a line at the foot says so. **Open its page** (or N) opens the download page in
+your browser; the program downloads and changes nothing itself. It asks GitHub for the newest version's number each time the
+picker opens, and sends nothing about you. With no internet there is no line, and no start waits for one. **Stop telling
+me** ends the question and the line, here and in the mod's Loader when you open it from here. To have them back, delete the
+line `newversion=0` from `dsun.ini`. RecompLauncher brings new versions itself, so a start from it, or with `--data`, asks
+nothing.
+
 A button that can't start yet stays in the list and says why:
 - *Not found yet*: click it and show the program the game's GOG folder (the one with
   DSUN.EXE). The folder is remembered, and the picker comes back with the game found: click it again.
@@ -475,10 +482,11 @@ music and without the CD's speech and scenes.)
   The map scrolls with the pointer at the window's edges, or dragged with the wheel held down, and
   glides evenly between the game's four-pixel scroll steps (`DS_WIDE_GLIDE=0` moves it a whole
   step at once).
-  A left click on the extra map outside the original view walks the party there: it sets off
-  towards that edge of the view and, once the view has followed far enough, walks on to the
-  spot (a wall or a closed area stops it as in the game). If the party stops short, the click is
-  repeated after a second, five times at most. A right click there changes the pointer's mode, as
+  A left click on the extra map outside the original view walks the party there, up
+  to 80 squares, round what is in the way (a closed area stops it as in the game; until 0.3.0 the party
+  went to the edge of that view first, and a wall there gave NO PATH FROM HERE). With the Obsidian
+  Edition, **Alt** rings and names what can be used all over the picture, and a click on a far name goes to
+  its thing. The look pointer reaches 20 squares, and not through walls, as in the original. A right click there changes the pointer's mode, as
   on the original view. From 0.3.0: in a fight, or with a spell, a shot or the look pointer, the map scrolls
   until the spot is in the game's view, and then the click lands there. Inventory, shops and
   conversations have wide layouts of their own, and with the Obsidian Edition so does character
@@ -499,9 +507,10 @@ music and without the CD's speech and scenes.)
   (`scale=nearest`, the default). Started from the Obsidian Edition's Loader, the size and full
   screen are the Loader's **Game window** choice instead (16:9 sizes with the wide view), which it
   passes as `DS_WINDOW=WxH` and `DS_FULLSCREEN=0|1`.
-- **The frames a second**: **F12** shows them in the picture's upper left corner and hides them again (off at first;
-  remembered in `dsun.ini` as `fps=1`, and `DS_FPS=0|1` goes before it; the Loader's **Show FPS** counts until you press F12, and
-  again once you click its box). There are two numbers. **FPS** is how many pictures the window
+- **The frames a second**: **F12** shows them in the picture's upper left corner and hides them again. So does the left stick
+  pressed with RT held, on a [controller](#with-a-controller). They are off at first and remembered in `dsun.ini` as
+  `fps=1`, and `DS_FPS=0|1` goes before it; the Loader's **Show FPS** counts until you press F12, and
+  again once you click its box. There are two numbers. **FPS** is how many pictures the window
   shows a second, up to your screen's own rate. **Game** is how many new ones the game finished in that second: up to about 70 while
   the party walks, and few when little moves. A low FPS means that your computer can't keep up, or that it saves power.
 - **The mouse** is the game's: the pointer is the game's own pointer, drawn by the game. In the
@@ -560,6 +569,7 @@ With **RT held** the buttons do the less frequent things:
 | LB | quick save (without the mod, the save window) | take the move back |
 | RB | the load window | the end of move menu |
 | D-pad up, right, left, down | cast a spell, USE, character, the combat log (without the mod, effects) | the same |
+| Left stick pressed | the frames a second, on or off (after 0.3.0) | the same |
 | Start, Back | Enter, Space | the same (Space takes the party off computer control) |
 
 In the program's own windows (the picker, the question before the first build) the D-pad moves between the buttons, A

@@ -12,6 +12,7 @@
  * screen once a second.
  */
 #include "wide.h"
+#include "wide_film.h"
 #include "calendar.h"
 #include "titlebar.h"
 #include "wide_creation.h"
@@ -747,7 +748,8 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     int shot = 0;
     while (g_exit_code < 0) {
         if (win) answer_refused(win);
-        if (!headless && !g_mb) calendar_poll(ren,&bar);
+        int awaited = !headless && calendar_awaited();
+        if (!headless && !g_mb && calendar_poll(ren,&bar)) { hand_again = hand_in_charge; awaited = 0; }
         double now = host_us() / 1e6;
         SDL_Event e;
         PadLook pad = {0};
@@ -771,6 +773,12 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 remember_display(win, zoom_saved);
                 saves_first(win);
                 host_exit(0);
+            }
+            if (awaited && ((e.type == SDL_KEYDOWN && e.key.keysym.scancode != SDL_SCANCODE_F11) || e.type == SDL_MOUSEMOTION ||
+                            e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEWHEEL)) {
+                if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) { calendar_not_awaited(); awaited = 0; }
+                hand_again = hand_in_charge;     /* (the game's again once it goes on) */
+                continue;
             }
             /* F11, or Alt+Enter, switches between the window and full screen (the game's 4:3
              * picture scaled to fit); F11 also reaches the game */
@@ -854,7 +862,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 ptest_mouse_event(&e, g_mx, g_my, NULL);
             }
             if (e.type == SDL_MOUSEBUTTONUP) {
-                if (bit == 4) map_drag.on = 0;
+                if (bit == 4) { map_drag.on = 0; wide_drag_end(); }
                 mouse_button(g_mb & ~bit);
                 ptest_mouse_event(&e, g_mx, g_my, NULL);
             }
@@ -912,7 +920,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             zoom_saved = z;
             zoom_changed = 0;
         }
-        if (hand_again && !headless) { hand_again = 0; hand_move(win); }
+        if (hand_again && !headless && !awaited) { hand_again = 0; hand_move(win); }
         run_actions(now, measure_display && now >= 25.0);
         {   /* the picks made on the wide creation board, clicked into the game's own windows after DONE */
             int ax, ay, press;
@@ -928,7 +936,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             ptest_frame_begin();
             pictures++;
             bar.note = g_fps ? frame_rate(&rate, now, pictures, g_game_pictures) : NULL;
-            showing_wide = wide_window_background(wide_pixels);
+            if (!awaited) showing_wide = wide_window_background(wide_pixels);
             unsigned sequence = measure_display ? wide_presented_sequence(showing_wide) : 0;
             if (showing_wide && !wide_tex)
                 wide_tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
@@ -951,7 +959,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 wide_window_restore(wide_pixels);
             } else {
                 showing_wide = 0;
-                vga_render(px, &w, &h);
+                if (awaited) { w = pw; h = ph; } else vga_render(px, &w, &h);
                 pw = w; ph = h;
                 SDL_Rect src = {0, 0, w, h};
                 SDL_UpdateTexture(tex, &src, px, w * 4);
@@ -970,12 +978,13 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
              * looks at its page only when drawn) */
             static double next_look;
             if (g_script_waiting && !bench && now >= next_look) { wide_present(wide_pixels); next_look = now + 0.1; }
-            if (bench) {
+            if (wide_film(now, wide_pixels)) SDL_Delay(1);
+            else if (bench) {
                 uint64_t begin = host_us();
                 if (wide_present(wide_pixels))
                     fprintf(stderr, "[wide-present] us=%llu\n", (unsigned long long)(host_us()-begin));
             }
-            SDL_Delay(16);
+            if (!wide_film(now, wide_pixels)) SDL_Delay(16);
         }
         double script = now - g_script_late;      /* (the shots and the run's end keep the script's time) */
         if (shots && script >= next_shot) {

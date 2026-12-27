@@ -8,6 +8,8 @@ typedef struct TitleBar {
     int hover, pressed;
     SDL_Texture *art;
     const char *note;           /* words in the picture's upper left corner (the frames a second), or NULL */
+    SDL_Texture *pointer;       /* the pointer over the picture, or NULL: none of ours */
+    SDL_Rect pointer_at;        /* (where, in window pixels) */
     void (*capture)(SDL_Rect picture);  /* read the completed window before the next swap */
     int cached_width, cached_hover, cached_pressed;
     int alt_plays;      /* Alt and a click are the game's (bar_open) */

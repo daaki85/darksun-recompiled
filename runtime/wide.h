@@ -75,6 +75,10 @@ int wide_aside_point(int wx, int wy, int *x, int *y);
 /* The mouse anywhere over the wide map, in map pixels from the window's corner (a drag with the
  * wheel held follows it there); 0 off the map (a window open, a full screen). */
 int wide_drag_point(int wx, int wy, int *x, int *y);
+void wide_drag_end(void);
+/* The game's point its main loop reads to scroll the map from its screen's edge: off the edge where the wide picture
+ * has no further to go. */
+void wide_scroll_stop(int *x, int *y);
 /* The next click of a rim click under way, in the game's points: 1 a click, 2 the point alone (the
  * hand held there while the map scrolls to a fight's or a pointer's target), 0 nothing now. */
 int wide_rim_follow(int *x, int *y);
@@ -93,6 +97,13 @@ void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const 
 void wide_pointer_tag(int on);
 void wide_game_cells(int *events, int *ix, int *iy, int *mode);
 void wide_cine_pointer(CPU *cpu, uint16_t pos);
+/* The game's pointer as ARGB dots, WIDE_POINTER_MAX each way (0: nothing there), its corner DX, DY from its tip:
+ * for the Loader's pages, with the game's thread parked (calendar.c). */
+void wide_page_pointer(uint32_t *dots, int *dx, int *dy);
+/* 1 between a click on one of the mod's own buttons in the game menu and the Loader's seeing it. */
+int wide_page_clicked(void);
+/* 1 with the map the screen, as the game's own word has it. */
+int wide_map_up(void);
 int wide_pointer_pixel(unsigned address, unsigned plane, uint8_t colour);
 void wide_vga_begin(void);
 void wide_vga_end(void);

@@ -37,7 +37,7 @@ void vga_tag(int on)
 {
     if (on == g_tag_on) return;
     g_tag_on = on;
-    if (planes == &live && wide_enabled()) wide_pointer_tag(on);
+    if (planes == &live) wide_pointer_tag(on);
 }
 static uint8_t g_crtc[32], g_crtc_i;
 static uint8_t g_attr[32], g_attr_i, g_attr_flip;
@@ -66,6 +66,9 @@ void vga_set_mode(CPU *cpu, int mode)
     g_mode = mode;
     trace("[vga] mode %02Xh\n", mode);
     vga_init();
+    /* (The BIOS shows a new mode from the start of video memory. Wake of the Ravager's films are drawn there, and
+     * with the map's second page still on show at that moment the whole film was black.) */
+    g_crtc[0x0C] = g_crtc[0x0D] = 0;
     if (mode == 0x13) {
         g_seq[4] = 0x0E;            /* chain-4 */
         g_crtc[0x14] = 0x40;        /* doubleword */

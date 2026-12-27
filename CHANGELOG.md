@@ -4,9 +4,38 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The Journal, the calendar, the world map and the Keys page** (both games): they show the game's own pointer, where a plain white arrow of the
+computer's stood, and follow a click in the game menu at once. The menu stays until the page is there; the map came back between them, for a
+few seconds on a slow computer. **Dev**: `calendar_awaited`, `point` in `runtime/calendar.c`, `wide_page_pointer`, `wide_page_clicked` in
+`runtime/wide.c`; `[page] up N ms after the click` in dsun.log; `tests/calendar.c`.
+
+**Scrolling stops at the map's edge** (both games). Zoomed out, the picture stood still at the map's edge while the game scrolled on unseen, and
+scrolling back did nothing for up to a second and a half. Now the map stops there and turns back at once, with the mouse at the window's edge, the right stick
+and the wheel's drag. The middle of the picture's top or foot also scrolls straight up or down near the map's sides. **Dev**: `wide_scroll_stop`,
+`scroll_pass`, `scroll_centre` and `drag_moved` in `runtime/wide.c`, events 16 and 17 of `PORT_WIDE_TEXT`.
+
+**A click far off in the wide view sends the party there** (both games). The party first walked to the edge of the game's own small screen, and
+where that was a wall the game said NO PATH FROM HERE for clear floor in plain sight, above the middle of the picture most of all. Now the game is given
+the clicked spot itself, up to 80 steps away. With the mod, Alt's rings and names reach over the whole wide picture, and a click on a far name goes to its
+thing: with the look pointer the view scrolls there and the thing is looked at, used or talked to. The game's own limits stay: it looks 20 squares
+far, and not through walls. The pointer no longer shows "no way" over clear floor out there. **Dev**: `walk_beyond`, `pointer_beyond`, `named_at` in `runtime/wide.c`, events 14 and 15 of `PORT_WIDE_TEXT` (`tools/lift.py`), `point_hand` in
+`runtime/wide_view.h`; `tests/wide_rim_aim.c`.
+
+**The picker says when a newer version is out** (Daaki), with a button to its page and one that ends such lines (`newversion=0` in `dsun.ini`). It asks
+GitHub for the number alone, in a program of its own that no start waits for; nothing is downloaded, and nothing is sent about the player. The mod's Loader
+has the same line, and is told when this one was seen. **Dev**: `runtime/new_release.c`, `tools/release_check.py` (the mod has the same file),
+`packaging/version.txt`; `tests/unit/test_new_release.py`.
+
 **R shows the squares in reach again** (both games, with the mod). In a fight **R** marks each square the member whose turn it is can walk to, as in
 DOSBox; here it did nothing. The mod's Loader looks for the key in the PC's own keyboard buffer, which this program left empty. **Dev**: `bda_key` in
 `runtime/bios.c`; `tests/bios_text.c`.
+
+**The ending film of *Wake of the Ravager* no longer stays black.** It did when the map's second page was on show as the film began, about every other time, and the
+game's other films in mid-game could too. **Dev**: `vga_set_mode` in `runtime/vga.c` shows a new mode from the start of video memory, as the BIOS does;
+`tests/wide_pointer.c`.
+
+**The spell windows of a preserver made in mid-game stand clean over the map** (both games). The scroll lost its middle after the first spell, and later stood in a
+bright square of the small map. **Dev**: `keep_board` in `runtime/wide_screens.c`; `tests/wide_board.c`.
 
 **A new area comes up whole in the wide view** (both games). Its picture stood small in the middle of the screen for a moment before the wide map was
 there, in *Wake of the Ravager* often of the wrong place, and as the party left an area there the old one jumped in size. The last picture now stays until the
@@ -28,7 +57,10 @@ doorway, and a click on it opened the inventory. There the button moves to the w
 **A right-click on another portrait leaves the character sheet as it is** (both games, with the mod). With the small menu open, the wide inventory kept the
 sheet of the member shown but gave it the other's birthday, class, kit and damage. **Dev**: `sheet_member` and each member's own `attacks` in `runtime/wide_screens.c`.
 
-**The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-19c2012b`, `ds2o-8d9b896e`). **Dev**: the lifter keeps a function of its
+**The frames a second on a controller** (both games). **RT** held and the left stick pressed shows them in the corner or hides them, as **F12** does,
+and is remembered the same way. It zoomed the map out before, as the stick does without RT. **Dev**: `meaning` in `runtime/pad.c`; `tests/pad.c`.
+
+**The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-19c2012b`, `ds2o-e94c17aa`). **Dev**: the lifter keeps a function of its
 own where an older helper's list has an entry at the same address (`add_entries` in `tools/lift.py`); the link failed with the name defined twice.
 
 **No MORE arrow when every word is in view** (both games). The wide talk box holds more words a line than the game's own. An arrow for the last
