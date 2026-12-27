@@ -121,12 +121,14 @@ uint8_t host_scancode(void)
     return g_kcur.sc;
 }
 
-void host_key_commit(void)               /* the BIOS's INT 9 */
+uint16_t host_key_commit(void)           /* the BIOS's INT 9: the key's word, 0 for none */
 {
-    if (!g_kcur.word) return;
+    uint16_t word = g_kcur.word;
+    if (!word) return 0;
     int n = (g_kb_w + 1) % 32;
-    if (n != g_kb_r) { g_kbuf[g_kb_w] = g_kcur.word; g_kb_w = n; }
+    if (n != g_kb_r) { g_kbuf[g_kb_w] = word; g_kb_w = n; }
     g_kcur.word = 0;
+    return word;
 }
 
 int host_key_pop(uint16_t *word, int peek)

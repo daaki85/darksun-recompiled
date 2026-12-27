@@ -546,6 +546,8 @@ void bios_status(void)
 
 /* ---- BIOS data area --------------------------------------------------------------- */
 #define BDA(o) (0x400 + (o))
+#define KEYS_FIRST 0x1E   /* the keyboard buffer: its first word, and the end of its last (bda_key) */
+#define KEYS_END 0x3E
 
 void bios_init(CPU *cpu)
 {
@@ -564,6 +566,7 @@ void bios_init(CPU *cpu)
     uint8_t *m = cpu->mem;
     m[BDA(0x10)] = 0x26; m[BDA(0x11)] = 0x00;            /* equipment: VGA, mouse port */
     m[BDA(0x13)] = 0x80; m[BDA(0x14)] = 0x02;            /* 640 KB */
+    m[BDA(0x1A)] = m[BDA(0x1C)] = KEYS_FIRST;            /* the keyboard buffer, empty */
     m[BDA(0x49)] = 0x03;                                 /* video mode */
     m[BDA(0x4A)] = 80;
     m[BDA(0x84)] = 24;
@@ -573,6 +576,19 @@ void bios_init(CPU *cpu)
     view_seen(cpu, 0, 0, 320, 200);                      /* (till the wide map says more) */
     memcpy(&m[0xFFFF5], "01/01/92", 8);
     m[0xFFFFE] = 0xFC;                                   /* an AT */
+}
+
+/* The BIOS's own keyboard buffer, beside the host's queue that INT 16h reads: sixteen words from
+ * 0040:001E, the next free one at 0040:001C. The mod's Loader reads the keys pressed from it, as it
+ * does in DOSBox (dsloader/keywatch.py: R, the squares in reach). The next word to read, 0040:001A,
+ * goes along with it, so the buffer is empty to a program that asks. */
+static void bda_key(CPU *cpu, uint16_t word)
+{
+    uint16_t at = mem_read16(cpu, 0x40, 0x1C);
+    mem_write16(cpu, 0x40, at, word);
+    at = (uint16_t)(at + 2 < KEYS_END ? at + 2 : KEYS_FIRST);
+    mem_write16(cpu, 0x40, 0x1A, at);
+    mem_write16(cpu, 0x40, 0x1C, at);
 }
 
 static void bda_tick(CPU *cpu)
@@ -792,8 +808,9 @@ void bios_service(CPU *cpu, int vec)
         if (bit) { if (g_port60 & 0x80) cpu->mem[BDA(0x17)] &= ~bit; else cpu->mem[BDA(0x17)] |= bit; }
         if (g_port60 == 0x45) cpu->mem[BDA(0x17)] ^= 0x20;
         if (g_port60 == 0x3a) cpu->mem[BDA(0x17)] ^= 0x40;
-        extern void host_key_commit(void);
-        host_key_commit();
+        extern uint16_t host_key_commit(void);
+        uint16_t word = host_key_commit();
+        if (word) bda_key(cpu, word);
         break; }
     case 0x10: int10(cpu); break;
     case 0x11: cpu->ax = mem_read16(cpu, 0x40, 0x10); break;
