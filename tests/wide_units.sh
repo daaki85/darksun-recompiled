@@ -34,9 +34,9 @@ cc -O1 -Wall -o "$out/win_quote" tests/win_quote.c
 "$out/win_quote"
 # (the wide map's clicks with the real handlers: beside the combat log's panel, and while the map is busy; SDL2)
 sdl="$(pkg-config --cflags sdl2)"; sdl_libs="$(pkg-config --libs sdl2)"
-cc -O1 -w -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/calendar" tests/calendar.c runtime/picker.c runtime/pad.c runtime/host_names.c $sdl_libs -lm
+cc -O1 -w -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/calendar" tests/calendar.c runtime/picker.c runtime/pad.c runtime/host_names.c runtime/loader_files.c $sdl_libs -lm
 timeout 10 "$out/calendar" "$out/pages"
-cc -O1 -Wall -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/titlebar" tests/titlebar.c runtime/pad.c $sdl_libs -lm
+cc -O1 -Wall -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/titlebar" tests/titlebar.c runtime/pad.c runtime/loader_files.c $sdl_libs -lm
 SDL_VIDEODRIVER=dummy "$out/titlebar"
 # (a pretend controller: the pointer, clicks and keys a window gets of it)
 cc -O1 -Wall -Iruntime $sdl -o "$out/pad" tests/pad.c $sdl_libs -lm
@@ -46,6 +46,9 @@ cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${P
 "$out/wide_panel_layer"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_look" tests/wide_look.c runtime/conversation_art.c $sdl_libs
 "$out/wide_look"
+# (the talk box's words when the speaker's face changes)
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_speech" tests/wide_speech.c runtime/conversation_art.c $sdl_libs
+"$out/wide_speech"
 # (the creation board's picture kept: neither a window drawn over it nor the map)
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_board" tests/wide_board.c runtime/wide.c runtime/wide_pointer.c runtime/host_names.c $(echo $wide_srcs | sed 's|runtime/wide_screens.c||') $sdl_libs
 "$out/wide_board"

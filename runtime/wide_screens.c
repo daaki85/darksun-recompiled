@@ -2165,6 +2165,15 @@ void wide_screen_text(CPU *c,int kind)
      * in the script's place (DSCLOG's SWAP: the arena prisoner's ring found on his body). */
     unsigned args=kind==2?(uint16_t)(c->sp+4):(uint16_t)(c->bp+6);
     unsigned op=mem_read16(c,c->ss,args);
+    static uint64_t last_piece;
+    /* (a face put up over words that nobody has read yet: the game keeps them in its box, and what the face says goes
+     * on after them. "You give her the coins, and" was gone when the seller's face came up. A script prints and turns to
+     * the face at once: words older than a second are left from a talk that ended without a click) */
+    if (op==1 && !fresh_speech && *speech_text && host_us()-last_piece<1000000) {
+        size_t used=strlen(speech_text);
+        if (speech_text[used-1]!='\n') append_piece(speech_text+used,sizeof speech_text-used,"\n",1);
+        return;
+    }
     if (op==1 || op==4) {
         /* (a line begun while the box is up may bring no words, as the digging dwarf's in Wake: the game leaves the last
          * ones in it, and so do we till new ones come) */
@@ -2183,6 +2192,7 @@ void wide_screen_text(CPU *c,int kind)
     }
     size_t used=fresh_speech?0:strlen(speech_text);
     append_piece(speech_text+used,sizeof speech_text-used,s,len);
+    last_piece=host_us();
     fresh_speech=0;
 }
 

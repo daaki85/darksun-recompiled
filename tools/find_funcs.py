@@ -192,14 +192,20 @@ class Finder:
 
     # -- descent ---------------------------------------------------------------
     def jump_table(self, cs, insns_before, ins):
-        """Arms of `jmp word cs:[bx+table]`, bounded by the `cmp` before it."""
+        """Arms of `jmp word cs:[bx+table]`, bounded by the `cmp` before it. The search of a list of cases may stand
+        further back, with a miss's code between it and the jump (the mod's keys in a talk, gamepatch.one_reply_keys:
+        not found, an answer by a number key ended the game, 2026-12-27): then the list's own length must fit the jump."""
+        arms = self.arms_of(cs, insns_before[-12:], ins)
+        return arms if arms is not None else self.arms_of(cs, insns_before[-20:], ins, listed=True)
+
+    def arms_of(self, cs, insns_before, ins, listed=False):
         o = ins.op1
         if not (o and o.type == OpType.MEM and o.seg == 'cs' and o.base == 'bx'
                 and not o.index):
             return None
         bound = bx_imm = cx_imm = None
         add_bx_cx = read = False
-        for j in insns_before[-12:]:
+        for j in insns_before:
             # (the mod's bigger game menu starts its search a word early and steps BX before each look:
             # `mov bx,list-2 / next: inc bx / inc bx / cmp ax,cs:[bx] / je / loop next`, gamepatch.big_menu)
             if any(p and p.type == OpType.MEM and p.seg == 'cs' and p.base == 'bx' for p in (j.op1, j.op2)):
@@ -243,7 +249,7 @@ class Finder:
             start, bound = bx_imm + cx_imm * (4 if add_bx_cx else 2), cx_imm
         else:
             start = o.disp & 0xFFFF
-            if bound is None:
+            if bound is None or listed:
                 return None
         base = cs * 16
         arms = []
@@ -359,7 +365,7 @@ class Finder:
                     if o and o.type == OpType.FAR:
                         calls.add(self.far_lin(o.far_seg, o.disp))
                         break
-                    prev = self.before(seen, ip, 12)            # (as many as jump_table looks at)
+                    prev = self.before(seen, ip, 20)            # (as many as jump_table looks at)
                     arms = self.jump_table(cs, prev, ins)
                     if arms:
                         tables[ip] = arms

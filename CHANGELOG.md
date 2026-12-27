@@ -16,6 +16,22 @@ a window opened in, and a bright piece of them stood beside the game menu's fram
 **The speech box keeps its last words** when a line in the script has none, as the game does. Hadro's digging dwarf (*Wake of the Ravager*) had the game's
 own box instead, drawn wide and torn at its right end. **Dev**: `wide_screen_text` in `runtime/wide_screens.c`.
 
+**A ranger's weapon choice stays when its sphere is picked after it** (creating a character, both games, the wide screen). The mark in WEAPONS went
+away though the choice was kept. **Dev**: `creation_limits` in `runtime/wide_creation.c`; `tests/wide_creation.c`.
+
+**The number keys in a talk with the mod's next version** (both games). The mod looks its keys up in a way the build tool didn't follow, and an answer
+by a number key ended the game. No released version had it. **Dev**: `jump_table` in `tools/find_funcs.py`; `tests/unit/test_find_funcs_switch.py`.
+
+**The build question comes at once** (both games, with the Obsidian Edition 3.0.1). At a first start, or the first after an update, the
+mod's Loader made all its copies of the game's files before this program came up and asked to build. Now the question comes first, and
+the build runs while the Loader makes the rest: the question after two seconds in place of 18 on our computer for *Shattered Lands*, five in place of
+13 for *Wake of the Ravager*. The game starts when both are done. **Dev**: `runtime/loader_files.c`, `DS_LOADER_FILES`;
+`tests/unit/test_build_choice.py`.
+
+**Words before a new speaker's face stay in the wide talk box** (both games). A script often prints a line and puts up the next speaker's face at once,
+"You give her the coins, and" before the seller says the rest. The wide box dropped the first words, which the game keeps in its own. 39 places in
+the two games' talks do it. **Dev**: `wide_screen_text` in `runtime/wide_screens.c`; `tests/wide_speech.c`.
+
 **The wide picture stands still in play** (both games; Daaki). The games centre their small 320x200 view on whoever acts, walks, is hit or is shot at,
 and the wide picture went along each time, though it shows several times as much. Now the picture has a place of its own and the game's view roams
 within it: turns, walks, blows, arrows, spells and a click on somebody far off leave it where it is. It moves when you scroll or drag the map, press H,
@@ -24,6 +40,18 @@ under the combat log, it glides there in a third of a second. A look, talk or sh
 where the map first scrolled there for up to four. **Dev**: `runtime/wide_still.h`; `place_picture`, `spot_seen`, `place_for`, `leader_asked` in
 `runtime/wide.c`; event 18 of `PORT_WIDE_TEXT`; `DS_WIDE_STILL=0` has the picture follow the game's view as before; `tests/wide_still.c`,
 `tests/wide_rim_aim.c`.
+
+**A click beside a talk box no longer sends the map to its corner** (both games). When the click closed the box, the game still had the pointer
+where the box had put it, on the right edge of its small screen, and scrolled there until the mouse moved. **Dev**: `wide_scroll_stop` in
+`runtime/wide.c`; `hand_again` on a window's close in `runtime/host.c`; `tests/wide_rim_aim.c`.
+
+**A new area opens with the party well in the picture** (*Wake of the Ravager* above all). The game draws a new area from another place first and centers
+on the party a moment later; the picture kept the first place, and in the mosaic museum the party stood under the top edge. **The pointer at the
+window's edge scrolls the map after H** or a new area with the party near the map's edge; it moved nothing there. **Dev**: `ARRIVING_US` in
+`place_picture`, `still_within` in `runtime/wide.c`; `tests/wide_rim_aim.c`.
+
+**No strips of other ground after H** (both games). On its way to the party the picture could stop between the games' own scroll steps of four dots,
+where they draw a view wrongly, and thin upright strips stayed for a second or two. **Dev**: `STILL_STEP` in `runtime/wide_still.h`; `tests/wide_still.c`.
 
 **The armor class of *Wake of the Ravager* without the mod is right.** Every new character had -4057, where DOSBox shows 8. The game holds the
 armor class to a number that it sets only for a creature under one kind of effect, and reads whatever lies in memory for anyone else. The Obsidian Edition had

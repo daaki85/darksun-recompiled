@@ -110,6 +110,12 @@ static int marked_row(int bits)
     return 0;
 }
 
+const char *creation_limits(const CreationEntry *const shown[], int count)
+{
+    for (int i = 0; i < count; i++) if (shown[i]->limits) return shown[i]->limits;
+    return NULL;
+}
+
 const CreationEntry *creation_sphere(int bits)
 {
     char key[24];
@@ -458,9 +464,10 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
         pick_due[PICK_SPECS] = due[PICK_SPECS][0] > 0 && board_weapons_at(cpu);
     }
     /* Another character: the picks it no longer fits start over (race, classes or kit: all of
-     * them; a discipline: the powers; a sphere: the weapons, which a sphere can bind) */
+     * them; a discipline: the powers; a sphere: the weapons, for a character it binds) */
     unsigned base = subject ^ (unsigned)cpu->mem[at+race] << 4;
-    unsigned keys[PICK_KINDS] = { base, base ^ (unsigned)discipline << 12, base ^ (unsigned)sphere << 20 };
+    unsigned bound = creation_limits(shown, nshown) ? (unsigned)sphere << 20 : 0;
+    unsigned keys[PICK_KINDS] = { base, base ^ (unsigned)discipline << 12, base ^ bound };
     for (int k = 0; k < PICK_KINDS; k++)
         if (keys[k] != picks_subject[k]) {
             picks_subject[k] = keys[k];
@@ -1102,8 +1109,7 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, c
     text[0] = notes[0] = 0;
     if (picked && picked->wield) {
         /* A sphere: what it is, and its weapons only for a character they bind */
-        const char *limits = NULL;
-        for (int i = 0; i < nshown && !limits; i++) limits = shown[i]->limits;
+        const char *limits = creation_limits(shown, nshown);
         b[count++] = (Block){picked->title, 1, 0};
         b[count++] = (Block){picked->text, 0, 3};
         if (limits && !strcmp(limits, "wield")) {

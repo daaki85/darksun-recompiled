@@ -1,11 +1,13 @@
 """Which build the program plays and when it makes one again (runtime/build.c), run on the real program with
 no game in it (DS_METER_EXE, as test_build_meter.py), a stand-in builder that writes a tiny module, and
 stand-in games of the right size. Each start is --build-only --headless: the builder's runs are counted."""
+import contextlib
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -190,6 +192,50 @@ class Choice(unittest.TestCase):
                                capture_output=True, timeout=60)
             self.assertEqual(p.returncode, 1)
             self.assertIn(b"[say] That isn't the game's folder", p.stderr)
+
+    def test_the_loader_s_files_are_waited_for(self):
+        # (it builds as they are made, and goes on to the game, or ends, by the word in the Loader's file, or with the Loader)
+        for tag in MOD:
+            for word in (b'R', b'F', None):
+                with self.subTest(tag=tag, word=word):
+                    shutil.rmtree(self.root / 'build', True)
+                    self.mod(tag, b'steady', b'helper 1')
+                    files, log = self.root / 'files', self.root / 'log'
+                    files.write_bytes(b'?')
+                    command = [self.exe, '--game', self.games[MOD[tag][0]], '--cd', self.root / f'mod-{tag}', '--headless']
+                    # (a Loader of its own, which can end first)
+                    loader = subprocess.Popen([sys.executable, '-c', 'import os, subprocess, sys, time\n'
+                                               'os.environ["DS_LOADER_FILES"] = f"{os.getpid()}:{sys.argv[1]}"\n'
+                                               'p = subprocess.Popen(sys.argv[3:], stderr=open(sys.argv[2], "wb"))\n'
+                                               'print(p.pid, flush=True)\nsys.stdin.read()\n', files, log, *command],
+                                              cwd=self.root, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+                    pid = int(loader.stdout.readline())
+                    try:
+                        self.until(lambda: b"waiting for the Loader's files" in log.read_bytes())
+                        self.assertTrue((self.root / 'build' / tag / 'game.so').exists())
+                        time.sleep(.3)
+                        self.assertNotIn(b'files: ', log.read_bytes())
+                        if word:
+                            files.write_bytes(word)
+                        else:
+                            loader.kill()
+                        said = {b'R': b'files: ready', b'F': b'files: not made', None: b'files: the Loader has ended'}[word]
+                        self.until(lambda: said in log.read_bytes())
+                        self.assertFalse(files.exists())
+                        if word != b'R':
+                            time.sleep(.3)
+                            self.assertTrue(log.read_bytes().rstrip().splitlines()[-1].startswith(b"[main] the Loader's files"))
+                    finally:
+                        with contextlib.suppress(ProcessLookupError):
+                            os.kill(pid, 9)
+                        loader.kill()
+                        loader.communicate()
+
+    def until(self, there):
+        end = time.monotonic() + 30
+        while not there():
+            self.assertLess(time.monotonic(), end)
+            time.sleep(.02)
 
 
 if __name__ == '__main__':
