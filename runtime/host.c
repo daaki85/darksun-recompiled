@@ -747,7 +747,8 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     int shot = 0;
     while (g_exit_code < 0) {
         if (win) answer_refused(win);
-        if (!headless && !g_mb) calendar_poll(ren,&bar);
+        int awaited = !headless && calendar_awaited();
+        if (!headless && !g_mb && calendar_poll(ren,&bar)) { hand_again = hand_in_charge; awaited = 0; }
         double now = host_us() / 1e6;
         SDL_Event e;
         PadLook pad = {0};
@@ -771,6 +772,12 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 remember_display(win, zoom_saved);
                 saves_first(win);
                 host_exit(0);
+            }
+            if (awaited && ((e.type == SDL_KEYDOWN && e.key.keysym.scancode != SDL_SCANCODE_F11) || e.type == SDL_MOUSEMOTION ||
+                            e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEWHEEL)) {
+                if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) { calendar_not_awaited(); awaited = 0; }
+                hand_again = hand_in_charge;     /* (the game's again once it goes on) */
+                continue;
             }
             /* F11, or Alt+Enter, switches between the window and full screen (the game's 4:3
              * picture scaled to fit); F11 also reaches the game */
@@ -912,7 +919,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             zoom_saved = z;
             zoom_changed = 0;
         }
-        if (hand_again && !headless) { hand_again = 0; hand_move(win); }
+        if (hand_again && !headless && !awaited) { hand_again = 0; hand_move(win); }
         run_actions(now, measure_display && now >= 25.0);
         {   /* the picks made on the wide creation board, clicked into the game's own windows after DONE */
             int ax, ay, press;
@@ -928,7 +935,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             ptest_frame_begin();
             pictures++;
             bar.note = g_fps ? frame_rate(&rate, now, pictures, g_game_pictures) : NULL;
-            showing_wide = wide_window_background(wide_pixels);
+            if (!awaited) showing_wide = wide_window_background(wide_pixels);
             unsigned sequence = measure_display ? wide_presented_sequence(showing_wide) : 0;
             if (showing_wide && !wide_tex)
                 wide_tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
@@ -951,7 +958,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 wide_window_restore(wide_pixels);
             } else {
                 showing_wide = 0;
-                vga_render(px, &w, &h);
+                if (awaited) { w = pw; h = ph; } else vga_render(px, &w, &h);
                 pw = w; ph = h;
                 SDL_Rect src = {0, 0, w, h};
                 SDL_UpdateTexture(tex, &src, px, w * 4);

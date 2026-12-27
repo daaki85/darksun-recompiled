@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The Journal, the calendar, the world map and the Keys page** (both games): they show the game's own pointer, where a plain white arrow of the
+computer's stood, and follow a click in the game menu at once. The menu stays until the page is there; the map came back between them, for a
+few seconds on a slow computer. **Dev**: `calendar_awaited`, `point` in `runtime/calendar.c`, `wide_page_pointer`, `wide_page_clicked` in
+`runtime/wide.c`; `[page] up N ms after the click` in dsun.log; `tests/calendar.c`.
+
+**The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-c8c28074`, `ds2o-487b05e3`). **Dev**: the lifter keeps a function of its
+
 **R shows the squares in reach again** (both games, with the mod). In a fight **R** marks each square the member whose turn it is can walk to, as in
 DOSBox; here it did nothing. The mod's Loader looks for the key in the PC's own keyboard buffer, which this program left empty. **Dev**: `bda_key` in
 `runtime/bios.c`; `tests/bios_text.c`.
