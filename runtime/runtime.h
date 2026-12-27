@@ -95,6 +95,7 @@ enum { HP_BLIT, HP_SHOWN, HP_PSEG, HP_PAGE, HP_POINTER_DS, HP_OFF, HP_SEG, HP_TO
        HP_POINTER_KIND, HP_POINTER, HP_COUNT };
 /* The ports the translated code uses to ask the program (tools/lift.py's guards; panel.c) */
 #define PORT_HOST_PANEL 0x0D5A       /* in: 1 if the program draws the panel (the helper's copy skips) */
+#define PORT_HOST_LABELS 0x0D56      /* in: 1 if the program draws the names over figures (fight_text.c; the helper's label_put skips) */
 #define PORT_WIDE_TEXT 0x0D5F       /* observe screen text on the guest thread */
 #define PORT_RAVAGER_FRAME 0x0D5E    /* benchmark scope around a native update or draw */
 #define PORT_RAVAGER_TILE 0x0D5D
@@ -193,6 +194,7 @@ void vga_keep(void);                         /* the planes kept, and put back (w
 void vga_back(void);
 int vga_pointer_at(int x, int y);             /* the shown page's pixel (x, y) the pointer's (panel.c) */
 void panel_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal);   /* panel.c: the combat log's panel over the picture */
+void wide_texts_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal);   /* wide.c: the names over figures, with no wide map */
 int panel_host(void);                         /* panel.c: 1 if the program draws the panel */
 int panel_port_in(uint16_t port, uint8_t *v);  /* panel.c: PORT_HOST_PANEL */
 int panel_port_out(uint16_t port, uint8_t v);  /* panel.c: PORT_POINTER_TAG */

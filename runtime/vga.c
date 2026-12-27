@@ -430,6 +430,7 @@ void vga_render(uint32_t *rgba, int *w, int *h)
         }
     }
     *w = W; *h = H;
+    if (!chain4()) wide_texts_overlay(rgba, W, H, pal);
     if (!chain4()) panel_overlay(rgba, W, H, pal);
 }
 

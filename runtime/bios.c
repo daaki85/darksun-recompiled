@@ -13,6 +13,7 @@
 #include "calendar.h"
 #include "wide_creation.h"
 #include "wide_view.h"
+#include "fight_text.h"
 #include "xms.h"
 #include "ivt.h"
 #include "rtc.h"
@@ -385,6 +386,7 @@ uint8_t port_in8(CPU *cpu, uint16_t port)
     if (port == PORT_RAVAGER_TILE) return ravager_tile(cpu) ? 0x71 : 0;
     if (port == PORT_RAVAGER_PLNR) return ravager_blit(cpu) ? 0x71 : 0;
     if (port == PORT_RAVAGER_OBJECT) return ravager_object(cpu) ? 0x71 : 0;
+    if (port == PORT_HOST_LABELS) return wide_drawing || fight_text_host();
     if (wide_drawing && port == PORT_HOST_PANEL) return 1;
     if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF && port != 0x3C9) {
         if (getenv("DS_WIDE_STATS")) fprintf(stderr, "[wide-service] in %04x\n", port);

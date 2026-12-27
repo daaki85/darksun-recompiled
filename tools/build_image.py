@@ -215,6 +215,7 @@ def parse_mz(exe):
 # routines' segment, whose value panel_pseg holds).
 HOST_PANEL_SYMS = ('panel_blit', 'panel_shown', 'panel_pseg', 'panel_page', 'pointer_ds',
                    'panel_off', 'panel_seg', 'panel_top', 'panel_rows')
+HOST_LABEL_SYMS = ('label_put',)
 HOST_PANEL_EQUS = ('PANEL_X0', 'PANEL_W', 'PANEL_H_MOST', 'SHOWN_PAGE', 'SCREEN_IS', 'POINTER_SEG',
                    'POINTER_ON', 'POINTER_HIDE', 'POINTER_WAS', 'POINTER_KIND')
 
@@ -668,6 +669,13 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         damage = helper_symbols.symbols(asm, tsr_path, needed=damage_labels, assembled=assembled) if assembled else None
         if damage:
             tsr['inventory_damage'] = {k: tsr['load'] * 16 + damage[k] for k in damage_labels}
+        # The names floating over figures ("Miss", a spell's), drawn by this program too
+        # (runtime/fight_text.c): the helper's routine that puts one on the screen (label_put) does
+        # nothing then. All else of its labels goes on: where each is (a click on a name asks), and
+        # the palette Wake's label_tick reads for the Loader's colours.
+        lb = helper_symbols.symbols(asm, tsr_path, needed=HOST_LABEL_SYMS, assembled=assembled) if assembled else None
+        if lb:
+            tsr['host_labels'] = [tsr['load'] * 16 + lb[k] for k in HOST_LABEL_SYMS]
         hp = helper_symbols.symbols(asm, tsr_path, needed=HOST_PANEL_SYMS, assembled=assembled) if assembled else None
         eq = helper_symbols.equs(asm, HOST_PANEL_EQUS) if hp else {}
         if hp and all(k in eq for k in HOST_PANEL_EQUS):
