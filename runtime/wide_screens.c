@@ -53,14 +53,21 @@ static void region(PanelRect guest, PanelRect display)
 }
 
 enum { INVENTORY_WINDOW=13500, ITEM_WINDOW=15502 };
-static unsigned inventory_window, damage_owner, damage_window;
+static unsigned inventory_window;
 /* Below the windows on top: the inventory or the item box over it (base_id);
  * the windows above them; where the inventory's own regions start. */
 static unsigned base_id, item_window, inventory_first;
 static PanelRect item_box;
 static struct { PanelRect boxes[WINDOW_STACK]; unsigned count; } overlays;
-static int sequel, last_damage_y=-1, damage_count;
-static struct { int row; char small[32], large[32]; } attacks[8];
+static int sequel;
+/* The weapons' damage lines, each member's own: a right-click on another's portrait prints that one's under its menu,
+ * while the sheet stays (sheet_member). */
+typedef struct {
+    unsigned owner, window;
+    int last_y, count;
+    struct { int row; char small[32], large[32]; } rows[8];
+} Attacks;
+static Attacks attacks[4];
 static struct {
     unsigned window;
     char text[64];
@@ -285,12 +292,29 @@ static const ItemRow *item_row_for(const char *shown)
     return NULL;
 }
 
+/* The member the sheet shows. A right-click on another's portrait names that one at once, yet the game draws the
+ * sheet anew only once its menu (EDIT NAME, DROP, DUAL) shuts: until then our lines stay with the sheet's own. The
+ * menu is up some 20 ms after the click, so another member's lines wait for a tenth of a second. */
+static unsigned sheet_member(CPU *cpu)
+{
+    static unsigned shown=4;
+    static uint64_t looked,since;
+    unsigned member=wide_inventory_member(cpu);
+    uint64_t now=host_us();
+    if (now-looked>500000) shown=member;   /* (the inventory just opened) */
+    looked=now;
+    if (member==shown || overlays.count) since=now;
+    else if (now-since>100000) shown=member;
+    if (shown>=4) shown=member;
+    return shown;
+}
+
 static void read_party_text(CPU *cpu,unsigned ds)
 {
     static uint64_t next_read;
     static const char *party_file="not read yet";
     static uint64_t party_read_at;
-    unsigned member=wide_inventory_member(cpu);
+    unsigned member=sheet_member(cpu);
     board_member=member<4?member:0;
     read_item_rows();
     const char *path=wide_env("DS_WIDE_SHEETS");   /* (not the item file's name, asked for just before: wide_env) */
@@ -777,8 +801,9 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     if (screen!=0) wide_creation_read(cpu,ds,ravager,screen);
     if (screen!=2) {
         wide_shop_close();
-        damage_owner=damage_window=inventory_window=0;
-        have_inventory_back=have_item_back=damage_count=0;
+        inventory_window=0;
+        have_inventory_back=have_item_back=0;
+        memset(attacks,0,sizeof attacks);
         back_count=back_item=0;
         box_closed=1;
         memset(natural_rows,0,sizeof natural_rows);
@@ -1345,17 +1370,18 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
             n++;
             continue;
         }
+        const Attacks *lines=&attacks[board_member];
         int a=0;
-        while (a<damage_count && attacks[a].row!=y) a++;
-        if (damage_window==inventory_window && a<damage_count) {
+        while (a<lines->count && lines->rows[a].row!=y) a++;
+        if (lines->window==inventory_window && a<lines->count) {
             char small[32];
-            strcpy(small,attacks[a].small);
+            strcpy(small,lines->rows[a].small);
             char *p=strpbrk(small,"*x"),*dice=small;
             const char *rate="1";
             if (p) { *p=0;rate=small;dice=p+1; }
-            const char *large=attacks[a].large;
+            const char *large=lines->rows[a].large;
             const char *sep=strpbrk(large,"*x");
-            char pair[sizeof attacks[a].small + sizeof attacks[a].large];
+            char pair[sizeof lines->rows[a].small + sizeof lines->rows[a].large];
             snprintf(pair,sizeof pair,"%s/%s",dice,sep?sep+1:large);
             inventory_damage_line(dst,damage_x,dy-8,apr_x-damage_x-12,pair,white);
             sheet_label(dst,apr_x,dy-8,87,rate,white);
@@ -2086,18 +2112,20 @@ void wide_screen_text(CPU *c,int kind)
         unsigned next;
         if (!get_window(c,window,&w,&next) || w.id!=INVENTORY_WINDOW || !owner) return;
         int y=mem_read16(c,c->ss,c->bp+(sequel?0x10:0x0e));
-        if (damage_window!=window || damage_owner!=owner || y<=last_damage_y) damage_count=0;
-        damage_window=window;
-        damage_owner=owner;
-        last_damage_y=y;
+        unsigned member=wide_inventory_member(c);
+        Attacks *lines=&attacks[member<4?member:0];
+        if (lines->window!=window || lines->owner!=owner || y<=lines->last_y) lines->count=0;
+        lines->window=window;
+        lines->owner=owner;
+        lines->last_y=y;
         size_t ns,nl;
         const char *small=guest_string(c,((unsigned)c->ss<<16)|(uint16_t)(c->bp-0x2e),&ns);
         const char *large=guest_string(c,((unsigned)c->es<<16)|c->di,&nl);
-        if (!small || !large || ns>=32 || nl>=32 || damage_count>=8) return;
-        attacks[damage_count].row=y+2; /* FONT 100 has two rows above the ink. */
-        copy_line(attacks[damage_count].small,32,small,ns);
-        copy_line(attacks[damage_count].large,32,large,nl);
-        damage_count++;
+        if (!small || !large || ns>=32 || nl>=32 || lines->count>=8) return;
+        lines->rows[lines->count].row=y+2; /* FONT 100 has two rows above the ink. */
+        copy_line(lines->rows[lines->count].small,32,small,ns);
+        copy_line(lines->rows[lines->count].large,32,large,nl);
+        lines->count++;
         return;
     }
     if (kind!=2 && kind!=13) return;

@@ -20,6 +20,7 @@ uint32_t g_code_base[DS_CODE_N];          /* (the overlays' names: none here, co
 uint32_t *ds_code_base = g_code_base;
 void code_shadow_range(uint32_t *lo, uint32_t *hi) { *lo = *hi = 0; }
 uint64_t host_us(void) { return 0; }  /* (the window's lock: tried once, free here) */
+void host_hand_again(void) {}
 
 void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels)
 {

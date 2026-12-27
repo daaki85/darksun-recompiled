@@ -222,6 +222,7 @@ int  host_key_pop(uint16_t *word, int peek);     /* BIOS keyboard buffer */
 uint8_t host_scancode(void);                     /* port 60h */
 void host_mouse(int *x, int *y, int *buttons, int *place);   /* place: what the point is (wide_view.h) */
 void host_mouse_set(int x, int y);
+void host_hand_again(void);           /* the game's point worked out from the player's mouse again */
 int mouse_events_pending(void);   /* (bios.c: mouse events the handler has not had yet) */
 int  host_headless(void);
 

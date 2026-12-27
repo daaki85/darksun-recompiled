@@ -15,6 +15,9 @@
  * the default limits back, as a driver does; function 09h (the pointer's shape), which each game calls
  * once, is taken (the runtime draws no driver pointer: the games draw their own).
  *
+ * And the BIOS's keyboard buffer (0040:001E), where the mod's Loader finds the keys pressed, as in DOSBox: each
+ * key's word in the next of its sixteen places, round and round, and none for a key let go.
+ *
  * And the timer: every period gone by between two polls has its interrupt (Wake of the Ravager's 1000 Hz
  * with polls a little over a millisecond apart ran slow, one interrupt standing for two), but a long stall
  * is not made up for in a burst. And a loop that has interrupts off at every place the regular polls fall has
@@ -81,8 +84,10 @@ int vga_mode(void) { return 3; }
 int vga_text_mode(void) { return 1; }
 int panel_port_in(uint16_t port, uint8_t *v) { return 0; }
 int panel_port_out(uint16_t port, uint8_t v) { return 0; }
+static uint16_t key_word;                                   /* (the key INT 9 finds pressed: 0 for a release) */
+uint16_t host_key_commit(void) { return key_word; }
 #define UNUSED(name) void name(void) { abort(); }
-UNUSED(cd_device_request) UNUSED(dispatch_backtrace) UNUSED(host_key_commit) UNUSED(mpu_port_in) UNUSED(mpu_port_out)
+UNUSED(cd_device_request) UNUSED(dispatch_backtrace) UNUSED(mpu_port_in) UNUSED(mpu_port_out)
 UNUSED(opl_port_in) UNUSED(opl_port_out) UNUSED(ravager_blit) UNUSED(ravager_object) UNUSED(ravager_object_done)
 UNUSED(ravager_tile) UNUSED(recomp_entered) UNUSED(recomp_last_entered) UNUSED(rtc_read) UNUSED(rtc_select)
 UNUSED(sb_port_in) UNUSED(audio_sb_out) UNUSED(wide_abort) UNUSED(wide_dos_read) UNUSED(wide_flip)
@@ -147,6 +152,9 @@ static unsigned entry_loop(unsigned on)
     return cpu.mem[0x46C] | cpu.mem[0x46D] << 8;
 }
 static void mouse_to(uint16_t x, uint16_t y) { set_x = set_y = -1; mouse(4, x, y); }
+/* The BIOS's interrupt for a key: WORD as INT 16h gives it, 0 for a key let go */
+static void key_pressed(uint16_t word) { key_word = word; bios_service(&cpu, 0x09); }
+static uint16_t bda(unsigned at) { return (uint16_t)(cpu.mem[0x400 + at] | cpu.mem[0x401 + at] << 8); }
 
 int main(void)
 {
@@ -277,6 +285,19 @@ int main(void)
     unhandled = 0;
     cpu.bx = 0; cpu.es = 0x2000; mouse(9, 0, 0x100); assert(!unhandled);
     mouse(0x7F, 0, 0); assert(unhandled == 1);              /* (the trace still tells a call that is not handled) */
+    /* The BIOS's keyboard buffer: R shows the squares in reach in a fight, and the Loader reads it there (it stayed
+     * empty, and R did nothing). The next word to read goes along with the next free place, so a program that
+     * looks for itself finds nothing waiting: the host's queue gives the keys to INT 16h. */
+    bios_init(&cpu);
+    assert(bda(0x1A) == 0x1E && bda(0x1C) == 0x1E);
+    key_pressed(0x1372);
+    assert(bda(0x1E) == 0x1372 && bda(0x1C) == 0x20 && bda(0x1A) == 0x20);
+    key_pressed(0);                                         /* (let go: no word) */
+    assert(bda(0x1C) == 0x20 && bda(0x1A) == 0x20);
+    for (int i = 2; i <= 16; i++) key_pressed((uint16_t)(0x1000 + i));
+    assert(bda(0x3C) == 0x1010 && bda(0x1C) == 0x1E && bda(0x1A) == 0x1E);     /* (sixteen, and round again) */
+    key_pressed(0x1352);
+    assert(bda(0x1E) == 0x1352 && bda(0x20) == 0x1002 && bda(0x1C) == 0x20);
     static const uint8_t timer[] = { 0x08, 0x1C };          /* (nobody took them: the BIOS's own) */
     for (int i = 0; i < 2; i++) {
         uint16_t at[2] = { IVT_STUB_OFF(timer[i]), IVT_STUB_SEG(timer[i]) };
