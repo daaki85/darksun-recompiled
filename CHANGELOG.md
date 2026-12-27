@@ -4,6 +4,8 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Documentation** explains what the MIT license covers and why players need their own copies of the games.
+
 **A test of the link with the mod**: the checks fail when this program and the Obsidian Edition no longer agree on where the
 helper's header has its fields, what the Loader's private files hold, or which switches it sets (`tests/unit/test_mod_contract.py`,
 no game needed). Such a mismatch showed only in play, as names over figures or the night's colours gone.

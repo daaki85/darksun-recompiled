@@ -163,9 +163,9 @@ decides what goes in.
 The project's own code, tools and documentation are under the [MIT license](LICENSE), and so is
 the artwork of the picker, the build window and the messages (the stone frame, jewel, horizon,
 lettering, buttons and markers), which the program draws itself (`runtime/desert.h`, `runtime/picker.c`).
-That covers nothing of the game: the code translated from `DSUN.EXE` and every file
-made from the game are generated on the player's machine from their own copy and are
-not part of this repository. The libraries under `third_party/` keep their own
+The MIT license gives you no rights to the original games or to their art, text or code.
+You need your own copy of each game you play. The build translates `DSUN.EXE` and generates
+the other game files on your machine from that copy. The libraries under `third_party/` keep their own
 licenses (pcrecomp MIT, Nuked OPL3 LGPL-2.1, Munt LGPL-2.1, stb_vorbis public
 domain/MIT, SDL2 zlib, Spleen BSD-2-Clause).
 
