@@ -587,8 +587,10 @@ research/RAVAGER-REDRAW-WRITES.md and research/SL-WIDE-REDRAW-WRITES.md.
   `DS_WIDE_ITEMS` and `DS_WIDE_SHEETS` ([the inventory board](WIDE-SCREENS.md#the-inventory-and-shop-board)),
   and `DS_CALENDAR` ([the Loader's pages](WIDE-SCREENS.md#the-loaders-pages): the calendar, the Journal, the world map and the keys).
 - That Loader starts this program before the mod's copies of the game's files are all made, as a build reads none of them but the
-  patched program and the helper: `DS_LOADER_FILES` names the file that says when they are (`runtime/loader_files.c`). The
-  question and the build go on meanwhile; the game waits. When they won't come, the question closes and no game starts.
+  patched program and the helper: `DS_LOADER_START` names the file that says when they are (`runtime/loader_files.c`). The
+  question and the build go on meanwhile; the game waits. When they won't come, the question closes and no game starts. The
+  program answers in `<that file>-answer` as soon as it knows: `G`, the game will be played, or `N`, it won't (Build both, `--build-only`). The
+  Loader changes the player's saves for the mod only after `G`, so Not now, which just ends the program, leaves them as they were.
 
 ## Checking the translation
 

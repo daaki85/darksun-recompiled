@@ -9,4 +9,8 @@ int loader_files(void);
 /* loader_files' answer once it is no longer 0. */
 int loader_files_wait(void);
 
+/* Tell the Loader, once, whether the game will be played after this (PLAYS): it changes the player's saves for the mod only
+ * then. 0: it couldn't be told, and waits; end this program. */
+int loader_told(int plays);
+
 #endif

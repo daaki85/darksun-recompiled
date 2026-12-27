@@ -7,7 +7,8 @@ What changed, newest first. The dates are the commits'.
 **The build question comes at once** (both games, with the Obsidian Edition 3.0.1). At a first start, or the first after an update, the
 mod's Loader made all its copies of the game's files before this program came up and asked to build. Now the question comes first, and
 the build runs while the Loader makes the rest: the question after two seconds in place of 18 on our computer for *Shattered Lands*, five in place of
-13 for *Wake of the Ravager*. The game starts when both are done. **Dev**: `runtime/loader_files.c`, `DS_LOADER_FILES`;
+13 for *Wake of the Ravager*. The game starts when both are done. The Loader changes your saves for the mod only once you go on to the
+game: after Not now they are as they were. **Dev**: `runtime/loader_files.c`, `DS_LOADER_START`;
 `tests/unit/test_build_choice.py`.
 
 **Words before a new speaker's face stay in the wide talk box** (both games). A script often prints a line and puts up the next speaker's face at once,
