@@ -444,10 +444,10 @@ static void read_back(void)
 {
     static unsigned char gff[96];
     struct { int at; uint32_t is; int sound; } CHANGES[] = {
-        { 0, 0x49464647, 1 }, { 12, 200, 0 }, { 16, 99, 0 }, { 40, 60, 0 }, { 54, 3, 0 }, { 54, 0x7FFFFFFF, 0 }, { 54, 0x80000001, 0 },
+        { 0, 0x49464647, 1 }, { 12, 200, 0 }, { 16, 99, 0 }, { 40, 60, 0 }, { 40, 0, 0 }, { 44, 0, 1 }, { 44, 31, 0 }, { 48, 0, 0 }, { 54, 3, 0 }, { 54, 0x7FFFFFFF, 0 }, { 54, 0x80000001, 0 },
         { 62, 95, 0 }, { 62, 38, 0 }, { 62, 0xFFFFFFFE, 0 }, { 66, 13, 0 }, { 66, 0, 1 }, { 0, 0x20534150, 1 } };
     for (size_t i = 0; i < sizeof CHANGES / sizeof *CHANGES; i++) for (int who = 0; who < 3; who++) {
-        uint32_t words[] = { 0x49464647, 0, 0, 40, 38 }, list[] = { 8, 0 }, piece[] = { 0x45564153, 1, 1, 28, 12 };
+        uint32_t words[] = { 0x49464647, 0, 0, 40, 38 }, list[] = { 8, 30 }, piece[] = { 0x45564153, 1, 1, 28, 12 };
         memset(gff, 0, sizeof gff); memcpy(gff, words, sizeof words); memcpy(gff + 40, list, sizeof list); gff[48] = 1; memcpy(gff + 50, piece, sizeof piece);
         memcpy(gff + CHANGES[i].at, &CHANGES[i].is, 4);
         afresh(1); put(S, "SAVE01.SAV", "BEFORE"); assert(all("create SAVE01.SAV"));

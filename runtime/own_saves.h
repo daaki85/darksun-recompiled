@@ -593,7 +593,7 @@ static int reads_back(const Bytes *a)
 {
     if (a->size < 28 || memcmp(a->b, "GFFI", 4)) return 1;
     uint64_t list = le32(a->b + 12), end = list + le32(a->b + 16), at;
-    if (end > a->size || list + 8 > end || (at = list + le32(a->b + list)) + 2 > end) return 0;
+    if (end > a->size || list + 8 > end || le32(a->b + list) < 8 || (at = list + le32(a->b + list)) + 2 > end) return 0;
     int kinds = a->b[at] | a->b[at + 1] << 8;
     for (at += 2; kinds--; ) {
         if (at + 8 > end) return 0;
@@ -611,7 +611,8 @@ static int reads_back(const Bytes *a)
             if (to > a->size || (to > from && from < end && to > list)) return 0;
         }
     }
-    return 1;
+    /* (the list of free room follows the last kind at once, in every save and file of both games: further on, kinds are missing) */
+    return list + le32(a->b + list + 4) <= at;
 }
 
 /* What the game wrote in P is the save now: 0, or -1 if it isn't and only the game can be told. (A player who was asked knows, and
