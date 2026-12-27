@@ -6,6 +6,8 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.1 alpha (27 December 2026; for Obsidian Edition 3.0.1)
 
+**Entry lists for the mod's helpers of 3.0.1** (both games). **Dev**: `entries/ds1o-1f1b02bb` and `entries/ds2o-a6b35e70`.
+
 **The music plays on under the Journal, the calendar, the Keys page and the world map** (*Shattered Lands*, with the mod).
 It stopped as one of them opened and came back as it closed: the page holds the whole game still, its music's driver too. The driver is
 now called on the game's behalf while the page is up, and a sound that had begun plays to its end. Nothing else moves: the game's
