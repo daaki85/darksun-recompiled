@@ -45,7 +45,7 @@ env:
   # A release: a pushed tag, or a run started by hand with release_tag
   RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '') }}
   # The mod commit the suite plays (empty: obsidian-edition's newest with saved lists, tools/ci_mod.sh).
-  CI_MOD_COMMIT: '05c2a12c3c9c0a45b78a128d102e7c4d04105e44'
+  CI_MOD_COMMIT: 'ae5456f1b1692bb10dc38ba6bf24c23560ebb7da'
 jobs:
   # A release goes first: the other runs of this workflow (pull requests' checks, main's) are
   # cancelled while it builds, and give-back starts them again once it is done.
@@ -202,6 +202,9 @@ jobs:
       - name: What this program and the mod must agree on (the helper's header, the Loader's files and switches)
         if: matrix.part == 'units' && needs.linux-build.outputs.have
         run: DS_MOD=$PWD/mod/obsidian-edition python3 tests/unit/test_mod_contract.py -v
+      - name: A controller's buttons as the manual and the mod's Keys page tell of them
+        if: matrix.part == 'units' && needs.linux-build.outputs.have
+        run: DS_MOD=$PWD/mod/obsidian-edition python3 tests/unit/test_pad_words.py -v
       - name: Wide view unit tests (window mask, hit regions)
         if: matrix.part == 'units'
         run: sh tests/wide_units.sh

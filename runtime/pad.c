@@ -513,6 +513,12 @@ static int slot(SDL_JoystickID id)
     return -1;
 }
 
+int pad_connected(void)
+{
+    for (int i = 0; i < PADS; i++) if (P.pad[i]) return 1;
+    return 0;
+}
+
 /* One controller's button or stick: held on two, a button ends with the last (#385). */
 static void button_on(SDL_Window *win, const PadLook *look, int i, int b, int down)
 {

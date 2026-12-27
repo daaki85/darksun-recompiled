@@ -353,6 +353,16 @@ static void tip_draw(SDL_Renderer *r, SDL_Rect picture)
         text(r,b.x+(b.w-8*scale*(int)strlen(lines[i]))/2,b.y+(8+18*(int)i)*scale,lines[i],scale,i ? TEXT : GOLD);
 }
 
+/* WORDS on a dark plate in the upper left corner of the PICTURE, twice as big on a big one. */
+static void corner_note(SDL_Renderer *r, SDL_Rect picture, const char *words)
+{
+    int scale = picture.h >= 1000 ? 2 : 1;
+    SDL_Rect plate = {picture.x + 4 * scale, picture.y + 4 * scale, (8 * (int)strlen(words) + 8) * scale, 18 * scale};
+    SDL_SetRenderDrawColor(r, 0, 0, 0, 255);
+    SDL_RenderFillRect(r, &plate);
+    text(r, plate.x + 4 * scale, plate.y + scale, words, scale, GOLD);
+}
+
 void game_present(TitleBar *bar, SDL_Renderer *r, SDL_Texture *tex, const SDL_Rect *src,
                   int width, int height)
 {
@@ -360,6 +370,7 @@ void game_present(TitleBar *bar, SDL_Renderer *r, SDL_Texture *tex, const SDL_Re
     SDL_SetRenderDrawColor(r,0,0,0,255);
     SDL_RenderClear(r);
     SDL_RenderCopy(r,tex,src,&dst);
+    if (bar && bar->note && *bar->note) corner_note(r,dst,bar->note);
     if (bar && !(SDL_GetWindowFlags(bar->window) & SDL_WINDOW_FULLSCREEN)) {
         int w;
         SDL_GetWindowSize(bar->window,&w,NULL);

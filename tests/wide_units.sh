@@ -24,6 +24,8 @@ cc -O1 -Wall -o "$out/wide_copy" tests/wide_copy.c
 "$out/wide_copy"
 cc -O1 -Wall -o "$out/guest_data" tests/guest_data.c
 "$out/guest_data"
+cc -O1 -Wall -o "$out/frame_rate" tests/frame_rate.c
+"$out/frame_rate"
 cc -O1 -Wall -o "$out/win_quote" tests/win_quote.c
 "$out/win_quote"
 # (the wide map's clicks with the real handlers: beside the combat log's panel, and while the map is busy; SDL2)
@@ -51,6 +53,9 @@ cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${P
 # (a window closed while its script goes on: the last canvas stays till the map is back)
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_window_closing" tests/wide_window_closing.c runtime/wide_pointer.c runtime/host_names.c $wide_srcs $sdl_libs
 "$out/wide_window_closing"
+# (a level-up's windows over the map: creation's size, and the pointer drawn over them)
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_level_up" tests/wide_level_up.c runtime/wide_pointer.c runtime/host_names.c $wide_srcs $sdl_libs
+"$out/wide_level_up"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_panel_ground" tests/wide_panel_ground.c $wide_srcs $sdl_libs
 "$out/wide_panel_ground"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_panel_rows" tests/wide_panel_rows.c $wide_srcs $sdl_libs

@@ -12,7 +12,7 @@ uint64_t host_us(void) { return (uint64_t)SDL_GetTicks() * 1000; }
 static int game(void *arg)
 {
     while (!SDL_AtomicGet(&stop)) {
-        calendar_wait();
+        while (calendar_hold(1)) SDL_Delay(2);
         SDL_AtomicIncRef(&ticks);
         SDL_Delay(1);
     }
@@ -135,14 +135,19 @@ static int loader(void *arg)
     return 0;
 }
 
-static int mode(const char *name)
+/* The word left for the Loader: 'W' or 'C', then PAD, what it says of a controller (EOF: nothing). */
+static int mode_with(const char *name, int pad)
 {
     FILE *f = fopen(name, "rb");
     int c = fgetc(f), p = fgetc(f);
-    assert(p == 'P' && fgetc(f) == EOF);
+    assert(p == 'P' && fgetc(f) == pad);
+    assert(pad == EOF || fgetc(f) == EOF);
     fclose(f);
     return c;
 }
+static int mode(const char *name) { return mode_with(name, EOF); }
+
+static void look(SDL_Renderer *ren) { SDL_Delay(60); calendar_poll(ren, NULL); }
 
 int main(int argc, char **argv)
 {
@@ -216,6 +221,26 @@ int main(int argc, char **argv)
             const Uint8 *row = (Uint8 *)surface->pixels + 15*surface->pitch;
             assert((((Uint32 *)row)[15] & 0xff) == (Uint32)looks[i].colour);
             assert((((Uint32 *)row)[21] & 0xff) == 20);
+        }
+        /* A controller plugged in, its A and B changed over, and taken away: the word says so while no page is up. */
+        if (!wide) {
+            pad_pretend_button("a", 0);      /* (any use of it plugs it in) */
+            look(ren);
+            assert(mode_with(argv[1], 'G') == 'C');
+            months(argv[1]);                 /* (a packet that waits is shown, never written over) */
+            SDL_Delay(60);
+            assert(waiting() && SDL_AddTimer(10, keys, NULL));
+            g_pad_swap = 1;
+            calendar_poll(ren, NULL);
+            assert((*(Uint32 *)surface->pixels & 0xffffff) == 0x0b0b0b);
+            assert(mode_with(argv[1], 'S') == 'C');
+            g_pad_swap = 0;
+            const PadLook none = { 0 };
+            SDL_Event e;
+            assert(!SDL_JoystickDetachVirtual(0));
+            for (int i = 0; i < 100 && pad_connected(); i++, SDL_Delay(5)) while (pad_poll(NULL, &none, &e)) {}
+            look(ren);
+            assert(mode(argv[1]) == 'C');
         }
         int before = SDL_AtomicGet(&ticks);
         SDL_Delay(20);

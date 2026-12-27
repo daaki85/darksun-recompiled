@@ -1,0 +1,10 @@
+# Wake of the Ravager's side of sl-mod-board-spellarcher: the bow alone offered, picked and in the sheet at DONE.
+game = "ds2o"
+seconds = 128
+input = "6:key=LSHIFT/500 10:key=LSHIFT/500 14:key=LSHIFT/500 18:key=LSHIFT/500 24:move=160,92 25:click=160,92 32:rclick=70,56 34:move=110,57 36:click=110,57 40:move=40,60 40.7:click=40,60 41.6:move=40,60 42.3:click=40,60 43.2:move=40,60 43.9:click=40,60 44.8:move=40,60 45.5:click=40,60 46.4:move=40,60 47.1:click=40,60 48:move=40,60 48.7:click=40,60 49.6:move=250,29 50.3:click=250,29 51.6:move=250,45 52.3:click=250,45 53.6:move=234,138 54.3:click=234,138 55.6:move=250,114 56.3:click=250,114 57.6:move=240,138 58.3:click=240,138 59.6:move=250,106 60.3:click=250,106 64.6:widemove=1740,990 65.3:wideclick=1740,990 72.6:move=72,46 73.3:click=72,46 78.6:move=270,182 79.3:click=270,182 86.6:move=112,72 87.3:click=112,72 89.1:move=112,72 89.8:click=112,72 91.6:move=112,72 92.3:click=112,72 94.1:move=112,72 94.8:click=112,72 96.6:move=112,72 97.3:click=112,72 99.1:move=112,72 99.8:click=112,72 101.6:move=112,72 102.3:click=112,72 104.1:move=112,72 104.8:click=112,72 106.6:move=112,72 107.3:click=112,72 109.1:move=112,72 109.8:click=112,72 111.6:move=123,62 112.3:click=123,62 114.1:move=123,62 114.8:click=123,62 116.6:move=123,62 117.3:click=123,62 119.1:move=123,62 119.8:click=123,62"
+screen = [ { at = 70, ref = "board-bow-alone", min_colours = 40, tolerance = 0.08 } ]
+log_has = ["[picks] board weapon window: 1 picked", "[picks] after DONE, slot 0's spec bytes: 5D A8"]
+log_lacks = ["[picks] the weapon window at DONE"]
+keeps = ["CHARSAVE.GFF"]
+creation_index = true
+env = { DS_WIDE = "1", DS_TRACE_PICKS = "1" }
