@@ -105,7 +105,8 @@ python3 tests/run.py            # every case (-j 4: four side by side; a name or
 ```
 
 The mod's cases need its `obsidian-edition` folder: name it in `DS_MOD` (the default is
-`../daaki85/darksun-obsidian-edition/obsidian-edition`). `DS_TEST_JOBS=4` is the same as `-j 4`.
+`../daaki85/darksun-obsidian-edition/obsidian-edition`). `DS_TEST_JOBS=4` is the same as `-j 4`, and `--part 2/3` runs the
+second of three parts, as the workflow's machines share the suite.
 
 **One program, both games.** CMake builds every game whose `build/<tag>/gen`
 exists into the one `dsun` (the list is `GAME_BUILDS`; each game's symbols
@@ -114,7 +115,8 @@ the size of its `DSUN.EXE`: `--game <folder>` names one; without it, the program
 places [PLAYING.md](PLAYING.md#starting-a-game) lists (`game/ds1` and `game/ds2` first) and shows
 its picker whenever it has a window: all four game rows, each found or not, and the transfer when
 both games are found (with the mod found, two: the mod Loader's and SSI's) (`DS_GAME=ds1|ds2` or `--headless` skips it). `--build` defaults to
-`build/<tag>` beside the current folder or the program.
+`build/<tag>` beside the current folder or the program. (The players' way, a module `tools/build_game.py` made, is
+loaded only from `build/<tag>` beside the program, from the checkout the program was built in, or from the `--data` folder.)
 
 **The Obsidian Edition mod.** `tools/build_mod.sh <mod>/obsidian-edition`
 builds Shattered Lands with the mod's patched EXE and its resident helper
@@ -142,7 +144,7 @@ change to documents alone ([RELEASE.md](RELEASE.md#the-checks)).
 
 **Linux releases** are the same folder as a tarball and an AppImage. On Ubuntu 22.04,
 `tools/setup_builder_tools_linux.sh` once fetches Python 3 (python-build-standalone, trimmed),
-builds TinyCC from source, copies the system's NASM (install `nasm` first) and fetches the pinned appimagetool and type 2 runtime;
+builds TinyCC and SDL2 from source (install `libsdl2-dev` first, for the headers), copies the system's NASM (install `nasm` first) and fetches the pinned appimagetool and type 2 runtime;
 `tools/pack_gcc_linux.sh build/builder-tools/linux/gcc` (the workflow's `gcc-pack-linux` job, or
 run on Ubuntu 22.04) cuts down Ubuntu's GCC; then `tools/package_linux.sh` makes
 `build/release/darksun-recompiled-linux-x64.tar.gz` and `darksun-recompiled-linux-x64.AppImage`, with the Obsidian Edition in them as in the Windows zip.

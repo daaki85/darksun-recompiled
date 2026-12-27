@@ -18,6 +18,8 @@ checkpoint through the replay timeout.
     python3 tests/run.py intro       # one
     python3 tests/run.py --update    # write the references from this run
     python3 tests/run.py -j 4        # four at a time (CI)
+    python3 tests/run.py --part 2/3 --counts FILE   # the second of three parts (CI, a machine each), its cases listed in FILE
+    python3 tests/run.py --total FILE FILE FILE     # those lists together: every case passed, each in exactly one part
 
 Headless, so it runs in CI. The game's files are read from game/ds1 and the
 program is build/cmake/dsun (or $DSUN). Every case runs in its own copy of
@@ -34,6 +36,7 @@ an error. Needs Python 3.11 or later (tomllib) and Pillow (docs/BUILDING.md).
 import argparse
 import concurrent.futures
 import glob
+import json
 import os
 import shutil
 import subprocess
@@ -305,6 +308,33 @@ def unknown_names(names, cases):
     return [n for n in names if n not in known]
 
 
+def part_of(cases, part, count):
+    """The cases of part PART (from 1) of COUNT: whole runs of them (chains), the longest first, each to the part with
+    the least to do, so the parts take about as long as each other. Every case is in exactly one part."""
+    parts, load = [[] for _ in range(count)], [0] * count
+    for run, seconds, _ in sorted(chains(cases), key=lambda r: (-r[1], r[0])):
+        least = load.index(min(load))
+        parts[least] += run
+        load[least] += seconds
+    return sorted(parts[part - 1])
+
+
+def total(files, cases):
+    """What is wrong with the parts' lists in FILES (--counts) taken together: a case no part ran, one that ran twice
+    or did not pass, one that is none of CASES. Nothing wrong: an empty list."""
+    names = {os.path.splitext(os.path.basename(c))[0] for c in cases}
+    ran, problems = {}, []
+    for f in files:
+        with open(f, encoding='utf-8') as at:
+            for name, passed in json.load(at).items():
+                ran.setdefault(name, []).append(passed)
+    problems += [f'{n}: no part ran it' for n in sorted(names - set(ran))]
+    problems += [f'{n}: no such case here' for n in sorted(set(ran) - names)]
+    problems += [f'{n}: ran in {len(p)} parts' for n, p in sorted(ran.items()) if len(p) > 1]
+    problems += [f'{n}: failed' for n, p in sorted(ran.items()) if not all(p)]
+    return problems
+
+
 def run_cases(cases, jobs, update):
     """Every case in a copy of its games (run_chain), JOBS runs side by side: yields (name, problems, took)."""
     runs = sorted(chains(cases), key=lambda r: -r[1])          # the longest first
@@ -319,14 +349,26 @@ def main():
     ap.add_argument('--update', action='store_true')
     ap.add_argument('-j', '--jobs', type=int, default=int(os.environ.get('DS_TEST_JOBS', '1')),
                     help='cases side by side, each in its own copy of the games (default 1, or $DS_TEST_JOBS)')
+    ap.add_argument('--part', metavar='N/M', help='only the Nth of M parts of the cases')
+    ap.add_argument('--counts', metavar='FILE', help='write the cases that ran, and whether each passed, to FILE')
+    ap.add_argument('--total', nargs='+', metavar='FILE', help="check the parts' --counts files together; runs nothing")
     a = ap.parse_args()
     cases = sorted(glob.glob(os.path.join(ROOT, 'tests', 'cases', '*.toml')))
+    if a.total:
+        problems = total(a.total, cases)
+        print('\n'.join(problems) or f'all {len(cases)} cases passed, each in one of {len(a.total)} parts')
+        sys.exit(1 if problems else 0)
     if a.names:
         unknown = unknown_names(a.names, cases)
         if unknown:
             ap.error(f'no such case: {", ".join(unknown)} (tests/cases/*.toml)')
         cases = [c for c in cases if os.path.splitext(os.path.basename(c))[0] in a.names]
-    failed = 0
+    if a.part:
+        part, _, count = a.part.partition('/')
+        if not (part.isdigit() and count.isdigit() and 1 <= int(part) <= int(count)):
+            ap.error(f'--part {a.part}: a part and how many there are, as 2/3')
+        cases = part_of(cases, int(part), int(count))
+    failed, ran = 0, {}
 
     def report(name, problems, took=None):
         print(f'{"FAIL" if problems else "ok  "} {name}' + (f'  ({took:.0f} s)' if took is not None else ''), flush=True)
@@ -337,6 +379,10 @@ def main():
     start = time.time()
     for name, problems, took in run_cases(cases, a.jobs, a.update):
         failed += report(name, problems, took)
+        ran[name] = not problems
+    if a.counts:
+        with open(a.counts, 'w', encoding='utf-8') as out:
+            json.dump(ran, out, indent=1, sort_keys=True)
     print(f'{len(cases)} cases, {max(1, a.jobs)} at a time: {time.time() - start:.0f} s')
     sys.exit(1 if failed else 0)
 

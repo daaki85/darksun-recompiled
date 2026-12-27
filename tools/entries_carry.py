@@ -57,7 +57,7 @@ class Helper:
         asm = os.path.join(mod_dos, asm_name)
         if not os.path.exists(asm):
             asm = os.path.join(mod_dos, asm_name.upper())
-        text, image = helper_symbols.assemble(asm)
+        text, image, listing = helper_symbols.assemble_listed(asm)
         data = open(exe, 'rb').read()
         if text is None or image != data:
             raise SystemExit(f'{asm}: nasm is needed, and the source must assemble to {exe}')
@@ -68,9 +68,16 @@ class Helper:
         for m in re.finditer(r'^\s*([0-9A-Fa-f]+)\s+([0-9A-Fa-f]+)\s+([\w.@$?]+)\s*$', text, re.M):
             self.labels.setdefault(m.group(3), int(m.group(1), 16) - hdr)
         self.by_place = sorted((o, n) for n, o in self.labels.items() if 0 <= o < len(self.image))
-        self.data_labels = helper_symbols.data_labels(asm)
-        secs = helper_symbols.sections(asm) or {}
-        self.code = [secs[k] for k in ('image', 'tail') if k in secs]
+        secs = helper_symbols.sections(asm, assembled=(text, image)) or {}
+        self.parts = list(secs.values())            # (tailz too, DSCLOG2's buffers: nothing there is code, #400)
+        self.instructions = helper_symbols.instructions(listing, secs)
+
+    def is_code(self, off):
+        """Whether the image has an instruction at OFF, or it is none of the image's to say: the room for the game's moved
+        segments, and all outside the helper."""
+        room = self.labels.get('seg_space')
+        return off in self.instructions or not any(a <= off < a + n for a, n in self.parts) or \
+            (room is not None and self.label_before(off)[0] == room)
 
     def label_before(self, off):
         lo, hi, best = 0, len(self.by_place) - 1, None
@@ -211,13 +218,9 @@ def resolve(carry_files, mod_dos, tag, layout):
             if not line or line.startswith('#'):
                 continue
             kind, *toks = line.split()
-            # (old lists hold a table's own label as code, DSCLOG2's site_table: from an early seeding)
-            m = re.match(r'@(\w+)\+0\.', toks[0]) if kind == 'misses' and toks else None
-            if m and m.group(1) in helper.data_labels:
-                lost += 1
-                continue
+            # (old lists hold tables as code, DSCLOG2's site_table: from an early seeding, #389)
             addrs = [from_symbolic(t, helper, tsr_lin, modules, by_module) for t in toks]
-            if None in addrs or kind not in got:
+            if None in addrs or kind not in got or not helper.is_code(addrs[0] - tsr_lin):
                 lost += 1
                 continue
             if addrs[0] in seen[kind]:

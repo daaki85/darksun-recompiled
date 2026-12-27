@@ -210,6 +210,8 @@ class Prepare(unittest.TestCase):
         self.assertEqual(text['prepare']['args'][1:], [f'--game-{i}={{input:{i}}}' for i in ids])
         for game in text['games']:
             self.assertEqual(game['args'][-1], f"--game-{game['inputs'][0]}={{input:{game['inputs'][0]}}}")
+            # (the Obsidian Edition needs both games: the setup step remembers the second one's folder too)
+            self.assertEqual(len(game['inputs']), 2 if '--obsidian' in game['args'] else 1)
 
     def test_a_saves_folder_that_cannot_be_made_stops_the_setup_and_the_start(self):
         """#340: a file where the folder should be (a locked folder and a full disk end the same way)."""

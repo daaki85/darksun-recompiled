@@ -8,9 +8,14 @@
 #            routines from its source with it.
 #   tcc/     TinyCC for x86-64 Linux (LGPL 2.1), built here from its source at a pinned commit:
 #            compiles each game's translated code into its module when GCC fails.
+#   sdl2/    SDL2 (zlib licence), built here from its pinned source: the library beside dsun. Ubuntu's
+#            own copy needs every X11, Wayland and sound library it was built with to be installed, or the
+#            program doesn't start (a stock Ubuntu 26.04 has no libXss.so.1, a stock 22.04 no libdecor-0.so.0).
+#            Built the way SDL ships it, it looks for each of them as it starts and does without a missing one.
 #
 # It also fetches the pinned appimagetool and its type 2 runtime into build/appimage-tools/ for
-# tools/package_linux.sh. Needs git, gcc (for TinyCC), make, curl, tar, nasm and sha256sum.
+# tools/package_linux.sh. Needs git, gcc (for TinyCC and SDL2), libsdl2-dev (for the headers of what SDL2
+# can use), make, curl, tar, nasm and sha256sum.
 # PYTHON_TAR=<the release's .tar.gz> skips the Python download.
 set -e
 cd "$(dirname "$0")/.."
@@ -32,6 +37,10 @@ PY_SHA256=482ab7e324d42b0701f9ae88a8a86e9591b84a9a89d69e91d760796474609aad
 # AppImage's appimagetool 1.9.1 and type 2 runtime 20251108 (MIT licence), with their SHA-256s.
 APPIMAGETOOL_SHA256=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
 APPIMAGE_RUNTIME_SHA256=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+# SDL2, the version dsun is compiled against (Ubuntu 22.04's libsdl2-dev).
+SDL_VERSION=2.0.20
+SDL_URL="https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL2-$SDL_VERSION.tar.gz"
+SDL_SHA256=c56aba1d7b5b0e7e999e4a7698c70b63a3394ff9704b5f6e1c57e0c16f04dd06
 mkdir -p "$OUT" "$APPIMAGE_TOOLS"
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
@@ -121,6 +130,25 @@ if [ ! -f "$OUT/nasm/nasm" ]; then
   cp -L "$(command -v nasm)" "$OUT/nasm/nasm"
   cp /usr/share/doc/nasm/copyright "$OUT/nasm/LICENSE.txt"
   printf '%s, from the Ubuntu package nasm %s (BSD 2-clause, LICENSE.txt).\n' "$("$OUT/nasm/nasm" -v)" "$(dpkg-query -W -f '${Version}' nasm)" > "$OUT/nasm/SOURCE.txt"
+fi
+
+if [ ! -f "$OUT/sdl2/libSDL2-2.0.so.0" ] || [ "$(cat "$OUT/sdl2.stamp" 2>/dev/null)" != "$SDL_SHA256" ]; then
+  echo "SDL2 $SDL_VERSION"
+  rm -f "$OUT/sdl2.stamp"
+  curl -sSfL -o "$T/sdl2.tar.gz" "$SDL_URL"
+  echo "$SDL_SHA256 *$T/sdl2.tar.gz" | sha256sum -c - >/dev/null || { echo "setup_builder_tools_linux.sh: the download is not SDL2-$SDL_VERSION.tar.gz (SHA-256 mismatch): nothing built" >&2; exit 1; }
+  tar -xzf "$T/sdl2.tar.gz" -C "$T"
+  (cd "$T/SDL2-$SDL_VERSION" && ./configure --disable-static > "$T/sdl2.log" 2>&1 && make -s -j4 >> "$T/sdl2.log" 2>&1) \
+    || { tail -30 "$T/sdl2.log" >&2; exit 1; }
+  # What it can use is what this system has headers for: a missing one would leave it out without a word.
+  for want in 'Audio drivers .* alsa(dynamic) pulse(dynamic)' 'Video drivers .* x11(dynamic) .*wayland(dynamic)' \
+              'X11 libraries .* xcursor .*xinerama xinput2 .*xfixes xrandr xscrnsaver .*xvidmode' 'Using dbus *: YES' 'Using libudev *: YES'; do
+    grep -q "$want" "$T/sdl2.log" || { echo "setup_builder_tools_linux.sh: SDL2 was configured without \"$want\" (is libsdl2-dev installed?)" >&2; exit 1; }
+  done
+  rm -rf "$OUT/sdl2" && mkdir -p "$OUT/sdl2"
+  cp -L "$T/SDL2-$SDL_VERSION/build/.libs/libSDL2-2.0.so.0" "$OUT/sdl2/libSDL2-2.0.so.0"
+  strip --strip-unneeded "$OUT/sdl2/libSDL2-2.0.so.0"
+  echo "$SDL_SHA256" > "$OUT/sdl2.stamp"    # (only once it is all built)
 fi
 
 fetch() {   # fetch URL SHA-256 FILE

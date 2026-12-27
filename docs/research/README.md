@@ -10,7 +10,7 @@ wide-view pages it links). Each page gives its own date.
 | [RAVAGER-REDRAW-WRITES.md](RAVAGER-REDRAW-WRITES.md) | The addresses the sequel's map drawing writes, street and combat, as observed |
 | [SL-WIDE-REDRAW-WRITES.md](SL-WIDE-REDRAW-WRITES.md) | The addresses Shattered Lands' map drawing writes, per location and camera, as observed; the wide map's first review (play checks, timings, the midnight lighting test) |
 | [FIGURES.md](FIGURES.md) | What it takes for Wake of the Ravager to draw Shattered Lands' figures (Phase 8, examined 2026-11-18); the Obsidian Edition's Loader has since done it |
-| [RAVAGER-FIGURES.md](RAVAGER-FIGURES.md) | Wake of the Ravager's figures, each row what was changed (pictures made from the owner's own copies, not kept here) |
+| [RAVAGER-FIGURES.md](RAVAGER-FIGURES.md) | Wake of the Ravager's figures as they stood in late November 2026, each row what was changed (pictures made from the owner's own copies, not kept here) |
 | [STATUS-HISTORY.md](STATUS-HISTORY.md) | How the program got where it is, phase by phase, as STATUS.md recorded it until 6 December 2026 |
 | [FIRST-BUILD-TIMES.md](FIRST-BUILD-TIMES.md) | How long first builds took on GitHub's Windows machines with Obsidian Edition 2.20.3, and the 0.2.5 alpha's lighter optimization of giant routines |
 | [SL-ROUTINE-RULES.md](SL-ROUTINE-RULES.md) | Shattered Lands routines whose rules are proven by ElWardoLoco's matching compile (21 and 22 December 2026): time, the screen flip, input, drawing order, scripts, creation, sound, blows, spells and effects, walking, levels, items, slips in the original's code, and Wake's twins |

@@ -78,12 +78,12 @@ class Choice(unittest.TestCase):
         (folder / MOD[tag][1]).write_bytes(patched)
         (folder / MOD[tag][2]).write_bytes(helper)
 
-    def start(self, tag):
-        """The builder's runs this start made."""
+    def start(self, tag, cwd=None, exe=None):
+        """The builder's runs this start made (in the folder CWD, by the program EXE: else this one, in its own)."""
         args = (['--ds1', self.games['ds1'], '--ds2', self.games['ds2']] if tag == 'ct' else
                 ['--game', self.games[MOD[tag][0]], '--cd', self.root / f'mod-{tag}'] if tag in MOD else ['--game', self.games[tag]])
         before = len((self.tools / 'runs').read_text().split())
-        p = subprocess.run([self.exe, *args, '--build-only', '--headless'], cwd=self.root, capture_output=True, timeout=60)
+        p = subprocess.run([exe or self.exe, *args, '--build-only', '--headless'], cwd=cwd or self.root, capture_output=True, timeout=60)
         self.assertEqual(p.returncode, 0, p.stderr.decode('utf-8', 'replace'))
         return len((self.tools / 'runs').read_text().split()) - before
 
@@ -125,6 +125,45 @@ class Choice(unittest.TestCase):
             self.start(tag)
             (self.games[MOD[tag][0]] / 'DSUN_STRINGS.TXT').write_bytes(b'QUIT\tNON\n')
             self.assertEqual([self.start(tag), self.start(tag)], [1, 0], tag)
+
+    def test_a_module_in_the_folder_it_is_started_from_is_not_run(self):
+        """A build/<tag> in the current folder was loaded before the player chose anything: a folder of another's
+        making (a download, a shared one) had its code run by a start in it."""
+        there = self.root / 'a download'
+        shutil.rmtree(there, True)
+        self.addCleanup(shutil.rmtree, there, True)
+        ran = there / 'ran'
+        source = '#include <stdio.h>\n__attribute__((constructor)) static void run(void) { FILE *f = fopen(RAN, "w"); if (f) fclose(f); }\n' + MODULE
+        for tag, (name, size) in dict(PROGRAM, ds1o=('DSUNLOG.EXE', 611408), ds2o=('DSUNLOG2.EXE', 634416)).items():
+            for at in (tag, 'previous/' + tag):
+                folder = there / 'build' / at
+                folder.mkdir(parents=True)
+                (folder / 'built-from.txt').write_text('format=2\ncode=1\nstrings=none\nmisses=0\n')
+                with open(folder / 'image.bin', 'wb') as f:
+                    f.truncate(int((self.tools / 'mem_size').read_text()))
+                subprocess.run(['gcc', '-shared', '-fPIC', '-w', f'-DRAN="{ran}"', f'-DTAG="{tag}"', f'-DEXE="{name}"', f'-DSIZE={size}',
+                                f'-DVARIANT="{"obsidian" if tag in MOD else ""}"', '-I', str(REPO / 'runtime'), '-I',
+                                str(REPO / 'third_party/pcrecomp/runtime/recomp16'), '-o', str(folder / 'game.so'), '-x', 'c', '-'],
+                               input=source, text=True, check=True)
+        for tag in PROGRAM:
+            self.assertEqual([self.start(tag, there), self.start(tag, there)], [1, 0], tag)
+        for tag in MOD:
+            self.mod(tag, b'steady', b'helper 1')
+            self.assertEqual(self.start(tag, there), 1, tag)
+        self.assertFalse(ran.exists(), "the current folder's module ran")
+        self.assertEqual(sorted(p.name for p in (self.root / 'build').iterdir()), ['ct', 'ds1', 'ds1o', 'ds2', 'ds2o'])
+
+    def test_a_developer_s_program_finds_the_checkout_s_builds(self):
+        """The modules in the checkout's build/<tag>, for a program two folders down (build/cmake/dsun), wherever it is started."""
+        checkout = self.root / 'checkout'
+        self.addCleanup(shutil.rmtree, checkout, True)
+        shutil.copytree(self.tools, checkout / 'tools')
+        (checkout / 'build/cmake').mkdir(parents=True)
+        exe = shutil.copy(self.exe, checkout / 'build/cmake/dsun')
+        self.start('ds1')
+        shutil.copytree(self.root / 'build/ds1', checkout / 'build/ds1')
+        self.assertEqual(self.start('ds1', self.root / 'wotr', exe), 0)
+        self.assertFalse((checkout / 'build/cmake/build').exists())
 
     def test_a_lower_case_program_is_the_same_one(self):
         for tag in ('ds1', 'ds2'):
