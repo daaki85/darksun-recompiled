@@ -73,7 +73,8 @@ the check, and its self-test, before the zip is uploaded).
    tools/lift.py tools/build_image.py tools/find_funcs.py tools/lift_drivers.py patches runtime/module_fast.h`),
    `DS_BUILD_CODE` in `runtime/build.c` and `CODE` in `tools/build_game.py` go up by one, and each
    game is built again once. The same for a fault put right in the lifter.
-5. docs/STATUS.md says what was played through on this build, and what was not.
+5. docs/STATUS.md names this release with the day it comes out, and says what was played through on this
+   build, and what was not.
 6. CHANGELOG.md has the release's section, with an entry for every user-visible pull request merged
    since the last tag (`git log --first-parent <last tag>..main`), none of them left under an older
    release's heading.

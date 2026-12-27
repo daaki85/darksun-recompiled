@@ -93,7 +93,9 @@ window, so the board is taken from the newest of the last few pictures without t
   bite) come from the same place.
 - **The attributes** (Daaki's layout, 0.2.6): the AC row is `AC DEF REAC PSI`, the next `THAC0 AGE Born <day>`
   (the label gold, the day white), the year the character was born on the line under the day at the same x
-  (`BORN_YEAR_Y` 348); Saving Throws, Skills, Weapons and what follows are 8 pixels lower (`SHEET_DROP`), the
+  (`BORN_YEAR_Y` 348). Each field has one place for every member, so nothing moves as the page turns from one to
+  another (`DEF_X`, `REAC_X`, `PSI_X`, `AGE_X`, `BORN_X`), with room for the widest value before the next.
+  Saving Throws, Skills, Weapons and what follows are 8 pixels lower (`SHEET_DROP`), the
   weapon rows 36 apart (`WEAPON_ROW_H`, as the saving throws), started 10 higher when there are four (a thri-kreen's
   two hands, a missile and its bite). The birthday is the Merchants' Calendar's, the Loader's (`tyrcalendar.py`).
 

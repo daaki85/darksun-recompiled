@@ -120,11 +120,12 @@ refuses the finished archive if it holds any.
 finder, the lifter, the drivers; for the mod's builds, the plain game's lists moved to the mod's
 places and the helper's routines read with NASM), so its `gen/` and `image.bin` are byte for byte
 a developer's, and then compiles `gen/` with `runtime/module_stubs.c` into a module,
-`build/<tag>/game.dll` (`game.so`). With GCC (`-O1`, as many files at once as the cores, 16 at most,
-and 80% of the free memory hold, each file's need by its size; a file that fails beside others, or runs
+`build/<tag>/game.dll` (`game.so`). With GCC (`-O1` less three passes that cost much and gain nothing measurable, `FASTER`;
+as many files at once as the cores, 16 at most, and 80% of the free memory hold, each file's need by its size and
+reckoned again as each file ends; a file that fails beside others, or runs
 past 30 minutes with others still compiling, is compiled again alone; a translated routine past 150,000
-characters of C, `GIANT_FUNCTION`, at `-Og` in a copy of its file under `obj/`: about two and a half
-minutes for a build with the mod on four cores) the game runs faster than a developer's own build; with TinyCC (seconds) at about a third of GCC's speed,
+characters of C, `GIANT_FUNCTION`, at `-Og` in a copy of its file under `obj/`: a little over a minute and a half
+for a build with the mod on four cores) the game runs faster than a developer's own build; with TinyCC (seconds) at about a third of GCC's speed,
 so TinyCC is what the builder falls back on when GCC fails, or is not there (`--cc` picks one). The
 translated code calls `runtime/module_fast.h`'s inline helpers for the memory, the stack and the
 flags rather than `cpu.h`'s functions: written for a compiler that doesn't optimise (no branch for
@@ -220,7 +221,7 @@ save, quick save, load, save and exit, creation screens, party transfer):
 | --- | --- | --- | --- |
 | `SAVEnn.SAV`, `SAVBnn` to `SAVDnn`, `SAVQnn` | at a save: made, closed, opened, a copy of `DARKRUN.GFF` written in one go, closed | new file | the mod: its Loader's lists and copies, the freeze report. Before the close they find the older one, never a part |
 | `CHARSAVE.GFF` | after each save from the SAVE window (not a quick save), in the creation screens, and by the transfer utility for Wake; open for a moment each time | new file | the mod: the freeze report, a transferred party's ceramic pieces (Wake) |
-| `DARKRUN.GFF` | made anew at each load, then at each change of area and before each save | in place, as DOS, and in memory, which is what the game reads: a full disk, or the same game started twice, never gets into a save. Written whole again if another program deleted or changed it, and to a new file if it was made one with another, such as the save just made of it (a save that is a link to it gets a file of its own first: `links_apart`) | the mod: the world map and travel, the freeze report |
+| `DARKRUN.GFF` | made anew at each load, then at each change of area and before each save | in place, as DOS, and in memory, which is what the game reads: a full disk, or the same game started twice, never gets into a save. Written whole again if another program deleted or changed it, and to a new file if it was made one with another, such as the save just made of it (a save that is a link to it gets a file of its own first: `way_apart`) | the mod: the world map and travel, the freeze report |
 | `DARKSAVE.GFF` | never: copied to `DARKRUN.GFF` as a new game starts | in place, if ever | the mod: the freeze report |
 | `RGNxx.GFF`, `OBJEX.GFF` | never, though they are opened for writing | in place, if ever | the mod's Loader |
 

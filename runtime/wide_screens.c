@@ -1205,8 +1205,12 @@ static void sheet_text(uint32_t *dst,const char *text,int x,int y,uint32_t ink)
 
 /* The sheet's rows (Daaki's layout, 2026-12-16): STR DEX CON, INT WIS CHR, then AC DEF REAC PSI, and
  * THAC0 AGE with the Born day after them and its year under it (the Loader's BornText: none, no
- * Born). Fields one after another, SHEET_GAP apart; the blocks below SHEET_DROP lower than before. */
-enum { SHEET_GAP=40, SHEET_ROW_Y=206, SHEET_ROW_H=38, BORN_YEAR_Y=348, SHEET_DROP=8, WEAPON_ROW_H=36 };
+ * Born). Every field has a place of its own, the same for every member (Daaki, 2026-12-27), with room for
+ * the widest value before the next: AC -10, DEF -6, REAC -6, THAC0 -10, a three-digit AGE, and the year
+ * "Mountain's Contemplation" inside the page's torn edge. PSI stands under CON and CHR. The blocks below
+ * are SHEET_DROP lower than before. */
+enum { SHEET_ROW_Y=206, SHEET_ROW_H=38, BORN_YEAR_Y=348, SHEET_DROP=8, WEAPON_ROW_H=36 };
+enum { DEF_X=1106, REAC_X=1290, PSI_X=1476, AGE_X=1182, BORN_X=1366 };
 
 static void sheet(uint32_t *dst,const uint8_t *live,int ink)
 {
@@ -1218,21 +1222,16 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
         labelled_field(dst,live,ink,236,55+7*i,38,name_x+(i%3)*263,SHEET_ROW_Y+(i/3)*SHEET_ROW_H);
     int ac_y=SHEET_ROW_Y+2*SHEET_ROW_H,hit_y=SHEET_ROW_Y+3*SHEET_ROW_H;
     labelled_field(dst,live,ink,236,115,38,name_x,ac_y);
-    int x=1106;
-    labelled_field(dst,live,ink,275,115,45,x,ac_y);                            /* DEF */
-    x+=field_width(live,ink,275,115,45)*4+SHEET_GAP;
-    labelled_field(dst,live,ink,275,36,45,x,ac_y);                             /* REAC */
-    x+=field_width(live,ink,275,36,45)*4+SHEET_GAP;
-    if (!zero_psp) labelled_field(dst,live,ink,236,101,84,x,ac_y);             /* PSI */
+    labelled_field(dst,live,ink,275,115,45,DEF_X,ac_y);
+    labelled_field(dst,live,ink,275,36,45,REAC_X,ac_y);
+    if (!zero_psp) labelled_field(dst,live,ink,236,101,84,PSI_X,ac_y);
     labelled_field(dst,live,ink,236,15,65,name_x,hit_y);                       /* THAC0 */
-    x=name_x+field_width(live,ink,236,15,65)*4+SHEET_GAP;
-    labelled_field(dst,live,ink,236,45,67,x,hit_y);                            /* AGE */
-    x+=field_width(live,ink,236,45,67)*4+SHEET_GAP;
+    labelled_field(dst,live,ink,236,45,67,AGE_X,hit_y);
     char born_day[40],born_year[40];
     if (row_born(selected_text,born_day,born_year)) {
-        sheet_text(dst,"Born",x,hit_y,gold);
-        sheet_text(dst,born_day,x+(conversation_line_width("Born ",1)+1)*4,hit_y,white);
-        sheet_text(dst,born_year,x,BORN_YEAR_Y,white);
+        sheet_text(dst,"Born",BORN_X,hit_y,gold);
+        sheet_text(dst,born_day,BORN_X+(conversation_line_width("Born ",1)+1)*4,hit_y,white);
+        sheet_text(dst,born_year,BORN_X,BORN_YEAR_Y,white);
     }
     conversation_heading(dst,(PanelRect){heading_x,386+SHEET_DROP,545,44},"Saving throws",white,1);
     const char *const labels[]={"Paralysis/Poison/Death","Rod/Staff/Wand","Petrification","Breath Weapon","Spell"};

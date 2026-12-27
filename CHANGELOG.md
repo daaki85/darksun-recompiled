@@ -10,6 +10,30 @@ now called on the game's behalf while the page is up, and a sound that had begun
 clock and its fights stand still, as before. *Wake of the Ravager* plays its music from the CD, which
 already went on. **Dev**: `page_hold` in `runtime/bios.c`, `ail_serve_music` in `runtime/aildrv.c`,
 `calendar_hold` in `runtime/calendar.c`; [WIDE-SCREENS](docs/WIDE-SCREENS.md#the-loaders-pages).
+**Bringing your things into a new version: what the messages leave out** (both games). If the new version was opened before the old folder was put beside
+it, the question says that your old options are kept beside its own. If you went back to the old version for a while, it says that the Journal
+entries of that time won't show. If the old version has a map that wasn't saved as its area editor was cut off, it says that too. If the last version's drive is off and you play another old one, you are asked about the first again once it is back, as the
+message promised. On Windows the question no longer offers a folder that isn't there. And if the whole games folder was moved, the message names the folder in its new place. **Also**: a list of folders
+says "no saves or options in it" where it said "never played"; options that one copy kept beside go on to the next version; dsun.ini remembers
+31 folders, not 8; and if it can't be written, the next start asks again and no other version starts in place of the one you chose.
+**Dev**: `told_of_missing`, `declined`, `remember_last` in `runtime/main.c`; `SETTINGS` in `tools/carry_mod.py`; `tests/unit/test_mod_beside.py`.
+
+**The question which Obsidian Edition to play comes in three more cases** (both games). If the program's own `obsidian-edition` folder was moved
+away, a message says so before an older version beside the program starts (#447). A newer version is found under any name, not only its zip's (#448).
+And on Linux a `named saves` or `journal` folder in other letters counts as the player's (#449). **Dev**: `last_mod`, `find_mod_root` and `has_things` in
+`runtime/main.c`; `tests/unit/test_mod_beside.py`.
+
+**Saves that are links to one another stay apart** (both games, Linux). Somebody who keeps saves on another drive can make a slot a link to a file
+there. If a second save in that folder was itself a link to the same file, saving changed both, and the second one's game was lost (#446).
+The same could happen with three links in a row in one folder. Each such save now gets a file of its own before the game writes. And a slot that leads to
+a drive that is off no longer stops the game from starting, loading or saving in the other slots. **Dev**: `way_apart`, `links_split` and `real_place`
+in `runtime/own_saves.h`; `one_by_one` in `tests/own_saves.c`. A slot of the game's own folder, played from
+where the saves folder has none, could be such a link too, to a save in the saves folder: saving, deleting or renaming that one took it along
+(#454). The saves folder gets a copy of it first now, and the game's folder is left as it is. **Dev**: `read_apart`.
+**The wide character sheet's columns stay in line** (both games, with the mod). DEF, REAC, PSI, AGE and the birthday each stood
+right after the field before them, so a longer or shorter number moved the rest of the row sideways from one party member to the
+next. Each now has a place of its own, with room for the widest value. **Dev**: `DEF_X` and the rest in `runtime/wide_screens.c`;
+`tests/wide_sheet.py`.
 
 **A test of the link with the mod**: the checks fail when this program and the Obsidian Edition no longer agree on where the
 helper's header has its fields, what the Loader's private files hold, or which switches it sets (`tests/unit/test_mod_contract.py`,
@@ -18,6 +42,14 @@ no game needed). Such a mismatch showed only in play, as names over figures or t
 **The build tool in three files**: `tools/build_game.py` keeps the steps of a build; the compiler's part is
 `tools/build_compiler.py`, and what a build says as it goes `tools/build_progress.py`. Moved, not changed: the C it makes
 of both games is the same to the byte.
+**A game's first build takes half the time, and much less on a computer with little memory free** (both games). On four cores here,
+*Shattered Lands* with the mod went from 3:08 to 1:36 and *Wake of the Ravager* with it from 2:39 to 1:38 (on GitHub's Windows machines, no two quite
+alike, from 6:57 to 3:31 and from 4:16 to 1:56). On a ROG Ally it had taken 14 minutes,
+because the builder compiled one file at a time from start to end. It had counted how many of the biggest files would fit in the free memory, once, and with
+less than about 6 GB free the answer was one. Now it asks again as each file ends, and 5 GB holds nine at a time. The files are smaller too, and
+the compiler no longer spends minutes on empty data that old lists had named as routines. A game already built is not built again.
+**Dev**: `compile_gcc` and `FASTER` in `tools/build_game.py` (peak memory a file 0.3 GB, not up to 7); `in_files` in `tools/lift.py` (400 KB of C a
+file) and its lookup for `inside.txt`, 35 s down to 4; `EMPTY` in `tools/find_funcs.py` and `tools/lift_drivers.py`; `tests/unit/test_empty_data.py`.
 
 ## 0.3.0 alpha (26 December 2026; for Obsidian Edition 3.0.0)
 

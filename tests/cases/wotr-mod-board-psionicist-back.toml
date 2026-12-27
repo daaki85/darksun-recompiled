@@ -1,0 +1,9 @@
+# sl-mod-board-psionicist-back's in the sequel: a dwarf fighter/psionicist, the psionicist clicked off;
+# the disciplines free to click (54 s), then TELEPATHY marked alone, with DONE in use (61 s).
+game = "ds2o"
+seconds = 63
+input = "6:key=LSHIFT/500 10:key=LSHIFT/500 14:key=LSHIFT/500 18:key=LSHIFT/500 24:move=160,92 25:click=160,92 32:rclick=70,56 34:move=110,57 36:click=110,57 38:move=72,46 39:click=72,46 41:click=72,46 44:move=250,29 45:click=250,29 47:move=250,53 48:click=250,53 51:click=250,53 52:move=200,100 55:move=250,122 56:click=250,122 58:move=200,100"
+screen = [ { at = 54, ref = "freed", min_colours = 40, tolerance = 0.002 }, { at = 61, ref = "telepathy", min_colours = 40, tolerance = 0.002 } ]
+keeps = ["CHARSAVE.GFF"]
+creation_index = true
+env = { DS_WIDE = "1" }
