@@ -47,6 +47,9 @@ def main(release, game, other, data):
         while time.time() < end and p.poll() is None and "Obsidian Edition: the mod's files from" not in said:
             time.sleep(1)
             said = text(data / 'dsun.log')
+        # (the game's program is up before the Loader has made all its files, 0.3.1: the saves' folder comes with those)
+        while time.time() < end and p.poll() is None and not any((data / 'saves').glob('*-obsidian/CHARSAVE.GFF')):
+            time.sleep(1)
         time.sleep(3)
         running = p.poll() is None
     finally:
