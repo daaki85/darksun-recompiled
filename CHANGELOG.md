@@ -4,6 +4,21 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**No MORE arrow when every word is in view** (both games). The wide talk box holds more words a line than the game's own. An arrow for the last
+line of the game's box stood beside a text that was all there, and brought the same words again. Such a text has no arrows now, and a click anywhere goes
+on. Words too long for the box at the usual size, as in a long look at a creature, go in smaller letters, whole; the game's stretched box with
+scraps at its corner stood there. **Dev**: `speech_whole`, `paint_dialogue` in `runtime/wide_screens.c`.
+
+**A window's shadow in the wide view is a shade** (both games), where END MOVE and other small windows threw a hard black block. A scrap of a
+fighter that had moved no longer stands in it. **Dev**: `window_shade`, `drop_scraps` in `runtime/wide_windows.c`; `tests/wide_windows.c`.
+
+**The pointer keeps its colours while the picture fades** (both games). As an area or a save loaded, the hourglass was a few loose dots in
+*Shattered Lands*, and in *Wake of the Ravager* the pointer was a white block. **Dev**: `wide_pointer_colours` in `runtime/wide_pointer.c`;
+`tests/wide_pointer.c`.
+
+**A window that opens as the party arrives has the game's picture round it** (both games). It stood on black until it was closed, if it came before the
+wide map's first picture, as the loot below Teaquetzl's well did. **Dev**: `wide_background` in `runtime/wide.c`.
+
 **The powers and spells picked on the wide creation screen are the character's** (both games, with the mod). In *Shattered Lands* the powers
 picked were given up at DONE and had to be picked again, and clicks made while DONE worked took other spells than the ones picked.
 **Dev**: `clicked_kind`, `wide_creation_press` in `runtime/wide_creation.c`.
