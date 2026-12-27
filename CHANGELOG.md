@@ -7,6 +7,22 @@ What changed, newest first. The dates are the commits'.
 **R shows the squares in reach again** (both games, with the mod). In a fight **R** marks each square the member whose turn it is can walk to, as in
 DOSBox; here it did nothing. The mod's Loader looks for the key in the PC's own keyboard buffer, which this program left empty. **Dev**: `bda_key` in
 `runtime/bios.c`; `tests/bios_text.c`.
+**A new area comes up whole in the wide view** (both games). Its picture stood small in the middle of the screen for a moment before the wide map was
+there, in *Wake of the Ravager* often of the wrong place, and as the party left an area there the old one jumped in size. The last picture now stays until the
+wide map is ready. **Dev**: `between_maps` in `runtime/wide.c`.
+
+**No green shadows as the party enters an area** (*Wake of the Ravager* with the mod). The shadows under the figures were bright green for the first second.
+**Dev**: `shade_new_area` in `runtime/wide.c` has the mod's helper make its shade table again when the area's colors come in.
+
+**The view stays on the party after a way out at the window's edge** (both games). The pointer still lay at the edge from the last click and scrolled the
+new place away, so nobody was in sight. The edge now scrolls again once the pointer has been away from it. **Dev**: `rest_edge` in `runtime/wide.c`.
+
+**A click can take a way out in the map's first row or column** (both games). The games never show those squares, and five ways out lie on them alone, such as
+the one from the tunnel under the Cloud Tops. A click walked the party up to them and no further. Click the last squares you can see and the party goes on out. **Dev**:
+`look_for_way_out`, `wide_way_out` in `runtime/wide.c`.
+
+**The menu button gives way to a doorway** (both games). Where the view can go no further, as in the first room of the Upper Mines, the button lay over the
+doorway, and a click on it opened the inventory. There the button moves to the window's corner. **Dev**: `place_button` in `runtime/wide.c`.
 
 **The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-c8c28074`, `ds2o-487b05e3`). **Dev**: the lifter keeps a function of its
 own where an older helper's list has an entry at the same address (`add_entries` in `tools/lift.py`); the link failed with the name defined twice.
