@@ -37,6 +37,9 @@ const CreationEntry *creation_find(const char *key);
  * classes, the combination's own entry ("multi a,b[,c]") when the index has one (returns 1);
  * else one entry for each of its classes the index has, in class order (returns 0 to 3). */
 int creation_subjects(int race, const uint8_t classes[3], int kit_byte, const CreationEntry *out[3]);
+/* What a sphere does to the weapons of the COUNT entries SHOWN: "wield" (it binds them), a rule of
+ * the kit's own, or NULL (nothing). */
+const char *creation_limits(const CreationEntry *const shown[], int count);
 /* A priest's sphere (the creation byte: 80h air, 40h earth, 20h fire, 10h water), a psionic
  * discipline (80h, 40h, 20h) and a race (the sheet's byte, 1-8): NULL if none. */
 const CreationEntry *creation_sphere(int bits);

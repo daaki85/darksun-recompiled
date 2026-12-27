@@ -39,6 +39,9 @@ int main(void)
     uint8_t cleric_thief[3] = {8, 1, 0};                     /* several classes, no kit: the combination's own entry */
     assert(creation_subjects(2, cleric_thief, 0, e) == 1 && !strcmp(e[0]->title, "Cleric/Thief")
            && !strcmp(e[0]->uses, "Any armour."));
+    /* A sphere binds a cleric's weapons, not a fighter's: only the cleric's picks start over with a new one */
+    const CreationEntry *bound[2] = { creation_find("class 3"), creation_find("class 1") };
+    assert(!creation_limits(bound, 0) && !creation_limits(bound, 1) && !strcmp(creation_limits(bound, 2), "wield"));
     /* The widened board's stone: edges outside, the board's interior in place,
      * the gaps between filled out and back, never a jump of more than a texel. */
     assert(creation_fold(0, 270, 200, 35, 24) == 0 && creation_fold(269, 270, 200, 35, 24) == 199);
