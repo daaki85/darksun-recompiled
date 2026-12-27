@@ -8,6 +8,17 @@ What changed, newest first. The dates are the commits'.
 
 **Entry lists for the mod's helpers of 3.0.1** (both games). **Dev**: `entries/ds1o-1f1b02bb` and `entries/ds2o-a6b35e70`.
 
+**The king's scroll of a new game stands alone** (*Shattered Lands*, with the mod). After RESTART and a character made on the wide creation
+screen, START GAME could show the scroll with that screen still round it. **Dev**: `shows_board` in `runtime/wide_creation.c`.
+
+**F12 goes over the Loader's Show FPS box** (both games, with the mod). The frame rate stays as F12 left it, from one start to the next, until that
+box is clicked again. **Dev**: `loaders_fps` and `fps_at_start` in `runtime/main.c`; `fpsover=` in dsun.ini.
+
+**An older Obsidian Edition whose folder is written in other letters is the same folder** (Windows). It was taken for another copy. **Dev**: `same_path`
+in `runtime/main.c`.
+
+**Building with Clang works** (`CC=clang`): options only GCC knows are left out.
+
 **The music plays on under the Journal, the calendar, the Keys page and the world map** (*Shattered Lands*, with the mod).
 It stopped as one of them opened and came back as it closed: the page holds the whole game still, its music's driver too. The driver is
 now called on the game's behalf while the page is up, and a sound that had begun plays to its end. Nothing else moves: the game's
