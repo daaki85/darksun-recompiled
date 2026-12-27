@@ -85,6 +85,7 @@ static uint64_t centre_passes;
  * whether the stock picture is showing at 5x on black (any other screen). */
 static uint16_t before_windows[64000];
 static uint16_t before_map[64000];     /* the map's own pixels then, under the HUD too (0xFFFF: not drawn) */
+static int before_x, before_y;             /* the game's view then */
 static int have_before, fallback;
 /* The pointer over the wide view's own drawings (wide_pointer.h): the mouse's
  * last place on the wide picture, and whether the game was told of it. */
@@ -2367,6 +2368,21 @@ void wide_texts_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal)
     fight_text_draw(&texts, place, 1, rgba, w, h, pal, on_pointer);
 }
 
+/* The view moved after the last picture without a window (a click while the map scrolled): the map a window
+ * stands on is the view's now, or the game's own bright map showed in a frame round it. */
+static void before_view(void)
+{
+    int dx = inset_x + picture.camera_x - map.camera_x, dy = inset_y + picture.camera_y - map.camera_y;
+    for (int i = 0; i < 64000; i++) {
+        int mx = i % 320 + dx, my = i / 320 + dy;
+        int drawn = mx >= 0 && mx < WIDE_W && my >= 0 && my < WIDE_H && map.visible[my][mx];
+        before_map[i] = drawn ? night ? lit[my][mx] : map.world[my][mx] : 0xFFFF;
+        if (!(before_windows[i] & WINDOW_HUD) || before_windows[i] == 0xFFFF) before_windows[i] = before_map[i];
+    }
+    before_x = picture.camera_x;
+    before_y = picture.camera_y;
+}
+
 /* The window retains the clean canvas while the game is busy. Its pointer
  * still follows the hand on each display refresh. */
 static int draw_x, draw_y, draw_scale;
@@ -2440,6 +2456,7 @@ static int wide_background(uint32_t *rgba, int window)
     } else if (modal) {
         int backdrop = retained && map.region == picture.region;
         scale_world(rgba, pal, live, pointer, 1, backdrop);
+        if (have_before && (before_x != picture.camera_x || before_y != picture.camera_y)) before_view();
         wide_screen_draw(rgba, pal, live, pointer, backdrop && have_before ? before_windows : NULL, before_map);
         scale = wide_screen_pointer_scale();
     } else {
@@ -2457,6 +2474,8 @@ static int wide_background(uint32_t *rgba, int window)
             before_windows[i] = map.ui[i] ? WINDOW_HUD | live[i] : live[i];
             before_map[i] = map.visible[my][mx] ? night ? lit[my][mx] : map.world[my][mx] : 0xFFFF;
         }
+        before_x = picture.camera_x;
+        before_y = picture.camera_y;
         have_before = 1;
     }
     select_panel(!fallback && !modal);

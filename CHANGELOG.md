@@ -19,6 +19,10 @@ game's own small screen could show the chance to hit another one, who stood at i
 **A list of answers with no words above it is as wide as the others** (both games), with its numbers: after "You add the rudder to the
 boat" at Wake's Silt Sea, for one. **Dev**: `bare_replies` in `runtime/wide_screens.c`.
 
+**Nothing of the bright map stands round a window in the wide view** (both games). It did when the window opened while the view moved, and beside
+the loot window of *Wake of the Ravager* the body showed a second time, larger. **Dev**: `before_view` in `runtime/wide.c`, `window_margin` and `window_paint` in
+`runtime/wide_windows.c`; `tests/wide_windows.c`.
+
 **A click with Alt held is the game's** (both games, with the mod). While Alt shows what can be used, a click on a name acts on that thing, also behind
 somebody. In a window the program took such a click for the start of a drag and moved the window. With the mod the title bar alone moves it now; without the mod
 Alt and a drag still does. On a controller: LT held, then A on the name. **Dev**: `alt_plays` in `runtime/titlebar.h`, `game_hit` in `runtime/picker.c`; `tests/titlebar.c`;

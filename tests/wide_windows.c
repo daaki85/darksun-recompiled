@@ -85,15 +85,22 @@ int main(void)
     memset(canvas, 0, sizeof canvas);
     uint32_t palette[256];
     for (int i = 0; i < 256; i++) palette[i] = 0xff000000u | (uint32_t)i;
-    static uint8_t pointer[64000];
     window_mask(&stack, live, before, mask);
-    window_paint(canvas, palette, live, mask, pointer);
+    window_paint(canvas, palette, live, mask);
     assert(canvas[(40+400)*1920+160+500] == (0xff000000u | 200));
     assert(canvas[(40+404)*1920+160+504] == (0xff000000u | 200));
     assert(canvas[(40+5*66)*1920+160+5*150] == 0);
-    pointer[10*320+10] = 1;
-    window_paint(canvas, palette, live, mask, pointer);
-    assert(canvas[(40+50)*1920+160+50] == palette[live[10*320+10]]);
+
+    /* Outside the box only the games' black drop shadow is the window's: a body that changed there since
+     * the last picture without a window is the map's. */
+    palette[7] = 0xff000000u;
+    live[133*320+150] = 7;
+    live[133*320+151] = 201;
+    window_mask(&stack, live, before, mask);
+    assert(mask[133*320+150] && mask[133*320+151]);
+    window_margin(&stack, palette, live, mask);
+    assert(mask[133*320+150] && !mask[133*320+151] && mask[80*320+150]);
+    live[133*320+150] = live[133*320+151] = (uint8_t)before[133*320+150];
 
     /* The outline: a window drawn long after it opened is shown, its corners' later redraws are not. */
     static uint8_t shape[64000], still[64000];

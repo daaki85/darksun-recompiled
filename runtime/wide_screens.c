@@ -1770,6 +1770,7 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
             before=under;
         }
         window_mask(&windows,live,before,mask);
+        if (before) window_margin(&windows,palette,live,mask);
         const char *dump=wide_env("DS_WIDE_DUMP");
         if (dump && before) {
             FILE *f=fopen(dump,"wb");
@@ -1777,9 +1778,9 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
         }
         if (look_box.w) {
             draw_look(dst,palette,live,mask,windows.boxes[0]);
-            memset(mask,0,sizeof mask); /* only the pointer remains */
+            return;
         }
-        window_paint(dst,palette,live,mask,pointer);
+        window_paint(dst,palette,live,mask);
         return;
     }
     int inventory=base_id!=0, item=base_id==ITEM_WINDOW, clean=!overlays.count;
