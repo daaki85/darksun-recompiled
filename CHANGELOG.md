@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The ending film of *Wake of the Ravager* no longer stays black.** It did when the map's second page was on show as the film began, about every other time, and the
+game's other films in mid-game could too. **Dev**: `vga_set_mode` in `runtime/vga.c` shows a new mode from the start of video memory, as the BIOS does;
+`tests/wide_pointer.c`.
+
 **The spell windows of a preserver made in mid-game stand clean over the map** (both games). The scroll lost its middle after the first spell, and later stood in a
 bright square of the small map. **Dev**: `keep_board` in `runtime/wide_screens.c`; `tests/wide_board.c`.
 

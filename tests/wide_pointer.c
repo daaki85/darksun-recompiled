@@ -6,6 +6,7 @@
 static WidePointer stroke, last;
 static int wide = 1, drawing;
 int wide_enabled(void) { return wide; }
+void trace(const char *fmt, ...) { (void)fmt; }
 void wide_pointer_tag(int on)
 {
     drawing = on;
@@ -140,5 +141,15 @@ int main(void)
     video_read(pixel, &background);
     assert(background == 90);
     puts("wide pointer: ok");
+    /* A new mode shows video memory from its start, whichever page was on show: Wake of the Ravager's films
+     * start as often from the second page. */
+    static uint8_t pixels[64000], tags[64000];
+    g_crtc[0x0C] = 0x40;
+    vga_set_mode(NULL, 0x13);
+    g_seq[4] = 0x0E;
+    video_write(0xA0000 + 5*320 + 7, 99);
+    wide_vga_live(pixels, tags);
+    assert(pixels[5*320 + 7] == 99);
+
     return 0;
 }

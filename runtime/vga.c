@@ -66,6 +66,9 @@ void vga_set_mode(CPU *cpu, int mode)
     g_mode = mode;
     trace("[vga] mode %02Xh\n", mode);
     vga_init();
+    /* (The BIOS shows a new mode from the start of video memory. Wake of the Ravager's films are drawn there, and
+     * with the map's second page still on show at that moment the whole film was black.) */
+    g_crtc[0x0C] = g_crtc[0x0D] = 0;
     if (mode == 0x13) {
         g_seq[4] = 0x0E;            /* chain-4 */
         g_crtc[0x14] = 0x40;        /* doubleword */
