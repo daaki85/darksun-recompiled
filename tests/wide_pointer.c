@@ -14,7 +14,7 @@ void wide_pointer_tag(int on)
 }
 int wide_pointer_pixel(unsigned a, unsigned plane, uint8_t colour)
 {
-    return drawing && wide_pointer_write(&stroke, a, plane, colour);
+    return drawing && wide_pointer_write(&stroke, a, plane, colour) && wide;
 }
 
 int main(void)

@@ -37,7 +37,7 @@ void vga_tag(int on)
 {
     if (on == g_tag_on) return;
     g_tag_on = on;
-    if (planes == &live && wide_enabled()) wide_pointer_tag(on);
+    if (planes == &live) wide_pointer_tag(on);
 }
 static uint8_t g_crtc[32], g_crtc_i;
 static uint8_t g_attr[32], g_attr_i, g_attr_flip;
