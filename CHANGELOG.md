@@ -12,6 +12,9 @@ no game needed). Such a mismatch showed only in play, as names over figures or t
 `tools/build_compiler.py`, and what a build says as it goes `tools/build_progress.py`. Moved, not changed: the C it makes
 of both games is the same to the byte.
 
+**The checks wait for no 25-minute test**: the copy of the player's files (`tests/unit/test_carry_mod.py`) is tested on a machine of its
+own, four tests at a time (`tests/unit_tests.py`), and once a run, not twice.
+
 ## 0.3.0 alpha (26 December 2026; for Obsidian Edition 3.0.0)
 
 **The Linux downloads start on an ordinary desktop.** They carry SDL2, but the copy they had was Ubuntu's, and that one doesn't load unless a

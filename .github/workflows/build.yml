@@ -158,16 +158,16 @@ jobs:
         with: { path: ccache.enc, key: "ccache-linux-${{ github.run_id }}" }
 
 
-  # Six machines, each with the build above. suite-1 to suite-3 share the regression suite (tests/run.py --part: every
-  # case in exactly one of them), units has the unit tests, replays the Curse fight and the window tests, speed
-  # the measurements. The cases run in real time, four side by side (each in its own copy of the games).
+  # Seven machines, each with the build above. suite-1 to suite-3 share the regression suite (tests/run.py --part: every
+  # case in exactly one of them), units has the unit tests, carry the longest of them, replays the Curse fight and the
+  # window tests, speed the measurements. The cases run in real time, four side by side (each in its own copy of the games).
   linux-tests:
     runs-on: ubuntu-24.04
     needs: linux-build
     strategy:
       fail-fast: false
       matrix:
-        part: [suite-1, suite-2, suite-3, units, replays, speed]
+        part: [suite-1, suite-2, suite-3, units, carry, replays, speed]
     name: linux (${{ matrix.part }})
     steps:
       - uses: actions/checkout@v4
@@ -195,7 +195,10 @@ jobs:
         with: { name: "cases-${{ matrix.part }}", path: "${{ runner.temp }}/${{ matrix.part }}.json", retention-days: 7 }
       - name: Python unit tests (the finder's switches, strings, shop price, keys)
         if: matrix.part == 'units'
-        run: python3 -m unittest discover -s tests/unit -p 'test_*.py' -v
+        run: python3 tests/unit_tests.py --but test_carry_mod
+      - name: The copy of the player's files, stopped at every line (tests/unit/test_carry_mod.py)
+        if: matrix.part == 'carry'
+        run: python3 tests/unit_tests.py -j 4 test_carry_mod
       - name: What this program and the mod must agree on (the helper's header, the Loader's files and switches)
         if: matrix.part == 'units' && needs.linux-build.outputs.have
         run: DS_MOD=$PWD/mod/obsidian-edition python3 tests/unit/test_mod_contract.py -v
@@ -291,7 +294,7 @@ jobs:
           sh tools/apply_patches.sh >/dev/null   # (as tools/build_all.sh does first)
           ./build/cmake-modules/dsun --headless --build-only --game game/ds1
           DSUN=$PWD/build/cmake-modules/dsun DS_MOD=$PWD/mod/obsidian-edition python3 tests/run.py -j 2 menu create
-          DS_METER_EXE=$PWD/build/cmake-modules/dsun python3 -m unittest -v tests.unit.test_build_meter tests.unit.test_prepare tests.unit.test_start_mod tests.unit.test_mod_beside tests.unit.test_carry_mod
+          DS_METER_EXE=$PWD/build/cmake-modules/dsun python3 -m unittest -v tests.unit.test_build_meter tests.unit.test_prepare tests.unit.test_start_mod tests.unit.test_mod_beside
       - name: Keep the logs of failed cases
         if: failure()
         uses: actions/upload-artifact@v4
