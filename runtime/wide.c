@@ -14,6 +14,7 @@
 #include "wide_shadows.h"
 #include "wide_view.h"
 #include "wide_ease.h"
+#include "wide_fade.h"
 #include "host_names.h"
 #include <SDL.h>
 #include <setjmp.h>
@@ -1187,12 +1188,35 @@ static int fight_on(void)
     return mem_read16(g_cpu, (uint16_t)(ds - (ravager ? 0x47E0 - 0x3C10 : 0x4356 - 0x377E)), 0x19) != 0;
 }
 
+/* The map's colours through the game's fades (wide_fade.h). A rest that ends at another hour comes back in the light it
+ * began in, and the hour's own came with the next picture: a third of a second of daylight in the night. So the map
+ * stays dark till it is drawn again (or HOLD_US), and rises then as the game's does. */
+enum { HOLD_US = 600000, RISE_US = 200000 };
+static uint64_t lit_drawn;          /* when the map's light was last worked out */
+static void fade_map(uint64_t now)
+{
+    static WideFade fade;
+    static uint64_t left_dark, rises;
+    static int was_dark;
+    int came = was_dark;
+    was_dark = 0;
+    if (picture.screen != 1) { left_dark = 0; return; }
+    wide_fade(&fade, picture.palette);
+    if (fade.dark) { was_dark = night; left_dark = 0; return; }
+    if (came && fade.on) { left_dark = now; rises = 0; }
+    if (!left_dark) return;
+    if (!rises && (lit_drawn > left_dark || now - left_dark > HOLD_US)) rises = now;
+    if (rises && now - rises >= RISE_US) { left_dark = 0; return; }
+    wide_fade_cap(picture.palette, rises ? (int)(255*(now - rises)/RISE_US) : 0);
+}
+
 static void publish_picture(CPU *cpu)
 {
     if (capturing || cine_op) return;
     wide_vga_live(picture.pixels, picture.tags);
     wide_vga_palette(picture.palette);
     picture.screen = mem_read16(cpu, ds, screen_offset);
+    fade_map(host_us());
     picture.region = mem_read16(cpu, ds, region_offset);
     picture.camera_x = (int16_t)mem_read16(cpu, ds, camera);
     picture.camera_y = (int16_t)mem_read16(cpu, ds, camera+2);
@@ -1300,7 +1324,7 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
     if (!setjmp(escape)) {
         drawn = draw_world(cpu, x, y, region, page, tick);
         if (drawn && check_stale) compare_fresh(cpu, page, tick);
-        if (drawn) light_world(cpu, world_left, world_top);
+        if (drawn) { light_world(cpu, world_left, world_top); lit_drawn = host_us(); }
         if (ui || (drawn && box_wanted)) { box_known = 0; draw_ui(cpu, x, y, page); if (one_picture) take_status(); }
         box_wanted = 0;
         if (drawn && centre_fresh) take_overlay();   /* (after the interface's layers: they are not marks) */
@@ -2476,11 +2500,19 @@ static int wide_background(uint32_t *rgba, int window)
             cx = display_x(host_pointer.tip_x);
             cy = display_y(host_pointer.tip_y);
         }
+        int shown = 0, other = 0;
         for (int i = 0; i < 64000; i++) {
             int mx = i % 320 + inset_x, my = i / 320 + inset_y;
             before_windows[i] = map.ui[i] ? WINDOW_HUD | live[i] : live[i];
             before_map[i] = map.visible[my][mx] ? night ? lit[my][mx] : map.world[my][mx] : 0xFFFF;
+            if (map.ui[i] || before_map[i] == 0xFFFF) continue;
+            shown++;
+            other += before_map[i] != live[i];
         }
+        /* (a window's last picture, its place in the game's list already gone: the creation board, after a new character's DONE.
+         * What stands under the next window is the map all the same) */
+        if (2*other > shown)
+            for (int i = 0; i < 64000; i++) before_windows[i] = map.ui[i] ? WINDOW_HUD | map.ui_colour[i] : before_map[i];
         before_x = picture.camera_x;
         before_y = picture.camera_y;
         have_before = 1;

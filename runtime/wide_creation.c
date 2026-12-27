@@ -136,7 +136,7 @@ const CreationEntry *creation_discipline(int bits)
     return creation_find(key);
 }
 
-static int creation_window(unsigned id)
+int creation_window(unsigned id)
 {
     return (id >= 3011 && id <= 3013) || (id >= 19503 && id <= 19505);
 }
@@ -271,6 +271,7 @@ static void load_index(void)
  * psionicist's 20 at +15h, anyone else's 5 at +6 + 5 x its discipline; -1 none. DISCIPLINE the
  * panel's row, 1 to 3 (0 none picked yet: no powers to pick). */
 static int board_psion, board_disc;
+static int detonate_given;   /* (the sequel's table gives power 0, Detonate, unasked: a mod older than 3.0.1) */
 static int power_due(CPU *cpu, int psion, int level, int discipline)
 {
     if (!psion && !discipline) return 0;
@@ -279,8 +280,10 @@ static int power_due(CPU *cpu, int psion, int level, int discipline)
     else { at = 0x3974*16 + (psion ? 0x1C + 11*level : 6 + 11*(discipline - 1)); n = 11; }
     if (!guest_data(at, n)) return 0;
     int due_n = 0;
+    detonate_given = 0;
     for (unsigned i = 0; i < n; i++) {
         int8_t p = (int8_t)cpu->mem[at + i];
+        if (sequel && p == 0) detonate_given = 1;
         if (p >= 0 && p < 34 && p != 30 && !(sequel && p == 0)) due_n++;
     }
     if (getenv("DS_TRACE_PICKS")) {
@@ -403,13 +406,17 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
     int discipline = cpu->mem[ds*16 + marks], sphere = cpu->mem[ds*16 + marks + 2];
     unsigned subject = (unsigned)c[0] | c[1] << 8 | c[2] << 16 | (unsigned)cpu->mem[at+kit] << 24;
     static unsigned last_subject;
-    static int last_discipline, last_sphere;
+    static int last_discipline, last_sphere, last_second;
+    /* (an Elementalist's second sphere, marked on the same page: the mod's own, 1 to 4 in the sheet) */
+    int second = modded ? cpu->mem[at + (ravager ? 0x3f : 0x45)] & 7 : 0;
     if (subject != last_subject) focus = 0;
+    else if (second != last_second && second) focus = 3;
     else if (sphere != last_sphere && sphere) focus = 1;
     else if (discipline != last_discipline && discipline) focus = 2;
-    last_subject = subject; last_sphere = sphere; last_discipline = discipline;
+    last_subject = subject; last_sphere = sphere; last_discipline = discipline; last_second = second;
     race_shown = nshown ? NULL : creation_race(cpu->mem[at+race]);
     picked = focus == 1 ? creation_sphere(sphere)
+           : focus == 3 ? creation_sphere(second ? 0x100 >> second : 0)
            : focus == 2 ? creation_discipline(discipline) : NULL;
     /* Who picks what after DONE (DSCLOG's PROBE_CR_SPELLS, PSI_GRANT, CR_WEAPONS): every character
      * its psionic powers, a preserver its spells, a warrior (fighter, gladiator, ranger) or a
@@ -803,7 +810,14 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
     static uint16_t under[64000];
     for (int i = 0; i < 64000; i++) under[i] = pointer[i] ? 0xffff : before[i];
     pick_autoclick(live);
-    if (autopicking()) { draw_pick_note(dst, pal, auto_kind() == PICK_POWERS ? "Learning the powers picked" : "Learning the spells picked"); return 1; }
+    if (autopicking()) {
+        int kind = auto_kind();
+        char note[48];
+        snprintf(note, sizeof note, "Learning %s %d of %d", kind == PICK_POWERS ? "power" : "spell",
+                 auto_next[kind] < kept_n[kind] ? auto_next[kind] + 1 : kept_n[kind], kept_n[kind]);
+        draw_pick_note(dst, pal, note);
+        return 1;
+    }
     uint64_t now = SDL_GetTicks64();
     if (page_turning()) {
         static uint8_t still[64000];
@@ -1162,6 +1176,9 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, c
             b[count++] = (Block){shown[i]->need, 0, 2};
         }
     }
+    /* (a page that just misses: its gaps give way before its letters, which halved for the Wayfinder's alone) */
+    for (int step = 0; step < 5 && blocks(NULL, b, count, left, top, width, 4, bottom) < 0; step++)
+        for (int i = 0; i < count; i++) if (b[i].gap > 1) b[i].gap--;
     int scale = 4;
     while (scale > 2 && blocks(NULL, b, count, left, top, width, scale, bottom) < 0) scale--;
     blocks(dst, b, count, left, top, width, scale, bottom); /* (as much as fits) */
@@ -1196,8 +1213,7 @@ int wide_creation_press(int wx, int wy, int button)
     /* (its window is on its way up: a double click's second press, kept, threw away the picks then made and
      * opened the window again) */
     if (own_window) return 1;
-    npicks[k] = 0;                             /* (a second click: that kind's picks start over) */
-    run_kind = k + 1;                          /* (the game's window, from the guest's thread) */
+    run_kind = k + 1;                          /* (the game's window, from the guest's thread: that kind's picks start over) */
     return 1;
 }
 
@@ -1266,6 +1282,26 @@ static unsigned helper_header(CPU *cpu)
     return hdr;
 }
 
+/* The picks of KIND as they were before its button was pressed, and after its windows: left with EXIT before all were made,
+ * the new ones are given up, and the ones made before, if they were all there, stay (a look again threw them away,
+ * and those given up came back at DONE, 27 December 2026). Whether the new ones stand. */
+static int earlier[PICK_MAX], nearlier;
+static void picks_begin(int kind)
+{
+    nearlier = npicks[kind];
+    memcpy(earlier, picks[kind], sizeof earlier);
+    npicks[kind] = 0;
+}
+static int picks_end(int kind)
+{
+    int all = pick_due_count(kind);
+    if (npicks[kind] >= all) return 1;
+    npicks[kind] = nearlier >= all ? nearlier : 0;
+    memcpy(picks[kind], earlier, sizeof earlier);
+    if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] left before the last: %d kept from before\n", npicks[kind]);
+    return 0;
+}
+
 /* PSIONICS: the game's own psionicists' pop-up (PICK A PSIONIC POWER, the level up's: SL 620:57h,
  * the sequel's 688:61h) for the new member's slot, one power a window, with the helper's BOARD_PSI
  * set (the window opens, powers known left out, the discipline button a psionicist's three or the
@@ -1285,14 +1321,22 @@ static void power_tick(CPU *cpu)
     memcpy(shown_kept, cpu->mem + shown_at, SHOWN_N);
     vga_keep();
     own_window = 1;
-    npicks[k] = 0;
-    /* (those every mind is given at DONE, Mind Blank and the sequel's Detonate, known for now: left
-     * out of the list as DONE's pop-up leaves them) */
+    picks_begin(k);
+    /* (The pop-up asks for one power a window, so its number of picks left, beside EXIT, was 1 each time. It writes the number by
+     * "  %d" (SL DS:3021h, the sequel's DS:2AC7h): for its windows the number itself stands in the place of the "%d".) */
+    unsigned left_at = ds*16 + (sequel ? 0x2AC7 : 0x3021);
+    if (guest_data(left_at, 5)) while (cpu->mem[left_at] == ' ') left_at++;
+    int counted = guest_data(left_at, 3) && !memcmp(cpu->mem + left_at, "%d", 3);
+    /* (those given at DONE, everyone's Mind Blank and what the sequel's table may give besides, Detonate,
+     * known for now: left out of the list as DONE's pop-up leaves them) */
     unsigned known = sequel ? 0xFE : 0xF8;          /* (SL: bits 3-7 the power's number; the sequel: 1-7) */
     for (int p = 0; p < 34; p++)
-        if ((p == 30 || (sequel && p == 0)) && !(cpu->mem[powers_at + p] & known)) cpu->mem[powers_at + p] |= sequel ? 2 : 8;
+        if ((p == 30 || (p == 0 && detonate_given)) && !(cpu->mem[powers_at + p] & known)) cpu->mem[powers_at + p] |= sequel ? 2 : 8;
     for (int windows = 0; npicks[k] < pick_due_count(k) && windows < PICK_MAX; windows++) {
         memcpy(was, cpu->mem + powers_at, 34);
+        char left[12];
+        snprintf(left, sizeof left, "%d", pick_due_count(k) - npicks[k]);
+        if (counted) memcpy(cpu->mem + left_at, left, 3);
         cpu->mem[hdr + 172] = 1;
         cpu->mem[hdr + 173] = board_psion ? 0xFF : (uint8_t)(board_disc - 1);
         if (!board_psion || !windows) cpu->mem[disc_shown] = board_psion ? 0 : (uint8_t)(board_disc - 1);
@@ -1305,6 +1349,8 @@ static void power_tick(CPU *cpu)
         if (n < 0) break;                               /* (EXIT) */
         picks[k][npicks[k]++] = n;
     }
+    if (counted) memcpy(cpu->mem + left_at, "%d", 3);
+    picks_end(k);
     memcpy(cpu->mem + powers_at, kept, 34);
     cpu->mem[disc_shown] = disc_kept;
     memcpy(cpu->mem + shown_at, shown_kept, SHOWN_N);
@@ -1345,7 +1391,9 @@ static void weapon_tick(CPU *cpu)
     memcpy(shown_kept, cpu->mem + shown_at, SHOWN_N);
     vga_keep();
     own_window = 1;
-    npicks[k] = 0;
+    picks_begin(k);
+    uint8_t who_was[9];
+    memcpy(who_was, cpu->mem + who, sizeof who_was);     /* (BOARD_WHO and BOARD_SPECS) */
     unsigned ds_was = cpu->ds;
     cpu->ds = ds;                                       /* (BOARD_WEAPONS takes the game's DS) */
     call_game(cpu, hdr >> 4, mem_read16(cpu, hdr >> 4, (hdr & 15) + 174) + (hdr & 15), member);
@@ -1355,19 +1403,17 @@ static void weapon_tick(CPU *cpu)
         for (int i = 0; i < (sequel ? 8 : 4) && npicks[k] < PICK_MAX; i++)
             if (cpu->mem[who + 1 + i]) picks[k][npicks[k]++] = cpu->mem[who + 1 + i] - 1;
     if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] board weapon window: %d picked\n", npicks[k]);
+    if (!picks_end(k)) {
+        memcpy(cpu->mem + who, who_was, sequel ? 9 : 5);
+        if (!npicks[k]) cpu->mem[who] = 0;
+    }
     vga_back();
     own_window = 0;
 }
 
-void wide_creation_tick(CPU *cpu)
+static void spell_tick(CPU *cpu)
 {
-    int k = run_kind - 1;
-    if (k < 0 || own_window) return;
-    run_kind = 0;
-    if (!active || picking || new_slot < 0) return;
-    if (k == PICK_POWERS) { power_tick(cpu); return; }
-    if (k == PICK_SPECS) { weapon_tick(cpu); return; }
-    if (k != PICK_SPELLS) return;
+    int k = PICK_SPELLS;
     unsigned ds = game_ds, member = (unsigned)new_slot;
     unsigned known_at = sequel ? (ds + 0x3D62 - 0x47E0)*16 + 0x39C + member*15 : (ds - 0xB56)*16 + 0x168 + member*0x8A;
     unsigned known_n = sequel ? 15 : 0x8A, sheet_n = sequel ? 0x48 : 0x47;
@@ -1386,7 +1432,7 @@ void wide_creation_tick(CPU *cpu)
     for (int n = 0; n < (sequel ? 115 : 0x45); n++) board_levels[n] = (uint8_t)spell_level(cpu, ds, n);
     for (int n = sequel ? 320 : 196; n < (sequel ? 326 : 202); n++) board_levels[n] = (uint8_t)spell_level(cpu, ds, n);
     own_window = 1;
-    npicks[k] = 0;
+    picks_begin(k);
     refused_at = 0;
     for (int windows = 0; npicks[k] < pick_due_count(k) && npicks[k] < PICK_MAX && windows < 2*PICK_MAX + 8; windows++) {
         /* (a sheet with its kit taken back, or none picked yet, KIT_OPEN, FFh: the byte holds the mod's
@@ -1416,6 +1462,7 @@ void wide_creation_tick(CPU *cpu)
         }
         picks[k][npicks[k]++] = n;
     }
+    picks_end(k);
     memcpy(cpu->mem + known_at, known_kept, known_n);
     memcpy(cpu->mem + sheet_at, sheet_kept, sheet_n);
     memcpy(cpu->mem + shown_at, shown_kept, SHOWN_N);
@@ -1423,6 +1470,35 @@ void wide_creation_tick(CPU *cpu)
     own_window = 0;
 }
 
+/* A pick button pressed: its windows. Under them the board is still the game's own, and takes a click made as one window
+ * closes and the next is not up yet (over the die it rolled the character again, its kit gone): the mod's mark for a
+ * board with DONE begun, FEh in DS:0046h (gamepatch.py's cr_done_begun), has it take none. And the
+ * windows name the party slot's creature, whose name is the first the board drew, till DONE: the board's name (the creature being
+ * made, its far pointer 4 past the sheet's) stands there meanwhile. (27 December 2026) */
+enum { BOARD_BUSY = 0x46 };
+void wide_creation_tick(CPU *cpu)
+{
+    int k = run_kind - 1;
+    if (k < 0 || own_window) return;
+    run_kind = 0;
+    if (!active || picking || new_slot < 0) return;
+    unsigned ds = game_ds, size = sequel ? 0x31 : 0x3A, name = sequel ? 0x21 : 0x28, length = size - name;
+    unsigned table = mem_read32(cpu, ds, sequel ? 0x19c9 : 0x1665), made = mem_read32(cpu, ds, sequel ? 0x142d : 0x11a0);
+    unsigned slot_at = (table >> 16)*16 + (table & 65535) + (unsigned)new_slot*size + name;
+    unsigned made_at = (made >> 16)*16 + (made & 65535) + name;
+    uint8_t name_was[0x12], busy_was = cpu->mem[ds*16 + BOARD_BUSY];
+    int named = table && made && guest_data(slot_at, length) && guest_data(made_at, length);
+    if (named) {
+        memcpy(name_was, cpu->mem + slot_at, length);
+        memcpy(cpu->mem + slot_at, cpu->mem + made_at, length);
+    }
+    if (modded) cpu->mem[ds*16 + BOARD_BUSY] = 0xFE;
+    if (k == PICK_POWERS) power_tick(cpu);
+    else if (k == PICK_SPECS) weapon_tick(cpu);
+    else if (k == PICK_SPELLS) spell_tick(cpu);
+    if (modded) cpu->mem[ds*16 + BOARD_BUSY] = busy_was;
+    if (named) memcpy(cpu->mem + slot_at, name_was, length);
+}
 
 int wide_creation_window(void)
 {

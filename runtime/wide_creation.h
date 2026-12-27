@@ -47,6 +47,8 @@ const CreationEntry *creation_discipline(int bits);
  * VIEW CHARACTER (11500) after a new character's last pick comes up over the board, still in
  * the list under it. */
 int creation_covering(unsigned id, int x, int y, int w, int h);
+/* 1 for a window of the creation board itself. */
+int creation_window(unsigned id);
 
 #ifndef CREATION_PURE
 #include "runtime.h"
