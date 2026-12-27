@@ -4,6 +4,15 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The frames a second in the corner** (both games). **F12** shows how many pictures the window draws a second, and how many new ones
+the game itself finished in that second. It is off at first and remembered (`fps=1` in `dsun.ini`, `DS_FPS=1`); the Obsidian Edition's
+Loader has a switch for it from its next release. **Dev**: `runtime/frame_rate.h`, `corner_note` in `runtime/picker.c`; `tests/frame_rate.c`.
+
+**The map is drawn a little faster on Windows** (both games). Each byte of the picture the game read or wrote went by way of a call into
+the system there, because MinGW's compiler has no other way to a variable of the thread's own. With that call imitated on Linux,
+a redraw of the wide map in the middle of a walk took 7.0 ms in *Wake of the Ravager* and takes 6.4 without it (5.1 and 4.7 in
+*Shattered Lands*). **Dev**: `planes` in `runtime/vga.c`.
+
 **A test of the link with the mod**: the checks fail when this program and the Obsidian Edition no longer agree on where the
 helper's header has its fields, what the Loader's private files hold, or which switches it sets (`tests/unit/test_mod_contract.py`,
 no game needed). Such a mismatch showed only in play, as names over figures or the night's colours gone.

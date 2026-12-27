@@ -13,14 +13,16 @@
 #include <string.h>
 
 /* The redraw pass can access only the sequencer and graphics banks and the aperture.
- * Select their private copy on the game thread. The display thread keeps reading live VGA. */
+ * Select their private copy on the game thread. The display thread (vga_render, vga_pointer_at) names
+ * the live VGA itself and never looks here. Not _Thread_local: MinGW's GCC emulates that with a call into
+ * the system, and the lifted code comes through here for every byte of the picture it reads or writes. */
 typedef struct {
     uint8_t plane[4][65536], tag[4][65536], latch[4], latch_tag[4];
     uint8_t seq[8], seq_i, gc[16], gc_i;
     int tag_on;
 } Planes;
 static Planes live, work;
-static _Thread_local Planes *planes = &live;
+static Planes *planes = &live;
 #define g_plane (planes->plane)
 #define g_tag (planes->tag)
 #define g_latch (planes->latch)
@@ -74,6 +76,7 @@ void vga_set_mode(CPU *cpu, int mode)
 int vga_mode(void) { return g_mode; }
 
 static int chain4(void) { return (g_seq[4] & 0x08) != 0; }
+static int live_chain4(void) { return (live.seq[4] & 0x08) != 0; }
 
 /* ---- memory ------------------------------------------------------------------ */
 static uint8_t alu(uint8_t v, uint8_t latch)
@@ -420,17 +423,17 @@ void vga_render(uint32_t *rgba, int *w, int *h)
         g_row_at[y] = row;
         for (int x = 0; x < W; x++) {
             uint8_t c;
-            if (chain4()) {
+            if (live_chain4()) {
                 unsigned o = (start * 4 + (unsigned)y * 320 + (unsigned)x) & 0xFFFF;
-                c = g_plane[o & 3][(o >> 2) & 0xFFFF];
+                c = live.plane[o & 3][(o >> 2) & 0xFFFF];
             } else {
-                c = g_plane[x & 3][(row + (unsigned)(x >> 2)) & 0xFFFF];
+                c = live.plane[x & 3][(row + (unsigned)(x >> 2)) & 0xFFFF];
             }
             rgba[y * W + x] = pal[c];
         }
     }
     *w = W; *h = H;
-    if (!chain4()) panel_overlay(rgba, W, H, pal);
+    if (!live_chain4()) panel_overlay(rgba, W, H, pal);
 }
 
 /* For panel.c: whether the byte of the planes at screen pixel (x, y) of the picture vga_render
@@ -439,7 +442,7 @@ void vga_render(uint32_t *rgba, int *w, int *h)
 int vga_pointer_at(int x, int y)
 {
     if (y < 0 || y >= 240) return 0;
-    return g_tag[x & 3][(g_row_at[y] + (unsigned)(x >> 2)) & 0xFFFF];
+    return live.tag[x & 3][(g_row_at[y] + (unsigned)(x >> 2)) & 0xFFFF];
 }
 
 void vga_save_bmp(const char *path)

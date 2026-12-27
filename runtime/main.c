@@ -367,6 +367,7 @@ static const char *remembered(const char *tag)         /* dsun.ini's folder for 
 static void remember(const char *tag, const char *dir);
 void host_remember_window(int w, int h) { char v[32]; snprintf(v, sizeof v, "%dx%d", w, h); remember("window", v); }
 void host_remember_fullscreen(int on) { remember("fullscreen", on ? "1" : "0"); }
+void host_remember_fps(int on) { remember("fps", on ? "1" : "0"); }
 void host_remember_zoom(int quarters)                    /* dsun.ini: zoom=3 (the wide map's zoom, 2 to 5) */
 {
     char v[16];
@@ -386,9 +387,9 @@ static void sound_settings(void)                         /* read before audio_in
     { const char *r = getenv("DS_GUS_PATCHES"); if (!r) r = remembered("guspatches"); if (r && *r) g_gus_patches = strdup(r); }
 }
 
-static void display_settings(void)                       /* dsun.ini: window=WxH, fullscreen=0|1, scale=nearest|linear, zoom=2..5; DS_WINDOW, DS_FULLSCREEN over them */
+static void display_settings(void)                       /* dsun.ini: window=WxH, fullscreen=0|1, scale=nearest|linear, zoom=2..5, fps=0|1; DS_WINDOW, DS_FULLSCREEN, DS_FPS over them */
 {
-    extern int g_window_w, g_window_h, g_fullscreen, g_scale_linear, g_zoom;
+    extern int g_window_w, g_window_h, g_fullscreen, g_scale_linear, g_zoom, g_fps;
     const char *v = remembered("window");
     if (v && sscanf(v, "%dx%d", &g_window_w, &g_window_h) != 2) g_window_w = g_window_h = 0;
     if (g_window_w < 320 || g_window_h < 200 || g_window_w > 16384 || g_window_h > 16384) g_window_w = g_window_h = 0;
@@ -404,6 +405,9 @@ static void display_settings(void)                       /* dsun.ini: window=WxH
             g_window_w = w; g_window_h = h;
         }
     }
+    v = getenv("DS_FPS");
+    if (!v || !*v) v = remembered("fps");
+    g_fps = v && v[0] == '1';
     v = getenv("DS_FULLSCREEN");
     if (v && (v[0] == '0' || v[0] == '1')) g_fullscreen = v[0] == '1';
 }
