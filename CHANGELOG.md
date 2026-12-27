@@ -22,6 +22,9 @@ on the party a moment later; the picture kept the first place, and in the mosaic
 window's edge scrolls the map after H** or a new area with the party near the map's edge; it moved nothing there. **Dev**: `ARRIVING_US` in
 `place_picture`, `still_within` in `runtime/wide.c`; `tests/wide_rim_aim.c`.
 
+**No strips of other ground after H** (both games). On its way to the party the picture could stop between the games' own scroll steps of four dots,
+where they draw a view wrongly, and thin upright strips stayed for a second or two. **Dev**: `STILL_STEP` in `runtime/wide_still.h`; `tests/wide_still.c`.
+
 **The armor class of *Wake of the Ravager* without the mod is right.** Every new character had -4057, where DOSBox shows 8. The game holds the
 armor class to a number that it sets only for a creature under one kind of effect, and reads whatever lies in memory for anyone else. The Obsidian Edition had
 mended it in both games; the games without the mod have the same now, *Shattered Lands* too. Each game is built once more. **Dev**: `ac_limit` in

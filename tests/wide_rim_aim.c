@@ -320,11 +320,11 @@ static void scrolled_apart(void)
     int to_x, to_y;
     /* to somebody out of the picture, or at its edge: they in the middle of it; nowhere for one well in it */
     assert(!place_for(left+100, top+100, &to_x, &to_y));
-    assert(place_for(left-30, top+100, &to_x, &to_y) && to_x == left-30-160 && to_y == top+100-100);
+    assert(place_for(left-30, top+100, &to_x, &to_y) && to_x == ((left-30-160) & ~3) && to_y == (top & ~3));    /* (a whole scroll step) */
     assert(place_for(left+20, top+100, &to_x, &to_y) && spot_seen(to_x, to_y, left+20, top+100) == 2);
     /* something over the middle's right side: they to the left of it, with room to walk on */
     for (int r = 0; r < 200; r++) memset(map.ui + r*320 + 170, 1, 150);
-    assert(place_for(left-30, top+100, &to_x, &to_y) && to_x == left-30);
+    assert(place_for(left-30, top+100, &to_x, &to_y) && to_x == ((left-30) & ~3));
     memset(map.ui, 0, sizeof map.ui);
     /* somebody at the map's own edge: the picture can show them no better */
     assert(spot_seen(800, 0, left+100, 10) == 2 && spot_seen(800, 1368, left+100, 1560) == 2);
