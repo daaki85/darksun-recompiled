@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The controller's buttons in the game** (both games, with the Obsidian Edition after 3.0.0). While a controller is connected, the game
+menu's Keys page lists what its buttons do, on two pages before the keyboard's. This program tells the Loader that one is
+connected; the Loader draws the page. **Dev**: `ready` in `runtime/calendar.c` (the mailbox's third letter), `pad_connected`.
+`tests/unit/test_pad_words.py` holds the manual's tables and the mod's page to what `runtime/pad.c` sends (`tests/pad_table.c` prints
+it), so a button can't change without both.
+
 **A test of the link with the mod**: the checks fail when this program and the Obsidian Edition no longer agree on where the
 helper's header has its fields, what the Loader's private files hold, or which switches it sets (`tests/unit/test_mod_contract.py`,
 no game needed). Such a mismatch showed only in play, as names over figures or the night's colours gone.

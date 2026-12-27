@@ -527,6 +527,8 @@ music and without the CD's speech and scenes.)
 From 0.3.0 both games, with the Obsidian Edition or without, can be played with a game controller: Xbox, PlayStation
 and most others, and the built-in one of a handheld such as the ROG Ally or the Steam Deck. Plug it in before or while you play; there
 is nothing to switch on. The mouse and the keys go on working beside it. The names below are an Xbox controller's.
+From the versions after 0.3.0 and Obsidian Edition 3.0.0, the buttons are listed in the game too while a controller is
+connected: press Start, then choose **Keys**. The D-pad or the right stick turns its pages, and B closes it.
 
 | Control | On the map | In a fight | In a window |
 |---|---|---|---|
