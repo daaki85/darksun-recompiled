@@ -962,6 +962,33 @@ static int draw_close_views(CPU *cpu, int page, int centre, int cx, int cy)
     return 1;
 }
 
+/* One pass into what is kept of the area, where X0..X1, Y0..Y1 has a gap (kept_gap). */
+static int draw_gap(CPU *cpu, int x0, int y0, int x1, int y1, const int *hole, int dx, int dy, int page)
+{
+    static uint8_t pixels[64000];
+    int x, y;
+    if (!kept_gap(&kept_map, x0, y0, x1, y1, hole, dx, dy, &x, &y)) return 0;
+    render_world_page(cpu, x, y, page, native_sprites, pixels);
+    pages++;
+    return 1;
+}
+
+/* The strips a step of the camera uncovers, from what is kept; what isn't there yet is drawn first. */
+static int kept_strips(CPU *cpu, int left, int top, int dx, int dy, int page)
+{
+    int right = left+crop_w, bottom = top+crop_h;
+    const Box strip[2] = {{dx > 0 ? right-dx : left, top, dx > 0 ? right : left-dx, bottom},
+                          {left, dy > 0 ? bottom-dy : top, right, dy > 0 ? bottom : top-dy}};
+    for (int i = 0; i < 2; i++) {
+        const Box *b = &strip[i];
+        if (i ? !dy : !dx) continue;
+        for (int n = 0; draw_gap(cpu, b->x0, b->y0, b->x1, b->y1, NULL, dx, dy, page); n++) if (n == 12) return 0;
+        if (!kept_whole(&kept_map, b->x0, b->y0, b->x1, b->y1)) return 0;
+        kept_get(&kept_map, map.world[0], WIDE_W, left, top, b->x0, b->y0, b->x1, b->y1);
+    }
+    return 1;
+}
+
 static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
 {
     /* A new zoom takes effect here, on the guest thread, so the cache, its
@@ -1041,24 +1068,12 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
         }
         return 0;
     }
+    int kept_strip = keeps && !full && (dx || dy) && kept_strips(cpu, left, top, dx, dy, page);
     int centre_left = 0;   /* (pages over the centre not drawn now) */
     int close = close_views && figures && draw_close_views(cpu, page, centre, x, y);
     for (int row = 0; row < rows; row++) for (int col = 0; col < cols; col++) {
         int px = left + zoom_page_origin(col, cols, crop_w, 320), py = top + zoom_page_origin(row, rows, crop_h, 200);
-        /* (the uncovered strip: from what is kept, once a pass has been there) */
-        int strip = !rim_hz && ((dx && col == (dx > 0 ? cols-1 : 0)) || (dy && row == (dy > 0 ? rows-1 : 0)));
-        if (strip && keeps && !full) {
-            int ready = 1;
-            for (int side = 0; side < 2; side++) {
-                int x0 = px, y0 = py, x1 = px+320 < left+crop_w ? px+320 : left+crop_w, y1 = py+200 < top+crop_h ? py+200 : top+crop_h;
-                if (side ? !dy || row != (dy > 0 ? rows-1 : 0) : !dx || col != (dx > 0 ? cols-1 : 0)) continue;
-                if (!side) { if (dx > 0) x0 = left+crop_w-dx; else x1 = left-dx; }
-                else if (dy > 0) y0 = top+crop_h-dy; else y1 = top-dy;
-                if (kept_whole(&kept_map, x0, y0, x1, y1)) kept_get(&kept_map, map.world[0], WIDE_W, left, top, x0, y0, x1, y1);
-                else ready = 0;
-            }
-            strip = !ready;
-        }
+        int strip = !kept_strip && !rim_hz && ((dx && col == (dx > 0 ? cols-1 : 0)) || (dy && row == (dy > 0 ? rows-1 : 0)));
         int over_centre = px < x+320 && px+320 > x && py < y+200 && py+200 > y;
         centre_left += over_centre;
         if (full || ((idle || rim_hz || thin_poses) && next == (unsigned)(row*cols+col)) ||
@@ -1070,13 +1085,12 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
     if (centre && centre_left) draw_centre(cpu, x, y, page);
     if (keeps && !full && !tick) {              /* (one pass ahead of the camera, at rest one now and then on every side) */
         static uint64_t next_ahead;
-        static uint8_t pixels[64000];
-        int ax, ay;
-        if ((dx || dy || host_us() >= next_ahead) && kept_gap(&kept_map, left, top, crop_w, crop_h, dx, dy, &ax, &ay)) {
-            render_world_page(cpu, ax, ay, page, native_sprites, pixels);
-            pages++;
+        const int window[4] = {left, top, left+crop_w, top+crop_h};
+        int still = !dx && !dy;
+        if ((!still || host_us() >= next_ahead) &&
+            draw_gap(cpu, left - (dx < 0 || still ? KEPT_AHEAD : 0), top - (dy < 0 || still ? KEPT_AHEAD : 0),
+                     left+crop_w + (dx > 0 || still ? KEPT_AHEAD : 0), top+crop_h + (dy > 0 || still ? KEPT_AHEAD : 0), window, dx, dy, page))
             next_ahead = host_us() + 100000;
-        }
     }
     if (tick && !pages) return 0;   /* (the moves were beyond the crop) */
     int first = clamp(min_x-left, crop_w), end = clamp(end_x-left, crop_w);

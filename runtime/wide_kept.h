@@ -97,26 +97,25 @@ static void kept_get(const Kept *k, uint8_t *to, int width, int left, int top, i
         memcpy(to + (size_t)(y-top)*width + (x0-left), k->dots + (size_t)(y - k->y)*k->w + (x0 - k->x), x1 - x0);
 }
 
-/* The next pass to draw ahead of a window at LEFT, TOP of W x H that moves by DX, DY (0, 0: at rest, every side): the view
- * beyond that edge whose part within KEPT_AHEAD of the window isn't all here. 0: none. */
-static int kept_gap(const Kept *k, int left, int top, int w, int h, int dx, int dy, int *x, int *y)
+/* The view to draw for the first cell of X0..X1, Y0..Y1 that isn't here, reaching on from it the way the camera goes (DX, DY),
+ * so that it lasts for the most steps. HOLE (or NULL): a part not looked at, the window. 0: all of it is here. */
+static int kept_gap(const Kept *k, int x0, int y0, int x1, int y1, const int *hole, int dx, int dy, int *x, int *y)
 {
-    int still = !dx && !dy;
-    if (!k->dots) return 0;
-    for (int side = 0; side < 4; side++) {
-        int across = side < 2;                     /* (right, left, down, up) */
-        if (!still && !(side == 0 ? dx > 0 : side == 1 ? dx < 0 : side == 2 ? dy > 0 : dy < 0)) continue;
-        int length = across ? h : w, view = across ? 200 : 320-KEPT_EDGE, n = (length + view-1) / view;
-        for (int i = 0; i < n; i++) {
-            int at = n > 1 ? i*(length-view)/(n-1) : 0;
-            int x0 = side == 0 ? left+w : side == 1 ? left-KEPT_AHEAD : left+at, y0 = side == 2 ? top+h : side == 3 ? top-KEPT_AHEAD : top+at;
-            int x1 = across ? x0+KEPT_AHEAD : x0+view, y1 = across ? y0+view : y0+KEPT_AHEAD;
-            if (kept_whole(k, x0, y0, x1, y1)) continue;
-            int vx = side == 1 ? left-320 : x0-KEPT_EDGE, vy = side == 3 ? top-200 : y0;
-            *x = k->x + kept_limit(vx - k->x, k->w - 320);
-            *y = k->y + kept_limit(vy - k->y, k->h - 200);
-            return 1;
+    int c[4], h[4] = {0};
+    if (!k->dots || !kept_cells(k, x0, y0, x1, y1, c)) return 0;
+    if (hole && !kept_cells(k, hole[0], hole[1], hole[2], hole[3], h)) hole = NULL;
+    for (int n = 0; n < c[3]-c[1]; n++) {
+        int r = dy < 0 ? c[3]-1-n : c[1]+n, at = -1;
+        const uint8_t *row = k->known + (size_t)r*k->cw;
+        for (int i = 0; i < c[2]-c[0]; i++) {
+            int q = dx < 0 ? c[2]-1-i : c[0]+i;
+            if (hole && r >= h[1] && r < h[3] && q >= h[0] && q < h[2]) { i += dx < 0 ? q-h[0] : h[2]-1-q; continue; }
+            if (!row[q]) { at = q; break; }
         }
+        if (at < 0) continue;
+        *x = k->x + kept_limit(dx < 0 ? (at+1)*KEPT_CELL - 320 : at*KEPT_CELL - KEPT_EDGE, k->w - 320);
+        *y = k->y + kept_limit(dy < 0 ? (r+1)*KEPT_CELL - 200 : r*KEPT_CELL, k->h - 200);
+        return 1;
     }
     return 0;
 }
