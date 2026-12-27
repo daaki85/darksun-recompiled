@@ -226,6 +226,15 @@ static void scroll_kept_in(void)
         assert(game_way(x, y, &way_x, &way_y) == !bottom && way_x == 0 && way_y == !bottom);
     }
 
+    /* the hand inside the window, the game's point left on its screen's edge by a window that closed: no scrolling */
+    mouse_wx = 1870; mouse_wy = 160;
+    mem_write16(&cpu, DATA, camera, 600); mem_write16(&cpu, DATA, camera+2, 500);
+    x = 319; y = 24; wide_scroll_stop(&x, &y);
+    assert(x == 316 && y == 24 && !loop_way_x && !loop_way_y);
+    x = 100; y = 0; wide_scroll_stop(&x, &y); assert(x == 100 && y == 2);
+    rim.pending = rim.scroll = 1; x = 319; y = 24; wide_scroll_stop(&x, &y); assert(x == 319);   /* (a far look's own scroll) */
+    rim.pending = rim.scroll = 0;
+
     /* the foot of the picture in its middle goes down alone, though the game's own view stands to the right of it */
     mouse_wx = WIDE_OUTPUT_W/2; mouse_wy = WIDE_OUTPUT_H-1;
     mem_write16(&cpu, DATA, camera, r.x1 + 88); mem_write16(&cpu, DATA, camera+2, 500);
@@ -259,6 +268,10 @@ static void scrolled_apart(void)
     map.camera_x = 1000; map.camera_y = 640;
     mem_write16(&cpu, DATA, camera, 1000); mem_write16(&cpu, DATA, camera+2, 640);
     assert(picture_camera(&cpu, &x, &y) && x == 800 && y == 600);
+
+    /* H by the map's foot leaves the picture's camera beyond where the picture goes: scrolling starts from its real place */
+    still.x = r.x1 + 80; still.y = r.y1 + 80; still_within(); assert(still.x == r.x1 && still.y == r.y1);
+    still.x = 800; still.y = 600; still_within(); assert(still.x == 800 && still.y == 600);
 
     /* the right edge: it is the picture that must not have met the map's edge, not the game's view */
     mouse_wx = WIDE_OUTPUT_W-1; mouse_wy = 500;

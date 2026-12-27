@@ -1053,17 +1053,24 @@ static int leader_asked(CPU *cpu, int x, int y, int jump)
 }
 
 /* The picture's camera for a redraw with the game's view at X, Y (wide_still.h). REZOOM: the picture has a new size. */
+static void still_within(void);
+enum { ARRIVING_US = 1200000 };         /* (how long after an area's first drawing the game's moves are still the arrival) */
 static void place_picture(CPU *cpu, int x, int y, int region, int rezoom, int tick)
 {
     static int game_moved;              /* (its last move was the game's, not the player's) */
+    static uint64_t arriving_till;      /* (a new area: the game draws first, then centres on the party, 0.15 s later in Wake's museum) */
     uint64_t now = host_us();
+    int arrived = map.region != region;
+    if (arrived) arriving_till = now + ARRIVING_US;
     int moved = x != still.game_x || y != still.game_y, to_x, to_y;
     if (leader_asked(cpu, x, y, abs(x - still.game_x) + abs(y - still.game_y))) follow_till = now + FOLLOW_US;
-    StillWhy why = !still_on || !one_picture || map.region != region ? STILL_AREA : now < follow_till ? STILL_FOLLOW :
+    StillWhy why = !still_on || !one_picture || arrived ? STILL_AREA : now < follow_till ? STILL_FOLLOW :
                    now < hand_scrolls_till && abs(x - hand_put_x) <= ROUNDING && abs(y - hand_put_y) <= ROUNDING ? STILL_HELD :
-                   held_map_on() || now < hand_scrolls_till ? STILL_HAND : STILL_GAME;
+                   held_map_on() || now < hand_scrolls_till ? STILL_HAND :
+                   moved && !tick && now < arriving_till ? STILL_AREA : STILL_GAME;
     if (tick && why != STILL_AREA) return;
     if (moved || why != STILL_GAME) game_moved = why == STILL_GAME;
+    if (why == STILL_HAND) still_within();
     if (still_next(&still, x, y, why, now, crop_w, crop_h) && (game_moved || rezoom) &&
         go_there(cpu, x, y, moved || rezoom, &to_x, &to_y)) {
         if (stats) fprintf(stderr, "[wide-still] picture %d,%d to %d,%d, the game's view %d,%d\n", still.x, still.y, to_x, to_y, x, y);
@@ -3519,6 +3526,15 @@ static CameraRange camera_range(void)
 }
 
 static int within(int v, int low, int high) { return v < low ? low : v > high ? high : v; }
+/* The picture's camera no further out than the picture goes. H or a new area leaves it at the game's own place, which
+ * near the map's edge is beyond that, and the player's scrolling, held within it, then never met it: the edge of the
+ * window moved nothing (27 December 2026). */
+static void still_within(void)
+{
+    CameraRange r = camera_range();
+    still.x = within(still.x, r.x0, r.x1);
+    still.y = within(still.y, r.y0, r.y1);
+}
 
 /* Which way the hand at the window's edge scrolls, -1, 0 or 1 across and down. */
 static void edge_way(int *x, int *y)
@@ -3590,6 +3606,11 @@ void wide_scroll_stop(int *x, int *y)
             if (go_x || go_y) { *x = !go_x ? 160 : go_x < 0 ? 0 : 319; *y = !go_y ? 100 : go_y < 0 ? 0 : 199; }
             else { *x = within(*x, 2, 316); *y = within(*y, 2, 197); }
         }
+    } else if (scrolling_by_hand() && !held_map.on && mouse_known) {
+        /* the hand is inside the window: the point is an old one, from a window that has closed since (a click right of a
+         * talk box: 319), and the map would run to its corner till the mouse moved (27 December 2026) */
+        loop_way_x = loop_way_y = 0;
+        *x = within(*x, 2, 316); *y = within(*y, 2, 197);
     }
     SDL_UnlockMutex(lock);
 }
