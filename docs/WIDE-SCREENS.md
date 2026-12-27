@@ -301,6 +301,16 @@ it takes `PAG1` packets. A third letter tells of a game controller: none without
 `controllerswap=1` changes its A and B over. The window writes the word again when a controller is plugged in or taken away, and
 the Loader puts the controller's buttons on its Keys page by it.
 
+From the click on a page's button in the game menu until the page is up, the window keeps the menu's picture (`calendar_awaited` in
+`runtime/calendar.c`). The game's thread notes the click at its polls (`note_click`): the button's number is in the word the mod's menu
+keeps (`wide_page_clicked`: SL DS:1CF3h, Ravager DS:1F7Eh), and the Loader may wipe it between two of the window's looks. The game closes its menu
+and is parked two pictures after the map is back. Keys, clicks and moves meanwhile are kept from it; Escape gives the wait up. It
+also ends when the Loader hasn't seen the click after 2 seconds, has sent no page after 10, or answers with a packet of no pages.
+The log has `[page] up N ms after the click`.
+
+A page has the game's own pointer, at the interface's size (`point`; `wide_page_pointer` gives the dots, in the 4:3 view too, where
+`wide_pointer_tag` keeps the shape while the game goes on drawing it). The black bars and the title bar show the system pointer.
+
 The game's thread waits in `page_hold` (`runtime/bios.c`) at a poll for interrupts while a page is up. No timer interrupt reaches the
 game, so its clock and its fights stand still; what plays by itself goes on. The music driver of *Shattered Lands* is called 120 times a second, as the
 game's own timer calls it, and the Sound Blaster's interrupts are delivered so that a sound ends where it should.

@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The Journal, the calendar, the world map and the Keys page** (both games): they show the game's own pointer, where a plain white arrow of the
+computer's stood, and follow a click in the game menu at once. The menu stays until the page is there; the map came back between them, for a
+few seconds on a slow computer. **Dev**: `calendar_awaited`, `point` in `runtime/calendar.c`, `wide_page_pointer`, `wide_page_clicked` in
+`runtime/wide.c`; `[page] up N ms after the click` in dsun.log; `tests/calendar.c`.
+
 **The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-c8c28074`, `ds2o-487b05e3`). **Dev**: the lifter keeps a function of its
 own where an older helper's list has an entry at the same address (`add_entries` in `tools/lift.py`); the link failed with the name defined twice.
 **No MORE arrow when every word is in view** (both games). The wide talk box holds more words a line than the game's own. An arrow for the last
