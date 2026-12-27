@@ -16,6 +16,9 @@ int panel_picture(int h,const uint8_t **p,int *x,int *y,int *w,int *n) {
 #include "../runtime/wide.c"
 int dos_host_path(const char *dos, char *out, size_t n, int must_exist) { (void)dos; (void)out; (void)n; (void)must_exist; return 0; }
 
+/* What wide_place says of a point, without where the hand is (POINT_HAND). */
+static int point_kind(int x, int y) { return wide_place(x, y) & (POINT_STANDS_IN | POINT_OFF_LOG); }
+
 int main(void)
 {
     lock=SDL_CreateMutex(); assert(lock);
@@ -34,9 +37,9 @@ int main(void)
                     int x,y,wy=display_y(row);
                     assert(wy<1080 && native_y(wy)==row);
                     assert(wide_left_click(display_x(135),wy,&x,&y));
-                    assert(x==135 && y==196 && !rim.pending && !wide_place(x,y));
+                    assert(x==135 && y==196 && !rim.pending && !point_kind(x,y));
                     assert(wide_left_click(940,wy,&x,&y));
-                    int hidden=wide_place(x,y)!=POINT_OFF_LOG;
+                    int hidden=point_kind(x,y)!=POINT_OFF_LOG;
                     fprintf(stderr,"%s %.1fx rows=%d click=940,%d -> %d,%d hidden=%d walk=%d\n",
                         game.tag,zoom/4.,rows,wy,x,y,hidden,rim.pending);
                     bad+=hidden || y!=196 || rim.pending;
