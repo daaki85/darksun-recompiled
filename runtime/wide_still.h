@@ -2,7 +2,7 @@
  * you can't see"). Both games centre their 320x200 view on whoever acts, walks or is shot at, and wait for them there;
  * the wide picture shows several times as much, so most of those moves only shook it. The picture has a camera of its
  * own, the place the game's view would have in its middle, and the game's view roams within the picture. The picture
- * goes along when the player moves the map, and goes to the game's view when what that shows is not in the picture.
+ * goes along when the player moves the map, and goes to what the game shows when that is not in the picture.
  *
  * Here is the picture's camera alone, with no map and no game, for tests/wide_still.c; wide.c asks still_next at each
  * redraw. */
@@ -39,22 +39,29 @@ static inline void still_pan(StillView *v, uint64_t now)
     v->panning = now - v->since < STILL_PAN_US;
 }
 
-/* The picture to the game's view: at once with no ground in common between the two (ACROSS, DOWN: the picture's size). */
-static inline void still_go(StillView *v, uint64_t now, int across, int down)
+/* The picture to the place of a view at X, Y: at once with no ground in common between the two (ACROSS, DOWN: the
+ * picture's size). */
+static inline void still_go(StillView *v, int x, int y, uint64_t now, int across, int down)
 {
-    if (v->panning && v->to_x == v->game_x && v->to_y == v->game_y) return;
-    v->to_x = v->game_x; v->to_y = v->game_y;
-    v->panning = (v->x != v->to_x || v->y != v->to_y) && abs(v->x - v->to_x) < across && abs(v->y - v->to_y) < down;
-    if (!v->panning) { v->x = v->to_x; v->y = v->to_y; return; }
+    if (v->panning && v->to_x == x && v->to_y == y) return;
+    v->to_x = x; v->to_y = y;
+    v->panning = (v->x != x || v->y != y) && abs(v->x - x) < across && abs(v->y - y) < down;
+    if (!v->panning) { v->x = x; v->y = y; return; }
     v->from_x = v->x; v->from_y = v->y;
     v->since = now;
 }
 
+/* Where the picture stands, or is on its way to. */
+static inline void still_place(const StillView *v, int *x, int *y)
+{
+    *x = v->panning ? v->to_x : v->x;
+    *y = v->panning ? v->to_y : v->y;
+}
+
 /* A redraw with the game's view at X, Y. Returns 1 when wide.c is to look whether what the game shows is in the picture
- * (then still_go, when it is not). */
+ * (then still_go to where it is, when it is not). */
 static inline int still_next(StillView *v, int x, int y, StillWhy why, uint64_t now, int across, int down)
 {
-    int moved = x != v->game_x || y != v->game_y;
     v->game_x = x; v->game_y = y;
     if (why == STILL_AREA) { v->x = x; v->y = y; v->panning = 0; return 0; }
     if (why == STILL_HAND) {
@@ -63,10 +70,8 @@ static inline int still_next(StillView *v, int x, int y, StillWhy why, uint64_t 
         if (abs(x - v->x) <= STILL_NEAR && abs(y - v->y) <= STILL_NEAR) { v->x = x; v->y = y; }
         return 0;
     }
-    if (why == STILL_FOLLOW) still_go(v, now, across, down);
-    /* (on the way to a view the game has left meanwhile: the way goes on to where it is) */
-    else if (v->panning && moved) still_go(v, now, across, down);
+    if (why == STILL_FOLLOW) still_go(v, x, y, now, across, down);
     still_pan(v, now);
-    return !v->panning && why == STILL_GAME;
+    return why == STILL_GAME;
 }
 #endif

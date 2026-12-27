@@ -974,7 +974,8 @@ static int kept_strips(CPU *cpu, int left, int top, int dx, int dy, int page)
     for (int i = 0; i < 2; i++) {
         const Box *b = &strip[i];
         if (i ? !dy : !dx) continue;
-        for (int n = 0; draw_gap(cpu, b->x0, b->y0, b->x1, b->y1, NULL, 0, dx, dy, page); n++) if (n == 12) return 0;
+        /* (only a flip's passes are kept: a tick's strip not there is left to the pages) */
+        for (int n = 0; keep_passes && draw_gap(cpu, b->x0, b->y0, b->x1, b->y1, NULL, 0, dx, dy, page); n++) if (n == 12) return 0;
         if (!kept_whole(&kept_map, b->x0, b->y0, b->x1, b->y1)) return 0;
         kept_get(&kept_map, map.world[0], WIDE_W, left, top, b->x0, b->y0, b->x1, b->y1);
     }
@@ -982,32 +983,57 @@ static int kept_strips(CPU *cpu, int left, int top, int dx, int dy, int page)
 }
 
 static int held_map_on(void);
-/* Whether map spot (X,Y) can be seen in the picture as its camera stands: well inside it, and under neither the
- * interface nor the combat log. */
-static int spot_seen(int x, int y)
+/* How well map spot (X,Y) can be seen with the picture's camera at AT_X, AT_Y: 0 out of the picture, 1 in it but close to
+ * its edge or under the interface or the combat log, 2 well. (At the map's own edge the picture can come no nearer.) */
+static int spot_seen(int at_x, int at_y, int x, int y)
 {
     enum { IN = 40 };
-    int cx = x - crop_origin(still.x-(crop_w-320)/2, min_x, end_x, crop_w), cy = y - crop_origin(still.y-(crop_h-200)/2, min_y, end_y, crop_h);
-    if (cx < IN || cy < IN || cx >= crop_w-IN || cy >= crop_h-IN) return 0;
+    int left = crop_origin(at_x-(crop_w-320)/2, min_x, end_x, crop_w), top = crop_origin(at_y-(crop_h-200)/2, min_y, end_y, crop_h);
+    int cx = x - left, cy = y - top;
+    if (cx < 0 || cy < 0 || cx >= crop_w || cy >= crop_h) return 0;
+    if ((cx < IN && left > min_x) || (cy < IN && top > min_y) || (cx >= crop_w-IN && left+crop_w < end_x) ||
+        (cy >= crop_h-IN && top+crop_h < end_y)) return 1;
     int wx = zoom_to_canvas(cx, zoom), wy = zoom_to_canvas(cy, zoom), px, py, pw, ph;
     const uint8_t *pic;
-    if (panel_picture(200, &pic, &px, &py, &pw, &ph) && wx >= WIDE_OUTPUT_W - 5*pw && wy >= WIDE_OUTPUT_H - 5*ph) return 0;
-    if (wx < UI_LEFT || wy < UI_TOP || wx >= UI_LEFT + 1600 || wy >= UI_TOP + 1000) return 1;
-    return !map.ui[(wy-UI_TOP)/5*320 + (wx-UI_LEFT)/5];
+    if (panel_picture(200, &pic, &px, &py, &pw, &ph) && wx >= WIDE_OUTPUT_W - 5*pw && wy >= WIDE_OUTPUT_H - 5*ph) return 1;
+    if (wx < UI_LEFT || wy < UI_TOP || wx >= UI_LEFT + 1600 || wy >= UI_TOP + 1000) return 2;
+    return map.ui[(wy-UI_TOP)/5*320 + (wx-UI_LEFT)/5] ? 1 : 2;
 }
 
-/* Whether what the game shows now is in the picture: the middle of its view, when it has MOVED that there (a shot, a
- * blow, a script's scene), and whoever acts or leads, if they are in the game's view. */
-static int whose_turn(void);
-static int shown_seen(CPU *cpu, int x, int y, int moved)
+/* Where the picture's camera is to go for map spot (X,Y), which is hidden or at the picture's edge (0: it is not, or can be
+ * seen no better anywhere). The spot in the middle; or to one side of it, if there is more room round it there: the combat
+ * log hid somebody at the foot of the map again a few steps on. */
+static int place_for(int x, int y, int *to_x, int *to_y)
 {
-    if (moved && !spot_seen(x+160, y+100)) return 0;
+    enum { ASIDE_X = 160, ASIDE_Y = 80, ROOM_X = 96, ROOM_Y = 64, SEEN_WELL = 2 };
+    static const int8_t way[5][2] = {{0,0}, {1,0}, {-1,0}, {0,1}, {0,-1}};
+    int at_x, at_y, most = 0;
+    still_place(&still, &at_x, &at_y);
+    int here = spot_seen(at_x, at_y, x, y);
+    if (here == SEEN_WELL) return 0;
+    for (int side = 0; side < 5; side++) {
+        int cx = min_x + clamp(x-160 + way[side][0]*ASIDE_X - min_x, end_x-min_x-320);
+        int cy = min_y + clamp(y-100 + way[side][1]*ASIDE_Y - min_y, end_y-min_y-200), room = 1;
+        if (spot_seen(cx, cy, x, y) <= here) continue;
+        for (int k = 0; k < 5; k++) room += spot_seen(cx, cy, x + way[k][0]*ROOM_X, y + way[k][1]*ROOM_Y) == SEEN_WELL;
+        if (room > most) { most = room; *to_x = cx; *to_y = cy; }
+    }
+    return most;
+}
+
+/* The same for what the game shows with its view at X, Y: the middle of the view, when it has MOVED that there (a shot, a
+ * blow, a script's scene), and whoever acts or leads, if they are in it. */
+static int whose_turn(void);
+static int go_there(CPU *cpu, int x, int y, int moved, int *to_x, int *to_y)
+{
     Things g = things(cpu);
     unsigned who = whose_turn() & 0xFFFF;
-    if (who >= (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX) || thing_rest(g, who).how == THING_NOWHERE) return 1;
-    ThingPlace p = thing_place(g, who);
-    int px = p.x + p.w/2, py = p.y - (int8_t)mem_read8(cpu, ds, thing_at(g, who) + (ravager ? 0x0E : 0x0D)) + p.h/2;
-    return px < x || py < y || px >= x+320 || py >= y+200 || spot_seen(px, py);
+    if (who < (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX) && thing_rest(g, who).how != THING_NOWHERE) {
+        ThingPlace p = thing_place(g, who);
+        int px = p.x + p.w/2, py = p.y - (int8_t)mem_read8(cpu, ds, thing_at(g, who) + (ravager ? 0x0E : 0x0D)) + p.h/2;
+        if (px >= x && py >= y && px < x+320 && py < y+200 && place_for(px, py, to_x, to_y)) return 1;
+    }
+    return moved && place_for(x+160, y+100, to_x, to_y);
 }
 
 /* The picture's camera for a redraw with the game's view at X, Y (wide_still.h). REZOOM: the picture has a new size. */
@@ -1015,14 +1041,15 @@ static void place_picture(CPU *cpu, int x, int y, int region, int rezoom, int ti
 {
     static int game_moved;              /* (its last move was the game's, not the player's) */
     uint64_t now = host_us();
-    int moved = x != still.game_x || y != still.game_y;
+    int moved = x != still.game_x || y != still.game_y, to_x, to_y;
     StillWhy why = !still_on || !one_picture || map.region != region ? STILL_AREA : now < follow_till ? STILL_FOLLOW :
                    held_map_on() || now < hand_scrolls_till ? STILL_HAND : STILL_GAME;
     if (tick && why != STILL_AREA) return;
     if (moved || why != STILL_GAME) game_moved = why == STILL_GAME;
-    if (still_next(&still, x, y, why, now, crop_w, crop_h) && (game_moved || rezoom) && !shown_seen(cpu, x, y, moved || rezoom)) {
-        if (stats) fprintf(stderr, "[wide-still] picture %d,%d to the game's view %d,%d\n", still.x, still.y, x, y);
-        still_go(&still, now, crop_w, crop_h);
+    if (still_next(&still, x, y, why, now, crop_w, crop_h) && (game_moved || rezoom) &&
+        go_there(cpu, x, y, moved || rezoom, &to_x, &to_y)) {
+        if (stats) fprintf(stderr, "[wide-still] picture %d,%d to %d,%d, the game's view %d,%d\n", still.x, still.y, to_x, to_y, x, y);
+        still_go(&still, to_x, to_y, now, crop_w, crop_h);
     }
 }
 
@@ -1124,7 +1151,7 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
     }
     /* (every page over it drawn: the centre is in them, of this same moment) */
     if (centre && centre_left) draw_centre(cpu, x, y, page);
-    if (keeps && !full && !tick) {              /* (one pass ahead of the camera, at rest one now and then on every side) */
+    if (keeps && !full && keep_passes) {        /* (one pass ahead of the camera, at rest one now and then on every side) */
         static uint64_t next_ahead;
         const int window[4] = {left, top, left+crop_w, top+crop_h};
         int still = !dx && !dy;

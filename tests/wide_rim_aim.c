@@ -297,11 +297,24 @@ static void scrolled_apart(void)
     memset(map.ui, 0, sizeof map.ui);
     still = (StillView){.x = 800, .y = 600};
     int left = 800 - (crop_w-320)/2, top = 600 - (crop_h-200)/2;
-    assert(spot_seen(left+50, top+50) && !spot_seen(left+30, top+50) && !spot_seen(left+50, top+30));
-    assert(spot_seen(left+crop_w-50, top+crop_h-50) && !spot_seen(left+crop_w-30, top+100));
-    int cx = zoom_to_canvas(crop_w/2, zoom), cy = zoom_to_canvas(crop_h/2, zoom);
-    map.ui[(cy-UI_TOP)/5*320 + (cx-UI_LEFT)/5] = 1;
-    assert(!spot_seen(left+crop_w/2, top+crop_h/2));
+    assert(spot_seen(800, 600, left+50, top+50) == 2 && spot_seen(800, 600, left+30, top+50) == 1 && spot_seen(800, 600, left+50, top+30) == 1);
+    assert(spot_seen(800, 600, left+crop_w-50, top+crop_h-50) == 2 && spot_seen(800, 600, left+crop_w-30, top+100) == 1);
+    assert(!spot_seen(800, 600, left-1, top+100) && !spot_seen(800, 600, left+100, top+crop_h));
+    int mid_x = left+crop_w/2, mid_y = top+crop_h/2;
+    map.ui[(zoom_to_canvas(crop_h/2, zoom)-UI_TOP)/5*320 + (zoom_to_canvas(crop_w/2, zoom)-UI_LEFT)/5] = 1;
+    assert(spot_seen(800, 600, mid_x, mid_y) == 1);
+    memset(map.ui, 0, sizeof map.ui);
+    int to_x, to_y;
+    /* to somebody out of the picture, or at its edge: they in the middle of it; nowhere for one well in it */
+    assert(!place_for(left+100, top+100, &to_x, &to_y));
+    assert(place_for(left-30, top+100, &to_x, &to_y) && to_x == left-30-160 && to_y == top+100-100);
+    assert(place_for(left+20, top+100, &to_x, &to_y) && spot_seen(to_x, to_y, left+20, top+100) == 2);
+    /* something over the middle's right side: they to the left of it, with room to walk on */
+    for (int r = 0; r < 200; r++) memset(map.ui + r*320 + 170, 1, 150);
+    assert(place_for(left-30, top+100, &to_x, &to_y) && to_x == left-30);
+    memset(map.ui, 0, sizeof map.ui);
+    /* somebody at the map's own edge: the picture can show them no better */
+    assert(spot_seen(800, 0, left+100, 10) == 2 && spot_seen(800, 1368, left+100, 1560) == 2);
     memset(map.ui, 0, sizeof map.ui);
 }
 

@@ -15,18 +15,22 @@ int main(void)
     /* the game's own moves leave it, and are to be looked at */
     assert(next(&v, 640, 200, STILL_GAME, 1000) && v.x == 400 && v.y == 300 && v.game_x == 640);
     /* what they show is out of the picture: a pan there, ending exactly on it */
-    still_go(&v, 1000, ACROSS, DOWN);
-    assert(v.panning && v.x == 400);
-    assert(!next(&v, 640, 200, STILL_GAME, 1000 + STILL_PAN_US/2) && v.x > 480 && v.x < 560 && v.y > 220 && v.y < 280);
+    int x, y;
+    still_go(&v, 640, 200, 1000, ACROSS, DOWN);
+    still_place(&v, &x, &y);
+    assert(v.panning && v.x == 400 && x == 640 && y == 200);
+    next(&v, 640, 200, STILL_GAME, 1000 + STILL_PAN_US/2);
+    assert(v.x > 480 && v.x < 560 && v.y > 220 && v.y < 280);
+    /* asked for again on the way: the same pan; another place: from where the picture is */
     int halfway = v.x;
-    /* the game's view moves on meanwhile: from where the picture is, to the new place */
-    next(&v, 700, 200, STILL_GAME, 1000 + STILL_PAN_US/2);
+    still_go(&v, 640, 200, 1000 + STILL_PAN_US/2, ACROSS, DOWN);
+    assert(v.since == 1000);
+    still_go(&v, 700, 200, 1000 + STILL_PAN_US/2, ACROSS, DOWN);
     assert(v.x == halfway && v.to_x == 700 && v.panning);
     next(&v, 700, 200, STILL_GAME, 1000 + 2*STILL_PAN_US);
     assert(v.x == 700 && v.y == 200 && !v.panning);
     /* nothing in common with the picture: there at once */
-    next(&v, 1720, 200, STILL_GAME, 0);
-    still_go(&v, 0, ACROSS, DOWN);
+    still_go(&v, 1720, 200, 0, ACROSS, DOWN);
     assert(!v.panning && v.x == 1720);
     /* the player's scrolling takes it along, step by step */
     for (int x = 1720; x >= 1600; x -= 8) { assert(!next(&v, x, 200, STILL_HAND, 0)); assert(v.x == x); }
@@ -44,7 +48,7 @@ int main(void)
     assert(!v.panning && v.x == 1400);
     /* a scroll ends a pan where the picture is */
     next(&v, 1000, 200, STILL_GAME, 0);
-    still_go(&v, 0, ACROSS, DOWN);
+    still_go(&v, 1000, 200, 0, ACROSS, DOWN);
     next(&v, 1000, 200, STILL_GAME, STILL_PAN_US/2);
     int at = v.x;
     next(&v, 1000, 200, STILL_HAND, STILL_PAN_US);
