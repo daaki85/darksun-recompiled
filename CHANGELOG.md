@@ -16,6 +16,10 @@ that the next one lay on. Now each stays with its figure as the map scrolls and 
 another word that is in its way. How long they stay is the same. **Dev**: `runtime/fight_text.c`, `draw_texts` in `runtime/wide.c`,
 `host_labels` in `tools/build_image.py`, the guard in `tools/lift.py`; `DS_FIGHT_TEXT=0`; `tests/fight_text.c`.
 
+**A blow's red burst shows at full color for all of its time**: the smoothing of figures that move while they stand (0.3.0)
+took in the burst with its damage drawn over them, so it faded in and out, and of its 0.4 seconds only about half were
+fully red. In the wide view of both games. A missile over a standing figure is sharp again for the same reason.
+
 ## 0.3.1 alpha (27 December 2026; for Obsidian Edition 3.0.1)
 
 **Entry lists for the mod's helpers of 3.0.1** (both games). **Dev**: `entries/ds1o-1f1b02bb` and `entries/ds2o-a6b35e70`.
