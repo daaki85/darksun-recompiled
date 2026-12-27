@@ -2455,9 +2455,16 @@ static int wide_background(uint32_t *rgba, int window)
         }
     } else if (modal) {
         int backdrop = retained && map.region == picture.region;
-        scale_world(rgba, pal, live, pointer, 1, backdrop);
-        if (have_before && (before_x != picture.camera_x || before_y != picture.camera_y)) before_view();
-        wide_screen_draw(rgba, pal, live, pointer, backdrop && have_before ? before_windows : NULL, before_map);
+        if (!backdrop && wide_screen_plain()) {
+            /* (a window a script opens on the way into an area, before the wide map's first picture there:
+             * the game's own, whole, or the window stood on black) */
+            set_fallback_scale(20);
+            draw_fallback(rgba, pal, live);
+        } else {
+            scale_world(rgba, pal, live, pointer, 1, backdrop);
+            if (have_before && (before_x != picture.camera_x || before_y != picture.camera_y)) before_view();
+            wide_screen_draw(rgba, pal, live, pointer, backdrop && have_before ? before_windows : NULL, before_map);
+        }
         scale = wide_screen_pointer_scale();
     } else {
         select_panel(1);
@@ -2487,6 +2494,13 @@ static int wide_background(uint32_t *rgba, int window)
     return 1;
 }
 
+/* The picture's palette, or while the picture fades the one the pointer had before it. */
+static const uint32_t *pointer_palette(void)
+{
+    static PointerColours kept;
+    return wide_pointer_colours(&kept, &host_pointer, report_palette, host_us()/1000);
+}
+
 /* Headless runs and the game's own snapshots have no SDL window. */
 int wide_present(uint32_t *rgba)
 {
@@ -2495,7 +2509,7 @@ int wide_present(uint32_t *rgba)
     if (fresh < 0) return shown;
     if (fresh) draw_panel(rgba);
     if (fresh && report_own)
-        wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, report_palette,
+        wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pointer_palette(),
                           draw_x, draw_y, draw_scale);
     return shown = fresh;
 }
@@ -2539,7 +2553,7 @@ void wide_window_overlays(uint32_t *rgba, int inside, int x, int y)
     if (side > POINTER_SIDE || !SDL_IntersectRect(&area, &canvas, &covered)) return;
     for (int i = 0; i < covered.h; i++)
         memcpy(under[i], rgba + (covered.y+i)*WIDE_OUTPUT_W + covered.x, covered.w * sizeof *rgba);
-    wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, report_palette, x, y, draw_scale);
+    wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pointer_palette(), x, y, draw_scale);
     ptest_drawn(x, y, draw_scale);
 }
 

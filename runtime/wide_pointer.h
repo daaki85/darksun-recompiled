@@ -18,4 +18,14 @@ void wide_pointer_finish(WidePointer *last, const WidePointer *draw);
 void wide_pointer_initial(WidePointer *p, const uint32_t *palette);
 void wide_pointer_draw(const WidePointer *p, uint32_t *dst, int w, int h, const uint32_t *palette,
                        int x, int y, int scale);
+
+/* The colours the pointer is drawn in: PALETTE, but while a picture fades, or is all one colour until the next one
+ * is there, those it had before (KEPT's): it faded with the picture, down to a few loose dots or a white block, for
+ * as long as an area took to load. NOW in milliseconds. */
+typedef struct {
+    uint32_t palette[256], shown[WIDE_POINTER_MAX * WIDE_POINTER_MAX];
+    uint64_t since;
+    int have;
+} PointerColours;
+const uint32_t *wide_pointer_colours(PointerColours *kept, const WidePointer *p, const uint32_t *palette, uint64_t now);
 #endif

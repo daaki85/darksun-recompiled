@@ -102,6 +102,36 @@ int main(void)
     assert(mask[133*320+150] && !mask[133*320+151] && mask[80*320+150]);
     live[133*320+150] = live[133*320+151] = (uint8_t)before[133*320+150];
 
+    /* The black shadow is a shade: round the box, and in a box that holds its own and leaves the map in the two
+     * corners it is moved from. The window's own black away from those sides stays. */
+    static uint8_t menu[64000], shown[64000];
+    static uint16_t map_before[64000];
+    for (int i = 0; i < 64000; i++) menu[i] = 3, map_before[i] = 3;
+    for (int y = 60; y < 100; y++) for (int x = 60; x < 140; x++) {
+        if (x < 130 && y < 90) menu[y*320+x] = x == 80 && y > 80 ? 0 : 200;
+        else if (x >= 70 && y >= 70) menu[y*320+x] = 0;
+    }
+    palette[0] = 0xff000000u;
+    WindowStack one = {.boxes = {{60,60,80,40}}, .count = 1};
+    window_mask(&one, menu, map_before, shown);
+    window_margin(&one, palette, menu, shown);
+    window_shade(&one, palette, menu, shown);
+    assert(shown[80*320+135] == 2 && shown[95*320+100] == 2 && shown[99*320+139] == 2);
+    assert(!shown[60*320+139] && !shown[99*320+60] && shown[70*320+100] == 1 && shown[82*320+80] == 1);
+    /* (a scrap of the map that has changed there, alone in the shadow and in the free corner: a fighter's hair) */
+    menu[68*320+134] = menu[69*320+134] = menu[70*320+134] = menu[71*320+134] = 201;
+    window_mask(&one, menu, map_before, shown);
+    window_shade(&one, palette, menu, shown);
+    assert(!shown[68*320+134] && !shown[69*320+134] && shown[70*320+134] == 2 && shown[71*320+134] == 2);
+    assert(shown[70*320+100] == 1 && shown[80*320+129] == 1 && shown[89*320+100] == 1);
+    for (int i = 0; i < 1920*1080; i++) canvas[i] = 0xff808080u;
+    window_paint(canvas, palette, menu, shown);
+    assert(canvas[(40+5*80)*1920+160+5*135] == 0xff404040u && canvas[(40+5*70)*1920+160+5*100] == (0xff000000u|200));
+    for (int y = 60; y < 100; y++) for (int x = 60; x < 140; x++) menu[y*320+x] = 0;    /* (a window black to its sides) */
+    window_mask(&one, menu, map_before, shown);
+    window_shade(&one, palette, menu, shown);
+    assert(shown[80*320+139] == 1 && shown[99*320+100] == 1);
+
     /* The outline: a window drawn long after it opened is shown, its corners' later redraws are not. */
     static uint8_t shape[64000], still[64000];
     uint64_t at = 1000;
