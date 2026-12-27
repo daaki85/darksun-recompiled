@@ -238,6 +238,7 @@ void host_mouse(int *x, int *y, int *b, int *place)
  * on main, both games, 20 December 2026). Scripted game points (--input move= and the like) leave it to the
  * script. */
 static volatile int hand_in_charge, hand_again;
+void host_hand_again(void) { hand_again = 1; }
 void host_mouse_set(int x, int y) { g_mx = x; g_my = y; if (hand_in_charge) hand_again = 1; }
 
 /* The hand's place in the window from the system, posted as a move (game_event maps it as any other): after
@@ -891,6 +892,16 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             /* (the map scrolled to a spot, and that spot clicked: the hand's own place again) */
             if (rim_held && !follow) hand_again = 1;
             rim_held = follow == 2 || (rim_held && follow);
+        }
+        if (wide_enabled()) {
+            static SDL_Scancode stepping;
+            static double step_until;
+            int step = stepping ? 0 : wide_way_out();
+            if (step) {
+                stepping = step == 1 ? SDL_SCANCODE_UP : SDL_SCANCODE_LEFT;
+                step_until = now + 0.08;
+                key(stepping, 1, KMOD_NONE);
+            } else if (stepping && now >= step_until) { key(stepping, 0, KMOD_NONE); stepping = 0; }
         }
         /* dsun.ini keeps the zoom once the wheel has been still a second. */
         if (zoom_changed && now - zoom_changed > 1.0) {

@@ -5,7 +5,9 @@
 #define main ravager_wide_main
 #define host_us fixture_clock
 #define trace fixture_trace
+#define host_hand_again own_host_hand_again
 #include "ravager_wide.c"
+#undef host_hand_again
 #undef main
 #undef trace
 #undef host_us
