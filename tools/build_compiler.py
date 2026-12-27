@@ -302,9 +302,10 @@ def gb(n):
 
 
 def faster_of(cmd):
-    """FASTER, or none of it for a compiler that doesn't know GCC's names (clang stops at an unknown -f option)."""
+    """FASTER, or none of it for a compiler that doesn't know GCC's names (clang stops at an unknown -f option).
+    Asked with -###, which starts no cc1: the builder stopped meanwhile would have left it running."""
     try:
-        asked = subprocess.run(cmd + FASTER + ['-E', '-x', 'c', os.devnull], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        asked = subprocess.run(cmd + FASTER + ['-###', '-E', '-x', 'c', os.devnull], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                creationflags=NO_WINDOW, env=compiler_env(cmd), timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         return []
