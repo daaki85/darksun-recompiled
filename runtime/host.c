@@ -688,7 +688,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             return 1;
         }
         SDL_SetWindowMinimumSize(win,320+2*GRIP,200+BAR_H+GRIP);
-        bar_open(&bar,win);
+        bar_open(&bar,win,g_game && g_game->variant[0]);
         g_win = win;
         ptest_init(win);
         ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_PRESENTVSYNC);

@@ -31,7 +31,7 @@ to send back when something is off.
 - Move the pointer to each corner of the game window. The game's own
   pointer should reach each corner, at the mouse, and only one arrow should show. Over the title
   bar and any black bars the Windows pointer shows instead, and nothing in the game stays lit.
-- Resize the window (drag a corner outside the picture), then try the corners again. Drag the title bar, then try Alt and a drag in the middle. Press F11
+- Resize the window (drag a corner outside the picture), then try the corners again. Drag the title bar, then, without the mod, try Alt and a drag in the middle (with it a click with Alt held is the game's). Press F11
   for full screen, try again, F11 back.
 - Click the main menu's START GAME; right-click a figure on the map (the
   look pointer appears).

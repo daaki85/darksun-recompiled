@@ -180,7 +180,7 @@ static int control_at(int width, SDL_Point p)
 
 static SDL_HitTestResult SDLCALL game_hit(SDL_Window *w, const SDL_Point *pt, void *data)
 {
-    (void)data;
+    const TitleBar *bar = data;
     if (SDL_GetWindowFlags(w) & SDL_WINDOW_FULLSCREEN) return SDL_HITTEST_NORMAL;
     int width, height;
     SDL_GetWindowSize(w, &width, &height);
@@ -192,15 +192,15 @@ static SDL_HitTestResult SDLCALL game_hit(SDL_Window *w, const SDL_Point *pt, vo
         right ? SDL_HITTEST_RESIZE_BOTTOMRIGHT : SDL_HITTEST_RESIZE_BOTTOM;
     if (left) return SDL_HITTEST_RESIZE_LEFT;
     if (right) return SDL_HITTEST_RESIZE_RIGHT;
-    if (p.y >= BAR_H && (SDL_GetModState() & KMOD_ALT)) return SDL_HITTEST_DRAGGABLE;
+    if (p.y >= BAR_H && !(bar && bar->alt_plays) && (SDL_GetModState() & KMOD_ALT)) return SDL_HITTEST_DRAGGABLE;
     return p.x >= 0 && p.x < width && p.y >= 0 && p.y < BAR_H && !control_at(width,p)
         ? SDL_HITTEST_DRAGGABLE : SDL_HITTEST_NORMAL;
 }
 
-void bar_open(TitleBar *bar, SDL_Window *window)
+void bar_open(TitleBar *bar, SDL_Window *window, int alt_plays)
 {
-    *bar = (TitleBar){ .window = window };
-    if (SDL_SetWindowHitTest(window, game_hit, NULL))
+    *bar = (TitleBar){ .window = window, .alt_plays = alt_plays };
+    if (SDL_SetWindowHitTest(window, game_hit, bar))
         fprintf(stderr, "[window] no dragging or resizing (%s)\n", SDL_GetError());
 }
 

@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A click with Alt held is the game's** (both games, with the mod). While Alt shows what can be used, a click on a name acts on that thing, also behind
+somebody. In a window the program took such a click for the start of a drag and moved the window. With the mod the title bar alone moves it now; without the mod
+Alt and a drag still does. On a controller: LT held, then A on the name. **Dev**: `alt_plays` in `runtime/titlebar.h`, `game_hit` in `runtime/picker.c`; `tests/titlebar.c`;
+entry lists for the mod's new helpers (`ds1o-5f60cae9`, `ds2o-c4ef54f3`).
+
 **A tip when a ROG Ally's buttons are in Desktop mode** (both games). The Ally can turn its buttons into a mouse and keys of its own, and then they
 don't do what [With a controller](docs/PLAYING.md#with-a-controller) says. The game now notices and says to set Control Mode to Gamepad, for 15 seconds or until the
 controller is used. It stays away while any other mouse is connected. `dsun.log` also names each controller button the first time it is used, and what it did.

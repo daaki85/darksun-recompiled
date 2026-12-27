@@ -488,8 +488,8 @@ music and without the CD's speech and scenes.)
   title, main menu, character creation without the mod and cut scenes at the same size on their
   own background.
   Set `DS_WIDE=0` to use the original 4:3 display throughout. **F11** or **Alt+Enter** switches to full
-  screen and back. Drag the game's stone title bar or hold **Alt** and drag the picture to move
-  the window. Drag its outer edges or corners to resize it. The bar and border disappear in
+  screen and back. Drag the game's stone title bar to move the window; without the Obsidian Edition, holding
+  **Alt** and dragging the picture moves it too (with it, Alt shows what can be used). Drag its outer edges or corners to resize it. The bar and border disappear in
   full screen. A window too big for the screen is made smaller to fit it, in the same shape.
   The two buttons minimise and close the game. Closing it or pressing **Alt+F4**
   ends the game at once without saving your progress.
@@ -537,7 +537,7 @@ is nothing to switch on. The mouse and the keys go on working beside it. The nam
 | Y | inventory | attack the enemy picked (with the mod) | |
 | D-pad | walks, a step at a time or held | moves the pointer a little | the same |
 | LB, RB | the leader before, after | the enemy before, after | |
-| LT held | shows what can be used (with the mod) | the same | |
+| LT held | shows what can be used (with the mod); A on a name acts on that thing | the same | |
 | Right stick | scrolls the map | the same | turns a page's list |
 | Left stick, right stick pressed | zoom out, in | the same | |
 | Start | the game menu | the same | |
