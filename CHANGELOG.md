@@ -23,6 +23,11 @@ thing: with the look pointer the view scrolls there and the thing is looked at, 
 far, and not through walls. The pointer no longer shows "no way" over clear floor out there. **Dev**: `walk_beyond`, `pointer_beyond`, `named_at` in `runtime/wide.c`, events 14 and 15 of `PORT_WIDE_TEXT` (`tools/lift.py`), `point_hand` in
 `runtime/wide_view.h`; `tests/wide_rim_aim.c`.
 
+**The picker says when a newer version is out** (Daaki), with a button to its page and one that ends such lines (`newversion=0` in `dsun.ini`). It asks
+GitHub for the number alone, in a program of its own that no start waits for; nothing is downloaded, and nothing is sent about the player. The mod's Loader
+has the same line, and is told when this one was seen. **Dev**: `runtime/new_release.c`, `tools/release_check.py` (the mod has the same file),
+`packaging/version.txt`; `tests/unit/test_new_release.py`.
+
 **R shows the squares in reach again** (both games, with the mod). In a fight **R** marks each square the member whose turn it is can walk to, as in
 DOSBox; here it did nothing. The mod's Loader looks for the key in the PC's own keyboard buffer, which this program left empty. **Dev**: `bda_key` in
 `runtime/bios.c`; `tests/bios_text.c`.

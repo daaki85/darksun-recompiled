@@ -6,6 +6,7 @@
 #include "runtime.h"
 #include "dsmodule.h"
 #include "build.h"
+#include "new_release.h"
 #include "game_files.h"
 #include <dirent.h>
 #include <stdlib.h>
@@ -656,6 +657,20 @@ const char *bundled_loader_python(void)
     free(r);
 #endif
     return whole;
+}
+
+void ask_new_release(void)
+{
+    char path[1500], script[1500], mine[24] = "";
+    const char *root = builder_root(), *py = bundled_loader_python();
+    if (!root || !py) return;
+    snprintf(path, sizeof path, "%sversion.txt", root);
+    snprintf(script, sizeof script, "%stools/release_check.py", root);
+    FILE *f = fopen(path, "r");
+    if (!f) return;
+    int got = fscanf(f, "%23[0-9.]", mine);
+    fclose(f);
+    if (got == 1) new_release_ask(py, script, mine);
 }
 
 int run_loader_tool(const char *tool, const char *const *args)

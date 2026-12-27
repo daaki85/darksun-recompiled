@@ -26,6 +26,7 @@
 #include "build.h"
 #include "game_files.h"
 #include "loader_start.h"
+#include "new_release.h"
 #include "host_names.h"
 #include <errno.h>
 #include <fcntl.h>
@@ -1596,6 +1597,26 @@ static int play_obsidian(const char *game_dir, int headless)
     return start_bundled(g->tag, sequel ? (two[0] ? two : NULL) : one, sequel ? one : (two[0] ? two : NULL), headless);
 }
 
+/* The picker's line that a newer version is out: asked for once a run, unless dsun.ini's newversion=0 (the line's Stop
+ * telling me). Not with a data folder: that is a launcher's start, and the launcher brings new versions itself. The mod's Loader
+ * has the same line in its window. DS_NEW_RELEASE tells it that the player has seen this one (1) or wants none (0). */
+#define NEWS_SAID "DS_NEW_RELEASE"
+static void no_more_news(void)
+{
+    remember("newversion", "0");
+    pass_on(NEWS_SAID, "0");
+    g_pick_news = NULL;
+}
+static void ask_for_news(void)
+{
+    static PickNews news = { new_release_known, new_release_open, no_more_news, 0 };
+    const char *v = remembered("newversion");
+    if (v && v[0] == '0') { pass_on(NEWS_SAID, "0"); return; }
+    if (g_have_data) return;
+    g_pick_news = &news;
+    ask_new_release();
+}
+
 /* The start-up picker's choices, always all four (each game, with the Obsidian Edition or as GOG
  * ships it) and the party transfer when both games are there: one that can't start yet says why,
  * and clicking it asks for the game's folder or says where the mod must be. The mod goes through
@@ -1603,6 +1624,7 @@ static int play_obsidian(const char *game_dir, int headless)
 static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs, int n)
 {
     static const char SL[] = "Dark Sun: Shattered Lands", WR[] = "Dark Sun: Wake of the Ravager";
+    ask_for_news();
     for (;;) {
         const char *dir[2] = { NULL, NULL };            /* each game's folder: Shattered Lands, Wake of the Ravager */
         for (int i = 0; i < n; i++) dir[!strcmp(found[i]->tag, "ds2")] = dirs[i];
@@ -1654,6 +1676,8 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         if (lit < 0 || lit >= k) lit = 0;
         int rebuild = 0;
         int id = picker_choose(e, k, lit, &rebuild);
+        new_release_forget();                            /* (an answer known by now stays, for the picker's next time up) */
+        if (g_pick_news && g_pick_news->shown) pass_on(NEWS_SAID, "1");
         if (id < 0) { fprintf(stderr, "[main] nothing chosen: the program ends\n"); return NULL; }   /* (closed, or Escape) */
         char num[16]; snprintf(num, sizeof num, "%d", id); remember("pick", num);
         if (rebuild > 0 && id < 4) game_rebuild_next(by_tag(id < 2 ? (id & 1 ? "ds2o" : "ds1o") : (id & 1 ? "ds2" : "ds1")));

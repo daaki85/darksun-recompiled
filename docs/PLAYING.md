@@ -339,6 +339,13 @@ When both games are found, a third heading, **Transfer a party**, follows. With 
 transfer** (SSI's own utility, for a party from the original game); without the mod, **SSI
 transfer** alone (see [Taking a party to Wake of the Ravager](#taking-a-party-to-wake-of-the-ravager)).
 
+When a newer version of the program is out, a line at the foot says so. **Open its page** (or N) opens the download page in
+your browser; the program downloads and changes nothing itself. It asks GitHub for the newest version's number each time the
+picker opens, and sends nothing about you. With no internet there is no line, and no start waits for one. **Stop telling
+me** ends the question and the line, here and in the mod's Loader when you open it from here. To have them back, delete the
+line `newversion=0` from `dsun.ini`. RecompLauncher brings new versions itself, so a start from it, or with `--data`, asks
+nothing.
+
 A button that can't start yet stays in the list and says why:
 - *Not found yet*: click it and show the program the game's GOG folder (the one with
   DSUN.EXE). The folder is remembered, and the picker comes back with the game found: click it again.
