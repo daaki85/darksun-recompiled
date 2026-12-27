@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The build question comes at once** (both games, with the Obsidian Edition 3.0.1). At a first start, or the first after an update, the
+mod's Loader made all its copies of the game's files before this program came up and asked to build. Now the question comes first, and
+the build runs while the Loader makes the rest: the question after two seconds in place of 18 on our computer for *Shattered Lands*, five in place of
+13 for *Wake of the Ravager*. The game starts when both are done. **Dev**: `runtime/loader_files.c`, `DS_LOADER_FILES`;
+`tests/unit/test_build_choice.py`.
+
 **The wide picture stands still in play** (both games; Daaki). The games centre their small 320x200 view on whoever acts, walks, is hit or is shot at,
 and the wide picture went along each time, though it shows several times as much. Now the picture has a place of its own and the game's view roams
 within it: turns, walks, blows, arrows, spells and a click on somebody far off leave it where it is. It moves when you scroll or drag the map, press H,

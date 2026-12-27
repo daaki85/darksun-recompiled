@@ -586,6 +586,9 @@ research/RAVAGER-REDRAW-WRITES.md and research/SL-WIDE-REDRAW-WRITES.md.
   environment variables: `DS_WIDE_CREATION` ([the creation parchment](WIDE-SCREENS.md#character-creation)),
   `DS_WIDE_ITEMS` and `DS_WIDE_SHEETS` ([the inventory board](WIDE-SCREENS.md#the-inventory-and-shop-board)),
   and `DS_CALENDAR` ([the Loader's pages](WIDE-SCREENS.md#the-loaders-pages): the calendar, the Journal, the world map and the keys).
+- That Loader starts this program before the mod's copies of the game's files are all made, as a build reads none of them but the
+  patched program and the helper: `DS_LOADER_FILES` names the file that says when they are (`runtime/loader_files.c`). The
+  question and the build go on meanwhile; the game waits. When they won't come, the question closes and no game starts.
 
 ## Checking the translation
 

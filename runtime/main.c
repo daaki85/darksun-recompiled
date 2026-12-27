@@ -26,6 +26,7 @@
 #include "build.h"
 #include "game_files.h"
 #include "loader_start.h"
+#include "loader_files.h"
 #include "new_release.h"
 #include "host_names.h"
 #include <errno.h>
@@ -2038,6 +2039,7 @@ int main(int argc, char **argv)
           g_build_dir = strdup(mine);
       } else if (rebuild) fprintf(stderr, "[main] %s is linked into this program: --rebuild does nothing (tools/build_all.sh)\n", g_game->tag);
       if (build_only) { fprintf(stderr, "[main] %s is built\n", g_game->title); return 0; } }
+    if (loader_files_wait() < 0) return 1;       /* (the Loader has said why, or its window was closed) */
     if (!setup_saves(g_game->tag, headless)) return 1;
     char build_rel[64], cd_rel[1500];
     if (!g_build_dir) {
