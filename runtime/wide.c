@@ -112,7 +112,8 @@ static const char *failure;
 static int stats, check_stale;
 static Kept kept_map = {1};          /* (wide_kept.h; .on 0: as before it) */
 static unsigned things_changed;       /* (forget_changed_things: how many so far) */
-static int keep_nothing;              /* (a check's passes) */
+static int keep_passes;               /* (a flip's redraw alone: a tick can fall while the game puts away the ground's pieces or a
+                                       * picture, and what a pass draws of that moment, a blank tile of a wall say, is not to stay) */
 static uint64_t last_flip;
 static SDL_atomic_t flip_sequence, benchmark_fight;
 int wide_benchmark_in_fight(void) { return SDL_AtomicGet(&benchmark_fight); }
@@ -425,7 +426,7 @@ static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint
         if (table.at) learn_shadows(&table);
         if (!wanted || !found_shadows()) break;
     }
-    if (kept_map.on && !keep_nothing) kept_put(&kept_map, pixels, x, y, kept_second(host_us()));
+    if (kept_map.on && keep_passes) kept_put(&kept_map, pixels, x, y, kept_second(host_us()));
 }
 
 /* Copy the entire usable part of this page. In a diagonal move the
@@ -1329,14 +1330,15 @@ static void compare_fresh(CPU *cpu, int page, int tick)
     int kept_pages = pages;
     /* (each view without its first columns, which the games draw wrong: by as many as that takes) */
     static uint8_t pixels[64000];
-    keep_nothing = 1;
+    int keeping = keep_passes;
+    keep_passes = 0;
     for (int at_y = world_top; at_y < world_top+crop_h; at_y += 200) for (int at_x = world_left; at_x < world_left+crop_w; at_x += 304) {
         int x = min_x + clamp(at_x-16-min_x, end_x-min_x-320), y = min_y + clamp(at_y-min_y, end_y-min_y-200);
         render_world_page(cpu, x, y, page, native_sprites, pixels);
         int from = x > min_x ? x+16 : x, wx = from > at_x ? from : at_x;
         put_page(pixels, x, y, wx, at_y, wx-world_left, at_y-world_top);
     }
-    keep_nothing = 0;
+    keep_passes = keeping;
     unsigned different = 0, rim = 0;
     int x0 = WIDE_W, y0 = WIDE_H, x1 = 0, y1 = 0;
     for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++) {
@@ -1727,7 +1729,9 @@ void wide_flip(CPU *cpu)
             before_shown[r][c] = night ? lit[r][c] : map.world[r][c];
         memcpy(before_visible, map.visible, sizeof before_visible);
     }
+    keep_passes = 1;
     redraw(cpu, view_x, view_y, region, page, 1, 0);
+    keep_passes = 0;
     flip_gave_up = failure != NULL;
     start_glide(could_glide && !failure && zoom == was_zoom, view_x - was_x, view_y - was_y);
     map.var_x = x;
