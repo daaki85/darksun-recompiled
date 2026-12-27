@@ -56,8 +56,9 @@ static int is_unbuilt(const GameDesc *g) { return g->dispatch == NULL; }   /* a 
  * when a module made before would run wrong here though its layout is the same (build_game.py's CODE;
  * RELEASE.md, "Before tagging"). 1: the plain games' code says when it draws the pointer
  * (PORT_POINTER_TAG), which the wide view's pointer needs since 2026-12-20; one made by 0.2.7 left a
- * second pointer on the menus. (And the shop price site's number read as a number, 2026-12.) */
-#define DS_BUILD_CODE 1
+ * second pointer on the menus. (And the shop price site's number read as a number, 2026-12.)
+ * 2: the plain games' armour class (build_image.py's AC_LIMIT; -4057 in a sequel built before). */
+#define DS_BUILD_CODE 2
 
 /* A developer's program is in build/cmake of its checkout: that checkout's folder; NULL for a release's. */
 const char *checkout_root(void)
