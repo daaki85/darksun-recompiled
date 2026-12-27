@@ -11,6 +11,8 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+enum { STILL_STEP = 4 };            /* (the picture stands only at whole steps of the games' own scrolling: a view between them comes out in
+                                     * strips of other ground, seen for a second or two after H, 27 December 2026) */
 enum { STILL_PAN_US = 350000, STILL_NEAR = 48 };    /* (the way to a new place; the most the player's scrolling moves between two redraws) */
 typedef struct {
     int x, y;                   /* the picture's camera */
@@ -28,7 +30,7 @@ static inline int still_way(int from, int to, uint64_t gone)
 {
     if (gone >= STILL_PAN_US) return to;
     double t = (double)gone / STILL_PAN_US;
-    return from + (int)((to - from) * t*t*(3 - 2*t));
+    return from + (int)((to - from) * t*t*(3 - 2*t)) / STILL_STEP * STILL_STEP;
 }
 
 /* Where a pan has the picture at NOW. */

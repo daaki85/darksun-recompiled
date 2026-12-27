@@ -1016,6 +1016,8 @@ static int place_for(int x, int y, int *to_x, int *to_y)
     for (int side = 0; side < 5; side++) {
         int cx = min_x + clamp(x-160 + way[side][0]*ASIDE_X - min_x, end_x-min_x-320);
         int cy = min_y + clamp(y-100 + way[side][1]*ASIDE_Y - min_y, end_y-min_y-200), room = 1;
+        cx -= (cx - min_x) % STILL_STEP;                    /* (a whole step of the games' scrolling: STILL_STEP) */
+        cy -= (cy - min_y) % STILL_STEP;
         if (spot_seen(cx, cy, x, y) <= here) continue;
         for (int k = 0; k < 5; k++) room += spot_seen(cx, cy, x + way[k][0]*ROOM_X, y + way[k][1]*ROOM_Y) == SEEN_WELL;
         if (room > most) { most = room; *to_x = cx; *to_y = cy; }

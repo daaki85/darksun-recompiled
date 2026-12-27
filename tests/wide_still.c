@@ -21,6 +21,8 @@ int main(void)
     assert(v.panning && v.x == 400 && x == 640 && y == 200);
     next(&v, 640, 200, STILL_GAME, 1000 + STILL_PAN_US/2);
     assert(v.x > 480 && v.x < 560 && v.y > 220 && v.y < 280);
+    /* on the way it stops only at whole steps of the games' scrolling (between them they draw strips of other ground) */
+    for (int t = 0; t < STILL_PAN_US; t += 7777) { StillView w = v; still_pan(&w, 1000 + t); assert(w.x % STILL_STEP == 0 && w.y % STILL_STEP == 0); }
     /* asked for again on the way: the same pan; another place: from where the picture is */
     int halfway = v.x;
     still_go(&v, 640, 200, 1000 + STILL_PAN_US/2, ACROSS, DOWN);
