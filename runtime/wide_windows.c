@@ -72,30 +72,16 @@ void window_outline(uint8_t *shape, uint8_t *mask, const PanelRect *box, uint64_
         else mask[i] &= shape[i];
 }
 
-void window_zoom(WindowStack *stack)
-{
-    PanelRect b = stack->boxes[0];
-    int sx = (1920-80)/b.w, sy = (1080-80)/b.h, scale = sx < sy ? sx : sy;
-    if (scale > 8) scale = 8;
-    if (scale <= WINDOW_SCALE) return;
-    stack->scale = scale;
-    stack->left = 960 - (2*b.x+b.w)*scale/2;
-    stack->top = 540 - (2*b.y+b.h)*scale/2;
-}
-
 void window_paint(uint32_t *dst, const uint32_t *palette, const uint8_t *live,
-                  const uint8_t *mask, const uint8_t *pointer, const WindowStack *stack)
+                  const uint8_t *mask, const uint8_t *pointer)
 {
-    int scale = stack && stack->scale ? stack->scale : WINDOW_SCALE;
-    int left = stack && stack->scale ? stack->left : WINDOW_LEFT;
-    int top = stack && stack->scale ? stack->top : WINDOW_TOP;
     for (int i = 0; i < 64000; i++) {
         if (!mask[i] && !pointer[i]) continue;
-        int x0 = left + i % 320 * scale, y0 = top + i / 320 * scale;
+        int x0 = WINDOW_LEFT + i % 320 * WINDOW_SCALE, y0 = WINDOW_TOP + i / 320 * WINDOW_SCALE;
         uint32_t colour = palette[live[i]];
-        for (int y = y0; y < y0+scale; y++) {
+        for (int y = y0; y < y0+WINDOW_SCALE; y++) {
             if (y < 0 || y >= 1080) continue;
-            for (int x = x0; x < x0+scale; x++)
+            for (int x = x0; x < x0+WINDOW_SCALE; x++)
                 if (x >= 0 && x < 1920) dst[y*1920+x] = colour;
         }
     }

@@ -4,6 +4,24 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The words over figures in a fight are whole** (both games, with the mod; Daaki). "Miss", a spell's name, the chance to hit and
+the count of attacks of opportunity are drawn over the whole map now, as the combat log is. They were cut where the game's own
+small screen has its boxes, went away while the map moved, stayed hidden with a figure behind the log, and left letters behind
+that the next one lay on. Now each stays with its figure as the map scrolls and zooms, and in a fight it moves beside the log, a portrait or
+another word that is in its way. How long they stay is the same. **Dev**: `runtime/fight_text.c`, `draw_texts` in `runtime/wide.c`,
+`host_labels` in `tools/build_image.py`, the guard in `tools/lift.py`; `DS_FIGHT_TEXT=0`; `tests/fight_text.c`.
+
+## 0.3.1 alpha (27 December 2026; for Obsidian Edition 3.0.1)
+
+**Entry lists for the mod's helpers of 3.0.1** (both games). **Dev**: `entries/ds1o-1f1b02bb` and `entries/ds2o-a6b35e70`.
+
+**The music plays on under the Journal, the calendar, the Keys page and the world map** (*Shattered Lands*, with the mod).
+It stopped as one of them opened and came back as it closed: the page holds the whole game still, its music's driver too. The driver is
+now called on the game's behalf while the page is up, and a sound that had begun plays to its end. Nothing else moves: the game's
+clock and its fights stand still, as before. *Wake of the Ravager* plays its music from the CD, which
+already went on. **Dev**: `page_hold` in `runtime/bios.c`, `ail_serve_music` in `runtime/aildrv.c`,
+`calendar_hold` in `runtime/calendar.c`; [WIDE-SCREENS](docs/WIDE-SCREENS.md#the-loaders-pages).
+
 **A tip when a ROG Ally's buttons are in Desktop mode** (both games). The Ally can turn its buttons into a mouse and keys of its own, and then they
 don't do what [With a controller](docs/PLAYING.md#with-a-controller) says. The game now notices and says to set Control Mode to Gamepad, for 15 seconds or until the
 controller is used. It stays away while any other mouse is connected. `dsun.log` also names each controller button the first time it is used, and what it did.
@@ -29,10 +47,29 @@ a drive that is off no longer stops the game from starting, loading or saving in
 in `runtime/own_saves.h`; `one_by_one` in `tests/own_saves.c`. A slot of the game's own folder, played from
 where the saves folder has none, could be such a link too, to a save in the saves folder: saving, deleting or renaming that one took it along
 (#454). The saves folder gets a copy of it first now, and the game's folder is left as it is. **Dev**: `read_apart`.
+
 **The wide character sheet's columns stay in line** (both games, with the mod). DEF, REAC, PSI, AGE and the birthday each stood
 right after the field before them, so a longer or shorter number moved the rest of the row sideways from one party member to the
 next. Each now has a place of its own, with room for the widest value. **Dev**: `DEF_X` and the rest in `runtime/wide_screens.c`;
 `tests/wide_sheet.py`.
+
+**The frames a second in the corner** (both games). **F12** shows how many pictures the window draws a second, and how many new ones
+the game itself finished in that second. It is off at first and remembered (`fps=1` in `dsun.ini`, `DS_FPS=1`); the Obsidian Edition's
+Loader has a switch for it from 3.0.1. **Dev**: `runtime/frame_rate.h`, `corner_note` in `runtime/picker.c`; `tests/frame_rate.c`.
+
+**The map is drawn a little faster on Windows** (both games). Each byte of the picture the game read or wrote went by way of a call into
+the system there, because MinGW's compiler has no other way to a variable of the thread's own. With that call imitated on Linux,
+a redraw of the wide map in the middle of a walk took 7.0 ms in *Wake of the Ravager* and takes 6.4 without it (5.1 and 4.7 in
+*Shattered Lands*). **Dev**: `planes` in `runtime/vga.c`.
+**The controller's buttons in the game** (both games, with the Obsidian Edition after 3.0.0). While a controller is connected, the game
+menu's Keys page lists what its buttons do, on two pages before the keyboard's. This program tells the Loader that one is
+connected; the Loader draws the page. **Dev**: `ready` in `runtime/calendar.c` (the mailbox's third letter), `pad_connected`.
+`tests/unit/test_pad_words.py` holds the manual's tables and the mod's page to what `runtime/pad.c` sends (`tests/pad_table.c` prints
+it), so a button can't change without both.
+**The mouse pointer is back over a level-up's windows, and they are smaller** (both games, wide view). CHOOSE A SPELL, the psionic powers and
+the dual-class choice were drawn at up to 8 times the game's size over the map. The pointer is drawn at 5 times at most, so it was missing there:
+a spell lit up with nothing to show why. They now have the size and place they have in character creation, at any zoom of the map, and the pointer
+with them. **Dev**: `window_zoom` is gone from `runtime/wide_windows.c`; `tests/wide_level_up.c`; [WIDE-SCREENS](docs/WIDE-SCREENS.md#the-learn-train-and-dual-class-windows).
 
 **A test of the link with the mod**: the checks fail when this program and the Obsidian Edition no longer agree on where the
 helper's header has its fields, what the Loader's private files hold, or which switches it sets (`tests/unit/test_mod_contract.py`,
@@ -41,13 +78,14 @@ no game needed). Such a mismatch showed only in play, as names over figures or t
 **The build tool in three files**: `tools/build_game.py` keeps the steps of a build; the compiler's part is
 `tools/build_compiler.py`, and what a build says as it goes `tools/build_progress.py`. Moved, not changed: the C it makes
 of both games is the same to the byte.
+
 **A game's first build takes half the time, and much less on a computer with little memory free** (both games). On four cores here,
 *Shattered Lands* with the mod went from 3:08 to 1:36 and *Wake of the Ravager* with it from 2:39 to 1:38 (on GitHub's Windows machines, no two quite
 alike, from 6:57 to 3:31 and from 4:16 to 1:56). On a ROG Ally it had taken 14 minutes,
 because the builder compiled one file at a time from start to end. It had counted how many of the biggest files would fit in the free memory, once, and with
 less than about 6 GB free the answer was one. Now it asks again as each file ends, and 5 GB holds nine at a time. The files are smaller too, and
 the compiler no longer spends minutes on empty data that old lists had named as routines. A game already built is not built again.
-**Dev**: `compile_gcc` and `FASTER` in `tools/build_game.py` (peak memory a file 0.3 GB, not up to 7); `in_files` in `tools/lift.py` (400 KB of C a
+**Dev**: `compile_gcc` and `FASTER` in `tools/build_compiler.py` (peak memory a file 0.3 GB, not up to 7); `in_files` in `tools/lift.py` (400 KB of C a
 file) and its lookup for `inside.txt`, 35 s down to 4; `EMPTY` in `tools/find_funcs.py` and `tools/lift_drivers.py`; `tests/unit/test_empty_data.py`.
 
 **The checks wait for no 25-minute test**: the copy of the player's files (`tests/unit/test_carry_mod.py`) is tested on a machine of its

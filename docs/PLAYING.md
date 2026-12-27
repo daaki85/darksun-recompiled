@@ -85,7 +85,7 @@ From 0.3.0 the mod comes with the program: follow the steps above and, at step 5
 
 Obsidian Edition 3.0.0 needs Dark Sun Recompiled 0.3.0 or newer: with 0.2.7 or older, Shattered Lands stops as a save
 loads and Wake of the Ravager's build never ends. Update the program and the mod together. Unzip the new program into a
-folder of its own, not over the old one: `C:\Games\Recompiled-0.3.0`, say, with your old mod folder still in `C:\Games`.
+folder of its own, not over the old one: `C:\Games\Recompiled-0.3.1`, say, with your old mod folder still in `C:\Games`.
 When you click a game marked **OBSIDIAN EDITION**, it [asks which to play](#the-obsidian-edition-that-comes-with-it).
 **New version** copies your options, Journal, named saves and own maps first.
 
@@ -499,6 +499,10 @@ music and without the CD's speech and scenes.)
   (`scale=nearest`, the default). Started from the Obsidian Edition's Loader, the size and full
   screen are the Loader's **Game window** choice instead (16:9 sizes with the wide view), which it
   passes as `DS_WINDOW=WxH` and `DS_FULLSCREEN=0|1`.
+- **The frames a second**: **F12** shows them in the picture's upper left corner and hides them again (off at first;
+  remembered in `dsun.ini` as `fps=1`, and `DS_FPS=0|1` goes before it). There are two numbers. **FPS** is how many pictures the window
+  shows a second, up to your screen's own rate. **Game** is how many new ones the game finished in that second: up to about 70 while
+  the party walks, and few when little moves. A low FPS means that your computer can't keep up, or that it saves power.
 - **The mouse** is the game's: the pointer is the game's own pointer, drawn by the game. In the
   wide view the program draws it at the mouse, over everything, combat log included. Over the title
   bar, the window's edges and the black bars of a window that isn't 16:9, the desktop's pointer
@@ -527,6 +531,8 @@ music and without the CD's speech and scenes.)
 From 0.3.0 both games, with the Obsidian Edition or without, can be played with a game controller: Xbox, PlayStation
 and most others, and the built-in one of a handheld such as the ROG Ally or the Steam Deck. Plug it in before or while you play; there
 is nothing to switch on. The mouse and the keys go on working beside it. The names below are an Xbox controller's.
+From the versions after 0.3.0 and Obsidian Edition 3.0.0, the buttons are listed in the game too while a controller is
+connected: press Start, then choose **Keys**. The D-pad or the right stick turns its pages, and B closes it.
 
 | Control | On the map | In a fight | In a window |
 |---|---|---|---|
@@ -577,7 +583,7 @@ Start is Enter too, and B closes the page. The other buttons do nothing there.
 
 **To save and play on**, press **F1** on the map, in either game: the save window opens. Pick a slot and name
 the save. **F2** opens the load window. Neither game saves in a fight. With the Obsidian Edition, **F5** saves at
-once and **F9** loads ([its saves](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/PLAYING-WITH-THE-MOD.md#saving-and-loading)).
+once. **F9** opens the load window with the newest quick save or autosave chosen ([its saves](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/PLAYING-WITH-THE-MOD.md#saving-and-loading)).
 
 **To save and leave *Shattered Lands***, press **F3** for the exit menu ("Exit: save game?"; without the Obsidian
 Edition, Escape opens it too), choose SAVE,
@@ -711,13 +717,12 @@ save. There are two ways, and which to use depends on the party:
 - **A party from the Obsidian Edition** (its own items, kits and weapon specialties): the
   picker's **Obsidian Loader**, under *Transfer a party* (marked OBSIDIAN EDITION: *carries mod
   items, kits and weapon specs*; it needs Obsidian Edition 2.21.6 or later), which is the mod Loader's **Take the party to Wake of the Ravager...**. The Loader asks
-  which *Shattered Lands* save, puts its party into the sequel's roster with the mod's own items,
-  kits, weapon specs, ages and ceramic pieces (a weapon a spell made stays behind), and shows what
-  came across. Close that window and
-  the picker is back: start *Wake of the Ravager* with the Obsidian Edition and **ADD** the
-  characters on its CREATE CHARACTERS screen. It needs Python, as the Loader does (see [The
-  Obsidian Edition mod](#the-obsidian-edition-mod)). SSI's utility knows only the original game,
-  and turns the mod's items into money bags.
+  which *Shattered Lands* save. If the sequel's roster already has characters of the same names, it asks
+  whether to replace them. It puts the party into that roster with the mod's own items, kits, weapon specs,
+  ages and ceramic pieces (a weapon a spell made stays behind), and shows what came across. Close that window
+  and the picker is back: start *Wake of the Ravager* with the Obsidian Edition and **ADD** the characters on
+  its CREATE CHARACTERS screen. SSI's utility knows only the original game, and turns the mod's items into
+  money bags.
 - **A party from the game as GOG ships it**: SSI's utility, below (the picker's **SSI
   transfer**, which says *the original game's items only* when the mod is there).
 
@@ -772,7 +777,7 @@ takes its place:
   **Start anyway** goes on with that one.
 
 **An older one is found** under any name in the program's folder, beside it, or beside the folder that holds it:
-`C:\Games\Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, say, for `C:\Games\Recompiled-0.3.0\darksun-recompiled`. So
+`C:\Games\Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, say, for `C:\Games\Recompiled-0.3.1\darksun-recompiled`. So
 is one that the program is unzipped into, one that came with an earlier release of it, and one that `dsun.ini` names.
 
 **A newer one of your own is found** in the same places, under any name too. The mod that came with a newer release of this program
@@ -877,10 +882,10 @@ describes each). A switch not left at its default is passed as its
 variable: **Wide view** off as `DS_WIDE=0`, **Smooth scrolling** off as
 `DS_WIDE_GLIDE=0`, **Map zoom at the start** as `DS_WIDE_ZOOM`, **Wake of
 the Ravager's map edge** (20 or 15 times a second) as `DS_RAV_RIM_HZ`,
-**MT-32 ROMs** as `DS_MT32_ROMS`, **GUS patches** as `DS_GUS_PATCHES` and
+**Show FPS** as `DS_FPS=1`, **MT-32 ROMs** as `DS_MT32_ROMS`, **GUS patches** as `DS_GUS_PATCHES` and
 **Full log** as `DS_LOG=full`. A switch left at its default passes
 nothing: the program then uses a variable set by hand, if any, or else its own setting. For the
-zoom, the ROMs, the patches and the log that setting is the `dsun.ini` line (`zoom=`,
+zoom, the frames a second, the ROMs, the patches and the log that setting is the `dsun.ini` line (`zoom=`, `fps=1`,
 `mt32roms=`, `guspatches=`, `log=full`); the wide view, smooth scrolling and the map edge's rate
 have no `dsun.ini` line, so their built-in default applies (on, on, every frame).
 

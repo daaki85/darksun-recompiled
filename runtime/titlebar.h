@@ -7,6 +7,7 @@ typedef struct TitleBar {
     SDL_Window *window;
     int hover, pressed;
     SDL_Texture *art;
+    const char *note;           /* words in the picture's upper left corner (the frames a second), or NULL */
     void (*capture)(SDL_Rect picture);  /* read the completed window before the next swap */
     int cached_width, cached_hover, cached_pressed;
 } TitleBar;

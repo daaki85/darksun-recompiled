@@ -1,6 +1,7 @@
 /* The Loader's pages over the paused game: the Merchants' Calendar, the world map and the like. The Loader
  * publishes them in one packet, and the SDL thread owns the modal screen and all navigation. The game
- * thread parks before its next timer poll and needs no Loader to exit. */
+ * thread parks at a timer poll, where it only keeps the music going (bios.c, page_hold), and needs no
+ * Loader to exit. */
 #include "wide.h"
 #include "calendar.h"
 #include "titlebar.h"
@@ -22,20 +23,35 @@ int calendar_active(void)
     return SDL_AtomicGet(&pause_state) == PAUSED;
 }
 
-void calendar_wait(void)
+/* The game's thread, at a poll: does a page want the game still? The game is still from the first yes to the
+ * first no. OPEN: an interrupt could be delivered here, so the music can be kept going meanwhile. A poll that
+ * is not lets the game run on to one that is, but for ANYWHERE_US at most: the page comes up all the same. */
+enum { ANYWHERE_US = 200000, GIVE_UP_US = 500000 };
+static uint64_t requested_at;
+
+int calendar_hold(int open)
 {
-    if (!SDL_AtomicGet(&pause_state)) return;
+    int state = SDL_AtomicGet(&pause_state);
+    if (state == RUNNING) return 0;
+    if (state == REQUESTED && !open && host_us() - requested_at < ANYWHERE_US) return 0;
     SDL_AtomicCAS(&pause_state, REQUESTED, PAUSED);
-    while (SDL_AtomicGet(&pause_state) == PAUSED) SDL_Delay(2);
+    return calendar_active();
 }
 
-/* "W" or "C" (wide or 4:3), all an older Loader reads, then "P": PAG1 packets are taken too. */
+/* What the word says of a game controller, for the Keys page: 0 none, 'G' one is connected, 'S' its A and B are
+ * the other way round (controllerswap). */
+static int controller(void) { return !pad_connected() ? 0 : g_pad_swap ? 'S' : 'G'; }
+static int told;                             /* controller() as the word there has it */
+
+/* "W" or "C" (wide or 4:3), all an older Loader reads, then "P": PAG1 packets are taken too. Then controller(). */
 static void ready(void)
 {
     SDL_RWops *f = SDL_RWFromFile(path, "wb");
+    told = controller();
     if (f) {
         SDL_WriteU8(f, wide_enabled() ? 'W' : 'C');
         SDL_WriteU8(f, 'P');
+        if (told) SDL_WriteU8(f, (Uint8)told);
         SDL_RWclose(f);
     }
 }
@@ -162,7 +178,7 @@ static Book *read_book(int wide, int w, int h)
     return NULL;
 }
 
-/* A packet waits: more than our own word there (ready's two bytes, ask's three). */
+/* A packet waits: more than our own word there (ready's two or three bytes, ask's three). */
 static int waiting(void)
 {
     SDL_RWops *f = SDL_RWFromFile(path, "rb");
@@ -300,14 +316,18 @@ void calendar_poll(SDL_Renderer *ren, TitleBar *bar)
     static uint64_t next;
     if (!path || host_us() < next) return;
     next = host_us() + 50000;
-    if (!waiting()) return;
+    if (!waiting()) {
+        if (told != controller()) ready();   /* (one was plugged in, or taken away) */
+        return;
+    }
     int wide = !!wide_enabled(), w = wide ? 480 : 320, h = wide ? 270 : 200;
     Book *book = read_book(wide, w, h);
     if (book && !book->answer) {             /* (an answer that comes after its screen was closed is dropped) */
         SDL_Texture *tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STATIC, w, h);
         if (tex) {
+            requested_at = host_us();
             SDL_AtomicSet(&pause_state, REQUESTED);
-            uint64_t until = host_us() + 500000;
+            uint64_t until = requested_at + GIVE_UP_US;
             while (SDL_AtomicGet(&pause_state) == REQUESTED && host_us() < until) SDL_Delay(1);
             if (SDL_AtomicGet(&pause_state) == PAUSED) display(bar, ren, tex, book, wide, w, h);
             SDL_AtomicSet(&pause_state, RUNNING);
