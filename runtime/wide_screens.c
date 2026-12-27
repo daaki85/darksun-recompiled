@@ -848,6 +848,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
 
 int wide_screen_inventory(void) { return top_id==INVENTORY_WINDOW; }
 int wide_screen_open(void) { return layout.count!=0; }
+int wide_screen_plain(void) { return windows.count!=0 && !look_box.w; }
 /* The talk boxes are wider than the game's, but their controls (the arrows, MORE) keep the
  * interface's square 5x at the box's right end: stretched with the rest, MORE's arrow ran
  * into the box's bevel. The guest column a display column of region I shows. */
@@ -1770,7 +1771,10 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
             before=under;
         }
         window_mask(&windows,live,before,mask);
-        if (before) window_margin(&windows,palette,live,mask);
+        if (before) {
+            window_margin(&windows,palette,live,mask);
+            window_shade(&windows,palette,live,mask);
+        }
         const char *dump=wide_env("DS_WIDE_DUMP");
         if (dump && before) {
             FILE *f=fopen(dump,"wb");

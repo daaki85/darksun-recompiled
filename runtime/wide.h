@@ -28,6 +28,7 @@ int wide_shop_press(int x,int y,int button);
 void wide_shop_mouse(int *x,int *y,int *b);
 int wide_screen_inventory(void);
 int wide_screen_open(void);
+int wide_screen_plain(void);     /* one of the games' other windows, in its stock place at 5x */
 int wide_screen_hit(int x, int y, int *gx, int *gy);
 /* How large the open screen's pixels are drawn (the pointer drawn off it, wide_pointer.h). */
 int wide_screen_pointer_scale(void);

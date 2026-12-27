@@ -109,6 +109,24 @@ int main(void)
     wide_pointer_draw(&last, dst, 100, 80, pal, 98, 79, 5);
     assert(dst[7998] == pal[255] && dst[7999] == pal[255] && dst[7997] == 0);
 
+    /* The pointer keeps its colours while the picture fades to one colour and until the next picture is there. */
+    static PointerColours kept;
+    uint32_t next[256], bright[256] = {[255]=0xffffff}, fading[256];
+    assert(wide_pointer_colours(&kept, &last, bright, 1000) == bright);
+    for (int step = 1; step <= 60; step++) {
+        for (int i = 0; i < 256; i++) {
+            int level = ((int)(bright[i] & 255)*(60-step) + 90*step)/60;
+            fading[i] = (uint32_t)level * 0x10101;
+        }
+        const uint32_t *in = wide_pointer_colours(&kept, &last, fading, 1000+step*15);
+        assert(step < 10 || (in == kept.palette && in[255] == bright[255] && in[0] == bright[0]));
+    }
+    assert(wide_pointer_colours(&kept, &last, fading, 9000) == kept.palette);
+    memcpy(next, bright, sizeof next);
+    next[255] = 0xc0c0c0;                   /* (a picture whose pointer is a little darker: its own once it stays) */
+    assert(wide_pointer_colours(&kept, &last, next, 9100) == kept.palette);
+    assert(wide_pointer_colours(&kept, &last, next, 9500) == next);
+
     /* The 4:3 game still reads its own pixels and the panel sees their marks. */
     wide = 0;
     vga_tag(1);

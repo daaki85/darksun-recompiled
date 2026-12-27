@@ -32,12 +32,16 @@ void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *
  * is the map, changed since the last picture without a window (a body that flashed as it was clicked). */
 void window_margin(const WindowStack *stack, const uint32_t *palette, const uint8_t *live, uint8_t *mask);
 
+/* The games' black drop shadow in MASK (round the boxes, and inside the top one's right and bottom sides) marked 2:
+ * a shade over the wide map, where a block of black belonged to the 4:3 screen. */
+void window_shade(const WindowStack *stack, const uint32_t *palette, const uint8_t *live, uint8_t *mask);
+
 /* A window's outline, SHAPE, learned from its first moments and kept after them: MASK is added to it until MS
  * milliseconds after most of BOX is drawn, then cut to it. *AT is when those moments began: NOW for as long as
  * most of the window is still to come. (Counted from the window's opening, they were over before a busy computer
  * had drawn it: an outline of nothing, and the window unseen for as long as it was up.) */
 void window_outline(uint8_t *shape, uint8_t *mask, const PanelRect *box, uint64_t *at, uint64_t now, unsigned ms);
-/* The marked pixels, at 5x in place. (Not the pointer: it is drawn on its own (wide_pointer.h), and what the
+/* The marked pixels, at 5x in place, those marked 2 as a shade. (Not the pointer: it is drawn on its own (wide_pointer.h), and what the
  * page still has marked as its drawing is the map it kept under it: a body looked at showed a second time,
  * at the windows' size, beside its open window.) */
 void window_paint(uint32_t *dst, const uint32_t *palette, const uint8_t *live, const uint8_t *mask);
