@@ -204,6 +204,14 @@ class ModContract(unittest.TestCase):
                          (int(at, 0), int(size, 0), int(last, 0)))
         self.assertIn(f'"{loader["STATUS_SIG"].decode()}"', text)
 
+    def test_the_pointers_place(self):
+        """The word saying what the game's pointer is in the wide picture (wide_view.h, combatlog.py)."""
+        loader, text = constants(MOD / 'dsloader' / 'combatlog.py'), source('wide_view.h')
+        at, off_log, stands_in = re.search(
+            r'POINTER_PLACE = (\w+), POINT_OFF_LOG = (\w+), POINT_STANDS_IN = (\w+)', text).groups()
+        self.assertEqual((loader['POINTER_PLACE'], loader['OFF_LOG'], loader['STANDS_IN']),
+                         (0x400 + int(at, 0), int(off_log, 0), int(stands_in, 0)))
+
     def test_every_variable_the_loader_sets_is_read_here(self):
         sets = set()
         for path in (MOD / 'dsloader').glob('*.py'):

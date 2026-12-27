@@ -51,6 +51,8 @@ void wide_window_restore(uint32_t *rgba);
 unsigned wide_presented_sequence(int wide);
 int wide_benchmark_in_fight(void);
 int wide_mouse(int wx, int wy, int *x, int *y);
+/* What game point (X,Y), the last one a function here gave, is (POINT_OFF_LOG, POINT_STANDS_IN: wide_view.h). */
+int wide_place(int x, int y);
 /* The map's zoom (wide_zoom.h quarters): set before play, stepped by the wheel. */
 void wide_zoom_set(int quarters);
 int wide_zoom_get(void);

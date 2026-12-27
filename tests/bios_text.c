@@ -66,7 +66,7 @@ int calendar_active(void) { return 0; }
 int host_key_pop(uint16_t *word, int peek) { return 0; }
 uint8_t host_scancode(void) { return 0; }
 static int mouse_x, mouse_y, set_x = -1, set_y = -1;      /* the host's pointer on the game's 320x200 screen, and where the driver last put it */
-void host_mouse(int *x, int *y, int *buttons) { *x = mouse_x; *y = mouse_y; *buttons = 0; }
+void host_mouse(int *x, int *y, int *buttons, int *place) { *x = mouse_x; *y = mouse_y; *buttons = *place = 0; }
 void host_mouse_set(int x, int y) { set_x = x; set_y = y; }
 static int wide, intro_tag = -1;
 int wide_enabled(void) { return wide; }
