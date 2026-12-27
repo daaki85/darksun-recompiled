@@ -583,7 +583,7 @@ Start is Enter too, and B closes the page. The other buttons do nothing there.
 
 **To save and play on**, press **F1** on the map, in either game: the save window opens. Pick a slot and name
 the save. **F2** opens the load window. Neither game saves in a fight. With the Obsidian Edition, **F5** saves at
-once and **F9** loads ([its saves](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/PLAYING-WITH-THE-MOD.md#saving-and-loading)).
+once. **F9** opens the load window with the newest quick save or autosave chosen ([its saves](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/PLAYING-WITH-THE-MOD.md#saving-and-loading)).
 
 **To save and leave *Shattered Lands***, press **F3** for the exit menu ("Exit: save game?"; without the Obsidian
 Edition, Escape opens it too), choose SAVE,
@@ -717,13 +717,12 @@ save. There are two ways, and which to use depends on the party:
 - **A party from the Obsidian Edition** (its own items, kits and weapon specialties): the
   picker's **Obsidian Loader**, under *Transfer a party* (marked OBSIDIAN EDITION: *carries mod
   items, kits and weapon specs*; it needs Obsidian Edition 2.21.6 or later), which is the mod Loader's **Take the party to Wake of the Ravager...**. The Loader asks
-  which *Shattered Lands* save, puts its party into the sequel's roster with the mod's own items,
-  kits, weapon specs, ages and ceramic pieces (a weapon a spell made stays behind), and shows what
-  came across. Close that window and
-  the picker is back: start *Wake of the Ravager* with the Obsidian Edition and **ADD** the
-  characters on its CREATE CHARACTERS screen. It needs Python, as the Loader does (see [The
-  Obsidian Edition mod](#the-obsidian-edition-mod)). SSI's utility knows only the original game,
-  and turns the mod's items into money bags.
+  which *Shattered Lands* save. If the sequel's roster already has characters of the same names, it asks
+  whether to replace them. It puts the party into that roster with the mod's own items, kits, weapon specs,
+  ages and ceramic pieces (a weapon a spell made stays behind), and shows what came across. Close that window
+  and the picker is back: start *Wake of the Ravager* with the Obsidian Edition and **ADD** the characters on
+  its CREATE CHARACTERS screen. SSI's utility knows only the original game, and turns the mod's items into
+  money bags.
 - **A party from the game as GOG ships it**: SSI's utility, below (the picker's **SSI
   transfer**, which says *the original game's items only* when the mod is there).
 
