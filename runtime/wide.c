@@ -48,6 +48,8 @@ static StillView still;
 static int still_on = 1;
 enum { FOLLOW_US = 500000 };
 static uint64_t hand_scrolls_till, follow_till;     /* (the player scrolls the map now; asked to see what the game shows) */
+enum { ROUNDING = 16 };                             /* (dots between a view asked for and the game's own, which it rounds) */
+static int hand_put_x, hand_put_y;                  /* the last view the hand's drag asked the game for */
 static volatile int overhead_click;                 /* (the overhead map takes a click: the next centring is the player's) */
 static int zoom_tick_failed;   /* a zoom a tick could not draw (zoom_when_still): the next flip does */
 static unsigned refresh_quadrant;
@@ -1058,6 +1060,7 @@ static void place_picture(CPU *cpu, int x, int y, int region, int rezoom, int ti
     int moved = x != still.game_x || y != still.game_y, to_x, to_y;
     if (leader_asked(cpu, x, y, abs(x - still.game_x) + abs(y - still.game_y))) follow_till = now + FOLLOW_US;
     StillWhy why = !still_on || !one_picture || map.region != region ? STILL_AREA : now < follow_till ? STILL_FOLLOW :
+                   now < hand_scrolls_till && abs(x - hand_put_x) <= ROUNDING && abs(y - hand_put_y) <= ROUNDING ? STILL_HELD :
                    held_map_on() || now < hand_scrolls_till ? STILL_HAND : STILL_GAME;
     if (tick && why != STILL_AREA) return;
     if (moved || why != STILL_GAME) game_moved = why == STILL_GAME;
@@ -3545,7 +3548,6 @@ static int loop_way_x, loop_way_y;      /* (the last pass's of the map's main lo
  * it (wide_still.h). A few dots between the two are the game's rounding. */
 static int picture_camera(CPU *cpu, int *x, int *y)
 {
-    enum { ROUNDING = 16 };
     *x = (int16_t)mem_read16(cpu, ds, camera); *y = (int16_t)mem_read16(cpu, ds, camera+2);
     if (!still_on || !map.ready || (abs(*x - still.x) <= ROUNDING && abs(*y - still.y) <= ROUNDING)) return 0;
     *x = still.x; *y = still.y;
@@ -3553,14 +3555,14 @@ static int picture_camera(CPU *cpu, int *x, int *y)
 }
 static void hand_scrolls(void) { hand_scrolls_till = host_us() + 300000; }
 
-/* The camera (*X,*Y) as the player's scrolling WAY_X, WAY_Y or a drag may have it: no further out than the picture
+/* The camera (*X,*Y) as the player's scrolling WAY_X, WAY_Y may have it: no further out than the picture
  * goes. 1 if that moved it. */
 static int scroll_kept(int *x, int *y, int way_x, int way_y)
 {
     CameraRange r = camera_range();
     int was_x = *x, was_y = *y;
-    if (r.x0 < r.x1 && (held_map.on || (way_x < 0 && *x > r.x1) || (way_x > 0 && *x < r.x0))) *x = within(*x, r.x0, r.x1);
-    if (r.y0 < r.y1 && (held_map.on || (way_y < 0 && *y > r.y1) || (way_y > 0 && *y < r.y0))) *y = within(*y, r.y0, r.y1);
+    if (r.x0 < r.x1 && ((way_x < 0 && *x > r.x1) || (way_x > 0 && *x < r.x0))) *x = within(*x, r.x0, r.x1);
+    if (r.y0 < r.y1 && ((way_y < 0 && *y > r.y1) || (way_y > 0 && *y < r.y0))) *y = within(*y, r.y0, r.y1);
     return *x != was_x || *y != was_y;
 }
 
@@ -3602,7 +3604,7 @@ static void scroll_pass(CPU *cpu)
     game_lock(__func__);
     int x, y, scrolls = (loop_way_x || loop_way_y) && scrolling_by_hand() && !held_map.on;
     int apart = picture_camera(cpu, &x, &y) && scrolls;
-    int move = scrolling_by_hand() && scroll_kept(&x, &y, loop_way_x, loop_way_y);
+    int move = scrolling_by_hand() && !held_map.on && scroll_kept(&x, &y, loop_way_x, loop_way_y);
     move = centre && (move || apart);
     if (scrolls) hand_scrolls(); else hand_scrolls_till = 0;
     /* (a click on somebody beyond the game's view, for its look, talk or weapon: the view goes there in one go) */
@@ -3651,6 +3653,7 @@ static void scroll_centre(CPU *cpu)
     hand_scrolls();
     if (held_map.on || way_x) x = r.x0 == r.x1 ? still.x : within(x, r.x0, r.x1);
     if (held_map.on || way_y) y = r.y0 == r.y1 ? still.y : within(y, r.y0, r.y1);
+    hand_put_x = x; hand_put_y = y;
     mem_write16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT), (uint16_t)(x + 160));
     mem_write16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT + 2), (uint16_t)(y + 100));
 }

@@ -51,6 +51,9 @@ int main(void)
     still_go(&v, 1000, 200, 0, ACROSS, DOWN);
     next(&v, 1000, 200, STILL_GAME, STILL_PAN_US/2);
     int at = v.x;
+    /* a quick drag goes hundreds of dots between two redraws: the picture is where the hand has it at once */
+    StillView held = {.x = 1264, .y = 1228, .game_x = 1264, .game_y = 1200};
+    assert(!next(&held, 1424, 1200, STILL_HELD, 0)); assert(held.x == 1424 && held.y == 1200 && !held.panning);
     next(&v, 1000, 200, STILL_HAND, STILL_PAN_US);
     assert(!v.panning && v.x == at);
     puts("wide_still: ok");

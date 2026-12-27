@@ -19,9 +19,10 @@ typedef struct {
     uint64_t since;
 } StillView;
 
-/* What moved the game's view since the last redraw: a new area, the player's scrolling or drag, their wish to see what
+/* What moved the game's view since the last redraw: a new area, the player's scrolling, their
+ * drag (HELD: the view is where the hand has the map, however far that was at once), their wish to see what
  * the game shows (H, Center in the game menu, a click on the overhead map), or the game itself. */
-typedef enum { STILL_GAME, STILL_AREA, STILL_HAND, STILL_FOLLOW } StillWhy;
+typedef enum { STILL_GAME, STILL_AREA, STILL_HAND, STILL_HELD, STILL_FOLLOW } StillWhy;
 
 static inline int still_way(int from, int to, uint64_t gone)
 {
@@ -63,7 +64,7 @@ static inline void still_place(const StillView *v, int *x, int *y)
 static inline int still_next(StillView *v, int x, int y, StillWhy why, uint64_t now, int across, int down)
 {
     v->game_x = x; v->game_y = y;
-    if (why == STILL_AREA) { v->x = x; v->y = y; v->panning = 0; return 0; }
+    if (why == STILL_AREA || why == STILL_HELD) { v->x = x; v->y = y; v->panning = 0; return 0; }
     if (why == STILL_HAND) {
         /* (the game's view is brought to the picture first: until it is there the picture waits) */
         v->panning = 0;
