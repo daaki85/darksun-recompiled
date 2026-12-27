@@ -18,7 +18,7 @@
  *     is put there.
  *     The game folder's own saves, under a saves folder, are only read.
  *     And a save that is a link to the one the game writes, or to one on the way that its link leads, in whatever folder, gets a
- *     file of its own first (way_apart).
+ *     file of its own first (way_apart). For one in the game folder, under a saves folder, that is one in the saves folder (read_apart).
  *  D. The note that the game folder's save is deleted (SAVE01.SAV.deleted) is only ever written where there is none, or
  *     another such note. It holds the save's size, time and checksum.
  *  E. DARKRUN.GFF, the game as it runs, from which every save is made, is no save itself: the mod reads it meanwhile, so it
@@ -430,12 +430,58 @@ static int links_split(const char *at)
     return bad || why ? -1 : split;
 }
 
+static int copy_save(const char *from, const char *to, Mark *m, Mark *made);
+static int noted_gone(const char *save, const char *copy, const struct stat *st);
+
+/* The slots that the game reads from GAME, its own folder, as SAVES has none of theirs, by a link to the file that IS has: SAVES gets
+ * each with the bytes it has now, and GAME stays as it is, only read (#454). 0, or -1. */
+static int read_apart_in(const char *game, const char *saves, const Mark *is)
+{
+    char from[SAVE_PATH + 256], to[SAVE_PATH + 256], found[256];
+    struct stat st;
+    Mark one, made;
+    DIR *d = open_folder(game);
+    if (!d) return look(game, NULL) ? -1 : 0;
+    int bad = 0;
+    for (struct dirent *e; !bad && (errno = 0, (e = readdir(d))); ) {
+        if (!is_save_name(e->d_name)) continue;
+        snprintf(from, sizeof from, "%s/%s", game, e->d_name);
+        if (!is_link(from)) continue;
+        if (mark(from, &one)) {                             /* (as in links_split) */
+            bad = errno != ENOENT && errno != ENOTDIR && look(from, NULL) != 0;
+            continue;
+        }
+        if (one.disk != is->disk || one.id != is->id) continue;
+        if (host_spelling(game, e->d_name, found, sizeof found) < 0) { bad = 1; continue; }
+        if (strcmp(found, e->d_name)) continue;             /* (the game reads another spelling of it) */
+        int there = host_spelling(saves, e->d_name, found, sizeof found);
+        if (there) { bad = there < 0; continue; }
+        snprintf(to, sizeof to, "%s/%s", saves, e->d_name);
+        for (char *c = strrchr(to, '/'); *c; c++) *c = (char)toupper((unsigned char)*c);
+        int gone = look(from, &st) == 1 ? noted_gone(to, from, &st) : -1;
+        bad = gone < 0 || (!gone && copy_save(from, to, &one, &made));
+    }
+    int why = errno;
+    closedir(d);
+    errno = why;
+    return bad || why ? -1 : 0;
+}
+static int read_apart(const char *at)
+{
+    Mark is;
+    if (mark(at, &is)) return look(at, NULL) ? -1 : 0;
+    if (g_saves_dir[0] && g_game_dir && read_apart_in(g_game_dir, g_saves_dir, &is)) return -1;
+    for (int m = 0; m < g_nmounts; m++) if (g_mounts[m].saves[0] && read_apart_in(g_mounts[m].dir, g_mounts[m].saves, &is)) return -1;
+    return 0;
+}
+
 /* The file AT is about to change, or to go. Another save in its folder that is a link to it (some programs make that of two files
  * alike) gets a file of its own first. Until there is none: where AT is a link itself, what it leads to can have got a new file, and then
  * a link to AT leads there too. 0, or -1. */
 static int links_apart(const char *at)
 {
     int split = 0;
+    if (read_apart(at)) return -1;
     for (int left = 40; left && (split = links_split(at)) > 0; left--) {}
     if (split > 0) errno = ELOOP;
     return split ? -1 : 0;

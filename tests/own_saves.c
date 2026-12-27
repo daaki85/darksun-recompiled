@@ -806,6 +806,28 @@ static void one_by_one(void)
         if (!n) assert(told && has(far, NULL, NULL) == 1 + !w);
       }
       restart(); empty(far); empty(mid); assert(!rmdir(far) && !rmdir(mid)); }
+    /* a slot that only the game folder has is a link to the save that is written, deleted or renamed, or to where that one leads (#454): it
+     * stays, with every call failing in turn too, and the game folder isn't written. One the saves folder has, or notes as deleted, gets none */
+    { PATH(far, "%s/far", top); assert(!mkdir(far, 0755));
+      static const char *CHANGE[] = { "create SAVE01.SAV,put LATER,close", "delete SAVE01.SAV", "rename SAVE01.SAV SAVE05.SAV", "create DARKRUN.GFF,put LATER,close" };
+      for (int way = 0; way < 3; way++) for (int c = 0; c < N(CHANGE); c++) for (int n = 0; ; n++) {
+        const char *name = c == 3 ? "DARKRUN.GFF" : "SAVE01.SAV"; char to[100]; struct stat st;
+        restart(); empty(far); afresh(1); put(way ? far : S, name, "MONTHS");
+        PATH(one, "%s/%s", S, name); PATH(two, "%s/save02.sav", G);
+        if (way) { snprintf(to, sizeof to, "../far/%s", name); assert(!symlink(to, one)); }
+        snprintf(to, sizeof to, "../%s/%s", way == 1 ? "far" : "S", name); assert(!symlink(to, two));
+        if (n) { from_here(ONCE, EIO, NULL); nth = n; }
+        int told = all(CHANGE[c]); no_more();
+        if (n && !hit) break;
+        if (n) restart();
+        assert(!lstat(two, &st) && S_ISLNK(st.st_mode));
+        assert(all("read SAVE02.SAV,get,close") && !strcmp(last, "MONTHS"));
+        if (!n) { assert(told); IS(S, "SAVE02.SAV", "MONTHS"); }
+      }
+      restart(); empty(far); assert(!rmdir(far));
+      afresh(1); put(S, "SAVE01.SAV", "MONTHS"); put(S, "SAVE02.SAV", "WEEKS"); { PATH(two, "%s/SAVE02.SAV", G); assert(!symlink("../S/SAVE01.SAV", two)); }
+      assert(all("create SAVE01.SAV,put LATER,close")); IS(S, "SAVE02.SAV", "WEEKS");
+      assert(all("delete SAVE02.SAV,create SAVE01.SAV,put LATER,close") && !step("read SAVE02.SAV")); }
     /* a slot leads to a file by way of another slot of that folder: both stay */
     { PATH(far, "%s/far", top); assert(!mkdir(far, 0755)); afresh(1); put(far, "MINE.SAV", "MONTHS");
       PATH(second, "%s/SAVE02.SAV", far); PATH(at, "%s/SAVE01.SAV", S); assert(!symlink("MINE.SAV", second) && !symlink("../far/SAVE02.SAV", at));

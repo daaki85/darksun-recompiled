@@ -21,7 +21,9 @@ And on Linux a `named saves` or `journal` folder in other letters counts as the 
 there. If a second save in that folder was itself a link to the same file, saving changed both, and the second one's game was lost (#446).
 The same could happen with three links in a row in one folder. Each such save now gets a file of its own before the game writes. And a slot that leads to
 a drive that is off no longer stops the game from starting, loading or saving in the other slots. **Dev**: `way_apart`, `links_split` and `real_place`
-in `runtime/own_saves.h`; `one_by_one` in `tests/own_saves.c`.
+in `runtime/own_saves.h`; `one_by_one` in `tests/own_saves.c`. A slot of the game's own folder, played from
+where the saves folder has none, could be such a link too, to a save in the saves folder: saving, deleting or renaming that one took it along
+(#454). The saves folder gets a copy of it first now, and the game's folder is left as it is. **Dev**: `read_apart`.
 
 ## 0.3.0 alpha (21 December 2026; for Obsidian Edition 3.0.0)
 
