@@ -2,6 +2,9 @@
 #ifndef DS_NEW_RELEASE_H
 #define DS_NEW_RELEASE_H
 
+/* Number of bytes in one valid version, excluding its line ending, or zero. */
+int release_version_length(const char *s, int length);
+
 /* Ask GitHub for the newest release's number, in a program of its own (tools/release_check.py) that nothing waits for.
  * PYTHON, SCRIPT: the release's own; MINE: this release's version. */
 void new_release_ask(const char *python, const char *script, const char *mine);
