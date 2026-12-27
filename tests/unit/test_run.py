@@ -2,7 +2,9 @@
 engine fails its case, a misspelled case name is an error (issues #179, #182), a `changes` check
 with nothing to compare fails, and a `writes` check is not met by a file that was there before the
 run. No game needed: a stand-in program plays the replay."""
+import json
 import os
+import re
 import shutil
 import stat
 import sys
@@ -117,6 +119,38 @@ class Runner(unittest.TestCase):
         cases = sorted(str(p) for p in (REPO / 'tests' / 'cases').glob('*.toml'))
         self.assertEqual(run.unknown_names(['intro', 'misspelled-menu'], cases), ['misspelled-menu'])
         self.assertEqual(run.unknown_names(['intro'], cases), [])
+
+    def test_every_case_is_in_one_part(self):
+        """The workflow shares the suite between machines (--part): no case may be left out or run twice, and a
+        case with `after` stays with the one it follows."""
+        cases = sorted(str(p) for p in (REPO / 'tests' / 'cases').glob('*.toml'))
+        for count in (1, 3, 5):
+            parts = [run.part_of(cases, n + 1, count) for n in range(count)]
+            self.assertEqual(sorted(sum(parts, [])), cases)
+            for part in parts:
+                names = {Path(c).stem for c in part}
+                self.assertEqual('save1-write' in names, 'save2-load' in names)
+
+    def test_total_finds_what_the_parts_missed(self):
+        cases = ['tests/cases/a.toml', 'tests/cases/b.toml']
+        def problems(*parts):
+            files = []
+            for n, part in enumerate(parts):
+                files.append(self.root / f'part-{n}.json')
+                files[-1].write_text(json.dumps(part))
+            return run.total(files, cases)
+        self.assertEqual(problems({'a': True}, {'b': True}), [])
+        self.assertEqual(problems({'a': True}, {}), ['b: no part ran it'])
+        self.assertEqual(problems({'a': True}, {'a': True, 'b': True}), ['a: ran in 2 parts'])
+        self.assertEqual(problems({'a': True, 'b': False}), ['b: failed'])
+        self.assertEqual(problems({'a': True, 'b': True, 'old': True}), ['old: no such case here'])
+
+    def test_the_workflow_adds_up_every_part(self):
+        """The workflow's suite machines, their number in --part and the lists --total reads are the same parts."""
+        text = (REPO / '.github/workflows/build.yml').read_text(encoding='utf-8')
+        machines = set(re.findall(r'suite-(\d+)', re.search(r'part: \[(suite.*)\]', text)[1]))
+        self.assertEqual(machines, set(re.findall(r'cases/suite-(\d+)\.json', text)))
+        self.assertEqual({str(len(machines))}, set(re.findall(r'--part "\$\{PART#suite-\}/(\d+)"', text)))
 
 
 if __name__ == '__main__':

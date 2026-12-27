@@ -14,6 +14,7 @@
 #include "runtime.h"
 #include "build.h"
 #include "loader_start.h"
+#include "game_files.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -112,7 +113,7 @@ static int loader_run(const char *root_rel, const char *verb, const char *flag0,
                       const char *flag1, const char *dir1_rel, int self_named, int transfer, const GameDesc *og)
 {
     if (!root_rel || !dir0_rel) return 0;
-    char root[1300], game[1300], game1[1300] = "";
+    char root[PATH_ROOM], game[PATH_ROOM], game1[PATH_ROOM] = "";
     if (!whole_path(root_rel, root, sizeof root) || !whole_path(dir0_rel, game, sizeof game)) return 0;
     if (dir1_rel && !whole_path(dir1_rel, game1, sizeof game1)) return 0;
 #ifdef _WIN32

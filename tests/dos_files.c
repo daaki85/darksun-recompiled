@@ -29,7 +29,7 @@
  *   and never one of the runtime's own behind it. A search's DTA there: "no more files", with nothing written.
  *   AH=09h with no '$' in the segment: the segment once, then back to the game (it went round for ever).
  *   A name's spaces and dots at its end are no part of it (SAVE01.SAV. is SAVE01.SAV, in the saves folder too), and
- *   Windows' device names (NUL, CON.SAV, COM1) and a name with a colon in it are no file: nothing is opened or made.
+ *   Windows' device names (NUL, CON.SAV, COM1), a name with a colon in it and one with a control character are no file: nothing is opened or made.
  *   Names that differ only in case (SAVE01.SAV and save01.sav, a Linux folder): every spelling opens the one in
  *   capitals, the slot the Loader restores, whatever the folder's order (#255); a lone other spelling still opens.
  *   AH=4Eh, 4Fh lists such a name once, with the size of the file an open reads (#259).
@@ -690,7 +690,7 @@ int main(void)
         assert(get_file("MADE") && !get_file("MADE."));
         assert(open_file("C:\\...\\PLAIN.DAT") && cpu.ax == 3);
         assert(open_file("C:\\SAVES\\.. \\PLAIN.DAT") && cpu.ax == 3);
-        const char *no_file[] = { "NUL", "nul.dat", "CON", "CON .SAV", "Aux.x.y", "PRN", "COM1", "LPT9.TXT", "CLOCK$", "CONOUT$",
+        const char *no_file[] = { "\203X\024", "A\001.DAT", "NUL", "nul.dat", "CON", "CON .SAV", "Aux.x.y", "PRN", "COM1", "LPT9.TXT", "CLOCK$", "CONOUT$",
                                   "PLAIN.DAT:X", "C:PLAIN.DAT" };
         for (size_t i = 0; i < sizeof no_file / sizeof *no_file; i++) {
             char guest[64]; snprintf(guest, sizeof guest, "C:\\%s", no_file[i]);
@@ -714,7 +714,8 @@ int main(void)
         dos_saves_dir(saves);
         const char *spelt[] = { "C:\\SAVE98.SAV.", "C:\\SAVE98.SAV " };
         for (int i = 0; i < 2; i++) {
-            name_at(0x2000, 0x100, spelt[i]); assert(!dos(0x3C, 0)); cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
+            name_at(0x2000, 0x100, spelt[i]); assert(!dos(0x3C, 0));
+            uint16_t h = cpu.ax; assert(!write_file(h, 0x2000, 0x100, 8)); cpu.bx = h; assert(!dos(0x3E, 0));
             char host[256]; snprintf(host, sizeof host, "%s/SAVE98.SAV", saves);
             assert(!remove(host));
             assert(!strcmp(get_file("SAVE98.SAV"), "the game folder's"));
@@ -771,7 +772,7 @@ int main(void)
         assert(got == 8 && !memcmp(buf, "new save", 8));
         assert(!get_file("SAVE01.SAV"));
         name_at(0x2000, 0x100, "c:\\savq01.sav");                  /* the mod's QUICK page too */
-        assert(!dos(0x3C, 0)); cpu.bx = cpu.ax; assert(!dos(0x3E, 0));
+        assert(!dos(0x3C, 0)); h = cpu.ax; assert(!write_file(h, 0x2000, 0x100, 8)); cpu.bx = h; assert(!dos(0x3E, 0));
         snprintf(spath, sizeof spath, "%s/SAVQ01.SAV", saves);
         { struct stat st; assert(!stat(spath, &st)); }
         assert(!get_file("SAVQ01.SAV"));
@@ -788,13 +789,12 @@ int main(void)
         cpu.mem[0x20100] = 0; assert(!read_file(h, 0x2000, 0x100, 8) && cpu.ax == 8);
         assert(!memcmp(cpu.mem + 0x20100, "old save", 8));
         cpu.bx = h; assert(!dos(0x3E, 0));
-        /* ... and opened to write, it is copied into the saves folder first; the game folder's stays as it was */
+        /* ... and written, it is in the saves folder once it is closed, whole; the game folder's stays as it was */
         name_at(0x2000, 0x100, "C:\\SAVE02.SAV");
         assert(!dos(0x3D, 2)); h = cpu.ax;
         snprintf(spath, sizeof spath, "%s/SAVE02.SAV", saves);
-        f = fopen(spath, "rb"); assert(f); got = fread(buf, 1, sizeof buf, f); fclose(f);
-        assert(got == 8 && !memcmp(buf, "old save", 8));
         memcpy(cpu.mem + 0x20100, "NEW", 3); assert(!write_file(h, 0x2000, 0x100, 3));
+        assert(!fopen(spath, "rb"));
         cpu.bx = h; assert(!dos(0x3E, 0));
         assert(!strcmp(get_file("SAVE02.SAV"), "old save"));
         f = fopen(spath, "rb"); assert(f); got = fread(buf, 1, sizeof buf, f); fclose(f);

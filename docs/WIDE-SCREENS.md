@@ -12,6 +12,9 @@ both games (`runtime/wide.c`, `wide_present`):
 | Creation with its information panel | screen word 0, a creation window up (SL 3011–3013, Ravager 19503–19505), and the Obsidian Loader's index | `runtime/wide_creation.c` |
 | Whole picture at 5× | anything else: title, intro, main menu, character creation in a stock game, cut scenes, a load in progress, a map flip whose wide draw was abandoned | `wide_present` |
 
+While the game is paused, [the Loader's pages](#the-loaders-pages) (the calendar, the Journal, the world map, the keys) take the
+place of the whole picture (`runtime/calendar.c`).
+
 The window ids are the game's own (the `+08h` word of each record in the activation list, SL
 DS:A12Fh, Ravager DS:A105h, count two bytes below). The same ids serve both games: game menu
 10500, options 16500, questions 14000, USE and the character sheet 11500, overhead map 3004
@@ -65,7 +68,13 @@ window, so the board is taken from the newest of the last few pictures without t
 
 - **The item box** (15502) is drawn on a parchment docked where the character sheet is. It shows the
   box's picture, its name, its lines as labelled rows (Value, Weapon, Hands, Material, Hit,
-  Small / Large or Damage) and, after INFO, who can use it. INFO and the power square keep their own hit boxes
+  Small / Large or Damage) and, after INFO, who can use it. Under them come the Loader's rows of what the item does
+  (saving throws, ability scores, its spell; hidden while INFO is up). The program finds them by the item itself, whose
+  number is the box routine's own argument as it prints the first line (`read_box_item`), so two items of one name have
+  their own, and leaves out a row the box prints already. Every word has to fit: `item_board` measures the
+  board first (`board_words`) and, where it would run over, leaves out the item's description, then sets the rows closer,
+  then names a power without its effect, then lets the last lines run beside INFO (#444). `tests/wide_item_fit.c` checks it
+  in the games' own letters, where `game/ds1` and `game/ds2` have them. INFO and the power square keep their own hit boxes
   there; a click elsewhere on the parchment closes the box, as on the game's own.
 - **The merchant's shelf** shows up to four of the game's six-item pages at once. With the mouse on a
   good of the game's own page, the game's point is put on that good in its hidden panel, so the game
@@ -92,7 +101,9 @@ That text is the Loader's (its `widesheet.py`), in two files named in environmen
 `DS_WIDE_SHEETS` (`DSS1`: each member's classes, kits, languages and natural attacks, then each member's birthday
 and birth year, 24 and 40 bytes, NUL-ended: a file without them shows no Born line) and
 `DS_WIDE_ITEMS` (`DSI2` to `DSI4`: by the name the item box shows, a weapon's kind, the hands each
-member needs and its trait). The party file is read whole and checked: a failed or short read
+member needs and its trait; then `PWR1`: a count and, for each item with a power, its type, name, power,
+charges and plus, five words, and up to six rows of a label and its text, 14 and 96 bytes, NUL-ended. A file without
+it shows none). The party file is read whole and checked: a failed or short read
 keeps the last good copy, and its rows go only after 3 seconds without the file (the Loader
 closed). Each member's row is the one that matches the game's own sheet closest, or, for a copy
 that has drifted further, the member's own row when its race, classes and kit are the sheet's;
@@ -271,18 +282,19 @@ picture reach the game; the margin takes none. The art is the original's; nothin
 
 ## Checking
 
-`tests/wide_units.sh` builds and runs the C tests of the window mask, the hit regions and the creation panel's index (no game
-needed; CI runs it). `DS_WIDE_PROBE=1` logs every change of screen word and window stack
+`tests/wide_units.sh` builds and runs the wide view's C tests; CI runs it. Only the words of the item box need a game: they are
+read in its letters where `game/ds1` or `game/ds2` has them. `DS_WIDE_PROBE=1` logs every change of screen word and window stack
 (`[wide-probe] seconds screen=N n=count [id x,y wxh] ...`), the way to identify a new screen.
 `DS_WIDE_MEMDUMP=file` writes the guest's first megabyte (upper memory too) to file.N at each change the probe logs, and once a second as well with `DS_WIDE_MEMDUMP_EVERY=1` (for finding what a screen reads). `DS_WIDE_DUMP=file` writes, at each window-layer frame, the live picture (64,000 bytes), the map
 picture it is compared with (64,000 little-endian words, FFFEh HUD, FFFFh pointer), the mask
 (64,000 bytes) and the palette (256 ARGB words).
 
-## Merchants' Calendar
+## The Loader's pages
 
-The Obsidian Edition Loader handles a date click in the log. It reads the character creation
-art and font from the installed game. A private file named by `DS_CALENDAR` belongs to one launch.
-The Loader initializes it with `?`. The window replies with `W` for 480×270 or `C` for 320×200, then `P`:
+The Merchants' Calendar, the Journal, the world map and the Keys page are pages the Obsidian Edition's Loader draws and this
+window shows over the paused game. The Loader handles a click on the date in the log and on the four pages' buttons in the
+mod's game menu. It reads the character creation art and font from the installed game. A private file named by `DS_CALENDAR`
+belongs to one launch. The Loader initializes it with `?`. The window replies with `W` for 480×270 or `C` for 320×200, then `P`:
 it takes `PAG1` packets.
 On a click the Loader atomically replaces those bytes with a packet. All its numbers are little-endian:
 
@@ -300,8 +312,8 @@ the 16-bit number, keeps the page shown and waits for the next packet, marked as
 the player closed the screen shows nothing. An answer of no
 pages closes them. The mouse wheel is Up and Down. Escape always closes. Closing restores the layout bytes.
 
-The Loader's calendar, world map and menu pages all open this way. A Loader from before `PAG1` sends `TYR1`: a byte
-for wide mode, a zero-based month byte, four button rectangles and twelve RGB24 pages.
+A Loader from before `PAG1` sends `TYR1`: a byte for wide mode, a zero-based month byte, four button rectangles and twelve
+RGB24 pages.
 
 The window waits for the game thread to pause at an interrupt poll before showing a page.
 The window keeps publishing its status, with byte 39 set while paused. The Loader can still

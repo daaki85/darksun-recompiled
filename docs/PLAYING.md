@@ -6,9 +6,9 @@ to do when something goes wrong. How the program works inside is in
 [DESIGN.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/DESIGN.md); where the project stands is in
 [STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md).
 
-**Read this first.** The project is an alpha. Only the opening areas of each game have been
-played on it ([STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md#the-games)
-lists them); past them it may stop with an error. Keep your DOSBox installation: a game's saves
+**Read this first.** The project is an alpha. The opening areas of each game have been played through on it, and only
+parts of the rest ([STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md#the-games)
+lists them), so it may stop with an error. Keep your DOSBox installation: a game's saves
 load in both, but each engine may read a different copy of them (see [Switching engines or the
 mod](#switching-engines-or-the-mod)).
 
@@ -37,6 +37,9 @@ Type `C:\Games` as the folder and click **Extract**. Any folder you can write to
 
 ![Explorer in C:\Games\darksun-recompiled: the builder folder, dsun (the program), the licences, PLAYING.md, README.md and SDL2.dll](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/3-dsun.png)
 
+*(The picture is of an earlier release. From 0.3.0 the folder also has `obsidian-edition`, the mod, and
+`recomplauncher.json`.)*
+
 The first time, Windows may say **Windows protected your PC**, because the program is not signed by a
 known publisher. That is not a virus warning. Click **More info**, then
 **Run anyway**.
@@ -53,20 +56,25 @@ version, the antivirus program and the alert's exact name.)
 GOG ships it, under **Obsidian Edition** to play it with the mod (see
 [With the Obsidian Edition mod](#with-the-obsidian-edition-mod)).
 
-![The picker with no mod beside the program: 3 Build Shattered Lands and 4 Build Wake of the Ravager, the games as GOG ships them, not built yet; 1 and 2, the games with the Obsidian Edition, say the mod's folder was not found; 5, SSI's party transfer](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/6-picker.png)
+![The picker with both games found, none built yet: 1 Build Shattered Lands and 2 Build Wake of the Ravager, marked OBSIDIAN EDITION, "The whole mod: kits, outfits, shadows, dust"; 3 and 4 the games without the mod; 5 Obsidian Loader and 6 SSI transfer under Transfer a party](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/13-mod-picker.png)
 
 The first time you start each game, the program builds it from your copy of the game. Click
 **Build it**, and wait: a few minutes, once. Then the game starts by itself; next time it starts at once.
+With the mod, its Loader's window opens first and makes the game's files ready, which can take a minute.
 
-![The build question for Shattered Lands, with Not now, Build both and Build it](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/7-build-it.png)
+*The question for a game without the mod. With the mod it says OBSIDIAN EDITION too ([its
+picture](#the-first-start-building-the-game)).*
+
+![The build question for Shattered Lands without the mod, with Not now, Build both and Build it](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/7-build-it.png)
 
 ![The build window: its meter, the step it is on and the time so far](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/8-building.png)
 
 **A game says *Not found yet*?** The program looks for the games where GOG installs them. If yours is
 somewhere else, click the game's button and choose its folder (the one with `DSUN.EXE` in it). The
-program remembers it.
+program remembers it. Then click the game again. A game marked OBSIDIAN EDITION needs [both
+games](#the-obsidian-edition-needs-both-games), so it also says when the other one is missing.
 
-![The picker with Wake of the Ravager's buttons saying Not found yet: click to show where Wake of the Ravager is](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/9-not-found.png)
+![The picker with only Shattered Lands found: with the mod it Needs Wake of the Ravager too, which isn't found yet, and Wake of the Ravager's two buttons say Not found yet: click to show where Wake of the Ravager is](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/9-not-found.png)
 
 ![The Browse For Folder window that opens: Where is Dark Sun installed? Pick the game folder with DSUN.EXE in it](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/10-folder-window.png)
 
@@ -74,6 +82,18 @@ program remembers it.
 
 From 0.3.0 the mod comes with the program: follow the steps above and, at step 5, click a game marked
 **OBSIDIAN EDITION**. There is nothing else to install.
+
+Obsidian Edition 3.0.0 needs Dark Sun Recompiled 0.3.0 or newer: with 0.2.7 or older, Shattered Lands stops as a save
+loads and Wake of the Ravager's build never ends. Update the program and the mod together. Unzip the new program into a
+folder of its own, not over the old one: `C:\Games\Recompiled-0.3.0`, say, with your old mod folder still in `C:\Games`.
+When you click a game marked **OBSIDIAN EDITION**, it [asks which to play](#the-obsidian-edition-that-comes-with-it).
+**New version** copies your options, Journal, named saves and own maps first.
+
+![The question Bring your things into 3.0.0: this program came with Obsidian Edition 3.0.0, and you also have 2.21.7. Its buttons are Back, Old version and New version, which is lit](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/15-old-version.png)
+
+If it doesn't ask, it didn't find the old folder: follow the mod's [upgrade
+checklist](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/README.md#updating)
+before you delete that folder.
 
 To play a copy of the mod you install yourself (0.2.7 and earlier need one):
 
@@ -87,9 +107,7 @@ To play a copy of the mod you install yourself (0.2.7 and earlier need one):
    ![The mod's folder in Explorer with the new darksun-recompiled folder in it, among the mod's own folders (art, docs, dos, dosbox-x, dsloader)](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/12-mod-folder.png)
 
 3. Open that `darksun-recompiled` folder, double-click `dsun`, and click a game marked
-   **OBSIDIAN EDITION**.
-
-   ![The picker inside the mod's folder: 1 Build Shattered Lands and 2 Build Wake of the Ravager, marked OBSIDIAN EDITION, "The whole mod: kits, outfits, shadows, dust"; 3 and 4 the games without the mod; 5 Obsidian Loader and 6 SSI transfer under Transfer a party](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/13-mod-picker.png)
+   **OBSIDIAN EDITION**: the window is the one in step 5's picture.
 
    The mod's Loader opens. The first start builds the mod's game: click **Build it**, and wait a few
    minutes more than for the game alone. Then the game starts beside the Loader, as it does in DOSBox.
@@ -223,14 +241,27 @@ chmod +x ~/Downloads/darksun-recompiled-linux-x64.AppImage
 The first build writes `build/<game>/game.so` beside the launcher. Neither download needs FUSE nor
 changes to the Steam Deck's read-only system partition.
 
-Install your own supported games first. For another Steam library or a custom Heroic
-location, pass `./dsun --game "/path/to/folder containing DSUN.EXE"` (or
-`./squashfs-root/AppRun --game "..."` for an unpacked AppImage). For the Obsidian Edition
-(0.3.0 and later; with 0.2.7, extract inside the mod's folder first), select an Obsidian button:
-the picker starts the mod's Loader (`dsloader launch`) with the bundled Python, the selected game and the absolute path to this launcher. To use another copy of the mod,
-extract the release beside or inside its `obsidian-edition` directory. Set `PYTHON` to choose another
-interpreter (`python3 -m tkinter` checks that it can open a window). The separate `--mod` option starts the mod's already-prepared files directly; use the
-picker for the Loader window.
+Install your own supported games first. If the picker says one isn't found, in another Steam library or a Heroic
+folder of your own, click it, choose its folder (the one with `DSUN.EXE`), then click the game again. The folder window
+is zenity's or kdialog's. With neither installed the click does nothing: write the folders into a file named `dsun.ini`
+beside `dsun` instead, one line for each game and no quotes, and start the program again:
+
+```
+ds1=/path/to/Shattered Lands
+ds2=/path/to/Wake of the Ravager
+```
+
+To start a game without the picker (for an unpacked AppImage, `./squashfs-root/AppRun` in place of `./dsun`):
+
+- with the mod: `./dsun --obsidian --game="/path/to/Shattered Lands"`
+- without it: `./dsun --game="/path/to/Shattered Lands"`
+
+For the Obsidian Edition (0.3.0 and later; with 0.2.7, extract inside the mod's folder first), select an Obsidian
+button: the picker starts the mod's Loader (`dsloader launch`) with the bundled Python, the selected game and the
+absolute path to this launcher. To use another copy of the mod, extract the release beside or inside its
+`obsidian-edition` directory. Set `PYTHON` to choose another interpreter (`python3 -m tkinter` checks that it can open a
+window). The separate `--mod` option starts the mod's already-prepared files directly; use the picker for the Loader
+window.
 
 ## The first start: building the game
 
@@ -310,7 +341,7 @@ transfer** alone (see [Taking a party to Wake of the Ravager](#taking-a-party-to
 
 A button that can't start yet stays in the list and says why:
 - *Not found yet*: click it and show the program the game's GOG folder (the one with
-  DSUN.EXE). The folder is remembered, and the picker comes back with the game found.
+  DSUN.EXE). The folder is remembered, and the picker comes back with the game found: click it again.
 - *The mod's folder not found*: an OBSIDIAN EDITION button when the program finds no copy of the mod. From
   0.3.0 the mod comes with it, so its `obsidian-edition` folder is missing: unzip the release again, whole. To use
   a copy of your own, put its `darksun-recompiled` folder in the one with *Start Obsidian Edition.bat*, or write the
@@ -319,6 +350,8 @@ A button that can't start yet stays in the list and says why:
   name; the newest version is used.)
 - *Needs Wake of the Ravager too, which isn't found yet* (or *Shattered Lands*): the mod needs both games. Click
   the button and choose the missing game's folder.
+
+  ![The picker with no mod beside the program: 3 Build Shattered Lands and 4 Build Wake of the Ravager, the games as GOG ships them, not built yet; 1 and 2, the games with the Obsidian Edition, say the mod's folder was not found; 5, SSI's party transfer](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/6-picker.png)
 
 The OBSIDIAN EDITION buttons hand the start to the mod's Loader, which prepares the mod's files and
 starts the game on this program with the options saved in its Options tab (kits, the mod's rules,
@@ -349,14 +382,15 @@ to H; on Linux `~/GOG Games`, `~/.wine/drive_c/GOG Games`, `~/Games`, `~/.local/
 the games under `~/Games/Heroic` and `~/.local/share/Steam/steamapps/common`), in a folder with
 GOG's name for the game or GOG Galaxy's (`Dark Sun`, `Dark Sun 2`). A game not found there is
 marked *Not found yet* on the picker and asked for with a folder picker (on Linux, zenity's or
-kdialog's; with neither installed the click does nothing, so use `./dsun --game FOLDER`) when its button is clicked; the folder you choose is
+kdialog's; with neither installed the click does nothing, so [write the folder into
+`dsun.ini`](#installing-on-linux)) when its button is clicked; the folder you choose is
 remembered. The picker lights the button chosen last time (`pick=` in `dsun.ini`).
 
 ### Starting without the picker
 
 These skip the picker:
 
-- `dsun --game <folder>` (or `dsun --game=<folder>`) starts the game in that folder.
+- `dsun --game <folder>` (or `dsun --game=<folder>`) starts the game in that folder, without the mod.
 - `--game-ds1=<folder>` and `--game-ds2=<folder>` (what RecompLauncher's tiles use) do the same, and
   the folder must be that game's: *Shattered Lands* for `ds1`, *Wake of the Ravager* for `ds2`. With
   the two swapped the program says which game the folder holds, and starts nothing.
@@ -472,12 +506,17 @@ music and without the CD's speech and scenes.)
   shelf the good under the mouse is named in the name strip, as in the game's own shop (from 0.3.0). The right
   button opens the games' pop-up menus (on the character roster, a right click on a slot gives NEW /
   ADD / CANCEL).
-- **The Merchants' Calendar** (both games, started through the Obsidian Edition's Loader 2.21.6 or
-  later): click the date in the combat log. The game pauses and the calendar opens in the game
-  window at today's month; Left and Right (or its buttons) turn the months, Home goes back to today,
-  and Done or Escape resumes play. In the wide view the festivals are beside the month.
+- **The mod's own pages** (both games, started through the Obsidian Edition's Loader): the Journal, the world map to
+  travel by, the Keys page and the Merchants' Calendar. They open from the game menu (Escape), and outside a fight the
+  calendar also opens with a click on the date in the combat log. The game pauses while a page is up, and Done or Escape resumes play.
+  [Playing with the mod](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/PLAYING-WITH-THE-MOD.md)
+  tells how each works. The Journal, the world map, the Keys page and that menu need Obsidian Edition 3.0.0; the
+  calendar needs 2.21.6 or later.
 - **The keys** are the games' own: Escape for the menus (with the Obsidian Edition, the game menu), the games' letter
-  shortcuts (such as E for Effects) and so on, as in the manuals. Holding
+  shortcuts (such as E for Effects) and so on, as in the manuals. **A** (or **F6**) stops and starts the games'
+  animations. With the Obsidian Edition that includes the [movements of people and creatures who stand
+  still](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/RECOMPILED.md#figures-that-move-while-they-stand).
+  On a controller, A is a click instead. Holding
   **Shift** during the intro of *Wake of the Ravager* skips it, as the game
   itself allows.
 - **Speed**: the game runs at the pace of the original's timers (its 18.2 Hz
@@ -520,6 +559,10 @@ In the program's own windows (the picker, the question before the first build) t
 presses the lit one, and B goes back. Names still need a keyboard: when you make a character, the game's own
 name can stay.
 
+On [the mod's own pages](#while-you-play) (the Journal, the world map, the calendar, Keys) the D-pad does what the arrow
+keys do, and the right stick turns the page's list. A clicks if you moved the stick last, and is Enter otherwise.
+Start is Enter too, and B closes the page. The other buttons do nothing there.
+
 - **ROG Ally**: set **Control Mode** to **Gamepad** in the Command Center. In its Desktop mode the Ally turns its
   buttons into a mouse and keys of its own, and in Auto it may choose that mode for a game it doesn't know.
 - **Through Steam**: choose the **Gamepad** template in Steam's controller settings for the game, or both Steam and the
@@ -547,7 +590,7 @@ saved here loads in DOSBox and the other way round; but each engine may read its
 With `--data <folder>` or `RECOMPLAUNCHER_DATA` (how RecompLauncher starts the program), saves and
 rosters are kept in `<data>/saves/shatteredlands` or `<data>/saves/wakeofravager` instead, and the
 game's folder is left untouched: a save already in the game folder is still read when the saves
-folder has none, and is copied into the saves folder when the game writes it. The game
+folder has none, and what the game writes goes to the saves folder. The game
 folder's own copy is never deleted or renamed (the games' save windows have no button for either). If
 one ever is through the program, a small file such as `SAVE01.SAV.deleted` in the saves folder keeps
 that copy out of the game's list; delete that file to see it again. If nothing can be written in the saves folder, the program says so and doesn't start
@@ -556,8 +599,12 @@ the game. The files mapped are
 `CHARSAVE.GFF`, `DARKSAVE.GFF` and `DARKRUN.GFF`. The Obsidian Edition's saves are in
 [folders of their own](#the-obsidian-edition-that-comes-with-it).
 
-Back your saves up now and then. The program is an alpha, and an error
-past the tested part of the game could leave a half-written file.
+A save is written beside the old one and takes its place once it is whole, so a full disk, a crash or a power cut while the game
+saves leaves the one before as it was. If another program, such as a cloud drive, put a save of its own in that slot
+meanwhile, that one is kept beside it as `SAVE01.SAV.other`. If the save can't be written, a message says so, also when you are just closing the game: free some room, unlock a
+read-only file or close the program that holds it, then **Try again**; **Give up** goes on without that save. A file ending in `.new` is one that a stop cut off: you can delete it.
+
+Back your saves up now and then all the same: the program is an alpha.
 
 ### Switching engines or the mod
 
@@ -708,27 +755,71 @@ sequel started that way reads it.
 From 0.3.0, each release carries the Obsidian Edition it was made for, in the `obsidian-edition` folder beside the
 program, and a Python that runs its Loader: the picker's OBSIDIAN EDITION buttons work at once, with
 nothing else to install. It is a separate program under its own licence (GPL 3, the folder's `LICENSE`).
-A copy of the mod you put beside the program's folder yourself, or unzip the program into, is used before it.
 
-**An older one from its own zip** (a folder such as `Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, beside the
-program's folder or in it) no longer starts in the new one's place. The first OBSIDIAN EDITION button you press asks which to play:
+**The version you played last starts again**, from the picker or with `--obsidian`. The program asks before another one
+takes its place:
 
-- **New version** (the one that came with the program) first copies what is yours from the old folder: the Loader's
-  settings, both **Named saves** folders, the **Journal**, `dos/RAVITEMS.GFF` and your own areas. A file the new folder
-  already has is kept, and the old folder stays as it is. You are asked only once.
-- **Old version** keeps the one you had, noted as `mod=` in `dsun.ini`. The picker then shows its version. To play the new
-  one later, delete that line, and you are asked again.
+- **A newer one is there**, as after an update. The first OBSIDIAN EDITION button you press asks which to play, **New
+  version** or **Old version**.
+- **You have the same version in another folder too**, with a Journal or saves in it. It asks once: **Copy** brings them
+  over, and **Other one** plays that one from then on. If you play the program's own both with a data folder and without,
+  it asks about that too, since each has a Journal and named saves of its own.
+- **The one you played last isn't there**, as on a drive that is off. A message says so, once. **Start anyway** plays
+  without your files, and you are asked about them when the folder is back. If the program's own `obsidian-edition`
+  folder is gone, though, an older one starts without a question.
+
+**An older one is found** under any name in the program's folder, beside it, or beside the folder that holds it:
+`C:\Games\Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, say, for `C:\Games\Recompiled-0.3.0\darksun-recompiled`. So
+is one that the program is unzipped into, one that came with an earlier release of it, and one that `dsun.ini` names.
+
+**A newer one of your own is found** if the program is unzipped into it, or if it is in or beside the program's folder
+under the name its zip gave it. It is played instead of the program's. To go back to the program's, move yours away.
+Your files stay in yours: nothing is copied from a newer version to an older one.
+
+**New version** first copies what is yours from the old folder: the Loader's settings, both **Named saves** folders, the
+**Journal**, `area-test-saves` and your own areas. From `dos` it takes the lists your saves need: `RAVITEMS.GFF`, and
+`sl-area-items.json` and `wotr-area-items.json` for maps of your own. The old folder stays as it is. You are asked until
+every file is in the new folder, the same byte for byte, and not again after that.
+
+- Close the old version first. While it plays, or one of its files is being written, a message asks you to close it.
+- With several other versions there, a list asks which one is yours. It shows each folder with its version and when it
+  was last played, as far as its files tell. Only the one you pick is copied, or started with **Old version**. The
+  others stay as they are, and you aren't asked about them again. If you picked the wrong one, delete
+  `carried-over.txt` in the new folder and start again: the other one's files are then put beside those that are there.
+- A file the new folder already has is kept, also one written there during the copy. If yours from the old folder is
+  different, it is put beside it with `Older version -` before its name. An area map also gets `.kept` after it, so the
+  mod doesn't load both. To use it, take that off and give the map a name of its own.
+- If the new folder has named saves of its own already, all of the old folder's are named that way, since the Loader
+  keeps one copy for each slot.
+- If a file can't be copied, as with a full disk, the old version starts this time, and the next start asks again. So it
+  does after a power cut in the middle of a copy. On a memory card or a network drive that may also leave files ending
+  in `.tmp`. Once all is copied, you can delete them.
+- What isn't copied: the old version's crash reports, its logs, and copies of the program's own files that you changed.
+- A drive that can't have a file's name gets it under a similar one: on a memory card, `Before Tyr 12:30.SAV` becomes
+  `Before Tyr 12_30.SAV`.
+- If some of your files are on a drive that isn't connected, or in a folder your account can't read, a message says so.
+  **Start anyway** copies the rest and plays without them, and the next start asks again. If the drive is gone for good,
+  remove the link to it from the old folder.
+- If a map's test from the area editor was cut short in the old version, that one starts once more first, to put your
+  own saves back.
+
+**Old version** starts the one you had, now and next time. The picker shows its version if it is older than the
+program's own. A release newer than the one you turned down asks again. To be asked sooner, delete the `oldmod=` line in
+`dsun.ini`: what you have played in the old one since is then copied too. Leave the lines `mod=`, `mod2=` and so on. They
+may be all that says where your files are. (`mod=own` is the one that came with the program.)
 
 Without a data folder both versions use the same saves, in the game's folder. A game saved in the newer one may not load in the older.
-An older copy under another folder name, or named by `mod=`, is still used, and the picker shows its version. To play the
-one that comes with the program, move your own copy away and delete the `mod=` line from `dsun.ini`, if there is one.
 
 With `--data` or `RECOMPLAUNCHER_DATA` (as RecompLauncher starts the program) the mod runs from a copy in
 `obsidian-edition` under the data folder. An update of the program brings that copy up to date and keeps
-what is yours in it: the Loader's settings, named saves and the Journal. A file of the mod's that is missing
+what is yours in it: the Loader's settings, named saves, the Journal and your own areas (one that has the name of a new one of
+the mod's becomes `Older version - NAME.json.kept`). A file of the mod's that is missing
 from the copy, or a file of the Loader's program cut short, is put back at the next start. The mod's saves are in
-`saves/shatteredlands-obsidian` and `saves/wakeofravager-obsidian`, apart from the unmodded games', and
-a save only your game folder has is copied there when the mod starts. The game folder itself is not changed.
+`saves/shatteredlands-obsidian` and `saves/wakeofravager-obsidian`, apart from the unmodded games'. A save that
+only your game folder has, or its `cloud_saves`, is copied there when the mod starts. If both have a save in one
+slot, *Shattered Lands* gets the newer, and the Loader names the other. If you save in that slot in the game folder again,
+say in DOSBox, the next start copies the new save, unless you have saved over the copy. The first copy stays beside it, with
+`.BAK` after its name. The game folder itself is not changed.
 
 ### Installing the mod yourself
 
@@ -751,7 +842,7 @@ helper. Two ways to play from then on:
   program instead of DOSBox, with its dice log and window attached as usual,
   when it has one: the program last named with `--recompiled`, or else
   `dsun.exe` found in its folder, or in a `darksun-recompiled...` folder beside it. Two things make it start an
-  emulator instead. A DOSBox chosen under **Engine** in its Options tab's **DOSBox** section
+  emulator instead. A DOSBox chosen under **What runs the game**, first on its Options tab,
   wins over a program found. And `py -3-64 -m dsloader launch --dosbox`, in
   a command prompt in the mod's folder, is remembered: the Loader looks for
   no program until one is named again with `py -3-64 -m dsloader launch
@@ -822,8 +913,8 @@ CD](#wake-of-the-ravagers-cd)), as drive F: (D: is the mod's folder).
 - **"No game found"** (a start with no picker: `--headless`, `DS_GAME`, or Linux with no
   display), or a game that stays *Not found yet* on the picker: the program did not find a
   `DSUN.EXE` of a known size in the folder it was given, beside itself, in `dsun.ini`, in GOG's
-  usual folders, or in the folder you picked. Give the GOG game folder with
-  `--game`, or write it into `dsun.ini`. A `DSUN.EXE` of another size
+  usual folders, or in the folder you picked. Write the GOG game folder into `dsun.ini`, as `ds1=` (Shattered Lands) or
+  `ds2=` (Wake of the Ravager) and the folder, or give it with `--game`, which starts the game without the mod. A `DSUN.EXE` of another size
   (another release, or a patched one) is not recognised, and the log
   names the size it saw.
 - **"DARKSAVE.GFF to DARKRUN.GFF failed"** in the log, or a game that stops on a black window as it
@@ -889,10 +980,10 @@ CD](#wake-of-the-ravagers-cd)), as drive F: (D: is the mod's folder).
 
 ## What is not there yet
 
-- Play past the opening areas of either game: untested. Expect errors and
+- A play of either game from start to finish: past the opening areas only parts have been tried. Expect errors there and
   report them.
 - Wake of the Ravager zoomed out to 2.5x or 2x: a still figure's idle movement in the outer map
-  can lag a fraction of a second behind the game.
+  can lag a fraction of a second behind the game (the **A** key stops these movements).
 - A CRT look: none. The display settings are four lines in `dsun.ini`
   (see [While you play](#while-you-play)); the window's size and full screen
   are remembered from the last run.

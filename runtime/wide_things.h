@@ -23,4 +23,15 @@ unsigned thing_at(Things g, unsigned n);
 /* What thing N looks like now: its cache slot, frame (with its width and
  * height) and picture, folded into one word. */
 unsigned thing_pose(Things g, unsigned n);
+
+/* How thing N is drawn: not at all, still, on its way through a walk or a blow, or at rest on a step that goes on to the
+ * next (the Obsidian Edition's idle.py: flag 8, a bit the games don't use). Such steps stand in a row for each way a figure looks:
+ * STANCE names the row (its first step and the script), MS says how long the step lasts. */
+enum { THING_NOWHERE, THING_STILL, THING_IDLE, THING_BUSY };
+typedef struct { int how; unsigned stance, ms; } ThingRest;
+ThingRest thing_rest(Things g, unsigned n);
+
+/* The upper left corner of the frame thing N shows, on the map, and its size. */
+typedef struct { int x, y, w, h; } ThingPlace;
+ThingPlace thing_place(Things g, unsigned n);
 #endif
