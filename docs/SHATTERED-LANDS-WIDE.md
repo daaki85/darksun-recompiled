@@ -91,6 +91,41 @@ middle with black around it. The arithmetic is `runtime/wide_zoom.h`;
 `tests/wide_zoom.c` checks each level's crop, page cover and the canvas to
 crop mapping both ways.
 
+## Scrolling zoomed out: the area kept as drawn
+
+At 2× the crop is nine views of the game's own 320×200, and one pass of a view costs about 1.1 ms for the floor and 3 to 4 ms for
+the objects and figures (Linux container). A step of the camera (4 dots in both games) drew every page a creature stood in: all nine
+in Shattered Lands' pens, five to seven in Tyr. As a game flips once a step, the map also scrolled more slowly than in the original view.
+
+`runtime/wide_kept.h` keeps the whole area as the passes drew it, ground, scenery and still figures, in cells of 4×4 dots. A step now
+copies the strips it uncovers from there, and at most one pass a step draws ahead of the camera, up to 64 dots. The figures that moved
+or changed are drawn in close views, moving or not, in both games at every zoom. Night, the lights' circles and the wall's shade are
+put on afterwards as before, so a change of the hour touches nothing that is kept.
+
+What is kept is forgotten where it may no longer be true:
+
+- a figure that moved or changed: its box, before and after (`choose_figure_boxes`);
+- a door, a chest or another thing of the map that came, went or changed, also far from the window: 160 dots round it
+  (`forget_changed_things`, from the draw list, which holds the whole area's);
+- anything near the window drawn more than 5 seconds ago is drawn again, one pass at a time (`KEPT_OLD`);
+- a load, a new area, a new zoom or a closed window: all of it.
+
+Only the passes of a flip are kept. A tick can fall while the game puts away pieces of the ground, and a pass of that moment has blank
+squares in the walls. The first 16 columns of a view are not kept either: the game leaves out part of a wall there.
+
+A scroll by the screen's edge, median and p95 between flips (Linux container, one game at a time):
+
+| | before | now |
+|---|---|---|
+| Shattered Lands' pens, 2× | 57 / 86 ms | 16 / 30 ms |
+| Shattered Lands' pens, 3× | 42 / 86 ms | 15 / 36 ms |
+| Wake of the Ravager's Tyr, 2× | 34 to 42 / 57 ms | 21 / 37 ms |
+| Wake of the Ravager's Tyr, 3× | 29 / 54 ms | 17 / 36 ms |
+
+The original view steps every 14.3 ms. `DS_WIDE_KEPT=0` draws as before; `DS_WIDE_KEPT=2` forgets nothing, so that
+`DS_WIDE_CHECK_STALE=1` can be seen to find what it should. `DS_WIDE_FILM=file` with `DS_WIDE_FILM_FROM` and `_TO` (seconds) writes the wide picture
+60 times a second in a headless run, raw 1920×1080 BGRA (`runtime/wide_film.h`). Test: `tests/wide_kept.c`.
+
 ## Figures in the outer map
 
 With the camera still, Shattered Lands flips its pages only about every
