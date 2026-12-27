@@ -75,6 +75,34 @@ void window_margin(const WindowStack *stack, const uint32_t *palette, const uint
         if (mask[i] && !boxed[i] && palette[live[i]] & 0xffffff) mask[i] = 0;
 }
 
+/* What still stands alone in box B's shadow (its right and bottom DEEP pixels), joined to neither the window nor
+ * another one: the map, changed since the last picture without a window (a fighter's hair, by END MOVE). */
+static void drop_scraps(PanelRect b, int deep, uint8_t *mask)
+{
+    static uint8_t kept[64000];
+    static uint16_t queue[64000];
+    int right = b.x+b.w-1, foot = b.y+b.h-1;
+    unsigned head = 0, tail = 0;
+    memset(kept, 0, sizeof kept);
+    for (int y = 0; y < 200; y++) for (int x = 0; x < 320; x++) {
+        int inside = x >= b.x && x <= right && y >= b.y && y <= foot;
+        if (mask[y*320+x] == 1 && !(inside && (x >= right-deep || y >= foot-deep)))
+            kept[y*320+x] = 1, queue[tail++] = (uint16_t)(y*320+x);
+    }
+    while (head < tail) {
+        int at = queue[head++], x = at % 320;
+        int next[4] = { x > 0 ? at-1 : -1, x < 319 ? at+1 : -1, at >= 320 ? at-320 : -1, at < 63680 ? at+320 : -1 };
+        for (int k = 0; k < 4; k++)
+            if (next[k] >= 0 && mask[next[k]] == 1 && !kept[next[k]])
+                kept[next[k]] = 1, queue[tail++] = (uint16_t)next[k];
+    }
+    for (int y = b.y; y <= foot; y++) for (int x = b.x; x <= right; x++) {
+        int at = y*320+x;
+        if (mask[at] != 1 || kept[at]) continue;
+        mask[at] = (x > b.x && mask[at-1] == 2) || (x < right && mask[at+1] == 2) || (y > b.y && mask[at-320] == 2) ? 2 : 0;
+    }
+}
+
 /* The games' own shadow in box B: pure black, from the box's right and bottom sides inwards. Only a box that leaves
  * the map in the corners its shadow is moved from (top right, bottom left) holds one. */
 static void shade_box(PanelRect b, const uint32_t *palette, const uint8_t *live, uint8_t *mask)
@@ -104,6 +132,7 @@ static void shade_box(PanelRect b, const uint32_t *palette, const uint8_t *live,
             queue[tail++] = (uint16_t)n;
         }
     }
+    if (tail) drop_scraps(b, DEEP, mask);
 }
 
 void window_shade(const WindowStack *stack, const uint32_t *palette, const uint8_t *live, uint8_t *mask)

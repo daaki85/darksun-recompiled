@@ -118,6 +118,12 @@ int main(void)
     window_shade(&one, palette, menu, shown);
     assert(shown[80*320+135] == 2 && shown[95*320+100] == 2 && shown[99*320+139] == 2);
     assert(!shown[60*320+139] && !shown[99*320+60] && shown[70*320+100] == 1 && shown[82*320+80] == 1);
+    /* (a scrap of the map that has changed there, alone in the shadow and in the free corner: a fighter's hair) */
+    menu[68*320+134] = menu[69*320+134] = menu[70*320+134] = menu[71*320+134] = 201;
+    window_mask(&one, menu, map_before, shown);
+    window_shade(&one, palette, menu, shown);
+    assert(!shown[68*320+134] && !shown[69*320+134] && shown[70*320+134] == 2 && shown[71*320+134] == 2);
+    assert(shown[70*320+100] == 1 && shown[80*320+129] == 1 && shown[89*320+100] == 1);
     for (int i = 0; i < 1920*1080; i++) canvas[i] = 0xff808080u;
     window_paint(canvas, palette, menu, shown);
     assert(canvas[(40+5*80)*1920+160+5*135] == 0xff404040u && canvas[(40+5*70)*1920+160+5*100] == (0xff000000u|200));

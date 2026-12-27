@@ -857,6 +857,7 @@ static int talk_box(unsigned i)
     return layout.count && top_id && (speaker(top_id) || replies(top_id)) &&
            (i==layout.count-1 || (i==0 && replies(top_id)));
 }
+static int speech_whole;    /* the speech is drawn with no arrows, all its words up */
 static int guest_column(unsigned i,PanelRegion r,int col)
 {
     /* The controls column at square 5x, its last guest pixel inside the box's bevel (the
@@ -880,7 +881,10 @@ int wide_screen_hit(int x,int y,int *gx,int *gy)
     for (unsigned i=0;i<layout.count;i++) {
         PanelRegion r=layout.regions[i];
         if (!panel_contains(r.display,x,y)) continue;
-        *gx=guest_column(i,r,x-r.display.x);
+        int col=x-r.display.x, words=r.display.w-CONVERSATION_CONTROLS_WIDTH;
+        /* (no arrows drawn: a click where they'd be is a click on the words, which goes on) */
+        if (speech_whole && talk_box(i) && i==layout.count-1 && col>=words) col=words-1;
+        *gx=guest_column(i,r,col);
         *gy=r.guest.y+(y-r.display.y)*r.guest.h/r.display.h;
         /* On a redrawn reply, the game is shown its own line of that reply: its lines sit
          * elsewhere than the redrawn ones (Shattered Lands' higher), and a point by height
@@ -2182,6 +2186,7 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *
     const uint32_t yellow=0xffffdf40,white=0xfff8f4dd;
     PanelRect speech=layout.regions[layout.count-1].display;
     speech.h=speech.h<290?speech.h:290;
+    speech_whole=0;
     if (*speech_text && (speaker(top_id) || layout.count>1)) {   /* (a reply list alone: no words over it) */
         PanelRect body={speech.x+35,speech.y+22,speech.w-CONVERSATION_CONTROLS_WIDTH-70,speech.h-42};
         static char shown[sizeof speech_text];
@@ -2189,8 +2194,10 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *
             speech_layout(shown,sizeof shown,speech_text,breaks);
             if (!*shown) break;
             if (!conversation_text(NULL,body,shown,yellow)) continue;
-            conversation_slab(dst,palette,speech);
+            /* (every word is up: the game's arrows move its own narrower box, so MORE brought the same words again) */
+            conversation_slab(dst,palette,speech,0);
             conversation_text(dst,body,shown,yellow);
+            speech_whole=1;
             break;
         }
     }
@@ -2204,7 +2211,7 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *
         PanelRect line={box.x+80,box.y+65+(int)i*40,box.w-CONVERSATION_CONTROLS_WIDTH-110,40};
         if(!conversation_text(NULL,line,choices[i],yellow)) return;
     }
-    conversation_slab(dst,palette,box);
+    conversation_slab(dst,palette,box,1);
     conversation_heading(dst,(PanelRect){box.x+30,box.y+30,box.w-CONVERSATION_CONTROLS_WIDTH-60,44},reply_title,white,0);
     uint32_t lit_ink=yellow;
     int lit=lit_reply(palette,live,pointer,layout.regions[0],&lit_ink);
