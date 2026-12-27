@@ -9,6 +9,8 @@ computer's stood, and follow a click in the game menu at once. The menu stays un
 few seconds on a slow computer. **Dev**: `calendar_awaited`, `point` in `runtime/calendar.c`, `wide_page_pointer`, `wide_page_clicked` in
 `runtime/wide.c`; `[page] up N ms after the click` in dsun.log; `tests/calendar.c`.
 
+**Tests**. The standalone BIOS test builds again and checks the wide map's scroll stop and distant pointer lookup.
+
 **Scrolling stops at the map's edge** (both games). Zoomed out, the picture stood still at the map's edge while the game scrolled on unseen, and
 scrolling back did nothing for up to a second and a half. Now the map stops there and turns back at once, with the mouse at the window's edge, the right stick
 and the wheel's drag. The middle of the picture's top or foot also scrolls straight up or down near the map's sides. **Dev**: `wide_scroll_stop`,

@@ -22,11 +22,11 @@ static void fight(int on) { mem_write16(&cpu, DATA - (ravager ? 0x47E0 - 0x3C10 
 static int follow(int *x, int *y, int ms) { clock_us += ms*1000; return wide_rim_follow(x, y); }
 
 /* The game's finder (asked about its view's corner) and its count of squares, as pointer_beyond calls them. */
-static int guest_squares;
+static int guest_squares, guest_nobody;
 static void finder_or_count(CPU *c)
 {
     int corner = !mem_read16(c, c->ss, c->sp+8) && !mem_read16(c, c->ss, c->sp+10);
-    if (corner && mem_read16(c, c->ss, c->sp+4)) { mem_write16(c, DATA, ravager ? 0x656F : 0x57C8, 5); c->ax = 7; }
+    if (corner && mem_read16(c, c->ss, c->sp+4)) { mem_write16(c, DATA, ravager ? 0x656F : 0x57C8, 5); c->ax = guest_nobody ? 0xFFFF : 7; }
     else c->ax = guest_squares;
 }
 
@@ -163,6 +163,15 @@ static void walked_there(void)
             cpu.sp = sp;
         }
     }
+    /* The finder passes over a thing whose picture isn't loaded yet: the one whose box is there, then. */
+    guest_nobody = 1; guest_squares = 9; pointer(2); given = GIVEN_STAND_IN;
+    mem_write16(&cpu, DATA, person+3, spot_x-8);
+    for (int loaded = 0; loaded < 2; loaded++) {
+        mem_write16(&cpu, DATA, person+(ravager ? 0x10 : 0x0F), loaded ? 5 : 0xFFFF);
+        pointer_beyond(&cpu);
+        assert(far_thing.asked && far_thing.thing == (loaded ? 0xFFFF : 7));
+    }
+    guest_nobody = 0;
     /* A look clicked out there, the map on its way: the pointer stays the clicked thing's, wherever the hand is by now. */
     guest_squares = 9; pointer(2); given = 0;
     rim.pending = rim.scroll = 1; rim.thing = 3; rim.x = cam_x + 250; rim.y = cam_y + 60;
