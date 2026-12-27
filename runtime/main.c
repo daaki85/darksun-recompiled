@@ -788,15 +788,19 @@ static const char *bundled_mod(void)
     snprintf(probe, sizeof probe, "%s/dsloader/__main__.py", root);
     return g_have_data && is_there(probe) ? root : NULL;
 }
-static int same_place(const char *a, const char *b)
+/* Are ONE and TWO the same whole path? Windows keeps the letters' case as each was typed, and doesn't look at it. */
+static int same_path(const char *one, const char *two)
 {
-    char one[1300], two[1300];
-    if (!a || !b || !really_at(a, one, sizeof one) || !really_at(b, two, sizeof two)) return 0;
 #ifdef _WIN32
     return !_stricmp(one, two);
 #else
     return !strcmp(one, two);
 #endif
+}
+static int same_place(const char *a, const char *b)
+{
+    char one[1300], two[1300];
+    return a && b && really_at(a, one, sizeof one) && really_at(b, two, sizeof two) && same_path(one, two);
 }
 /* Is ROOT, however it is named, that mod? (Not by its SOURCE.txt: the mod that came with an earlier release has one too, and holds
  * the player's files.) */
@@ -1286,7 +1290,9 @@ static int is_noted(const char *note, const char *older, const char *version)
     while (f && !done && fgets(line, sizeof line, f)) {
         size_t n = strcspn(line, "\n");              /* (one cut off as it was written is none, nor with a zero after it) */
         const char *is = version ? line : memchr(line, ' ', n);
-        done = line[n] && is && n - (size_t)(is - line) == strlen(own) && !memcmp(is, own, strlen(own));
+        int whole = line[n] && is && n - (size_t)(is - line) == strlen(own);
+        line[n] = 0;
+        done = whole && same_path(is, own);
     }
     if (f) fclose(f);
     return done;
@@ -1324,7 +1330,7 @@ static int older_mods(const char *root, const char *to, const char *note, const 
         char probe[1400];
         int here = 0, known = 0;
         /* (Windows gives a whole path to a folder that isn't there too: one that dsun.ini names, its drive off, was asked about by its name's version) */
-        if (!really_at(all[i].at, one.at, sizeof one.at) || !strcmp(one.at, here_now) || !is_there(one.at)) continue;
+        if (!really_at(all[i].at, one.at, sizeof one.at) || same_path(one.at, here_now) || !is_there(one.at)) continue;
         /* (its version, if it can't be read, is in the name it has here, which may be a link) */
         one.same = 0;
         if (!older_than(one.at, root, one.version, ours) && !older_than(all[i].at, root, one.version, ours)) {
@@ -1334,7 +1340,7 @@ static int older_mods(const char *root, const char *to, const char *note, const 
         }
         one.last = last && same_place(last, one.at);
         if (!one.last && is_noted(note, one.at, one.version)) continue;
-        for (int k = 0; k < n; k++) known |= !strcmp(found[k].at, one.at);
+        for (int k = 0; k < n; k++) known |= same_path(found[k].at, one.at);
         if (known) continue;
         sscanf(one.version, "%d.%d.%d", &one.v[0], &one.v[1], &one.v[2]);
         one.changed = last_changed(one.at);
@@ -1360,7 +1366,7 @@ static const char *carry_older_mod(const OlderMod *it, const OlderMod *others, i
     for (int i = -1; i < n; i++) {
         const OlderMod *one = i < 0 ? it : &others[i];
         char *hex = done_line[i + 1];
-        if (i >= 0 && !strcmp(one->at, it->at)) continue;
+        if (i >= 0 && same_path(one->at, it->at)) continue;
         note_line(one->at, one->version, line, sizeof line);
         hex[0] = 0;
         for (size_t c = 0; line[c]; c++) snprintf(hex + 2 * c, 3, "%02x", (unsigned char)line[c]);
