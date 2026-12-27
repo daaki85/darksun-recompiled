@@ -675,18 +675,19 @@ jobs:
           for variant in baseline all-O1 candidate; do
             cp -R rel/darksun-recompiled "$tmp/$variant"
           done
-          for tool in build_game.py build_image.py helper_symbols.py find_funcs.py; do
+          for tool in build_game.py build_compiler.py build_progress.py build_image.py helper_symbols.py find_funcs.py; do
+            git cat-file -e "$base:tools/$tool" 2>/dev/null || continue   # (a base from before build_game.py was split)
             git show "$base:tools/$tool" > "$tmp/baseline/builder/tools/$tool"
           done
           # Change only the unused drivers' flag in this disposable release copy.
-          python - "$tmp/all-O1/builder/tools/build_game.py" <<'PYTHON'
+          python - "$tmp/all-O1/builder/tools/build_compiler.py" <<'PYTHON'
           from pathlib import Path
           import sys
           p = Path(sys.argv[1])
           source = p.read_bytes()
-          flag = b"'-Og'"
+          flag = b"return '-Og'"
           assert source.count(flag) == 1
-          p.write_bytes(source.replace(flag, b"'-O1'"))
+          p.write_bytes(source.replace(flag, b"return '-O1'"))
           PYTHON
           bench="$PWD/tools/bench_title.sh"
           game=$(cygpath -w "$PWD/game/ds1")
