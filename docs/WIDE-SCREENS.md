@@ -300,6 +300,13 @@ belongs to one launch. The Loader initializes it with `?`. The window replies wi
 it takes `PAG1` packets. A third letter tells of a game controller: none without one, `G` with one connected, `S` when
 `controllerswap=1` changes its A and B over. The window writes the word again when a controller is plugged in or taken away, and
 the Loader puts the controller's buttons on its Keys page by it.
+
+The game's thread waits in `page_hold` (`runtime/bios.c`) at a poll for interrupts while a page is up. No timer interrupt reaches the
+game, so its clock and its fights stand still; what plays by itself goes on. The music driver of *Shattered Lands* is called 120 times a second, as the
+game's own timer calls it, and the Sound Blaster's interrupts are delivered so that a sound ends where it should.
+*Wake of the Ravager*'s CD track plays from the sound device's side and needs nothing. A page waits up to 0.2 s for a poll where an
+interrupt could be delivered; if none comes, it opens anyway, and *Shattered Lands* is silent under it.
+
 On a click the Loader atomically replaces those bytes with a packet. All its numbers are little-endian:
 
 - `PAG1`; a byte each for wide mode, an answer (below), the first page and the number of pages (64 at most);

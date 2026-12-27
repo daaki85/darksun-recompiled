@@ -232,9 +232,46 @@ void irq_if_on(CPU *cpu)
     if ((cpu->flags & FLAG_IF) && g_irq_pending && !g_in_irq) irq_poll(cpu);
 }
 
+/* The game still under one of the Loader's pages (calendar.c). Only what plays by itself goes on: the music's
+ * driver is called as often as the game's timer would call it, and the Sound Blaster's interrupts are delivered,
+ * so a sound that had begun plays to its end. The game's own timers get nothing: its clock, its fights and its
+ * creatures are where they were. */
+static void page_hold(CPU *cpu)
+{
+    static int held;
+    int open = !g_in_irq && (cpu->flags & FLAG_IF);
+    if (held || !calendar_hold(open)) return;
+    held = 1;
+    int music = open && ail_music_plays();
+    uint64_t from = host_us(), due = from, strike = g_pit_last;
+    unsigned owed = g_pit_owed, struck = g_irq_pending & 1;
+    while (calendar_hold(open)) {
+        host_sleep_us(1000);
+        uint64_t now = host_us();
+        if (now > due + PIT_CATCH_UP) due = now;         /* (the computer asleep: not made up for in a burst) */
+        for (; music && due <= now; due += 1000000 / AIL_MUSIC_HZ) {
+            CPU saved = *cpu;                            /* (as an interrupt's: interrupts off, all put back) */
+            g_in_irq++;
+            cpu->flags &= ~(FLAG_IF | FLAG_TF);
+            ail_serve_music(cpu);
+            g_in_irq--;
+            *cpu = saved;
+        }
+        if (open && (g_irq_pending & 1u << SB_IRQ) && !(g_pic_mask & 1u << SB_IRQ)) {
+            __atomic_fetch_and(&g_irq_pending, ~(1u << SB_IRQ), __ATOMIC_SEQ_CST);
+            hw_interrupt(cpu, 0x08 + SB_IRQ);
+        }
+    }
+    /* The timer as it was: no strike is owed for the time under the page. (The polls in the driver's code count them.) */
+    g_pit_last = strike ? strike + (host_us() - from) : 0;
+    g_pit_owed = owed;
+    if (!struck) __atomic_fetch_and(&g_irq_pending, ~1u, __ATOMIC_SEQ_CST);
+    held = 0;
+}
+
 void irq_poll(CPU *cpu)
 {
-    if (!wide_drawing) calendar_wait();
+    if (!wide_drawing) page_hold(cpu);
     pit_update();
     static unsigned polls, no_if, in_irq, had0; static uint64_t last;   /* DS_TRACE_IRQ: a line a second */
     static int dbg = -1; if (dbg < 0) dbg = getenv("DS_TRACE_IRQ") != NULL;

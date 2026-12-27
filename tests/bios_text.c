@@ -56,7 +56,11 @@ int recomp_dispatch(CPU *cpu, unsigned seg, unsigned off) { return 0; }
 static uint64_t clock_us;
 uint64_t host_us(void) { return clock_us; }
 void host_sleep_us(unsigned us) {}
-void calendar_wait(void) {}
+static int page;                                        /* the polls a page of the Loader's stays open for */
+static int calls, served_in_irq;
+int calendar_hold(int open) { (void)open; if (page <= 0) return 0; clock_us += 1000; page--; return 1; }
+int ail_music_plays(void) { return 1; }
+void ail_serve_music(CPU *cpu) { calls++; served_in_irq += !(cpu->flags & FLAG_IF); cpu->ax = 0xDEAD; }
 int calendar_active(void) { return 0; }
 int host_key_pop(uint16_t *word, int peek) { return 0; }
 uint8_t host_scancode(void) { return 0; }
@@ -289,6 +293,15 @@ int main(void)
     assert(n >= 119 && n <= 121);
     for (int first = 1; first <= 10; first++) { n = driver_loop(1000, first); assert(n >= 980 && n <= 1001); }   /* (a second, less a poll's 20 ms) */
     for (unsigned on = 0; on < 64; on++) { n = entry_loop(on); assert(n >= 980 && n <= 1001); }
+    /* a page of the Loader's up for ten seconds in the middle of one: the game's timer misses none of its own second's
+     * strikes and is owed none for the page's, the music's driver is called 120 times a second with interrupts
+     * off, and the game finds its registers as they were */
+    n = ticks(120, 500, 1000);
+    page = 10000; calls = 0; cpu.ax = 0x1234;
+    for (int i = 0; i < 500; i++) { clock_us += 1000; irq_poll(&cpu); }
+    unsigned all = cpu.mem[0x46C] | cpu.mem[0x46D] << 8;
+    if (all < 119 || all > 121) { fprintf(stderr, "%u timer strikes over a second with a page in its middle\n", all); return 1; }
+    assert(page == 0 && calls >= 1195 && calls <= 1205 && served_in_irq == calls && cpu.ax == 0x1234);
     puts("BIOS text tests passed");
     return 0;
 }

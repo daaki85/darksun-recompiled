@@ -12,7 +12,7 @@ uint64_t host_us(void) { return (uint64_t)SDL_GetTicks() * 1000; }
 static int game(void *arg)
 {
     while (!SDL_AtomicGet(&stop)) {
-        calendar_wait();
+        while (calendar_hold(1)) SDL_Delay(2);
         SDL_AtomicIncRef(&ticks);
         SDL_Delay(1);
     }
