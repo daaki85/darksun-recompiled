@@ -39,7 +39,8 @@ MANUAL = {'Left stick, right stick pressed': 'LS, RS', 'D-pad up, right, left, d
 # The mod's sections: where, and whether the right trigger is held.
 SECTIONS = {'ON THE MAP': ('map', 0), 'HOLD RT AND PRESS': ('map', 1), 'IN A FIGHT': ('fight', 0),
             'HOLD RT IN A FIGHT': ('fight', 1), 'IN A WINDOW': ('window', 0), 'ON THESE PAGES': ('page', 0)}
-UNTOLD = {('map', 1, 'Back')}    # (Space, which does nothing out of a fight)
+# (Space, which does nothing out of a fight; U, which opens the screen that Up's C does)
+UNTOLD = {('map', 1, 'Back'), ('map', 1, 'Right')}
 
 
 def sent():
