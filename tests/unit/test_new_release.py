@@ -93,6 +93,11 @@ class Question(unittest.TestCase):
         with mock.patch.object(release_check, 'page', return_value=f'http://127.0.0.1:{port}/'), mock.patch.dict(os.environ, {'no_proxy': '*'}):
             self.assertIsNone(release_check.newest('darksun-recompiled'))
 
+    def test_canonical_numbers(self):
+        for version in ('00.3.1', '0.03.1', '0.3.01'):
+            self.assertIsNone(release_check.numbers(version))
+            self.assertIsNone(release_check.in_address('darksun-recompiled', PAGE + 'v' + version + '-alpha'))
+
     def test_only_a_newer_one_is_told(self):
         for there, mine, told in (('0.3.2', '0.3.1', '0.3.2'), ('0.3.1', '0.3.1', None), ('0.3.0', '0.3.1', None), ('0.10.0', '0.9.9', '0.10.0'),
                                   (None, '0.3.1', None), ('0.3.2', 'mine', None)):
@@ -215,9 +220,18 @@ class Picker(unittest.TestCase):
         self.assertEqual(self.told(), '0')
         self.assertFalse((self.program / 'builder/tools/release_check.py.asked').exists())
 
+    def test_bad_installed_version_never_asks(self):
+        (self.program / 'builder/version.txt').write_bytes(b'0.3.1-extra\n')
+        self.start("open(__file__ + '.asked', 'w')\n" + self.NEWS)
+        self.tool('key', 'Return')
+        self.assertIsNone(self.told())
+        self.assertFalse((self.program / 'builder/tools/release_check.py.asked').exists())
+
     def test_no_answer_is_no_line_and_no_wait(self):
         """No internet, a broken program, one that never ends, and answers that are no version."""
-        for answer in ('', 'raise SystemExit(1)', "print('9.9.9' * 20)", "print('<b>9.9</b>')", 'import time\ntime.sleep(600)',
+        for answer in ("print('0.3.2.4')", "print('0.3.2-alpha')", "print('0.03.2')", "print('+0.3.2')",
+                       "print('0.3.2\\x00extra')", "print('0.3.2\\n0.3.3')", "print('0.3.12345')",
+                       '', 'raise SystemExit(1)', "print('9.9.9' * 20)", "print('<b>9.9</b>')", 'import time\ntime.sleep(600)',
                        "import sys, time\nsys.stdout.write('0.3.')\nsys.stdout.flush()\ntime.sleep(600)"):
             with self.subTest(answer=answer):
                 (self.program / 'obsidian-edition/told.json').unlink(missing_ok=True)

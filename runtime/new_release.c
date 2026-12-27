@@ -99,6 +99,25 @@ static int more(char *to, int room)             /* what is there to read: its le
 #endif
 }
 
+/* The helper prints one canonical number, optionally followed by LF or CRLF.
+ * Check the byte count too, so even a zero byte cannot hide a suffix. */
+int release_version_length(const char *s, int length)
+{
+    if (length && s[length-1] == '\n') {
+        length--;
+        if (length && s[length-1] == '\r') length--;
+    }
+    int at = 0;
+    for (int part = 0; part < 3; part++) {
+        if (part && (at == length || s[at++] != '.')) return 0;
+        int start = at;
+        while (at < length && s[at] >= '0' && s[at] <= '9') at++;
+        int digits = at - start;
+        if (!digits || digits > 4 || (digits > 1 && s[start] == '0')) return 0;
+    }
+    return at == length ? length : 0;
+}
+
 const char *new_release_known(void)
 {
     static char version[16];
@@ -108,10 +127,10 @@ const char *new_release_known(void)
         if (n > 0) g_got += n;
         if (n > 0 && g_got < (int)sizeof g_answer - 1) continue;
         new_release_forget();
-        unsigned a, b, c;
-        g_answer[g_got] = 0;
-        if (n < 0 && sscanf(g_answer, "%4u.%4u.%4u", &a, &b, &c) == 3) {
-            snprintf(version, sizeof version, "%u.%u.%u", a, b, c);
+        int length = n < 0 ? release_version_length(g_answer, g_got) : 0;
+        if (length) {
+            memcpy(version, g_answer, length);
+            version[length] = 0;
             fprintf(stderr, "[main] a newer version is out: %s\n", version);
         }
     }

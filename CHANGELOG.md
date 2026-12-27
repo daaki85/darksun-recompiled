@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Fixed** (Obsidian Edition #1863). The start screen ignores malformed release numbers, including a fourth number,
+extra text after the version and leading zeroes. A bad answer no longer hides the Loader's own check.
+
 **The Journal, the calendar, the world map and the Keys page** (both games): they show the game's own pointer, where a plain white arrow of the
 computer's stood, and follow a click in the game menu at once. The menu stays until the page is there; the map came back between them, for a
 few seconds on a slow computer. **Dev**: `calendar_awaited`, `point` in `runtime/calendar.c`, `wide_page_pointer`, `wide_page_clicked` in
