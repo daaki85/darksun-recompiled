@@ -3199,10 +3199,13 @@ static void pointer_beyond(CPU *cpu)
     int beyond = given == GIVEN_STAND_IN && mouse_known && map.ready && !fallback &&
                  mouse_wx >= 0 && mouse_wy >= 0 && mouse_wx < WIDE_OUTPUT_W && mouse_wy < WIDE_OUTPUT_H;
     int x = world_left + zoom_to_crop(mouse_wx, zoom), y = world_top + zoom_to_crop(mouse_wy, zoom);
-    int named = beyond ? named_at(mouse_wx, mouse_wy) : -1;
+    int known = beyond ? named_at(mouse_wx, mouse_wy) : -1;
+    /* (clicked already, the map on its way there: the thing clicked, though it moves off from under the hand) */
+    int clicked = rim.pending && rim.scroll && rim.thing >= 0 && map.ready && !fallback;
+    if (clicked) { known = rim.thing; x = rim.x; y = rim.y; }
     SDL_UnlockMutex(lock);
-    if (!beyond) return;
-    uint16_t thing = named >= 0 ? (uint16_t)named : find_there(cpu, x, y);
+    if (!beyond && !clicked) return;
+    uint16_t thing = known >= 0 ? (uint16_t)known : find_there(cpu, x, y);
     if (thing != NO_THING && pointer_mode() == LOOK_POINTER && squares_off(cpu, thing) > LOOK_SQUARES) thing = NO_THING;
     /* (a bed or a haystack is nobody to the finder: a walk clicked there goes to the floor beside it) */
     if (thing == NO_THING && pointer_mode() == WALK_POINTER && thing_over(cpu, x, y) >= 0) open_spot(cpu, &x, &y);

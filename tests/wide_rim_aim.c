@@ -163,6 +163,13 @@ static void walked_there(void)
             cpu.sp = sp;
         }
     }
+    /* A look clicked out there, the map on its way: the pointer stays the clicked thing's, wherever the hand is by now. */
+    guest_squares = 9; pointer(2); given = 0;
+    rim.pending = rim.scroll = 1; rim.thing = 3; rim.x = cam_x + 250; rim.y = cam_y + 60;
+    pointer_beyond(&cpu);
+    assert(far_thing.asked && far_thing.thing == 3 && far_thing.x == 250 && far_thing.y == 60);
+    rim.pending = 0; pointer_beyond(&cpu);
+    assert(!far_thing.asked);
     cpu = before; pointer(1);
     given = 0; mouse_known = 0;
     mem_write8(&cpu, DATA, person, 0xFF);
