@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A fight in the map's corner no longer goes on behind the combat log** (both games). In the lower right corner of a map the picture can go no
+farther, and all that happened there lay under the log: the first fight at the Underdark's way in, for one. The log now goes to the left side
+while whoever acts, or the party's leader, stands under it there, and comes back once the map can scroll again. **Dev**: `log_aside`, `in_panel` in
+`runtime/wide.c`; `tests/wide_rim_panel.c`.
+
 **The wide picture stands still in play** (both games; Daaki). The games centre their small 320x200 view on whoever acts, walks, is hit or is shot at,
 and the wide picture went along each time, though it shows several times as much. Now the picture has a place of its own and the game's view roams
 within it: turns, walks, blows, arrows, spells and a click on somebody far off leave it where it is. It moves when you scroll or drag the map, press H,

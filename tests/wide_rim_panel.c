@@ -18,6 +18,29 @@ int panel_picture(int h, const uint8_t **p, int *x, int *y, int *w, int *n)
 }
 #include "../runtime/wide.c"
 
+/* The log in the way in the map's lower right corner, where the picture can go no farther: it goes to the left side, takes
+ * its clicks there, and comes back once the picture is off the map's foot; elsewhere it stays. */
+static void log_goes_aside(void)
+{
+    int x, y;
+    min_x = min_y = 0; end_x = 2048; end_y = 1568;
+    zoom = zoom_levels[0]; crop_w = zoom_crop_w(zoom); crop_h = zoom_crop_h(zoom);
+    rows = 78;
+    still_go(&still, end_x - 320, end_y - 200, 0, crop_w, crop_h);
+    int left = end_x - crop_w, top = end_y - crop_h;
+    log_aside(left + 60, top + 60);
+    assert(!log_left);                                              /* (somebody in plain view) */
+    log_aside(end_x - 60, end_y - 30);
+    assert(log_left);
+    assert(wide_mouse(100, 1000, &x, &y) && x == 136 + 20 && y == 198 - rows + (1000 - (1080 - 5*rows)) / 5);
+    log_aside(end_x - 60, end_y - 30);
+    assert(log_left);                                               /* (it doesn't go to and fro) */
+    still_go(&still, 600, 500, 0, crop_w, crop_h);
+    log_aside(700, 600);
+    assert(!log_left);
+    rows = 0;
+}
+
 /* What wide_place says of a point, without where the hand is (POINT_HAND). */
 static int point_kind(int x, int y) { return wide_place(x, y) & (POINT_STANDS_IN | POINT_OFF_LOG); }
 
@@ -56,6 +79,7 @@ int main(void)
             }
         }
     }
+    log_goes_aside();
     puts("wide rim click beside the panel tests passed");
     return 0;
 }

@@ -984,10 +984,19 @@ static int kept_strips(CPU *cpu, int left, int top, int dx, int dy, int page)
     return 1;
 }
 
+/* The combat log's panel lies in the canvas's lower right corner; in the lower left one while LOG_LEFT (log_aside). */
+static volatile int log_left;
+static int panel_x(int pw, int left) { return left ? 0 : WIDE_OUTPUT_W - 5*pw; }
+static int in_panel(int wx, int wy, int pw, int ph, int left)
+{
+    int x = panel_x(pw, left);
+    return wx >= x && wx < x + 5*pw && wy >= WIDE_OUTPUT_H - 5*ph && wy < WIDE_OUTPUT_H;
+}
+
 static int held_map_on(void);
 /* How well map spot (X,Y) can be seen with the picture's camera at AT_X, AT_Y: 0 out of the picture, 1 in it but close to
  * its edge or under the interface or the combat log, 2 well. (At the map's own edge the picture can come no nearer.) */
-static int spot_seen(int at_x, int at_y, int x, int y)
+static int spot_seen_with(int at_x, int at_y, int x, int y, int log_left)
 {
     enum { IN = 40 };
     int left = crop_origin(at_x-(crop_w-320)/2, min_x, end_x, crop_w), top = crop_origin(at_y-(crop_h-200)/2, min_y, end_y, crop_h);
@@ -997,9 +1006,22 @@ static int spot_seen(int at_x, int at_y, int x, int y)
         (cy >= crop_h-IN && top+crop_h < end_y)) return 1;
     int wx = zoom_to_canvas(cx, zoom), wy = zoom_to_canvas(cy, zoom), px, py, pw, ph;
     const uint8_t *pic;
-    if (panel_picture(200, &pic, &px, &py, &pw, &ph) && wx >= WIDE_OUTPUT_W - 5*pw && wy >= WIDE_OUTPUT_H - 5*ph) return 1;
+    if (panel_picture(200, &pic, &px, &py, &pw, &ph) && in_panel(wx, wy, pw, ph, log_left)) return 1;
     if (wx < UI_LEFT || wy < UI_TOP || wx >= UI_LEFT + 1600 || wy >= UI_TOP + 1000) return 2;
     return map.ui[(wy-UI_TOP)/5*320 + (wx-UI_LEFT)/5] ? 1 : 2;
+}
+static int spot_seen(int at_x, int at_y, int x, int y) { return spot_seen_with(at_x, at_y, x, y, log_left); }
+
+/* In the map's lower right corner the picture can go no farther, and a whole fight went on under the log (the playtests of
+ * 27 December 2026, the Underdark's way in). The log goes to the other side then, for map spot (X,Y), and comes back
+ * once the picture is off the map's foot. */
+static void log_aside(int x, int y)
+{
+    int at_x, at_y;
+    still_place(&still, &at_x, &at_y);
+    int here = spot_seen(at_x, at_y, x, y), there = spot_seen_with(at_x, at_y, x, y, !log_left);
+    int foot = crop_origin(at_y-(crop_h-200)/2, min_y, end_y, crop_h) + crop_h >= end_y;
+    if (there > here || (log_left && there == here && !foot)) log_left = !log_left;
 }
 
 /* Where the picture's camera is to go for map spot (X,Y), which is hidden or at the picture's edge (0: it is not, or can be
@@ -1033,7 +1055,10 @@ static int go_there(CPU *cpu, int x, int y, int moved, int *to_x, int *to_y)
     if (who < (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX) && thing_rest(g, who).how != THING_NOWHERE) {
         ThingPlace p = thing_place(g, who);
         int px = p.x + p.w/2, py = p.y - (int8_t)mem_read8(cpu, ds, thing_at(g, who) + (ravager ? 0x0E : 0x0D)) + p.h/2;
-        if (px >= x && py >= y && px < x+320 && py < y+200 && place_for(px, py, to_x, to_y)) return 1;
+        if (px >= x && py >= y && px < x+320 && py < y+200) {
+            if (place_for(px, py, to_x, to_y)) return 1;
+            log_aside(px, py);
+        }
     }
     return moved && place_for(x+160, y+100, to_x, to_y);
 }
@@ -1063,6 +1088,7 @@ static void place_picture(CPU *cpu, int x, int y, int region, int rezoom, int ti
                    now < hand_scrolls_till && abs(x - hand_put_x) <= ROUNDING && abs(y - hand_put_y) <= ROUNDING ? STILL_HELD :
                    held_map_on() || now < hand_scrolls_till ? STILL_HAND : STILL_GAME;
     if (tick && why != STILL_AREA) return;
+    if (why == STILL_AREA) log_left = 0;
     if (moved || why != STILL_GAME) game_moved = why == STILL_GAME;
     if (still_next(&still, x, y, why, now, crop_w, crop_h) && (game_moved || rezoom) &&
         go_there(cpu, x, y, moved || rezoom, &to_x, &to_y)) {
@@ -1384,7 +1410,7 @@ int wide_map_up(void) { return ds && g_cpu && mem_read16(g_cpu, ds, screen_offse
 static struct {
     uint8_t pixels[64000], tags[64000], panel[64000];
     uint32_t palette[256];
-    int screen, region, camera_x, camera_y, pw, ph;
+    int screen, region, camera_x, camera_y, pw, ph, log_left;
     WidePointer pointer;
     FightTexts texts;            /* the names floating over figures (fight_text.c) */
     struct { Box box; uint16_t ms; } eased[RAV_THINGS_MAX];     /* (0 ms: a figure on its way, whose dots change at once) */
@@ -1500,6 +1526,7 @@ static void publish_picture(CPU *cpu)
     const uint8_t *pic;
     int x, y;
     picture.pw = picture.ph = 0;
+    picture.log_left = log_left;
     if (panel_picture(200, &pic, &x, &y, &picture.pw, &picture.ph))
         memcpy(picture.panel, pic, picture.pw * picture.ph);
     fight_text_read(cpu, things(cpu), fight_on(), &picture.texts);
@@ -2693,7 +2720,7 @@ static void draw_fallback(uint32_t *rgba, const uint32_t *pal, const uint8_t *li
  * A busy lock repeats all three, even if the game has since resized the log.
  * The retained map and the pixels used to identify windows never contain it. */
 static struct {
-    int w, h;
+    int w, h, x;                    /* (X: its left on the canvas) */
     uint8_t pixels[320*200];
 } display_panel;
 
@@ -2701,6 +2728,7 @@ static void select_panel(int on_map)
 {
     display_panel.w = on_map ? picture.pw : 0;
     display_panel.h = on_map ? picture.ph : 0;
+    display_panel.x = panel_x(display_panel.w, picture.log_left);
     memcpy(display_panel.pixels, picture.panel, display_panel.w * display_panel.h);
 }
 
@@ -2711,7 +2739,7 @@ static void draw_panel(uint32_t *rgba)
     if (!w || !h) return;
     for (int y = 0; y < h; y++) {
         const uint8_t *src = display_panel.pixels + y*w;
-        uint32_t *row = rgba + (WIDE_OUTPUT_H - 5*(h-y))*WIDE_OUTPUT_W + WIDE_OUTPUT_W - 5*w;
+        uint32_t *row = rgba + (WIDE_OUTPUT_H - 5*(h-y))*WIDE_OUTPUT_W + display_panel.x;
         for (int x = 0; x < w; x++) {
             uint32_t colour = report_palette[src[(x%4)*(w/4) + x/4]];
             for (int i = 0; i < 5; i++) row[5*x+i] = colour;
@@ -2754,7 +2782,8 @@ static void draw_texts(uint32_t *rgba, const uint32_t *pal, int gx, int gy)
     TextBox keep_off[TEXT_KEEP_OFF], place[TEXT_SLOTS];
     int n = 0;
     if (display_panel.w && display_panel.h)
-        keep_off[n++] = (TextBox){WIDE_OUTPUT_W - 5*display_panel.w, WIDE_OUTPUT_H - 5*display_panel.h, WIDE_OUTPUT_W, WIDE_OUTPUT_H};
+        keep_off[n++] = (TextBox){display_panel.x, WIDE_OUTPUT_H - 5*display_panel.h,
+                                  display_panel.x + 5*display_panel.w, WIDE_OUTPUT_H};
     n += interface_boxes(keep_off + n, TEXT_KEEP_OFF - n);
     int scale = (zoom + 2) / 4;
     fight_text_place(&picture.texts, (TextView){world_left*64 - gx, world_top*64 - gy, zoom}, scale,
@@ -3000,7 +3029,7 @@ static void panel_background(uint32_t *rgba, int restore)
 {
     int w = 5*display_panel.w, h = 5*display_panel.h;
     for (int y = 0; y < h; y++) {
-        uint32_t *row = rgba + (WIDE_OUTPUT_H-h+y)*WIDE_OUTPUT_W + WIDE_OUTPUT_W-w;
+        uint32_t *row = rgba + (WIDE_OUTPUT_H-h+y)*WIDE_OUTPUT_W + display_panel.x;
         if (restore) memcpy(row, panel_under+y*w, w*sizeof *row);
         else memcpy(panel_under+y*w, row, w*sizeof *row);
     }
@@ -3066,8 +3095,7 @@ int wide_zoom_wheel(int steps, int wx, int wy)
     if (!lock || !steps) return 0;
     const uint8_t *pic;
     int px, py, pw, ph;
-    if (wx >= 0 && wy >= 0 && panel_picture(200, &pic, &px, &py, &pw, &ph) &&
-        wx >= WIDE_OUTPUT_W - 5*pw && wy >= WIDE_OUTPUT_H - 5*ph) return 0;
+    if (wx >= 0 && wy >= 0 && panel_picture(200, &pic, &px, &py, &pw, &ph) && in_panel(wx, wy, pw, ph, log_left)) return 0;
     if (!window_lock()) return 0;
     int on_map = !fallback && map.ready && !wide_screen_open();
     SDL_UnlockMutex(lock);
@@ -3949,9 +3977,9 @@ static int map_mouse(int wx, int wy, int *x, int *y)
     map.mouse_y = wy;
     map.mouse_seen = 1;
     SDL_UnlockMutex(lock);
-    if (panel_picture(200, &pic, &px, &py, &pw, &ph) && wx >= WIDE_OUTPUT_W - 5*pw && wy >= WIDE_OUTPUT_H - 5*ph &&
-        wx < WIDE_OUTPUT_W && wy < WIDE_OUTPUT_H) {
-        *x = px + (wx - (WIDE_OUTPUT_W - 5*pw)) / 5;
+    int left = log_left;
+    if (panel_picture(200, &pic, &px, &py, &pw, &ph) && in_panel(wx, wy, pw, ph, left)) {
+        *x = px + (wx - panel_x(pw, left)) / 5;
         *y = py + (wy - (WIDE_OUTPUT_H - 5*ph)) / 5;
         given = GIVEN_PANEL;
         ptest_answer("panel");
