@@ -93,6 +93,39 @@ static void status_box(void)
     box_known = 0;
 }
 
+/* A blow's burst (a mark, BURST) over a figure that breathes: there at once and gone at once, though the figure's own
+ * dots glide from step to step (wide_ease.h). Eased with them it lost half of its 0.4 seconds to coming and going. */
+static void burst_over_breathing(void)
+{
+    enum { X = 200, Y = 100, SKIN = 7, BREATH = 9, BURST = 90, I = Y*320 + X };
+    static uint32_t pal[256];
+    static uint8_t nowhere[64000];
+    for (int i = 0; i < 256; i++) pal[i] = 0xFF000000 | i * 0x010101u;
+    int x = inset_x + X, y = inset_y + Y;
+    map.visible[y][x] = 1; map.world[y][x] = SKIN; map.ui[I] = 0;
+    night = 0; one_picture = 1; live_fallback = 0; ease_on = 1;
+    memset(overlay, 0, sizeof overlay);
+    overlay_valid = 1; overlay_x = inset_x; overlay_y = inset_y;
+    picture.eased_count = 1;
+    picture.eased[0].box = (Box){ world_left+x-8, world_top+y-8, world_left+x+8, world_top+y+8 };
+    picture.eased[0].ms = 200;
+    #define SHOWN_IN(ms) (clock_us += (ms)*1000, ease_figures(), world_pixel(x, y, pal, live_page, nowhere, 1))
+    SHOWN_IN(16); SHOWN_IN(300);
+    assert(SHOWN_IN(16) == pal[SKIN]);
+    overlay[I] = 1; overlay_colour[I] = BURST;
+    for (int i = 0; i < 24; i++) assert(SHOWN_IN(16) == pal[BURST]);
+    overlay[I] = 0;
+    assert(SHOWN_IN(16) == pal[SKIN]);
+    SHOWN_IN(16);
+    map.world[y][x] = BREATH;                                   /* (and the figure still glides) */
+    SHOWN_IN(16);
+    assert(SHOWN_IN(100) == pal[(SKIN+BREATH)/2]);
+    assert(SHOWN_IN(200) == pal[BREATH]);
+    #undef SHOWN_IN
+    map.world[y][x] = SKIN;
+    picture.eased_count = 0;
+}
+
 /* The pixels of the map that no page has drawn anew (they draw 7). */
 static int stale(void)
 {
@@ -383,6 +416,7 @@ int main(void)
         page_turns();
         close_view_edge();
         far_shadows();
+        burst_over_breathing();
         SDL_AtomicSet(&zoom_wanted, 12);
     }
     puts("wide map rest tests passed");

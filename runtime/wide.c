@@ -2046,7 +2046,18 @@ static void block(uint32_t *rgba, int x, int y, int size, uint32_t colour)
         for (int c = 0; c < size; c++) rgba[(y+r)*WIDE_OUTPUT_W+x+c] = colour;
 }
 
-/* The color of the map's dot at X, Y, by number (-1: outside the map). */
+/* The color of a mark at X, Y: what the game has put on its live page alone, such as a blow's red burst with its
+ * damage (take_overlay), or -1. */
+static inline int mark_index(int x,int y,const uint8_t *pointer)
+{
+    if (!one_picture || !overlay_valid || live_fallback) return -1;
+    int ox = x - overlay_x, oy = y - overlay_y, i = oy*320+ox;
+    /* (not where the game's pointer is now: ours is drawn there, as over the live centre) */
+    return ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[i] && (!map.ui[i] || box[i]) && !pointer[i]
+           ? overlay_colour[i] : -1;
+}
+
+/* The color of the map's dot at X, Y, by number (-1: outside the map), without the marks over it. */
 static inline int world_index(int x,int y,const uint8_t *live,const uint8_t *pointer)
 {
     int colour = map.visible[y][x] ? night ? lit[y][x] : map.world[y][x] : -1;
@@ -2054,13 +2065,6 @@ static inline int world_index(int x,int y,const uint8_t *live,const uint8_t *poi
         int i = (y-inset_y)*320 + x-inset_x;
         if (!map.ui[i] && !pointer[i] && !centre_from_pass && (!one_picture || live_fallback))
             colour = live[i];
-    }
-    if (one_picture && overlay_valid && !live_fallback) {
-        int ox = x - overlay_x, oy = y - overlay_y;
-        /* (not where the game's pointer is now: ours is drawn there, as over the live centre) */
-        int i = oy*320+ox;
-        if (ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[i] && (!map.ui[i] || box[i]) && !pointer[i])
-            colour = overlay_colour[i];
     }
     return colour;
 }
@@ -2102,8 +2106,11 @@ static void ease_figures(void)
 
 static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t *live,const uint8_t *pointer,int ease)
 {
-    int index = world_index(x, y, live, pointer);
-    return index < 0 ? 0xFF000000 : !ease || !ease_time[y][x] ? pal[index] :
+    /* (a mark is there at once and gone at once: a blow's burst lasts 0.4 seconds, and eased like the standing figure
+     * under it, it was half gone before it had come) */
+    int index = mark_index(x, y, pointer), marked = index >= 0;
+    if (!marked) index = world_index(x, y, live, pointer);
+    return index < 0 ? 0xFF000000 : marked || !ease || !ease_time[y][x] ? pal[index] :
         ease_dot(&eased_dots[y][x], (uint8_t)index, ease_time[y][x]*4u, ease_now, ease_picture, pal);
 }
 
