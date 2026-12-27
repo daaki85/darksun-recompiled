@@ -413,13 +413,13 @@ unsigned conversation_stone_pixel(PanelRect r,int x,int y)
     return slab[sy*320+sx];
 }
 
-void conversation_slab(uint32_t *dst,const uint32_t *pal,PanelRect r)
+void conversation_slab(uint32_t *dst,const uint32_t *pal,PanelRect r,int controls)
 {
     for(int y=0;y<r.h;y++){
         for(int x=0;x<r.w;x++){
             /* Leave the arrow controls live inside the bevel. The cap uses
              * the original stone, including its transparent corner pixels. */
-            if(x>=r.w-CONVERSATION_CONTROLS_WIDTH && x<r.w-20 &&
+            if(controls && x>=r.w-CONVERSATION_CONTROLS_WIDTH && x<r.w-20 &&
                y>=20 && y<r.h-20) continue;
             unsigned index=conversation_stone_pixel(r,x,y);
             if(index) dst[(r.y+y)*WIDE_OUTPUT_W+r.x+x]=pal[index];
@@ -627,9 +627,14 @@ int creation_art_load(int sequel,int mod,uint8_t stone[320*200],uint8_t patch[90
     return loaded>0;
 }
 
+int conversation_text_sized(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,int scale)
+{
+    return wrapped_text(dst,r,text,ink,scale,0);
+}
+
 int conversation_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink)
 {
-    return wrapped_text(dst,r,text,ink,r.h<45?4:5,0);
+    return conversation_text_sized(dst,r,text,ink,r.h<45?4:5);
 }
 
 void conversation_heading(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,int inventory)

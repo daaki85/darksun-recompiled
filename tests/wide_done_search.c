@@ -85,8 +85,27 @@ static void pressed_twice(int seq)
     assert(wide_creation_press(x, y, 1));                        /* (the board's own, not passed on) */
     assert(!run_kind && npicks[PICK_SPELLS] == 1);
     own_window = 0;
-    assert(wide_creation_press(x, y, 1) && run_kind == PICK_SPELLS + 1 && !npicks[PICK_SPELLS]);   /* later: anew */
+    assert(wide_creation_press(x, y, 1) && run_kind == PICK_SPELLS + 1);   /* later: anew */
     run_kind = 0; active = 0;
+}
+
+/* A window left before its last pick: the new picks are given up; the ones made before stay if they were all there */
+static void left_early(int kind)
+{
+    memset(due, 0, sizeof due);
+    due[kind][0] = 3;
+    npicks[kind] = 0;
+    picks_begin(kind);
+    picks[kind][npicks[kind]++] = 7;
+    assert(!picks_end(kind) && npicks[kind] == 0);
+    picks_begin(kind);
+    for (int i = 0; i < 3; i++) picks[kind][npicks[kind]++] = 10 + i;
+    assert(picks_end(kind) && npicks[kind] == 3);
+    picks_begin(kind);
+    assert(!npicks[kind]);
+    picks[kind][npicks[kind]++] = 7;
+    assert(!picks_end(kind) && npicks[kind] == 3 && picks[kind][0] == 10 && picks[kind][2] == 12);
+    npicks[kind] = 0;
 }
 
 /* The board's own spells window opens at its highest level and the program clicks LEVEL down to the turn's. The game
@@ -117,7 +136,9 @@ static void own_page(int seq, int dead, int right)
 
 int main(void)
 {
-    for (int seq = 0; seq < 2; seq++) { run(seq, 1000); run(seq, 32000); pressed_twice(seq);
+    for (int seq = 0; seq < 2; seq++) { run(seq, 1000); run(seq, 32000); left_early(PICK_POWERS);
+    left_early(PICK_SPELLS);
+    pressed_twice(seq);
         own_page(seq, 0, 1); own_page(seq, 12, 1); own_page(seq, 1000, 0); own_page(seq, 0, 1); }
     puts("wide DONE search tests passed");
     return 0;
