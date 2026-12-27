@@ -5,7 +5,8 @@ What changed, newest first. The dates are the commits'.
 ## Unreleased
 
 **A game's first build takes half the time, and much less on a computer with little memory free** (both games). On four cores here,
-*Shattered Lands* with the mod went from 3:08 to 1:36 and *Wake of the Ravager* with it from 2:39 to 1:38. On a ROG Ally it had taken 14 minutes,
+*Shattered Lands* with the mod went from 3:08 to 1:36 and *Wake of the Ravager* with it from 2:39 to 1:38 (on GitHub's Windows machines, no two quite
+alike, from 6:57 to 3:31 and from 4:16 to 1:56). On a ROG Ally it had taken 14 minutes,
 because the builder compiled one file at a time from start to end. It had counted how many of the biggest files would fit in the free memory, once, and with
 less than about 6 GB free the answer was one. Now it asks again as each file ends, and 5 GB holds nine at a time. The files are smaller too, and
 the compiler no longer spends minutes on empty data that old lists had named as routines. A game already built is not built again.
