@@ -19,7 +19,6 @@
 #include <string.h>
 
 #define SB_BASE 0x220
-#define SB_IRQ  5
 #define SB_DMA  1
 /* Room for the replies not read yet: E3h's, the longest, is 45 bytes (eight came round on its first ones and
  * left "992." and a zero). A power of two, for the ring's mask. */

@@ -1,6 +1,7 @@
 /* The Loader's pages over the paused game: the Merchants' Calendar, the world map and the like. The Loader
  * publishes them in one packet, and the SDL thread owns the modal screen and all navigation. The game
- * thread parks before its next timer poll and needs no Loader to exit. */
+ * thread parks at a timer poll, where it only keeps the music going (bios.c, page_hold), and needs no
+ * Loader to exit. */
 #include "wide.h"
 #include "calendar.h"
 #include "titlebar.h"
@@ -22,11 +23,19 @@ int calendar_active(void)
     return SDL_AtomicGet(&pause_state) == PAUSED;
 }
 
-void calendar_wait(void)
+/* The game's thread, at a poll: does a page want the game still? The game is still from the first yes to the
+ * first no. OPEN: an interrupt could be delivered here, so the music can be kept going meanwhile. A poll that
+ * is not lets the game run on to one that is, but for ANYWHERE_US at most: the page comes up all the same. */
+enum { ANYWHERE_US = 200000, GIVE_UP_US = 500000 };
+static uint64_t requested_at;
+
+int calendar_hold(int open)
 {
-    if (!SDL_AtomicGet(&pause_state)) return;
+    int state = SDL_AtomicGet(&pause_state);
+    if (state == RUNNING) return 0;
+    if (state == REQUESTED && !open && host_us() - requested_at < ANYWHERE_US) return 0;
     SDL_AtomicCAS(&pause_state, REQUESTED, PAUSED);
-    while (SDL_AtomicGet(&pause_state) == PAUSED) SDL_Delay(2);
+    return calendar_active();
 }
 
 /* "W" or "C" (wide or 4:3), all an older Loader reads, then "P": PAG1 packets are taken too. */
@@ -306,8 +315,9 @@ void calendar_poll(SDL_Renderer *ren, TitleBar *bar)
     if (book && !book->answer) {             /* (an answer that comes after its screen was closed is dropped) */
         SDL_Texture *tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STATIC, w, h);
         if (tex) {
+            requested_at = host_us();
             SDL_AtomicSet(&pause_state, REQUESTED);
-            uint64_t until = host_us() + 500000;
+            uint64_t until = requested_at + GIVE_UP_US;
             while (SDL_AtomicGet(&pause_state) == REQUESTED && host_us() < until) SDL_Delay(1);
             if (SDL_AtomicGet(&pause_state) == PAUSED) display(bar, ren, tex, book, wide, w, h);
             SDL_AtomicSet(&pause_state, RUNNING);

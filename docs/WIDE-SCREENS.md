@@ -296,6 +296,13 @@ window shows over the paused game. The Loader handles a click on the date in the
 mod's game menu. It reads the character creation art and font from the installed game. A private file named by `DS_CALENDAR`
 belongs to one launch. The Loader initializes it with `?`. The window replies with `W` for 480×270 or `C` for 320×200, then `P`:
 it takes `PAG1` packets.
+
+The game's thread waits in `page_hold` (`runtime/bios.c`) at a poll for interrupts while a page is up. No timer interrupt reaches the
+game, so its clock and its fights stand still; what plays by itself goes on. The music driver of *Shattered Lands* is called 120 times a second, as the
+game's own timer calls it, and the Sound Blaster's interrupts are delivered so that a sound ends where it should.
+*Wake of the Ravager*'s CD track plays from the sound device's side and needs nothing. A page waits up to 0.2 s for a poll where an
+interrupt could be delivered; if none comes, it opens anyway, and *Shattered Lands* is silent under it.
+
 On a click the Loader atomically replaces those bytes with a packet. All its numbers are little-endian:
 
 - `PAG1`; a byte each for wide mode, an answer (below), the first page and the number of pages (64 at most);

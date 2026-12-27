@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The music plays on under the Journal, the calendar, the Keys page and the world map** (*Shattered Lands*, with the mod).
+It stopped as one of them opened and came back as it closed: the page holds the whole game still, its music's driver too. The driver is
+now called on the game's behalf while the page is up, and a sound that had begun plays to its end. Nothing else moves: the game's
+clock and its fights stand still, as before. *Wake of the Ravager* plays its music from the CD, which
+already went on. **Dev**: `page_hold` in `runtime/bios.c`, `ail_serve_music` in `runtime/aildrv.c`,
+`calendar_hold` in `runtime/calendar.c`; [WIDE-SCREENS](docs/WIDE-SCREENS.md#the-loaders-pages).
+
 **A test of the link with the mod**: the checks fail when this program and the Obsidian Edition no longer agree on where the
 helper's header has its fields, what the Loader's private files hold, or which switches it sets (`tests/unit/test_mod_contract.py`,
 no game needed). Such a mismatch showed only in play, as names over figures or the night's colours gone.
