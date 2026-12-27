@@ -15,6 +15,7 @@
 #include "wide_view.h"
 #include "wide_ease.h"
 #include "wide_kept.h"
+#include "wide_still.h"
 #include "wide_fade.h"
 #include "host_names.h"
 #include <SDL.h>
@@ -42,6 +43,12 @@ static Button button;
 static inline int on_button(int x, int y) { return button.on && x >= button.x0 && x < button.x1 && y >= button.y0 && y < button.y1; }
 /* The guest viewport moves within the host viewport at a world boundary. */
 static int world_left, world_top, inset_x = 160, inset_y = 80;
+/* The picture's own camera (wide_still.h). DS_WIDE_STILL=0: the game's, as before. */
+static StillView still;
+static int still_on = 1;
+enum { FOLLOW_US = 500000 };
+static uint64_t hand_scrolls_till, follow_till;     /* (the player scrolls the map now; asked to see what the game shows) */
+static volatile int overhead_click;                 /* (the overhead map takes a click: the next centring is the player's) */
 static int zoom_tick_failed;   /* a zoom a tick could not draw (zoom_when_still): the next flip does */
 static unsigned refresh_quadrant;
 static int pages;
@@ -297,6 +304,8 @@ void wide_init(void)
     native_sprites = ravager && !getenv("DS_RAV_REFERENCE");
     stats = getenv("DS_WIDE_STATS") != NULL;
     check_stale = getenv("DS_WIDE_CHECK_STALE") != NULL;
+    const char *stands = getenv("DS_WIDE_STILL");
+    if (stands) still_on = atoi(stands) != 0;
     const char *glide = getenv("DS_WIDE_GLIDE");
     glide_on = !(glide && !strcmp(glide, "0"));
     const char *keeps = getenv("DS_WIDE_KEPT");
@@ -488,7 +497,8 @@ static void draw_centre(CPU *cpu, int x, int y, int page)
     render_world_page(cpu, x, y, page, native_sprites, pixels);
     pages++;
     centre_passes++;
-    put_page(pixels, x, y, x, y, x-world_left, y-world_top);
+    int wx = x > world_left ? x : world_left, wy = y > world_top ? y : world_top;    /* (its part in the picture) */
+    put_page(pixels, x, y, wx, wy, wx-world_left, wy-world_top);
 }
 
 /* Keep the crop inside the world; a world smaller than the crop sits in its middle. */
@@ -859,6 +869,7 @@ static void take_overlay(void)
     for (int i = 0; i < 64000; i++) {
         int cx = i % 320 + inset_x, cy = i / 320 + inset_y;
         overlay[i] = 0;
+        if (cx < 0 || cy < 0 || cx >= crop_w || cy >= crop_h) continue;      /* (the game's view reaches past the picture) */
         if (!tags[i] && map.visible[cy][cx] && box_mark(i, shown[i])) { overlay[i] = 1; overlay_colour[i] = shown[i]; }
         if (map.ui[i] || tags[i] || !map.visible[cy][cx]) continue;
         seen++;
@@ -886,6 +897,7 @@ static void take_overlay(void)
         fprintf(f, "P6 640 200 255\n");
         for (int r = 0; r < 200; r++) for (int half = 0; half < 2; half++) for (int c = 0; c < 320; c++) {
             int i = r*320+c;
+            if (half && (r+inset_y < 0 || c+inset_x < 0 || r+inset_y >= crop_h || c+inset_x >= crop_w)) { fwrite("\0\0", 1, 3, f); continue; }
             unsigned v = half ? (night ? lit[r+inset_y][c+inset_x] : map.world[r+inset_y][c+inset_x]) : shown[i];
             uint32_t rgb = half && overlay[i] ? 0xFF00FF : world_palette[v];
             fputc(rgb>>16&255, f); fputc(rgb>>8&255, f); fputc(rgb&255, f);
@@ -969,6 +981,51 @@ static int kept_strips(CPU *cpu, int left, int top, int dx, int dy, int page)
     return 1;
 }
 
+static int held_map_on(void);
+/* Whether map spot (X,Y) can be seen in the picture as its camera stands: well inside it, and under neither the
+ * interface nor the combat log. */
+static int spot_seen(int x, int y)
+{
+    enum { IN = 40 };
+    int cx = x - crop_origin(still.x-(crop_w-320)/2, min_x, end_x, crop_w), cy = y - crop_origin(still.y-(crop_h-200)/2, min_y, end_y, crop_h);
+    if (cx < IN || cy < IN || cx >= crop_w-IN || cy >= crop_h-IN) return 0;
+    int wx = zoom_to_canvas(cx, zoom), wy = zoom_to_canvas(cy, zoom), px, py, pw, ph;
+    const uint8_t *pic;
+    if (panel_picture(200, &pic, &px, &py, &pw, &ph) && wx >= WIDE_OUTPUT_W - 5*pw && wy >= WIDE_OUTPUT_H - 5*ph) return 0;
+    if (wx < UI_LEFT || wy < UI_TOP || wx >= UI_LEFT + 1600 || wy >= UI_TOP + 1000) return 1;
+    return !map.ui[(wy-UI_TOP)/5*320 + (wx-UI_LEFT)/5];
+}
+
+/* Whether what the game shows now is in the picture: the middle of its view, when it has MOVED that there (a shot, a
+ * blow, a script's scene), and whoever acts or leads, if they are in the game's view. */
+static int whose_turn(void);
+static int shown_seen(CPU *cpu, int x, int y, int moved)
+{
+    if (moved && !spot_seen(x+160, y+100)) return 0;
+    Things g = things(cpu);
+    unsigned who = whose_turn() & 0xFFFF;
+    if (who >= (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX) || thing_rest(g, who).how == THING_NOWHERE) return 1;
+    ThingPlace p = thing_place(g, who);
+    int px = p.x + p.w/2, py = p.y - (int8_t)mem_read8(cpu, ds, thing_at(g, who) + (ravager ? 0x0E : 0x0D)) + p.h/2;
+    return px < x || py < y || px >= x+320 || py >= y+200 || spot_seen(px, py);
+}
+
+/* The picture's camera for a redraw with the game's view at X, Y (wide_still.h). REZOOM: the picture has a new size. */
+static void place_picture(CPU *cpu, int x, int y, int region, int rezoom, int tick)
+{
+    static int game_moved;              /* (its last move was the game's, not the player's) */
+    uint64_t now = host_us();
+    int moved = x != still.game_x || y != still.game_y;
+    StillWhy why = !still_on || !one_picture || map.region != region ? STILL_AREA : now < follow_till ? STILL_FOLLOW :
+                   held_map_on() || now < hand_scrolls_till ? STILL_HAND : STILL_GAME;
+    if (tick && why != STILL_AREA) return;
+    if (moved || why != STILL_GAME) game_moved = why == STILL_GAME;
+    if (still_next(&still, x, y, why, now, crop_w, crop_h) && (game_moved || rezoom) && !shown_seen(cpu, x, y, moved || rezoom)) {
+        if (stats) fprintf(stderr, "[wide-still] picture %d,%d to the game's view %d,%d\n", still.x, still.y, x, y);
+        still_go(&still, now, crop_w, crop_h);
+    }
+}
+
 static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
 {
     /* A new zoom takes effect here, on the guest thread, so the cache, its
@@ -980,8 +1037,12 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
         crop_w = zoom_crop_w(zoom);
         crop_h = zoom_crop_h(zoom);
     }
-    int left = crop_origin(x-(crop_w-320)/2, min_x, end_x, crop_w);
-    int top = crop_origin(y-(crop_h-200)/2, min_y, end_y, crop_h);
+    static int seen_x, seen_y;
+    int view_moved = x != seen_x || y != seen_y;            /* (the game's view, in the picture or with it) */
+    seen_x = x; seen_y = y;
+    place_picture(cpu, x, y, region, rezoom, tick);
+    int left = crop_origin(still.x-(crop_w-320)/2, min_x, end_x, crop_w);
+    int top = crop_origin(still.y-(crop_h-200)/2, min_y, end_y, crop_h);
     int dx = left-world_left, dy = top-world_top;
     world_left = left;
     world_top = top;
@@ -1035,7 +1096,7 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
         kept_area(&kept_map, min_x, min_y, end_x, end_y);
         if (must || settling) kept_clear(&kept_map);
     }
-    int figures = choose_figure_boxes(cpu, dx || dy, tick, x, y);
+    int figures = choose_figure_boxes(cpu, dx || dy || view_moved, tick, x, y);
     int centre = one_picture && (!tick || centre_wanted);
     centre_wanted = 0;
     centre_fresh = centre;
@@ -1492,7 +1553,7 @@ static void keep_map(int restore)
 static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tick)
 {
     pages = 0;
-    int kept = !tick && retained && map.region == region;
+    int kept = !tick && retained && map.region == region, was_in_x = inset_x, was_in_y = inset_y;
     if (kept) keep_map(0);
     int budget = g_recomp_tick_budget, interrupt_depth = g_in_int;
     uint16_t enter_ip = recomp_enter_ip;
@@ -1540,9 +1601,10 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
     map.camera_y = y;
     map.region = region;
     map.page = page;
+    if (inset_x != was_in_x || inset_y != was_in_y) host_hand_again();     /* (another point of the game's under the hand) */
     if (!failure) view_seen(cpu, inset_x, inset_y, crop_w, crop_h);   /* (the figures the mod moves while they stand) */
-    if (stats && drawn) fprintf(stderr, "[wide] region=%x camera=%d,%d pages=%d us=%llu %s%s\n",
-        region,x,y,pages,(unsigned long long)(host_us()-start),failure ? failure : "ok",
+    if (stats && drawn) fprintf(stderr, "[wide] region=%x camera=%d,%d picture=%d,%d pages=%d us=%llu %s%s\n",
+        region,x,y,world_left,world_top,pages,(unsigned long long)(host_us()-start),failure ? failure : "ok",
         ui ? "" : tick ? " figures" : " zoom");
     if (stats && drawn && part_n) fprintf(stderr, "[wide-parts] passes=%u copy=%llu floor=%llu objects=%llu read=%llu\n", part_n,
         (unsigned long long)part_us[0], (unsigned long long)part_us[1], (unsigned long long)part_us[2], (unsigned long long)part_us[3]);
@@ -1576,6 +1638,23 @@ static void zoom_when_still(CPU *cpu)
         }
     }
     SDL_UnlockMutex(lock);
+}
+
+/* The picture on its way to the game's view (still.panning), and one the player asked for with no flip since. */
+static void pan_when_still(CPU *cpu)
+{
+    enum { PAN_STEP_US = 16000 };
+    static uint64_t next;
+    uint64_t now = host_us();
+    if (!still.panning && now >= follow_till) return;
+    if (now < next || now - last_flip_redraw < PAN_STEP_US || !tick_may_draw()) return;
+    int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
+    game_lock(__func__);
+    if (map.ready && !map.partial && !fallback && mem_read16(cpu, ds, screen_offset) == 1 && !wide_screen_open() &&
+        x == map.var_x && y == map.var_y && mem_read16(cpu, ds, region_offset) == map.region && SDL_AtomicGet(&zoom_wanted) == zoom)
+        redraw(cpu, map.camera_x, map.camera_y, map.region, map.page, 0, 0);
+    SDL_UnlockMutex(lock);
+    next = host_us() + (host_us() - now) + PAN_STEP_US;
 }
 
 /* The creatures between flips (see choose_figure_boxes):
@@ -1883,7 +1962,7 @@ void wide_flip(CPU *cpu)
     if (ravager && (!map.ready || map.partial || map.region != region)) ravager_clear_sprites();
     int view_x = x, view_y = y;
     true_view(&view_x, &view_y, region);
-    int was_x = map.camera_x, was_y = map.camera_y, was_zoom = zoom;
+    int was_x = world_left, was_y = world_top, was_zoom = zoom;
     int could_glide = one_picture && glide_on && map.ready && !map.partial && map.region == region &&
                       SDL_AtomicGet(&zoom_wanted) == zoom;
     if (could_glide) {
@@ -1898,7 +1977,7 @@ void wide_flip(CPU *cpu)
     if (!failure) place_button(cpu, view_x, view_y);
     flip_gave_up = failure != NULL;
     if (shade_waits == 2 && !failure) shade_waits = 0;
-    start_glide(could_glide && !failure && zoom == was_zoom, view_x - was_x, view_y - was_y);
+    start_glide(could_glide && !failure && zoom == was_zoom, world_left - was_x, world_top - was_y);
     map.var_x = x;
     map.var_y = y;
     if (one_picture && map.ready) centre_seen = live_map_key();
@@ -1939,6 +2018,7 @@ void wide_sample_windows(CPU *cpu)
     }
     map_when_rested(cpu);
     zoom_when_still(cpu);
+    pan_when_still(cpu);
     figures_when_still(cpu);
     int screen=mem_read16(cpu,ds,screen_offset);
     static int probe=-1;
@@ -2129,6 +2209,7 @@ void wide_text_event(CPU *cpu,int kind)
     if (kind==11) { refresh_buyback(cpu); return; }
     if (kind==16) { scroll_pass(cpu); return; }
     if (kind==15) { pointer_beyond(cpu); return; }
+    if (kind==18) { overhead_click = 1; return; }
     game_lock(__func__);
     if (kind==5) {
         shop_base=code_key(cpu->cs,0);   /* (cs is the module's name since #172: never cs*16) */
@@ -2809,7 +2890,8 @@ static int wide_background(uint32_t *rgba, int window)
         for (int i = 0; i < 64000; i++) {
             int mx = i % 320 + inset_x, my = i / 320 + inset_y;
             before_windows[i] = map.ui[i] ? WINDOW_HUD | live[i] : live[i];
-            before_map[i] = map.visible[my][mx] ? night ? lit[my][mx] : map.world[my][mx] : 0xFFFF;
+            int inside = mx >= 0 && my >= 0 && mx < crop_w && my < crop_h;
+            before_map[i] = inside && map.visible[my][mx] ? night ? lit[my][mx] : map.world[my][mx] : 0xFFFF;
             if (map.ui[i] || before_map[i] == 0xFFFF) continue;
             shown++;
             other += before_map[i] != live[i];
@@ -3364,7 +3446,8 @@ int wide_rim_point(int wx, int wy, int *x, int *y)
  * with the wheel goes no further. The view may still stand beyond, with the party there, or to click a spot at the
  * map's edge (rim.scroll): scrolling back then starts from where the picture is. */
 typedef struct { int x0, x1, y0, y1; } CameraRange;     /* the camera's places that move the picture, in the game's steps of 8; both ends the same: none do */
-static struct { int on, x, y, out_x, out_y, was_x, was_y; } held_map;   /* the wheel's drag: the camera it asks for, the point given, the hand */
+static struct { int on, x, y, out_x, out_y, was_x, was_y, apart_x, apart_y; } held_map;   /* the wheel's drag: the camera it asks for, the point given, the hand; the game's view from there at its start */
+static int held_map_on(void) { return held_map.on; }
 
 static CameraRange camera_range(void)
 {
@@ -3403,6 +3486,18 @@ static int game_way(int x, int y, int *way_x, int *way_y)
 }
 static int loop_way_x, loop_way_y;      /* (the last pass's of the map's main loop) */
 
+/* The camera of the picture on show, which the player's scrolling starts from: the game's own view may stand elsewhere in
+ * it (wide_still.h). A few dots between the two are the game's rounding. */
+static int picture_camera(CPU *cpu, int *x, int *y)
+{
+    enum { ROUNDING = 16 };
+    *x = (int16_t)mem_read16(cpu, ds, camera); *y = (int16_t)mem_read16(cpu, ds, camera+2);
+    if (!still_on || !map.ready || (abs(*x - still.x) <= ROUNDING && abs(*y - still.y) <= ROUNDING)) return 0;
+    *x = still.x; *y = still.y;
+    return 1;
+}
+static void hand_scrolls(void) { hand_scrolls_till = host_us() + 300000; }
+
 /* The camera (*X,*Y) as the player's scrolling WAY_X, WAY_Y or a drag may have it: no further out than the picture
  * goes. 1 if that moved it. */
 static int scroll_kept(int *x, int *y, int way_x, int way_y)
@@ -3426,8 +3521,8 @@ void wide_scroll_stop(int *x, int *y)
     game_lock(__func__);
     if (scrolling_by_hand() && !held_map.on && mouse_known && at_window_edge(mouse_wx, mouse_wy)) {
         CameraRange r = camera_range();
-        int cx = (int16_t)mem_read16(g_cpu, ds, camera), cy = (int16_t)mem_read16(g_cpu, ds, camera+2);
-        int was_x = way_x, was_y = way_y, hand_x, hand_y;
+        int cx, cy, was_x = way_x, was_y = way_y, hand_x, hand_y;
+        picture_camera(g_cpu, &cx, &cy);
         edge_way(&hand_x, &hand_y);
         game_way(hand_x ? (hand_x < 0 ? 0 : 319) : mouse_wx*320/WIDE_OUTPUT_W,
                  hand_y ? (hand_y < 0 ? 0 : 199) : mouse_wy*200/WIDE_OUTPUT_H, &way_x, &way_y);
@@ -3450,8 +3545,12 @@ static void scroll_pass(CPU *cpu)
     if (moving || cpu->ds != ds || !mem_read16(cpu, ds, ravager ? 0xD9C : 0xBB6)) return;
     recomp_fn centre = dispatch_lookup(g_game->entry_cs*16u + (ravager ? 0x1C7E3 : 0x19471));
     game_lock(__func__);
-    int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
-    int move = centre && scrolling_by_hand() && scroll_kept(&x, &y, loop_way_x, loop_way_y);
+    int x, y, scrolls = (loop_way_x || loop_way_y) && scrolling_by_hand() && !held_map.on;
+    int apart = picture_camera(cpu, &x, &y) && scrolls;
+    int move = scrolling_by_hand() && scroll_kept(&x, &y, loop_way_x, loop_way_y);
+    move = centre && (move || apart);
+    if (scrolls) hand_scrolls(); else hand_scrolls_till = 0;
+    overhead_click = 0;
     SDL_UnlockMutex(lock);
     if (!move) return;
     if (stats) fprintf(stderr, "[wide-scroll] camera %d,%d to %d,%d\n", (int16_t)mem_read16(cpu, ds, camera),
@@ -3474,7 +3573,8 @@ static void scroll_pass(CPU *cpu)
  * shot's flight is waited for in its own small view. */
 static void scroll_centre(CPU *cpu)
 {
-    enum { POINT = 4 };
+    enum { POINT = 4, STEP_MOST = 16 };
+    if (overhead_click) { overhead_click = 0; follow_till = host_us() + FOLLOW_US; }
     if (!g_game->tsr_cs || mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + 2)) != g_game->tsr_code || !scrolling_by_hand()) return;
     int x = (int16_t)mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT)) - 160;
     int y = (int16_t)mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT + 2)) - 100;
@@ -3482,8 +3582,15 @@ static void scroll_centre(CPU *cpu)
     int way_x, way_y;
     edge_way(&way_x, &way_y);
     if (!held_map.on && !way_x && !way_y) return;
-    if (held_map.on || way_x) x = r.x0 == r.x1 ? (int16_t)mem_read16(cpu, ds, camera) : within(x, r.x0, r.x1);
-    if (held_map.on || way_y) y = r.y0 == r.y1 ? (int16_t)mem_read16(cpu, ds, camera+2) : within(y, r.y0, r.y1);
+    if (held_map.on) { x = held_map.x; y = held_map.y; }
+    else {
+        int step_x = x - (int16_t)mem_read16(cpu, ds, camera), step_y = y - (int16_t)mem_read16(cpu, ds, camera+2), from_x, from_y;
+        if (abs(step_x) > STEP_MOST || abs(step_y) > STEP_MOST) return;       /* (its own way back to the player's view) */
+        if (picture_camera(cpu, &from_x, &from_y)) { x = from_x + step_x; y = from_y + step_y; }
+    }
+    hand_scrolls();
+    if (held_map.on || way_x) x = r.x0 == r.x1 ? still.x : within(x, r.x0, r.x1);
+    if (held_map.on || way_y) y = r.y0 == r.y1 ? still.y : within(y, r.y0, r.y1);
     mem_write16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT), (uint16_t)(x + 160));
     mem_write16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT + 2), (uint16_t)(y + 100));
 }
@@ -3494,17 +3601,23 @@ static void drag_moved(int x, int y)
 {
     if (!held_map.on) {
         CameraRange r = camera_range();
-        held_map.x = within(map.camera_x, r.x0, r.x1); held_map.y = within(map.camera_y, r.y0, r.y1);
+        int from_x = still_on ? still.x : map.camera_x, from_y = still_on ? still.y : map.camera_y;
+        held_map.x = within(from_x, r.x0, r.x1); held_map.y = within(from_y, r.y0, r.y1);
         held_map.out_x = x; held_map.out_y = y;
+        held_map.apart_x = map.camera_x - held_map.x; held_map.apart_y = map.camera_y - held_map.y;
         held_map.on = 1;
     } else {
         CameraRange r = camera_range();
         int to_x = within(held_map.x - (x - held_map.was_x), r.x0, r.x1), to_y = within(held_map.y - (y - held_map.was_y), r.y0, r.y1);
-        held_map.out_x -= to_x - held_map.x; held_map.out_y -= to_y - held_map.y;
+        held_map.out_x -= to_x - held_map.x - held_map.apart_x; held_map.out_y -= to_y - held_map.y - held_map.apart_y;
+        held_map.apart_x = held_map.apart_y = 0;
         held_map.x = to_x; held_map.y = to_y;
     }
     held_map.was_x = x; held_map.was_y = y;
 }
+
+/* The player asks to see what the game shows (Space: its view on whoever leads or acts). */
+void wide_follow(void) { follow_till = host_us() + FOLLOW_US; }
 
 void wide_drag_end(void)
 {

@@ -185,6 +185,7 @@ static void key(SDL_Scancode s, int down, SDL_Keymod mods)
 {
     for (size_t i = 0; i < sizeof KEYS / sizeof *KEYS; i++) {
         if (KEYS[i].s != s) continue;
+        if (s == SDL_SCANCODE_SPACE && down) wide_follow();
         int shifted = !!(mods & KMOD_SHIFT);
         if (s >= SDL_SCANCODE_KP_1 && s <= SDL_SCANCODE_KP_PERIOD)
             shifted ^= !!(mods & KMOD_NUM);

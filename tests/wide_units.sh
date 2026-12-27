@@ -18,6 +18,8 @@ cc -O1 -Wall -o "$out/wide_zoom" tests/wide_zoom.c
 "$out/wide_zoom"
 cc -O1 -Wall -fsanitize=address,undefined -o "$out/wide_kept" tests/wide_kept.c
 "$out/wide_kept"
+cc -O1 -Wall -fsanitize=address,undefined -o "$out/wide_still" tests/wide_still.c
+"$out/wide_still"
 cc -O1 -Wall -o "$out/wide_ease" tests/wide_ease.c
 "$out/wide_ease"
 cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/wide_shadows" tests/wide_shadows.c runtime/wide_things.c

@@ -365,6 +365,14 @@ def main(argv=None):
             code = bytes.fromhex(code)
             if img.mem[at:at+len(code)] == code:
                 panel_hooks[at] = event
+        # The overhead map takes a click and centres the view there: the player's wish, so the wide picture goes along
+        # (overhead_click in runtime/wide.c).
+        overhead = 0x89AD7 if sequel else 0x7E3A9
+        for module in img.layout['modules']:
+            if module['seg'] and module['file'] <= overhead < module['file'] + module['size']:
+                at = module['seg'] * 16 - module['file'] + overhead
+                if img.mem[at:at+16] == bytes.fromhex('55 8b ec 83 ec 04 16 8d 46 fc 50 16 8d 46 fe 50'):
+                    panel_hooks[at] = 18
         # Both native MORE handlers call these functions through the shop
         # overlay. Resolve them after relocation, including a matched helper.
         prepare_file, draw_file = (0x906D5, 0x908B9) if sequel else (0x8347A, 0x8365D)

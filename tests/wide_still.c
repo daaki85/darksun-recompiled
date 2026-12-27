@@ -1,0 +1,54 @@
+/* The wide picture's own camera (runtime/wide_still.h): it stands still while the game's view moves about in it, goes along
+ * with the player's scrolling, and pans to the game's view when wide.c finds what that shows out of the picture. */
+#include <assert.h>
+#include <stdio.h>
+#include "../runtime/wide_still.h"
+
+enum { ACROSS = 960, DOWN = 540 };
+static int next(StillView *v, int x, int y, StillWhy why, uint64_t now) { return still_next(v, x, y, why, now, ACROSS, DOWN); }
+
+int main(void)
+{
+    StillView v = {0};
+    /* a new area: the picture is where the game's view is */
+    assert(!next(&v, 400, 300, STILL_AREA, 0) && v.x == 400 && v.y == 300);
+    /* the game's own moves leave it, and are to be looked at */
+    assert(next(&v, 640, 200, STILL_GAME, 1000) && v.x == 400 && v.y == 300 && v.game_x == 640);
+    /* what they show is out of the picture: a pan there, ending exactly on it */
+    still_go(&v, 1000, ACROSS, DOWN);
+    assert(v.panning && v.x == 400);
+    assert(!next(&v, 640, 200, STILL_GAME, 1000 + STILL_PAN_US/2) && v.x > 480 && v.x < 560 && v.y > 220 && v.y < 280);
+    int halfway = v.x;
+    /* the game's view moves on meanwhile: from where the picture is, to the new place */
+    next(&v, 700, 200, STILL_GAME, 1000 + STILL_PAN_US/2);
+    assert(v.x == halfway && v.to_x == 700 && v.panning);
+    next(&v, 700, 200, STILL_GAME, 1000 + 2*STILL_PAN_US);
+    assert(v.x == 700 && v.y == 200 && !v.panning);
+    /* nothing in common with the picture: there at once */
+    next(&v, 1720, 200, STILL_GAME, 0);
+    still_go(&v, 0, ACROSS, DOWN);
+    assert(!v.panning && v.x == 1720);
+    /* the player's scrolling takes it along, step by step */
+    for (int x = 1720; x >= 1600; x -= 8) { assert(!next(&v, x, 200, STILL_HAND, 0)); assert(v.x == x); }
+    /* ... but waits for the game's view to be brought to it first */
+    next(&v, 1300, 260, STILL_GAME, 0);
+    next(&v, 1296, 260, STILL_HAND, 0);
+    assert(v.x == 1600 && v.y == 200);
+    next(&v, 1592, 200, STILL_HAND, 0);
+    assert(v.x == 1592);
+    /* Space: to the game's view, though that is in the picture */
+    next(&v, 1400, 200, STILL_GAME, 0);
+    next(&v, 1400, 200, STILL_FOLLOW, 5000);
+    assert(v.panning && v.x == 1592);
+    next(&v, 1400, 200, STILL_FOLLOW, 5000 + STILL_PAN_US);
+    assert(!v.panning && v.x == 1400);
+    /* a scroll ends a pan where the picture is */
+    next(&v, 1000, 200, STILL_GAME, 0);
+    still_go(&v, 0, ACROSS, DOWN);
+    next(&v, 1000, 200, STILL_GAME, STILL_PAN_US/2);
+    int at = v.x;
+    next(&v, 1000, 200, STILL_HAND, STILL_PAN_US);
+    assert(!v.panning && v.x == at);
+    puts("wide_still: ok");
+    return 0;
+}

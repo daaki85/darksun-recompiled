@@ -179,6 +179,7 @@ static void walked_there(void)
 static void scroll_kept_in(void)
 {
     int x, y;
+    still_on = 0;                                                    /* (the picture where the game's view is: apart, below) */
     min_x = min_y = 0; end_x = 2048; end_y = 1568;
     rim.pending = 0; held_map.on = 0; mouse_known = 1;
     CameraRange r = camera_range();
@@ -238,6 +239,63 @@ static void scroll_kept_in(void)
     end_x = 2048; mouse_known = 0;
 }
 
+/* The game's view elsewhere in a picture that stands still: the player's scrolling and dragging go on from the picture. */
+static void scrolled_apart(void)
+{
+    enum { STACK = 0x7000, HELPER = 0x1234 };
+    int x, y;
+    still_on = 1; mouse_known = 1; rim.pending = 0; held_map.on = 0;
+    CameraRange r = camera_range();
+    still = (StillView){.x = 800, .y = 600, .game_x = 1000, .game_y = 640};
+    map.camera_x = 1000; map.camera_y = 640;
+    mem_write16(&cpu, DATA, camera, 1000); mem_write16(&cpu, DATA, camera+2, 640);
+    assert(picture_camera(&cpu, &x, &y) && x == 800 && y == 600);
+
+    /* the right edge: it is the picture that must not have met the map's edge, not the game's view */
+    mouse_wx = WIDE_OUTPUT_W-1; mouse_wy = 500;
+    mem_write16(&cpu, DATA, camera, r.x1);
+    x = 319; y = 100; wide_scroll_stop(&x, &y); assert(x == 319);
+    still.x = r.x1; mem_write16(&cpu, DATA, camera, 1000);
+    x = 319; y = 100; wide_scroll_stop(&x, &y); assert(x < 318);
+    still.x = 800;
+
+    /* the helper's step in a foe's turn: from the picture; its way back to the player's view, as it is */
+    CPU before = cpu;
+    game.tsr_cs = game.tsr_code = HELPER;
+    cpu.ss = STACK; cpu.sp = 0x100;
+    mem_write16(&cpu, STACK, 0x102, HELPER);
+    mem_write16(&cpu, STACK, 0x104, 1000+16+160); mem_write16(&cpu, STACK, 0x106, 640+100);
+    scroll_centre(&cpu);
+    assert(mem_read16(&cpu, STACK, 0x104) == 800+16+160 && mem_read16(&cpu, STACK, 0x106) == 600+100);
+    mem_write16(&cpu, STACK, 0x104, 500+160); mem_write16(&cpu, STACK, 0x106, 640+100);
+    scroll_centre(&cpu);
+    assert(mem_read16(&cpu, STACK, 0x104) == 500+160);
+
+    /* a drag: the point given makes up for the way between the two, once */
+    mouse_wx = 900;
+    drag_moved(500, 100); assert(held_map.x == 800 && held_map.out_x == 500);
+    drag_moved(490, 110); assert(held_map.x == 810 && held_map.y == 590 && held_map.out_x == 490 + 200 && held_map.out_y == 110 + 40);
+    /* (the helper asks for its view at the start, less the point's way: 1000 - 190) */
+    mem_write16(&cpu, STACK, 0x104, 810+160); mem_write16(&cpu, STACK, 0x106, 590+100);
+    scroll_centre(&cpu);
+    assert(mem_read16(&cpu, STACK, 0x104) == 810+160 && mem_read16(&cpu, STACK, 0x106) == 590+100);
+    drag_moved(480, 110); assert(held_map.x == 820 && held_map.out_x == 480 + 200);
+    held_map.on = 0; mouse_known = 0; still_on = 0;
+    game.tsr_cs = game.tsr_code = 0;
+    cpu = before;
+
+    /* what the game shows, seen or not: well inside the picture, and not under its interface */
+    memset(map.ui, 0, sizeof map.ui);
+    still = (StillView){.x = 800, .y = 600};
+    int left = 800 - (crop_w-320)/2, top = 600 - (crop_h-200)/2;
+    assert(spot_seen(left+50, top+50) && !spot_seen(left+30, top+50) && !spot_seen(left+50, top+30));
+    assert(spot_seen(left+crop_w-50, top+crop_h-50) && !spot_seen(left+crop_w-30, top+100));
+    int cx = zoom_to_canvas(crop_w/2, zoom), cy = zoom_to_canvas(crop_h/2, zoom);
+    map.ui[(cy-UI_TOP)/5*320 + (cx-UI_LEFT)/5] = 1;
+    assert(!spot_seen(left+crop_w/2, top+crop_h/2));
+    memset(map.ui, 0, sizeof map.ui);
+}
+
 int main(void)
 {
     lock = SDL_CreateMutex(); assert(lock);
@@ -269,6 +327,7 @@ int main(void)
         assert(follow(&x, &y, 16) == 1 && x == 300);          /* a walk left alone: its spot */
         walked_there();
         scroll_kept_in();
+        scrolled_apart();
         static const int aims[] = { 2, 4, 5 };                /* look, attack, a spell */
         for (unsigned i = 0; i < 3; i++) { pointer(aims[i]); scrolled_to(); }
         fight(1); pointer(1);
