@@ -13,6 +13,10 @@ where the map first scrolled there for up to four. **Dev**: `runtime/wide_still.
 `runtime/wide.c`; event 18 of `PORT_WIDE_TEXT`; `DS_WIDE_STILL=0` has the picture follow the game's view as before; `tests/wide_still.c`,
 `tests/wide_rim_aim.c`.
 
+**A click beside a talk box no longer sends the map to its corner** (both games). When the click closed the box, the game still had the pointer
+where the box had put it, on the right edge of its small screen, and scrolled there until the mouse moved. **Dev**: `wide_scroll_stop` in
+`runtime/wide.c`; `hand_again` on a window's close in `runtime/host.c`; `tests/wide_rim_aim.c`.
+
 **The armor class of *Wake of the Ravager* without the mod is right.** Every new character had -4057, where DOSBox shows 8. The game holds the
 armor class to a number that it sets only for a creature under one kind of effect, and reads whatever lies in memory for anyone else. The Obsidian Edition had
 mended it in both games; the games without the mod have the same now, *Shattered Lands* too. Each game is built once more. **Dev**: `ac_limit` in

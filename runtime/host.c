@@ -921,6 +921,12 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             zoom_saved = z;
             zoom_changed = 0;
         }
+        {   /* a window of the game's closed over the wide map: the hand is over the map again, not where the window had it */
+            static int window_was;
+            int window = showing_wide && wide_screen_open();
+            if (window_was && !window) hand_again = hand_in_charge;
+            window_was = window;
+        }
         if (hand_again && !headless && !awaited) { hand_again = 0; hand_move(win); }
         run_actions(now, measure_display && now >= 25.0);
         {   /* the picks made on the wide creation board, clicked into the game's own windows after DONE */
