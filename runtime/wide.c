@@ -3590,6 +3590,11 @@ void wide_scroll_stop(int *x, int *y)
             if (go_x || go_y) { *x = !go_x ? 160 : go_x < 0 ? 0 : 319; *y = !go_y ? 100 : go_y < 0 ? 0 : 199; }
             else { *x = within(*x, 2, 316); *y = within(*y, 2, 197); }
         }
+    } else if (scrolling_by_hand() && !held_map.on && mouse_known) {
+        /* the hand is inside the window: the point is an old one, from a window that has closed since (a click right of a
+         * talk box: 319), and the map would run to its corner till the mouse moved (27 December 2026) */
+        loop_way_x = loop_way_y = 0;
+        *x = within(*x, 2, 316); *y = within(*y, 2, 197);
     }
     SDL_UnlockMutex(lock);
 }
