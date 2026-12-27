@@ -339,6 +339,26 @@ def main(argv=None):
             poll = res_base + 0x2A42F
             if img.mem[poll:poll+6] == bytes.fromhex('55 8b ec 83 ec 02'):
                 panel_hooks[poll] = 11
+        # Where a click with the walk's pointer sends the party (member, x and y in the game's screen): a click on
+        # the wide map beyond that screen gives it the spot itself (walk_beyond in runtime/wide.c).
+        walk = res_base + (0x1E1E3 - 0x5200 if sequel else 0x1B097 - 0x5400)
+        code = bytes.fromhex('55 8b ec 83 ec 08 56 57 8b 76 06 8b 7e 08 c7 46 fa 0f 00 8b c7 03 06')
+        if img.mem[walk:walk+len(code)] == code:
+            panel_hooks[walk] = 14
+        # What the pointer looks like over a point (x and y in the game's screen): beyond that screen it is asked
+        # about the spot under the hand, not its stand-in at the edge (pointer_beyond).
+        look = res_base + (0x20498 - 0x5200 if sequel else 0x1D66A - 0x5400)
+        code = bytes.fromhex('55 8b ec 83 ec 02 56 57 8b 7e 06 be 9d 4a 83 3e' if sequel else '55 8b ec 56 57 8b 7e 06 be 71 17 83 3e b8 11 02')
+        if img.mem[look:look+len(code)] == code:
+            panel_hooks[look] = 15
+        # The map's main loop, once a pass, and its routine that centres the view on a point (x, y, 1: draw it): where
+        # the wide picture stands still at the map's edge the player's scrolling stops too (scroll_pass, scroll_centre).
+        for at, code, event in (((0x201B2, '55 8b ec 83 ec 06 c6 46 fb 00 9a bd 3d', 16), (0x219E3, '55 8b ec 8b 46 06 05 60 ff 25 f8 ff a3 08 14', 17)) if sequel else
+                                ((0x1CA61, '55 8b ec 83 ec 04 56 33 f6 9a 46 32', 16), (0x1E871, '55 8b ec 8b 46 06 05 60 ff 25 f8 ff a3 78 11', 17))):
+            at += res_base - (0x5200 if sequel else 0x5400)
+            code = bytes.fromhex(code)
+            if img.mem[at:at+len(code)] == code:
+                panel_hooks[at] = event
         # Both native MORE handlers call these functions through the shop
         # overlay. Resolve them after relocation, including a matched helper.
         prepare_file, draw_file = (0x906D5, 0x908B9) if sequel else (0x8347A, 0x8365D)

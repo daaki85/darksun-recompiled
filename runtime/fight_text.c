@@ -84,6 +84,7 @@ void fight_text_read(CPU *cpu, Things g, int fight, FightTexts *t)
             f->since = now;
         }
         f->seen = now;
+        f->thing = s[6] | s[7] << 8;
         f->w = s[1]; f->h = s[2]; f->up = s[3];
         f->ink = s[4]; f->edge = s[5];
         memcpy(f->mask, s+8, sizeof f->mask);

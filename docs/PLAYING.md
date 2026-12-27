@@ -475,10 +475,11 @@ music and without the CD's speech and scenes.)
   The map scrolls with the pointer at the window's edges, or dragged with the wheel held down, and
   glides evenly between the game's four-pixel scroll steps (`DS_WIDE_GLIDE=0` moves it a whole
   step at once).
-  A left click on the extra map outside the original view walks the party there: it sets off
-  towards that edge of the view and, once the view has followed far enough, walks on to the
-  spot (a wall or a closed area stops it as in the game). If the party stops short, the click is
-  repeated after a second, five times at most. A right click there changes the pointer's mode, as
+  A left click on the extra map outside the original view walks the party there, up
+  to 80 squares, round what is in the way (a closed area stops it as in the game; until 0.3.0 the party
+  went to the edge of that view first, and a wall there gave NO PATH FROM HERE). With the Obsidian
+  Edition, **Alt** rings and names what can be used all over the picture, and a click on a far name goes to
+  its thing. The look pointer reaches 20 squares, and not through walls, as in the original. A right click there changes the pointer's mode, as
   on the original view. From 0.3.0: in a fight, or with a spell, a shot or the look pointer, the map scrolls
   until the spot is in the game's view, and then the click lands there. Inventory, shops and
   conversations have wide layouts of their own, and with the Obsidian Edition so does character

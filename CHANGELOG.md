@@ -4,6 +4,18 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Scrolling stops at the map's edge** (both games). Zoomed out, the picture stood still at the map's edge while the game scrolled on unseen, and
+scrolling back did nothing for up to a second and a half. Now the map stops there and turns back at once, with the mouse at the window's edge, the right stick
+and the wheel's drag. The middle of the picture's top or foot also scrolls straight up or down near the map's sides. **Dev**: `wide_scroll_stop`,
+`scroll_pass`, `scroll_centre` and `drag_moved` in `runtime/wide.c`, events 16 and 17 of `PORT_WIDE_TEXT`.
+
+**A click far off in the wide view sends the party there** (both games). The party first walked to the edge of the game's own small screen, and
+where that was a wall the game said NO PATH FROM HERE for clear floor in plain sight, above the middle of the picture most of all. Now the game is given
+the clicked spot itself, up to 80 steps away. With the mod, Alt's rings and names reach over the whole wide picture, and a click on a far name goes to its
+thing: with the look pointer the view scrolls there and the thing is looked at, used or talked to. The game's own limits stay: it looks 20 squares
+far, and not through walls. The pointer no longer shows "no way" over clear floor out there. **Dev**: `walk_beyond`, `pointer_beyond`, `named_at` in `runtime/wide.c`, events 14 and 15 of `PORT_WIDE_TEXT` (`tools/lift.py`), `point_hand` in
+`runtime/wide_view.h`; `tests/wide_rim_aim.c`.
+
 **The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-c8c28074`, `ds2o-487b05e3`). **Dev**: the lifter keeps a function of its
 own where an older helper's list has an entry at the same address (`add_entries` in `tools/lift.py`); the link failed with the name defined twice.
 **No MORE arrow when every word is in view** (both games). The wide talk box holds more words a line than the game's own. An arrow for the last

@@ -23,9 +23,14 @@ static inline void view_seen(CPU *cpu, int left, int top, int width, int height)
  * game cannot be given (outside its view, or under its icons). The word after the view's holds it for the mod's
  * Loader (dsloader/combatlog.py, POINTER_PLACE): else it took the first for the log's, with no chance to hit over
  * a foe there and the wheel turning the log, and showed the second's own foe's chance to hit. */
-enum { POINTER_PLACE = 0xFC, POINT_OFF_LOG = 1, POINT_STANDS_IN = 2 };
+/* With POINT_HAND the two bytes after it say where the hand itself is on the map, in fours of its dots right of and
+ * below the corner of the view shown (the words at SEEN_VIEW): the Loader names the things nearest it while Alt is
+ * held (dsloader/usable.py), all over the picture. PLACE has the three together: the word, and the bytes above it. */
+enum { POINTER_PLACE = 0xFC, POINT_OFF_LOG = 1, POINT_STANDS_IN = 2, POINT_HAND = 4 };
+static inline int point_hand(int x, int y) { return POINT_HAND | (x/4 & 0xFF) << 16 | (y/4 & 0xFF) << 24; }
 static inline void pointer_place(uint8_t *mem, int place)
 {
-    if (mem) { mem[0x400 + POINTER_PLACE] = (uint8_t)place; mem[0x401 + POINTER_PLACE] = 0; }
+    if (!mem) return;
+    for (int k = 0; k < 4; k++) mem[0x400 + POINTER_PLACE + k] = (uint8_t)((unsigned)place >> 8*k);
 }
 #endif

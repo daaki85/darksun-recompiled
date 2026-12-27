@@ -10,6 +10,7 @@ enum { TEXT_SLOTS = 4, TEXT_ROW = 16, TEXT_ROWS = 11, TEXT_SIZE = 8 + TEXT_ROW*T
  * row's first byte the leftmost), and where on the map its figure's feet are. */
 typedef struct {
     int number;                 /* the Loader's for this text (0: none) */
+    int thing;                  /* (whose it is) */
     int w, h, up;
     uint8_t ink, edge;
     int feet_x, feet_y;

@@ -581,6 +581,23 @@ static unsigned see_through(CPU *cpu)
     return key;
 }
 
+/* The rings under things, as one word: which have one (the helper's RING_TAB, the Loader's: a byte a thing, while
+ * its RINGS_ON is set; header +244 and +246, in the far block, +142). They lie on the floor, so what is kept of
+ * the map and the pages beyond the game's view are drawn again when they come or go. */
+static unsigned rings_shown(CPU *cpu)
+{
+    enum { FAR_SEG = 142, RINGS_ON = 244, RING_TAB = 246, THINGS_RINGED = 520 };
+    unsigned hdr = g_game ? g_game->tsr_code : 0;
+    if (!hdr || hdr*16u + 2000 > MEM_SIZE || memcmp(cpu->mem + hdr*16u, ravager ? "DSCLOGR1" : "DSCLOGvf", 8)) return 0;
+    unsigned seg = mem_read16(cpu, hdr, FAR_SEG), tab = mem_read16(cpu, hdr, RING_TAB), key = 0;
+    if (!mem_read16(cpu, hdr, RINGS_ON) || !seg || seg*16u + tab + THINGS_RINGED > MEM_SIZE) return 0;
+    for (unsigned k = 0; k < THINGS_RINGED; k++) {
+        unsigned ring = cpu->mem[seg*16u + tab + k];
+        if (ring) key = key*31 + (k+1)*8 + ring;
+    }
+    return key;
+}
+
 static void add_box(Box b)
 {
     if (redraw_count < (int)(sizeof redraw_boxes / sizeof *redraw_boxes)) redraw_boxes[redraw_count++] = b;
@@ -721,9 +738,10 @@ static int choose_figure_boxes(CPU *cpu, int camera_moved, int tick, int vx, int
     int inside, max = (int)(sizeof redraw_boxes / sizeof *redraw_boxes) - PENDING_MAX;
     int changed = changed_figures(redraw_boxes, max, &inside, vx, vy);
     keep_figures();
-    static unsigned ghosts;
-    unsigned ghosts_now = see_through(cpu);
+    static unsigned ghosts, rings;
+    unsigned ghosts_now = see_through(cpu), rings_now = rings_shown(cpu);
     if (ghosts_now != ghosts) { ghosts = ghosts_now; changed = max+1; }
+    if (rings_now != rings) { rings = rings_now; changed = max+1; }
     if (changed > max) { changed = 1; redraw_boxes[0] = (Box){INT_MIN/2, INT_MIN/2, INT_MAX/2, INT_MAX/2}; inside = 0; }
     redraw_count = changed;
     for (int i = 0; kept_map.on == 1 && i < changed; i++)
@@ -1980,12 +1998,14 @@ static void refresh_buyback(CPU *cpu)
     refreshing_stock=0;
 }
 
+static void walk_beyond(CPU *cpu), pointer_beyond(CPU *cpu), scroll_pass(CPU *cpu), scroll_centre(CPU *cpu);     /* (beyond the game's view: below) */
 void wide_text_event(CPU *cpu,int kind)
 {
     if (!lock) return;
     if (kind==7 && drawing_page) { shelf_read_quote(cpu,ds,ravager,drawing_page); return; }
     if (wide_drawing) return;
     if (kind==11) { refresh_buyback(cpu); return; }
+    if (kind==16) { scroll_pass(cpu); return; }
     game_lock(__func__);
     if (kind==5) {
         shop_base=code_key(cpu->cs,0);   /* (cs is the module's name since #172: never cs*16) */
@@ -2001,6 +2021,9 @@ void wide_text_event(CPU *cpu,int kind)
     } else if (kind==6 && shop_base) shop_page(cpu);
     else if (kind==7) shelf_read_quote(cpu,ds,ravager,&shown);
     else if (kind==8) shop_total=mem_read16(cpu,cpu->ss,cpu->bp-2);
+    else if (kind==14) walk_beyond(cpu);
+    else if (kind==15) pointer_beyond(cpu);
+    else if (kind==17) scroll_centre(cpu);
     else wide_screen_text(cpu,kind);
     SDL_UnlockMutex(lock);
 }
@@ -2472,9 +2495,11 @@ static int interface_boxes(TextBox *out, int most)
 }
 
 /* The names over figures, last of all but the log and the pointer: with the map under them as it glides. */
+static TextBox text_place[TEXT_SLOTS];      /* (where the wide picture last had them: wide_rim_click) */
 static void draw_texts(uint32_t *rgba, const uint32_t *pal, int gx, int gy)
 {
     int any = 0;
+    memset(text_place, 0, sizeof text_place);
     for (int i = 0; i < TEXT_SLOTS; i++) any |= picture.texts.slot[i].number;
     if (!any) return;
     TextBox keep_off[TEXT_KEEP_OFF], place[TEXT_SLOTS];
@@ -2486,6 +2511,7 @@ static void draw_texts(uint32_t *rgba, const uint32_t *pal, int gx, int gy)
     fight_text_place(&picture.texts, (TextView){world_left*64 - gx, world_top*64 - gy, zoom}, scale,
                      WIDE_OUTPUT_W, WIDE_OUTPUT_H, keep_off, n, place);
     fight_text_draw(&picture.texts, place, scale, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, NULL);
+    memcpy(text_place, place, sizeof place);
 }
 
 /* The names on the game's own picture, with no wide map: the view is that of its last flip (the camera is set
@@ -2745,15 +2771,22 @@ int wide_zoom_wheel(int steps, int wx, int wy)
     return after != before;
 }
 
-/* A click on the map around the original view. The game only walks to a
- * point of its own 320x200 view, so the party is sent to the view's edge
- * on the line from the view's middle to the clicked spot (stepping in past
- * interface pixels), and the spot is kept in world
- * coordinates. Once the camera has followed far enough that the spot is in
- * the view, wide_rim_follow clicks it; if the party stops short, the edge
- * click is repeated after a second's standstill, five times at most. A new
- * click, another pointer, an area change or ten seconds drop it. */
-static struct { int pending, x, y, region, tries, still_x, still_y, turn, pointer, scroll; uint64_t deadline, still_since; } rim;
+/* A click on the map around the original view. The spot is kept in world coordinates.
+ *
+ * A walk goes there at once: the game's press is a stand-in, a point of its own 320x200 view near the edge on
+ * the line to the spot, and where the game reads that point to send the party off (walk_beyond, on its thread)
+ * it is given the spot itself, on the map beyond its view. Its own way finding does the rest: up to 80 steps,
+ * more than the picture is wide at 2x. (Until 27 December 2026 the party was sent to the stand-in first. Where
+ * that lay on a wall the game said NO PATH FROM HERE for clear floor in plain sight beyond it, above the view
+ * most of all, where a wall's face hides the floor behind it.) With somebody or something at the spot, the
+ * spot is clicked once more when the camera has brought it into the view (wide_rim_follow): the game finds
+ * what is under its pointer there only. A new click, another pointer, an area change or ten seconds drop it.
+ * A game whose walk was never asked for the point (another program's build) is sent on as before: the edge,
+ * and after a second's standstill the edge again, five times at most. */
+static struct { int pending, x, y, region, tries, still_x, still_y, turn, pointer, scroll; uint64_t deadline, still_since;
+                int edge_x, edge_y, sent, named, thing, thing_x, thing_y; } rim;
+/* (EDGE: the stand-in pressed. SENT: the walk was given the spot. THING: what is there, or -1, last seen at THING_X,
+ * THING_Y; NAMED: clicked by its name.) */
 
 /* That is a walk's click, out of a fight. A spell, an attack or a look acts on the very spot the game is
  * given: a Conjure Fire Elemental aimed at the outer map came at the view's edge instead. So with another
@@ -2827,7 +2860,9 @@ int wide_place(int x, int y)
     int px, py, pw, ph;
     int off_log = given != GIVEN_PANEL && panel_picture(200, &pic, &px, &py, &pw, &ph) &&
                   x >= px && x < px+pw && y >= py && y < py+ph;
-    return (off_log ? POINT_OFF_LOG : 0) | (given == GIVEN_STAND_IN ? POINT_STANDS_IN : 0);
+    int hand = map.ready && !fallback && mouse_known && mouse_wx >= 0 && mouse_wy >= 0 && mouse_wx < WIDE_OUTPUT_W && mouse_wy < WIDE_OUTPUT_H;
+    return (off_log ? POINT_OFF_LOG : 0) | (given == GIVEN_STAND_IN ? POINT_STANDS_IN : 0) |
+           (hand ? point_hand(zoom_to_crop(mouse_wx, zoom), zoom_to_crop(mouse_wy, zoom)) : 0);
 }
 
 /* Whether view point (NX,NY) is ground the game cannot be given: outside its own view, or in it under its
@@ -2875,6 +2910,120 @@ static int edge_point(int w, int size, int last, int v, int low, int high)
     return w < WIDE_SCROLL_EDGE ? 0 : w >= size - WIDE_SCROLL_EDGE ? last : v < low ? low : v > high ? high : v;
 }
 
+/* The map's squares, 16 dots each way: whether the way finding may end on square (TX,TY), the game's own test (bit
+ * 40h: walls, shut doors, furniture and whoever stands there). */
+enum { SQUARES_ACROSS = 128, SQUARES_DOWN = 98, SQUARE_BARRED = 0x40 };
+static int alt_held(void) { return mem_read8(g_cpu, 0x40, 0x17) & 8; }
+
+/* A thing whose name, one of those Alt shows, is at window point (WX,WY): its number, else -1. The game's own click on
+ * a name (the helper's NAME_HIT) knows those in its own view. */
+static int named_at(int wx, int wy)
+{
+    if (!alt_held() || fight_on()) return -1;
+    for (int i = 0; i < TEXT_SLOTS; i++) {
+        TextBox b = text_place[i];
+        if (picture.texts.slot[i].number && wx >= b.x0 && wx < b.x1 && wy >= b.y0 && wy < b.y1) return picture.texts.slot[i].thing;
+    }
+    return -1;
+}
+
+/* The spot of a thing clicked by its name: its picture's middle, wherever it is now. In the game's view with its name
+ * still up, the name's (*X, *Y from the camera): that click is the thing's though somebody stands in front. */
+static void named_spot(int cam_x, int cam_y, int *x, int *y)
+{
+    ThingPlace p = thing_place(things(g_cpu), rim.thing);
+    int rise = (int8_t)mem_read8(g_cpu, ds, thing_at(things(g_cpu), rim.thing) + (ravager ? 0x0E : 0x0D));
+    rim.x = p.x + p.w/2; rim.y = p.y - rise + p.h/2;
+    *x = rim.x - cam_x; *y = rim.y - cam_y;
+    for (int i = 0; alt_held() && i < TEXT_SLOTS; i++) {
+        const FightText *f = &picture.texts.slot[i];
+        if (!f->number || !f->put || f->thing != rim.thing) continue;
+        int nx = f->put_x + f->w/2 - cam_x, ny = f->put_y + f->h/2 - cam_y;
+        if (nx >= RIM_IN && ny >= RIM_IN && nx < 320-RIM_IN && ny < 200-RIM_IN && rim_open(nx, ny)) { *x = nx; *y = ny; }
+    }
+}
+
+static int square_open(CPU *cpu, int tx, int ty)
+{
+    unsigned at = ravager ? 0x538 : 0x556, off = mem_read16(cpu, ds, at), seg = mem_read16(cpu, ds, at+2);
+    if (!seg || tx < 0 || ty < 0 || tx >= SQUARES_ACROSS || ty >= SQUARES_DOWN) return 0;
+    return !(mem_read8(cpu, seg, (uint16_t)(off + ty*SQUARES_ACROSS + tx)) & SQUARE_BARRED);
+}
+
+/* The figure or thing drawn over map spot (X,Y), the foremost, or -1: then the spot is clicked itself once it is in
+ * the view. */
+static int thing_over(CPU *cpu, int x, int y)
+{
+    Things g = things(cpu);
+    int found = -1, lowest = INT_MIN;
+    for (unsigned n = 0; n < (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX); n++) {
+        if (thing_rest(g, n).how == THING_NOWHERE) continue;
+        ThingPlace p = thing_place(g, n);
+        int top = p.y - (int8_t)mem_read8(cpu, ds, thing_at(g, n) + (ravager ? 0x0E : 0x0D));
+        if (x >= p.x && x < p.x + p.w && y >= top && y < top + p.h && top + p.h > lowest) { found = (int)n; lowest = top + p.h; }
+    }
+    return found;
+}
+
+/* The clicked spot goes along with whoever stood there, when they walk on before the click comes. */
+static void follow_thing(void)
+{
+    if (rim.named || rim.thing < 0) return;
+    ThingPlace p = thing_place(things(g_cpu), rim.thing);
+    rim.x += p.x - rim.thing_x; rim.y += p.y - rim.thing_y;
+    rim.thing_x = p.x; rim.thing_y = p.y;
+}
+
+/* Map spot (*X,*Y), or the middle of the open square nearest it when nobody can stand there; 0 with none within three. */
+static int open_spot(CPU *cpu, int *x, int *y)
+{
+    enum { NEAREST_SQUARES = 3 };
+    int tx = *x >> 4, ty = *y >> 4, best = -1;
+    if (square_open(cpu, tx, ty)) return 1;
+    for (int dy = -NEAREST_SQUARES; dy <= NEAREST_SQUARES; dy++)
+        for (int dx = -NEAREST_SQUARES; dx <= NEAREST_SQUARES; dx++)
+            if (square_open(cpu, tx+dx, ty+dy) && (best < 0 || dx*dx + dy*dy < best)) {
+                best = dx*dx + dy*dy; *x = (tx+dx)*16 + 8; *y = (ty+dy)*16 + 8;
+            }
+    return best >= 0;
+}
+
+/* The game's routine that chooses the pointer's picture for a point of the screen (PORT_WIDE_TEXT 15; at SS:SP+4 its
+ * x and y): with a stand-in at the view's edge it said "no way" of a wall there while the hand was on clear floor
+ * beyond. It is given the spot under the hand; over a person or a thing out there, the floor beside it. */
+static void pointer_beyond(CPU *cpu)
+{
+    enum { POINT = 4 };
+    if (given != GIVEN_STAND_IN || !mouse_known || !map.ready || fallback || fight_on()) return;
+    if (mouse_wx < 0 || mouse_wy < 0 || mouse_wx >= WIDE_OUTPUT_W || mouse_wy >= WIDE_OUTPUT_H) return;
+    int x = world_left + zoom_to_crop(mouse_wx, zoom), y = world_top + zoom_to_crop(mouse_wy, zoom);
+    if (thing_over(cpu, x, y) >= 0) open_spot(cpu, &x, &y);
+    mem_write16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT), (uint16_t)(x - (int16_t)mem_read16(cpu, ds, camera)));
+    mem_write16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT + 2), (uint16_t)(y - (int16_t)mem_read16(cpu, ds, camera+2)));
+}
+
+/* The game's routine that sends a member to a point of the screen, about to read it (PORT_WIDE_TEXT 14; at SS:SP+4
+ * the member, x and y). When the point is the stand-in of a click beyond the view, it is given the clicked spot,
+ * which may lie outside the screen: the routine adds the camera and works on the map from there. A spot nobody
+ * can stand on (a person, a chest, a wall's face) becomes the open square nearest it, within three. */
+enum { WALK_POINT = 4, FAR_WALK_US = 30000000 };
+static void walk_beyond(CPU *cpu)
+{
+    if (!rim.pending || rim.scroll || rim.sent || map.region != rim.region) return;
+    int x = (int16_t)mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + WALK_POINT + 2));
+    int y = (int16_t)mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + WALK_POINT + 4));
+    if (abs(x - rim.edge_x) > 1 || abs(y - rim.edge_y) > 1) return;      /* (some other walk's) */
+    int spot_x = rim.x, spot_y = rim.y;
+    if (!open_spot(cpu, &spot_x, &spot_y)) return;              /* (nowhere near it: the stand-in, as before) */
+    mem_write16(cpu, cpu->ss, (uint16_t)(cpu->sp + WALK_POINT + 2), (uint16_t)(spot_x - (int16_t)mem_read16(cpu, ds, camera)));
+    mem_write16(cpu, cpu->ss, (uint16_t)(cpu->sp + WALK_POINT + 4), (uint16_t)(spot_y - (int16_t)mem_read16(cpu, ds, camera+2)));
+    rim.sent = 1;
+    rim.deadline = host_us() + FAR_WALK_US;
+    if (!rim.named && rim.thing < 0) rim.pending = 0;      /* (bare ground: the party is on its way, all done) */
+    if (stats) fprintf(stderr, "[wide-rim] walk to %d,%d for %d,%d%s\n", spot_x, spot_y, rim.x, rim.y,
+                       rim.pending ? ", then a click there" : "");
+}
+
 int wide_rim_click(int wx, int wy, int *x, int *y)
 {
     if (!lock || !window_lock()) return 0;
@@ -2883,15 +3032,27 @@ int wide_rim_click(int wx, int wy, int *x, int *y)
     if (!fallback && map.ready && !wide_screen_open() &&
         wx >= 0 && wy >= 0 && wx < WIDE_OUTPUT_W && wy < WIDE_OUTPUT_H) {
         int cx = zoom_to_crop(wx, zoom), cy = zoom_to_crop(wy, zoom);
-        int nx = cx-inset_x, ny = cy-inset_y;
+        int nx = cx-inset_x, ny = cy-inset_y, named = ground_out_of_reach(nx, ny) ? named_at(wx, wy) : -1;
+        int spot_x = world_left + cx, spot_y = world_top + cy;
+        if (named >= 0) {
+            rim.thing = named;
+            named_spot(map.camera_x, map.camera_y, &nx, &ny);
+            spot_x = rim.x; spot_y = rim.y;
+        }
         /* (or a spot of the view itself the game cannot be sent to: the ground at the native place of the
          *  icons and the status box. The party is sent towards it, on the line from the middle, as to a
          *  spot outside, and the spot clicked once it is open.) */
-        if (map.visible[cy][cx] && ground_out_of_reach(nx, ny) && rim_edge(nx, ny, x, y)) {
-            rim.x = world_left + cx;
-            rim.y = world_top + cy;
+        if (map.visible[cy][cx] && (named >= 0 || ground_out_of_reach(nx, ny)) && rim_edge(nx, ny, x, y)) {
+            rim.x = spot_x;
+            rim.y = spot_y;
+            rim.named = named >= 0;
+            rim.thing = rim.named ? named : thing_over(g_cpu, spot_x, spot_y);
+            if (rim.thing >= 0) { ThingPlace p = thing_place(things(g_cpu), rim.thing); rim.thing_x = p.x; rim.thing_y = p.y; }
             rim.region = map.region;
             rim.tries = 1;
+            rim.edge_x = *x;
+            rim.edge_y = *y;
+            rim.sent = 0;
             rim.turn = whose_turn();
             rim.pointer = pointer_mode();
             rim.scroll = rim.pointer != WALK_POINTER || rim.turn >> 16;
@@ -2941,25 +3102,183 @@ int wide_rim_point(int wx, int wy, int *x, int *y)
     return found;
 }
 
+/* The player's own scrolling at the map's edge. The wide picture shows more than the game's 320x200 view and stands
+ * still once it meets the edge, but the game scrolled on until its own small view got there, 320 dots further at 2x,
+ * with nothing to see; the way back had to use those up first (Daaki, 27 December 2026). So the camera stops where
+ * the picture does: at the window's edge (the mouse, the right stick) the game is told of no edge there, and a drag
+ * with the wheel goes no further. The view may still stand beyond, with the party there, or to click a spot at the
+ * map's edge (rim.scroll): scrolling back then starts from where the picture is. */
+typedef struct { int x0, x1, y0, y1; } CameraRange;     /* the camera's places that move the picture, in the game's steps of 8; both ends the same: none do */
+static struct { int on, x, y, out_x, out_y, was_x, was_y; } held_map;   /* the wheel's drag: the camera it asks for, the point given, the hand */
+
+static CameraRange camera_range(void)
+{
+    CameraRange r = {min_x + (crop_w-320)/2, end_x - crop_w + (crop_w-320)/2,
+                     min_y + (crop_h-200)/2, end_y - crop_h + (crop_h-200)/2};
+    if (r.x1 <= r.x0) r.x0 = r.x1 = (min_x + end_x - 320)/2;
+    else { r.x0 &= ~7; r.x1 = (r.x1 + 7) & ~7; }
+    if (r.y1 <= r.y0) r.y0 = r.y1 = (min_y + end_y - 200)/2;
+    else { r.y0 &= ~7; r.y1 = (r.y1 + 7) & ~7; }
+    return r;
+}
+
+static int within(int v, int low, int high) { return v < low ? low : v > high ? high : v; }
+
+/* Which way the hand at the window's edge scrolls, -1, 0 or 1 across and down. */
+static void edge_way(int *x, int *y)
+{
+    *x = *y = 0;
+    if (!mouse_known || mouse_wx < 0 || mouse_wy < 0 || !at_window_edge(mouse_wx, mouse_wy)) return;
+    *x = mouse_wx < WIDE_SCROLL_EDGE ? -1 : mouse_wx >= WIDE_OUTPUT_W - WIDE_SCROLL_EDGE;
+    *y = mouse_wy < WIDE_SCROLL_EDGE ? -1 : mouse_wy >= WIDE_OUTPUT_H - WIDE_SCROLL_EDGE;
+}
+
+static int scrolling_by_hand(void) { return map.ready && !fallback && !wide_screen_open() && !(rim.pending && rim.scroll); }
+
+/* Which way the games scroll for a point (X,Y) of their screen at its edge: eight ways by the line from the middle, so
+ * a point low on the right edge goes down as well (SL file 1E5F9h, 1CAB4h). 0 with a point off the edge. */
+static int game_way(int x, int y, int *way_x, int *way_y)
+{
+    int dx = x-160, dy = y-100;
+    *way_x = *way_y = 0;
+    if (x > 0 && x < 318 && y > 0 && y < 199) return 0;
+    if (abs(dy) > abs(dx)*50/160) *way_y = dy < 0 ? -1 : 1;
+    if (abs(dx) > abs(dy)*80/100) *way_x = dx < 0 ? -1 : 1;
+    return 1;
+}
+static int loop_way_x, loop_way_y;      /* (the last pass's of the map's main loop) */
+
+/* The camera (*X,*Y) as the player's scrolling WAY_X, WAY_Y or a drag may have it: no further out than the picture
+ * goes. 1 if that moved it. */
+static int scroll_kept(int *x, int *y, int way_x, int way_y)
+{
+    CameraRange r = camera_range();
+    int was_x = *x, was_y = *y;
+    if (r.x0 < r.x1 && (held_map.on || (way_x < 0 && *x > r.x1) || (way_x > 0 && *x < r.x0))) *x = within(*x, r.x0, r.x1);
+    if (r.y0 < r.y1 && (held_map.on || (way_y < 0 && *y > r.y1) || (way_y > 0 && *y < r.y0))) *y = within(*y, r.y0, r.y1);
+    return *x != was_x || *y != was_y;
+}
+
+/* The game's main loop asks where the pointer is (INT 33h, 03h), to scroll the map from its screen's edge: the way goes
+ * by the hand's place in the window (the game's own view stands off the picture's middle near the map's edge: the foot
+ * of the picture scrolled left as well), and with the picture at the map's edge one way, a point that scrolls the
+ * other way alone, or none. */
+void wide_scroll_stop(int *x, int *y)
+{
+    if (!lock || wide_drawing) return;
+    int way_x, way_y;
+    if (!game_way(*x, *y, &way_x, &way_y)) { loop_way_x = loop_way_y = 0; return; }
+    game_lock(__func__);
+    if (scrolling_by_hand() && !held_map.on && mouse_known && at_window_edge(mouse_wx, mouse_wy)) {
+        CameraRange r = camera_range();
+        int cx = (int16_t)mem_read16(g_cpu, ds, camera), cy = (int16_t)mem_read16(g_cpu, ds, camera+2);
+        int was_x = way_x, was_y = way_y, hand_x, hand_y;
+        edge_way(&hand_x, &hand_y);
+        game_way(hand_x ? (hand_x < 0 ? 0 : 319) : mouse_wx*320/WIDE_OUTPUT_W,
+                 hand_y ? (hand_y < 0 ? 0 : 199) : mouse_wy*200/WIDE_OUTPUT_H, &way_x, &way_y);
+        int go_x = r.x0 == r.x1 || (way_x < 0 ? cx <= r.x0 : cx >= r.x1) ? 0 : way_x;
+        int go_y = r.y0 == r.y1 || (way_y < 0 ? cy <= r.y0 : cy >= r.y1) ? 0 : way_y;
+        loop_way_x = way_x; loop_way_y = way_y;
+        if (go_x != was_x || go_y != was_y) {
+            if (go_x || go_y) { *x = !go_x ? 160 : go_x < 0 ? 0 : 319; *y = !go_y ? 100 : go_y < 0 ? 0 : 199; }
+            else { *x = within(*x, 2, 316); *y = within(*y, 2, 197); }
+        }
+    }
+    SDL_UnlockMutex(lock);
+}
+
+/* Each pass of the map's main loop (PORT_WIDE_TEXT 16): a camera beyond the picture, when the player scrolls back from
+ * there, is first put where the picture is, by the game's own routine (a point of the map, 1 to draw it). */
+static void scroll_pass(CPU *cpu)
+{
+    static int moving;
+    if (moving || cpu->ds != ds || !mem_read16(cpu, ds, ravager ? 0xD9C : 0xBB6)) return;
+    recomp_fn centre = dispatch_lookup(g_game->entry_cs*16u + (ravager ? 0x1C7E3 : 0x19471));
+    game_lock(__func__);
+    int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
+    int move = centre && scrolling_by_hand() && scroll_kept(&x, &y, loop_way_x, loop_way_y);
+    SDL_UnlockMutex(lock);
+    if (!move) return;
+    if (stats) fprintf(stderr, "[wide-scroll] camera %d,%d to %d,%d\n", (int16_t)mem_read16(cpu, ds, camera),
+                       (int16_t)mem_read16(cpu, ds, camera+2), x, y);
+    CPU saved = *cpu;
+    moving = 1;
+    cpu->flags &= ~FLAG_IF;         /* (the game draws its pointer from the mouse's interrupt: not in the middle of this) */
+    push16(cpu, 1);
+    push16(cpu, (uint16_t)(y + 100));
+    push16(cpu, (uint16_t)(x + 160));
+    push16(cpu, saved.cs);
+    push16(cpu, 0xffff);
+    centre(cpu);
+    moving = 0;
+    *cpu = saved;
+}
+
+/* That routine about to centre the view on a point (PORT_WIDE_TEXT 17; at SS:SP+4 its x and y) for the mod's helper, whose
+ * drag and whose scrolling in a foe's turn go by it: no further than the picture. The game's own calls are left be: a
+ * shot's flight is waited for in its own small view. */
+static void scroll_centre(CPU *cpu)
+{
+    enum { POINT = 4 };
+    if (!g_game->tsr_cs || mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + 2)) != g_game->tsr_code || !scrolling_by_hand()) return;
+    int x = (int16_t)mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT)) - 160;
+    int y = (int16_t)mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT + 2)) - 100;
+    CameraRange r = camera_range();
+    int way_x, way_y;
+    edge_way(&way_x, &way_y);
+    if (!held_map.on && !way_x && !way_y) return;
+    if (held_map.on || way_x) x = r.x0 == r.x1 ? (int16_t)mem_read16(cpu, ds, camera) : within(x, r.x0, r.x1);
+    if (held_map.on || way_y) y = r.y0 == r.y1 ? (int16_t)mem_read16(cpu, ds, camera+2) : within(y, r.y0, r.y1);
+    mem_write16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT), (uint16_t)(x + 160));
+    mem_write16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT + 2), (uint16_t)(y + 100));
+}
+
+/* The hand moved in a drag to map pixel (X,Y) of the window: what is past the picture's last place is not counted, so
+ * that the map comes back with the hand's first move back. */
+static void drag_moved(int x, int y)
+{
+    if (!held_map.on) {
+        CameraRange r = camera_range();
+        held_map.x = within(map.camera_x, r.x0, r.x1); held_map.y = within(map.camera_y, r.y0, r.y1);
+        held_map.out_x = x; held_map.out_y = y;
+        held_map.on = 1;
+    } else {
+        CameraRange r = camera_range();
+        int to_x = within(held_map.x - (x - held_map.was_x), r.x0, r.x1), to_y = within(held_map.y - (y - held_map.was_y), r.y0, r.y1);
+        held_map.out_x -= to_x - held_map.x; held_map.out_y -= to_y - held_map.y;
+        held_map.x = to_x; held_map.y = to_y;
+    }
+    held_map.was_x = x; held_map.was_y = y;
+}
+
+void wide_drag_end(void)
+{
+    if (!lock) return;
+    SDL_LockMutex(lock);
+    held_map.on = 0;
+    SDL_UnlockMutex(lock);
+}
+
 int wide_drag_point(int wx, int wy, int *x, int *y)
 {
     if (!lock) return 0;
     static int was_on_map;
     if (!window_lock()) {
-        /* (the map busy a moment: the drag goes on by the hand, as before) */
-        if (was_on_map) { *x = zoom_to_crop(wx, zoom); *y = zoom_to_crop(wy, zoom); }
+        /* (the map busy a moment: the drag's next move counts this one too) */
+        if (was_on_map) { *x = held_map.on ? held_map.out_x : zoom_to_crop(wx, zoom); *y = held_map.on ? held_map.out_y : zoom_to_crop(wy, zoom); }
         return was_on_map;
     }
     int on_map = !fallback && map.ready && !wide_screen_open();
     if (on_map) {
         /* (in the map's pixels from the window's corner: the game's view moves in the window
          * where the map meets its edge, and the drag goes by the hand) */
-        *x = zoom_to_crop(wx, zoom);
-        *y = zoom_to_crop(wy, zoom);
+        drag_moved(zoom_to_crop(wx, zoom), zoom_to_crop(wy, zoom));
+        *x = held_map.out_x;
+        *y = held_map.out_y;
         /* (the pointer drawn is ours, at the mouse: the game's is wherever the drag left it) */
         mouse_wx = wx; mouse_wy = wy; mouse_known = 1; mouse_off_game = 1;
         map.mouse_x = wx; map.mouse_y = wy; map.mouse_seen = 1;
-    }
+    } else held_map.on = 0;
     was_on_map = on_map;
     SDL_UnlockMutex(lock);
     return on_map;
@@ -3019,6 +3338,16 @@ static void scroll_point(int nx, int ny, int *x, int *y)
     *y = ny < RIM_IN ? 0 : ny >= 200-RIM_IN ? 199 : in_view ? (ny < 100 ? 0 : 199) : ny;
 }
 
+/* What moves as long as a walk to a clicked spot goes on: the walker once sent there (the camera can stand while
+ * they cross the view), before that the camera. */
+static void walk_place(int *x, int *y)
+{
+    *x = map.camera_x; *y = map.camera_y;
+    if (!rim.sent) return;
+    ThingPlace p = thing_place(things(g_cpu), whose_turn() & 0xFFFF);
+    *x = p.x; *y = p.y;
+}
+
 /* 1 to click the game at *X, *Y; 2 to hold its point there with no button (the map scrolling to a spot);
  * 0 for neither. */
 int wide_rim_follow(int *x, int *y)
@@ -3046,7 +3375,9 @@ int wide_rim_follow(int *x, int *y)
                         whose_turn() != rim.turn || other_pointer(rim.pointer)))
         rim.pending = 0;
     if (rim.pending && !wide_screen_open()) {
-        int nx = rim.x - map.camera_x, ny = rim.y - map.camera_y;
+        follow_thing();
+        int nx = rim.x - map.camera_x, ny = rim.y - map.camera_y, at_x, at_y;
+        if (rim.named) named_spot(map.camera_x, map.camera_y, &nx, &ny);
         int open = nx >= RIM_IN && ny >= RIM_IN && nx < 320-RIM_IN && ny < 200-RIM_IN && rim_open(nx, ny);
         if (rim.scroll) {
             int moved = map.camera_x != rim.still_x || map.camera_y != rim.still_y;
@@ -3062,14 +3393,14 @@ int wide_rim_follow(int *x, int *y)
             click = 1;
             rim.pending = 0;
             if (stats) fprintf(stderr, "[wide-rim] reached: click %d,%d for %d,%d\n", nx, ny, rim.x, rim.y);
-        } else if (map.camera_x != rim.still_x || map.camera_y != rim.still_y) {
-            rim.still_x = map.camera_x;
-            rim.still_y = map.camera_y;
+        } else if (walk_place(&at_x, &at_y), at_x != rim.still_x || at_y != rim.still_y) {
+            rim.still_x = at_x;
+            rim.still_y = at_y;
             rim.still_since = now;
         } else if (now - rim.still_since > 1000000) {
             /* The camera has stopped short a second: walk to the edge again
              * (Ravager's camera pauses between steps), or give up. */
-            if (rim.tries++ < 6 && rim_edge(nx, ny, x, y)) click = 1;
+            if (!rim.sent && rim.tries++ < 6 && rim_edge(nx, ny, x, y)) { click = 1; rim.edge_x = *x; rim.edge_y = *y; }
             else rim.pending = 0;
             if (stats) fprintf(stderr, "[wide-rim] stopped short at camera %d,%d: %s\n", map.camera_x, map.camera_y,
                                click ? "edge again" : "given up");

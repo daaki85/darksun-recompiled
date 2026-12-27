@@ -852,7 +852,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 ptest_mouse_event(&e, g_mx, g_my, NULL);
             }
             if (e.type == SDL_MOUSEBUTTONUP) {
-                if (bit == 4) map_drag.on = 0;
+                if (bit == 4) { map_drag.on = 0; wide_drag_end(); }
                 mouse_button(g_mb & ~bit);
                 ptest_mouse_event(&e, g_mx, g_my, NULL);
             }
