@@ -4,6 +4,15 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A rest in *Wake of the Ravager* goes dark and light as a whole.** The game fades only the colors of its own small screen, so awnings and walls at the
+sides of the wide view stood bright in the dark; and a rest that ended at another hour showed the old hour's light for a moment. **Dev**:
+`runtime/wide_fade.h`, `fade_map` in `runtime/wide.c`; `tests/wide_fade.c`.
+
+**The wide creation screen, from the playtests** (both games). The picks a player gave up with EXIT no longer come back at DONE, a name typed
+on the screen stands on the pick windows, the windows count the spells and powers they learn (*Learning spell 3 of 10*), and a character made in the middle of a
+game gets the wide screen each time, with nothing of the bright small map round its windows or VIEW CHARACTER after them. **Dev**: `wide_creation_tick` in
+`runtime/wide_creation.c`, `still_drawn` in `runtime/wide_screens.c`, `other` in `wide_background`; `tests/wide_done_search.c`.
+
 **The powers and spells picked on the wide creation screen are the character's** (both games, with the mod). In *Shattered Lands* the powers
 picked were given up at DONE and had to be picked again, and clicks made while DONE worked took other spells than the ones picked.
 **Dev**: `clicked_kind`, `wide_creation_press` in `runtime/wide_creation.c`.
