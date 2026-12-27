@@ -645,6 +645,7 @@ per-function constant.)
   window, the picker and the mod's pages included (`play` in `runtime/pad.c`). A step: `a`, `dpup/500` (a button by SDL's name, held
   that many ms, 120 without), `righty=100` (an axis put there, in hundredths, and left), `go=640,400` (the left stick steers the
   pointer to that point of the window). `DS_CONTROLLER=0` reads no controller.
+  `DS_ALLY=1` plays a ROG Ally in Desktop mode: with a controller there and unused, a moving mouse brings the Control Mode tip.
 - `DS_DIV0_TRACE=1`: a divide error's line adds the call chain. `DS_DIALOG_SHOT=<file.bmp>`: saves a
   picker message's picture and closes it; `DS_PROGRESS_SHOT=<file.bmp>`: saves the build window's
   picture at each update (`DS_DIALOG_SHOT` too when this is not set). `tests/unit/test_build_meter.py`

@@ -339,6 +339,20 @@ SDL_Rect game_picture(TitleBar *bar, int width, int height, float *scale)
     return (SDL_Rect){side+(w-pw)/2,top+(h-ph)/2,pw,ph};
 }
 
+/* The tip about the ROG Ally's Control Mode (pad_tip), at the top of the picture. */
+static void tip_draw(SDL_Renderer *r, SDL_Rect picture)
+{
+    static const char *const lines[] = { "Controller buttons not working?", "In the Ally's Command Center,", "set Control Mode to Gamepad." };
+    int wide = 0;
+    for (unsigned i = 0; i < SDL_arraysize(lines); i++) wide = SDL_max(wide,8*(int)strlen(lines[i]));
+    int scale = SDL_max(1,SDL_min(picture.w/640,picture.h/320));
+    SDL_Rect b = {0,picture.y+8*scale,(wide+24)*scale,(3*18+14)*scale};
+    b.x = picture.x+(picture.w-b.w)/2;
+    box(r,b,BG,EDGE_LIT,scale);
+    for (unsigned i = 0; i < SDL_arraysize(lines); i++)
+        text(r,b.x+(b.w-8*scale*(int)strlen(lines[i]))/2,b.y+(8+18*(int)i)*scale,lines[i],scale,i ? TEXT : GOLD);
+}
+
 void game_present(TitleBar *bar, SDL_Renderer *r, SDL_Texture *tex, const SDL_Rect *src,
                   int width, int height)
 {
@@ -355,6 +369,7 @@ void game_present(TitleBar *bar, SDL_Renderer *r, SDL_Texture *tex, const SDL_Re
         bar->capture(dst);
         bar->capture = NULL;
     }
+    if (bar && pad_tip()) tip_draw(r,dst);
     SDL_RenderPresent(r);
 }
 
