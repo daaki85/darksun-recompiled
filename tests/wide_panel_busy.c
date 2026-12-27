@@ -8,7 +8,9 @@
 #define host_us fixture_clock
 #define trace fixture_trace
 #define panel_picture stub_panel
+#define host_hand_again own_host_hand_again
 #include "ravager_wide.c"
+#undef host_hand_again
 #undef panel_picture
 int panel_picture(int h, const uint8_t **pic, int *x, int *y, int *w, int *rows)
 {

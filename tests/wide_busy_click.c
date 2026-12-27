@@ -7,7 +7,9 @@
 #define main ravager_wide_main
 #define host_us fixture_clock
 #define trace fixture_trace
+#define host_hand_again own_host_hand_again
 #include "ravager_wide.c"
+#undef host_hand_again
 #undef main
 #undef trace
 #undef host_us
@@ -37,6 +39,9 @@ static void click_now(void) { run_actions(at, 0); }
 int main(void)
 {
     lock = SDL_CreateMutex(); held = SDL_CreateSemaphore(0);
+    static CPU game_cpu;                       /* (an empty map: nobody and nothing on it) */
+    game_cpu.mem = calloc(1, MEM_SIZE); assert(game_cpu.mem);
+    g_cpu = &game_cpu;
     assert(lock && held);
     map.ready = 1; memset(map.visible, 1, sizeof map.visible);
     zoom = 8; crop_w = 960; crop_h = 540; inset_x = 320; inset_y = 170;

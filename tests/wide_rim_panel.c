@@ -21,6 +21,9 @@ int panel_picture(int h, const uint8_t **p, int *x, int *y, int *w, int *n)
 int main(void)
 {
     lock = SDL_CreateMutex(); assert(lock);
+    static CPU game_cpu;                       /* (an empty map: nobody and nothing on it) */
+    game_cpu.mem = calloc(1, MEM_SIZE); assert(game_cpu.mem);
+    g_cpu = &game_cpu;
     map.ready = 1; memset(map.visible, 1, sizeof map.visible);
     for (int k = 0; k < 2; k++) {
         ravager = k; game.tag = k ? "ds2o" : "ds1o";
@@ -44,7 +47,7 @@ int main(void)
                     }
                     assert(x >= 6 && x <= 313 && y >= 6 && y <= 193);
                     int under = rows && x >= 136 && x < 316 && y >= 198 - rows && y < 198;   /* (the map's there) */
-                    assert(wide_place(x, y) == (POINT_STANDS_IN | (under ? POINT_OFF_LOG : 0)));
+                    assert((wide_place(x, y) & (POINT_STANDS_IN | POINT_OFF_LOG)) == (POINT_STANDS_IN | (under ? POINT_OFF_LOG : 0)));
                     assert((wx > 960) == (x > 160) || wx == 960);                         /* (towards the spot's side) */
                 }
             }

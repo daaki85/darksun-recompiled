@@ -82,6 +82,8 @@ void wide_scroll_stop(int *x, int *y);
 /* The next click of a rim click under way, in the game's points: 1 a click, 2 the point alone (the
  * hand held there while the map scrolls to a fight's or a pointer's target), 0 nothing now. */
 int wide_rim_follow(int *x, int *y);
+/* A step to make with the arrow key, onto a way out in the row or column the games never show: 1 up, 2 left, 0 none. */
+int wide_way_out(void);
 void wide_rim_cancel(void);
 extern int wide_world_objects, wide_world_terrain;
 int ravager_tile(CPU *cpu);
