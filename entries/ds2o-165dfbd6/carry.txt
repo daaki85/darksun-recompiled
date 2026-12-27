@@ -1,4 +1,4 @@
-# helper f0bf41bb, loaded at B010h, the overlays by module (tools/entries_carry.py)
+# helper 165dfbd6, loaded at B010h, the overlays by module (tools/entries_carry.py)
 misses 00D87
 misses 01286
 misses 01BC1
@@ -1316,6 +1316,7 @@ misses @es_use_who_seg+0.0000
 misses @map_fresh+0.0000
 misses @bios_now+0.0000
 misses @shop_front_t+0.0000
+misses @rl_give_back+0.0000
 inside 1FDAF 1B4D1 1B56B 1B9B2 181D4 00A00
 inside 1D2BB 1D261 @mod12+7E1h @dk_spheres+8.c4f5 @pace_draw.lost+5.396a 1B9B2 181D4 00A00
 inside 1D2FF 1D261 @mod12+7E1h @dk_spheres+8.c4f5 @pace_draw.lost+5.396a 1B9B2 181D4 00A00

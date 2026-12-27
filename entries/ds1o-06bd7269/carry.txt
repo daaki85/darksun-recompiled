@@ -1,4 +1,4 @@
-# helper 8d4539c1, loaded at B010h, the overlays by module (tools/entries_carry.py)
+# helper 06bd7269, loaded at B010h, the overlays by module (tools/entries_carry.py)
 misses 00CFC
 misses 00D87
 misses 0129B
@@ -1275,6 +1275,7 @@ misses @way_round+0.0000
 misses @load_pick+0.0000
 misses @load_button+0.0000
 misses @shape_play+0.0000
+misses @..@676.back+0.0000
 misses @page_keep+0.0000
 misses @mod3+11BCh
 misses @mod3+121Ch
@@ -2387,50 +2388,50 @@ misses @mod21+21ACh
 misses @line_kits+0.0000
 misses @dual_gear+0.0000
 misses @formation_pick_far+0.0000
-misses @..@682.back+0.0000
-misses @..@683.back+0.0000
 misses @creature_at_ax+0.0000
-misses @pick_spells.one+Eh=c685
 misses @spread_tick+12.8b91
-misses @th_hit.diff+1Dh=f7b2
-misses @th_hit.part+17h=84a9
-misses @tu_site.done+47h=8298
-misses @rainbow_hurt.free+28h=cf2c
-misses @chill_undead+4Fh=5793
-misses @shadow_drain.drain+5Ah=1406
-misses @djinn_turn.first+61h=a0eb
-misses @djinn_turn.images+21h=08c4
-misses @rp_pass.level+16h=349a
-misses @rp_pass.level+22h=5b07
-misses @rp_cast_at+6Bh=3e21
-misses @stink_hit+46h=c8fc
 misses @stink_hit+35.d336
-misses @stink_hit+8Ah=b8b7
-misses @stink_hit+BEh=8a5a
-misses @reach_line+38h=8d3a
-misses @unseen.who+Ah=c971
-misses @aoo_near.each+49h=abf8
-misses @aoo_near.each+58h=9617
-misses @aoo_near.each+6Fh=8cba
-misses @aoo_near.each+7Dh=e50a
-misses @ns_blow.rolled+35h=e593
-misses @box_put.fresh+27h=ad29
-misses @ns_npp+3Ah=b1c2
-misses @fig_draws+10h=f69d
-misses @fig_draws+2Bh=77dd
-misses @fig_draws+3Eh=483c
-misses @arrows_ask.over+27h=7725
-misses @shape_play.frame+Bh=eed9
-misses @shape_disarm.each+18h=f9ba
 misses @map_fresh+0.0000
 misses @bios_now+0.0000
-misses @..@664.back+0.0000
-misses @..@665.back+0.0000
-misses @..@674.back+0.0000
 misses @shop_front+0.0000
 misses @..@684.back+0.0000
 misses @..@685.back+0.0000
 misses @..@686.back+0.0000
+misses @pick_spells.one+Eh=e36c
+misses @rl_give_back+0.0000
+misses @th_hit.diff+1Dh=07db
+misses @th_hit.part+17h=5727
+misses @tu_site.done+47h=86ad
+misses @rainbow_hurt.free+28h=5818
+misses @chill_undead+4Fh=bd2e
+misses @shadow_drain.drain+5Ah=f17b
+misses @djinn_turn.first+61h=c14e
+misses @djinn_turn.images+21h=ef22
+misses @rp_pass.level+16h=3912
+misses @rp_pass.level+22h=eebc
+misses @rp_cast_at+6Bh=2bd7
+misses @stink_hit+46h=8a84
+misses @stink_hit+8Ah=56d3
+misses @stink_hit+BEh=539d
+misses @reach_line+38h=42ff
+misses @unseen.who+Ah=1162
+misses @aoo_near.each+49h=d4ea
+misses @aoo_near.each+58h=7118
+misses @aoo_near.each+6Fh=0ba5
+misses @aoo_near.each+7Dh=9486
+misses @ns_blow.rolled+35h=01b2
+misses @box_put.fresh+27h=9147
+misses @ns_npp+3Ah=4840
+misses @fig_draws+10h=27b0
+misses @fig_draws+2Bh=1e98
+misses @fig_draws+3Eh=7ae5
+misses @arrows_ask.over+27h=026e
+misses @shape_play.frame+Bh=9287
+misses @shape_disarm.each+18h=184e
+misses @..@666.back+0.0000
+misses @..@667.back+0.0000
+misses @..@687.back+0.0000
+misses @..@688.back+0.0000
 inside 01C33 01C31 01F5C 304B2 19D2F 15B21 00A00
 inside 01B29 01B27 3053C 19D2F 15B21 00A00
 inside 180AE 15B21 00A00
@@ -2457,8 +2458,6 @@ inside 0FFFA 2644A 26417 15B21 00A00
 inside 30CF7 30778 100773 100080 @mod16+122Eh @mod11+E8h 15B21 00A00
 inside 30C5C @pb_clamp.hi+0.0000 30BFF 100DD1 100340 @mod16+14EEh @mod11+3A8h 15B21 00A00
 inside 30C68 @pb_clamp.hi+0.0000 30BFF 100DD1 100340 @mod16+14EEh @mod11+3A8h 15B21 00A00
-inside 271AB @sp_es+0.0000 @save_label.button+3.51a4 @sp_es+0.0000 @save_label.button+3.51a4 @sp_es+0.0000 @save_label.button+3.51a4 @sp_es+0.0000 @save_label.button+3.51a4 @sp_es+0.0000 @sp_letters+1.2f3f @probe_use+30h=572f 26ED8 @mod51+B2Dh @mod51+900h @mod32+1720h
-inside 2E8AB @sp_page+5.a27b @save_label.button+6h=ed6a @sp_page+5.a27b @save_label.button+6h=ed6a @sp_page+5.a27b @save_label.button+6h=ed6a @sp_page+5.a27b @save_label.button+6h=ed6a @sp_page+5.a27b @sp_call+3h=9fc0 @probe_use+20.ab5c 2E5D8 @mod51+343Dh @mod51+3210h @mod32+8B0h
 inside @mod24+3750h 18061 15B21 00A00
 inside @mod24+3753h 18061 15B21 00A00
 inside @mod24+1DA0h 18061 15B21 00A00
@@ -2764,7 +2763,7 @@ inside @mod24+106Fh 18061 15B21 00A00
 inside @mod24+4E0h @mod24+4DEh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
 inside @mod24+D20h @mod24+D1Eh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
 inside @mod24+BB4h @mod24+B5Ah @mod24+339h @mod21+6ADh @mod19+687h 17DB3 18061 15B21 00A00
-inside @mod24+97h 18061 15B21 00A00
+inside @mod22+657h 18061 15B21 00A00
 inside @mod24+1h 18061 15B21 00A00
 inside @mod24+243h 18061 15B21 00A00
 inside @mod24+1B0h @mod24+1AEh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
@@ -4616,6 +4615,7 @@ inside @mod21+1C4Fh 18061 15B21 00A00
 inside @mod21+1CA1h 18061 15B21 00A00
 inside @mod21+20CEh 18061 15B21 00A00
 inside @mod21+20CFh 18061 15B21 00A00
+inside @mod24+97h 18061 15B21 00A00
 inside @mod24+A1h 18061 15B21 00A00
 inside @mod24+2E3h 18061 15B21 00A00
 inside @mod21+B20h @mod21+B1Eh 16697 16948 172C3 29C20 29714 26675 15B21 00A00
@@ -12846,7 +12846,7 @@ inside @mod5+2B61h 18061 15B21 00A00
 inside @mod5+2F8Eh 18061 15B21 00A00
 inside @mod5+2F8Fh 18061 15B21 00A00
 inside @mod5+3127h 18061 15B21 00A00
-inside @mod17+1C43h 18061 15B21 00A00
+inside @mod22+63h 18061 15B21 00A00
 inside @mod5+763h 18061 15B21 00A00
 inside @mod5+DEFh 18061 15B21 00A00
 inside @mod5+E41h 18061 15B21 00A00
@@ -21807,3 +21807,9 @@ inside @mod16+EAFh 18061 15B21 00A00
 inside @mod16+E74h @mod16+E1Ah @mod16+5F9h @mod22+D1Dh @mod22+617h 17DB3 18061 15B21 00A00
 inside @mod21+FEh 18061 15B21 00A00
 inside @mod21+1FEFh 18061 15B21 00A00
+inside @mod22+1243h 18061 15B21 00A00
+inside @mod28+A5Fh 18061 15B21 00A00
+inside @mod28+A5Eh 18061 15B21 00A00
+inside 2E8AB @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label.state+3.3bba @sp_button_id+0.0000 @save_label+0.0000 @probe_win+0.0000 2E5D8 @mod38+51Dh @mod38+2F0h @mod40+100h
+inside @mod28+2563h 18061 15B21 00A00
+inside @mod17+1C43h 18061 15B21 00A00
