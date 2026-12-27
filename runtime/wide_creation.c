@@ -946,9 +946,19 @@ static void draw_pick_note(uint32_t *dst, const uint32_t *pal, const char *text)
     parchment_text(dst, r, text, ink_for(), 4);
 }
 
+/* Is the board what LIVE shows? Its bare stone is about two fifths of it, whatever is picked. The game's windows can say that
+ * it is up while another picture is on the screen: the king's scroll of a new game came with the board's sides round it. */
+static int shows_board(const uint8_t *live)
+{
+    int bare = 0;
+    for (int i = 0; i < 64000; i++) bare += live[i] == stone[i];
+    return bare > 64000 / 10;
+}
+
 static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
 {
     if (!creation_art_load(sequel, modded, stone, patch)) return 0;
+    if (pointer && !shows_board(live)) return 0;
     /* The stone, widened; the live board over it wherever it differs from
      * the bare stone (its parchment, figures, words and buttons). */
     for (int ty = 0; ty < CREATION_TEXELS_H; ty++)
