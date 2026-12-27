@@ -13,6 +13,7 @@
 #include "wide_shadows.h"
 #include "wide_view.h"
 #include "wide_ease.h"
+#include "wide_kept.h"
 #include "host_names.h"
 #include <SDL.h>
 #include <setjmp.h>
@@ -108,6 +109,8 @@ static uint64_t last_rim_page;
 static jmp_buf escape;
 static const char *failure;
 static int stats, check_stale;
+static Kept kept_map = {1};          /* (wide_kept.h; .on 0: as before it) */
+static int keep_nothing;              /* (a check's passes) */
 static uint64_t last_flip;
 static SDL_atomic_t flip_sequence, benchmark_fight;
 int wide_benchmark_in_fight(void) { return SDL_AtomicGet(&benchmark_fight); }
@@ -285,6 +288,8 @@ void wide_init(void)
     check_stale = getenv("DS_WIDE_CHECK_STALE") != NULL;
     const char *glide = getenv("DS_WIDE_GLIDE");
     glide_on = !(glide && !strcmp(glide, "0"));
+    const char *keeps = getenv("DS_WIDE_KEPT");
+    kept_map.on = !(keeps && !strcmp(keeps, "0"));
     const char *ease = getenv("DS_WIDE_EASE");
     ease_on = !(ease && !strcmp(ease, "0"));
     const char *live_centre = getenv("DS_WIDE_LIVE_CENTRE");
@@ -385,10 +390,15 @@ static void draw_floor(int x, int y, int native)
 /* The view at X, Y as the game draws it, its figures with the shadows the passes before learned (wide_shadows.h). Where one
  * has none yet, this pass, which has loaded its picture by now, learns it, and the view is drawn once more. (Wake's helper
  * has kept it with the figure drawn; Shattered Lands' keeps it as the floor is drawn, so the floor is drawn again for it.) */
+static uint64_t part_us[4]; static unsigned part_n;   /* (TRIAL: copy, floor, objects, readback) */
+static uint64_t part_from;
+static void part_begin(void) { if (stats) part_from = host_us(); }
+static void part_end(int i) { if (stats) { uint64_t t = host_us(); part_us[i] += t - part_from; part_from = t; } }
 static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint8_t *pixels)
 {
     Things g = things(&guest);
     for (int again = 0; again < 2; again++) {
+        part_begin(); part_n++;
         start_pass(cpu, x, y);
         ShadowTable table = shadow_table(g, g_game->tsr_code);
         int wanted = 0;
@@ -396,7 +406,9 @@ static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint
             learn_shadows(&table);
             wanted = lend_shadows(g, &table, x, y);
         }
+        part_end(0);
         draw_floor(x, y, native);
+        part_end(1);
         push16(&guest, 3);
         push16(&guest, 1);
         push16(&guest, y);
@@ -404,11 +416,14 @@ static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint
         wide_world_objects = native;
         call_view(objects, 4);
         wide_world_objects = 0;
+        part_end(2);
         wide_vga_page(page, pixels);
+        part_end(3);
         if (wanted && !again && !ravager) draw_floor(x, y, native);
         if (table.at) learn_shadows(&table);
         if (!wanted || !found_shadows()) break;
     }
+    if (kept_map.on && !keep_nothing) kept_put(&kept_map, pixels, x, y);
 }
 
 /* Copy the entire usable part of this page. In a diagonal move the
@@ -676,6 +691,8 @@ static int choose_figure_boxes(CPU *cpu, int camera_moved, int tick, int vx, int
     if (ghosts_now != ghosts) { ghosts = ghosts_now; changed = max+1; }
     if (changed > max) { changed = 1; redraw_boxes[0] = (Box){INT_MIN/2, INT_MIN/2, INT_MAX/2, INT_MAX/2}; inside = 0; }
     redraw_count = changed;
+    for (int i = 0; kept_map.on && i < changed; i++)
+        kept_forget(&kept_map, redraw_boxes[i].x0, redraw_boxes[i].y0, redraw_boxes[i].x1, redraw_boxes[i].y1);
     int outside = 0;
     /* Zoomed out, Wake of the Ravager leaves still figures (what their
      * entry and thing don't show) to the page drawn in turn on every flip
@@ -989,13 +1006,13 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
     }
     int idle = !full && !dx && !dy && !tick;
     unsigned count = cols*rows, next = count;   /* (none) */
-    close_views = still;
+    close_views = still || (kept_map.on && one_picture && !full && !rim_hz);
     if (rim_hz && !full) {
         uint64_t now = host_us();
         int due = now-last_rim_page >= 1000000u/(count*rim_hz);
         next = due ? refresh_quadrant++ % count : count;
         if (due) last_rim_page = now;
-    } else if (close_views && idle) {
+    } else if (close_views && !full && !tick) {
         /* (only a turn that is taken moves on to the next page: counted at every
          * flip, a steady rate of flips gave the same few pages every turn) */
         static uint64_t next_turn;
@@ -1006,6 +1023,11 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
         }
     } else if (idle || (thin_poses && !tick)) next = refresh_quadrant++ % count;
     if (must) forget_figures();
+    int keeps = kept_map.on && one_picture && !rim_hz;
+    if (keeps) {
+        kept_area(&kept_map, min_x, min_y, end_x, end_y);
+        if (must || settling) kept_clear(&kept_map);
+    }
     int figures = choose_figure_boxes(cpu, dx || dy, tick, x, y);
     int centre = one_picture && (!tick || centre_wanted);
     centre_wanted = 0;
@@ -1023,15 +1045,39 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
     int close = close_views && figures && draw_close_views(cpu, page, centre, x, y);
     for (int row = 0; row < rows; row++) for (int col = 0; col < cols; col++) {
         int px = left + zoom_page_origin(col, cols, crop_w, 320), py = top + zoom_page_origin(row, rows, crop_h, 200);
+        /* (the uncovered strip: from what is kept, once a pass has been there) */
+        int strip = !rim_hz && ((dx && col == (dx > 0 ? cols-1 : 0)) || (dy && row == (dy > 0 ? rows-1 : 0)));
+        if (strip && keeps && !full) {
+            int ready = 1;
+            for (int side = 0; side < 2; side++) {
+                int x0 = px, y0 = py, x1 = px+320 < left+crop_w ? px+320 : left+crop_w, y1 = py+200 < top+crop_h ? py+200 : top+crop_h;
+                if (side ? !dy || row != (dy > 0 ? rows-1 : 0) : !dx || col != (dx > 0 ? cols-1 : 0)) continue;
+                if (!side) { if (dx > 0) x0 = left+crop_w-dx; else x1 = left-dx; }
+                else if (dy > 0) y0 = top+crop_h-dy; else y1 = top-dy;
+                if (kept_whole(&kept_map, x0, y0, x1, y1)) kept_get(&kept_map, map.world[0], WIDE_W, left, top, x0, y0, x1, y1);
+                else ready = 0;
+            }
+            strip = !ready;
+        }
         int over_centre = px < x+320 && px+320 > x && py < y+200 && py+200 > y;
         centre_left += over_centre;
         if (full || ((idle || rim_hz || thin_poses) && next == (unsigned)(row*cols+col)) ||
-            (!rim_hz && ((dx && col == (dx > 0 ? cols-1 : 0)) || (dy && row == (dy > 0 ? rows-1 : 0)))) ||
+            strip ||
             (figures && !close && page_has_figure(px, py, px+320, py+200)))
             { draw_page(cpu, left, top, col, row, page); centre_left -= over_centre; }
     }
     /* (every page over it drawn: the centre is in them, of this same moment) */
     if (centre && centre_left) draw_centre(cpu, x, y, page);
+    if (keeps && !full && !tick) {              /* (one pass ahead of the camera, at rest one now and then on every side) */
+        static uint64_t next_ahead;
+        static uint8_t pixels[64000];
+        int ax, ay;
+        if ((dx || dy || host_us() >= next_ahead) && kept_gap(&kept_map, left, top, crop_w, crop_h, dx, dy, &ax, &ay)) {
+            render_world_page(cpu, ax, ay, page, native_sprites, pixels);
+            pages++;
+            next_ahead = host_us() + 100000;
+        }
+    }
     if (tick && !pages) return 0;   /* (the moves were beyond the crop) */
     int first = clamp(min_x-left, crop_w), end = clamp(end_x-left, crop_w);
     memset(map.visible, 0, sizeof map.visible);
@@ -1306,9 +1352,17 @@ static void compare_fresh(CPU *cpu, int page, int tick)
 {
     static uint8_t kept[sizeof map.world];
     memcpy(kept, map.world, sizeof kept);
-    int kept_pages = pages, cols = zoom_pages(crop_w, 320), rows = zoom_pages(crop_h, 200);
-    for (int row = 0; row < rows; row++) for (int col = 0; col < cols; col++)
-        draw_page(cpu, world_left, world_top, col, row, page);
+    int kept_pages = pages;
+    /* (each view without its first columns, which the games draw wrong: by as many as that takes) */
+    static uint8_t pixels[64000];
+    keep_nothing = 1;
+    for (int at_y = world_top; at_y < world_top+crop_h; at_y += 200) for (int at_x = world_left; at_x < world_left+crop_w; at_x += 304) {
+        int x = min_x + clamp(at_x-16-min_x, end_x-min_x-320), y = min_y + clamp(at_y-min_y, end_y-min_y-200);
+        render_world_page(cpu, x, y, page, native_sprites, pixels);
+        int from = x > min_x ? x+16 : x, wx = from > at_x ? from : at_x;
+        put_page(pixels, x, y, wx, at_y, wx-world_left, at_y-world_top);
+    }
+    keep_nothing = 0;
     unsigned different = 0, rim = 0;
     for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++) {
         if (!map.visible[y][x] || (x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200)) continue;
@@ -1409,6 +1463,9 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
     if (stats && drawn) fprintf(stderr, "[wide] region=%x camera=%d,%d pages=%d us=%llu %s%s\n",
         region,x,y,pages,(unsigned long long)(host_us()-start),failure ? failure : "ok",
         ui ? "" : tick ? " figures" : " zoom");
+    if (stats && drawn && part_n) fprintf(stderr, "[wide-parts] passes=%u copy=%llu floor=%llu objects=%llu read=%llu\n", part_n,
+        (unsigned long long)part_us[0], (unsigned long long)part_us[1], (unsigned long long)part_us[2], (unsigned long long)part_us[3]);
+    memset(part_us, 0, sizeof part_us); part_n = 0;
 }
 
 /* A still map need not flip at all (the pens with nobody walking), so a
