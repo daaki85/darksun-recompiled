@@ -831,12 +831,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
             read_look(cpu,ds,ravager);
             layout_look(w.box);
         }
-        windows.scale=0;
-        if (windows.count==1 && w.id>=17500 && w.id<=17502) window_zoom(&windows); /* learn, train, dual */
-        if (windows.scale)
-            region((PanelRect){0,0,320,200},(PanelRect){windows.left,windows.top,320*windows.scale,200*windows.scale});
-        else
-            region((PanelRect){0,0,320,200},(PanelRect){WINDOW_LEFT,WINDOW_TOP,320*WINDOW_SCALE,200*WINDOW_SCALE});
+        region((PanelRect){0,0,320,200},(PanelRect){WINDOW_LEFT,WINDOW_TOP,320*WINDOW_SCALE,200*WINDOW_SCALE});
     }
     top_id=w.id;
     if (base_id==INVENTORY_WINDOW || base_id==ITEM_WINDOW) read_party_text(cpu,ds);
@@ -1747,7 +1742,7 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
 
 int wide_screen_pointer_scale(void)
 {
-    return windows.count && windows.scale ? windows.scale : 5;
+    return WINDOW_SCALE;
 }
 
 enum { TALK_CORNER = 5*CONVERSATION_CORNER };
@@ -1775,7 +1770,7 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
             draw_look(dst,palette,live,mask,windows.boxes[0]);
             memset(mask,0,sizeof mask); /* only the pointer remains */
         }
-        window_paint(dst,palette,live,mask,pointer,&windows);
+        window_paint(dst,palette,live,mask,pointer);
         return;
     }
     int inventory=base_id!=0, item=base_id==ITEM_WINDOW, clean=!overlays.count;

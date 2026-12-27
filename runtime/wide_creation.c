@@ -516,13 +516,9 @@ static uint64_t newer_at;
 
 static WindowStack pick_stack(void)
 {
-    /* (no shadow margin: round the zoomed window it holds the board's own pixels under the game's
+    /* (no shadow margin: round the window it holds the board's own pixels under the game's
      * small shadow, which the board behind, darkened, already shows) */
-    /* (all at one size, the game's screen at 5x as for the windows over the map: zoomed each to its
-     * own box, the spell and power windows came at 8x and the bigger weapon window at 5x, and their
-     * EXIT questions at those sizes too (Daaki, 2026-12-19). 5x is the most the weapon window takes.) */
-    WindowStack stack = { .boxes = { pick_box }, .bare = { 1 }, .count = 1,
-                          .scale = WINDOW_SCALE, .left = WINDOW_LEFT, .top = WINDOW_TOP };
+    WindowStack stack = { .boxes = { pick_box }, .bare = { 1 }, .count = 1 };
     return stack;
 }
 
@@ -768,7 +764,7 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
         shape_at = now;
     }
     window_outline(shape, mask, &pick_box, &shape_at, now, PICK_SHAPE_MS);
-    window_paint(dst, pal, live, mask, pointer, &stack);
+    window_paint(dst, pal, live, mask, pointer);
     return 1;
 }
 
@@ -1350,7 +1346,7 @@ int wide_creation_pointer_at(int gx, int gy, int *x, int *y)
 
 int wide_creation_pointer_scale(void)
 {
-    if (picking) return pick_stack().scale;
+    if (picking) return WINDOW_SCALE;
     return active ? CREATION_SCALE : 5;
 }
 
@@ -1358,10 +1354,8 @@ int wide_creation_mouse(int wx, int wy, int *x, int *y, int *hit)
 {
     pick_hover = picking || !active ? -1 : pick_button_at(wx, wy);
     if (picking) {
-        WindowStack stack = pick_stack();
-        int s = stack.scale;
-        *hit = wx >= stack.left && wy >= stack.top && wx < stack.left + 320*s && wy < stack.top + 200*s;
-        if (*hit) { *x = (wx - stack.left)/s; *y = (wy - stack.top)/s; }
+        *hit = wx >= WINDOW_LEFT && wy >= WINDOW_TOP && wx < WINDOW_LEFT + 320*WINDOW_SCALE && wy < WINDOW_TOP + 200*WINDOW_SCALE;
+        if (*hit) { *x = (wx - WINDOW_LEFT)/WINDOW_SCALE; *y = (wy - WINDOW_TOP)/WINDOW_SCALE; }
         return 1;
     }
     if (!active) return 0;

@@ -137,9 +137,10 @@ options (16500) take the menu's place in the window list with the menu still dra
 ### The learn, train and dual-class windows
 
 CHOOSE A SPELL (17500), the psionic powers (17501) and the dual-class choice (17502) are small
-windows of small icons. When one is the only window over the map (a level-up), it is drawn larger,
-centred: as large as fits with a 40-pixel margin, at most 8× (CHOOSE A SPELL's 189×117 at 8×,
-1512×936), over the darkened map, its clicks through the same transform (`window_zoom`).
+windows of small icons. Over the map (a level-up) they are drawn as every other window is, at 5× in their
+stock place over the darkened map, whatever the map's zoom, and as creation draws them. Until 27 December
+2026 a lone one was drawn at up to 8×: too large, and with no pointer, since the window's pointer layer
+is made for 5× at most (`POINTER_SIDE`). `tests/wide_level_up.c` checks both.
 
 ## Character creation
 
@@ -171,9 +172,8 @@ the game's own buttons are drawn there, the bare stone where they were, and the 
 is moved back up for the game (the pointer drawn where the mouse is).
 
 A new character's picks after DONE (its first spells, 17500; its psionic powers, 17501; a
-warrior's weapon specs, DSCLOG's 3021) are drawn as a level-up's over the map: as large as fits
-(`window_zoom`, up to 8×; the weapon window's 182 lines stay 5×), centred over the darkened
-board as it was before the window opened, its clicks through the same transform. The window counts as up while
+warrior's weapon specs, DSCLOG's 3021) are drawn as a level-up's over the map: at 5× in their stock
+place, over the darkened board as it was before the window opened. The window counts as up while
 it is anywhere in the game's window list, and for a quarter of a second after it leaves it: after each
 pick the game takes it out and puts it back at the end while it redraws it, and taken for closed then it
 was drawn small on the live board and the picture of the board behind it taken with it in. That picture

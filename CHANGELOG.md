@@ -5,6 +5,7 @@ What changed, newest first. The dates are the commits'.
 ## Unreleased
 
 ## 0.3.1 alpha (27 December 2026; for Obsidian Edition 3.0.1)
+
 **The music plays on under the Journal, the calendar, the Keys page and the world map** (*Shattered Lands*, with the mod).
 It stopped as one of them opened and came back as it closed: the page holds the whole game still, its music's driver too. The driver is
 now called on the game's behalf while the page is up, and a sound that had begun plays to its end. Nothing else moves: the game's
@@ -56,6 +57,10 @@ menu's Keys page lists what its buttons do, on two pages before the keyboard's. 
 connected; the Loader draws the page. **Dev**: `ready` in `runtime/calendar.c` (the mailbox's third letter), `pad_connected`.
 `tests/unit/test_pad_words.py` holds the manual's tables and the mod's page to what `runtime/pad.c` sends (`tests/pad_table.c` prints
 it), so a button can't change without both.
+**The mouse pointer is back over a level-up's windows, and they are smaller** (both games, wide view). CHOOSE A SPELL, the psionic powers and
+the dual-class choice were drawn at up to 8 times the game's size over the map. The pointer is drawn at 5 times at most, so it was missing there:
+a spell lit up with nothing to show why. They now have the size and place they have in character creation, at any zoom of the map, and the pointer
+with them. **Dev**: `window_zoom` is gone from `runtime/wide_windows.c`; `tests/wide_level_up.c`; [WIDE-SCREENS](docs/WIDE-SCREENS.md#the-learn-train-and-dual-class-windows).
 
 **A test of the link with the mod**: the checks fail when this program and the Obsidian Edition no longer agree on where the
 helper's header has its fields, what the Loader's private files hold, or which switches it sets (`tests/unit/test_mod_contract.py`,
