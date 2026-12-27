@@ -9,6 +9,7 @@
 #include "pad.h"
 
 int g_pad_off, g_pad_speed = 100, g_pad_swap;
+int (*g_pad_ally_mouse)(void);
 
 enum { PADS = 4, NBUTTONS = SDL_CONTROLLER_BUTTON_MAX };
 #define FULL 32767.0f
@@ -60,11 +61,80 @@ static struct {
     int queued;                               /* events of ours went into SDL's queue since it was last read to its end */
     int leader_want; Uint64 leader_at;
     Uint64 turn_due;                          /* the right stick's next turn of a page's list */
+    int used;                                 /* a controller's button or stick was used in this run */
+    int mouse;                                /* the mouse's signs while none was */
+    Uint64 tip_until;                         /* the tip is up till then */
 } P;
+
+#define MOUSE_SIGNS 25            /* a click is all of them, a move one: a desk's nudge is no hand */
+#define TIP_MS 15000
 
 static void queue(SDL_Event *e) { SDL_PushEvent(e); P.queued = 1; }
 static float axis(int a) { return P.axis[a]; }
 static int trigger(int a) { return axis(a) >= TRIGGER_AT; }
+
+/* The log's account of the controls, for a player's report: each button with each thing it sent, once; of the keyboard
+ * only the keys a handheld's own mouse-and-keys mode sends, never what is typed. */
+static void tell_sent(int b, Send s, const PadLook *look)
+{
+    static struct { Send s; Uint8 place; } told[NBUTTONS][8];
+    static Uint8 n[NBUTTONS];
+    for (int i = 0; i < n[b]; i++)
+        if (told[b][i].s.kind == s.kind && told[b][i].s.code == s.code && told[b][i].place == look->place) return;
+    if (n[b] == SDL_arraysize(told[b])) return;
+    told[b][n[b]].s = s;
+    told[b][n[b]++].place = (Uint8)look->place;
+    char what[48] = "nothing";
+    if (s.kind == KEY) snprintf(what, sizeof what, "%s%s", s.shift ? "Shift+" : "", SDL_GetScancodeName((SDL_Scancode)s.code));
+    else if (s.kind == CLICK) snprintf(what, sizeof what, "%s click", s.code == SDL_BUTTON_LEFT ? "left" : "right");
+    else if (s.kind == WHEEL) snprintf(what, sizeof what, "wheel %s", s.code > 0 ? "up" : "down");
+    else if (b >= SDL_CONTROLLER_BUTTON_DPAD_UP && b <= SDL_CONTROLLER_BUTTON_DPAD_RIGHT) snprintf(what, sizeof what, "a step");
+    fprintf(stderr, "[pad] %s -> %s (%s)\n", SDL_GameControllerGetStringForButton((SDL_GameControllerButton)b), what,
+            look->place != PAD_GAME ? "a window" : look->fight ? "a fight" : look->map ? "the map" : "the game");
+}
+
+static void tell_axis(int a)
+{
+    static Uint8 told[SDL_CONTROLLER_AXIS_MAX];
+    if (!told[a]++) fprintf(stderr, "[pad] %s used\n", SDL_GameControllerGetStringForAxis((SDL_GameControllerAxis)a));
+}
+
+static void tell_hand(const SDL_Event *e)
+{
+    static const SDL_Scancode keys[] = { SDL_SCANCODE_RETURN, SDL_SCANCODE_ESCAPE, SDL_SCANCODE_TAB, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN,
+        SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_PAGEUP, SDL_SCANCODE_PAGEDOWN };
+    static Uint8 told[SDL_arraysize(keys)], clicks[8], moved;
+    if (e->type == SDL_KEYDOWN && e->key.keysym.unused != OURS) {
+        for (unsigned i = 0; i < SDL_arraysize(keys); i++)
+            if (keys[i] == e->key.keysym.scancode && !told[i]++) fprintf(stderr, "[pad] a keyboard's %s\n", SDL_GetScancodeName(keys[i]));
+    } else if (e->type == SDL_MOUSEBUTTONDOWN && e->button.which != OURS && e->button.button < 8) {
+        int touch = e->button.which == SDL_TOUCH_MOUSEID;
+        if (!touch) P.mouse += MOUSE_SIGNS;
+        if (!(clicks[e->button.button] & (1 << touch))) {
+            clicks[e->button.button] |= 1 << touch;
+            fprintf(stderr, "[pad] %s button %d\n", touch ? "the touch screen's" : "a mouse's", e->button.button);
+        }
+    } else if (e->type == SDL_MOUSEMOTION && e->motion.which != SDL_TOUCH_MOUSEID && (e->motion.xrel || e->motion.yrel) && !P.used) {
+        P.mouse++;
+        if (P.mouse >= MOUSE_SIGNS && !moved++) fprintf(stderr, "[pad] a mouse moves\n");
+    }
+}
+
+int pad_tip(void)
+{
+    static int asked;
+    Uint64 now = SDL_GetTicks64();
+    int there = 0;
+    for (int i = 0; i < PADS; i++) there |= P.pad[i] != NULL;
+    if (P.used || !g_pad_ally_mouse || g_pad_off || !there) return 0;
+    if (!asked && P.mouse >= MOUSE_SIGNS) {
+        asked = 1;
+        if (!g_pad_ally_mouse()) return 0;
+        P.tip_until = now + TIP_MS;
+        fprintf(stderr, "[pad] the controller sends nothing and its buttons are a mouse: the tip about Control Mode\n");
+    }
+    return now < P.tip_until;
+}
 
 static void push_key(SDL_Window *win, SDL_Scancode s, int down, int shift)
 {
@@ -273,10 +343,11 @@ static void button(SDL_Window *win, const PadLook *look, int b, int down)
     }
     if (is_dpad(b)) {
         P.pointing = 0;
-        if (look->place == PAD_GAME && !trigger(SDL_CONTROLLER_AXIS_TRIGGERRIGHT)) { P.pressed |= DPAD(b); return; }   /* (dpad_steps) */
+        if (look->place == PAD_GAME && !trigger(SDL_CONTROLLER_AXIS_TRIGGERRIGHT)) { P.pressed |= DPAD(b); tell_sent(b, (Send){ NOTHING, 0, 0 }, look); return; }   /* (dpad_steps) */
     } else if (P.scrolling) return;                  /* (the pointer is at the edge, not where the player left it) */
     P.sent[b] = meaning(b, look);
     P.in_game[b] = look->place == PAD_GAME;
+    tell_sent(b, P.sent[b], look);
     if (P.sent[b].kind == CLICK) take_pointer(win, room(win, look));
     send(win, P.sent[b], 1);
 }
@@ -524,15 +595,19 @@ static int taken(SDL_Window *win, const PadLook *look, const SDL_Event *e)
 {
     if (e->type == SDL_MOUSEMOTION && win && win == P.win) hand_moved();
     if (e->type == SDL_WINDOWEVENT && e->window.event == SDL_WINDOWEVENT_FOCUS_LOST) let_go(win, look);
+    tell_hand(e);
     if (held_still(look, e)) return 1;
     if (e->type < SDL_JOYAXISMOTION || e->type >= SDL_FINGERDOWN) return 0;
     if (e->type == SDL_CONTROLLERDEVICEADDED) plugged(e->cdevice.which);
     else if (e->type == SDL_CONTROLLERDEVICEREMOVED) unplugged(win, look, e->cdevice.which);
     else if (e->type == SDL_CONTROLLERAXISMOTION && e->caxis.axis < SDL_CONTROLLER_AXIS_MAX) {
         int i = slot(e->caxis.which);
-        if (i >= 0) axis_on(i, e->caxis.axis, SDL_max(-1.0f, e->caxis.value / FULL));
+        float v = SDL_max(-1.0f, e->caxis.value / FULL);
+        if (i >= 0) axis_on(i, e->caxis.axis, v);
+        if (i >= 0 && fabsf(v) > SCROLL_AT) { P.used = 1; tell_axis(e->caxis.axis); }
     } else if (win && (e->type == SDL_CONTROLLERBUTTONDOWN || e->type == SDL_CONTROLLERBUTTONUP)) {
         int i = slot(e->cbutton.which);
+        if (i >= 0) P.used = 1;
         if (i >= 0) button_on(win, look, i, e->cbutton.button, e->type == SDL_CONTROLLERBUTTONDOWN);
     }
     return 1;
