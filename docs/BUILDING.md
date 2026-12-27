@@ -144,7 +144,7 @@ change to documents alone ([RELEASE.md](RELEASE.md#the-checks)).
 
 **Linux releases** are the same folder as a tarball and an AppImage. On Ubuntu 22.04,
 `tools/setup_builder_tools_linux.sh` once fetches Python 3 (python-build-standalone, trimmed),
-builds TinyCC from source, copies the system's NASM (install `nasm` first) and fetches the pinned appimagetool and type 2 runtime;
+builds TinyCC and SDL2 from source (install `libsdl2-dev` first, for the headers), copies the system's NASM (install `nasm` first) and fetches the pinned appimagetool and type 2 runtime;
 `tools/pack_gcc_linux.sh build/builder-tools/linux/gcc` (the workflow's `gcc-pack-linux` job, or
 run on Ubuntu 22.04) cuts down Ubuntu's GCC; then `tools/package_linux.sh` makes
 `build/release/darksun-recompiled-linux-x64.tar.gz` and `darksun-recompiled-linux-x64.AppImage`, with the Obsidian Edition in them as in the Windows zip.

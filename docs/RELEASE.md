@@ -18,7 +18,8 @@ release.
 - `darksun-recompiled-linux-x64.tar.gz` and `darksun-recompiled-linux-x64.AppImage`
   (`tools/package_linux.sh`; the same folder packed both ways, the AppImage for RecompLauncher):
   `dsun` with no game linked in, the libraries it needs beside it (SDL2, libstdc++, libgcc_s, found
-  through an `$ORIGIN` run path), `builder/` (the player-side builder, `tools/build_game.py` and the
+  through an `$ORIGIN` run path; SDL2 is built from its source, so that it starts without the X11, Wayland
+  and sound libraries a desktop may lack), `builder/` (the player-side builder, `tools/build_game.py` and the
   tools it runs, the entry-point lists in `entries/`, and GCC (the workflow's `gcc-pack-linux` job,
   `tools/pack_gcc_linux.sh`), TinyCC, NASM and a Python 3 (`tools/setup_builder_tools_linux.sh`), with
   their licences and where their source is), `obsidian-edition/`, the licences of what is linked in, `README.md`,
@@ -72,7 +73,8 @@ the check, and its self-test, before the zip is uploaded).
    tools/lift.py tools/build_image.py tools/find_funcs.py tools/lift_drivers.py patches runtime/module_fast.h`),
    `DS_BUILD_CODE` in `runtime/build.c` and `CODE` in `tools/build_game.py` go up by one, and each
    game is built again once. The same for a fault put right in the lifter.
-5. docs/STATUS.md says what was played through on this build, and what was not.
+5. docs/STATUS.md names this release with the day it comes out, and says what was played through on this
+   build, and what was not.
 6. CHANGELOG.md has the release's section, with an entry for every user-visible pull request merged
    since the last tag (`git log --first-parent <last tag>..main`), none of them left under an older
    release's heading.
