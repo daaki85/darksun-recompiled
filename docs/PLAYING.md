@@ -506,9 +506,10 @@ music and without the CD's speech and scenes.)
   (`scale=nearest`, the default). Started from the Obsidian Edition's Loader, the size and full
   screen are the Loader's **Game window** choice instead (16:9 sizes with the wide view), which it
   passes as `DS_WINDOW=WxH` and `DS_FULLSCREEN=0|1`.
-- **The frames a second**: **F12** shows them in the picture's upper left corner and hides them again (off at first;
-  remembered in `dsun.ini` as `fps=1`, and `DS_FPS=0|1` goes before it; the Loader's **Show FPS** counts until you press F12, and
-  again once you click its box). There are two numbers. **FPS** is how many pictures the window
+- **The frames a second**: **F12** shows them in the picture's upper left corner and hides them again. So does the left stick
+  pressed with RT held, on a [controller](#with-a-controller). They are off at first and remembered in `dsun.ini` as
+  `fps=1`, and `DS_FPS=0|1` goes before it; the Loader's **Show FPS** counts until you press F12, and
+  again once you click its box. There are two numbers. **FPS** is how many pictures the window
   shows a second, up to your screen's own rate. **Game** is how many new ones the game finished in that second: up to about 70 while
   the party walks, and few when little moves. A low FPS means that your computer can't keep up, or that it saves power.
 - **The mouse** is the game's: the pointer is the game's own pointer, drawn by the game. In the
@@ -567,6 +568,7 @@ With **RT held** the buttons do the less frequent things:
 | LB | quick save (without the mod, the save window) | take the move back |
 | RB | the load window | the end of move menu |
 | D-pad up, right, left, down | cast a spell, USE, character, the combat log (without the mod, effects) | the same |
+| Left stick pressed | the frames a second, on or off (after 0.3.0) | the same |
 | Start, Back | Enter, Space | the same (Space takes the party off computer control) |
 
 In the program's own windows (the picker, the question before the first build) the D-pad moves between the buttons, A

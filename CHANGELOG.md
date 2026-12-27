@@ -33,7 +33,11 @@ doorway, and a click on it opened the inventory. There the button moves to the w
 **A right-click on another portrait leaves the character sheet as it is** (both games, with the mod). With the small menu open, the wide inventory kept the
 sheet of the member shown but gave it the other's birthday, class, kit and damage. **Dev**: `sheet_member` and each member's own `attacks` in `runtime/wide_screens.c`.
 
-**The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-19c2012b`, `ds2o-8d9b896e`). **Dev**: the lifter keeps a function of its
+**The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-19c2012b`, `ds2o-e94c17aa`). **Dev**: the lifter keeps a function of its
+**The frames a second on a controller** (both games). **RT** held and the left stick pressed shows them in the corner or hides them, as **F12** does,
+and is remembered the same way. It zoomed the map out before, as the stick does without RT. **Dev**: `meaning` in `runtime/pad.c`; `tests/pad.c`.
+
+**The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-c8c28074`, `ds2o-487b05e3`). **Dev**: the lifter keeps a function of its
 own where an older helper's list has an entry at the same address (`add_entries` in `tools/lift.py`); the link failed with the name defined twice.
 
 **No MORE arrow when every word is in view** (both games). The wide talk box holds more words a line than the game's own. An arrow for the last
