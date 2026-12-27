@@ -4,6 +4,14 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A test of the link with the mod**: the checks fail when this program and the Obsidian Edition no longer agree on where the
+helper's header has its fields, what the Loader's private files hold, or which switches it sets (`tests/unit/test_mod_contract.py`,
+no game needed). Such a mismatch showed only in play, as names over figures or the night's colours gone.
+
+**The build tool in three files**: `tools/build_game.py` keeps the steps of a build; the compiler's part is
+`tools/build_compiler.py`, and what a build says as it goes `tools/build_progress.py`. Moved, not changed: the C it makes
+of both games is the same to the byte.
+
 ## 0.3.0 alpha (26 December 2026; for Obsidian Edition 3.0.0)
 
 **The Linux downloads start on an ordinary desktop.** They carry SDL2, but the copy they had was Ubuntu's, and that one doesn't load unless a
