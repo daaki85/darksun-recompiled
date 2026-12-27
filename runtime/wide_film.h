@@ -1,4 +1,4 @@
-/* A test's film of the wide picture (TRIAL): DS_WIDE_FILM=FILE with DS_WIDE_FILM_FROM and _TO (seconds of the run) writes the
+/* A test's film of the wide picture: DS_WIDE_FILM=FILE with DS_WIDE_FILM_FROM and _TO (seconds of the run) writes the
  * picture as the window would show it at each sixtieth of a second, 1920x1080 BGRA one after another, with no window. A
  * picture that isn't ready in time is the one before it, as on a screen. */
 #ifndef DS_WIDE_FILM_H

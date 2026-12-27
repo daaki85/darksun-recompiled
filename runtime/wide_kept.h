@@ -1,10 +1,12 @@
-/* The area's picture kept as it is drawn (TRIAL, DS_WIDE_KEPT=0 turns it off): ground, scenery and the figures that stand
+/* The area's picture kept as it is drawn (DS_WIDE_KEPT=0 turns it off): ground, scenery and the figures that stand
  * on it, in the game's own colours, at their places in the area. Every pass leaves its whole 320x200 view here, not only the part the
  * window shows, so the strip a step of the camera uncovers is copied, not drawn, once a pass has been there. Passes go ahead of
  * the camera one at a time (kept_gap), so the next strips are here before they come into view.
  *
- * What is kept goes out of date only where a figure moved or changed: its box is forgotten (kept_forget), wherever in the
- * area it is. Lights, the hour's colours and the pointer are put on later and never lie in here.
+ * What is kept goes out of date where a figure moved or changed, or a thing of the map did: its box is forgotten (kept_forget),
+ * wherever in the area it is. What no list shows (a tile that a script changed, a shadow learned since) is why everything
+ * near the window is drawn again once it is KEPT_OLD seconds old. Lights, the hour's colours and the pointer are put on later
+ * and never lie in here.
  * In cells of 4x4 dots, as the games scroll by four. */
 #ifndef DS_WIDE_KEPT_H
 #define DS_WIDE_KEPT_H
@@ -12,36 +14,41 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { KEPT_CELL = 4, KEPT_MOST = 8192, KEPT_EDGE = 16, KEPT_AHEAD = 64 };
+enum { KEPT_CELL = 4, KEPT_MOST = 8192, KEPT_EDGE = 16, KEPT_AHEAD = 64, KEPT_OLD = 5 };
 typedef struct {
     int on, x, y, w, h, cw, ch;       /* (the area's corner and size, and its size in cells) */
-    uint8_t *dots, *known;
+    uint8_t *dots;
+    uint16_t *known;                  /* (the second a cell was drawn in, from 1; 0: not here) */
 } Kept;
 
-static void kept_clear(Kept *k) { if (k->known) memset(k->known, 0, (size_t)k->cw * k->ch); }
+static inline void kept_clear(Kept *k) { if (k->known) memset(k->known, 0, (size_t)k->cw * k->ch * sizeof *k->known); }
 
 /* The store for an area from X0, Y0 to X1, Y1; emptied when that is another one. */
-static void kept_area(Kept *k, int x0, int y0, int x1, int y1)
+static inline void kept_area(Kept *k, int x0, int y0, int x1, int y1)
 {
     int w = x1 - x0, h = y1 - y0;
     if (k->dots && k->x == x0 && k->y == y0 && k->w == w && k->h == h) return;
     free(k->dots);
     free(k->known);
-    k->dots = k->known = NULL;
+    k->dots = NULL;
+    k->known = NULL;
     k->x = x0; k->y = y0; k->w = w; k->h = h;
     k->cw = w / KEPT_CELL; k->ch = h / KEPT_CELL;
     if (w < 320 || h < 200 || w > KEPT_MOST || h > KEPT_MOST) return;
     k->dots = calloc((size_t)w, h);
-    k->known = calloc((size_t)k->cw, k->ch);
-    if (!k->dots || !k->known) { free(k->dots); free(k->known); k->dots = k->known = NULL; }
+    k->known = calloc((size_t)k->cw * k->ch, sizeof *k->known);
+    if (!k->dots || !k->known) { free(k->dots); free(k->known); k->dots = NULL; k->known = NULL; }
 }
 
-static int kept_floor(int v) { return v < 0 ? -((-v + KEPT_CELL-1) / KEPT_CELL) : v / KEPT_CELL; }
-static int kept_limit(int v, int most) { return v < 0 ? 0 : v > most ? most : v; }
+static inline int kept_floor(int v) { return v < 0 ? -((-v + KEPT_CELL-1) / KEPT_CELL) : v / KEPT_CELL; }
+static inline int kept_limit(int v, int most) { return v < 0 ? 0 : v > most ? most : v; }
 
-/* A pass's view at X, Y, whole cells of it. The games leave out part of a wall that begins left of the view, so its first
+static inline uint16_t kept_second(uint64_t us) { return (uint16_t)(us / 1000000 % 65535 + 1); }
+static inline int kept_age(uint16_t now, uint16_t then) { return (now - then + 65535) % 65535; }
+
+/* A pass's view at X, Y, whole cells of it, drawn in second NOW (kept_second). The games leave out part of a wall that begins left of the view, so its first
  * KEPT_EDGE columns count only at the area's own edge. */
-static void kept_put(Kept *k, const uint8_t *view, int x, int y)
+static inline void kept_put(Kept *k, const uint8_t *view, int x, int y, uint16_t now)
 {
     if (!k->dots) return;
     int from = x > k->x ? x + KEPT_EDGE : x;
@@ -49,7 +56,7 @@ static void kept_put(Kept *k, const uint8_t *view, int x, int y)
     int r0 = kept_limit(kept_floor(y - k->y + KEPT_CELL-1), k->ch), r1 = kept_limit(kept_floor(y + 200 - k->y), k->ch);
     if (c0 >= c1) return;
     for (int r = r0; r < r1; r++) {
-        memset(k->known + (size_t)r*k->cw + c0, 1, c1 - c0);
+        for (int c = c0; c < c1; c++) k->known[(size_t)r*k->cw + c] = now;
         for (int d = 0; d < KEPT_CELL; d++) {
             int wy = r*KEPT_CELL + d;
             memcpy(k->dots + (size_t)wy*k->w + c0*KEPT_CELL, view + (wy + k->y - y)*320 + (c0*KEPT_CELL + k->x - x), (c1-c0)*KEPT_CELL);
@@ -58,7 +65,7 @@ static void kept_put(Kept *k, const uint8_t *view, int x, int y)
 }
 
 /* The cells X0..X1, Y0..Y1 touches, inside the area. */
-static int kept_cells(const Kept *k, int x0, int y0, int x1, int y1, int *c)
+static inline int kept_cells(const Kept *k, int x0, int y0, int x1, int y1, int *c)
 {
     c[0] = kept_limit(kept_floor(x0 - k->x), k->cw);
     c[1] = kept_limit(kept_floor(y0 - k->y), k->ch);
@@ -67,26 +74,25 @@ static int kept_cells(const Kept *k, int x0, int y0, int x1, int y1, int *c)
     return c[0] < c[2] && c[1] < c[3];
 }
 
-static void kept_forget(Kept *k, int x0, int y0, int x1, int y1)
+static inline void kept_forget(Kept *k, int x0, int y0, int x1, int y1)
 {
     int c[4];
     if (!k->dots || !kept_cells(k, x0, y0, x1, y1, c)) return;
-    for (int r = c[1]; r < c[3]; r++) memset(k->known + (size_t)r*k->cw + c[0], 0, c[2] - c[0]);
+    for (int r = c[1]; r < c[3]; r++) memset(k->known + (size_t)r*k->cw + c[0], 0, (c[2] - c[0]) * sizeof *k->known);
 }
 
 /* Whether all of it is here (what lies outside the area needs nothing). */
-static int kept_whole(const Kept *k, int x0, int y0, int x1, int y1)
+static inline int kept_whole(const Kept *k, int x0, int y0, int x1, int y1)
 {
     int c[4];
     if (!k->dots) return 0;
     if (!kept_cells(k, x0, y0, x1, y1, c)) return 1;
-    for (int r = c[1]; r < c[3]; r++)
-        if (memchr(k->known + (size_t)r*k->cw + c[0], 0, c[2] - c[0])) return 0;
+    for (int r = c[1]; r < c[3]; r++) for (int q = c[0]; q < c[2]; q++) if (!k->known[(size_t)r*k->cw + q]) return 0;
     return 1;
 }
 
 /* X0..X1, Y0..Y1 of the area into a picture of WIDTH columns whose corner stands at LEFT, TOP. */
-static void kept_get(const Kept *k, uint8_t *to, int width, int left, int top, int x0, int y0, int x1, int y1)
+static inline void kept_get(const Kept *k, uint8_t *to, int width, int left, int top, int x0, int y0, int x1, int y1)
 {
     if (x0 < k->x) x0 = k->x;
     if (y0 < k->y) y0 = k->y;
@@ -98,19 +104,21 @@ static void kept_get(const Kept *k, uint8_t *to, int width, int left, int top, i
 }
 
 /* The view to draw for the first cell of X0..X1, Y0..Y1 that isn't here, reaching on from it the way the camera goes (DX, DY),
- * so that it lasts for the most steps. HOLE (or NULL): a part not looked at, the window. 0: all of it is here. */
-static int kept_gap(const Kept *k, int x0, int y0, int x1, int y1, const int *hole, int dx, int dy, int *x, int *y)
+ * so that it lasts for the most steps. HOLE (or NULL): a part not looked at, the window. NOW (or 0): what is
+ * KEPT_OLD seconds old then counts as not here. 0: all of it is here. */
+static inline int kept_gap(const Kept *k, int x0, int y0, int x1, int y1, const int *hole, uint16_t now,
+                    int dx, int dy, int *x, int *y)
 {
     int c[4], h[4] = {0};
     if (!k->dots || !kept_cells(k, x0, y0, x1, y1, c)) return 0;
     if (hole && !kept_cells(k, hole[0], hole[1], hole[2], hole[3], h)) hole = NULL;
     for (int n = 0; n < c[3]-c[1]; n++) {
         int r = dy < 0 ? c[3]-1-n : c[1]+n, at = -1;
-        const uint8_t *row = k->known + (size_t)r*k->cw;
+        const uint16_t *row = k->known + (size_t)r*k->cw;
         for (int i = 0; i < c[2]-c[0]; i++) {
             int q = dx < 0 ? c[2]-1-i : c[0]+i;
             if (hole && r >= h[1] && r < h[3] && q >= h[0] && q < h[2]) { i += dx < 0 ? q-h[0] : h[2]-1-q; continue; }
-            if (!row[q]) { at = q; break; }
+            if (!row[q] || (now && kept_age(now, row[q]) >= KEPT_OLD)) { at = q; break; }
         }
         if (at < 0) continue;
         *x = k->x + kept_limit(dx < 0 ? (at+1)*KEPT_CELL - 320 : at*KEPT_CELL - KEPT_EDGE, k->w - 320);

@@ -111,6 +111,7 @@ static jmp_buf escape;
 static const char *failure;
 static int stats, check_stale;
 static Kept kept_map = {1};          /* (wide_kept.h; .on 0: as before it) */
+static unsigned things_changed;       /* (forget_changed_things: how many so far) */
 static int keep_nothing;              /* (a check's passes) */
 static uint64_t last_flip;
 static SDL_atomic_t flip_sequence, benchmark_fight;
@@ -391,7 +392,7 @@ static void draw_floor(int x, int y, int native)
 /* The view at X, Y as the game draws it, its figures with the shadows the passes before learned (wide_shadows.h). Where one
  * has none yet, this pass, which has loaded its picture by now, learns it, and the view is drawn once more. (Wake's helper
  * has kept it with the figure drawn; Shattered Lands' keeps it as the floor is drawn, so the floor is drawn again for it.) */
-static uint64_t part_us[4]; static unsigned part_n;   /* (TRIAL: copy, floor, objects, readback) */
+static uint64_t part_us[4]; static unsigned part_n;   /* (DS_WIDE_STATS: the copy, floor, objects, reading back) */
 static uint64_t part_from;
 static void part_begin(void) { if (stats) part_from = host_us(); }
 static void part_end(int i) { if (stats) { uint64_t t = host_us(); part_us[i] += t - part_from; part_from = t; } }
@@ -424,7 +425,7 @@ static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint
         if (table.at) learn_shadows(&table);
         if (!wanted || !found_shadows()) break;
     }
-    if (kept_map.on && !keep_nothing) kept_put(&kept_map, pixels, x, y);
+    if (kept_map.on && !keep_nothing) kept_put(&kept_map, pixels, x, y, kept_second(host_us()));
 }
 
 /* Copy the entire usable part of this page. In a diagonal move the
@@ -662,6 +663,35 @@ static int changed_figures(Box *out, int max, int *inside, int vx, int vy)
     return changed;
 }
 
+/* The map's own things (the draw list's entries with no creature's number: doors, chests, what a script puts down): where one
+ * came, went or changed since the last redraw, what is kept of the area is forgotten (wide_kept.h). The game holds the whole
+ * area's, so also those far from the window. */
+static void forget_changed_things(CPU *cpu)
+{
+    enum { ROUND = 160, THINGS_MOST = 4096 };       /* (no picture reaches further from its entry's place) */
+    static Figure was[THINGS_MOST], is[THINGS_MOST];
+    static int were;
+    DrawList list = draw_list(things(cpu));
+    int n = 0, i = 0, j = 0;
+    for (unsigned e = 0; e < list.count && e < THINGS_MOST; e++) {
+        uint16_t record = (uint16_t)(list.off + e*8);
+        int id = (int16_t)mem_read16(cpu, list.seg, record+6);
+        if (id >= 0) continue;
+        is[n++] = (Figure){id, (int16_t)mem_read16(cpu, list.seg, record), (int16_t)mem_read16(cpu, list.seg, record+2),
+                           mem_read16(cpu, list.seg, record+4), 0};
+    }
+    qsort(is, n, sizeof *is, figure_order);
+    while (seen_valid && (i < were || j < n)) {
+        int order = i == were ? 1 : j == n ? -1 : figure_order(&was[i], &is[j]);
+        if (!order) { i++; j++; continue; }
+        const Figure *f = order < 0 ? &was[i++] : &is[j++];
+        kept_forget(&kept_map, f->x-ROUND, f->y-ROUND, f->x+ROUND, f->y+ROUND);
+        things_changed++;
+    }
+    memcpy(was, is, n * sizeof *is);
+    were = n;
+}
+
 static void keep_figures(void)
 {
     memcpy(seen, now_figures, now_count * sizeof *now_figures);
@@ -683,6 +713,7 @@ static int choose_figure_boxes(CPU *cpu, int camera_moved, int tick, int vx, int
 {
     redraw_count = 0;
     now_count = read_figures(cpu, now_figures);
+    if (kept_map.on == 1) forget_changed_things(cpu);
     if (!seen_valid) { keep_figures(); return 0; }
     int inside, max = (int)(sizeof redraw_boxes / sizeof *redraw_boxes) - PENDING_MAX;
     int changed = changed_figures(redraw_boxes, max, &inside, vx, vy);
@@ -885,11 +916,11 @@ static int draw_close_views(CPU *cpu, int page, int centre, int cx, int cy)
 }
 
 /* One pass into what is kept of the area, where X0..X1, Y0..Y1 has a gap (kept_gap). */
-static int draw_gap(CPU *cpu, int x0, int y0, int x1, int y1, const int *hole, int dx, int dy, int page)
+static int draw_gap(CPU *cpu, int x0, int y0, int x1, int y1, const int *hole, uint16_t now, int dx, int dy, int page)
 {
     static uint8_t pixels[64000];
     int x, y;
-    if (!kept_gap(&kept_map, x0, y0, x1, y1, hole, dx, dy, &x, &y)) return 0;
+    if (!kept_gap(&kept_map, x0, y0, x1, y1, hole, now, dx, dy, &x, &y)) return 0;
     render_world_page(cpu, x, y, page, native_sprites, pixels);
     pages++;
     return 1;
@@ -904,7 +935,7 @@ static int kept_strips(CPU *cpu, int left, int top, int dx, int dy, int page)
     for (int i = 0; i < 2; i++) {
         const Box *b = &strip[i];
         if (i ? !dy : !dx) continue;
-        for (int n = 0; draw_gap(cpu, b->x0, b->y0, b->x1, b->y1, NULL, dx, dy, page); n++) if (n == 12) return 0;
+        for (int n = 0; draw_gap(cpu, b->x0, b->y0, b->x1, b->y1, NULL, 0, dx, dy, page); n++) if (n == 12) return 0;
         if (!kept_whole(&kept_map, b->x0, b->y0, b->x1, b->y1)) return 0;
         kept_get(&kept_map, map.world[0], WIDE_W, left, top, b->x0, b->y0, b->x1, b->y1);
     }
@@ -1011,7 +1042,7 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
         int still = !dx && !dy;
         if ((!still || host_us() >= next_ahead) &&
             draw_gap(cpu, left - (dx < 0 || still ? KEPT_AHEAD : 0), top - (dy < 0 || still ? KEPT_AHEAD : 0),
-                     left+crop_w + (dx > 0 || still ? KEPT_AHEAD : 0), top+crop_h + (dy > 0 || still ? KEPT_AHEAD : 0), window, dx, dy, page))
+                     left+crop_w + (dx > 0 || still ? KEPT_AHEAD : 0), top+crop_h + (dy > 0 || still ? KEPT_AHEAD : 0), window, kept_second(host_us()), dx, dy, page))
             next_ahead = host_us() + 100000;
     }
     if (tick && !pages) return 0;   /* (the moves were beyond the crop) */
@@ -1307,14 +1338,22 @@ static void compare_fresh(CPU *cpu, int page, int tick)
     }
     keep_nothing = 0;
     unsigned different = 0, rim = 0;
+    int x0 = WIDE_W, y0 = WIDE_H, x1 = 0, y1 = 0;
     for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++) {
         if (!map.visible[y][x] || (x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200)) continue;
         rim++;
-        different += map.world[y][x] != kept[y*sizeof *map.world + x];
+        if (map.world[y][x] == kept[y*sizeof *map.world + x]) continue;
+        different++;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
     }
     memcpy(map.world, kept, sizeof kept);
     pages = kept_pages;
-    fprintf(stderr, "[wide-stale] %s different=%u rim=%u\n", tick ? "tick" : "flip", different, rim);
+    fprintf(stderr, "[wide-stale] %s different=%u rim=%u", tick ? "tick" : "flip", different, rim);
+    if (different) fprintf(stderr, " within %d,%d %d,%d", world_left+x0, world_top+y0, world_left+x1, world_top+y1);
+    fprintf(stderr, " things=%u\n", things_changed);
 }
 
 /* A redraw that gave up leaves the map to the next flip, and a still map
