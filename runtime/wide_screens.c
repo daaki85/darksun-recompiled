@@ -21,6 +21,10 @@ typedef struct { unsigned id; PanelRect box; } Window;
 static PanelLayout layout;
 static unsigned top_id;
 static WindowStack windows; /* any other stack: windows.count != 0 */
+/* NEW in the middle of a game: the creation board over the map, then the windows of a new character's picks where the board was.
+ * Both games redraw the inventory between two characters without the map coming back. */
+static int board_up, board_top, picks_up;
+static WindowStack over_board;      /* (what stands over the board, or a pick window alone) */
 
 
 /* A window's box as far as it is on the screen. The game places a turn's END MOVE menu 146
@@ -485,6 +489,12 @@ static int inventory_stack(CPU *cpu,unsigned ds,unsigned ptr,unsigned n)
 
 static int speaker(unsigned id) { return id==3007 || id==12500; }
 static int replies(unsigned id) { return id==3008 || id==12501; }
+/* A reply list on the map alone, its speaker's box closed: after the Silt Sea skimmer's "Each party member receives ...
+ * experience points!" the next list has no words over it. (It came at the interface's scale, small and unnumbered.) */
+static int bare_replies(const Window *w,const Window *under,unsigned n)
+{
+    return replies(w->id) && n==2 && !speaker(under->id) && under->box.w==320 && under->box.h==200;
+}
 
 static void read_menu_line(CPU *cpu,unsigned ds,unsigned at,char out[52])
 {
@@ -756,6 +766,8 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     }
     look_box.w=0;
     top_id=base_id=layout.count=windows.count=overlays.count=0;
+    board_up=board_top=picks_up=0;
+    over_board.count=0;
     stats_region=-1;
     selected_text=NULL;
     selected_hit=NULL;
@@ -779,7 +791,8 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     Window w={0},parent={0};
     if (n<1 || n>64 || !get_window(cpu,ptr,&w,&ptr)) return;
     if (n>1 && !get_window(cpu,ptr,&parent,&ptr)) return;
-    if (speaker(w.id) || (replies(w.id) && speaker(parent.id))) {
+    int bare=bare_replies(&w,&parent,n);
+    if (speaker(w.id) || (replies(w.id) && speaker(parent.id)) || bare) {
         if (!conversation_art_load(ravager,g_game->tsr_cs!=0)) return;
         if (replies(w.id)) region(w.box,(PanelRect){50,1080-w.box.h*5-36,1820,w.box.h*5});
         PanelRect speech=speaker(w.id)?w.box:parent.box;
@@ -793,15 +806,17 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
                     read_menu_line(cpu,ds,at+2+51*(i+1),choices[nchoices++]);
             }
         }
-        /* (the portrait's framed column: Ravager's stock text starts a pixel past its frame,
-         * so a wider column showed the start of each stock line beside our text) */
-        int portrait=w.id==3007 || parent.id==3007?56:57;
-        if (speech.w<=portrait+20) { layout.count=0;return; }
-        if (portrait) region((PanelRect){speech.x,speech.y,portrait,speech.h},
-                             (PanelRect){50,36,portrait*5,speech.h*5});
-        speech.x+=portrait;
-        speech.w-=portrait;
-        region(speech,(PanelRect){50+portrait*5,36,1820-portrait*5,speech.h*5});
+        if (!bare) {
+            /* (the portrait's framed column: Ravager's stock text starts a pixel past its frame,
+             * so a wider column showed the start of each stock line beside our text) */
+            int portrait=w.id==3007 || parent.id==3007?56:57;
+            if (speech.w<=portrait+20) { layout.count=0;return; }
+            if (portrait) region((PanelRect){speech.x,speech.y,portrait,speech.h},
+                                 (PanelRect){50,36,portrait*5,speech.h*5});
+            speech.x+=portrait;
+            speech.w-=portrait;
+            region(speech,(PanelRect){50+portrait*5,36,1820-portrait*5,speech.h*5});
+        }
     } else if (!inventory_stack(cpu,ds,top_ptr,n)) {
         /* Every other window, its parents down to the map's own full-screen
          * window, in their stock places at the interface's scale. */
@@ -817,6 +832,16 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
             windows.bare[windows.count]=each.id==LOOK_WINDOW;
             windows.over_hud[windows.count]=each.id==MENU_WINDOW;
             if (each.id==MENU_WINDOW) menu_box=each.box;
+            if (creation_window(each.id)) {
+                board_up=1;
+                board_top|=!i;
+            }
+            picks_up|=(each.id>=17500 && each.id<=17502) || each.id==3021;
+            if (!board_up) {
+                over_board.bare[over_board.count]=windows.bare[windows.count];
+                over_board.over_hud[over_board.count]=windows.over_hud[windows.count];
+                over_board.boxes[over_board.count++]=each.box;
+            }
             windows.boxes[windows.count++]=each.box;
         }
         if (!windows.count) return;
@@ -839,6 +864,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
 
 int wide_screen_inventory(void) { return top_id==INVENTORY_WINDOW; }
 int wide_screen_open(void) { return layout.count!=0; }
+int wide_screen_plain(void) { return windows.count!=0 && !look_box.w; }
 /* The talk boxes are wider than the game's, but their controls (the arrows, MORE) keep the
  * interface's square 5x at the box's right end: stretched with the rest, MORE's arrow ran
  * into the box's bevel. The guest column a display column of region I shows. */
@@ -847,6 +873,7 @@ static int talk_box(unsigned i)
     return layout.count && top_id && (speaker(top_id) || replies(top_id)) &&
            (i==layout.count-1 || (i==0 && replies(top_id)));
 }
+static int speech_whole;    /* the speech is drawn with no arrows, all its words up */
 static int guest_column(unsigned i,PanelRegion r,int col)
 {
     /* The controls column at square 5x, its last guest pixel inside the box's bevel (the
@@ -870,7 +897,10 @@ int wide_screen_hit(int x,int y,int *gx,int *gy)
     for (unsigned i=0;i<layout.count;i++) {
         PanelRegion r=layout.regions[i];
         if (!panel_contains(r.display,x,y)) continue;
-        *gx=guest_column(i,r,x-r.display.x);
+        int col=x-r.display.x, words=r.display.w-CONVERSATION_CONTROLS_WIDTH;
+        /* (no arrows drawn: a click where they'd be is a click on the words, which goes on) */
+        if (speech_whole && talk_box(i) && i==layout.count-1 && col>=words) col=words-1;
+        *gx=guest_column(i,r,col);
         *gy=r.guest.y+(y-r.display.y)*r.guest.h/r.display.h;
         /* On a redrawn reply, the game is shown its own line of that reply: its lines sit
          * elsewhere than the redrawn ones (Shattered Lands' higher), and a point by height
@@ -1745,6 +1775,19 @@ int wide_screen_pointer_scale(void)
     return WINDOW_SCALE;
 }
 
+/* Is most of a picture still there, but for these windows' boxes? */
+static int still_drawn(const WindowStack *stack, const uint8_t *was, const uint8_t *live)
+{
+    static uint8_t mask[64000];
+    int same=0, all=0;
+    window_mask(stack,live,NULL,mask);
+    for (int i=0;i<64000;i++) if (!mask[i]) {
+        all++;
+        same+=was[i]==live[i];
+    }
+    return 2*same>all;
+}
+
 enum { TALK_CORNER = 5*CONVERSATION_CORNER };
 void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,const uint8_t *pointer,
                       const uint16_t *before, const uint16_t *map)
@@ -1760,7 +1803,28 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
             for (int i=0;i<64000;i++) under[i]=before[i]&WINDOW_HUD && map[i]==live[i] ? live[i] : before[i];
             before=under;
         }
-        window_mask(&windows,live,before,mask);
+        /* (The board covers the whole of the game's screen: nothing of it is the map, though the last picture before it can
+         * be the last character's board, and only what differed from that one was drawn. After DONE it stays in the game's list
+         * of windows for a while with the small map drawn over it, so the picture beside the windows over it tells whether it
+         * still shows. Gone, what is left of it in a pick window's corners isn't the window's, nor is the small map beside it.) */
+        static uint8_t board[64000];
+        static int have_board;
+        if (board_top) {
+            memcpy(board,live,sizeof board);
+            have_board=1;
+        } else if (!board_up && !picks_up) have_board=0;
+        int board_shown=board_up && (board_top || !have_board || still_drawn(&over_board,board,live));
+        int gone=have_board && !board_shown;
+        if (before && gone) {
+            for (int i=0;i<64000;i++) under[i]=board[i]==live[i] ? live[i] : before[i];
+            before=under;
+        }
+        const WindowStack *stack=gone ? &over_board : &windows;
+        window_mask(stack,live,board_shown ? NULL : before,mask);
+        if (before) {
+            window_margin(stack,palette,live,mask);
+            window_shade(stack,palette,live,mask);
+        }
         const char *dump=wide_env("DS_WIDE_DUMP");
         if (dump && before) {
             FILE *f=fopen(dump,"wb");
@@ -1768,9 +1832,9 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
         }
         if (look_box.w) {
             draw_look(dst,palette,live,mask,windows.boxes[0]);
-            memset(mask,0,sizeof mask); /* only the pointer remains */
+            return;
         }
-        window_paint(dst,palette,live,mask,pointer);
+        window_paint(dst,palette,live,mask);
         return;
     }
     int inventory=base_id!=0, item=base_id==ITEM_WINDOW, clean=!overlays.count;
@@ -1811,7 +1875,7 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
                 /* (the cut corners at a talk box's ends show the dimmed map, not the bright pixels the game has there;
                  * the portrait is the left end of its box, the speech beside it the right end) */
                 if (!inventory && (row<TALK_CORNER || row>=r.display.h-TALK_CORNER) &&
-                    ((i<layout.count && col<TALK_CORNER) ||
+                    (((i<layout.count || layout.count==1) && col<TALK_CORNER) ||
                      ((i==layout.count || (i==1 && replies(top_id))) && col>=r.display.w-TALK_CORNER)) &&
                     !conversation_stone_pixel(r.display,col,row)) continue;
                 unsigned offset=gy*320+guest_column(i-1,r,col);
@@ -2168,15 +2232,20 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *
     const uint32_t yellow=0xffffdf40,white=0xfff8f4dd;
     PanelRect speech=layout.regions[layout.count-1].display;
     speech.h=speech.h<290?speech.h:290;
-    if (*speech_text) {
+    speech_whole=0;
+    if (*speech_text && (speaker(top_id) || layout.count>1)) {   /* (a reply list alone: no words over it) */
         PanelRect body={speech.x+35,speech.y+22,speech.w-CONVERSATION_CONTROLS_WIDTH-70,speech.h-42};
         static char shown[sizeof speech_text];
-        for (int breaks=2;breaks>=0;breaks--) {
+        /* (words that need more room than the box has at the talks' size, as a long look's, go in smaller letters: the
+         * game's own box behind them is narrower, and stretched it had scraps at its end) */
+        for (int size=5;size>=3 && !speech_whole;size--) for (int breaks=2;breaks>=0;breaks--) {
             speech_layout(shown,sizeof shown,speech_text,breaks);
             if (!*shown) break;
-            if (!conversation_text(NULL,body,shown,yellow)) continue;
-            conversation_slab(dst,palette,speech);
-            conversation_text(dst,body,shown,yellow);
+            if (!conversation_text_sized(NULL,body,shown,yellow,size)) continue;
+            /* (every word is up: the game's arrows move its own narrower box, so MORE brought the same words again) */
+            conversation_slab(dst,palette,speech,0);
+            conversation_text_sized(dst,body,shown,yellow,size);
+            speech_whole=1;
             break;
         }
     }
@@ -2190,7 +2259,7 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *
         PanelRect line={box.x+80,box.y+65+(int)i*40,box.w-CONVERSATION_CONTROLS_WIDTH-110,40};
         if(!conversation_text(NULL,line,choices[i],yellow)) return;
     }
-    conversation_slab(dst,palette,box);
+    conversation_slab(dst,palette,box,1);
     conversation_heading(dst,(PanelRect){box.x+30,box.y+30,box.w-CONVERSATION_CONTROLS_WIDTH-60,44},reply_title,white,0);
     uint32_t lit_ink=yellow;
     int lit=lit_reply(palette,live,pointer,layout.regions[0],&lit_ink);

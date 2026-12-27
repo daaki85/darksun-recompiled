@@ -1,9 +1,8 @@
 /* Ground on the bottom two rows of the game's view, left of the drawn log but under the log's rectangle in the
- * game's own screen (Codex, #250): map_mouse moved rows 198-199 in to row 196 (its screen's edge scrolls the map)
- * after it had checked the rectangle, so the press reached the helper's hidden log, docked or expanded, at every
- * zoom in both games. The moved point is checked again now, and such a click is a walk towards the spot
- * (wide_rim_click) at an open point outside the rectangle; one column left of the rectangle is clicked straight as
- * before. The real wide_left_click, a synthetic visible map, the Loader's panel geometry. Needs SDL2. */
+ * game's own screen (Codex, #250): map_mouse moves rows 198-199 in to row 196 (its screen's edge scrolls the map),
+ * inside the rectangle, so the press reached the helper's hidden log, docked or expanded, at every zoom in both
+ * games. It is given as the map's (wide_place), never the log's; one column left of the rectangle is no part of
+ * it. The real wide_left_click, a synthetic visible map, the Loader's panel geometry. Needs SDL2. */
 #define main ravager_wide_main
 #define panel_picture unused_panel
 #include "ravager_wide.c"
@@ -15,6 +14,7 @@ int panel_picture(int h,const uint8_t **p,int *x,int *y,int *w,int *n) {
     return rows>0;
 }
 #include "../runtime/wide.c"
+int dos_host_path(const char *dos, char *out, size_t n, int must_exist) { (void)dos; (void)out; (void)n; (void)must_exist; return 0; }
 
 int main(void)
 {
@@ -34,12 +34,12 @@ int main(void)
                     int x,y,wy=display_y(row);
                     assert(wy<1080 && native_y(wy)==row);
                     assert(wide_left_click(display_x(135),wy,&x,&y));
-                    assert(x==135 && y==196 && !rim.pending);
+                    assert(x==135 && y==196 && !rim.pending && !wide_place(x,y));
                     assert(wide_left_click(940,wy,&x,&y));
-                    int hidden=x>=136 && x<316 && y>=198-rows && y<198;
+                    int hidden=wide_place(x,y)!=POINT_OFF_LOG;
                     fprintf(stderr,"%s %.1fx rows=%d click=940,%d -> %d,%d hidden=%d walk=%d\n",
                         game.tag,zoom/4.,rows,wy,x,y,hidden,rim.pending);
-                    bad+=hidden;
+                    bad+=hidden || y!=196 || rim.pending;
                 }
             }
         }

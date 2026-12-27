@@ -839,13 +839,15 @@ static int g_mouse_shown;
  * the driver from inside its own mouse handler (the mod's pop-up menus poll
  * the press information there) still sees each click; only the handler's
  * call waits until the last one has returned (mouse_poll). */
-static int g_mouse_ev, g_mouse_ev_x, g_mouse_ev_y, g_mouse_ev_b;   /* events for the handler, not yet delivered */
+static int g_mouse_ev, g_mouse_ev_x, g_mouse_ev_y, g_mouse_ev_b, g_mouse_ev_place;   /* events for the handler, not yet delivered */
 int mouse_events_pending(void) { return g_mouse_ev != 0; }
 void mouse_driver_point(int *x, int *y) { *x = g_mouse_last_x; *y = g_mouse_last_y; }   /* (the pointer tests' trace) */
 
 static void mouse_pos(int *x, int *y, int *b)
 {
-    host_mouse(x, y, b);
+    int place;
+    host_mouse(x, y, b, &place);
+    pointer_place(g_status_mem, place);
     wide_shop_mouse(x,y,b);
     /* (the last column and row reach the range's end: 319 of 0-639 is 639, not 638) */
     *x = *x >= 319 ? g_mx_max : g_mx_min + *x * (g_mx_max - g_mx_min + 1) / 320;
@@ -858,7 +860,7 @@ static void mouse_pos(int *x, int *y, int *b)
         if (!is && was) { ev |= 4 << (2 * k); g_release_count[k]++; g_release_x[k] = *x; g_release_y[k] = *y; }
     }
     g_mouse_last_x = *x; g_mouse_last_y = *y; g_mouse_last_b = *b;
-    if (ev) { g_mouse_ev |= ev; g_mouse_ev_x = *x; g_mouse_ev_y = *y; g_mouse_ev_b = *b; }
+    if (ev) { g_mouse_ev |= ev; g_mouse_ev_x = *x; g_mouse_ev_y = *y; g_mouse_ev_b = *b; g_mouse_ev_place = place; }
     { static int dbg = -1; static unsigned reads; static uint64_t last; if (dbg < 0) dbg = getenv("DS_TRACE_MOUSE") != NULL;
       if (dbg) { reads++; if (ev & ~1) fprintf(stderr, "[mouse] seen ev=%02X at %d,%d buttons %d (in_irq %d)\n", ev, *x, *y, *b, g_in_irq);
                  if (host_us() - last > 1000000) { last = host_us(); fprintf(stderr, "[mouse] %u driver reads in the last second (in_irq %d)\n", reads, g_in_irq); reads = 0; } } }
@@ -929,7 +931,9 @@ void mouse_poll(CPU *cpu)
     cpu->cx = (uint16_t)x; cpu->dx = (uint16_t)y;
     cpu->si = 0; cpu->di = 0;
     push16(cpu, BIOS_SEG); push16(cpu, 0xFFFF);
+    int panel = panel_event_begin(cpu, g_mouse_ev_place & POINT_OFF_LOG);
     if (!recomp_dispatch(cpu, g_mhandler_seg, g_mhandler_off)) cpu->sp += 4;
+    panel_event_end(cpu, panel);
     g_in_irq--;
     uint8_t *mem = cpu->mem; *cpu = saved; cpu->mem = mem;
 }

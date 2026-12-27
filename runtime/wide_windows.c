@@ -62,6 +62,94 @@ void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *
 #undef SAME
 }
 
+void window_margin(const WindowStack *stack, const uint32_t *palette, const uint8_t *live, uint8_t *mask)
+{
+    static uint8_t boxed[64000];
+    memset(boxed, 0, sizeof boxed);
+    for (unsigned i = 0; i < stack->count && i < WINDOW_STACK; i++) {
+        PanelRect b = stack->boxes[i];
+        for (int y = b.y < 0 ? 0 : b.y; y < b.y+b.h && y < 200; y++)
+            for (int x = b.x < 0 ? 0 : b.x; x < b.x+b.w && x < 320; x++) boxed[y*320+x] = 1;
+    }
+    for (int i = 0; i < 64000; i++)
+        if (mask[i] && !boxed[i] && palette[live[i]] & 0xffffff) mask[i] = 0;
+}
+
+/* What still stands alone in box B's shadow (its right and bottom DEEP pixels), joined to neither the window nor
+ * another one: the map, changed since the last picture without a window (a fighter's hair, by END MOVE). */
+static void drop_scraps(PanelRect b, int deep, uint8_t *mask)
+{
+    static uint8_t kept[64000];
+    static uint16_t queue[64000];
+    int right = b.x+b.w-1, foot = b.y+b.h-1;
+    unsigned head = 0, tail = 0;
+    memset(kept, 0, sizeof kept);
+    for (int y = 0; y < 200; y++) for (int x = 0; x < 320; x++) {
+        int inside = x >= b.x && x <= right && y >= b.y && y <= foot;
+        if (mask[y*320+x] == 1 && !(inside && (x >= right-deep || y >= foot-deep)))
+            kept[y*320+x] = 1, queue[tail++] = (uint16_t)(y*320+x);
+    }
+    while (head < tail) {
+        int at = queue[head++], x = at % 320;
+        int next[4] = { x > 0 ? at-1 : -1, x < 319 ? at+1 : -1, at >= 320 ? at-320 : -1, at < 63680 ? at+320 : -1 };
+        for (int k = 0; k < 4; k++)
+            if (next[k] >= 0 && mask[next[k]] == 1 && !kept[next[k]])
+                kept[next[k]] = 1, queue[tail++] = (uint16_t)next[k];
+    }
+    for (int y = b.y; y <= foot; y++) for (int x = b.x; x <= right; x++) {
+        int at = y*320+x;
+        if (mask[at] != 1 || kept[at]) continue;
+        mask[at] = (x > b.x && mask[at-1] == 2) || (x < right && mask[at+1] == 2) || (y > b.y && mask[at-320] == 2) ? 2 : 0;
+    }
+}
+
+/* The games' own shadow in box B: pure black, from the box's right and bottom sides inwards. Only a box that leaves
+ * the map in the corners its shadow is moved from (top right, bottom left) holds one. */
+static void shade_box(PanelRect b, const uint32_t *palette, const uint8_t *live, uint8_t *mask)
+{
+    enum { DEEP = WINDOW_SHADOW+6 };
+    int right = b.x+b.w-1, foot = b.y+b.h-1;
+    if (b.w >= 320 || b.x < 0 || b.y < 0 || right > 319 || foot > 199) return;
+    if (mask[b.y*320+right] == 1 || mask[foot*320+b.x] == 1) return;
+    static uint16_t queue[64000];
+    unsigned head = 0, tail = 0;
+    for (int y = b.y; y <= foot; y++) queue[tail++] = (uint16_t)(y*320+right);
+    for (int x = b.x; x < right; x++) queue[tail++] = (uint16_t)(foot*320+x);
+    unsigned edge = tail;
+    for (unsigned i = tail = 0; i < edge; i++) {
+        int at = queue[i];
+        if (mask[at] == 1 && !(palette[live[at]] & 0xffffff)) { mask[at] = 2; queue[tail++] = (uint16_t)at; }
+        else if (!mask[at]) queue[tail++] = (uint16_t)at;           /* (the map in a cut corner: on through it) */
+    }
+    while (head < tail) {
+        int at = queue[head++], x = at % 320, y = at / 320;
+        int next[4] = { x > b.x ? at-1 : -1, x < right ? at+1 : -1, y > b.y ? at-320 : -1, y < foot ? at+320 : -1 };
+        for (int k = 0; k < 4; k++) {
+            int n = next[k];
+            if (n < 0 || mask[n] != 1 || palette[live[n]] & 0xffffff ||
+                (n % 320 < right-DEEP && n / 320 < foot-DEEP)) continue;
+            mask[n] = 2;
+            queue[tail++] = (uint16_t)n;
+        }
+    }
+    if (tail) drop_scraps(b, DEEP, mask);
+}
+
+void window_shade(const WindowStack *stack, const uint32_t *palette, const uint8_t *live, uint8_t *mask)
+{
+    static uint8_t boxed[64000];
+    memset(boxed, 0, sizeof boxed);
+    for (unsigned i = 0; i < stack->count && i < WINDOW_STACK; i++) {
+        PanelRect b = stack->boxes[i];
+        for (int y = b.y < 0 ? 0 : b.y; y < b.y+b.h && y < 200; y++)
+            for (int x = b.x < 0 ? 0 : b.x; x < b.x+b.w && x < 320; x++) boxed[y*320+x] = 1;
+    }
+    for (int i = 0; i < 64000; i++)
+        if (mask[i] && !boxed[i] && !(palette[live[i]] & 0xffffff)) mask[i] = 2;
+    /* (the top one's alone: a shadow under another window's box would be looked for in that box) */
+    if (stack->count) shade_box(stack->boxes[0], palette, live, mask);
+}
+
 void window_outline(uint8_t *shape, uint8_t *mask, const PanelRect *box, uint64_t *at, uint64_t now, unsigned ms)
 {
     int outlined = 0;
@@ -73,16 +161,18 @@ void window_outline(uint8_t *shape, uint8_t *mask, const PanelRect *box, uint64_
 }
 
 void window_paint(uint32_t *dst, const uint32_t *palette, const uint8_t *live,
-                  const uint8_t *mask, const uint8_t *pointer)
+                  const uint8_t *mask)
 {
     for (int i = 0; i < 64000; i++) {
-        if (!mask[i] && !pointer[i]) continue;
+        if (!mask[i]) continue;
         int x0 = WINDOW_LEFT + i % 320 * WINDOW_SCALE, y0 = WINDOW_TOP + i / 320 * WINDOW_SCALE;
         uint32_t colour = palette[live[i]];
+        int shade = mask[i] == 2;
         for (int y = y0; y < y0+WINDOW_SCALE; y++) {
             if (y < 0 || y >= 1080) continue;
             for (int x = x0; x < x0+WINDOW_SCALE; x++)
-                if (x >= 0 && x < 1920) dst[y*1920+x] = colour;
+                if (x >= 0 && x < 1920)
+                    dst[y*1920+x] = shade ? 0xff000000u | (dst[y*1920+x] >> 1 & 0x7f7f7f) : colour;
         }
     }
 }

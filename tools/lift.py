@@ -278,6 +278,14 @@ def in_files(bodies):
     return files
 
 
+def add_entries(known, wrappers):
+    """The entries in the middle of functions (address -> wrapper) added to the known functions (address -> name). Never
+    over a function of its own: one found since as a call's target may still be listed in inside.txt, from an older
+    helper's build, and a wrapper in its place left the calls to it by name with no function to go to."""
+    for lin, wrapper in wrappers.items():
+        known.setdefault(lin, wrapper)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('build', nargs='?', default='build/ds1')
@@ -679,7 +687,7 @@ def main(argv=None):
         bodies.append(body)
         calls |= lf.func_calls
 
-    known.update(entry_wrappers)
+    add_entries(known, entry_wrappers)
     names = sorted(set(known.values()))
     stubs = sorted(c for c in calls if c not in names)
 

@@ -200,6 +200,8 @@ void panel_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal);   /* pane
 void wide_texts_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal);   /* wide.c: the names over figures, with no wide map */
 int panel_host(void);                         /* panel.c: 1 if the program draws the panel */
 int panel_port_in(uint16_t port, uint8_t *v);  /* panel.c: PORT_HOST_PANEL */
+int panel_event_begin(CPU *cpu, int off_log);   /* panel.c: a mouse event told to the mod's helper */
+void panel_event_end(CPU *cpu, int was);
 int panel_port_out(uint16_t port, uint8_t v);  /* panel.c: PORT_POINTER_TAG */
 void vga_save_bmp(const char *path);
 extern volatile unsigned long g_vga_frames;      /* retraces the game waited on */
@@ -214,7 +216,7 @@ int ail_music_plays(void);                          /* (aildrv.c) the game's tim
 void ail_serve_music(CPU *cpu);                     /* one strike's service of it */
 int  host_key_pop(uint16_t *word, int peek);     /* BIOS keyboard buffer */
 uint8_t host_scancode(void);                     /* port 60h */
-void host_mouse(int *x, int *y, int *buttons);
+void host_mouse(int *x, int *y, int *buttons, int *place);   /* place: what the point is (wide_view.h) */
 void host_mouse_set(int x, int y);
 int mouse_events_pending(void);   /* (bios.c: mouse events the handler has not had yet) */
 int  host_headless(void);

@@ -4,6 +4,50 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-c8c28074`, `ds2o-487b05e3`). **Dev**: the lifter keeps a function of its
+own where an older helper's list has an entry at the same address (`add_entries` in `tools/lift.py`); the link failed with the name defined twice.
+**No MORE arrow when every word is in view** (both games). The wide talk box holds more words a line than the game's own. An arrow for the last
+line of the game's box stood beside a text that was all there, and brought the same words again. Such a text has no arrows now, and a click anywhere goes
+on. Words too long for the box at the usual size, as in a long look at a creature, go in smaller letters, whole; the game's stretched box with
+scraps at its corner stood there. **Dev**: `speech_whole`, `paint_dialogue` in `runtime/wide_screens.c`.
+
+**A window's shadow in the wide view is a shade** (both games), where END MOVE and other small windows threw a hard black block. A scrap of a
+fighter that had moved no longer stands in it. **Dev**: `window_shade`, `drop_scraps` in `runtime/wide_windows.c`; `tests/wide_windows.c`.
+
+**The pointer keeps its colours while the picture fades** (both games). As an area or a save loaded, the hourglass was a few loose dots in
+*Shattered Lands*, and in *Wake of the Ravager* the pointer was a white block. **Dev**: `wide_pointer_colours` in `runtime/wide_pointer.c`;
+`tests/wide_pointer.c`.
+
+**A window that opens as the party arrives has the game's picture round it** (both games). It stood on black until it was closed, if it came before the
+wide map's first picture, as the loot below Teaquetzl's well did. **Dev**: `wide_background` in `runtime/wide.c`.
+**A rest in *Wake of the Ravager* goes dark and light as a whole.** The game fades only the colors of its own small screen, so awnings and walls at the
+sides of the wide view stood bright in the dark; and a rest that ended at another hour showed the old hour's light for a moment. **Dev**:
+`runtime/wide_fade.h`, `fade_map` in `runtime/wide.c`; `tests/wide_fade.c`.
+
+**The wide creation screen, from the playtests** (both games). The picks a player gave up with EXIT no longer come back at DONE, a name typed
+on the screen stands on the pick windows, the windows count the spells and powers they learn (*Learning spell 3 of 10*), and a character made in the middle of a
+game gets the wide screen each time, with nothing of the bright small map round its windows or VIEW CHARACTER after them. **Dev**: `wide_creation_tick` in
+`runtime/wide_creation.c`, `still_drawn` in `runtime/wide_screens.c`, `other` in `wide_background`; `tests/wide_done_search.c`.
+
+**The powers and spells picked on the wide creation screen are the character's** (both games, with the mod). In *Shattered Lands* the powers
+picked were given up at DONE and had to be picked again, and clicks made while DONE worked took other spells than the ones picked.
+**Dev**: `clicked_kind`, `wide_creation_press` in `runtime/wide_creation.c`.
+
+**The spells window opens at the level to pick from, and a higher level's spell is refused** (both games, with the mod). Such a spell "IS LEARNED!",
+the window said, and it was then forgotten. A slip over the window now names the level to pick from first: *PICK 1ST LEVEL SPELLS FIRST*. LEVEL still turns to
+the others, to read what they do. The highest level no longer shows for a moment after each pick. **Dev**: `shown_page`, `hold_window`, `draw_refused`.
+
+**The chance to hit is the foe's under the pointer** (both games, with the mod). In the wide view of a fight, a pointer on somebody beyond the
+game's own small screen could show the chance to hit another one, who stood at its edge. No chance is shown there now until the view has come nearer.
+**Dev**: `rim_figures` in `runtime/wide.c`; `tests/wide_rim_aim.c`.
+
+**A list of answers with no words above it is as wide as the others** (both games), with its numbers: after "You add the rudder to the
+boat" at Wake's Silt Sea, for one. **Dev**: `bare_replies` in `runtime/wide_screens.c`.
+
+**Nothing of the bright map stands round a window in the wide view** (both games). It did when the window opened while the view moved, and beside
+the loot window of *Wake of the Ravager* the body showed a second time, larger. **Dev**: `before_view` in `runtime/wide.c`, `window_margin` and `window_paint` in
+`runtime/wide_windows.c`; `tests/wide_windows.c`.
+
 **A click with Alt held is the game's** (both games, with the mod). While Alt shows what can be used, a click on a name acts on that thing, also behind
 somebody. In a window the program took such a click for the start of a drag and moved the window. With the mod the title bar alone moves it now; without the mod
 Alt and a drag still does. On a controller: LT held, then A on the name. **Dev**: `alt_plays` in `runtime/titlebar.h`, `game_hit` in `runtime/picker.c`; `tests/titlebar.c`;

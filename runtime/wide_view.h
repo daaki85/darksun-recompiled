@@ -17,4 +17,15 @@ static inline void view_seen(CPU *cpu, int left, int top, int width, int height)
     mem_write16(cpu, 0x40, SEEN_VIEW + 4, (uint16_t)(top + FIGURE_H));
     mem_write16(cpu, 0x40, SEEN_VIEW + 6, (uint16_t)(height + FIGURE_H + SEEN_MORE));
 }
+
+/* What a point given to the game from the wide picture is (wide_place): the map's own, though the combat log's
+ * panel lies there in the game's own screen; and one that only stands in for the ground under the hand, which the
+ * game cannot be given (outside its view, or under its icons). The word after the view's holds it for the mod's
+ * Loader (dsloader/combatlog.py, POINTER_PLACE): else it took the first for the log's, with no chance to hit over
+ * a foe there and the wheel turning the log, and showed the second's own foe's chance to hit. */
+enum { POINTER_PLACE = 0xFC, POINT_OFF_LOG = 1, POINT_STANDS_IN = 2 };
+static inline void pointer_place(uint8_t *mem, int place)
+{
+    if (mem) { mem[0x400 + POINTER_PLACE] = (uint8_t)place; mem[0x401 + POINTER_PLACE] = 0; }
+}
 #endif

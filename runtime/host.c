@@ -203,7 +203,10 @@ static volatile int g_mx = 160, g_my = 100, g_mb;
 /* Button changes are queued with the position they happened at, one per
  * poll of the guest's mouse driver, so a press and release between two
  * polls (a quick click) are both seen; motion alone is not queued. */
-typedef struct { int x, y, b, quick; } MouseEv;   /* quick: shown only until the driver's handler has had it */
+typedef struct { int x, y, b, quick, place; } MouseEv;   /* quick: shown only until the driver's handler has had it */
+static volatile int g_place;       /* what the point (g_mx,g_my) is (wide_view.h, wide_place) */
+/* A point the wide view gave (wide.h). */
+static void wide_point(int x, int y) { g_mx = x; g_my = y; g_place = wide_place(x, y); }
 static MouseEv g_mq[64]; static volatile int g_mq_r, g_mq_w;
 static uint64_t g_mq_last;           /* when the last change was handed out */
 #define MOUSE_HOLD_US 60000          /* a change shows for this long at least: the games' pop-up menus poll the button */
@@ -211,12 +214,12 @@ static void queue_button(int b, int quick)
 {
     g_mb = b;
     int n = (g_mq_w + 1) % 64;
-    if (n != g_mq_r) { g_mq[g_mq_w] = (MouseEv){ g_mx, g_my, b, quick }; g_mq_w = n; }
+    if (n != g_mq_r) { g_mq[g_mq_w] = (MouseEv){ g_mx, g_my, b, quick, g_place }; g_mq_w = n; }
 }
 static void mouse_button(int b) { queue_button(b, 0); }
-void host_mouse(int *x, int *y, int *b)
+void host_mouse(int *x, int *y, int *b, int *place)
 {
-    static MouseEv cur = { 160, 100, 0, 0 };
+    static MouseEv cur = { 160, 100, 0, 0, 0 };
     /* (a quick change is held until the handler is told of it, each on its own: the mod
      * takes a press and a release told together for no drag) */
     if (cur.quick && !mouse_events_pending()) cur.quick = 0;
@@ -224,10 +227,10 @@ void host_mouse(int *x, int *y, int *b)
         if (g_mq_r != g_mq_w && !cur.quick && host_us() - g_mq_last >= MOUSE_HOLD_US) {
             cur = g_mq[g_mq_r]; g_mq_r = (g_mq_r + 1) % 64; g_mq_last = host_us();
         }
-        *x = cur.x; *y = cur.y; *b = cur.b;          /* the last change, held a moment */
+        *x = cur.x; *y = cur.y; *b = cur.b; *place = cur.place;   /* the last change, held a moment */
         return;
     }
-    *x = g_mx; *y = g_my; *b = g_mb;
+    *x = g_mx; *y = g_my; *b = g_mb; *place = g_place;
 }
 /* The game's point follows the hand: the mouse is a pointer on the desktop, never moved by the program. So
  * once the hand has been seen over the window, a place the game sets (INT 33h function 04: a screen's start
@@ -467,11 +470,11 @@ static void run_actions(double now, int realtime)
             else hit = wide_rim_point(a->a,a->b,&x,&y);
             if (getenv("DS_TRACE_MOUSE")) fprintf(stderr, "[mouse] wide %d,%d -> %d %d,%d\n", a->a, a->b, hit, x, y);
             if (hit) {
-                g_mx=x;g_my=y;mouse_button(button);mouse_button(0);
+                wide_point(x, y); mouse_button(button); mouse_button(0);
             }
         } else if (!strcmp(a->what, "@widemove")) {  /* the pointer to a point of the wide picture */
             int x, y;
-            if (wide_enabled() && (wide_mouse(a->a, a->b, &x, &y) || wide_rim_point(a->a, a->b, &x, &y))) { g_mx = x; g_my = y; }
+            if (wide_enabled() && (wide_mouse(a->a, a->b, &x, &y) || wide_rim_point(a->a, a->b, &x, &y))) wide_point(x, y);
         } else if (!strcmp(a->what, "@click")) {
             script_click(a->a, a->b, 1);
             if (realtime) release_mouse = now + 0.120;
@@ -816,6 +819,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 if (!showing_wide) ptest_answer("43");
                 g_mx = x < 0 ? 0 : x >= pw ? pw - 1 : x;
                 g_my = y < 0 ? 0 : y >= ph ? ph - 1 : y;
+                g_place = showing_wide ? wide_place(g_mx, g_my) : 0;
                 ptest_mouse_event(&e, g_mx, g_my, NULL);
                 static int dbg = -1; if (dbg < 0) dbg = getenv("DS_TRACE_MOUSE") != NULL;
                 if (dbg) { int ww, wh; SDL_GetWindowSize(win, &ww, &wh);
@@ -842,7 +846,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                     if (bit == 1) { if (!wide_left_click(e.button.x, e.button.y, &x, &y)) { ptest_mouse_event(&e, g_mx, g_my, "dropped"); continue; } }
                     else if (wide_mouse(e.button.x, e.button.y, &x, &y)) wide_rim_cancel();
                     else if (bit != 2 || !wide_rim_point(e.button.x, e.button.y, &x, &y)) { ptest_mouse_event(&e, g_mx, g_my, "dropped"); continue; }
-                    g_mx = x; g_my = y;
+                    wide_point(x, y);
                 } else ptest_answer("43");
                 mouse_button(g_mb | bit);
                 ptest_mouse_event(&e, g_mx, g_my, NULL);
@@ -875,7 +879,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         /* After a zoom the next map flip redraws at it: then the pointer's spot. */
         if (pending_remap && showing_wide && wide_zoom_settled() && last_wx >= 0) {
             int x, y;
-            if (wide_mouse(last_wx, last_wy, &x, &y)) { g_mx = x; g_my = y; }
+            if (wide_mouse(last_wx, last_wy, &x, &y)) wide_point(x, y);
             pending_remap = 0;
         }
         /* A spot clicked on the map around the view: once the camera brings it
@@ -883,7 +887,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         if (rim_release && now >= rim_release) { mouse_button(g_mb & ~1); rim_release = 0; }
         if (wide_enabled() && !rim_release && !(g_mb & 1)) {
             int x, y, follow = wide_rim_follow(&x, &y);
-            if (follow) { g_mx = x; g_my = y; }
+            if (follow) wide_point(x, y);
             if (follow == 1) { mouse_button(g_mb | 1); rim_release = now + 0.12; }
             /* (the map scrolled to a spot, and that spot clicked: the hand's own place again) */
             if (rim_held && !follow) hand_again = 1;

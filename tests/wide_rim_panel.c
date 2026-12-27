@@ -1,8 +1,8 @@
 /* A left click on the outer map beside the combat log's panel (wide_rim_click, runtime/wide.c): the party is sent
- * to the view's edge on the line from the view's middle towards the spot, stepping in past the panel. The panel
+ * to the view's edge on the line from the view's middle towards the spot, stepping in past the interface. The panel
  * expanded covers the view's middle and most of its right and lower part (guest x 136-315, y 68-197): every point
- * of the line to the right was under it and the click did nothing (Codex, #237). Now the open point nearest the
- * line's end is taken. Both games' mod builds, every zoom; the real wide_mouse and wide_rim_click on a map seen
+ * of the line to the right was under it and the click did nothing (Codex, #237). Such a point is given as it is
+ * now, marked as the map's (wide_place). Both games' mod builds, every zoom; the real wide_mouse and wide_rim_click on a map seen
  * everywhere; the panel's geometry the Loader's (no panel, docked 78 rows, expanded 130). */
 #define main ravager_wide_main
 #define panel_picture unused_panel
@@ -43,7 +43,8 @@ int main(void)
                         return 1;
                     }
                     assert(x >= 6 && x <= 313 && y >= 6 && y <= 193);
-                    assert(!rows || !(x >= 136 && x < 316 && y >= 198 - rows && y < 198));   /* (never under the panel) */
+                    int under = rows && x >= 136 && x < 316 && y >= 198 - rows && y < 198;   /* (the map's there) */
+                    assert(wide_place(x, y) == (POINT_STANDS_IN | (under ? POINT_OFF_LOG : 0)));
                     assert((wx > 960) == (x > 160) || wx == 960);                         /* (towards the spot's side) */
                 }
             }

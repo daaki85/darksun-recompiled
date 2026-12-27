@@ -12,6 +12,7 @@
 static uint64_t clock_us = 1000000;
 uint64_t host_us(void) { return clock_us; }
 #include "../runtime/wide.c"
+int dos_host_path(const char *dos, char *out, size_t n, int must_exist) { (void)dos; (void)out; (void)n; (void)must_exist; return 0; }
 int recomp_mem_write8(CPU *c, uint32_t addr, uint8_t val) { (void)c; (void)addr; (void)val; return 0; }
 
 enum { DATA = 0x5000 };
@@ -61,6 +62,12 @@ int main(void)
     for (int k = 0; k < 2; k++) {
         int x, y;
         ravager = k; game.tag = k ? "ds2o" : "ds1o";
+        /* (a hand beyond the view in a fight: the game's point keeps off the figure that stands where the line meets
+         *  the view's edge, whose chance to hit was shown for the one under the hand) */
+        assert(rim_edge_within(400, 100, 16, 16, 34, 34, &x, &y) && x == 285 && y == 100);
+        rim_box[0] = (TextBox){270, 80, 300, 120}; rim_boxes = 1;
+        assert(rim_edge_within(400, 100, 16, 16, 34, 34, &x, &y) && x < 270 && x > 250 && y == 100);
+        rim_boxes = 0;
         turn(0); fight(0); pointer(1);
         assert(click());                                      /* a walk out of a fight: the edge, as before */
         int spot_x = rim.x;

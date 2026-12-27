@@ -28,6 +28,7 @@ int wide_shop_press(int x,int y,int button);
 void wide_shop_mouse(int *x,int *y,int *b);
 int wide_screen_inventory(void);
 int wide_screen_open(void);
+int wide_screen_plain(void);     /* one of the games' other windows, in its stock place at 5x */
 int wide_screen_hit(int x, int y, int *gx, int *gy);
 /* How large the open screen's pixels are drawn (the pointer drawn off it, wide_pointer.h). */
 int wide_screen_pointer_scale(void);
@@ -51,6 +52,8 @@ void wide_window_restore(uint32_t *rgba);
 unsigned wide_presented_sequence(int wide);
 int wide_benchmark_in_fight(void);
 int wide_mouse(int wx, int wy, int *x, int *y);
+/* What game point (X,Y), the last one a function here gave, is (POINT_OFF_LOG, POINT_STANDS_IN: wide_view.h). */
+int wide_place(int x, int y);
 /* The map's zoom (wide_zoom.h quarters): set before play, stepped by the wheel. */
 void wide_zoom_set(int quarters);
 int wide_zoom_get(void);
