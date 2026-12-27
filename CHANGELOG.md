@@ -10,6 +10,7 @@ now called on the game's behalf while the page is up, and a sound that had begun
 clock and its fights stand still, as before. *Wake of the Ravager* plays its music from the CD, which
 already went on. **Dev**: `page_hold` in `runtime/bios.c`, `ail_serve_music` in `runtime/aildrv.c`,
 `calendar_hold` in `runtime/calendar.c`; [WIDE-SCREENS](docs/WIDE-SCREENS.md#the-loaders-pages).
+
 **Bringing your things into a new version: what the messages leave out** (both games). If the new version was opened before the old folder was put beside
 it, the question says that your old options are kept beside its own. If you went back to the old version for a while, it says that the Journal
 entries of that time won't show. If the old version has a map that wasn't saved as its area editor was cut off, it says that too. If the last version's drive is off and you play another old one, you are asked about the first again once it is back, as the
