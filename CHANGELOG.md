@@ -4,6 +4,15 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The wide picture stands still in play** (both games; Daaki). The games centre their small 320x200 view on whoever acts, walks, is hit or is shot at,
+and the wide picture went along each time, though it shows several times as much. Now the picture has a place of its own and the game's view roams
+within it: turns, walks, blows, arrows, spells and a click on somebody far off leave it where it is. It moves when you scroll or drag the map, press H,
+pick Center in the game menu or click on the area map, and in a new area. When the party or whoever acts is out of the picture, close to its edge, or
+under the combat log, it glides there in a third of a second. A look, talk or shot at somebody beyond the game's own view starts in under a second,
+where the map first scrolled there for up to four. **Dev**: `runtime/wide_still.h`; `place_picture`, `spot_seen`, `place_for`, `leader_asked` in
+`runtime/wide.c`; event 18 of `PORT_WIDE_TEXT`; `DS_WIDE_STILL=0` has the picture follow the game's view as before; `tests/wide_still.c`,
+`tests/wide_rim_aim.c`.
+
 **The Journal, the calendar, the world map and the Keys page** (both games): they show the game's own pointer, where a plain white arrow of the
 computer's stood, and follow a click in the game menu at once. The menu stays until the page is there; the map came back between them, for a
 few seconds on a slow computer. **Dev**: `calendar_awaited`, `point` in `runtime/calendar.c`, `wide_page_pointer`, `wide_page_clicked` in
@@ -19,7 +28,7 @@ and the wheel's drag. The middle of the picture's top or foot also scrolls strai
 **A click far off in the wide view sends the party there** (both games). The party first walked to the edge of the game's own small screen, and
 where that was a wall the game said NO PATH FROM HERE for clear floor in plain sight, above the middle of the picture most of all. Now the game is given
 the clicked spot itself, up to 80 steps away. With the mod, Alt's rings and names reach over the whole wide picture, and a click on a far name goes to its
-thing: with the look pointer the view scrolls there and the thing is looked at, used or talked to. The game's own limits stay: it looks 20 squares
+thing: with the look pointer the thing is looked at, used or talked to. The game's own limits stay: it looks 20 squares
 far, and not through walls. The pointer no longer shows "no way" over clear floor out there. The look and attack pointers
 tell the truth out there too: the red ring comes off over somebody the party can reach, and stays with a wall between or past 20 squares. **Dev**: `walk_beyond`, `pointer_beyond`, `wide_far_thing`, `named_at` in `runtime/wide.c`, events 14 and 15 of `PORT_WIDE_TEXT` (`tools/lift.py`), `point_hand` in
 `runtime/wide_view.h`; `tests/wide_rim_aim.c`.

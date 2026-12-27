@@ -215,6 +215,35 @@ Edition the helper's INT 21h EXEC stays open the whole game, so that counts
 as the game's level; before, the zoom's redraw at rest never ran with the
 mod.
 
+## The picture stands still
+
+Both games centre their 320x200 view on whoever acts, walks, strikes or is shot at (Shattered Lands 191F:01FFh and 0281h in the
+file, Wake 1C5F:018Ch), and draw a flight only in that view and wait for it there. So the game's view is left to move as it
+likes, and the wide picture has a camera of its own (`runtime/wide_still.h`: `still`, the place the game's view would have in the
+picture's middle). `place_picture` sets it at each redraw, by what moved the game's view:
+
+| What moved it | The picture |
+| --- | --- |
+| a new area, or the wide view just put up | is there at once |
+| scrolling at the window's edge, the right stick, the helper's scrolling in a foe's turn | goes along with the view, which is first brought to the picture (`scroll_pass`) |
+| a drag with the wheel | is where the hand has the map, however far that was at once (`hand_put_x`) |
+| H, Center in the game menu, a click on the area map | glides to the view |
+| the game itself | stays, unless what the view shows is hidden |
+
+Hidden means out of the picture, within 40 dots of its edge, or under the interface or the combat log (`spot_seen`). What is asked
+about is the member or foe whose turn it is, or the leader, if they are in the game's view; and the middle of a view that has just
+moved. `place_for` picks the new place: the spot in the middle, or to one side of it where there is more room. A glide takes 0.35 s
+(`STILL_PAN_US`), and with no ground in common there is none.
+
+Center and H are told by the view (`leader_asked`), as Shattered Lands centres on the leader by another routine than Wake.
+
+A click beyond the game's view on somebody to look at, talk to or shoot needs the view there, as the games' finder knows only
+that. `scroll_pass` sends it in one go with the game's own centring routine, and the click is given again 50 ms later
+(`wide_rim_follow`).
+
+`DS_WIDE_STILL=0` has the picture follow the game's view as before 0.3.1. Counted at 2x (`DS_WIDE_STATS=1`, the lines
+`camera=... picture=...`): Wake's opening fight 31 moves of the game's view and none of the picture, Shattered Lands' fountain fight 52 and 2.
+
 ## Scrolling with the wheel pressed
 
 The Obsidian Edition's helper scrolls the map while the wheel is held down and
