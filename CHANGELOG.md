@@ -45,6 +45,11 @@ Loader has a switch for it from 3.0.1. **Dev**: `runtime/frame_rate.h`, `corner_
 the system there, because MinGW's compiler has no other way to a variable of the thread's own. With that call imitated on Linux,
 a redraw of the wide map in the middle of a walk took 7.0 ms in *Wake of the Ravager* and takes 6.4 without it (5.1 and 4.7 in
 *Shattered Lands*). **Dev**: `planes` in `runtime/vga.c`.
+**The controller's buttons in the game** (both games, with the Obsidian Edition after 3.0.0). While a controller is connected, the game
+menu's Keys page lists what its buttons do, on two pages before the keyboard's. This program tells the Loader that one is
+connected; the Loader draws the page. **Dev**: `ready` in `runtime/calendar.c` (the mailbox's third letter), `pad_connected`.
+`tests/unit/test_pad_words.py` holds the manual's tables and the mod's page to what `runtime/pad.c` sends (`tests/pad_table.c` prints
+it), so a button can't change without both.
 
 **A test of the link with the mod**: the checks fail when this program and the Obsidian Edition no longer agree on where the
 helper's header has its fields, what the Loader's private files hold, or which switches it sets (`tests/unit/test_mod_contract.py`,

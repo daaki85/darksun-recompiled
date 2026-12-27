@@ -202,6 +202,9 @@ jobs:
       - name: What this program and the mod must agree on (the helper's header, the Loader's files and switches)
         if: matrix.part == 'units' && needs.linux-build.outputs.have
         run: DS_MOD=$PWD/mod/obsidian-edition python3 tests/unit/test_mod_contract.py -v
+      - name: A controller's buttons as the manual and the mod's Keys page tell of them
+        if: matrix.part == 'units' && needs.linux-build.outputs.have
+        run: DS_MOD=$PWD/mod/obsidian-edition python3 tests/unit/test_pad_words.py -v
       - name: Wide view unit tests (window mask, hit regions)
         if: matrix.part == 'units'
         run: sh tests/wide_units.sh

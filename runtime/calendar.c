@@ -29,13 +29,20 @@ void calendar_wait(void)
     while (SDL_AtomicGet(&pause_state) == PAUSED) SDL_Delay(2);
 }
 
-/* "W" or "C" (wide or 4:3), all an older Loader reads, then "P": PAG1 packets are taken too. */
+/* What the word says of a game controller, for the Keys page: 0 none, 'G' one is connected, 'S' its A and B are
+ * the other way round (controllerswap). */
+static int controller(void) { return !pad_connected() ? 0 : g_pad_swap ? 'S' : 'G'; }
+static int told;                             /* controller() as the word there has it */
+
+/* "W" or "C" (wide or 4:3), all an older Loader reads, then "P": PAG1 packets are taken too. Then controller(). */
 static void ready(void)
 {
     SDL_RWops *f = SDL_RWFromFile(path, "wb");
+    told = controller();
     if (f) {
         SDL_WriteU8(f, wide_enabled() ? 'W' : 'C');
         SDL_WriteU8(f, 'P');
+        if (told) SDL_WriteU8(f, (Uint8)told);
         SDL_RWclose(f);
     }
 }
@@ -162,7 +169,7 @@ static Book *read_book(int wide, int w, int h)
     return NULL;
 }
 
-/* A packet waits: more than our own word there (ready's two bytes, ask's three). */
+/* A packet waits: more than our own word there (ready's two or three bytes, ask's three). */
 static int waiting(void)
 {
     SDL_RWops *f = SDL_RWFromFile(path, "rb");
@@ -300,7 +307,10 @@ void calendar_poll(SDL_Renderer *ren, TitleBar *bar)
     static uint64_t next;
     if (!path || host_us() < next) return;
     next = host_us() + 50000;
-    if (!waiting()) return;
+    if (!waiting()) {
+        if (told != controller()) ready();   /* (one was plugged in, or taken away) */
+        return;
+    }
     int wide = !!wide_enabled(), w = wide ? 480 : 320, h = wide ? 270 : 200;
     Book *book = read_book(wide, w, h);
     if (book && !book->answer) {             /* (an answer that comes after its screen was closed is dropped) */

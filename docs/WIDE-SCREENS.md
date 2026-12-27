@@ -297,7 +297,9 @@ The Merchants' Calendar, the Journal, the world map and the Keys page are pages 
 window shows over the paused game. The Loader handles a click on the date in the log and on the four pages' buttons in the
 mod's game menu. It reads the character creation art and font from the installed game. A private file named by `DS_CALENDAR`
 belongs to one launch. The Loader initializes it with `?`. The window replies with `W` for 480×270 or `C` for 320×200, then `P`:
-it takes `PAG1` packets.
+it takes `PAG1` packets. A third letter tells of a game controller: none without one, `G` with one connected, `S` when
+`controllerswap=1` changes its A and B over. The window writes the word again when a controller is plugged in or taken away, and
+the Loader puts the controller's buttons on its Keys page by it.
 On a click the Loader atomically replaces those bytes with a packet. All its numbers are little-endian:
 
 - `PAG1`; a byte each for wide mode, an answer (below), the first page and the number of pages (64 at most);
