@@ -2190,13 +2190,15 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *
     if (*speech_text && (speaker(top_id) || layout.count>1)) {   /* (a reply list alone: no words over it) */
         PanelRect body={speech.x+35,speech.y+22,speech.w-CONVERSATION_CONTROLS_WIDTH-70,speech.h-42};
         static char shown[sizeof speech_text];
-        for (int breaks=2;breaks>=0;breaks--) {
+        /* (words that need more room than the box has at the talks' size, as a long look's, go in smaller letters: the
+         * game's own box behind them is narrower, and stretched it had scraps at its end) */
+        for (int size=5;size>=3 && !speech_whole;size--) for (int breaks=2;breaks>=0;breaks--) {
             speech_layout(shown,sizeof shown,speech_text,breaks);
             if (!*shown) break;
-            if (!conversation_text(NULL,body,shown,yellow)) continue;
+            if (!conversation_text_sized(NULL,body,shown,yellow,size)) continue;
             /* (every word is up: the game's arrows move its own narrower box, so MORE brought the same words again) */
             conversation_slab(dst,palette,speech,0);
-            conversation_text(dst,body,shown,yellow);
+            conversation_text_sized(dst,body,shown,yellow,size);
             speech_whole=1;
             break;
         }

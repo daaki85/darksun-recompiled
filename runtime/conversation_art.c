@@ -627,9 +627,14 @@ int creation_art_load(int sequel,int mod,uint8_t stone[320*200],uint8_t patch[90
     return loaded>0;
 }
 
+int conversation_text_sized(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,int scale)
+{
+    return wrapped_text(dst,r,text,ink,scale,0);
+}
+
 int conversation_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink)
 {
-    return wrapped_text(dst,r,text,ink,r.h<45?4:5,0);
+    return conversation_text_sized(dst,r,text,ink,r.h<45?4:5);
 }
 
 void conversation_heading(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,int inventory)
