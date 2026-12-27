@@ -14,6 +14,7 @@ few seconds on a slow computer. **Dev**: `calendar_awaited`, `point` in `runtime
 **R shows the squares in reach again** (both games, with the mod). In a fight **R** marks each square the member whose turn it is can walk to, as in
 DOSBox; here it did nothing. The mod's Loader looks for the key in the PC's own keyboard buffer, which this program left empty. **Dev**: `bda_key` in
 `runtime/bios.c`; `tests/bios_text.c`.
+
 **The spell windows of a preserver made in mid-game stand clean over the map** (both games). The scroll lost its middle after the first spell, and later stood in a
 bright square of the small map. **Dev**: `keep_board` in `runtime/wide_screens.c`; `tests/wide_board.c`.
 
