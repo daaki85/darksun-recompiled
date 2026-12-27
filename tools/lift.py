@@ -303,6 +303,7 @@ def main(argv=None):
         TAG += 'o'                    # the mod's build of the game: its own entry beside the plain one
     res_base = img.layout['load_seg'] * 16
     panel_hooks = {}
+    far_finder = None
     # The shop has an outer event loop and a blocking wait for input.
     shop_waits = {int(a,16): site['name'] for a,site in img.layout.get('int_sites',{}).items()
                   if site.get('name') in ('shop_shine', 'shop_loop')}
@@ -351,6 +352,11 @@ def main(argv=None):
         code = bytes.fromhex('55 8b ec 83 ec 02 56 57 8b 7e 06 be 9d 4a 83 3e' if sequel else '55 8b ec 56 57 8b 7e 06 be 71 17 83 3e b8 11 02')
         if img.mem[look:look+len(code)] == code:
             panel_hooks[look] = 15
+        # Its finder (camera x and y, the point's x and y; the thing there): it knows its own view only, so beyond it
+        # the program answers (wide_far_thing). The mod's helper has its own way in at the same place.
+        finder = res_base + (0x29DBD - 0x5200 if sequel else 0x25B52 - 0x5400)
+        if img.mem[finder+6:finder+14] == bytes.fromhex('56 57 8b 7e 06 8b 46 08' if sequel else '56 57 8b 76 06 8b 7e 08'):
+            far_finder = finder
         # The map's main loop, once a pass, and its routine that centres the view on a point (x, y, 1: draw it): where
         # the wide picture stands still at the map's edge the player's scrolling stops too (scroll_pass, scroll_centre).
         for at, code, event in (((0x201B2, '55 8b ec 83 ec 06 c6 46 fb 00 9a bd 3d', 16), (0x219E3, '55 8b ec 8b 46 06 05 60 ff 25 f8 ff a3 08 14', 17)) if sequel else
@@ -671,6 +677,10 @@ def main(argv=None):
             # found on his body), so the dialogue text is read after it, the frame set up (event 13).
             mark = f'L_{name}_{lin - cs * 16 + 2:06X}:;'
             body = body.replace(mark, mark + '\n    port_out8(cpu, PORT_WIDE_TEXT, 13);', 1)
+        elif lin == far_finder:
+            body = body.replace(f'void {name}(CPU *cpu)\n{{',
+                                f'void {name}(CPU *cpu)\n{{\n    if (port_in8(cpu, PORT_WIDE_TEXT)) {{ uint16_t _ip = pop16(cpu), _cs = pop16(cpu); '
+                                f'if (_ip != 0xFFFF && _ip != 0) recomp_return(cpu, _cs, _ip); return; }}', 1)
         elif lin in panel_hooks:
             # Observe the far-call arguments before the original prologue.
             body = body.replace(f'void {name}(CPU *cpu)\n{{',

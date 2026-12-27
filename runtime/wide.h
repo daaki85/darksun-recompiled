@@ -79,6 +79,8 @@ void wide_drag_end(void);
 /* The game's point its main loop reads to scroll the map from its screen's edge: off the edge where the wide picture
  * has no further to go. */
 void wide_scroll_stop(int *x, int *y);
+/* 1 when the program itself answers the game's finder, about the thing under a hand beyond the game's view (AX). */
+int wide_far_thing(CPU *cpu);
 /* The next click of a rim click under way, in the game's points: 1 a click, 2 the point alone (the
  * hand held there while the map scrolls to a fight's or a pointer's target), 0 nothing now. */
 int wide_rim_follow(int *x, int *y);
