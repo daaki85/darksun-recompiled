@@ -666,11 +666,14 @@ void ask_new_release(void)
     if (!root || !py) return;
     snprintf(path, sizeof path, "%sversion.txt", root);
     snprintf(script, sizeof script, "%stools/release_check.py", root);
-    FILE *f = fopen(path, "r");
+    FILE *f = fopen(path, "rb");
     if (!f) return;
-    int got = fscanf(f, "%23[0-9.]", mine);
+    int got = (int)fread(mine, 1, sizeof mine, f);
+    int length = ferror(f) ? 0 : release_version_length(mine, got);
     fclose(f);
-    if (got == 1) new_release_ask(py, script, mine);
+    if (!length) return;
+    mine[length] = 0;
+    new_release_ask(py, script, mine);
 }
 
 int run_loader_tool(const char *tool, const char *const *args)
