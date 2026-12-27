@@ -190,16 +190,19 @@ def cpu_times():
     return None
 
 
-# What one GCC run needs at its peak, per KB of C source (measured 2026-12-27 on Linux GCC with FASTER:
-# 200 to 350 MB for files of 400 to 470 KB), with a margin for Windows' GCC: a build that started 16
-# at once on a PC with 16 GB filled its memory, swapped and seemed to stall at "56 of 65 compiled".
+# What one GCC run needs at its peak: NEED_BASE and NEED_PER_KB for each KB of C source. Measured 2026-12-27 with
+# FASTER: on Linux 110 to 190 MB for files of 390 to 460 KB, 165 at most for one of 190 KB; the release's Windows GCC
+# (under Wine) 340 for 460 KB. A build that started 16 at once on a PC with 16 GB filled its memory, swapped and seemed
+# to stall at "56 of 65 compiled". Without FASTER it needs far more: PLAIN_PER_KB, and NEED_LEAST at the least.
 MB = 1 << 20
-NEED_PER_KB = MB
-NEED_LEAST = 256 * MB
+NEED_BASE, NEED_PER_KB = 64 * MB, 7 * MB // 10
+NEED_LEAST, PLAIN_PER_KB = 256 * MB, MB
 # Left out of -O1: a quarter to a half of GCC's time on the translated code, and up to four fifths of its
 # memory (the register allocator by loops: 995 MB for one file of 400 KB, 215 without), for code of the
-# same size that runs as fast (2026-12-27).
-FASTER = ['-fira-region=one', '-fno-tree-dominator-opts', '-fno-tree-pta']
+# same size that runs as fast (2026-12-27). The two --param have GCC clear out what it no longer needs from 32 MB on,
+# not from 128: about half the memory (350 MB to 190 at most) for about 3% more time, and every object file the same to the byte.
+FASTER = ['-fira-region=one', '-fno-tree-dominator-opts', '-fno-tree-pta',
+          '--param', 'ggc-min-heapsize=32768', '--param', 'ggc-min-expand=30']
 COMPILE_LIMIT = 1800            # seconds a file may take beside others before it is compiled again alone
                                 # (35 s at most on Linux; one took over 9 minutes on Daaki's PC, 16 at once)
 QUIET_LIMIT = 10                # seconds with no line before the builder says what it is still at
@@ -231,9 +234,10 @@ def free_memory():
     return None
 
 
-def compile_need(src):
-    """The memory one compile of src may take at its peak (NEED_PER_KB)."""
-    return max(NEED_LEAST, os.path.getsize(src) // 1024 * NEED_PER_KB)
+def compile_need(src, faster=True):
+    """The memory one compile of src may take at its peak, with FASTER or without."""
+    kb = os.path.getsize(src) // 1024
+    return NEED_BASE + kb * NEED_PER_KB if faster else max(NEED_LEAST, kb * PLAIN_PER_KB)
 
 
 def compile_jobs():
@@ -329,7 +333,8 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
     def opt_of(src):
         name = os.path.basename(src)
         return '-Og' if name.startswith('drv_') and name not in sound_drivers else '-O1'
-    need = {src: compile_need(src) for src in srcs}
+    faster = faster_of(cmd)
+    need = {src: compile_need(src, bool(faster)) for src in srcs}
     jobs = compile_jobs()
     free = free_memory()
     budget = int(free * 0.8) if free else None
@@ -346,7 +351,6 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
     all_size, done_size, file_time = sum(size.values()), 0, 0.0
     say(f'      GCC, up to {jobs} at a time: {len(srcs)} files' + (f', {gb(free)} of memory free' if free else ''))
     initial_cpu = cpu_times() if PROFILE is not None else None
-    faster = faster_of(cmd)
     t0 = last_line = started = time.perf_counter()
     try:
         while pending or running or alone:

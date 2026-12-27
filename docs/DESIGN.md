@@ -120,7 +120,7 @@ refuses the finished archive if it holds any.
 finder, the lifter, the drivers; for the mod's builds, the plain game's lists moved to the mod's
 places and the helper's routines read with NASM), so its `gen/` and `image.bin` are byte for byte
 a developer's, and then compiles `gen/` with `runtime/module_stubs.c` into a module,
-`build/<tag>/game.dll` (`game.so`). With GCC (`-O1` less three passes that cost much and gain nothing measurable, `FASTER`;
+`build/<tag>/game.dll` (`game.so`). With GCC (`-O1` less three passes that cost much and gain nothing measurable, and told to keep its memory small, `FASTER`;
 as many files at once as the cores, 16 at most, and 80% of the free memory hold, each file's need by its size and
 reckoned again as each file ends; a file that fails beside others, or runs
 past 30 minutes with others still compiling, is compiled again alone; a translated routine past 150,000

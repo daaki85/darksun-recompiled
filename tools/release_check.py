@@ -24,14 +24,15 @@ def page(project):
 
 def numbers(text):
     """The version TEXT names ("3.0.1") as three numbers, or None."""
-    found = re.fullmatch(r"([0-9]{1,4})\.([0-9]{1,4})\.([0-9]{1,4})", text or "")
+    part = r"(0|[1-9][0-9]{0,3})"
+    found = re.fullmatch(r"\.".join([part] * 3), text or "")
     return tuple(int(n) for n in found.groups()) if found else None
 
 
 def in_address(project, address):
     """The version in ADDRESS, "3.0.1", when it is the page of a release of PROJECT; else None."""
     found = re.fullmatch(re.escape(f"{OWNER}{project}/releases/tag/v") + r"([0-9.]{5,14})(?:-alpha)?", address or "")
-    return ".".join(map(str, numbers(found[1]))) if found and numbers(found[1]) else None
+    return found[1] if found and numbers(found[1]) else None
 
 
 def _open(address):

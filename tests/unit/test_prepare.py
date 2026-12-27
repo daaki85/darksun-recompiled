@@ -13,6 +13,8 @@ import tempfile
 import unittest
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / 'tools'))
+from build_game import CODE  # noqa: E402  (the number the program asks a build for: written by the stand-in builder too)
 MEM_SIZE = 1024 * 1024 + 65536
 MODULE_C = r'''
 #include "runtime.h"
@@ -42,9 +44,9 @@ print('100% | step 8 of 8: Done | 1:00 so far', flush=True)
 os.truncate(out / 'image.bin', MEM_SIZE)
 shutil.copyfile(MODULE, out / 'game.so')
 exe = next(f for f in pathlib.Path(sys.argv[sys.argv.index('--game') + 1]).iterdir() if f.name.upper() == 'DSUN.EXE').read_bytes()
-(out / 'built-from.txt').write_text(f'format=2\ncode=1\ntag={tag}\nsource={len(exe)} {zlib.crc32(exe):08x}\nstrings=none\nentries=known\nmisses=0\n')
+(out / 'built-from.txt').write_text(f'format=2\ncode=CODE\ntag={tag}\nsource={len(exe)} {zlib.crc32(exe):08x}\nstrings=none\nentries=known\nmisses=0\n')
 print('Built in 1:00 (60 seconds).', flush=True)
-'''
+'''.replace('code=CODE', f'code={CODE}')
 FAILING = r'''
 import pathlib, sys
 out = pathlib.Path(sys.argv[sys.argv.index('--out') + 1])

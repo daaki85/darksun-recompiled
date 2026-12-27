@@ -201,8 +201,8 @@ class Compile(unittest.TestCase):
             running.add(r['process'])
             most[0] = max(most[0], sum(p.poll() is None for p in running))
             return r
-        # 600 MB free: 80% of it (480 MB) holds one 256 MB compile, not two.
-        with mock.patch.object(build_compiler, 'free_memory', return_value=600 << 20), \
+        # 150 MB free: 80% of it (120 MB) holds one 64 MB compile, not two.
+        with mock.patch.object(build_compiler, 'free_memory', return_value=150 << 20), \
                 mock.patch.object(build_compiler, 'start_compile', counted):
             self.compile(srcs)
         self.assertEqual(most[0], 1)
@@ -224,7 +224,7 @@ class Compile(unittest.TestCase):
             return r
         # 1,250 MB free: 1,000 of it to use. The big file with one small one, then four small ones.
         with mock.patch.object(build_compiler, 'free_memory', return_value=1250 << 20), \
-                mock.patch.object(build_compiler, 'compile_need', need.get), \
+                mock.patch.object(build_compiler, 'compile_need', lambda src, faster: need[src]), \
                 mock.patch.object(build_compiler, 'start_compile', counted):
             self.compile(srcs)
         self.assertEqual(most[0], 4)
@@ -232,9 +232,11 @@ class Compile(unittest.TestCase):
     def test_the_need_of_a_file(self):
         big = self.root / 'drv_11.c'
         big.write_bytes(b' ' * (800 * 1024))
-        self.assertEqual(build_compiler.compile_need(str(big)), 800 << 20)
+        self.assertEqual(build_compiler.compile_need(str(big)) >> 20, 623)
+        self.assertEqual(build_compiler.compile_need(str(big), False), 800 << 20)       # (clang, say: none of FASTER)
         small = self.sources(recomp_000='ok')[0]
-        self.assertEqual(build_compiler.compile_need(small), 256 << 20)
+        self.assertEqual(build_compiler.compile_need(small), 64 << 20)
+        self.assertEqual(build_compiler.compile_need(small, False), 256 << 20)
 
 
 if __name__ == '__main__':

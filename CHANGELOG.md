@@ -13,6 +13,14 @@ where the map first scrolled there for up to four. **Dev**: `runtime/wide_still.
 `runtime/wide.c`; event 18 of `PORT_WIDE_TEXT`; `DS_WIDE_STILL=0` has the picture follow the game's view as before; `tests/wide_still.c`,
 `tests/wide_rim_aim.c`.
 
+**The armor class of *Wake of the Ravager* without the mod is right.** Every new character had -4057, where DOSBox shows 8. The game holds the
+armor class to a number that it sets only for a creature under one kind of effect, and reads whatever lies in memory for anyone else. The Obsidian Edition had
+mended it in both games; the games without the mod have the same now, *Shattered Lands* too. Each game is built once more. **Dev**: `ac_limit` in
+`tools/build_image.py`, `DS_BUILD_CODE` 2; `tests/unit/test_ac_limit.py`.
+
+**Fixed** (Obsidian Edition #1863). The start screen ignores malformed release numbers, including a fourth number,
+extra text after the version and leading zeroes. A bad answer no longer hides the Loader's own check.
+
 **The Journal, the calendar, the world map and the Keys page** (both games): they show the game's own pointer, where a plain white arrow of the
 computer's stood, and follow a click in the game menu at once. The menu stays until the page is there; the map came back between them, for a
 few seconds on a slow computer. **Dev**: `calendar_awaited`, `point` in `runtime/calendar.c`, `wide_page_pointer`, `wide_page_clicked` in
@@ -72,7 +80,7 @@ sheet of the member shown but gave it the other's birthday, class, kit and damag
 **The frames a second on a controller** (both games). **RT** held and the left stick pressed shows them in the corner or hides them, as **F12** does,
 and is remembered the same way. It zoomed the map out before, as the stick does without RT. **Dev**: `meaning` in `runtime/pad.c`; `tests/pad.c`.
 
-**The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-19c2012b`, `ds2o-e94c17aa`). **Dev**: the lifter keeps a function of its
+**The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-06bd7269`, `ds2o-165dfbd6`). **Dev**: the lifter keeps a function of its
 own where an older helper's list has an entry at the same address (`add_entries` in `tools/lift.py`); the link failed with the name defined twice.
 
 **No MORE arrow when every word is in view** (both games). The wide talk box holds more words a line than the game's own. An arrow for the last
@@ -223,9 +231,9 @@ of both games is the same to the byte.
 *Shattered Lands* with the mod went from 3:08 to 1:36 and *Wake of the Ravager* with it from 2:39 to 1:38 (on GitHub's Windows machines, no two quite
 alike, from 6:57 to 3:31 and from 4:16 to 1:56). On a ROG Ally it had taken 14 minutes,
 because the builder compiled one file at a time from start to end. It had counted how many of the biggest files would fit in the free memory, once, and with
-less than about 6 GB free the answer was one. Now it asks again as each file ends, and 5 GB holds nine at a time. The files are smaller too, and
+less than about 6 GB free the answer was one. Now it asks again as each file ends, and each file takes about half the memory it did, so 1.5 GB holds six at a time. The files are smaller too, and
 the compiler no longer spends minutes on empty data that old lists had named as routines. A game already built is not built again.
-**Dev**: `compile_gcc` and `FASTER` in `tools/build_compiler.py` (peak memory a file 0.3 GB, not up to 7); `in_files` in `tools/lift.py` (400 KB of C a
+**Dev**: `compile_gcc` and `FASTER` in `tools/build_compiler.py` (peak memory a file under 0.2 GB, not up to 7); `in_files` in `tools/lift.py` (200 KB of C a
 file) and its lookup for `inside.txt`, 35 s down to 4; `EMPTY` in `tools/find_funcs.py` and `tools/lift_drivers.py`; `tests/unit/test_empty_data.py`.
 
 **The checks wait for no 25-minute test**: the copy of the player's files (`tests/unit/test_carry_mod.py`) is tested on a machine of its

@@ -4,11 +4,14 @@ stand-in games of the right size. Each start is --build-only --headless: the bui
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / 'tools'))
+from build_game import CODE  # noqa: E402  (the number the program asks a build for: written by the stand-in builder too)
 MOD = {'ds1o': ('ds1', 'DSUNLOG.EXE', 'DSCLOG.EXE'), 'ds2o': ('ds2', 'DSUNLOG2.EXE', 'DSCLOG2.EXE')}
 PROGRAM = {'ds1': ('DSUN.EXE', 611408), 'ds2': ('DSUN.EXE', 634416), 'ct': ('CHARTRAN.EXE', 24761)}
 MODULE = """#include "runtime.h"
@@ -31,11 +34,11 @@ more = (f'patched={stamp(made)}\\nhelper={stamp(mod["DSCLOG2.EXE" if tag == "ds2
 with open(out / 'image.bin', 'wb') as f:
     f.truncate(int((here / 'mem_size').read_text()))
 shutil.copy(here / (tag + '.so'), out / 'game.so')
-(out / 'built-from.txt').write_text(f'format=2\\ncode=1\\nsource={stamp(made)}\\n{more}'
+(out / 'built-from.txt').write_text(f'format=2\\ncode=CODE\\nsource={stamp(made)}\\n{more}'
                                     f'strings={stamp(text) if text and tag != "ct" else "none"}\\nmisses=0\\n')
 with open(here / 'runs', 'a') as f:
     f.write(tag + '\\n')
-"""
+""".replace('code=CODE', f'code={CODE}')
 
 
 @unittest.skipUnless(os.environ.get('DS_METER_EXE') and os.name == 'posix', 'needs module-free dsun')
@@ -104,7 +107,7 @@ class Choice(unittest.TestCase):
                 self.mod(tag, b'steady', b'helper 1')
             self.start(tag)
             stamp = self.root / 'build' / tag / 'built-from.txt'
-            stamp.write_text(stamp.read_text().replace('code=1\n', ''))
+            stamp.write_text(stamp.read_text().replace(f'code={CODE}\n', ''))
             self.assertEqual([self.start(tag), self.start(tag)], [1, 0], tag)
 
     def test_the_mod_s_builds(self):
@@ -138,7 +141,7 @@ class Choice(unittest.TestCase):
             for at in (tag, 'previous/' + tag):
                 folder = there / 'build' / at
                 folder.mkdir(parents=True)
-                (folder / 'built-from.txt').write_text('format=2\ncode=1\nstrings=none\nmisses=0\n')
+                (folder / 'built-from.txt').write_text(f'format=2\ncode={CODE}\nstrings=none\nmisses=0\n')
                 with open(folder / 'image.bin', 'wb') as f:
                     f.truncate(int((self.tools / 'mem_size').read_text()))
                 subprocess.run(['gcc', '-shared', '-fPIC', '-w', f'-DRAN="{ran}"', f'-DTAG="{tag}"', f'-DEXE="{name}"', f'-DSIZE={size}',
