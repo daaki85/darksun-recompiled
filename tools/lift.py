@@ -22,7 +22,7 @@ from lift16 import Lifter
 
 # One C file holds this many functions at most, and this many characters of C unless one function is longer:
 # a file is compiled on one core, so big ones finish last, alone, and each holds the most memory.
-CHUNK, CHUNK_SIZE = 80, 400_000
+CHUNK, CHUNK_SIZE = 80, 200_000
 
 # One program holds both games, so every generated symbol carries the game's
 # tag; the runtime picks a game by the size of the DSUN.EXE it is pointed at.
