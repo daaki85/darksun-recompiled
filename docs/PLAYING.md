@@ -564,7 +564,9 @@ keys do, and the right stick turns the page's list. A clicks if you moved the st
 Start is Enter too, and B closes the page. The other buttons do nothing there.
 
 - **ROG Ally**: set **Control Mode** to **Gamepad** in the Command Center. In its Desktop mode the Ally turns its
-  buttons into a mouse and keys of its own, and in Auto it may choose that mode for a game it doesn't know.
+  buttons into a mouse and keys of its own, and in Auto it may choose that mode for a game it doesn't know. To tell which
+  mode it is in, see which stick moves the pointer: the left one in Gamepad, the right one in Desktop. The game also shows
+  a short tip at the top of the picture when it notices Desktop mode.
 - **Through Steam**: choose the **Gamepad** template in Steam's controller settings for the game, or both Steam and the
   program would move the pointer.
 - **Settings**, lines of `dsun.ini` beside the program: `controller=0` switches it off, `controllerspeed=50` to `200` is

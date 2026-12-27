@@ -65,6 +65,8 @@ static void press(const char *name, const char *want)
 
 static int count(const char *what) { int n = 0; for (const char *p = got; (p = strstr(p, what)); p++) n++; return n; }
 
+static int only_mouse(void) { return 1; }
+
 int main(void)
 {
     SDL_setenv("SDL_VIDEODRIVER", "dummy", 1);
@@ -74,6 +76,24 @@ int main(void)
     SDL_WarpMouseInWindow(win, 400, 300);
     pad_pretend_axis("leftx", 0);
     run(50);
+
+    /* the Ally's Desktop mode: a mouse in use and a controller that sends nothing brings the tip; a finger on the
+     * screen, a nudge and another computer do not, and the controller's first press ends it */
+    SDL_Event finger = { .type = SDL_MOUSEBUTTONDOWN }, moves = { .type = SDL_MOUSEMOTION };
+    finger.button.which = SDL_TOUCH_MOUSEID; finger.button.button = 1;
+    SDL_PushEvent(&finger); finger.type = SDL_MOUSEBUTTONUP; SDL_PushEvent(&finger);
+    moves.motion.xrel = 2;
+    g_pad_ally_mouse = only_mouse;
+    for (int i = 0; i < 5; i++) SDL_PushEvent(&moves);
+    { SDL_Event t; while (pad_poll(win, &look, &t)) ; }
+    assert(!pad_tip());
+    for (int i = 0; i < MOUSE_SIGNS; i++) SDL_PushEvent(&moves);
+    { SDL_Event t; while (pad_poll(win, &look, &t)) ; }
+    g_pad_ally_mouse = NULL; assert(!pad_tip());
+    g_pad_ally_mouse = only_mouse; assert(pad_tip() && pad_tip());
+    raw(SDL_CONTROLLER_BUTTON_LEFTSTICK, 1); raw(SDL_CONTROLLER_BUTTON_LEFTSTICK, 0); run(30);
+    assert(!pad_tip());
+    SDL_WarpMouseInWindow(win, 400, 300); run(30);
 
     /* the stick: right, no further than the picture; a light push is slower; at rest the pointer stands */
     pad_pretend_axis("leftx", 100); run(300);

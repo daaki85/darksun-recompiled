@@ -408,6 +408,44 @@ static void display_settings(void)                       /* dsun.ini: window=WxH
     if (v && (v[0] == '0' || v[0] == '1')) g_fullscreen = v[0] == '1';
 }
 
+/* DS_ALLY=1 plays a ROG Ally in its Desktop mode, for a test. */
+static int ally_pretended(void) { return 1; }
+
+#ifdef _WIN32
+/* A ROG Ally, by the name its maker gave it ("ROG Ally RC71L_RC71L", "ROG Ally X RC72LA"). */
+static int is_ally(void)
+{
+    HKEY k;
+    char name[128] = "";
+    DWORD type = 0, size = sizeof name - 1;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\BIOS", 0, KEY_READ, &k)) return 0;
+    if (RegQueryValueExA(k, "SystemProductName", NULL, &type, (BYTE *)name, &size) || type != REG_SZ) name[0] = 0;
+    RegCloseKey(k);
+    return strstr(name, "ROG") && strstr(name, "Ally");
+}
+
+/* Every mouse Windows knows is the Ally's own buttons (1ABE; 1B4C the Ally X's): one that was plugged in or paired
+ * may be what moves. The log names them, for a report. */
+static int ally_mouse_only(void)
+{
+    RAWINPUTDEVICELIST list[64];
+    UINT n = 64, own = 0, others = 0;
+    n = GetRawInputDeviceList(list, &n, sizeof list[0]);
+    if (n == (UINT)-1) return 0;
+    for (UINT i = 0; i < n; i++) {
+        char name[256] = "";
+        UINT size = sizeof name - 1;
+        if (list[i].dwType != RIM_TYPEMOUSE) continue;
+        if (GetRawInputDeviceInfoA(list[i].hDevice, RIDI_DEVICENAME, name, &size) == (UINT)-1) { others++; continue; }
+        for (char *c = name; *c; c++) *c = (char)toupper((unsigned char)*c);
+        if (strstr(name, "RDP_MOU")) continue;           /* (Windows' own for a remote desktop, always there) */
+        if (strstr(name, "VID_0B05&PID_1ABE") || strstr(name, "VID_0B05&PID_1B4C")) own++;
+        else { others++; fprintf(stderr, "[pad] another mouse: %.40s\n", name); }
+    }
+    return own && !others;
+}
+#endif
+
 /* dsun.ini: controller=0|1, controllerspeed=50..200, controllerswap=0|1; DS_CONTROLLER=0|1 over the first */
 static void controller_settings(void)
 {
@@ -419,6 +457,11 @@ static void controller_settings(void)
     g_pad_speed = speed < 50 ? 50 : speed > 200 ? 200 : speed;
     v = remembered("controllerswap");
     g_pad_swap = v && v[0] == '1';
+    v = getenv("DS_ALLY");
+    if (v && v[0] == '1') g_pad_ally_mouse = ally_pretended;
+#ifdef _WIN32
+    else if (is_ally()) g_pad_ally_mouse = ally_mouse_only;
+#endif
 }
 
 static int is_whole(const char *path)                    /* does PATH name its folder from anywhere? */

@@ -11,6 +11,11 @@ clock and its fights stand still, as before. *Wake of the Ravager* plays its mus
 already went on. **Dev**: `page_hold` in `runtime/bios.c`, `ail_serve_music` in `runtime/aildrv.c`,
 `calendar_hold` in `runtime/calendar.c`; [WIDE-SCREENS](docs/WIDE-SCREENS.md#the-loaders-pages).
 
+**A tip when a ROG Ally's buttons are in Desktop mode** (both games). The Ally can turn its buttons into a mouse and keys of its own, and then they
+don't do what [With a controller](docs/PLAYING.md#with-a-controller) says. The game now notices and says to set Control Mode to Gamepad, for 15 seconds or until the
+controller is used. It stays away while any other mouse is connected. `dsun.log` also names each controller button the first time it is used, and what it did.
+**Dev**: `pad_tip` and `tell_sent` in `runtime/pad.c`, `ally_mouse_only` in `runtime/main.c`, `tip_draw` in `runtime/picker.c`; `DS_ALLY=1`; `tests/pad.c`.
+
 **Bringing your things into a new version: what the messages leave out** (both games). If the new version was opened before the old folder was put beside
 it, the question says that your old options are kept beside its own. If you went back to the old version for a while, it says that the Journal
 entries of that time won't show. If the old version has a map that wasn't saved as its area editor was cut off, it says that too. If the last version's drive is off and you play another old one, you are asked about the first again once it is back, as the
@@ -51,6 +56,9 @@ less than about 6 GB free the answer was one. Now it asks again as each file end
 the compiler no longer spends minutes on empty data that old lists had named as routines. A game already built is not built again.
 **Dev**: `compile_gcc` and `FASTER` in `tools/build_game.py` (peak memory a file 0.3 GB, not up to 7); `in_files` in `tools/lift.py` (400 KB of C a
 file) and its lookup for `inside.txt`, 35 s down to 4; `EMPTY` in `tools/find_funcs.py` and `tools/lift_drivers.py`; `tests/unit/test_empty_data.py`.
+
+**The checks wait for no 25-minute test**: the copy of the player's files (`tests/unit/test_carry_mod.py`) is tested on a machine of its
+own, four tests at a time (`tests/unit_tests.py`), and once a run, not twice.
 
 ## 0.3.0 alpha (26 December 2026; for Obsidian Edition 3.0.0)
 

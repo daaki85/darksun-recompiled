@@ -7,6 +7,14 @@
  * the other way round). Set by main.c before the first window. */
 extern int g_pad_off, g_pad_speed, g_pad_swap;
 
+/* On a ROG Ally: 1 while its own buttons are the only mouse there is (main.c, ally_mouse_only). NULL on any other
+ * computer. */
+extern int (*g_pad_ally_mouse)(void);
+
+/* 1: the tip about the Ally's Control Mode is to be shown now. The controller is there and has sent nothing, and a
+ * mouse moves that can only be the Ally's own buttons: its Desktop mode. Once in a run, TIP_MS long at most. */
+int pad_tip(void);
+
 /* What the buttons mean just now. AREA: where the pointer may go, in window pixels (an empty one: the whole window). */
 typedef struct {
     enum { PAD_MENU, PAD_GAME } place;       /* one of the program's own windows, or the game */
