@@ -1210,6 +1210,40 @@ static void fade_map(uint64_t now)
     wide_fade_cap(picture.palette, rises ? (int)(255*(now - rises)/RISE_US) : 0);
 }
 
+/* The shade under Wake's figures as the party enters an area. DSCLOG2 mixes it through a table made from the palette, at the
+ * area's first drawing (DARK_CHECK), and looks at the palette again only a second later. Here the loading picture's palette
+ * is often still in at that drawing, and that second's shade was bright green (the playtest of 2026-12-27). So a palette that
+ * changes in an area's first seconds has the helper make the table anew at once. SHADE_WAITS: till it has, and the view has
+ * been drawn with it. */
+enum { SHADE_NEW_US = 4000000 };
+static int shade_waits;
+static void shade_new_area(CPU *cpu)
+{
+    static const uint8_t code[] = { 0x2E,0x3B,0x16,0,0, 0x74,0x0B, 0x2E,0x89,0x16,0,0, 0x2E,0xC6,0x06,0,0,0 };
+    static uint8_t *ready;
+    static uint32_t seen[256];
+    static uint64_t entered;
+    static int region = -1, looked;
+    if (!ravager || !g_game->tsr_code || picture.screen != 1) { region = -1; shade_waits = 0; return; }
+    if (!looked) {
+        looked = 1;
+        uint8_t *from = cpu->mem + g_game->tsr_code*16u;
+        for (unsigned i = 0, k; !memcmp(from, "DSCLOGR1", 8) && i + sizeof code < 0xFFF0 && !ready; i++) {
+            for (k = 0; k < sizeof code && (from[i+k] == code[k] || k == 3 || k == 4 || k == 10 || k == 11 || k == 15 || k == 16); k++) {}
+            if (k == sizeof code && from[i+3] == from[i+10] && from[i+4] == from[i+11]) ready = from + (from[i+15] | from[i+16] << 8);
+        }
+        trace("[wide] the helper's shade table: %s\n", ready ? "found" : "not found");
+    }
+    if (!ready) return;
+    uint64_t now = host_us();
+    if (region != picture.region) { region = picture.region; entered = now; memset(seen, 0, sizeof seen); }
+    if (now - entered < SHADE_NEW_US && memcmp(seen + 32, picture.palette + 32, sizeof seen - 32*sizeof *seen)) {
+        memcpy(seen, picture.palette, sizeof seen);
+        *ready = 0;
+        shade_waits = 1;
+    } else if (shade_waits == 1 && *ready) shade_waits = 2;     /* (the next flip draws with it) */
+}
+
 static void publish_picture(CPU *cpu)
 {
     if (capturing || cine_op) return;
@@ -1218,6 +1252,7 @@ static void publish_picture(CPU *cpu)
     picture.screen = mem_read16(cpu, ds, screen_offset);
     fade_map(host_us());
     picture.region = mem_read16(cpu, ds, region_offset);
+    shade_new_area(cpu);
     picture.camera_x = (int16_t)mem_read16(cpu, ds, camera);
     picture.camera_y = (int16_t)mem_read16(cpu, ds, camera+2);
     publish_eased(cpu);
@@ -1644,6 +1679,7 @@ void wide_flip(CPU *cpu)
     }
     redraw(cpu, view_x, view_y, region, page, 1, 0);
     flip_gave_up = failure != NULL;
+    if (shade_waits == 2 && !failure) shade_waits = 0;
     start_glide(could_glide && !failure && zoom == was_zoom, view_x - was_x, view_y - was_y);
     map.var_x = x;
     map.var_y = y;
@@ -2410,6 +2446,44 @@ static void before_view(void)
 /* The window retains the clean canvas while the game is busy. Its pointer
  * still follows the hand on each display refresh. */
 static int draw_x, draw_y, draw_scale;
+
+/* On the way from one map to the next the last canvas stays up while the game's own page is no picture to show. The new map's
+ * page is there a third of a second before its first flip, small in the middle of the black screen, in Wake often of the place
+ * the last map's camera stood at; and the map the party leaves is still on the page when the screen is no map's any more, so it
+ * jumped to the menus' size for a moment (the playtest of 2026-12-27). */
+enum { ARRIVE_US = 4000000, LEAVE_US = 500000 };
+static int between_maps(int screen, int modal)
+{
+    static uint8_t left[64000];
+    static uint32_t left_palette[256];
+    static uint64_t since;
+    static int on_map, waits;
+    uint64_t now = host_us();
+    /* (a window on the way) */
+    if (modal || screen == 2) { waits = 0; if (!map.ready) on_map = 0; return 0; }
+    if (screen == 1 && map.ready && waits > 0 && shade_waits && now - since < ARRIVE_US) return 1;
+    if (screen == 1 && map.ready) {
+        memcpy(left, picture.pixels, sizeof left);
+        memcpy(left_palette, picture.palette, sizeof left_palette);
+        on_map = 1;
+        waits = 0;
+        return 0;
+    }
+    if (screen == 1) {
+        if (!on_map && !waits) { waits = 1; since = now; }
+        return waits && now - since < ARRIVE_US;
+    }
+    /* (Shattered Lands puts PLEASE WAIT on that page: shown) */
+    if (on_map) { on_map = 0; waits = -ravager; since = now; }
+    if (waits < 0 && now - since < LEAVE_US && !memcmp(left_palette + 32, picture.palette + 32, sizeof left_palette - 32*sizeof *left_palette)) {
+        int same = 0;
+        for (int i = 0; i < 64000; i++) same += left[i] == picture.pixels[i];
+        if (2*same > 64000) return 1;
+    }
+    waits = 0;
+    return 0;
+}
+
 enum { BARE_PAGE_US = 500000 };
 static int wide_background(uint32_t *rgba, int window)
 {
@@ -2424,6 +2498,10 @@ static int wide_background(uint32_t *rgba, int window)
     static uint64_t whole_at;
     if (modal || (screen==1 && map.ready)) whole_at = host_us();
     else if (screen==2 && whole_at && host_us() - whole_at < BARE_PAGE_US) {
+        SDL_UnlockMutex(lock);
+        return -1;
+    }
+    if (between_maps(screen, modal)) {
         SDL_UnlockMutex(lock);
         return -1;
     }

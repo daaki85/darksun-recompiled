@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A new area comes up whole in the wide view** (both games). Its picture stood small in the middle of the screen for a moment before the wide map was
+there, in *Wake of the Ravager* often of the wrong place, and as the party left an area there the old one jumped in size. The last picture now stays until the
+wide map is ready. **Dev**: `between_maps` in `runtime/wide.c`.
+
+**No green shadows as the party enters an area** (*Wake of the Ravager* with the mod). The shadows under the figures were bright green for the first second.
+**Dev**: `shade_new_area` in `runtime/wide.c` has the mod's helper make its shade table again when the area's colors come in.
+
 **The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-c8c28074`, `ds2o-487b05e3`). **Dev**: the lifter keeps a function of its
 own where an older helper's list has an entry at the same address (`add_entries` in `tools/lift.py`); the link failed with the name defined twice.
 **No MORE arrow when every word is in view** (both games). The wide talk box holds more words a line than the game's own. An arrow for the last
