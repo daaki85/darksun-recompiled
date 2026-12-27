@@ -7,6 +7,7 @@ compiled again on its own, ten quiet seconds say how far it is and what is still
 ended when the build stops."""
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -46,6 +47,18 @@ def alive(pid):
     except OSError:
         return False
     return True
+
+
+class Options(unittest.TestCase):
+    def test_a_compiler_that_is_not_gcc_gets_none_of_gccs_own(self):
+        """clang stops at an option of GCC's that it doesn't know: with CC=clang every file failed (0.3.1)."""
+        knows = 'import sys; sys.exit(any(a.startswith("-fira") for a in sys.argv) and {})'
+        for refuses, taken in (1, []), (0, build_compiler.FASTER):
+            self.assertEqual(build_compiler.faster_of([sys.executable, '-c', knows.format(refuses)]), taken)
+        self.assertEqual(build_compiler.faster_of(['no-such-compiler']), [])
+        for name in filter(shutil.which, ('gcc', 'clang')):
+            here = [name] + build_compiler.faster_of([name]) + ['-O1', '-E', '-x', 'c', os.devnull]
+            self.assertEqual(subprocess.run(here, stdout=subprocess.DEVNULL).returncode, 0, name)
 
 
 class Compile(unittest.TestCase):
