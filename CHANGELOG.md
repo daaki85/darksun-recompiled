@@ -4,6 +4,14 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The powers and spells picked on the wide creation screen are the character's** (both games, with the mod). In *Shattered Lands* the powers
+picked were given up at DONE and had to be picked again, and clicks made while DONE worked took other spells than the ones picked.
+**Dev**: `clicked_kind`, `wide_creation_press` in `runtime/wide_creation.c`.
+
+**The spells window opens at the level to pick from, and a higher level's spell is refused** (both games, with the mod). Such a spell "IS LEARNED!",
+the window said, and it was then forgotten. A slip over the window now names the level to pick from first: *PICK 1ST LEVEL SPELLS FIRST*. LEVEL still turns to
+the others, to read what they do. The highest level no longer shows for a moment after each pick. **Dev**: `shown_page`, `hold_window`, `draw_refused`.
+
 **A click with Alt held is the game's** (both games, with the mod). While Alt shows what can be used, a click on a name acts on that thing, also behind
 somebody. In a window the program took such a click for the start of a drag and moved the window. With the mod the title bar alone moves it now; without the mod
 Alt and a drag still does. On a controller: LT held, then A on the name. **Dev**: `alt_plays` in `runtime/titlebar.h`, `game_hit` in `runtime/picker.c`; `tests/titlebar.c`;
