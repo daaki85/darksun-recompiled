@@ -3103,20 +3103,26 @@ static int square_open(CPU *cpu, int tx, int ty)
     return !(mem_read8(cpu, seg, (uint16_t)(off + ty*SQUARES_ACROSS + tx)) & SQUARE_BARRED);
 }
 
-/* The figure or thing drawn over map spot (X,Y), the foremost, or -1: then the spot is clicked itself once it is in
- * the view. */
-static int thing_over(CPU *cpu, int x, int y)
+/* The figure or thing whose picture's box lies over map spot (X,Y), the foremost, or -1; UNSEEN: of those only that the
+ * game shows but has no picture loaded for (word 10h in Wake, 0Fh in Shattered Lands). */
+static int foremost_over(CPU *cpu, int x, int y, int unseen)
 {
+    enum { SHOWN = 0x10, NO_PICTURE = 0xFFFF };
     Things g = things(cpu);
     int found = -1, lowest = INT_MIN;
     for (unsigned n = 0; n < (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX); n++) {
         if (thing_rest(g, n).how == THING_NOWHERE) continue;
+        if (unseen && (!(mem_read8(cpu, ds, thing_at(g, n)) & SHOWN) ||
+                       mem_read16(cpu, ds, thing_at(g, n) + (ravager ? 0x10 : 0x0F)) != NO_PICTURE)) continue;
         ThingPlace p = thing_place(g, n);
         int top = p.y - (int8_t)mem_read8(cpu, ds, thing_at(g, n) + (ravager ? 0x0E : 0x0D));
         if (x >= p.x && x < p.x + p.w && y >= top && y < top + p.h && top + p.h > lowest) { found = (int)n; lowest = top + p.h; }
     }
     return found;
 }
+
+/* Any of them: a click there is made once more, on the spot itself, when it is in the view. */
+static int thing_over(CPU *cpu, int x, int y) { return foremost_over(cpu, x, y, 0); }
 
 /* The clicked spot goes along with whoever stood there, when they walk on before the click comes. */
 static void follow_thing(void)
@@ -3206,6 +3212,8 @@ static void pointer_beyond(CPU *cpu)
     SDL_UnlockMutex(lock);
     if (!beyond && !clicked) return;
     uint16_t thing = known >= 0 ? (uint16_t)known : find_there(cpu, x, y);
+    /* (the game loads a thing's picture when its view first comes near, and its finder passes over one without) */
+    if (thing == NO_THING) { int unseen = foremost_over(cpu, x, y, 1); if (unseen >= 0) thing = (uint16_t)unseen; }
     if (thing != NO_THING && pointer_mode() == LOOK_POINTER && squares_off(cpu, thing) > LOOK_SQUARES) thing = NO_THING;
     /* (a bed or a haystack is nobody to the finder: a walk clicked there goes to the floor beside it) */
     if (thing == NO_THING && pointer_mode() == WALK_POINTER && thing_over(cpu, x, y) >= 0) open_spot(cpu, &x, &y);
