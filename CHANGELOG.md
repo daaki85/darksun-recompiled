@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The armor class of *Wake of the Ravager* without the mod is right.** Every new character had -4057, where DOSBox shows 8. The game holds the
+armor class to a number that it sets only for a creature under one kind of effect, and reads whatever lies in memory for anyone else. The Obsidian Edition had
+mended it in both games; the games without the mod have the same now, *Shattered Lands* too. Each game is built once more. **Dev**: `ac_limit` in
+`tools/build_image.py`, `DS_BUILD_CODE` 2; `tests/unit/test_ac_limit.py`.
+
 **The Journal, the calendar, the world map and the Keys page** (both games): they show the game's own pointer, where a plain white arrow of the
 computer's stood, and follow a click in the game menu at once. The menu stays until the page is there; the map came back between them, for a
 few seconds on a slow computer. **Dev**: `calendar_awaited`, `point` in `runtime/calendar.c`, `wide_page_pointer`, `wide_page_clicked` in
