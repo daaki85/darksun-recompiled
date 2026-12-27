@@ -17,7 +17,7 @@ static uint64_t test_clock(void) { return now_us; }
 static int window_up;
 static int test_window(void) { return window_up; }
 static void test_draw(uint32_t *dst, const uint32_t *palette, const uint8_t *live, const uint8_t *pointer,
-                      const uint16_t *before, const uint16_t *under) {}     /* (the window's own drawing: other tests') */
+                      const uint16_t *before, const uint16_t *under, const WindowSteps *steps) {}     /* (the window's own drawing: other tests') */
 #define host_us test_clock
 #define wide_screen_open test_window
 #define wide_screen_draw test_draw

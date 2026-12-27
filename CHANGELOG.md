@@ -9,6 +9,13 @@ farther, and all that happened there lay under the log: the first fight at the U
 while whoever acts, or the party's leader, stands under it there, and comes back once the map can scroll again. **Dev**: `log_aside`, `in_panel` in
 `runtime/wide.c`; `tests/wide_rim_panel.c`.
 
+**No scraps of the map beside a window** (both games). A tree in the wind, a torch or somebody standing could take their next step in the very picture
+a window opened in, and a bright piece of them stood beside the game menu's frame, away from the real one. **Dev**: `window_steps` in
+`runtime/wide_windows.c` keeps the last six colours of each pixel of the map; `tests/wide_windows.c`.
+
+**The speech box keeps its last words** when a line in the script has none, as the game does. Hadro's digging dwarf (*Wake of the Ravager*) had the game's
+own box instead, drawn wide and torn at its right end. **Dev**: `wide_screen_text` in `runtime/wide_screens.c`.
+
 **The wide picture stands still in play** (both games; Daaki). The games centre their small 320x200 view on whoever acts, walks, is hit or is shot at,
 and the wide picture went along each time, though it shows several times as much. Now the picture has a place of its own and the game's view roams
 within it: turns, walks, blows, arrows, spells and a click on somebody far off leave it where it is. It moves when you scroll or drag the map, press H,

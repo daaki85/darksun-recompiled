@@ -101,6 +101,7 @@ static uint64_t centre_passes;
 /* The last wide map frame's 320x200 picture, and
  * whether the stock picture is showing at 5x on black (any other screen). */
 static uint16_t before_windows[64000];
+static WindowSteps before_steps;
 static uint16_t before_map[64000];     /* the map's own pixels then, under the HUD too (0xFFFF: not drawn) */
 static int before_x, before_y;             /* the game's view then */
 static int have_before, fallback;
@@ -2821,6 +2822,7 @@ static void before_view(void)
         before_map[i] = drawn ? night ? lit[my][mx] : map.world[my][mx] : 0xFFFF;
         if (!(before_windows[i] & WINDOW_HUD) || before_windows[i] == 0xFFFF) before_windows[i] = before_map[i];
     }
+    window_steps(&before_steps, NULL);
     before_x = picture.camera_x;
     before_y = picture.camera_y;
 }
@@ -2947,7 +2949,7 @@ static int wide_background(uint32_t *rgba, int window)
         } else {
             scale_world(rgba, pal, live, pointer, 1, backdrop);
             if (have_before && (before_x != picture.camera_x || before_y != picture.camera_y)) before_view();
-            wide_screen_draw(rgba, pal, live, pointer, backdrop && have_before ? before_windows : NULL, before_map);
+            wide_screen_draw(rgba, pal, live, pointer, backdrop && have_before ? before_windows : NULL, before_map, &before_steps);
         }
         scale = wide_screen_pointer_scale();
     } else {
@@ -2972,8 +2974,11 @@ static int wide_background(uint32_t *rgba, int window)
         }
         /* (a window's last picture, its place in the game's list already gone: the creation board, after a new character's DONE.
          * What stands under the next window is the map all the same) */
-        if (2*other > shown)
+        int not_map = 2*other > shown;
+        if (not_map)
             for (int i = 0; i < 64000; i++) before_windows[i] = map.ui[i] ? WINDOW_HUD | map.ui_colour[i] : before_map[i];
+        if (not_map || !have_before || before_x != picture.camera_x || before_y != picture.camera_y) window_steps(&before_steps, NULL);
+        if (!not_map) window_steps(&before_steps, live);
         before_x = picture.camera_x;
         before_y = picture.camera_y;
         have_before = 1;

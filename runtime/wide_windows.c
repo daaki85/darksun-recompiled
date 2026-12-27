@@ -1,7 +1,29 @@
 #include "wide_windows.h"
 #include <string.h>
 
-void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *before, uint8_t *mask)
+void window_steps(WindowSteps *steps, const uint8_t *live)
+{
+    if (!live) { memset(steps->count, 0, sizeof steps->count); return; }
+    for (int i = 0; i < 64000; i++) {
+        int n = steps->count[i], k = 0;
+        if (n && steps->colour[0][i] == live[i]) continue;
+        while (k < n && steps->colour[k][i] != live[i]) k++;
+        if (k == n) {                               /* (a new one: the oldest goes) */
+            if (n < WINDOW_STEPS) steps->count[i] = (uint8_t)(n+1);
+            else k = n-1;
+        }
+        for (; k; k--) steps->colour[k][i] = steps->colour[k-1][i];
+        steps->colour[0][i] = live[i];
+    }
+}
+
+static int step_before(const WindowSteps *steps, int i, uint8_t colour)
+{
+    for (int k = 0; steps && k < steps->count[i]; k++) if (steps->colour[k][i] == colour) return 1;
+    return 0;
+}
+
+void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *before, const WindowSteps *steps, uint8_t *mask)
 {
     memset(mask, 0, 64000);
     for (unsigned i = 0; i < stack->count && i < WINDOW_STACK; i++) {
@@ -41,7 +63,7 @@ void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *
                  before[i] & WINDOW_HUD ? inside[i] != 1 && (before[i] & 0xFF) == live[i] : \
                  before[i] & WINDOW_UNDER_POINTER ? \
                      !inside[i] || (before[i] & 0xFF) == live[i] : \
-                 before[i] == live[i])
+                 before[i] == live[i] || step_before(steps, i, live[i]))
     for (int y = 0; y < 200; y++) for (int x = 0; x < 320; x++) {
         int i = y*320+x;
         if (!mask[i] || !SAME(i)) continue;
