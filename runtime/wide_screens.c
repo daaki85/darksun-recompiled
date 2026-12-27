@@ -21,6 +21,10 @@ typedef struct { unsigned id; PanelRect box; } Window;
 static PanelLayout layout;
 static unsigned top_id;
 static WindowStack windows; /* any other stack: windows.count != 0 */
+/* NEW in the middle of a game: the creation board over the map, then the windows of a new character's picks where the board was.
+ * Both games redraw the inventory between two characters without the map coming back. */
+static int board_up, board_top, picks_up;
+static WindowStack over_board;      /* (what stands over the board, or a pick window alone) */
 
 
 /* A window's box as far as it is on the screen. The game places a turn's END MOVE menu 146
@@ -762,6 +766,8 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     }
     look_box.w=0;
     top_id=base_id=layout.count=windows.count=overlays.count=0;
+    board_up=board_top=picks_up=0;
+    over_board.count=0;
     stats_region=-1;
     selected_text=NULL;
     selected_hit=NULL;
@@ -826,6 +832,16 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
             windows.bare[windows.count]=each.id==LOOK_WINDOW;
             windows.over_hud[windows.count]=each.id==MENU_WINDOW;
             if (each.id==MENU_WINDOW) menu_box=each.box;
+            if (creation_window(each.id)) {
+                board_up=1;
+                board_top|=!i;
+            }
+            picks_up|=(each.id>=17500 && each.id<=17502) || each.id==3021;
+            if (!board_up) {
+                over_board.bare[over_board.count]=windows.bare[windows.count];
+                over_board.over_hud[over_board.count]=windows.over_hud[windows.count];
+                over_board.boxes[over_board.count++]=each.box;
+            }
             windows.boxes[windows.count++]=each.box;
         }
         if (!windows.count) return;
@@ -1754,6 +1770,19 @@ int wide_screen_pointer_scale(void)
     return WINDOW_SCALE;
 }
 
+/* Is most of a picture still there, but for these windows' boxes? */
+static int still_drawn(const WindowStack *stack, const uint8_t *was, const uint8_t *live)
+{
+    static uint8_t mask[64000];
+    int same=0, all=0;
+    window_mask(stack,live,NULL,mask);
+    for (int i=0;i<64000;i++) if (!mask[i]) {
+        all++;
+        same+=was[i]==live[i];
+    }
+    return 2*same>all;
+}
+
 enum { TALK_CORNER = 5*CONVERSATION_CORNER };
 void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,const uint8_t *pointer,
                       const uint16_t *before, const uint16_t *map)
@@ -1769,8 +1798,25 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
             for (int i=0;i<64000;i++) under[i]=before[i]&WINDOW_HUD && map[i]==live[i] ? live[i] : before[i];
             before=under;
         }
-        window_mask(&windows,live,before,mask);
-        if (before) window_margin(&windows,palette,live,mask);
+        /* (The board covers the whole of the game's screen: nothing of it is the map, though the last picture before it can
+         * be the last character's board, and only what differed from that one was drawn. After DONE it stays in the game's list
+         * of windows for a while with the small map drawn over it, so the picture beside the windows over it tells whether it
+         * still shows. Gone, what is left of it in a pick window's corners isn't the window's, nor is the small map beside it.) */
+        static uint8_t board[64000];
+        static int have_board;
+        if (board_top) {
+            memcpy(board,live,sizeof board);
+            have_board=1;
+        } else if (!board_up && !picks_up) have_board=0;
+        int board_shown=board_up && (board_top || !have_board || still_drawn(&over_board,board,live));
+        int gone=have_board && !board_shown;
+        if (before && gone) {
+            for (int i=0;i<64000;i++) under[i]=board[i]==live[i] ? live[i] : before[i];
+            before=under;
+        }
+        const WindowStack *stack=gone ? &over_board : &windows;
+        window_mask(stack,live,board_shown ? NULL : before,mask);
+        if (before) window_margin(stack,palette,live,mask);
         const char *dump=wide_env("DS_WIDE_DUMP");
         if (dump && before) {
             FILE *f=fopen(dump,"wb");

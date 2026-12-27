@@ -2493,11 +2493,19 @@ static int wide_background(uint32_t *rgba, int window)
             cx = display_x(host_pointer.tip_x);
             cy = display_y(host_pointer.tip_y);
         }
+        int shown = 0, other = 0;
         for (int i = 0; i < 64000; i++) {
             int mx = i % 320 + inset_x, my = i / 320 + inset_y;
             before_windows[i] = map.ui[i] ? WINDOW_HUD | live[i] : live[i];
             before_map[i] = map.visible[my][mx] ? night ? lit[my][mx] : map.world[my][mx] : 0xFFFF;
+            if (map.ui[i] || before_map[i] == 0xFFFF) continue;
+            shown++;
+            other += before_map[i] != live[i];
         }
+        /* (a window's last picture, its place in the game's list already gone: the creation board, after a new character's DONE.
+         * What stands under the next window is the map all the same) */
+        if (2*other > shown)
+            for (int i = 0; i < 64000; i++) before_windows[i] = map.ui[i] ? WINDOW_HUD | map.ui_colour[i] : before_map[i];
         before_x = picture.camera_x;
         before_y = picture.camera_y;
         have_before = 1;
