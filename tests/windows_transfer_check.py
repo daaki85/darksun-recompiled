@@ -21,6 +21,7 @@ OUT gets NN-<what>.png (the whole screen: the game's names and pictures, so only
 windows.txt. Exit status 1 when a step's window never came or the roster didn't change. Windows only.
 """
 import argparse
+import ctypes
 import os
 import shutil
 import subprocess
@@ -45,9 +46,20 @@ def type_text(text):
         time.sleep(0.02)
 
 
-def titled(start, exclude=()):
+def titled(start):
     for hwnd, title, proc, pid, rect in windows():
-        if title.startswith(start) and hwnd not in exclude:
+        if title.startswith(start):
+            return hwnd, title, proc, pid, rect
+    return None
+
+
+def take_window(report):
+    """The Loader's question (one of Windows' own message boxes) or its REPORT (a window of text). Between them, and
+    before the question, a small window of the same title says that it is at work (3.0.1)."""
+    for hwnd, title, proc, pid, rect in windows():
+        name = ctypes.create_unicode_buffer(64)
+        user32.GetClassNameW(hwnd, name, 64)
+        if title.startswith(TAKE) and (name.value != "#32770" and rect[3] >= 200 if report else name.value == "#32770"):
             return hwnd, title, proc, pid, rect
     return None
 
@@ -122,7 +134,7 @@ def main():
         time.sleep(1)
         run.shot("whose-party-typed")
         key(VK["RET"])
-        ask = wait_for(lambda: titled(TAKE), 30)
+        ask = wait_for(lambda: take_window(False), 60)
         time.sleep(1)
         run.shot("question")
         if not ask:
@@ -130,7 +142,7 @@ def main():
             return 1
         front(ask[0])
         key(VK["RET"])  # (Yes: the button the box starts on)
-        report = wait_for(lambda: titled(TAKE, exclude=(ask[0],)), 60)
+        report = wait_for(lambda: take_window(True), 120)
         time.sleep(3)
         if report:
             front(report[0])
