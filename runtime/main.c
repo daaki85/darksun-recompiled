@@ -367,7 +367,20 @@ static const char *remembered(const char *tag)         /* dsun.ini's folder for 
 static int remember(const char *tag, const char *dir);
 void host_remember_window(int w, int h) { char v[32]; snprintf(v, sizeof v, "%dx%d", w, h); remember("window", v); }
 void host_remember_fullscreen(int on) { remember("fullscreen", on ? "1" : "0"); }
-void host_remember_fps(int on) { remember("fps", on ? "1" : "0"); }
+/* The Loader's Show FPS comes as DS_FPS="1 since T" (or 0), T when its box was last clicked: F12 goes over that box until it
+ * is clicked again (fpsover= in dsun.ini is what F12 went over). A plain DS_FPS=0|1 goes before all, as ever. */
+static const char *loaders_fps(void) { const char *v = getenv("DS_FPS"); return v && strstr(v, " since ") ? v : NULL; }
+void host_remember_fps(int on)
+{
+    remember("fps", on ? "1" : "0");
+    if (loaders_fps()) remember("fpsover", loaders_fps());
+}
+static int fps_at_start(void)
+{
+    const char *v = getenv("DS_FPS"), *over = loaders_fps() ? remembered("fpsover") : NULL;
+    if (!v || !*v || (over && !strcmp(over, v))) v = remembered("fps");
+    return v && v[0] == '1';
+}
 void host_remember_zoom(int quarters)                    /* dsun.ini: zoom=3 (the wide map's zoom, 2 to 5) */
 {
     char v[16];
@@ -405,9 +418,7 @@ static void display_settings(void)                       /* dsun.ini: window=WxH
             g_window_w = w; g_window_h = h;
         }
     }
-    v = getenv("DS_FPS");
-    if (!v || !*v) v = remembered("fps");
-    g_fps = v && v[0] == '1';
+    g_fps = fps_at_start();
     v = getenv("DS_FULLSCREEN");
     if (v && (v[0] == '0' || v[0] == '1')) g_fullscreen = v[0] == '1';
 }
@@ -483,7 +494,7 @@ static int remember(const char *tag, const char *dir)    /* dsun.ini: this game'
     /* (a folder is kept whole: the next start may be from another folder, which "../Dark Sun" is not beside: #350) */
     if ((!strncmp(tag, "ds1", 3) || !strncmp(tag, "ds2", 3)) && !is_whole(dir) && whole_path(dir, whole, sizeof whole)) dir = whole;
     if (!ini_set(path, tag, dir)) return 0;
-    if (strcmp(tag, "window") && strcmp(tag, "fullscreen") && strcmp(tag, "zoom")) fprintf(stderr, "[main] %s remembered in %s\n", dir, path);
+    if (strcmp(tag, "window") && strcmp(tag, "fullscreen") && strcmp(tag, "zoom") && strncmp(tag, "fps", 3)) fprintf(stderr, "[main] %s remembered in %s\n", dir, path);
     return 1;
 }
 
