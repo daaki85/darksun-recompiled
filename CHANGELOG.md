@@ -10,6 +10,10 @@ the build runs while the Loader makes the rest: the question after two seconds i
 13 for *Wake of the Ravager*. The game starts when both are done. **Dev**: `runtime/loader_files.c`, `DS_LOADER_FILES`;
 `tests/unit/test_build_choice.py`.
 
+**Words before a new speaker's face stay in the wide talk box** (both games). A script often prints a line and puts up the next speaker's face at once,
+"You give her the coins, and" before the seller says the rest. The wide box dropped the first words, which the game keeps in its own. 39 places in
+the two games' talks do it. **Dev**: `wide_screen_text` in `runtime/wide_screens.c`; `tests/wide_speech.c`.
+
 **The wide picture stands still in play** (both games; Daaki). The games centre their small 320x200 view on whoever acts, walks, is hit or is shot at,
 and the wide picture went along each time, though it shows several times as much. Now the picture has a place of its own and the game's view roams
 within it: turns, walks, blows, arrows, spells and a click on somebody far off leave it where it is. It moves when you scroll or drag the map, press H,
