@@ -18,6 +18,7 @@ int panel_picture(int h, const uint8_t **p, int *x, int *y, int *w, int *n)
     return rows > 0;
 }
 #include "../runtime/wide.c"
+int dos_host_path(const char *dos, char *out, size_t n, int must_exist) { (void)dos; (void)out; (void)n; (void)must_exist; return 0; }
 
 int main(void)
 {

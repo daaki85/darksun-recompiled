@@ -4,6 +4,25 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The powers and spells picked on the wide creation screen are the character's** (both games, with the mod). In *Shattered Lands* the powers
+picked were given up at DONE and had to be picked again, and clicks made while DONE worked took other spells than the ones picked.
+**Dev**: `clicked_kind`, `wide_creation_press` in `runtime/wide_creation.c`.
+
+**The spells window opens at the level to pick from, and a higher level's spell is refused** (both games, with the mod). Such a spell "IS LEARNED!",
+the window said, and it was then forgotten. A slip over the window now names the level to pick from first: *PICK 1ST LEVEL SPELLS FIRST*. LEVEL still turns to
+the others, to read what they do. The highest level no longer shows for a moment after each pick. **Dev**: `shown_page`, `hold_window`, `draw_refused`.
+
+**The chance to hit is the foe's under the pointer** (both games, with the mod). In the wide view of a fight, a pointer on somebody beyond the
+game's own small screen could show the chance to hit another one, who stood at its edge. No chance is shown there now until the view has come nearer.
+**Dev**: `rim_figures` in `runtime/wide.c`; `tests/wide_rim_aim.c`.
+
+**A list of answers with no words above it is as wide as the others** (both games), with its numbers: after "You add the rudder to the
+boat" at Wake's Silt Sea, for one. **Dev**: `bare_replies` in `runtime/wide_screens.c`.
+
+**Nothing of the bright map stands round a window in the wide view** (both games). It did when the window opened while the view moved, and beside
+the loot window of *Wake of the Ravager* the body showed a second time, larger. **Dev**: `before_view` in `runtime/wide.c`, `window_margin` and `window_paint` in
+`runtime/wide_windows.c`; `tests/wide_windows.c`.
+
 **A click with Alt held is the game's** (both games, with the mod). While Alt shows what can be used, a click on a name acts on that thing, also behind
 somebody. In a window the program took such a click for the start of a drag and moved the window. With the mod the title bar alone moves it now; without the mod
 Alt and a drag still does. On a controller: LT held, then A on the name. **Dev**: `alt_plays` in `runtime/titlebar.h`, `game_hit` in `runtime/picker.c`; `tests/titlebar.c`;

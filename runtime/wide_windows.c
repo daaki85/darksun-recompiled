@@ -62,6 +62,19 @@ void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *
 #undef SAME
 }
 
+void window_margin(const WindowStack *stack, const uint32_t *palette, const uint8_t *live, uint8_t *mask)
+{
+    static uint8_t boxed[64000];
+    memset(boxed, 0, sizeof boxed);
+    for (unsigned i = 0; i < stack->count && i < WINDOW_STACK; i++) {
+        PanelRect b = stack->boxes[i];
+        for (int y = b.y < 0 ? 0 : b.y; y < b.y+b.h && y < 200; y++)
+            for (int x = b.x < 0 ? 0 : b.x; x < b.x+b.w && x < 320; x++) boxed[y*320+x] = 1;
+    }
+    for (int i = 0; i < 64000; i++)
+        if (mask[i] && !boxed[i] && palette[live[i]] & 0xffffff) mask[i] = 0;
+}
+
 void window_outline(uint8_t *shape, uint8_t *mask, const PanelRect *box, uint64_t *at, uint64_t now, unsigned ms)
 {
     int outlined = 0;
@@ -73,10 +86,10 @@ void window_outline(uint8_t *shape, uint8_t *mask, const PanelRect *box, uint64_
 }
 
 void window_paint(uint32_t *dst, const uint32_t *palette, const uint8_t *live,
-                  const uint8_t *mask, const uint8_t *pointer)
+                  const uint8_t *mask)
 {
     for (int i = 0; i < 64000; i++) {
-        if (!mask[i] && !pointer[i]) continue;
+        if (!mask[i]) continue;
         int x0 = WINDOW_LEFT + i % 320 * WINDOW_SCALE, y0 = WINDOW_TOP + i / 320 * WINDOW_SCALE;
         uint32_t colour = palette[live[i]];
         for (int y = y0; y < y0+WINDOW_SCALE; y++) {

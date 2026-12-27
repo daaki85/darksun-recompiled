@@ -85,6 +85,7 @@ static uint64_t centre_passes;
  * whether the stock picture is showing at 5x on black (any other screen). */
 static uint16_t before_windows[64000];
 static uint16_t before_map[64000];     /* the map's own pixels then, under the HUD too (0xFFFF: not drawn) */
+static int before_x, before_y;             /* the game's view then */
 static int have_before, fallback;
 /* The pointer over the wide view's own drawings (wide_pointer.h): the mouse's
  * last place on the wide picture, and whether the game was told of it. */
@@ -2367,6 +2368,21 @@ void wide_texts_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal)
     fight_text_draw(&texts, place, 1, rgba, w, h, pal, on_pointer);
 }
 
+/* The view moved after the last picture without a window (a click while the map scrolled): the map a window
+ * stands on is the view's now, or the game's own bright map showed in a frame round it. */
+static void before_view(void)
+{
+    int dx = inset_x + picture.camera_x - map.camera_x, dy = inset_y + picture.camera_y - map.camera_y;
+    for (int i = 0; i < 64000; i++) {
+        int mx = i % 320 + dx, my = i / 320 + dy;
+        int drawn = mx >= 0 && mx < WIDE_W && my >= 0 && my < WIDE_H && map.visible[my][mx];
+        before_map[i] = drawn ? night ? lit[my][mx] : map.world[my][mx] : 0xFFFF;
+        if (!(before_windows[i] & WINDOW_HUD) || before_windows[i] == 0xFFFF) before_windows[i] = before_map[i];
+    }
+    before_x = picture.camera_x;
+    before_y = picture.camera_y;
+}
+
 /* The window retains the clean canvas while the game is busy. Its pointer
  * still follows the hand on each display refresh. */
 static int draw_x, draw_y, draw_scale;
@@ -2440,6 +2456,7 @@ static int wide_background(uint32_t *rgba, int window)
     } else if (modal) {
         int backdrop = retained && map.region == picture.region;
         scale_world(rgba, pal, live, pointer, 1, backdrop);
+        if (have_before && (before_x != picture.camera_x || before_y != picture.camera_y)) before_view();
         wide_screen_draw(rgba, pal, live, pointer, backdrop && have_before ? before_windows : NULL, before_map);
         scale = wide_screen_pointer_scale();
     } else {
@@ -2457,6 +2474,8 @@ static int wide_background(uint32_t *rgba, int window)
             before_windows[i] = map.ui[i] ? WINDOW_HUD | live[i] : live[i];
             before_map[i] = map.visible[my][mx] ? night ? lit[my][mx] : map.world[my][mx] : 0xFFFF;
         }
+        before_x = picture.camera_x;
+        before_y = picture.camera_y;
         have_before = 1;
     }
     select_panel(!fallback && !modal);
@@ -2605,6 +2624,34 @@ static int rim_open(int x, int y)
     return x >= 0 && y >= 0 && x < 320 && y < 200 && !map.ui[y*320 + x];
 }
 
+/* The figures and things within the game's view in a fight, a few pixels round each: the game's point for a hand
+ * beyond the view is kept off them (wide_rim_point). It lay on whoever stood where the line met the view's edge,
+ * and the game lit that one and the Loader gave its chance to hit, with the hand on another foe (27 December 2026). */
+enum { RIM_ROUND = 3, RIM_BOXES = 64 };
+static TextBox rim_box[RIM_BOXES];
+static int rim_boxes;
+static void rim_figures(void)
+{
+    rim_boxes = 0;
+    if (!ds || !fight_on()) return;
+    Things g = things(g_cpu);
+    for (unsigned n = 0; n < (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX) && rim_boxes < RIM_BOXES; n++) {
+        if (thing_rest(g, n).how == THING_NOWHERE) continue;
+        ThingPlace p = thing_place(g, n);
+        int rise = (int8_t)mem_read8(g_cpu, ds, thing_at(g, n) + (ravager ? 0x0E : 0x0D));
+        TextBox b = {p.x - map.camera_x - RIM_ROUND, p.y - rise - map.camera_y - RIM_ROUND, 0, 0};
+        b.x1 = b.x0 + p.w + 2*RIM_ROUND;
+        b.y1 = b.y0 + p.h + 2*RIM_ROUND;
+        if (b.x1 > 0 && b.y1 > 0 && b.x0 < 320 && b.y0 < 200) rim_box[rim_boxes++] = b;
+    }
+}
+static int rim_clear(int x, int y)
+{
+    for (int i = 0; i < rim_boxes; i++)
+        if (x >= rim_box[i].x0 && x < rim_box[i].x1 && y >= rim_box[i].y0 && y < rim_box[i].y1) return 0;
+    return 1;
+}
+
 /* The wide view draws the combat log's panel at the canvas's corner, and the map where the panel lies in the
  * game's own screen: the expanded log's 130 rows cover the view's middle there. A point of the map in that
  * rectangle is given to the game as it is, and the game told that it is not the log's (wide_place; panel.c's
@@ -2628,7 +2675,7 @@ int wide_place(int x, int y)
  * not on the interface here: wide_mouse took that. */
 static int ground_out_of_reach(int nx, int ny) { return !rim_open(nx, ny); }
 
-/* The open view point nearest the edge on the line from the middle to (tx,ty),
+/* The open view point nearest the edge on the line from the middle to (tx,ty), off every figure of rim_box,
  * kept ml, mt, mr and mb pixels in from the left, top, right and bottom. */
 static int rim_edge_within(int tx, int ty, int ml, int mt, int mr, int mb, int *x, int *y)
 {
@@ -2640,13 +2687,13 @@ static int rim_edge_within(int tx, int ty, int ml, int mt, int mr, int mb, int *
     int ideal_x = 160 + (int)(dx*t), ideal_y = 100 + (int)(dy*t);
     for (; t > 0.05; t -= 0.02) {
         int ex = 160 + (int)(dx*t), ey = 100 + (int)(dy*t);
-        if (rim_open(ex, ey)) { *x = ex; *y = ey; return 1; }
+        if (rim_open(ex, ey) && rim_clear(ex, ey)) { *x = ex; *y = ey; return 1; }
     }
     /* Every point of that line covered: the open point within the margins nearest the line's end at the edge. */
     int best = -1;
     for (int vy = mt; vy <= 199-mb; vy++)
         for (int vx = ml; vx <= 319-mr; vx++) {
-            if (map.ui[vy*320 + vx]) continue;
+            if (map.ui[vy*320 + vx] || !rim_clear(vx, vy)) continue;
             int d = (vx-ideal_x)*(vx-ideal_x) + (vy-ideal_y)*(vy-ideal_y);
             if (best < 0 || d < best) { best = d; *x = vx; *y = vy; }
         }
@@ -2713,8 +2760,13 @@ int wide_rim_point(int wx, int wy, int *x, int *y)
         int nx = cx-inset_x, ny = cy-inset_y;
         /* (far enough in that the game's pointer, hanging right and down from its point,
          * is drawn whole, in the mode the game is in) */
-        found = map.visible[cy][cx] && ground_out_of_reach(nx, ny) &&
-                rim_edge_within(nx, ny, 16, 16, WIDE_POINTER_MAX+2, WIDE_POINTER_MAX+2, x, y);
+        found = map.visible[cy][cx] && ground_out_of_reach(nx, ny);
+        if (found) {
+            rim_figures();
+            found = rim_edge_within(nx, ny, 16, 16, WIDE_POINTER_MAX+2, WIDE_POINTER_MAX+2, x, y);
+            rim_boxes = 0;                  /* (a click's walk minds the ground alone) */
+            if (!found) found = rim_edge_within(nx, ny, 16, 16, WIDE_POINTER_MAX+2, WIDE_POINTER_MAX+2, x, y);
+        }
         /* At the window's edge the game is shown its own screen's edge there, so it scrolls
          * the map as at its own edge; anywhere else in the outer map it is not (the point
          * stays a few pixels in, as for a click). */
