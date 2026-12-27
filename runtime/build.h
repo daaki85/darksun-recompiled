@@ -24,6 +24,9 @@ const char *bundled_loader_python(void);
 /* A Python tool of the builder's folder (tools/TOOL) run with that Python (else the system's) and ARGS, a
  * NULL-ended list, with no console, and waited for: its exit code, -1 when it could not start. */
 int run_loader_tool(const char *tool, const char *const *args);
+/* Ask whether a newer release of this program is out (new_release.h), with the release's own Python and its own
+ * version (builder/version.txt). Not in a developer's checkout, nor in a release with either missing. */
+void ask_new_release(void);
 void game_rebuild_next(const GameDesc *g);       /* the picker's Rebuild: G's next start builds it again */
 const char *box_text(const char *text);         /* a message box's text, its lines broken where SDL won't */
 int ask(int headless, const GameDesc *g, const char *text, const char *no);   /* build G now? (1), NO (0), both games (2); headless: 1 */

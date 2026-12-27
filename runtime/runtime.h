@@ -109,6 +109,10 @@ extern const GameDesc *g_game;                /* the one running */
  * word before the label (the game is built yet, or not), with a Rebuild button beside a built one. */
 enum { PICK_PLAIN, PICK_BUILD, PICK_LAUNCH, PICK_TRANSFER };
 typedef struct { const char *label, *note; int mod, state; } PickEntry;
+/* The picker's line that a newer version of this program is out (main.c gives it, new_release.c has the answer; NULL: no line).
+ * NEWER: its number once known, never waiting; OPEN: its page in the browser, 0 when none opened; STOP: no such line from now on. */
+typedef struct { const char *(*newer)(void); int (*open)(void); void (*stop)(void); int shown; } PickNews;
+extern PickNews *g_pick_news;                 /* picker.c */
 typedef struct BuildMeter BuildMeter;
 BuildMeter *meter_open(const char *game, int mod);
 void meter_update(BuildMeter *m, const char *line);

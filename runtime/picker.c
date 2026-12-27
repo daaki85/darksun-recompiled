@@ -7,7 +7,8 @@
  * number and Return), or -1 when the window is closed or Escape is pressed. FIRST is the one lit at
  * the start. A game's label starts with what clicking it does (Daaki, 2026-12-08): Launch when it is
  * built, Build when it is made first; a built one has a small Rebuild button at its right (or R with
- * it lit), which sets *REBUILD. */
+ * it lit), which sets *REBUILD. With a newer version of this program out, a line at the foot says so
+ * (g_pick_news); N opens its page, as its button does. */
 #include <SDL.h>
 #include <string.h>
 #include <stdio.h>
@@ -62,7 +63,7 @@ static void choice_arrow(SDL_Renderer *r, SDL_Rect b)
 /* No title bar (Daaki, 2026-12-19): each window here is a borderless one in its own desert frame.
  * It is moved by dragging the frame, anywhere but a button; Escape closes it, as before. HOLD is
  * the window's buttons in its logical size (LW x LH, which SDL scales to fit the window). */
-typedef struct { int lw, lh, n; SDL_Rect hold[10];  /* nine entries and Exit */ } DragFrame;
+typedef struct { int lw, lh, n; SDL_Rect hold[12];  /* nine entries, Exit and the two of the line on a newer version */ } DragFrame;
 
 static SDL_HitTestResult drag_frame(SDL_Window *w, const SDL_Point *pt, void *data)
 {
@@ -499,6 +500,29 @@ static SDL_Rect exit_button(int h)
     return (SDL_Rect){PICK_W-PAD-108, h-79, 108, 32};
 }
 
+/* The line that a newer version is out, in the place of the hint once the answer is there: its number, a button to its
+ * page and one that ends such lines. With no browser to be had it is the page's address. */
+enum { NEWS_NONE, NEWS_LINE, NEWS_ADDRESS };
+PickNews *g_pick_news;
+static int g_news;
+static SDL_Rect news_button(int h, int stop)
+{
+    SDL_Rect exit = exit_button(h);
+    return stop ? (SDL_Rect){exit.x-12-150, exit.y+2, 150, 28} : (SDL_Rect){exit.x-12-150-8-132, exit.y+2, 132, 28};
+}
+
+static void draw_news(SDL_Renderer *r, int h, int hover, int pressed)       /* HOVER, PRESSED: 0 its page, 1 no more; else neither */
+{
+    char words[60];
+    int y = exit_button(h).y+8;
+    if (g_news == NEWS_ADDRESS) { text(r, PAD, y, "github.com/daaki85/darksun-recompiled/releases", 1, GOLD); return; }
+    const char *version = g_pick_news->newer();
+    snprintf(words, sizeof words, "Version %s is out", version);
+    text(r, PAD, y, strlen(words) > 20 ? words+8 : words, 1, GOLD);
+    slab(r, news_button(h,0), "Open its page", 0, hover == 0, hover == 0 && pressed == 0);
+    slab(r, news_button(h,1), "Stop telling me", 0, hover == 1, hover == 1 && pressed == 1);
+}
+
 static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *rows, SDL_Texture *art, int h, int lit, int hover, int hover_rb, int pressed)
 {
     SDL_SetRenderDrawColor(r, 0, 0, 0, 255);           /* (outside the stone: cut away, see stone_window) */
@@ -507,7 +531,8 @@ static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *row
     inscription(r, "DARK SUN RECOMPILED", PICK_W/2, 87, 3, 3);
     const char *hint = "Click or press a number and Return   /   R to rebuild";
     SDL_Rect exit = exit_button(h);
-    text(r, PAD + (exit.x-PAD-(int)strlen(hint)*8)/2, exit.y+8, hint, 1, DIM);
+    if (g_news) draw_news(r, h, hover-n-1, pressed-n-1);
+    else text(r, PAD + (exit.x-PAD-(int)strlen(hint)*8)/2, exit.y+8, hint, 1, DIM);
     slab(r, exit, "Exit", 0, hover == n, hover == n && pressed == n);
     for (int i = 0; i < n; i++) {
         SDL_Rect b = rows[i];
@@ -557,9 +582,19 @@ static void key_let_go(SDL_Scancode key)
     while (down[key] && SDL_WaitEventTimeout(&ev, 10000)) {}
 }
 
+/* The line on a newer version put up, or with IS NEWS_NONE taken away; DRAG, the window's buttons: its two among them. */
+static void show_news(DragFrame *drag, int n, int h, int is)
+{
+    g_news = is;
+    drag->n = n+1;
+    if (is == NEWS_LINE) for (int i = 0; i < 2; i++) drag->hold[drag->n++] = news_button(h,i);
+    if (is) g_pick_news->shown = 1;
+}
+
 int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
 {
     *rebuild = 0;
+    g_news = NEWS_NONE;
     if (n <= 0) return -1;
     if (n > 9) n = 9;
     if (SDL_Init(SDL_INIT_VIDEO) != 0) fprintf(stderr, "[picker] SDL's video: %s\n", SDL_GetError());
@@ -578,10 +613,14 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
     SDL_RenderSetLogicalSize(r, PICK_W, h);
     SDL_Texture *art = desert_frame(r,PICK_W,h,1);
     int lit = first, hover = -1, hover_rb = 0, chosen = -2, pressed = -1, pressed_rb = 0;
-    draw(r, e, n, rows, art, h, lit, hover, hover_rb, (pressed_rb || pressed == n) ? pressed : -1);
+    draw(r, e, n, rows, art, h, lit, hover, hover_rb, (pressed_rb || pressed >= n) ? pressed : -1);
     const PadLook pad = {0};
     while (chosen == -2) {
         SDL_Event ev;
+        if (!g_news && g_pick_news && g_pick_news->newer()) {      /* (looked at after each event, four times a second at least) */
+            show_news(&drag, n, h, NEWS_LINE);
+            draw(r, e, n, rows, art, h, lit, hover, hover_rb, (pressed_rb || pressed >= n) ? pressed : -1);
+        }
         /* SDL_WaitEvent can come back with no event and no error at once (on a player's Windows,
          * SDL 2.30, issue #49): that closed the picker as it opened. A wait with a timeout, again
          * after an empty one; the window's close and Escape still end it. */
@@ -602,7 +641,8 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
             int y = ev.type == SDL_MOUSEMOTION ? ev.motion.y : ev.button.y;
             /* Exit follows the entries in the hit list, with no game index. */
             SDL_Point p = {x,y};
-            hover = SDL_PointInRect(&p, &drag.hold[n]) ? n : -1;
+            hover = -1;
+            for (int i = n; i < drag.n; i++) if (SDL_PointInRect(&p, &drag.hold[i])) hover = i;
             hover_rb = 0;
             for (int i = 0; i < n; i++) {
                 SDL_Rect b = rows[i], rb = rebuild_button(b);
@@ -616,7 +656,11 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
                 pressed_rb = hover_rb;
             }
             if (ev.type == SDL_MOUSEBUTTONUP && ev.button.button == SDL_BUTTON_LEFT) {
-                if (hover >= 0 && pressed == hover && pressed_rb == hover_rb) {
+                if (hover > n && pressed == hover) {
+                    if (hover == n+2) { g_pick_news->stop(); show_news(&drag, n, h, NEWS_NONE); }
+                    else if (!g_pick_news->open()) show_news(&drag, n, h, NEWS_ADDRESS);
+                    if (g_news != NEWS_LINE) hover = -1;
+                } else if (hover >= 0 && pressed == hover && pressed_rb == hover_rb) {
                     chosen = hover == n ? -1 : hover;
                     *rebuild = hover_rb;
                 }
@@ -627,6 +671,7 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
             SDL_Keycode k = ev.key.keysym.sym;
             if (k == SDLK_ESCAPE) { fprintf(stderr, "[picker] Escape\n"); chosen = -1; }
             else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) chosen = lit;
+            else if (k == SDLK_n && g_news == NEWS_LINE && !ev.key.repeat) { if (!g_pick_news->open()) show_news(&drag, n, h, NEWS_ADDRESS); }
             else if (k == SDLK_r && e[lit].state == PICK_LAUNCH) { chosen = lit; *rebuild = 1; }
             else if (k == SDLK_UP) lit = (lit + n - 1) % n;
             else if (k == SDLK_DOWN || k == SDLK_TAB) lit = (lit + 1) % n;
@@ -636,7 +681,7 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
             break; }
         }
         hand_pointer(hover >= 0);
-        if (chosen == -2) draw(r, e, n, rows, art, h, lit, hover, hover_rb, (pressed_rb || pressed == n) ? pressed : -1);
+        if (chosen == -2) draw(r, e, n, rows, art, h, lit, hover, hover_rb, (pressed_rb || pressed >= n) ? pressed : -1);
     }
     hand_pointer(0);
     if (art) SDL_DestroyTexture(art);

@@ -212,6 +212,9 @@ class ModContract(unittest.TestCase):
         self.assertEqual((loader['POINTER_PLACE'], loader['OFF_LOG'], loader['STANDS_IN']),
                          (0x400 + int(at, 0), int(off_log, 0), int(stands_in, 0)))
 
+    def test_the_question_for_a_newer_version_is_the_same_in_both(self):
+        self.assertEqual((MOD / 'dsloader/releasecheck.py').read_text(encoding='utf-8'), (ROOT / 'tools/release_check.py').read_text(encoding='utf-8'))
+
     def test_every_variable_the_loader_sets_is_read_here(self):
         sets = set()
         for path in (MOD / 'dsloader').glob('*.py'):
