@@ -1036,12 +1036,27 @@ static int go_there(CPU *cpu, int x, int y, int moved, int *to_x, int *to_y)
     return moved && place_for(x+160, y+100, to_x, to_y);
 }
 
+/* The party asked back into the middle: H, or Center in the game menu. The games centre the view on the leader then, each
+ * in its own way, so it is told by the view: the leader in it soon after the key, or a jump to them soon after the menu. */
+static uint64_t centre_key;
+static int leader_asked(CPU *cpu, int x, int y, int jump)
+{
+    enum { ASKED_US = 1000000, JUMP_LEAST = 17 };
+    uint64_t now = host_us();
+    if (now - centre_key > ASKED_US && (jump < JUMP_LEAST || now - wide_menu_seen() > ASKED_US)) return 0;
+    unsigned leader = mem_read16(cpu, (uint16_t)(g_game->entry_cs + (ravager ? 0x3C13 : 0x3781)), 0x369);
+    if (leader >= (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX)) return 0;
+    ThingPlace p = thing_place(things(cpu), leader);
+    return p.x >= x && p.x < x + 320 && p.y >= y && p.y < y + 200;
+}
+
 /* The picture's camera for a redraw with the game's view at X, Y (wide_still.h). REZOOM: the picture has a new size. */
 static void place_picture(CPU *cpu, int x, int y, int region, int rezoom, int tick)
 {
     static int game_moved;              /* (its last move was the game's, not the player's) */
     uint64_t now = host_us();
     int moved = x != still.game_x || y != still.game_y, to_x, to_y;
+    if (leader_asked(cpu, x, y, abs(x - still.game_x) + abs(y - still.game_y))) follow_till = now + FOLLOW_US;
     StillWhy why = !still_on || !one_picture || map.region != region ? STILL_AREA : now < follow_till ? STILL_FOLLOW :
                    held_map_on() || now < hand_scrolls_till ? STILL_HAND : STILL_GAME;
     if (tick && why != STILL_AREA) return;
@@ -3613,27 +3628,13 @@ static void scroll_pass(CPU *cpu)
     *cpu = saved;
 }
 
-/* The centring asked for by the player: H, or Center in the game menu, with the view on its way to the leader. */
-static uint64_t centre_key;
-static int leader_asked(CPU *cpu)
-{
-    enum { POINT = 4, NEAR_LEADER = 64, ASKED_US = 1000000 };
-    uint64_t now = host_us();
-    if (now - centre_key > ASKED_US && now - wide_menu_seen() > ASKED_US) return 0;
-    unsigned leader = mem_read16(cpu, (uint16_t)(g_game->entry_cs + (ravager ? 0x3C13 : 0x3781)), 0x369);
-    if (leader >= (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX)) return 0;
-    ThingPlace p = thing_place(things(cpu), leader);
-    return abs((int16_t)mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT)) - p.x) <= NEAR_LEADER &&
-           abs((int16_t)mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT + 2)) - p.y) <= NEAR_LEADER;
-}
-
 /* That routine about to centre the view on a point (PORT_WIDE_TEXT 17; at SS:SP+4 its x and y) for the mod's helper, whose
  * drag and whose scrolling in a foe's turn go by it: no further than the picture. The game's own calls are left be: a
  * shot's flight is waited for in its own small view. */
 static void scroll_centre(CPU *cpu)
 {
     enum { POINT = 4, STEP_MOST = 16 };
-    if (overhead_click || leader_asked(cpu)) { overhead_click = 0; follow_till = host_us() + FOLLOW_US; }
+    if (overhead_click) { overhead_click = 0; follow_till = host_us() + FOLLOW_US; }
     if (!g_game->tsr_cs || mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + 2)) != g_game->tsr_code || !scrolling_by_hand()) return;
     int x = (int16_t)mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT)) - 160;
     int y = (int16_t)mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT + 2)) - 100;
@@ -3675,7 +3676,7 @@ static void drag_moved(int x, int y)
     held_map.was_x = x; held_map.was_y = y;
 }
 
-/* H: leader_asked. */
+/* H: leader_asked, above. */
 void wide_centre_key(void) { centre_key = host_us(); }
 
 void wide_drag_end(void)
