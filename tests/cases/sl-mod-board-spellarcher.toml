@@ -1,0 +1,13 @@
+# The wide creation board's WEAPONS button for a kit bound to a weapon (Daaki, 2026-12-27): a half-elf
+# fighter/preserver made a Spellarcher is offered the bow alone, not every weapon (the member's sheet has no
+# kit before DONE: the helper's BOARD_DRESS_FAR gives it the screen's); the first cell picked, and DONE puts
+# the bow in with no weapon window. Needs the mod's helper of that day or later.
+game = "ds1o"
+seconds = 137
+input = "20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,90 41:click=160,90 50:rclick=65,55 53:move=130,57 55:click=130,57 59:move=40,60 59.7:click=40,60 60.6:move=40,60 61.3:click=40,60 62.2:move=40,60 62.9:click=40,60 63.8:move=40,60 64.5:click=40,60 65.4:move=40,60 66.1:click=40,60 67:move=40,60 67.7:click=40,60 68.6:move=250,29 69.3:click=250,29 70.6:move=250,45 71.3:click=250,45 72.6:move=232,138 73.3:click=232,138 74.6:move=240,114 75.3:click=240,114 76.6:move=240,138 77.3:click=240,138 78.6:move=250,106 79.3:click=250,106 83.6:widemove=1740,990 84.3:wideclick=1740,990 91.6:move=72,46 92.3:click=72,46 97.6:move=270,182 98.3:click=270,182 105.6:move=113,72 106.3:click=113,72 108.1:move=113,72 108.8:click=113,72 110.6:move=113,72 111.3:click=113,72 113.1:move=113,72 113.8:click=113,72 115.6:move=113,72 116.3:click=113,72 118.1:move=113,72 118.8:click=113,72 120.6:move=123,62 121.3:click=123,62 123.1:move=123,62 123.8:click=123,62 125.6:move=123,62 126.3:click=123,62 128.1:move=123,62 128.8:click=123,62"
+screen = [ { at = 89, ref = "board-bow-alone", min_colours = 40, tolerance = 0.08 } ]
+log_has = ["[picks] board weapon window: 1 picked", "[picks] after DONE, slot 0's spec bytes: 5D A8"]
+log_lacks = ["[picks] the weapon window at DONE"]
+keeps = ["CHARSAVE.GFF"]
+creation_index = true
+env = { DS_WIDE = "1", DS_TRACE_PICKS = "1" }
