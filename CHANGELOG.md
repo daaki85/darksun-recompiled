@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A ranger's weapon choice stays when its sphere is picked after it** (creating a character, both games, the wide screen). The mark in WEAPONS went
+away though the choice was kept. **Dev**: `creation_limits` in `runtime/wide_creation.c`; `tests/wide_creation.c`.
+
+**The number keys in a talk with the mod's next version** (both games). The mod looks its keys up in a way the build tool didn't follow, and an answer
+by a number key ended the game. No released version had it. **Dev**: `jump_table` in `tools/find_funcs.py`; `tests/unit/test_find_funcs_switch.py`.
+
 **The build question comes at once** (both games, with the Obsidian Edition 3.0.1). At a first start, or the first after an update, the
 mod's Loader made all its copies of the game's files before this program came up and asked to build. Now the question comes first, and
 the build runs while the Loader makes the rest: the question after two seconds in place of 18 on our computer for *Shattered Lands*, five in place of
