@@ -75,6 +75,9 @@ void host_mouse(int *x, int *y, int *buttons, int *place) { *x = mouse_x; *y = m
 void host_mouse_set(int x, int y) { set_x = x; set_y = y; }
 static int wide, intro_tag = -1;
 int wide_enabled(void) { return wide; }
+static int scroll_checks, far_answer;
+void wide_scroll_stop(int *x, int *y) { (void)x; (void)y; scroll_checks++; }
+int wide_far_thing(CPU *c) { (void)c; return far_answer; }
 void wide_cine_pointer(CPU *cpu, uint16_t pos) { intro_tag = pos; }
 void wide_shop_mouse(int *x, int *y, int *buttons) {}
 uint8_t vga_port_in(uint16_t port) { return 0; }
@@ -162,6 +165,10 @@ int main(void)
     port_out16(&cpu, PORT_POINTER_TAG, 0x1234);
     assert(intro_tag == -1);
     wide = 1;
+    assert(port_in8(&cpu, PORT_WIDE_TEXT) == 0);
+    far_answer = 1;
+    assert(port_in8(&cpu, PORT_WIDE_TEXT) == 1);
+    far_answer = 0;
     port_out16(&cpu, PORT_POINTER_TAG, 0x1234);
     assert(intro_tag == 0x1234);
     port_out16(&cpu, PORT_POINTER_TAG, 0xffff);
@@ -255,7 +262,10 @@ int main(void)
 
     /* The mouse driver's limits. The pointer's place on the game's screen (320x200 here) is spread over them:
      * its left edge is the minimum across, its right edge the maximum ... */
+    mouse(7, 0, 319); mouse(8, 0, 199);
+    mouse(3, 0, 0); assert(scroll_checks == 1);
     mouse(7, 0, 639); mouse(8, 0, 199);
+    mouse(3, 0, 0); assert(scroll_checks == 1);
     mouse_x = 0; mouse_y = 0; mouse(3, 0, 0); assert(cpu.cx == 0 && cpu.dx == 0);
     mouse_x = 319; mouse_y = 199; mouse(3, 0, 0); assert(cpu.cx == 639 && cpu.dx == 199);
     mouse_to(320, 100); assert(set_x == 160 && set_y == 100);
