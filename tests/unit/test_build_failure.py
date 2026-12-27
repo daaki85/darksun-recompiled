@@ -34,7 +34,8 @@ class Failure(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.root, True)
         self.tools = self.root / 'tools'
         self.tools.mkdir()
-        shutil.copy(REPO / 'tools' / 'build_game.py', self.tools)
+        for name in ('build_game.py', 'build_compiler.py', 'build_progress.py'):
+            shutil.copy(REPO / 'tools' / name, self.tools)
         for name in ('build_image', 'find_funcs', 'lift_drivers', 'game_strings'):
             (self.tools / f'{name}.py').touch()
         (self.tools / 'lift.py').write_text(LIFT)

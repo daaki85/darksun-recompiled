@@ -523,6 +523,10 @@ message says so. A newer mod of your own beside the program gets your files the 
 picker and `--obsidian` start the same mod. The version you played last starts again, and another never does without a question: `dsun.ini` remembers
 which one it was (`mod=`), and which newer one you turned down for it (`oldmod=`). Enter held down on the picker answers no question after it.
 
+**The build tool in three files**: `tools/build_game.py` keeps the steps of a build; the compiler's part is
+`tools/build_compiler.py`, and what a build says as it goes `tools/build_progress.py`. Moved, not changed: the C it makes
+of Shattered Lands is the same to the byte.
+
 ## 0.2.7 alpha (19 December 2026; for Obsidian Edition 2.21.7)
 
 **The calendar opens from the combat log's date on Windows** (#288, Daaki, 2026-12-19)
