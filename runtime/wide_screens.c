@@ -2166,7 +2166,9 @@ void wide_screen_text(CPU *c,int kind)
     unsigned args=kind==2?(uint16_t)(c->sp+4):(uint16_t)(c->bp+6);
     unsigned op=mem_read16(c,c->ss,args);
     if (op==1 || op==4) {
-        speech_text[0]=0;
+        /* (a line begun while the box is up may bring no words, as the digging dwarf's in Wake: the game leaves the last
+         * ones in it, and so do we till new ones come) */
+        if (op==4 || !layout.count || !(speaker(top_id) || replies(top_id))) speech_text[0]=0;
         fresh_speech=1;
         return;
     }
