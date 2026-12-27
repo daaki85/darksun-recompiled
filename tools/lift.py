@@ -20,7 +20,9 @@ from decode16 import Instruction, Operand
 import lift16
 from lift16 import Lifter
 
-CHUNK = 80
+# One C file holds this many functions at most, and this many characters of C unless one function is longer:
+# a file is compiled on one core, so big ones finish last, alone, and each holds the most memory.
+CHUNK, CHUNK_SIZE = 80, 400_000
 
 # One program holds both games, so every generated symbol carries the game's
 # tag; the runtime picks a game by the size of the DSUN.EXE it is pointed at.
@@ -264,6 +266,18 @@ HOST_PANEL_ORDER = ('panel_blit', 'panel_shown', 'panel_pseg', 'panel_page', 'po
                     'panel_seg', 'panel_top', 'panel_rows', 'panel_x0', 'panel_w', 'panel_h_most',
                     'shown_page', 'screen_is', 'pointer_hide', 'pointer_was', 'pointer_kind', 'pointer')
 
+def in_files(bodies):
+    """The functions' C, in order, a list for each file (CHUNK, CHUNK_SIZE)."""
+    files, size = [], 0
+    for body in bodies:
+        if not files or len(files[-1]) == CHUNK or size + len(body) > CHUNK_SIZE:
+            files.append([])
+            size = 0
+        files[-1].append(body)
+        size += len(body)
+    return files
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('build', nargs='?', default='build/ds1')
@@ -360,6 +374,12 @@ def main(argv=None):
     # inside.txt; each gets a small entry of its own that starts the function
     # at that instruction (recomp_enter_ip, the switch at the top of its body).
     inside = {}                                 # function lin -> sorted interior ips
+    # (which functions hold each address past their first: looked up, not searched for, or a mod's build spent
+    # half a minute here asking every function about each address)
+    holders = {}                                # address -> its functions, in funcs' order
+    for l, v in funcs.items():
+        for ip in v['ips'][1:]:
+            holders.setdefault(v['cs'] * 16 + ip, []).append(l)
     ip_path = os.path.join(a.build, 'inside.txt')
     if os.path.exists(ip_path):
         for line in open(ip_path):
@@ -367,7 +387,7 @@ def main(argv=None):
             if not toks:
                 continue
             at = int(toks[0], 16)
-            owner = [l for l, v in funcs.items() if any(v['cs'] * 16 + ip == at for ip in v['ips'][1:])]
+            owner = holders.get(at, [])
             if not owner:
                 print(f'  inside.txt: {at:05X} is in no function, skipped')
                 continue
@@ -378,7 +398,7 @@ def main(argv=None):
             inside.setdefault(owner[0], []).append(at - funcs[owner[0]]['cs'] * 16)
     for x in img.layout.get('interior_entries', []):   # (from the helper's source: RS_TAIL)
         at = int(x, 16)
-        owner = [l for l, v in funcs.items() if any(v['cs'] * 16 + ip == at for ip in v['ips'][1:])]
+        owner = holders.get(at, [])
         if owner:
             inside.setdefault(owner[0], [])
             if at - funcs[owner[0]]['cs'] * 16 not in inside[owner[0]]:
@@ -658,9 +678,10 @@ def main(argv=None):
     names = sorted(set(known.values()))
     stubs = sorted(c for c in calls if c not in names)
 
-    for i in range(0, len(bodies), CHUNK):
-        with open(os.path.join(out, f'recomp_{i // CHUNK:03d}.c'), 'w') as fh:
-            fh.write('#include "recomp_all.h"\n\n' + '\n\n'.join(bodies[i:i + CHUNK]) + '\n')
+    files = in_files(bodies)
+    for i, part in enumerate(files):
+        with open(os.path.join(out, f'recomp_{i:03d}.c'), 'w') as fh:
+            fh.write('#include "recomp_all.h"\n\n' + '\n\n'.join(part) + '\n')
 
     with open(os.path.join(out, 'recomp_all.h'), 'w') as fh:
         fh.write('#ifndef RECOMP_ALL_H\n#define RECOMP_ALL_H\n#include "runtime.h"\n\n')
@@ -741,7 +762,7 @@ def main(argv=None):
             pop = 4 if s.startswith('far_') else 2
             fh.write(f'void {s}(CPU *cpu) {{ recomp_missing(cpu, "{s}"); cpu->sp += {pop}; }}\n')
 
-    print(f'lifted {len(bodies)} functions into {(len(bodies) + CHUNK - 1) // CHUNK} files; '
+    print(f'lifted {len(bodies)} functions into {len(files)} files; '
           f'{failed} failed, {unhandled} unhandled instructions, '
           f'{len(stubs)} unresolved call targets, {len(segs)} code segments, '
           f'{overlaps} overlapping fall-throughs made explicit')

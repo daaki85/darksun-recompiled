@@ -120,11 +120,12 @@ refuses the finished archive if it holds any.
 finder, the lifter, the drivers; for the mod's builds, the plain game's lists moved to the mod's
 places and the helper's routines read with NASM), so its `gen/` and `image.bin` are byte for byte
 a developer's, and then compiles `gen/` with `runtime/module_stubs.c` into a module,
-`build/<tag>/game.dll` (`game.so`). With GCC (`-O1`, as many files at once as the cores, 16 at most,
-and 80% of the free memory hold, each file's need by its size; a file that fails beside others, or runs
+`build/<tag>/game.dll` (`game.so`). With GCC (`-O1` less three passes that cost much and gain nothing measurable, `FASTER`;
+as many files at once as the cores, 16 at most, and 80% of the free memory hold, each file's need by its size and
+reckoned again as each file ends; a file that fails beside others, or runs
 past 30 minutes with others still compiling, is compiled again alone; a translated routine past 150,000
-characters of C, `GIANT_FUNCTION`, at `-Og` in a copy of its file under `obj/`: about two and a half
-minutes for a build with the mod on four cores) the game runs faster than a developer's own build; with TinyCC (seconds) at about a third of GCC's speed,
+characters of C, `GIANT_FUNCTION`, at `-Og` in a copy of its file under `obj/`: a little over a minute and a half
+for a build with the mod on four cores) the game runs faster than a developer's own build; with TinyCC (seconds) at about a third of GCC's speed,
 so TinyCC is what the builder falls back on when GCC fails, or is not there (`--cc` picks one). The
 translated code calls `runtime/module_fast.h`'s inline helpers for the memory, the stack and the
 flags rather than `cpu.h`'s functions: written for a compiler that doesn't optimise (no branch for
