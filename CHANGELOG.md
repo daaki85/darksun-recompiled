@@ -35,6 +35,12 @@ in `runtime/main.c`.
 
 **Building with Clang works** (`CC=clang`): options only GCC knows are left out.
 
+**A save that can't be loaded no longer takes a good one's place** (both games, with the mod and without; ElWardoLoco's find and idea, Preserver Engine).
+After a save that failed, the games left their working file open, and a later save could say it worked and be impossible to load. The program now reads
+each save's list of pieces back first. If it doesn't, a message offers **Keep older** (also Return and Escape) or **Save anyway**. After *Keep older*, saving once more
+gives a good save. With Obsidian Edition 3.0.1 the game itself is mended as well. **Dev**: `reads_back` in `runtime/own_saves.h`, `refused_box` in
+`runtime/host.c`, `picker_keep` in `runtime/picker.c`; `read_back` in `tests/own_saves.c`.
+
 **The music plays on under the Journal, the calendar, the Keys page and the world map** (*Shattered Lands*, with the mod).
 It stopped as one of them opened and came back as it closed: the page holds the whole game still, its music's driver too. The driver is
 now called on the game's behalf while the page is up, and a sound that had begun plays to its end. Nothing else moves: the game's

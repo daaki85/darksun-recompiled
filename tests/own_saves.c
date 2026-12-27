@@ -435,6 +435,33 @@ static char off[700];
 static int comes_back(const char *at) { asked++; assert(strstr(at, "SAVE01.SAV") && !rename(off, S)); return 1; }
 static void other_game_zooms(void) { PATH(at, "%s/dsun.ini", G); assert(ini_set(at, "zoom", "4")); }
 
+/* a save whose own list of pieces can't be read back takes the older one's place only when the player says so; a sound one, and a file
+ * that has no such list, always (reads_back) */
+static int damaged_asked;
+static int keeps(const char *at) { damaged_asked += g_save_unreadable; return 0; }
+static int anyway(const char *at) { damaged_asked += g_save_unreadable; return g_save_unreadable; }
+static void read_back(void)
+{
+    static unsigned char gff[96];
+    struct { int at; uint32_t is; int sound; } CHANGES[] = {
+        { 0, 0x49464647, 1 }, { 12, 200, 0 }, { 16, 99, 0 }, { 40, 60, 0 }, { 54, 3, 0 }, { 54, 0x7FFFFFFF, 0 }, { 54, 0x80000001, 0 },
+        { 62, 95, 0 }, { 62, 38, 0 }, { 62, 0xFFFFFFFE, 0 }, { 66, 13, 0 }, { 66, 0, 1 }, { 0, 0x20534150, 1 } };
+    for (size_t i = 0; i < sizeof CHANGES / sizeof *CHANGES; i++) for (int who = 0; who < 3; who++) {
+        uint32_t words[] = { 0x49464647, 0, 0, 40, 38 }, list[] = { 8, 0 }, piece[] = { 0x45564153, 1, 1, 28, 12 };
+        memset(gff, 0, sizeof gff); memcpy(gff, words, sizeof words); memcpy(gff + 40, list, sizeof list); gff[48] = 1; memcpy(gff + 50, piece, sizeof piece);
+        memcpy(gff + CHANGES[i].at, &CHANGES[i].is, 4);
+        afresh(1); put(S, "SAVE01.SAV", "BEFORE"); assert(all("create SAVE01.SAV"));
+        damaged_asked = 0; g_save_refused = who == 0 ? NULL : who == 1 ? keeps : anyway;
+        memcpy(cpu.mem + 0x20100, gff, 78);
+        cpu.bx = (uint16_t)handle; cpu.cx = 78; assert(!dos(0x40, 0) && cpu.ax == 78);
+        int told = step("close"), made = CHANGES[i].sound || who == 2;
+        g_save_refused = NULL;
+        assert(told == (made || who == 1));      /* (nobody was asked: the game is told) */
+        assert(damaged_asked == (!CHANGES[i].sound && who));
+        PATH(at, "%s/SAVE01.SAV", S); struct stat st; assert(!stat(at, &st) && st.st_size == (made ? 78 : 6));
+    }
+}
+
 static void one_by_one(void)
 {
     /* the note that a save is deleted is never written over a file of the player's */
@@ -870,6 +897,7 @@ int main(void)
     for (unsigned i = 0; i < DS_CODE_N; i++) code_base[i] = (DS_CODE_LO + i) << 4;
     dos_init(&cpu);
     one_by_one();
+    read_back();
     for (asks = 0; asks < 2; asks++, g_save_refused = player) for (int w = 0; w < N(WORLDS); w++) for (int p = 0; p < N(PLAYS); p++) every_fault(&WORLDS[w], PLAYS[p]);
     restart(); empty(G); empty(S); rmdir(G); rmdir(S); rmdir(top);
     if (faults) { fprintf(stderr, "own saves: %d of %d faults broke a promise\n", faults, tried); return 1; }

@@ -613,6 +613,10 @@ saves leaves the one before as it was. If another program, such as a cloud drive
 meanwhile, that one is kept beside it as `SAVE01.SAV.other`. If the save can't be written, a message says so, also when you are just closing the game: free some room, unlock a
 read-only file or close the program that holds it, then **Try again**; **Give up** goes on without that save. A file ending in `.new` is one that a stop cut off: you can delete it.
 
+After a save that failed, the original games can write one that can't be loaded and still say it worked. The program checks each save before it takes the
+older one's place. If a message says that one came out damaged, choose **Keep older**, then save once more. If it comes again, close the game,
+start it again and load your last save.
+
 Back your saves up now and then all the same: the program is an alpha.
 
 ### Switching engines or the mod

@@ -894,6 +894,15 @@ int picker_ask(const char *game, int mod, const char *title, const char *body, c
     return answer;
 }
 
+/* The same with a KEEP that Return, Escape and the window's close all mean, and an ANYWAY to be clicked: 1, ANYWAY; 0; -1, no window. */
+int picker_keep(const char *game, int mod, const char *title, const char *body, const char *keep, const char *anyway)
+{
+    const char *labels[2] = { keep, anyway };
+    int c = dialog(game, mod, title, body, labels, 2, 0, (AskList){0});
+    if (c >= 0) fprintf(stderr, "[ask] %s\n", labels[c]);
+    return c;
+}
+
 /* A message in the same look (build.c's tell_player: every message this program shows the player, Daaki
  * 2026-12-08, in place of Windows' plain box): the program's name (and the game's, with its mark,
  * when GAME is given), TITLE in gold, BODY as picker_ask's, OK at the right, and EXTRA left of it

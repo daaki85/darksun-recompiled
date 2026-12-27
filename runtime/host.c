@@ -566,6 +566,7 @@ static void tell_fatal(SDL_Window *win, int headless)
 /* A save that the drive refuses (own_saves.h): the game's thread waits here while the main one asks the player, who may make
  * room and lose nothing. */
 extern int (*g_save_refused)(const char *at);
+extern int g_save_unreadable;                    /* (or one that the game wrote and could not load again: "save it all the same?") */
 extern int dos_ends(const char **at);
 static struct { const char *at; int again; } g_refused;
 static SDL_sem *g_refused_asked, *g_refused_answered;
@@ -589,16 +590,26 @@ static int refused_box(SDL_Window *win, const char *at)      /* 1: try again */
     snprintf(body, sizeof body, "The disk may be full, the file may be read-only, or another program is using it.\n"
              "* Try again: free some room, unlock the file or close that program first. Nothing is lost.\n"
              "* Give up: this save isn't made. The older one stays as it is.\n* The folder is %.*s.", folder < 1000 ? folder : 1000, name ? at : ".");
+    const char *yes_word = "Try again", *no_word = "Give up";
+    if (g_save_unreadable) {
+        snprintf(title, sizeof title, "%.60s came out damaged", name ? name + 1 : at);
+        snprintf(body, sizeof body, "The game wrote this save, but it can't be loaded again. This can happen after a save that failed.\n"
+                 "* Keep older: this one isn't made. The game says it saved, but it didn't.\n"
+                 "* Then save once more. If it comes out damaged again, restart the game and load your last save.\n"
+                 "* Save anyway: the damaged one takes the older one's place.");
+        yes_word = "Save anyway"; no_word = "Keep older";
+    }
     fprintf(stderr, "[say] %s: %s\n", title, body);
     /* what is held down now is let go of: its release goes to the box */
     const Uint8 *down = SDL_GetKeyboardState(NULL);
     for (int s = 0; s < SDL_NUM_SCANCODES; s++) if (down[s]) key((SDL_Scancode)s, 0, 0);
     mouse_button(0);
     SDL_HideWindow(win); SDL_ShowCursor(SDL_ENABLE);
-    int yes = picker_ask(shown, g_game->variant[0] != 0, title, body, "Try again", "Give up", NULL);
+    int mod = g_game->variant[0] != 0;
+    int yes = g_save_unreadable ? picker_keep(shown, mod, title, body, no_word, yes_word) : picker_ask(shown, mod, title, body, yes_word, no_word, NULL);
     if (yes < 0) {                                   /* no window of ours: SDL's box */
-        const SDL_MessageBoxButtonData buttons[] = { { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Try again" },
-                                                     { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Give up" } };
+        const SDL_MessageBoxButtonData buttons[] = { { g_save_unreadable ? 0 : SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, yes_word },
+                                                     { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT | (g_save_unreadable ? SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT : 0), 0, no_word } };
         SDL_MessageBoxData box = { SDL_MESSAGEBOX_WARNING, NULL, title, body, 2, buttons, NULL };
         yes = SDL_ShowMessageBox(&box, &yes) == 0 && yes == 1;
     }
