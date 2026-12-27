@@ -127,6 +127,8 @@ void recomp_return(CPU *cpu, unsigned seg, unsigned off);
 void host_remember_window(int w, int h);      /* dsun.ini: the window's size and full screen, written at exit (main.c) */
 void host_remember_fullscreen(int on);
 void host_remember_zoom(int quarters);       /* dsun.ini: zoom=, the wide map's zoom */
+void host_remember_fps(int on);              /* dsun.ini: fps=, the frames-a-second display */
+extern volatile unsigned g_game_pictures;     /* how many pictures the game has finished (bios.c: it shows its other page) */
 int recomp_real_return_push(unsigned lin);     /* a call site pushed its real return address (the helper reads it); 0: list full */
 void recomp_real_return_pop(void);
 void recomp_real_return_pop_to(unsigned lin);

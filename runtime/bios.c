@@ -271,6 +271,7 @@ void irq_poll(CPU *cpu)
 }
 
 volatile int g_want_backtrace;
+volatile unsigned g_game_pictures;
 
 static void tick_poll(CPU *cpu);
 
@@ -455,7 +456,7 @@ void port_out16(CPU *cpu, uint16_t port, uint16_t val)
     }
     port_out8(cpu, port, (uint8_t)val);
     port_out8(cpu, (uint16_t)(port + 1), (uint8_t)(val >> 8));
-    if (port == 0x3D4 && (uint8_t)val == 0x0C) wide_flip(cpu);
+    if (port == 0x3D4 && (uint8_t)val == 0x0C) { g_game_pictures++; wide_flip(cpu); }
 }
 
 /* ---- the status record ------------------------------------------------------

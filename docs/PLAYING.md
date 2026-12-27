@@ -499,6 +499,10 @@ music and without the CD's speech and scenes.)
   (`scale=nearest`, the default). Started from the Obsidian Edition's Loader, the size and full
   screen are the Loader's **Game window** choice instead (16:9 sizes with the wide view), which it
   passes as `DS_WINDOW=WxH` and `DS_FULLSCREEN=0|1`.
+- **The frames a second**: **F12** shows them in the picture's upper left corner and hides them again (off at first;
+  remembered in `dsun.ini` as `fps=1`, and `DS_FPS=0|1` goes before it). There are two numbers. **FPS** is how many pictures the window
+  shows a second, up to your screen's own rate. **Game** is how many new ones the game finished in that second: up to about 70 while
+  the party walks, and few when little moves. A low FPS means that your computer can't keep up, or that it saves power.
 - **The mouse** is the game's: the pointer is the game's own pointer, drawn by the game. In the
   wide view the program draws it at the mouse, over everything, combat log included. Over the title
   bar, the window's edges and the black bars of a window that isn't 16:9, the desktop's pointer
@@ -877,10 +881,10 @@ describes each). A switch not left at its default is passed as its
 variable: **Wide view** off as `DS_WIDE=0`, **Smooth scrolling** off as
 `DS_WIDE_GLIDE=0`, **Map zoom at the start** as `DS_WIDE_ZOOM`, **Wake of
 the Ravager's map edge** (20 or 15 times a second) as `DS_RAV_RIM_HZ`,
-**MT-32 ROMs** as `DS_MT32_ROMS`, **GUS patches** as `DS_GUS_PATCHES` and
+**Show FPS** as `DS_FPS=1`, **MT-32 ROMs** as `DS_MT32_ROMS`, **GUS patches** as `DS_GUS_PATCHES` and
 **Full log** as `DS_LOG=full`. A switch left at its default passes
 nothing: the program then uses a variable set by hand, if any, or else its own setting. For the
-zoom, the ROMs, the patches and the log that setting is the `dsun.ini` line (`zoom=`,
+zoom, the frames a second, the ROMs, the patches and the log that setting is the `dsun.ini` line (`zoom=`, `fps=1`,
 `mt32roms=`, `guspatches=`, `log=full`); the wide view, smooth scrolling and the map edge's rate
 have no `dsun.ini` line, so their built-in default applies (on, on, every frame).
 

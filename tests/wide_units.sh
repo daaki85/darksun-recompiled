@@ -24,6 +24,8 @@ cc -O1 -Wall -o "$out/wide_copy" tests/wide_copy.c
 "$out/wide_copy"
 cc -O1 -Wall -o "$out/guest_data" tests/guest_data.c
 "$out/guest_data"
+cc -O1 -Wall -o "$out/frame_rate" tests/frame_rate.c
+"$out/frame_rate"
 cc -O1 -Wall -o "$out/win_quote" tests/win_quote.c
 "$out/win_quote"
 # (the wide map's clicks with the real handlers: beside the combat log's panel, and while the map is busy; SDL2)

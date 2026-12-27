@@ -17,6 +17,7 @@
 #include "wide_creation.h"
 #include "build.h"
 #include "pointer_test.h"
+#include "frame_rate.h"
 #include "pad.h"
 #include <SDL.h>
 #include <stdarg.h>
@@ -196,7 +197,7 @@ static void key(SDL_Scancode s, int down, SDL_Keymod mods)
 }
 
 /* ---- mouse ---------------------------------------------------------------------- */
-int g_window_w, g_window_h, g_fullscreen, g_scale_linear, g_zoom;   /* display settings (dsun.ini), set by main.c */
+int g_window_w, g_window_h, g_fullscreen, g_scale_linear, g_zoom, g_fps;   /* display settings (dsun.ini), set by main.c */
 static volatile int g_mx = 160, g_my = 100, g_mb;
 /* Button changes are queued with the position they happened at, one per
  * poll of the guest's mouse driver, so a press and release between two
@@ -722,6 +723,8 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
     static int pw = 320, ph = 200;       /* the picture as last drawn, shown in a 4:3 logical area pw x pw*3/4 */
     static uint32_t wide_pixels[WIDE_OUTPUT_W * WIDE_OUTPUT_H];
     int showing_wide = 0;
+    FrameRate rate = {0};
+    unsigned pictures = 0;               /* shown in the window so far */
     const char *fight_input = measure_display ? getenv("DS_RAV_BATTLE_INPUT") : NULL;
     double next_shot = 1.0;
     int shot = 0;
@@ -757,6 +760,10 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             int fs_key = e.type == SDL_KEYDOWN && !e.key.repeat &&
                          (e.key.keysym.scancode == SDL_SCANCODE_F11 ||
                           (e.key.keysym.scancode == SDL_SCANCODE_RETURN && (e.key.keysym.mod & KMOD_ALT)));
+            if (win && e.type == SDL_KEYDOWN && !e.key.repeat && e.key.keysym.scancode == SDL_SCANCODE_F12) {
+                g_fps = !g_fps;                  /* (F12 reaches the game too, which has no use for it) */
+                host_remember_fps(g_fps);
+            }
             if (fs_key) {
                 if (!SDL_SetWindowFullscreen(win, g_full ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP)) {
                     g_full = !g_full;
@@ -891,6 +898,8 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
         if (!headless) {
             int w, h;
             ptest_frame_begin();
+            pictures++;
+            bar.note = g_fps ? frame_rate(&rate, now, pictures, g_game_pictures) : NULL;
             showing_wide = wide_window_background(wide_pixels);
             unsigned sequence = measure_display ? wide_presented_sequence(showing_wide) : 0;
             if (showing_wide && !wide_tex)
@@ -921,6 +930,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 ptest_picture(&bar, 0, px, w, h, g_mx, g_my, now);
                 game_present(&bar,ren,tex,&src,w,w*3/4);
             }
+            bar.note = NULL;                     /* (the calendar's page has the window next, with none) */
             if (measure_display) {
                 uint64_t end = host_us();
                 fprintf(stderr, "[rav-present] at=%llu dt=%llu wide=%d seq=%u\n",
