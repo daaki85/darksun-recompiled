@@ -16,6 +16,9 @@ the others, to read what they do. The highest level no longer shows for a moment
 game's own small screen could show the chance to hit another one, who stood at its edge. No chance is shown there now until the view has come nearer.
 **Dev**: `rim_figures` in `runtime/wide.c`; `tests/wide_rim_aim.c`.
 
+**A list of answers with no words above it is as wide as the others** (both games), with its numbers: after "You add the rudder to the
+boat" at Wake's Silt Sea, for one. **Dev**: `bare_replies` in `runtime/wide_screens.c`.
+
 **A click with Alt held is the game's** (both games, with the mod). While Alt shows what can be used, a click on a name acts on that thing, also behind
 somebody. In a window the program took such a click for the start of a drag and moved the window. With the mod the title bar alone moves it now; without the mod
 Alt and a drag still does. On a controller: LT held, then A on the name. **Dev**: `alt_plays` in `runtime/titlebar.h`, `game_hit` in `runtime/picker.c`; `tests/titlebar.c`;

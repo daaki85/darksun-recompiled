@@ -485,6 +485,12 @@ static int inventory_stack(CPU *cpu,unsigned ds,unsigned ptr,unsigned n)
 
 static int speaker(unsigned id) { return id==3007 || id==12500; }
 static int replies(unsigned id) { return id==3008 || id==12501; }
+/* A reply list on the map alone, its speaker's box closed: after the Silt Sea skimmer's "Each party member receives ...
+ * experience points!" the next list has no words over it. (It came at the interface's scale, small and unnumbered.) */
+static int bare_replies(const Window *w,const Window *under,unsigned n)
+{
+    return replies(w->id) && n==2 && !speaker(under->id) && under->box.w==320 && under->box.h==200;
+}
 
 static void read_menu_line(CPU *cpu,unsigned ds,unsigned at,char out[52])
 {
@@ -779,7 +785,8 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     Window w={0},parent={0};
     if (n<1 || n>64 || !get_window(cpu,ptr,&w,&ptr)) return;
     if (n>1 && !get_window(cpu,ptr,&parent,&ptr)) return;
-    if (speaker(w.id) || (replies(w.id) && speaker(parent.id))) {
+    int bare=bare_replies(&w,&parent,n);
+    if (speaker(w.id) || (replies(w.id) && speaker(parent.id)) || bare) {
         if (!conversation_art_load(ravager,g_game->tsr_cs!=0)) return;
         if (replies(w.id)) region(w.box,(PanelRect){50,1080-w.box.h*5-36,1820,w.box.h*5});
         PanelRect speech=speaker(w.id)?w.box:parent.box;
@@ -793,15 +800,17 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
                     read_menu_line(cpu,ds,at+2+51*(i+1),choices[nchoices++]);
             }
         }
-        /* (the portrait's framed column: Ravager's stock text starts a pixel past its frame,
-         * so a wider column showed the start of each stock line beside our text) */
-        int portrait=w.id==3007 || parent.id==3007?56:57;
-        if (speech.w<=portrait+20) { layout.count=0;return; }
-        if (portrait) region((PanelRect){speech.x,speech.y,portrait,speech.h},
-                             (PanelRect){50,36,portrait*5,speech.h*5});
-        speech.x+=portrait;
-        speech.w-=portrait;
-        region(speech,(PanelRect){50+portrait*5,36,1820-portrait*5,speech.h*5});
+        if (!bare) {
+            /* (the portrait's framed column: Ravager's stock text starts a pixel past its frame,
+             * so a wider column showed the start of each stock line beside our text) */
+            int portrait=w.id==3007 || parent.id==3007?56:57;
+            if (speech.w<=portrait+20) { layout.count=0;return; }
+            if (portrait) region((PanelRect){speech.x,speech.y,portrait,speech.h},
+                                 (PanelRect){50,36,portrait*5,speech.h*5});
+            speech.x+=portrait;
+            speech.w-=portrait;
+            region(speech,(PanelRect){50+portrait*5,36,1820-portrait*5,speech.h*5});
+        }
     } else if (!inventory_stack(cpu,ds,top_ptr,n)) {
         /* Every other window, its parents down to the map's own full-screen
          * window, in their stock places at the interface's scale. */
@@ -1811,7 +1820,7 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
                 /* (the cut corners at a talk box's ends show the dimmed map, not the bright pixels the game has there;
                  * the portrait is the left end of its box, the speech beside it the right end) */
                 if (!inventory && (row<TALK_CORNER || row>=r.display.h-TALK_CORNER) &&
-                    ((i<layout.count && col<TALK_CORNER) ||
+                    (((i<layout.count || layout.count==1) && col<TALK_CORNER) ||
                      ((i==layout.count || (i==1 && replies(top_id))) && col>=r.display.w-TALK_CORNER)) &&
                     !conversation_stone_pixel(r.display,col,row)) continue;
                 unsigned offset=gy*320+guest_column(i-1,r,col);
@@ -2168,7 +2177,7 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *
     const uint32_t yellow=0xffffdf40,white=0xfff8f4dd;
     PanelRect speech=layout.regions[layout.count-1].display;
     speech.h=speech.h<290?speech.h:290;
-    if (*speech_text) {
+    if (*speech_text && (speaker(top_id) || layout.count>1)) {   /* (a reply list alone: no words over it) */
         PanelRect body={speech.x+35,speech.y+22,speech.w-CONVERSATION_CONTROLS_WIDTH-70,speech.h-42};
         static char shown[sizeof speech_text];
         for (int breaks=2;breaks>=0;breaks--) {
