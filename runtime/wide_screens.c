@@ -1814,6 +1814,39 @@ static int still_drawn(const WindowStack *stack, const uint8_t *was, const uint8
     return 2*same>all;
 }
 
+/* Is most of a picture the map's own? (0xFFFF: the map not drawn there) */
+static int shows_map(const uint16_t *map, const uint8_t *live)
+{
+    int same=0, all=0;
+    for (int i=0;map && i<64000;i++) if (map[i]!=0xFFFF) {
+        all++;
+        same+=map[i]==live[i];
+    }
+    return 2*same>all;
+}
+
+/* The creation board's own picture, to tell when it is no longer drawn. The first picture with a pick window
+ * drawn over it can come before that window is in the game's list, and the map can stand there with the board
+ * still in the list, between two pick windows: neither is the board. So a new picture counts once it has stood
+ * for BOARD_STOOD, or when none is kept. */
+enum { BOARD_STOOD = 250000 };
+static uint8_t board_picture[64000];
+static int have_board;
+static void keep_board(const uint8_t *live, const uint16_t *map, uint64_t now)
+{
+    static uint8_t newest[64000];
+    static uint64_t since;
+    if (shows_map(map,live)) return;
+    int same=have_board && !memcmp(newest,live,sizeof newest);
+    if (have_board && now-since>=BOARD_STOOD) memcpy(board_picture,newest,sizeof board_picture);
+    if (same) return;
+    memcpy(newest,live,sizeof newest);
+    since=now;
+    if (have_board) return;
+    memcpy(board_picture,live,sizeof board_picture);
+    have_board=1;
+}
+
 enum { TALK_CORNER = 5*CONVERSATION_CORNER };
 void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,const uint8_t *pointer,
                       const uint16_t *before, const uint16_t *map)
@@ -1833,16 +1866,12 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
          * be the last character's board, and only what differed from that one was drawn. After DONE it stays in the game's list
          * of windows for a while with the small map drawn over it, so the picture beside the windows over it tells whether it
          * still shows. Gone, what is left of it in a pick window's corners isn't the window's, nor is the small map beside it.) */
-        static uint8_t board[64000];
-        static int have_board;
-        if (board_top) {
-            memcpy(board,live,sizeof board);
-            have_board=1;
-        } else if (!board_up && !picks_up) have_board=0;
-        int board_shown=board_up && (board_top || !have_board || still_drawn(&over_board,board,live));
+        if (board_top) keep_board(live,before ? map : NULL,host_us());
+        else if (!board_up && !picks_up) have_board=0;
+        int board_shown=board_up && (!have_board || still_drawn(&over_board,board_picture,live));
         int gone=have_board && !board_shown;
         if (before && gone) {
-            for (int i=0;i<64000;i++) under[i]=board[i]==live[i] ? live[i] : before[i];
+            for (int i=0;i<64000;i++) under[i]=board_picture[i]==live[i] ? live[i] : before[i];
             before=under;
         }
         const WindowStack *stack=gone ? &over_board : &windows;
