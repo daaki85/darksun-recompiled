@@ -234,6 +234,7 @@ static Send meaning(int b, const PadLook *look)
     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return K(U);
     case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return look->mod ? K(L) : K(E);   /* the log; effects */
     case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return K(V);
+    case SDL_CONTROLLER_BUTTON_LEFTSTICK: return K(F12);                    /* the frames a second (host.c) */
     case SDL_CONTROLLER_BUTTON_START: return K(RETURN);
     case SDL_CONTROLLER_BUTTON_BACK: return K(SPACE);                       /* computer control off */
     default: break;
