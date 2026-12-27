@@ -7,7 +7,61 @@ static int wide;
 void bios_status(void) { assert(calendar_active()); }
 static SDL_atomic_t ticks, stop;
 int wide_enabled(void) { return wide; }
-uint64_t host_us(void) { return (uint64_t)SDL_GetTicks() * 1000; }
+static uint64_t later = 1000000;             /* (the clock put on; it is never nought) */
+uint64_t host_us(void) { return (uint64_t)SDL_GetTicks() * 1000 + later; }
+volatile unsigned g_game_pictures;
+static int clicked, map_up;
+int wide_page_clicked(void) { return clicked; }
+int wide_map_up(void) { return map_up; }
+/* A pointer of one white dot a dot right of and below its tip. */
+void wide_page_pointer(uint32_t *dots, int *dx, int *dy)
+{
+    SDL_memset(dots, 0, POINTER_DOTS*POINTER_DOTS*4);
+    dots[0] = 0xFFFFFFFF;
+    *dx = *dy = 1;
+}
+
+/* The game's thread at one of its polls, with the button's number in its word or not. */
+static void button_word(int is)
+{
+    clicked = is;
+    calendar_hold(0);
+}
+
+/* From a click in the game menu to its page: the picture is kept, the game stands still once the map's pictures are
+ * there, and nobody waits for a Loader that doesn't answer. */
+static void awaits(void)
+{
+    assert(!calendar_awaited());
+    button_word(1); map_up = 0;
+    assert(calendar_awaited() && pause_state.value == RUNNING);
+    button_word(0);                          /* (the Loader has seen it) */
+    g_game_pictures += 5;
+    assert(calendar_awaited() && pause_state.value == RUNNING);
+    map_up = 1;
+    assert(calendar_awaited() && pause_state.value == RUNNING);
+    g_game_pictures += SETTLED;
+    assert(calendar_awaited() && pause_state.value != RUNNING);
+    later += PAGE_US + 1000;
+    assert(!calendar_awaited() && pause_state.value == RUNNING);
+    assert(!calendar_awaited());
+    button_word(1);                          /* (no Loader: the word stays) */
+    assert(calendar_awaited());
+    later += SEEN_US + 1000;
+    assert(!calendar_awaited() && !calendar_awaited());
+    button_word(0);
+    assert(!calendar_awaited());
+    button_word(1);
+    assert(calendar_awaited());
+    calendar_not_awaited();                  /* (Escape) */
+    assert(!calendar_awaited() && pause_state.value == RUNNING);
+    button_word(0); map_up = 0;
+    assert(!calendar_awaited());
+    button_word(1); button_word(0);          /* (seen and wiped between two looks) */
+    assert(calendar_awaited());
+    calendar_not_awaited();
+    assert(!calendar_awaited());
+}
 
 static int game(void *arg)
 {
@@ -168,6 +222,7 @@ int main(int argc, char **argv)
         fclose(f);
         calendar_init();
         assert(mode(argv[1]) == (wide ? 'W' : 'C'));
+        awaits();
         /* The name as Windows' SDL_getenv leaves it once another setting is read: its one buffer
          * overwritten. The mailbox is still the one calendar_init was given. */
         char *env = getenv("DS_CALENDAR"), first = env[0];
@@ -208,6 +263,16 @@ int main(int argc, char **argv)
             assert((*(Uint32 *)surface->pixels & 0xffffff) == 0x292929);
             assert(mode(argv[1]) == (wide ? 'W' : 'C'));
         }
+        /* The Loader has no page to show after all: its answer ends the wait. */
+        button_word(1);
+        assert(calendar_awaited());
+        button_word(0);
+        f = fopen(argv[1], "wb");
+        fwrite("PAG1", 1, 4, f); fputc(wide, f); fputc(1, f); fputc(0, f); fputc(0, f);
+        fclose(f);
+        SDL_Delay(60);
+        assert(calendar_awaited() && !calendar_poll(ren, NULL) && !calendar_awaited());
+        assert(mode(argv[1]) == (wide ? 'W' : 'C'));
         /* A button lights up under the pointer, sinks while pressed, and is itself again once the pointer is off it. */
         static const struct { Hand hand; int colour; } looks[] = {
             { { 15, 15, 0 }, 120 }, { { 20, 10, 1 }, 220 }, { { 21, 15, 0 }, 20 }, { { 40, 40, 1 }, 20 } };
@@ -216,7 +281,10 @@ int main(int argc, char **argv)
             SDL_Delay(60);
             SDL_Thread *mouse = SDL_CreateThread(hand, "hand", (void *)&looks[i].hand);
             assert(mouse);
-            calendar_poll(ren, NULL);
+            button_word(1);
+            assert(calendar_awaited());
+            button_word(0);
+            assert(calendar_poll(ren, NULL) == 1 && !calendar_awaited());
             SDL_WaitThread(mouse, NULL);
             const Uint8 *row = (Uint8 *)surface->pixels + 15*surface->pitch;
             assert((((Uint32 *)row)[15] & 0xff) == (Uint32)looks[i].colour);

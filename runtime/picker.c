@@ -371,6 +371,11 @@ void game_present(TitleBar *bar, SDL_Renderer *r, SDL_Texture *tex, const SDL_Re
     SDL_RenderClear(r);
     SDL_RenderCopy(r,tex,src,&dst);
     if (bar && bar->note && *bar->note) corner_note(r,dst,bar->note);
+    if (bar && bar->pointer) {
+        SDL_RenderSetClipRect(r,&dst);
+        SDL_RenderCopy(r,bar->pointer,NULL,&bar->pointer_at);
+        SDL_RenderSetClipRect(r,NULL);
+    }
     if (bar && !(SDL_GetWindowFlags(bar->window) & SDL_WINDOW_FULLSCREEN)) {
         int w;
         SDL_GetWindowSize(bar->window,&w,NULL);
