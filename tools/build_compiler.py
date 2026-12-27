@@ -190,17 +190,17 @@ def cpu_times():
     return None
 
 
-# What one GCC run needs at its peak: NEED_BASE and NEED_PER_KB for each KB of C source. Measured 2026-12-27 on
-# Linux GCC with FASTER: 110 to 190 MB for files of 390 to 460 KB, 165 MB at most for one of 190 KB; the rest is a
-# margin for Windows' GCC. A build that started 16 at once on a PC with 16 GB filled its memory, swapped and seemed
+# What one GCC run needs at its peak: NEED_BASE and NEED_PER_KB for each KB of C source. Measured 2026-12-27 with
+# FASTER: on Linux 110 to 190 MB for files of 390 to 460 KB, 165 at most for one of 190 KB; the release's Windows GCC
+# (under Wine) 340 for 460 KB. A build that started 16 at once on a PC with 16 GB filled its memory, swapped and seemed
 # to stall at "56 of 65 compiled". Without FASTER it needs far more: PLAIN_PER_KB, and NEED_LEAST at the least.
 MB = 1 << 20
-NEED_BASE, NEED_PER_KB = 64 * MB, 6 * MB // 10
+NEED_BASE, NEED_PER_KB = 64 * MB, 7 * MB // 10
 NEED_LEAST, PLAIN_PER_KB = 256 * MB, MB
 # Left out of -O1: a quarter to a half of GCC's time on the translated code, and up to four fifths of its
 # memory (the register allocator by loops: 995 MB for one file of 400 KB, 215 without), for code of the
 # same size that runs as fast (2026-12-27). The two --param have GCC clear out what it no longer needs from 32 MB on,
-# not from 128: about half the memory (350 MB to 190 at most) for 0 to 8% more time, and every object file the same to the byte.
+# not from 128: about half the memory (350 MB to 190 at most) for about 3% more time, and every object file the same to the byte.
 FASTER = ['-fira-region=one', '-fno-tree-dominator-opts', '-fno-tree-pta',
           '--param', 'ggc-min-heapsize=32768', '--param', 'ggc-min-expand=30']
 COMPILE_LIMIT = 1800            # seconds a file may take beside others before it is compiled again alone

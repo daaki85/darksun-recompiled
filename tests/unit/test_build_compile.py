@@ -232,7 +232,7 @@ class Compile(unittest.TestCase):
     def test_the_need_of_a_file(self):
         big = self.root / 'drv_11.c'
         big.write_bytes(b' ' * (800 * 1024))
-        self.assertEqual(build_compiler.compile_need(str(big)) >> 20, 543)
+        self.assertEqual(build_compiler.compile_need(str(big)) >> 20, 623)
         self.assertEqual(build_compiler.compile_need(str(big), False), 800 << 20)       # (clang, say: none of FASTER)
         small = self.sources(recomp_000='ok')[0]
         self.assertEqual(build_compiler.compile_need(small), 64 << 20)
