@@ -4,11 +4,33 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**R shows the squares in reach again** (both games, with the mod). In a fight **R** marks each square the member whose turn it is can walk to, as in
+DOSBox; here it did nothing. The mod's Loader looks for the key in the PC's own keyboard buffer, which this program left empty. **Dev**: `bda_key` in
+`runtime/bios.c`; `tests/bios_text.c`.
+
+**A new area comes up whole in the wide view** (both games). Its picture stood small in the middle of the screen for a moment before the wide map was
+there, in *Wake of the Ravager* often of the wrong place, and as the party left an area there the old one jumped in size. The last picture now stays until the
+wide map is ready. **Dev**: `between_maps` in `runtime/wide.c`.
+
+**No green shadows as the party enters an area** (*Wake of the Ravager* with the mod). The shadows under the figures were bright green for the first second.
+**Dev**: `shade_new_area` in `runtime/wide.c` has the mod's helper make its shade table again when the area's colors come in.
+
+**The view stays on the party after a way out at the window's edge** (both games). The pointer still lay at the edge from the last click and scrolled the
+new place away, so nobody was in sight. The edge now scrolls again once the pointer has been away from it. **Dev**: `rest_edge` in `runtime/wide.c`.
+
+**A click can take a way out in the map's first row or column** (both games). The games never show those squares, and five ways out lie on them alone, such as
+the one from the tunnel under the Cloud Tops. A click walked the party up to them and no further. Click the last squares you can see and the party goes on out. **Dev**:
+`look_for_way_out`, `wide_way_out` in `runtime/wide.c`.
+
+**The menu button gives way to a doorway** (both games). Where the view can go no further, as in the first room of the Upper Mines, the button lay over the
+doorway, and a click on it opened the inventory. There the button moves to the window's corner. **Dev**: `place_button` in `runtime/wide.c`.
+
 **A right-click on another portrait leaves the character sheet as it is** (both games, with the mod). With the small menu open, the wide inventory kept the
 sheet of the member shown but gave it the other's birthday, class, kit and damage. **Dev**: `sheet_member` and each member's own `attacks` in `runtime/wide_screens.c`.
 
-**The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-c8c28074`, `ds2o-487b05e3`). **Dev**: the lifter keeps a function of its
+**The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-19c2012b`, `ds2o-8d9b896e`). **Dev**: the lifter keeps a function of its
 own where an older helper's list has an entry at the same address (`add_entries` in `tools/lift.py`); the link failed with the name defined twice.
+
 **No MORE arrow when every word is in view** (both games). The wide talk box holds more words a line than the game's own. An arrow for the last
 line of the game's box stood beside a text that was all there, and brought the same words again. Such a text has no arrows now, and a click anywhere goes
 on. Words too long for the box at the usual size, as in a long look at a creature, go in smaller letters, whole; the game's stretched box with
@@ -23,6 +45,7 @@ fighter that had moved no longer stands in it. **Dev**: `window_shade`, `drop_sc
 
 **A window that opens as the party arrives has the game's picture round it** (both games). It stood on black until it was closed, if it came before the
 wide map's first picture, as the loot below Teaquetzl's well did. **Dev**: `wide_background` in `runtime/wide.c`.
+
 **A rest in *Wake of the Ravager* goes dark and light as a whole.** The game fades only the colors of its own small screen, so awnings and walls at the
 sides of the wide view stood bright in the dark; and a rest that ended at another hour showed the old hour's light for a moment. **Dev**:
 `runtime/wide_fade.h`, `fade_map` in `runtime/wide.c`; `tests/wide_fade.c`.
