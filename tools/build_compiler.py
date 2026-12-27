@@ -301,6 +301,16 @@ def gb(n):
     return f'{n / (1 << 30):.1f} GB'
 
 
+def faster_of(cmd):
+    """FASTER, or none of it for a compiler that doesn't know GCC's names (clang stops at an unknown -f option)."""
+    try:
+        asked = subprocess.run(cmd + FASTER + ['-E', '-x', 'c', os.devnull], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               creationflags=NO_WINDOW, env=compiler_env(cmd), timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return FASTER if asked.returncode == 0 else []
+
+
 def compile_gcc(out, cmd, flags, srcs, tmp):
     """GCC: each file on its own, as many at once as the machine has cores and free memory, then the
     link. A file that fails, or runs past COMPILE_LIMIT with others still compiling (short of memory)
@@ -335,6 +345,7 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
     all_size, done_size, file_time = sum(size.values()), 0, 0.0
     say(f'      GCC, up to {jobs} at a time: {len(srcs)} files' + (f', {gb(free)} of memory free' if free else ''))
     initial_cpu = cpu_times() if PROFILE is not None else None
+    faster = faster_of(cmd)
     t0 = last_line = started = time.perf_counter()
     try:
         while pending or running or alone:
@@ -342,7 +353,7 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
             while not running and alone:
                 src = alone.pop()
                 tried_alone.add(src)
-                running.append(start_compile(cmd, flags, out, src, objects[src], opt_of(src)))
+                running.append(start_compile(cmd, flags, out, src, objects[src], opt_of(src), faster))
                 running[-1]['solo'] = True
                 started = running[-1]['started']
             # (nothing else starts while a file runs again alone: that run is its last chance)
@@ -356,7 +367,7 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
                 if now_free is not None and now_free < min(need[src], 512 * MB):
                     break
                 pending.remove(src)
-                running.append(start_compile(cmd, flags, out, src, objects[src], opt_of(src)))
+                running.append(start_compile(cmd, flags, out, src, objects[src], opt_of(src), faster))
                 started = running[-1]['started']
             for r in running:
                 r['beside'] = max(r['beside'], len(running) - 1)
@@ -490,12 +501,12 @@ def lighten_giants(src, obj):
     return copy, len(giants)
 
 
-def start_compile(cmd, flags, out, src, o, opt):
+def start_compile(cmd, flags, out, src, o, opt, faster):
     words = open(o + '.log', 'w')            # (the compiler's own; log() is build.log's)
     path, giants = lighten_giants(src, os.path.dirname(o)) if opt == '-O1' else (src, 0)
     if giants:
         log(f'{os.path.basename(src)}: {giants} routines over {GIANT_FUNCTION // 1000} KB of C at -Og\n')
-    argv = cmd + ['-c', opt] + (FASTER if opt == '-O1' else []) + ['-fno-strict-aliasing'] + flags + ['-o', o, path]
+    argv = cmd + ['-c', opt] + (faster if opt == '-O1' else []) + ['-fno-strict-aliasing'] + flags + ['-o', o, path]
     process = subprocess.Popen(argv, cwd=out, stdout=words, stderr=subprocess.STDOUT,
                                creationflags=NO_WINDOW, env=compiler_env(cmd), **own_group())
     return {'process': process, 'log': words, 'obj': o, 'src': src, 'started': time.perf_counter(),

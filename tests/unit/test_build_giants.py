@@ -64,7 +64,7 @@ class Giants(unittest.TestCase):
         said = []
         with mock.patch.object(build_compiler, 'log', said.append):
             r = build_compiler.start_compile([sys.executable, '-c', 'print("made")'], [], str(self.root), src,
-                                         str(self.obj / 'recomp_006.o'), '-O1')
+                                         str(self.obj / 'recomp_006.o'), '-O1', [])
             self.addCleanup(r['log'].close)
             self.assertEqual(r['process'].wait(60), 0)
         self.assertEqual(said, ['recomp_006.c: 1 routines over 2 KB of C at -Og\n'])
