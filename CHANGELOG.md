@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The wide character sheet's columns stay in line** (both games, with the mod). DEF, REAC, PSI, AGE and the birthday each stood
+right after the field before them, so a longer or shorter number moved the rest of the row sideways from one party member to the
+next. Each now has a place of its own, with room for the widest value. **Dev**: `DEF_X` and the rest in `runtime/wide_screens.c`;
+`tests/wide_sheet.py`.
+
 **A test of the link with the mod**: the checks fail when this program and the Obsidian Edition no longer agree on where the
 helper's header has its fields, what the Loader's private files hold, or which switches it sets (`tests/unit/test_mod_contract.py`,
 no game needed). Such a mismatch showed only in play, as names over figures or the night's colours gone.
