@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A right-click on another portrait leaves the character sheet as it is** (both games, with the mod). With the small menu open, the wide inventory kept the
+sheet of the member shown but gave it the other's birthday, class, kit and damage. **Dev**: `sheet_member` and each member's own `attacks` in `runtime/wide_screens.c`.
+
 **The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-c8c28074`, `ds2o-487b05e3`). **Dev**: the lifter keeps a function of its
 own where an older helper's list has an entry at the same address (`add_entries` in `tools/lift.py`); the link failed with the name defined twice.
 
