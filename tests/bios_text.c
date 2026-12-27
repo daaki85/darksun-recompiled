@@ -33,6 +33,8 @@ const GameDesc *g_game = &game;
 CPU *g_cpu;
 int wide_drawing, g_disc_drive;
 int fight_text_host(void) { return 0; }
+int panel_event_begin(CPU *cpu, int off_log) { return 0; }
+void panel_event_end(CPU *cpu, int was) {}
 const char *g_cd_dir, *g_disc_dir;
 static uint32_t code_base[DS_CODE_N];
 uint32_t *ds_code_base = code_base;
