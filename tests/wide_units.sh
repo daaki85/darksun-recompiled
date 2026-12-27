@@ -44,6 +44,9 @@ cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${P
 "$out/wide_panel_layer"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_look" tests/wide_look.c runtime/conversation_art.c $sdl_libs
 "$out/wide_look"
+# (the creation board's picture kept: neither a window drawn over it nor the map)
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_board" tests/wide_board.c runtime/wide.c runtime/wide_pointer.c runtime/host_names.c $(echo $wide_srcs | sed 's|runtime/wide_screens.c||') $sdl_libs
+"$out/wide_board"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_rim_panel" tests/wide_rim_panel.c $wide_srcs $sdl_libs
 "$out/wide_rim_panel"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_rim_aim" tests/wide_rim_aim.c $wide_srcs $sdl_libs

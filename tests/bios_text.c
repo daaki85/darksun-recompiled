@@ -75,6 +75,7 @@ void host_mouse(int *x, int *y, int *buttons, int *place) { *x = mouse_x; *y = m
 void host_mouse_set(int x, int y) { set_x = x; set_y = y; }
 static int wide, intro_tag = -1;
 int wide_enabled(void) { return wide; }
+void wide_scroll_stop(int *x, int *y) {}
 void wide_cine_pointer(CPU *cpu, uint16_t pos) { intro_tag = pos; }
 void wide_shop_mouse(int *x, int *y, int *buttons) {}
 uint8_t vga_port_in(uint16_t port) { return 0; }

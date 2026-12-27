@@ -1235,9 +1235,10 @@ void wide_cine_pointer(CPU *cpu, uint16_t pos)
     }
 }
 
+/* (in the 4:3 view too, where the game goes on drawing its pointer itself: the shape is for the Loader's pages) */
 void wide_pointer_tag(int on)
 {
-    if (cine_op) return;
+    if (cine_op || !ds) return;
     capturing = on;
     if (on) {
         memset(&stroke, 0, sizeof stroke);
@@ -1257,8 +1258,20 @@ int wide_pointer_pixel(unsigned address, unsigned plane, uint8_t colour)
 {
     if (cine_op == CINE_ERASE) return 1;
     if (cine_op == CINE_DRAW) return wide_pointer_write(&cine_draw, address, plane, colour);
-    return capturing && wide_pointer_write(&stroke, address, plane, colour);
+    return capturing && wide_pointer_write(&stroke, address, plane, colour) && lock;
 }
+
+/* The word where the game menu's click search leaves the number of a button of the mod's (its gamepatch.big_menu),
+ * until the Loader has seen it: 8001h the Journal, 8002h the calendar, 8004h the world map, 8005h the keys. 8003h,
+ * the combat log, opens no page. */
+int wide_page_clicked(void)
+{
+    if (!ds || !g_cpu || !g_game->tsr_cs) return 0;
+    unsigned button = mem_read16(g_cpu, ds, ravager ? 0x1F7E : 0x1CF3);
+    return button >= 0x8001 && button <= 0x8005 && button != 0x8003;
+}
+
+int wide_map_up(void) { return ds && g_cpu && mem_read16(g_cpu, ds, screen_offset) == 1; }
 
 /* The display thread reads this copy under the wide lock. It never walks
  * the VGA planes while the game is updating them. */
@@ -2823,6 +2836,21 @@ static const uint32_t *pointer_palette(void)
 {
     static PointerColours kept;
     return wide_pointer_colours(&kept, &host_pointer, report_palette, host_us()/1000);
+}
+
+void wide_page_pointer(uint32_t *dots, int *dx, int *dy)
+{
+    uint32_t now[256];
+    const uint32_t *colours = now;
+    WidePointer p = lock ? host_pointer : completed;
+    if (lock) colours = pointer_palette();
+    else wide_vga_palette(now);
+    if (!p.have_shape) wide_pointer_initial(&p, colours);
+    for (int y = 0; y < WIDE_POINTER_MAX; y++)
+        for (int x = 0; x < WIDE_POINTER_MAX; x++)
+            dots[y*WIDE_POINTER_MAX + x] = p.mask[y][x] ? colours[p.shape[y][x]] | 0xFF000000u : 0;
+    *dx = p.dx;
+    *dy = p.dy;
 }
 
 /* Headless runs and the game's own snapshots have no SDL window. */

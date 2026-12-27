@@ -25,7 +25,7 @@ WORDS = {
     'Escape': 'escape|clos|game menu', 'I': 'inventory', 'M': 'area map', '1': 'leader', '2': 'leader', '4': 'leader',
     'Tab': 'enemy', 'Shift+Tab': 'enemy', 'Y': r'\byes\b', 'N': r'\bno\b', 'T': 'take all|loot', 'S': 'sell plain gear',
     'F5': 'quick save', 'F2': 'load', 'C': 'spell', 'U': r'\buse\b', 'V': 'character', 'L': 'combat log', 'G': 'guard',
-    'W': 'wait', 'F10': 'take .*back', 'Q': r'\bend\b', 'Return': 'enter|attack', 'Space': 'space|computer control',
+    'W': 'wait', 'F10': 'take .*back', 'Q': r'\bend\b', 'F12': 'frames? a second|fps', 'Return': 'enter|attack', 'Space': 'space|computer control',
 }
 BUTTONS = {
     'A': 'a', 'B': 'b', 'X': 'x', 'Y': 'y', 'LB': 'leftshoulder', 'RB': 'rightshoulder', 'Start': 'start', 'Back': 'back',
@@ -35,6 +35,7 @@ BUTTONS = {
 MOVED = {'L stick', 'R stick', 'D-pad', 'LT'}
 # The manual's names where they aren't those.
 MANUAL = {'Left stick, right stick pressed': 'LS, RS', 'D-pad up, right, left, down': 'Up, Right, Left, Down',
+          'Left stick pressed': 'LS',
           'Left stick': 'L stick', 'Right stick': 'R stick', 'LT held': 'LT'}
 # The mod's sections: where, and whether the right trigger is held.
 SECTIONS = {'ON THE MAP': ('map', 0), 'HOLD RT AND PRESS': ('map', 1), 'IN A FIGHT': ('fight', 0),
@@ -82,9 +83,9 @@ def page():
     """The same from the mod's Keys page."""
     names = {}
     for node in ast.parse(KEYS_PAGE.read_text(encoding='utf-8')).body:
-        if isinstance(node, ast.Assign) and getattr(node.targets[0], 'id', '') in ('PRESSED', 'SAVE', 'CONTROLLER'):
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], 'id', '') in ('PRESSED', 'SAVE', 'FRAMES', 'CONTROLLER'):
             code = compile(ast.Expression(node.value), str(KEYS_PAGE), 'eval')
-            names[node.targets[0].id] = eval(code, {'__builtins__': {}}, names)    # (tuples of words, and those two names)
+            names[node.targets[0].id] = eval(code, {'__builtins__': {}}, names)    # (tuples of words, and those three names)
     return {SECTIONS[heading]: list(lines) for sheet in names['CONTROLLER'] for column in sheet for heading, lines in column}
 
 

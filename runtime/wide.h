@@ -99,6 +99,13 @@ void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const 
 void wide_pointer_tag(int on);
 void wide_game_cells(int *events, int *ix, int *iy, int *mode);
 void wide_cine_pointer(CPU *cpu, uint16_t pos);
+/* The game's pointer as ARGB dots, WIDE_POINTER_MAX each way (0: nothing there), its corner DX, DY from its tip:
+ * for the Loader's pages, with the game's thread parked (calendar.c). */
+void wide_page_pointer(uint32_t *dots, int *dx, int *dy);
+/* 1 between a click on one of the mod's own buttons in the game menu and the Loader's seeing it. */
+int wide_page_clicked(void);
+/* 1 with the map the screen, as the game's own word has it. */
+int wide_map_up(void);
 int wide_pointer_pixel(unsigned address, unsigned plane, uint8_t colour);
 void wide_vga_begin(void);
 void wide_vga_end(void);

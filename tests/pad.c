@@ -129,6 +129,7 @@ int main(void)
     /* the right trigger's second meanings, and a button let go after it ends what it began */
     pad_pretend_axis("righttrigger", 100); run(40);
     press("a", "+Y -Y "); press("b", "+N -N "); press("x", "+T -T "); press("dpup", "+C -C ");
+    press("leftstick", "+F12 -F12 "); press("rightstick", "wheel1 ");     /* (and no zoom out with it) */
     pad_pretend_button("y", 1); run(40); assert(!strcmp(got, "+S "));
     pad_pretend_axis("righttrigger", 0); run(40);
     pad_pretend_button("y", 0); run(40); assert(!strcmp(got, "-S "));
