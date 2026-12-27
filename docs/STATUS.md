@@ -16,9 +16,9 @@ a Linux tarball and a Linux AppImage. Each builds a game from the player's own G
 | | Plays | Played through on the program | Regression cases |
 |---|---|---|---|
 | Shattered Lands (GOG 1.10, `DSUN.EXE` 611,408 bytes) | the intro, menu, character creation, the arena, saving and loading | the arena and the slave pens (the plain game) | intro, menu, start, walk, create, save1-write, save2-load |
-| Shattered Lands with the Obsidian Edition | as above, with the mod's helper, the Loader attached | into the sewers as far as the Tari warren; a rest and a fight at the fountain (29 and 30 November) | mod-recall, mod-spread, mod-done, mod-game-menu, sl-mod-board-spells, sl-mod-board-psionics, sl-mod-board-weapons, sl-mod-board-class-change |
+| Shattered Lands with the Obsidian Edition | as above, with the mod's helper, the Loader attached | into the sewers as far as the Tari warren; a rest and a fight at the fountain (29 and 30 November) | mod-recall, mod-spread, mod-done, mod-game-menu, sl-mod-board-spells, sl-mod-board-psionics, sl-mod-board-weapons, sl-mod-board-class-change, sl-mod-board-psionicist-back |
 | Wake of the Ravager (GOG 1.1, `DSUN.EXE` 634,416 bytes) | the intro, menu, START GAME, the first scene in Tyr, its CD music | the first conversation in Tyr | wotr-intro, wotr-start |
-| Wake of the Ravager with the Obsidian Edition | as above, with the mod's helper | through the Templar quarter to Kalaobuta's fight (30 November) | wotr-mod-start, wotr-mod-recall, wotr-mod-board-spells, wotr-mod-board-psionics, wotr-mod-board-weapons, wotr-mod-board-class-change |
+| Wake of the Ravager with the Obsidian Edition | as above, with the mod's helper | through the Templar quarter to Kalaobuta's fight (30 November) | wotr-mod-start, wotr-mod-recall, wotr-mod-board-spells, wotr-mod-board-psionics, wotr-mod-board-weapons, wotr-mod-board-class-change, wotr-mod-board-psionicist-back |
 | The character transfer (`CHARTRAN.EXE`) | carries a Shattered Lands party into the sequel's roster | the arena party, byte for byte as DOSBox | transfer |
 
 Two kinds of evidence are in the table, and they answer different questions:
