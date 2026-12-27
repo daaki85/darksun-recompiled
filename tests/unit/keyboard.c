@@ -3,6 +3,7 @@
 #include "../../runtime/host.c"
 
 void irq_raise(int irq) { assert(irq == 1); }
+void wide_centre_key(void) {}                    /* (H also brings the wide picture back) */
 
 static void check(SDL_Scancode s, SDL_Keymod mods, unsigned scan, unsigned bios)
 {
