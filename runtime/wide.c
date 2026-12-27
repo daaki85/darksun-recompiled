@@ -3073,16 +3073,17 @@ int wide_zoom_wheel(int steps, int wx, int wy)
  * A game whose walk was never asked for the point (another program's build) is sent on as before: the edge,
  * and after a second's standstill the edge again, five times at most. */
 static struct { int pending, x, y, region, tries, still_x, still_y, turn, pointer, scroll; uint64_t deadline, still_since;
-                int edge_x, edge_y, sent, named, thing, thing_x, thing_y; } rim;
+                int edge_x, edge_y, sent, named, thing, thing_x, thing_y, centred; } rim;
 /* (EDGE: the stand-in pressed. SENT: the walk was given the spot. THING: what is there, or -1, last seen at THING_X,
- * THING_Y; NAMED: clicked by its name.) */
+ * THING_Y; NAMED: clicked by its name. CENTRED: the game's view was sent to the spot in one go, scroll_pass.) */
 
 /* That is a walk's click, out of a fight. A spell, an attack or a look acts on the very spot the game is
  * given: a Conjure Fire Elemental aimed at the outer map came at the view's edge instead. So with another
  * pointer than the walk's, and in a fight with any, the game scrolls first: its point is held at its own
  * screen's edge on the spot's side, as a hand would, till the spot is in the view and the map still. Then
- * the spot itself is clicked, once. */
-enum { WALK_POINTER = 1, SCROLL_STILL_US = 200000 };
+ * the spot itself is clicked, once. With the picture standing still (wide_still.h) the view goes there in one go
+ * instead (scroll_pass), and scrolls only if the main loop hasn't seen to that in half a second. */
+enum { WALK_POINTER = 1, SCROLL_STILL_US = 200000, CENTRED_US = 50000, CENTRE_WAIT_US = 500000 };
 static int pointer_mode(void) { return ds ? mem_read16(g_cpu, ds, ravager ? 0x1440 : 0x11B8) : WALK_POINTER; }
 /* Another pointer taken up since a click made with WAS: the click is dropped, a walk's too (its spot, once in
  * the view, was attacked with the sword a right click had changed the arrow to on the way). 0 is no choice of
@@ -3232,6 +3233,9 @@ static void named_spot(int cam_x, int cam_y, int *x, int *y)
         if (nx >= RIM_IN && ny >= RIM_IN && nx < 320-RIM_IN && ny < 200-RIM_IN && rim_open(nx, ny)) { *x = nx; *y = ny; }
     }
 }
+
+/* The game can be clicked at (X,Y) of its own view: on the map, clear of its icons and boxes. */
+static int in_reach(int x, int y) { return x >= RIM_IN && y >= RIM_IN && x < 320-RIM_IN && y < 200-RIM_IN && rim_open(x, y); }
 
 static int square_open(CPU *cpu, int tx, int ty)
 {
@@ -3422,6 +3426,7 @@ int wide_rim_click(int wx, int wy, int *x, int *y)
             if (rim.thing >= 0) { ThingPlace p = thing_place(things(g_cpu), rim.thing); rim.thing_x = p.x; rim.thing_y = p.y; }
             rim.region = map.region;
             rim.tries = 1;
+            rim.centred = 0;
             rim.edge_x = *x;
             rim.edge_y = *y;
             rim.sent = 0;
@@ -3585,6 +3590,11 @@ static void scroll_pass(CPU *cpu)
     int move = scrolling_by_hand() && scroll_kept(&x, &y, loop_way_x, loop_way_y);
     move = centre && (move || apart);
     if (scrolls) hand_scrolls(); else hand_scrolls_till = 0;
+    /* (a click on somebody beyond the game's view, for its look, talk or weapon: the view goes there in one go) */
+    if (centre && still_on && rim.pending && rim.scroll && !rim.centred && map.region == rim.region && !wide_screen_open()) {
+        rim.centred = 1;
+        if (!in_reach(rim.x - map.camera_x, rim.y - map.camera_y)) { x = rim.x - 160; y = rim.y - 100; move = 1; }
+    }
     overhead_click = 0;
     SDL_UnlockMutex(lock);
     if (!move) return;
@@ -3603,13 +3613,27 @@ static void scroll_pass(CPU *cpu)
     *cpu = saved;
 }
 
+/* The centring asked for by the player: H, or Center in the game menu, with the view on its way to the leader. */
+static uint64_t centre_key;
+static int leader_asked(CPU *cpu)
+{
+    enum { POINT = 4, NEAR_LEADER = 64, ASKED_US = 1000000 };
+    uint64_t now = host_us();
+    if (now - centre_key > ASKED_US && now - wide_menu_seen() > ASKED_US) return 0;
+    unsigned leader = mem_read16(cpu, (uint16_t)(g_game->entry_cs + (ravager ? 0x3C13 : 0x3781)), 0x369);
+    if (leader >= (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX)) return 0;
+    ThingPlace p = thing_place(things(cpu), leader);
+    return abs((int16_t)mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT)) - p.x) <= NEAR_LEADER &&
+           abs((int16_t)mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT + 2)) - p.y) <= NEAR_LEADER;
+}
+
 /* That routine about to centre the view on a point (PORT_WIDE_TEXT 17; at SS:SP+4 its x and y) for the mod's helper, whose
  * drag and whose scrolling in a foe's turn go by it: no further than the picture. The game's own calls are left be: a
  * shot's flight is waited for in its own small view. */
 static void scroll_centre(CPU *cpu)
 {
     enum { POINT = 4, STEP_MOST = 16 };
-    if (overhead_click) { overhead_click = 0; follow_till = host_us() + FOLLOW_US; }
+    if (overhead_click || leader_asked(cpu)) { overhead_click = 0; follow_till = host_us() + FOLLOW_US; }
     if (!g_game->tsr_cs || mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + 2)) != g_game->tsr_code || !scrolling_by_hand()) return;
     int x = (int16_t)mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT)) - 160;
     int y = (int16_t)mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT + 2)) - 100;
@@ -3651,8 +3675,8 @@ static void drag_moved(int x, int y)
     held_map.was_x = x; held_map.was_y = y;
 }
 
-/* The player asks to see what the game shows (Space: its view on whoever leads or acts). */
-void wide_follow(void) { follow_till = host_us() + FOLLOW_US; }
+/* H: leader_asked. */
+void wide_centre_key(void) { centre_key = host_us(); }
 
 void wide_drag_end(void)
 {
@@ -3845,13 +3869,15 @@ int wide_rim_follow(int *x, int *y)
         follow_thing();
         int nx = rim.x - map.camera_x, ny = rim.y - map.camera_y, at_x, at_y;
         if (rim.named) named_spot(map.camera_x, map.camera_y, &nx, &ny);
-        int open = nx >= RIM_IN && ny >= RIM_IN && nx < 320-RIM_IN && ny < 200-RIM_IN && rim_open(nx, ny);
+        int open = in_reach(nx, ny);
         if (rim.scroll) {
             int moved = map.camera_x != rim.still_x || map.camera_y != rim.still_y;
             if (moved) { rim.still_x = map.camera_x; rim.still_y = map.camera_y; rim.still_since = now; }
-            if (open) { *x = nx; *y = ny; } else scroll_point(nx, ny, x, y);
+            if (open) { *x = nx; *y = ny; }
+            else if (still_on && !rim.centred && now - rim.still_since < CENTRE_WAIT_US) { *x = rim.edge_x; *y = rim.edge_y; }
+            else scroll_point(nx, ny, x, y);
             click = 2;
-            if (open && now - rim.still_since > SCROLL_STILL_US) { click = 1; rim.pending = 0; }
+            if (open && now - rim.still_since > (rim.centred ? CENTRED_US : SCROLL_STILL_US)) { click = 1; rim.pending = 0; }
             else if (now - rim.still_since > 1000000) click = rim.pending = 0;      /* (as far as the map goes) */
             if (stats && !rim.pending) fprintf(stderr, "[wide-rim] scrolled to camera %d,%d: %s %d,%d\n",
                                                map.camera_x, map.camera_y, click ? "click" : "out of reach", nx, ny);

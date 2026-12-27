@@ -76,8 +76,11 @@ int wide_aside_point(int wx, int wy, int *x, int *y);
  * wheel held follows it there); 0 off the map (a window open, a full screen). */
 int wide_drag_point(int wx, int wy, int *x, int *y);
 void wide_drag_end(void);
-/* Space pressed: the wide picture, which stands still while the game moves its own view in it, goes to that view. */
-void wide_follow(void);
+/* H pressed: the wide picture, which stands still while the game moves its own view in it, goes along with that view to
+ * the leader. */
+void wide_centre_key(void);
+/* When the game menu was last seen open (host_us; its Center does what H does). */
+uint64_t wide_menu_seen(void);
 /* The game's point its main loop reads to scroll the map from its screen's edge: off the edge where the wide picture
  * has no further to go. */
 void wide_scroll_stop(int *x, int *y);

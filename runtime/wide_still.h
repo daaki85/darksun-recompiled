@@ -20,7 +20,7 @@ typedef struct {
 } StillView;
 
 /* What moved the game's view since the last redraw: a new area, the player's scrolling or drag, their wish to see what
- * the game shows (Space, a click on the overhead map), or the game itself. */
+ * the game shows (H, Center in the game menu, a click on the overhead map), or the game itself. */
 typedef enum { STILL_GAME, STILL_AREA, STILL_HAND, STILL_FOLLOW } StillWhy;
 
 static inline int still_way(int from, int to, uint64_t gone)

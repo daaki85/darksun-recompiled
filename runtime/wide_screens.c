@@ -533,6 +533,8 @@ static void read_menu_line(CPU *cpu,unsigned ds,unsigned at,char out[52])
 }
 
 enum { MENU_WINDOW=10500, OPTIONS_WINDOW=16500 };   /* the game menu; the options it opens */
+static uint64_t menu_seen;                          /* when it was last found open */
+uint64_t wide_menu_seen(void) { return menu_seen; }
 static PanelRect menu_box;                          /* the menu's, while the game's screen still has it drawn */
 enum { LOOK_WINDOW=3020, LOOK_SIZE=700 };
 static char look_text[LOOK_SIZE],look_details[LOOK_SIZE];
@@ -856,7 +858,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
              * creature looked at, drawn dark and back, showed as a strip beside the box) */
             windows.bare[windows.count]=each.id==LOOK_WINDOW;
             windows.over_hud[windows.count]=each.id==MENU_WINDOW;
-            if (each.id==MENU_WINDOW) menu_box=each.box;
+            if (each.id==MENU_WINDOW) { menu_box=each.box; menu_seen=host_us(); }
             if (creation_window(each.id)) {
                 board_up=1;
                 board_top|=!i;
