@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The mouse pointer is back over a level-up's windows, and they are smaller** (both games, wide view). CHOOSE A SPELL, the psionic powers and
+the dual-class choice were drawn at up to 8 times the game's size over the map. The pointer is drawn at 5 times at most, so it was missing there:
+a spell lit up with nothing to show why. They now have the size and place they have in character creation, at any zoom of the map, and the pointer
+with them. **Dev**: `window_zoom` is gone from `runtime/wide_windows.c`; `tests/wide_level_up.c`; [WIDE-SCREENS](docs/WIDE-SCREENS.md#the-learn-train-and-dual-class-windows).
+
 **A test of the link with the mod**: the checks fail when this program and the Obsidian Edition no longer agree on where the
 helper's header has its fields, what the Loader's private files hold, or which switches it sets (`tests/unit/test_mod_contract.py`,
 no game needed). Such a mismatch showed only in play, as names over figures or the night's colours gone.

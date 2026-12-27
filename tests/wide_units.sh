@@ -51,6 +51,9 @@ cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${P
 # (a window closed while its script goes on: the last canvas stays till the map is back)
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_window_closing" tests/wide_window_closing.c runtime/wide_pointer.c runtime/host_names.c $wide_srcs $sdl_libs
 "$out/wide_window_closing"
+# (a level-up's windows over the map: creation's size, and the pointer drawn over them)
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_level_up" tests/wide_level_up.c runtime/wide_pointer.c runtime/host_names.c $wide_srcs $sdl_libs
+"$out/wide_level_up"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_panel_ground" tests/wide_panel_ground.c $wide_srcs $sdl_libs
 "$out/wide_panel_ground"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_panel_rows" tests/wide_panel_rows.c $wide_srcs $sdl_libs
