@@ -17,6 +17,7 @@
 #include "desert.h"
 #include "titlebar.h"
 #include "pad.h"
+#include "loader_files.h"
 #include <SDL_shape.h>
 
 #define PICK_W 684
@@ -831,8 +832,8 @@ static void ask_draw(SDL_Renderer *r, SDL_Texture *art, const char *game, int mo
 /* The window of a question or a message: LABELS[0..K-1] from the right, [0] lit at the start, or the first of LIST's
  * rows, which are K and on. Returns the button chosen (clicked, or Return with it lit), ESC for Escape or the window closed,
  * -1 when no window could be made. DS_DIALOG_SHOT=<file.bmp> saves the first picture and closes
- * with [0] (tests, and the pictures in the docs). */
-static int dialog(const char *game, int mod, const char *title, const char *body, const char *const *labels, int k, int esc, AskList list)
+ * with [0] (tests, and the pictures in the docs). A QUESTION closes with ESC when the Loader's files won't come. */
+static int dialog(const char *game, int mod, const char *title, const char *body, const char *const *labels, int k, int esc, AskList list, int question)
 {
     AskLine l[ASK_MAX_LINES];
     int n = ask_lines(body, l), gaps = 0;
@@ -841,8 +842,10 @@ static int dialog(const char *game, int mod, const char *title, const char *body
     if (SDL_Init(SDL_INIT_VIDEO) != 0) fprintf(stderr, "[ask] SDL's video: %s\n", SDL_GetError());
     /* Above every other window, and given the keyboard: started by the Obsidian Edition's Loader, it
      * opened behind the Loader's window, which Windows keeps in front of a newcomer (2026-12-05). The
-     * hint (SDL 2.24 on, by name for older headers) has SDL take the foreground from the Loader. */
-    SDL_SetHint("SDL_HINT_FORCE_RAISEWINDOW", "1");
+     * hint (SDL 2.24 on, by name for older headers) has SDL take the foreground from the Loader. Not while the Loader
+     * is making files: SDL ties this thread's input to the front window's, whose thread answers nothing then, and this
+     * window would stand still until the files were made. The Loader has let this program come to the front instead. */
+    SDL_SetHint("SDL_HINT_FORCE_RAISEWINDOW", loader_files() ? "1" : "0");
     SDL_Window *w = stone_window("Dark Sun Recompiled", ASK_W, h, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_ALWAYS_ON_TOP, 0);
     if (!w) { fprintf(stderr, "[ask] no window (%s)\n", SDL_GetError()); return -1; }
     static DragFrame drag;
@@ -870,6 +873,7 @@ static int dialog(const char *game, int mod, const char *title, const char *body
     const PadLook pad = {0};
     while (chosen == -2) {
         SDL_Event ev;
+        if (question && loader_files() < 0) { chosen = esc; break; }
         if (!pad_wait(w, &pad, &ev, 250)) continue;  /* (an empty wait: issue #49, as the picker) */
         switch (ev.type) {
         case SDL_QUIT: chosen = esc; break;
@@ -937,7 +941,7 @@ int picker_ask(const char *game, int mod, const char *title, const char *body, c
 {
     const char *labels[3] = { yes, both ? both : no, no };   /* (from the right: yes, both, no) */
     int k = both ? 3 : 2;
-    int c = dialog(game, mod, title, body, labels, k, k - 1, (AskList){0});
+    int c = dialog(game, mod, title, body, labels, k, k - 1, (AskList){0}, 1);
     if (c < 0) return -1;
     int answer = c == 0 ? 1 : c == k - 1 ? 0 : 2;
     fprintf(stderr, "[ask] %s\n", answer == 2 ? both : answer ? yes : no);
@@ -948,7 +952,7 @@ int picker_ask(const char *game, int mod, const char *title, const char *body, c
 int picker_keep(const char *game, int mod, const char *title, const char *body, const char *keep, const char *anyway)
 {
     const char *labels[2] = { keep, anyway };
-    int c = dialog(game, mod, title, body, labels, 2, 0, (AskList){0});
+    int c = dialog(game, mod, title, body, labels, 2, 0, (AskList){0}, 0);
     if (c >= 0) fprintf(stderr, "[ask] %s\n", labels[c]);
     return c;
 }
@@ -961,7 +965,7 @@ int picker_keep(const char *game, int mod, const char *title, const char *body, 
 int picker_tell(const char *game, int mod, const char *title, const char *body, const char *extra)
 {
     const char *labels[2] = { "OK", extra };
-    int c = dialog(game, mod, title, body, labels, extra ? 2 : 1, 0, (AskList){0});
+    int c = dialog(game, mod, title, body, labels, extra ? 2 : 1, 0, (AskList){0}, 0);
     return c < 0 ? -1 : c == 1;
 }
 
@@ -970,7 +974,7 @@ int picker_tell(const char *game, int mod, const char *title, const char *body, 
 int picker_list(const char *game, int mod, const char *title, const char *body, const PickEntry *e, int n)
 {
     const char *labels[1] = { "Back" };
-    int c = dialog(game, mod, title, body, labels, 1, 0, (AskList){ e, n, 0 });
+    int c = dialog(game, mod, title, body, labels, 1, 0, (AskList){ e, n, 0 }, 0);
     fprintf(stderr, "[list] %s\n", c < 0 ? "no window" : c ? e[c - 1].note : "Back");
     return c < 0 ? -2 : c - 1;
 }
@@ -1103,6 +1107,7 @@ void meter_update(BuildMeter *m, const char *line)
     SDL_Event e;
     int redraw = 0;
     const PadLook pad = {0};
+    loader_files();                             /* (seen while it can be: the Loader may end before the build does) */
     while (pad_poll(m->window, &pad, &e)) {
         if (e.type == SDL_QUIT || (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) ||
             (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_CLOSE))

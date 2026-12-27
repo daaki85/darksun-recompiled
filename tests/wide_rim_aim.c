@@ -269,6 +269,10 @@ static void scrolled_apart(void)
     mem_write16(&cpu, DATA, camera, 1000); mem_write16(&cpu, DATA, camera+2, 640);
     assert(picture_camera(&cpu, &x, &y) && x == 800 && y == 600);
 
+    /* H by the map's foot leaves the picture's camera beyond where the picture goes: scrolling starts from its real place */
+    still.x = r.x1 + 80; still.y = r.y1 + 80; still_within(); assert(still.x == r.x1 && still.y == r.y1);
+    still.x = 800; still.y = 600; still_within(); assert(still.x == 800 && still.y == 600);
+
     /* the right edge: it is the picture that must not have met the map's edge, not the game's view */
     mouse_wx = WIDE_OUTPUT_W-1; mouse_wy = 500;
     mem_write16(&cpu, DATA, camera, r.x1);
