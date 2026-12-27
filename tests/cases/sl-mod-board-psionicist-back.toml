@@ -1,0 +1,11 @@
+# A psionicist taken back on the creation board (Daaki, 2026-12-27): a dwarf fighter/psionicist, the
+# psionicist clicked off. All three disciplines stood out of use with none marked, so no discipline
+# could be picked and DONE never lit. They must be free to click (74 s), and TELEPATHY then marked
+# alone, with DONE in use (80 s). The mod's cr_blank_psi_disc.
+game = "ds1o"
+seconds = 83
+input = "20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 40:move=160,90 41:click=160,90 50:rclick=65,55 53:move=130,57 55:click=130,57 58:move=72,46 59:click=72,46 61:click=72,46 64:move=250,29 65:click=250,29 67:move=250,53 68:click=250,53 71:click=250,53 72:move=200,100 75:move=250,122 76:click=250,122 78:move=200,100"
+screen = [ { at = 74, ref = "freed", min_colours = 40, tolerance = 0.002 }, { at = 81, ref = "telepathy", min_colours = 40, tolerance = 0.002 } ]
+keeps = ["CHARSAVE.GFF"]
+creation_index = true
+env = { DS_WIDE = "1" }
