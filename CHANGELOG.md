@@ -4,6 +4,14 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A game's first build takes half the time, and much less on a computer with little memory free** (both games). On four cores here,
+*Shattered Lands* with the mod went from 3:08 to 1:36 and *Wake of the Ravager* with it from 2:39 to 1:38. On a ROG Ally it had taken 14 minutes,
+because the builder compiled one file at a time from start to end. It had counted how many of the biggest files would fit in the free memory, once, and with
+less than about 6 GB free the answer was one. Now it asks again as each file ends, and 5 GB holds nine at a time. The files are smaller too, and
+the compiler no longer spends minutes on empty data that old lists had named as routines. A game already built is not built again.
+**Dev**: `compile_gcc` and `FASTER` in `tools/build_game.py` (peak memory a file 0.3 GB, not up to 7); `in_files` in `tools/lift.py` (400 KB of C a
+file) and its lookup for `inside.txt`, 35 s down to 4; `EMPTY` in `tools/find_funcs.py` and `tools/lift_drivers.py`; `tests/unit/test_empty_data.py`.
+
 ## 0.3.0 alpha (26 December 2026; for Obsidian Edition 3.0.0)
 
 **The Linux downloads start on an ordinary desktop.** They carry SDL2, but the copy they had was Ubuntu's, and that one doesn't load unless a

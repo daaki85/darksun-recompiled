@@ -192,16 +192,36 @@ class Compile(unittest.TestCase):
         with mock.patch.object(build_game, 'free_memory', return_value=600 << 20), \
                 mock.patch.object(build_game, 'start_compile', counted):
             self.compile(srcs)
-        self.assertTrue(any('GCC 1 at a time, not 4' in s for s in self.said), self.said)
         self.assertEqual(most[0], 1)
+
+    def test_one_big_file_does_not_hold_the_small_ones_to_one_at_a_time(self):
+        """The number at once was the count of the BIGGEST files that fit, kept to the end: a handheld with
+        5 GB free compiled 67 files one after another (Daaki's ROG Ally, 2026-12-27)."""
+        srcs = self.sources(recomp_000='sleep 0.6', **{f'recomp_{i:03}': 'sleep 0.6' for i in range(1, 9)})
+        need = {src: (900 if src == srcs[0] else 100) << 20 for src in srcs}
+        running, most = [], [0]
+        start = build_game.start_compile
+
+        def counted(*a):
+            r = start(*a)
+            running.append((r['process'], a[3]))
+            now = [src for p, src in running if p.poll() is None]
+            most[0] = max(most[0], len(now))
+            self.assertLessEqual(sum(need[src] for src in now) >> 20, 1000 if len(now) > 1 else 900)
+            return r
+        # 1,250 MB free: 1,000 of it to use. The big file with one small one, then four small ones.
+        with mock.patch.object(build_game, 'free_memory', return_value=1250 << 20), \
+                mock.patch.object(build_game, 'compile_need', need.get), \
+                mock.patch.object(build_game, 'start_compile', counted):
+            self.compile(srcs)
+        self.assertEqual(most[0], 4)
 
     def test_the_need_of_a_file(self):
         big = self.root / 'drv_11.c'
         big.write_bytes(b' ' * (800 * 1024))
-        self.assertEqual(build_game.compile_need(str(big), True), 2000 << 20)
-        self.assertEqual(build_game.compile_need(str(big), False), 800 << 20)
+        self.assertEqual(build_game.compile_need(str(big)), 800 << 20)
         small = self.sources(recomp_000='ok')[0]
-        self.assertEqual(build_game.compile_need(small, False), 256 << 20)
+        self.assertEqual(build_game.compile_need(small), 256 << 20)
 
 
 if __name__ == '__main__':

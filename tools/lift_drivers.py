@@ -23,7 +23,7 @@ from dsimage import Decoder, OpType        # noqa: E402  (sets up pcrecomp's pat
 import gff                                 # noqa: E402
 import lift16                              # noqa: E402
 from lift16 import Lifter                  # noqa: E402
-from find_funcs import Finder              # noqa: E402
+from find_funcs import EMPTY, Finder       # noqa: E402
 
 SIG_LEN = 256          # bytes compared to recognise a loaded driver
 
@@ -74,7 +74,9 @@ def lift_driver(cid, blob, out):
     # A driver is small and all code, so every immediate that decodes as an
     # instruction is tried as an entry too: that is how its interrupt handler
     # (`mov ax, handler` stored into the vector table) and the routines it
-    # picks by register are found. A false entry is a function nothing calls.
+    # picks by register are found. A false entry is a function nothing calls, and one that runs on
+    # through a stretch of zeros is the driver's data (its body dropped, below): several of those
+    # were 330 KB of C each, and took GCC longer than the rest of their driver.
     dec = img.decode_at
     for lin in list(f.entries):
         pass
@@ -91,6 +93,8 @@ def lift_driver(cid, blob, out):
         funcs = {}
         for lin in sorted(f.entries):
             body, calls = f.body(lin, 0)
+            if f.why[lin] != 'table' and any(blob[ip:ip + EMPTY] == bytes(EMPTY) for ip in body['ips']):
+                continue
             funcs[lin] = body
             for c in calls:
                 if c < len(blob):
