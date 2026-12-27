@@ -21,6 +21,15 @@ static void turn(int who) { mem_write16(&cpu, DATA, ravager ? 0x426D : 0x4979, w
 static void fight(int on) { mem_write16(&cpu, DATA - (ravager ? 0x47E0 - 0x3C10 : 0x4356 - 0x377E), 0x19, on); }
 static int follow(int *x, int *y, int ms) { clock_us += ms*1000; return wide_rim_follow(x, y); }
 
+/* The game's finder (asked about its view's corner) and its count of squares, as pointer_beyond calls them. */
+static int guest_squares;
+static void finder_or_count(CPU *c)
+{
+    int corner = !mem_read16(c, c->ss, c->sp+8) && !mem_read16(c, c->ss, c->sp+10);
+    if (corner && mem_read16(c, c->ss, c->sp+4)) { mem_write16(c, DATA, ravager ? 0x656F : 0x57C8, 5); c->ax = 7; }
+    else c->ax = guest_squares;
+}
+
 /* A click at window point 1800,400, right of the view: 1 when the game's edge is clicked at once. */
 static int click(void)
 {
@@ -128,21 +137,33 @@ static void walked_there(void)
     picture.texts.slot[1].number = 0;
     assert(!point_hand(0, 0) == 0 && point_hand(820, 372) == (POINT_HAND | 205 << 16 | 93 << 24));
 
-    /* What the pointer looks like out there is asked about the spot under the hand, not its stand-in at the edge. */
+    /* What the pointer looks like out there is asked about the spot under the hand, not its stand-in at the edge, and
+     * the finder it asks answers with who is there: nobody when they are too far to be looked at. */
     map.camera_x = cam_x; mouse_known = 1; mouse_wx = 1800; mouse_wy = 400;
-    for (int beside = 0; beside < 2; beside++) {                        /* (a wall there, then somebody in front of it) */
-        mem_write8(&cpu, DATA, person, beside ? 0x10 : 0xFF);
-        mem_write16(&cpu, DATA, person+3, spot_x-8);
-        for (int stands_in = 0; stands_in < 2; stands_in++) {
-            given = stands_in ? GIVEN_STAND_IN : 0;
-            mem_write16(&cpu, cpu.ss, 0x104, 300); mem_write16(&cpu, cpu.ss, 0x106, 70);
-            pointer_beyond(&cpu);
-            x = (int16_t)mem_read16(&cpu, cpu.ss, 0x104); y = (int16_t)mem_read16(&cpu, cpu.ss, 0x106);
-            if (!stands_in) assert(x == 300 && y == 70);
-            else if (!beside) assert(x == spot_x - cam_x && y == spot_y - cam_y);
-            else assert(x > 319 && square_open(&cpu, (x + cam_x) >> 4, (y + cam_y) >> 4));
+    CPU before = cpu;
+    cpu.ds = DATA; guest_routine = finder_or_count;
+    for (int look = 0; look < 2; look++) for (int stands_in = 0; stands_in < 2; stands_in++) for (guest_squares = 20; guest_squares < 22; guest_squares++) {
+        pointer(look ? 2 : 4);
+        given = stands_in ? GIVEN_STAND_IN : 0;
+        mem_write16(&cpu, cpu.ss, 0x104, 300); mem_write16(&cpu, cpu.ss, 0x106, 70);
+        mem_write16(&cpu, DATA, ravager ? 0x656F : 0x57C8, 77);
+        uint16_t sp = cpu.sp;
+        pointer_beyond(&cpu);
+        assert(cpu.sp == sp && mem_read16(&cpu, DATA, ravager ? 0x656F : 0x57C8) == 77);
+        x = (int16_t)mem_read16(&cpu, cpu.ss, 0x104); y = (int16_t)mem_read16(&cpu, cpu.ss, 0x106);
+        if (stands_in) assert(x == spot_x - cam_x && y == spot_y - cam_y);
+        else assert(x == 300 && y == 70);
+        for (int other = 1; other >= 0; other--) {                      /* (some other point first: the finder's own) */
+            uint16_t ask[6] = { 0, 0, 0, 0, (uint16_t)(x + other), (uint16_t)y };
+            for (int i = 6; i--; ) push16(&cpu, ask[i]);
+            cpu.ax = 1234;
+            assert(wide_far_thing(&cpu) == (stands_in && !other));
+            assert(cpu.ax == (!stands_in || other ? 1234 : look && guest_squares > 20 ? 0xFFFF : 7));
+            assert(!wide_far_thing(&cpu) || other);                     /* (once) */
+            cpu.sp = sp;
         }
     }
+    cpu = before; pointer(1);
     given = 0; mouse_known = 0;
     mem_write8(&cpu, DATA, person, 0xFF);
 }

@@ -2115,6 +2115,7 @@ void wide_text_event(CPU *cpu,int kind)
     if (wide_drawing) return;
     if (kind==11) { refresh_buyback(cpu); return; }
     if (kind==16) { scroll_pass(cpu); return; }
+    if (kind==15) { pointer_beyond(cpu); return; }
     game_lock(__func__);
     if (kind==5) {
         shop_base=code_key(cpu->cs,0);   /* (cs is the module's name since #172: never cs*16) */
@@ -2131,7 +2132,6 @@ void wide_text_event(CPU *cpu,int kind)
     else if (kind==7) shelf_read_quote(cpu,ds,ravager,&shown);
     else if (kind==8) shop_total=mem_read16(cpu,cpu->ss,cpu->bp-2);
     else if (kind==14) walk_beyond(cpu);
-    else if (kind==15) pointer_beyond(cpu);
     else if (kind==17) scroll_centre(cpu);
     else wide_screen_text(cpu,kind);
     SDL_UnlockMutex(lock);
@@ -3141,18 +3141,89 @@ static int open_spot(CPU *cpu, int *x, int *y)
     return best >= 0;
 }
 
-/* The game's routine that chooses the pointer's picture for a point of the screen (PORT_WIDE_TEXT 15; at SS:SP+4 its
- * x and y): with a stand-in at the view's edge it said "no way" of a wall there while the hand was on clear floor
- * beyond. It is given the spot under the hand; over a person or a thing out there, the floor beside it. */
+/* What the pointer is on beyond the game's view, for the game's routine that chooses its picture: that routine asks its
+ * finder (the thing at a point of the screen), which knows the game's own view only and said nobody was there, so the
+ * look pointer kept its ring over people the party could look at. */
+enum { NO_THING = 0xFFFF, LOOK_POINTER = 2, LOOK_SQUARES = 20 };
+static struct { int asked; uint16_t x, y, thing; } far_thing;
+
+/* A far routine of the game called with N words, the first pushed last; its AX. */
+static uint16_t ask_game(CPU *cpu, uint32_t file_place, const uint16_t *word, int n)
+{
+    recomp_fn routine = dispatch_lookup(g_game->entry_cs*16u + file_place);
+    if (!routine) return NO_THING;
+    CPU saved = *cpu;
+    while (n--) push16(cpu, word[n]);
+    push16(cpu, saved.cs);
+    push16(cpu, 0xffff);
+    routine(cpu);
+    uint16_t answer = cpu->ax;
+    *cpu = saved;
+    return answer;
+}
+
+/* The thing at map spot (X,Y) by the game's own finder, its view put with the spot in its corner for this once: there,
+ * since the mod's helper looks at the same point for a name Alt shows in the real view. The finder leaves the bounds of
+ * the view it was given (four words) and which entries of the draw list are in it (two): put back. */
+static uint16_t find_there(CPU *cpu, int x, int y)
+{
+    static const uint16_t left[2][6] = { {0x5744, 0x5746, 0x5748, 0x574A, 0x57C8, 0x57CA}, {0x6563, 0x6565, 0x6567, 0x6569, 0x656F, 0x6571} };
+    uint16_t was[6], ask[4] = { (uint16_t)x, (uint16_t)y, 0, 0 };
+    for (int i = 0; i < 6; i++) was[i] = mem_read16(cpu, ds, left[ravager][i]);
+    uint16_t found = ask_game(cpu, ravager ? 0x24BBD : 0x20752, ask, 4);
+    for (int i = 0; i < 6; i++) mem_write16(cpu, ds, left[ravager][i], was[i]);
+    return found;
+}
+
+/* How far thing N is from the party's leader in squares, as the game counts for TOO FAR AWAY. */
+static int squares_off(CPU *cpu, unsigned n)
+{
+    unsigned leader = mem_read16(cpu, (uint16_t)(g_game->entry_cs + (ravager ? 0x3C13 : 0x3781)), 0x369), at = ravager ? 0x0A : 0x09;
+    uint16_t from = thing_at(things(cpu), leader), to = thing_at(things(cpu), n);
+    uint16_t ask[4] = { (uint16_t)(mem_read16(cpu, ds, from+at) >> 4), (uint16_t)(mem_read16(cpu, ds, from+at+2) >> 4),
+                        (uint16_t)(mem_read16(cpu, ds, to+at) >> 4), (uint16_t)(mem_read16(cpu, ds, to+at+2) >> 4) };
+    return (int16_t)ask_game(cpu, ravager ? 0xB0BC : 0x898C, ask, 4);
+}
+
+/* That routine entered (PORT_WIDE_TEXT 15; at SS:SP+4 the point's x and y): with a stand-in at the view's edge it said
+ * "no way" of a wall there while the hand was on clear floor beyond. It is given the spot under the hand, and its
+ * finder's answer is made ready (wide_far_thing). The rest is the routine's own: walls between, what can be used, a
+ * weapon's reach. It has no word on the distance, which can't be too far in its own view: over somebody too far to be
+ * looked at, the answer is nobody. */
 static void pointer_beyond(CPU *cpu)
 {
     enum { POINT = 4 };
-    if (given != GIVEN_STAND_IN || !mouse_known || !map.ready || fallback || fight_on()) return;
-    if (mouse_wx < 0 || mouse_wy < 0 || mouse_wx >= WIDE_OUTPUT_W || mouse_wy >= WIDE_OUTPUT_H) return;
+    far_thing.asked = 0;
+    if (cpu->ds != ds) return;
+    game_lock(__func__);
+    int beyond = given == GIVEN_STAND_IN && mouse_known && map.ready && !fallback &&
+                 mouse_wx >= 0 && mouse_wy >= 0 && mouse_wx < WIDE_OUTPUT_W && mouse_wy < WIDE_OUTPUT_H;
     int x = world_left + zoom_to_crop(mouse_wx, zoom), y = world_top + zoom_to_crop(mouse_wy, zoom);
-    if (thing_over(cpu, x, y) >= 0) open_spot(cpu, &x, &y);
-    mem_write16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT), (uint16_t)(x - (int16_t)mem_read16(cpu, ds, camera)));
-    mem_write16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT + 2), (uint16_t)(y - (int16_t)mem_read16(cpu, ds, camera+2)));
+    int named = beyond ? named_at(mouse_wx, mouse_wy) : -1;
+    SDL_UnlockMutex(lock);
+    if (!beyond) return;
+    uint16_t thing = named >= 0 ? (uint16_t)named : find_there(cpu, x, y);
+    if (thing != NO_THING && pointer_mode() == LOOK_POINTER && squares_off(cpu, thing) > LOOK_SQUARES) thing = NO_THING;
+    /* (a bed or a haystack is nobody to the finder: a walk clicked there goes to the floor beside it) */
+    if (thing == NO_THING && pointer_mode() == WALK_POINTER && thing_over(cpu, x, y) >= 0) open_spot(cpu, &x, &y);
+    far_thing.x = (uint16_t)(x - (int16_t)mem_read16(cpu, ds, camera));
+    far_thing.y = (uint16_t)(y - (int16_t)mem_read16(cpu, ds, camera+2));
+    far_thing.thing = thing;
+    far_thing.asked = 1;
+    mem_write16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT), far_thing.x);
+    mem_write16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT + 2), far_thing.y);
+}
+
+/* The game's finder entered (at SS:SP+4 the camera's x and y and the point's): 1 when the pointer's routine asks about
+ * the spot it was given above, with the answer in AX, and the finder returns at once. */
+int wide_far_thing(CPU *cpu)
+{
+    enum { POINT = 8 };
+    if (!far_thing.asked || cpu->ds != ds || mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT)) != far_thing.x ||
+        mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT + 2)) != far_thing.y) return 0;
+    far_thing.asked = 0;
+    cpu->ax = far_thing.thing;
+    return 1;
 }
 
 /* The game's routine that sends a member to a point of the screen, about to read it (PORT_WIDE_TEXT 14; at SS:SP+4
