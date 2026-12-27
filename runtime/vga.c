@@ -433,7 +433,10 @@ void vga_render(uint32_t *rgba, int *w, int *h)
         }
     }
     *w = W; *h = H;
-    if (!live_chain4()) panel_overlay(rgba, W, H, pal);
+    if (!live_chain4()) {
+        wide_texts_overlay(rgba, W, H, pal);
+        panel_overlay(rgba, W, H, pal);
+    }
 }
 
 /* For panel.c: whether the byte of the planes at screen pixel (x, y) of the picture vga_render

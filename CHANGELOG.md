@@ -8,6 +8,12 @@ What changed, newest first. The dates are the commits'.
 somebody. In a window the program took such a click for the start of a drag and moved the window. With the mod the title bar alone moves it now; without the mod
 Alt and a drag still does. On a controller: LT held, then A on the name. **Dev**: `alt_plays` in `runtime/titlebar.h`, `game_hit` in `runtime/picker.c`; `tests/titlebar.c`;
 entry lists for the mod's new helpers (`ds1o-0c161e3c`, `ds2o-f45a1c08`).
+**The words over figures in a fight are whole** (both games, with the mod; Daaki). "Miss", a spell's name, the chance to hit and
+the count of attacks of opportunity are drawn over the whole map now, as the combat log is. They were cut where the game's own
+small screen has its boxes, went away while the map moved, stayed hidden with a figure behind the log, and left letters behind
+that the next one lay on. Now each stays with its figure as the map scrolls and zooms, and in a fight it moves beside the log, a portrait or
+another word that is in its way. How long they stay is the same. **Dev**: `runtime/fight_text.c`, `draw_texts` in `runtime/wide.c`,
+`host_labels` in `tools/build_image.py`, the guard in `tools/lift.py`; `DS_FIGHT_TEXT=0`; `tests/fight_text.c`.
 
 ## 0.3.1 alpha (27 December 2026; for Obsidian Edition 3.0.1)
 
