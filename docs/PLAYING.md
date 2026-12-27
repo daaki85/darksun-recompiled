@@ -486,7 +486,8 @@ music and without the CD's speech and scenes.)
   to 80 squares, round what is in the way (a closed area stops it as in the game; until 0.3.0 the party
   went to the edge of that view first, and a wall there gave NO PATH FROM HERE). With the Obsidian
   Edition, **Alt** rings and names what can be used all over the picture, and a click on a far name goes to
-  its thing. The look pointer reaches 20 squares, and not through walls, as in the original. A right click there changes the pointer's mode, as
+  its thing. The look pointer reaches 20 squares, and not through walls, as in the original; it has its red
+  ring over whatever it can't reach. A right click there changes the pointer's mode, as
   on the original view. From 0.3.0: in a fight, or with a spell, a shot or the look pointer, the map scrolls
   until the spot is in the game's view, and then the click lands there. Inventory, shops and
   conversations have wide layouts of their own, and with the Obsidian Edition so does character

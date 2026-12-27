@@ -9,6 +9,8 @@ computer's stood, and follow a click in the game menu at once. The menu stays un
 few seconds on a slow computer. **Dev**: `calendar_awaited`, `point` in `runtime/calendar.c`, `wide_page_pointer`, `wide_page_clicked` in
 `runtime/wide.c`; `[page] up N ms after the click` in dsun.log; `tests/calendar.c`.
 
+**Tests**. The standalone BIOS test builds again and checks the wide map's scroll stop and distant pointer lookup.
+
 **Scrolling stops at the map's edge** (both games). Zoomed out, the picture stood still at the map's edge while the game scrolled on unseen, and
 scrolling back did nothing for up to a second and a half. Now the map stops there and turns back at once, with the mouse at the window's edge, the right stick
 and the wheel's drag. The middle of the picture's top or foot also scrolls straight up or down near the map's sides. **Dev**: `wide_scroll_stop`,
@@ -18,7 +20,8 @@ and the wheel's drag. The middle of the picture's top or foot also scrolls strai
 where that was a wall the game said NO PATH FROM HERE for clear floor in plain sight, above the middle of the picture most of all. Now the game is given
 the clicked spot itself, up to 80 steps away. With the mod, Alt's rings and names reach over the whole wide picture, and a click on a far name goes to its
 thing: with the look pointer the view scrolls there and the thing is looked at, used or talked to. The game's own limits stay: it looks 20 squares
-far, and not through walls. The pointer no longer shows "no way" over clear floor out there. **Dev**: `walk_beyond`, `pointer_beyond`, `named_at` in `runtime/wide.c`, events 14 and 15 of `PORT_WIDE_TEXT` (`tools/lift.py`), `point_hand` in
+far, and not through walls. The pointer no longer shows "no way" over clear floor out there. The look and attack pointers
+tell the truth out there too: the red ring comes off over somebody the party can reach, and stays with a wall between or past 20 squares. **Dev**: `walk_beyond`, `pointer_beyond`, `wide_far_thing`, `named_at` in `runtime/wide.c`, events 14 and 15 of `PORT_WIDE_TEXT` (`tools/lift.py`), `point_hand` in
 `runtime/wide_view.h`; `tests/wide_rim_aim.c`.
 
 **The picker says when a newer version is out** (Daaki), with a button to its page and one that ends such lines (`newversion=0` in `dsun.ini`). It asks
