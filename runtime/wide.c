@@ -289,7 +289,7 @@ void wide_init(void)
     const char *glide = getenv("DS_WIDE_GLIDE");
     glide_on = !(glide && !strcmp(glide, "0"));
     const char *keeps = getenv("DS_WIDE_KEPT");
-    kept_map.on = !(keeps && !strcmp(keeps, "0"));
+    kept_map.on = keeps ? atoi(keeps) : 1;    /* (2: a check's, nothing forgotten: it must find figures left behind) */
     const char *ease = getenv("DS_WIDE_EASE");
     ease_on = !(ease && !strcmp(ease, "0"));
     const char *live_centre = getenv("DS_WIDE_LIVE_CENTRE");
@@ -691,7 +691,7 @@ static int choose_figure_boxes(CPU *cpu, int camera_moved, int tick, int vx, int
     if (ghosts_now != ghosts) { ghosts = ghosts_now; changed = max+1; }
     if (changed > max) { changed = 1; redraw_boxes[0] = (Box){INT_MIN/2, INT_MIN/2, INT_MAX/2, INT_MAX/2}; inside = 0; }
     redraw_count = changed;
-    for (int i = 0; kept_map.on && i < changed; i++)
+    for (int i = 0; kept_map.on == 1 && i < changed; i++)
         kept_forget(&kept_map, redraw_boxes[i].x0, redraw_boxes[i].y0, redraw_boxes[i].x1, redraw_boxes[i].y1);
     int outside = 0;
     /* Zoomed out, Wake of the Ravager leaves still figures (what their
@@ -1021,7 +1021,8 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
     static uint64_t settled_at;
     if (must && (!map.ready || map.partial || map.region != region)) settled_at = host_us() + SETTLE_US;
     int settling = still && !tick && host_us() < settled_at;
-    int full = must || settling || (ravager && !rim_hz && !tick && cols*rows <= 4 && !still);
+    int keeps = kept_map.on && one_picture && !rim_hz;
+    int full = must || settling || (ravager && !rim_hz && !tick && cols*rows <= 4 && !still && !keeps);
     thin_poses = ravager && cols*rows > 4;
     if (!full && (dx || dy)) {
         int x0 = dx < 0 ? -dx : 0, n = crop_w - abs(dx);
@@ -1033,7 +1034,7 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
     }
     int idle = !full && !dx && !dy && !tick;
     unsigned count = cols*rows, next = count;   /* (none) */
-    close_views = still || (kept_map.on && one_picture && !full && !rim_hz);
+    close_views = still || (keeps && !full);
     if (rim_hz && !full) {
         uint64_t now = host_us();
         int due = now-last_rim_page >= 1000000u/(count*rim_hz);
@@ -1050,7 +1051,6 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
         }
     } else if (idle || (thin_poses && !tick)) next = refresh_quadrant++ % count;
     if (must) forget_figures();
-    int keeps = kept_map.on && one_picture && !rim_hz;
     if (keeps) {
         kept_area(&kept_map, min_x, min_y, end_x, end_y);
         if (must || settling) kept_clear(&kept_map);
