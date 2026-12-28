@@ -13,6 +13,9 @@ farther, and all that happened there lay under the log: the first fight at the U
 while whoever acts, or the party's leader, stands under it there, and comes back once the map can scroll again. **Dev**: `log_aside`, `in_panel` in
 `runtime/wide.c`; `tests/wide_rim_panel.c`.
 
+**The party no longer walks out of the picture** (both games). With the pointer resting on one row of the map, a walk by the arrow keys left the picture
+where it was, and the party went off its top. **Dev**: `go_there` in `runtime/wide.c`.
+
 **No scraps of the map beside a window** (both games). A tree in the wind, a torch or somebody standing could take their next step in the very picture
 a window opened in, and a bright piece of them stood beside the game menu's frame, away from the real one. **Dev**: `window_steps` in
 `runtime/wide_windows.c` keeps the last six colours of each pixel of the map; `tests/wide_windows.c`.
