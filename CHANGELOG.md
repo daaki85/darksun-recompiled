@@ -22,6 +22,10 @@ away though the choice was kept. **Dev**: `creation_limits` in `runtime/wide_cre
 **The number keys in a talk with the mod's next version** (both games). The mod looks its keys up in a way the build tool didn't follow, and an answer
 by a number key ended the game. No released version had it. **Dev**: `jump_table` in `tools/find_funcs.py`; `tests/unit/test_find_funcs_switch.py`.
 
+**Words before a new speaker's face stay in the wide talk box** (both games). A script often prints a line and puts up the next speaker's face at once,
+"You give her the coins, and" before the seller says the rest. The wide box dropped the first words, which the game keeps in its own. 39 places in
+the two games' talks do it. **Dev**: `wide_screen_text` in `runtime/wide_screens.c`; `tests/wide_speech.c`.
+
 **The build question comes at once** (both games, with the Obsidian Edition 3.0.1). At a first start, or the first after an update, the
 mod's Loader made all its copies of the game's files before this program came up and asked to build. Now the question comes first, and
 the build runs while the Loader makes the rest: the question after two seconds in place of 18 on our computer for *Shattered Lands*, five in place of
