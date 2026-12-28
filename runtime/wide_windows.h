@@ -15,6 +15,15 @@ typedef struct {
     unsigned count;
 } WindowStack;
 
+/* The last colours each pixel of the map had, while the game's view stood where it is (window_steps with NULL
+ * forgets them). A tree in the wind, a torch or a body at rest can take its next step in the very picture a window opens
+ * in: against the last picture alone it was the window's, a bright scrap beside the frame. */
+enum { WINDOW_STEPS = 6 };
+typedef struct {
+    uint8_t colour[WINDOW_STEPS][64000], count[64000];
+} WindowSteps;
+void window_steps(WindowSteps *steps, const uint8_t *live);
+
 /* Mark the window pixels of a 320x200 picture. Starting at the outside of each
  * box (grown by the drop shadow), pixels that still show the map as it was
  * before the windows opened are cleared, so cut corners and spikes show the
@@ -25,12 +34,24 @@ typedef struct {
  * its index on the game's HUD: kept in a box (the Ravager status box overlaps full-screen
  * windows) that isn't over_hud, cleared where it is unchanged in the shadow's margin (a strip of the fight's
  * status box showed above a menu that covers the rest);
- * NULL keeps every box whole. */
-void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *before, uint8_t *mask);
+ * NULL keeps every box whole. STEPS, or NULL: the other colours that are the map's too. */
+void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *before, const WindowSteps *steps, uint8_t *mask);
 
 /* Outside the boxes the games draw only their drop shadow, a black block: anything else MASK still marks there
  * is the map, changed since the last picture without a window (a body that flashed as it was clicked). */
 void window_margin(const WindowStack *stack, const uint32_t *palette, const uint8_t *live, uint8_t *mask);
+
+/* The games put a window in their list before they draw it: in the boxes shown by themselves on the wide screen, the
+ * inventory's and a talk's, the map or whatever was up showed for a moment, in pieces. 1 while a box new in BOXES is, in LIVE,
+ * still mostly the last picture without it, or is part of each and still changing; never for longer than WINDOW_FILL_US. */
+enum { WINDOW_FILL_BOXES = 2, WINDOW_FILL_US = 1000000, WINDOW_FILL_STILL_US = 150000 };
+typedef struct {
+    uint8_t before[64000], last[64000];     /* (before: in each box waited for, the picture as it opened) */
+    PanelRect boxes[WINDOW_FILL_BOXES], fresh[WINDOW_FILL_BOXES];   /* (those of the last call; those waited for) */
+    unsigned count, waits;      /* (how many of each) */
+    uint64_t since[WINDOW_FILL_BOXES], changed;
+} WindowFill;
+int window_filling(WindowFill *fill, const uint8_t *live, const PanelRect *boxes, unsigned count, uint64_t now);
 
 /* The games' black drop shadow in MASK (round the boxes, and inside the top one's right and bottom sides) marked 2:
  * a shade over the wide map, where a block of black belonged to the 4:3 screen. */

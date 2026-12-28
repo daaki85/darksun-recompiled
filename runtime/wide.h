@@ -2,6 +2,7 @@
 #define DS_WIDE_H
 
 #include "runtime.h"
+#include "wide_windows.h"
 
 /* WIDE_W x WIDE_H holds the widest crop, 2x zoom's 960x540 (wide_zoom.h). */
 enum { WIDE_W = 960, WIDE_H = 540, WIDE_OUTPUT_W = 1920, WIDE_OUTPUT_H = 1080 };
@@ -28,12 +29,13 @@ int wide_shop_press(int x,int y,int button);
 void wide_shop_mouse(int *x,int *y,int *b);
 int wide_screen_inventory(void);
 int wide_screen_open(void);
+int wide_screen_filling(const uint8_t *live, uint64_t now);
 int wide_screen_plain(void);     /* one of the games' other windows, in its stock place at 5x */
 int wide_screen_hit(int x, int y, int *gx, int *gy);
 /* How large the open screen's pixels are drawn (the pointer drawn off it, wide_pointer.h). */
 int wide_screen_pointer_scale(void);
 void wide_screen_draw(uint32_t *dst, const uint32_t *palette, const uint8_t *live, const uint8_t *pointer,
-                      const uint16_t *before, const uint16_t *map);
+                      const uint16_t *before, const uint16_t *map, const WindowSteps *steps);
 void wide_flip(CPU *cpu);
 void wide_frame_scope(int kind);
 void wide_store_scope(int on);   /* (the game is moving its pictures about in memory: no pass from a tick) */

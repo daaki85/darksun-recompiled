@@ -1,7 +1,76 @@
 #include "wide_windows.h"
 #include <string.h>
 
-void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *before, uint8_t *mask)
+void window_steps(WindowSteps *steps, const uint8_t *live)
+{
+    if (!live) { memset(steps->count, 0, sizeof steps->count); return; }
+    for (int i = 0; i < 64000; i++) {
+        int n = steps->count[i], k = 0;
+        if (n && steps->colour[0][i] == live[i]) continue;
+        while (k < n && steps->colour[k][i] != live[i]) k++;
+        if (k == n) {                               /* (a new one: the oldest goes) */
+            if (n < WINDOW_STEPS) steps->count[i] = (uint8_t)(n+1);
+            else k = n-1;
+        }
+        for (; k; k--) steps->colour[k][i] = steps->colour[k-1][i];
+        steps->colour[0][i] = live[i];
+    }
+}
+
+/* Half of box A or more is under one of BOXES. */
+static int covered(PanelRect a, const PanelRect *boxes, unsigned count)
+{
+    for (unsigned i = 0; i < count; i++) {
+        PanelRect b = boxes[i];
+        int w = (a.x+a.w < b.x+b.w ? a.x+a.w : b.x+b.w) - (a.x > b.x ? a.x : b.x);
+        int h = (a.y+a.h < b.y+b.h ? a.y+a.h : b.y+b.h) - (a.y > b.y ? a.y : b.y);
+        if (w > 0 && h > 0 && 2*w*h >= a.w*a.h) return 1;
+    }
+    return 0;
+}
+
+int window_filling(WindowFill *fill, const uint8_t *live, const PanelRect *boxes, unsigned count, uint64_t now)
+{
+    PanelRect fresh[WINDOW_FILL_BOXES];
+    unsigned opened = 0, waits = 0;
+    for (unsigned i = 0; i < count; i++) if (!covered(boxes[i], fill->boxes, fill->count)) fresh[opened++] = boxes[i];
+    if (opened || memcmp(fill->last, live, sizeof fill->last)) fill->changed = now;
+    /* (one waited for from before: until it is drawn, closed, or under a new one) */
+    for (unsigned i = 0; i < fill->waits; i++) {
+        if (!covered(fill->fresh[i], boxes, count) || covered(fill->fresh[i], fresh, opened)) continue;
+        fill->fresh[waits] = fill->fresh[i];
+        fill->since[waits++] = fill->since[i];
+    }
+    for (unsigned i = 0; i < opened && waits < WINDOW_FILL_BOXES; i++) {
+        PanelRect b = fresh[i];
+        for (int y = b.y; y < b.y+b.h; y++) memcpy(fill->before + y*320+b.x, fill->last + y*320+b.x, (size_t)b.w);
+        fill->fresh[waits] = b;
+        fill->since[waits++] = now;
+    }
+    fill->count = count;
+    if (count) memcpy(fill->boxes, boxes, count * sizeof *boxes);
+    memcpy(fill->last, live, sizeof fill->last);
+    fill->waits = 0;
+    for (unsigned i = 0; i < waits; i++) {
+        PanelRect b = fill->fresh[i];
+        int left = 0, all = b.w*b.h;
+        for (int y = b.y; y < b.y+b.h; y++) for (int x = b.x; x < b.x+b.w; x++) left += fill->before[y*320+x] == live[y*320+x];
+        /* (some dots are the same by chance in any two pictures: under a twentieth, the box is whole) */
+        if (now - fill->since[i] >= WINDOW_FILL_US ||
+            !(10*left > 9*all || (20*left > all && now - fill->changed < WINDOW_FILL_STILL_US))) continue;
+        fill->fresh[fill->waits] = b;
+        fill->since[fill->waits++] = fill->since[i];
+    }
+    return fill->waits != 0;
+}
+
+static int step_before(const WindowSteps *steps, int i, uint8_t colour)
+{
+    for (int k = 0; steps && k < steps->count[i]; k++) if (steps->colour[k][i] == colour) return 1;
+    return 0;
+}
+
+void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *before, const WindowSteps *steps, uint8_t *mask)
 {
     memset(mask, 0, 64000);
     for (unsigned i = 0; i < stack->count && i < WINDOW_STACK; i++) {
@@ -41,7 +110,7 @@ void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *
                  before[i] & WINDOW_HUD ? inside[i] != 1 && (before[i] & 0xFF) == live[i] : \
                  before[i] & WINDOW_UNDER_POINTER ? \
                      !inside[i] || (before[i] & 0xFF) == live[i] : \
-                 before[i] == live[i])
+                 before[i] == live[i] || step_before(steps, i, live[i]))
     for (int y = 0; y < 200; y++) for (int x = 0; x < 320; x++) {
         int i = y*320+x;
         if (!mask[i] || !SAME(i)) continue;

@@ -22,7 +22,7 @@ int main(void)
     for (int y = 90; y < 100; y++) live[y*320+150] = before[y*320+150];
     WindowStack stack = {.boxes = {{100,70,100,60}}, .count = 1};
 
-    window_mask(&stack, live, before, mask);
+    window_mask(&stack, live, before, NULL, mask);
     assert(mask[80*320+150] && mask[95*320+150]);          /* inside, even the matching stripe */
     assert(!mask[71*320+101] && !mask[75*320+105]);       /* the cut corner shows the map */
     assert(mask[132*320+150] && mask[100*320+202]);       /* the shadow */
@@ -33,11 +33,11 @@ int main(void)
     /* The HUD inside the box stays; the pointer (0xFFFF) clears with the map. */
     before[71*320+101] = WINDOW_HUD | live[71*320+101];
     before[72*320+102] = 0xFFFF;
-    window_mask(&stack, live, before, mask);
+    window_mask(&stack, live, before, NULL, mask);
     assert(mask[71*320+101] && !mask[72*320+102]);
     stack.over_hud[0] = 1;                                  /* (a menu drawn over the HUD: only its own pixels stay) */
     before[80*320+100] = WINDOW_HUD | 99;
-    window_mask(&stack, live, before, mask);
+    window_mask(&stack, live, before, NULL, mask);
     assert(!mask[71*320+101] && mask[80*320+100]);
     stack.over_hud[0] = 0;
     before[80*320+100] = live[80*320+99];
@@ -45,7 +45,7 @@ int main(void)
      * box stayed above a menu over the rest of it), and stays under the window's shadow. */
     before[66*320+150] = WINDOW_HUD | live[66*320+150];
     before[132*320+150] = WINDOW_HUD | 99;
-    window_mask(&stack, live, before, mask);
+    window_mask(&stack, live, before, NULL, mask);
     assert(!mask[66*320+150] && mask[132*320+150]);
 
     /* Where the pointer was with the map's pixel under it known: in the box, the window's own
@@ -57,10 +57,10 @@ int main(void)
     uint8_t was = live[100*320+96];
     live[100*320+96] = 0;                                   /* (changed under the pointer: the looked-at's outline) */
     before[100*320+96] = WINDOW_UNDER_POINTER | was;
-    window_mask(&stack, live, before, mask);
+    window_mask(&stack, live, before, NULL, mask);
     assert(mask[72*320+102] && mask[100*320+100] && mask[100*320+101] && !mask[100*320+96]);
     before[72*320+102] = WINDOW_UNDER_POINTER | live[72*320+102];
-    window_mask(&stack, live, before, mask);
+    window_mask(&stack, live, before, NULL, mask);
     assert(!mask[72*320+102] && mask[100*320+100]);
     live[100*320+96] = was;
     before[72*320+102] = 0xFFFF;
@@ -69,23 +69,23 @@ int main(void)
     /* A box with no drop shadow (the Look box) has no margin: what changed beside it (the
      * creature looked at, drawn dark) is not taken for the window. */
     live[100*320+96] = 0;
-    window_mask(&stack, live, before, mask);
+    window_mask(&stack, live, before, NULL, mask);
     assert(mask[100*320+96]);
     stack.bare[0] = 1;
-    window_mask(&stack, live, before, mask);
+    window_mask(&stack, live, before, NULL, mask);
     assert(!mask[100*320+96] && !mask[132*320+150] && mask[80*320+150] && mask[71*320+101]);   /* (the HUD still kept) */
     stack.bare[0] = 0;
     live[100*320+96] = before[100*320+96];
 
     /* Without a map picture every box is drawn whole, its shadow margin with it. */
-    window_mask(&stack, live, NULL, mask);
+    window_mask(&stack, live, NULL, NULL, mask);
     assert(mask[71*320+101] && mask[62*320+92] && !mask[61*320+92]);
 
     /* 5x in place: guest (100,80) lands at (160+500, 40+400). */
     memset(canvas, 0, sizeof canvas);
     uint32_t palette[256];
     for (int i = 0; i < 256; i++) palette[i] = 0xff000000u | (uint32_t)i;
-    window_mask(&stack, live, before, mask);
+    window_mask(&stack, live, before, NULL, mask);
     window_paint(canvas, palette, live, mask);
     assert(canvas[(40+400)*1920+160+500] == (0xff000000u | 200));
     assert(canvas[(40+404)*1920+160+504] == (0xff000000u | 200));
@@ -96,7 +96,7 @@ int main(void)
     palette[7] = 0xff000000u;
     live[133*320+150] = 7;
     live[133*320+151] = 201;
-    window_mask(&stack, live, before, mask);
+    window_mask(&stack, live, before, NULL, mask);
     assert(mask[133*320+150] && mask[133*320+151]);
     window_margin(&stack, palette, live, mask);
     assert(mask[133*320+150] && !mask[133*320+151] && mask[80*320+150]);
@@ -113,14 +113,14 @@ int main(void)
     }
     palette[0] = 0xff000000u;
     WindowStack one = {.boxes = {{60,60,80,40}}, .count = 1};
-    window_mask(&one, menu, map_before, shown);
+    window_mask(&one, menu, map_before, NULL, shown);
     window_margin(&one, palette, menu, shown);
     window_shade(&one, palette, menu, shown);
     assert(shown[80*320+135] == 2 && shown[95*320+100] == 2 && shown[99*320+139] == 2);
     assert(!shown[60*320+139] && !shown[99*320+60] && shown[70*320+100] == 1 && shown[82*320+80] == 1);
     /* (a scrap of the map that has changed there, alone in the shadow and in the free corner: a fighter's hair) */
     menu[68*320+134] = menu[69*320+134] = menu[70*320+134] = menu[71*320+134] = 201;
-    window_mask(&one, menu, map_before, shown);
+    window_mask(&one, menu, map_before, NULL, shown);
     window_shade(&one, palette, menu, shown);
     assert(!shown[68*320+134] && !shown[69*320+134] && shown[70*320+134] == 2 && shown[71*320+134] == 2);
     assert(shown[70*320+100] == 1 && shown[80*320+129] == 1 && shown[89*320+100] == 1);
@@ -128,7 +128,7 @@ int main(void)
     window_paint(canvas, palette, menu, shown);
     assert(canvas[(40+5*80)*1920+160+5*135] == 0xff404040u && canvas[(40+5*70)*1920+160+5*100] == (0xff000000u|200));
     for (int y = 60; y < 100; y++) for (int x = 60; x < 140; x++) menu[y*320+x] = 0;    /* (a window black to its sides) */
-    window_mask(&one, menu, map_before, shown);
+    window_mask(&one, menu, map_before, NULL, shown);
     window_shade(&one, palette, menu, shown);
     assert(shown[80*320+139] == 1 && shown[99*320+100] == 1);
 
@@ -148,5 +148,78 @@ int main(void)
     mask[80*320+100] = 1;                                           /* (the corner, redrawn after a pick) */
     window_outline(shape, mask, &box, &at, 9600, 400);
     assert(!memcmp(mask, still, sizeof mask));
+
+    /* A tree in the cut corner takes the step it had two pictures ago as the window opens: the map's, once its steps
+     * are known, and forgotten with the view. The oldest of too many steps goes. */
+    static WindowSteps steps;
+    static uint8_t map[64000];
+    WindowStack tree = {.boxes = {{100,70,100,60}}, .count = 1};
+    for (int step = 40; step < 43; step++) {
+        memset(map, 5, sizeof map);
+        for (int y = 65; y < 78; y++) memset(map + y*320 + 95, step, 12);
+        window_steps(&steps, map);
+        window_steps(&steps, map);
+    }
+    for (int i = 0; i < 64000; i++) before[i] = map[i], live[i] = map[i] == 42 ? 40 : map[i];
+    for (int y = 70; y < 130; y++) for (int x = 100; x < 200; x++) if (x >= 106 || y >= 76) live[y*320+x] = 200;
+    window_mask(&tree, live, before, NULL, mask);
+    assert(mask[72*320+102]);
+    window_mask(&tree, live, before, &steps, mask);
+    assert(!mask[72*320+102] && mask[80*320+150] && mask[72*320+106]);
+    window_steps(&steps, NULL);
+    window_steps(&steps, map);
+    window_mask(&tree, live, before, &steps, mask);
+    assert(mask[72*320+102]);
+    for (int step = 50; step < 50+WINDOW_STEPS; step++) { memset(map, step, sizeof map); window_steps(&steps, map); }
+    assert(steps.count[0] == WINDOW_STEPS && steps.colour[0][0] == 49+WINDOW_STEPS && steps.colour[WINDOW_STEPS-1][0] == 50);
+
+    /* The inventory in the list before it is drawn: the last picture stays until it is, whole or in pieces, but not
+     * for ever, and only as it opens. */
+    static WindowFill fill;
+    static uint8_t whole[64000];
+    const PanelRect all = {0,0,320,200}, talk[2] = {{4,130,312,60}, {4,4,312,50}};
+    for (int i = 0; i < 64000; i++) map[i] = i%7, whole[i] = 100 + i%5;
+    assert(!window_filling(&fill, map, NULL, 0, 1));
+    assert(window_filling(&fill, map, &all, 1, 1000) && window_filling(&fill, map, &all, 1, 700000));
+    memcpy(live, map, sizeof live);
+    memcpy(live, whole, 30000);
+    assert(window_filling(&fill, live, &all, 1, 800000));
+    assert(!window_filling(&fill, whole, &all, 1, 810000));
+    assert(!window_filling(&fill, map, &all, 1, 820000));                         /* (open, whatever it shows) */
+    window_filling(&fill, map, NULL, 0, 900000);
+    assert(window_filling(&fill, live, &all, 1, 910000) && window_filling(&fill, live, &all, 1, 1000000));
+    assert(!window_filling(&fill, live, &all, 1, 910000+WINDOW_FILL_STILL_US));   /* (drawn, much of it in the map's colours) */
+    window_filling(&fill, map, NULL, 0, 2000000);
+    assert(window_filling(&fill, map, &all, 1, 2100000) && !window_filling(&fill, map, &all, 1, 2100000+WINDOW_FILL_US));
+    /* A talk: the words' box, then the replies' below it; the map between them doesn't count, nor do other words in
+     * the same box. The inventory over them, a trade, is waited for again. */
+    window_filling(&fill, map, NULL, 0, 4000000);
+    assert(window_filling(&fill, map, talk+1, 1, 4100000));
+    memcpy(live, map, sizeof live);
+    memcpy(live, whole, 60*320);
+    assert(!window_filling(&fill, live, talk+1, 1, 4110000));
+    assert(window_filling(&fill, live, talk, 2, 4200000));
+    memcpy(live + 125*320, whole + 125*320, 75*320);
+    assert(!window_filling(&fill, live, talk, 2, 4210000) && !window_filling(&fill, live, talk, 2, 4220000));
+    assert(!window_filling(&fill, live, talk+1, 1, 4230000));
+    assert(window_filling(&fill, live, &all, 1, 4300000));
+    memset(live, 200, sizeof live);
+    assert(!window_filling(&fill, live, &all, 1, 4310000));
+    /* The replies listed while the words' box is half drawn, and drawn first: the words are still waited for. */
+    window_filling(&fill, map, NULL, 0, 5000000);
+    assert(window_filling(&fill, map, talk+1, 1, 5001000));
+    memcpy(live, map, sizeof live);
+    memcpy(live, whole, 29*320);
+    assert(window_filling(&fill, live, talk+1, 1, 5002000) && window_filling(&fill, live, talk, 2, 5003000));
+    memcpy(live + 130*320, whole + 130*320, 60*320);
+    assert(window_filling(&fill, live, talk, 2, 5004000));
+    memcpy(live, whole, 54*320);
+    assert(!window_filling(&fill, live, talk, 2, 5005000));
+    /* The replies gone again before they are drawn: nothing left to wait for. */
+    window_filling(&fill, map, NULL, 0, 6000000);
+    memcpy(live, map, sizeof live);
+    assert(window_filling(&fill, live, talk, 2, 6001000));
+    memcpy(live, whole, 54*320);
+    assert(window_filling(&fill, live, talk, 2, 6002000) && !window_filling(&fill, live, talk+1, 1, 6003000));
     return 0;
 }

@@ -235,6 +235,10 @@ about is the member or foe whose turn it is, or the leader, if they are in the g
 moved. `place_for` picks the new place: the spot in the middle, or to one side of it where there is more room. A glide takes 0.35 s
 (`STILL_PAN_US`), and with no ground in common there is none.
 
+In the map's lower right corner the picture can go no nearer, so there the log goes to the canvas's lower left instead
+(`log_aside`, `log_left`): when whoever acts or leads is under it and wouldn't be on the other side. It comes back when they'd be seen
+as well with it on the right and the picture is off the map's foot, and in a new area. `in_panel` is every hit test's.
+
 Center and H are told by the view (`leader_asked`), as Shattered Lands centres on the leader by another routine than Wake.
 
 A click beyond the game's view on somebody to look at, talk to or shoot needs the view there, as the games' finder knows only

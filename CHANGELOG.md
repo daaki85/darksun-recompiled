@@ -2,7 +2,38 @@
 
 What changed, newest first. The dates are the commits'.
 
-## Unreleased
+## 0.3.2 alpha (for Obsidian Edition 3.0.2)
+
+**The inventory and a talk's boxes open whole** (both games, the wide screen). The games put a window in their list before they have drawn it, so for
+a moment, longer on a slow computer, pieces of the map stood in it: half the inventory, or the portrait's place in a talk. The last picture now stays
+until the window is there. **Dev**: `window_filling` in `runtime/wide_windows.c`, `wide_screen_filling`; `tests/wide_windows.c`.
+
+**A fight in the map's corner no longer goes on behind the combat log** (both games). In the lower right corner of a map the picture can go no
+farther, and all that happened there lay under the log: the first fight at the Underdark's way in, for one. The log now goes to the left side
+while whoever acts, or the party's leader, stands under it there, and comes back once the map can scroll again. **Dev**: `log_aside`, `in_panel` in
+`runtime/wide.c`; `tests/wide_rim_panel.c`.
+
+**The party no longer walks out of the picture** (both games). With the pointer resting on one row of the map, a walk by the arrow keys left the picture
+where it was, and the party went off its top. **Dev**: `go_there` in `runtime/wide.c`.
+
+**No scraps of the map beside a window** (both games). A tree in the wind, a torch or somebody standing could take their next step in the very picture
+a window opened in, and a bright piece of them stood beside the game menu's frame, away from the real one. **Dev**: `window_steps` in
+`runtime/wide_windows.c` keeps the last six colours of each pixel of the map; `tests/wide_windows.c`.
+
+**The speech box keeps its last words** when a line in the script has none, as the game does. Hadro's digging dwarf (*Wake of the Ravager*) had the game's
+own box instead, drawn wide and torn at its right end. **Dev**: `wide_screen_text` in `runtime/wide_screens.c`.
+
+**A ranger's weapon choice stays when its sphere is picked after it** (creating a character, both games, the wide screen). The mark in WEAPONS went
+away though the choice was kept. **Dev**: `creation_limits` in `runtime/wide_creation.c`; `tests/wide_creation.c`.
+
+**The game no longer stops at Balkazar's summoning** (*Shattered Lands* with Obsidian Edition 3.0.0 or 3.0.1). A party that had joined him saw the
+scene stand still for good. The mend is in the mod: its routine for figures that move while they stand went round one without a script for ever.
+DOSBox went on there. **Dev**: a new lift of both games.
+
+**The number keys in a talk with the mod's next version** (both games). The mod looks its keys up in a way the build tool didn't follow, and an answer
+by a number key ended the game. No released version had it. **Dev**: `jump_table` in `tools/find_funcs.py`; `tests/unit/test_find_funcs_switch.py`.
+
+## 0.3.1 alpha (27 December 2026; for Obsidian Edition 3.0.1)
 
 **The build question comes at once** (both games, with the Obsidian Edition 3.0.1). At a first start, or the first after an update, the
 mod's Loader made all its copies of the game's files before this program came up and asked to build. Now the question comes first, and
@@ -41,8 +72,8 @@ armor class to a number that it sets only for a creature under one kind of effec
 mended it in both games; the games without the mod have the same now, *Shattered Lands* too. Each game is built once more. **Dev**: `ac_limit` in
 `tools/build_image.py`, `DS_BUILD_CODE` 2; `tests/unit/test_ac_limit.py`.
 
-**Fixed** (Obsidian Edition #1863). The start screen ignores malformed release numbers, including a fourth number,
-extra text after the version and leading zeroes. A bad answer no longer hides the Loader's own check.
+**The line about a newer version** (Obsidian Edition #1863). The start screen takes no notice of a release number that isn't written properly, such as one
+with a fourth part, extra text after it or leading zeroes. Such an answer no longer hides the line in the mod's Loader either.
 
 **The Journal, the calendar, the world map and the Keys page** (both games): they show the game's own pointer, where a plain white arrow of the
 computer's stood, and follow a click in the game menu at once. The menu stays until the page is there; the map came back between them, for a
@@ -51,7 +82,7 @@ few seconds on a slow computer. **Dev**: `calendar_awaited`, `point` in `runtime
 
 **Tests**. The standalone BIOS test builds again and checks the wide map's scroll stop and distant pointer lookup.
 
-**Scrolling stops at the map's edge** (both games). Zoomed out, the picture stood still at the map's edge while the game scrolled on unseen, and
+**Scrolling stops at the map's edge** (both games). Zoomed out, the picture stood still at the map's edge while the game scrolled on unseen, so
 scrolling back did nothing for up to a second and a half. Now the map stops there and turns back at once, with the mouse at the window's edge, the right stick
 and the wheel's drag. The middle of the picture's top or foot also scrolls straight up or down near the map's sides. **Dev**: `wide_scroll_stop`,
 `scroll_pass`, `scroll_centre` and `drag_moved` in `runtime/wide.c`, events 16 and 17 of `PORT_WIDE_TEXT`.
@@ -164,8 +195,6 @@ another word that is in its way. How long they stay is the same. **Dev**: `runti
 **A blow's red burst shows at full color for all of its time**: the smoothing of figures that move while they stand (0.3.0)
 took in the burst with its damage drawn over them, so it faded in and out, and of its 0.4 seconds only about half were
 fully red. In the wide view of both games. A missile over a standing figure is sharp again for the same reason.
-
-## 0.3.1 alpha (27 December 2026; for Obsidian Edition 3.0.1)
 
 **Entry lists for the mod's helpers of 3.0.1** (both games). **Dev**: `entries/ds1o-1f1b02bb` and `entries/ds2o-a6b35e70`.
 

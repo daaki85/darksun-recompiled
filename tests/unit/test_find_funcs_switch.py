@@ -10,7 +10,10 @@ Control sent the game astray (a runaway loop, or a far call to 0000:0003 and the
 
 The mod's bigger game menu has its own search in the menu's click routine (gamepatch.big_menu): BX starts a word
 before the case list and is stepped before each look, and a number the list lacks can close the menu. Unseen, that
-switch's arms ran as calls into the middle of the routine: a click on Character ended the program (2026-12-25)."""
+switch's arms ran as calls into the middle of the routine: a click on Character ended the program (2026-12-25).
+
+In a talk's window what a miss does stands between the search and the jump (gamepatch.one_reply_keys), which put the search
+out of the finder's twelve instructions: a number key in any talk ended the program (2026-12-27)."""
 import sys
 import unittest
 from pathlib import Path
@@ -59,6 +62,17 @@ def menu_image():
     return switch_image(code + b'\x90')
 
 
+def keys_image():
+    """A talk's keys as the mod looks them up: a list's search, what a miss does, and only then the jump."""
+    n = len(VALUES)
+    code = bytes.fromhex('55 8b ec 8b 46 12 b9') + n.to_bytes(2, 'little')         # push bp / mov bp,sp / mov ax,[bp+12h] / mov cx,n
+    code += bytes.fromhex('bb') + (TABLE - 2).to_bytes(2, 'little')                 # mov bx,TABLE-2
+    code += bytes.fromhex('43 43 2e 3b 07 e0 f9 74 18')                             # inc bx, twice / cmp ax,cs:[bx] / loopne / je the jump
+    code += bytes.fromhex('2c 0d 3c 13 76 05 2c 24 98 eb 0b 80 3e 03 55 01 0f 84 03 00 e9 04 00 90')   # a miss: other keys
+    code += bytes.fromhex('2e ff 67') + bytes([2 * n])                              # jmp cs:[bx+2N]
+    return switch_image(code + b'\x90')
+
+
 def image(original):
     """The routine's switch as the game has it (ORIGINAL) or with the mod's INT in its place."""
     n = len(VALUES)
@@ -104,6 +118,10 @@ class SwitchUnderSite(unittest.TestCase):
 
     def test_the_mods_game_menu(self):
         tables, arms = self.tables(*menu_image())
+        self.assertEqual(list(tables.values()), [arms])
+
+    def test_the_mods_keys_in_a_talk(self):
+        tables, arms = self.tables(*keys_image())
         self.assertEqual(list(tables.values()), [arms])
 
 

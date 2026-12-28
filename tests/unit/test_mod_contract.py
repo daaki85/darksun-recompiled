@@ -197,6 +197,11 @@ class ModContract(unittest.TestCase):
                 self.assertEqual((image[night - 10:night], image[dark:dark + 4], image[dark + 7:dark + 11]),
                                  (b'LIGHTNIGHT', b'DARK', b'COOL'))
 
+    def test_the_marks_on_a_lights_kind(self):
+        text = (MOD / 'dos' / 'light_sizes.inc').read_text(encoding='utf-8')
+        self.assertEqual(int(re.search(r'LIGHT_MARKS = (\w+)', source('wide.c')).group(1), 0),
+                         int(re.search(r'^LIT_BITS\s+equ (\w+)', text, re.M).group(1), 0))
+
     def test_the_status_record(self):
         loader, text = constants(MOD / 'dsloader' / 'freeze.py'), source('bios.c')
         at, size, last = re.search(r'STATUS_AT = (\w+), STATUS_SIZE = (\w+), STATUS_LAST = (\w+)', text).groups()
