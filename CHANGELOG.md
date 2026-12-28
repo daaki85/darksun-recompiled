@@ -22,6 +22,8 @@ away though the choice was kept. **Dev**: `creation_limits` in `runtime/wide_cre
 **The number keys in a talk with the mod's next version** (both games). The mod looks its keys up in a way the build tool didn't follow, and an answer
 by a number key ended the game. No released version had it. **Dev**: `jump_table` in `tools/find_funcs.py`; `tests/unit/test_find_funcs_switch.py`.
 
+## 0.3.1 alpha (27 December 2026; for Obsidian Edition 3.0.1)
+
 **Words before a new speaker's face stay in the wide talk box** (both games). A script often prints a line and puts up the next speaker's face at once,
 "You give her the coins, and" before the seller says the rest. The wide box dropped the first words, which the game keeps in its own. 39 places in
 the two games' talks do it. **Dev**: `wide_screen_text` in `runtime/wide_screens.c`; `tests/wide_speech.c`.
@@ -186,8 +188,6 @@ another word that is in its way. How long they stay is the same. **Dev**: `runti
 **A blow's red burst shows at full color for all of its time**: the smoothing of figures that move while they stand (0.3.0)
 took in the burst with its damage drawn over them, so it faded in and out, and of its 0.4 seconds only about half were
 fully red. In the wide view of both games. A missile over a standing figure is sharp again for the same reason.
-
-## 0.3.1 alpha (27 December 2026; for Obsidian Edition 3.0.1)
 
 **Entry lists for the mod's helpers of 3.0.1** (both games). **Dev**: `entries/ds1o-1f1b02bb` and `entries/ds2o-a6b35e70`.
 
