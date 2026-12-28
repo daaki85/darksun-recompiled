@@ -177,18 +177,33 @@ int main(void)
      * for ever, and only as it opens. */
     static WindowFill fill;
     static uint8_t whole[64000];
+    const PanelRect all = {0,0,320,200}, talk[2] = {{4,130,312,60}, {4,4,312,50}};
     for (int i = 0; i < 64000; i++) map[i] = i%7, whole[i] = 100 + i%5;
-    assert(!window_filling(&fill, map, 0, 1));
-    assert(window_filling(&fill, map, 1, 1000) && window_filling(&fill, map, 1, 700000));
+    assert(!window_filling(&fill, map, NULL, 0, 1));
+    assert(window_filling(&fill, map, &all, 1, 1000) && window_filling(&fill, map, &all, 1, 700000));
     memcpy(live, map, sizeof live);
     memcpy(live, whole, 30000);
-    assert(window_filling(&fill, live, 1, 800000));
-    assert(!window_filling(&fill, whole, 1, 810000));
-    assert(!window_filling(&fill, map, 1, 820000));                         /* (open, whatever it shows) */
-    window_filling(&fill, map, 0, 900000);
-    assert(window_filling(&fill, live, 1, 910000) && window_filling(&fill, live, 1, 1000000));
-    assert(!window_filling(&fill, live, 1, 910000+WINDOW_FILL_STILL_US));   /* (drawn, much of it in the map's colours) */
-    window_filling(&fill, map, 0, 2000000);
-    assert(window_filling(&fill, map, 1, 2100000) && !window_filling(&fill, map, 1, 2100000+WINDOW_FILL_US));
+    assert(window_filling(&fill, live, &all, 1, 800000));
+    assert(!window_filling(&fill, whole, &all, 1, 810000));
+    assert(!window_filling(&fill, map, &all, 1, 820000));                         /* (open, whatever it shows) */
+    window_filling(&fill, map, NULL, 0, 900000);
+    assert(window_filling(&fill, live, &all, 1, 910000) && window_filling(&fill, live, &all, 1, 1000000));
+    assert(!window_filling(&fill, live, &all, 1, 910000+WINDOW_FILL_STILL_US));   /* (drawn, much of it in the map's colours) */
+    window_filling(&fill, map, NULL, 0, 2000000);
+    assert(window_filling(&fill, map, &all, 1, 2100000) && !window_filling(&fill, map, &all, 1, 2100000+WINDOW_FILL_US));
+    /* A talk: the words' box, then the replies' below it; the map between them doesn't count, nor do other words in
+     * the same box. The inventory over them, a trade, is waited for again. */
+    window_filling(&fill, map, NULL, 0, 4000000);
+    assert(window_filling(&fill, map, talk+1, 1, 4100000));
+    memcpy(live, map, sizeof live);
+    memcpy(live, whole, 60*320);
+    assert(!window_filling(&fill, live, talk+1, 1, 4110000));
+    assert(window_filling(&fill, live, talk, 2, 4200000));
+    memcpy(live + 125*320, whole + 125*320, 75*320);
+    assert(!window_filling(&fill, live, talk, 2, 4210000) && !window_filling(&fill, live, talk, 2, 4220000));
+    assert(!window_filling(&fill, live, talk+1, 1, 4230000));
+    assert(window_filling(&fill, live, &all, 1, 4300000));
+    memset(live, 200, sizeof live);
+    assert(!window_filling(&fill, live, &all, 1, 4310000));
     return 0;
 }

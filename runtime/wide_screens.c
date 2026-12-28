@@ -21,6 +21,8 @@ typedef struct { unsigned id; PanelRect box; } Window;
 static PanelLayout layout;
 static unsigned top_id;
 static WindowStack windows; /* any other stack: windows.count != 0 */
+static PanelRect own_boxes[WINDOW_FILL_BOXES];    /* (the boxes of a talk or the inventory, in the game's picture) */
+static unsigned own_box_count;
 /* NEW in the middle of a game: the creation board over the map, then the windows of a new character's picks where the board was.
  * Both games redraw the inventory between two characters without the map coming back. */
 static int board_up, board_top, picks_up;
@@ -791,7 +793,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
         }
     }
     look_box.w=0;
-    top_id=base_id=layout.count=windows.count=overlays.count=0;
+    top_id=base_id=layout.count=windows.count=overlays.count=own_box_count=0;
     board_up=board_top=picks_up=0;
     over_board.count=0;
     stats_region=-1;
@@ -821,6 +823,8 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     int bare=bare_replies(&w,&parent,n);
     if (speaker(w.id) || (replies(w.id) && speaker(parent.id)) || bare) {
         if (!conversation_art_load(ravager,g_game->tsr_cs!=0)) return;
+        own_boxes[own_box_count++]=w.box;
+        if (replies(w.id) && !bare) own_boxes[own_box_count++]=parent.box;
         if (replies(w.id)) region(w.box,(PanelRect){50,1080-w.box.h*5-36,1820,w.box.h*5});
         PanelRect speech=speaker(w.id)?w.box:parent.box;
         if (replies(w.id)) {
@@ -886,15 +890,19 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
         region((PanelRect){0,0,320,200},(PanelRect){WINDOW_LEFT,WINDOW_TOP,320*WINDOW_SCALE,200*WINDOW_SCALE});
     }
     top_id=w.id;
-    if (base_id==INVENTORY_WINDOW || base_id==ITEM_WINDOW) read_party_text(cpu,ds);
+    if (base_id==INVENTORY_WINDOW || base_id==ITEM_WINDOW) {
+        own_boxes[own_box_count++]=(PanelRect){0,0,320,200};
+        read_party_text(cpu,ds);
+    }
 }
 
 int wide_screen_inventory(void) { return top_id==INVENTORY_WINDOW; }
-/* The inventory is in the game's list, and not drawn yet (a tenth of a second and more on a slow computer). NOW: host_us(). */
+/* A talk's boxes or the inventory are in the game's list, and not drawn yet (a tenth of a second and more on a slow
+ * computer). NOW: host_us(). */
 int wide_screen_filling(const uint8_t *live, uint64_t now)
 {
     static WindowFill fill;
-    return window_filling(&fill,live,base_id==INVENTORY_WINDOW || base_id==ITEM_WINDOW,now);
+    return window_filling(&fill,live,own_boxes,layout.count ? own_box_count : 0,now);
 }
 int wide_screen_open(void) { return layout.count!=0; }
 int wide_screen_plain(void) { return windows.count!=0 && !look_box.w; }

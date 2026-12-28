@@ -4,9 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-**The inventory opens whole** (both games, the wide screen). The game puts it in its list of windows before it has drawn it, so for a moment, longer on
-a slow computer, pieces of the map stood in it. The last picture now stays until the inventory is there. **Dev**: `window_filling` in
-`runtime/wide_windows.c`, `wide_screen_filling`; `tests/wide_windows.c`.
+**The inventory and a talk's boxes open whole** (both games, the wide screen). The games put a window in their list before they have drawn it, so for
+a moment, longer on a slow computer, pieces of the map stood in it: half the inventory, or the portrait's place in a talk. The last picture now stays
+until the window is there. **Dev**: `window_filling` in `runtime/wide_windows.c`, `wide_screen_filling`; `tests/wide_windows.c`.
 
 **A fight in the map's corner no longer goes on behind the combat log** (both games). In the lower right corner of a map the picture can go no
 farther, and all that happened there lay under the log: the first fight at the Underdark's way in, for one. The log now goes to the left side

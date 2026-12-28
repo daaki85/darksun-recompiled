@@ -17,24 +17,42 @@ void window_steps(WindowSteps *steps, const uint8_t *live)
     }
 }
 
-int window_filling(WindowFill *fill, const uint8_t *live, int open, uint64_t now)
+/* Half of box A or more is under one of BOXES. */
+static int covered(PanelRect a, const PanelRect *boxes, unsigned count)
 {
-    if (!open) {
-        memcpy(fill->before, live, sizeof fill->before);
-        fill->waits = 1;
-        fill->since = 0;
-        return 0;
+    for (unsigned i = 0; i < count; i++) {
+        PanelRect b = boxes[i];
+        int w = (a.x+a.w < b.x+b.w ? a.x+a.w : b.x+b.w) - (a.x > b.x ? a.x : b.x);
+        int h = (a.y+a.h < b.y+b.h ? a.y+a.h : b.y+b.h) - (a.y > b.y ? a.y : b.y);
+        if (w > 0 && h > 0 && 2*w*h >= a.w*a.h) return 1;
     }
-    if (!fill->waits) return 0;
-    if (!fill->since) fill->since = fill->changed = now;
-    else if (memcmp(fill->last, live, sizeof fill->last)) fill->changed = now;
+    return 0;
+}
+
+int window_filling(WindowFill *fill, const uint8_t *live, const PanelRect *boxes, unsigned count, uint64_t now)
+{
+    PanelRect fresh[WINDOW_FILL_BOXES];
+    unsigned opened = 0;
+    for (unsigned i = 0; i < count; i++) if (!covered(boxes[i], fill->boxes, fill->count)) fresh[opened++] = boxes[i];
+    if (opened) {
+        memcpy(fill->before, fill->last, sizeof fill->before);
+        memcpy(fill->fresh, fresh, sizeof fresh);
+        fill->since = fill->changed = now;
+    } else if (memcmp(fill->last, live, sizeof fill->last)) fill->changed = now;
+    if (opened || !count) fill->waits = opened;
+    fill->count = count;
+    if (count) memcpy(fill->boxes, boxes, count * sizeof *boxes);
     memcpy(fill->last, live, sizeof fill->last);
-    int left = 0;
-    for (int i = 0; i < 64000; i++) left += fill->before[i] == live[i];
-    /* (a colour or two are the same by chance in any two pictures: under a twentieth, the window is whole) */
-    int most = 10*left > 9*64000, some = 20*left > 64000;
-    fill->waits = now - fill->since < WINDOW_FILL_US && (most || (some && now - fill->changed < WINDOW_FILL_STILL_US));
-    return fill->waits;
+    int waits = 0;
+    for (unsigned i = 0; i < fill->waits; i++) {
+        PanelRect b = fill->fresh[i];
+        int left = 0, all = b.w*b.h;
+        for (int y = b.y; y < b.y+b.h; y++) for (int x = b.x; x < b.x+b.w; x++) left += fill->before[y*320+x] == live[y*320+x];
+        /* (some dots are the same by chance in any two pictures: under a twentieth, the box is whole) */
+        waits |= 10*left > 9*all || (20*left > all && now - fill->changed < WINDOW_FILL_STILL_US);
+    }
+    if (!waits || now - fill->since >= WINDOW_FILL_US) fill->waits = 0;
+    return fill->waits != 0;
 }
 
 static int step_before(const WindowSteps *steps, int i, uint8_t colour)
