@@ -26,6 +26,10 @@ own box instead, drawn wide and torn at its right end. **Dev**: `wide_screen_tex
 **A ranger's weapon choice stays when its sphere is picked after it** (creating a character, both games, the wide screen). The mark in WEAPONS went
 away though the choice was kept. **Dev**: `creation_limits` in `runtime/wide_creation.c`; `tests/wide_creation.c`.
 
+**The game no longer stops at Balkazar's summoning** (*Shattered Lands* with Obsidian Edition 3.0.0 or 3.0.1). A party that had joined him saw the
+scene stand still for good. The mend is in the mod: its routine for figures that move while they stand went round one without a script for ever.
+DOSBox went on there. **Dev**: a new lift of both games.
+
 **The number keys in a talk with the mod's next version** (both games). The mod looks its keys up in a way the build tool didn't follow, and an answer
 by a number key ended the game. No released version had it. **Dev**: `jump_table` in `tools/find_funcs.py`; `tests/unit/test_find_funcs_switch.py`.
 
