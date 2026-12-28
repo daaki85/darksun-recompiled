@@ -2,7 +2,7 @@
 
 What changed, newest first. The dates are the commits'.
 
-## Unreleased
+## 0.3.2 alpha (for Obsidian Edition 3.0.2)
 
 **A fight in the map's corner no longer goes on behind the combat log** (both games). In the lower right corner of a map the picture can go no
 farther, and all that happened there lay under the log: the first fight at the Underdark's way in, for one. The log now goes to the left side
