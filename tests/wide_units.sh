@@ -22,6 +22,8 @@ cc -O1 -Wall -fsanitize=address,undefined -o "$out/wide_still" tests/wide_still.
 "$out/wide_still"
 cc -O1 -Wall -o "$out/wide_ease" tests/wide_ease.c
 "$out/wide_ease"
+cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -o "$out/wide_light" tests/wide_light.c
+"$out/wide_light"
 cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/wide_shadows" tests/wide_shadows.c runtime/wide_things.c
 "$out/wide_shadows"
 cc -O1 -Wall -o "$out/wide_copy" tests/wide_copy.c

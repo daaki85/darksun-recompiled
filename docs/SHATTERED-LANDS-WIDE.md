@@ -36,6 +36,19 @@ game's own marks laid over the centre keep the colours they were drawn in. Only
 the live centre (`DS_WIDE_LIVE_CENTRE=1`, or the live page shown while no
 comparison comes) shows the game's own picture, already tinted by the helper.
 
+**In full color** (`runtime/wide_light.h`, 2026-12-28; both games). The helper's
+tables give each color the nearest of the same 256, which leaves about 37 of
+Shattered Lands' 217 colors at midnight. So the map keeps its daylight numbers,
+and a light code stands beside each dot: the steps of firelight and of the
+blue-white lights (0-63 each), or a depth of magical darkness. A dot's color is
+its number's row for that code, worked out from the live palette when first
+asked for, so cycling colors and fades go on in the light. The Loader tells the
+hour's light itself: 12 bytes at FFFD8h, after the program's name, written only
+where the program put `LIT1` at its start. With an older mod, with
+`DS_WIDE_LIGHT=0` or while the live page is shown, the helper's tables are used
+as before; they are still worked out beside it, for the comparisons with the
+game's own page. `tests/wide_light.c`.
+
 Startup compares eight bytes at each of the five SL draw entries (just
 beyond the helper's six-byte terrain patch at that entry). Flipping one bit in
 a private test image at linear 1E5D2h disabled wide rendering and logged

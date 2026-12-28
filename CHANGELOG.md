@@ -2,6 +2,13 @@
 
 What changed, newest first. The dates are the commits'.
 
+## Unreleased
+
+**Night, dusk and lantern light in full color** (both games with the Obsidian Edition, the wide screen). The games' 256 colors leave about 37 of
+Shattered Lands' colors at midnight. The wide map now works out each dot's light by itself, so the ground, walls and people keep their own colors in the
+dark, and the light of a torch, a brazier or a lantern fades out softly. **Full color light** on the Loader's Options tab switches it off. **Dev**:
+`runtime/wide_light.h`, `DS_WIDE_LIGHT=0`; `tests/wide_light.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification).
+
 ## 0.3.2 alpha (for Obsidian Edition 3.0.2)
 
 **The inventory and a talk's boxes open whole** (both games, the wide screen). The games put a window in their list before they have drawn it, so for
