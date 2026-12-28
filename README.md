@@ -79,7 +79,7 @@ Coin at the leader's neck lights the cobbles around the party and the corner of 
 ## What's new
 
 The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is the 0.3.2 alpha, made for Obsidian
-Edition 3.0.2. The combat log moves aside in a corner of the map, and no scraps of the map are left beside a window
+Edition 3.0.2. The combat log makes room for a fight in the corner of the map, and nothing of the map is left beside a window
 ([its notes](https://github.com/daaki85/darksun-recompiled/blob/main/docs/releases/v0.3.2-alpha.md)).
 
 What 0.3.0 brought:

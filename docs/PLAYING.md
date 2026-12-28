@@ -269,25 +269,17 @@ The program you download is this project's own code and nothing of the
 games. Each game's code is made on your computer, from your own copy, the
 first time you start that game:
 
-1. A box says the game will be built from your copy. Click **Build it**
-   (**Not now** stops, and nothing is made). When the other game is
-   installed and not built yet, **Build both** builds this game and the other one, one
-   after the other, then shows the picker to choose what to play; with
-   the Obsidian Edition its Loader prepares the other game's files,
-   builds it, and its window is there with its Play buttons. The
-   button under the mouse brightens; the gold outline and arrow mark the
-   one Return presses (Left and Right move it).
+1. A box asks whether to build the game from your copy. Click **Build it**, or **Not now** to stop. If the other game is installed too,
+   **Build both** builds one after the other. Then you choose what to play, in the picker or, with the Obsidian Edition, in its Loader. With
+   the keyboard, Left and Right move the gold outline and arrow, and Return presses the button they mark.
 2. A window shows the builder's steps: it reads the game's `DSUN.EXE`,
    finds its routines, translates them to C, translates the sound drivers,
    and compiles the result with GCC (bundled on Windows, and on Linux from 0.3.0).
-   If GCC fails and TinyCC is available, the builder tries TinyCC. It builds in seconds,
-   and the resulting game runs at about a third of GCC's speed. On a slow PC it can be slower than DOSBox.
-   The window's meter and the lines under it move every second while it works: how far it is in all,
-   the step, the files compiled, the time so far and, once it can tell, a rough time left. With the
-   Obsidian Edition its Loader's status line says it too, in place of "Not connected", until the game
-   starts. A build that seems slow is still working while the meter moves; a rebuild on the same PC
-   guesses the time left from that PC's last build. Escape hides it: the build
-   goes on, and the game (or the build's message) comes up when it is done.
+   If GCC fails, the builder tries TinyCC. That takes only seconds, but the game then runs at about a third of the speed. On a slow PC that
+   can be slower than in DOSBox.
+   The window shows how far the build is, the step it is on, the time so far and, once it can tell, a rough time left. As long as the
+   meter moves, it is still working. The mod's Loader shows the same in its status line. Escape hides the window, but the build
+   goes on, and the game comes up when it is done.
 3. The game starts. Next time it starts at once.
 
 ![The build question for Shattered Lands with the Obsidian Edition: Not now, Build both and Build it on stone buttons, Build it marked with the gold outline and arrow as the one Return presses](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/build-question-hover.png)
@@ -306,18 +298,18 @@ says how far it has got. Each build needs room for the game it makes (nearly 60 
 mod's) beside the program. Measured times, dated, are kept in
 [research/FIRST-BUILD-TIMES.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/research/FIRST-BUILD-TIMES.md).
 
-What it makes goes into `build/<game>` beside the program (`ds1`, `ds2`, `ct`
-for the party transfer, and `ds1o` and `ds2o` for the Obsidian Edition), or under the `--data`
-folder when one is given (as RecompLauncher starts it):
-the memory image, the translated code, and the game's code compiled, `game.dll` on Windows and
-`game.so` on Linux. Nothing is downloaded and nothing is sent anywhere. After the mod is
-updated to a release with a new helper, the next start of each of its games asks to build it
-again. So does the first start after an update of this program that needs newer game code than
-the one that made the game (0.3.0 does, for every game made by 0.2.7 or earlier), and a game
-without the mod whose `DSUN.EXE` has changed. A build that fails or is stopped leaves the game
-made before as it was, and the message says why it stopped. To build a game again by hand, delete its folder, use the picker's
-**Rebuild**, or start `dsun --rebuild` once (for a game without the mod). Each way asks before it builds. Each folder's `build.log` says what its
-build did: it is the first file to look at when a build stops.
+**Where it goes.** Each game has a folder in `build` beside the program, or in the data folder if you use one (`--data`, or RecompLauncher).
+`ds1` and `ds2` are the two games, `ds1o` and `ds2o` the games with the Obsidian Edition, and `ct` the party transfer. In each are the memory
+image, the translated code and the finished game, `game.dll` on Windows and `game.so` on Linux. Nothing is downloaded, and nothing is sent
+anywhere.
+
+**When it builds again.** The program asks to build a game again after some updates: of the mod, if its helper is new, or of this program, if it
+needs newer game code. 0.3.0 does, for every game made by 0.2.7 or earlier. It also asks when the `DSUN.EXE` of a game without the mod has
+changed. To build a game again yourself, use the picker's **Rebuild**, delete the game's folder, or start `dsun --rebuild` once (for a game
+without the mod). Each way asks first.
+
+**If a build fails** or you stop it, the game you had stays as it was, and a message tells you why. For more, look in `build.log` in the game's
+folder.
 
 ## Starting a game
 
@@ -471,71 +463,68 @@ music and without the CD's speech and scenes.)
 
 ## While you play
 
-- **The window** can be resized. Both games show a 16:9 map with the centred interface.
-  With the mod, the combat log opens at bottom right.
-  **The mouse wheel zooms the map** while you walk or fight: forward to zoom in, back to zoom
-  out, in five steps (2x, 2.5x, 3x, 4x and 5x the game's pixels on a 1080-line screen; 3x at
-  first, 5x the original view's size). The interface and the combat log keep their size; the
-  wheel does nothing while a window is open over the map, and over the combat log it only
-  scrolls the log. The zoom is remembered in `dsun.ini`
-  (`zoom=3`); `DS_WIDE_ZOOM=2` to `5` starts at that zoom instead.
-  The map scrolls with the pointer at the window's edges, or dragged with the wheel held down, and
-  glides evenly between the game's four-pixel scroll steps (`DS_WIDE_GLIDE=0` moves it a whole
-  step at once).
-  A left click on the extra map outside the original view walks the party there, up
-  to 80 squares, round what is in the way (a closed area stops it as in the game; until 0.3.0 the party
-  went to the edge of that view first, and a wall there gave NO PATH FROM HERE). With the Obsidian
-  Edition, **Alt** rings and names what can be used all over the picture, and a click on a far name goes to
-  its thing. The look pointer reaches 20 squares, and not through walls, as in the original; it has its red
-  ring over whatever it can't reach. A right click there changes the pointer's mode, as
-  on the original view. From 0.3.0: in a fight, or with a spell, a shot or the look pointer, the map scrolls
-  until the spot is in the game's view, and then the click lands there. Inventory, shops and
-  conversations have wide layouts of their own, and with the Obsidian Edition so does character
-  creation, whose board has SPELLS, PSIONICS and WEAPONS buttons that open the game's own pick
-  windows before DONE; every other window (menus, save and load, USE,
-  the overhead map, rest, level-up) shows at the interface's size over the darkened map, and the
-  title, main menu, character creation without the mod and cut scenes at the same size on their
-  own background.
-  Set `DS_WIDE=0` to use the original 4:3 display throughout. **F11** or **Alt+Enter** switches to full
-  screen and back. Drag the game's stone title bar to move the window; without the Obsidian Edition, holding
-  **Alt** and dragging the picture moves it too (with it, Alt shows what can be used). Drag its outer edges or corners to resize it. The bar and border disappear in
-  full screen. A window too big for the screen is made smaller to fit it, in the same shape.
-  The two buttons minimise and close the game. Closing it or pressing **Alt+F4**
-  ends the game at once without saving your progress.
-  The size and full screen are remembered for the next start in `dsun.ini`
-  beside the program (`window=960x540`, `fullscreen=0`, `zoom=3`); another line,
-  `scale=linear`, smooths the picture instead of the sharp pixels
-  (`scale=nearest`, the default). Started from the Obsidian Edition's Loader, the size and full
-  screen are the Loader's **Game window** choice instead (16:9 sizes with the wide view), which it
-  passes as `DS_WINDOW=WxH` and `DS_FULLSCREEN=0|1`.
-- **The frames a second**: **F12** shows them in the picture's upper left corner and hides them again. So does the left stick
-  pressed with RT held, on a [controller](#with-a-controller). They are off at first and remembered in `dsun.ini` as
-  `fps=1`, and `DS_FPS=0|1` goes before it; the Loader's **Show FPS** counts until you press F12, and
-  again once you click its box. There are two numbers. **FPS** is how many pictures the window
-  shows a second, up to your screen's own rate. **Game** is how many new ones the game finished in that second: up to about 70 while
-  the party walks, and few when little moves. A low FPS means that your computer can't keep up, or that it saves power.
-- **The mouse** is the game's: the pointer is the game's own pointer, drawn by the game. In the
-  wide view the program draws it at the mouse, over everything, combat log included. Over the title
-  bar, the window's edges and the black bars of a window that isn't 16:9, the desktop's pointer
-  shows instead. Nothing in the game stays lit under it. In a shop's wide
-  shelf the good under the mouse is named in the name strip, as in the game's own shop (from 0.3.0). The right
-  button opens the games' pop-up menus (on the character roster, a right click on a slot gives NEW /
-  ADD / CANCEL).
-- **The mod's own pages** (both games, started through the Obsidian Edition's Loader): the Journal, the world map to
-  travel by, the Keys page and the Merchants' Calendar. They open from the game menu (Escape), and outside a fight the
-  calendar also opens with a click on the date in the combat log. The game pauses while a page is up, and Done or Escape resumes play.
-  [Playing with the mod](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/PLAYING-WITH-THE-MOD.md)
-  tells how each works. The Journal, the world map, the Keys page and that menu need Obsidian Edition 3.0.0; the
-  calendar needs 2.21.6 or later.
-- **The keys** are the games' own: Escape for the menus (with the Obsidian Edition, the game menu), the games' letter
-  shortcuts (such as E for Effects) and so on, as in the manuals. **A** (or **F6**) stops and starts the games'
-  animations. With the Obsidian Edition that includes the [movements of people and creatures who stand
-  still](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/RECOMPILED.md#figures-that-move-while-they-stand).
-  On a controller, A is a click instead. Holding
-  **Shift** during the intro of *Wake of the Ravager* skips it, as the game
-  itself allows.
-- **Speed**: the game runs at the pace of the original's timers (its 18.2 Hz
-  clock and the music's 120 Hz timer), not as fast as the computer can.
+### The wide map
+
+Both games show their map in a 16:9 window, with the game's own controls at their usual size in the middle. For the original 4:3 picture, set
+`DS_WIDE=0`, or switch off **Wide view** in the mod's Loader.
+
+- **Zoom** with the mouse wheel while you walk or fight: forward to come closer, back to see more. There are five steps, 2, 2.5, 3, 4 and 5
+  times the size of the game's dots on a screen 1080 dots high. You start at 3, and at 5 you see as much as in the original. The controls and
+  the combat log keep their size. While a window is open the wheel does nothing, and over the combat log it scrolls the log.
+- **Scroll** by putting the pointer at the window's edge, or hold the wheel down and drag. The map glides. `DS_WIDE_GLIDE=0` moves it in the
+  game's own small steps instead.
+- **Click anywhere on the map** to walk there, up to 80 squares. The party goes round what is in the way, but a closed area stops it, as in the
+  original game. A right click changes the pointer.
+- **The look pointer** reaches 20 squares, but not through walls. A red ring marks whoever it can't reach. In a fight, or with a spell or a
+  shot, the map may scroll to the spot before your click counts.
+- **With the Obsidian Edition**, the combat log is at the bottom right. Hold **Alt** to see what you can use, in the whole picture, and click
+  a name to go to it.
+
+The inventory, shops and conversations have wide layouts of their own. With the mod, making a character has one too, and its **SPELLS**,
+**PSIONICS** and **WEAPONS** buttons open the game's own windows before you click DONE. Every other window shows at its usual size over the
+darkened map. The title, the main menu and the scenes of the story are in the middle of the window.
+
+### The window
+
+- **Move it** by its stone title bar, and **resize it** by its edges or corners. Without the mod you can also hold **Alt** and drag the picture.
+- **F11** or **Alt+Enter** switches to full screen and back.
+- The two buttons on the bar minimise the game and close it. **Closing it, or Alt+F4, ends the game at once without saving.**
+- A window that is too big for your screen is made smaller to fit.
+
+The program remembers the size, full screen and the zoom in `dsun.ini`, the file beside it (`window=960x540`, `fullscreen=0`, `zoom=3`).
+`DS_WIDE_ZOOM=2` to `5` starts at that zoom instead. The line `scale=linear` makes the picture smooth, and `scale=nearest`, the default, keeps
+its dots sharp. If you start from the mod's Loader, its **Game window** choice decides the size and full screen (`DS_WINDOW=WxH`,
+`DS_FULLSCREEN=0|1`).
+
+### Frames a second
+
+**F12** shows two numbers in the upper left corner, and hides them again. On a [controller](#with-a-controller), hold RT and press the left stick.
+
+- **FPS** is how many pictures the window shows a second, up to your screen's own rate. If it is low, your computer can't keep up or is saving
+  power.
+- **Game** is how many new pictures the game made in that second. That is up to about 70 while the party walks, and few when little moves.
+
+They are off at first. The program remembers your choice in `dsun.ini` (`fps=1`), and `DS_FPS=0|1` goes before it. If you use the Loader's
+**Show FPS**, it counts until you press F12, and again once you click its box.
+
+### Mouse, keys and speed
+
+- **The pointer** is the game's own. Over the title bar, the window's edges and any black bars you see your desktop's pointer instead. The right
+  button opens the games' small menus. On the list of characters, for example, a right click on a place gives NEW, ADD and CANCEL. In a shop,
+  the thing under the pointer shows its name.
+- **The keys** are those in the games' manuals, such as Escape for the menu and E for Effects. **A** or **F6** stops the animations and starts
+  them again. With the mod, that includes the [people and creatures who move while they
+  stand](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/RECOMPILED.md#figures-that-move-while-they-stand).
+  On a controller, A is a click instead. Hold **Shift** as Wake of the Ravager starts to skip its intro.
+- **The game's speed** is the original's, however fast your computer is.
+
+### The mod's own pages
+
+The Obsidian Edition adds the Journal, a world map to travel by, a page of the keys and the Merchants' Calendar. You open them from the game
+menu (Escape), and outside a fight also the calendar with a click on the date in the combat log. The game waits while you read. **Done** or
+Escape closes the page. [Playing with the
+mod](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/PLAYING-WITH-THE-MOD.md) tells how each
+works. They need the mod's 3.0.0 or later, started through its Loader.
 
 ### With a controller
 
@@ -577,7 +566,7 @@ In the program's own windows (the picker, the question before the first build) t
 presses the lit one, and B goes back. Names still need a keyboard: when you make a character, the game's own
 name can stay.
 
-On [the mod's own pages](#while-you-play) (the Journal, the world map, the calendar, Keys) the D-pad does what the arrow
+On [the mod's own pages](#the-mods-own-pages) (the Journal, the world map, the calendar, Keys) the D-pad does what the arrow
 keys do, and the right stick turns the page's list. A clicks if you moved the stick last, and is Enter otherwise.
 Start is Enter too, and B closes the page. The other buttons do nothing there.
 
@@ -619,14 +608,15 @@ the game. The files mapped are
 `CHARSAVE.GFF`, `DARKSAVE.GFF` and `DARKRUN.GFF`. The Obsidian Edition's saves are in
 [folders of their own](#the-obsidian-edition-that-comes-with-it).
 
-A save is written beside the old one and takes its place once it is whole, so a full disk, a crash or a power cut while the game
-saves leaves the one before as it was. If another program, such as a cloud drive, put a save of its own in that slot
-meanwhile, that one is kept beside it as `SAVE01.SAV.other`. If the save can't be written, a message says so, also when you are just closing the game: free some room, unlock a
-read-only file or close the program that holds it, then **Try again**; **Give up** goes on without that save. A file ending in `.new` is one that a stop cut off: you can delete it.
+**Your older save is safe while the game writes a new one.** The new one takes its place only when it is whole, so a full disk, a crash or a
+power cut doesn't harm it. You may then find a file ending in `.new`, which you can delete. If a cloud drive has put a save of its own in the slot
+meanwhile, that one is kept as `SAVE01.SAV.other`.
 
-After a save that failed, the original games can write one that can't be loaded and still say it worked. The program checks each save before it takes the
-older one's place. If a message says that one came out damaged, choose **Keep older**, then save once more. If it comes again, close the game,
-start it again and load your last save.
+**If a save can't be written**, a message tells you, even while you are closing the game. Make room on the disk, unlock a read-only file or
+close the program that uses it, and choose **Try again**. **Give up** goes on without that save.
+
+**If a save came out damaged**, a message tells you that too. In the original games this can happen after a save that failed, and they
+don't notice. Choose **Keep older**, then save once more. If the message comes again, close the game, start it again and load your last save.
 
 Back your saves up now and then all the same: the program is an alpha.
 
@@ -787,18 +777,18 @@ takes its place:
 - **You have the same version in another folder too**, with a Journal or saves in it. It asks once: **Copy** brings them
   over, and **Other one** plays that one from then on. If you play the program's own both with a data folder and without,
   it asks about that too, since each has a Journal and named saves of its own.
-- **The one you played last isn't there**, as on a drive that is off. A message says so, once. **Start anyway** plays
-  without your files, and you are asked about them when the folder is back, also if you play another old version meanwhile.
-  If you moved the whole games folder, the message names the one of the same name that is there now, and
-  **Start anyway** goes on with that one.
+- **The one you played last isn't there**, for example because its drive is off. A message tells you once. **Start anyway** plays without your
+  files, and the program asks about them when the folder is back, even if you have played another old version meanwhile. If you moved the
+  whole games folder, the message names the folder it found in the new place, and **Start anyway** goes on with that one.
 
-**An older one is found** under any name in the program's folder, beside it, or beside the folder that holds it:
-`C:\Games\Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, say, for `C:\Games\Recompiled-0.3.2\darksun-recompiled`. So
-is one that the program is unzipped into, one that came with an earlier release of it, and one that `dsun.ini` names.
+**Where it looks for an older one.** The folder can have any name. It can be in the program's folder, beside it, or beside the folder that holds
+it: `C:\Games\Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, for example, if the program is in
+`C:\Games\Recompiled-0.3.2\darksun-recompiled`. The program also finds the one it is unzipped into, one that came with an earlier release of it,
+and one that `dsun.ini` names.
 
-**A newer one of your own is found** in the same places, under any name too. The mod that came with a newer release of this program
-is left alone, though: it was made for that release. Yours is played instead of the program's. To go back to the program's, move yours away.
-Your files stay in yours: nothing is copied from a newer version to an older one.
+**If you have a newer one of your own** in one of these places, that one is played instead of the program's. To go back to the program's, move
+yours away. Your files stay in yours, because nothing is copied from a newer version to an older one. A mod that came with a newer release of
+this program doesn't count, since it was made for that release.
 
 **New version** first copies what is yours from the old folder: the Loader's settings, both **Named saves** folders, the
 **Journal**, `area-test-saves` and your own areas. From `dos` it takes the lists your saves need: `RAVITEMS.GFF`, and
@@ -806,22 +796,23 @@ Your files stay in yours: nothing is copied from a newer version to an older one
 every file is in the new folder, the same byte for byte, and not again after that.
 
 - Close the old version first. While it plays, or one of its files is being written, a message asks you to close it.
-- With several other versions there, a list asks which one is yours. It shows each folder with its version and when it
-  was last played, as far as its files tell. Only the one you pick is copied, or started with **Old version**. The
-  others stay as they are, and you aren't asked about them again. If you picked the wrong one, delete
-  `carried-over.txt` in the new folder and start again: the other one's files are then put beside those that are there.
-- A file the new folder already has is kept, also one written there during the copy. If yours from the old folder is
-  different, it is put beside it with `Older version -` before its name. So are your old options, if the new version was
-  opened before you brought them over: to use them, close it and give them the name `settings.json`. An area map also gets `.kept` after it, so the
-  mod doesn't load both. To use it, take that off and give the map a name of its own.
+- If you have several other versions, a list asks which one is yours. It shows each folder with its version and, if its files tell, when you
+  last played it. The program copies or starts only the one you pick, and doesn't ask about the others again. If you picked the wrong one,
+  delete `carried-over.txt` in the new folder and start again. The other one's files are then put beside those that are there.
+- A file that is already in the new folder is never replaced. If the one from the old folder is different, it is put beside it, with
+  `Older version -` before its name.
+- That can happen to your options, if you opened the new version before you brought them over. To use the old ones, close the mod and rename
+  them to `settings.json`.
+- An area map that is put beside another also gets `.kept` after its name, so that the mod doesn't load both. To use it, take that off and give
+  the map a name of its own.
 - If the new folder has named saves of its own already, all of the old folder's are named that way, since the Loader
   keeps one copy for each slot.
-- If a file can't be copied, as with a full disk, the old version starts this time, and the next start asks again. So it
-  does after a power cut in the middle of a copy. On a memory card or a network drive that may also leave files ending
-  in `.tmp`. Once all is copied, you can delete them.
-- If you go back to the old version for a while and then to the new one again, everything new in it is copied too. But the entries its
-  Journal got in that time are kept in a file beside the new one's, `Older version - journal.jsonl`, and don't show: both number their entries, and the
-  saves hold the numbers.
+- If a file can't be copied, for example because the disk is full, the old version starts this time, and the next start asks again. The same
+  happens after a power cut during the copy. On a memory card or a network drive you may then find files ending in `.tmp`, which you can delete
+  once everything is copied.
+- If you go back to the old version for a while and then return to the new one, everything new in it is copied too. Only the Journal's new
+  entries stay apart. They go into a file beside the new Journal, `Older version - journal.jsonl`, and don't show in the game. The
+  two can't be joined, because both number their entries and your saves hold the numbers.
 - A map that wasn't saved as the area editor was cut off isn't copied. The question tells you of it: open the old version's area
   editor once more, which offers you the map.
 - What isn't copied either: the old version's crash reports, its logs, and copies of the program's own files that you changed.
@@ -833,11 +824,9 @@ every file is in the new folder, the same byte for byte, and not again after tha
 - If a map's test from the area editor was cut short in the old version, that one starts once more first, to put your
   own saves back.
 
-**Old version** starts the one you had, now and next time. The picker shows its version if it is older than the
-program's own. A release newer than the one you turned down asks again. To be asked sooner, delete the `oldmod=` line in
-`dsun.ini`: what you have played in the old one since is then copied too. (A folder after the version there is one
-that was away as you chose. You are asked again once it is back.) Leave the lines `mod=`, `mod2=` and so on. They
-may be all that says where your files are. (`mod=own` is the one that came with the program.)
+**Old version** starts the one you had, now and next time. The picker shows its version if it is older than the program's own. The program asks
+again when a newer release comes. To be asked sooner, delete the `oldmod=` line in `dsun.ini`. What you have played in the old one since is then
+copied too. Don't delete the lines `mod=`, `mod2=` and so on, because they may be the only record of where your files are.
 
 Without a data folder both versions use the same saves, in the game's folder. A game saved in the newer one may not load in the older.
 
