@@ -2,6 +2,12 @@
 
 What changed, newest first. The dates are the commits'.
 
+## Unreleased (after 0.3.2)
+
+**A ranger's species enemy** (both games, with an Obsidian Edition newer than 3.0.2). The mod's window for it shows on the wide map, at a level gained and
+on the creation board as the weapon window does. **Dev**: window 3090 in `runtime/wide_creation.c` and `runtime/wide_screens.c`; it and the weapon window
+are shown whole, for a black pixel at their edge was taken for a cut corner over black letters; `tests/wide_creation.c`, `tests/wide_level_up.c`.
+
 ## 0.3.2 alpha (for Obsidian Edition 3.0.2)
 
 **The inventory and a talk's boxes open whole** (both games, the wide screen). The games put a window in their list before they have drawn it, so for
