@@ -2,6 +2,14 @@
 
 What changed, newest first. The dates are the commits'.
 
+## Next
+
+**Picking up a two-handed weapon no longer closes the game** (*Shattered Lands* with Obsidian Edition 3.0.2, new in 0.3.2). With a one-handed weapon in
+the main hand, a click on a great sword or a staff in the inventory ended the program. **Dev**: the test for two-handed weapons comes back from the
+mod's helper by `retf 2`, to an address the entry lists had as an entry point, so the rest of the function ran twice. A return into the function the
+running INT is in now always goes back to it (`helper_site_enter`, `returns_to_site` in `runtime/dispatch.c`); `tests/helper_return.c`, with every
+list in `entries/`.
+
 ## 0.3.2 alpha (28 December 2026; for Obsidian Edition 3.0.2)
 
 **The inventory and a talk's boxes open whole** (both games, the wide screen). The games put a window in their list before they have drawn it, so for
