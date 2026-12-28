@@ -38,17 +38,22 @@ int ail_driver_call(CPU *cpu, unsigned seg, unsigned off) { (void)cpu; (void)seg
 int gus_call(CPU *cpu, unsigned seg, unsigned off) { (void)cpu; (void)seg; (void)off; return 0; }
 
 static void at(uint16_t cs, uint16_t ip) { guest.cs = cs; guest.ip = ip; }
-/* an INT at SITE whose handler returns to BACK by retf: 1 if it is back at the INT, with BACK in CS:IP */
-static int back(unsigned site, unsigned to)
+/* an INT at SITE whose handler goes to TO by a far return, the stack UP bytes over where it stood before the INT:
+ * 1 if that is taken for the INT's return, with TO in CS:IP */
+static int back_at(unsigned site, unsigned to, int up)
 {
     entered = 0;
     at((uint16_t)(site >> 4), site & 15);
+    guest.sp = 0xFD58 - 6;
     helper_site_enter(&guest);
     at(0xB010, 0);
+    guest.sp = (uint16_t)(0xFD58 + up);
     recomp_return(&guest, to >> 4, to & 15);
     helper_site_leave(&guest);
     return !entered && guest.cs == to >> 4 && guest.ip == (to & 15);
 }
+
+static int back(unsigned site, unsigned to) { return back_at(site, to, 0); }
 
 int main(int argc, char **argv)
 {
@@ -69,14 +74,18 @@ int main(int argc, char **argv)
     CHECK(back(0x90101, 0x90150));                          /* elsewhere in its function */
     CHECK(!back(0x90101, 0x90350) && entered == 1);         /* the middle of another function: its entry runs */
     CHECK(!back(0x90101, 0x90000) && entered == 1);         /* a function's start: a call */
+    CHECK(back_at(0x90101, 0x90102, 12));                   /* (a handler that takes the caller's arguments off) */
+    /* the handler calls the INT's own function past the INT (its return address, and what it saved, on the stack):
+     * the game's count of spell slots, asked again at a rest */
+    CHECK(!back_at(0x90101, 0x90102, -10) && entered == 1);
     entered = 0; at(0xB010, 0);
     recomp_return(&guest, 0x9010, 2);
     CHECK(entered == 1);                                    /* no INT running: the entry runs */
 
     /* the handler goes on in the helper past its iret: the INT's resume block runs that, which returns the same way */
-    entered = 0; at(0x9010, 1);
+    entered = 0; at(0x9010, 1); guest.sp = 0xFD58 - 6;
     helper_site_enter(&guest);
-    at(0xB000, 0x0200);
+    at(0xB000, 0x0200); guest.sp = 0xFD58;
     helper_site_leave(&guest);
     recomp_return(&guest, 0xB000, 0x0200);
     CHECK(!entered && guest.cs == 0x9000 && guest.ip == 0x0150);
