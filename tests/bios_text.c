@@ -15,6 +15,9 @@
  * the default limits back, as a driver does; function 09h (the pointer's shape), which each game calls
  * once, is taken (the runtime draws no driver pointer: the games draw their own).
  *
+ * And the BIOS's keyboard buffer (0040:001E), where the mod's Loader finds the keys pressed, as in DOSBox: each
+ * key's word in the next of its sixteen places, round and round, and none for a key let go.
+ *
  * And the timer: every period gone by between two polls has its interrupt (Wake of the Ravager's 1000 Hz
  * with polls a little over a millisecond apart ran slow, one interrupt standing for two), but a long stall
  * is not made up for in a burst. And a loop that has interrupts off at every place the regular polls fall has
@@ -32,6 +35,9 @@ static const GameDesc game = { .tsr_cs = 0x0B00 };     /* a resident helper: the
 const GameDesc *g_game = &game;
 CPU *g_cpu;
 int wide_drawing, g_disc_drive;
+int fight_text_host(void) { return 0; }
+int panel_event_begin(CPU *cpu, int off_log) { return 0; }
+void panel_event_end(CPU *cpu, int was) {}
 const char *g_cd_dir, *g_disc_dir;
 static uint32_t code_base[DS_CODE_N];
 uint32_t *ds_code_base = code_base;
@@ -56,15 +62,22 @@ int recomp_dispatch(CPU *cpu, unsigned seg, unsigned off) { return 0; }
 static uint64_t clock_us;
 uint64_t host_us(void) { return clock_us; }
 void host_sleep_us(unsigned us) {}
-void calendar_wait(void) {}
+static int page;                                        /* the polls a page of the Loader's stays open for */
+static int calls, served_in_irq;
+int calendar_hold(int open) { (void)open; if (page <= 0) return 0; clock_us += 1000; page--; return 1; }
+int ail_music_plays(void) { return 1; }
+void ail_serve_music(CPU *cpu) { calls++; served_in_irq += !(cpu->flags & FLAG_IF); cpu->ax = 0xDEAD; }
 int calendar_active(void) { return 0; }
 int host_key_pop(uint16_t *word, int peek) { return 0; }
 uint8_t host_scancode(void) { return 0; }
 static int mouse_x, mouse_y, set_x = -1, set_y = -1;      /* the host's pointer on the game's 320x200 screen, and where the driver last put it */
-void host_mouse(int *x, int *y, int *buttons) { *x = mouse_x; *y = mouse_y; *buttons = 0; }
+void host_mouse(int *x, int *y, int *buttons, int *place) { *x = mouse_x; *y = mouse_y; *buttons = *place = 0; }
 void host_mouse_set(int x, int y) { set_x = x; set_y = y; }
 static int wide, intro_tag = -1;
 int wide_enabled(void) { return wide; }
+static int scroll_checks, far_answer;
+void wide_scroll_stop(int *x, int *y) { (void)x; (void)y; scroll_checks++; }
+int wide_far_thing(CPU *c) { (void)c; return far_answer; }
 void wide_cine_pointer(CPU *cpu, uint16_t pos) { intro_tag = pos; }
 void wide_shop_mouse(int *x, int *y, int *buttons) {}
 uint8_t vga_port_in(uint16_t port) { return 0; }
@@ -74,8 +87,10 @@ int vga_mode(void) { return 3; }
 int vga_text_mode(void) { return 1; }
 int panel_port_in(uint16_t port, uint8_t *v) { return 0; }
 int panel_port_out(uint16_t port, uint8_t v) { return 0; }
+static uint16_t key_word;                                   /* (the key INT 9 finds pressed: 0 for a release) */
+uint16_t host_key_commit(void) { return key_word; }
 #define UNUSED(name) void name(void) { abort(); }
-UNUSED(cd_device_request) UNUSED(dispatch_backtrace) UNUSED(host_key_commit) UNUSED(mpu_port_in) UNUSED(mpu_port_out)
+UNUSED(cd_device_request) UNUSED(dispatch_backtrace) UNUSED(mpu_port_in) UNUSED(mpu_port_out)
 UNUSED(opl_port_in) UNUSED(opl_port_out) UNUSED(ravager_blit) UNUSED(ravager_object) UNUSED(ravager_object_done)
 UNUSED(ravager_tile) UNUSED(recomp_entered) UNUSED(recomp_last_entered) UNUSED(rtc_read) UNUSED(rtc_select)
 UNUSED(sb_port_in) UNUSED(audio_sb_out) UNUSED(wide_abort) UNUSED(wide_dos_read) UNUSED(wide_flip)
@@ -140,6 +155,9 @@ static unsigned entry_loop(unsigned on)
     return cpu.mem[0x46C] | cpu.mem[0x46D] << 8;
 }
 static void mouse_to(uint16_t x, uint16_t y) { set_x = set_y = -1; mouse(4, x, y); }
+/* The BIOS's interrupt for a key: WORD as INT 16h gives it, 0 for a key let go */
+static void key_pressed(uint16_t word) { key_word = word; bios_service(&cpu, 0x09); }
+static uint16_t bda(unsigned at) { return (uint16_t)(cpu.mem[0x400 + at] | cpu.mem[0x401 + at] << 8); }
 
 int main(void)
 {
@@ -147,6 +165,10 @@ int main(void)
     port_out16(&cpu, PORT_POINTER_TAG, 0x1234);
     assert(intro_tag == -1);
     wide = 1;
+    assert(port_in8(&cpu, PORT_WIDE_TEXT) == 0);
+    far_answer = 1;
+    assert(port_in8(&cpu, PORT_WIDE_TEXT) == 1);
+    far_answer = 0;
     port_out16(&cpu, PORT_POINTER_TAG, 0x1234);
     assert(intro_tag == 0x1234);
     port_out16(&cpu, PORT_POINTER_TAG, 0xffff);
@@ -240,7 +262,10 @@ int main(void)
 
     /* The mouse driver's limits. The pointer's place on the game's screen (320x200 here) is spread over them:
      * its left edge is the minimum across, its right edge the maximum ... */
+    mouse(7, 0, 319); mouse(8, 0, 199);
+    mouse(3, 0, 0); assert(scroll_checks == 1);
     mouse(7, 0, 639); mouse(8, 0, 199);
+    mouse(3, 0, 0); assert(scroll_checks == 1);
     mouse_x = 0; mouse_y = 0; mouse(3, 0, 0); assert(cpu.cx == 0 && cpu.dx == 0);
     mouse_x = 319; mouse_y = 199; mouse(3, 0, 0); assert(cpu.cx == 639 && cpu.dx == 199);
     mouse_to(320, 100); assert(set_x == 160 && set_y == 100);
@@ -270,6 +295,19 @@ int main(void)
     unhandled = 0;
     cpu.bx = 0; cpu.es = 0x2000; mouse(9, 0, 0x100); assert(!unhandled);
     mouse(0x7F, 0, 0); assert(unhandled == 1);              /* (the trace still tells a call that is not handled) */
+    /* The BIOS's keyboard buffer: R shows the squares in reach in a fight, and the Loader reads it there (it stayed
+     * empty, and R did nothing). The next word to read goes along with the next free place, so a program that
+     * looks for itself finds nothing waiting: the host's queue gives the keys to INT 16h. */
+    bios_init(&cpu);
+    assert(bda(0x1A) == 0x1E && bda(0x1C) == 0x1E);
+    key_pressed(0x1372);
+    assert(bda(0x1E) == 0x1372 && bda(0x1C) == 0x20 && bda(0x1A) == 0x20);
+    key_pressed(0);                                         /* (let go: no word) */
+    assert(bda(0x1C) == 0x20 && bda(0x1A) == 0x20);
+    for (int i = 2; i <= 16; i++) key_pressed((uint16_t)(0x1000 + i));
+    assert(bda(0x3C) == 0x1010 && bda(0x1C) == 0x1E && bda(0x1A) == 0x1E);     /* (sixteen, and round again) */
+    key_pressed(0x1352);
+    assert(bda(0x1E) == 0x1352 && bda(0x20) == 0x1002 && bda(0x1C) == 0x20);
     static const uint8_t timer[] = { 0x08, 0x1C };          /* (nobody took them: the BIOS's own) */
     for (int i = 0; i < 2; i++) {
         uint16_t at[2] = { IVT_STUB_OFF(timer[i]), IVT_STUB_SEG(timer[i]) };
@@ -289,6 +327,15 @@ int main(void)
     assert(n >= 119 && n <= 121);
     for (int first = 1; first <= 10; first++) { n = driver_loop(1000, first); assert(n >= 980 && n <= 1001); }   /* (a second, less a poll's 20 ms) */
     for (unsigned on = 0; on < 64; on++) { n = entry_loop(on); assert(n >= 980 && n <= 1001); }
+    /* a page of the Loader's up for ten seconds in the middle of one: the game's timer misses none of its own second's
+     * strikes and is owed none for the page's, the music's driver is called 120 times a second with interrupts
+     * off, and the game finds its registers as they were */
+    n = ticks(120, 500, 1000);
+    page = 10000; calls = 0; cpu.ax = 0x1234;
+    for (int i = 0; i < 500; i++) { clock_us += 1000; irq_poll(&cpu); }
+    unsigned all = cpu.mem[0x46C] | cpu.mem[0x46D] << 8;
+    if (all < 119 || all > 121) { fprintf(stderr, "%u timer strikes over a second with a page in its middle\n", all); return 1; }
+    assert(page == 0 && calls >= 1195 && calls <= 1205 && served_in_irq == calls && cpu.ax == 0x1234);
     puts("BIOS text tests passed");
     return 0;
 }

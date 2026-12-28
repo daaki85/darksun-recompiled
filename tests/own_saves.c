@@ -435,6 +435,33 @@ static char off[700];
 static int comes_back(const char *at) { asked++; assert(strstr(at, "SAVE01.SAV") && !rename(off, S)); return 1; }
 static void other_game_zooms(void) { PATH(at, "%s/dsun.ini", G); assert(ini_set(at, "zoom", "4")); }
 
+/* a save whose own list of pieces can't be read back takes the older one's place only when the player says so; a sound one, and a file
+ * that has no such list, always (reads_back) */
+static int damaged_asked;
+static int keeps(const char *at) { damaged_asked += g_save_unreadable; return 0; }
+static int anyway(const char *at) { damaged_asked += g_save_unreadable; return g_save_unreadable; }
+static void read_back(void)
+{
+    static unsigned char gff[96];
+    struct { int at; uint32_t is; int sound; } CHANGES[] = {
+        { 0, 0x49464647, 1 }, { 12, 200, 0 }, { 16, 99, 0 }, { 40, 60, 0 }, { 40, 0, 0 }, { 44, 0, 1 }, { 44, 31, 0 }, { 48, 0, 0 }, { 54, 3, 0 }, { 54, 0x7FFFFFFF, 0 }, { 54, 0x80000001, 0 },
+        { 62, 95, 0 }, { 62, 38, 0 }, { 62, 0xFFFFFFFE, 0 }, { 66, 13, 0 }, { 66, 0, 1 }, { 0, 0x20534150, 1 } };
+    for (size_t i = 0; i < sizeof CHANGES / sizeof *CHANGES; i++) for (int who = 0; who < 3; who++) {
+        uint32_t words[] = { 0x49464647, 0, 0, 40, 38 }, list[] = { 8, 30 }, piece[] = { 0x45564153, 1, 1, 28, 12 };
+        memset(gff, 0, sizeof gff); memcpy(gff, words, sizeof words); memcpy(gff + 40, list, sizeof list); gff[48] = 1; memcpy(gff + 50, piece, sizeof piece);
+        memcpy(gff + CHANGES[i].at, &CHANGES[i].is, 4);
+        afresh(1); put(S, "SAVE01.SAV", "BEFORE"); assert(all("create SAVE01.SAV"));
+        damaged_asked = 0; g_save_refused = who == 0 ? NULL : who == 1 ? keeps : anyway;
+        memcpy(cpu.mem + 0x20100, gff, 78);
+        cpu.bx = (uint16_t)handle; cpu.cx = 78; assert(!dos(0x40, 0) && cpu.ax == 78);
+        int told = step("close"), made = CHANGES[i].sound || who == 2;
+        g_save_refused = NULL;
+        assert(told == (made || who == 1));      /* (nobody was asked: the game is told) */
+        assert(damaged_asked == (!CHANGES[i].sound && who));
+        PATH(at, "%s/SAVE01.SAV", S); struct stat st; assert(!stat(at, &st) && st.st_size == (made ? 78 : 6));
+    }
+}
+
 static void one_by_one(void)
 {
     /* the note that a save is deleted is never written over a file of the player's */
@@ -774,6 +801,78 @@ static void one_by_one(void)
     /* a save only its owner may read stays so */
     afresh(1); put(S, "SAVE01.SAV", "MINE"); { PATH(at, "%s/SAVE01.SAV", S); struct stat st; assert(!chmod(at, 0600));
         assert(all(SAVING) && !stat(at, &st) && (st.st_mode & 0777) == 0600); }
+    /* saves that are links in a row: the game saves in one of them, and the others stay, however they stand in the folder */
+    static const char *ROW[] = { "SAVE01.SAV", "SAVE02.SAV", "SAVE03.SAV", "SAVE04.SAV" };
+    static const int ORDERS[][3] = { { 1, 2, 3 }, { 1, 3, 2 }, { 2, 1, 3 }, { 2, 3, 1 }, { 3, 1, 2 }, { 3, 2, 1 } };
+    for (int order = 0; order < N(ORDERS); order++) for (int k = 0; k < 4; k++) {
+        char steps[80];
+        afresh(1); put(S, ROW[0], "MONTHS");
+        for (int i = 0; i < 3; i++) { PATH(at, "%s/%s", S, ROW[ORDERS[order][i]]); assert(!symlink(ROW[ORDERS[order][i] - 1], at)); }
+        snprintf(steps, sizeof steps, "create %s,put NEW,close", ROW[k]);
+        assert(all(steps) && has(S, NULL, NULL) == 4);
+        for (int i = 0; i < 4; i++) IS(S, ROW[i], i == k ? "NEW" : "MONTHS");
+    }
+    /* a slot leads to another folder, straight or by a second one, and there the next slot is a link to the same file (#446): with every
+     * call failing in turn, too, that one stays */
+    { PATH(far, "%s/far", top); PATH(mid, "%s/mid", top); assert(!mkdir(far, 0755) && !mkdir(mid, 0755));
+      static const char *WAY[][3] = { { "", "../far/SAVE01.SAV", "SAVE01.SAV" }, { "../far/SAVE01.SAV", "../mid/SAVE01.SAV", "SAVE01.SAV" },
+                                      { "../far/SAVE01.SAV", "../mid/SAVE01.SAV", "../far/SAVE01.SAV" } };
+      for (int w = 0; w < N(WAY); w++) for (int runs = 0; runs < 2; runs++) for (int n = 0; ; n++) {
+        const char *name = runs ? "DARKRUN.GFF" : "SAVE01.SAV", *second = w ? mid : far;
+        char to[100], steps[80];
+        restart(); empty(far); empty(mid); afresh(1); put(far, name, "MONTHS");
+#define LINK(folder, slot, leads) do { snprintf(to, sizeof to, "%s", leads); char *is = strstr(to, "SAVE01.SAV"); if (runs && is) strcpy(is, name); PATH(at, "%s/%s", folder, slot); assert(!symlink(to, at)); } while (0)
+        if (w) LINK(mid, name, WAY[w][0]);
+        LINK(S, name, WAY[w][1]); LINK(second, "SAVE02.SAV", WAY[w][2]);
+        snprintf(steps, sizeof steps, "create %s,put LATER,close", name);
+        if (n) { from_here(ONCE, EIO, NULL); nth = n; }
+        int told = all(steps); no_more();
+        if (n && !hit) break;
+        IS(second, "SAVE02.SAV", "MONTHS");
+        if (told && !(runs && n)) IS(far, name, "LATER");
+        if (!n) assert(told && has(far, NULL, NULL) == 1 + !w);
+      }
+      restart(); empty(far); empty(mid); assert(!rmdir(far) && !rmdir(mid)); }
+    /* a slot that only the game folder has is a link to the save that is written, deleted or renamed, or to where that one leads (#454): it
+     * stays, with every call failing in turn too, and the game folder isn't written. One the saves folder has, or notes as deleted, gets none */
+    { PATH(far, "%s/far", top); assert(!mkdir(far, 0755));
+      static const char *CHANGE[] = { "create SAVE01.SAV,put LATER,close", "delete SAVE01.SAV", "rename SAVE01.SAV SAVE05.SAV", "create DARKRUN.GFF,put LATER,close" };
+      for (int way = 0; way < 3; way++) for (int c = 0; c < N(CHANGE); c++) for (int n = 0; ; n++) {
+        const char *name = c == 3 ? "DARKRUN.GFF" : "SAVE01.SAV"; char to[100]; struct stat st;
+        restart(); empty(far); afresh(1); put(way ? far : S, name, "MONTHS");
+        PATH(one, "%s/%s", S, name); PATH(two, "%s/save02.sav", G);
+        if (way) { snprintf(to, sizeof to, "../far/%s", name); assert(!symlink(to, one)); }
+        snprintf(to, sizeof to, "../%s/%s", way == 1 ? "far" : "S", name); assert(!symlink(to, two));
+        if (n) { from_here(ONCE, EIO, NULL); nth = n; }
+        int told = all(CHANGE[c]); no_more();
+        if (n && !hit) break;
+        if (n) restart();
+        assert(!lstat(two, &st) && S_ISLNK(st.st_mode));
+        assert(all("read SAVE02.SAV,get,close") && !strcmp(last, "MONTHS"));
+        if (!n) { assert(told); IS(S, "SAVE02.SAV", "MONTHS"); }
+      }
+      restart(); empty(far); assert(!rmdir(far));
+      afresh(1); put(S, "SAVE01.SAV", "MONTHS"); put(S, "SAVE02.SAV", "WEEKS"); { PATH(two, "%s/SAVE02.SAV", G); assert(!symlink("../S/SAVE01.SAV", two)); }
+      assert(all("create SAVE01.SAV,put LATER,close")); IS(S, "SAVE02.SAV", "WEEKS");
+      assert(all("delete SAVE02.SAV,create SAVE01.SAV,put LATER,close") && !step("read SAVE02.SAV")); }
+    /* a slot leads to a file by way of another slot of that folder: both stay */
+    { PATH(far, "%s/far", top); assert(!mkdir(far, 0755)); afresh(1); put(far, "MINE.SAV", "MONTHS");
+      PATH(second, "%s/SAVE02.SAV", far); PATH(at, "%s/SAVE01.SAV", S); assert(!symlink("MINE.SAV", second) && !symlink("../far/SAVE02.SAV", at));
+      assert(all("create SAVE01.SAV,put LATER,close")); IS(S, "SAVE01.SAV", "LATER"); IS(far, "SAVE02.SAV", "MONTHS"); IS(far, "MINE.SAV", "MONTHS");
+      restart(); empty(far); assert(!rmdir(far)); }
+    /* one slot leads to a drive that is off: the game starts, loads, saves and deletes the others all the same */
+    static const char *GOES_ON[] = { "create DARKRUN.GFF,put NOW-PLAYED,close", "create SAVE01.SAV,close,write SAVE01.SAV,put NEW,close", "create SAVE05.SAV,put NEW,close",
+                                     "rename SAVE02.SAV SAVE04.SAV", "delete SAVE01.SAV" };
+    for (int own = 0; own < 2; own++) for (int i = 0; i < N(GOES_ON); i++) {
+        afresh(own); put(own ? S : G, "SAVE01.SAV", "MONTHS"); put(own ? S : G, "SAVE02.SAV", "WEEKS"); put(own ? S : G, "DARKRUN.GFF", "as-loaded");
+        PATH(at, "%s/SAVE03.SAV", own ? S : G); struct stat st; assert(!symlink("../off/SAVE03.SAV", at)); assert(all(GOES_ON[i]) && !lstat(at, &st));
+    }
+    /* the game as it runs, by way of a save, or a save by way of it, in a file outside: that stays the save */
+    for (int i = 0; i < 2; i++) {
+        afresh(1); put(G, i ? "DARKRUN.GFF" : "FAR.BIN", "MONTHS"); PATH(run, "%s/DARKRUN.GFF", S); PATH(save, "%s/SAVE01.SAV", S);
+        assert(!symlink(i ? "DARKRUN.GFF" : "../G/FAR.BIN", save) && !symlink(i ? "../G/DARKRUN.GFF" : "SAVE01.SAV", run));
+        assert(all("create DARKRUN.GFF,put NOW-PLAYED,close")); IS(S, "SAVE01.SAV", "MONTHS"); IS(S, "DARKRUN.GFF", "NOW-PLAYED");
+    }
     /* a save that is a link to a drive of the player's is written there */
     afresh(1); { PATH(far, "%s/far", top); mkdir(far, 0755); put(far, "MINE.SAV", "FAR"); PATH(at, "%s/SAVE01.SAV", S); assert(!symlink("../far/MINE.SAV", at));
         assert(all(SAVING)); IS(far, "MINE.SAV", "Game_1"); struct stat st; assert(!lstat(at, &st) && S_ISLNK(st.st_mode));
@@ -798,6 +897,7 @@ int main(void)
     for (unsigned i = 0; i < DS_CODE_N; i++) code_base[i] = (DS_CODE_LO + i) << 4;
     dos_init(&cpu);
     one_by_one();
+    read_back();
     for (asks = 0; asks < 2; asks++, g_save_refused = player) for (int w = 0; w < N(WORLDS); w++) for (int p = 0; p < N(PLAYS); p++) every_fault(&WORLDS[w], PLAYS[p]);
     restart(); empty(G); empty(S); rmdir(G); rmdir(S); rmdir(top);
     if (faults) { fprintf(stderr, "own saves: %d of %d faults broke a promise\n", faults, tried); return 1; }

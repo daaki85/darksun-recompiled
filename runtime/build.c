@@ -6,6 +6,8 @@
 #include "runtime.h"
 #include "dsmodule.h"
 #include "build.h"
+#include "loader_files.h"
+#include "new_release.h"
 #include "game_files.h"
 #include <dirent.h>
 #include <stdlib.h>
@@ -55,8 +57,9 @@ static int is_unbuilt(const GameDesc *g) { return g->dispatch == NULL; }   /* a 
  * when a module made before would run wrong here though its layout is the same (build_game.py's CODE;
  * RELEASE.md, "Before tagging"). 1: the plain games' code says when it draws the pointer
  * (PORT_POINTER_TAG), which the wide view's pointer needs since 2026-12-20; one made by 0.2.7 left a
- * second pointer on the menus. (And the shop price site's number read as a number, 2026-12.) */
-#define DS_BUILD_CODE 1
+ * second pointer on the menus. (And the shop price site's number read as a number, 2026-12.)
+ * 2: the plain games' armour class (build_image.py's AC_LIMIT; -4057 in a sequel built before). */
+#define DS_BUILD_CODE 2
 
 /* A developer's program is in build/cmake of its checkout: that checkout's folder; NULL for a release's. */
 const char *checkout_root(void)
@@ -658,6 +661,23 @@ const char *bundled_loader_python(void)
     return whole;
 }
 
+void ask_new_release(void)
+{
+    char path[1500], script[1500], mine[24] = "";
+    const char *root = builder_root(), *py = bundled_loader_python();
+    if (!root || !py) return;
+    snprintf(path, sizeof path, "%sversion.txt", root);
+    snprintf(script, sizeof script, "%stools/release_check.py", root);
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    int got = (int)fread(mine, 1, sizeof mine, f);
+    int length = ferror(f) ? 0 : release_version_length(mine, got);
+    fclose(f);
+    if (!length) return;
+    mine[length] = 0;
+    new_release_ask(py, script, mine);
+}
+
 int run_loader_tool(const char *tool, const char *const *args)
 {
     const char *root = builder_root(), *py = bundled_loader_python();
@@ -853,6 +873,7 @@ static const GameDesc *build_module_impl(const GameDesc *g, int headless, int fo
     int playable = kept_game || (usable && !stale && !program && !text && (more || force) && compare == dir);
     int answer = ask(headless, g, msg, playable ? "Just launch" : "Not now");
     if (answer == 2) g_build_both_chosen = 1;
+    if ((answer || playable) && !loader_told(answer != 2)) { if (kept_game) module_unload(kept_game); return NULL; }
     if (!answer) {
         if (kept_game) {                          /* (the second slot matches today's files: play that one, not the first slot's) */
             fprintf(stderr, "[main] %s: played as built (second slot), without the routines it missed\n", g->title);

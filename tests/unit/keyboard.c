@@ -3,6 +3,7 @@
 #include "../../runtime/host.c"
 
 void irq_raise(int irq) { assert(irq == 1); }
+void wide_centre_key(void) {}                    /* (H also brings the wide picture back) */
 
 static void check(SDL_Scancode s, SDL_Keymod mods, unsigned scan, unsigned bios)
 {
@@ -10,17 +11,17 @@ static void check(SDL_Scancode s, SDL_Keymod mods, unsigned scan, unsigned bios)
     key(s, 1, mods);
     if (scan > 255) {
         assert(host_scancode() == 0xe0);
-        host_key_commit();
+        assert(!host_key_commit());
         assert(!host_key_pop(&word, 0));
     }
     assert(host_scancode() == (scan & 255));
-    host_key_commit();
+    assert(host_key_commit() == bios);          /* (the word the BIOS puts in its own buffer too) */
     assert(host_key_pop(&word, 0) == !!bios);
     if (bios) assert(word == bios);
     key(s, 0, mods);
     if (scan > 255) assert(host_scancode() == 0xe0);
     assert(host_scancode() == ((scan & 255) | 0x80));
-    host_key_commit();
+    assert(!host_key_commit());
     assert(!host_key_pop(&word, 0));
 }
 

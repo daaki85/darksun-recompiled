@@ -91,6 +91,36 @@ void ail_report(void)
         fprintf(stderr, "[ail] ADV %d +%04X ran %lu times\n", g_calls[i].id, g_calls[i].off, g_calls[i].n);
 }
 
+#define AIL_SERVE_DRIVER 0x67
+
+/* SEG's driver's function FN, its offset in the driver's own table, or 0 */
+static unsigned driver_function(CPU *cpu, unsigned seg, unsigned fn)
+{
+    uint16_t table = mem_read16(cpu, (uint16_t)seg, 0);
+    for (int i = 0; i < 64; i++) {
+        uint16_t f = mem_read16(cpu, (uint16_t)seg, (uint16_t)(table + 4 * i));
+        if (f == 0xFFFF) break;
+        if (f == fn) return mem_read16(cpu, (uint16_t)seg, (uint16_t)(table + 4 * i + 2));
+    }
+    return 0;
+}
+
+/* The music driver the game's timer serves, noted as it does: its service routine, and when it last ran.
+ * (Only the music drivers have one; the digital ones run from the card's interrupts.) */
+static struct { unsigned seg, off; uint64_t at; } g_served;
+
+static void note_service(CPU *cpu, unsigned seg, unsigned off)
+{
+    if (seg != g_served.seg || off != g_served.off) {
+        if (off != driver_function(cpu, seg, AIL_SERVE_DRIVER)) return;
+        g_served.seg = seg;
+        g_served.off = off;
+    }
+    g_served.at = host_us();
+}
+
+int ail_music_plays(void) { return g_served.at && host_us() - g_served.at < 250000; }
+
 static int run_lifted(CPU *cpu, unsigned seg, unsigned off)
 {
     const DrvImage *d = which_driver(cpu, (uint32_t)seg << 4);
@@ -98,6 +128,7 @@ static int run_lifted(CPU *cpu, unsigned seg, unsigned off)
     for (const DrvEntry *e = d->fns; e->fn; e++)
         if (e->off == off) {
             g_drv_seg[d->id] = (uint16_t)seg;
+            note_service(cpu, seg, off);
             uint16_t args[4];
             for (int k = 0; k < 4; k++) args[k] = mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + 4 + 2 * k));
             e->fn(cpu);
@@ -158,4 +189,12 @@ int ail_driver_call(CPU *cpu, unsigned seg, unsigned off)
         trace("[ail] driver %04X function %02X -> %04X:%04X\n", seg, fn, cpu->dx, cpu->ax);
     cpu->sp += 4;                                       /* its retf */
     return 1;
+}
+
+/* The timer's call, made for it while the game is held (bios.c, page_hold) */
+void ail_serve_music(CPU *cpu)
+{
+    push16(cpu, 0xFFFF);                                /* (a return to C: runtime/dispatch.c) */
+    push16(cpu, 0xFFFF);
+    run_lifted(cpu, g_served.seg, g_served.off);
 }

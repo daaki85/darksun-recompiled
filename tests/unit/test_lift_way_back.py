@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 from dsimage import Decoder    # noqa: E402  (first: it sets up pcrecomp's paths)
-from lift import SiteLifter    # noqa: E402
+from lift import SiteLifter, add_entries    # noqa: E402
 
 
 def lifted(code, helper=True):
@@ -49,6 +49,13 @@ class WayBack(unittest.TestCase):
                 self.assertIn('if (cpu->ip != 0x0007)', text)
                 self.assertEqual(listed, 'recomp_real_return_push(0xB0107)' in text)
                 self.assertEqual(listed, 'cpu->ip = 0x0007; } }' in text)
+
+
+class Entries(unittest.TestCase):
+    def test_an_entry_never_hides_a_function_of_its_own(self):
+        known = {0x9B4BC: 'fn_9B4BC', 0x9B4D7: 'fn_9B4D7'}
+        add_entries(known, {0x9B4D7: 'fn_9B4BC__at_2D17', 0x9B4E0: 'fn_9B4BC__at_2D20'})
+        self.assertEqual(known, {0x9B4BC: 'fn_9B4BC', 0x9B4D7: 'fn_9B4D7', 0x9B4E0: 'fn_9B4BC__at_2D20'})
 
 
 if __name__ == '__main__':

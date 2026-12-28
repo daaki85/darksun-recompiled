@@ -4,6 +4,244 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The build question comes at once** (both games, with the Obsidian Edition 3.0.1). At a first start, or the first after an update, the
+mod's Loader made all its copies of the game's files before this program came up and asked to build. Now the question comes first, and
+the build runs while the Loader makes the rest: the question after two seconds in place of 18 on our computer for *Shattered Lands*, five in place of
+13 for *Wake of the Ravager*. The game starts when both are done. The Loader changes your saves for the mod only once you go on to the
+game: after Not now they are as they were. **Dev**: `runtime/loader_files.c`, `DS_LOADER_START`;
+`tests/unit/test_build_choice.py`.
+
+**Words before a new speaker's face stay in the wide talk box** (both games). A script often prints a line and puts up the next speaker's face at once,
+"You give her the coins, and" before the seller says the rest. The wide box dropped the first words, which the game keeps in its own. 39 places in
+the two games' talks do it. **Dev**: `wide_screen_text` in `runtime/wide_screens.c`; `tests/wide_speech.c`.
+
+**The wide picture stands still in play** (both games; Daaki). The games centre their small 320x200 view on whoever acts, walks, is hit or is shot at,
+and the wide picture went along each time, though it shows several times as much. Now the picture has a place of its own and the game's view roams
+within it: turns, walks, blows, arrows, spells and a click on somebody far off leave it where it is. It moves when you scroll or drag the map, press H,
+pick Center in the game menu or click on the area map, and in a new area. When the party or whoever acts is out of the picture, close to its edge, or
+under the combat log, it glides there in a third of a second. A look, talk or shot at somebody beyond the game's own view starts in under a second,
+where the map first scrolled there for up to four. **Dev**: `runtime/wide_still.h`; `place_picture`, `spot_seen`, `place_for`, `leader_asked` in
+`runtime/wide.c`; event 18 of `PORT_WIDE_TEXT`; `DS_WIDE_STILL=0` has the picture follow the game's view as before; `tests/wide_still.c`,
+`tests/wide_rim_aim.c`.
+
+**A click beside a talk box no longer sends the map to its corner** (both games). When the click closed the box, the game still had the pointer
+where the box had put it, on the right edge of its small screen, and scrolled there until the mouse moved. **Dev**: `wide_scroll_stop` in
+`runtime/wide.c`; `hand_again` on a window's close in `runtime/host.c`; `tests/wide_rim_aim.c`.
+
+**A new area opens with the party well in the picture** (*Wake of the Ravager* above all). The game draws a new area from another place first and centers
+on the party a moment later; the picture kept the first place, and in the mosaic museum the party stood under the top edge. **The pointer at the
+window's edge scrolls the map after H** or a new area with the party near the map's edge; it moved nothing there. **Dev**: `ARRIVING_US` in
+`place_picture`, `still_within` in `runtime/wide.c`; `tests/wide_rim_aim.c`.
+
+**No strips of other ground after H** (both games). On its way to the party the picture could stop between the games' own scroll steps of four dots,
+where they draw a view wrongly, and thin upright strips stayed for a second or two. **Dev**: `STILL_STEP` in `runtime/wide_still.h`; `tests/wide_still.c`.
+
+**The armor class of *Wake of the Ravager* without the mod is right.** Every new character had -4057, where DOSBox shows 8. The game holds the
+armor class to a number that it sets only for a creature under one kind of effect, and reads whatever lies in memory for anyone else. The Obsidian Edition had
+mended it in both games; the games without the mod have the same now, *Shattered Lands* too. Each game is built once more. **Dev**: `ac_limit` in
+`tools/build_image.py`, `DS_BUILD_CODE` 2; `tests/unit/test_ac_limit.py`.
+
+**Fixed** (Obsidian Edition #1863). The start screen ignores malformed release numbers, including a fourth number,
+extra text after the version and leading zeroes. A bad answer no longer hides the Loader's own check.
+
+**The Journal, the calendar, the world map and the Keys page** (both games): they show the game's own pointer, where a plain white arrow of the
+computer's stood, and follow a click in the game menu at once. The menu stays until the page is there; the map came back between them, for a
+few seconds on a slow computer. **Dev**: `calendar_awaited`, `point` in `runtime/calendar.c`, `wide_page_pointer`, `wide_page_clicked` in
+`runtime/wide.c`; `[page] up N ms after the click` in dsun.log; `tests/calendar.c`.
+
+**Tests**. The standalone BIOS test builds again and checks the wide map's scroll stop and distant pointer lookup.
+
+**Scrolling stops at the map's edge** (both games). Zoomed out, the picture stood still at the map's edge while the game scrolled on unseen, and
+scrolling back did nothing for up to a second and a half. Now the map stops there and turns back at once, with the mouse at the window's edge, the right stick
+and the wheel's drag. The middle of the picture's top or foot also scrolls straight up or down near the map's sides. **Dev**: `wide_scroll_stop`,
+`scroll_pass`, `scroll_centre` and `drag_moved` in `runtime/wide.c`, events 16 and 17 of `PORT_WIDE_TEXT`.
+
+**A click far off in the wide view sends the party there** (both games). The party first walked to the edge of the game's own small screen, and
+where that was a wall the game said NO PATH FROM HERE for clear floor in plain sight, above the middle of the picture most of all. Now the game is given
+the clicked spot itself, up to 80 steps away. With the mod, Alt's rings and names reach over the whole wide picture, and a click on a far name goes to its
+thing: with the look pointer the thing is looked at, used or talked to. The game's own limits stay: it looks 20 squares
+far, and not through walls. The pointer no longer shows "no way" over clear floor out there. The look and attack pointers
+tell the truth out there too: the red ring comes off over somebody the party can reach, and stays with a wall between or past 20 squares. **Dev**: `walk_beyond`, `pointer_beyond`, `wide_far_thing`, `named_at` in `runtime/wide.c`, events 14 and 15 of `PORT_WIDE_TEXT` (`tools/lift.py`), `point_hand` in
+`runtime/wide_view.h`; `tests/wide_rim_aim.c`.
+
+**The picker says when a newer version is out** (Daaki), with a button to its page and one that ends such lines (`newversion=0` in `dsun.ini`). It asks
+GitHub for the number alone, in a program of its own that no start waits for; nothing is downloaded, and nothing is sent about the player. The mod's Loader
+has the same line, and is told when this one was seen. **Dev**: `runtime/new_release.c`, `tools/release_check.py` (the mod has the same file),
+`packaging/version.txt`; `tests/unit/test_new_release.py`.
+
+**R shows the squares in reach again** (both games, with the mod). In a fight **R** marks each square the member whose turn it is can walk to, as in
+DOSBox; here it did nothing. The mod's Loader looks for the key in the PC's own keyboard buffer, which this program left empty. **Dev**: `bda_key` in
+`runtime/bios.c`; `tests/bios_text.c`.
+
+**The ending film of *Wake of the Ravager* no longer stays black.** It did when the map's second page was on show as the film began, about every other time, and the
+game's other films in mid-game could too. **Dev**: `vga_set_mode` in `runtime/vga.c` shows a new mode from the start of video memory, as the BIOS does;
+`tests/wide_pointer.c`.
+
+**The spell windows of a preserver made in mid-game stand clean over the map** (both games). The scroll lost its middle after the first spell, and later stood in a
+bright square of the small map. **Dev**: `keep_board` in `runtime/wide_screens.c`; `tests/wide_board.c`.
+
+**A new area comes up whole in the wide view** (both games). Its picture stood small in the middle of the screen for a moment before the wide map was
+there, in *Wake of the Ravager* often of the wrong place, and as the party left an area there the old one jumped in size. The last picture now stays until the
+wide map is ready. **Dev**: `between_maps` in `runtime/wide.c`.
+
+**No green shadows as the party enters an area** (*Wake of the Ravager* with the mod). The shadows under the figures were bright green for the first second.
+**Dev**: `shade_new_area` in `runtime/wide.c` has the mod's helper make its shade table again when the area's colors come in.
+
+**The view stays on the party after a way out at the window's edge** (both games). The pointer still lay at the edge from the last click and scrolled the
+new place away, so nobody was in sight. The edge now scrolls again once the pointer has been away from it. **Dev**: `rest_edge` in `runtime/wide.c`.
+
+**A click can take a way out in the map's first row or column** (both games). The games never show those squares, and five ways out lie on them alone, such as
+the one from the tunnel under the Cloud Tops. A click walked the party up to them and no further. Click the last squares you can see and the party goes on out. **Dev**:
+`look_for_way_out`, `wide_way_out` in `runtime/wide.c`.
+
+**The menu button gives way to a doorway** (both games). Where the view can go no further, as in the first room of the Upper Mines, the button lay over the
+doorway, and a click on it opened the inventory. There the button moves to the window's corner. **Dev**: `place_button` in `runtime/wide.c`.
+
+**A right-click on another portrait leaves the character sheet as it is** (both games, with the mod). With the small menu open, the wide inventory kept the
+sheet of the member shown but gave it the other's birthday, class, kit and damage. **Dev**: `sheet_member` and each member's own `attacks` in `runtime/wide_screens.c`.
+
+**The frames a second on a controller** (both games). **RT** held and the left stick pressed shows them in the corner or hides them, as **F12** does,
+and is remembered the same way. It zoomed the map out before, as the stick does without RT. **Dev**: `meaning` in `runtime/pad.c`; `tests/pad.c`.
+
+**The mod's mended numbers** (both games): entry lists for its new helpers (`ds1o-06bd7269`, `ds2o-165dfbd6`). **Dev**: the lifter keeps a function of its
+own where an older helper's list has an entry at the same address (`add_entries` in `tools/lift.py`); the link failed with the name defined twice.
+
+**No MORE arrow when every word is in view** (both games). The wide talk box holds more words a line than the game's own. An arrow for the last
+line of the game's box stood beside a text that was all there, and brought the same words again. Such a text has no arrows now, and a click anywhere goes
+on. Words too long for the box at the usual size, as in a long look at a creature, go in smaller letters, whole; the game's stretched box with
+scraps at its corner stood there. **Dev**: `speech_whole`, `paint_dialogue` in `runtime/wide_screens.c`.
+
+**A window's shadow in the wide view is a shade** (both games), where END MOVE and other small windows threw a hard black block. A scrap of a
+fighter that had moved no longer stands in it. **Dev**: `window_shade`, `drop_scraps` in `runtime/wide_windows.c`; `tests/wide_windows.c`.
+
+**The pointer keeps its colours while the picture fades** (both games). As an area or a save loaded, the hourglass was a few loose dots in
+*Shattered Lands*, and in *Wake of the Ravager* the pointer was a white block. **Dev**: `wide_pointer_colours` in `runtime/wide_pointer.c`;
+`tests/wide_pointer.c`.
+
+**A window that opens as the party arrives has the game's picture round it** (both games). It stood on black until it was closed, if it came before the
+wide map's first picture, as the loot below Teaquetzl's well did. **Dev**: `wide_background` in `runtime/wide.c`.
+
+**A rest in *Wake of the Ravager* goes dark and light as a whole.** The game fades only the colors of its own small screen, so awnings and walls at the
+sides of the wide view stood bright in the dark; and a rest that ended at another hour showed the old hour's light for a moment. **Dev**:
+`runtime/wide_fade.h`, `fade_map` in `runtime/wide.c`; `tests/wide_fade.c`.
+
+**The wide creation screen, from the playtests** (both games). The picks a player gave up with EXIT no longer come back at DONE, a name typed
+on the screen stands on the pick windows, the windows count the spells and powers they learn (*Learning spell 3 of 10*), and a character made in the middle of a
+game gets the wide screen each time, with nothing of the bright small map round its windows or VIEW CHARACTER after them. **Dev**: `wide_creation_tick` in
+`runtime/wide_creation.c`, `still_drawn` in `runtime/wide_screens.c`, `other` in `wide_background`; `tests/wide_done_search.c`.
+
+**The powers and spells picked on the wide creation screen are the character's** (both games, with the mod). In *Shattered Lands* the powers
+picked were given up at DONE and had to be picked again, and clicks made while DONE worked took other spells than the ones picked.
+**Dev**: `clicked_kind`, `wide_creation_press` in `runtime/wide_creation.c`.
+
+**The spells window opens at the level to pick from, and a higher level's spell is refused** (both games, with the mod). Such a spell "IS LEARNED!",
+the window said, and it was then forgotten. A slip over the window now names the level to pick from first: *PICK 1ST LEVEL SPELLS FIRST*. LEVEL still turns to
+the others, to read what they do. The highest level no longer shows for a moment after each pick. **Dev**: `shown_page`, `hold_window`, `draw_refused`.
+
+**The chance to hit is the foe's under the pointer** (both games, with the mod). In the wide view of a fight, a pointer on somebody beyond the
+game's own small screen could show the chance to hit another one, who stood at its edge. No chance is shown there now until the view has come nearer.
+**Dev**: `rim_figures` in `runtime/wide.c`; `tests/wide_rim_aim.c`.
+
+**A list of answers with no words above it is as wide as the others** (both games), with its numbers: after "You add the rudder to the
+boat" at Wake's Silt Sea, for one. **Dev**: `bare_replies` in `runtime/wide_screens.c`.
+
+**Nothing of the bright map stands round a window in the wide view** (both games). It did when the window opened while the view moved, and beside
+the loot window of *Wake of the Ravager* the body showed a second time, larger. **Dev**: `before_view` in `runtime/wide.c`, `window_margin` and `window_paint` in
+`runtime/wide_windows.c`; `tests/wide_windows.c`.
+
+**A click with Alt held is the game's** (both games, with the mod). While Alt shows what can be used, a click on a name acts on that thing, also behind
+somebody. In a window the program took such a click for the start of a drag and moved the window. With the mod the title bar alone moves it now; without the mod
+Alt and a drag still does. On a controller: LT held, then A on the name. **Dev**: `alt_plays` in `runtime/titlebar.h`, `game_hit` in `runtime/picker.c`; `tests/titlebar.c`;
+entry lists for the mod's new helpers (`ds1o-0c161e3c`, `ds2o-f45a1c08`).
+
+**The words over figures in a fight are whole** (both games, with the mod; Daaki). "Miss", a spell's name, the chance to hit and
+the count of attacks of opportunity are drawn over the whole map now, as the combat log is. They were cut where the game's own
+small screen has its boxes, went away while the map moved, stayed hidden with a figure behind the log, and left letters behind
+that the next one lay on. Now each stays with its figure as the map scrolls and zooms, and in a fight it moves beside the log, a portrait or
+another word that is in its way. How long they stay is the same. **Dev**: `runtime/fight_text.c`, `draw_texts` in `runtime/wide.c`,
+`host_labels` in `tools/build_image.py`, the guard in `tools/lift.py`; `DS_FIGHT_TEXT=0`; `tests/fight_text.c`.
+
+**A blow's red burst shows at full color for all of its time**: the smoothing of figures that move while they stand (0.3.0)
+took in the burst with its damage drawn over them, so it faded in and out, and of its 0.4 seconds only about half were
+fully red. In the wide view of both games. A missile over a standing figure is sharp again for the same reason.
+
+## 0.3.1 alpha (27 December 2026; for Obsidian Edition 3.0.1)
+
+**Entry lists for the mod's helpers of 3.0.1** (both games). **Dev**: `entries/ds1o-1f1b02bb` and `entries/ds2o-a6b35e70`.
+
+**The king's scroll of a new game stands alone** (*Shattered Lands*, with the mod). After RESTART and a character made on the wide creation
+screen, START GAME could show the scroll with that screen still round it. **Dev**: `shows_board` in `runtime/wide_creation.c`.
+
+**F12 goes over the Loader's Show FPS box** (both games, with the mod). The frame rate stays as F12 left it, from one start to the next, until that
+box is clicked again. **Dev**: `loaders_fps` and `fps_at_start` in `runtime/main.c`; `fpsover=` in dsun.ini.
+
+**An older Obsidian Edition whose folder is written in other letters is the same folder** (Windows). It was taken for another copy. **Dev**: `same_path`
+in `runtime/main.c`.
+
+**Building with Clang works** (`CC=clang`): options only GCC knows are left out.
+
+**A save that can't be loaded no longer takes a good one's place** (both games, with the mod and without; ElWardoLoco's find and idea, Preserver Engine).
+After a save that failed, the games left their working file open, and a later save could say it worked and be impossible to load. The program now reads
+each save's list of pieces back first. If it doesn't, a message offers **Keep older** (also Return and Escape) or **Save anyway**. After *Keep older*, saving once more
+gives a good save. With Obsidian Edition 3.0.1 the game itself is mended as well. **Dev**: `reads_back` in `runtime/own_saves.h`, `refused_box` in
+`runtime/host.c`, `picker_keep` in `runtime/picker.c`; `read_back` in `tests/own_saves.c`.
+
+**The music plays on under the Journal, the calendar, the Keys page and the world map** (*Shattered Lands*, with the mod).
+It stopped as one of them opened and came back as it closed: the page holds the whole game still, its music's driver too. The driver is
+now called on the game's behalf while the page is up, and a sound that had begun plays to its end. Nothing else moves: the game's
+clock and its fights stand still, as before. *Wake of the Ravager* plays its music from the CD, which
+already went on. **Dev**: `page_hold` in `runtime/bios.c`, `ail_serve_music` in `runtime/aildrv.c`,
+`calendar_hold` in `runtime/calendar.c`; [WIDE-SCREENS](docs/WIDE-SCREENS.md#the-loaders-pages).
+
+**A tip when a ROG Ally's buttons are in Desktop mode** (both games). The Ally can turn its buttons into a mouse and keys of its own, and then they
+don't do what [With a controller](docs/PLAYING.md#with-a-controller) says. The game now notices and says to set Control Mode to Gamepad, for 15 seconds or until the
+controller is used. It stays away while any other mouse is connected. `dsun.log` also names each controller button the first time it is used, and what it did.
+**Dev**: `pad_tip` and `tell_sent` in `runtime/pad.c`, `ally_mouse_only` in `runtime/main.c`, `tip_draw` in `runtime/picker.c`; `DS_ALLY=1`; `tests/pad.c`.
+
+**Bringing your things into a new version: what the messages leave out** (both games). If the new version was opened before the old folder was put beside
+it, the question says that your old options are kept beside its own. If you went back to the old version for a while, it says that the Journal
+entries of that time won't show. If the old version has a map that wasn't saved as its area editor was cut off, it says that too. If the last version's drive is off and you play another old one, you are asked about the first again once it is back, as the
+message promised. On Windows the question no longer offers a folder that isn't there. And if the whole games folder was moved, the message names the folder in its new place. **Also**: a list of folders
+says "no saves or options in it" where it said "never played"; options that one copy kept beside go on to the next version; dsun.ini remembers
+31 folders, not 8; and if it can't be written, the next start asks again and no other version starts in place of the one you chose.
+**Dev**: `told_of_missing`, `declined`, `remember_last` in `runtime/main.c`; `SETTINGS` in `tools/carry_mod.py`; `tests/unit/test_mod_beside.py`.
+
+**The question which Obsidian Edition to play comes in three more cases** (both games). If the program's own `obsidian-edition` folder was moved
+away, a message says so before an older version beside the program starts (#447). A newer version is found under any name, not only its zip's (#448).
+And on Linux a `named saves` or `journal` folder in other letters counts as the player's (#449). **Dev**: `last_mod`, `find_mod_root` and `has_things` in
+`runtime/main.c`; `tests/unit/test_mod_beside.py`.
+
+**Saves that are links to one another stay apart** (both games, Linux). Somebody who keeps saves on another drive can make a slot a link to a file
+there. If a second save in that folder was itself a link to the same file, saving changed both, and the second one's game was lost (#446).
+The same could happen with three links in a row in one folder. Each such save now gets a file of its own before the game writes. And a slot that leads to
+a drive that is off no longer stops the game from starting, loading or saving in the other slots. **Dev**: `way_apart`, `links_split` and `real_place`
+in `runtime/own_saves.h`; `one_by_one` in `tests/own_saves.c`. A slot of the game's own folder, played from
+where the saves folder has none, could be such a link too, to a save in the saves folder: saving, deleting or renaming that one took it along
+(#454). The saves folder gets a copy of it first now, and the game's folder is left as it is. **Dev**: `read_apart`.
+
+**The wide character sheet's columns stay in line** (both games, with the mod). DEF, REAC, PSI, AGE and the birthday each stood
+right after the field before them, so a longer or shorter number moved the rest of the row sideways from one party member to the
+next. Each now has a place of its own, with room for the widest value. **Dev**: `DEF_X` and the rest in `runtime/wide_screens.c`;
+`tests/wide_sheet.py`.
+
+**The frames a second in the corner** (both games). **F12** shows how many pictures the window draws a second, and how many new ones
+the game itself finished in that second. It is off at first and remembered (`fps=1` in `dsun.ini`, `DS_FPS=1`); the Obsidian Edition's
+Loader has a switch for it from 3.0.1. **Dev**: `runtime/frame_rate.h`, `corner_note` in `runtime/picker.c`; `tests/frame_rate.c`.
+
+**The map is drawn a little faster on Windows** (both games). Each byte of the picture the game read or wrote went by way of a call into
+the system there, because MinGW's compiler has no other way to a variable of the thread's own. With that call imitated on Linux,
+a redraw of the wide map in the middle of a walk took 7.0 ms in *Wake of the Ravager* and takes 6.4 without it (5.1 and 4.7 in
+*Shattered Lands*). **Dev**: `planes` in `runtime/vga.c`.
+**The controller's buttons in the game** (both games, with the Obsidian Edition after 3.0.0). While a controller is connected, the game
+menu's Keys page lists what its buttons do, on two pages before the keyboard's. This program tells the Loader that one is
+connected; the Loader draws the page. **Dev**: `ready` in `runtime/calendar.c` (the mailbox's third letter), `pad_connected`.
+`tests/unit/test_pad_words.py` holds the manual's tables and the mod's page to what `runtime/pad.c` sends (`tests/pad_table.c` prints
+it), so a button can't change without both.
+**The mouse pointer is back over a level-up's windows, and they are smaller** (both games, wide view). CHOOSE A SPELL, the psionic powers and
+the dual-class choice were drawn at up to 8 times the game's size over the map. The pointer is drawn at 5 times at most, so it was missing there:
+a spell lit up with nothing to show why. They now have the size and place they have in character creation, at any zoom of the map, and the pointer
+with them. **Dev**: `window_zoom` is gone from `runtime/wide_windows.c`; `tests/wide_level_up.c`; [WIDE-SCREENS](docs/WIDE-SCREENS.md#the-learn-train-and-dual-class-windows).
+
 **A test of the link with the mod**: the checks fail when this program and the Obsidian Edition no longer agree on where the
 helper's header has its fields, what the Loader's private files hold, or which switches it sets (`tests/unit/test_mod_contract.py`,
 no game needed). Such a mismatch showed only in play, as names over figures or the night's colours gone.
@@ -11,6 +249,15 @@ no game needed). Such a mismatch showed only in play, as names over figures or t
 **The build tool in three files**: `tools/build_game.py` keeps the steps of a build; the compiler's part is
 `tools/build_compiler.py`, and what a build says as it goes `tools/build_progress.py`. Moved, not changed: the C it makes
 of both games is the same to the byte.
+
+**A game's first build takes half the time, and much less on a computer with little memory free** (both games). On four cores here,
+*Shattered Lands* with the mod went from 3:08 to 1:36 and *Wake of the Ravager* with it from 2:39 to 1:38 (on GitHub's Windows machines, no two quite
+alike, from 6:57 to 3:31 and from 4:16 to 1:56). On a ROG Ally it had taken 14 minutes,
+because the builder compiled one file at a time from start to end. It had counted how many of the biggest files would fit in the free memory, once, and with
+less than about 6 GB free the answer was one. Now it asks again as each file ends, and each file takes about half the memory it did, so 1.5 GB holds six at a time. The files are smaller too, and
+the compiler no longer spends minutes on empty data that old lists had named as routines. A game already built is not built again.
+**Dev**: `compile_gcc` and `FASTER` in `tools/build_compiler.py` (peak memory a file under 0.2 GB, not up to 7); `in_files` in `tools/lift.py` (200 KB of C a
+file) and its lookup for `inside.txt`, 35 s down to 4; `EMPTY` in `tools/find_funcs.py` and `tools/lift_drivers.py`; `tests/unit/test_empty_data.py`.
 
 **The checks wait for no 25-minute test**: the copy of the player's files (`tests/unit/test_carry_mod.py`) is tested on a machine of its
 own, four tests at a time (`tests/unit_tests.py`), and once a run, not twice.

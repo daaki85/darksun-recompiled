@@ -91,6 +91,41 @@ middle with black around it. The arithmetic is `runtime/wide_zoom.h`;
 `tests/wide_zoom.c` checks each level's crop, page cover and the canvas to
 crop mapping both ways.
 
+## Scrolling zoomed out: the area kept as drawn
+
+At 2× the crop is nine views of the game's own 320×200, and one pass of a view costs about 1.1 ms for the floor and 3 to 4 ms for
+the objects and figures (Linux container). A step of the camera (4 dots in both games) drew every page a creature stood in: all nine
+in Shattered Lands' pens, five to seven in Tyr. As a game flips once a step, the map also scrolled more slowly than in the original view.
+
+`runtime/wide_kept.h` keeps the whole area as the passes drew it, ground, scenery and still figures, in cells of 4×4 dots. A step now
+copies the strips it uncovers from there, and at most one pass a step draws ahead of the camera, up to 64 dots. The figures that moved
+or changed are drawn in close views, moving or not, in both games at every zoom. Night, the lights' circles and the wall's shade are
+put on afterwards as before, so a change of the hour touches nothing that is kept.
+
+What is kept is forgotten where it may no longer be true:
+
+- a figure that moved or changed: its box, before and after (`choose_figure_boxes`);
+- a door, a chest or another thing of the map that came, went or changed, also far from the window: 160 dots round it
+  (`forget_changed_things`, from the draw list, which holds the whole area's);
+- anything near the window drawn more than 5 seconds ago is drawn again, one pass at a time (`KEPT_OLD`);
+- a load, a new area, a new zoom or a closed window: all of it.
+
+Only the passes of a flip are kept. A tick can fall while the game puts away pieces of the ground, and a pass of that moment has blank
+squares in the walls. The first 16 columns of a view are not kept either: the game leaves out part of a wall there.
+
+A scroll by the screen's edge, median and p95 between flips (Linux container, one game at a time):
+
+| | before | now |
+|---|---|---|
+| Shattered Lands' pens, 2× | 57 / 86 ms | 16 / 30 ms |
+| Shattered Lands' pens, 3× | 42 / 86 ms | 15 / 36 ms |
+| Wake of the Ravager's Tyr, 2× | 34 to 42 / 57 ms | 21 / 37 ms |
+| Wake of the Ravager's Tyr, 3× | 29 / 54 ms | 17 / 36 ms |
+
+The original view steps every 14.3 ms. `DS_WIDE_KEPT=0` draws as before; `DS_WIDE_KEPT=2` forgets nothing, so that
+`DS_WIDE_CHECK_STALE=1` can be seen to find what it should. `DS_WIDE_FILM=file` with `DS_WIDE_FILM_FROM` and `_TO` (seconds) writes the wide picture
+60 times a second in a headless run, raw 1920×1080 BGRA (`runtime/wide_film.h`). Test: `tests/wide_kept.c`.
+
 ## Figures in the outer map
 
 With the camera still, Shattered Lands flips its pages only about every
@@ -171,12 +206,43 @@ lasts, 60 to 300 ms, at the window's own rate (`runtime/wide_ease.h`, `ease_figu
 it was drawn, and a figure that walks, strikes, turns or comes to rest changes at once (`thing_rest` says which is which, `TURN_US`), as
 does everything when the map moves. It takes no time of the game's, and the window's thread took 48 of 100 with it and 47 without, on a machine that
 draws without a graphics card (nine figures in view). `DS_WIDE_EASE=0` shows each step at once. Test: `tests/wide_ease.c`.
+The marks (what the game draws on its live page alone, `take_overlay`: a blow's burst with its damage, a missile) are never eased, though they lie over
+such a figure (`mark_index`, `world_pixel`): eased, a burst of 0.4 seconds took 0.2 to come. Test: `burst_over_breathing` in `tests/wide_rest.c`.
 
 The tick redraws, and the zoom's redraw at rest, run only while the game's
 own code runs outside its interrupts (`bios_game_level`). With the Obsidian
 Edition the helper's INT 21h EXEC stays open the whole game, so that counts
 as the game's level; before, the zoom's redraw at rest never ran with the
 mod.
+
+## The picture stands still
+
+Both games centre their 320x200 view on whoever acts, walks, strikes or is shot at (Shattered Lands 191F:01FFh and 0281h in the
+file, Wake 1C5F:018Ch), and draw a flight only in that view and wait for it there. So the game's view is left to move as it
+likes, and the wide picture has a camera of its own (`runtime/wide_still.h`: `still`, the place the game's view would have in the
+picture's middle). `place_picture` sets it at each redraw, by what moved the game's view:
+
+| What moved it | The picture |
+| --- | --- |
+| a new area, or the wide view just put up | is there at once |
+| scrolling at the window's edge, the right stick, the helper's scrolling in a foe's turn | goes along with the view, which is first brought to the picture (`scroll_pass`) |
+| a drag with the wheel | is where the hand has the map, however far that was at once (`hand_put_x`) |
+| H, Center in the game menu, a click on the area map | glides to the view |
+| the game itself | stays, unless what the view shows is hidden |
+
+Hidden means out of the picture, within 40 dots of its edge, or under the interface or the combat log (`spot_seen`). What is asked
+about is the member or foe whose turn it is, or the leader, if they are in the game's view; and the middle of a view that has just
+moved. `place_for` picks the new place: the spot in the middle, or to one side of it where there is more room. A glide takes 0.35 s
+(`STILL_PAN_US`), and with no ground in common there is none.
+
+Center and H are told by the view (`leader_asked`), as Shattered Lands centres on the leader by another routine than Wake.
+
+A click beyond the game's view on somebody to look at, talk to or shoot needs the view there, as the games' finder knows only
+that. `scroll_pass` sends it in one go with the game's own centring routine, and the click is given again 50 ms later
+(`wide_rim_follow`).
+
+`DS_WIDE_STILL=0` has the picture follow the game's view as before 0.3.1. Counted at 2x (`DS_WIDE_STATS=1`, the lines
+`camera=... picture=...`): Wake's opening fight 31 moves of the game's view and none of the picture, Shattered Lands' fountain fight 52 and 2.
 
 ## Scrolling with the wheel pressed
 
@@ -275,11 +341,9 @@ outside the routines the passes call: the outline of the member whose turn it
 is (it blinks), a blow's burst with its damage, a waiting member's hourglass. Right after a pass of the
 centre the two pictures show the same moment, so where they differ is such a
 mark: `take_overlay` keeps those pixels in the live colours and the compositor
-draws them over the centre until the next comparison. The mod's floating labels
+draws them over the centre until the next comparison. The mod's floating texts
 (the chance to hit, "Miss", a spell's name, the attacks of opportunity) are not
-marks: the program draws them itself from the helper's four label slots, placed
-as the helper places them over their figures, so a figure drawn over half a
-label no longer cuts it. In the pens' walk the
+marks: they have a layer of their own ([below](#the-texts-over-figures)). In the pens' walk the
 two differed in 0 to 400 pixels a flip (dust and shadows a moment apart); in
 Shattered Lands' fountain fight 211 for the blinking outline. A page that
 differs in a quarter of its pixels or more is another view (a fade, the game
@@ -312,6 +376,30 @@ more a flip. `DS_WIDE_LIVE_CENTRE=1` puts the live centre back. With
 of them as pictures: the live page beside the passes' centre, the marks in
 magenta.
 
+### The texts over figures
+
+The Loader writes each text into one of the helper's four label slots (`dsloader/labels.py`), and in DOS the helper
+stamps it on the game's page about 60 times a second. Up to 0.3.1 the wide view copied that: a text was cut where the
+game's own small screen has its boxes (they lie elsewhere here), was gone while the camera moved, stayed behind the
+combat log with its figure, and left pieces for the next one to lie on. `runtime/fight_text.c` draws them now as
+`runtime/panel.c` draws the log: `label_put`, the helper's routine that puts the pixels, asks `PORT_HOST_LABELS` and
+returns (the guard is `tools/lift.py`'s, its address `tsr.host_labels` in the layout). The rest of the helper's label
+routines go on: they keep where each label is, and Wake of the Ravager's `label_tick` reads the palette the Loader
+picks the colours from.
+
+- `fight_text_read` takes the slots and each figure's feet with each picture. A slot emptied for a moment while the
+  Loader rewrites it keeps its text for 60 ms. A figure the game doesn't show gets none.
+- `fight_text_place` puts each over its figure, centred. In a fight a text goes to the nearest place clear of the log,
+  the portraits, the status box, the window's edges and the texts that came before it. Out of a fight it stays where
+  the helper reckons it (`LABEL_WHERE`), because the names Alt shows are clicked there.
+- `draw_texts` in `runtime/wide.c` draws them after the map and before the log and the pointer, moving with the map as
+  it glides, a whole number of picture pixels a dot. With the wide view off, `wide_texts_overlay` does it on the
+  game's own picture.
+
+It takes 0.1 ms a picture with four of the longest texts. `DS_FIGHT_TEXT=0` leaves the texts to the helper.
+`tests/fight_text.c` is its test; the mod's `playtest/textfilm.py` films a fight and counts the frames in which a text
+isn't whole.
+
 ### Glide: an even scroll pace
 
 The games step the camera 4 pixels a flip, and flips come unevenly (Ravager
@@ -330,17 +418,34 @@ presents only about once a flip, so the gain doesn't show in its recordings.
 
 ## Mouse and spawning
 
-**Left click.** A left click on the wide rim walks the party there in two steps, since the game only takes a point of its own 320×200 view. The runtime keeps the spot in world coordinates and clicks the open view point nearest the edge on the line from the view's middle (160,100) towards it, stepping inward past interface pixels and the helper's panel; when the whole line is covered (the combat log's panel expanded covers the view's middle and most of its right and lower part), the open point nearest the line's end at the edge. Each host loop then checks the spot against the camera: once it lies 4 pixels inside the view, the runtime clicks it there (a press released 120 ms later).
+**Left click.** A left click on the wide rim sends the party to the clicked spot itself. The runtime keeps the spot in world coordinates (`wide_rim_click`) and presses a stand-in, since the game's screen is 320×200: the open view point nearest the edge on the line from the view's middle (160,100) towards the spot, stepping inward past interface pixels and the helper's panel; when the whole line is covered, the open point nearest the line's end at the edge. The game's routine that sends a member to a point of its screen (`DSUN.EXE` 1B097h, the sequel's 1E1E3h) adds the camera to that point and works on the map's squares from there. The lifter marks its entry (`PORT_WIDE_TEXT` 14), and there `walk_beyond` puts the clicked spot in the stand-in's place, a point past the screen's edge. The game's way finding goes up to 80 steps, more than the picture is wide at 2×, and says NO PATH FROM HERE only when the spot itself can't be reached. A spot nobody can stand on (the game's own test, bit 40h of the walk grid) becomes the open square nearest it, within three. With a figure or a thing drawn at the spot, the spot is clicked itself once it lies 4 pixels inside the view (a press released 120 ms later), as the game finds what is under its pointer only there.
 
-**A click that must land where it points.** In a party member's turn of a fight, and with the attack, look or a spell's pointer, the first of those two clicks did harm: the member spent its movement on the way to the view's edge, and a spell or a shot went to the edge instead of its target. There the runtime makes no click at the edge. It holds the game's pointer at the view's edge towards the spot, so the game scrolls its map as it does for a mouse at its own screen's edge, and gives the one click once the spot is well inside the view and the camera has stood still for a moment. A change of turn, pointer or screen drops the click. Exploring with the walk or talk pointer keeps the two steps above.
+Until 27 December 2026 the stand-in was where the party went first, and the spot was clicked when the camera had followed. A stand-in on a wall was refused with NO PATH FROM HERE, though the clicked floor beyond it lay open in plain sight.
+
+A click on somebody goes along when they walk on before it comes (`follow_thing`).
+
+**The pointer's picture out there.** The game's routine that chooses it (SL file 1D66Ah, Wake 20498h; event 15, `pointer_beyond`) was asked about the stand-in too, and showed "no way" over clear floor when a wall stood at the view's edge. It is given the spot under the hand. The finder it asks for the thing there (SL file 25B52h, Wake 29DBDh) looks in the game's own view only, so over anybody beyond it the look pointer kept its red ring though the click worked. Now that finder is called once with its view put round the spot (`find_there`), and its answer is handed over when the routine asks (`wide_far_thing`; the lifted finder reads `PORT_WIDE_TEXT` first). The game loads a thing's picture when its view first comes near, and the finder passes over a thing without one: there the thing whose box lies over the spot is taken (`foremost_over`; on 27 December 2026 three bodies 18 squares off in Wake kept the ring till the view had been there). Walls between, what can be used and a weapon's reach are the routine's own tests. It has none for the distance, which is never too far in its own view: beyond 20 squares by the game's own count (SL 0DD8Ch, Wake 102BCh), where a click says TOO FAR AWAY, the answer is nobody. In a fight it goes the same way. Once somebody is clicked and the map is on its way to them, the pointer stays theirs, though they move off from under the hand. The spell pointer has no ring in either game.
+
+**A click on a far name.** While Alt is held out of a fight, the Obsidian Edition names the things nearest the hand anywhere in the picture (its `usable.py` reads the view's extent at 0040:00F4h and the hand's place at 0040:00FEh, `point_hand`). The mod's helper takes a click on a name in the game's own view only, so a click on one beyond it is taken here (`named_at`): its spot is the thing's picture, followed as the thing moves, and the last click goes to the name when that is in the view by then, else to the thing. The rings lie on the floor, so a change of the helper's ring table draws the pages beyond the view again and forgets what was kept of the area (`rings_shown`).
+
+**A click that must land where it points.** In a party member's turn of a fight, and with the attack, look or a spell's pointer, a first click at the edge did harm: the member spent its movement on the way to the view's edge, and a spell or a shot went to the edge instead of its target. There the runtime makes no click at the edge. It holds the game's pointer at the view's edge towards the spot, so the game scrolls its map as it does for a mouse at its own screen's edge, and gives the one click once the spot is well inside the view and the camera has stood still for a moment. A change of turn, pointer or screen drops the click. Exploring with the walk pointer goes as above.
 
 **Right click.** A right click on visible ground of the rim is passed to the game as a right click at the view's edge, far enough in that the game's pointer is drawn whole, so it changes the pointer's mode as on the original view (`wide_rim_point`). At the window's very edge the game is shown its own screen's edge, so it scrolls the map as there. A right click inside the view cancels a pending rim walk.
 
 **Middle-button drag.** A middle press anywhere on the map, rim included, starts a drag (`wide_drag_point`): the game is given the press at the pointer's place in the view, or the view's middle when the pointer is outside it, and the drag goes by the hand from there. The mod scrolls the map with it.
 
-**Retries.** If the camera has not moved for a second after a left rim click, the runtime clicks the edge again, five times at most; a new click, another pointer (a right click), an area change, another screen or ten seconds drop it. A left click made while the game's thread holds the map (a pass drawing a zoomed-out map can take a quarter of a second; the window waits 40 ms for it) is kept and tried again at each host loop for a second and a half, against the map as it is then: the walk to an earlier click stops at once, a newer click replaces the kept one, and an area change or a window opened drops it. Other buttons on the rim (a fourth or fifth mouse button) are not passed on.
+**Retries.** A click waiting for the camera is dropped when the walker has stood still for a second, and by a new click, another pointer (a right click), an area change or thirty seconds. Only where the walk routine was never given the spot is the edge clicked again, five times at most, as before. A left click made while the game's thread holds the map (a pass drawing a zoomed-out map can take a quarter of a second; the window waits 40 ms for it) is kept and tried again at each host loop for a second and a half, against the map as it is then: the walk to an earlier click stops at once, a newer click replaces the kept one, and an area change or a window opened drops it. Other buttons on the rim (a fourth or fifth mouse button) are not passed on.
 
-**Observed.** In the stock pens at 2×, a click at canvas (600,525) sent the party 144 pixels west and the follow-up click landed at view (4,92); in Ravager's Tyr the camera pauses between steps, and two clicks at the top and bottom of the 2× rim reached their spots after three and two edge clicks. `wheel=N` and `wideclick=` in input scripts use the same path; `DS_WIDE_STATS` logs `[wide-rim]` lines.
+**Observed.** On 27 December 2026, both games at 2×: 14 of 14 far clicks on open ground in Wake arrived, 15 to 41 squares off, and in Shattered Lands' slave pens walks of up to 46 steps round walls; the build before missed 7 of 7 of the pens' clicks. With the look pointer, Dinos 17 squares off and Arslan 9, a door 17 squares off, a body 13 and a pair of sandals 9, with and without Alt's names. In the Grey Isles the Cliff's arch, beyond the top of the game's view, took NO PATH before and lets the party in now. `wheel=N` and `wideclick=` in input scripts use the same path; `DS_WIDE_STATS` logs `[wide-rim]` lines.
+
+**At the map's edge.** The wide picture stands still once it meets the map's edge, but the game scrolled on until its own small view got there, 320 dots further at 2×. Nothing moved meanwhile, and the way back had to use those dots up first: 1.0 to 1.5 s at the window's edge. Now the camera stops where the picture does (`camera_range`), for the mouse at the window's edge, the right stick and the wheel's drag:
+
+- `wide_scroll_stop` changes the point the game's main loop reads (INT 33h, 03h): the way goes by the hand's place in the window, and a way the picture can't go is left out, so along an edge the map still scrolls.
+- `scroll_pass` (event 16, the main loop: SL file 1CA61h, Wake 201B2h) moves a camera that stands beyond, because the party is out there or a click needed it, back to the picture's place as the player scrolls back, by the game's own centring routine.
+- `scroll_centre` (event 17, that routine: SL 1E871h, Wake 219E3h) does the same for the mod's helper, whose drag and whose scrolling in a foe's turn call it. The game's own calls are left alone: a shot's flight is waited for in its small view.
+- `drag_moved` doesn't count what the hand drags past the edge, so the map comes back with its first move back.
+
+Following the party and scrolling to a clicked spot still take the game's view as far as the map goes. Without the mod there is no drag and no scrolling in a foe's turn; the rest is the same.
 
 A click in the centre goes to the game's own 320×200 mouse space; a tagged interface pixel or an open panel takes precedence. Ground in the centre that lies under the helper's panel in the game's own screen (the panel is drawn at the canvas's corner instead, so the map shows there; an expanded log's rectangle spans the view's middle) cannot be clicked in the game: a left click there is taken as a rim click, towards the spot from the view's middle (the open point nearest it when that line is covered), and the spot is clicked once it is open. The ground at the native place of the game's own icons and status box, which are drawn at 5× elsewhere on the canvas, is taken the same way, and a right click on either ground changes the pointer as on the rim.
 

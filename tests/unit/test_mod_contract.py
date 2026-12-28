@@ -48,10 +48,11 @@ HEADER_START = 20    # up to it: the signature and the words the helper's own st
 READS = {
     'main.c': ('cpu->mem[hdr + {sl_rules}] = r & 0xFF; cpu->mem[hdr + 171] = (r >> 8) & 0xFF;',
                'cpu->mem[hdr + {sl_rules_hi}] = (r >> 16) & 0xFF; cpu->mem[hdr + 271] = (r >> 24) & 0xFF;'),
+    'fight_text.c': ('enum { HDR_TAIL = {sl_tail_seg}, HDR_SLOTS = {sl_lbl_off} };',
+                     'tail = mem_read16(cpu, hdr, HDR_TAIL); base = tail*16u + mem_read16(cpu, hdr, HDR_SLOTS);'),
     'wide.c': ('key = mem_read16(cpu, hdr, {sl_stealth}) + 1;',
                'seg = mem_read16(cpu, hdr, ravager ? {rav_far_seg} : {sl_ghost_seg}), '
                'tab = ravager ? mem_read16(cpu, hdr, {rav_ghost_tab}) : 0x2100;',
-               'tail = mem_read16(g_cpu, hdr, {sl_tail_seg}), base = tail*16u + mem_read16(g_cpu, hdr, {sl_lbl_off});',
                'at = mem_read16(cpu, hdr, {sl_tail_seg})*16u + '
                'mem_read16(cpu, hdr, ravager ? {rav_night_off} : {sl_night_off});'),
     'wide_creation.c': ('cpu->mem[hdr + {sl_board_psi}] = 1;', 'cpu->mem[hdr + {sl_board_psi}] = 0;',
@@ -202,6 +203,17 @@ class ModContract(unittest.TestCase):
         self.assertEqual((loader['RECOMPILED_STATUS'], loader['STATUS_SIZE'], loader['STATUS_LAST']),
                          (int(at, 0), int(size, 0), int(last, 0)))
         self.assertIn(f'"{loader["STATUS_SIG"].decode()}"', text)
+
+    def test_the_pointers_place(self):
+        """The word saying what the game's pointer is in the wide picture (wide_view.h, combatlog.py)."""
+        loader, text = constants(MOD / 'dsloader' / 'combatlog.py'), source('wide_view.h')
+        at, off_log, stands_in = re.search(
+            r'POINTER_PLACE = (\w+), POINT_OFF_LOG = (\w+), POINT_STANDS_IN = (\w+)', text).groups()
+        self.assertEqual((loader['POINTER_PLACE'], loader['OFF_LOG'], loader['STANDS_IN']),
+                         (0x400 + int(at, 0), int(off_log, 0), int(stands_in, 0)))
+
+    def test_the_question_for_a_newer_version_is_the_same_in_both(self):
+        self.assertEqual((MOD / 'dsloader/releasecheck.py').read_bytes(), (ROOT / 'tools/release_check.py').read_bytes())
 
     def test_every_variable_the_loader_sets_is_read_here(self):
         sets = set()

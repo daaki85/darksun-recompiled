@@ -41,13 +41,24 @@ NEAR_TABLES = {
 }
 
 
+EMPTY = 16          # bytes of zeros where a list names a routine: nothing is there (main)
+
+
 class Finder:
-    def __init__(self, img):
+    def __init__(self, img, decoded=None):
         self.img = img
+        # (cs, ip) -> its instruction, never changed here: each body is gone over twice or more, and by two finders
+        self.decoded = {} if decoded is None else decoded
         self.entries = {}          # linear entry -> cs
         self.code_segs = {s['seg']: s['size'] for s in img.segs}
         self.funcs = {}
         self.why = {}
+
+    def decode_at(self, cs, ip):
+        at = cs << 16 | ip
+        if at not in self.decoded:
+            self.decoded[at] = self.img.decode_at(cs, ip)
+        return self.decoded[at]
 
     # -- seeds ---------------------------------------------------------------
     def seed(self, lin, cs=None, why=''):
@@ -284,7 +295,7 @@ class Finder:
 
     def is_code(self, cs, ip):
         """Does IP decode as an instruction, not as zeroed data (`00 00`, add [bx+si],al)?"""
-        ins = self.img.decode_at(cs, ip)
+        ins = self.decode_at(cs, ip)
         return bool(ins and ins.mnemonic != 'db' and ins.raw[:2] != b'\x00\x00')
 
     def body(self, lin, cs):
@@ -299,7 +310,7 @@ class Finder:
             while ip not in seen:
                 # Falling into another function's entry is not the end of this
                 # one: the CPU runs on, so the code is decoded again here.
-                ins = self.img.decode_at(cs, ip)
+                ins = self.decode_at(cs, ip)
                 if ins is None or ins.mnemonic == 'db':
                     break
                 seen[ip] = ins
@@ -377,7 +388,7 @@ class Finder:
                     if n and 0 < n[-1] <= 32 and any(p.mnemonic.startswith('repne') or p.prefix.startswith('rep') for p in prev):
                         for k in range(n[-1]):
                             t = self.img.u16(cs * 16 + ((o.disp + 2 * k) & 0xFFFF))
-                            ins2 = self.img.decode_at(cs, t)
+                            ins2 = self.decode_at(cs, t)
                             if ins2 and ins2.mnemonic != 'db':
                                 calls.add(cs * 16 + t)
                     # `and di, 2N-2 / ... / call [di+table]`: the mask is the bound (the text printer's
@@ -400,7 +411,7 @@ class Finder:
                 if (i.mnemonic == 'mov' and i.op1 and repr(i.op1) == 'dx' and i.op2
                         and i.op2.type == OpType.IMM16):
                     t = i.op2.disp & 0xFFFF
-                    ins = self.img.decode_at(cs, t)
+                    ins = self.decode_at(cs, t)
                     # (`00 00`, add [bx+si],al, is how zeroed data decodes; a
                     # real add is code: the mod's helper opens a handler with one)
                     if ins and ins.mnemonic != 'db' and not (ins.mnemonic == 'add' and ins.raw[:1] == b'\x00') and t < 0xFFF0:
@@ -415,7 +426,7 @@ class Finder:
                 if (i.mnemonic == 'mov' and i.op1 and i.op1.type == OpType.REG16 and i.op2
                         and i.op2.type == OpType.IMM16 and repr(i.op1) in ('bx', 'ax', 'si', 'di', 'dx', 'cx')):
                     t = i.op2.disp & 0xFFFF
-                    ins = self.img.decode_at(cs, t)
+                    ins = self.decode_at(cs, t)
                     # (`00 00`, add [bx+si],al, is how zeroed data decodes; a
                     # real add is code: the mod's helper opens a handler with one)
                     if ins and ins.mnemonic != 'db' and not (ins.mnemonic == 'add' and ins.raw[:1] == b'\x00') and t < 0xFFF0:
@@ -459,16 +470,24 @@ def main(argv=None):
     mp = os.path.join(a.build, 'misses.txt')
     if os.path.exists(mp):
         misses = [int(x, 16) for x in open(mp).read().split() if x.strip()]
+    # An address where the image holds only zeros is no routine: old lists, moved from release to release,
+    # name some in empty data, and `00 00` decodes (add [bx+si],al). Four of them made the mod's biggest
+    # routines by far, 830 KB of C the largest, and most of a first build's slowest files (2026-12-27).
+    empty = [m for m in misses if img.mem[m:m + EMPTY] == bytes(EMPTY)]
+    if empty:
+        misses = [m for m in misses if m not in empty]
+        print(f'  {len(empty)} of the lists\' addresses hold only zeros, skipped: ' + ' '.join(f'{m:05X}' for m in empty))
+    decoded = {}
     if img.layout.get('tsr') and misses:
         # With the mod's helper, a miss inside another function's code was a
         # return the helper sent the game on with (recomp_return), not an
         # entry: as an entry it would cut that function short and be called
         # as a function. Find the bodies without the misses first.
-        base = Finder(img).run(())
-        inside = {v['cs'] * 16 + ip for v in base.values() for ip in v['ips'][1:]}
+        first = Finder(img, decoded)
+        inside = {v['cs'] * 16 + ip for v in first.run(()).values() for ip in v['ips'][1:]}
         # (the helper's own continuations, reached by far returns, do sit inside its routines)
         misses = [m for m in misses if m not in inside or not (m < 0xA0000 or m >= 0xC0000)]
-    f = Finder(img)
+    f = Finder(img, decoded)
     funcs = f.run(misses)
     out = {f'{k:05X}': dict(v, tables={str(i): t for i, t in v['tables'].items()},
                             why=f.why.get(k, '')) for k, v in sorted(funcs.items())}

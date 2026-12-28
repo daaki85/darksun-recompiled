@@ -1037,6 +1037,14 @@ class CarryMod(unittest.TestCase):
         self.assertEqual((self.carry(old, new), self.files(new)), (0, MINE))
         self.assertEqual((self.carry(old, new, None, '--again'), self.noted(old, new)), (0, True))
         self.all_there({**MINE, SAVE: 'played on', 'Named saves/three.sav': 'three'}, self.files(new))
+        self.assertEqual((new / carry_mod.NOTE).read_bytes(), os.fsencode(old) + b'\n')    # (noted once)
+
+    def test_options_kept_beside_go_on_to_the_next(self):
+        """Those that a copy put beside others stayed behind at the one after it."""
+        old, new = self.folders()
+        beside = {'Older version - settings.json': 'months', 'Older version 2 - settings.json': 'spring', 'Older version - settings.json.bad': 'bad'}
+        put(old, {**beside, 'Older version - notes.txt': "none of the mod's"})
+        self.assertEqual((self.carry(old, new), self.files(new)), (0, {**MINE, **beside}))
 
     def test_an_old_folder_picked_later_comes_beside(self):
         """Its line taken out of the note: what is there stays."""

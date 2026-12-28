@@ -11,12 +11,15 @@
  *     close for none, "GAME SAVED", or end with an error. Asked in between to have it on the disk, AH=68h, the program says
  *     yes and waits for the close: a game asks with the roster half made.) A window that is shut ends the program after that:
  *     also after the player's answer, and once a save they were asked about and want to try again is made (dos_ends, owed).
+ *     And a save whose own list of pieces can't be read back takes no save's place unless the player says so (reads_back).
  *  B. An error is no answer. A save is not there only when the system says so. When it can't tell, the call fails with
  *     error 5, "access denied", rather than take the save for gone, or fill its place with an older one.
  *  C. A save that another program put there since the game opened its own is not lost: it is kept as "SAVE01.SAV.other".
  *     Also where that one came under another spelling, or in the place of a link: the game's goes where DOS's name leads as it
  *     is put there.
  *     The game folder's own saves, under a saves folder, are only read.
+ *     And a save that is a link to the one the game writes, or to one on the way that its link leads, in whatever folder, gets a
+ *     file of its own first (way_apart). For one in the game folder, under a saves folder, that is one in the saves folder (read_apart).
  *  D. The note that the game folder's save is deleted (SAVE01.SAV.deleted) is only ever written where there is none, or
  *     another such note. It holds the save's size, time and checksum.
  *  E. DARKRUN.GFF, the game as it runs, from which every save is made, is no save itself: the mod reads it meanwhile, so it
@@ -116,6 +119,8 @@ static void exit_end(void)
     for (int left = 3000; left && __atomic_load_n(&g_at_disk, __ATOMIC_SEQ_CST); left--) usleep(10000);
 }
 
+/* The one asked about is whole, but its list of pieces doesn't read back (reads_back): 1, and yes means "save it all the same". */
+int g_save_unreadable;
 /* The save AT can't be written: does the player want to try again (host.c's box)? 1; 0, no, and they know; -1, there is nobody to
  * ask, and the game alone is told. NULL is the same. */
 int (*g_save_refused)(const char *at);
@@ -310,14 +315,19 @@ static int place_of(const char *dos, char *at, struct stat *st, int *own);
 static int real_place(const char *dos, char *at);
 static int is_running(const char *at);
 static int links_apart(const char *at);
+static int way_apart(const char *dos, char *at);
 
 static int own_placed(OwnSave *p)                /* P's bytes are the save in its place: 0, or -1 */
 {
     NewFile f;
     struct stat st;
     char at[SAVE_PATH];
+    Mark now;
     int own, there = place_of(p->dos[0] ? p->dos : p->at, at, &st, &own);
-    if (there < 0 || (there && (links_apart(at) || !real_place(p->dos, at)))) return -1;
+    int ours = there == 1 && p->had && p->summed && mark(at, &now) == 0 && same_file(&now, &p->was);
+    if (there < 0 || (there && way_apart(p->dos, at))) return -1;
+    /* (what a link of the slot's led to got a file of its own just now: it is still the save that was there, and no other program's) */
+    if (ours && mark(at, &now) == 0 && !same_file(&now, &p->was) && has_sum(at, p->sum)) p->was = now;
     if (strcmp(p->at, at)) strcpy(p->at, at);    /* (where the game will look for it: that can be another place by now) */
     int locked = there == 1 ? is_locked(p->at, &st) : 0;
     if (locked < 0) return -1;
@@ -387,9 +397,8 @@ static int alone(const char *at, const Bytes *all, const Mark *was, int same)
     return -1;
 }
 
-/* The file AT is about to change, or to go. Another save in its folder that is a link to it (some programs make that of two files
- * alike) gets a file of its own first, with the bytes it has now. 0, or -1. */
-static int links_apart(const char *at)
+/* The saves in the folder of the file AT that are links to it get files of their own, with the bytes they have now: how many did; or -1. */
+static int links_split(const char *at)
 {
     char folder[SAVE_PATH], other[SAVE_PATH + 256];
     Mark is, one, was;
@@ -400,24 +409,134 @@ static int links_apart(const char *at)
     *name++ = 0;
     DIR *d = open_folder(folder);
     if (!d) return -1;
-    int bad = 0;
+    int bad = 0, split = 0;
     for (struct dirent *e; !bad && (errno = 0, (e = readdir(d))); ) {
         if (!strcmp(e->d_name, name) || !is_save_name(e->d_name)) continue;
         snprintf(other, sizeof other, "%s/%s", folder, e->d_name);
         if (!is_link(other)) continue;
-        if (mark(other, &one)) { bad = look(other, NULL) != 0; continue; }       /* (it leads nowhere, or that can't be told) */
+        if (mark(other, &one)) {                            /* (one that leads nowhere, as its drive is off, doesn't lead to AT; or it can't be told) */
+            bad = errno != ENOENT && errno != ENOTDIR && look(other, NULL) != 0;
+            continue;
+        }
         if (one.disk != is.disk || one.id != is.id) continue;
         Bytes all = { 0 };
         int fd = open(other, O_RDONLY | O_BINARY);
         bad = fd < 0 || load(fd, &all, &was);
         if (fd >= 0) close(fd);
         bad = bad || alone(other, &all, &was, 1);
+        split += !bad;
         free(all.b);
     }
     int why = errno;
     closedir(d);
     errno = why;
+    return bad || why ? -1 : split;
+}
+
+static int copy_save(const char *from, const char *to, Mark *m, Mark *made);
+static int noted_gone(const char *save, const char *copy, const struct stat *st);
+
+/* The slots that the game reads from GAME, its own folder, as SAVES has none of theirs, by a link to the file that IS has: SAVES gets
+ * each with the bytes it has now, and GAME stays as it is, only read (#454). 0, or -1. */
+static int read_apart_in(const char *game, const char *saves, const Mark *is)
+{
+    char from[SAVE_PATH + 256], to[SAVE_PATH + 256], found[256];
+    struct stat st;
+    Mark one, made;
+    DIR *d = open_folder(game);
+    if (!d) return look(game, NULL) ? -1 : 0;
+    int bad = 0;
+    for (struct dirent *e; !bad && (errno = 0, (e = readdir(d))); ) {
+        if (!is_save_name(e->d_name)) continue;
+        snprintf(from, sizeof from, "%s/%s", game, e->d_name);
+        if (!is_link(from)) continue;
+        if (mark(from, &one)) {                             /* (as in links_split) */
+            bad = errno != ENOENT && errno != ENOTDIR && look(from, NULL) != 0;
+            continue;
+        }
+        if (one.disk != is->disk || one.id != is->id) continue;
+        if (host_spelling(game, e->d_name, found, sizeof found) < 0) { bad = 1; continue; }
+        if (strcmp(found, e->d_name)) continue;             /* (the game reads another spelling of it) */
+        int there = host_spelling(saves, e->d_name, found, sizeof found);
+        if (there) { bad = there < 0; continue; }
+        snprintf(to, sizeof to, "%s/%s", saves, e->d_name);
+        for (char *c = strrchr(to, '/'); *c; c++) *c = (char)toupper((unsigned char)*c);
+        int gone = look(from, &st) == 1 ? noted_gone(to, from, &st) : -1;
+        bad = gone < 0 || (!gone && copy_save(from, to, &one, &made));
+    }
+    int why = errno;
+    closedir(d);
+    errno = why;
     return bad || why ? -1 : 0;
+}
+static int read_apart(const char *at)
+{
+    Mark is;
+    if (mark(at, &is)) return look(at, NULL) ? -1 : 0;
+    if (g_saves_dir[0] && g_game_dir && read_apart_in(g_game_dir, g_saves_dir, &is)) return -1;
+    for (int m = 0; m < g_nmounts; m++) if (g_mounts[m].saves[0] && read_apart_in(g_mounts[m].dir, g_mounts[m].saves, &is)) return -1;
+    return 0;
+}
+
+/* The file AT is about to change, or to go. Another save in its folder that is a link to it (some programs make that of two files
+ * alike) gets a file of its own first. Until there is none: where AT is a link itself, what it leads to can have got a new file, and then
+ * a link to AT leads there too. 0, or -1. */
+static int links_apart(const char *at)
+{
+    int split = 0;
+    if (read_apart(at)) return -1;
+    for (int left = 40; left && (split = links_split(at)) > 0; left--) {}
+    if (split > 0) errno = ELOOP;
+    return split ? -1 : 0;
+}
+
+/* Has the place TO, where a link AT leads, the name of another save, or of the game as it runs? */
+static int is_anothers(const char *to, const char *at)
+{
+    const char *name = strrchr(at, '/'), *other = strrchr(to, '/');
+    return !name || !other || (strcasecmp(other, name) && (is_save_name(other + 1) || is_running(other)));
+}
+
+/* AT is a link: it is the place that it leads to, one step on: 1; 0, it is none; -1. */
+static int next_place(char at[SAVE_PATH])
+{
+#ifndef _WIN32
+    char to[SAVE_PATH], next[2 * SAVE_PATH];
+    struct stat st;
+    if (lstat(at, &st)) return -1;
+    if (!S_ISLNK(st.st_mode)) return 0;
+    ssize_t n = readlink(at, to, sizeof to);
+    if (n < 0) return -1;
+    if (n == sizeof to) { errno = ENAMETOOLONG; return -1; }
+    char *name = strrchr(at, '/');
+    int len = snprintf(next, sizeof next, "%.*s%.*s", to[0] == '/' || !name ? 0 : (int)(name + 1 - at), at, (int)n, to);
+    if (len >= SAVE_PATH) { errno = ENAMETOOLONG; return -1; }
+    strcpy(at, next);
+    return 1;
+#else
+    (void)at;
+    return 0;
+#endif
+}
+
+/* The save DOS names, in the place AT, is about to be written: AT is where (real_place), and no other save is a link to what changes there,
+ * neither in AT's own folder nor in any that its link leads through (#446). 0, or -1. */
+static int way_apart(const char *dos, char *at)
+{
+    char real[SAVE_PATH], step[SAVE_PATH];
+    for (int left = 40; left; left--) {
+        if (links_apart(at)) return -1;
+        strcpy(real, at);
+        if (!real_place(dos, real)) return -1;
+        if (!strcmp(real, at)) return 0;                    /* (it is no link, or it gets a file of its own in the link's place, and what that led to stays) */
+        strcpy(step, at);
+        int split = 0, more = 0;
+        for (int steps = 40; steps && !split && (more = next_place(step)) > 0; steps--) split = links_split(step);
+        if (split < 0 || more < 0) return -1;
+        if (!split) { strcpy(at, real); return 0; }         /* (else a part of the way itself can be what got a new file) */
+    }
+    errno = ELOOP;
+    return -1;
 }
 
 static int open_alone(const char *at)            /* AT, there or not, to be written in place: -1 if it is one with another */
@@ -465,6 +584,37 @@ static void in_place(OwnSave *p, size_t at, size_t n, int now)
     p->behind = bad; p->tried = t;
 }
 
+/* Can the game's file of pieces A (GFF) be read again: is its list inside it, whole, every piece of it inside too, and none over the list?
+ * (A file that is no such one is not looked at.) The games write that list only as they close DARKRUN.GFF, and after a save that failed
+ * they left it open: the copies made from it had a list that a longer piece was written over, with no error (ElWardoLoco's find; the mod
+ * mends it). Pieces are not held against each other, nor a list that is odd but reads: a good save must never be refused here. */
+static uint32_t le32(const unsigned char *b) { return b[0] | b[1] << 8 | b[2] << 16 | (uint32_t)b[3] << 24; }
+static int reads_back(const Bytes *a)
+{
+    if (a->size < 28 || memcmp(a->b, "GFFI", 4)) return 1;
+    uint64_t list = le32(a->b + 12), end = list + le32(a->b + 16), at;
+    if (end > a->size || list + 8 > end || le32(a->b + list) < 8 || (at = list + le32(a->b + list)) + 2 > end) return 0;
+    int kinds = a->b[at] | a->b[at + 1] << 8;
+    for (at += 2; kinds--; ) {
+        if (at + 8 > end) return 0;
+        uint32_t count = le32(a->b + at + 4);
+        at += 8;
+        if (count & 0x80000000u) {                          /* (its pieces are in a table of their own: only the runs of their numbers here) */
+            if (at + 12 > end) return 0;
+            at += 12 + 8 * (uint64_t)le32(a->b + at + 8);
+            if (at > end) return 0;
+            continue;
+        }
+        if (at + 12 * (uint64_t)count > end) return 0;
+        for (; count--; at += 12) {
+            uint64_t from = le32(a->b + at + 4), to = from + le32(a->b + at + 8);
+            if (to > a->size || (to > from && from < end && to > list)) return 0;
+        }
+    }
+    /* (the list of free room follows the last kind at once, in every save and file of both games: further on, kinds are missing) */
+    return list + le32(a->b + list + 4) <= at;
+}
+
 /* What the game wrote in P is the save now: 0, or -1 if it isn't and only the game can be told. (A player who was asked knows, and
  * the game goes on: it would end with an error, or say "GAME SAVED" all the same.) */
 static int own_saved(OwnSave *p)
@@ -472,10 +622,18 @@ static int own_saved(OwnSave *p)
     if (p->runs) in_place(p, 0, 0, 1);
     if (p->runs || !p->dirty) return 0;
     __atomic_store_n(&g_placing, p->at, __ATOMIC_SEQ_CST);
-    int bad = p->broken || own_placed(p);
-    while (bad && !p->broken && ask_about(p)) bad = own_placed(p);
+    int unreadable = 0;
+    if (!p->broken && !reads_back(&p->all)) {    /* (nobody to ask: it is not made, and the game is told) */
+        g_save_unreadable = 1;
+        int all_the_same = ask(p->at);
+        g_save_unreadable = 0;
+        p->told |= all_the_same >= 0;
+        unreadable = all_the_same <= 0;
+    }
+    int bad = p->broken || unreadable || own_placed(p);
+    while (bad && !p->broken && !unreadable && ask_about(p)) bad = own_placed(p);
     __atomic_store_n(&g_placing, NULL, __ATOMIC_SEQ_CST);
-    if (bad) fprintf(stderr, "[dos] %s could not be written (%s): it is as it was before\n", p->at, p->broken ? "the game didn't finish it" : strerror(errno));
+    if (bad) fprintf(stderr, "[dos] %s could not be written (%s): it is as it was before\n", p->at, p->broken ? "the game didn't finish it" : unreadable ? "its list of pieces doesn't read back" : strerror(errno));
     owed_no_more(p->dos);
     p->dirty = 0; p->failed = bad != 0;
     if (!bad) p->created = 0;
@@ -744,9 +902,9 @@ static int find_save(const char *dos, char *at, char *from, struct stat *st, int
 static int denied(void) { g_path_error = 5; return 0; }
 
 /* Where a save in the place AT is written: what a link there leads to, unless that is the game folder's own copy of the save
- * DOS names, or has the name of another save or of the game as it runs (a program that makes one file of two alike did it, say):
- * those stay, and the save gets a file of its own in the link's place. 0 if it leads nowhere. (On Windows a link's own place: what
- * it leads to stays as it is.) */
+ * DOS names, or it, or a link on the way there, has the name of another save or of the game as it runs (a program that makes one
+ * file of two alike did it, say): those stay, and the save gets a file of its own in the link's place. 0 if it leads nowhere. (On
+ * Windows a link's own place: what it leads to stays as it is.) */
 static int real_place(const char *dos, char *at)
 {
 #ifndef _WIN32
@@ -755,8 +913,11 @@ static int real_place(const char *dos, char *at)
     if (lstat(at, &link)) return 0;
     if (!S_ISLNK(link.st_mode)) return 1;
     if (!realpath(at, real) || strlen(real) >= SAVE_PATH || look(real, &st) != 1) return 0;
-    const char *to = strrchr(real, '/'), *name = strrchr(at, '/');
-    if (!name || (strcasecmp(to, name) && (is_save_name(to + 1) || is_running(to)))) return 1;
+    char step[SAVE_PATH];
+    int more = 0;
+    strcpy(step, at);
+    for (int steps = 40; steps && (more = next_place(step)) > 0; steps--) if (is_anothers(step, at)) return 1;
+    if (more < 0) return 0;
     if (dos_host_path(dos, game, sizeof game, 1)) {
         if (look(game, &other) != 1) return 0;
         if (strcmp(game, at) && other.st_dev == st.st_dev && other.st_ino == st.st_ino) return 1;
@@ -816,6 +977,8 @@ static int open_now(const char *dos, int mode, int created, int only_new, char a
     if (there == -2) return -1;
     if (there < 0) return 0;
     int write_it = created || mode, runs = is_running(at);
+    char place[SAVE_PATH];
+    strcpy(place, at);
     if (had && !real_place(dos, at)) return denied();
     OwnSave *p = own_whole(dos, at);
     int theirs = 0;
@@ -838,7 +1001,8 @@ static int open_now(const char *dos, int mode, int created, int only_new, char a
         Mark copy;
         Bytes all = { 0 };
         if (runs) {
-            if (had ? links_apart(at) || own_bytes(dos, at) : there && !created && copy_save(from, at, &was, &copy)) return denied();
+            if (had) strcpy(at, place);
+            if (had ? way_apart(dos, at) || own_bytes(dos, at) : there && !created && copy_save(from, at, &was, &copy)) return denied();
             if ((!created && look(at, NULL) != 1) || (fd = open_alone(at)) < 0) return denied();
             if (created && ftruncate(fd, 0)) { close(fd); return denied(); }
         } else if (created ? had && mark(at, &was) : (fd = open(from, O_RDONLY | O_BINARY)) < 0) return denied();

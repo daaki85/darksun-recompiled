@@ -1,4 +1,5 @@
 #include "wide_pointer.h"
+#include <stdlib.h>
 #include <string.h>
 
 int wide_pointer_write(WidePointer *p, unsigned address, unsigned plane, uint8_t colour)
@@ -95,6 +96,44 @@ void wide_pointer_initial(WidePointer *p, const uint32_t *palette)
             p->shape[y][x] = rows[y][x] == '#' ? light : dark;
         }
     p->have_shape = 1;
+}
+
+/* How far P's colours in PALETTE lie from each other: from each dot to the next, all three parts. */
+static unsigned contrast(const WidePointer *p, const uint32_t *palette)
+{
+    unsigned sum = 0;
+    int before = -1;
+    for (int i = 0; i < WIDE_POINTER_MAX*WIDE_POINTER_MAX; i++) {
+        int y = i/WIDE_POINTER_MAX, x = i%WIDE_POINTER_MAX;
+        if (!p->mask[y][x]) continue;
+        int index = p->shape[y][x];
+        if (before >= 0)
+            for (int bit = 0; bit < 24; bit += 8)
+                sum += (unsigned)abs((int)(palette[index] >> bit & 255) - (int)(palette[before] >> bit & 255));
+        before = index;
+    }
+    return sum;
+}
+
+const uint32_t *wide_pointer_colours(PointerColours *kept, const WidePointer *p, const uint32_t *palette, uint64_t now)
+{
+    enum { STILL = 300 };       /* (longer than a fade shows any one of its steps) */
+    static uint32_t shown[WIDE_POINTER_MAX * WIDE_POINTER_MAX];
+    for (int y = 0; y < WIDE_POINTER_MAX; y++)
+        for (int x = 0; x < WIDE_POINTER_MAX; x++)
+            shown[y*WIDE_POINTER_MAX + x] = p->mask[y][x] ? palette[p->shape[y][x]] : 0;
+    if (memcmp(shown, kept->shown, sizeof shown)) {
+        memcpy(kept->shown, shown, sizeof shown);
+        kept->since = now;
+    }
+    unsigned here = contrast(p, palette), then = kept->have ? contrast(p, kept->palette) : 0;
+    /* (a picture of other colours that stays is kept in its turn, one with none left to tell apart never) */
+    if (!kept->have || (now - kept->since >= STILL && 2*here >= then)) {
+        memcpy(kept->palette, palette, sizeof kept->palette);
+        kept->have = 1;
+        return palette;
+    }
+    return 10*here >= 9*then ? palette : kept->palette;
 }
 
 void wide_pointer_draw(const WidePointer *p, uint32_t *dst, int w, int h, const uint32_t *palette,

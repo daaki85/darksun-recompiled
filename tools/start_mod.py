@@ -41,7 +41,7 @@ def players(rel):
     none, but a mod started where it is unpacked, without a data folder, leaves them in it."""
     rel = rel.lower()                         # (Windows' names are the same in any case)
     top, name = rel.split('/')[0], rel.split('/')[-1]
-    return (top in ('named saves', 'named saves (wake of the ravager)', 'journal', 'area-test-saves', 'crash-logs') or name.startswith('settings.')
+    return (top in ('named saves', 'named saves (wake of the ravager)', 'journal', 'area-test-saves', 'crash-logs') or name.startswith(('settings.', 'older version'))
             or name.endswith(('.lock', '.log', '.sav')) or rel in (*(name.lower() for name in IN_DOS), 'carried-over.txt'))
 
 

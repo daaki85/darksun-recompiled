@@ -120,11 +120,12 @@ refuses the finished archive if it holds any.
 finder, the lifter, the drivers; for the mod's builds, the plain game's lists moved to the mod's
 places and the helper's routines read with NASM), so its `gen/` and `image.bin` are byte for byte
 a developer's, and then compiles `gen/` with `runtime/module_stubs.c` into a module,
-`build/<tag>/game.dll` (`game.so`). With GCC (`-O1`, as many files at once as the cores, 16 at most,
-and 80% of the free memory hold, each file's need by its size; a file that fails beside others, or runs
+`build/<tag>/game.dll` (`game.so`). With GCC (`-O1` less three passes that cost much and gain nothing measurable, and told to keep its memory small, `FASTER`;
+as many files at once as the cores, 16 at most, and 80% of the free memory hold, each file's need by its size and
+reckoned again as each file ends; a file that fails beside others, or runs
 past 30 minutes with others still compiling, is compiled again alone; a translated routine past 150,000
-characters of C, `GIANT_FUNCTION`, at `-Og` in a copy of its file under `obj/`: about two and a half
-minutes for a build with the mod on four cores) the game runs faster than a developer's own build; with TinyCC (seconds) at about a third of GCC's speed,
+characters of C, `GIANT_FUNCTION`, at `-Og` in a copy of its file under `obj/`: a little over a minute and a half
+for a build with the mod on four cores) the game runs faster than a developer's own build; with TinyCC (seconds) at about a third of GCC's speed,
 so TinyCC is what the builder falls back on when GCC fails, or is not there (`--cc` picks one). The
 translated code calls `runtime/module_fast.h`'s inline helpers for the memory, the stack and the
 flags rather than `cpu.h`'s functions: written for a compiler that doesn't optimise (no branch for
@@ -212,7 +213,9 @@ put there later is seen again. The party transfer maps both games' folders the s
 With a data folder or without, what a game writes in a save stays in memory (`OwnSave`) until the game closes the handle it wrote by. Then all of it
 goes to a new file, which takes the save's place in one step, whoever else has the save open. If it can't, as on a full disk or for a read-only
 save, the player is asked to try again (`g_save_refused`, `host.c`'s box), each time with the bytes in memory, also while the window is
-being shut (`saves_first`). A commit (AH=68h) puts no save on the disk: both games keep to one handle on a save and close it, and Wake commits the roster
+being shut (`saves_first`). Before that the save's own list of pieces is read back (`reads_back`): after a save that failed, the games leave `DARKRUN.GFF`
+open, never write its list, and then copy a file that can't be loaded over a good save, with no error (ElWardoLoco's find; the mod mends it in the game,
+`save_always_closed`). The player keeps the older save unless they click *Save anyway*; with no box to ask in, it isn't made and the game is told. A commit (AH=68h) puts no save on the disk: both games keep to one handle on a save and close it, and Wake commits the roster
 while a part of it is taken out. Only the save slots and the roster take this way. These are all the files that the games open for writing, seen with `strace` in both, with the mod and without (new game, visits, travel,
 save, quick save, load, save and exit, creation screens, party transfer):
 
@@ -220,7 +223,7 @@ save, quick save, load, save and exit, creation screens, party transfer):
 | --- | --- | --- | --- |
 | `SAVEnn.SAV`, `SAVBnn` to `SAVDnn`, `SAVQnn` | at a save: made, closed, opened, a copy of `DARKRUN.GFF` written in one go, closed | new file | the mod: its Loader's lists and copies, the freeze report. Before the close they find the older one, never a part |
 | `CHARSAVE.GFF` | after each save from the SAVE window (not a quick save), in the creation screens, and by the transfer utility for Wake; open for a moment each time | new file | the mod: the freeze report, a transferred party's ceramic pieces (Wake) |
-| `DARKRUN.GFF` | made anew at each load, then at each change of area and before each save | in place, as DOS, and in memory, which is what the game reads: a full disk, or the same game started twice, never gets into a save. Written whole again if another program deleted or changed it, and to a new file if it was made one with another, such as the save just made of it (a save that is a link to it gets a file of its own first: `links_apart`) | the mod: the world map and travel, the freeze report |
+| `DARKRUN.GFF` | made anew at each load, then at each change of area and before each save | in place, as DOS, and in memory, which is what the game reads: a full disk, or the same game started twice, never gets into a save. Written whole again if another program deleted or changed it, and to a new file if it was made one with another, such as the save just made of it (a save that is a link to it gets a file of its own first: `way_apart`) | the mod: the world map and travel, the freeze report |
 | `DARKSAVE.GFF` | never: copied to `DARKRUN.GFF` as a new game starts | in place, if ever | the mod: the freeze report |
 | `RGNxx.GFF`, `OBJEX.GFF` | never, though they are opened for writing | in place, if ever | the mod's Loader |
 
@@ -583,6 +586,11 @@ research/RAVAGER-REDRAW-WRITES.md and research/SL-WIDE-REDRAW-WRITES.md.
   environment variables: `DS_WIDE_CREATION` ([the creation parchment](WIDE-SCREENS.md#character-creation)),
   `DS_WIDE_ITEMS` and `DS_WIDE_SHEETS` ([the inventory board](WIDE-SCREENS.md#the-inventory-and-shop-board)),
   and `DS_CALENDAR` ([the Loader's pages](WIDE-SCREENS.md#the-loaders-pages): the calendar, the Journal, the world map and the keys).
+- That Loader starts this program before the mod's copies of the game's files are all made, as a build reads none of them but the
+  patched program and the helper: `DS_LOADER_START` names the file that says when they are (`runtime/loader_files.c`). The
+  question and the build go on meanwhile; the game waits. When they won't come, the question closes and no game starts. The
+  program answers in `<that file>-answer` as soon as it knows: `G`, the game will be played, or `N`, it won't (Build both, `--build-only`). The
+  Loader changes the player's saves for the mod only after `G`, so Not now, which just ends the program, leaves them as they were.
 
 ## Checking the translation
 
@@ -645,6 +653,7 @@ per-function constant.)
   window, the picker and the mod's pages included (`play` in `runtime/pad.c`). A step: `a`, `dpup/500` (a button by SDL's name, held
   that many ms, 120 without), `righty=100` (an axis put there, in hundredths, and left), `go=640,400` (the left stick steers the
   pointer to that point of the window). `DS_CONTROLLER=0` reads no controller.
+  `DS_ALLY=1` plays a ROG Ally in Desktop mode: with a controller there and unused, a moving mouse brings the Control Mode tip.
 - `DS_DIV0_TRACE=1`: a divide error's line adds the call chain. `DS_DIALOG_SHOT=<file.bmp>`: saves a
   picker message's picture and closes it; `DS_PROGRESS_SHOT=<file.bmp>`: saves the build window's
   picture at each update (`DS_DIALOG_SHOT` too when this is not set). `tests/unit/test_build_meter.py`

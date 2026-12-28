@@ -1,9 +1,8 @@
 /* Visible ground left of the expanded combat log (Codex, #246): the wide view draws the log's panel at the
  * canvas's corner, but in the game's own screen the panel's rectangle covers that ground (an expanded log, 130
- * rows, spans the view's middle). A click there was refused by both handlers at every zoom, in both games. It is
- * taken now as a walk towards the spot (wide_rim_click): an open point of the view outside the panel's rectangle
- * is clicked, the spot kept in world coordinates; the docked log's click and the panel's own buttons are as they
- * were. The ground at the native place of the game's own icons was as dead, for the left button and the right. The
+ * rows, spans the view's middle). The game is given such a point as it is, and told that it is the map's
+ * (wide_place): foes there could be neither pointed at nor attacked. The panel's own buttons stay the log's, and
+ * a point that stands in for the hand's is told apart. The ground at the native place of the game's own icons was as dead, for the left button and the right. The
  * real wide.c handlers, a synthetic visible map, the Loader's panel geometry.
  * Needs SDL2. */
 #define main ravager_wide_main
@@ -19,10 +18,17 @@ int panel_picture(int h, const uint8_t **p, int *x, int *y, int *w, int *n)
     return rows > 0;
 }
 #include "../runtime/wide.c"
+int dos_host_path(const char *dos, char *out, size_t n, int must_exist) { (void)dos; (void)out; (void)n; (void)must_exist; return 0; }
+
+/* What wide_place says of a point, without where the hand is (POINT_HAND). */
+static int point_kind(int x, int y) { return wide_place(x, y) & (POINT_STANDS_IN | POINT_OFF_LOG); }
 
 int main(void)
 {
     lock = SDL_CreateMutex(); assert(lock);
+    static CPU game_cpu;                       /* (an empty map: nobody and nothing on it) */
+    game_cpu.mem = calloc(1, MEM_SIZE); assert(game_cpu.mem);
+    g_cpu = &game_cpu;
     map.ready = 1; memset(map.visible, 1, sizeof map.visible);
     for (int k = 0; k < 2; k++) {
         ravager = k; game.tag = k ? "ds2o" : "ds1o";
@@ -36,17 +42,13 @@ int main(void)
             assert(wide_mouse(940, 490, &x, &y));
             rows = 130;                                             /* expanded */
             assert(wide_mouse(1820, 460, &x, &y) && x == 296 && y == 74);   /* (its minus, as before) */
+            assert(!point_kind(x, y));                              /* (the log's own) */
             rim.pending = 0;
-            int direct = wide_mouse(940, 490, &x, &y);
-            assert(!direct);                                        /* (never to the game's hidden panel) */
-            assert(wide_rim_click(940, 490, &x, &y));
-            fprintf(stderr, "%s %.1fx: a walk from %d,%d to world %d,%d\n", game.tag, zoom/4., x, y, rim.x, rim.y);
-            assert(rim.pending && x >= 0 && y >= 0 && x < 320 && y < 200);
-            assert(!(x >= 136 && y >= 68));                         /* (an open point, outside the panel) */
-            int cx = zoom_to_crop(940, zoom), cy = zoom_to_crop(490, zoom);
-            assert(rim.x == world_left + cx && rim.y == world_top + cy);
-            assert(wide_rim_point(940, 490, &x, &y));               /* (a right click there: the pointer changed) */
-            assert(!(x >= 136 && y >= 68));
+            assert(wide_mouse(940, 490, &x, &y));                   /* (the ground itself, under the panel's rectangle) */
+            assert(x == zoom_to_crop(940, zoom)-inset_x && y == zoom_to_crop(490, zoom)-inset_y);
+            assert(x >= 136 && y >= 68 && point_kind(x, y) == POINT_OFF_LOG);
+            assert(wide_left_click(940, 490, &x, &y) && !rim.pending && point_kind(x, y) == POINT_OFF_LOG);
+            assert(!wide_rim_click(940, 490, &x, &y) && !wide_rim_point(940, 490, &x, &y));
             /* The game's icons in its screen's bottom left corner (40 x 20 here): drawn at the canvas's own 5x
              * place, so the map shows, and is clicked, at the native one. */
             rows = 0;
@@ -60,7 +62,7 @@ int main(void)
                     assert(!wide_mouse(wx, wy, &x, &y) && wide_rim_click(wx, wy, &x, &y));
                     assert(rim.pending && !map.ui[y*320 + x]);
                     assert(rim.x == world_left + inset_x + 20 && rim.y == world_top + inset_y + 190);
-                    assert(wide_rim_point(wx, wy, &x, &y) && !map.ui[y*320 + x]);
+                    assert(wide_rim_point(wx, wy, &x, &y) && !map.ui[y*320 + x] && point_kind(x, y) == POINT_STANDS_IN);
                 }
             }
             memset(map.ui, 0, sizeof map.ui);

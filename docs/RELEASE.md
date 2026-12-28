@@ -56,6 +56,9 @@ the check, and its self-test, before the zip is uploaded).
    release carries the mod at that commit, and the package fails when its helpers have no lists.
    The mod there must have its new number (`__version__` in its `dsloader/__init__.py`). The program compares it with
    a player's own copy: with the last release's number, it would start the old copy and not ask.
+   `packaging/version.txt` has this release's number (a unit test compares it with the newest page in `docs/releases`, and
+   `publish` with the tag). The program and the mod's Loader hold it against GitHub's latest release to tell players that a
+   newer version is out: with an old number in it, a new release tells its players to get itself.
 3. The release zip rebuilt after the last change (`tools/package_release.sh`, or the workflow's
    artifact), unzipped into an empty folder and run once under Wine or Windows: each game built
    from a GOG folder on its first start (the window, the pointer at three sizes, a game started).
@@ -73,7 +76,8 @@ the check, and its self-test, before the zip is uploaded).
    tools/lift.py tools/build_image.py tools/find_funcs.py tools/lift_drivers.py patches runtime/module_fast.h`),
    `DS_BUILD_CODE` in `runtime/build.c` and `CODE` in `tools/build_game.py` go up by one, and each
    game is built again once. The same for a fault put right in the lifter.
-5. docs/STATUS.md says what was played through on this build, and what was not.
+5. docs/STATUS.md names this release with the day it comes out, and says what was played through on this
+   build, and what was not.
 6. CHANGELOG.md has the release's section, with an entry for every user-visible pull request merged
    since the last tag (`git log --first-parent <last tag>..main`), none of them left under an older
    release's heading.

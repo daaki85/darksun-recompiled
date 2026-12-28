@@ -26,6 +26,8 @@
 #include "build.h"
 #include "game_files.h"
 #include "loader_start.h"
+#include "loader_files.h"
+#include "new_release.h"
 #include "host_names.h"
 #include <errno.h>
 #include <fcntl.h>
@@ -364,9 +366,23 @@ static const char *remembered(const char *tag)         /* dsun.ini's folder for 
     return remembered_in(path, tag);
 }
 
-static void remember(const char *tag, const char *dir);
+static int remember(const char *tag, const char *dir);
 void host_remember_window(int w, int h) { char v[32]; snprintf(v, sizeof v, "%dx%d", w, h); remember("window", v); }
 void host_remember_fullscreen(int on) { remember("fullscreen", on ? "1" : "0"); }
+/* The Loader's Show FPS comes as DS_FPS="1 since T" (or 0), T when its box was last clicked: F12 goes over that box until it
+ * is clicked again (fpsover= in dsun.ini is what F12 went over). A plain DS_FPS=0|1 goes before all, as ever. */
+static const char *loaders_fps(void) { const char *v = getenv("DS_FPS"); return v && strstr(v, " since ") ? v : NULL; }
+void host_remember_fps(int on)
+{
+    remember("fps", on ? "1" : "0");
+    if (loaders_fps()) remember("fpsover", loaders_fps());
+}
+static int fps_at_start(void)
+{
+    const char *v = getenv("DS_FPS"), *over = loaders_fps() ? remembered("fpsover") : NULL;
+    if (!v || !*v || (over && !strcmp(over, v))) v = remembered("fps");
+    return v && v[0] == '1';
+}
 void host_remember_zoom(int quarters)                    /* dsun.ini: zoom=3 (the wide map's zoom, 2 to 5) */
 {
     char v[16];
@@ -386,9 +402,9 @@ static void sound_settings(void)                         /* read before audio_in
     { const char *r = getenv("DS_GUS_PATCHES"); if (!r) r = remembered("guspatches"); if (r && *r) g_gus_patches = strdup(r); }
 }
 
-static void display_settings(void)                       /* dsun.ini: window=WxH, fullscreen=0|1, scale=nearest|linear, zoom=2..5; DS_WINDOW, DS_FULLSCREEN over them */
+static void display_settings(void)                       /* dsun.ini: window=WxH, fullscreen=0|1, scale=nearest|linear, zoom=2..5, fps=0|1; DS_WINDOW, DS_FULLSCREEN, DS_FPS over them */
 {
-    extern int g_window_w, g_window_h, g_fullscreen, g_scale_linear, g_zoom;
+    extern int g_window_w, g_window_h, g_fullscreen, g_scale_linear, g_zoom, g_fps;
     const char *v = remembered("window");
     if (v && sscanf(v, "%dx%d", &g_window_w, &g_window_h) != 2) g_window_w = g_window_h = 0;
     if (g_window_w < 320 || g_window_h < 200 || g_window_w > 16384 || g_window_h > 16384) g_window_w = g_window_h = 0;
@@ -404,9 +420,48 @@ static void display_settings(void)                       /* dsun.ini: window=WxH
             g_window_w = w; g_window_h = h;
         }
     }
+    g_fps = fps_at_start();
     v = getenv("DS_FULLSCREEN");
     if (v && (v[0] == '0' || v[0] == '1')) g_fullscreen = v[0] == '1';
 }
+
+/* DS_ALLY=1 plays a ROG Ally in its Desktop mode, for a test. */
+static int ally_pretended(void) { return 1; }
+
+#ifdef _WIN32
+/* A ROG Ally, by the name its maker gave it ("ROG Ally RC71L_RC71L", "ROG Ally X RC72LA"). */
+static int is_ally(void)
+{
+    HKEY k;
+    char name[128] = "";
+    DWORD type = 0, size = sizeof name - 1;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\BIOS", 0, KEY_READ, &k)) return 0;
+    if (RegQueryValueExA(k, "SystemProductName", NULL, &type, (BYTE *)name, &size) || type != REG_SZ) name[0] = 0;
+    RegCloseKey(k);
+    return strstr(name, "ROG") && strstr(name, "Ally");
+}
+
+/* Every mouse Windows knows is the Ally's own buttons (1ABE; 1B4C the Ally X's): one that was plugged in or paired
+ * may be what moves. The log names them, for a report. */
+static int ally_mouse_only(void)
+{
+    RAWINPUTDEVICELIST list[64];
+    UINT n = 64, own = 0, others = 0;
+    n = GetRawInputDeviceList(list, &n, sizeof list[0]);
+    if (n == (UINT)-1) return 0;
+    for (UINT i = 0; i < n; i++) {
+        char name[256] = "";
+        UINT size = sizeof name - 1;
+        if (list[i].dwType != RIM_TYPEMOUSE) continue;
+        if (GetRawInputDeviceInfoA(list[i].hDevice, RIDI_DEVICENAME, name, &size) == (UINT)-1) { others++; continue; }
+        for (char *c = name; *c; c++) *c = (char)toupper((unsigned char)*c);
+        if (strstr(name, "RDP_MOU")) continue;           /* (Windows' own for a remote desktop, always there) */
+        if (strstr(name, "VID_0B05&PID_1ABE") || strstr(name, "VID_0B05&PID_1B4C")) own++;
+        else { others++; fprintf(stderr, "[pad] another mouse: %.40s\n", name); }
+    }
+    return own && !others;
+}
+#endif
 
 /* dsun.ini: controller=0|1, controllerspeed=50..200, controllerswap=0|1; DS_CONTROLLER=0|1 over the first */
 static void controller_settings(void)
@@ -419,6 +474,11 @@ static void controller_settings(void)
     g_pad_speed = speed < 50 ? 50 : speed > 200 ? 200 : speed;
     v = remembered("controllerswap");
     g_pad_swap = v && v[0] == '1';
+    v = getenv("DS_ALLY");
+    if (v && v[0] == '1') g_pad_ally_mouse = ally_pretended;
+#ifdef _WIN32
+    else if (is_ally()) g_pad_ally_mouse = ally_mouse_only;
+#endif
 }
 
 static int is_whole(const char *path)                    /* does PATH name its folder from anywhere? */
@@ -430,13 +490,14 @@ static int is_whole(const char *path)                    /* does PATH name its f
 #endif
 }
 
-static void remember(const char *tag, const char *dir)   /* dsun.ini: this game's folder (the others' lines kept) */
+static int remember(const char *tag, const char *dir)    /* dsun.ini: this game's folder (the others' lines kept); 0: it can't be written */
 {
     char path[1500], whole[PATH_ROOM]; ini_path(path, sizeof path);
     /* (a folder is kept whole: the next start may be from another folder, which "../Dark Sun" is not beside: #350) */
     if ((!strncmp(tag, "ds1", 3) || !strncmp(tag, "ds2", 3)) && !is_whole(dir) && whole_path(dir, whole, sizeof whole)) dir = whole;
-    if (!ini_set(path, tag, dir)) return;
-    if (strcmp(tag, "window") && strcmp(tag, "fullscreen") && strcmp(tag, "zoom")) fprintf(stderr, "[main] %s remembered in %s\n", dir, path);
+    if (!ini_set(path, tag, dir)) return 0;
+    if (strcmp(tag, "window") && strcmp(tag, "fullscreen") && strcmp(tag, "zoom") && strncmp(tag, "fps", 3)) fprintf(stderr, "[main] %s remembered in %s\n", dir, path);
+    return 1;
 }
 
 #ifndef _WIN32
@@ -714,25 +775,34 @@ static int really_at(const char *path, char *out, size_t size)     /* whole_path
  * wrote (a mod the player put there has none). Never remembered: the next release brings its own.
  * With a data folder it is that folder with a Loader, SOURCE.txt or not: run where it is, it would keep the
  * player's settings and Journal beside the program, apart from the data folder's (#351). */
-static const char *bundled_mod(void)
+static const char *own_place(void)                   /* where that is, there or not */
 {
     static char root[1300];
-    char probe[1400];
     snprintf(root, sizeof root, "%sobsidian-edition", g_base);
+    return root;
+}
+static const char *bundled_mod(void)
+{
+    const char *root = own_place();
+    char probe[1400];
     snprintf(probe, sizeof probe, "%s/SOURCE.txt", root);
     if (is_there(probe)) return root;
     snprintf(probe, sizeof probe, "%s/dsloader/__main__.py", root);
     return g_have_data && is_there(probe) ? root : NULL;
 }
-static int same_place(const char *a, const char *b)
+/* Are ONE and TWO the same whole path? Windows keeps the letters' case as each was typed, and doesn't look at it. */
+static int same_path(const char *one, const char *two)
 {
-    char one[1300], two[1300];
-    if (!a || !b || !really_at(a, one, sizeof one) || !really_at(b, two, sizeof two)) return 0;
 #ifdef _WIN32
     return !_stricmp(one, two);
 #else
     return !strcmp(one, two);
 #endif
+}
+static int same_place(const char *a, const char *b)
+{
+    char one[1300], two[1300];
+    return a && b && really_at(a, one, sizeof one) && really_at(b, two, sizeof two) && same_path(one, two);
 }
 /* Is ROOT, however it is named, that mod? (Not by its SOURCE.txt: the mod that came with an earlier release has one too, and holds
  * the player's files.) */
@@ -743,9 +813,14 @@ static int came_with(const char *root) { return same_place(bundled_mod(), root);
  * from a download of it the browser already had, in one with " (1)" after it. */
 #define MOD_ZIP "Dark-Sun-Shattered-Lands-Obsidian-Edition-"
 typedef struct { char at[1300]; int v[3]; } ZipMod;
-static int name_version(const char *path, int v[3])       /* the version in such a folder's name, PATH's last part; 0: none */
+static const char *last_part(const char *path)
 {
     for (const char *p = path; *p; p++) if (*p == '/' || *p == '\\') path = p + 1;
+    return path;
+}
+static int name_version(const char *path, int v[3])       /* the version in such a folder's name, PATH's last part; 0: none */
+{
+    path = last_part(path);
     v[0] = v[1] = v[2] = 0;
     return !strncasecmp(path, MOD_ZIP, strlen(MOD_ZIP)) && sscanf(path + strlen(MOD_ZIP), "%d.%d.%d", &v[0], &v[1], &v[2]) >= 1;
 }
@@ -828,6 +903,78 @@ static const char *mod_home(void)
     return home;
 }
 
+/* AT, a path of the player's under a mod's folder, whose own is the first ROOT characters: with each name below that as the drive has
+ * it, where that is in other letters and the drive tells them apart ("named saves"; carry_mod.py finds them so too, #449). */
+static const char *any_case(char *at, size_t root)
+{
+    struct stat st;
+    for (char *name = at + root; *name == '/'; ) {
+        char *end = name + 1 + strcspn(name + 1, "/"), was = *end;
+        *end = 0;
+        if (stat(at, &st)) {
+            *name = 0;
+            DIR *d = opendir(at);
+            *name = '/';
+            for (struct dirent *e; d && (e = readdir(d)); ) if (!strcasecmp(e->d_name, name + 1)) { memcpy(name + 1, e->d_name, strlen(e->d_name)); break; }
+            if (d) closedir(d);
+        }
+        *end = was;
+        name = end;
+    }
+    return at;
+}
+
+/* Does the mod in ROOT hold what they would miss in one that starts empty? And in LAST, if not NULL, when the newest of its named saves is from,
+ * if that is later. (The folders in any letters: a drive that tells them apart can have two of one name, one of them empty.) */
+static int has_things(const char *root, time_t *last)
+{
+    static const char *const THINGS[] = { "Named saves", "Named saves (Wake of the Ravager)", "Journal" };
+    char at[2100];
+    struct stat st;
+    int any = 0;
+    DIR *all = opendir(root);
+    for (struct dirent *is; all && (last || !any) && (is = readdir(all)); ) {
+        int i = 0;
+        while (i < 3 && strcasecmp(is->d_name, THINGS[i])) i++;
+        if (i == 3) continue;
+        size_t folder = (size_t)snprintf(at, sizeof at, "%.1299s/%s", root, is->d_name);
+        DIR *d = opendir(at);
+        for (struct dirent *e; d && (e = readdir(d)); ) {
+            if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+            any = 1;
+            snprintf(at + folder, sizeof at - folder, "/%s", e->d_name);
+            if (last && i < 2 && !stat(at, &st) && !S_ISDIR(st.st_mode) && st.st_mtime > *last) *last = st.st_mtime;
+        }
+        if (d) closedir(d);
+    }
+    if (all) closedir(all);
+    return any;
+}
+
+static int both_have(const char *one, const char *two, const char *rel)
+{
+    char at[2100], also[2100];
+    struct stat st;
+    snprintf(at, sizeof at, "%.1299s/%s", one, rel);
+    snprintf(also, sizeof also, "%.1299s/%s", two, rel);
+    return !stat(any_case(at, strlen(one)), &st) && !stat(any_case(also, strlen(two)), &st);
+}
+
+/* Has the mod in ROOT a map that its area editor was cut off with (areaeditrecovery.py)? It isn't copied: it says where it is to be saved,
+ * which is in that folder, and that one's own editor offers it. */
+static int has_unsaved_map(const char *root)
+{
+    static const char START[] = "area-recovery-", END[] = ".json";
+    int any = 0;
+    DIR *d = opendir(root);
+    for (struct dirent *e; d && !any && (e = readdir(d)); ) {
+        size_t n = strlen(e->d_name);
+        any = n > sizeof START + sizeof END - 2 && !strncmp(e->d_name, START, sizeof START - 1) && !strcmp(e->d_name + n - (sizeof END - 1), END);
+    }
+    if (d) closedir(d);
+    return any;
+}
+
 /* When a file that the Loader of the mod in ROOT writes for the player or for a game last changed: 0, there is none, it was never
  * played. Files' own dates alone: a folder's is new when it is moved to another computer, or a file is taken out of it. (What can't
  * be read here, such as a link to a drive that is off, is the copy's to say.) */
@@ -836,23 +983,14 @@ static time_t last_changed(const char *root)
     static const char *const FILES[] = { "Journal/journal.jsonl", "Journal/quests.json",
                                          "settings.json", "game.lock", "play.log", "dosbox_dicelog.conf", "dos/DSUNLOG.EXE", "dos/DSUNLOG2.EXE",
                                          "dos/RAVITEMS.GFF" };                  /* (the release has none of them) */
-    static const char *const SAVES[] = { "Named saves", "Named saves (Wake of the Ravager)" };
     time_t last = 0;
     char at[2100];
     struct stat st;
     for (size_t i = 0; i < sizeof FILES / sizeof *FILES; i++) {
         snprintf(at, sizeof at, "%s/%s", root, FILES[i]);
-        if (!stat(at, &st) && st.st_mtime > last) last = st.st_mtime;
+        if (!stat(any_case(at, strlen(root)), &st) && st.st_mtime > last) last = st.st_mtime;
     }
-    for (int i = 0; i < 2; i++) {
-        snprintf(at, sizeof at, "%s/%s", root, SAVES[i]);
-        DIR *d = opendir(at);
-        for (struct dirent *e; d && (e = readdir(d)); ) {
-            snprintf(at, sizeof at, "%s/%s/%s", root, SAVES[i], e->d_name);
-            if (!stat(at, &st) && !S_ISDIR(st.st_mode) && st.st_mtime > last) last = st.st_mtime;
-        }
-        if (d) closedir(d);
-    }
+    has_things(root, &last);
     return last;
 }
 
@@ -885,10 +1023,11 @@ static const char *mod_place(size_t i)
 /* ONE RULE says which mod starts: dsun.ini remembers the one that was started last, by the picker or --obsidian (mod=: its folder, or
  * OWN_MOD for the one that came with this program, wherever it runs). That one starts again. If a newer one is there, or it isn't
  * there itself, the player is told and asked (settle_older_mod), and the answer is the new last one. oldmod= is the version that
- * they chose it over: a still newer one is asked about again. mod2= to mod9= are the folders of those started before it, since only
+ * they chose it over: a still newer one is asked about again. (A folder after it is one that wasn't there as they chose, with their files
+ * in it, maybe: the choice holds until that is back.) mod2= to mod32= are the folders of those started before it, since only
  * that line may know where they are, with the player's files in them. */
 #define OWN_MOD "own"
-enum { NAMED_MODS = 9 };
+enum { NAMED_MODS = 32 };
 static const char *mod_key(int i)
 {
     static char tag[16];
@@ -904,32 +1043,36 @@ static const char *last_mod(void)                    /* the one that was started
 {
     static char at[PATH_ROOM];
     const char *is = remembered(mod_key(1));
-    if (!is || !strcmp(is, OWN_MOD)) return is ? bundled_mod() : NULL;
-    snprintf(at, sizeof at, "%s", is);
+    if (!is) return NULL;
+    if (strcmp(is, OWN_MOD)) snprintf(at, sizeof at, "%s", is);
+    else if (bundled_mod()) return bundled_mod();
+    else snprintf(at, sizeof at, "%s", own_place());        /* (gone: told_of_missing says so) */
     return at;
 }
 
-/* Has the player chosen the last one over the mod in ROOT, or over one as new? */
+/* Has the player chosen the last one over the mod in ROOT, or over one as new, and is the one that was away then still away? */
+static int has_loader(const char *root);
 static int declined(const char *root)
 {
     int over[3] = { 0 }, v[3];
-    const char *is = remembered("oldmod");
-    return is && sscanf(is, "%d.%d.%d", &over[0], &over[1], &over[2]) >= 2 && mod_version(root, v) && !newer(v, over);
+    const char *is = remembered("oldmod"), *away = is ? strchr(is, ' ') : NULL;
+    return is && sscanf(is, "%d.%d.%d", &over[0], &over[1], &over[2]) >= 2 && mod_version(root, v) && !newer(v, over) && !(away && has_loader(away + 1));
 }
 
-/* AT gets a line of its own in the dsun.ini at INI, after the first, if it has none. */
-static void name_mod(const char *ini, const char *at)
+/* AT gets a line of its own in the dsun.ini at INI, after the first, if it has none. 0: that can't be written. */
+static int name_mod(const char *ini, const char *at)
 {
     int room = 0;
     for (int i = 2; i <= NAMED_MODS; i++) {
         const char *one = remembered_in(ini, mod_key(i));
-        if (one && same_place(one, at)) return;
+        if (one && same_place(one, at)) return 1;
         if (!one && !room) room = i;
     }
-    if (room) ini_set(ini, mod_key(room), at);
+    return !room || ini_set(ini, mod_key(room), at);
 }
 
-/* The mod in ROOT was started, and is the last one from now on; OVER: the version the player chose it over, or NULL. */
+/* The mod in ROOT was started, and is the last one from now on; OVER: the version the player chose it over, or NULL. (Each line is written only
+ * if the one before it was: else a folder would be forgotten, or another version start in its place, unasked.) */
 static void remember_last(const char *root, const char *over)
 {
     char ini[1500], at[PATH_ROOM];
@@ -937,12 +1080,12 @@ static void remember_last(const char *root, const char *over)
     int own = came_with(root);
     if (is && (own || !same_place(is, root)) && (whole_path(is, at, sizeof at) || snprintf(at, sizeof at, "%s", is) > 0)) {
         ini_path(ini, sizeof ini);
-        name_mod(ini, at);
+        if (!name_mod(ini, at)) return;
     }
     if (own) snprintf(at, sizeof at, "%s", OWN_MOD);
     else if (!whole_path(root, at, sizeof at)) return;
     is = remembered(mod_key(1));
-    if (!is || strcmp(is, at)) remember(mod_key(1), at);
+    if ((!is || strcmp(is, at)) && !remember(mod_key(1), at)) return;
     is = remembered("oldmod");
     if (over ? !is || strcmp(is, over) : is && strcmp(is, "none")) remember("oldmod", over ? over : "none");
     /* (played with a data folder, as from RecompLauncher: the program started without one has to know where that was) */
@@ -1077,9 +1220,18 @@ static int has_loader(const char *root)
     snprintf(probe, sizeof probe, "%s/dsloader/__main__.py", root);
     return *root && is_there(probe);
 }
+/* The folders around the program's own where mods are looked for under any name: Windows' Extract All puts each zip's folder in one of its
+ * own, and docs/PLAYING.md has each release in one (three up, only those under their zip's name). In FOUND, after its N. */
+static int mods_around(ZipMod *found, int n)
+{
+    static const char *const AROUND[] = { "", "../", "../../", "../../../" };
+    for (int i = 0; i < 4; i++) n = zip_mods(AROUND[i], i < 3, found, n, ZIP_ROOM);
+    return n;
+}
 static const char *find_mod_root(void)      /* the mod's folder with its Loader (dsloader), or NULL: the last one, or a newer one (settle_older_mod asks) */
 {
     static char best[1300];
+    static ZipMod around[ZIP_ROOM];
     char one[24], two[24];
     const char *r;
     best[0] = 0;
@@ -1089,6 +1241,12 @@ static const char *find_mod_root(void)      /* the mod's folder with its Loader 
         char at[PATH_ROOM];
         snprintf(at, sizeof at, "%s", (r = named_mod(i)) ? r : "");
         if (best[0] && strlen(at) < sizeof best && has_loader(at) && older_than(best, at, one, two)) strcpy(best, at);
+    }
+    /* (a newer one under a name of the player's own, #448. Not another release's of this program, which has a SOURCE.txt: it is made for that one) */
+    for (int i = 0, n = best[0] ? mods_around(around, 0) : 0; i < n; i++) {
+        char probe[1400];
+        snprintf(probe, sizeof probe, "%.1299s/SOURCE.txt", around[i].at);
+        if (older_than(best, around[i].at, one, two) && !is_there(probe) && !same_place(around[i].at, mod_home())) strcpy(best, around[i].at);
     }
     r = last_mod();
     if (r && strlen(r) < sizeof best && has_loader(r) && !(best[0] && older_than(r, best, one, two) && !declined(best))) strcpy(best, r);
@@ -1134,25 +1292,12 @@ static int is_noted(const char *note, const char *older, const char *version)
     while (f && !done && fgets(line, sizeof line, f)) {
         size_t n = strcspn(line, "\n");              /* (one cut off as it was written is none, nor with a zero after it) */
         const char *is = version ? line : memchr(line, ' ', n);
-        done = line[n] && is && n - (size_t)(is - line) == strlen(own) && !memcmp(is, own, strlen(own));
+        int whole = line[n] && is && n - (size_t)(is - line) == strlen(own);
+        line[n] = 0;
+        done = whole && same_path(is, own);
     }
     if (f) fclose(f);
     return done;
-}
-
-/* Does the mod in ROOT hold what they would miss in one that starts empty? */
-static int has_things(const char *root)
-{
-    static const char *const THINGS[] = { "Journal", "Named saves", "Named saves (Wake of the Ravager)" };
-    char at[1400];
-    int any = 0;
-    for (int i = 0; i < 3 && !any; i++) {
-        snprintf(at, sizeof at, "%s/%s", root, THINGS[i]);
-        DIR *d = opendir(at);
-        for (struct dirent *e; d && !any && (e = readdir(d)); ) any = strcmp(e->d_name, ".") && strcmp(e->d_name, "..");
-        if (d) closedir(d);
-    }
-    return any;
 }
 
 /* Another mod than the one that is to start: its folder and version, whether it was the last one started, or is as new as the one to
@@ -1160,8 +1305,7 @@ static int has_things(const char *root)
 typedef struct { char at[1300], version[24]; int v[3], last, same; time_t changed; } OlderMod;
 /* The mods that may hold the player's files, around the program's folder, that NOTE doesn't have, in FOUND: those older than the one in
  * ROOT, which is to start, and those as new with a Journal or saves in them. How many; the one started last, LAST, is first, whatever NOTE
- * has (it was played since), then the one changed last. Under any name, and up to two folders up: Windows' Extract All puts each zip's folder in one of its own, and
- * docs/PLAYING.md has each release in one (three up, only those under their zip's name). And all that would start without the
+ * has (it was played since), then the one changed last. Those around it (mods_around), and all that would start without the
  * question if they were newer: the places of mod_place, and those named in dsun.ini; EVERY 0: those named alone. Not the one in TO, where it runs. One that came with this program, or another
  * release of it, counts only once it was played. */
 static int older_mods(const char *root, const char *to, const char *note, const char *last, int every, OlderMod *found, char ours[24])
@@ -1182,22 +1326,23 @@ static int older_mods(const char *root, const char *to, const char *note, const 
         snprintf(probe, sizeof probe, "%s/dsloader/__main__.py", all[many].at);
         many += is_there(probe);
     }
-    for (int i = 0; every && i < 4; i++) many = zip_mods((const char *[]){ "", "../", "../../", "../../../" }[i], i < 3, all, many, ZIP_ROOM);
+    if (every) many = mods_around(all, many);
     for (int i = 0; i < many; i++) {
         OlderMod one;
         char probe[1400];
         int here = 0, known = 0;
-        if (!really_at(all[i].at, one.at, sizeof one.at) || !strcmp(one.at, here_now)) continue;
+        /* (Windows gives a whole path to a folder that isn't there too: one that dsun.ini names, its drive off, was asked about by its name's version) */
+        if (!really_at(all[i].at, one.at, sizeof one.at) || same_path(one.at, here_now) || !is_there(one.at)) continue;
         /* (its version, if it can't be read, is in the name it has here, which may be a link) */
         one.same = 0;
         if (!older_than(one.at, root, one.version, ours) && !older_than(all[i].at, root, one.version, ours)) {
-            one.same = mod_version(one.at, one.v) && !older_than(root, one.at, ours, one.version) && has_things(one.at);
+            one.same = mod_version(one.at, one.v) && !older_than(root, one.at, ours, one.version) && has_things(one.at, NULL);
             if (!one.same) continue;                 /* (a newer one is told of by itself; an empty one has nothing to miss) */
             snprintf(one.version, sizeof one.version, "%s", ours);
         }
         one.last = last && same_place(last, one.at);
         if (!one.last && is_noted(note, one.at, one.version)) continue;
-        for (int k = 0; k < n; k++) known |= !strcmp(found[k].at, one.at);
+        for (int k = 0; k < n; k++) known |= same_path(found[k].at, one.at);
         if (known) continue;
         sscanf(one.version, "%d.%d.%d", &one.v[0], &one.v[1], &one.v[2]);
         one.changed = last_changed(one.at);
@@ -1223,7 +1368,7 @@ static const char *carry_older_mod(const OlderMod *it, const OlderMod *others, i
     for (int i = -1; i < n; i++) {
         const OlderMod *one = i < 0 ? it : &others[i];
         char *hex = done_line[i + 1];
-        if (i >= 0 && !strcmp(one->at, it->at)) continue;
+        if (i >= 0 && same_path(one->at, it->at)) continue;
         note_line(one->at, one->version, line, sizeof line);
         hex[0] = 0;
         for (size_t c = 0; line[c]; c++) snprintf(hex + 2 * c, 3, "%02x", (unsigned char)line[c]);
@@ -1272,7 +1417,7 @@ static const char *said_changed(const OlderMod *older, char *said, size_t size)
     static const char MONTHS[][4] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
     const struct tm *day = older->changed ? localtime(&older->changed) : NULL;
     if (day) snprintf(said, size, "%s, last played %s %d, %d", older->version, MONTHS[day->tm_mon % 12], day->tm_mday, day->tm_year + 1900);
-    else snprintf(said, size, "%s, never played", older->version);
+    else snprintf(said, size, "%s, no saves or options in it", older->version);
     return said;
 }
 
@@ -1291,18 +1436,41 @@ static int which_older_mod(const OlderMod *found, int n, const char *things, con
     return *asked ? c : 0;
 }
 
-/* The one started last, LAST, which may hold the player's files, isn't there: its drive is off, say. 0: the player wants Back; -1: there
- * was no window to say it in. */
-static int told_of_missing(const char *last, const char *ours, const GameDesc *g)
+/* Is the one started last, LAST, which may hold the player's files, not there: its drive is off, say, or it was moved? */
+static int is_missing(const char *last)
 {
-    char probe[PATH_ROOM + 32], body[900];
+    char probe[PATH_ROOM + 32];
     snprintf(probe, sizeof probe, "%s/dos", last);
-    if (has_loader(last) || is_there(probe) || g_unread[0]) return 1;
-    snprintf(body, sizeof body, "Your options, Journal and named saves may be in a folder that isn't there now.\n"
-             "* If it's on a drive that isn't connected, connect it and try again.\n"
-             "* Start anyway plays %s without them. You are asked about them once the folder is back.\n* The folder is %.300s.", ours, last);
-    fprintf(stderr, "[main] the mod started last isn't there: %s\n", last);
-    int c = picker_tell(g ? g->title : NULL, g != NULL, "The version you played last isn't there", body, "Start anyway");
+    return !has_loader(last) && !is_there(probe) && !g_unread[0];
+}
+
+/* Is the mod at AT one of LAST's name, in a place that dsun.ini has no line for? */
+static int maybe_moved(const char *at, const char *last)
+{
+    int known = strcmp(last_part(at), last_part(last));
+    for (int i = 1; i <= NAMED_MODS && !known; i++) known = named_mod(i) && same_place(named_mod(i), at);
+    return !known;
+}
+
+/* That said. ROOT, which is to start in its place, or one of the N mods FOUND may be LAST itself, as the whole games folder was moved: only
+ * the player can tell. 0: they want Back; -1: there was no window to say it in. */
+static int told_of_missing(const char *last, const char *root, const char *ours, const OlderMod *found, int n, const GameDesc *g)
+{
+    static const char title[] = "The version you played last isn't there";
+    char body[1200];
+    char there[PATH_ROOM];
+    const char *moved = !came_with(root) && maybe_moved(root, last) ? root : NULL, *back = strcmp(last, own_place()) ? "If it's on a drive that isn't connected, connect it and try again."
+                                                                : "It came with this program. If you moved the folder, put it back and try again.";
+    for (int i = 0; i < n && !moved; i++) if (maybe_moved(found[i].at, last)) moved = found[i].at;
+    if (moved) snprintf(body, sizeof body, "Your options, Journal and named saves may be in a folder that isn't there now.\n"
+                        "* There is one of the same name in another place. Did you move it there? Then choose Start anyway, and %s.\n"
+                        "* If not, put the missing one back or connect its drive. Then try again.\n* The one here is %.300s.\n* The missing one is %.300s.",
+                        moved == root ? "it starts with your files" : "the next question is about it",
+                        whole_path(moved, there, sizeof there) ? there : moved, last);
+    else snprintf(body, sizeof body, "Your options, Journal and named saves may be in a folder that isn't there now.\n* %s\n"
+                  "* Start anyway plays %s without them. You are asked about them once the folder is back.\n* The folder is %.300s.", back, ours, last);
+    fprintf(stderr, "[main] the mod started last isn't there: %s\n[say] %s\n", last, body);
+    int c = picker_tell(g ? g->title : NULL, g != NULL, title, body, "Start anyway");
     return c < 0 ? -1 : c;
 }
 
@@ -1316,7 +1484,7 @@ static const char *settle_older_mod(const char *root, const GameDesc *g, int *fa
 {
     static OlderMod found[ZIP_ROOM];
     static char start[1300];
-    char ours[24], old[24], note[1400], to[1300], last[PATH_ROOM] = "", body[1200], things[60], kept[200] = "";
+    char ours[24], old[24], note[1400], to[1300], last[PATH_ROOM] = "", over[PATH_ROOM + 32] = "", body[1700], things[60], kept[600] = "";
     const char *title = g ? g->title : NULL, *is = last_mod();
     int n = 0, asked = 1, sure = 1, v[3], own = root && came_with(root);
     *failed = 0;
@@ -1325,11 +1493,16 @@ static const char *settle_older_mod(const char *root, const GameDesc *g, int *fa
     if (root && !older_than_ours(root, old, ours) && mod_version(root, v) && runs_from(root, to, sizeof to)) {
         snprintf(ours, sizeof ours, "%d.%d.%d", v[0] % 1000, v[1] % 1000, v[2] % 1000);
         snprintf(note, sizeof note, "%s/carried-over.txt", to);
-        int c = is && !again ? told_of_missing(last, ours, g) : 1;
-        if (!c) return NULL;
-        sure = c > 0;
+        snprintf(over, sizeof over, "%s", ours);
+        int away = is && !again && is_missing(last);
         if (is && came_with(last) && !runs_from(last, last, sizeof last)) last[0] = 0;
-        n = older_mods(root, to, note, again || !is ? NULL : last, own || !again || !has_things(root), found, ours);
+        n = older_mods(root, to, note, again || !is ? NULL : last, own || !again || !has_things(root, NULL), found, ours);
+        if (away) {
+            int c = told_of_missing(last, root, ours, found, n, g);
+            if (!c) return NULL;
+            sure = c > 0;
+            snprintf(over, sizeof over, "%s %s", ours, last);
+        }
     }
     if (g_unread[0]) {                               /* (what is there can't be told: an older one with the player's files, maybe) */
         snprintf(body, sizeof body, "This program looks there for your older versions, and the drive failed.\n"
@@ -1352,7 +1525,12 @@ static const char *settle_older_mod(const char *root, const GameDesc *g, int *fa
     /* (played without a data folder: it is this very one, and with one it can't run where it is) */
     int here = g_have_data && came_with(it->at);
     const char *first = own ? "This program came with" : again ? "You last played" : "The newest one here is";
-    if (has_things(to)) snprintf(kept, sizeof kept, "* What is already in %s stays. If both have a file, the copy gets \"Older version\" before its name.\n", ours);
+    if (has_things(to, NULL)) snprintf(kept, sizeof kept, "* What is already in %s stays. If both have a file, the copy gets \"Older version\" before its name.\n", ours);
+    else if (both_have(it->at, to, "settings.json")) snprintf(kept, sizeof kept, "* %s has options of its own already, and those stay. The old ones are kept beside them.\n", ours);
+    if (is_noted(note, it->at, it->version) && both_have(it->at, to, "Journal/journal.jsonl"))    /* (played again since: each Journal numbers its lines, and the saves have the numbers) */
+        snprintf(kept + strlen(kept), sizeof kept - strlen(kept), "* New entries in %s's Journal won't show in %s. They are kept in a file beside its own.\n", it->version, ours);
+    if (has_unsaved_map(it->at))
+        snprintf(kept + strlen(kept), sizeof kept - strlen(kept), "* A map of yours in %s isn't saved yet. To keep it, open the area editor there once more.\n", it->same ? "that folder" : it->version);
     if (it->same) snprintf(body, sizeof body, "%s Obsidian Edition %s. You also have it in another folder, with a Journal or saves in it.\n"
              "* Copy: your options, Journal, named saves and own maps in that folder are copied first.\n%s%s"
              "* That folder stays as it is. It is %.300s.", first, ours, here ? "" : "* Other one: that one starts, now and next time.\n", kept, it->at);
@@ -1360,11 +1538,12 @@ static const char *settle_older_mod(const char *root, const GameDesc *g, int *fa
              "* New version: your options, Journal, named saves and own maps are copied first.\n%s"
              "* Old version: %s starts, now and next time.\n"
              "* The old folder stays as it is. A game saved in %s may not load in %s.", first, ours, it->last ? "last played" : "also have", it->version, kept, it->version, ours, it->version);
+    fprintf(stderr, "[say] %s\n", body);
     int c = picker_ask(title, g != NULL, things, body, it->same ? "Copy" : "New version", "Back", here ? NULL : it->same ? "Other one" : "Old version");   /* (the buttons' letters have no figures) */
     if (c == 0) return NULL;
     /* (the program's own, played where it runs, is started as that) */
     snprintf(start, sizeof start, "%.1299s", here || (g_have_data && same_place(it->at, mod_home())) ? bundled_mod() : it->at);
-    if (c == 2) { remember_last(start, ours); return start; }
+    if (c == 2) { remember_last(start, over); return start; }
     int whole;
     const char *instead = carry_older_mod(it, found, asked ? n : 0, root, to, note, g, c > 0, &whole);    /* (nobody to ask: the others are asked about yet) */
     *failed = instead && !*instead;
@@ -1419,6 +1598,26 @@ static int play_obsidian(const char *game_dir, int headless)
     return start_bundled(g->tag, sequel ? (two[0] ? two : NULL) : one, sequel ? one : (two[0] ? two : NULL), headless);
 }
 
+/* The picker's line that a newer version is out: asked for once a run, unless dsun.ini's newversion=0 (the line's Stop
+ * telling me). Not with a data folder: that is a launcher's start, and the launcher brings new versions itself. The mod's Loader
+ * has the same line in its window. DS_NEW_RELEASE tells it that the player has seen this one (1) or wants none (0). */
+#define NEWS_SAID "DS_NEW_RELEASE"
+static void no_more_news(void)
+{
+    remember("newversion", "0");
+    pass_on(NEWS_SAID, "0");
+    g_pick_news = NULL;
+}
+static void ask_for_news(void)
+{
+    static PickNews news = { new_release_known, new_release_open, no_more_news, 0 };
+    const char *v = remembered("newversion");
+    if (v && v[0] == '0') { pass_on(NEWS_SAID, "0"); return; }
+    if (g_have_data) return;
+    g_pick_news = &news;
+    ask_new_release();
+}
+
 /* The start-up picker's choices, always all four (each game, with the Obsidian Edition or as GOG
  * ships it) and the party transfer when both games are there: one that can't start yet says why,
  * and clicking it asks for the game's folder or says where the mod must be. The mod goes through
@@ -1426,6 +1625,7 @@ static int play_obsidian(const char *game_dir, int headless)
 static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs, int n)
 {
     static const char SL[] = "Dark Sun: Shattered Lands", WR[] = "Dark Sun: Wake of the Ravager";
+    ask_for_news();
     for (;;) {
         const char *dir[2] = { NULL, NULL };            /* each game's folder: Shattered Lands, Wake of the Ravager */
         for (int i = 0; i < n; i++) dir[!strcmp(found[i]->tag, "ds2")] = dirs[i];
@@ -1477,6 +1677,8 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         if (lit < 0 || lit >= k) lit = 0;
         int rebuild = 0;
         int id = picker_choose(e, k, lit, &rebuild);
+        new_release_forget();                            /* (an answer known by now stays, for the picker's next time up) */
+        if (g_pick_news && g_pick_news->shown) pass_on(NEWS_SAID, "1");
         if (id < 0) { fprintf(stderr, "[main] nothing chosen: the program ends\n"); return NULL; }   /* (closed, or Escape) */
         char num[16]; snprintf(num, sizeof num, "%d", id); remember("pick", num);
         if (rebuild > 0 && id < 4) game_rebuild_next(by_tag(id < 2 ? (id & 1 ? "ds2o" : "ds1o") : (id & 1 ? "ds2" : "ds1")));
@@ -1812,6 +2014,7 @@ int main(int argc, char **argv)
       }
       if (g_cd_dir && g_game->variant[0] && !headless) keep_loaders_other_game(!strcmp(g_game->tag, "ds2o"));
     }
+    if (build_only && !loader_told(0)) return 1;
     { int linked = 0;
       for (int i = 0; i < g_nbuiltin_games; i++) if (g_builtin_games[i] == g_game) linked = 1;
       if (!linked) {                          /* a release's game: its module, made first if need be */
@@ -1837,6 +2040,8 @@ int main(int argc, char **argv)
           g_build_dir = strdup(mine);
       } else if (rebuild) fprintf(stderr, "[main] %s is linked into this program: --rebuild does nothing (tools/build_all.sh)\n", g_game->tag);
       if (build_only) { fprintf(stderr, "[main] %s is built\n", g_game->title); return 0; } }
+    if (!loader_told(1)) return 1;               /* (a game built already, which nothing was asked about) */
+    if (loader_files_wait() < 0) return 1;       /* (the Loader has said why, or its window was closed) */
     if (!setup_saves(g_game->tag, headless)) return 1;
     char build_rel[64], cd_rel[1500];
     if (!g_build_dir) {

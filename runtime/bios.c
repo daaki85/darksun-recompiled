@@ -13,6 +13,7 @@
 #include "calendar.h"
 #include "wide_creation.h"
 #include "wide_view.h"
+#include "fight_text.h"
 #include "xms.h"
 #include "ivt.h"
 #include "rtc.h"
@@ -232,9 +233,46 @@ void irq_if_on(CPU *cpu)
     if ((cpu->flags & FLAG_IF) && g_irq_pending && !g_in_irq) irq_poll(cpu);
 }
 
+/* The game still under one of the Loader's pages (calendar.c). Only what plays by itself goes on: the music's
+ * driver is called as often as the game's timer would call it, and the Sound Blaster's interrupts are delivered,
+ * so a sound that had begun plays to its end. The game's own timers get nothing: its clock, its fights and its
+ * creatures are where they were. */
+static void page_hold(CPU *cpu)
+{
+    static int held;
+    int open = !g_in_irq && (cpu->flags & FLAG_IF);
+    if (held || !calendar_hold(open)) return;
+    held = 1;
+    int music = open && ail_music_plays();
+    uint64_t from = host_us(), due = from, strike = g_pit_last;
+    unsigned owed = g_pit_owed, struck = g_irq_pending & 1;
+    while (calendar_hold(open)) {
+        host_sleep_us(1000);
+        uint64_t now = host_us();
+        if (now > due + PIT_CATCH_UP) due = now;         /* (the computer asleep: not made up for in a burst) */
+        for (; music && due <= now; due += 1000000 / AIL_MUSIC_HZ) {
+            CPU saved = *cpu;                            /* (as an interrupt's: interrupts off, all put back) */
+            g_in_irq++;
+            cpu->flags &= ~(FLAG_IF | FLAG_TF);
+            ail_serve_music(cpu);
+            g_in_irq--;
+            *cpu = saved;
+        }
+        if (open && (g_irq_pending & 1u << SB_IRQ) && !(g_pic_mask & 1u << SB_IRQ)) {
+            __atomic_fetch_and(&g_irq_pending, ~(1u << SB_IRQ), __ATOMIC_SEQ_CST);
+            hw_interrupt(cpu, 0x08 + SB_IRQ);
+        }
+    }
+    /* The timer as it was: no strike is owed for the time under the page. (The polls in the driver's code count them.) */
+    g_pit_last = strike ? strike + (host_us() - from) : 0;
+    g_pit_owed = owed;
+    if (!struck) __atomic_fetch_and(&g_irq_pending, ~1u, __ATOMIC_SEQ_CST);
+    held = 0;
+}
+
 void irq_poll(CPU *cpu)
 {
-    if (!wide_drawing) calendar_wait();
+    if (!wide_drawing) page_hold(cpu);
     pit_update();
     static unsigned polls, no_if, in_irq, had0; static uint64_t last;   /* DS_TRACE_IRQ: a line a second */
     static int dbg = -1; if (dbg < 0) dbg = getenv("DS_TRACE_IRQ") != NULL;
@@ -271,6 +309,7 @@ void irq_poll(CPU *cpu)
 }
 
 volatile int g_want_backtrace;
+volatile unsigned g_game_pictures;
 
 static void tick_poll(CPU *cpu);
 
@@ -385,6 +424,8 @@ uint8_t port_in8(CPU *cpu, uint16_t port)
     if (port == PORT_RAVAGER_TILE) return ravager_tile(cpu) ? 0x71 : 0;
     if (port == PORT_RAVAGER_PLNR) return ravager_blit(cpu) ? 0x71 : 0;
     if (port == PORT_RAVAGER_OBJECT) return ravager_object(cpu) ? 0x71 : 0;
+    if (port == PORT_WIDE_TEXT) return wide_far_thing(cpu) != 0;
+    if (port == PORT_HOST_LABELS) return wide_drawing || fight_text_host();
     if (wide_drawing && port == PORT_HOST_PANEL) return 1;
     if (wide_drawing && port != 0x3C4 && port != 0x3C5 && port != 0x3CE && port != 0x3CF && port != 0x3C9) {
         if (getenv("DS_WIDE_STATS")) fprintf(stderr, "[wide-service] in %04x\n", port);
@@ -455,7 +496,7 @@ void port_out16(CPU *cpu, uint16_t port, uint16_t val)
     }
     port_out8(cpu, port, (uint8_t)val);
     port_out8(cpu, (uint16_t)(port + 1), (uint8_t)(val >> 8));
-    if (port == 0x3D4 && (uint8_t)val == 0x0C) wide_flip(cpu);
+    if (port == 0x3D4 && (uint8_t)val == 0x0C) { g_game_pictures++; wide_flip(cpu); }
 }
 
 /* ---- the status record ------------------------------------------------------
@@ -506,6 +547,8 @@ void bios_status(void)
 
 /* ---- BIOS data area --------------------------------------------------------------- */
 #define BDA(o) (0x400 + (o))
+#define KEYS_FIRST 0x1E   /* the keyboard buffer: its first word, and the end of its last (bda_key) */
+#define KEYS_END 0x3E
 
 void bios_init(CPU *cpu)
 {
@@ -524,6 +567,7 @@ void bios_init(CPU *cpu)
     uint8_t *m = cpu->mem;
     m[BDA(0x10)] = 0x26; m[BDA(0x11)] = 0x00;            /* equipment: VGA, mouse port */
     m[BDA(0x13)] = 0x80; m[BDA(0x14)] = 0x02;            /* 640 KB */
+    m[BDA(0x1A)] = m[BDA(0x1C)] = KEYS_FIRST;            /* the keyboard buffer, empty */
     m[BDA(0x49)] = 0x03;                                 /* video mode */
     m[BDA(0x4A)] = 80;
     m[BDA(0x84)] = 24;
@@ -533,6 +577,19 @@ void bios_init(CPU *cpu)
     view_seen(cpu, 0, 0, 320, 200);                      /* (till the wide map says more) */
     memcpy(&m[0xFFFF5], "01/01/92", 8);
     m[0xFFFFE] = 0xFC;                                   /* an AT */
+}
+
+/* The BIOS's own keyboard buffer, beside the host's queue that INT 16h reads: sixteen words from
+ * 0040:001E, the next free one at 0040:001C. The mod's Loader reads the keys pressed from it, as it
+ * does in DOSBox (dsloader/keywatch.py: R, the squares in reach). The next word to read, 0040:001A,
+ * goes along with it, so the buffer is empty to a program that asks. */
+static void bda_key(CPU *cpu, uint16_t word)
+{
+    uint16_t at = mem_read16(cpu, 0x40, 0x1C);
+    mem_write16(cpu, 0x40, at, word);
+    at = (uint16_t)(at + 2 < KEYS_END ? at + 2 : KEYS_FIRST);
+    mem_write16(cpu, 0x40, 0x1A, at);
+    mem_write16(cpu, 0x40, 0x1C, at);
 }
 
 static void bda_tick(CPU *cpu)
@@ -752,8 +809,9 @@ void bios_service(CPU *cpu, int vec)
         if (bit) { if (g_port60 & 0x80) cpu->mem[BDA(0x17)] &= ~bit; else cpu->mem[BDA(0x17)] |= bit; }
         if (g_port60 == 0x45) cpu->mem[BDA(0x17)] ^= 0x20;
         if (g_port60 == 0x3a) cpu->mem[BDA(0x17)] ^= 0x40;
-        extern void host_key_commit(void);
-        host_key_commit();
+        extern uint16_t host_key_commit(void);
+        uint16_t word = host_key_commit();
+        if (word) bda_key(cpu, word);
         break; }
     case 0x10: int10(cpu); break;
     case 0x11: cpu->ax = mem_read16(cpu, 0x40, 0x10); break;
@@ -799,13 +857,15 @@ static int g_mouse_shown;
  * the driver from inside its own mouse handler (the mod's pop-up menus poll
  * the press information there) still sees each click; only the handler's
  * call waits until the last one has returned (mouse_poll). */
-static int g_mouse_ev, g_mouse_ev_x, g_mouse_ev_y, g_mouse_ev_b;   /* events for the handler, not yet delivered */
+static int g_mouse_ev, g_mouse_ev_x, g_mouse_ev_y, g_mouse_ev_b, g_mouse_ev_place;   /* events for the handler, not yet delivered */
 int mouse_events_pending(void) { return g_mouse_ev != 0; }
 void mouse_driver_point(int *x, int *y) { *x = g_mouse_last_x; *y = g_mouse_last_y; }   /* (the pointer tests' trace) */
 
 static void mouse_pos(int *x, int *y, int *b)
 {
-    host_mouse(x, y, b);
+    int place;
+    host_mouse(x, y, b, &place);
+    pointer_place(g_status_mem, place);
     wide_shop_mouse(x,y,b);
     /* (the last column and row reach the range's end: 319 of 0-639 is 639, not 638) */
     *x = *x >= 319 ? g_mx_max : g_mx_min + *x * (g_mx_max - g_mx_min + 1) / 320;
@@ -818,7 +878,7 @@ static void mouse_pos(int *x, int *y, int *b)
         if (!is && was) { ev |= 4 << (2 * k); g_release_count[k]++; g_release_x[k] = *x; g_release_y[k] = *y; }
     }
     g_mouse_last_x = *x; g_mouse_last_y = *y; g_mouse_last_b = *b;
-    if (ev) { g_mouse_ev |= ev; g_mouse_ev_x = *x; g_mouse_ev_y = *y; g_mouse_ev_b = *b; }
+    if (ev) { g_mouse_ev |= ev; g_mouse_ev_x = *x; g_mouse_ev_y = *y; g_mouse_ev_b = *b; g_mouse_ev_place = place; }
     { static int dbg = -1; static unsigned reads; static uint64_t last; if (dbg < 0) dbg = getenv("DS_TRACE_MOUSE") != NULL;
       if (dbg) { reads++; if (ev & ~1) fprintf(stderr, "[mouse] seen ev=%02X at %d,%d buttons %d (in_irq %d)\n", ev, *x, *y, *b, g_in_irq);
                  if (host_us() - last > 1000000) { last = host_us(); fprintf(stderr, "[mouse] %u driver reads in the last second (in_irq %d)\n", reads, g_in_irq); reads = 0; } } }
@@ -841,7 +901,8 @@ void mouse_service(CPU *cpu)
         break;
     case 0x01: g_mouse_shown++; break;
     case 0x02: g_mouse_shown--; break;
-    case 0x03: mouse_pos(&x, &y, &b); cpu->bx = (uint16_t)b; cpu->cx = (uint16_t)x; cpu->dx = (uint16_t)y; break;
+    case 0x03: mouse_pos(&x, &y, &b); if (g_mx_max == 319 && g_my_max == 199) wide_scroll_stop(&x, &y);
+               cpu->bx = (uint16_t)b; cpu->cx = (uint16_t)x; cpu->dx = (uint16_t)y; break;
     case 0x04: host_mouse_set((cpu->cx - g_mx_min) * 320 / (g_mx_max - g_mx_min + 1),
                               (cpu->dx - g_my_min) * 200 / (g_my_max - g_my_min + 1)); break;
     case 0x05: case 0x06: {                 /* button press / release information (the game's pop-up menus) */
@@ -889,7 +950,9 @@ void mouse_poll(CPU *cpu)
     cpu->cx = (uint16_t)x; cpu->dx = (uint16_t)y;
     cpu->si = 0; cpu->di = 0;
     push16(cpu, BIOS_SEG); push16(cpu, 0xFFFF);
+    int panel = panel_event_begin(cpu, g_mouse_ev_place & POINT_OFF_LOG);
     if (!recomp_dispatch(cpu, g_mhandler_seg, g_mhandler_off)) cpu->sp += 4;
+    panel_event_end(cpu, panel);
     g_in_irq--;
     uint8_t *mem = cpu->mem; *cpu = saved; cpu->mem = mem;
 }

@@ -21,6 +21,10 @@ typedef struct { unsigned id; PanelRect box; } Window;
 static PanelLayout layout;
 static unsigned top_id;
 static WindowStack windows; /* any other stack: windows.count != 0 */
+/* NEW in the middle of a game: the creation board over the map, then the windows of a new character's picks where the board was.
+ * Both games redraw the inventory between two characters without the map coming back. */
+static int board_up, board_top, picks_up;
+static WindowStack over_board;      /* (what stands over the board, or a pick window alone) */
 
 
 /* A window's box as far as it is on the screen. The game places a turn's END MOVE menu 146
@@ -49,14 +53,21 @@ static void region(PanelRect guest, PanelRect display)
 }
 
 enum { INVENTORY_WINDOW=13500, ITEM_WINDOW=15502 };
-static unsigned inventory_window, damage_owner, damage_window;
+static unsigned inventory_window;
 /* Below the windows on top: the inventory or the item box over it (base_id);
  * the windows above them; where the inventory's own regions start. */
 static unsigned base_id, item_window, inventory_first;
 static PanelRect item_box;
 static struct { PanelRect boxes[WINDOW_STACK]; unsigned count; } overlays;
-static int sequel, last_damage_y=-1, damage_count;
-static struct { int row; char small[32], large[32]; } attacks[8];
+static int sequel;
+/* The weapons' damage lines, each member's own: a right-click on another's portrait prints that one's under its menu,
+ * while the sheet stays (sheet_member). */
+typedef struct {
+    unsigned owner, window;
+    int last_y, count;
+    struct { int row; char small[32], large[32]; } rows[8];
+} Attacks;
+static Attacks attacks[4];
 static struct {
     unsigned window;
     char text[64];
@@ -281,12 +292,29 @@ static const ItemRow *item_row_for(const char *shown)
     return NULL;
 }
 
+/* The member the sheet shows. A right-click on another's portrait names that one at once, yet the game draws the
+ * sheet anew only once its menu (EDIT NAME, DROP, DUAL) shuts: until then our lines stay with the sheet's own. The
+ * menu is up some 20 ms after the click, so another member's lines wait for a tenth of a second. */
+static unsigned sheet_member(CPU *cpu)
+{
+    static unsigned shown=4;
+    static uint64_t looked,since;
+    unsigned member=wide_inventory_member(cpu);
+    uint64_t now=host_us();
+    if (now-looked>500000) shown=member;   /* (the inventory just opened) */
+    looked=now;
+    if (member==shown || overlays.count) since=now;
+    else if (now-since>100000) shown=member;
+    if (shown>=4) shown=member;
+    return shown;
+}
+
 static void read_party_text(CPU *cpu,unsigned ds)
 {
     static uint64_t next_read;
     static const char *party_file="not read yet";
     static uint64_t party_read_at;
-    unsigned member=wide_inventory_member(cpu);
+    unsigned member=sheet_member(cpu);
     board_member=member<4?member:0;
     read_item_rows();
     const char *path=wide_env("DS_WIDE_SHEETS");   /* (not the item file's name, asked for just before: wide_env) */
@@ -485,6 +513,12 @@ static int inventory_stack(CPU *cpu,unsigned ds,unsigned ptr,unsigned n)
 
 static int speaker(unsigned id) { return id==3007 || id==12500; }
 static int replies(unsigned id) { return id==3008 || id==12501; }
+/* A reply list on the map alone, its speaker's box closed: after the Silt Sea skimmer's "Each party member receives ...
+ * experience points!" the next list has no words over it. (It came at the interface's scale, small and unnumbered.) */
+static int bare_replies(const Window *w,const Window *under,unsigned n)
+{
+    return replies(w->id) && n==2 && !speaker(under->id) && under->box.w==320 && under->box.h==200;
+}
 
 static void read_menu_line(CPU *cpu,unsigned ds,unsigned at,char out[52])
 {
@@ -499,6 +533,8 @@ static void read_menu_line(CPU *cpu,unsigned ds,unsigned at,char out[52])
 }
 
 enum { MENU_WINDOW=10500, OPTIONS_WINDOW=16500 };   /* the game menu; the options it opens */
+static uint64_t menu_seen;                          /* when it was last found open */
+uint64_t wide_menu_seen(void) { return menu_seen; }
 static PanelRect menu_box;                          /* the menu's, while the game's screen still has it drawn */
 enum { LOOK_WINDOW=3020, LOOK_SIZE=700 };
 static char look_text[LOOK_SIZE],look_details[LOOK_SIZE];
@@ -756,6 +792,8 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     }
     look_box.w=0;
     top_id=base_id=layout.count=windows.count=overlays.count=0;
+    board_up=board_top=picks_up=0;
+    over_board.count=0;
     stats_region=-1;
     selected_text=NULL;
     selected_hit=NULL;
@@ -765,8 +803,9 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     if (screen!=0) wide_creation_read(cpu,ds,ravager,screen);
     if (screen!=2) {
         wide_shop_close();
-        damage_owner=damage_window=inventory_window=0;
-        have_inventory_back=have_item_back=damage_count=0;
+        inventory_window=0;
+        have_inventory_back=have_item_back=0;
+        memset(attacks,0,sizeof attacks);
         back_count=back_item=0;
         box_closed=1;
         memset(natural_rows,0,sizeof natural_rows);
@@ -779,7 +818,8 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     Window w={0},parent={0};
     if (n<1 || n>64 || !get_window(cpu,ptr,&w,&ptr)) return;
     if (n>1 && !get_window(cpu,ptr,&parent,&ptr)) return;
-    if (speaker(w.id) || (replies(w.id) && speaker(parent.id))) {
+    int bare=bare_replies(&w,&parent,n);
+    if (speaker(w.id) || (replies(w.id) && speaker(parent.id)) || bare) {
         if (!conversation_art_load(ravager,g_game->tsr_cs!=0)) return;
         if (replies(w.id)) region(w.box,(PanelRect){50,1080-w.box.h*5-36,1820,w.box.h*5});
         PanelRect speech=speaker(w.id)?w.box:parent.box;
@@ -793,15 +833,17 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
                     read_menu_line(cpu,ds,at+2+51*(i+1),choices[nchoices++]);
             }
         }
-        /* (the portrait's framed column: Ravager's stock text starts a pixel past its frame,
-         * so a wider column showed the start of each stock line beside our text) */
-        int portrait=w.id==3007 || parent.id==3007?56:57;
-        if (speech.w<=portrait+20) { layout.count=0;return; }
-        if (portrait) region((PanelRect){speech.x,speech.y,portrait,speech.h},
-                             (PanelRect){50,36,portrait*5,speech.h*5});
-        speech.x+=portrait;
-        speech.w-=portrait;
-        region(speech,(PanelRect){50+portrait*5,36,1820-portrait*5,speech.h*5});
+        if (!bare) {
+            /* (the portrait's framed column: Ravager's stock text starts a pixel past its frame,
+             * so a wider column showed the start of each stock line beside our text) */
+            int portrait=w.id==3007 || parent.id==3007?56:57;
+            if (speech.w<=portrait+20) { layout.count=0;return; }
+            if (portrait) region((PanelRect){speech.x,speech.y,portrait,speech.h},
+                                 (PanelRect){50,36,portrait*5,speech.h*5});
+            speech.x+=portrait;
+            speech.w-=portrait;
+            region(speech,(PanelRect){50+portrait*5,36,1820-portrait*5,speech.h*5});
+        }
     } else if (!inventory_stack(cpu,ds,top_ptr,n)) {
         /* Every other window, its parents down to the map's own full-screen
          * window, in their stock places at the interface's scale. */
@@ -816,7 +858,17 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
              * creature looked at, drawn dark and back, showed as a strip beside the box) */
             windows.bare[windows.count]=each.id==LOOK_WINDOW;
             windows.over_hud[windows.count]=each.id==MENU_WINDOW;
-            if (each.id==MENU_WINDOW) menu_box=each.box;
+            if (each.id==MENU_WINDOW) { menu_box=each.box; menu_seen=host_us(); }
+            if (creation_window(each.id)) {
+                board_up=1;
+                board_top|=!i;
+            }
+            picks_up|=(each.id>=17500 && each.id<=17502) || each.id==3021;
+            if (!board_up) {
+                over_board.bare[over_board.count]=windows.bare[windows.count];
+                over_board.over_hud[over_board.count]=windows.over_hud[windows.count];
+                over_board.boxes[over_board.count++]=each.box;
+            }
             windows.boxes[windows.count++]=each.box;
         }
         if (!windows.count) return;
@@ -831,12 +883,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
             read_look(cpu,ds,ravager);
             layout_look(w.box);
         }
-        windows.scale=0;
-        if (windows.count==1 && w.id>=17500 && w.id<=17502) window_zoom(&windows); /* learn, train, dual */
-        if (windows.scale)
-            region((PanelRect){0,0,320,200},(PanelRect){windows.left,windows.top,320*windows.scale,200*windows.scale});
-        else
-            region((PanelRect){0,0,320,200},(PanelRect){WINDOW_LEFT,WINDOW_TOP,320*WINDOW_SCALE,200*WINDOW_SCALE});
+        region((PanelRect){0,0,320,200},(PanelRect){WINDOW_LEFT,WINDOW_TOP,320*WINDOW_SCALE,200*WINDOW_SCALE});
     }
     top_id=w.id;
     if (base_id==INVENTORY_WINDOW || base_id==ITEM_WINDOW) read_party_text(cpu,ds);
@@ -844,6 +891,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
 
 int wide_screen_inventory(void) { return top_id==INVENTORY_WINDOW; }
 int wide_screen_open(void) { return layout.count!=0; }
+int wide_screen_plain(void) { return windows.count!=0 && !look_box.w; }
 /* The talk boxes are wider than the game's, but their controls (the arrows, MORE) keep the
  * interface's square 5x at the box's right end: stretched with the rest, MORE's arrow ran
  * into the box's bevel. The guest column a display column of region I shows. */
@@ -852,6 +900,7 @@ static int talk_box(unsigned i)
     return layout.count && top_id && (speaker(top_id) || replies(top_id)) &&
            (i==layout.count-1 || (i==0 && replies(top_id)));
 }
+static int speech_whole;    /* the speech is drawn with no arrows, all its words up */
 static int guest_column(unsigned i,PanelRegion r,int col)
 {
     /* The controls column at square 5x, its last guest pixel inside the box's bevel (the
@@ -875,7 +924,10 @@ int wide_screen_hit(int x,int y,int *gx,int *gy)
     for (unsigned i=0;i<layout.count;i++) {
         PanelRegion r=layout.regions[i];
         if (!panel_contains(r.display,x,y)) continue;
-        *gx=guest_column(i,r,x-r.display.x);
+        int col=x-r.display.x, words=r.display.w-CONVERSATION_CONTROLS_WIDTH;
+        /* (no arrows drawn: a click where they'd be is a click on the words, which goes on) */
+        if (speech_whole && talk_box(i) && i==layout.count-1 && col>=words) col=words-1;
+        *gx=guest_column(i,r,col);
         *gy=r.guest.y+(y-r.display.y)*r.guest.h/r.display.h;
         /* On a redrawn reply, the game is shown its own line of that reply: its lines sit
          * elsewhere than the redrawn ones (Shattered Lands' higher), and a point by height
@@ -1205,8 +1257,12 @@ static void sheet_text(uint32_t *dst,const char *text,int x,int y,uint32_t ink)
 
 /* The sheet's rows (Daaki's layout, 2026-12-16): STR DEX CON, INT WIS CHR, then AC DEF REAC PSI, and
  * THAC0 AGE with the Born day after them and its year under it (the Loader's BornText: none, no
- * Born). Fields one after another, SHEET_GAP apart; the blocks below SHEET_DROP lower than before. */
-enum { SHEET_GAP=40, SHEET_ROW_Y=206, SHEET_ROW_H=38, BORN_YEAR_Y=348, SHEET_DROP=8, WEAPON_ROW_H=36 };
+ * Born). Every field has a place of its own, the same for every member (Daaki, 2026-12-27), with room for
+ * the widest value before the next: AC -10, DEF -6, REAC -6, THAC0 -10, a three-digit AGE, and the year
+ * "Mountain's Contemplation" inside the page's torn edge. PSI stands under CON and CHR. The blocks below
+ * are SHEET_DROP lower than before. */
+enum { SHEET_ROW_Y=206, SHEET_ROW_H=38, BORN_YEAR_Y=348, SHEET_DROP=8, WEAPON_ROW_H=36 };
+enum { DEF_X=1106, REAC_X=1290, PSI_X=1476, AGE_X=1182, BORN_X=1366 };
 
 static void sheet(uint32_t *dst,const uint8_t *live,int ink)
 {
@@ -1218,21 +1274,16 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
         labelled_field(dst,live,ink,236,55+7*i,38,name_x+(i%3)*263,SHEET_ROW_Y+(i/3)*SHEET_ROW_H);
     int ac_y=SHEET_ROW_Y+2*SHEET_ROW_H,hit_y=SHEET_ROW_Y+3*SHEET_ROW_H;
     labelled_field(dst,live,ink,236,115,38,name_x,ac_y);
-    int x=1106;
-    labelled_field(dst,live,ink,275,115,45,x,ac_y);                            /* DEF */
-    x+=field_width(live,ink,275,115,45)*4+SHEET_GAP;
-    labelled_field(dst,live,ink,275,36,45,x,ac_y);                             /* REAC */
-    x+=field_width(live,ink,275,36,45)*4+SHEET_GAP;
-    if (!zero_psp) labelled_field(dst,live,ink,236,101,84,x,ac_y);             /* PSI */
+    labelled_field(dst,live,ink,275,115,45,DEF_X,ac_y);
+    labelled_field(dst,live,ink,275,36,45,REAC_X,ac_y);
+    if (!zero_psp) labelled_field(dst,live,ink,236,101,84,PSI_X,ac_y);
     labelled_field(dst,live,ink,236,15,65,name_x,hit_y);                       /* THAC0 */
-    x=name_x+field_width(live,ink,236,15,65)*4+SHEET_GAP;
-    labelled_field(dst,live,ink,236,45,67,x,hit_y);                            /* AGE */
-    x+=field_width(live,ink,236,45,67)*4+SHEET_GAP;
+    labelled_field(dst,live,ink,236,45,67,AGE_X,hit_y);
     char born_day[40],born_year[40];
     if (row_born(selected_text,born_day,born_year)) {
-        sheet_text(dst,"Born",x,hit_y,gold);
-        sheet_text(dst,born_day,x+(conversation_line_width("Born ",1)+1)*4,hit_y,white);
-        sheet_text(dst,born_year,x,BORN_YEAR_Y,white);
+        sheet_text(dst,"Born",BORN_X,hit_y,gold);
+        sheet_text(dst,born_day,BORN_X+(conversation_line_width("Born ",1)+1)*4,hit_y,white);
+        sheet_text(dst,born_year,BORN_X,BORN_YEAR_Y,white);
     }
     conversation_heading(dst,(PanelRect){heading_x,386+SHEET_DROP,545,44},"Saving throws",white,1);
     const char *const labels[]={"Paralysis/Poison/Death","Rod/Staff/Wand","Petrification","Breath Weapon","Spell"};
@@ -1321,17 +1372,18 @@ static void sheet(uint32_t *dst,const uint8_t *live,int ink)
             n++;
             continue;
         }
+        const Attacks *lines=&attacks[board_member];
         int a=0;
-        while (a<damage_count && attacks[a].row!=y) a++;
-        if (damage_window==inventory_window && a<damage_count) {
+        while (a<lines->count && lines->rows[a].row!=y) a++;
+        if (lines->window==inventory_window && a<lines->count) {
             char small[32];
-            strcpy(small,attacks[a].small);
+            strcpy(small,lines->rows[a].small);
             char *p=strpbrk(small,"*x"),*dice=small;
             const char *rate="1";
             if (p) { *p=0;rate=small;dice=p+1; }
-            const char *large=attacks[a].large;
+            const char *large=lines->rows[a].large;
             const char *sep=strpbrk(large,"*x");
-            char pair[sizeof attacks[a].small + sizeof attacks[a].large];
+            char pair[sizeof lines->rows[a].small + sizeof lines->rows[a].large];
             snprintf(pair,sizeof pair,"%s/%s",dice,sep?sep+1:large);
             inventory_damage_line(dst,damage_x,dy-8,apr_x-damage_x-12,pair,white);
             sheet_label(dst,apr_x,dy-8,87,rate,white);
@@ -1748,7 +1800,53 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
 
 int wide_screen_pointer_scale(void)
 {
-    return windows.count && windows.scale ? windows.scale : 5;
+    return WINDOW_SCALE;
+}
+
+/* Is most of a picture still there, but for these windows' boxes? */
+static int still_drawn(const WindowStack *stack, const uint8_t *was, const uint8_t *live)
+{
+    static uint8_t mask[64000];
+    int same=0, all=0;
+    window_mask(stack,live,NULL,mask);
+    for (int i=0;i<64000;i++) if (!mask[i]) {
+        all++;
+        same+=was[i]==live[i];
+    }
+    return 2*same>all;
+}
+
+/* Is most of a picture the map's own? (0xFFFF: the map not drawn there) */
+static int shows_map(const uint16_t *map, const uint8_t *live)
+{
+    int same=0, all=0;
+    for (int i=0;map && i<64000;i++) if (map[i]!=0xFFFF) {
+        all++;
+        same+=map[i]==live[i];
+    }
+    return 2*same>all;
+}
+
+/* The creation board's own picture, to tell when it is no longer drawn. The first picture with a pick window
+ * drawn over it can come before that window is in the game's list, and the map can stand there with the board
+ * still in the list, between two pick windows: neither is the board. So a new picture counts once it has stood
+ * for BOARD_STOOD, or when none is kept. */
+enum { BOARD_STOOD = 250000 };
+static uint8_t board_picture[64000];
+static int have_board;
+static void keep_board(const uint8_t *live, const uint16_t *map, uint64_t now)
+{
+    static uint8_t newest[64000];
+    static uint64_t since;
+    if (shows_map(map,live)) return;
+    int same=have_board && !memcmp(newest,live,sizeof newest);
+    if (have_board && now-since>=BOARD_STOOD) memcpy(board_picture,newest,sizeof board_picture);
+    if (same) return;
+    memcpy(newest,live,sizeof newest);
+    since=now;
+    if (have_board) return;
+    memcpy(board_picture,live,sizeof board_picture);
+    have_board=1;
 }
 
 enum { TALK_CORNER = 5*CONVERSATION_CORNER };
@@ -1766,7 +1864,24 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
             for (int i=0;i<64000;i++) under[i]=before[i]&WINDOW_HUD && map[i]==live[i] ? live[i] : before[i];
             before=under;
         }
-        window_mask(&windows,live,before,mask);
+        /* (The board covers the whole of the game's screen: nothing of it is the map, though the last picture before it can
+         * be the last character's board, and only what differed from that one was drawn. After DONE it stays in the game's list
+         * of windows for a while with the small map drawn over it, so the picture beside the windows over it tells whether it
+         * still shows. Gone, what is left of it in a pick window's corners isn't the window's, nor is the small map beside it.) */
+        if (board_top) keep_board(live,before ? map : NULL,host_us());
+        else if (!board_up && !picks_up) have_board=0;
+        int board_shown=board_up && (!have_board || still_drawn(&over_board,board_picture,live));
+        int gone=have_board && !board_shown;
+        if (before && gone) {
+            for (int i=0;i<64000;i++) under[i]=board_picture[i]==live[i] ? live[i] : before[i];
+            before=under;
+        }
+        const WindowStack *stack=gone ? &over_board : &windows;
+        window_mask(stack,live,board_shown ? NULL : before,mask);
+        if (before) {
+            window_margin(stack,palette,live,mask);
+            window_shade(stack,palette,live,mask);
+        }
         const char *dump=wide_env("DS_WIDE_DUMP");
         if (dump && before) {
             FILE *f=fopen(dump,"wb");
@@ -1774,9 +1889,9 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
         }
         if (look_box.w) {
             draw_look(dst,palette,live,mask,windows.boxes[0]);
-            memset(mask,0,sizeof mask); /* only the pointer remains */
+            return;
         }
-        window_paint(dst,palette,live,mask,pointer,&windows);
+        window_paint(dst,palette,live,mask);
         return;
     }
     int inventory=base_id!=0, item=base_id==ITEM_WINDOW, clean=!overlays.count;
@@ -1817,7 +1932,7 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
                 /* (the cut corners at a talk box's ends show the dimmed map, not the bright pixels the game has there;
                  * the portrait is the left end of its box, the speech beside it the right end) */
                 if (!inventory && (row<TALK_CORNER || row>=r.display.h-TALK_CORNER) &&
-                    ((i<layout.count && col<TALK_CORNER) ||
+                    (((i<layout.count || layout.count==1) && col<TALK_CORNER) ||
                      ((i==layout.count || (i==1 && replies(top_id))) && col>=r.display.w-TALK_CORNER)) &&
                     !conversation_stone_pixel(r.display,col,row)) continue;
                 unsigned offset=gy*320+guest_column(i-1,r,col);
@@ -2028,18 +2143,20 @@ void wide_screen_text(CPU *c,int kind)
         unsigned next;
         if (!get_window(c,window,&w,&next) || w.id!=INVENTORY_WINDOW || !owner) return;
         int y=mem_read16(c,c->ss,c->bp+(sequel?0x10:0x0e));
-        if (damage_window!=window || damage_owner!=owner || y<=last_damage_y) damage_count=0;
-        damage_window=window;
-        damage_owner=owner;
-        last_damage_y=y;
+        unsigned member=wide_inventory_member(c);
+        Attacks *lines=&attacks[member<4?member:0];
+        if (lines->window!=window || lines->owner!=owner || y<=lines->last_y) lines->count=0;
+        lines->window=window;
+        lines->owner=owner;
+        lines->last_y=y;
         size_t ns,nl;
         const char *small=guest_string(c,((unsigned)c->ss<<16)|(uint16_t)(c->bp-0x2e),&ns);
         const char *large=guest_string(c,((unsigned)c->es<<16)|c->di,&nl);
-        if (!small || !large || ns>=32 || nl>=32 || damage_count>=8) return;
-        attacks[damage_count].row=y+2; /* FONT 100 has two rows above the ink. */
-        copy_line(attacks[damage_count].small,32,small,ns);
-        copy_line(attacks[damage_count].large,32,large,nl);
-        damage_count++;
+        if (!small || !large || ns>=32 || nl>=32 || lines->count>=8) return;
+        lines->rows[lines->count].row=y+2; /* FONT 100 has two rows above the ink. */
+        copy_line(lines->rows[lines->count].small,32,small,ns);
+        copy_line(lines->rows[lines->count].large,32,large,nl);
+        lines->count++;
         return;
     }
     if (kind!=2 && kind!=13) return;
@@ -2048,6 +2165,15 @@ void wide_screen_text(CPU *c,int kind)
      * in the script's place (DSCLOG's SWAP: the arena prisoner's ring found on his body). */
     unsigned args=kind==2?(uint16_t)(c->sp+4):(uint16_t)(c->bp+6);
     unsigned op=mem_read16(c,c->ss,args);
+    static uint64_t last_piece;
+    /* (a face put up over words that nobody has read yet: the game keeps them in its box, and what the face says goes
+     * on after them. "You give her the coins, and" was gone when the seller's face came up. A script prints and turns to
+     * the face at once: words older than a second are left from a talk that ended without a click) */
+    if (op==1 && !fresh_speech && *speech_text && host_us()-last_piece<1000000) {
+        size_t used=strlen(speech_text);
+        if (speech_text[used-1]!='\n') append_piece(speech_text+used,sizeof speech_text-used,"\n",1);
+        return;
+    }
     if (op==1 || op==4) {
         speech_text[0]=0;
         fresh_speech=1;
@@ -2064,6 +2190,7 @@ void wide_screen_text(CPU *c,int kind)
     }
     size_t used=fresh_speech?0:strlen(speech_text);
     append_piece(speech_text+used,sizeof speech_text-used,s,len);
+    last_piece=host_us();
     fresh_speech=0;
 }
 
@@ -2174,15 +2301,20 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *
     const uint32_t yellow=0xffffdf40,white=0xfff8f4dd;
     PanelRect speech=layout.regions[layout.count-1].display;
     speech.h=speech.h<290?speech.h:290;
-    if (*speech_text) {
+    speech_whole=0;
+    if (*speech_text && (speaker(top_id) || layout.count>1)) {   /* (a reply list alone: no words over it) */
         PanelRect body={speech.x+35,speech.y+22,speech.w-CONVERSATION_CONTROLS_WIDTH-70,speech.h-42};
         static char shown[sizeof speech_text];
-        for (int breaks=2;breaks>=0;breaks--) {
+        /* (words that need more room than the box has at the talks' size, as a long look's, go in smaller letters: the
+         * game's own box behind them is narrower, and stretched it had scraps at its end) */
+        for (int size=5;size>=3 && !speech_whole;size--) for (int breaks=2;breaks>=0;breaks--) {
             speech_layout(shown,sizeof shown,speech_text,breaks);
             if (!*shown) break;
-            if (!conversation_text(NULL,body,shown,yellow)) continue;
-            conversation_slab(dst,palette,speech);
-            conversation_text(dst,body,shown,yellow);
+            if (!conversation_text_sized(NULL,body,shown,yellow,size)) continue;
+            /* (every word is up: the game's arrows move its own narrower box, so MORE brought the same words again) */
+            conversation_slab(dst,palette,speech,0);
+            conversation_text_sized(dst,body,shown,yellow,size);
+            speech_whole=1;
             break;
         }
     }
@@ -2196,7 +2328,7 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *
         PanelRect line={box.x+80,box.y+65+(int)i*40,box.w-CONVERSATION_CONTROLS_WIDTH-110,40};
         if(!conversation_text(NULL,line,choices[i],yellow)) return;
     }
-    conversation_slab(dst,palette,box);
+    conversation_slab(dst,palette,box,1);
     conversation_heading(dst,(PanelRect){box.x+30,box.y+30,box.w-CONVERSATION_CONTROLS_WIDTH-60,44},reply_title,white,0);
     uint32_t lit_ink=yellow;
     int lit=lit_reply(palette,live,pointer,layout.regions[0],&lit_ink);

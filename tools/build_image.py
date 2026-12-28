@@ -185,6 +185,32 @@ def font_8bit(mem):
     return [f'{m.start():05X}' for m in found + game]
 
 
+# The effects' part of the armour class (Shattered Lands 7C593h, Wake of the Ravager 85BE6h) sets an effect's
+# limit, [BP-4], only for a creature with that effect, and holds the armour class to it always. DOSBox's stack
+# happened to leave a harmless number there; this program's left one that made every character of the plain
+# sequel AC -4057 (27 December 2026). The Obsidian Edition sets it in both cases (its ac_limit_unset); the plain
+# games get the same here: 7000h, no limit, without the effect. The groups: the test, the push with the far call
+# and the ADD SP,4, and the bonus's MOV. The far call stays where it was, since DOS relocates its segment.
+AC_LIMIT = re.compile(rb'(\xF6\x46\xF9.)\x74\x2E(\x6A.\xFF\x76\x06\x9A....\x83\xC4\x04)'
+                      rb'\x8B\xD0\x3D\x05\x00\x7E\x0D\x05\xFB\xFF\xBB\x03\x00\x99\xF7\xFB\x8B\xD0\xEB\x02\x33\xD2'
+                      rb'\xB8\x05\x00\x2B\xC2\x89\x46\xFC(\x89[\x7E\x76]\xFE)', re.S)
+AC_LIMIT_WORK = bytes.fromhex('2d0500 7f02 33c0 99 bb0300 f7fb f7d8 050500 eb03 b80070 8946fc')   # 5 - max(levels - 5, 0) / 3
+
+
+def ac_limit(mem):
+    """Set the effects' limit on the armour class in both cases (AC_LIMIT). Returns the place's linear
+    address, or None (nothing changed) unless it is there once: the mod's copy has its own."""
+    hits = list(AC_LIMIT.finditer(mem))
+    if len(hits) != 1:
+        return None
+    m = hits[0]
+    new = m.group(1) + b'\x74\x21' + m.group(2) + AC_LIMIT_WORK + m.group(3)
+    size = m.end() - m.start()
+    assert len(new) <= size
+    mem[m.start():m.end()] = new + b'\x90'*(size - len(new))
+    return f'{m.start():05X}'
+
+
 class ImageError(Exception):
     pass
 
@@ -215,6 +241,7 @@ def parse_mz(exe):
 # routines' segment, whose value panel_pseg holds).
 HOST_PANEL_SYMS = ('panel_blit', 'panel_shown', 'panel_pseg', 'panel_page', 'pointer_ds',
                    'panel_off', 'panel_seg', 'panel_top', 'panel_rows')
+HOST_LABEL_SYMS = ('label_put',)
 HOST_PANEL_EQUS = ('PANEL_X0', 'PANEL_W', 'PANEL_H_MOST', 'SHOWN_PAGE', 'SCREEN_IS', 'POINTER_SEG',
                    'POINTER_ON', 'POINTER_HIDE', 'POINTER_WAS', 'POINTER_KIND')
 
@@ -668,6 +695,13 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
         damage = helper_symbols.symbols(asm, tsr_path, needed=damage_labels, assembled=assembled) if assembled else None
         if damage:
             tsr['inventory_damage'] = {k: tsr['load'] * 16 + damage[k] for k in damage_labels}
+        # The names floating over figures ("Miss", a spell's), drawn by this program too
+        # (runtime/fight_text.c): the helper's routine that puts one on the screen (label_put) does
+        # nothing then. All else of its labels goes on: where each is (a click on a name asks), and
+        # the palette Wake's label_tick reads for the Loader's colours.
+        lb = helper_symbols.symbols(asm, tsr_path, needed=HOST_LABEL_SYMS, assembled=assembled) if assembled else None
+        if lb:
+            tsr['host_labels'] = [tsr['load'] * 16 + lb[k] for k in HOST_LABEL_SYMS]
         hp = helper_symbols.symbols(asm, tsr_path, needed=HOST_PANEL_SYMS, assembled=assembled) if assembled else None
         eq = helper_symbols.equs(asm, HOST_PANEL_EQUS) if hp else {}
         if hp and all(k in eq for k in HOST_PANEL_EQUS):
@@ -678,13 +712,14 @@ def build(exe_path, out_dir, game_args='', tsr_path=None, mod_dir=None, original
     sites, mod, originals = mod_sites(mod_dir, exe, hdr, base, modules) if mod_dir else ({}, None, {})
     gpl_8bit = script_text_8bit(mem)
     font_at = font_8bit(mem)
+    ac_limit_at = ac_limit(mem)
 
     layout = dict(
         exe=os.path.basename(original or exe_path), exe_size=len(exe),
         disk_size=os.path.getsize(original) if original else len(exe),
         tsr=tsr, mod=mod,
         int_sites=sites, int_originals=originals, real_returns=real_returns, interior_entries=interior_entries,
-        smc_words=smc_words, smc_reads=smc_reads, gpl_8bit=gpl_8bit, font_8bit=font_at,
+        smc_words=smc_words, smc_reads=smc_reads, gpl_8bit=gpl_8bit, font_8bit=font_at, ac_limit=ac_limit_at,
         layout_format=LAYOUT_FORMAT, psp_seg=PSP_SEG, load_seg=load, env_seg=ENV_SEG, top_of_dos=top_of_dos,
         resident=[base, res_end],
         entry=dict(cs=(mz['cs'] + load) & 0xFFFF, ip=mz['ip']),
@@ -730,6 +765,8 @@ def main(argv=None):
     print(f"  the scripts' kind-2 strings are 8-bit text (the shift at {lay['gpl_8bit']} taken out)" if lay['gpl_8bit']
           else "  the scripts' kind-2 strings left as the game has them (its routine was not found)")
     print("  the font's routines take letters past 7Fh" if lay['font_8bit'] else "  the font's routines left as they are (not found)")
+    if lay['ac_limit']:
+        print(f"  the armour class's limit set without its effect too ({lay['ac_limit']})")
     if lay['tsr']:
         t = lay['tsr']
         print(f"  helper {t['exe']} at {t['psp']:04X}, entry {t['cs']:04X}:{t['ip']:04X}; "

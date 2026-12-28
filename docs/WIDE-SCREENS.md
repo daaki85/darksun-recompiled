@@ -93,7 +93,9 @@ window, so the board is taken from the newest of the last few pictures without t
   bite) come from the same place.
 - **The attributes** (Daaki's layout, 0.2.6): the AC row is `AC DEF REAC PSI`, the next `THAC0 AGE Born <day>`
   (the label gold, the day white), the year the character was born on the line under the day at the same x
-  (`BORN_YEAR_Y` 348); Saving Throws, Skills, Weapons and what follows are 8 pixels lower (`SHEET_DROP`), the
+  (`BORN_YEAR_Y` 348). Each field has one place for every member, so nothing moves as the page turns from one to
+  another (`DEF_X`, `REAC_X`, `PSI_X`, `AGE_X`, `BORN_X`), with room for the widest value before the next.
+  Saving Throws, Skills, Weapons and what follows are 8 pixels lower (`SHEET_DROP`), the
   weapon rows 36 apart (`WEAPON_ROW_H`, as the saving throws), started 10 higher when there are four (a thri-kreen's
   two hands, a missile and its bite). The birthday is the Merchants' Calendar's, the Loader's (`tyrcalendar.py`).
 
@@ -135,9 +137,10 @@ options (16500) take the menu's place in the window list with the menu still dra
 ### The learn, train and dual-class windows
 
 CHOOSE A SPELL (17500), the psionic powers (17501) and the dual-class choice (17502) are small
-windows of small icons. When one is the only window over the map (a level-up), it is drawn larger,
-centred: as large as fits with a 40-pixel margin, at most 8× (CHOOSE A SPELL's 189×117 at 8×,
-1512×936), over the darkened map, its clicks through the same transform (`window_zoom`).
+windows of small icons. Over the map (a level-up) they are drawn as every other window is, at 5× in their
+stock place over the darkened map, whatever the map's zoom, and as creation draws them. Until 27 December
+2026 a lone one was drawn at up to 8×: too large, and with no pointer, since the window's pointer layer
+is made for 5× at most (`POINTER_SIDE`). `tests/wide_level_up.c` checks both.
 
 ## Character creation
 
@@ -169,9 +172,8 @@ the game's own buttons are drawn there, the bare stone where they were, and the 
 is moved back up for the game (the pointer drawn where the mouse is).
 
 A new character's picks after DONE (its first spells, 17500; its psionic powers, 17501; a
-warrior's weapon specs, DSCLOG's 3021) are drawn as a level-up's over the map: as large as fits
-(`window_zoom`, up to 8×; the weapon window's 182 lines stay 5×), centred over the darkened
-board as it was before the window opened, its clicks through the same transform. The window counts as up while
+warrior's weapon specs, DSCLOG's 3021) are drawn as a level-up's over the map: at 5× in their stock
+place, over the darkened board as it was before the window opened. The window counts as up while
 it is anywhere in the game's window list, and for a quarter of a second after it leaves it: after each
 pick the game takes it out and puts it back at the end while it redraws it, and taken for closed then it
 was drawn small on the live board and the picture of the board behind it taken with it in. That picture
@@ -295,7 +297,26 @@ The Merchants' Calendar, the Journal, the world map and the Keys page are pages 
 window shows over the paused game. The Loader handles a click on the date in the log and on the four pages' buttons in the
 mod's game menu. It reads the character creation art and font from the installed game. A private file named by `DS_CALENDAR`
 belongs to one launch. The Loader initializes it with `?`. The window replies with `W` for 480×270 or `C` for 320×200, then `P`:
-it takes `PAG1` packets.
+it takes `PAG1` packets. A third letter tells of a game controller: none without one, `G` with one connected, `S` when
+`controllerswap=1` changes its A and B over. The window writes the word again when a controller is plugged in or taken away, and
+the Loader puts the controller's buttons on its Keys page by it.
+
+From the click on a page's button in the game menu until the page is up, the window keeps the menu's picture (`calendar_awaited` in
+`runtime/calendar.c`). The game's thread notes the click at its polls (`note_click`): the button's number is in the word the mod's menu
+keeps (`wide_page_clicked`: SL DS:1CF3h, Ravager DS:1F7Eh), and the Loader may wipe it between two of the window's looks. The game closes its menu
+and is parked two pictures after the map is back. Keys, clicks and moves meanwhile are kept from it; Escape gives the wait up. It
+also ends when the Loader hasn't seen the click after 2 seconds, has sent no page after 10, or answers with a packet of no pages.
+The log has `[page] up N ms after the click`.
+
+A page has the game's own pointer, at the interface's size (`point`; `wide_page_pointer` gives the dots, in the 4:3 view too, where
+`wide_pointer_tag` keeps the shape while the game goes on drawing it). The black bars and the title bar show the system pointer.
+
+The game's thread waits in `page_hold` (`runtime/bios.c`) at a poll for interrupts while a page is up. No timer interrupt reaches the
+game, so its clock and its fights stand still; what plays by itself goes on. The music driver of *Shattered Lands* is called 120 times a second, as the
+game's own timer calls it, and the Sound Blaster's interrupts are delivered so that a sound ends where it should.
+*Wake of the Ravager*'s CD track plays from the sound device's side and needs nothing. A page waits up to 0.2 s for a poll where an
+interrupt could be delivered; if none comes, it opens anyway, and *Shattered Lands* is silent under it.
+
 On a click the Loader atomically replaces those bytes with a packet. All its numbers are little-endian:
 
 - `PAG1`; a byte each for wide mode, an answer (below), the first page and the number of pages (64 at most);

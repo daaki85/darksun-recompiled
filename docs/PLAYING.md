@@ -85,7 +85,7 @@ From 0.3.0 the mod comes with the program: follow the steps above and, at step 5
 
 Obsidian Edition 3.0.0 needs Dark Sun Recompiled 0.3.0 or newer: with 0.2.7 or older, Shattered Lands stops as a save
 loads and Wake of the Ravager's build never ends. Update the program and the mod together. Unzip the new program into a
-folder of its own, not over the old one: `C:\Games\Recompiled-0.3.0`, say, with your old mod folder still in `C:\Games`.
+folder of its own, not over the old one: `C:\Games\Recompiled-0.3.1`, say, with your old mod folder still in `C:\Games`.
 When you click a game marked **OBSIDIAN EDITION**, it [asks which to play](#the-obsidian-edition-that-comes-with-it).
 **New version** copies your options, Journal, named saves and own maps first.
 
@@ -339,6 +339,13 @@ When both games are found, a third heading, **Transfer a party**, follows. With 
 transfer** (SSI's own utility, for a party from the original game); without the mod, **SSI
 transfer** alone (see [Taking a party to Wake of the Ravager](#taking-a-party-to-wake-of-the-ravager)).
 
+When a newer version of the program is out, a line at the foot says so. **Open its page** (or N) opens the download page in
+your browser; the program downloads and changes nothing itself. It asks GitHub for the newest version's number each time the
+picker opens, and sends nothing about you. With no internet there is no line, and no start waits for one. **Stop telling
+me** ends the question and the line, here and in the mod's Loader when you open it from here. To have them back, delete the
+line `newversion=0` from `dsun.ini`. RecompLauncher brings new versions itself, so a start from it, or with `--data`, asks
+nothing.
+
 A button that can't start yet stays in the list and says why:
 - *Not found yet*: click it and show the program the game's GOG folder (the one with
   DSUN.EXE). The folder is remembered, and the picker comes back with the game found: click it again.
@@ -475,10 +482,12 @@ music and without the CD's speech and scenes.)
   The map scrolls with the pointer at the window's edges, or dragged with the wheel held down, and
   glides evenly between the game's four-pixel scroll steps (`DS_WIDE_GLIDE=0` moves it a whole
   step at once).
-  A left click on the extra map outside the original view walks the party there: it sets off
-  towards that edge of the view and, once the view has followed far enough, walks on to the
-  spot (a wall or a closed area stops it as in the game). If the party stops short, the click is
-  repeated after a second, five times at most. A right click there changes the pointer's mode, as
+  A left click on the extra map outside the original view walks the party there, up
+  to 80 squares, round what is in the way (a closed area stops it as in the game; until 0.3.0 the party
+  went to the edge of that view first, and a wall there gave NO PATH FROM HERE). With the Obsidian
+  Edition, **Alt** rings and names what can be used all over the picture, and a click on a far name goes to
+  its thing. The look pointer reaches 20 squares, and not through walls, as in the original; it has its red
+  ring over whatever it can't reach. A right click there changes the pointer's mode, as
   on the original view. From 0.3.0: in a fight, or with a spell, a shot or the look pointer, the map scrolls
   until the spot is in the game's view, and then the click lands there. Inventory, shops and
   conversations have wide layouts of their own, and with the Obsidian Edition so does character
@@ -488,8 +497,8 @@ music and without the CD's speech and scenes.)
   title, main menu, character creation without the mod and cut scenes at the same size on their
   own background.
   Set `DS_WIDE=0` to use the original 4:3 display throughout. **F11** or **Alt+Enter** switches to full
-  screen and back. Drag the game's stone title bar or hold **Alt** and drag the picture to move
-  the window. Drag its outer edges or corners to resize it. The bar and border disappear in
+  screen and back. Drag the game's stone title bar to move the window; without the Obsidian Edition, holding
+  **Alt** and dragging the picture moves it too (with it, Alt shows what can be used). Drag its outer edges or corners to resize it. The bar and border disappear in
   full screen. A window too big for the screen is made smaller to fit it, in the same shape.
   The two buttons minimise and close the game. Closing it or pressing **Alt+F4**
   ends the game at once without saving your progress.
@@ -499,6 +508,12 @@ music and without the CD's speech and scenes.)
   (`scale=nearest`, the default). Started from the Obsidian Edition's Loader, the size and full
   screen are the Loader's **Game window** choice instead (16:9 sizes with the wide view), which it
   passes as `DS_WINDOW=WxH` and `DS_FULLSCREEN=0|1`.
+- **The frames a second**: **F12** shows them in the picture's upper left corner and hides them again. So does the left stick
+  pressed with RT held, on a [controller](#with-a-controller). They are off at first and remembered in `dsun.ini` as
+  `fps=1`, and `DS_FPS=0|1` goes before it; the Loader's **Show FPS** counts until you press F12, and
+  again once you click its box. There are two numbers. **FPS** is how many pictures the window
+  shows a second, up to your screen's own rate. **Game** is how many new ones the game finished in that second: up to about 70 while
+  the party walks, and few when little moves. A low FPS means that your computer can't keep up, or that it saves power.
 - **The mouse** is the game's: the pointer is the game's own pointer, drawn by the game. In the
   wide view the program draws it at the mouse, over everything, combat log included. Over the title
   bar, the window's edges and the black bars of a window that isn't 16:9, the desktop's pointer
@@ -527,6 +542,8 @@ music and without the CD's speech and scenes.)
 From 0.3.0 both games, with the Obsidian Edition or without, can be played with a game controller: Xbox, PlayStation
 and most others, and the built-in one of a handheld such as the ROG Ally or the Steam Deck. Plug it in before or while you play; there
 is nothing to switch on. The mouse and the keys go on working beside it. The names below are an Xbox controller's.
+From the versions after 0.3.0 and Obsidian Edition 3.0.0, the buttons are listed in the game too while a controller is
+connected: press Start, then choose **Keys**. The D-pad or the right stick turns its pages, and B closes it.
 
 | Control | On the map | In a fight | In a window |
 |---|---|---|---|
@@ -537,7 +554,7 @@ is nothing to switch on. The mouse and the keys go on working beside it. The nam
 | Y | inventory | attack the enemy picked (with the mod) | |
 | D-pad | walks, a step at a time or held | moves the pointer a little | the same |
 | LB, RB | the leader before, after | the enemy before, after | |
-| LT held | shows what can be used (with the mod) | the same | |
+| LT held | shows what can be used (with the mod); A on a name acts on that thing | the same | |
 | Right stick | scrolls the map | the same | turns a page's list |
 | Left stick, right stick pressed | zoom out, in | the same | |
 | Start | the game menu | the same | |
@@ -553,6 +570,7 @@ With **RT held** the buttons do the less frequent things:
 | LB | quick save (without the mod, the save window) | take the move back |
 | RB | the load window | the end of move menu |
 | D-pad up, right, left, down | cast a spell, USE, character, the combat log (without the mod, effects) | the same |
+| Left stick pressed | the frames a second, on or off (after 0.3.0) | the same |
 | Start, Back | Enter, Space | the same (Space takes the party off computer control) |
 
 In the program's own windows (the picker, the question before the first build) the D-pad moves between the buttons, A
@@ -564,7 +582,9 @@ keys do, and the right stick turns the page's list. A clicks if you moved the st
 Start is Enter too, and B closes the page. The other buttons do nothing there.
 
 - **ROG Ally**: set **Control Mode** to **Gamepad** in the Command Center. In its Desktop mode the Ally turns its
-  buttons into a mouse and keys of its own, and in Auto it may choose that mode for a game it doesn't know.
+  buttons into a mouse and keys of its own, and in Auto it may choose that mode for a game it doesn't know. To tell which
+  mode it is in, see which stick moves the pointer: the left one in Gamepad, the right one in Desktop. The game also shows
+  a short tip at the top of the picture when it notices Desktop mode.
 - **Through Steam**: choose the **Gamepad** template in Steam's controller settings for the game, or both Steam and the
   program would move the pointer.
 - **Settings**, lines of `dsun.ini` beside the program: `controller=0` switches it off, `controllerspeed=50` to `200` is
@@ -575,7 +595,7 @@ Start is Enter too, and B closes the page. The other buttons do nothing there.
 
 **To save and play on**, press **F1** on the map, in either game: the save window opens. Pick a slot and name
 the save. **F2** opens the load window. Neither game saves in a fight. With the Obsidian Edition, **F5** saves at
-once and **F9** loads ([its saves](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/PLAYING-WITH-THE-MOD.md#saving-and-loading)).
+once. **F9** opens the load window with the newest quick save or autosave chosen ([its saves](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/PLAYING-WITH-THE-MOD.md#saving-and-loading)).
 
 **To save and leave *Shattered Lands***, press **F3** for the exit menu ("Exit: save game?"; without the Obsidian
 Edition, Escape opens it too), choose SAVE,
@@ -603,6 +623,10 @@ A save is written beside the old one and takes its place once it is whole, so a 
 saves leaves the one before as it was. If another program, such as a cloud drive, put a save of its own in that slot
 meanwhile, that one is kept beside it as `SAVE01.SAV.other`. If the save can't be written, a message says so, also when you are just closing the game: free some room, unlock a
 read-only file or close the program that holds it, then **Try again**; **Give up** goes on without that save. A file ending in `.new` is one that a stop cut off: you can delete it.
+
+After a save that failed, the original games can write one that can't be loaded and still say it worked. The program checks each save before it takes the
+older one's place. If a message says that one came out damaged, choose **Keep older**, then save once more. If it comes again, close the game,
+start it again and load your last save.
 
 Back your saves up now and then all the same: the program is an alpha.
 
@@ -709,13 +733,12 @@ save. There are two ways, and which to use depends on the party:
 - **A party from the Obsidian Edition** (its own items, kits and weapon specialties): the
   picker's **Obsidian Loader**, under *Transfer a party* (marked OBSIDIAN EDITION: *carries mod
   items, kits and weapon specs*; it needs Obsidian Edition 2.21.6 or later), which is the mod Loader's **Take the party to Wake of the Ravager...**. The Loader asks
-  which *Shattered Lands* save, puts its party into the sequel's roster with the mod's own items,
-  kits, weapon specs, ages and ceramic pieces (a weapon a spell made stays behind), and shows what
-  came across. Close that window and
-  the picker is back: start *Wake of the Ravager* with the Obsidian Edition and **ADD** the
-  characters on its CREATE CHARACTERS screen. It needs Python, as the Loader does (see [The
-  Obsidian Edition mod](#the-obsidian-edition-mod)). SSI's utility knows only the original game,
-  and turns the mod's items into money bags.
+  which *Shattered Lands* save. If the sequel's roster already has characters of the same names, it asks
+  whether to replace them. It puts the party into that roster with the mod's own items, kits, weapon specs,
+  ages and ceramic pieces (a weapon a spell made stays behind), and shows what came across. Close that window
+  and the picker is back: start *Wake of the Ravager* with the Obsidian Edition and **ADD** the characters on
+  its CREATE CHARACTERS screen. SSI's utility knows only the original game, and turns the mod's items into
+  money bags.
 - **A party from the game as GOG ships it**: SSI's utility, below (the picker's **SSI
   transfer**, which says *the original game's items only* when the mod is there).
 
@@ -765,15 +788,16 @@ takes its place:
   over, and **Other one** plays that one from then on. If you play the program's own both with a data folder and without,
   it asks about that too, since each has a Journal and named saves of its own.
 - **The one you played last isn't there**, as on a drive that is off. A message says so, once. **Start anyway** plays
-  without your files, and you are asked about them when the folder is back. If the program's own `obsidian-edition`
-  folder is gone, though, an older one starts without a question.
+  without your files, and you are asked about them when the folder is back, also if you play another old version meanwhile.
+  If you moved the whole games folder, the message names the one of the same name that is there now, and
+  **Start anyway** goes on with that one.
 
 **An older one is found** under any name in the program's folder, beside it, or beside the folder that holds it:
-`C:\Games\Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, say, for `C:\Games\Recompiled-0.3.0\darksun-recompiled`. So
+`C:\Games\Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, say, for `C:\Games\Recompiled-0.3.1\darksun-recompiled`. So
 is one that the program is unzipped into, one that came with an earlier release of it, and one that `dsun.ini` names.
 
-**A newer one of your own is found** if the program is unzipped into it, or if it is in or beside the program's folder
-under the name its zip gave it. It is played instead of the program's. To go back to the program's, move yours away.
+**A newer one of your own is found** in the same places, under any name too. The mod that came with a newer release of this program
+is left alone, though: it was made for that release. Yours is played instead of the program's. To go back to the program's, move yours away.
 Your files stay in yours: nothing is copied from a newer version to an older one.
 
 **New version** first copies what is yours from the old folder: the Loader's settings, both **Named saves** folders, the
@@ -787,14 +811,20 @@ every file is in the new folder, the same byte for byte, and not again after tha
   others stay as they are, and you aren't asked about them again. If you picked the wrong one, delete
   `carried-over.txt` in the new folder and start again: the other one's files are then put beside those that are there.
 - A file the new folder already has is kept, also one written there during the copy. If yours from the old folder is
-  different, it is put beside it with `Older version -` before its name. An area map also gets `.kept` after it, so the
+  different, it is put beside it with `Older version -` before its name. So are your old options, if the new version was
+  opened before you brought them over: to use them, close it and give them the name `settings.json`. An area map also gets `.kept` after it, so the
   mod doesn't load both. To use it, take that off and give the map a name of its own.
 - If the new folder has named saves of its own already, all of the old folder's are named that way, since the Loader
   keeps one copy for each slot.
 - If a file can't be copied, as with a full disk, the old version starts this time, and the next start asks again. So it
   does after a power cut in the middle of a copy. On a memory card or a network drive that may also leave files ending
   in `.tmp`. Once all is copied, you can delete them.
-- What isn't copied: the old version's crash reports, its logs, and copies of the program's own files that you changed.
+- If you go back to the old version for a while and then to the new one again, everything new in it is copied too. But the entries its
+  Journal got in that time are kept in a file beside the new one's, `Older version - journal.jsonl`, and don't show: both number their entries, and the
+  saves hold the numbers.
+- A map that wasn't saved as the area editor was cut off isn't copied. The question tells you of it: open the old version's area
+  editor once more, which offers you the map.
+- What isn't copied either: the old version's crash reports, its logs, and copies of the program's own files that you changed.
 - A drive that can't have a file's name gets it under a similar one: on a memory card, `Before Tyr 12:30.SAV` becomes
   `Before Tyr 12_30.SAV`.
 - If some of your files are on a drive that isn't connected, or in a folder your account can't read, a message says so.
@@ -805,7 +835,8 @@ every file is in the new folder, the same byte for byte, and not again after tha
 
 **Old version** starts the one you had, now and next time. The picker shows its version if it is older than the
 program's own. A release newer than the one you turned down asks again. To be asked sooner, delete the `oldmod=` line in
-`dsun.ini`: what you have played in the old one since is then copied too. Leave the lines `mod=`, `mod2=` and so on. They
+`dsun.ini`: what you have played in the old one since is then copied too. (A folder after the version there is one
+that was away as you chose. You are asked again once it is back.) Leave the lines `mod=`, `mod2=` and so on. They
 may be all that says where your files are. (`mod=own` is the one that came with the program.)
 
 Without a data folder both versions use the same saves, in the game's folder. A game saved in the newer one may not load in the older.
@@ -867,10 +898,10 @@ describes each). A switch not left at its default is passed as its
 variable: **Wide view** off as `DS_WIDE=0`, **Smooth scrolling** off as
 `DS_WIDE_GLIDE=0`, **Map zoom at the start** as `DS_WIDE_ZOOM`, **Wake of
 the Ravager's map edge** (20 or 15 times a second) as `DS_RAV_RIM_HZ`,
-**MT-32 ROMs** as `DS_MT32_ROMS`, **GUS patches** as `DS_GUS_PATCHES` and
+**Show FPS** as `DS_FPS=1 since` and the time you clicked it, **MT-32 ROMs** as `DS_MT32_ROMS`, **GUS patches** as `DS_GUS_PATCHES` and
 **Full log** as `DS_LOG=full`. A switch left at its default passes
 nothing: the program then uses a variable set by hand, if any, or else its own setting. For the
-zoom, the ROMs, the patches and the log that setting is the `dsun.ini` line (`zoom=`,
+zoom, the frames a second, the ROMs, the patches and the log that setting is the `dsun.ini` line (`zoom=`, `fps=1`,
 `mt32roms=`, `guspatches=`, `log=full`); the wide view, smooth scrolling and the map edge's rate
 have no `dsun.ini` line, so their built-in default applies (on, on, every frame).
 

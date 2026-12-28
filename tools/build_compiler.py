@@ -190,12 +190,19 @@ def cpu_times():
     return None
 
 
-# What one GCC run needs at its peak, per KB of C source (measured 2026-12-15 on Linux GCC: up to
-# 0.8 MB a KB, 1.7 GB for drv_11.c at -O1), with a margin for Windows' GCC: a build that started 16
-# at once on a PC with 16 GB filled its memory, swapped and seemed to stall at "56 of 65 compiled".
+# What one GCC run needs at its peak: NEED_BASE and NEED_PER_KB for each KB of C source. Measured 2026-12-27 with
+# FASTER: on Linux 110 to 190 MB for files of 390 to 460 KB, 165 at most for one of 190 KB; the release's Windows GCC
+# (under Wine) 340 for 460 KB. A build that started 16 at once on a PC with 16 GB filled its memory, swapped and seemed
+# to stall at "56 of 65 compiled". Without FASTER it needs far more: PLAIN_PER_KB, and NEED_LEAST at the least.
 MB = 1 << 20
-NEED_PER_KB = {'-O1': MB, '-Og': MB, 'driver': int(2.5 * MB)}
-NEED_LEAST = 256 * MB
+NEED_BASE, NEED_PER_KB = 64 * MB, 7 * MB // 10
+NEED_LEAST, PLAIN_PER_KB = 256 * MB, MB
+# Left out of -O1: a quarter to a half of GCC's time on the translated code, and up to four fifths of its
+# memory (the register allocator by loops: 995 MB for one file of 400 KB, 215 without), for code of the
+# same size that runs as fast (2026-12-27). The two --param have GCC clear out what it no longer needs from 32 MB on,
+# not from 128: about half the memory (350 MB to 190 at most) for about 3% more time, and every object file the same to the byte.
+FASTER = ['-fira-region=one', '-fno-tree-dominator-opts', '-fno-tree-pta',
+          '--param', 'ggc-min-heapsize=32768', '--param', 'ggc-min-expand=30']
 COMPILE_LIMIT = 1800            # seconds a file may take beside others before it is compiled again alone
                                 # (35 s at most on Linux; one took over 9 minutes on Daaki's PC, 16 at once)
 QUIET_LIMIT = 10                # seconds with no line before the builder says what it is still at
@@ -227,10 +234,10 @@ def free_memory():
     return None
 
 
-def compile_need(src, driver_o1):
-    """The memory one compile of src may take at its peak (NEED_PER_KB)."""
-    per_kb = NEED_PER_KB['driver'] if driver_o1 else MB
-    return max(NEED_LEAST, os.path.getsize(src) // 1024 * per_kb)
+def compile_need(src, faster=True):
+    """The memory one compile of src may take at its peak, with FASTER or without."""
+    kb = os.path.getsize(src) // 1024
+    return NEED_BASE + kb * NEED_PER_KB if faster else max(NEED_LEAST, kb * PLAIN_PER_KB)
 
 
 def compile_jobs():
@@ -298,6 +305,17 @@ def gb(n):
     return f'{n / (1 << 30):.1f} GB'
 
 
+def faster_of(cmd):
+    """FASTER, or none of it for a compiler that doesn't know GCC's names (clang stops at an unknown -f option).
+    Asked with -###, which starts no cc1: the builder stopped meanwhile would have left it running."""
+    try:
+        asked = subprocess.run(cmd + FASTER + ['-###', '-E', '-x', 'c', os.devnull], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               creationflags=NO_WINDOW, env=compiler_env(cmd), timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return FASTER if asked.returncode == 0 else []
+
+
 def compile_gcc(out, cmd, flags, srcs, tmp):
     """GCC: each file on its own, as many at once as the machine has cores and free memory, then the
     link. A file that fails, or runs past COMPILE_LIMIT with others still compiling (short of memory)
@@ -315,22 +333,14 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
     def opt_of(src):
         name = os.path.basename(src)
         return '-Og' if name.startswith('drv_') and name not in sound_drivers else '-O1'
-    need = {src: compile_need(src, os.path.basename(src) in sound_drivers) for src in srcs}
+    faster = faster_of(cmd)
+    need = {src: compile_need(src, bool(faster)) for src in srcs}
     jobs = compile_jobs()
     free = free_memory()
     budget = int(free * 0.8) if free else None
-    if budget:
-        # As many at once as the biggest files fit in the memory free now (at least one).
-        fit, total = 0, 0
-        for src in sorted(srcs, key=lambda s: -need[s]):
-            total += need[src]
-            if total > budget:
-                break
-            fit += 1
-        if fit < jobs:
-            say(f'      {gb(free)} of memory free: GCC {max(1, fit)} at a time, not {jobs}')
-            jobs = max(1, fit)
-    # Start large files first, but keep the original link order.
+    # Start large files first, but keep the original link order. How many run at once is asked again as each
+    # one ends, from the files running then: counted once, from the biggest files, a handheld with 5 GB free
+    # compiled all 67 files of a build one at a time, 14 minutes (Daaki's ROG Ally, 2026-12-27).
     pending = sorted(srcs, key=os.path.getsize)
     alone = []                       # failed or too slow beside others: once more, on its own
     tried_alone = set()
@@ -339,7 +349,7 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
     # file's size: the mod's 4 MB recomp_033.c took 240 s where 1 MB files took 15)
     size = {src: (max(1, os.path.getsize(src)) / MB) ** 2 for src in srcs}
     all_size, done_size, file_time = sum(size.values()), 0, 0.0
-    say(f'      GCC, {jobs} at a time: {len(srcs)} files')
+    say(f'      GCC, up to {jobs} at a time: {len(srcs)} files' + (f', {gb(free)} of memory free' if free else ''))
     initial_cpu = cpu_times() if PROFILE is not None else None
     t0 = last_line = started = time.perf_counter()
     try:
@@ -348,24 +358,25 @@ def compile_gcc(out, cmd, flags, srcs, tmp):
             while not running and alone:
                 src = alone.pop()
                 tried_alone.add(src)
-                running.append(start_compile(cmd, flags, out, src, objects[src], opt_of(src)))
+                running.append(start_compile(cmd, flags, out, src, objects[src], opt_of(src), faster))
                 running[-1]['solo'] = True
                 started = running[-1]['started']
             # (nothing else starts while a file runs again alone: that run is its last chance)
             while pending and not alone and not any(r.get('solo') for r in running) and len(running) < jobs:
-                src = pending[-1]
-                in_use = sum(need[r['src']] for r in running)
-                if running and budget and in_use + need[src] > budget:
+                # (the biggest file the memory has room for beside those running; any file when none runs)
+                room = budget - sum(need[r['src']] for r in running) if running and budget else None
+                src = next((x for x in reversed(pending) if room is None or need[x] <= room), None)
+                if src is None:
                     break                                          # (not now: wait for memory)
                 now_free = free_memory() if running else None
                 if now_free is not None and now_free < min(need[src], 512 * MB):
                     break
-                pending.pop()
-                running.append(start_compile(cmd, flags, out, src, objects[src], opt_of(src)))
+                pending.remove(src)
+                running.append(start_compile(cmd, flags, out, src, objects[src], opt_of(src), faster))
                 started = running[-1]['started']
             for r in running:
                 r['beside'] = max(r['beside'], len(running) - 1)
-            time.sleep(0.2)
+            time.sleep(0.05)
             now = time.perf_counter()
             for r in list(running):
                 code = r['process'].poll()
@@ -457,11 +468,12 @@ def compiling_line(done, total, spent, running, now):
 
 # A translated routine past this many characters of C is compiled with -Og, the rest of its file with
 # -O1: GCC's time on one function grows much faster than its size, and the mod's helper has routines
-# of 600 KB of C (DSCLOG's C00B0, C01C0, C01E0) and the game one of 800 KB (0A5BE). The two files
+# of 600 KB of C (DSCLOG's C00B0, C01C0, C01E0) and the game one of 800 KB (0A5BE; those were empty data,
+# which tools/find_funcs.py skips since 2026-12-27: one routine is still past this, of 160 KB). The two files
 # holding them took 240 and 283 s each at -O1, alone at the end of a ds1o build here (5 minutes in
 # all; over 9 minutes on Daaki's PC); with their 11 biggest routines at -Og, 68 and 46 s (2026-12-15).
-# Their memory too: recomp_006.c (2.5 MB, with the 800 KB routine) took 7.9 GB at its peak at -O1, three
-# times what NEED_PER_KB counts for it, and 1.9 GB so (recomp_033.c 3.9 GB, then 2.2 GB): within it.
+# Their memory too: recomp_006.c (2.5 MB, with the 800 KB routine) took 7.9 GB at its peak at -O1, and
+# 1.9 GB so (recomp_033.c 3.9 GB, then 2.2 GB).
 GIANT_FUNCTION = 150_000
 FUNCTION_LINE = re.compile(r'^void \w+_fn_[0-9A-Fa-f]+\(CPU \*cpu\)\s*$')
 LIGHTER = '__attribute__((optimize("Og")))\n'
@@ -494,12 +506,12 @@ def lighten_giants(src, obj):
     return copy, len(giants)
 
 
-def start_compile(cmd, flags, out, src, o, opt):
+def start_compile(cmd, flags, out, src, o, opt, faster):
     words = open(o + '.log', 'w')            # (the compiler's own; log() is build.log's)
     path, giants = lighten_giants(src, os.path.dirname(o)) if opt == '-O1' else (src, 0)
     if giants:
         log(f'{os.path.basename(src)}: {giants} routines over {GIANT_FUNCTION // 1000} KB of C at -Og\n')
-    argv = cmd + ['-c', opt, '-fno-strict-aliasing'] + flags + ['-o', o, path]
+    argv = cmd + ['-c', opt] + (faster if opt == '-O1' else []) + ['-fno-strict-aliasing'] + flags + ['-o', o, path]
     process = subprocess.Popen(argv, cwd=out, stdout=words, stderr=subprocess.STDOUT,
                                creationflags=NO_WINDOW, env=compiler_env(cmd), **own_group())
     return {'process': process, 'log': words, 'obj': o, 'src': src, 'started': time.perf_counter(),

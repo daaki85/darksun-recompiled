@@ -16,6 +16,10 @@ cc -O1 -Wall -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"
 "$out/wide_pointer"
 cc -O1 -Wall -o "$out/wide_zoom" tests/wide_zoom.c
 "$out/wide_zoom"
+cc -O1 -Wall -fsanitize=address,undefined -o "$out/wide_kept" tests/wide_kept.c
+"$out/wide_kept"
+cc -O1 -Wall -fsanitize=address,undefined -o "$out/wide_still" tests/wide_still.c
+"$out/wide_still"
 cc -O1 -Wall -o "$out/wide_ease" tests/wide_ease.c
 "$out/wide_ease"
 cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/wide_shadows" tests/wide_shadows.c runtime/wide_things.c
@@ -24,26 +28,36 @@ cc -O1 -Wall -o "$out/wide_copy" tests/wide_copy.c
 "$out/wide_copy"
 cc -O1 -Wall -o "$out/guest_data" tests/guest_data.c
 "$out/guest_data"
+cc -O1 -Wall -o "$out/frame_rate" tests/frame_rate.c
+"$out/frame_rate"
 cc -O1 -Wall -o "$out/win_quote" tests/win_quote.c
 "$out/win_quote"
 # (the wide map's clicks with the real handlers: beside the combat log's panel, and while the map is busy; SDL2)
 sdl="$(pkg-config --cflags sdl2)"; sdl_libs="$(pkg-config --libs sdl2)"
-cc -O1 -w -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/calendar" tests/calendar.c runtime/picker.c runtime/pad.c runtime/host_names.c $sdl_libs -lm
+cc -O1 -w -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/calendar" tests/calendar.c runtime/picker.c runtime/pad.c runtime/host_names.c runtime/loader_files.c $sdl_libs -lm
 timeout 10 "$out/calendar" "$out/pages"
-cc -O1 -Wall -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/titlebar" tests/titlebar.c runtime/pad.c $sdl_libs -lm
+cc -O1 -Wall -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/titlebar" tests/titlebar.c runtime/pad.c runtime/loader_files.c $sdl_libs -lm
 SDL_VIDEODRIVER=dummy "$out/titlebar"
 # (a pretend controller: the pointer, clicks and keys a window gets of it)
 cc -O1 -Wall -Iruntime $sdl -o "$out/pad" tests/pad.c $sdl_libs -lm
 timeout 60 "$out/pad"
-wide_srcs="runtime/pointer_test.c runtime/wide_screens.c runtime/wide_windows.c runtime/wide_things.c runtime/wide_creation.c runtime/conversation_art.c runtime/ravager_blit.c runtime/shop_shelf.c runtime/pad.c"
+wide_srcs="runtime/pointer_test.c runtime/wide_screens.c runtime/wide_windows.c runtime/wide_things.c runtime/wide_creation.c runtime/conversation_art.c runtime/ravager_blit.c runtime/shop_shelf.c runtime/pad.c runtime/fight_text.c"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_panel_layer" tests/wide_panel_layer.c runtime/wide_pointer.c runtime/pointer_test.c $sdl_libs
 "$out/wide_panel_layer"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_look" tests/wide_look.c runtime/conversation_art.c $sdl_libs
 "$out/wide_look"
+# (the talk box's words when the speaker's face changes)
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_speech" tests/wide_speech.c runtime/conversation_art.c $sdl_libs
+"$out/wide_speech"
+# (the creation board's picture kept: neither a window drawn over it nor the map)
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_board" tests/wide_board.c runtime/wide.c runtime/wide_pointer.c runtime/host_names.c $(echo $wide_srcs | sed 's|runtime/wide_screens.c||') $sdl_libs
+"$out/wide_board"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_rim_panel" tests/wide_rim_panel.c $wide_srcs $sdl_libs
 "$out/wide_rim_panel"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_rim_aim" tests/wide_rim_aim.c $wide_srcs $sdl_libs
 "$out/wide_rim_aim"
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_edges" tests/wide_edges.c runtime/wide_pointer.c runtime/host_names.c $wide_srcs $sdl_libs
+"$out/wide_edges"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_busy_click" tests/wide_busy_click.c $wide_srcs $sdl_libs
 "$out/wide_busy_click"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_panel_busy" tests/wide_panel_busy.c $wide_srcs $sdl_libs
@@ -51,6 +65,9 @@ cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${P
 # (a window closed while its script goes on: the last canvas stays till the map is back)
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_window_closing" tests/wide_window_closing.c runtime/wide_pointer.c runtime/host_names.c $wide_srcs $sdl_libs
 "$out/wide_window_closing"
+# (a level-up's windows over the map: creation's size, and the pointer drawn over them)
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_level_up" tests/wide_level_up.c runtime/wide_pointer.c runtime/host_names.c $wide_srcs $sdl_libs
+"$out/wide_level_up"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_panel_ground" tests/wide_panel_ground.c $wide_srcs $sdl_libs
 "$out/wide_panel_ground"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_panel_rows" tests/wide_panel_rows.c $wide_srcs $sdl_libs
@@ -64,6 +81,9 @@ cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${P
 # (DONE's search for a pick starts afresh with each board: the real pick_autoclick, icons and a clock of the test's own)
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_done_search" tests/wide_done_search.c $sdl_libs
 "$out/wide_done_search"
+# (the wide map in the game's fades: a rest's)
+cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -o "$out/wide_fade" tests/wide_fade.c
+"$out/wide_fade"
 # (the item board's rows, with the address checks: a box of any sixteen lines)
 cc -O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=all -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_item_rows" tests/wide_item_rows.c runtime/conversation_art.c $sdl_libs
 "$out/wide_item_rows"
@@ -74,4 +94,7 @@ if [ -f game/ds2/RESOURCE.GFF ]; then ASAN_OPTIONS=detect_leaks=0 "$out/wide_ite
 # (a map pass that takes too long, on a busy computer or in a loop, and the map after its rest)
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_rest" tests/wide_rest.c $wide_srcs runtime/host_names.c $sdl_libs
 "$out/wide_rest" 2>"$out/wide_rest.log" || { cat "$out/wide_rest.log"; exit 1; }
+# (the names over figures, read from the helper's slots: whole, and clear of the interface and each other)
+cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/fight_text" tests/fight_text.c runtime/fight_text.c runtime/wide_things.c
+"$out/fight_text"
 echo "wide unit tests passed"

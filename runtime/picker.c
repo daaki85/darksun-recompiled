@@ -7,7 +7,8 @@
  * number and Return), or -1 when the window is closed or Escape is pressed. FIRST is the one lit at
  * the start. A game's label starts with what clicking it does (Daaki, 2026-12-08): Launch when it is
  * built, Build when it is made first; a built one has a small Rebuild button at its right (or R with
- * it lit), which sets *REBUILD. */
+ * it lit), which sets *REBUILD. With a newer version of this program out, a line at the foot says so
+ * (g_pick_news); N opens its page, as its button does. */
 #include <SDL.h>
 #include <string.h>
 #include <stdio.h>
@@ -16,6 +17,7 @@
 #include "desert.h"
 #include "titlebar.h"
 #include "pad.h"
+#include "loader_files.h"
 #include <SDL_shape.h>
 
 #define PICK_W 684
@@ -62,7 +64,7 @@ static void choice_arrow(SDL_Renderer *r, SDL_Rect b)
 /* No title bar (Daaki, 2026-12-19): each window here is a borderless one in its own desert frame.
  * It is moved by dragging the frame, anywhere but a button; Escape closes it, as before. HOLD is
  * the window's buttons in its logical size (LW x LH, which SDL scales to fit the window). */
-typedef struct { int lw, lh, n; SDL_Rect hold[10];  /* nine entries and Exit */ } DragFrame;
+typedef struct { int lw, lh, n; SDL_Rect hold[12];  /* nine entries, Exit and the two of the line on a newer version */ } DragFrame;
 
 static SDL_HitTestResult drag_frame(SDL_Window *w, const SDL_Point *pt, void *data)
 {
@@ -180,7 +182,7 @@ static int control_at(int width, SDL_Point p)
 
 static SDL_HitTestResult SDLCALL game_hit(SDL_Window *w, const SDL_Point *pt, void *data)
 {
-    (void)data;
+    const TitleBar *bar = data;
     if (SDL_GetWindowFlags(w) & SDL_WINDOW_FULLSCREEN) return SDL_HITTEST_NORMAL;
     int width, height;
     SDL_GetWindowSize(w, &width, &height);
@@ -192,15 +194,15 @@ static SDL_HitTestResult SDLCALL game_hit(SDL_Window *w, const SDL_Point *pt, vo
         right ? SDL_HITTEST_RESIZE_BOTTOMRIGHT : SDL_HITTEST_RESIZE_BOTTOM;
     if (left) return SDL_HITTEST_RESIZE_LEFT;
     if (right) return SDL_HITTEST_RESIZE_RIGHT;
-    if (p.y >= BAR_H && (SDL_GetModState() & KMOD_ALT)) return SDL_HITTEST_DRAGGABLE;
+    if (p.y >= BAR_H && !(bar && bar->alt_plays) && (SDL_GetModState() & KMOD_ALT)) return SDL_HITTEST_DRAGGABLE;
     return p.x >= 0 && p.x < width && p.y >= 0 && p.y < BAR_H && !control_at(width,p)
         ? SDL_HITTEST_DRAGGABLE : SDL_HITTEST_NORMAL;
 }
 
-void bar_open(TitleBar *bar, SDL_Window *window)
+void bar_open(TitleBar *bar, SDL_Window *window, int alt_plays)
 {
-    *bar = (TitleBar){ .window = window };
-    if (SDL_SetWindowHitTest(window, game_hit, NULL))
+    *bar = (TitleBar){ .window = window, .alt_plays = alt_plays };
+    if (SDL_SetWindowHitTest(window, game_hit, bar))
         fprintf(stderr, "[window] no dragging or resizing (%s)\n", SDL_GetError());
 }
 
@@ -339,6 +341,30 @@ SDL_Rect game_picture(TitleBar *bar, int width, int height, float *scale)
     return (SDL_Rect){side+(w-pw)/2,top+(h-ph)/2,pw,ph};
 }
 
+/* The tip about the ROG Ally's Control Mode (pad_tip), at the top of the picture. */
+static void tip_draw(SDL_Renderer *r, SDL_Rect picture)
+{
+    static const char *const lines[] = { "Controller buttons not working?", "In the Ally's Command Center,", "set Control Mode to Gamepad." };
+    int wide = 0;
+    for (unsigned i = 0; i < SDL_arraysize(lines); i++) wide = SDL_max(wide,8*(int)strlen(lines[i]));
+    int scale = SDL_max(1,SDL_min(picture.w/640,picture.h/320));
+    SDL_Rect b = {0,picture.y+8*scale,(wide+24)*scale,(3*18+14)*scale};
+    b.x = picture.x+(picture.w-b.w)/2;
+    box(r,b,BG,EDGE_LIT,scale);
+    for (unsigned i = 0; i < SDL_arraysize(lines); i++)
+        text(r,b.x+(b.w-8*scale*(int)strlen(lines[i]))/2,b.y+(8+18*(int)i)*scale,lines[i],scale,i ? TEXT : GOLD);
+}
+
+/* WORDS on a dark plate in the upper left corner of the PICTURE, twice as big on a big one. */
+static void corner_note(SDL_Renderer *r, SDL_Rect picture, const char *words)
+{
+    int scale = picture.h >= 1000 ? 2 : 1;
+    SDL_Rect plate = {picture.x + 4 * scale, picture.y + 4 * scale, (8 * (int)strlen(words) + 8) * scale, 18 * scale};
+    SDL_SetRenderDrawColor(r, 0, 0, 0, 255);
+    SDL_RenderFillRect(r, &plate);
+    text(r, plate.x + 4 * scale, plate.y + scale, words, scale, GOLD);
+}
+
 void game_present(TitleBar *bar, SDL_Renderer *r, SDL_Texture *tex, const SDL_Rect *src,
                   int width, int height)
 {
@@ -346,6 +372,12 @@ void game_present(TitleBar *bar, SDL_Renderer *r, SDL_Texture *tex, const SDL_Re
     SDL_SetRenderDrawColor(r,0,0,0,255);
     SDL_RenderClear(r);
     SDL_RenderCopy(r,tex,src,&dst);
+    if (bar && bar->note && *bar->note) corner_note(r,dst,bar->note);
+    if (bar && bar->pointer) {
+        SDL_RenderSetClipRect(r,&dst);
+        SDL_RenderCopy(r,bar->pointer,NULL,&bar->pointer_at);
+        SDL_RenderSetClipRect(r,NULL);
+    }
     if (bar && !(SDL_GetWindowFlags(bar->window) & SDL_WINDOW_FULLSCREEN)) {
         int w;
         SDL_GetWindowSize(bar->window,&w,NULL);
@@ -355,6 +387,7 @@ void game_present(TitleBar *bar, SDL_Renderer *r, SDL_Texture *tex, const SDL_Re
         bar->capture(dst);
         bar->capture = NULL;
     }
+    if (bar && pad_tip()) tip_draw(r,dst);
     SDL_RenderPresent(r);
 }
 
@@ -473,6 +506,29 @@ static SDL_Rect exit_button(int h)
     return (SDL_Rect){PICK_W-PAD-108, h-79, 108, 32};
 }
 
+/* The line that a newer version is out, in the place of the hint once the answer is there: its number, a button to its
+ * page and one that ends such lines. With no browser to be had it is the page's address. */
+enum { NEWS_NONE, NEWS_LINE, NEWS_ADDRESS };
+PickNews *g_pick_news;
+static int g_news;
+static SDL_Rect news_button(int h, int stop)
+{
+    SDL_Rect exit = exit_button(h);
+    return stop ? (SDL_Rect){exit.x-12-150, exit.y+2, 150, 28} : (SDL_Rect){exit.x-12-150-8-132, exit.y+2, 132, 28};
+}
+
+static void draw_news(SDL_Renderer *r, int h, int hover, int pressed)       /* HOVER, PRESSED: 0 its page, 1 no more; else neither */
+{
+    char words[60];
+    int y = exit_button(h).y+8;
+    if (g_news == NEWS_ADDRESS) { text(r, PAD, y, "github.com/daaki85/darksun-recompiled/releases", 1, GOLD); return; }
+    const char *version = g_pick_news->newer();
+    snprintf(words, sizeof words, "Version %s is out", version);
+    text(r, PAD, y, strlen(words) > 20 ? words+8 : words, 1, GOLD);
+    slab(r, news_button(h,0), "Open its page", 0, hover == 0, hover == 0 && pressed == 0);
+    slab(r, news_button(h,1), "Stop telling me", 0, hover == 1, hover == 1 && pressed == 1);
+}
+
 static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *rows, SDL_Texture *art, int h, int lit, int hover, int hover_rb, int pressed)
 {
     SDL_SetRenderDrawColor(r, 0, 0, 0, 255);           /* (outside the stone: cut away, see stone_window) */
@@ -481,7 +537,8 @@ static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *row
     inscription(r, "DARK SUN RECOMPILED", PICK_W/2, 87, 3, 3);
     const char *hint = "Click or press a number and Return   /   R to rebuild";
     SDL_Rect exit = exit_button(h);
-    text(r, PAD + (exit.x-PAD-(int)strlen(hint)*8)/2, exit.y+8, hint, 1, DIM);
+    if (g_news) draw_news(r, h, hover-n-1, pressed-n-1);
+    else text(r, PAD + (exit.x-PAD-(int)strlen(hint)*8)/2, exit.y+8, hint, 1, DIM);
     slab(r, exit, "Exit", 0, hover == n, hover == n && pressed == n);
     for (int i = 0; i < n; i++) {
         SDL_Rect b = rows[i];
@@ -531,9 +588,19 @@ static void key_let_go(SDL_Scancode key)
     while (down[key] && SDL_WaitEventTimeout(&ev, 10000)) {}
 }
 
+/* The line on a newer version put up, or with IS NEWS_NONE taken away; DRAG, the window's buttons: its two among them. */
+static void show_news(DragFrame *drag, int n, int h, int is)
+{
+    g_news = is;
+    drag->n = n+1;
+    if (is == NEWS_LINE) for (int i = 0; i < 2; i++) drag->hold[drag->n++] = news_button(h,i);
+    if (is) g_pick_news->shown = 1;
+}
+
 int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
 {
     *rebuild = 0;
+    g_news = NEWS_NONE;
     if (n <= 0) return -1;
     if (n > 9) n = 9;
     if (SDL_Init(SDL_INIT_VIDEO) != 0) fprintf(stderr, "[picker] SDL's video: %s\n", SDL_GetError());
@@ -552,10 +619,14 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
     SDL_RenderSetLogicalSize(r, PICK_W, h);
     SDL_Texture *art = desert_frame(r,PICK_W,h,1);
     int lit = first, hover = -1, hover_rb = 0, chosen = -2, pressed = -1, pressed_rb = 0;
-    draw(r, e, n, rows, art, h, lit, hover, hover_rb, (pressed_rb || pressed == n) ? pressed : -1);
+    draw(r, e, n, rows, art, h, lit, hover, hover_rb, (pressed_rb || pressed >= n) ? pressed : -1);
     const PadLook pad = {0};
     while (chosen == -2) {
         SDL_Event ev;
+        if (!g_news && g_pick_news && g_pick_news->newer()) {      /* (looked at after each event, four times a second at least) */
+            show_news(&drag, n, h, NEWS_LINE);
+            draw(r, e, n, rows, art, h, lit, hover, hover_rb, (pressed_rb || pressed >= n) ? pressed : -1);
+        }
         /* SDL_WaitEvent can come back with no event and no error at once (on a player's Windows,
          * SDL 2.30, issue #49): that closed the picker as it opened. A wait with a timeout, again
          * after an empty one; the window's close and Escape still end it. */
@@ -576,7 +647,8 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
             int y = ev.type == SDL_MOUSEMOTION ? ev.motion.y : ev.button.y;
             /* Exit follows the entries in the hit list, with no game index. */
             SDL_Point p = {x,y};
-            hover = SDL_PointInRect(&p, &drag.hold[n]) ? n : -1;
+            hover = -1;
+            for (int i = n; i < drag.n; i++) if (SDL_PointInRect(&p, &drag.hold[i])) hover = i;
             hover_rb = 0;
             for (int i = 0; i < n; i++) {
                 SDL_Rect b = rows[i], rb = rebuild_button(b);
@@ -590,7 +662,11 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
                 pressed_rb = hover_rb;
             }
             if (ev.type == SDL_MOUSEBUTTONUP && ev.button.button == SDL_BUTTON_LEFT) {
-                if (hover >= 0 && pressed == hover && pressed_rb == hover_rb) {
+                if (hover > n && pressed == hover) {
+                    if (hover == n+2) { g_pick_news->stop(); show_news(&drag, n, h, NEWS_NONE); }
+                    else if (!g_pick_news->open()) show_news(&drag, n, h, NEWS_ADDRESS);
+                    if (g_news != NEWS_LINE) hover = -1;
+                } else if (hover >= 0 && pressed == hover && pressed_rb == hover_rb) {
                     chosen = hover == n ? -1 : hover;
                     *rebuild = hover_rb;
                 }
@@ -601,6 +677,7 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
             SDL_Keycode k = ev.key.keysym.sym;
             if (k == SDLK_ESCAPE) { fprintf(stderr, "[picker] Escape\n"); chosen = -1; }
             else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) chosen = lit;
+            else if (k == SDLK_n && g_news == NEWS_LINE && !ev.key.repeat) { if (!g_pick_news->open()) show_news(&drag, n, h, NEWS_ADDRESS); }
             else if (k == SDLK_r && e[lit].state == PICK_LAUNCH) { chosen = lit; *rebuild = 1; }
             else if (k == SDLK_UP) lit = (lit + n - 1) % n;
             else if (k == SDLK_DOWN || k == SDLK_TAB) lit = (lit + 1) % n;
@@ -610,7 +687,7 @@ int picker_choose(const PickEntry *e, int n, int first, int *rebuild)
             break; }
         }
         hand_pointer(hover >= 0);
-        if (chosen == -2) draw(r, e, n, rows, art, h, lit, hover, hover_rb, (pressed_rb || pressed == n) ? pressed : -1);
+        if (chosen == -2) draw(r, e, n, rows, art, h, lit, hover, hover_rb, (pressed_rb || pressed >= n) ? pressed : -1);
     }
     hand_pointer(0);
     if (art) SDL_DestroyTexture(art);
@@ -755,8 +832,8 @@ static void ask_draw(SDL_Renderer *r, SDL_Texture *art, const char *game, int mo
 /* The window of a question or a message: LABELS[0..K-1] from the right, [0] lit at the start, or the first of LIST's
  * rows, which are K and on. Returns the button chosen (clicked, or Return with it lit), ESC for Escape or the window closed,
  * -1 when no window could be made. DS_DIALOG_SHOT=<file.bmp> saves the first picture and closes
- * with [0] (tests, and the pictures in the docs). */
-static int dialog(const char *game, int mod, const char *title, const char *body, const char *const *labels, int k, int esc, AskList list)
+ * with [0] (tests, and the pictures in the docs). A QUESTION closes with ESC when the Loader's files won't come. */
+static int dialog(const char *game, int mod, const char *title, const char *body, const char *const *labels, int k, int esc, AskList list, int question)
 {
     AskLine l[ASK_MAX_LINES];
     int n = ask_lines(body, l), gaps = 0;
@@ -765,8 +842,10 @@ static int dialog(const char *game, int mod, const char *title, const char *body
     if (SDL_Init(SDL_INIT_VIDEO) != 0) fprintf(stderr, "[ask] SDL's video: %s\n", SDL_GetError());
     /* Above every other window, and given the keyboard: started by the Obsidian Edition's Loader, it
      * opened behind the Loader's window, which Windows keeps in front of a newcomer (2026-12-05). The
-     * hint (SDL 2.24 on, by name for older headers) has SDL take the foreground from the Loader. */
-    SDL_SetHint("SDL_HINT_FORCE_RAISEWINDOW", "1");
+     * hint (SDL 2.24 on, by name for older headers) has SDL take the foreground from the Loader. Not while the Loader
+     * is making files: SDL ties this thread's input to the front window's, whose thread answers nothing then, and this
+     * window would stand still until the files were made. The Loader has let this program come to the front instead. */
+    SDL_SetHint("SDL_HINT_FORCE_RAISEWINDOW", loader_files() ? "1" : "0");
     SDL_Window *w = stone_window("Dark Sun Recompiled", ASK_W, h, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_ALWAYS_ON_TOP, 0);
     if (!w) { fprintf(stderr, "[ask] no window (%s)\n", SDL_GetError()); return -1; }
     static DragFrame drag;
@@ -794,6 +873,7 @@ static int dialog(const char *game, int mod, const char *title, const char *body
     const PadLook pad = {0};
     while (chosen == -2) {
         SDL_Event ev;
+        if (question && loader_files() < 0) { chosen = esc; break; }
         if (!pad_wait(w, &pad, &ev, 250)) continue;  /* (an empty wait: issue #49, as the picker) */
         switch (ev.type) {
         case SDL_QUIT: chosen = esc; break;
@@ -861,11 +941,20 @@ int picker_ask(const char *game, int mod, const char *title, const char *body, c
 {
     const char *labels[3] = { yes, both ? both : no, no };   /* (from the right: yes, both, no) */
     int k = both ? 3 : 2;
-    int c = dialog(game, mod, title, body, labels, k, k - 1, (AskList){0});
+    int c = dialog(game, mod, title, body, labels, k, k - 1, (AskList){0}, 1);
     if (c < 0) return -1;
     int answer = c == 0 ? 1 : c == k - 1 ? 0 : 2;
     fprintf(stderr, "[ask] %s\n", answer == 2 ? both : answer ? yes : no);
     return answer;
+}
+
+/* The same with a KEEP that Return, Escape and the window's close all mean, and an ANYWAY to be clicked: 1, ANYWAY; 0; -1, no window. */
+int picker_keep(const char *game, int mod, const char *title, const char *body, const char *keep, const char *anyway)
+{
+    const char *labels[2] = { keep, anyway };
+    int c = dialog(game, mod, title, body, labels, 2, 0, (AskList){0}, 0);
+    if (c >= 0) fprintf(stderr, "[ask] %s\n", labels[c]);
+    return c;
 }
 
 /* A message in the same look (build.c's tell_player: every message this program shows the player, Daaki
@@ -876,7 +965,7 @@ int picker_ask(const char *game, int mod, const char *title, const char *body, c
 int picker_tell(const char *game, int mod, const char *title, const char *body, const char *extra)
 {
     const char *labels[2] = { "OK", extra };
-    int c = dialog(game, mod, title, body, labels, extra ? 2 : 1, 0, (AskList){0});
+    int c = dialog(game, mod, title, body, labels, extra ? 2 : 1, 0, (AskList){0}, 0);
     return c < 0 ? -1 : c == 1;
 }
 
@@ -885,7 +974,7 @@ int picker_tell(const char *game, int mod, const char *title, const char *body, 
 int picker_list(const char *game, int mod, const char *title, const char *body, const PickEntry *e, int n)
 {
     const char *labels[1] = { "Back" };
-    int c = dialog(game, mod, title, body, labels, 1, 0, (AskList){ e, n, 0 });
+    int c = dialog(game, mod, title, body, labels, 1, 0, (AskList){ e, n, 0 }, 0);
     fprintf(stderr, "[list] %s\n", c < 0 ? "no window" : c ? e[c - 1].note : "Back");
     return c < 0 ? -2 : c - 1;
 }
@@ -1018,6 +1107,7 @@ void meter_update(BuildMeter *m, const char *line)
     SDL_Event e;
     int redraw = 0;
     const PadLook pad = {0};
+    loader_files();                             /* (seen while it can be: the Loader may end before the build does) */
     while (pad_poll(m->window, &pad, &e)) {
         if (e.type == SDL_QUIT || (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) ||
             (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_CLOSE))

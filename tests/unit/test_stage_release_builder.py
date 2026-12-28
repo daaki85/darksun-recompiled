@@ -14,7 +14,7 @@ REPO = Path(__file__).resolve().parents[2]
 FILES = ('README.md', 'docs/PLAYING.md', 'LICENSE', 'third_party/nuked-opl3/LICENSE', 'third_party/licenses/SDL2.txt',
          'third_party/licenses/stb_vorbis.txt', 'third_party/spleen/LICENSE',
          'tools/build_game.py', 'tools/lift.py', 'tools/proto/sketch.py', 'tools/build_all.sh',
-         'runtime/runtime.h', 'runtime/dsmodule.h', 'runtime/module_fast.h', 'runtime/code_names.h', 'runtime/module_stubs.c',
+         'packaging/version.txt', 'runtime/runtime.h', 'runtime/dsmodule.h', 'runtime/module_fast.h', 'runtime/code_names.h', 'runtime/module_stubs.c',
          'third_party/pcrecomp/tools/disasm/decode16.py', 'third_party/pcrecomp/tools/disasm/test_decode16.py',
          'third_party/pcrecomp/tools/lift/lift16.py', 'third_party/pcrecomp/tools/lift/lift_selftest.py',
          'third_party/pcrecomp/runtime/recomp16/cpu.h', 'third_party/pcrecomp/LICENSE',

@@ -61,13 +61,15 @@ int panel_port_out(uint16_t port, uint8_t v)
 
 static unsigned rd16(unsigned lin) { return g_cpu->mem[lin & 0xFFFFF] | (g_cpu->mem[(lin + 1) & 0xFFFFF] << 8); }
 
+static volatile int shown_in_event;   /* the panel shown, and the helper told otherwise for one event (panel_event_begin) */
+
 /* What the helper's PANEL_LIVE says (shared_routines.inc): shown, the screen on show the one it
  * was last put on (not while a window the game draws on the other screen is up), and the game on
  * the map (SCREEN_IS 1: no full screen over it). */
 static int panel_live(const unsigned *t)
 {
     const uint8_t *m = g_cpu->mem;
-    if (!m[t[HP_SHOWN]]) return 0;
+    if (!m[t[HP_SHOWN]] && !shown_in_event) return 0;
     unsigned pseg = rd16(t[HP_PSEG]);
     if (!pseg || rd16(pseg * 16u + t[HP_SHOWN_PAGE]) != rd16(t[HP_PAGE])) return 0;
     unsigned ds = rd16(t[HP_POINTER_DS]);
@@ -79,6 +81,26 @@ void panel_hide_in_pass(CPU *copy)
 {
     const unsigned *t = hp();
     if (t && t[HP_SHOWN] < MEM_SIZE) copy->mem[t[HP_SHOWN]] = 0;
+}
+
+/* A mouse event goes to the helper's handler first, which keeps a left press on the panel's rectangle for the
+ * log. One on the map there (OFF_LOG: wide_off_log) is the game's: the helper has no panel shown while it is
+ * told (the picture keeps it: a pop-up menu lasts as long as the event). What PANEL_EVENT_BEGIN returns goes to
+ * PANEL_EVENT_END. */
+int panel_event_begin(CPU *cpu, int off_log)
+{
+    const unsigned *t = hp();
+    if (!off_log || !t || t[HP_SHOWN] >= MEM_SIZE) return 0;
+    int was = cpu->mem[t[HP_SHOWN]];
+    shown_in_event = was;
+    cpu->mem[t[HP_SHOWN]] = 0;
+    return was;
+}
+
+void panel_event_end(CPU *cpu, int was)
+{
+    if (was) cpu->mem[hp()[HP_SHOWN]] = (uint8_t)was;
+    shown_in_event = 0;
 }
 
 /* The panel's picture (the Loader's, combatlog.py: PANEL_W pixels a row, each row its four planes'

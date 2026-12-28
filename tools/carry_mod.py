@@ -69,6 +69,7 @@ PENDING = 'area-test-saves/saves.json'        # (the saves an old one is to put 
 COPIED_FROM = 'copied-from.json'              # (in the first two folders: the Loader's list of whose slot each copy is of)
 NOTE = 'carried-over.txt'
 JOURNAL, READING = 'Journal/journal.jsonl', 'Journal/quests.json'    # (the second, the quests' last reading, is of a line of the first)
+SETTINGS = re.compile(r'(older version( \d+)? - )*settings\.json($|\.bad)', re.I)    # (the first part: put beside another's by a copy before (names_for))
 GAME_LOCK = 'game.lock'                       # (the old Loader's, held while it plays: its launch.GAME_LOCK)
 LOCK_WAIT = 60                                # (seconds)
 TRIES, PAUSE = 5, 1                           # (for a file that is being written: a save takes a moment)
@@ -231,8 +232,8 @@ class Old:
         self.lost, self.places, self.listed, out = [*self.no_lock], [], {}, {}
         if self.spelled(PENDING):
             raise Waits(f"{self.root} has saves of the player's to put back first ({PENDING})")
-        settings = sorted((name for name in self.names() if re.match(r'settings\.json($|\.bad)', name, re.I)), key=lambda name: name != name.lower())
-        for rel, name in [(rel, rel.lower()) for rel in settings] + [(rel, name) for name in IN_DOS for rel in self.spelled(name)]:
+        settings = sorted((name for name in self.names() if SETTINGS.match(name)), key=lambda name: name != name.lower())
+        for rel, name in [(rel, rel.lower().replace('older', 'Older')) for rel in settings] + [(rel, name) for name in IN_DOS for rel in self.spelled(name)]:
             if self.kind(rel) == stat.S_IFREG:
                 out[rel] = name
         for folder in (*FOLDERS, *OWN_MAPS):
@@ -583,6 +584,8 @@ def room_for(note, new):
 
 
 def finish(note, at, lines):
+    if not lines:                             # (NOTE has them all: one copied --again)
+        return
     write(note, at, lines)                    # (all in one step; an empty line after one says nothing)
     with contextlib.suppress(OSError):
         note.truncate(at + len(lines) - 1)
@@ -606,7 +609,7 @@ def carry_once(folder, new, own, others=(), rest=False, again=False):
         for left in range(TRIES - 1, -1, -1):
             try:
                 # (until it is noted: a save that its Loader writes after that is one of the old version's)
-                with not_playing(old) as still, room_for(note, [own, *(line for line in others if line not in done)]) as lines:
+                with not_playing(old) as still, room_for(note, [line for line in (own, *others) if line not in done]) as lines:
                     def noted(n):
                         if old.lost:
                             raise Unreachable(f"{n} files copied, but not all could be reached: {', '.join(old.lost)}")

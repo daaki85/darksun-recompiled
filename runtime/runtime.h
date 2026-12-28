@@ -95,6 +95,7 @@ enum { HP_BLIT, HP_SHOWN, HP_PSEG, HP_PAGE, HP_POINTER_DS, HP_OFF, HP_SEG, HP_TO
        HP_POINTER_KIND, HP_POINTER, HP_COUNT };
 /* The ports the translated code uses to ask the program (tools/lift.py's guards; panel.c) */
 #define PORT_HOST_PANEL 0x0D5A       /* in: 1 if the program draws the panel (the helper's copy skips) */
+#define PORT_HOST_LABELS 0x0D56      /* in: 1 if the program draws the names over figures (fight_text.c; the helper's label_put skips) */
 #define PORT_WIDE_TEXT 0x0D5F       /* observe screen text on the guest thread */
 #define PORT_RAVAGER_FRAME 0x0D5E    /* benchmark scope around a native update or draw */
 #define PORT_RAVAGER_TILE 0x0D5D
@@ -108,12 +109,17 @@ extern const GameDesc *g_game;                /* the one running */
  * word before the label (the game is built yet, or not), with a Rebuild button beside a built one. */
 enum { PICK_PLAIN, PICK_BUILD, PICK_LAUNCH, PICK_TRANSFER };
 typedef struct { const char *label, *note; int mod, state; } PickEntry;
+/* The picker's line that a newer version of this program is out (main.c gives it, new_release.c has the answer; NULL: no line).
+ * NEWER: its number once known, never waiting; OPEN: its page in the browser, 0 when none opened; STOP: no such line from now on. */
+typedef struct { const char *(*newer)(void); int (*open)(void); void (*stop)(void); int shown; } PickNews;
+extern PickNews *g_pick_news;                 /* picker.c */
 typedef struct BuildMeter BuildMeter;
 BuildMeter *meter_open(const char *game, int mod);
 void meter_update(BuildMeter *m, const char *line);
 void meter_close(BuildMeter *m);
 int picker_choose(const PickEntry *e, int n, int first, int *rebuild);   /* picker.c: the one chosen, -1 none; *REBUILD 1 for its Rebuild, -1 with no window to be had */
 int picker_ask(const char *game, int mod, const char *title, const char *body, const char *yes, const char *no, const char *both);   /* picker.c: 1 yes, 0 no, 2 both (BOTH not NULL), -1 no window */
+int picker_keep(const char *game, int mod, const char *title, const char *body, const char *keep, const char *anyway);   /* 1 ANYWAY; 0, or Return or Escape; -1 no window */
 int picker_list(const char *game, int mod, const char *title, const char *body, const PickEntry *e, int n);   /* picker.c: which of E (LABEL, and NOTE under it), -1 Back, -2 no window */
 int picker_tell(const char *game, int mod, const char *title, const char *body, const char *extra);   /* picker.c: a message; 1 EXTRA, 0 OK, -1 no window */
 extern const GameDesc *g_games[];             /* the ones this program can start: built in, from modules, or to be built (main.c) */
@@ -127,6 +133,8 @@ void recomp_return(CPU *cpu, unsigned seg, unsigned off);
 void host_remember_window(int w, int h);      /* dsun.ini: the window's size and full screen, written at exit (main.c) */
 void host_remember_fullscreen(int on);
 void host_remember_zoom(int quarters);       /* dsun.ini: zoom=, the wide map's zoom */
+void host_remember_fps(int on);              /* dsun.ini: fps=, the frames-a-second display */
+extern volatile unsigned g_game_pictures;     /* how many pictures the game has finished (bios.c: it shows its other page) */
 int recomp_real_return_push(unsigned lin);     /* a call site pushed its real return address (the helper reads it); 0: list full */
 void recomp_real_return_pop(void);
 void recomp_real_return_pop_to(unsigned lin);
@@ -193,8 +201,11 @@ void vga_keep(void);                         /* the planes kept, and put back (w
 void vga_back(void);
 int vga_pointer_at(int x, int y);             /* the shown page's pixel (x, y) the pointer's (panel.c) */
 void panel_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal);   /* panel.c: the combat log's panel over the picture */
+void wide_texts_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal);   /* wide.c: the names over figures, with no wide map */
 int panel_host(void);                         /* panel.c: 1 if the program draws the panel */
 int panel_port_in(uint16_t port, uint8_t *v);  /* panel.c: PORT_HOST_PANEL */
+int panel_event_begin(CPU *cpu, int off_log);   /* panel.c: a mouse event told to the mod's helper */
+void panel_event_end(CPU *cpu, int was);
 int panel_port_out(uint16_t port, uint8_t v);  /* panel.c: PORT_POINTER_TAG */
 void vga_save_bmp(const char *path);
 extern volatile unsigned long g_vga_frames;      /* retraces the game waited on */
@@ -203,10 +214,15 @@ extern volatile unsigned long g_vga_frames;      /* retraces the game waited on 
 uint64_t host_us(void);
 uint64_t host_thread_us(void);   /* the processor time the calling thread has had (host_thread.c) */
 void host_sleep_us(unsigned us);
+#define SB_IRQ 5                                    /* the Sound Blaster's (sb.c) */
+#define AIL_MUSIC_HZ 120                            /* the service rate in every music driver's description */
+int ail_music_plays(void);                          /* (aildrv.c) the game's timer was serving a music driver just now */
+void ail_serve_music(CPU *cpu);                     /* one strike's service of it */
 int  host_key_pop(uint16_t *word, int peek);     /* BIOS keyboard buffer */
 uint8_t host_scancode(void);                     /* port 60h */
-void host_mouse(int *x, int *y, int *buttons);
+void host_mouse(int *x, int *y, int *buttons, int *place);   /* place: what the point is (wide_view.h) */
 void host_mouse_set(int x, int y);
+void host_hand_again(void);           /* the game's point worked out from the player's mouse again */
 int mouse_events_pending(void);   /* (bios.c: mouse events the handler has not had yet) */
 int  host_headless(void);
 

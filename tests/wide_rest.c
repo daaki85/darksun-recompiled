@@ -53,7 +53,7 @@ static void nothing(CPU *c) { (void)c; }
 static void word(unsigned at, int v) { cpu.mem[ds*16 + at] = (uint8_t)v; cpu.mem[ds*16 + at + 1] = (uint8_t)(v >> 8); }
 
 /* The game's ticks for MS, a millisecond apart, with no flip; whether the map was ready after them. */
-static int still(int ms)
+static int stood_still(int ms)
 {
     for (int i = 0; i < ms; i++) { clock_us += 1000; wide_sample_windows(&cpu); }
     return map.ready;
@@ -91,6 +91,39 @@ static void status_box(void)
     assert(!marks() && box_under[2*320 + 28] == BOX_WORD);
     memset(box, 0, sizeof box); memset(map.ui, 0, sizeof map.ui); memset(live_page, 7, sizeof live_page);
     box_known = 0;
+}
+
+/* A blow's burst (a mark, BURST) over a figure that breathes: there at once and gone at once, though the figure's own
+ * dots glide from step to step (wide_ease.h). Eased with them it lost half of its 0.4 seconds to coming and going. */
+static void burst_over_breathing(void)
+{
+    enum { X = 200, Y = 100, SKIN = 7, BREATH = 9, BURST = 90, I = Y*320 + X };
+    static uint32_t pal[256];
+    static uint8_t nowhere[64000];
+    for (int i = 0; i < 256; i++) pal[i] = 0xFF000000 | i * 0x010101u;
+    int x = inset_x + X, y = inset_y + Y;
+    map.visible[y][x] = 1; map.world[y][x] = SKIN; map.ui[I] = 0;
+    night = 0; one_picture = 1; live_fallback = 0; ease_on = 1;
+    memset(overlay, 0, sizeof overlay);
+    overlay_valid = 1; overlay_x = inset_x; overlay_y = inset_y;
+    picture.eased_count = 1;
+    picture.eased[0].box = (Box){ world_left+x-8, world_top+y-8, world_left+x+8, world_top+y+8 };
+    picture.eased[0].ms = 200;
+    #define SHOWN_IN(ms) (clock_us += (ms)*1000, ease_figures(), world_pixel(x, y, pal, live_page, nowhere, 1))
+    SHOWN_IN(16); SHOWN_IN(300);
+    assert(SHOWN_IN(16) == pal[SKIN]);
+    overlay[I] = 1; overlay_colour[I] = BURST;
+    for (int i = 0; i < 24; i++) assert(SHOWN_IN(16) == pal[BURST]);
+    overlay[I] = 0;
+    assert(SHOWN_IN(16) == pal[SKIN]);
+    SHOWN_IN(16);
+    map.world[y][x] = BREATH;                                   /* (and the figure still glides) */
+    SHOWN_IN(16);
+    assert(SHOWN_IN(100) == pal[(SKIN+BREATH)/2]);
+    assert(SHOWN_IN(200) == pal[BREATH]);
+    #undef SHOWN_IN
+    map.world[y][x] = SKIN;
+    picture.eased_count = 0;
 }
 
 /* The pixels of the map that no page has drawn anew (they draw 7). */
@@ -265,11 +298,11 @@ int main(void)
         wide_flip(&cpu);
         assert(!map.ready && pass_runaways == 1 && clock_us - began < 600000);
         slow = 0;
-        assert(!still(2900));                       /* (it rests) */
-        assert(still(300));                         /* (and is back, with no flip) */
+        assert(!stood_still(2900));                       /* (it rests) */
+        assert(stood_still(300));                         /* (and is back, with no flip) */
         assert(map.region == 5 && map.camera_x == 640 && map.var_y == 480 && !owed.on);
         int settled = passes;
-        still(1000);
+        stood_still(1000);
         assert(map.ready);
 
         slow_own = 0; slow = 100000000;             /* (one that waits for ever: the clock's limit) */
@@ -280,33 +313,33 @@ int main(void)
         word(camera, 656); clock_us += 100000;      /* (flips while it rests: the last one's view is drawn) */
         wide_flip(&cpu);
         assert(!map.ready);
-        assert(still(3200) && map.camera_x == 656);
+        assert(stood_still(3200) && map.camera_x == 656);
 
         slow_own = 1; slow = 100000000; map.ready = 0;    /* (a cause that stays: tried at 3, 6, 12 s ...) */
         wide_flip(&cpu);
         int runs = pass_runaways;
-        assert(!still(40000));
+        assert(!stood_still(40000));
         assert(pass_runaways > runs + 1 && pass_runaways <= runs + 4);
         word(screen_offset, 2);                     /* (a window over the map: not drawn, till its flip) */
         slow = 0;
         settled = passes;
-        assert(!still(70000) && passes == settled);
+        assert(!stood_still(70000) && passes == settled);
         word(screen_offset, 1);
-        assert(still(200));
+        assert(stood_still(200));
 
         slow_own = 1; slow = 100000000;             /* (a figures tick that gives up: the map stays, and they move again) */
         centre_seen = 0;
         next_figure_redraw = 0;
-        still(200);
+        stood_still(200);
         assert(map.ready && map.partial && map.region == 5 && owed.on);
         assert(retained);                           /* (the map is there to dim behind a talk box: it stood on black) */
         slow = 0;
-        assert(still(3200) && map.region == 5 && !owed.on);
+        assert(stood_still(3200) && map.region == 5 && !owed.on);
 
         slow = 100000000;                           /* (one that gives up, and then a flip: the map is drawn, not rested) */
         centre_seen = 0;
         next_figure_redraw = 0;
-        still(200);
+        stood_still(200);
         assert(map.partial && pass_resting());
         slow = 0;
         for (int i = 0; i < 20; i++) {              /* (and so do the flips after it, all through the ticks' rest) */
@@ -331,34 +364,34 @@ int main(void)
         next_figure_redraw = 0;
         settled = passes;
         SDL_AtomicSet(&zoom_wanted, 12);
-        still(300);
+        stood_still(300);
         wide_store_scope(0);
-        still(300);
+        stood_still(300);
         assert(map.ready && !map.partial && passes == settled && pass_runaways == runs);
         slow = 0;
         wide_store_scope(0);                        /* (done: the next tick draws the new zoom and the centre) */
-        assert(still(50) && passes > settled && zoom == 12);
+        assert(stood_still(50) && passes > settled && zoom == 12);
         SDL_AtomicSet(&zoom_wanted, 20);
-        assert(still(200) && zoom == 20);
+        assert(stood_still(200) && zoom == 20);
         wide_store_scope(1);                        /* (a count left behind by an error's way out: a flip ends it) */
         wide_flip(&cpu);
         centre_seen = 0;
         next_figure_redraw = 0;
         settled = passes;
-        assert(still(200) && passes > settled);
+        assert(stood_still(200) && passes > settled);
 
         slow = 100000000;                           /* (a flip that gives up: the last map stays to dim behind a window) */
         wide_flip(&cpu);
         assert(!map.ready && retained && map.region == 5);
         slow = 0;
-        assert(still(200000));
+        assert(stood_still(200000));
 
         SDL_AtomicSet(&zoom_wanted, 8);             /* (a new zoom that gives up: the old one stays, then the new) */
         slow = 100000000;
-        still(200);
+        stood_still(200);
         assert(map.ready && zoom == 20 && zoom_tick_failed == 8);
         slow = 0;
-        assert(still(3300) && zoom == 8);
+        assert(stood_still(3300) && zoom == 8);
 
         SDL_AtomicSet(&zoom_wanted, 12);            /* (a new zoom that gives up at a flip, before any tick: the last map,
                                                      * at its own zoom and place, stays to dim behind a window) */
@@ -373,9 +406,9 @@ int main(void)
         assert(!map.ready && retained && map.region == 5);
         assert(!memcmp(place, kept_place, sizeof place) && !memcmp(whole, map.world, sizeof whole));
         slow = 0;
-        assert(still(200000) && zoom == 12);
+        assert(stood_still(200000) && zoom == 12);
         SDL_AtomicSet(&zoom_wanted, 8);
-        assert(still(200) && zoom == 8);
+        assert(stood_still(200) && zoom == 8);
         word(camera, 640);
         map.ready = 0;
         SDL_AtomicSet(&zoom_wanted, 12);
@@ -383,6 +416,7 @@ int main(void)
         page_turns();
         close_view_edge();
         far_shadows();
+        burst_over_breathing();
         SDL_AtomicSet(&zoom_wanted, 12);
     }
     puts("wide map rest tests passed");

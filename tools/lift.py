@@ -20,7 +20,9 @@ from decode16 import Instruction, Operand
 import lift16
 from lift16 import Lifter
 
-CHUNK = 80
+# One C file holds this many functions at most, and this many characters of C unless one function is longer:
+# a file is compiled on one core, so big ones finish last, alone, and each holds the most memory.
+CHUNK, CHUNK_SIZE = 80, 200_000
 
 # One program holds both games, so every generated symbol carries the game's
 # tag; the runtime picks a game by the size of the DSUN.EXE it is pointed at.
@@ -264,6 +266,26 @@ HOST_PANEL_ORDER = ('panel_blit', 'panel_shown', 'panel_pseg', 'panel_page', 'po
                     'panel_seg', 'panel_top', 'panel_rows', 'panel_x0', 'panel_w', 'panel_h_most',
                     'shown_page', 'screen_is', 'pointer_hide', 'pointer_was', 'pointer_kind', 'pointer')
 
+def in_files(bodies):
+    """The functions' C, in order, a list for each file (CHUNK, CHUNK_SIZE)."""
+    files, size = [], 0
+    for body in bodies:
+        if not files or len(files[-1]) == CHUNK or size + len(body) > CHUNK_SIZE:
+            files.append([])
+            size = 0
+        files[-1].append(body)
+        size += len(body)
+    return files
+
+
+def add_entries(known, wrappers):
+    """The entries in the middle of functions (address -> wrapper) added to the known functions (address -> name). Never
+    over a function of its own: one found since as a call's target may still be listed in inside.txt, from an older
+    helper's build, and a wrapper in its place left the calls to it by name with no function to go to."""
+    for lin, wrapper in wrappers.items():
+        known.setdefault(lin, wrapper)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('build', nargs='?', default='build/ds1')
@@ -281,6 +303,7 @@ def main(argv=None):
         TAG += 'o'                    # the mod's build of the game: its own entry beside the plain one
     res_base = img.layout['load_seg'] * 16
     panel_hooks = {}
+    far_finder = None
     # The shop has an outer event loop and a blocking wait for input.
     shop_waits = {int(a,16): site['name'] for a,site in img.layout.get('int_sites',{}).items()
                   if site.get('name') in ('shop_shine', 'shop_loop')}
@@ -317,6 +340,39 @@ def main(argv=None):
             poll = res_base + 0x2A42F
             if img.mem[poll:poll+6] == bytes.fromhex('55 8b ec 83 ec 02'):
                 panel_hooks[poll] = 11
+        # Where a click with the walk's pointer sends the party (member, x and y in the game's screen): a click on
+        # the wide map beyond that screen gives it the spot itself (walk_beyond in runtime/wide.c).
+        walk = res_base + (0x1E1E3 - 0x5200 if sequel else 0x1B097 - 0x5400)
+        code = bytes.fromhex('55 8b ec 83 ec 08 56 57 8b 76 06 8b 7e 08 c7 46 fa 0f 00 8b c7 03 06')
+        if img.mem[walk:walk+len(code)] == code:
+            panel_hooks[walk] = 14
+        # What the pointer looks like over a point (x and y in the game's screen): beyond that screen it is asked
+        # about the spot under the hand, not its stand-in at the edge (pointer_beyond).
+        look = res_base + (0x20498 - 0x5200 if sequel else 0x1D66A - 0x5400)
+        code = bytes.fromhex('55 8b ec 83 ec 02 56 57 8b 7e 06 be 9d 4a 83 3e' if sequel else '55 8b ec 56 57 8b 7e 06 be 71 17 83 3e b8 11 02')
+        if img.mem[look:look+len(code)] == code:
+            panel_hooks[look] = 15
+        # Its finder (camera x and y, the point's x and y; the thing there): it knows its own view only, so beyond it
+        # the program answers (wide_far_thing). The mod's helper has its own way in at the same place.
+        finder = res_base + (0x29DBD - 0x5200 if sequel else 0x25B52 - 0x5400)
+        if img.mem[finder+6:finder+14] == bytes.fromhex('56 57 8b 7e 06 8b 46 08' if sequel else '56 57 8b 76 06 8b 7e 08'):
+            far_finder = finder
+        # The map's main loop, once a pass, and its routine that centres the view on a point (x, y, 1: draw it): where
+        # the wide picture stands still at the map's edge the player's scrolling stops too (scroll_pass, scroll_centre).
+        for at, code, event in (((0x201B2, '55 8b ec 83 ec 06 c6 46 fb 00 9a bd 3d', 16), (0x219E3, '55 8b ec 8b 46 06 05 60 ff 25 f8 ff a3 08 14', 17)) if sequel else
+                                ((0x1CA61, '55 8b ec 83 ec 04 56 33 f6 9a 46 32', 16), (0x1E871, '55 8b ec 8b 46 06 05 60 ff 25 f8 ff a3 78 11', 17))):
+            at += res_base - (0x5200 if sequel else 0x5400)
+            code = bytes.fromhex(code)
+            if img.mem[at:at+len(code)] == code:
+                panel_hooks[at] = event
+        # The overhead map takes a click and centres the view there: the player's wish, so the wide picture goes along
+        # (overhead_click in runtime/wide.c).
+        overhead = 0x89AD7 if sequel else 0x7E3A9
+        for module in img.layout['modules']:
+            if module['seg'] and module['file'] <= overhead < module['file'] + module['size']:
+                at = module['seg'] * 16 - module['file'] + overhead
+                if img.mem[at:at+16] == bytes.fromhex('55 8b ec 83 ec 04 16 8d 46 fc 50 16 8d 46 fe 50'):
+                    panel_hooks[at] = 18
         # Both native MORE handlers call these functions through the shop
         # overlay. Resolve them after relocation, including a matched helper.
         prepare_file, draw_file = (0x906D5, 0x908B9) if sequel else (0x8347A, 0x8365D)
@@ -360,6 +416,12 @@ def main(argv=None):
     # inside.txt; each gets a small entry of its own that starts the function
     # at that instruction (recomp_enter_ip, the switch at the top of its body).
     inside = {}                                 # function lin -> sorted interior ips
+    # (which functions hold each address past their first: looked up, not searched for, or a mod's build spent
+    # half a minute here asking every function about each address)
+    holders = {}                                # address -> its functions, in funcs' order
+    for l, v in funcs.items():
+        for ip in v['ips'][1:]:
+            holders.setdefault(v['cs'] * 16 + ip, []).append(l)
     ip_path = os.path.join(a.build, 'inside.txt')
     if os.path.exists(ip_path):
         for line in open(ip_path):
@@ -367,7 +429,7 @@ def main(argv=None):
             if not toks:
                 continue
             at = int(toks[0], 16)
-            owner = [l for l, v in funcs.items() if any(v['cs'] * 16 + ip == at for ip in v['ips'][1:])]
+            owner = holders.get(at, [])
             if not owner:
                 print(f'  inside.txt: {at:05X} is in no function, skipped')
                 continue
@@ -378,7 +440,7 @@ def main(argv=None):
             inside.setdefault(owner[0], []).append(at - funcs[owner[0]]['cs'] * 16)
     for x in img.layout.get('interior_entries', []):   # (from the helper's source: RS_TAIL)
         at = int(x, 16)
-        owner = [l for l, v in funcs.items() if any(v['cs'] * 16 + ip == at for ip in v['ips'][1:])]
+        owner = holders.get(at, [])
         if owner:
             inside.setdefault(owner[0], [])
             if at - funcs[owner[0]]['cs'] * 16 not in inside[owner[0]]:
@@ -410,6 +472,8 @@ def main(argv=None):
     hp = (img.layout.get('tsr') or {}).get('host_panel')
     hp_vals = [int(hp[k], 16) if isinstance(hp[k], str) else hp[k] for k in HOST_PANEL_ORDER] if hp else None
     hp_blit = hp_vals[0] if hp_vals else None
+    # (and the names floating over figures: runtime/fight_text.c, tsr.host_labels)
+    label_fns = set((img.layout.get('tsr') or {}).get('host_labels') or ())
     # The plain games use the same drawing routines as the patched ones.
     pointer_offsets = {'ds1': 0x2964D, 'ds2': 0x2E062}
     helper = img.layout.get('tsr') or {}
@@ -524,6 +588,9 @@ def main(argv=None):
         if lin == hp_blit:                          # (a near routine: its RET's way back)
             body = body.replace(f'    cpu->cs = 0x{cs:04X};',
                                 f'    cpu->cs = 0x{cs:04X};\n    if (port_in8(cpu, PORT_HOST_PANEL)) {{ cpu->sp += 2; return; }}  /* the program draws the panel */', 1)
+        if lin in label_fns:                        # (a near routine too)
+            body = body.replace(f'    cpu->cs = 0x{cs:04X};',
+                                f'    cpu->cs = 0x{cs:04X};\n    if (port_in8(cpu, PORT_HOST_LABELS)) {{ cpu->sp += 2; return; }}  /* the program draws the names over figures */', 1)
         if lin in inside:
             cases = ''.join(f'        case 0x{ip:04X}: recomp_enter_ip = 0; goto L_{name}_{ip:06X};\n' for ip in sorted(inside[lin]))
             k = body.rfind('\n', 0, body.index(f'L_{name}_')) + 1   # the line of the first instruction (or of the goto to a secondary entry)
@@ -618,6 +685,10 @@ def main(argv=None):
             # found on his body), so the dialogue text is read after it, the frame set up (event 13).
             mark = f'L_{name}_{lin - cs * 16 + 2:06X}:;'
             body = body.replace(mark, mark + '\n    port_out8(cpu, PORT_WIDE_TEXT, 13);', 1)
+        elif lin == far_finder:
+            body = body.replace(f'void {name}(CPU *cpu)\n{{',
+                                f'void {name}(CPU *cpu)\n{{\n    if (port_in8(cpu, PORT_WIDE_TEXT)) {{ uint16_t _ip = pop16(cpu), _cs = pop16(cpu); '
+                                f'if (_ip != 0xFFFF && _ip != 0) recomp_return(cpu, _cs, _ip); return; }}', 1)
         elif lin in panel_hooks:
             # Observe the far-call arguments before the original prologue.
             body = body.replace(f'void {name}(CPU *cpu)\n{{',
@@ -654,13 +725,14 @@ def main(argv=None):
         bodies.append(body)
         calls |= lf.func_calls
 
-    known.update(entry_wrappers)
+    add_entries(known, entry_wrappers)
     names = sorted(set(known.values()))
     stubs = sorted(c for c in calls if c not in names)
 
-    for i in range(0, len(bodies), CHUNK):
-        with open(os.path.join(out, f'recomp_{i // CHUNK:03d}.c'), 'w') as fh:
-            fh.write('#include "recomp_all.h"\n\n' + '\n\n'.join(bodies[i:i + CHUNK]) + '\n')
+    files = in_files(bodies)
+    for i, part in enumerate(files):
+        with open(os.path.join(out, f'recomp_{i:03d}.c'), 'w') as fh:
+            fh.write('#include "recomp_all.h"\n\n' + '\n\n'.join(part) + '\n')
 
     with open(os.path.join(out, 'recomp_all.h'), 'w') as fh:
         fh.write('#ifndef RECOMP_ALL_H\n#define RECOMP_ALL_H\n#include "runtime.h"\n\n')
@@ -741,7 +813,7 @@ def main(argv=None):
             pop = 4 if s.startswith('far_') else 2
             fh.write(f'void {s}(CPU *cpu) {{ recomp_missing(cpu, "{s}"); cpu->sp += {pop}; }}\n')
 
-    print(f'lifted {len(bodies)} functions into {(len(bodies) + CHUNK - 1) // CHUNK} files; '
+    print(f'lifted {len(bodies)} functions into {len(files)} files; '
           f'{failed} failed, {unhandled} unhandled instructions, '
           f'{len(stubs)} unresolved call targets, {len(segs)} code segments, '
           f'{overlaps} overlapping fall-throughs made explicit')

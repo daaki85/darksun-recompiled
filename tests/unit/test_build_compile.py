@@ -7,6 +7,7 @@ compiled again on its own, ten quiet seconds say how far it is and what is still
 ended when the build stops."""
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -46,6 +47,18 @@ def alive(pid):
     except OSError:
         return False
     return True
+
+
+class Options(unittest.TestCase):
+    def test_a_compiler_that_is_not_gcc_gets_none_of_gccs_own(self):
+        """clang stops at an option of GCC's that it doesn't know: with CC=clang every file failed (0.3.1)."""
+        knows = 'import sys; sys.exit(any(a.startswith("-fira") for a in sys.argv) and {})'
+        for refuses, taken in (1, []), (0, build_compiler.FASTER):
+            self.assertEqual(build_compiler.faster_of([sys.executable, '-c', knows.format(refuses)]), taken)
+        self.assertEqual(build_compiler.faster_of(['no-such-compiler']), [])
+        for name in filter(shutil.which, ('gcc', 'clang')):
+            here = [name] + build_compiler.faster_of([name]) + ['-O1', '-E', '-x', 'c', os.devnull]
+            self.assertEqual(subprocess.run(here, stdout=subprocess.DEVNULL).returncode, 0, name)
 
 
 class Compile(unittest.TestCase):
@@ -188,19 +201,41 @@ class Compile(unittest.TestCase):
             running.add(r['process'])
             most[0] = max(most[0], sum(p.poll() is None for p in running))
             return r
-        # 600 MB free: 80% of it (480 MB) holds one 256 MB compile, not two.
-        with mock.patch.object(build_compiler, 'free_memory', return_value=600 << 20), \
+        # 150 MB free: 80% of it (120 MB) holds one 64 MB compile, not two.
+        with mock.patch.object(build_compiler, 'free_memory', return_value=150 << 20), \
                 mock.patch.object(build_compiler, 'start_compile', counted):
             self.compile(srcs)
-        self.assertTrue(any('GCC 1 at a time, not 4' in s for s in self.said), self.said)
         self.assertEqual(most[0], 1)
+
+    def test_one_big_file_does_not_hold_the_small_ones_to_one_at_a_time(self):
+        """The number at once was the count of the BIGGEST files that fit, kept to the end: a handheld with
+        5 GB free compiled 67 files one after another (Daaki's ROG Ally, 2026-12-27)."""
+        srcs = self.sources(recomp_000='sleep 0.6', **{f'recomp_{i:03}': 'sleep 0.6' for i in range(1, 9)})
+        need = {src: (900 if src == srcs[0] else 100) << 20 for src in srcs}
+        running, most = [], [0]
+        start = build_compiler.start_compile
+
+        def counted(*a):
+            r = start(*a)
+            running.append((r['process'], a[3]))
+            now = [src for p, src in running if p.poll() is None]
+            most[0] = max(most[0], len(now))
+            self.assertLessEqual(sum(need[src] for src in now) >> 20, 1000 if len(now) > 1 else 900)
+            return r
+        # 1,250 MB free: 1,000 of it to use. The big file with one small one, then four small ones.
+        with mock.patch.object(build_compiler, 'free_memory', return_value=1250 << 20), \
+                mock.patch.object(build_compiler, 'compile_need', lambda src, faster: need[src]), \
+                mock.patch.object(build_compiler, 'start_compile', counted):
+            self.compile(srcs)
+        self.assertEqual(most[0], 4)
 
     def test_the_need_of_a_file(self):
         big = self.root / 'drv_11.c'
         big.write_bytes(b' ' * (800 * 1024))
-        self.assertEqual(build_compiler.compile_need(str(big), True), 2000 << 20)
-        self.assertEqual(build_compiler.compile_need(str(big), False), 800 << 20)
+        self.assertEqual(build_compiler.compile_need(str(big)) >> 20, 623)
+        self.assertEqual(build_compiler.compile_need(str(big), False), 800 << 20)       # (clang, say: none of FASTER)
         small = self.sources(recomp_000='ok')[0]
+        self.assertEqual(build_compiler.compile_need(small), 64 << 20)
         self.assertEqual(build_compiler.compile_need(small, False), 256 << 20)
 
 

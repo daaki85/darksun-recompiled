@@ -17,20 +17,17 @@ def compare(native, wide, languages=False, zero_psp=False):
                 if expected != actual:
                     raise AssertionError(f"Different glyph at guest ({sx+x}, {sy+y})")
 
-    def width(sx, sy, w):  # (the runtime's field_width: to the last inked column)
-        return next((x+1 for x in range(w-1, -1, -1)
-                     if any(native.getpixel((sx+x, sy+y)) == source_ink for y in range(6))), 0)
-
-    # Daaki's rows (2026-12-16): AC DEF REAC PSI, then THAC0 AGE and the Born lines; fields 40 apart
-    age_x = 950 + width(236, 15, 65)*4 + 40
-    field(236, 45, 67, age_x, 320)  # optional age
-    for x in range(67):
+    # Daaki's rows (2026-12-16): AC DEF REAC PSI, then THAC0 AGE and the Born lines; each field in one place
+    # for every member (2026-12-27: wide_screens.c's DEF_X and the rest)
+    def_x, reac_x, psi_x, age_x = 1106, 1290, 1476, 1182
+    field(275, 115, 45, def_x, 282)
+    age_w = (1366 - age_x) // 4  # (up to the Born lines, at BORN_X)
+    field(236, 45, age_w, age_x, 320)  # optional age
+    for x in range(age_w):
         for y in range(6):
             if native.getpixel((236+x,45+y)) == source_ink:
                 assert wide.getpixel((age_x+4*x,320+4*y)) == ((255,223,64) if x<26 else (248,244,221))
-    reac_x = 1106 + width(275, 115, 45)*4 + 40
     field(275, 36, 45, reac_x, 282)
-    psi_x = reac_x + width(275, 36, 45)*4 + 40
     row = 0
     for i in range(6):  # the rows written, closed up (a ranger's two)
         if any(native.getpixel((275+x, 55+7*i+y)) == source_ink for x in range(45) for y in range(6)):
@@ -61,7 +58,7 @@ def compare(native, wide, languages=False, zero_psp=False):
                               for dx, dy in ((s, 0), (0, s), (s, s))} - foreground
                    for s in scales), f"Shadow differs from the sheet in {box}"
 
-    check_shadow((945, 200, 1868, 357), [4])  # attributes and modifiers
+    check_shadow((945, 200, 1868, 378), [4])  # attributes, modifiers and the Born lines
     check_shadow((945, 438, 1560, 641), [4])  # full save names and numbers
     check_shadow((1579, 443, 1880, 675), [4], optional=not languages)
     check_shadow((945, 712, 1890, 761), [4])  # weapon headings

@@ -6,9 +6,9 @@ comes next, by phase, is in [PLAN.md](PLAN.md).
 
 ## The release
 
-The latest release is the **0.3.0 alpha** (21 December 2026, for Obsidian Edition 3.0.0), a Windows zip
-and a Linux tarball that build each game from the player's own GOG copy on its first start
-([RELEASE.md](RELEASE.md)). What each brought is in its notes ([0.3.0](releases/v0.3.0-alpha.md), [0.2.7](releases/v0.2.7-alpha.md), [0.2.6](releases/v0.2.6-alpha.md), [0.2.5](releases/v0.2.5-alpha.md), [0.2.4](releases/v0.2.4-alpha.md), [0.2.3](releases/v0.2.3-alpha.md), [0.2.2](releases/v0.2.2-alpha.md), [0.2.1](releases/v0.2.1-alpha.md),
+The latest release is the **0.3.1 alpha** (27 December 2026, for Obsidian Edition 3.0.1): a Windows zip,
+a Linux tarball and a Linux AppImage. Each builds a game from the player's own GOG copy on its first start
+([RELEASE.md](RELEASE.md)). What each brought is in its notes ([0.3.1](releases/v0.3.1-alpha.md), [0.3.0](releases/v0.3.0-alpha.md), [0.2.7](releases/v0.2.7-alpha.md), [0.2.6](releases/v0.2.6-alpha.md), [0.2.5](releases/v0.2.5-alpha.md), [0.2.4](releases/v0.2.4-alpha.md), [0.2.3](releases/v0.2.3-alpha.md), [0.2.2](releases/v0.2.2-alpha.md), [0.2.1](releases/v0.2.1-alpha.md),
 [0.2.0](releases/v0.2.0-alpha.md)).
 
 ## The games
@@ -16,9 +16,9 @@ and a Linux tarball that build each game from the player's own GOG copy on its f
 | | Plays | Played through on the program | Regression cases |
 |---|---|---|---|
 | Shattered Lands (GOG 1.10, `DSUN.EXE` 611,408 bytes) | the intro, menu, character creation, the arena, saving and loading | the arena and the slave pens (the plain game) | intro, menu, start, walk, create, save1-write, save2-load |
-| Shattered Lands with the Obsidian Edition | as above, with the mod's helper, the Loader attached | into the sewers as far as the Tari warren; a rest and a fight at the fountain (29 and 30 November) | mod-recall, mod-spread, mod-done, mod-game-menu, sl-mod-board-spells, sl-mod-board-psionics, sl-mod-board-weapons, sl-mod-board-class-change |
+| Shattered Lands with the Obsidian Edition | as above, with the mod's helper, the Loader attached | into the sewers as far as the Tari warren; a rest and a fight at the fountain (29 and 30 November) | mod-recall, mod-spread, mod-done, mod-game-menu, sl-mod-board-spells, sl-mod-board-psionics, sl-mod-board-weapons, sl-mod-board-class-change, sl-mod-board-psionicist-back |
 | Wake of the Ravager (GOG 1.1, `DSUN.EXE` 634,416 bytes) | the intro, menu, START GAME, the first scene in Tyr, its CD music | the first conversation in Tyr | wotr-intro, wotr-start |
-| Wake of the Ravager with the Obsidian Edition | as above, with the mod's helper | through the Templar quarter to Kalaobuta's fight (30 November) | wotr-mod-start, wotr-mod-recall, wotr-mod-board-spells, wotr-mod-board-psionics, wotr-mod-board-weapons, wotr-mod-board-class-change |
+| Wake of the Ravager with the Obsidian Edition | as above, with the mod's helper | through the Templar quarter to Kalaobuta's fight (30 November) | wotr-mod-start, wotr-mod-recall, wotr-mod-board-spells, wotr-mod-board-psionics, wotr-mod-board-weapons, wotr-mod-board-class-change, wotr-mod-board-psionicist-back |
 | The character transfer (`CHARTRAN.EXE`) | carries a Shattered Lands party into the sequel's roster | the arena party, byte for byte as DOSBox | transfer |
 
 Two kinds of evidence are in the table, and they answer different questions:
