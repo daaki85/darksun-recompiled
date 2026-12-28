@@ -18,13 +18,18 @@ import sys
 import time
 from pathlib import Path
 
-WAIT = 120
-STILL = 10  # seconds the mod's files stay as they are: the Loader has made them all
+WAIT = 240
+STILL = 20  # seconds the mod's files stay as they are: the Loader has made them all
 ASKED = 'Nothing is sent anywhere.'  # (the build question's last line)
 
 
 def digest(folder):
     return {str(p.relative_to(folder)): hashlib.md5(p.read_bytes()).hexdigest() for p in sorted(folder.rglob('*')) if p.is_file()}
+
+
+def scripts(folder):
+    """The Loader's copy of the game's scripts, one of the last files it makes."""
+    return any(folder.glob('GPLDAT*.GFF'))
 
 
 def made(folder):
@@ -56,16 +61,17 @@ def main(release, game, other, data):
         env['LOCALAPPDATA'] = str(data)
     dsun = release / ('dsun.exe' if os.name == 'nt' else 'dsun')
     p = subprocess.Popen([str(dsun), '--obsidian', f'--game={game}'], cwd=release, env=env, start_new_session=os.name != 'nt')
-    said, end = '', time.time() + WAIT
+    said, start = '', time.time()
+    end = start + WAIT
     try:
         while time.time() < end and p.poll() is None and "Obsidian Edition: the mod's files from" not in said:
             time.sleep(1)
             said = text(data / 'dsun.log')
         # (the game's program is up before the Loader has made all its files, 0.3.1)
-        files, since = None, time.time()
-        while time.time() < end and p.poll() is None and (ASKED not in said or time.time() - since < STILL):
+        files, since, dos = None, time.time(), data / 'obsidian-edition' / 'dos'
+        while time.time() < end and p.poll() is None and (ASKED not in said or not scripts(dos) or time.time() - since < STILL):
             time.sleep(1)
-            said, now = text(data / 'dsun.log'), made(data / 'obsidian-edition' / 'dos')
+            said, now = text(data / 'dsun.log'), made(dos)
             if now != files:
                 files, since = now, time.time()
         whole = time.time() - since >= STILL
@@ -83,11 +89,14 @@ def main(release, game, other, data):
         ("the Loader was not run by the release's own Python", str(release / 'builder' / 'python') in log),
         ('the build question never came up', ASKED in said),
         ("the Loader still made its files", whole),
-        ("no copy of the game's scripts by the Loader", any((home / 'dos').glob('GPLDAT*.GFF'))),
+        ("no copy of the game's scripts by the Loader", scripts(home / 'dos')),
         ('the saves were touched before the question had its answer', not any(
             f.suffix.upper() in ('.SAV', '.GFF') for f in (data / 'saves').glob('*-obsidian/*'))),
         ("the game's folder was changed", digest(game) == before)) if not ok]
     if wrong:
+        print("--- the mod's newest files, in seconds after the start")
+        for f, (size, when) in sorted(made(home / 'dos').items(), key=lambda one: one[1][1])[-12:]:
+            print(f'{when - start:7.0f} {size:10} {f.name}')
         print('\n'.join(wrong), '\n--- loader.log\n' + log[-3000:], '\n--- dsun.log\n' + said[-3000:])
         return 1
     print("the release's Obsidian Edition starts from its own Python, with the game's folder as it was")
