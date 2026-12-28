@@ -2,6 +2,12 @@
 
 What changed, newest first. The dates are the commits'.
 
+## Unreleased (after 0.3.2)
+
+**The spells picked on the wide creation board are learned on a computer that stalls** (both games). DONE clicks each pick into the game's own
+window. One click lost while the computer stood still, and all the picks were left to make again by hand. The click is now asked again, three
+times at most. **Dev**: `pick_autoclick` in `runtime/wide_creation.c`.
+
 ## 0.3.2 alpha (for Obsidian Edition 3.0.2)
 
 **The inventory and a talk's boxes open whole** (both games, the wide screen). The games put a window in their list before they have drawn it, so for

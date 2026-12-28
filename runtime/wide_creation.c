@@ -636,6 +636,7 @@ static void pick_autoclick(const uint8_t *live)
 {
     static uint32_t last_sum, clicked_sum;
     static uint64_t still_since, clicked_at;
+    static int asked;                    /* (how often the last spell has been clicked) */
     int kind = auto_kind();
     uint64_t now = SDL_GetTicks64();
     if (kind < 0 || (own_window && kind != PICK_SPELLS)) return;
@@ -704,6 +705,14 @@ static void pick_autoclick(const uint8_t *live)
             /* (still saying it is learned: much longer on a busy computer, so only a window that looks as it did
              * at the click is given up on so soon) */
             if (now - clicked_at < (sum == clicked_sum ? 4000 : 15000)) return;
+            /* (the game missed the click, as when the computer stood still for a moment: asked again, three times at most.
+             * Given up on after one, every pick was left to the player to make once more, 28 December 2026) */
+            if (asked < 3) {
+                asked++; clicked_at = now; clicked_sum = sum;
+                auto_x = cx; auto_y = cy; auto_seq++;
+                if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] DONE: %s %d clicked again\n", kind == PICK_POWERS ? "power" : "spell", clicked);
+                return;
+            }
             if (getenv("DS_TRACE_PICKS")) fprintf(stderr, "[picks] DONE: spell %d never taken\n", clicked);
             auto_next[kind] = kept_n[kind];            /* (never taken: the player's from here) */
         }
@@ -750,6 +759,7 @@ static void pick_autoclick(const uint8_t *live)
     clicked_kind = kind;
     clicked_at = now;
     clicked_sum = sum;
+    asked = 1;
 }
 
 int wide_creation_autoclick(int *x, int *y, int *press)
