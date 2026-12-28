@@ -34,7 +34,7 @@ static uint32_t draw(const uint8_t *live,int listed,int scroll,int ms,int x,int 
     if (scroll) windows.boxes[windows.count++]=over_board.boxes[over_board.count++]=SCROLL;
     if (listed) windows.boxes[windows.count++]=(PanelRect){0,0,320,200};
     memset(dst,0,sizeof dst);
-    wide_screen_draw(dst,palette,live,NULL,before,before);
+    wide_screen_draw(dst,palette,live,NULL,before,before,NULL);
     return dst[(WINDOW_TOP+y*WINDOW_SCALE+2)*1920+WINDOW_LEFT+x*WINDOW_SCALE+2]&0xffffff;
 }
 

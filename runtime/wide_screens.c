@@ -1808,7 +1808,7 @@ static int still_drawn(const WindowStack *stack, const uint8_t *was, const uint8
 {
     static uint8_t mask[64000];
     int same=0, all=0;
-    window_mask(stack,live,NULL,mask);
+    window_mask(stack,live,NULL,NULL,mask);
     for (int i=0;i<64000;i++) if (!mask[i]) {
         all++;
         same+=was[i]==live[i];
@@ -1851,7 +1851,7 @@ static void keep_board(const uint8_t *live, const uint16_t *map, uint64_t now)
 
 enum { TALK_CORNER = 5*CONVERSATION_CORNER };
 void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,const uint8_t *pointer,
-                      const uint16_t *before, const uint16_t *map)
+                      const uint16_t *before, const uint16_t *map, const WindowSteps *steps)
 {
     if (windows.count) {
         static uint8_t mask[64000];
@@ -1877,7 +1877,7 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
             before=under;
         }
         const WindowStack *stack=gone ? &over_board : &windows;
-        window_mask(stack,live,board_shown ? NULL : before,mask);
+        window_mask(stack,live,board_shown ? NULL : before,steps,mask);
         if (before) {
             window_margin(stack,palette,live,mask);
             window_shade(stack,palette,live,mask);
@@ -2175,7 +2175,9 @@ void wide_screen_text(CPU *c,int kind)
         return;
     }
     if (op==1 || op==4) {
-        speech_text[0]=0;
+        /* (a line begun while the box is up may bring no words, as the digging dwarf's in Wake: the game leaves the last
+         * ones in it, and so do we till new ones come) */
+        if (op==4 || !layout.count || !(speaker(top_id) || replies(top_id))) speech_text[0]=0;
         fresh_speech=1;
         return;
     }

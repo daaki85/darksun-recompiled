@@ -837,7 +837,7 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
         live = still;
     } else if (own_window && pick_id == 17500) hold_window(live, pointer, now);
     WindowStack stack = pick_stack();
-    window_mask(&stack, live, have_before ? under : NULL, mask);
+    window_mask(&stack, live, have_before ? under : NULL, NULL, mask);
     /* The window's outline, from its first moments: after each pick the game redraws the box's
      * cut corners (beside its rollers) in other colours, a few pixels of the board that then showed
      * as blocks of colour beside the large window. The outline never changes while it is up. */

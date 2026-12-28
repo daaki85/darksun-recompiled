@@ -4,6 +4,18 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A fight in the map's corner no longer goes on behind the combat log** (both games). In the lower right corner of a map the picture can go no
+farther, and all that happened there lay under the log: the first fight at the Underdark's way in, for one. The log now goes to the left side
+while whoever acts, or the party's leader, stands under it there, and comes back once the map can scroll again. **Dev**: `log_aside`, `in_panel` in
+`runtime/wide.c`; `tests/wide_rim_panel.c`.
+
+**No scraps of the map beside a window** (both games). A tree in the wind, a torch or somebody standing could take their next step in the very picture
+a window opened in, and a bright piece of them stood beside the game menu's frame, away from the real one. **Dev**: `window_steps` in
+`runtime/wide_windows.c` keeps the last six colours of each pixel of the map; `tests/wide_windows.c`.
+
+**The speech box keeps its last words** when a line in the script has none, as the game does. Hadro's digging dwarf (*Wake of the Ravager*) had the game's
+own box instead, drawn wide and torn at its right end. **Dev**: `wide_screen_text` in `runtime/wide_screens.c`.
+
 **A ranger's weapon choice stays when its sphere is picked after it** (creating a character, both games, the wide screen). The mark in WEAPONS went
 away though the choice was kept. **Dev**: `creation_limits` in `runtime/wide_creation.c`; `tests/wide_creation.c`.
 
