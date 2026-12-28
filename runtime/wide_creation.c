@@ -147,6 +147,11 @@ int creation_window(unsigned id)
     return (id >= 3011 && id <= 3013) || (id >= 19503 && id <= 19505);
 }
 
+int pick_window(unsigned id)
+{
+    return (id >= 17500 && id <= 17502) || id == 3021 || id == 3090;
+}
+
 int creation_covering(unsigned id, int x, int y, int w, int h)
 {
     return !creation_window(id) && x <= 0 && y <= 10 && x + w >= 320 && h >= 180;
@@ -184,7 +189,7 @@ static unsigned game_ds;
 static PanelRect pick_box;
 static void board_weapons_clear(CPU *cpu);
 static unsigned board_weapons_at(CPU *cpu);
-static unsigned pick_id;   /* (which: 17500 spells, 17501 powers, 3021 weapon specs) */
+static unsigned pick_id;   /* (which: 17500 spells, 17501 powers, 3021 weapon specs, 3090 a ranger's species enemy) */
 static const CreationEntry *picked;
 static char *index_data;
 static const CreationEntry *shown[3], *race_shown;
@@ -330,7 +335,7 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
         }
         /* A new character's spells, powers or weapon specs, after DONE (on top, or anywhere in
          * the list while the game redraws it) */
-        if (!picking && ((id >= 17500 && id <= 17502) || id == 3021)) {
+        if (!picking && pick_window(id)) {
             int x = (int16_t)mem_read16(cpu, seg, off + 0x96), y = (int16_t)mem_read16(cpu, seg, off + 0x98);
             int w = (int16_t)mem_read16(cpu, seg, off + 0xbe), h = (int16_t)mem_read16(cpu, seg, off + 0xc0);
             if (x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 320 && y + h <= 200) {
@@ -837,7 +842,10 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
         live = still;
     } else if (own_window && pick_id == 17500) hold_window(live, pointer, now);
     WindowStack stack = pick_stack();
-    window_mask(&stack, live, have_before ? under : NULL, NULL, mask);
+    /* (the mod's own two are whole rectangles: black at their edge over a black letter of the board is no cut corner,
+     * and the species enemy's window showed a hole there, 28 December 2026) */
+    int whole = pick_id == 3021 || pick_id == 3090;
+    window_mask(&stack, live, have_before && !whole ? under : NULL, NULL, mask);
     /* The window's outline, from its first moments: after each pick the game redraws the box's
      * cut corners (beside its rollers) in other colours, a few pixels of the board that then showed
      * as blocks of colour beside the large window. The outline never changes while it is up. */

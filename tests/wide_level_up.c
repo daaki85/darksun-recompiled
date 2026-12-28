@@ -62,6 +62,7 @@ int main(void)
         check(&cpu, rav, 17501, (PanelRect){65,41,189,117});
         check(&cpu, rav, 17502, (PanelRect){65,41,189,117});
         check(&cpu, rav, 3021, (PanelRect){60,9,200,182});
+        check(&cpu, rav, 3090, (PanelRect){72,26,176,148});
     }
     puts("wide level-up window tests passed");
     return 0;
