@@ -172,5 +172,23 @@ int main(void)
     assert(mask[72*320+102]);
     for (int step = 50; step < 50+WINDOW_STEPS; step++) { memset(map, step, sizeof map); window_steps(&steps, map); }
     assert(steps.count[0] == WINDOW_STEPS && steps.colour[0][0] == 49+WINDOW_STEPS && steps.colour[WINDOW_STEPS-1][0] == 50);
+
+    /* The inventory in the list before it is drawn: the last picture stays until it is, whole or in pieces, but not
+     * for ever, and only as it opens. */
+    static WindowFill fill;
+    static uint8_t whole[64000];
+    for (int i = 0; i < 64000; i++) map[i] = i%7, whole[i] = 100 + i%5;
+    assert(!window_filling(&fill, map, 0, 1));
+    assert(window_filling(&fill, map, 1, 1000) && window_filling(&fill, map, 1, 700000));
+    memcpy(live, map, sizeof live);
+    memcpy(live, whole, 30000);
+    assert(window_filling(&fill, live, 1, 800000));
+    assert(!window_filling(&fill, whole, 1, 810000));
+    assert(!window_filling(&fill, map, 1, 820000));                         /* (open, whatever it shows) */
+    window_filling(&fill, map, 0, 900000);
+    assert(window_filling(&fill, live, 1, 910000) && window_filling(&fill, live, 1, 1000000));
+    assert(!window_filling(&fill, live, 1, 910000+WINDOW_FILL_STILL_US));   /* (drawn, much of it in the map's colours) */
+    window_filling(&fill, map, 0, 2000000);
+    assert(window_filling(&fill, map, 1, 2100000) && !window_filling(&fill, map, 1, 2100000+WINDOW_FILL_US));
     return 0;
 }

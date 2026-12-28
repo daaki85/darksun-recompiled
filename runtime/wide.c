@@ -2894,7 +2894,7 @@ static int wide_background(uint32_t *rgba, int window)
         SDL_UnlockMutex(lock);
         return -1;
     }
-    if (between_maps(screen, modal)) {
+    if (between_maps(screen, modal) || wide_screen_filling(picture.pixels, host_us())) {
         SDL_UnlockMutex(lock);
         return -1;
     }

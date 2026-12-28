@@ -890,6 +890,12 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
 }
 
 int wide_screen_inventory(void) { return top_id==INVENTORY_WINDOW; }
+/* The inventory is in the game's list, and not drawn yet (a tenth of a second and more on a slow computer). NOW: host_us(). */
+int wide_screen_filling(const uint8_t *live, uint64_t now)
+{
+    static WindowFill fill;
+    return window_filling(&fill,live,base_id==INVENTORY_WINDOW || base_id==ITEM_WINDOW,now);
+}
 int wide_screen_open(void) { return layout.count!=0; }
 int wide_screen_plain(void) { return windows.count!=0 && !look_box.w; }
 /* The talk boxes are wider than the game's, but their controls (the arrows, MORE) keep the

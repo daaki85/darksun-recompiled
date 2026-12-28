@@ -17,6 +17,26 @@ void window_steps(WindowSteps *steps, const uint8_t *live)
     }
 }
 
+int window_filling(WindowFill *fill, const uint8_t *live, int open, uint64_t now)
+{
+    if (!open) {
+        memcpy(fill->before, live, sizeof fill->before);
+        fill->waits = 1;
+        fill->since = 0;
+        return 0;
+    }
+    if (!fill->waits) return 0;
+    if (!fill->since) fill->since = fill->changed = now;
+    else if (memcmp(fill->last, live, sizeof fill->last)) fill->changed = now;
+    memcpy(fill->last, live, sizeof fill->last);
+    int left = 0;
+    for (int i = 0; i < 64000; i++) left += fill->before[i] == live[i];
+    /* (a colour or two are the same by chance in any two pictures: under a twentieth, the window is whole) */
+    int most = 10*left > 9*64000, some = 20*left > 64000;
+    fill->waits = now - fill->since < WINDOW_FILL_US && (most || (some && now - fill->changed < WINDOW_FILL_STILL_US));
+    return fill->waits;
+}
+
 static int step_before(const WindowSteps *steps, int i, uint8_t colour)
 {
     for (int k = 0; steps && k < steps->count[i]; k++) if (steps->colour[k][i] == colour) return 1;

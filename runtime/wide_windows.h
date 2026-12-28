@@ -41,6 +41,17 @@ void window_mask(const WindowStack *stack, const uint8_t *live, const uint16_t *
  * is the map, changed since the last picture without a window (a body that flashed as it was clicked). */
 void window_margin(const WindowStack *stack, const uint32_t *palette, const uint8_t *live, uint8_t *mask);
 
+/* A window that fills the game's screen, the inventory, is in the game's list before it is drawn: the map, or whatever
+ * was up, shows in it for a moment, in pieces. 1 while LIVE, the picture with the window in the list (OPEN), is still
+ * mostly the last one without it, or is part of each and still changing; never for longer than WINDOW_FILL_US. */
+enum { WINDOW_FILL_US = 1000000, WINDOW_FILL_STILL_US = 150000 };
+typedef struct {
+    uint8_t before[64000], last[64000];
+    uint64_t since, changed;
+    int waits;
+} WindowFill;
+int window_filling(WindowFill *fill, const uint8_t *live, int open, uint64_t now);
+
 /* The games' black drop shadow in MASK (round the boxes, and inside the top one's right and bottom sides) marked 2:
  * a shade over the wide map, where a block of black belonged to the 4:3 screen. */
 void window_shade(const WindowStack *stack, const uint32_t *palette, const uint8_t *live, uint8_t *mask);
