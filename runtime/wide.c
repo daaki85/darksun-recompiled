@@ -1049,16 +1049,19 @@ static int place_for(int x, int y, int *to_x, int *to_y)
 }
 
 /* The same for what the game shows with its view at X, Y: the middle of the view, when it has MOVED that there (a shot, a
- * blow, a script's scene), and whoever acts or leads, if they are in it. */
+ * blow, a script's scene), and whoever acts or leads, if they are in it. Or just outside it: a walk by the keys with the
+ * pointer resting on the top line of the view takes the view a step at a time, the leader half a square above it all the
+ * way, and the party walked out of the picture (28 December 2026). */
 static int whose_turn(void);
 static int go_there(CPU *cpu, int x, int y, int moved, int *to_x, int *to_y)
 {
+    enum { BESIDE = 32 };       /* (two squares) */
     Things g = things(cpu);
     unsigned who = whose_turn() & 0xFFFF;
     if (who < (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX) && thing_rest(g, who).how != THING_NOWHERE) {
         ThingPlace p = thing_place(g, who);
         int px = p.x + p.w/2, py = p.y - (int8_t)mem_read8(cpu, ds, thing_at(g, who) + (ravager ? 0x0E : 0x0D)) + p.h/2;
-        if (px >= x && py >= y && px < x+320 && py < y+200) {
+        if (px >= x-BESIDE && py >= y-BESIDE && px < x+320+BESIDE && py < y+200+BESIDE) {
             if (place_for(px, py, to_x, to_y)) return 1;
             log_aside(px, py);
         }

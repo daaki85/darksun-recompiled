@@ -867,7 +867,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
                 board_up=1;
                 board_top|=!i;
             }
-            picks_up|=(each.id>=17500 && each.id<=17502) || each.id==3021;
+            picks_up|=pick_window(each.id);
             if (!board_up) {
                 over_board.bare[over_board.count]=windows.bare[windows.count];
                 over_board.over_hud[over_board.count]=windows.over_hud[windows.count];

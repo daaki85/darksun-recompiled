@@ -329,6 +329,15 @@ static void scrolled_apart(void)
     /* somebody at the map's own edge: the picture can show them no better */
     assert(spot_seen(800, 0, left+100, 10) == 2 && spot_seen(800, 1368, left+100, 1560) == 2);
     memset(map.ui, 0, sizeof map.ui);
+
+    /* the leader over the picture's top, a step above the game's own view as well: the picture goes to them; not to one who is
+     * far from that view, which the game shows for something else */
+    unsigned who = thing_at(things(&cpu), whose_turn() & 0xFFFF);
+    mem_write8(&cpu, DATA, who, 0x10);
+    mem_write8(&cpu, DATA, who+(ravager ? 0x13 : 0x12), 16); mem_write8(&cpu, DATA, who+(ravager ? 0x14 : 0x13), 34);
+    mem_write16(&cpu, DATA, who+3, left+300); mem_write16(&cpu, DATA, who+5, top-60);
+    assert(go_there(&cpu, left+200, top-60+17+8, 0, &to_x, &to_y) && spot_seen(to_x, to_y, left+308, top-43) == 2);
+    assert(!go_there(&cpu, left+200, top+100, 0, &to_x, &to_y));
 }
 
 int main(void)
