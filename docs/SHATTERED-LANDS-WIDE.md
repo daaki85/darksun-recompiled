@@ -208,6 +208,8 @@ does everything when the map moves. It takes no time of the game's, and the wind
 draws without a graphics card (nine figures in view). `DS_WIDE_EASE=0` shows each step at once. Test: `tests/wide_ease.c`.
 The marks (what the game draws on its live page alone, `take_overlay`: a blow's burst with its damage, a missile) are never eased, though they lie over
 such a figure (`mark_index`, `world_pixel`): eased, a burst of 0.4 seconds took 0.2 to come. Test: `burst_over_breathing` in `tests/wide_rest.c`.
+Nor is a lasting spell's area (`publish_areas`: the draw list's copies, flag 20h): Storm of Vengeance's bolts were gray from the box of a breathing
+figure down.
 
 The tick redraws, and the zoom's redraw at rest, run only while the game's
 own code runs outside its interrupts (`bios_game_level`). With the Obsidian

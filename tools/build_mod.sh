@@ -45,15 +45,18 @@ python3 tools/build_image.py "$MOD/dos/$EXE" --out build/$B --args "$ARGS" --tsr
 # The entry-point lists depend on the helper's release (the helper and the overlays above the
 # video memory move with it): what a run found is kept above the video memory only for the same
 # helper (entries/<build>-<md5>, tools/entries.sh), and the plain game's list below it is merged in
-# (its code is the same; a routine the plain game reached is one the mod's game will).
+# (its code is the same; a routine the plain game reached is one the mod's game will). Overlays that lie
+# below the video memory move with the helper too: this build's own old entries stop at the first of them
+# (kept past it, 2026-12-28, they fell inside instructions and the program didn't link).
 python3 -c "
-import os, hashlib
+import json, os
 m='build/$B/misses.txt'; i='build/$B/inside.txt'
-keep=set(x for x in open(m).read().split() if int(x,16) < 0xA0000) if os.path.exists(m) else set()
+floor=min([0xA0000]+[x['seg']*16 for x in json.load(open('build/$B/layout.json'))['modules'] if x['seg'] is not None])
+keep=set(x for x in open(m).read().split() if int(x,16) < floor) if os.path.exists(m) else set()
 if os.path.exists('build/$G/misses.txt'): keep |= set(x for x in open('build/$G/misses.txt').read().split() if int(x,16) < 0xA0000)
 open(m,'w').write('\n'.join(sorted(keep, key=lambda x: int(x, 16)))+'\n')
 if os.path.exists(i):
-    lines=[l for l in open(i).read().splitlines() if l.split() and int(l.split()[0],16) < 0xA0000]
+    lines=[l for l in open(i).read().splitlines() if l.split() and int(l.split()[0],16) < floor]
     open(i,'w').write(''.join(l+'\n' for l in lines))"
 # ... and its overlays' entries too, moved to where the mod's build has each module (the helper
 # before them moves them up; one of Wake of the Ravager's goes below the video memory)
