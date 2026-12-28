@@ -28,10 +28,6 @@ by a number key ended the game. No released version had it. **Dev**: `jump_table
 
 ## 0.3.1 alpha (27 December 2026; for Obsidian Edition 3.0.1)
 
-**Words before a new speaker's face stay in the wide talk box** (both games). A script often prints a line and puts up the next speaker's face at once,
-"You give her the coins, and" before the seller says the rest. The wide box dropped the first words, which the game keeps in its own. 39 places in
-the two games' talks do it. **Dev**: `wide_screen_text` in `runtime/wide_screens.c`; `tests/wide_speech.c`.
-
 **The build question comes at once** (both games, with the Obsidian Edition 3.0.1). At a first start, or the first after an update, the
 mod's Loader made all its copies of the game's files before this program came up and asked to build. Now the question comes first, and
 the build runs while the Loader makes the rest: the question after two seconds in place of 18 on our computer for *Shattered Lands*, five in place of
@@ -69,8 +65,8 @@ armor class to a number that it sets only for a creature under one kind of effec
 mended it in both games; the games without the mod have the same now, *Shattered Lands* too. Each game is built once more. **Dev**: `ac_limit` in
 `tools/build_image.py`, `DS_BUILD_CODE` 2; `tests/unit/test_ac_limit.py`.
 
-**Fixed** (Obsidian Edition #1863). The start screen ignores malformed release numbers, including a fourth number,
-extra text after the version and leading zeroes. A bad answer no longer hides the Loader's own check.
+**The line about a newer version** (Obsidian Edition #1863). The start screen takes no notice of a release number that isn't written properly, such as one
+with a fourth part, extra text after it or leading zeroes. Such an answer no longer hides the line in the mod's Loader either.
 
 **The Journal, the calendar, the world map and the Keys page** (both games): they show the game's own pointer, where a plain white arrow of the
 computer's stood, and follow a click in the game menu at once. The menu stays until the page is there; the map came back between them, for a
@@ -79,7 +75,7 @@ few seconds on a slow computer. **Dev**: `calendar_awaited`, `point` in `runtime
 
 **Tests**. The standalone BIOS test builds again and checks the wide map's scroll stop and distant pointer lookup.
 
-**Scrolling stops at the map's edge** (both games). Zoomed out, the picture stood still at the map's edge while the game scrolled on unseen, and
+**Scrolling stops at the map's edge** (both games). Zoomed out, the picture stood still at the map's edge while the game scrolled on unseen, so
 scrolling back did nothing for up to a second and a half. Now the map stops there and turns back at once, with the mouse at the window's edge, the right stick
 and the wheel's drag. The middle of the picture's top or foot also scrolls straight up or down near the map's sides. **Dev**: `wide_scroll_stop`,
 `scroll_pass`, `scroll_centre` and `drag_moved` in `runtime/wide.c`, events 16 and 17 of `PORT_WIDE_TEXT`.
