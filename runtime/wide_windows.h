@@ -46,10 +46,10 @@ void window_margin(const WindowStack *stack, const uint32_t *palette, const uint
  * still mostly the last picture without it, or is part of each and still changing; never for longer than WINDOW_FILL_US. */
 enum { WINDOW_FILL_BOXES = 2, WINDOW_FILL_US = 1000000, WINDOW_FILL_STILL_US = 150000 };
 typedef struct {
-    uint8_t before[64000], last[64000];
-    PanelRect boxes[WINDOW_FILL_BOXES], fresh[WINDOW_FILL_BOXES];
+    uint8_t before[64000], last[64000];     /* (before: in each box waited for, the picture as it opened) */
+    PanelRect boxes[WINDOW_FILL_BOXES], fresh[WINDOW_FILL_BOXES];   /* (those of the last call; those waited for) */
     unsigned count, waits;      /* (how many of each) */
-    uint64_t since, changed;
+    uint64_t since[WINDOW_FILL_BOXES], changed;
 } WindowFill;
 int window_filling(WindowFill *fill, const uint8_t *live, const PanelRect *boxes, unsigned count, uint64_t now);
 

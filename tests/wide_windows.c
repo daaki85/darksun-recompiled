@@ -205,5 +205,21 @@ int main(void)
     assert(window_filling(&fill, live, &all, 1, 4300000));
     memset(live, 200, sizeof live);
     assert(!window_filling(&fill, live, &all, 1, 4310000));
+    /* The replies listed while the words' box is half drawn, and drawn first: the words are still waited for. */
+    window_filling(&fill, map, NULL, 0, 5000000);
+    assert(window_filling(&fill, map, talk+1, 1, 5001000));
+    memcpy(live, map, sizeof live);
+    memcpy(live, whole, 29*320);
+    assert(window_filling(&fill, live, talk+1, 1, 5002000) && window_filling(&fill, live, talk, 2, 5003000));
+    memcpy(live + 130*320, whole + 130*320, 60*320);
+    assert(window_filling(&fill, live, talk, 2, 5004000));
+    memcpy(live, whole, 54*320);
+    assert(!window_filling(&fill, live, talk, 2, 5005000));
+    /* The replies gone again before they are drawn: nothing left to wait for. */
+    window_filling(&fill, map, NULL, 0, 6000000);
+    memcpy(live, map, sizeof live);
+    assert(window_filling(&fill, live, talk, 2, 6001000));
+    memcpy(live, whole, 54*320);
+    assert(window_filling(&fill, live, talk, 2, 6002000) && !window_filling(&fill, live, talk+1, 1, 6003000));
     return 0;
 }

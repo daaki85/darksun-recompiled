@@ -32,26 +32,35 @@ static int covered(PanelRect a, const PanelRect *boxes, unsigned count)
 int window_filling(WindowFill *fill, const uint8_t *live, const PanelRect *boxes, unsigned count, uint64_t now)
 {
     PanelRect fresh[WINDOW_FILL_BOXES];
-    unsigned opened = 0;
+    unsigned opened = 0, waits = 0;
     for (unsigned i = 0; i < count; i++) if (!covered(boxes[i], fill->boxes, fill->count)) fresh[opened++] = boxes[i];
-    if (opened) {
-        memcpy(fill->before, fill->last, sizeof fill->before);
-        memcpy(fill->fresh, fresh, sizeof fresh);
-        fill->since = fill->changed = now;
-    } else if (memcmp(fill->last, live, sizeof fill->last)) fill->changed = now;
-    if (opened || !count) fill->waits = opened;
+    if (opened || memcmp(fill->last, live, sizeof fill->last)) fill->changed = now;
+    /* (one waited for from before: until it is drawn, closed, or under a new one) */
+    for (unsigned i = 0; i < fill->waits; i++) {
+        if (!covered(fill->fresh[i], boxes, count) || covered(fill->fresh[i], fresh, opened)) continue;
+        fill->fresh[waits] = fill->fresh[i];
+        fill->since[waits++] = fill->since[i];
+    }
+    for (unsigned i = 0; i < opened && waits < WINDOW_FILL_BOXES; i++) {
+        PanelRect b = fresh[i];
+        for (int y = b.y; y < b.y+b.h; y++) memcpy(fill->before + y*320+b.x, fill->last + y*320+b.x, (size_t)b.w);
+        fill->fresh[waits] = b;
+        fill->since[waits++] = now;
+    }
     fill->count = count;
     if (count) memcpy(fill->boxes, boxes, count * sizeof *boxes);
     memcpy(fill->last, live, sizeof fill->last);
-    int waits = 0;
-    for (unsigned i = 0; i < fill->waits; i++) {
+    fill->waits = 0;
+    for (unsigned i = 0; i < waits; i++) {
         PanelRect b = fill->fresh[i];
         int left = 0, all = b.w*b.h;
         for (int y = b.y; y < b.y+b.h; y++) for (int x = b.x; x < b.x+b.w; x++) left += fill->before[y*320+x] == live[y*320+x];
         /* (some dots are the same by chance in any two pictures: under a twentieth, the box is whole) */
-        waits |= 10*left > 9*all || (20*left > all && now - fill->changed < WINDOW_FILL_STILL_US);
+        if (now - fill->since[i] >= WINDOW_FILL_US ||
+            !(10*left > 9*all || (20*left > all && now - fill->changed < WINDOW_FILL_STILL_US))) continue;
+        fill->fresh[fill->waits] = b;
+        fill->since[fill->waits++] = fill->since[i];
     }
-    if (!waits || now - fill->since >= WINDOW_FILL_US) fill->waits = 0;
     return fill->waits != 0;
 }
 
