@@ -1255,7 +1255,10 @@ static void light_world(CPU *cpu, int left, int top)
      * below the picture's top, a thing), then the helpers' radii and tables
      * (light_sizes.inc's LIGHT_SIZE_TABLES: 15 and 15), then DARK and the
      * dark's three radii, COOL (a helper that has kinds 7 and 8), the dark's
-     * three tables from the ninth on. */
+     * three tables from the ninth on. A profile's kind has three marks in its top
+     * bits, not for drawing (LIT_BITS there): the thing stands in a light, or in
+     * magical darkness, or sees by night. */
+    enum { LIGHT_MARKS = 0xE0 };
     enum { CONTINUAL = 3-1, DARKNESS = 6-1, COOL_TORCH = 7-1, COOL_LANTERN = 8-1, KINDS = 8, DARK_PAGE = 9 };
     const uint8_t *equipment = table + 1536;
     const uint8_t *world = equipment + 4, *profiles = world + 5, *sizes = profiles + 640;
@@ -1305,7 +1308,7 @@ static void light_world(CPU *cpu, int left, int top)
         cy[found++] = (int16_t)mem_read16(cpu, seg, record+2) - top - 8;
     }
     for (unsigned t = 0; world_on && t < 320; t++) {
-        unsigned k = profiles[2*t] & 0x3F;   /* (the top bits: the thing stands in a light, or in the dark) */
+        unsigned k = profiles[2*t] & ~LIGHT_MARKS;
         if (!k || k > (unsigned)kinds) continue;
         unsigned at_thing = thing_at(things(cpu), t);
         if (ravager && mem_read8(cpu, ds, at_thing) == 0xFF) continue;
