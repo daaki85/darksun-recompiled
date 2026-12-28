@@ -205,7 +205,7 @@ class Choice(unittest.TestCase):
                     command = [self.exe, '--game', self.games[MOD[tag][0]], '--cd', self.root / f'mod-{tag}', '--headless']
                     # (a Loader of its own, which can end first)
                     loader = subprocess.Popen([sys.executable, '-c', 'import os, subprocess, sys, time\n'
-                                               'os.environ["DS_LOADER_FILES"] = f"{os.getpid()}:{sys.argv[1]}"\n'
+                                               'os.environ["DS_LOADER_START"] = f"{os.getpid()}:{sys.argv[1]}"\n'
                                                'p = subprocess.Popen(sys.argv[3:], stderr=open(sys.argv[2], "wb"))\n'
                                                'print(p.pid, flush=True)\nsys.stdin.read()\n', files, log, *command],
                                               cwd=self.root, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
@@ -215,6 +215,11 @@ class Choice(unittest.TestCase):
                         self.assertTrue((self.root / 'build' / tag / 'game.so').exists())
                         time.sleep(.3)
                         self.assertNotIn(b'files: ', log.read_bytes())
+                        self.assertEqual((self.root / 'files-answer').read_bytes(), b'G')  # (the game will be played)
+                        if word == b'R':  # (made again by the Loader, once something took it away)
+                            files.unlink()
+                            time.sleep(.3)
+                            self.assertNotIn(b'files: ', log.read_bytes())
                         if word:
                             files.write_bytes(word)
                         else:
@@ -230,6 +235,19 @@ class Choice(unittest.TestCase):
                             os.kill(pid, 9)
                         loader.kill()
                         loader.communicate()
+
+    def test_the_loader_is_told_that_a_build_alone_plays_nothing(self):
+        for tag in MOD:
+            for built in (False, True):
+                with self.subTest(tag=tag, built=built):
+                    self.mod(tag, b'steady', b'helper 1')
+                    answer = self.root / 'files-answer'
+                    answer.unlink(missing_ok=True)
+                    (self.root / 'files').write_bytes(b'?')
+                    subprocess.run([self.exe, '--game', self.games[MOD[tag][0]], '--cd', self.root / f'mod-{tag}', '--headless',
+                                    '--build-only', '--build-yes'], cwd=self.root, check=True, timeout=60, capture_output=True,
+                                   env=dict(os.environ, DS_LOADER_START=f"{os.getpid()}:{self.root / 'files'}"))
+                    self.assertEqual(answer.read_bytes(), b'N')
 
     def until(self, there):
         end = time.monotonic() + 30

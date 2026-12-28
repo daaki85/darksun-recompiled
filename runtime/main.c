@@ -2014,6 +2014,7 @@ int main(int argc, char **argv)
       }
       if (g_cd_dir && g_game->variant[0] && !headless) keep_loaders_other_game(!strcmp(g_game->tag, "ds2o"));
     }
+    if (build_only && !loader_told(0)) return 1;
     { int linked = 0;
       for (int i = 0; i < g_nbuiltin_games; i++) if (g_builtin_games[i] == g_game) linked = 1;
       if (!linked) {                          /* a release's game: its module, made first if need be */
@@ -2039,6 +2040,7 @@ int main(int argc, char **argv)
           g_build_dir = strdup(mine);
       } else if (rebuild) fprintf(stderr, "[main] %s is linked into this program: --rebuild does nothing (tools/build_all.sh)\n", g_game->tag);
       if (build_only) { fprintf(stderr, "[main] %s is built\n", g_game->title); return 0; } }
+    if (!loader_told(1)) return 1;               /* (a game built already, which nothing was asked about) */
     if (loader_files_wait() < 0) return 1;       /* (the Loader has said why, or its window was closed) */
     if (!setup_saves(g_game->tag, headless)) return 1;
     char build_rel[64], cd_rel[1500];

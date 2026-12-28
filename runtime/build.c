@@ -6,6 +6,7 @@
 #include "runtime.h"
 #include "dsmodule.h"
 #include "build.h"
+#include "loader_files.h"
 #include "new_release.h"
 #include "game_files.h"
 #include <dirent.h>
@@ -872,6 +873,7 @@ static const GameDesc *build_module_impl(const GameDesc *g, int headless, int fo
     int playable = kept_game || (usable && !stale && !program && !text && (more || force) && compare == dir);
     int answer = ask(headless, g, msg, playable ? "Just launch" : "Not now");
     if (answer == 2) g_build_both_chosen = 1;
+    if ((answer || playable) && !loader_told(answer != 2)) { if (kept_game) module_unload(kept_game); return NULL; }
     if (!answer) {
         if (kept_game) {                          /* (the second slot matches today's files: play that one, not the first slot's) */
             fprintf(stderr, "[main] %s: played as built (second slot), without the routines it missed\n", g->title);
