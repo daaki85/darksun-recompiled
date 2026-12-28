@@ -2,7 +2,7 @@
 
 What changed, newest first. The dates are the commits'.
 
-## Unreleased
+## 0.3.2 alpha (for Obsidian Edition 3.0.2)
 
 **The inventory and a talk's boxes open whole** (both games, the wide screen). The games put a window in their list before they have drawn it, so for
 a moment, longer on a slow computer, pieces of the map stood in it: half the inventory, or the portrait's place in a talk. The last picture now stays
