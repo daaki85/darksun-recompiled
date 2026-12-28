@@ -9,7 +9,7 @@ Shattered Lands' colors at midnight. The wide map now works out each dot's light
 dark, and the light of a torch, a brazier or a lantern fades out softly. **Full color light** on the Loader's Options tab switches it off. **Dev**:
 `runtime/wide_light.h`, `DS_WIDE_LIGHT=0`; `tests/wide_light.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification).
 
-## 0.3.2 alpha (for Obsidian Edition 3.0.2)
+## 0.3.2 alpha (28 December 2026; for Obsidian Edition 3.0.2)
 
 **The inventory and a talk's boxes open whole** (both games, the wide screen). The games put a window in their list before they have drawn it, so for
 a moment, longer on a slow computer, pieces of the map stood in it: half the inventory, or the portrait's place in a talk. The last picture now stays
