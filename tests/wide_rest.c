@@ -109,7 +109,7 @@ static void burst_over_breathing(void)
     picture.eased_count = 1;
     picture.eased[0].box = (Box){ world_left+x-8, world_top+y-8, world_left+x+8, world_top+y+8 };
     picture.eased[0].ms = 200;
-    #define SHOWN_IN(ms) (clock_us += (ms)*1000, ease_figures(), world_pixel(x, y, pal, live_page, nowhere, 1))
+    #define SHOWN_IN(ms) (clock_us += (ms)*1000, ease_figures(), world_pixel(x, y, pal, live_page, nowhere, 1, 0))
     SHOWN_IN(16); SHOWN_IN(300);
     assert(SHOWN_IN(16) == pal[SKIN]);
     overlay[I] = 1; overlay_colour[I] = BURST;
