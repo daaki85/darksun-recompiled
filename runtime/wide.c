@@ -1309,7 +1309,7 @@ static inline int dot_number(int x, int y, int full)
 static const uint32_t *all_colors(const uint32_t *pal, uint32_t *all)
 {
     static uint32_t home[256], steady[256];
-    int known = ravager && own_palette(home, steady);
+    int known = own_palette(home, steady);
     memcpy(all, pal, 256*sizeof *all);
     memcpy(all + OWN_FIRST, pal, 256*sizeof *all);
     memcpy(all + LIFT_FIRST, pal, 256*sizeof *all);
@@ -1317,7 +1317,7 @@ static const uint32_t *all_colors(const uint32_t *pal, uint32_t *all)
     unsigned most = 0;
     for (int i = 0; i < 256; i++) for (int at = 0; at < 24; at += 8) if ((pal[i] >> at & 255) > most) most = pal[i] >> at & 255;
     all[SOFT_WHITE] = 0xFF000000 | most*0x010101u;
-    lifted = known && lift_on && one_picture && !live_fallback;
+    lifted = known && ravager && lift_on && one_picture && !live_fallback;
     if (!known) return all;
     OwnFade fade = own_fade(steady, pal);
     for (int i = 0; i < 256; i++) all[OWN_FIRST + i] = own_fade_color(&fade, home[i]);

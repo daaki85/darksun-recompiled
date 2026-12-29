@@ -437,10 +437,12 @@ void wide_vga_own(int seg, uint32_t *marks)
 {
     unsigned base = (seg - 0xA000) * 16u;
     for (int i = 0; i < 64000; i++) marks[i] = own[i & 3][base + (i >> 2)];
-    /* (the magic items the game drew by itself) */
+    /* (the magic items and the colors of their own of what the game drew by itself) */
     if (work_shines && !work_inked) for (int i = 0; i < 64000; i++) {
         uint16_t ink = ink_of(work_ink[i & 3][base + (i >> 2)], work.plane[i & 3][base + (i >> 2)]);
-        if (ink >= SHINE_FIRST && !(marks[i] & (OWN_NUMBER | SOFT_ALL))) marks[i] = (marks[i] & OWN_FIGURE) | shine_mark(ink - SHINE_FIRST);
+        if (!ink || marks[i] & (OWN_NUMBER | SOFT_ALL)) continue;
+        if (ink >= SHINE_FIRST) marks[i] = (marks[i] & OWN_FIGURE) | shine_mark(ink - SHINE_FIRST);
+        else if (ink >= OWN_FIRST && ink < LIFT_FIRST) marks[i] = (marks[i] & OWN_FIGURE) | OWN_NUMBER | (ink & 255u);
     }
 }
 

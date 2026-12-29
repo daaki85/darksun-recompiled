@@ -1,6 +1,7 @@
 /* Pictures with colors of their own (own_colors.c): what the mod brings into Wake of the Ravager from Shattered Lands was drawn for
  * that game's 256 colors, and the sequel's own 256 have few of them. The Loader keeps what each frame looked like at home
- * beside the game's files, and the wide map shows those colors in place of the nearest ones. */
+ * beside the game's files, and the wide map shows those colors in place of the nearest ones. The mod's figures in Shattered Lands can
+ * have colors that neither game has, told the same way. */
 #ifndef OWN_COLORS_H
 #define OWN_COLORS_H
 #include <stdint.h>
@@ -12,8 +13,9 @@
  * area's own from 512 on where the map is lighter (wide_lift.h). */
 enum { OWN_NUMBER = 0x100, OWN_AREA = 0x200, /* 0x4000: MARK_SHINE (shines.h) */ OWN_FIGURE = 0x8000, OWN_FIRST = 256, LIFT_FIRST = 512, OWN_ALL = 768 };
 
-/* A number that changes when the file has gained frames; it is looked at four times a second at most. */
-unsigned own_news(void);
+/* A number that changes when the running game's file (SEQUEL: Wake of the Ravager's two) has gained frames; it is looked at four times a
+ * second at most. */
+unsigned own_news(int sequel);
 /* The CRC-32 of a frame's size and its unpacked numbers, by which the Loader's files name it. */
 uint32_t own_crc(const uint8_t *pixels, unsigned w, unsigned h);
 /* The own numbers of the frame of W by H dots whose unpacked numbers are PIXELS, or NULL; they stay where they are. */

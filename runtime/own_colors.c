@@ -2,7 +2,7 @@
  * Loader keeps beside its copies of the game's files, drive D: (the mod's dsloader/owncolors.py): "OWNCOL1" and a zero, the palette (256 times red, green, blue), the
  * area's numbers that never change (256 times 1 or 0, red, green, blue), then a record for each frame:
  * the CRC-32 of its width, height and unpacked numbers, the width and height (16 bits each), and a byte for each dot. A figure dressed
- * anew while the game runs adds records at the end of OWNCOLOR.DAT. */
+ * anew while the game runs adds records at the end of OWNCOLOR.DAT. Shattered Lands has one such file, OWNHOME.DAT. */
 #include "own_colors.h"
 #include "runtime.h"
 #include <stdio.h>
@@ -77,11 +77,14 @@ static void read_more(const char *name, int which)
     fclose(f);
 }
 
-unsigned own_news(void)
+unsigned own_news(int sequel)
 {
     static uint64_t next;
     uint64_t now = host_us();
-    if (now >= next) { read_more("D:OWNCOLOR.DAT", 0); read_more("D:OWNSCRN.DAT", 1); next = now + 250000; }
+    if (now < next) return news;
+    next = now + 250000;
+    read_more(sequel ? "D:OWNCOLOR.DAT" : "D:OWNHOME.DAT", 0);
+    if (sequel) read_more("D:OWNSCRN.DAT", 1);
     return news;
 }
 

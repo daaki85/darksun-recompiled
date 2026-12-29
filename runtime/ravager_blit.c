@@ -43,7 +43,7 @@ static int sequel(void) { return !strncmp(g_game->tag, "ds2", 3); }
 static Sprite *with_own(Sprite *sprite)
 {
     if (!sprite) return sprite;
-    unsigned news = sequel() ? own_news() : 0, shine_news;
+    unsigned news = own_news(sequel()), shine_news;
     int shines = shines_known(sequel(), &shine_news);
     if ((sprite->own || sprite->news == news) && sprite->shine_news == shine_news) return sprite;
     const uint8_t *numbers = sprite->data+sprite->length;
@@ -207,7 +207,7 @@ static void mark_blit(CPU *c, unsigned handle)
 {
     uint32_t home[256], steady[256];
     static int known;
-    if (sequel() && !known) { own_news(); known = own_palette(home, steady); }
+    if (!known) { own_news(sequel()); known = own_palette(home, steady); }
     if (!known && !shines_known(sequel(), NULL)) return;
     unsigned gfx = g_game->entry_cs + (sequel() ? 0xBF3 : 0x980), whole = handle, limit;
     for (int i = 0; i < 8 && whole < 256 && mem_read16(c,gfx,(uint16_t)(0xC04+2*whole)) & 0x40; i++) whole = mem_read16(c,gfx,(uint16_t)(4+2*whole)) / 2;
@@ -267,7 +267,7 @@ unsigned see_through_dot(CPU *c, int x, int y, int again)
     if (arg[4] & 1) col = (int)sprite->width-1-col;
     if (col < 0 || row < 0 || col >= (int)sprite->width || row >= (int)sprite->height) return 0;
     unsigned dot = (unsigned)row*sprite->width + (unsigned)col;
-    unsigned number = sprite->data[sprite->length + dot], mine = sequel() && sprite->own ? sprite->own[dot] : 0;
+    unsigned number = sprite->data[sprite->length + dot], mine = sprite->own ? sprite->own[dot] : 0;
     return number && mine ? OWN_FIRST + mine : number;
 }
 
@@ -275,7 +275,7 @@ unsigned see_through_dot(CPU *c, int x, int y, int again)
 int ravager_blit(CPU *c)
 {
     unsigned handle = mem_read16(c, c->ss, c->sp+4);
-    if (wide_vga_inked() || (wide_drawing && shines_known(sequel(), NULL))) mark_blit(c, handle);
+    if (wide_vga_inked() || wide_drawing) mark_blit(c, handle);
     if (!wide_drawing || !sequel()) return 0;
     int drawn = 0;
     unsigned base = 0, index = 0;
