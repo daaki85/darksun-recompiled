@@ -1198,7 +1198,7 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
         for (int i = 0, r = start; i < crop_h; i++, r += step) {
             if (r+dy >= 0 && r+dy < crop_h) {
                 memmove(map.world[r]+x0, map.world[r+dy]+x0+dx, n);
-                if (ravager) memmove(marks[r]+x0, marks[r+dy]+x0+dx, n*sizeof **marks);
+                memmove(marks[r]+x0, marks[r+dy]+x0+dx, n*sizeof **marks);
             }
         }
     }
@@ -1693,8 +1693,8 @@ static void publish_picture(CPU *cpu)
 {
     if (capturing || cine_op) return;
     wide_vga_live(picture.pixels, picture.tags);
-    if (ravager) {
-        static uint8_t inks[64000];
+    {
+        static uint16_t inks[64000];
         wide_vga_live_inks(inks);
         own_shown(picture.pixels, inks, 1);
     }
@@ -2256,12 +2256,13 @@ void wide_flip(CPU *cpu)
     /* Run independently of the timed route. Compare the exact live-centre
      * source against the stock display while the game is stopped at the flip. */
     if (ravager && !failure && getenv("DS_WIDE_CHECK_CENTRE") && !g_game->tsr_cs) {
-        static uint32_t native[640*400], palette[256];
+        static uint32_t native[640*400], palette[SHINE_COLORS];
         static uint8_t source[64000], mask[64000];
         int width, height;
         vga_render(native, &width, &height);
         wide_vga_live(source, mask);
         wide_vga_palette(palette);
+        own_window_colors(palette, palette);
         int differences = 0;
         for (int i = 0; i < 64000; i++) differences += native[i] != palette[source[i]];
         if (width == 320 && height == 200)
@@ -2370,7 +2371,7 @@ static int shop_preview(CPU *cpu,unsigned page_at,unsigned page,recomp_fn prepar
                 call_view(draw,1);
             }
             wide_vga_page(page,pixels);
-            static uint8_t inks[64000];
+            static uint16_t inks[64000];
             wide_vga_page_inks(page,inks);
             own_shown(pixels,inks,0);
         }
@@ -3114,8 +3115,10 @@ static int wide_background(uint32_t *rgba, int window)
         SDL_UnlockMutex(lock);
         return -1;
     }
-    static uint32_t pal[LIFT_FIRST];
+    static uint32_t pal[SHINE_COLORS];
     own_window_colors(picture.palette, pal);
+    shines_now(pal, host_us());
+    shines_window(pal);
     uint8_t *live = picture.pixels, *pointer = picture.tags;
     host_pointer = picture.pointer;
     report_screen = screen;

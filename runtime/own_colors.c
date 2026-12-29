@@ -85,13 +85,18 @@ unsigned own_news(void)
     return news;
 }
 
+uint32_t own_crc(const uint8_t *pixels, unsigned w, unsigned h)
+{
+    const uint8_t size[4] = {(uint8_t)w, (uint8_t)(w >> 8), (uint8_t)h, (uint8_t)(h >> 8)};
+    return crc_of(crc_of(0, size, 4), pixels, (size_t)w*h);
+}
+
 const uint8_t *own_frame(const uint8_t *pixels, unsigned w, unsigned h)
 {
     static int off = -1;
     if (off < 0) { const char *s = getenv("DS_WIDE_OWN"); off = s && !strcmp(s, "0"); }
     if (off) return NULL;
-    const uint8_t size[4] = {(uint8_t)w, (uint8_t)(w >> 8), (uint8_t)h, (uint8_t)(h >> 8)};
-    uint32_t crc = crc_of(crc_of(0, size, 4), pixels, (size_t)w*h);
+    uint32_t crc = own_crc(pixels, w, h);
     for (Frame *r = frames[crc % SLOTS]; r; r = r->next) if (r->crc == crc && r->w == w && r->h == h) return r->own;
     return NULL;
 }
@@ -104,23 +109,24 @@ int own_palette(uint32_t *home, uint32_t *steady)
     return 1;
 }
 
-/* The windows. For each dot of the screen its last numbers with an own one, the newest first; an own number of 0 is no entry. */
+/* The windows. For each dot of the screen its last numbers with an ink of their own, the newest first; an ink of 0 is no entry. */
 enum { SCREEN = 64000, KEPT = 6, ARTS = 8, FAR_OFF = 400 };
-static struct { uint8_t number, own; } kept[SCREEN][KEPT];
-static uint8_t shown_own[SCREEN], shown_number[SCREEN];
+static struct { uint8_t number; uint16_t ink; } kept[SCREEN][KEPT];
+static uint16_t shown_ink[SCREEN];
+static uint8_t shown_number[SCREEN];
 static int strange;              /* (the colors on the screen are no area's: own_window_colors) */
 
 int own_ink(unsigned at, uint8_t number)
 {
     if (strange || at >= SCREEN) return number;
-    if (shown_number[at] == number) return shown_own[at] ? OWN_FIRST + shown_own[at] : number;   /* (it is what stands there now) */
-    for (int k = 0; k < KEPT && kept[at][k].own; k++) if (kept[at][k].number == number) return OWN_FIRST + kept[at][k].own;
+    if (shown_number[at] == number) return shown_ink[at] ? shown_ink[at] : number;   /* (it is what stands there now) */
+    for (int k = 0; k < KEPT && kept[at][k].ink; k++) if (kept[at][k].number == number) return kept[at][k].ink;
     return number;
 }
 
 int own_ink_now(unsigned at, uint8_t number)
 {
-    return !strange && at < SCREEN && shown_own[at] && shown_number[at] == number ? OWN_FIRST + shown_own[at] : number;
+    return !strange && at < SCREEN && shown_ink[at] && shown_number[at] == number ? shown_ink[at] : number;
 }
 
 int own_art_ink(const uint8_t *pixels, unsigned w, unsigned h, unsigned at)
@@ -135,24 +141,24 @@ int own_art_ink(const uint8_t *pixels, unsigned w, unsigned h, unsigned at)
     return !strange && arts[k].own && arts[k].own[at] ? OWN_FIRST + arts[k].own[at] : pixels[at];
 }
 
-void own_shown(const uint8_t *pixels, const uint8_t *own, int live)
+void own_shown(const uint8_t *pixels, const uint16_t *inks, int live)
 {
-    if (live) { memcpy(shown_own, own, SCREEN); memcpy(shown_number, pixels, SCREEN); }
+    if (live) { memcpy(shown_ink, inks, sizeof shown_ink); memcpy(shown_number, pixels, SCREEN); }
     for (int i = 0; i < SCREEN; i++) {
-        if (!own[i] || (kept[i][0].number == pixels[i] && kept[i][0].own == own[i])) continue;
+        if (!inks[i] || (kept[i][0].number == pixels[i] && kept[i][0].ink == inks[i])) continue;
         int k = 0;
-        while (k < KEPT-1 && kept[i][k].own && kept[i][k].number != pixels[i]) k++;
+        while (k < KEPT-1 && kept[i][k].ink && kept[i][k].number != pixels[i]) k++;
         for (; k > 0; k--) kept[i][k] = kept[i][k-1];
         kept[i][0].number = pixels[i];
-        kept[i][0].own = own[i];
+        kept[i][0].ink = inks[i];
     }
 }
 
 void own_window_colors(const uint32_t *pal, uint32_t *all)
 {
-    memcpy(all, pal, 256*sizeof *all);
+    memmove(all, pal, 256*sizeof *all);
     memcpy(all + OWN_FIRST, pal, 256*sizeof *all);
-    strange = 1;
+    strange = have;          /* (without the file only the shines have an ink of their own, and theirs follow PAL) */
     if (!have) return;
     OwnFade fade = own_fade(unchanging, pal);
     float off = 0;

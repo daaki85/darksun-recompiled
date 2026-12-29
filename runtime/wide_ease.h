@@ -41,6 +41,6 @@ static inline uint32_t ease_dot(EaseDot *d, uint32_t to, unsigned ms, uint16_t n
         gone = (uint16_t)(now - d->at);
         if (gone >= ms) { d->ms = 0; return soft_color(pal, to); }
     }
-    return d->ms ? soft_mix(soft_color(pal, d->from), soft_color(pal, to), gone*256/d->ms) : soft_color(pal, to);
+    return d->ms ? color_mix(soft_color(pal, d->from), soft_color(pal, to), gone*256/d->ms) : soft_color(pal, to);
 }
 #endif

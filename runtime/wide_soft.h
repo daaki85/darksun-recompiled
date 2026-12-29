@@ -11,14 +11,16 @@
 #include <stdint.h>
 #include <string.h>
 #include "own_colors.h"
+#include "shines.h"
 
 /* In a mark, and in the same bits of a dot's KEY, its number to show (0 to 767) and what is done to that number's color:
- * SHADE in fifths of a shadow, DUST in eighths of a dot of dust, GHOST the figure's own number (1 to 511: from OWN_FIRST on its picture's own). */
+ * SHADE in fifths of a shadow, DUST in eighths of a dot of dust, GHOST the figure's own number (1 to 511: from OWN_FIRST on its picture's own).
+ * With MARK_SHINE a magic item's shine stands in the bits of DUST and GHOST, which then can't be on it. */
 enum { SHADE_AT = 10, SHADE_ONE = 5, SHADE_MOST = 15, DUST_AT = 16, DUST_ONE = 8, DUST_MOST = 31, GHOST_AT = 22, KEY_NUMBER = 1023 };
 #define SOFT_SHADE ((uint32_t)SHADE_MOST << SHADE_AT)
 #define SOFT_DUST ((uint32_t)DUST_MOST << DUST_AT)
 #define SOFT_GHOST ((uint32_t)511 << GHOST_AT)
-#define SOFT_ALL (SOFT_SHADE | SOFT_DUST | SOFT_GHOST)
+#define SOFT_ALL (SOFT_SHADE | SOFT_DUST | SOFT_GHOST | MARK_SHINE | SHINE_KIND)
 /* After the numbers in a row of colors: what dust goes toward (white, in the row's light). */
 enum { SOFT_WHITE = OWN_ALL, SOFT_COLORS = OWN_ALL + 1 };
 
@@ -35,30 +37,26 @@ static inline void soft_steps(int sequel)
     for (int i = 0; i <= DUST_MOST; i++) soft_dust[i] = (uint16_t)(256*(1 - powf(sequel ? .8f : .55f, (float)i/DUST_ONE)) + .5f);
 }
 
-/* PART 256ths of the way from color A to B, channel by channel. */
-static inline uint32_t soft_mix(uint32_t a, uint32_t b, unsigned part)
-{
-    uint32_t rb = ((a & 0xFF00FF) * (256-part) + (b & 0xFF00FF) * part) >> 8;
-    uint32_t g = ((a & 0x00FF00) * (256-part) + (b & 0x00FF00) * part) >> 8;
-    return 0xFF000000 | (rb & 0xFF00FF) | (g & 0x00FF00);
-}
-
 /* The color of KEY in a row of SOFT_COLORS. */
 static inline uint32_t soft_color(const uint32_t *row, uint32_t key)
 {
     uint32_t color = row[key & KEY_NUMBER];
     if (!(key & SOFT_ALL)) return color;
     unsigned shade = key >> SHADE_AT & SHADE_MOST, dust = key >> DUST_AT & DUST_MOST, ghost = key >> GHOST_AT & 511;
+    int kind = key & MARK_SHINE ? (int)(key >> SHINE_AT & (SHINE_MOST-1)) : -1;
+    if (kind >= 0) dust = ghost = 0;
     if (shade) color = 0xFF000000 | (((color >> 16 & 255)*soft_left[shade][0] << 8) & 0xFF0000) |
                        (((color >> 8 & 255)*soft_left[shade][1]) & 0xFF00) | ((color & 255)*soft_left[shade][2] >> 8);
-    if (dust) color = soft_mix(color, row[SOFT_WHITE], soft_dust[dust]);
-    if (ghost) color = soft_mix(color, row[ghost], 128);
+    if (dust) color = color_mix(color, row[SOFT_WHITE], soft_dust[dust]);
+    if (ghost) color = color_mix(color, row[ghost], 128);
+    if (kind >= 0) color = color_mix(color, shine_color[kind], shine_part[kind]);       /* (a magic light of its own: by night too) */
     return color;
 }
 
 /* MARK of a dot that showed NUMBER, which shade or dust has just changed (AT, ONE, MOST: one of them, as above; TIMES over). */
 static inline uint32_t soft_more(uint32_t mark, uint8_t number, int at, unsigned one, unsigned most, unsigned times)
 {
+    if (mark & MARK_SHINE) mark &= ~(MARK_SHINE | SHINE_KIND);
     unsigned now = (mark >> at & most) + one*times;
     if (!(mark & (OWN_NUMBER | OWN_AREA))) mark = (mark & ~255u) | OWN_AREA | number;
     return (mark & ~((uint32_t)most << at)) | (uint32_t)(now > most ? most : now) << at;
@@ -88,7 +86,7 @@ static inline int soft_only(const SoftPairs *p, uint32_t mark, uint8_t number, u
 {
     /* (the number without them, what one of them makes of it, and what the next makes of that: dust in a shadow, puff over puff) */
     enum { MOST = 24 };
-    uint8_t is[MOST] = {mark & OWN_AREA ? (uint8_t)mark : number};
+    uint8_t is[MOST] = {(mark & (OWN_AREA | MARK_SHINE)) == OWN_AREA ? (uint8_t)mark : number};
     int n = 1;
     for (int i = 0; i < n; i++) for (int k = 0; k < SOFT_PAIRS && n < MOST; k++) {
         uint8_t next = p->to[is[i]][k];

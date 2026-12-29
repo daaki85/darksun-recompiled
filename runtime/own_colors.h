@@ -4,15 +4,18 @@
 #ifndef OWN_COLORS_H
 #define OWN_COLORS_H
 #include <stdint.h>
+#include <stddef.h>
 
 /* A dot's mark on the wide map (32 bits): with OWN_NUMBER the low byte is its number in the pictures' own palette, with OWN_AREA the
  * area's number it had before shade, dust or a see-through figure changed it (wide_soft.h, which has the other bits); neither: the
  * area's color, as drawn. OWN_FIGURE: a person or a creature stands there. Shown, an own number counts from 256, after the area's, and the
  * area's own from 512 on where the map is lighter (wide_lift.h). */
-enum { OWN_NUMBER = 0x100, OWN_AREA = 0x200, OWN_FIGURE = 0x8000, OWN_FIRST = 256, LIFT_FIRST = 512, OWN_ALL = 768 };
+enum { OWN_NUMBER = 0x100, OWN_AREA = 0x200, /* 0x4000: MARK_SHINE (shines.h) */ OWN_FIGURE = 0x8000, OWN_FIRST = 256, LIFT_FIRST = 512, OWN_ALL = 768 };
 
 /* A number that changes when the file has gained frames; it is looked at four times a second at most. */
 unsigned own_news(void);
+/* The CRC-32 of a frame's size and its unpacked numbers, by which the Loader's files name it. */
+uint32_t own_crc(const uint8_t *pixels, unsigned w, unsigned h);
 /* The own numbers of the frame of W by H dots whose unpacked numbers are PIXELS, or NULL; they stay where they are. */
 const uint8_t *own_frame(const uint8_t *pixels, unsigned w, unsigned h);
 /* The pictures' own palette as 0xFFRRGGBB, and the area's numbers that are the same color in every area with that color (0: not
@@ -20,14 +23,14 @@ const uint8_t *own_frame(const uint8_t *pixels, unsigned w, unsigned h);
 int own_palette(uint32_t *home, uint32_t *steady);
 
 /* The windows: the live screen's dot AT (0 to 63999) shown in NUMBER is NUMBER, or its picture's
- * own from OWN_FIRST on. A picture kept from before asks the same: each dot's last few numbers with an own are remembered. */
+ * own from OWN_FIRST on, or its shine (shines.h). A picture kept from before asks the same: each dot's last few numbers with an own are remembered. */
 int own_ink(unsigned at, uint8_t number);
 /* The same for the picture on the screen now only, whatever was there before it. */
 int own_ink_now(unsigned at, uint8_t number);
 /* Of a picture the program reads from the game's files itself, W by H dots, its dot AT. PIXELS must stay as they are. */
 int own_art_ink(const uint8_t *pixels, unsigned w, unsigned h, unsigned at);
-/* PIXELS, a screen's 64000 numbers, have the own numbers OWN (0: none). LIVE: they are what the game shows now. */
-void own_shown(const uint8_t *pixels, const uint8_t *own, int live);
+/* PIXELS, a screen's 64000 numbers, are to be shown as INKS (0: as they are). LIVE: they are what the game shows now. */
+void own_shown(const uint8_t *pixels, const uint16_t *inks, int live);
 /* PAL's 256 and the own colors after them, changed as PAL has been, into LIFT_FIRST places. Where PAL is not an area's (a film's, the
  * title's), nothing has its own color till the next call. */
 void own_window_colors(const uint32_t *pal, uint32_t *all);
@@ -54,6 +57,13 @@ static inline OwnFade own_fade(const uint32_t *steady, const uint32_t *now)
     return f;
 }
 
+/* PART 256ths of the way from color A to B, channel by channel. */
+static inline uint32_t color_mix(uint32_t a, uint32_t b, unsigned part)
+{
+    uint32_t rb = ((a & 0xFF00FF) * (256-part) + (b & 0xFF00FF) * part) >> 8;
+    uint32_t g = ((a & 0x00FF00) * (256-part) + (b & 0x00FF00) * part) >> 8;
+    return 0xFF000000 | (rb & 0xFF00FF) | (g & 0x00FF00);
+}
 static inline uint32_t own_byte(float v) { return (uint32_t)(v < 0 ? 0 : v > 254.5f ? 255 : v + .5f); }
 /* COLOR as the fade leaves it. */
 static inline uint32_t own_fade_color(const OwnFade *f, uint32_t color)

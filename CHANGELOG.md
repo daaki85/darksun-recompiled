@@ -28,6 +28,13 @@ game show the colors they were drawn in, no longer the sequel's nearest. **Dev**
 a cloud, and a hidden figure is half seen in all its colors. It goes with **Full color light**. **Dev**: `runtime/wide_soft.h`, `DS_WIDE_SOFT=0`;
 `tests/wide_soft.c`.
 
+**Magic items shine in new ways** (both games with the Obsidian Edition, the wide screen). The games step a few dots of a magic item through a
+handful of colors, about twice a second. In the wide view a glint now runs along magic weapons, armor, shields, staves and wands. In the
+items with a name of their own the color moves in its own way: fire flickers, blue ripples, violet swells and fades, green wakes in sparks. Rings,
+amulets, gems and potions shine as before. Each item keeps its color, in the windows and on the figures. **Dev**: `runtime/shines.c`
+reads the Loader's `SHINES.DAT` or `SHINES2.DAT`; Shattered Lands' sprite routine is watched too (`tools/lift.py`). `DS_WIDE_SHINE=0`;
+`tests/shines.c`. [How it works](docs/WIDE-SCREENS.md#the-magic-items-shine-2026-12-29).
+
 **A ranger's species enemy** (both games). The mod's window for it shows on the wide map, at a level gained and
 on the creation board as the weapon window does. **Dev**: window 3090 in `runtime/wide_creation.c` and `runtime/wide_screens.c`; it and the weapon window
 are shown whole, for a black pixel at their edge was taken for a cut corner over black letters; `tests/wide_creation.c`, `tests/wide_level_up.c`.

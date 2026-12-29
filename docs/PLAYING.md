@@ -481,6 +481,8 @@ Both games show their map in a 16:9 window, with the game's own controls at thei
   sequel's own 256 instead.
 - **Wake of the Ravager's map** is lighter and a little warmer with the Obsidian Edition, closer to Shattered Lands. People and creatures keep
   their colors. `DS_WIDE_LIFT=0` leaves the map as dark as in DOSBox, and so does `DS_WIDE_LIGHT=0`.
+- **Magic items** shine in more than the game's 256 colors, with the Obsidian Edition: a glint runs along a weapon, a shield or armor, and
+  the color of an item with a name of its own flickers, ripples, swells or sparks. `DS_WIDE_SHINE=0` keeps the game's own shine.
 - **Click anywhere on the map** to walk there, up to 80 squares. The party goes round what is in the way, but a closed area stops it, as in the
   original game. A right click changes the pointer.
 - **The look pointer** reaches 20 squares, but not through walls. A red ring marks whoever it can't reach. In a fight, or with a spell or a
