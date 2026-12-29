@@ -1537,6 +1537,8 @@ int wide_page_clicked(void)
 
 int wide_map_up(void) { return ds && g_cpu && mem_read16(g_cpu, ds, screen_offset) == 1; }
 
+enum { AREAS_MOST = 8 };     /* (the lasting spells' areas publish_eased looks for: more are eased as before) */
+
 /* The display thread reads this copy under the wide lock. It never walks
  * the VGA planes while the game is updating them. */
 static struct {
@@ -1545,9 +1547,39 @@ static struct {
     int screen, region, camera_x, camera_y, pw, ph, log_left;
     WidePointer pointer;
     FightTexts texts;            /* the names floating over figures (fight_text.c) */
-    struct { Box box; uint16_t ms; } eased[RAV_THINGS_MAX];     /* (0 ms: a figure on its way, whose dots change at once) */
+    struct { Box box; uint16_t ms; } eased[RAV_THINGS_MAX+AREAS_MOST];     /* (0 ms: a figure on its way or a spell's area, whose dots change at once) */
     int eased_count;
 } picture;
+
+/* The lasting spells' areas (a storm, a cloud, a wall): each thing the games draw as many copies, with the box round them
+ * all. Their drops and bolts are there at once and gone at once, over a breathing figure too: eased, a bolt was gray and
+ * lingered from the figure's box down. */
+static void publish_areas(CPU *cpu)
+{
+    enum { COPY = 0x20 };
+    struct { unsigned thing; Box box; } area[AREAS_MOST];
+    int areas = 0;
+    DrawList list = draw_list(things(cpu));
+    for (unsigned i = 0; list.seg && i < list.count; i++) {
+        unsigned at = list.off + 8*i, n = mem_read16(cpu, list.seg, at+6);
+        if (!(mem_read8(cpu, list.seg, at+5) & COPY) || n >= RAV_THINGS_MAX) continue;
+        ThingPlace p = thing_place(things(cpu), n);
+        int x = (int16_t)mem_read16(cpu, list.seg, at), y = (int16_t)mem_read16(cpu, list.seg, at+2);
+        Box b = {x-p.w, y-p.h, x+p.w, y+p.h};
+        int k = 0;
+        while (k < areas && area[k].thing != n) k++;
+        if (k == AREAS_MOST) continue;
+        if (k == areas) { area[areas].thing = n; area[areas++].box = b; continue; }
+        if (b.x0 < area[k].box.x0) area[k].box.x0 = b.x0;
+        if (b.y0 < area[k].box.y0) area[k].box.y0 = b.y0;
+        if (b.x1 > area[k].box.x1) area[k].box.x1 = b.x1;
+        if (b.y1 > area[k].box.y1) area[k].box.y1 = b.y1;
+    }
+    for (int k = 0; k < areas; k++) {
+        picture.eased[picture.eased_count].box = area[k].box;
+        picture.eased[picture.eased_count++].ms = 0;
+    }
+}
 
 /* The figures that move while they stand, for the window (wide_ease.h): where each may change the map, and how long
  * its step lasts; after them those on their way, who may pass before them. (There is room round the frame: the last one may
@@ -1574,6 +1606,7 @@ static void publish_eased(CPU *cpu)
         picture.eased[picture.eased_count++].ms = busy ? 0 : rest.ms < EASE_LEAST_MS ? EASE_LEAST_MS :
                                                   rest.ms > EASE_MOST_MS ? EASE_MOST_MS : rest.ms;
     }
+    publish_areas(cpu);
 }
 
 static int fight_on(void)

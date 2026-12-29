@@ -57,6 +57,12 @@ on the creation board as the weapon window does. **Dev**: window 3090 in `runtim
 are shown whole, for a black pixel at their edge was taken for a cut corner over black letters; `tests/wide_creation.c`, `tests/wide_level_up.c`.
 
 ## 0.3.2 alpha (for Obsidian Edition 3.0.2)
+**A spell's cloud keeps its colors over a breathing figure** (the wide screen; seen in Wake of the Ravager, with the mod's Storm of Vengeance). The
+smoothing of a breathing figure took in the spell drawn over it, so a bolt of lightning turned gray halfway down. A lasting spell's area changes at
+once now. **Dev**: `publish_areas` in `runtime/wide.c`, `tests/wide_rest.c`; `tools/build_mod.sh` leaves out a mod build's old entries in overlays
+that moved, which stopped the link.
+
+## 0.3.2 alpha (28 December 2026; for Obsidian Edition 3.0.2)
 
 **The inventory and a talk's boxes open whole** (both games, the wide screen). The games put a window in their list before they have drawn it, so for
 a moment, longer on a slow computer, pieces of the map stood in it: half the inventory, or the portrait's place in a talk. The last picture now stays
