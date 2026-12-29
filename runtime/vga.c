@@ -396,7 +396,7 @@ void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const 
     }
 }
 
-int wide_vga_inked(void) { return planes == &live || work_inked; }
+int wide_vga_inked(void) { return wide_enabled() && (planes == &live || work_inked); }
 void wide_vga_ink(int on) { work_inked = on; if (on) memset(work_ink, 0, sizeof work_ink); }
 
 /* The game is about to draw this frame itself on the place whose dot 0, 0 is at ORIGIN and whose rows are PITCH bytes, inside CLIP

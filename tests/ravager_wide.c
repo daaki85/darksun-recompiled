@@ -40,7 +40,7 @@ void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigne
     memcpy(inked.clip,clip,sizeof inked.clip); memcpy(inked.pixels,pixels,3); memcpy(inked.ink,colors,sizeof inked.ink);
 }
 
-void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint8_t *colors, int mirrored)
+void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint16_t *colors, int mirrored)
 {
     assert(!colors && !mirrored);
     assert(page == 0xA000 && w == 3 && h == 1);

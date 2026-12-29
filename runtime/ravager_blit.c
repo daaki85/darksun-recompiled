@@ -358,7 +358,7 @@ unsigned see_through_dot(CPU *c, int x, int y, int again)
 int ravager_blit(CPU *c)
 {
     unsigned handle = mem_read16(c, c->ss, c->sp+4);
-    if (wide_enabled() && (wide_vga_inked() || (wide_drawing && shines_known(sequel(), NULL)))) mark_blit(c, handle);
+    if (wide_vga_inked() || (wide_drawing && shines_known(sequel(), NULL))) mark_blit(c, handle);
     if (!wide_drawing || !sequel()) return 0;
     int drawn = 0;
     unsigned base = 0, index = 0;
