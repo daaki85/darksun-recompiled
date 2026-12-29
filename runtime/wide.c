@@ -1326,8 +1326,8 @@ static const uint32_t *all_colors(const uint32_t *pal, uint32_t *all)
     return all;
 }
 
-/* What a light does (light_world's kinds, less one). */
-enum { CONTINUAL = 3-1, DARKNESS = 6-1, COOL_TORCH = 7-1, COOL_LANTERN = 8-1, KINDS = 8 };
+/* What a light does (light_world's kinds, less one; after the HELPER_KINDS the ones only the picture tells, fire_kind). */
+enum { CONTINUAL = 3-1, DARKNESS = 6-1, COOL_TORCH = 7-1, COOL_LANTERN = 8-1, HELPER_KINDS = 8, CAMPFIRE = 8, BONFIRE = 9, KINDS = 10 };
 
 /* The light on every dot in full color: the FOUND lights' soft falls, then magical darkness over them; where it meets
  * continual light, both cancel to the hour's own. */
@@ -1356,16 +1356,13 @@ static void shed_lights(int found, const int *cx, const int *cy, const int *kind
         if (dark[y][x]) light[y][x] = coins[y][x] ? 0 : (uint16_t)(LIGHT_DARK + dark[y][x]);
 }
 
-/* How far each light goes by the Player's Handbook (Table 63, page 118), in map dots: a square is 16 dots and 5 feet (Combat &
- * Tactics page 11; the games' own 20-foot Fireball is four squares). Torch 15 feet, hooded lantern 30, continual light 60,
- * candle 5. It names no banked coals: they stay as the helper has them, and so does magical darkness. The bands inside keep
- * the helper's shares. This is the look alone: who stands in a light for the rules is the Loader's to say, by the helper's sizes. */
+/* RADIUS as the Player's Handbook has it (glow_book, wide_glow.h). The bands inside keep the helper's shares. The Loader reads
+ * BOOK_AT for the rules: who stands in a light is then its business by the same reaches (worldlights.py's BOOK). */
 static void book_reaches(uint8_t radius[][3])
 {
-    static const uint8_t book[KINDS] = {48, 96, 192, 16, 0, 0, 48, 96};
     for (int k = 0; k < KINDS; k++) {
         int was = radius[k][0];
-        for (int b = 0; book[k] && was && b < 3; b++) radius[k][b] = (uint8_t)(radius[k][b]*book[k]/was);
+        for (int b = 0; glow_book[k] && was && b < 3; b++) radius[k][b] = (uint8_t)(radius[k][b]*glow_book[k]/was);
     }
 }
 
@@ -1439,11 +1436,17 @@ static void light_world(CPU *cpu, int left, int top)
     const uint8_t *dark = sizes + 30;
     int has_dark = at + 1 + (DARK_PAGE+3)*256 <= MEM_SIZE && !memcmp(world, "WLD1", 4) && !memcmp(dark, "DARK", 4);
     memcpy(radius[DARKNESS], has_dark ? dark + 4 : before, 3);
-    int kinds = !has_dark ? 5 : memcmp(dark + 7, "COOL", 4) ? DARKNESS+1 : KINDS;
+    int kinds = !has_dark ? 5 : memcmp(dark + 7, "COOL", 4) ? DARKNESS+1 : HELPER_KINDS;
     memcpy(radius[COOL_TORCH], radius[0], 3);
     memcpy(radius[COOL_LANTERN], radius[1], 3);
     memcpy(level[COOL_TORCH], level[CONTINUAL], 3);
     memcpy(level[COOL_LANTERN], level[CONTINUAL], 3);
+    for (int k = CAMPFIRE; k <= BONFIRE; k++) { memcpy(radius[k], radius[0], 3); memcpy(level[k], level[0], 3); }
+    uint8_t far[KINDS][3];
+    int book = hour.on && glow_on;
+    memcpy(far, radius, sizeof far);
+    if (book) book_reaches(far);
+    memcpy(g_cpu->mem + BOOK_AT, book ? "BOOK" : "\0\0\0", 4);
     if (!(equipment[0] | equipment[1] | equipment[2] | equipment[3]) && !world_on) return;
     /* Same draw list, centre, inclusive row spans and ordering as DSCLOG's
      * carrier_light.inc. Reapply each band to the original colour. The map's
@@ -1476,16 +1479,14 @@ static void light_world(CPU *cpu, int left, int top)
         int lift = (int8_t)mem_read8(cpu, ds, at_thing + (ravager ? 0x0E : 0x0D));
         int x = (int16_t)mem_read16(cpu, ds, at_thing+3) + width/2 - left;
         int y = (int16_t)mem_read16(cpu, ds, at_thing+5) + profiles[2*t+1] - lift - top;
-        int r = radius[k-1][0];
+        if (book) k = fire_kind(k, mem_read16(cpu, ds, at_thing + (ravager ? 0x19 : 0x18)), ravager);
+        int r = far[k-1][0];
         if (x < -r || y < -r || x >= crop_w+r || y >= crop_h+r) continue;
         kind[found] = k-1;
         cx[found] = x;
         cy[found++] = y;
     }
     if (hour.on) {
-        uint8_t far[KINDS][3];
-        memcpy(far, radius, sizeof far);
-        if (glow_on) book_reaches(far);
         shed_lights(found, cx, cy, kind, far, level, table);
         shed_glows(found, cx, cy, kind, far);
     }

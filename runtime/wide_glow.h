@@ -12,6 +12,24 @@
 
 typedef struct { uint8_t light[3], halo[3]; } GlowDot;
 
+/* How far each light goes by the Player's Handbook (Table 63, page 118), in map dots: a square is 16 dots and 5 feet (Combat &
+ * Tactics page 11; the games' own 20-foot Fireball is four squares). By light_world's kinds, less one: torch 15 feet, hooded lantern
+ * 30, continual light 60, candle 5, banked coals and magical darkness (0: the helper's own; the book names no coals), the
+ * blue-white torch and lantern, campfire 35, bonfire 50. The Loader's worldlights.py has the same (BOOK, BOOK_FIRES). */
+static const uint8_t glow_book[10] = {48, 96, 192, 16, 0, 0, 48, 96, 112, 160};
+/* ... and where the Loader finds "BOOK" while they are used: in the BIOS's unused bytes, after the hour's light (wide_light.h). */
+enum { BOOK_AT = 0xFFFE4 };
+
+/* The kind (light_world's, a map thing's) of a fire by its PICTURE, 9 a campfire and 10 a bonfire: the signal pyre and Shattered
+ * Lands' gate of flames; else KIND as it is. The Loader gives them a torch's or a lantern's, which the helper can draw. */
+static inline unsigned fire_kind(unsigned kind, unsigned picture, int sequel)
+{
+    if (kind != 1 && kind != 2) return kind;
+    if (picture == 8181 || (!sequel && (picture == 1636 || picture == 1637))) return 10;
+    if (picture == 7010 || (picture > 8103 && picture < 8103 + 70) || (picture >= 23280 && picture < 23280 + 70)) return 9;
+    return (sequel ? picture == 648 : picture == 43 || picture == 158 || picture == 260) ? 9 : kind;
+}
+
 /* One source: how far its light and its halo reach in map dots, how strong each is at the flame (0 to 1), and its color. */
 typedef struct { float reach, halo_reach, light, halo, rgb[3]; } GlowSource;
 
