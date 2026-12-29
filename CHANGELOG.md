@@ -8,6 +8,9 @@ What changed, newest first. The dates are the commits'.
 window. One click lost while the computer stood still, and all the picks were left to make again by hand. The click is now asked again, three
 times at most. **Dev**: `pick_autoclick` in `runtime/wide_creation.c`; `tests/wide_done_search.c`.
 
+**The look page keeps a long name together in the wide view.** The last letter of a name as long as Queen Cheee-smak-tunk! was drawn at the far
+edge of the picture. **Dev**: `runtime/wide_screens.c`; `tests/wide_look.c`.
+
 ## 0.3.3 alpha (for Obsidian Edition 3.0.3)
 
 **Picking up a two-handed weapon no longer closes the game** (*Shattered Lands* with Obsidian Edition 3.0.2, new in 0.3.2). With a one-handed weapon in
