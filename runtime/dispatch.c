@@ -197,16 +197,19 @@ recomp_fn dispatch_lookup(unsigned lin)
 static unsigned g_real[NREAL];
 static int g_nreal;
 static unsigned saved_real[NREAL];
-static int saved_count;
+static int saved_count, saved_sites;
+static int g_nsite;                              /* (helper_site_enter) */
 
 void wide_returns_save(void)
 {
     saved_count = g_nreal;
+    saved_sites = g_nsite;
     memcpy(saved_real, g_real, saved_count * sizeof *g_real);
 }
 void wide_returns_restore(void)
 {
     g_nreal = saved_count;
+    g_nsite = saved_sites;
     memcpy(g_real, saved_real, saved_count * sizeof *g_real);
 }
 int recomp_real_return_push(unsigned lin) { if (g_nreal >= NREAL) return 0; g_real[g_nreal++] = lin; return 1; }
@@ -321,7 +324,49 @@ int recomp_dispatch(CPU *cpu, unsigned seg, unsigned off)
     return 1;
 }
 
-void dispatch_reset_depth(void) { g_depth = 0; }
+void dispatch_reset_depth(void) { g_depth = 0; g_nsite = 0; }
+
+/* The INTs now running, innermost last: the address each one's frame carries, and the stack as it stood before
+ * the INT. A handler of the mod's helper that ends in `retf 2`, or in a far jump, comes back through
+ * recomp_return, which has to tell a return into the function the INT is in from a jump to an entry point. The
+ * entry lists can't say: inside.txt gathers addresses in the middle of functions, and 0.3.2's held the one after
+ * the inventory's two-handed test (96EBh:35C1h). The rest of that function was then run as a call and a second
+ * time after it, the stack a frame off, and the game closed (2026-12-28).
+ * The stack tells: at a return it is back where it stood before the INT, or above it. A handler may also call
+ * its INT's own function from the middle (PROBE_ADND_SLOTS, the game's count of spell slots): that call's return
+ * address is on the stack, which is lower.
+ * And a handler may go on in the helper past its iret: the INT's resume block (tools/lift.py) runs that part,
+ * and its return is the same INT's. G_MOVED holds the INT from its end to that call. */
+#define NSITE 64
+typedef struct { unsigned lin; uint16_t ss, sp; } Site;
+static Site g_site[NSITE], g_moved;              /* (lin 0: none) */
+
+static void site_push(Site s) { if (g_nsite < NSITE) g_site[g_nsite] = s; g_nsite++; }
+static void site_pop(CPU *cpu)
+{
+    if (g_nsite <= 0) return;
+    g_nsite--;
+    g_moved = (Site){0};
+    if (g_nsite < NSITE && helper_code(code_key(cpu->cs, cpu->ip))) g_moved = g_site[g_nsite];
+}
+/* (the INT's frame, three words, is on the stack) */
+void helper_site_enter(CPU *cpu) { g_moved = (Site){0}; site_push((Site){code_key(cpu->cs, cpu->ip), cpu->ss, (uint16_t)(cpu->sp + 6)}); }
+void helper_site_leave(CPU *cpu) { site_pop(cpu); }
+
+/* Whether a jump to LIN is the return of the INT now running: LIN in its function, not its first address, and
+ * the stack back from the handler. */
+static int returns_to_site(CPU *cpu, unsigned lin)
+{
+    if (!g_nsite || g_nsite > NSITE || !game_code(lin)) return 0;
+    Site s = g_site[g_nsite - 1];
+    if (cpu->ss != s.ss || cpu->sp < s.sp) return 0;
+    int in = 0;
+    for (int i = 0; i < g_game->nranges && g_game->ranges[i][0] <= lin; i++) {     /* (sorted by start) */
+        if (g_game->ranges[i][0] == lin) return 0;
+        if (lin < g_game->ranges[i][1] && g_game->ranges[i][0] <= s.lin && s.lin < g_game->ranges[i][1]) in = 1;
+    }
+    return in;
+}
 
 /* A far return to an address that is not the sentinel: to a function's entry
  * it is a tail call; to the middle of the game's code, from inside an
@@ -361,7 +406,13 @@ void recomp_return(CPU *cpu, unsigned seg, unsigned off)
         cpu->cs = (uint16_t)seg; cpu->ip = (uint16_t)off;
         return;
     }
+    /* The INT's own function carries on past it, whatever the entry lists hold (helper_site_enter). */
+    if (g_game->tsr_cs && returns_to_site(cpu, lin)) { cpu->cs = (uint16_t)seg; cpu->ip = (uint16_t)off; return; }
+    Site moved = helper_code(lin) ? g_moved : (Site){0};
+    g_moved = (Site){0};
+    if (moved.lin) site_push(moved);
     recomp_dispatch(cpu, seg, off);
+    if (moved.lin) site_pop(cpu);
     if (!helper_code(lin)) return;
     /* A resume block runs the helper's code this way (a SITE's handler, its INT taken by a resume)
      * and carries on where its iret went: the timer's due ticks go now, as after any INT, or a

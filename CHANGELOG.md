@@ -9,6 +9,16 @@ Shattered Lands' colors at midnight. The wide map now works out each dot's light
 dark, and the light of a torch, a brazier or a lantern fades out softly. **Full color light** on the Loader's Options tab switches it off. **Dev**:
 `runtime/wide_light.h`, `DS_WIDE_LIGHT=0`; `tests/wide_light.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification).
 
+## 0.3.3 alpha (for Obsidian Edition 3.0.3)
+
+**Picking up a two-handed weapon no longer closes the game** (*Shattered Lands* with Obsidian Edition 3.0.2, new in 0.3.2). With a one-handed weapon in
+the main hand, a click on a great sword or a staff in the inventory ended the program. **Dev**: the test for two-handed weapons comes back from the
+mod's helper by `retf 2`, to an address the entry lists had as an entry point, so the rest of the function ran twice. A return into the function the
+running INT is in, with the stack back where it was, now always goes back to it (`helper_site_enter`, `returns_to_site` in `runtime/dispatch.c`); `tests/helper_return.c`, with every
+list in `entries/`.
+
+**The mod is Obsidian Edition 3.0.3.** In *Shattered Lands* Balkazar no longer takes one of the party away with his vrocks.
+
 ## 0.3.2 alpha (28 December 2026; for Obsidian Edition 3.0.2)
 
 **The inventory and a talk's boxes open whole** (both games, the wide screen). The games put a window in their list before they have drawn it, so for

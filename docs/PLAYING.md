@@ -85,7 +85,7 @@ From 0.3.0 the mod comes with the program: follow the steps above and, at step 5
 
 Obsidian Edition 3.0.0 needs Dark Sun Recompiled 0.3.0 or newer: with 0.2.7 or older, Shattered Lands stops as a save
 loads and Wake of the Ravager's build never ends. Update the program and the mod together. Unzip the new program into a
-folder of its own, not over the old one: `C:\Games\Recompiled-0.3.2`, say, with your old mod folder still in `C:\Games`.
+folder of its own, not over the old one: `C:\Games\Recompiled-0.3.3`, say, with your old mod folder still in `C:\Games`.
 When you click a game marked **OBSIDIAN EDITION**, it [asks which to play](#the-obsidian-edition-that-comes-with-it).
 **New version** copies your options, Journal, named saves and own maps first.
 
@@ -785,7 +785,7 @@ takes its place:
 
 **Where it looks for an older one.** The folder can have any name. It can be in the program's folder, beside it, or beside the folder that holds
 it: `C:\Games\Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, for example, if the program is in
-`C:\Games\Recompiled-0.3.2\darksun-recompiled`. The program also finds the one it is unzipped into, one that came with an earlier release of it,
+`C:\Games\Recompiled-0.3.3\darksun-recompiled`. The program also finds the one it is unzipped into, one that came with an earlier release of it,
 and one that `dsun.ini` names.
 
 **If you have a newer one of your own** in one of these places, that one is played instead of the program's. To go back to the program's, move
