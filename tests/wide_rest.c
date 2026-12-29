@@ -34,8 +34,8 @@ void wide_vga_soft(unsigned far_seg, unsigned light, unsigned ghosts) { (void)fa
 void wide_vga_soften(CPU *c, int page) { (void)c; (void)page; }
 static uint8_t live_page[64000];
 void wide_vga_ink(int on) { (void)on; }
-void wide_vga_page_inks(int page, uint8_t *out) { (void)page; memset(out, 0, 64000); }
-void wide_vga_live_inks(uint8_t *out) { memset(out, 0, 64000); }
+void wide_vga_page_inks(int page, uint16_t *out) { (void)page; memset(out, 0, 64000 * sizeof *out); }
+void wide_vga_live_inks(uint16_t *out) { memset(out, 0, 64000 * sizeof *out); }
 void wide_vga_mask(int page, uint8_t *out) { (void)page; memset(out, 0, 64000); }
 void wide_vga_page(int page, uint8_t *out) { (void)page; memset(out, 7, 64000); }
 void wide_vga_live(uint8_t *out, uint8_t *tags) { memcpy(out, live_page, 64000); memset(tags, 0, 64000); }
@@ -155,6 +155,40 @@ static void area_over_breathing(void)
     assert(b.x0 == 290 && b.y0 == 170 && b.x1 == 350 && b.y1 == 280);
     word(head+2, 0); word(count, 0);
     picture.eased_count = 0;
+}
+
+/* A figure that walks away: the place it stood in changes at once, though another breathes beside it (publish_eased). */
+static void left_beside_breathing(void)
+{
+    enum { FIGURE = 3, SCRIPT = 0x4100, SLOT = 5, FREE = 0xFF, IDLE_SHOWN = 0x10, WALKING = 0x11, WAIT = 20 };
+    Things g = things(&cpu);
+    unsigned at = thing_at(g, FIGURE), slots = (ravager ? 0x6577 : 0x6450) + 9*SLOT, script = at + (ravager ? 0x16 : 0x15);
+    static uint8_t kept_things[0x8000];
+    uint8_t *all = cpu.mem + ds*16 + thing_at(g, 0);
+    size_t size = thing_at(g, RAV_THINGS_MAX) - thing_at(g, 0);
+    int screen = picture.screen;
+    assert(size <= sizeof kept_things);
+    memcpy(kept_things, all, size);
+    for (unsigned n = 0; n < RAV_THINGS_MAX; n++) cpu.mem[ds*16 + thing_at(g, n)] = FREE;
+    cpu.mem[ds*16 + at] = IDLE_SHOWN;
+    word(at+3, 300); word(at+5, 200);
+    cpu.mem[ds*16 + at + (ravager ? 0x13 : 0x12)] = 20; cpu.mem[ds*16 + at + (ravager ? 0x14 : 0x13)] = 40;
+    word(script, SLOT); cpu.mem[ds*16 + script+2] = 0;
+    word(slots+1, 1); word(slots+3, 0); word(slots+5, SCRIPT);
+    cpu.mem[SCRIPT*16+1] = WAIT; cpu.mem[SCRIPT*16+2] = 0x08;
+    picture.screen = 1; ease_on = 1;
+    publish_eased(&cpu); clock_us += TURN_US; publish_eased(&cpu);
+    assert(picture.eased_count == 1 && picture.eased[0].ms == WAIT*1000/96);
+    Box stood = picture.eased[0].box;
+    cpu.mem[ds*16 + at] = WALKING; word(at+3, 280);
+    publish_eased(&cpu); clock_us += 100000; publish_eased(&cpu);
+    assert(picture.eased_count == 2 && !picture.eased[0].ms && !memcmp(&picture.eased[0].box, &stood, sizeof stood));
+    assert(!picture.eased[1].ms && picture.eased[1].box.x0 == 280);
+    clock_us += TURN_US; publish_eased(&cpu);
+    assert(picture.eased_count == 1 && picture.eased[0].box.x0 == 280);
+    memcpy(all, kept_things, size);
+    word(slots+1, 0); word(slots+5, 0);
+    picture.screen = screen; picture.eased_count = 0;
 }
 
 /* The pixels of the map that no page has drawn anew (they draw 7). */
@@ -449,6 +483,7 @@ int main(void)
         far_shadows();
         burst_over_breathing();
         area_over_breathing();
+        left_beside_breathing();
         SDL_AtomicSet(&zoom_wanted, 12);
     }
     puts("wide map rest tests passed");

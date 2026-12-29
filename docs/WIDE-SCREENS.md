@@ -148,6 +148,7 @@ sequel's 256 colors. Its `OWNSCRN.DAT` holds the colors they had at home, frame 
 - `own_ink` answers for a dot of the screen. What stands there now decides, also when it has no own color; a picture kept from before finds its number
   among the dot's last six. The other way round, a menu had red specks out of an older window.
 - Pictures the program decodes itself (the boards, the parchment, the talk slab) ask `own_art_ink`.
+- Colors that are no area's (a film's, the title picture's) show nothing of this: the numbers no area changes are then too far from a plain fade.
 
 ### The magic items' shine (2026-12-29)
 
@@ -168,7 +169,6 @@ frames that shine, each known by the CRC-32 of its size and numbers, their shini
   for more four times a second.
 
 `DS_WIDE_SHINE=0` turns it off. `tests/shines.c`.
-- Colors that are no area's (a film's, the title picture's) show nothing of this: the numbers no area changes are then too far from a plain fade.
 
 ### The learn, train and dual-class windows
 
