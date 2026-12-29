@@ -691,6 +691,9 @@ static void tables(void)
     }
 }
 
+static SDL_atomic_t late;                       /* (another area's file has come: this one's sheet is not wanted any more) */
+static int goes_on(void) { return !SDL_AtomicGet(&late); }
+
 int rich_make(RichMap *map, int sequel, const char *const *files, int count)
 {
     static int have;
@@ -720,11 +723,9 @@ int rich_make(RichMap *map, int sequel, const char *const *files, int count)
         for (size_t i = 0; i < N; i++) w->what[i] |= map->like[(&map->number[top(w, i)][0][0])[i]] & (IS_LAVA | IS_FIRE);
         sort_tiles(w);
         shift_ground(w);
-        find_rock(w);
-        light_cliffs(w);
-        ok = tint_stones(w) && round_things(w);
-        deepen(w);
-        shine(w);
+        if (goes_on()) { find_rock(w); light_cliffs(w); }
+        ok = goes_on() && tint_stones(w) && goes_on() && round_things(w) && goes_on();
+        if (ok) { deepen(w); shine(w); }
         for (int l = 0; l < 2; l++) for (size_t i = 0; i < 3*(size_t)N; i++)
             (&map->change[l][0][0][0])[i] = (uint8_t)clampf((float)w->more[l][i]*(127/(RANGE*4096)) + RICH_ONE + .5f, 1, 255);
         map->region = region; map->sequel = sequel;
@@ -742,6 +743,7 @@ enum { NAME = 16, PATH = 1024 };
 static struct { char path[PATH]; } opened[FILES_MOST];      /* (the pictures' files, the last opened first; under LOCK) */
 static char area_path[PATH];
 static int started, sequel_now, working, wanted;                        /* (WANTED: another area's file came meanwhile) */
+static int current;                                                     /* (the sheet being made, or the last made, is AREA_PATH's, from OPENED as it is) */
 static SDL_mutex *rich_lock;
 static RichMap *made, *shown;                                           /* (one not yet asked for, and the one in use) */
 
@@ -753,7 +755,8 @@ static int work(void *unused)
         static char paths[FILES_MOST][PATH];
         const char *files[FILES_MOST];
         int n = 0, sequel = sequel_now;
-        wanted = 0;
+        wanted = 0; current = 1;
+        SDL_AtomicSet(&late, 0);
         memcpy(paths[0], area_path, PATH);
         files[n++] = paths[0];
         for (int i = 0; i < FILES_MOST-1; i++) if (opened[i].path[0]) { memcpy(paths[n], opened[i].path, PATH); files[n] = paths[n]; n++; }
@@ -763,6 +766,7 @@ static int work(void *unused)
         if (map && !rich_make(map, sequel, files, n)) { free(map); map = NULL; }
         if (getenv("DS_WIDE_STATS")) fprintf(stderr, "[rich] area %d: %u ms\n", map ? map->region : -1, SDL_GetTicks() - from);
         SDL_LockMutex(rich_lock);
+        if (!map) { current = 0; continue; }
         free(made);
         made = map;
     }
@@ -790,8 +794,10 @@ void rich_opened(const char *name, const char *path)
     if (!area && !begins(name, "OBJEX") && !begins(name, "SEGOBJEX") && !begins(name, "GPLDAT")) return;
     SDL_LockMutex(rich_lock);
     if (area) {
+        if (current && !wanted && !strcmp(area_path, path)) { SDL_UnlockMutex(rich_lock); return; }      /* (the games open it twice) */
         SDL_strlcpy(area_path, path, PATH);
         wanted = 1;
+        SDL_AtomicSet(&late, 1);
         if (!working) {
             SDL_Thread *t = SDL_CreateThread(work, "map colors", NULL);
             working = t != NULL;
@@ -800,7 +806,7 @@ void rich_opened(const char *name, const char *path)
     } else {
         int i = 0;
         while (i < FILES_MOST-1 && SDL_strcasecmp(opened[i].path, path)) i++;
-        if (i == FILES_MOST-1) i--;
+        if (i == FILES_MOST-1) { i--; current = 0; }
         memmove(opened+1, opened, (size_t)i*sizeof *opened);
         SDL_strlcpy(opened[0].path, path, PATH);
     }
