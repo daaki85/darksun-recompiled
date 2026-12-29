@@ -10,7 +10,7 @@ static int red(uint32_t c) { assert(c >> 24 == 0xFF); return c >> 16 & 255; }
 
 int main(void)
 {
-    pal[1] = 0xFF000000; pal[2] = 0xFFC86432; pal[3] = 0xFF10FF10;
+    pal[1] = 0xFF000000; pal[2] = 0xFFC86432; pal[3] = 0xFF10FF10; pal[4] = 0xFF080808;
     EaseDot d = {0};
     /* The first look shows the dot as it is; a change goes to the new color evenly and stays there. */
     assert(look(&d, 1, 200, 65500) == pal[1]);
@@ -51,6 +51,13 @@ int main(void)
     look(&d, 1, 200, 2000);
     look(&d, 1, 200, 2150);
     assert(look(&d, 3, 200, 2150) == pal[1]);
+    /* ... and under a color that keeps changing (dust drifting by) the first one still goes in its time. */
+    d = (EaseDot){0};
+    look(&d, 2, 200, 3000);
+    for (unsigned t = 0; t < 200; t += 20) look(&d, t/20 & 1 ? 1 : 4, 200, 3010 + t);
+    assert(red(look(&d, 1, 200, 3210)) <= 20);
+    look(&d, 3, 200, 3500);
+    look(&d, 3, 200, 3900);
     /* A color that runs in the palette itself is shown as it is now. */
     assert(look(&d, 3, 200, 2400) == pal[3]);
     pal[3] = 0xFF20FF20;

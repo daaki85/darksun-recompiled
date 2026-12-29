@@ -30,9 +30,11 @@ static inline uint32_t ease_dot(EaseDot *d, uint32_t to, unsigned ms, uint16_t n
         if (d->ms && to == d->from) {        /* (back again, from where it is: what it hadn't gone yet is behind it now) */
             d->at = (uint16_t)(now - (d->ms - gone)*ms/d->ms);
             d->from = d->to;
-        } else {                             /* (from the nearer of the two it is between) */
-            if (!d->ms || gone*2 >= d->ms) d->from = d->to;
+        } else if (!d->ms || gone*2 >= d->ms) {     /* (from the nearer of the two it is between) */
+            d->from = d->to;
             d->at = now;
+        } else {                             /* (the first one's time runs on: begun again at each change, as dust drifts by, it would stay) */
+            d->at = (uint16_t)(now - gone*ms/d->ms);
         }
         d->to = to;
         d->ms = (uint16_t)ms;

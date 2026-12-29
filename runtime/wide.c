@@ -1586,6 +1586,25 @@ static void publish_areas(CPU *cpu)
  * have been wider or taller, as a wing beat's are, and the shadow falls to the right and down.) A figure that comes to rest
  * or turns takes its new stance at once, never through a mix of two: for TURN_US, by when the map shows it. */
 enum { TURN_US = 300000 };
+/* ... and where each has been on its way, the last TURN_US and up to as long before: the place it left lies in the room
+ * round a standing one, and what it left there would fade like a ghost of it. */
+static Box box_round(Box a, Box b)
+{
+    if (a.x0 >= a.x1) return b;
+    if (b.x0 >= b.x1) return a;
+    return (Box){a.x0 < b.x0 ? a.x0 : b.x0, a.y0 < b.y0 ? a.y0 : b.y0, a.x1 > b.x1 ? a.x1 : b.x1, a.y1 > b.y1 ? a.y1 : b.y1};
+}
+static Box way_of(unsigned n, Box at, uint64_t now)
+{
+    static struct { Box lately, before; uint64_t since; } ways[RAV_THINGS_MAX];
+    if (now - ways[n].since >= TURN_US) {
+        ways[n].before = now - ways[n].since < 2*TURN_US ? ways[n].lately : (Box){0};
+        ways[n].lately = (Box){0};
+        ways[n].since = now;
+    }
+    ways[n].lately = box_round(ways[n].lately, at);
+    return box_round(ways[n].before, ways[n].lately);
+}
 static void publish_eased(CPU *cpu)
 {
     static struct { unsigned stance; uint64_t since; } stood[RAV_THINGS_MAX];
@@ -1601,7 +1620,7 @@ static void publish_eased(CPU *cpu)
         int glides = rest.how == THING_IDLE && now - stood[n].since >= TURN_US;
         if (busy ? glides || (rest.how != THING_BUSY && rest.how != THING_IDLE) : !glides) continue;
         ThingPlace p = thing_place(things(cpu), n);
-        picture.eased[picture.eased_count].box = busy ? (Box){p.x, p.y, p.x+p.w, p.y+p.h}
+        picture.eased[picture.eased_count].box = busy ? way_of(n, (Box){p.x, p.y, p.x+p.w+p.h, p.y+p.h*3/2}, now)
                                                       : (Box){p.x-p.w/2, p.y-p.h/2, p.x+p.w+p.h, p.y+p.h*3/2};
         picture.eased[picture.eased_count++].ms = busy ? 0 : rest.ms < EASE_LEAST_MS ? EASE_LEAST_MS :
                                                   rest.ms > EASE_MOST_MS ? EASE_MOST_MS : rest.ms;
