@@ -134,6 +134,22 @@ The Obsidian Edition's game menu (10500, 304×184 at 8,8) covers the game's HUD,
 like the map (`over_hud`), and so is the map the menu puts back where its button on the map was (`before_map`). The
 options (16500) take the menu's place in the window list with the menu still drawn under them: its box is kept while they are up (`menu_box`).
 
+### Shattered Lands' own colors in the sequel's windows (2026-12-29)
+
+The Loader puts Shattered Lands' windows, buttons, portraits and item pictures into its copy of the sequel's `RESOURCE.GFF`, in the nearest of the
+sequel's 256 colors. Its `OWNSCRN.DAT` holds the colors they had at home, frame by frame, and the wide view shows those (`runtime/own_colors.c`;
+[the map's side](RAVAGER-WIDE-MAP.md#native-sprite-drawing)). 4:3 mode shows the game's own 256.
+
+- The live screen's memory in `runtime/vga.c` has a mark beside each dot: the number a picture put there and its own number. `mark_blit`
+  (`runtime/ravager_blit.c`) sets the marks just before the game draws the frame itself, and a copy inside video memory takes them along. A mark
+  counts only while its dot still has that number, so letters and boxes drawn over it need no care.
+- A framed window (the game menu, View Character, Use) is drawn into a part of another place: the game's table of drawing places has bit 40h at
+  +C04h there, and the handle of the whole place where a page would be. The first version missed these.
+- `own_ink` answers for a dot of the screen. What stands there now decides, also when it has no own color; a picture kept from before finds its number
+  among the dot's last six. The other way round, a menu had red specks out of an older window.
+- Pictures the program decodes itself (the boards, the parchment, the talk slab) ask `own_art_ink`.
+- Colors that are no area's (a film's, the title picture's) show nothing of this: the numbers no area changes are then too far from a plain fade.
+
 ### The learn, train and dual-class windows
 
 CHOOSE A SPELL (17500), the psionic powers (17501) and the dual-class choice (17502) are small

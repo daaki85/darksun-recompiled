@@ -473,6 +473,14 @@ Both games show their map in a 16:9 window, with the game's own controls at thei
   the combat log keep their size. While a window is open the wheel does nothing, and over the combat log it scrolls the log.
 - **Scroll** by putting the pointer at the window's edge, or hold the wheel down and drag. The map glides. `DS_WIDE_GLIDE=0` moves it in the
   game's own small steps instead.
+- **Night, dusk, rooms, torches and lanterns** are lit in full color with the Obsidian Edition, and a flame's light fades out softly.
+  `DS_WIDE_LIGHT=0` keeps to the game's own 256 colors, as in DOSBox.
+- **Shadows, dust and hidden figures** are soft, with the Obsidian Edition: a shadow has the colors of its own ground, a puff of dust is a
+  cloud and not a pattern of dots. `DS_WIDE_SOFT=0` draws them in the game's own 256 colors, and so does `DS_WIDE_LIGHT=0`.
+- **The party in Wake of the Ravager** has the colors Shattered Lands gives it, with the Obsidian Edition. `DS_WIDE_OWN=0` shows the nearest of the
+  sequel's own 256 instead.
+- **Wake of the Ravager's map** is lighter and a little warmer with the Obsidian Edition, closer to Shattered Lands. People and creatures keep
+  their colors. `DS_WIDE_LIFT=0` leaves the map as dark as in DOSBox, and so does `DS_WIDE_LIGHT=0`.
 - **Click anywhere on the map** to walk there, up to 80 squares. The party goes round what is in the way, but a closed area stops it, as in the
   original game. A right click changes the pointer.
 - **The look pointer** reaches 20 squares, but not through walls. A red ring marks whoever it can't reach. In a fight, or with a spell or a
@@ -885,14 +893,15 @@ start)** section for the settings only this program reads, in both games
 ([the mod's page on Dark Sun Recompiled](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/RECOMPILED.md#its-switches-on-the-options-tab)
 describes each). A switch not left at its default is passed as its
 variable: **Wide view** off as `DS_WIDE=0`, **Smooth scrolling** off as
-`DS_WIDE_GLIDE=0`, **Map zoom at the start** as `DS_WIDE_ZOOM`, **Wake of
+`DS_WIDE_GLIDE=0`, **Full color light** off as `DS_WIDE_LIGHT=0`, **Lighter map in
+Wake of the Ravager** off as `DS_WIDE_LIFT=0`, **Map zoom at the start** as `DS_WIDE_ZOOM`, **Wake of
 the Ravager's map edge** (20 or 15 times a second) as `DS_RAV_RIM_HZ`,
 **Show FPS** as `DS_FPS=1 since` and the time you clicked it, **MT-32 ROMs** as `DS_MT32_ROMS`, **GUS patches** as `DS_GUS_PATCHES` and
 **Full log** as `DS_LOG=full`. A switch left at its default passes
 nothing: the program then uses a variable set by hand, if any, or else its own setting. For the
 zoom, the frames a second, the ROMs, the patches and the log that setting is the `dsun.ini` line (`zoom=`, `fps=1`,
-`mt32roms=`, `guspatches=`, `log=full`); the wide view, smooth scrolling and the map edge's rate
-have no `dsun.ini` line, so their built-in default applies (on, on, every frame).
+`mt32roms=`, `guspatches=`, `log=full`); the wide view, smooth scrolling, the full color light and the map edge's rate
+have no `dsun.ini` line, so their built-in default applies (on, on, on, every frame).
 
 Started without its Loader the mod's game has only its files: the helper's
 rules (kits, the creation screen's picks), the shadows, the dust, the

@@ -3,7 +3,7 @@
 #include <assert.h>
 #include <stdio.h>
 
-static uint32_t pal[256];
+static uint32_t pal[512];
 static uint16_t picture = 65530;     /* (its count wraps in here) */
 static uint32_t look(EaseDot *d, int to, int ms, unsigned now) { return ease_dot(d, (uint8_t)to, ms, (uint16_t)now, ++picture, pal); }
 static int red(uint32_t c) { assert(c >> 24 == 0xFF); return c >> 16 & 255; }

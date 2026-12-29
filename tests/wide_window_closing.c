@@ -26,7 +26,6 @@ static void test_draw(uint32_t *dst, const uint32_t *palette, const uint8_t *liv
 #undef wide_screen_open
 #undef wide_screen_draw
 void irq_raise(int irq) { (void)irq; }
-int dos_host_path(const char *dos, char *out, size_t n, int must_exist) { (void)dos; (void)out; (void)n; (void)must_exist; return 0; }
 
 static uint32_t canvas[WIDE_OUTPUT_W * WIDE_OUTPUT_H];
 /* What a refresh shows: 'm' the map, 'w' a window, 's' the bare page, '-' the canvas as it was. */

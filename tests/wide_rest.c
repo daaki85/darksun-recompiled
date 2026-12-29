@@ -27,7 +27,15 @@ void panel_hide_in_pass(CPU *copy) { (void)copy; }
 void wide_vga_begin(void) {}
 void wide_vga_end(void) {}
 void wide_vga_mark(int on) { (void)on; }
+void wide_vga_own(int page, uint32_t *out) { (void)page; memset(out, 0, 64000 * sizeof *out); }
+uint32_t wide_own_mark;
+SoftPairs wide_soft_pairs;
+void wide_vga_soft(unsigned far_seg, unsigned light, unsigned ghosts) { (void)far_seg; (void)light; (void)ghosts; }
+void wide_vga_soften(CPU *c, int page) { (void)c; (void)page; }
 static uint8_t live_page[64000];
+void wide_vga_ink(int on) { (void)on; }
+void wide_vga_page_inks(int page, uint8_t *out) { (void)page; memset(out, 0, 64000); }
+void wide_vga_live_inks(uint8_t *out) { memset(out, 0, 64000); }
 void wide_vga_mask(int page, uint8_t *out) { (void)page; memset(out, 0, 64000); }
 void wide_vga_page(int page, uint8_t *out) { (void)page; memset(out, 7, 64000); }
 void wide_vga_live(uint8_t *out, uint8_t *tags) { memcpy(out, live_page, 64000); memset(tags, 0, 64000); }
@@ -36,7 +44,6 @@ void wide_vga_palette(uint32_t *out) { memset(out, 0, 256 * sizeof *out); }
 unsigned ravager_native_tiles;
 void vga_render(uint32_t *out, int *w, int *h) { (void)out; *w = *h = 0; }
 int recomp_mem_write8(CPU *c, uint32_t at, uint8_t v) { (void)c; (void)at; (void)v; return 0; }
-int dos_host_path(const char *name, char *out, size_t size) { (void)name; (void)out; (void)size; return 0; }
 
 static int passes, slow, slow_own;       /* (how long the next pass takes, by the clock and of its own; 0: 3 ms) */
 static void drawing(CPU *c)
@@ -64,7 +71,7 @@ static int stood_still(int ms)
 enum { BOX_GREY = 20, BOX_WORD, BOX_SHADOW, SPLASH = 90 };
 static void words(uint8_t *page, int at) { for (int i = 0; i < 12; i++) { page[2*320 + at + i] = BOX_WORD; page[3*320 + at + i] = BOX_SHADOW; } }
 static void empty_box(uint8_t *page) { for (int y = 0; y < 10; y++) memset(page + y*320, BOX_GREY, 40); }
-static int marks(void) { int n = 0; for (int i = 0; i < 64000; i++) n += box_mark(i, live_page[i]); return n; }
+static int box_marks(void) { int n = 0; for (int i = 0; i < 64000; i++) n += box_mark(i, live_page[i]); return n; }
 static void status_box(void)
 {
     memset(box, 0, sizeof box); memset(map.ui, 0, sizeof map.ui);
@@ -72,23 +79,23 @@ static void status_box(void)
     empty_box(live_page); empty_box(map.ui_colour);
     words(live_page, 2); words(map.ui_colour, 2);
     take_status();
-    assert(!marks());
+    assert(!box_marks());
 
     empty_box(map.ui_colour); words(map.ui_colour, 20);       /* (the hit points changed, the box not painted yet) */
     take_status();
-    assert(!marks() && box_under[2*320 + 2] == BOX_WORD);
+    assert(!box_marks() && box_under[2*320 + 2] == BOX_WORD);
 
     for (int y = 0; y < 5; y++) memset(live_page + y*320, SPLASH, 8);     /* (and the splash on it, over a word) */
     take_status();
-    assert(marks() == 40 && box_under[2*320 + 2] == BOX_WORD && box_under[2*320 + 20] == BOX_GREY);
+    assert(box_marks() == 40 && box_under[2*320 + 2] == BOX_WORD && box_under[2*320 + 20] == BOX_GREY);
 
     empty_box(live_page); words(live_page, 20);               /* (painted anew: the splash is gone, the new words are in) */
     take_status();
-    assert(!marks() && box_under[2*320 + 20] == BOX_WORD && box_under[2*320 + 2] == BOX_GREY);
+    assert(!box_marks() && box_under[2*320 + 20] == BOX_WORD && box_under[2*320 + 2] == BOX_GREY);
 
     empty_box(live_page); words(live_page, 28);               /* (words the game never drew for us aren't a mark) */
     take_status();
-    assert(!marks() && box_under[2*320 + 28] == BOX_WORD);
+    assert(!box_marks() && box_under[2*320 + 28] == BOX_WORD);
     memset(box, 0, sizeof box); memset(map.ui, 0, sizeof map.ui); memset(live_page, 7, sizeof live_page);
     box_known = 0;
 }
@@ -98,7 +105,7 @@ static void status_box(void)
 static void burst_over_breathing(void)
 {
     enum { X = 200, Y = 100, SKIN = 7, BREATH = 9, BURST = 90, I = Y*320 + X };
-    static uint32_t pal[256];
+    static uint32_t pal[512];
     static uint8_t nowhere[64000];
     for (int i = 0; i < 256; i++) pal[i] = 0xFF000000 | i * 0x010101u;
     int x = inset_x + X, y = inset_y + Y;
@@ -109,7 +116,7 @@ static void burst_over_breathing(void)
     picture.eased_count = 1;
     picture.eased[0].box = (Box){ world_left+x-8, world_top+y-8, world_left+x+8, world_top+y+8 };
     picture.eased[0].ms = 200;
-    #define SHOWN_IN(ms) (clock_us += (ms)*1000, ease_figures(), world_pixel(x, y, pal, live_page, nowhere, 1))
+    #define SHOWN_IN(ms) (clock_us += (ms)*1000, ease_figures(), world_pixel(x, y, pal, live_page, nowhere, 1, 0))
     SHOWN_IN(16); SHOWN_IN(300);
     assert(SHOWN_IN(16) == pal[SKIN]);
     overlay[I] = 1; overlay_colour[I] = BURST;

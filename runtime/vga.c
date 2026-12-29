@@ -32,6 +32,15 @@ static Planes *planes = &live;
 #define g_gc (planes->gc)
 #define g_gc_i (planes->gc_i)
 #define g_tag_on (planes->tag_on)
+/* The passes' marks beside their planes (own_colors.h): what is being drawn, and each dot's. */
+uint32_t wide_own_mark;
+static uint32_t own[4][65536];
+SoftPairs wide_soft_pairs;
+static struct { unsigned far_seg, light, ghosts, ghost_plane; int read_at; } soft;
+/* The same for the windows, which the game draws by itself: the number a dot was given and its own one (0: none), for as long as the
+ * dot has that number. A copy inside video memory takes them along. In a pass only while it is asked for (wide_vga_ink). */
+static uint16_t live_ink[4][65536], work_ink[4][65536], latched_ink[4];
+static int work_inked;
 static unsigned g_row_at[240];
 void vga_tag(int on)
 {
@@ -99,6 +108,7 @@ static inline void put_pixel(int p, uint16_t a, uint8_t colour, uint8_t tag)
     if (g_tag_on && planes == &live && wide_pointer_pixel(a, p, colour)) return;
     g_plane[p][a] = colour;
     g_tag[p][a] = tag;
+    if (planes == &work) own[p][a] = wide_own_mark;
 }
 
 static void planar_write(uint16_t a, uint8_t val)
@@ -106,8 +116,10 @@ static void planar_write(uint16_t a, uint8_t val)
     uint8_t mask = g_seq[2] & 0x0F;
     int wm = g_gc[5] & 3;
     if (wm == 1) {                                     /* latch copy */
-        for (int p = 0; p < 4; p++) if (mask & (1 << p))
+        for (int p = 0; p < 4; p++) if (mask & (1 << p)) {
             put_pixel(p, a, g_latch[p], g_tag_on ? g_tag_on : g_latch_tag[p]);
+            if (planes == &live && !g_tag_on) live_ink[p][a] = latched_ink[p];
+        }
         return;
     }
     uint8_t bitmask = g_gc[8];
@@ -135,7 +147,9 @@ static void planar_write(uint16_t a, uint8_t val)
 
 static uint8_t planar_read(uint16_t a)
 {
+    if (planes == &work) soft.read_at = a;
     for (int p = 0; p < 4; p++) { g_latch[p] = g_plane[p][a]; g_latch_tag[p] = g_tag[p][a]; }
+    if (planes == &live) for (int p = 0; p < 4; p++) latched_ink[p] = live_ink[p][a];
     if (g_gc[5] & 0x08) {                              /* colour compare */
         uint8_t r = 0;
         for (int bit = 0; bit < 8; bit++) {
@@ -163,25 +177,57 @@ extern void dispatch_backtrace(void);
 /* Every ordinary RAM access goes through these two hooks too. Keep the
  * VGA paths out of line so their register saves only run for VGA addresses. */
 unsigned ravager_video_writes;   /* (ravager_object: an object the game drew without a native blit) */
-static __attribute__((noinline)) int video_write(uint32_t addr, uint8_t val)
+/* The helper changes dots where they lie: a plane at a time it reads one, looks its number up in a table and writes what it finds
+ * at the same place. The registers say which table: DS:BX a shadow's, FS the far block's and BP the dot for dust, BH the
+ * see-through figure's dot. (Rings and marked squares are drawn through the same tables, but not with these.) The mark the dot at A of plane P
+ * then has, or its plain one. */
+static uint32_t soft_mark(CPU *cpu, uint32_t addr, unsigned p, uint8_t val)
+{
+    uint16_t a = (uint16_t)(addr - 0xA0000);
+    uint8_t was = work.plane[p][a];
+    uint32_t mark = own[p][a];
+#define FAR_BYTE(seg, off) (cpu->mem[seg_off(seg, (uint16_t)(off))])
+    if (cpu->fs == soft.far_seg && addr == cpu->es*16u + cpu->bp) {
+        uint8_t once = FAR_BYTE(soft.far_seg, soft.light + was);
+        if (once && val == once) { soft_learn(&wide_soft_pairs, was, val); return soft_dusted(mark, was, 1); }
+        if (once && val == FAR_BYTE(soft.far_seg, soft.light + once)) { soft_learn(&wide_soft_pairs, was, val); return soft_dusted(mark, was, 2); }
+    }
+    if (cpu->ds == soft.far_seg && val == FAR_BYTE(cpu->ds, cpu->bx + was)) { soft_learn(&wide_soft_pairs, was, val); return soft_shaded(mark, was); }
+    if (soft.ghosts && (cpu->fs == soft.ghosts || cpu->gs == soft.ghosts) && (cpu->bx & 255) == was) {
+        unsigned at = a - (cpu->es - 0xA000u)*16u;
+        unsigned ghost = see_through_dot(cpu, (int)(at % 80*4 + p), (int)(at / 80), soft.ghost_plane == p);
+        soft.ghost_plane = p;
+        if (ghost) return soft_ghosted(mark, was, ghost);
+    }
+#undef FAR_BYTE
+    return wide_own_mark;
+}
+
+static __attribute__((noinline)) int video_write(CPU *cpu, uint32_t addr, uint8_t val)
 {
     ravager_video_writes++;
     uint16_t a = (uint16_t)(addr - 0xA0000);
     /* A film uses chained mode 13h. Its pointer still belongs to the layer. */
     if (chain4()) { put_pixel(a & 3, a >> 2, val, 0); return 1; }
+    if (planes == &work && soft.far_seg && a == soft.read_at && !(g_gc[5] & 3)) {
+        unsigned p = g_gc[4] & 3;
+        uint32_t mark = g_seq[2] == 1u << p ? soft_mark(cpu, addr, p, val) : wide_own_mark;
+        planar_write(a, val);
+        own[p][a] = mark;
+        return 1;
+    }
     planar_write(a, val);
     return 1;
 }
 
 int recomp_mem_write8(CPU *cpu, uint32_t addr, uint8_t val)
 {
-    (void)cpu;
     if ((addr & ~1u) == (g_watch & ~1u)) {
         trace("[watch] %05X <- %02X\n", addr, val);
         dispatch_backtrace();
     }
     if (addr < 0xA0000 || addr >= 0xB0000) return 0;
-    return video_write(addr, val);
+    return video_write(cpu, addr, val);
 }
 
 static __attribute__((noinline)) int video_read(uint32_t addr, uint8_t *out)
@@ -320,6 +366,7 @@ int ravager_tile(CPU *cpu)
         for (unsigned r=0; r<16; r++) {
             memcpy(g_plane[p]+dst+80*r, g_plane[p]+src+80*r, 4);
             memcpy(g_tag[p]+dst+80*r, g_tag[p]+src+80*r, 4);
+            memset(own[p]+dst+80*r, 0, 4*sizeof **own);
         }
         g_latch[p] = g_plane[p][src+1203];
         g_latch_tag[p] = g_tag[p][src+1203];
@@ -330,7 +377,8 @@ int ravager_tile(CPU *cpu)
     return 1;
 }
 
-void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels)
+/* COLORS: each dot's own number (own_colors.h), or NULL. MIRRORED: its left side to the right. */
+void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint8_t *colors, int mirrored)
 {
     int left = x < 0 ? -x : 0, top = y < 0 ? -y : 0;
     int right = x+(int)w > 320 ? 320-x : (int)w;
@@ -338,16 +386,72 @@ void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const 
     for (int row = top; row < bottom; row++) {
         unsigned base = (page-0xA000)*16 + (y+row)*80;
         for (int col = left; col < right; col++) {
-            unsigned colour = pixels[row*w+col], sx = x+col;
-            if (colour) work.plane[sx&3][base+(sx>>2)] = colour;
+            unsigned at = row*w + (mirrored ? w-1-col : (unsigned)col), sx = x+col;
+            if (!pixels[at]) continue;
+            work.plane[sx&3][base+(sx>>2)] = pixels[at];
+            own[sx&3][base+(sx>>2)] = wide_own_mark | (colors && colors[at] ? OWN_NUMBER | colors[at] : 0);
         }
     }
+}
+
+int wide_vga_inked(void) { return planes == &live || work_inked; }
+void wide_vga_ink(int on) { work_inked = on; if (on) memset(work_ink, 0, sizeof work_ink); }
+
+/* The game is about to draw this frame itself on the place whose dot 0, 0 is at ORIGIN and whose rows are PITCH bytes, inside CLIP
+ * (left, top, right, bottom): its dots' marks. */
+void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint8_t *colors, int mirrored,
+                   const int clip[4])
+{
+    uint16_t (*ink)[65536] = planes == &live ? live_ink : work_ink;
+    for (int row = 0; row < (int)h; row++) {
+        if (y+row < clip[1] || y+row > clip[3]) continue;
+        unsigned base = origin + (unsigned)((y+row)*pitch);
+        for (int col = 0; col < (int)w; col++) {
+            int sx = x+col;
+            unsigned at = (unsigned)row*w + (mirrored ? w-1-(unsigned)col : (unsigned)col);
+            if (sx < clip[0] || sx > clip[2] || !pixels[at]) continue;
+            ink[sx&3][(base+((unsigned)sx>>2)) & 65535] = (uint16_t)(pixels[at] << 8 | colors[at]);
+        }
+    }
+}
+
+static uint8_t ink_of(uint16_t ink, uint8_t number) { return ink >> 8 == number ? (uint8_t)ink : 0; }
+
+/* The own numbers of the pass's page. */
+void wide_vga_page_inks(int seg, uint8_t *inks)
+{
+    unsigned base = (seg - 0xA000) * 16u;
+    for (int i = 0; i < 64000; i++) inks[i] = ink_of(work_ink[i & 3][base + (i >> 2)], work.plane[i & 3][base + (i >> 2)]);
 }
 
 void wide_vga_page(int seg, uint8_t *pixels)
 {
     unsigned base = (seg - 0xA000) * 16u;
     for (int i = 0; i < 64000; i++) pixels[i] = work.plane[i & 3][base + (i >> 2)];
+}
+
+void wide_vga_own(int seg, uint32_t *marks)
+{
+    unsigned base = (seg - 0xA000) * 16u;
+    for (int i = 0; i < 64000; i++) marks[i] = own[i & 3][base + (i >> 2)];
+}
+
+void wide_vga_soft(unsigned far_seg, unsigned light, unsigned ghosts)
+{
+    soft.far_seg = far_seg; soft.light = light; soft.ghosts = ghosts;
+    soft.read_at = -1; soft.ghost_plane = 4;
+}
+
+void wide_vga_soften(CPU *cpu, int seg)
+{
+    static uint32_t marks[64000];
+    static uint8_t pixels[64000];
+    if (!soft.far_seg) return;
+    unsigned base = (seg - 0xA000) * 16u;
+    wide_vga_own(seg, marks);
+    wide_vga_page(seg, pixels);
+    if (!soft_floor(marks, pixels, cpu->mem + soft.far_seg*16u + soft.light)) return;
+    for (int i = 0; i < 64000; i++) own[i & 3][base + (i >> 2)] = marks[i];
 }
 
 /* The portrait rail underneath a name about to wrap on the drawing page. */
@@ -393,6 +497,20 @@ void wide_vga_live(uint8_t *pixels, uint8_t *pointer)
             unsigned at = (row + (unsigned)(x >> 2)) & 65535;
             pixels[y*320 + x] = live.plane[x & 3][at];
             pointer[y*320 + x] = live.tag[x & 3][at];
+        }
+    }
+}
+
+void wide_vga_live_inks(uint8_t *inks)
+{
+    unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
+    unsigned pitch = g_crtc[0x13] * 2u;
+    int split = split_row();
+    for (int y = 0; y < 200; y++) {
+        unsigned row = row_address(y, start, pitch, split);
+        for (int x = 0; x < 320; x++) {
+            unsigned at = (row + (unsigned)(x >> 2)) & 65535;
+            inks[y*320 + x] = ink_of(live_ink[x & 3][at], live.plane[x & 3][at]);
         }
     }
 }

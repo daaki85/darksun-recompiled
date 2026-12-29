@@ -10,6 +10,7 @@
  * correct without knowing what the game hooks.
  */
 #include "wide.h"
+#include "wide_light.h"
 #include "calendar.h"
 #include "wide_creation.h"
 #include "wide_view.h"
@@ -564,6 +565,7 @@ void bios_init(CPU *cpu)
      * name at F000:FFC0, which stays. */
     memcpy(cpu->mem + 0xFFFF5, "01/01/92", 8);
     memcpy(cpu->mem + 0xFFFC0, "DARKSUN-RECOMPILED", 19);
+    memcpy(cpu->mem + LIGHT_RECORD_AT, "LIT1", 4);      /* (the hour's light, the Loader's to tell: wide_light.h) */
     g_status_mem = cpu->mem;                            /* (bios_status: the record below the name) */
     cpu->mem[BIOS_LIN(XMS_ENTRY_OFF)] = 0xCB;            /* retf */
     uint8_t *m = cpu->mem;

@@ -1,3 +1,4 @@
+#include "own_colors.h"
 #include "wide_windows.h"
 #include <string.h>
 
@@ -235,7 +236,7 @@ void window_paint(uint32_t *dst, const uint32_t *palette, const uint8_t *live,
     for (int i = 0; i < 64000; i++) {
         if (!mask[i]) continue;
         int x0 = WINDOW_LEFT + i % 320 * WINDOW_SCALE, y0 = WINDOW_TOP + i / 320 * WINDOW_SCALE;
-        uint32_t colour = palette[live[i]];
+        uint32_t colour = palette[own_ink((unsigned)i, live[i])];
         int shade = mask[i] == 2;
         for (int y = y0; y < y0+WINDOW_SCALE; y++) {
             if (y < 0 || y >= 1080) continue;

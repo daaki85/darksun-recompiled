@@ -21,6 +21,25 @@ at its sides. **Dev**: `board_keep` in `runtime/wide_creation.c`.
 entry lists of its two helpers.
 
 ## 0.3.3 alpha (29 December 2026; for Obsidian Edition 3.0.3)
+## Unreleased
+
+**Night, dusk and lantern light in full color** (both games with the Obsidian Edition, the wide screen). The games' 256 colors leave about 37 of
+Shattered Lands' colors at midnight. The wide map now works out each dot's light by itself, so the ground, walls and people keep their own colors in the
+dark, and the light of a torch, a brazier or a lantern fades out softly. **Full color light** on the Loader's Options tab switches it off. **Dev**:
+`runtime/wide_light.h`, `DS_WIDE_LIGHT=0`; `tests/wide_light.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification).
+
+**The party keeps Shattered Lands' own colors in Wake of the Ravager** (with the Obsidian Edition, the wide screen; *Shattered Lands* has them already).
+The mod's figures and a druid's wyvern, mastyrial and jaguar were drawn for the first game's 256 colors, and the sequel's own 256 have only near ones.
+The wide map now shows them as they were drawn. **Dev**: `runtime/own_colors.c` reads the Loader's `OWNCOLOR.DAT` and knows a frame by its CRC-32; each
+dot's mark goes beside the map's numbers, and tells people and creatures from the ground too. Mirrored frames are now drawn by the host.
+`DS_WIDE_OWN=0`; `tests/own_colors.c`.
+
+**A lighter map in Wake of the Ravager** (with the Obsidian Edition, the wide screen). The sequel's ground, walls and objects are darker than
+Shattered Lands', and its people are not. The wide map now shows them lighter and a little warmer, and leaves people and creatures as they were.
+**Lighter map in Wake of the Ravager** on the Loader's Options tab switches it off. **Dev**: `runtime/wide_lift.h`, `DS_WIDE_LIFT=0`;
+`tests/wide_lift.c`.
+
+## 0.3.3 alpha (for Obsidian Edition 3.0.3)
 
 **Picking up a two-handed weapon no longer closes the game** (*Shattered Lands* with Obsidian Edition 3.0.2, new in 0.3.2). With a one-handed weapon in
 the main hand, a click on a great sword or a staff in the inventory ended the program. **Dev**: the test for two-handed weapons comes back from the

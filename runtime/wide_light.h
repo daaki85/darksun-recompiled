@@ -1,0 +1,173 @@
+/* The wide map's night light in full color (Dark Sun Recompiled alone).
+ *
+ * The Obsidian Edition's helper lights the game's own 320x200 picture by changing each of the 256 color numbers for the nearest
+ * of the same 256 to it in the hour's light (dsloader/nighttint.py): some 40 of an area's 217 are left at midnight, and a torch
+ * is three flat rings. Here the map keeps its daylight numbers, and beside each dot stands the light on it, a CODE. A dot's color
+ * is the palette's for its number in that light, from a row of 256 worked out when a dot first asks for it: so colors that turn
+ * in the palette (water, embers) and the games' fades go on as they were, in the light.
+ *
+ * A code: how much firelight (0 to 63) and how much of the coin's blue-white (0 to 63, times 64) falls on the dot beside the
+ * hour's own light, or 4096 and how deep it lies in magical darkness (0 to 63). */
+#ifndef WIDE_LIGHT_H
+#define WIDE_LIGHT_H
+#include <stdint.h>
+#include <string.h>
+
+enum { LIGHT_STEPS = 64, LIGHT_DARK = LIGHT_STEPS*LIGHT_STEPS, LIGHT_CODES = LIGHT_DARK + LIGHT_STEPS, LIGHT_REACH = 91 };
+
+/* What the Loader tells (nighttint.py's exact_record, in the BIOS's unused bytes after the program's name): the hour's light
+ * in thousandths of the colors as drawn. */
+enum { LIGHT_RECORD_AT = 0xFFFD8, LIGHT_RECORD_SIZE = 12 };
+typedef struct { int on; float rgb[3]; } LightRecord;
+static inline LightRecord light_record(const uint8_t *at)
+{
+    LightRecord out = {0, {1, 1, 1}};
+    unsigned sum = 0;
+    for (int i = 0; i < LIGHT_RECORD_SIZE - 1; i++) sum += at[i];
+    if (memcmp(at, "LIT1", 4) || !at[4] || (sum & 255) != at[LIGHT_RECORD_SIZE-1]) return out;
+    out.on = 1;
+    for (int k = 0; k < 3; k++) {
+        out.rgb[k] = (float)(at[5+2*k] | at[6+2*k] << 8)/1000;
+        if (out.rgb[k] < .02f || out.rgb[k] > 2) out.on = 0;
+    }
+    return out;
+}
+
+/* The light's own table: rows of colors, by code, for one palette: the area's 256, the pictures' own and the area's
+ * lifted (own_colors.h), and what dust goes toward (wide_soft.h). */
+enum { LIGHT_COLORS = 769 };
+typedef struct {
+    uint32_t row[LIGHT_CODES][LIGHT_COLORS], pal[LIGHT_COLORS];
+    uint16_t made[LIGHT_CODES], stamp;
+    float hour[3];
+    int sequel, cool;                   /* (cool 0: the blue-white light adds nothing, as by day) */
+    uint8_t keeps[LIGHT_COLORS];        /* (numbers that shine by themselves) */
+} LightRows;
+
+/* The numbers the night leaves as they are: the ones the games turn round (fires, glints, water: 1) and an area's lava (2:
+ * dark only in magical darkness), told as nighttint.lava tells it, by its colors. */
+static inline void light_keeps(LightRows *l)
+{
+    static const int runs[3] = {224, 232, 40};
+    for (int i = 0; i < 256; i++) l->keeps[i] = l->sequel ? i < 32 : i < 16 || (i >= 240 && i < 249);
+    for (int k = l->sequel ? 2 : 0; k < (l->sequel ? 3 : 2); k++) {
+        int hot = 1;
+        for (int i = runs[k]; i < runs[k]+8; i++) {
+            int r = l->pal[i] >> 18 & 63, g = l->pal[i] >> 10 & 63, b = l->pal[i] >> 2 & 63;
+            if (r < 2*g || b > 4 || r < 10) hot = 0;
+        }
+        if (hot) memset(l->keeps + runs[k], 2, 8);
+    }
+    memcpy(l->keeps + 512, l->keeps, 256);
+}
+
+/* The palette and the hour the rows are asked for next. */
+static inline void light_use(LightRows *l, const uint32_t pal[LIGHT_COLORS], const float hour[3], int sequel, int cool)
+{
+    if (l->stamp && !memcmp(l->pal, pal, sizeof l->pal) && !memcmp(l->hour, hour, sizeof l->hour) &&
+        l->sequel == sequel && l->cool == cool) return;
+    memcpy(l->pal, pal, sizeof l->pal);
+    memcpy(l->hour, hour, sizeof l->hour);
+    l->sequel = sequel;
+    l->cool = cool;
+    light_keeps(l);
+    if (!++l->stamp) { memset(l->made, 0, sizeof l->made); l->stamp = 1; }
+}
+
+/* A light's three bands (nighttint.light_tables): how far from the hour's light to the light's own color, and that color. A code's
+ * steps run from the hour (0) over the edge's band and the middle's to the core's (63), so the flat rings become one fall. */
+enum { LIGHT_EDGE = 20, LIGHT_MIDDLE = 42, LIGHT_CORE = 63 };
+static inline float light_part(float hour, int step, float middle, float target)
+{
+    float edge = hour + .32f*(1 - hour), mid = hour + middle*(target - hour);
+    return step <= LIGHT_EDGE ? hour + (edge - hour)*step/LIGHT_EDGE :
+           step <= LIGHT_MIDDLE ? edge + (mid - edge)*(step - LIGHT_EDGE)/(LIGHT_MIDDLE - LIGHT_EDGE) :
+           mid + (target - mid)*(step - LIGHT_MIDDLE)/(LIGHT_CORE - LIGHT_MIDDLE);
+}
+
+/* The light a code stands for, red, green and blue as parts of the colors as drawn. */
+static inline void light_of(const LightRows *l, int code, float out[3])
+{
+    static const float fire[3] = {1.16f, .98f, .72f}, coin[3] = {1.f, 1.09f, 1.24f};
+    for (int k = 0; k < 3; k++) {
+        float hour = l->hour[k];
+        if (code >= LIGHT_DARK) { out[k] = hour*(1 - .78f*(code - LIGHT_DARK)/(LIGHT_STEPS-1)); continue; }
+        float a = light_part(hour, code % LIGHT_STEPS, .70f, fire[k]);
+        float b = l->cool ? light_part(hour, code/LIGHT_STEPS, .66f, coin[k]) : hour;
+        /* (two lights on one dot: each color of the brighter; a part under the hour's own is firelight taking the blue away) */
+        out[k] = code % LIGHT_STEPS == 0 ? b : code/LIGHT_STEPS == 0 || a > b ? a : b;
+    }
+}
+
+/* A color in a light. Night takes the colors themselves as well as the light: NIGHT_GRAY of the way to gray, all of it at
+ * midnight and none where a flame gives the light its red back. The gray is what turns blue, so a red rock is not left
+ * the one red thing in the night, nor green leaves the one green. */
+static const float LIGHT_NIGHT_GRAY = .55f;
+static inline uint32_t light_color(uint32_t color, const float light[3])
+{
+    float c[3] = {(float)(color >> 16 & 255), (float)(color >> 8 & 255), (float)(color & 255)};
+    float night = (1 - light[0]/light[2])/(1 - .36f/.74f), gray = (2*c[0] + 4*c[1] + c[2])/7;
+    night = night < 0 ? 0 : night > 1 ? 1 : night;
+    uint32_t out = 0xFF;
+    for (int k = 0; k < 3; k++) {
+        float v = (c[k] + night*LIGHT_NIGHT_GRAY*(gray - c[k]))*light[k] + .5f;
+        out = out << 8 | (uint32_t)(v > 255 ? 255 : v);
+    }
+    return out;
+}
+
+/* The colors as they stand in CODE's light. */
+static inline const uint32_t *light_row(LightRows *l, int code)
+{
+    uint32_t *row = l->row[code];
+    if (l->made[code] == l->stamp) return row;
+    float light[3];
+    light_of(l, code, light);
+    for (int i = 0; i < LIGHT_COLORS; i++)
+        row[i] = l->keeps[i] == 1 || (l->keeps[i] == 2 && code < LIGHT_DARK) ? l->pal[i] : light_color(l->pal[i], light);
+    l->made[code] = l->stamp;
+    return row;
+}
+
+/* How a light falls off: its step (0 to 63) by the square of the distance, from the three radii and the band tables (1 the
+ * edge's, 2 and 4 the middle's, 3 and 5 the core's) the helper draws its rings with. Half way between two rings' edges the soft
+ * light has the brightness of the outer one's band; it ends a little past the last ring, where nothing of it is left to see. */
+typedef struct { uint8_t radius[3], level[3], step[LIGHT_REACH*LIGHT_REACH]; int reach; } LightFall;
+static inline float light_smooth(float f) { return f*f*(3 - 2*f); }
+static inline void light_fall(LightFall *f, const uint8_t radius[3], const uint8_t level[3])
+{
+    static const uint8_t at_level[6] = {0, LIGHT_EDGE, LIGHT_MIDDLE, LIGHT_CORE, LIGHT_MIDDLE, LIGHT_CORE};
+    if (f->reach && !memcmp(f->radius, radius, 3) && !memcmp(f->level, level, 3)) return;
+    memcpy(f->radius, radius, 3);
+    memcpy(f->level, level, 3);
+    float end[4] = {radius[0]*1.12f, (radius[0]+radius[1])/2.f, (radius[1]+radius[2])/2.f, radius[2]*.6f};
+    float step[4] = {0, at_level[level[0] % 6], at_level[level[1] % 6], at_level[level[2] % 6]};
+    f->reach = (int)end[0] + 1;
+    if (f->reach > LIGHT_REACH - 1) f->reach = LIGHT_REACH - 1;
+    memset(f->step, 0, sizeof f->step);
+    for (int d = 0, d2 = 0; d <= f->reach; d2++) {      /* (d: the whole root of d2, kept as it grows) */
+        if ((d+1)*(d+1) <= d2) d++;
+        float away = d + (d2 - d*d)/(2.f*d + 1), v = step[3];
+        if (d2 >= LIGHT_REACH*LIGHT_REACH) break;
+        if (away >= end[0]) v = 0;
+        else for (int k = 0; k < 3; k++)
+            if (away <= end[k] && away > end[k+1]) v = step[k] + light_smooth((end[k]-away)/(end[k]-end[k+1]))*(step[k+1]-step[k]);
+        f->step[d2] = (uint8_t)(v + .5f);
+    }
+}
+
+/* The light of F at (CX, CY) on the codes of a map W by H, each step the greater of what is there and it; SHIFT 1 for
+ * firelight, LIGHT_STEPS for the blue-white. */
+static inline void light_shed(uint16_t *codes, int stride, int w, int h, const LightFall *f, int cx, int cy, int shift)
+{
+    int y0 = cy - f->reach < 0 ? 0 : cy - f->reach, y1 = cy + f->reach >= h ? h-1 : cy + f->reach;
+    int x0 = cx - f->reach < 0 ? 0 : cx - f->reach, x1 = cx + f->reach >= w ? w-1 : cx + f->reach;
+    for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+        int d2 = (x-cx)*(x-cx) + (y-cy)*(y-cy);
+        if (d2 > f->reach*f->reach) continue;
+        uint16_t *code = &codes[y*stride + x];
+        int is = *code/shift % LIGHT_STEPS, v = f->step[d2];
+        if (v > is) *code = (uint16_t)(*code + (v - is)*shift);
+    }
+}
+#endif

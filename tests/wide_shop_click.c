@@ -15,7 +15,6 @@ static int inventory_up(void) { return 1; }
 #define wide_screen_inventory inventory_up
 #define shelf_record_matches(cpu, ds, sequel, offer) 1
 #include "../runtime/wide.c"
-int dos_host_path(const char *dos, char *out, size_t n, int must_exist) { (void)dos; (void)out; (void)n; (void)must_exist; return 0; }
 int recomp_mem_write8(CPU *c, uint32_t addr, uint8_t val) { (void)c; (void)addr; (void)val; return 0; }
 
 enum { DATA = 0x5000, POLL_US = 20000 };
