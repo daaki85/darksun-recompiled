@@ -85,7 +85,7 @@ From 0.3.0 the mod comes with the program: follow the steps above and, at step 5
 
 Obsidian Edition 3.0.0 needs Dark Sun Recompiled 0.3.0 or newer: with 0.2.7 or older, Shattered Lands stops as a save
 loads and Wake of the Ravager's build never ends. Update the program and the mod together. Unzip the new program into a
-folder of its own, not over the old one: `C:\Games\Recompiled-0.3.3`, say, with your old mod folder still in `C:\Games`.
+folder of its own, not over the old one: `C:\Games\Recompiled-0.3.4`, say, with your old mod folder still in `C:\Games`.
 When you click a game marked **OBSIDIAN EDITION**, it [asks which to play](#the-obsidian-edition-that-comes-with-it).
 **New version** copies your options, Journal, named saves and own maps first.
 
@@ -469,10 +469,25 @@ Both games show their map in a 16:9 window, with the game's own controls at thei
 `DS_WIDE=0`, or switch off **Wide view** in the mod's Loader.
 
 - **Zoom** with the mouse wheel while you walk or fight: forward to come closer, back to see more. There are five steps, 2, 2.5, 3, 4 and 5
-  times the size of the game's dots on a screen 1080 dots high. You start at 3, and at 5 you see as much as in the original. The controls and
+  times the size of the game's dots on a screen 1080 dots high. You start at 3, and at 5 you see little more than in the original. The controls and
   the combat log keep their size. While a window is open the wheel does nothing, and over the combat log it scrolls the log.
 - **Scroll** by putting the pointer at the window's edge, or hold the wheel down and drag. The map glides. `DS_WIDE_GLIDE=0` moves it in the
   game's own small steps instead.
+- **Night, dusk, rooms, torches and lanterns** are lit in full color with the Obsidian Edition, and a flame's light fades out softly.
+  `DS_WIDE_LIGHT=0` keeps to the game's own 256 colors, as in DOSBox.
+- **Every light reaches as far as the *Player's Handbook* says**, with the Obsidian Edition: a torch 3 squares, a lantern 6, continual light 12.
+  At night a target in that light, friend or foe, is hit without the penalty for the dark. `DS_WIDE_GLOW=0` keeps the lights as in DOSBox,
+  and so does `DS_WIDE_LIGHT=0`.
+- **Shadows, dust and hidden figures** are soft, with the Obsidian Edition: a shadow is a darker shade of the ground it falls on, a puff of dust is a
+  cloud and not a pattern of dots. `DS_WIDE_SOFT=0` draws them in the game's own 256 colors, and so does `DS_WIDE_LIGHT=0`.
+- **The party in Wake of the Ravager** has the colors Shattered Lands gives it, with the Obsidian Edition. `DS_WIDE_OWN=0` shows the nearest of the
+  sequel's own 256 instead.
+- **Wake of the Ravager's map** is lighter and a little warmer with the Obsidian Edition, closer to Shattered Lands. People and creatures keep
+  their colors. `DS_WIDE_LIFT=0` leaves the map as dark as in DOSBox, and so does `DS_WIDE_LIGHT=0`.
+- **Magic items** shine in more than the game's 256 colors, with the Obsidian Edition: a glint runs along a weapon, a shield or armor, and
+  the color of an item with a name of its own flickers, ripples, swells or sparks. `DS_WIDE_SHINE=0` keeps the game's own shine.
+- **The maps of both games** have more shades of color than the games' 256: lava and fires glow, water has depth, cliffs look taller, and sand and
+  stone vary a little. Every dot stays where it was drawn. `DS_WIDE_RICH=0` keeps the old colors, and so do `DS_WIDE_SOFT=0` and `DS_WIDE_LIGHT=0`.
 - **Click anywhere on the map** to walk there, up to 80 squares. The party goes round what is in the way, but a closed area stops it, as in the
   original game. A right click changes the pointer.
 - **The look pointer** reaches 20 squares, but not through walls. A red ring marks whoever it can't reach. In a fight, or with a spell or a
@@ -783,7 +798,7 @@ takes its place:
 
 **Where it looks for an older one.** The folder can have any name. It can be in the program's folder, beside it, or beside the folder that holds
 it: `C:\Games\Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, for example, if the program is in
-`C:\Games\Recompiled-0.3.3\darksun-recompiled`. The program also finds the one it is unzipped into, one that came with an earlier release of it,
+`C:\Games\Recompiled-0.3.4\darksun-recompiled`. The program also finds the one it is unzipped into, one that came with an earlier release of it,
 and one that `dsun.ini` names.
 
 **If you have a newer one of your own** in one of these places, that one is played instead of the program's. To go back to the program's, move
@@ -885,14 +900,15 @@ start)** section for the settings only this program reads, in both games
 ([the mod's page on Dark Sun Recompiled](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/RECOMPILED.md#its-switches-on-the-options-tab)
 describes each). A switch not left at its default is passed as its
 variable: **Wide view** off as `DS_WIDE=0`, **Smooth scrolling** off as
-`DS_WIDE_GLIDE=0`, **Map zoom at the start** as `DS_WIDE_ZOOM`, **Wake of
+`DS_WIDE_GLIDE=0`, **Full color light** off as `DS_WIDE_LIGHT=0`, **Lighter map in
+Wake of the Ravager** off as `DS_WIDE_LIFT=0`, **Richer map colors** off as `DS_WIDE_RICH=0`, **Map zoom at the start** as `DS_WIDE_ZOOM`, **Wake of
 the Ravager's map edge** (20 or 15 times a second) as `DS_RAV_RIM_HZ`,
 **Show FPS** as `DS_FPS=1 since` and the time you clicked it, **MT-32 ROMs** as `DS_MT32_ROMS`, **GUS patches** as `DS_GUS_PATCHES` and
 **Full log** as `DS_LOG=full`. A switch left at its default passes
 nothing: the program then uses a variable set by hand, if any, or else its own setting. For the
 zoom, the frames a second, the ROMs, the patches and the log that setting is the `dsun.ini` line (`zoom=`, `fps=1`,
-`mt32roms=`, `guspatches=`, `log=full`); the wide view, smooth scrolling and the map edge's rate
-have no `dsun.ini` line, so their built-in default applies (on, on, every frame).
+`mt32roms=`, `guspatches=`, `log=full`); the wide view, smooth scrolling, the full color light and the map edge's rate
+have no `dsun.ini` line, so their built-in default applies (on, on, on, every frame).
 
 Started without its Loader the mod's game has only its files: the helper's
 rules (kits, the creation screen's picks), the shadows, the dust, the

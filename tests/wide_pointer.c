@@ -7,6 +7,8 @@ static WidePointer stroke, last;
 static int wide = 1, drawing;
 int wide_enabled(void) { return wide; }
 void trace(const char *fmt, ...) { (void)fmt; }
+uint32_t *ds_code_base;
+unsigned see_through_dot(CPU *cpu, int x, int y, int again) { (void)cpu; (void)x; (void)y; (void)again; return 0; }
 void wide_pointer_tag(int on)
 {
     drawing = on;
@@ -26,9 +28,9 @@ int main(void)
     g_seq[4] = 8;
     unsigned pixel = 0xA0000 + 8*320 + 10;
     uint8_t background;
-    video_write(pixel, 27);
+    video_write(NULL, pixel, 27);
     vga_tag(1);
-    video_write(pixel, 233);
+    video_write(NULL, pixel, 233);
     vga_tag(0);
     video_read(pixel, &background);
     assert(background == 27 && last.mask[0][0] && last.shape[0][0] == 233);
@@ -136,7 +138,7 @@ int main(void)
     assert(planar_read(at) == 200 && g_tag[2][at]);
     g_seq[4] = 8;
     vga_tag(1);
-    video_write(pixel, 90);
+    video_write(NULL, pixel, 90);
     vga_tag(0);
     video_read(pixel, &background);
     assert(background == 90);
@@ -147,7 +149,7 @@ int main(void)
     g_crtc[0x0C] = 0x40;
     vga_set_mode(NULL, 0x13);
     g_seq[4] = 0x0E;
-    video_write(0xA0000 + 5*320 + 7, 99);
+    video_write(NULL, 0xA0000 + 5*320 + 7, 99);
     wide_vga_live(pixels, tags);
     assert(pixels[5*320 + 7] == 99);
 

@@ -1,3 +1,4 @@
+#include "own_colors.h"
 #include "wide.h"
 #include "guest_data.h"
 #include "shop_shelf.h"
@@ -97,7 +98,7 @@ static BoxText box_main,box_info,box_incoming;
 static unsigned box_lines_window;
 static int box_showing_info,box_closed;
 static uint64_t box_last_line;
-static uint8_t item_pic[18*18];
+static uint16_t item_pic[18*18];
 static int have_item_pic,item_pic_rows;
 static int have_item_back,stats_region=-1;
 static uint8_t pending[2][320*200];
@@ -640,7 +641,8 @@ static void read_look(CPU *cpu,unsigned ds,int ravager)
  * rows below it and controls in the last 18 rows. Extend the original
  * artwork between those controls, keeping each button at native scale. */
 /* The last status row includes its shadow at y=58. */
-enum { LOOK_FOOT=59, LOOK_CONTROLS=77-LOOK_FOOT, LOOK_SPLIT=60, LOOK_COLUMN=93 };
+enum { LOOK_FOOT=59, LOOK_CONTROLS=77-LOOK_FOOT, LOOK_SPLIT=60,
+       LOOK_NATIVE=92, LOOK_COLUMN=96 };   /* the game's own box; the new column beside it */
 static PanelRect look_box;
 static int look_scale,look_body_y;
 
@@ -689,7 +691,7 @@ static int look_source(int x,int y,int *sx,int *sy)
         if (x<LOOK_SPLIT) return 1;
         if (x>=LOOK_SPLIT+dx) { *sx-=dx; return 1; }
     } else {
-        if (y<LOOK_FOOT && x<90) return 1;
+        if (y<LOOK_FOOT && x<LOOK_NATIVE) return 1;
         if (x>=89+dx && y<LOOK_FOOT) { *sx-=dx; return 1; }
     }
     *sx=44; *sy=40;
@@ -717,28 +719,35 @@ static void draw_look(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
         int sx,sy;
         unsigned colour;
         int native=look_source(x,y,&sx,&sy);
-        if (x>=6 && x<90 && y>=31 && y<LOOK_FOOT) {
+        if (x>=6 && x<LOOK_NATIVE && y>=31 && y<LOOK_FOOT) {
             int row=(y-31)/7;
             if (rows[row]<0) native=0;
             else sy+=7*(rows[row]-row);
         }
-        if (hide_mr && x>=60 && x<90 && y>=24 && y<31) native=0;
+        if (hide_mr && x>=60 && x<LOOK_NATIVE && y>=24 && y<31) native=0;
         if (native) {
             int at=(box.y+sy)*320+box.x+sx;
             /* The rounded corners expose the map at the original location.
              * Never move those pixels with the enlarged frame. */
             if ((sx<6 || sx>=86) && (sy<6 || sy>=71) && !stone[sy*92+sx]) continue;
             if (!mask[at]) continue;
-            colour=live[at];
+            colour=(unsigned)own_ink((unsigned)at,live[at]);
             /* Keep only the letters of a moved row or of one reaching
-             * into the original bevel. Continue the stone behind them. */
-            if (y>=16 && y<LOOK_FOOT && (sy!=y || x==89) &&
-                colour!=colour_index && colour!=(sequel?0xaf:17))
-                colour=stone[y*92+(x==89?9:x)];
+             * into the original bevel. Continue the stone behind them.
+             * A long name's last letter stays with the name: the bevel,
+             * which now stands at the wide box's edge, is the frame's own.
+             * The letters are told by the live picture's colors, not by own ink. */
+            int letters=y>=16 && y<LOOK_FOOT;
+            if (letters && x>=LOOK_NATIVE)
+                colour=(unsigned)own_art_ink(stone,92,77,(unsigned)(y*92+sx));
+            else if (letters && (((sy!=y || x>=89) &&
+                      live[at]!=colour_index && live[at]!=(sequel?0xaf:17)) ||
+                     (x>=89 && live[at]==stone[sy*92+sx])))
+                colour=(unsigned)own_art_ink(stone,92,77,(unsigned)(y*92+(x>=89?x-80:x)));
         } else {
             sx=x<6?x:x>=width-6?92-width+x:6+(x-6)%80;
             sy=y<LOOK_FOOT?y:y>=height-LOOK_CONTROLS?77-height+y:48+(y-LOOK_FOOT)%10;
-            colour=stone[sy*92+sx];
+            colour=(unsigned)own_art_ink(stone,92,77,(unsigned)(sy*92+sx));
         }
         uint32_t *p=dst+(look_box.y+y*WINDOW_SCALE)*1920+look_box.x+x*WINDOW_SCALE;
         for (int j=0;j<WINDOW_SCALE;j++) for (int i=0;i<WINDOW_SCALE;i++)
@@ -867,7 +876,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
                 board_up=1;
                 board_top|=!i;
             }
-            picks_up|=(each.id>=17500 && each.id<=17502) || each.id==3021;
+            picks_up|=pick_window(each.id);
             if (!board_up) {
                 over_board.bare[over_board.count]=windows.bare[windows.count];
                 over_board.over_hud[over_board.count]=windows.over_hud[windows.count];
@@ -1079,7 +1088,7 @@ static void paint_overlays(uint32_t *dst,const uint32_t *palette,const uint8_t *
         for (int y=b.y;y<b.y+b.h;y++) for (int x=b.x;x<b.x+b.w;x++) {
             int i=y*320+x;
             if (!state[i]) continue;
-            uint32_t c=palette[live[i]];
+            uint32_t c=palette[own_ink((unsigned)i,live[i])];
             for (int dy=0;dy<WINDOW_SCALE;dy++) for (int dx=0;dx<WINDOW_SCALE;dx++) {
                 uint32_t *out=&dst[(d.y+(y-b.y)*WINDOW_SCALE+dy)*1920+d.x+(x-b.x)*WINDOW_SCALE+dx];
                 *out=state[i]==2 ? 0xff000000|((*out>>1)&0x7f7f7f) : c;
@@ -1597,9 +1606,9 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
     if (!creation_art_load(sequel,g_game->tsr_cs!=0,stone,patch)) return;
     const int scale=4, tw=p.w/scale, th=p.h/scale;
     for (int ty=0;ty<th;ty++) for (int tx=0;tx<tw;tx++) {
-        unsigned index=patch[creation_fold(ty,th,125,0,10)*90+creation_fold(tx,tw,90,0,10)];
-        if (!index) continue;
-        uint32_t c=palette[index];
+        unsigned at=(unsigned)(creation_fold(ty,th,125,0,10)*90+creation_fold(tx,tw,90,0,10));
+        if (!patch[at]) continue;
+        uint32_t c=palette[own_art_ink(patch,90,125,at)];
         for (int dy=0;dy<scale;dy++) for (int dx=0;dx<scale;dx++)
             dst[(p.y+ty*scale+dy)*WIDE_OUTPUT_W+p.x+tx*scale+dx]=c;
     }
@@ -1614,7 +1623,10 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
      * picture kept from its first page while INFO's list shows). */
     if (!box_showing_info) {
         for (int y=0;y<ITEM_PIC;y++) for (int x=0;x<ITEM_PIC;x++)
-            item_pic[y*ITEM_PIC+x]=src[(item_box.y+ITEM_PIC_Y+y)*320+item_box.x+ITEM_PIC_X+x];
+{
+            unsigned at=(unsigned)((item_box.y+ITEM_PIC_Y+y)*320+item_box.x+ITEM_PIC_X+x);
+            item_pic[y*ITEM_PIC+x]=(uint16_t)own_ink(at,src[at]);
+        }
         /* (a short picture, as the armour pieces', has its box's first line
          * printed under it within the square: the picture stops above it) */
         item_pic_rows=ITEM_PIC;
@@ -1635,8 +1647,8 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
         PanelRect g=shown[k],d=where[k];
         if (k==1 && (box_showing_info || !item_power_shown(src,g))) continue;
         for (int y=0;y<d.h;y++) for (int x=0;x<d.w;x++) {
-            uint8_t c=src[(g.y+y*g.h/d.h)*320+g.x+x*g.w/d.w];
-            dst[(d.y+y)*WIDE_OUTPUT_W+d.x+x]=palette[c];
+            unsigned at=(unsigned)((g.y+y*g.h/d.h)*320+g.x+x*g.w/d.w);
+            dst[(d.y+y)*WIDE_OUTPUT_W+d.x+x]=palette[own_ink(at,src[at])];
         }
     }
     /* The rows: the value, the material, the damage, hit and the other
@@ -1973,7 +1985,7 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
                  * original screen's bottom border into the extended frame. */
                 if (inventory && r.guest.x==0 && r.guest.y==184 &&
                     inventory_background_pixel(offset,from[offset])) continue;
-                out[col]=palette[from[offset]];
+                out[col]=palette[own_ink(offset,from[offset])];
             }
         }
     }

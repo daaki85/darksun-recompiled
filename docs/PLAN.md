@@ -151,6 +151,12 @@ for Shattered Lands' interface greys.
   a build of its own (`ds2o`, 2026-11-28), so the grade goes in for that build
   (`g_game` tells `vga_render` which game it draws) without touching the plain
   sequel's or Shattered Lands' colours.
+- **More than 256 colors** (the owner, 2026-12-28; both games): the first step, night, dusk, indoor and flame light in full
+  color, is in [the wide map's notes](SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification). Then own colors
+  for the party on the map and the sequel's lighter look ([Ravager's notes](RAVAGER-WIDE-MAP.md#native-sprite-drawing)), and own colors in
+  its [windows](WIDE-SCREENS.md#shattered-lands-own-colors-in-the-sequels-windows-2026-12-29). Last, shade, dust and
+  see-through figures in [colors of their own](SHATTERED-LANDS-WIDE.md#soft-shade-dust-and-see-through-figures), and
+  [the magic items' shine](WIDE-SCREENS.md#the-magic-items-shine-2026-12-29).
 - **Not covered:** the look of the sequel's map art itself (its clean whites
   and crisp reds). No palette change reaches that.
 

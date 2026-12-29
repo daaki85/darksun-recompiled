@@ -15,7 +15,6 @@
 #include "../runtime/wide.c"
 void irq_raise(int irq) { (void)irq; }
 int recomp_mem_write8(CPU *cpu, uint32_t addr, uint8_t val) { (void)cpu; (void)addr; (void)val; return 0; }
-int dos_host_path(const char *dos, char *out, size_t n, int must_exist) { (void)dos; (void)out; (void)n; (void)must_exist; return 0; }
 
 enum { DS = 0x1000, WINDOW = 0x3000, ARROW = 77 };
 static uint32_t canvas[WIDE_OUTPUT_W * WIDE_OUTPUT_H];
@@ -62,6 +61,7 @@ int main(void)
         check(&cpu, rav, 17501, (PanelRect){65,41,189,117});
         check(&cpu, rav, 17502, (PanelRect){65,41,189,117});
         check(&cpu, rav, 3021, (PanelRect){60,9,200,182});
+        check(&cpu, rav, 3090, (PanelRect){72,26,176,148});
     }
     puts("wide level-up window tests passed");
     return 0;

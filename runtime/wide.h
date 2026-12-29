@@ -3,6 +3,7 @@
 
 #include "runtime.h"
 #include "wide_windows.h"
+#include "wide_soft.h"
 
 /* WIDE_W x WIDE_H holds the widest crop, 2x zoom's 960x540 (wide_zoom.h). */
 enum { WIDE_W = 960, WIDE_H = 540, WIDE_OUTPUT_W = 1920, WIDE_OUTPUT_H = 1080 };
@@ -100,9 +101,11 @@ extern unsigned ravager_native_draws, ravager_native_tiles;
 int ravager_blit(CPU *cpu);
 int ravager_object(CPU *cpu);
 void ravager_object_done(CPU *cpu);
+void ravager_camera(int x, int y);        /* (where the view of the pass drawn next stands) */
 extern unsigned ravager_native_objects, ravager_video_writes;
 void ravager_clear_sprites(void);
-void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels);
+void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint16_t *colors, int mirrored);
+extern uint32_t wide_own_mark;
 void wide_pointer_tag(int on);
 void wide_game_cells(int *events, int *ix, int *iy, int *mode);
 void wide_cine_pointer(CPU *cpu, uint16_t pos);
@@ -118,6 +121,22 @@ void wide_vga_begin(void);
 void wide_vga_end(void);
 void wide_vga_portrait_rows(unsigned page,int y,uint8_t rows[7][48]);
 void wide_vga_page(int seg, uint8_t *pixels);
+void wide_vga_own(int seg, uint32_t *marks);
+/* The helper's shade, dust and see-through figures, told by how it draws them, get marks of their own in the passes from now on
+ * (wide_soft.h). FAR_SEG: its far block, 0: none do; LIGHT: its table of lighter colors in there; GHOSTS: the see-through figures' block. */
+void wide_vga_soft(unsigned far_seg, unsigned light, unsigned ghosts);
+extern SoftPairs wide_soft_pairs;               /* (what shade and dust made of the numbers in the passes) */
+/* A pass's floor is drawn, its walls and things not yet: the edges of its shade and dust made soft (soft_floor). */
+void wide_vga_soften(CPU *cpu, int seg);
+/* The helper draws a see-through figure's dot at X, Y of the view: that dot's own number in the figure's picture, from
+ * OWN_FIRST on its own color; 0: not known (ravager_blit.c). AGAIN: a figure or a plane like the last call's. */
+unsigned see_through_dot(CPU *cpu, int x, int y, int again);
+int wide_vga_inked(void);                      /* (own_colors.h: the windows' marks) */
+void wide_vga_ink(int on);
+void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint16_t *colors, int mirrored,
+                   const int clip[4]);
+void wide_vga_page_inks(int seg, uint16_t *inks);
+void wide_vga_live_inks(uint16_t *inks);
 void wide_vga_mask(int seg, uint8_t *mask);
 void wide_vga_mark(int tag);
 void wide_vga_palette(uint32_t *pal);

@@ -72,6 +72,9 @@ int main(void)
     assert(creation_covering(11500, 0, 9, 320, 189));
     assert(!creation_covering(3011, 0, 0, 320, 200) && !creation_covering(19503, 0, 0, 320, 200));
     assert(!creation_covering(3022, 210, 88, 110, 64) && !creation_covering(3021, 53, 9, 214, 182));
+    assert(!creation_covering(3090, 72, 26, 176, 148));
+    for (unsigned id = 0; id < 20000; id++)
+        assert(pick_window(id) == ((id >= 17500 && id <= 17502) || id == 3021 || id == 3090));
     assert(!creation_covering(17500, 65, 41, 189, 117));
         char bad[] = "DSS1\n";
     assert(creation_index_parse(bad, strlen(bad)) == 0 && !creation_find("class 3"));

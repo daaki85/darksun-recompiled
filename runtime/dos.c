@@ -7,6 +7,7 @@
  * memory, as DOS keeps them, because Borland's start-up and heap read them.
  */
 #define _GNU_SOURCE        /* (new_file.h: a file without a name) */
+#include "wide_rich.h"
 #include "wide.h"
 #include "ivt.h"
 #include "safe_names.h"
@@ -936,6 +937,7 @@ static void dos_call(CPU *cpu)
         trace("[dos] open %s (mode %d) -> %s (ss:sp %04X:%04X)\n", name, mode, fd >= 0 ? "ok" : "failed", cpu->ss, cpu->sp);
         int h = fd >= 0 ? new_handle(fd) : -1;
         if (h < 0) { if (fd >= 0) close(fd); fail(cpu, fd >= 0 ? 4 : 5); break; }
+        rich_opened(name, path);
         cpu->ax = (uint16_t)h; set_cf(cpu, 0);
         break; }
     case 0x3E: {

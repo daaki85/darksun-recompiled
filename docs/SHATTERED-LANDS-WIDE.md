@@ -36,6 +36,99 @@ game's own marks laid over the centre keep the colours they were drawn in. Only
 the live centre (`DS_WIDE_LIVE_CENTRE=1`, or the live page shown while no
 comparison comes) shows the game's own picture, already tinted by the helper.
 
+**In full color** (`runtime/wide_light.h`, 2026-12-28; both games). The helper's
+tables give each color the nearest of the same 256, which leaves about 37 of
+Shattered Lands' 217 colors at midnight. So the map keeps its daylight numbers,
+and a light code stands beside each dot: the steps of firelight and of the
+blue-white lights (0-63 each), or a depth of magical darkness. A dot's color is
+its number's row for that code, worked out from the live palette when first
+asked for, so cycling colors and fades go on in the light. The Loader tells the
+hour's light itself: 12 bytes at FFFD8h, after the program's name, written only
+where the program put `LIT1` at its start. With an older mod, with
+`DS_WIDE_LIGHT=0` or while the live page is shown, the helper's tables are used
+as before; they are still worked out beside it, for the comparisons with the
+game's own page. `tests/wide_light.c`.
+
+### The lights' reach and glow
+
+(`runtime/wide_glow.h`, 2026-12-29; both games.) The helper's lights reach 30 pixels
+(torch), 44 (lantern) and 60 (coin). `book_reaches` in `wide.c` puts the *Player's
+Handbook*'s in their place (p. 118, Table 63; 5 feet are a square of 16 pixels, *Combat &
+Tactics* p. 11): candle 16, torch 48, lantern 96, campfire 112, bonfire 160, continual
+light 192. The book has no brazier, which stays a torch, nor banked coals (24, as before).
+The darkness lantern keeps its 60. The helper gives every open fire one kind, so
+`fire_kind` tells campfires (8) and bonfires (9) by their picture, game by game.
+
+Over that lies a glow: each dot holds the lights' color that falls on it (`light`)
+and a halo close round a flame (`halo`). `glow_color` adds them to the dot's color in
+the night. `light` never takes it past its color by day; only the halo does.
+
+While the map is drawn so, the program writes `BOOK` at FFFE4h, behind the Loader's 12
+bytes of light. The Loader then uses the same reaches for the rules (who stands in a light
+at night: the mod's `worldlights.py`, whose picture lists must stay the same as
+`fire_kind`'s). Without the mark it keeps the helper's sizes, as in DOSBox.
+`DS_WIDE_GLOW=0` turns off the glow, the reaches and the mark, and so does
+`DS_WIDE_LIGHT=0`; `DS_WIDE_GLOW=light,halo,reach` tries other strengths (`1,1,1` as
+shipped). `tests/wide_glow.c`.
+
+### Soft shade, dust and see-through figures
+
+(`runtime/wide_soft.h`, 2026-12-29; both games.) The helper draws all three by
+changing a dot's number for another of the 256: DARK's for a shadow, LIGHT's in a
+pattern of dots for dust, BLEND's for a hidden or invisible figure. The map keeps
+those numbers, for the comparisons, and beside each such dot a mark (32 bits,
+`own_colors.h`): the number before, how deep the shade, how thick the dust, the
+figure's own number. The picture works the color out from these, in the dot's light.
+
+- **Telling them apart** (`soft_mark` in `vga.c`): the helper reads a dot and
+  writes the same place, one plane at a time, and its registers say through which
+  table: DS:BX DARK's, FS the far block's with BP the dot for dust, BH a figure's
+  dot. Rings and marked squares use the same tables with other registers, and stay
+  as drawn. A helper that drew these in another way would show its own numbers.
+  The far block can lie past 1 MB (in the HMA): no 20-bit wrap there.
+- **Soft edges** (`soft_floor`, after a pass's floor and before its objects): a
+  shadow's edge over a dot each way, a puff's dots averaged over four, on ground
+  that takes dust alone.
+- **How deep**: Shattered Lands' shade is the one its artists painted beside their
+  walls (red x0.83, green x0.69, blue x0.72, measured in the pens); the sequel's is
+  even, x0.74, DARK's own. The sequel's dirt has few darker numbers, so its walls'
+  shadows were blotches or missing there, and now show as they do on stone.
+- **The game's page** is a moment older or newer than the pass, so puffs and
+  shadows differ in it: such dots (`soft_only`) are no marks to lay on the map.
+- A pass that draws its floor again for a far figure's shadow does so after its
+  page is read; the marks are read with the page, or they were the second floor's.
+
+`DS_WIDE_SOFT=0` turns it off, and so does `DS_WIDE_LIGHT=0`. No slower to show; a
+pass's floor takes about 0.2 ms more (container, zoom 3). `tests/wide_soft.c`.
+
+### Richer map colors
+
+(`runtime/wide_rich.c`, 2026-12-29; both games.) Each dot of the ground, the walls
+and the things on the map is shown in a shade of its own. Its number stays, and so
+does what the games draw: a sheet of small changes, as large as the area, is laid
+over the color of a dot as the picture is put together (`richer` in `wide.c`).
+
+- **The sheet** is worked out when the game opens an area's file (`rich_opened`, called
+  from `dos.c`), on a thread of its own: about a second here, 50 MB kept. The thread draws the
+  area from the player's files (tiles, the things of `ETAB` from number 1000 up, walls) and
+  works on that picture. Until it is there the map has its old colors.
+- **What changes**: sand and dirt shift slowly, by the ground's own color round
+  about; each brick and paving stone, as its dark edges cut it out, differs a
+  little; rock is lit at its rim and darker at its foot; things are rounded; water
+  is deeper away from its shore; lava is hottest in the middle; lava and fires light
+  what is near.
+- **Where water is** can't be told by color, so a table has each area's tiles and
+  pictures (`waters`). Fires go by their pictures (`fires`, from the mod's
+  `worldlights.py`), and lava by the numbers that cycle.
+- **Only the map's own dots**: a dot whose number isn't the file's at that place is
+  something else (a person, an open door) and keeps its color. Lava, water and
+  fire move, so there any number of theirs will do.
+- **Night**: the change comes after the dot's light. The light of fires goes as
+  the hour grows dark, and is left to the map's own lights then; lava still glows.
+
+`DS_WIDE_RICH=0` turns it off, and so do `DS_WIDE_SOFT=0` and `DS_WIDE_LIGHT=0`.
+`DS_WIDE_STATS` tells how long a sheet took. `tests/wide_rich.c`.
+
 Startup compares eight bytes at each of the five SL draw entries (just
 beyond the helper's six-byte terrain patch at that entry). Flipping one bit in
 a private test image at linear 1E5D2h disabled wide rendering and logged
@@ -204,10 +297,13 @@ Such a figure moves by whole dots, each two to five pixels of the screen, so its
 picture shown, a dot of the map that changes in one of them now goes from the old colour to the new one over the time the step
 lasts, 60 to 300 ms, at the window's own rate (`runtime/wide_ease.h`, `ease_figures`): a head a dot higher slides there. The passes' map stays as
 it was drawn, and a figure that walks, strikes, turns or comes to rest changes at once (`thing_rest` says which is which, `TURN_US`), as
-does everything when the map moves. It takes no time of the game's, and the window's thread took 48 of 100 with it and 47 without, on a machine that
+does everything when the map moves. So does the way it came, the last 0.3 to 0.6 seconds of it (`way_of`): the room round a standing figure
+reaches over its neighbours, and a piece of one that had walked off stayed there, fading. A dot that takes a third colour on its way keeps its time. It takes no time of the game's, and the window's thread took 48 of 100 with it and 47 without, on a machine that
 draws without a graphics card (nine figures in view). `DS_WIDE_EASE=0` shows each step at once. Test: `tests/wide_ease.c`.
 The marks (what the game draws on its live page alone, `take_overlay`: a blow's burst with its damage, a missile) are never eased, though they lie over
 such a figure (`mark_index`, `world_pixel`): eased, a burst of 0.4 seconds took 0.2 to come. Test: `burst_over_breathing` in `tests/wide_rest.c`.
+Nor is a lasting spell's area (`publish_areas`: the draw list's copies, flag 20h): Storm of Vengeance's bolts were gray from the box of a breathing
+figure down.
 
 The tick redraws, and the zoom's redraw at rest, run only while the game's
 own code runs outside its interrupts (`bios_game_level`). With the Obsidian

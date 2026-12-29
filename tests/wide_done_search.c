@@ -134,11 +134,33 @@ static void own_page(int seq, int dead, int right)
     own_window = picking = 0;
 }
 
+/* DONE's clicks on two powers, of which the game misses the first LOST (a computer that stood still): the same one is
+ * clicked again, three presses for one power at most, then the rest are the player's. */
+static void lost_clicks(int seq, int lost, int learned, int presses)
+{
+    sequel = seq; own_window = 0; board_psion = 1; pick_id = 17501;
+    pick_box = (PanelRect){ 0, 0, 120, 80 };
+    static int picks_[PICK_KINDS][PICK_MAX], n_[PICK_KINDS];
+    memset(n_, 0, sizeof n_);
+    picks_[PICK_POWERS][0] = 7; picks_[PICK_POWERS][1] = 9; n_[PICK_POWERS] = 2;
+    fake_now += 60000;
+    replay_set(picks_, n_);
+    int x, y, press, asked = 0, taken = 0;
+    for (int i = 0; i < 1200; i++) {                             /* (two minutes, a picture every 100 ms) */
+        show(taken == 0 ? 7 : taken == 1 ? 9 : -1);
+        pick_autoclick(live); fake_now += 100;
+        if (wide_creation_autoclick(&x, &y, &press) && press && ++asked > lost) taken++;
+    }
+    assert(taken == learned && asked == presses);
+    assert(clicked < 0 && auto_next[PICK_POWERS] == 2);          /* (over with, or given up) */
+}
+
 int main(void)
 {
     for (int seq = 0; seq < 2; seq++) { run(seq, 1000); run(seq, 32000); left_early(PICK_POWERS);
     left_early(PICK_SPELLS);
     pressed_twice(seq);
+        lost_clicks(seq, 0, 2, 2); lost_clicks(seq, 1, 2, 3); lost_clicks(seq, 2, 2, 4); lost_clicks(seq, 1000, 0, 3);
         own_page(seq, 0, 1); own_page(seq, 12, 1); own_page(seq, 1000, 0); own_page(seq, 0, 1); }
     puts("wide DONE search tests passed");
     return 0;

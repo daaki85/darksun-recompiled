@@ -7,28 +7,21 @@
 #ifndef WIDE_EASE_H
 #define WIDE_EASE_H
 #include <stdint.h>
+#include "wide_soft.h"
 
 /* The time a dot takes: the step's own, but no less and no more than this (a long rest would else begin as a crawl). */
 enum { EASE_LEAST_MS = 60, EASE_MOST_MS = 300 };
 
 /* A dot of the map: the color it goes to and from, since when, for how long (0: it is there), in which picture last. */
-typedef struct { uint8_t from, to; uint16_t at, ms, picture; } EaseDot;
+typedef struct { uint32_t from, to; uint16_t at, ms, picture; } EaseDot;
 
-/* PART 256ths of the way from color A to B, channel by channel. */
-static inline uint32_t ease_mix(uint32_t a, uint32_t b, unsigned part)
-{
-    uint32_t rb = ((a & 0xFF00FF) * (256-part) + (b & 0xFF00FF) * part) >> 8;
-    uint32_t g = ((a & 0x00FF00) * (256-part) + (b & 0x00FF00) * part) >> 8;
-    return 0xFF000000 | (rb & 0xFF00FF) | (g & 0x00FF00);
-}
-
-/* The color to show for a dot that is TO now, at NOW (milliseconds, which may wrap), a change to take MS. PICTURE counts the
+/* The color to show for a dot that is TO now (a key of wide_soft.h), at NOW (milliseconds, which may wrap), a change to take MS. PICTURE counts the
  * pictures shown: a dot not looked at in the last one starts afresh. */
-static inline uint32_t ease_dot(EaseDot *d, uint8_t to, unsigned ms, uint16_t now, uint16_t picture, const uint32_t *pal)
+static inline uint32_t ease_dot(EaseDot *d, uint32_t to, unsigned ms, uint16_t now, uint16_t picture, const uint32_t *pal)
 {
     if ((uint16_t)(picture - d->picture) != 1) {
         *d = (EaseDot){to, to, now, 0, picture};
-        return pal[to];
+        return soft_color(pal, to);
     }
     d->picture = picture;
     unsigned gone = (uint16_t)(now - d->at);
@@ -37,15 +30,17 @@ static inline uint32_t ease_dot(EaseDot *d, uint8_t to, unsigned ms, uint16_t no
         if (d->ms && to == d->from) {        /* (back again, from where it is: what it hadn't gone yet is behind it now) */
             d->at = (uint16_t)(now - (d->ms - gone)*ms/d->ms);
             d->from = d->to;
-        } else {                             /* (from the nearer of the two it is between) */
-            if (!d->ms || gone*2 >= d->ms) d->from = d->to;
+        } else if (!d->ms || gone*2 >= d->ms) {     /* (from the nearer of the two it is between) */
+            d->from = d->to;
             d->at = now;
+        } else {                             /* (the first one's time runs on: begun again at each change, as dust drifts by, it would stay) */
+            d->at = (uint16_t)(now - gone*ms/d->ms);
         }
         d->to = to;
         d->ms = (uint16_t)ms;
         gone = (uint16_t)(now - d->at);
-        if (gone >= ms) { d->ms = 0; return pal[to]; }
+        if (gone >= ms) { d->ms = 0; return soft_color(pal, to); }
     }
-    return d->ms ? ease_mix(pal[d->from], pal[to], gone*256/d->ms) : pal[to];
+    return d->ms ? color_mix(soft_color(pal, d->from), soft_color(pal, to), gone*256/d->ms) : soft_color(pal, to);
 }
 #endif

@@ -9,7 +9,6 @@
 static uint64_t clock_us = 1000000;
 uint64_t host_us(void) { return clock_us; }
 #include "../runtime/wide.c"
-int dos_host_path(const char *dos, char *out, size_t n, int must_exist) { (void)dos; (void)out; (void)n; (void)must_exist; return 0; }
 int recomp_mem_write8(CPU *c, uint32_t addr, uint8_t val) { (void)c; (void)addr; (void)val; return 0; }
 
 enum { DATA = 0x5000, STEPS = 0x3000, AREA = 0x23 };
