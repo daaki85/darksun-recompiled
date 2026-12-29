@@ -1537,7 +1537,7 @@ int wide_page_clicked(void)
 
 int wide_map_up(void) { return ds && g_cpu && mem_read16(g_cpu, ds, screen_offset) == 1; }
 
-enum { AREAS_MOST = 8, EASED_MOST = 2*RAV_THINGS_MAX+AREAS_MOST };     /* (the lasting spells' areas publish_eased looks for: more are eased as before) */
+enum { AREAS_MOST = 8 };     /* (the lasting spells' areas publish_eased looks for: more are eased as before) */
 
 /* The display thread reads this copy under the wide lock. It never walks
  * the VGA planes while the game is updating them. */
@@ -1547,7 +1547,7 @@ static struct {
     int screen, region, camera_x, camera_y, pw, ph, log_left;
     WidePointer pointer;
     FightTexts texts;            /* the names floating over figures (fight_text.c) */
-    struct { Box box; uint16_t ms; } eased[EASED_MOST];     /* (0 ms: a figure on its way, where it stood or a spell's area, whose dots change at once) */
+    struct { Box box; uint16_t ms; } eased[RAV_THINGS_MAX+AREAS_MOST];     /* (0 ms: a figure on its way or a spell's area, whose dots change at once) */
     int eased_count;
 } picture;
 
@@ -1584,32 +1584,25 @@ static void publish_areas(CPU *cpu)
 /* The figures that move while they stand, for the window (wide_ease.h): where each may change the map, and how long
  * its step lasts; after them those on their way, who may pass before them. (There is room round the frame: the last one may
  * have been wider or taller, as a wing beat's are, and the shadow falls to the right and down.) A figure that comes to rest
- * or turns takes its new stance at once, never through a mix of two: for TURN_US, by when the map shows it. The place one
- * leaves changes at once as long too: a figure breathing beside it would else hold back bits of the one gone. */
+ * or turns takes its new stance at once, never through a mix of two: for TURN_US, by when the map shows it. */
 enum { TURN_US = 300000 };
 static void publish_eased(CPU *cpu)
 {
-    static struct { unsigned stance; uint64_t since, left; Box place; } stood[RAV_THINGS_MAX];
+    static struct { unsigned stance; uint64_t since; } stood[RAV_THINGS_MAX];
     picture.eased_count = 0;
     if (!ease_on || picture.screen != 1) return;
     uint64_t now = host_us();
     for (int busy = 0; busy < 2; busy++) for (unsigned n = 0; n < RAV_THINGS_MAX; n++) {
         ThingRest rest = thing_rest(things(cpu), n);
         if (!busy && (rest.how != THING_IDLE || rest.stance != stood[n].stance)) {
-            if (stood[n].stance) stood[n].left = now;
             stood[n].stance = rest.how == THING_IDLE ? rest.stance : 0;
             stood[n].since = now;
         }
         int glides = rest.how == THING_IDLE && now - stood[n].since >= TURN_US;
-        if (busy && stood[n].left && now - stood[n].left < TURN_US) {
-            picture.eased[picture.eased_count].box = stood[n].place;
-            picture.eased[picture.eased_count++].ms = 0;
-        }
         if (busy ? glides || (rest.how != THING_BUSY && rest.how != THING_IDLE) : !glides) continue;
         ThingPlace p = thing_place(things(cpu), n);
-        Box room = {p.x-p.w/2, p.y-p.h/2, p.x+p.w+p.h, p.y+p.h*3/2};
-        if (!busy) stood[n].place = room;
-        picture.eased[picture.eased_count].box = busy ? (Box){p.x, p.y, p.x+p.w, p.y+p.h} : room;
+        picture.eased[picture.eased_count].box = busy ? (Box){p.x, p.y, p.x+p.w, p.y+p.h}
+                                                      : (Box){p.x-p.w/2, p.y-p.h/2, p.x+p.w+p.h, p.y+p.h*3/2};
         picture.eased[picture.eased_count++].ms = busy ? 0 : rest.ms < EASE_LEAST_MS ? EASE_LEAST_MS :
                                                   rest.ms > EASE_MOST_MS ? EASE_MOST_MS : rest.ms;
     }
@@ -2708,7 +2701,7 @@ static uint16_t ease_now, ease_picture;
 static void ease_figures(void)
 {
     static int shown[5];
-    static Box marked[EASED_MOST];
+    static Box marked[RAV_THINGS_MAX];
     static int marks;
     const int view[5] = {world_left, world_top, zoom, map.region, night};
     ease_picture += memcmp(shown, view, sizeof view) ? 2 : 1;

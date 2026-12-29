@@ -44,9 +44,6 @@ smoothing of a breathing figure took in the spell drawn over it, so a bolt of li
 once now. **Dev**: `publish_areas` in `runtime/wide.c`, `tests/wide_rest.c`; `tools/build_mod.sh` leaves out a mod build's old entries in overlays
 that moved, which stopped the link.
 
-**No bits of a figure stay behind when it walks away from someone standing** (both games, the wide screen). The smoothing of the one who stands and
-breathes held them back for a third of a second. **Dev**: `publish_eased` in `runtime/wide.c`, `tests/wide_rest.c`.
-
 **The spells picked on the wide creation board are learned on a computer that stalls** (both games). DONE clicks each pick into the game's own
 window. One click lost while the computer stood still, and all the picks were left to make again by hand. The click is now asked again, three
 times at most. **Dev**: `pick_autoclick` in `runtime/wide_creation.c`; `tests/wide_done_search.c`.
