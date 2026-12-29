@@ -103,6 +103,8 @@ A frame in runs that the Loader's `OWNCOLOR.DAT` knows (`runtime/own_colors.c`, 
 The marks (`wide_vga_own`, `marks` in `runtime/wide.c`) go with `map.world` through scrolling, `wide_kept.h`, easing and gliding, and the night's
 light works on 768 colors. A fade is followed by a straight line fitted over the numbers no area changes (`own_fade`). The mark's top bit tells
 people and creatures from the rest of the map. Drawing took no longer: 9.5 ms a map and 4.0 ms a picture, 10.0 and 4.1 with `DS_WIDE_OWN=0`.
+*Shattered Lands* has such colors too, for a figure's dots in colors neither game has (a preserver and thief's hood): the file is `OWNHOME.DAT`, and
+`mark_blit` marks the dots, on the map as in the windows. Without a frame in it nothing changes there.
 
 **The lighter map (2026-12-29, `runtime/wide_lift.h`).** A dot without the figure's mark and without a color of its own shows number 512 and up: the
 area's color with its lightness (CIE L*) moved along 0, 3, 15, 47, 85, 100 to 0, 3, 28, 60, 89, 100, and up to 6 more of b* (yellow). Strong colors

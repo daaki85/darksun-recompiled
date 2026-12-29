@@ -21,6 +21,10 @@ The wide map now shows them as they were drawn. **Dev**: `runtime/own_colors.c` 
 dot's mark goes beside the map's numbers, and tells people and creatures from the ground too. Mirrored frames are now drawn by the host.
 `DS_WIDE_OWN=0`; `tests/own_colors.c`.
 
+**A dark violet hood in colors of its own** (both games with the Obsidian Edition, the wide screen). An elf or half-elf who is both preserver and thief, such
+as Ar'Anda, has a dark violet hood whose folds are shaded in five violets neither game has. **Dev**: a figure can have such colors in *Shattered Lands* too, from
+the Loader's `OWNHOME.DAT`; `own_news`, `mark_blit`; `tests/own_colors.c`.
+
 **A lighter map in Wake of the Ravager** (with the Obsidian Edition, the wide screen). The sequel's ground, walls and objects are darker than
 Shattered Lands', and its people are not. The wide map now shows them lighter and a little warmer, and leaves people and creatures as they were.
 **Lighter map in Wake of the Ravager** on the Loader's Options tab switches it off. **Dev**: `runtime/wide_lift.h`, `DS_WIDE_LIFT=0`;
