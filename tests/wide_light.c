@@ -31,7 +31,7 @@ int main(void)
     write_record(at, 1, 0, 440, 740);
     assert(!light_record(at).on);
 
-    uint32_t pal[256];
+    uint32_t pal[512];
     for (int i = 0; i < 256; i++) pal[i] = 0xFF000000u | (uint32_t)i*0x010101u;
     pal[100] = 0xFFB4281Eu;
     for (int i = 224; i < 232; i++) pal[i] = 0xFFC83200u;                     /* (lava) */

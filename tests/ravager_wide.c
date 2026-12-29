@@ -22,9 +22,11 @@ uint32_t *ds_code_base = g_code_base;
 void code_shadow_range(uint32_t *lo, uint32_t *hi) { *lo = *hi = 0; }
 uint64_t host_us(void) { return 0; }  /* (the window's lock: tried once, free here) */
 void host_hand_again(void) {}
+int dos_host_path(const char *name, char *out, size_t size, int must_exist) { (void)name; (void)out; (void)size; (void)must_exist; return 0; }
 
-void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels)
+void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint8_t *colors, int mirrored)
 {
+    assert(!colors && !mirrored);
     assert(page == 0xA000 && w == 3 && h == 1);
     assert(pixels[0] == 42 && pixels[1] == 42 && pixels[2] == 42);
     draws++;
@@ -75,6 +77,21 @@ static void decoder(void)
         assert(ravager_blit(&cpu)==0); /* last frame uses the record end */
     }
     assert(draws==2);
+    /* A frame in runs, Shattered Lands' packing: a row of one run, 42 three times over, then the same as dots of their own. */
+    static const uint8_t runs[2][13] = {{3,0,1,0, 0, 0,0x80,3,2, 2<<1|1,42, 255}, {3,0,1,0, 0, 0,0x80,3,4, 2<<1,42,42,42}};
+    for (int as_is=0; as_is<2; as_is++) {
+        put32(rec,64); put16(rec+4,1); put32(rec+6,14);
+        memset(frame,255,32);
+        memcpy(frame,runs[as_is],as_is?13:12);
+        assert(ravager_blit(&cpu)==1 && draws==3u+as_is);
+        unsigned run=9;
+        frame[run+1]=0; assert(ravager_blit(&cpu)==0); frame[run+1]=42;      /* color 0: left to the game */
+        frame[run]+=2; assert(ravager_blit(&cpu)==0); frame[run]-=2;                   /* past the frame's side */
+        frame[4]=1; assert(ravager_blit(&cpu)==0); frame[4]=0;                         /* below its last row */
+        frame[8]=200; assert(ravager_blit(&cpu)==0); frame[8]=as_is?4:2;               /* longer than the picture */
+        frame[6]=0; assert(ravager_blit(&cpu)==0); frame[6]=0x80;                      /* no last run */
+        assert(ravager_blit(&cpu)==1); draws--;
+    }
     wide_world_objects=wide_drawing=0;
     ravager_clear_sprites();
 }

@@ -18,26 +18,33 @@ enum { KEPT_CELL = 4, KEPT_MOST = 8192, KEPT_EDGE = 16, KEPT_AHEAD = 64, KEPT_OL
 typedef struct {
     int on, x, y, w, h, cw, ch;       /* (the area's corner and size, and its size in cells) */
     uint8_t *dots;
+    uint16_t *own;                    /* (each dot's mark, own_colors.h; NULL: none kept) */
     uint16_t *known;                  /* (the second a cell was drawn in, from 1; 0: not here) */
 } Kept;
 
 static inline void kept_clear(Kept *k) { if (k->known) memset(k->known, 0, (size_t)k->cw * k->ch * sizeof *k->known); }
 
-/* The store for an area from X0, Y0 to X1, Y1; emptied when that is another one. */
-static inline void kept_area(Kept *k, int x0, int y0, int x1, int y1)
+/* The store for an area from X0, Y0 to X1, Y1, WITH_OWN the dots' marks too; emptied when that is another one. */
+static inline void kept_area(Kept *k, int x0, int y0, int x1, int y1, int with_own)
 {
     int w = x1 - x0, h = y1 - y0;
     if (k->dots && k->x == x0 && k->y == y0 && k->w == w && k->h == h) return;
     free(k->dots);
     free(k->known);
+    free(k->own);
     k->dots = NULL;
     k->known = NULL;
+    k->own = NULL;
     k->x = x0; k->y = y0; k->w = w; k->h = h;
     k->cw = w / KEPT_CELL; k->ch = h / KEPT_CELL;
     if (w < 320 || h < 200 || w > KEPT_MOST || h > KEPT_MOST) return;
     k->dots = calloc((size_t)w, h);
     k->known = calloc((size_t)k->cw * k->ch, sizeof *k->known);
-    if (!k->dots || !k->known) { free(k->dots); free(k->known); k->dots = NULL; k->known = NULL; }
+    if (with_own) k->own = calloc((size_t)w * h, sizeof *k->own);
+    if (!k->dots || !k->known || (with_own && !k->own)) {
+        free(k->dots); free(k->known); free(k->own);
+        k->dots = NULL; k->known = NULL; k->own = NULL;
+    }
 }
 
 static inline int kept_floor(int v) { return v < 0 ? -((-v + KEPT_CELL-1) / KEPT_CELL) : v / KEPT_CELL; }
@@ -48,7 +55,7 @@ static inline int kept_age(uint16_t now, uint16_t then) { return (now - then + 6
 
 /* A pass's view at X, Y, whole cells of it, drawn in second NOW (kept_second). The games leave out part of a wall that begins left of the view, so its first
  * KEPT_EDGE columns count only at the area's own edge. */
-static inline void kept_put(Kept *k, const uint8_t *view, int x, int y, uint16_t now)
+static inline void kept_put(Kept *k, const uint8_t *view, const uint16_t *own, int x, int y, uint16_t now)
 {
     if (!k->dots) return;
     int from = x > k->x ? x + KEPT_EDGE : x;
@@ -60,6 +67,7 @@ static inline void kept_put(Kept *k, const uint8_t *view, int x, int y, uint16_t
         for (int d = 0; d < KEPT_CELL; d++) {
             int wy = r*KEPT_CELL + d;
             memcpy(k->dots + (size_t)wy*k->w + c0*KEPT_CELL, view + (wy + k->y - y)*320 + (c0*KEPT_CELL + k->x - x), (c1-c0)*KEPT_CELL);
+            if (k->own) memcpy(k->own + (size_t)wy*k->w + c0*KEPT_CELL, own + (wy + k->y - y)*320 + (c0*KEPT_CELL + k->x - x), (c1-c0)*KEPT_CELL*sizeof *own);
         }
     }
 }
@@ -92,15 +100,17 @@ static inline int kept_whole(const Kept *k, int x0, int y0, int x1, int y1)
 }
 
 /* X0..X1, Y0..Y1 of the area into a picture of WIDTH columns whose corner stands at LEFT, TOP. */
-static inline void kept_get(const Kept *k, uint8_t *to, int width, int left, int top, int x0, int y0, int x1, int y1)
+static inline void kept_get(const Kept *k, uint8_t *to, uint16_t *to_own, int width, int left, int top, int x0, int y0, int x1, int y1)
 {
     if (x0 < k->x) x0 = k->x;
     if (y0 < k->y) y0 = k->y;
     if (x1 > k->x + k->w) x1 = k->x + k->w;
     if (y1 > k->y + k->h) y1 = k->y + k->h;
     if (x0 >= x1) return;
-    for (int y = y0; y < y1; y++)
+    for (int y = y0; y < y1; y++) {
         memcpy(to + (size_t)(y-top)*width + (x0-left), k->dots + (size_t)(y - k->y)*k->w + (x0 - k->x), x1 - x0);
+        if (k->own) memcpy(to_own + (size_t)(y-top)*width + (x0-left), k->own + (size_t)(y - k->y)*k->w + (x0 - k->x), (x1 - x0)*sizeof *to_own);
+    }
 }
 
 /* The view to draw for the first cell of X0..X1, Y0..Y1 that isn't here, reaching on from it the way the camera goes (DX, DY),

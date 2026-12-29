@@ -22,6 +22,8 @@ cc -O1 -Wall -fsanitize=address,undefined -o "$out/wide_still" tests/wide_still.
 "$out/wide_still"
 cc -O1 -Wall -o "$out/wide_ease" tests/wide_ease.c
 "$out/wide_ease"
+cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/own_colors" tests/own_colors.c runtime/own_colors.c
+(cd "$out" && ./own_colors)
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -o "$out/wide_light" tests/wide_light.c
 "$out/wide_light"
 cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/wide_shadows" tests/wide_shadows.c runtime/wide_things.c
@@ -43,8 +45,8 @@ SDL_VIDEODRIVER=dummy "$out/titlebar"
 # (a pretend controller: the pointer, clicks and keys a window gets of it)
 cc -O1 -Wall -Iruntime $sdl -o "$out/pad" tests/pad.c $sdl_libs -lm
 timeout 60 "$out/pad"
-wide_srcs="runtime/pointer_test.c runtime/wide_screens.c runtime/wide_windows.c runtime/wide_things.c runtime/wide_creation.c runtime/conversation_art.c runtime/ravager_blit.c runtime/shop_shelf.c runtime/pad.c runtime/fight_text.c"
-cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_panel_layer" tests/wide_panel_layer.c runtime/wide_pointer.c runtime/pointer_test.c $sdl_libs
+wide_srcs="runtime/pointer_test.c runtime/wide_screens.c runtime/wide_windows.c runtime/wide_things.c runtime/wide_creation.c runtime/conversation_art.c runtime/ravager_blit.c runtime/own_colors.c runtime/shop_shelf.c runtime/pad.c runtime/fight_text.c"
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_panel_layer" tests/wide_panel_layer.c runtime/own_colors.c runtime/wide_pointer.c runtime/pointer_test.c $sdl_libs
 "$out/wide_panel_layer"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_look" tests/wide_look.c runtime/conversation_art.c $sdl_libs
 "$out/wide_look"

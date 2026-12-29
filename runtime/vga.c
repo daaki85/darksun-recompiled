@@ -32,6 +32,9 @@ static Planes *planes = &live;
 #define g_gc (planes->gc)
 #define g_gc_i (planes->gc_i)
 #define g_tag_on (planes->tag_on)
+/* The passes' marks beside their planes (own_colors.h): what is being drawn, and each dot's. */
+uint16_t wide_own_mark;
+static uint16_t own[4][65536];
 static unsigned g_row_at[240];
 void vga_tag(int on)
 {
@@ -99,6 +102,7 @@ static inline void put_pixel(int p, uint16_t a, uint8_t colour, uint8_t tag)
     if (g_tag_on && planes == &live && wide_pointer_pixel(a, p, colour)) return;
     g_plane[p][a] = colour;
     g_tag[p][a] = tag;
+    if (planes == &work) own[p][a] = wide_own_mark;
 }
 
 static void planar_write(uint16_t a, uint8_t val)
@@ -320,6 +324,7 @@ int ravager_tile(CPU *cpu)
         for (unsigned r=0; r<16; r++) {
             memcpy(g_plane[p]+dst+80*r, g_plane[p]+src+80*r, 4);
             memcpy(g_tag[p]+dst+80*r, g_tag[p]+src+80*r, 4);
+            memset(own[p]+dst+80*r, 0, 4*sizeof **own);
         }
         g_latch[p] = g_plane[p][src+1203];
         g_latch_tag[p] = g_tag[p][src+1203];
@@ -330,7 +335,8 @@ int ravager_tile(CPU *cpu)
     return 1;
 }
 
-void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels)
+/* COLORS: each dot's own number (own_colors.h), or NULL. MIRRORED: its left side to the right. */
+void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint8_t *colors, int mirrored)
 {
     int left = x < 0 ? -x : 0, top = y < 0 ? -y : 0;
     int right = x+(int)w > 320 ? 320-x : (int)w;
@@ -338,8 +344,10 @@ void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const 
     for (int row = top; row < bottom; row++) {
         unsigned base = (page-0xA000)*16 + (y+row)*80;
         for (int col = left; col < right; col++) {
-            unsigned colour = pixels[row*w+col], sx = x+col;
-            if (colour) work.plane[sx&3][base+(sx>>2)] = colour;
+            unsigned at = row*w + (mirrored ? w-1-col : (unsigned)col), sx = x+col;
+            if (!pixels[at]) continue;
+            work.plane[sx&3][base+(sx>>2)] = pixels[at];
+            own[sx&3][base+(sx>>2)] = wide_own_mark | (colors ? colors[at] : 0);
         }
     }
 }
@@ -348,6 +356,12 @@ void wide_vga_page(int seg, uint8_t *pixels)
 {
     unsigned base = (seg - 0xA000) * 16u;
     for (int i = 0; i < 64000; i++) pixels[i] = work.plane[i & 3][base + (i >> 2)];
+}
+
+void wide_vga_own(int seg, uint16_t *marks)
+{
+    unsigned base = (seg - 0xA000) * 16u;
+    for (int i = 0; i < 64000; i++) marks[i] = own[i & 3][base + (i >> 2)];
 }
 
 /* The portrait rail underneath a name about to wrap on the drawing page. */

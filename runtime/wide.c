@@ -14,6 +14,7 @@
 #include "wide_shadows.h"
 #include "wide_view.h"
 #include "wide_light.h"
+#include "own_colors.h"
 #include "wide_ease.h"
 #include "wide_kept.h"
 #include "wide_still.h"
@@ -99,7 +100,8 @@ static int live_fallback;
 enum { GLIDE_MOST = 16, GLIDE_SHORTEST_US = 15000, GLIDE_LONGEST_US = 80000 };
 static int glide_on = 1, glide_x, glide_y, glide_us = 33000;
 static uint64_t glide_at, last_step_at;
-static uint8_t before_shown[WIDE_H][WIDE_W], before_visible[WIDE_H][WIDE_W];
+static uint16_t before_shown[WIDE_H][WIDE_W];
+static uint8_t before_visible[WIDE_H][WIDE_W];
 static int before_ready;
 /* The figures that move while they stand glide from step to step (wide_ease.h). DS_WIDE_EASE=0 shows each step at once. */
 static int ease_on = 1;
@@ -117,6 +119,9 @@ static int have_before, fallback;
 static WidePointer host_pointer;
 static int mouse_wx, mouse_wy, mouse_known, mouse_off_game;
 static uint32_t world_palette[256];
+/* Pictures with colors of their own, and the figures' dots told from the ground's (own_colors.h; Wake of the Ravager): each dot's
+ * mark beside map.world, and the marks of the page last drawn. */
+static uint16_t marks[WIDE_H][WIDE_W], page_marks[64000];
 static SDL_mutex *lock;
 static unsigned ds, gfx;
 static int ravager, camera, screen_offset, region_offset, pointer_pos;
@@ -455,7 +460,8 @@ static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint
         if (table.at) learn_shadows(&table);
         if (!wanted || !found_shadows()) break;
     }
-    if (kept_map.on && keep_passes) kept_put(&kept_map, pixels, x, y, kept_second(host_us()));
+    if (ravager) wide_vga_own(page, page_marks);
+    if (kept_map.on && keep_passes) kept_put(&kept_map, pixels, page_marks, x, y, kept_second(host_us()));
 }
 
 /* Copy the entire usable part of this page. In a diagonal move the
@@ -490,6 +496,7 @@ static void put_page(const uint8_t *pixels, int x, int y, int wx, int wy, int de
         const uint8_t *from = pixels + (wy+r-y)*320 + (wx+first-x);
         uint8_t *to = map.world[dest_y+r] + dest_x+first;
         memcpy(to, from, end-first);
+        if (ravager) memcpy(marks[dest_y+r] + dest_x+first, page_marks + (from - pixels), (end-first)*sizeof **marks);
     }
 }
 
@@ -989,7 +996,7 @@ static int kept_strips(CPU *cpu, int left, int top, int dx, int dy, int page)
         /* (only a flip's passes are kept: a tick's strip not there is left to the pages) */
         for (int n = 0; keep_passes && draw_gap(cpu, b->x0, b->y0, b->x1, b->y1, NULL, 0, dx, dy, page); n++) if (n == 12) return 0;
         if (!kept_whole(&kept_map, b->x0, b->y0, b->x1, b->y1)) return 0;
-        kept_get(&kept_map, map.world[0], WIDE_W, left, top, b->x0, b->y0, b->x1, b->y1);
+        kept_get(&kept_map, map.world[0], marks[0], WIDE_W, left, top, b->x0, b->y0, b->x1, b->y1);
     }
     return 1;
 }
@@ -1162,8 +1169,10 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
         int x0 = dx < 0 ? -dx : 0, n = crop_w - abs(dx);
         int start = dy < 0 ? crop_h-1 : 0, step = dy < 0 ? -1 : 1;
         for (int i = 0, r = start; i < crop_h; i++, r += step) {
-            if (r+dy >= 0 && r+dy < crop_h)
+            if (r+dy >= 0 && r+dy < crop_h) {
                 memmove(map.world[r]+x0, map.world[r+dy]+x0+dx, n);
+                if (ravager) memmove(marks[r]+x0, marks[r+dy]+x0+dx, n*sizeof **marks);
+            }
         }
     }
     int idle = !full && !dx && !dy && !tick;
@@ -1186,7 +1195,7 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
     } else if (idle || (thin_poses && !tick)) next = refresh_quadrant++ % count;
     if (must) forget_figures();
     if (keeps) {
-        kept_area(&kept_map, min_x, min_y, end_x, end_y);
+        kept_area(&kept_map, min_x, min_y, end_x, end_y, ravager);
         if (must || settling) kept_clear(&kept_map);
     }
     int figures = choose_figure_boxes(cpu, dx || dy || view_moved, tick, x, y);
@@ -1248,6 +1257,25 @@ static void light_columns(int cx, int cy, int r, int y, int *from, int *to)
     if (2*(r-d) < w) w = 2*(r-d);
     *from = clamp(cx-w, crop_w);
     *to = clamp(cx+w+1, crop_w);
+}
+
+/* The number the dot at X, Y is shown by: its picture's own from OWN_FIRST on, else the area's (FULL: by daylight, for a row of
+ * light_rows; without it the night's nearest of the 256, which has no room for others). */
+static inline int dot_number(int x, int y, int full)
+{
+    if (night && !full) return lit[y][x];
+    int mine = marks[y][x] & 255;
+    return mine ? OWN_FIRST + mine : map.world[y][x];
+}
+
+/* PAL and after it the pictures' own colors, changed as a fade has changed PAL. */
+static const uint32_t *all_colors(const uint32_t *pal, uint32_t *all)
+{
+    static uint32_t home[256], steady[256];
+    memcpy(all, pal, 256*sizeof *all);
+    if (ravager && own_palette(home, steady)) own_faded(home, steady, pal, all + OWN_FIRST);
+    else memcpy(all + OWN_FIRST, pal, 256*sizeof *all);
+    return all;
 }
 
 /* What a light does (light_world's kinds, less one). */
@@ -1619,7 +1647,9 @@ static void check_composite(int source_differences, const uint32_t *native, cons
 static void compare_fresh(CPU *cpu, int page, int tick)
 {
     static uint8_t kept[sizeof map.world];
+    static uint16_t kept_marks[WIDE_H][WIDE_W];
     memcpy(kept, map.world, sizeof kept);
+    memcpy(kept_marks, marks, sizeof marks);
     int kept_pages = pages;
     /* (each view without its first columns, which the games draw wrong: by as many as that takes) */
     static uint8_t pixels[64000];
@@ -1645,6 +1675,7 @@ static void compare_fresh(CPU *cpu, int page, int tick)
         if (y > y1) y1 = y;
     }
     memcpy(map.world, kept, sizeof kept);
+    memcpy(marks, kept_marks, sizeof marks);
     pages = kept_pages;
     fprintf(stderr, "[wide-stale] %s different=%u rim=%u", tick ? "tick" : "flip", different, rim);
     if (different) fprintf(stderr, " within %d,%d %d,%d", world_left+x0, world_top+y0, world_left+x1, world_top+y1);
@@ -1675,12 +1706,13 @@ static void owe_map(CPU *cpu, int x, int y, int region, int page)
 static void keep_map(int restore)
 {
     static uint8_t world[WIDE_H][WIDE_W], visible[WIDE_H][WIDE_W], kept_lit[WIDE_H][WIDE_W];
-    static uint16_t kept_light[WIDE_H][WIDE_W];
+    static uint16_t kept_light[WIDE_H][WIDE_W], kept_marks[WIDE_H][WIDE_W];
     static LightRecord kept_hour;
     static int was[8];
     int *now[] = { &zoom, &crop_w, &crop_h, &world_left, &world_top, &inset_x, &inset_y, &night };
     for (int i = 0; i < 8; i++) if (restore) *now[i] = was[i]; else was[i] = *now[i];
     memcpy(restore ? map.world : world, restore ? world : map.world, sizeof world);
+    if (ravager) memcpy(restore ? marks : kept_marks, restore ? kept_marks : marks, sizeof marks);
     memcpy(restore ? map.visible : visible, restore ? visible : map.visible, sizeof visible);
     if (night) memcpy(restore ? lit : kept_lit, restore ? kept_lit : lit, sizeof lit);
     if (restore) hour = kept_hour; else kept_hour = hour;
@@ -2105,14 +2137,10 @@ void wide_flip(CPU *cpu)
     int could_glide = one_picture && glide_on && map.ready && !map.partial && map.region == region &&
                       SDL_AtomicGet(&zoom_wanted) == zoom;
     if (could_glide) {
-        for (int r = 0; r < crop_h; r++) for (int c = 0; c < crop_w; c++)
-            before_shown[r][c] = night ? lit[r][c] : map.world[r][c];
-        memcpy(before_visible, map.visible, sizeof before_visible);
         before_lit = exact();
-        if (before_lit) for (int r = 0; r < crop_h; r++) {
-            memcpy(before_shown[r], map.world[r], crop_w);
-            memcpy(before_light[r], light[r], crop_w*sizeof **light);
-        }
+        for (int r = 0; r < crop_h; r++) for (int c = 0; c < crop_w; c++) before_shown[r][c] = (uint16_t)dot_number(c, r, before_lit);
+        memcpy(before_visible, map.visible, sizeof before_visible);
+        if (before_lit) for (int r = 0; r < crop_h; r++) memcpy(before_light[r], light[r], crop_w*sizeof **light);
     }
     keep_passes = 1;
     redraw(cpu, view_x, view_y, region, page, 1, 0);
@@ -2569,7 +2597,7 @@ static inline int mark_index(int x,int y,const uint8_t *pointer)
  * FULL: the daylight number, for a row of light_rows. */
 static inline int world_index(int x,int y,const uint8_t *live,const uint8_t *pointer,int full)
 {
-    int colour = map.visible[y][x] ? night && !full ? lit[y][x] : map.world[y][x] : -1;
+    int colour = map.visible[y][x] ? dot_number(x, y, full) : -1;
     if (x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200) {
         int i = (y-inset_y)*320 + x-inset_x;
         if (!map.ui[i] && !pointer[i] && !centre_from_pass && (!one_picture || live_fallback))
@@ -2621,7 +2649,7 @@ static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t
     if (!marked) index = world_index(x, y, live, pointer, full);
     if (full && !marked && index >= 0) pal = light_row(&light_rows[0], light[y][x]);
     return index < 0 ? 0xFF000000 : marked || !ease || !ease_time[y][x] ? pal[index] :
-        ease_dot(&eased_dots[y][x], (uint8_t)index, ease_time[y][x]*4u, ease_now, ease_picture, pal);
+        ease_dot(&eased_dots[y][x], (uint16_t)index, ease_time[y][x]*4u, ease_now, ease_picture, pal);
 }
 
 /* Position of a native-centre coordinate on the display, before UI placement. */
@@ -2647,7 +2675,9 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
     if (!dim) glide_offset(&gx, &gy);
     if (!dim) ease_figures();
     int full = exact();
-    if (full) light_use(&light_rows[dim], dim ? world_palette : pal, hour.rgb, ravager, light_cool);
+    static uint32_t all[OWN_ALL];
+    pal = all_colors(dim ? world_palette : pal, all);
+    if (full) light_use(&light_rows[dim], pal, hour.rgb, ravager, light_cool);
     if (gx || gy) { glide_world(rgba, pal, live, pointer, gx, gy); return; }
     int previous = -1;
     for (int row = 0; row < WIDE_OUTPUT_H; row++) {
@@ -2657,8 +2687,8 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
         previous = y;
         for (int x = 0; x < crop_w; x++) {
             if (dim) {
-                unsigned index = night && !full ? lit[y][x] : map.world[y][x];
-                const uint32_t *from = full && backdrop ? light_row(&light_rows[1], light[y][x]) : world_palette;
+                unsigned index = dot_number(x, y, full);
+                const uint32_t *from = full && backdrop ? light_row(&light_rows[1], light[y][x]) : pal;
                 unsigned colour = backdrop && map.visible[y][x] ? from[index] : 0;
                 line[x] = 0xff000000|((colour>>1)&0x007f7f7f);
             } else line[x] = world_pixel(x,y,pal,live,pointer,1,full);

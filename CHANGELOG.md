@@ -9,6 +9,12 @@ Shattered Lands' colors at midnight. The wide map now works out each dot's light
 dark, and the light of a torch, a brazier or a lantern fades out softly. **Full color light** on the Loader's Options tab switches it off. **Dev**:
 `runtime/wide_light.h`, `DS_WIDE_LIGHT=0`; `tests/wide_light.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification).
 
+**The party keeps Shattered Lands' own colors in Wake of the Ravager** (with the Obsidian Edition, the wide screen; *Shattered Lands* has them already).
+The mod's figures and a druid's wyvern, mastyrial and jaguar were drawn for the first game's 256 colors, and the sequel's own 256 have only near ones.
+The wide map now shows them as they were drawn. **Dev**: `runtime/own_colors.c` reads the Loader's `OWNCOLOR.DAT` and knows a frame by its CRC-32; each
+dot's mark goes beside the map's numbers, and tells people and creatures from the ground too. Mirrored frames are now drawn by the host.
+`DS_WIDE_OWN=0`; `tests/own_colors.c`.
+
 ## 0.3.3 alpha (for Obsidian Edition 3.0.3)
 
 **Picking up a two-handed weapon no longer closes the game** (*Shattered Lands* with Obsidian Edition 3.0.2, new in 0.3.2). With a one-handed weapon in

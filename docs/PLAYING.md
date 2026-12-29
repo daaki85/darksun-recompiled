@@ -475,6 +475,8 @@ Both games show their map in a 16:9 window, with the game's own controls at thei
   game's own small steps instead.
 - **Night, dusk, rooms, torches and lanterns** are lit in full color with the Obsidian Edition, and a flame's light fades out softly.
   `DS_WIDE_LIGHT=0` keeps to the game's own 256 colors, as in DOSBox.
+- **The party in Wake of the Ravager** has the colors Shattered Lands gives it, with the Obsidian Edition. `DS_WIDE_OWN=0` shows the nearest of the
+  sequel's own 256 instead.
 - **Click anywhere on the map** to walk there, up to 80 squares. The party goes round what is in the way, but a closed area stops it, as in the
   original game. A right click changes the pointer.
 - **The look pointer** reaches 20 squares, but not through walls. A red ring marks whoever it can't reach. In a fight, or with a spell or a

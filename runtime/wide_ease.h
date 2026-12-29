@@ -12,7 +12,7 @@
 enum { EASE_LEAST_MS = 60, EASE_MOST_MS = 300 };
 
 /* A dot of the map: the color it goes to and from, since when, for how long (0: it is there), in which picture last. */
-typedef struct { uint8_t from, to; uint16_t at, ms, picture; } EaseDot;
+typedef struct { uint16_t from, to, at, ms, picture; } EaseDot;
 
 /* PART 256ths of the way from color A to B, channel by channel. */
 static inline uint32_t ease_mix(uint32_t a, uint32_t b, unsigned part)
@@ -24,7 +24,7 @@ static inline uint32_t ease_mix(uint32_t a, uint32_t b, unsigned part)
 
 /* The color to show for a dot that is TO now, at NOW (milliseconds, which may wrap), a change to take MS. PICTURE counts the
  * pictures shown: a dot not looked at in the last one starts afresh. */
-static inline uint32_t ease_dot(EaseDot *d, uint8_t to, unsigned ms, uint16_t now, uint16_t picture, const uint32_t *pal)
+static inline uint32_t ease_dot(EaseDot *d, uint16_t to, unsigned ms, uint16_t now, uint16_t picture, const uint32_t *pal)
 {
     if ((uint16_t)(picture - d->picture) != 1) {
         *d = (EaseDot){to, to, now, 0, picture};

@@ -33,13 +33,14 @@ static inline LightRecord light_record(const uint8_t *at)
     return out;
 }
 
-/* The light's own table: rows of colors, by code, for one palette. */
+/* The light's own table: rows of colors, by code, for one palette: the area's 256, then the pictures' own (own_colors.h). */
+enum { LIGHT_COLORS = 512 };
 typedef struct {
-    uint32_t row[LIGHT_CODES][256], pal[256];
+    uint32_t row[LIGHT_CODES][LIGHT_COLORS], pal[LIGHT_COLORS];
     uint16_t made[LIGHT_CODES], stamp;
     float hour[3];
     int sequel, cool;                   /* (cool 0: the blue-white light adds nothing, as by day) */
-    uint8_t keeps[256];                 /* (numbers that shine by themselves) */
+    uint8_t keeps[LIGHT_COLORS];        /* (numbers that shine by themselves) */
 } LightRows;
 
 /* The numbers the night leaves as they are: the ones the games turn round (fires, glints, water: 1) and an area's lava (2:
@@ -59,7 +60,7 @@ static inline void light_keeps(LightRows *l)
 }
 
 /* The palette and the hour the rows are asked for next. */
-static inline void light_use(LightRows *l, const uint32_t pal[256], const float hour[3], int sequel, int cool)
+static inline void light_use(LightRows *l, const uint32_t pal[LIGHT_COLORS], const float hour[3], int sequel, int cool)
 {
     if (l->stamp && !memcmp(l->pal, pal, sizeof l->pal) && !memcmp(l->hour, hour, sizeof l->hour) &&
         l->sequel == sequel && l->cool == cool) return;
@@ -113,14 +114,14 @@ static inline uint32_t light_color(uint32_t color, const float light[3])
     return out;
 }
 
-/* The 256 colors as they stand in CODE's light. */
+/* The colors as they stand in CODE's light. */
 static inline const uint32_t *light_row(LightRows *l, int code)
 {
     uint32_t *row = l->row[code];
     if (l->made[code] == l->stamp) return row;
     float light[3];
     light_of(l, code, light);
-    for (int i = 0; i < 256; i++)
+    for (int i = 0; i < LIGHT_COLORS; i++)
         row[i] = l->keeps[i] == 1 || (l->keeps[i] == 2 && code < LIGHT_DARK) ? l->pal[i] : light_color(l->pal[i], light);
     l->made[code] = l->stamp;
     return row;

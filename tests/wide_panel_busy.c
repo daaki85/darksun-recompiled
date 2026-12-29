@@ -22,7 +22,6 @@ int panel_picture(int h, const uint8_t **pic, int *x, int *y, int *w, int *rows)
 #undef host_us
 #include "../runtime/host.c"
 #include "../runtime/wide.c"
-int dos_host_path(const char *dos, char *out, size_t n, int must_exist) { (void)dos; (void)out; (void)n; (void)must_exist; return 0; }
 static SDL_sem *held;
 static int hold(void *unused)
 {

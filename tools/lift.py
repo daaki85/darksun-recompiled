@@ -654,7 +654,8 @@ def main(argv=None):
             body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__store(CPU *cpu)', 1)
             body += (f'\nvoid {name}(CPU *cpu) {{ port_out8(cpu, PORT_PICTURE_STORE, 1); {name}__store(cpu); '
                      f'port_out8(cpu, PORT_PICTURE_STORE, 0); }}')
-        if TAG in ('ds2', 'ds2o') and lin - res_base in (0x14087, 0x14F52, 0x1708A):
+        if TAG in ('ds2', 'ds2o') and lin - res_base in (0x1265A, 0x14087, 0x14F52, 0x1708A):
+            # (1265Ah draws a frame in runs, Shattered Lands' packing; 14087h PLNR, 14F52h PLAN; 1708Ah a tile)
             port = 'PORT_RAVAGER_TILE' if lin == res_base + 0x1708A else 'PORT_RAVAGER_PLNR'
             # The host accepts a bounded blit only while drawing the
             # speculative world. The original far entry handles every other call.
