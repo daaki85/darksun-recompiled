@@ -5,23 +5,23 @@ What changed, newest first. The dates are the commits'.
 ## 0.3.4 alpha (29 December 2026; for Obsidian Edition 3.0.4)
 
 **Night, dusk and lantern light in full color** (both games with the Obsidian Edition, the wide screen). The games' 256 colors leave about 37 of
-Shattered Lands' colors at midnight. The wide map now works out each dot's light by itself, so the ground, walls and people keep their own colors in the
+Shattered Lands' colors at midnight. The wide map now works out each dot's light by itself, so a red wall stays red and a green cloak green in the
 dark, and the light of a torch, a brazier or a lantern fades out softly. **Full color light** on the Loader's Options tab switches it off. **Dev**:
 `runtime/wide_light.h`, `DS_WIDE_LIGHT=0`; `tests/wide_light.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification).
 
-**Lights reach as far as the *Player's Handbook* says, and glow in their own colors** (both games with the Obsidian Edition, the wide screen). At night, at
+**Lights reach as far as the *Player's Handbook* says, and color the ground around them** (both games with the Obsidian Edition, the wide screen). At night, at
 dusk and indoors a torch reaches 15 feet (3 squares), a hooded lantern 30, a campfire 35, a bonfire 50 and continual light 60 (p. 118); before, 9, 14, 14, 14
 and 19. The ground and the people near a light take its color, and a flame has a faint halo. The night's rules follow what you see: a target in the wider
 light is hit without the penalty for the dark. **Dev**: `runtime/wide_glow.h`; the program tells the Loader with `BOOK` at FFFE4h; `DS_WIDE_GLOW=0` is the
 old light and the old rules; `tests/wide_glow.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#the-lights-reach-and-glow).
 
-**The party keeps Shattered Lands' own colors in Wake of the Ravager** (with the Obsidian Edition, the wide screen; *Shattered Lands* has them already).
+**The party has Shattered Lands' colors in Wake of the Ravager** (with the Obsidian Edition, the wide screen; *Shattered Lands* has them already).
 The mod's figures and a druid's wyvern, mastyrial and jaguar were drawn for the first game's 256 colors, and the sequel's own 256 have only near ones.
 The wide map now shows them as they were drawn. **Dev**: `runtime/own_colors.c` reads the Loader's `OWNCOLOR.DAT` and knows a frame by its CRC-32; each
 dot's mark goes beside the map's numbers, and tells people and creatures from the ground too. Mirrored frames are now drawn by the host.
 `DS_WIDE_OWN=0`; `tests/own_colors.c`.
 
-**A dark violet hood in colors of its own** (both games with the Obsidian Edition, the wide screen). An elf or half-elf who is both preserver and thief, such
+**A dark violet hood** (both games with the Obsidian Edition, the wide screen). An elf or half-elf who is both preserver and thief, such
 as Ar'Anda, has a dark violet hood whose folds are shaded in five violets neither game has. **Dev**: a figure can have such colors in *Shattered Lands* too, from
 the Loader's `OWNHOME.DAT`; `own_news`, `mark_blit`; `tests/own_colors.c`.
 
@@ -30,17 +30,17 @@ Shattered Lands', and its people are not. The wide map now shows them lighter an
 **Lighter map in Wake of the Ravager** on the Loader's Options tab switches it off. **Dev**: `runtime/wide_lift.h`, `DS_WIDE_LIFT=0`;
 `tests/wide_lift.c`.
 
-**Richer map colors** (both games, the wide screen). The maps were drawn in 256 colors, and the wide map now gives each dot a shade of its own. Lava
+**Richer map colors** (both games, the wide screen). The maps were drawn in 256 colors, and the wide map now has many more shades. Lava
 glows and is hottest in the middle, water gets deeper away from its shore, fires light what is round them, cliffs are lit at the rim and darker at the foot, sand
 and dirt shift slowly in color, and each brick and paving stone differs a little. Every dot stays where it was drawn, and people and creatures keep their colors.
 **Richer map colors** on the Loader's Options tab switches it off. **Dev**: `runtime/wide_rich.c` reads the area's map from the player's files as the game
 opens it; `DS_WIDE_RICH=0`; `tests/wide_rich.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#richer-map-colors).
 
-**Shattered Lands' own colors in Wake of the Ravager's windows** (with the Obsidian Edition, the wide screen). The windows and portraits taken from the first
+**Shattered Lands' colors for Wake of the Ravager's windows** (with the Obsidian Edition, the wide screen). The windows and portraits taken from the first
 game show the colors they were drawn in, no longer the sequel's nearest. **Dev**: `own_ink` and `own_art_ink` in `runtime/own_colors.c` read the Loader's
 `OWNSCRN.DAT`. [How it works](docs/WIDE-SCREENS.md).
 
-**Soft shadows, dust and hidden figures** (both games with the Obsidian Edition, the wide screen). A shadow has its ground's own colors and a soft edge, dust is
+**Soft shadows, dust and hidden figures** (both games with the Obsidian Edition, the wide screen). A shadow is a darker shade of the ground it falls on, with a soft edge, dust is
 a cloud, and a hidden figure is half seen in all its colors. It goes with **Full color light**. **Dev**: `runtime/wide_soft.h`, `DS_WIDE_SOFT=0`;
 `tests/wide_soft.c`.
 
