@@ -11,7 +11,7 @@ times at most. **Dev**: `pick_autoclick` in `runtime/wide_creation.c`; `tests/wi
 **The look page keeps a long name together in the wide view.** The last letter of a name as long as Queen Cheee-smak-tunk! was drawn at the far
 edge of the picture. **Dev**: `runtime/wide_screens.c`; `tests/wide_look.c`.
 
-## 0.3.3 alpha (for Obsidian Edition 3.0.3)
+## 0.3.3 alpha (29 December 2026; for Obsidian Edition 3.0.3)
 
 **Picking up a two-handed weapon no longer closes the game** (*Shattered Lands* with Obsidian Edition 3.0.2, new in 0.3.2). With a one-handed weapon in
 the main hand, a click on a great sword or a staff in the inventory ended the program. **Dev**: the test for two-handed weapons comes back from the
