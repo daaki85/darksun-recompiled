@@ -133,6 +133,68 @@ static void burst_over_breathing(void)
     picture.eased_count = 0;
 }
 
+/* A lasting spell's area (the draw list's copies of one thing, flag 20h) changes at once, over a breathing figure too:
+ * publish_areas puts one box of 0 ms round its copies, none round a list's other entries. */
+static void area_over_breathing(void)
+{
+    enum { LIST = 0x4000, STORM = 9, FIGURE = 3 };
+    static const int entries[4][3] = { {300, 200, STORM}, {340, 260, STORM}, {500, 400, FIGURE}, {310, 190, STORM} };
+    Things g = things(&cpu);
+    unsigned head = ravager ? 0x67B7 : 0x6690, count = ravager ? 0x264E : 0x1F72, size = thing_at(g, STORM) + (ravager ? 0x13 : 0x12);
+    word(head, 0); word(head+2, LIST); word(count, 4);
+    cpu.mem[ds*16 + size] = 10; cpu.mem[ds*16 + size+1] = 20;
+    for (int i = 0; i < 4; i++) {
+        uint8_t *e = cpu.mem + LIST*16 + 8*i;
+        for (int k = 0; k < 2; k++) { e[2*k] = (uint8_t)entries[i][k]; e[2*k+1] = (uint8_t)(entries[i][k] >> 8); }
+        e[5] = entries[i][2] == STORM ? 0x20 : 0; e[6] = (uint8_t)entries[i][2]; e[7] = 0;
+    }
+    picture.eased_count = 0;
+    publish_areas(&cpu);
+    Box b = picture.eased[0].box;
+    assert(picture.eased_count == 1 && picture.eased[0].ms == 0);
+    assert(b.x0 == 290 && b.y0 == 170 && b.x1 == 350 && b.y1 == 280);
+    word(head+2, 0); word(count, 0);
+    picture.eased_count = 0;
+}
+
+/* A figure that walks off beside a standing one leaves nothing that fades: the way it came, its shadow's room too, changes at
+ * once (0 ms) for TURN_US at least and twice that at most. */
+static Box walker_box(void)
+{
+    for (int i = 0; i < picture.eased_count; i++)
+        if (!picture.eased[i].ms && picture.eased[i].box.y0 == 200) return picture.eased[i].box;
+    assert(!"the walker's box");
+    return (Box){0};
+}
+static void way_a_walker_came(void)
+{
+    enum { WALKER = 5 };
+    Things g = things(&cpu);
+    unsigned at = thing_at(g, WALKER), size = at + (ravager ? 0x13 : 0x12);
+    uint8_t *flags = cpu.mem + ds*16 + at, was = *flags;
+    int screen = picture.screen;
+    picture.screen = 1; ease_on = 1;
+    clock_us += 3*TURN_US;
+    *flags = 0x11;                                              /* (shown, on its way) */
+    cpu.mem[ds*16 + size] = 10; cpu.mem[ds*16 + size+1] = 20;
+    word(at+3, 100); word(at+5, 200);
+    #define WAY (publish_eased(&cpu), walker_box())
+    Box b = WAY;
+    assert(b.x0 == 100 && b.y0 == 200 && b.x1 == 130 && b.y1 == 230);
+    clock_us += 100000; word(at+3, 140);
+    b = WAY;
+    assert(b.x0 == 100 && b.x1 == 170);
+    clock_us += TURN_US - 50000; word(at+3, 180);               /* (the first place is half its time gone, and still counts) */
+    b = WAY;
+    assert(b.x0 == 100 && b.x1 == 210);
+    clock_us += TURN_US;
+    b = WAY;
+    assert(b.x0 == 180 && b.x1 == 210);
+    #undef WAY
+    *flags = was; word(at+3, 0); word(at+5, 0); word(size, 0);
+    picture.screen = screen; picture.eased_count = 0;
+}
+
 /* The pixels of the map that no page has drawn anew (they draw 7). */
 static int stale(void)
 {
@@ -424,6 +486,8 @@ int main(void)
         close_view_edge();
         far_shadows();
         burst_over_breathing();
+        area_over_breathing();
+        way_a_walker_came();
         SDL_AtomicSet(&zoom_wanted, 12);
     }
     puts("wide map rest tests passed");

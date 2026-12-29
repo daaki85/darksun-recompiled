@@ -129,6 +129,8 @@ static void check(int rav)
             assert(look_stat_row(live,ink,box.x+6,box.y+51,"THAC0"));
             memset(pixels,0,sizeof pixels);
         }
+        /* The last letter of a long name, over the game's own right edge. */
+        live[(box.y+20)*320+box.x+90]=rav?0xf3:31;
         live[(box.y+58)*320+box.x+56]=4;
         live[box.y*320+box.x+91]=5;
         draw_look(pixels,palette,live,mask,box);
@@ -139,6 +141,8 @@ static void check(int rav)
         assert((pixels[(look_box.y+58*5)*1920+look_box.x+56*5]==palette[4])==(x!=152));
         if (look_box.h>77*5)
             assert(pixels[(bottom-19*5)*1920+look_box.x+56*5]!=palette[4]);
+        assert(pixels[(look_box.y+20*5)*1920+look_box.x+90*5]==palette[rav?0xf3:31]);
+        assert(pixels[(look_box.y+20*5)*1920+right-2*5]!=palette[rav?0xf3:31]);
         int gx,gy;
         assert(pixels[(bottom-55)*1920+look_box.x+58*5]==palette[3]);
         assert(pixels[(bottom-50)*1920+right-70]==palette[2]);

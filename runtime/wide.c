@@ -1585,6 +1585,8 @@ int wide_page_clicked(void)
 
 int wide_map_up(void) { return ds && g_cpu && mem_read16(g_cpu, ds, screen_offset) == 1; }
 
+enum { AREAS_MOST = 8 };     /* (the lasting spells' areas publish_eased looks for: more are eased as before) */
+
 /* The display thread reads this copy under the wide lock. It never walks
  * the VGA planes while the game is updating them. */
 static struct {
@@ -1593,15 +1595,64 @@ static struct {
     int screen, region, camera_x, camera_y, pw, ph, log_left;
     WidePointer pointer;
     FightTexts texts;            /* the names floating over figures (fight_text.c) */
-    struct { Box box; uint16_t ms; } eased[RAV_THINGS_MAX];     /* (0 ms: a figure on its way, whose dots change at once) */
+    struct { Box box; uint16_t ms; } eased[RAV_THINGS_MAX+AREAS_MOST];     /* (0 ms: a figure on its way or a spell's area, whose dots change at once) */
     int eased_count;
 } picture;
+
+/* The lasting spells' areas (a storm, a cloud, a wall): each thing the games draw as many copies, with the box round them
+ * all. Their drops and bolts are there at once and gone at once, over a breathing figure too: eased, a bolt was gray and
+ * lingered from the figure's box down. */
+static void publish_areas(CPU *cpu)
+{
+    enum { COPY = 0x20 };
+    struct { unsigned thing; Box box; } area[AREAS_MOST];
+    int areas = 0;
+    DrawList list = draw_list(things(cpu));
+    for (unsigned i = 0; list.seg && i < list.count; i++) {
+        unsigned at = list.off + 8*i, n = mem_read16(cpu, list.seg, at+6);
+        if (!(mem_read8(cpu, list.seg, at+5) & COPY) || n >= RAV_THINGS_MAX) continue;
+        ThingPlace p = thing_place(things(cpu), n);
+        int x = (int16_t)mem_read16(cpu, list.seg, at), y = (int16_t)mem_read16(cpu, list.seg, at+2);
+        Box b = {x-p.w, y-p.h, x+p.w, y+p.h};
+        int k = 0;
+        while (k < areas && area[k].thing != n) k++;
+        if (k == AREAS_MOST) continue;
+        if (k == areas) { area[areas].thing = n; area[areas++].box = b; continue; }
+        if (b.x0 < area[k].box.x0) area[k].box.x0 = b.x0;
+        if (b.y0 < area[k].box.y0) area[k].box.y0 = b.y0;
+        if (b.x1 > area[k].box.x1) area[k].box.x1 = b.x1;
+        if (b.y1 > area[k].box.y1) area[k].box.y1 = b.y1;
+    }
+    for (int k = 0; k < areas; k++) {
+        picture.eased[picture.eased_count].box = area[k].box;
+        picture.eased[picture.eased_count++].ms = 0;
+    }
+}
 
 /* The figures that move while they stand, for the window (wide_ease.h): where each may change the map, and how long
  * its step lasts; after them those on their way, who may pass before them. (There is room round the frame: the last one may
  * have been wider or taller, as a wing beat's are, and the shadow falls to the right and down.) A figure that comes to rest
  * or turns takes its new stance at once, never through a mix of two: for TURN_US, by when the map shows it. */
 enum { TURN_US = 300000 };
+/* ... and where each has been on its way, the last TURN_US and up to as long before: the place it left lies in the room
+ * round a standing one, and what it left there would fade like a ghost of it. */
+static Box box_round(Box a, Box b)
+{
+    if (a.x0 >= a.x1) return b;
+    if (b.x0 >= b.x1) return a;
+    return (Box){a.x0 < b.x0 ? a.x0 : b.x0, a.y0 < b.y0 ? a.y0 : b.y0, a.x1 > b.x1 ? a.x1 : b.x1, a.y1 > b.y1 ? a.y1 : b.y1};
+}
+static Box way_of(unsigned n, Box at, uint64_t now)
+{
+    static struct { Box lately, before; uint64_t since; } ways[RAV_THINGS_MAX];
+    if (now - ways[n].since >= TURN_US) {
+        ways[n].before = now - ways[n].since < 2*TURN_US ? ways[n].lately : (Box){0};
+        ways[n].lately = (Box){0};
+        ways[n].since = now;
+    }
+    ways[n].lately = box_round(ways[n].lately, at);
+    return box_round(ways[n].before, ways[n].lately);
+}
 static void publish_eased(CPU *cpu)
 {
     static struct { unsigned stance; uint64_t since; } stood[RAV_THINGS_MAX];
@@ -1617,11 +1668,12 @@ static void publish_eased(CPU *cpu)
         int glides = rest.how == THING_IDLE && now - stood[n].since >= TURN_US;
         if (busy ? glides || (rest.how != THING_BUSY && rest.how != THING_IDLE) : !glides) continue;
         ThingPlace p = thing_place(things(cpu), n);
-        picture.eased[picture.eased_count].box = busy ? (Box){p.x, p.y, p.x+p.w, p.y+p.h}
+        picture.eased[picture.eased_count].box = busy ? way_of(n, (Box){p.x, p.y, p.x+p.w+p.h, p.y+p.h*3/2}, now)
                                                       : (Box){p.x-p.w/2, p.y-p.h/2, p.x+p.w+p.h, p.y+p.h*3/2};
         picture.eased[picture.eased_count++].ms = busy ? 0 : rest.ms < EASE_LEAST_MS ? EASE_LEAST_MS :
                                                   rest.ms > EASE_MOST_MS ? EASE_MOST_MS : rest.ms;
     }
+    publish_areas(cpu);
 }
 
 static int fight_on(void)
@@ -3053,6 +3105,17 @@ static int draw_x, draw_y, draw_scale;
  * the last map's camera stood at; and the map the party leaves is still on the page when the screen is no map's any more, so it
  * jumped to the menus' size for a moment (the playtest of 2026-12-27). */
 enum { ARRIVE_US = 4000000, LEAVE_US = 500000 };
+/* The last page of a screen that is no map's: the loading picture, on Wake's way to another area. It is on the page still
+ * once the screen is the map's, and a load that took longer than ARRIVE_US then showed it at the map's size, small in the
+ * middle of the black screen (the playtest of 2026-12-28). */
+static uint8_t whole_page[64000];
+static int whole_kept;
+static int whole_page_stays(void)
+{
+    int same = 0;
+    for (int i = 0; whole_kept && i < 64000; i++) same += whole_page[i] == picture.pixels[i];
+    return same > 64000*9/10;          /* (all but where the pointer stood) */
+}
 static int between_maps(int screen, int modal)
 {
     static uint8_t left[64000];
@@ -3070,6 +3133,7 @@ static int between_maps(int screen, int modal)
         waits = 0;
         return 0;
     }
+    if (screen != 1) { memcpy(whole_page, picture.pixels, sizeof whole_page); whole_kept = 1; }
     if (screen == 1) {
         if (!on_map && !waits) { waits = 1; since = now; }
         return waits && now - since < ARRIVE_US;
@@ -3138,7 +3202,7 @@ static int wide_background(uint32_t *rgba, int window)
     if (fallback) {
         /* Title, menus, creation and cut scenes: the stock picture at the
          * interface's square 5x, centred on black (the map, below, at its zoom). */
-        set_fallback_scale(screen==1 ? SDL_AtomicGet(&zoom_wanted) : 20);
+        set_fallback_scale(screen==1 && !whole_page_stays() ? SDL_AtomicGet(&zoom_wanted) : 20);
         if (screen==0) retained=have_before=0;
         if (screen==0 && wide_creation_draw(rgba, pal, live, pointer)) {
             scale = wide_creation_pointer_scale();

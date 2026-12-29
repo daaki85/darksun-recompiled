@@ -52,6 +52,9 @@ const CreationEntry *creation_discipline(int bits);
 int creation_covering(unsigned id, int x, int y, int w, int h);
 /* 1 for a window of the creation board itself. */
 int creation_window(unsigned id);
+/* Whether ID is a window the game picks on: spells (17500), powers (17501), what 17502 is, and the mod's own, weapon specs
+ * (3021) and a ranger's species enemy (3090). */
+int pick_window(unsigned id);
 
 #ifndef CREATION_PURE
 #include "runtime.h"

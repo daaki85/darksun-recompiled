@@ -2,7 +2,7 @@
 
 What changed, newest first. The dates are the commits'.
 
-## Unreleased
+## 0.3.4 alpha (29 December 2026; for Obsidian Edition 3.0.4)
 
 **Night, dusk and lantern light in full color** (both games with the Obsidian Edition, the wide screen). The games' 256 colors leave about 37 of
 Shattered Lands' colors at midnight. The wide map now works out each dot's light by itself, so the ground, walls and people keep their own colors in the
@@ -20,7 +20,44 @@ Shattered Lands', and its people are not. The wide map now shows them lighter an
 **Lighter map in Wake of the Ravager** on the Loader's Options tab switches it off. **Dev**: `runtime/wide_lift.h`, `DS_WIDE_LIFT=0`;
 `tests/wide_lift.c`.
 
-## 0.3.3 alpha (for Obsidian Edition 3.0.3)
+**Shattered Lands' own colors in Wake of the Ravager's windows** (with the Obsidian Edition, the wide screen). The windows and portraits taken from the first
+game show the colors they were drawn in, no longer the sequel's nearest. **Dev**: `own_ink` and `own_art_ink` in `runtime/own_colors.c` read the Loader's
+`OWNSCRN.DAT`. [How it works](docs/WIDE-SCREENS.md).
+
+**Soft shadows, dust and hidden figures** (both games with the Obsidian Edition, the wide screen). A shadow has its ground's own colors and a soft edge, dust is
+a cloud, and a hidden figure is half seen in all its colors. It goes with **Full color light**. **Dev**: `runtime/wide_soft.h`, `DS_WIDE_SOFT=0`;
+`tests/wide_soft.c`.
+
+**A ranger's species enemy** (both games). The mod's window for it shows on the wide map, at a level gained and
+on the creation board as the weapon window does. **Dev**: window 3090 in `runtime/wide_creation.c` and `runtime/wide_screens.c`; it and the weapon window
+are shown whole, for a black pixel at their edge was taken for a cut corner over black letters; `tests/wide_creation.c`, `tests/wide_level_up.c`.
+
+**A spell's cloud keeps its colors over a breathing figure** (the wide screen; seen in Wake of the Ravager, with the mod's Storm of Vengeance). The
+smoothing of a breathing figure took in the spell drawn over it, so a bolt of lightning turned gray halfway down. A lasting spell's area changes at
+once now. **Dev**: `publish_areas` in `runtime/wide.c`, `tests/wide_rest.c`; `tools/build_mod.sh` leaves out a mod build's old entries in overlays
+that moved, which stopped the link.
+
+**The spells picked on the wide creation board are learned on a computer that stalls** (both games). DONE clicks each pick into the game's own
+window. One click lost while the computer stood still, and all the picks were left to make again by hand. The click is now asked again, three
+times at most. **Dev**: `pick_autoclick` in `runtime/wide_creation.c`; `tests/wide_done_search.c`.
+
+**Nobody leaves a piece of themselves behind** (both games with the Obsidian Edition, the wide screen). When one of the party walked away from somebody
+standing, a leg or part of a body could stay on the ground there and fade for up to half a second. **Dev**: `way_of` in `runtime/wide.c`,
+`ease_dot`; `tests/wide_ease.c`.
+
+**The look page keeps a long name together in the wide view.** The last letter of a name as long as Queen Cheee-smak-tunk! was drawn at the far
+edge of the picture. **Dev**: `runtime/wide_screens.c`; `tests/wide_look.c`.
+
+**A loading picture stays full size on a slow computer** (both games). When a new area took more than four seconds to come up, the picture shrank to half
+size in the middle of the window until the map was drawn. **Dev**: `whole_page_stays` in `runtime/wide.c`.
+
+**No letters stand beside the spell window of the wide creation screen.** Opening it right after another choice left scraps of the screen before it
+at its sides. **Dev**: `board_keep` in `runtime/wide_creation.c`.
+
+**The mod is Obsidian Edition 3.0.4**, fixes for both games ([its notes](https://github.com/daaki85/darksun-obsidian-edition/blob/v3.0.4/release-notes/v3.0.4.md)). **Dev**: the
+entry lists of its two helpers.
+
+## 0.3.3 alpha (29 December 2026; for Obsidian Edition 3.0.3)
 
 **Picking up a two-handed weapon no longer closes the game** (*Shattered Lands* with Obsidian Edition 3.0.2, new in 0.3.2). With a one-handed weapon in
 the main hand, a click on a great sword or a staff in the inventory ended the program. **Dev**: the test for two-handed weapons comes back from the
