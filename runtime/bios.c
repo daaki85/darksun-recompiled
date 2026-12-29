@@ -97,7 +97,9 @@ void run_guest_interrupt(CPU *cpu, int vec)
                 mem_read16(cpu, cpu->ss, cpu->sp + 8), mem_read16(cpu, cpu->ss, cpu->sp + 6));   /* the far return address a handler standing in for a routine's start sees */
     if (g_in_int < 16) g_int_vectors[g_in_int] = vec;
     g_in_int++;
+    helper_site_enter(cpu);
     int ok = recomp_dispatch(cpu, v >> 16, v & 0xFFFF);
+    helper_site_leave(cpu);
     g_in_int--;
     /* A loop the game closes through an INT (the mod's scene-player check,
      * whose handler runs with interrupts off and spends the tick budget on

@@ -59,6 +59,8 @@ static int unhandled;                                   /* trace lines that say 
 void trace(const char *fmt, ...) { if (strstr(fmt, "unhandled")) unhandled++; }
 void dos_service(CPU *cpu) {}
 int recomp_dispatch(CPU *cpu, unsigned seg, unsigned off) { return 0; }
+void helper_site_enter(CPU *cpu) {}
+void helper_site_leave(CPU *cpu) {}
 static uint64_t clock_us;
 uint64_t host_us(void) { return clock_us; }
 void host_sleep_us(unsigned us) {}
