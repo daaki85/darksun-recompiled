@@ -481,6 +481,8 @@ Both games show their map in a 16:9 window, with the game's own controls at thei
   sequel's own 256 instead.
 - **Wake of the Ravager's map** is lighter and a little warmer with the Obsidian Edition, closer to Shattered Lands. People and creatures keep
   their colors. `DS_WIDE_LIFT=0` leaves the map as dark as in DOSBox, and so does `DS_WIDE_LIGHT=0`.
+- **The maps of both games** have more shades of color than the games' 256: lava and fires glow, water has depth, cliffs look taller, and sand and
+  stone vary a little. Every dot stays where it was drawn. `DS_WIDE_RICH=0` keeps the old colors, and so do `DS_WIDE_SOFT=0` and `DS_WIDE_LIGHT=0`.
 - **Click anywhere on the map** to walk there, up to 80 squares. The party goes round what is in the way, but a closed area stops it, as in the
   original game. A right click changes the pointer.
 - **The look pointer** reaches 20 squares, but not through walls. A red ring marks whoever it can't reach. In a fight, or with a spell or a
@@ -894,7 +896,7 @@ start)** section for the settings only this program reads, in both games
 describes each). A switch not left at its default is passed as its
 variable: **Wide view** off as `DS_WIDE=0`, **Smooth scrolling** off as
 `DS_WIDE_GLIDE=0`, **Full color light** off as `DS_WIDE_LIGHT=0`, **Lighter map in
-Wake of the Ravager** off as `DS_WIDE_LIFT=0`, **Map zoom at the start** as `DS_WIDE_ZOOM`, **Wake of
+Wake of the Ravager** off as `DS_WIDE_LIFT=0`, **Richer map colors** off as `DS_WIDE_RICH=0`, **Map zoom at the start** as `DS_WIDE_ZOOM`, **Wake of
 the Ravager's map edge** (20 or 15 times a second) as `DS_RAV_RIM_HZ`,
 **Show FPS** as `DS_FPS=1 since` and the time you clicked it, **MT-32 ROMs** as `DS_MT32_ROMS`, **GUS patches** as `DS_GUS_PATCHES` and
 **Full log** as `DS_LOG=full`. A switch left at its default passes

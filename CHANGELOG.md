@@ -20,6 +20,12 @@ Shattered Lands', and its people are not. The wide map now shows them lighter an
 **Lighter map in Wake of the Ravager** on the Loader's Options tab switches it off. **Dev**: `runtime/wide_lift.h`, `DS_WIDE_LIFT=0`;
 `tests/wide_lift.c`.
 
+**Richer map colors** (both games, the wide screen). The maps were drawn in 256 colors, and the wide map now gives each dot a shade of its own. Lava
+glows and is hottest in the middle, water gets deeper away from its shore, fires light what is round them, cliffs are lit at the rim and darker at the foot, sand
+and dirt shift slowly in color, and each brick and paving stone differs a little. Every dot stays where it was drawn, and people and creatures keep their colors.
+**Richer map colors** on the Loader's Options tab switches it off. **Dev**: `runtime/wide_rich.c` reads the area's map from the player's files as the game
+opens it; `DS_WIDE_RICH=0`; `tests/wide_rich.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#richer-map-colors).
+
 **Shattered Lands' own colors in Wake of the Ravager's windows** (with the Obsidian Edition, the wide screen). The windows and portraits taken from the first
 game show the colors they were drawn in, no longer the sequel's nearest. **Dev**: `own_ink` and `own_art_ink` in `runtime/own_colors.c` read the Loader's
 `OWNSCRN.DAT`. [How it works](docs/WIDE-SCREENS.md).
