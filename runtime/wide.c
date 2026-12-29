@@ -14,6 +14,7 @@
 #include "wide_shadows.h"
 #include "wide_view.h"
 #include "wide_light.h"
+#include "wide_glow.h"
 #include "wide_lift.h"
 #include "wide_rich.h"               /* (richer colors: DS_WIDE_RICH=0 without) */
 #include "own_colors.h"
@@ -64,6 +65,10 @@ static uint8_t lit[WIDE_H][WIDE_W];
 static uint16_t light[WIDE_H][WIDE_W], before_light[WIDE_H][WIDE_W];
 static LightRecord hour;                    /* (hour.on: LIGHT is good for the map as it is) */
 static int light_on = 1, light_cool, before_lit;
+/* The lights' own colors further off and the halo round a flame (wide_glow.h). DS_WIDE_GLOW=0: none. */
+static GlowDot glow[WIDE_H][WIDE_W], before_glow[WIDE_H][WIDE_W];
+static int glow_on = 1, glowing, before_glowing;
+static float glow_light = 1, glow_halo = 1, glow_reach = 1;
 static LightRows light_rows[2];             /* (the picture's palette, and the map's own behind a window) */
 static int night, retained;
 enum { NIGHT_BANDS = 6 };
@@ -336,6 +341,9 @@ void wide_init(void)
     const char *lift = getenv("DS_WIDE_LIFT");
     lift_on = light_on && !(lift && !strcmp(lift, "0"));
     const char *soft = getenv("DS_WIDE_SOFT");
+    const char *glows = getenv("DS_WIDE_GLOW");
+    glow_on = light_on && !(glows && !strcmp(glows, "0"));
+    if (glows && glow_on) sscanf(glows, "%f,%f,%f", &glow_light, &glow_halo, &glow_reach);
     soft_on = light_on && !(soft && !strcmp(soft, "0"));
     soft_steps(ravager);
     const char *rich = getenv("DS_WIDE_RICH");
@@ -1325,8 +1333,8 @@ static const uint32_t *all_colors(const uint32_t *pal, uint32_t *all)
     return all;
 }
 
-/* What a light does (light_world's kinds, less one). */
-enum { CONTINUAL = 3-1, DARKNESS = 6-1, COOL_TORCH = 7-1, COOL_LANTERN = 8-1, KINDS = 8 };
+/* What a light does (light_world's kinds, less one; after the HELPER_KINDS the ones only the picture tells, fire_kind). */
+enum { CONTINUAL = 3-1, DARKNESS = 6-1, COOL_TORCH = 7-1, COOL_LANTERN = 8-1, HELPER_KINDS = 8, CAMPFIRE = 8, BONFIRE = 9, KINDS = 10 };
 
 /* The light on every dot in full color: the FOUND lights' soft falls, then magical darkness over them; where it meets
  * continual light, both cancel to the hour's own. */
@@ -1355,8 +1363,39 @@ static void shed_lights(int found, const int *cx, const int *cy, const int *kind
         if (dark[y][x]) light[y][x] = coins[y][x] ? 0 : (uint16_t)(LIGHT_DARK + dark[y][x]);
 }
 
+/* RADIUS as the Player's Handbook has it (glow_book, wide_glow.h). The bands inside keep the helper's shares. The Loader reads
+ * BOOK_AT for the rules: who stands in a light is then its business by the same reaches (worldlights.py's BOOK). */
+static void book_reaches(uint8_t radius[][3])
+{
+    for (int k = 0; k < KINDS; k++) {
+        int was = radius[k][0];
+        for (int b = 0; glow_book[k] && was && b < 3; b++) radius[k][b] = (uint8_t)(radius[k][b]*glow_book[k]/was);
+    }
+}
+
+/* The FOUND lights' glow. The darker the hour, the more of it: none by day. */
+static void shed_glows(int found, const int *cx, const int *cy, const int *kind, uint8_t radius[][3])
+{
+    static const float flame[3] = {1.f, .56f, .20f}, lantern[3] = {1.f, .70f, .34f}, coin[3] = {.42f, .66f, 1.f};
+    float dark = 1.35f*(1 - (hour.rgb[0] + 2*hour.rgb[1])/3);
+    if (!glow_on || dark <= .02f || !found) return;
+    if (dark > 1) dark = 1;
+    memset(glow, 0, sizeof glow);
+    glowing = 1;
+    for (int i = 0; i < found; i++) {
+        int k = kind[i], cool = k == CONTINUAL || k == COOL_TORCH || k == COOL_LANTERN;
+        if (k == DARKNESS || (cool && !light_cool)) continue;
+        GlowSource s = {radius[k][0]*1.25f*glow_reach, k == 3 ? 12 : 40, .30f*dark*glow_light, .16f*dark*glow_halo, {0, 0, 0}};
+        memcpy(s.rgb, cool ? coin : k == 1 ? lantern : flame, sizeof s.rgb);
+        glow_shed(glow[0], WIDE_W, crop_w, crop_h, &s, cx[i], cy[i]);
+    }
+    for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++)       /* (magical darkness lets no light in) */
+        if (light[y][x] >= LIGHT_DARK) memset(&glow[y][x], 0, sizeof glow[y][x]);
+}
+
 static void light_world(CPU *cpu, int left, int top)
 {
+    glowing = 0;
     night = 0;
     hour.on = 0;
     unsigned hdr = g_game->tsr_code;
@@ -1404,11 +1443,17 @@ static void light_world(CPU *cpu, int left, int top)
     const uint8_t *dark = sizes + 30;
     int has_dark = at + 1 + (DARK_PAGE+3)*256 <= MEM_SIZE && !memcmp(world, "WLD1", 4) && !memcmp(dark, "DARK", 4);
     memcpy(radius[DARKNESS], has_dark ? dark + 4 : before, 3);
-    int kinds = !has_dark ? 5 : memcmp(dark + 7, "COOL", 4) ? DARKNESS+1 : KINDS;
+    int kinds = !has_dark ? 5 : memcmp(dark + 7, "COOL", 4) ? DARKNESS+1 : HELPER_KINDS;
     memcpy(radius[COOL_TORCH], radius[0], 3);
     memcpy(radius[COOL_LANTERN], radius[1], 3);
     memcpy(level[COOL_TORCH], level[CONTINUAL], 3);
     memcpy(level[COOL_LANTERN], level[CONTINUAL], 3);
+    for (int k = CAMPFIRE; k <= BONFIRE; k++) { memcpy(radius[k], radius[0], 3); memcpy(level[k], level[0], 3); }
+    uint8_t far[KINDS][3];
+    int book = hour.on && glow_on;
+    memcpy(far, radius, sizeof far);
+    if (book) book_reaches(far);
+    memcpy(g_cpu->mem + BOOK_AT, book ? "BOOK" : "\0\0\0", 4);
     if (!(equipment[0] | equipment[1] | equipment[2] | equipment[3]) && !world_on) return;
     /* Same draw list, centre, inclusive row spans and ordering as DSCLOG's
      * carrier_light.inc. Reapply each band to the original colour. The map's
@@ -1441,13 +1486,17 @@ static void light_world(CPU *cpu, int left, int top)
         int lift = (int8_t)mem_read8(cpu, ds, at_thing + (ravager ? 0x0E : 0x0D));
         int x = (int16_t)mem_read16(cpu, ds, at_thing+3) + width/2 - left;
         int y = (int16_t)mem_read16(cpu, ds, at_thing+5) + profiles[2*t+1] - lift - top;
-        int r = radius[k-1][0];
+        if (book) k = fire_kind(k, mem_read16(cpu, ds, at_thing + (ravager ? 0x19 : 0x18)), ravager);
+        int r = far[k-1][0];
         if (x < -r || y < -r || x >= crop_w+r || y >= crop_h+r) continue;
         kind[found] = k-1;
         cx[found] = x;
         cy[found++] = y;
     }
-    if (hour.on) shed_lights(found, cx, cy, kind, radius, level, table);
+    if (hour.on) {
+        shed_lights(found, cx, cy, kind, far, level, table);
+        shed_glows(found, cx, cy, kind, far);
+    }
     int darkness = 0;
     for (int b = 0; b < 3; b++) for (int i = 0; i < found; i++) {
         if (kind[i] == DARKNESS) { darkness = 1; continue; }
@@ -2248,6 +2297,8 @@ void wide_flip(CPU *cpu)
         for (int r = 0; r < crop_h; r++) for (int c = 0; c < crop_w; c++) before_shown[r][c] = (uint32_t)dot_number(c, r, before_lit);
         memcpy(before_visible, map.visible, sizeof before_visible);
         if (before_lit) for (int r = 0; r < crop_h; r++) memcpy(before_light[r], light[r], crop_w*sizeof **light);
+        before_glowing = before_lit && glowing;
+        if (before_glowing) for (int r = 0; r < crop_h; r++) memcpy(before_glow[r], glow[r], crop_w*sizeof **glow);
     }
     keep_passes = 1;
     redraw(cpu, view_x, view_y, region, page, 1, 0);
@@ -2787,11 +2838,18 @@ static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t
      * under it, it was half gone before it had come) */
     int index = mark_index(x, y, pointer), marked = index >= 0;
     if (!marked) index = world_index(x, y, live, pointer, full);
-    if (full && !marked && index >= 0) pal = light_row(&light_rows[0], light[y][x]);
+    const uint32_t *day = pal;
     if (index < 0) return 0xFF000000;
+    if (full && !marked) pal = light_row(&light_rows[0], light[y][x]);
     uint32_t color = marked || !ease || !ease_time[y][x] ? soft_color(pal, (uint32_t)index) :
         ease_dot(&eased_dots[y][x], (uint32_t)index, ease_time[y][x]*4u, ease_now, ease_picture, pal);
-    return marked || marks[y][x] & OWN_FIGURE ? color : richer(world_left+x, world_top+y, (uint32_t)index, color, full);
+    if (marked) return color;
+    int figure = (marks[y][x] & OWN_FIGURE) != 0;
+    if (!figure) color = richer(world_left+x, world_top+y, (uint32_t)index, color, full);
+    if (!full || !glowing) return color;
+    uint32_t bright = soft_color(day, (uint32_t)index);
+    if (!figure) bright = richer(world_left+x, world_top+y, (uint32_t)index, bright, full);
+    return glow_color(color, bright, &glow[y][x]);
 }
 
 /* Position of a native-centre coordinate on the display, before UI placement. */
@@ -2833,6 +2891,8 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
                 unsigned index = dot_number(x, y, full);
                 const uint32_t *from = full && backdrop ? light_row(&light_rows[1], light[y][x]) : pal;
                 unsigned colour = backdrop && map.visible[y][x] ? richer(world_left+x, world_top+y, index, soft_color(from, index), full) : 0;
+                if (full && glowing && backdrop && map.visible[y][x])
+                    colour = glow_color(colour, richer(world_left+x, world_top+y, index, soft_color(pal, index), full), &glow[y][x]);
                 line[x] = 0xff000000|((colour>>1)&0x007f7f7f);
             } else line[x] = world_pixel(x,y,pal,live,pointer,1,full);
         }
@@ -2860,9 +2920,13 @@ static void glide_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
             if (x >= 0 && x < crop_w && y >= 0 && y < crop_h) colour = world_pixel(x,y,pal,live,pointer,0,full);
             else if (before_ready) {
                 int bx = x + glide_x, by = y + glide_y;
-                if (bx >= 0 && bx < crop_w && by >= 0 && by < crop_h && before_visible[by][bx])
-                    colour = richer(before_left+bx, before_top+by, before_shown[by][bx], soft_color(full && before_lit ?
-                        light_row(&light_rows[0], before_light[by][bx]) : pal, before_shown[by][bx]), full && before_lit);
+                if (bx >= 0 && bx < crop_w && by >= 0 && by < crop_h && before_visible[by][bx]) {
+                    uint32_t index = before_shown[by][bx];
+                    int left = before_left+bx, top = before_top+by, lit = full && before_lit;
+                    colour = richer(left, top, index, soft_color(lit ? light_row(&light_rows[0], before_light[by][bx]) : pal, index), lit);
+                    if (full && before_glowing)
+                        colour = glow_color(colour, richer(left, top, index, soft_color(pal, index), lit), &before_glow[by][bx]);
+                }
             }
             line[x + PAD] = colour;
         }

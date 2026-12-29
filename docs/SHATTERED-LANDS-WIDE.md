@@ -49,6 +49,28 @@ where the program put `LIT1` at its start. With an older mod, with
 as before; they are still worked out beside it, for the comparisons with the
 game's own page. `tests/wide_light.c`.
 
+### The lights' reach and glow
+
+(`runtime/wide_glow.h`, 2026-12-29; both games.) The helper's lights reach 30 pixels
+(torch), 44 (lantern) and 60 (coin). `book_reaches` in `wide.c` puts the *Player's
+Handbook*'s in their place (p. 118, Table 63; 5 feet are a square of 16 pixels, *Combat &
+Tactics* p. 11): candle 16, torch 48, lantern 96, campfire 112, bonfire 160, continual
+light 192. The book has no brazier, which stays a torch, nor banked coals (24, as before).
+The darkness lantern keeps its 60. The helper gives every open fire one kind, so
+`fire_kind` tells campfires (8) and bonfires (9) by their picture, game by game.
+
+Over that lies a glow: each dot holds the lights' color that falls on it (`light`)
+and a halo close round a flame (`halo`). `glow_color` adds them to the dot's color in
+the night. `light` never takes it past its color by day; only the halo does.
+
+While the map is drawn so, the program writes `BOOK` at FFFE4h, behind the Loader's 12
+bytes of light. The Loader then uses the same reaches for the rules (who stands in a light
+at night: the mod's `worldlights.py`, whose picture lists must stay the same as
+`fire_kind`'s). Without the mark it keeps the helper's sizes, as in DOSBox.
+`DS_WIDE_GLOW=0` turns off the glow, the reaches and the mark, and so does
+`DS_WIDE_LIGHT=0`; `DS_WIDE_GLOW=light,halo,reach` tries other strengths (`1,1,1` as
+shipped). `tests/wide_glow.c`.
+
 ### Soft shade, dust and see-through figures
 
 (`runtime/wide_soft.h`, 2026-12-29; both games.) The helper draws all three by

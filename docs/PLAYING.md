@@ -475,6 +475,8 @@ Both games show their map in a 16:9 window, with the game's own controls at thei
   game's own small steps instead.
 - **Night, dusk, rooms, torches and lanterns** are lit in full color with the Obsidian Edition, and a flame's light fades out softly.
   `DS_WIDE_LIGHT=0` keeps to the game's own 256 colors, as in DOSBox.
+- **Every light reaches as far as the *Player's Handbook* says**, with the Obsidian Edition: a torch 3 squares, a lantern 6, continual light 12.
+  A target in that light is hit without the night's penalty, yours and theirs alike. `DS_WIDE_GLOW=0` keeps the lights as in DOSBox.
 - **Shadows, dust and hidden figures** are soft, with the Obsidian Edition: a shadow has the colors of its own ground, a puff of dust is a
   cloud and not a pattern of dots. `DS_WIDE_SOFT=0` draws them in the game's own 256 colors, and so does `DS_WIDE_LIGHT=0`.
 - **The party in Wake of the Ravager** has the colors Shattered Lands gives it, with the Obsidian Edition. `DS_WIDE_OWN=0` shows the nearest of the

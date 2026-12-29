@@ -9,6 +9,12 @@ Shattered Lands' colors at midnight. The wide map now works out each dot's light
 dark, and the light of a torch, a brazier or a lantern fades out softly. **Full color light** on the Loader's Options tab switches it off. **Dev**:
 `runtime/wide_light.h`, `DS_WIDE_LIGHT=0`; `tests/wide_light.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification).
 
+**Lights reach as far as the *Player's Handbook* says, and glow in their own colors** (both games with the Obsidian Edition, the wide screen). At night, at
+dusk and indoors a torch reaches 15 feet (3 squares), a hooded lantern 30, a campfire 35, a bonfire 50 and continual light 60 (p. 118); before, 9, 14, 14, 14
+and 19. The ground and the people near a light take its color, and a flame has a faint halo. The night's rules follow what you see: a target in the wider
+light is hit without the penalty for the dark. **Dev**: `runtime/wide_glow.h`; the program tells the Loader with `BOOK` at FFFE4h; `DS_WIDE_GLOW=0` is the
+old light and the old rules; `tests/wide_glow.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#the-lights-reach-and-glow).
+
 **The party keeps Shattered Lands' own colors in Wake of the Ravager** (with the Obsidian Edition, the wide screen; *Shattered Lands* has them already).
 The mod's figures and a druid's wyvern, mastyrial and jaguar were drawn for the first game's 256 colors, and the sequel's own 256 have only near ones.
 The wide map now shows them as they were drawn. **Dev**: `runtime/own_colors.c` reads the Loader's `OWNCOLOR.DAT` and knows a frame by its CRC-32; each
