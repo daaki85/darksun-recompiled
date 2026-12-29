@@ -121,6 +121,12 @@ void wide_vga_end(void);
 void wide_vga_portrait_rows(unsigned page,int y,uint8_t rows[7][48]);
 void wide_vga_page(int seg, uint8_t *pixels);
 void wide_vga_own(int seg, uint16_t *marks);
+int wide_vga_inked(void);                      /* (own_colors.h: the windows' marks) */
+void wide_vga_ink(int on);
+void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint8_t *colors, int mirrored,
+                   const int clip[4]);
+void wide_vga_page_inks(int seg, uint8_t *inks);
+void wide_vga_live_inks(uint8_t *inks);
 void wide_vga_mask(int seg, uint8_t *mask);
 void wide_vga_mark(int tag);
 void wide_vga_palette(uint32_t *pal);

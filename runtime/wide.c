@@ -1612,6 +1612,11 @@ static void publish_picture(CPU *cpu)
 {
     if (capturing || cine_op) return;
     wide_vga_live(picture.pixels, picture.tags);
+    if (ravager) {
+        static uint8_t inks[64000];
+        wide_vga_live_inks(inks);
+        own_shown(picture.pixels, inks, 1);
+    }
     wide_vga_palette(picture.palette);
     picture.screen = mem_read16(cpu, ds, screen_offset);
     fade_map(host_us());
@@ -2266,6 +2271,7 @@ static int shop_preview(CPU *cpu,unsigned page_at,unsigned page,recomp_fn prepar
     failure=NULL;
     wide_returns_save();
     wide_drawing=1;
+    wide_vga_ink(1);
     volatile unsigned expected_mask=0;
     drawing_page=target;
     if (!setjmp(escape)) {
@@ -2282,9 +2288,13 @@ static int shop_preview(CPU *cpu,unsigned page_at,unsigned page,recomp_fn prepar
                 call_view(draw,1);
             }
             wide_vga_page(page,pixels);
+            static uint8_t inks[64000];
+            wide_vga_page_inks(page,inks);
+            own_shown(pixels,inks,0);
         }
     }
     wide_vga_end();
+    wide_vga_ink(0);
     wide_returns_restore();
     wide_drawing=0;
     recomp_enter_ip=enter;
@@ -2426,7 +2436,7 @@ void wide_shop_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live)
             PanelRect r=shelf_cell(page->page,i);
             const int zoom=4;
             for (int y=0;y<18*zoom;y++) for (int x=0;x<20*zoom;x++)
-                dst[(r.y+y)*WIDE_OUTPUT_W+r.x+(r.w-20*zoom)/2+x]=palette[frame[(f->y-18+y/zoom)*320+f->x-10+x/zoom]];
+                dst[(r.y+y)*WIDE_OUTPUT_W+r.x+(r.w-20*zoom)/2+x]=palette[own_ink((f->y-18+y/zoom)*320+f->x-10+x/zoom,frame[(f->y-18+y/zoom)*320+f->x-10+x/zoom])];
             int scale=3;
             while (scale>1 && conversation_line_width(f->price,scale)>r.w-8) scale--;
             int width=conversation_line_width(f->price,scale);
@@ -2763,7 +2773,7 @@ static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, co
         if (!map.ui[i]) continue;
         unsigned colour = pointer[i] || centre_from_pass ? map.ui_colour[i] : hold && box[i] ? box_under[i] : live[i];
         int aside = on_button(i % 320, i / 320);
-        block(rgba, UI_LEFT + (i % 320)*5 + aside*button.dx, UI_TOP + (i / 320)*5 + aside*button.dy, 5, pal[colour]);
+        block(rgba, UI_LEFT + (i % 320)*5 + aside*button.dx, UI_TOP + (i / 320)*5 + aside*button.dy, 5, pal[own_ink((unsigned)i, (uint8_t)colour)]);
     }
 }
 
@@ -2831,7 +2841,10 @@ static void draw_fallback(uint32_t *rgba, const uint32_t *pal, const uint8_t *li
     for (int y = 0; y < fallback_h; y++) {
         uint32_t *dst = rgba + (fallback_top+y)*WIDE_OUTPUT_W + fallback_left;
         const uint8_t *src = live + (y*4/fallback_q)*320;
-        for (int x = 0; x < fallback_w; x++) dst[x] = pal[src[x*4/fallback_q]];
+        for (int x = 0; x < fallback_w; x++) {
+            int at = x*4/fallback_q;
+            dst[x] = pal[own_ink_now((unsigned)(src - live + at), src[at])];
+        }
     }
 }
 
@@ -3007,7 +3020,8 @@ static int wide_background(uint32_t *rgba, int window)
         SDL_UnlockMutex(lock);
         return -1;
     }
-    uint32_t *pal = picture.palette;
+    static uint32_t pal[LIFT_FIRST];
+    own_window_colors(picture.palette, pal);
     uint8_t *live = picture.pixels, *pointer = picture.tags;
     host_pointer = picture.pointer;
     report_screen = screen;

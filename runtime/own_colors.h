@@ -18,6 +18,19 @@ const uint8_t *own_frame(const uint8_t *pixels, unsigned w, unsigned h);
  * one of them), each into 256 places; 0 while there is none. */
 int own_palette(uint32_t *home, uint32_t *steady);
 
+/* The windows: the live screen's dot AT (0 to 63999) shown in NUMBER is NUMBER, or its picture's
+ * own from OWN_FIRST on. A picture kept from before asks the same: each dot's last few numbers with an own are remembered. */
+int own_ink(unsigned at, uint8_t number);
+/* The same for the picture on the screen now only, whatever was there before it. */
+int own_ink_now(unsigned at, uint8_t number);
+/* Of a picture the program reads from the game's files itself, W by H dots, its dot AT. PIXELS must stay as they are. */
+int own_art_ink(const uint8_t *pixels, unsigned w, unsigned h, unsigned at);
+/* PIXELS, a screen's 64000 numbers, have the own numbers OWN (0: none). LIVE: they are what the game shows now. */
+void own_shown(const uint8_t *pixels, const uint8_t *own, int live);
+/* PAL's 256 and the own colors after them, changed as PAL has been, into LIFT_FIRST places. Where PAL is not an area's (a film's, the
+ * title's), nothing has its own color till the next call. */
+void own_window_colors(const uint32_t *pal, uint32_t *all);
+
 /* What a fade, a flash or a dimmed screen does to the colors: a straight line for each of red, green and blue, fitted over the
  * STEADY numbers and what they are NOW. PLAIN: nothing. */
 typedef struct { float a[3], b[3]; int plain; } OwnFade;

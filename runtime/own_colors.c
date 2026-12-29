@@ -1,8 +1,8 @@
-/* The frames with colors of their own (own_colors.h), read from OWNCOLOR.DAT, which the Loader keeps beside its copies of the
- * game's files, drive D: (the mod's dsloader/owncolors.py): "OWNCOL1" and a zero, the palette (256 times red, green, blue), the
+/* The frames with colors of their own (own_colors.h), read from OWNCOLOR.DAT and OWNSCRN.DAT (the windows' pictures), which the
+ * Loader keeps beside its copies of the game's files, drive D: (the mod's dsloader/owncolors.py): "OWNCOL1" and a zero, the palette (256 times red, green, blue), the
  * area's numbers that never change (256 times 1 or 0, red, green, blue), then a record for each frame:
  * the CRC-32 of its width, height and unpacked numbers, the width and height (16 bits each), and a byte for each dot. A figure dressed
- * anew while the game runs adds records at the end. */
+ * anew while the game runs adds records at the end of OWNCOLOR.DAT. */
 #include "own_colors.h"
 #include "runtime.h"
 #include <stdio.h>
@@ -16,7 +16,6 @@ typedef struct Frame { struct Frame *next; uint32_t crc; uint16_t w, h; uint8_t 
 static Frame *frames[SLOTS];
 static uint32_t palette[256], unchanging[256];
 static volatile int have;
-static long read_to;
 static unsigned news = 1;
 
 static uint32_t crc_of(uint32_t crc, const uint8_t *p, size_t n)
@@ -33,35 +32,36 @@ static uint32_t crc_of(uint32_t crc, const uint8_t *p, size_t n)
 }
 
 /* What the file has gained since the last look. A record not all there yet is left for the next one. */
-static void read_more(void)
+static void read_more(const char *name, int which)
 {
-    static int off;
-    if (off) return;
+    static struct { int off; long read_to; } files[2];
+    if (files[which].off) return;
     char path[1024];
-    if (!dos_host_path("D:OWNCOLOR.DAT", path, sizeof path, 1)) return;
+    if (!dos_host_path(name, path, sizeof path, 1)) return;
     FILE *f = fopen(path, "rb");
     if (!f) return;
     fseek(f, 0, SEEK_END);
     long end = ftell(f);
     if (end > MOST) end = MOST;
-    if (!have && end >= HEAD) {
+    long read_to = files[which].read_to;
+    if (!read_to && end >= HEAD) {
         uint8_t head[HEAD];
         fseek(f, 0, SEEK_SET);
-        if (fread(head, 1, HEAD, f) != HEAD || memcmp(head, "OWNCOL1", 8)) { off = 1; fclose(f); return; }
-        for (int i = 0; i < 256; i++)
+        if (fread(head, 1, HEAD, f) != HEAD || memcmp(head, "OWNCOL1", 8)) { files[which].off = 1; fclose(f); return; }
+        for (int i = 0; i < 256 && !have; i++)
             palette[i] = 0xFF000000u | (uint32_t)head[8+3*i] << 16 | (uint32_t)head[9+3*i] << 8 | head[10+3*i];
-        for (int i = 0; i < 256; i++) {
+        for (int i = 0; i < 256 && !have; i++) {
             const uint8_t *s = head + 776 + 4*i;
             unchanging[i] = s[0] ? 0xFF000000u | (uint32_t)s[1] << 16 | (uint32_t)s[2] << 8 | s[3] : 0;
         }
         read_to = HEAD;
         have = 1;
     }
-    if (have) fseek(f, read_to, SEEK_SET);
+    if (read_to) fseek(f, read_to, SEEK_SET);
     uint8_t at[8];
-    while (have && read_to + 8 <= end && fread(at, 1, 8, f) == 8) {
+    while (read_to && read_to + 8 <= end && fread(at, 1, 8, f) == 8) {
         unsigned w = at[4] | at[5] << 8, h = at[6] | at[7] << 8;
-        if (!w || !h || w > 320 || h > 200) { off = 1; break; }
+        if (!w || !h || w > 320 || h > 200) { files[which].off = 1; break; }
         if (read_to + 8 + (long)(w*h) > end) break;
         Frame *r = malloc(sizeof *r + w*h);
         if (!r || fread(r->own, 1, w*h, f) != w*h) { free(r); break; }
@@ -73,6 +73,7 @@ static void read_more(void)
         read_to += 8 + (long)(w*h);
         news++;
     }
+    files[which].read_to = read_to;
     fclose(f);
 }
 
@@ -80,7 +81,7 @@ unsigned own_news(void)
 {
     static uint64_t next;
     uint64_t now = host_us();
-    if (now >= next) { read_more(); next = now + 250000; }
+    if (now >= next) { read_more("D:OWNCOLOR.DAT", 0); read_more("D:OWNSCRN.DAT", 1); next = now + 250000; }
     return news;
 }
 
@@ -101,4 +102,66 @@ int own_palette(uint32_t *home, uint32_t *steady)
     memcpy(home, palette, sizeof palette);
     memcpy(steady, unchanging, sizeof unchanging);
     return 1;
+}
+
+/* The windows. For each dot of the screen its last numbers with an own one, the newest first; an own number of 0 is no entry. */
+enum { SCREEN = 64000, KEPT = 6, ARTS = 8, FAR_OFF = 400 };
+static struct { uint8_t number, own; } kept[SCREEN][KEPT];
+static uint8_t shown_own[SCREEN], shown_number[SCREEN];
+static int strange;              /* (the colors on the screen are no area's: own_window_colors) */
+
+int own_ink(unsigned at, uint8_t number)
+{
+    if (strange || at >= SCREEN) return number;
+    if (shown_number[at] == number) return shown_own[at] ? OWN_FIRST + shown_own[at] : number;   /* (it is what stands there now) */
+    for (int k = 0; k < KEPT && kept[at][k].own; k++) if (kept[at][k].number == number) return OWN_FIRST + kept[at][k].own;
+    return number;
+}
+
+int own_ink_now(unsigned at, uint8_t number)
+{
+    return !strange && at < SCREEN && shown_own[at] && shown_number[at] == number ? OWN_FIRST + shown_own[at] : number;
+}
+
+int own_art_ink(const uint8_t *pixels, unsigned w, unsigned h, unsigned at)
+{
+    static struct { const uint8_t *pixels, *own; unsigned w, h, news; } arts[ARTS];
+    int k = 0;
+    while (k < ARTS-1 && arts[k].pixels && (arts[k].pixels != pixels || arts[k].w != w || arts[k].h != h)) k++;
+    if (arts[k].pixels != pixels || arts[k].w != w || arts[k].h != h || arts[k].news != news) {
+        arts[k].pixels = pixels; arts[k].w = w; arts[k].h = h; arts[k].news = news;
+        arts[k].own = have ? own_frame(pixels, w, h) : NULL;
+    }
+    return !strange && arts[k].own && arts[k].own[at] ? OWN_FIRST + arts[k].own[at] : pixels[at];
+}
+
+void own_shown(const uint8_t *pixels, const uint8_t *own, int live)
+{
+    if (live) { memcpy(shown_own, own, SCREEN); memcpy(shown_number, pixels, SCREEN); }
+    for (int i = 0; i < SCREEN; i++) {
+        if (!own[i] || (kept[i][0].number == pixels[i] && kept[i][0].own == own[i])) continue;
+        int k = 0;
+        while (k < KEPT-1 && kept[i][k].own && kept[i][k].number != pixels[i]) k++;
+        for (; k > 0; k--) kept[i][k] = kept[i][k-1];
+        kept[i][0].number = pixels[i];
+        kept[i][0].own = own[i];
+    }
+}
+
+void own_window_colors(const uint32_t *pal, uint32_t *all)
+{
+    memcpy(all, pal, 256*sizeof *all);
+    memcpy(all + OWN_FIRST, pal, 256*sizeof *all);
+    strange = 1;
+    if (!have) return;
+    OwnFade fade = own_fade(unchanging, pal);
+    float off = 0;
+    int n = 0;
+    for (int i = 0; i < 256; i++) if (unchanging[i]) {
+        uint32_t c = own_fade_color(&fade, unchanging[i]);
+        n++;
+        for (int at = 0; at < 24; at += 8) { float d = (float)(c >> at & 255) - (float)(pal[i] >> at & 255); off += d*d; }
+    }
+    strange = !n || off > (float)(FAR_OFF*n);
+    if (!strange) for (int i = 0; i < 256; i++) all[OWN_FIRST + i] = own_fade_color(&fade, palette[i]);
 }

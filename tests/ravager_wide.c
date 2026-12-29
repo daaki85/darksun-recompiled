@@ -20,9 +20,25 @@ void trace(const char *fmt, ...) {}
 uint32_t g_code_base[DS_CODE_N];          /* (the overlays' names: none here, code_names.c) */
 uint32_t *ds_code_base = g_code_base;
 void code_shadow_range(uint32_t *lo, uint32_t *hi) { *lo = *hi = 0; }
-uint64_t host_us(void) { return 0; }  /* (the window's lock: tried once, free here) */
+static uint64_t clock_us;
+uint64_t host_us(void) { return clock_us; }  /* (the window's lock: tried once, free here) */
 void host_hand_again(void) {}
-int dos_host_path(const char *name, char *out, size_t size, int must_exist) { (void)name; (void)out; (void)size; (void)must_exist; return 0; }
+static char own_file[32];
+int dos_host_path(const char *name, char *out, size_t size, int must_exist)
+{
+    (void)must_exist;
+    if (!own_file[0] || strcmp(name,"D:OWNSCRN.DAT")) return 0;
+    snprintf(out,size,"%s",own_file);
+    return 1;
+}
+static struct { int calls, pitch, x, y, w, h, mirrored, clip[4]; unsigned origin; uint8_t pixels[3], own[3]; } inked;
+int wide_vga_inked(void) { return own_file[0] != 0; }
+void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint8_t *colors, int mirrored,
+                   const int clip[4])
+{
+    inked.calls++; inked.origin=origin; inked.pitch=pitch; inked.x=x; inked.y=y; inked.w=(int)w; inked.h=(int)h; inked.mirrored=mirrored;
+    memcpy(inked.clip,clip,sizeof inked.clip); memcpy(inked.pixels,pixels,3); memcpy(inked.own,colors,3);
+}
 
 void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint8_t *colors, int mirrored)
 {
@@ -96,11 +112,48 @@ static void decoder(void)
     ravager_clear_sprites();
 }
 
+/* A window's picture drawn by the game itself: the marks of its own colors go where the game's dots will (mark_blit). */
+static void window_marks(void)
+{
+    static const uint8_t own[]={0x9B,0x2A,0xEE,0x10, 3,0,1,0, 60,0,61};     /* (zlib.crc32(b"\3\0\1\0" + b"***")) */
+    static uint8_t head[8+768+1024]="OWNCOL1";
+    unsigned base=0x20000;
+    uint8_t *gfx=cpu.mem+(game.entry_cs+0xBF3)*16, *args=cpu.mem+16*cpu.ss, *rec=cpu.mem+base, *frame=rec+14;
+    strcpy(own_file,"/tmp/ownscrn-XXXXXX");
+    int fd=mkstemp(own_file); assert(fd>=0);
+    FILE *f=fdopen(fd,"wb"); assert(f);
+    assert(fwrite(head,1,sizeof head,f)==sizeof head && fwrite(own,1,sizeof own,f)==sizeof own); fclose(f);
+    clock_us=1000000;
+    put32(rec,27); put16(rec+4,1); put32(rec+6,14);
+    put16(frame,3); put16(frame+2,1); frame[4]=255; memcpy(frame+5,"PLNR",4);
+    frame[9]=1; frame[10]=0; frame[11]=42; frame[12]=0xE0;
+    put16(args+4,1); put16(args+6,8); put16(args+8,30); put16(args+10,1); put16(args+12,0); put16(args+14,base/16); put16(args+16,0);
+    /* place 1: a page of its own at A200h, whose top left is 16, 10 of the screen */
+    static const unsigned sides[]={16,10,335,199};
+    put16(gfx+6,0xA200); put16(gfx+0x206,1000); put16(gfx+0xC06,0);
+    for (int i=0;i<4;i++) put16(gfx+0x406+0x200*i,sides[i]);
+    assert(ravager_blit(&cpu)==0 && inked.calls==1 && !draws);
+    assert(inked.pitch==80 && inked.origin==0x2000u-4-10*80 && inked.x==8 && inked.y==30 && inked.w==3 && inked.h==1 && inked.mirrored==1);
+    for (int i=0;i<4;i++) assert(inked.clip[i]==(int)sides[i]);
+    assert(inked.pixels[0]==42 && inked.own[0]==60 && inked.own[1]==0 && inked.own[2]==61);
+    /* place 2, a part of place 1: its page is place 1's, the sides it draws inside its own */
+    put16(args+4,2); put16(gfx+8,1); put16(gfx+0x208,0); put16(gfx+0xC08,0x40);
+    for (int i=0;i<4;i++) put16(gfx+0x408+0x200*i,40+i);
+    assert(ravager_blit(&cpu)==0 && inked.calls==2 && inked.pitch==80 && inked.origin==0x2000u-4-10*80 && inked.clip[0]==40 && inked.clip[3]==43);
+    /* a place in ordinary memory, a part of itself and a picture without own colors: no marks */
+    put16(gfx+0x206,0); assert(ravager_blit(&cpu)==0); put16(gfx+0x206,1000);
+    put16(gfx+8,2); assert(ravager_blit(&cpu)==0); put16(gfx+8,1);
+    frame[11]=43; assert(ravager_blit(&cpu)==0);
+    assert(inked.calls==2);
+    remove(own_file); own_file[0]=0;
+    ravager_clear_sprites();
+}
+
 int main(int argc,char **argv)
 {
     cpu.mem=calloc(1,MEM_SIZE);
     assert(cpu.mem);
-    if (argc==1) decoder();
+    if (argc==1) { decoder(); draws=0; window_marks(); }
     else {
         FILE *f=fopen(argv[1],"rb"); assert(f);
         assert(fread(cpu.mem,1,MEM_SIZE,f)==MEM_SIZE); fclose(f);

@@ -30,6 +30,9 @@ void wide_vga_mark(int on) { (void)on; }
 void wide_vga_own(int page, uint16_t *out) { (void)page; memset(out, 0, 64000 * sizeof *out); }
 uint16_t wide_own_mark;
 static uint8_t live_page[64000];
+void wide_vga_ink(int on) { (void)on; }
+void wide_vga_page_inks(int page, uint8_t *out) { (void)page; memset(out, 0, 64000); }
+void wide_vga_live_inks(uint8_t *out) { memset(out, 0, 64000); }
 void wide_vga_mask(int page, uint8_t *out) { (void)page; memset(out, 0, 64000); }
 void wide_vga_page(int page, uint8_t *out) { (void)page; memset(out, 7, 64000); }
 void wide_vga_live(uint8_t *out, uint8_t *tags) { memcpy(out, live_page, 64000); memset(tags, 0, 64000); }

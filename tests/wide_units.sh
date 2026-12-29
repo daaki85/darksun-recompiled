@@ -6,7 +6,7 @@ set -e
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-cc -O1 -Wall -o "$out/wide_windows" tests/wide_windows.c runtime/wide_windows.c
+cc -O1 -Wall -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/wide_windows" tests/wide_windows.c runtime/wide_windows.c runtime/own_colors.c
 "$out/wide_windows"
 cc -O1 -Wall -o "$out/panel_hit" tests/panel_hit.c
 "$out/panel_hit"
@@ -50,10 +50,10 @@ timeout 60 "$out/pad"
 wide_srcs="runtime/pointer_test.c runtime/wide_screens.c runtime/wide_windows.c runtime/wide_things.c runtime/wide_creation.c runtime/conversation_art.c runtime/ravager_blit.c runtime/own_colors.c runtime/shop_shelf.c runtime/pad.c runtime/fight_text.c"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_panel_layer" tests/wide_panel_layer.c runtime/own_colors.c runtime/wide_pointer.c runtime/pointer_test.c $sdl_libs
 "$out/wide_panel_layer"
-cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_look" tests/wide_look.c runtime/conversation_art.c $sdl_libs
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_look" tests/wide_look.c runtime/conversation_art.c runtime/own_colors.c $sdl_libs
 "$out/wide_look"
 # (the talk box's words when the speaker's face changes)
-cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_speech" tests/wide_speech.c runtime/conversation_art.c $sdl_libs
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_speech" tests/wide_speech.c runtime/conversation_art.c runtime/own_colors.c $sdl_libs
 "$out/wide_speech"
 # (the creation board's picture kept: neither a window drawn over it nor the map)
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_board" tests/wide_board.c runtime/wide.c runtime/wide_pointer.c runtime/host_names.c $(echo $wide_srcs | sed 's|runtime/wide_screens.c||') $sdl_libs
@@ -91,10 +91,10 @@ cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${P
 cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -o "$out/wide_fade" tests/wide_fade.c
 "$out/wide_fade"
 # (the item board's rows, with the address checks: a box of any sixteen lines)
-cc -O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=all -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_item_rows" tests/wide_item_rows.c runtime/conversation_art.c $sdl_libs
+cc -O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=all -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_item_rows" tests/wide_item_rows.c runtime/conversation_art.c runtime/own_colors.c $sdl_libs
 "$out/wide_item_rows"
 # (every word of the board in the games' own letters, where game/ has them: the weapon texts keep their last line)
-cc -O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=all -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_item_fit" tests/wide_item_fit.c runtime/conversation_art.c $sdl_libs
+cc -O1 -g -w -fsanitize=address,undefined -fno-sanitize-recover=all -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_item_fit" tests/wide_item_fit.c runtime/conversation_art.c runtime/own_colors.c $sdl_libs
 if [ -f game/ds1/RESOURCE.GFF ]; then ASAN_OPTIONS=detect_leaks=0 "$out/wide_item_fit" game/ds1 0; fi
 if [ -f game/ds2/RESOURCE.GFF ]; then ASAN_OPTIONS=detect_leaks=0 "$out/wide_item_fit" game/ds2 1; fi
 # (a map pass that takes too long, on a busy computer or in a loop, and the map after its rest)

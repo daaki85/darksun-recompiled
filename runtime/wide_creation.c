@@ -1,6 +1,7 @@
 /* The wide character creation (docs/WIDE-SCREENS.md): the stock board at 4x
  * and the manual's words for what is being made beside it. */
 #ifndef CREATION_PURE
+#include "own_colors.h"
 #include "wide.h"
 #include "guest_data.h"
 #include "conversation_art.h"
@@ -808,7 +809,7 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
         for (int i = 0; i < 64000; i++) {
             uint32_t *at = dst + (WINDOW_TOP + i/320*WINDOW_SCALE)*WIDE_OUTPUT_W + WINDOW_LEFT + i%320*WINDOW_SCALE;
             for (int y = 0; y < WINDOW_SCALE; y++)
-                for (int x = 0; x < WINDOW_SCALE; x++) at[y*WIDE_OUTPUT_W + x] = pal[board[i]];
+                for (int x = 0; x < WINDOW_SCALE; x++) at[y*WIDE_OUTPUT_W + x] = pal[own_ink((unsigned)i, board[i])];
         }
     }
     for (int i = 0; i < WIDE_OUTPUT_W*WIDE_OUTPUT_H; i++) dst[i] = 0xff000000 | ((dst[i] >> 1) & 0x007f7f7f);
@@ -918,7 +919,7 @@ static int pick_button_at(int wx, int wy)
  * board opens with the mouse elsewhere). Lit unseen yet: the unlit look brightened, as SL's lit
  * STORE is (its face 65657Dh to 8A8AA2h). */
 enum { STORE_W = 52, STORE_BRIGHTER = 0x25 };
-static uint8_t store_look[2][STORE_W*PICK_BUTTON_H];
+static uint16_t store_look[2][STORE_W*PICK_BUTTON_H];
 static int store_seen[2], store_face = -1;
 static int pick_hover = -1;   /* the pick button under the mouse, -1 none */
 
@@ -937,7 +938,10 @@ static void keep_store(const uint8_t *live)
     int lit = face != store_face;
     if (lit && !over) return;
     for (int ty = 0; ty < PICK_BUTTON_H; ty++)
-        memcpy(store_look[lit] + ty*STORE_W, live + (BUTTONS_Y + ty)*320 + BUTTONS_X, STORE_W);
+        for (int tx = 0; tx < STORE_W; tx++) {
+            unsigned at = (unsigned)((BUTTONS_Y + ty)*320 + BUTTONS_X + tx);
+            store_look[lit][ty*STORE_W + tx] = (uint16_t)own_ink(at, live[at]);
+        }
     store_seen[lit] = 1;
 }
 
@@ -956,7 +960,7 @@ static void carved_button(uint32_t *dst, const uint32_t *pal, int x0, int y0, in
     /* (from STORE: its S's top left at (4,3) the letters' light, under it (4,4) their middle tone,
      * right of its top stroke (9,3) their shadow) */
     int own = lit && store_seen[1], brighten = lit && !own;
-    const uint8_t *store = store_look[own];
+    const uint16_t *store = store_look[own];
 #define COLOUR(index) (brighten ? brighter(pal[index]) : pal[index])
     enum { END = 4 };   /* (52: SL's right outline) */
     for (int ty = 0; ty < PICK_BUTTON_H; ty++)
@@ -1024,8 +1028,8 @@ static void draw_slip(uint32_t *dst, const uint32_t *pal, const char *text, int 
     int nx = mx - nw/2, ny = my - NH/2;
     for (int ty = 0; ty < NH; ty++)
         for (int tx = 0; tx < nw; tx++) {
-            unsigned index = patch[creation_fold(ty, NH, 125, 0, 10)*90 + creation_fold(tx, nw, 90, 0, 10)];
-            if (index) texel(dst, nx + tx, ny + ty, pal[index]);
+            unsigned at = (unsigned)(creation_fold(ty, NH, 125, 0, 10)*90 + creation_fold(tx, nw, 90, 0, 10));
+            if (patch[at]) texel(dst, nx + tx, ny + ty, pal[own_art_ink(patch, 90, 125, at)]);
         }
     int lw = conversation_line_width(text, 4);
     PanelRect r = { (nx + nw/2)*CREATION_SCALE - lw/2, (ny + 9)*CREATION_SCALE, lw + 4, 8*4 };
@@ -1068,13 +1072,13 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, c
         for (int tx = 0; tx < CREATION_TEXELS_W; tx++) {
             int sx = creation_fold(tx, CREATION_TEXELS_W, 320, CREATION_BOARD_X, 24);
             int sy = creation_fold(ty, CREATION_TEXELS_H, 200, CREATION_BOARD_Y, 24);
-            unsigned index = stone[sy*320 + sx];
+            unsigned index = (unsigned)own_art_ink(stone, 320, 200, (unsigned)(sy*320 + sx));
             int bx = tx - CREATION_BOARD_X, by = ty - CREATION_BOARD_Y;
             if (in_buttons(bx, by - BUTTONS_DROP)) by -= BUTTONS_DROP;  /* STORE and RECALL, lower */
             else if (in_buttons(bx, by)) by = -1;                      /* (bare stone where they were) */
             if (bx >= 0 && by >= 0 && bx < 320 && by < 200) {
                 unsigned at = by*320 + bx, value = pointer && pointer[at] && have_before ? newer[at] : live[at];
-                if (value != stone[at]) index = value;
+                if (value != stone[at]) index = (unsigned)own_ink(at, (uint8_t)value);
             }
             texel(dst, tx, ty, pal[index]);
         }
@@ -1088,15 +1092,15 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, c
             if (pointer[at]) {
                 int bx = at % 320, by = at / 320 + dy;
                 if (by < CREATION_TEXELS_H - CREATION_BOARD_Y)
-                    texel(dst, CREATION_BOARD_X + bx, CREATION_BOARD_Y + by, pal[live[at]]);
+                    texel(dst, CREATION_BOARD_X + bx, CREATION_BOARD_Y + by, pal[own_ink((unsigned)at, live[at])]);
             }
     /* The parchment: its burned edges kept, its middle mirrored to size. */
     for (int ty = 0; ty < CREATION_PATCH_H; ty++)
         for (int tx = 0; tx < CREATION_PATCH_W; tx++) {
             int sx = creation_fold(tx, CREATION_PATCH_W, 90, 0, 10);
             int sy = creation_fold(ty, CREATION_PATCH_H, 125, 0, 10);
-            unsigned index = patch[sy*90 + sx];
-            if (index) texel(dst, CREATION_PATCH_X + tx, CREATION_PATCH_Y + ty, pal[index]);
+            unsigned at = (unsigned)(sy*90 + sx);
+            if (patch[at]) texel(dst, CREATION_PATCH_X + tx, CREATION_PATCH_Y + ty, pal[own_art_ink(patch, 90, 125, at)]);
         }
     draw_pick_buttons(dst, pal, pointer && have_before ? newer : live);
     if (!nshown && !picked && !race_shown) return 1;

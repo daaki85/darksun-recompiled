@@ -1,4 +1,5 @@
 /* The player's RESOURCE.GFF supplies the dialogue slab and FONT 100. */
+#include "own_colors.h"
 #include "conversation_art.h"
 #include "wide.h"
 #include <SDL.h>
@@ -185,15 +186,15 @@ void inventory_frame(uint32_t *dst,const uint32_t *pal)
     for (int y=0;y<226;y++) {
         for (int x=0;x<468;x++) {
             unsigned offset=inventory_stone_offset(x,y);
-            uint32_t ink=pal[inventory[offset]];
+            uint32_t ink=pal[own_art_ink(inventory,320,200,offset)];
             /* Continue the mottling below the message bar at the same
              * texel size. Sample the transition in this inventory bitmap.
              * Keep the darker relief and the outer edges intact. */
             if (y>=179 && y<218 && x>=48 && x<246 &&
                 inventory[offset]==inventory[170*320+112]) {
                 int sx=offset%320, sy=126+y-179;
-                uint32_t grain=pal[inventory[sy*320+sx]];
-                uint32_t base=pal[inventory[149*320+112]];
+                uint32_t grain=pal[own_art_ink(inventory,320,200,(unsigned)(sy*320+sx))];
+                uint32_t base=pal[own_art_ink(inventory,320,200,149*320+112)];
                 int edge=x-48;
                 if (246-x<edge) edge=246-x;
                 if (y-179<edge) edge=y-179;
@@ -406,12 +407,13 @@ static int sample(int p,int total,int extent)
     int span=extent-2*edge,q=(p-edge)%(2*span);
     return edge+(q<span?q:2*span-1-q);
 }
-unsigned conversation_stone_pixel(PanelRect r,int x,int y)
+static unsigned stone_place(PanelRect r,int x,int y)
 {
     int sx=319-sample((r.w-1-x)/5,(r.w+4)/5,320);
     int sy=sample(y/5,(r.h+4)/5,58);
-    return slab[sy*320+sx];
+    return (unsigned)(sy*320+sx);
 }
+unsigned conversation_stone_pixel(PanelRect r,int x,int y) { return slab[stone_place(r,x,y)]; }
 
 void conversation_slab(uint32_t *dst,const uint32_t *pal,PanelRect r,int controls)
 {
@@ -421,8 +423,8 @@ void conversation_slab(uint32_t *dst,const uint32_t *pal,PanelRect r,int control
              * the original stone, including its transparent corner pixels. */
             if(controls && x>=r.w-CONVERSATION_CONTROLS_WIDTH && x<r.w-20 &&
                y>=20 && y<r.h-20) continue;
-            unsigned index=conversation_stone_pixel(r,x,y);
-            if(index) dst[(r.y+y)*WIDE_OUTPUT_W+r.x+x]=pal[index];
+            unsigned at=stone_place(r,x,y);
+            if(slab[at]) dst[(r.y+y)*WIDE_OUTPUT_W+r.x+x]=pal[own_art_ink(slab,320,200,at)];
         }
     }
 }

@@ -35,6 +35,10 @@ static Planes *planes = &live;
 /* The passes' marks beside their planes (own_colors.h): what is being drawn, and each dot's. */
 uint16_t wide_own_mark;
 static uint16_t own[4][65536];
+/* The same for the windows, which the game draws by itself: the number a dot was given and its own one (0: none), for as long as the
+ * dot has that number. A copy inside video memory takes them along. In a pass only while it is asked for (wide_vga_ink). */
+static uint16_t live_ink[4][65536], work_ink[4][65536], latched_ink[4];
+static int work_inked;
 static unsigned g_row_at[240];
 void vga_tag(int on)
 {
@@ -110,8 +114,10 @@ static void planar_write(uint16_t a, uint8_t val)
     uint8_t mask = g_seq[2] & 0x0F;
     int wm = g_gc[5] & 3;
     if (wm == 1) {                                     /* latch copy */
-        for (int p = 0; p < 4; p++) if (mask & (1 << p))
+        for (int p = 0; p < 4; p++) if (mask & (1 << p)) {
             put_pixel(p, a, g_latch[p], g_tag_on ? g_tag_on : g_latch_tag[p]);
+            if (planes == &live && !g_tag_on) live_ink[p][a] = latched_ink[p];
+        }
         return;
     }
     uint8_t bitmask = g_gc[8];
@@ -140,6 +146,7 @@ static void planar_write(uint16_t a, uint8_t val)
 static uint8_t planar_read(uint16_t a)
 {
     for (int p = 0; p < 4; p++) { g_latch[p] = g_plane[p][a]; g_latch_tag[p] = g_tag[p][a]; }
+    if (planes == &live) for (int p = 0; p < 4; p++) latched_ink[p] = live_ink[p][a];
     if (g_gc[5] & 0x08) {                              /* colour compare */
         uint8_t r = 0;
         for (int bit = 0; bit < 8; bit++) {
@@ -352,6 +359,36 @@ void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const 
     }
 }
 
+int wide_vga_inked(void) { return planes == &live || work_inked; }
+void wide_vga_ink(int on) { work_inked = on; if (on) memset(work_ink, 0, sizeof work_ink); }
+
+/* The game is about to draw this frame itself on the place whose dot 0, 0 is at ORIGIN and whose rows are PITCH bytes, inside CLIP
+ * (left, top, right, bottom): its dots' marks. */
+void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint8_t *colors, int mirrored,
+                   const int clip[4])
+{
+    uint16_t (*ink)[65536] = planes == &live ? live_ink : work_ink;
+    for (int row = 0; row < (int)h; row++) {
+        if (y+row < clip[1] || y+row > clip[3]) continue;
+        unsigned base = origin + (unsigned)((y+row)*pitch);
+        for (int col = 0; col < (int)w; col++) {
+            int sx = x+col;
+            unsigned at = (unsigned)row*w + (mirrored ? w-1-(unsigned)col : (unsigned)col);
+            if (sx < clip[0] || sx > clip[2] || !pixels[at]) continue;
+            ink[sx&3][(base+((unsigned)sx>>2)) & 65535] = (uint16_t)(pixels[at] << 8 | colors[at]);
+        }
+    }
+}
+
+static uint8_t ink_of(uint16_t ink, uint8_t number) { return ink >> 8 == number ? (uint8_t)ink : 0; }
+
+/* The own numbers of the pass's page. */
+void wide_vga_page_inks(int seg, uint8_t *inks)
+{
+    unsigned base = (seg - 0xA000) * 16u;
+    for (int i = 0; i < 64000; i++) inks[i] = ink_of(work_ink[i & 3][base + (i >> 2)], work.plane[i & 3][base + (i >> 2)]);
+}
+
 void wide_vga_page(int seg, uint8_t *pixels)
 {
     unsigned base = (seg - 0xA000) * 16u;
@@ -407,6 +444,20 @@ void wide_vga_live(uint8_t *pixels, uint8_t *pointer)
             unsigned at = (row + (unsigned)(x >> 2)) & 65535;
             pixels[y*320 + x] = live.plane[x & 3][at];
             pointer[y*320 + x] = live.tag[x & 3][at];
+        }
+    }
+}
+
+void wide_vga_live_inks(uint8_t *inks)
+{
+    unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
+    unsigned pitch = g_crtc[0x13] * 2u;
+    int split = split_row();
+    for (int y = 0; y < 200; y++) {
+        unsigned row = row_address(y, start, pitch, split);
+        for (int x = 0; x < 320; x++) {
+            unsigned at = (row + (unsigned)(x >> 2)) & 65535;
+            inks[y*320 + x] = ink_of(live_ink[x & 3][at], live.plane[x & 3][at]);
         }
     }
 }
