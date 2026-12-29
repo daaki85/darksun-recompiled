@@ -13,7 +13,7 @@
 #include <stdint.h>
 #include <string.h>
 
-enum { LIGHT_STEPS = 64, LIGHT_DARK = LIGHT_STEPS*LIGHT_STEPS, LIGHT_CODES = LIGHT_DARK + LIGHT_STEPS, LIGHT_REACH = 91 };
+enum { LIGHT_STEPS = 64, LIGHT_DARK = LIGHT_STEPS*LIGHT_STEPS, LIGHT_CODES = LIGHT_DARK + LIGHT_STEPS, LIGHT_REACH = 217 };
 
 /* What the Loader tells (nighttint.py's exact_record, in the BIOS's unused bytes after the program's name): the hour's light
  * in thousandths of the colors as drawn. */

@@ -1356,6 +1356,19 @@ static void shed_lights(int found, const int *cx, const int *cy, const int *kind
         if (dark[y][x]) light[y][x] = coins[y][x] ? 0 : (uint16_t)(LIGHT_DARK + dark[y][x]);
 }
 
+/* How far each light goes by the Player's Handbook (Table 63, page 118), in map dots: a square is 16 dots and 5 feet (Combat &
+ * Tactics page 11; the games' own 20-foot Fireball is four squares). Torch 15 feet, hooded lantern 30, continual light 60,
+ * candle 5. It names no banked coals: they stay as the helper has them, and so does magical darkness. The bands inside keep
+ * the helper's shares. This is the look alone: who stands in a light for the rules is the Loader's to say, by the helper's sizes. */
+static void book_reaches(uint8_t radius[][3])
+{
+    static const uint8_t book[KINDS] = {48, 96, 192, 16, 0, 0, 48, 96};
+    for (int k = 0; k < KINDS; k++) {
+        int was = radius[k][0];
+        for (int b = 0; book[k] && was && b < 3; b++) radius[k][b] = (uint8_t)(radius[k][b]*book[k]/was);
+    }
+}
+
 /* The FOUND lights' glow. The darker the hour, the more of it: none by day. */
 static void shed_glows(int found, const int *cx, const int *cy, const int *kind, uint8_t radius[][3])
 {
@@ -1368,9 +1381,8 @@ static void shed_glows(int found, const int *cx, const int *cy, const int *kind,
     for (int i = 0; i < found; i++) {
         int k = kind[i], cool = k == CONTINUAL || k == COOL_TORCH || k == COOL_LANTERN;
         if (k == DARKNESS || (cool && !light_cool)) continue;
-        GlowSource s = {radius[k][0]*4.2f*glow_reach, radius[k][0]*1.5f, .42f*dark*glow_light, .16f*dark*glow_halo, {0, 0, 0}};
+        GlowSource s = {radius[k][0]*1.25f*glow_reach, k == 3 ? 12 : 40, .30f*dark*glow_light, .16f*dark*glow_halo, {0, 0, 0}};
         memcpy(s.rgb, cool ? coin : k == 1 ? lantern : flame, sizeof s.rgb);
-        if (s.reach > 150) s.reach = 150;
         glow_shed(glow[0], WIDE_W, crop_w, crop_h, &s, cx[i], cy[i]);
     }
     for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++)       /* (magical darkness lets no light in) */
@@ -1470,8 +1482,13 @@ static void light_world(CPU *cpu, int left, int top)
         cx[found] = x;
         cy[found++] = y;
     }
-    if (hour.on) shed_lights(found, cx, cy, kind, radius, level, table);
-    if (hour.on) shed_glows(found, cx, cy, kind, radius);
+    if (hour.on) {
+        uint8_t far[KINDS][3];
+        memcpy(far, radius, sizeof far);
+        if (glow_on) book_reaches(far);
+        shed_lights(found, cx, cy, kind, far, level, table);
+        shed_glows(found, cx, cy, kind, far);
+    }
     int darkness = 0;
     for (int b = 0; b < 3; b++) for (int i = 0; i < found; i++) {
         if (kind[i] == DARKNESS) { darkness = 1; continue; }
