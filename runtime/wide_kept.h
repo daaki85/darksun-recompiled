@@ -18,7 +18,7 @@ enum { KEPT_CELL = 4, KEPT_MOST = 8192, KEPT_EDGE = 16, KEPT_AHEAD = 64, KEPT_OL
 typedef struct {
     int on, x, y, w, h, cw, ch;       /* (the area's corner and size, and its size in cells) */
     uint8_t *dots;
-    uint16_t *own;                    /* (each dot's mark, own_colors.h; NULL: none kept) */
+    uint32_t *own;                    /* (each dot's mark, own_colors.h; NULL: none kept) */
     uint16_t *known;                  /* (the second a cell was drawn in, from 1; 0: not here) */
 } Kept;
 
@@ -55,7 +55,7 @@ static inline int kept_age(uint16_t now, uint16_t then) { return (now - then + 6
 
 /* A pass's view at X, Y, whole cells of it, drawn in second NOW (kept_second). The games leave out part of a wall that begins left of the view, so its first
  * KEPT_EDGE columns count only at the area's own edge. */
-static inline void kept_put(Kept *k, const uint8_t *view, const uint16_t *own, int x, int y, uint16_t now)
+static inline void kept_put(Kept *k, const uint8_t *view, const uint32_t *own, int x, int y, uint16_t now)
 {
     if (!k->dots) return;
     int from = x > k->x ? x + KEPT_EDGE : x;
@@ -100,7 +100,7 @@ static inline int kept_whole(const Kept *k, int x0, int y0, int x1, int y1)
 }
 
 /* X0..X1, Y0..Y1 of the area into a picture of WIDTH columns whose corner stands at LEFT, TOP. */
-static inline void kept_get(const Kept *k, uint8_t *to, uint16_t *to_own, int width, int left, int top, int x0, int y0, int x1, int y1)
+static inline void kept_get(const Kept *k, uint8_t *to, uint32_t *to_own, int width, int left, int top, int x0, int y0, int x1, int y1)
 {
     if (x0 < k->x) x0 = k->x;
     if (y0 < k->y) y0 = k->y;

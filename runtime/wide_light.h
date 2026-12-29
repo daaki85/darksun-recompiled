@@ -34,8 +34,8 @@ static inline LightRecord light_record(const uint8_t *at)
 }
 
 /* The light's own table: rows of colors, by code, for one palette: the area's 256, the pictures' own and the area's
- * lifted (own_colors.h). */
-enum { LIGHT_COLORS = 768 };
+ * lifted (own_colors.h), and what dust goes toward (wide_soft.h). */
+enum { LIGHT_COLORS = 769 };
 typedef struct {
     uint32_t row[LIGHT_CODES][LIGHT_COLORS], pal[LIGHT_COLORS];
     uint16_t made[LIGHT_CODES], stamp;

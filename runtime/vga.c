@@ -33,8 +33,10 @@ static Planes *planes = &live;
 #define g_gc_i (planes->gc_i)
 #define g_tag_on (planes->tag_on)
 /* The passes' marks beside their planes (own_colors.h): what is being drawn, and each dot's. */
-uint16_t wide_own_mark;
-static uint16_t own[4][65536];
+uint32_t wide_own_mark;
+static uint32_t own[4][65536];
+SoftPairs wide_soft_pairs;
+static struct { unsigned far_seg, light, ghosts, ghost_plane; int read_at; } soft;
 /* The same for the windows, which the game draws by itself: the number a dot was given and its own one (0: none), for as long as the
  * dot has that number. A copy inside video memory takes them along. In a pass only while it is asked for (wide_vga_ink). */
 static uint16_t live_ink[4][65536], work_ink[4][65536], latched_ink[4];
@@ -145,6 +147,7 @@ static void planar_write(uint16_t a, uint8_t val)
 
 static uint8_t planar_read(uint16_t a)
 {
+    if (planes == &work) soft.read_at = a;
     for (int p = 0; p < 4; p++) { g_latch[p] = g_plane[p][a]; g_latch_tag[p] = g_tag[p][a]; }
     if (planes == &live) for (int p = 0; p < 4; p++) latched_ink[p] = live_ink[p][a];
     if (g_gc[5] & 0x08) {                              /* colour compare */
@@ -174,25 +177,57 @@ extern void dispatch_backtrace(void);
 /* Every ordinary RAM access goes through these two hooks too. Keep the
  * VGA paths out of line so their register saves only run for VGA addresses. */
 unsigned ravager_video_writes;   /* (ravager_object: an object the game drew without a native blit) */
-static __attribute__((noinline)) int video_write(uint32_t addr, uint8_t val)
+/* The helper changes dots where they lie: a plane at a time it reads one, looks its number up in a table and writes what it finds
+ * at the same place. The registers say which table: DS:BX a shadow's, FS the far block's and BP the dot for dust, BH the
+ * see-through figure's dot. (Rings and marked squares are drawn through the same tables, but not with these.) The mark the dot at A of plane P
+ * then has, or its plain one. */
+static uint32_t soft_mark(CPU *cpu, uint32_t addr, unsigned p, uint8_t val)
+{
+    uint16_t a = (uint16_t)(addr - 0xA0000);
+    uint8_t was = work.plane[p][a];
+    uint32_t mark = own[p][a];
+#define FAR_BYTE(seg, off) (cpu->mem[seg_off(seg, (uint16_t)(off))])
+    if (cpu->fs == soft.far_seg && addr == cpu->es*16u + cpu->bp) {
+        uint8_t once = FAR_BYTE(soft.far_seg, soft.light + was);
+        if (once && val == once) { soft_learn(&wide_soft_pairs, was, val); return soft_dusted(mark, was, 1); }
+        if (once && val == FAR_BYTE(soft.far_seg, soft.light + once)) { soft_learn(&wide_soft_pairs, was, val); return soft_dusted(mark, was, 2); }
+    }
+    if (cpu->ds == soft.far_seg && val == FAR_BYTE(cpu->ds, cpu->bx + was)) { soft_learn(&wide_soft_pairs, was, val); return soft_shaded(mark, was); }
+    if (soft.ghosts && (cpu->fs == soft.ghosts || cpu->gs == soft.ghosts) && (cpu->bx & 255) == was) {
+        unsigned at = a - (cpu->es - 0xA000u)*16u;
+        unsigned ghost = see_through_dot(cpu, (int)(at % 80*4 + p), (int)(at / 80), soft.ghost_plane == p);
+        soft.ghost_plane = p;
+        if (ghost) return soft_ghosted(mark, was, ghost);
+    }
+#undef FAR_BYTE
+    return wide_own_mark;
+}
+
+static __attribute__((noinline)) int video_write(CPU *cpu, uint32_t addr, uint8_t val)
 {
     ravager_video_writes++;
     uint16_t a = (uint16_t)(addr - 0xA0000);
     /* A film uses chained mode 13h. Its pointer still belongs to the layer. */
     if (chain4()) { put_pixel(a & 3, a >> 2, val, 0); return 1; }
+    if (planes == &work && soft.far_seg && a == soft.read_at && !(g_gc[5] & 3)) {
+        unsigned p = g_gc[4] & 3;
+        uint32_t mark = g_seq[2] == 1u << p ? soft_mark(cpu, addr, p, val) : wide_own_mark;
+        planar_write(a, val);
+        own[p][a] = mark;
+        return 1;
+    }
     planar_write(a, val);
     return 1;
 }
 
 int recomp_mem_write8(CPU *cpu, uint32_t addr, uint8_t val)
 {
-    (void)cpu;
     if ((addr & ~1u) == (g_watch & ~1u)) {
         trace("[watch] %05X <- %02X\n", addr, val);
         dispatch_backtrace();
     }
     if (addr < 0xA0000 || addr >= 0xB0000) return 0;
-    return video_write(addr, val);
+    return video_write(cpu, addr, val);
 }
 
 static __attribute__((noinline)) int video_read(uint32_t addr, uint8_t *out)
@@ -354,7 +389,7 @@ void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const 
             unsigned at = row*w + (mirrored ? w-1-col : (unsigned)col), sx = x+col;
             if (!pixels[at]) continue;
             work.plane[sx&3][base+(sx>>2)] = pixels[at];
-            own[sx&3][base+(sx>>2)] = wide_own_mark | (colors ? colors[at] : 0);
+            own[sx&3][base+(sx>>2)] = wide_own_mark | (colors && colors[at] ? OWN_NUMBER | colors[at] : 0);
         }
     }
 }
@@ -395,10 +430,28 @@ void wide_vga_page(int seg, uint8_t *pixels)
     for (int i = 0; i < 64000; i++) pixels[i] = work.plane[i & 3][base + (i >> 2)];
 }
 
-void wide_vga_own(int seg, uint16_t *marks)
+void wide_vga_own(int seg, uint32_t *marks)
 {
     unsigned base = (seg - 0xA000) * 16u;
     for (int i = 0; i < 64000; i++) marks[i] = own[i & 3][base + (i >> 2)];
+}
+
+void wide_vga_soft(unsigned far_seg, unsigned light, unsigned ghosts)
+{
+    soft.far_seg = far_seg; soft.light = light; soft.ghosts = ghosts;
+    soft.read_at = -1; soft.ghost_plane = 4;
+}
+
+void wide_vga_soften(CPU *cpu, int seg)
+{
+    static uint32_t marks[64000];
+    static uint8_t pixels[64000];
+    if (!soft.far_seg) return;
+    unsigned base = (seg - 0xA000) * 16u;
+    wide_vga_own(seg, marks);
+    wide_vga_page(seg, pixels);
+    if (!soft_floor(marks, pixels, cpu->mem + soft.far_seg*16u + soft.light)) return;
+    for (int i = 0; i < 64000; i++) own[i & 3][base + (i >> 2)] = marks[i];
 }
 
 /* The portrait rail underneath a name about to wrap on the drawing page. */

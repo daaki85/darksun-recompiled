@@ -5,10 +5,11 @@
 #define OWN_COLORS_H
 #include <stdint.h>
 
-/* A dot's mark on the wide map: the low byte its number in the pictures' own palette (0: the area's color, as drawn), and
- * OWN_FIGURE where a person or a creature stands. Shown, an own number counts from 256, after the area's, and the
+/* A dot's mark on the wide map (32 bits): with OWN_NUMBER the low byte is its number in the pictures' own palette, with OWN_AREA the
+ * area's number it had before shade, dust or a see-through figure changed it (wide_soft.h, which has the other bits); neither: the
+ * area's color, as drawn. OWN_FIGURE: a person or a creature stands there. Shown, an own number counts from 256, after the area's, and the
  * area's own from 512 on where the map is lighter (wide_lift.h). */
-enum { OWN_FIGURE = 0x8000, OWN_FIRST = 256, LIFT_FIRST = 512, OWN_ALL = 768 };
+enum { OWN_NUMBER = 0x100, OWN_AREA = 0x200, OWN_FIGURE = 0x8000, OWN_FIRST = 256, LIFT_FIRST = 512, OWN_ALL = 768 };
 
 /* A number that changes when the file has gained frames; it is looked at four times a second at most. */
 unsigned own_news(void);

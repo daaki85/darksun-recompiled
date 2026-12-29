@@ -316,6 +316,27 @@ static int draw_frame(CPU *c, unsigned page, int x, int y, unsigned base, unsign
     return runs ? 3 : 1;
 }
 
+unsigned see_through_dot(CPU *c, int x, int y, int again)
+{
+    /* (GHOST_DRAW's arguments: BP + 6 and 8 where, 10 mirrored, 12 the picture, 16 the frame) */
+    static Sprite *sprite;
+    static uint32_t last[3];
+    const uint8_t *arg = c->mem + ((c->ss*16u + (uint16_t)(c->bp+6)) & 0xFFFFF);
+    uint32_t now[3] = {dword(arg), dword(arg+4), dword(arg+8)};
+    if (!again || memcmp(last, now, sizeof now)) {
+        unsigned limit, base = word(arg+8)*16u + word(arg+6), at = frame_at(c->mem, base, word(arg+10), &limit);
+        sprite = at ? decode(c->mem, at, limit) : NULL;
+        memcpy(last, now, sizeof now);
+    }
+    if (!sprite) return 0;
+    int col = x - (int16_t)word(arg), row = y - (int16_t)word(arg+2);
+    if (arg[4] & 1) col = (int)sprite->width-1-col;
+    if (col < 0 || row < 0 || col >= (int)sprite->width || row >= (int)sprite->height) return 0;
+    unsigned dot = (unsigned)row*sprite->width + (unsigned)col;
+    unsigned number = sprite->data[sprite->length + dot], mine = !strncmp(g_game->tag, "ds2", 3) && sprite->own ? sprite->own[dot] : 0;
+    return number && mine ? OWN_FIRST + mine : number;
+}
+
 int ravager_blit(CPU *c)
 {
     unsigned handle = mem_read16(c, c->ss, c->sp+4);

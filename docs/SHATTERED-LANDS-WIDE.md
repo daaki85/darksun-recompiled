@@ -49,6 +49,36 @@ where the program put `LIT1` at its start. With an older mod, with
 as before; they are still worked out beside it, for the comparisons with the
 game's own page. `tests/wide_light.c`.
 
+### Soft shade, dust and see-through figures
+
+(`runtime/wide_soft.h`, 2026-12-29; both games.) The helper draws all three by
+changing a dot's number for another of the 256: DARK's for a shadow, LIGHT's in a
+pattern of dots for dust, BLEND's for a hidden or invisible figure. The map keeps
+those numbers, for the comparisons, and beside each such dot a mark (32 bits,
+`own_colors.h`): the number before, how deep the shade, how thick the dust, the
+figure's own number. The picture works the color out from these, in the dot's light.
+
+- **Telling them apart** (`soft_mark` in `vga.c`): the helper reads a dot and
+  writes the same place, one plane at a time, and its registers say through which
+  table: DS:BX DARK's, FS the far block's with BP the dot for dust, BH a figure's
+  dot. Rings and marked squares use the same tables with other registers, and stay
+  as drawn. A helper that drew these in another way would show its own numbers.
+  The far block can lie past 1 MB (in the HMA): no 20-bit wrap there.
+- **Soft edges** (`soft_floor`, after a pass's floor and before its objects): a
+  shadow's edge over a dot each way, a puff's dots averaged over four, on ground
+  that takes dust alone.
+- **How deep**: Shattered Lands' shade is the one its artists painted beside their
+  walls (red x0.83, green x0.69, blue x0.72, measured in the pens); the sequel's is
+  even, x0.74, DARK's own. The sequel's dirt has few darker numbers, so its walls'
+  shadows were blotches or missing there, and now show as they do on stone.
+- **The game's page** is a moment older or newer than the pass, so puffs and
+  shadows differ in it: such dots (`soft_only`) are no marks to lay on the map.
+- A pass that draws its floor again for a far figure's shadow does so after its
+  page is read; the marks are read with the page, or they were the second floor's.
+
+`DS_WIDE_SOFT=0` turns it off, and so does `DS_WIDE_LIGHT=0`. No slower to show; a
+pass's floor takes about 0.2 ms more (container, zoom 3). `tests/wide_soft.c`.
+
 Startup compares eight bytes at each of the five SL draw entries (just
 beyond the helper's six-byte terrain patch at that entry). Flipping one bit in
 a private test image at linear 1E5D2h disabled wide rendering and logged

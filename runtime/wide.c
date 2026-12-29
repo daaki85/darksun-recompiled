@@ -65,6 +65,8 @@ static LightRecord hour;                    /* (hour.on: LIGHT is good for the m
 static int light_on = 1, light_cool, before_lit;
 static LightRows light_rows[2];             /* (the picture's palette, and the map's own behind a window) */
 static int night, retained;
+enum { NIGHT_BANDS = 6 };
+static uint8_t night_bands[NIGHT_BANDS][256];   /* (the helper's tables of the hour and its lights) */
 enum { WIDE_SCROLL_EDGE = 12 };   /* (canvas pixels: the window's edge that scrolls the map) */
 enum { GAME_EDGE = 3 };           /* (the game's own screen's outer columns and rows, kept from its pointer) */
 static int centre_from_pass;    /* (hold_centre_till_flip) */
@@ -101,7 +103,7 @@ static int live_fallback;
 enum { GLIDE_MOST = 16, GLIDE_SHORTEST_US = 15000, GLIDE_LONGEST_US = 80000 };
 static int glide_on = 1, glide_x, glide_y, glide_us = 33000;
 static uint64_t glide_at, last_step_at;
-static uint16_t before_shown[WIDE_H][WIDE_W];
+static uint32_t before_shown[WIDE_H][WIDE_W];
 static uint8_t before_visible[WIDE_H][WIDE_W];
 static int before_ready;
 /* The figures that move while they stand glide from step to step (wide_ease.h). DS_WIDE_EASE=0 shows each step at once. */
@@ -122,7 +124,8 @@ static int mouse_wx, mouse_wy, mouse_known, mouse_off_game;
 static uint32_t world_palette[256];
 /* Pictures with colors of their own, and the figures' dots told from the ground's (own_colors.h; Wake of the Ravager): each dot's
  * mark beside map.world, and the marks of the page last drawn. */
-static uint16_t marks[WIDE_H][WIDE_W], page_marks[64000];
+static uint32_t marks[WIDE_H][WIDE_W], page_marks[64000];
+static int soft_on;                          /* (wide_soft.h: shade, dust and see-through figures in full color) */
 static int lift_on, lifted;                 /* (wide_lift.h: wanted, and in the picture last shown) */
 static SDL_mutex *lock;
 static unsigned ds, gfx;
@@ -327,6 +330,9 @@ void wide_init(void)
     light_on = !(full_color && !strcmp(full_color, "0"));
     const char *lift = getenv("DS_WIDE_LIFT");
     lift_on = light_on && !(lift && !strcmp(lift, "0"));
+    const char *soft = getenv("DS_WIDE_SOFT");
+    soft_on = light_on && !(soft && !strcmp(soft, "0"));
+    soft_steps(ravager);
     const char *glide = getenv("DS_WIDE_GLIDE");
     glide_on = !(glide && !strcmp(glide, "0"));
     const char *keeps = getenv("DS_WIDE_KEPT");
@@ -435,12 +441,26 @@ static uint64_t part_us[4]; static unsigned part_n;   /* (DS_WIDE_STATS: the cop
 static uint64_t part_from;
 static void part_begin(void) { if (stats) part_from = host_us(); }
 static void part_end(int i) { if (stats) { uint64_t t = host_us(); part_us[i] += t - part_from; part_from = t; } }
+/* Where the helper keeps what it draws shade, dust and see-through figures through (its header: +142 the far block, SL's +236 and
+ * the sequel's +1926 LIGHT in it, SL's +1826 and the sequel's +1984 the see-through figures' block). */
+static void soft_begin(void)
+{
+    unsigned hdr = g_game ? g_game->tsr_code : 0, far_seg = 0, light = 0;
+    if (soft_on && hdr && hdr*16u + 2000 <= MEM_SIZE && !memcmp(guest.mem + hdr*16u, ravager ? "DSCLOGR1" : "DSCLOGvf", 8)) {
+        far_seg = mem_read16(&guest, hdr, 142);
+        light = mem_read16(&guest, hdr, ravager ? 1926 : 236);
+        if (far_seg*16u + light + 256 > MEM_SIZE) far_seg = 0;
+    }
+    wide_vga_soft(far_seg, light, far_seg ? mem_read16(&guest, hdr, ravager ? 1984 : 1826) : 0);
+}
+
 static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint8_t *pixels)
 {
     Things g = things(&guest);
     for (int again = 0; again < 2; again++) {
         part_begin(); part_n++;
         start_pass(cpu, x, y);
+        soft_begin();
         ShadowTable table = shadow_table(g, g_game->tsr_code);
         int wanted = 0;
         if (table.at) {
@@ -449,6 +469,7 @@ static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint
         }
         part_end(0);
         draw_floor(x, y, native);
+        wide_vga_soften(&guest, page);
         part_end(1);
         push16(&guest, 3);
         push16(&guest, 1);
@@ -460,12 +481,12 @@ static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint
         wide_world_objects = 0;
         part_end(2);
         wide_vga_page(page, pixels);
+        wide_vga_own(page, page_marks);
         part_end(3);
         if (wanted && !again && !ravager) draw_floor(x, y, native);
         if (table.at) learn_shadows(&table);
         if (!wanted || !found_shadows()) break;
     }
-    if (ravager) wide_vga_own(page, page_marks);
     if (kept_map.on && keep_passes) kept_put(&kept_map, pixels, page_marks, x, y, kept_second(host_us()));
 }
 
@@ -501,7 +522,7 @@ static void put_page(const uint8_t *pixels, int x, int y, int wx, int wy, int de
         const uint8_t *from = pixels + (wy+r-y)*320 + (wx+first-x);
         uint8_t *to = map.world[dest_y+r] + dest_x+first;
         memcpy(to, from, end-first);
-        if (ravager) memcpy(marks[dest_y+r] + dest_x+first, page_marks + (from - pixels), (end-first)*sizeof **marks);
+        memcpy(marks[dest_y+r] + dest_x+first, page_marks + (from - pixels), (end-first)*sizeof **marks);
     }
 }
 
@@ -898,9 +919,10 @@ static void take_overlay(void)
         if (map.ui[i] || tags[i] || !map.visible[cy][cx]) continue;
         seen++;
         if (shown[i] == (night ? lit[cy][cx] : map.world[cy][cx])) continue;
+        different++;
+        if (soft_on && soft_only(&wide_soft_pairs, marks[cy][cx], map.world[cy][cx], shown[i], night ? night_bands[0] : NULL, NIGHT_BANDS)) continue;
         overlay[i] = 1;
         overlay_colour[i] = shown[i];
-        different++;
     }
     overlay_valid = different*4 < seen;
     overlay_key = map_key(shown, tags, 0);
@@ -1200,7 +1222,7 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
     } else if (idle || (thin_poses && !tick)) next = refresh_quadrant++ % count;
     if (must) forget_figures();
     if (keeps) {
-        kept_area(&kept_map, min_x, min_y, end_x, end_y, ravager);
+        kept_area(&kept_map, min_x, min_y, end_x, end_y, 1);
         if (must || settling) kept_clear(&kept_map);
     }
     int figures = choose_figure_boxes(cpu, dx || dy || view_moved, tick, x, y);
@@ -1269,8 +1291,10 @@ static void light_columns(int cx, int cy, int r, int y, int *from, int *to)
 static inline int dot_number(int x, int y, int full)
 {
     if (night && !full) return lit[y][x];
-    int mine = marks[y][x] & 255;
-    return mine ? OWN_FIRST + mine : map.world[y][x] + (lifted && !(marks[y][x] & OWN_FIGURE) ? LIFT_FIRST : 0);
+    uint32_t mark = marks[y][x];
+    if (mark & OWN_NUMBER) return (int)(OWN_FIRST + (mark & 255) + (mark & SOFT_ALL));
+    int soft = (mark & OWN_AREA) && one_picture && !live_fallback;
+    return (int)((soft ? (mark & 255) + (mark & SOFT_ALL) : map.world[y][x]) + (lifted && !(mark & OWN_FIGURE) ? LIFT_FIRST : 0));
 }
 
 /* PAL, after it the pictures' own colors, and PAL lifted, both changed as a fade has changed PAL. The game's live page in the
@@ -1282,6 +1306,10 @@ static const uint32_t *all_colors(const uint32_t *pal, uint32_t *all)
     memcpy(all, pal, 256*sizeof *all);
     memcpy(all + OWN_FIRST, pal, 256*sizeof *all);
     memcpy(all + LIFT_FIRST, pal, 256*sizeof *all);
+    /* (dust's white: as bright as the brightest of the palette is now, so it fades with the rest) */
+    unsigned most = 0;
+    for (int i = 0; i < 256; i++) for (int at = 0; at < 24; at += 8) if ((pal[i] >> at & 255) > most) most = pal[i] >> at & 255;
+    all[SOFT_WHITE] = 0xFF000000 | most*0x010101u;
     lifted = known && lift_on && one_picture && !live_fallback;
     if (!known) return all;
     OwnFade fade = own_fade(steady, pal);
@@ -1336,6 +1364,7 @@ static void light_world(CPU *cpu, int left, int top)
         for (int x = 0; x < crop_w; x++) lit[y][x] = table[map.world[y][x]];
     if (light_on) hour = light_record(cpu->mem + LIGHT_RECORD_AT);
     memset(light, 0, sizeof light);
+    for (int b = 0; b < NIGHT_BANDS; b++) memcpy(night_bands[b], at + 1541 <= MEM_SIZE ? table + 256*b : table, 256);
     if (at + 1541 > MEM_SIZE || memcmp(cpu->mem + at-10, "LIGHT", 5)) return;
     /* After the tables: the party's four lights (1 torch, 2 lantern, 3 the
      * coin and other continual light, 6 continual darkness, 7 and 8 the
@@ -1664,7 +1693,7 @@ static void check_composite(int source_differences, const uint32_t *native, cons
 static void compare_fresh(CPU *cpu, int page, int tick)
 {
     static uint8_t kept[sizeof map.world];
-    static uint16_t kept_marks[WIDE_H][WIDE_W];
+    static uint32_t kept_marks[WIDE_H][WIDE_W];
     memcpy(kept, map.world, sizeof kept);
     memcpy(kept_marks, marks, sizeof marks);
     int kept_pages = pages;
@@ -1723,13 +1752,14 @@ static void owe_map(CPU *cpu, int x, int y, int region, int page)
 static void keep_map(int restore)
 {
     static uint8_t world[WIDE_H][WIDE_W], visible[WIDE_H][WIDE_W], kept_lit[WIDE_H][WIDE_W];
-    static uint16_t kept_light[WIDE_H][WIDE_W], kept_marks[WIDE_H][WIDE_W];
+    static uint16_t kept_light[WIDE_H][WIDE_W];
+    static uint32_t kept_marks[WIDE_H][WIDE_W];
     static LightRecord kept_hour;
     static int was[8];
     int *now[] = { &zoom, &crop_w, &crop_h, &world_left, &world_top, &inset_x, &inset_y, &night };
     for (int i = 0; i < 8; i++) if (restore) *now[i] = was[i]; else was[i] = *now[i];
     memcpy(restore ? map.world : world, restore ? world : map.world, sizeof world);
-    if (ravager) memcpy(restore ? marks : kept_marks, restore ? kept_marks : marks, sizeof marks);
+    memcpy(restore ? marks : kept_marks, restore ? kept_marks : marks, sizeof marks);
     memcpy(restore ? map.visible : visible, restore ? visible : map.visible, sizeof visible);
     if (night) memcpy(restore ? lit : kept_lit, restore ? kept_lit : lit, sizeof lit);
     if (restore) hour = kept_hour; else kept_hour = hour;
@@ -2155,7 +2185,7 @@ void wide_flip(CPU *cpu)
                       SDL_AtomicGet(&zoom_wanted) == zoom;
     if (could_glide) {
         before_lit = exact();
-        for (int r = 0; r < crop_h; r++) for (int c = 0; c < crop_w; c++) before_shown[r][c] = (uint16_t)dot_number(c, r, before_lit);
+        for (int r = 0; r < crop_h; r++) for (int c = 0; c < crop_w; c++) before_shown[r][c] = (uint32_t)dot_number(c, r, before_lit);
         memcpy(before_visible, map.visible, sizeof before_visible);
         if (before_lit) for (int r = 0; r < crop_h; r++) memcpy(before_light[r], light[r], crop_w*sizeof **light);
     }
@@ -2670,8 +2700,8 @@ static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t
     int index = mark_index(x, y, pointer), marked = index >= 0;
     if (!marked) index = world_index(x, y, live, pointer, full);
     if (full && !marked && index >= 0) pal = light_row(&light_rows[0], light[y][x]);
-    return index < 0 ? 0xFF000000 : marked || !ease || !ease_time[y][x] ? pal[index] :
-        ease_dot(&eased_dots[y][x], (uint16_t)index, ease_time[y][x]*4u, ease_now, ease_picture, pal);
+    return index < 0 ? 0xFF000000 : marked || !ease || !ease_time[y][x] ? soft_color(pal, (uint32_t)index) :
+        ease_dot(&eased_dots[y][x], (uint32_t)index, ease_time[y][x]*4u, ease_now, ease_picture, pal);
 }
 
 /* Position of a native-centre coordinate on the display, before UI placement. */
@@ -2697,7 +2727,7 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
     if (!dim) glide_offset(&gx, &gy);
     if (!dim) ease_figures();
     int full = exact();
-    static uint32_t all[OWN_ALL];
+    static uint32_t all[SOFT_COLORS];
     pal = all_colors(dim ? world_palette : pal, all);
     if (full) light_use(&light_rows[dim], pal, hour.rgb, ravager, light_cool);
     if (gx || gy) { glide_world(rgba, pal, live, pointer, gx, gy); return; }
@@ -2711,7 +2741,7 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
             if (dim) {
                 unsigned index = dot_number(x, y, full);
                 const uint32_t *from = full && backdrop ? light_row(&light_rows[1], light[y][x]) : pal;
-                unsigned colour = backdrop && map.visible[y][x] ? from[index] : 0;
+                unsigned colour = backdrop && map.visible[y][x] ? soft_color(from, index) : 0;
                 line[x] = 0xff000000|((colour>>1)&0x007f7f7f);
             } else line[x] = world_pixel(x,y,pal,live,pointer,1,full);
         }
@@ -2740,7 +2770,7 @@ static void glide_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
             else if (before_ready) {
                 int bx = x + glide_x, by = y + glide_y;
                 if (bx >= 0 && bx < crop_w && by >= 0 && by < crop_h && before_visible[by][bx])
-                    colour = (full && before_lit ? light_row(&light_rows[0], before_light[by][bx]) : pal)[before_shown[by][bx]];
+                    colour = soft_color(full && before_lit ? light_row(&light_rows[0], before_light[by][bx]) : pal, before_shown[by][bx]);
             }
             line[x + PAD] = colour;
         }
