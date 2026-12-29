@@ -49,6 +49,28 @@ where the program put `LIT1` at its start. With an older mod, with
 as before; they are still worked out beside it, for the comparisons with the
 game's own page. `tests/wide_light.c`.
 
+### The lights' reach and glow
+
+(`runtime/wide_glow.h`, 2026-12-29; both games.) The helper's lights reach 30 pixels
+(torch), 44 (lantern) and 60 (coin). `book_reaches` in `wide.c` puts the *Player's
+Handbook*'s in their place (p. 118, Table 63; 5 feet are a square of 16 pixels, *Combat &
+Tactics* p. 11): candle 16, torch 48, lantern 96, campfire 112, bonfire 160, continual
+light 192. The book has no brazier, which stays a torch, nor banked coals (24, as before).
+The darkness lantern keeps its 60. The helper gives every open fire one kind, so
+`fire_kind` tells campfires (8) and bonfires (9) by their picture, game by game.
+
+Over that lies a glow: each dot holds the lights' color that falls on it (`light`)
+and a halo close round a flame (`halo`). `glow_color` adds them to the dot's color in
+the night. `light` never takes it past its color by day; only the halo does.
+
+While the map is drawn so, the program writes `BOOK` at FFFE4h, behind the Loader's 12
+bytes of light. The Loader then uses the same reaches for the rules (who stands in a light
+at night: the mod's `worldlights.py`, whose picture lists must stay the same as
+`fire_kind`'s). Without the mark it keeps the helper's sizes, as in DOSBox.
+`DS_WIDE_GLOW=0` turns off the glow, the reaches and the mark, and so does
+`DS_WIDE_LIGHT=0`; `DS_WIDE_GLOW=light,halo,reach` tries other strengths (`1,1,1` as
+shipped). `tests/wide_glow.c`.
+
 ### Soft shade, dust and see-through figures
 
 (`runtime/wide_soft.h`, 2026-12-29; both games.) The helper draws all three by
@@ -78,6 +100,34 @@ figure's own number. The picture works the color out from these, in the dot's li
 
 `DS_WIDE_SOFT=0` turns it off, and so does `DS_WIDE_LIGHT=0`. No slower to show; a
 pass's floor takes about 0.2 ms more (container, zoom 3). `tests/wide_soft.c`.
+
+### Richer map colors
+
+(`runtime/wide_rich.c`, 2026-12-29; both games.) Each dot of the ground, the walls
+and the things on the map is shown in a shade of its own. Its number stays, and so
+does what the games draw: a sheet of small changes, as large as the area, is laid
+over the color of a dot as the picture is put together (`richer` in `wide.c`).
+
+- **The sheet** is worked out when the game opens an area's file (`rich_opened`, called
+  from `dos.c`), on a thread of its own: about a second here, 50 MB kept. The thread draws the
+  area from the player's files (tiles, the things of `ETAB` from number 1000 up, walls) and
+  works on that picture. Until it is there the map has its old colors.
+- **What changes**: sand and dirt shift slowly, by the ground's own color round
+  about; each brick and paving stone, as its dark edges cut it out, differs a
+  little; rock is lit at its rim and darker at its foot; things are rounded; water
+  is deeper away from its shore; lava is hottest in the middle; lava and fires light
+  what is near.
+- **Where water is** can't be told by color, so a table has each area's tiles and
+  pictures (`waters`). Fires go by their pictures (`fires`, from the mod's
+  `worldlights.py`), and lava by the numbers that cycle.
+- **Only the map's own dots**: a dot whose number isn't the file's at that place is
+  something else (a person, an open door) and keeps its color. Lava, water and
+  fire move, so there any number of theirs will do.
+- **Night**: the change comes after the dot's light. The light of fires goes as
+  the hour grows dark, and is left to the map's own lights then; lava still glows.
+
+`DS_WIDE_RICH=0` turns it off, and so do `DS_WIDE_SOFT=0` and `DS_WIDE_LIGHT=0`.
+`DS_WIDE_STATS` tells how long a sheet took. `tests/wide_rich.c`.
 
 Startup compares eight bytes at each of the five SL draw entries (just
 beyond the helper's six-byte terrain patch at that entry). Flipping one bit in

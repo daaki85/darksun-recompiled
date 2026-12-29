@@ -37,10 +37,10 @@ uint32_t wide_own_mark;
 static uint32_t own[4][65536];
 SoftPairs wide_soft_pairs;
 static struct { unsigned far_seg, light, ghosts, ghost_plane; int read_at; } soft;
-/* The same for the windows, which the game draws by itself: the number a dot was given and its own one (0: none), for as long as the
+/* The same for the windows, which the game draws by itself: the number a dot was given and what it is shown as (own_ink; 0: itself), for as long as the
  * dot has that number. A copy inside video memory takes them along. In a pass only while it is asked for (wide_vga_ink). */
-static uint16_t live_ink[4][65536], work_ink[4][65536], latched_ink[4];
-static int work_inked;
+static uint32_t live_ink[4][65536], work_ink[4][65536], latched_ink[4];     /* (the number, then 16 bits of what it is shown as) */
+static int work_inked, work_shines;
 static unsigned g_row_at[240];
 void vga_tag(int on)
 {
@@ -343,6 +343,8 @@ void wide_vga_begin(void)
 {
     if (planes == &live) { saved_dac_r = g_dac_r; saved_dac_rc = g_dac_rc; }
     work = live; planes = &work;
+    if (work_shines) memset(work_ink, 0, sizeof work_ink);
+    work_shines = 0;
 }
 void wide_vga_end(void) { planes = &live; g_dac_r = saved_dac_r; g_dac_rc = saved_dac_rc; }
 void wide_vga_mark(int tag) { memset(work.tag, 0, sizeof work.tag); work.tag_on = tag; }
@@ -377,8 +379,8 @@ int ravager_tile(CPU *cpu)
     return 1;
 }
 
-/* COLORS: each dot's own number (own_colors.h), or NULL. MIRRORED: its left side to the right. */
-void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint8_t *colors, int mirrored)
+/* COLORS: what each dot is shown as (own_ink; 0: itself), or NULL. MIRRORED: its left side to the right. */
+void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint16_t *colors, int mirrored)
 {
     int left = x < 0 ? -x : 0, top = y < 0 ? -y : 0;
     int right = x+(int)w > 320 ? 320-x : (int)w;
@@ -389,20 +391,21 @@ void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const 
             unsigned at = row*w + (mirrored ? w-1-col : (unsigned)col), sx = x+col;
             if (!pixels[at]) continue;
             work.plane[sx&3][base+(sx>>2)] = pixels[at];
-            own[sx&3][base+(sx>>2)] = wide_own_mark | (colors && colors[at] ? OWN_NUMBER | colors[at] : 0);
+            own[sx&3][base+(sx>>2)] = wide_own_mark | (!colors || !colors[at] ? 0 : colors[at] >= SHINE_FIRST ? shine_mark(colors[at] - SHINE_FIRST) : OWN_NUMBER | (colors[at] & 255u));
         }
     }
 }
 
-int wide_vga_inked(void) { return planes == &live || work_inked; }
+int wide_vga_inked(void) { return wide_enabled() && (planes == &live || work_inked); }
 void wide_vga_ink(int on) { work_inked = on; if (on) memset(work_ink, 0, sizeof work_ink); }
 
 /* The game is about to draw this frame itself on the place whose dot 0, 0 is at ORIGIN and whose rows are PITCH bytes, inside CLIP
  * (left, top, right, bottom): its dots' marks. */
-void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint8_t *colors, int mirrored,
+void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint16_t *colors, int mirrored,
                    const int clip[4])
 {
-    uint16_t (*ink)[65536] = planes == &live ? live_ink : work_ink;
+    uint32_t (*ink)[65536] = planes == &live ? live_ink : work_ink;
+    if (ink == work_ink) work_shines = 1;
     for (int row = 0; row < (int)h; row++) {
         if (y+row < clip[1] || y+row > clip[3]) continue;
         unsigned base = origin + (unsigned)((y+row)*pitch);
@@ -410,15 +413,15 @@ void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigne
             int sx = x+col;
             unsigned at = (unsigned)row*w + (mirrored ? w-1-(unsigned)col : (unsigned)col);
             if (sx < clip[0] || sx > clip[2] || !pixels[at]) continue;
-            ink[sx&3][(base+((unsigned)sx>>2)) & 65535] = (uint16_t)(pixels[at] << 8 | colors[at]);
+            ink[sx&3][(base+((unsigned)sx>>2)) & 65535] = (uint32_t)pixels[at] << 16 | colors[at];
         }
     }
 }
 
-static uint8_t ink_of(uint16_t ink, uint8_t number) { return ink >> 8 == number ? (uint8_t)ink : 0; }
+static uint16_t ink_of(uint32_t ink, uint8_t number) { return ink >> 16 == number ? (uint16_t)ink : 0; }
 
-/* The own numbers of the pass's page. */
-void wide_vga_page_inks(int seg, uint8_t *inks)
+/* What the dots of the pass's page are shown as. */
+void wide_vga_page_inks(int seg, uint16_t *inks)
 {
     unsigned base = (seg - 0xA000) * 16u;
     for (int i = 0; i < 64000; i++) inks[i] = ink_of(work_ink[i & 3][base + (i >> 2)], work.plane[i & 3][base + (i >> 2)]);
@@ -434,6 +437,11 @@ void wide_vga_own(int seg, uint32_t *marks)
 {
     unsigned base = (seg - 0xA000) * 16u;
     for (int i = 0; i < 64000; i++) marks[i] = own[i & 3][base + (i >> 2)];
+    /* (the magic items the game drew by itself) */
+    if (work_shines && !work_inked) for (int i = 0; i < 64000; i++) {
+        uint16_t ink = ink_of(work_ink[i & 3][base + (i >> 2)], work.plane[i & 3][base + (i >> 2)]);
+        if (ink >= SHINE_FIRST && !(marks[i] & (OWN_NUMBER | SOFT_ALL))) marks[i] = (marks[i] & OWN_FIGURE) | shine_mark(ink - SHINE_FIRST);
+    }
 }
 
 void wide_vga_soft(unsigned far_seg, unsigned light, unsigned ghosts)
@@ -501,7 +509,7 @@ void wide_vga_live(uint8_t *pixels, uint8_t *pointer)
     }
 }
 
-void wide_vga_live_inks(uint8_t *inks)
+void wide_vga_live_inks(uint16_t *inks)
 {
     unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
     unsigned pitch = g_crtc[0x13] * 2u;

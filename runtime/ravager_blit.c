@@ -1,6 +1,8 @@
 /* Ravager frames (PLNR, PLAN and in runs) on logical page one during an independent world pass. */
 #include "wide.h"
 #include "own_colors.h"
+#include "shines.h"
+#include "picture_unpack.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -9,95 +11,12 @@ typedef struct {
     int zeros;          /* (it has dots of color 0, which look like none in the unpacked) */
     uint8_t *data; /* Compressed bytes followed by decoded palette indices. */
     const uint8_t *own; /* (own_colors.h, as of its NEWS) */
-    unsigned news;
+    uint16_t *ink;      /* (what each dot is shown as, own_ink; NULL: all as they are. It has shines as of SHINE_NEWS) */
+    unsigned news, shine_news;
 } Sprite;
 
 static Sprite sprites[128];
 unsigned ravager_native_draws;
-
-static unsigned word(const uint8_t *p) { return p[0] | (unsigned)p[1]<<8; }
-
-typedef struct {
-    const uint8_t *p, *end;
-    unsigned buffer, remaining, bits;
-} Codes;
-
-static int symbol(Codes *s)
-{
-    if (s->remaining < s->bits) {
-        if (s->p == s->end) return -1;
-        s->buffer = (s->buffer << 8) | *s->p++;
-        s->remaining += 8;
-    }
-    s->remaining -= s->bits;
-    return (s->buffer >> s->remaining) & ((1u<<s->bits)-1);
-}
-
-static uint32_t dword(const uint8_t *p) { return word(p) | (uint32_t)word(p+2)<<16; }
-
-/* The frame at FRAME, whose bytes end by END, in Shattered Lands' own packing, which the sequel draws too (the Loader's pictures of the
- * party): for each row with dots its number, then its runs (where, flags: 80h the last, 1 past column 255; the dots, the bytes; pieces of a
- * dot repeated or dots as they are), then FFh. The bytes taken, or 0: broken. *ZEROS: with a dot of color 0, which OUTPUT can't hold. */
-static unsigned unpack_runs(const uint8_t *frame, const uint8_t *end, unsigned w, unsigned h, uint8_t *output, int *zeros)
-{
-    const uint8_t *p = frame + 4;
-    memset(output, 0, w*h);
-    while (p < end && *p != 0xFF) {
-        unsigned y = *p++, flags = 0;
-        if (y >= h) return 0;
-        while (!(flags & 0x80)) {
-            if (end - p < 4) return 0;
-            flags = p[1];
-            unsigned x = p[0] | (flags & 1) << 8;
-            const uint8_t *last = p + 4 + p[3];
-            if (last > end) return 0;
-            for (p += 4; p < last; ) {
-                unsigned n = (*p >> 1) + 1u, repeat = *p & 1;
-                p++;
-                if (x + n > w || last - p < (repeat ? 1 : (long)n)) return 0;
-                for (unsigned i = 0; i < n; i++, x++) {
-                    unsigned color = p[repeat ? 0 : i];
-                    *zeros |= !color;
-                    output[y*w + x] = (uint8_t)color;
-                }
-                p += repeat ? 1 : n;
-            }
-        }
-    }
-    return p < end ? (unsigned)(p + 1 - frame) : 0;
-}
-
-/* The same for the sequel's own packing, PLNR and PLAN. */
-static unsigned unpack_codes(const uint8_t *frame, const uint8_t *end, unsigned w, unsigned h, uint8_t *output, int *zeros)
-{
-    (void)zeros;                                /* (the game's own routine leaves them out too) */
-    unsigned bits = frame[9];
-    if (!bits || bits > 8) return 0;
-    unsigned header = 10 + (1u<<bits);
-    if (header > (size_t)(end-frame)) return 0;
-    Codes s = {frame+header, end, 0, 0, bits};
-    int packed = !memcmp(frame+5, "PLAN", 4);
-    unsigned filled = 0, last = 0;
-    while (filled < w*h) {
-        int code = symbol(&s);
-        if (code < 0) return 0;
-        unsigned run = 1;
-        if (packed || code) last = code;
-        else {
-            int repeat = symbol(&s);
-            if (repeat < 0) return 0;
-            if (repeat) run = (unsigned)repeat + 2;
-            else last = 0;
-        }
-        if (run > w*h-filled) return 0;
-        memset(output+filled, frame[10+last], run);
-        filled += run;
-    }
-    return (unsigned)(s.p-frame);
-}
-
-/* Whether FRAME is packed in runs. */
-static int in_runs(const uint8_t *frame) { return frame[4] != 0xFF; }
 
 /* Unpack the frame at MEM+AT (its bytes end by LIMIT) into SPRITE. */
 static Sprite *unpack(Sprite *sprite, const uint8_t *mem, unsigned at, unsigned limit)
@@ -113,17 +32,31 @@ static Sprite *unpack(Sprite *sprite, const uint8_t *mem, unsigned at, unsigned 
     if (!data) return NULL;
     memcpy(data, frame, length);
     memcpy(data+length, output, w*h);
-    *sprite = (Sprite){at,length,w,h,zeros,data,NULL,0};
+    free(sprite->ink);
+    *sprite = (Sprite){.address = at, .length = length, .width = w, .height = h, .zeros = zeros, .data = data};
     return sprite;
 }
 
-/* SPRITE with its own colors, looked for again when the files have gained some. */
+static int sequel(void) { return !strncmp(g_game->tag, "ds2", 3); }
+
+/* SPRITE with its own colors and its shine, looked for again when the files have gained some. */
 static Sprite *with_own(Sprite *sprite)
 {
-    if (!sprite || sprite->own) return sprite;
-    unsigned news = own_news();
-    if (sprite->news != news) sprite->own = own_frame(sprite->data+sprite->length, sprite->width, sprite->height);
+    if (!sprite) return sprite;
+    unsigned news = sequel() ? own_news() : 0, shine_news;
+    int shines = shines_known(sequel(), &shine_news);
+    if ((sprite->own || sprite->news == news) && sprite->shine_news == shine_news) return sprite;
+    const uint8_t *numbers = sprite->data+sprite->length;
+    unsigned dots = sprite->width*sprite->height;
+    if (!sprite->own && news) sprite->own = own_frame(numbers, sprite->width, sprite->height);
     sprite->news = news;
+    sprite->shine_news = shine_news;
+    if (!sprite->ink && !(sprite->ink = malloc(dots * sizeof *sprite->ink))) return sprite;
+    for (unsigned i = 0; i < dots; i++) sprite->ink[i] = sprite->own && sprite->own[i] ? (uint16_t)(OWN_FIRST + sprite->own[i]) : 0;
+    if (!(shines && shines_ink(numbers, sprite->width, sprite->height, sprite->own, sprite->ink)) && !sprite->own) {
+        free(sprite->ink);
+        sprite->ink = NULL;
+    }
     return sprite;
 }
 
@@ -188,7 +121,7 @@ static Shape *find_shape(uint32_t source, uint32_t size, unsigned slot, unsigned
 
 static void free_record(Record *r)
 {
-    for (unsigned i = 0; r->frame && i < r->frames; i++) free(r->frame[i].data);
+    for (unsigned i = 0; r->frame && i < r->frames; i++) { free(r->frame[i].data); free(r->frame[i].ink); }
     free(r->frame);
     free(r->bytes);
     memset(r, 0, sizeof *r);
@@ -230,7 +163,7 @@ static Sprite *record_frame(Record *r, unsigned index)
 
 void ravager_clear_sprites(void)
 {
-    for (unsigned i = 0; i < 128; i++) free(sprites[i].data);
+    for (unsigned i = 0; i < 128; i++) { free(sprites[i].data); free(sprites[i].ink); }
     memset(sprites, 0, sizeof sprites);
     for (unsigned i = 0; i < RECORDS; i++) free_record(&records[i]);
     memset(shapes, 0, sizeof shapes);
@@ -266,17 +199,18 @@ static unsigned frame_at(const uint8_t *mem, unsigned base, unsigned index, unsi
     return base+delta;
 }
 
-/* The blit the game is about to make on a page of video memory itself, a window's or a button's: the marks of its dots' own colors.
+/* The blit the game is about to make on a page of video memory itself, a window's or a button's: the marks of its dots' own colors and
+ * shines. Both games have this routine and table; the first number is the table's segment.
  * (The game's table of places to draw on: +4 the page, +204h 1000 for video memory, +404h, 604h, 804h and A04h the sides, +C04h
- * bit 6 a part of another place, whose number stands for the page and which has the page.) */
+ * bit 6 a part of another place, which has the page; twice its number stands for the page here.) */
 static void mark_blit(CPU *c, unsigned handle)
 {
     uint32_t home[256], steady[256];
     static int known;
-    own_news();
-    if (!known && !(known = own_palette(home, steady))) return;
-    unsigned gfx = g_game->entry_cs + 0xBF3, whole = handle, limit;
-    for (int i = 0; i < 8 && whole < 256 && mem_read16(c,gfx,(uint16_t)(0xC04+2*whole)) & 0x40; i++) whole = mem_read16(c,gfx,(uint16_t)(4+2*whole));
+    if (sequel() && !known) { own_news(); known = own_palette(home, steady); }
+    if (!known && !shines_known(sequel(), NULL)) return;
+    unsigned gfx = g_game->entry_cs + (sequel() ? 0xBF3 : 0x980), whole = handle, limit;
+    for (int i = 0; i < 8 && whole < 256 && mem_read16(c,gfx,(uint16_t)(0xC04+2*whole)) & 0x40; i++) whole = mem_read16(c,gfx,(uint16_t)(4+2*whole)) / 2;
     if (handle > 255 || whole > 255 || mem_read16(c,gfx,(uint16_t)(0x204+2*whole)) != 1000) return;
     unsigned page = mem_read16(c,gfx,(uint16_t)(4+2*whole));
     if (page < 0xA000 || page >= 0xB000) return;
@@ -286,11 +220,11 @@ static void mark_blit(CPU *c, unsigned handle)
     unsigned base = mem_read16(c,c->ss,c->sp+14)*16u + mem_read16(c,c->ss,c->sp+12);
     unsigned at = frame_at(c->mem, base, mem_read16(c,c->ss,c->sp+16), &limit);
     Sprite *sprite = at ? decode(c->mem, at, limit) : NULL;
-    if (!sprite || !sprite->own) return;
+    if (!sprite || !sprite->ink) return;
     int clip[4];
     for (int i = 0; i < 4; i++) clip[i] = (int16_t)mem_read16(c,gfx,(uint16_t)(0x404 + 0x200*i + 2*handle));
     wide_vga_inks(origin, pitch, (int16_t)mem_read16(c,c->ss,c->sp+6), (int16_t)mem_read16(c,c->ss,c->sp+8), sprite->width, sprite->height,
-                  sprite->data+sprite->length, sprite->own, mem_read16(c,c->ss,c->sp+10) != 0, clip);
+                  sprite->data+sprite->length, sprite->ink, mem_read16(c,c->ss,c->sp+10) != 0, clip);
 }
 
 /* Draw frame INDEX of the picture record at BASE, as the game's sprite routine
@@ -311,7 +245,7 @@ static int draw_frame(CPU *c, unsigned page, int x, int y, unsigned base, unsign
     if (!draw) return 0;
     Sprite *sprite=decode(c->mem,at,limit);
     if (!sprite || sprite->zeros) return 0;
-    wide_vga_sprite(page,x,y,sprite->width,sprite->height,sprite->data+sprite->length,sprite->own,mirrored);
+    wide_vga_sprite(page,x,y,sprite->width,sprite->height,sprite->data+sprite->length,sprite->ink,mirrored);
     ravager_native_draws++;
     return runs ? 3 : 1;
 }
@@ -333,15 +267,16 @@ unsigned see_through_dot(CPU *c, int x, int y, int again)
     if (arg[4] & 1) col = (int)sprite->width-1-col;
     if (col < 0 || row < 0 || col >= (int)sprite->width || row >= (int)sprite->height) return 0;
     unsigned dot = (unsigned)row*sprite->width + (unsigned)col;
-    unsigned number = sprite->data[sprite->length + dot], mine = !strncmp(g_game->tag, "ds2", 3) && sprite->own ? sprite->own[dot] : 0;
+    unsigned number = sprite->data[sprite->length + dot], mine = sequel() && sprite->own ? sprite->own[dot] : 0;
     return number && mine ? OWN_FIRST + mine : number;
 }
 
+/* Every picture of either game goes through here before it is drawn: marked, and in the sequel's passes drawn. */
 int ravager_blit(CPU *c)
 {
     unsigned handle = mem_read16(c, c->ss, c->sp+4);
-    if (wide_vga_inked()) mark_blit(c, handle);
-    if (!wide_drawing) return 0;
+    if (wide_vga_inked() || (wide_drawing && shines_known(sequel(), NULL))) mark_blit(c, handle);
+    if (!wide_drawing || !sequel()) return 0;
     int drawn = 0;
     unsigned base = 0, index = 0;
     int x = 0, y = 0;
@@ -414,7 +349,7 @@ int ravager_object(CPU *c)
         if (page) {
             for (unsigned i = 0; i < shape->n; i++)
                 wide_vga_sprite(page, x+shape->blit[i].dx, y+shape->blit[i].dy, sprite[i]->width, sprite[i]->height,
-                                    sprite[i]->data+sprite[i]->length, sprite[i]->own, shape->blit[i].mirrored);
+                                    sprite[i]->data+sprite[i]->length, sprite[i]->ink, shape->blit[i].mirrored);
             wide_own_mark = 0;
             c->ax = (c->ax & 0xFF00) | 1;
             ravager_native_objects++;

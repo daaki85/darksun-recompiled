@@ -654,6 +654,10 @@ def main(argv=None):
             body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__store(CPU *cpu)', 1)
             body += (f'\nvoid {name}(CPU *cpu) {{ port_out8(cpu, PORT_PICTURE_STORE, 1); {name}__store(cpu); '
                      f'port_out8(cpu, PORT_PICTURE_STORE, 0); }}')
+        if TAG in ('ds1', 'ds1o') and lin == res_base + 0xFF2A and img.mem[lin:lin + 8] == bytes.fromhex('55 8b ec 1e 56 57 0e 1f'):
+            # Shattered Lands' own routine for a frame (its only packing): the host marks a magic item's dots (shines.c).
+            body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__guest(CPU *cpu)', 1)
+            body += f'\nvoid {name}(CPU *cpu) {{ port_in8(cpu, PORT_RAVAGER_PLNR); {name}__guest(cpu); }}'
         if TAG in ('ds2', 'ds2o') and lin - res_base in (0x1265A, 0x14087, 0x14F52, 0x1708A):
             # (1265Ah draws a frame in runs, Shattered Lands' packing; 14087h PLNR, 14F52h PLAN; 1708Ah a tile)
             port = 'PORT_RAVAGER_TILE' if lin == res_base + 0x1708A else 'PORT_RAVAGER_PLNR'

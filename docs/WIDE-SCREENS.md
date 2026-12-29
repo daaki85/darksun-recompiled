@@ -150,6 +150,26 @@ sequel's 256 colors. Its `OWNSCRN.DAT` holds the colors they had at home, frame 
 - Pictures the program decodes itself (the boards, the parchment, the talk slab) ask `own_art_ink`.
 - Colors that are no area's (a film's, the title picture's) show nothing of this: the numbers no area changes are then too far from a plain fade.
 
+### The magic items' shine (2026-12-29)
+
+(`runtime/shines.c`; both games, the windows and the map.) The games cycle a few of the palette's numbers, about 2.3 steps a second, and a magic
+item's bright dots have those numbers. The Loader knows its items, so it writes `SHINES.DAT` (Wake of the Ravager's is `SHINES2.DAT`): the
+frames that shine, each known by the CRC-32 of its size and numbers, their shining dots, and how each dot moves.
+
+- **Ways**: a glint that passes once in three seconds; or fire, water, violet and sparks. The Loader chooses by the item (its
+  `shines.py` has the lists). A frame that isn't in the file keeps the game's shine, and so does the 4:3 view.
+- **Kinds**: a dot's way, place along the item and number underneath make its kind. All the icons of a game have about 5,400 kinds, and there is
+  room for 16,384. A kind's color is worked out once a picture, from the area's palette as it is then, so a fade takes the shine along.
+- **In the windows** a kind is one more color after the own ones (`SHINE_FIRST`), beside the live screen's dots like
+  [the sequel's own colors](#shattered-lands-own-colors-in-the-sequels-windows-2026-12-29). **On the map** a dot's mark has the kind and the number
+  under it: the night darkens the steel, not the shine.
+- **Both games** draw every frame through the same routine (Shattered Lands' at load+FF2Ah). `tools/lift.py` has it call `mark_blit` first there
+  too; the drawing itself stays the game's.
+- A figure has a record for each thing that shines on it. The Loader adds those of a figure dressed anew while the game runs, and the program looks
+  for more four times a second.
+
+`DS_WIDE_SHINE=0` turns it off. `tests/shines.c`.
+
 ### The learn, train and dual-class windows
 
 CHOOSE A SPELL (17500), the psionic powers (17501) and the dual-class choice (17502) are small

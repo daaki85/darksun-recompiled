@@ -83,6 +83,7 @@ void trace(const char *fmt, ...) { (void)fmt; }
 void dispatch_backtrace(void) {}
 void recomp_trace_last(int n) { (void)n; }
 void host_tsr_done(void) {}
+void rich_opened(const char *name, const char *path) { (void)name; (void)path; }
 void host_exit(int code) { exit(code); }
 int mpu_available(void) { return 0; }
 int gus_available(void) { return 0; }
