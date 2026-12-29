@@ -155,7 +155,8 @@ for Shattered Lands' interface greys.
   color, is in [the wide map's notes](SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification). Then own colors
   for the party on the map and the sequel's lighter look ([Ravager's notes](RAVAGER-WIDE-MAP.md#native-sprite-drawing)), and own colors in
   its [windows](WIDE-SCREENS.md#shattered-lands-own-colors-in-the-sequels-windows-2026-12-29). Last, shade, dust and
-  see-through figures in [colors of their own](SHATTERED-LANDS-WIDE.md#soft-shade-dust-and-see-through-figures).
+  see-through figures in [colors of their own](SHATTERED-LANDS-WIDE.md#soft-shade-dust-and-see-through-figures), and
+  [the magic items' shine](WIDE-SCREENS.md#the-magic-items-shine-2026-12-29).
 - **Not covered:** the look of the sequel's map art itself (its clean whites
   and crisp reds). No palette change reaches that.
 

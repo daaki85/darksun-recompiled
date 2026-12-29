@@ -104,7 +104,7 @@ void ravager_object_done(CPU *cpu);
 void ravager_camera(int x, int y);        /* (where the view of the pass drawn next stands) */
 extern unsigned ravager_native_objects, ravager_video_writes;
 void ravager_clear_sprites(void);
-void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint8_t *colors, int mirrored);
+void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint16_t *colors, int mirrored);
 extern uint32_t wide_own_mark;
 void wide_pointer_tag(int on);
 void wide_game_cells(int *events, int *ix, int *iy, int *mode);
@@ -133,10 +133,10 @@ void wide_vga_soften(CPU *cpu, int seg);
 unsigned see_through_dot(CPU *cpu, int x, int y, int again);
 int wide_vga_inked(void);                      /* (own_colors.h: the windows' marks) */
 void wide_vga_ink(int on);
-void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint8_t *colors, int mirrored,
+void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint16_t *colors, int mirrored,
                    const int clip[4]);
-void wide_vga_page_inks(int seg, uint8_t *inks);
-void wide_vga_live_inks(uint8_t *inks);
+void wide_vga_page_inks(int seg, uint16_t *inks);
+void wide_vga_live_inks(uint16_t *inks);
 void wide_vga_mask(int seg, uint8_t *mask);
 void wide_vga_mark(int tag);
 void wide_vga_palette(uint32_t *pal);

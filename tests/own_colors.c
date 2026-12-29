@@ -28,7 +28,8 @@ static void windows(const uint8_t *head, size_t n)
 {
     /* zlib.crc32(b"\2\0\1\0" + bytes((9, 9))) and the own numbers 50, 0 */
     static const uint8_t art[] = {9, 9}, record[] = {0x20, 0x64, 0xA8, 0xEC, 2, 0, 1, 0, 50, 0};
-    static uint8_t pixels[64000], own[64000];
+    static uint8_t pixels[64000];
+    static uint16_t own[64000];                                         /* (each dot's color, 0: the area's) */
     uint32_t pal[256] = {0}, all[LIFT_FIRST];
     assert(own_art_ink(art, 2, 1, 0) == 9);                             /* (the windows' file isn't there yet) */
     put_in("OWNSCRN.DAT", "wb", head, n);
@@ -42,7 +43,7 @@ static void windows(const uint8_t *head, size_t n)
     assert(own_art_ink(art, 2, 1, 0) == OWN_FIRST + 50 && own_art_ink(art, 2, 1, 1) == 9);
 
     assert(own_ink(5, 7) == 7 && own_ink(64000, 7) == 7 && own_ink_now(64000, 7) == 7);
-    pixels[5] = 7; own[5] = 40;
+    pixels[5] = 7; own[5] = OWN_FIRST + 40;
     own_shown(pixels, own, 1);
     assert(own_ink(5, 7) == OWN_FIRST + 40 && own_ink_now(5, 7) == OWN_FIRST + 40 && own_ink(6, 7) == 7);
     pixels[5] = 8; own[5] = 0;                                          /* (a window over it: the picture kept from before still has its color) */
@@ -54,7 +55,7 @@ static void windows(const uint8_t *head, size_t n)
     pixels[5] = 0;
     own_shown(pixels, own, 1);
     for (int i = 1; i <= 7; i++) {                                      /* (the map's page: remembered, but not what the screen shows; six at most) */
-        pixels[5] = (uint8_t)(10 + i); own[5] = (uint8_t)(40 + i);
+        pixels[5] = (uint8_t)(10 + i); own[5] = (uint16_t)(OWN_FIRST + 40 + i);
         own_shown(pixels, own, 0);
     }
     assert(own_ink(5, 17) == OWN_FIRST + 47 && own_ink(5, 12) == OWN_FIRST + 42 && own_ink(5, 11) == 11 && own_ink_now(5, 17) == 17);

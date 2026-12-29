@@ -31,13 +31,13 @@ int dos_host_path(const char *name, char *out, size_t size, int must_exist)
     snprintf(out,size,"%s",own_file);
     return 1;
 }
-static struct { int calls, pitch, x, y, w, h, mirrored, clip[4]; unsigned origin; uint8_t pixels[3], own[3]; } inked;
+static struct { int calls, pitch, x, y, w, h, mirrored, clip[4]; unsigned origin; uint8_t pixels[3]; uint16_t ink[3]; } inked;
 int wide_vga_inked(void) { return own_file[0] != 0; }
-void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint8_t *colors, int mirrored,
+void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint16_t *colors, int mirrored,
                    const int clip[4])
 {
     inked.calls++; inked.origin=origin; inked.pitch=pitch; inked.x=x; inked.y=y; inked.w=(int)w; inked.h=(int)h; inked.mirrored=mirrored;
-    memcpy(inked.clip,clip,sizeof inked.clip); memcpy(inked.pixels,pixels,3); memcpy(inked.own,colors,3);
+    memcpy(inked.clip,clip,sizeof inked.clip); memcpy(inked.pixels,pixels,3); memcpy(inked.ink,colors,sizeof inked.ink);
 }
 
 void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint8_t *colors, int mirrored)
@@ -135,14 +135,14 @@ static void window_marks(void)
     assert(ravager_blit(&cpu)==0 && inked.calls==1 && !draws);
     assert(inked.pitch==80 && inked.origin==0x2000u-4-10*80 && inked.x==8 && inked.y==30 && inked.w==3 && inked.h==1 && inked.mirrored==1);
     for (int i=0;i<4;i++) assert(inked.clip[i]==(int)sides[i]);
-    assert(inked.pixels[0]==42 && inked.own[0]==60 && inked.own[1]==0 && inked.own[2]==61);
-    /* place 2, a part of place 1: its page is place 1's, the sides it draws inside its own */
-    put16(args+4,2); put16(gfx+8,1); put16(gfx+0x208,0); put16(gfx+0xC08,0x40);
+    assert(inked.pixels[0]==42 && inked.ink[0]==OWN_FIRST+60 && inked.ink[1]==0 && inked.ink[2]==OWN_FIRST+61);
+    /* place 2, a part of place 1 (twice its number, as the game keeps it): its page is place 1's, the sides it draws inside its own */
+    put16(args+4,2); put16(gfx+8,2); put16(gfx+0x208,0); put16(gfx+0xC08,0x40);
     for (int i=0;i<4;i++) put16(gfx+0x408+0x200*i,40+i);
     assert(ravager_blit(&cpu)==0 && inked.calls==2 && inked.pitch==80 && inked.origin==0x2000u-4-10*80 && inked.clip[0]==40 && inked.clip[3]==43);
     /* a place in ordinary memory, a part of itself and a picture without own colors: no marks */
     put16(gfx+0x206,0); assert(ravager_blit(&cpu)==0); put16(gfx+0x206,1000);
-    put16(gfx+8,2); assert(ravager_blit(&cpu)==0); put16(gfx+8,1);
+    put16(gfx+8,4); assert(ravager_blit(&cpu)==0); put16(gfx+8,2);
     frame[11]=43; assert(ravager_blit(&cpu)==0);
     assert(inked.calls==2);
     remove(own_file); own_file[0]=0;
