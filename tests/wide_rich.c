@@ -78,25 +78,25 @@ int main(void)
     int kinds = 0;
     uint32_t last = 0;
     for (int x = 0; x < RICH_W; x += 16) {
-        uint32_t c = rich_color(m, x, 1200, SAND, colors[SAND], 1);
+        uint32_t c = rich_color(m, x, 1200, SAND, colors[SAND], 256);
         kinds += c != last;
         last = c;
         for (int k = 0; k < 3; k++) assert(abs((int)part(c, k) - (int)part(colors[SAND], k)) < 24);
     }
     assert(kinds > 30);
     /* the pool is darker in the middle than at its shore */
-    uint32_t shore = rich_color(m, 164, 400, WATER, colors[WATER], 1), middle = rich_color(m, 400, 400, WATER, colors[WATER], 1);
+    uint32_t shore = rich_color(m, 164, 400, WATER, colors[WATER], 256), middle = rich_color(m, 400, 400, WATER, colors[WATER], 256);
     assert(part(shore, 1) > part(middle, 1) + 8 && part(middle, 2) > part(middle, 0));
     /* lava lights the sand beside it, by day and night, and its other numbers, which cycle or come with the next frame, change as it does */
     uint32_t beside = rich_color(m, 955, 400, SAND, colors[SAND], 0), away = rich_color(m, 800, 400, SAND, colors[SAND], 0);
     assert(part(beside, 0) > part(away, 0) + 8);
     assert(m->like[LAVA_2] && rich_color(m, 1200, 400, LAVA_2, colors[LAVA_2], 0) != colors[LAVA_2]);
     /* a fire lights the ground by day; by night the map's own lights do */
-    assert(part(rich_color(m, 1606, 816, SAND, colors[SAND], 1), 0) > part(rich_color(m, 1606, 816, SAND, colors[SAND], 0), 0) + 8);
+    assert(part(rich_color(m, 1606, 816, SAND, colors[SAND], 256), 0) > part(rich_color(m, 1606, 816, SAND, colors[SAND], 0), 0) + 8);
     /* what isn't in the area's file stays as it is: a person, a dot off the map, no dot */
-    assert(rich_color(m, 400, 1200, 99, 0xFF123456, 1) == 0xFF123456);
-    assert(rich_color(m, -1, 5, SAND, colors[SAND], 1) == colors[SAND] && rich_color(m, 5, RICH_H, SAND, colors[SAND], 1) == colors[SAND]);
-    assert(rich_color(m, 400, 400, 0, 0xFF000000, 1) == 0xFF000000);
+    assert(rich_color(m, 400, 1200, 99, 0xFF123456, 256) == 0xFF123456);
+    assert(rich_color(m, -1, 5, SAND, colors[SAND], 256) == colors[SAND] && rich_color(m, 5, RICH_H, SAND, colors[SAND], 256) == colors[SAND]);
+    assert(rich_color(m, 400, 400, 0, 0xFF000000, 256) == 0xFF000000);
 
     /* a file that is cut short or broken anywhere is refused or half read, and never read past */
     for (size_t n = 0; n < used; n = n*3 + 7) { write_file(files[0], n); rich_make(m, 0, files, 1); }

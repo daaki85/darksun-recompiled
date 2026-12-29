@@ -36,8 +36,8 @@ void rich_start(int sequel);
 /* The sheet of area REGION, or NULL while there is none. The caller keeps it till it asks again. */
 const RichMap *rich_sheet(int region);
 
-/* COLOR, that of NUMBER at X, Y of the area, with its change. FIRES: with the light of fires (by night the map's own lights do it). */
-static inline uint32_t rich_color(const RichMap *m, int x, int y, uint8_t number, uint32_t color, int fires)
+/* COLOR, that of NUMBER at X, Y of the area, with its change. FIRES, of 256: how much of the light of fires (by night the map's own lights do it). */
+static inline uint32_t rich_color(const RichMap *m, int x, int y, uint8_t number, uint32_t color, unsigned fires)
 {
     if ((unsigned)x >= RICH_W || (unsigned)y >= RICH_H) return color;
     int layer = m->number[1][y][x] == number;
@@ -47,7 +47,7 @@ static inline uint32_t rich_color(const RichMap *m, int x, int y, uint8_t number
         layer = m->number[1][y][x] != 0;
     }
     const uint8_t *change = m->change[layer][y][x];
-    const uint16_t *lava = rich_glow[m->glow[0][y][x]], *fire = rich_glow[fires ? m->glow[1][y][x] : 0];
+    const uint16_t *lava = rich_glow[m->glow[0][y][x]], *fire = rich_glow[m->glow[1][y][x]*fires >> 8];
     unsigned c[3], most = 0;
     for (int k = 0; k < 3; k++) {
         c[k] = (color >> (16 - 8*k) & 255) * (unsigned)(rich_times[change[k]] + lava[k] + fire[k]) >> 10;

@@ -109,6 +109,7 @@ static uint8_t before_visible[WIDE_H][WIDE_W];
 static int before_ready;
 static int before_left, before_top;         /* (where in the area it was) */
 static const RichMap *sheet;                /* (the area's richer colors, wide_rich.h; NULL: none, or not worked out yet) */
+static unsigned sheet_fires;                /* (how much of the light of fires, of 256) */
 static unsigned sheet_share = 256;          /* (how much of them shows, of 256: they come in softly over a map already seen) */
 /* The figures that move while they stand glide from step to step (wide_ease.h). DS_WIDE_EASE=0 shows each step at once. */
 static int ease_on = 1;
@@ -2758,7 +2759,7 @@ static inline uint32_t richer(int x, int y, uint32_t index, uint32_t color, int 
 {
     unsigned number = index & KEY_NUMBER;
     if (!sheet || (night && !full) || (number >= OWN_FIRST && number < LIFT_FIRST) || number >= OWN_ALL) return color;
-    uint32_t rich = rich_color(sheet, x, y, (uint8_t)number, color, !night);
+    uint32_t rich = rich_color(sheet, x, y, (uint8_t)number, color, sheet_fires);
     return sheet_share == 256 ? rich : soft_mix(color, rich, sheet_share);
 }
 
@@ -2769,6 +2770,9 @@ static void use_sheet(void)
     static int bare = -1;                       /* (the area last shown without one) */
     static uint64_t from;
     sheet = rich_sheet(map.region);
+    /* The light of fires goes as the hour's grows dark: there the map's own lights do it. The morning's is nearly the day's. */
+    float day = !night ? 1 : hour.on ? (hour.rgb[0] + hour.rgb[1] + hour.rgb[2])/3 : 0;
+    sheet_fires = day >= .9f ? 256 : day <= .65f ? 0 : (unsigned)((day-.65f)*256/.25f);
     if (!sheet) { bare = map.region; return; }
     if (bare == map.region) from = host_us();
     bare = -1;

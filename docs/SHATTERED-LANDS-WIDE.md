@@ -101,8 +101,8 @@ over the color of a dot as the picture is put together (`richer` in `wide.c`).
 - **Only the map's own dots**: a dot whose number isn't the file's at that place is
   something else (a person, an open door) and keeps its color. Lava, water and
   fire move, so there any number of theirs will do.
-- **Night**: the change comes after the dot's light. The light of fires is left to
-  the map's own lights then; lava still glows.
+- **Night**: the change comes after the dot's light. The light of fires goes as
+  the hour grows dark, and is left to the map's own lights then; lava still glows.
 
 `DS_WIDE_RICH=0` turns it off, and so do `DS_WIDE_SOFT=0` and `DS_WIDE_LIGHT=0`.
 `DS_WIDE_STATS` tells how long a sheet took. `tests/wide_rich.c`.
