@@ -538,6 +538,15 @@ static void texel(uint32_t *dst, int tx, int ty, uint32_t colour)
 static uint8_t before[64000], newer[64000];
 static int have_before, before_board, newer_board;   /* (taken with the creation layout up) */
 static uint64_t newer_at;
+/* ... and for a window the board's own button opened, as the board was at that very moment: the two above can be from
+ * before the last click on it, and a discipline taken just before SPELLS then left its new letters ("KI", "ME") beside
+ * the window as a part of it (28 December 2026). */
+static uint8_t opened[64000], opened_pointer[64000];
+static void board_keep(void)
+{
+    wide_vga_live(opened, opened_pointer);
+    vga_keep();
+}
 
 static WindowStack pick_stack(void)
 {
@@ -788,21 +797,6 @@ static void hold_window(const uint8_t *live, const uint8_t *pointer, uint64_t no
     held_at = now;
 }
 
-/* Whether the newest picture kept is the board's still, no window begun on it: the older one can be from before the
- * last click on the board, and a discipline taken just before SPELLS then showed its new letters ("KI", "ME") beside
- * the window as a part of it (28 December 2026). A click changes some words; a window, most of its box. */
-static int newer_is_board(void)
-{
-    int changed = 0;
-    if (!have_before || !newer_board) return 0;
-    for (int y = 0; y < pick_box.h; y++)
-        for (int x = 0; x < pick_box.w; x++) {
-            int bx = pick_box.x + x, by = pick_box.y + y;
-            if (bx >= 0 && by >= 0 && bx < 320 && by < 200) changed += newer[by*320 + bx] != before[by*320 + bx];
-        }
-    return changed < pick_box.w*pick_box.h/8;
-}
-
 int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
 {
     if (!picking) {
@@ -826,7 +820,8 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
     }
     /* Spells, powers or weapon specs for a new character: the board behind, darkened, and the
      * window over it at 5x, where the game puts it (pick_stack). */
-    const uint8_t *behind = newer_is_board() ? newer : before;
+    static uint8_t behind[64000];
+    for (int i = 0; i < 64000; i++) behind[i] = own_window && !opened_pointer[i] ? opened[i] : before[i];
     const uint8_t *board = have_before ? behind : live;
     if (!(have_before ? before_board : active) || !draw_board(dst, pal, board, NULL)) {
         unsigned edge = board[0]==board[319] && board[0]==board[63680] && board[0]==board[63999] ? board[0] : 0;
@@ -1351,7 +1346,7 @@ static void power_tick(CPU *cpu)
     uint8_t kept[34], was[34], shown_kept[SHOWN_N], disc_kept = cpu->mem[disc_shown];
     memcpy(kept, cpu->mem + powers_at, 34);
     memcpy(shown_kept, cpu->mem + shown_at, SHOWN_N);
-    vga_keep();
+    board_keep();
     own_window = 1;
     picks_begin(k);
     /* (The pop-up asks for one power a window, so its number of picks left, beside EXIT, was 1 each time. It writes the number by
@@ -1421,7 +1416,7 @@ static void weapon_tick(CPU *cpu)
     unsigned shown_at = ds*16 + (sequel ? 0x1429 : 0x119c);
     uint8_t shown_kept[SHOWN_N];
     memcpy(shown_kept, cpu->mem + shown_at, SHOWN_N);
-    vga_keep();
+    board_keep();
     own_window = 1;
     picks_begin(k);
     uint8_t who_was[9];
@@ -1459,7 +1454,7 @@ static void spell_tick(CPU *cpu)
     memcpy(known_kept, cpu->mem + known_at, known_n);
     memcpy(sheet_kept, cpu->mem + sheet_at, sheet_n);
     memcpy(shown_kept, cpu->mem + shown_at, SHOWN_N);
-    vga_keep();
+    board_keep();
     memset(board_levels, 0, sizeof board_levels);
     for (int n = 0; n < (sequel ? 115 : 0x45); n++) board_levels[n] = (uint8_t)spell_level(cpu, ds, n);
     for (int n = sequel ? 320 : 196; n < (sequel ? 326 : 202); n++) board_levels[n] = (uint8_t)spell_level(cpu, ds, n);
