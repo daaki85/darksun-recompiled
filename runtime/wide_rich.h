@@ -11,19 +11,27 @@
 #include <stdint.h>
 #include <stddef.h>
 
-enum { RICH_W = 2048, RICH_H = 1568, RICH_ONE = 128 };
+enum { RICH_W = 2048, RICH_H = 1568 };
 
-/* The two layers of an area: its ground with its walls, and the things on it (number 0: none there). */
+/* A dot of an area, in its two layers: the ground with its walls, and the things on it (number 0: none there). One dot's parts lie
+ * together, for the picture asks for them half a million times. */
+typedef struct {
+    uint8_t number[2];
+    uint8_t fire;                               /* (how much light of fire falls there: rich_glow) */
+    uint8_t is;                                 /* (lava, water or fire: their pictures move) */
+    uint16_t gain[2][3];                        /* (what its red, green and blue are multiplied by, in 1024ths) */
+} RichDot;
 typedef struct {
     int region, sequel;
-    uint8_t number[2][RICH_H][RICH_W];
-    uint8_t change[2][RICH_H][RICH_W][3];       /* (red, green, blue: rich_times) */
-    uint8_t glow[2][RICH_H][RICH_W];            /* (how much light of lava, and of fire, falls there) */
-    uint8_t is[RICH_H][RICH_W], like[256];      /* (lava, water or fire there, and which numbers are such: their pictures move) */
+    uint8_t like[256];                          /* (which numbers are lava, water or fire) */
+    RichDot dot[RICH_H][RICH_W];
 } RichMap;
 
-/* What a byte of a change multiplies by, in 1024ths, and what a glow adds to that (red, green, blue). */
-extern uint16_t rich_times[256], rich_glow[256][3];
+/* What a glow adds to a gain (red, green, blue). */
+extern uint16_t rich_glow[256][3];
+/* 255/V in 65536ths, for V up to the brightest there is (255 with a gain of twice, and lava and fire both at their most). */
+enum { RICH_MOST = 1536 };
+extern uint32_t rich_dims[RICH_MOST];
 
 /* Work out the sheet of an area from its own file, FILES[0], and those of the pictures (the first that has a chunk is used).
  * 0: they can't be read. It takes about a second, and touches nothing but MAP. */
@@ -40,22 +48,23 @@ const RichMap *rich_sheet(int region);
 static inline uint32_t rich_color(const RichMap *m, int x, int y, uint8_t number, uint32_t color, unsigned fires)
 {
     if ((unsigned)x >= RICH_W || (unsigned)y >= RICH_H) return color;
-    int layer = m->number[1][y][x] == number;
+    const RichDot *dot = &m->dot[y][x];
     if (!number) return color;
-    if (!layer && m->number[0][y][x] != number) {
-        if (!(m->is[y][x] & m->like[number])) return color;
-        layer = m->number[1][y][x] != 0;
+    int layer = dot->number[1] == number;
+    if (!layer && dot->number[0] != number) {
+        if (!(dot->is & m->like[number])) return color;
+        layer = dot->number[1] != 0;
     }
-    const uint8_t *change = m->change[layer][y][x];
-    const uint16_t *lava = rich_glow[m->glow[0][y][x]], *fire = rich_glow[m->glow[1][y][x]*fires >> 8];
+    const uint16_t *gain = dot->gain[layer], *fire = rich_glow[dot->fire*fires >> 8];
     unsigned c[3], most = 0;
     for (int k = 0; k < 3; k++) {
-        c[k] = (color >> (16 - 8*k) & 255) * (unsigned)(rich_times[change[k]] + lava[k] + fire[k]) >> 10;
+        c[k] = (color >> (16 - 8*k) & 255) * ((unsigned)gain[k] + fire[k]) >> 10;
         if (c[k] > most) most = c[k];
     }
-    if (most > 255) for (int k = 0; k < 3; k++) {       /* (too bright: mostly dimmed as one, so its color stays) */
+    uint32_t dims = most > 255 ? rich_dims[most < RICH_MOST ? most : RICH_MOST-1] : 0;
+    if (dims) for (int k = 0; k < 3; k++) {       /* (too bright: mostly dimmed as one, so its color stays) */
         unsigned cut = c[k] > 255 ? 255 : c[k];
-        c[k] = (3*(c[k]*255/most) + cut) >> 2;
+        c[k] = (3*(c[k]*dims >> 16) + cut) >> 2;
     }
     return 0xFF000000 | c[0] << 16 | c[1] << 8 | c[2];
 }

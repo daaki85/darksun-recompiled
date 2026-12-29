@@ -87,7 +87,7 @@ does what the games draw: a sheet of small changes, as large as the area, is lai
 over the color of a dot as the picture is put together (`richer` in `wide.c`).
 
 - **The sheet** is worked out when the game opens an area's file (`rich_opened`, called
-  from `dos.c`), on a thread of its own: about a second here, 40 MB kept. The thread draws the
+  from `dos.c`), on a thread of its own: about a second here, 50 MB kept. The thread draws the
   area from the player's files (tiles, the things of `ETAB` from number 1000 up, walls) and
   works on that picture. Until it is there the map has its old colors.
 - **What changes**: sand and dirt shift slowly, by the ground's own color round

@@ -10,7 +10,8 @@ enum { W = RICH_W, H = RICH_H, SQUARE = 16, COLUMNS = W/SQUARE, ROWS = H/SQUARE,
        FILES_MOST = 8, FIRES_MOST = 512, FIGURES = 1000, BIGGEST = 640*480 };
 enum { GROUND, THINGS };
 
-uint16_t rich_times[256], rich_glow[256][3];
+uint16_t rich_glow[256][3];
+uint32_t rich_dims[RICH_MOST];
 enum { STONY = 40 };                            /* (in 100: see tint_stones) */
 static const float GLOW_MOST = 1.4f;             /* (what a glow of 255 is) */
 static const float RANGE = .7f;                 /* (a change goes from exp(-RANGE) to exp(RANGE)) */
@@ -28,6 +29,10 @@ typedef struct {
     uint8_t wall[ROWS*COLUMNS];                 /* (a wall's own picture is drawn over the square's ground) */
     float color[256][3], light[256];
 } Area;
+/* The map while its sheet is worked out: RichDot's parts, a plane each. */
+typedef struct {
+    uint8_t number[2][RICH_H][RICH_W], glow[2][RICH_H][RICH_W], is[RICH_H][RICH_W], like[256];
+} Planes;
 enum { IS_LAVA = 1, IS_WATER = 2, IS_FIRE = 4, OVER_WATER = 8 };    /* (what a dot is, or a color) */
 
 /* The number of the first chunk of KIND in FILE, or -1. */
@@ -118,7 +123,7 @@ static void first_frame(Bytes b, Art *art)
     art->w = w; art->h = h;
 }
 
-static void put(const Area *a, RichMap *m, const Art *art, int x0, int y0, int mirrored, int layer)
+static void put(const Area *a, Planes *m, const Art *art, int x0, int y0, int mirrored, int layer)
 {
     if (!art->dots) return;
     for (int r = 0; r < (int)art->h; r++) for (int c = 0; c < (int)art->w; c++) {
@@ -141,7 +146,7 @@ static int by_row(const void *a, const void *b)
 }
 
 /* Tiles, then row by row the things and the walls, as the games draw them. */
-static int draw_area(Area *a, RichMap *m)
+static int draw_area(Area *a, Planes *m)
 {
     Bytes squares = chunk(a, "GMAP", a->region), tiles = chunk(a, a->sequel ? "MAP " : "RMAP", a->region);
     Bytes placed = chunk(a, "ETAB", a->region), pal = chunk(a, "PAL ", a->region);
@@ -324,7 +329,7 @@ static int pieces(const uint8_t *in, int32_t *piece)
 
 typedef struct {
     Area area;
-    RichMap *map;
+    Planes *map;
     uint8_t rock_tile[256];             /* (each tile: whether its squares are mostly blocked) */
     float *a, *b, *c;                   /* (three fields of the whole map, for use in turn) */
     float *q[6];                        /* (and six of a quarter) */
@@ -682,11 +687,33 @@ static void shine(Work *w)
     }
 }
 
+/* The sheet from its parts. */
+static void gather(const Work *w, RichMap *map)
+{
+    static float times[4096];                   /* (of a change from exp(-RANGE) to exp(RANGE)) */
+    enum { STEPS = sizeof times/sizeof *times };
+    for (int i = 0; i < STEPS; i++) times[i] = 1024*expf(RANGE*(2*(float)i/(STEPS-1) - 1)) + .5f;
+    const Planes *p = w->map;
+    for (size_t i = 0; i < N; i++) {
+        RichDot *dot = &map->dot[0][0] + i;
+        const uint16_t *lava = rich_glow[(&p->glow[0][0][0])[i]];
+        for (int l = 0; l < 2; l++) {
+            dot->number[l] = (&p->number[l][0][0])[i];
+            for (int k = 0; k < 3; k++) {
+                float at = ((float)w->more[l][3*i+(size_t)k]/(RANGE*4096) + 1)*(STEPS-1)/2 + .5f;
+                dot->gain[l][k] = (uint16_t)(times[(int)clampf(at, 0, STEPS-1)] + lava[k]);
+            }
+        }
+        dot->fire = (&p->glow[1][0][0])[i]; dot->is = (&p->is[0][0])[i];
+    }
+    memcpy(map->like, p->like, sizeof map->like);
+}
+
 static void tables(void)
 {
+    for (unsigned i = 1; i < RICH_MOST; i++) rich_dims[i] = 255*65536u/i;
     static const float glow[3] = {1.28f, .56f, .11f};
     for (int i = 0; i < 256; i++) {
-        rich_times[i] = (uint16_t)(1024*expf(RANGE*(float)(i-RICH_ONE)/127) + .5f);
         for (int k = 0; k < 3; k++) rich_glow[i][k] = (uint16_t)(1024*glow[k]*GLOW_MOST*(float)i/255 + .5f);
     }
 }
@@ -700,8 +727,8 @@ int rich_make(RichMap *map, int sequel, const char *const *files, int count)
     if (!have) { tables(); for (int i = 0; i < TINTS; i++) for (int k = 0; k < 3; k++) tints[i][k] = logf(tints[i][k]); have = 1; }
     Work *w = calloc(1, sizeof *w);
     if (!w) return 0;
+    Planes *planes = w->map = calloc(1, sizeof *planes);
     int ok = 0;
-    w->map = map;
     w->area.sequel = sequel;
     memset(map, 0, sizeof *map);
     for (int i = 0; i < count && w->area.files < FILES_MOST; i++) {
@@ -713,27 +740,26 @@ int rich_make(RichMap *map, int sequel, const char *const *files, int count)
     int region = w->area.files ? first_number(w->area.file[0], "GMAP") : -1;
     w->area.region = (unsigned)region;
     w->a = malloc(N*sizeof *w->a); w->b = malloc(N*sizeof *w->b); w->c = malloc(N*sizeof *w->c); w->rock = malloc(N*sizeof *w->rock);
-    w->what = map->is[0];
+    w->what = planes ? planes->is[0] : NULL;
     w->mask = calloc(N, 1); w->far = calloc(N, 1); w->piece = malloc(N*sizeof *w->piece);
-    int room = w->a && w->b && w->c && w->rock && w->mask && w->far && w->piece;
+    int room = planes && w->a && w->b && w->c && w->rock && w->mask && w->far && w->piece;
     for (int i = 0; i < 2; i++) room &= (w->more[i] = calloc(N, 3*sizeof **w->more)) != NULL;
     for (int i = 0; i < 6; i++) room &= (w->q[i] = malloc(QN*sizeof **w->q)) != NULL;
-    if (room && region >= 0 && draw_area(&w->area, map)) {
+    if (room && region >= 0 && draw_area(&w->area, planes)) {
         sort_numbers(w);
-        for (size_t i = 0; i < N; i++) w->what[i] |= map->like[(&map->number[top(w, i)][0][0])[i]] & (IS_LAVA | IS_FIRE);
+        for (size_t i = 0; i < N; i++) w->what[i] |= planes->like[(&planes->number[top(w, i)][0][0])[i]] & (IS_LAVA | IS_FIRE);
         sort_tiles(w);
         shift_ground(w);
         if (goes_on()) { find_rock(w); light_cliffs(w); }
         ok = goes_on() && tint_stones(w) && goes_on() && round_things(w) && goes_on();
         if (ok) { deepen(w); shine(w); }
-        for (int l = 0; l < 2; l++) for (size_t i = 0; i < 3*(size_t)N; i++)
-            (&map->change[l][0][0][0])[i] = (uint8_t)clampf((float)w->more[l][i]*(127/(RANGE*4096)) + RICH_ONE + .5f, 1, 255);
+        gather(w, map);
         map->region = region; map->sequel = sequel;
     }
     for (int i = 0; i < w->area.files; i++) SDL_free((void *)(uintptr_t)w->area.file[i].data);
     for (int i = 0; i < 2; i++) free(w->more[i]);
     for (int i = 0; i < 6; i++) free(w->q[i]);
-    free(w->a); free(w->b); free(w->c); free(w->rock); free(w->mask); free(w->far); free(w->piece); free(w);
+    free(w->a); free(w->b); free(w->c); free(w->rock); free(w->mask); free(w->far); free(w->piece); free(planes); free(w);
     return ok;
 }
 
