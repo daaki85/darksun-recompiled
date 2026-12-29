@@ -247,7 +247,8 @@ Such a figure moves by whole dots, each two to five pixels of the screen, so its
 picture shown, a dot of the map that changes in one of them now goes from the old colour to the new one over the time the step
 lasts, 60 to 300 ms, at the window's own rate (`runtime/wide_ease.h`, `ease_figures`): a head a dot higher slides there. The passes' map stays as
 it was drawn, and a figure that walks, strikes, turns or comes to rest changes at once (`thing_rest` says which is which, `TURN_US`), as
-does everything when the map moves. It takes no time of the game's, and the window's thread took 48 of 100 with it and 47 without, on a machine that
+does everything when the map moves. So does the way it came, the last 0.3 to 0.6 seconds of it (`way_of`): the room round a standing figure
+reaches over its neighbours, and a piece of one that had walked off stayed there, fading. A dot that takes a third colour on its way keeps its time. It takes no time of the game's, and the window's thread took 48 of 100 with it and 47 without, on a machine that
 draws without a graphics card (nine figures in view). `DS_WIDE_EASE=0` shows each step at once. Test: `tests/wide_ease.c`.
 The marks (what the game draws on its live page alone, `take_overlay`: a blow's burst with its damage, a missile) are never eased, though they lie over
 such a figure (`mark_index`, `world_pixel`): eased, a burst of 0.4 seconds took 0.2 to come. Test: `burst_over_breathing` in `tests/wide_rest.c`.

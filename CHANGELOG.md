@@ -41,6 +41,10 @@ that moved, which stopped the link.
 window. One click lost while the computer stood still, and all the picks were left to make again by hand. The click is now asked again, three
 times at most. **Dev**: `pick_autoclick` in `runtime/wide_creation.c`; `tests/wide_done_search.c`.
 
+**Nobody leaves a piece of themselves behind** (both games with the Obsidian Edition, the wide screen). When one of the party walked away from somebody
+standing, a leg or part of a body could stay on the ground there and fade for up to half a second. **Dev**: `way_of` in `runtime/wide.c`,
+`ease_dot`; `tests/wide_ease.c`.
+
 **The look page keeps a long name together in the wide view.** The last letter of a name as long as Queen Cheee-smak-tunk! was drawn at the far
 edge of the picture. **Dev**: `runtime/wide_screens.c`; `tests/wide_look.c`.
 

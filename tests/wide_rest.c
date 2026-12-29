@@ -157,6 +157,44 @@ static void area_over_breathing(void)
     picture.eased_count = 0;
 }
 
+/* A figure that walks off beside a standing one leaves nothing that fades: the way it came, its shadow's room too, changes at
+ * once (0 ms) for TURN_US at least and twice that at most. */
+static Box walker_box(void)
+{
+    for (int i = 0; i < picture.eased_count; i++)
+        if (!picture.eased[i].ms && picture.eased[i].box.y0 == 200) return picture.eased[i].box;
+    assert(!"the walker's box");
+    return (Box){0};
+}
+static void way_a_walker_came(void)
+{
+    enum { WALKER = 5 };
+    Things g = things(&cpu);
+    unsigned at = thing_at(g, WALKER), size = at + (ravager ? 0x13 : 0x12);
+    uint8_t *flags = cpu.mem + ds*16 + at, was = *flags;
+    int screen = picture.screen;
+    picture.screen = 1; ease_on = 1;
+    clock_us += 3*TURN_US;
+    *flags = 0x11;                                              /* (shown, on its way) */
+    cpu.mem[ds*16 + size] = 10; cpu.mem[ds*16 + size+1] = 20;
+    word(at+3, 100); word(at+5, 200);
+    #define WAY (publish_eased(&cpu), walker_box())
+    Box b = WAY;
+    assert(b.x0 == 100 && b.y0 == 200 && b.x1 == 130 && b.y1 == 230);
+    clock_us += 100000; word(at+3, 140);
+    b = WAY;
+    assert(b.x0 == 100 && b.x1 == 170);
+    clock_us += TURN_US - 50000; word(at+3, 180);               /* (the first place is half its time gone, and still counts) */
+    b = WAY;
+    assert(b.x0 == 100 && b.x1 == 210);
+    clock_us += TURN_US;
+    b = WAY;
+    assert(b.x0 == 180 && b.x1 == 210);
+    #undef WAY
+    *flags = was; word(at+3, 0); word(at+5, 0); word(size, 0);
+    picture.screen = screen; picture.eased_count = 0;
+}
+
 /* The pixels of the map that no page has drawn anew (they draw 7). */
 static int stale(void)
 {
@@ -449,6 +487,7 @@ int main(void)
         far_shadows();
         burst_over_breathing();
         area_over_breathing();
+        way_a_walker_came();
         SDL_AtomicSet(&zoom_wanted, 12);
     }
     puts("wide map rest tests passed");
