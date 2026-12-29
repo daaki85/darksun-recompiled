@@ -6,8 +6,9 @@
 #include <stdint.h>
 
 /* A dot's mark on the wide map: the low byte its number in the pictures' own palette (0: the area's color, as drawn), and
- * OWN_FIGURE where a person or a creature stands. Shown, an own number counts from 256, after the area's. */
-enum { OWN_FIGURE = 0x8000, OWN_FIRST = 256, OWN_ALL = 512 };
+ * OWN_FIGURE where a person or a creature stands. Shown, an own number counts from 256, after the area's, and the
+ * area's own from 512 on where the map is lighter (wide_lift.h). */
+enum { OWN_FIGURE = 0x8000, OWN_FIRST = 256, LIFT_FIRST = 512, OWN_ALL = 768 };
 
 /* A number that changes when the file has gained frames; it is looked at four times a second at most. */
 unsigned own_news(void);
@@ -17,11 +18,13 @@ const uint8_t *own_frame(const uint8_t *pixels, unsigned w, unsigned h);
  * one of them), each into 256 places; 0 while there is none. */
 int own_palette(uint32_t *home, uint32_t *steady);
 
-/* The own colors as the screen shows them now. A fade, a flash or a dimmed screen changes the colors of the STEADY numbers to
- * what they are NOW: the same change, a straight line for each of red, green and blue fitted over them all, is made to HOME. */
-static inline void own_faded(const uint32_t *home, const uint32_t *steady, const uint32_t *now, uint32_t *out)
+/* What a fade, a flash or a dimmed screen does to the colors: a straight line for each of red, green and blue, fitted over the
+ * STEADY numbers and what they are NOW. PLAIN: nothing. */
+typedef struct { float a[3], b[3]; int plain; } OwnFade;
+static inline OwnFade own_fade(const uint32_t *steady, const uint32_t *now)
 {
-    float a[3], b[3];
+    OwnFade f = {.plain = 1};
+    for (int i = 0; i < 256 && f.plain; i++) f.plain = !steady[i] || !((steady[i] ^ now[i]) & 0xFFFFFF);
     for (int k = 0; k < 3; k++) {
         int at = 16 - 8*k;
         float n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
@@ -31,16 +34,30 @@ static inline void own_faded(const uint32_t *home, const uint32_t *steady, const
             n++; sx += x; sy += y; sxx += x*x; sxy += x*y;
         }
         float d = n*sxx - sx*sx;
-        a[k] = d > 0 ? (n*sxy - sx*sy)/d : 1;
-        b[k] = n > 0 ? (sy - a[k]*sx)/n : 0;
+        f.a[k] = d > 0 ? (n*sxy - sx*sy)/d : 1;
+        f.b[k] = n > 0 ? (sy - f.a[k]*sx)/n : 0;
     }
-    for (int i = 0; i < 256; i++) {
-        uint32_t c = 0xFF;
-        for (int k = 0; k < 3; k++) {
-            float v = a[k]*(float)(home[i] >> (16 - 8*k) & 255) + b[k] + .5f;
-            c = c << 8 | (uint32_t)(v < 0 ? 0 : v > 255 ? 255 : v);
-        }
-        out[i] = c;
+    return f;
+}
+
+static inline uint32_t own_byte(float v) { return (uint32_t)(v < 0 ? 0 : v > 254.5f ? 255 : v + .5f); }
+/* COLOR as the fade leaves it. */
+static inline uint32_t own_fade_color(const OwnFade *f, uint32_t color)
+{
+    uint32_t c = 0xFF;
+    if (f->plain) return color;
+    for (int k = 0; k < 3; k++) c = c << 8 | own_byte(f->a[k]*(float)(color >> (16 - 8*k) & 255) + f->b[k]);
+    return c;
+}
+/* The color the fade left as COLOR; in a red, green or blue it left next to nothing of, COLOR's own. */
+static inline uint32_t own_unfaded(const OwnFade *f, uint32_t color)
+{
+    uint32_t c = 0xFF;
+    if (f->plain) return color;
+    for (int k = 0; k < 3; k++) {
+        float v = (float)(color >> (16 - 8*k) & 255);
+        c = c << 8 | own_byte(f->a[k] > .03f ? (v - f->b[k])/f->a[k] : v);
     }
+    return c;
 }
 #endif

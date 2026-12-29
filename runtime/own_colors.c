@@ -35,8 +35,7 @@ static uint32_t crc_of(uint32_t crc, const uint8_t *p, size_t n)
 /* What the file has gained since the last look. A record not all there yet is left for the next one. */
 static void read_more(void)
 {
-    static int off = -1;
-    if (off < 0) { const char *s = getenv("DS_WIDE_OWN"); off = s && !strcmp(s, "0"); }
+    static int off;
     if (off) return;
     char path[1024];
     if (!dos_host_path("D:OWNCOLOR.DAT", path, sizeof path, 1)) return;
@@ -87,6 +86,9 @@ unsigned own_news(void)
 
 const uint8_t *own_frame(const uint8_t *pixels, unsigned w, unsigned h)
 {
+    static int off = -1;
+    if (off < 0) { const char *s = getenv("DS_WIDE_OWN"); off = s && !strcmp(s, "0"); }
+    if (off) return NULL;
     const uint8_t size[4] = {(uint8_t)w, (uint8_t)(w >> 8), (uint8_t)h, (uint8_t)(h >> 8)};
     uint32_t crc = crc_of(crc_of(0, size, 4), pixels, (size_t)w*h);
     for (Frame *r = frames[crc % SLOTS]; r; r = r->next) if (r->crc == crc && r->w == w && r->h == h) return r->own;

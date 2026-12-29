@@ -50,15 +50,19 @@ int main(void)
     assert(own && own[0] == 40 && own[1] == 0 && own[2] == 60);
     assert(!own_frame(pixels, 1, 3));
 
+    OwnFade fade;
     memset(now, 0, sizeof now);
     now[100] = 0xFF000000; now[101] = 0xFFC8C8C8;
-    own_faded(home, steady, now, out);
+    fade = own_fade(steady, now);
+    for (int i = 0; i < 256; i++) out[i] = own_fade_color(&fade, home[i]);
     assert(out[40] == 0xFF64320A);                                      /* (nothing fades) */
     now[101] = 0xFF646464;
-    own_faded(home, steady, now, out);
+    fade = own_fade(steady, now);
+    for (int i = 0; i < 256; i++) out[i] = own_fade_color(&fade, home[i]);
     assert(out[40] == 0xFF321905);                                      /* (half way to black) */
     now[100] = 0xFFFFFFFF; now[101] = 0xFFFFFFFF;
-    own_faded(home, steady, now, out);
+    fade = own_fade(steady, now);
+    for (int i = 0; i < 256; i++) out[i] = own_fade_color(&fade, home[i]);
     assert(out[40] == 0xFFFFFFFF);                                      /* (a white flash) */
     remove("OWNCOLOR.DAT");
     puts("own colors: ok");

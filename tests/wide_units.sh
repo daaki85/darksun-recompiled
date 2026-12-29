@@ -26,6 +26,8 @@ cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I
 (cd "$out" && ./own_colors)
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -o "$out/wide_light" tests/wide_light.c
 "$out/wide_light"
+cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -o "$out/wide_lift" tests/wide_lift.c -lm
+"$out/wide_lift"
 cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/wide_shadows" tests/wide_shadows.c runtime/wide_things.c
 "$out/wide_shadows"
 cc -O1 -Wall -o "$out/wide_copy" tests/wide_copy.c
@@ -37,7 +39,7 @@ cc -O1 -Wall -o "$out/frame_rate" tests/frame_rate.c
 cc -O1 -Wall -o "$out/win_quote" tests/win_quote.c
 "$out/win_quote"
 # (the wide map's clicks with the real handlers: beside the combat log's panel, and while the map is busy; SDL2)
-sdl="$(pkg-config --cflags sdl2)"; sdl_libs="$(pkg-config --libs sdl2)"
+sdl="$(pkg-config --cflags sdl2)"; sdl_libs="$(pkg-config --libs sdl2) -lm"
 cc -O1 -w -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/calendar" tests/calendar.c runtime/picker.c runtime/pad.c runtime/host_names.c runtime/loader_files.c $sdl_libs -lm
 timeout 10 "$out/calendar" "$out/pages"
 cc -O1 -Wall -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/titlebar" tests/titlebar.c runtime/pad.c runtime/loader_files.c $sdl_libs -lm

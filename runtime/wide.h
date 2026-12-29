@@ -100,6 +100,7 @@ extern unsigned ravager_native_draws, ravager_native_tiles;
 int ravager_blit(CPU *cpu);
 int ravager_object(CPU *cpu);
 void ravager_object_done(CPU *cpu);
+void ravager_camera(int x, int y);        /* (where the view of the pass drawn next stands) */
 extern unsigned ravager_native_objects, ravager_video_writes;
 void ravager_clear_sprites(void);
 void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint8_t *colors, int mirrored);

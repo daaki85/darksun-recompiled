@@ -101,8 +101,14 @@ thread during measurement.
 (`unpack_runs` in `runtime/ravager_blit.c`; a frame with a dot of color 0 is left to the game). `DS_WIDE_CHECK_RIM=1` in Tyr: 152 views, 0 dots apart.
 A frame in runs that the Loader's `OWNCOLOR.DAT` knows (`runtime/own_colors.c`, by CRC-32) gives each dot a second number, in a palette of 256 more.
 The marks (`wide_vga_own`, `marks` in `runtime/wide.c`) go with `map.world` through scrolling, `wide_kept.h`, easing and gliding, and the night's
-light works on 512 colors. A fade is followed by a straight line fitted over the numbers no area changes (`own_faded`). The mark's top bit tells
+light works on 768 colors. A fade is followed by a straight line fitted over the numbers no area changes (`own_fade`). The mark's top bit tells
 people and creatures from the rest of the map. Drawing took no longer: 9.5 ms a map and 4.0 ms a picture, 10.0 and 4.1 with `DS_WIDE_OWN=0`.
+
+**The lighter map (2026-12-29, `runtime/wide_lift.h`).** A dot without the figure's mark and without a color of its own shows number 512 and up: the
+area's color with its lightness (CIE L*) moved along 0, 3, 15, 47, 85, 100 to 0, 3, 28, 60, 89, 100, and up to 6 more of b* (yellow). Strong colors
+(chroma 40 to 90) go less of the way, down to 0.3: all the way, a red awning was orange. The first
+two points keep the dark round a cave dark: with the curve from 0 to 8 it was a gray box. A fade is taken off the palette first and laid on
+again after. The night's light falls on the lifted color. While the game's live page stands in the middle, and with `DS_WIDE_LIGHT=0`, nothing is lifted.
 
 ## Native tile copies, centre parity and lighting
 

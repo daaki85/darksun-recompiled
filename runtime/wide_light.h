@@ -33,8 +33,9 @@ static inline LightRecord light_record(const uint8_t *at)
     return out;
 }
 
-/* The light's own table: rows of colors, by code, for one palette: the area's 256, then the pictures' own (own_colors.h). */
-enum { LIGHT_COLORS = 512 };
+/* The light's own table: rows of colors, by code, for one palette: the area's 256, the pictures' own and the area's
+ * lifted (own_colors.h). */
+enum { LIGHT_COLORS = 768 };
 typedef struct {
     uint32_t row[LIGHT_CODES][LIGHT_COLORS], pal[LIGHT_COLORS];
     uint16_t made[LIGHT_CODES], stamp;
@@ -57,6 +58,7 @@ static inline void light_keeps(LightRows *l)
         }
         if (hot) memset(l->keeps + runs[k], 2, 8);
     }
+    memcpy(l->keeps + 512, l->keeps, 256);
 }
 
 /* The palette and the hour the rows are asked for next. */

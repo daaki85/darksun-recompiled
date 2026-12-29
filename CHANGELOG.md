@@ -15,6 +15,11 @@ The wide map now shows them as they were drawn. **Dev**: `runtime/own_colors.c` 
 dot's mark goes beside the map's numbers, and tells people and creatures from the ground too. Mirrored frames are now drawn by the host.
 `DS_WIDE_OWN=0`; `tests/own_colors.c`.
 
+**A lighter map in Wake of the Ravager** (with the Obsidian Edition, the wide screen). The sequel's ground, walls and objects are darker than
+Shattered Lands', and its people are not. The wide map now shows them lighter and a little warmer, and leaves people and creatures as they were.
+**Lighter map in Wake of the Ravager** on the Loader's Options tab switches it off. **Dev**: `runtime/wide_lift.h`, `DS_WIDE_LIFT=0`;
+`tests/wide_lift.c`.
+
 ## 0.3.3 alpha (for Obsidian Edition 3.0.3)
 
 **Picking up a two-handed weapon no longer closes the game** (*Shattered Lands* with Obsidian Edition 3.0.2, new in 0.3.2). With a one-handed weapon in

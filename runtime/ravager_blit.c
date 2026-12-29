@@ -303,11 +303,17 @@ int ravager_blit(CPU *c)
     return drawn != 0;
 }
 
-/* Whether THING of the map (DS:67BBh, 25h bytes each, +1Bh its object) is a person or a creature: one of the party's (things 0-3),
- * or an object below 1000, the games' creatures. */
-static int figure(const uint8_t *data, unsigned thing)
+/* Whether what is drawn at X, Y of the pass's view as THING of the map (DS:67BBh, 25h bytes each, +3 its place, +0Eh how high it
+ * is, +1Bh its object) is a person or a creature: one of the party's (things 0-3), or an object below 1000, the games' creatures.
+ * Furniture and walls come with a number that isn't theirs, so the place must be the thing's own (a sofa in Tyr was a person). */
+static int wide_camera_x, wide_camera_y;
+void ravager_camera(int x, int y) { wide_camera_x = x; wide_camera_y = y; }
+static int figure(const uint8_t *data, unsigned thing, int x, int y)
 {
-    return thing < 4 || (thing < 0x140 && word(data + 0x67BB + thing*0x25 + 0x1B) < 1000);
+    if (thing >= 0x140) return 0;
+    const uint8_t *at = data + 0x67BB + thing*0x25;
+    int down = y + wide_camera_y - (int16_t)word(at+5);
+    return (thing < 4 || word(at+0x1B) < 1000) && x + wide_camera_x == (int16_t)word(at+3) && (!down || down == -(int8_t)at[0xE]);
 }
 
 /* The game's object draw (lift.py's hook): its picture slot's entry in the
@@ -322,13 +328,13 @@ int ravager_object(CPU *c)
     if (!wide_world_objects || off) return 0;
     unsigned ds = g_game->entry_cs + 0x47E0, table = (g_game->entry_cs + 0x42A2)*16u + 0xCA8;
     unsigned slot = mem_read16(c,c->ss,c->sp+10), thing = mem_read16(c,c->ss,c->sp+16);
-    wide_own_mark = figure(c->mem + ds*16u, thing) ? OWN_FIGURE : 0;
+    int x = (int16_t)mem_read16(c,c->ss,c->sp+6), y = (int16_t)mem_read16(c,c->ss,c->sp+8);
+    wide_own_mark = figure(c->mem + ds*16u, thing, x, y) ? OWN_FIGURE : 0;
     if (slot > mem_read16(c,ds,0x265D) || table + slot*16 + 16 > MEM_SIZE) return 0;
     const uint8_t *entry = c->mem + table + slot*16;
     if ((int32_t)dword(entry+6) < 0) return 0;
     /* (the thing the game marks as chosen: its draw also changes the table) */
     if (thing != 0xFFFF && thing == mem_read16(c,ds,0xDAD) && !c->mem[ds*16u+0xDAF]) return 0;
-    int x = (int16_t)mem_read16(c,c->ss,c->sp+6), y = (int16_t)mem_read16(c,c->ss,c->sp+8);
     unsigned frame = c->mem[(c->ss*16u + (uint16_t)(c->sp+12)) & 0xFFFFF];
     unsigned mirror = c->mem[(c->ss*16u + (uint16_t)(c->sp+14)) & 0xFFFFF];
     uint32_t source = dword(entry+6), size = dword(entry+2);

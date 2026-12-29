@@ -14,6 +14,7 @@
 #include "wide_shadows.h"
 #include "wide_view.h"
 #include "wide_light.h"
+#include "wide_lift.h"
 #include "own_colors.h"
 #include "wide_ease.h"
 #include "wide_kept.h"
@@ -122,6 +123,7 @@ static uint32_t world_palette[256];
 /* Pictures with colors of their own, and the figures' dots told from the ground's (own_colors.h; Wake of the Ravager): each dot's
  * mark beside map.world, and the marks of the page last drawn. */
 static uint16_t marks[WIDE_H][WIDE_W], page_marks[64000];
+static int lift_on, lifted;                 /* (wide_lift.h: wanted, and in the picture last shown) */
 static SDL_mutex *lock;
 static unsigned ds, gfx;
 static int ravager, camera, screen_offset, region_offset, pointer_pos;
@@ -323,6 +325,8 @@ void wide_init(void)
     if (stands) still_on = atoi(stands) != 0;
     const char *full_color = getenv("DS_WIDE_LIGHT");
     light_on = !(full_color && !strcmp(full_color, "0"));
+    const char *lift = getenv("DS_WIDE_LIFT");
+    lift_on = light_on && !(lift && !strcmp(lift, "0"));
     const char *glide = getenv("DS_WIDE_GLIDE");
     glide_on = !(glide && !strcmp(glide, "0"));
     const char *keeps = getenv("DS_WIDE_KEPT");
@@ -448,6 +452,7 @@ static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint
         part_end(1);
         push16(&guest, 3);
         push16(&guest, 1);
+        ravager_camera(x, y);
         push16(&guest, y);
         push16(&guest, x);
         wide_world_objects = native;
@@ -1265,16 +1270,23 @@ static inline int dot_number(int x, int y, int full)
 {
     if (night && !full) return lit[y][x];
     int mine = marks[y][x] & 255;
-    return mine ? OWN_FIRST + mine : map.world[y][x];
+    return mine ? OWN_FIRST + mine : map.world[y][x] + (lifted && !(marks[y][x] & OWN_FIGURE) ? LIFT_FIRST : 0);
 }
 
-/* PAL and after it the pictures' own colors, changed as a fade has changed PAL. */
+/* PAL, after it the pictures' own colors, and PAL lifted, both changed as a fade has changed PAL. The game's live page in the
+ * map's middle has neither, so then nothing is lifted. */
 static const uint32_t *all_colors(const uint32_t *pal, uint32_t *all)
 {
     static uint32_t home[256], steady[256];
+    int known = ravager && own_palette(home, steady);
     memcpy(all, pal, 256*sizeof *all);
-    if (ravager && own_palette(home, steady)) own_faded(home, steady, pal, all + OWN_FIRST);
-    else memcpy(all + OWN_FIRST, pal, 256*sizeof *all);
+    memcpy(all + OWN_FIRST, pal, 256*sizeof *all);
+    memcpy(all + LIFT_FIRST, pal, 256*sizeof *all);
+    lifted = known && lift_on && one_picture && !live_fallback;
+    if (!known) return all;
+    OwnFade fade = own_fade(steady, pal);
+    for (int i = 0; i < 256; i++) all[OWN_FIRST + i] = own_fade_color(&fade, home[i]);
+    if (lifted) lift_colors(pal, &fade, all + LIFT_FIRST);
     return all;
 }
 
