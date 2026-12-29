@@ -2,7 +2,7 @@
 
 What changed, newest first. The dates are the commits'.
 
-## Unreleased (after 0.3.3)
+## 0.3.4 alpha (29 December 2026; for Obsidian Edition 3.0.4)
 
 **The spells picked on the wide creation board are learned on a computer that stalls** (both games). DONE clicks each pick into the game's own
 window. One click lost while the computer stood still, and all the picks were left to make again by hand. The click is now asked again, three
@@ -10,6 +10,9 @@ times at most. **Dev**: `pick_autoclick` in `runtime/wide_creation.c`; `tests/wi
 
 **The look page keeps a long name together in the wide view.** The last letter of a name as long as Queen Cheee-smak-tunk! was drawn at the far
 edge of the picture. **Dev**: `runtime/wide_screens.c`; `tests/wide_look.c`.
+
+**The mod is Obsidian Edition 3.0.4**, fixes for both games ([its notes](https://github.com/daaki85/darksun-obsidian-edition/blob/v3.0.4/release-notes/v3.0.4.md)). **Dev**: the
+entry lists of its two helpers.
 
 ## 0.3.3 alpha (29 December 2026; for Obsidian Edition 3.0.3)
 
