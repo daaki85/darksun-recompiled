@@ -2851,6 +2851,17 @@ static int draw_x, draw_y, draw_scale;
  * the last map's camera stood at; and the map the party leaves is still on the page when the screen is no map's any more, so it
  * jumped to the menus' size for a moment (the playtest of 2026-12-27). */
 enum { ARRIVE_US = 4000000, LEAVE_US = 500000 };
+/* The last page of a screen that is no map's: the loading picture, on Wake's way to another area. It is on the page still
+ * once the screen is the map's, and a load that took longer than ARRIVE_US then showed it at the map's size, small in the
+ * middle of the black screen (the playtest of 2026-12-28). */
+static uint8_t whole_page[64000];
+static int whole_kept;
+static int whole_page_stays(void)
+{
+    int same = 0;
+    for (int i = 0; whole_kept && i < 64000; i++) same += whole_page[i] == picture.pixels[i];
+    return same > 64000*9/10;          /* (all but where the pointer stood) */
+}
 static int between_maps(int screen, int modal)
 {
     static uint8_t left[64000];
@@ -2868,6 +2879,7 @@ static int between_maps(int screen, int modal)
         waits = 0;
         return 0;
     }
+    if (screen != 1) { memcpy(whole_page, picture.pixels, sizeof whole_page); whole_kept = 1; }
     if (screen == 1) {
         if (!on_map && !waits) { waits = 1; since = now; }
         return waits && now - since < ARRIVE_US;
@@ -2935,7 +2947,7 @@ static int wide_background(uint32_t *rgba, int window)
     if (fallback) {
         /* Title, menus, creation and cut scenes: the stock picture at the
          * interface's square 5x, centred on black (the map, below, at its zoom). */
-        set_fallback_scale(screen==1 ? SDL_AtomicGet(&zoom_wanted) : 20);
+        set_fallback_scale(screen==1 && !whole_page_stays() ? SDL_AtomicGet(&zoom_wanted) : 20);
         if (screen==0) retained=have_before=0;
         if (screen==0 && wide_creation_draw(rgba, pal, live, pointer)) {
             scale = wide_creation_pointer_scale();

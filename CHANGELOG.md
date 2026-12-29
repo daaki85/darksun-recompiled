@@ -11,6 +11,12 @@ times at most. **Dev**: `pick_autoclick` in `runtime/wide_creation.c`; `tests/wi
 **The look page keeps a long name together in the wide view.** The last letter of a name as long as Queen Cheee-smak-tunk! was drawn at the far
 edge of the picture. **Dev**: `runtime/wide_screens.c`; `tests/wide_look.c`.
 
+**A loading picture stays full size on a slow computer** (both games). When a new area took more than four seconds to come up, the picture shrank to half
+size in the middle of the window until the map was drawn. **Dev**: `whole_page_stays` in `runtime/wide.c`.
+
+**No letters stand beside the spell window of the wide creation screen.** Opening it right after another choice left scraps of the screen before it
+at its sides. **Dev**: `newer_is_board` in `runtime/wide_creation.c`.
+
 **The mod is Obsidian Edition 3.0.4**, fixes for both games ([its notes](https://github.com/daaki85/darksun-obsidian-edition/blob/v3.0.4/release-notes/v3.0.4.md)). **Dev**: the
 entry lists of its two helpers.
 

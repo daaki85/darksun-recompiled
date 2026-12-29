@@ -788,6 +788,21 @@ static void hold_window(const uint8_t *live, const uint8_t *pointer, uint64_t no
     held_at = now;
 }
 
+/* Whether the newest picture kept is the board's still, no window begun on it: the older one can be from before the
+ * last click on the board, and a discipline taken just before SPELLS then showed its new letters ("KI", "ME") beside
+ * the window as a part of it (28 December 2026). A click changes some words; a window, most of its box. */
+static int newer_is_board(void)
+{
+    int changed = 0;
+    if (!have_before || !newer_board) return 0;
+    for (int y = 0; y < pick_box.h; y++)
+        for (int x = 0; x < pick_box.w; x++) {
+            int bx = pick_box.x + x, by = pick_box.y + y;
+            if (bx >= 0 && by >= 0 && bx < 320 && by < 200) changed += newer[by*320 + bx] != before[by*320 + bx];
+        }
+    return changed < pick_box.w*pick_box.h/8;
+}
+
 int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
 {
     if (!picking) {
@@ -811,7 +826,8 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
     }
     /* Spells, powers or weapon specs for a new character: the board behind, darkened, and the
      * window over it at 5x, where the game puts it (pick_stack). */
-    const uint8_t *board = have_before ? before : live;
+    const uint8_t *behind = newer_is_board() ? newer : before;
+    const uint8_t *board = have_before ? behind : live;
     if (!(have_before ? before_board : active) || !draw_board(dst, pal, board, NULL)) {
         unsigned edge = board[0]==board[319] && board[0]==board[63680] && board[0]==board[63999] ? board[0] : 0;
         for (int i = 0; i < WIDE_OUTPUT_W*WIDE_OUTPUT_H; i++) dst[i] = pal[edge];
@@ -825,7 +841,7 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
     /* Its box, less what still shows the board from its edges in (its cut corners) */
     static uint8_t mask[64000];
     static uint16_t under[64000];
-    for (int i = 0; i < 64000; i++) under[i] = pointer[i] ? 0xffff : before[i];
+    for (int i = 0; i < 64000; i++) under[i] = pointer[i] ? 0xffff : behind[i];
     pick_autoclick(live);
     if (autopicking()) {
         int kind = auto_kind();
