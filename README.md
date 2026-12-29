@@ -68,7 +68,8 @@ Coin at the leader's neck lights the cobbles around the party and the corner of 
 - **The [Obsidian Edition](https://github.com/daaki85/darksun-obsidian-edition) mod**, with its kits, rules, outfits, dice
   log and window as in DOSBox, and its combat log drawn over the wide view.
 - **Day and night, and lights**, with the mod: the map darkens with the game's clock, and torches, lanterns, fires and
-  braziers light their corners of it. At night thieves hide better, and races without infravision hit an unlit foe less
+  braziers light the ground around them, in many more
+  colors than the games' 256. At night thieves hide better, and races without infravision hit an unlit foe less
   often.
 - **Sound** as the games had it: FM music, digital speech and effects and, with your own ROMs or patches, Roland MT-32 or
   Gravis UltraSound music.
@@ -79,8 +80,8 @@ Coin at the leader's neck lights the cobbles around the party and the corner of 
 ## What's new
 
 The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is the 0.3.4 alpha, made for Obsidian
-Edition 3.0.4. It is a release of fixes for both games: a full disk no longer costs you a save, and small things are easier to click
-([its notes](https://github.com/daaki85/darksun-recompiled/blob/main/docs/releases/v0.3.4-alpha.md)).
+Edition 3.0.4. With the mod, both games have softer light, richer colors on the map and new shines for magic items, and
+Wake of the Ravager's map is lighter. A full disk no longer costs you a save, and small things are easier to click ([its notes](https://github.com/daaki85/darksun-recompiled/blob/main/docs/releases/v0.3.4-alpha.md)).
 
 What 0.3.0 brought:
 
