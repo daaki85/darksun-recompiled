@@ -1,4 +1,4 @@
-/* Colored light and glows on the wide map at night, at dusk and indoors (Dark Sun Recompiled alone; a trial, 2026-12-29).
+/* Colored light and glows on the wide map at night, at dusk and indoors (Dark Sun Recompiled alone, 2026-12-29).
  *
  * wide_light.h gives a dot the light of the flames near it, as the helper's rings do. This adds what is left of that light
  * further off, in the light's own color, and a faint halo round the flame itself. A layer beside the light's codes, red, green and
