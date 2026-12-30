@@ -797,6 +797,12 @@ int rich_make(RichMap *map, SunMap **sun, const char *sun_file, int sequel, cons
             for (size_t i = 0; i < N; i++) if (lit[i]) ground[i] = lit[i];
         } else sun_free(w->area.sun);
     }
+    if (drawn && getenv("DS_BUMP_DUMP")) {         /* (samples: the area as numbers, for the slopes to be worked out from) */
+        char path[600];
+        snprintf(path, sizeof path, "%s/%s%02x.raw", getenv("DS_BUMP_DUMP"), sequel ? "wr" : "sl", region);
+        FILE *f = fopen(path, "wb");
+        if (f) { fwrite(planes->number, 1, sizeof planes->number, f); fwrite(planes->is, 1, sizeof planes->is, f); fwrite(w->area.color, 1, sizeof w->area.color, f); fwrite(w->area.tiles, 1, ROWS*COLUMNS, f); fclose(f); }
+    }
     if (drawn && map) {
         sort_numbers(w);
         for (size_t i = 0; i < N; i++) w->what[i] |= planes->like[(&planes->number[top(w, i)][0][0])[i]] & (IS_LAVA | IS_FIRE);

@@ -42,6 +42,7 @@ typedef struct {
 } WideMap;
 
 static WideMap map;
+#include "wide_bump.h"      /* (samples only) */
 /* (the game's own screen at the interface's 5x, in the middle of the canvas) */
 enum { UI_LEFT = (WIDE_OUTPUT_W - 320*5)/2, UI_TOP = (WIDE_OUTPUT_H - 200*5)/2 };
 /* The menu button, X0,Y0 to X1,Y1 of the game's screen, moved by DX,DY on the canvas (place_button). */
@@ -1406,6 +1407,7 @@ static void shed_lights(int found, const int *cx, const int *cy, const int *kind
         int k = kind[i];
         light_fall(&falls[k], radius[k], k == DARKNESS ? deep : level[k]);
         if (k == DARKNESS) { darkness = 1; continue; }
+        if (bump_map) bump_shed(&falls[k], cx[i], cy[i], 1, crop_w, crop_h);
         light_shed(light[0], WIDE_W, crop_w, crop_h, &falls[k], cx[i], cy[i],
                    k == CONTINUAL || k == COOL_TORCH || k == COOL_LANTERN ? LIGHT_STEPS : 1);
     }
@@ -1456,6 +1458,8 @@ static void light_world(CPU *cpu, int left, int top)
 {
     glowing = 0;
     night = 0;
+    bump_begin(map.region, ravager);
+    if (bump_map) memset(bump_dir, 0, sizeof bump_dir);
     hour.on = 0;
     unsigned hdr = g_game->tsr_code;
     if (!hdr || !(ravager ? mem_read8(cpu, ds, 0x29EA) : mem_read16(cpu, ds, 0x2F44))) return;
@@ -3031,6 +3035,79 @@ static inline uint32_t eased_color(int x, int y, uint32_t index, const uint32_t 
     return glow_color(color, bright, &glow[y][x]);
 }
 
+/* (samples: what the slopes do to each dot of the map as it is now, and the glints. PAINTED: the light of the artists, from the upper left) */
+static uint8_t bump_burns[WIDE_H][WIDE_W];
+static void bump_relief(void)
+{
+    static uint32_t made; static int mode, strength, split; static float bright;
+    bump_begin(map.region, ravager);
+    float day = !night ? 1 : hour.on ? (hour.rgb[0] + hour.rgb[1] + hour.rgb[2])/3 : 1;
+    if (made == map_made && mode == bump_mode && strength == bump_strength && split == bump_split && bright == day) return;
+    uint64_t from = host_us();
+    made = map_made; mode = bump_mode; strength = bump_strength; split = bump_split; bright = day;
+    memset(bump_gain, 128, sizeof bump_gain); memset(bump_glint, 0, sizeof bump_glint); memset(bump_burns, 0, sizeof bump_burns);
+    if (!bump_map || !(bump_mode & (BUMP_ON | BUMP_GLINT | BUMP_BLOOM))) return;
+    const float px = -.539f, py = -.539f, deep = .6f*(float)bump_strength/100;
+    float len = sqrtf(sun.lean*sun.lean + .25f + .36f), sx = -sun.lean/len, sy = -.5f/len;
+    float sky = sun.on ? (float)sun.strength/SHADE_ONE*(sun.moon ? .55f : 1) : 0, dark = day > .95f ? 0 : 1.6f*(1-day);
+    if (dark > 1) dark = 1;
+    float up = 1/sqrtf(1 + len*len);
+    for (int y = 0; y < crop_h; y++) for (int x = bump_split; x < crop_w; x++) {
+        int wx = world_left+x, wy = world_top+y;
+        uint32_t mark = marks[y][x];
+        if ((unsigned)wx >= RICH_W || (unsigned)wy >= RICH_H || !map.visible[y][x]) continue;
+        unsigned n = mark & OWN_AREA ? mark & 255 : map.world[y][x];
+        if (light_rows[0].keeps[n] && !(mark & (OWN_FIGURE | OWN_NUMBER)) && sheet && sheet->dot[wy][wx].is & 5) bump_burns[y][x] = 255;
+        if (mark & (OWN_FIGURE | OWN_NUMBER)) continue;
+        const BumpDot *b = &bump_map[(size_t)wy*RICH_W + wx];
+        int layer = b->number[1] && b->number[1] == n;
+        if (!layer && b->number[0] != n) {
+            if (!(sun_map && (sun_map->ground[wy][wx] == n || sun_map->lift[wy][wx] == n))) continue;
+        }
+        float nx = (float)b->nx[layer]/127, ny = (float)b->ny[layer]/127, gloss = (float)b->gloss[layer]/255;
+        float open = sun_sky(sun_map, wx, wy) ? sky*(1 - (float)(mark >> SHADE_AT & SHADE_MOST)/SHADE_ONE) : 0;
+        if (open < 0) open = 0;
+        float lx = dark*bump_dir[y][x][0], ly = dark*bump_dir[y][x][1], fires = sqrtf(lx*lx + ly*ly);
+        float vx = open*sx + lx, vy = open*sy + ly, all = open + fires;
+        if (all > 1) all = 1;
+        if (bump_mode & BUMP_ON) {
+            float gain = 1 + deep*bump_bend(nx*vx + ny*vy);
+            if (!(bump_mode & BUMP_RAW)) { float was = 1 + deep*bump_bend(nx*px + ny*py); gain *= 1 + .8f*all*(1/was - 1); }
+            gain = gain*128 + .5f;
+            bump_gain[y][x] = (uint8_t)(gain > 255 ? 255 : gain);
+        }
+        if (bump_mode & BUMP_GLINT && gloss > 0) {
+            /* (seen from above and from the front: the slope that throws the light to the eye is half way between) */
+            float s = 0;
+            if (open > 0) {
+                float hx = sx, hy = sy + .55f, tx = nx*1.6f - hx*.7f, ty = ny*1.6f - hy*.7f, d = tx*tx + ty*ty;
+                s = open*expf(-d*14)*up*1.5f;
+            }
+            if (fires > .02f) {
+                float hx = lx/(fires+.15f), hy = ly/(fires+.15f) + .35f, tx = nx*1.6f - hx*.7f, ty = ny*1.6f - hy*.7f, d = tx*tx + ty*ty;
+                s += 1.7f*(fires > 1 ? 1 : fires)*expf(-d*11);
+            }
+            s *= gloss*(float)bump_strength/100*(open > fires ? 60 : 105);
+            unsigned code = light[y][x];
+            int cool = !dark || sun.moon ? fires < .05f : code < LIGHT_DARK && code/LIGHT_STEPS > code%LIGHT_STEPS;
+            static const float col[3][3] = {{1.f, .66f, .32f}, {.62f, .8f, 1.f}, {1.f, .94f, .84f}};
+            const float *c = col[open > fires && !sun.moon ? 2 : cool];
+            for (int k = 0; k < 3; k++) bump_glint[y][x].halo[k] = (uint8_t)(s*c[k] > 255 ? 255 : s*c[k]);
+        }
+    }
+    if (stats) fprintf(stderr, "[bump-us] relief %llu\n", (unsigned long long)(host_us()-from));
+}
+static inline uint32_t bump_dot(int x, int y, uint32_t v)
+{
+    if (!(bump_mode & (BUMP_ON | BUMP_GLINT))) return v;
+    unsigned g = bump_gain[y][x];
+    uint32_t to = 0xFF;
+    const uint8_t *add = bump_glint[y][x].halo;
+    if (g == 128 && !(add[0] | add[1] | add[2])) return v;
+    for (int k = 0; k < 3; k++) { unsigned c = ((v >> (16-8*k) & 255)*g >> 7) + add[k]; to = to << 8 | (c > 255 ? 255 : c); }
+    return to;
+}
+
 static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t *live,const uint8_t *pointer,int ease,int full)
 {
     /* (a mark is there at once and gone at once: a blow's burst lasts 0.4 seconds, and eased like the standing figure
@@ -3054,11 +3131,12 @@ static void world_line(int y, uint32_t *out, const uint32_t *pal, const uint8_t 
         return;
     }
     shown_line(y, out, pal, &light_rows[0], 0, full);
+    for (int x = 0; bump_mode & (BUMP_ON | BUMP_GLINT) && x < crop_w; x++) out[x] = bump_dot(x, y, out[x]);
     for (int x = 0; ease && x < crop_w; x += 8) {
         uint64_t any;
         memcpy(&any, ease_time[y]+x, sizeof any);
         for (int i = x; any && i < x+8 && i < crop_w; i++)
-            if (ease_time[y][i] && map.visible[y][i]) out[i] = eased_color(i, y, (uint32_t)dot_number(i, y, full), pal, full);
+            if (ease_time[y][i] && map.visible[y][i]) out[i] = bump_dot(i, y, eased_color(i, y, (uint32_t)dot_number(i, y, full), pal, full));
     }
     int oy = y - overlay_y;
     for (int ox = 0; overlay_valid && oy >= 0 && oy < 200 && ox < 320; ox += 8) {
@@ -3112,12 +3190,22 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
     }
     if (gx || gy) { glide_world(rgba, pal, live, pointer, gx, gy); return; }
     int previous = -1;
+    static uint32_t whole[WIDE_H][WIDE_W];
+    if (!dim) {
+        uint64_t from = host_us(), relief, lines;
+        bump_relief();
+        relief = host_us();
+        for (int y = 0; y < crop_h; y++) world_line(y, whole[y], pal, live, pointer, 1, full);
+        lines = host_us();
+        if (bump_map && bump_mode & (BUMP_BLOOM | BUMP_BOUNCE)) bump_after(whole, bump_burns, crop_w, crop_h, night && (!hour.on || hour.rgb[0]+hour.rgb[1]+hour.rgb[2] < 1.8f));
+        if (stats) fprintf(stderr, "[bump-us] mode %d relief %d lines %d after %d\n", bump_mode, (int)(relief-from), (int)(lines-relief), (int)(host_us()-lines));
+    }
     for (int row = 0; row < WIDE_OUTPUT_H; row++) {
         uint32_t *dst = rgba + row*WIDE_OUTPUT_W;
         int y = zoom_to_crop(row, zoom);
         if (y == previous) { memcpy(dst, dst-WIDE_OUTPUT_W, WIDE_OUTPUT_W*sizeof *dst); continue; }
         previous = y;
-        if (!dim) world_line(y, line, pal, live, pointer, 1, full);
+        if (!dim) memcpy(line, whole[y], (size_t)crop_w*sizeof *line);
         else if (!backdrop) memset(line, 0, sizeof line);
         else {
             if (shown_can(full)) shown_line(y, line, pal, &light_rows[1], 1, full);
@@ -3181,6 +3269,33 @@ static void set_fallback_scale(int q)
 
 static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
 {
+    /* (samples: DS_BUMP_OUT, a folder: while it holds "go", each 40 ms the map as it is, then in each of the modes "go" names, as raw pictures of W by H) */
+    static uint64_t last; static int shot;
+    const char *to = getenv("DS_BUMP_OUT");
+    if (to && host_us() - last > 38000) {
+        char path[600]; int modes[8], n = 0;
+        snprintf(path, sizeof path, "%s/go", to);
+        FILE *f = fopen(path, "r");
+        if (f) { while (n < 8 && fscanf(f, "%d", &modes[n]) == 1) n++; fclose(f); }
+        if (n) {
+            last = host_us();
+            static uint32_t small[WIDE_H*WIDE_W];
+            static uint32_t big[WIDE_OUTPUT_W*WIDE_OUTPUT_H];
+            int was = bump_wanted; uint64_t looked = 0; (void)looked;
+            for (int i = 0; i < n; i++) {
+                bump_forced = modes[i];
+                scale_world(big, pal, live, pointer, 0, 0);
+                for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++) small[y*crop_w+x] = big[zoom_to_canvas(y, zoom)*WIDE_OUTPUT_W + zoom_to_canvas(x, zoom) + 1];
+                snprintf(path, sizeof path, "%s/m%d.raw", to, modes[i]);
+                FILE *o = fopen(path, "ab");
+                if (o) { fwrite(small, 4, (size_t)crop_w*crop_h, o); fclose(o); }
+            }
+            bump_forced = -1; bump_wanted = was; shot++;
+            snprintf(path, sizeof path, "%s/log.txt", to);
+            f = fopen(path, "a");
+            if (f) { fprintf(f, "%d ms=%llu region=%x left=%d top=%d zoom=%d minute=%d sun=%d,%.2f,%d,%d\n", shot, (unsigned long long)(last/1000), map.region, world_left, world_top, zoom, sun.minute, sun.on, sun.lean, sun.strength, sun.moon); fclose(f); }
+        }
+    }
     scale_world(rgba, pal, live, pointer, 0, 0);
     static uint64_t changed_at;
     int changed = box_known && box_changed(live, pointer), hold;
