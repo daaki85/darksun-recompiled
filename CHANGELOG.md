@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Long messages in the inventory keep their last letters** (both games, the wide screen). "CANNOT USE TWO HEAVY WEAPONS" and "CAN'T CHANGE LEADER IN COMBAT" lost
+their ends, because the wide view's message bar is a little shorter than the game's. Such a message now has less space between its words. **Dev**:
+`runtime/message_bar.h`; `tests/message_bar.c`.
+
 **A night's rest goes fully dark in Tyr** (*Wake of the Ravager*, the wide screen). The glints of **Lifelike light** on the wet street did not fade with the
 picture, so grey specks stayed on the street and in the windows for the last quarter second. **Dev**: `own_fade_left` in `runtime/own_colors.h`, `light_left` in
 `runtime/wide.c`; `tests/wide_relief.c`.
