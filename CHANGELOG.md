@@ -9,13 +9,21 @@ morning, short at noon, long and to the right by evening. One moon casts soft sh
 drawn as part of a picture, such as a wagon's, stay as they are. **Moving shadows** on the Loader's Options tab switches it off. **Dev**:
 `runtime/wide_sun.c`; `DS_WIDE_SUN=0`; `tests/wide_sun.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#moving-shadows).
 
-## 0.3.5 alpha (not released yet; for Obsidian Edition 3.0.5)
+## 0.3.5 alpha (30 December 2026; for Obsidian Edition 3.0.5)
+
+**No KITS through a closing WEAPONS window** (both games, the wide screen). As the window of the creation board closed with EXIT, a slow computer showed KITS and
+pieces of the board in it for a moment. The game puts the board back piece by piece, and such a piece passed for the window. **Dev**: `show_window`
+in `runtime/wide_creation.c`; `tests/wide_pick_window.c`.
 
 **The guides put your saves first** (issue 510). The player's guide opens with a backup and three warnings: copy `cloud_saves` too, don't save over a
 slot that looks empty or old, and know that the mod converts Wake of the Ravager's saves. A table shows where your saves are for each way of
 starting a game, another where the logs are. The steps for installing, updating and Linux stand by themselves, the controller tables name one button in
 a row, and the README lists the guides by what you want to do. An old download now keeps showing the pictures of its own version. **Dev**: `DOCS_TAG` in
 `tools/stage_release_docs.sh`, set by the release run; `tests/unit/test_doc_links.py`, `tests/unit/test_pad_words.py`.
+
+**A click in a shop buys what it shows** (Wake of the Ravager with the Obsidian Edition). Before, after you sold a magical item, the shop could take the price of one
+thing and give you another. The fix is the mod's, in Shattered Lands too; this program needed the entry list for its new helper. **Dev**: `entries/ds2o-4f56de5e`. Played
+in both games.
 
 **I closes the inventory it opened, whatever you pressed in between** (both games with the Obsidian Edition; the mod's issue 1975). Escape on an
 item's description, or a number key, used to stop it. The fix is the mod's; this program needed the entry lists for its new helpers. **Dev**:
