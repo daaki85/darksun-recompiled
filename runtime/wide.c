@@ -3411,6 +3411,37 @@ static int bare_page(int screen, int modal)
     return 2*same > 64000;
 }
 
+/* Between two boxes of one talk the game goes back to its map while the script reads the next words or gives the party
+ * something, and the bright map flashed there (issue 512: a tenth of a second, and over a second on a slow computer). The
+ * map's main loop makes no pass till the script is done, so without one since the box the last canvas stays: two seconds
+ * at most, and no longer than the map stands as it was first drawn (somebody a script moves is shown at once). */
+enum { TALK_GAP_US = 2000000, TALK_GAP_DOTS = 40 };
+static SDL_atomic_t loop_passes;        /* (counted by scroll_pass) */
+static int talk_going_on(int screen, int modal)
+{
+    static uint8_t page[64000], page_pointer[64000];
+    static uint64_t since;
+    static int passes, drawn;
+    if (modal) {
+        since = wide_screen_talk() ? host_us() : 0;
+        passes = SDL_AtomicGet(&loop_passes);
+        drawn = 0;
+        return 0;
+    }
+    if (!since) return 0;
+    if (screen == 2) { since = host_us(); return 0; }       /* (bare_page's) */
+    int differ = 0;
+    if (screen != 1 || !passes || passes != SDL_AtomicGet(&loop_passes) || host_us() - since >= TALK_GAP_US) differ = 64000;
+    else if (!drawn) {
+        memcpy(page, picture.pixels, sizeof page);
+        memcpy(page_pointer, picture.tags, sizeof page_pointer);
+        drawn = 1;
+    } else for (int i = 0; i < 64000; i++) differ += page[i] != picture.pixels[i] && !page_pointer[i] && !picture.tags[i];
+    if (differ < TALK_GAP_DOTS) return 1;
+    since = 0;
+    return 0;
+}
+
 static int wide_background(uint32_t *rgba, int window)
 {
     if (!lock || !g_cpu) return 0;
@@ -3427,7 +3458,8 @@ static int wide_background(uint32_t *rgba, int window)
         return -1;
     }
     if (between_maps(screen, modal) || inventory_leaving(screen, modal) || wide_screen_filling(picture.pixels, host_us()) ||
-        wide_screen_lifting(picture.pixels, host_us()) || shop_redrawing()) {
+        wide_screen_lifting(picture.pixels, host_us()) || shop_redrawing() || talk_going_on(screen, modal) ||
+        wide_screen_answering(host_us())) {
         SDL_UnlockMutex(lock);
         return -1;
     }
@@ -4201,6 +4233,7 @@ static void scroll_pass(CPU *cpu)
 {
     static int moving;
     if (moving || cpu->ds != ds || !mem_read16(cpu, ds, ravager ? 0xD9C : 0xBB6)) return;
+    SDL_AtomicAdd(&loop_passes, 1);
     recomp_fn centre = dispatch_lookup(g_game->entry_cs*16u + (ravager ? 0x1C7E3 : 0x19471));
     game_lock(__func__);
     int x, y, scrolls = (loop_way_x || loop_way_y) && scrolling_by_hand() && !held_map.on;

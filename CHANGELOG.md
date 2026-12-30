@@ -124,6 +124,12 @@ while the picture faded, and at the very end the map stood there in gray or whit
 `area_loaded` in `runtime/wide.c` (the word the games' floor routine looks at first: `DS:2F44h`, Wake of the Ravager's byte `DS:29EAh`), and
 `wide_background` leaves text mode alone; `tests/wide_rest.c`, `tests/wide_window_closing.c`.
 
+**Talks go from one box to the next without a flash** (both games, the wide screen; issues 512 and 513). The bright map no longer shows for a moment
+between a reply and its answer, or before "Each party member receives" some experience points. An answer now comes up together with its replies: its
+words stood over the last ones for a moment, and sometimes the replies then went for a second. **Dev**: `talk_going_on` in `runtime/wide.c` (by the
+passes of the map's main loop, counted in `scroll_pass`), `wide_screen_answering` and `wide_screens_read` in `runtime/wide_screens.c`;
+`tests/wide_window_closing.c`, `tests/wide_speech.c`.
+
 ## 0.3.4 alpha (29 December 2026; for Obsidian Edition 3.0.4)
 
 **Night, dusk and lantern light in full color** (both games with the Obsidian Edition, the wide screen). The games' 256 colors leave about 37 of
