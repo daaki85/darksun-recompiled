@@ -148,8 +148,9 @@ static void verdict(char *to, size_t room)
     if (plays && !(OK(S_LOADER) && OK(S_CHILD) && OK(S_NASM)))
         add(to, room, "- Obsidian Edition may not run here: a step that it needs did not work (see above).\r\n");
     add(to, room, OK(S_UNPACK)
-        ? "- Unpacking an installer without running it worked, with no administrator.\r\n"
+        ? "- Unpacking an installer without running it worked.\r\n"
         : "- Unpacking an installer without running it did not work.\r\n");
+    if (is_admin()) add(to, room, "- The test was run as administrator. Start it with a plain double-click for the true answer.\r\n");
     add(to, room, "- This test does not start the games themselves.\r\n");
 }
 
