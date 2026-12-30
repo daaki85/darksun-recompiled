@@ -172,12 +172,13 @@ frames that shine, each known by the CRC-32 of its size and numbers, their shini
 
 ### Painted pictures (2026-12-30)
 
-(`runtime/paints.c`; both games, the windows only.) A few talk faces and inventory paintings have more colors than the palette holds. The Loader
+(`runtime/paints.c`; both games, the windows only.) The talk faces and inventory paintings have more colors than the palette holds. The Loader
 writes `PAINTS.DAT` (Wake of the Ravager's is `PAINTS2.DAT`) at each start from the player's own files: the frames, each known by the CRC-32 of its
 size and numbers, and red, green and blue for each dot. All 0 leaves a dot as it is.
 
-- The first time a frame is drawn, its colors get places of their own after the shines' kinds (`PAINT_FIRST`), 48,640 in all; the nine pictures use
-  about 12,000. A dot's ink names its place, so the window layer moves, covers and clears it like any other dot.
+- The first time a frame is drawn, its colors get places of their own after the shines' kinds (`PAINT_FIRST`), 48,640 in all; a picture
+  has up to 3,900 of them, all of a game's about 190,000. With every place taken, a dot gets the nearest color there is.
+  A dot's ink names its place, so the window layer moves, covers and clears it like any other dot.
 - A color is as painted, whatever the area's palette is. It follows a fade the way
   [the sequel's own colors](#shattered-lands-own-colors-in-the-sequels-windows-2026-12-29) do.
 - On the map such a dot keeps the game's color. No painted picture is drawn there.
