@@ -7,6 +7,7 @@
 #define WIDE_WALLS_H
 #include "wide_glow.h"
 #include "wide_light.h"
+#include "wide_relief.h"
 #include <stdint.h>
 
 enum { WALLS_COLUMNS = 128, WALLS_ROWS = 98, WALLS_SQUARE = 16 };
@@ -20,6 +21,7 @@ typedef struct {
     int x, y, reach, ox, oy, n, whole;
     unsigned walls;                             /* (the walls it was worked out for) */
     uint8_t see[SIGHT_SIDE][SIGHT_SIDE];
+    uint8_t beside[SIGHT_SIDE][SIGHT_SIDE];     /* (what a wall that runs down the map gets: as the ground on the light's side of it) */
 } LightSight;
 /* Somebody or something that stands at X, Y of the area: half as wide as HALF tells twice, and its shadow so LONG and so DEEP (1: black). */
 typedef struct { int x, y, half, length; float deep; } LightPost;
@@ -33,23 +35,26 @@ static inline int walls_shut(const uint8_t *squares, int c, int r)
 
 /* The area's squares now (the game's map of ways), but those of SLIM (a byte a square; NULL: none), where a tree or a pillar stands: it throws a shadow, no more. */
 void walls_now(const uint8_t *squares, const uint8_t *slim);
+/* Whether what is drawn UP dots above the foot X, Y is to be lit as WALL_BESIDE: part of a wall that runs down the map (longer than one seen from the front is tall),
+ * or the wall over a doorway, which gets what the wall on both sides of it gets. */
+int wall_beside(int x, int y, int up);
 /* What the light that stands on the ground at X, Y reaches, with POSTS in its way. Good till the next light_world (SIGHTS_MOST of them); NULL: everything. */
 enum { SIGHTS_MOST = 64 };
 void walls_posts(const LightPost *posts, int count);
 const LightSight *walls_sight(int x, int y, int reach);
 
-static inline unsigned sight_at(const LightSight *s, int wx, int wy)
+static inline unsigned sight_at(const LightSight *s, const uint8_t (*see)[SIGHT_SIDE], int wx, int wy)
 {
     int x = wx - s->ox, y = wy - s->oy;
     if (x < 0 || y < 0 || x/SIGHT_CELL >= s->n-1 || y/SIGHT_CELL >= s->n-1) return 0;
     unsigned fx = (unsigned)(x % SIGHT_CELL), fy = (unsigned)(y % SIGHT_CELL);
-    const uint8_t *a = &s->see[y/SIGHT_CELL][x/SIGHT_CELL], *b = a + SIGHT_SIDE;
+    const uint8_t *a = &see[y/SIGHT_CELL][x/SIGHT_CELL], *b = a + SIGHT_SIDE;
     return ((a[0]*(SIGHT_CELL-fx) + a[1]*fx)*(SIGHT_CELL-fy) + (b[0]*(SIGHT_CELL-fx) + b[1]*fx)*fy)/(SIGHT_CELL*SIGHT_CELL);
 }
-/* ... of a dot of a picture whose foot is FOOT dots below it (0: the ground itself): what stands in the light is lit whole, by where it stands. */
+/* ... of a dot of a picture whose foot is FOOT dots below it (0: the ground itself; WALL_BESIDE: a wall that runs down the map): what stands in the light is lit whole, by where it stands. */
 static inline unsigned sight_of(const LightSight *s, int wx, int wy, unsigned foot)
 {
-    return sight_at(s, wx, wy + (int)foot);
+    return foot == WALL_BESIDE ? sight_at(s, s->beside, wx, wy) : sight_at(s, s->see, wx, wy + (int)foot);
 }
 
 /* Where a layer W by H (rows STRIDE long) lies: its corner on the area, and its dots' FEET. */

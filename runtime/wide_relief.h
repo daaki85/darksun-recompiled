@@ -11,7 +11,8 @@
 
 enum { RELIEF_W = 2048, RELIEF_H = 1568 };
 /* A dot of an area: its slope to the right and down, in 127ths, on the ground and on the thing over it; how wet each is; and how much of
- * lava's glow is in the air there, all in 255ths; and how far below it the foot of the thing over it is (0: no thing). */
+ * lava's glow is in the air there, all in 255ths; and how far below it the foot of the thing over it is (0: no thing; WALL_BESIDE: a wall that runs down the map, lit bit by bit as the ground beside it). */
+enum { WALL_BESIDE = 255 };
 typedef struct { int8_t slope[2][2]; uint8_t wet[2], halo, foot; } ReliefDot;
 
 int wide_relief_on(void);

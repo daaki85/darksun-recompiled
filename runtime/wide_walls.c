@@ -4,6 +4,7 @@
 #include <string.h>
 
 static uint8_t wall[WALLS_ROWS][WALLS_COLUMNS];         /* (1: one) */
+static uint8_t down[WALLS_ROWS][WALLS_COLUMNS];         /* (1: one that runs down the map) */
 static unsigned walls = 1;                              /* (how often they have changed) */
 static const LightPost *post;
 static int posts;
@@ -19,6 +20,36 @@ void walls_now(const uint8_t *squares, const uint8_t *slim)
         *was = is;
     }
     walls += changed;
+    if (!changed) return;
+    enum { LONG = 4 };
+    memset(down, 0, sizeof down);
+    for (int c = 0; c < WALLS_COLUMNS; c++) for (int r = 0, run = 0; r <= WALLS_ROWS; r++) {
+        if (wall_at(c, r)) { run++; continue; }
+        if (run >= LONG) for (int k = r-run; k < r; k++) down[k][c] = 1;
+        run = 0;
+    }
+}
+/* Whether column C, row R is a doorway in a wall seen from the front: the wall's columns on both sides of it. */
+static int doorway(int c, int r, int *left, int *right)
+{
+    enum { WIDE = 3 };
+    if (wall_at(c, r)) return 0;
+    *left = c-1; *right = c+1;
+    while (c - *left < WIDE && !wall_at(*left, r)) --*left;
+    while (*right - c < WIDE && !wall_at(*right, r)) ++*right;
+    return wall_at(*left, r) && wall_at(*right, r) && !down[r][*left] && !down[r][*right];
+}
+/* ... or a few dots (SLACK) from it. */
+static int doorway_by(int x, int slack, int r, int *left, int *right)
+{
+    return doorway(x/WALLS_SQUARE, r, left, right) || doorway((x+slack)/WALLS_SQUARE, r, left, right) || (x >= slack && doorway((x-slack)/WALLS_SQUARE, r, left, right));
+}
+int wall_beside(int x, int y, int up)
+{
+    enum { DOOR = 46 };                         /* (how tall the open part of one is) */
+    int c = x/WALLS_SQUARE, r = y/WALLS_SQUARE, left, right;
+    if (wall_at(c, r) && down[r][c] && (!wall_at(c-1, r) || !wall_at(c-2, r)) && (!wall_at(c+1, r) || !wall_at(c+2, r))) return 1;
+    return up > DOOR && r > 0 && (doorway_by(x, SIGHT_CELL, r, &left, &right) || doorway_by(x, SIGHT_CELL, r-1, &left, &right));
 }
 void walls_posts(const LightPost *p, int count) { post = p; posts = count; }
 
@@ -37,10 +68,24 @@ static int clear(float x0, float y0, float x1, float y1)
     return 1;
 }
 
-/* What the walls let the light reach. What is drawn on a wall's squares stands at the wall's foot: its face is lit from the front, not from behind. */
+/* How much of a flame (its middle and its edges: FROM) reaches PX, PY, in 255ths. What is drawn on a wall's squares stands at the wall's foot: its face is lit from the
+ * front, not from behind. */
+enum { TALL = 2, THICK = 3, RAYS = 5 };
+static uint8_t reaches(const float from[RAYS][2], int px, int py, int tall)
+{
+    int r = py/WALLS_SQUARE, c = px/WALLS_SQUARE, sum = 0;
+    if (wall_at(c, r)) {
+        for (int up = 0; up < tall && wall_at(c, r); up++) r++;
+        if (wall_at(c, r)) return 0;
+        py = r*WALLS_SQUARE + 1;
+    }
+    for (int k = 0; k < RAYS; k++) sum += clear(from[k][0], from[k][1], (float)px+.5f, (float)py+.5f);
+    return (uint8_t)(sum*255/RAYS);
+}
+
+/* What the walls let the light reach. */
 static void look(LightSight *s)
 {
-    enum { TALL = 2, RAYS = 5 };
     static const float round[RAYS][2] = {{0,0}, {4,0}, {-4,0}, {0,4}, {0,-4}};      /* (a flame has a size: the edge of the dark is soft) */
     float from[RAYS][2];
     for (int k = 0; k < RAYS; k++) {
@@ -50,18 +95,27 @@ static void look(LightSight *s)
     int near_by = 0, c0 = s->ox/WALLS_SQUARE, r0 = s->oy/WALLS_SQUARE, side = 2*s->reach/WALLS_SQUARE + 2;
     for (int r = r0; r <= r0+side && !near_by; r++) for (int c = c0; c <= c0+side; c++) near_by |= wall_at(c, r);
     s->whole = !near_by;
-    if (!near_by) { memset(s->see, 255, sizeof s->see); return; }
+    if (!near_by) { memset(s->see, 255, sizeof s->see); memset(s->beside, 255, sizeof s->beside); return; }
     for (int j = 0; j < s->n; j++) for (int i = 0; i < s->n; i++) {
-        int px = s->ox + i*SIGHT_CELL, py = s->oy + j*SIGHT_CELL, sum = 0, base = py/WALLS_SQUARE, c = px/WALLS_SQUARE;
-        s->see[j][i] = 0;
+        int px = s->ox + i*SIGHT_CELL, py = s->oy + j*SIGHT_CELL, r = py/WALLS_SQUARE, c = px/WALLS_SQUARE;
+        s->see[j][i] = s->beside[j][i] = 0;
         if (px < 0 || py < 0 || (px-s->x)*(px-s->x) + (py-s->y)*(py-s->y) > (s->reach+8)*(s->reach+8)) continue;
-        if (wall_at(c, base)) {
-            for (int up = 0; up < TALL && wall_at(c, base); up++) base++;
-            if (wall_at(c, base)) continue;
-            py = base*WALLS_SQUARE + 1;
+        s->see[j][i] = s->beside[j][i] = reaches(from, px, py, TALL);
+        if (r >= WALLS_ROWS || c >= WALLS_COLUMNS) continue;
+        if (!down[r][c]) {
+            enum { HIGH = 7 };
+            for (int k = 0, left, right; k < HIGH; k++) if (r+k < WALLS_ROWS && doorway_by(px, 2*SIGHT_CELL, r+k, &left, &right)) {
+                uint8_t a = reaches(from, left*WALLS_SQUARE + WALLS_SQUARE/2, (r+k)*WALLS_SQUARE, TALL), b = reaches(from, right*WALLS_SQUARE + WALLS_SQUARE/2, (r+k)*WALLS_SQUARE, TALL);
+                s->beside[j][i] = a < b ? a : b;
+                break;
+            }
+            continue;
         }
-        for (int k = 0; k < RAYS; k++) sum += clear(from[k][0], from[k][1], (float)px+.5f, (float)py+.5f);
-        s->see[j][i] = (uint8_t)(sum*255/RAYS);
+        /* (where a wall seen from the front meets it, that one is drawn over the squares behind it: no light comes past there) */
+        int step = px < s->x ? 1 : -1, side = c+step;
+        while (side != c+THICK*step && wall_at(side, r)) side += step;
+        int met = s->y < py && !wall_at(side, r) && (wall_at(side, r+1) || wall_at(side, r+2));
+        s->beside[j][i] = met ? 0 : reaches(from, step > 0 ? side*WALLS_SQUARE + 1 : (side+1)*WALLS_SQUARE - 2, py, TALL+1);
     }
 }
 
@@ -86,6 +140,7 @@ static void stand_in(LightSight *s, const LightPost *p)
         float dark = p->deep*in*in*(3-2*in)*(1 - past/(half + (float)p->length));
         if (past < half) dark *= past/half;
         s->see[j][i] = (uint8_t)((float)s->see[j][i]*(1-dark));
+        s->beside[j][i] = (uint8_t)((float)s->beside[j][i]*(1-dark));
         s->whole = 0;
     }
 }

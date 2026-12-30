@@ -19,29 +19,45 @@ int main(void)
     for (int c = 30; c <= 50; c++) if (c != 40) at(c, 37, WALL);
     walls_now(squares, NULL);
     const LightSight *s = walls_sight(X, Y, REACH);
-    assert(s && sight_at(s, X+20, Y) == 255 && sight_at(s, X, Y-90) == 255);        /* (this side; and through the gap) */
-    assert(sight_at(s, X+48, Y-90) == 0 && sight_at(s, X-48, Y-90) == 0);
-    assert(sight_at(s, mid(43), mid(37)) == 255);                   /* (the wall's face, seen from the front) */
+    assert(s && sight_at(s, s->see, X+20, Y) == 255 && sight_at(s, s->see, X, Y-90) == 255);        /* (this side; and through the gap) */
+    assert(sight_at(s, s->see, X+48, Y-90) == 0 && sight_at(s, s->see, X-48, Y-90) == 0);
+    assert(sight_at(s, s->see, mid(43), mid(37)) == 255);                   /* (the wall's face, seen from the front) */
     assert(sight_of(s, X+48, Y-90, 60) == 255);                     /* (a tall thing whose foot is on this side) */
-    assert(sight_at(s, X+3*REACH, Y) == 0);
+    assert(sight_at(s, s->see, X+3*REACH, Y) == 0);
     assert(walls_sight(X, Y, REACH) == s);                          /* (kept) */
 
     /* from behind, the face stays dark */
     s = walls_sight(mid(43), mid(35), REACH);
-    assert(s && sight_at(s, mid(43), mid(37)) == 0 && sight_at(s, mid(43), mid(39)) == 0);
+    assert(s && sight_at(s, s->see, mid(43), mid(37)) == 0 && sight_at(s, s->see, mid(43), mid(39)) == 0);
 
     /* the gap is shut: a door; somebody's step is no wall, nor is a chair */
     at(40, 37, WALL); at(41, 39, SOMEBODY | TAKEN); at(42, 39, TAKEN);
     walls_now(squares, NULL);
     s = walls_sight(X, Y, REACH);
-    assert(s && sight_at(s, X, Y-90) == 0 && sight_at(s, mid(44), mid(38)) == 255);
+    assert(s && sight_at(s, s->see, X, Y-90) == 0 && sight_at(s, s->see, mid(44), mid(38)) == 255);
     at(40, 37, 0);
     walls_now(squares, NULL);
-    assert(sight_at(walls_sight(X, Y, REACH), X, Y-90) == 255);
+    assert(sight_of(walls_sight(X, Y, REACH), X, Y-90, 0) == 255);
 
     /* a torch on the wall burns before it */
     s = walls_sight(mid(45), mid(37), REACH);
-    assert(s && s->y > 38*16 && sight_at(s, mid(45), mid(39)) == 255 && sight_at(s, mid(45), mid(35)) == 0);
+    assert(s && s->y > 38*16 && sight_at(s, s->see, mid(45), mid(39)) == 255 && sight_at(s, s->see, mid(45), mid(35)) == 0);
+
+    /* a wall two squares thick that runs down the map is lit as the ground on the light's side of it, and what shows of the ground behind it is dark */
+    memset(squares, 0, sizeof squares);
+    for (int r = 34; r <= 46; r++) { at(43, r, WALL); at(44, r, WALL); }
+    walls_now(squares, NULL);
+    s = walls_sight(X, Y, REACH);
+    assert(s && sight_of(s, mid(43), Y, WALL_BESIDE) == 255 && sight_of(s, mid(44), Y, WALL_BESIDE) == 255 && sight_of(s, mid(45), Y, 0) == 0);
+    assert(wall_beside(mid(43), Y, 20) && !wall_beside(X, Y, 20) && !wall_beside(X, Y, 90));
+
+    /* the wall over a doorway is lit from the front, and not by what shines through the door from behind */
+    memset(squares, 0, sizeof squares);
+    for (int c = 30; c <= 50; c++) if (c != 40) at(c, 37, WALL);
+    walls_now(squares, NULL);
+    assert(wall_beside(X, mid(37), 60) && !wall_beside(X, mid(37), 30) && !wall_beside(mid(44), mid(37), 60));
+    assert(sight_of(walls_sight(X, Y, REACH), X, mid(37)-60, WALL_BESIDE) == 255);
+    assert(sight_of(walls_sight(X, mid(33), REACH), X, mid(37)-60, WALL_BESIDE) == 0);
 
     /* a tree's square is no wall */
     memset(squares, 0, sizeof squares);
@@ -53,9 +69,9 @@ int main(void)
     LightPost posts[2] = {{X+40, Y, 5, 72, .6f}, {X+2, Y, 5, 72, .6f}};
     walls_posts(posts, 2);
     s = walls_sight(X, Y, REACH);
-    assert(s && sight_at(s, X+20, Y) == 255 && sight_at(s, X-40, Y) == 255 && sight_at(s, X+40, Y+40) == 255);
-    assert(sight_at(s, X+52, Y) < 160 && sight_at(s, X+52, Y) > 60 && sight_at(s, X+100, Y) > sight_at(s, X+60, Y));
-    assert(sight_at(s, X+118, Y) > 230);
+    assert(s && sight_at(s, s->see, X+20, Y) == 255 && sight_at(s, s->see, X-40, Y) == 255 && sight_at(s, s->see, X+40, Y+40) == 255);
+    assert(sight_at(s, s->see, X+52, Y) < 160 && sight_at(s, s->see, X+52, Y) > 60 && sight_at(s, s->see, X+100, Y) > sight_at(s, s->see, X+60, Y));
+    assert(sight_at(s, s->see, X+118, Y) > 230);
     walls_posts(posts+1, 1);
     assert(!walls_sight(X, Y, REACH));
 

@@ -19,7 +19,7 @@ static const float RANGE = .7f;                 /* (a change goes from exp(-RANG
 
 /* ------------------------------------------------------------------ the area as it is drawn */
 
-typedef struct { unsigned w, h; int dx, dy; uint8_t *dots; int tried, water, fire, face, stands; } Art;      /* (WATER: 1 + what water_in says; FIRE too) */
+typedef struct { unsigned w, h; int dx, dy; uint8_t *dots; int tried, water, fire, face, side, stands; } Art;      /* (WATER: 1 + what water_in says; FIRE too) */
 typedef struct {
     int sequel;
     unsigned region;
@@ -183,7 +183,7 @@ static void put(const Area *a, Planes *m, const Art *art, int x0, int y0, int mi
 {
     if (!art->dots) return;
     int bottom = lowest(art, -1), feet = layer == THINGS ? y0+bottom+1 : 0, up = 0;
-    if (feet && !art->face) {
+    if (feet && !art->face && !art->side) {
         int before = 0;                         /* (a wall or a doorway is behind it) */
         for (int k = 1; k < 4 && !up; k++) up = under(a, x0 + (int)art->w*k/4, feet-1);
         for (int back = 1; back <= 2 && back*SQUARE < bottom; back++) before |= under(a, x0 + (int)art->w/2, feet-1 - back*SQUARE);
@@ -196,7 +196,7 @@ static void put(const Area *a, Planes *m, const Art *art, int x0, int y0, int mi
         uint8_t n = art->dots[r*(int)art->w + (mirrored ? (int)art->w-1-c : c)];
         if (!n || x < 0 || y < 0 || x >= W || y >= H) continue;
         m->number[layer][y][x] = n;
-        m->foot[y][x] = (uint8_t)(!feet || foot <= y ? 0 : foot-y > 255 ? 255 : foot-y);
+        m->foot[y][x] = (uint8_t)(!feet ? 0 : art->side ? WALL_BESIDE : foot <= y ? 0 : foot-y >= WALL_BESIDE ? WALL_BESIDE-1 : foot-y);
         if (layer == GROUND) m->number[THINGS][y][x] = 0;
         int wet = art->water && like(a->color[n], art->water-1);
         m->is[y][x] = wet ? IS_WATER : layer == THINGS && m->is[y][x] & (IS_WATER | OVER_WATER) ? OVER_WATER : 0;
@@ -267,6 +267,7 @@ static int draw_area(Area *a, Planes *m)
                     art->water = 1+water_in(a, 1, u16(o.data+12));
                     art->fire = 1+fire_in(a->sequel, u16(o.data+12));
                     art->face = sun_wall(p->object) == SUN_FACE;
+                    art->side = sun_wall(p->object) == SUN_SIDE;
                     art->stands = sun_casts(u16(o.data+12)) != 0;
                     if (a->posts) note_post(a->posts, p->object, u16(o.data+12), art);
                     if (a->sun) sun_kind(a->sun, p->object, u16(o.data+12), art->dots, (int)art->w, (int)art->h, art->dx, art->dy);
