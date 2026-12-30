@@ -731,7 +731,7 @@ static void draw_look(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
              * Never move those pixels with the enlarged frame. */
             if ((sx<6 || sx>=86) && (sy<6 || sy>=71) && !stone[sy*92+sx]) continue;
             if (!mask[at]) continue;
-            colour=(unsigned)own_ink((unsigned)at,live[at]);
+            colour=(unsigned)own_ink_in(live,(unsigned)at);
             /* Keep only the letters of a moved row or of one reaching
              * into the original bevel. Continue the stone behind them.
              * A long name's last letter stays with the name: the bevel,
@@ -1015,7 +1015,7 @@ static void keep_inventory(const uint8_t *live)
 {
     if (shows_last_box(live)) return;
     uint8_t *frame=back_history[back_newest=(back_newest+1)%BACK_HISTORY];
-    memcpy(frame,live,320*200);
+    own_keep(frame,live);
     int ink=!wide_shop_ready() && conversation_art_load(sequel,g_game->tsr_cs!=0) ? inventory_sheet_ink(live) : -1;
     if (ink>=0) for (int n=0;n<7;n++) {
         if (weapon_names[n].window!=inventory_window) continue;
@@ -1030,7 +1030,7 @@ static void keep_inventory(const uint8_t *live)
             memcpy(frame+(y+j)*320,weapon_names[n].under[j],width<48?width:48);
     }
     if (back_count<BACK_HISTORY) back_count++;
-    memcpy(inventory_back,frame,sizeof inventory_back);
+    own_keep(inventory_back,frame);
     have_inventory_back=1;
     back_item=0;
 }
@@ -1055,7 +1055,7 @@ static void choose_back(const uint8_t *live)
                 same+=frame[y*320+x]==live[y*320+x];
             }
         if (all && same*10<all*6) {
-            memcpy(inventory_back,frame,sizeof inventory_back);
+            own_keep(inventory_back,frame);
             return;
         }
     }
@@ -1103,7 +1103,7 @@ static void paint_overlays(uint32_t *dst,const uint32_t *palette,const uint8_t *
         for (int y=b.y;y<b.y+b.h;y++) for (int x=b.x;x<b.x+b.w;x++) {
             int i=y*320+x;
             if (!state[i]) continue;
-            uint32_t c=palette[own_ink((unsigned)i,live[i])];
+            uint32_t c=palette[own_ink_in(live,(unsigned)i)];
             for (int dy=0;dy<WINDOW_SCALE;dy++) for (int dx=0;dx<WINDOW_SCALE;dx++) {
                 uint32_t *out=&dst[(d.y+(y-b.y)*WINDOW_SCALE+dy)*1920+d.x+(x-b.x)*WINDOW_SCALE+dx];
                 *out=state[i]==2 ? 0xff000000|((*out>>1)&0x7f7f7f) : c;
@@ -1640,7 +1640,7 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
         for (int y=0;y<ITEM_PIC;y++) for (int x=0;x<ITEM_PIC;x++)
 {
             unsigned at=(unsigned)((item_box.y+ITEM_PIC_Y+y)*320+item_box.x+ITEM_PIC_X+x);
-            item_pic[y*ITEM_PIC+x]=(uint16_t)own_ink(at,src[at]);
+            item_pic[y*ITEM_PIC+x]=(uint16_t)own_ink_in(src,at);
         }
         /* (a short picture, as the armour pieces', has its box's first line
          * printed under it within the square: the picture stops above it) */
@@ -1663,7 +1663,7 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
         if (k==1 && (box_showing_info || !item_power_shown(src,g))) continue;
         for (int y=0;y<d.h;y++) for (int x=0;x<d.w;x++) {
             unsigned at=(unsigned)((g.y+y*g.h/d.h)*320+g.x+x*g.w/d.w);
-            dst[(d.y+y)*WIDE_OUTPUT_W+d.x+x]=palette[own_ink(at,src[at])];
+            dst[(d.y+y)*WIDE_OUTPUT_W+d.x+x]=palette[own_ink_in(src,at)];
         }
     }
     /* The rows: the value, the material, the damage, hit and the other
@@ -1898,7 +1898,7 @@ static int party_line_dot(const uint32_t *palette,const uint8_t *from,unsigned o
     int x=(int)(offset%320), y=(int)(offset/320);
     for (int j=y-1;j<=y+1;j++) for (int i=x-1;i<=x+1;i++) {
         if (i<0 || j<0 || i>=55 || j>199) continue;
-        uint32_t c=palette[own_ink((unsigned)(j*320+i),from[j*320+i])];
+        uint32_t c=palette[own_ink_in(from,(unsigned)(j*320+i))];
         if (((c>>16)&255)>=0xa0 || ((c>>8)&255)>=0xa0 || (c&255)>=0xa0) return 1;
     }
     return 0;
@@ -1958,12 +1958,12 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
         if (base_id==INVENTORY_WINDOW && clean) {
             if (pending_count==2) {
                 keep_inventory(pending[0]);
-                memcpy(pending[0],pending[1],320*200);
-                memcpy(pending[1],live,320*200);
-            } else memcpy(pending[pending_count++],live,320*200);
+                own_keep(pending[0],pending[1]);
+                own_keep(pending[1],live);
+            } else own_keep(pending[pending_count++],live);
         } else pending_count=0;
         if (item && clean) {
-            memcpy(item_back,live,sizeof item_back);
+            own_keep(item_back,live);
             have_item_back=1;
             if (item_window!=back_item || memcmp(&item_box,&back_box,sizeof item_box)) choose_back(live);
         }
@@ -2013,7 +2013,7 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
                  * original screen's bottom border into the extended frame. */
                 if (inventory && r.guest.x==0 && r.guest.y==184 &&
                     (inventory_background_pixel(offset,from[offset]) || !party_line_dot(palette,from,offset))) continue;
-                out[col]=palette[own_ink(offset,from[offset])];
+                out[col]=palette[own_ink_in(from,offset)];
             }
         }
     }
