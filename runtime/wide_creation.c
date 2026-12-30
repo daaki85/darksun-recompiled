@@ -202,6 +202,10 @@ static const CreationEntry *shown[3], *race_shown;
 static uint64_t pick_seen, shape_at;   /* (and when the drawing began to learn its outline) */
 enum { REFUSED_MS = 2500 };   /* (how long the note on a refused spell stays) */
 enum { PICK_HOLD_MS = 250, PICK_HOLD_BUSY_MS = 5000, PICK_SETTLE_MS = 600, PICK_SHAPE_MS = 400 };
+/* The board's own window has closed and the board is back on the game's screen: from the next picture taken of that
+ * screen on (wide_creation_published) the board is shown, at once. */
+static volatile int own_closed;
+static volatile int pick_listed;   /* (the window is in the game's list, as of the last picture taken) */
 static int nshown;
 /* The pick buttons under the parchment (SPELLS, PSIONICS, WEAPONS): which the character being made
  * has picks of. */
@@ -397,6 +401,7 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
         was_creating = creating;
     }
     uint64_t now = SDL_GetTicks64();
+    if (own_closed) picking = 1;                  /* (till the next picture of the screen, which has the board) */
     if (picking) pick_seen = now;
     else if (creating && pick_seen && now - pick_seen < (replaying() ? PICK_HOLD_BUSY_MS : PICK_HOLD_MS)) picking = 1;   /* (the last box) */
     load_index();
@@ -554,11 +559,12 @@ static void board_keep(void)
     vga_keep();
 }
 
+static PanelRect shown_box;
 static WindowStack pick_stack(void)
 {
     /* (no shadow margin: round the window it holds the board's own pixels under the game's
      * small shadow, which the board behind, darkened, already shows) */
-    WindowStack stack = { .boxes = { pick_box }, .bare = { 1 }, .count = 1 };
+    WindowStack stack = { .boxes = { shown_box }, .bare = { 1 }, .count = 1 };
     return stack;
 }
 
@@ -616,7 +622,7 @@ static unsigned pick_icon(int kind, int n)
     return (kind == PICK_POWERS ? (sequel ? 21235 : 3000) : 21000) + (unsigned)n;
 }
 
-static void draw_pick_note(uint32_t *dst, const uint32_t *pal, const char *text);
+static void draw_learning(uint32_t *dst, const uint32_t *pal, int kind, int n, int all);
 static void draw_refused(uint32_t *dst, const uint32_t *pal);
 
 /* The level of the spells on the page of the board's own window (0: none found): the level most of the spells
@@ -635,6 +641,7 @@ static int shown_page(const uint8_t *live)
 /* The board's own spells window has just opened and is still being turned from its highest level to the turn's:
  * what the player saw last stays, and no press is taken (each pick flashed LEVEL 4, whose spells were learned and
  * forgotten, 27 December 2026). Five seconds at most: past them the window is the player's as it is. */
+enum { SHOW_STILL_MS = 100 };   /* (a window's picture this long unchanged is drawn whole; at 50 its unfilled "XXXXX" still showed) */
 static int page_turning(void)
 {
     return own_window && page_check && SDL_GetTicks64() - page_check_at < 5000;
@@ -682,7 +689,16 @@ static void pick_autoclick(const uint8_t *live)
         return;
     }
     /* (still only once settled: a highlight that changes every other picture never is) */
-    if (now - still_since < 300) return;
+    if (now - still_since < 300) {
+        /* (the board's own window already at its turn's level, as every new preserver's of Shattered Lands with one
+         * level of spells: shown as soon as it is drawn) */
+        static uint32_t looked;
+        if (own_window && page_check && !page_at && now - still_since >= SHOW_STILL_MS && sum != looked) {
+            looked = sum;
+            if (shown_page(live) == board_cap) { page_check = 0; page_ready = 1; }
+        }
+        return;
+    }
     moving_since = 0;
     int cx, cy;
     if (own_window) {                    /* (the board's own window: the player's; only its page) */
@@ -786,28 +802,102 @@ int wide_creation_autoclick(int *x, int *y, int *press)
     return 1;
 }
 
-/* The board's own window as the player last saw it, without the pointer: a tenth of a second old at least, since the
- * game takes the window down and puts it up again between two picks. */
-static uint8_t held[64000], held_next[64000];
-static int have_held;
-static uint64_t held_at;
+/* The pick window as the player is shown it: the game's screen, but not while the game is at work on it. The game draws a
+ * window, takes it away and puts back what was under it (the window itself under its question, the board under the
+ * window) in several steps, and each step was a picture on the wide screen: the board's parchment and words in pieces
+ * inside the window, and once it was closed the board itself at the window's size (Daaki's recording, 30 December
+ * 2026). So a picture that differs much from the one shown, or has the board coming through, waits until it has stood
+ * still for a moment; until then the window stays as it was, and before its first one the board does. */
+enum { SHOW_GONE_MS = PICK_HOLD_MS, SHOW_WAIT_MS = 1000 };
+static uint8_t window_shown[64000];
+static int have_shown;
+static unsigned shown_id;
 
-static void hold_window(const uint8_t *live, const uint8_t *pointer, uint64_t now)
+/* LIVE looked at, BEHIND the board under the window: takes it for the picture shown if it is a window's whole one. */
+static void show_window(const uint8_t *live, const uint8_t *pointer, const uint8_t *behind, int listed, uint64_t now)
 {
-    if (have_held && now - held_at < 100) return;
-    if (have_held) memcpy(held, held_next, sizeof held);
-    for (int i = 0; i < 64000; i++)
-        if (!pointer[i] || !have_held) held_next[i] = live[i];
-    if (!have_held) memcpy(held, held_next, sizeof held);
-    have_held = 1;
-    held_at = now;
+    static uint8_t last[64000];
+    static uint64_t still_since, waiting_since;
+    PanelRect b = pick_box;
+    int fresh = !have_shown || memcmp(&shown_box, &b, sizeof b) || shown_id != pick_id;
+    int area = b.w*b.h, moved = 0, other = 0, board = 0, through = 0;
+    for (int y = b.y; y < b.y + b.h; y++)
+        for (int x = b.x; x < b.x + b.w; x++) {
+            int i = y*320 + x;
+            if (pointer[i]) continue;
+            moved += live[i] != last[i];
+            board += live[i] == behind[i];
+            if (fresh || live[i] == window_shown[i]) continue;
+            other++;
+            through += live[i] == behind[i];
+        }
+    memcpy(last, live, sizeof last);
+    if (moved) still_since = now;
+    if (!fresh && listed && 25*other <= area && 100*through <= area) {      /* (a word, a lit button or icon) */
+        waiting_since = 0;
+        for (int i = 0; i < 64000; i++) if (!pointer[i]) window_shown[i] = live[i];
+        return;
+    }
+    if (5*board >= 3*area) { waiting_since = 0; return; }                   /* (the board: no window at all) */
+    if (!waiting_since) waiting_since = still_since = now;
+    /* (out of the list the window is most likely going; never still, as with something lit and unlit, not for ever) */
+    if (now - still_since < (listed ? SHOW_STILL_MS : SHOW_GONE_MS) && (!listed || now - waiting_since < SHOW_WAIT_MS)) return;
+    waiting_since = 0;
+    memcpy(window_shown, live, sizeof window_shown);
+    shown_box = b;
+    shown_id = pick_id;
+    have_shown = 1;
+}
+
+/* DONE's window is on the game's screen for some pictures before it is found in the game's list, and was drawn small on the
+ * bright board. No click on the board changes so much of it at once: STEADY, the board before, stays for a tenth of a second,
+ * by when the window is found. */
+enum { COMING_MS = 100, LEAVING_MS = 300 };
+static uint8_t steady[64000];
+static int have_steady;
+static int window_coming(const uint8_t *live, const uint8_t *pointer, uint64_t now)
+{
+    static uint64_t since;
+    int other = 0;
+    for (int i = 0; have_steady && i < 64000; i++) other += !pointer[i] && live[i] != steady[i];
+    if (100*other <= 15*64000) since = 0;
+    else if (!since) since = now;
+    if (since && now - since < COMING_MS) return 1;
+    for (int i = 0; i < 64000; i++) if (!have_steady || !pointer[i]) steady[i] = live[i];
+    have_steady = 1;
+    since = 0;
+    return 0;
+}
+
+static int shows_board(const uint8_t *live);
+int wide_creation_leaving(const uint32_t *pal, const uint8_t *live)
+{
+    static uint64_t shown_at;
+    static uint32_t shown_pal[256];
+    uint64_t now = SDL_GetTicks64();
+    if (active || picking) {
+        shown_at = now;
+        memcpy(shown_pal, pal, sizeof shown_pal);
+        return 0;
+    }
+    have_steady = 0;
+    if (shown_at && now - shown_at < LEAVING_MS && !memcmp(shown_pal, pal, sizeof shown_pal) && shows_board(live)) return 1;
+    shown_at = 0;
+    return 0;
+}
+
+/* The board under a pick window */
+static void pick_behind(uint8_t *behind)
+{
+    for (int i = 0; i < 64000; i++) behind[i] = own_window && !opened_pointer[i] ? opened[i] : before[i];
 }
 
 int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
 {
+    static uint8_t behind[64000];
     if (!picking) {
         shape_at = 0;
-        have_held = 0;
+        have_shown = 0;
         /* Two pictures a tenth of a second apart: a window can open a frame or two before the
          * sheet's reading sees it, and the older one still has the board alone. */
         uint64_t now = SDL_GetTicks64();
@@ -822,12 +912,18 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
             newer_at = now;
             have_before = 1;
         }
+        /* (its own window is on its way, on the game's screen before it is in the game's list: the board as it was) */
+        if (active && own_window) { pick_behind(behind); return draw_board(dst, pal, behind, NULL); }
+        if (active && window_coming(live, pointer, now)) return draw_board(dst, pal, steady, NULL);
         return active && draw_board(dst, pal, live, pointer);
     }
+    have_steady = 0;
     /* Spells, powers or weapon specs for a new character: the board behind, darkened, and the
      * window over it at 5x, where the game puts it (pick_stack). */
-    static uint8_t behind[64000];
-    for (int i = 0; i < 64000; i++) behind[i] = own_window && !opened_pointer[i] ? opened[i] : before[i];
+    pick_behind(behind);
+    uint64_t now = SDL_GetTicks64();
+    pick_autoclick(live);
+    if (!page_turning()) show_window(live, pointer, behind, pick_listed && !own_closed, now);
     const uint8_t *board = have_before ? behind : live;
     if (!(have_before ? before_board : active) || !draw_board(dst, pal, board, NULL)) {
         unsigned edge = board[0]==board[319] && board[0]==board[63680] && board[0]==board[63999] ? board[0] : 0;
@@ -838,47 +934,34 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
                 for (int x = 0; x < WINDOW_SCALE; x++) at[y*WIDE_OUTPUT_W + x] = pal[own_ink((unsigned)i, board[i])];
         }
     }
+    if (!have_shown && !autopicking()) return 1;       /* (no window to show yet: the board, not darkened) */
     for (int i = 0; i < WIDE_OUTPUT_W*WIDE_OUTPUT_H; i++) dst[i] = 0xff000000 | ((dst[i] >> 1) & 0x007f7f7f);
     /* Its box, less what still shows the board from its edges in (its cut corners) */
     static uint8_t mask[64000];
     static uint16_t under[64000];
     for (int i = 0; i < 64000; i++) under[i] = pointer[i] ? 0xffff : behind[i];
-    pick_autoclick(live);
     if (autopicking()) {
         int kind = auto_kind();
-        char note[48];
-        snprintf(note, sizeof note, "Learning %s %d of %d", kind == PICK_POWERS ? "power" : "spell",
-                 auto_next[kind] < kept_n[kind] ? auto_next[kind] + 1 : kept_n[kind], kept_n[kind]);
-        draw_pick_note(dst, pal, note);
+        draw_learning(dst, pal, kind, auto_next[kind] < kept_n[kind] ? auto_next[kind] + 1 : kept_n[kind], kept_n[kind]);
         return 1;
     }
-    uint64_t now = SDL_GetTicks64();
-    if (page_turning()) {
-        static uint8_t still[64000];
-        if (!have_held) {                      /* (the first window: the darkened board until it is ready) */
-            memset(mask, 0, sizeof mask);
-            window_paint(dst, pal, live, mask);
-            return 1;
-        }
-        for (int i = 0; i < 64000; i++) still[i] = pointer[i] ? live[i] : held[i];
-        live = still;
-    } else if (own_window && pick_id == 17500) hold_window(live, pointer, now);
+    live = window_shown;
     WindowStack stack = pick_stack();
     /* (the mod's own two are whole rectangles: black at their edge over a black letter of the board is no cut corner,
      * and the species enemy's window showed a hole there, 28 December 2026) */
-    int whole = pick_id == 3021 || pick_id == 3090;
+    int whole = shown_id == 3021 || shown_id == 3090;
     window_mask(&stack, live, have_before && !whole ? under : NULL, NULL, mask);
     /* The window's outline, from its first moments: after each pick the game redraws the box's
      * cut corners (beside its rollers) in other colours, a few pixels of the board that then showed
      * as blocks of colour beside the large window. The outline never changes while it is up. */
     static uint8_t shape[64000];
     static PanelRect shape_box;
-    if (!shape_at || memcmp(&shape_box, &pick_box, sizeof pick_box)) {
+    if (!shape_at || memcmp(&shape_box, &shown_box, sizeof shown_box)) {
         memset(shape, 0, sizeof shape);
-        shape_box = pick_box;
+        shape_box = shown_box;
         shape_at = now;
     }
-    window_outline(shape, mask, &pick_box, &shape_at, now, PICK_SHAPE_MS);
+    window_outline(shape, mask, &shown_box, &shape_at, now, PICK_SHAPE_MS);
     window_paint(dst, pal, live, mask);
     if (own_window && refused_at && now - refused_at < REFUSED_MS) draw_refused(dst, pal);
     return 1;
@@ -891,7 +974,7 @@ int wide_creation_draw(uint32_t *dst, const uint32_t *pal, const uint8_t *live, 
 static const char *const pick_labels[PICK_KINDS] = { "SPELLS", "PSIONICS", "WEAPONS" };
 enum { PICK_BUTTON_Y = 240, PICK_BUTTON_H = 15, PICK_BUTTON_PAD = 4, PICK_BUTTON_GAP = 2,
        PICK_INK_TOP = 3,     /* (STORE's letters: 3 texels under its top edge, 7 tall) */
-       LABEL_MAX = 96 };
+       LABEL_MAX = 200 };
 static struct { int x, w; } pick_buttons[PICK_KINDS];
 
 /* LABEL's letters, one per texel: MASK row by row, WIDTH texels a row (at most LABEL_MAX), 7 rows */
@@ -1065,13 +1148,21 @@ static void draw_slip(uint32_t *dst, const uint32_t *pal, const char *text, int 
     parchment_text(dst, r, text, ink_for(), 4);
 }
 
-/* ... over the darkened board, while DONE learns the board's picks */
-static void draw_pick_note(uint32_t *dst, const uint32_t *pal, const char *text)
+/* While DONE learns the board's picks, over the darkened board: how far it is, carved as the pick buttons are and in
+ * their row, whose place it takes, against the parchment's right edge. (It was a slip of parchment in the middle of the
+ * board, over the die and the lists: "out of place", Daaki, 30 December 2026.) As wide as its last count needs. */
+static void draw_learning(uint32_t *dst, const uint32_t *pal, int kind, int n, int all)
 {
-    draw_slip(dst, pal, text, 165, 135, 150);
+    uint8_t mask[7*LABEL_MAX];
+    char text[40];
+    const char *what = kind == PICK_POWERS ? "POWER" : "SPELL";
+    snprintf(text, sizeof text, "LEARNING %s %d OF %d", what, all, all);
+    int w = label_mask(text, mask) + 1 + 2*PICK_BUTTON_PAD;
+    snprintf(text, sizeof text, "LEARNING %s %d OF %d", what, n, all);
+    carved_button(dst, pal, CREATION_PATCH_X + CREATION_PATCH_W - w, PICK_BUTTON_Y, w, text, 0);
 }
 
-/* ... and in the spells window, over its own words under the spells: the level to pick from first, for a spell refused */
+/* A slip in the spells window, over its own words under the spells: the level to pick from first, for a spell refused */
 static void draw_refused(uint32_t *dst, const uint32_t *pal)
 {
     static const char *const nth[PICK_LEVELS] = { "1ST", "2ND", "3RD", "4TH" };
@@ -1131,7 +1222,7 @@ static int draw_board(uint32_t *dst, const uint32_t *pal, const uint8_t *live, c
             unsigned at = (unsigned)(sy*90 + sx);
             if (patch[at]) texel(dst, CREATION_PATCH_X + tx, CREATION_PATCH_Y + ty, pal[own_art_ink(patch, 90, 125, at)]);
         }
-    draw_pick_buttons(dst, pal, pointer && have_before ? newer : live);
+    if (!picking || !autopicking()) draw_pick_buttons(dst, pal, pointer && have_before ? newer : live);   /* (else draw_learning's place) */
     if (!nshown && !picked && !race_shown) return 1;
     int left = (CREATION_PATCH_X + 8)*CREATION_SCALE, width = (CREATION_PATCH_W - 16)*CREATION_SCALE;
     int top = (CREATION_PATCH_Y + 10)*CREATION_SCALE;
@@ -1239,7 +1330,7 @@ int wide_creation_press(int wx, int wy, int button)
         if (page_turning()) return 1;
         /* A spell above the turn's level (LEVEL turns to them, to read what they do): the window said it was learned,
          * and the tick below took it back without a word. The row of LEVEL and EXIT stays the game's. */
-        if (button == 1 && have_held && y < pick_box.y + pick_box.h*PICK_ROW_Y/100 && shown_page(held_next) > board_cap) {
+        if (button == 1 && have_shown && y < pick_box.y + pick_box.h*PICK_ROW_Y/100 && shown_page(window_shown) > board_cap) {
             refused_at = SDL_GetTicks64();
             return 1;
         }
@@ -1341,6 +1432,14 @@ static int picks_end(int kind)
     return 0;
 }
 
+/* The board's own windows are over: the game's screen as it was before them, and the board shown again as soon as a
+ * picture has been taken of it */
+static void own_over(void)
+{
+    vga_back();
+    own_closed = 1;
+}
+
 /* PSIONICS: the game's own psionicists' pop-up (PICK A PSIONIC POWER, the level up's: SL 620:57h,
  * the sequel's 688:61h) for the new member's slot, one power a window, with the helper's BOARD_PSI
  * set (the window opens, powers known left out, the discipline button a psionicist's three or the
@@ -1393,8 +1492,7 @@ static void power_tick(CPU *cpu)
     memcpy(cpu->mem + powers_at, kept, 34);
     cpu->mem[disc_shown] = disc_kept;
     memcpy(cpu->mem + shown_at, shown_kept, SHOWN_N);
-    vga_back();
-    own_window = 0;
+    own_over();
 }
 
 /* WEAPONS: the helper's BOARD_WEAPONS (its offset the header's +174, in the helper's segment; 0 or
@@ -1446,8 +1544,7 @@ static void weapon_tick(CPU *cpu)
         memcpy(cpu->mem + who, who_was, sequel ? 9 : 5);
         if (!npicks[k]) cpu->mem[who] = 0;
     }
-    vga_back();
-    own_window = 0;
+    own_over();
 }
 
 static void spell_tick(CPU *cpu)
@@ -1505,8 +1602,7 @@ static void spell_tick(CPU *cpu)
     memcpy(cpu->mem + known_at, known_kept, known_n);
     memcpy(cpu->mem + sheet_at, sheet_kept, sheet_n);
     memcpy(cpu->mem + shown_at, shown_kept, SHOWN_N);
-    vga_back();
-    own_window = 0;
+    own_over();
 }
 
 /* A pick button pressed: its windows. Under them the board is still the game's own, and takes a click made as one window
@@ -1539,6 +1635,25 @@ void wide_creation_tick(CPU *cpu)
     if (named) memcpy(cpu->mem + slot_at, name_was, length);
 }
 
+void wide_creation_published(CPU *cpu)
+{
+    if (own_closed) {
+        own_closed = own_window = picking = 0;
+        pick_seen = 0;
+        return;
+    }
+    if (!own_window && !picking) return;
+    unsigned at = game_ds*16 + (sequel ? 0xa105 : 0xa12f), p = 0, n = 0;
+    if (guest_data(at - 2, 6)) { p = mem_read32(cpu, game_ds, at - game_ds*16); n = mem_read16(cpu, game_ds, at - game_ds*16 - 2); }
+    pick_listed = 0;
+    for (unsigned i = 0; i < n && i < 16 && p && !pick_listed; i++) {
+        unsigned seg = p >> 16, off = p & 65535;
+        if (!guest_data(seg*16 + off, 0xf2) || off > 0xff0e) break;
+        pick_listed = mem_read16(cpu, seg, off + 8) == pick_id;
+        p = mem_read32(cpu, seg, off + 0xee);
+    }
+}
+
 int wide_creation_window(void)
 {
     return own_window;
@@ -1567,7 +1682,7 @@ int wide_creation_pointer_at(int gx, int gy, int *x, int *y)
 
 int wide_creation_pointer_scale(void)
 {
-    if (picking) return WINDOW_SCALE;
+    if (picking && (have_shown || autopicking())) return WINDOW_SCALE;
     return active ? CREATION_SCALE : 5;
 }
 

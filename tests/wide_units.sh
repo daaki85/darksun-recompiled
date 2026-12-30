@@ -94,6 +94,9 @@ cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${P
 # (what dsun.ini keeps of the window: nothing from a run without one)
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/host_display" tests/host_display.c $wide_srcs $sdl_libs
 "$out/host_display"
+# (a pick window on the creation board shown whole or not at all, both games' windows)
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_pick_window" tests/wide_pick_window.c $sdl_libs
+"$out/wide_pick_window"
 # (DONE's search for a pick starts afresh with each board: the real pick_autoclick, icons and a clock of the test's own)
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_done_search" tests/wide_done_search.c $sdl_libs
 "$out/wide_done_search"
