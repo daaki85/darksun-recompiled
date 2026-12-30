@@ -2534,8 +2534,41 @@ static void refresh_buyback(CPU *cpu)
 }
 
 static void walk_beyond(CPU *cpu), pointer_beyond(CPU *cpu), scroll_pass(CPU *cpu), scroll_centre(CPU *cpu);     /* (beyond the game's view: below) */
+
+/* A window doesn't open with an item grabbed. The games open a thing's window on the button's press, and take an item
+ * from a slot on its release: with a slot of the new window under the pointer, the release of the very click that
+ * opened it took the item out (30 December 2026: 4 of 9 openings in a player's film). So a release whose press
+ * opened a window is kept from what lies under it there. Without the wide view too.
+ * event_taken: an event just taken off the game's queue (PORT_WIDE_TEXT 19; AX its kind, 2 the mouse's; at SS:SP the
+ * far pointer to it, at +0Ch what happened: 2 the left button down, 4 up).
+ * mouse_told: a part of a window about to be told what the mouse did on it (PORT_WIDE_TEXT 20; at SS:SP+10h what,
+ * 20h the left button let go; the routine tells nothing for 0). The rest of the release stays the game's: moved or
+ * dropped whole, a right click on the new window's frame no longer closed it. */
+static int press_windows = -1;      /* (how many windows were open at the press; -1: no press waits for its release) */
+static int release_kept;            /* (the last release's press opened a window) */
+static void event_taken(CPU *cpu)
+{
+    if (cpu->ax != 2) return;
+    unsigned off = mem_read16(cpu,cpu->ss,cpu->sp), seg = mem_read16(cpu,cpu->ss,(uint16_t)(cpu->sp+2));
+    unsigned what = mem_read16(cpu,seg,(uint16_t)(off+0x0c));
+    int open = mem_read16(cpu,ds,ravager?0xa103:0xa12d);
+    if (what & 2) { press_windows = open; release_kept = 0; }
+    else if (what & 4) { release_kept = press_windows >= 0 && open > press_windows; press_windows = -1; }
+}
+
+static void mouse_told(CPU *cpu)
+{
+    uint16_t at = (uint16_t)(cpu->sp+0x10);
+    if (release_kept && mem_read16(cpu,cpu->ss,at) == 0x20) mem_write16(cpu,cpu->ss,at,0);
+}
+
 void wide_text_event(CPU *cpu,int kind)
 {
+    if (kind==19 || kind==20) {
+        if (!ds || wide_drawing) return;
+        if (kind==19) event_taken(cpu); else mouse_told(cpu);
+        return;
+    }
     if (!lock) return;
     if (kind==7 && drawing_page) { shelf_read_quote(cpu,ds,ravager,drawing_page); return; }
     if (wide_drawing) return;

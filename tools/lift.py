@@ -307,7 +307,7 @@ def main(argv=None):
     # The shop has an outer event loop and a blocking wait for input.
     shop_waits = {int(a,16): site['name'] for a,site in img.layout.get('int_sites',{}).items()
                   if site.get('name') in ('shop_shine', 'shop_loop')}
-    shelf_draw = None
+    shelf_draw = event_pop = None
     quote_site = None
     sheet_sites = {}
     flight_steps = {}
@@ -385,6 +385,17 @@ def main(argv=None):
                 at = module['seg'] * 16 - module['file'] + overhead
                 if img.mem[at:at+16] == bytes.fromhex('55 8b ec 83 ec 04 16 8d 46 fc 50 16 8d 46 fe 50'):
                     panel_hooks[at] = 18
+        # The games' queue of events, one taken off it (a far pointer to where it goes): a press that opened a window
+        # keeps its release from the slot under it there (event_taken, mouse_told in runtime/wide.c).
+        pop = res_base + (0x349C2 if sequel else 0x2FFAC)
+        code = bytes.fromhex('55 8b ec 1e 06 53 51 52 57 56 9c fa')
+        if img.mem[pop:pop+len(code)] == code:
+            event_pop = pop
+        # The routine that tells a part of a window what the mouse did on it.
+        tell = res_base + (0x2DC35 if sequel else 0x29220)
+        code = bytes.fromhex('55 8b ec 83 ec 1c 8b 56 12 39 26')
+        if img.mem[tell:tell+len(code)] == code:
+            panel_hooks[tell] = 20
         # Both native MORE handlers call these functions through the shop
         # overlay. Resolve them after relocation, including a matched helper.
         prepare_file, draw_file = (0x906D5, 0x908B9) if sequel else (0x8347A, 0x8365D)
@@ -737,10 +748,11 @@ def main(argv=None):
         if quote_site and lin == quote_site[0]:
             mark = f'L_{name}_{quote_site[1]:06X}:;'
             body = body.replace(mark, mark + '\n    port_out8(cpu, PORT_WIDE_TEXT, 7);', 1)
-        if lin == shelf_draw:
-            body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__shelf(CPU *cpu)', 1)
-            body += (f'\nvoid {name}(CPU *cpu) {{ {name}__shelf(cpu); '
-                     'port_out8(cpu, PORT_WIDE_TEXT, 6); }')
+        if lin in (shelf_draw, event_pop):      # (said once it is done, not before)
+            event = 6 if lin == shelf_draw else 19
+            body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__done(CPU *cpu)', 1)
+            body += (f'\nvoid {name}(CPU *cpu) {{ {name}__done(cpu); '
+                     f'port_out8(cpu, PORT_WIDE_TEXT, {event}); }}')
         if lin in syms:
             body = f'/* {syms[lin]["name"]} ({syms[lin]["confidence"]}, OpenDS) */\n' + body
         if lin in far_heap:

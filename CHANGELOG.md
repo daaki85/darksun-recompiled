@@ -57,6 +57,11 @@ place in the party is empty, are gone. **Dev**: `wide_screen_word`, `inventory_l
 **Plainer words in the program's windows and guides.** The picker, the build window, the messages and the player's guide say things in short,
 plain sentences.
 
+**A chest or a rack no longer opens with an item on the pointer** (both games). The games open the window when the mouse button goes down and take
+an item when it comes up. With an item under the pointer in the new window, one click did both: the window opened and the item was already in hand,
+or its coins in the purse. The click that opens a window now takes nothing from it; the next one does. **Dev**: `event_taken` and `mouse_told` in
+`runtime/wide.c` (events 19 and 20 of `tools/lift.py`); `DS_BUILD_CODE` 3, so each game is built again once; `tests/window_release.c`.
+
 ## 0.3.4 alpha (29 December 2026; for Obsidian Edition 3.0.4)
 
 **Night, dusk and lantern light in full color** (both games with the Obsidian Edition, the wide screen). The games' 256 colors leave about 37 of

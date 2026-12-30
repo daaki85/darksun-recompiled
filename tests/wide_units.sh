@@ -72,6 +72,9 @@ cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${P
 "$out/wide_rim_panel"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_rim_aim" tests/wide_rim_aim.c $wide_srcs $sdl_libs
 "$out/wide_rim_aim"
+# (a window that opens under the click doesn't come with an item grabbed)
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/window_release" tests/window_release.c $wide_srcs $sdl_libs
+"$out/window_release"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_edges" tests/wide_edges.c runtime/wide_pointer.c runtime/host_names.c $wide_srcs $sdl_libs
 "$out/wide_edges"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_busy_click" tests/wide_busy_click.c $wide_srcs $sdl_libs

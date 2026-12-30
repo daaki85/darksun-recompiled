@@ -59,8 +59,8 @@ static int is_unbuilt(const GameDesc *g) { return g->dispatch == NULL; }   /* a 
  * (PORT_POINTER_TAG), which the wide view's pointer needs since 2026-12-20; one made by 0.2.7 left a
  * second pointer on the menus. (And the shop price site's number read as a number, 2026-12.)
  * 2: the plain games' armour class (build_image.py's AC_LIMIT; -4057 in a sequel built before).
- * 4: the games say when they draw a blow's burst (PORT_DAMAGE_BURST, 2026-12-30); one made before left holes in it by night.
- * (3 is pull request 488's, so a build made while trying that one is made again too.) */
+ * 3: the games say when they take an event off their queue, so a window doesn't open with an item grabbed (event_taken).
+ * 4: the games say when they draw a blow's burst (PORT_DAMAGE_BURST, 2026-12-30); one made before left holes in it by night. */
 #define DS_BUILD_CODE 4
 
 /* A developer's program is in build/cmake of its checkout: that checkout's folder; NULL for a release's. */
