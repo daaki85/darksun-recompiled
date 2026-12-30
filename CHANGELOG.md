@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.5 alpha (not released yet; for Obsidian Edition 3.0.5)
 
+**A press on the combat log never walks the party** (Wake of the Ravager with the Obsidian Edition; issue 497). On a slow computer it could, or
+spend movement in a fight. The fix is the mod's; this program needed the entry list for its new helper. **Dev**: `entries/ds2o-b8f439e0`.
+
 **Only magic items shine in the inventory** (both games with the Obsidian Edition, the wide screen). A glint could run over an empty slot, a plain
 cloak or a large part of the backpack, left by an item that had been there before, or had been carried over it. **Dev**: a shine is
 wiped by the next write to its dot (`put_pixel` in `runtime/vga.c`), and a kept picture has its own (`own_keep` in `runtime/own_colors.c`);
