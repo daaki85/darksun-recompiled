@@ -13,6 +13,14 @@ of the human Cleric, Druid, Fighter and Preserver and of the thri-kreen in both 
 where it was drawn. **Dev**: `runtime/paints.c` reads the Loader's `PAINTS.DAT` or `PAINTS2.DAT`; `DS_WIDE_PAINT=0`; `tests/paints.c`.
 [How it works](docs/WIDE-SCREENS.md#painted-pictures-2026-12-30).
 
+**No more flashes when you pick spells, powers and weapons** (character creation in both games with the Obsidian Edition, the wide screen). SPELLS,
+PSIONICS and WEAPONS flickered: a window came up small, then empty, or with pieces of the board in it. Each window now opens, changes and closes in
+one step, and so does what follows DONE. **Dev**: `show_window` in `runtime/wide_creation.c`; `tests/wide_pick_window.c`.
+[How it works](docs/WIDE-SCREENS.md#character-creation).
+
+**A new notice while your picks are learned** (as above). After DONE, "LEARNING SPELL 1 OF 4" is carved in stone in the row of the SPELLS, PSIONICS
+and WEAPONS buttons, where it covers nothing. It was a strip of parchment across the die and the psionic disciplines. **Dev**: `draw_learning`.
+
 **The inventory is wide from the main menu too** (both games). Opened from **CREATE CHARACTERS**, before a game starts, it was still the 4:3 one.
 It now has the same wide layout as in play, item boxes included. In Wake of the Ravager a few stray dots at its lower left, there while the fourth
 place in the party is empty, are gone. **Dev**: `wide_screen_word`, `inventory_leaving`, `party_line_dot`; `tests/cases/*-mod-menu-inventory.toml`.

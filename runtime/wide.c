@@ -1755,6 +1755,7 @@ static void publish_picture(CPU *cpu)
         wide_vga_live_inks(inks);
         own_shown(picture.pixels, inks, 1);
     }
+    wide_creation_published(cpu);
     wide_vga_palette(picture.palette);
     picture.screen = wide_screen_word(cpu, ds, ravager, mem_read16(cpu, ds, screen_offset));
     fade_map(host_us());
@@ -3231,6 +3232,10 @@ static int wide_background(uint32_t *rgba, int window)
         return -1;
     }
     if (between_maps(screen, modal) || inventory_leaving(screen, modal) || wide_screen_filling(picture.pixels, host_us())) {
+        SDL_UnlockMutex(lock);
+        return -1;
+    }
+    if (screen==0 && wide_creation_leaving(picture.palette, picture.pixels)) {
         SDL_UnlockMutex(lock);
         return -1;
     }

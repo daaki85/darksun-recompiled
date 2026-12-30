@@ -234,6 +234,16 @@ nearly as tall over the board that is not one of creation's (VIEW CHARACTER, 115
 spellcaster's last pick, the board still in the list under it) ends the creation layout: the whole
 picture at 5×.
 
+**Only whole windows are shown.** The game opens, redraws and takes down a pick window in several
+steps, and each step reached the screen: the window small on the bright board, an empty dark board,
+pieces of the board inside the window. `show_window` now keeps the last whole picture of the window.
+A small change (4 in 100 of the window's dots or fewer) shows at once; a larger one waits until the
+picture has stood still for 0.1 s (0.25 s once the window is out of the game's list, 1 s at most);
+a picture that is mostly board is no window. The board darkens together with the first whole window
+(`pick_behind`), is bright again with the game's next picture after the window closes
+(`wide_creation_published`), and stays up to 0.3 s until the next screen is drawn
+(`wide_creation_leaving`). Test: `tests/wide_pick_window.c`.
+
 **SPELLS under the parchment** (2026-12-13, both games with the mod; Daaki: the game's own windows,
 not new ones) picks a preserver's first spells before DONE, on the game's own CHOOSE A SPELL. The
 button shows once a preserver has spells due: as the helpers ask them at DONE, SL by preserver
@@ -255,9 +265,10 @@ DS:119Ch / DS:1429h to the slot's) and the screen (`vga_keep`, `vga_back`: the w
 picture behind). While a window is up the board's reading stands still. A diamond over the button
 marks the picks all made; a second press starts them over. At DONE the helpers open CHOOSE A SPELL
 for the picks as ever, and each is clicked by its icon's pixels (ICON 21000 + the spell; LEVEL
-until it shows), out of sight behind "Learning the spells picked"; one never found is left to the
-player. Tests `sl-mod-board-spells` and `wotr-mod-board-spells` (`creation_index = true`: the
-runner writes the index with the mod's `creationinfo`).
+until it shows), out of sight, with a stone plate in the place of the three buttons
+("LEARNING SPELL 1 OF 4", `draw_learning`); one never found is left to the player.
+Tests `sl-mod-board-spells` and `wotr-mod-board-spells` (`creation_index = true`: the runner
+writes the index with the mod's `creationinfo`).
 
 **PSIONICS beside it** (2026-12-14, both games with the mod's helpers from mod pull request #819)
 picks a new character's psionic powers before DONE, on the game's own PICK A PSIONIC POWER (the
@@ -274,9 +285,9 @@ power is read from the slot's power bytes (SL DS less 4356h-37F0h, +77h; the seq
 less 47E0h, +9CDh; 22h a member; known: SL bits 3-7, the sequel 1-7), and all are put back after,
 with the discipline shown (SL DS:9CE2h, the sequel DS:9D7Bh, a byte a member). At DONE the helpers'
 pop-up for the picks gets each clicked by its icon (SL ICON 3000 + the power, the sequel 21235 +
-the power), the discipline button pressed for a psionicist until it shows, behind "Learning the
-powers picked"; the pointer is moved off the icons after each click (one under it is drawn lit). A
-power never offered is skipped. Tests `sl-mod-board-psionics` (a 3rd-level psionicist's ten) and
+the power), the discipline button pressed for a psionicist until it shows, with the plate
+"LEARNING POWER 1 OF 4"; the pointer is moved off the icons after each click (one
+under it is drawn lit). A power never offered is skipped. Tests `sl-mod-board-psionics` (a 3rd-level psionicist's ten) and
 `wotr-mod-board-psionics` (a 7th-level psionicist's sixteen).
 
 **WEAPONS beside them** (2026-12-14, both games with the mod's helpers from mod pull request #821;
