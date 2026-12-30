@@ -54,7 +54,7 @@
   "prepare": {
     "program": ["dsun.exe", "dsun"],
     "args": ["--prepare", "--game-ds1={input:ds1}", "--game-ds2={input:ds2}"],
-    "label": "Building the game's module from your copy"
+    "label": "Building the game from your copy"
   },
   "folders": {
     "saves": [{ "path": "{data}/saves" }],
