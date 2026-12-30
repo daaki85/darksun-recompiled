@@ -114,7 +114,7 @@ void ravager_camera(int x, int y);        /* (where the view of the pass drawn n
 extern unsigned ravager_native_objects, ravager_video_writes;
 void ravager_clear_sprites(void);
 void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint16_t *colors, int mirrored);
-extern uint32_t wide_own_mark;
+extern DotMark wide_own_mark;
 void wide_pointer_tag(int on);
 void wide_game_cells(int *events, int *ix, int *iy, int *mode);
 void wide_cine_pointer(CPU *cpu, uint16_t pos);
@@ -126,21 +126,22 @@ int wide_page_clicked(void);
 /* 1 with the map the screen, as the game's own word has it. */
 int wide_map_up(void);
 int wide_pointer_pixel(unsigned address, unsigned plane, uint8_t colour);
+void wide_pointer_painted(unsigned address, unsigned plane, uint8_t number, uint16_t ink);     /* (what is drawn there next: wide_pointer.h) */
 void wide_vga_begin(void);
 void wide_vga_end(void);
 void wide_vga_portrait_rows(unsigned page,int y,uint8_t rows[7][48]);
 void wide_vga_page(int seg, uint8_t *pixels);
-void wide_vga_own(int seg, uint32_t *marks);
+void wide_vga_own(int seg, DotMark *marks);
 /* The helper's shade, dust and see-through figures, told by how it draws them, get marks of their own in the passes from now on
  * (wide_soft.h). FAR_SEG: its far block, 0: none do; LIGHT: its table of lighter colors in there; GHOSTS: the see-through figures' block. */
 void wide_vga_soft(unsigned far_seg, unsigned light, unsigned ghosts);
 extern SoftPairs wide_soft_pairs;               /* (what shade and dust made of the numbers in the passes) */
 /* A pass's floor is drawn, its walls and things not yet: SHADE, if not NULL, may change the marks first (0: it changed none), then the edges
  * of its shade and dust are made soft (soft_floor). */
-void wide_vga_soften(CPU *cpu, int seg, int (*shade)(uint32_t *marks, const uint8_t *numbers));
+void wide_vga_soften(CPU *cpu, int seg, int (*shade)(DotMark *marks, const uint8_t *numbers));
 /* The helper draws a see-through figure's dot at X, Y of the view: that dot's own number in the figure's picture, from
  * OWN_FIRST on its own color; 0: not known (ravager_blit.c). AGAIN: a figure or a plane like the last call's. */
-unsigned see_through_dot(CPU *cpu, int x, int y, int again);
+uint32_t see_through_dot(CPU *cpu, int x, int y, int again);
 int wide_vga_inked(void);                      /* (own_colors.h: the windows' marks) */
 void wide_vga_ink(int on);
 void wide_vga_frame(void);
@@ -148,6 +149,9 @@ void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigne
                    const int clip[4]);
 void wide_vga_page_inks(int seg, uint16_t *inks);
 void wide_vga_live_inks(uint16_t *inks);
+int wide_vga_film(void);                  /* (the page is a film's, mode 13h as it is) */
+/* Of each dot the game drew on the page on show with a painted color (paints.h): its number then, times 65536, and its ink; 0: another. */
+void wide_vga_live_paints(uint32_t *paints);
 void wide_vga_mask(int seg, uint8_t *mask);
 void wide_vga_mark(int tag);
 void wide_vga_palette(uint32_t *pal);

@@ -47,7 +47,7 @@ static inline void hours_turn(Hours *h, const uint8_t *tables, const SoftPairs *
 }
 
 /* Whether the page's SHOWN is the map's NUMBER (with its MARK) as a step gone by painted it. */
-static inline int hours_gone(Hours *h, uint32_t mark, uint8_t number, uint8_t shown)
+static inline int hours_gone(Hours *h, DotMark mark, uint8_t number, uint8_t shown)
 {
     unsigned n = soft_number(mark, number);
     for (int i = 0; i < h->count; i++)

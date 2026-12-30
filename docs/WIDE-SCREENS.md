@@ -164,7 +164,7 @@ sequel's 256 colors. Its `OWNSCRN.DAT` holds the colors they had at home, frame 
 - `own_ink` answers for a dot of the screen. What stands there now decides, also when it has no own color; a picture kept from before has its own
   answer (`own_ink_in`), or finds its number among the dot's last six. The other way round, a menu had red specks out of an older window.
 - Pictures the program decodes itself (the boards, the parchment, the talk slab) ask `own_art_ink`.
-- Colors that are no area's (a film's, the title picture's) show nothing of this: the numbers no area changes are then too far from a plain fade.
+- Colors that are no area's (a film's, the title picture's) show nothing of this (painted colors do, [below](#any-picture-in-more-colors-2026-12-30)): the numbers no area changes are then too far from a plain fade.
 
 ### The magic items' shine (2026-12-29)
 
@@ -201,9 +201,36 @@ size and numbers, and red, green and blue for each dot. All 0 leaves a dot as it
   A dot's ink names its place, so the window layer moves, covers and clears it like any other dot.
 - A color is as painted, whatever the area's palette is. It follows a fade the way
   [the sequel's own colors](#shattered-lands-own-colors-in-the-sequels-windows-2026-12-29) do.
-- On the map such a dot keeps the game's color. No painted picture is drawn there.
 
 `DS_WIDE_PAINT=0` turns it off. `tests/paints.c`.
+
+### Any picture in more colors (2026-12-30)
+
+(`runtime/paints.c`; both games, the windows, the map and the story scenes.) Every kind of picture can be shown in more colors than the palette
+holds: figures, creatures, things, spells, missiles and the burst of a blow; icons, also held on the pointer, and the pointer itself; the windows'
+stone and buttons; the story scenes and Wake of the Ravager's films. Nothing is painted yet, so all of it looks as it did. The Loader writes
+`COLORS.DAT` (Wake's is `COLORS2.DAT`); the head of `paints.c` has its format, the mod's `dsloader/colors.py` makes it, and
+its `playtest/colortest.py` paints every picture in a rainbow to try it.
+
+- **Frames** are known by the CRC-32 of their size and numbers, as in `PAINTS.DAT`. The file may grow while the game runs: the Loader adds a
+  figure dressed anew at its end.
+- **Dots that move**: fire and water are numbers the games turn round. A painted dot of these has a color for each step. The step is told from the
+  palette, by where the run's colors stand in it.
+- **Story scenes** have palettes of their own, and the file has these. A frame painted for a scene shows while its palette is up, in a fade too. A
+  palette counts as another one when more than a quarter of its numbers don't fit, since scenes turn some of theirs round.
+- **A scene laid on the screen by the dot** (a dissolve) tells nothing of its colors. The last two scenes drawn give them, dot by dot
+  (`paints_scene`). Films lay each picture over the last, so the whole screen is looked up as one frame each time it changes (`film_inks`).
+- **On the map** a dot's mark is 64 bits, with room for its paint and that of a see-through figure over it (`DotMark`). The paint takes the light,
+  shade and dust as the number's color does (`soft_painted`).
+- **What the game draws on its live page alone** (a burst, a missile, the ring of a spell's reach) brings its paint along (`overlay_paint`).
+  At night the game has changed the number for a darker one, and that is allowed for. A missile is drawn on the page not shown, then copied a word at
+  a time, so the inks of the last two reads go with the writes that follow (`moved` in `runtime/vga.c`).
+- **Still in the game's colors**: a figure that flashes in one color, for that moment, and Shattered Lands' ground and walls, which have
+  [their sheet](SHATTERED-LANDS-WIDE.md#richer-map-colors).
+- **Cost** (container, one game alone, zoom 2): with nothing painted, 0.2 ms more a picture in Shattered Lands (5.4 to 5.5) and 0.4 to 0.8 in Wake (2.4 to
+  3.3), most of it the larger marks. With every picture painted, 5.7 and 3.9.
+
+`DS_WIDE_PAINT=0` turns it off. `tests/paints.c`, `tests/vga_inks.c`, `tests/wide_pointer.c`, `tests/wide_soft.c`.
 
 ### The learn, train and dual-class windows
 

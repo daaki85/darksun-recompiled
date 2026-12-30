@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.6 alpha (unreleased; for Obsidian Edition 3.0.6)
 
+**Every picture can have more colors** (both games with the Obsidian Edition, the wide screen). The games draw with 256 colors at a time. Figures,
+monsters, things, spells, icons, windows, the pointer and the story scenes can now be shown in as many as an artist likes. Nothing is painted yet, so
+the games look as before. **Dev**: `COLORS.DAT` in `runtime/paints.c`; 64-bit marks (`DotMark`) in `runtime/own_colors.h`; `DS_WIDE_PAINT=0`;
+`tests/paints.c`, `tests/vga_inks.c`. [How it works](docs/WIDE-SCREENS.md#any-picture-in-more-colors-2026-12-30).
+
 **Moving shadows** (both games with the Obsidian Edition, the wide screen). Outdoors, shadows follow the clock: long and to the left in the
 morning, short at noon, long and to the right by evening. One moon casts soft shadows until midnight and another from 3:00 until dawn. Shadows
 drawn as part of a picture, such as a wagon's, stay as they are. **Moving shadows** on the Loader's Options tab switches it off. **Dev**:

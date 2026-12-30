@@ -53,7 +53,7 @@ int main(void)
     uint16_t again[3] = {0};
     assert(shines_ink(pixels, 3, 1, NULL, again) && !memcmp(ink, again, sizeof ink));    /* (the same dots are of the same kinds) */
 
-    uint32_t mark = shine_mark(ink[1] - SHINE_FIRST);
+    DotMark mark = shine_mark(ink[1] - SHINE_FIRST);
     assert((mark & MARK_SHINE) && (mark & 255) == 50 && (mark & SHINE_KIND) >> SHINE_AT == ink[1] - SHINE_FIRST);
 
     static uint32_t pal[SHINE_COLORS];

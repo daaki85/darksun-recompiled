@@ -34,8 +34,8 @@ static Planes *planes = &live;
 #define g_gc_i (planes->gc_i)
 #define g_tag_on (planes->tag_on)
 /* The passes' marks beside their planes (own_colors.h): what is being drawn, and each dot's. */
-uint32_t wide_own_mark;
-static uint32_t own[4][65536];
+DotMark wide_own_mark;
+static DotMark own[4][65536];
 SoftPairs wide_soft_pairs;
 static struct { unsigned far_seg, light, ghosts, ghost_plane; int read_at; } soft;
 /* The same for the windows, which the game draws by itself: the number a dot was given and what it is shown as (own_ink; 0: itself), for as long as the
@@ -44,6 +44,9 @@ static struct { unsigned far_seg, light, ghosts, ghost_plane; int read_at; } sof
  * (The number alone let an item's shine come back on an empty slot, a cloak or the stone wherever a dot of theirs had it: Daaki's recording,
  * 30 December 2026. An own color stays with its number: Wake of the Ravager wipes the words off its bar with a plain fill of the bar's stone.) */
 static uint32_t live_ink[4][65536], work_ink[4][65536], latched_ink[4];     /* (the turn, the number, then 16 bits of what it is shown as) */
+/* A missile is drawn on the page not shown and goes to the other a plane at a time, a word read and then written: the last reads' inks,
+ * for the writes that come next with the same plane and number. */
+static struct { uint32_t ink[2]; uint8_t plane[2], reads, writes; } moved;
 static uint32_t ink_turn = 1;
 static inline int is_shine(uint16_t ink) { return ink >= SHINE_FIRST && ink < PAINT_FIRST; }
 static int work_inked, work_shines;
@@ -124,6 +127,10 @@ static inline void put_pixel(int p, uint16_t a, uint8_t colour, uint8_t tag)
     uint32_t *ink = planes == &live ? &live_ink[p][a] : &work_ink[p][a];
     if (*ink >> 24 && *ink >> 16 == (ink_turn << 8 | colour)) *ink &= 0xFFFFFF;
     else if (*ink >> 24 || is_shine((uint16_t)*ink)) *ink = 0;
+    if (planes == &live && moved.writes < moved.reads) {
+        int k = moved.writes++;
+        if (moved.plane[k] == p && moved.ink[k] >> 16 == colour) *ink = moved.ink[k];
+    }
 }
 
 static void planar_write(uint16_t a, uint8_t val)
@@ -180,7 +187,13 @@ static uint8_t planar_read(uint16_t a)
         }
         return r;
     }
-    return g_plane[g_gc[4] & 3][a];
+    int plane = g_gc[4] & 3;
+    if (planes == &live) {
+        if (moved.writes || moved.reads == 2) moved.reads = moved.writes = 0;
+        moved.plane[moved.reads] = (uint8_t)plane;
+        moved.ink[moved.reads++] = live_ink[plane][a];
+    }
+    return g_plane[plane][a];
 }
 
 /* DS_WATCH=<linear hex>: report writes to one address, with who made them */
@@ -199,11 +212,19 @@ unsigned ravager_video_writes;   /* (ravager_object: an object the game drew wit
  * at the same place. The registers say which table: DS:BX a shadow's, FS the far block's and BP the dot for dust, BH the
  * see-through figure's dot. (Rings and marked squares are drawn through the same tables, but not with these.) The mark the dot at A of plane P
  * then has, or its plain one. */
-static uint32_t soft_mark(CPU *cpu, uint32_t addr, unsigned p, uint8_t val)
+static uint16_t ink_of(uint32_t ink, uint8_t number) { return ink >> 16 == number ? (uint16_t)ink : 0; }
+/* The mark of a dot painted over NUMBER. */
+static inline DotMark paint_mark(uint16_t ink, uint8_t number) { return OWN_AREA | number | (DotMark)ink << MARK_PAINT; }
+static DotMark soft_mark(CPU *cpu, uint32_t addr, unsigned p, uint8_t val)
 {
     uint16_t a = (uint16_t)(addr - 0xA0000);
     uint8_t was = work.plane[p][a];
-    uint32_t mark = own[p][a];
+    DotMark mark = own[p][a];
+    /* (a painted dot the game drew by itself: wide_vga_own would come too late) */
+    if (work_shines && !work_inked && !(mark & (OWN_NUMBER | OWN_AREA | MARK_SHINE))) {
+        uint16_t ink = ink_of(work_ink[p][a], was);
+        if (ink >= PAINT_FIRST) mark |= paint_mark(ink, was);
+    }
 #define FAR_BYTE(seg, off) (cpu->mem[seg_off(seg, (uint16_t)(off))])
     if (cpu->fs == soft.far_seg && addr == cpu->es*16u + cpu->bp) {
         uint8_t once = FAR_BYTE(soft.far_seg, soft.light + was);
@@ -213,7 +234,7 @@ static uint32_t soft_mark(CPU *cpu, uint32_t addr, unsigned p, uint8_t val)
     if (cpu->ds == soft.far_seg && val == FAR_BYTE(cpu->ds, cpu->bx + was)) { soft_learn(&wide_soft_pairs, was, val); return soft_shaded(mark, was); }
     if (soft.ghosts && (cpu->fs == soft.ghosts || cpu->gs == soft.ghosts) && (cpu->bx & 255) == was) {
         unsigned at = a - (cpu->es - 0xA000u)*16u;
-        unsigned ghost = see_through_dot(cpu, (int)(at % 80*4 + p), (int)(at / 80), soft.ghost_plane == p);
+        uint32_t ghost = see_through_dot(cpu, (int)(at % 80*4 + p), (int)(at / 80), soft.ghost_plane == p);
         soft.ghost_plane = p;
         if (ghost) return soft_ghosted(mark, was, ghost);
     }
@@ -229,7 +250,7 @@ static __attribute__((noinline)) int video_write(CPU *cpu, uint32_t addr, uint8_
     if (chain4()) { put_pixel(a & 3, a >> 2, val, 0); return 1; }
     if (planes == &work && soft.far_seg && a == soft.read_at && !(g_gc[5] & 3)) {
         unsigned p = g_gc[4] & 3;
-        uint32_t mark = g_seq[2] == 1u << p ? soft_mark(cpu, addr, p, val) : wide_own_mark;
+        DotMark mark = g_seq[2] == 1u << p ? soft_mark(cpu, addr, p, val) : wide_own_mark;
         planar_write(a, val);
         own[p][a] = mark;
         return 1;
@@ -411,7 +432,7 @@ void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const 
             if (!pixels[at]) continue;
             work.plane[sx&3][base+(sx>>2)] = pixels[at];
             work_ink[sx&3][base+(sx>>2)] = 0;
-            own[sx&3][base+(sx>>2)] = wide_own_mark | (!colors || !colors[at] || colors[at] >= PAINT_FIRST ? 0 : colors[at] >= SHINE_FIRST ? shine_mark(colors[at] - SHINE_FIRST) : OWN_NUMBER | (colors[at] & 255u));
+            own[sx&3][base+(sx>>2)] = wide_own_mark | (!colors || !colors[at] ? 0 : colors[at] >= PAINT_FIRST ? paint_mark(colors[at], pixels[at]) : colors[at] >= SHINE_FIRST ? shine_mark(colors[at] - SHINE_FIRST) : (DotMark)(OWN_NUMBER | (colors[at] & 255u)));
         }
     }
 }
@@ -426,7 +447,7 @@ void wide_vga_ink(int on) { work_inked = on; if (on) memset(work_ink, 0, sizeof 
 void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint16_t *colors, int mirrored,
                    const int clip[4])
 {
-    if (planes == &live && g_tag_on) return;           /* (an item on the pointer: it isn't drawn on this page) */
+    int pointer = planes == &live && g_tag_on;          /* (an item on the pointer, say: it isn't drawn on this page) */
     uint32_t (*ink)[65536] = planes == &live ? live_ink : work_ink;
     if (ink == work_ink) work_shines = 1;
     for (int row = 0; row < (int)h; row++) {
@@ -436,12 +457,11 @@ void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigne
             int sx = x+col;
             unsigned at = (unsigned)row*w + (mirrored ? w-1-(unsigned)col : (unsigned)col);
             if (sx < clip[0] || sx > clip[2] || !pixels[at]) continue;
-            ink[sx&3][(base+((unsigned)sx>>2)) & 65535] = colors[at] ? ink_turn << 24 | (uint32_t)pixels[at] << 16 | colors[at] : 0;
+            if (pointer) wide_pointer_painted((base+((unsigned)sx>>2)) & 65535, sx&3, pixels[at], colors[at] >= PAINT_FIRST ? colors[at] : 0);
+            else ink[sx&3][(base+((unsigned)sx>>2)) & 65535] = colors[at] ? ink_turn << 24 | (uint32_t)pixels[at] << 16 | colors[at] : 0;
         }
     }
 }
-
-static uint16_t ink_of(uint32_t ink, uint8_t number) { return ink >> 16 == number ? (uint16_t)ink : 0; }
 
 /* What the dots of the pass's page are shown as. */
 void wide_vga_page_inks(int seg, uint16_t *inks)
@@ -456,15 +476,16 @@ void wide_vga_page(int seg, uint8_t *pixels)
     for (int i = 0; i < 64000; i++) pixels[i] = work.plane[i & 3][base + (i >> 2)];
 }
 
-void wide_vga_own(int seg, uint32_t *marks)
+void wide_vga_own(int seg, DotMark *marks)
 {
     unsigned base = (seg - 0xA000) * 16u;
     for (int i = 0; i < 64000; i++) marks[i] = own[i & 3][base + (i >> 2)];
     /* (the magic items and the colors of their own of what the game drew by itself) */
     if (work_shines && !work_inked) for (int i = 0; i < 64000; i++) {
         uint16_t ink = ink_of(work_ink[i & 3][base + (i >> 2)], work.plane[i & 3][base + (i >> 2)]);
-        if (!ink || ink >= PAINT_FIRST || marks[i] & (OWN_NUMBER | SOFT_ALL)) continue;      /* (painted pictures are the windows' alone) */
-        if (ink >= SHINE_FIRST) marks[i] = (marks[i] & OWN_FIGURE) | shine_mark(ink - SHINE_FIRST);
+        if (!ink || marks[i] & (OWN_NUMBER | SOFT_ALL)) continue;
+        if (ink >= PAINT_FIRST) marks[i] = (marks[i] & OWN_FIGURE) | paint_mark(ink, (uint8_t)(work_ink[i & 3][base + (i >> 2)] >> 16));
+        else if (ink >= SHINE_FIRST) marks[i] = (marks[i] & OWN_FIGURE) | shine_mark(ink - SHINE_FIRST);
         else if (ink >= OWN_FIRST && ink < LIFT_FIRST) marks[i] = (marks[i] & OWN_FIGURE) | OWN_NUMBER | (ink & 255u);
     }
 }
@@ -475,9 +496,9 @@ void wide_vga_soft(unsigned far_seg, unsigned light, unsigned ghosts)
     soft.read_at = -1; soft.ghost_plane = 4;
 }
 
-void wide_vga_soften(CPU *cpu, int seg, int (*shade)(uint32_t *marks, const uint8_t *numbers))
+void wide_vga_soften(CPU *cpu, int seg, int (*shade)(DotMark *marks, const uint8_t *numbers))
 {
-    static uint32_t marks[64000];
+    static DotMark marks[64000];
     static uint8_t pixels[64000];
     if (!soft.far_seg) return;
     unsigned base = (seg - 0xA000) * 16u;
@@ -547,6 +568,8 @@ void wide_vga_live_burst(uint8_t *burst)
     }
 }
 
+int wide_vga_film(void) { return live_chain4(); }
+
 void wide_vga_live_inks(uint16_t *inks)
 {
     unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
@@ -557,6 +580,20 @@ void wide_vga_live_inks(uint16_t *inks)
         for (int x = 0; x < 320; x++) {
             unsigned at = (row + (unsigned)(x >> 2)) & 65535;
             inks[y*320 + x] = ink_of(live_ink[x & 3][at], live.plane[x & 3][at]);
+        }
+    }
+}
+
+void wide_vga_live_paints(uint32_t *paints)
+{
+    unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
+    unsigned pitch = g_crtc[0x13] * 2u;
+    int split = split_row();
+    for (int y = 0; y < 200; y++) {
+        unsigned row = row_address(y, start, pitch, split);
+        for (int x = 0; x < 320; x++) {
+            uint32_t ink = live_ink[x & 3][(row + (unsigned)(x >> 2)) & 65535];
+            paints[y*320 + x] = !(ink >> 24) && (ink & 0xFFFF) >= PAINT_FIRST ? ink : 0;
         }
     }
 }
