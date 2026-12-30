@@ -24,6 +24,11 @@ const char *bundled_loader_python(void);
 /* A Python tool of the builder's folder (tools/TOOL) run with that Python (else the system's) and ARGS, a
  * NULL-ended list, with no console, and waited for: its exit code, -1 when it could not start. */
 int run_loader_tool(const char *tool, const char *const *args);
+/* Which game GOG's installer INSTALLER holds, "ds1" or "ds2"; NULL: neither, or it can't be opened, and WHY is a message's text. */
+const char *installer_game(const char *installer, const char **why);
+/* G's files taken out of INSTALLER, which isn't run, into FOLDER, a new one, with a window that shows how far it is.
+ * 0: they aren't, and WHY says it. */
+int unpack_installer(const GameDesc *g, const char *installer, const char *folder, char *why, size_t nwhy);
 /* Ask whether a newer release of this program is out (new_release.h), with the release's own Python and its own
  * version (builder/version.txt). Not in a developer's checkout, nor in a release with either missing. */
 void ask_new_release(void);

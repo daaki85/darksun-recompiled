@@ -59,6 +59,25 @@ class Downloads(unittest.TestCase):
                     self.assertIn('innoextract-1.9-windows.zip', text)
                     sums.update(SHA256.findall(check))
         self.assertEqual(len(sums), 1, sums)
+        self.assertIn(f'innoextract-1.9-windows.zip SHA256={sums.pop()} ', (REPO / 'tools/fetch_innoextract.sh').read_text())
+
+    def test_a_download_that_is_not_innoextract_packs_nothing(self):
+        """tools/fetch_innoextract.sh, the release's copy: another file under its name leaves what was there alone."""
+        root = Path(tempfile.mkdtemp(prefix='ie-'))
+        self.addCleanup(shutil.rmtree, root, True)
+        for d in ('bin', 'tmp', 'out'):
+            (root / d).mkdir()
+        (root / 'out/kept').write_text('')
+        (root / 'bin/curl').write_text(CURL)
+        (root / 'bin/curl').chmod(0o755)
+        env = dict(os.environ, PATH=f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}", TMPDIR=str(root / 'tmp'))
+        for system in ('windows', 'linux'):
+            out = subprocess.run(['sh', str(REPO / 'tools/fetch_innoextract.sh'), system, str(root / 'out')],
+                                 capture_output=True, text=True, env=env)
+            self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+            self.assertIn('SHA-256 mismatch', out.stderr)
+            self.assertEqual([p.name for p in (root / 'out').iterdir()], ['kept'])
+            self.assertEqual(list((root / 'tmp').iterdir()), [])
 
     def test_a_download_that_is_not_sdl2_installs_nothing(self):
         """tools/setup_mingw_sdl.sh with stand-ins for curl, tar and cp (nothing is fetched or installed
@@ -89,6 +108,7 @@ class Downloads(unittest.TestCase):
         (root / 'tree/build/builder-tools/tcc/tcc.exe').write_text('')
         (root / 'tree/build/builder-tools/nasm/nasm.exe').write_text('')
         shutil.copy(REPO / 'tools' / 'setup_builder_tools.sh', root / 'tree/tools')
+        (root / 'tree/tools/fetch_innoextract.sh').write_text('')        # (tested below)
         for name, text in (('curl', CURL), ('tar', RECORD)):
             (root / 'bin' / name).write_text(text)
             (root / 'bin' / name).chmod(0o755)
@@ -116,6 +136,7 @@ class Downloads(unittest.TestCase):
         (tools / 'nasm/nasm.exe').write_text('')
         (tools / 'python/python.exe').write_text('3.12.8')
         shutil.copy(REPO / 'tools' / 'setup_builder_tools.sh', root / 'tree/tools')
+        (root / 'tree/tools/fetch_innoextract.sh').write_text('')        # (tested below)
         for name, text in (('curl', CURL), ('tar', RECORD)):
             (root / 'bin' / name).write_text(text)
             (root / 'bin' / name).chmod(0o755)
@@ -148,6 +169,7 @@ class Downloads(unittest.TestCase):
         (tools / 'tcc/tcc.exe').write_text('')
         (tools / 'nasm/nasm.exe').write_text('')
         shutil.copy(REPO / 'tools' / 'setup_builder_tools.sh', root / 'tree/tools')
+        (root / 'tree/tools/fetch_innoextract.sh').write_text('')        # (tested below)
         tar = '#!/bin/sh\n# tar -xzf FILE -C DIR: the "archive" is a text file, its text the python.exe\nmkdir -p "$4/python" && cp "$2" "$4/python/python.exe"\n'
         (root / 'bin/tar').write_text(tar)
         (root / 'bin/tar').chmod(0o755)
@@ -177,6 +199,7 @@ class Downloads(unittest.TestCase):
         for f in ('tcc/tcc.exe', 'nasm/nasm.exe', 'python/python.exe'):
             (tools / f).write_text('')
         shutil.copy(REPO / 'tools' / 'setup_builder_tools.sh', root / 'tree/tools')
+        (root / 'tree/tools/fetch_innoextract.sh').write_text('')        # (tested below)
         text = (REPO / 'tools' / 'setup_builder_tools.sh').read_text()
         version, digest = (re.search(rf'^{k}=(\S+)', text, re.M).group(1) for k in ('PY_VERSION', 'PY_SHA256'))
         (tools / 'python.stamp').write_text(f'{version} {digest}\n')

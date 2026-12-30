@@ -3,7 +3,7 @@
 # AppImage of the same folder (the two Linux downloads RecompLauncher expects).
 #
 #   tools/pack_gcc_linux.sh build/builder-tools/linux/gcc   (CI's gcc-pack-linux job)
-#   tools/setup_builder_tools_linux.sh                      (once: Python, TinyCC, SDL2 and appimagetool)
+#   tools/setup_builder_tools_linux.sh                      (once: Python, TinyCC, innoextract, SDL2 and appimagetool)
 #   tools/package_linux.sh       -> build/release/darksun-recompiled-linux-x64.tar.gz
 #                                   build/release/darksun-recompiled-linux-x64.AppImage
 #
@@ -11,7 +11,7 @@
 # it (it loads each game's module), the libraries it needs beside it (SDL2, and the C++/GCC runtime its
 # static MT-32 emulator pulls in), and builder/, the player-side builder (tools/build_game.py with the
 # tools it runs, pcrecomp's decoder and lifter, the headers the translated code is compiled against,
-# the entry-point lists in entries/, GCC, TinyCC and a Python 3). On the player's machine the program
+# the entry-point lists in entries/, GCC, TinyCC, innoextract and a Python 3). On the player's machine the program
 # finds their games and, the first time it starts each one, builds its module from their own DSUN.EXE
 # into build/<tag> beside itself. Nothing made from a game is in either download: the script refuses
 # to pack one, and tools/check_release.py refuses the tarball itself.
@@ -20,7 +20,7 @@ cd "$(dirname "$0")/.."
 ROOT=$PWD
 [ "$(uname -sm)" = 'Linux x86_64' ]
 TOOLS_DIR=build/builder-tools/linux
-for f in gcc/bin/gcc tcc/tcc nasm/nasm python/bin/python3 sdl2/libSDL2-2.0.so.0; do
+for f in gcc/bin/gcc tcc/tcc nasm/nasm python/bin/python3 innoextract/innoextract sdl2/libSDL2-2.0.so.0; do
   [ -f "$TOOLS_DIR/$f" ] || { echo "no $TOOLS_DIR/$f: run tools/setup_builder_tools_linux.sh and tools/pack_gcc_linux.sh first"; exit 1; }
 done
 APPIMAGE_TOOLS=build/appimage-tools
@@ -60,15 +60,15 @@ done
 sh tools/stage_release_builder.sh "$OUT"
 cp third_party/licenses/AppImage-runtime.txt "$OUT/LICENSE-AppImage-runtime.txt"
 B=$OUT/builder
-cp -r "$TOOLS_DIR/tcc" "$TOOLS_DIR/gcc" "$TOOLS_DIR/nasm" "$TOOLS_DIR/python" "$B/"
+cp -r "$TOOLS_DIR/tcc" "$TOOLS_DIR/gcc" "$TOOLS_DIR/nasm" "$TOOLS_DIR/python" "$TOOLS_DIR/innoextract" "$B/"
 # upload-artifact does not keep execute bits: make the builder's own programs executable whatever
 # the tools folder came with, and check they are before packing them.
-for x in python/bin/python3 nasm/nasm tcc/tcc tcc/tcc.real gcc/bin/gcc gcc/bin/gcc.real gcc/bin/as gcc/bin/ld; do
+for x in python/bin/python3 nasm/nasm innoextract/innoextract tcc/tcc tcc/tcc.real gcc/bin/gcc gcc/bin/gcc.real gcc/bin/as gcc/bin/ld; do
   chmod +x "$B/$x"
   [ -x "$B/$x" ] || { echo "package_linux.sh: $B/$x is not executable"; exit 1; }
 done
 find "$B/gcc" -type f \( -name cc1 -o -name collect2 \) -exec chmod +x {} +
-printf 'This folder is the builder: the first time dsun starts a game it runs\npython/bin/python3 tools/build_game.py, which makes the game'"'"'s module (build/<game>/game.so\nbeside dsun) from your own copy of the game, with gcc/bin/gcc (or tcc/tcc when GCC fails).\nNothing it makes is sent anywhere.\n' > "$B/README.txt"
+printf 'This folder is the builder: the first time dsun starts a game it runs\npython/bin/python3 tools/build_game.py, which makes the game'"'"'s module (build/<game>/game.so\nbeside dsun) from your own copy of the game, with gcc/bin/gcc (or tcc/tcc when GCC fails).\nNothing it makes is sent anywhere.\ninnoextract takes a game'"'"'s files out of GOG'"'"'s installer, when you pick one in dsun.\n' > "$B/README.txt"
 # The Obsidian Edition, in a folder of its own with its own licence
 sh tools/fetch_mod.sh "$OUT"
 # The RecompLauncher profile, when the repository has one: at the top of the tarball's folder and at

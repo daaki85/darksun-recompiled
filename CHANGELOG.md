@@ -2,6 +2,13 @@
 
 What changed, newest first. The dates are the commits'.
 
+## After 0.3.6 alpha
+
+**A game that you only downloaded from GOG can be played without installing it.** Click a game that isn't found yet, then **Pick installer**. The
+program takes the game's files out of GOG's installer, which it never runs, into a folder you choose. So a computer that asks for an administrator
+before it runs an installer can play too. **Pick folder** in the same box is what the click did before. **Dev**: `tools/unpack_installer.py`,
+`ask_for_game` in `runtime/main.c`; the releases carry innoextract 1.9 (`tools/fetch_innoextract.sh`); `tests/unit/test_unpack_installer.py`.
+
 ## 0.3.6 alpha (30 December 2026; for Obsidian Edition 3.0.6)
 
 **Every picture can have more colors** (both games with the Obsidian Edition, the wide screen). The games draw with 256 colors at a time. Figures,

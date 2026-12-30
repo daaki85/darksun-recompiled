@@ -1,5 +1,5 @@
 #!/bin/sh
-# setup_builder_tools.sh: the three programs a release carries for the player-side builder
+# setup_builder_tools.sh: the programs a release carries for the player-side builder
 # (tools/build_game.py), made or fetched once into build/builder-tools/ for tools/package_release.sh:
 #
 #   tcc/     TinyCC for 64-bit Windows (LGPL 2.1), built here from its source at a pinned commit:
@@ -8,8 +8,10 @@
 #            builds read the helper's routines from its source with it.
 #   python/  Python 3 for Windows from python-build-standalone (PSF licence), trimmed: runs the builder
 #            and the mod's Loader.
+#   innoextract/  innoextract for Windows (zlib licence), its maker's build (tools/fetch_innoextract.sh): takes a
+#            game's files out of GOG's installer.
 #
-# Needs git, MinGW-w64 (x86_64-w64-mingw32-gcc), a C compiler, make, curl, tar, and apt's source
+# Needs git, MinGW-w64 (x86_64-w64-mingw32-gcc), a C compiler, make, curl, tar, unzip, and apt's source
 # packages (deb-src) for nasm. PYTHON_TAR=<the archive below> skips the download.
 set -e
 cd "$(dirname "$0")/.."
@@ -97,4 +99,5 @@ fi
 # Python takes an empty ._pth as none, and finds nothing in the zip.
 : > "$OUT/python/python312._pth"
 printf 'PK\005\006\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000' > "$OUT/python/python312.zip"
+sh tools/fetch_innoextract.sh windows "$OUT/innoextract"
 du -sh "$OUT"/*

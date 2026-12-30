@@ -84,13 +84,28 @@ starts by itself. Next time it starts at once. Some updates need another build.
 
 ![The build window: its meter, the step it is on and the time so far](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/8-building.png)
 
-**A game says *Not found yet*?** Click its button and choose its folder, the one with `DSUN.EXE` in it. The
-program remembers it. Then click the game again. A game marked OBSIDIAN EDITION needs [both
+**A game says *Not found yet*?** Click its button, then **Pick folder**, and choose its folder, the one with `DSUN.EXE` in it. The
+program remembers it. Then click the game again. If you only downloaded the game, click **Pick installer** instead
+([Playing without installing the games](#playing-without-installing-the-games)). A game marked OBSIDIAN EDITION needs [both
 games](#the-obsidian-edition-needs-both-games), so it also says when the other one is missing.
 
 ![The picker with only Shattered Lands found: with the mod it Needs Wake of the Ravager too, which isn't found yet, and Wake of the Ravager's two buttons say Not found yet: click to show where Wake of the Ravager is](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/9-not-found.png)
 
-![The Browse For Folder window that opens: Where is Dark Sun installed? Pick the game folder with DSUN.EXE in it](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/10-folder-window.png)
+![The box that a game that isn't found opens: This game isn't found yet, with the buttons Back, Pick installer and Pick folder](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/16-pick-installer.png)
+
+![The Browse For Folder window that Pick folder opens: Where is Dark Sun installed? Pick the game folder with DSUN.EXE in it](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/10-folder-window.png)
+
+### Playing without installing the games
+
+The program can take a game's files out of GOG's installer without running it. That needs no administrator access.
+
+1. On [GOG's site](https://www.gog.com/account), download the game's offline installer. Its name starts with `setup_dark_sun`.
+2. In the picker, click the game that says *Not found yet*, then **Pick installer**, and choose that file.
+3. Choose where the game should go, in a folder you can write to. It gets a new folder there, such as `Dark Sun Shattered Lands`,
+   and your saves will be in it.
+4. For the Obsidian Edition, do the same for the other game. Then click a game to play it.
+
+You can delete the installer afterwards. If the program can't open it, install the game the usual way instead.
 
 ### With the Obsidian Edition mod
 
@@ -142,9 +157,9 @@ game's data files from your GOG installation as you play.
 ## What you need
 
 - **The games from GOG**: *Dark Sun: Shattered Lands* and/or *Dark Sun:
-  Wake of the Ravager*, installed. With the Obsidian Edition you need both, whichever one you play
+  Wake of the Ravager*, installed or [only downloaded](#playing-without-installing-the-games). With the Obsidian Edition you need both, whichever one you play
   ([below](#the-obsidian-edition-needs-both-games)). The program contains none of the games' code or data. If you unpacked
-  GOG's installer with `innoextract` instead, first copy what is in the game folder's `__support/save` into
+  GOG's installer with `innoextract` yourself, first copy what is in the game folder's `__support/save` into
   the game folder itself: without those starting files [the game quits as it
   starts](#when-something-goes-wrong). Each game is recognised by the size of
   its `DSUN.EXE` (611,408 bytes for Shattered Lands, 634,416 for Wake of the
@@ -177,7 +192,8 @@ The games it builds go into a `build` folder beside `dsun.exe`. The game folders
 
 ## Installing on Linux
 
-You need an x86-64 Linux, and your own copies of the games, installed. [Back them up](#before-you-play) first. There are two
+You need an x86-64 Linux, and your own copies of the games, installed or [only
+downloaded](#playing-without-installing-the-games). [Back them up](#before-you-play) first. There are two
 downloads on the [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest)'s page:
 
 - **`darksun-recompiled-linux-x64.tar.gz`**, if you start the program yourself.
@@ -200,8 +216,8 @@ cd darksun-recompiled
 Then go on with [step 5 of the Quick start](#on-windows): choose a game and click **Build it**. To update, follow
 [Updating](#updating).
 
-**A game isn't found?** It may be in another Steam library, or in a Heroic folder you chose. Click the game, choose its folder
-(the one with `DSUN.EXE`), then click the game again. The folder window comes from zenity or kdialog. If you have neither, the click does nothing.
+**A game isn't found?** It may be in another Steam library, or in a Heroic folder you chose. Click the game, then **Pick folder**, choose its folder
+(the one with `DSUN.EXE`), then click the game again. The folder window comes from zenity or kdialog. If you have neither, nothing opens.
 Then write the folders into a file named `dsun.ini` beside `dsun`, one line for each game and no quotes, and start the
 program again:
 
@@ -323,8 +339,8 @@ line `newversion=0` from `dsun.ini`. RecompLauncher brings new versions itself, 
 start it with `--data`.
 
 A button that can't start yet stays in the list and says why:
-- *Not found yet*: click it and show the program the game's GOG folder (the one with
-  DSUN.EXE). The folder is remembered, and the picker comes back with the game found: click it again.
+- *Not found yet*: click it, then **Pick folder**, and show the program the game's GOG folder (the one with
+  DSUN.EXE), or **Pick installer** for a game you [only downloaded](#playing-without-installing-the-games). The folder is remembered, and the picker comes back with the game found: click it again.
 - *The mod's folder not found*: the `obsidian-edition` folder that comes with the program is missing. Unzip the release
   again, whole. To play a copy of your own, see [Installing the mod yourself](#installing-the-mod-yourself).
 
@@ -361,7 +377,7 @@ or `game/ds2` beside itself and beside the folder it was started from; the folde
 to H; on Linux `~/GOG Games`, `~/.wine/drive_c/GOG Games`, `~/Games`, `~/.local/share/games`, and
 the games under `~/Games/Heroic` and `~/.local/share/Steam/steamapps/common`), in a folder with
 GOG's name for the game or GOG Galaxy's (`Dark Sun`, `Dark Sun 2`). A game not found there is
-marked *Not found yet* on the picker. Click its button and a window asks for its folder, which is then remembered.
+marked *Not found yet* on the picker. Click its button and a window asks for its folder, or for [GOG's installer](#playing-without-installing-the-games). The folder is then remembered.
 (On Linux that window is zenity's or kdialog's. With neither installed the click does nothing, so [write the folder into
 `dsun.ini`](#installing-on-linux).) The picker lights the button chosen last time (`pick=` in `dsun.ini`).
 
