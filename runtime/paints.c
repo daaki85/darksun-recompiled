@@ -9,14 +9,15 @@
 
 int dos_host_path(const char *dos, char *out, size_t n, int must_exist);
 
-enum { SLOTS = 1 << 10, HEAD = 8, MOST = 1 << 26, PLACES = 1 << 17 };
+enum { SLOTS = 1 << 10, HEAD = 8, MOST = 1 << 26, PLACES = 1 << 18 };
 typedef struct Frame { struct Frame *next; uint32_t crc; uint16_t w, h; uint8_t rgb[]; } Frame;
 static Frame *frames[SLOTS];
 static unsigned news;
 
 /* The colors of the frames drawn so far. The game's thread adds them, the window's reads those before COLOR_COUNT (as shines.c's kinds). */
 static uint32_t colors[PAINT_MOST];
-static uint16_t place[PLACES];                                 /* (by the color: its number from 1 on; 0: free) */
+static struct { uint32_t color; unsigned place; } met[PLACES];     /* (every color asked for and its place; color 0: free) */
+static unsigned met_count;
 static volatile unsigned color_count;
 
 static unsigned word(const uint8_t *p) { return p[0] | (unsigned)p[1] << 8; }
@@ -57,17 +58,28 @@ int paints_known(int sequel, unsigned *changed)
     return news != 0;
 }
 
-/* The place of COLOR (0xFFRRGGBB) among the colors, a new one if it hasn't been met; -1: no room. */
-static int place_of(uint32_t color)
+/* The place of the color nearest COLOR once there is no room for more: among so many there is one the eye can't tell from it. */
+static unsigned nearest(uint32_t color)
 {
-    unsigned h = (color*2654435761u) >> 15;
-    for (; place[h]; h = (h+1) % PLACES) if (colors[place[h]-1] == color) return place[h]-1;
-    unsigned k = color_count;
-    if (k == PAINT_MOST) return -1;
-    colors[k] = color;
-    place[h] = (uint16_t)(k+1);
-    color_count = k+1;
-    return (int)k;
+    unsigned best = 0;
+    int least = 1 << 30;
+    for (unsigned i = 0; i < PAINT_MOST && least; i++) {
+        int r = (int)(colors[i] >> 16 & 255) - (int)(color >> 16 & 255), g = (int)(colors[i] >> 8 & 255) - (int)(color >> 8 & 255);
+        int b = (int)(colors[i] & 255) - (int)(color & 255), far = 3*r*r + 4*g*g + 2*b*b;
+        if (far < least) { least = far; best = i; }
+    }
+    return best;
+}
+
+/* The place of COLOR (0xFFRRGGBB) among the colors, a new one if it hasn't been met and there is room. */
+static unsigned place_of(uint32_t color)
+{
+    unsigned h = (color*2654435761u) >> 14, k = color_count;
+    for (; met[h].color; h = (h+1) % PLACES) if (met[h].color == color) return met[h].place;
+    if (k == PAINT_MOST) k = nearest(color);
+    else { colors[k] = color; color_count = k+1; }
+    if (met_count < PLACES - 1) { met_count++; met[h].color = color; met[h].place = k; }
+    return k;
 }
 
 int paints_ink(const uint8_t *pixels, unsigned w, unsigned h, uint16_t *ink)
@@ -78,8 +90,7 @@ int paints_ink(const uint8_t *pixels, unsigned w, unsigned h, uint16_t *ink)
         for (unsigned i = 0; i < w*h; i++) {
             const uint8_t *c = r->rgb + 3*i;
             if (!pixels[i] || !(c[0] | c[1] | c[2])) continue;
-            int k = place_of(0xFF000000u | (uint32_t)c[0] << 16 | (uint32_t)c[1] << 8 | c[2]);
-            if (k >= 0) ink[i] = (uint16_t)(PAINT_FIRST + k);
+            ink[i] = (uint16_t)(PAINT_FIRST + place_of(0xFF000000u | (uint32_t)c[0] << 16 | (uint32_t)c[1] << 8 | c[2]));
         }
         return 1;
     }

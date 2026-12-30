@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Every talk face and inventory painting in richer colors** (with the Obsidian Edition, the wide screen). After the nine pictures below, all the
+other talk faces and inventory paintings of both games. **Dev**: `runtime/paints.c` gives a dot the nearest color there is once all 48,640 places
+are taken; `tests/paints.c`.
+
 **Nine pictures in richer colors** (with the Obsidian Edition, the wide screen). Four talk faces in *Shattered Lands* and the inventory paintings
 of the human Cleric, Druid, Fighter and Preserver and of the thri-kreen in both games are painted in 390 to 2,260 colors each. Every dot stays
 where it was drawn. **Dev**: `runtime/paints.c` reads the Loader's `PAINTS.DAT` or `PAINTS2.DAT`; `DS_WIDE_PAINT=0`; `tests/paints.c`.

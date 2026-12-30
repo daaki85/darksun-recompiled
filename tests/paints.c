@@ -37,6 +37,14 @@ int main(void)
     assert(!paints_known(0, &first) && !paints_ink(pixels, 4, 1, ink) && ink[0] == 5);      /* (no file: the games' colors) */
     put("wb", "PAINTS1\0", 8);
     put("ab", record, sizeof record);
+    static uint8_t big[50000], all[8 + 3*50000];
+    static uint16_t inks[50000];
+    memset(big, 9, sizeof big);
+    crc = own_crc(big, 250, 200);
+    for (int i = 0; i < 4; i++) all[i] = (uint8_t)(crc >> 8*i);
+    all[4] = 250; all[6] = 200;
+    for (int i = 0; i < 50000; i++) { all[8+3*i] = (uint8_t)(i & 255); all[9+3*i] = (uint8_t)(i >> 8); all[10+3*i] = 7; }
+    put("ab", all, sizeof all);
     clock_us += 5000000;
     assert(paints_known(0, &news) && news != first);
     assert(paints_ink(pixels, 4, 1, ink));
@@ -48,6 +56,12 @@ int main(void)
     for (int i = 0; i < 256; i++) pal[i] = 0xFF000000u | (uint32_t)i;
     paints_window(pal);
     assert((pal[ink[0]] & 0xFFFFFF) == 0xC86432 && (pal[ink[1]] & 0xFFFFFF) == 0x010203 && pal[50] == 0xFF000032u);
+    /* with no room for more, a dot gets the nearest of the colors there are */
+    assert(paints_ink(big, 250, 200, inks));
+    for (int i = 0; i < 256; i++) pal[i] = 0xFF000000u | (uint32_t)i;
+    paints_window(pal);
+    for (int i = 0; i < 50000; i++) assert(inks[i] >= PAINT_FIRST);
+    assert((pal[inks[1000]] & 0xFFFFFF) == 0xE80307 && (pal[inks[49999]] & 0xFFFFFF) == 0x4FBD07);
     remove("PAINTS.DAT");
     puts("ok");
     return 0;

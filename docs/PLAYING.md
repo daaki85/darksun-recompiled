@@ -486,7 +486,7 @@ Both games show their map in a 16:9 window, with the game's own controls at thei
   their colors. `DS_WIDE_LIFT=0` leaves the map as dark as in DOSBox, and so does `DS_WIDE_LIGHT=0`.
 - **Magic items** shine in more than the game's 256 colors, with the Obsidian Edition: a glint runs along a weapon, a shield or armor, and
   the color of an item with a name of its own flickers, ripples, swells or sparks. `DS_WIDE_SHINE=0` keeps the game's own shine.
-- **Four talk faces and five inventory paintings** are painted in many more colors than the games' 256, with the Obsidian Edition.
+- **The talk faces and inventory paintings** are painted in many more colors than the games' 256, with the Obsidian Edition.
   `DS_WIDE_PAINT=0` keeps the old ones.
 - **The maps of both games** have more shades of color than the games' 256: lava and fires glow, water has depth, cliffs look taller, and sand and
   stone vary a little. Every dot stays where it was drawn. `DS_WIDE_RICH=0` keeps the old colors, and so do `DS_WIDE_SOFT=0` and `DS_WIDE_LIGHT=0`.
