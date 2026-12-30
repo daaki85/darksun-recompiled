@@ -554,8 +554,8 @@ static void light_cliffs(Work *w)
 }
 
 /* From each dot, the way to the nearest of a thing's that the ground under it can be told from. Two passes over the map, each dot trying
- * the ways of those beside it; NOWHERE: none within REACH. */
-enum { NOWHERE = 127, REACH = 24 };
+ * the ways of those beside it; NOWHERE: none within RICH_REACH. */
+enum { NOWHERE = 127 };
 static void ways_to_things(Work *w)
 {
     static const int beside[2][4][2] = {{{-1, 0}, {-1, -1}, {0, -1}, {1, -1}}, {{1, 0}, {1, 1}, {0, 1}, {-1, 1}}};
@@ -563,7 +563,7 @@ static void ways_to_things(Work *w)
         w->by[i].dx = w->by[i].dy = w->mask[i] && (&w->map->number[GROUND][0][0])[i] != (&w->map->number[THINGS][0][0])[i] ? 0 : NOWHERE;
     for (int pass = 0; pass < 2; pass++) for (int j = 0; j < N; j++) {
         int i = pass ? N-1-j : j, x = i%W, y = i/W;
-        int best = w->by[i].dx == NOWHERE ? REACH*REACH+1 : w->by[i].dx*w->by[i].dx + w->by[i].dy*w->by[i].dy;
+        int best = w->by[i].dx == NOWHERE ? RICH_REACH*RICH_REACH+1 : w->by[i].dx*w->by[i].dx + w->by[i].dy*w->by[i].dy;
         for (int k = 0; best && k < 4; k++) {
             int sx = beside[pass][k][0], sy = beside[pass][k][1];
             if (x+sx < 0 || x+sx >= W || y+sy < 0 || y+sy >= H) continue;

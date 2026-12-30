@@ -24,7 +24,9 @@ typedef struct {
     int8_t dx, dy;                              /* (where the nearest dot of that thing is, from here) */
     uint8_t gone;                               /* (a thing's dot: the ground under it was last seen there, not the thing) */
 } RichDot;
+enum { RICH_REACH = 24 };                       /* (a thing's shade is on dots no further from it than this) */
 typedef struct {
+    unsigned turns;                             /* (how many dots' GONE has changed so far: the shade round each is another now) */
     int region, sequel;
     uint8_t like[256];                          /* (which numbers are lava, water or fire) */
     RichDot dot[RICH_H][RICH_W];
@@ -60,7 +62,8 @@ static inline uint32_t rich_color(RichMap *m, int x, int y, uint8_t number, uint
         if (!(dot->is & m->like[number])) return color;
         layer = dot->number[1] != 0;
     }
-    if (dot->number[1] && dot->number[0] != dot->number[1] && (number == dot->number[0] || number == dot->number[1])) dot->gone = number == dot->number[0];
+    if (dot->number[1] && dot->number[0] != dot->number[1] && (number == dot->number[0] || number == dot->number[1]) &&
+        dot->gone != (number == dot->number[0])) { dot->gone = number == dot->number[0]; m->turns++; }
     const RichDot *thing = dot->shade ? dot + dot->dy*RICH_W + dot->dx : NULL;
     const uint16_t *shade = rich_shade[thing && !thing->gone ? dot->shade : 0];
     const uint16_t *gain = dot->gain[layer], *fire = rich_glow[dot->fire*fires >> 8];

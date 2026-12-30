@@ -103,6 +103,8 @@ int main(void)
     for (int step = 0; step < 4; step++) {
         static const uint8_t there[] = {BLOCK, 99, SAND, BLOCK};
         for (int y = BY; y < BY+BH; y++) for (int x = BX; x < BX+BW; x++) rich_color(m, x, y, there[step], colors[there[step]], 256);
+        /* (each dot that turns is counted once, for the colors kept in its shade: wide_shown.h) */
+        assert(m->turns == (step < 2 ? 0 : (unsigned)(step-1)*BW*BH));
         int bright = 0;
         for (int y = BY+10; y < BY+30; y++) bright += (int)part(rich_color(m, BX+BW+2, y, SAND, colors[SAND], 256), 0);
         if (!step) was_shaded = bright;
