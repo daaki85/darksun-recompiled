@@ -15,6 +15,7 @@ void wide_returns_restore(void);
 void wide_xms_reset(void);
 void wide_dos_reset(void);
 void wide_dos_read(CPU *cpu);
+void wide_file_made(const char *name);   /* (the running game's: a save is loaded) */
 void wide_init(void);
 void wide_text_event(CPU *cpu, int kind);
 void wide_screen_text(CPU *cpu, int kind);

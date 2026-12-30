@@ -316,24 +316,26 @@ mod.
 Both games centre their 320x200 view on whoever acts, walks, strikes or is shot at (Shattered Lands 191F:01FFh and 0281h in the
 file, Wake 1C5F:018Ch), and draw a flight only in that view and wait for it there. So the game's view is left to move as it
 likes, and the wide picture has a camera of its own (`runtime/wide_still.h`: `still`, the place the game's view would have in the
-picture's middle). `place_picture` sets it at each redraw, by what moved the game's view:
+picture's middle). It never moves by itself (Daaki, 30 December 2026). `place_picture` sets it at each redraw, by what moved the game's view:
 
 | What moved it | The picture |
 | --- | --- |
-| a new area, or the wide view just put up | is there at once |
+| a new area, a saved game loaded, a tunnel's other end, or the wide view just put up | is there at once |
 | scrolling at the window's edge, the right stick, the helper's scrolling in a foe's turn | goes along with the view, which is first brought to the picture (`scroll_pass`) |
 | a drag with the wheel | is where the hand has the map, however far that was at once (`hand_put_x`) |
 | H, Center in the game menu, a click on the area map | glides to the view |
-| the game itself | stays, unless what the view shows is hidden |
+| the game itself | stays, also when the party walks out of it or somebody acts out of sight |
 
-Hidden means out of the picture, within 40 dots of its edge, or under the interface or the combat log (`spot_seen`). What is asked
-about is the member or foe whose turn it is, or the leader, if they are in the game's view; and the middle of a view that has just
-moved. `place_for` picks the new place: the spot in the middle, or to one side of it where there is more room. A glide takes 0.35 s
-(`STILL_PAN_US`), and with no ground in common there is none.
+A load shows in DARKRUN.GFF being made anew (`wide_file_made`), as the area can be the same one: Wake then came up without the party in
+the picture when the player had scrolled away before. (The area's own file is no sign of it: a save, a talk and a lock open that too.) A tunnel shows in the leader standing more than 160 dots from where they stood at the last
+redraw (`placed_elsewhere`), outside a fight. H and Center glide in 0.35 s (`STILL_PAN_US`); with no ground in common there is no glide.
 
-In the map's lower right corner the picture can go no nearer, so there the log goes to the canvas's lower left instead
-(`log_aside`, `log_left`): when whoever acts or leads is under it and wouldn't be on the other side. It comes back when they'd be seen
-as well with it on the right and the picture is off the map's foot, and in a new area. `in_panel` is every hit test's.
+In the map's lower right corner the picture can go no farther, so there the log goes to the canvas's lower left instead
+(`log_aside`, `log_left`): when whoever acts or leads is under it and wouldn't be on the other side (`spot_seen`). It comes back when they'd be
+hidden there and not on the right, once the picture is out of that corner, and in a new area. `in_panel` is every hit test's.
+
+From 0.3.1 to 0.3.4 the picture went to whoever acted out of sight, near its edge or under the log. Ways that slid along with the party
+instead were tried, and not chosen.
 
 Center and H are told by the view (`leader_asked`), as Shattered Lands centres on the leader by another routine than Wake.
 
