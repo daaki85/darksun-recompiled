@@ -125,6 +125,7 @@ int wide_page_clicked(void);
 /* 1 with the map the screen, as the game's own word has it. */
 int wide_map_up(void);
 int wide_pointer_pixel(unsigned address, unsigned plane, uint8_t colour);
+void wide_pointer_painted(unsigned address, unsigned plane, uint8_t number, uint16_t ink);     /* (what is drawn there next: wide_pointer.h) */
 void wide_vga_begin(void);
 void wide_vga_end(void);
 void wide_vga_portrait_rows(unsigned page,int y,uint8_t rows[7][48]);
@@ -147,6 +148,7 @@ void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigne
                    const int clip[4]);
 void wide_vga_page_inks(int seg, uint16_t *inks);
 void wide_vga_live_inks(uint16_t *inks);
+int wide_vga_film(void);                  /* (the page is a film's, mode 13h as it is) */
 /* Of each dot the game drew on the page on show with a painted color (paints.h): its number then, times 65536, and its ink; 0: another. */
 void wide_vga_live_paints(uint32_t *paints);
 void wide_vga_mask(int seg, uint8_t *mask);

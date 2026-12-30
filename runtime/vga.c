@@ -434,7 +434,7 @@ void wide_vga_ink(int on) { work_inked = on; if (on) memset(work_ink, 0, sizeof 
 void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint16_t *colors, int mirrored,
                    const int clip[4])
 {
-    if (planes == &live && g_tag_on) return;           /* (an item on the pointer: it isn't drawn on this page) */
+    int pointer = planes == &live && g_tag_on;          /* (an item on the pointer, say: it isn't drawn on this page) */
     uint32_t (*ink)[65536] = planes == &live ? live_ink : work_ink;
     if (ink == work_ink) work_shines = 1;
     for (int row = 0; row < (int)h; row++) {
@@ -444,7 +444,8 @@ void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigne
             int sx = x+col;
             unsigned at = (unsigned)row*w + (mirrored ? w-1-(unsigned)col : (unsigned)col);
             if (sx < clip[0] || sx > clip[2] || !pixels[at]) continue;
-            ink[sx&3][(base+((unsigned)sx>>2)) & 65535] = colors[at] ? ink_turn << 24 | (uint32_t)pixels[at] << 16 | colors[at] : 0;
+            if (pointer) wide_pointer_painted((base+((unsigned)sx>>2)) & 65535, sx&3, pixels[at], colors[at] >= PAINT_FIRST ? colors[at] : 0);
+            else ink[sx&3][(base+((unsigned)sx>>2)) & 65535] = colors[at] ? ink_turn << 24 | (uint32_t)pixels[at] << 16 | colors[at] : 0;
         }
     }
 }
@@ -553,6 +554,8 @@ void wide_vga_live_burst(uint8_t *burst)
         for (int x = 0; x < 320; x++) burst[y*320 + x] = live_burst[x & 3][(row + (unsigned)(x >> 2)) & 65535];
     }
 }
+
+int wide_vga_film(void) { return live_chain4(); }
 
 void wide_vga_live_inks(uint16_t *inks)
 {

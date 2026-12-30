@@ -1667,6 +1667,12 @@ int wide_pointer_pixel(unsigned address, unsigned plane, uint8_t colour)
     return capturing && wide_pointer_write(&stroke, address, plane, colour) && lock;
 }
 
+void wide_pointer_painted(unsigned address, unsigned plane, uint8_t number, uint16_t ink)
+{
+    if (cine_op == CINE_DRAW) wide_pointer_paint(&cine_draw, address, plane, number, ink);
+    else if (!cine_op && capturing) wide_pointer_paint(&stroke, address, plane, number, ink);
+}
+
 /* The word where the game menu's click search leaves the number of a button of the mod's (its gamepatch.big_menu),
  * until the Loader has seen it: 8001h the Journal, 8002h the calendar, 8004h the world map, 8005h the keys. 8003h,
  * the combat log, opens no page. */
@@ -1832,13 +1838,30 @@ static void shade_new_area(CPU *cpu)
     } else if (shade_waits == 1 && *ready) shade_waits = 2;     /* (the next flip draws with it) */
 }
 
+/* Wake of the Ravager's films are no frames of the games' drawing: a new picture is laid on the last a piece at a time. So the whole screen is
+ * looked up as one frame each time it has changed, and a picture half laid keeps the colors of the dots that are the same. */
+static void film_inks(const uint8_t *pixels, uint16_t *inks)
+{
+    static uint8_t was[64000];
+    static uint16_t was_inks[64000];
+    if (!paints_known(ravager, NULL)) { memset(inks, 0, 64000*sizeof *inks); return; }
+    if (memcmp(was, pixels, sizeof was)) {
+        memset(inks, 0, 64000*sizeof *inks);
+        if (!paints_ink(pixels, 320, 200, inks)) for (int i = 0; i < 64000; i++) if (pixels[i] == was[i]) inks[i] = was_inks[i];
+        memcpy(was, pixels, sizeof was);
+        memcpy(was_inks, inks, sizeof was_inks);
+    }
+    memcpy(inks, was_inks, sizeof was_inks);
+}
+
 static void publish_picture(CPU *cpu)
 {
     if (capturing || cine_op) return;
     wide_vga_live(picture.pixels, picture.tags);
     {
         static uint16_t inks[64000];
-        wide_vga_live_inks(inks);
+        if (wide_vga_film()) film_inks(picture.pixels, inks);
+        else { wide_vga_live_inks(inks); paints_scene(picture.pixels, inks); }
         own_shown(picture.pixels, inks, 1);
     }
     wide_creation_published(cpu);
@@ -3677,7 +3700,9 @@ static int wide_background(uint32_t *rgba, int window)
 static const uint32_t *pointer_palette(void)
 {
     static PointerColours kept;
-    return wide_pointer_colours(&kept, &host_pointer, report_palette, host_us()/1000);
+    const uint32_t *colours = wide_pointer_colours(&kept, &host_pointer, report_palette, host_us()/1000);
+    host_pointer.steady = colours != report_palette;
+    return colours;
 }
 
 void wide_page_pointer(uint32_t *dots, int *dx, int *dy)
@@ -3685,12 +3710,12 @@ void wide_page_pointer(uint32_t *dots, int *dx, int *dy)
     uint32_t now[256];
     const uint32_t *colours = now;
     WidePointer p = lock ? host_pointer : completed;
-    if (lock) colours = pointer_palette();
+    if (lock) { colours = pointer_palette(); p.steady = host_pointer.steady; }
     else wide_vga_palette(now);
     if (!p.have_shape) wide_pointer_initial(&p, colours);
     for (int y = 0; y < WIDE_POINTER_MAX; y++)
         for (int x = 0; x < WIDE_POINTER_MAX; x++)
-            dots[y*WIDE_POINTER_MAX + x] = p.mask[y][x] ? colours[p.shape[y][x]] | 0xFF000000u : 0;
+            dots[y*WIDE_POINTER_MAX + x] = p.mask[y][x] ? wide_pointer_dot(&p, x, y, colours) | 0xFF000000u : 0;
     *dx = p.dx;
     *dy = p.dy;
 }

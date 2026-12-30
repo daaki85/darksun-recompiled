@@ -72,13 +72,13 @@ int main(void)
     put("COLORS.DAT", "wb", head, sizeof head);
     static const uint8_t wet[2] = {41, 60}, film[1] = {77};
     static const uint32_t foam[4] = {0xFF102030, 0xFF405060, 0xFF708090, 0xFFA0B0C0};
-    uint8_t moves[12 + 6 + 4 + 12] = {0}, still[12 + 3] = {0};
+    uint8_t moves[16 + 6 + 4 + 12] = {0}, still[16 + 3] = {0};
     crc_into(moves, wet, 2, 1);
-    moves[10] = 1;
-    three(moves + 12, foam[0]); three(moves + 15, 0xFF112233);
-    for (int i = 0; i < 4; i++) three(moves + 22 + 3*i, foam[i]);
+    moves[10] = 1; moves[12] = 2;
+    three(moves + 16, foam[0]); three(moves + 19, 0xFF112233);
+    for (int i = 0; i < 4; i++) three(moves + 26 + 3*i, foam[i]);
     crc_into(still, film, 1, 1);
-    still[8] = 1; three(still + 12, 0xFF654321);
+    still[8] = 1; still[12] = 1; three(still + 16, 0xFF654321);
     put("COLORS.DAT", "ab", moves, sizeof moves - 5);       /* (not all there yet) */
 
     clock_us += 5000000;
@@ -157,9 +157,10 @@ int main(void)
     assert(exact > 38000 && far_off <= 32);
     uint16_t late[4] = {0};
     static const uint8_t odd[4] = {8, 8, 8, 8};
-    uint8_t last[12 + 12] = {0};
+    uint8_t last[16 + 12] = {0};
     crc_into(last, odd, 4, 1);
-    three(last + 12, 0xFF10E0F0); three(last + 15, 0xFFF0E010); three(last + 18, 0xFFF010E0); three(last + 21, 0xFF8080FF);
+    last[12] = 4;
+    three(last + 16, 0xFF10E0F0); three(last + 19, 0xFFF0E010); three(last + 22, 0xFFF010E0); three(last + 25, 0xFF8080FF);
     put("COLORS.DAT", "ab", last, sizeof last);
     clock_us += 5000000;
     paints_known(0, NULL);

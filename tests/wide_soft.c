@@ -5,13 +5,14 @@
 #include <stdio.h>
 
 int wide_pointer_pixel(unsigned a, unsigned plane, uint8_t colour) { (void)a; (void)plane; (void)colour; return 0; }
+void wide_pointer_painted(unsigned a, unsigned plane, uint8_t number, uint16_t ink) { (void)a; (void)plane; (void)number; (void)ink; }
 void wide_pointer_tag(int on) { (void)on; }
 void trace(const char *fmt, ...) { (void)fmt; }
 static uint32_t bases[DS_CODE_N];
 uint32_t *ds_code_base = bases;
 void dispatch_backtrace(void) {}
 static int asked, dot_x, dot_y;
-unsigned see_through_dot(CPU *cpu, int x, int y, int again) { (void)cpu; (void)again; asked++; dot_x = x; dot_y = y; return 77; }
+uint32_t see_through_dot(CPU *cpu, int x, int y, int again) { (void)cpu; (void)again; asked++; dot_x = x; dot_y = y; return 77; }
 
 enum { FAR_BLOCK = 0x3000, GHOSTS = 0x4000, OTHER = 0x5000, LIGHT = 0x500, DARK = 0x800, PAGE = 0xA400 };
 static uint8_t memory[MEM_SIZE];

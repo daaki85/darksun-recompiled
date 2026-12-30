@@ -1,4 +1,5 @@
 #include "wide_pointer.h"
+#include "paints.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -13,9 +14,27 @@ int wide_pointer_write(WidePointer *p, unsigned address, unsigned plane, uint8_t
     if (x < WIDE_POINTER_MAX && y < WIDE_POINTER_MAX) {
         p->shape[y][x] = colour;
         p->mask[y][x] = 1;
+        if (p->painted[y][x] != colour) p->ink[y][x] = 0;
         p->have_shape = 1;
     }
     return 1;
+}
+
+void wide_pointer_paint(WidePointer *p, unsigned address, unsigned plane, uint8_t number, uint16_t ink)
+{
+    if (address >= 0x8000 || (address & 0x3fff) >= 16000) return;
+    unsigned offset = address & 0x3fff;
+    unsigned x = offset % 80 * 4 + plane - p->at_x, y = offset / 80 - p->at_y;
+    if (x >= WIDE_POINTER_MAX || y >= WIDE_POINTER_MAX) return;
+    p->painted[y][x] = number;
+    p->ink[y][x] = ink;
+}
+
+uint32_t wide_pointer_dot(const WidePointer *p, int x, int y, const uint32_t *palette)
+{
+    unsigned ink = p->ink[y][x];
+    if (!ink || PAINT_IS(ink) & PAINT_OFF) return palette[p->shape[y][x]];
+    return p->steady ? paint_unfaded(ink - PAINT_FIRST) : paint_color[ink - PAINT_FIRST];
 }
 
 static int on_screen(const WidePointer *p, int x, int y)
@@ -70,6 +89,7 @@ void wide_pointer_finish(WidePointer *last, const WidePointer *draw)
                 if (!on_screen(&next, x, y)) {
                     next.shape[y][x] = known->shape[y][x];
                     next.mask[y][x] = known->mask[y][x];
+                    next.ink[y][x] = known->ink[y][x];
                 }
     *last = next;
 }
@@ -143,11 +163,12 @@ void wide_pointer_draw(const WidePointer *p, uint32_t *dst, int w, int h, const 
     for (int sy = 0; sy < WIDE_POINTER_MAX; sy++)
         for (int sx = 0; sx < WIDE_POINTER_MAX; sx++) {
             if (!p->mask[sy][sx]) continue;
+            uint32_t colour = wide_pointer_dot(p, sx, sy, palette);
             int left = x + (p->dx + sx)*scale, top = y + (p->dy + sy)*scale;
             for (int r = 0; r < scale; r++) {
                 if (top + r < 0 || top + r >= h) continue;
                 for (int c = 0; c < scale; c++)
-                    if (left + c >= 0 && left + c < w) dst[(top + r)*w + left + c] = palette[p->shape[sy][sx]];
+                    if (left + c >= 0 && left + c < w) dst[(top + r)*w + left + c] = colour;
             }
         }
 }

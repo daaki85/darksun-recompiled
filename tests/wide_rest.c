@@ -35,6 +35,7 @@ void wide_vga_soften(CPU *c, int page, int (*shade)(DotMark *, const uint8_t *))
 static uint8_t live_page[64000];
 void wide_vga_ink(int on) { (void)on; }
 void wide_vga_page_inks(int page, uint16_t *out) { (void)page; memset(out, 0, 64000 * sizeof *out); }
+int wide_vga_film(void) { return 0; }
 void wide_vga_live_inks(uint16_t *out) { memset(out, 0, 64000 * sizeof *out); }
 void wide_vga_live_paints(uint32_t *out) { memset(out, 0, 64000 * sizeof *out); }
 void wide_vga_mask(int page, uint8_t *out) { (void)page; memset(out, 0, 64000); }
