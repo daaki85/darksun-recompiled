@@ -4,9 +4,17 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+<<<<<<< Updated upstream
 **Flesh Armor for characters without psionicist levels** (both games with the Obsidian Edition). Their power check picks the armor by the book's
 table, AC 9 to 3, where the power gave them AC 10. The rule is the mod's; this program needed the entry lists for its new helpers. **Dev**:
 `entries/ds1o-3dc3ee4a`, `entries/ds2o-09fbc30f`. Played in both games at 1920x1080.
+=======
+**A blow's red burst is whole by night** (both games with the Obsidian Edition, the wide screen; Daaki). By night the burst had holes in its red, its
+gold rim and the damage in it, with the fighter it lies over showing through. Such a dot had the number that stood there already, or one that passed
+for its shade or its night light, and was taken for the map's. The program knows the burst's own dots now, by night and by day. **Dev**:
+`PORT_DAMAGE_BURST` (`burst_sites` in `tools/lift.py`), `vga_burst` in `runtime/vga.c`, `take_overlay` in `runtime/wide.c`; tests `burst_by_night`
+in `tests/wide_rest.c` and `tests/wide_pointer.c`. Lift both games again for it.
+>>>>>>> Stashed changes
 
 **Every talk face and inventory painting in richer colors** (with the Obsidian Edition, the wide screen). After the nine pictures below, all the
 other talk faces and inventory paintings of both games. **Dev**: `runtime/paints.c` gives a dot the nearest color there is once all 48,640 places

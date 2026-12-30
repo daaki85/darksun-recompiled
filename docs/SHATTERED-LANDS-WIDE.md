@@ -450,6 +450,15 @@ differs in a quarter of its pixels or more is another view (a fade, the game
 half way to a new camera): no marks then. The pointer has its own layer and
 never enters this comparison.
 
+A blow's burst isn't left to the comparison (2026-12-30). A dot of it with the number that stands there already was no mark, and
+neither was one that `soft_only` takes for the shade, dust or night light of what stands there. By night that is up to 144 of the 256
+numbers (six bands of night, 24 numbers each), so the burst and its damage had holes with the figure showing through: 13 dots of a burst of 500
+over a lit fighter in the fountain fight, and those that were equal. Now `tools/lift.py` (`burst_sites`) puts a `PORT_DAMAGE_BURST` before the
+games' drawing of the burst and one before the flip that shows it (Shattered Lands' routine at file offset 8269Eh, the sequel's at 8F4D1h).
+`runtime/vga.c` keeps a flag for each dot written between the two, on the game's own pages, until something is drawn over it, and
+`take_overlay` makes every such dot a mark. The game puts back what was under the burst itself, which clears the flags. Tests:
+`burst_by_night` in `tests/wide_rest.c`, and the flags in `tests/wide_pointer.c`.
+
 If the live page's map differs from the last comparison's and no comparison
 has come for 150 ms (an animation the game plays inside one call, with no
 flip and no tick to draw on), the centre is the live page, as before, until
