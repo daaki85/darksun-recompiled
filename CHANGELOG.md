@@ -16,17 +16,18 @@ kept one is another character's; `tests/wide_item_rows.c`.
 **A trader's words after the shop stand alone** (both games, the wide screen). What was said before the shop opened stayed in the wide talk box, and the
 words after it went on its end: "I've got a fine supply of weapons.What else might you require?". The game's own box is wiped by the shop, and now the
 wide one starts afresh too. **Dev**: `shop_wipes_speech` in `runtime/wide_screens.c`; `tests/wide_speech.c`.
+
 **Letters of one size in a talk, and a second page** (both games, the wide screen). A long speech was written in smaller letters to fit its box, so
 the words changed size from one line of a talk to the next, and the replies were always smaller than the words. All of them are now the size of a
 short speech, and a long speech goes on on a second page, with MORE and the arrows of the games' own box. Click an arrow, or press Page Down and Page
 Up. With no replies up, a click anywhere, Space or Enter turns the page first. The replies also stay in the same letters after one is picked.
 **Dev**: `speech_pages`, `wide_talk_press`, `wide_talk_key` and `replies_window` in `runtime/wide_screens.c`; `conversation_lines` and
 `conversation_arrow` in `runtime/conversation_art.c`; `tests/wide_speech.c`.
+
 **A chest or a rack no longer opens with an item on the pointer** (both games). The games open the window when the mouse button goes down and take
 an item when it comes up. With an item under the pointer in the new window, one click did both: the window opened and the item was already in hand,
 or its coins in the purse. The click that opens a window now takes nothing from it; the next one does. **Dev**: `event_taken` and `mouse_told` in
 `runtime/wide.c` (events 19 and 20 of `tools/lift.py`); `DS_BUILD_CODE` 3, so each game is built again once; `tests/window_release.c`.
-## Unreleased
 
 **Zoomed all the way out is quicker** (both games, the wide screen, by day and by night). The further out, the more of the map the window looked
 through dot by dot for each picture it showed. It now passes over every strip in which nothing changed, which takes less than half the time by day
@@ -42,6 +43,7 @@ color until something about that dot changes. Nothing looks different. **Dev**: 
 **No shade left where something stood** (both games, the wide screen in full color). The map's shade beside a tent, a chest or anything else that
 stands on the ground stayed, and the ground it had covered was dark, once it was gone: seen as the jann's tents leave in Wake of the Ravager. The
 shade now goes with the thing. **Dev**: `RichDot`'s `shade`, `dx`, `dy` and `gone` in `runtime/wide_rich.h`; `tests/wide_rich.c`. Played at 1920x1080.
+
 **Look shows no more hit points than the maximum beside them** (both games, the wide screen). Dhukkar in Tyr had 21/10 HP: the game gives some
 people more hit points than their record's maximum. The window now shows the greater of the two, 21/21, as the combat log does. **Dev**: `read_look`;
 `tests/wide_look.c`.
@@ -49,13 +51,10 @@ people more hit points than their record's maximum. The window now shows the gre
 **F5 makes its quick save on a slow computer too** (both games with the Obsidian Edition). It could switch the sound effects instead. The fix is the mod's;
 this program needed the entry lists for its new helpers. **Dev**: `entries/ds1o-14f44956`, `entries/ds2o-c20d4208`. Played in both games at 1920x1080.
 
-**A trader's words after the shop stand alone** (both games, the wide screen). What was said before the shop opened stayed in the wide talk box, and the
-words after it went on its end: "I've got a fine supply of weapons.What else might you require?". The game's own box is wiped by the shop, and now the
-wide one starts afresh too. **Dev**: `shop_wipes_speech` in `runtime/wide_screens.c`; `tests/wide_speech.c`.
-
 **Flesh Armor for characters without psionicist levels** (both games with the Obsidian Edition). Their power check picks the armor by the book's
 table, AC 9 to 3, where the power gave them AC 10. The rule is the mod's; this program needed the entry lists for its new helpers. **Dev**:
 `entries/ds1o-3dc3ee4a`, `entries/ds2o-09fbc30f`. Played in both games at 1920x1080.
+
 **The wide view never moves by itself** (both games; Daaki). It swung over whenever the party came near its edge or somebody acted out of sight. Now
 it moves only when you scroll or drag the map, press H, pick Center in the game menu or click on the area map. The party can walk out of it: H
 brings them back. A new area and a loaded game still open with the party in view. **Dev**: `place_picture`, `placed_elsewhere`,
@@ -547,7 +546,6 @@ drawing give up for some other reason, the game goes on drawing the map, and the
 **Travel by the world map** (both games). In the mod's world map a click on a place the party has been to shows how far it is, and TRAVEL
 takes it there, area by area, with the hours on the calendar; foes who see it on the way stop the trip. The map lights up the place under
 the pointer. **Dev**: the entry lists of the mod's new helpers (`entries/`); no code of this program but the pages' buttons below (#378).
-
 
 **The wide map stays on a busy computer** (both games). When other programs held the computer for a moment, one drawing of the map could take
 over half a second, and the wide view gave way to the small picture with plain borders. On a still map, such as a fight waiting for your move, it stayed
