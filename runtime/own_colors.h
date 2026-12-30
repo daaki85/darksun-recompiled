@@ -27,11 +27,17 @@ int own_palette(uint32_t *home, uint32_t *steady);
 /* The windows: the live screen's dot AT (0 to 63999) shown in NUMBER is NUMBER, or its picture's
  * own from OWN_FIRST on, or its shine (shines.h). A picture kept from before asks the same: each dot's last few numbers with an own are remembered. */
 int own_ink(unsigned at, uint8_t number);
+/* The same of PICTURE's dot AT: a picture kept with own_keep or given to own_shown knows what each dot was then, any other is asked for as
+ * the live screen. The shines are of these alone: remembered by number, one would come back on whatever has that number there later. */
+int own_ink_in(const uint8_t *picture, unsigned at);
+/* PICTURE's 64000 numbers into KEPT, and what its dots are shown as with them. KEPT is known by its place, so it must stay there. */
+void own_keep(uint8_t *kept, const uint8_t *picture);
 /* The same for the picture on the screen now only, whatever was there before it. */
 int own_ink_now(unsigned at, uint8_t number);
 /* Of a picture the program reads from the game's files itself, W by H dots, its dot AT. PIXELS must stay as they are. */
 int own_art_ink(const uint8_t *pixels, unsigned w, unsigned h, unsigned at);
-/* PIXELS, a screen's 64000 numbers, are to be shown as INKS (0: as they are). LIVE: they are what the game shows now. */
+/* PIXELS, a screen's 64000 numbers, are to be shown as INKS (0: as they are). LIVE: they are what the game shows now;
+ * else PIXELS is a kept picture (own_keep). */
 void own_shown(const uint8_t *pixels, const uint16_t *inks, int live);
 /* PAL's 256 and the own colors after them, changed as PAL has been, into LIFT_FIRST places. Where PAL is not an area's (a film's, the
  * title's), nothing has its own color till the next call. */

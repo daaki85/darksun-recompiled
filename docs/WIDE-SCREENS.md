@@ -145,8 +145,8 @@ sequel's 256 colors. Its `OWNSCRN.DAT` holds the colors they had at home, frame 
   counts only while its dot still has that number, so letters and boxes drawn over it need no care.
 - A framed window (the game menu, View Character, Use) is drawn into a part of another place: the game's table of drawing places has bit 40h at
   +C04h there, and the handle of the whole place where a page would be. The first version missed these.
-- `own_ink` answers for a dot of the screen. What stands there now decides, also when it has no own color; a picture kept from before finds its number
-  among the dot's last six. The other way round, a menu had red specks out of an older window.
+- `own_ink` answers for a dot of the screen. What stands there now decides, also when it has no own color; a picture kept from before has its own
+  answer (`own_ink_in`), or finds its number among the dot's last six. The other way round, a menu had red specks out of an older window.
 - Pictures the program decodes itself (the boards, the parchment, the talk slab) ask `own_art_ink`.
 - Colors that are no area's (a film's, the title picture's) show nothing of this: the numbers no area changes are then too far from a plain fade.
 
@@ -163,6 +163,10 @@ frames that shine, each known by the CRC-32 of its size and numbers, their shini
 - **In the windows** a kind is one more color after the own ones (`SHINE_FIRST`), beside the live screen's dots like
   [the sequel's own colors](#shattered-lands-own-colors-in-the-sequels-windows-2026-12-29). **On the map** a dot's mark has the kind and the number
   under it: the night darkens the steel, not the shine.
+- **A shine lasts as long as its picture** (30 December 2026). A dot is marked just before the game draws its frame, and any other write to it
+  wipes the shine. A picture the program keeps (the inventory under an item's box, the pages of a shop) keeps its dots' marks beside it (`own_keep`,
+  `own_ink_in`). At first a shine held while the dot had the same *number*, and each dot's last few were remembered: an item that had stood there left
+  its shine on an empty slot, a cloak or the stone, on every dot with a number of its own, and one carried on the pointer on all it passed over.
 - **Both games** draw every frame through the same routine (Shattered Lands' at load+FF2Ah). `tools/lift.py` has it call `mark_blit` first there
   too; the drawing itself stays the game's.
 - A figure has a record for each thing that shines on it. The Loader adds those of a figure dressed anew while the game runs, and the program looks

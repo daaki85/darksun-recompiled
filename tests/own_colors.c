@@ -63,6 +63,33 @@ static void windows(const uint8_t *head, size_t n)
     }
     assert(own_ink(5, 17) == OWN_FIRST + 47 && own_ink(5, 12) == OWN_FIRST + 42 && own_ink(5, 11) == 11 && own_ink_now(5, 17) == 17);
 
+    /* a kept picture has the shines and colors its dots had then, whatever stood there before it or comes after */
+    static uint8_t shelf[64000], board[64000], again[64000];
+    static uint16_t none[64000];
+    enum { SHINE = 512 + 3 };
+    pixels[7] = 30; own[7] = SHINE; pixels[8] = 31; own[8] = OWN_FIRST + 60;
+    own_shown(pixels, own, 1);
+    assert(own_ink_in(pixels, 7) == SHINE && own_ink(7, 30) == SHINE);
+    own_keep(board, pixels);
+    own[7] = own[8] = 0;                                                /* (an empty slot in the same numbers) */
+    own_shown(pixels, own, 1);
+    own_keep(shelf, pixels);
+    own_keep(again, board);
+    pixels[7] = 90; own[7] = 0;                                         /* (a box over all of it) */
+    pixels[8] = 91;
+    own_shown(pixels, own, 1);
+    assert(own_ink_in(board, 7) == SHINE && own_ink_in(again, 7) == SHINE && own_ink_in(again, 8) == OWN_FIRST + 60);
+    assert(own_ink_in(shelf, 7) == 30 && own_ink_in(shelf, 8) == 31);
+    assert(own_ink_in(pixels, 7) == 90 && own_ink(7, 30) == 30);        /* (no shine is remembered by its number) */
+    again[7] = 33;                                                      /* (changed since) */
+    assert(own_ink_in(again, 7) == 33);
+    own[7] = SHINE; shelf[7] = 30;
+    own_shown(shelf, own, 0);                                           /* (a page of a shop, drawn aside) */
+    assert(own_ink_in(shelf, 7) == SHINE && own_ink_now(7, 30) == 30);
+    own_shown(shelf, none, 0);
+    assert(own_ink_in(shelf, 7) == 30);
+    own[7] = own[8] = 0;
+
     pal[101] = 0xFF646464;                                              /* (a fade half way to black) */
     own_window_colors(pal, all);
     assert(all[OWN_FIRST + 40] == 0xFF321905 && own_ink(5, 17) == OWN_FIRST + 47);
