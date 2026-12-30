@@ -12,8 +12,9 @@ static uint8_t number[WIDE], visible[WIDE];
 static uint32_t mark[WIDE];
 static uint16_t light[WIDE];
 static GlowDot glow[WIDE];
+static LightAim aim[WIDE];
 
-static ShownFrom from_dot(int i, int lit) { return (ShownFrom){number+i, visible+i, mark+i, lit ? light+i : NULL, lit ? glow+i : NULL}; }
+static ShownFrom from_dot(int i, int lit) { return (ShownFrom){number+i, visible+i, mark+i, lit ? light+i : NULL, lit ? glow+i : NULL, lit ? aim+i : NULL}; }
 
 /* The span of the area's X, Y from its dot FROM up to TO as wide.c looks at it, the row's dot 0 being the span's: how many were worked out. */
 static int look(int x, int y, int from, int to, uint32_t made)
@@ -44,10 +45,11 @@ int main(void)
     shown_begin(&s, pal, &by, 1000);
     assert(look(128, 50, 0, 64, made) == 64 && look(128, 50, 0, 64, made) == 0);
     assert(look(128, 50, 0, 64, ++made) == 0);
-    /* A changed number, light, glow, figure or edge works out that dot alone. */
+    /* A changed number, light, glow, side the light comes from, figure or edge works out that dot alone. */
     number[7] ^= 1; assert(look(128, 50, 0, 64, ++made) == 1);
     light[8] = 5;   assert(look(128, 50, 0, 64, ++made) == 1);
     glow[9].light[0] = 1; assert(look(128, 50, 0, 64, ++made) == 1);
+    ((uint8_t *)&aim[11])[0] ^= 1; assert(look(128, 50, 0, 64, ++made) == 1);
     mark[10] = 1;   assert(look(128, 50, 0, 64, ++made) == 1);
     visible[63] = 0; assert(look(128, 50, 0, 64, ++made) == 1);
     /* A part of the span is good by the whole; then only that part is known of this redraw, and the rest is looked at again. */

@@ -876,7 +876,7 @@ int rich_make(RichMap *map, SunMap **sun, const char *sun_file, int sequel, cons
             int mud = sequel && region == 0x32;         /* (Tyr's streets) */
             map->has_relief = relief_make(map->relief[0], planes->number[GROUND][0], planes->number[THINGS][0], planes->is[0], IS_LAVA, IS_WATER,
                                           (const float (*)[3])w->area.color, mud, goes_on);
-            for (size_t i = 0; i < N; i++) map->relief[0][i].foot = planes->foot[0][i];
+            for (int y = 0; y < RICH_H; y++) for (int x = 0; x < RICH_W; x++) map->relief[y][x].foot = planes->foot[y][x];
             ok = goes_on();
         }
         gather(w, map);

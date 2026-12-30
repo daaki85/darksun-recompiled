@@ -162,7 +162,7 @@ static uint64_t figure_key(Things g, unsigned helper, unsigned n, unsigned *slot
     return key | (uint64_t)*step << 32;
 }
 /* The outline kept of KEY's frame, or of the nearest one, or NULL. */
-static const uint8_t *figure_outline(uint64_t key)
+static inline const uint8_t *figure_outline(uint64_t key)
 {
     int known = known_shadow(key), like = known >= 0 && shadows.slot[known][7] ? known : like_shadow(key);
     return like < 0 ? NULL : shadows.slot[like];
