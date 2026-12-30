@@ -26,6 +26,9 @@ a row, and the README lists the guides by what you want to do. An old download n
 item's description, or a number key, used to stop it. The fix is the mod's; this program needed the entry lists for its new helpers. **Dev**:
 `entries/ds1o-38d36b71`, `entries/ds2o-dc8c0fe1`.
 
+**Building from the source works with GCC 14 and later on Linux.** The compiler stopped at a function nobody had declared (`vga_burst`, `runtime/bios.c`).
+The downloads carry their compiler and weren't affected. **Dev**: `CMakeLists.txt` makes the kinds of fault that GCC 14 refuses stop a build with older compilers too.
+
 **No violet line over a trader's goods** (both games, the wide screen). From the second row down, each good had a broken violet line on top and stray dots at its
 sides: the shadow of the price above it in the game's six-item panel. Only the good's box is copied now. **Dev**: `wide_shop_draw` in `runtime/wide.c`.
 
