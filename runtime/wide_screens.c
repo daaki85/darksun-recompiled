@@ -84,6 +84,8 @@ static int have_inventory_back;
  * an item box a picture before it lists its window, so the newest of them can
  * hold the box: under a box, the newest one without it is the board. */
 enum { BACK_HISTORY=4 };
+/* (dots beside the item box that tell another character's board from one lit icon: a lit icon has about 60) */
+enum { OTHER_BOARD=300 };
 static uint8_t back_history[BACK_HISTORY][320*200];
 static unsigned back_count,back_newest,back_item;
 static PanelRect back_box;
@@ -1035,6 +1037,29 @@ static void keep_inventory(const uint8_t *live)
     back_item=0;
 }
 
+/* How many of FRAME's dots under the item box are the box's own already, in tenths. */
+static int shows_box(const uint8_t *frame,const uint8_t *live)
+{
+    long same=0,all=0;
+    for (int y=item_box.y;y<item_box.y+item_box.h && y<200;y++)
+        for (int x=item_box.x;x<item_box.x+item_box.w && x<320;x++) {
+            all++;
+            same+=frame[y*320+x]==live[y*320+x];
+        }
+    return all ? (int)(same*10/all) : 10;
+}
+
+/* How many of the board's dots beside the item box and its shadow differ: another character's board has many, an icon lit
+ * under the pointer few. */
+static int beside_box(const uint8_t *frame,const uint8_t *live)
+{
+    int other=0;
+    for (int y=0;y<200;y++) for (int x=0;x<320;x++)
+        if (x<item_box.x-8 || x>=item_box.x+item_box.w+8 || y<item_box.y-8 || y>=item_box.y+item_box.h+8)
+            other+=frame[y*320+x]!=live[y*320+x];
+    return other;
+}
+
 /* A new item box: the newest kept picture that doesn't already show it. */
 static void choose_back(const uint8_t *live)
 {
@@ -1048,17 +1073,20 @@ static void choose_back(const uint8_t *live)
     if (x1<=x0 || y1<=y0) return;
     for (unsigned age=0;age<back_count;age++) {
         const uint8_t *frame=back_history[(back_newest+BACK_HISTORY-age)%BACK_HISTORY];
-        long same=0,all=0;
-        for (int y=item_box.y;y<item_box.y+item_box.h && y<200;y++)
-            for (int x=item_box.x;x<item_box.x+item_box.w && x<320;x++) {
-                all++;
-                same+=frame[y*320+x]==live[y*320+x];
-            }
-        if (all && same*10<all*6) {
+        if (shows_box(frame,live)<6) {
             own_keep(inventory_back,frame);
-            return;
+            break;
         }
     }
+    /* (Opened right after a switch to another character, the kept pictures are all the last one's: half of their things stood
+     * under the box, a magic cloak's shine on a plain cloak. The pictures still waiting are the new one's.) */
+    int other=have_inventory_back ? beside_box(inventory_back,live) : 64000;
+    for (int n=pending_count-1;n>=0 && other>=OTHER_BOARD;n--)
+        if (shows_box(pending[n],live)<3 && beside_box(pending[n],live)*2<other) {
+            keep_inventory(pending[n]);
+            back_item=item_window;
+            break;
+        }
 }
 
 /* The windows over the inventory or the item box, each at its own place at
@@ -1961,12 +1989,13 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
                 own_keep(pending[0],pending[1]);
                 own_keep(pending[1],live);
             } else own_keep(pending[pending_count++],live);
-        } else pending_count=0;
+        }
         if (item && clean) {
             own_keep(item_back,live);
             have_item_back=1;
             if (item_window!=back_item || memcmp(&item_box,&back_box,sizeof item_box)) choose_back(live);
         }
+        if (base_id!=INVENTORY_WINDOW || !clean) pending_count=0;
     }
     /* (with a window on top, the board under it as it last was without one) */
     const uint8_t *board=inventory && have_inventory_back ? inventory_back : live;

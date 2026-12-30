@@ -9,6 +9,10 @@ cloak or a large part of the backpack, left by an item that had been there befor
 wiped by the next write to its dot (`put_pixel` in `runtime/vga.c`), and a kept picture has its own (`own_keep` in `runtime/own_colors.c`);
 `tests/wide_soft.c`, `tests/own_colors.c`. [How it works](docs/WIDE-SCREENS.md#the-magic-items-shine-2026-12-29).
 
+**An item's box opened right after switching characters** (both games, the wide screen) stood over the last character's items, in Wake of
+the Ravager even their portrait, until it closed. **Dev**: `choose_back` in `runtime/wide_screens.c` takes a waiting picture when the
+kept one is another character's; `tests/wide_item_rows.c`.
+
 **Flesh Armor for characters without psionicist levels** (both games with the Obsidian Edition). Their power check picks the armor by the book's
 table, AC 9 to 3, where the power gave them AC 10. The rule is the mod's; this program needed the entry lists for its new helpers. **Dev**:
 `entries/ds1o-3dc3ee4a`, `entries/ds2o-09fbc30f`. Played in both games at 1920x1080.
