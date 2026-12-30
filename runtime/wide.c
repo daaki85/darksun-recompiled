@@ -3268,7 +3268,7 @@ static int inventory_leaving(int screen, int modal)
  * after a window can take seconds, and the page, the closed window still on it, then stood at 4:3 in a gray frame (issue 500):
  * after a window it is waited out for as long as most of it is still that window's picture. Another picture, or a page after the
  * map, is shown after BARE_PAGE_US. */
-enum { BARE_PAGE_MOST_US = 4000000 };
+enum { BARE_PAGE_MOST_US = 10000000 };
 static int bare_page(int screen, int modal)
 {
     static uint8_t last[64000];

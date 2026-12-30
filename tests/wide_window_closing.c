@@ -1,6 +1,6 @@
 /* The game's bare page is on show between the map and a window. A script with work to do there (Draj's crowd lays
  * down ten heaps of coins after its message) left it for a quarter of a second, in 4:3 at 5x. Now the last canvas
- * stays until the map or the next window is there: half a second at most, or four seconds while the page is still the
+ * stays until the map or the next window is there: half a second at most, or ten seconds while the page is still the
  * closed window's picture (a slow computer: issue 500). A shop's page drawn again keeps the canvas too (issue 502). The real wide_background, a window and a clock of the test's
  * own. Needs SDL2. */
 #define main ravager_wide_main
@@ -60,7 +60,7 @@ int main(void)
     assert(refresh(2, 1, 16) == 'w');       /* one window after another */
     assert(refresh(2, 0, 499) == '-');
     assert(refresh(2, 0, 2) == '-');        /* (a slow computer: the closed window's picture is still there) */
-    assert(refresh(2, 0, 3490) == '-');
+    assert(refresh(2, 0, 9490) == '-');
     assert(refresh(2, 0, 10) == 's');       /* the game stays there: its page after all */
     assert(refresh(2, 1, 16) == 'w');
     assert(refresh(2, 0, 499) == '-');
