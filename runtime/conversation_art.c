@@ -14,10 +14,11 @@ static uint8_t font[16384],slab[320*200];
 static unsigned glyph[256],height;
 static int ready;
 static uint32_t portrait_shadow;
-static int decode_image(Bytes b,uint8_t *pixels,unsigned width,unsigned height)
+/* (PICTURE: its place in an image of several, 0 the first) */
+static int decode_picture(Bytes b,unsigned picture,uint8_t *pixels,unsigned width,unsigned height)
 {
-    if(b.n<10 || !u16(b.data+4)) return 0;
-    unsigned at=u32(b.data+6);
+    if(b.n<10+4*(size_t)picture || u16(b.data+4)<=picture) return 0;
+    unsigned at=u32(b.data+6+4*picture);
     if(at>b.n || b.n-at<5) return 0;
     Bytes f=slice(b,at,b.n-at);
     if(u16(f.data)!=width || u16(f.data+2)!=height) return 0;
@@ -81,6 +82,10 @@ static int decode_image(Bytes b,uint8_t *pixels,unsigned width,unsigned height)
         }
     }
     return 0;
+}
+static int decode_image(Bytes b,uint8_t *pixels,unsigned width,unsigned height)
+{
+    return decode_picture(b,0,pixels,width,height);
 }
 /* This is the unadorned inventory background. Read the current game's
  * original, since the mod overlays controls on its own copy of this bitmap. */
@@ -283,6 +288,7 @@ static uint8_t look_stone[92*77];
 static int have_look;
 const uint8_t *look_background(void) { return have_look?look_stone:NULL; }
 
+static void load_arrows(Bytes file,int sequel);
 int conversation_art_load(int sequel,int mod)
 {
     /* (read again for another game or build than the first look's) */
@@ -316,6 +322,7 @@ int conversation_art_load(int sequel,int mod)
             have_look=decode_image(entry(file,"BMP ",sequel?15003:3020,1),look_stone,92,77);
             load_capitals(file);
             load_shop_rects(file,sequel);
+            load_arrows(file,sequel);
             ready=1;
             fprintf(stderr,"[wide] interface art from %s\n",names[i]);
         }
@@ -343,9 +350,9 @@ static unsigned stone_place(PanelRect r,int x,int y)
 }
 unsigned conversation_stone_pixel(PanelRect r,int x,int y) { return slab[stone_place(r,x,y)]; }
 
-static void slab_rows(uint32_t *dst,const uint32_t *pal,PanelRect r,int controls,int from)
+void conversation_slab(uint32_t *dst,const uint32_t *pal,PanelRect r,int controls)
 {
-    for(int y=from;y<r.h;y++){
+    for(int y=0;y<r.h;y++){
         for(int x=0;x<r.w;x++){
             /* Leave the arrow controls live inside the bevel. The cap uses
              * the original stone, including its transparent corner pixels. */
@@ -356,8 +363,23 @@ static void slab_rows(uint32_t *dst,const uint32_t *pal,PanelRect r,int controls
         }
     }
 }
-void conversation_slab(uint32_t *dst,const uint32_t *pal,PanelRect r,int controls) { slab_rows(dst,pal,r,controls,0); }
-void conversation_slab_rows(uint32_t *dst,const uint32_t *pal,PanelRect r,int from) { slab_rows(dst,pal,r,0,from); }
+
+/* The arrows of the games' talk box: up, and down under MORE, each plain and lit (the first two pictures of its button) */
+static uint8_t arrows[2][2][CONVERSATION_ARROW_W*CONVERSATION_MORE_H];
+static void load_arrows(Bytes file,int sequel)
+{
+    memset(arrows,0,sizeof arrows);
+    for(int down=0;down<2;down++) for(int lit=0;lit<2;lit++)
+        decode_picture(entry(file,"ICON",down?12100:sequel?12102:2093,1),(unsigned)lit,arrows[down][lit],
+                       CONVERSATION_ARROW_W,down?CONVERSATION_MORE_H:CONVERSATION_UP_H);
+}
+void conversation_arrow(uint32_t *dst,const uint32_t *pal,int x,int y,int down,int lit)
+{
+    for(int j=0;j<5*(down?CONVERSATION_MORE_H:CONVERSATION_UP_H);j++) for(int i=0;i<5*CONVERSATION_ARROW_W;i++){
+        unsigned dot=arrows[!!down][!!lit][j/5*CONVERSATION_ARROW_W+i/5];
+        if(dot) dst[(y+j)*WIDE_OUTPUT_W+x+i]=pal[dot];
+    }
+}
 
 /* Match the six native sheet scanlines, omitting the font's baked shadow.
  * The sheet compositor supplies the same shadow to every field. */
@@ -434,14 +456,16 @@ void inventory_damage_line(uint32_t *dst,int x,int y,int width,const char *text,
     }
 }
 
-static int wrapped_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,int scale,int sheet)
+/* (STARTS: where each line begins, at most CAP of them: the text isn't drawn, however long, and their number is returned) */
+static int wrapped_lines(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,int scale,int sheet,const char **starts,int cap)
 {
     if (r.x < 0 || r.y < 0 || r.w <= 0 || r.h <= 0 ||
         r.w > WIDE_OUTPUT_W-r.x || r.h > WIDE_OUTPUT_H-r.y) return 0;
     const unsigned char *s=(const unsigned char *)text;
-    int x=0,y=0,wrapped=0,pitch=(sheet==2?7:sheet<0?8:9)*scale;   /* (ink alone: no shadow row) */
+    int lines=0,x=0,y=0,wrapped=0,pitch=(sheet==2?7:sheet<0?8:9)*scale;   /* (ink alone: no shadow row) */
     for(;*s;s++){
         unsigned w=u16(font+glyph[*s]);
+        if(starts && lines<=y/pitch && (*s=='\r' || *s=='\n')){if(lines==cap) return lines;starts[lines++]=(const char *)s;}
         if(*s=='\r' || *s=='\n'){if(*s=='\r' && s[1]=='\n')s++;x=0;y+=pitch;wrapped=0;continue;}
         if(*s==' ' && wrapped && !x) continue;   /* (no space to begin a wrapped line) */
         if(*s!=' ' && x && s[-1]==' '){
@@ -450,7 +474,8 @@ static int wrapped_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,
             if(x+width>r.w){x=0;y+=pitch;wrapped=1;}
         }
         if(x+(int)w*scale>r.w){x=0;y+=pitch;wrapped=1;if(*s==' ')continue;}
-        if(y+pitch>r.h) return 0;
+        if(starts){if(lines<=y/pitch){if(lines==cap) return lines;starts[lines++]=(const char *)s;}}
+        else if(y+pitch>r.h) return 0;
         if(dst && sheet>0) sheet_glyph(dst,r.x+x,r.y+y,*s,scale,ink);
         else if(dst) for(unsigned j=0;j<height;j++) for(unsigned k=0;k<w;k++){
             unsigned dot=font[glyph[*s]+2+j*w+k];
@@ -461,7 +486,15 @@ static int wrapped_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,
         x+=scale*w;
         if(x)wrapped=0;
     }
-    return 1;
+    return starts?lines:1;
+}
+static int wrapped_text(uint32_t *dst,PanelRect r,const char *text,uint32_t ink,int scale,int sheet)
+{
+    return wrapped_lines(dst,r,text,ink,scale,sheet,NULL,0);
+}
+int conversation_lines(int width,const char *text,int scale,const char **starts,int cap)
+{
+    return wrapped_lines(NULL,(PanelRect){0,0,width,1},text,0,scale,0,starts,cap);
 }
 
 /* Look uses seven-pixel rows, with the same glyphs as the inventory. */

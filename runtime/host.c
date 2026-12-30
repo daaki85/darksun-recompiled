@@ -200,6 +200,17 @@ static void key(SDL_Scancode s, int down, SDL_Keymod mods)
     }
 }
 
+/* The keys of a talk's pages: 1 when the key was only that */
+static int talk_key(SDL_Scancode s)
+{
+    switch (s) {
+    case SDL_SCANCODE_UP: case SDL_SCANCODE_PAGEUP: return wide_talk_page(-1);
+    case SDL_SCANCODE_DOWN: case SDL_SCANCODE_PAGEDOWN: return wide_talk_page(1);
+    case SDL_SCANCODE_SPACE: case SDL_SCANCODE_RETURN: case SDL_SCANCODE_KP_ENTER: return wide_talk_page(0);
+    default: return 0;
+    }
+}
+
 /* ---- mouse ---------------------------------------------------------------------- */
 int g_window_w, g_window_h, g_fullscreen, g_scale_linear, g_zoom, g_fps;   /* display settings (dsun.ini), set by main.c */
 static volatile int g_mx = 160, g_my = 100, g_mb;
@@ -801,7 +812,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             if (e.type == SDL_KEYDOWN && !e.key.repeat &&
                 (!fs_key || e.key.keysym.scancode == SDL_SCANCODE_F11)) {
                 if (g_hold) { g_exit_code = 1; break; }
-                if (!wide_creation_window()) key(e.key.keysym.scancode, 1, e.key.keysym.mod);
+                if (!wide_creation_window() && !(showing_wide && talk_key(e.key.keysym.scancode))) key(e.key.keysym.scancode, 1, e.key.keysym.mod);
             }
             if (e.type == SDL_KEYUP) key(e.key.keysym.scancode, 0, e.key.keysym.mod);
             /* The window resized with the hand still: the picture is laid out anew under it, so the hand is

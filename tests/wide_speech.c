@@ -1,6 +1,6 @@
 /* The wide talk box's words across a change of face: words nobody has read yet stay, and what the face says goes on
  * after them; once they are read, or when they are left from a talk that ended, a new face starts an empty box.
- * And its letters keep one size: a longer speech has a taller box. */
+ * And its letters keep one size: a longer speech goes on on a second page. */
 #include <assert.h>
 #include "../runtime/wide_screens.c"
 #include "../runtime/conversation_art.c"     /* (for a font of the test's own) */
@@ -30,44 +30,64 @@ static void say(CPU *cpu,unsigned op,const char *words)
     wide_screen_text(cpu,2);
 }
 
-/* The box's height for N words of three letters. A letter is 5 dots wide here, a word with its space 20: 14 to a line of 277. */
-enum { LINE=14 };
-static int box_height(int n,int with_replies)
+/* A letter is 5 dots wide here, a word of three with its space 20: 14 to a line of 277, and five lines to a page. */
+enum { LINE=14, PAGE=5*LINE };
+static void show(const char *words,int with_replies)
 {
     const PanelRect guest={56,0,264,58};
     layout.count=0;
     if (with_replies) region(guest,(PanelRect){50,754,1820,290});
     region(guest,(PanelRect){50,36,280,290});
     region(guest,(PanelRect){330,36,1540,290});
-    speech_stock_h=290;
     top_id=with_replies?3008:3007;
-    speech_text[0]=0;
-    for (int i=0;i<n;i++) strcat(speech_text,i+1<n?"abc ":"abc");
-    size_speech();
-    return layout.regions[layout.count-1].display.h;
+    strcpy(speech_text,words);
+    speech_page=0;
+    speech_whole=1;
 }
+static char page_words[sizeof speech_text];
+static int pages(void) { return speech_pages(&speech_page,page_words,sizeof page_words); }
 
-static void one_letter_size(void)
+static void second_page(void)
 {
+    char words[2048]="";
     height=9;
     font[0]=5;      /* (every letter this one glyph, blank) */
-    /* (no box of the game's height holds more than five lines; each line more makes it 45 taller) */
-    assert(box_height(1,0)==290 && box_height(5*LINE,0)==290);
-    for (int lines=6;lines<=14;lines++) for (int with=0;with<2;with++) {
-        int h=box_height(lines*LINE,with);
-        assert(h==42+45*lines);
-        assert(!with || 36+h<layout.regions[0].display.y);
-        PanelRect box=layout.regions[layout.count-1].display;
-        assert(conversation_text_sized(NULL,speech_body(box),speech_text,0,5));
-        assert(layout.regions[layout.count-2].display.h==290);     /* (the face keeps its size) */
+    for (int i=0;i<PAGE;i++) strcat(words,"abc ");
+    show(words,0);
+    assert(pages()==1 && !wide_talk_press(700,600) && !wide_talk_key(0));      /* (one page: the click is the game's) */
+    strcat(words,"last");
+    for (int with=0;with<2;with++) {
+        PanelRect up,down;
+        show(words,with);
+        up=speech_arrow(0); down=speech_arrow(1);
+        assert(down.x+down.w<=1870 && down.y+down.h<=36+290 && up.y+up.h<=down.y);
+        assert(pages()==2 && strlen(page_words)==4*PAGE-1 && !strstr(page_words,"last"));
+        assert(!wide_talk_press(up.x+5,up.y+5) == with);        /* (no page before: with no replies up it goes on all the same) */
+        speech_page=0;
+        assert(wide_talk_press(down.x+5,down.y+5) && speech_page==1);
+        assert(pages()==2 && !strcmp(page_words,"last"));
+        assert(!wide_talk_press(700,600));                      /* (all read: the click is the game's) */
+        assert(wide_talk_press(up.x+5,up.y+5) && speech_page==0);
+        assert(wide_talk_press(700,600)==!with && speech_page==!with);      /* (elsewhere: only with no replies up) */
+        speech_page=0;
+        assert(wide_talk_key(0)==!with && speech_page==!with);  /* (Space) */
+        speech_page=0;
+        assert(!wide_talk_key(1) && speech_page==1 && !wide_talk_key(1) && speech_page==1 && !wide_talk_key(-1) && !speech_page);
     }
-    assert(box_height(30*LINE,1)==42+45*14);        /* (the tallest) */
-    assert(box_height(3,1)==290);                   /* (and back) */
+    /* (a page does not begin with the blank line between paragraphs) */
+    words[4*PAGE]=0;
+    strcat(words,"\n\nNext.");
+    for (int i=0;i<2*PAGE;i++) strcat(words," abc");
+    show(words,1);
+    speech_page=1;
+    assert(pages()==4 && !strncmp(page_words,"Next.",5));
+    speech_page=9;
+    assert(pages()==4 && speech_page==3);
 }
 
 int main(void)
 {
-    one_letter_size();
+    second_page();
     layout.count=0; top_id=0; speech_text[0]=0;
     CPU cpu={.mem=memory,.ss=0x2000,.sp=0x800};
     say(&cpu,CLEAR,"");
