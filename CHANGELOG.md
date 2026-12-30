@@ -2,7 +2,7 @@
 
 What changed, newest first. The dates are the commits'.
 
-## Unreleased
+## 0.3.5 alpha (not released yet; for Obsidian Edition 3.0.5)
 
 **A trader's words after the shop stand alone** (both games, the wide screen). What was said before the shop opened stayed in the wide talk box, and the
 words after it went on its end: "I've got a fine supply of weapons.What else might you require?". The game's own box is wiped by the shop, and now the

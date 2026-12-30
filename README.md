@@ -44,7 +44,7 @@ unzip one inside the other. **The mod in DOSBox and this program may read differ
 ([which copy each reads](docs/PLAYING.md#switching-engines-or-the-mod)). Back up both games again before you change from
 one to the other.
 
-**Updating?** Unzip the new version into a folder of its own, not over the old one: `C:\Games\Recompiled-0.3.4`, say,
+**Updating?** Unzip the new version into a folder of its own, not over the old one: `C:\Games\Recompiled-0.3.5`, say,
 with your old mod folder still in `C:\Games`. When you click a game marked OBSIDIAN EDITION, the program asks about the
 old folder. **New version** first copies your options, Journal, named saves and own maps over. If it doesn't ask, [copy
 them yourself](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/README.md#updating).
@@ -79,9 +79,9 @@ Coin at the leader's neck lights the cobbles around the party and the corner of 
 
 ## What's new
 
-The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is the 0.3.4 alpha, made for Obsidian
-Edition 3.0.4. With the mod, both games have softer light, richer colors on the map and new shines for magic items, and
-Wake of the Ravager's map is lighter. A full disk no longer costs you a save, and small things are easier to click ([its notes](https://github.com/daaki85/darksun-recompiled/blob/main/docs/releases/v0.3.4-alpha.md)).
+The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is the 0.3.5 alpha, made for Obsidian
+Edition 3.0.5. With the mod, night runs as fast as day, the map moves only when you move it, and every talk portrait and
+inventory painting has richer colors ([its notes](https://github.com/daaki85/darksun-recompiled/blob/main/docs/releases/v0.3.5-alpha.md)).
 
 What 0.3.0 brought:
 
