@@ -25,6 +25,7 @@
 enum { TEXT_HOLD_US = 60000 };      /* (the Loader empties a slot for a moment as it writes another text there) */
 enum { HDR_TAIL = 1834, HDR_SLOTS = 1838 };    /* the helper's header: its tail's segment, the slots' offset there */
 enum { MARK_KIND = 8 + TEXT_ROW*(TEXT_ROWS-1) + 14, MARK_TENTHS, MARK_WIDTH = 14*8 };   /* a moving text's mark in its slot */
+enum { MARK_FULL = MARK_KIND - 2*TEXT_ROW, MARK_FULL_ON = MARK_KIND - TEXT_ROW + 1 };   /* ... its ink's red and green, then its blue and a 1, in the two rows above */
 enum { FALLEN_US = 1000000 };                               /* (a last blow's number comes after its figure has gone) */
 enum { MARK_TAKEN = 0x80 };                                 /* (in its tenths, written back: kept here, the slot is free) */
 enum { NUMBER_AFTER_US = 300000 };                          /* (the game's red burst, which has the number too, is over by then) */
@@ -84,6 +85,13 @@ static int kind_of(const uint8_t *s)
     return s[1] <= MARK_WIDTH && s[2] == TEXT_ROWS && s[MARK_TENTHS] & ~MARK_TAKEN && ((kind >= TEXT_WORD && kind <= TEXT_COUNT) || kind == TEXT_NONE) ? kind : 0;
 }
 
+/* A moving text's ink in full color, by the mark in its slot S, or 0: the sequel's 256 colors have no bright green, say. */
+static uint32_t full_of(const uint8_t *s)
+{
+    if (s[MARK_FULL_ON] != 1) return 0;
+    return 0xFF000000u | (uint32_t)s[MARK_FULL] << 16 | (uint32_t)s[MARK_FULL+1] << 8 | s[MARK_FULL_ON-1];
+}
+
 static int waiting(const FightText *f, uint64_t now) { return f->number && now < f->since; }
 static int ended(const FightText *f, uint64_t now) { return !f->number || (now >= f->since && now - f->since >= f->lasts); }
 
@@ -100,6 +108,13 @@ static void keep_moving(FightTexts *t, const FightText *f, uint64_t since)
     }
     t->moving[to] = *f;
     t->moving[to].since = since;
+    /* (a newer one stays as long as those it pushes up, which would drop as it went: this one, or a number still to come) */
+    for (int i = 0; i < TEXT_MOVING; i++) for (int j = 0; j < TEXT_MOVING; j++) {
+        FightText *under = &t->moving[i];
+        const FightText *over = &t->moving[j];
+        if ((i != to && j != to) || under->thing != over->thing || under->since <= over->since || ended(under, now) || ended(over, now)) continue;
+        if (over->since + over->lasts > under->since + under->lasts) under->lasts = over->since + over->lasts - under->since;
+    }
 }
 
 int fight_text_any(const FightTexts *t)
@@ -152,6 +167,7 @@ void fight_text_read(CPU *cpu, Things g, int fight, FightTexts *t)
         if (fight) f->put = 0;
         else put_as_helper(cpu, g, f);
         f->kind = kind;
+        f->full = kind ? full_of(s) : 0;
         f->lasts = (s[MARK_TENTHS] & ~MARK_TAKEN) * 100000u;
         if (!kind) continue;
         f->put = 0;
@@ -319,8 +335,9 @@ void fight_text_draw(const FightTexts *t, const TextBox place[TEXT_MOST], TextSc
         for (int y = 0; y < f->h; y++) for (int x = 0; x < f->w; x++) {
             int colour = dot(f, x, y);
             if (colour < 0) continue;
+            uint32_t rgb = f->full && colour == f->ink ? f->full : pal[colour];
             for (int r = b.y0 + y*s; r < b.y0 + (y+1)*s; r++) for (int c = b.x0 + x*s; c < b.x0 + (x+1)*s; c++)
-                if (!skip || !skip(c, r)) rgba[r*w + c] = share == 256 ? pal[colour] : faded(rgba[r*w + c], pal[colour], share);
+                if (!skip || !skip(c, r)) rgba[r*w + c] = share == 256 ? rgb : faded(rgba[r*w + c], rgb, share);
         }
     }
 }

@@ -14,6 +14,7 @@ typedef struct {
     int thing;                  /* (whose it is) */
     int w, h, up;
     uint8_t ink, edge;
+    uint32_t full;              /* (a moving one's ink in full color, as the picture's dots; 0: the palette's INK) */
     int feet_x, feet_y;
     int put, put_x, put_y;      /* PUT: its top left on the map, as the helper reckons it (out of a fight) */
     uint8_t mask[TEXT_ROW*TEXT_ROWS];

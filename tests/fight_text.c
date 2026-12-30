@@ -229,6 +229,21 @@ int main(void)
     assert(!fight_text_any(&t));
     fight_text_read(&cpu, g, 1, &t);
     assert(moving_now(&t) == 0);
+    /* A word and a shorter number under it, whichever is written first: the number stays as long, so that the word never drops back. */
+    thing(6, 330, 200, 1);
+    for (int late = 0; late < 2; late++) {
+        moving(1, 51 + 2*late, 40, 6, late ? TEXT_NUMBER : TEXT_WORD, late ? 12 : 20);
+        fight_text_read(&cpu, g, 1, &t);
+        clock_us += 100000;
+        moving(2, 52 + 2*late, 40, 6, late ? TEXT_WORD : TEXT_NUMBER, late ? 20 : 12);
+        fight_text_read(&cpu, g, 1, &t);
+        for (int y = H; clock_us += 20000, fight_text_any(&t);) {
+            int word = t.moving[0].kind == TEXT_WORD ? 0 : 1;
+            fight_text_place(&t, (TextView){0, 0, 12}, three, W, H, NULL, 0, place);
+            assert(place[TEXT_SLOTS + word].y1 && place[TEXT_SLOTS + word].y1 <= y);
+            y = place[TEXT_SLOTS + word].y1;
+        }
+    }
     /* Half gone, it is half as strong; TEXT_NONE takes all off. */
     thing(6, 330, 200, 1);
     moving(1, 43, 24, 6, TEXT_WORD, 10);
@@ -241,18 +256,32 @@ int main(void)
     unsigned half = 0;
     for (int i = 0; i < W*H; i++) half += (picture[i] & 255) > 120 && (picture[i] & 255) < 136;
     assert(half == 22*9);
+    /* An ink in full color is drawn so, whatever the palette has; the edge stays the palette's. */
     moving(2, 44, 8, 6, TEXT_NONE, 1);
+    fight_text_read(&cpu, g, 1, &t);
+    moving(1, 0, 24, 6, TEXT_WORD, 10);
+    uint8_t *full = slot(1) + 8 + TEXT_ROW*(TEXT_ROWS-3) + 14;
+    full[0] = 85; full[1] = 255; full[TEXT_ROW] = 90; full[TEXT_ROW+1] = 1;
+    slot(1)[0] = 49;
+    fight_text_read(&cpu, g, 1, &t);
+    for (int i = 0; i < W*H; i++) picture[i] = 0;
+    fight_text_place(&t, (TextView){0, 0, 12}, three, W, H, NULL, 0, place);
+    fight_text_draw(&t, place, three, picture, W, H, pal, NULL);
+    unsigned green = 0, plain = 0, dark = 0;
+    for (int i = 0; i < W*H; i++) { green += picture[i] == 0xFF55FF5Au; plain += picture[i] == pal[7]; dark += picture[i] == pal[8]; }
+    assert(green == 22*9 && !plain && dark);
+    moving(2, 50, 8, 6, TEXT_NONE, 1);
     fight_text_read(&cpu, g, 1, &t);
     assert(moving_now(&t) == 0 && !fight_text_any(&t));
     /* A last blow's number comes just after its figure has gone: over where it stood; one long gone gets none. */
     fight_text_read(&cpu, g, 1, &t);
     thing(6, 0, 0, 0);
     clock_us += 200000;
-    moving(1, 47, 16, 6, TEXT_NUMBER, 12);
+    moving(1, 57, 16, 6, TEXT_NUMBER, 12);
     fight_text_read(&cpu, g, 1, &t);
     assert(moving_now(&t) == 1 && t.moving[0].feet_x == 330 && t.moving[0].feet_y == 200);
     clock_us += 5000000;
-    moving(1, 48, 16, 6, TEXT_NUMBER, 12);
+    moving(1, 58, 16, 6, TEXT_NUMBER, 12);
     fight_text_read(&cpu, g, 1, &t);
     assert(moving_now(&t) == 0);
     thing(6, 330, 200, 1);
