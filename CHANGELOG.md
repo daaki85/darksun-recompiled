@@ -113,6 +113,11 @@ and the map's menu button no longer lights up a moment before the window goes. *
 came back and went again, and the trader and the goods could jump into a narrow strip at the right. Now the box closes once and the goods keep
 their places. **Dev**: `wide_screen_lifting` in `runtime/wide_screens.c`, `shop_redrawing` in `runtime/wide.c`.
 
+**The map stays whole when you quit** (both games, the wide screen; issue 506). After F3 and QUIT, pieces of the map were repeated all over the window
+while the picture faded, and at the very end the map stood there in gray or white for a moment. Now the last picture fades out as it was. **Dev**:
+`area_loaded` in `runtime/wide.c` (the word the games' floor routine looks at first: `DS:2F44h`, Wake of the Ravager's byte `DS:29EAh`), and
+`wide_background` leaves text mode alone; `tests/wide_rest.c`, `tests/wide_window_closing.c`.
+
 ## 0.3.4 alpha (29 December 2026; for Obsidian Edition 3.0.4)
 
 **Night, dusk and lantern light in full color** (both games with the Obsidian Edition, the wide screen). The games' 256 colors leave about 37 of
