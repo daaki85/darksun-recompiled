@@ -53,6 +53,20 @@ typedef struct {
 } WindowFill;
 int window_filling(WindowFill *fill, const uint8_t *live, const PanelRect *boxes, unsigned count, uint64_t now);
 
+/* The games take a closed window off their list before they put back what it covered: the window left under it showed the
+ * rest of the closed one, cut off at its own box, till then (an item's parchment over a chest, issue 501). 1 while more than a
+ * twentieth of what the closed windows drew in the boxes of STACK is still in LIVE; never for longer than WINDOW_FILL_US.
+ * The mod's T draws the chest again before the parchment is off the list, over it: 1 too while more than an eighth of what
+ * the top window drew is again what was there before it. */
+typedef struct {
+    uint8_t pages[WINDOW_STACK+1][64000];   /* (the last picture with so many windows open) */
+    uint8_t left[64000], drawn[64000];      /* (1: a dot a closed window drew; the color it gave it) */
+    WindowStack last;
+    int waits, covered;
+    uint64_t since, covered_since;
+} WindowLift;
+int window_lifting(WindowLift *lift, const uint8_t *live, const WindowStack *stack, uint64_t now);
+
 /* The games' black drop shadow in MASK (round the boxes, and inside the top one's right and bottom sides) marked 2:
  * a shade over the wide map, where a block of black belonged to the 4:3 screen. */
 void window_shade(const WindowStack *stack, const uint32_t *palette, const uint8_t *live, uint8_t *mask);

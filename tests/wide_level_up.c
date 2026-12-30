@@ -47,6 +47,16 @@ static void check(CPU *cpu, int rav, unsigned id, PanelRect box)
     assert(canvas[y*WIDE_OUTPUT_W + x] == picture.palette[ARROW]);
     wide_window_restore(canvas);
     assert(canvas[y*WIDE_OUTPUT_W + x] == bare);
+    /* on its way out the map's window comes before it on the list: no window, and never the whole screen */
+    unsigned map_at = 0x210;
+    mem_write16(cpu, DS, head-2, 2);
+    mem_write32(cpu, DS, head, (uint32_t)WINDOW << 16 | map_at);
+    mem_write16(cpu, WINDOW, map_at+8, rav ? 19501 : 3001);
+    mem_write16(cpu, WINDOW, map_at+0xbe, 320);
+    mem_write16(cpu, WINDOW, map_at+0xc0, 200);
+    mem_write32(cpu, WINDOW, map_at+0xee, (uint32_t)WINDOW << 16 | 0x10);
+    wide_screens_read(cpu, DS, rav, 2);
+    assert(!wide_screen_open());
 }
 
 int main(void)
