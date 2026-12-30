@@ -4,8 +4,8 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-**Every blow has a text of its own** (both games with the Obsidian Edition). Each miss and each wound now shows over its figure by itself, rises and
-fades, in letters that stay large when the view is zoomed out. Before, three misses at one figure read as one, and the damage was gone with the
+**Every miss and every hit shows over its figure** (both games with the Obsidian Edition). The texts rise and
+fade, in letters that stay large when the view is zoomed out. Before, three misses at one figure read as one, and the damage was gone with the
 game's red burst. **Dev**: `keep_moving` and `place_moving` in `runtime/fight_text.c`, by a mark the Loader puts in a text's slot;
 `tests/fight_text.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#the-texts-over-figures).
 

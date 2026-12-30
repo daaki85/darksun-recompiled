@@ -511,7 +511,7 @@ What happens to a figure (a miss, damage, what came of a spell) comes marked as 
 the mask's last row, its kind and its tenths of a second. `keep_moving` keeps it in a list of 12, and the mark's 80h, written back,
 tells the Loader that the slot is free, so each blow has a text of its own. `place_moving` piles a figure's texts with the newest at
 the foot; a new one pushes the others up in 120 ms, all rise 8 dots in their time, and each fades in its last 350 ms. A count (the arrows left) takes the last one's
-place over the same figure. A number waits
+place over the same figure. A figure that falls leaves its texts where it stood, also a number that comes up to a second later (`stood`). A number waits
 300 ms, since the game's red burst has it till then. They are drawn at 3 picture pixels a dot at least (`fight_text_scale`: numbers one
 more), where the standing texts shrink to 2 zoomed out. A Loader that marks none gets its texts drawn as before.
 
