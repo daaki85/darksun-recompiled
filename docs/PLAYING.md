@@ -113,7 +113,7 @@ Start a new game to see everything the mod adds. An old save loads, but it lacks
    before you delete that folder.
 6. Load a familiar save before you delete anything old.
 
-Your saves in the game's ten slots are not copied. They stay [where they are](#where-your-saves-are), and the new version
+The saves in the game's save window are not copied. They stay [where they are](#where-your-saves-are), and the new version
 reads them there. **Named saves** are the extra copies you keep in the mod's Loader.
 
 ![An example of the question, from an update to 3.0.0: Bring your things into 3.0.0, with the buttons Back, Old version and New version](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/15-old-version.png)
@@ -810,7 +810,7 @@ this program doesn't count, since it was made for that release.
 **New version** first copies what is yours from the old folder: the Loader's settings, both **Named saves** folders, the
 **Journal**, `area-test-saves` and your own areas. From `dos` it takes the lists your saves need: `RAVITEMS.GFF`, and
 `sl-area-items.json` and `wotr-area-items.json` for maps of your own. The old folder stays as it is. You are asked until
-every file is in the new folder, the same byte for byte, and not again after that. Your saves in the game's ten slots are not
+every file is in the new folder, the same byte for byte, and not again after that. The saves in the game's save window are not
 copied, because both versions [read them where they are](#where-your-saves-are).
 
 Most players need nothing more. The special cases:
