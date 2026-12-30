@@ -1418,11 +1418,22 @@ static uint8_t lit_feet[WIDE_H][WIDE_W];
 static LightLayer lit_layer;
 static LightPost posts[POSTS_MAX];
 static const LightSight *sights[LIGHTS_MAX];    /* (what each light reaches; NULL: all there is) */
+/* Whether a figure shows at row Y, column X of the view: Wake's are marked as they are drawn, and in Shattered Lands the dot is neither the area's ground nor its things. */
+static int somebody(int y, int x)
+{
+    if (ravager) return (marks[y][x] & OWN_FIGURE) != 0;
+    int ax = lit_layer.left + x, ay = lit_layer.top + y;
+    if ((unsigned)ax >= RICH_W || (unsigned)ay >= RICH_H) return 0;
+    const RichDot *dot = &sheet->dot[ay][ax];
+    return marks[y][x] & OWN_NUMBER || (map.world[y][x] != dot->number[0] && map.world[y][x] != dot->number[1]);
+}
 static void stand_figures(CPU *cpu, unsigned helper, int *count)
 {
+    static uint32_t of[WIDE_H][WIDE_W], round;                  /* (the dots a figure's outline has said this time) */
     Things g = things(cpu);
     DrawList list = draw_list(g);
-    for (unsigned n = 0; n < (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX); n++) {
+    round++;
+    for (int by_outline = 1; by_outline >= 0; by_outline--) for (unsigned n = 0; n < (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX); n++) {
         unsigned slot, step;
         int fx, fy, mirrored;
         uint64_t key = figure_key(g, helper, n, &slot, &step);
@@ -1432,16 +1443,24 @@ static void stand_figures(CPU *cpu, unsigned helper, int *count)
         for (unsigned e = 0; (e = figure_stands(g, list, n, e, &fx, &fy, &mirrored)) != 0; ) {
             int bottom = fy + (outline ? outline[6] : p.h-1), half = p.w/5 < 4 ? 4 : p.w/5 > 14 ? 14 : p.w/5;
             if (fx + 256 < lit_layer.left || fx > lit_layer.left + crop_w + 256 || bottom + 256 < lit_layer.top || bottom > lit_layer.top + crop_h + 256) continue;
-            if (*count < POSTS_MAX) posts[(*count)++] = (LightPost){fx + p.w/2, bottom - 2, half, 72, .6f};
-            for (int i = 0; outline && i < outline[7]; i++) {       /* (the outline has every other row) */
+            if (by_outline && *count < POSTS_MAX) posts[(*count)++] = (LightPost){fx + p.w/2, bottom - 2, half, 72, .6f};
+            for (int i = 0; by_outline && outline && i < outline[7]; i++) {       /* (the outline has every other row) */
                 const uint8_t *run = outline + 8 + 3*i;
                 int x = fx + (mirrored ? outline[5] - run[1] - run[2] : run[1]) - lit_layer.left;
                 for (int up = run[0]; up <= run[0]+1; up++) {
                     int y = bottom - up - lit_layer.top;
-                    int x0 = clamp(x, crop_w), x1 = clamp(x + run[2], crop_w);
-                    if (y >= 0 && y < crop_h && x1 > x0) memset(&lit_feet[y][x0], up+1, (size_t)(x1-x0));
+                    if (y < 0 || y >= crop_h) continue;
+                    for (int c = clamp(x, crop_w); c < clamp(x + run[2], crop_w); c++)
+                        if (somebody(y, c)) { lit_feet[y][c] = (uint8_t)(up+1); of[y][c] = round; }
                 }
             }
+            if (by_outline) continue;
+            /* (a raised arm or a staff's end is not in the outline, and may reach past the picture the place is of) */
+            for (int y = clamp(fy - 12 - lit_layer.top, crop_h); y < clamp(bottom+1 - lit_layer.top, crop_h); y++)
+                for (int c = clamp(fx - 12 - lit_layer.left, crop_w); c < clamp(fx + p.w + 12 - lit_layer.left, crop_w); c++)
+                    if (of[y][c] != round && somebody(y, c) && bottom - lit_layer.top - y < 255) {
+                        lit_feet[y][c] = (uint8_t)(bottom - lit_layer.top - y + 1); of[y][c] = round;
+                    }
         }
     }
 }

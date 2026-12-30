@@ -96,7 +96,7 @@ const LightSight *walls_sight(int x, int y, int reach)
     static int next, next_shown;
     if (reach > SIGHT_REACH) reach = SIGHT_REACH;
     /* (a flame on a wall burns before it) */
-    for (int n = 0; n < 6 && wall_at(x/WALLS_SQUARE, y/WALLS_SQUARE); n++) y = (y/WALLS_SQUARE+1)*WALLS_SQUARE + 1;
+    for (int n = 0; n < 6 && wall_at(x/WALLS_SQUARE, y/WALLS_SQUARE); n++) y = (y/WALLS_SQUARE+1)*WALLS_SQUARE + WALLS_SQUARE/2;
     LightSight *s = NULL;
     for (int i = 0; i < SIGHTS_MOST && !s; i++)
         if (kept[i].walls == walls && kept[i].reach == reach && kept[i].x == x && kept[i].y == y) s = &kept[i];
