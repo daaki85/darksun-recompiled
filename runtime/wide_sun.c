@@ -254,20 +254,20 @@ void sun_figure(uint8_t *out, const uint8_t *slot, int x, int y, int mirrored, f
     }
 }
 
-int sun_floor(const SunMap *m, uint32_t *marks, const uint8_t *numbers, const uint8_t *figures, SunNow now, int left, int top)
+int sun_floor(const SunMap *m, DotMark *marks, const uint8_t *numbers, const uint8_t *figures, SunNow now, int left, int top)
 {
     int changed = 0;
     for (int r = 0; r < 200; r++) for (int c = 0; c < 320; c++) {
         int x = left+c, y = top+r, i = r*320+c;
         int sky = sun_sky(m, x, y);
         if (!sky) continue;
-        uint32_t mark = marks[i];
+        DotMark mark = marks[i];
         if (mark & OWN_NUMBER) continue;
         uint8_t n = mark & OWN_AREA ? (uint8_t)mark : numbers[i], lit = n;
         if (m->lift[y][x] && (n == m->ground[y][x] || m->walls)) lit = m->lift[y][x];
         int shade = sky == SUN_OPEN && (m->still[y][x] | figures[i]) ? now.strength : 0;
         if (lit == numbers[i] && !shade && !(mark & SOFT_SHADE)) continue;
-        marks[i] = (mark & ~(SOFT_SHADE | 255u)) | OWN_AREA | lit | (uint32_t)shade << SHADE_AT;
+        marks[i] = (mark & ~(SOFT_SHADE | 255u)) | OWN_AREA | lit | (DotMark)shade << SHADE_AT;
         changed = 1;
     }
     return changed;

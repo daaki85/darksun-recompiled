@@ -92,7 +92,8 @@ static int centre_from_pass;    /* (hold_centre_till_flip) */
 static int one_picture = 1, centre_wanted, centre_fresh, box_wanted;
 /* What the game drew on its live page that no pass draws, from the last
  * moment the two were compared (take_overlay), in the centre's 320x200. */
-static uint8_t overlay[64000], overlay_colour[64000];
+static uint8_t overlay[64000], overlay_colour[64000];     /* (OVERLAY 2: a painted dot in the light there, overlay_paint) */
+static uint32_t overlay_paint[64000];        /* (its number and its ink, wide_vga_live_paints) */
 static int overlay_x, overlay_y, overlay_valid;
 static uint32_t overlay_key;
 static uint64_t overlay_at;
@@ -120,7 +121,7 @@ static int live_fallback;
 enum { GLIDE_MOST = 16, GLIDE_SHORTEST_US = 15000, GLIDE_LONGEST_US = 80000 };
 static int glide_on = 1, glide_x, glide_y, glide_us = 33000;
 static uint64_t glide_at, last_step_at;
-static uint32_t before_shown[WIDE_H][WIDE_W];
+static DotMark before_shown[WIDE_H][WIDE_W];
 static uint8_t before_visible[WIDE_H][WIDE_W];
 static int before_ready;
 static int before_left, before_top;         /* (where in the area it was) */
@@ -147,7 +148,7 @@ static int mouse_wx, mouse_wy, mouse_known, mouse_off_game;
 static uint32_t world_palette[256];
 /* Pictures with colors of their own, and the figures' dots told from the ground's (own_colors.h; Wake of the Ravager): each dot's
  * mark beside map.world, and the marks of the page last drawn. */
-static uint32_t marks[WIDE_H][WIDE_W], page_marks[64000];
+static DotMark marks[WIDE_H][WIDE_W], page_marks[64000];
 static int soft_on;                          /* (wide_soft.h: shade, dust and see-through figures in full color) */
 static int lift_on, lifted;                 /* (wide_lift.h: wanted, and in the picture last shown) */
 static SDL_mutex *lock;
@@ -501,7 +502,7 @@ static void soft_begin(void)
 /* The floor of the pass at PASS_X, PASS_Y with the hour's shade (wide_vga_soften's SHADE). */
 static uint8_t figure_shade[64000];
 static int pass_x, pass_y;
-static int shade_floor(uint32_t *floor, const uint8_t *numbers) { return sun_floor(sun_map, floor, numbers, figure_shade, sun, pass_x, pass_y); }
+static int shade_floor(DotMark *floor, const uint8_t *numbers) { return sun_floor(sun_map, floor, numbers, figure_shade, sun, pass_x, pass_y); }
 
 static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint8_t *pixels)
 {
@@ -963,9 +964,25 @@ static int box_changed(const uint8_t *live, const uint8_t *pointer)
     return 0;
 }
 
+/* The dot I of the live page, which shows SHOWN there, is a mark. PAINTED: what it was painted with, if it still is: at night the game has
+ * changed its number for the nearest in the hour's light. */
+static void overlay_dot(int i, uint8_t shown, uint32_t painted)
+{
+    uint8_t number = (uint8_t)(painted >> 16);
+    overlay[i] = 1;
+    overlay_colour[i] = shown;
+    overlay_paint[i] = 0;
+    if (!painted) return;
+    if (number == shown) { overlay_paint[i] = painted; return; }
+    for (int b = 0; night && b < NIGHT_BANDS; b++)
+        if (night_bands[b][number] == shown) { overlay[i] = 2; overlay_paint[i] = painted; return; }
+}
+
 static void take_overlay(void)
 {
     static uint8_t shown[64000], tags[64000], burst[64000];
+    static uint32_t paints[64000];
+    wide_vga_live_paints(paints);
     wide_vga_live(shown, tags);
     wide_vga_live_burst(burst);
     unsigned different = 0, seen = 0, old = 0;
@@ -973,21 +990,20 @@ static void take_overlay(void)
         int cx = i % 320 + inset_x, cy = i / 320 + inset_y;
         overlay[i] = 0;
         if (cx < 0 || cy < 0 || cx >= crop_w || cy >= crop_h) continue;      /* (the game's view reaches past the picture) */
-        if (!tags[i] && map.visible[cy][cx] && box_mark(i, shown[i])) { overlay[i] = 1; overlay_colour[i] = shown[i]; }
+        if (!tags[i] && map.visible[cy][cx] && box_mark(i, shown[i])) overlay_dot(i, shown[i], paints[i]);
         if (map.ui[i] || tags[i] || !map.visible[cy][cx]) continue;
         seen++;
         /* (a burst is a mark whole: by night so many numbers pass for one another's shade that it had holes, the figure showing through) */
-        if (burst[i]) { overlay[i] = 1; overlay_colour[i] = shown[i]; different++; continue; }
+        if (burst[i]) { overlay_dot(i, shown[i], paints[i]); different++; continue; }
         if (shown[i] == (night ? lit[cy][cx] : map.world[cy][cx])) continue;
-        uint32_t mark = marks[cy][cx];
+        DotMark mark = marks[cy][cx];
         uint8_t number = map.world[cy][cx], painted = soft_number(mark, number);
         if (sun.on && sun_map) painted = sun_painted(sun_map, world_left+cx, world_top+cy, painted);     /* (the game's page has the shade we took off) */
         if (hours_on && (hours_gone(&hours, mark, number, shown[i]) || hours_gone(&hours, 0, painted, shown[i]))) { old++; continue; }
         different++;
         if (soft_on && (soft_only(&wide_soft_pairs, mark, number, shown[i], night ? night_bands[0] : NULL, NIGHT_BANDS)
                      || soft_only(&wide_soft_pairs, 0, painted, shown[i], night ? night_bands[0] : NULL, NIGHT_BANDS))) continue;
-        overlay[i] = 1;
-        overlay_colour[i] = shown[i];
+        overlay_dot(i, shown[i], paints[i]);
     }
     hours_looked(&hours);
     overlay_valid = different*4 < seen;
@@ -1371,13 +1387,13 @@ static void light_columns(int cx, int cy, int r, int y, int *from, int *to)
 
 /* The number the dot at X, Y is shown by: its picture's own from OWN_FIRST on, else the area's (FULL: by daylight, for a row of
  * light_rows; without it the night's nearest of the 256, which has no room for others). */
-static inline int dot_number(int x, int y, int full)
+static inline DotMark dot_number(int x, int y, int full)
 {
     if (night && !full) return lit[y][x];
-    uint32_t mark = marks[y][x];
-    if (mark & OWN_NUMBER) return (int)(OWN_FIRST + (mark & 255) + (mark & SOFT_ALL));
+    DotMark mark = marks[y][x];
+    if (mark & OWN_NUMBER) return OWN_FIRST + (mark & 255) + (mark & SOFT_ALL);
     int soft = (mark & OWN_AREA) && one_picture && !live_fallback;
-    return (int)((soft ? (mark & 255) + (mark & SOFT_ALL) : map.world[y][x]) + (lifted && !(mark & OWN_FIGURE) ? LIFT_FIRST : 0));
+    return (soft ? (mark & 255) + (mark & SOFT_ALL) : map.world[y][x]) + (lifted && !(mark & OWN_FIGURE) ? LIFT_FIRST : 0);
 }
 
 /* PAL, after it the pictures' own colors, and PAL lifted, both changed as a fade has changed PAL. The game's live page in the
@@ -1873,7 +1889,7 @@ static void check_composite(int source_differences, const uint32_t *native, cons
 static void compare_fresh(CPU *cpu, int page, int tick)
 {
     static uint8_t kept[sizeof map.world];
-    static uint32_t kept_marks[WIDE_H][WIDE_W];
+    static DotMark kept_marks[WIDE_H][WIDE_W];
     memcpy(kept, map.world, sizeof kept);
     memcpy(kept_marks, marks, sizeof marks);
     int kept_pages = pages;
@@ -1933,7 +1949,7 @@ static void keep_map(int restore)
 {
     static uint8_t world[WIDE_H][WIDE_W], visible[WIDE_H][WIDE_W], kept_lit[WIDE_H][WIDE_W];
     static uint16_t kept_light[WIDE_H][WIDE_W];
-    static uint32_t kept_marks[WIDE_H][WIDE_W];
+    static DotMark kept_marks[WIDE_H][WIDE_W];
     static LightRecord kept_hour;
     static int was[8];
     int *now[] = { &zoom, &crop_w, &crop_h, &world_left, &world_top, &inset_x, &inset_y, &night };
@@ -2371,7 +2387,7 @@ void wide_flip(CPU *cpu)
     if (could_glide) {
         before_lit = exact();
         before_left = world_left; before_top = world_top;
-        for (int r = 0; r < crop_h; r++) for (int c = 0; c < crop_w; c++) before_shown[r][c] = (uint32_t)dot_number(c, r, before_lit);
+        for (int r = 0; r < crop_h; r++) for (int c = 0; c < crop_w; c++) before_shown[r][c] = dot_number(c, r, before_lit);
         memcpy(before_visible, map.visible, sizeof before_visible);
         if (before_lit) for (int r = 0; r < crop_h; r++) memcpy(before_light[r], light[r], crop_w*sizeof **light);
         before_glowing = before_lit && glowing;
@@ -2879,7 +2895,7 @@ static void block(uint32_t *rgba, int x, int y, int size, uint32_t colour)
         for (int c = 0; c < size; c++) rgba[(y+r)*WIDE_OUTPUT_W+x+c] = colour;
 }
 
-/* The color of a mark at X, Y: what the game has put on its live page alone, such as a blow's red burst with its
+/* The place in the overlay of a mark at X, Y: what the game has put on its live page alone, such as a blow's red burst with its
  * damage (take_overlay), or -1. */
 static inline int mark_index(int x,int y,const uint8_t *pointer)
 {
@@ -2887,20 +2903,21 @@ static inline int mark_index(int x,int y,const uint8_t *pointer)
     int ox = x - overlay_x, oy = y - overlay_y, i = oy*320+ox;
     /* (not where the game's pointer is now: ours is drawn there, as over the live centre) */
     return ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[i] && (!map.ui[i] || box[i]) && !pointer[i]
-           ? overlay_colour[i] : -1;
+           ? i : -1;
 }
 
-/* The color of the map's dot at X, Y, by number (-1: outside the map), without the marks over it.
+/* The color of the map's dot at X, Y, by number, into INDEX (0: outside the map), without the marks over it.
  * FULL: the daylight number, for a row of light_rows. */
-static inline int world_index(int x,int y,const uint8_t *live,const uint8_t *pointer,int full)
+static inline int world_index(int x,int y,const uint8_t *live,const uint8_t *pointer,int full,DotMark *index)
 {
-    int colour = map.visible[y][x] ? dot_number(x, y, full) : -1;
+    int there = map.visible[y][x];
+    if (there) *index = dot_number(x, y, full);
     if (x >= inset_x && x < inset_x+320 && y >= inset_y && y < inset_y+200) {
         int i = (y-inset_y)*320 + x-inset_x;
         if (!map.ui[i] && !pointer[i] && !centre_from_pass && (!one_picture || live_fallback))
-            colour = live[i];
+            { *index = live[i]; there = 1; }
     }
-    return colour;
+    return there;
 }
 
 /* How long the map's dots take to change now, in 4 ms (0: at once), and what each shows (wide_ease.h). */
@@ -2939,18 +2956,18 @@ static void ease_figures(void)
 }
 
 /* INDEX (dot_number's) at X, Y of the area as it stands in the light CODE. */
-static inline uint32_t moonlit(int x, int y, uint32_t index, unsigned code)
+static inline DotMark moonlit(int x, int y, DotMark index, unsigned code)
 {
     /* (a moon's shade goes where a fire or a lantern lights the ground) */
     unsigned shade = index >> SHADE_AT & SHADE_MOST, near_by = code < LIGHT_DARK ? code/LIGHT_STEPS > code%LIGHT_STEPS ? code/LIGHT_STEPS : code%LIGHT_STEPS : 0;
     if (!sun.moon || !shade || !near_by || !sun_sky(sun_map, x, y)) return index;
     shade = near_by >= LIGHT_MIDDLE ? 0 : (shade*(LIGHT_MIDDLE-near_by) + LIGHT_MIDDLE/2)/LIGHT_MIDDLE;
-    return (index & ~SOFT_SHADE) | shade << SHADE_AT;
+    return (index & ~SOFT_SHADE) | (DotMark)shade << SHADE_AT;
 }
 
 /* COLOR, that of INDEX (dot_number's) at X, Y of the area, a little richer. An own number is a picture's from the other game, and by the
  * night's nearest of the 256 (FULL is 0) nothing can be told from it. */
-static inline uint32_t richer(int x, int y, uint32_t index, uint32_t color, int full)
+static inline uint32_t richer(int x, int y, DotMark index, uint32_t color, int full)
 {
     unsigned number = index & KEY_NUMBER;
     if (!sheet || (night && !full) || (number >= OWN_FIRST && number < LIFT_FIRST) || number >= OWN_ALL) return color;
@@ -2981,7 +2998,7 @@ static void use_sheet(void)
 }
 
 /* The color of the map's dot INDEX (dot_number's) at X, Y: in its light if FULL, richer, with the glow on it. DAY: the palette as it is. */
-static inline uint32_t lit_color(int x, int y, uint32_t index, const uint32_t *day, LightRows *rows, int figure, int full)
+static inline uint32_t lit_color(int x, int y, DotMark index, const uint32_t *day, LightRows *rows, int figure, int full)
 {
     if (full) index = moonlit(world_left+x, world_top+y, index, light[y][x]);
     uint32_t color = soft_color(full ? light_row(rows, light[y][x]) : day, index);
@@ -3009,7 +3026,7 @@ static void shown_line(int y, uint32_t *out, const uint32_t *day, LightRows *row
             int from_was, to_was, restless = 0;
             span = shown_renew(&shown_dots, wx, wy, from, from+n, map_made, &from_was, &to_was);
             for (int i = 0; i < n; i++) {
-                uint32_t index = (uint32_t)dot_number(x+i, y, full);
+                DotMark index = dot_number(x+i, y, full);
                 restless |= !shown_keeps(&shown_dots, index);
                 if (from+i >= from_was && from+i < to_was && shown_dot_same(m, row, at+i, &f, i)) continue;
                 shown_made += check_shown;
@@ -3020,7 +3037,7 @@ static void shown_line(int y, uint32_t *out, const uint32_t *day, LightRows *row
         }
         memcpy(out+x, m->color[row]+at, (size_t)n*sizeof *out);
         if (span->restless) for (int i = 0; i < n; i++) {
-            uint32_t index = (uint32_t)dot_number(x+i, y, full);
+            DotMark index = dot_number(x+i, y, full);
             if (f.visible[i] && !shown_keeps(&shown_dots, index))
                 out[x+i] = lit_color(x+i, y, index, day, rows, !plain && (f.mark[i] & OWN_FIGURE), full);
         }
@@ -3028,12 +3045,12 @@ static void shown_line(int y, uint32_t *out, const uint32_t *day, LightRows *row
     if (!check_shown) return;
     shown_asked += (unsigned)crop_w;
     for (int x = 0; x < crop_w; x++)
-        shown_wrong += out[x] != (!map.visible[y][x] ? 0xFF000000 : lit_color(x, y, (uint32_t)dot_number(x, y, full), day, rows,
+        shown_wrong += out[x] != (!map.visible[y][x] ? 0xFF000000 : lit_color(x, y, dot_number(x, y, full), day, rows,
                                                                               !plain && (marks[y][x] & OWN_FIGURE), full));
 }
 
 /* The color of the map's dot INDEX at X, Y in a figure that glides from step to step (wide_ease.h). */
-static inline uint32_t eased_color(int x, int y, uint32_t index, const uint32_t *day, int full)
+static inline uint32_t eased_color(int x, int y, DotMark index, const uint32_t *day, int full)
 {
     const uint32_t *pal = full ? light_row(&light_rows[0], light[y][x]) : day;
     if (full) index = moonlit(world_left+x, world_top+y, index, light[y][x]);
@@ -3046,16 +3063,24 @@ static inline uint32_t eased_color(int x, int y, uint32_t index, const uint32_t 
     return glow_color(color, bright, &glow[y][x]);
 }
 
+/* The color of the overlay's dot I, which is at X, Y of the map. */
+static inline uint32_t mark_color(int x, int y, int i, const uint32_t *pal, int full)
+{
+    uint32_t painted = overlay_paint[i];
+    if (!painted || (overlay[i] == 2 && !full)) return pal[overlay_colour[i]];
+    return soft_painted(overlay[i] == 2 ? light_row(&light_rows[0], light[y][x]) : pal, painted & 0xFFFF, painted >> 16);
+}
+
 static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t *live,const uint8_t *pointer,int ease,int full)
 {
     /* (a mark is there at once and gone at once: a blow's burst lasts 0.4 seconds, and eased like the standing figure
      * under it, it was half gone before it had come) */
-    int index = mark_index(x, y, pointer);
-    if (index >= 0) return soft_color(pal, (uint32_t)index);
-    index = world_index(x, y, live, pointer, full);
-    if (index < 0) return 0xFF000000;
-    if (ease && ease_time[y][x]) return eased_color(x, y, (uint32_t)index, pal, full);
-    return lit_color(x, y, (uint32_t)index, pal, &light_rows[0], (marks[y][x] & OWN_FIGURE) != 0, full);
+    int over = mark_index(x, y, pointer);
+    if (over >= 0) return mark_color(x, y, over, pal, full);
+    DotMark index = 0;
+    if (!world_index(x, y, live, pointer, full, &index)) return 0xFF000000;
+    if (ease && ease_time[y][x]) return eased_color(x, y, index, pal, full);
+    return lit_color(x, y, index, pal, &light_rows[0], (marks[y][x] & OWN_FIGURE) != 0, full);
 }
 
 /* Whether the map's colors can be kept: not where its middle is the game's live page, nor by the night's nearest of the 256. */
@@ -3073,7 +3098,7 @@ static void world_line(int y, uint32_t *out, const uint32_t *pal, const uint8_t 
         uint64_t any;
         memcpy(&any, ease_time[y]+x, sizeof any);
         for (int i = x; any && i < x+8 && i < crop_w; i++)
-            if (ease_time[y][i] && map.visible[y][i]) out[i] = eased_color(i, y, (uint32_t)dot_number(i, y, full), pal, full);
+            if (ease_time[y][i] && map.visible[y][i]) out[i] = eased_color(i, y, dot_number(i, y, full), pal, full);
     }
     int oy = y - overlay_y;
     for (int ox = 0; overlay_valid && oy >= 0 && oy < 200 && ox < 320; ox += 8) {
@@ -3081,7 +3106,7 @@ static void world_line(int y, uint32_t *out, const uint32_t *pal, const uint8_t 
         memcpy(&any, overlay + oy*320 + ox, sizeof any);
         for (int x = overlay_x+ox; any && x < overlay_x+ox+8; x++) {
             int index = x >= 0 && x < crop_w ? mark_index(x, y, pointer) : -1;
-            if (index >= 0) out[x] = soft_color(pal, (uint32_t)index);
+            if (index >= 0) out[x] = mark_color(x, y, index, pal, full);
         }
     }
     /* (a gliding figure's dot moves on each time it is asked for, so it isn't asked for twice) */
@@ -3113,7 +3138,7 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
     if (!dim) ease_figures();
     int full = exact();
     use_sheet();
-    static uint32_t all[SOFT_COLORS];
+    static uint32_t all[LIGHT_ROW];            /* (its light's place 0: by day) */
     pal = all_colors(dim ? world_palette : pal, all);
     if (full) light_use(&light_rows[dim], pal, hour.rgb, ravager, light_cool);
     if (shown_on) {
@@ -3122,7 +3147,7 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
         by.sheet = sheet; by.region = map.region; by.fires = (int)sheet_fires; by.share = (int)sheet_share;
         by.full = full; by.dim = dim; by.night = night;
         if (full) { memcpy(by.hour, hour.rgb, sizeof by.hour); by.glowing = glowing; by.cool = light_cool; }
-        by.lifted = lifted; by.sun = sun.on ? sun_map : NULL; by.moon = sun.moon;
+        by.lifted = lifted; by.sun = sun.on ? sun_map : NULL; by.moon = sun.moon; by.paint = paint_turn;
         shown_begin(&shown_dots, pal, &by, (uint32_t)(host_us()/1000));
     }
     if (gx || gy) { glide_world(rgba, pal, live, pointer, gx, gy); return; }
@@ -3137,7 +3162,7 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
         else {
             if (shown_can(full)) shown_line(y, line, pal, &light_rows[1], 1, full);
             else for (int x = 0; x < crop_w; x++)
-                line[x] = map.visible[y][x] ? lit_color(x, y, (uint32_t)dot_number(x, y, full), pal, &light_rows[1], 0, full) : 0;
+                line[x] = map.visible[y][x] ? lit_color(x, y, dot_number(x, y, full), pal, &light_rows[1], 0, full) : 0;
         }
         if (dim) for (int x = 0; x < crop_w; x++) line[x] = 0xff000000|((line[x]>>1)&0x007f7f7f);
         for (int x = 0; x < WIDE_OUTPUT_W; x++) dst[x] = line[column[x]];
@@ -3167,7 +3192,7 @@ static void glide_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
             if (before_ready) {
                 int bx = x + glide_x, by = y + glide_y;
                 if (bx >= 0 && bx < crop_w && by >= 0 && by < crop_h && before_visible[by][bx]) {
-                    uint32_t index = before_shown[by][bx];
+                    DotMark index = before_shown[by][bx];
                     int left = before_left+bx, top = before_top+by, lit = full && before_lit;
                     if (lit) index = moonlit(left, top, index, before_light[by][bx]);
                     colour = richer(left, top, index, soft_color(lit ? light_row(&light_rows[0], before_light[by][bx]) : pal, index), lit);
@@ -3542,9 +3567,10 @@ static int wide_background(uint32_t *rgba, int window)
     }
     static uint32_t pal[INK_COLORS];
     own_window_colors(picture.palette, pal);
-    shines_now(pal, host_us());
-    shines_window(pal);
+    paints_now(pal);
     paints_window(pal);
+    shines_now(pal, host_us());
+    shines_window(pal);           /* (over the painted ones too) */
     uint8_t *live = picture.pixels, *pointer = picture.tags;
     host_pointer = picture.pointer;
     report_screen = screen;

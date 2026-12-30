@@ -123,7 +123,7 @@ int main(void)
     assert(m->still[y+20][x+8] && !m->still[y+20][x-6] && !m->still[y+20][x+24] && !m->still[y+40][x+8]);
 
     /* The floor of a view: painted shade off, the hour's on, nothing under the roof. */
-    static uint32_t marks[200*320];
+    static DotMark marks[200*320];
     static uint8_t view[200*320], figures[200*320];
     int left = x-100, top = y-50;
     for (int r = 0; r < 200; r++) memcpy(view+r*320, numbers[top+r]+left, 320);

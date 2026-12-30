@@ -252,7 +252,7 @@ static int draw_frame(CPU *c, unsigned page, int x, int y, unsigned base, unsign
     return runs ? 3 : 1;
 }
 
-unsigned see_through_dot(CPU *c, int x, int y, int again)
+uint32_t see_through_dot(CPU *c, int x, int y, int again)
 {
     /* (GHOST_DRAW's arguments: BP + 6 and 8 where, 10 mirrored, 12 the picture, 16 the frame) */
     static Sprite *sprite;
@@ -270,7 +270,8 @@ unsigned see_through_dot(CPU *c, int x, int y, int again)
     if (col < 0 || row < 0 || col >= (int)sprite->width || row >= (int)sprite->height) return 0;
     unsigned dot = (unsigned)row*sprite->width + (unsigned)col;
     unsigned number = sprite->data[sprite->length + dot], mine = sprite->own ? sprite->own[dot] : 0;
-    return number && mine ? OWN_FIRST + mine : number;
+    unsigned ink = sprite->ink && sprite->ink[dot] >= PAINT_FIRST ? sprite->ink[dot] : 0;
+    return !number ? 0 : ink ? number | (uint32_t)ink << 16 : mine ? OWN_FIRST + mine : number;
 }
 
 /* Every picture of either game goes through here before it is drawn: marked, and in the sequel's passes drawn. */

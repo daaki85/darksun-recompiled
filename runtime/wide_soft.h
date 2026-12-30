@@ -12,15 +12,19 @@
 #include <string.h>
 #include "own_colors.h"
 #include "shines.h"
+#include "paints.h"
+#include "wide_light.h"
 
 /* In a mark, and in the same bits of a dot's KEY, its number to show (0 to 767) and what is done to that number's color:
  * SHADE in fifths of a shadow, DUST in eighths of a dot of dust, GHOST the figure's own number (1 to 511: from OWN_FIRST on its picture's own).
  * With MARK_SHINE a magic item's shine stands in the bits of DUST and GHOST, which then can't be on it. */
 enum { SHADE_AT = 10, SHADE_ONE = 5, SHADE_MOST = 15, DUST_AT = 16, DUST_ONE = 8, DUST_MOST = 31, GHOST_AT = 22, KEY_NUMBER = 1023 };
-#define SOFT_SHADE ((uint32_t)SHADE_MOST << SHADE_AT)
-#define SOFT_DUST ((uint32_t)DUST_MOST << DUST_AT)
-#define SOFT_GHOST ((uint32_t)511 << GHOST_AT)
-#define SOFT_ALL (SOFT_SHADE | SOFT_DUST | SOFT_GHOST | MARK_SHINE | SHINE_KIND)
+#define SOFT_SHADE ((DotMark)SHADE_MOST << SHADE_AT)
+#define SOFT_DUST ((DotMark)DUST_MOST << DUST_AT)
+#define SOFT_GHOST ((DotMark)511 << GHOST_AT)
+#define SOFT_PAINT ((DotMark)0xFFFF << MARK_PAINT)
+#define SOFT_GHOST_PAINT ((DotMark)0xFFFF << MARK_GHOST)
+#define SOFT_ALL (SOFT_SHADE | SOFT_DUST | SOFT_GHOST | MARK_SHINE | SHINE_KIND | SOFT_PAINT | SOFT_GHOST_PAINT)
 /* After the numbers in a row of colors: what dust goes toward (white, in the row's light). */
 enum { SOFT_WHITE = OWN_ALL, SOFT_COLORS = OWN_ALL + 1 };
 
@@ -41,36 +45,46 @@ static inline void soft_steps(int sequel)
     for (int i = 0; i <= DUST_MOST; i++) soft_dust[i] = (uint16_t)(256*(1 - powf(sequel ? .8f : .55f, (float)i/DUST_ONE)) + .5f);
 }
 
-/* The color of KEY in a row of SOFT_COLORS. */
-static inline uint32_t soft_color(const uint32_t *row, uint32_t key)
+/* The color of a painted dot, its INK's, in the light of ROW (one of LIGHT_ROW: wide_light.h), or that of its NUMBER where the ink isn't to be had. */
+static inline uint32_t soft_painted(const uint32_t *row, unsigned ink, unsigned number)
+{
+    if (PAINT_IS(ink) & PAINT_OFF) return row[number];
+    uint32_t color = number >= LIFT_FIRST ? paint_lifted(ink - PAINT_FIRST) : paint_color[ink - PAINT_FIRST];
+    return light_painted(row, color, number);
+}
+
+/* The color of KEY in a row of SOFT_COLORS (with a painted dot in it, one of LIGHT_ROW). */
+static inline uint32_t soft_color(const uint32_t *row, DotMark key)
 {
     uint32_t color = row[key & KEY_NUMBER];
     if (!(key & SOFT_ALL)) return color;
+    unsigned ink = key >> MARK_PAINT & 0xFFFF, ghost_ink = (unsigned)(key >> MARK_GHOST);
+    if (ink) color = soft_painted(row, ink, key & KEY_NUMBER);
     unsigned shade = key >> SHADE_AT & SHADE_MOST, dust = key >> DUST_AT & DUST_MOST, ghost = key >> GHOST_AT & 511;
     int kind = key & MARK_SHINE ? (int)(key >> SHINE_AT & (SHINE_MOST-1)) : -1;
     if (kind >= 0) dust = ghost = 0;
     if (shade) color = 0xFF000000 | (((color >> 16 & 255)*soft_left[shade][0] << 8) & 0xFF0000) |
                        (((color >> 8 & 255)*soft_left[shade][1]) & 0xFF00) | ((color & 255)*soft_left[shade][2] >> 8);
     if (dust) color = color_mix(color, row[SOFT_WHITE], soft_dust[dust]);
-    if (ghost) color = color_mix(color, row[ghost], 128);
+    if (ghost) color = color_mix(color, ghost_ink ? soft_painted(row, ghost_ink, ghost) : row[ghost], 128);
     if (kind >= 0) color = color_mix(color, shine_color[kind], shine_part[kind]);       /* (a magic light of its own: by night too) */
     return color;
 }
 
 /* MARK of a dot that showed NUMBER, which shade or dust has just changed (AT, ONE, MOST: one of them, as above; TIMES over). */
-static inline uint32_t soft_more(uint32_t mark, uint8_t number, int at, unsigned one, unsigned most, unsigned times)
+static inline DotMark soft_more(DotMark mark, uint8_t number, int at, unsigned one, unsigned most, unsigned times)
 {
-    if (mark & MARK_SHINE) mark &= ~(MARK_SHINE | SHINE_KIND);
+    if (mark & MARK_SHINE) mark &= ~((DotMark)MARK_SHINE | SHINE_KIND);
     unsigned now = (mark >> at & most) + one*times;
-    if (!(mark & (OWN_NUMBER | OWN_AREA))) mark = (mark & ~255u) | OWN_AREA | number;
-    return (mark & ~((uint32_t)most << at)) | (uint32_t)(now > most ? most : now) << at;
+    if (!(mark & (OWN_NUMBER | OWN_AREA))) mark = (mark & ~(DotMark)255) | OWN_AREA | number;
+    return (mark & ~((DotMark)most << at)) | (DotMark)(now > most ? most : now) << at;
 }
-static inline uint32_t soft_shaded(uint32_t mark, uint8_t number) { return soft_more(mark, number, SHADE_AT, SHADE_ONE, SHADE_MOST, 1); }
-static inline uint32_t soft_dusted(uint32_t mark, uint8_t number, unsigned times) { return soft_more(mark, number, DUST_AT, DUST_ONE, DUST_MOST, times); }
-/* ... and over which the see-through figure's dot GHOST (1 to 511) lies. */
-static inline uint32_t soft_ghosted(uint32_t mark, uint8_t number, unsigned ghost)
+static inline DotMark soft_shaded(DotMark mark, uint8_t number) { return soft_more(mark, number, SHADE_AT, SHADE_ONE, SHADE_MOST, 1); }
+static inline DotMark soft_dusted(DotMark mark, uint8_t number, unsigned times) { return soft_more(mark, number, DUST_AT, DUST_ONE, DUST_MOST, times); }
+/* ... and over which the see-through figure's dot GHOST (1 to 511, from bit 16 on its ink if it is painted) lies. */
+static inline DotMark soft_ghosted(DotMark mark, uint8_t number, uint32_t ghost)
 {
-    return (soft_more(mark, number, DUST_AT, 0, DUST_MOST, 0) & ~SOFT_GHOST) | (uint32_t)(ghost & 511) << GHOST_AT;
+    return (soft_more(mark, number, DUST_AT, 0, DUST_MOST, 0) & ~(SOFT_GHOST | SOFT_GHOST_PAINT)) | (DotMark)(ghost & 511) << GHOST_AT | (DotMark)(ghost >> 16) << MARK_GHOST;
 }
 
 /* What shade and dust have made of each number so far, the last SOFT_PAIRS for each (0: none). */
@@ -85,7 +99,7 @@ static inline void soft_learn(SoftPairs *p, uint8_t from, uint8_t to)
 }
 
 /* The number the map's dot had before shade and dust changed it: beside it in its mark, if they did. */
-static inline uint8_t soft_number(uint32_t mark, uint8_t number)
+static inline uint8_t soft_number(DotMark mark, uint8_t number)
 {
     return (mark & (OWN_AREA | MARK_SHINE)) == OWN_AREA ? (uint8_t)mark : number;
 }
@@ -105,7 +119,7 @@ static inline int soft_forms(const SoftPairs *p, uint8_t number, uint8_t is[SOFT
 
 /* Whether a dot whose mark is MARK and whose number NUMBER differs from what the game shows there, SHOWN, by shade or dust alone, of a
  * moment before or after: then the map's soft one stands. NIGHT: the night's BANDS tables of 256, through which the game's was changed (NULL: day). */
-static inline int soft_only(const SoftPairs *p, uint32_t mark, uint8_t number, uint8_t shown, const uint8_t *night, int bands)
+static inline int soft_only(const SoftPairs *p, DotMark mark, uint8_t number, uint8_t shown, const uint8_t *night, int bands)
 {
     uint8_t is[SOFT_MOST];
     int n = soft_forms(p, soft_number(mark, number), is);
@@ -120,13 +134,13 @@ static inline int soft_only(const SoftPairs *p, uint32_t mark, uint8_t number, u
  * way, and the pattern of a puff's dots one cloud: each dot of ground takes the dust near it. TAKES (256; NULL: no dust) says which
  * numbers dust shows on: not stone, nor water. A dot changed by neither keeps its mark. 0: nothing here to do. */
 enum { SOFT_REACH = 4 };
-static inline int soft_floor(uint32_t *marks, const uint8_t *numbers, const uint8_t *takes)
+static inline int soft_floor(DotMark *marks, const uint8_t *numbers, const uint8_t *takes)
 {
     static uint8_t shade[200][320], dust[200][320], next[200][320];
     static const uint8_t near_by[SOFT_REACH+1] = {16, 14, 9, 5, 2};
     int x0 = 320, y0 = 200, x1 = -1, y1 = -1, dusty = 0;
     for (int y = 0; y < 200; y++) for (int x = 0; x < 320; x++) {
-        uint32_t m = marks[y*320 + x];
+        DotMark m = marks[y*320 + x];
         shade[y][x] = m >> SHADE_AT & SHADE_MOST;
         dust[y][x] = m >> DUST_AT & DUST_MOST;
         if (!shade[y][x] && !dust[y][x]) continue;
@@ -164,12 +178,12 @@ static inline int soft_floor(uint32_t *marks, const uint8_t *numbers, const uint
             sum += part*shade[y+dy][x+dx];
             whole += part;
         }
-        uint32_t *m = &marks[y*320 + x];
+        DotMark *m = &marks[y*320 + x];
         unsigned s = (sum + whole/2)/whole, was = *m >> DUST_AT & DUST_MOST, d = dust[y][x];
         if (d && !was && !(takes && takes[numbers[y*320 + x]])) d = 0;
         if (!s && !d && !(*m & (SOFT_SHADE | SOFT_DUST))) continue;
         *m = soft_more(*m, numbers[y*320 + x], SHADE_AT, 0, SHADE_MOST, 0) & ~(SOFT_SHADE | SOFT_DUST);
-        *m |= (uint32_t)s << SHADE_AT | (uint32_t)d << DUST_AT;
+        *m |= (DotMark)s << SHADE_AT | (DotMark)d << DUST_AT;
     }
     return 1;
 }
