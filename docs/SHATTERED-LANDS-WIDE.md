@@ -109,7 +109,7 @@ does what the games draw: a sheet of small changes, as large as the area, is lai
 over the color of a dot as the picture is put together (`richer` in `wide.c`).
 
 - **The sheet** is worked out when the game opens an area's file (`rich_opened`, called
-  from `dos.c`), on a thread of its own: about a second here, 50 MB kept. The thread draws the
+  from `dos.c`), on a thread of its own: about a second here, 64 MB kept. The thread draws the
   area from the player's files (tiles, the things of `ETAB` from number 1000 up, walls) and
   works on that picture. Until it is there the map has its old colors.
 - **What changes**: sand and dirt shift slowly, by the ground's own color round
@@ -123,6 +123,8 @@ over the color of a dot as the picture is put together (`richer` in `wide.c`).
 - **Only the map's own dots**: a dot whose number isn't the file's at that place is
   something else (a person, an open door) and keeps its color. Lava, water and
   fire move, so there any number of theirs will do.
+- **The shade beside a thing** is kept apart from the other changes, with the way to the nearest
+  dot of that thing. Once the ground was seen there the thing is gone, and its shade with it.
 - **Night**: the change comes after the dot's light. The light of fires goes as
   the hour grows dark, and is left to the map's own lights then; lava still glows.
 
