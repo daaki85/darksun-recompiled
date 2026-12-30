@@ -743,7 +743,7 @@ const char *installer_game(const char *installer, const char **why)
          : code == 20 ? "This program can't open that file as an installer.\n"
                         "* Pick the setup file that you downloaded from GOG. Its name starts with setup_dark_sun.\n"
                         "* If it is that one, download it again. The download may have stopped partway."
-         : code == 21 ? "That installer holds neither Shattered Lands nor Wake of the Ravager, or it is a version this program doesn't know.\n"
+         : code == 21 ? "This program finds neither Shattered Lands nor Wake of the Ravager in that installer.\n"
                         "* Pick the setup file that you downloaded from GOG. Its name starts with setup_dark_sun."
          : "The tool that opens installers won't start.\n* Unzip the release again, whole.";
     return code == 10 ? "ds1" : code == 11 ? "ds2" : NULL;
