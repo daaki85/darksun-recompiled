@@ -7,7 +7,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-enum { BUMP_ON = 1, BUMP_RAW = 2, BUMP_BLOOM = 4, BUMP_BOUNCE = 8, BUMP_GLINT = 16 };
+enum { BUMP_ON = 1, BUMP_RAW = 2, BUMP_BLOOM = 4, BUMP_BOUNCE = 8, BUMP_GLINT = 16, BUMP_WALLS = 32 };
+#include "wide_walls.h"
 typedef struct { uint8_t number[2]; int8_t nx[2], ny[2]; uint8_t gloss[2]; } BumpDot;
 static BumpDot *bump_map;
 static int bump_region = -1, bump_mode, bump_wanted, bump_strength = 100, bump_split, bump_forced = -1;
@@ -28,6 +29,7 @@ static void bump_begin(int region, int sequel)
     }
     bump_mode = bump_forced >= 0 ? bump_forced : bump_wanted;
     if (region == bump_region) return;
+    walls_load(region, sequel);
     bump_region = region;
     free(bump_map); bump_map = NULL;
     for (int i = 0; i < 2049; i++) bump_curve[i] = tanhf(1.25f*(float)(i-1024)/256);

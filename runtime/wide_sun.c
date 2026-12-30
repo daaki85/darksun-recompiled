@@ -125,16 +125,19 @@ void sun_kind(SunMap *m, unsigned object, unsigned bmp, const uint8_t *dots, int
     if (!m->of_picture[bmp]) m->of_picture[bmp] = m->of[object];
 }
 
+uint8_t sun_feet_up[SUN_H][SUN_W];               /* (samples: how far below a dot of a wall's face its foot is) */
 void sun_placed(SunMap *m, unsigned object, const uint8_t *dots, int w, int h, int x, int y, int mirrored)
 {
     int kind = object < SUN_OBJECTS ? wall_kind[object] : 0;
     if (!kind || !dots || (!m->solid && !(m->solid = calloc(W, H)))) return;
     m->walls = 1;
     for (int c = 0; c < w; c++) {
-        int on = 0, at = x + (mirrored ? w-1-c : c);
+        int on = 0, at = x + (mirrored ? w-1-c : c), low = h-1;
+        while (low >= 0 && !dots[low*w+c]) low--;
         for (int r = 0; r < h; r++) {           /* (a face is solid from its top down, whatever door or window is in it) */
             on = dots[r*w+c] || (on && kind == FACE);
             if (on && at >= 0 && at < W && y+r >= 0 && y+r < H) m->solid[(size_t)(y+r)*W + (size_t)at] = 1;
+            if (on && kind == FACE && r <= low && at >= 0 && at < W && y+r >= 0 && y+r < H) sun_feet_up[y+r][at] = (uint8_t)(low-r+1);
         }
     }
 }

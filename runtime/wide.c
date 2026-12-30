@@ -1394,6 +1394,7 @@ static const uint32_t *all_colors(const uint32_t *pal, uint32_t *all)
 /* What a light does (light_world's kinds, less one; after the HELPER_KINDS the ones only the picture tells, fire_kind). */
 enum { CONTINUAL = 3-1, DARKNESS = 6-1, COOL_TORCH = 7-1, COOL_LANTERN = 8-1, HELPER_KINDS = 8, CAMPFIRE = 8, BONFIRE = 9, KINDS = 10 };
 
+static int walls_left, walls_top;
 /* The light on every dot in full color: the FOUND lights' soft falls, then magical darkness over them; where it meets
  * continual light, both cancel to the hour's own. */
 static void shed_lights(int found, const int *cx, const int *cy, const int *kind, uint8_t radius[][3], uint8_t level[][3],
@@ -1408,7 +1409,10 @@ static void shed_lights(int found, const int *cx, const int *cy, const int *kind
         light_fall(&falls[k], radius[k], k == DARKNESS ? deep : level[k]);
         if (k == DARKNESS) { darkness = 1; continue; }
         if (bump_map) bump_shed(&falls[k], cx[i], cy[i], 1, crop_w, crop_h);
-        light_shed(light[0], WIDE_W, crop_w, crop_h, &falls[k], cx[i], cy[i],
+        if (walls_have && bump_mode & BUMP_WALLS) walls_light(light[0], WIDE_W, crop_w, crop_h, &falls[k], cx[i], cy[i],
+                   k == CONTINUAL || k == COOL_TORCH || k == COOL_LANTERN ? LIGHT_STEPS : 1,
+                   walls_sight(walls_left+cx[i], walls_top+cy[i], 256, map.region), walls_left, walls_top);
+        else light_shed(light[0], WIDE_W, crop_w, crop_h, &falls[k], cx[i], cy[i],
                    k == CONTINUAL || k == COOL_TORCH || k == COOL_LANTERN ? LIGHT_STEPS : 1);
     }
     if (!darkness) return;
@@ -1448,7 +1452,9 @@ static void shed_glows(int found, const int *cx, const int *cy, const int *kind,
         GlowSource s = {radius[k][0]*1.25f*glow_reach, k == 3 ? 12 : 40, .30f*dark*glow_light, .16f*dark*glow_halo, {0, 0, 0}};
         memcpy(s.rgb, cool ? coin : k == 1 ? lantern : flame, sizeof s.rgb);
         glow_fall(&falls[k], &s);
-        glow_shed(glow[0], WIDE_W, crop_w, crop_h, &falls[k], cx[i], cy[i]);
+        if (walls_have && bump_mode & BUMP_WALLS) walls_glow(glow[0], WIDE_W, crop_w, crop_h, &falls[k], cx[i], cy[i],
+                   walls_sight(walls_left+cx[i], walls_top+cy[i], 256, map.region), walls_left, walls_top);
+        else glow_shed(glow[0], WIDE_W, crop_w, crop_h, &falls[k], cx[i], cy[i]);
     }
     for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++)       /* (magical darkness lets no light in) */
         if (light[y][x] >= LIGHT_DARK) memset(&glow[y][x], 0, sizeof glow[y][x]);
@@ -1556,6 +1562,7 @@ static void light_world(CPU *cpu, int left, int top)
         cx[found] = x;
         cy[found++] = y;
     }
+    walls_left = left; walls_top = top;
     if (hour.on) {
         shed_lights(found, cx, cy, kind, far, level, table);
         shed_glows(found, cx, cy, kind, far);
@@ -1957,7 +1964,7 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
     if (!setjmp(escape)) {
         drawn = draw_world(cpu, x, y, region, page, tick);
         if (drawn && check_stale) compare_fresh(cpu, page, tick);
-        if (drawn) { light_world(cpu, world_left, world_top); lit_drawn = host_us(); }
+        if (drawn) { uint64_t was = host_us(); light_world(cpu, world_left, world_top); lit_drawn = host_us(); if (stats) fprintf(stderr, "[light-us] mode %d %d\n", bump_mode, (int)(lit_drawn-was)); }
         if (ui || (drawn && box_wanted)) { box_known = 0; draw_ui(cpu, x, y, page); if (one_picture) take_status(); }
         box_wanted = 0;
         if (drawn && centre_fresh) take_overlay();   /* (after the interface's layers: they are not marks) */
@@ -3121,7 +3128,7 @@ static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t
 }
 
 /* Whether the map's colors can be kept: not where its middle is the game's live page, nor by the night's nearest of the 256. */
-static int shown_can(int full) { return shown_on && shown_dots.map && one_picture && !live_fallback && (!night || full); }
+static int shown_can(int full) { return bump_forced < 0 && shown_on && shown_dots.map && one_picture && !live_fallback && (!night || full); }
 
 /* Row Y of the map as the window shows it, into OUT: world_pixel's for each of its dots. */
 static void world_line(int y, uint32_t *out, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer, int ease, int full)
@@ -3284,13 +3291,14 @@ static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, co
             int was = bump_wanted; uint64_t looked = 0; (void)looked;
             for (int i = 0; i < n; i++) {
                 bump_forced = modes[i];
+                light_world(g_cpu, world_left, world_top);
                 scale_world(big, pal, live, pointer, 0, 0);
                 for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++) small[y*crop_w+x] = big[zoom_to_canvas(y, zoom)*WIDE_OUTPUT_W + zoom_to_canvas(x, zoom) + 1];
                 snprintf(path, sizeof path, "%s/m%d.raw", to, modes[i]);
                 FILE *o = fopen(path, "ab");
                 if (o) { fwrite(small, 4, (size_t)crop_w*crop_h, o); fclose(o); }
             }
-            bump_forced = -1; bump_wanted = was; shot++;
+            bump_forced = -1; bump_wanted = was; shot++; light_world(g_cpu, world_left, world_top);
             snprintf(path, sizeof path, "%s/log.txt", to);
             f = fopen(path, "a");
             if (f) { fprintf(f, "%d ms=%llu region=%x left=%d top=%d zoom=%d minute=%d sun=%d,%.2f,%d,%d\n", shot, (unsigned long long)(last/1000), map.region, world_left, world_top, zoom, sun.minute, sun.on, sun.lean, sun.strength, sun.moon); fclose(f); }
