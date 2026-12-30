@@ -37,19 +37,21 @@ static int doorway(int c, int r, int *left, int *right)
     *left = c-1; *right = c+1;
     while (c - *left < WIDE && !wall_at(*left, r)) --*left;
     while (*right - c < WIDE && !wall_at(*right, r)) ++*right;
-    return wall_at(*left, r) && wall_at(*right, r) && !down[r][*left] && !down[r][*right];
+    return wall_at(*left, r) && wall_at(*right, r);
 }
 /* ... or a few dots (SLACK) from it. */
 static int doorway_by(int x, int slack, int r, int *left, int *right)
 {
     return doorway(x/WALLS_SQUARE, r, left, right) || doorway((x+slack)/WALLS_SQUARE, r, left, right) || (x >= slack && doorway((x-slack)/WALLS_SQUARE, r, left, right));
 }
-int wall_beside(int x, int y, int up)
+unsigned wall_foot(int x, int y, unsigned foot)
 {
     enum { DOOR = 46 };                         /* (how tall the open part of one is) */
-    int c = x/WALLS_SQUARE, r = y/WALLS_SQUARE, left, right;
-    if (wall_at(c, r) && down[r][c] && (!wall_at(c-1, r) || !wall_at(c-2, r)) && (!wall_at(c+1, r) || !wall_at(c+2, r))) return 1;
-    return up > DOOR && r > 0 && (doorway_by(x, SIGHT_CELL, r, &left, &right) || doorway_by(x, SIGHT_CELL, r-1, &left, &right));
+    if (!foot || foot == WALL_BESIDE) return foot;
+    unsigned up = foot & ~(unsigned)FOOT_FACE;
+    int c = x/WALLS_SQUARE, r = (y+(int)up-1)/WALLS_SQUARE, left, right;
+    if (!(foot & FOOT_FACE)) return wall_at(c, r) && down[r][c] ? WALL_BESIDE : up;
+    return up > DOOR && r > 0 && (doorway_by(x, SIGHT_CELL, r, &left, &right) || doorway_by(x, SIGHT_CELL, r-1, &left, &right)) ? WALL_OVER : up;
 }
 void walls_posts(const LightPost *p, int count) { post = p; posts = count; }
 
@@ -95,27 +97,29 @@ static void look(LightSight *s)
     int near_by = 0, c0 = s->ox/WALLS_SQUARE, r0 = s->oy/WALLS_SQUARE, side = 2*s->reach/WALLS_SQUARE + 2;
     for (int r = r0; r <= r0+side && !near_by; r++) for (int c = c0; c <= c0+side; c++) near_by |= wall_at(c, r);
     s->whole = !near_by;
-    if (!near_by) { memset(s->see, 255, sizeof s->see); memset(s->beside, 255, sizeof s->beside); return; }
+    if (!near_by) { memset(s->see, 255, sizeof s->see); memset(s->beside, 255, sizeof s->beside); memset(s->over, 255, sizeof s->over); return; }
     for (int j = 0; j < s->n; j++) for (int i = 0; i < s->n; i++) {
         int px = s->ox + i*SIGHT_CELL, py = s->oy + j*SIGHT_CELL, r = py/WALLS_SQUARE, c = px/WALLS_SQUARE;
-        s->see[j][i] = s->beside[j][i] = 0;
+        s->see[j][i] = s->beside[j][i] = s->over[j][i] = 0;
         if (px < 0 || py < 0 || (px-s->x)*(px-s->x) + (py-s->y)*(py-s->y) > (s->reach+8)*(s->reach+8)) continue;
         s->see[j][i] = s->beside[j][i] = reaches(from, px, py, TALL);
         if (r >= WALLS_ROWS || c >= WALLS_COLUMNS) continue;
-        if (!down[r][c]) {
-            enum { HIGH = 7 };
-            for (int k = 0, left, right; k < HIGH; k++) if (r+k < WALLS_ROWS && doorway_by(px, 2*SIGHT_CELL, r+k, &left, &right)) {
-                uint8_t a = reaches(from, left*WALLS_SQUARE + WALLS_SQUARE/2, (r+k)*WALLS_SQUARE, TALL), b = reaches(from, right*WALLS_SQUARE + WALLS_SQUARE/2, (r+k)*WALLS_SQUARE, TALL);
-                s->beside[j][i] = a < b ? a : b;
-                break;
-            }
-            continue;
+        enum { LOW = 2, HIGH = 5 };             /* (how many squares below a dot over a doorway the doorway is; one inside the house may lie nearer) */
+        s->over[j][i] = s->see[j][i];
+        for (int k = HIGH, left, right; k >= LOW; k--) if (r+k < WALLS_ROWS && doorway_by(px, 2*SIGHT_CELL, r+k, &left, &right)) {
+            uint8_t a = reaches(from, left*WALLS_SQUARE + WALLS_SQUARE/2, (r+k)*WALLS_SQUARE, TALL), b = reaches(from, right*WALLS_SQUARE + WALLS_SQUARE/2, (r+k)*WALLS_SQUARE, TALL);
+            s->over[j][i] = a < b ? a : b;
+            break;
         }
-        /* (where a wall seen from the front meets it, that one is drawn over the squares behind it: no light comes past there) */
+        if (!down[r][c]) continue;
         int step = px < s->x ? 1 : -1, side = c+step;
         while (side != c+THICK*step && wall_at(side, r)) side += step;
-        int met = s->y < py && !wall_at(side, r) && (wall_at(side, r+1) || wall_at(side, r+2));
-        s->beside[j][i] = met ? 0 : reaches(from, step > 0 ? side*WALLS_SQUARE + 1 : (side+1)*WALLS_SQUARE - 2, py, TALL+1);
+        /* (its end, where it turns into a wall seen from the front, is lit by its foot too; and where such a wall meets it, that one is drawn over the squares
+         * behind it: no light comes past there) */
+        uint8_t end = reaches(from, px, py, 2*TALL), by = 0;
+        if (!wall_at(side, r) && !(s->y < py && (wall_at(side, r+1) || wall_at(side, r+2))))
+            by = reaches(from, step > 0 ? side*WALLS_SQUARE + 1 : (side+1)*WALLS_SQUARE - 2, py, TALL);
+        s->beside[j][i] = end > by ? end : by;
     }
 }
 
@@ -141,6 +145,7 @@ static void stand_in(LightSight *s, const LightPost *p)
         if (past < half) dark *= past/half;
         s->see[j][i] = (uint8_t)((float)s->see[j][i]*(1-dark));
         s->beside[j][i] = (uint8_t)((float)s->beside[j][i]*(1-dark));
+        s->over[j][i] = (uint8_t)((float)s->over[j][i]*(1-dark));
         s->whole = 0;
     }
 }

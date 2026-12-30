@@ -49,15 +49,15 @@ int main(void)
     walls_now(squares, NULL);
     s = walls_sight(X, Y, REACH);
     assert(s && sight_of(s, mid(43), Y, WALL_BESIDE) == 255 && sight_of(s, mid(44), Y, WALL_BESIDE) == 255 && sight_of(s, mid(45), Y, 0) == 0);
-    assert(wall_beside(mid(43), Y, 20) && !wall_beside(X, Y, 20) && !wall_beside(X, Y, 90));
+    assert(wall_foot(mid(43), Y, 20) == WALL_BESIDE && wall_foot(mid(43), Y, 20 | FOOT_FACE) == 20 && wall_foot(X, Y, 20) == 20 && !wall_foot(mid(43), Y, 0));
 
     /* the wall over a doorway is lit from the front, and not by what shines through the door from behind */
     memset(squares, 0, sizeof squares);
     for (int c = 30; c <= 50; c++) if (c != 40) at(c, 37, WALL);
     walls_now(squares, NULL);
-    assert(wall_beside(X, mid(37), 60) && !wall_beside(X, mid(37), 30) && !wall_beside(mid(44), mid(37), 60));
-    assert(sight_of(walls_sight(X, Y, REACH), X, mid(37)-60, WALL_BESIDE) == 255);
-    assert(sight_of(walls_sight(X, mid(33), REACH), X, mid(37)-60, WALL_BESIDE) == 0);
+    assert(wall_foot(X, mid(37)-60, 60 | FOOT_FACE) == WALL_OVER && wall_foot(X, mid(37)-30, 30 | FOOT_FACE) == 30 && wall_foot(mid(44), mid(37)-60, 60 | FOOT_FACE) == 60);
+    assert(sight_of(walls_sight(X, Y, REACH), X, mid(37)-60, WALL_OVER) == 255);
+    assert(sight_of(walls_sight(X, mid(33), REACH), X, mid(37)-60, WALL_OVER) == 0);
 
     /* a tree's square is no wall */
     memset(squares, 0, sizeof squares);

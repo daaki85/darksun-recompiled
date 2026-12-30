@@ -196,7 +196,7 @@ static void put(const Area *a, Planes *m, const Art *art, int x0, int y0, int mi
         uint8_t n = art->dots[r*(int)art->w + (mirrored ? (int)art->w-1-c : c)];
         if (!n || x < 0 || y < 0 || x >= W || y >= H) continue;
         m->number[layer][y][x] = n;
-        m->foot[y][x] = (uint8_t)(!feet ? 0 : art->side ? WALL_BESIDE : foot <= y ? 0 : foot-y >= WALL_BESIDE ? WALL_BESIDE-1 : foot-y);
+        m->foot[y][x] = (uint8_t)(!feet ? 0 : art->side ? WALL_BESIDE : foot <= y ? 0 : (foot-y > FOOT_MOST ? FOOT_MOST : foot-y) | (art->face ? FOOT_FACE : 0));
         if (layer == GROUND) m->number[THINGS][y][x] = 0;
         int wet = art->water && like(a->color[n], art->water-1);
         m->is[y][x] = wet ? IS_WATER : layer == THINGS && m->is[y][x] & (IS_WATER | OVER_WATER) ? OVER_WATER : 0;

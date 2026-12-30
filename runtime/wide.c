@@ -1511,7 +1511,7 @@ static void stand_doors(CPU *cpu, const uint8_t *squares)
         if (!walls_shut(squares, c, r) && !walls_shut(squares, c, r-1)) continue;
         for (int down = 0; down < 4 && walls_shut(squares, c, foot/WALLS_SQUARE); down++) foot = (foot/WALLS_SQUARE+1)*WALLS_SQUARE + 1;
         for (int y = clamp(y0, crop_h); y < clamp(y0 + p.h, crop_h); y++) for (int x = clamp(x0, crop_w); x < clamp(x0 + p.w, crop_w); x++)
-            if (!lit_feet[y][x] && foot - lit_layer.top - y < WALL_BESIDE) lit_feet[y][x] = (uint8_t)(foot - lit_layer.top - y);
+            if (!lit_feet[y][x] && foot - lit_layer.top - y < WALL_OVER) lit_feet[y][x] = (uint8_t)(foot - lit_layer.top - y);
     }
 }
 static int walls_stop(void) { return walls_on && sheet && sheet->has_relief; }
@@ -1525,8 +1525,8 @@ static void stand_in_light(CPU *cpu, unsigned helper, int left, int top, int fou
     lit_layer = (LightLayer){WIDE_W, crop_w, crop_h, left, top, lit_feet[0]};
     walls_now(cpu->mem + seg*16u + off, sheet->slim);
     for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++) {
-        unsigned up = (unsigned)(left+x) < RICH_W && (unsigned)(top+y) < RICH_H ? sheet->relief[top+y][left+x].foot : 0;
-        lit_feet[y][x] = (uint8_t)(up && wall_beside(left+x, top+y+(int)up-1, (int)up) ? WALL_BESIDE : up);
+        unsigned of = (unsigned)(left+x) < RICH_W && (unsigned)(top+y) < RICH_H ? sheet->relief[top+y][left+x].foot : 0;
+        lit_feet[y][x] = (uint8_t)wall_foot(left+x, top+y, of);
     }
     stand_things(cpu, &count);
     stand_doors(cpu, cpu->mem + seg*16u + off);
