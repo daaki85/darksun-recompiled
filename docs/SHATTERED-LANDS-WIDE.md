@@ -512,7 +512,8 @@ the mask's last row, its kind and its tenths of a second. `keep_moving` keeps it
 tells the Loader that the slot is free, so each blow has a text of its own. `place_moving` piles a figure's texts with the newest at
 the foot; a new one pushes the others up in 120 ms, all rise 8 dots in their time, and each fades in its last 350 ms. A new one stays at least as long as those over it, which would drop back as it went. A count (the arrows left) takes the last one's
 place over the same figure. The two rows above the mark have the ink in full color (`full_of`), so both games show the same: the sequel's 256
-colors have no bright green, and healing's number was grey there. A figure that falls leaves its texts where it stood, also a number that comes up to a second later (`stood`). A number waits
+colors have no bright green, and healing's number was grey there. A standing text has its full color in the mask's first row, which never has ink
+(`standing_full`), with what the palette has nearest: a fade changes the one as it changes the other. A figure that falls leaves its texts where it stood, also a number that comes up to a second later (`stood`). A number waits
 300 ms, since the game's red burst has it till then. They are drawn at 3 picture pixels a dot at least (`fight_text_scale`: numbers one
 more), where the standing texts shrink to 2 zoomed out. A Loader that marks none gets its texts drawn as before.
 

@@ -1597,6 +1597,7 @@ static struct {
     uint8_t pixels[64000], tags[64000], panel[64000];
     uint32_t palette[256];
     int screen, region, camera_x, camera_y, pw, ph, log_left;
+    PanelColors log_colors;      /* (its numbers' colors: panel_colors.h) */
     WidePointer pointer;
     FightTexts texts;            /* the names floating over figures (fight_text.c) */
     struct { Box box; uint16_t ms; } eased[RAV_THINGS_MAX+AREAS_MOST];     /* (0 ms: a figure on its way or a spell's area, whose dots change at once) */
@@ -1769,8 +1770,10 @@ static void publish_picture(CPU *cpu)
     int x, y;
     picture.pw = picture.ph = 0;
     picture.log_left = log_left;
-    if (panel_picture(200, &pic, &x, &y, &picture.pw, &picture.ph))
+    if (panel_picture(200, &pic, &x, &y, &picture.pw, &picture.ph)) {
         memcpy(picture.panel, pic, picture.pw * picture.ph);
+        panel_colors(&picture.log_colors);
+    }
     /* (under a window none is read: a cure's, cast from the USE screen, waits in its slot for the map) */
     if (picture.screen == 1) fight_text_read(cpu, things(cpu), fight_on(), &picture.texts);
     else memset(&picture.texts, 0, sizeof picture.texts);
@@ -3080,6 +3083,7 @@ static void draw_fallback(uint32_t *rgba, const uint32_t *pal, const uint8_t *li
 static struct {
     int w, h, x;                    /* (X: its left on the canvas) */
     uint8_t pixels[320*200];
+    PanelColors colors;
 } display_panel;
 
 static void select_panel(int on_map)
@@ -3088,6 +3092,7 @@ static void select_panel(int on_map)
     display_panel.h = on_map ? picture.ph : 0;
     display_panel.x = panel_x(display_panel.w, picture.log_left);
     memcpy(display_panel.pixels, picture.panel, display_panel.w * display_panel.h);
+    display_panel.colors = picture.log_colors;
 }
 
 /* Expand one planar row at a time, anchored to the canvas at every zoom. */
@@ -3095,11 +3100,13 @@ static void draw_panel(uint32_t *rgba)
 {
     int w = display_panel.w, h = display_panel.h;
     if (!w || !h) return;
+    uint32_t colors[256];
+    panel_colors_now(&display_panel.colors, report_palette, colors);
     for (int y = 0; y < h; y++) {
         const uint8_t *src = display_panel.pixels + y*w;
         uint32_t *row = rgba + (WIDE_OUTPUT_H - 5*(h-y))*WIDE_OUTPUT_W + display_panel.x;
         for (int x = 0; x < w; x++) {
-            uint32_t colour = report_palette[src[(x%4)*(w/4) + x/4]];
+            uint32_t colour = colors[src[(x%4)*(w/4) + x/4]];
             for (int i = 0; i < 5; i++) row[5*x+i] = colour;
         }
         for (int i = 1; i < 5; i++) memcpy(row + i*WIDE_OUTPUT_W, row, 5*w*sizeof *row);

@@ -18,9 +18,13 @@
  * the game's routine putting the pointer on say when it runs (`out PORT_POINTER_TAG`), video
  * memory marks what it draws (vga.c, vga_tag), and those pixels are left over the panel.
  *
- * DS_HOST_PANEL=0 leaves the panel to the helper, as before.
+ * Its colors come in full from the Loader's file (panel_colors.h).
+ *
+ * DS_HOST_PANEL=0 leaves the panel to the helper, as before; DS_LOG_COLORS=0 leaves its colors to the palette.
  */
 #include "wide.h"
+#include "panel_colors.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -123,12 +127,55 @@ int panel_picture(int screen_h, const uint8_t **picture, int *px, int *py, int *
     return 1;
 }
 
+/* The log's colors, read as the game starts (the Loader has written them by then), and the Loader told. */
+int dos_host_path(const char *dos, char *out, size_t n, int must_exist);
+static uint32_t log_color[256];
+static int log_count;
+void panel_colors_start(CPU *cpu)
+{
+    const char *e = getenv("DS_LOG_COLORS");
+    char path[1024];
+    uint8_t at[8 + 3*256];
+    log_count = 0;
+    if ((e && *e == '0') || !panel_host() || !dos_host_path("D:LOGCOLOR.DAT", path, sizeof path, 1)) return;
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    size_t size = fread(at, 1, sizeof at, f);
+    fclose(f);
+    if (size < 8 + 3 || memcmp(at, "LOGCOL1", 8)) return;
+    log_count = (int)(size - 8)/3;
+    for (int i = 0; i < log_count; i++)
+        log_color[i] = 0xFF000000u | (uint32_t)at[8+3*i] << 16 | (uint32_t)at[9+3*i] << 8 | at[10+3*i];
+    memcpy(cpu->mem + LOG_COLORS_AT, "LOG1", 5);            /* (and a 0: no picture with these numbers yet) */
+}
+
+void panel_colors(PanelColors *c)
+{
+    enum { HDR_FAR = 142, HDR_DAC = 238, SL_FIRST = 16, RAV_FIRST = 32, LAST = 223 };   /* (the numbers the game doesn't turn round) */
+    c->count = 0;
+    if (!log_count || !g_cpu || g_cpu->mem[LOG_COLORS_ON] != 1) return;
+    unsigned hdr = g_game->tsr_code * 16u, at = rd16(hdr + HDR_FAR) * 16u + rd16(hdr + HDR_DAC);
+    if (!hdr || at + 768 > MEM_SIZE) return;
+    memset(c->steady, 0, sizeof c->steady);
+    for (int i = strncmp(g_game->tag, "ds2", 3) ? SL_FIRST : RAV_FIRST; i <= LAST; i++) {
+        uint32_t rgb = 0xFF;
+        for (int k = 0; k < 3; k++) { unsigned v = g_cpu->mem[at + 3*i + k] & 63u; rgb = rgb << 8 | v << 2 | v >> 4; }
+        c->steady[i] = rgb;
+    }
+    memcpy(c->color, log_color, sizeof c->color);
+    c->count = log_count;
+}
+
 void panel_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal)
 {
     const uint8_t *pic;
     int x0, top, pw, rows;
     if (!panel_picture(h, &pic, &x0, &top, &pw, &rows)) return;
     int w4 = pw / 4;
+    static PanelColors colors;
+    uint32_t now[256];
+    panel_colors(&colors);
+    panel_colors_now(&colors, pal, now);
     const unsigned *t = hp();
     unsigned ds = rd16(t[HP_POINTER_DS]);
     int pointer = ds && rd16(ds * 16u + t[HP_POINTER_HIDE]) == 0 && rd16(ds * 16u + t[HP_POINTER_KIND]) != 0xFFFF;
@@ -138,7 +185,7 @@ void panel_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal)
             if (pointer && vga_pointer_at(x, y)) continue;
             int i = x - x0;
             uint8_t c = pic[r * pw + (i & 3) * w4 + (i >> 2)];
-            rgba[y * w + x] = pal[c];
+            rgba[y * w + x] = now[c];
         }
     }
 }

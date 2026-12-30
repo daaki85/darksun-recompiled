@@ -26,6 +26,7 @@ enum { TEXT_HOLD_US = 60000 };      /* (the Loader empties a slot for a moment a
 enum { HDR_TAIL = 1834, HDR_SLOTS = 1838 };    /* the helper's header: its tail's segment, the slots' offset there */
 enum { MARK_KIND = 8 + TEXT_ROW*(TEXT_ROWS-1) + 14, MARK_TENTHS, MARK_WIDTH = 14*8 };   /* a moving text's mark in its slot */
 enum { MARK_FULL = MARK_KIND - 2*TEXT_ROW, MARK_FULL_ON = MARK_KIND - TEXT_ROW + 1 };   /* ... its ink's red and green, then its blue and a 1, in the two rows above */
+enum { MARK_STANDS = 8 };        /* a standing text's: a 1, its ink's full color and the palette's nearest, in the mask's first row (which never has ink) */
 enum { FALLEN_US = 1000000 };                               /* (a last blow's number comes after its figure has gone) */
 enum { MARK_TAKEN = 0x80 };                                 /* (in its tenths, written back: kept here, the slot is free) */
 enum { NUMBER_AFTER_US = 300000 };                          /* (the game's red burst, which has the number too, is over by then) */
@@ -90,6 +91,29 @@ static uint32_t full_of(const uint8_t *s)
 {
     if (s[MARK_FULL_ON] != 1) return 0;
     return 0xFF000000u | (uint32_t)s[MARK_FULL] << 16 | (uint32_t)s[MARK_FULL+1] << 8 | s[MARK_FULL_ON-1];
+}
+
+/* The same for a standing one, and into HOME what the palette has for its ink with no fade on it. */
+static uint32_t standing_full(const uint8_t *s, uint32_t *home)
+{
+    const uint8_t *m = s + MARK_STANDS;
+    *home = 0;
+    if (m[0] != 1 || s[2] != TEXT_ROWS) return 0;
+    *home = 0xFF000000u | (uint32_t)m[4] << 16 | (uint32_t)m[5] << 8 | m[6];
+    return 0xFF000000u | (uint32_t)m[1] << 16 | (uint32_t)m[2] << 8 | m[3];
+}
+
+/* F's ink now that the palette is PAL: a fade makes it as much darker or lighter as it made the palette's nearest. */
+static uint32_t ink_now(const FightText *f, const uint32_t *pal)
+{
+    if (!f->full) return pal[f->ink];
+    if (!f->home || !((f->home ^ pal[f->ink]) & 0xFFFFFF)) return f->full;
+    uint32_t out = 0xFF;
+    for (int at = 16; at >= 0; at -= 8) {
+        unsigned home = f->home >> at & 255, now = pal[f->ink] >> at & 255, v = home ? (f->full >> at & 255)*now/home : now;
+        out = out << 8 | (v > 255 ? 255 : v);
+    }
+    return out;
 }
 
 static int waiting(const FightText *f, uint64_t now) { return f->number && now < f->since; }
@@ -167,7 +191,9 @@ void fight_text_read(CPU *cpu, Things g, int fight, FightTexts *t)
         if (fight) f->put = 0;
         else put_as_helper(cpu, g, f);
         f->kind = kind;
-        f->full = kind ? full_of(s) : 0;
+        f->home = 0;
+        f->full = kind ? full_of(s) : standing_full(s, &f->home);
+        if (!kind && f->full) memset(f->mask, 0, TEXT_ROW);
         f->lasts = (s[MARK_TENTHS] & ~MARK_TAKEN) * 100000u;
         if (!kind) continue;
         f->put = 0;
@@ -327,6 +353,7 @@ void fight_text_draw(const FightTexts *t, const TextBox place[TEXT_MOST], TextSc
         TextBox b = place[i];
         if (b.x0 >= b.x1 || b.x0 < 0 || b.y0 < 0 || b.x1 > w || b.y1 > h) continue;
         int s = scale_of(f, scale);
+        uint32_t ink = ink_now(f, pal);
         unsigned share = 256;
         if (f->kind) {
             uint64_t left = ended(f, now) ? 0 : f->lasts - (now - f->since);
@@ -335,7 +362,7 @@ void fight_text_draw(const FightTexts *t, const TextBox place[TEXT_MOST], TextSc
         for (int y = 0; y < f->h; y++) for (int x = 0; x < f->w; x++) {
             int colour = dot(f, x, y);
             if (colour < 0) continue;
-            uint32_t rgb = f->full && colour == f->ink ? f->full : pal[colour];
+            uint32_t rgb = colour == f->ink ? ink : pal[colour];
             for (int r = b.y0 + y*s; r < b.y0 + (y+1)*s; r++) for (int c = b.x0 + x*s; c < b.x0 + (x+1)*s; c++)
                 if (!skip || !skip(c, r)) rgba[r*w + c] = share == 256 ? rgb : faded(rgba[r*w + c], rgb, share);
         }

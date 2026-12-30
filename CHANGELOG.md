@@ -9,6 +9,11 @@ fade, in letters that stay large when the view is zoomed out. Before, three miss
 game's red burst. **Dev**: `keep_moving` and `place_moving` in `runtime/fight_text.c`, by a mark the Loader puts in a text's slot;
 `tests/fight_text.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#the-texts-over-figures).
 
+**The combat log and the names over things in full color** (both games with the Obsidian Edition). They took the nearest of the area's 256
+colors, so in Wake of the Ravager the log's grey stone was purple in some areas and its lines had other colors than in Shattered Lands. Now
+both games show the same. **Dev**: `runtime/panel_colors.h`, `panel_colors_start` in `runtime/panel.c`, `standing_full` in
+`runtime/fight_text.c`; `DS_LOG_COLORS=0`; `tests/panel_colors.c`, `tests/fight_text.c`.
+
 **Only magic items shine in the inventory** (both games with the Obsidian Edition, the wide screen). A glint could run over an empty slot, a plain
 cloak or a large part of the backpack, left by an item that had been there before, or had been carried over it. **Dev**: a shine is
 wiped by the next write to its dot (`put_pixel` in `runtime/vga.c`), and a kept picture has its own (`own_keep` in `runtime/own_colors.c`);

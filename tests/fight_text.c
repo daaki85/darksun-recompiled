@@ -272,6 +272,28 @@ int main(void)
     assert(green == 22*9 && !plain && dark);
     moving(2, 50, 8, 6, TEXT_NONE, 1);
     fight_text_read(&cpu, g, 1, &t);
+    /* So is a standing one's, a wide name's too, which fades as the palette's nearest does; what tells of it is no ink. */
+    clock_us += 1000000;
+    for (int i = 0; i < TEXT_SLOTS; i++) slot(i)[0] = 0;
+    fight_text_read(&cpu, g, 1, &t);
+    text(1, 0, 124, 6);
+    slot(1)[2] = TEXT_ROWS;
+    memcpy(slot(1) + 8, (uint8_t[]){1, 255, 236, 170, 200, 200, 100}, 7);
+    slot(1)[0] = 51;
+    for (int fade = 0; fade < 2; fade++) {
+        pal[7] = fade ? 0xFF646432u : 0xFFC8C864u;
+        for (int i = 0; i < W*H; i++) picture[i] = 0;
+        fight_text_read(&cpu, g, 1, &t);
+        fight_text_place(&t, (TextView){0, 0, 12}, three, W, H, NULL, 0, place);
+        fight_text_draw(&t, place, three, picture, W, H, pal, NULL);
+        unsigned gold = 0;
+        for (int i = 0; i < W*H; i++) gold += picture[i] == (fade ? 0xFF7F7655u : 0xFFFFECAAu);
+        assert(gold == 122*9);
+    }
+    slot(1)[0] = 0;
+    clock_us += 100000;
+    moving(2, 52, 8, 6, TEXT_NONE, 1);
+    fight_text_read(&cpu, g, 1, &t);
     assert(moving_now(&t) == 0 && !fight_text_any(&t));
     /* A last blow's number comes just after its figure has gone: over where it stood; one long gone gets none. */
     fight_text_read(&cpu, g, 1, &t);
