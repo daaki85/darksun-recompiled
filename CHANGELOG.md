@@ -9,6 +9,13 @@ monsters, things, spells, icons, windows, the pointer and the story scenes can n
 the games look as before. **Dev**: `COLORS.DAT` in `runtime/paints.c`; 64-bit marks (`DotMark`) in `runtime/own_colors.h`; `DS_WIDE_PAINT=0`;
 `tests/paints.c`, `tests/vga_inks.c`. [How it works](docs/WIDE-SCREENS.md#any-picture-in-more-colors-2026-12-30).
 
+**Lifelike light** (both games with the Obsidian Edition, the wide screen). Walls and shut doors stop the light of torches, fires and carried
+lights, and people, trees, tents and pillars throw shadows in their real shape away from it, starting right at the feet and softer further out. A window you can see through lets light out. Ripples in the sand,
+cobbles and mud catch the sun and the fires on the side that faces them, wet ground and water glint, and lava glows. At night, whoever stands
+behind a wall counts as standing in the dark: harder to hit, and safe from shots between midnight and 3:00. That goes for your party and for
+enemies. **Lifelike light** on the Loader's Options tab switches all of it off. **Dev**: `runtime/wide_relief.c`, `runtime/wide_walls.c`, `runtime/wide_cut.c`;
+`DS_WIDE_RELIEF=0`, `DS_WIDE_WALLS=0`; `tests/wide_relief.c`, `tests/wide_walls.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#lifelike-light).
+
 **Moving shadows** (both games with the Obsidian Edition, the wide screen). Outdoors, shadows follow the clock: long and to the left in the
 morning, short at noon, long and to the right by evening. One moon casts soft shadows until midnight and another from 3:00 until dawn. Shadows
 drawn as part of a picture, such as a wagon's, stay as they are. **Moving shadows** on the Loader's Options tab switches it off. **Dev**:

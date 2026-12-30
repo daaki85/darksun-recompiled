@@ -133,7 +133,7 @@ int main(void)
     assert(!rich_sheet(AREA));
     rich_start(0, 1);
     assert(!rich_sheet(AREA));
-    free(m);
+    rich_free(m);
     puts("wide_rich: ok");
     return 0;
 }

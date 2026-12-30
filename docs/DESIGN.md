@@ -468,7 +468,7 @@ holding `DSUNLOG.EXE`):
 
 A switch of the Loader's Options tab that isn't at its default is passed as a variable: **Wide view** off as `DS_WIDE=0`,
 **Smooth scrolling** off as `DS_WIDE_GLIDE=0`, **Full color light** off as `DS_WIDE_LIGHT=0`, **Lighter map in Wake of the
-Ravager** off as `DS_WIDE_LIFT=0`, **Richer map colors** off as `DS_WIDE_RICH=0`, **Moving shadows** off as `DS_WIDE_SUN=0`, **Map zoom at the start** as `DS_WIDE_ZOOM`,
+Ravager** off as `DS_WIDE_LIFT=0`, **Richer map colors** off as `DS_WIDE_RICH=0`, **Moving shadows** off as `DS_WIDE_SUN=0`, **Lifelike light** off as `DS_WIDE_RELIEF=0`, **Map zoom at the start** as `DS_WIDE_ZOOM`,
 **Wake of the Ravager's map edge** (20 or 15 times a second) as `DS_RAV_RIM_HZ`, **Show FPS** as `DS_FPS=1 since` and the time
 of the click, **MT-32 ROMs** as `DS_MT32_ROMS`, **GUS patches** as `DS_GUS_PATCHES` and **Full log** as `DS_LOG=full`. A switch
 at its default passes nothing: the program then uses a variable set by hand, if any, or else the `dsun.ini` line (`zoom=`,

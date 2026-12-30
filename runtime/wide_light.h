@@ -10,6 +10,7 @@
  * hour's own light, or 4096 and how deep it lies in magical darkness (0 to 63). */
 #ifndef WIDE_LIGHT_H
 #define WIDE_LIGHT_H
+#include <math.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -212,6 +213,34 @@ static inline void light_shed(uint16_t *codes, int stride, int w, int h, const L
         uint16_t *code = &codes[y*stride + x];
         int is = *code/shift % LIGHT_STEPS, v = f->step[d2];
         if (v > is) *code = (uint16_t)(*code + (v - is)*shift);
+    }
+}
+/* Where a dot's light comes from: the lights' directions, each as long as its light is strong, in AIM_ONEths. */
+typedef struct { int8_t x, y; } LightAim;
+enum { AIM_ONE = 64 };
+/* A light of STEP adds its own to A, a dot DX, DY from it (D2: the square of that, under AIM_FAR). It burns so high that right under it no side is lit
+ * more than the other. */
+enum { AIM_FAR = 256*256 };
+static inline void aim_add(LightAim *a, int step, int d2, int dx, int dy)
+{
+    enum { HIGH = 13 };
+    static float part[LIGHT_STEPS], far[AIM_FAR];
+    if (part[LIGHT_STEPS-1] == 0) {
+        for (int i = 0; i < LIGHT_STEPS; i++) part[i] = AIM_ONE*sqrtf((float)i/(LIGHT_STEPS-1));
+        for (int i = 0; i < AIM_FAR; i++) far[i] = 1/sqrtf((float)(i + HIGH*HIGH));
+    }
+    float p = part[step]*far[d2];
+    int x = a->x + (int)(p*(float)dx), y = a->y + (int)(p*(float)dy);
+    a->x = (int8_t)(x > 127 ? 127 : x < -127 ? -127 : x); a->y = (int8_t)(y > 127 ? 127 : y < -127 ? -127 : y);
+}
+/* The light F at (CX, CY) adds its own to AIMS. */
+static inline void light_aim(LightAim *aims, int stride, int w, int h, const LightFall *f, int cx, int cy)
+{
+    int y0 = cy - f->reach < 0 ? 0 : cy - f->reach, y1 = cy + f->reach >= h ? h-1 : cy + f->reach;
+    int x0 = cx - f->reach < 0 ? 0 : cx - f->reach, x1 = cx + f->reach >= w ? w-1 : cx + f->reach;
+    for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+        int d2 = (x-cx)*(x-cx) + (y-cy)*(y-cy);
+        if (d2 <= f->reach*f->reach && d2 < AIM_FAR) aim_add(&aims[y*stride + x], f->step[d2], d2, cx-x, cy-y);
     }
 }
 #endif
