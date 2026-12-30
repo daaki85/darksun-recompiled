@@ -52,6 +52,19 @@ static void one_window(unsigned id, PanelRect box)
     /* a few rows of the board alone, under a twentieth of the box: held too */
     part(board, box.y + 4, box.y + 8); pictures(2, 1); assert(whole(window));
     part(window, box.y, foot); pictures(8, 1); assert(whole(window));
+    /* closing, still in the list: a piece of the board over it stands still for a while (KITS over WEAPONS) */
+    for (int y = box.y + 40; y < box.y + 80; y++) memcpy(screen + y*320 + box.x + 90, board + y*320 + box.x + 90, (size_t)box.w - 90);
+    pictures(30, 1); assert(whole(window));
+    part(window, box.y, foot); pictures(8, 1); assert(whole(window));
+    /* the same as the game's question over the window goes with it (YOU HAVE MORE, answered EXIT) */
+    memcpy(question, window, sizeof question);
+    for (int y = box.y + 30; y < box.y + 90; y++) memset(question + y*320 + box.x + 8, 90, (size_t)box.w - 40);
+    part(question, box.y, foot); pictures(8, 1); assert(whole(question));
+    part(window, box.y, foot);
+    for (int y = box.y + 60; y < box.y + 90; y++) memcpy(screen + y*320 + box.x + box.w - 40, board + y*320 + box.x + box.w - 40, 40);
+    pictures(30, 1); assert(whole(question));
+    pictures(200, 0); assert(whole(question));               /* (off the list, for as long as a slow computer takes) */
+    part(window, box.y, foot); pictures(8, 1); assert(whole(window));
     /* out of the list for a moment between two picks, half drawn */
     part(board, box.y, box.y + box.h/2); pictures(10, 0); assert(whole(window));
     part(window, box.y, foot); pictures(8, 1); assert(whole(window));

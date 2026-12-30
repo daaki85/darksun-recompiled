@@ -44,6 +44,9 @@ static struct { unsigned far_seg, light, ghosts, ghost_plane; int read_at; } sof
  * (The number alone let an item's shine come back on an empty slot, a cloak or the stone wherever a dot of theirs had it: Daaki's recording,
  * 30 December 2026. An own color stays with its number: Wake of the Ravager wipes the words off its bar with a plain fill of the bar's stone.) */
 static uint32_t live_ink[4][65536], work_ink[4][65536], latched_ink[4];     /* (the turn, the number, then 16 bits of what it is shown as) */
+/* A missile is drawn on the page not shown and goes to the other a plane at a time, a word read and then written: the last reads' inks,
+ * for the writes that come next with the same plane and number. */
+static struct { uint32_t ink[2]; uint8_t plane[2], reads, writes; } moved;
 static uint32_t ink_turn = 1;
 static inline int is_shine(uint16_t ink) { return ink >= SHINE_FIRST && ink < PAINT_FIRST; }
 static int work_inked, work_shines;
@@ -124,6 +127,10 @@ static inline void put_pixel(int p, uint16_t a, uint8_t colour, uint8_t tag)
     uint32_t *ink = planes == &live ? &live_ink[p][a] : &work_ink[p][a];
     if (*ink >> 24 && *ink >> 16 == (ink_turn << 8 | colour)) *ink &= 0xFFFFFF;
     else if (*ink >> 24 || is_shine((uint16_t)*ink)) *ink = 0;
+    if (planes == &live && moved.writes < moved.reads) {
+        int k = moved.writes++;
+        if (moved.plane[k] == p && moved.ink[k] >> 16 == colour) *ink = moved.ink[k];
+    }
 }
 
 static void planar_write(uint16_t a, uint8_t val)
@@ -180,7 +187,13 @@ static uint8_t planar_read(uint16_t a)
         }
         return r;
     }
-    return g_plane[g_gc[4] & 3][a];
+    int plane = g_gc[4] & 3;
+    if (planes == &live) {
+        if (moved.writes || moved.reads == 2) moved.reads = moved.writes = 0;
+        moved.plane[moved.reads] = (uint8_t)plane;
+        moved.ink[moved.reads++] = live_ink[plane][a];
+    }
+    return g_plane[plane][a];
 }
 
 /* DS_WATCH=<linear hex>: report writes to one address, with who made them */
@@ -434,7 +447,7 @@ void wide_vga_ink(int on) { work_inked = on; if (on) memset(work_ink, 0, sizeof 
 void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint16_t *colors, int mirrored,
                    const int clip[4])
 {
-    if (planes == &live && g_tag_on) return;           /* (an item on the pointer: it isn't drawn on this page) */
+    int pointer = planes == &live && g_tag_on;          /* (an item on the pointer, say: it isn't drawn on this page) */
     uint32_t (*ink)[65536] = planes == &live ? live_ink : work_ink;
     if (ink == work_ink) work_shines = 1;
     for (int row = 0; row < (int)h; row++) {
@@ -444,7 +457,8 @@ void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigne
             int sx = x+col;
             unsigned at = (unsigned)row*w + (mirrored ? w-1-(unsigned)col : (unsigned)col);
             if (sx < clip[0] || sx > clip[2] || !pixels[at]) continue;
-            ink[sx&3][(base+((unsigned)sx>>2)) & 65535] = colors[at] ? ink_turn << 24 | (uint32_t)pixels[at] << 16 | colors[at] : 0;
+            if (pointer) wide_pointer_painted((base+((unsigned)sx>>2)) & 65535, sx&3, pixels[at], colors[at] >= PAINT_FIRST ? colors[at] : 0);
+            else ink[sx&3][(base+((unsigned)sx>>2)) & 65535] = colors[at] ? ink_turn << 24 | (uint32_t)pixels[at] << 16 | colors[at] : 0;
         }
     }
 }
@@ -553,6 +567,8 @@ void wide_vga_live_burst(uint8_t *burst)
         for (int x = 0; x < 320; x++) burst[y*320 + x] = live_burst[x & 3][(row + (unsigned)(x >> 2)) & 65535];
     }
 }
+
+int wide_vga_film(void) { return live_chain4(); }
 
 void wide_vga_live_inks(uint16_t *inks)
 {

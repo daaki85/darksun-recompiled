@@ -54,31 +54,32 @@ int main(void)
     put("PAINTS.DAT", "ab", all, sizeof all);
 
     /* COLORS.DAT: the areas' palette and a scene's, a run of four numbers in each, a frame with a dot that moves and one of the scene's */
-    static uint8_t head[12 + 2*1024 + 2*(4+12)];
+    static uint8_t head[12 + 3*1024 + 2*(4+12)];
     static const uint32_t water[4] = {0xFF000060, 0xFF000090, 0xFF0000C0, 0xFF0000F0};
     memcpy(head, "COLORS1\0", 8);
-    head[8] = 2; head[9] = 2;
+    head[8] = 3; head[9] = 2;
     static uint32_t area[256], scene[256];
     for (int i = 0; i < 256; i++) {
         area[i] = 0xFF000000u | (uint32_t)i*0x010101u; scene[i] = 0xFF000000u | (uint32_t)(255-i) << 16 | (uint32_t)(i*7 & 255) << 8;
         head[12 + 4*i] = i < 40 || i > 43; three(head + 13 + 4*i, area[i]);
         head[12 + 1024 + 4*i] = i < 40 || i > 43; three(head + 13 + 1024 + 4*i, scene[i]);
+        head[12 + 2048 + 4*i] = 1; three(head + 13 + 2048 + 4*i, i & 3 ? area[i] : area[i] ^ 0xFFFFFF);       /* (nothing moves in this one) */
     }
     for (int r = 0; r < 2; r++) {
-        uint8_t *at = head + 12 + 2048 + 16*r;
+        uint8_t *at = head + 12 + 3072 + 16*r;
         at[0] = (uint8_t)r; at[1] = 40; at[2] = 4;
         for (int i = 0; i < 4; i++) three(at + 4 + 3*i, water[i]);
     }
     put("COLORS.DAT", "wb", head, sizeof head);
     static const uint8_t wet[2] = {41, 60}, film[1] = {77};
     static const uint32_t foam[4] = {0xFF102030, 0xFF405060, 0xFF708090, 0xFFA0B0C0};
-    uint8_t moves[12 + 6 + 4 + 12] = {0}, still[12 + 3] = {0};
+    uint8_t moves[16 + 6 + 4 + 12] = {0}, still[16 + 3] = {0};
     crc_into(moves, wet, 2, 1);
-    moves[10] = 1;
-    three(moves + 12, foam[0]); three(moves + 15, 0xFF112233);
-    for (int i = 0; i < 4; i++) three(moves + 22 + 3*i, foam[i]);
+    moves[10] = 1; moves[12] = 2;
+    three(moves + 16, foam[0]); three(moves + 19, 0xFF112233);
+    for (int i = 0; i < 4; i++) three(moves + 26 + 3*i, foam[i]);
     crc_into(still, film, 1, 1);
-    still[8] = 1; three(still + 12, 0xFF654321);
+    still[8] = 1; still[12] = 1; three(still + 16, 0xFF654321);
     put("COLORS.DAT", "ab", moves, sizeof moves - 5);       /* (not all there yet) */
 
     clock_us += 5000000;
@@ -96,6 +97,7 @@ int main(void)
     assert(paints_ink(wet, 2, 1, wets) && paints_ink(film, 1, 1, films));
 
     static uint32_t pal[INK_COLORS];
+    unsigned turn = 0;
     for (int step = 0; step < 9; step++) {
         memcpy(pal, area, sizeof area);
         for (int i = 0; i < 4; i++) pal[40+i] = turn_of(water, i + step);
@@ -104,8 +106,9 @@ int main(void)
         assert(pal[ink[0]] == 0xFFC86432 && pal[ink[1]] == 0xFF010203 && pal[50] == 0xFF323232);
         assert(pal[wets[0]] == foam[step & 3] && pal[wets[1]] == 0xFF112233 && PAINT_IS(wets[0]) == PAINT_MOVES && !PAINT_IS(wets[1]));
         assert(PAINT_IS(films[0]) == (PAINT_OFF | PAINT_SCENE));
+        assert(!step || paint_turn == turn);      /* (a step of the water is no new light for the rest) */
+        turn = paint_turn;
     }
-    unsigned turn = paint_turn;
     paints_now(pal);
     assert(paint_turn == turn);
     /* a fade takes the painted colors with it, moving ones too */
@@ -157,9 +160,10 @@ int main(void)
     assert(exact > 38000 && far_off <= 32);
     uint16_t late[4] = {0};
     static const uint8_t odd[4] = {8, 8, 8, 8};
-    uint8_t last[12 + 12] = {0};
+    uint8_t last[16 + 12] = {0};
     crc_into(last, odd, 4, 1);
-    three(last + 12, 0xFF10E0F0); three(last + 15, 0xFFF0E010); three(last + 18, 0xFFF010E0); three(last + 21, 0xFF8080FF);
+    last[12] = 4;
+    three(last + 16, 0xFF10E0F0); three(last + 19, 0xFFF0E010); three(last + 22, 0xFFF010E0); three(last + 25, 0xFF8080FF);
     put("COLORS.DAT", "ab", last, sizeof last);
     clock_us += 5000000;
     paints_known(0, NULL);

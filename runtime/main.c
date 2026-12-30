@@ -2113,6 +2113,7 @@ int main(int argc, char **argv)
     if (g_game->tsr_cs) hide_tsr_sig(g_cpu);    /* (before bios_init's name for the Loader) */
     bios_init(g_cpu);
     dos_init(g_cpu);
+    panel_colors_start(g_cpu);
     vga_init();
     { extern void cd_init(void); cd_init(); }
     { extern int audio_init(void); extern int audio_wav_open(const char *);

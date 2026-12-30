@@ -7,9 +7,9 @@
  * COLORS.DAT (Wake's COLORS2.DAT): the same for frames of any kind, with colors that move, and it may grow at its end while the game runs, as a figure is
  * dressed anew. "COLORS1" and a zero; how many palettes, how many runs, two zeros; for each palette 256 times 1 or 0 (a number whose color there
  * never changes but in a fade), red, green, blue: the first is the areas', any other a story scene's; for each run of numbers the game turns round: its palette, its first
- * number, how many (up to RUN_MOST), 0, and red, green and blue of each as they stand at step 0; then the records: the CRC-32, width and height as above, the palette, 0, how many
- * dots move (16 bits), red, green and blue for each dot, and for each that moves its place (16 bits), its run, 0, and red, green and blue at each
- * step. At step K the run's first number has the color its number K had at step 0. */
+ * number, how many (up to RUN_MOST), 0 (two runs of the same numbers: the colors these have in other areas), and red, green and blue of each as they stand at step 0; then the records: the CRC-32, width and height as above, the palette, 0, how many
+ * dots move (16 bits), how many have a number other than 0 (32 bits), red, green and blue for each of these in order, and for each that moves its place in the frame
+ * (16 bits), its run, 0, and red, green and blue at each step. At step K the run's first number has the color its number K had at step 0. */
 #include "paints.h"
 #include "runtime.h"
 #include "wide_lift.h"
@@ -20,8 +20,8 @@
 int dos_host_path(const char *dos, char *out, size_t n, int must_exist);
 
 enum { SLOTS = 1 << 12, HEAD = 8, MOST = 1 << 27, PLACES = 1 << 18, CELLS = 1 << 13, NOWHERE = 0xFFFF,
-       SETS = 16, RUNS = 64, RUN_MOST = 16, MOVES = 1 << 13, FAR_OFF = 400 };
-typedef struct Frame { struct Frame *next; uint32_t crc; uint16_t w, h, moving; uint8_t set; uint8_t rgb[]; } Frame;
+       SETS = 64, RUNS = 128, RUN_MOST = 16, MOVES = 1 << 13, FAR_OFF = 400 };
+typedef struct Frame { struct Frame *next; uint32_t crc; uint16_t w, h, moving; uint8_t set; uint32_t dots; uint8_t rgb[]; } Frame;         /* (DOTS 0: RGB has a color for every dot, else for so many) */
 static Frame *frames[SLOTS];
 unsigned paint_news;
 
@@ -51,6 +51,7 @@ uint32_t paint_color[PAINT_MOST];
 uint8_t paint_is[PAINT_MOST];
 unsigned paint_turn;
 static OwnFade fades[SETS] = {[0 ... SETS-1] = {.plain = 1}};
+static uint8_t set_off[SETS];                    /* (1: another palette is up) */
 static uint32_t lifted[PAINT_MOST];             /* (0: not worked out yet) */
 
 /* The game's thread asks for a frame's inks as it draws, the window's for a picture it reads itself: one at a time. */
@@ -84,7 +85,7 @@ static int read_paints(int sequel)
         if (!w || !h || w > 320 || h > 200 || (size += 8 + (long)n) > MOST) break;
         Frame *r = malloc(sizeof *r + n);
         if (!r || fread(r->rgb, 1, n, f) != n) { free(r); break; }
-        r->set = 0; r->moving = 0;
+        r->set = 0; r->moving = 0; r->dots = 0;
         add_frame(r, at);
     }
     fclose(f);
@@ -131,12 +132,12 @@ static void read_colors(int sequel)
     if (end > MOST) end = MOST;
     fseek(f, read_to, SEEK_SET);
     if (!read_to && end && !(read_to = read_colors_head(f))) off = 1;
-    uint8_t at[12];
-    while (!off && read_to && read_to + 12 <= end && fread(at, 1, 12, f) == 12) {
-        unsigned w = word(at+4), h = word(at+6), n = w*h*3, moving = word(at+10);
-        if (!w || !h || w > 320 || h > 200 || at[8] >= set_count || moving > w*h) { off = 1; break; }
+    uint8_t at[16];
+    while (!off && read_to && read_to + 16 <= end && fread(at, 1, 16, f) == 16) {
+        unsigned w = word(at+4), h = word(at+6), moving = word(at+10), dots = word(at+12) | word(at+14) << 16, n = dots*3;
+        if (!w || !h || w > 320 || h > 200 || at[8] >= set_count || moving > w*h || !dots || dots > w*h) { off = 1; break; }
         size_t room = n + (size_t)moving*(4 + 3*RUN_MOST);
-        Frame *r = read_to + 12 + (long)n <= end ? malloc(sizeof *r + room) : NULL;
+        Frame *r = read_to + 16 + (long)n <= end ? malloc(sizeof *r + room) : NULL;
         if (!r || fread(r->rgb, 1, n, f) != n) { free(r); break; }
         unsigned got = 0;
         uint8_t *to = r->rgb + n;
@@ -147,9 +148,9 @@ static void read_colors(int sequel)
             to += 4 + more;
         }
         if (got < moving) { free(r); break; }
-        r->set = at[8]; r->moving = (uint16_t)moving;
+        r->set = at[8]; r->moving = (uint16_t)moving; r->dots = dots;
         add_frame(r, at);
-        read_to += 12 + (long)(to - r->rgb);
+        read_to += 16 + (long)(to - r->rgb);
     }
     fclose(f);
 }
@@ -266,23 +267,49 @@ static int test_ink(const uint8_t *pixels, unsigned n, uint16_t *ink)
     return 1;
 }
 
+/* The last two story pictures drawn: the games lay one on the screen by the dot at times, which tells nothing of the colors. */
+static struct { uint8_t number[64000]; uint16_t ink[64000]; int there; } scenes[2];
+static int scene_now;
+
+static void keep_scene(const uint8_t *pixels, const uint16_t *ink)
+{
+    if (!scenes[scene_now].there || memcmp(scenes[scene_now].number, pixels, sizeof scenes[0].number)) scene_now ^= 1;
+    memcpy(scenes[scene_now].number, pixels, sizeof scenes[0].number);
+    memcpy(scenes[scene_now].ink, ink, sizeof scenes[0].ink);
+    scenes[scene_now].there = 1;
+}
+
+void paints_scene(const uint8_t *pixels, uint16_t *inks)
+{
+    for (int s = scene_now, k = 0; k < 2 && scenes[s].there; k++, s ^= 1)
+        for (int i = 0; i < 64000; i++) if (!inks[i] && pixels[i] == scenes[s].number[i]) inks[i] = scenes[s].ink[i];
+}
+
 static int find_ink(const uint8_t *pixels, unsigned w, unsigned h, uint16_t *ink)
 {
     if (testing()) return test_ink(pixels, w*h, ink);
     uint32_t crc = own_crc(pixels, w, h);
+    unsigned there = 0, next = 0;
+    for (unsigned i = 0; i < w*h; i++) there += pixels[i] != 0;
+    const Frame *shown = NULL;
     for (const Frame *r = frames[crc % SLOTS]; r; r = r->next) {
-        if (r->crc != crc || r->w != w || r->h != h) continue;
+        if (r->crc != crc || r->w != w || r->h != h || (r->dots && there != r->dots)) continue;
+        if (!shown || set_off[shown->set] > set_off[r->set]) shown = r;     /* (painted for more than one palette: the one that is up now) */
+    }
+    if (shown) {
+        const Frame *r = shown;
         for (unsigned i = 0; i < w*h; i++) {
-            const uint8_t *c = r->rgb + 3*i;
+            const uint8_t *c = r->rgb + 3*(r->dots && pixels[i] ? next++ : i);
             if (!pixels[i] || !(c[0] | c[1] | c[2])) continue;
             unsigned k = place_of(rgb_of(c), r->set);
             if (k != NOWHERE) ink[i] = (uint16_t)(PAINT_FIRST + k);
         }
-        const uint8_t *at = r->rgb + 3*w*h;
+        const uint8_t *at = r->rgb + 3*(r->dots ? r->dots : w*h);
         for (unsigned i = 0; i < r->moving; i++, at += moving_size(at[2])) {
             unsigned k = pixels[word(at)] ? moving_place(at[2], at+4) : NOWHERE;
             if (k != NOWHERE) ink[word(at)] = (uint16_t)(PAINT_FIRST + k);
         }
+        if (r->set && w == 320 && h == 200) keep_scene(pixels, ink);
         return 1;
     }
     return 0;
@@ -296,17 +323,19 @@ int paints_ink(const uint8_t *pixels, unsigned w, unsigned h, uint16_t *ink)
     return found;
 }
 
-/* How far FROM's colors, faded, are from PAL's, for each number of FROM's: the mean square. */
-static float far_from(const OwnFade *fade, const uint32_t *from, const uint32_t *pal)
+/* Whether FROM's palette, faded, isn't PAL: more than a quarter of its numbers have other colors there. (A scene turns some of its numbers round, the fire
+ * of a title.) */
+static int not_up(const OwnFade *fade, const uint32_t *from, const uint32_t *pal)
 {
-    float off = 0;
-    int n = 0;
+    int off = 0, n = 0;
     for (int i = 0; i < 256; i++) if (from[i]) {
         uint32_t c = own_fade_color(fade, from[i]);
+        float far = 0;
+        for (int at = 0; at < 24; at += 8) { float d = (float)(c >> at & 255) - (float)(pal[i] >> at & 255); far += d*d; }
         n++;
-        for (int at = 0; at < 24; at += 8) { float d = (float)(c >> at & 255) - (float)(pal[i] >> at & 255); off += d*d; }
+        off += far > FAR_OFF;
     }
-    return n ? off/(float)n : 1e9f;
+    return 4*off >= n;
 }
 
 /* The step RUN stands at in PAL, -1 where its colors aren't there. */
@@ -355,20 +384,28 @@ void paints_now(const uint32_t *pal)
     fades[0] = known ? fade_of(steady, pal) : set_count ? fade_of(sets[0], pal) : (OwnFade){.plain = 1};
     for (int s = 1; s < set_count; s++) {
         fades[s] = fade_of(sets[s], pal);
-        off[s] = far_from(&fades[s], sets[s], pal) > FAR_OFF;
+        off[s] = (uint8_t)not_up(&fades[s], sets[s], pal);
+        if (off[s]) fades[s] = (OwnFade){.plain = 1};       /* (none of its colors show: what fire and water do to the fit is no change) */
     }
     int turned = memcmp(was, fades, sizeof was) || memcmp(was_off, off, sizeof off);
     for (unsigned i = turned ? 0 : done; i < count; i++) {
         paint_color[i] = own_fade_color(&fades[set_of[i]], colors[i]);
         paint_is[i] = (uint8_t)((paint_is[i] & ~PAINT_OFF) | (off[set_of[i]] ? PAINT_OFF : 0));
     }
-    if (turned) { memcpy(was, fades, sizeof was); memcpy(was_off, off, sizeof off); paint_turn++; }
+    if (turned) { memcpy(was, fades, sizeof was); memcpy(was_off, off, sizeof off); memcpy(set_off, off, sizeof off); paint_turn++; }
     done = count;
     int step[RUNS];
     for (int r = 0; moving && r < run_count; r++) step[r] = off[runs[r].set] ? -1 : step_of(&runs[r], &fades[runs[r].set], pal);
+    /* (the same numbers can have other colors in another area: a run of these then says where they stand) */
+    int stands[RUNS];
+    for (int r = 0; moving && r < run_count; r++) {
+        stands[r] = step[r];
+        for (int q = 0; q < run_count && stands[r] < 0; q++)
+            if (runs[q].set == runs[r].set && runs[q].first == runs[r].first && runs[q].count == runs[r].count) stands[r] = step[q];
+    }
     for (unsigned k = 0; k < moving; k++) {
         const Move *m = &moves[k];
-        int s = step[m->run];
+        int s = stands[m->run];
         if (m->place >= count) break;
         paint_is[m->place] = (uint8_t)((paint_is[m->place] & ~PAINT_OFF) | (s < 0 ? PAINT_OFF : 0));
         if (s < 0) continue;
@@ -378,6 +415,8 @@ void paints_now(const uint32_t *pal)
 }
 
 void paints_window(uint32_t *pal) { memcpy(pal + PAINT_FIRST, paint_color, color_count*sizeof *paint_color); }
+
+uint32_t paint_unfaded(unsigned place) { return colors[place]; }
 
 uint32_t paint_lifted(unsigned place)
 {

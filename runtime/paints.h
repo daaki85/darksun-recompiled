@@ -22,10 +22,14 @@ extern unsigned paint_news;                     /* (paints_known's) */
 int paints_known(int sequel, unsigned *news);
 /* Into INK (W by H) the number to show for each painted dot of the frame whose unpacked numbers are PIXELS. 0: not a frame of the files. */
 int paints_ink(const uint8_t *pixels, unsigned w, unsigned h, uint16_t *ink);
+/* INKS for a story scene's screen, PIXELS (320 by 200): the dots that have none and are the same in one of the last two scene pictures drawn. */
+void paints_scene(const uint8_t *pixels, uint16_t *inks);
 /* The colors as PAL's 256 are now: faded with them, and each that moves at its step. Before a picture, on the window's thread. */
 void paints_now(const uint32_t *pal);
 /* The windows' colors from PAINT_FIRST on: paints_now's. */
 void paints_window(uint32_t *pal);
+/* The color at PLACE as it was painted, no fade on it. */
+uint32_t paint_unfaded(unsigned place);
 /* The color at PLACE as Wake's lighter map has it (wide_lift.h). */
 uint32_t paint_lifted(unsigned place);
 #endif
