@@ -8,6 +8,7 @@ enum { CUT_LEVELS = 4, CUT_PAD = 8, CUT_MOST = 256 };
 typedef struct {
     int w, h, stride;                           /* (its picture's; and a row's length here, with CUT_PAD dots round it) */
     unsigned id;                                /* (no two have the same) */
+    float foot, half;                           /* (where it touches the ground: the middle, from the picture's left edge, and half of it) */
     uint8_t at[];                               /* (CUT_LEVELS times: how much of each dot it covers, in 255ths, the lowest row first) */
 } Cut;
 
@@ -17,4 +18,8 @@ Cut *cut_make(const uint8_t *dots, int w, int h, int bottom);
 Cut *cut_of_outline(const uint8_t *slot);
 /* How much of the place U dots from the picture's left edge and V up from its lowest row is covered, 0 to 1, with its edges SOFT dots wide. */
 float cut_at(const Cut *cut, float u, float v, float soft);
+/* How dark the ground is right under it, 0 to 1, at that same place on the screen: the spot under the feet, from which every shadow of it starts. Nothing
+ * further than CUT_SPOT_UP over its lowest row, CUT_SPOT_DOWN under it and CUT_SPOT_ASIDE from its sides. */
+enum { CUT_SPOT_UP = 9, CUT_SPOT_DOWN = 5, CUT_SPOT_ASIDE = 4 };
+float cut_spot(const Cut *cut, float u, float v);
 #endif

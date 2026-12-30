@@ -231,6 +231,12 @@ static void lay_cut(uint8_t *out, int w, int h, const Cut *cut, int x, int y, in
 {
     enum { AROUND = 3 };
     int tall = cut->h < SUN_ROWS ? cut->h : SUN_ROWS;
+    for (int r = -CUT_SPOT_UP; r < CUT_SPOT_DOWN; r++) for (int c = -CUT_SPOT_ASIDE; c < cut->w + CUT_SPOT_ASIDE; c++) {
+        if (y+r < 0 || y+r >= h || x+c < 0 || x+c >= w) continue;
+        float u = (float)c + .5f;
+        uint8_t *dot = out + (size_t)(y+r)*(size_t)w + (size_t)(x+c), is = (uint8_t)(255*cut_spot(cut, mirrored ? (float)cut->w - u : u, .5f - (float)r));
+        if (is > *dot) *dot = is;
+    }
     for (int d = 0; 2*d <= tall+AROUND; d++) {
         int row = y+d;
         if (row < 0 || row >= h) continue;

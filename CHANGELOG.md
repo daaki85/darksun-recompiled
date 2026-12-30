@@ -5,7 +5,7 @@ What changed, newest first. The dates are the commits'.
 ## After 0.3.5 (not released yet)
 
 **Lifelike light** (both games with the Obsidian Edition, the wide screen). Walls and shut doors stop the light of torches, fires and carried
-lights, and people, trees, tents and pillars throw shadows in their real shape away from it, sharp at the feet and softer further out. A window you can see through lets light out. Ripples in the sand,
+lights, and people, trees, tents and pillars throw shadows in their real shape away from it, starting right at the feet and softer further out. A window you can see through lets light out. Ripples in the sand,
 cobbles and mud catch the sun and the fires on the side that faces them, wet ground and water glint, and lava glows. At night, whoever stands
 behind a wall counts as standing in the dark: harder to hit, and safe from shots between midnight and 3:00. That goes for your party and for
 enemies. **Lifelike light** on the Loader's Options tab switches all of it off. **Dev**: `runtime/wide_relief.c`, `runtime/wide_walls.c`, `runtime/wide_cut.c`;

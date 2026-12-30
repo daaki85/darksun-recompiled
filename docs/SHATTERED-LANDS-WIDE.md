@@ -211,7 +211,7 @@ follow the game's clock.
 - **Things and people**: a post for each picture that casts a shadow by the sun, and for each figure,
   shades the ground away from a light. The shade is the look alone: the rules count walls. On the ground
   it is drawn dot by dot from the picture's outline (`runtime/wide_cut.c`), as from a flame 60 dots up:
-  sharp at the feet, softer and wider further out. The sun's shadows of figures, trees and pillars use the
+  dark right under the feet, sharp there, softer and wider further out. The sun's shadows of figures, trees and pillars use the
   same outlines.
 - **What stands is lit by its foot**, not by the ground behind it, so a wall or a door is lit whole. A
   flame on a wall counts from the ground in front of it.

@@ -147,7 +147,7 @@ int main(void)
     Cut *cut = cut_of_outline(slot);
     assert(cut);
     sun_figure(out, cut, 100, 80, 0, -1, 0, 0);
-    assert(out[80*320+104] && out[90*320+84] && !out[90*320+104]);
+    assert(out[80*320+104] == 255 && out[78*320+104] == 255 && out[81*320+104] && out[90*320+84] && !out[90*320+104]);
     sun_figure(out, cut, 100, 80, 1, 1, 0, 0);
     assert(out[90*320+124]);
     for (int i = -60; i < 360; i += 7) sun_figure(out, cut, i, i, i & 1, 2, 0, 0);

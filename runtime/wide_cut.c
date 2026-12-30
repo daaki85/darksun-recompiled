@@ -31,12 +31,22 @@ Cut *cut_make(const uint8_t *dots, int w, int h, int bottom)
     if (!cut || !spare) { free(cut); free(spare); return NULL; }
     cut->w = w; cut->h = bottom+1; cut->stride = stride;
     cut->id = __atomic_add_fetch(&ids, 1, __ATOMIC_RELAXED);
-    /* (below the feet the lowest row goes on, so the shadow is whole where it begins) */
-    static const int FEET = CUT_PAD;
+    /* (below the feet the lowest row goes on, so the shadow is whole where it begins; and a foot behind the other, or a hem over it, comes down to it) */
+    enum { FEET = CUT_PAD, STANDS = 7 };
     uint8_t *sharp = spare;
     memset(sharp, 0, size);
     for (int v = -FEET; v < cut->h; v++) for (int x = 0; x < w; x++)
         sharp[(v+CUT_PAD)*stride + x+CUT_PAD] = dots[(bottom - (v < 0 ? 0 : v))*w + x] ? 255 : 0;
+    int first = w, last = 0;
+    for (int x = 0; x < w; x++) {
+        int low = 0;
+        while (low < STANDS && low < cut->h && !dots[(bottom-low)*w + x]) low++;
+        if (low >= STANDS || low >= cut->h) continue;
+        for (int v = -FEET; v < low; v++) sharp[(v+CUT_PAD)*stride + x+CUT_PAD] = 255;
+        if (x < first) first = x;
+        last = x;
+    }
+    cut->foot = (float)(first+last+1)/2; cut->half = (float)(last-first+1)/2;
     uint8_t *between = malloc(size);
     if (!between) { free(cut); free(spare); return NULL; }
     for (int k = 0; k < CUT_LEVELS; k++) {
@@ -87,4 +97,14 @@ float cut_at(const Cut *cut, float u, float v, float soft)
     part = part < 0 ? 0 : part > 1 ? 1 : part;
     float a = level_at(cut, k, u, v);
     return (part > 0 ? a + (level_at(cut, k+1, u, v) - a)*part : a)/255;
+}
+
+float cut_spot(const Cut *cut, float u, float v)
+{
+    static const float UP = 1.5f, EDGE = .45f;  /* (its middle over the lowest row; and where it starts to fade) */
+    float wide = cut->half + CUT_SPOT_ASIDE - 1, high = wide*.4f;
+    high = high < 3 ? 3 : high > CUT_SPOT_UP - UP - 1 ? CUT_SPOT_UP - UP - 1 : high;
+    if (v < 0) high = high < CUT_SPOT_DOWN - 1 ? high : CUT_SPOT_DOWN - 1;
+    float x = (u - cut->foot)/wide, y = (v - UP)/high, d = x*x + y*y;
+    return d >= 1 ? 0 : d <= EDGE ? 1 : (1-d)/(1-EDGE);
 }

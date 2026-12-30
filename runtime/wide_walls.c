@@ -170,11 +170,23 @@ static void stand_in(LightSight *s, const LightPost *p)
  * further from P the softer. */
 static void draw_shadow(uint8_t *cast, const LightSight *s, const LightPost *p)
 {
-    enum { AROUND = 6 };
+    enum { AROUND = 6, LAMP_FOOT = 2 };       /* (LAMP_FOOT: a post stands so far over its picture's lowest row, wide.c and wide_rich.c) */
     static const float HIGH = 60, FLAME = 4;
     float dx = (float)(p->x - s->x), dy = (float)(p->y - s->y), d = sqrtf(dx*dx + dy*dy), reach = (float)s->reach;
     const Cut *cut = p->cut;
     if (d < (float)p->half + 6 || d >= reach) return;
+    int side = 2*s->reach + 1;
+    /* (the spot under the feet first: what lies on it already is not made darker again) */
+    static uint8_t spot[CUT_SPOT_UP+CUT_SPOT_DOWN][CUT_MOST+2*CUT_SPOT_ASIDE];
+    int wide = cut->w + 2*CUT_SPOT_ASIDE, corner = p->x - (p->mirrored ? cut->w - p->in : p->in) - CUT_SPOT_ASIDE, top = p->y + LAMP_FOOT - CUT_SPOT_UP;
+    for (int r = 0; r < CUT_SPOT_UP+CUT_SPOT_DOWN; r++) for (int c = 0; c < wide; c++) {
+        float u = (float)(c - CUT_SPOT_ASIDE) + .5f;
+        spot[r][c] = (uint8_t)(255*cut_spot(cut, p->mirrored ? (float)cut->w - u : u, (float)(CUT_SPOT_UP - r) + .5f));
+        int x = corner + c - s->x + s->reach, y = top + r - s->y + s->reach;
+        if (x < 0 || y < 0 || x >= side || y >= side || !spot[r][c]) continue;
+        uint8_t *dot = &cast[y*side + x];
+        *dot = (uint8_t)((float)*dot*(1 - p->deep*(float)spot[r][c]/255) + .5f);
+    }
     dx /= d; dy /= d;
     /* (the outline stands across the light's way; its left stays on the left, whichever side the light is on) */
     float ax = dy >= 0 ? dy : -dy, ay = dy >= 0 ? -dx : dx, left = (float)p->in + AROUND, right = (float)(cut->w - p->in) + AROUND;
@@ -188,7 +200,6 @@ static void draw_shadow(uint8_t *cast, const LightSight *s, const LightPost *p)
         float x = dx*along + ax*aside, y = dy*along + ay*aside;
         x0 = fminf(x0, x); x1 = fmaxf(x1, x); y0 = fminf(y0, y); y1 = fmaxf(y1, y);
     }
-    int side = 2*s->reach + 1;
     x0 = fmaxf(x0, -reach); x1 = fminf(x1, reach); y0 = fmaxf(y0, -reach); y1 = fminf(y1, reach);
     for (int y = (int)floorf(y0); y <= (int)y1; y++) for (int x = (int)floorf(x0); x <= (int)x1; x++) {
         float along = (float)x*dx + (float)y*dy, past = along - d;
@@ -197,8 +208,11 @@ static void draw_shadow(uint8_t *cast, const LightSight *s, const LightPost *p)
         if (u < -left || u > right) continue;
         float is = cut_at(cut, (float)p->in + .5f + (p->mirrored ? -u : u), v + .5f, 1 + FLAME*past/along);
         if (is <= 0) continue;
+        int r = y + s->y - top, c = x + s->x - corner;
+        float deep = is*(1 - .4f*v/HIGH), had = r >= 0 && r < CUT_SPOT_UP+CUT_SPOT_DOWN && c >= 0 && c < wide ? (float)spot[r][c]/255 : 0;
+        if (deep <= had) continue;
         uint8_t *dot = &cast[(y + s->reach)*side + x + s->reach];
-        *dot = (uint8_t)((float)*dot*(1 - p->deep*is*(1 - .4f*v/HIGH)) + .5f);
+        *dot = (uint8_t)((float)*dot*(1 - p->deep*deep)/(1 - p->deep*had) + .5f);
     }
 }
 /* The shadows on the ground round the light of S; NULL: none of them has an outline. Kept while nothing of them has changed. */

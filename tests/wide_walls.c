@@ -82,6 +82,13 @@ int main(void)
     Cut *cut = cut_make(person[0], 20, 40, 39);
     assert(cut && cut_at(cut, 3.5f, 5, 1) > .9f && cut_at(cut, 7.5f, 5, 1) < .4f && cut_at(cut, 7.5f, 30, 1) > .9f && cut_at(cut, -9, 5, 1) == 0 && cut_at(cut, 5, 60, 7) == 0);
     assert(cut_at(cut, 17.5f, 30, 1) > cut_at(cut, 17.5f, 30, 6) && !cut_make(person[0], 20, 40, 40) && !cut_make(NULL, 20, 40, 39));
+    /* (a foot behind the other comes down to the ground, and the ground is dark right under them) */
+    uint8_t apart[40][20] = {{0}};
+    for (int r = 0; r < 40; r++) { if (r < 35) memset(apart[r]+2, 1, 3); memset(apart[r]+9, 1, 3); }
+    Cut *two = cut_make(apart[0], 20, 40, 39);
+    assert(two && cut_at(two, 3.5f, .5f, 1) > .9f && cut_at(two, 7, .5f, 1) < .4f && two->foot == 7 && two->half == 5);
+    assert(cut_spot(two, 7, 1) == 1 && cut_spot(two, 7, -1) > .5f && cut_spot(two, 7, CUT_SPOT_UP) == 0 && cut_spot(two, 7, -CUT_SPOT_DOWN) == 0 && cut_spot(two, 12+CUT_SPOT_ASIDE, 1) == 0);
+    free(two);
     for (int mirrored = 0; mirrored < 2; mirrored++) for (int below = -1; below <= 1; below += 2) {
         LightPost one = {X, Y+40*below, 8, 72, .6f, cut, 7, mirrored};
         walls_posts(&one, 1);
@@ -89,6 +96,7 @@ int main(void)
         /* (30 dots past them all is 7/4 as wide, and 26 dots up) */
         int staff = mirrored ? -18 : 18, body = 0, y = Y + 70*below;
         assert(s && s->cast && sight_of(s, X+body, y, 0) < 150 && sight_of(s, X+staff, y, 0) < 235 && sight_of(s, X-staff, y, 0) == 255 && sight_of(s, X, Y-40*below, 0) == 255);
+        assert(sight_of(s, X, Y+40*below, 0) < 130 && sight_of(s, X, Y+40*below, 0) > 80);     /* (at its feet, whichever side the light is on, and no darker than one shadow) */
         assert(sight_of(s, X, y - 20, 20) == sight_at(s, s->see, X, y));
         assert(walls_sight(X, Y, REACH)->cast == s->cast);
     }
