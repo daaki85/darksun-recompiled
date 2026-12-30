@@ -15,6 +15,7 @@
 #include "wide_view.h"
 #include "wide_light.h"
 #include "wide_glow.h"
+#include "wide_walls.h"
 #include "wide_lift.h"
 #include "wide_shown.h"
 #include "wide_rich.h"               /* (richer colors: DS_WIDE_RICH=0 without) */
@@ -124,6 +125,10 @@ static int before_left, before_top;         /* (where in the area it was) */
 static SunMap *sun_map;                      /* (what casts shade in the area shown, wide_sun.h; NULL: nothing, or not worked out yet) */
 static SunNow sun;                           /* (how it falls; not ON: as the games' and the helper's always did. DS_WIDE_SUN=0) */
 static RichMap *sheet;                      /* (the area's richer colors, wide_rich.h; NULL: none, or not worked out yet) */
+static LightAim aim[WIDE_H][WIDE_W];         /* (where the light of the fires near a dot comes from; good while HOUR is on) */
+static ReliefSky relief_now;                /* (the sun's or moon's part in the light on slopes now, wide_relief.h) */
+static int walls_on = 1;                    /* (walls, things and people stop the lights, wide_walls.h. DS_WIDE_WALLS=0: nothing does) */
+static float relief_dark;                   /* (how much of it is the fires': all by night, none by day) */
 static unsigned sheet_fires;                /* (how much of the light of fires, of 256) */
 static unsigned sheet_share = 256;          /* (how much of them shows, of 256: they come in softly over a map already seen) */
 /* The figures that move while they stand glide from step to step (wide_ease.h). DS_WIDE_EASE=0 shows each step at once. */
@@ -367,6 +372,8 @@ void wide_init(void)
     glide_on = !(glide && !strcmp(glide, "0"));
     const char *keeps = getenv("DS_WIDE_KEPT");
     kept_map.on = keeps ? atoi(keeps) : 1;    /* (2: a check's, nothing forgotten: it must find figures left behind) */
+    const char *stops = getenv("DS_WIDE_WALLS");
+    walls_on = !(stops && !strcmp(stops, "0"));
     const char *ease = getenv("DS_WIDE_EASE");
     ease_on = !(ease && !strcmp(ease, "0"));
     const char *live_centre = getenv("DS_WIDE_LIVE_CENTRE");
@@ -1393,6 +1400,94 @@ static const uint32_t *all_colors(const uint32_t *pal, uint32_t *all)
 /* What a light does (light_world's kinds, less one; after the HELPER_KINDS the ones only the picture tells, fire_kind). */
 enum { CONTINUAL = 3-1, DARKNESS = 6-1, COOL_TORCH = 7-1, COOL_LANTERN = 8-1, HELPER_KINDS = 8, CAMPFIRE = 8, BONFIRE = 9, KINDS = 10 };
 
+/* What stands in the lights' way (wide_walls.h): the walls and shut doors as the game's map of ways has them now, and the things and people. LIT_LAYER.feet is how far
+ * below each dot the foot of what is drawn there is. */
+enum { LIGHTS_MAX = 4 + 320, POSTS_MAX = 512 };
+static uint8_t lit_feet[WIDE_H][WIDE_W];
+static LightLayer lit_layer;
+static LightPost posts[POSTS_MAX];
+static const LightSight *sights[LIGHTS_MAX];    /* (what each light reaches; NULL: all there is) */
+static void stand_figures(CPU *cpu, unsigned helper, int *count)
+{
+    Things g = things(cpu);
+    DrawList list = draw_list(g);
+    for (unsigned n = 0; n < (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX); n++) {
+        unsigned slot, step;
+        int fx, fy, mirrored;
+        uint64_t key = figure_key(g, helper, n, &slot, &step);
+        if (!key) continue;
+        const uint8_t *outline = figure_outline(key);
+        ThingPlace p = thing_place(g, n);
+        for (unsigned e = 0; (e = figure_stands(g, list, n, e, &fx, &fy, &mirrored)) != 0; ) {
+            int bottom = fy + (outline ? outline[6] : p.h-1), half = p.w/5 < 4 ? 4 : p.w/5 > 14 ? 14 : p.w/5;
+            if (fx + 256 < lit_layer.left || fx > lit_layer.left + crop_w + 256 || bottom + 256 < lit_layer.top || bottom > lit_layer.top + crop_h + 256) continue;
+            if (*count < POSTS_MAX) posts[(*count)++] = (LightPost){fx + p.w/2, bottom - 2, half, 72, .6f};
+            for (int i = 0; outline && i < outline[7]; i++) {       /* (the outline has every other row) */
+                const uint8_t *run = outline + 8 + 3*i;
+                int x = fx + (mirrored ? outline[5] - run[1] - run[2] : run[1]) - lit_layer.left;
+                for (int up = run[0]; up <= run[0]+1; up++) {
+                    int y = bottom - up - lit_layer.top;
+                    int x0 = clamp(x, crop_w), x1 = clamp(x + run[2], crop_w);
+                    if (y >= 0 && y < crop_h && x1 > x0) memset(&lit_feet[y][x0], up+1, (size_t)(x1-x0));
+                }
+            }
+        }
+    }
+}
+static void stand_things(CPU *cpu, int *count)
+{
+    Things g = things(cpu);
+    DrawList list = draw_list(g);
+    for (unsigned e = 0; e < list.count && e < 4096 && *count < POSTS_MAX; e++) {
+        uint16_t at = (uint16_t)(list.off + e*8);
+        int id = (int16_t)mem_read16(cpu, list.seg, at+6);
+        unsigned flags = mem_read8(cpu, list.seg, at+5);
+        if (flags & 0x10 || id <= -RICH_OBJECTS || (id >= 0 && id >= (ravager ? RAV_THINGS_MAX : SL_THINGS_MAX))) continue;
+        int which = id < 0 ? sheet->post_of[-id] : sheet->post_of_picture[thing_picture(g, (unsigned)id)];
+        if (!which) continue;
+        const RichPost *p = &sheet->post[which-1];
+        int x = (int16_t)mem_read16(cpu, list.seg, at) - p->dx + (flags & 0x80 ? p->w - p->x : p->x), y = (int16_t)mem_read16(cpu, list.seg, at+2) - p->dy + p->y;
+        if (x + 256 < lit_layer.left || x > lit_layer.left + crop_w + 256 || y + 256 < lit_layer.top || y > lit_layer.top + crop_h + 256) continue;
+        int length = 2*p->tall;
+        posts[(*count)++] = (LightPost){x, y, p->half, length < 30 ? 30 : length > 130 ? 130 : length, .8f};
+    }
+}
+/* A shut door (one of the game's things, not in the area's file as the sheet has it) is seen from the front too. SQUARES: the map of ways. */
+static void stand_doors(CPU *cpu, const uint8_t *squares)
+{
+    Things g = things(cpu);
+    for (unsigned n = 0; n < (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX); n++) {
+        if (thing_rest(g, n).how == THING_NOWHERE) continue;
+        ThingPlace p = thing_place(g, n);
+        int c = (p.x + p.w/2)/WALLS_SQUARE, r = (p.y + p.h - 1)/WALLS_SQUARE, foot = p.y + p.h, x0 = p.x - lit_layer.left, y0 = p.y - lit_layer.top;
+        if (p.h < WALLS_SQUARE || p.x < 0 || p.y < WALLS_SQUARE || c >= WALLS_COLUMNS || r >= WALLS_ROWS) continue;
+        if (x0 >= crop_w || y0 >= crop_h || x0 + p.w <= 0 || y0 + p.h <= 0) continue;
+        if (!walls_shut(squares, c, r) && !walls_shut(squares, c, r-1)) continue;
+        for (int down = 0; down < 4 && walls_shut(squares, c, foot/WALLS_SQUARE); down++) foot = (foot/WALLS_SQUARE+1)*WALLS_SQUARE + 1;
+        for (int y = clamp(y0, crop_h); y < clamp(y0 + p.h, crop_h); y++) for (int x = clamp(x0, crop_w); x < clamp(x0 + p.w, crop_w); x++)
+            if (!lit_feet[y][x] && foot - lit_layer.top - y < 256) lit_feet[y][x] = (uint8_t)(foot - lit_layer.top - y);
+    }
+}
+static int walls_stop(void) { return walls_on && sheet && sheet->has_relief; }
+static void stand_in_light(CPU *cpu, unsigned helper, int left, int top, int found, const int *cx, const int *foot, const int *kind, uint8_t far[][3])
+{
+    for (int i = 0; i < found; i++) sights[i] = NULL;
+    if (!found || !walls_stop()) return;
+    unsigned at = ravager ? 0x538 : 0x556, off = mem_read16(cpu, ds, at), seg = mem_read16(cpu, ds, at+2);
+    if (!seg || seg*16u + off + WALLS_ROWS*WALLS_COLUMNS > MEM_SIZE) return;
+    int count = 0;
+    lit_layer = (LightLayer){WIDE_W, crop_w, crop_h, left, top, lit_feet[0]};
+    for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++)
+        lit_feet[y][x] = (unsigned)(left+x) < RICH_W && (unsigned)(top+y) < RICH_H ? sheet->relief[top+y][left+x].foot : 0;
+    stand_things(cpu, &count);
+    stand_doors(cpu, cpu->mem + seg*16u + off);
+    stand_figures(cpu, helper, &count);
+    walls_now(cpu->mem + seg*16u + off, sheet->slim);
+    walls_posts(posts, count);
+    for (int i = 0; i < found && i < SIGHTS_MOST; i++)
+        if (kind[i] != DARKNESS) sights[i] = walls_sight(left + cx[i], foot[i], (int)((float)far[kind[i]][0]*1.25f*(glow_reach > 1 ? glow_reach : 1)) + 1);
+}
+
 /* The light on every dot in full color: the FOUND lights' soft falls, then magical darkness over them; where it meets
  * continual light, both cancel to the hour's own. */
 static void shed_lights(int found, const int *cx, const int *cy, const int *kind, uint8_t radius[][3], uint8_t level[][3],
@@ -1406,8 +1501,10 @@ static void shed_lights(int found, const int *cx, const int *cy, const int *kind
         int k = kind[i];
         light_fall(&falls[k], radius[k], k == DARKNESS ? deep : level[k]);
         if (k == DARKNESS) { darkness = 1; continue; }
-        light_shed(light[0], WIDE_W, crop_w, crop_h, &falls[k], cx[i], cy[i],
-                   k == CONTINUAL || k == COOL_TORCH || k == COOL_LANTERN ? LIGHT_STEPS : 1);
+        int shift = k == CONTINUAL || k == COOL_TORCH || k == COOL_LANTERN ? LIGHT_STEPS : 1;
+        if (sights[i]) { sight_shed(&lit_layer, light[0], aim[0], &falls[k], cx[i], cy[i], shift, sights[i]); continue; }
+        if (sheet && sheet->has_relief) light_aim(aim[0], WIDE_W, crop_w, crop_h, &falls[k], cx[i], cy[i]);
+        light_shed(light[0], WIDE_W, crop_w, crop_h, &falls[k], cx[i], cy[i], shift);
     }
     if (!darkness) return;
     static uint16_t dark[WIDE_H][WIDE_W], coins[WIDE_H][WIDE_W];
@@ -1446,10 +1543,66 @@ static void shed_glows(int found, const int *cx, const int *cy, const int *kind,
         GlowSource s = {radius[k][0]*1.25f*glow_reach, k == 3 ? 12 : 40, .30f*dark*glow_light, .16f*dark*glow_halo, {0, 0, 0}};
         memcpy(s.rgb, cool ? coin : k == 1 ? lantern : flame, sizeof s.rgb);
         glow_fall(&falls[k], &s);
-        glow_shed(glow[0], WIDE_W, crop_w, crop_h, &falls[k], cx[i], cy[i]);
+        if (sights[i]) sight_glow(&lit_layer, glow[0], &falls[k], cx[i], cy[i], sights[i]);
+        else glow_shed(glow[0], WIDE_W, crop_w, crop_h, &falls[k], cx[i], cy[i]);
     }
     for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++)       /* (magical darkness lets no light in) */
         if (light[y][x] >= LIGHT_DARK) memset(&glow[y][x], 0, sizeof glow[y][x]);
+}
+
+/* The lit ground throws some light back on what stands beside it: GLOW gets it, in the ground's colors. */
+static void throw_back(void)
+{
+    enum { CELL = 8, W = WIDE_W/CELL + 1, H = WIDE_H/CELL + 1, FAR = 2 };
+    static float cell[3][H][W], next[3][H][W];
+    if (!glowing || !sheet || !sheet->has_relief) return;
+    int w = (crop_w + CELL-1)/CELL, h = (crop_h + CELL-1)/CELL, any = 0;
+    memset(cell, 0, sizeof cell);
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) for (int i = 0; i < 4; i++) {
+        int px = x*CELL + 2 + 4*(i & 1), py = y*CELL + 2 + 2*(i & 2);
+        if (px >= crop_w || py >= crop_h || light[py][px] >= LIGHT_DARK) continue;
+        int warm = light[py][px]%LIGHT_STEPS, cool = light[py][px]/LIGHT_STEPS;
+        if (!(warm | cool)) continue;
+        uint32_t c = world_palette[map.world[py][px]];
+        any = 1;
+        cell[0][y][x] += (float)(c >> 16 & 255)*(float)(warm > cool ? warm : cool*.75f);
+        cell[1][y][x] += (float)(c >> 8 & 255)*(warm > cool ? .74f*(float)warm : .9f*(float)cool);
+        cell[2][y][x] += (float)(c & 255)*(warm > cool ? .42f*(float)warm : (float)cool);
+    }
+    if (!any) return;
+    for (int k = 0; k < 3; k++) for (int pass = 0; pass < 2; pass++) {
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            float s = 0;
+            for (int d = -FAR; d <= FAR; d++) s += x+d >= 0 && x+d < w ? cell[k][y][x+d] : 0;
+            next[k][y][x] = s;
+        }
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            float s = 0;
+            for (int d = -FAR; d <= FAR; d++) s += y+d >= 0 && y+d < h ? next[k][y+d][x] : 0;
+            cell[k][y][x] = s/((2*FAR+1)*(2*FAR+1));
+        }
+    }
+    const float much = .22f/(4*(LIGHT_STEPS-1));
+    for (int y = 0; y < crop_h; y++) {
+        float fy = ((float)y + .5f)/CELL - .5f;
+        if (fy < 0) fy = 0;
+        int cy = (int)fy < h-1 ? (int)fy : h > 1 ? h-2 : 0;
+        fy -= (float)cy;
+        for (int cx = 0; cx < w; cx++) {
+            float a[3], b[3], sum = 0;
+            int right = cx+1 < w ? cx+1 : cx, x0 = cx*CELL + CELL/2;
+            for (int k = 0; k < 3; k++) {
+                a[k] = much*(cell[k][cy][cx]*(1-fy) + cell[k][cy+1][cx]*fy);
+                b[k] = (much*(cell[k][cy][right]*(1-fy) + cell[k][cy+1][right]*fy) - a[k])/CELL;
+                sum += a[k] + b[k]*CELL;
+            }
+            if (sum < 1) continue;
+            for (int x = cx ? x0 : 0; x < x0+CELL && x < crop_w; x++) for (int k = 0; k < 3; k++) {
+                float v = a[k] + b[k]*(float)(x-x0);
+                if (v > 0) glow_add(&glow[y][x].light[k], (unsigned)v);
+            }
+        }
+    }
 }
 
 static void light_world(CPU *cpu, int left, int top)
@@ -1469,6 +1622,7 @@ static void light_world(CPU *cpu, int left, int top)
         for (int x = 0; x < crop_w; x++) lit[y][x] = table[map.world[y][x]];
     if (light_on) hour = light_record(cpu->mem + LIGHT_RECORD_AT);
     memset(light, 0, sizeof light);
+    memset(aim, 0, sizeof aim);
     for (int b = 0; b < NIGHT_BANDS; b++) memcpy(night_bands[b], at + 1541 <= MEM_SIZE ? table + 256*b : table, 256);
     if (at + 1541 > MEM_SIZE || memcmp(cpu->mem + at-10, "LIGHT", 5)) return;
     /* After the tables: the party's four lights (1 torch, 2 lantern, 3 the
@@ -1513,13 +1667,13 @@ static void light_world(CPU *cpu, int left, int top)
     memcpy(far, radius, sizeof far);
     if (book) book_reaches(far);
     memcpy(g_cpu->mem + BOOK_AT, book ? "BOOK" : "\0\0\0", 4);
+    memcpy(g_cpu->mem + WALLS_AT, book && walls_stop() ? "WALL" : "\0\0\0", 4);
     if (!(equipment[0] | equipment[1] | equipment[2] | equipment[3]) && !world_on) return;
     /* Same draw list, centre, inclusive row spans and ordering as DSCLOG's
      * carrier_light.inc. Reapply each band to the original colour. The map's
      * own lights (WORLD_COLLECT's) come from every thing with a profile, not
      * the draw list alone: the wide view shows more than the game's view. */
-    enum { LIGHTS_MAX = 4 + 320 };
-    static int cx[LIGHTS_MAX], cy[LIGHTS_MAX], kind[LIGHTS_MAX];
+    static int cx[LIGHTS_MAX], cy[LIGHTS_MAX], kind[LIGHTS_MAX], foot[LIGHTS_MAX];     /* (FOOT: where it stands on the ground, a row of the area) */
     int found = 0, seen = 0;
     DrawList list = draw_list(things(cpu));
     unsigned off = list.off, seg = list.seg, count = list.count;
@@ -1534,6 +1688,7 @@ static void light_world(CPU *cpu, int left, int top)
         seen |= 1<<id;
         kind[found] = equipment[id]-1;
         cx[found] = (int16_t)mem_read16(cpu, seg, record) - left;
+        foot[found] = (int16_t)mem_read16(cpu, seg, record+2);
         cy[found++] = (int16_t)mem_read16(cpu, seg, record+2) - top - 8;
     }
     for (unsigned t = 0; world_on && t < 320; t++) {
@@ -1550,11 +1705,16 @@ static void light_world(CPU *cpu, int left, int top)
         if (x < -r || y < -r || x >= crop_w+r || y >= crop_h+r) continue;
         kind[found] = k-1;
         cx[found] = x;
+        foot[found] = y + top;
+        int stands = (int16_t)mem_read16(cpu, ds, at_thing+5) + mem_read8(cpu, ds, at_thing + (ravager ? 0x14 : 0x13)) - 1;
+        if (stands > foot[found]) foot[found] = stands;
         cy[found++] = y;
     }
     if (hour.on) {
+        stand_in_light(cpu, hdr, left, top, found, cx, foot, kind, far);
         shed_lights(found, cx, cy, kind, far, level, table);
         shed_glows(found, cx, cy, kind, far);
+        throw_back();
     }
     int darkness = 0;
     for (int b = 0; b < 3; b++) for (int i = 0; i < found; i++) {
@@ -2965,16 +3125,48 @@ static void use_sheet(void)
     sheet_share = !from || ms >= SOFT_MS ? 256 : (unsigned)(ms*256/SOFT_MS);
 }
 
+/* COLOR, that of INDEX (dot_number's) at X, Y of the area, as its light falls on its slope (wide_relief.h): the sky's where it is under one and out of the
+ * shade, and that of the fires near it (FROM, by the light CODE; NULL: none). A FIGURE has no slope, only lava's glow before it. */
+static inline uint32_t on_slope(int x, int y, uint32_t index, uint32_t color, const LightAim *from, unsigned code, int figure, int full)
+{
+    if (!sheet || !sheet->has_relief || (night && !full) || (unsigned)x >= RICH_W || (unsigned)y >= RICH_H) return color;
+    const ReliefDot *relief = &sheet->relief[y][x];
+    float share = (float)sheet_share/256;
+    unsigned number = index & KEY_NUMBER, halo = (unsigned)((float)relief->halo*share);
+    if (figure || (number >= OWN_FIRST && number < LIFT_FIRST) || number >= OWN_ALL) return relief_halo(color, halo/3);
+    const RichDot *dot = &sheet->dot[y][x];
+    int sky = sun.on ? sun_sky(sun_map, x, y) : 0;
+    number &= 255;
+    if (sun_map && !sun.on && sun_sky(sun_map, x, y) && sun_map->lift[y][x] && number == sun_map->ground[y][x]) number = sun_map->lift[y][x];
+    int layer = dot->number[1] == number;
+    if (!number || (!layer && dot->number[0] != number)) {
+        if (!(dot->is & sheet->like[number])) return relief_halo(color, halo/3);     /* (somebody, or something that wasn't there) */
+        layer = dot->number[1] != 0;
+    }
+    ReliefAim fire = {0, 0};
+    int cool = 0;
+    if (from && code < LIGHT_DARK) {
+        fire.x = relief_dark*(float)from->x/AIM_ONE; fire.y = relief_dark*(float)from->y/AIM_ONE;
+        cool = code/LIGHT_STEPS > code%LIGHT_STEPS;
+    }
+    float open = 0;
+    if (sky) { open = 1 - (float)(index >> SHADE_AT & SHADE_MOST)/SHADE_ONE; if (open < 0) open = 0; }
+    color = relief_color(color, relief->slope[layer], relief->wet[layer], &relief_now, open, fire, cool, share);
+    return relief_halo(color, halo);
+}
+
 /* The color of the map's dot INDEX (dot_number's) at X, Y: in its light if FULL, richer, with the glow on it. DAY: the palette as it is. */
 static inline uint32_t lit_color(int x, int y, uint32_t index, const uint32_t *day, LightRows *rows, int figure, int full)
 {
     if (full) index = moonlit(world_left+x, world_top+y, index, light[y][x]);
     uint32_t color = soft_color(full ? light_row(rows, light[y][x]) : day, index);
     if (!figure) color = richer(world_left+x, world_top+y, index, color, full);
-    if (!full || !glowing) return color;
-    uint32_t bright = soft_color(day, index);
-    if (!figure) bright = richer(world_left+x, world_top+y, index, bright, full);
-    return glow_color(color, bright, &glow[y][x]);
+    if (full && glowing) {
+        uint32_t bright = soft_color(day, index);
+        if (!figure) bright = richer(world_left+x, world_top+y, index, bright, full);
+        color = glow_color(color, bright, &glow[y][x]);
+    }
+    return on_slope(world_left+x, world_top+y, index, color, full ? &aim[y][x] : NULL, light[y][x], figure, full);
 }
 
 /* Row Y of the map in the colors all but the game's own marks and the gliding figures have, into OUT: each kept from the picture
@@ -2987,7 +3179,8 @@ static void shown_line(int y, uint32_t *out, const uint32_t *day, LightRows *row
         int wx = world_left + x, from = wx & (SHOWN_SPAN-1), n = SHOWN_SPAN - from;
         if (n > crop_w - x) n = crop_w - x;
         to = x + n;
-        ShownFrom f = {map.world[y]+x, map.visible[y]+x, marks[y]+x, full ? light[y]+x : NULL, full && glowing ? glow[y]+x : NULL};
+        ShownFrom f = {map.world[y]+x, map.visible[y]+x, marks[y]+x, full ? light[y]+x : NULL, full && glowing ? glow[y]+x : NULL,
+                       full && sheet && sheet->has_relief ? aim[y]+x : NULL};
         int at = wx & (SHOWN_SIDE-1);
         ShownSpan *span = &m->span[row][at/SHOWN_SPAN];
         if (!shown_good(&shown_dots, wx, wy, from, from+n, map_made, &f)) {
@@ -3025,10 +3218,12 @@ static inline uint32_t eased_color(int x, int y, uint32_t index, const uint32_t 
     int figure = (marks[y][x] & OWN_FIGURE) != 0;
     uint32_t color = ease_dot(&eased_dots[y][x], index, ease_time[y][x]*4u, ease_now, ease_picture, pal);
     if (!figure) color = richer(world_left+x, world_top+y, index, color, full);
-    if (!full || !glowing) return color;
-    uint32_t bright = soft_color(day, index);
-    if (!figure) bright = richer(world_left+x, world_top+y, index, bright, full);
-    return glow_color(color, bright, &glow[y][x]);
+    if (full && glowing) {
+        uint32_t bright = soft_color(day, index);
+        if (!figure) bright = richer(world_left+x, world_top+y, index, bright, full);
+        color = glow_color(color, bright, &glow[y][x]);
+    }
+    return on_slope(world_left+x, world_top+y, index, color, full ? &aim[y][x] : NULL, light[y][x], figure, full);
 }
 
 static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t *live,const uint8_t *pointer,int ease,int full)
@@ -3098,6 +3293,9 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
     if (!dim) ease_figures();
     int full = exact();
     use_sheet();
+    relief_now = relief_sky(sun.on, sun.lean, sun.strength, sun.moon);
+    float bright = night && hour.on ? (hour.rgb[0] + hour.rgb[1] + hour.rgb[2])/3 : 1;
+    relief_dark = bright > .95f ? 0 : 1.6f*(1-bright) > 1 ? 1 : 1.6f*(1-bright);
     static uint32_t all[SOFT_COLORS];
     pal = all_colors(dim ? world_palette : pal, all);
     if (full) light_use(&light_rows[dim], pal, hour.rgb, ravager, light_cool);
@@ -3108,6 +3306,7 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
         by.full = full; by.dim = dim; by.night = night;
         if (full) { memcpy(by.hour, hour.rgb, sizeof by.hour); by.glowing = glowing; by.cool = light_cool; }
         by.lifted = lifted; by.sun = sun.on ? sun_map : NULL; by.moon = sun.moon;
+        if (sun.on && sheet && sheet->has_relief) { by.lean = sun.lean; by.strength = (float)sun.strength; }
         shown_begin(&shown_dots, pal, &by, (uint32_t)(host_us()/1000));
     }
     if (gx || gy) { glide_world(rgba, pal, live, pointer, gx, gy); return; }
@@ -3158,6 +3357,7 @@ static void glide_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
                     colour = richer(left, top, index, soft_color(lit ? light_row(&light_rows[0], before_light[by][bx]) : pal, index), lit);
                     if (full && before_glowing)
                         colour = glow_color(colour, richer(left, top, index, soft_color(pal, index), lit), &before_glow[by][bx]);
+                    colour = on_slope(left, top, index, colour, NULL, 0, 0, lit);
                 }
             }
             line[x + PAD] = colour;

@@ -1,0 +1,60 @@
+/* What stops the light of fires, torches and lanterns on the wide map (Dark Sun Recompiled alone; wide_walls.c works it out).
+ *
+ * The games' lights shine through everything. Here a wall or a shut door keeps the light on its own side, a gap or a window lets
+ * it through, and people and things throw a soft shadow away from each light. The walls are the squares nobody walks or sees through
+ * in the game's own map of ways as it is at this moment, so a door that opens lets the light out. The same map leaves most of the windows open to sight. */
+#ifndef WIDE_WALLS_H
+#define WIDE_WALLS_H
+#include "wide_glow.h"
+#include "wide_light.h"
+#include <stdint.h>
+
+enum { WALLS_COLUMNS = 128, WALLS_ROWS = 98, WALLS_SQUARE = 16 };
+/* Where the Loader finds "WALL" while they do: in the BIOS's unused bytes after the program's name. Who stands behind a wall stands in the dark by its rules too then
+ * (worldlights.py). */
+enum { WALLS_AT = 0xFFFD4 };
+enum { SIGHT_CELL = 4, SIGHT_REACH = 256, SIGHT_SIDE = 2*SIGHT_REACH/SIGHT_CELL + 2 };
+
+/* What a light at X, Y of the area reaches, in 255ths, a number for every fourth dot from OX, OY on. WHOLE: all there is. */
+typedef struct {
+    int x, y, reach, ox, oy, n, whole;
+    unsigned walls;                             /* (the walls it was worked out for) */
+    uint8_t see[SIGHT_SIDE][SIGHT_SIDE];
+} LightSight;
+/* Somebody or something that stands at X, Y of the area: half as wide as HALF tells twice, and its shadow so LONG and so DEEP (1: black). */
+typedef struct { int x, y, half, length; float deep; } LightPost;
+
+/* Whether SQUARES (the game's map of ways) have a wall or a shut door at column C, row R: nobody walks through it, and nobody sees through it. */
+enum { WALLS_SHUT = 0xC0 };
+static inline int walls_shut(const uint8_t *squares, int c, int r)
+{
+    return (unsigned)c < WALLS_COLUMNS && (unsigned)r < WALLS_ROWS && (squares[r*WALLS_COLUMNS + c] & WALLS_SHUT) == WALLS_SHUT;
+}
+
+/* The area's squares now (the game's map of ways), but those of SLIM (a byte a square; NULL: none), where a tree or a pillar stands: it throws a shadow, no more. */
+void walls_now(const uint8_t *squares, const uint8_t *slim);
+/* What the light that stands on the ground at X, Y reaches, with POSTS in its way. Good till the next light_world (SIGHTS_MOST of them); NULL: everything. */
+enum { SIGHTS_MOST = 64 };
+void walls_posts(const LightPost *posts, int count);
+const LightSight *walls_sight(int x, int y, int reach);
+
+static inline unsigned sight_at(const LightSight *s, int wx, int wy)
+{
+    int x = wx - s->ox, y = wy - s->oy;
+    if (x < 0 || y < 0 || x/SIGHT_CELL >= s->n-1 || y/SIGHT_CELL >= s->n-1) return 0;
+    unsigned fx = (unsigned)(x % SIGHT_CELL), fy = (unsigned)(y % SIGHT_CELL);
+    const uint8_t *a = &s->see[y/SIGHT_CELL][x/SIGHT_CELL], *b = a + SIGHT_SIDE;
+    return ((a[0]*(SIGHT_CELL-fx) + a[1]*fx)*(SIGHT_CELL-fy) + (b[0]*(SIGHT_CELL-fx) + b[1]*fx)*fy)/(SIGHT_CELL*SIGHT_CELL);
+}
+/* ... of a dot of a picture whose foot is FOOT dots below it (0: the ground itself): what stands in the light is lit whole, by where it stands. */
+static inline unsigned sight_of(const LightSight *s, int wx, int wy, unsigned foot)
+{
+    return sight_at(s, wx, wy + (int)foot);
+}
+
+/* Where a layer W by H (rows STRIDE long) lies: its corner on the area, and its dots' FEET. */
+typedef struct { int stride, w, h, left, top; const uint8_t *feet; } LightLayer;
+/* light_shed and light_aim (AIMS NULL: not), and glow_shed (wide_light.h, wide_glow.h), as far as S lets the light through. */
+void sight_shed(const LightLayer *l, uint16_t *codes, LightAim *aims, const LightFall *f, int cx, int cy, int shift, const LightSight *s);
+void sight_glow(const LightLayer *l, GlowDot *dots, const GlowFall *f, int cx, int cy, const LightSight *s);
+#endif

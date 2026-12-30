@@ -52,6 +52,12 @@ void sun_kind(SunMap *m, unsigned object, unsigned bmp, const uint8_t *dots, int
 void sun_placed(SunMap *m, unsigned object, const uint8_t *dots, int w, int h, int x, int y, int mirrored);
 void sun_ground(SunMap *m, const uint8_t *numbers, const uint8_t *squares, const float colors[256][3]);
 void sun_free(SunMap *m);
+/* By the same file, for any area: how the picture BMP stands, on one foot or as deep as it is wide (0: it casts no shadow), and how OBJECT is a wall, seen
+ * from the front or one that runs up the screen (0: it is none). After sun_read, on the same thread. */
+enum { SUN_STANDS = 1, SUN_BULKY = 2, SUN_FACE = 1, SUN_SIDE = 2 };
+int sun_read(const char *path);
+int sun_casts(unsigned bmp);
+int sun_wall(unsigned object);
 
 /* The shade of all that stands in the area G shows, as it falls NOW. */
 void sun_cast(SunMap *m, Things g, SunNow now);

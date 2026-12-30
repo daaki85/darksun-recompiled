@@ -11,13 +11,13 @@ enum { W = SUN_W, H = SUN_H, COLUMNS = W/SUN_SQUARE, ROWS = H/SUN_SQUARE };
  * the shades' numbers (256: 0, or the number out of the shade) and where they count (256: ANYWHERE under the sky, or only WITHIN what the walls
  * shade), how many feet (2), each foot: its square (2), its wall's height, 0, a bit a dot (32). */
 enum { HEAD = 14, SKY_SIZE = ROWS*COLUMNS/8, FOOT_SIZE = 36, WITHIN = 2 };
-enum { STANDS = 1, BULKY = 2, FACE = 1, SIDE = 2 };
+enum { STANDS = SUN_STANDS, FACE = SUN_FACE };
 
 static const uint8_t *file;
 static size_t file_n;
 static uint8_t casts[65536], wall_kind[SUN_OBJECTS];
 
-static int read_file(const char *path)
+int sun_read(const char *path)
 {
     static char have[1024];
     if (file && !strcmp(have, path)) return 1;
@@ -33,6 +33,9 @@ static int read_file(const char *path)
     for (unsigned i = 0; i < objects; i++, p += 3) if (u16(p) < SUN_OBJECTS) wall_kind[u16(p)] = p[2];
     return 1;
 }
+
+int sun_casts(unsigned bmp) { return file && bmp < 65536 ? casts[bmp] : 0; }
+int sun_wall(unsigned object) { return file && object < SUN_OBJECTS ? wall_kind[object] : 0; }
 
 static const uint8_t *area_part(unsigned region)
 {
@@ -68,7 +71,7 @@ static void add_run(SunMap *m, int x, int n, int up, int tall)
 
 SunMap *sun_make(const char *path, int sequel, unsigned region)
 {
-    if (!read_file(path)) return NULL;
+    if (!sun_read(path)) return NULL;
     const uint8_t *part = area_part(region);
     SunMap *m = part ? calloc(1, sizeof *m) : NULL;
     if (!m) return NULL;

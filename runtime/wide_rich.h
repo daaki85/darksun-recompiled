@@ -11,6 +11,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "wide_sun.h"
+#include "wide_relief.h"
 
 enum { RICH_W = 2048, RICH_H = 1568 };
 
@@ -26,11 +27,20 @@ typedef struct {
     uint8_t gone;                               /* (a thing's dot: the ground under it was last seen there, not the thing) */
 } RichDot;
 enum { RICH_REACH = 24 };                       /* (a thing's shade is on dots no further from it than this) */
+/* A thing that throws a shadow from a light beside it: the middle of its foot from the corner of its picture (W wide), half of its width there, how tall. */
+typedef struct { int16_t dx, dy, x, y, w, half, tall; } RichPost;
+enum { RICH_POSTS = 1024, RICH_OBJECTS = 32768 };
 typedef struct {
     unsigned turns;                             /* (how many dots' GONE has changed so far: the shade round each is another now) */
     int region, sequel;
     uint8_t like[256];                          /* (which numbers are lava, water or fire) */
     RichDot dot[RICH_H][RICH_W];
+    int posts;
+    uint16_t post_of[RICH_OBJECTS], post_of_picture[65536];     /* (an object's place in POST, from 1; and the same by its picture) */
+    RichPost post[RICH_POSTS];
+    uint8_t slim[RICH_H/16*(RICH_W/16)];        /* (1: a square where such a thing stands on one foot) */
+    int has_relief;
+    ReliefDot relief[RICH_H][RICH_W];           /* (each dot's slope, wide_relief.h: HAS_RELIEF, else as it came) */
 } RichMap;
 
 /* What a glow adds to a gain (red, green, blue). */

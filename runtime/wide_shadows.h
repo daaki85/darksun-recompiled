@@ -118,46 +118,71 @@ static void want_shadow(uint64_t key)
 /* A shadow that falls another way than the helper's (wide_sun.h): LEAN to the right for each dot up. OUT takes the view's. */
 typedef struct { float lean; uint8_t *out; } ShadowFall;
 
-/* Figure N's shadow, from the kept outline SLOT, on the view at X, Y: where the helper would cast it (SHADOW_OF, FIG_OF), by its entry in the
- * draw list. */
-static void fall_shadow(Things g, unsigned n, const uint8_t *slot, int x, int y, const ShadowFall *fall)
+/* Where figure N stands by its next entry in the draw list from E on: the corner of its picture, and whether it looks the other way. Returns the entry
+ * after it, or 0. */
+static unsigned figure_stands(Things g, DrawList list, unsigned n, unsigned e, int *fx, int *fy, int *mirrored)
 {
     unsigned at = thing_at(g, n);
-    DrawList list = draw_list(g);
-    for (unsigned e = 0; e < list.count; e++) {
+    for (; e < list.count; e++) {
         uint16_t entry = (uint16_t)(list.off + e*8);
         if (mem_read16(g.cpu, list.seg, entry+6) != n) continue;
         unsigned flags = mem_read8(g.cpu, list.seg, entry+5);
         if (flags & 0x10) continue;
-        int fx = (int16_t)mem_read16(g.cpu, g.ds, at+3), fy = (int16_t)mem_read16(g.cpu, g.ds, at+5);
+        *fx = (int16_t)mem_read16(g.cpu, g.ds, at+3); *fy = (int16_t)mem_read16(g.cpu, g.ds, at+5);
         if (flags & 0x20) {
-            fx = (int16_t)mem_read16(g.cpu, list.seg, entry) - mem_read8(g.cpu, g.ds, at+7);
-            fy = (int16_t)mem_read16(g.cpu, list.seg, entry+2) - (g.ravager ? (int16_t)mem_read16(g.cpu, g.ds, at+8) : mem_read8(g.cpu, g.ds, at+8));
+            *fx = (int16_t)mem_read16(g.cpu, list.seg, entry) - mem_read8(g.cpu, g.ds, at+7);
+            *fy = (int16_t)mem_read16(g.cpu, list.seg, entry+2) - (g.ravager ? (int16_t)mem_read16(g.cpu, g.ds, at+8) : mem_read8(g.cpu, g.ds, at+8));
         }
-        sun_figure(fall->out, slot, fx, fy, flags & 0x80, fall->lean, x, y);
+        *mirrored = (flags & 0x80) != 0;
+        return e+1;
     }
+    return 0;
+}
+
+/* Figure N's shadow, from the kept outline SLOT, on the view at X, Y: where the helper would cast it (SHADOW_OF, FIG_OF). */
+static void fall_shadow(Things g, unsigned n, const uint8_t *slot, int x, int y, const ShadowFall *fall)
+{
+    int fx, fy, mirrored;
+    DrawList list = draw_list(g);
+    for (unsigned e = 0; (e = figure_stands(g, list, n, e, &fx, &fy, &mirrored)) != 0; )
+        sun_figure(fall->out, slot, fx, fy, mirrored, fall->lean, x, y);
+}
+
+/* The figures there are: what of N's the helper casts a shadow of, by its picture and its frame (0: nobody, or no shadow of it). */
+static uint64_t figure_key(Things g, unsigned helper, unsigned n, unsigned *slot, unsigned *step)
+{
+    unsigned seg = g.ds - (g.ravager ? 0x47E0-0x42A2 : 0x4356-0x3E60), slots = g.ravager ? 0x0CA8 : 0;    /* (the pictures' table) */
+    unsigned at = thing_at(g, n), in = mem_read16(g.cpu, g.ds, at + (g.ravager ? 0x10 : 0x0F));
+    *step = mem_read8(g.cpu, g.ds, at + (g.ravager ? 0x12 : 0x11));
+    *slot = slots + in*16;
+    if (mem_read8(g.cpu, g.ds, at) & 0x80 || in >= 512 || !casts_shadow(g, helper, n)) return 0;    /* (80h: not drawn) */
+    if (mem_read8(g.cpu, seg, *slot + 9) & 0x80) return 0;      /* (no picture) */
+    uint64_t key = g.ravager ? mem_read16(g.cpu, seg, *slot) | (uint32_t)mem_read16(g.cpu, seg, *slot+6) << 16
+                             : mem_read16(g.cpu, seg, *slot+6) | (uint32_t)mem_read16(g.cpu, seg, *slot+8) << 16;
+    return key | (uint64_t)*step << 32;
+}
+/* The outline kept of KEY's frame, or of the nearest one, or NULL. */
+static const uint8_t *figure_outline(uint64_t key)
+{
+    int known = known_shadow(key), like = known >= 0 && shadows.slot[known][7] ? known : like_shadow(key);
+    return like < 0 ? NULL : shadows.slot[like];
 }
 
 /* T filled with the known shadows of the figures round the view at X, Y, each frame once (or the nearest frame's, while its
  * own isn't known); and with FALL, not NULL, each cast that way. Returns how many frames in the view itself aren't known, but could be from a pass that draws them. */
 static int lend_shadows(Things g, const ShadowTable *t, int x, int y, const ShadowFall *fall)
 {
-    unsigned seg = g.ds - (g.ravager ? 0x47E0-0x42A2 : 0x4356-0x3E60), slots = g.ravager ? 0x0CA8 : 0;    /* (the pictures' table) */
-    unsigned picture = g.ravager ? 0x10 : 0x0F, frame = g.ravager ? 0x12 : 0x11, count = g.ravager ? RAV_THINGS_MAX : SL_THINGS_MAX;
+    unsigned seg = g.ds - (g.ravager ? 0x47E0-0x42A2 : 0x4356-0x3E60), count = g.ravager ? RAV_THINGS_MAX : SL_THINGS_MAX;
     uint8_t given[SHADOWS_KNOWN] = {0};
     int lent = 0;
     shadows.wanted_count = 0;
     for (unsigned n = 0; n < count; n++) {
-        unsigned at = thing_at(g, n), in = mem_read16(g.cpu, g.ds, at + picture), step = mem_read8(g.cpu, g.ds, at + frame);
-        if (mem_read8(g.cpu, g.ds, at) & 0x80 || in >= 512 || !casts_shadow(g, t->helper, n)) continue;   /* (80h: not drawn) */
+        unsigned slot, step;
+        uint64_t key = figure_key(g, t->helper, n, &slot, &step);
+        if (!key) continue;
         ThingPlace p = thing_place(g, n);
         int left = fall && fall->lean < 0 ? (int)(SUN_ROWS*-fall->lean) + 1 : 0, right = fall && fall->lean > 1 ? SUN_ROWS : 0;
         if (p.x >= x+320+left || p.x < x-SHADOW_LEFT-right || p.y >= y+200 || p.y < y-SHADOW_UP) continue;
-        unsigned slot = slots + in*16;
-        if (mem_read8(g.cpu, seg, slot + 9) & 0x80) continue;      /* (no picture) */
-        uint64_t key = g.ravager ? mem_read16(g.cpu, seg, slot) | (uint32_t)mem_read16(g.cpu, seg, slot+6) << 16
-                                 : mem_read16(g.cpu, seg, slot+6) | (uint32_t)mem_read16(g.cpu, seg, slot+8) << 16;
-        key |= (uint64_t)step << 32;
         int known = known_shadow(key), like = known >= 0 && shadows.slot[known][7] ? known : like_shadow(key);
         if (like >= 0 && fall) fall_shadow(g, n, shadows.slot[like], x, y, fall);
         if (like >= 0 && !given[like] && lent < t->slots) memcpy(t->at + lent++*t->size, shadows.slot[like], t->size);
