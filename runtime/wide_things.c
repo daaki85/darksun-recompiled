@@ -13,13 +13,15 @@ unsigned thing_at(Things g, unsigned n)
     return g.ravager ? RAV_THINGS + n*RAV_THING_SIZE : SL_THINGS + n*SL_THING_SIZE;
 }
 
+unsigned thing_picture(Things g, unsigned n) { return mem_read16(g.cpu, g.ds, thing_at(g, n) + (g.ravager ? 0x19 : 0x18)); }
+
 unsigned thing_pose(Things g, unsigned n)
 {
     unsigned at = thing_at(g, n);
-    unsigned slot = g.ravager ? 0x10 : 0x0F, picture = g.ravager ? 0x19 : 0x18;
+    unsigned slot = g.ravager ? 0x10 : 0x0F;
     unsigned pose = mem_read16(g.cpu, g.ds, at+slot);
     for (unsigned k = 2; k < 5; k++) pose = pose*31 + mem_read8(g.cpu, g.ds, at+slot+k);
-    return pose*31 + mem_read16(g.cpu, g.ds, at+picture);
+    return pose*31 + thing_picture(g, n);
 }
 
 ThingRest thing_rest(Things g, unsigned n)

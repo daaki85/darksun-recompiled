@@ -29,11 +29,15 @@ enum { SOFT_WHITE = OWN_ALL, SOFT_COLORS = OWN_ALL + 1 };
  * steps).
  * In 256ths, by how much of it there is. */
 static uint16_t soft_left[SHADE_MOST+1][3], soft_dust[DUST_MOST+1];
+static const float soft_whole[2][3] = {{.83f, .69f, .72f}, {.74f, .74f, .74f}};
+static inline void soft_fall(const float *left)
+{
+    for (int i = 0; i <= SHADE_MOST; i++)
+        for (int k = 0; k < 3; k++) soft_left[i][k] = (uint16_t)(256*powf(left[k], (float)i/SHADE_ONE) + .5f);
+}
 static inline void soft_steps(int sequel)
 {
-    static const float left[2][3] = {{.83f, .69f, .72f}, {.74f, .74f, .74f}};
-    for (int i = 0; i <= SHADE_MOST; i++)
-        for (int k = 0; k < 3; k++) soft_left[i][k] = (uint16_t)(256*powf(left[sequel != 0][k], (float)i/SHADE_ONE) + .5f);
+    soft_fall(soft_whole[sequel != 0]);
     for (int i = 0; i <= DUST_MOST; i++) soft_dust[i] = (uint16_t)(256*(1 - powf(sequel ? .8f : .55f, (float)i/DUST_ONE)) + .5f);
 }
 

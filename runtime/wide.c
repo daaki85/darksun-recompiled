@@ -121,6 +121,8 @@ static uint32_t before_shown[WIDE_H][WIDE_W];
 static uint8_t before_visible[WIDE_H][WIDE_W];
 static int before_ready;
 static int before_left, before_top;         /* (where in the area it was) */
+static SunMap *sun_map;                      /* (what casts shade in the area shown, wide_sun.h; NULL: nothing, or not worked out yet) */
+static SunNow sun;                           /* (how it falls; not ON: as the games' and the helper's always did. DS_WIDE_SUN=0) */
 static RichMap *sheet;                      /* (the area's richer colors, wide_rich.h; NULL: none, or not worked out yet) */
 static unsigned sheet_fires;                /* (how much of the light of fires, of 256) */
 static unsigned sheet_share = 256;          /* (how much of them shows, of 256: they come in softly over a map already seen) */
@@ -356,7 +358,8 @@ void wide_init(void)
     soft_on = light_on && !(soft && !strcmp(soft, "0"));
     soft_steps(ravager);
     const char *rich = getenv("DS_WIDE_RICH");
-    if (soft_on && !(rich && !strcmp(rich, "0"))) rich_start(ravager);
+    int colors = !(rich && !strcmp(rich, "0"));
+    if (soft_on && (colors || wide_sun_on())) rich_start(ravager, colors);
     const char *keeps_shown = getenv("DS_WIDE_SHOWN");
     shown_on = !keeps_shown || atoi(keeps_shown);
     check_shown = getenv("DS_WIDE_CHECK_SHOWN") != NULL;
@@ -490,6 +493,11 @@ static void soft_begin(void)
     wide_vga_soft(far_seg, light, far_seg ? mem_read16(&guest, hdr, ravager ? 1984 : 1826) : 0);
 }
 
+/* The floor of the pass at PASS_X, PASS_Y with the hour's shade (wide_vga_soften's SHADE). */
+static uint8_t figure_shade[64000];
+static int pass_x, pass_y;
+static int shade_floor(uint32_t *floor, const uint8_t *numbers) { return sun_floor(sun_map, floor, numbers, figure_shade, sun, pass_x, pass_y); }
+
 static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint8_t *pixels)
 {
     Things g = things(&guest);
@@ -501,11 +509,14 @@ static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint
         int wanted = 0;
         if (table.at) {
             learn_shadows(&table);
-            wanted = lend_shadows(g, &table, x, y);
+            ShadowFall fall = {sun.lean, figure_shade};
+            memset(figure_shade, 0, sizeof figure_shade);
+            wanted = lend_shadows(g, &table, x, y, sun.on && sun.strength ? &fall : NULL);
         }
+        pass_x = x; pass_y = y;
         part_end(0);
         draw_floor(x, y, native);
-        wide_vga_soften(&guest, page);
+        wide_vga_soften(&guest, page, sun.on ? shade_floor : NULL);
         part_end(1);
         push16(&guest, 3);
         push16(&guest, 1);
@@ -632,9 +643,14 @@ static Box redraw_boxes[3*FIGURES_MAX + PENDING_MAX], pending[PENDING_MAX];
 static int redraw_count, pending_count;
 static uint64_t next_figure_redraw, last_flip_redraw;
 
+/* How far a figure's shadow reaches to the left (WAY -1) or right now. */
+static int sun_reach(int way) { return sun.on && sun.lean*(float)way > 0 ? (int)(sun.lean*(float)way*SUN_ROWS) + 1 : 0; }
+
 static Box figure_box(int x, int y)
 {
-    return (Box){x-FIGURE_LEFT, y-FIGURE_UP, x+FIGURE_RIGHT, y+FIGURE_DOWN};
+    /* (a shadow that follows the clock can reach further: from the middle of the figure) */
+    int left = sun_reach(-1) + FIGURE_LEFT/2, right = sun_reach(1) + FIGURE_LEFT/2;
+    return (Box){x-(left > FIGURE_LEFT ? left : FIGURE_LEFT), y-FIGURE_UP, x+(right > FIGURE_RIGHT ? right : FIGURE_RIGHT), y+FIGURE_DOWN};
 }
 
 static int read_figures(CPU *cpu, Figure *out)
@@ -1184,6 +1200,30 @@ static void place_picture(CPU *cpu, int x, int y, int region, int tick)
     if (why == STILL_GAME && stands) log_aside(at_x, at_y);
 }
 
+/* All that stands in the area shades the ground anew. */
+static unsigned sun_things;                  /* (THINGS_CHANGED then) */
+static void cast_sun(CPU *cpu)
+{
+    uint64_t from = host_us();
+    sun_cast(sun_map, things(cpu), sun);
+    sun_things = things_changed;
+    if (stats) fprintf(stderr, "[wide-sun] area=%d minute=%d lean=%.2f strength=%d moon=%d us=%llu\n", sun_map->region, sun.minute, sun.lean,
+                       sun.strength, sun.moon, (unsigned long long)(host_us()-from));
+}
+
+/* The hour's shadows for the area REGION, before it is drawn; 1: they have changed everywhere. */
+static int turn_sun(CPU *cpu, int region)
+{
+    SunMap *was_map = sun_map;
+    SunNow was = sun;
+    sun_map = soft_on ? rich_sun(region) : NULL;
+    sun = sun_map ? sun_now(cpu->mem + SUN_AT) : (SunNow){0};
+    if (sun_map != was_map) soft_fall(sun_map ? sun_map->left : soft_whole[ravager != 0]);
+    if (sun_map == was_map && sun.on == was.on && sun.lean == was.lean && sun.strength == was.strength) return 0;
+    if (sun_map && (sun_map != was_map || sun.on != was.on || sun.lean != was.lean || !sun.strength != !was.strength)) cast_sun(cpu);
+    return 1;
+}
+
 static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
 {
     /* A new zoom takes effect here, on the guest thread, so the cache, its
@@ -1212,7 +1252,7 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
      * so there it draws as Shattered Lands does: the uncovered strip, the
      * pages of figures that moved or changed, and one page in turn every
      * flip, which keeps still figures' poses within nine flips.) */
-    int must = rezoom || !map.ready || map.partial || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
+    int must = turn_sun(cpu, region) || rezoom || !map.ready || map.partial || map.region != region || abs(dx) >= 320 || abs(dy) >= 160;
     int still = one_picture && !must && !dx && !dy && !rim_hz;
     /* (a second of whole maps after a load, a new area or a closed window: the
      * game still loads pictures then, a figure's shadow say, which no figure's
@@ -1257,6 +1297,7 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
         if (must || settling) kept_clear(&kept_map);
     }
     int figures = choose_figure_boxes(cpu, dx || dy || view_moved, tick, x, y);
+    if (sun.on && sun.strength && things_changed != sun_things) cast_sun(cpu);      /* (a thing came or went, and what is kept round it is forgotten) */
     int centre = one_picture && (!tick || centre_wanted);
     centre_wanted = 0;
     centre_fresh = centre;
@@ -1694,8 +1735,9 @@ static void publish_eased(CPU *cpu)
         int glides = rest.how == THING_IDLE && now - stood[n].since >= TURN_US;
         if (busy ? glides || (rest.how != THING_BUSY && rest.how != THING_IDLE) : !glides) continue;
         ThingPlace p = thing_place(things(cpu), n);
-        picture.eased[picture.eased_count].box = busy ? way_of(n, (Box){p.x, p.y, p.x+p.w+p.h, p.y+p.h*3/2}, now)
-                                                      : (Box){p.x-p.w/2, p.y-p.h/2, p.x+p.w+p.h, p.y+p.h*3/2};
+        int left = sun_reach(-1), right = sun_reach(1) > p.h ? sun_reach(1) : p.h;
+        picture.eased[picture.eased_count].box = busy ? way_of(n, (Box){p.x-left, p.y, p.x+p.w+right, p.y+p.h*3/2}, now)
+                                                      : (Box){p.x-(left > p.w/2 ? left : p.w/2), p.y-p.h/2, p.x+p.w+right, p.y+p.h*3/2};
         picture.eased[picture.eased_count++].ms = busy ? 0 : rest.ms < EASE_LEAST_MS ? EASE_LEAST_MS :
                                                   rest.ms > EASE_MOST_MS ? EASE_MOST_MS : rest.ms;
     }
@@ -2881,6 +2923,16 @@ static void ease_figures(void)
     }
 }
 
+/* INDEX (dot_number's) at X, Y of the area as it stands in the light CODE. */
+static inline uint32_t moonlit(int x, int y, uint32_t index, unsigned code)
+{
+    /* (a moon's shade goes where a fire or a lantern lights the ground) */
+    unsigned shade = index >> SHADE_AT & SHADE_MOST, near_by = code < LIGHT_DARK ? code/LIGHT_STEPS > code%LIGHT_STEPS ? code/LIGHT_STEPS : code%LIGHT_STEPS : 0;
+    if (!sun.moon || !shade || !near_by || !sun_sky(sun_map, x, y)) return index;
+    shade = near_by >= LIGHT_MIDDLE ? 0 : (shade*(LIGHT_MIDDLE-near_by) + LIGHT_MIDDLE/2)/LIGHT_MIDDLE;
+    return (index & ~SOFT_SHADE) | shade << SHADE_AT;
+}
+
 /* COLOR, that of INDEX (dot_number's) at X, Y of the area, a little richer. An own number is a picture's from the other game, and by the
  * night's nearest of the 256 (FULL is 0) nothing can be told from it. */
 static inline uint32_t richer(int x, int y, uint32_t index, uint32_t color, int full)
@@ -2888,7 +2940,10 @@ static inline uint32_t richer(int x, int y, uint32_t index, uint32_t color, int 
     unsigned number = index & KEY_NUMBER;
     if (!sheet || (night && !full) || (number >= OWN_FIRST && number < LIFT_FIRST) || number >= OWN_ALL) return color;
     unsigned turns = sheet->turns;
-    uint32_t rich = rich_color(sheet, x, y, (uint8_t)number, color, sheet_fires);
+    int moves = sun.on && sun_sky(sun_map, x, y);
+    /* (the sheet has the ground out of its painted shade: rich_make) */
+    if (sun_map && !sun.on && sun_sky(sun_map, x, y) && sun_map->lift[y][x] && (uint8_t)number == sun_map->ground[y][x]) number = sun_map->lift[y][x];
+    uint32_t rich = rich_color(sheet, x, y, (uint8_t)number, color, sheet_fires, !moves);
     if (sheet->turns != turns) shown_forget(&shown_dots, x, y, RICH_REACH);     /* (a thing has gone or come: its shade too) */
     return sheet_share == 256 ? rich : color_mix(color, rich, sheet_share);
 }
@@ -2913,6 +2968,7 @@ static void use_sheet(void)
 /* The color of the map's dot INDEX (dot_number's) at X, Y: in its light if FULL, richer, with the glow on it. DAY: the palette as it is. */
 static inline uint32_t lit_color(int x, int y, uint32_t index, const uint32_t *day, LightRows *rows, int figure, int full)
 {
+    if (full) index = moonlit(world_left+x, world_top+y, index, light[y][x]);
     uint32_t color = soft_color(full ? light_row(rows, light[y][x]) : day, index);
     if (!figure) color = richer(world_left+x, world_top+y, index, color, full);
     if (!full || !glowing) return color;
@@ -2965,6 +3021,7 @@ static void shown_line(int y, uint32_t *out, const uint32_t *day, LightRows *row
 static inline uint32_t eased_color(int x, int y, uint32_t index, const uint32_t *day, int full)
 {
     const uint32_t *pal = full ? light_row(&light_rows[0], light[y][x]) : day;
+    if (full) index = moonlit(world_left+x, world_top+y, index, light[y][x]);
     int figure = (marks[y][x] & OWN_FIGURE) != 0;
     uint32_t color = ease_dot(&eased_dots[y][x], index, ease_time[y][x]*4u, ease_now, ease_picture, pal);
     if (!figure) color = richer(world_left+x, world_top+y, index, color, full);
@@ -3050,7 +3107,7 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
         by.sheet = sheet; by.region = map.region; by.fires = (int)sheet_fires; by.share = (int)sheet_share;
         by.full = full; by.dim = dim; by.night = night;
         if (full) { memcpy(by.hour, hour.rgb, sizeof by.hour); by.glowing = glowing; by.cool = light_cool; }
-        by.lifted = lifted;
+        by.lifted = lifted; by.sun = sun.on ? sun_map : NULL; by.moon = sun.moon;
         shown_begin(&shown_dots, pal, &by, (uint32_t)(host_us()/1000));
     }
     if (gx || gy) { glide_world(rgba, pal, live, pointer, gx, gy); return; }
@@ -3097,6 +3154,7 @@ static void glide_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
                 if (bx >= 0 && bx < crop_w && by >= 0 && by < crop_h && before_visible[by][bx]) {
                     uint32_t index = before_shown[by][bx];
                     int left = before_left+bx, top = before_top+by, lit = full && before_lit;
+                    if (lit) index = moonlit(left, top, index, before_light[by][bx]);
                     colour = richer(left, top, index, soft_color(lit ? light_row(&light_rows[0], before_light[by][bx]) : pal, index), lit);
                     if (full && before_glowing)
                         colour = glow_color(colour, richer(left, top, index, soft_color(pal, index), lit), &before_glow[by][bx]);
