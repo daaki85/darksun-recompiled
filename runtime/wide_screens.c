@@ -17,6 +17,7 @@ static char speech_text[2048], choices[5][52], reply_title[52];
 /* (the middle row of each of the game's own reply lines, in its picture, at the last drawing) */
 static int reply_rows[6], reply_row_count;
 static unsigned nchoices;
+static unsigned replies_window;     /* the reply box up at the last look, 0 for none */
 static int fresh_speech=1;
 typedef struct { unsigned id; PanelRect box; } Window;
 static PanelLayout layout;
@@ -24,6 +25,8 @@ static unsigned top_id;
 static WindowStack windows; /* any other stack: windows.count != 0 */
 static PanelRect own_boxes[WINDOW_FILL_BOXES];    /* (the boxes of a talk or the inventory, in the game's picture) */
 static unsigned own_box_count;
+static int speech_page;             /* the page of the speech that is up, from 0 */
+static int hand_x, hand_y;          /* the player's pointer in the wide picture, over a talk or a window */
 /* NEW in the middle of a game: the creation board over the map, then the windows of a new character's picks where the board was.
  * Both games redraw the inventory between two characters without the map coming back. */
 static int board_up, board_top, picks_up;
@@ -821,7 +824,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     if (screen!=0) wide_creation_read(cpu,ds,ravager,screen);
     if (screen!=2) {
         wide_shop_close();
-        inventory_window=0;
+        inventory_window=replies_window=0;
         have_inventory_back=have_item_back=0;
         memset(attacks,0,sizeof attacks);
         back_count=back_item=0;
@@ -834,7 +837,8 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     unsigned top_ptr=ptr;
     unsigned n=mem_read16(cpu,ds,head-2);
     Window w={0},parent={0};
-    if (n<1 || n>64 || !get_window(cpu,ptr,&w,&ptr)) return;
+    if (n<1 || n>64 || !get_window(cpu,ptr,&w,&ptr)) { replies_window=0; return; }
+    if (!replies(w.id)) replies_window=0;
     if (n>1 && !get_window(cpu,ptr,&parent,&ptr)) return;
     int bare=bare_replies(&w,&parent,n);
     if (speaker(w.id) || (replies(w.id) && speaker(parent.id)) || bare) {
@@ -846,7 +850,10 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
         if (replies(w.id)) {
             unsigned at=ravager?0x6321:0x5502;
             unsigned first=mem_read8(cpu,ds,at), count=mem_read8(cpu,ds,at+1);
-            nchoices=0;
+            /* (a reply picked: the game's list is empty at once, and its box can stay up with the replies in it, as when a
+             * script ends there. They were the game's own, in other letters: ours stay) */
+            if (count || replies_window!=top_ptr) nchoices=0;
+            replies_window=top_ptr;
             if (count<=10 && first<count) {
                 read_menu_line(cpu,ds,at+2,reply_title);
                 for (unsigned i=first;i<count && nchoices<5;i++)
@@ -945,7 +952,7 @@ static int talk_box(unsigned i)
     return layout.count && top_id && (speaker(top_id) || replies(top_id)) &&
            (i==layout.count-1 || (i==0 && replies(top_id)));
 }
-static int speech_whole;    /* the speech is drawn with no arrows, all its words up */
+static int speech_whole;    /* the speech is drawn as ours, its arrows too */
 static int guest_column(unsigned i,PanelRegion r,int col)
 {
     /* The controls column at square 5x, its last guest pixel inside the box's bevel (the
@@ -960,6 +967,7 @@ static int guest_column(unsigned i,PanelRegion r,int col)
 
 int wide_screen_hit(int x,int y,int *gx,int *gy)
 {
+    hand_x=x; hand_y=y;
     if (look_box.w && panel_contains(look_box,x,y)) {
         look_source((x-look_box.x)/WINDOW_SCALE,(y-look_box.y)/WINDOW_SCALE,gx,gy);
         *gx+=windows.boxes[0].x;
@@ -970,7 +978,8 @@ int wide_screen_hit(int x,int y,int *gx,int *gy)
         PanelRegion r=layout.regions[i];
         if (!panel_contains(r.display,x,y)) continue;
         int col=x-r.display.x, words=r.display.w-CONVERSATION_CONTROLS_WIDTH;
-        /* (no arrows drawn: a click where they'd be is a click on the words, which goes on) */
+        /* (the game's own arrows are not up: a click where they'd be is a click on the words, which goes on. Ours,
+         * wide_talk_press) */
         if (speech_whole && talk_box(i) && i==layout.count-1 && col>=words) col=words-1;
         *gx=guest_column(i,r,col);
         *gy=r.guest.y+(y-r.display.y)*r.guest.h/r.display.h;
@@ -2252,6 +2261,7 @@ void wide_screen_text(CPU *c,int kind)
         return;
     }
     size_t used=fresh_speech?0:strlen(speech_text);
+    if (!used) speech_page=0;
     append_piece(speech_text+used,sizeof speech_text-used,s,len);
     last_piece=host_us();
     fresh_speech=0;
@@ -2359,37 +2369,128 @@ static int lit_reply(const uint32_t *palette,const uint8_t *live,const uint8_t *
     return -1;
 }
 
+/* The words of a talk are always in letters of one size, 5x. The box holds five lines; a longer speech goes on on a second
+ * page (the longest in either game's scripts has three), with the games' own MORE and arrows, as in their box. It was the
+ * letters that shrank to fit the box, so the words changed size from one line of a talk to the next (Daaki, 30 December
+ * 2026). */
+enum { SPEECH_SCALE=5, SPEECH_LINE=9*SPEECH_SCALE, SPEECH_ROWS=5, SPEECH_HEIGHT=290, SPEECH_LINES=128,
+       ARROW_IN=20+5*15, UP_TOP=5*4, MORE_TOP=5*18 };    /* (the arrows' places in the games' box) */
+
+static PanelRect speech_box(void)
+{
+    PanelRect box=layout.regions[layout.count-1].display;
+    if (box.h>SPEECH_HEIGHT) box.h=SPEECH_HEIGHT;
+    return box;
+}
+
+static PanelRect speech_body(PanelRect box)
+{
+    return (PanelRect){box.x+35,box.y+22,box.w-CONVERSATION_CONTROLS_WIDTH-70,box.h-42};
+}
+
+static int speech_up(void)
+{
+    /* (a reply list alone: no words over it) */
+    return *speech_text && layout.count && (speaker(top_id) || (replies(top_id) && layout.count>1));
+}
+
+/* The speech in pages: their number, and the words of page AT (kept within them) in OUT. The breaks between paragraphs go
+ * first, if that puts it all on one page. */
+static int speech_pages(int *at,char *out,size_t cap)
+{
+    static char shown[sizeof speech_text];
+    PanelRect body=speech_body(speech_box());
+    for (int breaks=2;breaks>=0;breaks--) {
+        speech_layout(shown,sizeof shown,speech_text,breaks);
+        if (!*shown) return 0;
+        if (!conversation_text_sized(NULL,body,shown,0,SPEECH_SCALE)) continue;
+        *at=0;
+        snprintf(out,cap,"%s",shown);
+        return 1;
+    }
+    speech_layout(shown,sizeof shown,speech_text,2);
+    const char *line[SPEECH_LINES], *from[SPEECH_LINES], *to[SPEECH_LINES];
+    int lines=conversation_lines(body.w,shown,SPEECH_SCALE,line,SPEECH_LINES), pages=0;
+    for (int i=0;i<lines;) {
+        if (*line[i]=='\n') { i++; continue; }       /* (no blank line at the top of a page) */
+        from[pages]=line[i];
+        i+=SPEECH_ROWS;
+        to[pages++]=i<lines?line[i]:shown+strlen(shown);
+    }
+    if (*at>=pages) *at=pages-1;
+    if (*at<0) *at=0;
+    size_t n=(size_t)(to[*at]-from[*at]);
+    while (n && (from[*at][n-1]=='\n' || from[*at][n-1]==' ')) n--;
+    if (n>=cap) n=cap-1;
+    memcpy(out,from[*at],n);
+    out[n]=0;
+    return pages;
+}
+
+static PanelRect speech_arrow(int down)
+{
+    PanelRect box=speech_box();
+    return (PanelRect){box.x+box.w-ARROW_IN,box.y+(down?MORE_TOP:UP_TOP),5*CONVERSATION_ARROW_W,
+                       5*(down?CONVERSATION_MORE_H:CONVERSATION_UP_H)};
+}
+
+/* STEP 1 or -1: the speech's next page or the one before. 0 when there is none. */
+static int turn_speech(int step)
+{
+    static char words[sizeof speech_text];
+    if (!speech_whole || !speech_up()) return 0;
+    int pages=speech_pages(&speech_page,words,sizeof words), next=speech_page+step;
+    if (next<0 || next>=pages) return 0;
+    speech_page=next;
+    return 1;
+}
+
+/* A left click in a talk: 1 when it turned the speech's page, and is not the game's. Besides the arrows, with no replies up
+ * a click anywhere goes to the next page before it goes on in the talk (the game's own went on past words nobody had seen). */
+int wide_talk_press(int x,int y)
+{
+    if (!speech_up()) return 0;
+    if (panel_contains(speech_arrow(0),x,y) && turn_speech(-1)) return 1;
+    return (!replies(top_id) || panel_contains(speech_arrow(1),x,y)) && turn_speech(1);
+}
+
+/* A key in a talk: STEP -1 for Up and Page Up, 1 for Down and Page Down (the games' keys for it), 0 for the ones that go on
+ * in a talk with no replies up, Space and Enter. 1 when it is not the game's. */
+int wide_talk_key(int step)
+{
+    if (!speech_up()) return 0;
+    if (step) { turn_speech(step); return 0; }      /* (the game's too: its list of replies has the same keys) */
+    return !replies(top_id) && turn_speech(1);
+}
+
 static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *live,const uint8_t *pointer)
 {
     const uint32_t yellow=0xffffdf40,white=0xfff8f4dd;
-    PanelRect speech=layout.regions[layout.count-1].display;
-    speech.h=speech.h<290?speech.h:290;
     speech_whole=0;
-    if (*speech_text && (speaker(top_id) || layout.count>1)) {   /* (a reply list alone: no words over it) */
-        PanelRect body={speech.x+35,speech.y+22,speech.w-CONVERSATION_CONTROLS_WIDTH-70,speech.h-42};
-        static char shown[sizeof speech_text];
-        /* (words that need more room than the box has at the talks' size, as a long look's, go in smaller letters: the
-         * game's own box behind them is narrower, and stretched it had scraps at its end) */
-        for (int size=5;size>=3 && !speech_whole;size--) for (int breaks=2;breaks>=0;breaks--) {
-            speech_layout(shown,sizeof shown,speech_text,breaks);
-            if (!*shown) break;
-            if (!conversation_text_sized(NULL,body,shown,yellow,size)) continue;
-            /* (every word is up: the game's arrows move its own narrower box, so MORE brought the same words again) */
+    if (speech_up()) {
+        static char words[sizeof speech_text];
+        int pages=speech_pages(&speech_page,words,sizeof words);
+        if (pages) {
+            PanelRect speech=speech_box();
             conversation_slab(dst,palette,speech,0);
-            conversation_text_sized(dst,body,shown,yellow,size);
+            conversation_text_sized(dst,speech_body(speech),words,yellow,SPEECH_SCALE);
             speech_whole=1;
-            break;
+        }
+        for (int down=0;down<2;down++) if (down?speech_page<pages-1:speech_page>0) {
+            PanelRect r=speech_arrow(down);
+            conversation_arrow(dst,palette,r.x,r.y,down,panel_contains(r,hand_x,hand_y));
         }
     }
     if (!replies(top_id) || !nchoices) return;
     PanelRect box=layout.regions[0].display;
+    /* (the replies in the words' letters, 8 dots from line to line as the first game's own: they stood in 4x) */
     /* The guest binds keys 1–5 to the five displayed rows, then adds its
      * scroll offset when it returns the choice to the script. */
     unsigned visible=nchoices;
     if(!visible || box.h < 65+(int)visible*40) return;
     for(unsigned i=0;i<visible;i++){
-        PanelRect line={box.x+80,box.y+65+(int)i*40,box.w-CONVERSATION_CONTROLS_WIDTH-110,40};
-        if(!conversation_text(NULL,line,choices[i],yellow)) return;
+        PanelRect line={box.x+90,box.y+65+(int)i*40,box.w-CONVERSATION_CONTROLS_WIDTH-120,SPEECH_LINE};
+        if(!conversation_text_sized(NULL,line,choices[i],yellow,SPEECH_SCALE)) return;
     }
     conversation_slab(dst,palette,box,1);
     conversation_heading(dst,(PanelRect){box.x+30,box.y+30,box.w-CONVERSATION_CONTROLS_WIDTH-60,44},reply_title,white,0);
@@ -2399,9 +2500,9 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *
         char number[8];
         snprintf(number,sizeof number,"%u.",i+1);
         int y=box.y+65+(int)i*40;
-        conversation_text(dst,(PanelRect){box.x+28,y,50,40},number,white);
+        conversation_text_sized(dst,(PanelRect){box.x+28,y,50,SPEECH_LINE},number,white,SPEECH_SCALE);
         /* (lit as the game lights it, in its ink) */
         int here=lit==(int)i;
-        conversation_text(dst,(PanelRect){box.x+80,y,box.w-CONVERSATION_CONTROLS_WIDTH-110,40},choices[i],here?lit_ink:yellow);
+        conversation_text_sized(dst,(PanelRect){box.x+90,y,box.w-CONVERSATION_CONTROLS_WIDTH-120,SPEECH_LINE},choices[i],here?lit_ink:yellow,SPEECH_SCALE);
     }
 }

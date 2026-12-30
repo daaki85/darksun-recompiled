@@ -62,8 +62,8 @@ cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${P
 "$out/wide_panel_layer"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_look" tests/wide_look.c runtime/conversation_art.c runtime/own_colors.c runtime/shines.c runtime/paints.c $sdl_libs
 "$out/wide_look"
-# (the talk box's words when the speaker's face changes)
-cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_speech" tests/wide_speech.c runtime/conversation_art.c runtime/own_colors.c runtime/shines.c runtime/paints.c $sdl_libs
+# (the talk box's words when the speaker's face changes, and its letters' one size)
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_speech" tests/wide_speech.c runtime/own_colors.c runtime/shines.c runtime/paints.c $sdl_libs
 "$out/wide_speech"
 # (the creation board's picture kept: neither a window drawn over it nor the map)
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_board" tests/wide_board.c runtime/wide.c runtime/wide_pointer.c runtime/host_names.c $(echo $wide_srcs | sed 's|runtime/wide_screens.c||') $sdl_libs

@@ -2586,7 +2586,7 @@ int wide_shop_press(int wx,int wy,int button)
 {
     if (!lock || (button!=1 && button!=2) || !window_lock()) return 0;
     if (fallback && wide_creation_press(wx,wy,button)) { SDL_UnlockMutex(lock); return 1; }
-    int consumed=0;
+    int consumed=!fallback && button==1 && wide_talk_press(wx,wy);
     if (wide_screen_inventory() && shop_ready) {
         for (unsigned p=0;p<SHELF_PAGES;p++) for (unsigned i=0;i<6;i++) {
             const ShelfPage *page=&shelf[p];
@@ -2616,6 +2616,15 @@ int wide_shop_press(int wx,int wy,int button)
     }
     SDL_UnlockMutex(lock);
     return consumed;
+}
+
+/* A key that turns a speech's page (wide_talk_key). */
+int wide_talk_page(int step)
+{
+    if (!lock || !window_lock()) return 0;
+    int taken=!fallback && wide_talk_key(step);
+    SDL_UnlockMutex(lock);
+    return taken;
 }
 
 /* The hand over the shelf (the pointer tests, 20 December 2026: a good's name never showed, the hand's moves
