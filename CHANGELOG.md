@@ -10,6 +10,7 @@ people more hit points than their record's maximum. The window now shows the gre
 
 **F5 makes its quick save on a slow computer too** (both games with the Obsidian Edition). It could switch the sound effects instead. The fix is the mod's;
 this program needed the entry lists for its new helpers. **Dev**: `entries/ds1o-14f44956`, `entries/ds2o-c20d4208`. Played in both games at 1920x1080.
+
 **A trader's words after the shop stand alone** (both games, the wide screen). What was said before the shop opened stayed in the wide talk box, and the
 words after it went on its end: "I've got a fine supply of weapons.What else might you require?". The game's own box is wiped by the shop, and now the
 wide one starts afresh too. **Dev**: `shop_wipes_speech` in `runtime/wide_screens.c`; `tests/wide_speech.c`.
