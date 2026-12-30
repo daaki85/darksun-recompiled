@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.5 alpha (not released yet; for Obsidian Edition 3.0.5)
 
+**No violet line over a trader's goods** (both games, the wide screen). From the second row down, each good had a broken violet line on top and stray dots at its
+sides: the shadow of the price above it in the game's six-item panel. Only the good's box is copied now. **Dev**: `wide_shop_draw` in `runtime/wide.c`.
+
 **A press on the combat log never walks the party** (Wake of the Ravager with the Obsidian Edition; issue 497). On a slow computer it could, or
 spend movement in a fight. The fix is the mod's; this program needed the entry list for its new helper. **Dev**: `entries/ds2o-b4259b39`.
 
