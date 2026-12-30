@@ -1074,58 +1074,39 @@ static int spot_seen(int at_x, int at_y, int x, int y) { return spot_seen_with(a
 
 /* In the map's lower right corner the picture can go no farther, and a whole fight went on under the log (the playtests of
  * 27 December 2026, the Underdark's way in). The log goes to the other side then, for map spot (X,Y), and comes back
- * once the picture is off the map's foot. */
+ * once the picture is out of that corner. */
 static void log_aside(int x, int y)
 {
     int at_x, at_y;
     still_place(&still, &at_x, &at_y);
-    int here = spot_seen(at_x, at_y, x, y), there = spot_seen_with(at_x, at_y, x, y, !log_left);
+    int right = crop_origin(at_x-(crop_w-320)/2, min_x, end_x, crop_w) + crop_w >= end_x;
     int foot = crop_origin(at_y-(crop_h-200)/2, min_y, end_y, crop_h) + crop_h >= end_y;
-    if (there > here || (log_left && there == here && !foot)) log_left = !log_left;
+    if (!right || !foot) log_left = 0;
+    else if (spot_seen_with(at_x, at_y, x, y, !log_left) > spot_seen(at_x, at_y, x, y)) log_left = !log_left;
 }
 
-/* Where the picture's camera is to go for map spot (X,Y), which is hidden or at the picture's edge (0: it is not, or can be
- * seen no better anywhere). The spot in the middle; or to one side of it, if there is more room round it there: the combat
- * log hid somebody at the foot of the map again a few steps on. */
-static int place_for(int x, int y, int *to_x, int *to_y)
-{
-    enum { ASIDE_X = 160, ASIDE_Y = 80, ROOM_X = 96, ROOM_Y = 64, SEEN_WELL = 2 };
-    static const int8_t way[5][2] = {{0,0}, {1,0}, {-1,0}, {0,1}, {0,-1}};
-    int at_x, at_y, most = 0;
-    still_place(&still, &at_x, &at_y);
-    int here = spot_seen(at_x, at_y, x, y);
-    if (here == SEEN_WELL) return 0;
-    for (int side = 0; side < 5; side++) {
-        int cx = min_x + clamp(x-160 + way[side][0]*ASIDE_X - min_x, end_x-min_x-320);
-        int cy = min_y + clamp(y-100 + way[side][1]*ASIDE_Y - min_y, end_y-min_y-200), room = 1;
-        cx -= (cx - min_x) % STILL_STEP;                    /* (a whole step of the games' scrolling: STILL_STEP) */
-        cy -= (cy - min_y) % STILL_STEP;
-        if (spot_seen(cx, cy, x, y) <= here) continue;
-        for (int k = 0; k < 5; k++) room += spot_seen(cx, cy, x + way[k][0]*ROOM_X, y + way[k][1]*ROOM_Y) == SEEN_WELL;
-        if (room > most) { most = room; *to_x = cx; *to_y = cy; }
-    }
-    return most;
-}
-
-/* The same for what the game shows with its view at X, Y: the middle of the view, when it has MOVED that there (a shot, a
- * blow, a script's scene), and whoever acts or leads, if they are in it. Or just outside it: a walk by the keys with the
- * pointer resting on the top line of the view takes the view a step at a time, the leader half a square above it all the
- * way, and the party walked out of the picture (28 December 2026). */
+/* Whoever acts or leads: their number, and the middle of their figure on the map. 0: nobody stands on it. */
 static int whose_turn(void);
-static int go_there(CPU *cpu, int x, int y, int moved, int *to_x, int *to_y)
+static int actor_spot(CPU *cpu, unsigned *who, int *x, int *y)
 {
-    enum { BESIDE = 32 };       /* (two squares) */
     Things g = things(cpu);
-    unsigned who = whose_turn() & 0xFFFF;
-    if (who < (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX) && thing_rest(g, who).how != THING_NOWHERE) {
-        ThingPlace p = thing_place(g, who);
-        int px = p.x + p.w/2, py = p.y - (int8_t)mem_read8(cpu, ds, thing_at(g, who) + (ravager ? 0x0E : 0x0D)) + p.h/2;
-        if (px >= x-BESIDE && py >= y-BESIDE && px < x+320+BESIDE && py < y+200+BESIDE) {
-            if (place_for(px, py, to_x, to_y)) return 1;
-            log_aside(px, py);
-        }
-    }
-    return moved && place_for(x+160, y+100, to_x, to_y);
+    *who = whose_turn() & 0xFFFF;
+    if (*who >= (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX) || thing_rest(g, *who).how == THING_NOWHERE) return 0;
+    ThingPlace p = thing_place(g, *who);
+    *x = p.x + p.w/2;
+    *y = p.y - (int8_t)mem_read8(cpu, ds, thing_at(g, *who) + (ravager ? 0x0E : 0x0D)) + p.h/2;
+    return 1;
+}
+
+/* The party put elsewhere in the same area at once (a tunnel's other end, a load): no walk goes so far between two redraws.
+ * Such a place is come to as a new area is. */
+enum { PLACED_JUMP = 160 };
+typedef struct { int known, x, y, turn; } PlacedAt;
+static int placed_elsewhere(PlacedAt *was, int turn, int x, int y)
+{
+    int jump = was->known && was->turn == turn && (abs(x - was->x) > PLACED_JUMP || abs(y - was->y) > PLACED_JUMP);
+    *was = (PlacedAt){1, x, y, turn};
+    return jump;
 }
 
 /* The party asked back into the middle: H, or Center in the game menu. The games centre the view on the leader then, each
@@ -1142,17 +1123,31 @@ static int leader_asked(CPU *cpu, int x, int y, int jump)
     return p.x >= x && p.x < x + 320 && p.y >= y && p.y < y + 200;
 }
 
-/* The picture's camera for a redraw with the game's view at X, Y (wide_still.h). REZOOM: the picture has a new size. */
+/* The picture's camera for a redraw with the game's view at X, Y (wide_still.h). */
 static void still_within(void);
 enum { ARRIVING_US = 1200000 };         /* (how long after an area's first drawing the game's moves are still the arrival) */
-static void place_picture(CPU *cpu, int x, int y, int region, int rezoom, int tick)
+/* The games make DARKRUN.GFF, the game as it runs, anew at each load of a save, and at no other time. The area can be the
+ * same one then: Wake came up without the party when the player had moved the picture away first (30 December 2026). */
+static int save_loaded;
+void wide_file_made(const char *name)
 {
-    static int game_moved;              /* (its last move was the game's, not the player's) */
+    const char *base = name;
+    for (const char *c = name; *c; c++) if (*c == '\\' || *c == '/' || *c == ':') base = c + 1;
+    if (!strcasecmp(base, "DARKRUN.GFF")) save_loaded = 1;
+}
+static void place_picture(CPU *cpu, int x, int y, int region, int tick)
+{
+    static PlacedAt was;
     static uint64_t arriving_till;      /* (a new area: the game draws first, then centres on the party, 0.15 s later in Wake's museum) */
     uint64_t now = host_us();
-    int arrived = map.region != region;
+    unsigned who;
+    int at_x, at_y, stands = actor_spot(cpu, &who, &at_x, &at_y);
+    int arrived = map.region != region || (save_loaded && !tick);
+    if (arrived) save_loaded = 0;
+    if (whose_turn() >> 16) was.known = 0;                  /* (a fight's spells may put somebody elsewhere: that is no arrival) */
+    else if (stands && placed_elsewhere(&was, whose_turn(), at_x, at_y)) arrived = 1;
     if (arrived) arriving_till = now + ARRIVING_US;
-    int moved = x != still.game_x || y != still.game_y, to_x, to_y;
+    int moved = x != still.game_x || y != still.game_y;
     if (leader_asked(cpu, x, y, abs(x - still.game_x) + abs(y - still.game_y))) follow_till = now + FOLLOW_US;
     StillWhy why = !still_on || !one_picture || arrived ? STILL_AREA : now < follow_till ? STILL_FOLLOW :
                    now < hand_scrolls_till && abs(x - hand_put_x) <= ROUNDING && abs(y - hand_put_y) <= ROUNDING ? STILL_HELD :
@@ -1160,13 +1155,10 @@ static void place_picture(CPU *cpu, int x, int y, int region, int rezoom, int ti
                    moved && !tick && now < arriving_till ? STILL_AREA : STILL_GAME;
     if (tick && why != STILL_AREA) return;
     if (why == STILL_AREA) log_left = 0;
-    if (moved || why != STILL_GAME) game_moved = why == STILL_GAME;
     if (why == STILL_HAND) still_within();
-    if (still_next(&still, x, y, why, now, crop_w, crop_h) && (game_moved || rezoom) &&
-        go_there(cpu, x, y, moved || rezoom, &to_x, &to_y)) {
-        if (stats) fprintf(stderr, "[wide-still] picture %d,%d to %d,%d, the game's view %d,%d\n", still.x, still.y, to_x, to_y, x, y);
-        still_go(&still, to_x, to_y, now, crop_w, crop_h);
-    }
+    if (stats && why == STILL_AREA) fprintf(stderr, "[wide-still] arrived at %d,%d\n", x, y);
+    still_next(&still, x, y, why, now, crop_w, crop_h);
+    if (why == STILL_GAME && stands) log_aside(at_x, at_y);
 }
 
 static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
@@ -1183,7 +1175,7 @@ static int draw_world(CPU *cpu, int x, int y, int region, int page, int tick)
     static int seen_x, seen_y;
     int view_moved = x != seen_x || y != seen_y;            /* (the game's view, in the picture or with it) */
     seen_x = x; seen_y = y;
-    place_picture(cpu, x, y, region, rezoom, tick);
+    place_picture(cpu, x, y, region, tick);
     int left = crop_origin(still.x-(crop_w-320)/2, min_x, end_x, crop_w);
     int top = crop_origin(still.y-(crop_h-200)/2, min_y, end_y, crop_h);
     int dx = left-world_left, dy = top-world_top;
@@ -2580,7 +2572,7 @@ void wide_shop_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live)
             PanelRect r=shelf_cell(page->page,i);
             const int zoom=4;
             for (int y=0;y<18*zoom;y++) for (int x=0;x<20*zoom;x++)
-                dst[(r.y+y)*WIDE_OUTPUT_W+r.x+(r.w-20*zoom)/2+x]=palette[own_ink((f->y-18+y/zoom)*320+f->x-10+x/zoom,frame[(f->y-18+y/zoom)*320+f->x-10+x/zoom])];
+                dst[(r.y+y)*WIDE_OUTPUT_W+r.x+(r.w-20*zoom)/2+x]=palette[own_ink_in(frame,(f->y-18+y/zoom)*320+f->x-10+x/zoom)];
             int scale=3;
             while (scale>1 && conversation_line_width(f->price,scale)>r.w-8) scale--;
             int width=conversation_line_width(f->price,scale);

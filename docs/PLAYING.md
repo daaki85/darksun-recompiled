@@ -305,8 +305,8 @@ anywhere.
 
 **When it builds again.** The program asks to build a game again after some updates: of the mod, if its helper is new, or of this program, if it
 needs newer game code. For example, 0.3.0 has to build every game again that 0.2.7 or earlier built. The program also asks when the
-`DSUN.EXE` of a game without the mod has changed. To build a game again yourself, use the picker's **Rebuild**, delete the game's folder, or start `dsun --rebuild` once (for a game
-without the mod). Each way asks first.
+`DSUN.EXE` of a game without the mod has changed. To build a game again yourself, use the picker's **Rebuild**, or start
+`dsun --rebuild` once (for a game without the mod). Both ask first. You don't have to delete anything.
 
 **If a build fails** or you stop it, the game you had stays as it was, and a message tells you why. For more, look in `build.log` in the game's
 folder.
@@ -472,6 +472,7 @@ Both games show their map in a 16:9 window, with the game's own controls at thei
   the combat log keep their size. While a window is open the wheel does nothing, and over the combat log it scrolls the log.
 - **Scroll** by putting the pointer at the window's edge, or hold the wheel down and drag. The map glides. `DS_WIDE_GLIDE=0` moves it in the
   game's own small steps instead.
+- **The map stays where you put it**, also when the party walks out of the picture or somebody acts out of sight. **H** brings it to the leader.
 - **Night, dusk, rooms, torches and lanterns** are lit in full color with the Obsidian Edition, and a flame's light fades out softly.
   `DS_WIDE_LIGHT=0` keeps to the game's own 256 colors, as in DOSBox.
 - **Every light reaches as far as the *Player's Handbook* says**, with the Obsidian Edition: a torch 3 squares, a lantern 6, continual light 12.

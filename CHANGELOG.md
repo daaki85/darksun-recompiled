@@ -4,12 +4,14 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-**Letters of one size in a talk, and a second page** (both games, the wide screen). A long speech was written in smaller letters to fit its box, so
-the words changed size from one line of a talk to the next, and the replies were always smaller than the words. All of them are now the size of a
-short speech, and a long speech goes on on a second page, with MORE and the arrows of the games' own box. Click an arrow, or press Page Down and Page
-Up. With no replies up, a click anywhere, Space or Enter turns the page first. The replies also stay in the same letters after one is picked.
-**Dev**: `speech_pages`, `wide_talk_press`, `wide_talk_key` and `replies_window` in `runtime/wide_screens.c`; `conversation_lines` and
-`conversation_arrow` in `runtime/conversation_art.c`; `tests/wide_speech.c`.
+**Only magic items shine in the inventory** (both games with the Obsidian Edition, the wide screen). A glint could run over an empty slot, a plain
+cloak or a large part of the backpack, left by an item that had been there before, or had been carried over it. **Dev**: a shine is
+wiped by the next write to its dot (`put_pixel` in `runtime/vga.c`), and a kept picture has its own (`own_keep` in `runtime/own_colors.c`);
+`tests/wide_soft.c`, `tests/own_colors.c`. [How it works](docs/WIDE-SCREENS.md#the-magic-items-shine-2026-12-29).
+
+**An item's box opened right after switching characters** (both games, the wide screen) stood over the last character's items, in Wake of
+the Ravager even their portrait, until it closed. **Dev**: `choose_back` in `runtime/wide_screens.c` takes a waiting picture when the
+kept one is another character's; `tests/wide_item_rows.c`.
 
 **A trader's words after the shop stand alone** (both games, the wide screen). What was said before the shop opened stayed in the wide talk box, and the
 words after it went on its end: "I've got a fine supply of weapons.What else might you require?". The game's own box is wiped by the shop, and now the
@@ -18,6 +20,12 @@ wide one starts afresh too. **Dev**: `shop_wipes_speech` in `runtime/wide_screen
 **Flesh Armor for characters without psionicist levels** (both games with the Obsidian Edition). Their power check picks the armor by the book's
 table, AC 9 to 3, where the power gave them AC 10. The rule is the mod's; this program needed the entry lists for its new helpers. **Dev**:
 `entries/ds1o-3dc3ee4a`, `entries/ds2o-09fbc30f`. Played in both games at 1920x1080.
+
+**The wide view never moves by itself** (both games; Daaki). It swung over whenever the party came near its edge or somebody acted out of sight. Now
+it moves only when you scroll or drag the map, press H, pick Center in the game menu or click on the area map. The party can walk out of it: H
+brings them back. A new area and a loaded game still open with the party in view. **Dev**: `place_picture`, `placed_elsewhere`,
+`wide_file_made` in `runtime/wide.c`; `tests/wide_still.c`, `tests/wide_rim_aim.c`.
+[How it works](docs/SHATTERED-LANDS-WIDE.md#the-picture-stands-still).
 
 **Every talk face and inventory painting in richer colors** (with the Obsidian Edition, the wide screen). After the nine pictures below, all the
 other talk faces and inventory paintings of both games. **Dev**: `runtime/paints.c` gives a dot the nearest color there is once all 48,640 places
@@ -42,6 +50,13 @@ place in the party is empty, are gone. **Dev**: `wide_screen_word`, `inventory_l
 
 **Plainer words in the program's windows and guides.** The picker, the build window, the messages and the player's guide say things in short,
 plain sentences.
+
+**Letters of one size in a talk, and a second page** (both games, the wide screen). A long speech was written in smaller letters to fit its box, so
+the words changed size from one line of a talk to the next, and the replies were always smaller than the words. All of them are now the size of a
+short speech, and a long speech goes on on a second page, with MORE and the arrows of the games' own box. Click an arrow, or press Page Down and Page
+Up. With no replies up, a click anywhere, Space or Enter turns the page first. The replies also stay in the same letters after one is picked.
+**Dev**: `speech_pages`, `wide_talk_press`, `wide_talk_key` and `replies_window` in `runtime/wide_screens.c`; `conversation_lines` and
+`conversation_arrow` in `runtime/conversation_art.c`; `tests/wide_speech.c`.
 
 ## 0.3.4 alpha (29 December 2026; for Obsidian Edition 3.0.4)
 

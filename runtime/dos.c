@@ -896,6 +896,7 @@ static void dos_call(CPU *cpu)
     case 0x3B: set_cf(cpu, 0); break;
     case 0x3C: case 0x5B: {
         if (!guest_str(cpu, cpu->ds, cpu->dx, name, sizeof name)) { trace("[dos] a name past %d bytes: refused\n", (int)sizeof name - 1); fail(cpu, 3); break; }
+        wide_file_made(name);
         int sh = open_save(name, 2, 1, ah == 0x5B);
         if (sh >= 0) {
             trace("[dos] create %s -> %s\n", name, sh ? "ok" : "failed");
