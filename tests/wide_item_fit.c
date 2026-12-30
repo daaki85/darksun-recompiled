@@ -50,12 +50,12 @@ int placed_text(uint32_t *dst, PanelRect r, const char *text, uint32_t ink, int 
 
 static const ItemRow longest[] = {
     { "Briar", "Gythka", { 2, 2, 2, 2 }, "PIERCING STRIKE",
-      "The first swing each round is at -4 to hit. If it wounds, the foe's AC gets 1 worse until the fight ends. Each"
-      " such wound counts, but AC never gets worse than 10.",
-      "The round's other swings are normal. It works on any foe, and foes with a gythka use it too.", "", "" },
+      "The first attack each round is at -4 to hit. If it does damage, the foe's AC gets 1 worse until the fight "
+      "ends. This adds up, but AC never gets worse than 10.",
+      "The round's other attacks are normal. It works on any foe, and foes with a gythka use it too.", "", "" },
     { "Thorn", "Cahulaks", { 2, 2, 2, 2 }, "TANGLE",
-      "One more attack a round with the off head, for the same damage. The main head has -2 to hit, the off head -4. "
-      "A hit that wounds makes a foe up to man size save vs petrification or lose its next turn.",
+      "One more attack a round, for the same damage. That attack is at -4 to hit and the others at -2. A man-sized or"
+      " smaller foe that takes damage must save against petrification or lose its next turn.",
       "Low DEX makes both penalties worse. Rangers and Twin-blades in light armour have none, nor do Justifiers in "
       "any armour. Half-giants, large monsters and Enlarged or bodiless creatures can't be tangled.", "", "" },
 };
