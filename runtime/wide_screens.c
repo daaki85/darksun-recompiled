@@ -609,6 +609,7 @@ static void read_look(CPU *cpu,unsigned ds,int ravager)
     /* DSCLOG and DSCLOG2 keep the longer description for the dialogue
      * after Look closes. Only use a completed reply for this target. */
     char armour[16]="";
+    int met=-1;
     if (mem_read16(cpu,hdr,154)!=who || mem_read16(cpu,hdr,150)!=mem_read16(cpu,hdr,152)) return;
     unsigned tail=mem_read16(cpu,hdr,1834), full=mem_read16(cpu,hdr,158);
     unsigned at=tail*16+full;
@@ -617,14 +618,18 @@ static void read_look(CPU *cpu,unsigned ds,int ravager)
         return;
     }
     /* Ordinary enemies only get a short reply. Preserve the Loader's
-     * counted AC when moving its HP and THAC0 rows into the summary. */
+     * counted AC when moving its HP and THAC0 rows into the summary, and
+     * the magic resistance that spells meet (mod issue 1961): its first line,
+     * after a 1, none when it is 0. The sheet's leaves out an amulet. */
     unsigned base=hdr*16-mem_read16(cpu,hdr,20),short_off=mem_read16(cpu,hdr,156);
     if (short_off && base<MEM_SIZE && base+short_off+80<=MEM_SIZE) {
         const char *line=(const char *)cpu->mem+base+short_off;
         const char *ac=memchr(line,0,80)?strstr(line," AC"):NULL;
         int score;
-        if (ac && sscanf(ac," AC%4d",&score)==1)
+        if (ac && sscanf(ac," AC%4d",&score)==1) {
             snprintf(armour,sizeof armour,"AC %d\n",score);
+            if (*line!=1 || sscanf(line+1,"MR%4d",&met)!=1) met=0;
+        }
     }
 
     unsigned creatures=mem_read32(cpu,ds,ravager?0x19c9:0x1665);
@@ -641,7 +646,7 @@ static void read_look(CPU *cpu,unsigned ds,int ravager)
     static const char *alignment[]={"","Lawful good","Lawful neutral","Lawful evil",
         "Neutral good","True neutral","Neutral evil","Chaotic good","Chaotic neutral","Chaotic evil"};
     unsigned al=s[ravager?0x14:0x1a];
-    unsigned mr=s[ravager?0x23:0x29];
+    unsigned mr=met<0?s[ravager?0x23:0x29]:(unsigned)met;
     char resistance[16]="";
     if (mr) snprintf(resistance,sizeof resistance,"\nMR %u%%",mr);
     int hp=(int16_t)(c[0]+256*c[1]),most=(int16_t)(s[8]+256*s[9]);
