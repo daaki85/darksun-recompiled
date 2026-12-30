@@ -475,7 +475,7 @@ void wide_vga_soft(unsigned far_seg, unsigned light, unsigned ghosts)
     soft.read_at = -1; soft.ghost_plane = 4;
 }
 
-void wide_vga_soften(CPU *cpu, int seg)
+void wide_vga_soften(CPU *cpu, int seg, int (*shade)(uint32_t *marks, const uint8_t *numbers))
 {
     static uint32_t marks[64000];
     static uint8_t pixels[64000];
@@ -483,7 +483,8 @@ void wide_vga_soften(CPU *cpu, int seg)
     unsigned base = (seg - 0xA000) * 16u;
     wide_vga_own(seg, marks);
     wide_vga_page(seg, pixels);
-    if (!soft_floor(marks, pixels, cpu->mem + soft.far_seg*16u + soft.light)) return;
+    int shaded = shade && shade(marks, pixels);
+    if (!soft_floor(marks, pixels, cpu->mem + soft.far_seg*16u + soft.light) && !shaded) return;
     for (int i = 0; i < 64000; i++) own[i & 3][base + (i >> 2)] = marks[i];
 }
 

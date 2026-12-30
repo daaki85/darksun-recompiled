@@ -3,6 +3,7 @@
 #include "wide_rich.h"
 #include "gff_read.h"
 #include "picture_unpack.h"
+#include "runtime.h"
 #include <math.h>
 #include <stdlib.h>
 
@@ -28,6 +29,7 @@ typedef struct {
     const uint8_t *squares, *tiles;             /* (GMAP: 192 and up a wall, 64 an obstacle; the ground's tile numbers) */
     uint8_t wall[ROWS*COLUMNS];                 /* (a wall's own picture is drawn over the square's ground) */
     float color[256][3], light[256];
+    SunMap *sun;                                /* (what of it casts shade under the sky, wide_sun.h; NULL: nothing) */
 } Area;
 /* The map while its sheet is worked out: RichDot's parts, a plane each. */
 typedef struct {
@@ -189,6 +191,7 @@ static int draw_area(Area *a, Planes *m)
                     first_frame(chunk(a, "BMP ", u16(o.data+12)), art);
                     art->water = 1+water_in(a, 1, u16(o.data+12));
                     art->fire = 1+fire_in(a->sequel, u16(o.data+12));
+                    if (a->sun) sun_kind(a->sun, p->object, u16(o.data+12), art->dots, (int)art->w, (int)art->h, art->dx, art->dy);
                 }
             }
             if (art->fire && art->dots && a->fires < FIRES_MOST) {
@@ -196,6 +199,7 @@ static int draw_area(Area *a, Planes *m)
                 a->fire[a->fires].y = p->y - art->dy - p->lift + fires[art->fire-1].down;
                 a->fire[a->fires++].kind = fires[art->fire-1].kind;
             }
+            if (a->sun) sun_placed(a->sun, p->object, art->dots, (int)art->w, (int)art->h, p->x - art->dx, p->y - art->dy - p->lift, p->mirrored);
             put(a, m, art, p->x - art->dx, p->y - art->dy - p->lift, p->mirrored, THINGS);
         }
         for (int c = 0; c < COLUMNS; c++) {
@@ -511,7 +515,9 @@ static void find_rock(Work *w)
     for (size_t i = 0; i < N; i++)
         w->rock[i] = (w->rock_tile[tile_at(w, i)] || wall_at(w, i)) && !(w->what[i] & IS_LAVA) && w->b[i] > .10f*w->a[i]+3;
     blur(w->rock, W, H, 1.6f, 1.6f);
-    for (size_t i = 0; i < N; i++) w->rock[i] = w->rock[i] > .45f;
+    /* (the ground beside the sequel's walls, blocked with them, is none) */
+    const uint8_t *beside = w->area.sun && w->area.sun->walls ? w->area.sun->lift[0] : NULL;
+    for (size_t i = 0; i < N; i++) w->rock[i] = w->rock[i] > .45f && !(beside && beside[i]);
     blur(w->rock, W, H, 2.2f, 2.2f);
 }
 
@@ -624,6 +630,8 @@ static int round_things(Work *w)
             if (!w->mask[i] && !(w->what[i] & IS_FIRE && top(w, i))) w->by[i].shade = (uint8_t)(255*shade + .5f);
             continue;
         }
+        /* (walls that cast the hour's shade have no other) */
+        if (w->area.sun && w->area.sun->foots && sun_sky(w->area.sun, x, y)) continue;
         change(w, GROUND, i, shade, tints[SHADE]);
         if (top(w, i) && !w->mask[i] && !(w->what[i] & IS_FIRE)) change(w, THINGS, i, shade, tints[SHADE]);
     }
@@ -751,8 +759,9 @@ static void tables(void)
 static SDL_atomic_t late;                       /* (another area's file has come: this one's sheet is not wanted any more) */
 static int goes_on(void) { return !SDL_AtomicGet(&late); }
 
-int rich_make(RichMap *map, int sequel, const char *const *files, int count)
+int rich_make(RichMap *map, SunMap **sun, const char *sun_file, int sequel, const char *const *files, int count)
 {
+    if (sun) *sun = NULL;
     static int have;
     if (!have) { for (int i = 0; i < TINTS; i++) for (int k = 0; k < 3; k++) tints[i][k] = logf(tints[i][k]); tables(); have = 1; }
     Work *w = calloc(1, sizeof *w);
@@ -760,7 +769,7 @@ int rich_make(RichMap *map, int sequel, const char *const *files, int count)
     Planes *planes = w->map = calloc(1, sizeof *planes);
     int ok = 0;
     w->area.sequel = sequel;
-    memset(map, 0, sizeof *map);
+    if (map) memset(map, 0, sizeof *map);
     for (int i = 0; i < count && w->area.files < FILES_MOST; i++) {
         size_t n;
         uint8_t *data = host_load(files[i], &n);
@@ -776,7 +785,19 @@ int rich_make(RichMap *map, int sequel, const char *const *files, int count)
     int room = planes && w->by && w->a && w->b && w->c && w->rock && w->mask && w->far && w->piece;
     for (int i = 0; i < 2; i++) room &= (w->more[i] = calloc(N, 3*sizeof **w->more)) != NULL;
     for (int i = 0; i < 6; i++) room &= (w->q[i] = malloc(QN*sizeof **w->q)) != NULL;
-    if (room && region >= 0 && draw_area(&w->area, planes)) {
+    if (room && region >= 0 && sun) w->area.sun = sun_make(sun_file, sequel, (unsigned)region);
+    int drawn = room && region >= 0 && (map || w->area.sun) && draw_area(&w->area, planes);
+    if (w->area.sun) {
+        if (drawn) {
+            sun_ground(w->area.sun, planes->number[GROUND][0], w->area.squares, w->area.color);
+            *sun = w->area.sun;
+            /* (the sheet is for the ground as it is out of the painted shade: worked out from that shade, its changes would leave its outline) */
+            const uint8_t *lit = w->area.sun->lift[0];
+            uint8_t *ground = planes->number[GROUND][0];
+            for (size_t i = 0; i < N; i++) if (lit[i]) ground[i] = lit[i];
+        } else sun_free(w->area.sun);
+    }
+    if (drawn && map) {
         sort_numbers(w);
         for (size_t i = 0; i < N; i++) w->what[i] |= planes->like[(&planes->number[top(w, i)][0][0])[i]] & (IS_LAVA | IS_FIRE);
         sort_tiles(w);
@@ -796,12 +817,15 @@ int rich_make(RichMap *map, int sequel, const char *const *files, int count)
 
 /* ------------------------------------------------------------------ which area's, and when */
 
+int dos_host_path(const char *dos, char *out, size_t n, int must_exist);
 enum { NAME = 16, PATH = 1024 };
 static struct { char path[PATH]; } opened[FILES_MOST];      /* (the pictures' files, the last opened first; under LOCK) */
 static char area_path[PATH];
-static int started, sequel_now, working, wanted;                        /* (WANTED: another area's file came meanwhile) */
+static int started, colors, sequel_now, working, wanted;                        /* (WANTED: another area's file came meanwhile) */
 static int current;                                                     /* (the sheet being made, or the last made, is AREA_PATH's, from OPENED as it is) */
 static SDL_mutex *rich_lock;
+static SunMap *sun_made, *sun_shown;                                    /* (the same of the shadows) */
+static char sun_path[PATH];
 static RichMap *made, *shown;                                           /* (one not yet asked for, and the one in use) */
 
 static int work(void *unused)
@@ -815,15 +839,19 @@ static int work(void *unused)
         wanted = 0; current = 1;
         SDL_AtomicSet(&late, 0);
         memcpy(paths[0], area_path, PATH);
+        static char sun_file[PATH];
+        memcpy(sun_file, sun_path, PATH);
         files[n++] = paths[0];
         for (int i = 0; i < FILES_MOST-1; i++) if (opened[i].path[0]) { memcpy(paths[n], opened[i].path, PATH); files[n] = paths[n]; n++; }
         SDL_UnlockMutex(rich_lock);
         uint32_t from = SDL_GetTicks();
-        RichMap *map = malloc(sizeof *map);
-        if (map && !rich_make(map, sequel, files, n)) { free(map); map = NULL; }
+        RichMap *map = colors ? malloc(sizeof *map) : NULL;
+        SunMap *sun = NULL;
+        if (!rich_make(map, sun_file[0] ? &sun : NULL, sun_file, sequel, files, n)) { free(map); map = NULL; }
         if (getenv("DS_WIDE_STATS")) fprintf(stderr, "[rich] area %d: %u ms\n", map ? map->region : -1, SDL_GetTicks() - from);
         SDL_LockMutex(rich_lock);
-        if (!map) { current = 0; continue; }
+        if (sun) { sun_free(sun_made); sun_made = sun; }
+        if (!map) { current = !colors; continue; }
         free(made);
         made = map;
     }
@@ -832,8 +860,9 @@ static int work(void *unused)
     return 0;
 }
 
-void rich_start(int sequel)
+void rich_start(int sequel, int with_colors)
 {
+    colors = with_colors;
     if (!rich_lock) rich_lock = SDL_CreateMutex();
     sequel_now = sequel;
     started = rich_lock != NULL;
@@ -853,6 +882,7 @@ void rich_opened(const char *name, const char *path)
     if (area) {
         if (current && !wanted && !strcmp(area_path, path)) { SDL_UnlockMutex(rich_lock); return; }      /* (the games open it twice) */
         SDL_strlcpy(area_path, path, PATH);
+        if (!wide_sun_on() || !dos_host_path(sequel_now ? "D:SUNSHAD2.DAT" : "D:SUNSHADE.DAT", sun_path, sizeof sun_path, 1)) sun_path[0] = 0;
         wanted = 1;
         SDL_AtomicSet(&late, 1);
         if (!working) {
@@ -877,4 +907,13 @@ RichMap *rich_sheet(int region)
     if (made && made->region == region) { free(shown); shown = made; made = NULL; }
     SDL_UnlockMutex(rich_lock);
     return shown && shown->region == region ? shown : NULL;
+}
+
+SunMap *rich_sun(int region)
+{
+    if (!started) return NULL;
+    SDL_LockMutex(rich_lock);
+    if (sun_made && sun_made->region == region) { sun_free(sun_shown); sun_shown = sun_made; sun_made = NULL; }
+    SDL_UnlockMutex(rich_lock);
+    return sun_shown && sun_shown->region == region ? sun_shown : NULL;
 }

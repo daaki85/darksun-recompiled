@@ -10,6 +10,7 @@
 #define WIDE_RICH_H
 #include <stdint.h>
 #include <stddef.h>
+#include "wide_sun.h"
 
 enum { RICH_W = 2048, RICH_H = 1568 };
 
@@ -41,18 +42,21 @@ enum { RICH_MOST = 1536 };
 extern uint32_t rich_dims[RICH_MOST];
 
 /* Work out the sheet of an area from its own file, FILES[0], and those of the pictures (the first that has a chunk is used).
- * 0: they can't be read. It takes about a second, and touches nothing but MAP. */
-int rich_make(RichMap *map, int sequel, const char *const *files, int count);
+ * 0: they can't be read, or no MAP is asked for. It takes about a second, and touches nothing but MAP; and SUN, if not NULL: what casts
+ * shade there by the Loader's file SUN_FILE (sun_free it; NULL if the area isn't in it). */
+int rich_make(RichMap *map, SunMap **sun, const char *sun_file, int sequel, const char *const *files, int count);
 
 /* The game has opened a file (dos.c): NAME as it asked, PATH on the disk. An area's own starts the work on its sheet, on a thread of
  * its own; by the time the map is drawn it is mostly there. Nothing is done till rich_start. */
 void rich_opened(const char *name, const char *path);
-void rich_start(int sequel);
+void rich_start(int sequel, int colors);        /* (COLORS 0: only for the shadows) */
 /* The sheet of area REGION, or NULL while there is none. The caller keeps it till it asks again. */
 RichMap *rich_sheet(int region);
+SunMap *rich_sun(int region);                   /* (and what casts shade there) */
 
-/* COLOR, that of NUMBER at X, Y of the area, with its change; and what stands there now is kept in M. FIRES, of 256: how much of the light of fires (by night the map's own lights do it). */
-static inline uint32_t rich_color(RichMap *m, int x, int y, uint8_t number, uint32_t color, unsigned fires)
+/* COLOR, that of NUMBER at X, Y of the area, with its change; and what stands there now is kept in M. FIRES, of 256: how much of the light of fires (by night the map's own lights do it).
+ * SHADED: with the fixed soft shade beside what stands there (not where shadows follow the clock). */
+static inline uint32_t rich_color(RichMap *m, int x, int y, uint8_t number, uint32_t color, unsigned fires, int shaded)
 {
     if ((unsigned)x >= RICH_W || (unsigned)y >= RICH_H) return color;
     RichDot *dot = &m->dot[y][x];
@@ -64,7 +68,7 @@ static inline uint32_t rich_color(RichMap *m, int x, int y, uint8_t number, uint
     }
     if (dot->number[1] && dot->number[0] != dot->number[1] && (number == dot->number[0] || number == dot->number[1]) &&
         dot->gone != (number == dot->number[0])) { dot->gone = number == dot->number[0]; m->turns++; }
-    const RichDot *thing = dot->shade ? dot + dot->dy*RICH_W + dot->dx : NULL;
+    const RichDot *thing = dot->shade && shaded ? dot + dot->dy*RICH_W + dot->dx : NULL;
     const uint16_t *shade = rich_shade[thing && !thing->gone ? dot->shade : 0];
     const uint16_t *gain = dot->gain[layer], *fire = rich_glow[dot->fire*fires >> 8];
     unsigned c[3], most = 0;

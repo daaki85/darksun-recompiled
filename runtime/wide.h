@@ -135,8 +135,9 @@ void wide_vga_own(int seg, uint32_t *marks);
  * (wide_soft.h). FAR_SEG: its far block, 0: none do; LIGHT: its table of lighter colors in there; GHOSTS: the see-through figures' block. */
 void wide_vga_soft(unsigned far_seg, unsigned light, unsigned ghosts);
 extern SoftPairs wide_soft_pairs;               /* (what shade and dust made of the numbers in the passes) */
-/* A pass's floor is drawn, its walls and things not yet: the edges of its shade and dust made soft (soft_floor). */
-void wide_vga_soften(CPU *cpu, int seg);
+/* A pass's floor is drawn, its walls and things not yet: SHADE, if not NULL, may change the marks first (0: it changed none), then the edges
+ * of its shade and dust are made soft (soft_floor). */
+void wide_vga_soften(CPU *cpu, int seg, int (*shade)(uint32_t *marks, const uint8_t *numbers));
 /* The helper draws a see-through figure's dot at X, Y of the view: that dot's own number in the figure's picture, from
  * OWN_FIRST on its own color; 0: not known (ravager_blit.c). AGAIN: a figure or a plane like the last call's. */
 unsigned see_through_dot(CPU *cpu, int x, int y, int again);

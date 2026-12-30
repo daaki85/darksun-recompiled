@@ -6,6 +6,7 @@
 #include <string.h>
 
 enum { AREA = 0x29, POOL = 171, SAND = 10, WATER = 20, LAVA = 230, LAVA_2 = 231, FLAME = 244, BLOCK = 30, MAP_W = 128, MAP_H = 98, MOST = 1 << 17 };
+int dos_host_path(const char *dos, char *out, size_t n, int must_exist) { (void)dos; (void)out; (void)n; (void)must_exist; return 0; }
 static uint8_t file[MOST];
 static size_t used;
 static struct { char kind[5]; unsigned id, at, n; } chunks[16];
@@ -73,64 +74,64 @@ int main(void)
 
     RichMap *m = malloc(sizeof *m);
     const char *files[] = {"area.gff", "none.gff"};
-    assert(m && !rich_make(m, 0, files+1, 1));                          /* (no such file) */
+    assert(m && !rich_make(m, NULL, NULL, 0, files+1, 1));              /* (no such file) */
     write_file(files[0], used);
-    assert(rich_make(m, 0, files, 2) && m->region == AREA);
+    assert(rich_make(m, NULL, NULL, 0, files, 2) && m->region == AREA);
 
     /* sand: no two places quite alike, and none far from what was drawn */
     int kinds = 0;
     uint32_t last = 0;
     for (int x = 0; x < RICH_W; x += 16) {
-        uint32_t c = rich_color(m, x, 1200, SAND, colors[SAND], 256);
+        uint32_t c = rich_color(m, x, 1200, SAND, colors[SAND], 256, 1);
         kinds += c != last;
         last = c;
         for (int k = 0; k < 3; k++) assert(abs((int)part(c, k) - (int)part(colors[SAND], k)) < 24);
     }
     assert(kinds > 30);
     /* the pool is darker in the middle than at its shore */
-    uint32_t shore = rich_color(m, 164, 400, WATER, colors[WATER], 256), middle = rich_color(m, 400, 400, WATER, colors[WATER], 256);
+    uint32_t shore = rich_color(m, 164, 400, WATER, colors[WATER], 256, 1), middle = rich_color(m, 400, 400, WATER, colors[WATER], 256, 1);
     assert(part(shore, 1) > part(middle, 1) + 8 && part(middle, 2) > part(middle, 0));
     /* lava lights the sand beside it, by day and night, and its other numbers, which cycle or come with the next frame, change as it does */
-    uint32_t beside = rich_color(m, 955, 400, SAND, colors[SAND], 0), away = rich_color(m, 800, 400, SAND, colors[SAND], 0);
+    uint32_t beside = rich_color(m, 955, 400, SAND, colors[SAND], 0, 1), away = rich_color(m, 800, 400, SAND, colors[SAND], 0, 1);
     assert(part(beside, 0) > part(away, 0) + 8);
-    assert(m->like[LAVA_2] && rich_color(m, 1200, 400, LAVA_2, colors[LAVA_2], 0) != colors[LAVA_2]);
+    assert(m->like[LAVA_2] && rich_color(m, 1200, 400, LAVA_2, colors[LAVA_2], 0, 1) != colors[LAVA_2]);
     /* a fire lights the ground by day; by night the map's own lights do */
-    assert(part(rich_color(m, 1606, 816, SAND, colors[SAND], 256), 0) > part(rich_color(m, 1606, 816, SAND, colors[SAND], 0), 0) + 8);
+    assert(part(rich_color(m, 1606, 816, SAND, colors[SAND], 256, 1), 0) > part(rich_color(m, 1606, 816, SAND, colors[SAND], 0, 1), 0) + 8);
     /* the ground to the lower right of a thing is in its shade while it stands, and not once the ground is seen where it stood;
      * a passer-by before it changes nothing */
     enum { BX = 400, BY = 1300, BW = 40, BH = 40 };
     int from_it = 0, was_shaded = 0;
     for (int step = 0; step < 4; step++) {
         static const uint8_t there[] = {BLOCK, 99, SAND, BLOCK};
-        for (int y = BY; y < BY+BH; y++) for (int x = BX; x < BX+BW; x++) rich_color(m, x, y, there[step], colors[there[step]], 256);
+        for (int y = BY; y < BY+BH; y++) for (int x = BX; x < BX+BW; x++) rich_color(m, x, y, there[step], colors[there[step]], 256, 1);
         /* (each dot that turns is counted once, for the colors kept in its shade: wide_shown.h) */
         assert(m->turns == (step < 2 ? 0 : (unsigned)(step-1)*BW*BH));
         int bright = 0;
-        for (int y = BY+10; y < BY+30; y++) bright += (int)part(rich_color(m, BX+BW+2, y, SAND, colors[SAND], 256), 0);
+        for (int y = BY+10; y < BY+30; y++) bright += (int)part(rich_color(m, BX+BW+2, y, SAND, colors[SAND], 256, 1), 0);
         if (!step) was_shaded = bright;
         else if (step == 2) from_it = bright - was_shaded;
         else assert(bright == was_shaded);
     }
     assert(from_it > 20*8);
     /* (and the ground it stood on is as light as that beside it) */
-    assert(abs((int)part(rich_color(m, BX+BW-3, BY+20, SAND, colors[SAND], 256), 0) - (int)part(rich_color(m, BX+BW+30, BY+20, SAND, colors[SAND], 256), 0)) < 12);
+    assert(abs((int)part(rich_color(m, BX+BW-3, BY+20, SAND, colors[SAND], 256, 1), 0) - (int)part(rich_color(m, BX+BW+30, BY+20, SAND, colors[SAND], 256, 1), 0)) < 12);
     /* what isn't in the area's file stays as it is: a person, a dot off the map, no dot */
-    assert(rich_color(m, 400, 1200, 99, 0xFF123456, 256) == 0xFF123456);
-    assert(rich_color(m, -1, 5, SAND, colors[SAND], 256) == colors[SAND] && rich_color(m, 5, RICH_H, SAND, colors[SAND], 256) == colors[SAND]);
-    assert(rich_color(m, 400, 400, 0, 0xFF000000, 256) == 0xFF000000);
+    assert(rich_color(m, 400, 1200, 99, 0xFF123456, 256, 1) == 0xFF123456);
+    assert(rich_color(m, -1, 5, SAND, colors[SAND], 256, 1) == colors[SAND] && rich_color(m, 5, RICH_H, SAND, colors[SAND], 256, 1) == colors[SAND]);
+    assert(rich_color(m, 400, 400, 0, 0xFF000000, 256, 1) == 0xFF000000);
 
     /* a file that is cut short or broken anywhere is refused or half read, and never read past */
-    for (size_t n = 0; n < used; n = n*3 + 7) { write_file(files[0], n); rich_make(m, 0, files, 1); }
+    for (size_t n = 0; n < used; n = n*3 + 7) { write_file(files[0], n); rich_make(m, NULL, NULL, 0, files, 1); }
     srand(1);
     for (int i = 0; i < 4; i++) {
         for (int j = 0; j < 40; j++) file[at + (size_t)rand() % (used-at)] = (uint8_t)rand();
-        write_file(files[0], used); rich_make(m, i & 1, files, 1);
+        write_file(files[0], used); rich_make(m, NULL, NULL, i & 1, files, 1);
     }
 
     /* the area a game opens: its sheet comes from a thread, for that area alone, and only after rich_start */
     rich_opened("area.gff", files[0]);
     assert(!rich_sheet(AREA));
-    rich_start(0);
+    rich_start(0, 1);
     assert(!rich_sheet(AREA));
     free(m);
     puts("wide_rich: ok");

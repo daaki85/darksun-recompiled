@@ -34,4 +34,7 @@ ThingRest thing_rest(Things g, unsigned n);
 /* The upper left corner of the frame thing N shows, on the map, and its size. */
 typedef struct { int x, y, w, h; } ThingPlace;
 ThingPlace thing_place(Things g, unsigned n);
+
+/* The number of the picture thing N shows. */
+unsigned thing_picture(Things g, unsigned n);
 #endif

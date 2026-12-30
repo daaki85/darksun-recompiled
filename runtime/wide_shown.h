@@ -40,7 +40,7 @@ typedef struct {
     uint8_t number[SHOWN_SIDE][SHOWN_SIDE], visible[SHOWN_SIDE][SHOWN_SIDE];
 } ShownMap;
 /* Everything the dots share beside the palette; its bytes are compared, so it is cleared before it is filled. */
-typedef struct { const void *sheet; float hour[3]; int region, fires, share, full, glowing, cool, dim, night, lifted; } ShownBy;
+typedef struct { const void *sheet, *sun; float hour[3]; int region, fires, share, full, glowing, cool, dim, night, lifted, moon; } ShownBy;
 typedef struct {
     ShownMap *map;                      /* (NULL: no memory, and nothing is kept) */
     uint16_t round;                     /* (a span is good if it was worked out in this one; never 0) */

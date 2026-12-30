@@ -31,7 +31,7 @@ void wide_vga_own(int page, uint32_t *out) { (void)page; memset(out, 0, 64000 * 
 uint32_t wide_own_mark;
 SoftPairs wide_soft_pairs;
 void wide_vga_soft(unsigned far_seg, unsigned light, unsigned ghosts) { (void)far_seg; (void)light; (void)ghosts; }
-void wide_vga_soften(CPU *c, int page) { (void)c; (void)page; }
+void wide_vga_soften(CPU *c, int page, int (*shade)(uint32_t *, const uint8_t *)) { (void)c; (void)page; (void)shade; }
 static uint8_t live_page[64000];
 void wide_vga_ink(int on) { (void)on; }
 void wide_vga_page_inks(int page, uint16_t *out) { (void)page; memset(out, 0, 64000 * sizeof *out); }

@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.6 alpha (unreleased; for Obsidian Edition 3.0.6)
 
+**Moving shadows** (both games with the Obsidian Edition, the wide screen). Outdoors, shadows follow the clock: long and to the left in the
+morning, short at noon, long and to the right by evening. One moon casts soft shadows until midnight and another from 3:00 until dawn. Shadows
+drawn as part of a picture, such as a wagon's, stay as they are. **Moving shadows** on the Loader's Options tab switches it off. **Dev**:
+`runtime/wide_sun.c`; `DS_WIDE_SUN=0`; `tests/wide_sun.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#moving-shadows).
+
 **Every miss and every hit shows over its figure** (both games with the Obsidian Edition). The texts rise and
 fade, in letters that stay large when the view is zoomed out. Before, three misses at one figure read as one, and the damage was gone with the
 game's red burst. **Dev**: `keep_moving` and `place_moving` in `runtime/fight_text.c`, by a mark the Loader puts in a text's slot;

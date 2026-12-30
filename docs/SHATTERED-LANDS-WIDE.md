@@ -173,6 +173,27 @@ over the color of a dot as the picture is put together (`richer` in `wide.c`).
 `DS_WIDE_RICH=0` turns it off, and so do `DS_WIDE_SOFT=0` and `DS_WIDE_LIGHT=0`.
 `DS_WIDE_STATS` tells how long a sheet took. `tests/wide_rich.c`.
 
+### Moving shadows
+
+(`runtime/wide_sun.c`, 2026-12-30; both games, with the mod's Loader.) Under the open sky, shadows
+follow the game's clock.
+
+- **Direction and length**: each dot of height throws the shadow half a dot down, and to the side by
+  half the tangent of the sun's angle from noon, two dots at most (`sun_now`). That is left in the
+  morning and right in the evening. The shade the artists painted by the walls is 15:00's.
+- **Night**: one moon casts softer shadows from 18:30 to midnight, another from 3:00 to dawn. From
+  midnight to 3:00 there are none. Near fires and carried lights the moon's shade fades.
+- **The painted shade is lifted first**: in Shattered Lands' seven walled maps the numbers of shaded
+  ground go back to the lit ones. The new shade is as deep, and of the same tint, as the painted one was.
+- **What casts**: walls, stalls, tents, trees, rocks and figures. Shade drawn as part of a picture
+  (some wagons and rocks) stays, and those cast nothing more. Doors in walls cast nothing.
+- **What the Loader tells**: `SUNSHADE.DAT` (Wake: `SUNSHAD2.DAT`) says where the sky is, where walls
+  stand and which pictures cast; the hour comes in the eight bytes at FFFE8h, once the program
+  has put `SUN1` there. Without either, shadows are as the games have them.
+- **Cost**: an area's shade is cast again each quarter of a game hour, in 0.4 to 28 ms.
+
+`DS_WIDE_SUN=0` turns it off. `tests/wide_sun.c`.
+
 Startup compares eight bytes at each of the five SL draw entries (just
 beyond the helper's six-byte terrain patch at that entry). Flipping one bit in
 a private test image at linear 1E5D2h disabled wide rendering and logged
