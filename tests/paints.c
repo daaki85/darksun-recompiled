@@ -54,18 +54,19 @@ int main(void)
     put("PAINTS.DAT", "ab", all, sizeof all);
 
     /* COLORS.DAT: the areas' palette and a scene's, a run of four numbers in each, a frame with a dot that moves and one of the scene's */
-    static uint8_t head[12 + 2*1024 + 2*(4+12)];
+    static uint8_t head[12 + 3*1024 + 2*(4+12)];
     static const uint32_t water[4] = {0xFF000060, 0xFF000090, 0xFF0000C0, 0xFF0000F0};
     memcpy(head, "COLORS1\0", 8);
-    head[8] = 2; head[9] = 2;
+    head[8] = 3; head[9] = 2;
     static uint32_t area[256], scene[256];
     for (int i = 0; i < 256; i++) {
         area[i] = 0xFF000000u | (uint32_t)i*0x010101u; scene[i] = 0xFF000000u | (uint32_t)(255-i) << 16 | (uint32_t)(i*7 & 255) << 8;
         head[12 + 4*i] = i < 40 || i > 43; three(head + 13 + 4*i, area[i]);
         head[12 + 1024 + 4*i] = i < 40 || i > 43; three(head + 13 + 1024 + 4*i, scene[i]);
+        head[12 + 2048 + 4*i] = 1; three(head + 13 + 2048 + 4*i, i & 3 ? area[i] : area[i] ^ 0xFFFFFF);       /* (nothing moves in this one) */
     }
     for (int r = 0; r < 2; r++) {
-        uint8_t *at = head + 12 + 2048 + 16*r;
+        uint8_t *at = head + 12 + 3072 + 16*r;
         at[0] = (uint8_t)r; at[1] = 40; at[2] = 4;
         for (int i = 0; i < 4; i++) three(at + 4 + 3*i, water[i]);
     }
@@ -96,6 +97,7 @@ int main(void)
     assert(paints_ink(wet, 2, 1, wets) && paints_ink(film, 1, 1, films));
 
     static uint32_t pal[INK_COLORS];
+    unsigned turn = 0;
     for (int step = 0; step < 9; step++) {
         memcpy(pal, area, sizeof area);
         for (int i = 0; i < 4; i++) pal[40+i] = turn_of(water, i + step);
@@ -104,8 +106,9 @@ int main(void)
         assert(pal[ink[0]] == 0xFFC86432 && pal[ink[1]] == 0xFF010203 && pal[50] == 0xFF323232);
         assert(pal[wets[0]] == foam[step & 3] && pal[wets[1]] == 0xFF112233 && PAINT_IS(wets[0]) == PAINT_MOVES && !PAINT_IS(wets[1]));
         assert(PAINT_IS(films[0]) == (PAINT_OFF | PAINT_SCENE));
+        assert(!step || paint_turn == turn);      /* (a step of the water is no new light for the rest) */
+        turn = paint_turn;
     }
-    unsigned turn = paint_turn;
     paints_now(pal);
     assert(paint_turn == turn);
     /* a fade takes the painted colors with it, moving ones too */

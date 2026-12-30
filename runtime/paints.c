@@ -385,6 +385,7 @@ void paints_now(const uint32_t *pal)
     for (int s = 1; s < set_count; s++) {
         fades[s] = fade_of(sets[s], pal);
         off[s] = (uint8_t)not_up(&fades[s], sets[s], pal);
+        if (off[s]) fades[s] = (OwnFade){.plain = 1};       /* (none of its colors show: what fire and water do to the fit is no change) */
     }
     int turned = memcmp(was, fades, sizeof was) || memcmp(was_off, off, sizeof off);
     for (unsigned i = turned ? 0 : done; i < count; i++) {

@@ -9,6 +9,11 @@ morning, short at noon, long and to the right by evening. One moon casts soft sh
 drawn as part of a picture, such as a wagon's, stay as they are. **Moving shadows** on the Loader's Options tab switches it off. **Dev**:
 `runtime/wide_sun.c`; `DS_WIDE_SUN=0`; `tests/wide_sun.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#moving-shadows).
 
+**Every picture can have more colors** (both games with the Obsidian Edition, the wide screen). The games draw with 256 colors at a time. Figures,
+monsters, things, spells, icons, windows, the pointer and the story scenes can now be shown in as many as an artist likes. Nothing is painted yet, so
+the games look as before. **Dev**: `COLORS.DAT` in `runtime/paints.c`; 64-bit marks (`DotMark`) in `runtime/own_colors.h`; `DS_WIDE_PAINT=0`;
+`tests/paints.c`, `tests/vga_inks.c`. [How it works](docs/WIDE-SCREENS.md#any-picture-in-more-colors-2026-12-30).
+
 ## 0.3.5 alpha (not released yet; for Obsidian Edition 3.0.5)
 
 **The guides put your saves first** (issue 510). The player's guide opens with a backup and three warnings: copy `cloud_saves` too, don't save over a
