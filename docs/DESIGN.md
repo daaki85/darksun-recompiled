@@ -168,7 +168,7 @@ against the player's helper and keeps what still matches (`entries=carried`); on
 that held every routine a full convergence found. A run that still reaches a routine the build
 missed adds it to `misses.txt`, and the next start, seeing more there than `built-from.txt`
 counted (`misses=`), builds again with it (the lists of the same helper kept whole). With nothing
-to carry (no nasm, no helper source) the builder warns, and the program shows **Built, with a gap**.
+to carry (no nasm, no helper source) the builder warns, and the program shows **The game may stop partway**.
 
 ### Both games for the mod
 

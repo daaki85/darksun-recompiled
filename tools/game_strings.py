@@ -282,7 +282,7 @@ class Game:
         if reads:
             doubts.append(f'read in place by {len(reads)} instruction{"s" if len(reads) > 1 else ""} '
                           f'({", ".join(f"{x:05X}" for x in reads[:4])}{", ..." if len(reads) > 4 else ""}): '
-                          f'if those are the string\'s, they show the English')
+                          f'if they read this string, they show the English')
         w, seg = struct.pack('<H', off), struct.pack('<H', self.dseg)
         mem, lim = bytes(self.mem), len(self.mem) - 4
         p = mem.find(w)
@@ -335,7 +335,7 @@ def apply(build, path, log=None):
             continue
         for off in offs:
             if off in done:
-                report.append(f'{what} at {off:04X}: already translated by line {done[off]}, left as that')
+                report.append(f'{what} at {off:04X}: already translated by line {done[off]}, whose text stays')
                 continue
             done[off] = n
             old = len(bytes(mem[dg + off:dg + g.bss]).split(b'\0')[0])
@@ -356,7 +356,7 @@ def apply(build, path, log=None):
     need = sum(len(new) + 1 for _, new, _ in moves)
     need = (need + 15) & ~15
     if need > g.room():
-        raise StringsError(f'the longer strings need {need} bytes, and DGROUP has room for {g.room()}')
+        raise StringsError(f'the longer strings need {need} bytes, but the game has room for only {g.room()}')
     for off, old, new in writes:
         mem[dg + off:dg + off + old + 1] = new + b'\0' * (old + 1 - len(new))
     at = g.end
