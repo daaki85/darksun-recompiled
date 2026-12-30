@@ -104,9 +104,15 @@ static void look(LightSight *s)
         if (px < 0 || py < 0 || (px-s->x)*(px-s->x) + (py-s->y)*(py-s->y) > (s->reach+8)*(s->reach+8)) continue;
         s->see[j][i] = s->beside[j][i] = reaches(from, px, py, TALL);
         if (r >= WALLS_ROWS || c >= WALLS_COLUMNS) continue;
+        int left, right, step_down = r;         /* (a doorway's floor is as light as the ground before it: no patch on its step) */
+        while (step_down < r+TALL && step_down < WALLS_ROWS && doorway(c, step_down, &left, &right)) step_down++;
+        if (step_down > r) {
+            uint8_t before = reaches(from, px, step_down*WALLS_SQUARE + 1, TALL);
+            if (before > s->see[j][i]) s->see[j][i] = before;
+        }
         enum { LOW = 2, HIGH = 5 };             /* (how many squares below a dot over a doorway the doorway is; one inside the house may lie nearer) */
         s->over[j][i] = s->see[j][i];
-        for (int k = HIGH, left, right; k >= LOW; k--) if (r+k < WALLS_ROWS && doorway_by(px, 2*SIGHT_CELL, r+k, &left, &right)) {
+        for (int k = HIGH; k >= LOW; k--) if (r+k < WALLS_ROWS && doorway_by(px, 2*SIGHT_CELL, r+k, &left, &right)) {
             uint8_t a = reaches(from, left*WALLS_SQUARE + WALLS_SQUARE/2, (r+k)*WALLS_SQUARE, TALL), b = reaches(from, right*WALLS_SQUARE + WALLS_SQUARE/2, (r+k)*WALLS_SQUARE, TALL);
             s->over[j][i] = a < b ? a : b;
             break;
@@ -155,8 +161,11 @@ const LightSight *walls_sight(int x, int y, int reach)
     static LightSight kept[SIGHTS_MOST], shown[SIGHTS_MOST];
     static int next, next_shown;
     if (reach > SIGHT_REACH) reach = SIGHT_REACH;
-    /* (a flame on a wall burns before it) */
-    for (int n = 0; n < 6 && wall_at(x/WALLS_SQUARE, y/WALLS_SQUARE); n++) y = (y/WALLS_SQUARE+1)*WALLS_SQUARE + WALLS_SQUARE/2;
+    /* (a flame on a wall burns before it, a square and a half out: worldlights.py's sees has the same) */
+    if (wall_at(x/WALLS_SQUARE, y/WALLS_SQUARE)) {
+        for (int n = 0; n < 6 && wall_at(x/WALLS_SQUARE, y/WALLS_SQUARE); n++) y = (y/WALLS_SQUARE+1)*WALLS_SQUARE + WALLS_SQUARE/2;
+        if (!wall_at(x/WALLS_SQUARE, y/WALLS_SQUARE+1)) y += WALLS_SQUARE;
+    }
     LightSight *s = NULL;
     for (int i = 0; i < SIGHTS_MOST && !s; i++)
         if (kept[i].walls == walls && kept[i].reach == reach && kept[i].x == x && kept[i].y == y) s = &kept[i];
