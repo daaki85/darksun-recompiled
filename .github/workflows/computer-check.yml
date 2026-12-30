@@ -1,0 +1,65 @@
+# The computer check (tests/computer_check): a small zip that a player runs on a computer somebody else looks
+# after, to learn whether it would let Recompiled run. This makes the zip and tries it on a Windows runner, as
+# a user with no administrator rights: once as Windows is, and once under AppLocker rules that refuse Python
+# and any DLL made in the folder, which the check must report as blocked. No game file is used.
+# The files are printed with their SHA-256, so that a zip made elsewhere can be compared with the one tried.
+name: computer-check
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: ['tests/computer_check/**', '.github/workflows/computer-check.yml']
+permissions:
+  contents: read
+jobs:
+  practice:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: The practice installer, by the Inno Setup that GOG's Dark Sun installers have
+        shell: pwsh
+        run: |
+          choco install innosetup --version=5.6.1 -y --no-progress --allow-downgrade --force | Select-Object -Last 5
+          $iscc = 'C:\Program Files (x86)\Inno Setup 5\ISCC.exe'
+          & $iscc tests\computer_check\practice-installer.iss
+          if ($LASTEXITCODE) { exit 1 }
+          $f = 'tests\computer_check\files\practice-installer.exe'
+          Get-FileHash $f | Format-List
+          '=====PRACTICE-BEGIN====='
+          [Convert]::ToBase64String([IO.File]::ReadAllBytes($f), 'InsertLineBreaks')
+          '=====PRACTICE-END====='
+      - uses: actions/upload-artifact@v4
+        with: { name: practice-installer, path: tests/computer_check/files/practice-installer.exe, retention-days: 3 }
+  zip:
+    needs: practice
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: practice-installer, path: practice }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-x86-64 >/dev/null
+      - name: The folder
+        run: |
+          curl -sSLf -o r.zip https://github.com/daaki85/darksun-recompiled/releases/download/v0.3.4-alpha/darksun-recompiled-windows-x64.zip
+          curl -sSLf -o ie.zip https://github.com/dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip
+          echo "6989342c9b026a00a72a38f23b62a8e6a22cc5de69805cf47d68ac2fec993065 *ie.zip" | sha256sum -c -
+          unzip -q r.zip -d rel && unzip -q ie.zip -d ie
+          sh tests/computer_check/make_zip.sh rel/darksun-recompiled ie practice/practice-installer.exe out
+          cd out && find recompiled-test -type f | LC_ALL=C sort | xargs -d '\n' sha256sum > ../files.sha256
+          echo "all files: $(sha256sum < ../files.sha256)"; grep -E 'dsun.exe|SDL2|practice|READ-ME' ../files.sha256
+          zip -qr ../recompiled-test.zip recompiled-test; ls -l ../recompiled-test.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: recompiled-test, path: recompiled-test.zip, retention-days: 3 }
+  try:
+    needs: zip
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: recompiled-test, path: got }
+      - name: As a user with no administrator rights, then under blocking rules
+        shell: powershell
+        run: tests\computer_check\try_on_windows.ps1 got\recompiled-test.zip
