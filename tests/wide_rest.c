@@ -39,6 +39,8 @@ void wide_vga_live_inks(uint16_t *out) { memset(out, 0, 64000 * sizeof *out); }
 void wide_vga_mask(int page, uint8_t *out) { (void)page; memset(out, 0, 64000); }
 void wide_vga_page(int page, uint8_t *out) { (void)page; memset(out, 7, 64000); }
 void wide_vga_live(uint8_t *out, uint8_t *tags) { memcpy(out, live_page, 64000); memset(tags, 0, 64000); }
+static uint8_t live_burst[64000];
+void wide_vga_live_burst(uint8_t *out) { memcpy(out, live_burst, 64000); }
 void wide_vga_palette(uint32_t *out) { memset(out, 0, 256 * sizeof *out); }
 
 unsigned ravager_native_tiles;
@@ -98,6 +100,31 @@ static void status_box(void)
     assert(!box_marks() && box_under[2*320 + 28] == BOX_WORD);
     memset(box, 0, sizeof box); memset(map.ui, 0, sizeof map.ui); memset(live_page, 7, sizeof live_page);
     box_known = 0;
+}
+
+/* A blow's burst by night, over a figure: a mark whole. A number that is just what stands there, or that passes for its shade
+ * or its light by night, left a hole in the burst and in its damage. What the burst doesn't cover is compared as before. */
+static void burst_by_night(void)
+{
+    enum { X = 200, Y = 100, SKIN = 7, DARK = 57, RED = 90, SAME = 57, AS_SHADE = 58, I = Y*320 + X };
+    memset(live_page, DARK, sizeof live_page);
+    memset(map.ui, 0, sizeof map.ui);
+    for (int r = 0; r < crop_h; r++) for (int c = 0; c < crop_w; c++) { map.visible[r][c] = 1; map.world[r][c] = SKIN; lit[r][c] = DARK; marks[r][c] = 0; }
+    night = 1; soft_on = 1;
+    for (int b = 0; b < NIGHT_BANDS; b++) for (int i = 0; i < 256; i++) night_bands[b][i] = (uint8_t)(i + 50 + b);
+    live_page[I] = RED; live_page[I+1] = SAME; live_page[I+2] = AS_SHADE; live_page[I+3] = AS_SHADE;
+    memset(live_burst + I, 1, 3);
+    take_overlay();
+    assert(overlay_valid);
+    assert(overlay[I] && overlay_colour[I] == RED);
+    assert(overlay[I+1] && overlay_colour[I+1] == SAME);
+    assert(overlay[I+2] && overlay_colour[I+2] == AS_SHADE);
+    assert(!overlay[I+3] && !overlay[I+4]);
+    memset(live_burst, 0, sizeof live_burst);
+    memset(live_page, DARK, sizeof live_page);
+    take_overlay();
+    for (int i = 0; i < 5; i++) assert(!overlay[I+i]);
+    night = 0; soft_on = 0;
 }
 
 /* A blow's burst (a mark, BURST) over a figure that breathes: there at once and gone at once, though the figure's own
@@ -486,6 +513,7 @@ int main(void)
         close_view_edge();
         far_shadows();
         burst_over_breathing();
+        burst_by_night();
         area_over_breathing();
         way_a_walker_came();
         SDL_AtomicSet(&zoom_wanted, 12);

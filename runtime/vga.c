@@ -42,6 +42,10 @@ static struct { unsigned far_seg, light, ghosts, ghost_plane; int read_at; } sof
  * dot has that number. A copy inside video memory takes them along. In a pass only while it is asked for (wide_vga_ink). */
 static uint32_t live_ink[4][65536], work_ink[4][65536], latched_ink[4];     /* (the number, then 16 bits of what it is shown as) */
 static int work_inked, work_shines;
+/* The dots of a blow's burst on the game's own pages (PORT_DAMAGE_BURST), until they are drawn over. A copy inside video memory takes them along. */
+static uint8_t live_burst[4][65536], latched_burst[4];
+static int burst_on;
+void vga_burst(int on) { burst_on = on != 0; }
 static unsigned g_row_at[240];
 void vga_tag(int on)
 {
@@ -110,6 +114,7 @@ static inline void put_pixel(int p, uint16_t a, uint8_t colour, uint8_t tag)
     g_plane[p][a] = colour;
     g_tag[p][a] = tag;
     if (planes == &work) own[p][a] = wide_own_mark;
+    else live_burst[p][a] = (uint8_t)burst_on;
 }
 
 static void planar_write(uint16_t a, uint8_t val)
@@ -119,7 +124,7 @@ static void planar_write(uint16_t a, uint8_t val)
     if (wm == 1) {                                     /* latch copy */
         for (int p = 0; p < 4; p++) if (mask & (1 << p)) {
             put_pixel(p, a, g_latch[p], g_tag_on ? g_tag_on : g_latch_tag[p]);
-            if (planes == &live && !g_tag_on) live_ink[p][a] = latched_ink[p];
+            if (planes == &live && !g_tag_on) { live_ink[p][a] = latched_ink[p]; live_burst[p][a] |= latched_burst[p]; }
         }
         return;
     }
@@ -150,7 +155,7 @@ static uint8_t planar_read(uint16_t a)
 {
     if (planes == &work) soft.read_at = a;
     for (int p = 0; p < 4; p++) { g_latch[p] = g_plane[p][a]; g_latch_tag[p] = g_tag[p][a]; }
-    if (planes == &live) for (int p = 0; p < 4; p++) latched_ink[p] = live_ink[p][a];
+    if (planes == &live) for (int p = 0; p < 4; p++) { latched_ink[p] = live_ink[p][a]; latched_burst[p] = live_burst[p][a]; }
     if (g_gc[5] & 0x08) {                              /* colour compare */
         uint8_t r = 0;
         for (int bit = 0; bit < 8; bit++) {
@@ -509,6 +514,18 @@ void wide_vga_live(uint8_t *pixels, uint8_t *pointer)
             pixels[y*320 + x] = live.plane[x & 3][at];
             pointer[y*320 + x] = live.tag[x & 3][at];
         }
+    }
+}
+
+/* Which dots of the game's picture are a blow's burst. */
+void wide_vga_live_burst(uint8_t *burst)
+{
+    unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
+    unsigned pitch = g_crtc[0x13] * 2u;
+    int split = split_row();
+    for (int y = 0; y < 200; y++) {
+        unsigned row = row_address(y, start, pitch, split);
+        for (int x = 0; x < 320; x++) burst[y*320 + x] = live_burst[x & 3][(row + (unsigned)(x >> 2)) & 65535];
     }
 }
 

@@ -153,5 +153,37 @@ int main(void)
     wide_vga_live(pixels, tags);
     assert(pixels[5*320 + 7] == 99);
 
+    /* A blow's burst with its damage: its dots are known on the game's page, on a copy of it too, until they are drawn over. */
+    static uint8_t burst[64000];
+    unsigned where = 5*80 + 2, page_two = 0x4000;
+    g_seq[2] = 15; g_gc[5] = 0; g_gc[1] = 0; g_gc[3] = 0; g_gc[8] = 0xFF;
+    g_crtc[0x0C] = 0; g_crtc[0x13] = 40;
+    planar_write((uint16_t)where, 30);                      /* (the floor there) */
+    vga_burst(1);
+    planar_write((uint16_t)where, 90);
+    vga_burst(0);
+    planar_write((uint16_t)(where + 1), 30);
+    wide_vga_live_burst(burst);
+    for (int i = 0; i < 12; i++) assert(burst[5*320 + 4 + i] == (i >= 4 && i < 8));
+    g_gc[5] = 1;                                            /* (the page copied to the other one, which is shown) */
+    planar_read((uint16_t)where);
+    planar_write((uint16_t)(page_two + where), 0);
+    g_crtc[0x0C] = 0x40;
+    wide_vga_live_burst(burst);
+    assert(burst[5*320 + 8] && !burst[5*320 + 12]);
+    planar_read((uint16_t)(where + 1));                     /* (what was under it put back) */
+    planar_write((uint16_t)(page_two + where), 0);
+    wide_vga_live_burst(burst);
+    assert(!burst[5*320 + 8]);
+    /* what a map pass draws is no burst of the game's */
+    vga_burst(1);
+    wide_vga_begin();
+    g_gc[5] = 0;
+    planar_write((uint16_t)(page_two + where), 90);
+    wide_vga_end();
+    vga_burst(0);
+    wide_vga_live_burst(burst);
+    assert(!burst[5*320 + 8]);
+
     return 0;
 }
