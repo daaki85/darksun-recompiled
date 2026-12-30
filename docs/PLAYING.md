@@ -305,8 +305,8 @@ anywhere.
 
 **When it builds again.** The program asks to build a game again after some updates: of the mod, if its helper is new, or of this program, if it
 needs newer game code. For example, 0.3.0 has to build every game again that 0.2.7 or earlier built. The program also asks when the
-`DSUN.EXE` of a game without the mod has changed. To build a game again yourself, use the picker's **Rebuild**, delete the game's folder, or start `dsun --rebuild` once (for a game
-without the mod). Each way asks first.
+`DSUN.EXE` of a game without the mod has changed. To build a game again yourself, use the picker's **Rebuild**, or start
+`dsun --rebuild` once (for a game without the mod). Both ask first. You don't have to delete anything.
 
 **If a build fails** or you stop it, the game you had stays as it was, and a message tells you why. For more, look in `build.log` in the game's
 folder.
