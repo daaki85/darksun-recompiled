@@ -12,6 +12,12 @@ wide one starts afresh too. **Dev**: `shop_wipes_speech` in `runtime/wide_screen
 table, AC 9 to 3, where the power gave them AC 10. The rule is the mod's; this program needed the entry lists for its new helpers. **Dev**:
 `entries/ds1o-3dc3ee4a`, `entries/ds2o-09fbc30f`. Played in both games at 1920x1080.
 
+**The wide view never moves by itself** (both games; Daaki). It swung over whenever the party came near its edge or somebody acted out of sight. Now
+it moves only when you scroll or drag the map, press H, pick Center in the game menu or click on the area map. The party can walk out of it: H
+brings them back. A new area and a loaded game still open with the party in view. **Dev**: `place_picture`, `placed_elsewhere`,
+`wide_file_made` in `runtime/wide.c`; `tests/wide_still.c`, `tests/wide_rim_aim.c`.
+[How it works](docs/SHATTERED-LANDS-WIDE.md#the-picture-stands-still).
+
 **Every talk face and inventory painting in richer colors** (with the Obsidian Edition, the wide screen). After the nine pictures below, all the
 other talk faces and inventory paintings of both games. **Dev**: `runtime/paints.c` gives a dot the nearest color there is once all 48,640 places
 are taken; `tests/paints.c`.
