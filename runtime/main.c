@@ -591,8 +591,12 @@ static const char *pick_folder(const char *title)
 static const char *pick_installer(const char *title)
 {
     static char path[PATH_ROOM];
+    char downloads[PATH_ROOM];
+    const char *home = getenv("USERPROFILE");
     OPENFILENAMEA of = { sizeof of };
     path[0] = 0;
+    snprintf(downloads, sizeof downloads, "%s\\Downloads", home ? home : "");
+    of.lpstrInitialDir = downloads;                      /* (one that isn't there: Windows opens on Documents) */
     of.lpstrFilter = "Installers (setup_*.exe)\0setup_*.exe\0Programs (*.exe)\0*.exe\0";
     of.lpstrFile = path;
     of.nMaxFile = sizeof path;
