@@ -8,6 +8,7 @@
  * of those (255 at it), its lane (0 to 5). WATER and VIOLET: the same without lanes. SPARKS: its spark's moment, its brightness, 1 for
  * a dot the game moves. */
 #include "shines.h"
+#include "paints.h"
 #include "runtime.h"
 #include <math.h>
 #include <stdio.h>
@@ -25,7 +26,7 @@ static unsigned news;
 
 /* The kinds of dot met so far: many dots of many frames are of one kind. The game's thread adds them, the window's reads those
  * before KIND_COUNT, both under the wide lock or later than it. */
-typedef struct { uint8_t way, run, moment, length, a, b, c, own; uint16_t under; } Kind;
+typedef struct { uint8_t way, run, moment, length, a, b, c, own; uint16_t under; uint8_t number; } Kind;
 static Kind kinds[SHINE_MOST];
 static uint16_t next_kind[SHINE_MOST], first_kind[SLOTS];       /* (kinds count from 1 there) */
 static volatile unsigned kind_count;
@@ -89,14 +90,14 @@ int shines_known(int sequel, unsigned *changed)
 static int kind_of(const Kind *kind)
 {
     uint32_t h = 0;
-    const uint8_t all[10] = {kind->way, kind->run, kind->moment, kind->length, kind->a, kind->b, kind->c, kind->own,
-                             (uint8_t)kind->under, (uint8_t)(kind->under >> 8)};
-    for (int i = 0; i < 10; i++) h = (h ^ all[i]) * 16777619u;
+    const uint8_t all[11] = {kind->way, kind->run, kind->moment, kind->length, kind->a, kind->b, kind->c, kind->own,
+                             (uint8_t)kind->under, (uint8_t)(kind->under >> 8), kind->number};
+    for (int i = 0; i < 11; i++) h = (h ^ all[i]) * 16777619u;
     h = (h ^ h >> 13) % SLOTS;
     for (unsigned k = first_kind[h]; k; k = next_kind[k-1]) {
         const Kind *is = &kinds[k-1];
         if (is->way == kind->way && is->run == kind->run && is->moment == kind->moment && is->length == kind->length && is->a == kind->a &&
-            is->b == kind->b && is->c == kind->c && is->own == kind->own && is->under == kind->under) return (int)k-1;
+            is->b == kind->b && is->c == kind->c && is->own == kind->own && is->under == kind->under && is->number == kind->number) return (int)k-1;
     }
     unsigned k = kind_count;
     if (k == SHINE_MOST) return -1;
@@ -120,7 +121,8 @@ int shines_ink(const uint8_t *pixels, unsigned w, unsigned h, const uint8_t *own
             if (at >= w*h || !pixels[at]) continue;
             /* (under a dot the game moves: what the Loader says; under another: itself) */
             unsigned moved = d[5] != pixels[at], mine = d[6] ? d[6] : !moved && own ? own[at] : 0;
-            Kind kind = {r->way, r->run, r->moment, r->length, d[2], d[3], d[4], (uint8_t)mine, (uint16_t)(mine ? OWN_FIRST + mine : d[5])};
+            Kind kind = {r->way, r->run, r->moment, r->length, d[2], d[3], d[4], (uint8_t)mine, (uint16_t)(mine ? OWN_FIRST + mine : d[5]), 0};
+            if (ink[at] >= PAINT_FIRST) { kind.own = 0; kind.under = ink[at]; kind.number = d[5]; }
             int k = kind_of(&kind);
             if (k >= 0) ink[at] = (uint16_t)(SHINE_FIRST + k);
         }
@@ -129,10 +131,12 @@ int shines_ink(const uint8_t *pixels, unsigned w, unsigned h, const uint8_t *own
     return any;
 }
 
-uint32_t shine_mark(unsigned kind)
+DotMark shine_mark(unsigned kind)
 {
     unsigned under = kinds[kind].under;
-    return MARK_SHINE | kind << SHINE_AT | (under >= OWN_FIRST ? OWN_NUMBER : OWN_AREA) | (under & 255);
+    DotMark mark = MARK_SHINE | (DotMark)kind << SHINE_AT;
+    if (under >= PAINT_FIRST) return mark | OWN_AREA | kinds[kind].number | (DotMark)under << MARK_PAINT;
+    return mark | (under >= OWN_FIRST ? OWN_NUMBER : OWN_AREA) | (under & 255);
 }
 
 /* ---- the colors at a moment ---- */
@@ -241,5 +245,5 @@ void shines_now(const uint32_t *pal, uint64_t now)
 
 void shines_window(uint32_t *pal)
 {
-    for (unsigned k = 0, n = kind_count; k < n; k++) pal[SHINE_FIRST + k] = color_mix(pal[kinds[k].under], shine_color[k], shine_part[k]);
+    for (unsigned k = 0, n = kind_count; k < n; k++) pal[SHINE_FIRST + k] = color_mix(pal[kinds[k].under >= PAINT_FIRST && PAINT_IS(kinds[k].under) & PAINT_OFF ? kinds[k].number : kinds[k].under], shine_color[k], shine_part[k]);
 }

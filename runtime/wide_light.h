@@ -36,9 +36,12 @@ static inline LightRecord light_record(const uint8_t *at)
 
 /* The light's own table: rows of colors, by code, for one palette: the area's 256, the pictures' own and the area's
  * lifted (own_colors.h), and what dust goes toward (wide_soft.h). */
-enum { LIGHT_COLORS = 769 };
+enum { LIGHT_COLORS = 769,
+       LIGHT_IS = LIGHT_COLORS, LIGHT_KEEPS = LIGHT_IS + 3, LIGHT_ROW = LIGHT_KEEPS + 8 };
+/* (after its colors a row has the light itself, red, green and blue as floats, 0 by day, and a bit for each of the area's numbers that shines by
+ * itself in it: what a painted dot's color is worked out with) */
 typedef struct {
-    uint32_t row[LIGHT_CODES][LIGHT_COLORS], pal[LIGHT_COLORS];
+    uint32_t row[LIGHT_CODES][LIGHT_ROW], pal[LIGHT_COLORS];
     uint16_t made[LIGHT_CODES], stamp;
     float hour[3];
     int sequel, cool;                   /* (cool 0: the blue-white light adds nothing, as by day) */
@@ -104,10 +107,27 @@ static inline uint32_t light_color(uint32_t color, const float light[3])
     return out;
 }
 
+static inline int light_kept(const LightRows *l, int i, int code) { return l->keeps[i] == 1 || (l->keeps[i] == 2 && code < LIGHT_DARK); }
 /* Number I's color in CODE's light, which is LIGHT. */
 static inline uint32_t light_one(const LightRows *l, int i, int code, const float light[3])
 {
-    return l->keeps[i] == 1 || (l->keeps[i] == 2 && code < LIGHT_DARK) ? l->pal[i] : light_color(l->pal[i], light);
+    return light_kept(l, i, code) ? l->pal[i] : light_color(l->pal[i], light);
+}
+/* What a row says of its light to painted dots. */
+static inline void light_tells(const LightRows *l, int code, const float light[3], uint32_t row[LIGHT_ROW])
+{
+    memcpy(row + LIGHT_IS, light, 3*sizeof *light);
+    memset(row + LIGHT_KEEPS, 0, 8*sizeof *row);
+    for (int i = 0; i < 256; i++) if (light_kept(l, i, code)) row[LIGHT_KEEPS + (i >> 5)] |= 1u << (i & 31);
+}
+/* COLOR, that of a dot painted over NUMBER, in ROW's light. */
+static inline uint32_t light_painted(const uint32_t *row, uint32_t color, unsigned number)
+{
+    if (!row[LIGHT_IS]) return color;
+    if (!(number & 256) && row[LIGHT_KEEPS + (number >> 5 & 7)] >> (number & 31) & 1) return color;
+    float light[3];
+    memcpy(light, row + LIGHT_IS, sizeof light);
+    return light_color(color, light);
 }
 
 /* The palette and the hour the rows are asked for next. */
@@ -149,6 +169,7 @@ static inline const uint32_t *light_row(LightRows *l, int code)
     light_of(l, code, light);
     for (int i = 0; i < LIGHT_COLORS; i++)
         row[i] = light_one(l, i, code, light);
+    light_tells(l, code, light, row);
     l->made[code] = l->stamp;
     return row;
 }

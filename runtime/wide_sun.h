@@ -11,6 +11,7 @@
 #define WIDE_SUN_H
 #include <stdint.h>
 #include <string.h>
+#include "own_colors.h"
 #include "wide_things.h"
 
 enum { SUN_W = 2048, SUN_H = 1568, SUN_SQUARE = 16, SUN_OBJECTS = 32768 };
@@ -64,7 +65,7 @@ void sun_cast(SunMap *m, Things g, SunNow now);
 /* A figure's shadow into a view's OUT (320 by 200, its corner at LEFT, TOP), from its kept outline (wide_shadows.h's SLOT), drawn at X, Y. */
 void sun_figure(uint8_t *out, const uint8_t *slot, int x, int y, int mirrored, float lean, int left, int top);
 /* A view's floor at LEFT, TOP: the shade in its MARKS and NUMBERS taken off where the sky is, and the hour's put there: STILL's and FIGURES'. */
-int sun_floor(const SunMap *m, uint32_t *marks, const uint8_t *numbers, const uint8_t *figures, SunNow now, int left, int top);
+int sun_floor(const SunMap *m, DotMark *marks, const uint8_t *numbers, const uint8_t *figures, SunNow now, int left, int top);
 
 static inline int sun_sky(const SunMap *m, int x, int y)
 {

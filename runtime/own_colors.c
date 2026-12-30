@@ -132,7 +132,14 @@ static int remembered(unsigned at, uint8_t number)
     return number;
 }
 
-int own_ink(unsigned at, uint8_t number) { return strange || at >= SCREEN ? number : remembered(at, number); }
+/* INK as it can be shown now: where the colors on the screen are not the ones it was made for it is NUMBER. */
+static int here(int ink, uint8_t number)
+{
+    if (ink >= PAINT_FIRST) return PAINT_IS(ink) & PAINT_OFF || (strange && !(PAINT_IS(ink) & PAINT_SCENE)) ? number : ink;
+    return strange ? number : ink;
+}
+
+int own_ink(unsigned at, uint8_t number) { return at >= SCREEN ? number : here(remembered(at, number), number); }
 
 static Picture *picture_of(const uint8_t *picture)
 {
@@ -165,7 +172,7 @@ static int ink_in(const Picture *p, unsigned at, uint8_t number)
 
 int own_ink_in(const uint8_t *picture, unsigned at)
 {
-    return strange || at >= SCREEN ? picture[at] : ink_in(picture_of(picture), at, picture[at]);
+    return at >= SCREEN ? picture[at] : here(ink_in(picture_of(picture), at, picture[at]), picture[at]);
 }
 
 void own_keep(uint8_t *kept_as, const uint8_t *picture)
@@ -183,19 +190,23 @@ void own_keep(uint8_t *kept_as, const uint8_t *picture)
 
 int own_ink_now(unsigned at, uint8_t number)
 {
-    return !strange && at < SCREEN && shown_ink[at] && shown_number[at] == number ? shown_ink[at] : number;
+    return at < SCREEN && shown_ink[at] && shown_number[at] == number ? here(shown_ink[at], number) : number;
 }
 
 int own_art_ink(const uint8_t *pixels, unsigned w, unsigned h, unsigned at)
 {
-    static struct { const uint8_t *pixels, *own; unsigned w, h, news; } arts[ARTS];
+    static struct { const uint8_t *pixels; uint16_t *ink; unsigned w, h, news, painted; } arts[ARTS];
     int k = 0;
     while (k < ARTS-1 && arts[k].pixels && (arts[k].pixels != pixels || arts[k].w != w || arts[k].h != h)) k++;
-    if (arts[k].pixels != pixels || arts[k].w != w || arts[k].h != h || arts[k].news != news) {
-        arts[k].pixels = pixels; arts[k].w = w; arts[k].h = h; arts[k].news = news;
-        arts[k].own = have ? own_frame(pixels, w, h) : NULL;
+    if (arts[k].pixels != pixels || arts[k].w != w || arts[k].h != h || arts[k].news != news || arts[k].painted != paint_news) {
+        const uint8_t *own = have ? own_frame(pixels, w, h) : NULL;
+        arts[k].pixels = pixels; arts[k].w = w; arts[k].h = h; arts[k].news = news; arts[k].painted = paint_news;
+        free(arts[k].ink);
+        arts[k].ink = own || paint_news ? calloc((size_t)w*h, sizeof *arts[k].ink) : NULL;
+        for (unsigned i = 0; own && arts[k].ink && i < w*h; i++) arts[k].ink[i] = own[i] ? (uint16_t)(OWN_FIRST + own[i]) : 0;
+        if (paint_news && arts[k].ink && !paints_ink(pixels, w, h, arts[k].ink) && !own) { free(arts[k].ink); arts[k].ink = NULL; }
     }
-    return !strange && arts[k].own && arts[k].own[at] ? OWN_FIRST + arts[k].own[at] : pixels[at];
+    return arts[k].ink && arts[k].ink[at] ? here(arts[k].ink[at], pixels[at]) : pixels[at];
 }
 
 void own_shown(const uint8_t *pixels, const uint16_t *inks, int live)

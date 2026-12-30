@@ -7,10 +7,14 @@
 #include <stdint.h>
 #include <stddef.h>
 
-/* A dot's mark on the wide map (32 bits): with OWN_NUMBER the low byte is its number in the pictures' own palette, with OWN_AREA the
+/* A dot's mark on the wide map (64 bits): with OWN_NUMBER the low byte is its number in the pictures' own palette, with OWN_AREA the
  * area's number it had before shade, dust or a see-through figure changed it (wide_soft.h, which has the other bits); neither: the
  * area's color, as drawn. OWN_FIGURE: a person or a creature stands there. Shown, an own number counts from 256, after the area's, and the
- * area's own from 512 on where the map is lighter (wide_lift.h). */
+ * area's own from 512 on where the map is lighter (wide_lift.h). The upper half is for painted pictures (paints.h): from bit MARK_PAINT on the ink of a
+ * dot that has more colors than the palette, from MARK_GHOST on that of a see-through figure's over it (0: none). Beside it stands
+ * the number the dot was painted over, as OWN_AREA's: what goes by numbers goes on by that one. */
+typedef uint64_t DotMark;
+enum { MARK_PAINT = 32, MARK_GHOST = 48 };
 enum { OWN_NUMBER = 0x100, OWN_AREA = 0x200, /* 0x4000: MARK_SHINE (shines.h) */ OWN_FIGURE = 0x8000, OWN_FIRST = 256, LIFT_FIRST = 512, OWN_ALL = 768 };
 
 /* A number that changes when the running game's file (SEQUEL: Wake of the Ravager's two) has gained frames; it is looked at four times a

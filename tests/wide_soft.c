@@ -24,7 +24,7 @@ static void colors(void)
     row[10] = 0xFFC86432; row[20] = 0xFF204060; row[300] = 0xFF00FF00; row[SOFT_WHITE] = 0xFFFFFFFF;
     soft_steps(1);
     assert(soft_color(row, 10) == row[10]);
-    uint32_t m = soft_shaded(0, 10), shade = soft_color(row, (m & 255) + (m & SOFT_ALL));
+    DotMark m = soft_shaded(0, 10); uint32_t shade = soft_color(row, (m & 255) + (m & SOFT_ALL));
     assert((m & OWN_AREA) && (m & 255) == 10);
     for (int k = 0; k < 3; k++) assert(abs(part(shade, k) - part(row[10], k)*74/100) <= 1);
     /* Shattered Lands' own shade is warm */
@@ -34,13 +34,13 @@ static void colors(void)
     /* dust goes toward white, further the more of it there is, and has an end */
     int last = part(row[10], 2);
     for (int i = 1; i <= 5; i++) {
-        uint32_t d = soft_dusted(0, 10, (unsigned)i);
+        DotMark d = soft_dusted(0, 10, (unsigned)i);
         int now = part(soft_color(row, (d & 255) + (d & SOFT_ALL)), 2);
         assert(now >= last && now < 255 && (i > 3 || now > last));
         last = now;
     }
     /* a figure half over a shaded dot: half of each; its own colors too; the number under it stays the first one's */
-    uint32_t g = soft_ghosted(m, 99, 300), both = soft_color(row, (g & 255) + (g & SOFT_ALL));
+    DotMark g = soft_ghosted(m, 99, 300); uint32_t both = soft_color(row, (g & 255) + (g & SOFT_ALL));
     assert((g & 255) == 10 && part(both, 0) == part(shade, 0)/2 && abs(part(both, 1) - (part(shade, 1) + 255)/2) <= 1);
     g = soft_ghosted(g, 98, 20);
     assert((g >> GHOST_AT) == 20 && (g & 255) == 10);
@@ -51,7 +51,7 @@ static void colors(void)
 
 static void floors(void)
 {
-    static uint32_t marks[64000];
+    static DotMark marks[64000];
     static uint8_t numbers[64000], takes[256];
     memset(numbers, 10, sizeof numbers);
     takes[10] = 1;
@@ -89,7 +89,7 @@ static void others(void)
     assert(!soft_only(&p, 0, 10, 20, NULL, 0) && soft_only(&p, 0, 10, 109, NULL, 0));
 }
 
-static uint32_t mark_at(int x, int y) { return own[x & 3][(PAGE - 0xA000)*16 + y*80 + (x >> 2)]; }
+static DotMark mark_at(int x, int y) { return own[x & 3][(PAGE - 0xA000)*16 + y*80 + (x >> 2)]; }
 /* The helper's way: this plane alone, a read, a write at the same place. */
 static void change(int x, int y, uint8_t to)
 {

@@ -9,7 +9,7 @@ static uint32_t pal[LIGHT_COLORS];
 
 enum { WIDE = 200 };
 static uint8_t number[WIDE], visible[WIDE];
-static uint32_t mark[WIDE];
+static DotMark mark[WIDE];
 static uint16_t light[WIDE];
 static GlowDot glow[WIDE];
 static LightAim aim[WIDE];
