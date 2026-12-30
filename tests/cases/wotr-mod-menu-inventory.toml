@@ -1,0 +1,10 @@
+# Wake of the Ravager's inventory opened from the main menu, as sl-mod-menu-inventory.toml.
+game = "ds2o"
+seconds = 58
+input = "6:key=LSHIFT/500 10:key=LSHIFT/500 14:key=LSHIFT/500 18:key=LSHIFT/500 24:move=160,92 25:click=160,92 28:rclick=70,56 30:move=110,67 31:click=110,67 35:move=66,164 36:click=66,164 39:widemove=535,900 40:wideclick=535,900 50:widemove=1545,935 51:wideclick=1545,935"
+screen = [
+  { at = 47, ref = "wide", min_colours = 60, tolerance = 0.08 },
+  { at = 56, ref = "menu", min_colours = 40, tolerance = 0.08 },
+]
+keeps = ["CHARSAVE.GFF"]
+env = { DS_WIDE = "1" }
