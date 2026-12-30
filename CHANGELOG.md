@@ -2,6 +2,18 @@
 
 What changed, newest first. The dates are the commits'.
 
+## 0.3.6 alpha (unreleased; for Obsidian Edition 3.0.6)
+
+**Every miss and every hit shows over its figure** (both games with the Obsidian Edition). The texts rise and
+fade, in letters that stay large when the view is zoomed out. Before, three misses at one figure read as one, and the damage was gone with the
+game's red burst. **Dev**: `keep_moving` and `place_moving` in `runtime/fight_text.c`, by a mark the Loader puts in a text's slot;
+`tests/fight_text.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#the-texts-over-figures).
+
+**The combat log and the names over things in full color** (both games with the Obsidian Edition). They took the nearest of the area's 256
+colors, so in Wake of the Ravager the log's grey stone was purple in some areas and its lines had other colors than in Shattered Lands. Now
+both games show the same. **Dev**: `runtime/panel_colors.h`, `panel_colors_start` in `runtime/panel.c`, `standing_full` in
+`runtime/fight_text.c`; `DS_LOG_COLORS=0`; `tests/panel_colors.c`, `tests/fight_text.c`.
+
 ## 0.3.5 alpha (30 December 2026; for Obsidian Edition 3.0.5)
 
 **No KITS through a closing WEAPONS window** (both games, the wide screen). As the window of the creation board closed with EXIT, a slow computer showed KITS and

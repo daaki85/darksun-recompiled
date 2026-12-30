@@ -13,6 +13,7 @@ static unsigned draws, lookups;
 int recomp_mem_read8(CPU *c, uint32_t addr, uint8_t *out) { return 0; }
 int panel_host(void) { return 1; }
 int panel_picture(int h, const uint8_t **p, int *x, int *y, int *w, int *n) { return 0; }
+void panel_colors(PanelColors *c) { c->count = 0; }
 static void guest_entry(CPU *c) {}
 static recomp_fn guest_routine = guest_entry;
 recomp_fn dispatch_lookup(unsigned address) { lookups++; return guest_routine; }

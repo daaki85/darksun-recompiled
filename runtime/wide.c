@@ -1626,6 +1626,7 @@ static struct {
     uint8_t pixels[64000], tags[64000], panel[64000];
     uint32_t palette[256];
     int screen, region, camera_x, camera_y, pw, ph, log_left;
+    PanelColors log_colors;      /* (its numbers' colors: panel_colors.h) */
     WidePointer pointer;
     FightTexts texts;            /* the names floating over figures (fight_text.c) */
     struct { Box box; uint16_t ms; } eased[RAV_THINGS_MAX+AREAS_MOST];     /* (0 ms: a figure on its way or a spell's area, whose dots change at once) */
@@ -1798,10 +1799,13 @@ static void publish_picture(CPU *cpu)
     int x, y;
     picture.pw = picture.ph = 0;
     picture.log_left = log_left;
-    if (panel_picture(200, &pic, &x, &y, &picture.pw, &picture.ph))
+    if (panel_picture(200, &pic, &x, &y, &picture.pw, &picture.ph)) {
         memcpy(picture.panel, pic, picture.pw * picture.ph);
-    fight_text_read(cpu, things(cpu), fight_on(), &picture.texts);
-    if (picture.screen != 1) memset(&picture.texts, 0, sizeof picture.texts);
+        panel_colors(&picture.log_colors);
+    }
+    /* (under a window none is read: a cure's, cast from the USE screen, waits in its slot for the map) */
+    if (picture.screen == 1) fight_text_read(cpu, things(cpu), fight_on(), &picture.texts);
+    else memset(&picture.texts, 0, sizeof picture.texts);
 }
 
 static void draw_ui(CPU *cpu, int x, int y, int page)
@@ -3225,6 +3229,7 @@ static void draw_fallback(uint32_t *rgba, const uint32_t *pal, const uint8_t *li
 static struct {
     int w, h, x;                    /* (X: its left on the canvas) */
     uint8_t pixels[320*200];
+    PanelColors colors;
 } display_panel;
 
 static void select_panel(int on_map)
@@ -3233,6 +3238,7 @@ static void select_panel(int on_map)
     display_panel.h = on_map ? picture.ph : 0;
     display_panel.x = panel_x(display_panel.w, picture.log_left);
     memcpy(display_panel.pixels, picture.panel, display_panel.w * display_panel.h);
+    display_panel.colors = picture.log_colors;
 }
 
 /* Expand one planar row at a time, anchored to the canvas at every zoom. */
@@ -3240,11 +3246,13 @@ static void draw_panel(uint32_t *rgba)
 {
     int w = display_panel.w, h = display_panel.h;
     if (!w || !h) return;
+    uint32_t colors[256];
+    panel_colors_now(&display_panel.colors, report_palette, colors);
     for (int y = 0; y < h; y++) {
         const uint8_t *src = display_panel.pixels + y*w;
         uint32_t *row = rgba + (WIDE_OUTPUT_H - 5*(h-y))*WIDE_OUTPUT_W + display_panel.x;
         for (int x = 0; x < w; x++) {
-            uint32_t colour = report_palette[src[(x%4)*(w/4) + x/4]];
+            uint32_t colour = colors[src[(x%4)*(w/4) + x/4]];
             for (int i = 0; i < 5; i++) row[5*x+i] = colour;
         }
         for (int i = 1; i < 5; i++) memcpy(row + i*WIDE_OUTPUT_W, row, 5*w*sizeof *row);
@@ -3275,20 +3283,18 @@ static int interface_boxes(TextBox *out, int most)
 }
 
 /* The names over figures, last of all but the log and the pointer: with the map under them as it glides. */
-static TextBox text_place[TEXT_SLOTS];      /* (where the wide picture last had them: wide_rim_click) */
+static TextBox text_place[TEXT_MOST];      /* (where the wide picture last had them: wide_rim_click) */
 static void draw_texts(uint32_t *rgba, const uint32_t *pal, int gx, int gy)
 {
-    int any = 0;
     memset(text_place, 0, sizeof text_place);
-    for (int i = 0; i < TEXT_SLOTS; i++) any |= picture.texts.slot[i].number;
-    if (!any) return;
-    TextBox keep_off[TEXT_KEEP_OFF], place[TEXT_SLOTS];
+    if (!fight_text_any(&picture.texts)) return;
+    TextBox keep_off[TEXT_KEEP_OFF], place[TEXT_MOST];
     int n = 0;
     if (display_panel.w && display_panel.h)
         keep_off[n++] = (TextBox){display_panel.x, WIDE_OUTPUT_H - 5*display_panel.h,
                                   display_panel.x + 5*display_panel.w, WIDE_OUTPUT_H};
     n += interface_boxes(keep_off + n, TEXT_KEEP_OFF - n);
-    int scale = (zoom + 2) / 4;
+    TextScale scale = fight_text_scale(zoom);
     fight_text_place(&picture.texts, (TextView){world_left*64 - gx, world_top*64 - gy, zoom}, scale,
                      WIDE_OUTPUT_W, WIDE_OUTPUT_H, keep_off, n, place);
     fight_text_draw(&picture.texts, place, scale, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, NULL);
@@ -3303,14 +3309,15 @@ void wide_texts_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal)
     enum { BOXES = 40 };                                /* (the game's boxes at the top of its screen, in a fight) */
     static FightTexts texts;
     if (lock || !ds || !g_cpu) return;
-    fight_text_read(g_cpu, things(g_cpu), fight_on(), &texts);
     if (mem_read16(g_cpu, ds, screen_offset) != 1) return;
+    fight_text_read(g_cpu, things(g_cpu), fight_on(), &texts);
     const uint8_t *pic;
-    TextBox keep_off[2] = {{0, 0, w, BOXES}}, place[TEXT_SLOTS];
+    TextBox keep_off[2] = {{0, 0, w, BOXES}}, place[TEXT_MOST];
+    TextScale scale = {1, 1, 1};                        /* (the game's own dots) */
     int x, y, pw, ph, n = 1;
     if (panel_picture(h, &pic, &x, &y, &pw, &ph)) keep_off[n++] = (TextBox){x, y, x+pw, y+ph};
-    fight_text_place(&texts, (TextView){flipped.x*64, flipped.y*64, 4}, 1, w, h, keep_off, n, place);
-    fight_text_draw(&texts, place, 1, rgba, w, h, pal, on_pointer);
+    fight_text_place(&texts, (TextView){flipped.x*64, flipped.y*64, 4}, scale, w, h, keep_off, n, place);
+    fight_text_draw(&texts, place, scale, rgba, w, h, pal, on_pointer);
 }
 
 /* The view moved after the last picture without a window (a click while the map scrolled): the map a window
@@ -3521,10 +3528,11 @@ static int wide_background(uint32_t *rgba, int window)
         } else {
             draw_fallback(rgba, pal, live);
             if (screen==1) {        /* (the map's small picture, till the wide one is drawn) */
-                TextBox place[TEXT_SLOTS];
+                TextBox place[TEXT_MOST];
+                TextScale scale = fight_text_scale(fallback_q);
                 TextView view = {picture.camera_x*64 - fallback_left*256/fallback_q, picture.camera_y*64 - fallback_top*256/fallback_q, fallback_q};
-                fight_text_place(&picture.texts, view, (fallback_q+2)/4, WIDE_OUTPUT_W, WIDE_OUTPUT_H, NULL, 0, place);
-                fight_text_draw(&picture.texts, place, (fallback_q+2)/4, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, NULL);
+                fight_text_place(&picture.texts, view, scale, WIDE_OUTPUT_W, WIDE_OUTPUT_H, NULL, 0, place);
+                fight_text_draw(&picture.texts, place, scale, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, NULL);
             }
             scale = fallback_q >= 18 ? 5 : fallback_q/4;
             if (!mouse_known) {

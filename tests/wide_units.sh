@@ -28,6 +28,8 @@ cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I
 (cd "$out" && ./shines)
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/paints" tests/paints.c runtime/shines.c runtime/paints.c runtime/own_colors.c -lm
 (cd "$out" && ./paints)
+cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/panel_colors" tests/panel_colors.c -lm
+(cd "$out" && ./panel_colors)
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -o "$out/wide_light" tests/wide_light.c
 "$out/wide_light"
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -o "$out/wide_glow" tests/wide_glow.c -lm

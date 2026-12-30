@@ -509,6 +509,11 @@ which a wider map can later be drawn.
   stays over the panel. That is the 4:3 view's way. The wide view draws the panel and then the
   pointer on the window's canvas just before it is shown, and puts the map back under both after
   ([the combat log's layer](SHATTERED-LANDS-WIDE.md), [the pointer layer](WIDE-SCREENS.md#the-pointer-layer)).
+- The panel's colors are in full, the same in both games (`runtime/panel_colors.h`, 2026-12-30). The Loader's `LOGCOLOR.DAT` on drive D:
+  has red, green and blue for each of 24 numbers; `panel_colors_start` reads it as the game starts and leaves `LOG1` in the BIOS's free
+  bytes, and the Loader then draws its picture in those numbers and sets the byte after. A fade is told from the area's palette as the
+  helper last read it. Without the file, or with an older Loader, the numbers are the palette's. `DS_LOG_COLORS=0` does the same.
+  `tests/panel_colors.c`.
 - `DS_HOST_PANEL=0` leaves the panel to the helper, as under DOS.
 
 ### Wake of the Ravager with the mod (`ds2o`)
