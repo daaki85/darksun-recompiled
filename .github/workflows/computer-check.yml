@@ -43,6 +43,7 @@ jobs:
       - name: The folder
         run: |
           curl -sSLf -o r.zip https://github.com/daaki85/darksun-recompiled/releases/download/v0.3.4-alpha/darksun-recompiled-windows-x64.zip
+          echo "f878bf7a40bf43ee7a7edb61c03916d89b02b84e66d40c884237ca10f4ca59ec *r.zip" | sha256sum -c -
           curl -sSLf -o ie.zip https://github.com/dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip
           echo "6989342c9b026a00a72a38f23b62a8e6a22cc5de69805cf47d68ac2fec993065 *ie.zip" | sha256sum -c -
           unzip -q r.zip -d rel && unzip -q ie.zip -d ie
