@@ -34,6 +34,8 @@ int wide_screen_inventory(void);
 int wide_screen_open(void);
 int wide_screen_filling(const uint8_t *live, uint64_t now);
 int wide_screen_lifting(const uint8_t *live, uint64_t now);
+int wide_screen_talk(void);
+int wide_screen_answering(uint64_t now);
 int wide_screen_plain(void);     /* one of the games' other windows, in its stock place at 5x */
 int wide_talk_press(int x, int y);       /* a left click in a talk (wide_screens.c), under the lock */
 int wide_talk_key(int step);

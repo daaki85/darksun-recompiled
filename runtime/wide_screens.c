@@ -17,6 +17,9 @@ static char speech_text[2048], choices[5][52], reply_title[52];
 /* (the middle row of each of the game's own reply lines, in its picture, at the last drawing) */
 static int reply_rows[6], reply_row_count;
 static unsigned nchoices;
+static unsigned speeches,answered;      /* speeches begun, and the one the replies on show belong to */
+static unsigned reply_count;            /* the game's replies when last read, */
+static uint64_t reply_count_since;      /*   and since when there are so many */
 static unsigned replies_window;     /* the reply box up at the last look, 0 for none */
 static int fresh_speech=1;
 typedef struct { unsigned id; PanelRect box; } Window;
@@ -846,8 +849,16 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     unsigned n=mem_read16(cpu,ds,head-2);
     Window w={0},parent={0};
     if (n<1 || n>64 || !get_window(cpu,ptr,&w,&ptr)) { replies_window=0; return; }
+    unsigned parent_ptr=ptr;
+    if (n>1 && !get_window(cpu,ptr,&parent,&ptr)) { replies_window=0; return; }
+    /* (the speech's box is put before its replies' for the moment its words are drawn: both are still up. Taken for a
+     * speech alone, the replies went, and came back a second later as a box that waits to be drawn) */
+    if (speaker(w.id) && replies(parent.id)) {
+        Window speech=w;
+        w=parent; parent=speech;
+        top_ptr=parent_ptr;
+    }
     if (!replies(w.id)) replies_window=0;
-    if (n>1 && !get_window(cpu,ptr,&parent,&ptr)) return;
     /* (a window's way out: the games put the map's before it on their list, and then take it off. The whole screen was taken
      * for a window in that moment, and the map's menu button stood bright over the dimmed map) */
     if (n>1 && w.id==(ravager?MAP_WINDOW_WAKE:MAP_WINDOW)) { replies_window=0; return; }
@@ -863,7 +874,8 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
             unsigned first=mem_read8(cpu,ds,at), count=mem_read8(cpu,ds,at+1);
             /* (a reply picked: the game's list is empty at once, and its box can stay up with the replies in it, as when a
              * script ends there. They were the game's own, in other letters: ours stay) */
-            if (count || replies_window!=top_ptr) nchoices=0;
+            if (count || replies_window!=top_ptr) { nchoices=0; answered=speeches; }
+            if (count!=reply_count) { reply_count=count; reply_count_since=host_us(); }
             replies_window=top_ptr;
             if (count<=10 && first<count) {
                 read_menu_line(cpu,ds,at+2,reply_title);
@@ -946,6 +958,21 @@ int wide_screen_word(CPU *cpu,unsigned ds,int ravager,int word)
 }
 
 int wide_screen_inventory(void) { return top_id==INVENTORY_WINDOW; }
+/* A talk's box is up. */
+int wide_screen_talk(void) { return layout.count && (speaker(top_id) || replies(top_id)); }
+/* The answer's words are in and its replies aren't: the last ones stood under it for a moment (issue 513). The canvas is
+ * kept till the script has listed the new ones, one by one, 0.3 s at most: a script that ends there leaves the
+ * last ones up. NOW: host_us(). */
+enum { ANSWER_US=300000, REPLIES_LISTED_US=50000 };
+int wide_screen_answering(uint64_t now)
+{
+    static uint64_t since;
+    static int waits;
+    int old=replies(top_id) && nchoices && answered!=speeches;
+    if (old && !waits) { waits=1; since=now; }
+    if (!old && (!replies(top_id) || now-reply_count_since>=REPLIES_LISTED_US)) waits=0;
+    return waits && now-since<ANSWER_US;
+}
 /* A talk's boxes or the inventory are in the game's list, and not drawn yet (a tenth of a second and more on a slow
  * computer). NOW: host_us(). */
 int wide_screen_filling(const uint8_t *live, uint64_t now)
@@ -2312,7 +2339,7 @@ void wide_screen_text(CPU *c,int kind)
         return;
     }
     size_t used=fresh_speech?0:strlen(speech_text);
-    if (!used) speech_page=0;
+    if (!used) { speech_page=0; speeches++; }
     append_piece(speech_text+used,sizeof speech_text-used,s,len);
     last_piece=host_us();
     fresh_speech=0;
