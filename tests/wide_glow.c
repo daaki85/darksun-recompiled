@@ -33,6 +33,14 @@ int main(void)
     for (int i = 0; i < 9; i++) glow_shed(dots, W, W, H, &fall, X, Y);
     assert(dots[Y*W+X].light[0] == 255);
 
+    /* A light made to reach past the kept table fades on as evenly beyond it (480 dots: continual light with DS_WIDE_GLOW=1,1,2). */
+    GlowSource far = {480, 40, .30f, .16f, {1, .56f, .20f}};
+    memset(dots, 0, sizeof dots);
+    glow_fall(&fall, &far);
+    glow_shed(dots, W, W, H, &fall, 0, Y);
+    assert(dots[Y*W+300].light[0] > 0);
+    for (int x = 0; x < W-1; x++) assert((unsigned)(dots[Y*W+x].light[0] - dots[Y*W+x+1].light[0]) <= 1);
+
     /* On a color: toward its daylight, never past it by the light; one brighter already stays; the halo shows over black. */
     GlowDot light = {{255, 128, 0}, {0, 0, 0}}, halo = {{0, 0, 0}, {51, 0, 0}}, none = {{0, 0, 0}, {0, 0, 0}};
     assert(glow_color(0xFF102030, 0xFF808080, &none) == 0xFF102030);
