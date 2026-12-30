@@ -8,6 +8,10 @@ What changed, newest first. The dates are the commits'.
 words after it went on its end: "I've got a fine supply of weapons.What else might you require?". The game's own box is wiped by the shop, and now the
 wide one starts afresh too. **Dev**: `shop_wipes_speech` in `runtime/wide_screens.c`; `tests/wide_speech.c`.
 
+**Flesh Armor for characters without psionicist levels** (both games with the Obsidian Edition). Their power check picks the armor by the book's
+table, AC 9 to 3, where the power gave them AC 10. The rule is the mod's; this program needed the entry lists for its new helpers. **Dev**:
+`entries/ds1o-3dc3ee4a`, `entries/ds2o-09fbc30f`. Played in both games at 1920x1080.
+
 **Every talk face and inventory painting in richer colors** (with the Obsidian Edition, the wide screen). After the nine pictures below, all the
 other talk faces and inventory paintings of both games. **Dev**: `runtime/paints.c` gives a dot the nearest color there is once all 48,640 places
 are taken; `tests/paints.c`.
@@ -16,6 +20,14 @@ are taken; `tests/paints.c`.
 of the human Cleric, Druid, Fighter and Preserver and of the thri-kreen in both games are painted in 390 to 2,260 colors each. Every dot stays
 where it was drawn. **Dev**: `runtime/paints.c` reads the Loader's `PAINTS.DAT` or `PAINTS2.DAT`; `DS_WIDE_PAINT=0`; `tests/paints.c`.
 [How it works](docs/WIDE-SCREENS.md#painted-pictures-2026-12-30).
+
+**No more flashes when you pick spells, powers and weapons** (character creation in both games with the Obsidian Edition, the wide screen). SPELLS,
+PSIONICS and WEAPONS flickered: a window came up small, then empty, or with pieces of the board in it. Each window now opens, changes and closes in
+one step, and so does what follows DONE. **Dev**: `show_window` in `runtime/wide_creation.c`; `tests/wide_pick_window.c`.
+[How it works](docs/WIDE-SCREENS.md#character-creation).
+
+**A new notice while your picks are learned** (as above). After DONE, "LEARNING SPELL 1 OF 4" is carved in stone in the row of the SPELLS, PSIONICS
+and WEAPONS buttons, where it covers nothing. It was a strip of parchment across the die and the psionic disciplines. **Dev**: `draw_learning`.
 
 **The inventory is wide from the main menu too** (both games). Opened from **CREATE CHARACTERS**, before a game starts, it was still the 4:3 one.
 It now has the same wide layout as in play, item boxes included. In Wake of the Ravager a few stray dots at its lower left, there while the fourth

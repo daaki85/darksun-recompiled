@@ -59,6 +59,12 @@ int pick_window(unsigned id);
 #ifndef CREATION_PURE
 #include "runtime.h"
 void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen);
+/* A picture has just been taken of the game's screen (the game's thread, with the pictures' lock). */
+void wide_creation_published(CPU *cpu);
+/* The creation board (or DONE's window over it) was up a moment ago and the game has closed it, the next screen not drawn
+ * yet: 1 while LIVE, in the same colours PAL, still has the board. It was shown for some pictures in 4:3 at 5x, with what
+ * was left of the window: the last canvas stays instead. */
+int wide_creation_leaving(const uint32_t *pal, const uint8_t *live);
 /* The creation layout, or a new character's pick window drawn large over the board; 0 when
  * neither is up (the caller draws the whole picture). LIVE includes the POINTER's pixels. */
 int wide_creation_draw(uint32_t *dst, const uint32_t *palette, const uint8_t *live, const uint8_t *pointer);
