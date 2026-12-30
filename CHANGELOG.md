@@ -13,6 +13,10 @@ short speech, and a long speech goes on on a second page, with MORE and the arro
 Up. With no replies up, a click anywhere, Space or Enter turns the page first. The replies also stay in the same letters after one is picked.
 **Dev**: `speech_pages`, `wide_talk_press`, `wide_talk_key` and `replies_window` in `runtime/wide_screens.c`; `conversation_lines` and
 `conversation_arrow` in `runtime/conversation_art.c`; `tests/wide_speech.c`.
+**A chest or a rack no longer opens with an item on the pointer** (both games). The games open the window when the mouse button goes down and take
+an item when it comes up. With an item under the pointer in the new window, one click did both: the window opened and the item was already in hand,
+or its coins in the purse. The click that opens a window now takes nothing from it; the next one does. **Dev**: `event_taken` and `mouse_told` in
+`runtime/wide.c` (events 19 and 20 of `tools/lift.py`); `DS_BUILD_CODE` 3, so each game is built again once; `tests/window_release.c`.
 
 **Flesh Armor for characters without psionicist levels** (both games with the Obsidian Edition). Their power check picks the armor by the book's
 table, AC 9 to 3, where the power gave them AC 10. The rule is the mod's; this program needed the entry lists for its new helpers. **Dev**:
