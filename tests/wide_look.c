@@ -71,6 +71,13 @@ static void check(int rav)
     memory[sheet+(rav?0x23:0x29)]=0;
     read_look(&cpu,ds,rav);
     assert(!strcmp(look_text,"HP 27/45\nAC -3\nTHAC0 -2\nChaotic evil"));
+    /* A sheet whose maximum is below the hit points the creature has (Dhukkar in Tyr: 10, and 21 on it):
+     * the maximum the log's line gives, the greater of the two. */
+    memory[sheet+8]=10;
+    read_look(&cpu,ds,rav);
+    assert(!strcmp(look_text,"HP 27/27\nAC -3\nTHAC0 -2\nChaotic evil"));
+    memory[sheet+8]=45;
+    read_look(&cpu,ds,rav);
     char short_text[LOOK_SIZE];
     strcpy(short_text,look_text);
     look_description("Example: HP 27/45, AC -3, THAC0 -2, magic resistance 0 pct, chaotic evil. Immune to cold.");

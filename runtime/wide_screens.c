@@ -644,8 +644,9 @@ static void read_look(CPU *cpu,unsigned ds,int ravager)
     unsigned mr=s[ravager?0x23:0x29];
     char resistance[16]="";
     if (mr) snprintf(resistance,sizeof resistance,"\nMR %u%%",mr);
-    snprintf(look_text,sizeof look_text,"HP %d/%d\n%sTHAC0 %d%s%s%s",
-             (int16_t)(c[0]+256*c[1]),(int16_t)(s[8]+256*s[9]),armour,(int8_t)c[ravager?0x16:0x1f],
+    int hp=(int16_t)(c[0]+256*c[1]),most=(int16_t)(s[8]+256*s[9]);
+    /* Some creatures start with more than their sheet's most: "21/10". The Loader's own lines say 21/21. */
+    snprintf(look_text,sizeof look_text,"HP %d/%d\n%sTHAC0 %d%s%s%s",hp,most>hp?most:hp,armour,(int8_t)c[ravager?0x16:0x1f],
              resistance,al && al<=9?"\n":"",al<=9?alignment[al]:"");
 }
 
