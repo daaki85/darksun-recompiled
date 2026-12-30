@@ -17,6 +17,7 @@ static char speech_text[2048], choices[5][52], reply_title[52];
 /* (the middle row of each of the game's own reply lines, in its picture, at the last drawing) */
 static int reply_rows[6], reply_row_count;
 static unsigned nchoices;
+static unsigned replies_window;     /* the reply box up at the last look, 0 for none */
 static int fresh_speech=1;
 typedef struct { unsigned id; PanelRect box; } Window;
 static PanelLayout layout;
@@ -24,6 +25,8 @@ static unsigned top_id;
 static WindowStack windows; /* any other stack: windows.count != 0 */
 static PanelRect own_boxes[WINDOW_FILL_BOXES];    /* (the boxes of a talk or the inventory, in the game's picture) */
 static unsigned own_box_count;
+static void size_speech(void);
+static int speech_stock_h;    /* the speech box's height as the game has it, at 5x */
 /* NEW in the middle of a game: the creation board over the map, then the windows of a new character's picks where the board was.
  * Both games redraw the inventory between two characters without the map coming back. */
 static int board_up, board_top, picks_up;
@@ -814,7 +817,7 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     if (screen!=0) wide_creation_read(cpu,ds,ravager,screen);
     if (screen!=2) {
         wide_shop_close();
-        inventory_window=0;
+        inventory_window=replies_window=0;
         have_inventory_back=have_item_back=0;
         memset(attacks,0,sizeof attacks);
         back_count=back_item=0;
@@ -827,7 +830,8 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     unsigned top_ptr=ptr;
     unsigned n=mem_read16(cpu,ds,head-2);
     Window w={0},parent={0};
-    if (n<1 || n>64 || !get_window(cpu,ptr,&w,&ptr)) return;
+    if (n<1 || n>64 || !get_window(cpu,ptr,&w,&ptr)) { replies_window=0; return; }
+    if (!replies(w.id)) replies_window=0;
     if (n>1 && !get_window(cpu,ptr,&parent,&ptr)) return;
     int bare=bare_replies(&w,&parent,n);
     if (speaker(w.id) || (replies(w.id) && speaker(parent.id)) || bare) {
@@ -839,7 +843,10 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
         if (replies(w.id)) {
             unsigned at=ravager?0x6321:0x5502;
             unsigned first=mem_read8(cpu,ds,at), count=mem_read8(cpu,ds,at+1);
-            nchoices=0;
+            /* (a reply picked: the game's list is empty at once, and its box can stay up with the replies in it, as when a
+             * script ends there. They were the game's own, in other letters: ours stay) */
+            if (count || replies_window!=top_ptr) nchoices=0;
+            replies_window=top_ptr;
             if (count<=10 && first<count) {
                 read_menu_line(cpu,ds,at+2,reply_title);
                 for (unsigned i=first;i<count && nchoices<5;i++)
@@ -856,6 +863,9 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
             speech.x+=portrait;
             speech.w-=portrait;
             region(speech,(PanelRect){50+portrait*5,36,1820-portrait*5,speech.h*5});
+            speech_stock_h=speech.h*5;
+            top_id=w.id;
+            size_speech();
         }
     } else if (!inventory_stack(cpu,ds,top_ptr,n)) {
         /* Every other window, its parents down to the map's own full-screen
@@ -1949,6 +1959,7 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
         return;
     }
     int inventory=base_id!=0, item=base_id==ITEM_WINDOW, clean=!overlays.count;
+    if (!inventory) size_speech();      /* (words can have come since the windows were read) */
     if (!inventory) pending_count=0;
     int sheet_ink=-1;
     if (inventory) {
@@ -2352,18 +2363,65 @@ static int lit_reply(const uint32_t *palette,const uint8_t *live,const uint8_t *
     return -1;
 }
 
+/* The words of a talk are always in letters of one size, 5x. Up to five lines stand in a box of the game's height; a
+ * longer speech has a taller box, up to SPEECH_MOST (14 lines), which ends above the replies. The longest page in either
+ * game's scripts takes 11. It was the letters that shrank to fit the box, so the words changed size from one line of a
+ * talk to the next (Daaki, 30 December 2026). */
+enum { SPEECH_SCALE=5, SPEECH_LINE=9*SPEECH_SCALE, SPEECH_LEAST=290, SPEECH_EDGES=42, SPEECH_MOST=SPEECH_EDGES+14*SPEECH_LINE };
+
+static PanelRect speech_body(PanelRect box)
+{
+    return (PanelRect){box.x+35,box.y+22,box.w-CONVERSATION_CONTROLS_WIDTH-70,box.h-SPEECH_EDGES};
+}
+
+static int speech_up(void)
+{
+    /* (a reply list alone: no words over it) */
+    return *speech_text && layout.count && (speaker(top_id) || (replies(top_id) && layout.count>1));
+}
+
+/* The height of the speech box its words need: the game's own when they fit there. */
+static void size_speech(void)
+{
+    if (!speech_up()) return;
+    PanelRect *box=&layout.regions[layout.count-1].display, r=*box;
+    static char shown[sizeof speech_text];
+    speech_layout(shown,sizeof shown,speech_text,2);
+    int most=SPEECH_MOST;
+    if (replies(top_id) && layout.regions[0].display.y-r.y-18<most) most=layout.regions[0].display.y-r.y-18;
+    r.h=speech_stock_h<SPEECH_LEAST?speech_stock_h:SPEECH_LEAST;
+    if (conversation_text_sized(NULL,speech_body(r),shown,0,SPEECH_SCALE)) {
+        box->h=speech_stock_h;
+        return;
+    }
+    for (r.h=SPEECH_EDGES+6*SPEECH_LINE; r.h<most; r.h+=SPEECH_LINE)
+        if (conversation_text_sized(NULL,speech_body(r),shown,0,SPEECH_SCALE)) break;
+    if (r.h>most) r.h=most;
+    box->h=r.h>speech_stock_h?r.h:speech_stock_h;
+}
+
+/* The stone under the face, beside a speech box taller than the game's. */
+static void paint_under_face(uint32_t *dst,const uint32_t *palette,PanelRect speech)
+{
+    PanelRect face=layout.regions[layout.count-2].display;
+    int from=face.h-TALK_CORNER;    /* (the face's frame ends at its box's bevel) */
+    if (speech.h<=face.h) return;
+    face.h=speech.h;
+    conversation_slab_rows(dst,palette,face,from);
+}
+
 static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *live,const uint8_t *pointer)
 {
     const uint32_t yellow=0xffffdf40,white=0xfff8f4dd;
-    PanelRect speech=layout.regions[layout.count-1].display;
-    speech.h=speech.h<290?speech.h:290;
     speech_whole=0;
-    if (*speech_text && (speaker(top_id) || layout.count>1)) {   /* (a reply list alone: no words over it) */
-        PanelRect body={speech.x+35,speech.y+22,speech.w-CONVERSATION_CONTROLS_WIDTH-70,speech.h-42};
+    if (speech_up()) {
+        PanelRect speech=layout.regions[layout.count-1].display;
+        if (speech.h==speech_stock_h && speech.h>SPEECH_LEAST) speech.h=SPEECH_LEAST;
+        PanelRect body=speech_body(speech);
         static char shown[sizeof speech_text];
-        /* (words that need more room than the box has at the talks' size, as a long look's, go in smaller letters: the
-         * game's own box behind them is narrower, and stretched it had scraps at its end) */
-        for (int size=5;size>=3 && !speech_whole;size--) for (int breaks=2;breaks>=0;breaks--) {
+        if (layout.count>1) paint_under_face(dst,palette,speech);
+        /* (smaller letters only for words that would not fit the tallest box) */
+        for (int size=SPEECH_SCALE;size>=3 && !speech_whole;size--) for (int breaks=2;breaks>=0;breaks--) {
             speech_layout(shown,sizeof shown,speech_text,breaks);
             if (!*shown) break;
             if (!conversation_text_sized(NULL,body,shown,yellow,size)) continue;
@@ -2376,13 +2434,14 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *
     }
     if (!replies(top_id) || !nchoices) return;
     PanelRect box=layout.regions[0].display;
+    /* (the replies in the words' letters, 8 dots from line to line as the first game's own: they stood in 4x) */
     /* The guest binds keys 1–5 to the five displayed rows, then adds its
      * scroll offset when it returns the choice to the script. */
     unsigned visible=nchoices;
     if(!visible || box.h < 65+(int)visible*40) return;
     for(unsigned i=0;i<visible;i++){
-        PanelRect line={box.x+80,box.y+65+(int)i*40,box.w-CONVERSATION_CONTROLS_WIDTH-110,40};
-        if(!conversation_text(NULL,line,choices[i],yellow)) return;
+        PanelRect line={box.x+90,box.y+65+(int)i*40,box.w-CONVERSATION_CONTROLS_WIDTH-120,SPEECH_LINE};
+        if(!conversation_text_sized(NULL,line,choices[i],yellow,SPEECH_SCALE)) return;
     }
     conversation_slab(dst,palette,box,1);
     conversation_heading(dst,(PanelRect){box.x+30,box.y+30,box.w-CONVERSATION_CONTROLS_WIDTH-60,44},reply_title,white,0);
@@ -2392,9 +2451,9 @@ static void paint_dialogue(uint32_t *dst,const uint32_t *palette,const uint8_t *
         char number[8];
         snprintf(number,sizeof number,"%u.",i+1);
         int y=box.y+65+(int)i*40;
-        conversation_text(dst,(PanelRect){box.x+28,y,50,40},number,white);
+        conversation_text_sized(dst,(PanelRect){box.x+28,y,50,SPEECH_LINE},number,white,SPEECH_SCALE);
         /* (lit as the game lights it, in its ink) */
         int here=lit==(int)i;
-        conversation_text(dst,(PanelRect){box.x+80,y,box.w-CONVERSATION_CONTROLS_WIDTH-110,40},choices[i],here?lit_ink:yellow);
+        conversation_text_sized(dst,(PanelRect){box.x+90,y,box.w-CONVERSATION_CONTROLS_WIDTH-120,SPEECH_LINE},choices[i],here?lit_ink:yellow,SPEECH_SCALE);
     }
 }

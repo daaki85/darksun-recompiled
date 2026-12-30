@@ -343,9 +343,9 @@ static unsigned stone_place(PanelRect r,int x,int y)
 }
 unsigned conversation_stone_pixel(PanelRect r,int x,int y) { return slab[stone_place(r,x,y)]; }
 
-void conversation_slab(uint32_t *dst,const uint32_t *pal,PanelRect r,int controls)
+static void slab_rows(uint32_t *dst,const uint32_t *pal,PanelRect r,int controls,int from)
 {
-    for(int y=0;y<r.h;y++){
+    for(int y=from;y<r.h;y++){
         for(int x=0;x<r.w;x++){
             /* Leave the arrow controls live inside the bevel. The cap uses
              * the original stone, including its transparent corner pixels. */
@@ -356,6 +356,9 @@ void conversation_slab(uint32_t *dst,const uint32_t *pal,PanelRect r,int control
         }
     }
 }
+void conversation_slab(uint32_t *dst,const uint32_t *pal,PanelRect r,int controls) { slab_rows(dst,pal,r,controls,0); }
+void conversation_slab_rows(uint32_t *dst,const uint32_t *pal,PanelRect r,int from) { slab_rows(dst,pal,r,0,from); }
+
 /* Match the six native sheet scanlines, omitting the font's baked shadow.
  * The sheet compositor supplies the same shadow to every field. */
 void inventory_field_text(uint8_t rows[6][320],int x,const char *text)
@@ -580,7 +583,7 @@ void conversation_heading(uint32_t *dst,PanelRect r,const char *text,uint32_t in
         else if(w) width+=5*((int)w+1);
         else width+=4*(int)u16(font+glyph[ch])+5;
         if(width>r.w){
-            conversation_text(dst,r,text,ink);
+            conversation_text_sized(dst,(PanelRect){r.x,r.y,r.w,45},text,ink,5);
             return;
         }
     }

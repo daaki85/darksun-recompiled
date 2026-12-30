@@ -16,6 +16,7 @@ const uint8_t *look_background(void);
 int look_stat_row(const uint8_t *live,int ink,int x,int y,const char *label);
 unsigned conversation_stone_pixel(PanelRect rect,int x,int y);
 void conversation_slab(uint32_t *pixels,const uint32_t *palette,PanelRect rect,int controls);   /* CONTROLS: the game's arrows stay */
+void conversation_slab_rows(uint32_t *pixels,const uint32_t *palette,PanelRect rect,int from);   /* its rows from FROM down */
 void conversation_heading(uint32_t *pixels,PanelRect rect,const char *text,uint32_t ink,int inventory);
 void inventory_ink_texel(uint32_t *dst,int x,int y,int scale,int shadow,uint32_t ink);
 void inventory_field_text(uint8_t rows[6][320],int x,const char *text);

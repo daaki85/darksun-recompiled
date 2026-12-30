@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Letters of one size in a talk** (both games, the wide screen). A long speech was written in smaller letters to fit its box, so the words changed
+size from one line of a talk to the next, and the replies were always smaller than the words. All of them are now the size of a short speech, and a
+long speech has a taller box. The replies also stay in the same letters after one is picked. **Dev**: `size_speech`, `SPEECH_SCALE` and
+`replies_window` in `runtime/wide_screens.c`; `tests/wide_speech.c`.
+
 **Every talk face and inventory painting in richer colors** (with the Obsidian Edition, the wide screen). After the nine pictures below, all the
 other talk faces and inventory paintings of both games. **Dev**: `runtime/paints.c` gives a dot the nearest color there is once all 48,640 places
 are taken; `tests/paints.c`.
