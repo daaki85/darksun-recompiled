@@ -2,6 +2,12 @@
 
 What changed, newest first. The dates are the commits'.
 
+## Unreleased
+
+**A night's rest goes fully dark in Tyr** (*Wake of the Ravager*, the wide screen). The glints of **Lifelike light** on the wet street did not fade with the
+picture, so grey specks stayed on the street and in the windows for the last quarter second. **Dev**: `own_fade_left` in `runtime/own_colors.h`, `light_left` in
+`runtime/wide.c`; `tests/wide_relief.c`.
+
 ## 0.3.6 alpha (30 December 2026; for Obsidian Edition 3.0.6)
 
 **Every picture can have more colors** (both games with the Obsidian Edition, the wide screen). The games draw with 256 colors at a time. Figures,

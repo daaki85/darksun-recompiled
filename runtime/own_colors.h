@@ -85,6 +85,12 @@ static inline uint32_t own_fade_color(const OwnFade *f, uint32_t color)
     for (int k = 0; k < 3; k++) c = c << 8 | own_byte(f->a[k]*(float)(color >> (16 - 8*k) & 255) + f->b[k]);
     return c;
 }
+/* How much of the light the fade has left, 0 to 1. */
+static inline float own_fade_left(const OwnFade *f)
+{
+    float left = f->plain ? 1 : (f->a[0] + f->a[1] + f->a[2])/3;
+    return left < 0 ? 0 : left > 1 ? 1 : left;
+}
 /* The color the fade left as COLOR; in a red, green or blue it left next to nothing of, COLOR's own. */
 static inline uint32_t own_unfaded(const OwnFade *f, uint32_t color)
 {

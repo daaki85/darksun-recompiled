@@ -29,8 +29,8 @@ typedef struct { float strong, x, y, up; int moon; } ReliefSky;
 ReliefSky relief_sky(int on, float lean, int strength, int moon);
 
 /* COLOR as the light falls on a dot of slope SLOPE that is WET, under OPEN of the sky (0 to 1), with FIRE from the lights near it (COOL: blue-white ones),
- * SHARE of the whole change (0 to 1). */
-uint32_t relief_color(uint32_t color, const int8_t slope[2], unsigned wet, const ReliefSky *sky, float open, ReliefAim fire, int cool, float share);
+ * SHARE of the whole change (0 to 1). LEFT: how much of its light a fade has left COLOR (0 to 1): a glint is light laid on, and fades with it. */
+uint32_t relief_color(uint32_t color, const int8_t slope[2], unsigned wet, const ReliefSky *sky, float open, ReliefAim fire, int cool, float share, float left);
 
 /* COLOR with HALO (of 255) of lava's glow in the air before it. */
 static inline uint32_t relief_halo(uint32_t color, unsigned halo)
