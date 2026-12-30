@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Zoomed all the way out is quicker** (both games, the wide screen, by day and by night). The further out, the more of the map the window looked
+through dot by dot for each picture it showed. It now passes over every strip in which nothing changed, which takes less than half the time by day
+and under a third by night. The usual zoom gains too. Nothing looks different. **Dev**: spans in `runtime/wide_shown.h`, `shown_line` and
+`world_line` in `runtime/wide.c`; `tests/wide_shown.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#the-colors-kept-between-pictures).
+
 **The night is as quick as the day** (both games, the wide screen). Since 0.3.4 the frame rate fell by night to about half of the day's, standing still
 or with the inventory open too: the window worked out every dot's light, color and glow again for each picture it showed. It now keeps each dot's
 color until something about that dot changes. Nothing looks different. **Dev**: `runtime/wide_shown.h`; `DS_WIDE_SHOWN=0` is the old way,

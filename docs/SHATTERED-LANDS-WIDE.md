@@ -76,31 +76,36 @@ shipped). `tests/wide_glow.c`.
 (`runtime/wide_shown.h`, 2026-12-30; both games.) The window shows the map as often as the
 screen can, 120 times a second and more; the game changes a few of its dots some ten times
 a second. By night a dot's color takes its light, the richer color twice and the glow, and
-all of it was worked out for every picture. Now `shown_color` keeps each dot's color with
-what it came from: its number and marks, light code, glow, place in the area and whether a
-figure stands there. While these are the same, so is the color. What all dots share (the
+all of it was worked out for every picture. Now `shown_line` keeps each dot's color with
+what it came from (`ShownFrom`): its number, marks (a figure's among them), light, glow and
+place in the area. While these are the same, so is the color. What all dots share (the
 hour, the sheet of richer colors, a window over the map) voids every kept color when it
 changes, and so does a palette in which more than 64 numbers change at once. Fewer are
 water or embers: those numbers are left out until they have been still for three seconds.
 Dots in a figure that glides and magic items' shines are worked out each time, as before.
-**A new input to a dot's color must go into `shown_color`'s comparison or `ShownBy`**, or
-old colors stay on the screen.
+**A new input to a dot's color must go into `ShownFrom` or `ShownBy`**, or old colors stay
+on the screen.
 
-Milliseconds of work a picture (median, headless on Linux, 3x), before and now:
+**Zoomed out** the map has half a million dots, and looking at each still took 7 of a
+picture's 9 ms. So they are looked at in spans of 64: a span that was good since the last
+redraw of the map (`map_made`) is copied as it is, and after a redraw its numbers, marks,
+light and glow are compared as a whole. Only a span that differs has its dots looked at.
+**Whatever changes the map's dots, marks, light or glow must count up `map_made`**, as
+`redraw` does.
 
-| | Day | Night |
-| --- | --- | --- |
-| Slave pens, standing | 4.9, 4.7 | 8.8, 5.0 |
-| Slave pens, walking | 4.7, 5.0 | 8.4, 5.3 |
-| Slave pens at 2x, standing | | 15.7, 9.0 |
-| Slave pens, inventory open | | 11.6, 7.8 |
-| Tyr, standing | 6.7, 5.5 | 10.5, 5.8 |
-| Tyr, walking | 6.0, 5.5 | 9.6, 5.7 |
+Milliseconds of work a picture (median, headless on Linux), in 0.3.4 and now:
+
+| | 3x, day | 3x, night | 2x, day | 2x, night |
+| --- | --- | --- | --- | --- |
+| Slave pens, standing | 4.9, 3.2 | 8.8, 3.7 | 8.5, 3.8 | 15.4, 4.9 |
+| Slave pens, walking | 4.7, 3.4 | 8.4, 4.1 | 8.7, 3.8 | 15.8, 4.8 |
+| Tyr, standing | 6.7, 3.0 | 10.5, 3.3 | 9.0, 3.6 | 16.2, 4.2 |
+| Tyr, walking | 6.0, 3.2 | 9.6, 3.4 | 9.1, 3.8 | 16.6, 4.5 |
 
 `DS_WIDE_SHOWN=0` works everything out as before. `DS_WIDE_CHECK_SHOWN=1` does both and,
-with `DS_WIDE_STATS=1`, prints how many kept colors were wrong: none in either game, by day
-and by night, standing and walking, nor in Shattered Lands' fountain fight or behind its
-inventory. `tests/wide_shown.c`.
+with `DS_WIDE_STATS=1`, prints how many shown colors were wrong: none in either game, by day
+and by night, standing and walking, at 2x and while the wheel zooms, nor in Shattered Lands'
+fountain fight or behind its inventory. `tests/wide_shown.c`.
 
 ### Soft shade, dust and see-through figures
 
