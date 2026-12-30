@@ -5,6 +5,7 @@
  * in the game's own map of ways as it is at this moment, so a door that opens lets the light out. The same map leaves most of the windows open to sight. */
 #ifndef WIDE_WALLS_H
 #define WIDE_WALLS_H
+#include "wide_cut.h"
 #include "wide_glow.h"
 #include "wide_light.h"
 #include "wide_relief.h"
@@ -16,16 +17,21 @@ enum { WALLS_COLUMNS = 128, WALLS_ROWS = 98, WALLS_SQUARE = 16 };
 enum { WALLS_AT = 0xFFFD4 };
 enum { SIGHT_CELL = 4, SIGHT_REACH = 256, SIGHT_SIDE = 2*SIGHT_REACH/SIGHT_CELL + 2 };
 
-/* What a light at X, Y of the area reaches, in 255ths, a number for every fourth dot from OX, OY on. WHOLE: all there is. */
-typedef struct {
+/* What a light at X, Y of the area reaches, in 255ths, a number for every fourth dot from OX, OY on. WHOLE: all there is.
+ * On the ground the shadows of people and things are drawn from their outlines, dot by dot: there OPEN is what the walls alone let through, and CAST how much of that
+ * the shadows leave, from X-REACH, Y-REACH on (NULL: all). SEE and the others have such a shadow as one soft wedge, for what stands in it. */
+typedef struct LightSight {
     int x, y, reach, ox, oy, n, whole;
     unsigned walls;                             /* (the walls it was worked out for) */
+    const struct LightSight *open;
+    const uint8_t *cast;
     uint8_t see[SIGHT_SIDE][SIGHT_SIDE];
     uint8_t over[SIGHT_SIDE][SIGHT_SIDE];       /* (what the wall over a doorway gets: what it gets on both sides of it) */
     uint8_t beside[SIGHT_SIDE][SIGHT_SIDE];     /* (what a wall that runs down the map gets: as the ground on the light's side of it) */
 } LightSight;
-/* Somebody or something that stands at X, Y of the area: half as wide as HALF tells twice, and its shadow so LONG and so DEEP (1: black). */
-typedef struct { int x, y, half, length; float deep; } LightPost;
+/* Somebody or something that stands at X, Y of the area: half as wide as HALF tells twice, and its shadow so LONG and so DEEP (1: black).
+ * CUT, if there is one: its outline, whose dot IN from the left stands at X (from the right if MIRRORED). */
+typedef struct { int x, y, half, length; float deep; const Cut *cut; int in, mirrored; } LightPost;
 
 /* Whether SQUARES (the game's map of ways) have a wall or a shut door at column C, row R: nobody walks through it, and nobody sees through it. */
 enum { WALLS_SHUT = 0xC0 };
@@ -56,6 +62,11 @@ static inline unsigned sight_at(const LightSight *s, const uint8_t (*see)[SIGHT_
 enum { WALL_OVER = 254 };
 static inline unsigned sight_of(const LightSight *s, int wx, int wy, unsigned foot)
 {
+    if (!foot && s->cast) {
+        int x = wx - s->x + s->reach, y = wy - s->y + s->reach, side = 2*s->reach + 1;
+        unsigned see = sight_at(s->open, s->open->see, wx, wy);
+        return (unsigned)x < (unsigned)side && (unsigned)y < (unsigned)side ? see*s->cast[y*side + x]/255 : see;
+    }
     return foot == WALL_OVER ? sight_at(s, s->over, wx, wy) : foot == WALL_BESIDE ? sight_at(s, s->beside, wx, wy) : sight_at(s, s->see, wx, wy + (int)foot);
 }
 

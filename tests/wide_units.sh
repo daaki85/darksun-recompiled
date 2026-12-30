@@ -40,15 +40,15 @@ cc -O1 -Wall -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"
 "$out/wide_soft"
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/wide_hours" tests/wide_hours.c runtime/shines.c runtime/paints.c runtime/own_colors.c -lm
 "$out/wide_hours"
-cc -O2 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $(sdl2-config --cflags) -ffunction-sections -fdata-sections -Wl,--gc-sections -o "$out/wide_rich" tests/wide_rich.c runtime/wide_rich.c runtime/wide_sun.c runtime/wide_relief.c runtime/wide_things.c $(sdl2-config --libs) -lm
+cc -O2 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $(sdl2-config --cflags) -ffunction-sections -fdata-sections -Wl,--gc-sections -o "$out/wide_rich" tests/wide_rich.c runtime/wide_rich.c runtime/wide_sun.c runtime/wide_cut.c runtime/wide_relief.c runtime/wide_things.c $(sdl2-config --libs) -lm
 (cd "$out" && ./wide_rich)
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -o "$out/wide_relief" tests/wide_relief.c runtime/wide_relief.c -lm
 "$out/wide_relief"
-cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -o "$out/wide_walls" tests/wide_walls.c runtime/wide_walls.c -lm
+cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -o "$out/wide_walls" tests/wide_walls.c runtime/wide_walls.c runtime/wide_cut.c -lm
 "$out/wide_walls"
-cc -O2 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $(sdl2-config --cflags) -o "$out/wide_sun" tests/wide_sun.c runtime/wide_sun.c runtime/wide_things.c $(sdl2-config --libs) -lm
+cc -O2 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $(sdl2-config --cflags) -o "$out/wide_sun" tests/wide_sun.c runtime/wide_sun.c runtime/wide_cut.c runtime/wide_things.c $(sdl2-config --libs) -lm
 (cd "$out" && ./wide_sun)
-cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -ffunction-sections -fdata-sections -Wl,--gc-sections $(sdl2-config --cflags) -o "$out/wide_shadows" tests/wide_shadows.c runtime/wide_things.c runtime/wide_sun.c $(sdl2-config --libs) -lm
+cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -ffunction-sections -fdata-sections -Wl,--gc-sections $(sdl2-config --cflags) -o "$out/wide_shadows" tests/wide_shadows.c runtime/wide_things.c runtime/wide_sun.c runtime/wide_cut.c $(sdl2-config --libs) -lm
 "$out/wide_shadows"
 cc -O1 -Wall -o "$out/wide_copy" tests/wide_copy.c
 "$out/wide_copy"
@@ -67,7 +67,7 @@ SDL_VIDEODRIVER=dummy "$out/titlebar"
 # (a pretend controller: the pointer, clicks and keys a window gets of it)
 cc -O1 -Wall -Iruntime $sdl -o "$out/pad" tests/pad.c $sdl_libs -lm
 timeout 60 "$out/pad"
-wide_srcs="runtime/pointer_test.c runtime/wide_screens.c runtime/wide_windows.c runtime/wide_things.c runtime/wide_creation.c runtime/conversation_art.c runtime/ravager_blit.c runtime/own_colors.c runtime/shines.c runtime/paints.c runtime/wide_rich.c runtime/wide_sun.c runtime/wide_relief.c runtime/wide_walls.c runtime/shop_shelf.c runtime/pad.c runtime/fight_text.c"
+wide_srcs="runtime/pointer_test.c runtime/wide_screens.c runtime/wide_windows.c runtime/wide_things.c runtime/wide_creation.c runtime/conversation_art.c runtime/ravager_blit.c runtime/own_colors.c runtime/shines.c runtime/paints.c runtime/wide_rich.c runtime/wide_sun.c runtime/wide_relief.c runtime/wide_walls.c runtime/wide_cut.c runtime/shop_shelf.c runtime/pad.c runtime/fight_text.c"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_panel_layer" tests/wide_panel_layer.c runtime/own_colors.c runtime/shines.c runtime/paints.c runtime/wide_rich.c runtime/wide_sun.c runtime/wide_relief.c runtime/wide_walls.c runtime/wide_things.c runtime/wide_pointer.c runtime/pointer_test.c $sdl_libs
 "$out/wide_panel_layer"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_look" tests/wide_look.c runtime/conversation_art.c runtime/own_colors.c runtime/shines.c runtime/paints.c $sdl_libs

@@ -98,6 +98,7 @@ SunMap *sun_make(const char *path, int sequel, unsigned region)
 void sun_free(SunMap *m)
 {
     if (!m) return;
+    for (int i = 0; i < m->things; i++) free(m->thing[i].cut);
     free(m->foot); free(m->run); free(m->solid); free(m);
 }
 
@@ -110,13 +111,13 @@ void sun_kind(SunMap *m, unsigned object, unsigned bmp, const uint8_t *dots, int
     for (int x = 0; bottom >= 0 && !dots[bottom*w+x]; ) if (++x == w) { bottom--; x = 0; }
     if (bottom < 0) return;
     SunThing *t = &m->thing[m->things++];
-    *t = (SunThing){m->runs, 0, w, bottom, dx, dy};
-    if (kind == STANDS) for (int y = bottom; y >= 0 && bottom-y <= SUN_ROWS; y--) for (int x = 0; x < w; ) {
+    *t = (SunThing){m->runs, 0, w, bottom, dx, dy, kind == STANDS ? cut_make(dots, w, h, bottom) : NULL};
+    if (kind == STANDS && !t->cut) for (int y = bottom; y >= 0 && bottom-y <= SUN_ROWS; y--) for (int x = 0; x < w; ) {
         int e = x;
         while (e < w && dots[y*w+e]) e++;
         if (e > x) add_run(m, x, e-x, bottom-y, 0);
         x = e+1;
-    } else for (int x = 0; x < w; x++) {
+    } else for (int x = 0; !t->cut && x < w; x++) {
         enum { HANGS = 24 };                    /* (a column that ends higher than this has nothing under it) */
         int low = bottom, high = 0;
         while (low >= 0 && !dots[low*w+x]) low--;
@@ -172,7 +173,7 @@ static void fill(uint8_t *out, int w, int h, int y, int x0, int x1)
     if (y < 0 || y >= h) return;
     if (x0 < 0) x0 = 0;
     if (x1 >= w) x1 = w-1;
-    if (x0 <= x1) memset(out + (size_t)y*(size_t)w + (size_t)x0, 1, (size_t)(x1-x0+1));
+    if (x0 <= x1) memset(out + (size_t)y*(size_t)w + (size_t)x0, 255, (size_t)(x1-x0+1));
 }
 /* The shade of dots X0 to X1 that stand on Y and are HEIGHT tall, from FROM dots up. */
 static void sweep(uint8_t *out, int w, int h, int y, int x0, int x1, int from, int height, float lean)
@@ -225,6 +226,27 @@ static void lay(uint8_t *out, int w, int h, int y, int x, int n, int up, float l
     fill(out, w, h, y + up/2, x + (a < b ? a : b), x + n-1 + (a < b ? b : a));
 }
 
+/* CUT laid on the ground of OUT, its lowest row at Y and its left edge at X: sharp at the feet and softer the further it falls. */
+static void lay_cut(uint8_t *out, int w, int h, const Cut *cut, int x, int y, int mirrored, float lean)
+{
+    enum { AROUND = 3 };
+    int tall = cut->h < SUN_ROWS ? cut->h : SUN_ROWS;
+    for (int d = 0; 2*d <= tall+AROUND; d++) {
+        int row = y+d;
+        if (row < 0 || row >= h) continue;
+        float v = 2*(float)d + .5f, soft = 1.2f + .04f*v, falls = (float)x + lean*v;
+        int from = (int)floorf(falls) - AROUND, to = from + cut->w + 2*AROUND + 1;
+        if (from < 0) from = 0;
+        if (to >= w) to = w-1;
+        uint8_t *dot = out + (size_t)row*(size_t)w;
+        for (int c = from; c <= to; c++) {
+            float u = (float)c + .5f - falls;
+            int is = (int)(255*cut_at(cut, mirrored ? (float)cut->w - u : u, v, soft) + .5f);
+            if (is > dot[c]) dot[c] = (uint8_t)is;
+        }
+    }
+}
+
 void sun_cast(SunMap *m, Things g, SunNow now)
 {
     memset(m->still, 0, sizeof m->still);
@@ -240,6 +262,7 @@ void sun_cast(SunMap *m, Things g, SunNow now)
         if (!which) continue;
         const SunThing *t = &m->thing[which-1];
         int x = (int16_t)mem_read16(g.cpu, list.seg, at) - t->dx, y = (int16_t)mem_read16(g.cpu, list.seg, at+2) - t->dy + t->bottom;
+        if (t->cut) { lay_cut((uint8_t *)m->still, W, H, t->cut, x, y, (flags & 0x80) != 0, now.lean); continue; }
         for (const SunRun *r = m->run + t->first, *end = r + t->runs; r < end; r++) {
             int left = x + (flags & 0x80 ? t->w - r->x - r->n : r->x);
             if (r->tall) sweep((uint8_t *)m->still, W, H, y - r->up, left, left, 0, r->tall, now.lean);
@@ -248,13 +271,9 @@ void sun_cast(SunMap *m, Things g, SunNow now)
     }
 }
 
-void sun_figure(uint8_t *out, const uint8_t *slot, int x, int y, int mirrored, float lean, int left, int top)
+void sun_figure(uint8_t *out, const Cut *cut, int x, int y, int mirrored, float lean, int left, int top)
 {
-    for (int i = 0; i < slot[7]; i++) {
-        const uint8_t *r = slot + 8 + 3*i;
-        /* (the kept outline has every other row: each stands for the one above it too) */
-        lay(out, 320, 200, y + slot[6] - top, x + (mirrored ? slot[5] - r[1] - r[2] : r[1]) - left, r[2], r[0], lean);
-    }
+    lay_cut(out, 320, 200, cut, x - left, y - top, mirrored, lean);
 }
 
 int sun_floor(const SunMap *m, DotMark *marks, const uint8_t *numbers, const uint8_t *figures, SunNow now, int left, int top)
@@ -268,7 +287,7 @@ int sun_floor(const SunMap *m, DotMark *marks, const uint8_t *numbers, const uin
         if (mark & OWN_NUMBER) continue;
         uint8_t n = mark & OWN_AREA ? (uint8_t)mark : numbers[i], lit = n;
         if (m->lift[y][x] && (n == m->ground[y][x] || m->walls)) lit = m->lift[y][x];
-        int shade = sky == SUN_OPEN && (m->still[y][x] | figures[i]) ? now.strength : 0;
+        int deep = sky != SUN_OPEN ? 0 : m->still[y][x] > figures[i] ? m->still[y][x] : figures[i], shade = (deep*now.strength + 127)/255;
         if (lit == numbers[i] && !shade && !(mark & SOFT_SHADE)) continue;
         marks[i] = (mark & ~(SOFT_SHADE | 255u)) | OWN_AREA | lit | (DotMark)shade << SHADE_AT;
         changed = 1;

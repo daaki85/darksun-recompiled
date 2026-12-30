@@ -130,13 +130,13 @@ int main(void)
     SunNow now = at_hour(8);
     sun_cast(m, g, now);
     marks[70*320+5] = OWN_AREA | SAND | (uint32_t)SHADE_ONE << SHADE_AT;        /* (the helper's own shade there) */
-    figures[80*320+200] = 1;
+    figures[80*320+200] = 255;
     assert(sun_floor(m, marks, view, figures, now, left, top));
     assert((marks[70*320+118] & 255) == SAND && marks[70*320+118] & OWN_AREA && !(marks[70*320+118] & SOFT_SHADE));
     assert((marks[70*320+90] >> SHADE_AT & SHADE_MOST) == (unsigned)now.strength);
     assert(!(marks[70*320+5] & SOFT_SHADE) && (marks[80*320+200] >> SHADE_AT & SHADE_MOST) == (unsigned)now.strength);
     assert(!marks[55*320+108]);                                         /* (the wall's own top) */
-    memset(marks, 0, sizeof marks); memset(figures, 1, sizeof figures);
+    memset(marks, 0, sizeof marks); memset(figures, 255, sizeof figures);
     assert(!sun_floor(m, marks, view, figures, now, 101*16, 0));
 
     /* A figure's outline, at the edges of its view too. */
@@ -144,13 +144,15 @@ int main(void)
     slot[5] = 10; slot[6] = 30; slot[7] = 2;
     slot[8] = 0; slot[9] = 2; slot[10] = 6; slot[11] = 20; slot[12] = 3; slot[13] = 4;
     assert(out);
-    sun_figure(out, slot, 100, 50, 0, -1, 0, 0);
+    Cut *cut = cut_of_outline(slot);
+    assert(cut);
+    sun_figure(out, cut, 100, 80, 0, -1, 0, 0);
     assert(out[80*320+104] && out[90*320+84] && !out[90*320+104]);
-    sun_figure(out, slot, 100, 50, 1, 1, 0, 0);
+    sun_figure(out, cut, 100, 80, 1, 1, 0, 0);
     assert(out[90*320+124]);
-    for (int i = -60; i < 360; i += 7) sun_figure(out, slot, i, i, i & 1, 2, 0, 0);
+    for (int i = -60; i < 360; i += 7) sun_figure(out, cut, i, i, i & 1, 2, 0, 0);
     sun_free(m); sun_free(NULL);
-    free(out); free(cpu->mem); free(cpu);
+    free(cut); free(out); free(cpu->mem); free(cpu);
     puts("the clock's shadows: ok");
     return 0;
 }

@@ -162,7 +162,7 @@ static void note_post(RichMap *map, unsigned object, unsigned bmp, const Art *ar
         if (art->dots[r*w+x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
     int half = (x1-x0+1)/2, deep = kind == SUN_BULKY ? half/2 : 2;
     map->post[map->posts++] = (RichPost){(int16_t)art->dx, (int16_t)art->dy, (int16_t)((x0+x1+1)/2), (int16_t)(bottom-deep), (int16_t)w,
-                                         (int16_t)(half < 3 ? 3 : half), (int16_t)(bottom-top+1)};
+                                         (int16_t)(half < 3 ? 3 : half), (int16_t)(bottom-top+1), cut_make(art->dots, w, (int)art->h, bottom)};
     map->post_of[object] = (uint16_t)map->posts;
     if (bmp < 65536 && !map->post_of_picture[bmp]) map->post_of_picture[bmp] = (uint16_t)map->posts;
 }
@@ -839,9 +839,16 @@ static void tables(void)
 static SDL_atomic_t late;                       /* (another area's file has come: this one's sheet is not wanted any more) */
 static int goes_on(void) { return !SDL_AtomicGet(&late); }
 
+void rich_free(RichMap *map)
+{
+    for (int i = 0; map && i < map->posts; i++) free(map->post[i].cut);
+    free(map);
+}
+
 int rich_make(RichMap *map, SunMap **sun, const char *sun_file, int sequel, const char *const *files, int count)
 {
     if (sun) *sun = NULL;
+    if (map) memset(map, 0, offsetof(RichMap, relief));     /* (the slopes' memory is touched when they are wanted) */
     static int have;
     if (!have) { for (int i = 0; i < TINTS; i++) for (int k = 0; k < 3; k++) tints[i][k] = logf(tints[i][k]); tables(); have = 1; }
     Work *w = calloc(1, sizeof *w);
@@ -849,7 +856,6 @@ int rich_make(RichMap *map, SunMap **sun, const char *sun_file, int sequel, cons
     Planes *planes = w->map = calloc(1, sizeof *planes);
     int ok = 0;
     w->area.sequel = sequel;
-    if (map) memset(map, 0, offsetof(RichMap, relief));     /* (the slopes' memory is touched when they are wanted) */
     for (int i = 0; i < count && w->area.files < FILES_MOST; i++) {
         size_t n;
         uint8_t *data = host_load(files[i], &n);
@@ -936,12 +942,12 @@ static int work(void *unused)
         uint32_t from = SDL_GetTicks();
         RichMap *map = colors ? malloc(sizeof *map) : NULL;
         SunMap *sun = NULL;
-        if (!rich_make(map, sun_file[0] && wide_sun_on() ? &sun : NULL, sun_file, sequel, files, n)) { free(map); map = NULL; }
+        if (!rich_make(map, sun_file[0] && wide_sun_on() ? &sun : NULL, sun_file, sequel, files, n)) { rich_free(map); map = NULL; }
         if (getenv("DS_WIDE_STATS")) fprintf(stderr, "[rich] area %d: %u ms\n", map ? map->region : -1, SDL_GetTicks() - from);
         SDL_LockMutex(rich_lock);
         if (sun) { sun_free(sun_made); sun_made = sun; }
         if (!map) { current = !colors; continue; }
-        free(made);
+        rich_free(made);
         made = map;
     }
     working = 0;
@@ -993,7 +999,7 @@ RichMap *rich_sheet(int region)
 {
     if (!started) return NULL;
     SDL_LockMutex(rich_lock);
-    if (made && made->region == region) { free(shown); shown = made; made = NULL; }
+    if (made && made->region == region) { rich_free(shown); shown = made; made = NULL; }
     SDL_UnlockMutex(rich_lock);
     return shown && shown->region == region ? shown : NULL;
 }

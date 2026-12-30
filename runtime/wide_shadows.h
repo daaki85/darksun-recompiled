@@ -21,6 +21,7 @@ typedef struct { uint8_t *at; int slots, size; unsigned helper; } ShadowTable;
 static struct {
     uint64_t key[SHADOWS_KNOWN];            /* (the picture, and above it the frame) */
     uint8_t slot[SHADOWS_KNOWN][SHADOW_SIZE], tries[SHADOWS_KNOWN];     /* (no runs yet: looked for so often in vain) */
+    Cut *cut[SHADOWS_KNOWN];                /* (the slot's outline, once it is asked for) */
     int count, next;                        /* (full: the oldest is given up) */
     uint64_t wanted[SHADOWS_WANTED];        /* (the last pass's figures with none) */
     int wanted_count;
@@ -73,6 +74,7 @@ static int new_shadow(uint64_t key)
     shadows.next = (i + 1) % SHADOWS_KNOWN;
     if (shadows.count < SHADOWS_KNOWN) shadows.count++;
     shadows.key[i] = key;
+    free(shadows.cut[i]); shadows.cut[i] = NULL;
     shadows.slot[i][7] = shadows.tries[i] = 0;
     return i;
 }
@@ -139,13 +141,22 @@ static unsigned figure_stands(Things g, DrawList list, unsigned n, unsigned e, i
     return 0;
 }
 
-/* Figure N's shadow, from the kept outline SLOT, on the view at X, Y: where the helper would cast it (SHADOW_OF, FIG_OF). */
-static void fall_shadow(Things g, unsigned n, const uint8_t *slot, int x, int y, const ShadowFall *fall)
+/* The outline of the shadow kept at KNOWN, ready to be drawn from; NULL: none. */
+static const Cut *shadow_cut(int known)
+{
+    if (known < 0 || !shadows.slot[known][7]) return NULL;
+    if (!shadows.cut[known]) shadows.cut[known] = cut_of_outline(shadows.slot[known]);
+    return shadows.cut[known];
+}
+
+/* Figure N's shadow, from the outline kept at KNOWN, on the view at X, Y: where the helper would cast it (SHADOW_OF, FIG_OF). */
+static void fall_shadow(Things g, unsigned n, int known, int x, int y, const ShadowFall *fall)
 {
     int fx, fy, mirrored;
     DrawList list = draw_list(g);
-    for (unsigned e = 0; (e = figure_stands(g, list, n, e, &fx, &fy, &mirrored)) != 0; )
-        sun_figure(fall->out, slot, fx, fy, mirrored, fall->lean, x, y);
+    const Cut *cut = shadow_cut(known);
+    for (unsigned e = 0; cut && (e = figure_stands(g, list, n, e, &fx, &fy, &mirrored)) != 0; )
+        sun_figure(fall->out, cut, fx, fy + shadows.slot[known][6], mirrored, fall->lean, x, y);
 }
 
 /* The figures there are: what of N's the helper casts a shadow of, by its picture and its frame (0: nobody, or no shadow of it). */
@@ -161,11 +172,11 @@ static uint64_t figure_key(Things g, unsigned helper, unsigned n, unsigned *slot
                              : mem_read16(g.cpu, seg, *slot+6) | (uint32_t)mem_read16(g.cpu, seg, *slot+8) << 16;
     return key | (uint64_t)*step << 32;
 }
-/* The outline kept of KEY's frame, or of the nearest one, or NULL. */
-static inline const uint8_t *figure_outline(uint64_t key)
+/* Where the outline of KEY's frame is kept, or of the nearest one; -1: none. */
+static inline int figure_outline(uint64_t key)
 {
     int known = known_shadow(key), like = known >= 0 && shadows.slot[known][7] ? known : like_shadow(key);
-    return like < 0 ? NULL : shadows.slot[like];
+    return like;
 }
 
 /* T filled with the known shadows of the figures round the view at X, Y, each frame once (or the nearest frame's, while its
@@ -184,7 +195,7 @@ static int lend_shadows(Things g, const ShadowTable *t, int x, int y, const Shad
         int left = fall && fall->lean < 0 ? (int)(SUN_ROWS*-fall->lean) + 1 : 0, right = fall && fall->lean > 1 ? SUN_ROWS : 0;
         if (p.x >= x+320+left || p.x < x-SHADOW_LEFT-right || p.y >= y+200 || p.y < y-SHADOW_UP) continue;
         int known = known_shadow(key), like = known >= 0 && shadows.slot[known][7] ? known : like_shadow(key);
-        if (like >= 0 && fall) fall_shadow(g, n, shadows.slot[like], x, y, fall);
+        if (like >= 0 && fall) fall_shadow(g, n, like, x, y, fall);
         if (like >= 0 && !given[like] && lent < t->slots) memcpy(t->at + lent++*t->size, shadows.slot[like], t->size);
         if (like >= 0) given[like] = 1;
         if ((like < 0 || like != known) && (known < 0 || shadows.tries[known] < SHADOW_TRIES) && p.x < x+320 && p.x + p.w > x && p.y + p.h > y &&

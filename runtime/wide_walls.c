@@ -1,6 +1,7 @@
 /* What stops the light of fires, torches and lanterns (wide_walls.h). */
 #include "wide_walls.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 static uint8_t wall[WALLS_ROWS][WALLS_COLUMNS];         /* (1: one) */
@@ -127,6 +128,15 @@ static void look(LightSight *s)
             by = reaches(from, step > 0 ? side*WALLS_SQUARE + 1 : (side+1)*WALLS_SQUARE - 2, py, TALL);
         s->beside[j][i] = end > by ? end : by;
     }
+    /* (ground drawn on a wall's square, a cliff's or a rock's, would end in the square's corners: there its edges fade) */
+    static uint8_t was[SIGHT_SIDE][SIGHT_SIDE];
+    for (int j = 0; j < s->n; j++) memcpy(was[j], s->see[j], (size_t)s->n);
+    for (int j = 1; j < s->n-1; j++) for (int i = 1; i < s->n-1; i++) {
+        if (!wall_at((s->ox + i*SIGHT_CELL)/WALLS_SQUARE, (s->oy + j*SIGHT_CELL)/WALLS_SQUARE)) continue;
+        int sum = 0;
+        for (int y = j-1; y <= j+1; y++) for (int x = i-1; x <= i+1; x++) sum += was[y][x]*(x == i ? 2 : 1)*(y == j ? 2 : 1);
+        s->see[j][i] = (uint8_t)(sum/16);
+    }
 }
 
 /* The shadow of P taken off what S sees. */
@@ -156,6 +166,75 @@ static void stand_in(LightSight *s, const LightPost *p)
     }
 }
 
+/* The shadow P throws on the ground, by its outline, taken off CAST: each dot looks past P toward the flame, HIGH dots up. The flame has a size, so the
+ * further from P the softer. */
+static void draw_shadow(uint8_t *cast, const LightSight *s, const LightPost *p)
+{
+    enum { AROUND = 6 };
+    static const float HIGH = 60, FLAME = 4;
+    float dx = (float)(p->x - s->x), dy = (float)(p->y - s->y), d = sqrtf(dx*dx + dy*dy), reach = (float)s->reach;
+    const Cut *cut = p->cut;
+    if (d < (float)p->half + 6 || d >= reach) return;
+    dx /= d; dy /= d;
+    /* (the outline stands across the light's way; its left stays on the left, whichever side the light is on) */
+    float ax = dy >= 0 ? dy : -dy, ay = dy >= 0 ? -dx : dx, left = (float)p->in + AROUND, right = (float)(cut->w - p->in) + AROUND;
+    if (p->mirrored) { float was = left; left = right; right = was; }
+    float ends = (float)cut->h + 2 >= HIGH ? reach : d*((float)cut->h + 2)/(HIGH - (float)cut->h - 2) + d;
+    if (ends > reach) ends = reach;
+    /* (its corners: at P and at its end) */
+    float x0 = reach, x1 = -reach, y0 = reach, y1 = -reach;
+    for (int k = 0; k < 4; k++) {
+        float along = k & 1 ? ends : d, aside = (k & 2 ? right : -left)*along/d;
+        float x = dx*along + ax*aside, y = dy*along + ay*aside;
+        x0 = fminf(x0, x); x1 = fmaxf(x1, x); y0 = fminf(y0, y); y1 = fmaxf(y1, y);
+    }
+    int side = 2*s->reach + 1;
+    x0 = fmaxf(x0, -reach); x1 = fminf(x1, reach); y0 = fmaxf(y0, -reach); y1 = fminf(y1, reach);
+    for (int y = (int)floorf(y0); y <= (int)y1; y++) for (int x = (int)floorf(x0); x <= (int)x1; x++) {
+        float along = (float)x*dx + (float)y*dy, past = along - d;
+        if (past < 0 || along > ends) continue;
+        float u = ((float)x*ax + (float)y*ay)*d/along, v = HIGH*past/along;
+        if (u < -left || u > right) continue;
+        float is = cut_at(cut, (float)p->in + .5f + (p->mirrored ? -u : u), v + .5f, 1 + FLAME*past/along);
+        if (is <= 0) continue;
+        uint8_t *dot = &cast[(y + s->reach)*side + x + s->reach];
+        *dot = (uint8_t)((float)*dot*(1 - p->deep*is*(1 - .4f*v/HIGH)) + .5f);
+    }
+}
+/* The shadows on the ground round the light of S; NULL: none of them has an outline. Kept while nothing of them has changed. */
+static const uint8_t *shadows_on(const LightSight *s)
+{
+    static struct { uint8_t *at; size_t size; int x, y, reach; uint64_t of; unsigned used; } kept[SIGHTS_MOST];
+    static unsigned now;
+    uint64_t of = 14695981039346656037u;
+    int any = 0, old = 0;
+    for (int i = 0; i < posts; i++) {
+        const LightPost *p = &post[i];
+        int dx = p->x - s->x, dy = p->y - s->y;
+        if (!p->cut || dx*dx + dy*dy >= s->reach*s->reach) continue;
+        const int is[] = {p->x, p->y, (int)p->cut->id, p->half, p->in, p->mirrored, (int)(p->deep*100)};
+        for (int k = 0; k < (int)(sizeof is/sizeof *is); k++) of = (of ^ (uint32_t)is[k])*1099511628211u;
+        any = 1;
+    }
+    if (!any) return NULL;
+    now++;
+    for (int i = 0; i < SIGHTS_MOST; i++) {
+        if (kept[i].at && kept[i].of == of && kept[i].x == s->x && kept[i].y == s->y && kept[i].reach == s->reach) { kept[i].used = now; return kept[i].at; }
+        if (kept[i].used < kept[old].used) old = i;
+    }
+    size_t size = (size_t)(2*s->reach+1)*(size_t)(2*s->reach+1);
+    if (kept[old].size < size) {
+        free(kept[old].at);
+        kept[old].at = malloc(size);
+        kept[old].size = kept[old].at ? size : 0;
+        if (!kept[old].at) return NULL;
+    }
+    memset(kept[old].at, 255, size);
+    kept[old].x = s->x; kept[old].y = s->y; kept[old].reach = s->reach; kept[old].of = of; kept[old].used = now;
+    for (int i = 0; i < posts; i++) if (post[i].cut) draw_shadow(kept[old].at, s, &post[i]);
+    return kept[old].at;
+}
+
 const LightSight *walls_sight(int x, int y, int reach)
 {
     static LightSight kept[SIGHTS_MOST], shown[SIGHTS_MOST];
@@ -171,7 +250,7 @@ const LightSight *walls_sight(int x, int y, int reach)
         if (kept[i].walls == walls && kept[i].reach == reach && kept[i].x == x && kept[i].y == y) s = &kept[i];
     if (!s) {
         s = &kept[next = (next+1) % SIGHTS_MOST];
-        s->x = x; s->y = y; s->reach = reach; s->walls = walls;
+        s->x = x; s->y = y; s->reach = reach; s->walls = walls; s->open = NULL; s->cast = NULL;
         s->ox = (x-reach) & ~(SIGHT_CELL-1); s->oy = (y-reach) & ~(SIGHT_CELL-1);
         s->n = 2*reach/SIGHT_CELL + 2;
         look(s);
@@ -183,7 +262,7 @@ const LightSight *walls_sight(int x, int y, int reach)
         if (!with) { with = &shown[next_shown = (next_shown+1) % SIGHTS_MOST]; *with = *s; }
         stand_in(with, &post[i]);
     }
-    if (with) s = with;
+    if (with) { with->open = s; with->cast = shadows_on(s); if (with->cast) with->whole = 0; s = with; }
     return s->whole ? NULL : s;
 }
 

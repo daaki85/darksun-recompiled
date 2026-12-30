@@ -12,6 +12,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "own_colors.h"
+#include "wide_cut.h"
 #include "wide_things.h"
 
 enum { SUN_W = 2048, SUN_H = 1568, SUN_SQUARE = 16, SUN_OBJECTS = 32768 };
@@ -29,14 +30,14 @@ enum { SUN_ROWS = 64 };                         /* (nothing casts a longer one t
 /* An area under the sky. */
 typedef struct { int y, x0, x1, height; } SunFoot;      /* (a stretch of ground a wall of HEIGHT stands on) */
 typedef struct { uint16_t x, n; uint8_t up, tall; } SunRun;     /* (N dots from X, UP above the feet; TALL: and all above them, so high) */
-typedef struct { int first, runs, w, bottom, dx, dy; } SunThing;
+typedef struct { int first, runs, w, bottom, dx, dy; Cut *cut; } SunThing;      /* (CUT: what stands on one foot, laid down whole; else its runs) */
 typedef struct {
     int region, sequel, foots, foots_most, runs, runs_most, things, walls;
     uint8_t sky[SUN_H/SUN_SQUARE][SUN_W/SUN_SQUARE];    /* (OPEN, or the TOP of a wall, which has no shade on it; 0: a roof) */
     uint8_t part[SUN_H/SUN_SQUARE][SUN_W/SUN_SQUARE];   /* (1: a wall stands on part of the square) */
     uint8_t ground[SUN_H][SUN_W], lift[SUN_H][SUN_W];   /* (the ground's numbers as painted; and as they are out of the shade, 0: the same) */
     float left[3];                                      /* (what a whole shadow leaves of red, green and blue here: soft_fall's) */
-    uint8_t still[SUN_H][SUN_W];                        /* (1: in the shade of a wall or a thing now) */
+    uint8_t still[SUN_H][SUN_W];                        /* (how deep it is in the shade of a wall or a thing now, in 255ths) */
     int16_t of[SUN_OBJECTS];                            /* (an object's place in THING, from 1) */
     int16_t of_picture[65536];                          /* (the same by its picture: what can be used, a stall or a tent, is one of the game's things, which know no object) */
     SunThing thing[1024];
@@ -62,8 +63,8 @@ int sun_wall(unsigned object);
 
 /* The shade of all that stands in the area G shows, as it falls NOW. */
 void sun_cast(SunMap *m, Things g, SunNow now);
-/* A figure's shadow into a view's OUT (320 by 200, its corner at LEFT, TOP), from its kept outline (wide_shadows.h's SLOT), drawn at X, Y. */
-void sun_figure(uint8_t *out, const uint8_t *slot, int x, int y, int mirrored, float lean, int left, int top);
+/* A figure's shadow into a view's OUT (320 by 200, its corner at LEFT, TOP), from its outline, whose lowest row is Y and left edge X. */
+void sun_figure(uint8_t *out, const Cut *cut, int x, int y, int mirrored, float lean, int left, int top);
 /* A view's floor at LEFT, TOP: the shade in its MARKS and NUMBERS taken off where the sky is, and the hour's put there: STILL's and FIGURES'. */
 int sun_floor(const SunMap *m, DotMark *marks, const uint8_t *numbers, const uint8_t *figures, SunNow now, int left, int top);
 

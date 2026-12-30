@@ -1454,12 +1454,13 @@ static void stand_figures(CPU *cpu, unsigned helper, int *count)
         int fx, fy, mirrored;
         uint64_t key = figure_key(g, helper, n, &slot, &step);
         if (!key) continue;
-        const uint8_t *outline = figure_outline(key);
+        int kept_at = figure_outline(key);
+        const uint8_t *outline = kept_at < 0 ? NULL : shadows.slot[kept_at];
         ThingPlace p = thing_place(g, n);
         for (unsigned e = 0; (e = figure_stands(g, list, n, e, &fx, &fy, &mirrored)) != 0; ) {
             int bottom = fy + (outline ? outline[6] : p.h-1), half = p.w/5 < 4 ? 4 : p.w/5 > 14 ? 14 : p.w/5;
             if (fx + 256 < lit_layer.left || fx > lit_layer.left + crop_w + 256 || bottom + 256 < lit_layer.top || bottom > lit_layer.top + crop_h + 256) continue;
-            if (by_outline && *count < POSTS_MAX) posts[(*count)++] = (LightPost){fx + p.w/2, bottom - 2, half, 72, .6f};
+            if (by_outline && *count < POSTS_MAX) posts[(*count)++] = (LightPost){fx + p.w/2, bottom - 2, half, 72, .6f, shadow_cut(kept_at), outline ? (mirrored ? outline[5] - p.w/2 : p.w/2) : 0, mirrored};
             for (int i = 0; by_outline && outline && i < outline[7]; i++) {       /* (the outline has every other row) */
                 const uint8_t *run = outline + 8 + 3*i;
                 int x = fx + (mirrored ? outline[5] - run[1] - run[2] : run[1]) - lit_layer.left;
@@ -1495,7 +1496,7 @@ static void stand_things(CPU *cpu, int *count)
         int x = (int16_t)mem_read16(cpu, list.seg, at) - p->dx + (flags & 0x80 ? p->w - p->x : p->x), y = (int16_t)mem_read16(cpu, list.seg, at+2) - p->dy + p->y;
         if (x + 256 < lit_layer.left || x > lit_layer.left + crop_w + 256 || y + 256 < lit_layer.top || y > lit_layer.top + crop_h + 256) continue;
         int length = 2*p->tall;
-        posts[(*count)++] = (LightPost){x, y, p->half, length < 30 ? 30 : length > 130 ? 130 : length, .8f};
+        posts[(*count)++] = (LightPost){x, y, p->half, length < 30 ? 30 : length > 130 ? 130 : length, .8f, p->cut, p->x, (flags & 0x80) != 0};
     }
 }
 /* A shut door (one of the game's things, not in the area's file as the sheet has it) is seen from the front too. SQUARES: the map of ways. */
@@ -1510,8 +1511,19 @@ static void stand_doors(CPU *cpu, const uint8_t *squares)
         if (x0 >= crop_w || y0 >= crop_h || x0 + p.w <= 0 || y0 + p.h <= 0) continue;
         if (!walls_shut(squares, c, r) && !walls_shut(squares, c, r-1)) continue;
         for (int down = 0; down < 4 && walls_shut(squares, c, foot/WALLS_SQUARE); down++) foot = (foot/WALLS_SQUARE+1)*WALLS_SQUARE + 1;
-        for (int y = clamp(y0, crop_h); y < clamp(y0 + p.h, crop_h); y++) for (int x = clamp(x0, crop_w); x < clamp(x0 + p.w, crop_w); x++)
-            if (!lit_feet[y][x] && foot - lit_layer.top - y < WALL_OVER) lit_feet[y][x] = (uint8_t)(foot - lit_layer.top - y);
+        for (int y = clamp(y0, crop_h); y < clamp(y0 + p.h, crop_h); y++) {
+            enum { GAP = 4 };                   /* (a dot of it may have the ground's number: what lies between two that differ is its too) */
+            int last = -GAP-1, up = foot - lit_layer.top - y;
+            for (int x = clamp(x0, crop_w); up < WALL_OVER && x < clamp(x0 + p.w, crop_w); x++) {
+                int ax = lit_layer.left + x, ay = lit_layer.top + y;
+                DotMark mark = marks[y][x];
+                if ((unsigned)ax >= RICH_W || (unsigned)ay >= RICH_H) continue;
+                uint8_t is = (mark & (OWN_AREA | MARK_SHINE)) == OWN_AREA ? (uint8_t)mark : map.world[y][x];
+                if (!(mark & OWN_NUMBER) && (is == sheet->dot[ay][ax].number[0] || (sun_map && is == sun_map->ground[ay][ax]))) continue;
+                for (int c = x - last <= GAP ? last+1 : x; c <= x; c++) if (!lit_feet[y][c]) lit_feet[y][c] = (uint8_t)up;
+                last = x;
+            }
+        }
     }
 }
 static int walls_stop(void) { return walls_on && sheet && sheet->has_relief; }

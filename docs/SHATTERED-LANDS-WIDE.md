@@ -209,7 +209,10 @@ follow the game's clock.
   (C0h). A light sees a square or it doesn't, with soft edges. Most of Tyr's windows are marked as open to
   sight there (40h), so light falls through them; a few are solid, and stay dark.
 - **Things and people**: a post for each picture that casts a shadow by the sun, and for each figure,
-  shades the ground away from a light. The shade is the look alone: the rules count walls.
+  shades the ground away from a light. The shade is the look alone: the rules count walls. On the ground
+  it is drawn dot by dot from the picture's outline (`runtime/wide_cut.c`), as from a flame 60 dots up:
+  sharp at the feet, softer and wider further out. The sun's shadows of figures, trees and pillars use the
+  same outlines.
 - **What stands is lit by its foot**, not by the ground behind it, so a wall or a door is lit whole. A
   flame on a wall counts from the ground in front of it.
 - **What the Loader is told**: `WALL` at FFFD4h, beside `BOOK` at FFFE4h, while walls stop the light. The
@@ -218,7 +221,7 @@ follow the game's clock.
   without. A picture that changes whole takes 1.5 to 2.5 ms more, and one that doesn't change no more.
 
 `DS_WIDE_RELIEF=0` turns it all off, `DS_WIDE_WALLS=0` only what stops the light. `tests/wide_relief.c`,
-`tests/wide_walls.c`, `tests/wide_shown.c`.
+`tests/wide_walls.c` (the outlines too), `tests/wide_shown.c`.
 
 Startup compares eight bytes at each of the five SL draw entries (just
 beyond the helper's six-byte terrain patch at that entry). Flipping one bit in
