@@ -2632,7 +2632,9 @@ void wide_shop_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live)
             if (!f->price[0]) continue;
             PanelRect r=shelf_cell(page->page,i);
             const int zoom=4;
-            for (int y=0;y<18*zoom;y++) for (int x=0;x<20*zoom;x++)
+            /* (the box alone, its 18 columns and 17 rows: the dots round it are the game's own panel, and those over it
+             *  were the shadow of the price above, a violet line over every good from the second row down) */
+            for (int y=zoom;y<18*zoom;y++) for (int x=zoom;x<19*zoom;x++)
                 dst[(r.y+y)*WIDE_OUTPUT_W+r.x+(r.w-20*zoom)/2+x]=palette[own_ink_in(frame,(f->y-18+y/zoom)*320+f->x-10+x/zoom)];
             int scale=3;
             while (scale>1 && conversation_line_width(f->price,scale)>r.w-8) scale--;
