@@ -1,0 +1,11 @@
+# The inventory opened from the main menu (CREATE CHARACTERS, ADD, then VIEW CHARACTER's bag), before a game starts: it was
+# the one inventory still at 4:3 (30 December 2026). The wide board, then the menu again from its RETURN button.
+game = "ds1o"
+seconds = 76
+input = "20:key=ESC 24:key=ESC 28:key=ESC 32:key=ESC 42:move=160,90 43:click=160,90 46:rclick=65,55 48:move=130,67 49:click=130,67 53:move=66,164 54:click=66,164 57:widemove=535,900 58:wideclick=535,900 68:widemove=1545,935 69:wideclick=1545,935"
+screen = [
+  { at = 65, ref = "wide", min_colours = 60, tolerance = 0.08 },
+  { at = 74, ref = "menu", min_colours = 40, tolerance = 0.08 },
+]
+keeps = ["CHARSAVE.GFF"]
+env = { DS_WIDE = "1" }
