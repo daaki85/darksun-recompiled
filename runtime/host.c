@@ -613,7 +613,7 @@ static int refused_box(SDL_Window *win, const char *at)      /* 1: try again */
     if (g_save_unreadable) {
         snprintf(title, sizeof title, "%.60s came out damaged", name ? name + 1 : at);
         snprintf(body, sizeof body, "The game wrote this save, but it can't be loaded again. This can happen after a save that failed.\n"
-                 "* Keep older: this one isn't made. The game says it saved, but it didn't.\n"
+                 "* Keep older: your older save stays and this one is dropped. The game says it saved, but it didn't.\n"
                  "* Then save once more. If it comes out damaged again, restart the game and load your last save.\n"
                  "* Save anyway: the damaged one takes the older one's place.");
         yes_word = "Save anyway"; no_word = "Keep older";

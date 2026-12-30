@@ -1,5 +1,6 @@
 /* The wide talk box's words across a change of face: words nobody has read yet stay, and what the face says goes on
- * after them; once they are read, or when they are left from a talk that ended, a new face starts an empty box.
+ * after them; once they are read, or when they are left from a talk that ended, a new face starts an empty box. What a
+ * trader says once the shop closes stands alone, as in the game's box: not on the end of the words before it.
  * And its letters keep one size: a longer speech goes on on a second page. */
 #include <assert.h>
 #include "../runtime/wide_screens.c"
@@ -18,6 +19,8 @@ unsigned wide_inventory_member(CPU *cpu) { return 0; }
 void wide_vga_portrait_rows(unsigned page,int y,uint8_t rows[7][48]) {}
 const char *wide_env(const char *name) { return NULL; }
 uint64_t host_us(void) { return now_us; }
+static int shop_up;
+int wide_shop_ready(void) { return shop_up; }
 
 enum {CLEAR=4,FACE=1,WORDS=2};
 
@@ -103,6 +106,17 @@ int main(void)
     say(&cpu,FACE,"");
     say(&cpu,WORDS,"Who are these strangers?");
     assert(!strcmp(speech_text,"Who are these strangers?"));
+    now_us+=1500000;
+    say(&cpu,FACE,"");
+    say(&cpu,WORDS,"I've got a fine supply of weapons.");
+    shop_wipes_speech();     /* (another screen: the words go on) */
+    say(&cpu,WORDS," Look at them.");
+    assert(!strcmp(speech_text,"I've got a fine supply of weapons. Look at them."));
+    shop_up=1; shop_wipes_speech(); shop_up=0;
+    say(&cpu,WORDS,"What else might ");
+    shop_wipes_speech();
+    say(&cpu,WORDS,"you require?");
+    assert(!strcmp(speech_text,"What else might you require?"));
     puts("wide speech ok");
     return 0;
 }

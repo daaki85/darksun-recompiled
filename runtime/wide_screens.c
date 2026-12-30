@@ -448,8 +448,15 @@ static PanelRect overlay_display(PanelRect box)
     return (PanelRect){x,y,w,h};
 }
 
+/* A trader's shop has the whole screen and wipes the talk's box: what is said after it starts afresh. */
+static void shop_wipes_speech(void)
+{
+    if (wide_shop_ready()) fresh_speech=1;
+}
+
 static int inventory_layout(unsigned ptr, Window item, unsigned above)
 {
+    if (!above) shop_wipes_speech();
     if (!inventory_art_load()) return 0;
     if (item.id && !have_inventory_back) return 0;
     /* (the windows on top first: the first region a click is in wins) */
