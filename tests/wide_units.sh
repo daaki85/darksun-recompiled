@@ -1,5 +1,5 @@
 #!/bin/sh
-# wide_units.sh: the wide view's C unit tests (no game needed, but for wide_item_fit's letters): window mask, hit regions, creation panel, the pointer off the game's screen, map zoom, the glide of standing figures, the far figures' shadows, the passes' memory copy, where game data may be read, the maps' richer colors; and the builder's command line on Windows; the map's clicks beside
+# wide_units.sh: the wide view's C unit tests (no game needed, but for wide_item_fit's letters): window mask, hit regions, creation panel, the pointer off the game's screen, map zoom, the glide of standing figures, the colors kept between pictures, the far figures' shadows, the passes' memory copy, where game data may be read, the maps' richer colors; and the builder's command line on Windows; the map's clicks beside
 # the combat log and while the map is busy.
 # One command a line, so set -e stops at a compile failure too.
 set -e
@@ -32,6 +32,8 @@ cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -o "$out/wid
 "$out/wide_light"
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -o "$out/wide_glow" tests/wide_glow.c -lm
 "$out/wide_glow"
+cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/wide_shown" tests/wide_shown.c runtime/shines.c runtime/paints.c runtime/own_colors.c -lm
+"$out/wide_shown"
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -o "$out/wide_lift" tests/wide_lift.c -lm
 "$out/wide_lift"
 cc -O1 -Wall -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/wide_soft" tests/wide_soft.c runtime/shines.c runtime/paints.c runtime/own_colors.c -lm

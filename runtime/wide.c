@@ -16,6 +16,7 @@
 #include "wide_light.h"
 #include "wide_glow.h"
 #include "wide_lift.h"
+#include "wide_shown.h"
 #include "wide_rich.h"               /* (richer colors: DS_WIDE_RICH=0 without) */
 #include "own_colors.h"
 #include "paints.h"
@@ -70,6 +71,11 @@ static int light_on = 1, light_cool, before_lit;
 static GlowDot glow[WIDE_H][WIDE_W], before_glow[WIDE_H][WIDE_W];
 static int glow_on = 1, glowing, before_glowing;
 static float glow_light = 1, glow_halo = 1, glow_reach = 1;
+/* The colors the map's dots were last shown in (wide_shown.h). DS_WIDE_SHOWN=0: each worked out anew for every picture, as before;
+ * DS_WIDE_CHECK_SHOWN=1: worked out as well, and the two compared. */
+static Shown shown_dots;
+static int shown_on = 1, check_shown;
+static unsigned shown_wrong, shown_asked, shown_made;
 static LightRows light_rows[2];             /* (the picture's palette, and the map's own behind a window) */
 static int night, retained;
 enum { NIGHT_BANDS = 6 };
@@ -349,6 +355,9 @@ void wide_init(void)
     soft_steps(ravager);
     const char *rich = getenv("DS_WIDE_RICH");
     if (soft_on && !(rich && !strcmp(rich, "0"))) rich_start(ravager);
+    const char *keeps_shown = getenv("DS_WIDE_SHOWN");
+    shown_on = !keeps_shown || atoi(keeps_shown);
+    check_shown = getenv("DS_WIDE_CHECK_SHOWN") != NULL;
     const char *glide = getenv("DS_WIDE_GLIDE");
     glide_on = !(glide && !strcmp(glide, "0"));
     const char *keeps = getenv("DS_WIDE_KEPT");
@@ -1370,6 +1379,7 @@ static void book_reaches(uint8_t radius[][3])
 static void shed_glows(int found, const int *cx, const int *cy, const int *kind, uint8_t radius[][3])
 {
     static const float flame[3] = {1.f, .56f, .20f}, lantern[3] = {1.f, .70f, .34f}, coin[3] = {.42f, .66f, 1.f};
+    static GlowFall falls[KINDS];
     float dark = 1.35f*(1 - (hour.rgb[0] + 2*hour.rgb[1])/3);
     if (!glow_on || dark <= .02f || !found) return;
     if (dark > 1) dark = 1;
@@ -1380,7 +1390,8 @@ static void shed_glows(int found, const int *cx, const int *cy, const int *kind,
         if (k == DARKNESS || (cool && !light_cool)) continue;
         GlowSource s = {radius[k][0]*1.25f*glow_reach, k == 3 ? 12 : 40, .30f*dark*glow_light, .16f*dark*glow_halo, {0, 0, 0}};
         memcpy(s.rgb, cool ? coin : k == 1 ? lantern : flame, sizeof s.rgb);
-        glow_shed(glow[0], WIDE_W, crop_w, crop_h, &s, cx[i], cy[i]);
+        glow_fall(&falls[k], &s);
+        glow_shed(glow[0], WIDE_W, crop_w, crop_h, &falls[k], cx[i], cy[i]);
     }
     for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++)       /* (magical darkness lets no light in) */
         if (light[y][x] >= LIGHT_DARK) memset(&glow[y][x], 0, sizeof glow[y][x]);
@@ -2868,19 +2879,49 @@ static void use_sheet(void)
     sheet_share = !from || ms >= SOFT_MS ? 256 : (unsigned)(ms*256/SOFT_MS);
 }
 
+/* The color of the map's dot INDEX (dot_number's) at X, Y: in its light if FULL, richer, with the glow on it. DAY: the palette as it is. */
+static inline uint32_t lit_color(int x, int y, uint32_t index, const uint32_t *day, LightRows *rows, int figure, int full)
+{
+    uint32_t color = soft_color(full ? light_row(rows, light[y][x]) : day, index);
+    if (!figure) color = richer(world_left+x, world_top+y, index, color, full);
+    if (!full || !glowing) return color;
+    uint32_t bright = soft_color(day, index);
+    if (!figure) bright = richer(world_left+x, world_top+y, index, bright, full);
+    return glow_color(color, bright, &glow[y][x]);
+}
+
+/* The same, kept from the picture before where nothing of it has changed (wide_shown.h; shown_begin comes first). */
+static inline uint32_t shown_color(int x, int y, uint32_t index, const uint32_t *day, LightRows *rows, int figure, int full)
+{
+    static const GlowDot none;
+    if (!shown_on || !shown_keeps(&shown_dots, index)) return lit_color(x, y, index, day, rows, figure, full);
+    ShownDot *d = shown_at(&shown_dots, world_left+x, world_top+y);
+    const GlowDot *g = full && glowing ? &glow[y][x] : &none;
+    uint16_t in = shown_light(world_left+x, world_top+y, full ? light[y][x] : 0, figure);
+    shown_asked += check_shown;
+    if (shown_same(&shown_dots, d, index, in, g)) {
+        if (check_shown) shown_wrong += d->color != lit_color(x, y, index, day, rows, figure, full);
+        return d->color;
+    }
+    shown_made += check_shown;
+    uint32_t color = lit_color(x, y, index, day, rows, figure, full);
+    *d = (ShownDot){color, index, in, shown_dots.round, *g};
+    return color;
+}
+
 static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t *live,const uint8_t *pointer,int ease,int full)
 {
     /* (a mark is there at once and gone at once: a blow's burst lasts 0.4 seconds, and eased like the standing figure
      * under it, it was half gone before it had come) */
-    int index = mark_index(x, y, pointer), marked = index >= 0;
-    if (!marked) index = world_index(x, y, live, pointer, full);
-    const uint32_t *day = pal;
+    int index = mark_index(x, y, pointer);
+    if (index >= 0) return soft_color(pal, (uint32_t)index);
+    index = world_index(x, y, live, pointer, full);
     if (index < 0) return 0xFF000000;
-    if (full && !marked) pal = light_row(&light_rows[0], light[y][x]);
-    uint32_t color = marked || !ease || !ease_time[y][x] ? soft_color(pal, (uint32_t)index) :
-        ease_dot(&eased_dots[y][x], (uint32_t)index, ease_time[y][x]*4u, ease_now, ease_picture, pal);
-    if (marked) return color;
     int figure = (marks[y][x] & OWN_FIGURE) != 0;
+    if (!ease || !ease_time[y][x]) return shown_color(x, y, (uint32_t)index, pal, &light_rows[0], figure, full);
+    const uint32_t *day = pal;
+    if (full) pal = light_row(&light_rows[0], light[y][x]);
+    uint32_t color = ease_dot(&eased_dots[y][x], (uint32_t)index, ease_time[y][x]*4u, ease_now, ease_picture, pal);
     if (!figure) color = richer(world_left+x, world_top+y, (uint32_t)index, color, full);
     if (!full || !glowing) return color;
     uint32_t bright = soft_color(day, (uint32_t)index);
@@ -2915,6 +2956,14 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
     static uint32_t all[SOFT_COLORS];
     pal = all_colors(dim ? world_palette : pal, all);
     if (full) light_use(&light_rows[dim], pal, hour.rgb, ravager, light_cool);
+    if (shown_on) {
+        ShownBy by;
+        memset(&by, 0, sizeof by);
+        by.sheet = sheet; by.region = map.region; by.fires = (int)sheet_fires; by.share = (int)sheet_share;
+        by.full = full; by.dim = dim; by.night = night;
+        if (full) { memcpy(by.hour, hour.rgb, sizeof by.hour); by.glowing = glowing; by.cool = light_cool; }
+        shown_begin(&shown_dots, pal, &by, (uint32_t)(host_us()/1000));
+    }
     if (gx || gy) { glide_world(rgba, pal, live, pointer, gx, gy); return; }
     int previous = -1;
     for (int row = 0; row < WIDE_OUTPUT_H; row++) {
@@ -2925,10 +2974,7 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
         for (int x = 0; x < crop_w; x++) {
             if (dim) {
                 unsigned index = dot_number(x, y, full);
-                const uint32_t *from = full && backdrop ? light_row(&light_rows[1], light[y][x]) : pal;
-                unsigned colour = backdrop && map.visible[y][x] ? richer(world_left+x, world_top+y, index, soft_color(from, index), full) : 0;
-                if (full && glowing && backdrop && map.visible[y][x])
-                    colour = glow_color(colour, richer(world_left+x, world_top+y, index, soft_color(pal, index), full), &glow[y][x]);
+                unsigned colour = backdrop && map.visible[y][x] ? shown_color(x, y, index, pal, &light_rows[1], 0, full) : 0;
                 line[x] = 0xff000000|((colour>>1)&0x007f7f7f);
             } else line[x] = world_pixel(x,y,pal,live,pointer,1,full);
         }
@@ -3408,6 +3454,10 @@ int wide_present(uint32_t *rgba)
     static int shown;
     int fresh = wide_background(rgba, 0);
     if (fresh < 0) return shown;
+    if (check_shown && shown_asked) {
+        fprintf(stderr, "[wide-shown] wrong=%u made=%u of=%u\n", shown_wrong, shown_made, shown_asked);
+        shown_wrong = shown_made = shown_asked = 0;
+    }
     if (fresh) draw_panel(rgba);
     if (fresh && report_own)
         wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pointer_palette(),

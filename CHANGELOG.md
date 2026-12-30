@@ -17,6 +17,11 @@ Up. With no replies up, a click anywhere, Space or Enter turns the page first. T
 an item when it comes up. With an item under the pointer in the new window, one click did both: the window opened and the item was already in hand,
 or its coins in the purse. The click that opens a window now takes nothing from it; the next one does. **Dev**: `event_taken` and `mouse_told` in
 `runtime/wide.c` (events 19 and 20 of `tools/lift.py`); `DS_BUILD_CODE` 3, so each game is built again once; `tests/window_release.c`.
+**The night is as quick as the day** (both games, the wide screen). Since 0.3.4 the frame rate fell by night to about half of the day's, standing still
+or with the inventory open too: the window worked out every dot's light, color and glow again for each picture it showed. It now keeps each dot's
+color until something about that dot changes. Nothing looks different. **Dev**: `runtime/wide_shown.h`; `DS_WIDE_SHOWN=0` is the old way,
+`DS_WIDE_CHECK_SHOWN=1` compares the two; `glow_fall` in `runtime/wide_glow.h`, `light_use` in `runtime/wide_light.h`; `tests/wide_shown.c`.
+[How it works](docs/SHATTERED-LANDS-WIDE.md#the-colors-kept-between-pictures).
 
 **Flesh Armor for characters without psionicist levels** (both games with the Obsidian Edition). Their power check picks the armor by the book's
 table, AC 9 to 3, where the power gave them AC 10. The rule is the mod's; this program needed the entry lists for its new helpers. **Dev**:
