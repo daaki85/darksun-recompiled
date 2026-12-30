@@ -315,7 +315,7 @@ When both games are found, a third heading, **Transfer a party**, follows. With 
 transfer** (SSI's own utility, for a party from the original game); without the mod, **SSI
 transfer** alone (see [Taking a party to Wake of the Ravager](#taking-a-party-to-wake-of-the-ravager)).
 
-When a newer version of the program is out, a line at the foot says so. **Open its page** (or N) opens the download page in
+When a newer version of the program is out, a line at the foot tells you. **Open its page** (or N) opens the download page in
 your browser; the program downloads and changes nothing itself. It asks GitHub for the newest version's number each time the
 picker opens, and sends nothing about you. With no internet there is no line, and no start waits for one. **Stop telling
 me** stops the program from asking GitHub and showing the line. The mod's Loader stops too, when you open it from this program. To have them back, delete the
@@ -598,7 +598,7 @@ game's folder is left untouched. What the game writes goes to the saves folder. 
 doesn't have a save, the program reads the one in the game folder. It never deletes or renames the copy in the
 game folder (the games' save windows have no button for either). If the game ever does delete or rename such a
 save, a small file such as `SAVE01.SAV.deleted` in the saves folder keeps the copy in the game folder out of the
-game's list. Delete that small file to see the save again. If the program can't write in the saves folder, it says so and doesn't start
+game's list. Delete that small file to see the save again. If the program can't write in the saves folder, it shows a message and doesn't start
 the game. The files kept in the saves folder are
 `SAVE01.SAV` to `SAVE10.SAV` (and the mod's `SAVB`, `SAVC`, `SAVD` and `SAVQ` pages),
 `CHARSAVE.GFF`, `DARKSAVE.GFF` and `DARKRUN.GFF`. The Obsidian Edition's saves are in
@@ -694,7 +694,7 @@ Without them the program plays FM music, the Sound Blaster Pro kind that GOG set
 1. Put `MT32_CONTROL.ROM` and `MT32_PCM.ROM` (or a CM-32L's
    `CM32L_CONTROL.ROM` and `CM32L_PCM.ROM`) in a folder of your own.
 2. Add a line to `dsun.ini` beside the program: `mt32roms=C:\path\to\the\folder`.
-3. Start the program. If the ROMs work, the `[mt32]` line in the log says so and the
+3. Start the program. If the ROMs work, the `[mt32]` line in the log confirms it and the
    music comes from the MT-32. The program still never reads the game's `SOUND.CFG`.
 
 Without the line, or with the files missing, the music is the next in the
@@ -844,7 +844,7 @@ Most players need nothing more. The special cases:
 - If a file can't be copied, for example because the disk is full, the old version starts this time, and the next start asks again. The same
   happens after a power cut during the copy. On a memory card or a network drive you may then find files ending in `.tmp`, which you can delete
   once everything is copied.
-- If some of your files are on a drive that isn't connected, or in a folder your account can't read, a message says so.
+- If some of your files are on a drive that isn't connected, or in a folder your account can't read, a message tells you.
   **Start anyway** copies the rest and plays without them, and the next start asks again. If the drive is gone for good,
   remove the link to it from the old folder.
 
