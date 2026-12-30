@@ -21,6 +21,12 @@ wide one starts afresh too. **Dev**: `shop_wipes_speech` in `runtime/wide_screen
 table, AC 9 to 3, where the power gave them AC 10. The rule is the mod's; this program needed the entry lists for its new helpers. **Dev**:
 `entries/ds1o-3dc3ee4a`, `entries/ds2o-09fbc30f`. Played in both games at 1920x1080.
 
+**A blow's red burst is whole by night** (both games with the Obsidian Edition, the wide screen; Daaki). By night the burst had holes in its red, its
+gold rim and the damage in it, with the fighter it lies over showing through. Such a dot had the number that stood there already, or one that passed
+for its shade or its night light, and was taken for the map's. The program knows the burst's own dots now, by night and by day. **Dev**:
+`PORT_DAMAGE_BURST` (`burst_sites` in `tools/lift.py`), `vga_burst` in `runtime/vga.c`, `take_overlay` in `runtime/wide.c`; tests `burst_by_night`
+in `tests/wide_rest.c` and `tests/wide_pointer.c`. `DS_BUILD_CODE` 4, so each game is built again once.
+
 **The wide view never moves by itself** (both games; Daaki). It swung over whenever the party came near its edge or somebody acted out of sight. Now
 it moves only when you scroll or drag the map, press H, pick Center in the game menu or click on the area map. The party can walk out of it: H
 brings them back. A new area and a loaded game still open with the party in view. **Dev**: `place_picture`, `placed_elsewhere`,

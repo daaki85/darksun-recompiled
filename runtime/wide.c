@@ -924,8 +924,9 @@ static int box_changed(const uint8_t *live, const uint8_t *pointer)
 
 static void take_overlay(void)
 {
-    static uint8_t shown[64000], tags[64000];
+    static uint8_t shown[64000], tags[64000], burst[64000];
     wide_vga_live(shown, tags);
+    wide_vga_live_burst(burst);
     unsigned different = 0, seen = 0;
     for (int i = 0; i < 64000; i++) {
         int cx = i % 320 + inset_x, cy = i / 320 + inset_y;
@@ -934,6 +935,8 @@ static void take_overlay(void)
         if (!tags[i] && map.visible[cy][cx] && box_mark(i, shown[i])) { overlay[i] = 1; overlay_colour[i] = shown[i]; }
         if (map.ui[i] || tags[i] || !map.visible[cy][cx]) continue;
         seen++;
+        /* (a burst is a mark whole: by night so many numbers pass for one another's shade that it had holes, the figure showing through) */
+        if (burst[i]) { overlay[i] = 1; overlay_colour[i] = shown[i]; different++; continue; }
         if (shown[i] == (night ? lit[cy][cx] : map.world[cy][cx])) continue;
         different++;
         if (soft_on && soft_only(&wide_soft_pairs, marks[cy][cx], map.world[cy][cx], shown[i], night ? night_bands[0] : NULL, NIGHT_BANDS)) continue;

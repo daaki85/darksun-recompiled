@@ -311,6 +311,7 @@ def main(argv=None):
     quote_site = None
     sheet_sites = {}
     flight_steps = {}
+    burst_sites = {}
     store_ways = set()
     if TAG in ('ds1', 'ds1o', 'ds2', 'ds2o'):
         sequel = TAG.startswith('ds2')
@@ -326,6 +327,17 @@ def main(argv=None):
                 delta = module['seg'] * 16 - module['file']
                 if img.mem[delta+step:delta+step+7] == bytes.fromhex('83 46 f8 04 c4 5e fc'):
                     flight_steps[delta+flight] = step - module['file']
+        # A blow's burst with its damage: from its picture's drawing to the flip that shows it, the program
+        # knows each dot as the burst's own (vga_burst in runtime/vga.c).
+        burst, draw, flip = (0x8F4D1, 0x8F670, 0x8F725) if sequel else (0x8269E, 0x82824, 0x828D9)
+        opened = bytes.fromhex('55 8b ec 83 ec 18 56 57')
+        drawing = bytes.fromhex('8a 46 fe b4 00 50 66 ff 36' if sequel else '8a 46 ff b4 00 50 66 ff 36')
+        for module in img.layout['modules']:
+            if module['file'] <= burst < flip < module['file'] + module['size']:
+                delta = module['seg'] * 16 - module['file']
+                if all(img.mem[delta+at:delta+at+len(code)] == code for at, code in
+                       ((burst, opened), (draw, drawing), (flip, bytes.fromhex('6a ff 9a 14 58')))):
+                    burst_sites[delta+burst] = (draw - module['file'], flip - module['file'])
         # The two ways into the game's picture memory: a picture read back from the store, and one
         # looked up or read anew. Either makes room first, moving the other pictures down over the
         # gaps before their addresses follow, so a map pass begun in there reads pictures that are
@@ -584,6 +596,8 @@ def main(argv=None):
             lf.jump_tables[-2] = [cs * 16 + sheet_sites[lin][0]]
         if lin in flight_steps:
             lf.jump_tables[-3] = [cs * 16 + flight_steps[lin]]
+        if lin in burst_sites:
+            lf.jump_tables[-4] = [cs * 16 + site for site in burst_sites[lin]]
         if resumes or lin in inside:                 # every instruction gets a label: the resume switch needs them
             lf.jump_tables[-1] = [cs * 16 + ip for ip in f['ips']]
         entry_ip = lin - cs * 16
@@ -725,6 +739,12 @@ def main(argv=None):
             if mark not in body:
                 raise ValueError(f'missing the flight step at {mark}')
             body = body.replace(mark, mark + '\n    port_out8(cpu, PORT_FLIGHT_STEP, 0);', 1)
+        if lin in burst_sites:
+            for site, on in zip(burst_sites[lin], (1, 0)):
+                mark = f'L_{name}_{site:06X}:;'
+                if mark not in body:
+                    raise ValueError(f'missing the damage burst at {mark}')
+                body = body.replace(mark, mark + f'\n    port_out8(cpu, PORT_DAMAGE_BURST, {on});', 1)
         if quote_site and lin == quote_site[0]:
             mark = f'L_{name}_{quote_site[1]:06X}:;'
             body = body.replace(mark, mark + '\n    port_out8(cpu, PORT_WIDE_TEXT, 7);', 1)

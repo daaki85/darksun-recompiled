@@ -96,7 +96,7 @@ UNUSED(cd_device_request) UNUSED(dispatch_backtrace) UNUSED(mpu_port_in) UNUSED(
 UNUSED(opl_port_in) UNUSED(opl_port_out) UNUSED(ravager_blit) UNUSED(ravager_object) UNUSED(ravager_object_done)
 UNUSED(ravager_tile) UNUSED(recomp_entered) UNUSED(recomp_last_entered) UNUSED(rtc_read) UNUSED(rtc_select)
 UNUSED(sb_port_in) UNUSED(audio_sb_out) UNUSED(wide_abort) UNUSED(wide_dos_read) UNUSED(wide_flip)
-UNUSED(wide_frame_scope) UNUSED(wide_store_scope) UNUSED(wide_pass_tick) UNUSED(wide_flight_step)
+UNUSED(wide_frame_scope) UNUSED(wide_store_scope) UNUSED(wide_pass_tick) UNUSED(wide_flight_step) UNUSED(vga_burst)
 UNUSED(wide_status) UNUSED(wide_text_event)
 
 void wide_creation_tick(CPU *cpu) {}
