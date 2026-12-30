@@ -10,6 +10,10 @@ starting a game, another where the logs are. The steps for installing, updating 
 a row, and the README lists the guides by what you want to do. An old download now keeps showing the pictures of its own version. **Dev**: `DOCS_TAG` in
 `tools/stage_release_docs.sh`, set by the release run; `tests/unit/test_doc_links.py`, `tests/unit/test_pad_words.py`.
 
+**I closes the inventory it opened, whatever you pressed in between** (both games with the Obsidian Edition; the mod's issue 1975). Escape on an
+item's description, or a number key, used to stop it. The fix is the mod's; this program needed the entry lists for its new helpers. **Dev**:
+`entries/ds1o-38d36b71`, `entries/ds2o-dc8c0fe1`.
+
 **No violet line over a trader's goods** (both games, the wide screen). From the second row down, each good had a broken violet line on top and stray dots at its
 sides: the shadow of the price above it in the game's six-item panel. Only the good's box is copied now. **Dev**: `wide_shop_draw` in `runtime/wide.c`.
 
