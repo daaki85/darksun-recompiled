@@ -91,6 +91,10 @@ endif()
 set_source_files_properties(${GEN_SOURCES} PROPERTIES COMPILE_OPTIONS
     "-w;-fno-strict-aliasing")
 target_compile_options(dsun PRIVATE -fno-strict-aliasing -g1)
+# (errors by themselves since GCC 14, only warnings in the older ones CI builds with)
+foreach(W implicit-function-declaration implicit-int int-conversion incompatible-pointer-types)
+  target_compile_options(dsun PRIVATE $<$<COMPILE_LANGUAGE:C>:-Werror=${W}>)
+endforeach()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_options(dsun PRIVATE -rdynamic)   # names in backtraces
     target_link_libraries(dsun PRIVATE ${CMAKE_DL_LIBS})   # the games' modules (runtime/modules.c)
