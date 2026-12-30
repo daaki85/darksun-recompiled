@@ -58,8 +58,9 @@ static int is_unbuilt(const GameDesc *g) { return g->dispatch == NULL; }   /* a 
  * RELEASE.md, "Before tagging"). 1: the plain games' code says when it draws the pointer
  * (PORT_POINTER_TAG), which the wide view's pointer needs since 2026-12-20; one made by 0.2.7 left a
  * second pointer on the menus. (And the shop price site's number read as a number, 2026-12.)
- * 2: the plain games' armour class (build_image.py's AC_LIMIT; -4057 in a sequel built before). */
-#define DS_BUILD_CODE 2
+ * 2: the plain games' armour class (build_image.py's AC_LIMIT; -4057 in a sequel built before).
+ * 3: the games say when they take an event off their queue, so a window doesn't open with an item grabbed (event_taken). */
+#define DS_BUILD_CODE 3
 
 /* A developer's program is in build/cmake of its checkout: that checkout's folder; NULL for a release's. */
 const char *checkout_root(void)
