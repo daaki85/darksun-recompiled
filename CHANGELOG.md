@@ -17,6 +17,10 @@ starting a game, another where the logs are. The steps for installing, updating 
 a row, and the README lists the guides by what you want to do. An old download now keeps showing the pictures of its own version. **Dev**: `DOCS_TAG` in
 `tools/stage_release_docs.sh`, set by the release run; `tests/unit/test_doc_links.py`, `tests/unit/test_pad_words.py`.
 
+**I closes the inventory it opened, whatever you pressed in between** (both games with the Obsidian Edition; the mod's issue 1975). Escape on an
+item's description, or a number key, used to stop it. The fix is the mod's; this program needed the entry lists for its new helpers. **Dev**:
+`entries/ds1o-38d36b71`, `entries/ds2o-dc8c0fe1`.
+
 **No violet line over a trader's goods** (both games, the wide screen). From the second row down, each good had a broken violet line on top and stray dots at its
 sides: the shadow of the price above it in the game's six-item panel. Only the good's box is copied now. **Dev**: `wide_shop_draw` in `runtime/wide.c`.
 
@@ -26,6 +30,10 @@ spend movement in a fight. The fix is the mod's; this program needed the entry l
 **Look shows the magic resistance that spells meet** (both games with the Obsidian Edition, the wide screen; the mod's issue 1961). For a creature
 with no special defences, the box showed the number without an Amulet of Magic Resistance or Lower Resistance. **Dev**: `read_look` in
 `runtime/wide_screens.c` takes it from the Loader's short reply, as it did the AC; `tests/wide_look.c`.
+
+**No dark squares on walls as the light of the day changes** (both games, the wide screen). For up to a second after each change of the light,
+rectangles of a wall or the ground could keep the light of a moment before. **Dev**: `runtime/wide_hours.h`, used by `take_overlay` in `runtime/wide.c`;
+`tests/wide_hours.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md).
 
 **Only magic items shine in the inventory** (both games with the Obsidian Edition, the wide screen). A glint could run over an empty slot, a plain
 cloak or a large part of the backpack, left by an item that had been there before, or had been carried over it. **Dev**: a shine is
@@ -130,6 +138,12 @@ their places. **Dev**: `wide_screen_lifting` in `runtime/wide_screens.c`, `shop_
 while the picture faded, and at the very end the map stood there in gray or white for a moment. Now the last picture fades out as it was. **Dev**:
 `area_loaded` in `runtime/wide.c` (the word the games' floor routine looks at first: `DS:2F44h`, Wake of the Ravager's byte `DS:29EAh`), and
 `wide_background` leaves text mode alone; `tests/wide_rest.c`, `tests/wide_window_closing.c`.
+
+**Talks go from one box to the next without a flash** (both games, the wide screen; issues 512 and 513). The bright map no longer shows for a moment
+between a reply and its answer, or before "Each party member receives" some experience points. An answer now comes up together with its replies: its
+words stood over the last ones for a moment, and sometimes the replies then went for a second. **Dev**: `talk_going_on` in `runtime/wide.c` (by the
+passes of the map's main loop, counted in `scroll_pass`), `wide_screen_answering` and `wide_screens_read` in `runtime/wide_screens.c`;
+`tests/wide_window_closing.c`, `tests/wide_speech.c`.
 
 ## 0.3.4 alpha (29 December 2026; for Obsidian Edition 3.0.4)
 

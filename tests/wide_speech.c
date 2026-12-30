@@ -3,7 +3,9 @@
  * trader says once the shop closes stands alone, as in the game's box: not on the end of the words before it.
  * And its letters keep one size: a longer speech goes on on a second page. */
 #include <assert.h>
+#define conversation_art_load art_there
 #include "../runtime/wide_screens.c"
+#undef conversation_art_load
 #include "../runtime/conversation_art.c"     /* (for a font of the test's own) */
 
 static GameDesc game;
@@ -19,6 +21,13 @@ unsigned wide_inventory_member(CPU *cpu) { return 0; }
 void wide_vga_portrait_rows(unsigned page,int y,uint8_t rows[7][48]) {}
 const char *wide_env(const char *name) { return NULL; }
 uint64_t host_us(void) { return now_us; }
+int art_there(int ravager,int obsidian) { return 1; }
+void wide_creation_read(CPU *cpu,unsigned ds,int ravager,int screen) {}
+void wide_shop_close(void) {}
+int creation_window(unsigned id) { return 0; }
+int pick_window(unsigned id) { return 0; }
+int wide_shop_more(void) { return 0; }
+PanelRect shelf_more_button(void) { return (PanelRect){0}; }
 static int shop_up;
 int wide_shop_ready(void) { return shop_up; }
 
@@ -88,9 +97,71 @@ static void second_page(void)
     assert(pages()==4 && speech_page==3);
 }
 
+/* The game's list of windows, IDS from the front. */
+enum { DS=0x1000, WINDOW=0x3000 };
+static void windows_up(CPU *cpu,int rav,int n,const unsigned *ids)
+{
+    unsigned head=rav?0xa105:0xa12f;
+    mem_write16(cpu,DS,head-2,n);
+    for (int i=0;i<n;i++) {
+        unsigned at=0x1000+0x200*(ids[i]&15);
+        if (!i) mem_write32(cpu,DS,head,(uint32_t)WINDOW<<16|at);
+        if (i) mem_write32(cpu,WINDOW,0x1000+0x200*(ids[i-1]&15)+0xee,(uint32_t)WINDOW<<16|at);
+        int map=i==n-1;
+        mem_write16(cpu,WINDOW,at+8,ids[i]);
+        mem_write16(cpu,WINDOW,at+0x96,0);
+        mem_write16(cpu,WINDOW,at+0x98,replies(ids[i])?140:0);
+        mem_write16(cpu,WINDOW,at+0xbe,map?320:318);
+        mem_write16(cpu,WINDOW,at+0xc0,map?200:58);
+    }
+    wide_screens_read(cpu,DS,rav,2);
+}
+/* An answer's words come before its replies, one by one: no picture of them over the last ones (issue 513); and the
+ * speech's box put before its replies' for a moment takes them from nobody's sight. */
+static void answers(CPU *cpu,int rav)
+{
+    unsigned list=rav?0x6321:0x5502, up[]={rav?12501:3008,rav?12500:3007,rav?19501:3001}, turned[]={up[1],up[0],up[2]};
+    mem_write8(cpu,DS,list,0); mem_write8(cpu,DS,list+1,2);
+    strcpy((char *)memory+DS*16+list+2+51,"Fruits"); strcpy((char *)memory+DS*16+list+2+102,"Wands");
+    say(cpu,FACE,""); say(cpu,WORDS,"What do you want?");
+    windows_up(cpu,rav,3,up);
+    assert(nchoices==2 && layout.count==3 && !wide_screen_answering(now_us));
+    mem_write8(cpu,DS,list+1,0);                /* one picked: they stay while nothing is said */
+    windows_up(cpu,rav,3,up);
+    assert(nchoices==2 && !wide_screen_answering(now_us));
+    now_us+=1500000;
+    say(cpu,FACE,""); say(cpu,WORDS,"Which fruit?");
+    assert(wide_screen_answering(now_us));
+    now_us+=100000;
+    strcpy((char *)memory+DS*16+list+2+51,"Lemon");
+    mem_write8(cpu,DS,list+1,1);
+    windows_up(cpu,rav,3,up);
+    assert(nchoices==1 && wide_screen_answering(now_us));   /* (more on their way) */
+    mem_write8(cpu,DS,list+1,2);
+    windows_up(cpu,rav,3,turned);
+    assert(top_id==up[0] && nchoices==2 && layout.count==3 && own_box_count==2);
+    now_us+=60000;
+    assert(!wide_screen_answering(now_us));
+    mem_write8(cpu,DS,list+1,0);                /* a script that ends there, its last words over the old replies */
+    now_us+=1500000;
+    say(cpu,FACE,""); say(cpu,WORDS,"Farewell.");
+    windows_up(cpu,rav,3,up);
+    assert(wide_screen_answering(now_us) && nchoices==2);
+    now_us+=300000;
+    assert(!wide_screen_answering(now_us));
+    windows_up(cpu,rav,2,up+1);             /* (and the box alone) */
+    now_us+=60000;
+    assert(!wide_screen_answering(now_us));
+}
+
 int main(void)
 {
     second_page();
+    for (int rav=0;rav<2;rav++) {
+        CPU talk={.mem=memory,.ss=0x2000,.sp=0x800};
+        answers(&talk,rav);
+        replies_window=0; nchoices=0;
+    }
     layout.count=0; top_id=0; speech_text[0]=0;
     CPU cpu={.mem=memory,.ss=0x2000,.sp=0x800};
     say(&cpu,CLEAR,"");

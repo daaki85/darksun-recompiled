@@ -6,6 +6,7 @@
 #include "conversation_art.h"
 #include "wide_creation.h"
 #include "wide_zoom.h"
+#include "wide_hours.h"
 #include "wide_copy.h"
 #include "wide_pointer.h"
 #include "wide_windows.h"
@@ -79,8 +80,10 @@ static unsigned shown_wrong, shown_asked, shown_made;
 static uint32_t map_made = 1;               /* (the map's redraws so far: every change of its dots is made in one) */
 static LightRows light_rows[2];             /* (the picture's palette, and the map's own behind a window) */
 static int night, retained;
-enum { NIGHT_BANDS = 6 };
+enum { NIGHT_BANDS = HOURS_BANDS };
 static uint8_t night_bands[NIGHT_BANDS][256];   /* (the helper's tables of the hour and its lights) */
+static Hours hours;                         /* (those the game's page may still show. DS_WIDE_HOURS=0: not looked at) */
+static int hours_on = 1;
 enum { WIDE_SCROLL_EDGE = 12 };   /* (canvas pixels: the window's edge that scrolls the map) */
 enum { GAME_EDGE = 3 };           /* (the game's own screen's outer columns and rows, kept from its pointer) */
 static int centre_from_pass;    /* (hold_centre_till_flip) */
@@ -365,6 +368,8 @@ void wide_init(void)
     check_shown = getenv("DS_WIDE_CHECK_SHOWN") != NULL;
     const char *glide = getenv("DS_WIDE_GLIDE");
     glide_on = !(glide && !strcmp(glide, "0"));
+    const char *steps = getenv("DS_WIDE_HOURS");
+    hours_on = !(steps && !strcmp(steps, "0"));
     const char *keeps = getenv("DS_WIDE_KEPT");
     kept_map.on = keeps ? atoi(keeps) : 1;    /* (2: a check's, nothing forgotten: it must find figures left behind) */
     const char *ease = getenv("DS_WIDE_EASE");
@@ -963,7 +968,7 @@ static void take_overlay(void)
     static uint8_t shown[64000], tags[64000], burst[64000];
     wide_vga_live(shown, tags);
     wide_vga_live_burst(burst);
-    unsigned different = 0, seen = 0;
+    unsigned different = 0, seen = 0, old = 0;
     for (int i = 0; i < 64000; i++) {
         int cx = i % 320 + inset_x, cy = i / 320 + inset_y;
         overlay[i] = 0;
@@ -974,21 +979,23 @@ static void take_overlay(void)
         /* (a burst is a mark whole: by night so many numbers pass for one another's shade that it had holes, the figure showing through) */
         if (burst[i]) { overlay[i] = 1; overlay_colour[i] = shown[i]; different++; continue; }
         if (shown[i] == (night ? lit[cy][cx] : map.world[cy][cx])) continue;
-        different++;
         uint32_t mark = marks[cy][cx];
-        uint8_t number = map.world[cy][cx], painted = (mark & (OWN_AREA | MARK_SHINE)) == OWN_AREA ? (uint8_t)mark : number;
+        uint8_t number = map.world[cy][cx], painted = soft_number(mark, number);
         if (sun.on && sun_map) painted = sun_painted(sun_map, world_left+cx, world_top+cy, painted);     /* (the game's page has the shade we took off) */
+        if (hours_on && (hours_gone(&hours, mark, number, shown[i]) || hours_gone(&hours, 0, painted, shown[i]))) { old++; continue; }
+        different++;
         if (soft_on && (soft_only(&wide_soft_pairs, mark, number, shown[i], night ? night_bands[0] : NULL, NIGHT_BANDS)
                      || soft_only(&wide_soft_pairs, 0, painted, shown[i], night ? night_bands[0] : NULL, NIGHT_BANDS))) continue;
         overlay[i] = 1;
         overlay_colour[i] = shown[i];
     }
+    hours_looked(&hours);
     overlay_valid = different*4 < seen;
     overlay_key = map_key(shown, tags, 0);
     overlay_at = host_us();
     overlay_x = inset_x;
     overlay_y = inset_y;
-    if (stats) fprintf(stderr, "[wide-centre] different=%u of %u%s\n", different, seen, overlay_valid ? "" : " (another view)");
+    if (stats) fprintf(stderr, "[wide-centre] different=%u old=%u of %u%s\n", different, old, seen, overlay_valid ? "" : " (another view)");
     static int dumps;
     static unsigned last_dumped;
     const char *dir = getenv("DS_WIDE_CENTRE_DUMP"), *least = getenv("DS_WIDE_CENTRE_DUMP_MIN");
@@ -1957,7 +1964,11 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
     if (!setjmp(escape)) {
         drawn = draw_world(cpu, x, y, region, page, tick);
         if (drawn && check_stale) compare_fresh(cpu, page, tick);
-        if (drawn) { light_world(cpu, world_left, world_top); lit_drawn = host_us(); }
+        if (drawn) {
+            light_world(cpu, world_left, world_top);
+            hours_turn(&hours, night ? night_bands[0] : NULL, soft_on ? &wide_soft_pairs : NULL);
+            lit_drawn = host_us();
+        }
         if (ui || (drawn && box_wanted)) { box_known = 0; draw_ui(cpu, x, y, page); if (one_picture) take_status(); }
         box_wanted = 0;
         if (drawn && centre_fresh) take_overlay();   /* (after the interface's layers: they are not marks) */
@@ -3473,6 +3484,37 @@ static int bare_page(int screen, int modal)
     return 2*same > 64000;
 }
 
+/* Between two boxes of one talk the game goes back to its map while the script reads the next words or gives the party
+ * something, and the bright map flashed there (issue 512: a tenth of a second, and over a second on a slow computer). The
+ * map's main loop makes no pass till the script is done, so without one since the box the last canvas stays: two seconds
+ * at most, and no longer than the map stands as it was first drawn (somebody a script moves is shown at once). */
+enum { TALK_GAP_US = 2000000, TALK_GAP_DOTS = 40 };
+static SDL_atomic_t loop_passes;        /* (counted by scroll_pass) */
+static int talk_going_on(int screen, int modal)
+{
+    static uint8_t page[64000], page_pointer[64000];
+    static uint64_t since;
+    static int passes, drawn;
+    if (modal) {
+        since = wide_screen_talk() ? host_us() : 0;
+        passes = SDL_AtomicGet(&loop_passes);
+        drawn = 0;
+        return 0;
+    }
+    if (!since) return 0;
+    if (screen == 2) { since = host_us(); return 0; }       /* (bare_page's) */
+    int differ = 0;
+    if (screen != 1 || !passes || passes != SDL_AtomicGet(&loop_passes) || host_us() - since >= TALK_GAP_US) differ = 64000;
+    else if (!drawn) {
+        memcpy(page, picture.pixels, sizeof page);
+        memcpy(page_pointer, picture.tags, sizeof page_pointer);
+        drawn = 1;
+    } else for (int i = 0; i < 64000; i++) differ += page[i] != picture.pixels[i] && !page_pointer[i] && !picture.tags[i];
+    if (differ < TALK_GAP_DOTS) return 1;
+    since = 0;
+    return 0;
+}
+
 static int wide_background(uint32_t *rgba, int window)
 {
     if (!lock || !g_cpu) return 0;
@@ -3489,7 +3531,8 @@ static int wide_background(uint32_t *rgba, int window)
         return -1;
     }
     if (between_maps(screen, modal) || inventory_leaving(screen, modal) || wide_screen_filling(picture.pixels, host_us()) ||
-        wide_screen_lifting(picture.pixels, host_us()) || shop_redrawing()) {
+        wide_screen_lifting(picture.pixels, host_us()) || shop_redrawing() || talk_going_on(screen, modal) ||
+        wide_screen_answering(host_us())) {
         SDL_UnlockMutex(lock);
         return -1;
     }
@@ -4263,6 +4306,7 @@ static void scroll_pass(CPU *cpu)
 {
     static int moving;
     if (moving || cpu->ds != ds || !mem_read16(cpu, ds, ravager ? 0xD9C : 0xBB6)) return;
+    SDL_AtomicAdd(&loop_passes, 1);
     recomp_fn centre = dispatch_lookup(g_game->entry_cs*16u + (ravager ? 0x1C7E3 : 0x19471));
     game_lock(__func__);
     int x, y, scrolls = (loop_way_x || loop_way_y) && scrolling_by_hand() && !held_map.on;

@@ -84,18 +84,31 @@ static inline void soft_learn(SoftPairs *p, uint8_t from, uint8_t to)
     is[0] = to;
 }
 
+/* The number the map's dot had before shade and dust changed it: beside it in its mark, if they did. */
+static inline uint8_t soft_number(uint32_t mark, uint8_t number)
+{
+    return (mark & (OWN_AREA | MARK_SHINE)) == OWN_AREA ? (uint8_t)mark : number;
+}
+
+/* NUMBER, what shade or dust makes of it, and what the next makes of that (dust in a shadow, puff over puff), into IS; how many. */
+enum { SOFT_MOST = 24 };
+static inline int soft_forms(const SoftPairs *p, uint8_t number, uint8_t is[SOFT_MOST])
+{
+    int n = 1;
+    is[0] = number;
+    for (int i = 0; i < n; i++) for (int k = 0; k < SOFT_PAIRS && n < SOFT_MOST; k++) {
+        uint8_t next = p->to[is[i]][k];
+        if (next && !memchr(is, next, (size_t)n)) is[n++] = next;
+    }
+    return n;
+}
+
 /* Whether a dot whose mark is MARK and whose number NUMBER differs from what the game shows there, SHOWN, by shade or dust alone, of a
  * moment before or after: then the map's soft one stands. NIGHT: the night's BANDS tables of 256, through which the game's was changed (NULL: day). */
 static inline int soft_only(const SoftPairs *p, uint32_t mark, uint8_t number, uint8_t shown, const uint8_t *night, int bands)
 {
-    /* (the number without them, what one of them makes of it, and what the next makes of that: dust in a shadow, puff over puff) */
-    enum { MOST = 24 };
-    uint8_t is[MOST] = {(mark & (OWN_AREA | MARK_SHINE)) == OWN_AREA ? (uint8_t)mark : number};
-    int n = 1;
-    for (int i = 0; i < n; i++) for (int k = 0; k < SOFT_PAIRS && n < MOST; k++) {
-        uint8_t next = p->to[is[i]][k];
-        if (next && !memchr(is, next, (size_t)n)) is[n++] = next;
-    }
+    uint8_t is[SOFT_MOST];
+    int n = soft_forms(p, soft_number(mark, number), is);
     for (int i = 0; i < n; i++) {
         if (!night && is[i] == shown) return 1;
         for (int b = 0; night && b < bands; b++) if (night[256*b + is[i]] == shown) return 1;
