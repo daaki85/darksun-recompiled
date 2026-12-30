@@ -1771,8 +1771,9 @@ static void publish_picture(CPU *cpu)
     picture.log_left = log_left;
     if (panel_picture(200, &pic, &x, &y, &picture.pw, &picture.ph))
         memcpy(picture.panel, pic, picture.pw * picture.ph);
-    fight_text_read(cpu, things(cpu), fight_on(), &picture.texts);
-    if (picture.screen != 1) memset(&picture.texts, 0, sizeof picture.texts);
+    /* (under a window none is read: a cure's, cast from the USE screen, waits in its slot for the map) */
+    if (picture.screen == 1) fight_text_read(cpu, things(cpu), fight_on(), &picture.texts);
+    else memset(&picture.texts, 0, sizeof picture.texts);
 }
 
 static void draw_ui(CPU *cpu, int x, int y, int page)
@@ -3155,8 +3156,8 @@ void wide_texts_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal)
     enum { BOXES = 40 };                                /* (the game's boxes at the top of its screen, in a fight) */
     static FightTexts texts;
     if (lock || !ds || !g_cpu) return;
-    fight_text_read(g_cpu, things(g_cpu), fight_on(), &texts);
     if (mem_read16(g_cpu, ds, screen_offset) != 1) return;
+    fight_text_read(g_cpu, things(g_cpu), fight_on(), &texts);
     const uint8_t *pic;
     TextBox keep_off[2] = {{0, 0, w, BOXES}}, place[TEXT_MOST];
     TextScale scale = {1, 1, 1};                        /* (the game's own dots) */

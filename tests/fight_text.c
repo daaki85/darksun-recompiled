@@ -244,6 +244,24 @@ int main(void)
     moving(2, 44, 8, 6, TEXT_NONE, 1);
     fight_text_read(&cpu, g, 1, &t);
     assert(moving_now(&t) == 0 && !fight_text_any(&t));
+    /* A last blow's number comes just after its figure has gone: over where it stood; one long gone gets none. */
+    fight_text_read(&cpu, g, 1, &t);
+    thing(6, 0, 0, 0);
+    clock_us += 200000;
+    moving(1, 47, 16, 6, TEXT_NUMBER, 12);
+    fight_text_read(&cpu, g, 1, &t);
+    assert(moving_now(&t) == 1 && t.moving[0].feet_x == 330 && t.moving[0].feet_y == 200);
+    clock_us += 5000000;
+    moving(1, 48, 16, 6, TEXT_NUMBER, 12);
+    fight_text_read(&cpu, g, 1, &t);
+    assert(moving_now(&t) == 0);
+    thing(6, 330, 200, 1);
+    /* A count (the arrows left) takes the last one's place over the same figure. */
+    moving(3, 45, 20, 5, TEXT_COUNT, 30);
+    fight_text_read(&cpu, g, 1, &t);
+    moving(3, 46, 20, 5, TEXT_COUNT, 30);
+    fight_text_read(&cpu, g, 1, &t);
+    assert(moving_now(&t) == 1);
     /* More than there is room for: the oldest go. */
     for (int i = 0; i < 20; i++) { clock_us += 1000; moving(i%4, 50+i, 20, 5 + i%2, TEXT_WORD, 13); fight_text_read(&cpu, g, 1, &t); }
     assert(moving_now(&t) == TEXT_MOVING);

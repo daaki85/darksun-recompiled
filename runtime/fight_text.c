@@ -25,6 +25,7 @@
 enum { TEXT_HOLD_US = 60000 };      /* (the Loader empties a slot for a moment as it writes another text there) */
 enum { HDR_TAIL = 1834, HDR_SLOTS = 1838 };    /* the helper's header: its tail's segment, the slots' offset there */
 enum { MARK_KIND = 8 + TEXT_ROW*(TEXT_ROWS-1) + 14, MARK_TENTHS, MARK_WIDTH = 14*8 };   /* a moving text's mark in its slot */
+enum { FALLEN_US = 1000000 };                               /* (a last blow's number comes after its figure has gone) */
 enum { MARK_TAKEN = 0x80 };                                 /* (in its tenths, written back: kept here, the slot is free) */
 enum { NUMBER_AFTER_US = 300000 };                          /* (the game's red burst, which has the number too, is over by then) */
 enum { PUSH_US = 120000, FADE_US = 350000, RISE_DOTS = 8 };
@@ -53,6 +54,15 @@ static int feet_of(CPU *cpu, Things g, unsigned n, int *x, int *y)
     return 1;
 }
 
+/* The same for a moving text over a figure that fell just now: where it stood. */
+static int stood_at(const FightTexts *t, unsigned n, uint64_t now, int *x, int *y)
+{
+    if (n >= TEXT_FIGURES || !t->stood[n].at || now - t->stood[n].at > FALLEN_US) return 0;
+    *x = t->stood[n].x;
+    *y = t->stood[n].y;
+    return 1;
+}
+
 /* Where the helper reckons F is (LABEL_WHERE: on the game's 320x200 view, under the feet where it would reach the
  * boxes at the top), on the map; none for a figure off that view. */
 static void put_as_helper(CPU *cpu, Things g, FightText *f)
@@ -71,7 +81,7 @@ static void put_as_helper(CPU *cpu, Things g, FightText *f)
 static int kind_of(const uint8_t *s)
 {
     int kind = s[MARK_KIND];
-    return s[1] <= MARK_WIDTH && s[2] == TEXT_ROWS && s[MARK_TENTHS] & ~MARK_TAKEN && (kind == TEXT_WORD || kind == TEXT_NUMBER || kind == TEXT_NONE) ? kind : 0;
+    return s[1] <= MARK_WIDTH && s[2] == TEXT_ROWS && s[MARK_TENTHS] & ~MARK_TAKEN && ((kind >= TEXT_WORD && kind <= TEXT_COUNT) || kind == TEXT_NONE) ? kind : 0;
 }
 
 static int waiting(const FightText *f, uint64_t now) { return f->number && now < f->since; }
@@ -82,6 +92,8 @@ static void keep_moving(FightTexts *t, const FightText *f, uint64_t since)
 {
     uint64_t now = host_us();
     int to = 0;
+    for (int i = 0; f->kind == TEXT_COUNT && i < TEXT_MOVING; i++)
+        if (t->moving[i].kind == TEXT_COUNT && t->moving[i].thing == f->thing) t->moving[i].number = 0;
     for (int i = 0; i < TEXT_MOVING; i++) {
         if (ended(&t->moving[i], now)) { to = i; break; }
         if (t->moving[i].since < t->moving[to].since) to = i;
@@ -109,6 +121,8 @@ void fight_text_read(CPU *cpu, Things g, int fight, FightTexts *t)
     }
     if (!there) { memset(t, 0, sizeof *t); return; }
     uint64_t now = host_us();
+    for (unsigned n = 0; n < TEXT_FIGURES; n++)
+        if (feet_of(cpu, g, n, &t->stood[n].x, &t->stood[n].y)) t->stood[n].at = now;
     for (int i = 0; i < TEXT_SLOTS; i++) {
         FightText *f = &t->slot[i];
         uint8_t s[TEXT_SIZE];
@@ -120,6 +134,7 @@ void fight_text_read(CPU *cpu, Things g, int fight, FightTexts *t)
         }
         int x, y, placed = feet_of(cpu, g, s[6] | s[7] << 8, &x, &y), kind = kind_of(s), fresh = s[0] != f->number;
         int taken = s[MARK_TENTHS] & MARK_TAKEN;            /* (another picture's reader has shown it: not again here) */
+        if (kind && !placed) placed = stood_at(t, s[6] | s[7] << 8, now, &x, &y);
         if (kind && !taken) cpu->mem[base + i*TEXT_SIZE + MARK_TENTHS] |= MARK_TAKEN;
         if (fresh && kind == TEXT_NONE) memset(t->moving, 0, sizeof t->moving);
         if (fresh) {

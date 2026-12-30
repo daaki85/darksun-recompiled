@@ -18,11 +18,16 @@ typedef struct {
     int put, put_x, put_y;      /* PUT: its top left on the map, as the helper reckons it (out of a fight) */
     uint8_t mask[TEXT_ROW*TEXT_ROWS];
     uint64_t since, seen;       /* (when it came, a moving number later; and when it was last in its slot) */
-    int kind;                   /* 0: it stands as long as it is in its slot; else TEXT_WORD, TEXT_NUMBER */
+    int kind;                   /* 0: it stands as long as it is in its slot; else TEXT_WORD, TEXT_NUMBER, TEXT_COUNT */
     uint64_t lasts;             /* (a moving one: how long, in microseconds) */
 } FightText;
-enum { TEXT_WORD = 1, TEXT_NUMBER = 2, TEXT_NONE = 255 };   /* (TEXT_NONE: all moving ones taken off) */
-typedef struct { FightText slot[TEXT_SLOTS], moving[TEXT_MOVING]; } FightTexts;   /* (a moving one's slot draws nothing) */
+/* (TEXT_COUNT: what is left of something, arrows say: the last count over the same figure goes; TEXT_NONE: all moving ones taken off) */
+enum { TEXT_WORD = 1, TEXT_NUMBER = 2, TEXT_COUNT = 3, TEXT_NONE = 255 };
+enum { TEXT_FIGURES = 64 };     /* (as many as fight) */
+typedef struct {
+    FightText slot[TEXT_SLOTS], moving[TEXT_MOVING];        /* (a moving one's slot draws nothing) */
+    struct { int x, y; uint64_t at; } stood[TEXT_FIGURES];  /* where each figure's feet were, and when it was last there */
+} FightTexts;
 
 
 typedef struct { int x0, y0, x1, y1; } TextBox;
