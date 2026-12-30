@@ -2,7 +2,7 @@
 
 What changed, newest first. The dates are the commits'.
 
-## 0.3.5 alpha (not released yet; for Obsidian Edition 3.0.5)
+## 0.3.5 alpha (30 December 2026; for Obsidian Edition 3.0.5)
 
 **No KITS through a closing WEAPONS window** (both games, the wide screen). As the window of the creation board closed with EXIT, a slow computer showed KITS and
 pieces of the board in it for a moment. The game puts the board back piece by piece, and such a piece passed for the window. **Dev**: `show_window`
