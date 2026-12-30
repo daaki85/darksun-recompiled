@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**No shade left where something stood** (both games, the wide screen in full color). The map's shade beside a tent, a chest or anything else that
+stands on the ground stayed, and the ground it had covered was dark, once it was gone: seen as the jann's tents leave in Wake of the Ravager. The
+shade now goes with the thing. **Dev**: `RichDot`'s `shade`, `dx`, `dy` and `gone` in `runtime/wide_rich.h`; `tests/wide_rich.c`. Played at 1920x1080.
+
 **Flesh Armor for characters without psionicist levels** (both games with the Obsidian Edition). Their power check picks the armor by the book's
 table, AC 9 to 3, where the power gave them AC 10. The rule is the mod's; this program needed the entry lists for its new helpers. **Dev**:
 `entries/ds1o-3dc3ee4a`, `entries/ds2o-09fbc30f`. Played in both games at 1920x1080.
