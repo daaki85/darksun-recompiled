@@ -472,6 +472,7 @@ Both games show their map in a 16:9 window, with the game's own controls at thei
   the combat log keep their size. While a window is open the wheel does nothing, and over the combat log it scrolls the log.
 - **Scroll** by putting the pointer at the window's edge, or hold the wheel down and drag. The map glides. `DS_WIDE_GLIDE=0` moves it in the
   game's own small steps instead.
+- **The map stays where you put it**, also when the party walks out of the picture or somebody acts out of sight. **H** brings it to the leader.
 - **Night, dusk, rooms, torches and lanterns** are lit in full color with the Obsidian Edition, and a flame's light fades out softly.
   `DS_WIDE_LIGHT=0` keeps to the game's own 256 colors, as in DOSBox.
 - **Every light reaches as far as the *Player's Handbook* says**, with the Obsidian Edition: a torch 3 squares, a lantern 6, continual light 12.

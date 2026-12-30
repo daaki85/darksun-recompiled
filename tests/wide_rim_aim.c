@@ -316,27 +316,16 @@ static void scrolled_apart(void)
     map.ui[(zoom_to_canvas(crop_h/2, zoom)-UI_TOP)/5*320 + (zoom_to_canvas(crop_w/2, zoom)-UI_LEFT)/5] = 1;
     assert(spot_seen(800, 600, mid_x, mid_y) == 1);
     memset(map.ui, 0, sizeof map.ui);
-    int to_x, to_y;
-    /* to somebody out of the picture, or at its edge: they in the middle of it; nowhere for one well in it */
-    assert(!place_for(left+100, top+100, &to_x, &to_y));
-    assert(place_for(left-30, top+100, &to_x, &to_y) && to_x == ((left-30-160) & ~3) && to_y == (top & ~3));    /* (a whole scroll step) */
-    assert(place_for(left+20, top+100, &to_x, &to_y) && spot_seen(to_x, to_y, left+20, top+100) == 2);
-    /* something over the middle's right side: they to the left of it, with room to walk on */
-    for (int r = 0; r < 200; r++) memset(map.ui + r*320 + 170, 1, 150);
-    assert(place_for(left-30, top+100, &to_x, &to_y) && to_x == ((left-30) & ~3));
-    memset(map.ui, 0, sizeof map.ui);
     /* somebody at the map's own edge: the picture can show them no better */
     assert(spot_seen(800, 0, left+100, 10) == 2 && spot_seen(800, 1368, left+100, 1560) == 2);
     memset(map.ui, 0, sizeof map.ui);
 
-    /* the leader over the picture's top, a step above the game's own view as well: the picture goes to them; not to one who is
-     * far from that view, which the game shows for something else */
-    unsigned who = thing_at(things(&cpu), whose_turn() & 0xFFFF);
-    mem_write8(&cpu, DATA, who, 0x10);
-    mem_write8(&cpu, DATA, who+(ravager ? 0x13 : 0x12), 16); mem_write8(&cpu, DATA, who+(ravager ? 0x14 : 0x13), 34);
-    mem_write16(&cpu, DATA, who+3, left+300); mem_write16(&cpu, DATA, who+5, top-60);
-    assert(go_there(&cpu, left+200, top-60+17+8, 0, &to_x, &to_y) && spot_seen(to_x, to_y, left+308, top-43) == 2);
-    assert(!go_there(&cpu, left+200, top+100, 0, &to_x, &to_y));
+    /* a walk is no new place, however long; a tunnel's other end is, and another's turn isn't */
+    PlacedAt was = {0};
+    assert(!placed_elsewhere(&was, 2, 400, 400));
+    for (int x = 400; x < 1400; x += 32) assert(!placed_elsewhere(&was, 2, x, 400));
+    assert(placed_elsewhere(&was, 2, 400, 400) && !placed_elsewhere(&was, 2, 404, 400));
+    assert(!placed_elsewhere(&was, 3, 1400, 400) && placed_elsewhere(&was, 3, 1400, 800));
 }
 
 int main(void)

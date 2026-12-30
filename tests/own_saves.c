@@ -139,6 +139,7 @@ void dispatch_backtrace(void) {}
 void recomp_trace_last(int n) { (void)n; }
 void host_tsr_done(void) {}
 void rich_opened(const char *name, const char *path) { (void)name; (void)path; }
+void wide_file_made(const char *name) { (void)name; }
 void host_exit(int c) { longjmp(stopped, c + 1); }
 int mpu_available(void) { return 0; }
 int gus_available(void) { return 0; }
