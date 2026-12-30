@@ -69,6 +69,15 @@ an item when it comes up. With an item under the pointer in the new window, one 
 or its coins in the purse. The click that opens a window now takes nothing from it; the next one does. **Dev**: `event_taken` and `mouse_told` in
 `runtime/wide.c` (events 19 and 20 of `tools/lift.py`); `DS_BUILD_CODE` 3, so each game is built again once; `tests/window_release.c`.
 
+**Taking everything from a chest closes it cleanly** (both games, the wide screen; issues 500 and 501). After T, the map could shrink into a gray
+frame for a moment, and a piece of the item's parchment could hang over the empty chest. Now the window stays up as it was until the map is ready,
+and the map's menu button no longer lights up a moment before the window goes. **Dev**: `window_lifting` in `runtime/wide_windows.c`, `bare_page` in
+`runtime/wide.c`, `MAP_WINDOW` in `runtime/wide_screens.c`; `tests/wide_windows.c`, `tests/wide_window_closing.c`, `tests/wide_level_up.c`.
+
+**Answering a trader's offer no longer flashes** (both games, the wide screen; issues 502 and 503). After TAKE IT or LEAVE IT the price box went,
+came back and went again, and the trader and the goods could jump into a narrow strip at the right. Now the box closes once and the goods keep
+their places. **Dev**: `wide_screen_lifting` in `runtime/wide_screens.c`, `shop_redrawing` in `runtime/wide.c`.
+
 ## 0.3.4 alpha (29 December 2026; for Obsidian Edition 3.0.4)
 
 **Night, dusk and lantern light in full color** (both games with the Obsidian Edition, the wide screen). The games' 256 colors leave about 37 of

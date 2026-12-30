@@ -65,6 +65,53 @@ int window_filling(WindowFill *fill, const uint8_t *live, const PanelRect *boxes
     return fill->waits != 0;
 }
 
+int window_lifting(WindowLift *lift, const uint8_t *live, const WindowStack *stack, uint64_t now)
+{
+    unsigned count = stack->count, was = lift->last.count, closed = was > count ? was - count : 0;
+    int same = count + closed == was && (!count || !memcmp(stack->boxes, lift->last.boxes + closed, count * sizeof *stack->boxes));
+    if (!count || !same) lift->waits = 0;       /* (none left, or another one opened: it shows at once) */
+    else if (closed) {
+        static uint8_t mask[64000];
+        window_mask(stack, live, NULL, NULL, mask);
+        for (int i = 0; i < 64000; i++) lift->left[i] = lift->waits && lift->left[i] && mask[i];    /* (one closed just before) */
+        for (unsigned k = 0; k < closed; k++) {
+            PanelRect b = lift->last.boxes[k];
+            for (int y = b.y < 0 ? 0 : b.y; y < b.y+b.h && y < 200; y++)
+                for (int i = y*320 + (b.x < 0 ? 0 : b.x); i < y*320 + (b.x+b.w < 320 ? b.x+b.w : 320); i++)
+                    if (mask[i] && !lift->left[i] && lift->pages[was][i] != lift->pages[count][i]) {
+                        lift->left[i] = 1;
+                        lift->drawn[i] = lift->pages[was][i];
+                    }
+        }
+        lift->waits = 1;
+        lift->since = now;
+    }
+    if (count) lift->last = *stack;
+    else lift->last.count = 0;
+    if (lift->waits) {
+        int all = 0, left = 0;
+        for (int i = 0; i < 64000; i++) if (lift->left[i]) { all++; left += live[i] == lift->drawn[i]; }
+        if (20*left > all && now - lift->since < WINDOW_FILL_US) return 1;
+        lift->waits = 0;
+    }
+    int all = 0, back = 0;
+    if (count > 1 && same && !closed) {
+        PanelRect b = stack->boxes[0];
+        const uint8_t *top = lift->pages[count], *under = lift->pages[count-1];
+        for (int y = b.y < 0 ? 0 : b.y; y < b.y+b.h && y < 200; y++)
+            for (int i = y*320 + (b.x < 0 ? 0 : b.x); i < y*320 + (b.x+b.w < 320 ? b.x+b.w : 320); i++)
+                if (top[i] != under[i]) { all++; back += live[i] == under[i]; }
+    }
+    if (8*back > all) {
+        if (!lift->covered) lift->covered_since = now;
+        lift->covered = 1;
+        if (now - lift->covered_since < WINDOW_FILL_US) return 1;
+    }
+    lift->covered = 0;
+    if (count) memcpy(lift->pages[count], live, sizeof lift->pages[count]);
+    return 0;
+}
+
 static int step_before(const WindowSteps *steps, int i, uint8_t colour)
 {
     for (int k = 0; steps && k < steps->count[i]; k++) if (steps->colour[k][i] == colour) return 1;

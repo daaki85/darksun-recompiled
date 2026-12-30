@@ -551,7 +551,7 @@ enum { MENU_WINDOW=10500, OPTIONS_WINDOW=16500 };   /* the game menu; the option
 static uint64_t menu_seen;                          /* when it was last found open */
 uint64_t wide_menu_seen(void) { return menu_seen; }
 static PanelRect menu_box;                          /* the menu's, while the game's screen still has it drawn */
-enum { LOOK_WINDOW=3020, LOOK_SIZE=700 };
+enum { MAP_WINDOW=3001, MAP_WINDOW_WAKE=19501, LOOK_WINDOW=3020, LOOK_SIZE=700 };
 static char look_text[LOOK_SIZE],look_details[LOOK_SIZE];
 
 /* The Loader sends a summary followed by sentences about defences and
@@ -842,6 +842,9 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     if (n<1 || n>64 || !get_window(cpu,ptr,&w,&ptr)) { replies_window=0; return; }
     if (!replies(w.id)) replies_window=0;
     if (n>1 && !get_window(cpu,ptr,&parent,&ptr)) return;
+    /* (a window's way out: the games put the map's before it on their list, and then take it off. The whole screen was taken
+     * for a window in that moment, and the map's menu button stood bright over the dimmed map) */
+    if (n>1 && w.id==(ravager?MAP_WINDOW_WAKE:MAP_WINDOW)) { replies_window=0; return; }
     int bare=bare_replies(&w,&parent,n);
     if (speaker(w.id) || (replies(w.id) && speaker(parent.id)) || bare) {
         if (!conversation_art_load(ravager,g_game->tsr_cs!=0)) return;
@@ -943,6 +946,19 @@ int wide_screen_filling(const uint8_t *live, uint64_t now)
 {
     static WindowFill fill;
     return window_filling(&fill,live,own_boxes,layout.count ? own_box_count : 0,now);
+}
+/* A window over another one was closed, and what it drew is still there. NOW: host_us(). */
+int wide_screen_lifting(const uint8_t *live, uint64_t now)
+{
+    static WindowLift lift;
+    WindowStack stack=windows;
+    if (base_id) {          /* (over the inventory: a shop's question, INFO's list, the item's box) */
+        stack.count=0;
+        for (unsigned i=0;i<overlays.count && stack.count<WINDOW_STACK-2;i++) stack.boxes[stack.count++]=overlays.boxes[i];
+        if (base_id==ITEM_WINDOW) stack.boxes[stack.count++]=item_box;
+        stack.boxes[stack.count++]=(PanelRect){0,0,320,200};
+    }
+    return window_lifting(&lift,live,&stack,now);
 }
 int wide_screen_open(void) { return layout.count!=0; }
 int wide_screen_plain(void) { return windows.count!=0 && !look_box.w; }

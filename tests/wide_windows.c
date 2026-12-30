@@ -221,5 +221,58 @@ int main(void)
     assert(window_filling(&fill, live, talk, 2, 6001000));
     memcpy(live, whole, 54*320);
     assert(window_filling(&fill, live, talk, 2, 6002000) && !window_filling(&fill, live, talk+1, 1, 6003000));
+    /* An item's parchment over a chest, closed: the game takes it off its list first, then draws the chest again, then the map
+     * beside it. Waited for till all of it is gone from the chest's box, a second at most. */
+    static WindowLift lift;
+    static uint8_t chest[64000], card[64000];
+    WindowStack open = {.boxes = {{40,20,100,60}, {90,50,120,70}}, .count = 2}, alone = {.boxes = {{90,50,120,70}}, .count = 1}, none = {0};
+    memcpy(chest, map, sizeof chest);
+    for (int y = 55; y < 120; y++) memset(chest + y*320+100, 210, 110);
+    memcpy(card, chest, sizeof card);
+    for (int y = 20; y < 80; y++) memset(card + y*320+40, 220, 100);
+    assert(!window_lifting(&lift, map, &none, 1000) && !window_lifting(&lift, chest, &alone, 2000));
+    assert(!window_lifting(&lift, chest, &open, 3000) && !window_lifting(&lift, card, &open, 4000));   /* (opening: not this one's) */
+    assert(window_lifting(&lift, card, &alone, 5000));
+    memcpy(live, card, sizeof live);
+    for (int y = 55; y < 120; y++) memset(live + y*320+100, 210, 110);
+    assert(window_lifting(&lift, live, &alone, 6000));                /* (the chest whole again, a strip beside it left) */
+    assert(!window_lifting(&lift, chest, &alone, 7000) && !window_lifting(&lift, card, &alone, 8000));
+    window_lifting(&lift, chest, &alone, 9000);
+    window_lifting(&lift, card, &open, 10000);
+    assert(window_lifting(&lift, card, &alone, 11000) && !window_lifting(&lift, card, &alone, 11000+WINDOW_FILL_US));
+    window_lifting(&lift, chest, &alone, 3000000);
+    window_lifting(&lift, card, &open, 3001000);
+    assert(window_lifting(&lift, card, &alone, 3002000));
+    WindowStack other = {.boxes = {{0,150,50,20}, {90,50,120,70}}, .count = 2};
+    assert(!window_lifting(&lift, card, &other, 3003000));          /* (another one opened: at once) */
+    window_lifting(&lift, card, &none, 3004000);
+    assert(!window_lifting(&lift, card, &alone, 3005000));
+    /* A third over the two, and two closed one after the other: what is left of either is waited for. */
+    WindowStack three = {.boxes = {{100,60,60,40}, {40,20,100,60}, {90,50,120,70}}, .count = 3};
+    static uint8_t third[64000];
+    window_lifting(&lift, chest, &alone, 4000000);
+    window_lifting(&lift, card, &open, 4001000);
+    memcpy(third, card, sizeof third);
+    for (int y = 60; y < 100; y++) memset(third + y*320+100, 230, 60);
+    window_lifting(&lift, third, &three, 4002000);
+    assert(window_lifting(&lift, third, &open, 4003000) && window_lifting(&lift, third, &alone, 4004000));
+    memcpy(live, chest, sizeof live);
+    for (int y = 80; y < 100; y++) memset(live + y*320+100, 230, 60);
+    assert(window_lifting(&lift, live, &alone, 4005000) && !window_lifting(&lift, chest, &alone, 4006000));
+    /* The chest drawn again over the parchment, with the parchment still listed (the mod's T), then closed: waited for all the
+     * while, a second at most for each. A new line of the parchment's own is not that. */
+    window_lifting(&lift, chest, &open, 5000000);
+    window_lifting(&lift, card, &open, 5001000);
+    memcpy(live, card, sizeof live);
+    for (int y = 30; y < 40; y++) memset(live + y*320+45, 5, 80);
+    assert(!window_lifting(&lift, live, &open, 5002000) && !window_lifting(&lift, card, &open, 5003000));
+    memcpy(live, card, sizeof live);
+    for (int y = 55; y < 120; y++) memset(live + y*320+100, 210, 110);
+    assert(window_lifting(&lift, live, &open, 5004000) && window_lifting(&lift, live, &alone, 5005000));
+    assert(!window_lifting(&lift, chest, &alone, 5006000));
+    window_lifting(&lift, chest, &open, 6000000);
+    window_lifting(&lift, card, &open, 6001000);
+    assert(window_lifting(&lift, live, &open, 6002000) && !window_lifting(&lift, live, &open, 6002000+WINDOW_FILL_US));
+    assert(!window_lifting(&lift, live, &open, 7100000));
     return 0;
 }

@@ -1,6 +1,7 @@
 /* The game's bare page is on show between the map and a window. A script with work to do there (Draj's crowd lays
  * down ten heaps of coins after its message) left it for a quarter of a second, in 4:3 at 5x. Now the last canvas
- * stays until the map or the next window is there, half a second at most. The real wide_background, a window and a clock of the test's
+ * stays until the map or the next window is there: half a second at most, or four seconds while the page is still the
+ * closed window's picture (a slow computer: issue 500). A shop's page drawn again keeps the canvas too (issue 502). The real wide_background, a window and a clock of the test's
  * own. Needs SDL2. */
 #define main ravager_wide_main
 #define host_us fixture_clock
@@ -58,7 +59,25 @@ int main(void)
     assert(refresh(2, 0, 16) == '-');
     assert(refresh(2, 1, 16) == 'w');       /* one window after another */
     assert(refresh(2, 0, 499) == '-');
-    assert(refresh(2, 0, 2) == 's');        /* the game stays there: its page after all */
+    assert(refresh(2, 0, 2) == '-');        /* (a slow computer: the closed window's picture is still there) */
+    assert(refresh(2, 0, 3490) == '-');
+    assert(refresh(2, 0, 10) == 's');       /* the game stays there: its page after all */
+    assert(refresh(2, 1, 16) == 'w');
+    assert(refresh(2, 0, 499) == '-');
+    memset(picture.pixels, 7, sizeof picture.pixels);
+    assert(refresh(2, 0, 2) == 's');        /* another picture: shown after half a second */
+    assert(refresh(1, 0, 16) == 'm');
+    assert(refresh(2, 0, 499) == '-');
+    assert(refresh(2, 0, 2) == 's');        /* and so is a page after the map */
+    /* a shop's page drawn again: the canvas stays till its goods are read, a second at most */
+    assert(refresh(2, 1, 16) == 'w');
+    shop_painting = 1; shop_redrawn_at = now_us;
+    assert(refresh(2, 1, 16) == '-' && refresh(2, 1, 980) == '-');
+    assert(refresh(2, 1, 5) == 'w');
+    shop_redrawn_at = now_us;
+    assert(refresh(2, 1, 16) == '-');
+    wide_shop_close();
+    assert(refresh(2, 1, 16) == 'w');
     puts("wide window closing tests passed");
     return 0;
 }
