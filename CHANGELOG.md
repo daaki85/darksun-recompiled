@@ -24,6 +24,10 @@ spend movement in a fight. The fix is the mod's; this program needed the entry l
 with no special defences, the box showed the number without an Amulet of Magic Resistance or Lower Resistance. **Dev**: `read_look` in
 `runtime/wide_screens.c` takes it from the Loader's short reply, as it did the AC; `tests/wide_look.c`.
 
+**No dark squares on walls as the light of the day changes** (both games, the wide screen). For up to a second after each change of the light,
+rectangles of a wall or the ground could keep the light of a moment before. **Dev**: `runtime/wide_hours.h`, used by `take_overlay` in `runtime/wide.c`;
+`tests/wide_hours.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md).
+
 **Only magic items shine in the inventory** (both games with the Obsidian Edition, the wide screen). A glint could run over an empty slot, a plain
 cloak or a large part of the backpack, left by an item that had been there before, or had been carried over it. **Dev**: a shine is
 wiped by the next write to its dot (`put_pixel` in `runtime/vga.c`), and a kept picture has its own (`own_keep` in `runtime/own_colors.c`);

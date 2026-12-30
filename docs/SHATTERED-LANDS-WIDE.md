@@ -496,6 +496,13 @@ differs in a quarter of its pixels or more is another view (a fade, the game
 half way to a new camera): no marks then. The pointer has its own layer and
 never enters this comparison.
 
+The hour is no mark either (2026-12-30). When the light of the day changes, the game puts a new color table in and repaints its page piece by
+piece, up to a second long, while the passes draw the whole map in the new light at once. The pieces not repainted yet were taken for marks: dark or
+light rectangles over walls and ground, in both games. `runtime/wide_hours.h` now keeps the last four tables gone by (`hours_turn`), and
+`take_overlay` passes over a dot that is the map's number as one of them painted it (`hours_gone`). A table is forgotten once it explains fewer than 16 dots of a
+comparison (`hours_looked`), so a real mark is not hidden for long. `DS_WIDE_HOURS=0` is the way before, and `old=` in the `[wide-centre]` line of
+`DS_WIDE_STATS=1` counts the dots passed over. Test: `tests/wide_hours.c`.
+
 A blow's burst isn't left to the comparison (2026-12-30). A dot of it with the number that stands there already was no mark, and
 neither was one that `soft_only` takes for the shade, dust or night light of what stands there. By night that is up to 144 of the 256
 numbers (six bands of night, 24 numbers each), so the burst and its damage had holes with the figure showing through: 13 dots of a burst of 500

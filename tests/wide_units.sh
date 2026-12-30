@@ -38,6 +38,8 @@ cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -o "$out/wid
 "$out/wide_lift"
 cc -O1 -Wall -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/wide_soft" tests/wide_soft.c runtime/shines.c runtime/paints.c runtime/own_colors.c -lm
 "$out/wide_soft"
+cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/wide_hours" tests/wide_hours.c runtime/shines.c runtime/paints.c runtime/own_colors.c -lm
+"$out/wide_hours"
 cc -O2 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime $(sdl2-config --cflags) -o "$out/wide_rich" tests/wide_rich.c runtime/wide_rich.c $(sdl2-config --libs) -lm
 (cd "$out" && ./wide_rich)
 cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/wide_shadows" tests/wide_shadows.c runtime/wide_things.c
