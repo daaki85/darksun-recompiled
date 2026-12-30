@@ -34,6 +34,9 @@ int wide_screen_inventory(void);
 int wide_screen_open(void);
 int wide_screen_filling(const uint8_t *live, uint64_t now);
 int wide_screen_plain(void);     /* one of the games' other windows, in its stock place at 5x */
+int wide_talk_press(int x, int y);       /* a left click in a talk (wide_screens.c), under the lock */
+int wide_talk_key(int step);
+int wide_talk_page(int step);            /* the same for the window's thread */
 int wide_screen_hit(int x, int y, int *gx, int *gy);
 /* How large the open screen's pixels are drawn (the pointer drawn off it, wide_pointer.h). */
 int wide_screen_pointer_scale(void);

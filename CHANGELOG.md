@@ -13,6 +13,13 @@ wiped by the next write to its dot (`put_pixel` in `runtime/vga.c`), and a kept 
 the Ravager even their portrait, until it closed. **Dev**: `choose_back` in `runtime/wide_screens.c` takes a waiting picture when the
 kept one is another character's; `tests/wide_item_rows.c`.
 
+**Letters of one size in a talk, and a second page** (both games, the wide screen). A long speech was written in smaller letters to fit its box, so
+the words changed size from one line of a talk to the next, and the replies were always smaller than the words. All of them are now the size of a
+short speech, and a long speech goes on on a second page, with MORE and the arrows of the games' own box. Click an arrow, or press Page Down and Page
+Up. With no replies up, a click anywhere, Space or Enter turns the page first. The replies also stay in the same letters after one is picked.
+**Dev**: `speech_pages`, `wide_talk_press`, `wide_talk_key` and `replies_window` in `runtime/wide_screens.c`; `conversation_lines` and
+`conversation_arrow` in `runtime/conversation_art.c`; `tests/wide_speech.c`.
+
 **A trader's words after the shop stand alone** (both games, the wide screen). What was said before the shop opened stayed in the wide talk box, and the
 words after it went on its end: "I've got a fine supply of weapons.What else might you require?". The game's own box is wiped by the shop, and now the
 wide one starts afresh too. **Dev**: `shop_wipes_speech` in `runtime/wide_screens.c`; `tests/wide_speech.c`.
