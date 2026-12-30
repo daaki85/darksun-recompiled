@@ -14,9 +14,9 @@ void walls_now(const uint8_t *squares, const uint8_t *slim)
 {
     int changed = 0;                            /* (somebody's step changes the map of ways too: only a wall that came or went counts) */
     for (int i = 0; i < WALLS_ROWS*WALLS_COLUMNS; i++) {
-        uint8_t is = (squares[i] & WALLS_SHUT) == WALLS_SHUT && !(slim && slim[i]);
-        changed |= is ^ wall[0][i];
-        wall[0][i] = is;
+        uint8_t is = (squares[i] & WALLS_SHUT) == WALLS_SHUT && !(slim && slim[i]), *was = &wall[i/WALLS_COLUMNS][i%WALLS_COLUMNS];
+        changed |= is ^ *was;
+        *was = is;
     }
     walls += changed;
 }

@@ -70,4 +70,10 @@ static inline int sun_sky(const SunMap *m, int x, int y)
 {
     return m && (unsigned)x < SUN_W && (unsigned)y < SUN_H ? m->sky[y/SUN_SQUARE][x/SUN_SQUARE] : 0;
 }
+/* The number the game's page has at X, Y where the map's ground is NUMBER there: the painted one, if its shade was taken off (sun_floor). */
+static inline uint8_t sun_painted(const SunMap *m, int x, int y, uint8_t number)
+{
+    if (x < 0 || y < 0 || x >= SUN_W || y >= SUN_H || !m->lift[y][x] || m->lift[y][x] != number) return number;
+    return m->ground[y][x];
+}
 #endif
