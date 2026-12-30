@@ -16,16 +16,16 @@ wiped by the next write to its dot (`put_pixel` in `runtime/vga.c`), and a kept 
 the Ravager even their portrait, until it closed. **Dev**: `choose_back` in `runtime/wide_screens.c` takes a waiting picture when the
 kept one is another character's; `tests/wide_item_rows.c`.
 
-**A trader's words after the shop stand alone** (both games, the wide screen). What was said before the shop opened stayed in the wide talk box, and the
-words after it went on its end: "I've got a fine supply of weapons.What else might you require?". The game's own box is wiped by the shop, and now the
-wide one starts afresh too. **Dev**: `shop_wipes_speech` in `runtime/wide_screens.c`; `tests/wide_speech.c`.
-
 **Letters of one size in a talk, and a second page** (both games, the wide screen). A long speech was written in smaller letters to fit its box, so
 the words changed size from one line of a talk to the next, and the replies were always smaller than the words. All of them are now the size of a
 short speech, and a long speech goes on on a second page, with MORE and the arrows of the games' own box. Click an arrow, or press Page Down and Page
 Up. With no replies up, a click anywhere, Space or Enter turns the page first. The replies also stay in the same letters after one is picked.
 **Dev**: `speech_pages`, `wide_talk_press`, `wide_talk_key` and `replies_window` in `runtime/wide_screens.c`; `conversation_lines` and
 `conversation_arrow` in `runtime/conversation_art.c`; `tests/wide_speech.c`.
+
+**A trader's words after the shop stand alone** (both games, the wide screen). What was said before the shop opened stayed in the wide talk box, and the
+words after it went on its end: "I've got a fine supply of weapons.What else might you require?". The game's own box is wiped by the shop, and now the
+wide one starts afresh too. **Dev**: `shop_wipes_speech` in `runtime/wide_screens.c`; `tests/wide_speech.c`.
 
 **A chest or a rack no longer opens with an item on the pointer** (both games). The games open the window when the mouse button goes down and take
 an item when it comes up. With an item under the pointer in the new window, one click did both: the window opened and the item was already in hand,
@@ -61,17 +61,17 @@ lists for its helpers. **Dev**: `entries/ds1o-890a77cf`, `entries/ds2o-b8f439e0`
 table, AC 9 to 3, where the power gave them AC 10. The rule is the mod's; this program needed the entry lists for its new helpers. **Dev**:
 `entries/ds1o-3dc3ee4a`, `entries/ds2o-09fbc30f`. Played in both games at 1920x1080.
 
-**The wide view never moves by itself** (both games; Daaki). It swung over whenever the party came near its edge or somebody acted out of sight. Now
-it moves only when you scroll or drag the map, press H, pick Center in the game menu or click on the area map. The party can walk out of it: H
-brings them back. A new area and a loaded game still open with the party in view. **Dev**: `place_picture`, `placed_elsewhere`,
-`wide_file_made` in `runtime/wide.c`; `tests/wide_still.c`, `tests/wide_rim_aim.c`.
-[How it works](docs/SHATTERED-LANDS-WIDE.md#the-picture-stands-still).
-
 **A blow's red burst is whole by night** (both games with the Obsidian Edition, the wide screen; Daaki). By night the burst had holes in its red, its
 gold rim and the damage in it, with the fighter it lies over showing through. Such a dot had the number that stood there already, or one that passed
 for its shade or its night light, and was taken for the map's. The program knows the burst's own dots now, by night and by day. **Dev**:
 `PORT_DAMAGE_BURST` (`burst_sites` in `tools/lift.py`), `vga_burst` in `runtime/vga.c`, `take_overlay` in `runtime/wide.c`; tests `burst_by_night`
 in `tests/wide_rest.c` and `tests/wide_pointer.c`. `DS_BUILD_CODE` 4, so each game is built again once.
+
+**The wide view never moves by itself** (both games; Daaki). It swung over whenever the party came near its edge or somebody acted out of sight. Now
+it moves only when you scroll or drag the map, press H, pick Center in the game menu or click on the area map. The party can walk out of it: H
+brings them back. A new area and a loaded game still open with the party in view. **Dev**: `place_picture`, `placed_elsewhere`,
+`wide_file_made` in `runtime/wide.c`; `tests/wide_still.c`, `tests/wide_rim_aim.c`.
+[How it works](docs/SHATTERED-LANDS-WIDE.md#the-picture-stands-still).
 
 **Every talk face and inventory painting in richer colors** (with the Obsidian Edition, the wide screen). After the nine pictures below, all the
 other talk faces and inventory paintings of both games. **Dev**: `runtime/paints.c` gives a dot the nearest color there is once all 48,640 places
