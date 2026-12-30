@@ -167,6 +167,18 @@ static void note_post(RichMap *map, unsigned object, unsigned bmp, const Art *ar
     if (bmp < 65536 && !map->post_of_picture[bmp]) map->post_of_picture[bmp] = (uint16_t)map->posts;
 }
 
+/* The row of the foot of column C of a wall's picture seen from the front, by the lowest dots of its W columns: its own, or over a doorway that of the wall on
+ * both sides of it. */
+static int face_foot(const int16_t *low, int w, int c)
+{
+    enum { DOOR = 3*SQUARE };
+    int left = low[c], right = low[c];
+    for (int d = 1; d <= DOOR; d++) {
+        if (c-d >= 0 && low[c-d] > left) left = low[c-d];
+        if (c+d < w && low[c+d] > right) right = low[c+d];
+    }
+    return left < right ? left : right;
+}
 static void put(const Area *a, Planes *m, const Art *art, int x0, int y0, int mirrored, int layer)
 {
     if (!art->dots) return;
@@ -177,7 +189,9 @@ static void put(const Area *a, Planes *m, const Art *art, int x0, int y0, int mi
         for (int back = 1; back <= 2 && back*SQUARE < bottom; back++) before |= under(a, x0 + (int)art->w/2, feet-1 - back*SQUARE);
         if (!up && !before && !art->stands) feet = 0;       /* (it lies flat, or hides nothing) */
     }
-    for (int c = 0; c < (int)art->w; c++) for (int r = 0, foot = art->face ? y0 + lowest(art, mirrored ? (int)art->w-1-c : c) + 1 : feet+up; r < (int)art->h; r++) {
+    int16_t low[W];
+    for (int c = 0; art->face && c < (int)art->w && c < W; c++) low[c] = (int16_t)lowest(art, c);
+    for (int c = 0; c < (int)art->w; c++) for (int r = 0, foot = art->face && art->w <= W ? y0 + face_foot(low, (int)art->w, mirrored ? (int)art->w-1-c : c) + 1 : feet+up; r < (int)art->h; r++) {
         int x = x0+c, y = y0+r;
         uint8_t n = art->dots[r*(int)art->w + (mirrored ? (int)art->w-1-c : c)];
         if (!n || x < 0 || y < 0 || x >= W || y >= H) continue;
