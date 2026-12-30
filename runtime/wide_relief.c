@@ -171,7 +171,7 @@ static float faded(float v) { int i = (int)(v*FADE/6); return fade[i > FADE ? FA
 
 uint32_t relief_color(uint32_t color, const int8_t slope[2], unsigned wet, const ReliefSky *sky, float open, ReliefAim fire, int cool, float share)
 {
-    enum { DEEP = 78, OFF = 80 };                       /* (100ths: how much a slope counts, and how much of the painted light is taken off) */
+    enum { DEEP = 62, OFF = 72 };                       /* (100ths: how much a slope counts, and how much of the painted light is taken off) */
     if (!bend[0]) tables();
     float nx = (float)slope[0]/127, ny = (float)slope[1]/127, strong = open*sky->strong, near2 = fire.x*fire.x + fire.y*fire.y;
     if (strong <= 0 && near2 < .0004f) return color;
