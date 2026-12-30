@@ -13,6 +13,10 @@ wiped by the next write to its dot (`put_pixel` in `runtime/vga.c`), and a kept 
 the Ravager even their portrait, until it closed. **Dev**: `choose_back` in `runtime/wide_screens.c` takes a waiting picture when the
 kept one is another character's; `tests/wide_item_rows.c`.
 
+**A trader's words after the shop stand alone** (both games, the wide screen). What was said before the shop opened stayed in the wide talk box, and the
+words after it went on its end: "I've got a fine supply of weapons.What else might you require?". The game's own box is wiped by the shop, and now the
+wide one starts afresh too. **Dev**: `shop_wipes_speech` in `runtime/wide_screens.c`; `tests/wide_speech.c`.
+
 **Flesh Armor for characters without psionicist levels** (both games with the Obsidian Edition). Their power check picks the armor by the book's
 table, AC 9 to 3, where the power gave them AC 10. The rule is the mod's; this program needed the entry lists for its new helpers. **Dev**:
 `entries/ds1o-3dc3ee4a`, `entries/ds2o-09fbc30f`. Played in both games at 1920x1080.
@@ -37,6 +41,9 @@ and WEAPONS buttons, where it covers nothing. It was a strip of parchment across
 **The inventory is wide from the main menu too** (both games). Opened from **CREATE CHARACTERS**, before a game starts, it was still the 4:3 one.
 It now has the same wide layout as in play, item boxes included. In Wake of the Ravager a few stray dots at its lower left, there while the fourth
 place in the party is empty, are gone. **Dev**: `wide_screen_word`, `inventory_leaving`, `party_line_dot`; `tests/cases/*-mod-menu-inventory.toml`.
+
+**Plainer words in the program's windows and guides.** The picker, the build window, the messages and the player's guide say things in short,
+plain sentences.
 
 ## 0.3.4 alpha (29 December 2026; for Obsidian Edition 3.0.4)
 

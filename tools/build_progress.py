@@ -287,7 +287,7 @@ class Progress:
 
 STEP_NAMES = {'read': "reading the game's program", 'plain': "the plain game's entry points",
               'helper': "the helper's routines", 'find': "finding the game's routines",
-              'lift': 'translating them to C', 'drivers': 'translating the sound drivers',
+              'lift': 'translating the routines to C', 'drivers': 'translating the sound drivers',
               'compile': 'compiling', 'done': 'done'}
 
 

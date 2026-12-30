@@ -47,8 +47,8 @@ def compiler(want=None):
         p = shutil.which(name)
         if p:
             return [p], kind_of(name)
-    raise BuildError('no C compiler: the release carries GCC and TinyCC in builder/ (unzip it again, whole), '
-                     'or set CC')
+    raise BuildError('There is no C compiler. A release has GCC and TinyCC in its builder folder: unzip it again, '
+                     'whole. Or set CC to a compiler of your own.')
 
 
 def fallback_tcc():
