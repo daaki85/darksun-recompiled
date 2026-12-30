@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.5 alpha (not released yet; for Obsidian Edition 3.0.5)
 
+**No KITS through a closing WEAPONS window** (both games, the wide screen). As the window of the creation board closed with EXIT, a slow computer showed KITS and
+pieces of the board in it for a moment. The game puts the board back piece by piece, and such a piece passed for the window. **Dev**: `show_window`
+in `runtime/wide_creation.c`; `tests/wide_pick_window.c`.
+
 **The guides put your saves first** (issue 510). The player's guide opens with a backup and three warnings: copy `cloud_saves` too, don't save over a
 slot that looks empty or old, and know that the mod converts Wake of the Ravager's saves. A table shows where your saves are for each way of
 starting a game, another where the logs are. The steps for installing, updating and Linux stand by themselves, the controller tables name one button in

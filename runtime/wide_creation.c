@@ -808,7 +808,7 @@ int wide_creation_autoclick(int *x, int *y, int *press)
  * inside the window, and once it was closed the board itself at the window's size (Daaki's recording, 30 December
  * 2026). So a picture that differs much from the one shown, or has the board coming through, waits until it has stood
  * still for a moment; until then the window stays as it was, and before its first one the board does. */
-enum { SHOW_GONE_MS = PICK_HOLD_MS, SHOW_WAIT_MS = 1000 };
+enum { SHOW_GONE_MS = PICK_HOLD_MS, SHOW_GOING_MS = PICK_SETTLE_MS, SHOW_WAIT_MS = 1000 };
 static uint8_t window_shown[64000];
 static int have_shown;
 static unsigned shown_id;
@@ -840,8 +840,13 @@ static void show_window(const uint8_t *live, const uint8_t *pointer, const uint8
     }
     if (5*board >= 3*area) { waiting_since = 0; return; }                   /* (the board: no window at all) */
     if (!waiting_since) waiting_since = still_since = now;
-    /* (out of the list the window is most likely going; never still, as with something lit and unlit, not for ever) */
-    if (now - still_since < (listed ? SHOW_STILL_MS : SHOW_GONE_MS) && (!listed || now - waiting_since < SHOW_WAIT_MS)) return;
+    /* (the board in pieces inside the window shown: it is going, and a slow computer leaves such a picture for longer than
+     * any wait, KITS over WEAPONS. Off the list it is never one to show; in the list the window is waited for longer) */
+    int going = 50*through > area;
+    if (going && !listed) { waiting_since = 0; return; }
+    /* (off the list it is most likely going; never still, as with something lit and unlit, not for ever) */
+    int still = !listed ? SHOW_GONE_MS : going ? SHOW_GOING_MS : SHOW_STILL_MS;
+    if (now - still_since < still && (!listed || now - waiting_since < SHOW_WAIT_MS)) return;
     waiting_since = 0;
     memcpy(window_shown, live, sizeof window_shown);
     shown_box = b;
