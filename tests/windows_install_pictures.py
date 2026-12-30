@@ -8,8 +8,8 @@ real desktop, with the mouse and keys a player has (SendInput) and pictures of t
 2. The extracted folder, and dsun.exe double-clicked (opened through the shell, as Explorer opens
    it): whatever Windows shows for a downloaded program (SmartScreen, or the security warning).
 3. The picker with Wake of the Ravager not found: its button clicked, the box that asks for the folder or the
-   installer, and the folder window, cancelled. Then Pick installer: GOG's installer (--installer), the desktop as
-   the place, the files coming out and the picker with the game found. The unpacked game is then removed.
+   installer, and the folder window, cancelled. Then Pick installer: GOG's installer (--installer), the folder
+   window's first choice as the place, the files coming out and the picker with the game found. The unpacked game is then removed.
 4. Both games in GOG's folders: the picker (Build), Shattered Lands without the mod chosen, the
    build question, Build it, the build window as it goes, and the game's first screen.
 5. The Obsidian Edition: the mod's release zip extracted, this zip extracted into the mod's folder,
@@ -45,7 +45,7 @@ MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP = 0x0002, 0x0004
 MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP = 0x0008, 0x0010
 KEYEVENTF_KEYUP, KEYEVENTF_UNICODE = 0x0002, 0x0004
 VK = {"ESC": 0x1B, "RET": 0x0D, "TAB": 0x09, "SHIFT": 0x10, "CTRL": 0x11, "ALT": 0x12, "F10": 0x79,
-      "A": 0x41, "R": 0x52, "SPACE": 0x20, "LEFT": 0x25}
+      "A": 0x41, "R": 0x52, "SPACE": 0x20}
 
 
 class MOUSEINPUT(ctypes.Structure):
@@ -316,15 +316,18 @@ def extract_with_wizard(run, zip_path, dest, tag):
 
 
 def unpack_installer(run, installer, home):
-    """The picker's Wake of the Ravager, Pick installer, and the desktop for its place: whether the game came out."""
-    unpacked = os.path.join(os.environ["USERPROFILE"], "Desktop", "Dark Sun Wake of the Ravager")
+    """The picker's Wake of the Ravager, Pick installer, and the folder window's first choice for its place: whether the
+    game came out."""
+    home_of = os.environ["USERPROFILE"]                  # (that choice is the player's folder on one Windows, the desktop on another)
+    places = [os.path.join(at, "Dark Sun Wake of the Ravager") for at in (home_of, os.path.join(home_of, "Desktop"))]
     front(picker_window())
     digit(4)
     time.sleep(0.5)
     key(VK["RET"])
     time.sleep(3)
     front(picker_window())
-    key(VK["LEFT"])
+    key(VK["TAB"])                                       # (an arrow sent like this comes as the number pad's 4)
+    key(VK["TAB"])
     time.sleep(0.5)
     run.shot("pick-installer-lit")
     key(VK["RET"])
@@ -343,23 +346,24 @@ def unpack_installer(run, installer, home):
         return False
     time.sleep(2)
     run.shot("place-window")
-    key(VK["RET"])                                       # (the desktop, which it opens on)
+    key(VK["RET"])                                       # (the choice it opens on)
     time.sleep(2)
     for i in range(3):
         run.shot(f"unpacking-{i}")
         time.sleep(1)
-    came = wait_for(lambda: os.path.isfile(os.path.join(unpacked, "game.gog")), 180)
+    unpacked = wait_for(lambda: next((p for p in places if os.path.isfile(os.path.join(p, "game.gog"))), None), 180)
     time.sleep(4)
     run.shot("picker-after-unpacking")
     ini = os.path.join(home, "dsun.ini")
     said = open(ini, encoding="utf-8", errors="replace").read() if os.path.exists(ini) else ""
     print("dsun.ini after Pick installer:\n" + said, flush=True)
-    good = came and f"ds2={unpacked}".lower() in said.lower()
-    print("the installer's game:", sorted(os.listdir(unpacked)) if came else "FAIL: not there", flush=True)
+    good = unpacked and f"ds2={unpacked}".lower() in said.lower()
+    print("the installer's game:", sorted(os.listdir(unpacked)) if unpacked else "FAIL: not there", flush=True)
     if not good:
-        print("FAIL: the game isn't on the desktop, or the program didn't remember it")
+        print("FAIL: the game isn't where it was asked for, or the program didn't remember it")
     kill_dsun()
-    shutil.rmtree(unpacked, ignore_errors=True)
+    for p in places:
+        shutil.rmtree(p, ignore_errors=True)
     if os.path.exists(ini):
         os.remove(ini)
     return bool(good)
