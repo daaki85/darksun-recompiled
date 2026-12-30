@@ -975,7 +975,11 @@ static void take_overlay(void)
         if (burst[i]) { overlay[i] = 1; overlay_colour[i] = shown[i]; different++; continue; }
         if (shown[i] == (night ? lit[cy][cx] : map.world[cy][cx])) continue;
         different++;
-        if (soft_on && soft_only(&wide_soft_pairs, marks[cy][cx], map.world[cy][cx], shown[i], night ? night_bands[0] : NULL, NIGHT_BANDS)) continue;
+        uint32_t mark = marks[cy][cx];
+        uint8_t number = map.world[cy][cx], painted = (mark & (OWN_AREA | MARK_SHINE)) == OWN_AREA ? (uint8_t)mark : number;
+        if (sun.on && sun_map) painted = sun_painted(sun_map, world_left+cx, world_top+cy, painted);     /* (the game's page has the shade we took off) */
+        if (soft_on && (soft_only(&wide_soft_pairs, mark, number, shown[i], night ? night_bands[0] : NULL, NIGHT_BANDS)
+                     || soft_only(&wide_soft_pairs, 0, painted, shown[i], night ? night_bands[0] : NULL, NIGHT_BANDS))) continue;
         overlay[i] = 1;
         overlay_colour[i] = shown[i];
     }

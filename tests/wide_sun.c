@@ -94,6 +94,9 @@ int main(void)
     SunMap *m = made();
     assert(m && m->foots == 16);
     assert(m->lift[y+20][x+18] == SAND && !m->lift[900][900] && !m->lift[y+20][x+30]);
+    /* (the game's page keeps the shade: its number there is the painted one, elsewhere the same) */
+    assert(sun_painted(m, x+18, y+20, SAND) == m->ground[y+20][x+18] && m->ground[y+20][x+18] != SAND);
+    assert(sun_painted(m, x+18, y+20, SAND+1) == SAND+1 && sun_painted(m, x+30, y+20, SAND) == SAND && sun_painted(m, -1, SUN_H, 7) == 7);
     assert(sun_sky(m, x+8, y+8) == SUN_TOP && sun_sky(m, x+20, y+8) == SUN_OPEN && !sun_sky(m, 101*16, 8) && !sun_sky(m, -1, 5) && !sun_sky(NULL, 5, 5));
     assert(fabsf(m->left[0] - soft_whole[0][0]) < .001f);               /* (too little painted shade to take its color) */
 
