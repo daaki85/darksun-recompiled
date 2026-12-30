@@ -21,6 +21,30 @@ typedef struct {
     uint64_t since;
 } StillView;
 
+/* A softer way for the picture, for the trial of 30 December 2026 (DS_WIDE_CAMERA): it is drawn after its goal as by a
+ * spring, with no start or stop to be seen, and a goal that goes on with a walk is followed at the walk's pace. */
+typedef struct { int on, goal_x, goal_y; double x, y, vx, vy; uint64_t last; } StillChase;
+
+static inline double still_spring(double at, double goal, double *v, double t, double soft)
+{
+    double w = 2/soft, k = w*t, e = 1/(1 + k + 0.48*k*k + 0.235*k*k*k), d = at - goal, u = (*v + w*d)*t;
+    *v = (*v - w*u)*e;
+    return goal + (d + u)*e;
+}
+
+/* The picture a redraw nearer to the goal, SOFT seconds behind it. LOW_X, LOW_Y: where the map begins (STILL_STEP). */
+static inline void still_chase(StillView *v, StillChase *c, uint64_t now, double soft, int low_x, int low_y)
+{
+    if (!c->on) { c->x = v->x; c->y = v->y; c->vx = c->vy = 0; c->last = now; c->on = 1; }
+    double t = (double)(now - c->last)/1e6;
+    c->last = now;
+    if (t > 0.1) t = 0.1;
+    if (t > 0) { c->x = still_spring(c->x, c->goal_x, &c->vx, t, soft); c->y = still_spring(c->y, c->goal_y, &c->vy, t, soft); }
+    v->x = low_x + (int)((c->x - low_x)/STILL_STEP + 0.5)*STILL_STEP;
+    v->y = low_y + (int)((c->y - low_y)/STILL_STEP + 0.5)*STILL_STEP;
+    if (v->x == c->goal_x && v->y == c->goal_y && c->vx*c->vx + c->vy*c->vy < 64) c->on = 0;
+}
+
 /* What moved the game's view since the last redraw: a new area, the player's scrolling, their
  * drag (HELD: the view is where the hand has the map, however far that was at once), their wish to see what
  * the game shows (H, Center in the game menu, a click on the overhead map), or the game itself. */

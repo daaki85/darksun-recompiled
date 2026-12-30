@@ -52,6 +52,10 @@ static int world_left, world_top, inset_x = 160, inset_y = 80;
 /* The picture's own camera (wide_still.h). DS_WIDE_STILL=0: the game's, as before. */
 static StillView still;
 static int still_on = 1;
+/* The ways tried for the picture near its edge (DS_WIDE_CAMERA): as in 0.3.1 to 0.3.4; moving along early and only as far
+ * as needed; with the party in the middle, in a fight as EDGE; and never by itself. */
+static enum { CAMERA_NOW, CAMERA_EDGE, CAMERA_FOLLOW, CAMERA_STAY } camera_way;
+static StillChase chase;
 enum { FOLLOW_US = 500000 };
 static uint64_t hand_scrolls_till, follow_till;     /* (the player scrolls the map now; asked to see what the game shows) */
 enum { ROUNDING = 16 };                             /* (dots between a view asked for and the game's own, which it rounds) */
@@ -337,6 +341,8 @@ void wide_init(void)
     check_stale = getenv("DS_WIDE_CHECK_STALE") != NULL;
     const char *stands = getenv("DS_WIDE_STILL");
     if (stands) still_on = atoi(stands) != 0;
+    const char *way = getenv("DS_WIDE_CAMERA");
+    if (way) camera_way = !strcmp(way, "edge") ? CAMERA_EDGE : !strcmp(way, "follow") ? CAMERA_FOLLOW : !strcmp(way, "stay") ? CAMERA_STAY : CAMERA_NOW;
     const char *full_color = getenv("DS_WIDE_LIGHT");
     light_on = !(full_color && !strcmp(full_color, "0"));
     const char *lift = getenv("DS_WIDE_LIFT");
@@ -1054,6 +1060,19 @@ static int in_panel(int wx, int wy, int pw, int ph, int left)
 }
 
 static int held_map_on(void);
+typedef struct { int x0, x1, y0, y1; } CameraRange;     /* the camera's places that move the picture, in the game's steps of 8; both ends the same: none do */
+static CameraRange camera_range(void)
+{
+    CameraRange r = {min_x + (crop_w-320)/2, end_x - crop_w + (crop_w-320)/2,
+                     min_y + (crop_h-200)/2, end_y - crop_h + (crop_h-200)/2};
+    if (r.x1 <= r.x0) r.x0 = r.x1 = (min_x + end_x - 320)/2;
+    else { r.x0 &= ~7; r.x1 = (r.x1 + 7) & ~7; }
+    if (r.y1 <= r.y0) r.y0 = r.y1 = (min_y + end_y - 200)/2;
+    else { r.y0 &= ~7; r.y1 = (r.y1 + 7) & ~7; }
+    return r;
+}
+
+static int within(int v, int low, int high) { return v < low ? low : v > high ? high : v; }
 /* How well map spot (X,Y) can be seen with the picture's camera at AT_X, AT_Y: 0 out of the picture, 1 in it but close to
  * its edge or under the interface or the combat log, 2 well. (At the map's own edge the picture can come no nearer.) */
 static int spot_seen_with(int at_x, int at_y, int x, int y, int log_left)
@@ -1142,6 +1161,62 @@ static int leader_asked(CPU *cpu, int x, int y, int jump)
     return p.x >= x && p.x < x + 320 && p.y >= y && p.y < y + 200;
 }
 
+/* The goal moved as little as shows map spot (X,Y) well: no nearer the picture's edge than a share of its size, and not
+ * under the log or the interface. */
+static void goal_shows(int x, int y, int share)
+{
+    int in_x = crop_w/share, in_y = crop_h/share, side_x = (crop_w-320)/2, side_y = (crop_h-200)/2;
+    CameraRange r = camera_range();
+    int gx = within(chase.goal_x, x + in_x - crop_w + side_x, x - in_x + side_x);
+    int gy = within(chase.goal_y, y + in_y - crop_h + side_y, y - in_y + side_y);
+    gx = within(gx, r.x0, r.x1); gy = within(gy, r.y0, r.y1);
+    gx -= (gx - min_x) % STILL_STEP; gy -= (gy - min_y) % STILL_STEP;
+    for (int d = 0; d < 480; d += 16) {         /* (hidden there: the nearest place to a side of it that isn't) */
+        static const int8_t way[4][2] = {{1,0}, {0,1}, {-1,0}, {0,-1}};
+        for (int i = 0; i < 4; i++) {
+            int tx = within(gx + way[i][0]*d, r.x0, r.x1), ty = within(gy + way[i][1]*d, r.y0, r.y1);
+            tx -= (tx - min_x) % STILL_STEP; ty -= (ty - min_y) % STILL_STEP;
+            if (spot_seen(tx, ty, x, y) == 2) { chase.goal_x = tx; chase.goal_y = ty; return; }
+        }
+    }
+    chase.goal_x = gx; chase.goal_y = gy;
+}
+
+/* The trial's ways, at a redraw where the game alone may have moved its view (to X, Y). */
+static void camera_trial(CPU *cpu, int x, int y, int moved, uint64_t now, int hand)
+{
+    enum { REST_US = 400000, BESIDE = 32 };
+    static int was_who = -1, was_x, was_y, kept;    /* (KEPT: the player has put the picture somewhere; it is theirs till a new walk or turn) */
+    static uint64_t walked;
+    int turn = whose_turn(), who = turn & 0xFFFF, fight = turn >> 16;
+    static int was_hand; if (stats && hand != was_hand) fprintf(stderr, "[camera] hand %d at %llu\n", hand, (unsigned long long)now/1000);
+    was_hand = hand;
+    if (hand) { kept = hand == 1 + STILL_HAND || hand == 1 + STILL_HELD; chase.on = 0; }
+    if (!chase.on) { chase.goal_x = still.x; chase.goal_y = still.y; }
+    if (hand || camera_way == CAMERA_STAY) return;
+    Things g = things(cpu);
+    if (who >= (ravager ? RAV_THINGS_MAX : SL_THINGS_MAX) || thing_rest(g, who).how == THING_NOWHERE) return;
+    ThingPlace p = thing_place(g, who);
+    int px = p.x + p.w/2, py = p.y - (int8_t)mem_read8(cpu, ds, thing_at(g, who) + (ravager ? 0x0E : 0x0D)) + p.h/2;
+    int stepped = who != was_who || abs(px - was_x) + abs(py - was_y) > 2, shown = px >= x-BESIDE && py >= y-BESIDE && px < x+320+BESIDE && py < y+200+BESIDE;
+    if (stepped) {
+        if (who != was_who || now - walked > REST_US) kept = 0;
+        walked = now; was_who = who; was_x = px; was_y = py;
+        if (!kept && shown) {
+            if (camera_way == CAMERA_FOLLOW && !fight) {
+                CameraRange r = camera_range();
+                chase.goal_x = within(px - 160, r.x0, r.x1); chase.goal_y = within(py - 100, r.y0, r.y1);
+                chase.goal_x -= (chase.goal_x - min_x) % STILL_STEP; chase.goal_y -= (chase.goal_y - min_y) % STILL_STEP;
+            }
+            goal_shows(px, py, 4);
+        }
+    } else if (moved && !kept && spot_seen(chase.goal_x, chase.goal_y, x+160, y+100) < 2) goal_shows(x+160, y+100, 6);
+    if (chase.goal_x == still.x && chase.goal_y == still.y && !chase.on) return;
+    if (abs(chase.goal_x - still.x) >= crop_w || abs(chase.goal_y - still.y) >= crop_h) { still.x = chase.goal_x; still.y = chase.goal_y; chase.on = 0; return; }
+    still_chase(&still, &chase, now, 0.35, min_x, min_y);
+    if (stats) fprintf(stderr, "[camera] %llu %d,%d goal %d,%d who %d at %d,%d\n", (unsigned long long)now/1000, still.x, still.y, chase.goal_x, chase.goal_y, who, px, py);
+}
+
 /* The picture's camera for a redraw with the game's view at X, Y (wide_still.h). REZOOM: the picture has a new size. */
 static void still_within(void);
 enum { ARRIVING_US = 1200000 };         /* (how long after an area's first drawing the game's moves are still the arrival) */
@@ -1162,6 +1237,11 @@ static void place_picture(CPU *cpu, int x, int y, int region, int rezoom, int ti
     if (why == STILL_AREA) log_left = 0;
     if (moved || why != STILL_GAME) game_moved = why == STILL_GAME;
     if (why == STILL_HAND) still_within();
+    if (camera_way) {
+        if (why != STILL_GAME) camera_trial(cpu, x, y, 0, now, 1 + why);
+        if (still_next(&still, x, y, why, now, crop_w, crop_h)) camera_trial(cpu, x, y, moved || rezoom, now, 0);
+        return;
+    }
     if (still_next(&still, x, y, why, now, crop_w, crop_h) && (game_moved || rezoom) &&
         go_there(cpu, x, y, moved || rezoom, &to_x, &to_y)) {
         if (stats) fprintf(stderr, "[wide-still] picture %d,%d to %d,%d, the game's view %d,%d\n", still.x, still.y, to_x, to_y, x, y);
@@ -1973,7 +2053,7 @@ static void pan_when_still(CPU *cpu)
     enum { PAN_STEP_US = 16000 };
     static uint64_t next;
     uint64_t now = host_us();
-    if (!still.panning && now >= follow_till) return;
+    if (!still.panning && !chase.on && now >= follow_till) return;
     if (now < next || now - last_flip_redraw < PAN_STEP_US || !tick_may_draw()) return;
     int x = (int16_t)mem_read16(cpu, ds, camera), y = (int16_t)mem_read16(cpu, ds, camera+2);
     game_lock(__func__);
@@ -3870,22 +3950,9 @@ int wide_rim_point(int wx, int wy, int *x, int *y)
  * the picture does: at the window's edge (the mouse, the right stick) the game is told of no edge there, and a drag
  * with the wheel goes no further. The view may still stand beyond, with the party there, or to click a spot at the
  * map's edge (rim.scroll): scrolling back then starts from where the picture is. */
-typedef struct { int x0, x1, y0, y1; } CameraRange;     /* the camera's places that move the picture, in the game's steps of 8; both ends the same: none do */
 static struct { int on, x, y, out_x, out_y, was_x, was_y, apart_x, apart_y; } held_map;   /* the wheel's drag: the camera it asks for, the point given, the hand; the game's view from there at its start */
 static int held_map_on(void) { return held_map.on; }
 
-static CameraRange camera_range(void)
-{
-    CameraRange r = {min_x + (crop_w-320)/2, end_x - crop_w + (crop_w-320)/2,
-                     min_y + (crop_h-200)/2, end_y - crop_h + (crop_h-200)/2};
-    if (r.x1 <= r.x0) r.x0 = r.x1 = (min_x + end_x - 320)/2;
-    else { r.x0 &= ~7; r.x1 = (r.x1 + 7) & ~7; }
-    if (r.y1 <= r.y0) r.y0 = r.y1 = (min_y + end_y - 200)/2;
-    else { r.y0 &= ~7; r.y1 = (r.y1 + 7) & ~7; }
-    return r;
-}
-
-static int within(int v, int low, int high) { return v < low ? low : v > high ? high : v; }
 /* The picture's camera no further out than the picture goes. H or a new area leaves it at the game's own place, which
  * near the map's edge is beyond that, and the player's scrolling, held within it, then never met it: the edge of the
  * window moved nothing (27 December 2026). */
