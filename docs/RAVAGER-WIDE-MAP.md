@@ -177,6 +177,22 @@ separate runs.
 
 ### Zoom
 
+The zoom is the player's, shared with Shattered Lands ([Zoom](SHATTERED-LANDS-WIDE.md#zoom)). A picture needs four pages of 320×200 from 3× in,
+and nine at 2.5× and 2×.
+
+Since 0.3.1 a step of the camera copies most of what it uncovers from the area as already drawn, at every zoom, and draws the changed
+figures alone ([scrolling zoomed out](SHATTERED-LANDS-WIDE.md#scrolling-zoomed-out-the-area-kept-as-drawn)). From 3× in Ravager
+then no longer draws every page each flip; with `DS_WIDE_KEPT=0` it does.
+
+Since 7 December the centre is drawn by the passes as well, the game's own
+marks kept over it ([one picture](SHATTERED-LANDS-WIDE.md#one-picture-the-centre-from-the-passes)).
+At a flip those marks are every pixel where the live page differs from the
+passes, so the centre comparison still matches the stock picture.
+
+#### Earlier: how each flip redrew its pages, before 0.3.1
+
+This is what led to the way above. `DS_WIDE_KEPT=0` still draws so.
+
 The narrower trial (`DS_RAV_WIDTH=512`, 512×288 at 3.75×) became the
 player's zoom, shared with Shattered Lands: [Zoom](SHATTERED-LANDS-WIDE.md#zoom).
 It showed that cropping four full 320×200 pages keeps the stock surface,
@@ -203,12 +219,3 @@ that lag. From 3× in Ravager still draws every page each flip. The centre
 comparison at 2× still matched all 64,000 stock pixels on 318 flips. The
 Windows benchmark times `DS_WIDE_ZOOM=2` and `5` beside the default and
 runs the centre comparison at both.
-
-Since 0.3.1 a step of the camera copies most of what it uncovers from the area as already drawn, at every zoom, and draws the changed
-figures alone ([scrolling zoomed out](SHATTERED-LANDS-WIDE.md#scrolling-zoomed-out-the-area-kept-as-drawn)). From 3× in Ravager
-then no longer draws every page each flip; with `DS_WIDE_KEPT=0` it does.
-
-Since 7 December the centre is drawn by the passes as well, the game's own
-marks kept over it ([one picture](SHATTERED-LANDS-WIDE.md#one-picture-the-centre-from-the-passes)).
-At a flip those marks are every pixel where the live page differs from the
-passes, so the centre comparison still matches the stock picture.

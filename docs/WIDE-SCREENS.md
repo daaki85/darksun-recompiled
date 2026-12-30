@@ -1,5 +1,21 @@
 # Screens in the wide view
 
+This page covers every screen but the map. Each game draws its wide map in its own way, on a page of its own:
+[Shattered Lands](SHATTERED-LANDS-WIDE.md) and [Wake of the Ravager](RAVAGER-WIDE-MAP.md).
+
+```text
++--------------------------- canvas, 1920x1080 ----------------------------+
+|  the map: 640x360 dots of the world, each drawn 3 x 3                    |
+|     +------------ the game's interface, 320x200 dots --------------+     |
+|     |  over the map, each dot drawn 5 x 5: 1600x1000               |     |
+|     +--------------------------------------------------------------+     |
++--------------------------------------------------------------------------+
+```
+
+The original game shows 320x200 dots. The wide map shows 640x360 dots of the world at the usual zoom of 3 (640 x 3 = 1920, 360 x 3 = 1080).
+Another zoom shows more or less of the world on the same canvas. The interface doesn't zoom: it is always five times its size. The window then
+scales the finished canvas to its size.
+
 With `DS_WIDE` on (the default), the 1920×1080 canvas never falls back to the stock picture
 stretched to 4:3 with dark bars. Each frame takes one of these presentations, in this order, in
 both games (`runtime/wide.c`, `wide_present`):

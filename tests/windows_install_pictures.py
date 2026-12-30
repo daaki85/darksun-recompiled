@@ -374,7 +374,8 @@ def main():
         move(w - 30, h // 2)
         time.sleep(1)
         run.shot("program-folder")
-        # (dsun, the list's second row; the pointer then off the window, no tooltip in the picture)
+        # (dsun, the list's third row, after the folders builder and obsidian-edition; the pointer then off the
+        # window, no tooltip in the picture)
         click(ex[5][0] + 230, ex[5][1] + 235)
         move(w - 30, h // 2)
         time.sleep(1.5)

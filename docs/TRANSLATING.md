@@ -25,7 +25,26 @@ script reader turns a kind-2 string's bytes into something else (below).
 
 ## The program's text: DSUN_STRINGS.TXT
 
-A plain text file, beside the game's `DSUN.EXE`, one string a line:
+A plain text file, beside the game's `DSUN.EXE`, one string a line.
+
+### Try one line first
+
+This changes one question of the game and needs no other font.
+
+1. Make the file `DSUN_STRINGS.TXT` beside `DSUN.EXE`. Put this line in it, with a **tab** between the two halves, not spaces:
+
+   ```
+   EXIT: SAVE GAME?	QUIT: SAVE GAME?
+   ```
+
+2. Start the game with Dark Sun Recompiled. It asks to build the game again: click **Build it**.
+3. Open `strings.log` in the game's build folder (`build/ds1` for Shattered Lands). It says that the string was written *in place*. In
+   the game, press **F3** on the map: the question now says QUIT: SAVE GAME?. Choose CANCEL to play on.
+4. To undo it, delete `DSUN_STRINGS.TXT` and start the game again. It asks to build once more.
+
+### Another alphabet
+
+Here the font has Cyrillic letters at the codes of code page 866, and the file is saved in that code page:
 
 ```
 # Lines starting with # are notes.
@@ -33,6 +52,8 @@ DISPEL EVIL	РАССЕЯТЬ ЗЛО
 EXIT GAME?	ВЫЙТИ ИЗ ИГРЫ?
 @2E6A	a translation of the string at that offset of the game's data
 ```
+
+### The rules of the file
 
 - Write the English, then a **tab**, then the translation. Every string of the game that is
   exactly the same as the English is replaced. It has to be the whole string, not part of one. Each string is replaced
@@ -59,8 +80,8 @@ What became of each line is in `strings.log` in the game's build folder (`build\
   English rather than something broken.
 
 The room for longer strings comes out of the game's free memory, byte for byte: a translation
-that makes every one of Shattered Lands' ~700 strings half again as long costs about 5 KB of the
-65 KB free with the map open.
+that makes every one of Shattered Lands' ~700 strings half again as long costs about 5 KB. In December 2026 the game with the mod had
+about 200 KB free at the arena's gate ([DESIGN.md](DESIGN.md#the-pipeline)).
 
 ## The scripts' text: kind-2 strings
 

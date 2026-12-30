@@ -1,30 +1,18 @@
 # A test session on Windows
 
 What to try, in an order that finds the most with the least time, and what
-to send back when something is off.
+to send back when something is off. The main route is *Shattered Lands* with the Obsidian Edition. Two shorter routes follow it:
+[*Wake of the Ravager*](#wake-of-the-ravager) and [the games without the mod](#without-the-mod).
 
 ## Setting up
 
-1. Unzip `darksun-recompiled-windows-x64.zip` into the mod's folder (the
-   one with *Start Obsidian Edition.bat*) or next to it. The zip holds
-   `dsun.exe`, `SDL2.dll`, a `builder` folder and, from 0.3.0, the mod in
-   `obsidian-edition`; keep them together. It
-   carries none of the games: the first start of each one builds it from
-   your own copy (click **Build it**; a few minutes, once), into a `build`
-   folder beside `dsun.exe`.
-2. Start the mod once with *Start Obsidian Edition.bat*. The Loader's window
-   should say the game runs as Dark Sun Recompiled, not DOSBox. If it says
-   DOSBox, check two things before anything else: **What runs the game**, first on
-   the Options tab (a DOSBox chosen there wins over the program), and whether the
-   Loader was once told `--dosbox` (it then looks for no program). In a command
-   prompt in the mod's folder, `py -3-64 -m dsloader launch --recompiled <path to dsun.exe>`
-   names the program and undoes `--dosbox`.
-3. For the plain game, double-click `dsun.exe`: its picker always has four
-   buttons, the two games with the Obsidian Edition (marked OBSIDIAN EDITION,
-   which start them through the mod's Loader) and the same two games as GOG
-   ships them, and, when both games are found, the party transfer under
-   *Transfer a party* (*Obsidian Loader* and *SSI transfer* with the mod). A
-   game it hasn't found says *Not found yet*.
+1. **Copy both games' whole folders** somewhere safe, with `cloud_saves` if it is there.
+2. Unzip `darksun-recompiled-windows-x64.zip` into a new folder, such as `C:\Games`. The mod comes with it. To test another copy of
+   the mod, see [Installing the mod yourself](PLAYING.md#installing-the-mod-yourself).
+3. Double-click `dsun.exe`. The picker opens: a window with four game buttons, two under **Obsidian Edition** and two under **Without
+   the mod**. A game it hasn't found says *Not found yet*: click it and choose its folder.
+4. Click *Shattered Lands* under **Obsidian Edition**, then **Build it**. The build takes a few minutes. The Loader's window stays open
+   beside the game, and its dice log fills as you play.
 
 ## The mouse, first
 
@@ -41,7 +29,9 @@ window, or jumping, at which window size, and whether F11 changes it. A
 run with `set DS_TRACE_MOUSE=1` before starting `dsun.exe` puts a line per
 mouse event in `dsun.log` (beside `dsun.exe`); that log settles it.
 
-## Then, in this order
+When you are done with the mouse, close the game and start it again from the picker. The next part begins at the intro.
+
+## Shattered Lands with the mod, in this order
 
 1. **Intro and menu.** Escape through the intro. The menu's music plays.
 2. **Create a character.** Press the roster's NEW: the mod's creation screen opens, with SUM. Roll
@@ -59,23 +49,47 @@ mouse event in `dsun.log` (beside `dsun.exe`); that log settles it.
    combat log. Watch the Loader's dice log fill.
 5. **Screens.** V, I, U, E and M (the overhead map: the mod's key for it, as it drops O), and Escape out of each; the inventory's
    THAC0 per weapon; the Effects screen's kit lines.
-6. **Save and load.** F3, SAVE, a row, a name, SAVE: the game saves
+6. **Finish the fight.** The games don't save during one.
+7. **Save and load.** F3, SAVE, a row, a name, SAVE: the game saves
    and exits (that is the game's EXIT menu). Start again, LOAD SAVED GAME,
    PgDn and PgUp between the pages, load the save.
-7. **After the fight**, into the pens: talk to people, the Trustee, a shop. Celgor, if he won the
+8. **The pens.** Go on into them: talk to people, the Trustee, a shop. Celgor, if he won the
    opening show, is in a pen of his own in the middle column; after his death in the show, or in a
    game started before Obsidian Edition 2.21.5, that pen is empty.
-8. **The wide view.** The mouse wheel zooms the map in and out; a left click on the map outside
+9. **The wide view.** The mouse wheel zooms the map in and out; a left click on the map outside
    the original view walks the party there; a talk's replies light under the pointer; an item
    opened in the inventory shows on its parchment; each member's classes and kits show under the
    inventory's message bar, and the inventory shows Born, the birthday, with the year under it.
-9. **The calendar** (Obsidian Edition 2.21.6 or later). Click the date in the combat log: the game pauses and the Merchants' Calendar
+10. **The calendar.** Click the date in the combat log: the game pauses and the Merchants' Calendar
    opens at today's month. Left and Right turn the months, Home goes back to today, and Escape
    (or Done) closes it and play goes on.
-10. **The mod's game menu and its pages** (Obsidian Edition 3.0.0). Press Escape on the map: the menu opens with a name beside each
+11. **The mod's game menu and its pages.** Press Escape on the map: the menu opens with a name beside each
     button. Open Journal (the mouse wheel moves through the list), World map, Keys and Calendar in turn. A button lights up under the
     pointer and sinks while the mouse is held on it, and Escape closes each page. On the world map click a place the party has been
     to, then TRAVEL: the party arrives there with the hours gone by on the calendar.
+
+## Wake of the Ravager
+
+Do these with the mod, from the picker's second button. Starting it converts the sequel's saves, so [make the
+backup](PLAYING.md#before-you-play) first.
+
+1. **The start.** The first start builds the game and unpacks the CD's files. Then the intro plays.
+2. **A party.** On the main menu choose CREATE CHARACTERS and make one, or START GAME with the game's own party.
+3. **Tyr.** Click away the first scene. Walk about the street, scroll the map and zoom it with the mouse wheel. Listen for the music and the speech.
+4. **A talk.** Talk to somebody and pick a reply. The faces and the letters should look whole.
+5. **A fight.** Tab chooses an enemy, Enter attacks it. L opens the combat log. Finish the fight.
+6. **Save and load.** Press F1, save, press F2 and load that save.
+7. **Night.** Rest until it is dark, or load a save made at night. The street turns blue, and lights shine around the party.
+
+## Without the mod
+
+For each game, from the buttons under **Without the mod**:
+
+1. Do the mouse part above.
+2. Make a character on the game's own creation screens, or start with the party it gives you.
+3. Walk, talk to somebody, fight, and save and load.
+4. For *Wake of the Ravager* use your backup of the game's folder if you have started it with the mod. The game without the mod can't read
+   converted saves.
 
 ## When something goes wrong
 
@@ -90,5 +104,5 @@ mouse event in `dsun.log` (beside `dsun.exe`); that log settles it.
 - **The game says a file is missing**: the log's first lines name the
   folders it used.
 
-The log is overwritten on every start (the one before is kept as `dsun-previous.log`), so copy
-it before starting twice.
+Copy the log before you start the program again. [Reporting a problem](PLAYING.md#reporting-a-problem) lists what else helps, and [where the
+logs are](PLAYING.md#where-the-logs-are) for each way of starting.

@@ -23,38 +23,40 @@ You need 64-bit Windows 10 or 11 and your games from GOG, installed. The [Obsidi
 Edition](https://github.com/daaki85/darksun-obsidian-edition) mod comes with the program and needs **both games**, which
 GOG sells together. Without the mod, one game is enough.
 
-1. **Back up your games.** Copy each game's whole folder, the one with `DSUN.EXE` and your saves in it, somewhere safe.
+1. **Back up your games.** Copy each game's whole folder, the one with `DSUN.EXE` in it, somewhere safe. The copy must include
+   `cloud_saves`, if there is one.
 2. **Download**
    [`darksun-recompiled-windows-x64.zip`](https://github.com/daaki85/darksun-recompiled/releases/latest/download/darksun-recompiled-windows-x64.zip).
 3. **Unzip it.** Right-click it, choose **Extract All...**, type `C:\Games` and click **Extract**.
 4. **Start it.** Open `C:\Games\darksun-recompiled` and double-click `dsun`. If Windows says "Windows protected your
    PC", click **More info**, then **Run anyway**: the program isn't signed yet. (An antivirus alert that names a threat
    is something else. Don't override it: [report it](https://github.com/daaki85/darksun-recompiled/issues).)
-5. **Click a game**, with the mod (OBSIDIAN EDITION) or without it, then **Build it**. The first start takes a few
+5. **Click a game**, with the mod (OBSIDIAN EDITION) or without it, then **Build it**. The first build takes a few
    minutes. If a button says a game isn't found yet, click it, choose that game's folder, then click the game again.
 
-With the mod, start a new game. An old save loads, but it lacks some of what the mod adds. The player's guide has [the steps with
-pictures](docs/PLAYING.md#on-windows). **On Linux**, download
-[`darksun-recompiled-linux-x64.tar.gz`](https://github.com/daaki85/darksun-recompiled/releases/latest/download/darksun-recompiled-linux-x64.tar.gz)
-and follow [Installing on Linux](docs/PLAYING.md#installing-on-linux). There is no macOS build.
+**A save slot looks empty, or older than you remember?** Don't save over it. DOSBox and this program can read [different
+copies of the same slot](docs/PLAYING.md#where-your-saves-are).
+
+**With the mod**, start a new game to see everything it adds. Before the first start, know that it [converts Wake of the Ravager's
+saves](docs/PLAYING.md#from-the-mod-to-the-game-without-it): the game without the mod can't read them after that.
+
+More help:
+
+- [Install on Windows, with pictures](docs/PLAYING.md#on-windows)
+- [Install on Linux](docs/PLAYING.md#installing-on-linux) (there is no macOS build)
+- [Update to a new version](docs/PLAYING.md#updating): unzip it into a folder of its own, not over the old one
+- [Find your saves](docs/PLAYING.md#where-your-saves-are)
+- [See what has been played so far](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md#the-games)
+- [Report a problem](docs/PLAYING.md#reporting-a-problem)
 
 **To play the mod in DOSBox instead**, download [the mod
-alone](https://github.com/daaki85/darksun-obsidian-edition#start-here). You need only one of the two downloads. Don't
-unzip one inside the other. **The mod in DOSBox and this program may read different copies of the same save slot**
-([which copy each reads](docs/PLAYING.md#switching-engines-or-the-mod)). Back up both games again before you change from
-one to the other.
-
-**Updating?** Unzip the new version into a folder of its own, not over the old one: `C:\Games\Recompiled-0.3.5`, say,
-with your old mod folder still in `C:\Games`. When you click a game marked OBSIDIAN EDITION, the program asks about the
-old folder. **New version** first copies your options, Journal, named saves and own maps over. If it doesn't ask, [copy
-them yourself](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/README.md#updating).
-The mod's 3.0.0 needs 0.3.0 or newer of this program. The title bar of the mod's Loader shows which version you are
-playing.
+alone](https://github.com/daaki85/darksun-obsidian-edition#start-here). You need only one of the two downloads.
 
 ![The same street in Tyr at noon and at 11 at night, the Eternal Light Coin's wide pool of light around the party (Wake of the Ravager with the Obsidian Edition)](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/wide-tyr-day-night.png)
 
-*Wake of the Ravager with the Obsidian Edition: a street in Tyr at noon and at 11 at night, where the Eternal Light
-Coin at the leader's neck lights the cobbles around the party and the corner of the house beside it.*
+*Wake of the Ravager with the Obsidian Edition: the same street in Tyr, at noon on the left and at 11 at night on the
+right. The Eternal Light Coin at the leader's neck lights the cobbles around the party. [Open the picture at full
+size](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/wide-tyr-day-night.png).*
 
 ## What it does
 
@@ -63,7 +65,7 @@ Coin at the leader's neck lights the cobbles around the party and the corner of 
 - **A wide view.** The map fills a 16:9 window, with the interface at its usual size in the middle. The mouse wheel zooms
   the map, and a click on the extra map walks the party there. The inventory, shops, conversations and, with the mod,
   character creation have wide layouts of their own. `DS_WIDE=0` brings back the original 4:3 picture.
-- **Play with a game controller** in both games, from 0.3.0: Xbox, PlayStation and most others, and a handheld's own.
+- **Play with a game controller** in both games: Xbox, PlayStation and most others, and a handheld's own.
   [With a controller](docs/PLAYING.md#with-a-controller) says what each button does.
 - **The [Obsidian Edition](https://github.com/daaki85/darksun-obsidian-edition) mod**, with its kits, rules, outfits, dice
   log and window as in DOSBox, and its combat log drawn over the wide view.
@@ -73,8 +75,7 @@ Coin at the leader's neck lights the cobbles around the party and the corner of 
   often.
 - **Sound** as the games had it: FM music, digital speech and effects and, with your own ROMs or patches, Roland MT-32 or
   Gravis UltraSound music.
-- **Reports you can send.** `dsun.log` beside `dsun.exe` says what the program did (on Linux, [the standard
-  error](docs/PLAYING.md#starting-a-game)). With the mod, the Loader writes a report when the game freezes.
+- **Reports you can send.** The program writes [a log](docs/PLAYING.md#where-the-logs-are) of what it did. With the mod, the Loader writes a report when the game freezes.
 - **Translations** of the games' text, in both games: [docs/TRANSLATING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/TRANSLATING.md).
 
 ## What's new
@@ -83,42 +84,31 @@ The [latest release](https://github.com/daaki85/darksun-recompiled/releases/late
 Edition 3.0.5. With the mod, night runs as fast as day, the map moves only when you move it, and every talk portrait and
 inventory painting has richer colors ([its notes](https://github.com/daaki85/darksun-recompiled/blob/main/docs/releases/v0.3.5-alpha.md)).
 
-What 0.3.0 brought:
-
-- The mod comes with the program, and so does the Python it needs.
-- Both games can be played with a game controller.
-- With the mod, creatures and people move while they stand: wyverns flap their wings, and people breathe and look about.
-- The mod's new screens open over the game here too: its game menu, the Journal, a world map to travel by and the
-  ADD list with a card of the character.
-- Arrows, thrown weapons and spell bolts are seen in flight, and the wide view stays on in fights and when the computer is
-  busy.
-- The game's window has a Dark Sun title bar.
-
-[Its notes](https://github.com/daaki85/darksun-recompiled/blob/main/docs/releases/v0.3.0-alpha.md) have the rest.
 [docs/releases](https://github.com/daaki85/darksun-recompiled/tree/main/docs/releases) has the notes of the earlier
-releases. [CHANGELOG.md](https://github.com/daaki85/darksun-recompiled/blob/main/CHANGELOG.md) lists every change.
+releases, and [CHANGELOG.md](https://github.com/daaki85/darksun-recompiled/blob/main/CHANGELOG.md) lists every change.
 
 ![The party fighting sligs and a screamer beetle in Draj's arena at night, under the blue night light, the combat log showing the rolls](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/wide-arena-night-fight.png)
 
-*Shattered Lands with the Obsidian Edition: the party fights a bout in Draj's arena just after 11 at night, under the
-open sky, so the sand and the walls take the night's blue. The combat log, in its Detail mode, shows the rolls: a
-slig claws K'ratchek the thri-kreen for 2, then misses with its next attack (d20 = 12, it needed 17).*
+*Shattered Lands with the Obsidian Edition: in Draj's arena at night, the combat log shows why the slig missed.*
 
 ## Documentation
 
-| Page | What it covers |
-|---|---|
-| [PLAYING.md](docs/PLAYING.md) | The player's guide |
-| [BUILDING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/BUILDING.md) | Building it from source |
-| [STATUS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md) | What has been played and checked, game by game |
-| [PLAN.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/PLAN.md) | What comes next, phase by phase |
-| [DESIGN.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/DESIGN.md) | How it works: the translation, the builder, the mod, sound |
-| [WIDE-SCREENS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/WIDE-SCREENS.md) | How each screen is drawn in the wide view |
-| [POINTER-TESTS.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/POINTER-TESTS.md) | The tools that test the mouse pointer in the wide view |
-| [TRANSLATING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/TRANSLATING.md) | Translating the games' text |
-| [TEST-SESSION.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/TEST-SESSION.md) | A test session on Windows, and what to send back |
-| [RELEASE.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/RELEASE.md) | How a release is made |
-| [research/](https://github.com/daaki85/darksun-recompiled/blob/main/docs/research/README.md) | The measurements and investigations behind the design |
+For players: [the player's guide](docs/PLAYING.md) has everything, from installing to saves, sound and controllers.
+
+For testers and translators:
+
+- [Run a test session on Windows](https://github.com/daaki85/darksun-recompiled/blob/main/docs/TEST-SESSION.md)
+- [Check the mouse pointer](https://github.com/daaki85/darksun-recompiled/blob/main/docs/POINTER-TESTS.md)
+- [Translate the games' text](https://github.com/daaki85/darksun-recompiled/blob/main/docs/TRANSLATING.md)
+
+For contributors:
+
+- [Build the program from source](https://github.com/daaki85/darksun-recompiled/blob/main/docs/BUILDING.md)
+- [Understand how it works](https://github.com/daaki85/darksun-recompiled/blob/main/docs/DESIGN.md)
+- [See how the wide view draws each screen and both games' maps](https://github.com/daaki85/darksun-recompiled/blob/main/docs/WIDE-SCREENS.md)
+- [Read the measurements and investigations](https://github.com/daaki85/darksun-recompiled/blob/main/docs/research/README.md)
+- [See what comes next](https://github.com/daaki85/darksun-recompiled/blob/main/docs/PLAN.md)
+- [Make a release](https://github.com/daaki85/darksun-recompiled/blob/main/docs/RELEASE.md)
 
 ## Building from source
 
