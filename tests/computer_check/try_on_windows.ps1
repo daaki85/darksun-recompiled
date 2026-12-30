@@ -1,8 +1,8 @@
 # try_on_windows.ps1 ZIP: the computer check, run on a CI machine as a new user with no administrator rights.
 # Run 1: Windows as it is, every file marked as downloaded; every step must work and only RESULT.txt be left.
-# Runs 2 and 3: the bundled Python and any DLL in test-work are refused, by file permissions and then by
-# AppLocker, as a company would; those steps must say BLOCKED.
-# It changes the machine (a user, AppLocker rules): for CI's throwaway machines only.
+# Run 2: file permissions refuse the bundled Python and any DLL in test-work; those steps must say BLOCKED.
+# (AppLocker rules set on GitHub's runner stopped nothing, so a company's kind of rule is not tried here.)
+# It changes the machine (a new user): for CI's throwaway machines only.
 param([string]$Zip)
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'only for a CI machine' }
@@ -69,21 +69,4 @@ $r = Try-It 'permissions' {
 }
 Must-Block $r
 
-function Rule($name, $act, $path) { "<FilePathRule Id=`"$([guid]::NewGuid())`" Name=`"$name`" Description=`"`" UserOrGroupSid=`"S-1-1-0`" Action=`"$act`"><Conditions><FilePathCondition Path=`"$path`" /></Conditions></FilePathRule>" }
-$at = '%OSDRIVE%\Players folder applocker\recompiled-test'
-$xml = '<AppLockerPolicy Version="1"><RuleCollection Type="Exe" EnforcementMode="Enabled">' +
-  (Rule 'all' 'Allow' '*') + (Rule 'python' 'Deny' "$at\builder\python\*") +
-  '</RuleCollection><RuleCollection Type="Dll" EnforcementMode="Enabled">' +
-  (Rule 'alldll' 'Allow' '*') + (Rule 'new' 'Deny' "$at\test-work\*") + '</RuleCollection></AppLockerPolicy>'
-Set-Content "$PWD\policy.xml" $xml
-appidtel.exe start | Out-Host
-sc.exe start appidsvc | Out-Host
-Set-AppLockerPolicy -XmlPolicy "$PWD\policy.xml"
-gpupdate /force | Out-Host
-Start-Sleep 30
-Get-Service appidsvc, applockerfltr -ErrorAction SilentlyContinue | Format-Table | Out-Host
-$r = Try-It 'applocker'
-Get-WinEvent -LogName 'Microsoft-Windows-AppLocker/EXE and DLL' -MaxEvents 400 -ErrorAction SilentlyContinue |
-  Where-Object { $_.Id -in 8001, 8004 } | Select-Object -First 8 | ForEach-Object { Write-Host $_.Id $_.Message }
-Must-Block $r
 exit $bad

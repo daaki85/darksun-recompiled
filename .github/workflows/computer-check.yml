@@ -1,6 +1,6 @@
 # The computer check (tests/computer_check): a small zip that a player runs on a computer somebody else looks
 # after, to learn whether it would let Recompiled run. This makes the zip and tries it on a Windows runner, as
-# a user with no administrator rights: once as Windows is, and once under AppLocker rules that refuse Python
+# a user with no administrator rights: once as Windows is, and once with permissions that refuse Python
 # and any DLL made in the folder, which the check must report as blocked. No game file is used.
 # The files are printed with their SHA-256, so that a zip made elsewhere can be compared with the one tried.
 name: computer-check
@@ -60,6 +60,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: recompiled-test, path: got }
-      - name: As a user with no administrator rights, then under blocking rules
+      - name: As a user with no administrator rights, then with files refused
         shell: powershell
         run: tests\computer_check\try_on_windows.ps1 got\recompiled-test.zip
