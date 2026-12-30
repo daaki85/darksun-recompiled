@@ -2572,7 +2572,7 @@ void wide_shop_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live)
             PanelRect r=shelf_cell(page->page,i);
             const int zoom=4;
             for (int y=0;y<18*zoom;y++) for (int x=0;x<20*zoom;x++)
-                dst[(r.y+y)*WIDE_OUTPUT_W+r.x+(r.w-20*zoom)/2+x]=palette[own_ink((f->y-18+y/zoom)*320+f->x-10+x/zoom,frame[(f->y-18+y/zoom)*320+f->x-10+x/zoom])];
+                dst[(r.y+y)*WIDE_OUTPUT_W+r.x+(r.w-20*zoom)/2+x]=palette[own_ink_in(frame,(f->y-18+y/zoom)*320+f->x-10+x/zoom)];
             int scale=3;
             while (scale>1 && conversation_line_width(f->price,scale)>r.w-8) scale--;
             int width=conversation_line_width(f->price,scale);

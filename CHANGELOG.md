@@ -4,6 +4,15 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Only magic items shine in the inventory** (both games with the Obsidian Edition, the wide screen). A glint could run over an empty slot, a plain
+cloak or a large part of the backpack, left by an item that had been there before, or had been carried over it. **Dev**: a shine is
+wiped by the next write to its dot (`put_pixel` in `runtime/vga.c`), and a kept picture has its own (`own_keep` in `runtime/own_colors.c`);
+`tests/wide_soft.c`, `tests/own_colors.c`. [How it works](docs/WIDE-SCREENS.md#the-magic-items-shine-2026-12-29).
+
+**An item's box opened right after switching characters** (both games, the wide screen) stood over the last character's items, in Wake of
+the Ravager even their portrait, until it closed. **Dev**: `choose_back` in `runtime/wide_screens.c` takes a waiting picture when the
+kept one is another character's; `tests/wide_item_rows.c`.
+
 **A trader's words after the shop stand alone** (both games, the wide screen). What was said before the shop opened stayed in the wide talk box, and the
 words after it went on its end: "I've got a fine supply of weapons.What else might you require?". The game's own box is wiped by the shop, and now the
 wide one starts afresh too. **Dev**: `shop_wipes_speech` in `runtime/wide_screens.c`; `tests/wide_speech.c`.
