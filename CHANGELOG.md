@@ -44,7 +44,7 @@ brings them back. A new area and a loaded game still open with the party in view
 gold rim and the damage in it, with the fighter it lies over showing through. Such a dot had the number that stood there already, or one that passed
 for its shade or its night light, and was taken for the map's. The program knows the burst's own dots now, by night and by day. **Dev**:
 `PORT_DAMAGE_BURST` (`burst_sites` in `tools/lift.py`), `vga_burst` in `runtime/vga.c`, `take_overlay` in `runtime/wide.c`; tests `burst_by_night`
-in `tests/wide_rest.c` and `tests/wide_pointer.c`. Lift both games again for it.
+in `tests/wide_rest.c` and `tests/wide_pointer.c`. `DS_BUILD_CODE` 4, so each game is built again once.
 
 **Every talk face and inventory painting in richer colors** (with the Obsidian Edition, the wide screen). After the nine pictures below, all the
 other talk faces and inventory paintings of both games. **Dev**: `runtime/paints.c` gives a dot the nearest color there is once all 48,640 places

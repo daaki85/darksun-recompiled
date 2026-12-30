@@ -103,14 +103,15 @@ class Choice(unittest.TestCase):
             self.assertEqual([self.start(tag), self.start(tag)], [1, 0], tag)
 
     def test_a_build_an_older_program_made_is_built_again(self):
-        # (0.2.7's builds: the same format, no code=)
+        # (0.2.7's builds: the same format, no code=; 0.3.4's: the number before)
         for tag in list(PROGRAM) + list(MOD):
             if tag in MOD:
                 self.mod(tag, b'steady', b'helper 1')
             self.start(tag)
             stamp = self.root / 'build' / tag / 'built-from.txt'
-            stamp.write_text(stamp.read_text().replace(f'code={CODE}\n', ''))
-            self.assertEqual([self.start(tag), self.start(tag)], [1, 0], tag)
+            for older in ('', 'code=2\n', f'code={CODE - 1}\n'):
+                stamp.write_text(stamp.read_text().replace(f'code={CODE}\n', older))
+                self.assertEqual([self.start(tag), self.start(tag)], [1, 0], (tag, older))
 
     def test_the_mod_s_builds(self):
         # (two are kept: a setting switched there and back is not built again. A third takes the place of
