@@ -5,6 +5,7 @@
 
 enum { W = 400, H = 90, X = 200, Y = 45 };
 static GlowDot dots[W*H];
+static GlowFall fall;
 
 int main(void)
 {
@@ -20,15 +21,16 @@ int main(void)
 
     /* Strongest at the flame, less with each dot, none at its reach, in the source's own color; the edge of the layer is kept. */
     GlowSource torch = {60, 40, .30f, .16f, {1, .5f, 0}};
-    glow_shed(dots, W, W, H, &torch, X, Y);
+    glow_fall(&fall, &torch);
+    glow_shed(dots, W, W, H, &fall, X, Y);
     for (int x = X; x < X+60; x++) assert(dots[Y*W+x+1].light[0] <= dots[Y*W+x].light[0]);
     GlowDot at = dots[Y*W+X], out = dots[Y*W+X+60];
     assert(at.light[0] == 77 && at.light[1] == 38 && !at.light[2] && at.halo[0] == 41);
     assert(!out.light[0] && !out.halo[0] && !dots[Y*W+X+40].halo[0]);
-    glow_shed(dots, W, W, H, &torch, -5, H+5);
-    glow_shed(dots, W, W, H, &torch, W+30, -30);
+    glow_shed(dots, W, W, H, &fall, -5, H+5);
+    glow_shed(dots, W, W, H, &fall, W+30, -30);
     /* Many together stop at the most a layer holds. */
-    for (int i = 0; i < 9; i++) glow_shed(dots, W, W, H, &torch, X, Y);
+    for (int i = 0; i < 9; i++) glow_shed(dots, W, W, H, &fall, X, Y);
     assert(dots[Y*W+X].light[0] == 255);
 
     /* On a color: toward its daylight, never past it by the light; one brighter already stays; the halo shows over black. */

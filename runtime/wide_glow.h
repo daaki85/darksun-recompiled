@@ -33,26 +33,44 @@ static inline unsigned fire_kind(unsigned kind, unsigned picture, int sequel)
 /* One source: how far its light and its halo reach in map dots, how strong each is at the flame (0 to 1), and its color. */
 typedef struct { float reach, halo_reach, light, halo, rgb[3]; } GlowSource;
 
-static inline void glow_add(uint8_t *to, float v)
+static inline void glow_add(uint8_t *to, unsigned v)
 {
-    int sum = *to + (int)(v*255 + .5f);
+    unsigned sum = *to + v;
     *to = (uint8_t)(sum > 255 ? 255 : sum);
 }
 
-/* The source S at (CX, CY) on a layer W by H. */
-static inline void glow_shed(GlowDot *dots, int stride, int w, int h, const GlowSource *s, int cx, int cy)
+/* What a source gives by the square of the distance, kept for the next light like it: the map is lit again at every redraw. */
+enum { GLOW_REACH = 256 };
+typedef struct { GlowSource of; int reach; GlowDot at[GLOW_REACH*GLOW_REACH]; } GlowFall;
+static inline void glow_fall(GlowFall *f, const GlowSource *s)
 {
-    int reach = (int)(s->reach > s->halo_reach ? s->reach : s->halo_reach);
+    if (f->reach && !memcmp(&f->of, s, sizeof *s)) return;
+    f->of = *s;
+    f->reach = (int)(s->reach > s->halo_reach ? s->reach : s->halo_reach);
+    if (f->reach > GLOW_REACH - 1) f->reach = GLOW_REACH - 1;
+    for (int d2 = 0; d2 < GLOW_REACH*GLOW_REACH; d2++) {
+        float a = 1 - (float)d2/(s->reach*s->reach), b = 1 - (float)d2/(s->halo_reach*s->halo_reach);
+        a = a > 0 ? a*a*a*s->light : 0;
+        b = b > 0 ? b*b*b*s->halo : 0;
+        for (int k = 0; k < 3; k++) {
+            f->at[d2].light[k] = (uint8_t)(a*s->rgb[k]*255 + .5f);
+            f->at[d2].halo[k] = (uint8_t)(b*s->rgb[k]*255 + .5f);
+        }
+    }
+}
+
+/* The source F at (CX, CY) on a layer W by H. */
+static inline void glow_shed(GlowDot *dots, int stride, int w, int h, const GlowFall *f, int cx, int cy)
+{
+    int reach = f->reach;
     int y0 = cy - reach < 0 ? 0 : cy - reach, y1 = cy + reach >= h ? h-1 : cy + reach;
     int x0 = cx - reach < 0 ? 0 : cx - reach, x1 = cx + reach >= w ? w-1 : cx + reach;
     for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
-        float d2 = (float)((x-cx)*(x-cx) + (y-cy)*(y-cy));
-        float a = 1 - d2/(s->reach*s->reach), b = 1 - d2/(s->halo_reach*s->halo_reach);
-        if (a <= 0 && b <= 0) continue;
-        a = a > 0 ? a*a*a*s->light : 0;
-        b = b > 0 ? b*b*b*s->halo : 0;
+        int d2 = (x-cx)*(x-cx) + (y-cy)*(y-cy);
+        if (d2 > reach*reach + 2*reach) continue;       /* (past the whole of the reach's last dot) */
+        const GlowDot *g = &f->at[d2];
         GlowDot *dot = &dots[y*stride + x];
-        for (int k = 0; k < 3; k++) { glow_add(&dot->light[k], a*s->rgb[k]); glow_add(&dot->halo[k], b*s->rgb[k]); }
+        for (int k = 0; k < 3; k++) { glow_add(&dot->light[k], g->light[k]); glow_add(&dot->halo[k], g->halo[k]); }
     }
 }
 
