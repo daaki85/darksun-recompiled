@@ -25,6 +25,9 @@ and WEAPONS buttons, where it covers nothing. It was a strip of parchment across
 It now has the same wide layout as in play, item boxes included. In Wake of the Ravager a few stray dots at its lower left, there while the fourth
 place in the party is empty, are gone. **Dev**: `wide_screen_word`, `inventory_leaving`, `party_line_dot`; `tests/cases/*-mod-menu-inventory.toml`.
 
+**Plainer words in the program's windows and guides.** The picker, the build window, the messages and the player's guide say things in short,
+plain sentences.
+
 ## 0.3.4 alpha (29 December 2026; for Obsidian Edition 3.0.4)
 
 **Night, dusk and lantern light in full color** (both games with the Obsidian Edition, the wide screen). The games' 256 colors leave about 37 of

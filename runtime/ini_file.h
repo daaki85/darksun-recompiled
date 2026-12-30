@@ -46,7 +46,7 @@ static int ini_once(const char *path, const char *tag, const char *value)      /
     if (fd >= 0) _setmode(fd, _O_TEXT);           /* (its lines end as Windows' do) */
 #endif
     if (fd < 0 || !(f = fdopen(fd, "w"))) { if (fd >= 0) close(fd); drop_file(&fresh); free(old); return 0; }
-    fprintf(f, INI_HEAD " where each game is, and the display (window=WxH, fullscreen=0|1, scale=nearest|linear, zoom=2..5, fps=0|1); edit or delete freely\n");
+    fprintf(f, INI_HEAD " your settings. They say where each game is and how the window looks (window=WxH, fullscreen=0|1, scale=nearest|linear, zoom=2..5, fps=0|1). You can change or delete any line.\n");
     size_t t = strlen(tag);
     int done = 0;
     for (char *line = old, *next; line && *line; line = next) {

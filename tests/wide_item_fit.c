@@ -49,21 +49,21 @@ int placed_text(uint32_t *dst, PanelRect r, const char *text, uint32_t ink, int 
 }
 
 static const ItemRow longest[] = {
-    { "Thorn", "Cahulaks", { 2, 2, 2, 2 }, "TANGLE",
-      "One more attack a round with the off head, at -4 to hit (the main head -2), same damage. A wounding hit tangles a "
-      "man-sized or smaller foe unless it saves vs petrification: it loses its next turn.",
-      "Low DEX makes both penalties worse. A ranger or Twin-blade in light armour, or a Justifier in any, takes none. "
-      "Half-giants, large monsters, anyone Enlarged and bodiless creatures can't be tangled.", "", "" },
     { "Briar", "Gythka", { 2, 2, 2, 2 }, "PIERCING STRIKE",
-      "The first swing each round is at -4 to hit. A hit that wounds makes the foe's AC 1 worse until the fight ends; "
-      "each such wound adds 1, down to AC 10.",
+      "The first swing each round is at -4 to hit. If it wounds, the foe's AC gets 1 worse until the fight ends. More"
+      " such wounds add up, down to AC 10.",
       "The round's other swings are normal. It works on any foe, and foes with a gythka use it too.", "", "" },
+    { "Thorn", "Cahulaks", { 2, 2, 2, 2 }, "TANGLE",
+      "One more attack a round with the off head, for the same damage. The main head has -2 to hit, the off head -4. "
+      "A hit that wounds makes a foe up to man size save vs petrification or lose its next turn.",
+      "Low DEX makes both penalties worse. Rangers and Twin-blades in light armour have none, nor do Justifiers in "
+      "any armour. Half-giants, large monsters and Enlarged or bodiless creatures can't be tangled.", "", "" },
 };
 static const ItemPowers powers[] = {
     { { 21 }, { { "On a hit", "Cause Light Wounds" }, { "Light", "As far as a torch" } } },
-    { { 22 }, { { "Saving throws", "+4 when a foe who can't see you casts at you alone" }, { "While held", "Invisibility" } } },
+    { { 22 }, { { "Saving throws", "+4 if a foe who can't see you casts a spell only at you" }, { "While held", "Invisibility" } } },
     { { 23 }, { { "Saving throws", "+2 against evil foes" },
-                { "While held", "Protection from Evil, 10' Radius: AC 2 better against evil foes, for friends beside you too" } } },
+                { "While held", "Protection from Evil, 10' Radius: AC 2 better against evil foes for you and friends beside you" } } },
 };
 
 static void box(BoxText *b, const char *const *texts, unsigned n)
