@@ -9,6 +9,7 @@
  * are not drawn.
  */
 #include "wide.h"
+#include "paints.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -391,7 +392,7 @@ void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const 
             unsigned at = row*w + (mirrored ? w-1-col : (unsigned)col), sx = x+col;
             if (!pixels[at]) continue;
             work.plane[sx&3][base+(sx>>2)] = pixels[at];
-            own[sx&3][base+(sx>>2)] = wide_own_mark | (!colors || !colors[at] ? 0 : colors[at] >= SHINE_FIRST ? shine_mark(colors[at] - SHINE_FIRST) : OWN_NUMBER | (colors[at] & 255u));
+            own[sx&3][base+(sx>>2)] = wide_own_mark | (!colors || !colors[at] || colors[at] >= PAINT_FIRST ? 0 : colors[at] >= SHINE_FIRST ? shine_mark(colors[at] - SHINE_FIRST) : OWN_NUMBER | (colors[at] & 255u));
         }
     }
 }
@@ -440,7 +441,7 @@ void wide_vga_own(int seg, uint32_t *marks)
     /* (the magic items and the colors of their own of what the game drew by itself) */
     if (work_shines && !work_inked) for (int i = 0; i < 64000; i++) {
         uint16_t ink = ink_of(work_ink[i & 3][base + (i >> 2)], work.plane[i & 3][base + (i >> 2)]);
-        if (!ink || marks[i] & (OWN_NUMBER | SOFT_ALL)) continue;
+        if (!ink || ink >= PAINT_FIRST || marks[i] & (OWN_NUMBER | SOFT_ALL)) continue;      /* (painted pictures are the windows' alone) */
         if (ink >= SHINE_FIRST) marks[i] = (marks[i] & OWN_FIGURE) | shine_mark(ink - SHINE_FIRST);
         else if (ink >= OWN_FIRST && ink < LIFT_FIRST) marks[i] = (marks[i] & OWN_FIGURE) | OWN_NUMBER | (ink & 255u);
     }

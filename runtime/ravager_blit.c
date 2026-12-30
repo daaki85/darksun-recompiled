@@ -1,7 +1,7 @@
 /* Ravager frames (PLNR, PLAN and in runs) on logical page one during an independent world pass. */
 #include "wide.h"
 #include "own_colors.h"
-#include "shines.h"
+#include "paints.h"
 #include "picture_unpack.h"
 #include <stdlib.h>
 #include <string.h>
@@ -11,8 +11,8 @@ typedef struct {
     int zeros;          /* (it has dots of color 0, which look like none in the unpacked) */
     uint8_t *data; /* Compressed bytes followed by decoded palette indices. */
     const uint8_t *own; /* (own_colors.h, as of its NEWS) */
-    uint16_t *ink;      /* (what each dot is shown as, own_ink; NULL: all as they are. It has shines as of SHINE_NEWS) */
-    unsigned news, shine_news;
+    uint16_t *ink;      /* (what each dot is shown as, own_ink; NULL: all as they are. It has shines as of SHINE_NEWS, painted colors as of PAINT_NEWS) */
+    unsigned news, shine_news, paint_news;
 } Sprite;
 
 static Sprite sprites[128];
@@ -39,21 +39,23 @@ static Sprite *unpack(Sprite *sprite, const uint8_t *mem, unsigned at, unsigned 
 
 static int sequel(void) { return !strncmp(g_game->tag, "ds2", 3); }
 
-/* SPRITE with its own colors and its shine, looked for again when the files have gained some. */
+/* SPRITE with its own or its painted colors and its shine, looked for again when the files have gained some. */
 static Sprite *with_own(Sprite *sprite)
 {
     if (!sprite) return sprite;
-    unsigned news = own_news(sequel()), shine_news;
-    int shines = shines_known(sequel(), &shine_news);
-    if ((sprite->own || sprite->news == news) && sprite->shine_news == shine_news) return sprite;
+    unsigned news = own_news(sequel()), shine_news, paint_news;
+    int shines = shines_known(sequel(), &shine_news), paints = paints_known(sequel(), &paint_news);
+    if ((sprite->own || sprite->news == news) && sprite->shine_news == shine_news && sprite->paint_news == paint_news) return sprite;
     const uint8_t *numbers = sprite->data+sprite->length;
     unsigned dots = sprite->width*sprite->height;
     if (!sprite->own && news) sprite->own = own_frame(numbers, sprite->width, sprite->height);
     sprite->news = news;
     sprite->shine_news = shine_news;
+    sprite->paint_news = paint_news;
     if (!sprite->ink && !(sprite->ink = malloc(dots * sizeof *sprite->ink))) return sprite;
     for (unsigned i = 0; i < dots; i++) sprite->ink[i] = sprite->own && sprite->own[i] ? (uint16_t)(OWN_FIRST + sprite->own[i]) : 0;
-    if (!(shines && shines_ink(numbers, sprite->width, sprite->height, sprite->own, sprite->ink)) && !sprite->own) {
+    int painted = paints && paints_ink(numbers, sprite->width, sprite->height, sprite->ink);
+    if (!(shines && shines_ink(numbers, sprite->width, sprite->height, sprite->own, sprite->ink)) && !painted && !sprite->own) {
         free(sprite->ink);
         sprite->ink = NULL;
     }
@@ -208,7 +210,7 @@ static void mark_blit(CPU *c, unsigned handle)
     uint32_t home[256], steady[256];
     static int known;
     if (!known) { own_news(sequel()); known = own_palette(home, steady); }
-    if (!known && !shines_known(sequel(), NULL)) return;
+    if (!known && !shines_known(sequel(), NULL) && !paints_known(sequel(), NULL)) return;
     unsigned gfx = g_game->entry_cs + (sequel() ? 0xBF3 : 0x980), whole = handle, limit;
     for (int i = 0; i < 8 && whole < 256 && mem_read16(c,gfx,(uint16_t)(0xC04+2*whole)) & 0x40; i++) whole = mem_read16(c,gfx,(uint16_t)(4+2*whole)) / 2;
     if (handle > 255 || whole > 255 || mem_read16(c,gfx,(uint16_t)(0x204+2*whole)) != 1000) return;
