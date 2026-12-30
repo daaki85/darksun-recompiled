@@ -8,7 +8,7 @@ What changed, newest first. The dates are the commits'.
 sides: the shadow of the price above it in the game's six-item panel. Only the good's box is copied now. **Dev**: `wide_shop_draw` in `runtime/wide.c`.
 
 **A press on the combat log never walks the party** (Wake of the Ravager with the Obsidian Edition; issue 497). On a slow computer it could, or
-spend movement in a fight. The fix is the mod's; this program needed the entry list for its new helper. **Dev**: `entries/ds2o-b4259b39`.
+spend movement in a fight. The fix is the mod's; this program needed the entry list for its new helper. **Dev**: `entries/ds2o-ac657c8a`.
 
 **Only magic items shine in the inventory** (both games with the Obsidian Edition, the wide screen). A glint could run over an empty slot, a plain
 cloak or a large part of the backpack, left by an item that had been there before, or had been carried over it. **Dev**: a shine is
@@ -58,7 +58,7 @@ people more hit points than their record's maximum. The window now shows the gre
 this program needed the entry lists for its new helpers. **Dev**: `entries/ds1o-14f44956`, `entries/ds2o-c20d4208`. Played in both games at 1920x1080.
 
 **Nine psionic powers by *The Complete Psionics Handbook*** (both games with the Obsidian Edition). The rules are the mod's; this program needed the entry
-lists for its helpers. **Dev**: `entries/ds1o-53e2d513`, `entries/ds2o-b4259b39`, for the powers and F5 together.
+lists for its helpers. **Dev**: `entries/ds1o-53e2d513`, `entries/ds2o-ac657c8a`, for the powers and F5 together.
 
 **Flesh Armor for characters without psionicist levels** (both games with the Obsidian Edition). Their power check picks the armor by the book's
 table, AC 9 to 3, where the power gave them AC 10. The rule is the mod's; this program needed the entry lists for its new helpers. **Dev**:
@@ -99,6 +99,15 @@ place in the party is empty, are gone. **Dev**: `wide_screen_word`, `inventory_l
 
 **Plainer words in the program's windows and guides.** The picker, the build window, the messages and the player's guide say things in short,
 plain sentences.
+
+**Taking everything from a chest closes it cleanly** (both games, the wide screen; issues 500 and 501). After T, the map could shrink into a gray
+frame for a moment, and a piece of the item's parchment could hang over the empty chest. Now the window stays up as it was until the map is ready,
+and the map's menu button no longer lights up a moment before the window goes. **Dev**: `window_lifting` in `runtime/wide_windows.c`, `bare_page` in
+`runtime/wide.c`, `MAP_WINDOW` in `runtime/wide_screens.c`; `tests/wide_windows.c`, `tests/wide_window_closing.c`, `tests/wide_level_up.c`.
+
+**Answering a trader's offer no longer flashes** (both games, the wide screen; issues 502 and 503). After TAKE IT or LEAVE IT the price box went,
+came back and went again, and the trader and the goods could jump into a narrow strip at the right. Now the box closes once and the goods keep
+their places. **Dev**: `wide_screen_lifting` in `runtime/wide_screens.c`, `shop_redrawing` in `runtime/wide.c`.
 
 ## 0.3.4 alpha (29 December 2026; for Obsidian Edition 3.0.4)
 

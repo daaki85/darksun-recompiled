@@ -2343,6 +2343,9 @@ void wide_flip(CPU *cpu)
     SDL_UnlockMutex(lock);
 }
 
+static int shop_painting;           /* (the game is drawing its six goods again: none are known till it is done) */
+static uint64_t shop_redrawn_at;    /* (when it began, 0 once the wide shop is laid out again; see shop_redrawing) */
+
 /* Window activation and guest drawing run on this thread. Publish the
  * resolved handles before handing the game its next mouse event. */
 void wide_sample_windows(CPU *cpu)
@@ -2382,6 +2385,7 @@ void wide_sample_windows(CPU *cpu)
     previous=screen;
     game_lock(__func__);
     wide_screens_read(cpu,ds,ravager,screen);
+    if (!shop_painting) shop_redrawn_at=0;
     SDL_UnlockMutex(lock);
 }
 
@@ -2404,9 +2408,15 @@ int wide_shop_more(void) { return shop_total>SHELF_CAPACITY; }
 
 void wide_shop_close(void)
 {
-    shop_ready=shop_base=have_stock_heads=0;
+    shop_ready=shop_base=have_stock_heads=shop_painting=0;
+    shop_redrawn_at=0;
     shop_action=SHOP_IDLE;
 }
+
+/* The games draw a shop's page again after a sale or a question. Till its goods are read again the wide shop was drawn as an
+ * inventory without one, the game's narrow panel at its right (issue 502): the last canvas stays up, a second at most. */
+enum { SHOP_REDRAW_US = 1000000 };
+static int shop_redrawing(void) { return shop_redrawn_at && host_us() - shop_redrawn_at < SHOP_REDRAW_US; }
 
 unsigned wide_inventory_member(CPU *cpu)
 {
@@ -2600,8 +2610,10 @@ void wide_text_event(CPU *cpu,int kind)
         have_stock_heads=shelf_stock_heads(cpu,ds,ravager,g_game->entry_cs,shop_object,stock_heads);
         next_stock_check=host_us()+100000;
         shop_ready=shop_total=0;
+        shop_painting=1;
+        shop_redrawn_at=host_us();
         memset(&shown,0,sizeof shown);
-    } else if (kind==6 && shop_base) shop_page(cpu);
+    } else if (kind==6 && shop_base) { shop_page(cpu); shop_painting=0; }
     else if (kind==7) shelf_read_quote(cpu,ds,ravager,&shown);
     else if (kind==8) shop_total=mem_read16(cpu,cpu->ss,cpu->bp-2);
     else if (kind==14) walk_beyond(cpu);
@@ -3365,6 +3377,30 @@ static int inventory_leaving(int screen, int modal)
     return 0;
 }
 
+/* The game's page between a window and the map, or the map and a window: neither. On a slow computer the map's first picture
+ * after a window can take seconds, and the page, the closed window still on it, then stood at 4:3 in a gray frame (issue 500):
+ * after a window it is waited out for as long as most of it is still that window's picture. Another picture, or a page after the
+ * map, is shown after BARE_PAGE_US. */
+enum { BARE_PAGE_MOST_US = 10000000 };
+static int bare_page(int screen, int modal)
+{
+    static uint8_t last[64000];
+    static uint64_t since;
+    static int window;
+    if (modal || (screen==1 && map.ready)) {
+        window = modal;
+        memcpy(last, picture.pixels, sizeof last);
+        since = host_us();
+        return 0;
+    }
+    if (screen != 2 || !since) return 0;
+    uint64_t waited = host_us() - since;
+    if (waited < BARE_PAGE_US || waited >= BARE_PAGE_MOST_US || !window) return waited < BARE_PAGE_US;
+    int same = 0;
+    for (int i = 0; i < 64000; i++) same += last[i] == picture.pixels[i];
+    return 2*same > 64000;
+}
+
 static int wide_background(uint32_t *rgba, int window)
 {
     if (!lock || !g_cpu) return 0;
@@ -3375,13 +3411,12 @@ static int wide_background(uint32_t *rgba, int window)
      * script can have work to do before the map is back (ten heaps of coins
      * laid down after a message: a quarter of a second). Keep the last canvas
      * until the map or the next window is there. */
-    static uint64_t whole_at;
-    if (modal || (screen==1 && map.ready)) whole_at = host_us();
-    else if (screen==2 && whole_at && host_us() - whole_at < BARE_PAGE_US) {
+    if (bare_page(screen, modal)) {
         SDL_UnlockMutex(lock);
         return -1;
     }
-    if (between_maps(screen, modal) || inventory_leaving(screen, modal) || wide_screen_filling(picture.pixels, host_us())) {
+    if (between_maps(screen, modal) || inventory_leaving(screen, modal) || wide_screen_filling(picture.pixels, host_us()) ||
+        wide_screen_lifting(picture.pixels, host_us()) || shop_redrawing()) {
         SDL_UnlockMutex(lock);
         return -1;
     }

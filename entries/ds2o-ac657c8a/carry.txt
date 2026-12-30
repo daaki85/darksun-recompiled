@@ -1,10 +1,17 @@
-# helper b4259b39, loaded at B010h, the overlays by module (tools/entries_carry.py)
+# helper ac657c8a, loaded at B010h, the overlays by module (tools/entries_carry.py)
 misses 00D87
 misses 01286
 misses 01BC1
 misses 03277
 misses 033AA
 misses 04914
+misses 1965E
+misses 1966D
+misses 35615
+misses 3922C
+misses 39339
+misses 3CAA7
+misses @mod39+BF3h
 misses 08487
 misses 08986
 misses 092C1
@@ -12,20 +19,13 @@ misses 0A977
 misses 0AAAA
 misses 0C014
 misses 12B7E
-misses 1965E
-misses 1966D
 misses 20D5E
 misses 20D6D
-misses 35615
-misses 3922C
-misses 39339
-misses 3CAA7
 misses 3CD15
 misses 4092C
 misses 40A39
 misses 441A7
 misses 768F0
-misses @mod39+BF3h
 misses @int_rand+0.0000
 misses @stub+0.0000
 misses @record+0.0000
@@ -1498,10 +1498,10 @@ misses @foe_way+0.0000
 misses @foe_way_far+0.0000
 misses @foe_way_t+0.0000
 inside 1FDAF 1B4D1 1B56B 1B9B2 181D4 00A00
-inside 1D2BB 1D261 @mod10+10A1h @dk_title2+0.0000 @pace_draw+15.4b51 1B9B2 181D4 00A00
-inside 1D2FF 1D261 @mod10+10A1h @dk_title2+0.0000 @pace_draw+15.4b51 1B9B2 181D4 00A00
-inside 34B87 @mod13+1047h 2AE62 2AE2F 181D4 00A00
+inside 1D2BB 1D261 @mod12+7E1h @dk_spheres+8.c4f5 @pace_draw.lost+5.396a 1B9B2 181D4 00A00
+inside 1D2FF 1D261 @mod12+7E1h @dk_spheres+8.c4f5 @pace_draw.lost+5.396a 1B9B2 181D4 00A00
 inside @mod28+2CD3h @mod28+2CD0h @mod20+7D7h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
+inside 34B87 @mod15+2117h 2AE62 2AE2F 181D4 00A00
 inside @pl_feet_far+1.a12e @fig_keep+0.0000 25A8F 225AE 1D129 @mod14+19F7h @mod35+330h 2AE62 2AE2F 181D4 00A00
 inside @mod39+11B3h @mod39+11B0h @mod20+2B17h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
 inside @mod37+293h @mod37+290h @mod20+2B17h 09402 07E4F 07D61 07CCC 1FE7E 1F77A 1B4D1 1B56B 1B9B2 181D4 00A00
