@@ -60,6 +60,14 @@ int main(void)
     assert(look(128, 1074, 0, 64, made) == 64 && look(128, 50, 0, 64, made) == 64);
     assert(look(-896, 50, 0, 64, made) == 64 && look(128, 50, 0, 64, made) == 64);
 
+    /* Forgotten round a dot: its span, those the reach touches in other rows and columns, and no more; good again once looked at. */
+    look(192, 50, 0, 64, made); look(192, 75, 0, 64, made); look(256, 50, 0, 64, made);
+    shown_forget(&s, 188, 51, 24);
+    assert(look(128, 50, 0, 64, made) == 64 && look(192, 50, 0, 64, made) == 64 && look(192, 75, 0, 64, made) == 64);
+    assert(look(256, 50, 0, 64, made) == 0 && look(128, 50, 0, 64, made) == 0);
+    shown_forget(&s, 100, 26, 24);
+    assert(look(128, 50, 0, 64, made) == 0);
+
     /* A number that moves is left out with its run of eight, also under a see-through figure and as dust's white; and what was kept
      * before it moved is void. */
     pal[42] ^= 0xFF;

@@ -58,6 +58,15 @@ static inline void shown_void(Shown *s)
     s->round = 1;
 }
 
+/* The dots within REACH of X, Y of the area are to be worked out again, from the next picture on: something they are not asked for has changed. */
+static inline void shown_forget(Shown *s, int x, int y, int reach)
+{
+    if (!s->map) return;
+    for (int row = y-reach; row <= y+reach; row++)
+        for (int at = (x-reach) & ~(SHOWN_SPAN-1); at <= x+reach; at += SHOWN_SPAN)
+            s->map->span[row & (SHOWN_SIDE-1)][(at & (SHOWN_SIDE-1))/SHOWN_SPAN].round = 0;
+}
+
 /* Before a picture: its palette (LIGHT_COLORS of them), what else its dots share, and the time in ms, which may wrap. */
 static inline void shown_begin(Shown *s, const uint32_t *pal, const ShownBy *by, uint32_t now)
 {

@@ -93,6 +93,12 @@ light and glow are compared as a whole. Only a span that differs has its dots lo
 **Whatever changes the map's dots, marks, light or glow must count up `map_made`**, as
 `redraw` does.
 
+**A thing's shade** lies on dots that don't change when the thing goes (the jann's tents).
+So when a dot of the richer sheet turns from thing to ground or back (`RichMap.turns`), the
+colors kept within `RICH_REACH` dots of it are forgotten (`shown_forget`). They are right
+again in the next picture; `DS_WIDE_CHECK_SHOWN=1` counts them in the one between, some
+dozens of dots when an area comes up or a thing goes.
+
 Milliseconds of work a picture (median, headless on Linux), in 0.3.4 and now:
 
 | | 3x, day | 3x, night | 2x, day | 2x, night |

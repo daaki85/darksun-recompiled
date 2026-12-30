@@ -2826,7 +2826,9 @@ static inline uint32_t richer(int x, int y, uint32_t index, uint32_t color, int 
 {
     unsigned number = index & KEY_NUMBER;
     if (!sheet || (night && !full) || (number >= OWN_FIRST && number < LIFT_FIRST) || number >= OWN_ALL) return color;
+    unsigned turns = sheet->turns;
     uint32_t rich = rich_color(sheet, x, y, (uint8_t)number, color, sheet_fires);
+    if (sheet->turns != turns) shown_forget(&shown_dots, x, y, RICH_REACH);     /* (a thing has gone or come: its shade too) */
     return sheet_share == 256 ? rich : color_mix(color, rich, sheet_share);
 }
 
