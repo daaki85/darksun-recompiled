@@ -27,6 +27,9 @@ or with the inventory open too: the window worked out every dot's light, color a
 color until something about that dot changes. Nothing looks different. **Dev**: `runtime/wide_shown.h`; `DS_WIDE_SHOWN=0` is the old way,
 `DS_WIDE_CHECK_SHOWN=1` compares the two; `glow_fall` in `runtime/wide_glow.h`, `light_use` in `runtime/wide_light.h`; `tests/wide_shown.c`.
 [How it works](docs/SHATTERED-LANDS-WIDE.md#the-colors-kept-between-pictures).
+**No shade left where something stood** (both games, the wide screen in full color). The map's shade beside a tent, a chest or anything else that
+stands on the ground stayed, and the ground it had covered was dark, once it was gone: seen as the jann's tents leave in Wake of the Ravager. The
+shade now goes with the thing. **Dev**: `RichDot`'s `shade`, `dx`, `dy` and `gone` in `runtime/wide_rich.h`; `tests/wide_rich.c`. Played at 1920x1080.
 
 **Flesh Armor for characters without psionicist levels** (both games with the Obsidian Edition). Their power check picks the armor by the book's
 table, AC 9 to 3, where the power gave them AC 10. The rule is the mod's; this program needed the entry lists for its new helpers. **Dev**:

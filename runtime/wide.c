@@ -121,7 +121,7 @@ static uint32_t before_shown[WIDE_H][WIDE_W];
 static uint8_t before_visible[WIDE_H][WIDE_W];
 static int before_ready;
 static int before_left, before_top;         /* (where in the area it was) */
-static const RichMap *sheet;                /* (the area's richer colors, wide_rich.h; NULL: none, or not worked out yet) */
+static RichMap *sheet;                      /* (the area's richer colors, wide_rich.h; NULL: none, or not worked out yet) */
 static unsigned sheet_fires;                /* (how much of the light of fires, of 256) */
 static unsigned sheet_share = 256;          /* (how much of them shows, of 256: they come in softly over a map already seen) */
 /* The figures that move while they stand glide from step to step (wide_ease.h). DS_WIDE_EASE=0 shows each step at once. */

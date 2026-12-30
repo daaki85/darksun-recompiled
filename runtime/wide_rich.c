@@ -10,7 +10,7 @@ enum { W = RICH_W, H = RICH_H, SQUARE = 16, COLUMNS = W/SQUARE, ROWS = H/SQUARE,
        FILES_MOST = 8, FIRES_MOST = 512, FIGURES = 1000, BIGGEST = 640*480 };
 enum { GROUND, THINGS };
 
-uint16_t rich_glow[256][3];
+uint16_t rich_glow[256][3], rich_shade[256][3];
 uint32_t rich_dims[RICH_MOST];
 enum { STONY = 40 };                            /* (in 100: see tint_stones) */
 static const float GLOW_MOST = 1.4f;             /* (what a glow of 255 is) */
@@ -337,6 +337,7 @@ typedef struct {
     uint8_t *mask, *far, *what;         /* (two more; and the map's IS) */
     int32_t *piece;
     int16_t *more[2];                   /* (each layer's changes so far, as logarithms in 4096ths) */
+    struct { uint8_t shade; int8_t dx, dy; } *by;       /* (each dot's shade of a thing, and where that is: RichDot) */
 } Work;
 
 static void change(Work *w, int layer, size_t i, float by, const float *color)
@@ -552,6 +553,27 @@ static void light_cliffs(Work *w)
     free(under);
 }
 
+/* From each dot, the way to the nearest of a thing's that the ground under it can be told from. Two passes over the map, each dot trying
+ * the ways of those beside it; NOWHERE: none within REACH. */
+enum { NOWHERE = 127, REACH = 24 };
+static void ways_to_things(Work *w)
+{
+    static const int beside[2][4][2] = {{{-1, 0}, {-1, -1}, {0, -1}, {1, -1}}, {{1, 0}, {1, 1}, {0, 1}, {-1, 1}}};
+    for (size_t i = 0; i < N; i++)
+        w->by[i].dx = w->by[i].dy = w->mask[i] && (&w->map->number[GROUND][0][0])[i] != (&w->map->number[THINGS][0][0])[i] ? 0 : NOWHERE;
+    for (int pass = 0; pass < 2; pass++) for (int j = 0; j < N; j++) {
+        int i = pass ? N-1-j : j, x = i%W, y = i/W;
+        int best = w->by[i].dx == NOWHERE ? REACH*REACH+1 : w->by[i].dx*w->by[i].dx + w->by[i].dy*w->by[i].dy;
+        for (int k = 0; best && k < 4; k++) {
+            int sx = beside[pass][k][0], sy = beside[pass][k][1];
+            if (x+sx < 0 || x+sx >= W || y+sy < 0 || y+sy >= H) continue;
+            int o = i + sy*W + sx, dx = w->by[o].dx + sx, dy = w->by[o].dy + sy;
+            if (w->by[o].dx == NOWHERE || dx*dx + dy*dy >= best) continue;
+            best = dx*dx + dy*dy; w->by[i].dx = (int8_t)dx; w->by[i].dy = (int8_t)dy;
+        }
+    }
+}
+
 /* Things: rounder, by light from the upper left, each with what it touches as one; and soft shade beside what stands on the ground. */
 static int round_things(Work *w)
 {
@@ -586,6 +608,7 @@ static int round_things(Work *w)
     blur(small, W, H, 2.2f, 2.2f); blur(large, W, H, 4, 4);
     for (size_t i = 0; i < N; i++) if (w->rock[i] > stands[i]) stands[i] = w->rock[i];
     blur(stands, W, H, 6, 6);
+    ways_to_things(w);
     for (int y = 1; y < H-1; y++) for (int x = 1; x < W-1; x++) {
         size_t i = (size_t)y*W + x;
         if (w->mask[i]) {
@@ -596,6 +619,11 @@ static int round_things(Work *w)
         if (w->what[i] & IS_LAVA) continue;
         /* (the shade falls to the lower right) */
         float shade = x >= 3 && y >= 4 ? clampf(1.5f*stands[i - 4*(size_t)W - 3], 0, 1)*(1 - clampf(w->rock[i], 0, 1)) : 0;
+        /* (a thing's goes with it, as the tents in the jann's camp do: rich_color looks. What is under it is shaded with it, unseen) */
+        if (w->by[i].dx != NOWHERE) {
+            if (!w->mask[i] && !(w->what[i] & IS_FIRE && top(w, i))) w->by[i].shade = (uint8_t)(255*shade + .5f);
+            continue;
+        }
         change(w, GROUND, i, shade, tints[SHADE]);
         if (top(w, i) && !w->mask[i] && !(w->what[i] & IS_FIRE)) change(w, THINGS, i, shade, tints[SHADE]);
     }
@@ -704,6 +732,7 @@ static void gather(const Work *w, RichMap *map)
                 dot->gain[l][k] = (uint16_t)(times[(int)clampf(at, 0, STEPS-1)] + lava[k]);
             }
         }
+        dot->shade = w->by[i].shade; dot->dx = w->by[i].dx; dot->dy = w->by[i].dy;
         dot->fire = (&p->glow[1][0][0])[i]; dot->is = (&p->is[0][0])[i];
     }
     memcpy(map->like, p->like, sizeof map->like);
@@ -714,6 +743,7 @@ static void tables(void)
     for (unsigned i = 1; i < RICH_MOST; i++) rich_dims[i] = 255*65536u/i;
     static const float glow[3] = {1.28f, .56f, .11f};
     for (int i = 0; i < 256; i++) {
+        for (int k = 0; k < 3; k++) rich_shade[i][k] = (uint16_t)(1024*expf(tints[SHADE][k]*(float)i/255) + .5f);
         for (int k = 0; k < 3; k++) rich_glow[i][k] = (uint16_t)(1024*glow[k]*GLOW_MOST*(float)i/255 + .5f);
     }
 }
@@ -724,7 +754,7 @@ static int goes_on(void) { return !SDL_AtomicGet(&late); }
 int rich_make(RichMap *map, int sequel, const char *const *files, int count)
 {
     static int have;
-    if (!have) { tables(); for (int i = 0; i < TINTS; i++) for (int k = 0; k < 3; k++) tints[i][k] = logf(tints[i][k]); have = 1; }
+    if (!have) { for (int i = 0; i < TINTS; i++) for (int k = 0; k < 3; k++) tints[i][k] = logf(tints[i][k]); tables(); have = 1; }
     Work *w = calloc(1, sizeof *w);
     if (!w) return 0;
     Planes *planes = w->map = calloc(1, sizeof *planes);
@@ -742,7 +772,8 @@ int rich_make(RichMap *map, int sequel, const char *const *files, int count)
     w->a = malloc(N*sizeof *w->a); w->b = malloc(N*sizeof *w->b); w->c = malloc(N*sizeof *w->c); w->rock = malloc(N*sizeof *w->rock);
     w->what = planes ? planes->is[0] : NULL;
     w->mask = calloc(N, 1); w->far = calloc(N, 1); w->piece = malloc(N*sizeof *w->piece);
-    int room = planes && w->a && w->b && w->c && w->rock && w->mask && w->far && w->piece;
+    w->by = calloc(N, sizeof *w->by);
+    int room = planes && w->by && w->a && w->b && w->c && w->rock && w->mask && w->far && w->piece;
     for (int i = 0; i < 2; i++) room &= (w->more[i] = calloc(N, 3*sizeof **w->more)) != NULL;
     for (int i = 0; i < 6; i++) room &= (w->q[i] = malloc(QN*sizeof **w->q)) != NULL;
     if (room && region >= 0 && draw_area(&w->area, planes)) {
@@ -759,7 +790,7 @@ int rich_make(RichMap *map, int sequel, const char *const *files, int count)
     for (int i = 0; i < w->area.files; i++) SDL_free((void *)(uintptr_t)w->area.file[i].data);
     for (int i = 0; i < 2; i++) free(w->more[i]);
     for (int i = 0; i < 6; i++) free(w->q[i]);
-    free(w->a); free(w->b); free(w->c); free(w->rock); free(w->mask); free(w->far); free(w->piece); free(planes); free(w);
+    free(w->a); free(w->b); free(w->c); free(w->rock); free(w->mask); free(w->far); free(w->piece); free(w->by); free(planes); free(w);
     return ok;
 }
 
@@ -839,7 +870,7 @@ void rich_opened(const char *name, const char *path)
     SDL_UnlockMutex(rich_lock);
 }
 
-const RichMap *rich_sheet(int region)
+RichMap *rich_sheet(int region)
 {
     if (!started) return NULL;
     SDL_LockMutex(rich_lock);
