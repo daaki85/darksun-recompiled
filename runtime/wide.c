@@ -6,6 +6,7 @@
 #include "conversation_art.h"
 #include "wide_creation.h"
 #include "wide_zoom.h"
+#include "wide_hours.h"
 #include "wide_copy.h"
 #include "wide_pointer.h"
 #include "wide_windows.h"
@@ -72,8 +73,10 @@ static int glow_on = 1, glowing, before_glowing;
 static float glow_light = 1, glow_halo = 1, glow_reach = 1;
 static LightRows light_rows[2];             /* (the picture's palette, and the map's own behind a window) */
 static int night, retained;
-enum { NIGHT_BANDS = 6 };
+enum { NIGHT_BANDS = HOURS_BANDS };
 static uint8_t night_bands[NIGHT_BANDS][256];   /* (the helper's tables of the hour and its lights) */
+static Hours hours;                         /* (those the game's page may still show. DS_WIDE_HOURS=0: not looked at) */
+static int hours_on = 1;
 enum { WIDE_SCROLL_EDGE = 12 };   /* (canvas pixels: the window's edge that scrolls the map) */
 enum { GAME_EDGE = 3 };           /* (the game's own screen's outer columns and rows, kept from its pointer) */
 static int centre_from_pass;    /* (hold_centre_till_flip) */
@@ -351,6 +354,8 @@ void wide_init(void)
     if (soft_on && !(rich && !strcmp(rich, "0"))) rich_start(ravager);
     const char *glide = getenv("DS_WIDE_GLIDE");
     glide_on = !(glide && !strcmp(glide, "0"));
+    const char *steps = getenv("DS_WIDE_HOURS");
+    hours_on = !(steps && !strcmp(steps, "0"));
     const char *keeps = getenv("DS_WIDE_KEPT");
     kept_map.on = keeps ? atoi(keeps) : 1;    /* (2: a check's, nothing forgotten: it must find figures left behind) */
     const char *ease = getenv("DS_WIDE_EASE");
@@ -927,7 +932,7 @@ static void take_overlay(void)
     static uint8_t shown[64000], tags[64000], burst[64000];
     wide_vga_live(shown, tags);
     wide_vga_live_burst(burst);
-    unsigned different = 0, seen = 0;
+    unsigned different = 0, seen = 0, old = 0;
     for (int i = 0; i < 64000; i++) {
         int cx = i % 320 + inset_x, cy = i / 320 + inset_y;
         overlay[i] = 0;
@@ -938,17 +943,19 @@ static void take_overlay(void)
         /* (a burst is a mark whole: by night so many numbers pass for one another's shade that it had holes, the figure showing through) */
         if (burst[i]) { overlay[i] = 1; overlay_colour[i] = shown[i]; different++; continue; }
         if (shown[i] == (night ? lit[cy][cx] : map.world[cy][cx])) continue;
+        if (hours_on && hours_gone(&hours, marks[cy][cx], map.world[cy][cx], shown[i])) { old++; continue; }
         different++;
         if (soft_on && soft_only(&wide_soft_pairs, marks[cy][cx], map.world[cy][cx], shown[i], night ? night_bands[0] : NULL, NIGHT_BANDS)) continue;
         overlay[i] = 1;
         overlay_colour[i] = shown[i];
     }
+    hours_looked(&hours);
     overlay_valid = different*4 < seen;
     overlay_key = map_key(shown, tags, 0);
     overlay_at = host_us();
     overlay_x = inset_x;
     overlay_y = inset_y;
-    if (stats) fprintf(stderr, "[wide-centre] different=%u of %u%s\n", different, seen, overlay_valid ? "" : " (another view)");
+    if (stats) fprintf(stderr, "[wide-centre] different=%u old=%u of %u%s\n", different, old, seen, overlay_valid ? "" : " (another view)");
     static int dumps;
     static unsigned last_dumped;
     const char *dir = getenv("DS_WIDE_CENTRE_DUMP"), *least = getenv("DS_WIDE_CENTRE_DUMP_MIN");
@@ -1889,7 +1896,11 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
     if (!setjmp(escape)) {
         drawn = draw_world(cpu, x, y, region, page, tick);
         if (drawn && check_stale) compare_fresh(cpu, page, tick);
-        if (drawn) { light_world(cpu, world_left, world_top); lit_drawn = host_us(); }
+        if (drawn) {
+            light_world(cpu, world_left, world_top);
+            hours_turn(&hours, night ? night_bands[0] : NULL, soft_on ? &wide_soft_pairs : NULL);
+            lit_drawn = host_us();
+        }
         if (ui || (drawn && box_wanted)) { box_known = 0; draw_ui(cpu, x, y, page); if (one_picture) take_status(); }
         box_wanted = 0;
         if (drawn && centre_fresh) take_overlay();   /* (after the interface's layers: they are not marks) */

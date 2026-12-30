@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**No dark squares on walls as the light of the day changes** (both games, the wide screen). For up to a second after each change of the light,
+rectangles of a wall or the ground could keep the light of a moment before. **Dev**: `runtime/wide_hours.h`, used by `take_overlay` in `runtime/wide.c`;
+`tests/wide_hours.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md).
+
 **Only magic items shine in the inventory** (both games with the Obsidian Edition, the wide screen). A glint could run over an empty slot, a plain
 cloak or a large part of the backpack, left by an item that had been there before, or had been carried over it. **Dev**: a shine is
 wiped by the next write to its dot (`put_pixel` in `runtime/vga.c`), and a kept picture has its own (`own_keep` in `runtime/own_colors.c`);
