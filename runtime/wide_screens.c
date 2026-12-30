@@ -905,6 +905,21 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     }
 }
 
+/* The game's screen word as the wide view goes by it. The main menu's word is 0, and VIEW CHARACTER opened there (CREATE
+ * CHARACTERS' roster) leaves it so when it goes on to the inventory: that was the one inventory left at 4:3 (Daaki's
+ * film, 30 December 2026). With the inventory in the game's list the word is a window's, 2, as over the map. */
+int wide_screen_word(CPU *cpu,unsigned ds,int ravager,int word)
+{
+    if (word!=0) return word;
+    unsigned head=ravager?0xa105:0xa12f, ptr=mem_read32(cpu,ds,head), n=mem_read16(cpu,ds,head-2);
+    for (unsigned i=0;i<n && i<WINDOW_STACK;i++) {
+        Window w;
+        if (!get_window(cpu,ptr,&w,&ptr)) break;
+        if (w.id==INVENTORY_WINDOW) return 2;
+    }
+    return word;
+}
+
 int wide_screen_inventory(void) { return top_id==INVENTORY_WINDOW; }
 /* A talk's boxes or the inventory are in the game's list, and not drawn yet (a tenth of a second and more on a slow
  * computer). NOW: host_us(). */
@@ -1876,6 +1891,19 @@ static void keep_board(const uint8_t *live, const uint16_t *map, uint64_t now)
 }
 
 enum { TALK_CORNER = 5*CONVERSATION_CORNER };
+/* A dot of the lettering of the last portrait's lines, or of its shadow: bright, or a dot off one that is. The game's stone
+ * there is not everywhere the bitmap's (Wake of the Ravager's), and with no fourth member its odd dots showed as cracks. */
+static int party_line_dot(const uint32_t *palette,const uint8_t *from,unsigned offset)
+{
+    int x=(int)(offset%320), y=(int)(offset/320);
+    for (int j=y-1;j<=y+1;j++) for (int i=x-1;i<=x+1;i++) {
+        if (i<0 || j<0 || i>=55 || j>199) continue;
+        uint32_t c=palette[own_ink((unsigned)(j*320+i),from[j*320+i])];
+        if (((c>>16)&255)>=0xa0 || ((c>>8)&255)>=0xa0 || (c&255)>=0xa0) return 1;
+    }
+    return 0;
+}
+
 void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,const uint8_t *pointer,
                       const uint16_t *before, const uint16_t *map, const WindowSteps *steps)
 {
@@ -1984,7 +2012,7 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
                  * Transfer its lettering and shadow without bringing the
                  * original screen's bottom border into the extended frame. */
                 if (inventory && r.guest.x==0 && r.guest.y==184 &&
-                    inventory_background_pixel(offset,from[offset])) continue;
+                    (inventory_background_pixel(offset,from[offset]) || !party_line_dot(palette,from,offset))) continue;
                 out[col]=palette[own_ink(offset,from[offset])];
             }
         }

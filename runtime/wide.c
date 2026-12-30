@@ -1757,7 +1757,7 @@ static void publish_picture(CPU *cpu)
     }
     wide_creation_published(cpu);
     wide_vga_palette(picture.palette);
-    picture.screen = mem_read16(cpu, ds, screen_offset);
+    picture.screen = wide_screen_word(cpu, ds, ravager, mem_read16(cpu, ds, screen_offset));
     fade_map(host_us());
     picture.region = mem_read16(cpu, ds, region_offset);
     shade_new_area(cpu);
@@ -2353,7 +2353,7 @@ void wide_sample_windows(CPU *cpu)
     zoom_when_still(cpu);
     pan_when_still(cpu);
     figures_when_still(cpu);
-    int screen=mem_read16(cpu,ds,screen_offset);
+    int screen=wide_screen_word(cpu,ds,ravager,mem_read16(cpu,ds,screen_offset));
     static int probe=-1;
     if (probe<0) probe=getenv("DS_WIDE_PROBE")!=NULL;
     if (screen==0) {              /* the creation panel follows the sheet */
@@ -3200,6 +3200,21 @@ static int between_maps(int screen, int modal)
 }
 
 enum { BARE_PAGE_US = 500000 };
+/* The main menu's inventory just closed: the game takes it off its list first and draws VIEW CHARACTER or the menu after,
+ * and for that moment its picture, the inventory still, would show at 4:3. 1 while it is still more than half there. */
+static int inventory_leaving(int screen, int modal)
+{
+    static uint8_t last[64000];
+    static uint64_t since;
+    if (modal) { memcpy(last, picture.pixels, sizeof last); since = host_us(); return 0; }
+    if (screen != 0 || !since) { since = 0; return 0; }
+    int same = 0;
+    for (int i = 0; i < 64000; i++) same += last[i] == picture.pixels[i];
+    if (2*same > 64000 && host_us() - since < BARE_PAGE_US) return 1;
+    since = 0;
+    return 0;
+}
+
 static int wide_background(uint32_t *rgba, int window)
 {
     if (!lock || !g_cpu) return 0;
@@ -3216,7 +3231,7 @@ static int wide_background(uint32_t *rgba, int window)
         SDL_UnlockMutex(lock);
         return -1;
     }
-    if (between_maps(screen, modal) || wide_screen_filling(picture.pixels, host_us())) {
+    if (between_maps(screen, modal) || inventory_leaving(screen, modal) || wide_screen_filling(picture.pixels, host_us())) {
         SDL_UnlockMutex(lock);
         return -1;
     }

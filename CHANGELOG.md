@@ -17,6 +17,10 @@ one step, and so does what follows DONE. **Dev**: `show_window` in `runtime/wide
 **A new notice while your picks are learned** (as above). After DONE, "LEARNING SPELL 1 OF 4" is carved in stone in the row of the SPELLS, PSIONICS
 and WEAPONS buttons, where it covers nothing. It was a strip of parchment across the die and the psionic disciplines. **Dev**: `draw_learning`.
 
+**The inventory is wide from the main menu too** (both games). Opened from **CREATE CHARACTERS**, before a game starts, it was still the 4:3 one.
+It now has the same wide layout as in play, item boxes included. In Wake of the Ravager a few stray dots at its lower left, there while the fourth
+place in the party is empty, are gone. **Dev**: `wide_screen_word`, `inventory_leaving`, `party_line_dot`; `tests/cases/*-mod-menu-inventory.toml`.
+
 ## 0.3.4 alpha (29 December 2026; for Obsidian Edition 3.0.4)
 
 **Night, dusk and lantern light in full color** (both games with the Obsidian Edition, the wide screen). The games' 256 colors leave about 37 of

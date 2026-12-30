@@ -28,6 +28,7 @@ void wide_shop_close(void);
 void wide_shop_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live);
 int wide_shop_press(int x,int y,int button);
 void wide_shop_mouse(int *x,int *y,int *b);
+int wide_screen_word(CPU *cpu, unsigned ds, int ravager, int word);   /* the game's screen word, 2 for the main menu's inventory too */
 int wide_screen_inventory(void);
 int wide_screen_open(void);
 int wide_screen_filling(const uint8_t *live, uint64_t now);

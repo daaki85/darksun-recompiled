@@ -7,7 +7,7 @@ both games (`runtime/wide.c`, `wide_present`):
 | Presentation | When | Where |
 |---|---|---|
 | Wide map | screen word 1 (SL DS:0BC9h, Ravager DS:0DABh) and a ready wide picture | [Shattered Lands](SHATTERED-LANDS-WIDE.md), [Ravager](RAVAGER-WIDE-MAP.md) |
-| Own wide layout | screen word 2, top window a conversation (3007/3008, 12500/12501), the inventory or shop (13500) or the item box over it (15502) | `runtime/wide_screens.c` |
+| Own wide layout | screen word 2, top window a conversation (3007/3008, 12500/12501), the inventory or shop (13500) or the item box over it (15502); the inventory at the main menu too (CREATE CHARACTERS, then VIEW CHARACTER's bag), where the game's word is 0 (`wide_screen_word`) | `runtime/wide_screens.c` |
 | Window layer | screen word 2, any other window stack | `runtime/wide_windows.c` |
 | Creation with its information panel | screen word 0, a creation window up (SL 3011–3013, Ravager 19503–19505), and the Obsidian Loader's index | `runtime/wide_creation.c` |
 | Whole picture at 5× | anything else: title, intro, main menu, character creation in a stock game, cut scenes, a load in progress, a map flip whose wide draw was abandoned | `wide_present` |
