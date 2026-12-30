@@ -21,6 +21,8 @@ int said_text(uint32_t *dst, PanelRect r, const char *text, uint32_t ink, int sc
 }
 
 int creation_fold(int at, int size, int art, int from, int to) { return at % art; }
+int dos_host_path(const char *dos, char *out, size_t n, int must_exist) { return 0; }
+int wide_shop_ready(void) { return 0; }
 
 static GameDesc game;
 const GameDesc *g_game = &game;
@@ -81,8 +83,31 @@ static void powers(void)
     box_item_known = 0;
 }
 
+/* A box opened right after a switch to another character: the board under it is the new one's, not the last one's kept
+ * picture; with an icon lit alone, or a picture with the box in it already, the kept one stays. */
+static void boxes_back(void)
+{
+    static uint8_t last[64000], now[64000], boxed[64000];
+    item_box = (PanelRect){ 160, 40, 150, 90 };
+    memset(last, 1, sizeof last); memset(now, 2, sizeof now); memset(boxed, 2, sizeof boxed);
+    for (int y = 40; y < 130; y++) memset(boxed + y * 320 + 160, 9, 150);
+    have_item_back = 0; back_count = 0; pending_count = 0;
+    keep_inventory(last);
+    memcpy(pending[0], now, 64000); memcpy(pending[1], boxed, 64000); pending_count = 2;
+    choose_back(boxed);
+    assert(!memcmp(inventory_back, now, 64000));   /* (the newest waiting picture has the box, the one before is right) */
+    back_count = 0; keep_inventory(last);
+    memcpy(pending[0], last, 64000); pending[0][50 * 320 + 200] = 7; pending_count = 1;
+    memset(boxed, 1, sizeof boxed); memset(boxed, 3, 60);
+    for (int y = 40; y < 130; y++) memset(boxed + y * 320 + 160, 9, 150);
+    choose_back(boxed);
+    assert(!memcmp(inventory_back, last, 64000));
+    pending_count = 0; have_inventory_back = 0;
+}
+
 int main(void)
 {
+    boxes_back();
     static const char *const hands[] = { "2 handed Bone" };
     static const char *const labels[] = { "AC Bonus: 1" };
     static const char *const both[] = { "2 handed Bone", "AC Bonus: 1" };

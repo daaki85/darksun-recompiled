@@ -882,16 +882,16 @@ FILE *fopen(const char *at, const char *how) { return fails(at) ? NULL : REAL(fo
         for at, said in ((f'/gone/{ZIP}2.21.7', True), ('/gone/another', False)):
             self.last(f'mod={at}', 'oldmod=3.0.0')
             log = self.pick()
-            self.assertEqual((f"isn't there: {at}\n" in log, 'one of the same name in another place' in log, f'* The one here is {old}.' in log),
+            self.assertEqual((f"isn't there: {at}\n" in log, 'a folder of the same name in another place' in log, f'* The folder found is {old}.' in log),
                              (True, said, said), log)
             shutil.rmtree(own)
             self.version('3.0.0', 'darksun-recompiled', 'obsidian-edition', source=True)
         self.last(f'mod=/gone/{ZIP}2.21.7', f'mod2={old}')               # (known where it is: another one)
-        self.assertNotIn('one of the same name', self.pick())
+        self.assertNotIn('a folder of the same name', self.pick())
         newer = self.version('3.1.0', ZIP + '3.1.0')
         self.last(f'mod=/gone/{ZIP}3.1.0')
         log = self.pick()
-        self.assertTrue('it starts with your files.\n' in log and f'* The one here is {newer}.' in log, log)
+        self.assertTrue('it starts with your files.\n' in log and f'* The folder found is {newer}.' in log, log)
 
     def test_the_question_says_what_the_new_one_keeps(self):
         """Opened once, it has options of its own, and the old ones went beside them with no word (10R1). So did the Journal of a time back

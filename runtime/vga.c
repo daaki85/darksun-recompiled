@@ -39,8 +39,13 @@ static uint32_t own[4][65536];
 SoftPairs wide_soft_pairs;
 static struct { unsigned far_seg, light, ghosts, ghost_plane; int read_at; } soft;
 /* The same for the windows, which the game draws by itself: the number a dot was given and what it is shown as (own_ink; 0: itself), for as long as the
- * dot has that number. A copy inside video memory takes them along. In a pass only while it is asked for (wide_vga_ink). */
-static uint32_t live_ink[4][65536], work_ink[4][65536], latched_ink[4];     /* (the number, then 16 bits of what it is shown as) */
+ * dot isn't drawn anew. A copy inside video memory takes them along. In a pass only while it is asked for (wide_vga_ink). A dot is marked just before
+ * the game draws it, with the frame's turn (1 to 255) until the write comes: any other write, or one of another frame's, wipes a shine.
+ * (The number alone let an item's shine come back on an empty slot, a cloak or the stone wherever a dot of theirs had it: Daaki's recording,
+ * 30 December 2026. An own color stays with its number: Wake of the Ravager wipes the words off its bar with a plain fill of the bar's stone.) */
+static uint32_t live_ink[4][65536], work_ink[4][65536], latched_ink[4];     /* (the turn, the number, then 16 bits of what it is shown as) */
+static uint32_t ink_turn = 1;
+static inline int is_shine(uint16_t ink) { return ink >= SHINE_FIRST && ink < PAINT_FIRST; }
 static int work_inked, work_shines;
 /* The dots of a blow's burst on the game's own pages (PORT_DAMAGE_BURST), until they are drawn over. A copy inside video memory takes them along. */
 static uint8_t live_burst[4][65536], latched_burst[4];
@@ -115,6 +120,10 @@ static inline void put_pixel(int p, uint16_t a, uint8_t colour, uint8_t tag)
     g_tag[p][a] = tag;
     if (planes == &work) own[p][a] = wide_own_mark;
     else live_burst[p][a] = (uint8_t)burst_on;
+    if (planes == &live && g_tag_on) return;           /* (the pointer: what is under it comes back) */
+    uint32_t *ink = planes == &live ? &live_ink[p][a] : &work_ink[p][a];
+    if (*ink >> 24 && *ink >> 16 == (ink_turn << 8 | colour)) *ink &= 0xFFFFFF;
+    else if (*ink >> 24 || is_shine((uint16_t)*ink)) *ink = 0;
 }
 
 static void planar_write(uint16_t a, uint8_t val)
@@ -124,7 +133,7 @@ static void planar_write(uint16_t a, uint8_t val)
     if (wm == 1) {                                     /* latch copy */
         for (int p = 0; p < 4; p++) if (mask & (1 << p)) {
             put_pixel(p, a, g_latch[p], g_tag_on ? g_tag_on : g_latch_tag[p]);
-            if (planes == &live && !g_tag_on) { live_ink[p][a] = latched_ink[p]; live_burst[p][a] |= latched_burst[p]; }
+            if (planes == &live && !g_tag_on) { live_ink[p][a] = latched_ink[p] >> 24 ? 0 : latched_ink[p]; live_burst[p][a] |= latched_burst[p]; }
         }
         return;
     }
@@ -375,6 +384,7 @@ int ravager_tile(CPU *cpu)
             memcpy(g_plane[p]+dst+80*r, g_plane[p]+src+80*r, 4);
             memcpy(g_tag[p]+dst+80*r, g_tag[p]+src+80*r, 4);
             memset(own[p]+dst+80*r, 0, 4*sizeof **own);
+            memset(work_ink[p]+dst+80*r, 0, 4*sizeof **work_ink);
         }
         g_latch[p] = g_plane[p][src+1203];
         g_latch_tag[p] = g_tag[p][src+1203];
@@ -397,11 +407,14 @@ void wide_vga_sprite(unsigned page, int x, int y, unsigned w, unsigned h, const 
             unsigned at = row*w + (mirrored ? w-1-col : (unsigned)col), sx = x+col;
             if (!pixels[at]) continue;
             work.plane[sx&3][base+(sx>>2)] = pixels[at];
+            work_ink[sx&3][base+(sx>>2)] = 0;
             own[sx&3][base+(sx>>2)] = wide_own_mark | (!colors || !colors[at] || colors[at] >= PAINT_FIRST ? 0 : colors[at] >= SHINE_FIRST ? shine_mark(colors[at] - SHINE_FIRST) : OWN_NUMBER | (colors[at] & 255u));
         }
     }
 }
 
+/* The game is about to draw a frame, marked or not. */
+void wide_vga_frame(void) { ink_turn = ink_turn % 255 + 1; }
 int wide_vga_inked(void) { return wide_enabled() && (planes == &live || work_inked); }
 void wide_vga_ink(int on) { work_inked = on; if (on) memset(work_ink, 0, sizeof work_ink); }
 
@@ -410,6 +423,7 @@ void wide_vga_ink(int on) { work_inked = on; if (on) memset(work_ink, 0, sizeof 
 void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint16_t *colors, int mirrored,
                    const int clip[4])
 {
+    if (planes == &live && g_tag_on) return;           /* (an item on the pointer: it isn't drawn on this page) */
     uint32_t (*ink)[65536] = planes == &live ? live_ink : work_ink;
     if (ink == work_ink) work_shines = 1;
     for (int row = 0; row < (int)h; row++) {
@@ -419,7 +433,7 @@ void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigne
             int sx = x+col;
             unsigned at = (unsigned)row*w + (mirrored ? w-1-(unsigned)col : (unsigned)col);
             if (sx < clip[0] || sx > clip[2] || !pixels[at]) continue;
-            ink[sx&3][(base+((unsigned)sx>>2)) & 65535] = (uint32_t)pixels[at] << 16 | colors[at];
+            ink[sx&3][(base+((unsigned)sx>>2)) & 65535] = colors[at] ? ink_turn << 24 | (uint32_t)pixels[at] << 16 | colors[at] : 0;
         }
     }
 }

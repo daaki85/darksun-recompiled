@@ -84,6 +84,8 @@ static int have_inventory_back;
  * an item box a picture before it lists its window, so the newest of them can
  * hold the box: under a box, the newest one without it is the board. */
 enum { BACK_HISTORY=4 };
+/* (dots beside the item box that tell another character's board from one lit icon: a lit icon has about 60) */
+enum { OTHER_BOARD=300 };
 static uint8_t back_history[BACK_HISTORY][320*200];
 static unsigned back_count,back_newest,back_item;
 static PanelRect back_box;
@@ -445,8 +447,15 @@ static PanelRect overlay_display(PanelRect box)
     return (PanelRect){x,y,w,h};
 }
 
+/* A trader's shop has the whole screen and wipes the talk's box: what is said after it starts afresh. */
+static void shop_wipes_speech(void)
+{
+    if (wide_shop_ready()) fresh_speech=1;
+}
+
 static int inventory_layout(unsigned ptr, Window item, unsigned above)
 {
+    if (!above) shop_wipes_speech();
     if (!inventory_art_load()) return 0;
     if (item.id && !have_inventory_back) return 0;
     /* (the windows on top first: the first region a click is in wins) */
@@ -731,7 +740,7 @@ static void draw_look(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
              * Never move those pixels with the enlarged frame. */
             if ((sx<6 || sx>=86) && (sy<6 || sy>=71) && !stone[sy*92+sx]) continue;
             if (!mask[at]) continue;
-            colour=(unsigned)own_ink((unsigned)at,live[at]);
+            colour=(unsigned)own_ink_in(live,(unsigned)at);
             /* Keep only the letters of a moved row or of one reaching
              * into the original bevel. Continue the stone behind them.
              * A long name's last letter stays with the name: the bevel,
@@ -1015,7 +1024,7 @@ static void keep_inventory(const uint8_t *live)
 {
     if (shows_last_box(live)) return;
     uint8_t *frame=back_history[back_newest=(back_newest+1)%BACK_HISTORY];
-    memcpy(frame,live,320*200);
+    own_keep(frame,live);
     int ink=!wide_shop_ready() && conversation_art_load(sequel,g_game->tsr_cs!=0) ? inventory_sheet_ink(live) : -1;
     if (ink>=0) for (int n=0;n<7;n++) {
         if (weapon_names[n].window!=inventory_window) continue;
@@ -1030,9 +1039,32 @@ static void keep_inventory(const uint8_t *live)
             memcpy(frame+(y+j)*320,weapon_names[n].under[j],width<48?width:48);
     }
     if (back_count<BACK_HISTORY) back_count++;
-    memcpy(inventory_back,frame,sizeof inventory_back);
+    own_keep(inventory_back,frame);
     have_inventory_back=1;
     back_item=0;
+}
+
+/* How many of FRAME's dots under the item box are the box's own already, in tenths. */
+static int shows_box(const uint8_t *frame,const uint8_t *live)
+{
+    long same=0,all=0;
+    for (int y=item_box.y;y<item_box.y+item_box.h && y<200;y++)
+        for (int x=item_box.x;x<item_box.x+item_box.w && x<320;x++) {
+            all++;
+            same+=frame[y*320+x]==live[y*320+x];
+        }
+    return all ? (int)(same*10/all) : 10;
+}
+
+/* How many of the board's dots beside the item box and its shadow differ: another character's board has many, an icon lit
+ * under the pointer few. */
+static int beside_box(const uint8_t *frame,const uint8_t *live)
+{
+    int other=0;
+    for (int y=0;y<200;y++) for (int x=0;x<320;x++)
+        if (x<item_box.x-8 || x>=item_box.x+item_box.w+8 || y<item_box.y-8 || y>=item_box.y+item_box.h+8)
+            other+=frame[y*320+x]!=live[y*320+x];
+    return other;
 }
 
 /* A new item box: the newest kept picture that doesn't already show it. */
@@ -1048,17 +1080,20 @@ static void choose_back(const uint8_t *live)
     if (x1<=x0 || y1<=y0) return;
     for (unsigned age=0;age<back_count;age++) {
         const uint8_t *frame=back_history[(back_newest+BACK_HISTORY-age)%BACK_HISTORY];
-        long same=0,all=0;
-        for (int y=item_box.y;y<item_box.y+item_box.h && y<200;y++)
-            for (int x=item_box.x;x<item_box.x+item_box.w && x<320;x++) {
-                all++;
-                same+=frame[y*320+x]==live[y*320+x];
-            }
-        if (all && same*10<all*6) {
-            memcpy(inventory_back,frame,sizeof inventory_back);
-            return;
+        if (shows_box(frame,live)<6) {
+            own_keep(inventory_back,frame);
+            break;
         }
     }
+    /* (Opened right after a switch to another character, the kept pictures are all the last one's: half of their things stood
+     * under the box, a magic cloak's shine on a plain cloak. The pictures still waiting are the new one's.) */
+    int other=have_inventory_back ? beside_box(inventory_back,live) : 64000;
+    for (int n=pending_count-1;n>=0 && other>=OTHER_BOARD;n--)
+        if (shows_box(pending[n],live)<3 && beside_box(pending[n],live)*2<other) {
+            keep_inventory(pending[n]);
+            back_item=item_window;
+            break;
+        }
 }
 
 /* The windows over the inventory or the item box, each at its own place at
@@ -1103,7 +1138,7 @@ static void paint_overlays(uint32_t *dst,const uint32_t *palette,const uint8_t *
         for (int y=b.y;y<b.y+b.h;y++) for (int x=b.x;x<b.x+b.w;x++) {
             int i=y*320+x;
             if (!state[i]) continue;
-            uint32_t c=palette[own_ink((unsigned)i,live[i])];
+            uint32_t c=palette[own_ink_in(live,(unsigned)i)];
             for (int dy=0;dy<WINDOW_SCALE;dy++) for (int dx=0;dx<WINDOW_SCALE;dx++) {
                 uint32_t *out=&dst[(d.y+(y-b.y)*WINDOW_SCALE+dy)*1920+d.x+(x-b.x)*WINDOW_SCALE+dx];
                 *out=state[i]==2 ? 0xff000000|((*out>>1)&0x7f7f7f) : c;
@@ -1640,7 +1675,7 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
         for (int y=0;y<ITEM_PIC;y++) for (int x=0;x<ITEM_PIC;x++)
 {
             unsigned at=(unsigned)((item_box.y+ITEM_PIC_Y+y)*320+item_box.x+ITEM_PIC_X+x);
-            item_pic[y*ITEM_PIC+x]=(uint16_t)own_ink(at,src[at]);
+            item_pic[y*ITEM_PIC+x]=(uint16_t)own_ink_in(src,at);
         }
         /* (a short picture, as the armour pieces', has its box's first line
          * printed under it within the square: the picture stops above it) */
@@ -1663,7 +1698,7 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
         if (k==1 && (box_showing_info || !item_power_shown(src,g))) continue;
         for (int y=0;y<d.h;y++) for (int x=0;x<d.w;x++) {
             unsigned at=(unsigned)((g.y+y*g.h/d.h)*320+g.x+x*g.w/d.w);
-            dst[(d.y+y)*WIDE_OUTPUT_W+d.x+x]=palette[own_ink(at,src[at])];
+            dst[(d.y+y)*WIDE_OUTPUT_W+d.x+x]=palette[own_ink_in(src,at)];
         }
     }
     /* The rows: the value, the material, the damage, hit and the other
@@ -1898,7 +1933,7 @@ static int party_line_dot(const uint32_t *palette,const uint8_t *from,unsigned o
     int x=(int)(offset%320), y=(int)(offset/320);
     for (int j=y-1;j<=y+1;j++) for (int i=x-1;i<=x+1;i++) {
         if (i<0 || j<0 || i>=55 || j>199) continue;
-        uint32_t c=palette[own_ink((unsigned)(j*320+i),from[j*320+i])];
+        uint32_t c=palette[own_ink_in(from,(unsigned)(j*320+i))];
         if (((c>>16)&255)>=0xa0 || ((c>>8)&255)>=0xa0 || (c&255)>=0xa0) return 1;
     }
     return 0;
@@ -1958,15 +1993,16 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
         if (base_id==INVENTORY_WINDOW && clean) {
             if (pending_count==2) {
                 keep_inventory(pending[0]);
-                memcpy(pending[0],pending[1],320*200);
-                memcpy(pending[1],live,320*200);
-            } else memcpy(pending[pending_count++],live,320*200);
-        } else pending_count=0;
+                own_keep(pending[0],pending[1]);
+                own_keep(pending[1],live);
+            } else own_keep(pending[pending_count++],live);
+        }
         if (item && clean) {
-            memcpy(item_back,live,sizeof item_back);
+            own_keep(item_back,live);
             have_item_back=1;
             if (item_window!=back_item || memcmp(&item_box,&back_box,sizeof item_box)) choose_back(live);
         }
+        if (base_id!=INVENTORY_WINDOW || !clean) pending_count=0;
     }
     /* (with a window on top, the board under it as it last was without one) */
     const uint8_t *board=inventory && have_inventory_back ? inventory_back : live;
@@ -2013,7 +2049,7 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
                  * original screen's bottom border into the extended frame. */
                 if (inventory && r.guest.x==0 && r.guest.y==184 &&
                     (inventory_background_pixel(offset,from[offset]) || !party_line_dot(palette,from,offset))) continue;
-                out[col]=palette[own_ink(offset,from[offset])];
+                out[col]=palette[own_ink_in(from,offset)];
             }
         }
     }

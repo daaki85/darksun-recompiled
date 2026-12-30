@@ -84,8 +84,8 @@ def stop_reason(e, out):
     if isinstance(e, BuildError):
         return text
     if getattr(e, 'errno', None) == errno.EROFS:    # (an AppImage started as it is: its folder is mounted read-only)
-        return (f'{out} is on a read-only disk, and the game is made beside this program. Move the program to a '
-                f'folder you can write in; an AppImage has to be unpacked first (PLAYING.md says how).')
+        return (f'{out} is on a read-only disk, so the game can\'t be made there. Move the program to a '
+                f'folder you can write in. An AppImage has to be unpacked first (PLAYING.md says how).')
     if isinstance(e, PermissionError):  # (Windows: also a game.dll that a running game has open)
         return (f'{e.filename or out} can\'t be changed. Close the game if it is running, and check that '
                 f'you may write in that folder.')
@@ -110,8 +110,8 @@ def find(folder, name, exact_wins=True):
     if exact_wins and name in found:
         return os.path.join(folder, name)
     if len(found) > 1:
-        raise BuildError(f'{folder} has {len(found)} files named {name}: {" and ".join(found)} (one name to DOS, '
-                         f'whatever the case). Keep the game\'s own and remove the other.')
+        raise BuildError(f'{folder} has {len(found)} files named {name}: {" and ".join(found)}. '
+                         f'To the game these are the same name. Keep the game\'s own file and remove the other.')
     return os.path.join(folder, found[0]) if found else None
 
 
@@ -190,9 +190,9 @@ def seed(out, name, mod_dos=None):
                     say(f'      {name} is newer than this release of Dark Sun Recompiled: {kept} entry points '
                         f'carried from {len(files)} earlier releases of the helper ({lost} no longer apply)')
                     return 'carried'
-        say(f'      no saved entry points for {name}: this release of Dark Sun Recompiled predates that '
-            f'release of the Obsidian Edition, and the game may stop where it reaches a routine the '
-            f'build missed (a newer Dark Sun Recompiled knows it)')
+        say(f'      no saved entry points for {name}: that release of the Obsidian Edition is newer than this '
+            f'Dark Sun Recompiled. The build may miss a part of the game, and the game stops if it reaches '
+            f'that part. A newer Dark Sun Recompiled will know it.')
         return 'missing'
     for f in ('misses.txt', 'inside.txt'):
         src = os.path.join(e, f)
@@ -424,8 +424,8 @@ def build_over(tag, game, out, mod_dos, cc):
         if not src:
             raise BuildError(f'{game} has no {exe_name}')
         if tag in SIZES and os.path.getsize(src) != SIZES[tag]:
-            raise BuildError(f'{src} is {os.path.getsize(src)} bytes, not the GOG release\'s {SIZES[tag]}: '
-                             f'this builder knows only that one')
+            raise BuildError(f'{src} is {os.path.getsize(src)} bytes, but the GOG release\'s is {SIZES[tag]}. '
+                             f'This builder knows only the GOG release')
         known = 'known'
         step('Reading the game\'s program into memory')
         if tag == 'ct':
@@ -446,7 +446,7 @@ def build_over(tag, game, out, mod_dos, cc):
         strings_stamp = stamp_of(strings)
         say(f'      the translation\'s text from {strings}')
         run(['game_strings.py', out, strings], True)
-    step('Translating them to C')
+    step('Translating the routines to C')
     run(['lift.py', out], True)
     step('Translating the sound drivers')
     res = find(game, 'RESOURCE.GFF', exact_wins=False)
@@ -457,7 +457,7 @@ def build_over(tag, game, out, mod_dos, cc):
     target, used = compile_module(out, tag, cc)
     say(f'      {os.path.basename(target)}, {os.path.getsize(target) // 1024} KB ({used})')
     if plain and (stamp_of(src) != patched_stamp or stamp_of(helper) != helper_stamp):
-        raise BuildError("The Loader's patched game or helper changed during this build. "
+        raise BuildError("The mod's Loader changed the game's files during this build. "
                          "Start the game again to build with the current settings.")
     source_stamp = patched_stamp if plain else stamp_of(src)
     stamp = os.path.join(out, 'built-from.txt')
