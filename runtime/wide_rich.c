@@ -515,7 +515,9 @@ static void find_rock(Work *w)
     for (size_t i = 0; i < N; i++)
         w->rock[i] = (w->rock_tile[tile_at(w, i)] || wall_at(w, i)) && !(w->what[i] & IS_LAVA) && w->b[i] > .10f*w->a[i]+3;
     blur(w->rock, W, H, 1.6f, 1.6f);
-    for (size_t i = 0; i < N; i++) w->rock[i] = w->rock[i] > .45f;
+    /* (the ground beside the sequel's walls, blocked with them, is none) */
+    const uint8_t *beside = w->area.sun && w->area.sun->walls ? w->area.sun->lift[0] : NULL;
+    for (size_t i = 0; i < N; i++) w->rock[i] = w->rock[i] > .45f && !(beside && beside[i]);
     blur(w->rock, W, H, 2.2f, 2.2f);
 }
 
@@ -628,6 +630,8 @@ static int round_things(Work *w)
             if (!w->mask[i] && !(w->what[i] & IS_FIRE && top(w, i))) w->by[i].shade = (uint8_t)(255*shade + .5f);
             continue;
         }
+        /* (walls that cast the hour's shade have no other) */
+        if (w->area.sun && w->area.sun->foots && sun_sky(w->area.sun, x, y)) continue;
         change(w, GROUND, i, shade, tints[SHADE]);
         if (top(w, i) && !w->mask[i] && !(w->what[i] & IS_FIRE)) change(w, THINGS, i, shade, tints[SHADE]);
     }

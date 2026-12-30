@@ -2,6 +2,13 @@
 
 What changed, newest first. The dates are the commits'.
 
+## After 0.3.5 (not released yet)
+
+**Moving shadows** (both games with the Obsidian Edition, the wide screen). Outdoors, shadows follow the clock: long and to the left in the
+morning, short at noon, long and to the right by evening. One moon casts soft shadows until midnight and another from 3:00 until dawn. Shadows
+drawn as part of a picture, such as a wagon's, stay as they are. **Moving shadows** on the Loader's Options tab switches it off. **Dev**:
+`runtime/wide_sun.c`; `DS_WIDE_SUN=0`; `tests/wide_sun.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#moving-shadows).
+
 ## 0.3.5 alpha (not released yet; for Obsidian Edition 3.0.5)
 
 **The guides put your saves first** (issue 510). The player's guide opens with a backup and three warnings: copy `cloud_saves` too, don't save over a
