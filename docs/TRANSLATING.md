@@ -6,16 +6,16 @@ build takes in. Two things it adds over the original game, in both Shattered Lan
 the Ravager:
 
 - **Longer text in the program, for nearly every string.** `DSUN_STRINGS.TXT` beside `DSUN.EXE`
-  lists the game's strings with their translations. A translation longer than the English is moved
-  to room made for it, so the original's length is no longer a limit, but for a few strings the
-  build can't move ([strings.log](#the-programs-text-dsun_stringstxt) says which, and why).
+  lists the game's strings with their translations. A translation can be longer than the English: the
+  build makes room for it. A few strings can't be moved and have to fit the original's length
+  ([strings.log](#the-programs-text-dsun_stringstxt) says which, and why).
 - **Every letter of the font in the scripts.** The scripts (`GPLDATA.GFF`) store their text seven
   bits a character, which reaches no letter past 127. Here a script string of kind 2 is a byte a
   character, so a translation can use every letter the font has.
 
 The font is the game's own: `RESOURCE.GFF`'s fonts have the Western European letters of code
-page 437 at 128 to 168 (Shattered Lands' FONT 100), so other alphabets are drawn by putting their
-letters in the font at codes the translation then uses. Some words are pictures in
+page 437 at 128 to 168 (Shattered Lands' FONT 100), so for
+another alphabet you put its letters in the font and use their codes in the translation. Some words are pictures in
 `RESOURCE.GFF`, not text (in Shattered Lands the title menu, buttons such as SAVE, LOAD, EXIT,
 ADD, DROP and DONE, the class, discipline and sphere names, and "YOUR PARTY HAS BEEN DEFEATED"):
 those are translated by redrawing the pictures.
@@ -35,8 +35,8 @@ EXIT GAME?	ВЫЙТИ ИЗ ИГРЫ?
 ```
 
 - Write the English, then a **tab**, then the translation. Every string of the game that is
-  exactly the English (a whole string, not part of one) is replaced, once: a translation that
-  happens to be another line's English is not translated again.
+  exactly the same as the English is replaced. It has to be the whole string, not part of one. Each string is replaced
+  only once, even if its translation is the same as another line's English.
 - When the same English stands for two things that need different words, name one of them by `@`
   and the string's offset instead of the English (`@2E6A` above): the offset is hexadecimal, in the
   game's data segment, and `strings.log` gives them.
@@ -45,7 +45,7 @@ EXIT GAME?	ВЫЙТИ ИЗ ИГРЫ?
   code page 866, saved as 866). `\t`, `\n`, `\r`, `\\` and `\xHH` (two hex digits) write what a
   line can't hold. A UTF-8 mark at the file's start, which Notepad may write, is passed over.
 - The build reads it: the first start builds the game with it, and the program asks to build
-  the game again whenever the file has changed (or appeared, or gone) since. A translation of the
+  the game again whenever you change, add or delete the file. A translation of the
   sequel's text goes beside the sequel's `DSUN.EXE`.
 
 What became of each line is in `strings.log` in the game's build folder (`build\ds1`, `build\ds2`):

@@ -8,12 +8,12 @@ Windows and Linux programs, instead of in DOSBox. It translates each game's DOS 
 PC. The rules, the dice and the scripts are still SSI's.
 
 **Neither game is included**, here or in the downloads: the program builds each one on your computer, from your own GOG
-copy. Nothing is downloaded or sent for it, and what it builds stays there.
+copy. To do this it downloads nothing and sends nothing, and the built game stays on your computer.
 
 ## Status: alpha
 
-**Both games are only partly playable.** The opening areas of each have been played through and checked against DOSBox,
-and only parts of the rest ([which parts](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md#the-games)),
+**Both games are only partly playable.** The opening areas of each have been played through and checked against DOSBox.
+Past them, only some parts have been tried ([which parts](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md#the-games)),
 so the program may stop with an error. Keep your DOSBox installation, and report what you find in the [issue
 tracker](https://github.com/daaki85/darksun-recompiled/issues).
 
@@ -33,14 +33,14 @@ GOG sells together. Without the mod, one game is enough.
 5. **Click a game**, with the mod (OBSIDIAN EDITION) or without it, then **Build it**. The first start takes a few
    minutes. If a button says a game isn't found yet, click it, choose that game's folder, then click the game again.
 
-With the mod, start a new game: an old save loads, but without some of it. The player's guide has [the steps with
+With the mod, start a new game. An old save loads, but it lacks some of what the mod adds. The player's guide has [the steps with
 pictures](docs/PLAYING.md#on-windows). **On Linux**, download
 [`darksun-recompiled-linux-x64.tar.gz`](https://github.com/daaki85/darksun-recompiled/releases/latest/download/darksun-recompiled-linux-x64.tar.gz)
 and follow [Installing on Linux](docs/PLAYING.md#installing-on-linux). There is no macOS build.
 
 **To play the mod in DOSBox instead**, download [the mod
-alone](https://github.com/daaki85/darksun-obsidian-edition#start-here). You need only one of the two downloads, so nothing
-has to go inside anything else. **The mod in DOSBox and this program may read different copies of the same save slot**
+alone](https://github.com/daaki85/darksun-obsidian-edition#start-here). You need only one of the two downloads. Don't
+unzip one inside the other. **The mod in DOSBox and this program may read different copies of the same save slot**
 ([which copy each reads](docs/PLAYING.md#switching-engines-or-the-mod)). Back up both games again before you change from
 one to the other.
 
@@ -95,8 +95,8 @@ What 0.3.0 brought:
 - The game's window has a Dark Sun title bar.
 
 [Its notes](https://github.com/daaki85/darksun-recompiled/blob/main/docs/releases/v0.3.0-alpha.md) have the rest.
-[docs/releases](https://github.com/daaki85/darksun-recompiled/tree/main/docs/releases) has the notes of the releases before
-it, and [CHANGELOG.md](https://github.com/daaki85/darksun-recompiled/blob/main/CHANGELOG.md) every change.
+[docs/releases](https://github.com/daaki85/darksun-recompiled/tree/main/docs/releases) has the notes of the earlier
+releases. [CHANGELOG.md](https://github.com/daaki85/darksun-recompiled/blob/main/CHANGELOG.md) lists every change.
 
 ![The party fighting sligs and a screamer beetle in Draj's arena at night, under the blue night light, the combat log showing the rolls](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/wide-arena-night-fight.png)
 
@@ -157,10 +157,10 @@ decides what goes in.
   carries TinyCC, NASM, Python 3 (python-build-standalone, PSF licence), Ubuntu 22.04's GCC 11 and
   binutils (GPL-3, with GCC's runtime library exception), glibc's headers and start files
   (LGPL-2.1), and the libstdc++ and libgcc runtime libraries; the AppImage carries the MIT AppImage
-  runtime. Each with its licence and where its source is.
+  runtime. Each comes with its licence and says where its source is.
 - [DOSBox](https://www.dosbox.com/) 0.74, the emulator GOG sells both games in: the reference
-  everything is checked against. The sound levels follow its mixer's rules, read from its
-  source and measured on it, and written anew here (`runtime/opl.c`, `runtime/sb.c`).
+  everything is checked against. The sound levels follow the rules of its mixer. We read those
+  rules in its source, measured them in DOSBox and wrote our own code for them (`runtime/opl.c`, `runtime/sb.c`).
 
 ## License
 

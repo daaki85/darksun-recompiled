@@ -834,7 +834,7 @@ static const GameDesc *build_module_impl(const GameDesc *g, int headless, int fo
     const char *root = builder_root();
     if (!root) {
         fprintf(stderr, "[main] %s not built, and no builder folder beside this program\n", g->title);
-        tell_player(headless, g, "The builder is missing", "This game is made once from your copy before it is played, but the builder folder is missing.\n"
+        tell_player(headless, g, "The builder is missing", "Before you can play, this game has to be made from your copy. That needs the builder folder, which is missing.\n"
              "* Unzip the release again, whole.", NULL);
         if (kept_game) module_unload(kept_game);
         return NULL;
@@ -843,24 +843,24 @@ static const GameDesc *build_module_impl(const GameDesc *g, int headless, int fo
     if (why) { tell_player(headless, g, "The builder can't start", why, NULL); if (kept_game) module_unload(kept_game); return NULL; }
     char msg[1600];
     if (program) snprintf(msg, sizeof msg, "%s in the game's folder has changed since this game was made.\n"
-                       "* Dark Sun Recompiled makes it again from the new one: a few minutes, once.\n"
+                       "* Dark Sun Recompiled makes the game again from the new file. This takes a few minutes, once.\n"
                        "* A window shows how far it has got.", g->exe);
-    else if (text && !stale) snprintf(msg, sizeof msg, "The translation's %s beside %s has changed since this game was made.\n"
-                       "* Dark Sun Recompiled makes it again with the new text: a few minutes, once.\n"
+    else if (text && !stale) snprintf(msg, sizeof msg, "The translation file %s, beside %s, has changed since this game was made.\n"
+                       "* Dark Sun Recompiled makes the game again with the new text. This takes a few minutes, once.\n"
                        "* A window shows how far it has got.", STRINGS_FILE, g->exe);
-    else if (more && !stale) snprintf(msg, sizeof msg, "Last time this game reached routines its build had missed.\n"
-                       "* Dark Sun Recompiled builds it again with those routines.\n"
+    else if (more && !stale) snprintf(msg, sizeof msg, "Last time, this game reached a part of its code that was missing from the build.\n"
+                       "* Dark Sun Recompiled builds it again with that part in it.\n"
                        "* A window shows how far it has got.");
     else if (stale) {
         int pace_changed = helper_same && stamp_matches_file(compare, "other_pace", patched);
-        snprintf(msg, sizeof msg, "%s Build the game again with the current patches?\n"
+        snprintf(msg, sizeof msg, "%s Build the game again to match?\n"
                  "* It takes from half a minute to a few minutes.\n"
                  "* A window shows how far it has got.",
                  pace_changed ? "The Steady pace setting in the Loader changed." :
-                                "The Loader's patched game or helper has changed.");
+                                "The mod's Loader has changed the game's files.");
     } else if (complete_build(dir) && !current_module(dir))
         snprintf(msg, sizeof msg, "This Dark Sun Recompiled is newer than the one that made this game.\n"
-                 "* It makes the game again: a few minutes, once.\n"
+                 "* It has to make the game again. This takes a few minutes, once.\n"
                  "* A window shows how far it has got.");
     else if (force) snprintf(msg, sizeof msg, "Build this game again from the current game files?\n"
                        "* A window shows how far it has got.");
@@ -927,15 +927,15 @@ static const GameDesc *build_module_impl(const GameDesc *g, int headless, int fo
     const GameDesc *b = module_load(out, lwhy, sizeof lwhy);
     if (!b) {
         fprintf(stderr, "[main] %s was built, but %s\n", g->title, lwhy);
-        snprintf(msg, sizeof msg, "The game was made, but this program can't load it.\n* It said: %s.\n* Unzip the release again, whole, and build it again.", lwhy);
+        snprintf(msg, sizeof msg, "The game was made, but this program can't load it.\n* The error: %s.\n* Unzip the release again, whole, and build it again.", lwhy);
         tell_player(headless, g, "The build won't load", msg, NULL);
         return NULL;
     }
     { const char *e = stamp_value(out, "entries");
       if (e && !strcmp(e, "missing")) {
-          snprintf(msg, sizeof msg, "This Dark Sun Recompiled doesn't know this release of %s yet, so the game may stop partway.\n"
+          snprintf(msg, sizeof msg, "The game is built. But this Dark Sun Recompiled doesn't know this release of %s yet, so the game may stop partway.\n"
                    "* A newer Dark Sun Recompiled will know it.", mod ? "the Obsidian Edition" : "the game");
-          tell_player(headless, g, "Built, with a gap", msg, NULL);
+          tell_player(headless, g, "The game may stop partway", msg, NULL);
       } }
     games_replace(g, b);
     if (mod) remember_slot(marker, build_previous);
