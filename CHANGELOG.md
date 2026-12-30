@@ -2,7 +2,7 @@
 
 What changed, newest first. The dates are the commits'.
 
-## 0.3.6 alpha (unreleased; for Obsidian Edition 3.0.6)
+## 0.3.6 alpha (30 December 2026; for Obsidian Edition 3.0.6)
 
 **Every picture can have more colors** (both games with the Obsidian Edition, the wide screen). The games draw with 256 colors at a time. Figures,
 monsters, things, spells, icons, windows, the pointer and the story scenes can now be shown in as many as an artist likes. Nothing is painted yet, so
