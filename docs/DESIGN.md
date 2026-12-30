@@ -1,5 +1,18 @@
 # How it works
 
+```text
+your GOG copy ──> builder ──> game module ──> runtime ──> window and sound
+ (DSUN.EXE)      (builder/)   (game.dll,      (dsun)
+                               game.so)         ^  ^
+your GOG copy's data files ─────────────────────┘  │
+the mod's Loader (optional) ───────────────────────┘
+```
+
+In words: the builder reads `DSUN.EXE` from the player's own copy, translates it to C and compiles it into a game module. The
+runtime, `dsun`, loads that module and stands in for DOS and the PC's hardware around it: files, screen, mouse, timer and sound. It reads the game's
+data files from the same copy as the game asks for them. With the Obsidian Edition, the mod's Loader runs beside it. It prepares the patched
+`DSUN.EXE` that the builder reads, starts the program, and shows the dice log. Nothing made from a game leaves the player's computer.
+
 ## The pipeline
 
 1. **`tools/build_image.py`** builds the guest's memory as DOS would leave it
@@ -451,6 +464,26 @@ holding `DSUNLOG.EXE`):
   every user-vector interrupt, which is how a handler that leaves the stack
   off is found.
 
+### The Loader's settings, and a start without the Loader
+
+A switch of the Loader's Options tab that isn't at its default is passed as a variable: **Wide view** off as `DS_WIDE=0`,
+**Smooth scrolling** off as `DS_WIDE_GLIDE=0`, **Full color light** off as `DS_WIDE_LIGHT=0`, **Lighter map in Wake of the
+Ravager** off as `DS_WIDE_LIFT=0`, **Richer map colors** off as `DS_WIDE_RICH=0`, **Map zoom at the start** as `DS_WIDE_ZOOM`,
+**Wake of the Ravager's map edge** (20 or 15 times a second) as `DS_RAV_RIM_HZ`, **Show FPS** as `DS_FPS=1 since` and the time
+of the click, **MT-32 ROMs** as `DS_MT32_ROMS`, **GUS patches** as `DS_GUS_PATCHES` and **Full log** as `DS_LOG=full`. A switch
+at its default passes nothing: the program then uses a variable set by hand, if any, or else the `dsun.ini` line (`zoom=`,
+`fps=1`, `mt32roms=`, `guspatches=`, `log=full`). The wide view, smooth scrolling, the full color light and the map edge's rate
+have no such line, so their built-in default applies (on, on, on, every frame).
+
+Without the Loader, the game with the mod lacks everything the Loader switches on: the kits and the other rules, the choices on
+the creation screen, the shadows, the dust, the outfits on the map and scrolling with the middle button. For tests it starts
+that way with `dsun.exe --mod "C:\path\to\obsidian-edition"` (`DS_RULES=<hex>` sets the rules), or from the picker with
+`DS_NO_LOADER=1`. Then the program asks for the other game itself, and remembers it in `dsun.ini` (`ds1=` or `ds2=`; `ds1files=`
+or `ds2files=` for a copy it can't play).
+
+The Loader starts Wake of the Ravager on this program when it has the build `ds2o` or can make it (its `builder` folder), and
+DOSBox otherwise. The game reads the CD's files from the plain sequel's `cd` folder, as drive F: (D: is the mod's folder).
+
 ### The combat log's panel, drawn by the program
 
 The mod's helpers show the Loader's combat log as a panel over the map (bottom right, 180 pixels
@@ -798,8 +831,9 @@ rendering.
 
 ## Plans
 
-What comes next is in [PLAN.md](PLAN.md): the mod's patches as C hooks shared between the two
-games where their data agree (Phase 5's route B, Phase 7), and Wake of the Ravager's colours
-(Phase 10). Wake of the Ravager, the mod's builds (`ds1o`, `ds2o`) and Shattered Lands' figures in
-the sequel (the mod's Loader rewrites the sequel's picture files, [FIGURES.md](research/FIGURES.md))
-are done.
+What comes next is in [PLAN.md](PLAN.md): the mod's patches as C hooks shared between the two games where their data agree
+(Phase 5's route B, Phase 7), and the rest of the color work (Phase 10).
+
+Three milestones are built: Wake of the Ravager runs, the mod's builds (`ds1o`, `ds2o`) run in both games, and
+the mod's Loader puts Shattered Lands' figures into the sequel by rewriting its picture files ([FIGURES.md](research/FIGURES.md)). How far
+each game has been *played* is another question, which [STATUS.md](STATUS.md#the-games) answers.

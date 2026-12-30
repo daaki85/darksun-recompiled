@@ -31,7 +31,7 @@ on:
         type: boolean
         default: false
       release_tag:
-        description: "Publish a release: the tag to make on this commit (vX.Y, or vX.Y-alpha); empty for a plain run"
+        description: "Publish a release: the tag to make on this commit (vX.Y.Z-alpha, or vX.Y.Z); empty for a plain run"
         required: false
         default: ""
 # One run at a time for each pull request, and for main's pushes: a newer push cancels the older run.
@@ -44,6 +44,8 @@ env:
   FULL: ${{ github.event_name != 'pull_request' && github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.pull_request.labels.*.name, 'full checks') }}
   # A release: a pushed tag, or a run started by hand with release_tag
   RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '') }}
+  # The release's tag, which the README and the guide in its downloads link to (tools/stage_release_docs.sh); else empty
+  DOCS_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag || '' }}
   # The mod commit the suite plays (empty: obsidian-edition's newest with saved lists, tools/ci_mod.sh).
   CI_MOD_COMMIT: '9f9c6a6b5708ea0f0460d369f45b4dc103929b9c'
 jobs:
@@ -758,7 +760,7 @@ jobs:
         if: always()
         run: rm -rf game install mod data rel/*/build
 
-  # A pushed tag vX.Y (or vX.Y-alpha), or a run started by hand with release_tag on a
+  # A pushed tag vX.Y.Z-alpha (or vX.Y.Z), or a run started by hand with release_tag on a
   # branch (the tag is then made on that run's commit), publishes its GitHub release: the zip the
   # release job built and checked from that commit, once the windows job has built and started every
   # game from it, with docs/releases/<tag>.md as its text (docs/RELEASE.md). Every release, an alpha

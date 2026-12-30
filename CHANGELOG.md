@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.5 alpha (not released yet; for Obsidian Edition 3.0.5)
 
+**The guides put your saves first** (issue 510). The player's guide opens with a backup and three warnings: copy `cloud_saves` too, don't save over a
+slot that looks empty or old, and know that the mod converts Wake of the Ravager's saves. A table shows where your saves are for each way of
+starting a game, another where the logs are. The steps for installing, updating and Linux stand by themselves, the controller tables name one button in
+a row, and the README lists the guides by what you want to do. An old download now keeps showing the pictures of its own version. **Dev**: `DOCS_TAG` in
+`tools/stage_release_docs.sh`, set by the release run; `tests/unit/test_doc_links.py`, `tests/unit/test_pad_words.py`.
+
 **No violet line over a trader's goods** (both games, the wide screen). From the second row down, each good had a broken violet line on top and stray dots at its
 sides: the shadow of the price above it in the game's six-item panel. Only the good's box is copied now. **Dev**: `wide_shop_draw` in `runtime/wide.c`.
 

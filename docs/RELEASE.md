@@ -76,24 +76,25 @@ the check, and its self-test, before the zip is uploaded).
    tools/lift.py tools/build_image.py tools/find_funcs.py tools/lift_drivers.py patches runtime/module_fast.h`),
    `DS_BUILD_CODE` in `runtime/build.c` and `CODE` in `tools/build_game.py` go up by one, and each
    game is built again once. The same for a fault put right in the lifter.
-5. docs/STATUS.md names this release with the day it comes out, and says what was played through on this
-   build, and what was not.
+5. docs/STATUS.md names this release, and says what was played through and what was not.
 6. CHANGELOG.md has the release's section, with an entry for every user-visible pull request merged
    since the last tag (`git log --first-parent <last tag>..main`), none of them left under an older
    release's heading.
-7. README.md's "Status: alpha" section names this release, and no longer lists what it ships as
+7. README.md's "What's new" section names this release, and no longer lists what it ships as
    coming with the next one.
+8. The release's notes, `docs/releases/v<number>-alpha.md`, are merged, and link to the guides at the release's tag, not at
+   `main`.
 
 ## Tagging
 
 ```sh
-git tag -a vX.Y -m "Dark Sun Recompiled X.Y"
-git push origin vX.Y
+git tag -a vX.Y.Z-alpha -m "Dark Sun Recompiled X.Y.Z alpha"
+git push origin vX.Y.Z-alpha
 ```
 
 or, where a tag can't be pushed (a cloud session), start the workflow by hand on `main` with the tag
 as its `release_tag` (`gh api repos/daaki85/darksun-recompiled/actions/workflows/build.yml/dispatches
--f ref=main -f inputs[release_tag]=vX.Y`): the release then makes the tag on that commit.
+-f ref=main -f inputs[release_tag]=vX.Y.Z-alpha`): the release then makes the tag on that commit.
 
 After every job that tests has passed (`linux` with the regression suite, `windows`,
 `linux-release-smoke` and `linux-release-mod`), the workflow's `publish` job publishes the Windows zip, the Linux tarball and
@@ -105,7 +106,13 @@ If one of those jobs fails, nothing is published and no tag is made by the run. 
 case that failed by chance can be run again on its own (the run's page, Re-run failed jobs): `publish`
 follows when it passes. A release that is put right needs a new run on the commit with the fix.
 
-An alpha uses the tag `vX.Y-alpha` and is published as a full release marked latest so it appears
+The number always has three parts, as in `v0.3.4-alpha`. The check for a new version ([`tools/release_check.py`](../tools/release_check.py))
+and `publish` don't take a shorter one. Once the alphas are over the tag is `vX.Y.Z`.
+
+The README.md and PLAYING.md in a release's downloads show the pictures and link the pages of its tag, so a later change on `main` doesn't
+reach an old download (`DOCS_TAG`, `tools/stage_release_docs.sh`). Other builds link to `main`.
+
+An alpha uses the tag `vX.Y.Z-alpha` and is published as a full release marked latest so it appears
 on the repository page. The title and release text identify it as an alpha. The text names the
 mod release it was made for and states its known issues plainly.
 
@@ -155,5 +162,5 @@ folders alone.
 
 ## Numbering
 
-`0.Y` while the games are not played through on it; `1.0` when both games have been finished
+`0.Y.Z` while the games are not played through on it; `1.0.0` when both games have been finished
 on the program by someone other than its scripts.

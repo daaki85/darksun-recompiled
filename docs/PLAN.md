@@ -5,16 +5,21 @@ original, sound, something players can install, the Obsidian Edition, Wake of
 the Ravager, both games in one program. Each phase ends with a test it must
 pass. STATUS.md says where the work stands.
 
-Where each phase stands (25 December 2026; the detail in STATUS.md, the changes in CHANGELOG.md): 0 done;
-1 in progress (the arena, the pens' fights, saves, and with the mod the sewers' first stretch from a save;
-the walk out of the pens not yet scripted); 2 in progress (the difference tester and the dice against
-DOSBox done, no whole-game playthrough); 3 built (FM, digital, MT-32, Gravis UltraSound), awaiting
-listening on real devices; 4 released as alphas (a Windows zip and a Linux tarball, each game built on the
-player's machine: RELEASE.md; the latest in STATUS.md); 5 route A built (`ds1o`), the mod in the download from 0.3.0; 6 built and in
-play in Tyr, with the mod to Kalaobuta's fight (`ds2o`); 7 one program built, the transfer utility
-translated (a mod party crosses with the mod's Loader instead); 8 done by the mod's Loader for DOSBox and
-this program alike (its rewritten picture files); 9 begun with the wide view (a 16:9 map with a zoom, wide
-layouts for the game's screens: WIDE-SCREENS.md); 10 not started.
+Where each phase stands (30 December 2026; the detail is in [STATUS.md](STATUS.md), the changes in [CHANGELOG.md](../CHANGELOG.md)):
+
+| Phase | Where it stands |
+|---|---|
+| 0 Prototype | Done |
+| 1 Shattered Lands playable | In progress: the arena, the pens' fights, saves, and with the mod the sewers' first stretch from a save. The walk out of the pens is not scripted yet |
+| 2 Prove it is faithful | In progress: the difference tester and the dice against DOSBox are done. No playthrough of a whole game yet |
+| 3 Sound | Built (FM, digital, MT-32, Gravis UltraSound). MT-32 and Gravis wait for a listen on real devices |
+| 4 Something players can install | Released as alphas: a Windows zip, a Linux tarball and a Linux AppImage. Each game is built on the player's machine ([RELEASE.md](RELEASE.md)) |
+| 5 The Obsidian Edition | Route A built (`ds1o`), and the mod is in the download from 0.3.0 |
+| 6 Wake of the Ravager | Built and in play in Tyr, with the mod as far as Kalaobuta's fight (`ds2o`) |
+| 7 One client | One program built, the transfer utility translated. A party with the mod crosses with the mod's Loader instead |
+| 8 Shattered Lands figures in Wake | Done by the mod's Loader, for DOSBox and this program alike (its rewritten picture files) |
+| 9 Optional improvements | Begun with the wide view ([WIDE-SCREENS.md](WIDE-SCREENS.md)) |
+| 10 Wake of the Ravager's colors | Shipped in 0.3.4 and 0.3.5, and grown to both games ([what shipped](#what-shipped)) |
 
 ## Phase 0: Prototype (done)
 
@@ -117,7 +122,31 @@ features through the C hooks. The first is the wide view (December 2026): the ma
 original view, with a zoom, and wide layouts for the game's screens
 ([WIDE-SCREENS.md](WIDE-SCREENS.md)).
 
-## Phase 10: Wake of the Ravager's colours (long term)
+## Phase 10: Wake of the Ravager's colors
+
+### What shipped
+
+The wide view with the mod draws in more than 256 colors, in both games (the owner's choice, 2026-12-28):
+
+- night, dusk, rooms and flame light in full color ([how](SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification));
+- Shattered Lands' colors for the party on the sequel's map, and the sequel's lighter look
+  ([how](RAVAGER-WIDE-MAP.md#native-sprite-drawing));
+- Shattered Lands' colors in the sequel's windows ([how](WIDE-SCREENS.md#shattered-lands-own-colors-in-the-sequels-windows-2026-12-29));
+- soft shade, dust and see-through figures ([how](SHATTERED-LANDS-WIDE.md#soft-shade-dust-and-see-through-figures));
+- the magic items' shine ([how](WIDE-SCREENS.md#the-magic-items-shine-2026-12-29));
+- richer map colors ([how](SHATTERED-LANDS-WIDE.md#richer-map-colors));
+- talk portraits and inventory paintings ([how](WIDE-SCREENS.md#painted-pictures-2026-12-30)).
+
+The releases' [notes](releases) say which came when.
+
+### What remains
+
+No further step is decided. The wide view did these jobs in another way than the proposal below, whose table between the DAC and the screen
+was not built.
+
+### The proposal of November 2026
+
+Kept as it was written, before the work began.
 
 The owner's choice (2026-11-27): Wake of the Ravager keeps its own colours in
 the DOSBox mod, and matching them to Shattered Lands is a job for this program.
@@ -151,12 +180,6 @@ for Shattered Lands' interface greys.
   a build of its own (`ds2o`, 2026-11-28), so the grade goes in for that build
   (`g_game` tells `vga_render` which game it draws) without touching the plain
   sequel's or Shattered Lands' colours.
-- **More than 256 colors** (the owner, 2026-12-28; both games): the first step, night, dusk, indoor and flame light in full
-  color, is in [the wide map's notes](SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification). Then own colors
-  for the party on the map and the sequel's lighter look ([Ravager's notes](RAVAGER-WIDE-MAP.md#native-sprite-drawing)), and own colors in
-  its [windows](WIDE-SCREENS.md#shattered-lands-own-colors-in-the-sequels-windows-2026-12-29). Last, shade, dust and
-  see-through figures in [colors of their own](SHATTERED-LANDS-WIDE.md#soft-shade-dust-and-see-through-figures), and
-  [the magic items' shine](WIDE-SCREENS.md#the-magic-items-shine-2026-12-29).
 - **Not covered:** the look of the sequel's map art itself (its clean whites
   and crisp reds). No palette change reaches that.
 

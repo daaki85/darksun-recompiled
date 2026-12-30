@@ -101,7 +101,7 @@ dozens of dots when an area comes up or a thing goes.
 
 Milliseconds of work a picture (median, headless on Linux), in 0.3.4 and now:
 
-| | 3x, day | 3x, night | 2x, day | 2x, night |
+| Scene | 3x, day | 3x, night | 2x, day | 2x, night |
 | --- | --- | --- | --- | --- |
 | Slave pens, standing | 4.9, 3.2 | 8.8, 3.7 | 8.5, 3.8 | 15.4, 4.9 |
 | Slave pens, walking | 4.7, 3.4 | 8.4, 4.1 | 8.7, 3.8 | 15.8, 4.8 |
@@ -252,7 +252,7 @@ squares in the walls. The first 16 columns of a view are not kept either: the ga
 
 A scroll by the screen's edge, median and p95 between flips (Linux container, one game at a time):
 
-| | before | now |
+| Scene and zoom | before | now |
 |---|---|---|
 | Shattered Lands' pens, 2× | 57 / 86 ms | 16 / 30 ms |
 | Shattered Lands' pens, 3× | 42 / 86 ms | 15 / 36 ms |
