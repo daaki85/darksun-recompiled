@@ -4,6 +4,7 @@
  * the CRC-32 of its width, height and unpacked numbers, the width and height (16 bits each), and a byte for each dot. A figure dressed
  * anew while the game runs adds records at the end of OWNCOLOR.DAT. Shattered Lands has one such file, OWNHOME.DAT. */
 #include "own_colors.h"
+#include "paints.h"
 #include "runtime.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -112,19 +113,72 @@ int own_palette(uint32_t *home, uint32_t *steady)
     return 1;
 }
 
-/* The windows. For each dot of the screen its last numbers with an ink of their own, the newest first; an ink of 0 is no entry. */
+/* The windows. For each dot of the screen its last numbers with an ink of their own (no shine), the newest first; an ink of 0 is no entry. */
 enum { SCREEN = 64000, KEPT = 6, ARTS = 8, FAR_OFF = 400 };
 static struct { uint8_t number; uint16_t ink; } kept[SCREEN][KEPT];
 static uint16_t shown_ink[SCREEN];
 static uint8_t shown_number[SCREEN];
+/* The pictures kept, by where they are, and the last one asked for (NULL: PICTURE isn't one of them) */
+enum { PICTURES = 24 };
+typedef struct { const uint8_t *picture; uint8_t number[SCREEN]; uint16_t ink[SCREEN]; } Picture;
+static Picture *pictures[PICTURES], *asked;
+static const uint8_t *asked_for;
 static int strange;              /* (the colors on the screen are no area's: own_window_colors) */
 
-int own_ink(unsigned at, uint8_t number)
+static int remembered(unsigned at, uint8_t number)
 {
-    if (strange || at >= SCREEN) return number;
     if (shown_number[at] == number) return shown_ink[at] ? shown_ink[at] : number;   /* (it is what stands there now) */
     for (int k = 0; k < KEPT && kept[at][k].ink; k++) if (kept[at][k].number == number) return kept[at][k].ink;
     return number;
+}
+
+int own_ink(unsigned at, uint8_t number) { return strange || at >= SCREEN ? number : remembered(at, number); }
+
+static Picture *picture_of(const uint8_t *picture)
+{
+    if (picture != asked_for) {
+        int k = 0;
+        while (k < PICTURES && pictures[k] && pictures[k]->picture != picture) k++;
+        asked = k < PICTURES ? pictures[k] : NULL;
+        asked_for = picture;
+    }
+    return asked;
+}
+
+static Picture *picture_new(const uint8_t *picture)
+{
+    Picture *p = picture_of(picture);
+    if (p) return p;
+    int k = 0;
+    while (k < PICTURES && pictures[k]) k++;
+    if (k == PICTURES || !(p = calloc(1, sizeof *p))) return NULL;
+    p->picture = picture;
+    asked_for = NULL;
+    return pictures[k] = p;
+}
+
+static int ink_in(const Picture *p, unsigned at, uint8_t number)
+{
+    if (!p || p->number[at] != number) return remembered(at, number);
+    return p->ink[at] ? p->ink[at] : number;
+}
+
+int own_ink_in(const uint8_t *picture, unsigned at)
+{
+    return strange || at >= SCREEN ? picture[at] : ink_in(picture_of(picture), at, picture[at]);
+}
+
+void own_keep(uint8_t *kept_as, const uint8_t *picture)
+{
+    Picture *to = picture_new(kept_as);
+    const Picture *from = picture_of(picture);
+    memcpy(kept_as, picture, SCREEN);
+    if (!to) return;
+    for (unsigned i = 0; i < SCREEN; i++) {
+        int ink = ink_in(from, i, picture[i]);
+        to->number[i] = picture[i];
+        to->ink[i] = (uint16_t)(ink == picture[i] ? 0 : ink);
+    }
 }
 
 int own_ink_now(unsigned at, uint8_t number)
@@ -147,7 +201,10 @@ int own_art_ink(const uint8_t *pixels, unsigned w, unsigned h, unsigned at)
 void own_shown(const uint8_t *pixels, const uint16_t *inks, int live)
 {
     if (live) { memcpy(shown_ink, inks, sizeof shown_ink); memcpy(shown_number, pixels, SCREEN); }
+    Picture *p = live ? NULL : picture_new(pixels);
+    if (p) { memcpy(p->number, pixels, SCREEN); memcpy(p->ink, inks, sizeof p->ink); }
     for (int i = 0; i < SCREEN; i++) {
+        if (inks[i] >= SHINE_FIRST && inks[i] < PAINT_FIRST) continue;
         if (!inks[i] || (kept[i][0].number == pixels[i] && kept[i][0].ink == inks[i])) continue;
         int k = 0;
         while (k < KEPT-1 && kept[i][k].ink && kept[i][k].number != pixels[i]) k++;

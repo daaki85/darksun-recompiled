@@ -143,9 +143,52 @@ static void drawing(void)
     plain(5, 7, 10); change(5, 7, 20); assert(!mark_at(5, 7));
 }
 
+/* The windows' marks: a dot is shown as its picture was till something else is drawn there, also in the same number. */
+static uint16_t shown_at(int x, int y)
+{
+    static uint16_t inks[64000];
+    g_crtc[12] = (PAGE - 0xA000)*16 >> 8; g_crtc[13] = 0; g_crtc[0x13] = 40;
+    wide_vga_live_inks(inks);
+    return inks[y*320 + x];
+}
+static void window_marks(void)
+{
+    static const uint8_t frame[] = {10, 11};
+    static const uint16_t shine[] = {600, 601};
+    static const int whole[4] = {0, 0, 319, 199};
+    unsigned page = (PAGE - 0xA000)*16;
+    wide_vga_frame(); wide_vga_inks(page, 80, 4, 9, 2, 1, frame, shine, 0, whole);
+    assert(!shown_at(4, 9));                                            /* (marked, not drawn yet) */
+    plain(4, 9, 10); plain(5, 9, 11);
+    assert(shown_at(4, 9) == 600 && shown_at(5, 9) == 601);
+    /* a copy inside video memory takes the marks along, the plain dots' too */
+    g_seq[2] = 15; g_gc[5] = 0x41;
+    uint8_t was;
+    for (int copy = 0; copy < 2; copy++) {
+        uint32_t from = 0xA0000 + page + (unsigned)((copy ? 11 : 9)*80 + 1);
+        assert(recomp_mem_read8(&cpu, from, &was));
+        recomp_mem_write8(&cpu, 0xA0000 + page + 10*80 + 1, 0);
+        assert(shown_at(4, 10) == (copy ? 0 : 600));
+    }
+    /* the pointer over it, drawn and taken away */
+    g_tag_on = 1; plain(4, 9, 99); plain(4, 9, 10); g_tag_on = 0;
+    assert(shown_at(4, 9) == 600);
+    /* an item carried on the pointer leaves nothing on what it passes over */
+    static const uint16_t carried[] = {700, 701};
+    g_tag_on = 1; wide_vga_frame(); wide_vga_inks(page, 80, 4, 9, 2, 1, frame, carried, 0, whole); g_tag_on = 0;
+    assert(shown_at(4, 9) == 600 && shown_at(5, 9) == 601);
+    /* an empty slot's picture, no shine, the same number */
+    wide_vga_frame(); plain(4, 9, 10);
+    assert(!shown_at(4, 9) && shown_at(5, 9) == 601);
+    /* a marked dot the game left out is not the next frame's */
+    wide_vga_frame(); wide_vga_inks(page, 80, 4, 9, 2, 1, frame, shine, 0, whole);
+    wide_vga_frame(); plain(4, 9, 10);
+    assert(!shown_at(4, 9));
+}
+
 int main(void)
 {
-    colors(); floors(); others(); drawing();
+    colors(); floors(); others(); drawing(); window_marks();
     puts("wide_soft: ok");
     return 0;
 }
