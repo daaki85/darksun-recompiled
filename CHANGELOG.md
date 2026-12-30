@@ -4,6 +4,13 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Look shows no more hit points than the maximum beside them** (both games, the wide screen). Dhukkar in Tyr had 21/10 HP: the game gives some
+people more hit points than their record's maximum. The window now shows the greater of the two, 21/21, as the combat log does. **Dev**: `read_look`;
+`tests/wide_look.c`.
+
+**F5 makes its quick save on a slow computer too** (both games with the Obsidian Edition). It could switch the sound effects instead. The fix is the mod's;
+this program needed the entry lists for its new helpers. **Dev**: `entries/ds1o-14f44956`, `entries/ds2o-c20d4208`. Played in both games at 1920x1080.
+
 **Flesh Armor for characters without psionicist levels** (both games with the Obsidian Edition). Their power check picks the armor by the book's
 table, AC 9 to 3, where the power gave them AC 10. The rule is the mod's; this program needed the entry lists for its new helpers. **Dev**:
 `entries/ds1o-3dc3ee4a`, `entries/ds2o-09fbc30f`. Played in both games at 1920x1080.
