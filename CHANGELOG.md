@@ -2,6 +2,13 @@
 
 What changed, newest first. The dates are the commits'.
 
+## Unreleased
+
+**Nine pictures in richer colors** (with the Obsidian Edition, the wide screen). Four talk faces in *Shattered Lands* and the inventory paintings
+of the human Cleric, Druid, Fighter and Preserver and of the thri-kreen in both games are painted in 390 to 2,260 colors each. Every dot stays
+where it was drawn. **Dev**: `runtime/paints.c` reads the Loader's `PAINTS.DAT` or `PAINTS2.DAT`; `DS_WIDE_PAINT=0`; `tests/paints.c`.
+[How it works](docs/WIDE-SCREENS.md#painted-pictures-2026-12-30).
+
 ## 0.3.4 alpha (29 December 2026; for Obsidian Edition 3.0.4)
 
 **Night, dusk and lantern light in full color** (both games with the Obsidian Edition, the wide screen). The games' 256 colors leave about 37 of

@@ -18,6 +18,7 @@
 #include "wide_lift.h"
 #include "wide_rich.h"               /* (richer colors: DS_WIDE_RICH=0 without) */
 #include "own_colors.h"
+#include "paints.h"
 #include "wide_ease.h"
 #include "wide_kept.h"
 #include "wide_still.h"
@@ -2315,7 +2316,7 @@ void wide_flip(CPU *cpu)
     /* Run independently of the timed route. Compare the exact live-centre
      * source against the stock display while the game is stopped at the flip. */
     if (ravager && !failure && getenv("DS_WIDE_CHECK_CENTRE") && !g_game->tsr_cs) {
-        static uint32_t native[640*400], palette[SHINE_COLORS];
+        static uint32_t native[640*400], palette[INK_COLORS];
         static uint8_t source[64000], mask[64000];
         int width, height;
         vga_render(native, &width, &height);
@@ -3218,10 +3219,11 @@ static int wide_background(uint32_t *rgba, int window)
         SDL_UnlockMutex(lock);
         return -1;
     }
-    static uint32_t pal[SHINE_COLORS];
+    static uint32_t pal[INK_COLORS];
     own_window_colors(picture.palette, pal);
     shines_now(pal, host_us());
     shines_window(pal);
+    paints_window(pal);
     uint8_t *live = picture.pixels, *pointer = picture.tags;
     host_pointer = picture.pointer;
     report_screen = screen;
