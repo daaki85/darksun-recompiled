@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Every blow has a text of its own** (both games with the Obsidian Edition). Each miss and each wound now shows over its figure by itself, rises and
+fades, in letters that stay large when the view is zoomed out. Before, three misses at one figure read as one, and the damage was gone with the
+game's red burst. **Dev**: `keep_moving` and `place_moving` in `runtime/fight_text.c`, by a mark the Loader puts in a text's slot;
+`tests/fight_text.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#the-texts-over-figures).
+
 **Only magic items shine in the inventory** (both games with the Obsidian Edition, the wide screen). A glint could run over an empty slot, a plain
 cloak or a large part of the backpack, left by an item that had been there before, or had been carried over it. **Dev**: a shine is
 wiped by the next write to its dot (`put_pixel` in `runtime/vga.c`), and a kept picture has its own (`own_keep` in `runtime/own_colors.c`);

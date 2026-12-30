@@ -507,6 +507,13 @@ picks the colours from.
   it glides, a whole number of picture pixels a dot. With the wide view off, `wide_texts_overlay` does it on the
   game's own picture.
 
+What happens to a figure (a miss, damage, what came of a spell) comes marked as a moving text (2026-12-30): two bytes at the end of
+the mask's last row, its kind and its tenths of a second. `keep_moving` keeps it in a list of 12, and the mark's 80h, written back,
+tells the Loader that the slot is free, so each blow has a text of its own. `place_moving` piles a figure's texts with the newest at
+the foot; a new one pushes the others up in 120 ms, all rise 8 dots in their time, and each fades in its last 350 ms. A number waits
+300 ms, since the game's red burst has it till then. They are drawn at 3 picture pixels a dot at least (`fight_text_scale`: numbers one
+more), where the standing texts shrink to 2 zoomed out. A Loader that marks none gets its texts drawn as before.
+
 It takes 0.1 ms a picture with four of the longest texts. `DS_FIGHT_TEXT=0` leaves the texts to the helper.
 `tests/fight_text.c` is its test; the mod's `playtest/textfilm.py` films a fight and counts the frames in which a text
 isn't whole.

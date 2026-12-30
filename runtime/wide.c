@@ -3129,20 +3129,18 @@ static int interface_boxes(TextBox *out, int most)
 }
 
 /* The names over figures, last of all but the log and the pointer: with the map under them as it glides. */
-static TextBox text_place[TEXT_SLOTS];      /* (where the wide picture last had them: wide_rim_click) */
+static TextBox text_place[TEXT_MOST];      /* (where the wide picture last had them: wide_rim_click) */
 static void draw_texts(uint32_t *rgba, const uint32_t *pal, int gx, int gy)
 {
-    int any = 0;
     memset(text_place, 0, sizeof text_place);
-    for (int i = 0; i < TEXT_SLOTS; i++) any |= picture.texts.slot[i].number;
-    if (!any) return;
-    TextBox keep_off[TEXT_KEEP_OFF], place[TEXT_SLOTS];
+    if (!fight_text_any(&picture.texts)) return;
+    TextBox keep_off[TEXT_KEEP_OFF], place[TEXT_MOST];
     int n = 0;
     if (display_panel.w && display_panel.h)
         keep_off[n++] = (TextBox){display_panel.x, WIDE_OUTPUT_H - 5*display_panel.h,
                                   display_panel.x + 5*display_panel.w, WIDE_OUTPUT_H};
     n += interface_boxes(keep_off + n, TEXT_KEEP_OFF - n);
-    int scale = (zoom + 2) / 4;
+    TextScale scale = fight_text_scale(zoom);
     fight_text_place(&picture.texts, (TextView){world_left*64 - gx, world_top*64 - gy, zoom}, scale,
                      WIDE_OUTPUT_W, WIDE_OUTPUT_H, keep_off, n, place);
     fight_text_draw(&picture.texts, place, scale, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, NULL);
@@ -3160,11 +3158,12 @@ void wide_texts_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal)
     fight_text_read(g_cpu, things(g_cpu), fight_on(), &texts);
     if (mem_read16(g_cpu, ds, screen_offset) != 1) return;
     const uint8_t *pic;
-    TextBox keep_off[2] = {{0, 0, w, BOXES}}, place[TEXT_SLOTS];
+    TextBox keep_off[2] = {{0, 0, w, BOXES}}, place[TEXT_MOST];
+    TextScale scale = {1, 1, 1};                        /* (the game's own dots) */
     int x, y, pw, ph, n = 1;
     if (panel_picture(h, &pic, &x, &y, &pw, &ph)) keep_off[n++] = (TextBox){x, y, x+pw, y+ph};
-    fight_text_place(&texts, (TextView){flipped.x*64, flipped.y*64, 4}, 1, w, h, keep_off, n, place);
-    fight_text_draw(&texts, place, 1, rgba, w, h, pal, on_pointer);
+    fight_text_place(&texts, (TextView){flipped.x*64, flipped.y*64, 4}, scale, w, h, keep_off, n, place);
+    fight_text_draw(&texts, place, scale, rgba, w, h, pal, on_pointer);
 }
 
 /* The view moved after the last picture without a window (a click while the map scrolled): the map a window
@@ -3319,10 +3318,11 @@ static int wide_background(uint32_t *rgba, int window)
         } else {
             draw_fallback(rgba, pal, live);
             if (screen==1) {        /* (the map's small picture, till the wide one is drawn) */
-                TextBox place[TEXT_SLOTS];
+                TextBox place[TEXT_MOST];
+                TextScale scale = fight_text_scale(fallback_q);
                 TextView view = {picture.camera_x*64 - fallback_left*256/fallback_q, picture.camera_y*64 - fallback_top*256/fallback_q, fallback_q};
-                fight_text_place(&picture.texts, view, (fallback_q+2)/4, WIDE_OUTPUT_W, WIDE_OUTPUT_H, NULL, 0, place);
-                fight_text_draw(&picture.texts, place, (fallback_q+2)/4, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, NULL);
+                fight_text_place(&picture.texts, view, scale, WIDE_OUTPUT_W, WIDE_OUTPUT_H, NULL, 0, place);
+                fight_text_draw(&picture.texts, place, scale, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, NULL);
             }
             scale = fallback_q >= 18 ? 5 : fallback_q/4;
             if (!mouse_known) {
