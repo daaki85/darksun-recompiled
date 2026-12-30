@@ -8,7 +8,7 @@ static int wide = 1, drawing;
 int wide_enabled(void) { return wide; }
 void trace(const char *fmt, ...) { (void)fmt; }
 uint32_t *ds_code_base;
-unsigned see_through_dot(CPU *cpu, int x, int y, int again) { (void)cpu; (void)x; (void)y; (void)again; return 0; }
+uint32_t see_through_dot(CPU *cpu, int x, int y, int again) { (void)cpu; (void)x; (void)y; (void)again; return 0; }
 void wide_pointer_tag(int on)
 {
     drawing = on;
@@ -19,6 +19,8 @@ int wide_pointer_pixel(unsigned a, unsigned plane, uint8_t colour)
 {
     return drawing && wide_pointer_write(&stroke, a, plane, colour) && wide;
 }
+
+void wide_pointer_painted(unsigned a, unsigned plane, uint8_t number, uint16_t ink) { if (drawing) wide_pointer_paint(&stroke, a, plane, number, ink); }
 
 int main(void)
 {
@@ -185,5 +187,26 @@ int main(void)
     wide_vga_live_burst(burst);
     assert(!burst[5*320 + 8]);
 
+    /* An item on the pointer painted in colors of its own: a dot's paint goes with its number alone, and in a fade the pointer keeps its look. */
+    static uint32_t look[256], out[4];
+    static const uint8_t item[2] = {200, 201};
+    static const uint16_t inks[2] = {PAINT_FIRST + 5, 0};
+    static const int page[4] = {0, 0, 319, 199};
+    g_gc[5] = 0;
+    paint_color[5] = 0xFF123456; look[200] = 0xFF0000FF; look[201] = 0xFF00FF00;
+    vga_tag(1);
+    wide_vga_inks(0, 80, 10, 8, 2, 1, item, inks, 0, page);
+    g_seq[2] = 4; planar_write(8*80 + 2, 200);
+    g_seq[2] = 8; planar_write(8*80 + 2, 201);
+    vga_tag(0);
+    wide_pointer_draw(&last, out, 2, 1, look, 1, 2, 1);
+    assert(out[0] == 0xFF123456 && out[1] == 0xFF00FF00 && !live_ink[2][8*80 + 2]);
+    paint_is[5] = PAINT_OFF;
+    assert(wide_pointer_dot(&last, 0, 0, look) == 0xFF0000FF);
+    vga_tag(1);
+    wide_vga_inks(0, 80, 10, 8, 2, 1, item, inks, 0, page);
+    g_seq[2] = 4; planar_write(8*80 + 2, 199);
+    vga_tag(0);
+    assert(!last.ink[0][0]);
     return 0;
 }

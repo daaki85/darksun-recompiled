@@ -27,20 +27,22 @@ enum { SHOWN_SIDE = 1024,               /* (a power of two, more than the wide m
        SHOWN_FEW = 64,                  /* (more numbers than this changed at once: a fade, not water) */
        SHOWN_LIVE_MS = 3000 };          /* (how long a number that changed is left out) */
 
-/* What a row of dots is worked out from, from its first dot on. LIGHT and GLOW may be NULL: they count for nothing now. */
-typedef struct { const uint8_t *number, *visible; const uint32_t *mark; const uint16_t *light; const GlowDot *glow; } ShownFrom;
+/* What a row of dots is worked out from, from its first dot on. LIGHT, GLOW and AIM may be NULL: they count for nothing now. */
+typedef struct { const uint8_t *number, *visible; const DotMark *mark; const uint16_t *light; const GlowDot *glow; const LightAim *aim; } ShownFrom;
 /* The dots FROM up to TO of a span are kept, for the place in the area AT_X, AT_Y (its high bits), good in ROUND; they were last found the
  * same in the map's redraw MADE. RESTLESS: some of them move by themselves (shown_keeps). */
 typedef struct { uint32_t made; uint16_t round; int16_t at_x, at_y; uint8_t from, to, restless; } ShownSpan;
 typedef struct {
     ShownSpan span[SHOWN_SIDE][SHOWN_SPANS];
-    uint32_t color[SHOWN_SIDE][SHOWN_SIDE], mark[SHOWN_SIDE][SHOWN_SIDE];
+    uint32_t color[SHOWN_SIDE][SHOWN_SIDE];
+    DotMark mark[SHOWN_SIDE][SHOWN_SIDE];
     uint16_t light[SHOWN_SIDE][SHOWN_SIDE];
     GlowDot glow[SHOWN_SIDE][SHOWN_SIDE];
+    LightAim aim[SHOWN_SIDE][SHOWN_SIDE];
     uint8_t number[SHOWN_SIDE][SHOWN_SIDE], visible[SHOWN_SIDE][SHOWN_SIDE];
 } ShownMap;
 /* Everything the dots share beside the palette; its bytes are compared, so it is cleared before it is filled. */
-typedef struct { const void *sheet; float hour[3]; int region, fires, share, full, glowing, cool, dim, night, lifted; } ShownBy;
+typedef struct { const void *sheet, *sun; float hour[3], lean, strength; int region, fires, share, full, glowing, cool, dim, night, lifted, moon; unsigned paint; } ShownBy;
 typedef struct {
     ShownMap *map;                      /* (NULL: no memory, and nothing is kept) */
     uint16_t round;                     /* (a span is good if it was worked out in this one; never 0) */
@@ -96,9 +98,11 @@ static inline void shown_begin(Shown *s, const uint32_t *pal, const ShownBy *by,
 }
 
 /* Whether the color of KEY (a number and what is done to it, wide_soft.h) may be kept: not one that moves by itself. */
-static inline int shown_keeps(const Shown *s, uint32_t key)
+static inline int shown_keeps(const Shown *s, DotMark key)
 {
     if (key & MARK_SHINE) return 0;       /* (a magic item's shine has a color of the moment) */
+    unsigned ink = key >> MARK_PAINT & 0xFFFF, ghost_ink = (unsigned)(key >> MARK_GHOST);
+    if ((ink && PAINT_IS(ink) & (PAINT_MOVES | PAINT_OFF)) || (ghost_ink && PAINT_IS(ghost_ink) & (PAINT_MOVES | PAINT_OFF))) return 0;
     if (!s->lives) return 1;
     unsigned ghost = key >> GHOST_AT & 511;
     return !(s->live[key & KEY_NUMBER] || (ghost && s->live[ghost]) || ((key & SOFT_DUST) && s->live[SOFT_WHITE]));
@@ -119,7 +123,8 @@ static inline int shown_good(Shown *s, int x, int y, int from, int to, uint32_t 
     if (memcmp(m->number[row]+at, f->number, (size_t)n) || memcmp(m->visible[row]+at, f->visible, (size_t)n) ||
         memcmp(m->mark[row]+at, f->mark, (size_t)n*sizeof *f->mark) ||
         (f->light && memcmp(m->light[row]+at, f->light, (size_t)n*sizeof *f->light)) ||
-        (f->glow && memcmp(m->glow[row]+at, f->glow, (size_t)n*sizeof *f->glow))) return 0;
+        (f->glow && memcmp(m->glow[row]+at, f->glow, (size_t)n*sizeof *f->glow)) ||
+        (f->aim && memcmp(m->aim[row]+at, f->aim, (size_t)n*sizeof *f->aim))) return 0;
     /* (only what was looked at is known to be of this redraw) */
     span->from = (uint8_t)from; span->to = (uint8_t)to;
     span->made = made;
@@ -140,7 +145,8 @@ static inline ShownSpan *shown_renew(Shown *s, int x, int y, int from, int to, u
 static inline int shown_dot_same(const ShownMap *m, int row, int at, const ShownFrom *f, int i)
 {
     return m->number[row][at] == f->number[i] && m->visible[row][at] == f->visible[i] && m->mark[row][at] == f->mark[i] &&
-           (!f->light || m->light[row][at] == f->light[i]) && (!f->glow || !memcmp(&m->glow[row][at], &f->glow[i], sizeof *f->glow));
+           (!f->light || m->light[row][at] == f->light[i]) && (!f->glow || !memcmp(&m->glow[row][at], &f->glow[i], sizeof *f->glow)) &&
+           (!f->aim || !memcmp(&m->aim[row][at], &f->aim[i], sizeof *f->aim));
 }
 static inline void shown_dot_keep(ShownMap *m, int row, int at, const ShownFrom *f, int i, uint32_t color)
 {
@@ -149,6 +155,7 @@ static inline void shown_dot_keep(ShownMap *m, int row, int at, const ShownFrom 
     m->mark[row][at] = f->mark[i];
     if (f->light) m->light[row][at] = f->light[i];
     if (f->glow) m->glow[row][at] = f->glow[i];
+    if (f->aim) m->aim[row][at] = f->aim[i];
     m->color[row][at] = color;
 }
 #endif

@@ -10,6 +10,7 @@
  * hour's own light, or 4096 and how deep it lies in magical darkness (0 to 63). */
 #ifndef WIDE_LIGHT_H
 #define WIDE_LIGHT_H
+#include <math.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -35,9 +36,12 @@ static inline LightRecord light_record(const uint8_t *at)
 
 /* The light's own table: rows of colors, by code, for one palette: the area's 256, the pictures' own and the area's
  * lifted (own_colors.h), and what dust goes toward (wide_soft.h). */
-enum { LIGHT_COLORS = 769 };
+enum { LIGHT_COLORS = 769,
+       LIGHT_IS = LIGHT_COLORS, LIGHT_KEEPS = LIGHT_IS + 3, LIGHT_ROW = LIGHT_KEEPS + 8 };
+/* (after its colors a row has the light itself, red, green and blue as floats, 0 by day, and a bit for each of the area's numbers that shines by
+ * itself in it: what a painted dot's color is worked out with) */
 typedef struct {
-    uint32_t row[LIGHT_CODES][LIGHT_COLORS], pal[LIGHT_COLORS];
+    uint32_t row[LIGHT_CODES][LIGHT_ROW], pal[LIGHT_COLORS];
     uint16_t made[LIGHT_CODES], stamp;
     float hour[3];
     int sequel, cool;                   /* (cool 0: the blue-white light adds nothing, as by day) */
@@ -103,10 +107,27 @@ static inline uint32_t light_color(uint32_t color, const float light[3])
     return out;
 }
 
+static inline int light_kept(const LightRows *l, int i, int code) { return l->keeps[i] == 1 || (l->keeps[i] == 2 && code < LIGHT_DARK); }
 /* Number I's color in CODE's light, which is LIGHT. */
 static inline uint32_t light_one(const LightRows *l, int i, int code, const float light[3])
 {
-    return l->keeps[i] == 1 || (l->keeps[i] == 2 && code < LIGHT_DARK) ? l->pal[i] : light_color(l->pal[i], light);
+    return light_kept(l, i, code) ? l->pal[i] : light_color(l->pal[i], light);
+}
+/* What a row says of its light to painted dots. */
+static inline void light_tells(const LightRows *l, int code, const float light[3], uint32_t row[LIGHT_ROW])
+{
+    memcpy(row + LIGHT_IS, light, 3*sizeof *light);
+    memset(row + LIGHT_KEEPS, 0, 8*sizeof *row);
+    for (int i = 0; i < 256; i++) if (light_kept(l, i, code)) row[LIGHT_KEEPS + (i >> 5)] |= 1u << (i & 31);
+}
+/* COLOR, that of a dot painted over NUMBER, in ROW's light. */
+static inline uint32_t light_painted(const uint32_t *row, uint32_t color, unsigned number)
+{
+    if (!row[LIGHT_IS]) return color;
+    if (!(number & 256) && row[LIGHT_KEEPS + (number >> 5 & 7)] >> (number & 31) & 1) return color;
+    float light[3];
+    memcpy(light, row + LIGHT_IS, sizeof light);
+    return light_color(color, light);
 }
 
 /* The palette and the hour the rows are asked for next. */
@@ -148,6 +169,7 @@ static inline const uint32_t *light_row(LightRows *l, int code)
     light_of(l, code, light);
     for (int i = 0; i < LIGHT_COLORS; i++)
         row[i] = light_one(l, i, code, light);
+    light_tells(l, code, light, row);
     l->made[code] = l->stamp;
     return row;
 }
@@ -191,6 +213,34 @@ static inline void light_shed(uint16_t *codes, int stride, int w, int h, const L
         uint16_t *code = &codes[y*stride + x];
         int is = *code/shift % LIGHT_STEPS, v = f->step[d2];
         if (v > is) *code = (uint16_t)(*code + (v - is)*shift);
+    }
+}
+/* Where a dot's light comes from: the lights' directions, each as long as its light is strong, in AIM_ONEths. */
+typedef struct { int8_t x, y; } LightAim;
+enum { AIM_ONE = 64 };
+/* A light of STEP adds its own to A, a dot DX, DY from it (D2: the square of that, under AIM_FAR). It burns so high that right under it no side is lit
+ * more than the other. */
+enum { AIM_FAR = 256*256 };
+static inline void aim_add(LightAim *a, int step, int d2, int dx, int dy)
+{
+    enum { HIGH = 13 };
+    static float part[LIGHT_STEPS], far[AIM_FAR];
+    if (part[LIGHT_STEPS-1] == 0) {
+        for (int i = 0; i < LIGHT_STEPS; i++) part[i] = AIM_ONE*sqrtf((float)i/(LIGHT_STEPS-1));
+        for (int i = 0; i < AIM_FAR; i++) far[i] = 1/sqrtf((float)(i + HIGH*HIGH));
+    }
+    float p = part[step]*far[d2];
+    int x = a->x + (int)(p*(float)dx), y = a->y + (int)(p*(float)dy);
+    a->x = (int8_t)(x > 127 ? 127 : x < -127 ? -127 : x); a->y = (int8_t)(y > 127 ? 127 : y < -127 ? -127 : y);
+}
+/* The light F at (CX, CY) adds its own to AIMS. */
+static inline void light_aim(LightAim *aims, int stride, int w, int h, const LightFall *f, int cx, int cy)
+{
+    int y0 = cy - f->reach < 0 ? 0 : cy - f->reach, y1 = cy + f->reach >= h ? h-1 : cy + f->reach;
+    int x0 = cx - f->reach < 0 ? 0 : cx - f->reach, x1 = cx + f->reach >= w ? w-1 : cx + f->reach;
+    for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
+        int d2 = (x-cx)*(x-cx) + (y-cy)*(y-cy);
+        if (d2 <= f->reach*f->reach && d2 < AIM_FAR) aim_add(&aims[y*stride + x], f->step[d2], d2, cx-x, cy-y);
     }
 }
 #endif

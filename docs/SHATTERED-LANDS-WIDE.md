@@ -173,6 +173,56 @@ over the color of a dot as the picture is put together (`richer` in `wide.c`).
 `DS_WIDE_RICH=0` turns it off, and so do `DS_WIDE_SOFT=0` and `DS_WIDE_LIGHT=0`.
 `DS_WIDE_STATS` tells how long a sheet took. `tests/wide_rich.c`.
 
+### Moving shadows
+
+(`runtime/wide_sun.c`, 2026-12-30; both games, with the mod's Loader.) Under the open sky, shadows
+follow the game's clock.
+
+- **Direction and length**: each dot of height throws the shadow half a dot down, and to the side by
+  half the tangent of the sun's angle from noon, two dots at most (`sun_now`). That is left in the
+  morning and right in the evening. The shade the artists painted by the walls is 15:00's.
+- **Night**: one moon casts softer shadows from 18:30 to midnight, another from 3:00 to dawn. From
+  midnight to 3:00 there are none. Near fires and carried lights the moon's shade fades.
+- **The painted shade is lifted first**: in Shattered Lands' seven walled maps the numbers of shaded
+  ground go back to the lit ones. The new shade is as deep, and of the same tint, as the painted one was.
+- **What casts**: walls, stalls, tents, trees, rocks and figures. Shade drawn as part of a picture
+  (some wagons and rocks) stays, and those cast nothing more. Doors in walls cast nothing.
+- **What the Loader tells**: `SUNSHADE.DAT` (Wake: `SUNSHAD2.DAT`) says where the sky is, where walls
+  stand and which pictures cast; the hour comes in the eight bytes at FFFE8h, once the program
+  has put `SUN1` there. Without either, shadows are as the games have them.
+- **Cost**: an area's shade is cast again each quarter of a game hour, in 0.4 to 28 ms.
+
+`DS_WIDE_SUN=0` turns it off. `tests/wide_sun.c`.
+
+### Lifelike light
+
+(`runtime/wide_relief.c`, `runtime/wide_walls.c`, 2026-12-30; both games, with **Full color light** and
+**Richer map colors**.) The ground has slopes, and light stops at what stands in its way.
+
+- **Slopes**: worked out from the tiles with the rest of an area's sheet, on its thread. A light dot is
+  high and a dark one low. The tiles are painted as lit from the upper left, as at 15:00, so that light is
+  taken off a dot before the light of the hour, a fire or a carried light is put on. The picture is as
+  drawn at 15:00.
+- **Glints, thrown back light, lava**: water and wet mud glint toward a light. Lit ground throws a little
+  light on what is round it. Lava has a halo.
+- **Walls**: the game's live map of ways (DS:0556h, Wake DS:0538h) says where a wall or a shut door is
+  (C0h). A light sees a square or it doesn't, with soft edges. Most of Tyr's windows are marked as open to
+  sight there (40h), so light falls through them; a few are solid, and stay dark.
+- **Things and people**: a post for each picture that casts a shadow by the sun, and for each figure,
+  shades the ground away from a light. The shade is the look alone: the rules count walls. On the ground
+  it is drawn dot by dot from the picture's outline (`runtime/wide_cut.c`), as from a flame 60 dots up:
+  dark right under the feet, sharp there, softer and wider further out. The sun's shadows of figures, trees and pillars use the
+  same outlines.
+- **What stands is lit by its foot**, not by the ground behind it, so a wall or a door is lit whole. A
+  flame on a wall counts from the ground in front of it.
+- **What the Loader is told**: `WALL` at FFFD4h, beside `BOOK` at FFFE4h, while walls stop the light. The
+  Loader then asks for a clear line to the light in its night rule.
+- **Cost**: 1.6 to 2.6 ms each time the light is worked out (about ten times a second), against 0.7 to 1.0
+  without. A picture that changes whole takes 1.5 to 2.5 ms more, and one that doesn't change no more.
+
+`DS_WIDE_RELIEF=0` turns it all off, `DS_WIDE_WALLS=0` only what stops the light. `tests/wide_relief.c`,
+`tests/wide_walls.c` (the outlines too), `tests/wide_shown.c`.
+
 Startup compares eight bytes at each of the five SL draw entries (just
 beyond the helper's six-byte terrain patch at that entry). Flipping one bit in
 a private test image at linear 1E5D2h disabled wide rendering and logged
@@ -557,6 +607,16 @@ picks the colours from.
 - `draw_texts` in `runtime/wide.c` draws them after the map and before the log and the pointer, moving with the map as
   it glides, a whole number of picture pixels a dot. With the wide view off, `wide_texts_overlay` does it on the
   game's own picture.
+
+What happens to a figure (a miss, damage, what came of a spell) comes marked as a moving text (2026-12-30): two bytes at the end of
+the mask's last row, its kind and its tenths of a second. `keep_moving` keeps it in a list of 12, and the mark's 80h, written back,
+tells the Loader that the slot is free, so each blow has a text of its own. `place_moving` piles a figure's texts with the newest at
+the foot; a new one pushes the others up in 120 ms, all rise 8 dots in their time, and each fades in its last 350 ms. A new one stays at least as long as those over it, which would drop back as it went. A count (the arrows left) takes the last one's
+place over the same figure. The two rows above the mark have the ink in full color (`full_of`), so both games show the same: the sequel's 256
+colors have no bright green, and healing's number was grey there. A standing text has its full color in the mask's first row, which never has ink
+(`standing_full`), with what the palette has nearest: a fade changes the one as it changes the other. A figure that falls leaves its texts where it stood, also a number that comes up to a second later (`stood`). A number waits
+300 ms, since the game's red burst has it till then. They are drawn at 3 picture pixels a dot at least (`fight_text_scale`: numbers one
+more), where the standing texts shrink to 2 zoomed out. A Loader that marks none gets its texts drawn as before.
 
 It takes 0.1 ms a picture with four of the longest texts. `DS_FIGHT_TEXT=0` leaves the texts to the helper.
 `tests/fight_text.c` is its test; the mod's `playtest/textfilm.py` films a fight and counts the frames in which a text

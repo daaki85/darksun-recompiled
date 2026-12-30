@@ -77,6 +77,7 @@ void host_mouse(int *x, int *y, int *buttons, int *place) { *x = mouse_x; *y = m
 void host_mouse_set(int x, int y) { set_x = x; set_y = y; }
 static int wide, intro_tag = -1;
 int wide_enabled(void) { return wide; }
+int wide_sun_on(void) { return 0; }
 static int scroll_checks, far_answer;
 void wide_scroll_stop(int *x, int *y) { (void)x; (void)y; scroll_checks++; }
 int wide_far_thing(CPU *c) { (void)c; return far_answer; }

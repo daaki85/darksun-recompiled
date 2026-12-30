@@ -135,6 +135,7 @@ The wide view with the mod draws in more than 256 colors, in both games (the own
 - soft shade, dust and see-through figures ([how](SHATTERED-LANDS-WIDE.md#soft-shade-dust-and-see-through-figures));
 - the magic items' shine ([how](WIDE-SCREENS.md#the-magic-items-shine-2026-12-29));
 - richer map colors ([how](SHATTERED-LANDS-WIDE.md#richer-map-colors));
+- shadows that follow the clock ([how](SHATTERED-LANDS-WIDE.md#moving-shadows));
 - talk portraits and inventory paintings ([how](WIDE-SCREENS.md#painted-pictures-2026-12-30)).
 
 The releases' [notes](releases) say which came when.

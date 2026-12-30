@@ -204,6 +204,7 @@ void vga_burst(int on);                       /* a blow's red burst being drawn:
 void vga_keep(void);                         /* the planes kept, and put back (wide_creation.c) */
 void vga_back(void);
 int vga_pointer_at(int x, int y);             /* the shown page's pixel (x, y) the pointer's (panel.c) */
+void panel_colors_start(CPU *cpu);                                       /* panel.c: the log's colors, read from the Loader's file */
 void panel_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal);   /* panel.c: the combat log's panel over the picture */
 void wide_texts_overlay(uint32_t *rgba, int w, int h, const uint32_t *pal);   /* wide.c: the names over figures, with no wide map */
 int panel_host(void);                         /* panel.c: 1 if the program draws the panel */

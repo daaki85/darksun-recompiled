@@ -2,6 +2,39 @@
 
 What changed, newest first. The dates are the commits'.
 
+## 0.3.6 alpha (30 December 2026; for Obsidian Edition 3.0.6)
+
+**Every picture can have more colors** (both games with the Obsidian Edition, the wide screen). The games draw with 256 colors at a time. Figures,
+monsters, things, spells, icons, windows, the pointer and the story scenes can now be shown in as many as an artist likes. Nothing is painted yet, so
+the games look as before. **Dev**: `COLORS.DAT` in `runtime/paints.c`; 64-bit marks (`DotMark`) in `runtime/own_colors.h`; `DS_WIDE_PAINT=0`;
+`tests/paints.c`, `tests/vga_inks.c`. [How it works](docs/WIDE-SCREENS.md#any-picture-in-more-colors-2026-12-30).
+
+**Lifelike light** (both games with the Obsidian Edition, the wide screen). Walls and shut doors stop the light of torches, fires and carried
+lights, and people, trees, tents and pillars throw shadows in their real shape away from it, starting right at the feet and softer further out. A window you can see through lets light out. Ripples in the sand,
+cobbles and mud catch the sun and the fires on the side that faces them, wet ground and water glint, and lava glows. At night, whoever stands
+behind a wall counts as standing in the dark: harder to hit, and safe from shots between midnight and 3:00. That goes for your party and for
+enemies. **Lifelike light** on the Loader's Options tab switches all of it off. **Dev**: `runtime/wide_relief.c`, `runtime/wide_walls.c`, `runtime/wide_cut.c`;
+`DS_WIDE_RELIEF=0`, `DS_WIDE_WALLS=0`; `tests/wide_relief.c`, `tests/wide_walls.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#lifelike-light).
+
+**Moving shadows** (both games with the Obsidian Edition, the wide screen). Outdoors, shadows follow the clock: long and to the left in the
+morning, short at noon, long and to the right by evening. One moon casts soft shadows until midnight and another from 3:00 until dawn. Shadows
+drawn as part of a picture, such as a wagon's, stay as they are. **Moving shadows** on the Loader's Options tab switches it off. **Dev**:
+`runtime/wide_sun.c`; `DS_WIDE_SUN=0`; `tests/wide_sun.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#moving-shadows).
+
+**Every miss and every hit shows over its figure** (both games with the Obsidian Edition). The texts rise and
+fade, in letters that stay large when the view is zoomed out. Before, three misses at one figure read as one, and the damage was gone with the
+game's red burst. **Dev**: `keep_moving` and `place_moving` in `runtime/fight_text.c`, by a mark the Loader puts in a text's slot;
+`tests/fight_text.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#the-texts-over-figures).
+
+**The combat log and the names over things in full color** (both games with the Obsidian Edition). They took the nearest of the area's 256
+colors, so in Wake of the Ravager the log's grey stone was purple in some areas and its lines had other colors than in Shattered Lands. Now
+both games show the same. **Dev**: `runtime/panel_colors.h`, `panel_colors_start` in `runtime/panel.c`, `standing_full` in
+`runtime/fight_text.c`; `DS_LOG_COLORS=0`; `tests/panel_colors.c`, `tests/fight_text.c`.
+
+**The picture fades as a whole after a lost fight** (*Shattered Lands*, the wide screen). The ripples in the sand and lines of the combat log stayed bright till
+the last moment, and colored dots of the figures stood on the empty violet screen for two seconds. The game fades only the colors of its own small screen. The
+wide view's other colors now fade with them. **Dev**: `fade_to` in `runtime/wide_fade.h`, `stays_faded` in `runtime/wide.c`; `tests/wide_fade.c`.
+
 ## 0.3.5 alpha (30 December 2026; for Obsidian Edition 3.0.5)
 
 **No KITS through a closing WEAPONS window** (both games, the wide screen). As the window of the creation board closed with EXIT, a slow computer showed KITS and

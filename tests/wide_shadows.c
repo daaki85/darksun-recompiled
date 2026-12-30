@@ -75,14 +75,14 @@ int main(void)
         figure(ravager, 2, 750, 500, 0, !ravager);  /* (its picture is in memory: Shattered Lands' helper casts it itself) */
         figure(ravager, 3, 1600, 500, 0, 0);        /* (far from the view) */
         figure(ravager, 4, 620, 500, 0, 0);         /* (just left of it: its shadow may reach in) */
-        assert(lend_shadows(g, &t, 660, 400) == (ravager ? 2 : 1) && lent(t, 1, 3) < 0);
+        assert(lend_shadows(g, &t, 660, 400, NULL) == (ravager ? 2 : 1) && lent(t, 1, 3) < 0);
         keep(t, ravager, 5, 1, 3, 9);               /* (the pass draws them, and the helper keeps what it has seen) */
         keep(t, ravager, 6, 4, 0, 9);
         learn_shadows(&t);
         assert(found_shadows() == 1);
         for (int i = 0; i < t.slots; i++) keep(t, ravager, i, 9, i, 5);    /* (the next pass's copy: the game's own table) */
         learn_shadows(&t);
-        assert(lend_shadows(g, &t, 660, 400) == (ravager ? 1 : 0));
+        assert(lend_shadows(g, &t, 660, 400, NULL) == (ravager ? 1 : 0));
         assert(lent(t, 1, 3) >= 0 && lent(t, 4, 0) >= 0 && lent(t, 9, 0) < 0);
 
         figure(ravager, 1, 700, 500, 6, 0);         /* (a step on: the nearest one known, till its own is) */
@@ -90,21 +90,21 @@ int main(void)
         keep(t, ravager, 0, 1, 3, 9); keep(t, ravager, 1, 1, 7, 9); keep(t, ravager, 2, 1, 12, 9);
         learn_shadows(&t);
         figure(ravager, 2, 1600, 500, 0, 0);
-        assert(lend_shadows(g, &t, 660, 400) == 1 && lent(t, 1, 7) >= 0 && lent(t, 1, 3) < 0);
+        assert(lend_shadows(g, &t, 660, 400, NULL) == 1 && lent(t, 1, 7) >= 0 && lent(t, 1, 3) < 0);
         for (int i = 0; i < SHADOW_TRIES; i++) {    /* (never found: asked for a few times, no more) */
-            assert(lend_shadows(g, &t, 660, 400) == 1 && !found_shadows());
+            assert(lend_shadows(g, &t, 660, 400, NULL) == 1 && !found_shadows());
         }
-        assert(!lend_shadows(g, &t, 660, 400) && lent(t, 1, 7) >= 0);
+        assert(!lend_shadows(g, &t, 660, 400, NULL) && lent(t, 1, 7) >= 0);
         keep(t, ravager, 9, 1, 6, 9);               /* (and if it is seen after all, it is taken) */
         learn_shadows(&t);
-        assert(!lend_shadows(g, &t, 660, 400) && lent(t, 1, 6) >= 0 && lent(t, 1, 7) < 0);
+        assert(!lend_shadows(g, &t, 660, 400, NULL) && lent(t, 1, 6) >= 0 && lent(t, 1, 7) < 0);
 
         for (int i = 0; i < 3*SHADOWS_KNOWN; i++) { keep(t, ravager, i % t.slots, 100 + i/200, i % 200, 5); if (i % t.slots == t.slots-1) learn_shadows(&t); }
         assert(shadows.count == SHADOWS_KNOWN && known_shadow(ravager ? 7 | 1001u << 16 | 6ull << 32 : 1001 | 6ull << 32) < 0);
         for (unsigned n = 10; n < 120; n++) figure(ravager, n, 700, 500, 0, 0);     /* (a crowd larger than the table) */
         shadows.count = shadows.next = 0;
         for (unsigned n = 10; n < 120; n++) { keep(t, ravager, 0, n, 0, 5); learn_shadows(&t); }
-        lend_shadows(g, &t, 660, 400);
+        lend_shadows(g, &t, 660, 400, NULL);
         for (int i = 0; i < t.slots; i++) assert(t.at[i*t.size + 7]);
         assert(shadow_table(g, HELPER).at == t.at);
     }
