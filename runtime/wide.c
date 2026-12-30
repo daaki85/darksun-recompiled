@@ -1978,18 +1978,27 @@ static int fight_on(void)
 
 /* The map's colours through the game's fades (wide_fade.h). A rest that ends at another hour comes back in the light it
  * began in, and the hour's own came with the next picture: a third of a second of daylight in the night. So the map
- * stays dark till it is drawn again (or HOLD_US), and rises then as the game's does. */
+ * stays dark till it is drawn again (or HOLD_US), and rises then as the game's does. The page the game leaves up once the
+ * map is gone keeps to the map's fade (Shattered Lands, after a defeat: dots of the figures stood on it in full colour). */
 enum { HOLD_US = 600000, RISE_US = 200000 };
 static uint64_t lit_drawn;          /* when the map's light was last worked out */
 static void fade_map(uint64_t now)
 {
     static WideFade fade;
     static uint64_t left_dark, rises;
-    static int was_dark;
+    static int was_dark, stays_faded;
     int came = was_dark;
     was_dark = 0;
-    if (picture.screen != 1) { left_dark = 0; return; }
-    wide_fade(&fade, picture.palette);
+    const int first = ravager ? 16 : 1;
+    if (picture.screen != 1) {
+        left_dark = 0;
+        WideFade end = fade;                                    /* (FADE itself waits for the map to come back) */
+        if (stays_faded) wide_fade(&end, picture.palette, first);
+        stays_faded = stays_faded && end.on;
+        return;
+    }
+    wide_fade(&fade, picture.palette, first);
+    stays_faded = fade.on;
     if (fade.dark) { was_dark = night; left_dark = 0; return; }
     if (came && fade.on) { left_dark = now; rises = 0; }
     if (!left_dark) return;
