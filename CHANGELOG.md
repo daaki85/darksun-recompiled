@@ -69,6 +69,11 @@ an item when it comes up. With an item under the pointer in the new window, one 
 or its coins in the purse. The click that opens a window now takes nothing from it; the next one does. **Dev**: `event_taken` and `mouse_told` in
 `runtime/wide.c` (events 19 and 20 of `tools/lift.py`); `DS_BUILD_CODE` 3, so each game is built again once; `tests/window_release.c`.
 
+**The map stays whole when you quit** (both games, the wide screen; issue 506). After F3 and QUIT, pieces of the map were repeated all over the window
+while the picture faded, and at the very end the map stood there in gray or white for a moment. Now the last picture fades out as it was. **Dev**:
+`area_loaded` in `runtime/wide.c` (the word the games' floor routine looks at first: `DS:2F44h`, Wake of the Ravager's byte `DS:29EAh`), and
+`wide_background` leaves text mode alone; `tests/wide_rest.c`, `tests/wide_window_closing.c`.
+
 ## 0.3.4 alpha (29 December 2026; for Obsidian Edition 3.0.4)
 
 **Night, dusk and lantern light in full color** (both games with the Obsidian Edition, the wide screen). The games' 256 colors leave about 37 of

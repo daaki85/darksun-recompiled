@@ -21,7 +21,6 @@ void host_remember_zoom(int quarters) { (void)quarters; written++; }
 void host_remember_fps(int on) { (void)on; written++; }
 
 void audio_close(void) {}
-int vga_text_mode(void) { return 0; }
 void opl_report(void) {}
 void ail_report(void) {}
 void mpu_report(void) {}

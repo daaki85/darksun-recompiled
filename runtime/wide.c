@@ -208,7 +208,8 @@ void wide_store_scope(int on)
 
 /* Whether a tick may draw the map now. */
 static int pass_resting(void);
-static int tick_may_draw(void) { return bios_game_level() && !store_depth && !pass_resting(); }
+static int area_loaded(CPU *cpu);
+static int tick_may_draw(void) { return bios_game_level() && !store_depth && !pass_resting() && area_loaded(g_cpu); }
 
 static _Thread_local unsigned sampled_sequence;
 
@@ -422,6 +423,15 @@ static void start_pass(CPU *cpu, int x, int y)
     pass_count++;
     pass_began = host_us();
     pass_began_own = host_thread_us();
+}
+
+/* Whether the game has an area to draw. The games' floor routine returns at once without one: after QUIT the games put the area
+ * away and then fade its last picture out for two seconds. A pass drew nothing there, so every page of the wide map was the same
+ * picture of the game's page, side by side (issue 506). */
+enum { AREA_LOADED = 0x2F44, AREA_LOADED_WAKE = 0x29EA };       /* (a word, and a byte) */
+static int area_loaded(CPU *cpu)
+{
+    return ravager ? mem_read8(cpu, ds, AREA_LOADED_WAKE) : mem_read16(cpu, ds, AREA_LOADED);
 }
 
 /* The game's things as CPU's memory has them (wide_things.c reads them). */
@@ -3255,6 +3265,7 @@ static int inventory_leaving(int screen, int modal)
 static int wide_background(uint32_t *rgba, int window)
 {
     if (!lock || !g_cpu) return 0;
+    if (vga_text_mode()) return 0;      /* (the game is leaving: DOS's black screen, not the map in its colors) */
     if (!window_lock()) return -1;
     int screen = picture.screen;
     int modal = screen==2 && wide_screen_open();

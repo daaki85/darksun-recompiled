@@ -34,6 +34,8 @@ int dos_host_path(const char *name, char *out, size_t size, int must_exist)
 static struct { int calls, pitch, x, y, w, h, mirrored, clip[4]; unsigned origin; uint8_t pixels[3]; uint16_t ink[3]; } inked;
 int wide_vga_inked(void) { return own_file[0] != 0; }
 void wide_vga_frame(void) {}
+int text_mode;
+int vga_text_mode(void) { return text_mode; }
 void wide_vga_inks(unsigned origin, int pitch, int x, int y, unsigned w, unsigned h, const uint8_t *pixels, const uint16_t *colors, int mirrored,
                    const int clip[4])
 {

@@ -373,6 +373,7 @@ int main(void)
         memset(&owed, 0, sizeof owed);
         pass_rest_until = 0; pass_runaways = 0; slow = 0;
         if (ravager) { word(0x14DB, 2048); word(0x14DD, 1568); }
+        word(AREA_LOADED, 1); word(AREA_LOADED_WAKE, 1);
         word(screen_offset, 1); word(region_offset, 5); word(camera, 640); word(camera + 2, 480);
         wide_flip(&cpu);
         assert(map.ready && !owed.on);
@@ -474,6 +475,17 @@ int main(void)
         centre_seen = 0;
         next_figure_redraw = 0;
         settled = passes;
+        assert(stood_still(200) && passes > settled);
+
+        /* QUIT (#506): the game has put its area away, and its floor routine draws nothing. The last map stays as it is. */
+        word(ravager ? AREA_LOADED_WAKE : AREA_LOADED, 0);
+        centre_seen = 0;
+        next_figure_redraw = 0;
+        settled = passes;
+        SDL_AtomicSet(&zoom_wanted, 12);
+        assert(stood_still(2000) && passes == settled && zoom == 20);
+        SDL_AtomicSet(&zoom_wanted, 20);
+        word(ravager ? AREA_LOADED_WAKE : AREA_LOADED, 1);
         assert(stood_still(200) && passes > settled);
 
         slow = 100000000;                           /* (a flip that gives up: the last map stays to dim behind a window) */

@@ -49,6 +49,10 @@ int main(void)
     map.camera_x = inset_x; map.camera_y = inset_y;
     assert(refresh(2, 0, 16) == 's');       /* a page with nothing before it */
     assert(refresh(1, 0, 16) == 'm');
+    text_mode = 1;                          /* the game has left for DOS (#506): its black screen, not the map in its colors */
+    assert(!wide_background(canvas, 1));
+    text_mode = 0;
+    assert(refresh(1, 0, 16) == 'm');
     assert(refresh(2, 0, 16) == '-');       /* the window on its way */
     assert(refresh(2, 1, 16) == 'w');
     assert(refresh(2, 0, 16) == '-');       /* the window gone, the script at work */
