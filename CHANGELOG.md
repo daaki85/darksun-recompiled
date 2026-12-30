@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Flesh Armor for characters without psionicist levels** (both games with the Obsidian Edition). Their power check picks the armor by the book's
+table, AC 9 to 3, where the power gave them AC 10. The rule is the mod's; this program needed the entry lists for its new helpers. **Dev**:
+`entries/ds1o-3dc3ee4a`, `entries/ds2o-09fbc30f`. Played in both games at 1920x1080.
+
 **Every talk face and inventory painting in richer colors** (with the Obsidian Edition, the wide screen). After the nine pictures below, all the
 other talk faces and inventory paintings of both games. **Dev**: `runtime/paints.c` gives a dot the nearest color there is once all 48,640 places
 are taken; `tests/paints.c`.
