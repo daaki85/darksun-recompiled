@@ -71,6 +71,48 @@ at night: the mod's `worldlights.py`, whose picture lists must stay the same as
 `DS_WIDE_LIGHT=0`; `DS_WIDE_GLOW=light,halo,reach` tries other strengths (`1,1,1` as
 shipped). `tests/wide_glow.c`.
 
+### The colors kept between pictures
+
+(`runtime/wide_shown.h`, 2026-12-30; both games.) The window shows the map as often as the
+screen can, 120 times a second and more; the game changes a few of its dots some ten times
+a second. By night a dot's color takes its light, the richer color twice and the glow, and
+all of it was worked out for every picture. Now `shown_line` keeps each dot's color with
+what it came from (`ShownFrom`): its number, marks (a figure's among them), light, glow and
+place in the area. While these are the same, so is the color. What all dots share (the
+hour, the sheet of richer colors, a window over the map) voids every kept color when it
+changes, and so does a palette in which more than 64 numbers change at once. Fewer are
+water or embers: those numbers are left out until they have been still for three seconds.
+Dots in a figure that glides and magic items' shines are worked out each time, as before.
+**A new input to a dot's color must go into `ShownFrom` or `ShownBy`**, or old colors stay
+on the screen.
+
+**Zoomed out** the map has half a million dots, and looking at each still took 7 of a
+picture's 9 ms. So they are looked at in spans of 64: a span that was good since the last
+redraw of the map (`map_made`) is copied as it is, and after a redraw its numbers, marks,
+light and glow are compared as a whole. Only a span that differs has its dots looked at.
+**Whatever changes the map's dots, marks, light or glow must count up `map_made`**, as
+`redraw` does.
+
+**A thing's shade** lies on dots that don't change when the thing goes (the jann's tents).
+So when a dot of the richer sheet turns from thing to ground or back (`RichMap.turns`), the
+colors kept within `RICH_REACH` dots of it are forgotten (`shown_forget`). They are right
+again in the next picture; `DS_WIDE_CHECK_SHOWN=1` counts them in the one between, some
+dozens of dots when an area comes up or a thing goes.
+
+Milliseconds of work a picture (median, headless on Linux), in 0.3.4 and now:
+
+| Scene | 3x, day | 3x, night | 2x, day | 2x, night |
+| --- | --- | --- | --- | --- |
+| Slave pens, standing | 4.9, 3.2 | 8.8, 3.7 | 8.5, 3.8 | 15.4, 4.9 |
+| Slave pens, walking | 4.7, 3.4 | 8.4, 4.1 | 8.7, 3.8 | 15.8, 4.8 |
+| Tyr, standing | 6.7, 3.0 | 10.5, 3.3 | 9.0, 3.6 | 16.2, 4.2 |
+| Tyr, walking | 6.0, 3.2 | 9.6, 3.4 | 9.1, 3.8 | 16.6, 4.5 |
+
+`DS_WIDE_SHOWN=0` works everything out as before. `DS_WIDE_CHECK_SHOWN=1` does both and,
+with `DS_WIDE_STATS=1`, prints how many shown colors were wrong: none in either game, by day
+and by night, standing and walking, at 2x and while the wheel zooms, nor in Shattered Lands'
+fountain fight or behind its inventory. `tests/wide_shown.c`.
+
 ### Soft shade, dust and see-through figures
 
 (`runtime/wide_soft.h`, 2026-12-29; both games.) The helper draws all three by
@@ -109,7 +151,7 @@ does what the games draw: a sheet of small changes, as large as the area, is lai
 over the color of a dot as the picture is put together (`richer` in `wide.c`).
 
 - **The sheet** is worked out when the game opens an area's file (`rich_opened`, called
-  from `dos.c`), on a thread of its own: about a second here, 50 MB kept. The thread draws the
+  from `dos.c`), on a thread of its own: about a second here, 64 MB kept. The thread draws the
   area from the player's files (tiles, the things of `ETAB` from number 1000 up, walls) and
   works on that picture. Until it is there the map has its old colors.
 - **What changes**: sand and dirt shift slowly, by the ground's own color round
@@ -123,6 +165,8 @@ over the color of a dot as the picture is put together (`richer` in `wide.c`).
 - **Only the map's own dots**: a dot whose number isn't the file's at that place is
   something else (a person, an open door) and keeps its color. Lava, water and
   fire move, so there any number of theirs will do.
+- **The shade beside a thing** is kept apart from the other changes, with the way to the nearest
+  dot of that thing. Once the ground was seen there the thing is gone, and its shade with it.
 - **Night**: the change comes after the dot's light. The light of fires goes as
   the hour grows dark, and is left to the map's own lights then; lava still glows.
 
@@ -208,7 +252,7 @@ squares in the walls. The first 16 columns of a view are not kept either: the ga
 
 A scroll by the screen's edge, median and p95 between flips (Linux container, one game at a time):
 
-| | before | now |
+| Scene and zoom | before | now |
 |---|---|---|
 | Shattered Lands' pens, 2× | 57 / 86 ms | 16 / 30 ms |
 | Shattered Lands' pens, 3× | 42 / 86 ms | 15 / 36 ms |
@@ -451,6 +495,13 @@ Shattered Lands' fountain fight 211 for the blinking outline. A page that
 differs in a quarter of its pixels or more is another view (a fade, the game
 half way to a new camera): no marks then. The pointer has its own layer and
 never enters this comparison.
+
+The hour is no mark either (2026-12-30). When the light of the day changes, the game puts a new color table in and repaints its page piece by
+piece, up to a second long, while the passes draw the whole map in the new light at once. The pieces not repainted yet were taken for marks: dark or
+light rectangles over walls and ground, in both games. `runtime/wide_hours.h` now keeps the last four tables gone by (`hours_turn`), and
+`take_overlay` passes over a dot that is the map's number as one of them painted it (`hours_gone`). A table is forgotten once it explains fewer than 16 dots of a
+comparison (`hours_looked`), so a real mark is not hidden for long. `DS_WIDE_HOURS=0` is the way before, and `old=` in the `[wide-centre]` line of
+`DS_WIDE_STATS=1` counts the dots passed over. Test: `tests/wide_hours.c`.
 
 A blow's burst isn't left to the comparison (2026-12-30). A dot of it with the number that stands there already was no mark, and
 neither was one that `soft_only` takes for the shade, dust or night light of what stands there. By night that is up to 144 of the 256

@@ -17,6 +17,9 @@ static char speech_text[2048], choices[5][52], reply_title[52];
 /* (the middle row of each of the game's own reply lines, in its picture, at the last drawing) */
 static int reply_rows[6], reply_row_count;
 static unsigned nchoices;
+static unsigned speeches,answered;      /* speeches begun, and the one the replies on show belong to */
+static unsigned reply_count;            /* the game's replies when last read, */
+static uint64_t reply_count_since;      /*   and since when there are so many */
 static unsigned replies_window;     /* the reply box up at the last look, 0 for none */
 static int fresh_speech=1;
 typedef struct { unsigned id; PanelRect box; } Window;
@@ -551,7 +554,7 @@ enum { MENU_WINDOW=10500, OPTIONS_WINDOW=16500 };   /* the game menu; the option
 static uint64_t menu_seen;                          /* when it was last found open */
 uint64_t wide_menu_seen(void) { return menu_seen; }
 static PanelRect menu_box;                          /* the menu's, while the game's screen still has it drawn */
-enum { LOOK_WINDOW=3020, LOOK_SIZE=700 };
+enum { MAP_WINDOW=3001, MAP_WINDOW_WAKE=19501, LOOK_WINDOW=3020, LOOK_SIZE=700 };
 static char look_text[LOOK_SIZE],look_details[LOOK_SIZE];
 
 /* The Loader sends a summary followed by sentences about defences and
@@ -609,6 +612,7 @@ static void read_look(CPU *cpu,unsigned ds,int ravager)
     /* DSCLOG and DSCLOG2 keep the longer description for the dialogue
      * after Look closes. Only use a completed reply for this target. */
     char armour[16]="";
+    int met=-1;
     if (mem_read16(cpu,hdr,154)!=who || mem_read16(cpu,hdr,150)!=mem_read16(cpu,hdr,152)) return;
     unsigned tail=mem_read16(cpu,hdr,1834), full=mem_read16(cpu,hdr,158);
     unsigned at=tail*16+full;
@@ -617,14 +621,18 @@ static void read_look(CPU *cpu,unsigned ds,int ravager)
         return;
     }
     /* Ordinary enemies only get a short reply. Preserve the Loader's
-     * counted AC when moving its HP and THAC0 rows into the summary. */
+     * counted AC when moving its HP and THAC0 rows into the summary, and
+     * the magic resistance that spells meet (mod issue 1961): its first line,
+     * after a 1, none when it is 0. The sheet's leaves out an amulet. */
     unsigned base=hdr*16-mem_read16(cpu,hdr,20),short_off=mem_read16(cpu,hdr,156);
     if (short_off && base<MEM_SIZE && base+short_off+80<=MEM_SIZE) {
         const char *line=(const char *)cpu->mem+base+short_off;
         const char *ac=memchr(line,0,80)?strstr(line," AC"):NULL;
         int score;
-        if (ac && sscanf(ac," AC%4d",&score)==1)
+        if (ac && sscanf(ac," AC%4d",&score)==1) {
             snprintf(armour,sizeof armour,"AC %d\n",score);
+            if (*line!=1 || sscanf(line+1,"MR%4d",&met)!=1) met=0;
+        }
     }
 
     unsigned creatures=mem_read32(cpu,ds,ravager?0x19c9:0x1665);
@@ -641,11 +649,12 @@ static void read_look(CPU *cpu,unsigned ds,int ravager)
     static const char *alignment[]={"","Lawful good","Lawful neutral","Lawful evil",
         "Neutral good","True neutral","Neutral evil","Chaotic good","Chaotic neutral","Chaotic evil"};
     unsigned al=s[ravager?0x14:0x1a];
-    unsigned mr=s[ravager?0x23:0x29];
+    unsigned mr=met<0?s[ravager?0x23:0x29]:(unsigned)met;
     char resistance[16]="";
     if (mr) snprintf(resistance,sizeof resistance,"\nMR %u%%",mr);
-    snprintf(look_text,sizeof look_text,"HP %d/%d\n%sTHAC0 %d%s%s%s",
-             (int16_t)(c[0]+256*c[1]),(int16_t)(s[8]+256*s[9]),armour,(int8_t)c[ravager?0x16:0x1f],
+    int hp=(int16_t)(c[0]+256*c[1]),most=(int16_t)(s[8]+256*s[9]);
+    /* Some creatures start with more than their sheet's most: "21/10". The Loader's own lines say 21/21. */
+    snprintf(look_text,sizeof look_text,"HP %d/%d\n%sTHAC0 %d%s%s%s",hp,most>hp?most:hp,armour,(int8_t)c[ravager?0x16:0x1f],
              resistance,al && al<=9?"\n":"",al<=9?alignment[al]:"");
 }
 
@@ -840,8 +849,19 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
     unsigned n=mem_read16(cpu,ds,head-2);
     Window w={0},parent={0};
     if (n<1 || n>64 || !get_window(cpu,ptr,&w,&ptr)) { replies_window=0; return; }
+    unsigned parent_ptr=ptr;
+    if (n>1 && !get_window(cpu,ptr,&parent,&ptr)) { replies_window=0; return; }
+    /* (the speech's box is put before its replies' for the moment its words are drawn: both are still up. Taken for a
+     * speech alone, the replies went, and came back a second later as a box that waits to be drawn) */
+    if (speaker(w.id) && replies(parent.id)) {
+        Window speech=w;
+        w=parent; parent=speech;
+        top_ptr=parent_ptr;
+    }
     if (!replies(w.id)) replies_window=0;
-    if (n>1 && !get_window(cpu,ptr,&parent,&ptr)) return;
+    /* (a window's way out: the games put the map's before it on their list, and then take it off. The whole screen was taken
+     * for a window in that moment, and the map's menu button stood bright over the dimmed map) */
+    if (n>1 && w.id==(ravager?MAP_WINDOW_WAKE:MAP_WINDOW)) { replies_window=0; return; }
     int bare=bare_replies(&w,&parent,n);
     if (speaker(w.id) || (replies(w.id) && speaker(parent.id)) || bare) {
         if (!conversation_art_load(ravager,g_game->tsr_cs!=0)) return;
@@ -854,7 +874,8 @@ void wide_screens_read(CPU *cpu, unsigned ds, int ravager, int screen)
             unsigned first=mem_read8(cpu,ds,at), count=mem_read8(cpu,ds,at+1);
             /* (a reply picked: the game's list is empty at once, and its box can stay up with the replies in it, as when a
              * script ends there. They were the game's own, in other letters: ours stay) */
-            if (count || replies_window!=top_ptr) nchoices=0;
+            if (count || replies_window!=top_ptr) { nchoices=0; answered=speeches; }
+            if (count!=reply_count) { reply_count=count; reply_count_since=host_us(); }
             replies_window=top_ptr;
             if (count<=10 && first<count) {
                 read_menu_line(cpu,ds,at+2,reply_title);
@@ -937,12 +958,40 @@ int wide_screen_word(CPU *cpu,unsigned ds,int ravager,int word)
 }
 
 int wide_screen_inventory(void) { return top_id==INVENTORY_WINDOW; }
+/* A talk's box is up. */
+int wide_screen_talk(void) { return layout.count && (speaker(top_id) || replies(top_id)); }
+/* The answer's words are in and its replies aren't: the last ones stood under it for a moment (issue 513). The canvas is
+ * kept till the script has listed the new ones, one by one, 0.3 s at most: a script that ends there leaves the
+ * last ones up. NOW: host_us(). */
+enum { ANSWER_US=300000, REPLIES_LISTED_US=50000 };
+int wide_screen_answering(uint64_t now)
+{
+    static uint64_t since;
+    static int waits;
+    int old=replies(top_id) && nchoices && answered!=speeches;
+    if (old && !waits) { waits=1; since=now; }
+    if (!old && (!replies(top_id) || now-reply_count_since>=REPLIES_LISTED_US)) waits=0;
+    return waits && now-since<ANSWER_US;
+}
 /* A talk's boxes or the inventory are in the game's list, and not drawn yet (a tenth of a second and more on a slow
  * computer). NOW: host_us(). */
 int wide_screen_filling(const uint8_t *live, uint64_t now)
 {
     static WindowFill fill;
     return window_filling(&fill,live,own_boxes,layout.count ? own_box_count : 0,now);
+}
+/* A window over another one was closed, and what it drew is still there. NOW: host_us(). */
+int wide_screen_lifting(const uint8_t *live, uint64_t now)
+{
+    static WindowLift lift;
+    WindowStack stack=windows;
+    if (base_id) {          /* (over the inventory: a shop's question, INFO's list, the item's box) */
+        stack.count=0;
+        for (unsigned i=0;i<overlays.count && stack.count<WINDOW_STACK-2;i++) stack.boxes[stack.count++]=overlays.boxes[i];
+        if (base_id==ITEM_WINDOW) stack.boxes[stack.count++]=item_box;
+        stack.boxes[stack.count++]=(PanelRect){0,0,320,200};
+    }
+    return window_lifting(&lift,live,&stack,now);
 }
 int wide_screen_open(void) { return layout.count!=0; }
 int wide_screen_plain(void) { return windows.count!=0 && !look_box.w; }
@@ -2290,7 +2339,7 @@ void wide_screen_text(CPU *c,int kind)
         return;
     }
     size_t used=fresh_speech?0:strlen(speech_text);
-    if (!used) speech_page=0;
+    if (!used) { speech_page=0; speeches++; }
     append_piece(speech_text+used,sizeof speech_text-used,s,len);
     last_piece=host_us();
     fresh_speech=0;

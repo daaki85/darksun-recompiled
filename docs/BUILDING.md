@@ -9,17 +9,39 @@ out of git.
 
 ## The steps
 
-- **The games:** a source build needs *Shattered Lands* in `game/ds1`. *Wake of the Ravager* in
-  `game/ds2` is optional, and brings the party transfer with it.
-- **The tools:** Python 3, GCC with its C++ compiler (or MinGW-w64 for Windows), CMake 3.20 or later,
-  Ninja and SDL2, NASM for the Obsidian Edition's helpers, and innoextract to unpack a GOG installer.
+**What you need to build one game:**
+
+- *Shattered Lands* in `game/ds1`. *Wake of the Ravager* in `game/ds2` is optional, and brings the party transfer with it.
+- Python 3, GCC with its C++ compiler (or MinGW-w64 for Windows), CMake 3.20 or later, Ninja and SDL2.
+- innoextract, only to unpack a GOG installer. NASM, only for the Obsidian Edition's helpers.
+
+[The regression suite](#the-regression-suite) needs more: both games, the mod and Pillow.
+
+### Get the source
 
 ```sh
 git clone --recursive https://github.com/daaki85/darksun-recompiled
 cd darksun-recompiled
 mkdir -p game
-# the game: innoextract the GOG installer, or copy an installed game folder
+```
+
+### Get the game, one of two ways
+
+**Copy an installed game.** Copy the whole folder with `DSUN.EXE` in it, and name the copy `game/ds1`:
+
+```sh
+cp -r "/path/to/Dark Sun Shattered Lands" game/ds1
+```
+
+**Or unpack GOG's installer:**
+
+```sh
 innoextract -s -d game/ds1 setup_dark_sun_shattered_lands_1.1_cs_\(28043\).exe
+```
+
+### Build and start it
+
+```sh
 tools/build_all.sh                      # every game folder present; with the mod: tools/build_all.sh <mod>/obsidian-edition
 ./build/cmake/dsun                      # finds game/ds1 (and game/ds2) itself
 ```
@@ -27,7 +49,10 @@ tools/build_all.sh                      # every game folder present; with the mo
 `tools/build_all.sh` copies the starting saves into the game's folder (innoextract leaves
 them in `__support/save`; the game quits as it starts without them), applies this project's fixes to pcrecomp
 (`tools/apply_patches.sh`), and builds each game folder present (and the mod's build with the
-mod's folder as its argument). For one game, by hand, those steps are:
+mod's folder as its argument).
+
+### The same by hand, for one game
+
 
 ```sh
 tools/apply_patches.sh        # this project's fixes to pcrecomp (patches/pcrecomp)
@@ -53,7 +78,9 @@ private repository of GOG installers, read with the secret `INSTALL_FILES_TOKEN`
 fine-grained token that can only read that repository's contents) and unpacked by
 `tools/ci_games.sh`; nothing made from them goes into an artifact.
 
-**Wake of the Ravager** goes through the same steps with `game/ds2` and
+## Wake of the Ravager
+
+The sequel goes through the same steps with `game/ds2` and
 `build/ds2` (its starting saves too: `cp -n game/ds2/__support/save/* game/ds2/`), plus its command line and its CD: GOG starts it as `DSUN -W0 -L`,
 and its data CD is `game.gog`, a raw MODE2/2352 track (2,048 data bytes at
 offset 24 of each 2,352-byte sector). The program unpacks it into
@@ -72,7 +99,9 @@ address, and its run ended well (exit code 0). A run that fails and finds no new
 could not start, or fell over) stops it with 1, since such a run has no miss in its log either. Rounds
 that each found a new address, the last of them too (6, or `ROUNDS`), end it with 2: run it again.
 
-**The character transfer utility** (`CHARTRAN.EXE`, in Wake of the Ravager's
+## The character transfer utility
+
+The utility (`CHARTRAN.EXE`, in Wake of the Ravager's
 folder, which carries a Shattered Lands party into the sequel's roster) is
 built in as a third program, tag `ct`. It is LZEXE-packed; `tools/unlzexe.py`
 unpacks it, and `build_image.py` takes the plain program (no overlays: its
@@ -95,7 +124,16 @@ party, which the program passes on. It needs a Shattered Lands save in `game/ds1
 suite's is `tests/ref/arena.sav`, put there as `SAVE02.SAV`): with none the utility ends with 0, having
 written nothing, and the run is no clean round.
 
-**The regression suite** needs Python 3.11 or later (its cases are read with `tomllib`) and Pillow (the
+## The regression suite
+
+To check one game after a build, name one case. This one plays the intro of *Shattered Lands*. It needs that game's build, Python 3.11
+or later and Pillow:
+
+```sh
+python3 tests/run.py intro
+```
+
+The whole suite also needs *Wake of the Ravager* and both games built with the mod. The suite needs Python 3.11 or later (its cases are read with `tomllib`) and Pillow (the
 screenshot checks): `python3 -m pip install Pillow`, or your system's package (`python3-pil` on
 Debian and Ubuntu, as CI installs it). Each case plays in its own copy of the game folders, so the
 saves, rosters and other files in `game/` are left as they were, even when a case fails:
@@ -108,7 +146,9 @@ The mod's cases need its `obsidian-edition` folder: name it in `DS_MOD` (the def
 `../daaki85/darksun-obsidian-edition/obsidian-edition`). `DS_TEST_JOBS=4` is the same as `-j 4`, and `--part 2/3` runs the
 second of three parts, as the workflow's machines share the suite.
 
-**One program, both games.** CMake builds every game whose `build/<tag>/gen`
+## One program, both games
+
+CMake builds every game whose `build/<tag>/gen`
 exists into the one `dsun` (the list is `GAME_BUILDS`; each game's symbols
 carry its tag, `ds1_`, `ds1o_` and `ds2o_` (the mod's builds), `ds2_` or `ct_`). The program recognises a game folder by
 the size of its `DSUN.EXE`: `--game <folder>` names one; without it, the program looks in the
@@ -118,7 +158,9 @@ both games are found (with the mod found, two: the mod Loader's and SSI's) (`DS_
 `build/<tag>` beside the current folder or the program. (The players' way, a module `tools/build_game.py` made, is
 loaded only from `build/<tag>` beside the program, from the checkout the program was built in, or from the `--data` folder.)
 
-**The Obsidian Edition mod.** `tools/build_mod.sh <mod>/obsidian-edition`
+## The Obsidian Edition mod
+
+`tools/build_mod.sh <mod>/obsidian-edition`
 builds Shattered Lands with the mod's patched EXE and its resident helper
 into `build/ds1o`, a fourth entry in the one `dsun` (see DESIGN.md,
 "The mod"); `dsun --mod <mod>/obsidian-edition` runs it (or `--game
@@ -131,7 +173,9 @@ instead of DOSBox when the program is unzipped into or beside the mod's
 folder, or named once with `dsloader launch --recompiled <path to dsun>`,
 and attaches its dice log and window to it.
 
-**Releases** carry this project's code and the free tools it builds with, and none of the games:
+## Releases
+
+Releases carry this project's code and the free tools it builds with, and none of the games:
 `tools/setup_mingw_sdl.sh` and `tools/setup_builder_tools.sh` once (TinyCC, NASM and Python for
 Windows, every download checked against a SHA-256; `PYTHON_TAR=<archive>` gives Python's archive
 yourself, and `build/builder-tools/python.stamp` remakes the folder when the version or archive changes; the GCC the zip also carries is made on Windows by the workflow, `tools/pack_gcc.sh`), then `tools/package_release.sh` makes `build/release/darksun-recompiled-windows-x64.zip`:
@@ -142,7 +186,9 @@ the commit `packaging/obsidian-edition.txt` names; `MOD_REPO=<local clone>` take
 builds that zip on each pull request and push to `main`, with no game anywhere near it, except a
 change to documents alone ([RELEASE.md](RELEASE.md#the-checks)).
 
-**Linux releases** are the same folder as a tarball and an AppImage. On Ubuntu 22.04,
+### Linux
+
+The Linux downloads are the same folder as a tarball and an AppImage. On Ubuntu 22.04,
 `tools/setup_builder_tools_linux.sh` once fetches Python 3 (python-build-standalone, trimmed),
 builds TinyCC and SDL2 from source (install `libsdl2-dev` first, for the headers), copies the system's NASM (install `nasm` first) and fetches the pinned appimagetool and type 2 runtime;
 `tools/pack_gcc_linux.sh build/builder-tools/linux/gcc` (the workflow's `gcc-pack-linux` job, or
@@ -151,10 +197,14 @@ run on Ubuntu 22.04) cuts down Ubuntu's GCC; then `tools/package_linux.sh` makes
 `tools/linux_release_startup.sh` and `tools/linux_release_build.sh` are the smoke checks the
 workflow runs in minimal Ubuntu and Fedora containers.
 
-**Windows, with the games built in** (a private test build; cross-built from Linux): `tools/setup_mingw_sdl.sh` once, then
+### Windows, with the games built in
+
+This is a private test build, cross-built from Linux: `tools/setup_mingw_sdl.sh` once, then
 `tools/package_windows.sh` makes `build/darksun-recompiled-windows-x64.zip`
 with `dsun.exe` and `SDL2.dll`. The translated code is the same; only the
 runtime is compiled for Windows.
+
+## A scripted run
 
 `--headless --seconds 20 --shots build/shots` runs it without a window and
 saves the screen once a second; `--input "3:key=ESC 5:click=160,100"`

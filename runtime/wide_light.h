@@ -61,19 +61,6 @@ static inline void light_keeps(LightRows *l)
     memcpy(l->keeps + 512, l->keeps, 256);
 }
 
-/* The palette and the hour the rows are asked for next. */
-static inline void light_use(LightRows *l, const uint32_t pal[LIGHT_COLORS], const float hour[3], int sequel, int cool)
-{
-    if (l->stamp && !memcmp(l->pal, pal, sizeof l->pal) && !memcmp(l->hour, hour, sizeof l->hour) &&
-        l->sequel == sequel && l->cool == cool) return;
-    memcpy(l->pal, pal, sizeof l->pal);
-    memcpy(l->hour, hour, sizeof l->hour);
-    l->sequel = sequel;
-    l->cool = cool;
-    light_keeps(l);
-    if (!++l->stamp) { memset(l->made, 0, sizeof l->made); l->stamp = 1; }
-}
-
 /* A light's three bands (nighttint.light_tables): how far from the hour's light to the light's own color, and that color. A code's
  * steps run from the hour (0) over the edge's band and the middle's to the core's (63), so the flat rings become one fall. */
 enum { LIGHT_EDGE = 20, LIGHT_MIDDLE = 42, LIGHT_CORE = 63 };
@@ -116,6 +103,42 @@ static inline uint32_t light_color(uint32_t color, const float light[3])
     return out;
 }
 
+/* Number I's color in CODE's light, which is LIGHT. */
+static inline uint32_t light_one(const LightRows *l, int i, int code, const float light[3])
+{
+    return l->keeps[i] == 1 || (l->keeps[i] == 2 && code < LIGHT_DARK) ? l->pal[i] : light_color(l->pal[i], light);
+}
+
+/* The palette and the hour the rows are asked for next. */
+enum { LIGHT_FEW = 64 };
+static inline void light_use(LightRows *l, const uint32_t pal[LIGHT_COLORS], const float hour[3], int sequel, int cool)
+{
+    int same = l->stamp && !memcmp(l->hour, hour, sizeof l->hour) && l->sequel == sequel && l->cool == cool;
+    if (same && !memcmp(l->pal, pal, sizeof l->pal)) return;
+    uint8_t kept[LIGHT_COLORS];
+    int changed[LIGHT_FEW], n = 0;
+    memcpy(kept, l->keeps, sizeof kept);
+    for (int i = 0; same && i < LIGHT_COLORS; i++) if (l->pal[i] != pal[i]) {
+        if (n == LIGHT_FEW) same = 0; else changed[n++] = i;
+    }
+    memcpy(l->pal, pal, sizeof l->pal);
+    memcpy(l->hour, hour, sizeof l->hour);
+    l->sequel = sequel;
+    l->cool = cool;
+    light_keeps(l);
+    if (same && !memcmp(kept, l->keeps, sizeof kept)) {
+        /* (a few numbers the games run through the palette, water and embers, some ten times a second: the rows keep the rest) */
+        for (int code = 0; code < LIGHT_CODES; code++) {
+            if (l->made[code] != l->stamp) continue;
+            float light[3];
+            light_of(l, code, light);
+            for (int k = 0; k < n; k++) l->row[code][changed[k]] = light_one(l, changed[k], code, light);
+        }
+        return;
+    }
+    if (!++l->stamp) { memset(l->made, 0, sizeof l->made); l->stamp = 1; }
+}
+
 /* The colors as they stand in CODE's light. */
 static inline const uint32_t *light_row(LightRows *l, int code)
 {
@@ -124,7 +147,7 @@ static inline const uint32_t *light_row(LightRows *l, int code)
     float light[3];
     light_of(l, code, light);
     for (int i = 0; i < LIGHT_COLORS; i++)
-        row[i] = l->keeps[i] == 1 || (l->keeps[i] == 2 && code < LIGHT_DARK) ? l->pal[i] : light_color(l->pal[i], light);
+        row[i] = light_one(l, i, code, light);
     l->made[code] = l->stamp;
     return row;
 }

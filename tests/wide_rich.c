@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { AREA = 0x29, POOL = 171, SAND = 10, WATER = 20, LAVA = 230, LAVA_2 = 231, FLAME = 244, MAP_W = 128, MAP_H = 98, MOST = 1 << 17 };
+enum { AREA = 0x29, POOL = 171, SAND = 10, WATER = 20, LAVA = 230, LAVA_2 = 231, FLAME = 244, BLOCK = 30, MAP_W = 128, MAP_H = 98, MOST = 1 << 17 };
 static uint8_t file[MOST];
 static size_t used;
 static struct { char kind[5]; unsigned id, at, n; } chunks[16];
@@ -49,16 +49,19 @@ int main(void)
     memset(tiles, 1, MAP_W*MAP_H);
     for (int y = 10; y < 40; y++) for (int x = 10; x < 40; x++) tiles[y*MAP_W+x] = POOL;
     for (int y = 10; y < 40; y++) for (int x = 60; x < 90; x++) tiles[y*MAP_W+x] = 2;
-    static const uint8_t used_colors[][4] = {{SAND, 45, 36, 24}, {WATER, 10, 24, 30}, {LAVA, 55, 20, 0}, {LAVA_2, 60, 30, 2}, {FLAME, 63, 40, 5}};
-    for (int i = 0; i < 5; i++) {
+    static const uint8_t used_colors[][4] = {{SAND, 45, 36, 24}, {WATER, 10, 24, 30}, {LAVA, 55, 20, 0}, {LAVA_2, 60, 30, 2}, {FLAME, 63, 40, 5}, {BLOCK, 20, 20, 50}};
+    for (int i = 0; i < 6; i++) {
         memcpy(pal + 3*used_colors[i][0], used_colors[i]+1, 3);
         colors[used_colors[i][0]] = 0xFF000000 | (uint32_t)used_colors[i][1]*4 << 16 | (uint32_t)used_colors[i][2]*4 << 8 | (uint32_t)used_colors[i][3]*4;
     }
     picture("TILE", 1, 16, 16, SAND); picture("TILE", 2, 16, 16, LAVA); picture("TILE", POOL, 16, 16, WATER);
+    picture("BMP ", 900, 40, 40, BLOCK);
     picture("BMP ", 140, 12, 12, FLAME);                                /* (one that burns) */
-    uint8_t *thing = add("ETAB", AREA, 8), *object = add("OJFF", 2000, 14);
+    uint8_t *thing = add("ETAB", AREA, 16), *object = add("OJFF", 2000, 14), *block = add("OJFF", 2001, 14);
     two(thing, 1600); two(thing+2, 800); two(thing+6, 2000);
     two(object+12, 140);
+    two(thing+8, 400); two(thing+10, 1300); two(thing+14, 2001);
+    two(block+12, 900);
     size_t at = used;
     four(file+12, (unsigned)at);
     two(file+at+8, (unsigned)count);
@@ -93,6 +96,24 @@ int main(void)
     assert(m->like[LAVA_2] && rich_color(m, 1200, 400, LAVA_2, colors[LAVA_2], 0) != colors[LAVA_2]);
     /* a fire lights the ground by day; by night the map's own lights do */
     assert(part(rich_color(m, 1606, 816, SAND, colors[SAND], 256), 0) > part(rich_color(m, 1606, 816, SAND, colors[SAND], 0), 0) + 8);
+    /* the ground to the lower right of a thing is in its shade while it stands, and not once the ground is seen where it stood;
+     * a passer-by before it changes nothing */
+    enum { BX = 400, BY = 1300, BW = 40, BH = 40 };
+    int from_it = 0, was_shaded = 0;
+    for (int step = 0; step < 4; step++) {
+        static const uint8_t there[] = {BLOCK, 99, SAND, BLOCK};
+        for (int y = BY; y < BY+BH; y++) for (int x = BX; x < BX+BW; x++) rich_color(m, x, y, there[step], colors[there[step]], 256);
+        /* (each dot that turns is counted once, for the colors kept in its shade: wide_shown.h) */
+        assert(m->turns == (step < 2 ? 0 : (unsigned)(step-1)*BW*BH));
+        int bright = 0;
+        for (int y = BY+10; y < BY+30; y++) bright += (int)part(rich_color(m, BX+BW+2, y, SAND, colors[SAND], 256), 0);
+        if (!step) was_shaded = bright;
+        else if (step == 2) from_it = bright - was_shaded;
+        else assert(bright == was_shaded);
+    }
+    assert(from_it > 20*8);
+    /* (and the ground it stood on is as light as that beside it) */
+    assert(abs((int)part(rich_color(m, BX+BW-3, BY+20, SAND, colors[SAND], 256), 0) - (int)part(rich_color(m, BX+BW+30, BY+20, SAND, colors[SAND], 256), 0)) < 12);
     /* what isn't in the area's file stays as it is: a person, a dot off the map, no dot */
     assert(rich_color(m, 400, 1200, 99, 0xFF123456, 256) == 0xFF123456);
     assert(rich_color(m, -1, 5, SAND, colors[SAND], 256) == colors[SAND] && rich_color(m, 5, RICH_H, SAND, colors[SAND], 256) == colors[SAND]);

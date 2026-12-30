@@ -65,12 +65,27 @@ static void check(int rav)
     /* A short Loader reply contains the counted AC, even when compressed. */
     memory[0xc0100]=0;
     mem_write16(&cpu,hdr,156,0x900);
+    /* Its first line is the magic resistance that spells meet, an amulet's 15 with the sheet's 30 (mod issue 1961);
+     * with none, Lower Resistance took it all. */
+    strcpy((char *)memory+hdr*16+0x900,"\001MR 45|HP27/45 AC-3|THAC0 -2 AL CE");
+    read_look(&cpu,ds,rav);
+    assert(!strcmp(look_text,"HP 27/45\nAC -3\nTHAC0 -2\nMR 45%\nChaotic evil") && !*look_details);
+    strcpy((char *)memory+hdr*16+0x900,"\001MR100|HP27/45 AC-3|THAC0 -2 AL CE");
+    read_look(&cpu,ds,rav);
+    assert(strstr(look_text,"\nMR 100%\n"));
     strcpy((char *)memory+hdr*16+0x900,"HP27/45 AC-3|THAC0 -2 AL CE");
     read_look(&cpu,ds,rav);
-    assert(!strcmp(look_text,"HP 27/45\nAC -3\nTHAC0 -2\nMR 30%\nChaotic evil") && !*look_details);
+    assert(!strcmp(look_text,"HP 27/45\nAC -3\nTHAC0 -2\nChaotic evil"));
     memory[sheet+(rav?0x23:0x29)]=0;
     read_look(&cpu,ds,rav);
     assert(!strcmp(look_text,"HP 27/45\nAC -3\nTHAC0 -2\nChaotic evil"));
+    /* A sheet whose maximum is below the hit points the creature has (Dhukkar in Tyr: 10, and 21 on it):
+     * the maximum the log's line gives, the greater of the two. */
+    memory[sheet+8]=10;
+    read_look(&cpu,ds,rav);
+    assert(!strcmp(look_text,"HP 27/27\nAC -3\nTHAC0 -2\nChaotic evil"));
+    memory[sheet+8]=45;
+    read_look(&cpu,ds,rav);
     char short_text[LOOK_SIZE];
     strcpy(short_text,look_text);
     look_description("Example: HP 27/45, AC -3, THAC0 -2, magic resistance 0 pct, chaotic evil. Immune to cold.");

@@ -34,8 +34,8 @@ BUTTONS = {
 # Not in the table of what is sent (the sticks, the left trigger, the D-pad as it walks): tests/pad.c plays them.
 MOVED = {'L stick', 'R stick', 'D-pad', 'LT'}
 # The manual's names where they aren't those.
-MANUAL = {'Left stick, right stick pressed': 'LS, RS', 'D-pad up, right, left, down': 'Up, Right, Left, Down',
-          'Left stick pressed': 'LS',
+MANUAL = {'Left stick pressed': 'LS', 'Right stick pressed': 'RS', 'left stick pressed': 'LS',
+          'D-pad up': 'Up', 'D-pad right': 'Right', 'D-pad left': 'Left', 'D-pad down': 'Down',
           'Left stick': 'L stick', 'Right stick': 'R stick', 'LT held': 'LT'}
 # The mod's sections: where, and whether the right trigger is held.
 SECTIONS = {'ON THE MAP': ('map', 0), 'HOLD RT AND PRESS': ('map', 1), 'IN A FIGHT': ('fight', 0),
@@ -71,10 +71,10 @@ def manual():
     out = {}
     for held, (rows, places) in enumerate(zip(tables, (('map', 'fight', 'window'), ('map', 'fight')))):
         for buttons, *cells in rows:
+            assert buttons.startswith('RT + ') == bool(held), buttons
+            buttons = buttons.removeprefix('RT + ')
             for i, where in enumerate(places):
-                if cells[i].startswith('the same'):
-                    cells[i] = cells[i - 1] + cells[i]
-                if cells[i]:
+                if cells[i] != '-':    # (nothing the player needs there)
                     out.setdefault((where, held), []).append((MANUAL.get(buttons, buttons), cells[i]))
     return out
 

@@ -6,6 +6,7 @@
 #include "conversation_art.h"
 #include "wide_creation.h"
 #include "wide_zoom.h"
+#include "wide_hours.h"
 #include "wide_copy.h"
 #include "wide_pointer.h"
 #include "wide_windows.h"
@@ -16,6 +17,7 @@
 #include "wide_light.h"
 #include "wide_glow.h"
 #include "wide_lift.h"
+#include "wide_shown.h"
 #include "wide_rich.h"               /* (richer colors: DS_WIDE_RICH=0 without) */
 #include "own_colors.h"
 #include "paints.h"
@@ -70,10 +72,18 @@ static int light_on = 1, light_cool, before_lit;
 static GlowDot glow[WIDE_H][WIDE_W], before_glow[WIDE_H][WIDE_W];
 static int glow_on = 1, glowing, before_glowing;
 static float glow_light = 1, glow_halo = 1, glow_reach = 1;
+/* The colors the map's dots were last shown in (wide_shown.h). DS_WIDE_SHOWN=0: each worked out anew for every picture, as before;
+ * DS_WIDE_CHECK_SHOWN=1: worked out as well, and the two compared. */
+static Shown shown_dots;
+static int shown_on = 1, check_shown;
+static unsigned shown_wrong, shown_asked, shown_made;
+static uint32_t map_made = 1;               /* (the map's redraws so far: every change of its dots is made in one) */
 static LightRows light_rows[2];             /* (the picture's palette, and the map's own behind a window) */
 static int night, retained;
-enum { NIGHT_BANDS = 6 };
+enum { NIGHT_BANDS = HOURS_BANDS };
 static uint8_t night_bands[NIGHT_BANDS][256];   /* (the helper's tables of the hour and its lights) */
+static Hours hours;                         /* (those the game's page may still show. DS_WIDE_HOURS=0: not looked at) */
+static int hours_on = 1;
 enum { WIDE_SCROLL_EDGE = 12 };   /* (canvas pixels: the window's edge that scrolls the map) */
 enum { GAME_EDGE = 3 };           /* (the game's own screen's outer columns and rows, kept from its pointer) */
 static int centre_from_pass;    /* (hold_centre_till_flip) */
@@ -114,7 +124,7 @@ static uint32_t before_shown[WIDE_H][WIDE_W];
 static uint8_t before_visible[WIDE_H][WIDE_W];
 static int before_ready;
 static int before_left, before_top;         /* (where in the area it was) */
-static const RichMap *sheet;                /* (the area's richer colors, wide_rich.h; NULL: none, or not worked out yet) */
+static RichMap *sheet;                      /* (the area's richer colors, wide_rich.h; NULL: none, or not worked out yet) */
 static unsigned sheet_fires;                /* (how much of the light of fires, of 256) */
 static unsigned sheet_share = 256;          /* (how much of them shows, of 256: they come in softly over a map already seen) */
 /* The figures that move while they stand glide from step to step (wide_ease.h). DS_WIDE_EASE=0 shows each step at once. */
@@ -208,7 +218,8 @@ void wide_store_scope(int on)
 
 /* Whether a tick may draw the map now. */
 static int pass_resting(void);
-static int tick_may_draw(void) { return bios_game_level() && !store_depth && !pass_resting(); }
+static int area_loaded(CPU *cpu);
+static int tick_may_draw(void) { return bios_game_level() && !store_depth && !pass_resting() && area_loaded(g_cpu); }
 
 static _Thread_local unsigned sampled_sequence;
 
@@ -349,8 +360,13 @@ void wide_init(void)
     soft_steps(ravager);
     const char *rich = getenv("DS_WIDE_RICH");
     if (soft_on && !(rich && !strcmp(rich, "0"))) rich_start(ravager);
+    const char *keeps_shown = getenv("DS_WIDE_SHOWN");
+    shown_on = !keeps_shown || atoi(keeps_shown);
+    check_shown = getenv("DS_WIDE_CHECK_SHOWN") != NULL;
     const char *glide = getenv("DS_WIDE_GLIDE");
     glide_on = !(glide && !strcmp(glide, "0"));
+    const char *steps = getenv("DS_WIDE_HOURS");
+    hours_on = !(steps && !strcmp(steps, "0"));
     const char *keeps = getenv("DS_WIDE_KEPT");
     kept_map.on = keeps ? atoi(keeps) : 1;    /* (2: a check's, nothing forgotten: it must find figures left behind) */
     const char *ease = getenv("DS_WIDE_EASE");
@@ -422,6 +438,15 @@ static void start_pass(CPU *cpu, int x, int y)
     pass_count++;
     pass_began = host_us();
     pass_began_own = host_thread_us();
+}
+
+/* Whether the game has an area to draw. The games' floor routine returns at once without one: after QUIT the games put the area
+ * away and then fade its last picture out for two seconds. A pass drew nothing there, so every page of the wide map was the same
+ * picture of the game's page, side by side (issue 506). */
+enum { AREA_LOADED = 0x2F44, AREA_LOADED_WAKE = 0x29EA };       /* (a word, and a byte) */
+static int area_loaded(CPU *cpu)
+{
+    return ravager ? mem_read8(cpu, ds, AREA_LOADED_WAKE) : mem_read16(cpu, ds, AREA_LOADED);
 }
 
 /* The game's things as CPU's memory has them (wide_things.c reads them). */
@@ -927,7 +952,7 @@ static void take_overlay(void)
     static uint8_t shown[64000], tags[64000], burst[64000];
     wide_vga_live(shown, tags);
     wide_vga_live_burst(burst);
-    unsigned different = 0, seen = 0;
+    unsigned different = 0, seen = 0, old = 0;
     for (int i = 0; i < 64000; i++) {
         int cx = i % 320 + inset_x, cy = i / 320 + inset_y;
         overlay[i] = 0;
@@ -938,17 +963,19 @@ static void take_overlay(void)
         /* (a burst is a mark whole: by night so many numbers pass for one another's shade that it had holes, the figure showing through) */
         if (burst[i]) { overlay[i] = 1; overlay_colour[i] = shown[i]; different++; continue; }
         if (shown[i] == (night ? lit[cy][cx] : map.world[cy][cx])) continue;
+        if (hours_on && hours_gone(&hours, marks[cy][cx], map.world[cy][cx], shown[i])) { old++; continue; }
         different++;
         if (soft_on && soft_only(&wide_soft_pairs, marks[cy][cx], map.world[cy][cx], shown[i], night ? night_bands[0] : NULL, NIGHT_BANDS)) continue;
         overlay[i] = 1;
         overlay_colour[i] = shown[i];
     }
+    hours_looked(&hours);
     overlay_valid = different*4 < seen;
     overlay_key = map_key(shown, tags, 0);
     overlay_at = host_us();
     overlay_x = inset_x;
     overlay_y = inset_y;
-    if (stats) fprintf(stderr, "[wide-centre] different=%u of %u%s\n", different, seen, overlay_valid ? "" : " (another view)");
+    if (stats) fprintf(stderr, "[wide-centre] different=%u old=%u of %u%s\n", different, old, seen, overlay_valid ? "" : " (another view)");
     static int dumps;
     static unsigned last_dumped;
     const char *dir = getenv("DS_WIDE_CENTRE_DUMP"), *least = getenv("DS_WIDE_CENTRE_DUMP_MIN");
@@ -1373,6 +1400,7 @@ static void book_reaches(uint8_t radius[][3])
 static void shed_glows(int found, const int *cx, const int *cy, const int *kind, uint8_t radius[][3])
 {
     static const float flame[3] = {1.f, .56f, .20f}, lantern[3] = {1.f, .70f, .34f}, coin[3] = {.42f, .66f, 1.f};
+    static GlowFall falls[KINDS];
     float dark = 1.35f*(1 - (hour.rgb[0] + 2*hour.rgb[1])/3);
     if (!glow_on || dark <= .02f || !found) return;
     if (dark > 1) dark = 1;
@@ -1383,7 +1411,8 @@ static void shed_glows(int found, const int *cx, const int *cy, const int *kind,
         if (k == DARKNESS || (cool && !light_cool)) continue;
         GlowSource s = {radius[k][0]*1.25f*glow_reach, k == 3 ? 12 : 40, .30f*dark*glow_light, .16f*dark*glow_halo, {0, 0, 0}};
         memcpy(s.rgb, cool ? coin : k == 1 ? lantern : flame, sizeof s.rgb);
-        glow_shed(glow[0], WIDE_W, crop_w, crop_h, &s, cx[i], cy[i]);
+        glow_fall(&falls[k], &s);
+        glow_shed(glow[0], WIDE_W, crop_w, crop_h, &falls[k], cx[i], cy[i]);
     }
     for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++)       /* (magical darkness lets no light in) */
         if (light[y][x] >= LIGHT_DARK) memset(&glow[y][x], 0, sizeof glow[y][x]);
@@ -1889,7 +1918,11 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
     if (!setjmp(escape)) {
         drawn = draw_world(cpu, x, y, region, page, tick);
         if (drawn && check_stale) compare_fresh(cpu, page, tick);
-        if (drawn) { light_world(cpu, world_left, world_top); lit_drawn = host_us(); }
+        if (drawn) {
+            light_world(cpu, world_left, world_top);
+            hours_turn(&hours, night ? night_bands[0] : NULL, soft_on ? &wide_soft_pairs : NULL);
+            lit_drawn = host_us();
+        }
         if (ui || (drawn && box_wanted)) { box_known = 0; draw_ui(cpu, x, y, page); if (one_picture) take_status(); }
         box_wanted = 0;
         if (drawn && centre_fresh) take_overlay();   /* (after the interface's layers: they are not marks) */
@@ -1901,6 +1934,7 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
     recomp_enter_ip = enter_ip;
     g_in_int = interrupt_depth;
     g_recomp_tick_budget = budget;
+    map_made++;
     /* A tick's pass that gave up leaves the cache as the last redraw
      * drew it: keep showing it, and draw it all at the next flip. A flip's
      * leaves the map to the plain picture, and the last whole one, if it is
@@ -2330,6 +2364,9 @@ void wide_flip(CPU *cpu)
     SDL_UnlockMutex(lock);
 }
 
+static int shop_painting;           /* (the game is drawing its six goods again: none are known till it is done) */
+static uint64_t shop_redrawn_at;    /* (when it began, 0 once the wide shop is laid out again; see shop_redrawing) */
+
 /* Window activation and guest drawing run on this thread. Publish the
  * resolved handles before handing the game its next mouse event. */
 void wide_sample_windows(CPU *cpu)
@@ -2369,6 +2406,7 @@ void wide_sample_windows(CPU *cpu)
     previous=screen;
     game_lock(__func__);
     wide_screens_read(cpu,ds,ravager,screen);
+    if (!shop_painting) shop_redrawn_at=0;
     SDL_UnlockMutex(lock);
 }
 
@@ -2391,9 +2429,15 @@ int wide_shop_more(void) { return shop_total>SHELF_CAPACITY; }
 
 void wide_shop_close(void)
 {
-    shop_ready=shop_base=have_stock_heads=0;
+    shop_ready=shop_base=have_stock_heads=shop_painting=0;
+    shop_redrawn_at=0;
     shop_action=SHOP_IDLE;
 }
+
+/* The games draw a shop's page again after a sale or a question. Till its goods are read again the wide shop was drawn as an
+ * inventory without one, the game's narrow panel at its right (issue 502): the last canvas stays up, a second at most. */
+enum { SHOP_REDRAW_US = 1000000 };
+static int shop_redrawing(void) { return shop_redrawn_at && host_us() - shop_redrawn_at < SHOP_REDRAW_US; }
 
 unsigned wide_inventory_member(CPU *cpu)
 {
@@ -2587,8 +2631,10 @@ void wide_text_event(CPU *cpu,int kind)
         have_stock_heads=shelf_stock_heads(cpu,ds,ravager,g_game->entry_cs,shop_object,stock_heads);
         next_stock_check=host_us()+100000;
         shop_ready=shop_total=0;
+        shop_painting=1;
+        shop_redrawn_at=host_us();
         memset(&shown,0,sizeof shown);
-    } else if (kind==6 && shop_base) shop_page(cpu);
+    } else if (kind==6 && shop_base) { shop_page(cpu); shop_painting=0; }
     else if (kind==7) shelf_read_quote(cpu,ds,ravager,&shown);
     else if (kind==8) shop_total=mem_read16(cpu,cpu->ss,cpu->bp-2);
     else if (kind==14) walk_beyond(cpu);
@@ -2607,7 +2653,9 @@ void wide_shop_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live)
             if (!f->price[0]) continue;
             PanelRect r=shelf_cell(page->page,i);
             const int zoom=4;
-            for (int y=0;y<18*zoom;y++) for (int x=0;x<20*zoom;x++)
+            /* (the box alone, its 18 columns and 17 rows: the dots round it are the game's own panel, and those over it
+             *  were the shadow of the price above, a violet line over every good from the second row down) */
+            for (int y=zoom;y<18*zoom;y++) for (int x=zoom;x<19*zoom;x++)
                 dst[(r.y+y)*WIDE_OUTPUT_W+r.x+(r.w-20*zoom)/2+x]=palette[own_ink_in(frame,(f->y-18+y/zoom)*320+f->x-10+x/zoom)];
             int scale=3;
             while (scale>1 && conversation_line_width(f->price,scale)>r.w-8) scale--;
@@ -2850,7 +2898,9 @@ static inline uint32_t richer(int x, int y, uint32_t index, uint32_t color, int 
 {
     unsigned number = index & KEY_NUMBER;
     if (!sheet || (night && !full) || (number >= OWN_FIRST && number < LIFT_FIRST) || number >= OWN_ALL) return color;
+    unsigned turns = sheet->turns;
     uint32_t rich = rich_color(sheet, x, y, (uint8_t)number, color, sheet_fires);
+    if (sheet->turns != turns) shown_forget(&shown_dots, x, y, RICH_REACH);     /* (a thing has gone or come: its shade too) */
     return sheet_share == 256 ? rich : color_mix(color, rich, sheet_share);
 }
 
@@ -2871,24 +2921,111 @@ static void use_sheet(void)
     sheet_share = !from || ms >= SOFT_MS ? 256 : (unsigned)(ms*256/SOFT_MS);
 }
 
+/* The color of the map's dot INDEX (dot_number's) at X, Y: in its light if FULL, richer, with the glow on it. DAY: the palette as it is. */
+static inline uint32_t lit_color(int x, int y, uint32_t index, const uint32_t *day, LightRows *rows, int figure, int full)
+{
+    uint32_t color = soft_color(full ? light_row(rows, light[y][x]) : day, index);
+    if (!figure) color = richer(world_left+x, world_top+y, index, color, full);
+    if (!full || !glowing) return color;
+    uint32_t bright = soft_color(day, index);
+    if (!figure) bright = richer(world_left+x, world_top+y, index, bright, full);
+    return glow_color(color, bright, &glow[y][x]);
+}
+
+/* Row Y of the map in the colors all but the game's own marks and the gliding figures have, into OUT: each kept from the picture
+ * before where nothing of it has changed (wide_shown.h; shown_begin comes first). PLAIN: no dot is taken for a figure's. */
+static void shown_line(int y, uint32_t *out, const uint32_t *day, LightRows *rows, int plain, int full)
+{
+    int wy = world_top + y, row = shown_row(wy), to;
+    ShownMap *m = shown_dots.map;
+    for (int x = 0; x < crop_w; x = to) {
+        int wx = world_left + x, from = wx & (SHOWN_SPAN-1), n = SHOWN_SPAN - from;
+        if (n > crop_w - x) n = crop_w - x;
+        to = x + n;
+        ShownFrom f = {map.world[y]+x, map.visible[y]+x, marks[y]+x, full ? light[y]+x : NULL, full && glowing ? glow[y]+x : NULL};
+        int at = wx & (SHOWN_SIDE-1);
+        ShownSpan *span = &m->span[row][at/SHOWN_SPAN];
+        if (!shown_good(&shown_dots, wx, wy, from, from+n, map_made, &f)) {
+            int from_was, to_was, restless = 0;
+            span = shown_renew(&shown_dots, wx, wy, from, from+n, map_made, &from_was, &to_was);
+            for (int i = 0; i < n; i++) {
+                uint32_t index = (uint32_t)dot_number(x+i, y, full);
+                restless |= !shown_keeps(&shown_dots, index);
+                if (from+i >= from_was && from+i < to_was && shown_dot_same(m, row, at+i, &f, i)) continue;
+                shown_made += check_shown;
+                shown_dot_keep(m, row, at+i, &f, i, !f.visible[i] ? 0xFF000000 :
+                               lit_color(x+i, y, index, day, rows, !plain && (f.mark[i] & OWN_FIGURE), full));
+            }
+            span->restless = (uint8_t)restless;
+        }
+        memcpy(out+x, m->color[row]+at, (size_t)n*sizeof *out);
+        if (span->restless) for (int i = 0; i < n; i++) {
+            uint32_t index = (uint32_t)dot_number(x+i, y, full);
+            if (f.visible[i] && !shown_keeps(&shown_dots, index))
+                out[x+i] = lit_color(x+i, y, index, day, rows, !plain && (f.mark[i] & OWN_FIGURE), full);
+        }
+    }
+    if (!check_shown) return;
+    shown_asked += (unsigned)crop_w;
+    for (int x = 0; x < crop_w; x++)
+        shown_wrong += out[x] != (!map.visible[y][x] ? 0xFF000000 : lit_color(x, y, (uint32_t)dot_number(x, y, full), day, rows,
+                                                                              !plain && (marks[y][x] & OWN_FIGURE), full));
+}
+
+/* The color of the map's dot INDEX at X, Y in a figure that glides from step to step (wide_ease.h). */
+static inline uint32_t eased_color(int x, int y, uint32_t index, const uint32_t *day, int full)
+{
+    const uint32_t *pal = full ? light_row(&light_rows[0], light[y][x]) : day;
+    int figure = (marks[y][x] & OWN_FIGURE) != 0;
+    uint32_t color = ease_dot(&eased_dots[y][x], index, ease_time[y][x]*4u, ease_now, ease_picture, pal);
+    if (!figure) color = richer(world_left+x, world_top+y, index, color, full);
+    if (!full || !glowing) return color;
+    uint32_t bright = soft_color(day, index);
+    if (!figure) bright = richer(world_left+x, world_top+y, index, bright, full);
+    return glow_color(color, bright, &glow[y][x]);
+}
+
 static inline uint32_t world_pixel(int x,int y,const uint32_t *pal,const uint8_t *live,const uint8_t *pointer,int ease,int full)
 {
     /* (a mark is there at once and gone at once: a blow's burst lasts 0.4 seconds, and eased like the standing figure
      * under it, it was half gone before it had come) */
-    int index = mark_index(x, y, pointer), marked = index >= 0;
-    if (!marked) index = world_index(x, y, live, pointer, full);
-    const uint32_t *day = pal;
+    int index = mark_index(x, y, pointer);
+    if (index >= 0) return soft_color(pal, (uint32_t)index);
+    index = world_index(x, y, live, pointer, full);
     if (index < 0) return 0xFF000000;
-    if (full && !marked) pal = light_row(&light_rows[0], light[y][x]);
-    uint32_t color = marked || !ease || !ease_time[y][x] ? soft_color(pal, (uint32_t)index) :
-        ease_dot(&eased_dots[y][x], (uint32_t)index, ease_time[y][x]*4u, ease_now, ease_picture, pal);
-    if (marked) return color;
-    int figure = (marks[y][x] & OWN_FIGURE) != 0;
-    if (!figure) color = richer(world_left+x, world_top+y, (uint32_t)index, color, full);
-    if (!full || !glowing) return color;
-    uint32_t bright = soft_color(day, (uint32_t)index);
-    if (!figure) bright = richer(world_left+x, world_top+y, (uint32_t)index, bright, full);
-    return glow_color(color, bright, &glow[y][x]);
+    if (ease && ease_time[y][x]) return eased_color(x, y, (uint32_t)index, pal, full);
+    return lit_color(x, y, (uint32_t)index, pal, &light_rows[0], (marks[y][x] & OWN_FIGURE) != 0, full);
+}
+
+/* Whether the map's colors can be kept: not where its middle is the game's live page, nor by the night's nearest of the 256. */
+static int shown_can(int full) { return shown_on && shown_dots.map && one_picture && !live_fallback && (!night || full); }
+
+/* Row Y of the map as the window shows it, into OUT: world_pixel's for each of its dots. */
+static void world_line(int y, uint32_t *out, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer, int ease, int full)
+{
+    if (!shown_can(full)) {
+        for (int x = 0; x < crop_w; x++) out[x] = world_pixel(x, y, pal, live, pointer, ease, full);
+        return;
+    }
+    shown_line(y, out, pal, &light_rows[0], 0, full);
+    for (int x = 0; ease && x < crop_w; x += 8) {
+        uint64_t any;
+        memcpy(&any, ease_time[y]+x, sizeof any);
+        for (int i = x; any && i < x+8 && i < crop_w; i++)
+            if (ease_time[y][i] && map.visible[y][i]) out[i] = eased_color(i, y, (uint32_t)dot_number(i, y, full), pal, full);
+    }
+    int oy = y - overlay_y;
+    for (int ox = 0; overlay_valid && oy >= 0 && oy < 200 && ox < 320; ox += 8) {
+        uint64_t any;
+        memcpy(&any, overlay + oy*320 + ox, sizeof any);
+        for (int x = overlay_x+ox; any && x < overlay_x+ox+8; x++) {
+            int index = x >= 0 && x < crop_w ? mark_index(x, y, pointer) : -1;
+            if (index >= 0) out[x] = soft_color(pal, (uint32_t)index);
+        }
+    }
+    /* (a gliding figure's dot moves on each time it is asked for, so it isn't asked for twice) */
+    for (int x = 0; check_shown && x < crop_w; x++)
+        shown_wrong += !(ease && ease_time[y][x]) && out[x] != world_pixel(x, y, pal, live, pointer, ease, full);
 }
 
 /* Position of a native-centre coordinate on the display, before UI placement. */
@@ -2918,6 +3055,15 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
     static uint32_t all[SOFT_COLORS];
     pal = all_colors(dim ? world_palette : pal, all);
     if (full) light_use(&light_rows[dim], pal, hour.rgb, ravager, light_cool);
+    if (shown_on) {
+        ShownBy by;
+        memset(&by, 0, sizeof by);
+        by.sheet = sheet; by.region = map.region; by.fires = (int)sheet_fires; by.share = (int)sheet_share;
+        by.full = full; by.dim = dim; by.night = night;
+        if (full) { memcpy(by.hour, hour.rgb, sizeof by.hour); by.glowing = glowing; by.cool = light_cool; }
+        by.lifted = lifted;
+        shown_begin(&shown_dots, pal, &by, (uint32_t)(host_us()/1000));
+    }
     if (gx || gy) { glide_world(rgba, pal, live, pointer, gx, gy); return; }
     int previous = -1;
     for (int row = 0; row < WIDE_OUTPUT_H; row++) {
@@ -2925,16 +3071,14 @@ static void scale_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
         int y = zoom_to_crop(row, zoom);
         if (y == previous) { memcpy(dst, dst-WIDE_OUTPUT_W, WIDE_OUTPUT_W*sizeof *dst); continue; }
         previous = y;
-        for (int x = 0; x < crop_w; x++) {
-            if (dim) {
-                unsigned index = dot_number(x, y, full);
-                const uint32_t *from = full && backdrop ? light_row(&light_rows[1], light[y][x]) : pal;
-                unsigned colour = backdrop && map.visible[y][x] ? richer(world_left+x, world_top+y, index, soft_color(from, index), full) : 0;
-                if (full && glowing && backdrop && map.visible[y][x])
-                    colour = glow_color(colour, richer(world_left+x, world_top+y, index, soft_color(pal, index), full), &glow[y][x]);
-                line[x] = 0xff000000|((colour>>1)&0x007f7f7f);
-            } else line[x] = world_pixel(x,y,pal,live,pointer,1,full);
+        if (!dim) world_line(y, line, pal, live, pointer, 1, full);
+        else if (!backdrop) memset(line, 0, sizeof line);
+        else {
+            if (shown_can(full)) shown_line(y, line, pal, &light_rows[1], 1, full);
+            else for (int x = 0; x < crop_w; x++)
+                line[x] = map.visible[y][x] ? lit_color(x, y, (uint32_t)dot_number(x, y, full), pal, &light_rows[1], 0, full) : 0;
         }
+        if (dim) for (int x = 0; x < crop_w; x++) line[x] = 0xff000000|((line[x]>>1)&0x007f7f7f);
         for (int x = 0; x < WIDE_OUTPUT_W; x++) dst[x] = line[column[x]];
     }
 }
@@ -2954,10 +3098,12 @@ static void glide_world(uint32_t *rgba, const uint32_t *pal, const uint8_t *live
         int y = (row*4*64/zoom - gy) >> 6;
         if (y == previous) { memcpy(dst, dst-WIDE_OUTPUT_W, WIDE_OUTPUT_W*sizeof *dst); continue; }
         previous = y;
+        int inside = y >= 0 && y < crop_h;
+        if (inside) world_line(y, line + PAD, pal, live, pointer, 0, full);
         for (int x = -PAD; x < crop_w + PAD; x++) {
             uint32_t colour = 0xFF000000;
-            if (x >= 0 && x < crop_w && y >= 0 && y < crop_h) colour = world_pixel(x,y,pal,live,pointer,0,full);
-            else if (before_ready) {
+            if (inside && x == 0) x = crop_w;       /* (world_line's) */
+            if (before_ready) {
                 int bx = x + glide_x, by = y + glide_y;
                 if (bx >= 0 && bx < crop_w && by >= 0 && by < crop_h && before_visible[by][bx]) {
                     uint32_t index = before_shown[by][bx];
@@ -3252,9 +3398,65 @@ static int inventory_leaving(int screen, int modal)
     return 0;
 }
 
+/* The game's page between a window and the map, or the map and a window: neither. On a slow computer the map's first picture
+ * after a window can take seconds, and the page, the closed window still on it, then stood at 4:3 in a gray frame (issue 500):
+ * after a window it is waited out for as long as most of it is still that window's picture. Another picture, or a page after the
+ * map, is shown after BARE_PAGE_US. */
+enum { BARE_PAGE_MOST_US = 10000000 };
+static int bare_page(int screen, int modal)
+{
+    static uint8_t last[64000];
+    static uint64_t since;
+    static int window;
+    if (modal || (screen==1 && map.ready)) {
+        window = modal;
+        memcpy(last, picture.pixels, sizeof last);
+        since = host_us();
+        return 0;
+    }
+    if (screen != 2 || !since) return 0;
+    uint64_t waited = host_us() - since;
+    if (waited < BARE_PAGE_US || waited >= BARE_PAGE_MOST_US || !window) return waited < BARE_PAGE_US;
+    int same = 0;
+    for (int i = 0; i < 64000; i++) same += last[i] == picture.pixels[i];
+    return 2*same > 64000;
+}
+
+/* Between two boxes of one talk the game goes back to its map while the script reads the next words or gives the party
+ * something, and the bright map flashed there (issue 512: a tenth of a second, and over a second on a slow computer). The
+ * map's main loop makes no pass till the script is done, so without one since the box the last canvas stays: two seconds
+ * at most, and no longer than the map stands as it was first drawn (somebody a script moves is shown at once). */
+enum { TALK_GAP_US = 2000000, TALK_GAP_DOTS = 40 };
+static SDL_atomic_t loop_passes;        /* (counted by scroll_pass) */
+static int talk_going_on(int screen, int modal)
+{
+    static uint8_t page[64000], page_pointer[64000];
+    static uint64_t since;
+    static int passes, drawn;
+    if (modal) {
+        since = wide_screen_talk() ? host_us() : 0;
+        passes = SDL_AtomicGet(&loop_passes);
+        drawn = 0;
+        return 0;
+    }
+    if (!since) return 0;
+    if (screen == 2) { since = host_us(); return 0; }       /* (bare_page's) */
+    int differ = 0;
+    if (screen != 1 || !passes || passes != SDL_AtomicGet(&loop_passes) || host_us() - since >= TALK_GAP_US) differ = 64000;
+    else if (!drawn) {
+        memcpy(page, picture.pixels, sizeof page);
+        memcpy(page_pointer, picture.tags, sizeof page_pointer);
+        drawn = 1;
+    } else for (int i = 0; i < 64000; i++) differ += page[i] != picture.pixels[i] && !page_pointer[i] && !picture.tags[i];
+    if (differ < TALK_GAP_DOTS) return 1;
+    since = 0;
+    return 0;
+}
+
 static int wide_background(uint32_t *rgba, int window)
 {
     if (!lock || !g_cpu) return 0;
+    if (vga_text_mode()) return 0;      /* (the game is leaving: DOS's black screen, not the map in its colors) */
     if (!window_lock()) return -1;
     int screen = picture.screen;
     int modal = screen==2 && wide_screen_open();
@@ -3262,13 +3464,13 @@ static int wide_background(uint32_t *rgba, int window)
      * script can have work to do before the map is back (ten heaps of coins
      * laid down after a message: a quarter of a second). Keep the last canvas
      * until the map or the next window is there. */
-    static uint64_t whole_at;
-    if (modal || (screen==1 && map.ready)) whole_at = host_us();
-    else if (screen==2 && whole_at && host_us() - whole_at < BARE_PAGE_US) {
+    if (bare_page(screen, modal)) {
         SDL_UnlockMutex(lock);
         return -1;
     }
-    if (between_maps(screen, modal) || inventory_leaving(screen, modal) || wide_screen_filling(picture.pixels, host_us())) {
+    if (between_maps(screen, modal) || inventory_leaving(screen, modal) || wide_screen_filling(picture.pixels, host_us()) ||
+        wide_screen_lifting(picture.pixels, host_us()) || shop_redrawing() || talk_going_on(screen, modal) ||
+        wide_screen_answering(host_us())) {
         SDL_UnlockMutex(lock);
         return -1;
     }
@@ -3411,6 +3613,10 @@ int wide_present(uint32_t *rgba)
     static int shown;
     int fresh = wide_background(rgba, 0);
     if (fresh < 0) return shown;
+    if (check_shown && shown_asked) {
+        fprintf(stderr, "[wide-shown] wrong=%u made=%u of=%u\n", shown_wrong, shown_made, shown_asked);
+        shown_wrong = shown_made = shown_asked = 0;
+    }
     if (fresh) draw_panel(rgba);
     if (fresh && report_own)
         wide_pointer_draw(&host_pointer, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pointer_palette(),
@@ -4038,6 +4244,7 @@ static void scroll_pass(CPU *cpu)
 {
     static int moving;
     if (moving || cpu->ds != ds || !mem_read16(cpu, ds, ravager ? 0xD9C : 0xBB6)) return;
+    SDL_AtomicAdd(&loop_passes, 1);
     recomp_fn centre = dispatch_lookup(g_game->entry_cs*16u + (ravager ? 0x1C7E3 : 0x19471));
     game_lock(__func__);
     int x, y, scrolls = (loop_way_x || loop_way_y) && scrolling_by_hand() && !held_map.on;

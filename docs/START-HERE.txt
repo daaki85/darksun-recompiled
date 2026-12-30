@@ -2,7 +2,14 @@ DARK SUN RECOMPILED - HOW TO START
 
 This is an alpha. The opening areas of each game have been played through
 on it. Past them, only some parts have been tried, so it may stop with an
-error. Copy your game folders somewhere safe first, and keep DOSBox.
+error. Keep DOSBox.
+
+BEFORE YOU PLAY. Copy each game's whole folder somewhere safe, with
+cloud_saves if it is there. If a save slot looks empty or old, don't save
+over it: DOSBox and this program can read different copies of a slot
+("Where your saves are" in PLAYING.md). With the Obsidian Edition, Wake of
+the Ravager's saves are converted, and the game without the mod can't read
+them after that.
 
 1. Install Dark Sun: Shattered Lands and/or Wake of the Ravager from GOG.
    The Obsidian Edition needs both, whichever one you play. The mod is in
@@ -58,7 +65,7 @@ error. Copy your game folders somewhere safe first, and keep DOSBox.
    to play.)
 
 UPDATING. Unzip the new version into a folder of its own, say
-C:\Games\Recompiled-0.3.4, with your old mod folder still in C:\Games. When
+C:\Games\Recompiled-0.3.5, with your old mod folder still in C:\Games. When
 you click a game with the Obsidian Edition, the program asks about the old
 folder: "New version" first copies your options, Journal, named saves and
 own maps over. If it doesn't ask, copy them yourself: "Updating" in

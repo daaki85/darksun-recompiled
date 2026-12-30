@@ -133,7 +133,10 @@ static void planar_write(uint16_t a, uint8_t val)
     if (wm == 1) {                                     /* latch copy */
         for (int p = 0; p < 4; p++) if (mask & (1 << p)) {
             put_pixel(p, a, g_latch[p], g_tag_on ? g_tag_on : g_latch_tag[p]);
-            if (planes == &live && !g_tag_on) { live_ink[p][a] = latched_ink[p] >> 24 ? 0 : latched_ink[p]; live_burst[p][a] |= latched_burst[p]; }
+            if (planes == &live && !g_tag_on) {
+                live_ink[p][a] = latched_ink[p] >> 24 ? 0 : latched_ink[p];
+                live_burst[p][a] |= latched_burst[p];
+            }
         }
         return;
     }

@@ -4,6 +4,27 @@ Tools for finding faults in the mouse pointer: the game point a window pixel giv
 wide view, and what each leaves behind. Each tool is off unless its environment setting is given, and none of
 them changes what the game is told or shown (`runtime/pointer_test.h`).
 
+## A run from start to report
+
+On Linux, with the program built from source ([BUILDING.md](BUILDING.md)) and Shattered Lands in `game/ds1`. The scripts need Pillow and
+NumPy, and Xvfb if no display is up (`sudo apt install python3-pil python3-numpy xvfb`).
+
+**`--out` names a folder that the runner first deletes, with everything in it.** Always give it a new folder of its own, as below. Never name
+a game's folder, a folder with saves or an older run you want to keep.
+
+```sh
+work=$(mktemp -d) || exit 1
+python3 tests/pointer_run.py --game ds1 --menu --grid 3,3 --out "$work/run"
+python3 tests/pointer_check.py "$work/run" --case sl-menu --game ds1 --csv "$work/rows.csv"
+python3 tests/pointer_table.py "$work/rows.csv"
+```
+
+The first command plays the game to its title menu and moves the pointer over nine points of the window. The second checks each shot and
+prints how many fail. With `--csv` it also writes a row for each shot, at the end of the file if there is one, so use a new
+file for each report. The third prints the failing rows as a table.
+
+`tests/pointer_suite.py --out FOLDER` plays all the cases. It deletes each case's folder in FOLDER as it runs it, so the same warning holds.
+
 ## In the program
 
 - `DS_POINTER_TRACE=FILE`: a CSV line for each mouse event the window takes (its window pixel before
@@ -36,7 +57,7 @@ them changes what the game is told or shown (`runtime/pointer_test.h`).
 
 ## The scripts
 
-- `tests/pointer_run.py`: one run in a real window (an X display; Xvfb is started when none is up), in its own
+- `tests/pointer_run.py --out FOLDER`: one run in a real window (an X display; Xvfb is started when none is up), in its own
   copy of the game's folder, optionally with a save of the mod's `playtest/saves` loaded, the creation board, or
   the title menu, then the window steps (`--steps`, `--grid NX,NY`).
 - `tests/pointer_check.py RUN`: finds every copy of the arrow shapes in each shot (by their pattern, at each
@@ -44,7 +65,7 @@ them changes what the game is told or shown (`runtime/pointer_test.h`).
   point against the pixel under the hand for the conversion that answered, a point moved with no move of the
   hand, an event scaled for another picture, and what a sweep left behind (a "before" and a "return" shot at the
   same resting point, less what changed by itself between two settled shots with the hand still, such as the
-  glowing item icons). One CSV row per shot.
+  glowing item icons). With `--csv FILE`, one row per shot, added to the end of FILE.
 - `tests/pointer_suite.py`: the cases (the creation board, the wide inventory, the map at each zoom and the map
   around the view, in both games at several window sizes; quick sweeps; the first click after a screen change),
   run side by side, checked.

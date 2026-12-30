@@ -1,5 +1,7 @@
 # Ravager redraw write addresses
 
+**Early December 2026**, with [the redraw research](RAVAGER-WIDE-REDRAW.md) of 2 December. The page has been in the repository since 6 December.
+
 These are observed addresses only. A range includes both endpoints. Single numbers are individual bytes. Guest addresses are linear in the 00A0 load layout, with DS = 4880h. Plane addresses are offsets within one 64 KiB VGA plane. Repeated and same-value stores count. The aperture and the selected planes describe the same writes at two levels. No guest contents are included.
 
 The four setup bytes at DS:1408h–140Bh (linear 49C88h–49C8Bh) precede each trace. The test-fill writes, capture and restore are outside the interval. The synthetic far-call frame and its stack writes are inside. The memory hook records guest stores, the DOS read and XMS move wrappers record bulk destinations, and the sequencer mask identifies the enabled planes in unchained mode. The two stable-street audit runs also compared pre/post RAM and the XMS pool and found zero changed bytes outside the recorded set.

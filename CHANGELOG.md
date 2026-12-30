@@ -2,7 +2,42 @@
 
 What changed, newest first. The dates are the commits'.
 
-## Unreleased
+## 0.3.5 alpha (30 December 2026; for Obsidian Edition 3.0.5)
+
+**No KITS through a closing WEAPONS window** (both games, the wide screen). As the window of the creation board closed with EXIT, a slow computer showed KITS and
+pieces of the board in it for a moment. The game puts the board back piece by piece, and such a piece passed for the window. **Dev**: `show_window`
+in `runtime/wide_creation.c`; `tests/wide_pick_window.c`.
+
+**The guides put your saves first** (issue 510). The player's guide opens with a backup and three warnings: copy `cloud_saves` too, don't save over a
+slot that looks empty or old, and know that the mod converts Wake of the Ravager's saves. A table shows where your saves are for each way of
+starting a game, another where the logs are. The steps for installing, updating and Linux stand by themselves, the controller tables name one button in
+a row, and the README lists the guides by what you want to do. An old download now keeps showing the pictures of its own version. **Dev**: `DOCS_TAG` in
+`tools/stage_release_docs.sh`, set by the release run; `tests/unit/test_doc_links.py`, `tests/unit/test_pad_words.py`.
+
+**A click in a shop buys what it shows** (Wake of the Ravager with the Obsidian Edition). Before, after you sold a magical item, the shop could take the price of one
+thing and give you another. The fix is the mod's, in Shattered Lands too; this program needed the entry list for its new helper. **Dev**: `entries/ds2o-4f56de5e`. Played
+in both games.
+
+**I closes the inventory it opened, whatever you pressed in between** (both games with the Obsidian Edition; the mod's issue 1975). Escape on an
+item's description, or a number key, used to stop it. The fix is the mod's; this program needed the entry lists for its new helpers. **Dev**:
+`entries/ds1o-38d36b71`, `entries/ds2o-dc8c0fe1`.
+
+**Building from the source works with GCC 14 and later on Linux.** The compiler stopped at a function nobody had declared (`vga_burst`, `runtime/bios.c`).
+The downloads carry their compiler and weren't affected. **Dev**: `CMakeLists.txt` makes the kinds of fault that GCC 14 refuses stop a build with older compilers too.
+
+**No violet line over a trader's goods** (both games, the wide screen). From the second row down, each good had a broken violet line on top and stray dots at its
+sides: the shadow of the price above it in the game's six-item panel. Only the good's box is copied now. **Dev**: `wide_shop_draw` in `runtime/wide.c`.
+
+**A press on the combat log never walks the party** (Wake of the Ravager with the Obsidian Edition; issue 497). On a slow computer it could, or
+spend movement in a fight. The fix is the mod's; this program needed the entry list for its new helper. **Dev**: `entries/ds2o-ac657c8a`.
+
+**Look shows the magic resistance that spells meet** (both games with the Obsidian Edition, the wide screen; the mod's issue 1961). For a creature
+with no special defences, the box showed the number without an Amulet of Magic Resistance or Lower Resistance. **Dev**: `read_look` in
+`runtime/wide_screens.c` takes it from the Loader's short reply, as it did the AC; `tests/wide_look.c`.
+
+**No dark squares on walls as the light of the day changes** (both games, the wide screen). For up to a second after each change of the light,
+rectangles of a wall or the ground could keep the light of a moment before. **Dev**: `runtime/wide_hours.h`, used by `take_overlay` in `runtime/wide.c`;
+`tests/wide_hours.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md).
 
 **Only magic items shine in the inventory** (both games with the Obsidian Edition, the wide screen). A glint could run over an empty slot, a plain
 cloak or a large part of the backpack, left by an item that had been there before, or had been carried over it. **Dev**: a shine is
@@ -23,6 +58,36 @@ Up. With no replies up, a click anywhere, Space or Enter turns the page first. T
 **A trader's words after the shop stand alone** (both games, the wide screen). What was said before the shop opened stayed in the wide talk box, and the
 words after it went on its end: "I've got a fine supply of weapons.What else might you require?". The game's own box is wiped by the shop, and now the
 wide one starts afresh too. **Dev**: `shop_wipes_speech` in `runtime/wide_screens.c`; `tests/wide_speech.c`.
+
+**A chest or a rack no longer opens with an item on the pointer** (both games). The games open the window when the mouse button goes down and take
+an item when it comes up. With an item under the pointer in the new window, one click did both: the window opened and the item was already in hand,
+or its coins in the purse. The click that opens a window now takes nothing from it; the next one does. **Dev**: `event_taken` and `mouse_told` in
+`runtime/wide.c` (events 19 and 20 of `tools/lift.py`); `DS_BUILD_CODE` 3, so each game is built again once; `tests/window_release.c`.
+
+**Zoomed all the way out is quicker** (both games, the wide screen, by day and by night). The further out, the more of the map the window looked
+through dot by dot for each picture it showed. It now passes over every strip in which nothing changed, which takes less than half the time by day
+and under a third by night. The usual zoom gains too. Nothing looks different. **Dev**: spans in `runtime/wide_shown.h`, `shown_line` and
+`world_line` in `runtime/wide.c`; `tests/wide_shown.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#the-colors-kept-between-pictures).
+
+**The night is as quick as the day** (both games, the wide screen). Since 0.3.4 the frame rate fell by night to about half of the day's, standing still
+or with the inventory open too: the window worked out every dot's light, color and glow again for each picture it showed. It now keeps each dot's
+color until something about that dot changes. Nothing looks different. **Dev**: `runtime/wide_shown.h`; `DS_WIDE_SHOWN=0` is the old way,
+`DS_WIDE_CHECK_SHOWN=1` compares the two; `glow_fall` in `runtime/wide_glow.h`, `light_use` in `runtime/wide_light.h`; `tests/wide_shown.c`.
+[How it works](docs/SHATTERED-LANDS-WIDE.md#the-colors-kept-between-pictures).
+
+**No shade left where something stood** (both games, the wide screen in full color). The map's shade beside a tent, a chest or anything else that
+stands on the ground stayed, and the ground it had covered was dark, once it was gone: seen as the jann's tents leave in Wake of the Ravager. The
+shade now goes with the thing. **Dev**: `RichDot`'s `shade`, `dx`, `dy` and `gone` in `runtime/wide_rich.h`; `tests/wide_rich.c`. Played at 1920x1080.
+
+**Look shows no more hit points than the maximum beside them** (both games, the wide screen). Dhukkar in Tyr had 21/10 HP: the game gives some
+people more hit points than their record's maximum. The window now shows the greater of the two, 21/21, as the combat log does. **Dev**: `read_look`;
+`tests/wide_look.c`.
+
+**F5 makes its quick save on a slow computer too** (both games with the Obsidian Edition). It could switch the sound effects instead. The fix is the mod's;
+this program needed the entry lists for its new helpers. **Dev**: `entries/ds1o-14f44956`, `entries/ds2o-c20d4208`. Played in both games at 1920x1080.
+
+**Nine psionic powers by *The Complete Psionics Handbook*** (both games with the Obsidian Edition). The rules are the mod's; this program needed the entry
+lists for its helpers. **Dev**: `entries/ds1o-53e2d513`, `entries/ds2o-ac657c8a`, for the powers and F5 together.
 
 **Flesh Armor for characters without psionicist levels** (both games with the Obsidian Edition). Their power check picks the armor by the book's
 table, AC 9 to 3, where the power gave them AC 10. The rule is the mod's; this program needed the entry lists for its new helpers. **Dev**:
@@ -64,10 +129,25 @@ place in the party is empty, are gone. **Dev**: `wide_screen_word`, `inventory_l
 **Plainer words in the program's windows and guides.** The picker, the build window, the messages and the player's guide say things in short,
 plain sentences.
 
-**A chest or a rack no longer opens with an item on the pointer** (both games). The games open the window when the mouse button goes down and take
-an item when it comes up. With an item under the pointer in the new window, one click did both: the window opened and the item was already in hand,
-or its coins in the purse. The click that opens a window now takes nothing from it; the next one does. **Dev**: `event_taken` and `mouse_told` in
-`runtime/wide.c` (events 19 and 20 of `tools/lift.py`); `DS_BUILD_CODE` 3, so each game is built again once; `tests/window_release.c`.
+**Taking everything from a chest closes it cleanly** (both games, the wide screen; issues 500 and 501). After T, the map could shrink into a gray
+frame for a moment, and a piece of the item's parchment could hang over the empty chest. Now the window stays up as it was until the map is ready,
+and the map's menu button no longer lights up a moment before the window goes. **Dev**: `window_lifting` in `runtime/wide_windows.c`, `bare_page` in
+`runtime/wide.c`, `MAP_WINDOW` in `runtime/wide_screens.c`; `tests/wide_windows.c`, `tests/wide_window_closing.c`, `tests/wide_level_up.c`.
+
+**Answering a trader's offer no longer flashes** (both games, the wide screen; issues 502 and 503). After TAKE IT or LEAVE IT the price box went,
+came back and went again, and the trader and the goods could jump into a narrow strip at the right. Now the box closes once and the goods keep
+their places. **Dev**: `wide_screen_lifting` in `runtime/wide_screens.c`, `shop_redrawing` in `runtime/wide.c`.
+
+**The map stays whole when you quit** (both games, the wide screen; issue 506). After F3 and QUIT, pieces of the map were repeated all over the window
+while the picture faded, and at the very end the map stood there in gray or white for a moment. Now the last picture fades out as it was. **Dev**:
+`area_loaded` in `runtime/wide.c` (the word the games' floor routine looks at first: `DS:2F44h`, Wake of the Ravager's byte `DS:29EAh`), and
+`wide_background` leaves text mode alone; `tests/wide_rest.c`, `tests/wide_window_closing.c`.
+
+**Talks go from one box to the next without a flash** (both games, the wide screen; issues 512 and 513). The bright map no longer shows for a moment
+between a reply and its answer, or before "Each party member receives" some experience points. An answer now comes up together with its replies: its
+words stood over the last ones for a moment, and sometimes the replies then went for a second. **Dev**: `talk_going_on` in `runtime/wide.c` (by the
+passes of the map's main loop, counted in `scroll_pass`), `wide_screen_answering` and `wide_screens_read` in `runtime/wide_screens.c`;
+`tests/wide_window_closing.c`, `tests/wide_speech.c`.
 
 ## 0.3.4 alpha (29 December 2026; for Obsidian Edition 3.0.4)
 
@@ -524,7 +604,6 @@ drawing give up for some other reason, the game goes on drawing the map, and the
 **Travel by the world map** (both games). In the mod's world map a click on a place the party has been to shows how far it is, and TRAVEL
 takes it there, area by area, with the hours on the calendar; foes who see it on the way stop the trip. The map lights up the place under
 the pointer. **Dev**: the entry lists of the mod's new helpers (`entries/`); no code of this program but the pages' buttons below (#378).
-
 
 **The wide map stays on a busy computer** (both games). When other programs held the computer for a moment, one drawing of the map could take
 over half a second, and the wide view gave way to the small picture with plain borders. On a still map, such as a fight waiting for your move, it stayed
