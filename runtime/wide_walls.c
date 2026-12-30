@@ -54,6 +54,43 @@ unsigned wall_foot(int x, int y, unsigned foot)
     if (!(foot & FOOT_FACE)) return wall_at(c, r) && down[r][c] ? WALL_BESIDE : up;
     return up > DOOR && r > 0 && (doorway_by(x, SIGHT_CELL, r, &left, &right) || doorway_by(x, SIGHT_CELL, r-1, &left, &right)) ? WALL_OVER : up;
 }
+/* Shattered Lands draws a wall's TOP on the row of squares behind it, which the map of ways gives a number. */
+enum { WALLS_TOP = 15, WALL_DEEP = 3 };         /* (as many squares as a wall is deep with its top, seen from the front) */
+static const uint8_t *ways;
+/* (a square nobody can walk on, with walls on both sides of it, is a wall's too: one of theirs lets sight through) */
+static int wall_whole(int c, int r)
+{
+    return wall_at(c, r) || (wall_at(c-1, r) && wall_at(c+1, r) && ways[r*WALLS_COLUMNS + c] & WALLS_SHUT);
+}
+static int wall_drawn(int c, int r) { return wall_whole(c, r) || (wall_whole(c, r+1) && r >= 0 && ways[r*WALLS_COLUMNS + c] & WALLS_TOP); }
+/* Whether the ground before the wall drawn at C, R is open, that wall seen from the front (1), or a room's floor (0); -1: it runs down the map. */
+static int front_open(const uint8_t sky[WALLS_ROWS][WALLS_COLUMNS], int c, int r)
+{
+    int front = r;
+    while (front < r+WALL_DEEP && wall_drawn(c, front)) front++;
+    return front >= WALLS_ROWS || wall_drawn(c, front) ? -1 : sky[front][c] != 0;
+}
+unsigned walls_turn(void) { return walls; }
+void walls_open(const uint8_t *squares, const uint8_t sky[WALLS_ROWS][WALLS_COLUMNS], uint8_t open[WALLS_ROWS][WALLS_COLUMNS])
+{
+    ways = squares;
+    for (int r = 0; r < WALLS_ROWS; r++) for (int c = 0; c < WALLS_COLUMNS; c++) {
+        open[r][c] = sky[r][c] != 0;
+        if (!wall_drawn(c, r)) continue;
+        int front = front_open(sky, c, r), near = 0;
+        if (front >= 0) { open[r][c] = (uint8_t)front; continue; }
+        for (int way = -1; way <= 1; way += 2) {        /* (the nearer of the grounds on its two sides, or before the walls that meet it there; the top between them: a room's) */
+            int x = c + way, beside = -1;
+            while (abs(x-c) <= WALL_DEEP && wall_drawn(x, r) && (beside = front_open(sky, x, r)) < 0) x += way;
+            if (abs(x-c) > WALL_DEEP || (unsigned)x >= WALLS_COLUMNS) continue;
+            if (beside < 0) beside = sky[r][x] != 0;
+            if (!near || abs(x-c) < near) open[r][c] = (uint8_t)beside;
+            else if (abs(x-c) == near) open[r][c] &= (uint8_t)beside;
+            else continue;
+            near = abs(x-c);
+        }
+    }
+}
 void walls_posts(const LightPost *p, int count) { post = p; posts = count; }
 
 /* Whether nothing stands between two dots of ground. */

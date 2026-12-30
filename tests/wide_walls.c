@@ -125,6 +125,26 @@ int main(void)
     for (int y = 90; y < H; y++) for (int x = 0; x < W; x++) assert(open[y*W+x] == shut[y*W+x]);
     assert(open[55*W+100] && !shut[55*W+100]);
     assert(aims[100*W+130].x < 0 && aims[100*W+70].x > 0 && aims[130*W+100].y < 0);
+    /* a house of Shattered Lands: walls three squares wide on its sides, two deep and their tops across, a doorway in the front, a garden wall below it */
+    enum { L = 20, R = 40, T = 20, B = 40, TOP = 1 };
+    static uint8_t sky[WALLS_ROWS][WALLS_COLUMNS], bare[WALLS_ROWS][WALLS_COLUMNS];
+    memset(squares, 0, sizeof squares);
+    memset(sky, 1, sizeof sky);
+    for (int r = T; r <= B; r++) for (int c = L; c <= R; c++) {
+        int side = c < L+3 || c > R-3, across = r == T+1 || r == T+2 || r >= B-1;
+        sky[r][c] = 0;
+        at(c, r, side || across ? WALL : r == T || r == B-2 ? TOP : 0);
+        if (r >= B-2 && c == 30) at(c, r, 0);
+    }
+    for (int r = B+1; r < B+8; r++) for (int c = L+6; c < L+9; c++) at(c, r, WALL);
+    at(35, B, TAKEN);                                               /* (a hole to look through, but not a way) */
+    walls_now(squares, NULL);
+    walls_open(squares, sky, bare);
+    for (int c = L+4; c < R-3; c++) for (int r = T; r <= B; r++) if (c != 30) assert(bare[r][c] == (r >= B-2));     /* (the back wall as its room, the front as the street) */
+    assert(!bare[B][30] && !bare[30][30] && bare[B+3][30] && bare[T-1][30]);
+    assert(bare[30][L] && !bare[30][L+1] && !bare[30][L+2] && !bare[30][R-2] && bare[30][R]);     /* (a side wall: each face as the ground on its side, its top as the room) */
+    for (int r = B+1; r < B+8; r++) for (int c = L+6; c < L+9; c++) assert(bare[r][c]);
+
     puts("walls stop the light: ok");
     return 0;
 }

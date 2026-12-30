@@ -16,6 +16,11 @@ behind a wall counts as standing in the dark: harder to hit, and safe from shots
 enemies. **Lifelike light** on the Loader's Options tab switches all of it off. **Dev**: `runtime/wide_relief.c`, `runtime/wide_walls.c`, `runtime/wide_cut.c`;
 `DS_WIDE_RELIEF=0`, `DS_WIDE_WALLS=0`; `tests/wide_relief.c`, `tests/wide_walls.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#lifelike-light).
 
+**At night the street stays dark round a lit house** (both games with the Obsidian Edition, the wide screen). With the party in a house, the street outside
+was as bright as the room; from the street, the rooms were as dark as the night. Each now keeps its light, wherever the party stands, and through a
+window you see the light of what lies behind it. **Dev**: `light_places` in `runtime/wide.c`; `tests/wide_walls.c`, `tests/wide_light.c`.
+[How it works](docs/SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification).
+
 **Moving shadows** (both games with the Obsidian Edition, the wide screen). Outdoors, shadows follow the clock: long and to the left in the
 morning, short at noon, long and to the right by evening. One moon casts soft shadows until midnight and another from 3:00 until dawn. Shadows
 drawn as part of a picture, such as a wagon's, stay as they are. **Moving shadows** on the Loader's Options tab switches it off. **Dev**:
