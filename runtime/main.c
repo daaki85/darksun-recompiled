@@ -295,7 +295,7 @@ static int saves_ready(const char *dir, const GameDesc *g, int headless)
     }
     if (ok) return 1;
     fprintf(stderr, "[main] cannot write saves in %s: %s\n", dir, strerror(errno));
-    snprintf(body, sizeof body, "The folder for saves can't be written: its disk is full, or it is locked.\n"
+    snprintf(body, sizeof body, "This program can't write in the folder for saves. The disk is full, or the folder is locked.\n"
              "* The folder is %s.\n* Free some room or unlock it, then start again.", dir);
     tell_player(headless, g, "The game can't be saved", body, NULL);
     return 0;
@@ -1183,8 +1183,8 @@ static const GameDesc *transfer_setup(const char *ds1, const char *ds2, int head
     }
     if (exe_size_in(ds2, ct->exe) != (long)ct->exe_size) {
         fprintf(stderr, "[main] %s has no %s of %u bytes (GOG's): the transfer utility this program was built from\n", ds2, ct->exe, ct->exe_size);
-        tell_player(headless, NULL, "Unknown transfer program", "Wake of the Ravager's party transfer program isn't the one this program knows.\n"
-             "* It needs a supported CHARTRAN.EXE from Wake of the Ravager.", NULL);
+        tell_player(headless, NULL, "Unknown transfer program", "This program doesn't know the CHARTRAN.EXE in the Wake of the Ravager folder.\n"
+             "* The party transfer needs the CHARTRAN.EXE from GOG's copy of the game.", NULL);
         return NULL;
     }
     g_game_dir = ds2;
@@ -1393,20 +1393,20 @@ static const char *carry_older_mod(const OlderMod *it, const OlderMod *others, i
     }
     if ((*whole = !failed || (!before && is_noted(note, it->at, it->version)))) return NULL;    /* (or it was stopped after its last step: the next start won't ask) */
     if (failed == 3) {                               /* (the older one's own saves are still to be put back: #396) */
-        snprintf(body, sizeof body, "A map's test in %s ended early, so your own saves aren't back yet. %s starts now and puts them back.\n"
+        snprintf(body, sizeof body, "You were testing a map in %s and the test was cut short, so your own saves aren't back yet. %s starts now and puts them back.\n"
                  "* Then close it, start this program again and choose New version.", it->version, it->version);
         tell_player(!asked, g, "The old version has to finish first", body, NULL);
         return it->at;
     }
     if (failed == 4) {
-        snprintf(body, sizeof body, "%s is still open, or another program is using its files. Yours aren't copied yet.\n"
+        snprintf(body, sizeof body, "%s is still open, or another program is using its files. Your files aren't copied yet.\n"
                  "* Close %s and its game, then try again.", it->version, it->version);
         tell_player(!asked, g, "Close the old version first", body, NULL);
         return "";
     }
-    if (failed == 6) snprintf(body, sizeof body, "A folder of yours in the new version is a link to %s's own. %s starts this time.\n"
-                 "* Remove that link, then start this program again: your files are copied then.\n* The folder is %.300s.", it->version, it->version, to);
-    else snprintf(body, sizeof body, "The disk may be full, or a folder locked. %s starts this time, with your files as they were.\n"
+    if (failed == 6) snprintf(body, sizeof body, "One of your folders in the new version is a link to the same folder in %s, so your files weren't copied. %s starts this time.\n"
+                 "* Remove that link, then start this program again to copy your files.\n* The folder is %.300s.", it->version, it->version, to);
+    else snprintf(body, sizeof body, "The disk may be full, or a folder may be locked. %s starts this time, with your files as they were.\n"
              "* Free some room or unlock the folder, then start this program again.\n* The folder is %.300s.", it->version, to);
     tell_player(!asked, g, "Your files couldn't be copied", body, log_path());    /* (it says which link or file) */
     return it->at;
@@ -1463,8 +1463,8 @@ static int told_of_missing(const char *last, const char *root, const char *ours,
                                                                 : "It came with this program. If you moved the folder, put it back and try again.";
     for (int i = 0; i < n && !moved; i++) if (maybe_moved(found[i].at, last)) moved = found[i].at;
     if (moved) snprintf(body, sizeof body, "Your options, Journal and named saves may be in a folder that isn't there now.\n"
-                        "* There is one of the same name in another place. Did you move it there? Then choose Start anyway, and %s.\n"
-                        "* If not, put the missing one back or connect its drive. Then try again.\n* The one here is %.300s.\n* The missing one is %.300s.",
+                        "* There is a folder of the same name in another place. If you moved it there, choose Start anyway, and %s.\n"
+                        "* If not, put the missing folder back or connect its drive. Then try again.\n* The folder found is %.300s.\n* The missing folder is %.300s.",
                         moved == root ? "it starts with your files" : "the next question is about it",
                         whole_path(moved, there, sizeof there) ? there : moved, last);
     else snprintf(body, sizeof body, "Your options, Journal and named saves may be in a folder that isn't there now.\n* %s\n"
@@ -1505,7 +1505,7 @@ static const char *settle_older_mod(const char *root, const GameDesc *g, int *fa
         }
     }
     if (g_unread[0]) {                               /* (what is there can't be told: an older one with the player's files, maybe) */
-        snprintf(body, sizeof body, "This program looks there for your older versions, and the drive failed.\n"
+        snprintf(body, sizeof body, "This program looks for your older versions in the folder below, but the drive failed.\n"
                  "* Check the drive, then try again.\n"
                  "* Start anyway plays with what was found. The next start looks again.\n* The folder is %.300s.", g_unread);
         g_unread[0] = 0;
@@ -1528,7 +1528,7 @@ static const char *settle_older_mod(const char *root, const GameDesc *g, int *fa
     if (has_things(to, NULL)) snprintf(kept, sizeof kept, "* What is already in %s stays. If both have a file, the copy gets \"Older version\" before its name.\n", ours);
     else if (both_have(it->at, to, "settings.json")) snprintf(kept, sizeof kept, "* %s has options of its own already, and those stay. The old ones are kept beside them.\n", ours);
     if (is_noted(note, it->at, it->version) && both_have(it->at, to, "Journal/journal.jsonl"))    /* (played again since: each Journal numbers its lines, and the saves have the numbers) */
-        snprintf(kept + strlen(kept), sizeof kept - strlen(kept), "* New entries in %s's Journal won't show in %s. They are kept in a file beside its own.\n", it->version, ours);
+        snprintf(kept + strlen(kept), sizeof kept - strlen(kept), "* New entries in %s's Journal won't show in %s's Journal. They are kept in a file beside it.\n", it->version, ours);
     if (has_unsaved_map(it->at))
         snprintf(kept + strlen(kept), sizeof kept - strlen(kept), "* A map of yours in %s isn't saved yet. To keep it, open the area editor there once more.\n", it->same ? "that folder" : it->version);
     if (it->same) snprintf(body, sizeof body, "%s Obsidian Edition %s. You also have it in another folder, with a Journal or saves in it.\n"
@@ -1665,11 +1665,11 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         int mod_ct = -1, plain_ct = -1;
         if (dir[0] && dir[1] && root) {
             mod_ct = k;
-            e[k++] = (PickEntry){ "Obsidian Loader", "The mod's Loader: carries mod items, kits and weapon specs", 1, PICK_TRANSFER };
+            e[k++] = (PickEntry){ "Obsidian Loader", "The mod's Loader: keeps mod items, kits and specialties", 1, PICK_TRANSFER };
         }
         if (dir[0] && dir[1] && by_tag("ct")) {
             plain_ct = k;
-            e[k++] = (PickEntry){ "SSI transfer", mod_ct >= 0 ? "SSI's own: the original game's items only, the mod's lost"
+            e[k++] = (PickEntry){ "SSI transfer", mod_ct >= 0 ? "SSI's utility: original items only. Mod items are lost."
                                                                   : "From Shattered Lands to Wake of the Ravager", 0, PICK_TRANSFER };
         }
         const char *last = remembered("pick");
@@ -1702,7 +1702,7 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
             if (!g || !strcmp(g->tag, "ct")) {
                 char msg[300];
                 fprintf(stderr, "[main] %s has no DSUN.EXE this program knows\n", d);
-                snprintf(msg, sizeof msg, "There is no DSUN.EXE this program knows in it.\n* Pick the game folder of %s, the one with DSUN.EXE.", sequel ? WR : SL);
+                snprintf(msg, sizeof msg, "The folder you picked has no DSUN.EXE this program knows.\n* Pick the game folder of %s, the one with DSUN.EXE.", sequel ? WR : SL);
                 tell_player(0, NULL, "That isn't the game's folder", msg, NULL);
                 continue;
             }
@@ -1716,8 +1716,8 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
             continue;
         }
         if (!root) {
-            tell_player(0, NULL, "The mod's folder wasn't found", "Dark Sun Recompiled looks for the Obsidian Edition around its own folder.\n"
-                 "* Put this program's folder inside the mod's obsidian-edition folder, or beside it, and start it again.", NULL);
+            tell_player(0, NULL, "The mod's folder wasn't found", "Dark Sun Recompiled looks for the Obsidian Edition in and beside its own folder.\n"
+                 "* Put this program's folder inside the mod's obsidian-edition folder, or beside it. Then start this program again.", NULL);
             continue;
         }
         tell_loader(other[sequel]);                      /* (one not found: the Loader looks further, and asks) */
