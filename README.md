@@ -89,9 +89,9 @@ Edition 3.0.7. With the mod, shadows move with the clock, and every hit and ever
 [docs/releases](https://github.com/daaki85/darksun-recompiled/tree/main/docs/releases) has the notes of the earlier
 releases, and [CHANGELOG.md](https://github.com/daaki85/darksun-recompiled/blob/main/CHANGELOG.md) lists every change.
 
-![The party fighting sligs and a screamer beetle in Draj's arena at night, under the blue night light, the combat log showing the rolls](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/wide-arena-night-fight.png)
+![The party fighting a slig in Draj's arena at night, under the blue night light, the combat log showing the rolls](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/wide-arena-night-fight.png)
 
-*Shattered Lands with the Obsidian Edition: in Draj's arena at night, the combat log shows why the slig missed.*
+*Shattered Lands with the Obsidian Edition: in Draj's arena at night, the combat log shows how a slig hit Cilla, and how hard.*
 
 ## Documentation
 
