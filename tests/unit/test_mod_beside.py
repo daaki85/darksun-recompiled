@@ -897,13 +897,13 @@ FILE *fopen(const char *at, const char *how) { return fails(at) ? NULL : REAL(fo
         """Opened once, it has options of its own, and the old ones went beside them with no word (10R1). So did the Journal of a time back
         in the old one (11R2)."""
         old, own = self.versions(files={'settings.json': 'months', 'Journal/journal.jsonl': 'a'})
-        self.assertNotIn('has options of its own', self.pick())
+        self.assertNotIn('has options already', self.pick())
         (own / 'carried-over.txt').unlink()
         shutil.rmtree(own / 'Journal')
         (old / 'area-recovery-1-2.json').write_text('{}')                # (a map its editor was cut off with: it is to be saved in that folder)
         (own / 'settings.json').write_text('{}')
         log = self.pick()
-        self.assertIn('3.0.0 has options of its own already', log)
+        self.assertIn('3.0.0 has options already', log)
         self.assertNotIn("New entries in", log)
         self.assertIn("A map of yours in 2.21.7 isn't saved yet", log)
         self.assertEqual(list(own.glob('area-recovery*')), [])
