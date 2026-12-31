@@ -91,7 +91,7 @@ releases, and [CHANGELOG.md](https://github.com/daaki85/darksun-recompiled/blob/
 
 ![The party fighting sligs and a screamer beetle in Draj's arena at night, under the blue night light, the combat log showing the rolls](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/wide-arena-night-fight.png)
 
-*Shattered Lands with the Obsidian Edition: in Draj's arena at night, the combat log shows why the slig missed.*
+*Shattered Lands with the Obsidian Edition: in Draj's arena at night, the combat log shows how Cermak hit the slig, and how hard.*
 
 ## Documentation
 
