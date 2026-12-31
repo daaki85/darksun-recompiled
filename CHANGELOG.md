@@ -2,11 +2,7 @@
 
 What changed, newest first. The dates are the commits'.
 
-## 0.3.7 alpha (unreleased)
-
-**Shattered Lands builds over an older version's folder again** (with the Obsidian Edition). Putting 0.3.5 or 0.3.6 over a folder where 0.3.1 to 0.3.4
-had built Shattered Lands made the build stop at "unresolved reference to 'cpu_lar'". The builder now leaves out the old build's list where the game's
-parts have moved. **Dev**: `mod_lists` in `tools/build_game.py`; `tests/unit/test_build_game.py`.
+## 0.3.8 alpha (unreleased)
 
 **A half-giant Brute with two greatweapons** (both games with the Obsidian Edition). The mod's new helpers have their entry lists, so a half-giant
 Brute can hold a great axe or a great sword in each hand here too. **Dev**: `entries/ds1o-79b9c751`, `entries/ds2o-8ebb0700`. Played in both games
@@ -39,6 +35,12 @@ picture, so grey specks stayed on the street and in the windows for the last qua
 could stay behind for a second or more while the pointer had moved on. It depended on the moment the window opened, so it came and went. **Dev**:
 `window_lifting` took each move of the lit row for a closing window when the picture was ahead of the game's window list; `keep_lead` in
 `runtime/wide_windows.c`; `tests/wide_windows.c`.
+
+## 0.3.7 alpha (31 December 2026; for Obsidian Edition 3.0.7)
+
+**Shattered Lands builds over an older version's folder again** (with the Obsidian Edition). Putting 0.3.5 or 0.3.6 over a folder where 0.3.1 to 0.3.4
+had built Shattered Lands made the build stop at "unresolved reference to 'cpu_lar'". The builder now leaves out the old build's list where the game's
+parts have moved. **Dev**: `mod_lists` in `tools/build_game.py`; `tests/unit/test_build_game.py`.
 
 ## 0.3.6 alpha (30 December 2026; for Obsidian Edition 3.0.6)
 
