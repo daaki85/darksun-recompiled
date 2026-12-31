@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.8 alpha (unreleased)
 
+**The kits and weapon specs of the people you meet** (both games with the Obsidian Edition). The mod's new helpers have their entry lists, so foes'
+kits work here too. **Dev**: `entries/ds1o-0cf70485`, `entries/ds2o-0c79a9db`. Played at 1920x1080.
+
 **Proficiencies that psionicists learn** (both games with the Obsidian Edition). The mod's new helpers have their entry lists, so the
 proficiencies work here too. **Dev**: `entries/ds1o-39689f12`, `entries/ds2o-312868ca`.
 
