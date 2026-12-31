@@ -6,6 +6,8 @@
 #            standard library: runs the builder and the mod's Loader.
 #   nasm/    NASM (BSD 2-clause), this system's own package: the mod's builds read the helper's
 #            routines from its source with it.
+#   innoextract/  innoextract (zlib licence), its maker's build (tools/fetch_innoextract.sh): takes a game's
+#            files out of GOG's installer.
 #   tcc/     TinyCC for x86-64 Linux (LGPL 2.1), built here from its source at a pinned commit:
 #            compiles each game's translated code into its module when GCC fails.
 #   sdl2/    SDL2 (zlib licence), built here from its pinned source: the library beside dsun. Ubuntu's
@@ -162,4 +164,5 @@ fetch https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimaget
       "$APPIMAGETOOL_SHA256" "$APPIMAGE_TOOLS/appimagetool-x86_64.AppImage"
 fetch https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64 \
       "$APPIMAGE_RUNTIME_SHA256" "$APPIMAGE_TOOLS/runtime-x86_64"
+sh tools/fetch_innoextract.sh linux "$OUT/innoextract"
 du -sh "$OUT"/* "$APPIMAGE_TOOLS"/*

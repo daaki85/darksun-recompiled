@@ -43,9 +43,11 @@ them after that.
      Rebuild (R)   asks whether to build the game again, then starts it.
                    Only a game that is built has it.
 
-   - A game marked "Not found yet": click it and choose the game's GOG
-     folder (the one with DSUN.EXE). It is remembered. Then click the game
-     again.
+   - A game marked "Not found yet": click it, then Pick folder, and choose
+     the game's GOG folder (the one with DSUN.EXE). It is remembered. Then
+     click the game again. If you only downloaded GOG's installer, click
+     Pick installer: the program takes the game out of it without running
+     it, into a folder you choose.
    - An Obsidian Edition button that "Needs" the other game too: click it,
      answer Yes and choose that game's folder. A GOG, Steam or original
      disc copy will do.
