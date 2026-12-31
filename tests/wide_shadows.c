@@ -85,7 +85,7 @@ int main(void)
         assert(lend_shadows(g, &t, 660, 400, NULL) == (ravager ? 1 : 0));
         assert(lent(t, 1, 3) >= 0 && lent(t, 4, 0) >= 0 && lent(t, 9, 0) < 0);
 
-        figure(ravager, 1, 700, 500, 6, 0);         /* (a step on: the nearest one known, till its own is) */
+        figure(ravager, 1, 700, 500, 6, 0);         /* (a step on: the nearest one known, till that one is) */
         shadows.count = shadows.next = 0;
         keep(t, ravager, 0, 1, 3, 9); keep(t, ravager, 1, 1, 7, 9); keep(t, ravager, 2, 1, 12, 9);
         learn_shadows(&t);
@@ -98,6 +98,15 @@ int main(void)
         keep(t, ravager, 9, 1, 6, 9);               /* (and if it is seen after all, it is taken) */
         learn_shadows(&t);
         assert(!lend_shadows(g, &t, 660, 400, NULL) && lent(t, 1, 6) >= 0 && lent(t, 1, 7) < 0);
+
+        figure(ravager, 1, 700, 500, 27, 0);        /* (one of its size, not the nearest by number: that shows it from another side) */
+        shadows.count = shadows.next = 0;
+        for (int i = 0; i < t.slots; i++) t.at[i*t.size + 7] = 0;
+        keep(t, ravager, 0, 1, 2, 9); keep(t, ravager, 1, 1, 20, 9);
+        t.at[5] = 30; t.at[6] = 38; t.at[t.size + 5] = 24; t.at[t.size + 6] = 47;
+        learn_shadows(&t);
+        assert(lend_shadows(g, &t, 660, 400, NULL) == 1 && lent(t, 1, 2) >= 0 && lent(t, 1, 20) < 0);
+        assert(shadows.slot[figure_outline(1ull*27 << 32 | (ravager ? 7 | 1001u << 16 : 1001), 30, 40)][4] == 2);
 
         for (int i = 0; i < 3*SHADOWS_KNOWN; i++) { keep(t, ravager, i % t.slots, 100 + i/200, i % 200, 5); if (i % t.slots == t.slots-1) learn_shadows(&t); }
         assert(shadows.count == SHADOWS_KNOWN && known_shadow(ravager ? 7 | 1001u << 16 | 6ull << 32 : 1001 | 6ull << 32) < 0);

@@ -399,9 +399,11 @@ thrown away. Now `runtime/wide_shadows.h` notes what the helper keeps in the cop
 view, put into the helper's table in the copy (the game's own memory is never written). A view with a figure whose frame isn't known yet is
 drawn once more when the pass has learned it. Wake of the Ravager's helper keeps a frame as the figure is drawn, so each is learned at once; Shattered
 Lands' as the floor is drawn, so its floor is drawn again for it, and as the game lets go of pictures even within a pass, a frame is asked for
-three times at most (`SHADOW_TRIES`) and the nearest one known is cast till then. At rest in the pens with the dice log attached (the
+three times at most (`SHADOW_TRIES`) and the one most like it is cast till then: nearest to it in width and height, then in number (`like_shadow`;
+by number alone the red horror, long from the side, had the shadow of its front for its first 10 to 20 seconds). At rest in the pens with the dice log attached (the
 Loader switches Shattered Lands' shadows on) some 60% of the checks had stale pixels, up to 721; now 6 of 400 had, up to 18, besides the pixel above.
-Tyr had 16 of 1,010, up to 90, and now none of 1,338. It takes 17 µs of a pass's 6 ms, and 3 passes in 1,000 are drawn twice.
+Tyr had 16 of 1,010, up to 90, and now none of 1,338. It takes 17 µs of a pass's 6 ms, and 3 passes in 1,000 are drawn twice. A figure's box is drawn again as far down as a
+shadow falls, 48 dots below its feet (`FIGURE_DOWN`; 24 left the end of a tall figure's shadow behind when it changed).
 
 Such a figure moves by whole dots, each two to five pixels of the screen, so its breath went up and down in jumps. In the
 picture shown, a dot of the map that changes in one of them now goes from the old colour to the new one over the time the step
