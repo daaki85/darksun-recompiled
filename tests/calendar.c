@@ -126,18 +126,26 @@ static void pages(const char *name, int answer, int count, int key, int target, 
     fclose(f);
 }
 
-/* The key SYM at times on: held since it opened the page, another page's key, the page turned, then SYM pressed anew. */
+/* The key at the place CODE with the letter SYM, REPEAT: held since before. */
+static void press_at(SDL_Scancode code, SDL_Keycode sym, int repeat)
+{
+    SDL_Event e = { .type = SDL_KEYDOWN };
+    e.key.keysym.scancode = code;
+    e.key.keysym.sym = sym;
+    e.key.repeat = (Uint8)repeat;
+    SDL_PushEvent(&e);
+}
+
+/* The key CODE held since it opened the page, another page's key, the page turned, then CODE pressed anew. On a Dvorak layout,
+ * where the letters are elsewhere: the letter j from another key shuts nothing. */
 static Uint32 own_keys(Uint32 interval, void *arg)
 {
-    const SDL_Keycode sym = *(const SDL_Keycode *)arg;
+    const SDL_Scancode code = *(const SDL_Scancode *)arg;
     if (SDL_AtomicGet(&pause_state) != PAUSED) return 5;
-    SDL_Event e = { .type = SDL_KEYDOWN };
-    e.key.keysym.sym = sym;
-    e.key.repeat = 1;
-    SDL_PushEvent(&e);
-    push(sym == SDLK_j ? SDLK_k : SDLK_j);
+    press_at(code, SDLK_h, 1);
+    press_at(code == SDL_SCANCODE_J ? SDL_SCANCODE_K : SDL_SCANCODE_J, SDLK_j, 0);
     push(SDLK_RIGHT);
-    push(sym);
+    press_at(code, SDLK_h, 0);
     return 0;
 }
 
@@ -306,14 +314,15 @@ int main(int argc, char **argv)
             assert((((Uint32 *)row)[21] & 0xff) == 20);
         }
         /* The key that opens a page shuts it: by the button's number, the calendar's with none (the date over the log). */
-        static const struct { int number; SDL_Keycode sym; } own[] = {
-            { 0x8001, SDLK_j }, { 0x8002, SDLK_c }, { 0x8004, SDLK_o }, { 0x8005, SDLK_k }, { 0, SDLK_c } };
+        static const struct { int number; SDL_Scancode code; } own[] = {
+            { 0x8001, SDL_SCANCODE_J }, { 0x8002, SDL_SCANCODE_C }, { 0x8004, SDL_SCANCODE_O }, { 0x8005, SDL_SCANCODE_K },
+            { 0, SDL_SCANCODE_C } };
         for (int i = 0; i < 5; ++i) {
             pages(argv[1], 0, 2, KEY_RIGHT, 1, 60);
             SDL_Delay(60);
             button_word(own[i].number);
             button_word(0);
-            assert(SDL_AddTimer(10, own_keys, (void *)&own[i].sym));
+            assert(SDL_AddTimer(10, own_keys, (void *)&own[i].code));
             assert(calendar_poll(ren, NULL) == 1);
             assert((*(Uint32 *)surface->pixels & 0xff) == 61);
         }
