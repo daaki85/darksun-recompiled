@@ -9,6 +9,11 @@ was as bright as the room; from the street, the rooms were as dark as the night.
 window you see the light of what lies behind it. **Dev**: `light_places` in `runtime/wide.c`; `tests/wide_walls.c`, `tests/wide_light.c`.
 [How it works](docs/SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification).
 
+**A game that you only downloaded from GOG can be played without installing it.** Click a game that isn't found yet, then **Pick installer**. The
+program takes the game's files out of GOG's installer, which it never runs, into a folder you choose. So a computer that asks for an administrator
+before it runs an installer can play too. **Pick folder** in the same box is what the click did before. **Dev**: `tools/unpack_installer.py`,
+`ask_for_game` in `runtime/main.c`; the releases carry innoextract 1.9 (`tools/fetch_innoextract.sh`); `tests/unit/test_unpack_installer.py`.
+
 **Long messages in the inventory keep their last letters** (both games, the wide screen). "CANNOT USE TWO HEAVY WEAPONS" and "CAN'T CHANGE LEADER IN COMBAT" lost
 their ends, because the wide view's message bar is a little shorter than the game's. Such a message now has less space between its words. **Dev**:
 `runtime/message_bar.h`; `tests/message_bar.c`.

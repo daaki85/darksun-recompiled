@@ -451,6 +451,8 @@ static void consume(BuildOutput *b, const char *data, size_t size)
         } else if (b->meter) meter_update(b->meter, b->line);
         if (!strncmp(b->line, "The build stopped: ", 19))
             SDL_strlcpy(b->error, b->line + 19, sizeof b->error);
+        else if (!strncmp(b->line, "The unpacking stopped: ", 23))
+            SDL_strlcpy(b->error, b->line + 23, sizeof b->error);
         else if (*b->error && *b->line && strncmp(b->line, "(The whole log", 14)) {
             SDL_strlcat(b->error, " ", sizeof b->error);
             SDL_strlcat(b->error, b->line, sizeof b->error);
@@ -728,6 +730,60 @@ int run_loader_tool(const char *tool, const char *const *args)
     fputc('\n', stderr);
     return run_and_wait(argv[0], argv);
 #endif
+}
+
+/* ---- a game's files out of GOG's installer (tools/unpack_installer.py) ---- */
+#define UNPACK_TOOL "unpack_installer.py"
+
+const char *installer_game(const char *installer, const char **why)
+{
+    const char *args[] = { "--which", installer, NULL };
+    int code = run_loader_tool(UNPACK_TOOL, args);
+    *why = code == 10 || code == 11 ? NULL
+         : code == 20 ? "This program can't open that file as an installer.\n"
+                        "* Pick the setup file that you downloaded from GOG. Its name starts with setup_dark_sun.\n"
+                        "* If it is that one, download it again. The download may have stopped partway."
+         : code == 21 ? "This program finds neither Shattered Lands nor Wake of the Ravager in that installer.\n"
+                        "* Pick the setup file that you downloaded from GOG. Its name starts with setup_dark_sun."
+         : "The tool that opens installers won't start.\n* Unzip the release again, whole.";
+    return code == 10 ? "ds1" : code == 11 ? "ds2" : NULL;
+}
+
+int unpack_installer(const GameDesc *g, const char *installer, const char *folder, char *why, size_t nwhy)
+{
+    const char *root = builder_root();
+    BuildOutput b = {0};
+    int rc = -1;
+    snprintf(why, nwhy, "The unpacking stopped before the game's files were out.");
+    if (!root) return 0;
+#ifdef _WIN32
+    char cmd[6000], py[1400], from_q[PATH_ROOM + 8], to_q[1500];
+    struct stat st;
+    snprintf(py, sizeof py, "%spython\\python.exe", root);
+    win_quote(from_q, sizeof from_q, installer);
+    win_quote(to_q, sizeof to_q, folder);
+    int bundled = stat(py, &st) == 0;
+    int n = bundled ? snprintf(cmd, sizeof cmd, "\"%s\" -E -s \"%stools\\" UNPACK_TOOL "\" %s --into %s", py, root, from_q, to_q)
+                    : snprintf(cmd, sizeof cmd, "py -3 \"%stools\\" UNPACK_TOOL "\" %s --into %s", root, from_q, to_q);
+    if (n >= (int)sizeof cmd) return 0;
+    fprintf(stderr, "[main] unpacking: %s\n", cmd);
+#else
+    char script[1600];
+    snprintf(script, sizeof script, "%stools/" UNPACK_TOOL, root);
+    int bundled, k = 0;
+    char *cmd[10];
+    cmd[k++] = (char *)builder_python(root, &bundled);
+    if (bundled) { cmd[k++] = "-E"; cmd[k++] = "-s"; }
+    cmd[k++] = script; cmd[k++] = (char *)installer; cmd[k++] = "--into"; cmd[k++] = (char *)folder; cmd[k] = NULL;
+    fprintf(stderr, "[main] unpacking: %s into %s\n", installer, folder);
+#endif
+    fflush(stderr);
+    b.meter = meter_open_unpacking(g->title);
+    rc = pipe_builder(&b, cmd);
+    meter_close(b.meter);
+    if (*b.error) snprintf(why, nwhy, "%s", b.error);
+    fprintf(stderr, "[main] %s\n", rc == 0 ? "unpacked" : why);
+    return rc == 0;
 }
 
 static const char *builder_python_missing(const char *root)

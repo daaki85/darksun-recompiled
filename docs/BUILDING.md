@@ -176,7 +176,7 @@ and attaches its dice log and window to it.
 ## Releases
 
 Releases carry this project's code and the free tools it builds with, and none of the games:
-`tools/setup_mingw_sdl.sh` and `tools/setup_builder_tools.sh` once (TinyCC, NASM and Python for
+`tools/setup_mingw_sdl.sh` and `tools/setup_builder_tools.sh` once (TinyCC, NASM, innoextract and Python for
 Windows, every download checked against a SHA-256; `PYTHON_TAR=<archive>` gives Python's archive
 yourself, and `build/builder-tools/python.stamp` remakes the folder when the version or archive changes; the GCC the zip also carries is made on Windows by the workflow, `tools/pack_gcc.sh`), then `tools/package_release.sh` makes `build/release/darksun-recompiled-windows-x64.zip`:
 `dsun.exe` with no game linked in, the Obsidian Edition in `obsidian-edition/` (fetched by `tools/fetch_mod.sh` at
@@ -189,7 +189,7 @@ change to documents alone ([RELEASE.md](RELEASE.md#the-checks)).
 ### Linux
 
 The Linux downloads are the same folder as a tarball and an AppImage. On Ubuntu 22.04,
-`tools/setup_builder_tools_linux.sh` once fetches Python 3 (python-build-standalone, trimmed),
+`tools/setup_builder_tools_linux.sh` once fetches Python 3 (python-build-standalone, trimmed) and innoextract,
 builds TinyCC and SDL2 from source (install `libsdl2-dev` first, for the headers), copies the system's NASM (install `nasm` first) and fetches the pinned appimagetool and type 2 runtime;
 `tools/pack_gcc_linux.sh build/builder-tools/linux/gcc` (the workflow's `gcc-pack-linux` job, or
 run on Ubuntu 22.04) cuts down Ubuntu's GCC; then `tools/package_linux.sh` makes
