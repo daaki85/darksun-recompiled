@@ -5,7 +5,7 @@ What changed, newest first. The dates are the commits'.
 ## 0.3.8 alpha (unreleased)
 
 **Keys for the pages, and W, A, S and D to walk** (both games with the Obsidian Edition). On the map J opens the Journal, C the calendar, O the world map
-and K the page of the keys. The same key closes the page. W, A, S and D walk as the arrow keys do, but not in a fight. On a controller, RT and the D-pad's right
+and K the page of the keys. The same key closes the page, on any keyboard layout. W, A, S and D walk as the arrow keys do, but not in a fight. On a controller, RT and the D-pad's right
 opens the Journal. **A held arrow key walks on** outside a fight, with the mod or without it. It took a single step. **Dev**: `own_key` in `runtime/calendar.c`,
 `walks_on` in `runtime/host.c`, `runtime/pad.c`; `entries/ds1o-946f5aea`, `entries/ds2o-3ed7dce0`; `tests/calendar.c`, `tests/pad.c`. Played in both games at
 1920x1080.

@@ -277,14 +277,15 @@ static const Button *button_of_key(const Book *book, int page, SDL_Keycode sym)
 }
 
 /* The key that opens the page shown shuts it too, as the mod's M does the area map (its helper's MAP_KEYS). With no button
- * of the menu's before it, it is the calendar, opened by the date over the combat log. */
-static SDL_Keycode own_key(void)
+ * of the menu's before it, it is the calendar, opened by the date over the combat log. By its place, as the game's keys are
+ * (host.c): another keyboard layout has another letter there. */
+static SDL_Scancode own_key(void)
 {
     switch (SDL_AtomicGet(&clicked)) {
-    case 0x8001: return SDLK_j;
-    case 0x8004: return SDLK_o;
-    case 0x8005: return SDLK_k;
-    default: return SDLK_c;
+    case 0x8001: return SDL_SCANCODE_J;
+    case 0x8004: return SDL_SCANCODE_O;
+    case 0x8005: return SDL_SCANCODE_K;
+    default: return SDL_SCANCODE_C;
     }
 }
 
@@ -332,7 +333,7 @@ static void display(TitleBar *bar, SDL_Renderer *ren, SDL_Texture *tex, Book *bo
     int page = book->first, asked = 0, x = -1, y = -1;       /* (x, y: the pointer, once it has moved) */
     uint64_t look = 0;
     int cursor = SDL_ShowCursor(SDL_QUERY), away = 0;
-    const SDL_Keycode shuts = own_key();
+    const SDL_Scancode shuts = own_key();
     const Pointer pointer = pointer_made(ren);
     const Button *down = NULL, *lit = NULL;
     int drawn = -1, sunk = 0;                /* (the page, the button lit on it and whether pressed, as last drawn) */
@@ -389,7 +390,7 @@ static void display(TitleBar *bar, SDL_Renderer *ren, SDL_Texture *tex, Book *bo
         }
         if (e.type == SDL_KEYDOWN) {
             if (e.key.keysym.sym == SDLK_ESCAPE) break;
-            if (e.key.keysym.sym == shuts && !e.key.repeat) break;   /* (a repeat: held since it opened the page) */
+            if (e.key.keysym.scancode == shuts && !e.key.repeat) break;   /* (a repeat: held since it opened the page) */
             hit = button_of_key(book, page, e.key.keysym.sym);
         }
         if (e.type == SDL_MOUSEWHEEL && e.wheel.y) {    /* (the wheel is Up and Down, turned the way the map's zoom reads it) */
