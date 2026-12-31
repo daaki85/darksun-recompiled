@@ -2,11 +2,13 @@
 
 What changed, newest first. The dates are the commits'.
 
-## 0.3.6 alpha (unreleased; for Obsidian Edition 3.0.6)
+## 0.3.7 alpha (unreleased; for Obsidian Edition 3.0.7)
 
 **A half-giant Brute with two greatweapons** (both games with the Obsidian Edition). The mod's new helpers have their entry lists, so a half-giant
 Brute can hold a great axe or a great sword in each hand here too. **Dev**: `entries/ds1o-0876d2b4`, `entries/ds2o-46b785f7`. Played in both games
 at 1920x1080.
+
+## 0.3.6 alpha (30 December 2026; for Obsidian Edition 3.0.6)
 
 **Every picture can have more colors** (both games with the Obsidian Edition, the wide screen). The games draw with 256 colors at a time. Figures,
 monsters, things, spells, icons, windows, the pointer and the story scenes can now be shown in as many as an artist likes. Nothing is painted yet, so
