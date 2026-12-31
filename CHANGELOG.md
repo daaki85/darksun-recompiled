@@ -4,10 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.8 alpha (unreleased)
 
-**Lanterns, torches and fires take less work at night** (both games with the Obsidian Edition, the wide screen). With **Lifelike light** on, working out the
-light round a carried lantern takes much less time at each step. The picture is the same, dot for dot. **Dev**: `runtime/wide_shed.c` lays a light a row
-at a time, `feet_of_walls` in `runtime/wide.c`, `no_wall` and `doorway` in `runtime/wide_walls.c`; `[wide-light]` and `[wide-colors]` in `DS_WIDE_STATS=1`;
-`tests/wide_shed.c`, `tests/wide_rays.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#lifelike-light).
+**Plainer words in the picker and the guides**, as in the mod's manual. The picker says that the Obsidian Loader keeps "mod items, kits and chosen weapons"
+(it said "specialties"). The README, START-HERE.txt and PLAYING.md no longer say "own" where another word is clearer: you unzip a new version into a new, empty folder.
+The three pictures that show the changed lines are new. **Dev**: `tests/wide_item_fit.c` has the cahulaks' new text.
 
 **Proficiencies that gladiators, rangers, thieves and fighters learn** (both games with the Obsidian Edition). The mod's new helpers have their entry
 lists, so the proficiencies work here too. **Dev**: `entries/ds1o-76da2b1c`, `entries/ds2o-4fbce964`.
@@ -60,6 +59,11 @@ picture, so grey specks stayed on the street and in the windows for the last qua
 could stay behind for a second or more while the pointer had moved on. It depended on the moment the window opened, so it came and went. **Dev**:
 `window_lifting` took each move of the lit row for a closing window when the picture was ahead of the game's window list; `keep_lead` in
 `runtime/wide_windows.c`; `tests/wide_windows.c`.
+
+**Lanterns, torches and fires take less work at night** (both games with the Obsidian Edition, the wide screen). With **Lifelike light** on, working out the
+light round a carried lantern takes much less time at each step. The picture is the same, dot for dot. **Dev**: `runtime/wide_shed.c` lays a light a row
+at a time, `feet_of_walls` in `runtime/wide.c`, `no_wall` and `doorway` in `runtime/wide_walls.c`; `[wide-light]` and `[wide-colors]` in `DS_WIDE_STATS=1`;
+`tests/wide_shed.c`, `tests/wide_rays.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#lifelike-light).
 
 ## 0.3.7 alpha (31 December 2026; for Obsidian Edition 3.0.7)
 

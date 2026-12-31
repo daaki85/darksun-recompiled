@@ -46,7 +46,7 @@ More help:
 
 - [Install on Windows, with pictures](docs/PLAYING.md#on-windows)
 - [Install on Linux](docs/PLAYING.md#installing-on-linux) (there is no macOS build)
-- [Update to a new version](docs/PLAYING.md#updating): unzip it into a folder of its own, not over the old one
+- [Update to a new version](docs/PLAYING.md#updating): unzip it into a new, empty folder, not over the old one
 - [Find your saves](docs/PLAYING.md#where-your-saves-are)
 - [See what has been played so far](https://github.com/daaki85/darksun-recompiled/blob/main/docs/STATUS.md#the-games)
 - [Report a problem](docs/PLAYING.md#reporting-a-problem)
@@ -66,8 +66,8 @@ size](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img
   GOG installations, and reads Wake of the Ravager's CD and music from GOG's files.
 - **A wide view.** The map fills a 16:9 window, with the interface at its usual size in the middle. The mouse wheel zooms
   the map, and a click on the extra map walks the party there. The inventory, shops, conversations and, with the mod,
-  character creation have wide layouts of their own. `DS_WIDE=0` brings back the original 4:3 picture.
-- **Play with a game controller** in both games: Xbox, PlayStation and most others, and a handheld's own.
+  character creation have wide layouts too. `DS_WIDE=0` brings back the original 4:3 picture.
+- **Play with a game controller** in both games: Xbox, PlayStation and most others, and the one built into a handheld.
   [With a controller](docs/PLAYING.md#with-a-controller) says what each button does.
 - **The [Obsidian Edition](https://github.com/daaki85/darksun-obsidian-edition) mod**, with its kits, rules, outfits, dice
   log and window as in DOSBox, and its combat log drawn over the wide view.

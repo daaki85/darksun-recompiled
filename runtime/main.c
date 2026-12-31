@@ -1557,16 +1557,16 @@ static const char *settle_older_mod(const char *root, const GameDesc *g, int *fa
     int here = g_have_data && came_with(it->at);
     const char *first = own ? "This program came with" : again ? "You last played" : "The newest one here is";
     if (has_things(to, NULL)) snprintf(kept, sizeof kept, "* What is already in %s stays. If both have a file, the copy gets \"Older version\" before its name.\n", ours);
-    else if (both_have(it->at, to, "settings.json")) snprintf(kept, sizeof kept, "* %s has options of its own already, and those stay. The old ones are kept beside them.\n", ours);
+    else if (both_have(it->at, to, "settings.json")) snprintf(kept, sizeof kept, "* %s has options already, and those stay. The old ones are kept beside them.\n", ours);
     if (is_noted(note, it->at, it->version) && both_have(it->at, to, "Journal/journal.jsonl"))    /* (played again since: each Journal numbers its lines, and the saves have the numbers) */
         snprintf(kept + strlen(kept), sizeof kept - strlen(kept), "* New entries in %s's Journal won't show in %s's Journal. They are kept in a file beside it.\n", it->version, ours);
     if (has_unsaved_map(it->at))
         snprintf(kept + strlen(kept), sizeof kept - strlen(kept), "* A map of yours in %s isn't saved yet. To keep it, open the area editor there once more.\n", it->same ? "that folder" : it->version);
     if (it->same) snprintf(body, sizeof body, "%s Obsidian Edition %s. You also have it in another folder, with a Journal or saves in it.\n"
-             "* Copy: your options, Journal, named saves and own maps in that folder are copied first.\n%s%s"
+             "* Copy: your options, Journal, named saves and maps in that folder are copied first.\n%s%s"
              "* That folder stays as it is. It is %.300s.", first, ours, here ? "" : "* Other one: that one starts, now and next time.\n", kept, it->at);
     else snprintf(body, sizeof body, "%s Obsidian Edition %s. You %s %s.\n"
-             "* New version: your options, Journal, named saves and own maps are copied first.\n%s"
+             "* New version: your options, Journal, named saves and maps are copied first.\n%s"
              "* Old version: %s starts, now and next time.\n"
              "* The old folder stays as it is. A game saved in %s may not load in %s.", first, ours, it->last ? "last played" : "also have", it->version, kept, it->version, ours, it->version);
     fprintf(stderr, "[say] %s\n", body);
@@ -1741,7 +1741,7 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         int mod_ct = -1, plain_ct = -1;
         if (dir[0] && dir[1] && root) {
             mod_ct = k;
-            e[k++] = (PickEntry){ "Obsidian Loader", "The mod's Loader: keeps mod items, kits and specialties", 1, PICK_TRANSFER };
+            e[k++] = (PickEntry){ "Obsidian Loader", "The mod's Loader: keeps mod items, kits and chosen weapons", 1, PICK_TRANSFER };
         }
         if (dir[0] && dir[1] && by_tag("ct")) {
             plain_ct = k;

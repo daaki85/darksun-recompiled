@@ -56,8 +56,8 @@ static const ItemRow longest[] = {
     { "Thorn", "Cahulaks", { 2, 2, 2, 2 }, "TANGLE",
       "One more attack a round, for the same damage. That attack is at -4 to hit and the others at -2. A man-sized or"
       " smaller foe that takes damage must save against petrification or lose its next turn.",
-      "Low DEX makes both penalties worse. Rangers and Twin-blades in light armour have none, nor do Justifiers in "
-      "any armour. Half-giants, large monsters and Enlarged or bodiless creatures can't be tangled.", "", "" },
+      "Low DEX makes both penalties worse. Rangers and Twin-blades have none in light armour, and Justifiers have "
+      "none in any armour. Half-giants, large monsters and Enlarged or bodiless creatures can't be tangled.", "", "" },
 };
 static const ItemPowers powers[] = {
     { { 21 }, { { "On a hit", "Cause Light Wounds" }, { "Light", "As far as a torch" } } },
