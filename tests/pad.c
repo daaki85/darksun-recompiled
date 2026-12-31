@@ -128,7 +128,7 @@ int main(void)
 
     /* the right trigger's second meanings, and a button let go after it ends what it began */
     pad_pretend_axis("righttrigger", 100); run(40);
-    press("a", "+Y -Y "); press("b", "+N -N "); press("x", "+T -T "); press("dpup", "+C -C ");
+    press("a", "+Y -Y "); press("b", "+N -N "); press("x", "+T -T "); press("dpup", "+U -U ");
     press("leftstick", "+F12 -F12 "); press("rightstick", "wheel1 ");     /* (and no zoom out with it) */
     pad_pretend_button("y", 1); run(40); assert(!strcmp(got, "+S "));
     pad_pretend_axis("righttrigger", 0); run(40);
@@ -247,7 +247,7 @@ int main(void)
         { "y", 0, 1, SDL_SCANCODE_S, 0, "S" }, { "x", 1, 1, SDL_SCANCODE_G, 0, "G" }, { "y", 1, 1, SDL_SCANCODE_W, 0, "W" },
         { "leftshoulder", 0, 1, SDL_SCANCODE_F5, 0, "F5" }, { "rightshoulder", 0, 1, SDL_SCANCODE_F2, 0, "F2" },
         { "leftshoulder", 1, 1, SDL_SCANCODE_F10, 0, "F10" }, { "rightshoulder", 1, 1, SDL_SCANCODE_Q, 0, "Q" },
-        { "dpup", 0, 1, SDL_SCANCODE_C, 0, "C" }, { "dpright", 0, 1, SDL_SCANCODE_U, 0, "U" },
+        { "dpup", 0, 1, SDL_SCANCODE_U, 0, "U" }, { "dpright", 0, 1, SDL_SCANCODE_J, 0, "J" },
         { "dpdown", 0, 1, SDL_SCANCODE_L, 0, "L" }, { "dpleft", 0, 1, SDL_SCANCODE_V, 0, "V" },
         { "start", 0, 1, SDL_SCANCODE_RETURN, 0, "Return" }, { "back", 0, 1, SDL_SCANCODE_SPACE, 0, "Space" },
         { NULL, 0, 0, SDL_SCANCODE_LALT, 0, "Left Alt" },

@@ -51,13 +51,14 @@ static uint64_t awaited, seen;               /* (since the click; since the Load
 static int parked;                           /* (the game stopped by us) */
 static unsigned pictures_then;
 static SDL_atomic_t click;                   /* (one not waited for yet) */
+static SDL_atomic_t clicked;                 /* (the number of the last one: wide_page_clicked) */
 
 /* The game's thread: the Loader may have seen a click, and wiped it, between two of the window's looks. */
 static void note_click(void)
 {
     static int last;
-    int now = path && wide_page_clicked();
-    if (now && !last) SDL_AtomicSet(&click, 1);
+    int now = path ? wide_page_clicked() : 0;
+    if (now && !last) { SDL_AtomicSet(&clicked, now); SDL_AtomicSet(&click, 1); }
     last = now;
 }
 
@@ -275,6 +276,18 @@ static const Button *button_of_key(const Book *book, int page, SDL_Keycode sym)
     return NULL;
 }
 
+/* The key that opens the page shown shuts it too, as the mod's M does the area map (its helper's MAP_KEYS). With no button
+ * of the menu's before it, it is the calendar, opened by the date over the combat log. */
+static SDL_Keycode own_key(void)
+{
+    switch (SDL_AtomicGet(&clicked)) {
+    case 0x8001: return SDLK_j;
+    case 0x8004: return SDLK_o;
+    case 0x8005: return SDLK_k;
+    default: return SDLK_c;
+    }
+}
+
 /* The page as it is, the button B on it (or NULL) lit under the pointer or pressed. */
 static int draw_page(SDL_Texture *tex, const Book *book, int page, const Button *b, int pressed, int w, int h)
 {
@@ -319,6 +332,7 @@ static void display(TitleBar *bar, SDL_Renderer *ren, SDL_Texture *tex, Book *bo
     int page = book->first, asked = 0, x = -1, y = -1;       /* (x, y: the pointer, once it has moved) */
     uint64_t look = 0;
     int cursor = SDL_ShowCursor(SDL_QUERY), away = 0;
+    const SDL_Keycode shuts = own_key();
     const Pointer pointer = pointer_made(ren);
     const Button *down = NULL, *lit = NULL;
     int drawn = -1, sunk = 0;                /* (the page, the button lit on it and whether pressed, as last drawn) */
@@ -375,6 +389,7 @@ static void display(TitleBar *bar, SDL_Renderer *ren, SDL_Texture *tex, Book *bo
         }
         if (e.type == SDL_KEYDOWN) {
             if (e.key.keysym.sym == SDLK_ESCAPE) break;
+            if (e.key.keysym.sym == shuts && !e.key.repeat) break;   /* (a repeat: held since it opened the page) */
             hit = button_of_key(book, page, e.key.keysym.sym);
         }
         if (e.type == SDL_MOUSEWHEEL && e.wheel.y) {    /* (the wheel is Up and Down, turned the way the map's zoom reads it) */
@@ -429,6 +444,7 @@ int calendar_poll(SDL_Renderer *ren, TitleBar *bar)
             uint64_t until = requested_at + GIVE_UP_US;
             while (SDL_AtomicGet(&pause_state) == REQUESTED && host_us() < until) SDL_Delay(1);
             if (SDL_AtomicGet(&pause_state) == PAUSED) { display(bar, ren, tex, book, wide, w, h); shown = 1; }
+            SDL_AtomicSet(&clicked, 0);
             SDL_AtomicSet(&click, 0);        /* (this page's own, on a busy computer) */
             SDL_AtomicSet(&pause_state, RUNNING);
             SDL_DestroyTexture(tex);
