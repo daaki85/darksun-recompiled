@@ -671,6 +671,27 @@ static PadLook pad_look(TitleBar *bar, int w, int h)
     return look;
 }
 
+/* A walk key held on the map outside a fight walks on, a step every WALK_MS, as DOS repeats it: the arrows, their four
+ * diagonals and, with the mod, W, A, S and D (its helper's MAP_KEYS). Every other held key is one press: the games take a
+ * repeated one as pressed again. */
+enum { WALK_MS = 220 };                      /* (the controller's: pad.c, STEP_MS) */
+static int walks_on(const SDL_KeyboardEvent *k, const PadLook *look)
+{
+    static Uint32 stepped;
+    Uint32 now = SDL_GetTicks();
+    if (k->repeat) {
+        if (now - stepped < WALK_MS || !look->map || look->fight) return 0;
+        switch (k->keysym.scancode) {
+        case SDL_SCANCODE_UP: case SDL_SCANCODE_DOWN: case SDL_SCANCODE_LEFT: case SDL_SCANCODE_RIGHT:
+        case SDL_SCANCODE_HOME: case SDL_SCANCODE_END: case SDL_SCANCODE_PAGEUP: case SDL_SCANCODE_PAGEDOWN: break;
+        case SDL_SCANCODE_W: case SDL_SCANCODE_A: case SDL_SCANCODE_S: case SDL_SCANCODE_D: if (look->mod) break;   /* fall through */
+        default: return 0;
+        }
+    }
+    stepped = now;
+    return 1;
+}
+
 int host_run(int headless, double seconds, const char *shots, const char *input)
 {
     g_headless = headless;
@@ -809,7 +830,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                     SDL_ShowCursor(SDL_DISABLE);
                 }
             }
-            if (e.type == SDL_KEYDOWN && !e.key.repeat &&
+            if (e.type == SDL_KEYDOWN && walks_on(&e.key, &pad) &&
                 (!fs_key || e.key.keysym.scancode == SDL_SCANCODE_F11)) {
                 if (g_hold) { g_exit_code = 1; break; }
                 if (!wide_creation_window() && !(showing_wide && talk_key(e.key.keysym.scancode))) key(e.key.keysym.scancode, 1, e.key.keysym.mod);

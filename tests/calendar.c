@@ -10,8 +10,8 @@ int wide_enabled(void) { return wide; }
 static uint64_t later = 1000000;             /* (the clock put on; it is never nought) */
 uint64_t host_us(void) { return (uint64_t)SDL_GetTicks() * 1000 + later; }
 volatile unsigned g_game_pictures;
-static int clicked, map_up;
-int wide_page_clicked(void) { return clicked; }
+static int word, map_up;
+int wide_page_clicked(void) { return word; }
 int wide_map_up(void) { return map_up; }
 /* A pointer of one white dot a dot right of and below its tip. */
 void wide_page_pointer(uint32_t *dots, int *dx, int *dy)
@@ -24,7 +24,7 @@ void wide_page_pointer(uint32_t *dots, int *dx, int *dy)
 /* The game's thread at one of its polls, with the button's number in its word or not. */
 static void button_word(int is)
 {
-    clicked = is;
+    word = is;
     calendar_hold(0);
 }
 
@@ -124,6 +124,21 @@ static void pages(const char *name, int answer, int count, int key, int target, 
         for (int look = 1; look <= 2; ++look)
             for (int n = 0; n < 11*11*3; ++n) fputc(colour + i + look*100, f);
     fclose(f);
+}
+
+/* The key SYM at times on: held since it opened the page, another page's key, the page turned, then SYM pressed anew. */
+static Uint32 own_keys(Uint32 interval, void *arg)
+{
+    const SDL_Keycode sym = *(const SDL_Keycode *)arg;
+    if (SDL_AtomicGet(&pause_state) != PAUSED) return 5;
+    SDL_Event e = { .type = SDL_KEYDOWN };
+    e.key.keysym.sym = sym;
+    e.key.repeat = 1;
+    SDL_PushEvent(&e);
+    push(sym == SDLK_j ? SDLK_k : SDLK_j);
+    push(SDLK_RIGHT);
+    push(sym);
+    return 0;
 }
 
 /* The older Loader's calendar: its four buttons at 10, 10 to 20, 20, the pages 0 to 11 in their own colours. */
@@ -289,6 +304,18 @@ int main(int argc, char **argv)
             const Uint8 *row = (Uint8 *)surface->pixels + 15*surface->pitch;
             assert((((Uint32 *)row)[15] & 0xff) == (Uint32)looks[i].colour);
             assert((((Uint32 *)row)[21] & 0xff) == 20);
+        }
+        /* The key that opens a page shuts it: by the button's number, the calendar's with none (the date over the log). */
+        static const struct { int number; SDL_Keycode sym; } own[] = {
+            { 0x8001, SDLK_j }, { 0x8002, SDLK_c }, { 0x8004, SDLK_o }, { 0x8005, SDLK_k }, { 0, SDLK_c } };
+        for (int i = 0; i < 5; ++i) {
+            pages(argv[1], 0, 2, KEY_RIGHT, 1, 60);
+            SDL_Delay(60);
+            button_word(own[i].number);
+            button_word(0);
+            assert(SDL_AddTimer(10, own_keys, (void *)&own[i].sym));
+            assert(calendar_poll(ren, NULL) == 1);
+            assert((*(Uint32 *)surface->pixels & 0xff) == 61);
         }
         /* A controller plugged in, its A and B changed over, and taken away: the word says so while no page is up. */
         if (!wide) {

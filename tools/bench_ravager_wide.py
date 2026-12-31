@@ -52,7 +52,7 @@ def run(args, case, walk_seconds=61):
         if case == "fight" and args.display:
             # The stock game's Computer Control buttons let the enemy and party act.
             # Absolute-time inputs after combat starts could instead reopen a menu.
-            env["DS_RAV_BATTLE_INPUT"] = ("2:key=C 5:click=47,53 7:click=98,53 "
+            env["DS_RAV_BATTLE_INPUT"] = ("2:key=U 5:click=47,53 7:click=98,53 "
                 "9:click=47,112 11:click=98,112 13:key=ESC "
                 + " ".join(f"{t}:key=Q {t+1}:key=E" for t in range(25,100,5)))
             seconds = 210

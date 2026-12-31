@@ -516,7 +516,7 @@ They are off at first. The program remembers your choice in `dsun.ini` (`fps=1`)
   button opens the games' small menus. On the list of characters, for example, a right click on a place gives NEW, ADD and CANCEL. In a shop,
   the thing under the pointer shows its name.
 - **The keys** are those in the games' manuals, such as Escape for the menu and E for Effects. **A** or **F6** stops the animations and starts
-  them again. With the mod, that includes the [people and creatures who move while they
+  them again. With the mod, A walks to the left outside a fight, so press F6 there. The keys also stop the [people and creatures who move while they
   stand](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/RECOMPILED.md#figures-that-move-while-they-stand).
   On a controller, A is a click instead. Hold **Shift** as Wake of the Ravager starts to skip its intro.
 - **The game's speed** is the original's, however fast your computer is.
@@ -524,8 +524,8 @@ They are off at first. The program remembers your choice in `dsun.ini` (`fps=1`)
 ### The mod's own pages
 
 The Obsidian Edition adds the Journal, a world map to travel by, a page of the keys and the Merchants' Calendar. You open them from the game
-menu (Escape), and outside a fight also the calendar with a click on the date in the combat log. The game waits while you read. **Done** or
-Escape closes the page. [Playing with the
+menu (Escape), or with a key on the map: **J** the Journal, **O** the world map, **K** the keys and **C** the calendar. Outside a fight a click on
+the date in the combat log opens the calendar too. The game waits while you read. **Done**, Escape or the page's key closes it. [Playing with the
 mod](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/PLAYING-WITH-THE-MOD.md) tells how each
 works. They need the mod's 3.0.0 or later, started through its Loader.
 
@@ -567,8 +567,8 @@ Hold **RT** and press another button for the things you need less often:
 | RT + Y | sell plain gear, in a shop | wait |
 | RT + LB | quick save (without the mod, the save window) | take the move back |
 | RT + RB | the load window | the end of move menu |
-| RT + D-pad up | cast a spell | cast a spell |
-| RT + D-pad right | USE | USE |
+| RT + D-pad up | cast a spell or use a psionic power | cast a spell or use a psionic power |
+| RT + D-pad right | the Journal (without the mod, the spells) | the Journal (without the mod, the spells) |
 | RT + D-pad left | the character sheet | the character sheet |
 | RT + D-pad down | the combat log (without the mod, Effects) | the combat log (without the mod, Effects) |
 | RT + left stick pressed | the frames a second, on or off | the frames a second, on or off |

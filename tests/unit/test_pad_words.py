@@ -24,7 +24,7 @@ WORDS = {
     'click1': 'click', 'click3': 'right click', 'wheel-1': 'zoom out', 'wheel+1': 'zoom .*in',
     'Escape': 'escape|clos|game menu', 'I': 'inventory', 'M': 'area map', '1': 'leader', '2': 'leader', '4': 'leader',
     'Tab': 'enemy', 'Shift+Tab': 'enemy', 'Y': r'\byes\b', 'N': r'\bno\b', 'T': 'take all|loot', 'S': 'sell plain gear',
-    'F5': 'quick save', 'F2': 'load', 'C': 'spell', 'U': r'\buse\b', 'V': 'character', 'L': 'combat log', 'G': 'guard',
+    'F5': 'quick save', 'F2': 'load', 'U': 'spell', 'J': 'journal', 'V': 'character', 'L': 'combat log', 'G': 'guard',
     'W': 'wait', 'F10': 'take .*back', 'Q': r'\bend\b', 'F12': 'frames? a second|fps', 'Return': 'enter|attack', 'Space': 'space|computer control',
 }
 BUTTONS = {
@@ -40,8 +40,8 @@ MANUAL = {'Left stick pressed': 'LS', 'Right stick pressed': 'RS', 'left stick p
 # The mod's sections: where, and whether the right trigger is held.
 SECTIONS = {'ON THE MAP': ('map', 0), 'HOLD RT AND PRESS': ('map', 1), 'IN A FIGHT': ('fight', 0),
             'HOLD RT IN A FIGHT': ('fight', 1), 'IN A WINDOW': ('window', 0), 'ON THESE PAGES': ('page', 0)}
-# (Space, which does nothing out of a fight; U, which opens the screen that Up's C does)
-UNTOLD = {('map', 1, 'Back'), ('map', 1, 'Right')}
+# (Space, which does nothing out of a fight)
+UNTOLD = {('map', 1, 'Back')}
 
 
 def sent():

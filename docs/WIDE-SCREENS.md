@@ -415,7 +415,8 @@ the Loader puts the controller's buttons on its Keys page by it.
 From the click on a page's button in the game menu until the page is up, the window keeps the menu's picture (`calendar_awaited` in
 `runtime/calendar.c`). The game's thread notes the click at its polls (`note_click`): the button's number is in the word the mod's menu
 keeps (`wide_page_clicked`: SL DS:1CF3h, Ravager DS:1F7Eh), and the Loader may wipe it between two of the window's looks. The game closes its menu
-and is parked two pictures after the map is back. Keys, clicks and moves meanwhile are kept from it; Escape gives the wait up. It
+and is parked two pictures after the map is back. The keys J, C, O and K leave the same numbers there (the mod's helper, `MAP_KEYS`), and the key of
+the page that is up closes it (`own_key`). Keys, clicks and moves meanwhile are kept from it; Escape gives the wait up. It
 also ends when the Loader hasn't seen the click after 2 seconds, has sent no page after 10, or answers with a packet of no pages.
 The log has `[page] up N ms after the click`.
 

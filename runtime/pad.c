@@ -230,8 +230,8 @@ static Send meaning(int b, const PadLook *look)
     case SDL_CONTROLLER_BUTTON_Y: return look->fight ? K(W) : K(S);         /* wait; sell plain gear */
     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return look->fight ? K(F10) : look->mod ? K(F5) : K(F1);   /* the move back; save */
     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return look->fight ? K(Q) : K(F2);                        /* end the turn; load */
-    case SDL_CONTROLLER_BUTTON_DPAD_UP: return K(C);
-    case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return K(U);
+    case SDL_CONTROLLER_BUTTON_DPAD_UP: return K(U);                        /* spells and psionics (the mod's C is the calendar) */
+    case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return look->mod ? K(J) : K(C);  /* the Journal; the spells again */
     case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return look->mod ? K(L) : K(E);   /* the log; effects */
     case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return K(V);
     case SDL_CONTROLLER_BUTTON_LEFTSTICK: return K(F12);                    /* the frames a second (host.c) */
