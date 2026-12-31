@@ -2,7 +2,12 @@
 
 What changed, newest first. The dates are the commits'.
 
-## Unreleased
+## 0.3.7 alpha (unreleased)
+
+**At night the street stays dark round a lit house** (both games with the Obsidian Edition, the wide screen). With the party in a house, the street outside
+was as bright as the room; from the street, the rooms were as dark as the night. Each now keeps its light, wherever the party stands, and through a
+window you see the light of what lies behind it. **Dev**: `light_places` in `runtime/wide.c`; `tests/wide_walls.c`, `tests/wide_light.c`.
+[How it works](docs/SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification).
 
 **Long messages in the inventory keep their last letters** (both games, the wide screen). "CANNOT USE TWO HEAVY WEAPONS" and "CAN'T CHANGE LEADER IN COMBAT" lost
 their ends, because the wide view's message bar is a little shorter than the game's. Such a message now has less space between its words. **Dev**:

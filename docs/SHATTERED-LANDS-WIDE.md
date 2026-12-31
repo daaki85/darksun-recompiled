@@ -49,6 +49,14 @@ where the program put `LIT1` at its start. With an older mod, with
 as before; they are still worked out beside it, for the comparisons with the
 game's own page. `tests/wide_light.c`.
 
+**The street and the rooms, each in its light** (2026-12-30; both games). The hour's light went by where the leader stands, for the whole picture: from
+inside a house the street at midnight was as light as the room, and from the street the rooms were as dark as it. On an area with houses the Loader
+now tells the other light too (`LIT2`, 12 bytes at FFF10h: 1, the open sky's, or 2, the houses', then its color as `LIT1` has it), and `light_places` in
+`wide.c` puts `LIGHT_OTHER` in the code of each dot that is in it. The area's map of the open sky (`wide_sun.h`) says which squares are which. A wall seen from the front is as light as
+the ground before it, a wall that runs down the map as its room, a window as what lies behind it, and people and things as the ground they stand on. It needs
+Moving shadows (the map of the sky) and Lifelike light (the walls' feet): with either off the whole picture is in the leader's light, as before.
+`tests/wide_walls.c`, `tests/wide_light.c`.
+
 ### The lights' reach and glow
 
 (`runtime/wide_glow.h`, 2026-12-29; both games.) The helper's lights reach 30 pixels

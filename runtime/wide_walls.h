@@ -47,6 +47,10 @@ void walls_now(const uint8_t *squares, const uint8_t *slim);
 unsigned wall_foot(int x, int y, unsigned foot);
 /* What the light that stands on the ground at X, Y reaches, with POSTS in its way. Good till the next light_world (SIGHTS_MOST of them); NULL: everything. */
 enum { SIGHTS_MOST = 64 };
+/* Whether each of SQUARES (the map of ways, as walls_now last had it) is OPEN to the sky as its picture is to be lit. Shattered Lands' walls are pictures of the squares they stand on: one seen from the front is
+ * as light as the ground before it, one that runs down the map as a room beside it. */
+unsigned walls_turn(void);                       /* (another number each time one has come or gone) */
+void walls_open(const uint8_t *squares, const uint8_t sky[WALLS_ROWS][WALLS_COLUMNS], uint8_t open[WALLS_ROWS][WALLS_COLUMNS]);
 void walls_posts(const LightPost *posts, int count);
 const LightSight *walls_sight(int x, int y, int reach);
 

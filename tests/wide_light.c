@@ -31,6 +31,12 @@ int main(void)
     write_record(at, 1, 0, 440, 740);
     assert(!light_record(at).on);
 
+    write_record(at, 2, 720, 610, 520);                 /* (the light of the houses, beside the street's) */
+    assert(!light_record_of(at, "LIT2").on);
+    memcpy(at, "LIT2", 4); at[LIGHT_RECORD_SIZE-1]++;
+    LightRecord other = light_record_of(at, "LIT2");
+    assert(other.on == 2 && other.rgb[0] > other.rgb[2] && !light_record(at).on);
+
     uint32_t pal[LIGHT_COLORS];
     for (int i = 0; i < 256; i++) pal[i] = 0xFF000000u | (uint32_t)i*0x010101u;
     pal[100] = 0xFFB4281Eu;
@@ -58,6 +64,11 @@ int main(void)
     }
     light_use(&rows, pal, hour.rgb, 0, 0);                                    /* (the coin adds nothing) */
     assert(light_row(&rows, 63*64)[150] == light_row(&rows, 0)[150]);
+    static LightRows two[2];
+    light_use(&two[0], pal, hour.rgb, 0, 0);
+    light_use(&two[1], pal, other.rgb, 0, 0);
+    assert(part(light_row_of(two, 0)[150],2) > part(light_row_of(two, 0)[150],0) && part(light_row_of(two, LIGHT_OTHER)[150],0) > part(light_row_of(two, LIGHT_OTHER)[150],2));
+    assert(light_row_of(two, LIGHT_OTHER | 63) == light_row(&two[1], 63) && light_row_of(two, LIGHT_CODES-1) == light_row(&two[0], LIGHT_CODES-1));
     uint32_t moved = pal[60];
     pal[60] = 0xFF00FF00u;                                                    /* a color that turns in the palette */
     light_use(&rows, pal, hour.rgb, 0, 0);
