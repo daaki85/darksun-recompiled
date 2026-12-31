@@ -1,5 +1,6 @@
 /* The colored light round each flame (runtime/wide_glow.h). */
 #include "../runtime/wide_glow.h"
+#include "light_by_dots.h"
 #include <assert.h>
 #include <stdio.h>
 

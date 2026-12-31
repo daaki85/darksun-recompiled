@@ -12,6 +12,46 @@ static int posts;
 
 static int wall_at(int c, int r) { return (unsigned)c < WALLS_COLUMNS && (unsigned)r < WALLS_ROWS && wall[r][c]; }
 
+/* Whether column C, row R is a doorway in a wall seen from the front: the wall's columns on both sides of it. */
+static int doorway_in(int c, int r, int *left, int *right)
+{
+    enum { WIDE = 3 };
+    if (wall_at(c, r)) return 0;
+    *left = c-1; *right = c+1;
+    while (c - *left < WIDE && !wall_at(*left, r)) --*left;
+    while (*right - c < WIDE && !wall_at(*right, r)) ++*right;
+    return wall_at(*left, r) && wall_at(*right, r);
+}
+/* ... of every square, and how many walls stand above and left of it: worked out when the walls change, as every ray of light asks. */
+static struct { uint8_t left, right; } door[WALLS_ROWS][WALLS_COLUMNS];         /* (how many columns off; 0: no doorway) */
+static int walls_before[WALLS_ROWS+1][WALLS_COLUMNS+1];
+static void learn_walls(void)
+{
+    for (int r = 0; r < WALLS_ROWS; r++) for (int c = 0; c < WALLS_COLUMNS; c++) {
+        int left = c, right = c;
+        if (!doorway_in(c, r, &left, &right)) left = right = c;
+        door[r][c].left = (uint8_t)(c-left);
+        door[r][c].right = (uint8_t)(right-c);
+        walls_before[r+1][c+1] = walls_before[r][c+1] + walls_before[r+1][c] - walls_before[r][c] + wall[r][c];
+    }
+}
+static int doorway(int c, int r, int *left, int *right)
+{
+    if ((unsigned)c >= WALLS_COLUMNS || (unsigned)r >= WALLS_ROWS || !door[r][c].left) return 0;
+    *left = c - door[r][c].left;
+    *right = c + door[r][c].right;
+    return 1;
+}
+/* Whether no wall stands from C0, R0 to C1, R1, these squares too. */
+static int no_wall(int c0, int r0, int c1, int r1)
+{
+    if (c0 < 0) c0 = 0;
+    if (r0 < 0) r0 = 0;
+    if (c1 >= WALLS_COLUMNS) c1 = WALLS_COLUMNS-1;
+    if (r1 >= WALLS_ROWS) r1 = WALLS_ROWS-1;
+    return c0 > c1 || r0 > r1 || walls_before[r1+1][c1+1] - walls_before[r0][c1+1] - walls_before[r1+1][c0] + walls_before[r0][c0] == 0;
+}
+
 void walls_now(const uint8_t *squares, const uint8_t *slim)
 {
     int changed = 0;                            /* (somebody's step changes the map of ways too: only a wall that came or went counts) */
@@ -22,6 +62,7 @@ void walls_now(const uint8_t *squares, const uint8_t *slim)
     }
     walls += changed;
     if (!changed) return;
+    learn_walls();
     enum { LONG = 4 };
     memset(down, 0, sizeof down);
     for (int c = 0; c < WALLS_COLUMNS; c++) for (int r = 0, run = 0; r <= WALLS_ROWS; r++) {
@@ -29,16 +70,6 @@ void walls_now(const uint8_t *squares, const uint8_t *slim)
         if (run >= LONG) for (int k = r-run; k < r; k++) down[k][c] = 1;
         run = 0;
     }
-}
-/* Whether column C, row R is a doorway in a wall seen from the front: the wall's columns on both sides of it. */
-static int doorway(int c, int r, int *left, int *right)
-{
-    enum { WIDE = 3 };
-    if (wall_at(c, r)) return 0;
-    *left = c-1; *right = c+1;
-    while (c - *left < WIDE && !wall_at(*left, r)) --*left;
-    while (*right - c < WIDE && !wall_at(*right, r)) ++*right;
-    return wall_at(*left, r) && wall_at(*right, r);
 }
 /* ... or a few dots (SLACK) from it. */
 static int doorway_by(int x, int slack, int r, int *left, int *right)
@@ -108,10 +139,11 @@ static int clear(float x0, float y0, float x1, float y1)
     return 1;
 }
 
-/* How much of a flame (its middle and its edges: FROM) reaches PX, PY, in 255ths. What is drawn on a wall's squares stands at the wall's foot: its face is lit from the
+/* How much of a flame (FROM: its middle and its edges) reaches PX, PY, in 255ths. What is drawn on a wall's squares stands at the wall's foot: its face is lit from the
  * front, not from behind. */
 enum { TALL = 2, THICK = 3, RAYS = 5 };
-static uint8_t reaches(const float from[RAYS][2], int px, int py, int tall)
+typedef struct { float at[RAYS][2]; int c0, r0, c1, r1; } Flame;        /* (and the squares it stands on) */
+static uint8_t reaches(const Flame *from, int px, int py, int tall)
 {
     int r = py/WALLS_SQUARE, c = px/WALLS_SQUARE, sum = 0;
     if (wall_at(c, r)) {
@@ -119,7 +151,10 @@ static uint8_t reaches(const float from[RAYS][2], int px, int py, int tall)
         if (wall_at(c, r)) return 0;
         py = r*WALLS_SQUARE + 1;
     }
-    for (int k = 0; k < RAYS; k++) sum += clear(from[k][0], from[k][1], (float)px+.5f, (float)py+.5f);
+    /* (most of the ground has no wall anywhere between: no ray needs following) */
+    r = py/WALLS_SQUARE;
+    if (no_wall(from->c0 < c ? from->c0 : c, from->r0 < r ? from->r0 : r, from->c1 > c ? from->c1 : c, from->r1 > r ? from->r1 : r)) return 255;
+    for (int k = 0; k < RAYS; k++) sum += clear(from->at[k][0], from->at[k][1], (float)px+.5f, (float)py+.5f);
     return (uint8_t)(sum*255/RAYS);
 }
 
@@ -127,31 +162,36 @@ static uint8_t reaches(const float from[RAYS][2], int px, int py, int tall)
 static void look(LightSight *s)
 {
     static const float round[RAYS][2] = {{0,0}, {4,0}, {-4,0}, {0,4}, {0,-4}};      /* (a flame has a size: the edge of the dark is soft) */
-    float from[RAYS][2];
+    Flame from = {.c0 = WALLS_COLUMNS, .r0 = WALLS_ROWS, .c1 = -1, .r1 = -1};
     for (int k = 0; k < RAYS; k++) {
-        from[k][0] = (float)s->x + round[k][0] + .5f; from[k][1] = (float)s->y + round[k][1] + .5f;
-        if (wall_at((int)from[k][0]/WALLS_SQUARE, (int)from[k][1]/WALLS_SQUARE)) { from[k][0] = (float)s->x + .5f; from[k][1] = (float)s->y + .5f; }
+        float x = (float)s->x + round[k][0] + .5f, y = (float)s->y + round[k][1] + .5f;
+        if (wall_at((int)x/WALLS_SQUARE, (int)y/WALLS_SQUARE)) { x = (float)s->x + .5f; y = (float)s->y + .5f; }
+        from.at[k][0] = x; from.at[k][1] = y;
+        int c = (int)floorf(x/WALLS_SQUARE), r = (int)floorf(y/WALLS_SQUARE);
+        if (c < from.c0) from.c0 = c;
+        if (c > from.c1) from.c1 = c;
+        if (r < from.r0) from.r0 = r;
+        if (r > from.r1) from.r1 = r;
     }
-    int near_by = 0, c0 = s->ox/WALLS_SQUARE, r0 = s->oy/WALLS_SQUARE, side = 2*s->reach/WALLS_SQUARE + 2;
-    for (int r = r0; r <= r0+side && !near_by; r++) for (int c = c0; c <= c0+side; c++) near_by |= wall_at(c, r);
+    int c0 = s->ox/WALLS_SQUARE, r0 = s->oy/WALLS_SQUARE, side = 2*s->reach/WALLS_SQUARE + 2, near_by = !no_wall(c0, r0, c0+side, r0+side);
     s->whole = !near_by;
     if (!near_by) { memset(s->see, 255, sizeof s->see); memset(s->beside, 255, sizeof s->beside); memset(s->over, 255, sizeof s->over); return; }
     for (int j = 0; j < s->n; j++) for (int i = 0; i < s->n; i++) {
         int px = s->ox + i*SIGHT_CELL, py = s->oy + j*SIGHT_CELL, r = py/WALLS_SQUARE, c = px/WALLS_SQUARE;
         s->see[j][i] = s->beside[j][i] = s->over[j][i] = 0;
         if (px < 0 || py < 0 || (px-s->x)*(px-s->x) + (py-s->y)*(py-s->y) > (s->reach+8)*(s->reach+8)) continue;
-        s->see[j][i] = s->beside[j][i] = reaches(from, px, py, TALL);
+        s->see[j][i] = s->beside[j][i] = reaches(&from, px, py, TALL);
         if (r >= WALLS_ROWS || c >= WALLS_COLUMNS) continue;
         int left, right, step_down = r;         /* (a doorway's floor is as light as the ground before it: no patch on its step) */
         while (step_down < r+TALL && step_down < WALLS_ROWS && doorway(c, step_down, &left, &right)) step_down++;
         if (step_down > r) {
-            uint8_t before = reaches(from, px, step_down*WALLS_SQUARE + 1, TALL);
+            uint8_t before = reaches(&from, px, step_down*WALLS_SQUARE + 1, TALL);
             if (before > s->see[j][i]) s->see[j][i] = before;
         }
         enum { LOW = 2, HIGH = 5 };             /* (how many squares below a dot over a doorway the doorway is; one inside the house may lie nearer) */
         s->over[j][i] = s->see[j][i];
         for (int k = HIGH; k >= LOW; k--) if (r+k < WALLS_ROWS && doorway_by(px, 2*SIGHT_CELL, r+k, &left, &right)) {
-            uint8_t a = reaches(from, left*WALLS_SQUARE + WALLS_SQUARE/2, (r+k)*WALLS_SQUARE, TALL), b = reaches(from, right*WALLS_SQUARE + WALLS_SQUARE/2, (r+k)*WALLS_SQUARE, TALL);
+            uint8_t a = reaches(&from, left*WALLS_SQUARE + WALLS_SQUARE/2, (r+k)*WALLS_SQUARE, TALL), b = reaches(&from, right*WALLS_SQUARE + WALLS_SQUARE/2, (r+k)*WALLS_SQUARE, TALL);
             s->over[j][i] = a < b ? a : b;
             break;
         }
@@ -160,9 +200,9 @@ static void look(LightSight *s)
         while (side != c+THICK*step && wall_at(side, r)) side += step;
         /* (its end, where it turns into a wall seen from the front, is lit by its foot too; and where such a wall meets it, that one is drawn over the squares
          * behind it: no light comes past there) */
-        uint8_t end = reaches(from, px, py, 2*TALL), by = 0;
+        uint8_t end = reaches(&from, px, py, 2*TALL), by = 0;
         if (!wall_at(side, r) && !(s->y < py && (wall_at(side, r+1) || wall_at(side, r+2))))
-            by = reaches(from, step > 0 ? side*WALLS_SQUARE + 1 : (side+1)*WALLS_SQUARE - 2, py, TALL);
+            by = reaches(&from, step > 0 ? side*WALLS_SQUARE + 1 : (side+1)*WALLS_SQUARE - 2, py, TALL);
         s->beside[j][i] = end > by ? end : by;
     }
     /* (ground drawn on a wall's square, a cliff's or a rock's, would end in the square's corners: there its edges fade) */
@@ -315,34 +355,4 @@ const LightSight *walls_sight(int x, int y, int reach)
     }
     if (with) { with->open = s; with->cast = shadows_on(s); if (with->cast) with->whole = 0; s = with; }
     return s->whole ? NULL : s;
-}
-
-void sight_shed(const LightLayer *l, uint16_t *codes, LightAim *aims, const LightFall *f, int cx, int cy, int shift, const LightSight *s)
-{
-    int y0 = cy - f->reach < 0 ? 0 : cy - f->reach, y1 = cy + f->reach >= l->h ? l->h-1 : cy + f->reach;
-    int x0 = cx - f->reach < 0 ? 0 : cx - f->reach, x1 = cx + f->reach >= l->w ? l->w-1 : cx + f->reach;
-    for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
-        int d2 = (x-cx)*(x-cx) + (y-cy)*(y-cy), at = y*l->stride + x;
-        if (d2 > f->reach*f->reach) continue;
-        unsigned see = sight_of(s, l->left+x, l->top+y, l->feet[at]);
-        if (!see) continue;
-        int is = codes[at]/shift % LIGHT_STEPS, v = (int)(f->step[d2]*see/255);
-        if (v > is) codes[at] = (uint16_t)(codes[at] + (v - is)*shift);
-        if (aims && d2 < AIM_FAR) aim_add(&aims[at], v, d2, cx-x, cy-y);
-    }
-}
-
-void sight_glow(const LightLayer *l, GlowDot *dots, const GlowFall *f, int cx, int cy, const LightSight *s)
-{
-    int reach = f->reach;
-    int y0 = cy - reach < 0 ? 0 : cy - reach, y1 = cy + reach >= l->h ? l->h-1 : cy + reach;
-    int x0 = cx - reach < 0 ? 0 : cx - reach, x1 = cx + reach >= l->w ? l->w-1 : cx + reach;
-    for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
-        int d2 = (x-cx)*(x-cx) + (y-cy)*(y-cy), at = y*l->stride + x;
-        if (d2 > reach*reach + 2*reach) continue;
-        GlowDot g = d2 < GLOW_REACH*GLOW_REACH ? f->at[d2] : glow_at(&f->of, d2), *dot = &dots[at];
-        unsigned see = g.light[0] | g.light[1] | g.light[2] ? sight_of(s, l->left+x, l->top+y, l->feet[at]) : 0;
-        /* (the halo is in the air before it all) */
-        for (int k = 0; k < 3; k++) { glow_add(&dot->light[k], g.light[k]*see/255); glow_add(&dot->halo[k], g.halo[k]); }
-    }
 }

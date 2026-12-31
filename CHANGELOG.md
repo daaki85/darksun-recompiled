@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.8 alpha (unreleased)
 
+**Lanterns, torches and fires take less work at night** (both games with the Obsidian Edition, the wide screen). With **Lifelike light** on, working out the
+light round a carried lantern takes much less time at each step. The picture is the same, dot for dot. **Dev**: `runtime/wide_shed.c` lays a light a row
+at a time, `feet_of_walls` in `runtime/wide.c`, `no_wall` and `doorway` in `runtime/wide_walls.c`; `[wide-light]` and `[wide-colors]` in `DS_WIDE_STATS=1`;
+`tests/wide_shed.c`, `tests/wide_rays.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#lifelike-light).
+
 **PLAYING.md names a character's weapon as the mod's manual does**: weapon specs and weapon expertise, or the weapons you chose. It said "weapon
 specialties". Goes with the mod's new pass over its manual.
 

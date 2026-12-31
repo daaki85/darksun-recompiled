@@ -16,6 +16,7 @@
 #include "wide_view.h"
 #include "wide_light.h"
 #include "wide_glow.h"
+#include "wide_shed.h"
 #include "wide_walls.h"
 #include "wide_lift.h"
 #include "wide_shown.h"
@@ -1612,6 +1613,33 @@ static void light_places(const uint8_t *squares, const uint8_t feet[WIDE_H][WIDE
     }
     other_known = 1;
 }
+/* wall_foot of every dot of the view into FEET: a square's are worked out when it is first on the map, and again once a door has opened. */
+static void feet_of_walls(uint8_t feet[WIDE_H][WIDE_W])
+{
+    static uint8_t area[RICH_H][RICH_W], made[WALLS_ROWS][WALLS_COLUMNS];
+    static const void *by_sheet;
+    static int region = -1;
+    static unsigned turn;
+    if (by_sheet != sheet || region != sheet->region || turn != walls_turn()) {
+        by_sheet = sheet; region = sheet->region; turn = walls_turn();
+        memset(made, 0, sizeof made);
+    }
+    int x0 = -lit_layer.left < 0 ? 0 : -lit_layer.left, x1 = RICH_W - lit_layer.left < crop_w ? RICH_W - lit_layer.left : crop_w;
+    for (int y = 0; y < crop_h; y++) {
+        int ay = lit_layer.top + y;
+        if ((unsigned)ay >= RICH_H || x0 >= x1) { memset(feet[y], 0, (size_t)crop_w); continue; }
+        int first = (lit_layer.left+x0)/WALLS_SQUARE, last = (lit_layer.left+x1-1)/WALLS_SQUARE, r = ay/WALLS_SQUARE;
+        for (int c = first; c <= last; c++) {
+            if (made[r][c]) continue;
+            made[r][c] = 1;
+            for (int v = r*WALLS_SQUARE; v < (r+1)*WALLS_SQUARE; v++) for (int u = c*WALLS_SQUARE; u < (c+1)*WALLS_SQUARE; u++)
+                area[v][u] = (uint8_t)wall_foot(u, v, sheet->relief[v][u].foot);
+        }
+        memset(feet[y], 0, (size_t)x0);
+        memcpy(feet[y]+x0, area[ay] + lit_layer.left+x0, (size_t)(x1-x0));
+        memset(feet[y]+x1, 0, (size_t)(crop_w-x1));
+    }
+}
 static void stand_in_light(CPU *cpu, unsigned helper, int left, int top, int found, const int *cx, const int *foot, const int *kind, uint8_t far[][3])
 {
     for (int i = 0; i < found; i++) sights[i] = NULL;
@@ -1624,9 +1652,9 @@ static void stand_in_light(CPU *cpu, unsigned helper, int left, int top, int fou
     walls_now(cpu->mem + seg*16u + off, sheet->slim);
     /* (with no light but the hour's only who stands where is asked) */
     if (!found) { memset(lit_feet, 0, sizeof lit_feet); memset(wall_feet, 0, sizeof wall_feet); }
-    for (int y = 0; found && y < crop_h; y++) for (int x = 0; x < crop_w; x++) {
-        unsigned of = (unsigned)(left+x) < RICH_W && (unsigned)(top+y) < RICH_H ? sheet->relief[top+y][left+x].foot : 0;
-        wall_feet[y][x] = lit_feet[y][x] = (uint8_t)wall_foot(left+x, top+y, of);
+    else {
+        feet_of_walls(wall_feet);
+        for (int y = 0; y < crop_h; y++) memcpy(lit_feet[y], wall_feet[y], (size_t)crop_w);
     }
     if (found) stand_things(cpu, &count);
     stand_doors(cpu, cpu->mem + seg*16u + off);
@@ -1637,33 +1665,56 @@ static void stand_in_light(CPU *cpu, unsigned helper, int left, int top, int fou
         if (kind[i] != DARKNESS) sights[i] = walls_sight(left + cx[i], foot[i], (int)((float)far[kind[i]][0]*1.25f*(glow_reach > 1 ? glow_reach : 1)) + 1);
 }
 
-/* The light on every dot in full color: the FOUND lights' soft falls, then magical darkness over them; where it meets
- * continual light, both cancel to the hour's own. */
+/* What each kind of light glows with: S is worked out for the hour's DARK (glow_dark); 0: K has no glow now. */
+static float glow_dark(void)
+{
+    float dark = 1.35f*(1 - (hour.rgb[0] + 2*hour.rgb[1])/3);
+    return dark > 1 ? 1 : dark;
+}
+static int glow_of(int k, float dark, const uint8_t radius[3], GlowSource *s)
+{
+    static const float flame[3] = {1.f, .56f, .20f}, lantern[3] = {1.f, .70f, .34f}, coin[3] = {.42f, .66f, 1.f};
+    int cool = k == CONTINUAL || k == COOL_TORCH || k == COOL_LANTERN;
+    if (k == DARKNESS || (cool && !light_cool)) return 0;
+    *s = (GlowSource){radius[0]*1.25f*glow_reach, k == 3 ? 12 : 40, .30f*dark*glow_light, .16f*dark*glow_halo, {0, 0, 0}};
+    memcpy(s->rgb, cool ? coin : k == 1 ? lantern : flame, sizeof s->rgb);
+    return 1;
+}
+
+/* The light on every dot in full color: the FOUND lights' soft falls, their glow (the darker the hour, the more of it: none by day), then
+ * magical darkness over them; where it meets continual light, both cancel to the hour's own. */
 static void shed_lights(int found, const int *cx, const int *cy, const int *kind, uint8_t radius[][3], uint8_t level[][3],
                         const uint8_t *table)
 {
-    static LightFall falls[KINDS];
+    static LightStamp stamps[KINDS];
     static const uint8_t deep[3] = {1, 2, 3};
     int darkness = 0;
     light_cool = memcmp(table, table + 4*256, 256) != 0;        /* (by day the Loader has the coin add nothing) */
+    float dark = glow_dark();
+    if (glow_on && dark > .02f && found) { memset(glow, 0, sizeof glow); glowing = 1; }
+    LightLayer view = {WIDE_W, crop_w, crop_h, lit_layer.left, lit_layer.top, lit_feet[0]};
     for (int i = 0; i < found; i++) {
-        int k = kind[i];
-        light_fall(&falls[k], radius[k], k == DARKNESS ? deep : level[k]);
+        int k = kind[i], shift = k == CONTINUAL || k == COOL_TORCH || k == COOL_LANTERN ? LIGHT_STEPS : 1;
+        GlowSource s;
         if (k == DARKNESS) { darkness = 1; continue; }
-        int shift = k == CONTINUAL || k == COOL_TORCH || k == COOL_LANTERN ? LIGHT_STEPS : 1;
-        if (sights[i]) { sight_shed(&lit_layer, light[0], aim[0], &falls[k], cx[i], cy[i], shift, sights[i]); continue; }
-        if (sheet && sheet->has_relief) light_aim(aim[0], WIDE_W, crop_w, crop_h, &falls[k], cx[i], cy[i]);
-        light_shed(light[0], WIDE_W, crop_w, crop_h, &falls[k], cx[i], cy[i], shift);
+        if (!stamp_fall(&stamps[k], radius[k], level[k])) continue;
+        int glows = glowing && glow_of(k, dark, radius[k], &s) && stamp_glow(&stamps[k], &s);
+        stamp_put(&view, light[0], sheet && sheet->has_relief ? aim[0] : NULL, glows ? glow[0] : NULL, &stamps[k], cx[i], cy[i], shift, sights[i]);
     }
     if (!darkness) return;
-    static uint16_t dark[WIDE_H][WIDE_W], coins[WIDE_H][WIDE_W];
-    memset(dark, 0, sizeof dark);
+    static LightFall falls[2];                  /* (the dark's, and continual light's) */
+    static uint16_t dark_at[WIDE_H][WIDE_W], coins[WIDE_H][WIDE_W];
+    memset(dark_at, 0, sizeof dark_at);
     memset(coins, 0, sizeof coins);
+    light_fall(&falls[0], radius[DARKNESS], deep);
+    light_fall(&falls[1], radius[CONTINUAL], level[CONTINUAL]);
     for (int i = 0; i < found; i++)
         if (kind[i] == DARKNESS || kind[i] == CONTINUAL)
-            light_shed(kind[i] == DARKNESS ? dark[0] : coins[0], WIDE_W, crop_w, crop_h, &falls[kind[i]], cx[i], cy[i], 1);
-    for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++)
-        if (dark[y][x]) light[y][x] = coins[y][x] ? 0 : (uint16_t)(LIGHT_DARK + dark[y][x]);
+            light_shed(kind[i] == DARKNESS ? dark_at[0] : coins[0], WIDE_W, crop_w, crop_h, &falls[kind[i] == CONTINUAL], cx[i], cy[i], 1);
+    for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++) {
+        if (dark_at[y][x]) light[y][x] = coins[y][x] ? 0 : (uint16_t)(LIGHT_DARK + dark_at[y][x]);
+        if (glowing && light[y][x] >= LIGHT_DARK) memset(&glow[y][x], 0, sizeof glow[y][x]);     /* (it lets no light in) */
+    }
 }
 
 /* RADIUS as the Player's Handbook has it (glow_book, wide_glow.h). The bands inside keep the helper's shares. The Loader reads
@@ -1674,29 +1725,6 @@ static void book_reaches(uint8_t radius[][3])
         int was = radius[k][0];
         for (int b = 0; glow_book[k] && was && b < 3; b++) radius[k][b] = (uint8_t)(radius[k][b]*glow_book[k]/was);
     }
-}
-
-/* The FOUND lights' glow. The darker the hour, the more of it: none by day. */
-static void shed_glows(int found, const int *cx, const int *cy, const int *kind, uint8_t radius[][3])
-{
-    static const float flame[3] = {1.f, .56f, .20f}, lantern[3] = {1.f, .70f, .34f}, coin[3] = {.42f, .66f, 1.f};
-    static GlowFall falls[KINDS];
-    float dark = 1.35f*(1 - (hour.rgb[0] + 2*hour.rgb[1])/3);
-    if (!glow_on || dark <= .02f || !found) return;
-    if (dark > 1) dark = 1;
-    memset(glow, 0, sizeof glow);
-    glowing = 1;
-    for (int i = 0; i < found; i++) {
-        int k = kind[i], cool = k == CONTINUAL || k == COOL_TORCH || k == COOL_LANTERN;
-        if (k == DARKNESS || (cool && !light_cool)) continue;
-        GlowSource s = {radius[k][0]*1.25f*glow_reach, k == 3 ? 12 : 40, .30f*dark*glow_light, .16f*dark*glow_halo, {0, 0, 0}};
-        memcpy(s.rgb, cool ? coin : k == 1 ? lantern : flame, sizeof s.rgb);
-        glow_fall(&falls[k], &s);
-        if (sights[i]) sight_glow(&lit_layer, glow[0], &falls[k], cx[i], cy[i], sights[i]);
-        else glow_shed(glow[0], WIDE_W, crop_w, crop_h, &falls[k], cx[i], cy[i]);
-    }
-    for (int y = 0; y < crop_h; y++) for (int x = 0; x < crop_w; x++)       /* (magical darkness lets no light in) */
-        if (light[y][x] >= LIGHT_DARK) memset(&glow[y][x], 0, sizeof glow[y][x]);
 }
 
 /* The lit ground throws some light back on what stands beside it: GLOW gets it, in the ground's colors. */
@@ -1863,7 +1891,6 @@ static void shed_night(CPU *cpu, int left, int top)
     if (hour.on) {
         stand_in_light(cpu, hdr, left, top, found, cx, foot, kind, far);
         shed_lights(found, cx, cy, kind, far, level, table);
-        shed_glows(found, cx, cy, kind, far);
         throw_back();
     }
     int darkness = 0;
@@ -2310,7 +2337,9 @@ static void redraw(CPU *cpu, int x, int y, int region, int page, int ui, int tic
         drawn = draw_world(cpu, x, y, region, page, tick);
         if (drawn && check_stale) compare_fresh(cpu, page, tick);
         if (drawn) {
+            uint64_t lit_from = stats ? host_us() : 0;
             light_world(cpu, world_left, world_top);
+            if (stats) fprintf(stderr, "[wide-light] us=%llu\n", (unsigned long long)(host_us() - lit_from));
             hours_turn(&hours, night ? night_bands[0] : NULL, soft_on ? &wide_soft_pairs : NULL);
             lit_drawn = host_us();
         }
@@ -3593,7 +3622,9 @@ static void set_fallback_scale(int q)
 
 static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
 {
+    uint64_t from = stats ? host_us() : 0;
     scale_world(rgba, pal, live, pointer, 0, 0);
+    if (stats) fprintf(stderr, "[wide-colors] us=%llu\n", (unsigned long long)(host_us() - from));
     static uint64_t changed_at;
     int changed = box_known && box_changed(live, pointer), hold;
     if (!changed) changed_at = 0;

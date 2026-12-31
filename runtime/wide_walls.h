@@ -76,7 +76,4 @@ static inline unsigned sight_of(const LightSight *s, int wx, int wy, unsigned fo
 
 /* Where a layer W by H (rows STRIDE long) lies: its corner on the area, and its dots' FEET. */
 typedef struct { int stride, w, h, left, top; const uint8_t *feet; } LightLayer;
-/* light_shed and light_aim (AIMS NULL: not), and glow_shed (wide_light.h, wide_glow.h), as far as S lets the light through. */
-void sight_shed(const LightLayer *l, uint16_t *codes, LightAim *aims, const LightFall *f, int cx, int cy, int shift, const LightSight *s);
-void sight_glow(const LightLayer *l, GlowDot *dots, const GlowFall *f, int cx, int cy, const LightSight *s);
 #endif
