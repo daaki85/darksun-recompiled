@@ -1,5 +1,6 @@
 /* Walls, shut doors, people and things in the way of the lights (runtime/wide_walls.h). */
 #include "wide_walls.h"
+#include "light_by_dots.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>

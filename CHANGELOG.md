@@ -63,6 +63,11 @@ could stay behind for a second or more while the pointer had moved on. It depend
 `window_lifting` took each move of the lit row for a closing window when the picture was ahead of the game's window list; `keep_lead` in
 `runtime/wide_windows.c`; `tests/wide_windows.c`.
 
+**Lanterns, torches and fires take less work at night** (both games with the Obsidian Edition, the wide screen). With **Lifelike light** on, working out the
+light round a carried lantern takes much less time at each step. The picture is the same, dot for dot. **Dev**: `runtime/wide_shed.c` lays a light a row
+at a time, `feet_of_walls` in `runtime/wide.c`, `no_wall` and `doorway` in `runtime/wide_walls.c`; `[wide-light]` and `[wide-colors]` in `DS_WIDE_STATS=1`;
+`tests/wide_shed.c`, `tests/wide_rays.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#lifelike-light).
+
 ## 0.3.7 alpha (31 December 2026; for Obsidian Edition 3.0.7)
 
 **Shattered Lands builds over an older version's folder again** (with the Obsidian Edition). Putting 0.3.5 or 0.3.6 over a folder where 0.3.1 to 0.3.4

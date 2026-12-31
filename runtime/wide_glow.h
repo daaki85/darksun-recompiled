@@ -65,20 +65,6 @@ static inline void glow_fall(GlowFall *f, const GlowSource *s)
     for (int d2 = 0; d2 < GLOW_REACH*GLOW_REACH; d2++) f->at[d2] = glow_at(s, d2);
 }
 
-/* The source F at (CX, CY) on a layer W by H. */
-static inline void glow_shed(GlowDot *dots, int stride, int w, int h, const GlowFall *f, int cx, int cy)
-{
-    int reach = f->reach;
-    int y0 = cy - reach < 0 ? 0 : cy - reach, y1 = cy + reach >= h ? h-1 : cy + reach;
-    int x0 = cx - reach < 0 ? 0 : cx - reach, x1 = cx + reach >= w ? w-1 : cx + reach;
-    for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) {
-        int d2 = (x-cx)*(x-cx) + (y-cy)*(y-cy);
-        if (d2 > reach*reach + 2*reach) continue;       /* (past the whole of the reach's last dot) */
-        GlowDot g = d2 < GLOW_REACH*GLOW_REACH ? f->at[d2] : glow_at(&f->of, d2), *dot = &dots[y*stride + x];
-        for (int k = 0; k < 3; k++) { glow_add(&dot->light[k], g.light[k]); glow_add(&dot->halo[k], g.halo[k]); }
-    }
-}
-
 /* SHOWN, a dot's color in its light, with the glow on it; DAY is its color by daylight. No channel goes past the daylight's
  * by the light, only by the halo. */
 static inline uint32_t glow_color(uint32_t shown, uint32_t day, const GlowDot *g)

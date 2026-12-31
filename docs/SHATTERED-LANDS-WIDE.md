@@ -235,9 +235,17 @@ follow the game's clock.
   Loader then asks for a clear line to the light in its night rule.
 - **Cost**: 1.6 to 2.6 ms each time the light is worked out (about ten times a second), against 0.7 to 1.0
   without. A picture that changes whole takes 1.5 to 2.5 ms more, and one that doesn't change no more.
+- **Laid a row at a time** (`runtime/wide_shed.c`, 2026-12-31): what a kind of light gives in the open is worked out once, and
+  kept for the next light like it. A light then goes on the map a row at a time, as far as the walls let it. Its light, its
+  direction and its glow go on together. Where no wall stands anywhere between a flame and a dot, no ray is followed
+  (`no_wall`), and which squares are doorways is worked out only when a wall or a door changes. The numbers are those of the
+  old way, dot by dot, which the tests keep (`tests/light_by_dots.h`). Measured
+  on a walk at 21:00 at 1920x1080, the light's middle time went from 5.5 to 3.2 ms with one lantern and from 10.5 to 5.2 ms with
+  four (Wake: 5.2 to 3.2 and 9.8 to 5.6), out of 17 to 35 ms for a whole new picture of the map. `DS_WIDE_STATS=1` prints it
+  (`[wide-light]`), and what the window takes to color a picture (`[wide-colors]`).
 
 `DS_WIDE_RELIEF=0` turns it all off, `DS_WIDE_WALLS=0` only what stops the light. `tests/wide_relief.c`,
-`tests/wide_walls.c` (the outlines too), `tests/wide_shown.c`.
+`tests/wide_walls.c` (the outlines too), `tests/wide_shown.c`, `tests/wide_shed.c`, `tests/wide_rays.c`.
 
 Startup compares eight bytes at each of the five SL draw entries (just
 beyond the helper's six-byte terrain patch at that entry). Flipping one bit in
