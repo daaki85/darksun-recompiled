@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.7 alpha (unreleased)
 
+**Shattered Lands builds over an older version's folder again** (with the Obsidian Edition). Putting 0.3.5 or 0.3.6 over a folder where 0.3.1 to 0.3.4
+had built Shattered Lands made the build stop at "unresolved reference to 'cpu_lar'". The builder now leaves out the old build's list where the game's
+parts have moved. **Dev**: `mod_lists` in `tools/build_game.py`; `tests/unit/test_build_game.py`.
+
 **At night the street stays dark round a lit house** (both games with the Obsidian Edition, the wide screen). With the party in a house, the street outside
 was as bright as the room; from the street, the rooms were as dark as the night. Each now keeps its light, wherever the party stands, and through a
 window you see the light of what lies behind it. **Dev**: `light_places` in `runtime/wide.c`; `tests/wide_walls.c`, `tests/wide_light.c`.
