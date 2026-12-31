@@ -292,17 +292,31 @@ def plain_lists(out, tag, plain, game):
     return d
 
 
-def mod_lists(out, plain_dir):
+def overlay_floor(d):
+    """The lowest address of a build's overlays that lies below the video memory (its layout.json); A0000h with none."""
+    try:
+        with open(os.path.join(d, 'layout.json')) as f:
+            return min([0xA0000] + [x['seg'] * 16 for x in json.load(f)['modules'] if x['seg'] is not None])
+    except (OSError, ValueError, KeyError):
+        return 0xA0000
+
+
+def mod_lists(out, plain_dir, last_floor=0xA0000):
     """build_mod.sh's two steps: the plain game's routines below the video memory merged in, and its
-    overlays' entries moved to where the mod's build has each module."""
+    overlays' entries moved to where the mod's build has each module.
+
+    Overlays below the video memory move with the helper, so the last build's entries are kept only below
+    the first of them, in this build and in the last (LAST_FLOOR). Kept past it, they fell inside other instructions:
+    Shattered Lands built over 3.0.4's folder stopped at "unresolved reference to 'cpu_lar'" (2026-12-30)."""
+    floor = min(last_floor, overlay_floor(out))
     m, i = os.path.join(out, 'misses.txt'), os.path.join(out, 'inside.txt')
-    keep = set(x for x in open(m).read().split() if int(x, 16) < 0xA0000) if os.path.exists(m) else set()
+    keep = set(x for x in open(m).read().split() if int(x, 16) < floor) if os.path.exists(m) else set()
     pm = os.path.join(plain_dir, 'misses.txt')
     if os.path.exists(pm):
         keep |= set(x for x in open(pm).read().split() if int(x, 16) < 0xA0000)
     open(m, 'w').write('\n'.join(sorted(keep, key=lambda x: int(x, 16))) + '\n')
     if os.path.exists(i):
-        lines = [l for l in open(i).read().splitlines() if l.split() and int(l.split()[0], 16) < 0xA0000]
+        lines = [l for l in open(i).read().splitlines() if l.split() and int(l.split()[0], 16) < floor]
         open(i, 'w').write(''.join(l + '\n' for l in lines))
     if os.path.exists(pm) and os.path.exists(os.path.join(plain_dir, 'layout.json')):
         mods = {x['index']: x for x in json.load(open(os.path.join(plain_dir, 'layout.json')))['modules'] if x['seg'] is not None}
@@ -364,7 +378,7 @@ def build_over(tag, game, out, mod_dos, cc):
     exe_name, args, plain = GAMES[tag]
     # (misses.txt and inside.txt stay: what the game reached in play that the last build missed goes
     # into this one, as in a developer's rebuild; the mod's builds keep only their part below the
-    # video memory, which a new helper does not move, mod_lists)
+    # overlays, which a new helper does not move, mod_lists)
     # A rebuild for the same helper (a run found routines the last build missed: the program asks
     # for it) keeps the whole lists, the helper's part too: kept here, merged back after mod_lists.
     # A folder an older builder made (another layout) keeps nothing.
@@ -379,6 +393,7 @@ def build_over(tag, game, out, mod_dos, cc):
                 p = os.path.join(out, f + '.txt')
                 if os.path.exists(p):
                     same_helper[f] = open(p).read().splitlines()
+    last_floor = overlay_floor(out)
     keep_build(out)
     for stale in ('gen', 'functions.json', 'built-from.txt', 'timings.json'):
         p = os.path.join(out, stale)
@@ -412,7 +427,7 @@ def build_over(tag, game, out, mod_dos, cc):
         patched_stamp = layout['mod']['stamp']
         helper_stamp = layout['tsr']['stamp']
         step('The plain game\'s entry points, moved to the mod\'s places')
-        mod_lists(out, plain_lists(out, tag, plain, game))
+        mod_lists(out, plain_lists(out, tag, plain, game), last_floor)
         known = seed(out, entries_name(tag, mod_dos), mod_dos)
         if same_helper:
             import entries_carry
