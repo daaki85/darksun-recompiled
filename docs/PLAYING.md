@@ -15,7 +15,7 @@ with an error. Keep your DOSBox installation.
    copies of the same slot. [Find the newer copy](#where-your-saves-are) first.
 3. **With the Obsidian Edition, *Wake of the Ravager*'s saves are converted** each time you start that game. The game without
    the mod can't read them after that. The mod's Loader can [convert them back](#from-the-mod-to-the-game-without-it), but
-   your characters then lose their weapon specialties.
+   your characters then lose [their weapon specs and weapon expertise](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/WEAPON-SPECS.md).
 
 ## Contents
 
@@ -669,7 +669,7 @@ second. So before you save, load the slot and check that it is your newest game.
 - **Wake of the Ravager**: each start with the mod converts the sequel's roster and saves to wider character
   sheets, which the game without the mod can't read. Keep starting it with the mod, or [convert them back with the
   Loader](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/RAVAGER.md#your-sequel-saves-are-converted).
-  Do that **before you delete the mod**. Converting back drops the weapon specialties.
+  Do that **before you delete the mod**. If you convert them back, your characters lose their weapon specs and weapon expertise.
 
 ## Sound
 
@@ -750,11 +750,11 @@ or chorus.
 *Wake of the Ravager* can start with the characters of a *Shattered Lands*
 save. There are two ways, and which to use depends on the party:
 
-- **A party from the Obsidian Edition** (its own items, kits and weapon specialties): the
+- **A party from the Obsidian Edition**: use the
   picker's **Obsidian Loader**, under *Transfer a party* and marked OBSIDIAN EDITION. It keeps the mod's
-  items, kits and weapon specialties, and needs Obsidian Edition 2.21.6 or later. It does the same as **Take the party to Wake of the Ravager...** in the mod's Loader. The Loader asks
+  items, your kits and the weapons you chose, and needs Obsidian Edition 2.21.6 or later. It does the same as **Take the party to Wake of the Ravager...** in the mod's Loader. The Loader asks
   which *Shattered Lands* save to use. If the sequel's roster already has characters of the same names, it asks
-  whether to replace them. It puts the party into that roster with the mod's own items, kits, weapon specialties,
+  whether to replace them. It puts the party into that roster with the mod's items, kits, chosen weapons,
   ages and ceramic pieces, and shows what came across. Weapons made by a spell stay behind. Close that window
   and the picker is back: start *Wake of the Ravager* with the Obsidian Edition and **ADD** the characters on
   its CREATE CHARACTERS screen. SSI's utility knows only the original game, and turns the mod's items into

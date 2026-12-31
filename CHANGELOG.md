@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.8 alpha (unreleased)
 
+**PLAYING.md names a character's weapon as the mod's manual does**: weapon specs and weapon expertise, or the weapons you chose. It said "weapon
+specialties". Goes with the mod's new pass over its manual.
+
 **The mod's harder Grey Isles creatures** (Shattered Lands with the Obsidian Edition). The mod's new helper has its entry list, so the silt horrors'
 paralysing bites, the giants' rocks and the golems' new attacks work here too. **Dev**: `entries/ds1o-5ce47e83`. Played at 1920x1080.
 
