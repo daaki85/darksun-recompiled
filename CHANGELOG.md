@@ -2,7 +2,12 @@
 
 What changed, newest first. The dates are the commits'.
 
-## After 0.3.6 alpha
+## 0.3.7 alpha (unreleased)
+
+**At night the street stays dark round a lit house** (both games with the Obsidian Edition, the wide screen). With the party in a house, the street outside
+was as bright as the room; from the street, the rooms were as dark as the night. Each now keeps its light, wherever the party stands, and through a
+window you see the light of what lies behind it. **Dev**: `light_places` in `runtime/wide.c`; `tests/wide_walls.c`, `tests/wide_light.c`.
+[How it works](docs/SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification).
 
 **A game that you only downloaded from GOG can be played without installing it.** Click a game that isn't found yet, then **Pick installer**. The
 program takes the game's files out of GOG's installer, which it never runs, into a folder you choose. So a computer that asks for an administrator
