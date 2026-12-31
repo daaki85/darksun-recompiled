@@ -2,6 +2,13 @@
 
 What changed, newest first. The dates are the commits'.
 
+## 0.3.7 alpha (unreleased)
+
+**At night the street stays dark round a lit house** (both games with the Obsidian Edition, the wide screen). With the party in a house, the street outside
+was as bright as the room; from the street, the rooms were as dark as the night. Each now keeps its light, wherever the party stands, and through a
+window you see the light of what lies behind it. **Dev**: `light_places` in `runtime/wide.c`; `tests/wide_walls.c`, `tests/wide_light.c`.
+[How it works](docs/SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification).
+
 ## 0.3.6 alpha (30 December 2026; for Obsidian Edition 3.0.6)
 
 **Every picture can have more colors** (both games with the Obsidian Edition, the wide screen). The games draw with 256 colors at a time. Figures,
