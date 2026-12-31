@@ -1966,14 +1966,14 @@ void wide_pointer_painted(unsigned address, unsigned plane, uint8_t number, uint
     else if (!cine_op && capturing) wide_pointer_paint(&stroke, address, plane, number, ink);
 }
 
-/* The word where the game menu's click search leaves the number of a button of the mod's (its gamepatch.big_menu),
- * until the Loader has seen it: 8001h the Journal, 8002h the calendar, 8004h the world map, 8005h the keys. 8003h,
- * the combat log, opens no page. */
+/* The word where the game menu's click search leaves the number of a button of the mod's (its gamepatch.big_menu), as
+ * the mod's helper does for a page's key on the map (J, C, O, K), until the Loader has seen it: 8001h the Journal, 8002h the calendar,
+ * 8004h the world map, 8005h the keys. 8003h, the combat log, opens no page. Gives that number, 0 for none. */
 int wide_page_clicked(void)
 {
     if (!ds || !g_cpu || !g_game->tsr_cs) return 0;
     unsigned button = mem_read16(g_cpu, ds, ravager ? 0x1F7E : 0x1CF3);
-    return button >= 0x8001 && button <= 0x8005 && button != 0x8003;
+    return button >= 0x8001 && button <= 0x8005 && button != 0x8003 ? (int)button : 0;
 }
 
 int wide_map_up(void) { return ds && g_cpu && mem_read16(g_cpu, ds, screen_offset) == 1; }
