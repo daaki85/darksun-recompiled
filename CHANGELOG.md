@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.7 alpha (unreleased)
 
+**A half-giant Brute with two greatweapons** (both games with the Obsidian Edition). The mod's new helpers have their entry lists, so a half-giant
+Brute can hold a great axe or a great sword in each hand here too. **Dev**: `entries/ds1o-79b9c751`, `entries/ds2o-8ebb0700`. Played in both games
+at 1920x1080.
+
 **At night the street stays dark round a lit house** (both games with the Obsidian Edition, the wide screen). With the party in a house, the street outside
 was as bright as the room; from the street, the rooms were as dark as the night. Each now keeps its light, wherever the party stands, and through a
 window you see the light of what lies behind it. **Dev**: `light_places` in `runtime/wide.c`; `tests/wide_walls.c`, `tests/wide_light.c`.
