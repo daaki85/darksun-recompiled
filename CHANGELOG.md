@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.7 alpha (unreleased)
 
+**The mod's harder Grey Isles creatures** (Shattered Lands with the Obsidian Edition). The mod's new helper has its entry list, so the silt horrors'
+paralysing bites, the giants' rocks and the golems' new attacks work here too. **Dev**: `entries/ds1o-f9a248d1`. Played at 1920x1080.
+
 **A half-giant Brute with two greatweapons** (both games with the Obsidian Edition). The mod's new helpers have their entry lists, so a half-giant
 Brute can hold a great axe or a great sword in each hand here too. **Dev**: `entries/ds1o-79b9c751`, `entries/ds2o-8ebb0700`. Played in both games
 at 1920x1080.
