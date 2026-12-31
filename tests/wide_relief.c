@@ -38,15 +38,18 @@ int main(void)
     ReliefAim fire = {.8f, 0}, dark = {0, 0};
     const int8_t to[2] = {90, 0}, from[2] = {-90, 0}, level[2] = {0, 0};
     uint32_t sand = 0xFF907860;
-    int a = bright(relief_color(sand, to, 0, &none, 0, fire, 0, 1)), b = bright(relief_color(sand, from, 0, &none, 0, fire, 0, 1));
-    assert(a != b && relief_color(sand, level, 0, &none, 0, fire, 0, 1) == sand && relief_color(sand, to, 0, &none, 0, dark, 0, 1) == sand);
-    assert(relief_color(sand, to, 0, &none, 0, fire, 0, 0) == sand);
+    int a = bright(relief_color(sand, to, 0, &none, 0, fire, 0, 1, 1)), b = bright(relief_color(sand, from, 0, &none, 0, fire, 0, 1, 1));
+    assert(a != b && relief_color(sand, level, 0, &none, 0, fire, 0, 1, 1) == sand && relief_color(sand, to, 0, &none, 0, dark, 0, 1, 1) == sand);
+    assert(relief_color(sand, to, 0, &none, 0, fire, 0, 0, 1) == sand);
     /* morning's sun stands on the other side than the afternoon's */
     ReliefSky morning = relief_sky(1, -1.5f, 5, 0), late = relief_sky(1, 1.5f, 5, 0);
     assert(morning.x*late.x < 0 && morning.strong > relief_sky(1, -1.5f, 5, 1).strong);
-    int east = bright(relief_color(sand, to, 0, &morning, 1, dark, 0, 1)) - bright(relief_color(sand, from, 0, &morning, 1, dark, 0, 1));
-    int west = bright(relief_color(sand, to, 0, &late, 1, dark, 0, 1)) - bright(relief_color(sand, from, 0, &late, 1, dark, 0, 1));
+    int east = bright(relief_color(sand, to, 0, &morning, 1, dark, 0, 1, 1)) - bright(relief_color(sand, from, 0, &morning, 1, dark, 0, 1, 1));
+    int west = bright(relief_color(sand, to, 0, &late, 1, dark, 0, 1, 1)) - bright(relief_color(sand, from, 0, &late, 1, dark, 0, 1, 1));
     assert(east != 0 && (long)(east - west) != 0);
+    /* a wet dot's glint goes dark with the rest as the picture fades */
+    const int8_t lit[2] = {40, 10};
+    assert(relief_color(0xFF000000, lit, 255, &none, 0, fire, 0, 1, 1) != 0xFF000000 && relief_color(0xFF000000, lit, 255, &none, 0, fire, 0, 1, 0) == 0xFF000000);
     /* the glow: none, and black stays nearly black */
     assert(relief_halo(sand, 0) == sand && bright(relief_halo(sand, 200)) > bright(sand) && bright(relief_halo(0xFF000000, 255)) < 90);
     free(dots); free(ground); free(things); free(is);

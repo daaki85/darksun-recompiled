@@ -47,7 +47,7 @@ env:
   # The release's tag, which the README and the guide in its downloads link to (tools/stage_release_docs.sh); else empty
   DOCS_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag || '' }}
   # The mod commit the suite plays (empty: obsidian-edition's newest with saved lists, tools/ci_mod.sh).
-  CI_MOD_COMMIT: '71be0e3e5e9c7a9e1f00a819cc402dafdeeba801'
+  CI_MOD_COMMIT: '2985fba98d0da26218713335b4efa0e71a3a382e'
 jobs:
   # A release goes first: the other runs of this workflow (pull requests' checks, main's) are
   # cancelled while it builds, and give-back starts them again once it is done.
@@ -368,7 +368,7 @@ jobs:
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources   # (the image's own Microsoft source, which no job uses: its 403s stopped runs)
           sudo apt-get update -q
           sudo apt-get install -y -q cmake ninja-build mingw-w64 zip unzip
-      - name: SDL2 for MinGW, and the builder's TinyCC, NASM and Python
+      - name: SDL2 for MinGW, and the builder's TinyCC, NASM, Python and innoextract
         run: |
           sudo sh tools/setup_mingw_sdl.sh
           sh tools/setup_builder_tools.sh
@@ -396,7 +396,7 @@ jobs:
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources   # (the image's own Microsoft source, which no job uses: its 403s stopped runs)
           sudo apt-get update -q
           sudo apt-get install -y ninja-build libsdl2-dev gcc libc6-dev make git curl nasm xz-utils
-      - name: Python, TinyCC, SDL2 and appimagetool for the builder and the AppImage
+      - name: Python, TinyCC, innoextract, SDL2 and appimagetool for the builder and the AppImage
         run: sh tools/setup_builder_tools_linux.sh
       - name: The NASM in the downloads reads both of the mod's helpers
         # (this Ubuntu's 2.15.05 is older than the one the mod's helpers are built with, and the smoke build below is the
@@ -442,7 +442,7 @@ jobs:
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources   # (the image's own Microsoft source, which no job uses: its 403s stopped runs)
           sudo apt-get update -q
-          sudo apt-get install -y squashfs-tools libasound2t64 libpulse0 libx11-6 libxext6 libxcursor1 libxi6 libxfixes3 libxrandr2 libdrm2 libgbm1 libwayland-egl1 libwayland-client0 libwayland-cursor0 libxkbcommon0 innoextract python3-pil
+          sudo apt-get install -y squashfs-tools libasound2t64 libpulse0 libx11-6 libxext6 libxcursor1 libxi6 libxfixes3 libxrandr2 libdrm2 libgbm1 libwayland-egl1 libwayland-client0 libwayland-cursor0 libxkbcommon0 python3-pil
           cp rel/darksun-recompiled-linux-x64.AppImage /tmp/rel.AppImage && chmod +x /tmp/rel.AppImage
           unsquashfs -ll -o "$(/tmp/rel.AppImage --appimage-offset)" /tmp/rel.AppImage | grep -E 'squashfs-root/(AppRun|dsun|builder/python/bin/python3|builder/gcc/bin/gcc|builder/tcc/tcc)$'
           cd "$RUNNER_TEMP"
@@ -470,12 +470,17 @@ jobs:
       - name: The games
         if: steps.games.outputs.have
         run: |
-          if [ "${{ matrix.part }}" != start ]; then
+          if [ "${{ matrix.part }}" = start ]; then      # (by the release's own tool, as the picker's Pick installer does)
+            sh install/join.sh installers && mkdir game
+            b=$RUNNER_TEMP/darksun-recompiled/builder
+            "$b/python/bin/python3" -E -s "$b/tools/unpack_installer.py" installers/sl.exe --into game/ds1
+            rm -rf installers
+          else
             sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources   # (as above)
             sudo apt-get update -q
             sudo apt-get install -y -q innoextract
+            sh tools/ci_games.sh install game
           fi
-          sh tools/ci_games.sh install game
       - name: First build and Shattered Lands' title screen from the extracted release
         if: steps.games.outputs.have && matrix.part == 'start'
         run: |
@@ -666,13 +671,19 @@ jobs:
         if: steps.games.outputs.have
         uses: actions/checkout@v4
         with: { repository: daaki85/darksun-installation-files, token: "${{ secrets.INSTALL_FILES_TOKEN }}", path: install, persist-credentials: false, sparse-checkout: "shattered-lands\nwake-of-the-ravager" }
-      - name: The games (innoextract 1.9, its own Windows build, as Linux's)
+      - name: The games, taken out of the installers by the release's own tool (the picker's Pick installer)
         if: steps.games.outputs.have
         run: |
-          curl -sSL -o ie.zip https://github.com/dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip
-          echo "6989342c9b026a00a72a38f23b62a8e6a22cc5de69805cf47d68ac2fec993065 *ie.zip" | sha256sum -c -   # (that release's zip and nothing else, before it runs on the installers)
-          7z x -y -oie ie.zip >/dev/null
-          PATH="$PWD/ie:$PATH" sh tools/ci_games.sh install game && rm -rf install ie ie.zip
+          sh install/join.sh installers && rm -rf install && mkdir game
+          for g in ds1:sl:10 ds2:rav:11; do
+            IFS=: read -r tag exe which <<< "$g"
+            unpack() { rel/darksun-recompiled/builder/python/python.exe -E -s rel/darksun-recompiled/builder/tools/unpack_installer.py "$@"; }
+            code=0; unpack "installers/$exe.exe" --which || code=$?
+            [ "$code" = "$which" ] || { echo "--which said $code for $exe.exe"; exit 1; }
+            unpack "installers/$exe.exe" --into "game/$tag"
+            [ -f "game/$tag/DARKSAVE.GFF" ] || { echo "no starting save in game/$tag"; exit 1; }
+          done
+          rm -rf installers
       - name: Compare the baseline, all-O1 drivers and candidate on the same Windows runner
         if: inputs.profile_first_start && steps.games.outputs.have && matrix.part == 'sl'
         run: |
@@ -758,7 +769,7 @@ jobs:
           python tests/bundled_mod_start.py rel/darksun-recompiled ${{ matrix.part == 'sl-mod' && 'game/ds1 game/ds2' || 'game/ds2 game/ds1' }} data
       - name: Nothing made from the game left behind
         if: always()
-        run: rm -rf game install mod data rel/*/build
+        run: rm -rf game install installers mod data rel/*/build
 
   # A pushed tag vX.Y.Z-alpha (or vX.Y.Z), or a run started by hand with release_tag on a
   # branch (the tag is then made on that run's commit), publishes its GitHub release: the zip the

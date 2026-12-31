@@ -19,7 +19,7 @@ tracker](https://github.com/daaki85/darksun-recompiled/issues).
 
 ## Start here
 
-You need 64-bit Windows 10 or 11 and your games from GOG, installed. The [Obsidian
+You need 64-bit Windows 10 or 11 and your games from GOG. The [Obsidian
 Edition](https://github.com/daaki85/darksun-obsidian-edition) mod comes with the program and needs **both games**, which
 GOG sells together. Without the mod, one game is enough.
 
@@ -33,6 +33,8 @@ GOG sells together. Without the mod, one game is enough.
    is something else. Don't override it: [report it](https://github.com/daaki85/darksun-recompiled/issues).)
 5. **Click a game**, with the mod (OBSIDIAN EDITION) or without it, then **Build it**. The first build takes a few
    minutes. If a button says a game isn't found yet, click it, choose that game's folder, then click the game again.
+   If you only downloaded a game, it can be [played without installing
+   it](docs/PLAYING.md#playing-without-installing-the-games).
 
 **A save slot looks empty, or older than you remember?** Don't save over it. DOSBox and this program can read [different
 copies of the same slot](docs/PLAYING.md#where-your-saves-are).
@@ -142,9 +144,10 @@ decides what goes in.
 - [Spleen](https://github.com/fcambus/spleen) (BSD-2-Clause): the 8x16 font of the transfer
   utility's text screen.
 - The Windows release's builder carries [TinyCC](https://github.com/TinyCC/tinycc) (LGPL-2.1),
-  [NASM](https://www.nasm.us/) (BSD-2-Clause), Python 3 (python-build-standalone, PSF licence) and
+  [NASM](https://www.nasm.us/) (BSD-2-Clause), Python 3 (python-build-standalone, PSF licence),
+  [innoextract](https://constexpr.org/innoextract/) (zlib) and
   MSYS2's MinGW-w64 GCC (GPL-3, with GCC's runtime library exception); the Linux release's builder
-  carries TinyCC, NASM, Python 3 (python-build-standalone, PSF licence), Ubuntu 22.04's GCC 11 and
+  carries TinyCC, NASM, innoextract, Python 3 (python-build-standalone, PSF licence), Ubuntu 22.04's GCC 11 and
   binutils (GPL-3, with GCC's runtime library exception), glibc's headers and start files
   (LGPL-2.1), and the libstdc++ and libgcc runtime libraries; the AppImage carries the MIT AppImage
   runtime. Each comes with its licence and says where its source is.

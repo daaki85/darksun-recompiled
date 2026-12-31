@@ -29,7 +29,7 @@ it came from, and its two helpers must be ones this release has entry lists for 
 the two always fit each other.
 
 A Linux release also carries the libraries beside dsun (SDL2, libstdc++, libgcc_s) and the builder's
-bundled Python, GCC, TinyCC and NASM under builder/{python,gcc,tcc,nasm}/; those files are allowed, and still
+bundled Python, GCC, TinyCC, NASM and innoextract under builder/{python,gcc,tcc,nasm,innoextract}/; those files are allowed, and still
 read for lifted code and its symbols like every other file. A file under those bundled folders must
 be an ELF program/library/object, an archive, or text (headers, scripts, licences, linker scripts):
 anything else, a link, or a second `dsun` outside the top folder is refused.
@@ -59,14 +59,14 @@ LINUX_LIBS = {"libsdl2-2.0.so.0", "libstdc++.so.6", "libgcc_s.so.1"}
 
 
 def linux_bundled(parts):
-    """Whether PARTS names a file under the bundled Python, GCC or TinyCC folder."""
-    return len(parts) >= 3 and parts[1] == "builder" and parts[2] in ("python", "gcc", "tcc", "nasm")
+    """Whether PARTS names a file under one of the bundled tools' folders."""
+    return len(parts) >= 3 and parts[1] == "builder" and parts[2] in ("python", "gcc", "tcc", "nasm", "innoextract")
 
 
 def linux_allowed(low, parts):
     """Whether a Linux release may carry a file named LOW (its path split in PARTS): the launcher's
     and builder's sources and notices, the libraries beside dsun, recomplauncher.json, and the
-    bundled Python, GCC and TinyCC under builder/{python,gcc,tcc}/. Every file is still scanned."""
+    bundled tools' folders under builder/ (linux_bundled). Every file is still scanned."""
     if low.endswith((".py", ".c", ".h", ".md", ".txt")):
         return True
     if len(parts) == 2 and (low in LINUX_LIBS or low == "recomplauncher.json"):

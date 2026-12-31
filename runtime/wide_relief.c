@@ -169,7 +169,7 @@ static void tables(void)
 static float bent(float v) { int i = (int)(v*BEND/2); return bend[(i < -BEND ? -BEND : i > BEND ? BEND : i) + BEND]; }
 static float faded(float v) { int i = (int)(v*FADE/6); return fade[i > FADE ? FADE : i]; }
 
-uint32_t relief_color(uint32_t color, const int8_t slope[2], unsigned wet, const ReliefSky *sky, float open, ReliefAim fire, int cool, float share)
+uint32_t relief_color(uint32_t color, const int8_t slope[2], unsigned wet, const ReliefSky *sky, float open, ReliefAim fire, int cool, float share, float left)
 {
     enum { DEEP = 62, OFF = 72 };                       /* (100ths: how much a slope counts, and how much of the painted light is taken off) */
     if (!bend[0]) tables();
@@ -191,7 +191,7 @@ uint32_t relief_color(uint32_t color, const int8_t slope[2], unsigned wet, const
             float tx = 1.6f*nx - .7f*fire.x/(near_+.15f), ty = 1.6f*ny - .7f*(fire.y/(near_+.15f)+.35f), v = 230*(near_ > 1 ? 1 : near_)*faded(11*(tx*tx + ty*ty));
             glint += v;
         }
-        glint *= (float)wet/255*share;
+        glint *= (float)wet/255*share*left;
     }
     static const float sheen[3][3] = {{1.f, .66f, .32f}, {.62f, .8f, 1.f}, {1.f, .94f, .84f}};      /* (fire, moon and coin, sun) */
     const float *c = sheen[near_ > strong ? cool : sky->moon ? 1 : 2];

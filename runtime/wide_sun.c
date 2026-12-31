@@ -69,6 +69,26 @@ static void add_run(SunMap *m, int x, int n, int up, int tall)
     m->run[m->runs++] = (SunRun){(uint16_t)x, (uint16_t)n, (uint8_t)up, (uint8_t)tall};
 }
 
+/* A roof over a few squares is none: a tile of floor in the open ground, which some areas have here and there. */
+static void few_roofs(uint8_t *sky)
+{
+    enum { FEW = 12 };
+    uint8_t *seen = calloc(ROWS*COLUMNS, 1);
+    int *found = malloc(ROWS*COLUMNS*sizeof *found);
+    for (int i = 0; seen && found && i < ROWS*COLUMNS; i++) {
+        int n = 0;
+        if (sky[i] || seen[i]) continue;
+        seen[i] = 1;
+        found[n++] = i;
+        for (int k = 0; k < n; k++) {
+            int c = found[k]%COLUMNS, next[4] = {c ? found[k]-1 : -1, c < COLUMNS-1 ? found[k]+1 : -1, found[k]-COLUMNS, found[k]+COLUMNS};
+            for (int d = 0; d < 4; d++) if (next[d] >= 0 && next[d] < ROWS*COLUMNS && !sky[next[d]] && !seen[next[d]]) { seen[next[d]] = 1; found[n++] = next[d]; }
+        }
+        for (int k = 0; n < FEW && k < n; k++) sky[found[k]] = 1;
+    }
+    free(seen); free(found);
+}
+
 SunMap *sun_make(const char *path, int sequel, unsigned region)
 {
     if (!sun_read(path)) return NULL;
@@ -77,6 +97,7 @@ SunMap *sun_make(const char *path, int sequel, unsigned region)
     if (!m) return NULL;
     m->region = (int)region; m->sequel = sequel;
     for (int i = 0; i < ROWS*COLUMNS; i++) m->sky[i/COLUMNS][i%COLUMNS] = part[i/8] >> i%8 & 1;
+    few_roofs(&m->sky[0][0]);
     const uint8_t *foot = part+SKY_SIZE+514;
     uint8_t *stands = calloc(W, H);             /* (how tall the wall is on each dot of ground) */
     for (unsigned n = stands ? u16(part+SKY_SIZE+512) : 0; n; n--, foot += FOOT_SIZE) {

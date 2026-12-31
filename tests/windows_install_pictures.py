@@ -7,7 +7,9 @@ real desktop, with the mouse and keys a player has (SendInput) and pictures of t
    right-click menu, and Extract All's window with C:\\Games typed in.
 2. The extracted folder, and dsun.exe double-clicked (opened through the shell, as Explorer opens
    it): whatever Windows shows for a downloaded program (SmartScreen, or the security warning).
-3. The picker with Wake of the Ravager not found: its button clicked, the folder window, cancelled.
+3. The picker with Wake of the Ravager not found: its button clicked, the box that asks for the folder or the
+   installer, and the folder window, cancelled. Then Pick installer: GOG's installer (--installer), the folder
+   window's first choice as the place, the files coming out and the picker with the game found. The unpacked game is then removed.
 4. Both games in GOG's folders: the picker (Build), Shattered Lands without the mod chosen, the
    build question, Build it, the build window as it goes, and the game's first screen.
 5. The Obsidian Edition: the mod's release zip extracted, this zip extracted into the mod's folder,
@@ -313,11 +315,66 @@ def extract_with_wizard(run, zip_path, dest, tag):
     return True
 
 
+def unpack_installer(run, installer, home):
+    """The picker's Wake of the Ravager, Pick installer, and the folder window's first choice for its place: whether the
+    game came out."""
+    home_of = os.environ["USERPROFILE"]                  # (that choice is the player's folder on one Windows, the desktop on another)
+    places = [os.path.join(at, "Dark Sun Wake of the Ravager") for at in (home_of, os.path.join(home_of, "Desktop"))]
+    front(picker_window())
+    digit(4)
+    time.sleep(0.5)
+    key(VK["RET"])
+    time.sleep(3)
+    front(picker_window())
+    key(VK["TAB"])                                       # (an arrow sent like this comes as the number pad's 4)
+    key(VK["TAB"])
+    time.sleep(0.5)
+    run.shot("pick-installer-lit")
+    key(VK["RET"])
+    if not wait_for(lambda: find(title="Pick the installer"), 20):
+        run.shot("no-file-window")
+        print("FAIL: Pick installer opened no window for the file")
+        return False
+    time.sleep(2)
+    run.shot("installer-window")
+    type_text(installer)
+    key(VK["RET"])
+    place = wait_for(lambda: find(title="Browse For Folder"), 60)
+    if not place:
+        run.shot("no-place-window")
+        print("FAIL: no window for the place")
+        return False
+    time.sleep(2)
+    run.shot("place-window")
+    key(VK["RET"])                                       # (the choice it opens on)
+    time.sleep(2)
+    for i in range(3):
+        run.shot(f"unpacking-{i}")
+        time.sleep(1)
+    unpacked = wait_for(lambda: next((p for p in places if os.path.isfile(os.path.join(p, "game.gog"))), None), 180)
+    time.sleep(4)
+    run.shot("picker-after-unpacking")
+    ini = os.path.join(home, "dsun.ini")
+    said = open(ini, encoding="utf-8", errors="replace").read() if os.path.exists(ini) else ""
+    print("dsun.ini after Pick installer:\n" + said, flush=True)
+    good = unpacked and f"ds2={unpacked}".lower() in said.lower()
+    print("the installer's game:", sorted(os.listdir(unpacked)) if unpacked else "FAIL: not there", flush=True)
+    if not good:
+        print("FAIL: the game isn't where it was asked for, or the program didn't remember it")
+    kill_dsun()
+    for p in places:
+        shutil.rmtree(p, ignore_errors=True)
+    if os.path.exists(ini):
+        os.remove(ini)
+    return bool(good)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--zip", required=True)
     ap.add_argument("--sl-dir", required=True)
     ap.add_argument("--rav-dir", required=True)
+    ap.add_argument("--installer", help="GOG's installer of Wake of the Ravager, for the picker's Pick installer")
     ap.add_argument("--mod", required=True)
     ap.add_argument("--mod-zip", help="the mod's release zip, as a player downloads it (else --mod's folder is copied)")
     ap.add_argument("--out", required=True)
@@ -436,12 +493,20 @@ def main():
         time.sleep(0.5)
         run.shot("picker-ravager-lit")
         key(VK["RET"])
+        time.sleep(3)
+        asks = not find(title="Browse For Folder")       # (a program from before Pick installer opens it at once)
+        if asks:
+            run.shot("not-found-box")
+            front(picker_window())
+            key(VK["RET"])
         wait_for(lambda: find(title="Browse For Folder"), 15)
         time.sleep(2)
         run.shot("folder-window")
         key(VK["ESC"])
         time.sleep(3)
         run.shot("after-folder-window")
+        if asks and a.installer and not unpack_installer(run, os.path.abspath(a.installer), home):
+            return 1
         kill_dsun()
         # 4. Both games in GOG's folders
         shutil.move(rav_away, rav_gog)

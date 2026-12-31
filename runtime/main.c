@@ -571,31 +571,46 @@ static const char *gog_folder(const GameDesc *g, int whole)       /* the game in
     return NULL;
 }
 
+/* The desktop's own window to pick a folder or a file: its path, or NULL (cancelled, or no such window here). */
+static const char WHERE_IS_IT[] = "Where is Dark Sun installed? Pick the game folder with DSUN.EXE in it.";
 #ifdef _WIN32
 #include <windows.h>
 #include <shlobj.h>
-static const char *pick_folder(void)
+#include <commdlg.h>
+static const char *pick_folder(const char *title)
 {
     static char path[MAX_PATH];
     CoInitialize(NULL);
     BROWSEINFOA bi = {0};
-    bi.lpszTitle = "Where is Dark Sun installed? Pick the game folder with DSUN.EXE in it.";
+    bi.lpszTitle = title;
     bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
     LPITEMIDLIST idl = SHBrowseForFolderA(&bi);
     if (!idl || !SHGetPathFromIDListA(idl, path)) return NULL;
     return path;
 }
-#else
-static const char *pick_folder(void)                   /* zenity or kdialog, when one is installed */
+static const char *pick_installer(const char *title)
 {
     static char path[PATH_ROOM];
-    const char *cmds[] = {
-        "zenity --file-selection --directory --title='Where is Dark Sun installed? Pick the game folder with DSUN.EXE in it.' 2>/dev/null",
-        "kdialog --getexistingdirectory \"$HOME\" --title 'Where is Dark Sun installed?' 2>/dev/null" };
-    for (size_t i = 0; i < sizeof cmds / sizeof *cmds; i++) {
-        FILE *p = popen(cmds[i], "r");
+    char downloads[PATH_ROOM];
+    const char *home = getenv("USERPROFILE");
+    OPENFILENAMEA of = { sizeof of };
+    path[0] = 0;
+    snprintf(downloads, sizeof downloads, "%s\\Downloads", home ? home : "");
+    of.lpstrInitialDir = downloads;                      /* (one that isn't there: Windows opens on Documents) */
+    of.lpstrFilter = "Installers (setup_*.exe)\0setup_*.exe\0Programs (*.exe)\0*.exe\0";
+    of.lpstrFile = path;
+    of.nMaxFile = sizeof path;
+    of.lpstrTitle = title;
+    of.Flags = OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
+    return GetOpenFileNameA(&of) ? path : NULL;
+}
+#else
+static const char *picked(const char *const *cmds, char *path, size_t size)     /* zenity or kdialog, when one is installed */
+{
+    for (; *cmds; cmds++) {
+        FILE *p = popen(*cmds, "r");
         if (!p) continue;
-        char *got = fgets(path, sizeof path, p);
+        char *got = fgets(path, (int)size, p);
         int rc = pclose(p);
         if (got && rc == 0) {
             size_t l = strlen(path);
@@ -605,6 +620,22 @@ static const char *pick_folder(void)                   /* zenity or kdialog, whe
         if (rc != 127 * 256) return NULL;                /* the dialog ran and was cancelled */
     }
     return NULL;
+}
+static const char *pick_folder(const char *title)        /* (TITLE: this program's own words, with no quote in them) */
+{
+    static char path[PATH_ROOM];
+    char zenity[400], kdialog[400];
+    snprintf(zenity, sizeof zenity, "zenity --file-selection --directory --title='%s' 2>/dev/null", title);
+    snprintf(kdialog, sizeof kdialog, "kdialog --getexistingdirectory \"$HOME\" --title '%s' 2>/dev/null", title);
+    return picked((const char *[]){ zenity, kdialog, NULL }, path, sizeof path);
+}
+static const char *pick_installer(const char *title)
+{
+    static char path[PATH_ROOM];
+    char zenity[400], kdialog[400];
+    snprintf(zenity, sizeof zenity, "zenity --file-selection --file-filter='*.exe *.EXE' --title='%s' 2>/dev/null", title);
+    snprintf(kdialog, sizeof kdialog, "kdialog --getopenfilename \"$HOME\" '*.exe *.EXE' --title '%s' 2>/dev/null", title);
+    return picked((const char *[]){ zenity, kdialog, NULL }, path, sizeof path);
 }
 #endif
 
@@ -678,7 +709,7 @@ static const char *ask_other_game(int sequel)
         fprintf(stderr, "[ask] %s: %s isn't found; %s\n", title, name, c == 0 ? "no folder shown" : "a folder to pick");
         if (c == 0) return NULL;
         if (c < 0) tell_player(0, NULL, title, body, NULL);     /* (no window of ours: SDL's box, then the folder) */
-        const char *d = pick_folder();
+        const char *d = pick_folder(WHERE_IS_IT);
         char at[PATH_ROOM];
         if (!d) return NULL;
         if (copy_in(d, !sequel, at, sizeof at)) {
@@ -1618,6 +1649,51 @@ static void ask_for_news(void)
     ask_new_release();
 }
 
+/* A game from GOG's installer, which is never run (Daaki, 2026-12-30: a computer may run no installers without an
+ * administrator): the player picks the file they downloaded and a place, and the game goes there in a folder of its own,
+ * under GOG's name for it. Any of the two games' installers will do, whichever game was clicked. The game's folder,
+ * or NULL (cancelled, or said why not). */
+static const char *game_from_installer(void)
+{
+    const char *why, *picked_file = pick_installer("Pick the installer that you downloaded from GOG");
+    if (!picked_file) return NULL;
+    char installer[PATH_ROOM], title[120], folder[PATH_ROOM + 80], said[1200], body[PATH_ROOM + 200];
+    snprintf(installer, sizeof installer, "%s", picked_file);
+    const char *tag = installer_game(installer, &why);
+    if (!tag) { tell_player(0, NULL, "That installer can't be used", why, NULL); return NULL; }
+    const GameDesc *g = by_tag(tag);
+    snprintf(title, sizeof title, "Where should %s go? It gets a new folder in the one you pick.", game_name(tag));
+    const char *place = pick_folder(title);
+    if (!place) return NULL;
+    size_t n = strlen(place);
+    snprintf(folder, sizeof folder, "%s%s%s", place, n && strchr("/\\", place[n - 1]) ? "" : SDL_GetPlatform()[0] == 'W' ? "\\" : "/",
+             GOG_NAMES[!strcmp(tag, "ds2")][0]);
+    if (game_in(folder) == g) {                          /* (never over a game, which has the player's saves) */
+        snprintf(body, sizeof body, "%s is already in the folder you picked, so nothing was unpacked.\n* It will be played from %s.", game_name(tag), folder);
+        tell_player(0, NULL, "The game is already there", body, NULL);
+        return strdup(folder);
+    }
+    if (!unpack_installer(g, installer, folder, said, sizeof said)) {
+        tell_player(0, NULL, "The game wasn't unpacked", said, NULL);
+        return NULL;
+    }
+    return strdup(folder);
+}
+
+/* A game that isn't found, clicked: its folder, asked for, or its files from GOG's installer. NULL: neither (Back). */
+static const char *ask_for_game(int sequel, int mod)
+{
+    static const char body[] = "* Is it installed? Pick its folder, the one with DSUN.EXE.\n"
+                               "* Did you only download it from GOG? Pick the installer. The game's files are taken out of it, "
+                               "and the installer is never run.";
+    int c = picker_ask(sequel ? "Dark Sun: Wake of the Ravager" : "Dark Sun: Shattered Lands", mod, "This game isn't found yet", body,
+                       "Pick folder", "Back", "Pick installer");
+    if (c == 0) return NULL;
+    if (c == 2) return game_from_installer();
+    const char *d = pick_folder(WHERE_IS_IT);            /* (or no window of ours) */
+    return d ? strdup(d) : NULL;
+}
+
 /* The start-up picker's choices, always all four (each game, with the Obsidian Edition or as GOG
  * ships it) and the party transfer when both games are there: one that can't start yet says why,
  * and clicking it asks for the game's folder or says where the mod must be. The mod goes through
@@ -1696,7 +1772,7 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
         }
         int sequel = id & 1, mod = id < 2;
         if (!dir[sequel]) {                              /* the game's folder, asked for */
-            const char *d = pick_folder();
+            const char *d = ask_for_game(sequel, mod);
             if (!d) continue;
             const GameDesc *g = game_in(d);
             if (!g || !strcmp(g->tag, "ct")) {
@@ -1707,7 +1783,7 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
                 continue;
             }
             remember(g->tag, d);
-            if (n < 8) { found[n] = g; dirs[n++] = strdup(d); }
+            if (n < 8) { found[n] = g; dirs[n++] = d; }
             continue;                                    /* (the picker again, with the game found) */
         }
         if (!mod) { g_game_dir = dir[sequel]; return by_tag(sequel ? "ds2" : "ds1"); }

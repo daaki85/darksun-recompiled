@@ -48,6 +48,8 @@ cc -O2 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I
 (cd "$out" && ./wide_rich)
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -o "$out/wide_relief" tests/wide_relief.c runtime/wide_relief.c -lm
 "$out/wide_relief"
+cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -o "$out/message_bar" tests/message_bar.c
+"$out/message_bar"
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -o "$out/wide_walls" tests/wide_walls.c runtime/wide_walls.c runtime/wide_cut.c -lm
 "$out/wide_walls"
 cc -O2 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $(sdl2-config --cflags) -o "$out/wide_sun" tests/wide_sun.c runtime/wide_sun.c runtime/wide_cut.c runtime/wide_things.c $(sdl2-config --libs) -lm

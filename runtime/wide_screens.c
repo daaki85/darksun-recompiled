@@ -2,6 +2,7 @@
 #include "wide.h"
 #include "guest_data.h"
 #include "shop_shelf.h"
+#include "message_bar.h"
 #include "wide_layout.h"
 #include <string.h>
 #include <stddef.h>
@@ -2044,6 +2045,8 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
     int inventory=base_id!=0, item=base_id==ITEM_WINDOW, clean=!overlays.count;
     if (!inventory) pending_count=0;
     int sheet_ink=-1;
+    const uint8_t *bar_of=NULL;
+    uint8_t bar_from[BAR_RIGHT-BAR_CUT-BAR_LEFT];
     if (inventory) {
         inventory_frame(dst,palette);
         /* (a picture is kept two pictures later, if nothing opened since: the
@@ -2100,7 +2103,11 @@ void wide_screen_draw(uint32_t *dst,const uint32_t *palette,const uint8_t *live,
                 /* Shorten the message bar by eight guest pixels, preserving its cap. */
                 if (sheet_ink>=0 && r.guest.x==48 && gy>=161) {
                     if (col>=r.display.w-32) continue;
-                    if (col>=r.display.w-72) offset+=8;
+                    int gx=(int)(offset%320);
+                    if (gy>=BAR_TOP && gy<BAR_BOTTOM && gx>=BAR_LEFT && gx<BAR_RIGHT-BAR_CUT) {
+                        if (from!=bar_of) message_columns(bar_of=from,pointer,bar_from);    /* (a long message's words closer together) */
+                        offset=gy*320+bar_from[gx-BAR_LEFT];
+                    } else if (col>=r.display.w-72) offset+=BAR_CUT;
                 }
                 /* The last HP line can extend past the 48-pixel portrait.
                  * Transfer its lettering and shadow without bringing the
