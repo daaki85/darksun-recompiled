@@ -35,6 +35,10 @@ colors, so in Wake of the Ravager the log's grey stone was purple in some areas 
 both games show the same. **Dev**: `runtime/panel_colors.h`, `panel_colors_start` in `runtime/panel.c`, `standing_full` in
 `runtime/fight_text.c`; `DS_LOG_COLORS=0`; `tests/panel_colors.c`, `tests/fight_text.c`.
 
+**The picture fades as a whole after a lost fight** (*Shattered Lands*, the wide screen). The ripples in the sand and lines of the combat log stayed bright till
+the last moment, and colored dots of the figures stood on the empty violet screen for two seconds. The game fades only the colors of its own small screen. The
+wide view's other colors now fade with them. **Dev**: `fade_to` in `runtime/wide_fade.h`, `stays_faded` in `runtime/wide.c`; `tests/wide_fade.c`.
+
 ## 0.3.5 alpha (30 December 2026; for Obsidian Edition 3.0.5)
 
 **No KITS through a closing WEAPONS window** (both games, the wide screen). As the window of the creation board closed with EXIT, a slow computer showed KITS and
