@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.8 alpha (unreleased)
 
+**Proficiencies that gladiators, rangers, thieves and fighters learn** (both games with the Obsidian Edition). The mod's new helpers have their entry
+lists, so the proficiencies work here too. **Dev**: `entries/ds1o-76da2b1c`, `entries/ds2o-4fbce964`.
+
 **The mod's harder Grey Isles creatures** (Shattered Lands with the Obsidian Edition). The mod's new helper has its entry list, so the silt horrors'
 paralysing bites, the giants' rocks and the golems' new attacks work here too. **Dev**: `entries/ds1o-5ce47e83`. Played at 1920x1080.
 
