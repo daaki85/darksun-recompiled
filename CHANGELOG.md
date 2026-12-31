@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.8 alpha (unreleased)
 
+**Proficiencies that psionicists learn** (both games with the Obsidian Edition). The mod's new helpers have their entry lists, so the
+proficiencies work here too. **Dev**: `entries/ds1o-39689f12`, `entries/ds2o-312868ca`.
+
 **Plainer words in the picker and the guides**, as in the mod's manual. The picker says that the Obsidian Loader keeps "mod items, kits and chosen weapons"
 (it said "specialties"). The README, START-HERE.txt and PLAYING.md no longer say "own" where another word is clearer: you unzip a new version into a new, empty folder.
 The three pictures that show the changed lines are new. **Dev**: `tests/wide_item_fit.c` has the cahulaks' new text.
