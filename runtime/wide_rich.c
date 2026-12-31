@@ -19,7 +19,7 @@ static const float RANGE = .7f;                 /* (a change goes from exp(-RANG
 
 /* ------------------------------------------------------------------ the area as it is drawn */
 
-typedef struct { unsigned w, h; int dx, dy; uint8_t *dots; int tried, water, fire, face, side, stands; } Art;      /* (WATER: 1 + what water_in says; FIRE too) */
+typedef struct Art { unsigned w, h; int dx, dy; uint8_t *dots, *shade; int tried, water, fire, face, side, stands; struct Art *open; } Art;      /* (WATER: 1 + what water_in says; FIRE too; SHADE: sun_shade's) */
 typedef struct {
     int sequel;
     unsigned region;
@@ -108,11 +108,11 @@ static int fire_in(int sequel, unsigned id)
 }
 
 /* The first frame of a TILE, BMP or WALL chunk. */
-static void first_frame(Bytes b, Art *art)
+static void frame_of(Bytes b, unsigned which, Art *art)
 {
     art->tried = 1;
-    if (b.n < 10) return;
-    unsigned at = u32(b.data+6);
+    if (b.n < 10 + 4*which || (which && which >= u16(b.data+4))) return;
+    unsigned at = u32(b.data+6+4*which);
     if (at >= b.n || b.n-at < 10) return;
     const uint8_t *frame = b.data+at;
     unsigned w = u16(frame), h = u16(frame+2);
@@ -124,6 +124,21 @@ static void first_frame(Bytes b, Art *art)
         return;
     }
     art->w = w; art->h = h;
+}
+static void first_frame(Bytes b, Art *art) { frame_of(b, 0, art); }
+
+/* The second frame of the picture BMP, where what it shows is another shape than ART, the first: a gate's when it is open. */
+static Art *open_frame(Bytes b, unsigned bmp, const Art *art)
+{
+    Art *open = art->dots ? calloc(1, sizeof *open) : NULL;
+    if (!open) return NULL;
+    frame_of(b, 1, open);
+    int same = open->dots && open->w == art->w && open->h == art->h;
+    for (unsigned i = 0; same && i < art->w*art->h; i++) same = !open->dots[i] == !art->dots[i];
+    if (!open->dots || same) { free(open->dots); free(open); return NULL; }
+    open->dx = art->dx; open->dy = art->dy;
+    open->shade = sun_shade(bmp, open->dots, (int)open->w, (int)open->h);
+    return open;
 }
 
 /* The lowest row of ART with a dot in it, in column C (-1: in any), or -1. */
@@ -268,9 +283,12 @@ static int draw_area(Area *a, Planes *m)
                     art->fire = 1+fire_in(a->sequel, u16(o.data+12));
                     art->face = sun_wall(p->object) == SUN_FACE;
                     art->side = sun_wall(p->object) == SUN_SIDE;
+                    if (a->sun && sun_casts(u16(o.data+12))) art->open = open_frame(chunk(a, "BMP ", u16(o.data+12)), u16(o.data+12), art);
+                    if (a->sun) art->shade = sun_shade(u16(o.data+12), art->dots, (int)art->w, (int)art->h);
                     art->stands = sun_casts(u16(o.data+12)) != 0;
                     if (a->posts) note_post(a->posts, p->object, u16(o.data+12), art);
-                    if (a->sun) sun_kind(a->sun, p->object, u16(o.data+12), art->dots, (int)art->w, (int)art->h, art->dx, art->dy);
+                    if (a->sun) sun_kind(a->sun, p->object, u16(o.data+12), art->dots, art->shade, (int)art->w, (int)art->h, art->dx, art->dy);
+                    if (art->open) sun_open(a->sun, u16(o.data+12), art->open->dots, art->open->shade, (int)art->open->w, (int)art->open->h, art->dx, art->dy);
                 }
             }
             if (art->fire && art->dots && a->fires < FIRES_MOST) {
@@ -278,7 +296,8 @@ static int draw_area(Area *a, Planes *m)
                 a->fire[a->fires].y = p->y - art->dy - p->lift + fires[art->fire-1].down;
                 a->fire[a->fires++].kind = fires[art->fire-1].kind;
             }
-            if (a->sun) sun_placed(a->sun, p->object, art->dots, (int)art->w, (int)art->h, p->x - art->dx, p->y - art->dy - p->lift, p->mirrored);
+            if (a->sun) sun_placed(a->sun, p->object, art->dots, art->shade, (int)art->w, (int)art->h, p->x - art->dx, p->y - art->dy - p->lift, p->mirrored);
+            if (art->open) sun_placed(a->sun, 0, art->open->dots, art->open->shade, (int)art->open->w, (int)art->open->h, p->x - art->dx, p->y - art->dy - p->lift, p->mirrored);
             if (a->posts && a->posts->post_of[p->object]) stand(a->posts, p);
             put(a, m, art, p->x - art->dx, p->y - art->dy - p->lift, p->mirrored, THINGS);
         }
@@ -292,7 +311,10 @@ static int draw_area(Area *a, Planes *m)
     }
     for (int i = 0; i < 256; i++) free(tile[i].dots);
     for (int i = 0; i < 32; i++) free(wall[i].dots);
-    for (int i = 0; object && i < OBJECTS; i++) free(object[i].dots);
+    for (int i = 0; object && i < OBJECTS; i++) {
+        if (object[i].open) { free(object[i].open->dots); free(object[i].open->shade); free(object[i].open); }
+        free(object[i].dots); free(object[i].shade);
+    }
     free(object); free(list);
     return done;
 }
@@ -877,7 +899,7 @@ int rich_make(RichMap *map, SunMap **sun, const char *sun_file, int sequel, cons
     int drawn = room && region >= 0 && (map || w->area.sun) && draw_area(&w->area, planes);
     if (w->area.sun) {
         if (drawn) {
-            sun_ground(w->area.sun, planes->number[GROUND][0], w->area.squares, w->area.color);
+            sun_ground(w->area.sun, planes->number[GROUND][0], planes->number[THINGS][0], w->area.squares, w->area.color);
             *sun = w->area.sun;
             /* (the sheet is for the ground as it is out of the painted shade: worked out from that shade, its changes would leave its outline) */
             const uint8_t *lit = w->area.sun->lift[0];

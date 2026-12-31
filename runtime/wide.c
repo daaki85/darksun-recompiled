@@ -532,6 +532,10 @@ static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint
         part_end(0);
         draw_floor(x, y, native);
         wide_vga_soften(&guest, page, sun.on ? shade_floor : NULL);
+        int unshade = sun.on && sun_bare_in(sun_map, x, y);
+        static uint8_t floor_numbers[64000];
+        static DotMark floor_marks[64000];
+        if (unshade) { wide_vga_page(page, floor_numbers); wide_vga_own(page, floor_marks); }
         part_end(1);
         push16(&guest, 3);
         push16(&guest, 1);
@@ -544,6 +548,7 @@ static void render_world_page(CPU *cpu, int x, int y, int page, int native, uint
         part_end(2);
         wide_vga_page(page, pixels);
         wide_vga_own(page, page_marks);
+        if (unshade) sun_unshade(sun_map, page_marks, pixels, floor_marks, floor_numbers, x, y);
         part_end(3);
         if (wanted && !again && !ravager) draw_floor(x, y, native);
         if (table.at) learn_shadows(&table);
@@ -1008,6 +1013,12 @@ static void take_overlay(void)
         DotMark mark = marks[cy][cx];
         uint8_t number = map.world[cy][cx], painted = soft_number(mark, number);
         if (sun.on && sun_map) painted = sun_painted(sun_map, world_left+cx, world_top+cy, painted);     /* (the game's page has the shade we took off) */
+        int left_out = 0;                                                                               /* (or the shade in a thing's picture) */
+        for (int open = 0; sun.on && sun_map && !(mark & OWN_FIGURE) && !left_out && open < 2; open++) {
+            uint8_t shade = sun_left_out(sun_map, world_left+cx, world_top+cy, open);
+            left_out = shade && soft_only(&wide_soft_pairs, 0, shade, shown[i], night ? night_bands[0] : NULL, NIGHT_BANDS);
+        }
+        if (left_out) continue;
         if (hours_on && (hours_gone(&hours, mark, number, shown[i]) || hours_gone(&hours, 0, painted, shown[i]))) { old++; continue; }
         different++;
         if (soft_on && (soft_only(&wide_soft_pairs, mark, number, shown[i], night ? night_bands[0] : NULL, NIGHT_BANDS)
@@ -1247,7 +1258,7 @@ static void cast_sun(CPU *cpu)
                        sun.strength, sun.moon, (unsigned long long)(host_us()-from));
 }
 
-/* The hour's shadows for the area REGION, before it is drawn; 1: they have changed everywhere. */
+/* The hour's shadows for the area REGION, before it is drawn; 1: they have changed, everywhere or where a gate has opened. */
 static int turn_sun(CPU *cpu, int region)
 {
     SunMap *was_map = sun_map;
@@ -1255,8 +1266,8 @@ static int turn_sun(CPU *cpu, int region)
     sun_map = soft_on ? rich_sun(region) : NULL;
     sun = sun_map ? sun_now(cpu->mem + SUN_AT) : (SunNow){0};
     if (sun_map != was_map) soft_fall(sun_map ? sun_map->left : soft_whole[ravager != 0]);
-    if (sun_map == was_map && sun.on == was.on && sun.lean == was.lean && sun.strength == was.strength) return 0;
-    if (sun_map && (sun_map != was_map || sun.on != was.on || sun.lean != was.lean || !sun.strength != !was.strength)) cast_sun(cpu);
+    if (sun_map == was_map && sun.on == was.on && sun.lean == was.lean && sun.strength == was.strength && !(sun.on && sun.strength && sun_stale(sun_map, things(cpu)))) return 0;
+    if (sun_map && (sun_map != was_map || sun.on != was.on || sun.lean != was.lean || !sun.strength != !was.strength || sun_stale(sun_map, things(cpu)))) cast_sun(cpu);
     return 1;
 }
 

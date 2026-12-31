@@ -12,8 +12,9 @@ uint32_t *ds_code_base = code_base;
 int recomp_mem_read8(CPU *c, uint32_t at, uint8_t *v) { (void)c; (void)at; (void)v; return 0; }
 int recomp_mem_write8(CPU *c, uint32_t at, uint8_t v) { (void)c; (void)at; (void)v; return 0; }
 
-enum { AREA = 0x29, ROWS = 98, COLUMNS = 128, SAND = 10, SHADED = 11, POST = 40, WALL_X = 40, WALL_Y = 30, HEAD = 14+3+8, SKY = ROWS*COLUMNS/8 };
-static uint8_t file[HEAD + SKY + 512 + 2 + 36], numbers[SUN_H][SUN_W], squares[ROWS*COLUMNS];
+enum { AREA = 0x29, ROWS = 98, COLUMNS = 128, SAND = 10, SHADED = 11, POST = 40, WALL_X = 40, WALL_Y = 30, HEAD = 14+3+8, SKY = ROWS*COLUMNS/8,
+       PART = SKY + 512 + 2 + 36, TAIL = 2+32+2+3+8, SAND_SHADE = 12, FENCE = 50 };
+static uint8_t file[HEAD + PART + TAIL], numbers[SUN_H][SUN_W], things[SUN_H][SUN_W], squares[ROWS*COLUMNS];
 static void two(uint8_t *p, unsigned v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
 
 static void write_file(size_t n)
@@ -45,10 +46,10 @@ static SunMap *made(void)
     if (!m) return NULL;
     uint8_t post[3*40];
     memset(post, 5, sizeof post);
-    sun_kind(m, 7, POST, post, 3, 40, 0, 0);
-    sun_kind(m, 8, POST+1, post, 3, 40, 0, 0);                          /* (a picture that casts none) */
+    sun_kind(m, 7, POST, post, NULL, 3, 40, 0, 0);
+    sun_kind(m, 8, POST+1, post, NULL, 3, 40, 0, 0);                          /* (a picture that casts none) */
     assert(m->of[7] && !m->of[8]);
-    sun_ground(m, numbers[0], squares, colors);
+    sun_ground(m, numbers[0], things[0], squares, colors);
     return m;
 }
 
@@ -82,11 +83,17 @@ int main(void)
     for (int r = 0; r < 8; r++) numbers[y+18+r][x+18] = SHADED;         /* (painted shade, by the wall's foot) */
     numbers[900][900] = SHADED;                                         /* (the same color where no wall shades) */
 
+    /* The file's end: picture FENCE has shade drawn in, of the number SAND_SHADE. */
+    uint8_t *tail = file+HEAD+PART;
+    two(tail, 1); tail[2+SAND_SHADE/8] = 1 << SAND_SHADE%8;
+    two(tail+34, 1); two(tail+36, FENCE);
+    memcpy(tail+39, "BARE", 4); two(tail+43, HEAD+PART);
+
     assert(!sun_make("NONE.DAT", 0, AREA));
     for (size_t n = 0; n < sizeof file; n = n*2 + 5) {
         remove("SUN.DAT"); write_file(n);
         SunMap *m = made();
-        assert(!m || n >= sizeof file);
+        assert(!m || n >= HEAD + PART);
         sun_free(m);
     }
     remove("SUN.DAT"); write_file(sizeof file);
@@ -112,6 +119,17 @@ int main(void)
     two(entry+6, 9); two(data + SL_THINGS + 9*SL_THING_SIZE + 0x18, POST);      /* (the same as one of the game's things) */
     sun_cast(m, g, at_hour(16));
     assert(m->still[799+10][800+17]);
+    uint8_t low[3*40] = {0};                                            /* (a gate's second frame, open: its shade is that frame's) */
+    memset(low+3*38, 5, 3*2);
+    sun_open(m, POST, low, NULL, 3, 40, 0, 0);
+    sun_cast(m, g, at_hour(16));
+    assert(m->still[799+10][800+17]);
+    assert(!sun_stale(m, g));
+    data[SL_THINGS + 9*SL_THING_SIZE + 0x11] = 1;
+    assert(sun_stale(m, g));
+    sun_cast(m, g, at_hour(16));
+    assert(!sun_stale(m, g));
+    assert(!m->still[799+10][800+17] && m->still[799][801]);
     entry[5] = 0x10;                                                    /* (hidden) */
     sun_cast(m, g, at_hour(16));
     assert(!m->still[799+10][800+17]);
@@ -151,6 +169,66 @@ int main(void)
     sun_figure(out, cut, 100, 80, 1, 1, 0, 0);
     assert(out[90*320+124]);
     for (int i = -60; i < 360; i += 7) sun_figure(out, cut, i, i, i & 1, 2, 0, 0);
+
+    /* The shade drawn into a picture is taken out of it, but for a dot of that number in its stone, and the ground shows there. */
+    uint8_t rock[10*10];
+    memset(rock, 5, sizeof rock);
+    for (int i = 60; i < 100; i++) rock[i] = SAND_SHADE;
+    rock[33] = SAND_SHADE;
+    assert(!sun_shade(POST, rock, 10, 10) && rock[99] == SAND_SHADE);
+    uint8_t *shade = sun_shade(FENCE, rock, 10, 10);
+    assert(shade && shade[99] == SAND_SHADE && !shade[33] && !shade[50] && !rock[99] && rock[33] == SAND_SHADE && rock[50] == 5);
+    assert(!sun_shade(FENCE, rock, 10, 10));                            /* (none is left) */
+    uint8_t speck[10*10] = {0};                                         /* (a speck beside nothing is shade, one beside the thing its own) */
+    speck[0] = 5; speck[1] = speck[44] = SAND_SHADE;
+    uint8_t *specks = sun_shade(FENCE, speck, 10, 10);
+    assert(specks && specks[44] == SAND_SHADE && !speck[44] && speck[1] == SAND_SHADE);
+    free(specks);
+    assert(!m->bare[0] && !m->bare[1] && !sun_left_out(m, 505, 507, 0) && !sun_bare_in(m, 400, 400));
+    sun_placed(m, 9, rock, shade, 10, 10, 500, 500, 0);
+    sun_placed(m, 9, rock, shade, 10, 10, 101*16, 500, 1);              /* (under the roof) */
+    sun_placed(m, 9, rock, shade, 10, 10, -5, SUN_H-8, 1);
+    uint8_t other[10*10] = {0};                                         /* (an open gate's, in another number) */
+    other[88] = SAND_SHADE+1;
+    sun_placed(m, 0, rock, other, 10, 10, 500, 500, 0);
+    things[507][505] = 5;                                               /* (another thing lies there) */
+    static float even[256][3];
+    sun_ground(m, numbers[0], things[0], squares, even);
+    assert(sun_left_out(m, 506, 507, 0) == SAND_SHADE && !sun_left_out(m, 505, 507, 0) && !sun_left_out(m, 506, 503, 0) && !sun_left_out(m, 101*16+5, 507, 0) && !sun_left_out(m, -1, SUN_H, 0));
+    assert(sun_bare_in(m, 400, 400) && sun_bare_in(m, 505, 505) && !sun_bare_in(m, 600, 400) && !sun_bare_in(NULL, 0, 0));
+    /* A number told as shade in SQUAREs: where there is much of it, not a dot alone. */
+    part[SKY+256+SHADED] = 3; remove("SUN.DAT"); write_file(sizeof file);
+    for (int r = 0; r < 16; r++) numbers[1200+r][803] = numbers[1200+r][808] = SHADED;
+    SunMap *much = sun_make(".//SUN.DAT", 0, AREA);
+    assert(much);
+    sun_ground(much, numbers[0], things[0], squares, even);
+    assert(much->lift[1205][803] == SAND && !much->lift[1205][804] && !much->lift[900][900] && much->lift[y+20][x+18] == SAND);
+    sun_free(much);
+    static uint8_t page[64000], ground[64000];
+    static DotMark on_page[64000], on_ground[64000];
+    memset(page, SAND_SHADE, sizeof page); memset(ground, SAND, sizeof ground);
+    for (int i = 0; i < 64000; i++) on_ground[i] = OWN_AREA | SAND;
+    on_page[107*320+107] = OWN_FIGURE;                                  /* (somebody stands there, in that number) */
+    page[107*320+108] = 5; page[108*320+108] = SAND_SHADE+1; page[108*320+107] = SAND_SHADE+1;
+    sun_unshade(m, on_page, page, on_ground, ground, 400, 400);
+    assert(page[107*320+106] == SAND && on_page[107*320+106] == (OWN_AREA | SAND) && page[107*320+105] == SAND_SHADE);
+    assert(page[107*320+107] == SAND_SHADE && on_page[107*320+107] == OWN_FIGURE && page[107*320+108] == 5);
+    assert(page[108*320+108] == SAND && page[108*320+107] == SAND_SHADE+1);
+    free(shade);
+
+    /* Pales up the screen: a shadow for each, with light between them. */
+    uint8_t row[12*60] = {0}, beside[12*60] = {0};
+    for (int r = 0; r < 60; r++) for (int c = 0; c < 6; c++) row[r*12+c] = 5;
+    for (int r = 20; r < 60; r++) beside[r*12+7] = SAND_SHADE;
+    file[16] = 3; remove("SUN.DAT"); write_file(sizeof file);
+    assert(sun_read("././SUN.DAT") && sun_casts(POST) == SUN_PALES);
+    sun_kind(m, 20, POST, row, beside, 12, 60, 0, 0);
+    assert(m->of[20] && m->thing[m->of[20]-1].runs == 5*4);
+    two(entry, 1000); two(entry+2, 1000); two(entry+6, 0x10000-20); entry[5] = 0;
+    sun_cast(m, g, at_hour(8));
+    int lit = 0, dark = 0;
+    for (int r = 1025; r < 1060; r++) { lit += !m->still[r][990]; dark += m->still[r][990] != 0; }
+    assert(lit > 5 && dark > 5);
     sun_free(m); sun_free(NULL);
     free(cut); free(out); free(cpu->mem); free(cpu);
     puts("the clock's shadows: ok");

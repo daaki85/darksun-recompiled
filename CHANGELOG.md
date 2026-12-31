@@ -8,6 +8,11 @@ What changed, newest first. The dates are the commits'.
 Brute can hold a great axe or a great sword in each hand here too. **Dev**: `entries/ds1o-79b9c751`, `entries/ds2o-8ebb0700`. Played in both games
 at 1920x1080.
 
+**Light falls between the arena's bones** (Shattered Lands with the Obsidian Edition, the wide screen). The bone fence and the rocks threw the shadow of a
+solid wall, and the shade that the game's artists drew beside them stayed where it was. Now each bone throws its shadow, by the hour, and the drawn shade is
+gone. An open gate no longer throws the shut one's shadow. So it is for the bone fences, rocks, crystals and cacti of the other maps outdoors. **Dev**: `sun_shade`, `sun_unshade` and `pales` in
+`runtime/wide_sun.c`; `tests/wide_sun.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#moving-shadows).
+
 **At night the street stays dark round a lit house** (both games with the Obsidian Edition, the wide screen). With the party in a house, the street outside
 was as bright as the room; from the street, the rooms were as dark as the night. Each now keeps its light, wherever the party stands, and through a
 window you see the light of what lies behind it. **Dev**: `light_places` in `runtime/wide.c`; `tests/wide_walls.c`, `tests/wide_light.c`.
