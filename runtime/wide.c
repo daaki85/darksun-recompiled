@@ -133,6 +133,7 @@ static RichMap *sheet;                      /* (the area's richer colors, wide_r
 static LightAim aim[WIDE_H][WIDE_W];         /* (where the light of the fires near a dot comes from; good while HOUR is on) */
 static ReliefSky relief_now;                /* (the sun's or moon's part in the light on slopes now, wide_relief.h) */
 static int walls_on = 1;                    /* (walls, things and people stop the lights, wide_walls.h. DS_WIDE_WALLS=0: nothing does) */
+static float light_left = 1;                /* (how much of the area's light a fade has left, wide_relief.h's glints and glows too) */
 static float relief_dark;                   /* (how much of it is the fires': all by night, none by day) */
 static unsigned sheet_fires;                /* (how much of the light of fires, of 256) */
 static unsigned sheet_share = 256;          /* (how much of them shows, of 256: they come in softly over a map already seen) */
@@ -1418,8 +1419,10 @@ static const uint32_t *all_colors(const uint32_t *pal, uint32_t *all)
     for (int i = 0; i < 256; i++) for (int at = 0; at < 24; at += 8) if ((pal[i] >> at & 255) > most) most = pal[i] >> at & 255;
     all[SOFT_WHITE] = 0xFF000000 | most*0x010101u;
     lifted = known && ravager && lift_on && one_picture && !live_fallback;
+    light_left = 1;
     if (!known) return all;
     OwnFade fade = own_fade(steady, pal);
+    if (!fade.plain) light_left = own_fade_left(&fade);
     for (int i = 0; i < 256; i++) all[OWN_FIRST + i] = own_fade_color(&fade, home[i]);
     if (lifted) lift_colors(pal, &fade, all + LIFT_FIRST);
     return all;
@@ -3319,7 +3322,7 @@ static inline uint32_t on_slope(int x, int y, DotMark index, uint32_t color, con
     if (!sheet || !sheet->has_relief || (night && !full) || (unsigned)x >= RICH_W || (unsigned)y >= RICH_H) return color;
     const ReliefDot *relief = &sheet->relief[y][x];
     float share = (float)sheet_share/256;
-    unsigned number = index & KEY_NUMBER, halo = (unsigned)((float)relief->halo*share);
+    unsigned number = index & KEY_NUMBER, halo = (unsigned)((float)relief->halo*share*light_left);
     if (figure || (number >= OWN_FIRST && number < LIFT_FIRST) || number >= OWN_ALL) return relief_halo(color, halo/3);
     const RichDot *dot = &sheet->dot[y][x];
     int sky = sun.on ? sun_sky(sun_map, x, y) : 0;
@@ -3339,7 +3342,7 @@ static inline uint32_t on_slope(int x, int y, DotMark index, uint32_t color, con
     }
     float open = 0;
     if (sky) { open = 1 - (float)(index >> SHADE_AT & SHADE_MOST)/SHADE_ONE; if (open < 0) open = 0; }
-    color = relief_color(color, relief->slope[layer], relief->wet[layer], &relief_now, open, fire, cool, share);
+    color = relief_color(color, relief->slope[layer], relief->wet[layer], &relief_now, open, fire, cool, share, light_left);
     return relief_halo(color, halo);
 }
 

@@ -100,6 +100,8 @@ window, so the board is taken from the newest of the last few pictures without t
 - **Windows over the board** (the portrait menu, a spell's text, INFO's list, a shop's question)
   open at 5× where their corner lies on the wide board, kept on the screen, with a soft shadow in
   place of the game's black block.
+- **The message bar** is eight of the game's dots shorter than the game's, to end before the sheet. A message that reaches the dots left out ("CANNOT USE TWO HEAVY
+  WEAPONS") gives up dots between its words instead, the widest gap first (`runtime/message_bar.h`).
 - **Under the message bar**, with the Obsidian Edition: each member's classes in white (a priest's
   class, cleric, druid or ranger, in its sphere's colour as the game's VIEW CHARACTER screen writes
   it, with no "(water)" after it), then the kits in gold. A kit line too long for its row keeps
