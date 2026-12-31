@@ -116,6 +116,7 @@ typedef struct { const char *(*newer)(void); int (*open)(void); void (*stop)(voi
 extern PickNews *g_pick_news;                 /* picker.c */
 typedef struct BuildMeter BuildMeter;
 BuildMeter *meter_open(const char *game, int mod);
+BuildMeter *meter_open_unpacking(const char *game);     /* the same window while GAME's files come out of an installer */
 void meter_update(BuildMeter *m, const char *line);
 void meter_close(BuildMeter *m);
 int picker_choose(const PickEntry *e, int n, int first, int *rebuild);   /* picker.c: the one chosen, -1 none; *REBUILD 1 for its Rebuild, -1 with no window to be had */

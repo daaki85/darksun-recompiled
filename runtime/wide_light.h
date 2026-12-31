@@ -20,19 +20,23 @@ enum { LIGHT_STEPS = 64, LIGHT_DARK = LIGHT_STEPS*LIGHT_STEPS, LIGHT_CODES = LIG
  * in thousandths of the colors as drawn. */
 enum { LIGHT_RECORD_AT = 0xFFFD8, LIGHT_RECORD_SIZE = 12 };
 typedef struct { int on; float rgb[3]; } LightRecord;
-static inline LightRecord light_record(const uint8_t *at)
+static inline LightRecord light_record_of(const uint8_t *at, const char *name)
 {
     LightRecord out = {0, {1, 1, 1}};
     unsigned sum = 0;
     for (int i = 0; i < LIGHT_RECORD_SIZE - 1; i++) sum += at[i];
-    if (memcmp(at, "LIT1", 4) || !at[4] || (sum & 255) != at[LIGHT_RECORD_SIZE-1]) return out;
-    out.on = 1;
+    if (memcmp(at, name, 4) || !at[4] || (sum & 255) != at[LIGHT_RECORD_SIZE-1]) return out;
+    out.on = at[4];
     for (int k = 0; k < 3; k++) {
         out.rgb[k] = (float)(at[5+2*k] | at[6+2*k] << 8)/1000;
         if (out.rgb[k] < .02f || out.rgb[k] > 2) out.on = 0;
     }
     return out;
 }
+static inline LightRecord light_record(const uint8_t *at) { return light_record_of(at, "LIT1"); }
+/* ... and where an area has houses and open ground, the light on the other of the two than where the party's leader stands: ON is 1 when it
+ * is the open sky's, 2 when it is the houses'. A code with LIGHT_OTHER in it is in that light. */
+enum { OTHER_RECORD_AT = 0xFFF10, LIGHT_OTHER = 0x8000 };
 
 /* The light's own table: rows of colors, by code, for one palette: the area's 256, the pictures' own and the area's
  * lifted (own_colors.h), and what dust goes toward (wide_soft.h). */
@@ -173,6 +177,9 @@ static inline const uint32_t *light_row(LightRows *l, int code)
     l->made[code] = l->stamp;
     return row;
 }
+
+/* ... in that of ROWS' two hours which CODE has: the leader's, or LIGHT_OTHER's. */
+static inline const uint32_t *light_row_of(LightRows rows[2], unsigned code) { return light_row(&rows[code/LIGHT_OTHER], (int)(code % LIGHT_OTHER)); }
 
 /* How a light falls off: its step (0 to 63) by the square of the distance, from the three radii and the band tables (1 the
  * edge's, 2 and 4 the middle's, 3 and 5 the core's) the helper draws its rings with. Half way between two rings' edges the soft
