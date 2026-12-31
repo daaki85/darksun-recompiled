@@ -2,7 +2,7 @@
 
 What changed, newest first. The dates are the commits'.
 
-## 0.3.7 alpha (unreleased)
+## 0.3.8 alpha (unreleased)
 
 **The mod's harder Grey Isles creatures** (Shattered Lands with the Obsidian Edition). The mod's new helper has its entry list, so the silt horrors'
 paralysing bites, the giants' rocks and the golems' new attacks work here too. **Dev**: `entries/ds1o-f9a248d1`. Played at 1920x1080.
@@ -10,6 +10,11 @@ paralysing bites, the giants' rocks and the golems' new attacks work here too. *
 **A half-giant Brute with two greatweapons** (both games with the Obsidian Edition). The mod's new helpers have their entry lists, so a half-giant
 Brute can hold a great axe or a great sword in each hand here too. **Dev**: `entries/ds1o-79b9c751`, `entries/ds2o-8ebb0700`. Played in both games
 at 1920x1080.
+
+**Light falls between the arena's bones** (Shattered Lands with the Obsidian Edition, the wide screen). The bone fence and the rocks threw the shadow of a
+solid wall, and the shade that the game's artists drew beside them stayed where it was. Now each bone throws its shadow, by the hour, and the drawn shade is
+gone. An open gate no longer throws the shut one's shadow. So it is for the bone fences, rocks, crystals and cacti of the other maps outdoors. **Dev**: `sun_shade`, `sun_unshade` and `pales` in
+`runtime/wide_sun.c`; `tests/wide_sun.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#moving-shadows).
 
 **At night the street stays dark round a lit house** (both games with the Obsidian Edition, the wide screen). With the party in a house, the street outside
 was as bright as the room; from the street, the rooms were as dark as the night. Each now keeps its light, wherever the party stands, and through a
@@ -33,6 +38,12 @@ picture, so grey specks stayed on the street and in the windows for the last qua
 could stay behind for a second or more while the pointer had moved on. It depended on the moment the window opened, so it came and went. **Dev**:
 `window_lifting` took each move of the lit row for a closing window when the picture was ahead of the game's window list; `keep_lead` in
 `runtime/wide_windows.c`; `tests/wide_windows.c`.
+
+## 0.3.7 alpha (31 December 2026; for Obsidian Edition 3.0.7)
+
+**Shattered Lands builds over an older version's folder again** (with the Obsidian Edition). Putting 0.3.5 or 0.3.6 over a folder where 0.3.1 to 0.3.4
+had built Shattered Lands made the build stop at "unresolved reference to 'cpu_lar'". The builder now leaves out the old build's list where the game's
+parts have moved. **Dev**: `mod_lists` in `tools/build_game.py`; `tests/unit/test_build_game.py`.
 
 ## 0.3.6 alpha (30 December 2026; for Obsidian Edition 3.0.6)
 

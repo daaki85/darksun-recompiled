@@ -35,6 +35,7 @@ ThingRest thing_rest(Things g, unsigned n);
 typedef struct { int x, y, w, h; } ThingPlace;
 ThingPlace thing_place(Things g, unsigned n);
 
-/* The number of the picture thing N shows. */
+/* The number of the picture thing N shows, and which of its frames. */
+unsigned thing_frame(Things g, unsigned n);
 unsigned thing_picture(Things g, unsigned n);
 #endif

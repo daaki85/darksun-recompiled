@@ -193,8 +193,16 @@ follow the game's clock.
   midnight to 3:00 there are none. Near fires and carried lights the moon's shade fades.
 - **The painted shade is lifted first**: in Shattered Lands' seven walled maps the numbers of shaded
   ground go back to the lit ones. The new shade is as deep, and of the same tint, as the painted one was.
-- **What casts**: walls, stalls, tents, trees, rocks and figures. Shade drawn as part of a picture
-  (some wagons and rocks) stays, and those cast nothing more. Doors in walls cast nothing.
+  A number counts anywhere, only where the walls shade the ground at 15:00, or there and in every square
+  with an eighth of such dots (the arena's).
+- **What casts**: walls, stalls, tents, trees, rocks, bone fences and figures. Doors in walls cast nothing.
+  A fence throws the shadow of its picture's outline, so light falls between the bones. One that runs up
+  the screen (the arena's sides) throws one a bone (`pales`). A gate that opens throws its second frame's
+  (`sun_open`), at once (`sun_stale`).
+- **Shade drawn into a picture** (Shattered Lands' bones, rocks, crystals and cacti) is taken out too:
+  dots of the ground's shade numbers that hang together and reach the picture's edge (`sun_shade`). The
+  Loader names the pictures and the numbers. The floor shows there again once a view's things are drawn
+  (`sun_unshade`). Shade that is a picture of its own, beside cacti and crystals, goes the same way. Where the shade falls on another thing, it stays; so does a wagon's and the pale tree's.
 - **What the Loader tells**: `SUNSHADE.DAT` (Wake: `SUNSHAD2.DAT`) says where the sky is, where walls
   stand and which pictures cast; the hour comes in the eight bytes at FFFE8h, once the program
   has put `SUN1` there. Without either, shadows are as the games have them.

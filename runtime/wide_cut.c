@@ -20,7 +20,8 @@ static void average(const uint8_t *from, uint8_t *to, int reach, int n, int step
     }
 }
 
-Cut *cut_make(const uint8_t *dots, int w, int h, int bottom)
+/* (its feet are one where no more than APART dots lie between them) */
+static Cut *make(const uint8_t *dots, int w, int h, int bottom, int apart)
 {
     static unsigned ids;
     if (!dots || w <= 0 || bottom < 0 || bottom >= h || w > CUT_MOST || bottom+1 > CUT_MOST) return NULL;
@@ -37,16 +38,16 @@ Cut *cut_make(const uint8_t *dots, int w, int h, int bottom)
     memset(sharp, 0, size);
     for (int v = -FEET; v < cut->h; v++) for (int x = 0; x < w; x++)
         sharp[(v+CUT_PAD)*stride + x+CUT_PAD] = dots[(bottom - (v < 0 ? 0 : v))*w + x] ? 255 : 0;
-    int first = w, last = 0;
+    int first = -1, last = 0;
     for (int x = 0; x < w; x++) {
         int low = 0;
         while (low < STANDS && low < cut->h && !dots[(bottom-low)*w + x]) low++;
         if (low >= STANDS || low >= cut->h) continue;
         for (int v = -FEET; v < low; v++) sharp[(v+CUT_PAD)*stride + x+CUT_PAD] = 255;
-        if (x < first) first = x;
+        if (first < 0 || (x-last > apart && cut->feet < CUT_FEET)) { first = x; cut->feet++; }
         last = x;
+        cut->foot[cut->feet-1].at = (float)(first+last+1)/2; cut->foot[cut->feet-1].half = (float)(last-first+1)/2;
     }
-    cut->foot = (float)(first+last+1)/2; cut->half = (float)(last-first+1)/2;
     uint8_t *between = malloc(size);
     if (!between) { free(cut); free(spare); return NULL; }
     for (int k = 0; k < CUT_LEVELS; k++) {
@@ -63,6 +64,12 @@ Cut *cut_make(const uint8_t *dots, int w, int h, int bottom)
     return cut;
 }
 
+Cut *cut_make(const uint8_t *dots, int w, int h, int bottom)
+{
+    enum { POSTS = 5 };
+    return make(dots, w, h, bottom, POSTS);
+}
+
 Cut *cut_of_outline(const uint8_t *slot)
 {
     int w = slot[5], h = 0;
@@ -74,7 +81,7 @@ Cut *cut_of_outline(const uint8_t *slot)
         /* (each row stands for the one above it too) */
         for (int up = run[0]; up <= run[0]+1; up++) for (int x = run[1]; x < run[1]+run[2] && x < w; x++) dots[(h-1-up)*w + x] = 1;
     }
-    Cut *cut = cut_make(dots, w, h, h-1);
+    Cut *cut = make(dots, w, h, h-1, w);
     free(dots);
     return cut;
 }
@@ -102,9 +109,14 @@ float cut_at(const Cut *cut, float u, float v, float soft)
 float cut_spot(const Cut *cut, float u, float v)
 {
     static const float UP = 1.5f, EDGE = .45f;  /* (its middle over the lowest row; and where it starts to fade) */
-    float wide = cut->half + CUT_SPOT_ASIDE - 1, high = wide*.4f;
-    high = high < 3 ? 3 : high > CUT_SPOT_UP - UP - 1 ? CUT_SPOT_UP - UP - 1 : high;
-    if (v < 0) high = high < CUT_SPOT_DOWN - 1 ? high : CUT_SPOT_DOWN - 1;
-    float x = (u - cut->foot)/wide, y = (v - UP)/high, d = x*x + y*y;
-    return d >= 1 ? 0 : d <= EDGE ? 1 : (1-d)/(1-EDGE);
+    float most = 0;
+    for (int i = 0; i < cut->feet; i++) {
+        float wide = cut->foot[i].half + CUT_SPOT_ASIDE - 1, high = wide*.4f;
+        high = high < 3 ? 3 : high > CUT_SPOT_UP - UP - 1 ? CUT_SPOT_UP - UP - 1 : high;
+        if (v < 0) high = high < CUT_SPOT_DOWN - 1 ? high : CUT_SPOT_DOWN - 1;
+        float x = (u - cut->foot[i].at)/wide, y = (v - UP)/high, d = x*x + y*y;
+        float is = d >= 1 ? 0 : d <= EDGE ? 1 : (1-d)/(1-EDGE);
+        if (is > most) most = is;
+    }
+    return most;
 }
