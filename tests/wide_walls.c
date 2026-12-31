@@ -86,9 +86,15 @@ int main(void)
     uint8_t apart[40][20] = {{0}};
     for (int r = 0; r < 40; r++) { if (r < 35) memset(apart[r]+2, 1, 3); memset(apart[r]+9, 1, 3); }
     Cut *two = cut_make(apart[0], 20, 40, 39);
-    assert(two && cut_at(two, 3.5f, .5f, 1) > .9f && cut_at(two, 7, .5f, 1) < .4f && two->foot == 7 && two->half == 5);
+    assert(two && cut_at(two, 3.5f, .5f, 1) > .9f && cut_at(two, 7, .5f, 1) < .4f && two->feet == 1 && two->foot[0].at == 7 && two->foot[0].half == 5);
     assert(cut_spot(two, 7, 1) == 1 && cut_spot(two, 7, -1) > .5f && cut_spot(two, 7, CUT_SPOT_UP) == 0 && cut_spot(two, 7, -CUT_SPOT_DOWN) == 0 && cut_spot(two, 12+CUT_SPOT_ASIDE, 1) == 0);
     free(two);
+    /* (an open gate's two posts: light between them) */
+    uint8_t gate[40][30] = {{0}};
+    for (int r = 0; r < 40; r++) { memset(gate[r]+2, 1, 3); memset(gate[r]+24, 1, 3); }
+    Cut *stood = cut_make(gate[0], 30, 40, 39);
+    assert(stood && stood->feet == 2 && cut_spot(stood, 3.5f, 1) == 1 && cut_spot(stood, 25.5f, 1) == 1 && cut_spot(stood, 14, 1) == 0);
+    free(stood);
     for (int mirrored = 0; mirrored < 2; mirrored++) for (int below = -1; below <= 1; below += 2) {
         LightPost one = {X, Y+40*below, 8, 72, .6f, cut, 7, mirrored};
         walls_posts(&one, 1);
