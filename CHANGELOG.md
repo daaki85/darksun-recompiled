@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.8 alpha (unreleased)
 
+**Plainer words in the picker and the guides**, as in the mod's manual. The picker says that the Obsidian Loader keeps "mod items, kits and chosen weapons"
+(it said "specialties"). The README, START-HERE.txt and PLAYING.md no longer say "own" where another word is clearer: you unzip a new version into a new, empty folder.
+The three pictures that show the changed lines are new. **Dev**: `tests/wide_item_fit.c` has the cahulaks' new text.
+
 **PLAYING.md names a character's weapon as the mod's manual does**: weapon specs and weapon expertise, or the weapons you chose. It said "weapon
 specialties". Goes with the mod's new pass over its manual.
 
