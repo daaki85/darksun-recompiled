@@ -9,6 +9,9 @@ light round a carried lantern takes much less time at each step. The picture is 
 at a time, `feet_of_walls` in `runtime/wide.c`, `no_wall` and `doorway` in `runtime/wide_walls.c`; `[wide-light]` and `[wide-colors]` in `DS_WIDE_STATS=1`;
 `tests/wide_shed.c`, `tests/wide_rays.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#lifelike-light).
 
+**Proficiencies that gladiators, rangers, thieves and fighters learn** (both games with the Obsidian Edition). The mod's new helpers have their entry
+lists, so the proficiencies work here too. **Dev**: `entries/ds1o-76da2b1c`, `entries/ds2o-4fbce964`.
+
 **PLAYING.md names a character's weapon as the mod's manual does**: weapon specs and weapon expertise, or the weapons you chose. It said "weapon
 specialties". Goes with the mod's new pass over its manual.
 
