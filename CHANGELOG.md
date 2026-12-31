@@ -22,6 +22,11 @@ their ends, because the wide view's message bar is a little shorter than the gam
 picture, so grey specks stayed on the street and in the windows for the last quarter second. **Dev**: `own_fade_left` in `runtime/own_colors.h`, `light_left` in
 `runtime/wide.c`; `tests/wide_relief.c`.
 
+**Menus follow the mouse again** (both games, the wide screen). In a window opened over another one, such as **Saves** in the game menu, the lit row
+could stay behind for a second or more while the pointer had moved on. It depended on the moment the window opened, so it came and went. **Dev**:
+`window_lifting` took each move of the lit row for a closing window when the picture was ahead of the game's window list; `keep_lead` in
+`runtime/wide_windows.c`; `tests/wide_windows.c`.
+
 ## 0.3.6 alpha (30 December 2026; for Obsidian Edition 3.0.6)
 
 **Every picture can have more colors** (both games with the Obsidian Edition, the wide screen). The games draw with 256 colors at a time. Figures,
