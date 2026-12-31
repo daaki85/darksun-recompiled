@@ -2,6 +2,12 @@
 
 What changed, newest first. The dates are the commits'.
 
+## 0.3.7 alpha (31 December 2026; for Obsidian Edition 3.0.7)
+
+**Shattered Lands builds over an older version's folder again** (with the Obsidian Edition). Putting 0.3.5 or 0.3.6 over a folder where 0.3.1 to 0.3.4
+had built Shattered Lands made the build stop at "unresolved reference to 'cpu_lar'". The builder now leaves out the old build's list where the game's
+parts have moved. **Dev**: `mod_lists` in `tools/build_game.py`; `tests/unit/test_build_game.py`.
+
 ## 0.3.6 alpha (30 December 2026; for Obsidian Edition 3.0.6)
 
 **Every picture can have more colors** (both games with the Obsidian Edition, the wide screen). The games draw with 256 colors at a time. Figures,

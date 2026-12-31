@@ -104,7 +104,7 @@ Start a new game to see everything the mod adds. An old save loads, but it lacks
 
 1. Close the game, the Loader and the old version.
 2. [Back up both games](#before-you-play).
-3. Unzip the new version into a folder of its own, not over the old one: `C:\Games\Recompiled-0.3.6`, for example. Leave your
+3. Unzip the new version into a folder of its own, not over the old one: `C:\Games\Recompiled-0.3.7`, for example. Leave your
    old folders where they are. To keep your window, music and controller settings, copy `dsun.ini` from the old program's folder too.
 4. Start the new `dsun` and click a game marked **OBSIDIAN EDITION**. If it finds an older copy of the mod, it asks which to
    play. **New version** copies your options, Journal, named saves and your own maps first.
@@ -798,7 +798,7 @@ takes its place:
 
 **Where it looks for an older one.** The folder can have any name. It can be in the program's folder, beside it, or beside the folder that holds
 it: `C:\Games\Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, for example, if the program is in
-`C:\Games\Recompiled-0.3.6\darksun-recompiled`. The program also finds three others: a copy of the mod that you unzipped the program into, a copy
+`C:\Games\Recompiled-0.3.7\darksun-recompiled`. The program also finds three others: a copy of the mod that you unzipped the program into, a copy
 that came with an earlier release of the program, and a copy that `dsun.ini` names.
 
 **If you have a newer one of your own** in one of these places, that one is played instead of the program's. To go back to the program's, move

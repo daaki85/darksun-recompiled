@@ -80,9 +80,9 @@ size](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img
 
 ## What's new
 
-The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is the 0.3.6 alpha, made for Obsidian
-Edition 3.0.6. With the mod, shadows move with the clock, and every hit and every miss in a fight shows over its figure
-([its notes](https://github.com/daaki85/darksun-recompiled/blob/main/docs/releases/v0.3.6-alpha.md)).
+The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is the 0.3.7 alpha, made for Obsidian
+Edition 3.0.7. With the mod, shadows move with the clock, and every hit and every miss in a fight shows over its figure
+([its notes](https://github.com/daaki85/darksun-recompiled/blob/main/docs/releases/v0.3.7-alpha.md)).
 
 [docs/releases](https://github.com/daaki85/darksun-recompiled/tree/main/docs/releases) has the notes of the earlier
 releases, and [CHANGELOG.md](https://github.com/daaki85/darksun-recompiled/blob/main/CHANGELOG.md) lists every change.
