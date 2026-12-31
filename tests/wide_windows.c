@@ -274,5 +274,20 @@ int main(void)
     window_lifting(&lift, card, &open, 6001000);
     assert(window_lifting(&lift, live, &open, 6002000) && !window_lifting(&lift, live, &open, 6002000+WINDOW_FILL_US));
     assert(!window_lifting(&lift, live, &open, 7100000));
+    /* The parchment already drawn as it is listed: its lit row moves at once, and its closing is waited for all the same, by
+     * the chest from before it. Where that chest was not seen, the row still moves. */
+    static uint8_t lit[64000];
+    memcpy(lit, card, sizeof lit);
+    for (int y = 60; y < 70; y++) memset(lit + y*320+45, 5, 80);
+    for (int seen = 1; seen >= 0; seen--) {
+        uint64_t t = seen ? 8000000 : 9000000;
+        window_lifting(&lift, map, &none, t);
+        if (seen) for (int i = 1; i < 4; i++) window_lifting(&lift, chest, &alone, t+i*WINDOW_LEAD_US);
+        window_lifting(&lift, card, &alone, t+310000);
+        assert(!window_lifting(&lift, card, &open, t+320000) && !window_lifting(&lift, lit, &open, t+330000));
+        assert(!window_lifting(&lift, card, &open, t+340000) && !window_lifting(&lift, lit, &open, t+345000));
+        assert(!window_lifting(&lift, card, &open, t+350000));
+        assert(window_lifting(&lift, card, &alone, t+360000) == seen && !window_lifting(&lift, chest, &alone, t+370000));
+    }
     return 0;
 }

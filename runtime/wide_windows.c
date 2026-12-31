@@ -65,6 +65,27 @@ int window_filling(WindowFill *fill, const uint8_t *live, const PanelRect *boxes
     return fill->waits != 0;
 }
 
+/* The page kept from before the windows just opened in STACK without them, and the pages for the next one to open. */
+static void keep_lead(WindowLift *lift, const uint8_t *live, const WindowStack *stack, uint64_t now)
+{
+    unsigned count = stack->count, was = lift->last.count;
+    int opened = count > was && was && !memcmp(stack->boxes + count - was, lift->last.boxes, was * sizeof *stack->boxes);
+    if (opened && lift->leads == 2) for (unsigned k = 0; k < count - was; k++) {
+        PanelRect b = stack->boxes[k];
+        int x0 = b.x < 0 ? 0 : b.x, x1 = b.x+b.w < 320 ? b.x+b.w : 320, all = 0, same = 0;
+        for (int y = b.y < 0 ? 0 : b.y; y < b.y+b.h && y < 200; y++)
+            for (int x = x0; x < x1; x++) { all++; same += lift->pages[was][y*320+x] == live[y*320+x]; }
+        if (2*same > all) for (int y = b.y < 0 ? 0 : b.y; y < b.y+b.h && y < 200; y++)      /* (drawn already) */
+            memcpy(lift->pages[was] + y*320+x0, lift->lead[0] + y*320+x0, (size_t)(x1-x0));
+    }
+    if (count != was || memcmp(stack->boxes, lift->last.boxes, count * sizeof *stack->boxes)) lift->leads = 0;
+    if (!count || (lift->leads && now - lift->lead_since < WINDOW_LEAD_US)) return;
+    if (lift->leads) memcpy(lift->lead[0], lift->lead[1], sizeof lift->lead[0]);
+    memcpy(lift->lead[1], live, sizeof lift->lead[1]);
+    if (lift->leads < 2) lift->leads++;
+    lift->lead_since = now;
+}
+
 int window_lifting(WindowLift *lift, const uint8_t *live, const WindowStack *stack, uint64_t now)
 {
     unsigned count = stack->count, was = lift->last.count, closed = was > count ? was - count : 0;
@@ -86,6 +107,7 @@ int window_lifting(WindowLift *lift, const uint8_t *live, const WindowStack *sta
         lift->waits = 1;
         lift->since = now;
     }
+    keep_lead(lift, live, stack, now);
     if (count) lift->last = *stack;
     else lift->last.count = 0;
     if (lift->waits) {
@@ -94,15 +116,17 @@ int window_lifting(WindowLift *lift, const uint8_t *live, const WindowStack *sta
         if (20*left > all && now - lift->since < WINDOW_FILL_US) return 1;
         lift->waits = 0;
     }
-    int all = 0, back = 0;
+    int all = 0, back = 0, box = 0;
     if (count > 1 && same && !closed) {
         PanelRect b = stack->boxes[0];
         const uint8_t *top = lift->pages[count], *under = lift->pages[count-1];
         for (int y = b.y < 0 ? 0 : b.y; y < b.y+b.h && y < 200; y++)
-            for (int i = y*320 + (b.x < 0 ? 0 : b.x); i < y*320 + (b.x+b.w < 320 ? b.x+b.w : 320); i++)
+            for (int i = y*320 + (b.x < 0 ? 0 : b.x); i < y*320 + (b.x+b.w < 320 ? b.x+b.w : 320); i++) {
+                box++;
                 if (top[i] != under[i]) { all++; back += live[i] == under[i]; }
+            }
     }
-    if (8*back > all) {
+    if (2*all >= box && 8*back > all) {
         if (!lift->covered) lift->covered_since = now;
         lift->covered = 1;
         if (now - lift->covered_since < WINDOW_FILL_US) return 1;

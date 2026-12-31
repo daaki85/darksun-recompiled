@@ -8,6 +8,10 @@ What changed, newest first. The dates are the commits'.
 had built Shattered Lands made the build stop at "unresolved reference to 'cpu_lar'". The builder now leaves out the old build's list where the game's
 parts have moved. **Dev**: `mod_lists` in `tools/build_game.py`; `tests/unit/test_build_game.py`.
 
+**A half-giant Brute with two greatweapons** (both games with the Obsidian Edition). The mod's new helpers have their entry lists, so a half-giant
+Brute can hold a great axe or a great sword in each hand here too. **Dev**: `entries/ds1o-79b9c751`, `entries/ds2o-8ebb0700`. Played in both games
+at 1920x1080.
+
 **At night the street stays dark round a lit house** (both games with the Obsidian Edition, the wide screen). With the party in a house, the street outside
 was as bright as the room; from the street, the rooms were as dark as the night. Each now keeps its light, wherever the party stands, and through a
 window you see the light of what lies behind it. **Dev**: `light_places` in `runtime/wide.c`; `tests/wide_walls.c`, `tests/wide_light.c`.
@@ -25,6 +29,11 @@ their ends, because the wide view's message bar is a little shorter than the gam
 **A night's rest goes fully dark in Tyr** (*Wake of the Ravager*, the wide screen). The glints of **Lifelike light** on the wet street did not fade with the
 picture, so grey specks stayed on the street and in the windows for the last quarter second. **Dev**: `own_fade_left` in `runtime/own_colors.h`, `light_left` in
 `runtime/wide.c`; `tests/wide_relief.c`.
+
+**Menus follow the mouse again** (both games, the wide screen). In a window opened over another one, such as **Saves** in the game menu, the lit row
+could stay behind for a second or more while the pointer had moved on. It depended on the moment the window opened, so it came and went. **Dev**:
+`window_lifting` took each move of the lit row for a closing window when the picture was ahead of the game's window list; `keep_lead` in
+`runtime/wide_windows.c`; `tests/wide_windows.c`.
 
 ## 0.3.6 alpha (30 December 2026; for Obsidian Edition 3.0.6)
 

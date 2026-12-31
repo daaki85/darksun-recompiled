@@ -57,13 +57,18 @@ int window_filling(WindowFill *fill, const uint8_t *live, const PanelRect *boxes
  * rest of the closed one, cut off at its own box, till then (an item's parchment over a chest, issue 501). 1 while more than a
  * twentieth of what the closed windows drew in the boxes of STACK is still in LIVE; never for longer than WINDOW_FILL_US.
  * The mod's T draws the chest again before the parchment is off the list, over it: 1 too while more than an eighth of what
- * the top window drew is again what was there before it. */
+ * the top window drew is again what was there before it. The picture can be ahead of the list: a window already drawn as
+ * it is listed got into the page kept from before it, and each move of its lit row then looked like a closing (the game menu's
+ * Saves: the old row stood for seconds). So that page is from WINDOW_LEAD_US earlier in the new window's box, and a
+ * window that differs from it in less than half of its box is not judged. */
+enum { WINDOW_LEAD_US = 100000 };
 typedef struct {
     uint8_t pages[WINDOW_STACK+1][64000];   /* (the last picture with so many windows open) */
     uint8_t left[64000], drawn[64000];      /* (1: a dot a closed window drew; the color it gave it) */
+    uint8_t lead[2][64000];                 /* (the page with LAST open: WINDOW_LEAD_US old or more, and the one to follow it) */
     WindowStack last;
-    int waits, covered;
-    uint64_t since, covered_since;
+    int waits, covered, leads;              /* (leads: how many of LEAD are from LAST) */
+    uint64_t since, covered_since, lead_since;
 } WindowLift;
 int window_lifting(WindowLift *lift, const uint8_t *live, const WindowStack *stack, uint64_t now);
 
