@@ -2,7 +2,7 @@
 
 What changed, newest first. The dates are the commits'.
 
-## 0.3.8 alpha (unreleased)
+## 0.3.8 alpha (unreleased; for Obsidian Edition 3.0.8)
 
 **The kits and weapon specs of the people you meet** (both games with the Obsidian Edition). The mod's new helpers have their entry lists, so foes'
 kits work here too. **Dev**: `entries/ds1o-0cf70485`, `entries/ds2o-0c79a9db`. Played at 1920x1080.
