@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.8 alpha (unreleased)
 
+**Proficiencies that gladiators, rangers, thieves and fighters learn** (both games with the Obsidian Edition). The mod's new helpers have their entry
+lists, so the proficiencies work here too. **Dev**: `entries/ds1o-76da2b1c`, `entries/ds2o-4fbce964`.
+
 **PLAYING.md names a character's weapon as the mod's manual does**: weapon specs and weapon expertise, or the weapons you chose. It said "weapon
 specialties". Goes with the mod's new pass over its manual.
 
