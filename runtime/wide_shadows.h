@@ -54,13 +54,15 @@ static int known_shadow(uint64_t key)
     return -1;
 }
 
-/* The nearest other frame of KEY's picture with a shadow known, which the helper casts instead; -1 none. */
-static int like_shadow(uint64_t key)
+/* The other frame of KEY's picture with a shadow known that is most like it, which the helper casts instead; -1 none. A frame near it in number
+ * can show the creature from another side (a horror as long as it is low), so its size, W by H, counts for more: three frames a dot. */
+static int like_shadow(uint64_t key, int w, int h)
 {
-    int like = -1, nearest = 256;
+    int like = -1, nearest = 1 << 16;
     for (int i = 0; i < shadows.count; i++) {
-        int apart = abs((int)(shadows.key[i] >> 32) - (int)(key >> 32));
-        if ((uint32_t)shadows.key[i] != (uint32_t)key || !shadows.slot[i][7] || apart >= nearest) continue;
+        const uint8_t *slot = shadows.slot[i];
+        int apart = abs((int)(shadows.key[i] >> 32) - (int)(key >> 32)) + 3*(abs(slot[5] - w) + abs(slot[6]+1 - h));
+        if ((uint32_t)shadows.key[i] != (uint32_t)key || !slot[7] || apart >= nearest) continue;
         like = i;
         nearest = apart;
     }
@@ -172,15 +174,15 @@ static uint64_t figure_key(Things g, unsigned helper, unsigned n, unsigned *slot
                              : mem_read16(g.cpu, seg, *slot+6) | (uint32_t)mem_read16(g.cpu, seg, *slot+8) << 16;
     return key | (uint64_t)*step << 32;
 }
-/* Where the outline of KEY's frame is kept, or of the nearest one; -1: none. */
-static inline int figure_outline(uint64_t key)
+/* Where the outline of KEY's frame, W by H, is kept, or of the one most like it; -1: none. */
+static inline int figure_outline(uint64_t key, int w, int h)
 {
-    int known = known_shadow(key), like = known >= 0 && shadows.slot[known][7] ? known : like_shadow(key);
-    return like;
+    int known = known_shadow(key);
+    return known >= 0 && shadows.slot[known][7] ? known : like_shadow(key, w, h);
 }
 
-/* T filled with the known shadows of the figures round the view at X, Y, each frame once (or the nearest frame's, while its
- * own isn't known); and with FALL, not NULL, each cast that way. Returns how many frames in the view itself aren't known, but could be from a pass that draws them. */
+/* T filled with the known shadows of the figures round the view at X, Y, each frame once (or that of the frame most like it,
+ * while its own isn't known); and with FALL, not NULL, each cast that way. Returns how many frames in the view itself aren't known, but could be from a pass that draws them. */
 static int lend_shadows(Things g, const ShadowTable *t, int x, int y, const ShadowFall *fall)
 {
     unsigned seg = g.ds - (g.ravager ? 0x47E0-0x42A2 : 0x4356-0x3E60), count = g.ravager ? RAV_THINGS_MAX : SL_THINGS_MAX;
@@ -194,7 +196,7 @@ static int lend_shadows(Things g, const ShadowTable *t, int x, int y, const Shad
         ThingPlace p = thing_place(g, n);
         int left = fall && fall->lean < 0 ? (int)(SUN_ROWS*-fall->lean) + 1 : 0, right = fall && fall->lean > 1 ? SUN_ROWS : 0;
         if (p.x >= x+320+left || p.x < x-SHADOW_LEFT-right || p.y >= y+200 || p.y < y-SHADOW_UP) continue;
-        int known = known_shadow(key), like = known >= 0 && shadows.slot[known][7] ? known : like_shadow(key);
+        int known = known_shadow(key), like = figure_outline(key, p.w, p.h);
         if (like >= 0 && fall) fall_shadow(g, n, like, x, y, fall);
         if (like >= 0 && !given[like] && lent < t->slots) memcpy(t->at + lent++*t->size, shadows.slot[like], t->size);
         if (like >= 0) given[like] = 1;

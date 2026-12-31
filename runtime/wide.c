@@ -640,7 +640,8 @@ static int crop_origin(int want, int low, int high, int crop)
  * every 55 ms at rest), the pages of those that moved or changed their
  * look are drawn on the game's ticks, FIGURE_TICK_US apart at least and at
  * most a third of the game's time. The box is the tallest figure with its
- * shadow, dust and selection ring.
+ * shadow (half its height down from its lowest dot, which an arm reaching
+ * out puts up to 22 below its feet), dust and selection ring.
  *
  * A pose is a change too. A blow, a spell or a turn ends without a move, and
  * in a fight the game may not flip for seconds (Tyr's thieves: 9 s), drawing
@@ -652,7 +653,7 @@ static int crop_origin(int want, int low, int high, int crop)
  * figures (a party member hidden in shadows, an invisible creature) turn
  * solid or see-through with no change in the game's state: the helper's
  * STEALTH bits and GHOST_TAB, changed, draw every figure's pages again. */
-enum { FIGURE_LEFT = 48, FIGURE_RIGHT = 64, FIGURE_UP = 104, FIGURE_DOWN = 24,
+enum { FIGURE_LEFT = 48, FIGURE_RIGHT = 64, FIGURE_UP = 104, FIGURE_DOWN = 48,
        FIGURES_MAX = 1024, FIGURE_IDS = 4096, PENDING_MAX = 256, FIGURE_TICK_US = 25000,
        FIGURE_QUIET_US = 60000, PAGE_TURN_US = 200000, SETTLE_US = 1000000, FLIGHT_MARK_US = 8000 };
 typedef struct { int x0, y0, x1, y1; } Box;
@@ -1469,9 +1470,9 @@ static void stand_figures(CPU *cpu, unsigned helper, int *count)
         int fx, fy, mirrored;
         uint64_t key = figure_key(g, helper, n, &slot, &step);
         if (!key) continue;
-        int kept_at = figure_outline(key);
-        const uint8_t *outline = kept_at < 0 ? NULL : shadows.slot[kept_at];
         ThingPlace p = thing_place(g, n);
+        int kept_at = figure_outline(key, p.w, p.h);
+        const uint8_t *outline = kept_at < 0 ? NULL : shadows.slot[kept_at];
         for (unsigned e = 0; (e = figure_stands(g, list, n, e, &fx, &fy, &mirrored)) != 0; ) {
             int bottom = fy + (outline ? outline[6] : p.h-1), half = p.w/5 < 4 ? 4 : p.w/5 > 14 ? 14 : p.w/5;
             if (fx + 256 < lit_layer.left || fx > lit_layer.left + crop_w + 256 || bottom + 256 < lit_layer.top || bottom > lit_layer.top + crop_h + 256) continue;

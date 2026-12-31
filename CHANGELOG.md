@@ -4,6 +4,14 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.8 alpha (unreleased)
 
+**The mod's harder Grey Isles creatures** (Shattered Lands with the Obsidian Edition). The mod's new helper has its entry list, so the silt horrors'
+paralysing bites, the giants' rocks and the golems' new attacks work here too. **Dev**: `entries/ds1o-5ce47e83`. Played at 1920x1080.
+
+**A creature's shadow fits it from the first** (Shattered Lands with the Obsidian Edition, the wide screen). For the first seconds after a long creature came
+into view, it could have the shadow of another of its pictures, seen from the front while it stood sideways, and a piece of an old shadow could stay on the
+ground. Now the borrowed shadow is the one that fits best, and an old one goes whole. **Dev**: `like_shadow` in `runtime/wide_shadows.h`, `FIGURE_DOWN` in
+`runtime/wide.c`; `tests/wide_shadows.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md).
+
 **Keys for the pages, and W, A, S and D to walk** (both games with the Obsidian Edition). On the map J opens the Journal, C the calendar, O the world map
 and K the page of the keys. The same key closes the page, on any keyboard layout. W, A, S and D walk as the arrow keys do, but not in a fight. On a controller, RT and the D-pad's right
 opens the Journal. **A held arrow key walks on** outside a fight, with the mod or without it. It took a single step. **Dev**: `own_key` in `runtime/calendar.c`,
