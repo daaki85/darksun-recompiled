@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Thieves learn Juggling and Close-quarter Fighting, and five thief kits change** (with the Obsidian Edition, both games). The mod's new helpers have their entry lists.
+**Dev**: `entries/ds1o-8eaa920c`, `entries/ds2o-142297ed`. Fights played at 1920x1080 in both games.
+
 **The lotulis and the double spear are two different weapons** (with the Obsidian Edition), in both games: the double spear's extra attack and twirl, and
 the lotulis' parry. The mod's new helpers have their entry lists. **Dev**: `entries/ds1o-9511554e` and `ds2o-c74ec3f8`. Played at 1920x1080.
 
