@@ -63,7 +63,8 @@ dsun.ini from the old program's folder into the new one: it holds your
 settings. When you click a game with the Obsidian Edition, the program asks
 about the older copy of the mod. New version first copies your options,
 Journal, named saves and the maps you made. If it doesn't ask, copy them
-yourself: open obsidian-edition\SAVES.md and follow step 4 under "Updating".
+yourself: open obsidian-edition\SAVES.md and go through the steps under
+"Updating". Keep the old folder until you have checked your saves and maps.
 
 PLAYING.md has the rest: keys, controllers, saves, sound, and what to do when
 something goes wrong.
