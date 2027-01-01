@@ -932,7 +932,7 @@ static const GameDesc *build_module_impl(const GameDesc *g, int headless, int fo
                        "* A window shows how far it has got.");
     else snprintf(msg, sizeof msg, "Before your first steps across Athas, Dark Sun Recompiled makes this game "
                   "from your own copy of it, here on your computer.\n"
-                  "* It takes a few minutes, and only this once.\n"
+                  "* It takes a few minutes. You may have to do it again after an update.\n"
                   "* A window shows how far it has got.\n"
                   "* Nothing is sent anywhere.");
     /* No to a build that can be played as it is (current, only missing routines a run reached, or

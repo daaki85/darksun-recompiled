@@ -2,6 +2,11 @@
 
 What changed, newest first. The dates are the commits'.
 
+## Unreleased
+
+**The first build's message no longer says "only this once".** An update can make the game again. It says: "It takes a few minutes. You may have to do it
+again after an update." (Codex's writing review, the mod's issue 2075). **Dev**: `tests/wide_item_fit.c` has the cahulaks' text in its new spelling.
+
 ## 0.3.8 alpha (1 January 2027; for Obsidian Edition 3.0.8)
 
 **What is new in Obsidian Edition 3.0.8 works here too** (with the mod). Proficiencies for gladiators, rangers, thieves, fighters and psionicists; kits and
