@@ -7,6 +7,12 @@ What changed, newest first. The dates are the commits'.
 **Docs: which key stops the animations.** F6, with the mod in both games and in Wake of the Ravager without it. Shattered Lands without the mod has them on A,
 since its F6 only draws the view again, as in the original (issue 549). The villagers at work never stop, in the original too.
 
+**A psionicist's Flesh Armor goes by the roll of its power check** (with the Obsidian Edition, both games): AC 9 to 2, as everyone else's. The mod's new helpers have their
+entry lists. **Dev**: `entries/ds1o-f6abf123`, `entries/ds2o-f9ac5e81`. Played at 1920x1080 in both games.
+
+**Psionic picks skipped at a level up come back at the next load** (with the Obsidian Edition, both games). The mod's new helpers have their entry lists.
+**Dev**: `entries/ds1o-bfd9d0ad`, `entries/ds2o-b5c8b252`. Played at 1920x1080 in both games.
+
 **A Mind Warrior picks 1 psionic power at each new level and has its full PSP** (with the Obsidian Edition, both games). On the wide creation board a new one
 picks 9 in Shattered Lands and 13 in Wake of the Ravager, and the PSIONICS button is marked done after the last. **Dev**: `entries/ds1o-d43acb0a`, `entries/ds2o-6c8d4f8d`;
 `wide_creation.c`'s powers due; the cases `sl-mod-board-mind-warrior` and `wotr-mod-board-mind-warrior`. Played at 1920x1080 in both games.
