@@ -292,6 +292,17 @@ static void scrolled_apart(void)
     scroll_centre(&cpu);
     assert(mem_read16(&cpu, STACK, 0x104) == 500+160);
 
+    /* the view drawn again where it is (the helper's combat log does so at each centring of a shot's flight): no step, so it
+     * stays there, with the hand at the edge and in a drag. Put back to the picture, it left the arrow outside it for good. */
+    for (int drag = 0; drag < 2; drag++) {
+        held_map.on = drag; held_map.x = 800; held_map.y = 600;
+        uint64_t scrolled = hand_scrolls_till;
+        mem_write16(&cpu, STACK, 0x104, 1000+160); mem_write16(&cpu, STACK, 0x106, 640+100);
+        scroll_centre(&cpu);
+        assert(mem_read16(&cpu, STACK, 0x104) == 1000+160 && mem_read16(&cpu, STACK, 0x106) == 640+100 && hand_scrolls_till == scrolled);
+    }
+    held_map.on = 0;
+
     /* a drag: the point given makes up for the way between the two, once */
     mouse_wx = 900;
     drag_moved(500, 100); assert(held_map.x == 800 && held_map.out_x == 500);

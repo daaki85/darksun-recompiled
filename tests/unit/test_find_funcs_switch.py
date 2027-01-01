@@ -13,7 +13,10 @@ before the case list and is stepped before each look, and a number the list lack
 switch's arms ran as calls into the middle of the routine: a click on Character ended the program (2026-12-25).
 
 In a talk's window what a miss does stands between the search and the jump (gamepatch.one_reply_keys), which put the search
-out of the finder's twelve instructions: a number key in any talk ended the program (2026-12-27)."""
+out of the finder's twelve instructions: a number key in any talk ended the program (2026-12-27).
+
+The mod's turn of the dying Tarrasque masks the way it faces, `and bl, 7`, where the game compared it with 7. With no
+compare the switch was not read, and Wake of the Ravager's last battle ended the program when the Tarrasque died (2027-01-01)."""
 import sys
 import unittest
 from pathlib import Path
@@ -73,6 +76,18 @@ def keys_image():
     return switch_image(code + b'\x90')
 
 
+def masked_image(fill='26 0f b6 5f 1f', double='d1 e3'):
+    """The dying Tarrasque's turn: BX filled from a byte (FILL), masked to eight ways, doubled, and the jump."""
+    code = bytes.fromhex('55 8b ec' + fill + '80 e3 07' + double + '2e ff a7') + TABLE.to_bytes(2, 'little')
+    end = START + len(code)
+    code += bytes.fromhex('5d cb') + bytes.fromhex('5d cb 90') * 8      # pop bp / retf, and eight arms like it
+    arms = [end + 2 + 3 * k for k in range(8)]
+    mem = bytearray(0x20000)
+    mem[CS * 16 + START:CS * 16 + START + len(code)] = code
+    mem[CS * 16 + TABLE:CS * 16 + TABLE + 16] = b''.join(a.to_bytes(2, 'little') for a in arms)
+    return FakeImage(mem, {}), arms
+
+
 def image(original):
     """The routine's switch as the game has it (ORIGINAL) or with the mod's INT in its place."""
     n = len(VALUES)
@@ -123,6 +138,22 @@ class SwitchUnderSite(unittest.TestCase):
     def test_the_mods_keys_in_a_talk(self):
         tables, arms = self.tables(*keys_image())
         self.assertEqual(list(tables.values()), [arms])
+
+    def test_a_masked_index(self):
+        tables, arms = self.tables(*masked_image())
+        self.assertEqual(list(tables.values()), [arms])
+
+    def test_a_masked_index_that_bounds_nothing(self):
+        for how in (dict(fill='26 8b 5f 1f'), dict(double='d1 e0')):    # (BH left as it was; AX doubled, not BX)
+            with self.subTest(how):
+                self.assertEqual(self.tables(*masked_image(**how))[0], {})
+
+    def test_a_switch_not_read_is_named(self):
+        for (img, arms), unread in ((masked_image(), 0), (masked_image(double='d1 e0'), 1)):
+            f = Finder(img)
+            f.entries[CS * 16 + START] = CS
+            f.funcs = {CS * 16 + START: f.body(CS * 16 + START, CS)[0]}
+            self.assertEqual(list(f.unread_switches().values()), [CS * 16 + START] * unread)
 
 
 if __name__ == '__main__':

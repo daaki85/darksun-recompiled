@@ -2187,6 +2187,7 @@ static void film_inks(const uint8_t *pixels, uint16_t *inks)
 static void publish_picture(CPU *cpu)
 {
     if (capturing || cine_op) return;
+    wide_vga_pan(!map.ready);
     wide_vga_live(picture.pixels, picture.tags);
     {
         static uint16_t inks[64000];
@@ -4774,7 +4775,10 @@ static void scroll_pass(CPU *cpu)
 
 /* That routine about to centre the view on a point (PORT_WIDE_TEXT 17; at SS:SP+4 its x and y) for the mod's helper, whose
  * drag and whose scrolling in a foe's turn go by it: no further than the picture. The game's own calls are left be: a
- * shot's flight is waited for in its own small view. */
+ * shot's flight is waited for in its own small view. Nor is the view drawn again where it is (the helper's VIEW_AGAIN,
+ * for its combat log): in Shattered Lands each centring of a shot's flight ends in one. Put back where the picture is, the
+ * view left the arrow outside it each time, and the fight stood still while the hand was at the edge or held the map
+ * (1 January 2027). */
 static void scroll_centre(CPU *cpu)
 {
     enum { POINT = 4, STEP_MOST = 16 };
@@ -4782,13 +4786,15 @@ static void scroll_centre(CPU *cpu)
     if (!g_game->tsr_cs || mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + 2)) != g_game->tsr_code || !scrolling_by_hand()) return;
     int x = (int16_t)mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT)) - 160;
     int y = (int16_t)mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT + 2)) - 100;
+    int step_x = x - (int16_t)mem_read16(cpu, ds, camera), step_y = y - (int16_t)mem_read16(cpu, ds, camera+2);
+    if (!step_x && !step_y) return;
     CameraRange r = camera_range();
     int way_x, way_y;
     edge_way(&way_x, &way_y);
     if (!held_map.on && !way_x && !way_y) return;
     if (held_map.on) { x = held_map.x; y = held_map.y; }
     else {
-        int step_x = x - (int16_t)mem_read16(cpu, ds, camera), step_y = y - (int16_t)mem_read16(cpu, ds, camera+2), from_x, from_y;
+        int from_x, from_y;
         if (abs(step_x) > STEP_MOST || abs(step_y) > STEP_MOST) return;       /* (its own way back to the player's view) */
         if (picture_camera(cpu, &from_x, &from_y)) { x = from_x + step_x; y = from_y + step_y; }
     }

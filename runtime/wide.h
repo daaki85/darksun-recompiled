@@ -155,6 +155,7 @@ void wide_vga_live_paints(uint32_t *paints);
 void wide_vga_mask(int seg, uint8_t *mask);
 void wide_vga_mark(int tag);
 void wide_vga_palette(uint32_t *pal);
+void wide_vga_pan(int on);                 /* (whether the wide_vga_live ones follow the panning by dots) */
 void wide_vga_live(uint8_t *pixels, uint8_t *pointer);
 void wide_vga_live_burst(uint8_t *burst);      /* (which of its dots are a blow's burst with its damage) */
 recomp_fn dispatch_lookup(unsigned lin);

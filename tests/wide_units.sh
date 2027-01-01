@@ -26,6 +26,8 @@ cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I
 (cd "$out" && ./own_colors)
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/shines" tests/shines.c runtime/shines.c runtime/paints.c runtime/own_colors.c -lm
 (cd "$out" && ./shines)
+cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -o "$out/picture_unpack" tests/picture_unpack.c
+"$out/picture_unpack"
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/paints" tests/paints.c runtime/shines.c runtime/paints.c runtime/own_colors.c -lm
 (cd "$out" && ./paints)
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/panel_colors" tests/panel_colors.c -lm

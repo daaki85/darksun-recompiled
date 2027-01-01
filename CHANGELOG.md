@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A fight no longer stands still on an arrow** (Shattered Lands with the Obsidian Edition, the wide screen). With the combat log open, an arrow, a thrown
+weapon or a spell shot at someone far off could hang in the air, and the fight with it, for as long as the pointer rested at the edge of the window or the map
+was held with the wheel. It lands now. In Wake of the Ravager it only lost its way for a step. **Dev**: `scroll_centre` in `runtime/wide.c`;
+`tests/wide_rim_aim.c`. Played in both games at 1920x1080.
+
 **Docs: which key stops the animations.** F6, with the mod in both games and in Wake of the Ravager without it. Shattered Lands without the mod has them on A,
 since its F6 only draws the view again, as in the original (issue 549). The villagers at work never stop, in the original too.
 
@@ -23,8 +28,21 @@ picks 9 in Shattered Lands and 13 in Wake of the Ravager, and the PSIONICS butto
 **The lotulis and the double spear are two different weapons** (with the Obsidian Edition), in both games: the double spear's extra attack and twirl, and
 the lotulis' parry. The mod's new helpers have their entry lists. **Dev**: `entries/ds1o-9511554e` and `ds2o-c74ec3f8`. Played at 1920x1080.
 
+**Wake of the Ravager's last battle no longer closes the program when the Tarrasque dies** (with the Obsidian Edition, issue 547). Any blow or spell that
+killed it in 0.3.8 ended the game with "Stack overflow!", and everything since the last save was lost. Your game is built again once after the update.
+**Dev**: `masked_arms` in `tools/find_funcs.py` reads a switch whose index is masked, not compared (Obsidian Edition 3.0.8's `tarr_facing`);
+`--every-switch` makes the build scripts, and so the checks, fail on any switch that is not read. `DS_BUILD_CODE` is 5. Played at 1920x1080.
+
+**The Tarrasque's dying roar shakes the screen** (Wake of the Ravager), as in the original. Most of the shaking didn't show. With the Obsidian Edition the
+scene's pictures also stay long enough to be seen. **Dev**: `runtime/vga.c` follows the card's panning by single dots (`pel_pan`) for the game's own screen,
+not for the wide map; `tests/vga_inks.c`. Played at 1920x1080.
+
 **Thieves learn from spellbooks in Wake of the Ravager** (with the Obsidian Edition). The mod's new helper has its entry list. **Dev**: `entries/ds2o-a15e9d0c`.
 Played at 1920x1080.
+
+**Fifteen of Wake of the Ravager's items shine as the others do** (with the Obsidian Edition): the Belt of Might, the Lyre of the Winds, Promere's Armor, the Sling +1 and
+some bracelets and potions. Their packed pictures end with a run that goes past the picture, so the program left them to the game, without the new shine. That run is
+now cut short. **Dev**: `runtime/picture_unpack.h`, `tests/picture_unpack.c`. Played at 1920x1080.
 
 **The first build's message no longer says "only this once".** An update can make the game again. It says: "It takes a few minutes. You may have to do it
 again after an update." (Codex's writing review, the mod's issue 2075). **Dev**: `tests/wide_item_fit.c` has the cahulaks' text in its new spelling.

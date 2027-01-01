@@ -27,7 +27,7 @@ listed() {
 before=$(listed)
 want=${EXIT:-0}; rounds=${ROUNDS:-6}; converged=; rc=
 for round in $(seq 1 "$rounds"); do
-    step 'head -1' python3 tools/find_funcs.py "$B"
+    step 'head -1' python3 tools/find_funcs.py --every-switch "$B"
     step 'cut -c1-60' python3 tools/lift.py "$B"
     step 'cut -c1-40' python3 tools/lift_drivers.py "$G/RESOURCE.GFF" "$B"
     cmake -S . -B "$C" >/dev/null

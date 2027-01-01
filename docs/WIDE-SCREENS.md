@@ -188,6 +188,8 @@ frames that shine, each known by the CRC-32 of its size and numbers, their shini
   too; the drawing itself stays the game's.
 - A figure has a record for each thing that shines on it. The Loader adds those of a figure dressed anew while the game runs, and the program looks
   for more four times a second.
+- **Some of Wake's icons** (the Belt of Might, the Lyre of the Winds and about a dozen more) are packed with a last run that goes past the picture.
+  `unpack_codes` cuts it short, as the game does (1 January 2027). It refused them before, so they had no shine.
 
 `DS_WIDE_SHINE=0` turns it off. `tests/shines.c`.
 
