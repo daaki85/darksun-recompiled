@@ -59,7 +59,7 @@ the intro plays (SSI logo, AD&D screen).
   by the game's 120 Hz sound timer.
 - Digital sound: the Sound Blaster DSP, DMA and IRQ 5, so the translated
   digital driver runs for real.
-- Optional: MT-32 (the player's own ROMs, Munt) and General MIDI.
+- Optional: MT-32 (Munt, with the player's ROMs). General MIDI was left out.
 - **Done when:** music and effects play in sync, and the intro is timed by real
   playback.
 
@@ -69,7 +69,7 @@ the intro plays (SSI logo, AD&D screen).
 - 4:3 integer scaling, fullscreen, optional CRT filter, a settings file, save
   folder handling.
 - Distribution per the owner's decision (29 November 2026: a builder that translates the
-  player's own GOG files; no translated code is shipped), plus CI.
+  player's GOG files; no translated code is shipped), plus CI.
 - **Done when:** a player with the GOG game is running it on Windows in a few
   clicks.
 
@@ -131,64 +131,29 @@ The wide view with the mod draws in more than 256 colors, in both games (the own
 - night, dusk, rooms and flame light in full color ([how](SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification));
 - Shattered Lands' colors for the party on the sequel's map, and the sequel's lighter look
   ([how](RAVAGER-WIDE-MAP.md#native-sprite-drawing));
-- Shattered Lands' colors in the sequel's windows ([how](WIDE-SCREENS.md#shattered-lands-own-colors-in-the-sequels-windows-2026-12-29));
+- Shattered Lands' colors in the sequel's windows ([how](WIDE-SCREENS.md#shattered-lands-colors-in-the-sequels-windows-2026-12-29));
 - soft shade, dust and see-through figures ([how](SHATTERED-LANDS-WIDE.md#soft-shade-dust-and-see-through-figures));
 - the magic items' shine ([how](WIDE-SCREENS.md#the-magic-items-shine-2026-12-29));
 - richer map colors ([how](SHATTERED-LANDS-WIDE.md#richer-map-colors));
 - shadows that follow the clock ([how](SHATTERED-LANDS-WIDE.md#moving-shadows));
+- walls that stop the light, and light on uneven ground ([how](SHATTERED-LANDS-WIDE.md#lifelike-light));
 - talk portraits and inventory paintings ([how](WIDE-SCREENS.md#painted-pictures-2026-12-30)).
 
 The releases' [notes](releases) say which came when.
 
 ### What remains
 
-No further step is decided. The wide view did these jobs in another way than the proposal below, whose table between the DAC and the screen
-was not built.
+No further step is decided. Two limits hold for any later one:
 
-### The proposal of November 2026
-
-Kept as it was written, before the work began.
-
-The owner's choice (2026-11-27): Wake of the Ravager keeps its own colours in
-the DOSBox mod, and matching them to Shattered Lands is a job for this program.
-Measured against Shattered Lands, the sequel is darker and has more contrast:
-its shadows go to near black, and its shared colours are pure hues stepped down
-to black. Shattered Lands is lighter, warmer and dustier. The two games number
-their 256 colours differently, so Shattered Lands' palettes can't simply be
-used in the sequel. No palette slot is free in every area either (a count over
-every picture, the redrawn figures included), so there is no room in the 256
-for Shattered Lands' interface greys.
-
-- **A tone grade, applied where the picture goes to the screen.** A table
-  between the DAC and the screen in `vga_render` (`runtime/vga.c`) lifts the
-  shadows and warms the coloured entries. The "medium" grade from the mod's
-  research maps lightness 0, 15, 47, 85, 100 to 8, 28, 60, 89, 100 and adds up
-  to +6 b (Lab) to coloured entries, which brings the sequel to Shattered
-  Lands' lightness. Every picture keeps its relative colours: the sequel's art,
-  the redrawn figures and the portraits move together. It is a setting the
-  player can turn off, with the stock palette written unchanged to the DAC.
-- **Exact Shattered Lands interface colours.** A layer beside the 8-bit screen
-  records which palette each pixel was drawn in. Hooks on the lifted picture
-  routines set it: Shattered Lands' palette (its PAL 1000) for the Shattered
-  Lands interface art, the area's palette for the rest. `vga_render` then looks
-  each pixel up in its own palette, so the interface shows Shattered Lands'
-  exact colours with no rounding to the sequel's. Fades, colour cycling, and
-  the mod's dust and shadow tables (which rewrite pixels by index) must carry
-  the layer along.
-- **Depends on:** Wake of the Ravager playing in this program well past the
-  start of Tyr (Phase 6), and the mod carried over (Phase 5). The tone grade
-  can come first; the palette layer is weeks of work. The mod's sequel is now
-  a build of its own (`ds2o`, 2026-11-28), so the grade goes in for that build
-  (`g_game` tells `vga_render` which game it draws) without touching the plain
-  sequel's or Shattered Lands' colours.
-- **Not covered:** the look of the sequel's map art itself (its clean whites
-  and crisp reds). No palette change reaches that.
+- The two games number their 256 colors differently, and no number is free in every area of the sequel. So Shattered Lands' palettes can't simply
+  be used there. The wide view's full-color marks go round this.
+- No palette change reaches the look of the sequel's map art itself, such as its clean whites and crisp reds.
 
 ## Risks
 
 - Subtle translation bugs across ~180,000 instructions (Phase 2).
 - Timing-dependent code (waits on the music, loops that count port reads).
-- DSCLOG relies on exact real-mode behaviour (the stack frames it rewrites
+- DSCLOG relies on exact real-mode behavior (the stack frames it rewrites
   around the overlay manager); some of it becomes unnecessary and needs
   adjusting.
 - Distribution law: the owner's decision.

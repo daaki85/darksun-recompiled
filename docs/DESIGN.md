@@ -33,11 +33,11 @@ data files from the same copy as the game asks for them. With the Obsidian Editi
    game is given XMS and no EMS (whose page frame would sit there), the
    configuration the Obsidian Edition's launcher already uses.
 
-   **At run time the overlays' code leaves the first megabyte** (`runtime/code_names.c`,
-   since December 2026). Each module gets a segment name of its own (F010h-F06Fh, which stand for
+   **At run time the overlays' code leaves the first megabyte** (`runtime/code_names.c`).
+   Each module gets a segment name of its own (F010h-F06Fh, which stand for
    no memory) and its bytes are copied past the XMS pool (`DS_CODE_SHADOW`); the translated code's
    address helpers (`DS_LIN`, `SEG_OFF`) map a name to that copy and every other segment to
-   `(seg << 4) + off` as before. The lifter writes the names into the code (`SEG_xxxx` in the C, the
+   `(seg << 4) + off`. The lifter writes the names into the code (`SEG_xxxx` in the C, the
    stubs' far jumps and the modules' descriptors through `GameDesc.code_refs`), so `push cs` and
    the overlay manager's tables carry them; dispatch keys stay the image's linear addresses
    (`code_key`), so the entry lists don't change. The modules' old place is memory again: an
@@ -53,8 +53,8 @@ data files from the same copy as the game asks for them. With the Obsidian Editi
    (that one call is left to the game's own farrealloc, which asks the hooked farmalloc and farfree).
    `DS_FAR_HEAP=0` turns the hook off; `DS_HEAP_TRACE=1` logs each block. F000h up stays free for
    the BIOS's stubs and the Loader's fake tables. With the mod, at the arena gate (the mod-spread
-   replay) Shattered Lands has 203,488 B free (59,472 before), and Wake of the Ravager at Tyr
-   (wotr-mod-start) 306,640 B (68,288 before); DOSBox gives them 96,960 and 69,312 with a map open.
+   replay) Shattered Lands has 203,488 B free, and Wake of the Ravager at Tyr
+   (wotr-mod-start) 306,640 B; DOSBox gives them 96,960 and 69,312 with a map open.
 
 2. **`tools/find_funcs.py`** finds the functions: recursive descent from the
    entry point, every overlay entry, Borland's `_INIT_` table, every call
@@ -72,9 +72,9 @@ data files from the same copy as the game asks for them. With the Obsidian Editi
 
    With `OPENDS=<a checkout of OpenDS>` (or by hand: `python3 tools/syms.py build/ds1
    game/ds1/DSUN.EXE <opends>/tools/ovr-map/syms/ds1.toml`), `tools/syms.py` turns OpenDS's curated
-   function catalogue into `build/<game>/symbols.json`, and the lifter puts each name, with its
+   function catalog into `build/<game>/symbols.json`, and the lifter puts each name, with its
    confidence, in a comment above the function's C. The functions keep their address names. The
-   catalogue's resident rows are file offsets and its overlay rows (module, offset), as `build_image.py`
+   catalog's resident rows are file offsets and its overlay rows (module, offset), as `build_image.py`
    lays them out; `syms.py` checks every row against the image and says which ones do not start at a
    function.
 
@@ -102,17 +102,17 @@ load segment, entry point, stack, the dispatch table, the drivers
 (`lift_drivers.py` writes `drv_table.c` with `ds1_drivers`), and whether
 the game has a CD. CMake collects every `build/<tag>/gen` it finds
 (`GAME_BUILDS`) and writes `games.c` with the table of them; the runtime
-only ever looks at `g_game`. A game folder is recognised by the size of its
-`DSUN.EXE`, so `--game` is all a player gives; without it the program
-looks for `game/ds1` and `game/ds2` beside itself and asks when both are
-there, in the start-up picker (`runtime/picker.c`). Every message to the player is drawn in the
+only ever looks at `g_game`. A game folder is recognized by the size of its
+`DSUN.EXE`, so `--game` is all that names a game. Without it the program
+looks in the places that [PLAYING.md](PLAYING.md#where-it-looks-for-the-games) lists and opens
+the start-up picker (`runtime/picker.c`). Every message to the player is drawn in the
 picker's look too (`tell_player` in `build.c`: a gold title, short lines, OK and, with a log, Show
 the log); SDL's plain box is kept only for when no window of our own can be made.
 
 ### Built on the player's machine: the games as modules
 
 A release carries none of the games: the translated code is SSI's program in another form, so it is
-made on the player's machine from their own copy, as the mod's Loader patches the player's own files.
+made on the player's machine from their copy, as the mod's Loader patches the player's files.
 The release's `dsun.exe` is built with no game linked in (`GAME_BUILDS=none`); beside it,
 `builder/` holds `tools/build_game.py` with the tools it runs (a small copy of this repository's
 layout: `tools/`, `runtime/`'s headers, pcrecomp's decoder and lifter, `entries/`), GCC and TinyCC
@@ -141,7 +141,7 @@ characters of C, `GIANT_FUNCTION`, at `-Og` in a copy of its file under `obj/`: 
 for a build with the mod on four cores) the game runs faster than a developer's own build; with TinyCC (seconds) at about a third of GCC's speed,
 so TinyCC is what the builder falls back on when GCC fails, or is not there (`--cc` picks one). The
 translated code calls `runtime/module_fast.h`'s inline helpers for the memory, the stack and the
-flags rather than `cpu.h`'s functions: written for a compiler that doesn't optimise (no branch for
+flags rather than `cpu.h`'s functions: written for a compiler that doesn't optimize (no branch for
 a flag, one load or store for a word, the rare cases in `module_stubs.c`), and checked against
 `cpu.h`'s on every 8- and 16-bit input and millions of 32-bit ones.
 It writes `built-from.txt`: the builder's format and the sizes and CRC-32s of the files it read.
@@ -207,8 +207,8 @@ RecompLauncher's `wrong-input <id> <reason>` line, so its setup opens that row a
 `build_module_impl` with a `BuildOutput` that turns the `--progress-pipe` lines (`NN% | step ...`)
 into RecompLauncher's `progress 0.NN <text>` lines and sends the rest to standard error; a current
 module prints `progress 1 Already built` without running the builder. `tools/build_game.py`
-removes `built-from.txt` before it starts and writes it only when done, so a cancelled build never
-looks current.
+removes `built-from.txt` before it starts and writes it only when done, so a canceled build never
+looks current. A build that fails or is stopped puts the one before it back (`keep_build`, `put_back`).
 
 `--data <folder>` (or `RECOMPLAUNCHER_DATA`, which RecompLauncher sets; `--data` wins) moves
 everything the program writes under that folder: `dsun.ini`, `build/` (`g_data`, `runtime/main.c`;
@@ -248,7 +248,7 @@ The rules, and what no program can rule out, are at the top of `runtime/own_save
 ### The Obsidian Edition a release carries
 
 `tools/fetch_mod.sh` puts the mod, at the commit `packaging/obsidian-edition.txt` names, in the
-release's `obsidian-edition/` folder, whole, with its licence, a `SOURCE.txt` and a list of its files
+release's `obsidian-edition/` folder, whole, with its license, a `SOURCE.txt` and a list of its files
 (`FILES.txt`). The translated helper
 must be one this release has entry lists for, which is why the two ship together:
 `tools/check_release.py` refuses a release whose `DSCLOG.EXE` or `DSCLOG2.EXE` has none.
@@ -304,7 +304,7 @@ host folder), the utility's defaults, so a player need only press Enter.
 - **The intro waits on the music.** A cutscene advances when the XMIDI
   sequence sends callback value 7Fh, so the music driver has to really run.
   The AIL drivers are translated (`tools/lift_drivers.py`) against a code
-  segment that is a variable, and `runtime/aildrv.c` recognises a loaded
+  segment that is a variable, and `runtime/aildrv.c` recognizes a loaded
   driver by its bytes. The FM chip (`runtime/opl.c`) keeps its own clock, a
   microsecond per port access as on the ISA bus, because the drivers time its
   timers with loops of port reads.
@@ -397,8 +397,8 @@ holding `DSUNLOG.EXE`):
   DSCLOG's `tail_go` (since the mod's code audit, #425) as `call tail_go /
   dw ROUTINE`: they read the bytes after the call through their return
   address and return past them,
-  and one recognises its caller by that address. The decoder lengthens
-  such calls by the argument (not the one call the recognised caller makes,
+  and one recognizes its caller by that address. The decoder lengthens
+  such calls by the argument (not the one call the recognized caller makes,
   which has none), and every near call in the helper pushes its real return
   address instead of the lifter's sentinel. The helper's lifted `ret` pops
   that address into `cpu->ip`, and the code after the call compares it with
@@ -601,7 +601,7 @@ With `DS_WIDE` on (the default) the window shows a 16:9 picture: the map around 
 and the interface is laid over it at 5x. Its pages are its own:
 [WIDE-SCREENS.md](WIDE-SCREENS.md) (which screen gets which presentation, the pointer, the
 inventory board, the window layer, character creation), [SHATTERED-LANDS-WIDE.md](SHATTERED-LANDS-WIDE.md) (the map, the
-night's colours and lights over it, the zoom, the figures in the outer map) and [RAVAGER-WIDE-MAP.md](RAVAGER-WIDE-MAP.md) (the sequel's
+night's colors and lights over it, the zoom, the figures in the outer map) and [RAVAGER-WIDE-MAP.md](RAVAGER-WIDE-MAP.md) (the sequel's
 map drawing). The measurements behind them are in research/RAVAGER-WIDE-REDRAW.md,
 research/RAVAGER-REDRAW-WRITES.md and research/SL-WIDE-REDRAW-WRITES.md.
 
@@ -652,7 +652,7 @@ per-function constant.)
   where the start-up never clears. Every reference to a moved string then points at its new
   place: 16-bit immediates in code with DS, SS or DGROUP's segment named within 12 instructions
   (functions that load DS themselves, the graphics library's, are left out), far pointers in
-  data (the offset, then DGROUP), and near pointers in tables found by their neighbours (the
+  data (the offset, then DGROUP), and near pointers in tables found by their neighbors (the
   spell names). Shattered Lands has 19,252 bytes of room; of its ~720 strings, 58 have nothing
   found pointing at them (mostly the start-up's and the library's error messages). The builder
   stamps the file's size and CRC in `built-from.txt` (`strings=`), and `runtime/build.c` builds
@@ -715,24 +715,11 @@ per-function constant.)
   the generated line. A lifted function that ends in a dispatch is a tail
   call and does not appear in backtraces: the frame shown is its caller.
 
-## References
-
-- [OpenDS](https://github.com/VirInvictus/opends): the overlay format,
-  symbols for both games, the GPL script VM, file formats.
-- [Exhume / Underworld Exhumed](https://github.com/abedegno/Exhume) (MIT):
-  Borland/VROOMM ports of Ultima Underworld 1 and 2, with AIL 2's drivers in C
-  from Miles' public-domain source, Nuked OPL3 and libmt32emu behind them.
-  The likely source of the synthesiser side.
-- [soloscuro](https://gitea.com/paulofthewest/soloscuro): an engine
-  reimplementation of Dark Sun (stalled 2023); formats and scripts.
-- [DeSt](https://github.com/NancySadkov/dest) (CC0): SSI's Stronghold, also
-  Borland with FBOV overlays; its `mzap` flattens such an EXE for Ghidra.
-
 ## Sound
 
 The Miles AIL 2 drivers (`ADV` chunks in `RESOURCE.GFF`) are translated like
 the game (`tools/lift_drivers.py`), each against a code segment that is a
-variable, and `runtime/aildrv.c` recognises a loaded driver by its first 256
+variable, and `runtime/aildrv.c` recognizes a loaded driver by its first 256
 bytes and runs the translated function at the offset called. Below them is
 the card:
 
@@ -834,11 +821,15 @@ game's own drawing and log how many pixels differ.
 through the chip offline tells whether a problem is in the stream or in the
 rendering.
 
-## Plans
+## References
 
-What comes next is in [PLAN.md](PLAN.md): the mod's patches as C hooks shared between the two games where their data agree
-(Phase 5's route B, Phase 7), and the rest of the color work (Phase 10).
-
-Three milestones are built: Wake of the Ravager runs, the mod's builds (`ds1o`, `ds2o`) run in both games, and
-the mod's Loader puts Shattered Lands' figures into the sequel by rewriting its picture files ([FIGURES.md](research/FIGURES.md)). How far
-each game has been *played* is another question, which [STATUS.md](STATUS.md#the-games) answers.
+- [OpenDS](https://github.com/VirInvictus/opends): the overlay format,
+  symbols for both games, the GPL script VM, file formats.
+- [Exhume / Underworld Exhumed](https://github.com/abedegno/Exhume) (MIT):
+  Borland/VROOMM ports of Ultima Underworld 1 and 2, with AIL 2's drivers in C
+  from Miles' public-domain source, Nuked OPL3 and libmt32emu behind them.
+  The likely source of the synthesizer side.
+- [soloscuro](https://gitea.com/paulofthewest/soloscuro): an engine
+  reimplementation of Dark Sun (stalled 2023); formats and scripts.
+- [DeSt](https://github.com/NancySadkov/dest) (CC0): SSI's Stronghold, also
+  Borland with FBOV overlays; its `mzap` flattens such an EXE for Ghidra.
