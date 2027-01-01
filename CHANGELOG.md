@@ -9,6 +9,12 @@ weapon or a spell shot at someone far off could hang in the air, and the fight w
 was held with the wheel. It lands now. In Wake of the Ravager it only lost its way for a step. **Dev**: `scroll_centre` in `runtime/wide.c`;
 `tests/wide_rim_aim.c`. Played in both games at 1920x1080.
 
+**You can play a new version without copying anything from an old one** (with the Obsidian Edition, both games). The screen after an update has a new button,
+**Start fresh**. It plays the new version with nothing copied, leaves your old versions as they are and doesn't ask about them again. You can still [copy your
+files later](docs/PLAYING.md#starting-fresh). The list of old versions says more clearly what it asks. **Dev**: `which_older_mod`, `settle_older_mod` and
+`carry_older_mod` in `runtime/main.c`, `picker_ask_of` and `picker_list` in `runtime/picker.c`, `--fresh` in `tools/carry_mod.py`;
+`tests/unit/test_mod_beside.py`.
+
 **Docs: which key stops the animations.** F6, with the mod in both games and in Wake of the Ravager without it. Shattered Lands without the mod has them on A,
 since its F6 only draws the view again, as in the original (issue 549). The villagers at work never stop, in the original too.
 

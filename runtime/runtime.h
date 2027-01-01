@@ -123,7 +123,8 @@ void meter_close(BuildMeter *m);
 int picker_choose(const PickEntry *e, int n, int first, int *rebuild);   /* picker.c: the one chosen, -1 none; *REBUILD 1 for its Rebuild, -1 with no window to be had */
 int picker_ask(const char *game, int mod, const char *title, const char *body, const char *yes, const char *no, const char *both);   /* picker.c: 1 yes, 0 no, 2 both (BOTH not NULL), -1 no window */
 int picker_keep(const char *game, int mod, const char *title, const char *body, const char *keep, const char *anyway);   /* 1 ANYWAY; 0, or Return or Escape; -1 no window */
-int picker_list(const char *game, int mod, const char *title, const char *body, const PickEntry *e, int n);   /* picker.c: which of E (LABEL, and NOTE under it), -1 Back, -2 no window */
+int picker_ask_of(const char *game, int mod, const char *title, const char *body, const char *const *labels, int k);   /* picker.c: which of K buttons, LABELS from the right (the last is Escape's), -1 no window */
+int picker_list(const char *game, int mod, const char *title, const char *body, const PickEntry *e, int n, const char *extra);   /* picker.c: which of E (LABEL, and NOTE under it), N for the button EXTRA, -1 Back, -2 no window */
 int picker_tell(const char *game, int mod, const char *title, const char *body, const char *extra);   /* picker.c: a message; 1 EXTRA, 0 OK, -1 no window */
 extern const GameDesc *g_games[];             /* the ones this program can start: built in, from modules, or to be built (main.c) */
 extern int g_ngames;
