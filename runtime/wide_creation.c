@@ -445,6 +445,10 @@ void wide_creation_read(CPU *cpu, unsigned ds, int ravager, int screen)
         for (int i = 0; i < 3; i++)
             if (c[i] == 6) { psion = 1; psion_level = cpu->mem[at + (ravager ? 0x1e : 0x24) + i]; }
         due[PICK_POWERS][0] = power_due(cpu, psion, psion_level, marked_row(discipline));
+        /* (a Mind Warrior fewer, as the helpers' MIND_FEWER: it picks 1 a level where other psionicists pick 2, at 4th
+         * and each odd level: 1 such level up to Shattered Lands' starting 3rd, 4 up to the sequel's 7th) */
+        for (int i = 0; i < nshown; i++)
+            if (psion && shown[i]->title && !strcmp(shown[i]->title, "Mind Warrior")) due[PICK_POWERS][0] -= ravager ? 4 : 1;
         pick_due[PICK_POWERS] = due[PICK_POWERS][0] > 0;
         board_psion = psion; board_disc = marked_row(discipline);
         for (int i = 0; i < 3; i++) {

@@ -1,0 +1,10 @@
+# Wake of the Ravager's side of sl-mod-board-mind-warrior: thirteen powers at 7th level, four fewer than another psionicist's
+# seventeen (wotr-mod-board-psionics).
+game = "ds2o"
+seconds = 183
+input = "6:key=LSHIFT/500 10:key=LSHIFT/500 14:key=LSHIFT/500 18:key=LSHIFT/500 24:move=160,92 25:click=160,92 32:rclick=70,56 34:move=110,57 36:click=110,57 40:move=250,53 41:click=250,53 44:move=234,138 45:click=234,138 48:move=240,122 49:click=240,122 52:widemove=1440,990 53:wideclick=1440,990 57:move=123,62 58:click=123,62 61:move=123,62 62:click=123,62 65:move=123,62 66:click=123,62 69:move=123,62 70:click=123,62 73:move=123,62 74:click=123,62 77:move=116,141 78:click=116,141 80:move=123,62 81:click=123,62 84:move=123,62 85:click=123,62 88:move=123,62 89:click=123,62 92:move=123,62 93:click=123,62 96:move=123,62 97:click=123,62 100:move=116,141 101:click=116,141 103:move=123,62 104:click=123,62 107:move=123,62 108:click=123,62 111:move=123,62 112:click=123,62 118:move=270,182 119:click=270,182"
+screen = [ { at = 116, ref = "board-powers-picked", min_colours = 40, tolerance = 0.08 } ]
+log_has = ["[picks] board pop-up 12: power", "[picks] DONE: power"]
+keeps = ["CHARSAVE.GFF"]
+creation_index = true
+env = { DS_WIDE = "1", DS_TRACE_PICKS = "1" }
