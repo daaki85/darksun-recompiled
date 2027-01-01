@@ -253,7 +253,8 @@ release's `obsidian-edition/` folder, whole, with its license, a `SOURCE.txt` an
 must be one this release has entry lists for, which is why the two ship together:
 `tools/check_release.py` refuses a release whose `DSCLOG.EXE` or `DSCLOG2.EXE` has none.
 `find_mod_root` takes the mod that was started last (`mod=` in `dsun.ini`, `own` for this one), or a newer one if there is any, and
-`settle_older_mod` asks before a newer one, or any other than the last, starts. `--obsidian --game=DIR` starts it: without a data folder the Loader runs in that folder;
+`settle_older_mod` asks before a newer one, or any other than the last, starts. Its **Start fresh** copies nothing: `tools/carry_mod.py --fresh` only
+notes the old folders in `carried-over.txt`, so that they aren't asked about again. `--obsidian --game=DIR` starts it: without a data folder the Loader runs in that folder;
 with one, `tools/start_mod.py` keeps a copy in the data folder (a launcher's update replaces the
 release's folder, and the Loader writes in its own), puts back any file of `FILES.txt` that is missing there and any
 `.py` file cut short, leaves every other file alone as the player's, and waits for the Loader, so the launcher sees a

@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**You can play a new version without copying anything from an old one** (with the Obsidian Edition, both games). The screen after an update has a new button,
+**Start fresh**. It plays the new version with nothing copied, leaves your old versions as they are and doesn't ask about them again. You can still [copy your
+files later](docs/PLAYING.md#starting-fresh). The list of old versions says more clearly what it asks. **Dev**: `which_older_mod`, `settle_older_mod` and
+`carry_older_mod` in `runtime/main.c`, `picker_ask_of` and `picker_list` in `runtime/picker.c`, `--fresh` in `tools/carry_mod.py`;
+`tests/unit/test_mod_beside.py`.
+
 **The lotulis and the double spear are two different weapons** (with the Obsidian Edition), in both games: the double spear's extra attack and twirl, and
 the lotulis' parry. The mod's new helpers have their entry lists. **Dev**: `entries/ds1o-9511554e` and `ds2o-c74ec3f8`. Played at 1920x1080.
 

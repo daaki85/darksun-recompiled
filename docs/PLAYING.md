@@ -136,7 +136,8 @@ Start a new game to see everything the mod adds. An old save loads, but it lacks
    old folders where they are. Then copy `dsun.ini` from the old program's folder into the new one. It holds your window, music and
    controller settings and the game folders you chose.
 4. Start the new `dsun` and click a game marked **OBSIDIAN EDITION**. If it finds an older copy of the mod, it asks which to
-   play. **New version** first copies your options, Journal, named saves and the maps you made.
+   play. **New version** first copies your options, Journal, named saves and the maps you made. **Start fresh** plays the new version
+   with nothing copied. If it finds several older copies, [a list comes first](#bringing-your-files-from-an-older-version).
 5. If it doesn't ask, it didn't find the old folder. Follow the mod's [upgrade
    checklist](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/SAVES.md#updating)
    before you delete that folder.
@@ -145,7 +146,7 @@ Start a new game to see everything the mod adds. An old save loads, but it lacks
 The saves in the game's save window are not copied. They stay [where they are](#where-your-saves-are), and the new version
 reads them there. **Named saves** are the extra copies you keep in the mod's Loader.
 
-![An example of the question, from an update to 3.0.0: Bring your things into 3.0.0, with the buttons Back, Old version and New version](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/15-old-version.png)
+![An example of the question, from an update to 3.0.8: Copy your things into 3.0.8, with the buttons Back, Old version, Start fresh and New version](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/15-old-version.png)
 
 [Bringing your files from an older version](#bringing-your-files-from-an-older-version) has the special cases. If you [installed the mod
 yourself](#installing-the-mod-yourself), update it together with the program: the mod's 3.0.0 and later need 0.3.0 or later of this program.
@@ -825,9 +826,9 @@ needs. The mod is a separate program under another license (GPL 3, the folder's 
 takes its place:
 
 - **A newer one is there**, as after an update. The first OBSIDIAN EDITION button you press asks which to play, **New
-  version** or **Old version**.
+  version** or **Old version**. **Start fresh** plays the new version [with nothing copied](#starting-fresh).
 - **You have the same version in another folder too**, with a Journal or saves in it. It asks once: **Copy** brings them
-  over, and **Other one** plays the version in that folder from then on. If you have played the mod that came with the program both
+  over, **Start fresh** leaves them where they are, and **Other one** plays the version in that folder from then on. If you have played the mod that came with the program both
   with a data folder and without one, it asks about that too, because each keeps a separate Journal and named saves.
 - **The one you played last isn't there**, for example because its drive is off. A message tells you once. **Start anyway** plays without your
   files, and the program asks about them when the folder is back, even if you have played another old version meanwhile. If you moved the
@@ -855,8 +856,11 @@ Most players need nothing more. The special cases:
 **Before the copy**
 
 - Close the old version first. While it plays, or one of its files is being written, a message asks you to close it.
-- If you have several other versions, a list asks which one is yours. It shows each folder with its version and, if its files tell, when you
-  last played it. The program copies or starts only the one you pick, and doesn't ask about the others again.
+- If you have several other versions, a list asks which one to copy from. It shows each folder with its version and, if its files tell, when you
+  last played it. The program copies or starts only the one you pick, and doesn't ask about the others again. **Start fresh** copies from none of them.
+
+  ![The list, from an update to 3.0.8: Copy your things into 3.0.8, with a row each for 3.0.6 and 3.0.4 and the buttons Start fresh and Back](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/18-which-old-version.png)
+
 - If you picked the wrong one, delete `carried-over.txt` in the new mod folder, start again and choose the right one. The files that are in the new folder
   already stay, and those that differ are put beside them.
 - If the area editor was cut off before you saved a map, that map isn't copied. The question tells you about it. Open the old
@@ -892,6 +896,18 @@ Most players need nothing more. The special cases:
   stay apart. They are in the file `Older version - journal.jsonl`, beside the new Journal, and the game doesn't show them. The two Journals
   can't be joined, because each one numbers its entries and your saves use those numbers.
 - What isn't copied either: the old version's crash reports, its logs, and any of the program's files that you changed.
+
+#### Starting fresh
+
+**Start fresh** plays the new version without your options, Journal, named saves and maps. They stay in the old folders, and the program doesn't ask
+about those folders again. The saves in the game's save window are there all the same, because both versions [read them where they
+are](#where-your-saves-are). If you were testing a map in an old version and the test was cut short, that version starts once more first, to put
+your saves back.
+
+**To copy your files later**, close the game and the Loader, delete `carried-over.txt` in the new mod folder and start the program again. That folder is
+`obsidian-edition` beside the program, or in your data folder if you use one. The question comes back, and **New version** copies your files. What you
+made in the new version stays, and [files with one name](#bringing-your-files-from-an-older-version) are put side by side. Your old Journal is then kept
+in a file beside the new one, and the game doesn't show it. So if you want your old Journal, copy it before you play.
 
 #### Staying with the old version
 
