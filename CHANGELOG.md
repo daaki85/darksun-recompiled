@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Thieves learn Juggling and Close-quarter Fighting, and five thief kits change** (with the Obsidian Edition, both games). The mod's new helpers have their entry lists.
+**Dev**: `entries/ds1o-8eaa920c`, `entries/ds2o-142297ed`. Fights played at 1920x1080 in both games.
+
 **Thieves learn from spellbooks in Wake of the Ravager** (with the Obsidian Edition). The mod's new helper has its entry list. **Dev**: `entries/ds2o-a15e9d0c`.
 Played at 1920x1080.
 
