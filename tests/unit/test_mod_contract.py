@@ -230,5 +230,25 @@ class ModContract(unittest.TestCase):
         self.assertEqual({name for name in sets if f'"{name}"' not in here and f"'{name}'" not in here}, set())
 
 
+@unittest.skipUnless((MOD / 'dsloader' / 'widesheet.py').is_file(), 'needs DS_MOD, the mod\'s obsidian-edition folder')
+class LoaderBusy(unittest.TestCase):
+    """loader_said_busy tells the Loader's refusals, where a game runs already, from a Loader that broke (the mod's issue 2068)."""
+
+    def test_refusals(self):
+        body = (RUNTIME / 'loader_start.c').read_text().split('static int loader_said_busy', 1)[1].split('\n}\n', 1)[0]
+        phrases = re.findall(r'strstr\(buf, "([^"]+)"\)', body)
+        sys.path.insert(0, str(MOD))
+        try:
+            from dsloader import launch
+        finally:
+            sys.path.remove(str(MOD))
+        folder = (MOD / 'dsloader' / 'folderlock.py').read_text(encoding='utf-8')
+        for said in (launch.busy_line(5, "The Loader's window"), launch.busy_line(0, ''), launch.game_running_line(5),
+                     folder.split('def _busy(', 1)[1].split('\ndef ', 1)[0], folder.split('def _running(', 1)[1].split('\ndef ', 1)[0]):
+            self.assertTrue(any(p in said for p in phrases), said[:120])
+        broke = "Traceback (most recent call last):\nModuleNotFoundError: No module named 'tkinter'"
+        self.assertFalse(any(p in broke for p in phrases))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -32,6 +32,8 @@ int unpack_installer(const GameDesc *g, const char *installer, const char *folde
 /* Ask whether a newer release of this program is out (new_release.h), with the release's own Python and its own
  * version (builder/version.txt). Not in a developer's checkout, nor in a release with either missing. */
 void ask_new_release(void);
+/* This release's number, "0.3.8", read from builder/version.txt; NULL in a developer's checkout or with the file missing. */
+const char *release_version(void);
 void game_rebuild_next(const GameDesc *g);       /* the picker's Rebuild: G's next start builds it again */
 const char *box_text(const char *text);         /* a message box's text, its lines broken where SDL won't */
 int ask(int headless, const GameDesc *g, const char *text, const char *no);   /* build G now? (1), NO (0), both games (2); headless: 1 */

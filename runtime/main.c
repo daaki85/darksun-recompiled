@@ -15,7 +15,7 @@
  * everything the program writes (dsun.ini, build/, the log and the saves)
  * under that folder instead of beside the program.
  * Without --game, game/ds1 and game/ds2 are looked for in the same places and
- * a message box asks when both are there. The image is the guest's memory as
+ * the picker opens. The image is the guest's memory as
  * DOS would leave it at the program's first instruction, every overlay already
  * in place (tools/build_image.py).
  */
@@ -695,21 +695,25 @@ static const char *other_game(int sequel)              /* the folder of the game
     return strdup(d);
 }
 
-/* The other game asked for, and remembered; NULL when the player shows none. A wrong folder is said, and it is asked again. */
+static const char *game_from_installer(const char *want);
+
+/* The other game asked for, its folder or GOG's installer of it, and remembered; NULL when the player shows none. A wrong
+ * folder is said, and it is asked again. */
 static const char *ask_other_game(int sequel)
 {
     static const char title[] = "Obsidian Edition needs both games";
     const char *tag = other_tag(sequel), *name = game_name(tag);
     for (;;) {
-        char body[600];
+        char body[700];
         snprintf(body, sizeof body, "It takes pictures from both, whichever one you play. %s isn't found.\n"
-                 "* If you have it, pick its folder, the one with DSUN.EXE. A GOG, Steam or original disc copy will do.\n"
-                 "* If not, install it first. GOG and Steam sell the two games together, so you may already own it.", name);
-        int c = picker_tell(NULL, 0, title, body, "Pick folder");
-        fprintf(stderr, "[ask] %s: %s isn't found; %s\n", title, name, c == 0 ? "no folder shown" : "a folder to pick");
+                 "* Is it installed? Pick its folder, the one with DSUN.EXE. A GOG, Steam or original disc copy will do.\n"
+                 "* Did you only download it from GOG? Pick the installer. The game's files are taken out of it, and the installer is never run.\n"
+                 "* If you have neither, look in your GOG or Steam account. The two games are sold together there, so you may already own it.", name);
+        int c = picker_ask(NULL, 0, title, body, "Pick folder", "Back", "Pick installer");
+        fprintf(stderr, "[ask] %s: %s isn't found; %s\n", title, name, c == 0 ? "no folder shown" : c == 2 ? "an installer to pick" : "a folder to pick");
         if (c == 0) return NULL;
         if (c < 0) tell_player(0, NULL, title, body, NULL);     /* (no window of ours: SDL's box, then the folder) */
-        const char *d = pick_folder(WHERE_IS_IT);
+        const char *d = c == 2 ? game_from_installer(tag) : pick_folder(WHERE_IS_IT);
         char at[PATH_ROOM];
         if (!d) return NULL;
         if (copy_in(d, !sequel, at, sizeof at)) {
@@ -1652,8 +1656,8 @@ static void ask_for_news(void)
 /* A game from GOG's installer, which is never run (Daaki, 2026-12-30: a computer may run no installers without an
  * administrator): the player picks the file they downloaded and a place, and the game goes there in a folder of its own,
  * under GOG's name for it. Any of the two games' installers will do, whichever game was clicked. The game's folder,
- * or NULL (cancelled, or said why not). */
-static const char *game_from_installer(void)
+ * or NULL (cancelled, or said why not). WANT: only this game's installer will do; NULL: either. */
+static const char *game_from_installer(const char *want)
 {
     const char *why, *picked_file = pick_installer("Pick the installer that you downloaded from GOG");
     if (!picked_file) return NULL;
@@ -1661,6 +1665,11 @@ static const char *game_from_installer(void)
     snprintf(installer, sizeof installer, "%s", picked_file);
     const char *tag = installer_game(installer, &why);
     if (!tag) { tell_player(0, NULL, "That installer can't be used", why, NULL); return NULL; }
+    if (want && strcmp(tag, want)) {
+        snprintf(body, sizeof body, "It holds %s.\n* Pick the installer of %s.", game_name(tag), game_name(want));
+        tell_player(0, NULL, "That is the other game's installer", body, NULL);
+        return NULL;
+    }
     const GameDesc *g = by_tag(tag);
     snprintf(title, sizeof title, "Where should %s go? It gets a new folder in the one you pick.", game_name(tag));
     const char *place = pick_folder(title);
@@ -1689,9 +1698,20 @@ static const char *ask_for_game(int sequel, int mod)
     int c = picker_ask(sequel ? "Dark Sun: Wake of the Ravager" : "Dark Sun: Shattered Lands", mod, "This game isn't found yet", body,
                        "Pick folder", "Back", "Pick installer");
     if (c == 0) return NULL;
-    if (c == 2) return game_from_installer();
+    if (c == 2) return game_from_installer(NULL);
     const char *d = pick_folder(WHERE_IS_IT);            /* (or no window of ours) */
     return d ? strdup(d) : NULL;
+}
+
+/* Does the mod's Loader find the other game where this program doesn't: in its settings, or beside the game played
+ * (tools/find_other_game.py)? MOD: the folder whose Loader will run. When it can't be told, yes: the Loader asks for it. */
+#define OTHER_NOT_FOUND 3
+static int loader_finds_other(const char *mod, const char *played)
+{
+    const char *args[] = { mod, played, NULL };
+    int code = run_loader_tool("find_other_game.py", args);
+    fprintf(stderr, "[main] the other game: the Loader %s\n", code == OTHER_NOT_FOUND ? "doesn't find it either" : code ? "can't be asked now" : "finds it");
+    return code != OTHER_NOT_FOUND;
 }
 
 /* The start-up picker's choices, always all four (each game, with the Obsidian Edition or as GOG
@@ -1723,7 +1743,7 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
                 !dir[sequel] ? (sequel ? "Not found yet: click to show where Wake of the Ravager is"
                                        : "Not found yet: click to show where Shattered Lands is")
                 : !o ? "This program was built without it"
-                : !root ? "The mod's folder not found: click to see where it goes"
+                : !root ? "The mod's folder is missing: click to see what to do"
                 : !other[sequel] ? (sequel ? "Needs Shattered Lands too, which isn't found yet"
                                            : "Needs Wake of the Ravager too, which isn't found yet")
                 : version, 1,
@@ -1792,9 +1812,21 @@ static const GameDesc *pick_and_start(const GameDesc **found, const char **dirs,
             continue;
         }
         if (!root) {
-            tell_player(0, NULL, "The mod's folder wasn't found", "Dark Sun Recompiled looks for the Obsidian Edition in and beside its own folder.\n"
-                 "* Put this program's folder inside the mod's obsidian-edition folder, or beside it. Then start this program again.", NULL);
+            tell_player(0, NULL, "The mod's folder wasn't found", checkout_root()
+                 ? "Dark Sun Recompiled looks for the Obsidian Edition in and beside its own folder.\n"
+                   "* Put this program's folder inside the mod's obsidian-edition folder, or beside it. Then start this program again."
+                 : "The Obsidian Edition comes with this program, in a folder named obsidian-edition. That folder is missing.\n"
+                   "* Unzip the release again, whole, into a new folder, and start the program there.", NULL);
             continue;
+        }
+        if (!other[sequel]) {                            /* (asked for here, where GOG's installer will do too: the Loader takes a folder alone) */
+            char at[PATH_ROOM];
+            snprintf(at, sizeof at, "%s/dsloader/bothgames.py", ready_root);
+            if (!loader_finds_other(is_there(at) ? ready_root : root, dir[sequel])) {
+                other[sequel] = ask_other_game(sequel);
+                if (!other[sequel] && rebuild < 0) return NULL;     /* (as above: nobody can choose again) */
+                if (!other[sequel]) continue;
+            }
         }
         tell_loader(other[sequel]);                      /* (one not found: the Loader looks further, and asks) */
         if (bundled) exit(start_bundled(sequel ? "ds2" : "ds1", sequel ? other[1] : dir[0], sequel ? dir[1] : other[0], 0));
@@ -2024,6 +2056,8 @@ int main(int argc, char **argv)
         open_log();
 #endif
     }
+    g_release_version = release_version();
+    fprintf(stderr, "[main] Dark Sun Recompiled %s\n", g_release_version ? g_release_version : "(not a release)");
     games_init();
     if (prepare) {
         if (!n_prep_games) {

@@ -6,10 +6,9 @@ comes next, by phase, is in [PLAN.md](PLAN.md).
 
 ## The release
 
-The latest release is the **0.3.7 alpha** (for Obsidian Edition 3.0.7): a Windows zip,
+The latest release is the **0.3.8 alpha** (for Obsidian Edition 3.0.8): a Windows zip,
 a Linux tarball and a Linux AppImage. Each builds a game from the player's own GOG copy on its first start
-([RELEASE.md](RELEASE.md)). What each brought is in its notes ([0.3.7](releases/v0.3.7-alpha.md), [0.3.6](releases/v0.3.6-alpha.md), [0.3.5](releases/v0.3.5-alpha.md), [0.3.4](releases/v0.3.4-alpha.md), [0.3.3](releases/v0.3.3-alpha.md), [0.3.2](releases/v0.3.2-alpha.md), [0.3.1](releases/v0.3.1-alpha.md), [0.3.0](releases/v0.3.0-alpha.md), [0.2.7](releases/v0.2.7-alpha.md), [0.2.6](releases/v0.2.6-alpha.md), [0.2.5](releases/v0.2.5-alpha.md), [0.2.4](releases/v0.2.4-alpha.md), [0.2.3](releases/v0.2.3-alpha.md), [0.2.2](releases/v0.2.2-alpha.md), [0.2.1](releases/v0.2.1-alpha.md),
-[0.2.0](releases/v0.2.0-alpha.md)).
+([RELEASE.md](RELEASE.md)). [The notes of each release](releases) tell what it brought.
 
 ## The games
 
@@ -38,7 +37,7 @@ menu. The others play the original 4:3 picture. What has been compared with DOSB
 **The wide view** (on by default; `DS_WIDE=0` gives the original 4:3 picture): a 16:9 map in both
 games, the mouse wheel zooming it from 2x to 5x, and wide layouts for talks, the inventory, shops,
 character creation with the mod (its board picks a new character's spells, psionic powers and weapon
-specialties before DONE), and every other window ([WIDE-SCREENS.md](WIDE-SCREENS.md),
+specs before DONE), and every other window ([WIDE-SCREENS.md](WIDE-SCREENS.md),
 [SHATTERED-LANDS-WIDE.md](SHATTERED-LANDS-WIDE.md), [RAVAGER-WIDE-MAP.md](RAVAGER-WIDE-MAP.md)). Play: the
 owner has played it on Windows in both games with the mod (the arena guard fight, the sequel's
 merchant). Tests: fourteen of the automated runs above, its own unit checks (`tests/wide_*`) and the pointer tests
@@ -51,8 +50,8 @@ Wake of the Ravager over four times: [DESIGN.md](DESIGN.md), "The pipeline").
 Played on it so far: the regression cases and the scripted runs in the pull request that made it.
 
 **Windows and Linux.** The owner plays both games with the mod on Windows. CI builds the Windows zip
-and starts each game from it, and builds the Linux download, starts it on Ubuntu and Fedora and builds
-Shattered Lands with it.
+and starts each game from it. It also builds the Linux download, starts it on Ubuntu and Fedora, and builds
+Shattered Lands and both games with the mod from it.
 
 ## The checks
 

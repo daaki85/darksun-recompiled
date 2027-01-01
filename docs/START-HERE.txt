@@ -5,77 +5,66 @@ on it. Past them, only some parts have been tried, so it may stop with an
 error. Keep DOSBox.
 
 BEFORE YOU PLAY. Copy each game's whole folder somewhere safe, with
-cloud_saves if it is there. If a save slot looks empty or old, don't save
-over it: DOSBox and this program can read different copies of a slot
-("Where your saves are" in PLAYING.md). With the Obsidian Edition, Wake of
-the Ravager's saves are converted, and the game without the mod can't read
-them after that.
+cloud_saves if it is there. If you start this program from RecompLauncher
+or with --data, copy your data folder too: your saves are in it. If a save
+slot looks empty or old, don't save over it: DOSBox and this program can
+read different copies of a slot ("Where your saves are" in PLAYING.md).
+With the Obsidian Edition, Wake of the Ravager's saves are converted, and
+the game without the mod can't read them after that.
 
-1. Install Dark Sun: Shattered Lands and/or Wake of the Ravager from GOG.
-   The Obsidian Edition needs both, whichever one you play. The mod is in
-   this folder already (obsidian-edition), with the Python it needs. In a
-   test build without that folder, move this folder INTO the mod's folder, the
-   one with "Start Obsidian Edition.bat".
+1. Install the game you want to play from GOG, Dark Sun: Shattered Lands or
+   Wake of the Ravager, or have GOG's installer of it ready. To play with the
+   Obsidian Edition mod you need the other game too. A GOG, Steam or original
+   disc copy of that one will do. The mod is in this folder already
+   (obsidian-edition), with everything it needs.
 
-2. Double-click dsun.exe. A window opens with one button for each choice:
+2. Double-click dsun.exe. Windows may say "Windows protected your PC". That
+   means only that the program is not signed by a known publisher. Click
+   More info, then Run anyway. If an antivirus program names a threat, that
+   is something else: don't override it, and report it with the version, the
+   antivirus program and the alert's exact name.
+   On Linux, run ./dsun in this folder instead. There is no such warning.
+
+3. A window opens with one button for each choice. Click one, or press its
+   number and then Return. Escape closes the window.
 
    Obsidian Edition
-   1  Shattered Lands      [OBSIDIAN EDITION]  the whole mod
-   2  Wake of the Ravager  [OBSIDIAN EDITION]  the whole mod
+   1  Shattered Lands      [OBSIDIAN EDITION]  with the mod
+   2  Wake of the Ravager  [OBSIDIAN EDITION]  with the mod
    Without the mod
    3  Shattered Lands      as the game ships
    4  Wake of the Ravager  as the game ships
    Transfer a party        (only when both games are found)
-   5  Obsidian Loader      [OBSIDIAN EDITION]  with the mod found
-   6  SSI transfer
+   5  Obsidian Loader      [OBSIDIAN EDITION]  a party played with the mod
+   6  SSI transfer         a party from the game without the mod
 
-   Obsidian Loader is the mod Loader's party transfer (Obsidian Edition
-   2.21.6 or later): it keeps the mod's items and kits, and the weapons that
-   your characters chose. SSI transfer is SSI's utility, for a party from
-   the game without the mod. If the program finds no copy of the mod, SSI
-   transfer is the only one in the list, as number 5.
+   - "Not found yet" on a game: click it, then Pick folder, and choose the
+     game's folder, the one with DSUN.EXE. Then click the game again. If you
+     only downloaded GOG's installer, click Pick installer instead: the
+     program takes the game out of it, without running it, and puts it in a
+     new folder inside the one you choose.
+   - "Needs" the other game too: click it, then Pick folder or Pick
+     installer, as above, for the other game. A GOG, Steam or original disc
+     copy will do.
+   - The program's version is at the foot of this window.
 
-3. Click one, or press its number and then Return. Escape closes the
-   window. Each game's button shows what it will do:
-     Launch        starts the game at once (it is built).
-     Build         builds the game from your GOG copy first, then starts
-                   it (a few minutes).
-     Rebuild (R)   asks whether to build the game again, then starts it.
-                   Only a game that is built has it.
-
-   - A game marked "Not found yet": click it, then Pick folder, and choose
-     the game's GOG folder (the one with DSUN.EXE). It is remembered. Then
-     click the game again. If you only downloaded GOG's installer, click
-     Pick installer: the program takes the game out of it without running
-     it, into a folder you choose.
-   - An Obsidian Edition button that "Needs" the other game too: click it,
-     answer Yes and choose that game's folder. A GOG, Steam or original
-     disc copy will do.
-   - If the program finds an older copy of the mod, an Obsidian Edition
-     button asks which to play: see UPDATING below.
-
-4. With the Obsidian Edition the mod's Loader opens first. It makes the
-   game's files ready, which can take a minute, and stays open beside the
-   game. The game runs with the options saved in its Options tab (kits,
-   rules, outfits, shadows, dust, middle-button scrolling and the dice log,
-   unless you switched some off), and its title ends in "(Obsidian
-   Edition)".
-
-5. The first time you start a game, a box asks about building it. Click
+4. The first time you start a game, a box asks about building it. Click
    Build it and wait a few minutes: then the game starts. Next time it
    starts at once. (Build both makes both games, then lets you choose which
    to play.)
 
-UPDATING. Unzip the new version into a new, empty folder, say
-C:\Games\Recompiled-0.3.7, with your old mod folder still in C:\Games. When
-you click a game with the Obsidian Edition, the program asks about the old
-folder: "New version" first copies your options, Journal, named saves and
-the maps you made. If it doesn't ask, copy them yourself: "Updating" in
-obsidian-edition\README.md has the steps.
+5. With the Obsidian Edition, the mod's Loader opens before the game. It
+   makes the game's files ready, which can take a minute, and stays open
+   beside the game. Its Options tab switches the mod's features on and off.
 
-Windows may say "Windows protected your PC". That notice means the
-program is not signed by a known publisher; it is not a virus detection.
-If you got your copy from the project, click More info, then Run anyway.
-If an antivirus program reports a detection, don't override it: send the
-version, the antivirus program and the alert's exact name.
-PLAYING.md has the rest: keys, saves, sound, what to do when things go wrong.
+UPDATING. Unzip the new version into a new, empty folder, say
+C:\Games\Recompiled-0.3.8, and leave your old folders where they are. Copy
+dsun.ini from the old program's folder into the new one: it holds your
+settings. When you click a game with the Obsidian Edition, the program asks
+about the older copy of the mod. New version first copies your options,
+Journal, named saves and the maps you made. If it doesn't ask, copy them
+yourself: open obsidian-edition\SAVES.md and go through the steps under
+"Updating". Keep the old folder until you have checked your saves and maps.
+
+PLAYING.md has the rest: keys, controllers, saves, sound, and what to do when
+something goes wrong.
