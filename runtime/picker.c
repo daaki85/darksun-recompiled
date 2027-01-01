@@ -510,6 +510,7 @@ static SDL_Rect exit_button(int h)
  * page and one that ends such lines. With no browser to be had it is the page's address. */
 enum { NEWS_NONE, NEWS_LINE, NEWS_ADDRESS };
 PickNews *g_pick_news;
+const char *g_release_version;
 static int g_news;
 static SDL_Rect news_button(int h, int stop)
 {
@@ -520,11 +521,15 @@ static SDL_Rect news_button(int h, int stop)
 static void draw_news(SDL_Renderer *r, int h, int hover, int pressed)       /* HOVER, PRESSED: 0 its page, 1 no more; else neither */
 {
     char words[60];
-    int y = exit_button(h).y+8;
+    int y = exit_button(h).y + (g_release_version ? 0 : 8);
     if (g_news == NEWS_ADDRESS) { text(r, PAD, y, "github.com/daaki85/darksun-recompiled/releases", 1, GOLD); return; }
     const char *version = g_pick_news->newer();
     snprintf(words, sizeof words, "Version %s is out", version);
     text(r, PAD, y, strlen(words) > 20 ? words+8 : words, 1, GOLD);
+    if (g_release_version) {                         /* (and the one that is running, under it) */
+        snprintf(words, sizeof words, "You have %s", g_release_version);
+        text(r, PAD, exit_button(h).y+17, words, 1, DIM);
+    }
     slab(r, news_button(h,0), "Open its page", 0, hover == 0, hover == 0 && pressed == 0);
     slab(r, news_button(h,1), "Stop telling me", 0, hover == 1, hover == 1 && pressed == 1);
 }
@@ -538,7 +543,14 @@ static void draw(SDL_Renderer *r, const PickEntry *e, int n, const SDL_Rect *row
     const char *hint = "Click or press a number and Return   /   R to rebuild";
     SDL_Rect exit = exit_button(h);
     if (g_news) draw_news(r, h, hover-n-1, pressed-n-1);
-    else text(r, PAD + (exit.x-PAD-(int)strlen(hint)*8)/2, exit.y+8, hint, 1, DIM);
+    else {
+        text(r, PAD + (exit.x-PAD-(int)strlen(hint)*8)/2, exit.y + (g_release_version ? 0 : 8), hint, 1, DIM);
+        if (g_release_version) {                     /* (what a report of a fault has to say) */
+            char version[40];
+            snprintf(version, sizeof version, "Version %s", g_release_version);
+            text(r, PAD + (exit.x-PAD-(int)strlen(version)*8)/2, exit.y+17, version, 1, DIM);
+        }
+    }
     slab(r, exit, "Exit", 0, hover == n, hover == n && pressed == n);
     for (int i = 0; i < n; i++) {
         SDL_Rect b = rows[i];

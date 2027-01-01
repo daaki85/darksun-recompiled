@@ -426,7 +426,7 @@ class Start(Case):
         self.exe = self.root / 'dsun'
         shutil.copy(os.environ['DS_METER_EXE'], self.exe)
         (self.root / 'builder/tools').mkdir(parents=True)
-        for name in ('start_mod.py', 'new_file.py'):
+        for name in ('start_mod.py', 'new_file.py', 'find_other_game.py'):
             shutil.copy(REPO / 'tools' / name, self.root / 'builder/tools')
         (self.root / 'builder/tools/build_game.py').write_text('')
 
@@ -487,6 +487,42 @@ class Start(Case):
         self.assertIn("the mod's files from", log)
         self.assertIn(f'ds2files={disc}', (self.data / 'dsun.ini').read_text())
         self.assertNotIn('needs both games', self.without_the_loader())  # (remembered)
+
+    def picked(self, *folders, loader_has=None):
+        """The picker with no window to be had, which takes its first button, Shattered Lands with the mod: what the log
+        says. FOLDERS: what the folder chooser answers in turn; LOADER_HAS: where the mod's Loader finds Wake of the Ravager."""
+        self.put(self.mod, {'dsloader/bothgames.py': f"SL, WOTR = 'sl', 'wotr'\ndef find(game, beside): return {loader_has!r} if game == WOTR else None\n",
+                            'dsloader/ravager.py': 'def is_wotr_dir(folder): return False\n'})
+        self.put(self.root, {'dsun.ini': f"ds1={self.games['ds1']}\n", 'answers': ''.join(f'{f}\n' for f in folders),
+                             'bin/zenity': f'#!/bin/sh\nhead -n 1 "{self.root}/answers"\nsed -i 1d "{self.root}/answers"\n'})
+        (self.root / 'bin/zenity').chmod(0o755)
+        (self.mod / 'started.json').unlink(missing_ok=True)
+        r = self.run_it(data=False, DISPLAY=':0', SDL_VIDEODRIVER='missing-test-driver', PATH=f"{self.root}/bin:{os.environ['PATH']}")
+        for _ in range(50):                                             # (the Loader is a program of its own)
+            if (self.mod / 'started.json').exists() or "not started" in r.stderr:
+                break
+            time.sleep(0.1)
+        return r.stderr
+
+    def test_the_picker_asks_for_the_other_game_before_the_loader(self):
+        said = "Obsidian Edition needs both games: Wake of the Ravager isn't found"
+        disc = self.disc()
+        log = self.picked(disc)
+        self.assertIn("the Loader doesn't find it either", log)
+        self.assertIn(said, log)
+        self.assertEqual(json.loads((self.mod / 'started.json').read_text())['other'], str(disc))
+        log = self.picked(loader_has='/its/own')                        # (the Loader has it in its settings: nothing is asked)
+        self.assertIn('the Loader finds it', log)
+        self.assertNotIn(said, log)
+        self.assertIsNone(json.loads((self.mod / 'started.json').read_text())['other'])
+        log = self.picked()                                             # (none shown: nothing starts)
+        self.assertIn(said, log)
+        self.assertFalse((self.mod / 'started.json').exists())
+
+    def test_the_log_starts_with_the_programs_version(self):
+        self.assertEqual(self.picked('').splitlines()[0], '[main] Dark Sun Recompiled (not a release)')
+        (self.root / 'builder/version.txt').write_text('0.3.8\n')
+        self.assertEqual(self.picked('').splitlines()[0], '[main] Dark Sun Recompiled 0.3.8')
 
     def test_a_program_left_behind_is_not_the_other_game(self):
         """#387: the rest of the game moved away, its DSUN.EXE left in the folder remembered: both ways round."""

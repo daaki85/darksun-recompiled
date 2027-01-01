@@ -13,7 +13,7 @@ release.
   GCC (the workflow's gcc-pack job, `tools/pack_gcc.sh`), TinyCC, NASM, innoextract and a Python 3,
   with their licenses and where their source is), `obsidian-edition/` (the mod, a separate program under
   another license, `tools/fetch_mod.sh`), the licenses of what is linked in
-  (SDL2, Nuked OPL3, stb_vorbis, Spleen, mt32emu), `README.md`, `PLAYING.md`,
+  (SDL2, Nuked OPL3, stb_vorbis, Spleen, mt32emu), `README.md`, `PLAYING.md`, `START-HERE.txt`,
   `recomplauncher.json`.
 - `darksun-recompiled-linux-x64.tar.gz` and `darksun-recompiled-linux-x64.AppImage`
   (`tools/package_linux.sh`; the same folder packed both ways, the AppImage for RecompLauncher):
@@ -23,7 +23,7 @@ release.
   tools it runs, the entry-point lists in `entries/`, and GCC (the workflow's `gcc-pack-linux` job,
   `tools/pack_gcc_linux.sh`), TinyCC, NASM, innoextract and a Python 3 (`tools/setup_builder_tools_linux.sh`), with
   their licenses and where their source is), `obsidian-edition/`, the licenses of what is linked in, `README.md`,
-  `PLAYING.md`, `recomplauncher.json`, and the AppImage's `AppRun`, desktop entry and icon.
+  `PLAYING.md`, `START-HERE.txt`, `recomplauncher.json`, and the AppImage's `AppRun`, desktop entry and icon.
   The linux-release job targets Ubuntu 22.04, checks the tarball
   and unpacks the AppImage to verify it matches the tarball's folder. The smoke job checks the
   AppImage is type 2, starts both downloads with no system SDL2, GCC or TinyCC (on Ubuntu and in a
@@ -39,7 +39,7 @@ machine"). `package_release.sh` refuses to pack an image, a module, generated C 
 `tools/check_release.py` then reads the finished zip and refuses it if it holds any of those, lifted code under
 any name, or a `dsun.exe` built with games in it (its `DSUN_BUILTIN_GAMES=` marker must say none; CI runs
 the check, and its self-test, before the zip is uploaded).
-`tools/package_windows.sh`, which builds the games in, is for private test builds only. It is also the only package with `docs/START-HERE.txt`.
+`tools/package_windows.sh`, which builds the games in, is for private test builds only.
 
 ## Before tagging
 

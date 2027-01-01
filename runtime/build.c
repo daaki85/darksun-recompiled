@@ -665,20 +665,29 @@ const char *bundled_loader_python(void)
     return whole;
 }
 
-void ask_new_release(void)
+const char *release_version(void)
 {
-    char path[1500], script[1500], mine[24] = "";
-    const char *root = builder_root(), *py = bundled_loader_python();
-    if (!root || !py) return;
+    static char mine[24];
+    char path[1500];
+    const char *root = builder_root();
+    if (mine[0]) return mine;
+    if (!root) return NULL;
     snprintf(path, sizeof path, "%sversion.txt", root);
-    snprintf(script, sizeof script, "%stools/release_check.py", root);
     FILE *f = fopen(path, "rb");
-    if (!f) return;
+    if (!f) return NULL;
     int got = (int)fread(mine, 1, sizeof mine, f);
     int length = ferror(f) ? 0 : release_version_length(mine, got);
     fclose(f);
-    if (!length) return;
     mine[length] = 0;
+    return length ? mine : NULL;
+}
+
+void ask_new_release(void)
+{
+    char script[1500];
+    const char *root = builder_root(), *py = bundled_loader_python(), *mine = release_version();
+    if (!root || !py || !mine) return;
+    snprintf(script, sizeof script, "%stools/release_check.py", root);
     new_release_ask(py, script, mine);
 }
 
@@ -802,7 +811,7 @@ static const char *builder_python_missing(const char *root)
     char *bargs[] = {(char *)py, "-E", "-s", "-c", "", NULL};
     if (run_and_wait(py, bundled ? bargs : args) == 0) return NULL;
     if (bundled) return "The builder's Python will not run.\n* Unzip the release again, whole.";
-    return "The builder needs Python 3.\n* Unzip the release again, whole, or install Python 3 (Installing on Linux in PLAYING.md).";
+    return "The builder needs Python 3.\n* Unzip the release again, whole, or see \"If a message asks for Python\" in PLAYING.md.";
 #endif
 }
 
@@ -977,7 +986,7 @@ static const GameDesc *build_module_impl(const GameDesc *g, int headless, int fo
         snprintf(log, sizeof log, "%s/build.log", out);
         fprintf(stderr, "[main] %s not built: the builder stopped with code %d\n", g->title, rc);
         tell_player(headless, g, "The build stopped", *output->error ? output->error : "The builder stopped before the game was made.\n"
-             "* Its window, or its log, says why.", log);
+             "* Press Show the log, and look for the first error in it.", log);
         return NULL;
     }
     char lwhy[1600];

@@ -600,8 +600,8 @@ tremolo, reverb or chorus.
 
 Open an issue in the [issue tracker](https://github.com/daaki85/darksun-recompiled/issues). Please tell us:
 
-- the version of this program (the file `version.txt` in its `builder` folder has it), and of the mod if you play with it (the Loader's title bar
-  shows it);
+- the version of this program (at the foot of [the picker](#the-picker), and in the first lines of the log), and of the mod if you play with it
+  (the Loader's title bar shows it);
 - Windows 10, Windows 11 or which Linux;
 - which game, with the mod or without, and how you start it;
 - what you did, step by step, and what you clicked last;
@@ -654,6 +654,7 @@ The [Quick start](#on-windows) has the steps to install it. The zip holds one fo
 - `builder`, which [builds each game](#the-first-start-building-the-game) from your copy;
 - `obsidian-edition`, [the mod](#the-obsidian-edition-that-comes-with-it);
 - `recomplauncher.json`, which tells RecompLauncher how to start the games;
+- `START-HERE.txt`, the first steps on one page;
 - this guide, the README and the licenses of the libraries used.
 
 Two things appear beside `dsun.exe` once you play: a `build` folder with the games it has built, and `dsun.ini`, which holds your settings
@@ -728,10 +729,10 @@ The picker and the program's other boxes have no title bar. To move one, drag it
   downloaded](#playing-without-installing-the-games), choose **Pick installer**. Then click the game again.
 - *Needs Wake of the Ravager too, which isn't found yet* (or *Shattered Lands*): the mod needs [both
   games](#the-obsidian-edition-needs-both-games).
-- *The mod's folder not found*: the `obsidian-edition` folder that comes with the program is missing. Unzip the release
+- *The mod's folder is missing*: the `obsidian-edition` folder that comes with the program is missing. Unzip the release
   again, whole. To play a copy that you downloaded separately, see [Installing the mod yourself](#installing-the-mod-yourself).
 
-  ![The picker with no mod found. Rows 1 and 2 say that the mod's folder was not found, and rows 3 and 4 are the games as GOG ships them](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/6-picker.png)
+  ![The picker with no mod found. Rows 1 and 2 say that the mod's folder is missing, and rows 3 and 4 are the games as GOG ships them](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/6-picker.png)
 
 **When a newer version of the program is out**, a line at the foot tells you. **Open its page** (or N) opens the download page in
 your browser. The program downloads nothing itself. To know, it asks GitHub for the newest version's number each time the picker opens, and
@@ -744,11 +745,16 @@ starts it, because RecompLauncher brings new versions itself, or when you start 
 The Obsidian Edition starts only with both games on the computer, whichever one you play, because it takes pictures from the files of
 both. GOG and Steam sell the two together, so you probably have both already: install the missing one.
 
-If it is installed somewhere the program doesn't look, click the game's OBSIDIAN EDITION button, answer **Yes** and choose the missing
-game's folder. The program remembers it. For the game you aren't playing any copy will do: GOG's, Steam's or the original disc's. If you only
-downloaded the missing game, click that game's button under **Without the mod** and choose **Pick installer**.
+If one isn't found, click the game's OBSIDIAN EDITION button. A box asks for the missing game:
 
-If you answer **No**, nothing starts and nothing changes. The games **Without the mod** need only the one you play.
+- **Pick folder** if it is installed somewhere the program doesn't look. For the game you aren't playing any copy will do: GOG's, Steam's or the
+  original disc's.
+- **Pick installer** if you [only downloaded it](#playing-without-installing-the-games).
+- **Back** if you don't have it yet. Nothing starts and nothing changes.
+
+![The box for the missing game: Obsidian Edition needs both games, with the buttons Back, Pick installer and Pick folder](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/17-other-game.png)
+
+The program remembers the folder. The games **Without the mod** need only the one you play.
 
 ### Where it looks for the games
 

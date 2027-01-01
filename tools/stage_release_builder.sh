@@ -2,7 +2,7 @@
 # Shared player-side builder sources, saved entry lists and notices. Run from the repo root.
 set -eu
 OUT=${1:?release directory}
-sh "$(dirname "$0")/stage_release_docs.sh" "$OUT"   # README.md, PLAYING.md, LICENSE.txt
+sh "$(dirname "$0")/stage_release_docs.sh" "$OUT"   # README.md, PLAYING.md, START-HERE.txt, LICENSE.txt
 cp third_party/nuked-opl3/LICENSE "$OUT/LICENSE-nuked-opl3.txt"
 cp third_party/licenses/SDL2.txt "$OUT/LICENSE-SDL2.txt"
 cp third_party/licenses/stb_vorbis.txt "$OUT/LICENSE-stb_vorbis.txt"

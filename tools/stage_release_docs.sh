@@ -1,5 +1,5 @@
 #!/bin/sh
-# The player's documents of a release: README.md, PLAYING.md and LICENSE.txt at the release's top
+# The player's documents of a release: README.md, PLAYING.md, START-HERE.txt and LICENSE.txt at the release's top
 # folder, as tools/stage_release_builder.sh lays it out for both downloads. Run from the repo root.
 # The release flattens docs/PLAYING.md beside README.md and renames LICENSE, so README's links to
 # those two are rewritten to the shipped names; every other link in both documents is a full
@@ -11,6 +11,7 @@ set -eu
 OUT=${1:?release directory}
 sed -e 's#](docs/PLAYING\.md#](PLAYING.md#g' -e 's#](LICENSE)#](LICENSE.txt)#g' README.md > "$OUT/README.md"
 cp docs/PLAYING.md "$OUT/PLAYING.md"
+cp docs/START-HERE.txt "$OUT/START-HERE.txt"   # (the first steps on one page, which opens anywhere)
 if [ -n "${DOCS_TAG:-}" ]; then
   case $DOCS_TAG in *[!A-Za-z0-9.-]*) echo "stage_release_docs.sh: DOCS_TAG is no tag of a release: $DOCS_TAG" >&2; exit 1;; esac
   HERE='daaki85/darksun-recompiled'

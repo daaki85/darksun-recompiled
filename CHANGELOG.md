@@ -17,6 +17,12 @@ light round a carried lantern takes much less time at each step. The picture is 
 at a time, `feet_of_walls` in `runtime/wide.c`, `no_wall` and `doorway` in `runtime/wide_walls.c`; `[wide-light]` and `[wide-colors]` in `DS_WIDE_STATS=1`;
 `tests/wide_shed.c`, `tests/wide_rays.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#lifelike-light).
 
+**The program shows its version, and asks for a missing game with GOG's installer too.** The version is at the foot of the picker and in the first lines of
+the log. With the Obsidian Edition, a click on a game opens a box when the other game isn't found: **Pick folder** or **Pick installer**. Before, the
+Loader asked, and took a folder alone. When the mod's folder is missing or its Loader doesn't start, the message says to unzip the release again, whole, into a new
+folder. `START-HERE.txt`, the first steps on one page, is in every download. **Dev**: `release_version` in `runtime/build.c`, `ask_other_game` and
+`loader_finds_other` in `runtime/main.c`, `tools/find_other_game.py`, `tests/unit/test_find_other_game.py`.
+
 **The guides and the picker in plainer words.** PLAYING.md says each thing once. One table has the wide view's switches, with how to set each, another the
 settings in `dsun.ini`, and the keys and messages it lacked are in. START-HERE.txt has its steps in the order you meet them. The picker says that the
 Obsidian Loader keeps "mod items, kits and chosen weapons" (it said "specialties"), and the guides name weapon specs and weapon expertise as the mod's manual

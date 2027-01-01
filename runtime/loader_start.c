@@ -34,6 +34,13 @@ static long size_of(const char *path)
     return stat(path, &st) == 0 ? (long)st.st_size : -1;
 }
 
+/* What to do about a Loader that doesn't start. A release brings the Loader's Python, so a part of it is missing or broken;
+ * OTHERWISE is for a developer's checkout, or a $PYTHON of the player's. */
+static const char *loader_fix(const char *otherwise)
+{
+    return checkout_root() || getenv("PYTHON") ? otherwise : "unzip the release again, whole, into a new folder.";
+}
+
 /* A Loader that didn't start: TITLE, LEAD (what happened), then what the game lacks without it, and
  * FIX (what to do); LOG, what it said. */
 static void tell_no_loader(const GameDesc *og, const char *title, const char *lead, const char *fix, const char *log)
@@ -196,18 +203,18 @@ static int loader_run(const char *root_rel, const char *verb, const char *flag0,
     }
     if (out != INVALID_HANDLE_VALUE) CloseHandle(out);
     if (!started && transfer) {
-        tell_no_transfer(last ? loader_log : NULL, "run Start Obsidian Edition.bat once. It checks Python, and installs it if need be.");
+        tell_no_transfer(last ? loader_log : NULL, loader_fix("run Start Obsidian Edition.bat once. It checks Python, and installs it if need be."));
         return 0;
     }
     if (!started) {
         if (last) {
             fprintf(stderr, "[main] the Loader stopped as it started (%s ended with code %lu): see %s\n", last, (unsigned long)code, loader_log);
             tell_no_loader(og, "The mod's Loader didn't start", "Its Python stopped as soon as it started.",
-                           "run Start Obsidian Edition.bat once. It checks Python.", loader_log);
+                           loader_fix("run Start Obsidian Edition.bat once. It checks Python."), loader_log);
         } else {
             fprintf(stderr, "[main] no Python for the Loader (3.8 or later, 64-bit, with tkinter: pyw, pythonw, or python.org's in %%LOCALAPPDATA%%)\n");
             tell_no_loader(og, "No Python for the mod's Loader", "The Loader needs Python 3.8 or later (64-bit).",
-                           "run Start Obsidian Edition.bat once. It installs Python.", NULL);
+                           loader_fix("run Start Obsidian Edition.bat once. It installs Python."), NULL);
         }
         return 0;
     }
@@ -248,7 +255,7 @@ static int loader_run(const char *root_rel, const char *verb, const char *flag0,
     if (transfer) {                                  /* (the picker again once the transfer's windows are closed) */
         if (waitpid(pid, &status, 0) != pid || !(WIFEXITED(status) && WEXITSTATUS(status) == 0)) {
             fprintf(stderr, "[main] the Loader's transfer stopped (%s): see %s\n", py, loader_log);
-            tell_no_transfer(loader_log, "see Installing on Linux in PLAYING.md: the Loader needs Python 3 with tkinter.");
+            tell_no_transfer(loader_log, loader_fix("see \"If a message asks for Python\" in PLAYING.md. The Loader needs Python 3 with tkinter."));
             return 0;
         }
         fprintf(stderr, "[main] the Loader's party transfer is done\n");
@@ -262,7 +269,7 @@ static int loader_run(const char *root_rel, const char *verb, const char *flag0,
                 fprintf(stderr, "[main] the Loader stopped as it started (%s ended with %s %d): see %s\n", py,
                     WIFEXITED(status) ? "code" : "signal", WIFEXITED(status) ? WEXITSTATUS(status) : WTERMSIG(status), loader_log);
             tell_no_loader(og, "The mod's Loader didn't start", "Its Python stopped as soon as it started.",
-                           "see Installing on Linux in PLAYING.md: the Loader needs Python 3 with tkinter.", loader_log);
+                           loader_fix("see \"If a message asks for Python\" in PLAYING.md. The Loader needs Python 3 with tkinter."), loader_log);
             return 0;
         }
         break;                                       /* (it ended well: it started the game and went) */
