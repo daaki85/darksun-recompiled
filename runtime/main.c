@@ -15,7 +15,7 @@
  * everything the program writes (dsun.ini, build/, the log and the saves)
  * under that folder instead of beside the program.
  * Without --game, game/ds1 and game/ds2 are looked for in the same places and
- * a message box asks when both are there. The image is the guest's memory as
+ * the picker opens. The image is the guest's memory as
  * DOS would leave it at the program's first instruction, every overlay already
  * in place (tools/build_image.py).
  */
