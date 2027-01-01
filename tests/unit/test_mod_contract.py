@@ -230,6 +230,7 @@ class ModContract(unittest.TestCase):
         self.assertEqual({name for name in sets if f'"{name}"' not in here and f"'{name}'" not in here}, set())
 
 
+@unittest.skipUnless((MOD / 'dsloader' / 'widesheet.py').is_file(), 'needs DS_MOD, the mod\'s obsidian-edition folder')
 class LoaderBusy(unittest.TestCase):
     """loader_said_busy tells the Loader's refusals, where a game runs already, from a Loader that broke (the mod's issue 2068)."""
 
