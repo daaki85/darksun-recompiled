@@ -5,16 +5,18 @@ on it. Past them, only some parts have been tried, so it may stop with an
 error. Keep DOSBox.
 
 BEFORE YOU PLAY. Copy each game's whole folder somewhere safe, with
-cloud_saves if it is there. If a save slot looks empty or old, don't save
-over it: DOSBox and this program can read different copies of a slot
-("Where your saves are" in PLAYING.md). With the Obsidian Edition, Wake of
-the Ravager's saves are converted, and the game without the mod can't read
-them after that.
+cloud_saves if it is there. If you start this program from RecompLauncher
+or with --data, copy your data folder too: your saves are in it. If a save
+slot looks empty or old, don't save over it: DOSBox and this program can
+read different copies of a slot ("Where your saves are" in PLAYING.md).
+With the Obsidian Edition, Wake of the Ravager's saves are converted, and
+the game without the mod can't read them after that.
 
-1. Install Dark Sun: Shattered Lands, Wake of the Ravager or both from GOG.
-   To play with the Obsidian Edition mod you need both, whichever one you
-   play. The mod is in this folder already (obsidian-edition), with
-   everything it needs.
+1. Install the game you want to play from GOG, Dark Sun: Shattered Lands or
+   Wake of the Ravager, or have GOG's installer of it ready. To play with the
+   Obsidian Edition mod you need the other game too. A GOG, Steam or original
+   disc copy of that one will do. The mod is in this folder already
+   (obsidian-edition), with everything it needs.
 
 2. Double-click dsun.exe. Windows may say "Windows protected your PC". That
    means only that the program is not signed by a known publisher. Click
@@ -61,7 +63,7 @@ dsun.ini from the old program's folder into the new one: it holds your
 settings. When you click a game with the Obsidian Edition, the program asks
 about the older copy of the mod. New version first copies your options,
 Journal, named saves and the maps you made. If it doesn't ask, copy them
-yourself: "Updating" in obsidian-edition\README.md has the steps.
+yourself: open obsidian-edition\SAVES.md and follow step 4 under "Updating".
 
 PLAYING.md has the rest: keys, controllers, saves, sound, and what to do when
 something goes wrong.

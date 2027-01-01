@@ -24,7 +24,8 @@ Edition](https://github.com/daaki85/darksun-obsidian-edition) mod comes with the
 GOG sells together. Without the mod, one game is enough.
 
 1. **Back up your games.** Copy each game's whole folder, the one with `DSUN.EXE` in it, somewhere safe. The copy must include
-   `cloud_saves`, if there is one.
+   `cloud_saves`, if there is one. The mod [converts *Wake of the Ravager*'s
+   saves](docs/PLAYING.md#from-the-mod-to-the-game-without-it) when it starts that game, and the game without the mod can't read them after that.
 2. **Download**
    [`darksun-recompiled-windows-x64.zip`](https://github.com/daaki85/darksun-recompiled/releases/latest/download/darksun-recompiled-windows-x64.zip).
 3. **Unzip it.** Right-click it, choose **Extract All...**, type `C:\Games` and click **Extract**.
@@ -41,8 +42,7 @@ games](docs/PLAYING.md#playing-without-installing-the-games).
 **A save slot looks empty, or older than you remember?** Don't save over it. DOSBox and this program can read [different
 copies of the same slot](docs/PLAYING.md#where-your-saves-are).
 
-**With the mod**, start a new game to see everything it adds. Before the first start, know that it [converts Wake of the Ravager's
-saves](docs/PLAYING.md#from-the-mod-to-the-game-without-it): the game without the mod can't read them after that.
+**With the mod**, start a new game to see everything it adds.
 
 More help:
 

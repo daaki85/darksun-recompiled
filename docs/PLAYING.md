@@ -10,7 +10,8 @@ with an error. Keep your DOSBox installation.
 ## Before you play
 
 1. **Copy each installed game's whole folder** somewhere safe. It is the folder with `DSUN.EXE` in it. The copy must include
-   the folder `cloud_saves`, if there is one.
+   the folder `cloud_saves`, if there is one. If you use RecompLauncher or `--data`, copy [your data folder](#where-your-saves-are) too,
+   because your saves are in it.
 2. **If a slot looks empty, or older than you remember, don't save over it.** This program and DOSBox can read different
    copies of the same slot. [Find the newer copy](#where-your-saves-are) first.
 3. **With the Obsidian Edition, *Wake of the Ravager*'s saves are converted** each time you start that game. The game without
