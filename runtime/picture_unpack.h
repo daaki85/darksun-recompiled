@@ -78,7 +78,7 @@ static inline unsigned unpack_codes(const uint8_t *frame, const uint8_t *end, un
             if (repeat) run = (unsigned)repeat + 2;
             else last = 0;
         }
-        if (run > w*h-filled) return 0;
+        if (run > w*h-filled) run = w*h-filled;     /* (the last run of some of the game's icons goes past the picture's end) */
         memset(output+filled, frame[10+last], run);
         filled += run;
     }

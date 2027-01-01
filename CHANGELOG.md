@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Fifteen of Wake of the Ravager's items shine as the others do** (with the Obsidian Edition): the Belt of Might, the Lyre of the Winds, Promere's Armor, the Sling +1 and
+some bracelets and potions. Their packed pictures end with a run that goes past the picture, so the program left them to the game, without the new shine. That run is
+now cut short. **Dev**: `runtime/picture_unpack.h`, `tests/picture_unpack.c`. Played at 1920x1080.
+
 **The lotulis and the double spear are two different weapons** (with the Obsidian Edition), in both games: the double spear's extra attack and twirl, and
 the lotulis' parry. The mod's new helpers have their entry lists. **Dev**: `entries/ds1o-9511554e` and `ds2o-c74ec3f8`. Played at 1920x1080.
 
