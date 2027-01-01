@@ -356,7 +356,9 @@ void recomp_tick(CPU *cpu)
     static int waited;                                   /* ticks an interrupt has been held for, since the last poll */
     if (g_irq_held && !(cpu->flags & FLAG_IF) && ++waited < 2000) { g_recomp_tick_budget = 1; return; }
     waited = 0;
+    uint64_t from = host_us();
     tick_poll(cpu);
+    vga_was_away(from, host_us());
 }
 
 static void tick_poll(CPU *cpu)

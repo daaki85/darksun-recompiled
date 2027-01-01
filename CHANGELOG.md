@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Bags open faster** (both games, with and without the Obsidian Edition). A bag in the inventory stands shut for a moment before it opens. The games mean that
+to take 0.2 seconds, but it took about 0.65 on a player's computer. It is 0.2 seconds again, and so is the moment a bag takes to close. Other short waits of the same
+kind in the games, such as the ones in fades, are kept to their length by the same change. **Dev**: the games count retraces on port 3DAh, and those that passed while the
+program worked between two reads were lost; `vga_was_away` in `runtime/vga.c` shows them at the next reads. `tests/vga_retrace.c`.
+Played at 1920x1080 in both games.
+
 **Docs: which key stops the animations.** F6, with the mod in both games and in Wake of the Ravager without it. Shattered Lands without the mod has them on A,
 since its F6 only draws the view again, as in the original (issue 549). The villagers at work never stop, in the original too.
 

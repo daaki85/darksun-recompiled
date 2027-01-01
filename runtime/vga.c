@@ -285,6 +285,28 @@ int recomp_mem_read8(CPU *cpu, uint32_t addr, uint8_t *out)
 }
 
 /* ---- ports --------------------------------------------------------------------- */
+/* The vertical retrace, 70 times a second: the last RETRACE_US of each frame. The games wait for one by reading port 3DAh
+ * over and over (1980:2A74 in Shattered Lands, its twin in Wake of the Ravager). Between two of those reads the program
+ * does work of its own (tick_poll, bios.c), which can take longer than a retrace lasts: the retrace came and went unseen,
+ * and the game waited for the next one, or the one after. The 15 retraces a bag stands shut before it opens took up to
+ * three times as long. So the retraces that passed during that work are shown at the next reads, one after another, each
+ * with a read between that shows none: the wait is as long as on a PC, whatever the program did meanwhile.
+ * Only for a game that was reading the port: one that was drawing meanwhile waits for the next retrace, as on a PC. */
+#define FRAME_US 14286
+#define RETRACE_US 1400
+#define READING_US 200                                   /* (a loop on the port reads it far more often than this) */
+static uint64_t g_status_read;                           /* when port 3DAh was last read, or the work after that read ended */
+static unsigned g_retraces_hidden;                       /* those that passed meanwhile, not shown yet */
+static int g_in_retrace;                                 /* what the last read showed */
+static uint64_t retraces_begun(uint64_t t) { return (t + RETRACE_US) / FRAME_US; }
+
+void vga_was_away(uint64_t from, uint64_t to)
+{
+    if (!g_status_read || from - g_status_read > READING_US) return;
+    g_retraces_hidden += (unsigned)(retraces_begun(to) - retraces_begun(g_status_read));
+    g_status_read = to;
+}
+
 uint8_t vga_port_in(uint16_t port)
 {
     switch (port) {
@@ -304,10 +326,17 @@ uint8_t vga_port_in(uint16_t port)
         if (++g_dac_rc == 3) { g_dac_rc = 0; g_dac_r++; }
         return v; }
     case 0x3DA: case 0x3BA: {
-        /* 70 Hz: about 1.4 ms of each 14.3 ms frame is vertical retrace */
-        uint64_t t = host_us() % 14286;
+        uint64_t now = host_us(), t = now % FRAME_US;
         uint8_t v = 0;
-        if (t >= 12886) { v |= 0x09; }
+        int retrace = t >= FRAME_US - RETRACE_US;
+        if (now - g_status_read > READING_US) g_retraces_hidden = 0;
+        g_status_read = now;
+        if (g_retraces_hidden) {
+            retrace = !g_in_retrace;
+            g_retraces_hidden -= (unsigned)retrace;
+        }
+        g_in_retrace = retrace;
+        if (retrace) { v |= 0x09; }
         else if ((t % 32) < 6) v |= 0x01;          /* horizontal blanking */
         g_attr_flip = 0;
         static int was;

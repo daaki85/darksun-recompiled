@@ -194,6 +194,7 @@ static inline void irq_at_entry(CPU *cpu, unsigned long entered)
 /* VGA */
 void vga_init(void);
 uint8_t vga_port_in(uint16_t port);
+void vga_was_away(uint64_t from, uint64_t to);   /* the program's own work kept the game from its ports meanwhile (host_us) */
 void vga_port_out(uint16_t port, uint8_t val);
 void vga_set_mode(CPU *cpu, int mode);
 int  vga_mode(void);

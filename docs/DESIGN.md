@@ -88,7 +88,8 @@ data files from the same copy as the game asks for them. With the Obsidian Editi
      real MCB chains.
    - `vga.c`: a VGA at register level: the four planes, write modes, latches,
      Map Mask and CRTC start address that Mode X uses, the DAC, and a 70 Hz
-     retrace.
+     retrace (one that passes while the program works between two of the game's reads
+     is shown at the next read, so a wait of 15 retraces takes 0.2 s: `vga_was_away`).
    - `host.c`: SDL2 window, keyboard and mouse, scripted input for headless
      runs; the game runs on its own thread with a 256 MB stack.
    - `dispatch.c`: calls through addresses known only at run time, by linear
