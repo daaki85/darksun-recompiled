@@ -89,7 +89,9 @@ static int loader_said_busy(const char *log, long from)
     size_t n = fread(buf, 1, sizeof buf - 1, f);
     fclose(f);
     buf[n] = 0;
-    return strstr(buf, "is already started or followed by") || strstr(buf, "though the Loader that started it has closed");
+    return strstr(buf, "is already started or followed by") || strstr(buf, "though the Loader that started it has closed")
+           || strstr(buf, "Only one program can do that at a time")      /* (a Loader that runs: launch.py's busy_line) */
+           || strstr(buf, "since, is still running (process");            /* (another mod folder's game: folderlock.py's _running) */
 }
 
 static void tell_game_busy(const GameDesc *og, const char *log)

@@ -2,7 +2,7 @@
 
 What changed, newest first. The dates are the commits'.
 
-## 0.3.8 alpha (unreleased; for Obsidian Edition 3.0.8)
+## 0.3.8 alpha (1 January 2027; for Obsidian Edition 3.0.8)
 
 **What is new in Obsidian Edition 3.0.8 works here too** (with the mod). Proficiencies for gladiators, rangers, thieves, fighters and psionicists; kits and
 weapon specs for the people you fight; a half-giant Brute with a great axe or a great sword in each hand; a check of Strong Draw for every arrow; the
@@ -11,6 +11,10 @@ notes](https://github.com/daaki85/darksun-obsidian-edition/releases/tag/v3.0.8) 
 `entries/ds1o-7d3f414a`, `ds1o-79b9c751`, `ds1o-5ce47e83`, `ds1o-76da2b1c`, `ds1o-39689f12`, `ds1o-0cf70485`, `ds1o-8f4b37ce` and `ds1o-2e2c189c`, and for the sequel
 `ds2o-78513924`, `ds2o-8ebb0700`, `ds2o-4fbce964`, `ds2o-312868ca`, `ds2o-0c79a9db`, `ds2o-e7cf71a3` and `ds2o-b4ec1cc1`. Strong Draw,
 the kits, the Brute and the creatures were played at 1920x1080.
+
+**A game started twice is told as that** (the mod's issue 2068). With a game of the same mod folder open, a second start could say that the mod's Loader had
+stopped with an error, or blame its Python. It says "A game is already running" now. **Dev**: `loader_said_busy` in `runtime/loader_start.c`, `LoaderBusy` in
+`tests/unit/test_mod_contract.py`.
 
 **Docs, after Codex's review of the guides** (the mod's issue 2058). START-HERE.txt and the guide say to copy the data folder too, if you use RecompLauncher
 or `--data`, because the saves are in it. START-HERE.txt sends you to the mod's SAVES.md for the files to copy by hand, and no longer asks for both games
