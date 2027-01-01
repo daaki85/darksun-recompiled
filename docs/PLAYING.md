@@ -39,9 +39,9 @@ Two other guides: [translating the games](https://github.com/daaki85/darksun-rec
 
 ## What you need
 
-- **The games from GOG**, installed or [only downloaded](#playing-without-installing-the-games): *Dark Sun: Shattered Lands*, *Dark Sun:
-  Wake of the Ravager* or both. With the Obsidian Edition you need both, whichever one you play
-  ([why](#the-obsidian-edition-needs-both-games)).
+- **The game you want to play, from GOG**, installed or [only downloaded](#playing-without-installing-the-games): *Dark Sun: Shattered
+  Lands* or *Dark Sun: Wake of the Ravager*. With the Obsidian Edition you need the other one too. [Any copy of that one will
+  do](#the-obsidian-edition-needs-both-games): GOG's, Steam's or the original disc's.
 - **Windows 10 or 11, 64-bit**, or [Linux on an x86-64 PC](#installing-on-linux). There is no macOS build.
 - **A mouse**, or [a game controller](#with-a-controller). The games are played with the mouse and a few keys.
 - **Disk space.** Where the program is, about 150 MB for both games and the party transfer. To play both games with the mod too, you need
@@ -54,8 +54,8 @@ Two other guides: [translating the games](https://github.com/daaki85/darksun-rec
 Five steps. (On Linux, follow [Installing on Linux](#installing-on-linux) instead.) The pictures show Windows 11. On Windows 10 the same
 windows look a little different.
 
-**1. Install the games.** Install *Dark Sun: Shattered Lands* and *Wake of the Ravager* from GOG, as you would to play them
-in DOSBox. The Obsidian Edition needs **both**. Without the mod, one is enough. Then make [your
+**1. Install the games.** Install the game you want to play from GOG, as you would to play it in DOSBox. The Obsidian Edition needs
+**both** games, but the other one can be [any copy](#the-obsidian-edition-needs-both-games). Without the mod, one is enough. Then make [your
 backup](#before-you-play). If you can't or don't want to install them, [GOG's installers are
 enough](#playing-without-installing-the-games).
 
@@ -855,8 +855,9 @@ Most players need nothing more. The special cases:
 
 - Close the old version first. While it plays, or one of its files is being written, a message asks you to close it.
 - If you have several other versions, a list asks which one is yours. It shows each folder with its version and, if its files tell, when you
-  last played it. The program copies or starts only the one you pick, and doesn't ask about the others again. If you picked the wrong one,
-  delete `carried-over.txt` in the new folder and start again. The other one's files are then put beside those that are there.
+  last played it. The program copies or starts only the one you pick, and doesn't ask about the others again.
+- If you picked the wrong one, delete `carried-over.txt` in the new mod folder, start again and choose the right one. The files that are in the new folder
+  already stay, and those that differ are put beside them.
 - If the area editor was cut off before you saved a map, that map isn't copied. The question tells you about it. Open the old
   version's area editor once more, and it offers you the map.
 - If you were testing a map from the old version's area editor and the test was cut short, the old version starts once more
@@ -866,8 +867,8 @@ Most players need nothing more. The special cases:
 
 - A file that is already in the new folder is never replaced. If the old folder has a different file of the same name, the old
   file is put beside the new one, with `Older version -` before its name.
-- That can happen to your options, if you opened the new version before you brought them over. To use the old ones, close the mod and rename
-  them to `settings.json`.
+- That can happen to your options, if you opened the new version before you brought them over. You then have two files. To use the old options, close the
+  mod, move the new `settings.json` somewhere safe and rename `Older version - settings.json` to `settings.json`.
 - An area map that is put beside another also gets `.kept` after its name, so that the mod doesn't load both. To use it, take that off and give
   the map another name.
 - If the new folder already has named saves, all the named saves from the old folder get `Older version -` before their
@@ -886,9 +887,9 @@ Most players need nothing more. The special cases:
 
 **Afterwards**
 
-- If you go back to the old version for a while and then return to the new one, everything new in it is copied too. Only the Journal's new
-  entries stay apart. They go into a file beside the new Journal, `Older version - journal.jsonl`, and don't show in the game. The
-  two can't be joined, because both number their entries and your saves hold the numbers.
+- If you play the old version again for a while, the new one copies what has changed there when you return. Only the old Journal's new entries
+  stay apart. They are in the file `Older version - journal.jsonl`, beside the new Journal, and the game doesn't show them. The two Journals
+  can't be joined, because each one numbers its entries and your saves use those numbers.
 - What isn't copied either: the old version's crash reports, its logs, and any of the program's files that you changed.
 
 #### Staying with the old version
