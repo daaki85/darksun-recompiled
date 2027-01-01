@@ -4,8 +4,8 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
-**A psionicist's Flesh Armor goes by the roll of its power check** (with the Obsidian Edition, both games): AC 9 to 2, as everyone else's. The mod's new helpers have their
-entry lists. **Dev**: `entries/ds1o-f6abf123`, `entries/ds2o-f9ac5e81`. Played at 1920x1080 in both games.
+**Docs: which key stops the animations.** F6, with the mod in both games and in Wake of the Ravager without it. Shattered Lands without the mod has them on A,
+since its F6 only draws the view again, as in the original (issue 549). The villagers at work never stop, in the original too.
 
 **A Mind Warrior picks 1 psionic power at each new level and has its full PSP** (with the Obsidian Edition, both games). On the wide creation board a new one
 picks 9 in Shattered Lands and 13 in Wake of the Ravager, and the PSIONICS button is marked done after the last. **Dev**: `entries/ds1o-d43acb0a`, `entries/ds2o-6c8d4f8d`;
@@ -16,6 +16,9 @@ picks 9 in Shattered Lands and 13 in Wake of the Ravager, and the PSIONICS butto
 
 **The lotulis and the double spear are two different weapons** (with the Obsidian Edition), in both games: the double spear's extra attack and twirl, and
 the lotulis' parry. The mod's new helpers have their entry lists. **Dev**: `entries/ds1o-9511554e` and `ds2o-c74ec3f8`. Played at 1920x1080.
+
+**A psionicist's Flesh Armor goes by the roll of its power check** (with the Obsidian Edition, both games): AC 9 to 2, as everyone else's. The mod's new helpers have their
+entry lists. **Dev**: `entries/ds1o-f6abf123`, `entries/ds2o-f9ac5e81`. Played at 1920x1080 in both games.
 
 **Thieves learn from spellbooks in Wake of the Ravager** (with the Obsidian Edition). The mod's new helper has its entry list. **Dev**: `entries/ds2o-a15e9d0c`.
 Played at 1920x1080.
