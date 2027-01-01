@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**A fight no longer stands still on an arrow** (Shattered Lands with the Obsidian Edition, the wide screen). With the combat log open, an arrow, a thrown
+weapon or a spell shot at someone far off could hang in the air, and the fight with it, for as long as the pointer rested at the edge of the window or the map
+was held with the wheel. It lands now. In Wake of the Ravager it only lost its way for a step. **Dev**: `scroll_centre` in `runtime/wide.c`;
+`tests/wide_rim_aim.c`. Played in both games at 1920x1080.
+
 **The lotulis and the double spear are two different weapons** (with the Obsidian Edition), in both games: the double spear's extra attack and twirl, and
 the lotulis' parry. The mod's new helpers have their entry lists. **Dev**: `entries/ds1o-9511554e` and `ds2o-c74ec3f8`. Played at 1920x1080.
 
