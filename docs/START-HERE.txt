@@ -14,15 +14,14 @@ them after that.
 1. Install Dark Sun: Shattered Lands, Wake of the Ravager or both from GOG.
    To play with the Obsidian Edition mod you need both, whichever one you
    play. The mod is in this folder already (obsidian-edition), with
-   everything it needs. (In a test build without that folder, put this
-   folder inside the mod's folder, the one with "Start Obsidian
-   Edition.bat".)
+   everything it needs.
 
 2. Double-click dsun.exe. Windows may say "Windows protected your PC". That
    means only that the program is not signed by a known publisher. Click
    More info, then Run anyway. If an antivirus program names a threat, that
    is something else: don't override it, and report it with the version, the
    antivirus program and the alert's exact name.
+   On Linux, run ./dsun in this folder instead. There is no such warning.
 
 3. A window opens with one button for each choice. Click one, or press its
    number and then Return. Escape closes the window.
@@ -42,8 +41,10 @@ them after that.
      only downloaded GOG's installer, click Pick installer instead: the
      program takes the game out of it, without running it, and puts it in a
      new folder inside the one you choose.
-   - "Needs" the other game too: click it, answer Yes and choose the other
-     game's folder. A GOG, Steam or original disc copy will do.
+   - "Needs" the other game too: click it, then Pick folder or Pick
+     installer, as above, for the other game. A GOG, Steam or original disc
+     copy will do.
+   - The program's version is at the foot of this window.
 
 4. The first time you start a game, a box asks about building it. Click
    Build it and wait a few minutes: then the game starts. Next time it

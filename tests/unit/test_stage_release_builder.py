@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-FILES = ('README.md', 'docs/PLAYING.md', 'LICENSE', 'third_party/nuked-opl3/LICENSE', 'third_party/licenses/SDL2.txt',
+FILES = ('README.md', 'docs/PLAYING.md', 'docs/START-HERE.txt', 'LICENSE', 'third_party/nuked-opl3/LICENSE', 'third_party/licenses/SDL2.txt',
          'third_party/licenses/stb_vorbis.txt', 'third_party/spleen/LICENSE',
          'tools/build_game.py', 'tools/lift.py', 'tools/proto/sketch.py', 'tools/build_all.sh',
          'packaging/version.txt', 'runtime/runtime.h', 'runtime/dsmodule.h', 'runtime/module_fast.h', 'runtime/code_names.h', 'runtime/module_stubs.c',
@@ -65,6 +65,8 @@ class StageReleaseBuilder(unittest.TestCase):
         self.assertEqual(self.staged('entries'), ['ds1/misses.txt', 'ds1o-0123abcd/carry.txt',
                                                   'ds1o-0123abcd/inside.txt', 'ds1o-0123abcd/misses.txt'])
         self.assertEqual(self.staged('third_party/pcrecomp/tools'), ['disasm/decode16.py', 'lift/lift16.py'])
+        for name in ('README.md', 'PLAYING.md', 'START-HERE.txt', 'LICENSE.txt'):   # (the player's documents, at the top)
+            self.assertTrue((self.out / name).is_file(), name)
 
     def test_a_git_that_refuses_the_checkout_fails(self):
         self.track(*FILES)

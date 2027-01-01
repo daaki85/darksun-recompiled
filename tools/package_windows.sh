@@ -20,8 +20,7 @@ OUT=build/package/windows
 rm -rf "$OUT" && mkdir -p "$OUT"
 cp build/win/dsun.exe "$OUT/"
 cp /usr/x86_64-w64-mingw32/bin/SDL2.dll "$OUT/"
-sh tools/stage_release_docs.sh "$OUT"   # README.md, PLAYING.md (the players' how-to), LICENSE.txt
-cp docs/START-HERE.txt "$OUT/START-HERE.txt"    # how to start each game
+sh tools/stage_release_docs.sh "$OUT"   # README.md, PLAYING.md (the players' how-to), START-HERE.txt, LICENSE.txt
 cp third_party/nuked-opl3/LICENSE "$OUT/LICENSE-nuked-opl3.txt"
 cp third_party/licenses/SDL2.txt "$OUT/LICENSE-SDL2.txt"
 cp third_party/licenses/stb_vorbis.txt "$OUT/LICENSE-stb_vorbis.txt"

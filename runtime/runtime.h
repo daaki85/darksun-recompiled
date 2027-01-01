@@ -114,6 +114,7 @@ typedef struct { const char *label, *note; int mod, state; } PickEntry;
  * NEWER: its number once known, never waiting; OPEN: its page in the browser, 0 when none opened; STOP: no such line from now on. */
 typedef struct { const char *(*newer)(void); int (*open)(void); void (*stop)(void); int shown; } PickNews;
 extern PickNews *g_pick_news;                 /* picker.c */
+extern const char *g_release_version;         /* picker.c: this program's number, for the picker's foot; NULL: none is shown */
 typedef struct BuildMeter BuildMeter;
 BuildMeter *meter_open(const char *game, int mod);
 BuildMeter *meter_open_unpacking(const char *game);     /* the same window while GAME's files come out of an installer */
