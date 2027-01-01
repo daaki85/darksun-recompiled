@@ -47,7 +47,7 @@ env:
   # The release's tag, which the README and the guide in its downloads link to (tools/stage_release_docs.sh); else empty
   DOCS_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag || '' }}
   # The mod commit the suite plays (empty: obsidian-edition's newest with saved lists, tools/ci_mod.sh).
-  CI_MOD_COMMIT: 'c08ea0731d3ea516d294a149ac2841b64e587e43'
+  CI_MOD_COMMIT: '595864f30bf95327d3ddebb904a442b71321b704'
 jobs:
   # A release goes first: the other runs of this workflow (pull requests' checks, main's) are
   # cancelled while it builds, and give-back starts them again once it is done.
