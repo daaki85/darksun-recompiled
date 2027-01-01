@@ -1399,6 +1399,14 @@ static int has_saves_to_put_back(const char *root)
     return !stat(any_case(at, strlen(root)), &st);
 }
 
+static void tell_to_finish(const OlderMod *it, const GameDesc *g, int asked)      /* IT has some, and starts now */
+{
+    char body[400];
+    snprintf(body, sizeof body, "You were testing a map in %s and the test was cut short, so your own saves aren't back yet. %s starts now and puts them back.\n"
+             "* Then close it, start this program again and choose once more.", it->version, it->version);
+    tell_player(!asked, g, "The old version has to finish first", body, NULL);
+}
+
 /* What is the player's in the mod IT copied to TO, where ROOT, the program's own, runs (tools/carry_mod.py): NULL, and it is; or the
  * mod's folder to start in its place, "" for none. The N mods OTHERS, which the player didn't pick, are noted with it, so that
  * they aren't asked about again. ASKED: there was a window to ask in. WHOLE: all is copied. The last one is copied though it is noted: it was played since.
@@ -1423,9 +1431,9 @@ static const char *carry_older_mod(const OlderMod *it, const OlderMod *others, i
     if (fresh) args[k++] = "--fresh";
     else if (before) args[k++] = "--again";
     args[k] = args[k + 1] = NULL;
-    int failed = fresh && has_saves_to_put_back(it->at) ? 3 : run_loader_tool("carry_mod.py", args);
+    int failed = run_loader_tool("carry_mod.py", args);
     *whole = 0;
-    if (fresh && failed != 3) {                      /* (not noted: they play all the same, and the next start asks again) */
+    if (fresh) {                      /* (not noted: they play all the same, and the next start asks again) */
         *whole = !failed;
         return NULL;
     }
@@ -1443,9 +1451,7 @@ static const char *carry_older_mod(const OlderMod *it, const OlderMod *others, i
     }
     if ((*whole = !failed || (!before && is_noted(note, it->at, it->version)))) return NULL;    /* (or it was stopped after its last step: the next start won't ask) */
     if (failed == 3) {                               /* (the older one's own saves are still to be put back: #396) */
-        snprintf(body, sizeof body, "You were testing a map in %s and the test was cut short, so your own saves aren't back yet. %s starts now and puts them back.\n"
-                 "* Then close it, start this program again and choose once more.", it->version, it->version);
-        tell_player(!asked, g, "The old version has to finish first", body, NULL);
+        tell_to_finish(it, g, asked);
         return it->at;
     }
     if (failed == 4) {
@@ -1582,7 +1588,7 @@ static const char *settle_older_mod(const char *root, const GameDesc *g, int *fa
     const OlderMod *it = &found[fresh ? 0 : which];
     /* (played without a data folder: it is this very one, and with one it can't run where it is) */
     int here = g_have_data && came_with(it->at);
-    const char *first = own ? "This program came with" : again ? "You last played" : "The newest one here is";
+    const char *which_is = own ? "This program came with" : again ? "You last played" : "The newest one here is";
     if (has_things(to, NULL)) snprintf(kept, sizeof kept, "* What is already in %s stays. If both have a file, the copy gets \"Older version\" before its name.\n", ours);
     else if (both_have(it->at, to, "settings.json")) snprintf(kept, sizeof kept, "* %s has options already, and those stay. The old ones are kept beside them.\n", ours);
     if (is_noted(note, it->at, it->version) && both_have(it->at, to, "Journal/journal.jsonl"))    /* (played again since: each Journal numbers its lines, and the saves have the numbers) */
@@ -1592,12 +1598,12 @@ static const char *settle_older_mod(const char *root, const GameDesc *g, int *fa
     if (it->same) snprintf(body, sizeof body, "%s Obsidian Edition %s. You also have it in another folder, with a Journal or saves in it.\n"
              "* Copy: your options, Journal, named saves and maps in that folder are copied first.\n"
              "* Start fresh: this one starts with nothing copied.\n%s%s"
-             "* That folder stays as it is. It is %.300s.", first, ours, here ? "" : "* Other one: that one starts, now and next time.\n", kept, it->at);
+             "* That folder stays as it is. It is %.300s.", which_is, ours, here ? "" : "* Other one: that one starts, now and next time.\n", kept, it->at);
     else snprintf(body, sizeof body, "%s Obsidian Edition %s. You %s %s.\n"
              "* New version: your options, Journal, named saves and maps are copied first.\n%s"
              "* Start fresh: %s starts with nothing copied.\n"
              "* Old version: %s starts, now and next time.\n"
-             "* The old folder stays as it is. A game saved in %s may not load in %s.", first, ours, it->last ? "last played" : "also have", it->version, kept, ours, it->version, ours, it->version);
+             "* The old folder stays as it is. A game saved in %s may not load in %s.", which_is, ours, it->last ? "last played" : "also have", it->version, kept, ours, it->version, ours, it->version);
     const char *labels[4] = { it->same ? "Copy" : "New version", "Start fresh" };      /* (the buttons' letters have no figures) */
     int k = 2, c = 1;
     if (!here) labels[k++] = it->same ? "Other one" : "Old version";
@@ -1608,11 +1614,15 @@ static const char *settle_older_mod(const char *root, const GameDesc *g, int *fa
         fresh = c == 1;
     }
     if (c == k - 1) return NULL;
-    /* (all of them are noted, copied or not: one that has saves of the player's to put back, whichever was picked, has to start before that) */
-    if (asked && (fresh || c == 0)) for (int i = 0; i < n; i++) if (has_saves_to_put_back(found[i].at)) { it = &found[i]; break; }
+    /* (one that has saves of the player's to put back starts before anything is copied or noted, whichever was picked and whatever the answer: the
+     * game's folder has a map's test's saves until then. An Old version that is that one itself starts anyway) */
+    const OlderMod *first = NULL;
+    for (int i = 0; i < n && asked && !first; i++) if (has_saves_to_put_back(found[i].at) && !(c == 2 && &found[i] == it)) first = &found[i];
+    if (first) it = first;
     here = g_have_data && came_with(it->at);
     /* (the program's own, played where it runs, is started as that) */
     snprintf(start, sizeof start, "%.1299s", here || (g_have_data && same_place(it->at, mod_home())) ? bundled_mod() : it->at);
+    if (first) { tell_to_finish(it, g, 1); return start; }
     if (c == 2) { remember_last(start, over); return start; }
     int whole;
     const char *instead = carry_older_mod(it, found, asked ? n : 0, root, to, note, g, c >= 0, fresh, &whole);    /* (nobody to ask: the others are asked about yet) */

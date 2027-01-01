@@ -271,9 +271,10 @@ class ModBeside(unittest.TestCase):
     @unittest.skipUnless(shutil.which('Xvfb') and shutil.which('xdotool'), 'needs Xvfb and xdotool')
     def test_start_fresh_waits_for_saves_an_old_one_has_to_put_back(self):
         """A map's test was cut short there: the game's folder has the test's saves, and the player's are in the old mod's."""
-        # (in the list, and in the box after it with another one picked; New version there too: it notes them all as well)
+        # (in the list, and in the box after it with another one picked; its New version and Old version too)
         for keys in ([('[list] Start fresh', ['Return'])], [('[list] ', ['Left', 'Return']), ('] Start fresh', ['Return'])],
-                     [('[list] ', ['Return']), ('] New version', ['Return'])]):
+                     [('[list] ', ['Return']), ('] New version', ['Return'])],
+                     [('[list] ', ['Left', 'Left', 'Return']), ('] Old version', ['Return'])]):
             campaign, tried, copy, own = self.several()
             (tried / 'area-test-saves').mkdir(exist_ok=True)
             (tried / 'area-test-saves/saves.json').write_text('{}')
@@ -283,9 +284,25 @@ class ModBeside(unittest.TestCase):
             self.assertIn(keys[-1][0] + '\n', log)
             self.assertIn('[say] The old version has to finish first', log)
             self.assertFalse((own / 'called.json').exists() or (campaign / 'called.json').exists())
+            self.assertEqual(self.last(), [])
             self.assertEqual((self.here(own), (own / 'carried-over.txt').read_text() if (own / 'carried-over.txt').exists() else ''), ({}, ''))
             (self.program / 'dsun.ini').unlink()
             for root in (campaign, tried, copy, own):
+                shutil.rmtree(root)
+
+    @unittest.skipUnless(shutil.which('Xvfb') and shutil.which('xdotool'), 'needs Xvfb and xdotool')
+    def test_copy_waits_for_them_too(self):
+        """Of the same version in another folder: its Copy and Start fresh."""
+        for keys, said in ((['Return'], '] Copy'), (['Left', 'Return'], '] Start fresh')):
+            own = self.version('3.0.0', 'darksun-recompiled', 'obsidian-edition', source=True)
+            other = self.version('3.0.0', ZIP + '3.0.0', files={**MINE, 'area-test-saves/saves.json': '{}'})
+            self.pick(pick=3)
+            self.last('mod=own')
+            log = self.in_a_window(other, [('[picker] up', ['Return']), (f'is in {other}', keys), (said, ['Return'])])
+            self.assertIn('[say] The old version has to finish first', log)
+            self.assertFalse((own / 'called.json').exists())
+            (self.program / 'dsun.ini').unlink()
+            for root in (own, other):
                 shutil.rmtree(root)
 
     def test_with_nobody_to_say_which_the_others_are_asked_about_yet(self):
