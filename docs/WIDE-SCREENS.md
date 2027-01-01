@@ -23,7 +23,7 @@ both games (`runtime/wide.c`, `wide_present`):
 | Presentation | When | Where |
 |---|---|---|
 | Wide map | screen word 1 (SL DS:0BC9h, Ravager DS:0DABh) and a ready wide picture | [Shattered Lands](SHATTERED-LANDS-WIDE.md), [Ravager](RAVAGER-WIDE-MAP.md) |
-| Own wide layout | screen word 2, top window a conversation (3007/3008, 12500/12501), the inventory or shop (13500) or the item box over it (15502); the inventory at the main menu too (CREATE CHARACTERS, then VIEW CHARACTER's bag), where the game's word is 0 (`wide_screen_word`) | `runtime/wide_screens.c` |
+| The screen's wide layout | screen word 2, top window a conversation (3007/3008, 12500/12501), the inventory or shop (13500) or the item box over it (15502); the inventory at the main menu too (CREATE CHARACTERS, then VIEW CHARACTER's bag), where the game's word is 0 (`wide_screen_word`) | `runtime/wide_screens.c` |
 | Window layer | screen word 2, any other window stack | `runtime/wide_windows.c` |
 | Creation with its information panel | screen word 0, a creation window up (SL 3011–3013, Ravager 19503–19505), and the Obsidian Loader's index | `runtime/wide_creation.c` |
 | Whole picture at 5× | anything else: title, intro, main menu, character creation in a stock game, cut scenes, a load in progress, a map flip whose wide draw was abandoned | `wide_present` |
@@ -53,7 +53,7 @@ a draw or an erase. Both leave the display page clean.
 
 The destination is at DS:A137h in Shattered Lands and DS:A10Dh in Wake of the Ravager.
 The tip is four bytes earlier. The game records the destination eight bytes later when it
-finishes. The host keeps the colours and mask from one completed call. When the game clips
+finishes. The host keeps the colors and mask from one completed call. When the game clips
 a frame at the edge, the same sprite and frame can supply the clipped pixels from its previous
 draw. A move into the margin before the first draw gets a small outlined arrow.
 
@@ -71,7 +71,7 @@ a point held at its edge doesn't go on scrolling. A move over the title bar or a
 same point, unless the window is being dragged or a button is held from the game. The black bars
 and the title bar show the system pointer. The mouse's window place is posted again after a
 resize. It is also posted after the game sets its own point (INT 33h function 04, the inventory
-centring it as it opens), once the mouse has been seen over the window. A scripted point
+centering it as it opens), once the mouse has been seen over the window. A scripted point
 (`--input move=`) is left to the script (`runtime/host.c`, `hand_move`). The tools that check all this are in [POINTER-TESTS.md](POINTER-TESTS.md).
 
 ## The inventory and shop board
@@ -83,7 +83,7 @@ from its lists (`runtime/shop_shelf.c`). The game draws an item box a picture be
 window, so the board is taken from the newest of the last few pictures without the box.
 
 - **The item box** (15502) is drawn on a parchment docked where the character sheet is. It shows the
-  box's picture, its name, its lines as labelled rows (Value, Weapon, Hands, Material, Hit,
+  box's picture, its name, its lines as labeled rows (Value, Weapon, Hands, Material, Hit,
   Small / Large or Damage) and, after INFO, who can use it. Under them come the Loader's rows of what the item does
   (saving throws, ability scores, its spell; hidden while INFO is up). The program finds them by the item itself, whose
   number is the box routine's own argument as it prints the first line (`read_box_item`), so two items of one name have
@@ -103,7 +103,7 @@ window, so the board is taken from the newest of the last few pictures without t
 - **The message bar** is eight of the game's dots shorter than the game's, to end before the sheet. A message that reaches the dots left out ("CANNOT USE TWO HEAVY
   WEAPONS") gives up dots between its words instead, the widest gap first (`runtime/message_bar.h`).
 - **Under the message bar**, with the Obsidian Edition: each member's classes in white (a priest's
-  class, cleric, druid or ranger, in its sphere's colour as the game's VIEW CHARACTER screen writes
+  class, cleric, druid or ranger, in its sphere's color as the game's VIEW CHARACTER screen writes
   it, with no "(water)" after it), then the kits in gold. A kit line too long for its row keeps
   each kit's name and drops what follows its comma, then breaks between kits onto a second row
   (the lines drawn closer, so the second row clears the purse's frame), and only then is written
@@ -136,8 +136,8 @@ interface's 5× in its stock place: guest (x, y) at canvas (160 + 5x, 40 + 5y), 
 as the HUD on the wide map, over the last wide map picture at half brightness (black when there is
 none, as after a load). One mouse transform serves the whole stack, so every click, drag and
 slider reaches the game where it did. The game's window list, its party and creation sheets and its
-shop lists may lie below the video memory or in upper memory (C000h to FFFFh), where 0.2.3's big
-blocks moved (`runtime/guest_data.h`): every read of them takes both.
+shop lists may lie below the video memory or in upper memory (C000h to FFFFh), where the game's big
+blocks are (`runtime/guest_data.h`): every read of them must take both.
 
 Windows are not all rectangles: the menu's stone has spikes, the overhead map's frame has cut
 corners, the question boxes cast a drop shadow. `window_mask` starts from each window's box grown
@@ -152,7 +152,7 @@ The Obsidian Edition's game menu (10500, 304×184 at 8,8) covers the game's HUD,
 like the map (`over_hud`), and so is the map the menu puts back where its button on the map was (`before_map`). The
 options (16500) take the menu's place in the window list with the menu still drawn under them: its box is kept while they are up (`menu_box`).
 
-### Shattered Lands' own colors in the sequel's windows (2026-12-29)
+### Shattered Lands' colors in the sequel's windows (2026-12-29)
 
 The Loader puts Shattered Lands' windows, buttons, portraits and item pictures into its copy of the sequel's `RESOURCE.GFF`, in the nearest of the
 sequel's 256 colors. Its `OWNSCRN.DAT` holds the colors they had at home, frame by frame, and the wide view shows those (`runtime/own_colors.c`;
@@ -162,9 +162,9 @@ sequel's 256 colors. Its `OWNSCRN.DAT` holds the colors they had at home, frame 
   (`runtime/ravager_blit.c`) sets the marks just before the game draws the frame itself, and a copy inside video memory takes them along. A mark
   counts only while its dot still has that number, so letters and boxes drawn over it need no care.
 - A framed window (the game menu, View Character, Use) is drawn into a part of another place: the game's table of drawing places has bit 40h at
-  +C04h there, and the handle of the whole place where a page would be. The first version missed these.
+  +C04h there, and the handle of the whole place where a page would be.
 - `own_ink` answers for a dot of the screen. What stands there now decides, also when it has no own color; a picture kept from before has its own
-  answer (`own_ink_in`), or finds its number among the dot's last six. The other way round, a menu had red specks out of an older window.
+  answer (`own_ink_in`), or finds its number among the dot's last six. Asked the other way round, a menu gets specks out of an older window.
 - Pictures the program decodes itself (the boards, the parchment, the talk slab) ask `own_art_ink`.
 - Colors that are no area's (a film's, the title picture's) show nothing of this (painted colors do, [below](#any-picture-in-more-colors-2026-12-30)): the numbers no area changes are then too far from a plain fade.
 
@@ -179,12 +179,11 @@ frames that shine, each known by the CRC-32 of its size and numbers, their shini
 - **Kinds**: a dot's way, place along the item and number underneath make its kind. All the icons of a game have about 5,400 kinds, and there is
   room for 16,384. A kind's color is worked out once a picture, from the area's palette as it is then, so a fade takes the shine along.
 - **In the windows** a kind is one more color after the own ones (`SHINE_FIRST`), beside the live screen's dots like
-  [the sequel's own colors](#shattered-lands-own-colors-in-the-sequels-windows-2026-12-29). **On the map** a dot's mark has the kind and the number
+  [Shattered Lands' colors in the sequel](#shattered-lands-colors-in-the-sequels-windows-2026-12-29). **On the map** a dot's mark has the kind and the number
   under it: the night darkens the steel, not the shine.
 - **A shine lasts as long as its picture** (30 December 2026). A dot is marked just before the game draws its frame, and any other write to it
   wipes the shine. A picture the program keeps (the inventory under an item's box, the pages of a shop) keeps its dots' marks beside it (`own_keep`,
-  `own_ink_in`). At first a shine held while the dot had the same *number*, and each dot's last few were remembered: an item that had stood there left
-  its shine on an empty slot, a cloak or the stone, on every dot with a number of its own, and one carried on the pointer on all it passed over.
+  `own_ink_in`). The same *number* at a dot is not enough to keep a shine: an item that stood there before would leave its shine on what comes after.
 - **Both games** draw every frame through the same routine (Shattered Lands' at load+FF2Ah). `tools/lift.py` has it call `mark_blit` first there
   too; the drawing itself stays the game's.
 - A figure has a record for each thing that shines on it. The Loader adds those of a figure dressed anew while the game runs, and the program looks
@@ -202,7 +201,7 @@ size and numbers, and red, green and blue for each dot. All 0 leaves a dot as it
   has up to 3,900 of them, all of a game's about 190,000. With every place taken, a dot gets the nearest color there is.
   A dot's ink names its place, so the window layer moves, covers and clears it like any other dot.
 - A color is as painted, whatever the area's palette is. It follows a fade the way
-  [the sequel's own colors](#shattered-lands-own-colors-in-the-sequels-windows-2026-12-29) do.
+  [Shattered Lands' colors in the sequel](#shattered-lands-colors-in-the-sequels-windows-2026-12-29) do.
 
 `DS_WIDE_PAINT=0` turns it off. `tests/paints.c`.
 
@@ -238,9 +237,8 @@ its `playtest/colortest.py` paints every picture in a rainbow to try it.
 
 CHOOSE A SPELL (17500), the psionic powers (17501) and the dual-class choice (17502) are small
 windows of small icons. Over the map (a level-up) they are drawn as every other window is, at 5× in their
-stock place over the darkened map, whatever the map's zoom, and as creation draws them. Until 27 December
-2026 a lone one was drawn at up to 8×: too large, and with no pointer, since the window's pointer layer
-is made for 5× at most (`POINTER_SIDE`). `tests/wide_level_up.c` checks both.
+stock place over the darkened map, whatever the map's zoom, and as creation draws them. The window's pointer layer
+is made for 5× at most (`POINTER_SIDE`), so a larger window would have no pointer. Test: `tests/wide_level_up.c`.
 
 ## Character creation
 
@@ -274,9 +272,8 @@ is moved back up for the game (the pointer drawn where the mouse is).
 A new character's picks after DONE (its first spells, 17500; its psionic powers, 17501; a
 warrior's weapon specs, DSCLOG's 3021) are drawn as a level-up's over the map: at 5× in their stock
 place, over the darkened board as it was before the window opened. The window counts as up while
-it is anywhere in the game's window list, and for a quarter of a second after it leaves it: after each
-pick the game takes it out and puts it back at the end while it redraws it, and taken for closed then it
-was drawn small on the live board and the picture of the board behind it taken with it in. That picture
+it is anywhere in the game's window list, and for a quarter of a second after it leaves it, because after each
+pick the game takes it out and puts it back at the end while it redraws it. The picture of the board behind it
 is kept until a pick window has been gone 0.6 s. The window's outline is the one its first 0.4 s showed
 (the game repaints the box's cut corners beside the rollers after a pick). A window as wide as the screen and
 nearly as tall over the board that is not one of creation's (VIEW CHARACTER, 11500, after a
@@ -284,8 +281,7 @@ spellcaster's last pick, the board still in the list under it) ends the creation
 picture at 5×.
 
 **Only whole windows are shown.** The game opens, redraws and takes down a pick window in several
-steps, and each step reached the screen: the window small on the bright board, an empty dark board,
-pieces of the board inside the window. `show_window` now keeps the last whole picture of the window.
+steps, which would show as flashes. So `show_window` keeps the last whole picture of the window.
 A small change (4 in 100 of the window's dots or fewer) shows at once; a larger one waits until the
 picture has stood still for 0.1 s (0.25 s once the window is out of the game's list, 1 s at most);
 a picture that is mostly board is no window. The board darkens together with the first whole window
@@ -293,8 +289,8 @@ a picture that is mostly board is no window. The board darkens together with the
 (`wide_creation_published`), and stays up to 0.3 s until the next screen is drawn
 (`wide_creation_leaving`). Test: `tests/wide_pick_window.c`.
 
-**SPELLS under the parchment** (2026-12-13, both games with the mod; Daaki: the game's own windows,
-not new ones) picks a preserver's first spells before DONE, on the game's own CHOOSE A SPELL. The
+**SPELLS under the parchment** (both games with the mod) picks a preserver's first spells before DONE, on the game's
+CHOOSE A SPELL. The
 button shows once a preserver has spells due: as the helpers ask them at DONE, SL by preserver
 level 2, 4, or 4 and two of up to 2nd, the sequel 1 at 1st level and from 2nd four of 1st level,
 three of up to 2nd, two of up to 3rd and at 7th one of up to 4th, a Scholar one more 1st-level a
@@ -319,8 +315,8 @@ until it shows), out of sight, with a stone plate in the place of the three butt
 Tests `sl-mod-board-spells` and `wotr-mod-board-spells` (`creation_index = true`: the runner
 writes the index with the mod's `creationinfo`).
 
-**PSIONICS beside it** (2026-12-14, both games with the mod's helpers from mod pull request #819)
-picks a new character's psionic powers before DONE, on the game's own PICK A PSIONIC POWER (the
+**PSIONICS beside it** (both games with the mod)
+picks a new character's psionic powers before DONE, on the game's PICK A PSIONIC POWER (the
 level up's pop-up: SL's stub DS less 4Ch, its 57h; the sequel's DS less 30h, its 61h). The helper's
 header gets `BOARD_PSI` (+172) set around the call, and `BOARD_DISC` (+173: 0FFh a psionicist,
 else the panel's discipline): the pop-up then opens for one pick, leaves out powers known, and its
@@ -339,9 +335,8 @@ the power), the discipline button pressed for a psionicist until it shows, with 
 under it is drawn lit). A power never offered is skipped. Tests `sl-mod-board-psionics` (a 3rd-level psionicist's ten) and
 `wotr-mod-board-psionics` (a 7th-level psionicist's sixteen).
 
-**WEAPONS beside them** (2026-12-14, both games with the mod's helpers from mod pull request #821;
-Daaki: the game's own window) picks a warrior's (or a Battle Mage's, Crusader's, Mind Warrior's or
-Swashbuckler's) weapon specs before DONE, on the game's own weapon window (3021, the psionicists'
+**WEAPONS beside them** (both games with the mod) picks a warrior's (or a Battle Mage's, Crusader's, Mind Warrior's or
+Swashbuckler's) weapon specs before DONE, on the game's weapon window (3021, the psionicists'
 pop-up in weapon mode). The helper does the asking itself: `BOARD_WEAPONS`, whose offset is the
 header's +174 (in the helper's segment; its first bytes a JMP SHORT over `BOARD_WHO` and
 `BOARD_SPECS`), is called far with the member pushed and the game's DS. It clears the sheet's specs
@@ -353,26 +348,23 @@ then unless picks are left. The button shows once specs are due, as `LV_DUE` cou
 2, 3 from 6th level, 4 from 9th; a fighter or ranger 1; else one of those four kits 1), and only
 with a helper that has `BOARD_WEAPONS`; a new board clears `BOARD_WHO`, and so does another race,
 class, kit or sphere once picks were made (not while a pick window is up, so DONE keeps them; #207). The weapon window is bigger
-than the psionicists' and could not open while the creation screen held its pictures under
-DOSBox ("Failed to open window": why the helpers ask after DONE there); on Recompiled, whose far
-heap has room above 1 MB (#172), it opens from the board in both games, and again after a second
-press. The buttons shown are packed against the parchment's right edge, so one that isn't due leaves no gap (all
+than the psionicists' and can't open under DOSBox while the creation screen holds its pictures, which is why the helpers ask after DONE there.
+Here the far heap has room above 1 MB (#172), so it opens from the board in both games. The buttons shown are packed against the parchment's right edge, so one that isn't due leaves no gap (all
 three at STORE's size are wider than the parchment, so their row reaches left under DONE). Tests `sl-mod-board-weapons` (a 3rd-level gladiator's
 two) and `wotr-mod-board-weapons` (a 7th-level gladiator's three), each pressing WEAPONS twice and
 checking the sheet's spec bytes after DONE and that DONE opened no weapon window (`log_lacks`, a
 runner key for lines a log must not have).
 
-**While a pick button's window is up the game gets no key presses** (24 December 2026, both games). The window runs inside the
-board, so the board's and the character screens' own keys still counted: Escape left creation without the character, and E turned
+**While a pick button's window is up the game gets no key presses** (both games). The window runs inside the
+board, so the board's and the character screens' keys would still count: Escape would leave creation without the character, and E would turn
 the psionics window into the EFFECTS page with no way out. `runtime/host.c` asks `wide_creation_window` before it hands on a key
 that goes down (one that comes up always goes on, so none stays held). The windows after DONE are the game's own and keep the
 game's keys. A press beside any of these windows is taken by `wide_creation_press`: the picture maps it to the game's screen, where
-the board under the window has its DONE and EXIT, and a click on `WEAPONS`' place made the character inside the open spells window.
+the board under the window has its DONE and EXIT, and a click there must not reach them.
 
-**The pick buttons are carved as STORE and RECALL** (2026-12-14, Daaki: they looked a little
-different): each button's ends and face are STORE's own pixels from the live board (guest 88,185,
+**The pick buttons are carved as STORE and RECALL**: each button's ends and face are STORE's pixels from the live board (guest 88,185,
 52 x 15, its right outline column in SL included), and its word is a texel a pixel in the class
-buttons' capitals, two texels apart as STORE's letters are, in STORE's letters' own colours read
+buttons' capitals, two texels apart as STORE's letters are, in the colors of STORE's letters, read
 from the board (the light at 92,188 on a stroke's left and top edge, the middle tone at 92,189
 inside, the shadow at 97,188 a texel right of and below the strokes), so both games' buttons
 match their own STORE. Widths follow the words; the row ends at the parchment's right edge. The
@@ -389,18 +381,9 @@ every 50 ms. A stock game has no index, and its creation stays the whole picture
 ## The whole picture at 5×
 
 Screens with no map behind them show the stock 320×200 picture at a square 5× (1600×1000) in the
-middle, on the picture's own background: the colour of its four corners when they agree (the SSI
-logo's dark blue, the menu's black), else colour 0, the monitor's border. Clicks inside the
+middle, on the picture's own background: the color of its four corners when they agree (the SSI
+logo's dark blue, the menu's black), else color 0, the monitor's border. Clicks inside the
 picture reach the game; the margin takes none. The art is the original's; nothing new is drawn.
-
-## Checking
-
-`tests/wide_units.sh` builds and runs the wide view's C tests; CI runs it. Only the words of the item box need a game: they are
-read in its letters where `game/ds1` or `game/ds2` has them. `DS_WIDE_PROBE=1` logs every change of screen word and window stack
-(`[wide-probe] seconds screen=N n=count [id x,y wxh] ...`), the way to identify a new screen.
-`DS_WIDE_MEMDUMP=file` writes the guest's first megabyte (upper memory too) to file.N at each change the probe logs, and once a second as well with `DS_WIDE_MEMDUMP_EVERY=1` (for finding what a screen reads). `DS_WIDE_DUMP=file` writes, at each window-layer frame, the live picture (64,000 bytes), the map
-picture it is compared with (64,000 little-endian words, FFFEh HUD, FFFFh pointer), the mask
-(64,000 bytes) and the palette (256 ARGB words).
 
 ## The Loader's pages
 
@@ -452,3 +435,12 @@ The window waits for the game thread to pause at an interrupt poll before showin
 The window keeps publishing its status, with byte 39 set while paused. The Loader can still
 detect an unresponsive window without reporting a stopped game. Browsing and closing need
 no further communication with the Loader; an ask does.
+
+## Checking
+
+`tests/wide_units.sh` builds and runs the wide view's C tests; CI runs it. Only the words of the item box need a game: they are
+read in its letters where `game/ds1` or `game/ds2` has them. `DS_WIDE_PROBE=1` logs every change of screen word and window stack
+(`[wide-probe] seconds screen=N n=count [id x,y wxh] ...`), the way to identify a new screen.
+`DS_WIDE_MEMDUMP=file` writes the guest's first megabyte (upper memory too) to file.N at each change the probe logs, and once a second as well with `DS_WIDE_MEMDUMP_EVERY=1` (for finding what a screen reads). `DS_WIDE_DUMP=file` writes, at each window-layer frame, the live picture (64,000 bytes), the map
+picture it is compared with (64,000 little-endian words, FFFEh HUD, FFFFh pointer), the mask
+(64,000 bytes) and the palette (256 ARGB words).

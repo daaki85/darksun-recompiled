@@ -5,14 +5,14 @@
   "inputs": [
     {
       "id": "ds1",
-      "label": "Dark Sun: Shattered Lands — your game folder (the one with DSUN.EXE)",
+      "label": "Dark Sun: Shattered Lands. Your game's folder, the one with DSUN.EXE",
       "help": "GOG: the game's install folder (Dark Sun Shattered Lands, or Dark Sun). Steam: steamapps/common/Dungeons & Dragons Dark Sun Series/games/Dark Sun-ENG/GAME/DARKSUN.",
       "formats": [{ "type": "folder" }],
       "check": { "file": "DSUN.EXE" }
     },
     {
       "id": "ds2",
-      "label": "Dark Sun: Wake of the Ravager — your game folder (the one with DSUN.EXE)",
+      "label": "Dark Sun: Wake of the Ravager. Your game's folder, the one with DSUN.EXE",
       "help": "GOG: the game's install folder (Dark Sun Wake of the Ravager, or Dark Sun 2). Steam: steamapps/common/Dungeons & Dragons Dark Sun Series/games/Dark Sun 2/GAME/RAVAGER.",
       "formats": [{ "type": "folder" }],
       "check": { "file": "DSUN.EXE" }
@@ -65,7 +65,7 @@
     {
       "id": "saves",
       "label": "Saves",
-      "help": "Saves of both games. Those made with the Obsidian Edition are in folders of their own.",
+      "help": "Saves of both games. Those made with the Obsidian Edition are in separate folders.",
       "open": "saves"
     }
   ]
