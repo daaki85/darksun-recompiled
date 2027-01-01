@@ -412,6 +412,7 @@ int ask(int headless, const GameDesc *g, const char *text, const char *no)
  * line per tick in --progress-pipe mode. Keep the diagnostic for tell_player. */
 typedef struct {
     BuildMeter *meter;
+    const GameDesc *areas;       /* its HD-2D areas are made: the window opens with the first line of progress */
     int prepare;                 /* --prepare: progress lines as `progress <0-1> <text>`, the rest on stderr */
     char line[2048], error[768];
     size_t used;
@@ -448,11 +449,16 @@ static void consume(BuildOutput *b, const char *data, size_t size)
         b->line[b->used] = 0;
         if (b->prepare) {
             if (!prepare_progress(b->line) && *b->line) fprintf(stderr, "%s\n", b->line);
-        } else if (b->meter) meter_update(b->meter, b->line);
+        } else {
+            if (b->areas && !b->meter && strstr(b->line, "% | step ")) { b->meter = meter_open_areas(b->areas->title, b->areas->variant[0] != 0); b->areas = NULL; }
+            if (b->meter) meter_update(b->meter, b->line);
+        }
         if (!strncmp(b->line, "The build stopped: ", 19))
             SDL_strlcpy(b->error, b->line + 19, sizeof b->error);
         else if (!strncmp(b->line, "The unpacking stopped: ", 23))
             SDL_strlcpy(b->error, b->line + 23, sizeof b->error);
+        else if (!strncmp(b->line, "The HD-2D areas stopped: ", 25))
+            SDL_strlcpy(b->error, b->line + 25, sizeof b->error);
         else if (*b->error && *b->line && strncmp(b->line, "(The whole log", 14)) {
             SDL_strlcat(b->error, " ", sizeof b->error);
             SDL_strlcat(b->error, b->line, sizeof b->error);
@@ -758,41 +764,72 @@ const char *installer_game(const char *installer, const char **why)
     return code == 10 ? "ds1" : code == 11 ? "ds2" : NULL;
 }
 
-int unpack_installer(const GameDesc *g, const char *installer, const char *folder, char *why, size_t nwhy)
+/* One of the builder's tools with ARGS, its lines taken by B as they come: its exit code, or -1 if it didn't start. */
+static int piped_tool(BuildOutput *b, const char *tool, const char *const *args)
 {
     const char *root = builder_root();
-    BuildOutput b = {0};
-    int rc = -1;
-    snprintf(why, nwhy, "The unpacking stopped before the game's files were out.");
-    if (!root) return 0;
+    if (!root) return -1;
 #ifdef _WIN32
-    char cmd[6000], py[1400], from_q[PATH_ROOM + 8], to_q[1500];
+    char cmd[6000], py[1400], q[PATH_ROOM + 8];
     struct stat st;
     snprintf(py, sizeof py, "%spython\\python.exe", root);
-    win_quote(from_q, sizeof from_q, installer);
-    win_quote(to_q, sizeof to_q, folder);
-    int bundled = stat(py, &st) == 0;
-    int n = bundled ? snprintf(cmd, sizeof cmd, "\"%s\" -E -s \"%stools\\" UNPACK_TOOL "\" %s --into %s", py, root, from_q, to_q)
-                    : snprintf(cmd, sizeof cmd, "py -3 \"%stools\\" UNPACK_TOOL "\" %s --into %s", root, from_q, to_q);
-    if (n >= (int)sizeof cmd) return 0;
-    fprintf(stderr, "[main] unpacking: %s\n", cmd);
+    int n = stat(py, &st) == 0 ? snprintf(cmd, sizeof cmd, "\"%s\" -E -s \"%stools\\%s\"", py, root, tool)
+                               : snprintf(cmd, sizeof cmd, "py -3 \"%stools\\%s\"", root, tool);
+    for (int i = 0; args[i] && n < (int)sizeof cmd; i++) { win_quote(q, sizeof q, args[i]); n += snprintf(cmd + n, sizeof cmd - n, " %s", q); }
+    if (n >= (int)sizeof cmd) return -1;
+    fprintf(stderr, "[main] running: %s\n", cmd);
 #else
     char script[1600];
-    snprintf(script, sizeof script, "%stools/" UNPACK_TOOL, root);
+    snprintf(script, sizeof script, "%stools/%s", root, tool);
     int bundled, k = 0;
-    char *cmd[10];
+    char *cmd[24];
     cmd[k++] = (char *)builder_python(root, &bundled);
     if (bundled) { cmd[k++] = "-E"; cmd[k++] = "-s"; }
-    cmd[k++] = script; cmd[k++] = (char *)installer; cmd[k++] = "--into"; cmd[k++] = (char *)folder; cmd[k] = NULL;
-    fprintf(stderr, "[main] unpacking: %s into %s\n", installer, folder);
+    cmd[k++] = script;
+    for (int i = 0; args[i] && k < 23; i++) cmd[k++] = (char *)args[i];
+    cmd[k] = NULL;
+    fprintf(stderr, "[main] running:");
+    for (int i = 0; i < k; i++) fprintf(stderr, " %s", cmd[i]);
+    fputc('\n', stderr);
 #endif
     fflush(stderr);
+    return pipe_builder(b, cmd);
+}
+
+int unpack_installer(const GameDesc *g, const char *installer, const char *folder, char *why, size_t nwhy)
+{
+    const char *args[] = { installer, "--into", folder, NULL };
+    BuildOutput b = {0};
+    snprintf(why, nwhy, "The unpacking stopped before the game's files were out.");
+    if (!builder_root()) return 0;
     b.meter = meter_open_unpacking(g->title);
-    rc = pipe_builder(&b, cmd);
+    int rc = piped_tool(&b, UNPACK_TOOL, args);
     meter_close(b.meter);
     if (*b.error) snprintf(why, nwhy, "%s", b.error);
     fprintf(stderr, "[main] %s\n", rc == 0 ? "unpacked" : why);
     return rc == 0;
+}
+
+/* ---- the HD-2D view's areas (tools/hd2d/make_areas.py) ---- */
+void hd2d_areas(const GameDesc *g, const char *game_dir, const char *mod_dos, int headless)
+{
+    extern const char *g_hd2d_dir;
+    extern int hd2d_offered(void);
+    const char *wide = getenv("DS_WIDE");
+    if (!hd2d_offered() || getenv("DS_HD2D_DIR") || (wide && *wide == '0') || strncmp(g->tag, "ds", 2)) return;
+    static char out[1400];
+    snprintf(out, sizeof out, "%shd2d", g_data);
+    g_hd2d_dir = out;
+    const char *args[] = { "--game", game_dir, "--out", out, mod_dos ? "--mod-dos" : NULL, mod_dos, NULL };
+    BuildOutput b = {0};
+    b.areas = headless ? NULL : g;               /* (the window opens when there is something to cut, which is seldom) */
+    int rc = piped_tool(&b, "hd2d/make_areas.py", args);
+    meter_close(b.meter);
+    fprintf(stderr, "[main] the HD-2D view's areas: %s\n", rc == 0 ? "ready" : rc == 2 ? "ready, but for those named above" : *b.error ? b.error : "the tool stopped");
+    if (rc == 0 || rc == 2) return;
+    char body[1100];
+    snprintf(body, sizeof body, "The HD-2D view couldn't be made ready, so the game starts in the normal view.\n* The error: %s", *b.error ? b.error : "the tool that makes it stopped. Unzip the release again, whole.");
+    tell_player(headless, g, "No HD-2D view this time", body, NULL);
 }
 
 static const char *builder_python_missing(const char *root)

@@ -12,6 +12,7 @@
  * screen once a second.
  */
 #include "wide.h"
+#include "wide_hd2d.h"
 #include "wide_film.h"
 #include "calendar.h"
 #include "titlebar.h"
@@ -822,6 +823,8 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                 g_fps = !g_fps;                  /* (F12 reaches the game too, which has no use for it) */
                 host_remember_fps(g_fps);
             }
+            if (e.type == SDL_KEYDOWN && !e.key.repeat && e.key.keysym.scancode == SDL_SCANCODE_F7 && hd2d_offered()) { hd2d_camera(1); continue; }
+            if (e.type == SDL_KEYDOWN && !e.key.repeat && e.key.keysym.scancode == SDL_SCANCODE_F8 && hd2d_offered() && getenv("DS_HD2D_STATS")) { hd2d_night(); continue; }
             if (fs_key) {
                 if (!SDL_SetWindowFullscreen(win, g_full ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP)) {
                     g_full = !g_full;
@@ -847,6 +850,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
                  * In 4:3 the 200 game lines fill a 240-line area. */
                 int wx = e.motion.x, wy = e.motion.y;
                 last_wx = wx; last_wy = wy;
+                if (showing_wide && !(g_mb & 4)) wide_untilt(&wx, &wy);
                 int x = wx, y = wy * ph / (pw * 3 / 4);
                 if (showing_wide && map_drag.on && (g_mb & 4) && wide_drag_point(wx, wy, &x, &y)) {
                     drag_to(x, y);
@@ -873,6 +877,7 @@ int host_run(int headless, double seconds, const char *shots, const char *input)
             if (e.type == SDL_MOUSEBUTTONDOWN) {
                 int x, y;
                 if (showing_wide) {
+                    if (bit != 4) wide_untilt(&e.button.x, &e.button.y);
                     if (bit != 1 && wide_shop_press(e.button.x,e.button.y,bit)) { ptest_answer("shop"); ptest_mouse_event(&e, g_mx, g_my, NULL); continue; }   /* (the left: wide_left_click's) */
                     int vx, vy;
                     if (bit == 4 && wide_drag_point(e.button.x, e.button.y, &vx, &vy)) {

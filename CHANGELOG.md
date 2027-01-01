@@ -4,6 +4,12 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**The HD-2D view, an option** (both games with the Obsidian Edition). Walls, trees and tents stand up in 3D, and you see the map from an angle, with shadows
+that follow the sun. **F7** goes from one angle to the next, and one of them is the normal view. It is off at first: turn it on with **HD-2D view** on the Options
+tab of the mod's Loader. The first start with it takes up to two minutes longer, because the program makes the 3D maps from your game files. It needs a
+graphics card with OpenGL 3.3. The view is by ElWardoLoco, Preserver Engine project. **Dev**: `runtime/wide_hd2d.c`, and `tools/hd2d/`, which cuts the areas;
+`DS_HD2D`; the builders carry NumPy 1.26.4 (`tools/fetch_numpy.sh`).
+
 **Docs: which key stops the animations.** F6, with the mod in both games and in Wake of the Ravager without it. Shattered Lands without the mod has them on A,
 since its F6 only draws the view again, as in the original (issue 549). The villagers at work never stop, in the original too.
 

@@ -40,7 +40,9 @@ static inline Bytes take(Bytes *b,size_t n)
     if(v.data){b->data+=n;b->n-=n;}
     return v;
 }
-static inline Bytes entry(Bytes file,const char *type,unsigned id,int allow_ranges)
+static inline Bytes entry(Bytes file,const char *type,unsigned id,int allow_ranges);
+/* Where the file's index says a chunk is: the 8 bytes with its place and its length (the Loader changes them while the game runs). */
+static inline Bytes entry_record(Bytes file,const char *type,unsigned id,int allow_ranges)
 {
     if(file.n<16 || memcmp(file.data,"GFFI",4)) return (Bytes){0};
     size_t at=u32(file.data+12);
@@ -64,18 +66,21 @@ static inline Bytes entry(Bytes file,const char *type,unsigned id,int allow_rang
                 if(n>file.n/8 || pos>file.n/8-n) return (Bytes){0};
                 if(match && allow_ranges && id>=first && id-first<n){
                     Bytes index=entry(file,"GFFI",u32(range.data+4),0);
-                    Bytes record=slice(index,4+8*(pos+id-first),8);
-                    if(!record.data) return (Bytes){0};
-                    return slice(file,u32(record.data),u32(record.data+4));
+                    return slice(index,4+8*(pos+id-first),8);
                 }
                 pos+=n;
             }
         } else for(unsigned j=0;j<count;j++){
             Bytes r=take(&dir,12);
             if(!r.data) return (Bytes){0};
-            if(match && u32(r.data)==id) return slice(file,u32(r.data+4),u32(r.data+8));
+            if(match && u32(r.data)==id) return slice(r,4,8);
         }
     }
     return (Bytes){0};
+}
+static inline Bytes entry(Bytes file,const char *type,unsigned id,int allow_ranges)
+{
+    Bytes record=entry_record(file,type,id,allow_ranges);
+    return record.data ? slice(file,u32(record.data),u32(record.data+4)) : (Bytes){0};
 }
 #endif

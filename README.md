@@ -145,6 +145,9 @@ decides what goes in.
 - [SDL2](https://www.libsdl.org/) (zlib): the window, the sound output and the input.
 - [Spleen](https://github.com/fcambus/spleen) (BSD-2-Clause): the 8x16 font of the transfer
   utility's text screen.
+- The HD-2D view, its drawing code and the program that cuts the areas for it (`runtime/wide_hd2d.c`, `wide_hd2d.h`, `wide_hd2d_shaders.h`,
+  `tools/hd2d/`), are by ElWardoLoco, Preserver Engine project ([MIT](https://github.com/daaki85/darksun-recompiled/blob/main/tools/hd2d/LICENSE)).
+- The builders carry [NumPy](https://numpy.org/) 1.26.4 (BSD-3-Clause), which that program uses.
 - The Windows release's builder carries [TinyCC](https://github.com/TinyCC/tinycc) (LGPL-2.1),
   [NASM](https://www.nasm.us/) (BSD-2-Clause), Python 3 (python-build-standalone, PSF license),
   [innoextract](https://constexpr.org/innoextract/) (zlib) and

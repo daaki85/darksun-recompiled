@@ -47,7 +47,7 @@ MADE = re.compile(r"^(image\.bin|game\.(dll|so)|recomp_.*\.c|drv_.*\.c|recomp_al
 GAME_FILES = re.compile(r"^(dsun|dsunlog|dsunlog2|chartran|dsclog|dsclog2|sview|patch|sound_ds|gravis|miditsr|ultramid)\.exe$"
                         r"|^(items\.bin|dj\.dat|dsun_strings\.txt|patch\.rtp|(darksun|ravager|sound)\.bat|sound\.(cfg|ini)"
                         r"|(ssi1|um\d+a?)\.ini|(cluebook|manual)\.pdf|track\d\d\.ogg|goggame-.*)$"
-                        r"|\.(gff|fli|sav|drv|adv|mdi|opl|voc|gog|ins|bnk|ad|42h)$", re.I)
+                        r"|\.(gff|fli|sav|drv|adv|mdi|opl|voc|gog|ins|bnk|ad|42h|hda)$", re.I)
 LIFTED_TEXT = re.compile(rb"^\s*(static\s+)?void\s+(ds1o?|ds2o?|ct)_fn_[0-9A-Fa-f]{5}\s*\(\s*CPU\s*\*", re.M)
 LIFTED_SYMBOL = re.compile(rb"(ds1o?|ds2o?|ct)_fn_[0-9A-F]{5}\x00")
 MARKER = re.compile(rb"DSUN_BUILTIN_GAMES=([A-Za-z0-9_,]*)")
@@ -68,6 +68,8 @@ def linux_allowed(low, parts):
     and builder's sources and notices, the libraries beside dsun, recomplauncher.json, and the
     bundled tools' folders under builder/ (linux_bundled). Every file is still scanned."""
     if low.endswith((".py", ".c", ".h", ".md", ".txt")):
+        return True
+    if low.endswith(".json") and parts[1:-1] == ["builder", "tools", "hd2d"]:
         return True
     if len(parts) == 2 and (low in LINUX_LIBS or low == "recomplauncher.json"):
         return True

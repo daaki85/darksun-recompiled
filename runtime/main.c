@@ -2152,6 +2152,7 @@ int main(int argc, char **argv)
       if (build_only) { fprintf(stderr, "[main] %s is built\n", g_game->title); return 0; } }
     if (!loader_told(1)) return 1;               /* (a game built already, which nothing was asked about) */
     if (loader_files_wait() < 0) return 1;       /* (the Loader has said why, or its window was closed) */
+    { extern const char *g_cd_dir; hd2d_areas(g_game, g_game_dir, g_game->variant[0] ? g_cd_dir : NULL, headless); }   /* (after the Loader: it writes the files they are cut from) */
     if (!setup_saves(g_game->tag, headless)) return 1;
     char build_rel[64], cd_rel[1500];
     if (!g_build_dir) {

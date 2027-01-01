@@ -1,5 +1,6 @@
 /* Shattered Lands map projection. All guest calls run synchronously at the game's
  * page flip on a private CPU, conventional memory and VGA aperture. */
+#include "wide_hd2d.h"
 #include "wide.h"
 #include "pointer_test.h"
 #include "shop_shelf.h"
@@ -994,9 +995,47 @@ static void overlay_dot(int i, uint8_t shown, uint32_t painted)
         if (night_bands[b][number] == shown) { overlay[i] = 2; overlay_paint[i] = painted; return; }
 }
 
+/* Who stood where as the marks were taken: for the tilted view, which draws who stands there now. A dot by which somebody's two poses differed is no mark once they are gone. */
+static struct { int id, x, y, w, h; } overlay_stood[256];
+static int overlay_standing;
+static uint8_t burst[64000];
+static int thing_drawn(Things g, unsigned id, int *x, int *y, int *w, int *h)
+{
+    unsigned at = thing_at(g, id);
+    if (mem_read8(g.cpu, g.ds, at) == 0xFF) return 0;
+    ThingPlace p = thing_place(g, id);
+    *x = p.x; *y = p.y - (int8_t)mem_read8(g.cpu, g.ds, at + (g.ravager ? 0x0E : 0x0D)); *w = p.w; *h = p.h;
+    return p.w && p.h && mem_read8(g.cpu, g.ds, at) & 0x10;
+}
+static void overlay_who(void)
+{
+    overlay_standing = 0;
+    if (!g_cpu) return;
+    Things g = things(g_cpu);
+    for (unsigned id = 0; id < (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX) && overlay_standing < 256; id++) {
+        int x, y, w, h;
+        if (!thing_drawn(g, id, &x, &y, &w, &h) || x + w < map.camera_x || y + h < map.camera_y || x > map.camera_x + 320 || y > map.camera_y + 200) continue;
+        overlay_stood[overlay_standing].id = (int)id; overlay_stood[overlay_standing].x = x; overlay_stood[overlay_standing].y = y;
+        overlay_stood[overlay_standing].w = w; overlay_stood[overlay_standing++].h = h;
+    }
+}
+/* MARK, the marks as the tilted view has them, without the dots left of who has gone from there since (a blow's burst stays). */
+static void overlay_gone(uint8_t *mark)
+{
+    Things g = things(g_cpu);
+    for (int i = 0; i < overlay_standing; i++) {
+        int x, y, w, h, was_x = overlay_stood[i].x, was_y = overlay_stood[i].y;
+        if (thing_drawn(g, (unsigned)overlay_stood[i].id, &x, &y, &w, &h) && abs(x - was_x) < 8 && abs(y - was_y) < 8) continue;
+        for (int r = 0; r < overlay_stood[i].h; r++) for (int c = 0; c < overlay_stood[i].w; c++) {
+            int ox = was_x + c - world_left - overlay_x, oy = was_y + r - world_top - overlay_y;
+            if (ox >= 0 && oy >= 0 && ox < 320 && oy < 200 && !burst[oy*320 + ox]) mark[oy*320 + ox] = 0;
+        }
+    }
+}
+
 static void take_overlay(void)
 {
-    static uint8_t shown[64000], tags[64000], burst[64000];
+    static uint8_t shown[64000], tags[64000];
     static uint32_t paints[64000];
     wide_vga_live_paints(paints);
     wide_vga_live(shown, tags);
@@ -1029,6 +1068,7 @@ static void take_overlay(void)
     }
     hours_looked(&hours);
     overlay_valid = different*4 < seen;
+    overlay_who();
     overlay_key = map_key(shown, tags, 0);
     overlay_at = host_us();
     overlay_x = inset_x;
@@ -1782,8 +1822,53 @@ static void throw_back(void)
     }
 }
 
+/* What shed_night found, for the tilted view (wide_hd2d.h): the same lights, which it sheds in its own way. */
+static HdLight tilt_light[LIGHTS_MAX];
+static int tilt_lights;
+static uint8_t tilt_doors[WALLS_ROWS*WALLS_COLUMNS];
+static void tilt_lit(CPU *cpu, int left, int top, int found, const int *cx, const int *cy, const int *foot, const int *wide, const int *kind, uint8_t radius[][3], uint8_t level[][3], const uint8_t *table)
+{
+    static const float flame[3] = {1.f, .56f, .20f}, lantern[3] = {1.f, .70f, .34f}, coin[3] = {.42f, .66f, 1.f};
+    static const uint8_t deep[3] = {1, 2, 3};
+    float dark = 1.35f*(1 - (hour.rgb[0] + 2*hour.rgb[1])/3);
+    int adds = memcmp(table, table + 4*256, 256) != 0;
+    if (!glow_on || dark < 0) dark = 0;
+    if (dark > 1) dark = 1;
+    tilt_lights = 0;
+    for (int i = 0; i < found; i++) {
+        int k = kind[i], cool = k == CONTINUAL || k == COOL_TORCH || k == COOL_LANTERN;
+        if (cool && !adds) continue;
+        HdLight *l = &tilt_light[tilt_lights++];
+        *l = (HdLight){.x = (float)(left + cx[i]), .y = (float)(top + cy[i]), .foot = (float)foot[i], .wide = wide[i], .kind = k, .cool = cool, .dark = k == DARKNESS,
+                       .glow = k == DARKNESS ? 0 : radius[k][0]*1.25f*glow_reach, .light = .30f*dark*glow_light, .halo = .16f*dark*glow_halo};
+        memcpy(l->radius, radius[k], 3); memcpy(l->level, k == DARKNESS ? deep : level[k], 3);
+        memcpy(l->rgb, cool ? coin : k == 1 ? lantern : flame, sizeof l->rgb);
+    }
+}
+/* The squares that stop a light: the walls and the shut doors, as the flat map has them (walls_now). */
+static void tilt_stops(CPU *cpu, Things g)
+{
+    memset(tilt_doors, 0, sizeof tilt_doors);
+    unsigned at = ravager ? 0x538 : 0x556, off = mem_read16(cpu, ds, at), seg = mem_read16(cpu, ds, at+2);
+    if (!walls_stop() || !seg || seg*16u + off + WALLS_ROWS*WALLS_COLUMNS > MEM_SIZE) return;
+    const uint8_t *squares = cpu->mem + seg*16u + off;
+    for (int i = 0; i < WALLS_ROWS*WALLS_COLUMNS; i++) if ((squares[i] & WALLS_SHUT) == WALLS_SHUT && !sheet->slim[i]) tilt_doors[i] = 2;
+    for (unsigned n = 0; n < (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX); n++) {
+        if (thing_rest(g, n).how == THING_NOWHERE) continue;
+        ThingPlace p = thing_place(g, n);
+        int r = (p.y + p.h - 1)/WALLS_SQUARE, c0 = (p.x + 4)/WALLS_SQUARE, c1 = (p.x + p.w - 5)/WALLS_SQUARE;
+        if (p.h < WALLS_SQUARE || p.x < 0 || p.y < WALLS_SQUARE || r >= WALLS_ROWS || c1 >= WALLS_COLUMNS) continue;
+        for (int up = 0; up < 2; up++) for (int c = c0; c <= c1; c++) {
+            uint8_t *is = &tilt_doors[(r-up)*WALLS_COLUMNS + c];
+            if (!*is) continue;
+            *is = 1;
+        }
+    }
+}
+
 static void shed_night(CPU *cpu, int left, int top)
 {
+    tilt_lights = 0;
     glowing = 0;
     night = 0;
     hour.on = other_hour.on = 0;
@@ -1851,7 +1936,7 @@ static void shed_night(CPU *cpu, int left, int top)
      * carrier_light.inc. Reapply each band to the original colour. The map's
      * own lights (WORLD_COLLECT's) come from every thing with a profile, not
      * the draw list alone: the wide view shows more than the game's view. */
-    static int cx[LIGHTS_MAX], cy[LIGHTS_MAX], kind[LIGHTS_MAX], foot[LIGHTS_MAX];     /* (FOOT: where it stands on the ground, a row of the area) */
+    static int cx[LIGHTS_MAX], cy[LIGHTS_MAX], kind[LIGHTS_MAX], foot[LIGHTS_MAX], wide[LIGHTS_MAX];     /* (FOOT: where it stands on the ground, a row of the area) */
     int found = 0, seen = 0;
     DrawList list = draw_list(things(cpu));
     unsigned off = list.off, seg = list.seg, count = list.count;
@@ -1865,6 +1950,7 @@ static void shed_night(CPU *cpu, int left, int top)
         if (ravager && id != n) continue;
         seen |= 1<<id;
         kind[found] = equipment[id]-1;
+        wide[found] = 16;
         cx[found] = (int16_t)mem_read16(cpu, seg, record) - left;
         foot[found] = (int16_t)mem_read16(cpu, seg, record+2);
         cy[found++] = (int16_t)mem_read16(cpu, seg, record+2) - top - 8;
@@ -1882,6 +1968,7 @@ static void shed_night(CPU *cpu, int left, int top)
         int r = far[k-1][0];
         if (x < -r || y < -r || x >= crop_w+r || y >= crop_h+r) continue;
         kind[found] = k-1;
+        wide[found] = width;
         cx[found] = x;
         foot[found] = y + top;
         int stands = (int16_t)mem_read16(cpu, ds, at_thing+5) + mem_read8(cpu, ds, at_thing + (ravager ? 0x14 : 0x13)) - 1;
@@ -1891,6 +1978,7 @@ static void shed_night(CPU *cpu, int left, int top)
     if (hour.on) {
         stand_in_light(cpu, hdr, left, top, found, cx, foot, kind, far);
         shed_lights(found, cx, cy, kind, far, level, table);
+        tilt_lit(cpu, left, top, found, cx, cy, foot, wide, kind, far, level, table);
         throw_back();
     }
     int darkness = 0;
@@ -3620,10 +3708,184 @@ static void set_fallback_scale(int q)
     fallback_top = (WIDE_OUTPUT_H - fallback_h)/2;
 }
 
+/* The tilted view of this moment (wide_hd2d.h) in place of the flat map; 0: not wanted, or not to be had here. */
+static int tilted, tilted_edge;
+/* For the checks: every fifth dot of the bare tilted picture against the flat map's dot it says it shows; and those near somebody. */
+static void check_tilt(const uint32_t *rgba, const uint32_t *pal, const HdScene *s)
+{
+    int n[2] = {0}, same[2] = {0}, out = 0;
+    for (int wy = 2; wy < WIDE_OUTPUT_H; wy += 15) for (int wx = 2; wx < WIDE_OUTPUT_W; wx += 15) {
+        float x, y;
+        if (!hd2d_spot(wx, wy, &x, &y)) continue;
+        int cx = (int)floorf(x) - world_left, cy = (int)floorf(y) - world_top, who = 0, ok = 0;
+        if (cx < 1 || cy < 1 || cx >= crop_w-1 || cy >= crop_h-1) { out++; continue; }
+        for (int i = 0; i < s->things && !who; i++) { const HdThing *t = &s->thing[i]; who = t->object <= 0 && x >= t->x && x < t->x+t->w && y >= t->y && y < t->y+t->h; }
+        uint32_t a = rgba[wy*WIDE_OUTPUT_W + wx];
+        for (int d = 0; d < 9 && !ok; d++) {        /* (a dot's own edge: the one beside it will do) */
+            uint32_t b = pal[map.world[cy + d/3 - 1][cx + d%3 - 1]];
+            if (d%2 == 0 && d != 4) continue;
+            ok = abs((int)(a >> 16 & 255) - (int)(b >> 16 & 255)) < 8 && abs((int)(a >> 8 & 255) - (int)(b >> 8 & 255)) < 8 && abs((int)(a & 255) - (int)(b & 255)) < 8;
+        }
+        n[who]++; same[who] += ok;
+        if (getenv("DS_HD2D_MISS") && !ok) fprintf(stderr, "[miss] %d %d %d %d %d\n", wx, wy, world_left+cx, world_top+cy, who);
+    }
+    /* (and the other way: a dot of the ground put back on the picture) */
+    int back[5] = {0};
+    for (int wy = 7; wy < WIDE_OUTPUT_H; wy += 45) for (int wx = 7; wx < WIDE_OUTPUT_W; wx += 45) {
+        float x, y; int px, py;
+        if (!hd2d_spot(wx, wy, &x, &y) || !hd2d_place(x, y, y, &px, &py)) continue;
+        int off = abs(px-wx) > abs(py-wy) ? abs(px-wx) : abs(py-wy);
+        back[off <= 1 ? 0 : off <= 4 ? 1 : off <= 12 ? 2 : off <= 40 ? 3 : 4]++;
+    }
+    fprintf(stderr, "[hd2d-check] put back: %d within 1 dot, %d within 4, %d within 12, %d within 40, %d further\n", back[0], back[1], back[2], back[3], back[4]);
+    fprintf(stderr, "[hd2d-check] ground and walls %d of %d, somebody %d of %d, beyond the flat picture %d\n", same[0], n[0], same[1], n[1], out);
+}
+/* For the checks too: how bright each place of the tilted picture is beside the same place of the flat one, the mean of 25 dots each. */
+static void check_light(const uint32_t *rgba, const uint32_t *flat)
+{
+    double sum[3] = {0}, off = 0, xx = 0, yy = 0, xy = 0, x1 = 0, y1 = 0; int n = 0, near_by[3] = {0};
+    for (int wy = 20; wy < WIDE_OUTPUT_H-20; wy += 12) for (int wx = 20; wx < WIDE_OUTPUT_W-20; wx += 12) {
+        float x, y;
+        if (!hd2d_spot(wx, wy, &x, &y)) continue;
+        int fx = zoom_to_canvas((int)floorf(x) - world_left, zoom) + 1, fy = zoom_to_canvas((int)floorf(y) - world_top, zoom) + 1;
+        if (fx < 8 || fy < 8 || fx >= WIDE_OUTPUT_W-8 || fy >= WIDE_OUTPUT_H-8) continue;
+        double a[3] = {0}, b[3] = {0};
+        for (int d = 0; d < 25; d++) for (int k = 0; k < 3; k++) {
+            a[k] += rgba[(wy + (d/5-2)*3)*WIDE_OUTPUT_W + wx + (d%5-2)*3] >> (16-8*k) & 255; b[k] += flat[(fy + (d/5-2)*3)*WIDE_OUTPUT_W + fx + (d%5-2)*3] >> (16-8*k) & 255;
+        }
+        double la = (a[0]+a[1]+a[2])/75, lb = (b[0]+b[1]+b[2])/75, apart = fabs(la-lb);
+        for (int k = 0; k < 3; k++) sum[k] += (a[k]-b[k])/25;
+        off += apart; n++; near_by[apart < 8 ? 0 : apart < 20 ? 1 : 2]++;
+        x1 += la; y1 += lb; xx += la*la; yy += lb*lb; xy += la*lb;
+    }
+    if (n) fprintf(stderr, "[light-check] %d places: tilted %.1f flat %.1f bright of 255; apart %.1f; red %+.1f green %+.1f blue %+.1f; within 8 %d%%, 20 %d%%; alike %.3f\n", n, x1/n, y1/n, off/n, sum[0]/n, sum[1]/n, sum[2]/n,
+                   100*near_by[0]/n, 100*(near_by[0]+near_by[1])/n, (n*xy - x1*y1)/sqrt((n*xx - x1*x1)*(n*yy - y1*y1)));
+}
+/* The mod's marks on the floor, for the tilted view: the rings (RINGS_SHOWN's, and Wake's for the enemy chosen with Tab, HIT_TARGET), and the squares in reach of whoever's
+ * turn it is (SQUARES_ON, SQ_MAP in the helper's PSP; SQ_AOO in its tail: a walk there draws a blow). Red in a fight, gold out of one, as the Loader makes their colors. */
+static int floor_marks(CPU *cpu, Things g, HdMark *out, int most)
+{
+    enum { FAR_SEG = 142, RINGS_ON = 244, RING_TAB = 246, HIT_TARGET = 256, SQ_MAP = 0x5C, SIDE = 32, LYING = 4, TAIL_SEG = 1834 };
+    unsigned hdr = g_game ? g_game->tsr_code : 0;
+    if (!hdr || hdr*16u + 2100 > MEM_SIZE || memcmp(cpu->mem + hdr*16u, ravager ? "DSCLOGR1" : "DSCLOGvf", 8)) return 0;
+    unsigned seg = mem_read16(cpu, hdr, FAR_SEG), tab = seg*16u + mem_read16(cpu, hdr, RING_TAB), chosen = ravager ? mem_read16(cpu, hdr, HIT_TARGET) : 0xFFFF;
+    int n = 0, fight = whose_turn() >> 16 != 0;
+    float dim = night && hour.on ? (float)(hour.rgb[0] + hour.rgb[1] + hour.rgb[2])/3 : 1;
+    if (dim < .6f) dim = .6f;
+    HdMark red = {.rgb = {.94f*dim, .1f*dim, .07f*dim}, .strong = .92f}, gold = {.rgb = {dim, .84f*dim, .25f*dim}, .strong = .75f}, light = {.cross = 1, .rgb = {dim, .97f*dim, .82f*dim}, .strong = .5f};
+    unsigned things_most = ravager ? RAV_THINGS_MAX : SL_THINGS_MAX, foot = ravager ? 10 : 9;
+    if (mem_read16(cpu, hdr, RINGS_ON) && seg && tab + 520 <= MEM_SIZE) for (unsigned id = 0; id < things_most && n < most; id++) {
+        unsigned kind = cpu->mem[tab + id];
+        if (id == chosen) kind = 2;
+        if (!kind) continue;
+        unsigned at = thing_at(g, id);
+        ThingPlace p = thing_place(g, id);
+        HdMark m = fight ? red : gold;
+        m.thick = (kind & 3) == 2;
+        m.x = (float)(int16_t)mem_read16(cpu, ds, at + foot); m.y = (float)(int16_t)mem_read16(cpu, ds, at + foot + 2);
+        if (kind & LYING) { m.x = (float)(p.x + p.w/2); m.y = (float)(p.y - (int8_t)mem_read8(cpu, ds, at + (ravager ? 0x0E : 0x0D)) + p.h - 4); }
+        out[n++] = m;
+    }
+    if (mem_read16(cpu, hdr, ravager ? 1924 : 1890)) {
+        const uint8_t *map_bits = cpu->mem + hdr*16u - 0x100 + SQ_MAP;
+        unsigned tail = mem_read16(cpu, hdr, TAIL_SEG), off = mem_read16(cpu, hdr, ravager ? 2032 : 208), blow = tail && off ? tail*16u + off : 0;
+        for (int bit = 0; bit < SIDE*SIDE && n < most; bit++) if (map_bits[2 + bit/8] >> bit%8 & 1) {
+            HdMark m = light;
+            if (blow && blow + SIDE*SIDE/8 <= MEM_SIZE && cpu->mem[blow + bit/8] >> bit%8 & 1) { m = red; m.cross = 1; }
+            m.x = (float)((map_bits[0] + bit%SIDE)*16 + 8); m.y = (float)((map_bits[1] + bit/SIDE)*16 + 8);
+            out[n++] = m;
+        }
+    }
+    return n;
+}
+static int tilt_world(uint32_t *rgba, const uint32_t *pal, int dim)
+{
+    static HdScene s;
+    if (!hd2d_wanted() || (!map.ready && !dim) || !g_cpu) return 0;
+    Things g = things(g_cpu);
+    DrawList list = draw_list(g);
+    int gx = 0, gy = 0, leader = whose_turn() & 0xFFFF;
+    if (!dim) glide_offset(&gx, &gy);
+    s.region = map.region; s.sequel = ravager; s.dim = dim; s.colors = pal;
+    static uint32_t all[LIGHT_ROW];
+    all_colors(pal, all);
+    s.map_colors = lifted ? all + LIFT_FIRST : pal;
+    s.left = world_left - gx/64.; s.top = world_top - gy/64.; s.w = crop_w; s.h = crop_h;
+    for (int k = 0; k < 3; k++) s.hour[k] = night && hour.on ? (float)hour.rgb[k] : 1;
+    /* (the Loader's record of the hour is there by day too, when nothing is darker: then NIGHT is off and the sun still falls) */
+    s.lit = light_on && g_game->tsr_cs && (sun.on || (night && hour.on) || !memcmp(g_cpu->mem + LIGHT_RECORD_AT, "LIT1", 4));
+    s.other_on = night && hour.on ? other_hour.on : 0;
+    for (int k = 0; k < 3; k++) { s.other[k] = (float)other_hour.rgb[k]; s.shade[k] = sun_map ? sun_map->left[k] : soft_whole[ravager != 0][k]; }
+    use_sheet();
+    s.fires = sheet ? &sheet->dot[0][0].fire : NULL; s.fires_apart = sizeof(RichDot);
+    for (int k = 0; k < 3; k++) s.warm[k] = sheet ? (float)rich_glow[255][k]/1024*(float)(sheet_fires*sheet_share)/65536 : 0;
+    tilt_stops(g_cpu, g);
+    s.sky = sun_map ? sun_map->sky[0] : NULL; s.ground = sun_map ? sun_map->ground[0] : NULL; s.lift = sun_map ? sun_map->lift[0] : NULL;
+    s.sun_on = sun.on; s.strength = sun.strength; s.lean = sun.lean;
+    s.lights = night && hour.on ? tilt_lights : 0; s.light = tilt_light; s.doors = tilt_doors;
+    static uint8_t keeps[256];
+    for (int i = 0; i < 256; i++) keeps[i] = ravager ? i < 32 : i < 16 || (i >= 240 && i < 249);
+    s.keeps = keeps;
+    s.things = 0;
+    for (unsigned e = 0; list.seg && e < list.count && e < 4096 && s.things < HD_THINGS; e++) {
+        uint16_t rec = (uint16_t)(list.off + e*8);
+        int x = (int16_t)mem_read16(g_cpu, list.seg, rec), y = (int16_t)mem_read16(g_cpu, list.seg, rec+2), id = (int16_t)mem_read16(g_cpu, list.seg, rec+6);
+        unsigned flags = mem_read8(g_cpu, list.seg, rec+5);
+        HdThing *t = &s.thing[s.things];
+        if (flags & 0x10 || (id >= 0 && id >= (ravager ? RAV_THINGS_MAX : SL_THINGS_MAX))) continue;
+        *t = (HdThing){.object = id < 0 ? -id : id < 4 ? -1 : 0, .at_x = x, .at_y = y, .foot = y, .lift = (int8_t)mem_read8(g_cpu, list.seg, rec+4), .mirrored = (flags & 0x80) != 0};
+        if (id >= 0) {
+            ThingPlace p = thing_place(g, (unsigned)id);
+            unsigned at = thing_at(g, (unsigned)id);
+            t->x = p.x; t->y = p.y; t->w = p.w; t->h = p.h;
+            if (flags & 0x20) { t->x = x - mem_read8(g_cpu, ds, at+7); t->y = y - (ravager ? (int16_t)mem_read16(g_cpu, ds, at+8) : mem_read8(g_cpu, ds, at+8)); }
+            t->y -= (int8_t)mem_read8(g_cpu, ds, at + (ravager ? 0x0E : 0x0D));      /* (how high above its foot it is drawn: a crown over its trunk) */
+            t->picture = (int)thing_picture(g, (unsigned)id); t->frame = (int)thing_frame(g, (unsigned)id);
+            if (id == leader) { s.leader_x = (float)x; s.leader_y = (float)y; }
+        }
+        s.things++;
+    }
+    static HdMark floor_mark[HD_MARKS];
+    s.floor = floor_mark; s.marks = dim ? 0 : floor_marks(g_cpu, g, floor_mark, HD_MARKS);
+    static uint8_t mark[64000];
+    s.mark = NULL;
+    if (!dim && one_picture && overlay_valid && !live_fallback) {
+        for (int i = 0; i < 64000; i++) mark[i] = !overlay[i] || map.ui[i] ? 0 : overlay_colour[i] ? overlay_colour[i] : 255;
+        overlay_gone(mark);
+        s.mark = mark; s.mark_x = world_left + overlay_x; s.mark_y = world_top + overlay_y;
+    }
+    int ok = hd2d_draw(&s, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H);
+    if (ok && !dim && getenv("DS_HD2D_CHECK")) check_tilt(rgba, pal, &s);
+    return ok;
+}
+/* A hand on the tilted view, as the spot of the flat map that shows the same dot: every click goes on from there as ever. What lies over
+ * the map (the interface, the log) and the picture's edge, which scrolls it, stay as they are. */
+void wide_untilt(int *wx, int *wy)
+{
+    float x, y;
+    const uint8_t *pic;
+    int px, py, pw, ph, ux = (*wx - UI_LEFT)/5, uy = (*wy - UI_TOP)/5;
+    if (!tilted || !lock || *wx < WIDE_SCROLL_EDGE || *wy < WIDE_SCROLL_EDGE || *wx >= WIDE_OUTPUT_W-WIDE_SCROLL_EDGE || *wy >= WIDE_OUTPUT_H-WIDE_SCROLL_EDGE) return;
+    if (panel_picture(200, &pic, &px, &py, &pw, &ph) && in_panel(*wx, *wy, pw, ph, log_left)) return;
+    if (!window_lock()) return;
+    int on_map = !fallback && map.ready && !wide_screen_open() && !(*wx >= UI_LEFT && *wy >= UI_TOP && ux < 320 && uy < 200 && map.ui[uy*320 + ux]);
+    if (on_map && hd2d_spot(*wx, *wy, &x, &y)) {
+        int tx = zoom_to_canvas((int)floorf(x) - world_left, zoom) + 1, ty = zoom_to_canvas((int)floorf(y) - world_top, zoom) + 1, m = WIDE_SCROLL_EDGE + 8;
+        if (tx < m || ty < m || tx > WIDE_OUTPUT_W-1-m || ty > WIDE_OUTPUT_H-1-m) tilted_edge++;
+        if (getenv("DS_HD2D_STATS")) fprintf(stderr, "[hd2d] hand %d,%d: map %.1f,%.1f, flat %d,%d\n", *wx, *wy, x, y, tx, ty);
+        *wx = clamp(tx-m, WIDE_OUTPUT_W-1-2*m) + m;
+        *wy = clamp(ty-m, WIDE_OUTPUT_H-1-2*m) + m;
+    }
+    SDL_UnlockMutex(lock);
+}
+
 static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
 {
     uint64_t from = stats ? host_us() : 0;
-    scale_world(rgba, pal, live, pointer, 0, 0);
+    tilted = tilt_world(rgba, pal, 0);
+    static int checks = -1; if (checks < 0) checks = getenv("DS_HD2D_LIGHTCHECK") != NULL;
+    if (tilted && checks && checks++ < 12) { static uint32_t flat[WIDE_OUTPUT_W*WIDE_OUTPUT_H]; scale_world(flat, pal, live, pointer, 0, 0); check_light(rgba, flat); }
+    if (!tilted) scale_world(rgba, pal, live, pointer, 0, 0);
     if (stats) fprintf(stderr, "[wide-colors] us=%llu\n", (unsigned long long)(host_us() - from));
     static uint64_t changed_at;
     int changed = box_known && box_changed(live, pointer), hold;
@@ -3781,9 +4043,22 @@ static void draw_texts(uint32_t *rgba, const uint32_t *pal, int gx, int gy)
                                   display_panel.x + 5*display_panel.w, WIDE_OUTPUT_H};
     n += interface_boxes(keep_off + n, TEXT_KEEP_OFF - n);
     TextScale scale = fight_text_scale(zoom);
-    fight_text_place(&picture.texts, (TextView){world_left*64 - gx, world_top*64 - gy, zoom}, scale,
+    static FightTexts moved;                    /* (on the tilted view: with their figures, where that shows them) */
+    const FightTexts *texts = &picture.texts;
+    if (tilted) {
+        moved = picture.texts;
+        for (int i = 0; i < TEXT_SLOTS + TEXT_MOVING; i++) {
+            FightText *f = i < TEXT_SLOTS ? &moved.slot[i] : &moved.moving[i - TEXT_SLOTS];
+            int wx, wy, *x = f->put ? &f->put_x : &f->feet_x, *y = f->put ? &f->put_y : &f->feet_y, half = f->put ? f->w/2 : 0;
+            if (!f->number || !hd2d_place((float)(*x + half), (float)*y, (float)*y, &wx, &wy)) continue;
+            *x = (wx*256/zoom + world_left*64 - gx)/64 - half;
+            *y = (wy*256/zoom + world_top*64 - gy)/64;
+        }
+        texts = &moved;
+    }
+    fight_text_place(texts, (TextView){world_left*64 - gx, world_top*64 - gy, zoom}, scale,
                      WIDE_OUTPUT_W, WIDE_OUTPUT_H, keep_off, n, place);
-    fight_text_draw(&picture.texts, place, scale, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, NULL);
+    fight_text_draw(texts, place, scale, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, NULL);
     memcpy(text_place, place, sizeof place);
 }
 
@@ -4035,7 +4310,7 @@ static int wide_background(uint32_t *rgba, int window)
             set_fallback_scale(20);
             draw_fallback(rgba, pal, live);
         } else {
-            scale_world(rgba, pal, live, pointer, 1, backdrop);
+            if (!backdrop || !tilt_world(rgba, world_palette, 1)) scale_world(rgba, pal, live, pointer, 1, backdrop);
             if (have_before && (before_x != picture.camera_x || before_y != picture.camera_y)) before_view();
             wide_screen_draw(rgba, pal, live, pointer, backdrop && have_before ? before_windows : NULL, before_map, &before_steps);
         }
