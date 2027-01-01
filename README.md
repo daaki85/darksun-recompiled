@@ -7,7 +7,7 @@ Dark Sun Recompiled runs SSI's *Dark Sun: Shattered Lands* (1993) and *Dark Sun:
 Windows and Linux programs, instead of in DOSBox. It translates each game's DOS code to C once and compiles it for your
 PC. The rules, the dice and the scripts are still SSI's.
 
-**Neither game is included**, here or in the downloads: the program builds each one on your computer, from your own GOG
+**Neither game is included**, here or in the downloads: the program builds each one on your computer, from your GOG
 copy. To do this it downloads nothing and sends nothing, and the built game stays on your computer.
 
 ## Status: alpha
@@ -32,9 +32,11 @@ GOG sells together. Without the mod, one game is enough.
    PC", click **More info**, then **Run anyway**: the program isn't signed yet. (An antivirus alert that names a threat
    is something else. Don't override it: [report it](https://github.com/daaki85/darksun-recompiled/issues).)
 5. **Click a game**, with the mod (OBSIDIAN EDITION) or without it, then **Build it**. The first build takes a few
-   minutes. If a button says a game isn't found yet, click it, choose that game's folder, then click the game again.
-   If you only downloaded a game, it can be [played without installing
-   it](docs/PLAYING.md#playing-without-installing-the-games).
+   minutes, and then the game starts.
+
+**A button says that a game isn't found yet?** Click it, then **Pick folder**, and choose that game's folder, the one with `DSUN.EXE`. Then click the game
+again. If you only downloaded GOG's installer, choose **Pick installer** instead: you can [play without installing the
+games](docs/PLAYING.md#playing-without-installing-the-games).
 
 **A save slot looks empty, or older than you remember?** Don't save over it. DOSBox and this program can read [different
 copies of the same slot](docs/PLAYING.md#where-your-saves-are).
@@ -66,18 +68,18 @@ size](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img
   GOG installations, and reads Wake of the Ravager's CD and music from GOG's files.
 - **A wide view.** The map fills a 16:9 window, with the interface at its usual size in the middle. The mouse wheel zooms
   the map, and a click on the extra map walks the party there. The inventory, shops, conversations and, with the mod,
-  character creation have wide layouts too. `DS_WIDE=0` brings back the original 4:3 picture.
+  character creation have wide layouts too. You can [go back to the original 4:3 picture](docs/PLAYING.md#switching-parts-of-it-off).
 - **Play with a game controller** in both games: Xbox, PlayStation and most others, and the one built into a handheld.
   [With a controller](docs/PLAYING.md#with-a-controller) says what each button does.
 - **The [Obsidian Edition](https://github.com/daaki85/darksun-obsidian-edition) mod**, with its kits, rules, outfits, dice
   log and window as in DOSBox, and its combat log drawn over the wide view.
 - **Day and night, and lights**, with the mod: the map darkens with the game's clock, and torches, lanterns, fires and
-  braziers light the ground around them, in many more
-  colors than the games' 256. At night thieves hide better, and races without infravision hit an unlit foe less
-  often.
-- **Sound** as the games had it: FM music, digital speech and effects and, with your own ROMs or patches, Roland MT-32 or
+  braziers light the ground around them, in many more colors than the games' 256. Outdoors, shadows follow the clock, and walls stop the
+  light. At night thieves hide better, and races without infravision hit an unlit foe less often.
+- **Sound** as the games had it: FM music, digital speech and effects and, with ROMs or patches that you supply, Roland MT-32 or
   Gravis UltraSound music.
-- **Reports you can send.** The program writes [a log](docs/PLAYING.md#where-the-logs-are) of what it did. With the mod, the Loader writes a report when the game freezes.
+- **Reports you can send.** The program writes [a log](docs/PLAYING.md#where-the-logs-are) of what it did. With the mod, the
+  Loader also writes a report when the game freezes.
 - **Translations** of the games' text, in both games: [docs/TRANSLATING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/TRANSLATING.md).
 
 ## What's new
@@ -115,7 +117,7 @@ For contributors:
 ## Building from source
 
 [docs/BUILDING.md](https://github.com/daaki85/darksun-recompiled/blob/main/docs/BUILDING.md) has the steps: Python 3, GCC (or MinGW-w64), CMake, Ninja
-and SDL2, your own copy of the games, and `tools/build_all.sh` (with `tools/build_mod.sh` for the
+and SDL2, your copy of the games, and `tools/build_all.sh` (with `tools/build_mod.sh` for the
 Obsidian Edition). Everything made from the games stays under `game/` and `build/`, out of git and
 out of every release.
 
@@ -125,7 +127,7 @@ This project is written with AI assistance: its code, tools and documentation ar
 Claude, Anthropic's AI model, and checked against the games running in DOSBox. Codex, OpenAI's
 coding model, reviews its pull requests and has reported many issues; many fixes in the changelog
 came from its reviews. It also drew the stone look of the picker, the build window and the program's
-messages. Its maintainer directs the work, plays the builds and
+messages. The project's maintainer directs the work, plays the builds and
 decides what goes in.
 
 ## Credits
@@ -136,33 +138,33 @@ decides what goes in.
   DSUN.EXE's Borland overlay format that `build_image.py` follows, the GFF archive format
   `tools/gff.py` reads, and the function names a build can take as comments (`tools/syms.py`).
 - [Nuked OPL3](https://github.com/nukeykt/Nuked-OPL3) (LGPL-2.1): the FM chip's emulation.
-- [Munt](https://github.com/munt/munt)'s mt32emu (LGPL-2.1): the Roland MT-32, with the
-  player's own ROMs.
+- [Munt](https://github.com/munt/munt)'s mt32emu (LGPL-2.1): the Roland MT-32, with ROMs that the
+  player supplies.
 - [stb_vorbis](https://github.com/nothings/stb) (public domain or MIT): Wake of the Ravager's
   OGG music tracks.
 - [SDL2](https://www.libsdl.org/) (zlib): the window, the sound output and the input.
 - [Spleen](https://github.com/fcambus/spleen) (BSD-2-Clause): the 8x16 font of the transfer
   utility's text screen.
 - The Windows release's builder carries [TinyCC](https://github.com/TinyCC/tinycc) (LGPL-2.1),
-  [NASM](https://www.nasm.us/) (BSD-2-Clause), Python 3 (python-build-standalone, PSF licence),
+  [NASM](https://www.nasm.us/) (BSD-2-Clause), Python 3 (python-build-standalone, PSF license),
   [innoextract](https://constexpr.org/innoextract/) (zlib) and
   MSYS2's MinGW-w64 GCC (GPL-3, with GCC's runtime library exception); the Linux release's builder
-  carries TinyCC, NASM, innoextract, Python 3 (python-build-standalone, PSF licence), Ubuntu 22.04's GCC 11 and
+  carries TinyCC, NASM, innoextract, Python 3 (python-build-standalone, PSF license), Ubuntu 22.04's GCC 11 and
   binutils (GPL-3, with GCC's runtime library exception), glibc's headers and start files
   (LGPL-2.1), and the libstdc++ and libgcc runtime libraries; the AppImage carries the MIT AppImage
-  runtime. Each comes with its licence and says where its source is.
+  runtime. Each comes with its license and says where its source is.
 - [DOSBox](https://www.dosbox.com/) 0.74, the emulator GOG sells both games in: the reference
   everything is checked against. The sound levels follow the rules of its mixer. We read those
-  rules in its source, measured them in DOSBox and wrote our own code for them (`runtime/opl.c`, `runtime/sb.c`).
+  rules in its source, measured them in DOSBox and wrote new code for them (`runtime/opl.c`, `runtime/sb.c`).
 
 ## License
 
-The project's own code, tools and documentation are under the [MIT license](LICENSE), and so is
+The project's code, tools and documentation are under the [MIT license](LICENSE), and so is
 the artwork of the picker, the build window and the messages (the stone frame, jewel, horizon,
 lettering, buttons and markers), which the program draws itself (`runtime/desert.h`, `runtime/picker.c`).
 That covers nothing of the game: the code translated from `DSUN.EXE` and every file
-made from the game are generated on the player's machine from their own copy and are
-not part of this repository. The libraries under `third_party/` keep their own
+made from the game are generated on the player's machine from their copy and are
+not part of this repository. The libraries under `third_party/` keep their
 licenses (pcrecomp MIT, Nuked OPL3 LGPL-2.1, Munt LGPL-2.1, stb_vorbis public
 domain/MIT, SDL2 zlib, Spleen BSD-2-Clause).
 
