@@ -27,6 +27,10 @@ killed it in 0.3.8 ended the game with "Stack overflow!", and everything since t
 **Dev**: `masked_arms` in `tools/find_funcs.py` reads a switch whose index is masked, not compared (Obsidian Edition 3.0.8's `tarr_facing`);
 `--every-switch` makes the build scripts, and so the checks, fail on any switch that is not read. `DS_BUILD_CODE` is 5. Played at 1920x1080.
 
+**The Tarrasque's dying roar shakes the screen** (Wake of the Ravager), as in the original. Most of the shaking didn't show. With the Obsidian Edition the
+scene's pictures also stay long enough to be seen. **Dev**: `runtime/vga.c` follows the card's panning by single dots (`pel_pan`) for the game's own screen,
+not for the wide map; `tests/vga_inks.c`. Played at 1920x1080.
+
 **Thieves learn from spellbooks in Wake of the Ravager** (with the Obsidian Edition). The mod's new helper has its entry list. **Dev**: `entries/ds2o-a15e9d0c`.
 Played at 1920x1080.
 

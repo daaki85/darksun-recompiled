@@ -541,17 +541,25 @@ static unsigned row_address(int y, unsigned start, unsigned pitch, int split)
     return y >= split ? (unsigned)(y - split) * pitch : start + (unsigned)y * pitch;
 }
 
+/* Pel panning: the picture 0 to 3 dots to the left, beside the start address's steps of 4. Wake of the Ravager shakes the
+ * screen with both (F253:0000 in its image), for one: the dying Tarrasque's roar. Of the wide screen it is for a picture
+ * shown as the game's own screen, not for the map's. */
+static int wide_pan;
+void wide_vga_pan(int on) { wide_pan = on; }
+static unsigned pel_pan(int on) { return on && !live_chain4() ? (g_attr[0x13] & 7u) >> 1 : 0; }
+
 void wide_vga_live(uint8_t *pixels, uint8_t *pointer)
 {
     unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
     unsigned pitch = g_crtc[0x13] * 2u;
     int split = split_row();
+    unsigned pan = pel_pan(wide_pan);
     for (int y = 0; y < 200; y++) {
         unsigned row = row_address(y, start, pitch, split);
         for (int x = 0; x < 320; x++) {
-            unsigned at = (row + (unsigned)(x >> 2)) & 65535;
-            pixels[y*320 + x] = live.plane[x & 3][at];
-            pointer[y*320 + x] = live.tag[x & 3][at];
+            unsigned at = (row + (((unsigned)x + pan) >> 2)) & 65535;
+            pixels[y*320 + x] = live.plane[(x + pan) & 3][at];
+            pointer[y*320 + x] = live.tag[(x + pan) & 3][at];
         }
     }
 }
@@ -562,9 +570,10 @@ void wide_vga_live_burst(uint8_t *burst)
     unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
     unsigned pitch = g_crtc[0x13] * 2u;
     int split = split_row();
+    unsigned pan = pel_pan(wide_pan);
     for (int y = 0; y < 200; y++) {
         unsigned row = row_address(y, start, pitch, split);
-        for (int x = 0; x < 320; x++) burst[y*320 + x] = live_burst[x & 3][(row + (unsigned)(x >> 2)) & 65535];
+        for (int x = 0; x < 320; x++) burst[y*320 + x] = live_burst[(x + pan) & 3][(row + (((unsigned)x + pan) >> 2)) & 65535];
     }
 }
 
@@ -575,11 +584,12 @@ void wide_vga_live_inks(uint16_t *inks)
     unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
     unsigned pitch = g_crtc[0x13] * 2u;
     int split = split_row();
+    unsigned pan = pel_pan(wide_pan);
     for (int y = 0; y < 200; y++) {
         unsigned row = row_address(y, start, pitch, split);
         for (int x = 0; x < 320; x++) {
-            unsigned at = (row + (unsigned)(x >> 2)) & 65535;
-            inks[y*320 + x] = ink_of(live_ink[x & 3][at], live.plane[x & 3][at]);
+            unsigned at = (row + (((unsigned)x + pan) >> 2)) & 65535;
+            inks[y*320 + x] = ink_of(live_ink[(x + pan) & 3][at], live.plane[(x + pan) & 3][at]);
         }
     }
 }
@@ -589,10 +599,11 @@ void wide_vga_live_paints(uint32_t *paints)
     unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
     unsigned pitch = g_crtc[0x13] * 2u;
     int split = split_row();
+    unsigned pan = pel_pan(wide_pan);
     for (int y = 0; y < 200; y++) {
         unsigned row = row_address(y, start, pitch, split);
         for (int x = 0; x < 320; x++) {
-            uint32_t ink = live_ink[x & 3][(row + (unsigned)(x >> 2)) & 65535];
+            uint32_t ink = live_ink[(x + pan) & 3][(row + (((unsigned)x + pan) >> 2)) & 65535];
             paints[y*320 + x] = !(ink >> 24) && (ink & 0xFFFF) >= PAINT_FIRST ? ink : 0;
         }
     }
@@ -620,6 +631,7 @@ void vga_render(uint32_t *rgba, int *w, int *h)
     if (vde) H = (int)(vde + 1) / scanline_height();
     if (H > 240 || H < 100) H = 200;
     int lc_line = split_row();
+    unsigned pan = pel_pan(1);
     uint32_t pal[256];
     wide_vga_palette(pal);
     for (int y = 0; y < H; y++) {
@@ -631,7 +643,7 @@ void vga_render(uint32_t *rgba, int *w, int *h)
                 unsigned o = (start * 4 + (unsigned)y * 320 + (unsigned)x) & 0xFFFF;
                 c = live.plane[o & 3][(o >> 2) & 0xFFFF];
             } else {
-                c = live.plane[x & 3][(row + (unsigned)(x >> 2)) & 0xFFFF];
+                c = live.plane[(x + pan) & 3][(row + (((unsigned)x + pan) >> 2)) & 0xFFFF];
             }
             rgba[y * W + x] = pal[c];
         }

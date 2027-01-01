@@ -2187,6 +2187,7 @@ static void film_inks(const uint8_t *pixels, uint16_t *inks)
 static void publish_picture(CPU *cpu)
 {
     if (capturing || cine_op) return;
+    wide_vga_pan(!map.ready);
     wide_vga_live(picture.pixels, picture.tags);
     {
         static uint16_t inks[64000];
