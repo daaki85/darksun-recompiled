@@ -385,7 +385,8 @@ The first time you start the game, the program unpacks `game.gog` into a folder 
 about 90 MB, and the program must be able to write there. With a [data folder](#starting-without-the-picker) it unpacks into `cache/ds2` in that
 folder instead. If the game's folder already has a `cd` folder, it reads that one.
 
-If something is missing or can't be unpacked, see [The CD's files are missing](#when-something-goes-wrong) and the message after it.
+If the music or the speech is missing, or a message says that the CD couldn't be unpacked, see [When something goes
+wrong](#when-something-goes-wrong).
 
 ## While you play
 
