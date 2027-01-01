@@ -40,6 +40,7 @@ void wide_vga_live_inks(uint16_t *out) { memset(out, 0, 64000 * sizeof *out); }
 void wide_vga_live_paints(uint32_t *out) { memset(out, 0, 64000 * sizeof *out); }
 void wide_vga_mask(int page, uint8_t *out) { (void)page; memset(out, 0, 64000); }
 void wide_vga_page(int page, uint8_t *out) { (void)page; memset(out, 7, 64000); }
+void wide_vga_pan(int on) { (void)on; }
 void wide_vga_live(uint8_t *out, uint8_t *tags) { memcpy(out, live_page, 64000); memset(tags, 0, 64000); }
 static uint8_t live_burst[64000];
 void wide_vga_live_burst(uint8_t *out) { memcpy(out, live_burst, 64000); }
