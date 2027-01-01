@@ -313,7 +313,7 @@ They are off at first, and the program remembers your choice. The mod's Loader h
 - **The keys** are those in the games' manuals, such as I for the inventory and E for Effects. **Tab** opens the game menu. With the mod, **Escape** opens it
   instead, and there are [more keys](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/PLAYING-WITH-THE-MOD.md#the-mods-keys).
 - **Walk with the arrow keys**, a step at a time or held. With the mod, W, A, S and D walk too, except in a fight.
-- **A** or **F6** stops the animations and starts them again. With the mod, press F6 outside a fight, because A walks there. This also stops the [people
+- **F6** stops the animations and starts them again. Shattered Lands without the mod has them on **A** instead. This also stops the [people
   and creatures who move while they stand](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/RECOMPILED.md#figures-that-move-while-they-stand).
 - **Hold Shift** as Wake of the Ravager starts to skip its intro.
 - **The game's speed** is the original's, however fast your computer is.
