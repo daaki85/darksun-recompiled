@@ -22,6 +22,10 @@ killed it in 0.3.8 ended the game with "Stack overflow!", and everything since t
 **Thieves learn from spellbooks in Wake of the Ravager** (with the Obsidian Edition). The mod's new helper has its entry list. **Dev**: `entries/ds2o-a15e9d0c`.
 Played at 1920x1080.
 
+**Fifteen of Wake of the Ravager's items shine as the others do** (with the Obsidian Edition): the Belt of Might, the Lyre of the Winds, Promere's Armor, the Sling +1 and
+some bracelets and potions. Their packed pictures end with a run that goes past the picture, so the program left them to the game, without the new shine. That run is
+now cut short. **Dev**: `runtime/picture_unpack.h`, `tests/picture_unpack.c`. Played at 1920x1080.
+
 **The first build's message no longer says "only this once".** An update can make the game again. It says: "It takes a few minutes. You may have to do it
 again after an update." (Codex's writing review, the mod's issue 2075). **Dev**: `tests/wide_item_fit.c` has the cahulaks' text in its new spelling.
 
