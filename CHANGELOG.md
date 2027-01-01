@@ -14,6 +14,11 @@ picks 9 in Shattered Lands and 13 in Wake of the Ravager, and the PSIONICS butto
 **The lotulis and the double spear are two different weapons** (with the Obsidian Edition), in both games: the double spear's extra attack and twirl, and
 the lotulis' parry. The mod's new helpers have their entry lists. **Dev**: `entries/ds1o-9511554e` and `ds2o-c74ec3f8`. Played at 1920x1080.
 
+**Wake of the Ravager's last battle no longer closes the program when the Tarrasque dies** (with the Obsidian Edition, issue 547). Any blow or spell that
+killed it in 0.3.8 ended the game with "Stack overflow!", and everything since the last save was lost. Your game is built again once after the update.
+**Dev**: `masked_arms` in `tools/find_funcs.py` reads a switch whose index is masked, not compared (Obsidian Edition 3.0.8's `tarr_facing`);
+`--every-switch` makes the build scripts, and so the checks, fail on any switch that is not read. `DS_BUILD_CODE` is 5. Played at 1920x1080.
+
 **Thieves learn from spellbooks in Wake of the Ravager** (with the Obsidian Edition). The mod's new helper has its entry list. **Dev**: `entries/ds2o-a15e9d0c`.
 Played at 1920x1080.
 
