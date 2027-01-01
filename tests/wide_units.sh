@@ -34,6 +34,8 @@ cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I
 (cd "$out" && ./panel_colors)
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/vga_inks" tests/vga_inks.c runtime/vga.c
 "$out/vga_inks"
+cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/vga_retrace" tests/vga_retrace.c runtime/vga.c
+"$out/vga_retrace"
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -o "$out/wide_light" tests/wide_light.c
 "$out/wide_light"
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -o "$out/wide_glow" tests/wide_glow.c -lm
