@@ -9,6 +9,13 @@ weapon or a spell shot at someone far off could hang in the air, and the fight w
 was held with the wheel. It lands now. In Wake of the Ravager it only lost its way for a step. **Dev**: `scroll_centre` in `runtime/wide.c`;
 `tests/wide_rim_aim.c`. Played in both games at 1920x1080.
 
+**A Mind Warrior picks 1 psionic power at each new level and has its full PSP** (with the Obsidian Edition, both games). On the wide creation board a new one
+picks 9 in Shattered Lands and 13 in Wake of the Ravager, and the PSIONICS button is marked done after the last. **Dev**: `entries/ds1o-d43acb0a`, `entries/ds2o-6c8d4f8d`;
+`wide_creation.c`'s powers due; the cases `sl-mod-board-mind-warrior` and `wotr-mod-board-mind-warrior`. Played at 1920x1080 in both games.
+
+**Thieves learn Juggling and Close-quarter Fighting, and five thief kits change** (with the Obsidian Edition, both games). The mod's new helpers have their entry lists.
+**Dev**: `entries/ds1o-8eaa920c`, `entries/ds2o-142297ed`. Fights played at 1920x1080 in both games.
+
 **The lotulis and the double spear are two different weapons** (with the Obsidian Edition), in both games: the double spear's extra attack and twirl, and
 the lotulis' parry. The mod's new helpers have their entry lists. **Dev**: `entries/ds1o-9511554e` and `ds2o-c74ec3f8`. Played at 1920x1080.
 
