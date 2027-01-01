@@ -1579,8 +1579,7 @@ static const char *settle_older_mod(const char *root, const GameDesc *g, int *fa
     int which = n > 1 ? which_older_mod(found, n, ours, empty, things, g, &asked) : 0;
     if (which < 0) return NULL;
     int fresh = which == n;
-    if (fresh) for (which = n - 1; which > 0 && !has_saves_to_put_back(found[which].at); which--) {}     /* (that one has to start first) */
-    const OlderMod *it = &found[which];
+    const OlderMod *it = &found[fresh ? 0 : which];
     /* (played without a data folder: it is this very one, and with one it can't run where it is) */
     int here = g_have_data && came_with(it->at);
     const char *first = own ? "This program came with" : again ? "You last played" : "The newest one here is";
@@ -1609,6 +1608,9 @@ static const char *settle_older_mod(const char *root, const GameDesc *g, int *fa
         fresh = c == 1;
     }
     if (c == k - 1) return NULL;
+    /* (all of them are noted, copied or not: one that has saves of the player's to put back, whichever was picked, has to start before that) */
+    if (asked && (fresh || c == 0)) for (int i = 0; i < n; i++) if (has_saves_to_put_back(found[i].at)) { it = &found[i]; break; }
+    here = g_have_data && came_with(it->at);
     /* (the program's own, played where it runs, is started as that) */
     snprintf(start, sizeof start, "%.1299s", here || (g_have_data && same_place(it->at, mod_home())) ? bundled_mod() : it->at);
     if (c == 2) { remember_last(start, over); return start; }

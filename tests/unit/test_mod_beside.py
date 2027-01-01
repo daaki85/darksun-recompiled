@@ -271,13 +271,22 @@ class ModBeside(unittest.TestCase):
     @unittest.skipUnless(shutil.which('Xvfb') and shutil.which('xdotool'), 'needs Xvfb and xdotool')
     def test_start_fresh_waits_for_saves_an_old_one_has_to_put_back(self):
         """A map's test was cut short there: the game's folder has the test's saves, and the player's are in the old mod's."""
-        campaign, tried, copy, own = self.several()
-        (tried / 'area-test-saves').mkdir(exist_ok=True)
-        (tried / 'area-test-saves/saves.json').write_text('{}')
-        self.pick(pick=3)
-        log = self.in_a_window(tried, [('[picker] up', ['Return']), ('is in ' + str(copy), ['Tab', 'Tab', 'Return']), ('[list] ', ['Return'])])
-        self.assertIn('[list] Start fresh\n', log)
-        self.assertFalse((own / 'called.json').exists() or (own / 'carried-over.txt').exists())
+        # (in the list, and in the box after it with another one picked; New version there too: it notes them all as well)
+        for keys in ([('[list] Start fresh', ['Return'])], [('[list] ', ['Left', 'Return']), ('] Start fresh', ['Return'])],
+                     [('[list] ', ['Return']), ('] New version', ['Return'])]):
+            campaign, tried, copy, own = self.several()
+            (tried / 'area-test-saves').mkdir(exist_ok=True)
+            (tried / 'area-test-saves/saves.json').write_text('{}')
+            self.pick(pick=3)
+            first = ['Tab', 'Tab', 'Return'] if 'fresh' in keys[0][0] else ['Return']
+            log = self.in_a_window(tried, [('[picker] up', ['Return']), ('is in ' + str(copy), first), *keys])
+            self.assertIn(keys[-1][0] + '\n', log)
+            self.assertIn('[say] The old version has to finish first', log)
+            self.assertFalse((own / 'called.json').exists() or (campaign / 'called.json').exists())
+            self.assertEqual((self.here(own), (own / 'carried-over.txt').read_text() if (own / 'carried-over.txt').exists() else ''), ({}, ''))
+            (self.program / 'dsun.ini').unlink()
+            for root in (campaign, tried, copy, own):
+                shutil.rmtree(root)
 
     def test_with_nobody_to_say_which_the_others_are_asked_about_yet(self):
         campaign, tried, copy, own = self.several()
