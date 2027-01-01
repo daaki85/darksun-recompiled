@@ -19,21 +19,32 @@ with an error. Keep your DOSBox installation.
 
 ## Contents
 
-- **Start:** [Windows](#on-windows) · [Linux](#installing-on-linux) · [the Obsidian Edition
-  mod](#with-the-obsidian-edition-mod) · [update to a new version](#updating) · [what you need](#what-you-need)
+- **Start:** [what you need](#what-you-need) · [Windows](#on-windows) · [Linux](#installing-on-linux) · [the Obsidian Edition
+  mod](#with-the-obsidian-edition-mod) · [update to a new version](#updating)
 - **Play:** [the wide map](#the-wide-map) · [the window](#the-window) · [mouse, keys and speed](#mouse-keys-and-speed) ·
-  [controllers](#with-a-controller) · [sound and music](#sound) · [take a party to Wake of the
-  Ravager](#taking-a-party-to-wake-of-the-ravager)
+  [controllers](#with-a-controller) · [take a party to Wake of the Ravager](#taking-a-party-to-wake-of-the-ravager) ·
+  [sound and music](#sound)
 - **Saves:** [saving and loading](#saving-and-loading) · [where your saves are](#where-your-saves-are) · [switching between
   DOSBox, this program and the mod](#switching-engines-or-the-mod)
 - **When something goes wrong:** [problems and answers](#when-something-goes-wrong) · [report a
   problem](#reporting-a-problem) · [where the logs are](#where-the-logs-are) · [what is not there yet](#what-is-not-there-yet)
-- **More detail:** [the first build](#the-first-start-building-the-game) · [the picker, where you choose a game](#the-picker) ·
-  [starting without it](#starting-without-the-picker) · [the sequel's CD](#wake-of-the-ravagers-cd) · [the mod and its
+- **More detail:** [what the program is](#what-it-is) · [what is in the download](#what-is-in-the-windows-download) · [the first
+  build](#the-first-start-building-the-game) · [the picker, where you choose a game](#the-picker) · [starting without
+  it](#starting-without-the-picker) · [the sequel's CD](#wake-of-the-ravagers-cd) · [the mod and its
   updates](#the-obsidian-edition-mod)
 
 Two other guides: [translating the games](https://github.com/daaki85/darksun-recompiled/blob/main/docs/TRANSLATING.md) and
 [how the program works](https://github.com/daaki85/darksun-recompiled/blob/main/docs/DESIGN.md).
+
+## What you need
+
+- **The games from GOG**, installed or [only downloaded](#playing-without-installing-the-games): *Dark Sun: Shattered Lands*, *Dark Sun:
+  Wake of the Ravager* or both. With the Obsidian Edition you need both, whichever one you play
+  ([why](#the-obsidian-edition-needs-both-games)).
+- **Windows 10 or 11, 64-bit**, or [Linux on an x86-64 PC](#installing-on-linux). There is no macOS build.
+- **A mouse**, or [a game controller](#with-a-controller). The games are played with the mouse and a few keys.
+- **Disk space.** Where the program is, about 150 MB for both games and the party transfer. To play both games with the mod too, you need
+  at least as much again. *Wake of the Ravager*'s folder needs another 100 MB, because [its CD is unpacked there](#wake-of-the-ravagers-cd).
 
 ## Quick start
 
@@ -138,39 +149,6 @@ reads them there. **Named saves** are the extra copies you keep in the mod's Loa
 [Bringing your files from an older version](#bringing-your-files-from-an-older-version) has the special cases. If you [installed the mod
 yourself](#installing-the-mod-yourself), update it together with the program: the mod's 3.0.0 and later need 0.3.0 or later of this program.
 
-## What it is
-
-*Dark Sun: Shattered Lands* (1993) and *Dark Sun: Wake of the Ravager* (1994) are DOS games. GOG sells them with DOSBox, which imitates a
-whole old PC and runs the game in it.
-
-Dark Sun Recompiled translates the game's code into a program for your computer. It imitates only what the game needs around it, such as
-the sound card and the mouse. The rules and the dice are still the game's. One program, `dsun`, runs both games. Neither is included: it makes the
-code from your copy's `DSUN.EXE` [the first time you start a game](#the-first-start-building-the-game), and reads the rest from your copy
-as you play.
-
-## What you need
-
-- **The games from GOG**, installed or [only downloaded](#playing-without-installing-the-games): *Dark Sun: Shattered Lands*, *Dark Sun:
-  Wake of the Ravager* or both. With the Obsidian Edition you need both, whichever one you play
-  ([why](#the-obsidian-edition-needs-both-games)).
-- **Windows 10 or 11, 64-bit**, or [Linux on an x86-64 PC](#installing-on-linux). There is no macOS build.
-- **A mouse**, or [a game controller](#with-a-controller). The games are played with the mouse and a few keys.
-- **Disk space.** Where the program is, about 150 MB for both games and the party transfer. To play both games with the mod too, you need
-  at least as much again. *Wake of the Ravager*'s folder needs another 100 MB, because [its CD is unpacked there](#wake-of-the-ravagers-cd).
-
-## What is in the Windows download
-
-The [Quick start](#on-windows) has the steps to install it. The zip holds one folder, `darksun-recompiled`:
-
-- `dsun.exe`, the program, and `SDL2.dll`, which it needs beside it;
-- `builder`, which [builds each game](#the-first-start-building-the-game) from your copy;
-- `obsidian-edition`, [the mod](#the-obsidian-edition-that-comes-with-it);
-- `recomplauncher.json`, which tells RecompLauncher how to start the games;
-- this guide, the README and the licenses of the libraries used.
-
-Two things appear beside `dsun.exe` once you play: a `build` folder with the games it has built, and `dsun.ini`, which holds your settings
-and the game folders.
-
 ## Installing on Linux
 
 You need an x86-64 Linux, and your copies of the games, installed or [only
@@ -240,153 +218,6 @@ install both: `sudo apt install python3 python3-tk` on Ubuntu, `sudo dnf install
 open a window, type `python3 -m tkinter`. If you have more than one Python, set the environment variable `PYTHON` to the one to use.
 
 You can also [build the program from source](https://github.com/daaki85/darksun-recompiled/blob/main/docs/BUILDING.md).
-
-## The first start: building the game
-
-The program you download contains nothing of the games. It makes each game's code on your computer, from your copy, the first time you
-start that game:
-
-1. A box asks whether to build the game. Click **Build it**, or **Not now** to go back. If you have the other game too,
-   **Build both** builds one after the other. Then you choose what to play, in the picker or, with the Obsidian Edition, in its Loader.
-   With the keyboard, Left and Right move the gold outline and arrow, and Return presses the button they mark.
-2. A window shows how far the build is, the step it is on, the time so far and, once it can tell, a rough time left. As long as the meter
-   moves, it is still working. Escape hides the window, but the build goes on, and the game comes up when it is done. The mod's Loader
-   shows the same in its status line.
-3. The game starts. Next time it starts at once, until an update needs [another build](#when-it-builds-again).
-
-![The build question for Shattered Lands with the Obsidian Edition: Not now, Build both and Build it on stone buttons, Build it marked with the gold outline and arrow as the one Return presses](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/build-question-hover.png)
-
-![The mouse is over row 1. The gold arrow marks row 3, which Return selects.](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/picker-hover.png)
-
-In the picker, **Build** on a button means that the game has to be built first. **Launch** means that it is built and starts at once.
-
-**How long it takes** depends on your computer. Expect a few minutes for a game, longer for a game with the mod, and under a minute for the
-party transfer ([measured times](https://github.com/daaki85/darksun-recompiled/blob/main/docs/research/FIRST-BUILD-TIMES.md)). The
-compiler is GCC, which comes with the program. If it fails, the program uses another one, TinyCC. That takes only seconds, but the game then
-runs at about a third of the speed, and on a slow PC that can be slower than in DOSBox.
-
-**Where it goes.** Each game has a folder in `build`, beside the program or in [the data folder](#starting-without-the-picker) if you use
-one: `ds1` is Shattered Lands, `ds2` Wake of the Ravager, `ds1o` and `ds2o` the same games with the Obsidian Edition, and `ct` the party transfer. Each
-takes nearly 60 MB, or more with the mod. Nothing is downloaded, and nothing is sent anywhere.
-
-### When it builds again
-
-Before a game starts, the program asks to build it again in these cases:
-
-- You updated this program or the mod, and the game's code has to change with it.
-- You changed an option that changes the game's code, such as **Steady pace** in the mod's Loader.
-- The game's `DSUN.EXE` has changed, or its [translation](https://github.com/daaki85/darksun-recompiled/blob/main/docs/TRANSLATING.md).
-- Last time, the game stopped at a part of its code that the build lacks.
-
-Click **Build it**. If the build you have still works, the other button is **Just launch**, which plays it as it is. Otherwise it is
-**Not now**, and the game doesn't start.
-
-**To build a game again yourself**, click the small **Rebuild** button at the right of the game's button in the picker, or press R while the game's button is
-lit. For a game without the mod you can also start `dsun --rebuild` once. Both ask first. Don't delete the folder you installed the game in: your
-saves can be there.
-
-**If a build fails** or you stop it, the game you had stays as it was, and a message tells you why. `build.log` in the game's
-folder in `build` has more.
-
-## Starting a game
-
-### The picker
-
-The **picker** is the window where you choose a game. It opens when you start the program with no option. Click a button, or press its
-number and then Return. A gold outline and arrow mark the button that Return presses: at first the one you chose last time. Click **Exit** or
-press Escape to close the picker.
-
-- **Obsidian Edition**: either game with the mod. The mod's Loader opens, makes the game's files ready and starts the game with the options
-  saved in its Options tab. The title of the game's window then ends in *(Obsidian Edition)*.
-- **Without the mod**: either game as GOG ships it.
-- **Transfer a party**: takes your characters from *Shattered Lands* to *Wake of the Ravager*. It is there when both games are found.
-  [Which of its two buttons to use](#taking-a-party-to-wake-of-the-ravager) depends on the party.
-
-The picker and the program's other boxes have no title bar. To move one, drag its picture anywhere but on a button.
-
-**A button that can't start a game yet** says why:
-
-- *Not found yet*: click it, then **Pick folder**, and choose the game's folder, the one with `DSUN.EXE`. For a game you [only
-  downloaded](#playing-without-installing-the-games), choose **Pick installer**. Then click the game again.
-- *Needs Wake of the Ravager too, which isn't found yet* (or *Shattered Lands*): the mod needs [both
-  games](#the-obsidian-edition-needs-both-games).
-- *The mod's folder not found*: the `obsidian-edition` folder that comes with the program is missing. Unzip the release
-  again, whole. To play a copy that you downloaded separately, see [Installing the mod yourself](#installing-the-mod-yourself).
-
-  ![The picker with no mod found. Rows 1 and 2 say that the mod's folder was not found, and rows 3 and 4 are the games as GOG ships them](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/6-picker.png)
-
-**When a newer version of the program is out**, a line at the foot tells you. **Open its page** (or N) opens the download page in
-your browser. The program downloads nothing itself. To know, it asks GitHub for the newest version's number each time the picker opens, and
-it sends nothing about you. With no internet there is no line, and the start doesn't wait for one. **Stop telling me** ends this, also in the
-mod's Loader when you open it from this program. To have it back, delete the line `newversion=0` from `dsun.ini`. The program doesn't ask when RecompLauncher
-starts it, because RecompLauncher brings new versions itself, or when you start it with `--data`.
-
-#### The Obsidian Edition needs both games
-
-The Obsidian Edition starts only with both games on the computer, whichever one you play, because it takes pictures from the files of
-both. GOG and Steam sell the two together, so you probably have both already: install the missing one.
-
-If it is installed somewhere the program doesn't look, click the game's OBSIDIAN EDITION button, answer **Yes** and choose the missing
-game's folder. The program remembers it. For the game you aren't playing any copy will do: GOG's, Steam's or the original disc's. If you only
-downloaded the missing game, click that game's button under **Without the mod** and choose **Pick installer**.
-
-If you answer **No**, nothing starts and nothing changes. The games **Without the mod** need only the one you play.
-
-### Where it looks for the games
-
-Before the picker opens, the program looks for each game in these places, in this order:
-
-1. `game/ds1` (Shattered Lands) or `game/ds2` (Wake of the Ravager) beside the program, and beside the folder it was started from.
-2. The folder that `dsun.ini` names.
-3. The usual folders of GOG and Steam, if the game's folder there still has a name that GOG or Steam gives it:
-   - on Windows, on drives C to H: `GOG Games`, `GOG Galaxy\Games` (also under `Program Files`), `Games`, and Steam's `Program Files (x86)\Steam`
-     and `SteamLibrary`;
-   - on Linux: `~/GOG Games`, `~/.wine/drive_c/GOG Games`, `~/Games`, `~/.local/share/games`, and the games under `~/Games/Heroic` and
-     `~/.local/share/Steam/steamapps/common`.
-
-A game that is somewhere else says *Not found yet* until you [show the program its folder](#the-picker).
-
-### Starting without the picker
-
-Most players never need this section. To start a game at once, for example from a shortcut, give the program an option:
-
-| Option | What it does |
-|---|---|
-| `--game <folder>` | starts the game in that folder, without the mod |
-| `--obsidian --game=<folder>` | starts that game with [the mod that comes with the program](#the-obsidian-edition-that-comes-with-it), through its Loader |
-| `--transfer` | starts [SSI's party transfer](#taking-a-party-to-wake-of-the-ravager) |
-| `--data <folder>` | keeps everything the program writes in that folder, the **data folder**: `dsun.ini`, `build`, the unpacked CD, the log and [the saves](#where-your-saves-are). The game's folder stays untouched |
-| `--rebuild` | asks whether to [build the game again](#when-it-builds-again), then starts it (a game without the mod) |
-| `--build-only`, with `--game` | builds that game without starting it |
-| `--mod <folder>` | starts the mod's prepared files without its Loader |
-
-On Windows, open a command prompt in the program's folder and type, for example, `dsun --game "C:\GOG Games\Dark Sun Shattered Lands"`. For a
-shortcut, make one to `dsun.exe`, open its **Properties** and add ` --game "C:\GOG Games\Dark Sun Shattered Lands"` at the end of **Target**, after
-the closing quote.
-
-You can also name the games' folders in `dsun.ini`, one line for each, with no quotes: `ds1=C:\where\it\is` for Shattered Lands and `ds2=` for Wake of
-the Ravager. Delete a line to be asked again.
-
-**For launchers and scripts.** RecompLauncher uses these, and other launchers can:
-
-- `--game-ds1=<folder>` and `--game-ds2=<folder>` are `--game` for one game. If the folder holds the other game, the program tells you and starts nothing.
-- `--prepare --game=<folder>` builds the game without a window. It prints lines such as `progress 0.NN <text>`, or `progress 1 Already built` if
-  the build is up to date.
-- Two environment variables work as well: `RECOMPLAUNCHER_DATA` names the data folder, as `--data` does, and `DS_GAME=ds1` or `DS_GAME=ds2` starts that
-  game if the program finds it.
-- With `--headless`, or on Linux with no display, the program starts the first game it finds, or says *No game found*.
-
-## Wake of the Ravager's CD
-
-*Wake of the Ravager* came on a CD. GOG puts the CD's files in one file, `game.gog`, in the game's folder, and its music beside it as
-`MUSIC\TrackNN.ogg`. You don't have to install or mount anything.
-
-The first time you start the game, the program unpacks `game.gog` into a folder called `cd` in the game's folder. This takes a few seconds and
-about 90 MB, and the program must be able to write there. With a [data folder](#starting-without-the-picker) it unpacks into `cache/ds2` in that
-folder instead. If the game's folder already has a `cd` folder, it reads that one.
-
-If the music or the speech is missing, or a message says that the CD couldn't be unpacked, see [When something goes
-wrong](#when-something-goes-wrong).
 
 ## While you play
 
@@ -623,6 +454,39 @@ second. So before you save, load the slot and check that it is your newest game.
   Loader](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/RAVAGER.md#your-sequel-saves-are-converted).
   Do that **before you delete the mod**. If you convert them back, your characters lose their weapon specs and weapon expertise.
 
+## Taking a party to Wake of the Ravager
+
+*Wake of the Ravager* can start with the characters of a *Shattered Lands* save. Which way to use depends on the party:
+
+- **A party that you played with the Obsidian Edition**: click **Obsidian Loader** in the picker, under *Transfer a party*.
+- **A party from the game without the mod**: click **SSI transfer** there. It is SSI's utility, which knows only the original game. It would turn the
+  mod's items into money bags.
+
+**With Obsidian Loader:**
+
+1. The mod's Loader asks which *Shattered Lands* save to use. Check its date.
+2. If *Wake of the Ravager*'s roster already has characters of the same names, it asks whether to replace them.
+3. It puts the party into that roster with the mod's items, their kits, chosen weapons, ages and ceramic pieces, and shows what came across. Weapons made
+   by a spell stay behind.
+4. Close that window, and the picker is back. Start *Wake of the Ravager* with the Obsidian Edition and **ADD** the characters on its CREATE
+   CHARACTERS screen.
+
+**Take the party to Wake of the Ravager...** in the Loader's window does the same.
+
+**With SSI transfer.** SSI's utility is a DOS program, `CHARTRAN.EXE` in the *Wake of the Ravager* folder, and it shows as text in a window:
+
+1. It shows the two game folders as `C:\DSUN` and `C:\RAVAGER`, whatever they are really called. Press **Enter** to accept them.
+2. It lists the saves in the *Shattered Lands* folder, and in the data folder if you use one, with a letter for each. Press the letter of the save you want.
+3. It copies that save's characters into *Wake of the Ravager*'s roster, prints their names and ends by itself. Items and spells that the
+   sequel doesn't have become money or something similar.
+
+The sequel's CREATE CHARACTERS screen then offers the characters. You can also start the utility from a command prompt with `dsun --transfer`. If the
+program doesn't find the games, name them:
+
+```
+dsun --transfer --ds1 "C:\GOG Games\Dark Sun Shattered Lands" --ds2 "C:\GOG Games\Dark Sun Wake of the Ravager"
+```
+
 ## Sound
 
 The games sound as they would with an AdLib and a Sound Blaster card. Nothing needs setting up, and the program ignores the games' sound settings file,
@@ -685,38 +549,262 @@ With the Obsidian Edition, choose them under **GUS patches** on the Loader's Opt
 If you give the program an MT-32's ROMs as well, it uses the MT-32. The instruments play with their loops and volume, but without vibrato,
 tremolo, reverb or chorus.
 
-## Taking a party to Wake of the Ravager
+## When something goes wrong
 
-*Wake of the Ravager* can start with the characters of a *Shattered Lands* save. Which way to use depends on the party:
+- **A game stays *Not found yet***, or a start without the picker says **"No game found"**: the program did not find the game's
+  `DSUN.EXE`. Click the game and [show the program its folder](#the-picker), or write the folder into `dsun.ini`: `ds1=` and the folder for
+  Shattered Lands, `ds2=` and the folder for Wake of the Ravager. The program knows each game by the size of GOG's `DSUN.EXE`: 611,408 bytes for
+  Shattered Lands, 634,416 for Wake of the Ravager. A file of another size, from another release or changed by a patch, won't do. The log names the size it
+  saw.
+- **"DARKSAVE.GFF to DARKRUN.GFF failed"** in the log, or a game that stops on a black window as it
+  starts: the game couldn't copy its starting file. Either `DARKSAVE.GFF` and `CHARSAVE.GFF` aren't in the
+  folder with `DSUN.EXE` (a game unpacked with `innoextract` has them only in `__support/save`: copy what is
+  there into the game folder, leaving any file already in it), or the game folder can't be written to.
+- **"The build stopped"**: choose **Show the log** and look for the first error in it. Then check these:
+  - The program is in a folder you can write to, not in `Program Files`.
+  - You can read the game's folder.
+  - The `builder` folder is beside `dsun.exe`. If not, unzip the release again, whole.
+  - For a copy of the mod that you installed yourself, start the mod once through its Loader.
 
-- **A party that you played with the Obsidian Edition**: click **Obsidian Loader** in the picker, under *Transfer a party*.
-- **A party from the game without the mod**: click **SSI transfer** there. It is SSI's utility, which knows only the original game. It would turn the
-  mod's items into money bags.
+  If it is none of those, [report it](#reporting-a-problem) with `build.log`.
+- **"The builder is missing"** or **"The builder can't start"**: a part of the `builder` folder was not unzipped with `dsun.exe`. Unzip the
+  release again, whole.
+- **"A game is already running"**: a game started from the same
+  Obsidian Edition folder is still open. Close it, or go back to it.
+- **Wake of the Ravager has no music, and its CD's speech and scenes are missing**: the game's folder
+  has no `cd` folder and no `game.gog` [to make it from](#wake-of-the-ravagers-cd). Install the game again from GOG. The log has a line that ends in
+  `the CD's files are missing`.
+- **"The CD couldn't be unpacked"** (Wake of the Ravager): the message tells you which of two things went wrong. If the game's CD image is damaged or not
+  all there, install the game again from GOG. If the files couldn't be written, free 100 MB on the disk of the folder it names, and make sure the
+  program can write in that folder. Then start the game again.
+- **"The mod's Loader didn't start"**, **"No Python for the mod's Loader"**, or the window opens and closes at once: unzip the release again, whole,
+  because the mod's Python comes with it. For a copy of the mod that you installed yourself, run its `Start Obsidian Edition.bat` once, which checks
+  Python. If that doesn't help, [report it](#reporting-a-problem) with the logs.
+- **The game stops or the screen goes wrong**: start the game again and do what you did. Keep [the
+  log](#where-the-logs-are), and [report it](#reporting-a-problem). If the log says `no function at ...`, the game
+  reached a part of its code that the build lacks. The next start offers to build the game again with it.
+- **The game freezes** (the window stops answering, or the picture stands still): wait ten
+  seconds, because it may only be a slow scene. Then [report it](#reporting-a-problem) with the log. If it has a line with
+  `a map pass ran away`, the wide map's drawing got stuck, and the line says where. If you started the game from the
+  Obsidian Edition's Loader, the Loader also writes a freeze report.
+- **No sound**: the program uses the system's default sound device through
+  SDL. On Linux, `SDL_AUDIODRIVER=pulseaudio` (or `alsa`) can pick a driver
+  when the default fails.
+- **The pointer does not match the mouse**: if you made the window an unusual shape, there are black bars around the picture, and the game's
+  pointer stops at their edge. If it is wrong in some other way, open a command prompt in the program's folder, type `set DS_TRACE_MOUSE=1` and then
+  `dsun`, move the mouse until it happens, and [send the log](#reporting-a-problem).
+- **The game quits with a message** (such as a file it could
+  not find): the window stays, sometimes black, until you press a key. The message is in the log.
 
-**With Obsidian Loader:**
+### Reporting a problem
 
-1. The mod's Loader asks which *Shattered Lands* save to use. Check its date.
-2. If *Wake of the Ravager*'s roster already has characters of the same names, it asks whether to replace them.
-3. It puts the party into that roster with the mod's items, their kits, chosen weapons, ages and ceramic pieces, and shows what came across. Weapons made
-   by a spell stay behind.
-4. Close that window, and the picker is back. Start *Wake of the Ravager* with the Obsidian Edition and **ADD** the characters on its CREATE
-   CHARACTERS screen.
+Open an issue in the [issue tracker](https://github.com/daaki85/darksun-recompiled/issues). Please tell us:
 
-**Take the party to Wake of the Ravager...** in the Loader's window does the same.
+- the version of this program (the file `version.txt` in its `builder` folder has it), and of the mod if you play with it (the Loader's title bar
+  shows it);
+- Windows 10, Windows 11 or which Linux;
+- which game, with the mod or without, and how you start it;
+- what you did, step by step, and what you clicked last;
+- what you expected, and what happened instead;
+- the log, and a screenshot if something looks wrong.
 
-**With SSI transfer.** SSI's utility is a DOS program, `CHARTRAN.EXE` in the *Wake of the Ravager* folder, and it shows as text in a window:
+### Where the logs are
 
-1. It shows the two game folders as `C:\DSUN` and `C:\RAVAGER`, whatever they are really called. Press **Enter** to accept them.
-2. It lists the saves in the *Shattered Lands* folder, and in the data folder if you use one, with a letter for each. Press the letter of the save you want.
-3. It copies that save's characters into *Wake of the Ravager*'s roster, prints their names and ends by itself. Items and spells that the
-   sequel doesn't have become money or something similar.
+Copy the log before you start the program again. Each start writes a new one. The one before it is kept as `dsun-previous.log`.
 
-The sequel's CREATE CHARACTERS screen then offers the characters. You can also start the utility from a command prompt with `dsun --transfer`. If the
-program doesn't find the games, name them:
+| How you start | What to send |
+|---|---|
+| Windows | `dsun.log` beside `dsun.exe`. If that folder can't be written to, it is `%TEMP%\dsun.log`. |
+| Windows, with the mod from the picker | The same, and `dsun-picker.log` and `loader.log` beside `dsun.exe` |
+| RecompLauncher or `--data` | `dsun.log` in the data folder, and with the mod also `loader.log` there |
+| Linux, without a data folder | The program writes to the terminal. To keep it, start it as below. With the mod, `loader.log` beside `dsun` too. |
+| The build stopped | `build.log` in the game's folder in `build`. The message's **Show the log** opens it. |
+| The game froze or crashed with the mod | The newest zip in the `crash-logs` folder in the mod's folder, if there is one, and the logs above |
 
+```sh
+./dsun --game="$HOME/GOG Games/Dark Sun Shattered Lands" 2> log.txt
 ```
-dsun --transfer --ds1 "C:\GOG Games\Dark Sun Shattered Lands" --ds2 "C:\GOG Games\Dark Sun Wake of the Ravager"
-```
+
+A line that repeats is written at most 300 times. If you are asked for the full log, switch on **Full log** on the Loader's Options tab, or add the
+line `log=full` to `dsun.ini`.
+
+## What is not there yet
+
+- Nobody has yet played either game from start to finish on this program. Past the opening areas only parts have been tried. Expect errors
+  there and report them.
+- Wake of the Ravager zoomed out to 2.5x or 2x: a still figure's idle movement in the outer map
+  can lag a fraction of a second behind the game (**F6** stops these movements).
+- There is no option to make the picture look like an old CRT screen.
+
+## What it is
+
+*Dark Sun: Shattered Lands* (1993) and *Dark Sun: Wake of the Ravager* (1994) are DOS games. GOG sells them with DOSBox, which imitates a
+whole old PC and runs the game in it.
+
+Dark Sun Recompiled translates the game's code into a program for your computer. It imitates only what the game needs around it, such as
+the sound card and the mouse. The rules and the dice are still the game's. One program, `dsun`, runs both games. Neither is included: it makes the
+code from your copy's `DSUN.EXE` [the first time you start a game](#the-first-start-building-the-game), and reads the rest from your copy
+as you play.
+
+## What is in the Windows download
+
+The [Quick start](#on-windows) has the steps to install it. The zip holds one folder, `darksun-recompiled`:
+
+- `dsun.exe`, the program, and `SDL2.dll`, which it needs beside it;
+- `builder`, which [builds each game](#the-first-start-building-the-game) from your copy;
+- `obsidian-edition`, [the mod](#the-obsidian-edition-that-comes-with-it);
+- `recomplauncher.json`, which tells RecompLauncher how to start the games;
+- this guide, the README and the licenses of the libraries used.
+
+Two things appear beside `dsun.exe` once you play: a `build` folder with the games it has built, and `dsun.ini`, which holds your settings
+and the game folders.
+
+## The first start: building the game
+
+The program you download contains nothing of the games. It makes each game's code on your computer, from your copy, the first time you
+start that game:
+
+1. A box asks whether to build the game. Click **Build it**, or **Not now** to go back. If you have the other game too,
+   **Build both** builds one after the other. Then you choose what to play, in the picker or, with the Obsidian Edition, in its Loader.
+   With the keyboard, Left and Right move the gold outline and arrow, and Return presses the button they mark.
+2. A window shows how far the build is, the step it is on, the time so far and, once it can tell, a rough time left. As long as the meter
+   moves, it is still working. Escape hides the window, but the build goes on, and the game comes up when it is done. The mod's Loader
+   shows the same in its status line.
+3. The game starts. Next time it starts at once, until an update needs [another build](#when-it-builds-again).
+
+![The build question for Shattered Lands with the Obsidian Edition: Not now, Build both and Build it on stone buttons, Build it marked with the gold outline and arrow as the one Return presses](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/build-question-hover.png)
+
+![The mouse is over row 1. The gold arrow marks row 3, which Return selects.](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/picker-hover.png)
+
+In the picker, **Build** on a button means that the game has to be built first. **Launch** means that it is built and starts at once.
+
+**How long it takes** depends on your computer. Expect a few minutes for a game, longer for a game with the mod, and under a minute for the
+party transfer ([measured times](https://github.com/daaki85/darksun-recompiled/blob/main/docs/research/FIRST-BUILD-TIMES.md)). The
+compiler is GCC, which comes with the program. If it fails, the program uses another one, TinyCC. That takes only seconds, but the game then
+runs at about a third of the speed, and on a slow PC that can be slower than in DOSBox.
+
+**Where it goes.** Each game has a folder in `build`, beside the program or in [the data folder](#starting-without-the-picker) if you use
+one: `ds1` is Shattered Lands, `ds2` Wake of the Ravager, `ds1o` and `ds2o` the same games with the Obsidian Edition, and `ct` the party transfer. Each
+takes nearly 60 MB, or more with the mod. Nothing is downloaded, and nothing is sent anywhere.
+
+### When it builds again
+
+Before a game starts, the program asks to build it again in these cases:
+
+- You updated this program or the mod, and the game's code has to change with it.
+- You changed an option that changes the game's code, such as **Steady pace** in the mod's Loader.
+- The game's `DSUN.EXE` has changed, or its [translation](https://github.com/daaki85/darksun-recompiled/blob/main/docs/TRANSLATING.md).
+- Last time, the game stopped at a part of its code that the build lacks.
+
+Click **Build it**. If the build you have still works, the other button is **Just launch**, which plays it as it is. Otherwise it is
+**Not now**, and the game doesn't start.
+
+**To build a game again yourself**, click the small **Rebuild** button at the right of the game's button in the picker, or press R while the game's button is
+lit. For a game without the mod you can also start `dsun --rebuild` once. Both ask first. Don't delete the folder you installed the game in: your
+saves can be there.
+
+**If a build fails** or you stop it, the game you had stays as it was, and a message tells you why. `build.log` in the game's
+folder in `build` has more.
+
+## Starting a game
+
+### The picker
+
+The **picker** is the window where you choose a game. It opens when you start the program with no option. Click a button, or press its
+number and then Return. A gold outline and arrow mark the button that Return presses: at first the one you chose last time. Click **Exit** or
+press Escape to close the picker.
+
+- **Obsidian Edition**: either game with the mod. The mod's Loader opens, makes the game's files ready and starts the game with the options
+  saved in its Options tab. The title of the game's window then ends in *(Obsidian Edition)*.
+- **Without the mod**: either game as GOG ships it.
+- **Transfer a party**: takes your characters from *Shattered Lands* to *Wake of the Ravager*. It is there when both games are found.
+  [Which of its two buttons to use](#taking-a-party-to-wake-of-the-ravager) depends on the party.
+
+The picker and the program's other boxes have no title bar. To move one, drag its picture anywhere but on a button.
+
+**A button that can't start a game yet** says why:
+
+- *Not found yet*: click it, then **Pick folder**, and choose the game's folder, the one with `DSUN.EXE`. For a game you [only
+  downloaded](#playing-without-installing-the-games), choose **Pick installer**. Then click the game again.
+- *Needs Wake of the Ravager too, which isn't found yet* (or *Shattered Lands*): the mod needs [both
+  games](#the-obsidian-edition-needs-both-games).
+- *The mod's folder not found*: the `obsidian-edition` folder that comes with the program is missing. Unzip the release
+  again, whole. To play a copy that you downloaded separately, see [Installing the mod yourself](#installing-the-mod-yourself).
+
+  ![The picker with no mod found. Rows 1 and 2 say that the mod's folder was not found, and rows 3 and 4 are the games as GOG ships them](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/6-picker.png)
+
+**When a newer version of the program is out**, a line at the foot tells you. **Open its page** (or N) opens the download page in
+your browser. The program downloads nothing itself. To know, it asks GitHub for the newest version's number each time the picker opens, and
+it sends nothing about you. With no internet there is no line, and the start doesn't wait for one. **Stop telling me** ends this, also in the
+mod's Loader when you open it from this program. To have it back, delete the line `newversion=0` from `dsun.ini`. The program doesn't ask when RecompLauncher
+starts it, because RecompLauncher brings new versions itself, or when you start it with `--data`.
+
+#### The Obsidian Edition needs both games
+
+The Obsidian Edition starts only with both games on the computer, whichever one you play, because it takes pictures from the files of
+both. GOG and Steam sell the two together, so you probably have both already: install the missing one.
+
+If it is installed somewhere the program doesn't look, click the game's OBSIDIAN EDITION button, answer **Yes** and choose the missing
+game's folder. The program remembers it. For the game you aren't playing any copy will do: GOG's, Steam's or the original disc's. If you only
+downloaded the missing game, click that game's button under **Without the mod** and choose **Pick installer**.
+
+If you answer **No**, nothing starts and nothing changes. The games **Without the mod** need only the one you play.
+
+### Where it looks for the games
+
+Before the picker opens, the program looks for each game in these places, in this order:
+
+1. `game/ds1` (Shattered Lands) or `game/ds2` (Wake of the Ravager) beside the program, and beside the folder it was started from.
+2. The folder that `dsun.ini` names.
+3. The usual folders of GOG and Steam, if the game's folder there still has a name that GOG or Steam gives it:
+   - on Windows, on drives C to H: `GOG Games`, `GOG Galaxy\Games` (also under `Program Files`), `Games`, and Steam's `Program Files (x86)\Steam`
+     and `SteamLibrary`;
+   - on Linux: `~/GOG Games`, `~/.wine/drive_c/GOG Games`, `~/Games`, `~/.local/share/games`, and the games under `~/Games/Heroic` and
+     `~/.local/share/Steam/steamapps/common`.
+
+A game that is somewhere else says *Not found yet* until you [show the program its folder](#the-picker).
+
+### Starting without the picker
+
+Most players never need this section. To start a game at once, for example from a shortcut, give the program an option:
+
+| Option | What it does |
+|---|---|
+| `--game <folder>` | starts the game in that folder, without the mod |
+| `--obsidian --game=<folder>` | starts that game with [the mod that comes with the program](#the-obsidian-edition-that-comes-with-it), through its Loader |
+| `--transfer` | starts [SSI's party transfer](#taking-a-party-to-wake-of-the-ravager) |
+| `--data <folder>` | keeps everything the program writes in that folder, the **data folder**: `dsun.ini`, `build`, the unpacked CD, the log and [the saves](#where-your-saves-are). The game's folder stays untouched |
+| `--rebuild` | asks whether to [build the game again](#when-it-builds-again), then starts it (a game without the mod) |
+| `--build-only`, with `--game` | builds that game without starting it |
+| `--mod <folder>` | starts the mod's prepared files without its Loader |
+
+On Windows, open a command prompt in the program's folder and type, for example, `dsun --game "C:\GOG Games\Dark Sun Shattered Lands"`. For a
+shortcut, make one to `dsun.exe`, open its **Properties** and add ` --game "C:\GOG Games\Dark Sun Shattered Lands"` at the end of **Target**, after
+the closing quote.
+
+You can also name the games' folders in `dsun.ini`, one line for each, with no quotes: `ds1=C:\where\it\is` for Shattered Lands and `ds2=` for Wake of
+the Ravager. Delete a line to be asked again.
+
+**For launchers and scripts.** RecompLauncher uses these, and other launchers can:
+
+- `--game-ds1=<folder>` and `--game-ds2=<folder>` are `--game` for one game. If the folder holds the other game, the program tells you and starts nothing.
+- `--prepare --game=<folder>` builds the game without a window. It prints lines such as `progress 0.NN <text>`, or `progress 1 Already built` if
+  the build is up to date.
+- Two environment variables work as well: `RECOMPLAUNCHER_DATA` names the data folder, as `--data` does, and `DS_GAME=ds1` or `DS_GAME=ds2` starts that
+  game if the program finds it.
+- With `--headless`, or on Linux with no display, the program starts the first game it finds, or says *No game found*.
+
+## Wake of the Ravager's CD
+
+*Wake of the Ravager* came on a CD. GOG puts the CD's files in one file, `game.gog`, in the game's folder, and its music beside it as
+`MUSIC\TrackNN.ogg`. You don't have to install or mount anything.
+
+The first time you start the game, the program unpacks `game.gog` into a folder called `cd` in the game's folder. This takes a few seconds and
+about 90 MB, and the program must be able to write there. With a [data folder](#starting-without-the-picker) it unpacks into `cache/ds2` in that
+folder instead. If the game's folder already has a `cd` folder, it reads that one.
+
+If the music or the speech is missing, or a message says that the CD couldn't be unpacked, see [When something goes
+wrong](#when-something-goes-wrong).
 
 ## The Obsidian Edition mod
 
@@ -871,90 +959,3 @@ says when each of the other choices takes effect. If a switch still seems stuck,
 **A mod newer than this program** can still be built, but the build may lack a part of the game's code. The game then stops
 when it reaches that part, and the next start asks to build it again with the part in it. The message **The game may stop
 partway** warns you when that is likely.
-
-## When something goes wrong
-
-- **A game stays *Not found yet***, or a start without the picker says **"No game found"**: the program did not find the game's
-  `DSUN.EXE`. Click the game and [show the program its folder](#the-picker), or write the folder into `dsun.ini`: `ds1=` and the folder for
-  Shattered Lands, `ds2=` and the folder for Wake of the Ravager. The program knows each game by the size of GOG's `DSUN.EXE`: 611,408 bytes for
-  Shattered Lands, 634,416 for Wake of the Ravager. A file of another size, from another release or changed by a patch, won't do. The log names the size it
-  saw.
-- **"DARKSAVE.GFF to DARKRUN.GFF failed"** in the log, or a game that stops on a black window as it
-  starts: the game couldn't copy its starting file. Either `DARKSAVE.GFF` and `CHARSAVE.GFF` aren't in the
-  folder with `DSUN.EXE` (a game unpacked with `innoextract` has them only in `__support/save`: copy what is
-  there into the game folder, leaving any file already in it), or the game folder can't be written to.
-- **"The build stopped"**: choose **Show the log** and look for the first error in it. Then check these:
-  - The program is in a folder you can write to, not in `Program Files`.
-  - You can read the game's folder.
-  - The `builder` folder is beside `dsun.exe`. If not, unzip the release again, whole.
-  - For a copy of the mod that you installed yourself, start the mod once through its Loader.
-
-  If it is none of those, [report it](#reporting-a-problem) with `build.log`.
-- **"The builder is missing"** or **"The builder can't start"**: a part of the `builder` folder was not unzipped with `dsun.exe`. Unzip the
-  release again, whole.
-- **"A game is already running"**: a game started from the same
-  Obsidian Edition folder is still open. Close it, or go back to it.
-- **Wake of the Ravager has no music, and its CD's speech and scenes are missing**: the game's folder
-  has no `cd` folder and no `game.gog` [to make it from](#wake-of-the-ravagers-cd). Install the game again from GOG. The log has a line that ends in
-  `the CD's files are missing`.
-- **"The CD couldn't be unpacked"** (Wake of the Ravager): the message tells you which of two things went wrong. If the game's CD image is damaged or not
-  all there, install the game again from GOG. If the files couldn't be written, free 100 MB on the disk of the folder it names, and make sure the
-  program can write in that folder. Then start the game again.
-- **"The mod's Loader didn't start"**, **"No Python for the mod's Loader"**, or the window opens and closes at once: unzip the release again, whole,
-  because the mod's Python comes with it. For a copy of the mod that you installed yourself, run its `Start Obsidian Edition.bat` once, which checks
-  Python. If that doesn't help, [report it](#reporting-a-problem) with the logs.
-- **The game stops or the screen goes wrong**: start the game again and do what you did. Keep [the
-  log](#where-the-logs-are), and [report it](#reporting-a-problem). If the log says `no function at ...`, the game
-  reached a part of its code that the build lacks. The next start offers to build the game again with it.
-- **The game freezes** (the window stops answering, or the picture stands still): wait ten
-  seconds, because it may only be a slow scene. Then [report it](#reporting-a-problem) with the log. If it has a line with
-  `a map pass ran away`, the wide map's drawing got stuck, and the line says where. If you started the game from the
-  Obsidian Edition's Loader, the Loader also writes a freeze report.
-- **No sound**: the program uses the system's default sound device through
-  SDL. On Linux, `SDL_AUDIODRIVER=pulseaudio` (or `alsa`) can pick a driver
-  when the default fails.
-- **The pointer does not match the mouse**: if you made the window an unusual shape, there are black bars around the picture, and the game's
-  pointer stops at their edge. If it is wrong in some other way, open a command prompt in the program's folder, type `set DS_TRACE_MOUSE=1` and then
-  `dsun`, move the mouse until it happens, and [send the log](#reporting-a-problem).
-- **The game quits with a message** (such as a file it could
-  not find): the window stays, sometimes black, until you press a key. The message is in the log.
-
-### Reporting a problem
-
-Open an issue in the [issue tracker](https://github.com/daaki85/darksun-recompiled/issues). Please tell us:
-
-- the version of this program (the file `version.txt` in its `builder` folder has it), and of the mod if you play with it (the Loader's title bar
-  shows it);
-- Windows 10, Windows 11 or which Linux;
-- which game, with the mod or without, and how you start it;
-- what you did, step by step, and what you clicked last;
-- what you expected, and what happened instead;
-- the log, and a screenshot if something looks wrong.
-
-### Where the logs are
-
-Copy the log before you start the program again. Each start writes a new one. The one before it is kept as `dsun-previous.log`.
-
-| How you start | What to send |
-|---|---|
-| Windows | `dsun.log` beside `dsun.exe`. If that folder can't be written to, it is `%TEMP%\dsun.log`. |
-| Windows, with the mod from the picker | The same, and `dsun-picker.log` and `loader.log` beside `dsun.exe` |
-| RecompLauncher or `--data` | `dsun.log` in the data folder, and with the mod also `loader.log` there |
-| Linux, without a data folder | The program writes to the terminal. To keep it, start it as below. With the mod, `loader.log` beside `dsun` too. |
-| The build stopped | `build.log` in the game's folder in `build`. The message's **Show the log** opens it. |
-| The game froze or crashed with the mod | The newest zip in the `crash-logs` folder in the mod's folder, if there is one, and the logs above |
-
-```sh
-./dsun --game="$HOME/GOG Games/Dark Sun Shattered Lands" 2> log.txt
-```
-
-A line that repeats is written at most 300 times. If you are asked for the full log, switch on **Full log** on the Loader's Options tab, or add the
-line `log=full` to `dsun.ini`.
-
-## What is not there yet
-
-- Nobody has yet played either game from start to finish on this program. Past the opening areas only parts have been tried. Expect errors
-  there and report them.
-- Wake of the Ravager zoomed out to 2.5x or 2x: a still figure's idle movement in the outer map
-  can lag a fraction of a second behind the game (**F6** stops these movements).
-- There is no option to make the picture look like an old CRT screen.
