@@ -19,9 +19,9 @@ tracker](https://github.com/daaki85/darksun-recompiled/issues).
 
 ## Start here
 
-You need 64-bit Windows 10 or 11 and your games from GOG. The [Obsidian
-Edition](https://github.com/daaki85/darksun-obsidian-edition) mod comes with the program and needs **both games**, which
-GOG sells together. Without the mod, one game is enough.
+You need 64-bit Windows 10 or 11 and a GOG copy of the game you want to play. The [Obsidian
+Edition](https://github.com/daaki85/darksun-obsidian-edition) mod comes with the program and needs [**both
+games**](docs/PLAYING.md#the-obsidian-edition-needs-both-games), which GOG sells together. Without the mod, one game is enough.
 
 1. **Back up your games.** Copy each game's whole folder, the one with `DSUN.EXE` in it, somewhere safe. The copy must include
    `cloud_saves`, if there is one. The mod [converts *Wake of the Ravager*'s

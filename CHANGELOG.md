@@ -15,7 +15,7 @@ the kits, the Brute and the creatures were played at 1920x1080.
 **Docs, after Codex's review of the guides** (the mod's issue 2058). START-HERE.txt and the guide say to copy the data folder too, if you use RecompLauncher
 or `--data`, because the saves are in it. START-HERE.txt sends you to the mod's SAVES.md for the files to copy by hand, and no longer asks for both games
 from GOG. The release notes' link to the upgrade checklist works again. The guide tells more clearly
-how files from an older version of the mod are brought over.
+how files from an older version of the mod are brought over, and the pictures of its first build show a game with the mod.
 
 **Lanterns, torches and fires take less work at night** (both games with the Obsidian Edition, the wide screen). With **Lifelike light** on, working out the
 light round a carried lantern takes much less time at each step. The picture is the same, dot for dot. **Dev**: `runtime/wide_shed.c` lays a light a row
