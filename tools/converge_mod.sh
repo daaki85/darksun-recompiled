@@ -153,7 +153,7 @@ PY
   # to "NOT CONVERGING ... a fault", or, after a failed finder, to CONVERGE_DONE.
   CM=$(dirname $DSUN)
   flock build/.relift.lock sh -c ". tools/step.sh
-    step 'sed -n 1p' python3 tools/find_funcs.py build/$B
+    step 'sed -n 1p' python3 tools/find_funcs.py --every-switch build/$B
     step 'tail -1' python3 tools/lift.py build/$B
     cmake -S . -B $CM >/dev/null || { echo \"\$0: cmake could not configure $CM\" >&2; exit 1; }
     compile $CM" converge_mod.sh || { echo "converge_mod.sh: round $round's relift failed" >&2; exit 1; }

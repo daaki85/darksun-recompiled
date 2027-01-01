@@ -60,8 +60,9 @@ static int is_unbuilt(const GameDesc *g) { return g->dispatch == NULL; }   /* a 
  * second pointer on the menus. (And the shop price site's number read as a number, 2026-12.)
  * 2: the plain games' armour class (build_image.py's AC_LIMIT; -4057 in a sequel built before).
  * 3: the games say when they take an event off their queue, so a window doesn't open with an item grabbed (event_taken).
- * 4: the games say when they draw a blow's burst (PORT_DAMAGE_BURST, 2026-12-30); one made before left holes in it by night. */
-#define DS_BUILD_CODE 4
+ * 4: the games say when they draw a blow's burst (PORT_DAMAGE_BURST, 2026-12-30); one made before left holes in it by night.
+ * 5: the switch that turns the dying Tarrasque is read (find_funcs.py's masked_arms); one made by 0.3.8 ended Wake's last battle. */
+#define DS_BUILD_CODE 5
 
 /* A developer's program is in build/cmake of its checkout: that checkout's folder; NULL for a release's. */
 const char *checkout_root(void)

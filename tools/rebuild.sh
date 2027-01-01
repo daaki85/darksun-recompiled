@@ -8,7 +8,7 @@ B=${1:-build/ds1}
 case $(basename "$B") in ds2*|ct) G=game/ds2 ;; *) G=game/ds1 ;; esac
 cd "$(dirname "$0")/.."
 sh tools/entries.sh seed "$B"            # the lists the build converged on, from the repository
-python3 tools/find_funcs.py "$B"
+python3 tools/find_funcs.py --every-switch "$B"
 python3 tools/lift.py "$B"
 python3 tools/lift_drivers.py "${GAME:-$G}/RESOURCE.GFF" "$B"
 cmake -S . -B build/cmake >/dev/null   # the generated file list may have changed

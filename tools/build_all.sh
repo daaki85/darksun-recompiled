@@ -19,7 +19,7 @@ for g in ds1 ds2; do for f in game/$g/__support/save/*; do [ -f "$f" ] && [ ! -f
 tools/apply_patches.sh >/dev/null   # (a conflicting patch stops the build: its name on stderr)
 step 'tail -1' python3 tools/build_image.py game/ds1/DSUN.EXE --out build/ds1
 sh tools/entries.sh seed build/ds1
-step 'head -1' python3 tools/find_funcs.py build/ds1
+step 'head -1' python3 tools/find_funcs.py --every-switch build/ds1
 sh tools/game_strings.sh build/ds1 game/ds1   # (a translation's DSUN_STRINGS.TXT in the game's folder)
 names ds1 ds1
 step 'tail -1' python3 tools/lift.py build/ds1
@@ -28,7 +28,7 @@ BUILDS="$PWD/build/ds1"
 if [ -f game/ds2/DSUN.EXE ]; then
   step 'tail -1' python3 tools/build_image.py game/ds2/DSUN.EXE --out build/ds2 --args "-W0 -L"
   sh tools/entries.sh seed build/ds2
-  step 'head -1' python3 tools/find_funcs.py build/ds2
+  step 'head -1' python3 tools/find_funcs.py --every-switch build/ds2
   sh tools/game_strings.sh build/ds2 game/ds2   # (a translation's DSUN_STRINGS.TXT in the game's folder)
   names ds2 ds2
   step 'tail -1' python3 tools/lift.py build/ds2
@@ -39,7 +39,7 @@ if [ -f game/ds2/DSUN.EXE ]; then
     step 'tail -1' python3 tools/unlzexe.py game/ds2/CHARTRAN.EXE build/chartran/CHARTRAN.EXE
     step 'tail -1' python3 tools/build_image.py build/chartran/CHARTRAN.EXE --out build/ct --original game/ds2/CHARTRAN.EXE
     sh tools/entries.sh seed build/ct
-    step 'head -1' python3 tools/find_funcs.py build/ct
+    step 'head -1' python3 tools/find_funcs.py --every-switch build/ct
     step 'tail -1' python3 tools/lift.py build/ct
     step 'tail -1' python3 tools/lift_drivers.py game/ds2/RESOURCE.GFF build/ct
     BUILDS="$BUILDS;$PWD/build/ct"

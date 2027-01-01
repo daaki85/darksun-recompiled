@@ -2,6 +2,13 @@
 
 What changed, newest first. The dates are the commits'.
 
+## Unreleased
+
+**Wake of the Ravager's last battle no longer closes the program when the Tarrasque dies** (with the Obsidian Edition, issue 547). Any blow or spell that
+killed it in 0.3.8 ended the game with "Stack overflow!", and everything since the last save was lost. Your game is built again once after the update.
+**Dev**: `masked_arms` in `tools/find_funcs.py` reads a switch whose index is masked, not compared (Obsidian Edition 3.0.8's `tarr_facing`);
+`--every-switch` makes the build scripts, and so the checks, fail on any switch that is not read. `DS_BUILD_CODE` is 5. Played at 1920x1080.
+
 ## 0.3.8 alpha (1 January 2027; for Obsidian Edition 3.0.8)
 
 **What is new in Obsidian Edition 3.0.8 works here too** (with the mod). Proficiencies for gladiators, rangers, thieves, fighters and psionicists; kits and
