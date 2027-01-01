@@ -69,7 +69,7 @@ def linux_allowed(low, parts):
     bundled tools' folders under builder/ (linux_bundled). Every file is still scanned."""
     if low.endswith((".py", ".c", ".h", ".md", ".txt")):
         return True
-    if low.endswith(".json") and parts[1:-1] == ["builder", "tools", "hd2d"]:
+    if (low.endswith(".json") or low == "license") and parts[1:-1] == ["builder", "tools", "hd2d"]:
         return True
     if len(parts) == 2 and (low in LINUX_LIBS or low == "recomplauncher.json"):
         return True
@@ -234,6 +234,7 @@ def self_test() -> None:
                 "r/LICENSE-SDL2.txt": b"zlib licence\n", "r/recomplauncher.json": b"{}\n",
                 "r/builder/python/bin/python3.12": b"\x7fELF", "r/builder/python/lib/libz.so.1": b"\x7fELF",
                 "r/builder/gcc/bin/gcc": b"#!/bin/sh\n", "r/builder/gcc/lib/fake.a": b"!<arch>\n",
+                "r/builder/tools/hd2d/LICENSE": b"MIT\n", "r/builder/tools/hd2d/fixes.json": b"{}\n",
                 "r/builder/tcc/tcc.real": b"\x7fELF", "r/builder/README.txt": b"builder\n", **mod}
     assert not problems(linux_archive(launcher)), problems(linux_archive(launcher))
     for name, data in {**planted, "r/build/game.so": b"ELF", "r/gen/x.txt": b"x",
