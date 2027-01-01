@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.8 alpha (unreleased; for Obsidian Edition 3.0.8)
 
+**Strong Draw is a check for every arrow** (both games with the Obsidian Edition). The mod's new helpers have their entry lists, so each arrow's
+check works here too. **Dev**: `entries/ds1o-8f4b37ce`, `entries/ds2o-e7cf71a3`. Played at 1920x1080.
+
 **The kits and weapon specs of the people you meet** (both games with the Obsidian Edition). The mod's new helpers have their entry lists, so foes'
 kits work here too. **Dev**: `entries/ds1o-0cf70485`, `entries/ds2o-0c79a9db`. Played at 1920x1080.
 
