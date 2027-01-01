@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Docs: which key stops the animations.** F6, with the mod in both games and in Wake of the Ravager without it. Shattered Lands without the mod has them on A,
+since its F6 only draws the view again, as in the original (issue 549). The villagers at work never stop, in the original too.
+
 **A psionicist's Flesh Armor goes by the roll of its power check** (with the Obsidian Edition, both games): AC 9 to 2, as everyone else's. The mod's new helpers have their
 entry lists. **Dev**: `entries/ds1o-f6abf123`, `entries/ds2o-f9ac5e81`. Played at 1920x1080 in both games.
 
