@@ -13,7 +13,7 @@ the Ravager:
   bits a character, which reaches no letter past 127. Here a script string of kind 2 is a byte a
   character, so a translation can use every letter the font has.
 
-The font is the game's own: `RESOURCE.GFF`'s fonts have the Western European letters of code
+The font is the game's: `RESOURCE.GFF`'s fonts have the Western European letters of code
 page 437 at 128 to 168 (Shattered Lands' FONT 100), so for
 another alphabet you put its letters in the font and use their codes in the translation. Some words are pictures in
 `RESOURCE.GFF`, not text (in Shattered Lands the title menu, buttons such as SAVE, LOAD, EXIT,
@@ -110,13 +110,13 @@ Dark Sun Recompiled only. (The Obsidian Edition's script tools read kind 2 the s
   order.
 - In the dialogue, 0Dh and 0Ah break a line; every other code is a letter of the font.
 
-## The wide view's own text
+## The wide view's words
 
-The wide view (on by default since the 0.2.0 alpha) draws some words of its own: the item
+The wide view (on by default) draws some words that no game file holds: the item
 parchment's row names (Value, Weapon, Hands, Material, Hit, Small / Large, Damage), the character sheet's
 labels, the creation parchment's headings, and with the mod the creation board's SPELLS, PSIONICS
 and WEAPONS buttons and its "LEARNING SPELL 1 OF 4" and "LEARNING POWER 1 OF 4" plates.
 They are in the program's code, in English, and
 `DSUN_STRINGS.TXT` does not reach them. The item parchment also finds its rows by the English
 words of the game's item box (" handed", "Hit ", the materials), so a translated box can lose
-rows there. `DS_WIDE=0` shows the game's own screens, which the file does translate.
+rows there. `DS_WIDE=0` shows the game's original screens, which the file does translate.

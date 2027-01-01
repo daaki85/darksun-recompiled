@@ -10,9 +10,9 @@ release.
 - `darksun-recompiled-windows-x64.zip` (`tools/package_release.sh`; the GitHub workflow builds it
   on each pull request and each push to `main`, except a change to documents alone: [The checks](#the-checks)): `dsun.exe` with no game linked in, `SDL2.dll`, `builder/` (the player-side
   builder, `tools/build_game.py` and the tools it runs, the entry-point lists in `entries/`, and
-  GCC (the workflow's gcc-pack job, `tools/pack_gcc.sh`), TinyCC, NASM and a Python 3,
-  with their licences and where their source is), `obsidian-edition/` (the mod, a separate program under
-  its own licence, `tools/fetch_mod.sh`), the licences of what is linked in
+  GCC (the workflow's gcc-pack job, `tools/pack_gcc.sh`), TinyCC, NASM, innoextract and a Python 3,
+  with their licenses and where their source is), `obsidian-edition/` (the mod, a separate program under
+  another license, `tools/fetch_mod.sh`), the licenses of what is linked in
   (SDL2, Nuked OPL3, stb_vorbis, Spleen, mt32emu), `README.md`, `PLAYING.md`,
   `recomplauncher.json`.
 - `darksun-recompiled-linux-x64.tar.gz` and `darksun-recompiled-linux-x64.AppImage`
@@ -21,8 +21,8 @@ release.
   through an `$ORIGIN` run path; SDL2 is built from its source, so that it starts without the X11, Wayland
   and sound libraries a desktop may lack), `builder/` (the player-side builder, `tools/build_game.py` and the
   tools it runs, the entry-point lists in `entries/`, and GCC (the workflow's `gcc-pack-linux` job,
-  `tools/pack_gcc_linux.sh`), TinyCC, NASM and a Python 3 (`tools/setup_builder_tools_linux.sh`), with
-  their licences and where their source is), `obsidian-edition/`, the licences of what is linked in, `README.md`,
+  `tools/pack_gcc_linux.sh`), TinyCC, NASM, innoextract and a Python 3 (`tools/setup_builder_tools_linux.sh`), with
+  their licenses and where their source is), `obsidian-edition/`, the licenses of what is linked in, `README.md`,
   `PLAYING.md`, `recomplauncher.json`, and the AppImage's `AppRun`, desktop entry and icon.
   The linux-release job targets Ubuntu 22.04, checks the tarball
   and unpacks the AppImage to verify it matches the tarball's folder. The smoke job checks the
@@ -34,12 +34,12 @@ release.
 
 Nothing made from a game is shipped (the owner's decision, 29 November 2026): the translated code
 and the memory images are SSI's program in another form, so each player's program builds them from
-their own GOG copy the first time it starts each game (docs/DESIGN.md, "Built on the player's
+the player's GOG copy the first time it starts each game (docs/DESIGN.md, "Built on the player's
 machine"). `package_release.sh` refuses to pack an image, a module, generated C or a game file, and
 `tools/check_release.py` then reads the finished zip and refuses it if it holds any of those, lifted code under
 any name, or a `dsun.exe` built with games in it (its `DSUN_BUILTIN_GAMES=` marker must say none; CI runs
 the check, and its self-test, before the zip is uploaded).
-`tools/package_windows.sh`, which builds the games in, is for private test builds only.
+`tools/package_windows.sh`, which builds the games in, is for private test builds only. It is also the only package with `docs/START-HERE.txt`.
 
 ## Before tagging
 
@@ -80,8 +80,7 @@ the check, and its self-test, before the zip is uploaded).
 6. CHANGELOG.md has the release's section, with an entry for every user-visible pull request merged
    since the last tag (`git log --first-parent <last tag>..main`), none of them left under an older
    release's heading.
-7. README.md's "What's new" section names this release, and no longer lists what it ships as
-   coming with the next one.
+7. README.md's "What's new" section names this release.
 8. The release's notes, `docs/releases/v<number>-alpha.md`, are merged, and link to the guides at the release's tag, not at
    `main`.
 
@@ -134,12 +133,12 @@ The `build` workflow (`.github/workflows/build.yml`) runs two sizes of checks:
   first starts of Shattered Lands (GCC) and of both games with the Obsidian Edition, and the mod the
   release carries started as RecompLauncher starts it (`tests/bundled_mod_start.py`).
 - **The full set**, every night (03:23 UTC), on a release, on a run started by hand, and on a pull
-  request labelled `full checks`: the smaller set, and the Linux and Windows speed measurements,
+  request labeled `full checks`: the smaller set, and the Linux and Windows speed measurements,
   Shattered Lands built with TinyCC on Windows, and Wake of the Ravager's and the transfer utility's
   Windows first starts.
 - **Wake of the Ravager's wide map measured on Windows** (`tools/bench_ravager_wide.py`, in town
   and in a fight, stock and wide, a lower rim rate with `DS_RAV_RIM_HZ=20`, zoom 2 and 5): only on a
-  pull request labelled `ravager wide bench`, or a run started by hand with no release tag.
+  pull request labeled `ravager wide bench`, or a run started by hand with no release tag.
 
 A change to Markdown files or `docs/` alone starts no run of `build.yml`. It starts `docs.yml`
 instead, which checks the documents' links in the checkout and as the release lays them out

@@ -4,27 +4,23 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.8 alpha (unreleased; for Obsidian Edition 3.0.8)
 
-**Strong Draw is a check for every arrow** (both games with the Obsidian Edition). The mod's new helpers have their entry lists, so each arrow's
-check works here too. **Dev**: `entries/ds1o-8f4b37ce`, `entries/ds2o-e7cf71a3`. Played at 1920x1080.
+**What is new in Obsidian Edition 3.0.8 works here too** (with the mod). Proficiencies for gladiators, rangers, thieves, fighters and psionicists; kits and
+weapon specs for the people you fight; a half-giant Brute with a great axe or a great sword in each hand; a check of Strong Draw for every arrow; the
+Grey Isles' harder creatures; and **I** and **U**, which close their screen again even if you pressed them while a map was loading. [The mod's
+notes](https://github.com/daaki85/darksun-obsidian-edition/releases/tag/v3.0.8) tell about each. **Dev**: an entry list for each of the mod's new helpers:
+`entries/ds1o-7d3f414a`, `ds1o-79b9c751`, `ds1o-5ce47e83`, `ds1o-76da2b1c`, `ds1o-39689f12`, `ds1o-0cf70485` and `ds1o-8f4b37ce`, and for the sequel
+`ds2o-78513924`, `ds2o-8ebb0700`, `ds2o-4fbce964`, `ds2o-312868ca`, `ds2o-0c79a9db` and `ds2o-e7cf71a3`. Strong Draw,
+the kits, the Brute and the creatures were played at 1920x1080.
 
-**The kits and weapon specs of the people you meet** (both games with the Obsidian Edition). The mod's new helpers have their entry lists, so foes'
-kits work here too. **Dev**: `entries/ds1o-0cf70485`, `entries/ds2o-0c79a9db`. Played at 1920x1080.
+**Lanterns, torches and fires take less work at night** (both games with the Obsidian Edition, the wide screen). With **Lifelike light** on, working out the
+light round a carried lantern takes much less time at each step. The picture is the same, dot for dot. **Dev**: `runtime/wide_shed.c` lays a light a row
+at a time, `feet_of_walls` in `runtime/wide.c`, `no_wall` and `doorway` in `runtime/wide_walls.c`; `[wide-light]` and `[wide-colors]` in `DS_WIDE_STATS=1`;
+`tests/wide_shed.c`, `tests/wide_rays.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#lifelike-light).
 
-**Proficiencies that psionicists learn** (both games with the Obsidian Edition). The mod's new helpers have their entry lists, so the
-proficiencies work here too. **Dev**: `entries/ds1o-39689f12`, `entries/ds2o-312868ca`.
-
-**Plainer words in the picker and the guides**, as in the mod's manual. The picker says that the Obsidian Loader keeps "mod items, kits and chosen weapons"
-(it said "specialties"). The README, START-HERE.txt and PLAYING.md no longer say "own" where another word is clearer: you unzip a new version into a new, empty folder.
-The three pictures that show the changed lines are new. **Dev**: `tests/wide_item_fit.c` has the cahulaks' new text.
-
-**Proficiencies that gladiators, rangers, thieves and fighters learn** (both games with the Obsidian Edition). The mod's new helpers have their entry
-lists, so the proficiencies work here too. **Dev**: `entries/ds1o-76da2b1c`, `entries/ds2o-4fbce964`.
-
-**PLAYING.md names a character's weapon as the mod's manual does**: weapon specs and weapon expertise, or the weapons you chose. It said "weapon
-specialties". Goes with the mod's new pass over its manual.
-
-**The mod's harder Grey Isles creatures** (Shattered Lands with the Obsidian Edition). The mod's new helper has its entry list, so the silt horrors'
-paralysing bites, the giants' rocks and the golems' new attacks work here too. **Dev**: `entries/ds1o-5ce47e83`. Played at 1920x1080.
+**The guides and the picker in plainer words.** PLAYING.md says each thing once. One table has the wide view's switches, with how to set each, another the
+settings in `dsun.ini`, and the keys and messages it lacked are in. START-HERE.txt has its steps in the order you meet them. The picker says that the
+Obsidian Loader keeps "mod items, kits and chosen weapons" (it said "specialties"), and the guides name weapon specs and weapon expertise as the mod's manual
+does. The pictures that show the changed lines are new, and so are the README's two night pictures. **Dev**: `tests/wide_item_fit.c` has the cahulaks' new text.
 
 **A creature's shadow fits it from the first** (Shattered Lands with the Obsidian Edition, the wide screen). For the first seconds after a long creature came
 into view, it could have the shadow of another of its pictures, seen from the front while it stood sideways, and a piece of an old shadow could stay on the
@@ -32,47 +28,38 @@ ground. Now the borrowed shadow is the one that fits best, and an old one goes w
 `runtime/wide.c`; `tests/wide_shadows.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md).
 
 **Keys for the pages, and W, A, S and D to walk** (both games with the Obsidian Edition). On the map J opens the Journal, C the calendar, O the world map
-and K the page of the keys. The same key closes the page, on any keyboard layout. W, A, S and D walk as the arrow keys do, but not in a fight. On a controller, RT and the D-pad's right
-opens the Journal. **A held arrow key walks on** outside a fight, with the mod or without it. It took a single step. **Dev**: `own_key` in `runtime/calendar.c`,
-`walks_on` in `runtime/host.c`, `runtime/pad.c`; `entries/ds1o-946f5aea`, `entries/ds2o-3ed7dce0`; `tests/calendar.c`, `tests/pad.c`. Played in both games at
+and K the page of the keys. The same key closes the page, on any keyboard layout. W, A, S and D walk as the arrow keys do, but not in a fight. So outside a
+fight **F6** stops the animations, no longer A. On a controller, RT and right on the D-pad open the Journal. **A held arrow key walks on** outside a fight, with
+the mod or without it. Before, it took a single step. **Dev**: `own_key` in `runtime/calendar.c`, `walks_on` in `runtime/host.c`, `runtime/pad.c`; `entries/ds1o-946f5aea`, `entries/ds2o-3ed7dce0`; `tests/calendar.c`, `tests/pad.c`. Played in both games at
 1920x1080.
-
-**A half-giant Brute with two greatweapons** (both games with the Obsidian Edition). The mod's new helpers have their entry lists, so a half-giant
-Brute can hold a great axe or a great sword in each hand here too. **Dev**: `entries/ds1o-79b9c751`, `entries/ds2o-8ebb0700`. Played in both games
-at 1920x1080.
 
 **Light falls between the arena's bones** (Shattered Lands with the Obsidian Edition, the wide screen). The bone fence and the rocks threw the shadow of a
 solid wall, and the shade that the game's artists drew beside them stayed where it was. Now each bone throws its shadow, by the hour, and the drawn shade is
-gone. An open gate no longer throws the shut one's shadow. So it is for the bone fences, rocks, crystals and cacti of the other maps outdoors. **Dev**: `sun_shade`, `sun_unshade` and `pales` in
-`runtime/wide_sun.c`; `tests/wide_sun.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#moving-shadows).
-
-**At night the street stays dark round a lit house** (both games with the Obsidian Edition, the wide screen). With the party in a house, the street outside
-was as bright as the room; from the street, the rooms were as dark as the night. Each now keeps its light, wherever the party stands, and through a
-window you see the light of what lies behind it. **Dev**: `light_places` in `runtime/wide.c`; `tests/wide_walls.c`, `tests/wide_light.c`.
-[How it works](docs/SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification).
-
-**A game that you only downloaded from GOG can be played without installing it.** Click a game that isn't found yet, then **Pick installer**. The
-program takes the game's files out of GOG's installer, which it never runs, into a folder you choose. So a computer that asks for an administrator
-before it runs an installer can play too. **Pick folder** in the same box is what the click did before. **Dev**: `tools/unpack_installer.py`,
-`ask_for_game` in `runtime/main.c`; the releases carry innoextract 1.9 (`tools/fetch_innoextract.sh`); `tests/unit/test_unpack_installer.py`.
-
-**Long messages in the inventory keep their last letters** (both games, the wide screen). "CANNOT USE TWO HEAVY WEAPONS" and "CAN'T CHANGE LEADER IN COMBAT" lost
-their ends, because the wide view's message bar is a little shorter than the game's. Such a message now has less space between its words. **Dev**:
-`runtime/message_bar.h`; `tests/message_bar.c`.
-
-**A night's rest goes fully dark in Tyr** (*Wake of the Ravager*, the wide screen). The glints of **Lifelike light** on the wet street did not fade with the
-picture, so grey specks stayed on the street and in the windows for the last quarter second. **Dev**: `own_fade_left` in `runtime/own_colors.h`, `light_left` in
-`runtime/wide.c`; `tests/wide_relief.c`.
+gone. An open gate no longer throws the shut one's shadow. The same goes for the bone fences, rocks, crystals and cacti of the other maps outdoors.
+**Dev**: `sun_shade`, `sun_unshade` and `pales` in `runtime/wide_sun.c`; `tests/wide_sun.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#moving-shadows).
 
 **Menus follow the mouse again** (both games, the wide screen). In a window opened over another one, such as **Saves** in the game menu, the lit row
 could stay behind for a second or more while the pointer had moved on. It depended on the moment the window opened, so it came and went. **Dev**:
 `window_lifting` took each move of the lit row for a closing window when the picture was ahead of the game's window list; `keep_lead` in
 `runtime/wide_windows.c`; `tests/wide_windows.c`.
 
-**Lanterns, torches and fires take less work at night** (both games with the Obsidian Edition, the wide screen). With **Lifelike light** on, working out the
-light round a carried lantern takes much less time at each step. The picture is the same, dot for dot. **Dev**: `runtime/wide_shed.c` lays a light a row
-at a time, `feet_of_walls` in `runtime/wide.c`, `no_wall` and `doorway` in `runtime/wide_walls.c`; `[wide-light]` and `[wide-colors]` in `DS_WIDE_STATS=1`;
-`tests/wide_shed.c`, `tests/wide_rays.c`. [How it works](docs/SHATTERED-LANDS-WIDE.md#lifelike-light).
+**Long messages in the inventory keep their last letters** (both games, the wide screen). "CANNOT USE TWO HEAVY WEAPONS" and "CAN'T CHANGE LEADER IN COMBAT" lost
+their ends, because the wide view's message bar is a little shorter than the game's. Such a message now has less space between its words. **Dev**:
+`runtime/message_bar.h`; `tests/message_bar.c`.
+
+**A night's rest goes fully dark in Tyr** (*Wake of the Ravager*, the wide screen). The glints of **Lifelike light** on the wet street did not fade with the
+picture, so gray specks stayed on the street and in the windows for the last quarter second. **Dev**: `own_fade_left` in `runtime/own_colors.h`, `light_left` in
+`runtime/wide.c`; `tests/wide_relief.c`.
+
+**A game that you only downloaded from GOG can be played without installing it.** Click a game that isn't found yet, then **Pick installer**. The
+program takes the game's files out of GOG's installer, which it never runs, into a folder you choose. So a computer that asks for an administrator
+before it runs an installer can play too. **Pick folder** in the same box is what the click did before. **Dev**: `tools/unpack_installer.py`,
+`ask_for_game` in `runtime/main.c`; the releases carry innoextract 1.9 (`tools/fetch_innoextract.sh`); `tests/unit/test_unpack_installer.py`.
+
+**At night the street stays dark round a lit house** (both games with the Obsidian Edition, the wide screen). With the party in a house, the street outside
+was as bright as the room; from the street, the rooms were as dark as the night. Each now keeps its light, wherever the party stands, and through a
+window you see the light of what lies behind it. **Dev**: `light_places` in `runtime/wide.c`; `tests/wide_walls.c`, `tests/wide_light.c`.
+[How it works](docs/SHATTERED-LANDS-WIDE.md#helper-lighting-and-image-identification).
 
 ## 0.3.7 alpha (31 December 2026; for Obsidian Edition 3.0.7)
 
