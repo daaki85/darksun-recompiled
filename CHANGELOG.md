@@ -8,8 +8,8 @@ What changed, newest first. The dates are the commits'.
 weapon specs for the people you fight; a half-giant Brute with a great axe or a great sword in each hand; a check of Strong Draw for every arrow; the
 Grey Isles' harder creatures; and **I** and **U**, which close their screen again even if you pressed them while a map was loading. [The mod's
 notes](https://github.com/daaki85/darksun-obsidian-edition/releases/tag/v3.0.8) tell about each. **Dev**: an entry list for each of the mod's new helpers:
-`entries/ds1o-7d3f414a`, `ds1o-79b9c751`, `ds1o-5ce47e83`, `ds1o-76da2b1c`, `ds1o-39689f12`, `ds1o-0cf70485` and `ds1o-8f4b37ce`, and for the sequel
-`ds2o-78513924`, `ds2o-8ebb0700`, `ds2o-4fbce964`, `ds2o-312868ca`, `ds2o-0c79a9db` and `ds2o-e7cf71a3`. Strong Draw,
+`entries/ds1o-7d3f414a`, `ds1o-79b9c751`, `ds1o-5ce47e83`, `ds1o-76da2b1c`, `ds1o-39689f12`, `ds1o-0cf70485`, `ds1o-8f4b37ce` and `ds1o-2e2c189c`, and for the sequel
+`ds2o-78513924`, `ds2o-8ebb0700`, `ds2o-4fbce964`, `ds2o-312868ca`, `ds2o-0c79a9db`, `ds2o-e7cf71a3` and `ds2o-b4ec1cc1`. Strong Draw,
 the kits, the Brute and the creatures were played at 1920x1080.
 
 **Docs, after Codex's review of the guides** (the mod's issue 2058). START-HERE.txt and the guide say to copy the data folder too, if you use RecompLauncher
