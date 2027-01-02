@@ -58,7 +58,7 @@ the game without the mod can't read them after that.
    beside the game. Its Options tab switches the mod's features on and off.
 
 UPDATING. Unzip the new version into a new, empty folder, say
-C:\Games\Recompiled-0.3.8, and leave your old folders where they are. Copy
+C:\Games\Recompiled-0.3.9, and leave your old folders where they are. Copy
 dsun.ini from the old program's folder into the new one: it holds your
 settings. When you click a game with the Obsidian Edition, the program asks
 about the older copy of the mod. New version first copies your options,

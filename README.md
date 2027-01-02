@@ -84,9 +84,9 @@ size](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img
 
 ## What's new
 
-The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is the 0.3.8 alpha, made for Obsidian
-Edition 3.0.8. You can play from GOG's installers without installing the games, and with the mod, walk with W, A, S and D
-([its notes](https://github.com/daaki85/darksun-recompiled/blob/main/docs/releases/v0.3.8-alpha.md)).
+The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is the 0.3.9 alpha, made for Obsidian
+Edition 3.0.9. With the mod, you can see the map in 3D, and the last battle of Wake of the Ravager no longer closes the program
+([its notes](https://github.com/daaki85/darksun-recompiled/blob/main/docs/releases/v0.3.9-alpha.md)).
 
 [docs/releases](https://github.com/daaki85/darksun-recompiled/tree/main/docs/releases) has the notes of the earlier
 releases, and [CHANGELOG.md](https://github.com/daaki85/darksun-recompiled/blob/main/CHANGELOG.md) lists every change.

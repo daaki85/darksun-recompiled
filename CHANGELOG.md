@@ -2,7 +2,7 @@
 
 What changed, newest first. The dates are the commits'.
 
-## Unreleased
+## 0.3.9 alpha (2 January 2027; for Obsidian Edition 3.0.9)
 
 **A fight no longer stands still on an arrow** (Shattered Lands with the Obsidian Edition, the wide screen). With the combat log open, an arrow, a thrown
 weapon or a spell shot at someone far off could hang in the air, and the fight with it, for as long as the pointer rested at the edge of the window or the map
