@@ -622,6 +622,21 @@ static int crop_origin(int want, int low, int high, int crop)
     return low + clamp(want-low, high-low-crop);
 }
 
+/* The camera's first and last places that move the flat picture, both the same where the map is no larger than it; and how many dots
+ * the player scrolls on beyond them for the tilted view, which shows less (wide_hd2d_reach.h): none for the flat one. */
+typedef struct { int x0, x1, y0, y1, left, up, down; } PictureRange;
+static PictureRange picture_range(void)
+{
+    PictureRange p = {min_x + (crop_w-320)/2, end_x - crop_w + (crop_w-320)/2, min_y + (crop_h-200)/2, end_y - crop_h + (crop_h-200)/2, 0, 0, 0};
+    if (p.x1 <= p.x0) p.x0 = p.x1 = (min_x + end_x - 320)/2;
+    if (p.y1 <= p.y0) p.y0 = p.y1 = (min_y + end_y - 200)/2;
+    HdReach r = hd2d_reach(crop_w, crop_h, end_x - min_x, end_y - min_y);
+    p.left = hd_travel(r.across, crop_w, end_x - min_x, 320);
+    p.up = hd_travel(r.behind, crop_h, end_y - min_y, 200);
+    p.down = hd_travel(r.before, crop_h, end_y - min_y, 200);
+    return p;
+}
+
 /* The figures in the cached outer map. A page that only shifts with the
  * camera, or waits its turn at rest, keeps figures where they stood when
  * it was last drawn: they lag, leave copies behind and split at the edge
@@ -3798,6 +3813,29 @@ static int floor_marks(CPU *cpu, Things g, HdMark *out, int most)
     }
     return n;
 }
+/* How far the player has scrolled on beyond the flat picture's last place, for the tilted view: -1 to 1 each way. The games scroll by
+ * steps and the flat picture's glide stands still there, so it follows in its own time. */
+static float pushed(int at, int low, int high, int travel)
+{
+    float v = at < low ? (float)(at - low) : at > high ? (float)(at - high) : 0;
+    return !travel ? 0 : v < (float)-travel ? -1 : v > (float)travel ? 1 : v/(float)travel;
+}
+static void tilt_push(HdScene *s)
+{
+    enum { FOLLOWS_US = 60000 };
+    static uint64_t last;
+    static int region = -1, was_zoom;
+    static float x, y;
+    PictureRange p = picture_range();
+    uint64_t now = host_us(), gone = now - last;
+    float to_x = pushed(still.x, p.x0, p.x1, p.left), to_y = pushed(still.y, p.y0, p.y1, still.y < p.y0 ? p.up : p.down);
+    float part = region != map.region || was_zoom != zoom || gone > 1000000 ? 1 : 1 - expf(-(float)gone/FOLLOWS_US);
+    x += (to_x - x)*part; y += (to_y - y)*part;
+    last = now; region = map.region; was_zoom = zoom;
+    s->map_w = end_x - min_x; s->map_h = end_y - min_y;
+    s->push_x = x; s->push_y = y;
+}
+
 static int tilt_world(uint32_t *rgba, const uint32_t *pal, int dim)
 {
     static HdScene s;
@@ -3811,6 +3849,7 @@ static int tilt_world(uint32_t *rgba, const uint32_t *pal, int dim)
     all_colors(pal, all);
     s.map_colors = lifted ? all + LIFT_FIRST : pal;
     s.left = world_left - gx/64.; s.top = world_top - gy/64.; s.w = crop_w; s.h = crop_h;
+    tilt_push(&s);
     for (int k = 0; k < 3; k++) s.hour[k] = night && hour.on ? (float)hour.rgb[k] : 1;
     /* (the Loader's record of the hour is there by day too, when nothing is darker: then NIGHT is off and the sun still falls) */
     s.lit = light_on && g_game->tsr_cs && (sun.on || (night && hour.on) || !memcmp(g_cpu->mem + LIGHT_RECORD_AT, "LIT1", 4));
@@ -3840,7 +3879,7 @@ static int tilt_world(uint32_t *rgba, const uint32_t *pal, int dim)
             t->x = p.x; t->y = p.y; t->w = p.w; t->h = p.h;
             if (flags & 0x20) { t->x = x - mem_read8(g_cpu, ds, at+7); t->y = y - (ravager ? (int16_t)mem_read16(g_cpu, ds, at+8) : mem_read8(g_cpu, ds, at+8)); }
             t->y -= (int8_t)mem_read8(g_cpu, ds, at + (ravager ? 0x0E : 0x0D));      /* (how high above its foot it is drawn: a crown over its trunk) */
-            t->picture = (int)thing_picture(g, (unsigned)id); t->frame = (int)thing_frame(g, (unsigned)id);
+            t->picture = (int)thing_shown(g, (unsigned)id); t->frame = (int)thing_frame(g, (unsigned)id);
             if (id == leader) { s.leader_x = (float)x; s.leader_y = (float)y; }
         }
         s.things++;
@@ -4911,12 +4950,10 @@ static int held_map_on(void) { return held_map.on; }
 
 static CameraRange camera_range(void)
 {
-    CameraRange r = {min_x + (crop_w-320)/2, end_x - crop_w + (crop_w-320)/2,
-                     min_y + (crop_h-200)/2, end_y - crop_h + (crop_h-200)/2};
-    if (r.x1 <= r.x0) r.x0 = r.x1 = (min_x + end_x - 320)/2;
-    else { r.x0 &= ~7; r.x1 = (r.x1 + 7) & ~7; }
-    if (r.y1 <= r.y0) r.y0 = r.y1 = (min_y + end_y - 200)/2;
-    else { r.y0 &= ~7; r.y1 = (r.y1 + 7) & ~7; }
+    PictureRange p = picture_range();
+    CameraRange r = {p.x0 - p.left, p.x1 + p.left, p.y0 - p.up, p.y1 + p.down};
+    if (r.x0 < r.x1) { r.x0 &= ~7; r.x1 = (r.x1 + 7) & ~7; }
+    if (r.y0 < r.y1) { r.y0 &= ~7; r.y1 = (r.y1 + 7) & ~7; }
     return r;
 }
 

@@ -1,7 +1,7 @@
 # The area cutter for the HD-2D view
 
 By ElWardoLoco, Preserver Engine project, under the MIT license (`LICENSE`), with the drawing code of the view (`runtime/wide_hd2d.c`, `wide_hd2d.h` and
-`wide_hd2d_shaders.h`). This is its sixth version, of 1 January 2027, with the changes named below.
+`wide_hd2d_shaders.h`). This is its seventh version, of 1 January 2027, with the changes named below.
 
 It reads the original files of Shattered Lands or Wake of the Ravager and makes one file for each area (`hd2d/ds1_41.hda`, `ds2_1.hda`), which the tilted
 view draws. It needs nothing else: no converted data and no code of the Preserver Engine.
@@ -99,6 +99,14 @@ The red mesas, Shattered Lands 7 and 8, found by the person in a speed test. Onl
 - Where a rim hides the foot of a cliff, the cliff's lower part wore the sand before the rim. Each column of painted rock is now read from above to below: a rim leads one step up, a tall face one step down, and the face goes on behind the rim in rock.
 - The small mesas are only as high as their faces are painted. They had the height of the large ones, which tore a hole in their tops (a dark patch with straight edges) and sank the plants on them.
 - Cliffs and slanted sides that leave the map, and the ragged ends of cliffs: no slabs, slivers or slits.
+
+## Mended in the seventh version
+
+Cliffs: Shattered Lands 2, 3, 4, 5 and Wake 65, 66 change.
+
+- Shattered Lands 4 and 5 (and 2 at its lower edge): mesas that stand one step above the high ground sat in a trench with silt round them. They are built as raised ground now, and what hangs on their faces hangs in front of them.
+- Shattered Lands 2 to 5: the low ground ended 64 rows short of the map's upper edge, so bushes hung in the air there. Stones painted over the foot of a cliff are ground again (they were pale squares beside the cliff's end). The rock at the upper edge of 2 stands on the ground.
+- Wake 65 and 66: slits and loose pieces along the cliffs' edges, upright threads, and bright sand in the silt that stood up as a cliff.
 
 ## What is left
 

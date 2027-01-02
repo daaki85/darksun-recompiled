@@ -15,6 +15,14 @@ unsigned thing_at(Things g, unsigned n)
 
 unsigned thing_picture(Things g, unsigned n) { return mem_read16(g.cpu, g.ds, thing_at(g, n) + (g.ravager ? 0x19 : 0x18)); }
 
+unsigned thing_shown(Things g, unsigned n)
+{
+    enum { ATTACKS = 0x04 };
+    unsigned picture = thing_picture(g, n);
+    if (!(mem_read8(g.cpu, g.ds, thing_at(g, n)) & ATTACKS)) return picture;
+    return g.ravager ? picture | COMBAT_PICTURE : picture + 1;
+}
+
 unsigned thing_frame(Things g, unsigned n) { return mem_read8(g.cpu, g.ds, thing_at(g, n) + (g.ravager ? 0x12 : 0x11)); }
 
 unsigned thing_pose(Things g, unsigned n)

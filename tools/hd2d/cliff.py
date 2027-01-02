@@ -10,14 +10,14 @@ def masks(r):
     dt=np.repeat(np.repeat(np.isin(G,list(deep)),16,0),16,1)
     l,n=nd.label(lav&nd.binary_dilation(dt,iterations=16)); keep=np.unique(l[dt&lav]); silt=np.isin(l,keep[keep>0])
     dark=nd.gaussian_filter(((g>=88)&(g<=91)).astype(np.float32),(2.5,3))>.17
-    rock=nd.binary_closing(dark,iterations=5); l,n=nd.label(rock); sz=nd.sum(rock,l,range(n+1)); rock=(sz>900)[l]&~silt
+    rock=nd.binary_closing(np.pad(dark,8,mode='edge'),iterations=5)[8:-8,8:-8]; l,n=nd.label(rock); sz=nd.sum(rock,l,range(n+1)); rock=(sz>900)[l]&~silt
     raw=(((g>=115)&(g<=124))|((g>=232)&(g<=239)))&silt|rock
-    st=np.ones((9,9),bool); v=nd.binary_closing(np.pad(silt|rock,12),st)[12:-12,12:-12]; v=nd.binary_opening(np.pad(v,12,mode='edge'),st)[12:-12,12:-12]; silt=nd.binary_closing(silt&v,iterations=3)&v&~nd.binary_erosion(rock,iterations=3); rock=v&~silt; RAW[r]=raw
+    st=np.ones((9,9),bool); v=nd.binary_closing(np.pad(silt|rock,12),st)[12:-12,12:-12]; v=nd.binary_opening(np.pad(v,12,mode='edge'),st)[12:-12,12:-12]; silt=nd.binary_closing(np.pad(silt&v,8,mode='edge'),iterations=3)[8:-8,8:-8]&v&~nd.binary_erosion(rock,iterations=3); rock=v&~silt; RAW[r]=raw
     return g,silt,rock,deep
 def columns(silt,rock,step=4,raw=None):
     """per 4-dot column: valleys [a,n) and whether a cliff face tops them"""
     out=[];H=Counter()
-    for x in range(2,2048,step):
+    for x in range(step//2,2048,step):
         s=silt[:,x];k=rock[:,x];v=s|k; v=nd.binary_closing(v,iterations=3)|v; seg=[]
         e=np.flatnonzero(np.diff(np.r_[0,v,0]))
         for a,b in zip(e[::2],e[1::2]):

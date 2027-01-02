@@ -11,6 +11,7 @@
 #ifndef WIDE_HD2D_H
 #define WIDE_HD2D_H
 #include <stdint.h>
+#include "wide_hd2d_reach.h"
 
 /* An entry of the game's draw list. OBJECT: the area's own, by its number (0: one of the game's things, by PICTURE and FRAME; -1: one of the party). X, Y: its
  * corner on the flat map; FOOT: the row it stands on; LIFT: how high above it
@@ -26,6 +27,8 @@ typedef struct {
     int region, sequel, dim;
     double left, top;                       /* (the flat picture's corner on the map, and its size) */
     int w, h;
+    int map_w, map_h;                       /* (the map's, as far as the game lets the view go) */
+    float push_x, push_y;                   /* (how far the player has scrolled on beyond the flat picture's last place: -1 to 1, all the way) */
     float leader_x, leader_y;
     float hour[3];
     int lit;                                /* (1: the mod tells the hour; the light is Recompiled's own, all that follows. 0: the trial's) */
@@ -49,6 +52,7 @@ typedef struct {
 int hd2d_offered(void);                     /* (the player turned the view on: DS_HD2D=1 to 5, the camera it starts with. Without it F7 is the game's alone; F8 is ours only with DS_HD2D_STATS, for tests) */
 int hd2d_wanted(void);                      /* (a camera other than the flat one is chosen) */
 void hd2d_camera(int step);                 /* (F7: the next; also DS_HD2D=1 to 5) */
+HdReach hd2d_reach(int w, int h, int map_w, int map_h);      /* (the camera's now; all 0 with the flat one) */
 void hd2d_night(void);
 /* SCENE into RGBA, W by H. 0: it can't be (no such area's file, no graphics card): draw the flat one. The window's thread. */
 int hd2d_draw(const HdScene *scene, uint32_t *rgba, int w, int h);

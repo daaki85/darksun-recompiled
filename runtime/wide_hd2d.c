@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "wide_hd2d.h"
+#include "wide_things.h"
 #include "unpack_zlib.h"
 #include "wide_hd2d_shaders.h"
 #undef far                  /* (Windows' headers, which SDL_opengl.h brings, make the words far and near vanish) */
@@ -354,6 +355,8 @@ static int pick_up(int region, int sequel)
         Tex *x = &area.tex[i]; size_t dots = (size_t)t[0]*t[1];
         x->w = t[0]; x->h = t[1]; x->kind = t[4];
         x->map = texture(t[0], t[1], GL_R8, GL_RED, GL_UNSIGNED_BYTE, p, 0);
+        /* (the tops of walls on the map's first rows reach on past it: their stones go on, mirrored) */
+        if (t[0] == MAP_W && t[1] >= MAP_H) glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_MIRRORED_REPEAT);
         if (t[0] == MAP_W && t[1] == MAP_H) { x->dots = malloc(dots); memcpy(x->dots, p, dots); }
         p += dots;
         if (t[2]) { x->bump = texture(t[0], t[1], GL_R8, GL_RED, GL_UNSIGNED_BYTE, p, 0); p += dots; }
@@ -412,6 +415,8 @@ enum { MARKS = 200 };                          /* (the sheet's last rows: what t
 typedef struct { uint32_t key; int x, y, w, h; } Pose;
 static struct { Pose pose[2048]; int count, x, y, row, region; GLuint map; } sheet;
 
+static const char *kind_of(int picture) { return picture & COMBAT_PICTURE ? "CBMP" : "BMP "; }
+
 /* The party's pictures. The Loader draws them anew, under the same numbers, whenever somebody takes up or puts down a weapon, a shield or armor: it writes
  * the new one into another place of the mod's file and has the file's index name that (gff.CopyIndex). So the index's 8 bytes for each are read again a few
  * times a second, and a picture whose place has changed is read anew. */
@@ -448,7 +453,7 @@ static Bytes worn_picture(int picture)
     if (worn_region != region) { for (int i = 0; i < worns; i++) SDL_free(worn[i].data); worns = 0; worn_region = region; }
     for (int i = 0; i < worns; i++) if (worn[i].picture == picture) return (Bytes){worn[i].data, worn[i].data ? worn[i].n : 0};
     for (int i = 0; i < FILES && worns < (int)(sizeof worn/sizeof *worn); i++) {
-        Bytes r = area.file[i] ? entry_record((Bytes){area.file[i], area.length[i]}, "BMP ", (unsigned)picture, 1) : (Bytes){0};
+        Bytes r = area.file[i] ? entry_record((Bytes){area.file[i], area.length[i]}, kind_of(picture), (unsigned)picture & 0xFFFF, 1) : (Bytes){0};
         if (!r.data) continue;
         worn[worns++] = (Worn){.picture = picture, .file = i, .record = (long)(r.data - area.file[i])};
         worn_again(1);
@@ -467,7 +472,7 @@ static const Pose *pose(int picture, int frame, int party)
     *p = (Pose){.key = key};
     Bytes b = party ? worn_picture(picture) : (Bytes){0};
     p->key = key;                               /* (WORN_PICTURE lets go of older ones of this number, this one's place among them) */
-    for (int i = 0; i < FILES && !b.data; i++) if (area.file[i]) b = entry((Bytes){area.file[i], area.length[i]}, "BMP ", (unsigned)picture, 1);
+    for (int i = 0; i < FILES && !b.data; i++) if (area.file[i]) b = entry((Bytes){area.file[i], area.length[i]}, kind_of(picture), (unsigned)picture & 0xFFFF, 1);
     if (b.n < 10 + 4u*(unsigned)frame || (unsigned)frame >= u16(b.data+4)) return p;
     unsigned from = u32(b.data + 6 + 4*frame);
     if (from >= b.n || b.n - from < 10) return p;
@@ -678,11 +683,13 @@ static const struct { const char *name; float pitch, fov, blur; int walls, paral
     {"tactical", 60, 10, 0, 2, 0}, {"original angle, no perspective", 45, 10, 0, 0, 1}};
 typedef struct { Mat vp; V3 eye, right, up, forward; float far_off, tall, span; } Camera;
 static Camera shown;                            /* (the last picture's) */
-static Camera look(double x, double z, float span, float aspect)
+/* (X: the middle it shows; EYE: how far its eye is off that, in parts of half the span, with the picture staying where it is) */
+static Camera look(double x, double z, float span, float aspect, float eye)
 {
     Camera c;
     float a = cameras[camera].pitch*(float)M_PI/180, high = span/aspect, si = sinf(a), co = cosf(a);
-    V3 on = {(float)x, 0, (float)z*K};
+    if (cameras[camera].parallel) eye = 0;
+    V3 on = {(float)x + eye*span/2, 0, (float)z*K};
     c.span = span;
     if (cameras[camera].parallel) {
         c.tall = 1/co; c.far_off = 2200; c.eye = add(on, (V3){0, si, co}, c.far_off); c.forward = norm((V3){0, -si, -co});
@@ -694,18 +701,14 @@ static Camera look(double x, double z, float span, float aspect)
     if (cameras[camera].parallel) c.vp = times(m, ortho(-span/2, span/2, -high/2, high/2, 1, 6000));
     else {
         float n = c.far_off - 900 > 10 ? c.far_off - 900 : 10, h = n*tanf(cameras[camera].fov*(float)M_PI/360), w = h*aspect;
-        c.vp = times(m, frustum(-w, w, -h - si*n, h - si*n, n, c.far_off + 3000));
+        c.vp = times(m, frustum(-w*(1 + eye), w*(1 - eye), -h - si*n, h - si*n, n, c.far_off + 3000));
     }
     return c;
 }
-/* How much of the flat picture's width the camera may show, so that all the ground it shows is in the flat picture. */
-static float fits(const HdScene *s, float aspect)
+HdReach hd2d_reach(int w, int h, int map_w, int map_h)
 {
-    float si = sinf(cameras[camera].pitch*(float)M_PI/180), span = (float)s->w, high = span/aspect, t = cameras[camera].parallel ? 0 : tanf(cameras[camera].fov*(float)M_PI/360);
-    /* (the row at the picture's top lies high/2 / (K*(si - t)) dots up the map, wider by the same way off) */
-    float up = high/2/(K*si - K*t), wide = 1 + t*up*K/(high/2);
-    float a = (float)s->h/2/up, b = 1/wide;
-    return a < b ? (a < 1 ? a : 1) : (b < 1 ? b : 1);
+    if (!hd2d_wanted()) return (HdReach){0};
+    return hd_reach(cameras[camera].pitch, cameras[camera].fov, cameras[camera].parallel, (float)w, (float)h, (float)map_w, (float)map_h);
 }
 
 static float lin(float v) { return v <= .04045f ? v/12.92f : powf((v+.055f)/1.055f, 2.4f); }
@@ -873,8 +876,10 @@ int hd2d_draw(const HdScene *s, uint32_t *rgba, int w, int h)
     stand(s);
     sinks.reach = 32 + floorf(area.wall);
     sinks.by_leader = cameras[camera].walls == 1 && !bare(); sinks.all_down = cameras[camera].walls == 2 && !bare(); sink_to(s->leader_x, s->leader_y);
-    double cx = s->left + s->w/2., cz = s->top + s->h/2.;
-    Camera c = look(cx, cz, (float)s->w*fits(s, (float)w/(float)h), (float)w/(float)h);
+    HdReach r = hd2d_reach(s->w, s->h, s->map_w, s->map_h);
+    int shift = r.whole || cameras[camera].parallel;
+    double cx = s->left + s->w/2. + s->push_x*(shift ? r.across : ((float)s->w - r.span)/2), cz = s->top + s->h/2. + r.rest + s->push_y*(s->push_y < 0 ? r.behind : r.before);
+    Camera c = look(cx, cz, r.span, (float)w/(float)h, shift ? 0 : s->push_x);
     shown = c;
     float clock = (float)(SDL_GetTicks() % 1000000)*.096f;
 
