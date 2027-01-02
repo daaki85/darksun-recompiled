@@ -18,6 +18,7 @@
 #include "fight_text.h"
 #include "xms.h"
 #include "ivt.h"
+#include "sound_place.h"
 #include "rtc.h"
 #include <stdarg.h>
 #include <stdlib.h>
@@ -459,6 +460,7 @@ void port_out8(CPU *cpu, uint16_t port, uint8_t val)
 {
     if (port == PORT_WIDE_TEXT) { wide_text_event(cpu,val); return; }
     if (port == PORT_FLIGHT_STEP) { if (!wide_drawing) flight_step(cpu); return; }
+    if (port == PORT_SOUND_FROM) { if (!wide_drawing) sound_place_event(cpu, val); return; }
     if (port == PORT_DAMAGE_BURST) { if (!wide_drawing) vga_burst(val); return; }
     if (port == PORT_PICTURE_STORE) { wide_store_scope(val); return; }
     if (port == PORT_RAVAGER_FRAME) { wide_frame_scope(val); return; }

@@ -2,8 +2,8 @@ from source import *
 import pictures as nd
 from collections import Counter
 RAW={}
-def masks(r):
-    g=flat(r); T=tiles(r); G=layer(r,'ground')
+def masks(r,g=None):
+    g=flat(r) if g is None else g; T=tiles(r); G=layer(r,'ground')
     deep={t for t,k in T.items() if ((fr(k)>=232)&(fr(k)<=239)).mean()>.05}
     lav=((g>=115)&(g<=124))|((g>=232)&(g<=239)); lav=nd.uniform_filter(lav.astype(np.float32),5)>.5
     # deep silt: lavender that belongs to a patch with the glinting silt in it

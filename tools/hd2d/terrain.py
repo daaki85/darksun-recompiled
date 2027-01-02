@@ -71,7 +71,15 @@ def runs(f,A,B,f0):
     if net(q)==B-A: return q
     if A==B and len(q)==1 and q[0][2]<0: return []      # stones at the end of a face: they lie on the ground
     return None
-def build(p,c,R,slope,H,lv,l,Mesh,FRONT,UP,LEFT,RIGHT,fill,st=2,ridges=True,pm=None,flat=None):
+def spans(q,kmin):
+    """The stretches of high ground of one column, each with the face it ends in."""
+    o=[]
+    for e in q:
+        if e[2]==kmin: continue
+        if o and o[-1][-1][1]==e[0]: o[-1].append(e)
+        else: o.append([e])
+    return o
+def build(p,c,R,slope,H,lv,l,Mesh,FRONT,UP,LEFT,RIGHT,fill,st=2,ridges=True,pm=None,flat=None,least=0):
     """Meshes for stepped ground. c: the ground picture with its rims; R: rock; slope: slanted sides; l, lv: floor stretches and their levels.
     Returns (meshes, textures {name: (picture, mask)}, height of the ground at every dot)."""
     pm0=pm; hgt,wd=c.shape; t=np.zeros(int(l.max())+1,int)
@@ -81,7 +89,7 @@ def build(p,c,R,slope,H,lv,l,Mesh,FRONT,UP,LEFT,RIGHT,fill,st=2,ridges=True,pm=N
     for k,v in lv.items(): t[k]=v
     kmin=min(lv.values()); most=max(lv.values())
     # every dot's level: floor by its stretch, rock by the higher of its neighbours up and down the column
-    L=np.where(l>0,t[l],-99); cols=[]; feet={}; rimat={}; read=set(); faces=[]; open_=[]
+    L=np.where(l>0,t[l],-99); cols=[]; feet={}; rimat={}; read=set(); ledge=[]; gone={}; faces=[]; open_=[]
     if flat is not None:                    # one step and a known height: each stretch of high ground ends in a face as tall as the step (flat: high, and no cliff)
         for i in range(0,wd,st):
             q=np.where(flat[:,i],1,L[:,i]); e=np.flatnonzero(np.diff(np.r_[-98,q,-98])!=0); out=[]
@@ -92,6 +100,26 @@ def build(p,c,R,slope,H,lv,l,Mesh,FRONT,UP,LEFT,RIGHT,fill,st=2,ridges=True,pm=N
                 if f>a: out.append((int(a),int(f),most,1,most))
                 if f<b: out.append((int(f),int(b),most,1,kmin))
             cols.append(out)
+        # The flank of high ground: beside a stretch whose foot is much further down, a bit of rock is no face of its own. It hangs out at the top as far
+        # as that stretch's own top goes, and of the face below only what is painted is there.
+        one=[[[q[0][0],q[-1][1],q[-1][1]] for q in spans(c_,kmin)] for c_ in cols]
+        for _ in range(12):
+            new=[[t[2] for t in T] for T in one]
+            for i,T in enumerate(one):
+                for n,(a,b,_f) in enumerate(T):
+                    if b>=hgt: continue
+                    short=b-a<H*.9
+                    for u in (one[i-1] if i else [])+(one[i+1] if i+1<len(one) else []):
+                        if u[0]<=b-4 and a<u[1] and (12 if short else 24)<=u[2]-b and (short or u[2]-b<H): new[i][n]=max(new[i][n],u[2])
+            for T,N in zip(one,new):
+                for t,f in zip(T,N): t[2]=f
+        for i,T in enumerate(one):
+            for a,b,F in T:
+                if F==b: continue
+                e=min(b,max(F-H,a)); o=[(a,e,most,1,most)]*(e>a) if e<b else []
+                if e<b: o.append((e,b,most,1,kmin)); feet[i,e]=e+H; gone[i,e+H]=e+H-b; read.add((i,e))
+                else: ledge.append((i,a,b)); o=[(a,b,kmin,0,-99)]
+                cols[i]=[q for q in cols[i] if q[1]<=a]+o+[q for q in cols[i] if q[0]>=b]
     for i in range(0,wd if flat is None else 0,st):
         q=L[:,i]; e=np.flatnonzero(np.diff(np.r_[-98,q,-98])!=0); e=e if len(e) and e[-1]==hgt else np.r_[e,hgt]; seg=[]
         e=sorted(set([0]+e.tolist()))
@@ -155,7 +183,7 @@ def build(p,c,R,slope,H,lv,l,Mesh,FRONT,UP,LEFT,RIGHT,fill,st=2,ridges=True,pm=N
                 if not t: break
                 e=min(t,key=lambda e:abs(e[1]-y)); y=e[1]
                 if y>0 and not e[3] and not e[4]: T.append((n,e[2]-y))
-        T=[t for _,t in sorted(T)[:12]]; return int(np.median(T)) if T else H+12
+        T=[t for _,t in sorted(T)[:12]]; return max(int(np.median(T)) if T else H+12,least)      # (least: no face here is lower than that)
     def wide(i,a):
         n=1
         for d in (-1,1):
@@ -265,6 +293,7 @@ def build(p,c,R,slope,H,lv,l,Mesh,FRONT,UP,LEFT,RIGHT,fill,st=2,ridges=True,pm=N
                 for i,b_ in enumerate(blk):
                     for r in b_:
                         r[2]=min(H*drop(i*st+1,r[0],r[1],k),r[1]-r[0]) if r[1]<hgt or r[3] else H
+                for i,a,b in ledge: up[a:b,i*st:(i+1)*st]=1; lev[a:b,i*st:(i+1)*st]=base
                 best=(0,0,0)
                 for i in range(0,len(blk)-24,3):
                     for a,n_,h,f in blk[i]:
@@ -289,6 +318,7 @@ def build(p,c,R,slope,H,lv,l,Mesh,FRONT,UP,LEFT,RIGHT,fill,st=2,ridges=True,pm=N
                         m=min(m,key=lambda t_:abs(t_[1]-n_)) if m else (a,n_,h); n2,h2=m[1],m[2]; o=base-H
                         if flat is not None and n2>n_ and n_-h>a: up[int(n_-h):int(n2-h2),x:x+st]=1; lev[int(n_-h):int(n2-h2),x:x+st]=base      # (no teeth where the edge runs aslant)
                         y1,y2=min(max(n_-hgt,0),h),min(max(n2-hgt,0),h2)                      # (what lies past the picture's edge is not drawn)
+                        if (i,n_) in gone: y1=max(y1,min(gone[i,n_],h)); y2=max(y2,min(gone.get((i+1,n2),y1),h2))
                         if y1>=h and y2>=h2: continue
                         if (i,n_) in rimat and j0:               # (the part of the face behind a rim: rock from a stretch of plain face)
                             d1=min(max(n_-rimat[i,n_][0],0),h); d2=min(max(n2-rimat[i+1,n2][0],0),h2) if (i+1,n2) in rimat else min(d1,h2)
@@ -326,6 +356,9 @@ def build(p,c,R,slope,H,lv,l,Mesh,FRONT,UP,LEFT,RIGHT,fill,st=2,ridges=True,pm=N
             for i,q in enumerate(cols):
                 for a,b,v,rock,low in q:
                     if v>k or (rock and v==k and low<k and False): over[a:b,i*st:(i+1)*st]=True
+            if k==kmin:
+                for i,a,b in ledge: over[max(a-2,0):b+2,max(i*st-2,0):(i+1)*st+2]=True
+            if flat is not None and k==kmin and over.any(): over=nd.binary_dilation(over,iterations=2)      # (nor the line of stray dots along the edge)
             pic=fill(c,over) if over.any() else c
             if pm is not None and over.any(): pic=np.where(over,fill(c,over|nd.binary_dilation(R,iterations=3)),c)          # (floor under there, no stones)
             if flat is not None: pic=np.where(over,pic,c)

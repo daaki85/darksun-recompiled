@@ -304,6 +304,8 @@ The program remembers these settings in `dsun.ini`, the file beside it. You can 
 | `fullscreen=0` or `1` | full screen off or on | `DS_FULLSCREEN=0` or `1` |
 | `zoom=3` | the map's zoom: 2, 2.5, 3, 4 or 5 | `DS_WIDE_ZOOM=3` |
 | `scale=nearest` or `linear` | sharp dots or a smooth picture | |
+| `stereo=0` or `1` | [stereo sound](#sound) off or on | `DS_SOUND_STEREO=0` or `1` |
+| `echo=0` or `1` | the [underground echo](#sound) off or on | `DS_SOUND_ECHO=0` or `1` |
 | `fps=0` or `1` | [the frames a second](#frames-a-second) off or on | `DS_FPS=0` or `1` |
 
 If you start from the mod's Loader, its **Game window** choice sets the size and full screen.
@@ -522,6 +524,13 @@ Everything is as loud as in GOG's DOSBox (0.74, as GOG sets it up):
   Wake of the Ravager with the bar full, so that its speech is as loud as its music.
 - **The FM music** plays at the level DOSBox gives it.
 - **The CD's music** plays as it was recorded. No volume bar changes it, in DOSBox or here.
+
+**Stereo sound.** You hear each attack, scream and spell from the left or the right, where it happens in the picture. Those farther away are quieter. Music,
+talk, doors and menus stay in the middle. The line `stereo=0` in `dsun.ini` plays every sound from the middle.
+
+**Underground echo.** Sounds echo a little in caves, mines, tunnels and sewers. Outdoors and in houses they don't. The line `echo=0` turns it off.
+
+With the Obsidian Edition, the Loader's Options tab has a switch for each of them.
 
 On Linux, ALSA may print a few configuration errors at start when no sound
 device is configured; they are harmless.

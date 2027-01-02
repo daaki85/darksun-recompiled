@@ -31,6 +31,10 @@ void audio_opl_write(int bank, uint8_t reg, uint8_t val);
 /* ---- what audio.c needs of the rest of the program ---------------------------------- */
 static uint64_t pc_us;                              /* the PC's clock */
 uint64_t host_us(void) { return pc_us; }
+const GameDesc *g_game;                             /* (sound_place.c: no game says where a sound is, so all stay in the middle) */
+int recomp_mem_read8(CPU *c, uint32_t at, uint8_t *v) { (void)c; (void)at; (void)v; return 0; }
+static uint32_t code_base[DS_CODE_N];
+uint32_t *ds_code_base = code_base;
 void trace(const char *fmt, ...) { (void)fmt; }
 static CPU cpu;
 CPU *g_cpu = &cpu;
