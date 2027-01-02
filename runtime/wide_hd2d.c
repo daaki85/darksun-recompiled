@@ -210,7 +210,8 @@ static struct {
 } area = {.region = -1};
 
 static Prog scene_card, shade_card, ghost, height, height_a, spot, copy, bright, gauss, bloom, tilt, finish, surround, fire_sees, lamp_sees, cast;
-static Prog lit[12], shade[12]; static char lit_words[12][48]; static int lits;
+enum { LITS = 24 };                             /* (the words pick_up puts together make 20 at most) */
+static Prog lit[LITS], shade[LITS]; static char lit_words[LITS][48]; static int lits;
 static Shape cards, spots, whole;
 static GLuint palette, map_palette, sky_squares, door_squares, falls, fire_light;
 static Target lamp_reach, lamp_cast;
@@ -384,7 +385,7 @@ static int pick_up(int region, int sequel)
         snprintf(words, sizeof words, "%s%s%s%s", m->alpha ? "ALPHA " : "", x->kind == 2 && !walls ? "CARD " : x->bump ? "RELIEF " : "", x->even ? "EVEN " : "", x->kind == 0 ? "ONGROUND" : "");
         int k = 0;
         while (k < lits && strcmp(lit_words[k], words)) k++;
-        if (k == lits && lits < 12) { snprintf(lit_words[lits], sizeof lit_words[0], "%s", words); lit[lits] = program(SceneVs, SceneFs, words); shade[lits++] = program(SceneVs, DepthFs, words); }
+        if (k == lits && lits < LITS) { snprintf(lit_words[lits], sizeof lit_words[0], "%s", words); lit[lits] = program(SceneVs, SceneFs, words); shade[lits++] = program(SceneVs, DepthFs, words); }
         m->lit = &lit[k]; m->shade = &shade[k];
     }
     area.entry = malloc((size_t)area.entries*sizeof(Entry) + 1); GET(area.entry, (size_t)area.entries*sizeof(Entry));
