@@ -887,8 +887,9 @@ Most players need nothing more. The special cases:
   already stay, and those that differ are put beside them.
 - If the area editor was cut off before you saved a map, that map isn't copied. The question tells you about it. Open the old
   version's area editor once more, and it offers you the map.
-- If you were testing a map from the old version's area editor and the test was cut short, the old version starts once more
-  first, to put your saves back.
+- If an area test in another version's area editor was cut short, a message tells you before anything is copied. It comes even if
+  you were asked about that version before. **Old version** (**Other one** if it is as new) starts that version, which puts your
+  saves back. Then close it and start the program again.
 
 **Two files with one name**
 
@@ -923,8 +924,8 @@ Most players need nothing more. The special cases:
 
 **Start fresh** plays the new version without your options, Journal, named saves and maps. They stay in the old folders, and the program doesn't ask
 about those folders again. The saves in the game's save window are there all the same, because both versions [read them where they
-are](#where-your-saves-are). If you were testing a map in an old version and the test was cut short, that version starts once more first, to put
-your saves back.
+are](#where-your-saves-are). If an area test in an old version was cut short, that version [has to put your
+saves back](#bringing-your-files-from-an-older-version) first.
 
 **To copy your files later**, close the game and the Loader, delete `carried-over.txt` in the new mod folder and start the program again. That folder is
 `obsidian-edition` beside the program, or in your data folder if you use one. The question comes back, and **New version** copies your files. What you
