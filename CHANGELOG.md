@@ -24,6 +24,10 @@ Played at 1920x1080 in both games.
 **The walk arrow comes back after a rest or a wait at a fire ring** (with the Obsidian Edition, both games), so the game no longer stays paused on
 the eye. The mod's new helpers have their entry lists. **Dev**: `entries/ds1o-61dc9620`, `entries/ds2o-89e1f972`. Played at 1920x1080 in both games.
 
+**The mod's new helpers have their entry lists** (with the Obsidian Edition, both games): a thief of several classes counts the CON bonus on the tenth hit die,
+a Scholar's Acid Arrow is 1 worse to hit in Wake of the Ravager too, and NO KIT no longer locks the other kits. **Dev**: `entries/ds1o-9913bff8`,
+`entries/ds2o-54fd1427`.
+
 **The HD-2D view, an option** (both games with the Obsidian Edition). Walls, trees and tents stand up in 3D, and you see the map from an angle, with shadows
 that follow the sun. **F7** goes from one angle to the next, and one of them is the normal view. It is off at first: turn it on with **HD-2D view** on the Options
 tab of the mod's Loader. The first start with it takes up to two minutes longer, because the program makes the 3D maps from your game files. It needs a
