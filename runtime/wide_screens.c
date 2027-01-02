@@ -1537,6 +1537,15 @@ static int material_word(const char *text)
     return 0;
 }
 
+/* How much of TEXT is the hands a weapon needs ("2 handed", "2 handed Bone"; "2" of each), 0 for none. */
+static size_t hands_word(const char *text)
+{
+    size_t n=0;
+    while (text[n]>='0' && text[n]<='9') n++;
+    if (!n || SDL_strncasecmp(text+n," handed",7)) return 0;
+    return !text[n+7] || text[n+7]==' ' ? n : 0;
+}
+
 static int dice_text(const char *text)
 {
     for (const char *p=text;*p;p++)
@@ -1770,7 +1779,7 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
      * bonuses stop at LINE_ROWS; the magic plus, Weapon, Hands and HEAVY add at most one each after) */
     enum { LINE_ROWS=2*BOX_LINES, ITEM_ROWS=LINE_ROWS+4 };
     BoardRow rows[ITEM_ROWS];
-    int nrows=0;
+    int nrows=0,bare=-1;   /* (the last row of a material alone on its line) */
     for (unsigned i=0;i<box_main.count && nrows<LINE_ROWS-1;i++) {   /* (room for a line's two rows) */
         const char *t=lines[i]->text;
         size_t n=strlen(t);
@@ -1778,17 +1787,14 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
         const char *colon=strchr(t,':');
         if (n>1 && t[n-1]=='$' && t[0]>='0' && t[0]<='9') {
             rows[nrows].label="Value"; snprintf(rows[nrows++].value,64,"%s",t);
-        } else if (material_word(t) || (strrchr(t,' ') && material_word(strrchr(t,' ')+1))) {
-            /* (the box puts the hands a weapon needs before its material: "2 handed Bone") */
-            const char *word=material_word(t)?t:strrchr(t,' ')+1;
-            if (word>t) {
-                rows[nrows].label="Hands";
-                snprintf(rows[nrows].value,64,"%.*s",(int)(word-t-1),t);
-                char *h=strstr(rows[nrows].value," handed");
-                if (h) *h=0;
-                nrows++;
-            }
-            rows[nrows].label="Material"; snprintf(rows[nrows++].value,64,"%s",word);
+        } else if (hands_word(t) && (!t[hands_word(t)+7] || material_word(t+hands_word(t)+8))) {
+            /* (the hands a weapon needs, and its material where it has one: "2 handed Bone", the Rainbow's "2 handed") */
+            size_t digits=hands_word(t);
+            rows[nrows].label="Hands"; snprintf(rows[nrows++].value,64,"%.*s",(int)digits,t);
+            if (t[digits+7]) { rows[nrows].label="Material"; snprintf(rows[nrows++].value,64,"%s",t+digits+8); }
+        } else if (material_word(t)) {   /* (alone on its line: the last word of a name is the name's, "Meteor Metal") */
+            bare=nrows;
+            rows[nrows].label="Material"; snprintf(rows[nrows++].value,64,"%s",t);
         } else if (dice_text(t)) {
             const char *slash=strchr(t,'/');
             rows[nrows].label=slash?"Small / Large":"Damage";
@@ -1825,6 +1831,11 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
             size_t used=strlen(name);
             snprintf(name+used,sizeof name-used,"%s%s",used?" ":"",t);
         }
+    }
+    if (!*name && bare>=0) {   /* (a thing named for what it is made of, "Stone": its name comes after its material) */
+        snprintf(name,sizeof name,"%s",rows[bare].value);
+        nrows--;
+        memmove(rows+bare,rows+bare+1,(size_t)(nrows-bare)*sizeof rows[0]);
     }
     /* A magic item's plus leads its name ("+1 Kreenfang"): the board names
      * it alone and gives the plus its Hit row, as approved. */

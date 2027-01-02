@@ -105,9 +105,54 @@ static void boxes_back(void)
     pending_count = 0; have_inventory_back = 0;
 }
 
+/* A box of N lines, once. */
+static void box(const char *const *texts, unsigned n)
+{
+    said[0] = 0;
+    item_box = (PanelRect){ 60, 40, 150, 90 };
+    box_main.count = n;
+    for (unsigned i = 0; i < n; i++) {
+        box_main.lines[i].x = 30; box_main.lines[i].y = (int)i * 9;
+        strcpy(box_main.lines[i].text, texts[i]);
+    }
+    item_board(pixels, palette, screen);
+}
+
+/* What is the name and what is a row: a name that ends in a material's word is whole (issue 562), a weapon of no
+ * material has its hands all the same (issue 563), and each finds the Loader's words for it. The name itself is drawn
+ * in capitals, which this test has not: it is looked for by those words. */
+static void names(void)
+{
+    static ItemRow kept[2];
+    strcpy(kept[0].name, "Meteor Metal"); strcpy(kept[0].blurb, "Fallen from the sky.");
+    strcpy(kept[1].name, "Rainbow"); strcpy(kept[1].blurb, "A bow of color."); memset(kept[1].hands, 2, 4);
+    memcpy(item_rows, kept, sizeof kept);
+    item_row_count = 2;
+    static const char *const meteor[] = { "200$", "Meteor Metal" };
+    box(meteor, 2);
+    assert(!strcmp(said, "Value|200$|Fallen from the sky.|"));
+    static const char *const rainbow[] = { "2 Handed", "4x1D8+2", "+2 Rainbow" };
+    box(rainbow, 3);
+    assert(!strcmp(said, "Hands|2|Hit|+2|Damage|4x1D8+2|A bow of color.|"));
+    static const char *const bone[] = { "2 handed Bone", "100$", "+1 Impaler" };
+    box(bone, 3);
+    assert(!strcmp(said, "Value|100$|Hands|2|Material|Bone|Hit|+1|"));
+    static const char *const metal[] = { "Metal", "Shield" };
+    box(metal, 2);
+    assert(!strcmp(said, "Material|Metal|"));
+    strcpy(item_rows[0].name, "Stone");   /* (a thing named for its material: the name, not a row) */
+    static const char *const stone[] = { "5$", "Stone" }, *const both[] = { "Bone", "Stone" };
+    box(stone, 2);
+    assert(!strcmp(said, "Value|5$|Fallen from the sky.|"));
+    box(both, 2);
+    assert(!strcmp(said, "Material|Bone|Fallen from the sky.|"));
+    item_row_count = 0;
+}
+
 int main(void)
 {
     boxes_back();
+    names();
     static const char *const hands[] = { "2 handed Bone" };
     static const char *const labels[] = { "AC Bonus: 1" };
     static const char *const both[] = { "2 handed Bone", "AC Bonus: 1" };
