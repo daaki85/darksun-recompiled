@@ -105,9 +105,85 @@ static void boxes_back(void)
     pending_count = 0; have_inventory_back = 0;
 }
 
+/* A box of N lines, once. */
+static void box(const char *const *texts, unsigned n)
+{
+    said[0] = 0;
+    item_box = (PanelRect){ 60, 40, 150, 90 };
+    box_main.count = n;
+    for (unsigned i = 0; i < n; i++) {
+        box_main.lines[i].x = 30; box_main.lines[i].y = (int)i * 9;
+        strcpy(box_main.lines[i].text, texts[i]);
+    }
+    item_board(pixels, palette, screen);
+}
+
+/* What is the name and what is a row: a name that ends in a material's word is whole (issue 562), a weapon of no
+ * material has its hands all the same (issue 563), and each finds the Loader's words for it. The name itself is drawn
+ * in capitals, which this test has not: it is looked for by those words. */
+static void names(void)
+{
+    static ItemRow kept[2];
+    strcpy(kept[0].name, "Meteor Metal"); strcpy(kept[0].blurb, "Fallen from the sky.");
+    strcpy(kept[1].name, "Rainbow"); strcpy(kept[1].blurb, "A bow of color."); memset(kept[1].hands, 2, 4);
+    memcpy(item_rows, kept, sizeof kept);
+    item_row_count = 2;
+    static const char *const meteor[] = { "200$", "Meteor Metal" };
+    box(meteor, 2);
+    assert(!strcmp(said, "Value|200$|Fallen from the sky.|"));
+    static const char *const rainbow[] = { "2 Handed", "4x1D8+2", "+2 Rainbow" };
+    box(rainbow, 3);
+    assert(!strcmp(said, "Hands|2|Hit|+2|Damage|4x1D8+2|A bow of color.|"));
+    static const char *const bone[] = { "2 handed Bone", "100$", "+1 Impaler" };
+    box(bone, 3);
+    assert(!strcmp(said, "Value|100$|Hands|2|Material|Bone|Hit|+1|"));
+    static const char *const metal[] = { "Metal", "Shield" };
+    box(metal, 2);
+    assert(!strcmp(said, "Material|Metal|"));
+    strcpy(item_rows[0].name, "Stone");   /* (a thing named for its material: the name, not a row) */
+    static const char *const stone[] = { "5$", "Stone" }, *const both[] = { "Bone", "Stone" };
+    box(stone, 2);
+    assert(!strcmp(said, "Value|5$|Fallen from the sky.|"));
+    box(both, 2);
+    assert(!strcmp(said, "Material|Bone|Fallen from the sky.|"));
+    item_row_count = 0;
+}
+
+/* Two things of one name, each with its words (issue 579): the name's row, or what the Loader sent for that type. */
+static void same_name(void)
+{
+    static uint8_t file[6 + 6 + sizeof(ItemText)];
+    static const char *const scroll[] = { "Scroll" };
+    ItemText spell = { 96, 30, "A spell." };
+    memcpy(file, "PWR1\0\0TXT1\1", 12);
+    memcpy(file + 12, &spell, sizeof spell);
+    SDL_RWops *in = SDL_RWFromConstMem(file, sizeof file);
+    item_powers_count = item_texts_count = 0;
+    read_item_powers(in);
+    SDL_RWclose(in);
+    assert(item_texts_count == 1);
+    memset(item_rows, 0, sizeof *item_rows);
+    strcpy(item_rows[0].name, "Scroll"); strcpy(item_rows[0].blurb, "A rolled sheet.");
+    item_row_count = 1;
+    box_item_known = 1; box_item = (PowerKey){ 60, 30, 0, 0, 0 };
+    box(scroll, 1);
+    assert(!strcmp(said, "A rolled sheet.|"));
+    box_item.type = 96;
+    box(scroll, 1);
+    assert(!strcmp(said, "A spell.|"));
+    in = SDL_RWFromConstMem("PWR1\0\0", 6);   /* (a Loader before them) */
+    item_texts_count = 0;
+    read_item_powers(in);
+    SDL_RWclose(in);
+    box(scroll, 1);
+    assert(!item_texts_count && !strcmp(said, "A rolled sheet.|"));
+    box_item_known = 0; item_row_count = 0;
+}
+
 int main(void)
 {
     boxes_back();
+    names();
     static const char *const hands[] = { "2 handed Bone" };
     static const char *const labels[] = { "AC Bonus: 1" };
     static const char *const both[] = { "2 handed Bone", "AC Bonus: 1" };
@@ -115,6 +191,7 @@ int main(void)
     static const char *const real[] = { "2 handed Bone", "1D12/1D12", "100$", "+1 Impaler", "HEAVY" };
     board(hands, 1); board(labels, 1); board(both, 2); board(thief, 2); board(real, 5);
     powers();
+    same_name();
     puts("Wide item board row tests passed");
     return 0;
 }

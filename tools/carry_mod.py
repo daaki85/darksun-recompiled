@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """carry_mod.py: what is the player's in an older Obsidian Edition's folder, copied to the one that starts in its place.
 
-    python carry_mod.py --from <the old folder> --done <hex> [--done <hex> ...] --to <the new folder> [--mod <release>] [--again] [--rest]
+    python carry_mod.py --from <the old folder> --done <hex> [--done <hex> ...] --to <the new folder> [--mod <release>] [--again | --fresh] [--rest]
 
 The mod's Loader keeps in its own folder what the player made with it: the files the mod's README lists under
 "Updating". dsun runs this before the Obsidian Edition that came with it first starts in place of an older one
@@ -43,7 +43,8 @@ programs write meanwhile:
     all of it: that is never noted as done.
 
 --done is dsun's name for the old folder, as bytes; those after the first are the others'. --again copies one that NOTE has: the
-player went back to it, and what they played there since comes too. --mod is for a data folder: the mod that came with the program, put in
+player went back to it, and what they played there since comes too. --fresh copies nothing: the player
+wants none of it, and NOTE gets all the lines. --mod is for a data folder: the mod that came with the program, put in
 the new folder first (start_mod.sync), so that its own maps have their names. The exit codes: 0 done; 1 not copied; 3 not
 yet, since a map's test from the area editor was cut short in the old one: the player's own saves wait in its folder, and
 its Loader puts them back at its next start (the mod's dsloader/areatest.py); 4 not yet, since a program is writing there,
@@ -622,6 +623,14 @@ def carry_once(folder, new, own, others=(), rest=False, again=False):
             time.sleep(PAUSE)
 
 
+def note_only(new, wanted):
+    """NOTE in the folder NEW with the lines WANTED, and nothing copied."""
+    with the_note(new) as note:
+        done = lines_of(note)[0]
+        with room_for(note, [line for line in wanted if line not in done]) as lines:
+            finish(note, *lines)
+
+
 def say(text):
     with contextlib.suppress(OSError, ValueError):    # (dsun.log on a full disk: the exit code says what was done)
         print(text, file=sys.stderr, flush=True)
@@ -635,10 +644,15 @@ def main(argv=None):
                     help="the old folder's line for carried-over.txt once all is copied, in hex, and then the others' that weren't picked")
     ap.add_argument('--mod', help='the mod that came with the program, where the new folder is its copy')
     ap.add_argument('--again', action='store_true', help='copy it though it is noted: it was played since')
+    ap.add_argument('--fresh', action='store_true', help='copy nothing, and note them all')
     ap.add_argument('--rest', action='store_true', help="copy what can be reached, though something can't (still 5)")
     a = ap.parse_args(argv)
     try:
         os.makedirs(a.new, exist_ok=True)
+        if a.fresh:
+            note_only(a.new, a.lines)
+            say(f'nothing copied to {a.new}, as the player asked')
+            return 0
         if a.mod:
             for folder in sorted({os.path.dirname(rel) for rel in files_of(a.mod)}):
                 not_there(Old(a.old), a.new, path(a.new, folder))

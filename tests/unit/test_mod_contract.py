@@ -38,7 +38,7 @@ FIELDS = [
     (156, 156, 'look_off'), (158, 158, 'look_full_off'), (160, 160, 'look_on'), (170, 170, 'rules'),
     (172, 172, 'board_psi'), (173, 173, 'board_disc'), (174, 174, 'board_off'), (204, 204, 'stealth'),
     (270, 270, 'rules_hi'), (1826, None, 'ghost_seg'), (1834, 1834, 'tail_seg'), (1838, 1838, 'lbl_off'),
-    (1901, 2138, 'night_off'), (None, 1992, 'ghost_tab'),
+    (1901, 2138, 'night_off'), (None, 1992, 'ghost_tab'), (1890, 1924, 'squares_on'), (208, 2032, 'sq_aoo_off'),
 ]
 HEADER_START = 20    # up to it: the signature and the words the helper's own start uses
 
@@ -54,7 +54,9 @@ READS = {
                'seg = mem_read16(cpu, hdr, ravager ? {rav_far_seg} : {sl_ghost_seg}), '
                'tab = ravager ? mem_read16(cpu, hdr, {rav_ghost_tab}) : 0x2100;',
                'at = mem_read16(cpu, hdr, {sl_tail_seg})*16u + '
-               'mem_read16(cpu, hdr, ravager ? {rav_night_off} : {sl_night_off});'),
+               'mem_read16(cpu, hdr, ravager ? {rav_night_off} : {sl_night_off});',
+               'if (mem_read16(cpu, hdr, ravager ? {rav_squares_on} : {sl_squares_on})) {',
+               'off = mem_read16(cpu, hdr, ravager ? {rav_sq_aoo_off} : {sl_sq_aoo_off}), blow = '),
     'wide_creation.c': ('cpu->mem[hdr + {sl_board_psi}] = 1;', 'cpu->mem[hdr + {sl_board_psi}] = 0;',
                         'cpu->mem[hdr + {sl_board_disc}] = board_psion ? 0xFF : (uint8_t)(board_disc - 1);',
                         'off = mem_read16(cpu, hdr >> 4, (hdr & 15) + {sl_board_off});',

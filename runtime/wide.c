@@ -1,5 +1,6 @@
 /* Shattered Lands map projection. All guest calls run synchronously at the game's
  * page flip on a private CPU, conventional memory and VGA aperture. */
+#include "wide_hd2d.h"
 #include "wide.h"
 #include "pointer_test.h"
 #include "shop_shelf.h"
@@ -28,6 +29,7 @@
 #include "wide_still.h"
 #include "wide_fade.h"
 #include "host_names.h"
+#include "sound_place.h"
 #include <SDL.h>
 #include <setjmp.h>
 #include <stdlib.h>
@@ -90,6 +92,16 @@ static int hours_on = 1;
 enum { WIDE_SCROLL_EDGE = 12 };   /* (canvas pixels: the window's edge that scrolls the map) */
 enum { GAME_EDGE = 3 };           /* (the game's own screen's outer columns and rows, kept from its pointer) */
 static int centre_from_pass;    /* (hold_centre_till_flip) */
+/* Two scenes of the sequel's are drawn over its map, on its page alone: the Tarrasque's death and the breaking of the
+ * Elderbrain's tank. The window jumped from the wide map to the small page for them, and only after half a second
+ * (bare_page). Now the map stays, as drawn when the scene begins (its creature is gone from the map by then), and what each
+ * picture changes on the page is laid over it, until a picture reaches round the page: from there on the page fills the window. */
+static enum { SCENE_NONE, SCENE_COMING, SCENE_ON_MAP, SCENE_WHOLE } map_scene;
+enum { SCENE_EDGE = 60, SCENE_SCALE = 24 };     /* (6x: the page's width is the window's, with ten rows over above and below) */
+static uint8_t scene_page[64000];       /* (the page before its first picture) */
+static int scene_flips;                 /* (flips to come after it, of two pages, that can have the creature yet: its dots are no marks) */
+static int scene_on_map(void) { return map_scene == SCENE_COMING || map_scene == SCENE_ON_MAP; }
+
 /* The whole map from the passes, the centre too (one_picture below); 0 with
  * DS_WIDE_LIVE_CENTRE=1: the game's live page in the centre, as before. */
 static int one_picture = 1, centre_wanted, centre_fresh, box_wanted;
@@ -621,6 +633,21 @@ static int crop_origin(int want, int low, int high, int crop)
     return low + clamp(want-low, high-low-crop);
 }
 
+/* The camera's first and last places that move the flat picture, both the same where the map is no larger than it; and how many dots
+ * the player scrolls on beyond them for the tilted view, which shows less (wide_hd2d_reach.h): none for the flat one. */
+typedef struct { int x0, x1, y0, y1, left, up, down; } PictureRange;
+static PictureRange picture_range(void)
+{
+    PictureRange p = {min_x + (crop_w-320)/2, end_x - crop_w + (crop_w-320)/2, min_y + (crop_h-200)/2, end_y - crop_h + (crop_h-200)/2, 0, 0, 0};
+    if (p.x1 <= p.x0) p.x0 = p.x1 = (min_x + end_x - 320)/2;
+    if (p.y1 <= p.y0) p.y0 = p.y1 = (min_y + end_y - 200)/2;
+    HdReach r = hd2d_reach(crop_w, crop_h, end_x - min_x, end_y - min_y);
+    p.left = hd_travel(r.across, crop_w, end_x - min_x, 320);
+    p.up = hd_travel(r.behind, crop_h, end_y - min_y, 200);
+    p.down = hd_travel(r.before, crop_h, end_y - min_y, 200);
+    return p;
+}
+
 /* The figures in the cached outer map. A page that only shifts with the
  * camera, or waits its turn at rest, keeps figures where they stood when
  * it was last drawn: they lag, leave copies behind and split at the edge
@@ -994,9 +1021,47 @@ static void overlay_dot(int i, uint8_t shown, uint32_t painted)
         if (night_bands[b][number] == shown) { overlay[i] = 2; overlay_paint[i] = painted; return; }
 }
 
+/* Who stood where as the marks were taken: for the tilted view, which draws who stands there now. A dot by which somebody's two poses differed is no mark once they are gone. */
+static struct { int id, x, y, w, h; } overlay_stood[256];
+static int overlay_standing;
+static uint8_t burst[64000];
+static int thing_drawn(Things g, unsigned id, int *x, int *y, int *w, int *h)
+{
+    unsigned at = thing_at(g, id);
+    if (mem_read8(g.cpu, g.ds, at) == 0xFF) return 0;
+    ThingPlace p = thing_place(g, id);
+    *x = p.x; *y = p.y; *w = p.w; *h = p.h;
+    return p.w && p.h && mem_read8(g.cpu, g.ds, at) & 0x10;
+}
+static void overlay_who(void)
+{
+    overlay_standing = 0;
+    if (!g_cpu) return;
+    Things g = things(g_cpu);
+    for (unsigned id = 0; id < (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX) && overlay_standing < 256; id++) {
+        int x, y, w, h;
+        if (!thing_drawn(g, id, &x, &y, &w, &h) || x + w < map.camera_x || y + h < map.camera_y || x > map.camera_x + 320 || y > map.camera_y + 200) continue;
+        overlay_stood[overlay_standing].id = (int)id; overlay_stood[overlay_standing].x = x; overlay_stood[overlay_standing].y = y;
+        overlay_stood[overlay_standing].w = w; overlay_stood[overlay_standing++].h = h;
+    }
+}
+/* MARK, the marks as the tilted view has them, without the dots left of who has gone from there since (a blow's burst stays). */
+static void overlay_gone(uint8_t *mark)
+{
+    Things g = things(g_cpu);
+    for (int i = 0; i < overlay_standing; i++) {
+        int x, y, w, h, was_x = overlay_stood[i].x, was_y = overlay_stood[i].y;
+        if (thing_drawn(g, (unsigned)overlay_stood[i].id, &x, &y, &w, &h) && abs(x - was_x) < 8 && abs(y - was_y) < 8) continue;
+        for (int r = 0; r < overlay_stood[i].h; r++) for (int c = 0; c < overlay_stood[i].w; c++) {
+            int ox = was_x + c - world_left - overlay_x, oy = was_y + r - world_top - overlay_y;
+            if (ox >= 0 && oy >= 0 && ox < 320 && oy < 200 && !burst[oy*320 + ox]) mark[oy*320 + ox] = 0;
+        }
+    }
+}
+
 static void take_overlay(void)
 {
-    static uint8_t shown[64000], tags[64000], burst[64000];
+    static uint8_t shown[64000], tags[64000];
     static uint32_t paints[64000];
     wide_vga_live_paints(paints);
     wide_vga_live(shown, tags);
@@ -1028,7 +1093,8 @@ static void take_overlay(void)
         overlay_dot(i, shown[i], paints[i]);
     }
     hours_looked(&hours);
-    overlay_valid = different*4 < seen;
+    overlay_valid = different*4 < seen && !scene_flips;
+    overlay_who();
     overlay_key = map_key(shown, tags, 0);
     overlay_at = host_us();
     overlay_x = inset_x;
@@ -1054,6 +1120,42 @@ static void take_overlay(void)
         }
         fclose(f);
     }
+}
+
+/* The dots of what the game hid after its last flip before the scene (the tank): the flat map keeps it, drawn before, while the tilted
+ * view draws who stands there now and has these from the page, as it has the scene's. */
+static uint8_t scene_left[64000];
+
+/* The scene's picture on the game's page now, as marks over the map. */
+static int scene_reaches_round(const uint8_t *shown, const uint8_t *tags)
+{
+    int edge = 0, all = 0;
+    for (int i = 0; i < 64000; i++) {
+        if (shown[i] == scene_page[i] || tags[i]) continue;
+        all++;
+        edge += i < 320 || i >= 64000-320 || i%320 == 0 || i%320 == 319;
+    }
+    return edge > SCENE_EDGE || all > 64000/2;
+}
+
+static void scene_marks(void)
+{
+    static uint8_t shown[64000], tags[64000];
+    static uint32_t paints[64000];
+    wide_vga_live_paints(paints);
+    wide_vga_live(shown, tags);
+    if (scene_reaches_round(shown, tags)) { map_scene = SCENE_WHOLE; return; }
+    for (int i = 0; i < 64000; i++) {
+        int cx = i % 320 + inset_x, cy = i / 320 + inset_y;
+        overlay[i] = 0;
+        if (cx < 0 || cy < 0 || cx >= crop_w || cy >= crop_h || tags[i] || shown[i] == scene_page[i]) continue;
+        overlay_dot(i, shown[i], paints[i]);
+    }
+    overlay_valid = 1;
+    overlay_key = map_key(shown, tags, 0);
+    overlay_at = host_us();
+    overlay_x = inset_x;
+    overlay_y = inset_y;
 }
 
 /* Shattered Lands with the camera still: what changed, by as few passes as
@@ -1782,8 +1884,53 @@ static void throw_back(void)
     }
 }
 
+/* What shed_night found, for the tilted view (wide_hd2d.h): the same lights, which it sheds in its own way. */
+static HdLight tilt_light[LIGHTS_MAX];
+static int tilt_lights;
+static uint8_t tilt_doors[WALLS_ROWS*WALLS_COLUMNS];
+static void tilt_lit(CPU *cpu, int left, int top, int found, const int *cx, const int *cy, const int *foot, const int *wide, const int *kind, uint8_t radius[][3], uint8_t level[][3], const uint8_t *table)
+{
+    static const float flame[3] = {1.f, .56f, .20f}, lantern[3] = {1.f, .70f, .34f}, coin[3] = {.42f, .66f, 1.f};
+    static const uint8_t deep[3] = {1, 2, 3};
+    float dark = 1.35f*(1 - (hour.rgb[0] + 2*hour.rgb[1])/3);
+    int adds = memcmp(table, table + 4*256, 256) != 0;
+    if (!glow_on || dark < 0) dark = 0;
+    if (dark > 1) dark = 1;
+    tilt_lights = 0;
+    for (int i = 0; i < found; i++) {
+        int k = kind[i], cool = k == CONTINUAL || k == COOL_TORCH || k == COOL_LANTERN;
+        if (cool && !adds) continue;
+        HdLight *l = &tilt_light[tilt_lights++];
+        *l = (HdLight){.x = (float)(left + cx[i]), .y = (float)(top + cy[i]), .foot = (float)foot[i], .wide = wide[i], .kind = k, .cool = cool, .dark = k == DARKNESS,
+                       .glow = k == DARKNESS ? 0 : radius[k][0]*1.25f*glow_reach, .light = .30f*dark*glow_light, .halo = .16f*dark*glow_halo};
+        memcpy(l->radius, radius[k], 3); memcpy(l->level, k == DARKNESS ? deep : level[k], 3);
+        memcpy(l->rgb, cool ? coin : k == 1 ? lantern : flame, sizeof l->rgb);
+    }
+}
+/* The squares that stop a light: the walls and the shut doors, as the flat map has them (walls_now). */
+static void tilt_stops(CPU *cpu, Things g)
+{
+    memset(tilt_doors, 0, sizeof tilt_doors);
+    unsigned at = ravager ? 0x538 : 0x556, off = mem_read16(cpu, ds, at), seg = mem_read16(cpu, ds, at+2);
+    if (!walls_stop() || !seg || seg*16u + off + WALLS_ROWS*WALLS_COLUMNS > MEM_SIZE) return;
+    const uint8_t *squares = cpu->mem + seg*16u + off;
+    for (int i = 0; i < WALLS_ROWS*WALLS_COLUMNS; i++) if ((squares[i] & WALLS_SHUT) == WALLS_SHUT && !sheet->slim[i]) tilt_doors[i] = 2;
+    for (unsigned n = 0; n < (unsigned)(ravager ? RAV_THINGS_MAX : SL_THINGS_MAX); n++) {
+        if (thing_rest(g, n).how == THING_NOWHERE) continue;
+        ThingPlace p = thing_place(g, n);
+        int r = (p.y + p.h - 1)/WALLS_SQUARE, c0 = (p.x + 4)/WALLS_SQUARE, c1 = (p.x + p.w - 5)/WALLS_SQUARE;
+        if (p.h < WALLS_SQUARE || p.x < 0 || p.y < WALLS_SQUARE || r >= WALLS_ROWS || c1 >= WALLS_COLUMNS) continue;
+        for (int up = 0; up < 2; up++) for (int c = c0; c <= c1; c++) {
+            uint8_t *is = &tilt_doors[(r-up)*WALLS_COLUMNS + c];
+            if (!*is) continue;
+            *is = 1;
+        }
+    }
+}
+
 static void shed_night(CPU *cpu, int left, int top)
 {
+    tilt_lights = 0;
     glowing = 0;
     night = 0;
     hour.on = other_hour.on = 0;
@@ -1851,7 +1998,7 @@ static void shed_night(CPU *cpu, int left, int top)
      * carrier_light.inc. Reapply each band to the original colour. The map's
      * own lights (WORLD_COLLECT's) come from every thing with a profile, not
      * the draw list alone: the wide view shows more than the game's view. */
-    static int cx[LIGHTS_MAX], cy[LIGHTS_MAX], kind[LIGHTS_MAX], foot[LIGHTS_MAX];     /* (FOOT: where it stands on the ground, a row of the area) */
+    static int cx[LIGHTS_MAX], cy[LIGHTS_MAX], kind[LIGHTS_MAX], foot[LIGHTS_MAX], wide[LIGHTS_MAX];     /* (FOOT: where it stands on the ground, a row of the area) */
     int found = 0, seen = 0;
     DrawList list = draw_list(things(cpu));
     unsigned off = list.off, seg = list.seg, count = list.count;
@@ -1865,6 +2012,7 @@ static void shed_night(CPU *cpu, int left, int top)
         if (ravager && id != n) continue;
         seen |= 1<<id;
         kind[found] = equipment[id]-1;
+        wide[found] = 16;
         cx[found] = (int16_t)mem_read16(cpu, seg, record) - left;
         foot[found] = (int16_t)mem_read16(cpu, seg, record+2);
         cy[found++] = (int16_t)mem_read16(cpu, seg, record+2) - top - 8;
@@ -1882,6 +2030,7 @@ static void shed_night(CPU *cpu, int left, int top)
         int r = far[k-1][0];
         if (x < -r || y < -r || x >= crop_w+r || y >= crop_h+r) continue;
         kind[found] = k-1;
+        wide[found] = width;
         cx[found] = x;
         foot[found] = y + top;
         int stands = (int16_t)mem_read16(cpu, ds, at_thing+5) + mem_read8(cpu, ds, at_thing + (ravager ? 0x14 : 0x13)) - 1;
@@ -1891,6 +2040,7 @@ static void shed_night(CPU *cpu, int left, int top)
     if (hour.on) {
         stand_in_light(cpu, hdr, left, top, found, cx, foot, kind, far);
         shed_lights(found, cx, cy, kind, far, level, table);
+        tilt_lit(cpu, left, top, found, cx, cy, foot, wide, kind, far, level, table);
         throw_back();
     }
     int darkness = 0;
@@ -2018,6 +2168,7 @@ static struct {
     FightTexts texts;            /* the names floating over figures (fight_text.c) */
     struct { Box box; uint16_t ms; } eased[RAV_THINGS_MAX+AREAS_MOST];     /* (0 ms: a figure on its way or a spell's area, whose dots change at once) */
     int eased_count;
+    int shake_x, shake_y;        /* (a scene on the map: the game's dots the window is moved by) */
 } picture;
 
 /* The lasting spells' areas (a storm, a cloud, a wall): each thing the games draw as many copies, with the box round them
@@ -2187,6 +2338,10 @@ static void film_inks(const uint8_t *pixels, uint16_t *inks)
 static void publish_picture(CPU *cpu)
 {
     if (capturing || cine_op) return;
+    wide_vga_steady(scene_on_map());
+    wide_vga_pan(!scene_on_map() && (!map.ready || map_scene == SCENE_WHOLE));
+    picture.shake_x = picture.shake_y = 0;
+    if (map_scene == SCENE_ON_MAP) wide_vga_shaken(&picture.shake_x, &picture.shake_y);
     wide_vga_live(picture.pixels, picture.tags);
     {
         static uint16_t inks[64000];
@@ -2197,6 +2352,7 @@ static void publish_picture(CPU *cpu)
     wide_creation_published(cpu);
     wide_vga_palette(picture.palette);
     picture.screen = wide_screen_word(cpu, ds, ravager, mem_read16(cpu, ds, screen_offset));
+    if (scene_on_map()) picture.screen = 1;
     fade_map(host_us());
     picture.region = mem_read16(cpu, ds, region_offset);
     shade_new_area(cpu);
@@ -2507,6 +2663,7 @@ void wide_flight_step(CPU *cpu)
  * A new area, zoom or region, or no good fit, keeps the variable. */
 static void start_glide(int may, int dx, int dy)
 {
+    sound_place_picture(world_left + crop_w/2, world_top + crop_h/2, crop_w);      /* (the sounds come from their places in it) */
     uint64_t now = host_us();
     if (!may || (!dx && !dy) || abs(dx) > GLIDE_MOST || abs(dy) > GLIDE_MOST) {
         glide_x = glide_y = 0;
@@ -2677,6 +2834,14 @@ static void rest_edge(int region, int x, int y)
     was_region = region; was_x = x; was_y = y;
 }
 
+/* The scene's page as it is shown now, at a flip and between them: the flash after the tank is filled in on the page itself. */
+static void scene_picture(CPU *cpu)
+{
+    publish_picture(cpu);
+    scene_marks();
+    if (map_scene == SCENE_WHOLE) publish_picture(cpu);
+}
+
 static struct { int x, y; } flipped;     /* (the game's camera at its last flip: wide_texts_overlay) */
 void wide_flip(CPU *cpu)
 {
@@ -2720,6 +2885,12 @@ void wide_flip(CPU *cpu)
     }
     if (!lock) { if (stats && ravager) frame_end=host_us(); return; }
     game_lock(__func__);
+    if (map_scene == SCENE_ON_MAP) {
+        scene_picture(cpu);
+        SDL_UnlockMutex(lock);
+        return;
+    }
+    if (map_scene == SCENE_COMING) screen = 1;
     publish_picture(cpu);
     if (ravager) {
         min_x = (int16_t)mem_read16(cpu, ds, 0x14D7);
@@ -2763,6 +2934,7 @@ void wide_flip(CPU *cpu)
     map.var_y = y;
     if (one_picture && map.ready) centre_seen = live_map_key();
     last_flip_redraw = host_us();
+    if (scene_flips) scene_flips--;
     /* Run independently of the timed route. Compare the exact live-centre
      * source against the stock display while the game is stopped at the flip. */
     if (ravager && !failure && getenv("DS_WIDE_CHECK_CENTRE") && !g_game->tsr_cs) {
@@ -2784,6 +2956,72 @@ void wide_flip(CPU *cpu)
     SDL_UnlockMutex(lock);
 }
 
+/* LEFT without all but its largest patch, by squares of 8 dots: of two drawings of the map, somebody's breath and a few floor dots differ too. */
+static void largest_patch(uint8_t *left)
+{
+    enum { W = 40, H = 25 };
+    uint8_t patch[W*H];
+    int size[W*H+1] = {0}, queue[W*H], patches = 0, best = 0;
+    for (int c = 0; c < W*H; c++) {
+        int n = 0;
+        for (int d = 0; d < 64; d++) n += left[(c/W*8 + d/8)*320 + c%W*8 + d%8];
+        patch[c] = n >= 16 ? 255 : 0;
+    }
+    for (int c = 0; c < W*H; c++) {
+        if (patch[c] != 255 || patches == 254) continue;
+        int from = 0, to = 0;
+        queue[to++] = c; patch[c] = (uint8_t)++patches;
+        while (from < to) {
+            int at = queue[from++], near[4] = { at%W ? at-1 : at, at%W < W-1 ? at+1 : at, at >= W ? at-W : at, at < W*(H-1) ? at+W : at };
+            for (int k = 0; k < 4; k++) if (patch[near[k]] == 255) { patch[near[k]] = (uint8_t)patches; queue[to++] = near[k]; }
+        }
+        size[patches] = to;
+        if (to > size[best]) best = patches;
+    }
+    for (int i = 0; i < 64000; i++) if (!best || patch[i/320/8*W + i%320/8] != best) left[i] = 0;
+}
+
+/* SCENE_LEFT: the map drawn once more, and where it is another now. Only for the tilted view: the flat one goes on with what it has.
+ * For the tank alone: the Tarrasque is on the map no more, and by then its scene has let go of the ground's squares, so the map came out in pieces. */
+static void scene_hidden(CPU *cpu)
+{
+    static uint8_t was[200][320];
+    memset(scene_left, 0, sizeof scene_left);
+    if (map_scene != SCENE_ON_MAP || !hd2d_wanted()) return;
+    for (int draw = 0; draw < 2; draw++) {
+        for (int y = 0; y < 200; y++) for (int x = 0; x < 320; x++) {
+            int cx = x + inset_x, cy = y + inset_y;
+            uint8_t dot = cx >= 0 && cy >= 0 && cx < crop_w && cy < crop_h ? map.world[cy][cx] : 0;
+            if (draw) scene_left[y*320 + x] = dot != was[y][x];
+            was[y][x] = dot;
+        }
+        if (!draw) redraw(cpu, map.camera_x, map.camera_y, map.region, map.page, 0, 0);
+    }
+    largest_patch(scene_left);
+}
+
+/* The game's routine for such a scene entered (PORT_WIDE_TEXT 21), about to read its first picture (22; 24, where it has
+ * hidden what stood there, the tank), and done (23). */
+static void scene_event(CPU *cpu, int kind)
+{
+    game_lock(__func__);
+    if (kind == 21) map_scene = map.ready && one_picture && !wide_screen_open() ? SCENE_COMING : SCENE_NONE;
+    else if (kind == 23) {
+        if (map_scene == SCENE_ON_MAP || map_scene == SCENE_WHOLE) { overlay_valid = 0; overlay_at = host_us(); scene_flips = 2; }      /* (the last picture's dots go with the scene) */
+        map_scene = SCENE_NONE;
+    }
+    else if (map_scene == SCENE_COMING) {
+        static uint8_t tags[64000];
+        map_scene = map.ready ? SCENE_ON_MAP : SCENE_NONE;
+        publish_picture(cpu);
+        wide_vga_live(scene_page, tags);
+        if (kind == 24) scene_hidden(cpu);
+        else memset(scene_left, 0, sizeof scene_left);
+        if (map_scene == SCENE_ON_MAP) scene_marks();
+    }
+    SDL_UnlockMutex(lock);
+}
+
 static int shop_painting;           /* (the game is drawing its six goods again: none are known till it is done) */
 static uint64_t shop_redrawn_at;    /* (when it began, 0 once the wide shop is laid out again; see shop_redrawing) */
 
@@ -2798,7 +3036,8 @@ void wide_sample_windows(CPU *cpu)
     if (sample >= next_picture && !capturing) {
         next_picture = sample + 8000;
         game_lock(__func__);
-        publish_picture(cpu);
+        if (map_scene == SCENE_ON_MAP) scene_picture(cpu);
+        else publish_picture(cpu);
         SDL_UnlockMutex(lock);
     }
     map_when_rested(cpu);
@@ -3037,6 +3276,7 @@ void wide_text_event(CPU *cpu,int kind)
     if (kind==7 && drawing_page) { shelf_read_quote(cpu,ds,ravager,drawing_page); return; }
     if (wide_drawing) return;
     if (kind==11) { refresh_buyback(cpu); return; }
+    if (kind>=21 && kind<=24) { scene_event(cpu,kind); return; }
     if (kind==16) { scroll_pass(cpu); return; }
     if (kind==15) { pointer_beyond(cpu); return; }
     if (kind==18) { overhead_click = 1; return; }
@@ -3260,7 +3500,7 @@ static inline int mark_index(int x,int y,const uint8_t *pointer)
     if (!one_picture || !overlay_valid || live_fallback) return -1;
     int ox = x - overlay_x, oy = y - overlay_y, i = oy*320+ox;
     /* (not where the game's pointer is now: ours is drawn there, as over the live centre) */
-    return ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[i] && (!map.ui[i] || box[i]) && !pointer[i]
+    return ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[i] && (!map.ui[i] || box[i] || map_scene == SCENE_ON_MAP) && !pointer[i]
            ? i : -1;
 }
 
@@ -3620,10 +3860,219 @@ static void set_fallback_scale(int q)
     fallback_top = (WIDE_OUTPUT_H - fallback_h)/2;
 }
 
+/* The tilted view of this moment (wide_hd2d.h) in place of the flat map; 0: not wanted, or not to be had here. */
+static int tilted, tilted_edge;
+/* For the checks: every fifth dot of the bare tilted picture against the flat map's dot it says it shows; and those near somebody. */
+static void check_tilt(const uint32_t *rgba, const uint32_t *pal, const HdScene *s)
+{
+    int n[2] = {0}, same[2] = {0}, out = 0;
+    for (int wy = 2; wy < WIDE_OUTPUT_H; wy += 15) for (int wx = 2; wx < WIDE_OUTPUT_W; wx += 15) {
+        float x, y;
+        if (!hd2d_spot(wx, wy, &x, &y)) continue;
+        int cx = (int)floorf(x) - world_left, cy = (int)floorf(y) - world_top, who = 0, ok = 0;
+        if (cx < 1 || cy < 1 || cx >= crop_w-1 || cy >= crop_h-1) { out++; continue; }
+        for (int i = 0; i < s->things && !who; i++) { const HdThing *t = &s->thing[i]; who = t->object <= 0 && x >= t->x && x < t->x+t->w && y >= t->y && y < t->y+t->h; }
+        uint32_t a = rgba[wy*WIDE_OUTPUT_W + wx];
+        for (int d = 0; d < 9 && !ok; d++) {        /* (a dot's own edge: the one beside it will do) */
+            uint32_t b = pal[map.world[cy + d/3 - 1][cx + d%3 - 1]];
+            if (d%2 == 0 && d != 4) continue;
+            ok = abs((int)(a >> 16 & 255) - (int)(b >> 16 & 255)) < 8 && abs((int)(a >> 8 & 255) - (int)(b >> 8 & 255)) < 8 && abs((int)(a & 255) - (int)(b & 255)) < 8;
+        }
+        n[who]++; same[who] += ok;
+        if (getenv("DS_HD2D_MISS") && !ok) fprintf(stderr, "[miss] %d %d %d %d %d\n", wx, wy, world_left+cx, world_top+cy, who);
+    }
+    /* (and the other way: a dot of the ground put back on the picture) */
+    int back[5] = {0};
+    for (int wy = 7; wy < WIDE_OUTPUT_H; wy += 45) for (int wx = 7; wx < WIDE_OUTPUT_W; wx += 45) {
+        float x, y; int px, py;
+        if (!hd2d_spot(wx, wy, &x, &y) || !hd2d_place(x, y, y, &px, &py)) continue;
+        int off = abs(px-wx) > abs(py-wy) ? abs(px-wx) : abs(py-wy);
+        back[off <= 1 ? 0 : off <= 4 ? 1 : off <= 12 ? 2 : off <= 40 ? 3 : 4]++;
+    }
+    fprintf(stderr, "[hd2d-check] put back: %d within 1 dot, %d within 4, %d within 12, %d within 40, %d further\n", back[0], back[1], back[2], back[3], back[4]);
+    fprintf(stderr, "[hd2d-check] ground and walls %d of %d, somebody %d of %d, beyond the flat picture %d\n", same[0], n[0], same[1], n[1], out);
+}
+/* For the checks too: how bright each place of the tilted picture is beside the same place of the flat one, the mean of 25 dots each. */
+static void check_light(const uint32_t *rgba, const uint32_t *flat)
+{
+    double sum[3] = {0}, off = 0, xx = 0, yy = 0, xy = 0, x1 = 0, y1 = 0; int n = 0, near_by[3] = {0};
+    for (int wy = 20; wy < WIDE_OUTPUT_H-20; wy += 12) for (int wx = 20; wx < WIDE_OUTPUT_W-20; wx += 12) {
+        float x, y;
+        if (!hd2d_spot(wx, wy, &x, &y)) continue;
+        int fx = zoom_to_canvas((int)floorf(x) - world_left, zoom) + 1, fy = zoom_to_canvas((int)floorf(y) - world_top, zoom) + 1;
+        if (fx < 8 || fy < 8 || fx >= WIDE_OUTPUT_W-8 || fy >= WIDE_OUTPUT_H-8) continue;
+        double a[3] = {0}, b[3] = {0};
+        for (int d = 0; d < 25; d++) for (int k = 0; k < 3; k++) {
+            a[k] += rgba[(wy + (d/5-2)*3)*WIDE_OUTPUT_W + wx + (d%5-2)*3] >> (16-8*k) & 255; b[k] += flat[(fy + (d/5-2)*3)*WIDE_OUTPUT_W + fx + (d%5-2)*3] >> (16-8*k) & 255;
+        }
+        double la = (a[0]+a[1]+a[2])/75, lb = (b[0]+b[1]+b[2])/75, apart = fabs(la-lb);
+        for (int k = 0; k < 3; k++) sum[k] += (a[k]-b[k])/25;
+        off += apart; n++; near_by[apart < 8 ? 0 : apart < 20 ? 1 : 2]++;
+        x1 += la; y1 += lb; xx += la*la; yy += lb*lb; xy += la*lb;
+    }
+    if (n) fprintf(stderr, "[light-check] %d places: tilted %.1f flat %.1f bright of 255; apart %.1f; red %+.1f green %+.1f blue %+.1f; within 8 %d%%, 20 %d%%; alike %.3f\n", n, x1/n, y1/n, off/n, sum[0]/n, sum[1]/n, sum[2]/n,
+                   100*near_by[0]/n, 100*(near_by[0]+near_by[1])/n, (n*xy - x1*y1)/sqrt((n*xx - x1*x1)*(n*yy - y1*y1)));
+}
+/* The mod's marks on the floor, for the tilted view: the rings (RINGS_SHOWN's, and Wake's for the enemy chosen with Tab, HIT_TARGET), and the squares in reach of whoever's
+ * turn it is (SQUARES_ON, SQ_MAP in the helper's PSP; SQ_AOO in its tail: a walk there draws a blow). Red in a fight, gold out of one, as the Loader makes their colors. */
+static int floor_marks(CPU *cpu, Things g, HdMark *out, int most)
+{
+    enum { FAR_SEG = 142, RINGS_ON = 244, RING_TAB = 246, HIT_TARGET = 256, SQ_MAP = 0x5C, SIDE = 32, LYING = 4, TAIL_SEG = 1834 };
+    unsigned hdr = g_game ? g_game->tsr_code : 0;
+    if (!hdr || hdr*16u + 2100 > MEM_SIZE || memcmp(cpu->mem + hdr*16u, ravager ? "DSCLOGR1" : "DSCLOGvf", 8)) return 0;
+    unsigned seg = mem_read16(cpu, hdr, FAR_SEG), tab = seg*16u + mem_read16(cpu, hdr, RING_TAB), chosen = ravager ? mem_read16(cpu, hdr, HIT_TARGET) : 0xFFFF;
+    int n = 0, fight = whose_turn() >> 16 != 0;
+    float dim = night && hour.on ? (float)(hour.rgb[0] + hour.rgb[1] + hour.rgb[2])/3 : 1;
+    if (dim < .6f) dim = .6f;
+    HdMark red = {.rgb = {.94f*dim, .1f*dim, .07f*dim}, .strong = .92f}, gold = {.rgb = {dim, .84f*dim, .25f*dim}, .strong = .75f}, light = {.cross = 1, .rgb = {dim, .97f*dim, .82f*dim}, .strong = .5f};
+    unsigned things_most = ravager ? RAV_THINGS_MAX : SL_THINGS_MAX, foot = ravager ? 10 : 9;
+    if (mem_read16(cpu, hdr, RINGS_ON) && seg && tab + 520 <= MEM_SIZE) for (unsigned id = 0; id < things_most && n < most; id++) {
+        unsigned kind = cpu->mem[tab + id];
+        if (id == chosen) kind = 2;
+        if (!kind) continue;
+        unsigned at = thing_at(g, id);
+        ThingPlace p = thing_place(g, id);
+        HdMark m = fight ? red : gold;
+        m.thick = (kind & 3) == 2;
+        m.x = (float)(int16_t)mem_read16(cpu, ds, at + foot); m.y = (float)(int16_t)mem_read16(cpu, ds, at + foot + 2);
+        if (kind & LYING) { m.x = (float)(p.x + p.w/2); m.y = (float)(p.y + p.h - 4); }
+        out[n++] = m;
+    }
+    if (mem_read16(cpu, hdr, ravager ? 1924 : 1890)) {
+        const uint8_t *map_bits = cpu->mem + hdr*16u - 0x100 + SQ_MAP;
+        unsigned tail = mem_read16(cpu, hdr, TAIL_SEG), off = mem_read16(cpu, hdr, ravager ? 2032 : 208), blow = tail && off ? tail*16u + off : 0;
+        for (int bit = 0; bit < SIDE*SIDE && n < most; bit++) if (map_bits[2 + bit/8] >> bit%8 & 1) {
+            HdMark m = light;
+            if (blow && blow + SIDE*SIDE/8 <= MEM_SIZE && cpu->mem[blow + bit/8] >> bit%8 & 1) { m = red; m.cross = 1; }
+            m.x = (float)((map_bits[0] + bit%SIDE)*16 + 8); m.y = (float)((map_bits[1] + bit/SIDE)*16 + 8);
+            out[n++] = m;
+        }
+    }
+    return n;
+}
+/* How far the player has scrolled on beyond the flat picture's last place, for the tilted view: -1 to 1 each way. The games scroll by
+ * steps and the flat picture's glide stands still there, so it follows in its own time. */
+static float pushed(int at, int low, int high, int travel)
+{
+    float v = at < low ? (float)(at - low) : at > high ? (float)(at - high) : 0;
+    return !travel ? 0 : v < (float)-travel ? -1 : v > (float)travel ? 1 : v/(float)travel;
+}
+static void tilt_push(HdScene *s)
+{
+    enum { FOLLOWS_US = 60000 };
+    static uint64_t last;
+    static int region = -1, was_zoom;
+    static float x, y;
+    PictureRange p = picture_range();
+    uint64_t now = host_us(), gone = now - last;
+    float to_x = pushed(still.x, p.x0, p.x1, p.left), to_y = pushed(still.y, p.y0, p.y1, still.y < p.y0 ? p.up : p.down);
+    float part = region != map.region || was_zoom != zoom || gone > 1000000 ? 1 : 1 - expf(-(float)gone/FOLLOWS_US);
+    x += (to_x - x)*part; y += (to_y - y)*part;
+    last = now; region = map.region; was_zoom = zoom;
+    s->map_w = end_x - min_x; s->map_h = end_y - min_y;
+    s->push_x = x; s->push_y = y;
+}
+
+/* The Tarrasque stands on the map as two figures. Once it is dead the game takes one of them away at once and the other, its tail and
+ * claws, seconds later with no flip between, so that its page never shows half of it. N things without the one left alone. */
+enum { TARRASQUE_FRONT = 11001, TARRASQUE_BACK = 11002 };
+static int whole_tarrasque(HdThing *thing, int n)
+{
+    int halves = 0, kept = 0;
+    for (int i = 0; i < n; i++) halves |= thing[i].picture == TARRASQUE_FRONT ? 1 : thing[i].picture == TARRASQUE_BACK ? 2 : 0;
+    if (!halves || halves == 3) return n;
+    for (int i = 0; i < n; i++) if (thing[i].picture != TARRASQUE_FRONT && thing[i].picture != TARRASQUE_BACK) thing[kept++] = thing[i];
+    return kept;
+}
+
+static int tilt_world(uint32_t *rgba, const uint32_t *pal, int dim)
+{
+    static HdScene s;
+    if (!hd2d_wanted() || (!map.ready && !dim) || !g_cpu) return 0;
+    Things g = things(g_cpu);
+    DrawList list = draw_list(g);
+    int gx = 0, gy = 0, leader = whose_turn() & 0xFFFF;
+    if (!dim) glide_offset(&gx, &gy);
+    s.region = map.region; s.sequel = ravager; s.dim = dim; s.colors = pal;
+    static uint32_t all[LIGHT_ROW];
+    all_colors(pal, all);
+    s.map_colors = lifted ? all + LIFT_FIRST : pal;
+    s.left = world_left - gx/64.; s.top = world_top - gy/64.; s.w = crop_w; s.h = crop_h;
+    tilt_push(&s);
+    for (int k = 0; k < 3; k++) s.hour[k] = night && hour.on ? (float)hour.rgb[k] : 1;
+    /* (the Loader's record of the hour is there by day too, when nothing is darker: then NIGHT is off and the sun still falls) */
+    s.lit = light_on && g_game->tsr_cs && (sun.on || (night && hour.on) || !memcmp(g_cpu->mem + LIGHT_RECORD_AT, "LIT1", 4));
+    s.other_on = night && hour.on ? other_hour.on : 0;
+    for (int k = 0; k < 3; k++) { s.other[k] = (float)other_hour.rgb[k]; s.shade[k] = sun_map ? sun_map->left[k] : soft_whole[ravager != 0][k]; }
+    use_sheet();
+    s.fires = sheet ? &sheet->dot[0][0].fire : NULL; s.fires_apart = sizeof(RichDot);
+    for (int k = 0; k < 3; k++) s.warm[k] = sheet ? (float)rich_glow[255][k]/1024*(float)(sheet_fires*sheet_share)/65536 : 0;
+    tilt_stops(g_cpu, g);
+    s.sky = sun_map ? sun_map->sky[0] : NULL; s.ground = sun_map ? sun_map->ground[0] : NULL; s.lift = sun_map ? sun_map->lift[0] : NULL;
+    s.sun_on = sun.on; s.strength = sun.strength; s.lean = sun.lean;
+    s.lights = night && hour.on ? tilt_lights : 0; s.light = tilt_light; s.doors = tilt_doors;
+    static uint8_t keeps[256];
+    for (int i = 0; i < 256; i++) keeps[i] = ravager ? i < 32 : i < 16 || (i >= 240 && i < 249);
+    s.keeps = keeps;
+    s.things = 0;
+    for (unsigned e = 0; list.seg && e < list.count && e < 4096 && s.things < HD_THINGS; e++) {
+        uint16_t rec = (uint16_t)(list.off + e*8);
+        int x = (int16_t)mem_read16(g_cpu, list.seg, rec), y = (int16_t)mem_read16(g_cpu, list.seg, rec+2), id = (int16_t)mem_read16(g_cpu, list.seg, rec+6);
+        unsigned flags = mem_read8(g_cpu, list.seg, rec+5);
+        HdThing *t = &s.thing[s.things];
+        if (flags & 0x10 || (id >= 0 && id >= (ravager ? RAV_THINGS_MAX : SL_THINGS_MAX))) continue;
+        *t = (HdThing){.object = id < 0 ? -id : id < 4 ? -1 : 0, .at_x = x, .at_y = y, .foot = y, .lift = (int8_t)mem_read8(g_cpu, list.seg, rec+4), .mirrored = (flags & 0x80) != 0};
+        if (id >= 0) {
+            ThingPlace p = thing_listed(g, (unsigned)id, x, y, t->lift, flags);
+            t->x = p.x; t->y = p.y; t->w = p.w; t->h = p.h;
+            t->picture = (int)thing_shown(g, (unsigned)id); t->frame = (int)thing_frame(g, (unsigned)id);
+            if (id == leader) { s.leader_x = (float)x; s.leader_y = (float)y; }
+        }
+        s.things++;
+    }
+    if (ravager) s.things = whole_tarrasque(s.thing, s.things);
+    static HdMark floor_mark[HD_MARKS];
+    s.floor = floor_mark; s.marks = dim ? 0 : floor_marks(g_cpu, g, floor_mark, HD_MARKS);
+    static uint8_t mark[64000];
+    s.mark = NULL;
+    if (!dim && one_picture && overlay_valid && !live_fallback) {
+        for (int i = 0; i < 64000; i++) mark[i] = !overlay[i] || map.ui[i] ? 0 : overlay_colour[i] ? overlay_colour[i] : 255;
+        if (map_scene == SCENE_ON_MAP) { for (int i = 0; i < 64000; i++) if (scene_left[i] && !mark[i] && !map.ui[i]) mark[i] = scene_page[i] ? scene_page[i] : 255; }
+        else overlay_gone(mark);
+        s.mark = mark; s.mark_x = world_left + overlay_x; s.mark_y = world_top + overlay_y;
+    }
+    int ok = hd2d_draw(&s, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H);
+    if (ok && !dim && getenv("DS_HD2D_CHECK")) check_tilt(rgba, pal, &s);
+    return ok;
+}
+/* A hand on the tilted view, as the spot of the flat map that shows the same dot: every click goes on from there as ever. What lies over
+ * the map (the interface, the log) and the picture's edge, which scrolls it, stay as they are. */
+void wide_untilt(int *wx, int *wy)
+{
+    float x, y;
+    const uint8_t *pic;
+    int px, py, pw, ph, ux = (*wx - UI_LEFT)/5, uy = (*wy - UI_TOP)/5;
+    if (!tilted || !lock || *wx < WIDE_SCROLL_EDGE || *wy < WIDE_SCROLL_EDGE || *wx >= WIDE_OUTPUT_W-WIDE_SCROLL_EDGE || *wy >= WIDE_OUTPUT_H-WIDE_SCROLL_EDGE) return;
+    if (panel_picture(200, &pic, &px, &py, &pw, &ph) && in_panel(*wx, *wy, pw, ph, log_left)) return;
+    if (!window_lock()) return;
+    int on_map = !fallback && map.ready && !wide_screen_open() && !(*wx >= UI_LEFT && *wy >= UI_TOP && ux < 320 && uy < 200 && map.ui[uy*320 + ux]);
+    if (on_map && hd2d_spot(*wx, *wy, &x, &y)) {
+        int tx = zoom_to_canvas((int)floorf(x) - world_left, zoom) + 1, ty = zoom_to_canvas((int)floorf(y) - world_top, zoom) + 1, m = WIDE_SCROLL_EDGE + 8;
+        if (tx < m || ty < m || tx > WIDE_OUTPUT_W-1-m || ty > WIDE_OUTPUT_H-1-m) tilted_edge++;
+        if (getenv("DS_HD2D_STATS")) fprintf(stderr, "[hd2d] hand %d,%d: map %.1f,%.1f, flat %d,%d\n", *wx, *wy, x, y, tx, ty);
+        *wx = clamp(tx-m, WIDE_OUTPUT_W-1-2*m) + m;
+        *wy = clamp(ty-m, WIDE_OUTPUT_H-1-2*m) + m;
+    }
+    SDL_UnlockMutex(lock);
+}
+
 static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, const uint8_t *pointer)
 {
     uint64_t from = stats ? host_us() : 0;
-    scale_world(rgba, pal, live, pointer, 0, 0);
+    tilted = tilt_world(rgba, pal, 0);
+    static int checks = -1; if (checks < 0) checks = getenv("DS_HD2D_LIGHTCHECK") != NULL;
+    if (tilted && checks && checks++ < 12) { static uint32_t flat[WIDE_OUTPUT_W*WIDE_OUTPUT_H]; scale_world(flat, pal, live, pointer, 0, 0); check_light(rgba, flat); }
+    if (!tilted) scale_world(rgba, pal, live, pointer, 0, 0);
     if (stats) fprintf(stderr, "[wide-colors] us=%llu\n", (unsigned long long)(host_us() - from));
     static uint64_t changed_at;
     int changed = box_known && box_changed(live, pointer), hold;
@@ -3632,7 +4081,7 @@ static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, co
     hold = box_known && (!changed || host_us() - changed_at < BOX_HOLD_US);
     for (int i = 0; i < 64000; i++) {
         if (!map.ui[i]) continue;
-        unsigned colour = pointer[i] || centre_from_pass ? map.ui_colour[i] : hold && box[i] ? box_under[i] : live[i];
+        unsigned colour = pointer[i] || centre_from_pass || map_scene == SCENE_ON_MAP ? map.ui_colour[i] : hold && box[i] ? box_under[i] : live[i];
         int aside = on_button(i % 320, i / 320);
         block(rgba, UI_LEFT + (i % 320)*5 + aside*button.dx, UI_TOP + (i / 320)*5 + aside*button.dy, 5, pal[own_ink((unsigned)i, (uint8_t)colour)]);
     }
@@ -3700,6 +4149,7 @@ static void draw_fallback(uint32_t *rgba, const uint32_t *pal, const uint8_t *li
      * first): at the map's own zoom, so that it does not show at 5x and
      * then jump out once the wide map is drawn. */
     for (int y = 0; y < fallback_h; y++) {
+        if (fallback_top+y < 0 || fallback_top+y >= WIDE_OUTPUT_H) continue;    /* (a scene's whole picture, over the window's height) */
         uint32_t *dst = rgba + (fallback_top+y)*WIDE_OUTPUT_W + fallback_left;
         const uint8_t *src = live + (y*4/fallback_q)*320;
         for (int x = 0; x < fallback_w; x++) {
@@ -3781,9 +4231,22 @@ static void draw_texts(uint32_t *rgba, const uint32_t *pal, int gx, int gy)
                                   display_panel.x + 5*display_panel.w, WIDE_OUTPUT_H};
     n += interface_boxes(keep_off + n, TEXT_KEEP_OFF - n);
     TextScale scale = fight_text_scale(zoom);
-    fight_text_place(&picture.texts, (TextView){world_left*64 - gx, world_top*64 - gy, zoom}, scale,
+    static FightTexts moved;                    /* (on the tilted view: with their figures, where that shows them) */
+    const FightTexts *texts = &picture.texts;
+    if (tilted) {
+        moved = picture.texts;
+        for (int i = 0; i < TEXT_SLOTS + TEXT_MOVING; i++) {
+            FightText *f = i < TEXT_SLOTS ? &moved.slot[i] : &moved.moving[i - TEXT_SLOTS];
+            int wx, wy, *x = f->put ? &f->put_x : &f->feet_x, *y = f->put ? &f->put_y : &f->feet_y, half = f->put ? f->w/2 : 0;
+            if (!f->number || !hd2d_place((float)(*x + half), (float)*y, (float)*y, &wx, &wy)) continue;
+            *x = (wx*256/zoom + world_left*64 - gx)/64 - half;
+            *y = (wy*256/zoom + world_top*64 - gy)/64;
+        }
+        texts = &moved;
+    }
+    fight_text_place(texts, (TextView){world_left*64 - gx, world_top*64 - gy, zoom}, scale,
                      WIDE_OUTPUT_W, WIDE_OUTPUT_H, keep_off, n, place);
-    fight_text_draw(&picture.texts, place, scale, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, NULL);
+    fight_text_draw(texts, place, scale, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H, pal, NULL);
     memcpy(text_place, place, sizeof place);
 }
 
@@ -3901,6 +4364,7 @@ static int bare_page(int screen, int modal)
     static uint8_t last[64000];
     static uint64_t since;
     static int window;
+    if (map_scene == SCENE_WHOLE) { since = 0; return 0; }
     if (modal || (screen==1 && map.ready)) {
         window = modal;
         memcpy(last, picture.pixels, sizeof last);
@@ -3944,6 +4408,22 @@ static int talk_going_on(int screen, int modal)
     if (differ < TALK_GAP_DOTS) return 1;
     since = 0;
     return 0;
+}
+
+/* The whole window moved by DX, DY, as the game's shaking moves its screen; what comes in at an edge is that edge's dots. */
+static void shake_canvas(uint32_t *rgba, int dx, int dy)
+{
+    dx = clamp(dx+64, 128) - 64; dy = clamp(dy+64, 128) - 64;
+    for (int n = 0; n < WIDE_OUTPUT_H; n++) {
+        int y = dy > 0 ? WIDE_OUTPUT_H-1-n : n, from = clamp(y-dy, WIDE_OUTPUT_H-1);
+        uint32_t *row = rgba + y*WIDE_OUTPUT_W;
+        if (from != y) memcpy(row, rgba + from*WIDE_OUTPUT_W, WIDE_OUTPUT_W*sizeof *row);
+    }
+    for (int y = 0; dx && y < WIDE_OUTPUT_H; y++) {
+        uint32_t *row = rgba + y*WIDE_OUTPUT_W, edge = row[dx > 0 ? 0 : WIDE_OUTPUT_W-1];
+        if (dx > 0) memmove(row+dx, row, (WIDE_OUTPUT_W-dx)*sizeof *row); else memmove(row, row-dx, (WIDE_OUTPUT_W+dx)*sizeof *row);
+        for (int x = 0; x < abs(dx); x++) row[dx > 0 ? x : WIDE_OUTPUT_W-1-x] = edge;
+    }
 }
 
 static int wide_background(uint32_t *rgba, int window)
@@ -4007,7 +4487,7 @@ static int wide_background(uint32_t *rgba, int window)
     if (fallback) {
         /* Title, menus, creation and cut scenes: the stock picture at the
          * interface's square 5x, centred on black (the map, below, at its zoom). */
-        set_fallback_scale(screen==1 && !whole_page_stays() ? SDL_AtomicGet(&zoom_wanted) : 20);
+        set_fallback_scale(map_scene == SCENE_WHOLE ? SCENE_SCALE : screen==1 && !whole_page_stays() ? SDL_AtomicGet(&zoom_wanted) : 20);
         if (screen==0) retained=have_before=0;
         if (screen==0 && wide_creation_draw(rgba, pal, live, pointer)) {
             scale = wide_creation_pointer_scale();
@@ -4035,7 +4515,7 @@ static int wide_background(uint32_t *rgba, int window)
             set_fallback_scale(20);
             draw_fallback(rgba, pal, live);
         } else {
-            scale_world(rgba, pal, live, pointer, 1, backdrop);
+            if (!backdrop || !tilt_world(rgba, world_palette, 1)) scale_world(rgba, pal, live, pointer, 1, backdrop);
             if (have_before && (before_x != picture.camera_x || before_y != picture.camera_y)) before_view();
             wide_screen_draw(rgba, pal, live, pointer, backdrop && have_before ? before_windows : NULL, before_map, &before_steps);
         }
@@ -4071,6 +4551,7 @@ static int wide_background(uint32_t *rgba, int window)
         before_y = picture.camera_y;
         have_before = 1;
     }
+    if (!fallback && !modal && (picture.shake_x || picture.shake_y)) shake_canvas(rgba, picture.shake_x*zoom/4, picture.shake_y*zoom/4);
     select_panel(!fallback && !modal);
     draw_x = cx;
     draw_y = cy;
@@ -4636,12 +5117,10 @@ static int held_map_on(void) { return held_map.on; }
 
 static CameraRange camera_range(void)
 {
-    CameraRange r = {min_x + (crop_w-320)/2, end_x - crop_w + (crop_w-320)/2,
-                     min_y + (crop_h-200)/2, end_y - crop_h + (crop_h-200)/2};
-    if (r.x1 <= r.x0) r.x0 = r.x1 = (min_x + end_x - 320)/2;
-    else { r.x0 &= ~7; r.x1 = (r.x1 + 7) & ~7; }
-    if (r.y1 <= r.y0) r.y0 = r.y1 = (min_y + end_y - 200)/2;
-    else { r.y0 &= ~7; r.y1 = (r.y1 + 7) & ~7; }
+    PictureRange p = picture_range();
+    CameraRange r = {p.x0 - p.left, p.x1 + p.left, p.y0 - p.up, p.y1 + p.down};
+    if (r.x0 < r.x1) { r.x0 &= ~7; r.x1 = (r.x1 + 7) & ~7; }
+    if (r.y0 < r.y1) { r.y0 &= ~7; r.y1 = (r.y1 + 7) & ~7; }
     return r;
 }
 
@@ -4774,7 +5253,10 @@ static void scroll_pass(CPU *cpu)
 
 /* That routine about to centre the view on a point (PORT_WIDE_TEXT 17; at SS:SP+4 its x and y) for the mod's helper, whose
  * drag and whose scrolling in a foe's turn go by it: no further than the picture. The game's own calls are left be: a
- * shot's flight is waited for in its own small view. */
+ * shot's flight is waited for in its own small view. Nor is the view drawn again where it is (the helper's VIEW_AGAIN,
+ * for its combat log): in Shattered Lands each centring of a shot's flight ends in one. Put back where the picture is, the
+ * view left the arrow outside it each time, and the fight stood still while the hand was at the edge or held the map
+ * (1 January 2027). */
 static void scroll_centre(CPU *cpu)
 {
     enum { POINT = 4, STEP_MOST = 16 };
@@ -4782,13 +5264,15 @@ static void scroll_centre(CPU *cpu)
     if (!g_game->tsr_cs || mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + 2)) != g_game->tsr_code || !scrolling_by_hand()) return;
     int x = (int16_t)mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT)) - 160;
     int y = (int16_t)mem_read16(cpu, cpu->ss, (uint16_t)(cpu->sp + POINT + 2)) - 100;
+    int step_x = x - (int16_t)mem_read16(cpu, ds, camera), step_y = y - (int16_t)mem_read16(cpu, ds, camera+2);
+    if (!step_x && !step_y) return;
     CameraRange r = camera_range();
     int way_x, way_y;
     edge_way(&way_x, &way_y);
     if (!held_map.on && !way_x && !way_y) return;
     if (held_map.on) { x = held_map.x; y = held_map.y; }
     else {
-        int step_x = x - (int16_t)mem_read16(cpu, ds, camera), step_y = y - (int16_t)mem_read16(cpu, ds, camera+2), from_x, from_y;
+        int from_x, from_y;
         if (abs(step_x) > STEP_MOST || abs(step_y) > STEP_MOST) return;       /* (its own way back to the player's view) */
         if (picture_camera(cpu, &from_x, &from_y)) { x = from_x + step_x; y = from_y + step_y; }
     }

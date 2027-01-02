@@ -285,6 +285,28 @@ int recomp_mem_read8(CPU *cpu, uint32_t addr, uint8_t *out)
 }
 
 /* ---- ports --------------------------------------------------------------------- */
+/* The vertical retrace, 70 times a second: the last RETRACE_US of each frame. The games wait for one by reading port 3DAh
+ * over and over (1980:2A74 in Shattered Lands, its twin in Wake of the Ravager). Between two of those reads the program
+ * does work of its own (tick_poll, bios.c), which can take longer than a retrace lasts: the retrace came and went unseen,
+ * and the game waited for the next one, or the one after. The 15 retraces a bag stands shut before it opens took up to
+ * three times as long. So the retraces that passed during that work are shown at the next reads, one after another, each
+ * with a read between that shows none: the wait is as long as on a PC, whatever the program did meanwhile.
+ * Only for a game that was reading the port: one that was drawing meanwhile waits for the next retrace, as on a PC. */
+#define FRAME_US 14286
+#define RETRACE_US 1400
+#define READING_US 200                                   /* (a loop on the port reads it far more often than this) */
+static uint64_t g_status_read;                           /* when port 3DAh was last read, or the work after that read ended */
+static unsigned g_retraces_hidden;                       /* those that passed meanwhile, not shown yet */
+static int g_in_retrace;                                 /* what the last read showed */
+static uint64_t retraces_begun(uint64_t t) { return (t + RETRACE_US) / FRAME_US; }
+
+void vga_was_away(uint64_t from, uint64_t to)
+{
+    if (!g_status_read || from - g_status_read > READING_US) return;
+    g_retraces_hidden += (unsigned)(retraces_begun(to) - retraces_begun(g_status_read));
+    g_status_read = to;
+}
+
 uint8_t vga_port_in(uint16_t port)
 {
     switch (port) {
@@ -304,10 +326,17 @@ uint8_t vga_port_in(uint16_t port)
         if (++g_dac_rc == 3) { g_dac_rc = 0; g_dac_r++; }
         return v; }
     case 0x3DA: case 0x3BA: {
-        /* 70 Hz: about 1.4 ms of each 14.3 ms frame is vertical retrace */
-        uint64_t t = host_us() % 14286;
+        uint64_t now = host_us(), t = now % FRAME_US;
         uint8_t v = 0;
-        if (t >= 12886) { v |= 0x09; }
+        int retrace = t >= FRAME_US - RETRACE_US;
+        if (now - g_status_read > READING_US) g_retraces_hidden = 0;
+        g_status_read = now;
+        if (g_retraces_hidden) {
+            retrace = !g_in_retrace;
+            g_retraces_hidden -= (unsigned)retrace;
+        }
+        g_in_retrace = retrace;
+        if (retrace) { v |= 0x09; }
         else if ((t % 32) < 6) v |= 0x01;          /* horizontal blanking */
         g_attr_flip = 0;
         static int was;
@@ -541,17 +570,37 @@ static unsigned row_address(int y, unsigned start, unsigned pitch, int split)
     return y >= split ? (unsigned)(y - split) * pitch : start + (unsigned)y * pitch;
 }
 
+/* Pel panning: the picture 0 to 3 dots to the left, beside the start address's steps of 4. Wake of the Ravager shakes the
+ * screen with both (F253:0000 in its image), for one: the dying Tarrasque's roar. Of the wide screen it is for a picture
+ * shown as the game's own screen, not for the map's. */
+static int wide_pan;
+void wide_vga_pan(int on) { wide_pan = on; }
+static unsigned pel_pan(int on) { return on && !live_chain4() ? (g_attr[0x13] & 7u) >> 1 : 0; }
+
+/* A scene drawn over the wide map: its page as it stands, and how far the shaking has moved it, for the whole window to move. */
+static int wide_steady;
+void wide_vga_steady(int on) { wide_steady = on; }
+static unsigned shown_start(void) { return ((unsigned)g_crtc[12] << 8) | g_crtc[13]; }
+static unsigned steady_start(void) { return wide_steady ? (shown_start() + 0x2000) & 0xC000 : shown_start(); }
+void wide_vga_shaken(int *dx, int *dy)
+{
+    int off = (int16_t)(uint16_t)(shown_start() - ((shown_start() + 0x2000) & 0xC000)) * 4 + (int)pel_pan(1);
+    *dy = -((off + 320*100 + 160) / 320 - 100);
+    *dx = -(off + *dy*320);
+}
+
 void wide_vga_live(uint8_t *pixels, uint8_t *pointer)
 {
-    unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
+    unsigned start = steady_start();
     unsigned pitch = g_crtc[0x13] * 2u;
     int split = split_row();
+    unsigned pan = pel_pan(wide_pan);
     for (int y = 0; y < 200; y++) {
         unsigned row = row_address(y, start, pitch, split);
         for (int x = 0; x < 320; x++) {
-            unsigned at = (row + (unsigned)(x >> 2)) & 65535;
-            pixels[y*320 + x] = live.plane[x & 3][at];
-            pointer[y*320 + x] = live.tag[x & 3][at];
+            unsigned at = (row + (((unsigned)x + pan) >> 2)) & 65535;
+            pixels[y*320 + x] = live.plane[(x + pan) & 3][at];
+            pointer[y*320 + x] = live.tag[(x + pan) & 3][at];
         }
     }
 }
@@ -559,12 +608,13 @@ void wide_vga_live(uint8_t *pixels, uint8_t *pointer)
 /* Which dots of the game's picture are a blow's burst. */
 void wide_vga_live_burst(uint8_t *burst)
 {
-    unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
+    unsigned start = steady_start();
     unsigned pitch = g_crtc[0x13] * 2u;
     int split = split_row();
+    unsigned pan = pel_pan(wide_pan);
     for (int y = 0; y < 200; y++) {
         unsigned row = row_address(y, start, pitch, split);
-        for (int x = 0; x < 320; x++) burst[y*320 + x] = live_burst[x & 3][(row + (unsigned)(x >> 2)) & 65535];
+        for (int x = 0; x < 320; x++) burst[y*320 + x] = live_burst[(x + pan) & 3][(row + (((unsigned)x + pan) >> 2)) & 65535];
     }
 }
 
@@ -572,27 +622,29 @@ int wide_vga_film(void) { return live_chain4(); }
 
 void wide_vga_live_inks(uint16_t *inks)
 {
-    unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
+    unsigned start = steady_start();
     unsigned pitch = g_crtc[0x13] * 2u;
     int split = split_row();
+    unsigned pan = pel_pan(wide_pan);
     for (int y = 0; y < 200; y++) {
         unsigned row = row_address(y, start, pitch, split);
         for (int x = 0; x < 320; x++) {
-            unsigned at = (row + (unsigned)(x >> 2)) & 65535;
-            inks[y*320 + x] = ink_of(live_ink[x & 3][at], live.plane[x & 3][at]);
+            unsigned at = (row + (((unsigned)x + pan) >> 2)) & 65535;
+            inks[y*320 + x] = ink_of(live_ink[(x + pan) & 3][at], live.plane[(x + pan) & 3][at]);
         }
     }
 }
 
 void wide_vga_live_paints(uint32_t *paints)
 {
-    unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
+    unsigned start = steady_start();
     unsigned pitch = g_crtc[0x13] * 2u;
     int split = split_row();
+    unsigned pan = pel_pan(wide_pan);
     for (int y = 0; y < 200; y++) {
         unsigned row = row_address(y, start, pitch, split);
         for (int x = 0; x < 320; x++) {
-            uint32_t ink = live_ink[x & 3][(row + (unsigned)(x >> 2)) & 65535];
+            uint32_t ink = live_ink[(x + pan) & 3][(row + (((unsigned)x + pan) >> 2)) & 65535];
             paints[y*320 + x] = !(ink >> 24) && (ink & 0xFFFF) >= PAINT_FIRST ? ink : 0;
         }
     }
@@ -620,6 +672,7 @@ void vga_render(uint32_t *rgba, int *w, int *h)
     if (vde) H = (int)(vde + 1) / scanline_height();
     if (H > 240 || H < 100) H = 200;
     int lc_line = split_row();
+    unsigned pan = pel_pan(1);
     uint32_t pal[256];
     wide_vga_palette(pal);
     for (int y = 0; y < H; y++) {
@@ -631,7 +684,7 @@ void vga_render(uint32_t *rgba, int *w, int *h)
                 unsigned o = (start * 4 + (unsigned)y * 320 + (unsigned)x) & 0xFFFF;
                 c = live.plane[o & 3][(o >> 2) & 0xFFFF];
             } else {
-                c = live.plane[x & 3][(row + (unsigned)(x >> 2)) & 0xFFFF];
+                c = live.plane[(x + pan) & 3][(row + (((unsigned)x + pan) >> 2)) & 0xFFFF];
             }
             rgba[y * W + x] = pal[c];
         }

@@ -13,6 +13,8 @@ int sb_port_out(uint16_t port, uint8_t v);
 int16_t sb_sample(unsigned out_rate);
 
 /* what sb.c needs of the rest of the program */
+static int device_runs;                              /* the sound device's thread takes its samples while a play is being started */
+void sound_place_start(void) { if (device_runs) for (int i = 0; i < 64; i++) sb_sample(40000); }   /* (sound_place.c has a test of its own) */
 static CPU cpu;
 CPU *g_cpu = &cpu;
 static uint32_t code_base[DS_CODE_N];
@@ -103,6 +105,22 @@ static int block_after_block(void)
     return 0;
 }
 
+/* The sound device plays on another thread, also while the game's is still starting a block. It took the bytes before
+ * their count was set, so the block ended without its interrupt: Wake of the Ravager plays four bytes to look for the
+ * card, and ended with "DSP Detect Fail" (exit code 26) on a busy machine (2027-01-02). */
+static int device_during_start(void)
+{
+    reset();
+    dsp(0xD1);
+    dsp(0x40); dsp(156);
+    device_runs = 1;
+    play_four();
+    device_runs = 0;
+    for (int i = 0; i < 64; i++) sb_sample(40000);
+    if (irqs != 1) { fprintf(stderr, "a DMA block that the device met as it was being started: %d interrupts, not 1\n", irqs); return 1; }
+    return 0;
+}
+
 int main(void)
 {
     /* the version: 3.02, a Sound Blaster Pro 2 */
@@ -143,6 +161,7 @@ int main(void)
     }
     if (dma_line()) return 1;
     if (block_after_block()) return 1;
+    if (device_during_start()) return 1;
     puts("Sound Blaster DSP tests passed");
     return 0;
 }

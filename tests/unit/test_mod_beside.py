@@ -217,10 +217,93 @@ class ModBeside(unittest.TestCase):
     def test_the_old_version_that_starts_is_the_one_picked(self):
         campaign, tried, copy, own = self.several()
         self.pick(tools=True, pick=3)
-        self.in_a_window(copy, [('[picker] up', ['Return']), ('is in ' + str(copy), ['Up', 'Return']), ('[list] ', ['Left', 'Return'])])
+        self.in_a_window(copy, [('[picker] up', ['Return']), ('is in ' + str(copy), ['Up', 'Return']), ('[list] ', ['Left', 'Left', 'Return'])])
         self.assertIn(f'mod={copy}\n', (self.program / 'dsun.ini').read_text())
         self.assertEqual([(old / 'called.json').exists() for old in (campaign, tried, own)], [False] * 3)
         self.assertFalse((own / 'carried-over.txt').exists())
+
+    @unittest.skipUnless(shutil.which('Xvfb') and shutil.which('xdotool'), 'needs Xvfb and xdotool')
+    def test_start_fresh_copies_nothing_and_asks_once(self):
+        """Daaki, 2027-01-01: there was no way to play the new version without copying. Both boxes have a button for it now."""
+        for of_several in (True, False):
+            if of_several:
+                olds = self.several()
+                after, keys = str(olds[2]), ['Tab', 'Tab', 'Return']     # (from the rows: Back, then Start fresh)
+            else:
+                olds = self.versions()
+                after, keys = str(olds[0]), ['Left', 'Return']
+            *olds, own = olds
+            kept = [self.all_of(old) for old in olds]
+            self.pick(pick=3)                                            # (the program's tools put beside it)
+            log = self.in_a_window(own, [('[picker] up', ['Return']), ('is in ' + after, keys)])
+            self.assertIn('] Start fresh\n', log)
+            self.assertEqual((self.here(own), [p.name for p in own.rglob('Older version*')]), ({}, []))
+            self.assertEqual([self.all_of(old) for old in olds], kept)
+            self.assertEqual((self.noted(own, *olds), self.last()), ([True] * len(olds), ['mod=own']))
+            (own / 'called.json').unlink()
+            self.assertNotIn(' is in ', self.pick())
+            self.assertEqual(self.started(own, *olds), [True] + [False] * len(olds))
+            (own / 'carried-over.txt').unlink()                          # (as docs/PLAYING.md has it, to copy them later)
+            (own / 'settings.json').write_text('new')
+            self.assertIn(f'is in {olds[0]}', self.pick())
+            self.assertEqual(((own / 'settings.json').read_text(), (own / 'Older version - settings.json').read_text()), ('new', MINE['settings.json']))
+            self.assertEqual((own / 'Named saves/a/SAVE01.SAV').read_text(), 's')
+            (self.program / 'dsun.ini').unlink()
+            for root in (own, *olds):
+                shutil.rmtree(root)
+
+    @unittest.skipUnless(shutil.which('Xvfb') and shutil.which('xdotool'), 'needs Xvfb and xdotool')
+    def test_start_fresh_in_the_player_s_own_newer_one(self):
+        """With files of theirs in it, only the folders that dsun.ini names are looked at: the old one, never started from here, is named."""
+        old = self.version('2.21.7', ZIP + '2.21.7', files=MINE)
+        new = self.version('3.1.0', ZIP + '3.1.0')
+        self.version('3.0.0', 'darksun-recompiled', 'obsidian-edition', source=True)
+        self.pick(pick=3)
+        self.in_a_window(new, [('[picker] up', ['Return']), (f'is in {old}', ['Left', 'Return'])])
+        self.assertEqual((self.here(new), self.last()), ({}, [f'mod={new}', f'mod2={old}']))
+        (new / 'Named saves').mkdir()
+        (new / 'Named saves/one.sav').write_text('new')
+        self.assertNotIn(' is in ', self.pick())
+        (new / 'carried-over.txt').unlink()
+        self.assertIn(f'is in {old}', self.pick())
+        self.assertTrue((new / 'settings.json').exists())
+
+    @unittest.skipUnless(shutil.which('Xvfb') and shutil.which('xdotool'), 'needs Xvfb and xdotool')
+    def test_start_fresh_waits_for_saves_an_old_one_has_to_put_back(self):
+        """A map's test was cut short there: the game's folder has the test's saves, and the player's are in the old mod's."""
+        # (in the list, and in the box after it with another one picked; its New version and Old version too)
+        for keys in ([('[list] Start fresh', ['Return'])], [('[list] ', ['Left', 'Return']), ('] Start fresh', ['Return'])],
+                     [('[list] ', ['Return']), ('] New version', ['Return'])],
+                     [('[list] ', ['Left', 'Left', 'Return']), ('] Old version', ['Return'])]):
+            campaign, tried, copy, own = self.several()
+            (tried / 'area-test-saves').mkdir(exist_ok=True)
+            (tried / 'area-test-saves/saves.json').write_text('{}')
+            self.pick(pick=3)
+            first = ['Tab', 'Tab', 'Return'] if 'fresh' in keys[0][0] else ['Return']
+            log = self.in_a_window(tried, [('[picker] up', ['Return']), ('is in ' + str(copy), first), *keys])
+            self.assertIn(keys[-1][0] + '\n', log)
+            self.assertIn('[say] The old version has to finish first', log)
+            self.assertFalse((own / 'called.json').exists() or (campaign / 'called.json').exists())
+            self.assertEqual(self.last(), [])
+            self.assertEqual((self.here(own), (own / 'carried-over.txt').read_text() if (own / 'carried-over.txt').exists() else ''), ({}, ''))
+            (self.program / 'dsun.ini').unlink()
+            for root in (campaign, tried, copy, own):
+                shutil.rmtree(root)
+
+    @unittest.skipUnless(shutil.which('Xvfb') and shutil.which('xdotool'), 'needs Xvfb and xdotool')
+    def test_copy_waits_for_them_too(self):
+        """Of the same version in another folder: its Copy and Start fresh."""
+        for keys, said in ((['Return'], '] Copy'), (['Left', 'Return'], '] Start fresh')):
+            own = self.version('3.0.0', 'darksun-recompiled', 'obsidian-edition', source=True)
+            other = self.version('3.0.0', ZIP + '3.0.0', files={**MINE, 'area-test-saves/saves.json': '{}'})
+            self.pick(pick=3)
+            self.last('mod=own')
+            log = self.in_a_window(other, [('[picker] up', ['Return']), (f'is in {other}', keys), (said, ['Return'])])
+            self.assertIn('[say] The old version has to finish first', log)
+            self.assertFalse((own / 'called.json').exists())
+            (self.program / 'dsun.ini').unlink()
+            for root in (own, other):
+                shutil.rmtree(root)
 
     def test_with_nobody_to_say_which_the_others_are_asked_about_yet(self):
         campaign, tried, copy, own = self.several()
@@ -864,7 +947,7 @@ FILE *fopen(const char *at, const char *how) { return fails(at) ? NULL : REAL(fo
         own = self.version('3.0.0', 'darksun-recompiled', 'obsidian-edition', source=True)
         self.last(f'mod={far}', 'oldmod=3.0.0')
         os.rename(self.root / 'drive', self.root / 'off')
-        self.in_a_window(other, [('[picker] up', ['Return']), ("isn't there: ", ['Left', 'Return']), (f'is in {other}', ['Left', 'Return'])])
+        self.in_a_window(other, [('[picker] up', ['Return']), ("isn't there: ", ['Left', 'Return']), (f'is in {other}', ['Left', 'Left', 'Return'])])
         self.assertEqual((self.started(own, other), self.last()), ([False, True], [f'mod={other}', f'oldmod=3.0.0 {far}', f'mod2={far}']))
         for way in self.ways():                                          # (still away: nothing to ask)
             self.assertNotIn(' is in ', self.pick(*way))

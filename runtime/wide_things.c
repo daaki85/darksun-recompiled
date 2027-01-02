@@ -15,6 +15,14 @@ unsigned thing_at(Things g, unsigned n)
 
 unsigned thing_picture(Things g, unsigned n) { return mem_read16(g.cpu, g.ds, thing_at(g, n) + (g.ravager ? 0x19 : 0x18)); }
 
+unsigned thing_shown(Things g, unsigned n)
+{
+    enum { ATTACKS = 0x04 };
+    unsigned picture = thing_picture(g, n);
+    if (!(mem_read8(g.cpu, g.ds, thing_at(g, n)) & ATTACKS)) return picture;
+    return g.ravager ? picture | COMBAT_PICTURE : picture + 1;
+}
+
 unsigned thing_frame(Things g, unsigned n) { return mem_read8(g.cpu, g.ds, thing_at(g, n) + (g.ravager ? 0x12 : 0x11)); }
 
 unsigned thing_pose(Things g, unsigned n)
@@ -48,4 +56,15 @@ ThingPlace thing_place(Things g, unsigned n)
     unsigned at = thing_at(g, n), size = g.ravager ? 0x13 : 0x12;
     return (ThingPlace){(int16_t)mem_read16(g.cpu, g.ds, at+3), (int16_t)mem_read16(g.cpu, g.ds, at+5),
                         mem_read8(g.cpu, g.ds, at+size), mem_read8(g.cpu, g.ds, at+size+1)};
+}
+
+ThingPlace thing_listed(Things g, unsigned n, int x, int y, int lift, unsigned flags)
+{
+    enum { ELSEWHERE = 0x20 };
+    ThingPlace p = thing_place(g, n);
+    unsigned at = thing_at(g, n);
+    if (!(flags & ELSEWHERE)) return p;
+    p.x = x - mem_read8(g.cpu, g.ds, at+7);
+    p.y = y - (g.ravager ? (int16_t)mem_read16(g.cpu, g.ds, at+8) : mem_read8(g.cpu, g.ds, at+8)) - lift;
+    return p;
 }

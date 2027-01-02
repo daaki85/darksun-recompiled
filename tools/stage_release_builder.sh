@@ -7,6 +7,7 @@ cp third_party/nuked-opl3/LICENSE "$OUT/LICENSE-nuked-opl3.txt"
 cp third_party/licenses/SDL2.txt "$OUT/LICENSE-SDL2.txt"
 cp third_party/licenses/stb_vorbis.txt "$OUT/LICENSE-stb_vorbis.txt"
 cp third_party/spleen/LICENSE "$OUT/LICENSE-spleen.txt"
+cp tools/hd2d/LICENSE "$OUT/LICENSE-hd2d.txt"                 # the HD-2D view, by ElWardoLoco, Preserver Engine project
 [ -f third_party/munt/mt32emu/COPYING.LESSER.txt ] && cp third_party/munt/mt32emu/COPYING.LESSER.txt "$OUT/LICENSE-mt32emu.txt"
 # The builder: a small copy of this repository's layout (tools/, runtime/, third_party/pcrecomp/...),
 # which tools/build_game.py takes as its root.
@@ -25,6 +26,12 @@ tracked tools/'*.py'
 printf '%s\n' "$list" | while IFS= read -r f; do
   case "$f" in tools/*/*) continue;; esac
   cp "$f" "$B/tools/" || exit 1
+done
+tracked tools/hd2d/       # (the HD-2D view's areas, cut from the player's files: tools/hd2d/make_areas.py)
+mkdir -p "$B/tools/hd2d"
+printf '%s\n' "$list" | while IFS= read -r f; do
+  case "$f" in */test_*) continue;; esac
+  cp "$f" "$B/tools/hd2d/" || exit 1
 done
 cp runtime/runtime.h runtime/dsmodule.h runtime/module_fast.h runtime/code_names.h runtime/module_stubs.c "$B/runtime/"
 cp packaging/version.txt "$B/version.txt"   # (this release's number: runtime/build.c's ask_new_release and the mod's Loader read it)

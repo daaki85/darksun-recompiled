@@ -109,6 +109,7 @@ class Downloads(unittest.TestCase):
         (root / 'tree/build/builder-tools/nasm/nasm.exe').write_text('')
         shutil.copy(REPO / 'tools' / 'setup_builder_tools.sh', root / 'tree/tools')
         (root / 'tree/tools/fetch_innoextract.sh').write_text('')        # (tested below)
+        (root / 'tree/tools/fetch_numpy.sh').write_text('')
         for name, text in (('curl', CURL), ('tar', RECORD)):
             (root / 'bin' / name).write_text(text)
             (root / 'bin' / name).chmod(0o755)
@@ -137,6 +138,7 @@ class Downloads(unittest.TestCase):
         (tools / 'python/python.exe').write_text('3.12.8')
         shutil.copy(REPO / 'tools' / 'setup_builder_tools.sh', root / 'tree/tools')
         (root / 'tree/tools/fetch_innoextract.sh').write_text('')        # (tested below)
+        (root / 'tree/tools/fetch_numpy.sh').write_text('')
         for name, text in (('curl', CURL), ('tar', RECORD)):
             (root / 'bin' / name).write_text(text)
             (root / 'bin' / name).chmod(0o755)
@@ -170,6 +172,7 @@ class Downloads(unittest.TestCase):
         (tools / 'nasm/nasm.exe').write_text('')
         shutil.copy(REPO / 'tools' / 'setup_builder_tools.sh', root / 'tree/tools')
         (root / 'tree/tools/fetch_innoextract.sh').write_text('')        # (tested below)
+        (root / 'tree/tools/fetch_numpy.sh').write_text('')
         tar = '#!/bin/sh\n# tar -xzf FILE -C DIR: the "archive" is a text file, its text the python.exe\nmkdir -p "$4/python" && cp "$2" "$4/python/python.exe"\n'
         (root / 'bin/tar').write_text(tar)
         (root / 'bin/tar').chmod(0o755)
@@ -200,6 +203,7 @@ class Downloads(unittest.TestCase):
             (tools / f).write_text('')
         shutil.copy(REPO / 'tools' / 'setup_builder_tools.sh', root / 'tree/tools')
         (root / 'tree/tools/fetch_innoextract.sh').write_text('')        # (tested below)
+        (root / 'tree/tools/fetch_numpy.sh').write_text('')
         text = (REPO / 'tools' / 'setup_builder_tools.sh').read_text()
         version, digest = (re.search(rf'^{k}=(\S+)', text, re.M).group(1) for k in ('PY_VERSION', 'PY_SHA256'))
         (tools / 'python.stamp').write_text(f'{version} {digest}\n')

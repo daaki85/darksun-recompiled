@@ -145,6 +145,7 @@ static void slab(SDL_Renderer *r, SDL_Rect b, const char *label, int lit, int ho
     }
     int advance = small ? 9 : 12, sy = small ? 1 : 2;
     int start = b.x + (b.w - advance*(int)SDL_strlen(label))/2 + down;
+    if (lit && start < b.x + 18 + down) start = b.x + 18 + down;     /* (clear of the arrow) */
     int top = b.y + (b.h - 9*sy)/2 + down;
     for (int shadow=1; shadow>=0; --shadow) {
         SDL_Color ink = shadow ? BG : (SDL_Color){239,237,245,255};
@@ -754,10 +755,17 @@ static int ask_lines(const char *body, AskLine *out)   /* the body broken into l
 
 static int ask_head_h(const char *game, int mod) { return !game ? 91 : mod ? 124 : 102; }
 
-/* A dialog's buttons, from the right: [0] at the right edge, [1] left of it, [2] left of that. */
-static SDL_Rect ask_button(int i, int h)
+/* The I-th of a dialog's K buttons, from the right: [0] at the right edge, [1] left of it and so on. Four of one width have no room: there
+ * each gets its LABELS' letters (12 wide, see slab) and an equal share of what is left. */
+static SDL_Rect ask_button(const char *const *labels, int k, int i, int h)
 {
-    SDL_Rect b = { ASK_W - PAD - ASK_BTN_W - i * (ASK_BTN_W + 12), h - PAD - ASK_BTN_H, ASK_BTN_W, ASK_BTN_H };
+    SDL_Rect b = { ASK_W - PAD, h - PAD - ASK_BTN_H, ASK_BTN_W, ASK_BTN_H };
+    int gap = k > 3 ? 8 : 12, spare = ASK_W - 2 * PAD - (k - 1) * gap;
+    for (int j = 0; j < k; j++) spare -= 12 * (int)strlen(labels[j]);
+    for (int j = 0; j <= i; j++) {
+        if (k > 3) b.w = 12 * (int)strlen(labels[j]) + spare / k;
+        b.x -= b.w + (j ? gap : 0);
+    }
     return b;
 }
 
@@ -835,7 +843,7 @@ static void ask_draw(SDL_Renderer *r, SDL_Texture *art, const char *game, int mo
     }
     list_draw(r, list, h, lit - k, hover - k);
     for (int i = 0; i < k; i++) {
-        SDL_Rect b = ask_button(i, h);
+        SDL_Rect b = ask_button(labels, k, i, h);
         slab(r, b, labels[i], i == lit, i == hover, i == pressed && i == hover);
     }
     SDL_RenderPresent(r);
@@ -861,8 +869,8 @@ static int dialog(const char *game, int mod, const char *title, const char *body
     SDL_Window *w = stone_window("Dark Sun Recompiled", ASK_W, h, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_ALWAYS_ON_TOP, 0);
     if (!w) { fprintf(stderr, "[ask] no window (%s)\n", SDL_GetError()); return -1; }
     static DragFrame drag;
-    drag = (DragFrame){ .lw = ASK_W, .lh = h, .n = k + list_shown(&list) };         /* (3 and LIST_ROWS at most) */
-    for (int i = 0; i < drag.n; i++) drag.hold[i] = i < k ? ask_button(i, h) : list_row(&list, i - k, h);
+    drag = (DragFrame){ .lw = ASK_W, .lh = h, .n = k + list_shown(&list) };         /* (4, or 2 and LIST_ROWS, at most) */
+    for (int i = 0; i < drag.n; i++) drag.hold[i] = i < k ? ask_button(labels, k, i, h) : list_row(&list, i - k, h);
     frame_drag(w, &drag);
     SDL_Renderer *r = SDL_CreateRenderer(w, -1, SDL_RENDERER_SOFTWARE);
     if (!r) { fprintf(stderr, "[ask] no renderer (%s)\n", SDL_GetError()); SDL_DestroyWindow(w); return -1; }
@@ -899,7 +907,7 @@ static int dialog(const char *game, int mod, const char *title, const char *body
                             ev.type == SDL_MOUSEMOTION ? ev.motion.y : ev.button.y };
             hover = -1;
             for (int i = 0; i < k; i++) {
-                SDL_Rect b = ask_button(i, h);
+                SDL_Rect b = ask_button(labels, k, i, h);
                 if (SDL_PointInRect(&p, &b)) {
                     hover = i;
                 }
@@ -949,15 +957,20 @@ static int dialog(const char *game, int mod, const char *title, const char *body
     return chosen;
 }
 
+/* The same with K buttons, 2 to 4, LABELS from the right: [0] lit, and the last what Escape and the window's close mean. Which it was, or -1. */
+int picker_ask_of(const char *game, int mod, const char *title, const char *body, const char *const *labels, int k)
+{
+    int c = dialog(game, mod, title, body, labels, k, k - 1, (AskList){0}, 1);
+    if (c >= 0) fprintf(stderr, "[ask] %s\n", labels[c]);
+    return c;
+}
+
 int picker_ask(const char *game, int mod, const char *title, const char *body, const char *yes, const char *no, const char *both)
 {
     const char *labels[3] = { yes, both ? both : no, no };   /* (from the right: yes, both, no) */
     int k = both ? 3 : 2;
-    int c = dialog(game, mod, title, body, labels, k, k - 1, (AskList){0}, 1);
-    if (c < 0) return -1;
-    int answer = c == 0 ? 1 : c == k - 1 ? 0 : 2;
-    fprintf(stderr, "[ask] %s\n", answer == 2 ? both : answer ? yes : no);
-    return answer;
+    int c = picker_ask_of(game, mod, title, body, labels, k);
+    return c <= 0 ? c < 0 ? -1 : 1 : c == k - 1 ? 0 : 2;
 }
 
 /* The same with a KEEP that Return, Escape and the window's close all mean, and an ANYWAY to be clicked: 1, ANYWAY; 0; -1, no window. */
@@ -982,24 +995,25 @@ int picker_tell(const char *game, int mod, const char *title, const char *body, 
 }
 
 /* Which of the N entries E, each a row to press with its label and its note under it: its place, -1 for Back (Escape, the
- * window closed), -2 when no window could be made. TITLE and BODY as picker_tell's. */
-int picker_list(const char *game, int mod, const char *title, const char *body, const PickEntry *e, int n)
+ * window closed), -2 when no window could be made, N for EXTRA, a button left of Back. TITLE and BODY as picker_tell's. */
+int picker_list(const char *game, int mod, const char *title, const char *body, const PickEntry *e, int n, const char *extra)
 {
-    const char *labels[1] = { "Back" };
-    int c = dialog(game, mod, title, body, labels, 1, 0, (AskList){ e, n, 0 }, 0);
-    fprintf(stderr, "[list] %s\n", c < 0 ? "no window" : c ? e[c - 1].note : "Back");
-    return c < 0 ? -2 : c - 1;
+    const char *labels[2] = { "Back", extra };
+    int c = dialog(game, mod, title, body, labels, 2, 0, (AskList){ e, n, 0 }, 0);
+    fprintf(stderr, "[list] %s\n", c < 0 ? "no window" : c > 1 ? e[c - 2].note : labels[c]);
+    return c < 0 ? -2 : c > 1 ? c - 2 : c ? n : -1;
 }
 
 /* Foreground builds only. Dismissing the meter leaves the build running. */
 #define METER_H 328
 #define METER_W 684
+enum { METER_BUILD, METER_UNPACK, METER_AREAS };
 struct BuildMeter {
     SDL_Window *window;
     SDL_Renderer *renderer;
     SDL_Texture *frame;
     char game[160], line[512];
-    int mod, unpacking;                      /* (UNPACKING: the files come out of an installer, nothing is built) */
+    int mod, work;                           /* (WORK: what is done, METER_BUILD and the rest) */
 };
 
 static void meter_draw(BuildMeter *m)
@@ -1010,9 +1024,9 @@ static void meter_draw(BuildMeter *m)
     if (m->frame) SDL_RenderCopy(r, m->frame, NULL, NULL);
     text(r, (METER_W-19*8)/2, 43, "DARK SUN RECOMPILED", 1, DIM);
     char title[200];
-    snprintf(title, sizeof title, "%s %s", m->unpacking ? "UNPACKING" : "BUILDING", chapter(m->game));
+    snprintf(title, sizeof title, "%s %s", m->work == METER_UNPACK ? "UNPACKING" : m->work == METER_AREAS ? "PREPARING" : "BUILDING", chapter(m->game));
     inscription(r, title, METER_W/2, 66, strlen(title) <= 24 ? 3 : 2, 3);
-    const char *edition = m->unpacking ? "From the installer" : m->mod ? "OBSIDIAN EDITION" : "Without the mod";
+    const char *edition = m->work == METER_UNPACK ? "From the installer" : m->mod ? "OBSIDIAN EDITION" : "Without the mod";
     for (int x=60; x<=METER_W/2-92; ++x) {
         int v = 55 + (x-60)/2;
         SDL_SetRenderDrawColor(r,v,v,v+23,255);
@@ -1070,7 +1084,7 @@ static void meter_draw(BuildMeter *m)
             text(r, 52, y, part, 1, y == 189 ? GOLD : TEXT);
             y += 26;
         }
-    } else text(r, 52, 189, m->unpacking ? "Opening the installer..." : "Starting the builder...", 1, TEXT);
+    } else text(r, 52, 189, m->work == METER_UNPACK ? "Opening the installer..." : m->work == METER_AREAS ? "Reading the maps..." : "Starting the builder...", 1, TEXT);
     const char *shot = getenv("DS_PROGRESS_SHOT");
     if (!shot) shot = getenv("DS_DIALOG_SHOT");
     if (shot && *shot && m->line[0]) {
@@ -1094,7 +1108,7 @@ void meter_close(BuildMeter *m)
     SDL_free(m);
 }
 
-static BuildMeter *meter_of(const char *game, int mod, int unpacking)
+static BuildMeter *meter_of(const char *game, int mod, int work)
 {
     if (SDL_Init(SDL_INIT_VIDEO)) return NULL;
     BuildMeter *m = SDL_calloc(1, sizeof *m);
@@ -1103,8 +1117,8 @@ static BuildMeter *meter_of(const char *game, int mod, int unpacking)
     char *suffix = strstr(m->game, " (Obsidian Edition)");
     if (suffix) *suffix = 0;
     m->mod = mod;
-    m->unpacking = unpacking;
-    m->window = stone_window(unpacking ? "Dark Sun Recompiled - Unpacking" : "Dark Sun Recompiled - Building", METER_W, METER_H, SDL_WINDOW_ALLOW_HIGHDPI, 0);
+    m->work = work;
+    m->window = stone_window(work == METER_UNPACK ? "Dark Sun Recompiled - Unpacking" : work == METER_AREAS ? "Dark Sun Recompiled - HD-2D view" : "Dark Sun Recompiled - Building", METER_W, METER_H, SDL_WINDOW_ALLOW_HIGHDPI, 0);
     static DragFrame drag = { .lw = METER_W, .lh = METER_H };
     if (m->window) frame_drag(m->window, &drag);
     if (m->window) m->renderer = SDL_CreateRenderer(m->window, -1, SDL_RENDERER_SOFTWARE);
@@ -1115,8 +1129,9 @@ static BuildMeter *meter_of(const char *game, int mod, int unpacking)
     return m;
 }
 
-BuildMeter *meter_open(const char *game, int mod) { return meter_of(game, mod, 0); }
-BuildMeter *meter_open_unpacking(const char *game) { return meter_of(game, 0, 1); }
+BuildMeter *meter_open(const char *game, int mod) { return meter_of(game, mod, METER_BUILD); }
+BuildMeter *meter_open_unpacking(const char *game) { return meter_of(game, 0, METER_UNPACK); }
+BuildMeter *meter_open_areas(const char *game, int mod) { return meter_of(game, mod, METER_AREAS); }
 
 void meter_update(BuildMeter *m, const char *line)
 {

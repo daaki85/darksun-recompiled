@@ -196,12 +196,47 @@ class Finder:
         further back, with a miss's code between it and the jump (the mod's keys in a talk, gamepatch.one_reply_keys:
         not found, an answer by a number key ended the game, 2026-12-27): then the list's own length must fit the jump."""
         arms = self.arms_of(cs, insns_before[-12:], ins)
-        return arms if arms is not None else self.arms_of(cs, insns_before[-20:], ins, listed=True)
+        if arms is None:
+            arms = self.arms_of(cs, insns_before[-20:], ins, listed=True)
+        return arms if arms is not None else self.masked_arms(cs, insns_before, ins)
+
+    def masked_arms(self, cs, insns_before, ins):
+        """Arms of a table whose index is masked, not compared: `movzx bx, byte [..] / and bl, 7 / shl bx, 1 /
+        jmp cs:[bx+table]` (the mod's turn of the dying Tarrasque, ravager.py's tarr_facing: unread, the jump found no
+        function there and Wake of the Ravager's last battle ended the program, 2027-01-01)."""
+        o = ins.op1
+        if not (self.by_switch(ins) and len(insns_before) >= 2):
+            return None
+        mask, double = insns_before[-2:]
+        if not (double.mnemonic == 'shl' and repr(double.op1) == 'bx' and double.op2 and double.op2.disp == 1
+                and mask.mnemonic == 'and' and repr(mask.op1) in ('bl', 'bx')
+                and mask.op2 and mask.op2.type in (OpType.IMM8, OpType.IMM16)):
+            return None
+        m = mask.op2.disp & 0xFFFF
+        if not 1 <= m <= 0x3F or m & (m + 1):
+            return None
+        if repr(mask.op1) == 'bl':                      # (BH is 0 only when BX was filled from a byte just before)
+            fill = insns_before[-3] if len(insns_before) > 2 else None
+            if not (fill and fill.mnemonic == 'movzx' and repr(fill.op1) == 'bx'):
+                return None
+        return [self.img.u16(cs * 16 + ((o.disp + 2 * k) & 0xFFFF)) for k in range(m + 1)]
+
+    @staticmethod
+    def by_switch(ins):
+        """Is this `jmp word cs:[bx+table]`, a switch's jump?"""
+        o = ins.op1
+        return bool(ins.mnemonic == 'jmp' and o and o.type == OpType.MEM and o.seg == 'cs' and o.base == 'bx' and not o.index)
+
+    def unread_switches(self):
+        """Where a switch's jump stands whose arms no function has: run, each ends the program."""
+        read = {f['cs'] * 16 + ip for f in self.funcs.values() for ip in f['tables']}
+        jumps = {f['cs'] * 16 + ip: lin for lin, f in self.funcs.items() for ip in f['ips']
+                 if self.by_switch(self.decode_at(f['cs'], ip))}
+        return {at: lin for at, lin in jumps.items() if at not in read}
 
     def arms_of(self, cs, insns_before, ins, listed=False):
         o = ins.op1
-        if not (o and o.type == OpType.MEM and o.seg == 'cs' and o.base == 'bx'
-                and not o.index):
+        if not self.by_switch(ins):
             return None
         bound = bx_imm = cx_imm = None
         add_bx_cx = read = False
@@ -470,6 +505,8 @@ class Finder:
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('build', nargs='?', default='build/ds1')
+    ap.add_argument('--every-switch', action='store_true',
+                    help="fail when a switch's arms were not read (the build scripts; a player's builder only says so)")
     a = ap.parse_args(argv)
     img = Image(a.build)
     misses = []
@@ -504,7 +541,11 @@ def main(argv=None):
     print(f'{len(funcs)} functions, {n_ins} instructions, '
           f'{sum(len(v["tables"]) for v in funcs.values())} jump tables')
     print('  entries by source:', dict(why))
+    unread = f.unread_switches()
+    for at, lin in sorted(unread.items()):
+        print(f"  the switch at {at:05X} (in {lin:05X}): its arms were not read, so the program would end there")
+    return 1 if unread and a.every_switch else 0
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

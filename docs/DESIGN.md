@@ -88,7 +88,8 @@ data files from the same copy as the game asks for them. With the Obsidian Editi
      real MCB chains.
    - `vga.c`: a VGA at register level: the four planes, write modes, latches,
      Map Mask and CRTC start address that Mode X uses, the DAC, and a 70 Hz
-     retrace.
+     retrace (one that passes while the program works between two of the game's reads
+     is shown at the next read, so a wait of 15 retraces takes 0.2 s: `vga_was_away`).
    - `host.c`: SDL2 window, keyboard and mouse, scripted input for headless
      runs; the game runs on its own thread with a 256 MB stack.
    - `dispatch.c`: calls through addresses known only at run time, by linear
@@ -253,7 +254,8 @@ release's `obsidian-edition/` folder, whole, with its license, a `SOURCE.txt` an
 must be one this release has entry lists for, which is why the two ship together:
 `tools/check_release.py` refuses a release whose `DSCLOG.EXE` or `DSCLOG2.EXE` has none.
 `find_mod_root` takes the mod that was started last (`mod=` in `dsun.ini`, `own` for this one), or a newer one if there is any, and
-`settle_older_mod` asks before a newer one, or any other than the last, starts. `--obsidian --game=DIR` starts it: without a data folder the Loader runs in that folder;
+`settle_older_mod` asks before a newer one, or any other than the last, starts. Its **Start fresh** copies nothing: `tools/carry_mod.py --fresh` only
+notes the old folders in `carried-over.txt`, so that they aren't asked about again. `--obsidian --game=DIR` starts it: without a data folder the Loader runs in that folder;
 with one, `tools/start_mod.py` keeps a copy in the data folder (a launcher's update replaces the
 release's folder, and the Loader writes in its own), puts back any file of `FILES.txt` that is missing there and any
 `.py` file cut short, leaves every other file alone as the player's, and waits for the Loader, so the launcher sees a
@@ -628,7 +630,8 @@ research/RAVAGER-REDRAW-WRITES.md and research/SL-WIDE-REDRAW-WRITES.md.
   patched program and the helper: `DS_LOADER_START` names the file that says when they are (`runtime/loader_files.c`). The
   question and the build go on meanwhile; the game waits. When they won't come, the question closes and no game starts. The
   program answers in `<that file>-answer` as soon as it knows: `G`, the game will be played, or `N`, it won't (Build both, `--build-only`). The
-  Loader changes the player's saves for the mod only after `G`, so Not now, which just ends the program, leaves them as they were.
+  Loader changes the player's saves for the mod only after `G`, so Not now, which just ends the program (exit code 0),
+  leaves them as they were.
 
 ## Checking the translation
 
@@ -745,6 +748,24 @@ the card:
   program's loop renders it, and a stall of the loop is rendered whole when
   it comes back, up to 5 seconds (`CATCH_UP_US`), so the cards' clock keeps
   the PC's time.
+
+### Where a sound comes from
+
+Both games play every digital effect through one routine, one at a time, in mono. A dozen places call it in Shattered Lands and 19 in Wake of
+the Ravager (the list: ElWardoLoco's decompile), and nearly all of them have the figure or the spot at hand. The stack can't say who called, because the
+translated code pushes no real return addresses. So `tools/lift.py` (`SOUND_FROM`) writes a `PORT_SOUND_FROM` before each of these calls and at the routine's
+start, and prints how many it found. `runtime/sound_place.c` then works out the place:
+
+- **The listener** is the middle of the picture shown, not the game's camera: the wide picture stands still while the game moves its view. Without the wide view it
+  is the camera's 320x200. The place is compared with it again every 256 frames, as the map can scroll under a sound.
+- **Left and right** at constant power, 85 % of the way to one ear at the picture's edge, and quieter with the distance: about 4 dB at the edge.
+- **No place**: a script's sound (talk, doors, the arena's crowd), a menu's, the sequel's spoken lines (`SPCHnn.VOC`, which don't go through the routine). They
+  stay in the middle and reach the output to the last bit as before.
+- **The echo** is a Schroeder reverberator with Moorer's damped combs, over in about a second. It rings on the maps in `sound_underground`, a list made
+  by hand from the pictures of the maps. A clip with its echo is as loud as without.
+- **`DS_SOUND_STATS=1`** writes each sound with its place to the log.
+
+Tests: `tests/sound_place.c`.
 
 ### How loud: DOSBox's levels
 

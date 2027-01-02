@@ -603,7 +603,7 @@ on, the way back would have to use those dots up first. So the camera stops wher
 
 - `wide_scroll_stop` changes the point the game's main loop reads (INT 33h, 03h): the way goes by the hand's place in the window, and a way the picture can't go is left out, so along an edge the map still scrolls.
 - `scroll_pass` (event 16, the main loop: SL file 1CA61h, Wake 201B2h) moves a camera that stands beyond, because the party is out there or a click needed it, back to the picture's place as the player scrolls back, by the game's own centering routine.
-- `scroll_centre` (event 17, that routine: SL 1E871h, Wake 219E3h) does the same for the mod's helper, whose drag and whose scrolling in a foe's turn call it. The game's own calls are left alone: a shot's flight is waited for in its small view.
+- `scroll_centre` (event 17, that routine: SL 1E871h, Wake 219E3h) does the same for the mod's helper, whose drag and whose scrolling in a foe's turn call it. The game's own calls are left alone: a shot's flight is waited for in its small view. So is the helper's redraw of the view where it is, which ends each of those centrings while the combat log is open: put back to the picture, it kept the arrow out of the view and the fight stood still.
 - `drag_moved` doesn't count what the hand drags past the edge, so the map comes back with its first move back.
 
 Following the party and scrolling to a clicked spot still take the game's view as far as the map goes. Without the mod there is no drag and no scrolling in a foe's turn; the rest is the same.

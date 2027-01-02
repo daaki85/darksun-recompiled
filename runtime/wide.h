@@ -64,6 +64,7 @@ void wide_window_restore(uint32_t *rgba);
 unsigned wide_presented_sequence(int wide);
 int wide_benchmark_in_fight(void);
 int wide_mouse(int wx, int wy, int *x, int *y);
+void wide_untilt(int *wx, int *wy);   /* (the tilted view: wide_hd2d.h) */
 /* What game point (X,Y), the last one a function here gave, is (POINT_OFF_LOG, POINT_STANDS_IN: wide_view.h). */
 int wide_place(int x, int y);
 /* The map's zoom (wide_zoom.h quarters): set before play, stepped by the wheel. */
@@ -155,6 +156,9 @@ void wide_vga_live_paints(uint32_t *paints);
 void wide_vga_mask(int seg, uint8_t *mask);
 void wide_vga_mark(int tag);
 void wide_vga_palette(uint32_t *pal);
+void wide_vga_pan(int on);                 /* (whether the wide_vga_live ones follow the panning by dots) */
+void wide_vga_steady(int on);              /* (... and read the page as if the screen didn't shake) */
+void wide_vga_shaken(int *dx, int *dy);    /* (the dots the shaking moves the picture by) */
 void wide_vga_live(uint8_t *pixels, uint8_t *pointer);
 void wide_vga_live_burst(uint8_t *burst);      /* (which of its dots are a blow's burst with its damage) */
 recomp_fn dispatch_lookup(unsigned lin);

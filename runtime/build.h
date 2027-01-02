@@ -46,6 +46,7 @@ int ask(int headless, const GameDesc *g, const char *text, const char *no);   /*
 #define BUILD_OTHER_EXIT 75
 extern const char *g_build_both_offer;          /* the other game's name, or NULL: no Build both button */
 extern int g_build_both_chosen, g_build_yes;
+extern int g_build_not_now;                     /* Not now was the answer: the player's choice, no failure (exit code 0) */
 int build_other(const GameDesc *game, const GameDesc *other, const char *other_dir, int headless, const char *argv0);
 void tell_player(int headless, const GameDesc *g, const char *title, const char *body, const char *log);   /* a message: titled, the game named, a log to show */
 const char *log_path(void);   /* this run's own log file, for tell_player (main.c): NULL but on Windows */

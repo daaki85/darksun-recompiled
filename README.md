@@ -84,9 +84,9 @@ size](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img
 
 ## What's new
 
-The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is the 0.3.8 alpha, made for Obsidian
-Edition 3.0.8. You can play from GOG's installers without installing the games, and with the mod, walk with W, A, S and D
-([its notes](https://github.com/daaki85/darksun-recompiled/blob/main/docs/releases/v0.3.8-alpha.md)).
+The [latest release](https://github.com/daaki85/darksun-recompiled/releases/latest) is the 0.3.9 alpha, made for Obsidian
+Edition 3.0.9. With the mod, you can see the map in 3D, and the last battle of Wake of the Ravager no longer closes the program
+([its notes](https://github.com/daaki85/darksun-recompiled/blob/main/docs/releases/v0.3.9-alpha.md)).
 
 [docs/releases](https://github.com/daaki85/darksun-recompiled/tree/main/docs/releases) has the notes of the earlier
 releases, and [CHANGELOG.md](https://github.com/daaki85/darksun-recompiled/blob/main/CHANGELOG.md) lists every change.
@@ -145,6 +145,9 @@ decides what goes in.
 - [SDL2](https://www.libsdl.org/) (zlib): the window, the sound output and the input.
 - [Spleen](https://github.com/fcambus/spleen) (BSD-2-Clause): the 8x16 font of the transfer
   utility's text screen.
+- The HD-2D view, its drawing code and the program that cuts the areas for it (`runtime/wide_hd2d.c`, `wide_hd2d.h`, `wide_hd2d_shaders.h`,
+  `tools/hd2d/`), are by ElWardoLoco, Preserver Engine project ([MIT](https://github.com/daaki85/darksun-recompiled/blob/main/tools/hd2d/LICENSE)).
+- The builders carry [NumPy](https://numpy.org/) 1.26.4 (BSD-3-Clause), which that program uses.
 - The Windows release's builder carries [TinyCC](https://github.com/TinyCC/tinycc) (LGPL-2.1),
   [NASM](https://www.nasm.us/) (BSD-2-Clause), Python 3 (python-build-standalone, PSF license),
   [innoextract](https://constexpr.org/innoextract/) (zlib) and

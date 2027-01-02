@@ -123,7 +123,8 @@ and birth year, 24 and 40 bytes, NUL-ended: a file without them shows no Born li
 `DS_WIDE_ITEMS` (`DSI2` to `DSI4`: by the name the item box shows, a weapon's kind, the hands each
 member needs and its trait; then `PWR1`: a count and, for each item with a power, its type, name, power,
 charges and plus, five words, and up to six rows of a label and its text, 14 and 96 bytes, NUL-ended. A file without
-it shows none). The party file is read whole and checked: a failed or short read
+it shows none; then `TXT1`: a count and, for each item whose words aren't its name's row's, its type and name, two words, and
+the text, 128 bytes, NUL-ended). The party file is read whole and checked: a failed or short read
 keeps the last good copy, and its rows go only after 3 seconds without the file (the Loader
 closed). Each member's row is the one that matches the game's own sheet closest, or, for a copy
 that has drifted further, the member's own row when its race, classes and kit are the sheet's;
@@ -188,6 +189,8 @@ frames that shine, each known by the CRC-32 of its size and numbers, their shini
   too; the drawing itself stays the game's.
 - A figure has a record for each thing that shines on it. The Loader adds those of a figure dressed anew while the game runs, and the program looks
   for more four times a second.
+- **Some of Wake's icons** (the Belt of Might, the Lyre of the Winds and about a dozen more) are packed with a last run that goes past the picture.
+  `unpack_codes` cuts it short, as the game does (1 January 2027). It refused them before, so they had no shine.
 
 `DS_WIDE_SHINE=0` turns it off. `tests/shines.c`.
 

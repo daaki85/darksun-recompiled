@@ -67,6 +67,31 @@ int main(void)
         assert(paints[320+12+i] == (i == 1 ? 0 : (uint32_t)pixels[i] << 16 | inks[i]) && shown[320+12+i] == inks[i]);
         assert(!shown[12+i]);                   /* (its number is another now) */
     }
+
+    /* the picture moved by dots (pel panning, the sequel's shaking screen): for the game's own screen, not while the map is the wide view's */
+    static uint8_t dots[64000], tags[64000];
+    for (int p = 0; p < 4; p++) { set(0x3C4, 2, 1 << p); put(3, (uint8_t)(91 + p)); put(4, (uint8_t)(95 + p)); }
+    vga_port_in(0x3DA);
+    vga_port_out(0x3C0, 0x33); vga_port_out(0x3C0, 4);
+    for (int on = 0; on < 2; on++) {
+        wide_vga_pan(on);
+        wide_vga_live(dots, tags);
+        for (int i = 0; i < 6; i++) assert(dots[12+i] == 91 + i + (on ? 2 : 0));
+    }
+    /* ... and a scene over the wide map: the page as it stands, with how far it was moved (the start, 2 bytes right and a row down) */
+    wide_vga_pan(0);
+    for (int p = 0; p < 4; p++) { set(0x3C4, 2, 1 << p); put(80 + 5, (uint8_t)(101 + p)); }
+    set(0x3D4, 13, 82);
+    int dx, dy;
+    wide_vga_steady(1);
+    wide_vga_live(dots, tags);
+    assert(dots[12] == 91 && dots[320 + 20] == 101);
+    wide_vga_shaken(&dx, &dy);
+    assert(dx == -10 && dy == -1);              /* (8 by the start, 2 by the panning) */
+    set(0x3D4, 12, 0x3F); set(0x3D4, 13, 0xFF); /* (a byte left of the second page, at 4000h) */
+    wide_vga_shaken(&dx, &dy);
+    assert(dx == 2 && dy == 0);
+    wide_vga_steady(0);
     puts("the page's painted colors: ok");
     return 0;
 }

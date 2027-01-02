@@ -40,6 +40,10 @@ void wide_vga_live_inks(uint16_t *out) { memset(out, 0, 64000 * sizeof *out); }
 void wide_vga_live_paints(uint32_t *out) { memset(out, 0, 64000 * sizeof *out); }
 void wide_vga_mask(int page, uint8_t *out) { (void)page; memset(out, 0, 64000); }
 void wide_vga_page(int page, uint8_t *out) { (void)page; memset(out, 7, 64000); }
+static int panned, steadied, shaken_x, shaken_y;
+void wide_vga_pan(int on) { panned = on; }
+void wide_vga_steady(int on) { steadied = on; }
+void wide_vga_shaken(int *dx, int *dy) { *dx = shaken_x; *dy = shaken_y; }
 void wide_vga_live(uint8_t *out, uint8_t *tags) { memcpy(out, live_page, 64000); memset(tags, 0, 64000); }
 static uint8_t live_burst[64000];
 void wide_vga_live_burst(uint8_t *out) { memcpy(out, live_burst, 64000); }
@@ -359,6 +363,100 @@ static void far_shadows(void)
     game.tsr_code = 0;
     memcpy(cpu.mem, before, MEM_SIZE);
 }
+/* The sequel's scenes drawn over its map (the Tarrasque's death, the Elderbrain's tank): the wide map stays, with what each
+ * picture changes laid over it, the shaking moves the whole window, and a picture that reaches round the page fills the
+ * game's screen. */
+static void scene_on_the_map(void)
+{
+    static uint8_t no_pointer[64000], kept[64000];
+    memcpy(kept, live_page, sizeof kept);
+    zoom = 0; SDL_AtomicSet(&zoom_wanted, 20);
+    word(screen_offset, 1); map.ready = 0;
+    wide_flip(&cpu);
+    assert(map.ready && one_picture);
+    scene_event(&cpu, 21);
+    assert(map_scene == SCENE_COMING);
+    word(screen_offset, 2);                     /* (the game's own word for a screen that isn't the map) */
+    wide_flip(&cpu);
+    assert(map.ready && picture.screen == 1 && steadied && !panned);
+    scene_event(&cpu, 22);
+    assert(map_scene == SCENE_ON_MAP);
+    int at = 100*320 + 160, before = passes;
+    assert(mark_index(inset_x + 160, inset_y + 100, no_pointer) < 0);       /* (nothing drawn yet) */
+    memset(live_page + at, 44, 8);
+    shaken_x = -4; shaken_y = 2;
+    wide_flip(&cpu);
+    assert(map_scene == SCENE_ON_MAP && map.ready && passes == before && picture.screen == 1);
+    assert(mark_index(inset_x + 160, inset_y + 100, no_pointer) == at && overlay_colour[at] == 44);
+    assert(mark_index(inset_x + 159, inset_y + 100, no_pointer) < 0);
+    assert(picture.shake_x == -4 && picture.shake_y == 2);
+    memcpy(live_page, kept, sizeof kept);       /* (a picture's dots go with it) */
+    wide_flip(&cpu);
+    assert(mark_index(inset_x + 160, inset_y + 100, no_pointer) < 0);
+    memset(live_page + at, 45, 8);              /* (drawn with no flip: seen by the next look at the page) */
+    stood_still(20);
+    assert(map_scene == SCENE_ON_MAP && mark_index(inset_x + 160, inset_y + 100, no_pointer) == at && overlay_colour[at] == 45);
+    memset(live_page, 90, sizeof live_page);    /* (the burst, or the flash filled in with no flip) */
+    stood_still(20);
+    assert(map_scene == SCENE_WHOLE && picture.screen == 2 && !steadied && panned && !picture.shake_x && !picture.shake_y);
+    assert(!bare_page(2, 0));                   /* (shown at once, not after half a second) */
+    memcpy(live_page, kept, sizeof kept);
+    scene_event(&cpu, 23);
+    assert(!overlay_valid);
+    word(screen_offset, 1); map.ready = 0;
+    wide_flip(&cpu);
+    assert(map_scene == SCENE_NONE && map.ready && picture.screen == 1);
+    wide_flip(&cpu);                            /* (both pages can have the creature yet: no marks from either) */
+    assert(!overlay_valid);
+    assert(!scene_flips);
+    static HdThing stood[3];                    /* (the tilted view: the half of the dead Tarrasque that the game keeps a while stands nowhere) */
+    stood[0].picture = 5; stood[1].picture = TARRASQUE_FRONT; stood[2].picture = TARRASQUE_BACK;
+    assert(whole_tarrasque(stood, 3) == 3);
+    stood[2].picture = 7;
+    assert(whole_tarrasque(stood, 3) == 2 && stood[0].picture == 5 && stood[1].picture == 7);
+
+    hd2d_camera(1);                             /* (the tilted view: the map drawn once more for the tank that is gone, never for the Tarrasque) */
+    assert(hd2d_wanted());
+    scene_event(&cpu, 21);
+    wide_flip(&cpu);
+    before = passes;
+    scene_event(&cpu, 22); scene_event(&cpu, 23);
+    assert(passes == before);
+    wide_flip(&cpu);
+    before = passes;
+    scene_event(&cpu, 21); scene_event(&cpu, 24);
+    assert(map_scene == SCENE_ON_MAP && passes > before);
+    scene_event(&cpu, 23);
+    hd2d_camera(-1);
+
+    map.ready = 0;                              /* (no wide map: the game's screen, as it was) */
+    scene_event(&cpu, 21); scene_event(&cpu, 22);
+    assert(map_scene == SCENE_NONE);
+    scene_event(&cpu, 23);
+
+    static uint32_t window[WIDE_OUTPUT_W*WIDE_OUTPUT_H];
+    static uint8_t left[64000];                 /* (the tilted view: of what the game hid, the largest patch, not a few dots elsewhere) */
+    for (int y = 40; y < 90; y++) memset(left + y*320 + 100, 1, 60);
+    memset(left + 150*320 + 200, 1, 8); for (int y = 0; y < 8; y++) memset(left + (160+y)*320 + 240, 1, 8);
+    largest_patch(left);
+    assert(left[40*320 + 104] && left[87*320 + 155] && !left[150*320 + 200] && !left[160*320 + 240]);
+    memset(left, 0, sizeof left); largest_patch(left);
+    static uint32_t colours[256];
+    for (int i = 0; i < 256; i++) colours[i] = (uint32_t)i;
+    for (int i = 0; i < 64000; i++) live_page[i] = (uint8_t)(i % 320 / 2 + i / 320 % 7);
+    set_fallback_scale(SCENE_SCALE);            /* (the whole window, rows 10 to 189) */
+    draw_fallback(window, colours, live_page);
+    assert(fallback_left == 0 && window[0] == live_page[10*320] && window[WIDE_OUTPUT_W*WIDE_OUTPUT_H - 1] == live_page[189*320 + 319]);
+    set_fallback_scale(20);
+    memcpy(live_page, kept, sizeof kept);
+    for (int i = 0; i < WIDE_OUTPUT_W*WIDE_OUTPUT_H; i++) window[i] = (uint32_t)i;
+    shake_canvas(window, 3, -2);
+    assert(window[10*WIDE_OUTPUT_W + 10] == 12*WIDE_OUTPUT_W + 7 && window[10*WIDE_OUTPUT_W] == 12*WIDE_OUTPUT_W);
+    shake_canvas(window, -3, 2);
+    assert(window[10*WIDE_OUTPUT_W + 10] == 10*WIDE_OUTPUT_W + 10);
+    puts("a scene on the wide map: ok");
+}
+
 int main(void)
 {
     memset(live_page, 7, sizeof live_page);
@@ -530,6 +628,7 @@ int main(void)
         burst_by_night();
         area_over_breathing();
         way_a_walker_came();
+        if (ravager) scene_on_the_map();
         SDL_AtomicSet(&zoom_wanted, 12);
     }
     puts("wide map rest tests passed");

@@ -20,18 +20,24 @@ cc -O1 -Wall -fsanitize=address,undefined -o "$out/wide_kept" tests/wide_kept.c
 "$out/wide_kept"
 cc -O1 -Wall -fsanitize=address,undefined -o "$out/wide_still" tests/wide_still.c
 "$out/wide_still"
+cc -O1 -Wall -fsanitize=address,undefined -o "$out/wide_hd2d_reach" tests/wide_hd2d_reach.c -lm
+"$out/wide_hd2d_reach"
 cc -O1 -Wall -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/wide_ease" tests/wide_ease.c runtime/shines.c runtime/paints.c runtime/own_colors.c -lm
 "$out/wide_ease"
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/own_colors" tests/own_colors.c runtime/own_colors.c runtime/shines.c runtime/paints.c -lm
 (cd "$out" && ./own_colors)
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/shines" tests/shines.c runtime/shines.c runtime/paints.c runtime/own_colors.c -lm
 (cd "$out" && ./shines)
+cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -o "$out/picture_unpack" tests/picture_unpack.c
+"$out/picture_unpack"
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/paints" tests/paints.c runtime/shines.c runtime/paints.c runtime/own_colors.c -lm
 (cd "$out" && ./paints)
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/panel_colors" tests/panel_colors.c -lm
 (cd "$out" && ./panel_colors)
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/vga_inks" tests/vga_inks.c runtime/vga.c
 "$out/vga_inks"
+cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/vga_retrace" tests/vga_retrace.c runtime/vga.c
+"$out/vga_retrace"
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -o "$out/wide_light" tests/wide_light.c
 "$out/wide_light"
 cc -O1 -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -o "$out/wide_glow" tests/wide_glow.c -lm
@@ -77,8 +83,8 @@ SDL_VIDEODRIVER=dummy "$out/titlebar"
 # (a pretend controller: the pointer, clicks and keys a window gets of it)
 cc -O1 -Wall -Iruntime $sdl -o "$out/pad" tests/pad.c $sdl_libs -lm
 timeout 60 "$out/pad"
-wide_srcs="runtime/pointer_test.c runtime/wide_screens.c runtime/wide_windows.c runtime/wide_things.c runtime/wide_creation.c runtime/conversation_art.c runtime/ravager_blit.c runtime/own_colors.c runtime/shines.c runtime/paints.c runtime/wide_rich.c runtime/wide_sun.c runtime/wide_relief.c runtime/wide_walls.c runtime/wide_shed.c runtime/wide_cut.c runtime/shop_shelf.c runtime/pad.c runtime/fight_text.c"
-cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_panel_layer" tests/wide_panel_layer.c runtime/own_colors.c runtime/shines.c runtime/paints.c runtime/wide_rich.c runtime/wide_sun.c runtime/wide_relief.c runtime/wide_walls.c runtime/wide_things.c runtime/wide_pointer.c runtime/pointer_test.c $sdl_libs
+wide_srcs="runtime/pointer_test.c runtime/wide_screens.c runtime/wide_windows.c runtime/wide_things.c runtime/wide_creation.c runtime/conversation_art.c runtime/ravager_blit.c runtime/own_colors.c runtime/shines.c runtime/paints.c runtime/wide_rich.c runtime/wide_sun.c runtime/wide_relief.c runtime/wide_walls.c runtime/wide_shed.c runtime/wide_cut.c runtime/shop_shelf.c runtime/pad.c runtime/sound_place.c runtime/fight_text.c tests/hd2d_off.c"
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_panel_layer" tests/wide_panel_layer.c runtime/own_colors.c runtime/shines.c runtime/paints.c runtime/wide_rich.c runtime/wide_sun.c runtime/wide_relief.c runtime/wide_walls.c runtime/wide_things.c runtime/wide_pointer.c runtime/pointer_test.c runtime/sound_place.c tests/hd2d_off.c $sdl_libs
 "$out/wide_panel_layer"
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_look" tests/wide_look.c runtime/conversation_art.c runtime/own_colors.c runtime/shines.c runtime/paints.c $sdl_libs
 "$out/wide_look"
@@ -118,10 +124,10 @@ cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${P
 cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/host_display" tests/host_display.c $wide_srcs $sdl_libs
 "$out/host_display"
 # (a pick window on the creation board shown whole or not at all, both games' windows)
-cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_pick_window" tests/wide_pick_window.c $sdl_libs
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_pick_window" tests/wide_pick_window.c tests/hd2d_off.c $sdl_libs
 "$out/wide_pick_window"
 # (DONE's search for a pick starts afresh with each board: the real pick_autoclick, icons and a clock of the test's own)
-cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_done_search" tests/wide_done_search.c $sdl_libs
+cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" $sdl -o "$out/wide_done_search" tests/wide_done_search.c tests/hd2d_off.c $sdl_libs
 "$out/wide_done_search"
 # (the wide map in the game's fades: a rest's)
 cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -o "$out/wide_fade" tests/wide_fade.c
@@ -139,4 +145,7 @@ cc -O1 -w -ffunction-sections -fdata-sections -Wl,--gc-sections -Iruntime -I"${P
 # (the names over figures, read from the helper's slots: whole, and clear of the interface and each other)
 cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/fight_text" tests/fight_text.c runtime/fight_text.c runtime/wide_things.c
 "$out/fight_text"
+# (the picture a figure shows, in an attack too)
+cc -O1 -g -Wall -fsanitize=address,undefined -fno-sanitize-recover=all -Iruntime -I"${PCRECOMP_INC:-third_party/pcrecomp/runtime/recomp16}" -o "$out/wide_things" tests/wide_things.c runtime/wide_things.c
+"$out/wide_things"
 echo "wide unit tests passed"

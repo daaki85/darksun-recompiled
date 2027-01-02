@@ -90,8 +90,8 @@ static void decoder(void)
         put32(rec+6,0xFFFFFFFF); assert(ravager_blit(&cpu)==0); put32(rec+6,14);
         put32(rec,26); assert(ravager_blit(&cpu)==0); put32(rec,64);
         if (!packed) {
-            frame[12]=0xA0; /* one literal followed by a three-pixel repeat */
-            assert(ravager_blit(&cpu)==0);
+            frame[12]=0xA0; /* one literal followed by a three-pixel repeat, one too many: cut at the picture's end, as some of the game's icons are packed */
+            assert(ravager_blit(&cpu)==1 && draws==2); draws--;
         }
         put16(rec+4,1); put32(rec,26);
         assert(ravager_blit(&cpu)==0); /* last frame uses the record end */

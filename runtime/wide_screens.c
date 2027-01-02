@@ -152,6 +152,25 @@ static unsigned item_powers_count,screens_ds;
 static PowerKey box_item;   /* (the item whose box is up) */
 static int box_item_known;
 
+/* What an item is, where that isn't its name's row: Shattered Lands' spell scrolls and the story's are all named
+ * "Scroll" (issue 579). By type and name, after the powers, as "TXT1"; a Loader before it ends there. */
+typedef struct { uint16_t type,name; char blurb[128]; } ItemText;
+static ItemText item_texts[64];
+static unsigned item_texts_count;
+
+static void read_item_texts(SDL_RWops *file)
+{
+    char mark[4];
+    uint16_t count=0;
+    if (SDL_RWread(file,mark,4,1)!=1 || memcmp(mark,"TXT1",4) || SDL_RWread(file,&count,2,1)!=1) return;
+    while (item_texts_count<count && item_texts_count<sizeof item_texts/sizeof *item_texts) {
+        ItemText *t=&item_texts[item_texts_count];
+        if (SDL_RWread(file,t,sizeof *t,1)!=1) break;
+        t->blurb[127]=0;
+        item_texts_count++;
+    }
+}
+
 static void read_item_powers(SDL_RWops *file)
 {
     char mark[4];
@@ -163,6 +182,7 @@ static void read_item_powers(SDL_RWops *file)
         for (int i=0;i<POWER_ROWS;i++) p->rows[i].label[13]=p->rows[i].value[95]=0;
         item_powers_count++;
     }
+    if (item_powers_count==count) read_item_texts(file);
 }
 
 /* The item the box is being filled for: its number is the filling routine's own argument, [BP+6]
@@ -194,6 +214,14 @@ static const ItemPowers *powers_of_box(void)
     return NULL;
 }
 
+/* The words of the item whose box is up: its type's, or else its name's ROW's. NULL: none. */
+static const char *blurb_of_box(const ItemRow *row)
+{
+    for (unsigned i=0;box_item_known && i<item_texts_count;i++)
+        if (item_texts[i].type==box_item.type && item_texts[i].name==box_item.name) return item_texts[i].blurb;
+    return row && row->blurb[0]?row->blurb:NULL;
+}
+
 static void read_item_rows(void)
 {
     static uint64_t next_read;
@@ -204,7 +232,7 @@ static void read_item_rows(void)
     SDL_RWops *file=SDL_RWFromFile(path,"rb");
     char header[4];
     uint16_t count=0;
-    item_row_count=item_powers_count=0;
+    item_row_count=item_powers_count=item_texts_count=0;
     int version=0;   /* (DSI3 adds the full name; DSI4 gives the trait 224 letters on the
                       * board, its whole effect; a DSI2 Loader's rows end at the blurb) */
     if (file && SDL_RWread(file,header,4,1)==1 && !memcmp(header,"DSI",3) &&
@@ -1537,6 +1565,15 @@ static int material_word(const char *text)
     return 0;
 }
 
+/* How much of TEXT is the hands a weapon needs ("2 handed", "2 handed Bone"; "2" of each), 0 for none. */
+static size_t hands_word(const char *text)
+{
+    size_t n=0;
+    while (text[n]>='0' && text[n]<='9') n++;
+    if (!n || SDL_strncasecmp(text+n," handed",7)) return 0;
+    return !text[n+7] || text[n+7]==' ' ? n : 0;
+}
+
 static int dice_text(const char *text)
 {
     for (const char *p=text;*p;p++)
@@ -1770,7 +1807,7 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
      * bonuses stop at LINE_ROWS; the magic plus, Weapon, Hands and HEAVY add at most one each after) */
     enum { LINE_ROWS=2*BOX_LINES, ITEM_ROWS=LINE_ROWS+4 };
     BoardRow rows[ITEM_ROWS];
-    int nrows=0;
+    int nrows=0,bare=-1;   /* (the last row of a material alone on its line) */
     for (unsigned i=0;i<box_main.count && nrows<LINE_ROWS-1;i++) {   /* (room for a line's two rows) */
         const char *t=lines[i]->text;
         size_t n=strlen(t);
@@ -1778,17 +1815,14 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
         const char *colon=strchr(t,':');
         if (n>1 && t[n-1]=='$' && t[0]>='0' && t[0]<='9') {
             rows[nrows].label="Value"; snprintf(rows[nrows++].value,64,"%s",t);
-        } else if (material_word(t) || (strrchr(t,' ') && material_word(strrchr(t,' ')+1))) {
-            /* (the box puts the hands a weapon needs before its material: "2 handed Bone") */
-            const char *word=material_word(t)?t:strrchr(t,' ')+1;
-            if (word>t) {
-                rows[nrows].label="Hands";
-                snprintf(rows[nrows].value,64,"%.*s",(int)(word-t-1),t);
-                char *h=strstr(rows[nrows].value," handed");
-                if (h) *h=0;
-                nrows++;
-            }
-            rows[nrows].label="Material"; snprintf(rows[nrows++].value,64,"%s",word);
+        } else if (hands_word(t) && (!t[hands_word(t)+7] || material_word(t+hands_word(t)+8))) {
+            /* (the hands a weapon needs, and its material where it has one: "2 handed Bone", the Rainbow's "2 handed") */
+            size_t digits=hands_word(t);
+            rows[nrows].label="Hands"; snprintf(rows[nrows++].value,64,"%.*s",(int)digits,t);
+            if (t[digits+7]) { rows[nrows].label="Material"; snprintf(rows[nrows++].value,64,"%s",t+digits+8); }
+        } else if (material_word(t)) {   /* (alone on its line: the last word of a name is the name's, "Meteor Metal") */
+            bare=nrows;
+            rows[nrows].label="Material"; snprintf(rows[nrows++].value,64,"%s",t);
         } else if (dice_text(t)) {
             const char *slash=strchr(t,'/');
             rows[nrows].label=slash?"Small / Large":"Damage";
@@ -1825,6 +1859,11 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
             size_t used=strlen(name);
             snprintf(name+used,sizeof name-used,"%s%s",used?" ":"",t);
         }
+    }
+    if (!*name && bare>=0) {   /* (a thing named for what it is made of, "Stone": its name comes after its material) */
+        snprintf(name,sizeof name,"%s",rows[bare].value);
+        nrows--;
+        memmove(rows+bare,rows+bare+1,(size_t)(nrows-bare)*sizeof rows[0]);
     }
     /* A magic item's plus leads its name ("+1 Kreenfang"): the board names
      * it alone and gives the plus its Hit row, as approved. */
@@ -1905,7 +1944,7 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
     enum { FITS=sizeof fits/sizeof fits[0] };
     const int listing=box_info.count>0, from=top+ITEM_PIC*5+30, width=p.w-88, end=p.y+p.h-40;
     const int bottom=listing?end-24-44-2*BOARD_LINE:item_info_display.y-12;   /* (INFO's heading and names come under it) */
-    BoardWords words={sorted,nsorted,listing?NULL:powers_of_box(),weapon && !listing && weapon->blurb[0]?weapon->blurb:NULL,
+    BoardWords words={sorted,nsorted,listing?NULL:powers_of_box(),listing?NULL:blurb_of_box(weapon),
         weapon?weapon->heading:"",
         weapon && weapon->heading[0]?(listing && weapon->info[0]?weapon->info:weapon->sentence):NULL,
         {left,from,width,bottom-from},item_info_display.x-24-left,listing?bottom:end,ink};

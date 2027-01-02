@@ -35,7 +35,16 @@ ThingRest thing_rest(Things g, unsigned n);
 typedef struct { int x, y, w, h; } ThingPlace;
 ThingPlace thing_place(Things g, unsigned n);
 
+/* The same for an entry of the draw list: thing N with its foot at X,Y, LIFT dots above it (a crown over its trunk, the cloth of a banner over its pole), and the
+ * entry's FLAGS. The place above is that high already; an entry that draws the thing somewhere else (flag 20h) has only its foot. */
+ThingPlace thing_listed(Things g, unsigned n, int x, int y, int lift, unsigned flags);
+
 /* The number of the picture thing N shows, and which of its frames. */
 unsigned thing_frame(Things g, unsigned n);
 unsigned thing_picture(Things g, unsigned n);
+
+/* The picture on the screen. The thing keeps the number of its walking picture through its attacks, which are in another:
+ * Shattered Lands' in the next number, Ravager's under the same number as a CBMP, told here by COMBAT_PICTURE. */
+enum { COMBAT_PICTURE = 0x10000 };
+unsigned thing_shown(Things g, unsigned n);
 #endif

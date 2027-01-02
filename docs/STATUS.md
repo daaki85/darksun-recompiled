@@ -6,7 +6,7 @@ comes next, by phase, is in [PLAN.md](PLAN.md).
 
 ## The release
 
-The latest release is the **0.3.8 alpha** (for Obsidian Edition 3.0.8): a Windows zip,
+The latest release is the **0.3.9 alpha** (for Obsidian Edition 3.0.9): a Windows zip,
 a Linux tarball and a Linux AppImage. Each builds a game from the player's own GOG copy on its first start
 ([RELEASE.md](RELEASE.md)). [The notes of each release](releases) tell what it brought.
 

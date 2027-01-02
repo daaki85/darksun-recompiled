@@ -132,11 +132,12 @@ Start a new game to see everything the mod adds. An old save loads, but it lacks
 
 1. Close the game, the Loader and the old version.
 2. [Back up both games](#before-you-play).
-3. Unzip the new version into a new, empty folder, not over the old one: `C:\Games\Recompiled-0.3.8`, for example. Leave your
+3. Unzip the new version into a new, empty folder, not over the old one: `C:\Games\Recompiled-0.3.9`, for example. Leave your
    old folders where they are. Then copy `dsun.ini` from the old program's folder into the new one. It holds your window, music and
    controller settings and the game folders you chose.
 4. Start the new `dsun` and click a game marked **OBSIDIAN EDITION**. If it finds an older copy of the mod, it asks which to
-   play. **New version** first copies your options, Journal, named saves and the maps you made.
+   play. **New version** first copies your options, Journal, named saves and the maps you made. **Start fresh** plays the new version
+   with nothing copied. If it finds several older copies, [a list comes first](#bringing-your-files-from-an-older-version).
 5. If it doesn't ask, it didn't find the old folder. Follow the mod's [upgrade
    checklist](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/SAVES.md#updating)
    before you delete that folder.
@@ -145,7 +146,7 @@ Start a new game to see everything the mod adds. An old save loads, but it lacks
 The saves in the game's save window are not copied. They stay [where they are](#where-your-saves-are), and the new version
 reads them there. **Named saves** are the extra copies you keep in the mod's Loader.
 
-![An example of the question, from an update to 3.0.0: Bring your things into 3.0.0, with the buttons Back, Old version and New version](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/15-old-version.png)
+![An example of the question, from an update to 3.0.8: Copy your things into 3.0.8, with the buttons Back, Old version, Start fresh and New version](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/15-old-version.png)
 
 [Bringing your files from an older version](#bringing-your-files-from-an-older-version) has the special cases. If you [installed the mod
 yourself](#installing-the-mod-yourself), update it together with the program: the mod's 3.0.0 and later need 0.3.0 or later of this program.
@@ -251,10 +252,22 @@ shows at its usual size over the darkened map. The title, the main menu and the 
 - **Soft shadows and dust**, and figures that you can half see through when they hide.
 - **The party's colors from Shattered Lands** in *Wake of the Ravager*, and a lighter map there.
 - **Magic items that shine in new ways**, and talk faces and inventory paintings in many more colors.
-- **The combat log** at the bottom right. Hold **Alt** to see everything in the picture that you can use, and click a name to go to it.
+- **The combat log** at the bottom right. It moves to the bottom left when a figure would be under it. Outside a fight, hold **Alt** to see everything in the picture that you can use, and click a name to go to it.
 - **A wide screen for making characters**. Its **SPELLS**, **PSIONICS** and **WEAPONS** buttons open those windows before you click **DONE**.
 
 [The mod's page on the wide view](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/RECOMPILED.md#the-wide-view) shows all this with pictures.
+
+#### The HD-2D view
+
+Walls, trees and tents stand up in 3D, and you see the map from an angle. The games play the same in it. It works in both games with the Obsidian
+Edition, and it is off at first. To turn it on, tick **HD-2D view** on the Loader's Options tab, or set `DS_HD2D=2`.
+
+- **F7** goes from one angle to the next. There are five, and the normal view comes between the last and the first.
+- **The first start with it takes up to two minutes longer**, because the program makes the 3D maps from your game files. They take about 52 MB in the
+  folder `hd2d`, and nothing is sent anywhere. Later starts make a map again only if its pictures changed.
+- **It needs a graphics card with OpenGL 3.3.** Without one the game shows the normal view.
+
+The HD-2D view is by ElWardoLoco, Preserver Engine project ([MIT licence](https://github.com/daaki85/darksun-recompiled/blob/main/tools/hd2d/LICENSE)).
 
 #### Switching parts of it off
 
@@ -291,6 +304,8 @@ The program remembers these settings in `dsun.ini`, the file beside it. You can 
 | `fullscreen=0` or `1` | full screen off or on | `DS_FULLSCREEN=0` or `1` |
 | `zoom=3` | the map's zoom: 2, 2.5, 3, 4 or 5 | `DS_WIDE_ZOOM=3` |
 | `scale=nearest` or `linear` | sharp dots or a smooth picture | |
+| `stereo=0` or `1` | [stereo sound](#sound) off or on | `DS_SOUND_STEREO=0` or `1` |
+| `echo=0` or `1` | the [underground echo](#sound) off or on | `DS_SOUND_ECHO=0` or `1` |
 | `fps=0` or `1` | [the frames a second](#frames-a-second) off or on | `DS_FPS=0` or `1` |
 
 If you start from the mod's Loader, its **Game window** choice sets the size and full screen.
@@ -343,7 +358,7 @@ game lists the buttons too while a controller is connected: press Start, then ch
 | Y | inventory | attacks the enemy picked (with the mod) | - |
 | LB | the leader before | the enemy before | - |
 | RB | the leader after | the enemy after | - |
-| LT held | shows what can be used (with the mod); A on a name acts on that thing | shows what can be used (with the mod); A on a name acts on that thing | - |
+| LT held | shows what can be used (with the mod); A on a name acts on that thing | - | - |
 | Right stick | scrolls the map | scrolls the map | turns a page's list |
 | Left stick pressed | zoom out | zoom out | - |
 | Right stick pressed | zoom in | zoom in | - |
@@ -356,7 +371,7 @@ Hold **RT** and press another button for the things you need less often:
 |---|---|---|
 | RT + A | answers yes (Y) | answers yes (Y) |
 | RT + B | answers no (N) | answers no (N) |
-| RT + X | take all, while looting (with the mod) | guard |
+| RT + X | take all that fits, while looting (with the mod) | guard |
 | RT + Y | sell plain gear, in a shop (with the mod) | wait |
 | RT + LB | quick save (without the mod, the save window) | take the move back |
 | RT + RB | the load window | the end of move menu |
@@ -390,7 +405,7 @@ Start is Enter too, and B closes the page. The other buttons do nothing there.
 
 **To save and play on**, press **F1** on the map, in either game: the save window opens. Pick a slot and name
 the save. **F2** opens the load window. Neither game saves in a fight. With the Obsidian Edition, **F5** saves at
-once. **F9** opens the load window with the newest quick save or autosave chosen ([its saves](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/PLAYING-WITH-THE-MOD.md#saving-and-loading)).
+once. **F9** opens the load window with the newest quick save or autosave chosen, once you have one ([its saves](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/PLAYING-WITH-THE-MOD.md#saving-and-loading)).
 
 **To save and leave *Shattered Lands***, press **F3** for the exit menu ("Exit: save game?"; without the Obsidian
 Edition, Escape opens it too). Choose SAVE, then pick a slot and name the save. **Saving from that menu closes the program.** To go on, start the
@@ -423,12 +438,12 @@ rows without it.
 
 | How you start the game | Where to look first | What to back up |
 |---|---|---|
-| This program, from the picker or with `--game`, with the mod or without | The game's folder. This program doesn't read `cloud_saves` there. | The whole game folder |
+| This program, from the picker or with `--game`, with the mod or without | The game's folder. This program doesn't read `cloud_saves` there, but with the mod an empty slot of *Wake of the Ravager* [first gets its save from it](#which-saves-the-mod-uses). | The whole game folder |
 | RecompLauncher or `--data`, without the mod | `saves/shatteredlands` or `saves/wakeofravager` in the data folder. A save that isn't there is read from the game's folder. | The data folder and the game folder |
 | RecompLauncher or `--data`, with the mod | `saves/shatteredlands-obsidian` or `saves/wakeofravager-obsidian` in the data folder. When the mod starts, it [copies some saves there](#which-saves-the-mod-uses). | The data folder and the game folder |
 | *Shattered Lands* in DOSBox or DOSBox-X, with the mod or without | `cloud_saves` in the game's folder. A save that isn't there is read from the game's folder itself. | The whole game folder, `cloud_saves` with it |
 | *Wake of the Ravager* from GOG's shortcut | `cloud_saves` in the game's folder, then the game's folder itself. | The whole game folder, `cloud_saves` with it |
-| *Wake of the Ravager* from the mod's Loader | The game's folder. | The whole game folder, `cloud_saves` with it |
+| *Wake of the Ravager* from the mod's Loader | The game's folder. The Loader first fills its empty slots from `cloud_saves`. | The whole game folder, `cloud_saves` with it |
 
 **A slot looks empty, or older than you remember?** Don't save over it.
 
@@ -467,7 +482,8 @@ second. So before you save, load the slot and check that it is your newest game.
 **With Obsidian Loader:**
 
 1. The mod's Loader asks which *Shattered Lands* save to use. Check its date.
-2. If *Wake of the Ravager*'s roster already has characters of the same names, it asks whether to replace them.
+2. If *Wake of the Ravager*'s roster already has characters of the same names, it asks whether to replace them. Each
+   member of your party replaces only one: if the roster has two of one name and you bring one, the second stays, but if you bring two, both are replaced.
 3. It puts the party into that roster with the mod's items, their kits, chosen weapons, ages and ceramic pieces, and shows what came across. Weapons made
    by a spell stay behind.
 4. Close that window, and the picker is back. Start *Wake of the Ravager* with the Obsidian Edition and **ADD** the characters on its CREATE
@@ -509,6 +525,13 @@ Everything is as loud as in GOG's DOSBox (0.74, as GOG sets it up):
   Wake of the Ravager with the bar full, so that its speech is as loud as its music.
 - **The FM music** plays at the level DOSBox gives it.
 - **The CD's music** plays as it was recorded. No volume bar changes it, in DOSBox or here.
+
+**Stereo sound.** You hear each attack, scream and spell from the left or the right, where it happens in the picture. Those farther away are quieter. Music,
+talk, doors and menus stay in the middle. The line `stereo=0` in `dsun.ini` plays every sound from the middle.
+
+**Underground echo.** Sounds echo a little in caves, mines, tunnels and sewers. Outdoors and in houses they don't. The line `echo=0` turns it off.
+
+With the Obsidian Edition, the Loader's Options tab has a switch for each of them.
 
 On Linux, ALSA may print a few configuration errors at start when no sound
 device is configured; they are harmless.
@@ -825,9 +848,9 @@ needs. The mod is a separate program under another license (GPL 3, the folder's 
 takes its place:
 
 - **A newer one is there**, as after an update. The first OBSIDIAN EDITION button you press asks which to play, **New
-  version** or **Old version**.
+  version** or **Old version**. **Start fresh** plays the new version [with nothing copied](#starting-fresh).
 - **You have the same version in another folder too**, with a Journal or saves in it. It asks once: **Copy** brings them
-  over, and **Other one** plays the version in that folder from then on. If you have played the mod that came with the program both
+  over, **Start fresh** leaves them where they are, and **Other one** plays the version in that folder from then on. If you have played the mod that came with the program both
   with a data folder and without one, it asks about that too, because each keeps a separate Journal and named saves.
 - **The one you played last isn't there**, for example because its drive is off. A message tells you once. **Start anyway** plays without your
   files, and the program asks about them when the folder is back, even if you have played another old version meanwhile. If you moved the
@@ -835,7 +858,7 @@ takes its place:
 
 **Where it looks for an older one.** The folder can have any name. It can be in the program's folder, beside it, or beside the folder that holds
 it: `C:\Games\Dark-Sun-Shattered-Lands-Obsidian-Edition-2.21.7`, for example, if the program is in
-`C:\Games\Recompiled-0.3.8\darksun-recompiled`. The program also finds three others: a copy of the mod that you unzipped the program into, a copy
+`C:\Games\Recompiled-0.3.9\darksun-recompiled`. The program also finds three others: a copy of the mod that you unzipped the program into, a copy
 that came with an earlier release of the program, and a copy that `dsun.ini` names.
 
 **If you have a newer version of the mod** in one of these places, that one is played instead of the program's. To go back to the program's, move
@@ -855,8 +878,11 @@ Most players need nothing more. The special cases:
 **Before the copy**
 
 - Close the old version first. While it plays, or one of its files is being written, a message asks you to close it.
-- If you have several other versions, a list asks which one is yours. It shows each folder with its version and, if its files tell, when you
-  last played it. The program copies or starts only the one you pick, and doesn't ask about the others again.
+- If you have several other versions, a list asks which one to copy from. It shows each folder with its version and, if its files tell, when you
+  last played it. The program copies or starts only the one you pick, and doesn't ask about the others again. **Start fresh** copies from none of them.
+
+  ![The list, from an update to 3.0.8: Copy your things into 3.0.8, with a row each for 3.0.6 and 3.0.4 and the buttons Start fresh and Back](https://raw.githubusercontent.com/daaki85/darksun-recompiled/main/docs/img/install/18-which-old-version.png)
+
 - If you picked the wrong one, delete `carried-over.txt` in the new mod folder, start again and choose the right one. The files that are in the new folder
   already stay, and those that differ are put beside them.
 - If the area editor was cut off before you saved a map, that map isn't copied. The question tells you about it. Open the old
@@ -892,6 +918,18 @@ Most players need nothing more. The special cases:
   stay apart. They are in the file `Older version - journal.jsonl`, beside the new Journal, and the game doesn't show them. The two Journals
   can't be joined, because each one numbers its entries and your saves use those numbers.
 - What isn't copied either: the old version's crash reports, its logs, and any of the program's files that you changed.
+
+#### Starting fresh
+
+**Start fresh** plays the new version without your options, Journal, named saves and maps. They stay in the old folders, and the program doesn't ask
+about those folders again. The saves in the game's save window are there all the same, because both versions [read them where they
+are](#where-your-saves-are). If you were testing a map in an old version and the test was cut short, that version starts once more first, to put
+your saves back.
+
+**To copy your files later**, close the game and the Loader, delete `carried-over.txt` in the new mod folder and start the program again. That folder is
+`obsidian-edition` beside the program, or in your data folder if you use one. The question comes back, and **New version** copies your files. What you
+made in the new version stays, and [files with one name](#bringing-your-files-from-an-older-version) are put side by side. Your old Journal is then kept
+in a file beside the new one, and the game doesn't show it. So if you want your old Journal, copy it before you play.
 
 #### Staying with the old version
 

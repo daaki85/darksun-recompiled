@@ -36,6 +36,7 @@ const GameDesc *g_game = &game;
 CPU *g_cpu;
 int wide_drawing, g_disc_drive;
 int fight_text_host(void) { return 0; }
+void sound_place_event(CPU *cpu, int from) {}
 int panel_event_begin(CPU *cpu, int off_log) { return 0; }
 void panel_event_end(CPU *cpu, int was) {}
 const char *g_cd_dir, *g_disc_dir;
@@ -84,6 +85,7 @@ int wide_far_thing(CPU *c) { (void)c; return far_answer; }
 void wide_cine_pointer(CPU *cpu, uint16_t pos) { intro_tag = pos; }
 void wide_shop_mouse(int *x, int *y, int *buttons) {}
 uint8_t vga_port_in(uint16_t port) { return 0; }
+void vga_was_away(uint64_t from, uint64_t to) { (void)from; (void)to; }
 void vga_port_out(uint16_t port, uint8_t val) {}
 void vga_set_mode(CPU *cpu, int mode) {}
 int vga_mode(void) { return 3; }

@@ -104,6 +104,7 @@ enum { HP_BLIT, HP_SHOWN, HP_PSEG, HP_PAGE, HP_POINTER_DS, HP_OFF, HP_SEG, HP_TO
 #define PORT_PICTURE_STORE 0x0D57    /* out 1: the game is putting a picture in its memory, 0: done */
 #define PORT_FLIGHT_STEP 0x0D58      /* out: a missile or a spell's bolt was drawn a step on */
 #define PORT_DAMAGE_BURST 0x0D55     /* out 1: a blow's burst with its damage is being drawn, 0: done */
+#define PORT_SOUND_FROM 0x0D54       /* out: who asks for the sound that comes next (sound_place.h's numbers) */
 #define PORT_POINTER_TAG 0x0D5B      /* out 1: the game's pointer routine entered, 0: left */
 extern const GameDesc *g_game;                /* the one running */
 /* A button of the start-up picker. MOD: the Obsidian Edition's. STATE: PICK_BUILD or PICK_LAUNCH, the
@@ -118,12 +119,15 @@ extern const char *g_release_version;         /* picker.c: this program's number
 typedef struct BuildMeter BuildMeter;
 BuildMeter *meter_open(const char *game, int mod);
 BuildMeter *meter_open_unpacking(const char *game);     /* the same window while GAME's files come out of an installer */
+void hd2d_areas(const GameDesc *g, const char *game_dir, const char *mod_dos, int headless);   /* the HD-2D view's areas, made or brought up to date if the player turned it on */
+BuildMeter *meter_open_areas(const char *game, int mod);        /* the same while the HD-2D view's areas are made */
 void meter_update(BuildMeter *m, const char *line);
 void meter_close(BuildMeter *m);
 int picker_choose(const PickEntry *e, int n, int first, int *rebuild);   /* picker.c: the one chosen, -1 none; *REBUILD 1 for its Rebuild, -1 with no window to be had */
 int picker_ask(const char *game, int mod, const char *title, const char *body, const char *yes, const char *no, const char *both);   /* picker.c: 1 yes, 0 no, 2 both (BOTH not NULL), -1 no window */
 int picker_keep(const char *game, int mod, const char *title, const char *body, const char *keep, const char *anyway);   /* 1 ANYWAY; 0, or Return or Escape; -1 no window */
-int picker_list(const char *game, int mod, const char *title, const char *body, const PickEntry *e, int n);   /* picker.c: which of E (LABEL, and NOTE under it), -1 Back, -2 no window */
+int picker_ask_of(const char *game, int mod, const char *title, const char *body, const char *const *labels, int k);   /* picker.c: which of K buttons, LABELS from the right (the last is Escape's), -1 no window */
+int picker_list(const char *game, int mod, const char *title, const char *body, const PickEntry *e, int n, const char *extra);   /* picker.c: which of E (LABEL, and NOTE under it), N for the button EXTRA, -1 Back, -2 no window */
 int picker_tell(const char *game, int mod, const char *title, const char *body, const char *extra);   /* picker.c: a message; 1 EXTRA, 0 OK, -1 no window */
 extern const GameDesc *g_games[];             /* the ones this program can start: built in, from modules, or to be built (main.c) */
 extern int g_ngames;
@@ -194,6 +198,7 @@ static inline void irq_at_entry(CPU *cpu, unsigned long entered)
 /* VGA */
 void vga_init(void);
 uint8_t vga_port_in(uint16_t port);
+void vga_was_away(uint64_t from, uint64_t to);   /* the program's own work kept the game from its ports meanwhile (host_us) */
 void vga_port_out(uint16_t port, uint8_t val);
 void vga_set_mode(CPU *cpu, int mode);
 int  vga_mode(void);

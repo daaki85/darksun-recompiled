@@ -104,7 +104,7 @@ new = [f'{load * 16 + o:05X}' for o in offs]
 open(f'build/{b}/misses.txt', 'a').write(''.join(x + '\n' for x in new if x not in have))
 print(f'{len(offs)} of the helper\'s routines seeded')
 PY
-step 'sed -n 1p' python3 tools/find_funcs.py build/$B
+step 'sed -n 1p' python3 tools/find_funcs.py --every-switch build/$B
 sh tools/game_strings.sh build/$B game/$G                # (a translation's DSUN_STRINGS.TXT in the game's folder)
 step 'cut -c1-120' python3 tools/lift.py build/$B
 step 'cut -c1-60' python3 tools/lift_drivers.py game/$G/RESOURCE.GFF build/$B
