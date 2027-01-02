@@ -13,7 +13,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 FILES = ('README.md', 'docs/PLAYING.md', 'docs/START-HERE.txt', 'LICENSE', 'third_party/nuked-opl3/LICENSE', 'third_party/licenses/SDL2.txt',
          'third_party/licenses/stb_vorbis.txt', 'third_party/spleen/LICENSE',
-         'tools/build_game.py', 'tools/lift.py', 'tools/proto/sketch.py', 'tools/build_all.sh',
+         'tools/build_game.py', 'tools/lift.py', 'tools/proto/sketch.py', 'tools/build_all.sh', 'tools/hd2d/LICENSE', 'tools/hd2d/make_areas.py', 'tools/hd2d/test_pictures.py',
          'packaging/version.txt', 'runtime/runtime.h', 'runtime/dsmodule.h', 'runtime/module_fast.h', 'runtime/code_names.h', 'runtime/module_stubs.c',
          'third_party/pcrecomp/tools/disasm/decode16.py', 'third_party/pcrecomp/tools/disasm/test_decode16.py',
          'third_party/pcrecomp/tools/lift/lift16.py', 'third_party/pcrecomp/tools/lift/lift_selftest.py',
@@ -61,7 +61,7 @@ class StageReleaseBuilder(unittest.TestCase):
         self.track(*FILES)
         out = self.run_script()
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-        self.assertEqual(self.staged('tools'), ['build_game.py', 'lift.py'])    # (no folder below tools/, nothing untracked)
+        self.assertEqual(self.staged('tools'), ['build_game.py', 'hd2d/LICENSE', 'hd2d/make_areas.py', 'lift.py'])    # (of the folders below tools/ only hd2d, without its tests; nothing untracked)
         self.assertEqual(self.staged('entries'), ['ds1/misses.txt', 'ds1o-0123abcd/carry.txt',
                                                   'ds1o-0123abcd/inside.txt', 'ds1o-0123abcd/misses.txt'])
         self.assertEqual(self.staged('third_party/pcrecomp/tools'), ['disasm/decode16.py', 'lift/lift16.py'])

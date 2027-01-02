@@ -38,4 +38,9 @@ ThingPlace thing_place(Things g, unsigned n);
 /* The number of the picture thing N shows, and which of its frames. */
 unsigned thing_frame(Things g, unsigned n);
 unsigned thing_picture(Things g, unsigned n);
+
+/* The picture on the screen. The thing keeps the number of its walking picture through its attacks, which are in another:
+ * Shattered Lands' in the next number, Ravager's under the same number as a CBMP, told here by COMBAT_PICTURE. */
+enum { COMBAT_PICTURE = 0x10000 };
+unsigned thing_shown(Things g, unsigned n);
 #endif

@@ -257,6 +257,18 @@ shows at its usual size over the darkened map. The title, the main menu and the 
 
 [The mod's page on the wide view](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/RECOMPILED.md#the-wide-view) shows all this with pictures.
 
+#### The HD-2D view
+
+Walls, trees and tents stand up in 3D, and you see the map from an angle. The games play the same in it. It works in both games with the Obsidian
+Edition, and it is off at first. To turn it on, tick **HD-2D view** on the Loader's Options tab, or set `DS_HD2D=2`.
+
+- **F7** goes from one angle to the next. There are five, and the normal view comes between the last and the first.
+- **The first start with it takes up to two minutes longer**, because the program makes the 3D maps from your game files. They take about 52 MB in the
+  folder `hd2d`, and nothing is sent anywhere. Later starts make a map again only if its pictures changed.
+- **It needs a graphics card with OpenGL 3.3.** Without one the game shows the normal view.
+
+The HD-2D view is by ElWardoLoco, Preserver Engine project ([MIT licence](https://github.com/daaki85/darksun-recompiled/blob/main/tools/hd2d/LICENSE)).
+
 #### Switching parts of it off
 
 With the mod, use the Loader's Options tab, under **Dark Sun Recompiled: wide view and music**. Without the mod, set an environment variable. On

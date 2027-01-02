@@ -125,6 +125,7 @@ if [ ! -f "$OUT/python/bin/python3" ] || [ "$(cat "$OUT/python.stamp" 2>/dev/nul
     "$PY_VERSION" "$PY_RELEASE" "$PY_ASSET" "$PY_URL" "$PY_SHA256" > "$OUT/python/SOURCE.txt"
   echo "$PY_STAMP" > "$OUT/python.stamp"    # (only once it is all unpacked)
 fi
+sh tools/fetch_numpy.sh linux "$OUT/python/lib/python3.12/site-packages"
 
 if [ ! -f "$OUT/nasm/nasm" ]; then
   echo "NASM (this system's package)"

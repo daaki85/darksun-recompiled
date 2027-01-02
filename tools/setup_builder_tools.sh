@@ -98,6 +98,7 @@ fi
 # tkinter for the Loader's window. Its python312.zip is read before Lib. An empty one of each goes over them:
 # Python takes an empty ._pth as none, and finds nothing in the zip.
 : > "$OUT/python/python312._pth"
+sh tools/fetch_numpy.sh windows "$OUT/python/Lib/site-packages"
 printf 'PK\005\006\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000' > "$OUT/python/python312.zip"
 sh tools/fetch_innoextract.sh windows "$OUT/innoextract"
 du -sh "$OUT"/*

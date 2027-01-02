@@ -118,6 +118,8 @@ extern const char *g_release_version;         /* picker.c: this program's number
 typedef struct BuildMeter BuildMeter;
 BuildMeter *meter_open(const char *game, int mod);
 BuildMeter *meter_open_unpacking(const char *game);     /* the same window while GAME's files come out of an installer */
+void hd2d_areas(const GameDesc *g, const char *game_dir, const char *mod_dos, int headless);   /* the HD-2D view's areas, made or brought up to date if the player turned it on */
+BuildMeter *meter_open_areas(const char *game, int mod);        /* the same while the HD-2D view's areas are made */
 void meter_update(BuildMeter *m, const char *line);
 void meter_close(BuildMeter *m);
 int picker_choose(const PickEntry *e, int n, int first, int *rebuild);   /* picker.c: the one chosen, -1 none; *REBUILD 1 for its Rebuild, -1 with no window to be had */

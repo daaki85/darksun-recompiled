@@ -1007,12 +1007,13 @@ int picker_list(const char *game, int mod, const char *title, const char *body, 
 /* Foreground builds only. Dismissing the meter leaves the build running. */
 #define METER_H 328
 #define METER_W 684
+enum { METER_BUILD, METER_UNPACK, METER_AREAS };
 struct BuildMeter {
     SDL_Window *window;
     SDL_Renderer *renderer;
     SDL_Texture *frame;
     char game[160], line[512];
-    int mod, unpacking;                      /* (UNPACKING: the files come out of an installer, nothing is built) */
+    int mod, work;                           /* (WORK: what is done, METER_BUILD and the rest) */
 };
 
 static void meter_draw(BuildMeter *m)
@@ -1023,9 +1024,9 @@ static void meter_draw(BuildMeter *m)
     if (m->frame) SDL_RenderCopy(r, m->frame, NULL, NULL);
     text(r, (METER_W-19*8)/2, 43, "DARK SUN RECOMPILED", 1, DIM);
     char title[200];
-    snprintf(title, sizeof title, "%s %s", m->unpacking ? "UNPACKING" : "BUILDING", chapter(m->game));
+    snprintf(title, sizeof title, "%s %s", m->work == METER_UNPACK ? "UNPACKING" : m->work == METER_AREAS ? "PREPARING" : "BUILDING", chapter(m->game));
     inscription(r, title, METER_W/2, 66, strlen(title) <= 24 ? 3 : 2, 3);
-    const char *edition = m->unpacking ? "From the installer" : m->mod ? "OBSIDIAN EDITION" : "Without the mod";
+    const char *edition = m->work == METER_UNPACK ? "From the installer" : m->mod ? "OBSIDIAN EDITION" : "Without the mod";
     for (int x=60; x<=METER_W/2-92; ++x) {
         int v = 55 + (x-60)/2;
         SDL_SetRenderDrawColor(r,v,v,v+23,255);
@@ -1083,7 +1084,7 @@ static void meter_draw(BuildMeter *m)
             text(r, 52, y, part, 1, y == 189 ? GOLD : TEXT);
             y += 26;
         }
-    } else text(r, 52, 189, m->unpacking ? "Opening the installer..." : "Starting the builder...", 1, TEXT);
+    } else text(r, 52, 189, m->work == METER_UNPACK ? "Opening the installer..." : m->work == METER_AREAS ? "Reading the maps..." : "Starting the builder...", 1, TEXT);
     const char *shot = getenv("DS_PROGRESS_SHOT");
     if (!shot) shot = getenv("DS_DIALOG_SHOT");
     if (shot && *shot && m->line[0]) {
@@ -1107,7 +1108,7 @@ void meter_close(BuildMeter *m)
     SDL_free(m);
 }
 
-static BuildMeter *meter_of(const char *game, int mod, int unpacking)
+static BuildMeter *meter_of(const char *game, int mod, int work)
 {
     if (SDL_Init(SDL_INIT_VIDEO)) return NULL;
     BuildMeter *m = SDL_calloc(1, sizeof *m);
@@ -1116,8 +1117,8 @@ static BuildMeter *meter_of(const char *game, int mod, int unpacking)
     char *suffix = strstr(m->game, " (Obsidian Edition)");
     if (suffix) *suffix = 0;
     m->mod = mod;
-    m->unpacking = unpacking;
-    m->window = stone_window(unpacking ? "Dark Sun Recompiled - Unpacking" : "Dark Sun Recompiled - Building", METER_W, METER_H, SDL_WINDOW_ALLOW_HIGHDPI, 0);
+    m->work = work;
+    m->window = stone_window(work == METER_UNPACK ? "Dark Sun Recompiled - Unpacking" : work == METER_AREAS ? "Dark Sun Recompiled - HD-2D view" : "Dark Sun Recompiled - Building", METER_W, METER_H, SDL_WINDOW_ALLOW_HIGHDPI, 0);
     static DragFrame drag = { .lw = METER_W, .lh = METER_H };
     if (m->window) frame_drag(m->window, &drag);
     if (m->window) m->renderer = SDL_CreateRenderer(m->window, -1, SDL_RENDERER_SOFTWARE);
@@ -1128,8 +1129,9 @@ static BuildMeter *meter_of(const char *game, int mod, int unpacking)
     return m;
 }
 
-BuildMeter *meter_open(const char *game, int mod) { return meter_of(game, mod, 0); }
-BuildMeter *meter_open_unpacking(const char *game) { return meter_of(game, 0, 1); }
+BuildMeter *meter_open(const char *game, int mod) { return meter_of(game, mod, METER_BUILD); }
+BuildMeter *meter_open_unpacking(const char *game) { return meter_of(game, 0, METER_UNPACK); }
+BuildMeter *meter_open_areas(const char *game, int mod) { return meter_of(game, mod, METER_AREAS); }
 
 void meter_update(BuildMeter *m, const char *line)
 {
