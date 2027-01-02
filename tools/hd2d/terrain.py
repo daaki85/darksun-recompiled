@@ -152,7 +152,7 @@ def build(p,c,R,slope,H,lv,l,Mesh,FRONT,UP,LEFT,RIGHT,fill,st=2,ridges=True,pm=N
                 if q_ is not None:
                     v=A if A is not None else B-sum(t[2] for t in q_); z=a
                     for n_,(u,w_,d) in enumerate(q_):
-                        if n_==0 and d>0 and u>=8: read.add((i//st,a)); out.append((a,a+u,v,1,v)); a+=u; u=0; q_=[(s_-q_[0][0],t_-q_[0][0],k_) for s_,t_,k_ in q_]      # (stones before the rim)
+                        if n_==0 and d>0 and u>=(4 if len(q_)==1 and A is not None and B is not None else 8): read.add((i//st,a)); out.append((a,a+u,v,1,v)); a+=u; u=0; q_=[(s_-q_[0][0],t_-q_[0][0],k_) for s_,t_,k_ in q_]      # (stones before the rim)
                         u=a if n_==0 else a+u; w_=b if n_+1==len(q_) else a+q_[n_+1][0]
                         read.add((i//st,u))
                         if d>0: v+=1; out.append((u,w_,v,1,v))

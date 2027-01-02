@@ -84,6 +84,11 @@ def tops(r,S,comp=None):
                 for xx,res in ((x+o,1),(x-o,0)):
                     w=at(s,xx,y)
                     if w and w[2]==(0 if res==1 else 1): v[2]=res
+    ends=[]
+    if r==14:                                    # a stretch of two cells follows the same wall above it, where another one's top hides its side (light sides show there); where a wall ends across it, beside a door, its last row is as wide as that wall
+        for (s,x,y0,y1),v in dec.items():
+            w,u=at(s,x,y0-1),at(s,x,y1)
+            if w and w[2] in (0,1) and y1-y0<=hn and (v[2] is None or v[2]==1 and u and u[2]==w[2]): v[2]=w[2]; ends+=[(s,x,y1-1)]*bool(u or y1>97 or not S[y1,x])
     cnt=Counter(); G=[]
     for (s,x,y0,y1),v in dec.items():
         if v[2] is None: v[2]=int(np.argmin(v[0])) if min(v[0])<45 else 1; cnt['guess']+=y1-y0; G.append((s,x,y0,y1,[round(float(q)) for q in v[0]]))
@@ -91,7 +96,7 @@ def tops(r,S,comp=None):
         if v[2]==0:
             for h in range(t//8): K[y0:y1,2*x+h if s==0 else 2*x+1-h]=False
         if v[2]=='void': B[y0:y1,2*x:2*x+2]=True
-    for s,x,y in WHOLE.get(r,()):
+    for s,x,y in (*WHOLE.get(r,()),*ends):
         if S[y,x]: K[y,2*x:2*x+2]=True
     # a wall too thin for two sides keeps its middle
     for y in range(98):
