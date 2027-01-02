@@ -39,9 +39,9 @@ quieter. Sounds echo a little in caves, mines, tunnels and sewers. `stereo=0` an
 built again once. ElWardoLoco's decompile gave the list of the places that play a sound. **Dev**: `runtime/sound_place.c`, `PORT_SOUND_FROM` (`SOUND_FROM` in
 `tools/lift.py`), `DS_BUILD_CODE` 6, `DS_SOUND_STATS=1`; test `sound_place`. ([How it works](docs/DESIGN.md#where-a-sound-comes-from).)
 
-**Wake of the Ravager no longer stops at its start with "DSP Detect Fail"** on a busy computer (exit code 26). The game plays four bytes to look for its sound
+**Neither game stops at its start with "DSP Detect Fail" any more** on a busy computer (exit code 26). Each plays four bytes to look for its sound
 card. The sound device's thread could take one of them before their count was set, and then the card never answered. **Dev**: `start_play` in `runtime/sb.c` lets
-the device's thread in last; `tests/sb_dsp.c`. The gap was always there, and the stereo sound made it wider: a check of 0.3.9's joined build fell into it.
+the device's thread in last; `tests/sb_dsp.c`. The gap was always there, and the stereo sound made it wider: checks of 0.3.9 fell into it in both games.
 
 **Docs: which key stops the animations.** F6, with the mod in both games and in Wake of the Ravager without it. Shattered Lands without the mod has them on A,
 since its F6 only draws the view again, as in the original (issue 549). The villagers at work never stop, in the original too.
