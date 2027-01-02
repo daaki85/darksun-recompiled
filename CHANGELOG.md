@@ -4,6 +4,9 @@ What changed, newest first. The dates are the commits'.
 
 ## After 0.3.9 alpha
 
+**The mod's new helpers have their entry lists** (with the Obsidian Edition, both games): Acid Arrow burns once a round, for one round for every three levels of its
+caster, and a Sentinel's and the Ashen Robe's saves against spells count the mod's spells too. **Dev**: `entries/ds1o-fa42bec9`, `entries/ds2o-21fc4ba9`.
+
 **The mod's new helpers have their entry lists** (with the Obsidian Edition, both games): Cloudkill and Blade Barrier follow the *Player's Handbook*.
 **Dev**: `entries/ds1o-23c66155`, `entries/ds2o-2b59d561`.
 
