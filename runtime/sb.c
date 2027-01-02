@@ -57,11 +57,12 @@ static void dma_reload(int ch)
 
 static void start_play(int autoinit)
 {
-    dsp.playing = 1; dsp.autoinit = autoinit; dsp.paused = 0;
-    sound_place_start();
+    dsp.autoinit = autoinit; dsp.paused = 0;
     dsp.block_left = dsp.block + 1;
+    sound_place_start();
     trace("[sb] play %s, block %u, %u Hz, DMA %05X x %d\n", autoinit ? "auto-init" : "single",
           dsp.block + 1, 1000000u / (256u - dsp.tc), dma.cur[SB_DMA], dma.left[SB_DMA]);
+    __atomic_store_n(&dsp.playing, 1, __ATOMIC_RELEASE);     /* (last: the device's thread takes the bytes from here on) */
 }
 
 static void dsp_command(uint8_t v)
@@ -175,7 +176,7 @@ int sb_port_out(uint16_t port, uint8_t v)
  * Returns a 16-bit sample (both channels alike) and advances the stream. */
 int16_t sb_sample(unsigned out_rate)
 {
-    if (!dsp.playing || dsp.paused || (dma.mask & (1 << SB_DMA))) return (int16_t)(dsp.speaker ? g_last : 0);
+    if (!__atomic_load_n(&dsp.playing, __ATOMIC_ACQUIRE) || dsp.paused || (dma.mask & (1 << SB_DMA))) return (int16_t)(dsp.speaker ? g_last : 0);
     double rate = 1000000.0 / (256 - dsp.tc);
     g_pos += rate / out_rate;
     while (g_pos >= 1.0 && dsp.playing) {
