@@ -482,8 +482,8 @@ second. So before you save, load the slot and check that it is your newest game.
 **With Obsidian Loader:**
 
 1. The mod's Loader asks which *Shattered Lands* save to use. Check its date.
-2. If *Wake of the Ravager*'s roster already has characters of the same names, it asks whether to replace them. If two there
-   have the same name, it replaces only the first.
+2. If *Wake of the Ravager*'s roster already has characters of the same names, it asks whether to replace them. Each
+   member of your party replaces only one: if the roster has two of one name and you bring one, the second stays, but if you bring two, both are replaced.
 3. It puts the party into that roster with the mod's items, their kits, chosen weapons, ages and ceramic pieces, and shows what came across. Weapons made
    by a spell stay behind.
 4. Close that window, and the picker is back. Start *Wake of the Ravager* with the Obsidian Edition and **ADD** the characters on its CREATE
