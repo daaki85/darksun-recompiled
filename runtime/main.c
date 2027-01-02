@@ -1338,13 +1338,22 @@ static int is_noted(const char *note, const char *older, const char *version)
     return done;
 }
 
+/* Was the area editor's test of a map cut short in the mod in ROOT? The player's own saves wait there then, and only its Loader puts them back. */
+static int has_saves_to_put_back(const char *root)
+{
+    char at[2100];
+    struct stat st;
+    snprintf(at, sizeof at, "%.1299s/area-test-saves/saves.json", root);
+    return !stat(any_case(at, strlen(root)), &st);
+}
+
 /* Another mod than the one that is to start: its folder and version, whether it was the last one started, or is as new as the one to
  * start, and when it was last played (last_changed), which is told to the player and decides nothing. */
 typedef struct { char at[1300], version[24]; int v[3], last, same; time_t changed; } OlderMod;
 /* The mods that may hold the player's files, around the program's folder, that NOTE doesn't have, in FOUND: those older than the one in
  * ROOT, which is to start, and those as new with a Journal or saves in them. How many; the one started last, LAST, is first, whatever NOTE
- * has (it was played since), then the one changed last. Those around it (mods_around), and all that would start without the
- * question if they were newer: the places of mod_place, and those named in dsun.ini; EVERY 0: those named alone. Not the one in TO, where it runs. One that came with this program, or another
+ * has (it was played since), then the one changed last. One with saves of the player's to put back counts too, noted or not. Those around it
+ * (mods_around), and all that would start without the question if they were newer: the places of mod_place, and those named in dsun.ini; EVERY 0: those named alone. Not the one in TO, where it runs. One that came with this program, or another
  * release of it, counts only once it was played. */
 static int older_mods(const char *root, const char *to, const char *note, const char *last, int every, OlderMod *found, char ours[24])
 {
@@ -1374,12 +1383,12 @@ static int older_mods(const char *root, const char *to, const char *note, const 
         /* (its version, if it can't be read, is in the name it has here, which may be a link) */
         one.same = 0;
         if (!older_than(one.at, root, one.version, ours) && !older_than(all[i].at, root, one.version, ours)) {
-            one.same = mod_version(one.at, one.v) && !older_than(root, one.at, ours, one.version) && has_things(one.at, NULL);
+            one.same = mod_version(one.at, one.v) && !older_than(root, one.at, ours, one.version) && (has_things(one.at, NULL) || has_saves_to_put_back(one.at));
             if (!one.same) continue;                 /* (a newer one is told of by itself; an empty one has nothing to miss) */
             snprintf(one.version, sizeof one.version, "%s", ours);
         }
         one.last = last && same_place(last, one.at);
-        if (!one.last && is_noted(note, one.at, one.version)) continue;
+        if (!one.last && is_noted(note, one.at, one.version) && !has_saves_to_put_back(one.at)) continue;
         for (int k = 0; k < n; k++) known |= same_path(found[k].at, one.at);
         if (known) continue;
         sscanf(one.version, "%d.%d.%d", &one.v[0], &one.v[1], &one.v[2]);
@@ -1391,23 +1400,6 @@ static int older_mods(const char *root, const char *to, const char *note, const 
         found[here] = one;
     }
     return n;
-}
-
-/* Was the area editor's test of a map cut short in the mod in ROOT? The player's own saves wait there then, and only its Loader puts them back. */
-static int has_saves_to_put_back(const char *root)
-{
-    char at[2100];
-    struct stat st;
-    snprintf(at, sizeof at, "%.1299s/area-test-saves/saves.json", root);
-    return !stat(any_case(at, strlen(root)), &st);
-}
-
-static void tell_to_finish(const OlderMod *it, const GameDesc *g, int asked)      /* IT has some, and starts now */
-{
-    char body[400];
-    snprintf(body, sizeof body, "You were testing a map in %s and the test was cut short, so your own saves aren't back yet. %s starts now and puts them back.\n"
-             "* Then close it, start this program again and choose once more.", it->version, it->version);
-    tell_player(!asked, g, "The old version has to finish first", body, NULL);
 }
 
 /* What is the player's in the mod IT copied to TO, where ROOT, the program's own, runs (tools/carry_mod.py): NULL, and it is; or the
@@ -1454,7 +1446,9 @@ static const char *carry_older_mod(const OlderMod *it, const OlderMod *others, i
     }
     if ((*whole = !failed || (!before && is_noted(note, it->at, it->version)))) return NULL;    /* (or it was stopped after its last step: the next start won't ask) */
     if (failed == 3) {                               /* (the older one's own saves are still to be put back: #396) */
-        tell_to_finish(it, g, asked);
+        snprintf(body, sizeof body, "An area test in %s was cut short, so your saves aren't back yet. %s starts now and puts them back.\n"
+                 "* Then close it, start this program again and choose once more.", it->version, it->version);
+        tell_player(!asked, g, "The old version has to finish first", body, NULL);
         return it->at;
     }
     if (failed == 4) {
@@ -1538,6 +1532,24 @@ static int told_of_missing(const char *last, const char *root, const char *ours,
     return c < 0 ? -1 : c;
 }
 
+/* The folder that the mod IT is started from: the program's own, played where it runs, is started as that. */
+static const char *starts_from(const OlderMod *it)
+{
+    return g_have_data && (came_with(it->at) || same_place(it->at, mod_home())) ? bundled_mod() : it->at;
+}
+
+/* IT has saves of the player's to put back: the game's folder has a map's test's until then. So it starts before anything else is asked, copied
+ * or played, also if the player was asked about it before. 1: it is to start; 0: Back; -1: there was no window to say it in. */
+static int ask_to_finish(const OlderMod *it, const GameDesc *g)
+{
+    char body[900];
+    snprintf(body, sizeof body, "An area test in %s was cut short. The game has the saves from that test for now. Yours are safe in that version's folder.\n"
+             "* %s: %s starts and puts your saves back. Then close it and start this program again.\n"
+             "* The folder is %.300s.", it->version, it->same ? "Other one" : "Old version", it->version, it->at);
+    fprintf(stderr, "[main] a map's test was cut short in %s\n[say] %s\n", it->at, body);
+    return picker_ask(g ? g->title : NULL, g != NULL, "Your saves aren't back yet", body, it->same ? "Other one" : "Old version", "Back", NULL);
+}
+
 /* The mod in ROOT is about to start (find_mod_root). If it isn't the one started last, or others are there that may hold the player's
  * options, Journal and named saves, they are told and asked. Of several the player picks one; then they say
  * whether to play it or the one in ROOT, which gets what is the player's in it (carry_older_mod). That is noted once every file is
@@ -1583,6 +1595,12 @@ static const char *settle_older_mod(const char *root, const GameDesc *g, int *fa
         return root;
     }
     for (int i = 0; i < n; i++) fprintf(stderr, "[main] the Obsidian Edition %s is to start; %s is in %s\n", ours, found[i].version, found[i].at);
+    for (int i = 0; i < n; i++) if (has_saves_to_put_back(found[i].at)) {
+        int c = ask_to_finish(&found[i], g);
+        if (c < 0) break;                            /* (no window: carry_mod.py won't copy from it) */
+        if (c) snprintf(start, sizeof start, "%.1299s", starts_from(&found[i]));
+        return c ? start : NULL;
+    }
     snprintf(things, sizeof things, "Copy your things into %s", ours);     /* (what the question is about: not which one to play) */
     int empty = !both_have(to, to, "settings.json") && !has_things(to, NULL);
     int which = n > 1 ? which_older_mod(found, n, ours, empty, things, g, &asked) : 0;
@@ -1617,15 +1635,7 @@ static const char *settle_older_mod(const char *root, const GameDesc *g, int *fa
         fresh = c == 1;
     }
     if (c == k - 1) return NULL;
-    /* (one that has saves of the player's to put back starts before anything is copied or noted, whichever was picked and whatever the answer: the
-     * game's folder has a map's test's saves until then. An Old version that is that one itself starts anyway) */
-    const OlderMod *first = NULL;
-    for (int i = 0; i < n && asked && !first; i++) if (has_saves_to_put_back(found[i].at) && !(c == 2 && &found[i] == it)) first = &found[i];
-    if (first) it = first;
-    here = g_have_data && came_with(it->at);
-    /* (the program's own, played where it runs, is started as that) */
-    snprintf(start, sizeof start, "%.1299s", here || (g_have_data && same_place(it->at, mod_home())) ? bundled_mod() : it->at);
-    if (first) { tell_to_finish(it, g, 1); return start; }
+    snprintf(start, sizeof start, "%.1299s", starts_from(it));
     if (c == 2) { remember_last(start, over); return start; }
     int whole;
     const char *instead = carry_older_mod(it, found, asked ? n : 0, root, to, note, g, c >= 0, fresh, &whole);    /* (nobody to ask: the others are asked about yet) */

@@ -2,6 +2,14 @@
 
 What changed, newest first. The dates are the commits'.
 
+## Unreleased
+
+**Your saves come back after an area test that was cut short in another version** (with the Obsidian Edition, both games). While you test an area from the area
+editor, that version of the mod keeps your saves in its folder. If the test was cut short in a version you had been asked about before, the new version
+started without a word, and the game still had the test's saves. Now a message tells you, and **Old version** starts that version, which puts your
+saves back. It comes before anything else is asked. No save was lost before. **Dev**: `older_mods`, `ask_to_finish` and `settle_older_mod` in `runtime/main.c`;
+`tests/unit/test_mod_beside.py`.
+
 ## 0.3.9 alpha (2 January 2027; for Obsidian Edition 3.0.9)
 
 **Not now is no longer a crash** (with the Obsidian Edition, both games). Answering **Not now** before a game's first build closed the program as if it had
