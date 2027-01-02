@@ -4,6 +4,10 @@ What changed, newest first. The dates are the commits'.
 
 ## 0.3.9 alpha (2 January 2027; for Obsidian Edition 3.0.9)
 
+**Not now is no longer a crash** (with the Obsidian Edition, both games). Answering **Not now** before a game's first build closed the program as if it had
+failed, and the mod's Loader wrote a crash report. A build that fails is still reported (the mod's issue 2121). **Dev**: `g_build_not_now` in
+`runtime/build.c`; exit code 0, but still 1 with `--build-only`; `test_not_now_ends_well` in `tests/unit/test_build_choice.py`.
+
 **A fight no longer stands still on an arrow** (Shattered Lands with the Obsidian Edition, the wide screen). With the combat log open, an arrow, a thrown
 weapon or a spell shot at someone far off could hang in the air, and the fight with it, for as long as the pointer rested at the edge of the window or the map
 was held with the wheel. It lands now. In Wake of the Ravager it only lost its way for a step. **Dev**: `scroll_centre` in `runtime/wide.c`;

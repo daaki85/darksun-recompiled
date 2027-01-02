@@ -326,7 +326,7 @@ const char *box_text(const char *text)
 }
 
 const char *g_build_both_offer;
-int g_build_both_chosen, g_build_yes;
+int g_build_both_chosen, g_build_yes, g_build_not_now;
 
 /* TEXT for SDL's own box (no window of ours could be made): "* " points as "- " lines. */
 static void plain_points(char *out, size_t size, const char *text)
@@ -1002,6 +1002,7 @@ static const GameDesc *build_module_impl(const GameDesc *g, int headless, int fo
             return g;
         }
         fprintf(stderr, "[main] %s: not built (Not now)\n", g->title);
+        g_build_not_now = 1;
         if (kept_game) module_unload(kept_game);
         return NULL;
     }

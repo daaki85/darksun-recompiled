@@ -630,7 +630,8 @@ research/RAVAGER-REDRAW-WRITES.md and research/SL-WIDE-REDRAW-WRITES.md.
   patched program and the helper: `DS_LOADER_START` names the file that says when they are (`runtime/loader_files.c`). The
   question and the build go on meanwhile; the game waits. When they won't come, the question closes and no game starts. The
   program answers in `<that file>-answer` as soon as it knows: `G`, the game will be played, or `N`, it won't (Build both, `--build-only`). The
-  Loader changes the player's saves for the mod only after `G`, so Not now, which just ends the program, leaves them as they were.
+  Loader changes the player's saves for the mod only after `G`, so Not now, which just ends the program (exit code 0),
+  leaves them as they were.
 
 ## Checking the translation
 
