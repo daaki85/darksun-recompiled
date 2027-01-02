@@ -1,7 +1,7 @@
 # The area cutter for the HD-2D view
 
 By ElWardoLoco, Preserver Engine project, under the MIT license (`LICENSE`), with the drawing code of the view (`runtime/wide_hd2d.c`, `wide_hd2d.h` and
-`wide_hd2d_shaders.h`). This is its ninth version, of 1 January 2027, with the changes named below.
+`wide_hd2d_shaders.h`). This is its tenth version, of 2 January 2027, with the changes named below.
 
 It reads the original files of Shattered Lands or Wake of the Ravager and makes one file for each area (`hd2d/ds1_41.hda`, `ds2_1.hda`), which the tilted
 view draws. It needs nothing else: no converted data and no code of the Preserver Engine.
@@ -119,13 +119,23 @@ Shattered Lands 2, 3, 4, 5, 7, 8 and Wake 50, 65, 66 change.
 - Wake 66, light slits along the cloud: short bits of rock beside the high ground stood alone at the bottom. They hang at the top now, as painted.
 - Wake 50, near 119, 87: an inner wall came out through the wall before it. A wall that runs up the map now ends at the foot of a wall that is painted over it.
 
+## Mended in the tenth version
+
+23 areas of Shattered Lands change (2, 3, 4, 5, 7, 8, 11, 13, 14, 15, 26, 27, 28, 30, 31, 33, 35, 39, 40, 42, 43, 44, 45); with the mod 27 (not 33 and 35, and
+1, 12, 22, 24, 46 and 48 too). None of Wake's.
+
+- About 270 things in 14 maps hung far too high above the map, out of sight (most in 11, 14, 26 and 45). In ten maps that also made walls sink all the way down the map, not only near the party.
+- 7: the plant near 122, 86 is whole. Cactuses and other tall plants (about 250, in ten maps) throw a whole shadow, with no gap in it.
+- 7 and 8: about 35 thin spikes at the rims and the notch near 124, 41.
+- 14: the tunnel of ribs, pale strips beside walls, holes in walls. Changed here: a short wall beside a door, where another wall runs on past it, keeps its last row (`ends` in `sides.py`; near 9, 62 and 13, 62 only the door's posts were left).
+- 42: the fence's sides stand straight, and the shadow painted in the sand is gone.
+
 ## What is left
 
-- Shattered Lands 42: the fence's sides stand in steps. 39: a slanted corner at a wall's end that is half down. 14: a small pale patch beside a wall.
-- The arena: the painted shadow is still there beside the new one.
-- Wake 61: a thin grey line by the lava cave. 54: thin upright orange lines at the rock's rim.
-- Shattered Lands 7 and 8: the tall cactus throws a shadow with a gap in it. 8: a small notch at a rim near 124, 41. 7: a plant near 122, 86 loses its left third behind the cliff.
 - Wake 65, near 46, 15: a cliff's corner ends in a straight edge, with two thin lines below it.
+- Wake 61, near 57, 39: a pale frame one dot wide round a rock. Wake 54: thin upright orange lines at side walls.
+- Shattered Lands 14, near 48, 52: a small pale patch beside a wall. 8, near 59, 12: short thin lines beside a cliff's corner.
 - Tyr: sacks at a wall's foot are cut off when the wall hides them.
+- Without the mod, outdoors: the painted shadow is still there beside the new one in some maps.
 
 By ElWardoLoco, Preserver Engine project, for Dark Sun Recompiled, under the MIT license (`LICENSE`): this cutter and the drawing code.

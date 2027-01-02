@@ -184,3 +184,5 @@ w1135 F22 T
 # walls that are objects: the last rows are their top; the houses with straw roofs are 64 dots high and drawn in two halves
 w1566 w1567 w1560 w2542 w1180 w2921 w21 w1187 F48 T
 w1441 w1443 w1444 w1446 w1449 w1450 w1451 w1453 w3453 w3454 U72 T
+1865 1869 U14 T
+1871 F14 T

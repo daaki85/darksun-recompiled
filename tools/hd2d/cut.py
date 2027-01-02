@@ -89,6 +89,7 @@ def clear(todo,lev,most=56):
         b=L[0]['base']; foot=max(q['foot'] for q in L); cols=np.unique(np.concatenate([q['x0']+np.flatnonzero((q['f']>0).any(0)) for q in L])); cols=cols[(cols>=0)&(cols<2048)]
         if not len(cols): continue
         up=[h for h in np.unique(lev) if h>b]; within=lambda z: any((lev[min(max(z-h,0),1567),cols]>=h).any() for h in up)
+        foot+=b                                 # (where it stands on the map: low ground lies further back)
         if not within(foot): continue
         d=next((d for d in range(2,most+1,2) if not within(foot+d) and not within(foot+d+2)),None)
         if d is None: continue
@@ -504,28 +505,32 @@ def sl(r,cliffs):
         if i_ in skip: continue
         fi,m,ax,ay,L,WK=start(oid,key,m,ax,ay,kind); f=fr(key,fi)
         if f is None: continue
+        f=unshade(r,key,f)
         h,w_=f.shape; x0=x-ax; bottom=y-ay-z+h; ff=flatpiece(kind,bottom,y,h,z); foot=y; hung=False
         if ff and S[min(max((bottom-3)//16,0),97),min(max((x0+w_//2)//16,0),127)]: ff=False; hung=True; foot=bottom-2      # a banner on a wall, not a rug
         if ff and h>=20:                                  # furniture on blocked floor stands; rugs lie on floor that can be walked
             q=(F&~S)[max((bottom-24)//16,0):(bottom-3)//16+1,max((x0+4)//16,0):(x0+w_-5)//16+1]
             if q.size and q.mean()>=.6: ff=False; foot=bottom-2
+        if key in CAST: ff=True; hung=False
         cx,cy=min(max((x0+w_//2)//16,0),127),min(max((foot-1)//16,0),97)
         # a banner is often placed on the wall's back cell though its picture hangs on the front
         if not ff and (S[cy,cx] or cy<97 and S[cy+1,cx] and (F[cy,cx] or foot>cy*16+8) and bottom>cy*16+24):
             e=cy if S[cy,cx] else cy+1; hung=True
             while e<98 and S[e,cx]: e+=1
             foot=e*16+1
+        if hung and foot-bottom>walls3.height(r):       # beside or on a wall that runs on down the map, not on its far end
+            hh=min(max((x0+w_//2)//8,0),255); t_=walls3.height(r); top=K[min((bottom-1+t_)//16,97),hh] and K[min(max((bottom-1)//16,0),97),hh]; foot=bottom+t_ if top else max(bottom,min(y,bottom+t_)); hung=bool(top)
         if not ff and bottom>foot: foot=bottom
-        todo.append(dict(f=f[:,::-1] if m else f,x0=x0,y0=bottom-h,b=bottom,foot=foot,ff=ff,ok=not WK and not hung and kind!='creature',id=oid,m=m,fi=fi,L=L,WK=WK,key=key,x=x,yz=y-z,hung=hung))
+        todo.append(dict(f=f[:,::-1] if m else f,x0=x0,y0=bottom-h,b=bottom,foot=foot,ff=ff,ok=not WK and not hung and kind!='creature' and key not in CAST,id=oid,m=m,fi=fi,L=L,WK=WK,key=key,x=x,yz=y-z,hung=hung))
     shape.free(todo,'key'); groups.solve(todo,p); turning(todo,K.reshape(98,128,2).any(2)); shape.solve(todo,'key','',K.reshape(98,128,2).any(2),shape.foot(lev)); stand(todo,lev)
     if r in SLOPE: clear(todo,lev)
     for q in todo:
         f,x0,bottom,foot,ff,m,key,x,L,WK,oid,hung=(q[c] for c in ('f','x0','b','foot','ff','m','key','x','L','WK','id','hung')); h,w_=f.shape; rk=q.get('rank')
         base=q['base']
         if WK: k+=1; continue     # it walks: the game draws it where it is
-        if 'bands' in q: e_='ext' in q; shape.put(spr,A.put(('e',q['ext'].tobytes()),q['ext']) if e_ else A.put((key,q['fi']),fr(key,q['fi'])),q,f,x0-e_,bottom-h-e_,m and not e_,base,rk,oid)
+        if 'bands' in q: e_='ext' in q; shape.put(spr,A.put(('e',q['ext'].tobytes()),q['ext']) if e_ else A.put((key,q['fi']),unshade(r,key,fr(key,q['fi']))),q,f,x0-e_,bottom-h-e_,m and not e_,base,rk,oid)
         elif 'ext' in q: card(spr,fl,A.put(('e',q['ext'].tobytes()),q['ext']),x0-1,bottom+1,foot,0,ff,k,base,rk); (fl if ff else spr).id(-oid if hung else oid); 'piv' in q and spr.pivot(q['piv'][0],q['piv'][1]+base)
-        else: card(spr,fl,A.put((key,q['fi']),fr(key,q['fi'])),x0,bottom,foot,m,ff,k,base,rk); (fl if ff else spr).id(-oid if hung else oid); 'piv' in q and spr.pivot(q['piv'][0],q['piv'][1]+base)
+        else: card(spr,fl,A.put((key,q['fi']),unshade(r,key,fr(key,q['fi']))),x0,bottom,foot,m,ff,k,base,rk); (fl if ff else spr).id(-oid if hung else oid); 'piv' in q and spr.pivot(q['piv'][0],q['piv'][1]+base)
         k+=1
     g,done=unshadow.lit(r,g); sh=kit.shadows(r,S,K,F,p)      # the floor without the walls' painted shadows
     if done.any(): sh={t for t in sh if not (done&(layer(r,'ground')==t)).any()}
@@ -546,6 +551,13 @@ CAVE={54,56,57,58,61,62,67,69}
 SOLID={61:(16,1,0),62:(40,1,0),67:(40,1,0),69:(40,1,0),52:(40,1,0),58:(40,1,0),55:(0,1,0),1:(0,1,0),51:(0,0,1),59:(0,0,0),57:(0,1,0)}
 WCLIFF={65:(48,set(range(819,838))|{848,885,886,887,888}),66:(48,set(range(839,848))|{890,891,893,894})}
 # painted slopes, stairs and the thin edges of steps: drawings of the ground, never upright
+SHADE={42:({103,104,105,106,130},{1864,1865,1869,1871,1872,1873,1874,1875,1876,1878,1879,1880,1892,1893,1895,1897,1900,1902})}      # Shattered Lands' arena: the colours of the shadow painted into these pictures
+def unshade(r,key,f):
+    """A picture without the shadow painted into it, cut at its own foot: the drawing program throws the shadow."""
+    if r not in SHADE or int(key[4:]) not in SHADE[r][1]: return f
+    m=np.isin(f,list(SHADE[r][0])); l,n=nd.label(m,np.ones((3,3))); m=(nd.sum(m,l,range(n+1))>=12)[l]&m; k=f.copy(); k[m]=0
+    l,n=nd.label(k>0,np.ones((3,3))); k[(nd.sum(k>0,l,range(n+1))<12)[l]]=0; y=np.flatnonzero(k.any(1)); return k[:y[-1]+1] if len(y) else f
+CAST={f'bmp/{n}' for n in (11,115,337,916,1405,1415,1445)}       # Shattered Lands: the shadow painted at a plant's foot is a picture of its own; it lies on the ground
 LIE={52:{1205,1206,1207,1208,1271,1518,1521,1524,1527,1530,2200,2201}|set(range(1413,1422))|set(range(2129,2145))}
 ROOMS=None
 def under(M,pl,ww):

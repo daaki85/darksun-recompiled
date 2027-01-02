@@ -4,6 +4,10 @@ from heights import height
 from source import *
 # floor that nobody can reach, so that its squares are closed like a wall's: left, top, right, bottom square (the last two left out)
 FLOOR={44:(0,51,78,58)}
+# dark rock that lies behind bones or ribs and shows no wall of its own: it stays ground (left, top, right, bottom square of its foot, the last two left out)
+GROUND={14:((15,45,24,98),(50,92,62,98),(26,47,33,57),(26,57,36,79),(26,79,31,88),(67,85,71,91))}
+# one open square in the foot of a wall that is painted whole (column, row)
+SHUT={14:((45,83),(63,84))}
 def closed(r,F):
     if r in FLOOR: a,b,c,d=FLOOR[r]; F=F.copy(); F[b:d,a:c]=False
     return F
@@ -59,5 +63,6 @@ def walls_only(r,F):
         p=pal(f'pal/{r}').astype(int); q=p[flat(r)]; red=((q[...,0]>120)&(q[...,1]<50)&(q[...,2]<50)).reshape(98,16,128,16).mean((1,3))>.15
         near=nd.binary_dilation(nd.binary_opening(np.pad(red,2),np.ones((2,2),bool))[2:-2,2:-2],iterations=3); tl=layer(r,'ground'); c=np.bincount(tl.ravel()); cn=np.bincount(tl[near].ravel(),minlength=len(c)); rare=(cn>=.6*c)[tl]&near
         t=np.zeros_like(S); t[2:]=rare[:-2]; S&=~t
+    for a,b,c,d in GROUND.get(r,()): S[b:d,a:c]=False
     return S
 walls_only.more={11,14,28,29,30,39,40,41,43,45}

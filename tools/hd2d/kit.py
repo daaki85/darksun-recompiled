@@ -7,7 +7,7 @@ import pictures as nd
 from source import *
 from sides import tops,PAD
 from heights import height
-from solid import FLOOR
+from solid import FLOOR,GROUND,SHUT
 FRONT,UP,LEFT,RIGHT=[0,.35,.94],[0,1,0],[-.94,.35,0],[.94,.35,0]
 FIX=json.load(open(os.path.join(HERE,'fixes.json')))
 def stretches(r,K,comp,p,H):
@@ -188,6 +188,7 @@ def ground(r,g,M,F,S,hole,sh,K):
             if best: break
         if best:
             _,j,i=best; a=slice(y*16,y*16+16),slice(x*16,x*16+16); out[a]=g[j*16:j*16+16,i*16:i*16+16]
+    for a_,b_,c_,d_ in GROUND.get(r,()): q=np.s_[b_*16:d_*16,a_*16:c_*16]; out[q]=g[q]
     return out
 def doors(r,K,G,A,fr,spr):
     """Doors in walls that run up the map: a thin leaf across the gap, wearing the picture of the same door seen from the front"""
@@ -230,4 +231,6 @@ def complete(r,S,more=None):
                 e=y+1
                 while e<98 and cand[e,x] and ok[e,x]: e+=1
                 if e>y+1 and (e>97 or B[tl[e-1,x]] or S[e,x]): S[y+1:e,x]=True
+    for a,b,c,d in GROUND.get(r,()): S[b:d,a:c]=False
+    for a,b in SHUT.get(r,()): S[b,a]=True
     complete.n=int(S.sum()-s0); return S
