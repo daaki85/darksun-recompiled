@@ -123,7 +123,8 @@ and birth year, 24 and 40 bytes, NUL-ended: a file without them shows no Born li
 `DS_WIDE_ITEMS` (`DSI2` to `DSI4`: by the name the item box shows, a weapon's kind, the hands each
 member needs and its trait; then `PWR1`: a count and, for each item with a power, its type, name, power,
 charges and plus, five words, and up to six rows of a label and its text, 14 and 96 bytes, NUL-ended. A file without
-it shows none). The party file is read whole and checked: a failed or short read
+it shows none; then `TXT1`: a count and, for each item whose words aren't its name's row's, its type and name, two words, and
+the text, 128 bytes, NUL-ended). The party file is read whole and checked: a failed or short read
 keeps the last good copy, and its rows go only after 3 seconds without the file (the Loader
 closed). Each member's row is the one that matches the game's own sheet closest, or, for a copy
 that has drifted further, the member's own row when its race, classes and kit are the sheet's;
