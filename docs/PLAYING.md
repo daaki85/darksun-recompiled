@@ -252,7 +252,7 @@ shows at its usual size over the darkened map. The title, the main menu and the 
 - **Soft shadows and dust**, and figures that you can half see through when they hide.
 - **The party's colors from Shattered Lands** in *Wake of the Ravager*, and a lighter map there.
 - **Magic items that shine in new ways**, and talk faces and inventory paintings in many more colors.
-- **The combat log** at the bottom right. It moves to the bottom left when a figure would be under it. Hold **Alt** to see everything in the picture that you can use, and click a name to go to it.
+- **The combat log** at the bottom right. It moves to the bottom left when a figure would be under it. Outside a fight, hold **Alt** to see everything in the picture that you can use, and click a name to go to it.
 - **A wide screen for making characters**. Its **SPELLS**, **PSIONICS** and **WEAPONS** buttons open those windows before you click **DONE**.
 
 [The mod's page on the wide view](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/RECOMPILED.md#the-wide-view) shows all this with pictures.
@@ -358,7 +358,7 @@ game lists the buttons too while a controller is connected: press Start, then ch
 | Y | inventory | attacks the enemy picked (with the mod) | - |
 | LB | the leader before | the enemy before | - |
 | RB | the leader after | the enemy after | - |
-| LT held | shows what can be used (with the mod); A on a name acts on that thing | shows what can be used (with the mod); A on a name acts on that thing | - |
+| LT held | shows what can be used (with the mod); A on a name acts on that thing | - | - |
 | Right stick | scrolls the map | scrolls the map | turns a page's list |
 | Left stick pressed | zoom out | zoom out | - |
 | Right stick pressed | zoom in | zoom in | - |
@@ -371,7 +371,7 @@ Hold **RT** and press another button for the things you need less often:
 |---|---|---|
 | RT + A | answers yes (Y) | answers yes (Y) |
 | RT + B | answers no (N) | answers no (N) |
-| RT + X | take all, while looting (with the mod) | guard |
+| RT + X | take all that fits, while looting (with the mod) | guard |
 | RT + Y | sell plain gear, in a shop (with the mod) | wait |
 | RT + LB | quick save (without the mod, the save window) | take the move back |
 | RT + RB | the load window | the end of move menu |
@@ -438,12 +438,12 @@ rows without it.
 
 | How you start the game | Where to look first | What to back up |
 |---|---|---|
-| This program, from the picker or with `--game`, with the mod or without | The game's folder. This program doesn't read `cloud_saves` there. | The whole game folder |
+| This program, from the picker or with `--game`, with the mod or without | The game's folder. This program doesn't read `cloud_saves` there, but with the mod an empty slot of *Wake of the Ravager* [first gets its save from it](#which-saves-the-mod-uses). | The whole game folder |
 | RecompLauncher or `--data`, without the mod | `saves/shatteredlands` or `saves/wakeofravager` in the data folder. A save that isn't there is read from the game's folder. | The data folder and the game folder |
 | RecompLauncher or `--data`, with the mod | `saves/shatteredlands-obsidian` or `saves/wakeofravager-obsidian` in the data folder. When the mod starts, it [copies some saves there](#which-saves-the-mod-uses). | The data folder and the game folder |
 | *Shattered Lands* in DOSBox or DOSBox-X, with the mod or without | `cloud_saves` in the game's folder. A save that isn't there is read from the game's folder itself. | The whole game folder, `cloud_saves` with it |
 | *Wake of the Ravager* from GOG's shortcut | `cloud_saves` in the game's folder, then the game's folder itself. | The whole game folder, `cloud_saves` with it |
-| *Wake of the Ravager* from the mod's Loader | The game's folder. | The whole game folder, `cloud_saves` with it |
+| *Wake of the Ravager* from the mod's Loader | The game's folder. The Loader first fills its empty slots from `cloud_saves`. | The whole game folder, `cloud_saves` with it |
 
 **A slot looks empty, or older than you remember?** Don't save over it.
 
