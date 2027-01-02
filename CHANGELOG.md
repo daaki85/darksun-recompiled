@@ -75,6 +75,12 @@ killed it in 0.3.8 ended the game with "Stack overflow!", and everything since t
 scene's pictures also stay long enough to be seen. **Dev**: `runtime/vga.c` follows the card's panning by single dots (`pel_pan`) for the game's own screen,
 not for the wide map; `tests/vga_inks.c`. Played at 1920x1080.
 
+**The Tarrasque's death and the breaking of the Elder Brain's tank play on the wide map** (Wake of the Ravager, the wide screen; Daaki, 2027-01-02). The window
+jumped from the wide map to the game's small screen for them, and the first half a second of each scene was hidden. Now the map stays where it was, the scene is
+drawn over it and its shaking moves the whole window. When the Tarrasque bursts at you, that fills the window, with no black at its sides. The HD-2D view shows both scenes too.
+**Dev**: `map_scenes` in `tools/lift.py` marks the two routines, `map_scene` in `runtime/wide.c`, `wide_vga_steady` and `wide_vga_shaken`; `tests/wide_rest.c`,
+`tests/vga_inks.c`. Played at 1920x1080.
+
 **Thieves learn from spellbooks in Wake of the Ravager** (with the Obsidian Edition). The mod's new helper has its entry list. **Dev**: `entries/ds2o-a15e9d0c`.
 Played at 1920x1080.
 

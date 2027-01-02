@@ -351,6 +351,7 @@ def main(argv=None):
     flight_steps = {}
     burst_sites = {}
     store_ways = set()
+    map_scenes = {}
     if TAG in ('ds1', 'ds1o', 'ds2', 'ds2o'):
         sequel = TAG.startswith('ds2')
         damage = (img.layout.get('tsr') or {}).get('inventory_damage', {})
@@ -376,6 +377,15 @@ def main(argv=None):
                 if all(img.mem[delta+at:delta+at+len(code)] == code for at, code in
                        ((burst, opened), (draw, drawing), (flip, bytes.fromhex('6a ff 9a 14 58')))):
                     burst_sites[delta+burst] = (draw - module['file'], flip - module['file'])
+        # The sequel's two scenes drawn over its map: the Tarrasque's death and the breaking of the Elderbrain's tank. The
+        # program knows when one begins, when its first picture is about to come and when it is over (map_scene in runtime/wide.c).
+        for scene, first, picture in ((0x89D95, 0x89E77, '04 2b'), (0x8A191, 0x8A262, '08 2b')) if sequel else ():
+            for module in img.layout['modules']:
+                if module['file'] <= scene < first < module['file'] + module['size']:
+                    delta = module['seg'] * 16 - module['file']
+                    if all(img.mem[delta+at:delta+at+len(b)] == b for at, b in
+                           ((scene, b'\x55\x8b\xec'), (first, bytes.fromhex('16 8d 46 fc 50 66 68' + picture)))):
+                        map_scenes[delta+scene] = first - module['file'], 24 if picture == '08 2b' else 22
         # The two ways into the game's picture memory: a picture read back from the store, and one
         # looked up or read anew. Either makes room first, moving the other pictures down over the
         # gaps before their addresses follow, so a map pass begun in there reads pictures that are
@@ -639,6 +649,8 @@ def main(argv=None):
             lf.jump_tables[-3] = [cs * 16 + flight_steps[lin]]
         if lin in burst_sites:
             lf.jump_tables[-4] = [cs * 16 + site for site in burst_sites[lin]]
+        if lin in map_scenes:
+            lf.jump_tables[-5] = [cs * 16 + map_scenes[lin][0]]
         if resumes or lin in inside:                 # every instruction gets a label: the resume switch needs them
             lf.jump_tables[-1] = [cs * 16 + ip for ip in f['ips']]
         entry_ip = lin - cs * 16
@@ -788,6 +800,15 @@ def main(argv=None):
                 if mark not in body:
                     raise ValueError(f'missing the damage burst at {mark}')
                 body = body.replace(mark, mark + f'\n    port_out8(cpu, PORT_DAMAGE_BURST, {on});', 1)
+        if lin in map_scenes:
+            first, event = map_scenes[lin]              # (24: the tank, hidden before its first picture)
+            mark = f'L_{name}_{first:06X}:;'
+            if mark not in body:
+                raise ValueError(f'missing the scene on the map at {mark}')
+            body = body.replace(mark, mark + f'\n    port_out8(cpu, PORT_WIDE_TEXT, {event});', 1)
+            body = body.replace(f'void {name}(CPU *cpu)', f'static void {name}__scene(CPU *cpu)', 1)
+            body += (f'\nvoid {name}(CPU *cpu) {{ port_out8(cpu, PORT_WIDE_TEXT, 21); {name}__scene(cpu); '
+                     f'port_out8(cpu, PORT_WIDE_TEXT, 23); }}')
         if quote_site and lin == quote_site[0]:
             mark = f'L_{name}_{quote_site[1]:06X}:;'
             body = body.replace(mark, mark + '\n    port_out8(cpu, PORT_WIDE_TEXT, 7);', 1)
