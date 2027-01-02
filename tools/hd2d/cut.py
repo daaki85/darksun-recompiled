@@ -79,6 +79,24 @@ def stand(todo,lev):
     for L in G.values():
         b=max(L,key=lambda q:q['b'])['base']
         for q in L: q['base']=b
+def clear(todo,lev,most=56):
+    """What stands at a slanted cliff's foot and is painted over the cliff beside it: brought before the cliff, and so much higher that it keeps its place in the
+    picture. Returns how many."""
+    G={}; n=0
+    for i,q in enumerate(todo):
+        if not q['ff'] and not q.get('hung'): G.setdefault(q.get('gid',('one',i)),[]).append(q)
+    for L in G.values():
+        b=L[0]['base']; foot=max(q['foot'] for q in L); cols=np.unique(np.concatenate([q['x0']+np.flatnonzero((q['f']>0).any(0)) for q in L])); cols=cols[(cols>=0)&(cols<2048)]
+        if not len(cols): continue
+        up=[h for h in np.unique(lev) if h>b]; within=lambda z: any((lev[min(max(z-h,0),1567),cols]>=h).any() for h in up)
+        if not within(foot): continue
+        d=next((d for d in range(2,most+1,2) if not within(foot+d) and not within(foot+d+2)),None)
+        if d is None: continue
+        n+=1
+        for q in L:
+            q['foot']+=d
+            if 'piv' in q: q['piv']=(q['piv'][0],q['piv'][1]+d)
+    return n
 def turning(todo,wall):
     """Free-standing objects turn with the camera round the middle of their foot, all pieces of one together; what hangs on a wall or fills a gap in one does not."""
     G={}
@@ -107,7 +125,18 @@ def whole(cols,wide=5):
             q[0][0]=a; q[-1][1]=b; new+=[tuple(t) for t in q]
         out.append(new)
     return out
-def lowland(p,g,silt,rock,D,patch,raw):
+def opening(r,p,g):
+    """An opening in a cliff, drawn over the ground: its rock goes into the ground picture; where it shows low ground, low ground without the painted shade
+    (the cliff throws its own). Returns (the ground, the opening)."""
+    g=g.copy(); O=np.zeros(g.shape,bool)
+    for i,(x,y,z,m,oid,key,ax,ay,*_) in enumerate(objs(r)):
+        if int(key[4:]) not in OPEN[r]: continue
+        f=fr(key,0); f=f[:,::-1] if m else f; x0,y0=x-ax,y-ay-z; d=g[y0:y0+f.shape[0],x0:x0+f.shape[1]]; c=p[f].astype(int); low=(f>0)&(c[...,2]>c[...,0]*.8)
+        d[(f>0)&~low]=f[(f>0)&~low]; O[y0:y0+f.shape[0],x0:x0+f.shape[1]]|=low
+    O=nd.binary_closing(O,iterations=2); q=p[g].astype(int); bad=O&(q[...,2]<q[...,0]*.8)
+    for y,x in zip(*np.nonzero(bad)): g[y,x]=next(g[v,x] for v in range(y+32,1568,32) if not bad[v,x])
+    return g,O
+def lowland(p,g,silt,rock,D,patch,raw,gap=None):
     """Low ground (silt, clouds) lies D dots down; the painted rock stands up as the face above it."""
     st=2; hole=np.ones(g.shape,np.uint8); meshes=[]; tex={}
     cols,_=cliff.columns(silt,rock,st,raw)
@@ -131,11 +160,13 @@ def lowland(p,g,silt,rock,D,patch,raw):
     ref=np.stack([g[a:a+D,i*st+d] for i,a in best for d in range(st)],1)          # 64 x 128
     ref=np.concatenate([ref,ref[:,::-1]],1); RW=ref.shape[1]
     nf=sum(k for c_ in cols for _,_,k in c_); CW=2048; CH=((nf*st+RW)//CW+2)*D; ct=np.zeros((CH,CW),np.uint8); ct[:D,:RW]=ref; cu=RW; cv=0
-    cl=Mesh('cliff',cast=1); low=np.zeros(g.shape,np.uint8)
+    cl=Mesh('cliff',cast=1,alpha=int(gap is not None)); seen_=np.ones(ct.shape,np.uint8); low=np.zeros(g.shape,np.uint8)
     low[:]=np.tile(patch,(25,32))[:1568]
     vis=np.zeros(g.shape,bool); vis[:-D]=silt[D:]; sh=np.zeros_like(g); sh[:-D]=g[D:]; low[vis]=sh[vis]
     for i,c_ in enumerate(cols):
-        for a,n,k in c_: hole[a:n,i*st:(i+1)*st]=0
+        for a,n,k in c_:
+            b_=min([q[0] for q in (cols[i+1] if i+1<len(cols) else []) if k and q[2] and abs(q[0]-a)<=10 and q[0]>a]+[n]) if k else a      # (the face's edge runs aslant to the next column: the ground reaches it)
+            hole[b_ if k and b_<n and b_-a<=10 else a:n,i*st:(i+1)*st]=0
         for a,n,k in c_:
             if not k: continue
             x0=i*st; nb=[q[0] for q in (cols[i+1] if i+1<len(cols) else []) if q[2] and abs(q[0]-a)<=10]
@@ -144,6 +175,7 @@ def lowland(p,g,silt,rock,D,patch,raw):
             for d in range(st):
                 colm=g[a:a+D,x0+d]; seen=rock[a:a+D,x0+d]; q=ref[:,(x0+d)%RW].copy(); L=len(colm)
                 y1=min(L,max(n-a,0)); q[:y1]=np.where(seen[:y1]|(np.arange(y1)<6),colm[:y1],q[:y1]); ct[cv:cv+D,cu+d]=q
+                if gap is not None: seen_[cv:cv+L,cu+d]=~gap[a:a+D,x0+d]
             cl.quad([(x0,-D,a),(x0+st,-D,a2),(x0+st,0,a2),(x0,0,a)],[(cu,cv+D),(cu+st,cv+D),(cu+st,cv),(cu,cv)],FRONT); cu+=st
     def minus(A_,B_):
         o=[]
@@ -163,7 +195,7 @@ def lowland(p,g,silt,rock,D,patch,raw):
                     else: cl.quad([(x,-D,s),(x,-D,t),(x,0,t),(x,0,s)],[(u0,D),(u1,D),(u1,0),(u0,0)],LEFT)
                     s=t
     lm=Mesh('low'); q_=np.where(silt[:D],g[:D],low[:D]); low=np.concatenate([q_,low]); lm.quad([(0,-D,1568),(2048,-D,1568),(2048,-D,-D),(0,-D,-D)],[(0,1568+D),(2048,1568+D),(2048,0),(0,0)],UP)      # (the map's first rows lie lower, so further back)
-    meshes+=[lm,cl]; tex['low']=idx(p,low); tex['cliff']=idx(p,ct)
+    meshes+=[lm,cl]; tex['low']=idx(p,low); tex['cliff']=idx(p,ct,seen_ if gap is not None else None)
     return hole,meshes,tex
 
 def fillfloor(g,M,rad=7,exact=False):
@@ -335,6 +367,12 @@ def rim(r,g,silt,rock,raw):
         if q[0].start==0 and q[0].stop<D+32 and (l[q]==i+1).sum()>900:
             k=l==i+1; x0,x1=q[1].start,q[1].stop; k[:D,x0:x1]|=nd.binary_closing(np.pad(k[:D,x0:x1],16),iterations=12)[16:-16,16:-16]; rock|=k; s&=~k; B&=~k; raw=raw|k
     k=rock&~B; l,n=nd.label(k); k=(nd.sum(k,l,range(n+1))>900)[l]; k|=rock&~B&nd.binary_dilation(s,iterations=3)      # (stones painted over a face's foot are no face)
+    # the corner right under the rim's end: high ground between the stones and the face, which lies lower there
+    dark=nd.binary_closing(nd.gaussian_filter(((g0>=88)&(g0<=91)).astype(np.float32),(1.5,1.5))>.2,np.ones((3,3))); e=k&~np.roll(k,1,0); e[:8]=False
+    under=e&nd.binary_dilation(B,np.r_[np.zeros(6,bool),np.ones(7,bool)][:,None]); u=nd.binary_dilation(under,np.ones((7,65),bool))
+    for y,x in zip(*np.nonzero(e&u)):
+        n=next((i for i in range(25) if dark[y+i:y+i+8,x].all()),0)
+        if n>2: k[y:y+n,x]=False; raw[y:y+n,x]=False
     return g,s,raw&~B&(k|s)|s&(sand|~silt),cells,k
 def mesas(r,p,g,silt,rock,raw,stones):
     """What stands one step above the high ground: a stretch of floor behind a rim of its own, or above a face that ends on floor.
@@ -357,19 +395,21 @@ def mesas(r,p,g,silt,rock,raw,stones):
     if not top.any(): return None
     near=nd.binary_dilation(top,np.ones((3,3)),iterations=4); q,n=nd.label(rock&~nd.binary_dilation(silt,iterations=3)); face=np.isin(q,np.unique(q[near])[1:])
     l_,n=nd.label(rock); wet=nd.maximum(nd.binary_dilation(silt,iterations=3),l_,range(n+1))>0; face&=~wet[l_]; face|=rock&(l_>0)&~wet[l_]&np.isin(l_,np.unique(l_[near])[1:])
-    cells=set(); P=np.zeros(g.shape,bool); ws=walls(r)
-    for y in range(98):
-        for x in range(128):
-            f=fr(ws[wall[y,x]]) if wall[y,x] in ws and wall[y,x] else None
-            if f is None: continue
-            y0=max(y*16+16-f.shape[0],0); at=np.s_[y0:y*16+16,x*16:x*16+16]
-            if near[at].any() and not silt[at].any(): cells.add((y,x)); P[at]|=pm[at]
-    for x in range(2048):                    # the narrow end of a top: a little floor right below its rim and right above its face
-        q=np.where(P[:,x],1,np.where(face[:,x],2,0)); e=np.r_[0,np.flatnonzero(np.diff(q))+1,len(q)]
-        for a,b in zip(e[1:-2],e[2:-1]):
-            if q[a]==0 and b-a<60 and q[a-1]==1 and q[b]==2 and face[b:b+40,x].mean()>.9: top[a:b,x]=True
+    cells=set(); P=np.zeros(g.shape,bool); ws=walls(r); n_=-1
+    while n_!=top.sum():                     # (an end is found cell by cell: each new bit of top brings the stones beside it)
+     n_=top.sum(); near=nd.binary_dilation(top,np.ones((3,3)),iterations=4)
+     for y in range(98):
+         for x in range(128):
+             f=fr(ws[wall[y,x]]) if wall[y,x] in ws and wall[y,x] else None
+             if f is None: continue
+             y0=max(y*16+16-f.shape[0],0); at=np.s_[y0:y*16+16,x*16:x*16+16]
+             if near[at].any() and not silt[at].any(): cells.add((y,x)); P[at]|=pm[at]
+     for x in range(2048):                    # the narrow end of a top: a little floor right below its rim and right above its face
+         q=np.where(P[:,x],1,np.where(face[:,x],2,0)); e=np.r_[0,np.flatnonzero(np.diff(q))+1,len(q)]
+         for a,b in zip(e[1:-2],e[2:-1]):
+             if q[a]==0 and b-a<60 and q[a-1]==1 and q[b]==2 and (face|P)[b:b+16,x].mean()>.9: top[a:b,x]=True
     R_=P|face; L=np.where(R_,0,np.where(top,2,1)); c_=np.where(R_|top,c,g)
-    m,t,lev,_=terrain.build(p,c_,R_,np.zeros(g.shape,bool),D,{1:0,2:1},L,Mesh,FRONT,UP,LEFT,RIGHT,fillfloor,pm=P)
+    m,t,lev,_=terrain.build(p,c_,R_,np.zeros(g.shape,bool),D,{1:0,2:1},L,Mesh,FRONT,UP,LEFT,RIGHT,fillfloor,pm=P,least=D)
     base=t.pop('up0')[0];
     A=R_|top; up_=lev>0; M=nd.binary_dilation(up_,np.r_[np.zeros(D,bool),np.ones(D+1,bool)][:,None]); lev=np.where(M&A&~up_,D,lev);  left=nd.binary_dilation(nd.binary_opening(A&~M,np.ones((3,15),bool)),iterations=18)
     M=nd.binary_dilation(A&(M|nd.binary_dilation(M&~up_,np.ones((1,29),bool))),iterations=7)&~silt&~left      # (the outline painted beside a face)
@@ -387,7 +427,9 @@ def sl(r,cliffs):
     rid=None
     S=solid.walls_only(r,F) if r!=42 else F&False          # 42: bone fences on sand, no walls
     if cliffs:                                        # tents and the like are solid cells too: keep only runs a wall picture tops
-        _,silt,rock,deep=cliff.masks(r); g,silt,raw,rims,bare=rim(r,g,silt,rock,cliff.RAW[r]); up_=mesas(r,p,g,silt,rock,raw,rims); rock=bare
+        gap=None
+        if r in OPEN: g,gap=opening(r,p,g); lies=[*lies,*OPEN[r]]
+        _,silt,rock,deep=cliff.masks(r,g); g,silt,raw,rims,bare=rim(r,g,silt,rock,cliff.RAW[r]); up_=mesas(r,p,g,silt,rock,raw,rims); rock=bare
         if up_: g=up_[0]; rock=rock&~up_[1]; raw=raw&~up_[1]; rims=set(rims)|up_[5]
         l,n=nd.label(F); ok=set()
         for y in range(97):
@@ -405,7 +447,7 @@ def sl(r,cliffs):
                 if patch is None and np.isin(tl[y:y+4,x:x+4],dl).all(): patch=g[y*16:y*16+64,x*16:x*16+64]
         if patch is None: patch=np.tile(fr(T[max(dl,key=lambda t:(tl==t).sum())]),(4,4))
         if S.any(): w_=nd.binary_dilation(kit.build(r,S,p,comp,Mesh('comp'))[0],iterations=4); rock=rock&~w_; silt=silt&~w_
-        hole,m_,t_=lowland(p,g,silt,rock,D,patch,raw); meshes+=m_; tex.update(t_); lev[silt]=-D
+        hole,m_,t_=lowland(p,g,silt,rock,D,patch,raw,gap); meshes+=m_; tex.update(t_); lev[silt]=-D
         if up_: meshes+=up_[2]; tex.update(up_[3]); lev=np.where(up_[4]>0,up_[4],lev)
     inside=set()
     if r in WHOLE:                       # objects that are parts of it are painted on it
@@ -476,6 +518,7 @@ def sl(r,cliffs):
         if not ff and bottom>foot: foot=bottom
         todo.append(dict(f=f[:,::-1] if m else f,x0=x0,y0=bottom-h,b=bottom,foot=foot,ff=ff,ok=not WK and not hung and kind!='creature',id=oid,m=m,fi=fi,L=L,WK=WK,key=key,x=x,yz=y-z,hung=hung))
     shape.free(todo,'key'); groups.solve(todo,p); turning(todo,K.reshape(98,128,2).any(2)); shape.solve(todo,'key','',K.reshape(98,128,2).any(2),shape.foot(lev)); stand(todo,lev)
+    if r in SLOPE: clear(todo,lev)
     for q in todo:
         f,x0,bottom,foot,ff,m,key,x,L,WK,oid,hung=(q[c] for c in ('f','x0','b','foot','ff','m','key','x','L','WK','id','hung')); h,w_=f.shape; rk=q.get('rank')
         base=q['base']
@@ -615,6 +658,7 @@ def wake(n):
     for q,o,f,x0,b in pl:
         if o[6] in ww and o[6] in kitw.CAP: a_,b_,_=kitw.CAP[o[6]]; w=f.shape[1]; a_,b_=(w-b_,w-a_) if q.mirrored else (a_,b_); BX.append((x0+a_,x0+b_,b-f.shape[0]+HG,b))
     CP=[(x0,x0+f.shape[1],b-f.shape[0],b) for q,o,f,x0,b in pl if o[6] in ww and o[6] in WFACE and f.shape[1]<=24 and f.shape[0]>HG]       # corners: a narrow top with a face below
+    BEF=[(x0,x0+f.shape[1],b-f.shape[0],b,i) for i,(q,o,f,x0,b) in enumerate(pl) if o[6] in ww and i not in used and f.shape[1]>24 and f.shape[0]>HG]       # walls seen from the front
     for i_,(q,o,f,x0,b) in enumerate(pl):
         if i_ in used: continue
         h,w=f.shape; at=A.put(o[6],f); ax,ay=at[:2]; m=q.mirrored; l,rr=(ax+w,ax) if m else (ax,ax+w); k+=1
@@ -627,7 +671,7 @@ def wake(n):
             z1=b if strip else b; zt=(b-h)+HG   # the top's northern edge on the ground
             zb=zt+t
             if strip:                    # a strip drawn on down behind a corner piece ends where the corner's foot is
-                F_=[v for u0,u1,t0,v in CP if min(u1,x0+w)-max(u0,x0)>.6*w and t0<b<v<zb]
+                F_=[v for u0,u1,t0,v in CP if min(u1,x0+w)-max(u0,x0)>.6*w and t0<b<v<zb]+[v for u0,u1,t0,v,j in BEF if j>i_ and min(u1,x0+w)-max(u0,x0)>.6*w and t0<b<v<zb]      # (nor does it come out through a wall that is painted over it)
                 if F_ and min(F_)>zt: zb=min(F_); t=zb-zt
             sx,sy,sw,sh=side(f,x0,b); n_=max(zb-zt,1); fam=None
             op=np.nonzero((f>0).mean(0)>.5)[0]; i0,i1=(op[0],op[-1]+1) if len(op) else (0,w)
@@ -678,6 +722,7 @@ def wake(n):
     gd=Mesh('ground'); gd.quad([(0,0,1568),(2048,0,1568),(2048,0,0),(0,0,0)],[(0,1568),(2048,1568),(2048,0),(0,0)],UP)
     c=A.cut(); t=dict(ground=idx(p,g,hole,W5),atlas=idx(p,c),**xt)
     return dict(meshes=[m.out() for m in ([gd] if hole.any() else [Mesh('ground')])+[wl,fl,spr]+xm+[ow] if m.p],tex=t,pal=p,cyc=cycles(n))
+OPEN={2:{*range(76,92)}-{83}}  # the pictures that paint an opening in a cliff: shaded low ground, and the rock that hangs over it (83 is the foot of the statue above)
 CLIFFS={2,3,4,5}             # high ground over low silt
 def area(n):
     """The area n of the game in use: its shapes, their pictures, the colors and the ranges of them that turn."""

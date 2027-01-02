@@ -1019,7 +1019,7 @@ static int thing_drawn(Things g, unsigned id, int *x, int *y, int *w, int *h)
     unsigned at = thing_at(g, id);
     if (mem_read8(g.cpu, g.ds, at) == 0xFF) return 0;
     ThingPlace p = thing_place(g, id);
-    *x = p.x; *y = p.y - (int8_t)mem_read8(g.cpu, g.ds, at + (g.ravager ? 0x0E : 0x0D)); *w = p.w; *h = p.h;
+    *x = p.x; *y = p.y; *w = p.w; *h = p.h;
     return p.w && p.h && mem_read8(g.cpu, g.ds, at) & 0x10;
 }
 static void overlay_who(void)
@@ -3799,7 +3799,7 @@ static int floor_marks(CPU *cpu, Things g, HdMark *out, int most)
         HdMark m = fight ? red : gold;
         m.thick = (kind & 3) == 2;
         m.x = (float)(int16_t)mem_read16(cpu, ds, at + foot); m.y = (float)(int16_t)mem_read16(cpu, ds, at + foot + 2);
-        if (kind & LYING) { m.x = (float)(p.x + p.w/2); m.y = (float)(p.y - (int8_t)mem_read8(cpu, ds, at + (ravager ? 0x0E : 0x0D)) + p.h - 4); }
+        if (kind & LYING) { m.x = (float)(p.x + p.w/2); m.y = (float)(p.y + p.h - 4); }
         out[n++] = m;
     }
     if (mem_read16(cpu, hdr, ravager ? 1924 : 1890)) {
@@ -3875,11 +3875,8 @@ static int tilt_world(uint32_t *rgba, const uint32_t *pal, int dim)
         if (flags & 0x10 || (id >= 0 && id >= (ravager ? RAV_THINGS_MAX : SL_THINGS_MAX))) continue;
         *t = (HdThing){.object = id < 0 ? -id : id < 4 ? -1 : 0, .at_x = x, .at_y = y, .foot = y, .lift = (int8_t)mem_read8(g_cpu, list.seg, rec+4), .mirrored = (flags & 0x80) != 0};
         if (id >= 0) {
-            ThingPlace p = thing_place(g, (unsigned)id);
-            unsigned at = thing_at(g, (unsigned)id);
+            ThingPlace p = thing_listed(g, (unsigned)id, x, y, t->lift, flags);
             t->x = p.x; t->y = p.y; t->w = p.w; t->h = p.h;
-            if (flags & 0x20) { t->x = x - mem_read8(g_cpu, ds, at+7); t->y = y - (ravager ? (int16_t)mem_read16(g_cpu, ds, at+8) : mem_read8(g_cpu, ds, at+8)); }
-            t->y -= (int8_t)mem_read8(g_cpu, ds, at + (ravager ? 0x0E : 0x0D));      /* (how high above its foot it is drawn: a crown over its trunk) */
             t->picture = (int)thing_shown(g, (unsigned)id); t->frame = (int)thing_frame(g, (unsigned)id);
             if (id == leader) { s.leader_x = (float)x; s.leader_y = (float)y; }
         }
