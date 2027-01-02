@@ -21,6 +21,9 @@ kind in the games, such as the ones in fades, are kept to their length by the sa
 program worked between two reads were lost; `vga_was_away` in `runtime/vga.c` shows them at the next reads. `tests/vga_retrace.c`.
 Played at 1920x1080 in both games.
 
+**The walk arrow comes back after a rest or a wait at a fire ring** (with the Obsidian Edition, both games), so the game no longer stays paused on
+the eye. The mod's new helpers have their entry lists. **Dev**: `entries/ds1o-61dc9620`, `entries/ds2o-89e1f972`. Played at 1920x1080 in both games.
+
 **Docs: which key stops the animations.** F6, with the mod in both games and in Wake of the Ravager without it. Shattered Lands without the mod has them on A,
 since its F6 only draws the view again, as in the original (issue 549). The villagers at work never stop, in the original too.
 
