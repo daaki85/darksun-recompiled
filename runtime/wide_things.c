@@ -57,3 +57,14 @@ ThingPlace thing_place(Things g, unsigned n)
     return (ThingPlace){(int16_t)mem_read16(g.cpu, g.ds, at+3), (int16_t)mem_read16(g.cpu, g.ds, at+5),
                         mem_read8(g.cpu, g.ds, at+size), mem_read8(g.cpu, g.ds, at+size+1)};
 }
+
+ThingPlace thing_listed(Things g, unsigned n, int x, int y, int lift, unsigned flags)
+{
+    enum { ELSEWHERE = 0x20 };
+    ThingPlace p = thing_place(g, n);
+    unsigned at = thing_at(g, n);
+    if (!(flags & ELSEWHERE)) return p;
+    p.x = x - mem_read8(g.cpu, g.ds, at+7);
+    p.y = y - (g.ravager ? (int16_t)mem_read16(g.cpu, g.ds, at+8) : mem_read8(g.cpu, g.ds, at+8)) - lift;
+    return p;
+}
