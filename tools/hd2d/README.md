@@ -1,7 +1,7 @@
 # The area cutter for the HD-2D view
 
 By ElWardoLoco, Preserver Engine project, under the MIT license (`LICENSE`), with the drawing code of the view (`runtime/wide_hd2d.c`, `wide_hd2d.h` and
-`wide_hd2d_shaders.h`). This is its seventh version, of 1 January 2027, with the changes named below.
+`wide_hd2d_shaders.h`). This is its ninth version, of 1 January 2027, with the changes named below.
 
 It reads the original files of Shattered Lands or Wake of the Ravager and makes one file for each area (`hd2d/ds1_41.hda`, `ds2_1.hda`), which the tilted
 view draws. It needs nothing else: no converted data and no code of the Preserver Engine.
@@ -108,12 +108,24 @@ Cliffs: Shattered Lands 2, 3, 4, 5 and Wake 65, 66 change.
 - Shattered Lands 2 to 5: the low ground ended 64 rows short of the map's upper edge, so bushes hung in the air there. Stones painted over the foot of a cliff are ground again (they were pale squares beside the cliff's end). The rock at the upper edge of 2 stands on the ground.
 - Wake 65 and 66: slits and loose pieces along the cliffs' edges, upright threads, and bright sand in the silt that stood up as a cliff.
 
+## Mended in the eighth and ninth versions
+
+Shattered Lands 2, 3, 4, 5, 7, 8 and Wake 50, 65, 66 change.
+
+- Shattered Lands 2 to 5, a dark corner at cliffs' left ends: the bit of high ground between the rim's last stones and the face was taken for rock. The thin light spikes along slanted cliff edges are gone with it.
+- Shattered Lands 2, the gaps near 80, 68: fifteen pictures there paint an opening in the cliff with shaded sand in it, and they stood up as cards. The cliff has a real opening now, with the low ground going on behind it and a shadow of its own (table `OPEN` in `cut.py`; changed here: picture 83, the foot of the statue above, is not one of them).
+- Shattered Lands 4, the seam near 82, 46 and the dark patch near 66, 92: the narrow end of a mesa's top was left down, and a face whose foot is hidden was too low.
+- Shattered Lands 7, two plants half hidden at 38, 40 and 46, 86: what is painted over the cliff beside it is brought before the cliff, and keeps its place in the original view.
+- Wake 66, light slits along the cloud: short bits of rock beside the high ground stood alone at the bottom. They hang at the top now, as painted.
+- Wake 50, near 119, 87: an inner wall came out through the wall before it. A wall that runs up the map now ends at the foot of a wall that is painted over it.
+
 ## What is left
 
 - Shattered Lands 42: the fence's sides stand in steps. 39: a slanted corner at a wall's end that is half down. 14: a small pale patch beside a wall.
 - The arena: the painted shadow is still there beside the new one.
 - Wake 61: a thin grey line by the lava cave. 54: thin upright orange lines at the rock's rim.
-- Shattered Lands 7 and 8: the tall cactus throws a shadow with a gap in it. 8: a small notch at a rim near 124, 41.
+- Shattered Lands 7 and 8: the tall cactus throws a shadow with a gap in it. 8: a small notch at a rim near 124, 41. 7: a plant near 122, 86 loses its left third behind the cliff.
+- Wake 65, near 46, 15: a cliff's corner ends in a straight edge, with two thin lines below it.
 - Tyr: sacks at a wall's foot are cut off when the wall hides them.
 
 By ElWardoLoco, Preserver Engine project, for Dark Sun Recompiled, under the MIT license (`LICENSE`): this cutter and the drawing code.
