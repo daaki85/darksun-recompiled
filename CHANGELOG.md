@@ -8,6 +8,10 @@ What changed, newest first. The dates are the commits'.
 failed, and the mod's Loader wrote a crash report. A build that fails is still reported (the mod's issue 2121). **Dev**: `g_build_not_now` in
 `runtime/build.c`; exit code 0, but still 1 with `--build-only`; `test_not_now_ends_well` in `tests/unit/test_build_choice.py`.
 
+**A spell scroll's box says what it is** (Shattered Lands with the Obsidian Edition, the wide screen). It had the words of a letter or a map, because the
+story's scrolls have the same name. Each now has its words, side by side in one pack too (issue 579). **Dev**: `TXT1` in the Loader's item file, `blurb_of_box`
+in `runtime/wide_screens.c`; `tests/wide_item_rows.c`.
+
 **A fight no longer stands still on an arrow** (Shattered Lands with the Obsidian Edition, the wide screen). With the combat log open, an arrow, a thrown
 weapon or a spell shot at someone far off could hang in the air, and the fight with it, for as long as the pointer rested at the edge of the window or the map
 was held with the wheel. It lands now. In Wake of the Ravager it only lost its way for a step. **Dev**: `scroll_centre` in `runtime/wide.c`;
