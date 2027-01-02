@@ -30,6 +30,10 @@ tab of the mod's Loader. The first start with it takes up to two minutes longer,
 graphics card with OpenGL 3.3. The view is by ElWardoLoco, Preserver Engine project. **Dev**: `runtime/wide_hd2d.c`, and `tools/hd2d/`, which cuts the areas;
 `DS_HD2D`; the builders carry NumPy 1.26.4 (`tools/fetch_numpy.sh`).
 
+**Every item box has the item's whole name for its title and the item's text, in both games** (with the Obsidian Edition, wide view). Meteor Metal's box said
+"Hands Meteor" and "Material Metal" under an empty title, and a bow from the Rainbow spell was titled "2 HANDED +2 RAINBOW" (issues 562 and 563).
+**Dev**: `item_board` in `wide_screens.c`, `tests/wide_item_rows.c`. Played at 1920x1080 in both games.
+
 **Docs: which key stops the animations.** F6, with the mod in both games and in Wake of the Ravager without it. Shattered Lands without the mod has them on A,
 since its F6 only draws the view again, as in the original (issue 549). The villagers at work never stop, in the original too.
 
