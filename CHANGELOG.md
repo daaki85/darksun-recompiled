@@ -2,6 +2,11 @@
 
 What changed, newest first. The dates are the commits'.
 
+## After 0.3.9 alpha
+
+**The mod's new helpers have their entry lists** (with the Obsidian Edition, both games): Cloudkill and Blade Barrier follow the *Player's Handbook*.
+**Dev**: `entries/ds1o-23c66155`, `entries/ds2o-2b59d561`.
+
 ## 0.3.9 alpha (2 January 2027; for Obsidian Edition 3.0.9)
 
 **A fight no longer stands still on an arrow** (Shattered Lands with the Obsidian Edition, the wide screen). With the combat log open, an arrow, a thrown
