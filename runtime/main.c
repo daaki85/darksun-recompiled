@@ -53,6 +53,7 @@
 #define SDL_MAIN_HANDLED          /* our main stays main; SDL must not rename it */
 #include <SDL.h>
 #include "pad.h"
+#include "sound_place.h"
 
 CPU *g_cpu;
 const GameDesc *g_game;
@@ -400,6 +401,8 @@ static void sound_settings(void)                         /* read before audio_in
 {
     { const char *r = getenv("DS_MT32_ROMS"); if (!r) r = remembered("mt32roms"); if (r && *r) g_mt32_roms = strdup(r); }
     { const char *r = getenv("DS_GUS_PATCHES"); if (!r) r = remembered("guspatches"); if (r && *r) g_gus_patches = strdup(r); }
+    { const char *v = getenv("DS_SOUND_STEREO"); if (!v || !*v) v = remembered("stereo"); g_sound_stereo = !(v && v[0] == '0'); }
+    { const char *v = getenv("DS_SOUND_ECHO"); if (!v || !*v) v = remembered("echo"); g_sound_echo = !(v && v[0] == '0'); }
 }
 
 static void display_settings(void)                       /* dsun.ini: window=WxH, fullscreen=0|1, scale=nearest|linear, zoom=2..5, fps=0|1; DS_WINDOW, DS_FULLSCREEN, DS_FPS over them */

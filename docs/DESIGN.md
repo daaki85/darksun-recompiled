@@ -748,6 +748,24 @@ the card:
   it comes back, up to 5 seconds (`CATCH_UP_US`), so the cards' clock keeps
   the PC's time.
 
+### Where a sound comes from
+
+Both games play every digital effect through one routine, one at a time, in mono. A dozen places call it in Shattered Lands and 19 in Wake of
+the Ravager (the list: ElWardoLoco's decompile), and nearly all of them have the figure or the spot at hand. The stack can't say who called, because the
+translated code pushes no real return addresses. So `tools/lift.py` (`SOUND_FROM`) writes a `PORT_SOUND_FROM` before each of these calls and at the routine's
+start, and prints how many it found. `runtime/sound_place.c` then works out the place:
+
+- **The listener** is the middle of the picture shown, not the game's camera: the wide picture stands still while the game moves its view. Without the wide view it
+  is the camera's 320x200. The place is compared with it again every 256 frames, as the map can scroll under a sound.
+- **Left and right** at constant power, 85 % of the way to one ear at the picture's edge, and quieter with the distance: about 4 dB at the edge.
+- **No place**: a script's sound (talk, doors, the arena's crowd), a menu's, the sequel's spoken lines (`SPCHnn.VOC`, which don't go through the routine). They
+  stay in the middle and reach the output to the last bit as before.
+- **The echo** is a Schroeder reverberator with Moorer's damped combs, over in about a second. It rings on the maps in `sound_underground`, a list made
+  by hand from the pictures of the maps. A clip with its echo is as loud as without.
+- **`DS_SOUND_STATS=1`** writes each sound with its place to the log.
+
+Tests: `tests/sound_place.c`.
+
 ### How loud: DOSBox's levels
 
 The program plays every kind of sound as loud as DOSBox 0.74 does, the

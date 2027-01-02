@@ -577,9 +577,21 @@ static int wide_pan;
 void wide_vga_pan(int on) { wide_pan = on; }
 static unsigned pel_pan(int on) { return on && !live_chain4() ? (g_attr[0x13] & 7u) >> 1 : 0; }
 
+/* A scene drawn over the wide map: its page as it stands, and how far the shaking has moved it, for the whole window to move. */
+static int wide_steady;
+void wide_vga_steady(int on) { wide_steady = on; }
+static unsigned shown_start(void) { return ((unsigned)g_crtc[12] << 8) | g_crtc[13]; }
+static unsigned steady_start(void) { return wide_steady ? (shown_start() + 0x2000) & 0xC000 : shown_start(); }
+void wide_vga_shaken(int *dx, int *dy)
+{
+    int off = (int16_t)(uint16_t)(shown_start() - ((shown_start() + 0x2000) & 0xC000)) * 4 + (int)pel_pan(1);
+    *dy = -((off + 320*100 + 160) / 320 - 100);
+    *dx = -(off + *dy*320);
+}
+
 void wide_vga_live(uint8_t *pixels, uint8_t *pointer)
 {
-    unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
+    unsigned start = steady_start();
     unsigned pitch = g_crtc[0x13] * 2u;
     int split = split_row();
     unsigned pan = pel_pan(wide_pan);
@@ -596,7 +608,7 @@ void wide_vga_live(uint8_t *pixels, uint8_t *pointer)
 /* Which dots of the game's picture are a blow's burst. */
 void wide_vga_live_burst(uint8_t *burst)
 {
-    unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
+    unsigned start = steady_start();
     unsigned pitch = g_crtc[0x13] * 2u;
     int split = split_row();
     unsigned pan = pel_pan(wide_pan);
@@ -610,7 +622,7 @@ int wide_vga_film(void) { return live_chain4(); }
 
 void wide_vga_live_inks(uint16_t *inks)
 {
-    unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
+    unsigned start = steady_start();
     unsigned pitch = g_crtc[0x13] * 2u;
     int split = split_row();
     unsigned pan = pel_pan(wide_pan);
@@ -625,7 +637,7 @@ void wide_vga_live_inks(uint16_t *inks)
 
 void wide_vga_live_paints(uint32_t *paints)
 {
-    unsigned start = ((unsigned)g_crtc[12] << 8) | g_crtc[13];
+    unsigned start = steady_start();
     unsigned pitch = g_crtc[0x13] * 2u;
     int split = split_row();
     unsigned pan = pel_pan(wide_pan);

@@ -29,6 +29,7 @@
 #include "wide_still.h"
 #include "wide_fade.h"
 #include "host_names.h"
+#include "sound_place.h"
 #include <SDL.h>
 #include <setjmp.h>
 #include <stdlib.h>
@@ -91,6 +92,16 @@ static int hours_on = 1;
 enum { WIDE_SCROLL_EDGE = 12 };   /* (canvas pixels: the window's edge that scrolls the map) */
 enum { GAME_EDGE = 3 };           /* (the game's own screen's outer columns and rows, kept from its pointer) */
 static int centre_from_pass;    /* (hold_centre_till_flip) */
+/* Two scenes of the sequel's are drawn over its map, on its page alone: the Tarrasque's death and the breaking of the
+ * Elderbrain's tank. The window jumped from the wide map to the small page for them, and only after half a second
+ * (bare_page). Now the map stays, as drawn when the scene begins (its creature is gone from the map by then), and what each
+ * picture changes on the page is laid over it, until a picture reaches round the page: from there on the page fills the window. */
+static enum { SCENE_NONE, SCENE_COMING, SCENE_ON_MAP, SCENE_WHOLE } map_scene;
+enum { SCENE_EDGE = 60, SCENE_SCALE = 24 };     /* (6x: the page's width is the window's, with ten rows over above and below) */
+static uint8_t scene_page[64000];       /* (the page before its first picture) */
+static int scene_flips;                 /* (flips to come after it, of two pages, that can have the creature yet: its dots are no marks) */
+static int scene_on_map(void) { return map_scene == SCENE_COMING || map_scene == SCENE_ON_MAP; }
+
 /* The whole map from the passes, the centre too (one_picture below); 0 with
  * DS_WIDE_LIVE_CENTRE=1: the game's live page in the centre, as before. */
 static int one_picture = 1, centre_wanted, centre_fresh, box_wanted;
@@ -1082,7 +1093,7 @@ static void take_overlay(void)
         overlay_dot(i, shown[i], paints[i]);
     }
     hours_looked(&hours);
-    overlay_valid = different*4 < seen;
+    overlay_valid = different*4 < seen && !scene_flips;
     overlay_who();
     overlay_key = map_key(shown, tags, 0);
     overlay_at = host_us();
@@ -1109,6 +1120,42 @@ static void take_overlay(void)
         }
         fclose(f);
     }
+}
+
+/* The dots of what the game hid after its last flip before the scene (the tank): the flat map keeps it, drawn before, while the tilted
+ * view draws who stands there now and has these from the page, as it has the scene's. */
+static uint8_t scene_left[64000];
+
+/* The scene's picture on the game's page now, as marks over the map. */
+static int scene_reaches_round(const uint8_t *shown, const uint8_t *tags)
+{
+    int edge = 0, all = 0;
+    for (int i = 0; i < 64000; i++) {
+        if (shown[i] == scene_page[i] || tags[i]) continue;
+        all++;
+        edge += i < 320 || i >= 64000-320 || i%320 == 0 || i%320 == 319;
+    }
+    return edge > SCENE_EDGE || all > 64000/2;
+}
+
+static void scene_marks(void)
+{
+    static uint8_t shown[64000], tags[64000];
+    static uint32_t paints[64000];
+    wide_vga_live_paints(paints);
+    wide_vga_live(shown, tags);
+    if (scene_reaches_round(shown, tags)) { map_scene = SCENE_WHOLE; return; }
+    for (int i = 0; i < 64000; i++) {
+        int cx = i % 320 + inset_x, cy = i / 320 + inset_y;
+        overlay[i] = 0;
+        if (cx < 0 || cy < 0 || cx >= crop_w || cy >= crop_h || tags[i] || shown[i] == scene_page[i]) continue;
+        overlay_dot(i, shown[i], paints[i]);
+    }
+    overlay_valid = 1;
+    overlay_key = map_key(shown, tags, 0);
+    overlay_at = host_us();
+    overlay_x = inset_x;
+    overlay_y = inset_y;
 }
 
 /* Shattered Lands with the camera still: what changed, by as few passes as
@@ -2121,6 +2168,7 @@ static struct {
     FightTexts texts;            /* the names floating over figures (fight_text.c) */
     struct { Box box; uint16_t ms; } eased[RAV_THINGS_MAX+AREAS_MOST];     /* (0 ms: a figure on its way or a spell's area, whose dots change at once) */
     int eased_count;
+    int shake_x, shake_y;        /* (a scene on the map: the game's dots the window is moved by) */
 } picture;
 
 /* The lasting spells' areas (a storm, a cloud, a wall): each thing the games draw as many copies, with the box round them
@@ -2290,7 +2338,10 @@ static void film_inks(const uint8_t *pixels, uint16_t *inks)
 static void publish_picture(CPU *cpu)
 {
     if (capturing || cine_op) return;
-    wide_vga_pan(!map.ready);
+    wide_vga_steady(scene_on_map());
+    wide_vga_pan(!scene_on_map() && (!map.ready || map_scene == SCENE_WHOLE));
+    picture.shake_x = picture.shake_y = 0;
+    if (map_scene == SCENE_ON_MAP) wide_vga_shaken(&picture.shake_x, &picture.shake_y);
     wide_vga_live(picture.pixels, picture.tags);
     {
         static uint16_t inks[64000];
@@ -2301,6 +2352,7 @@ static void publish_picture(CPU *cpu)
     wide_creation_published(cpu);
     wide_vga_palette(picture.palette);
     picture.screen = wide_screen_word(cpu, ds, ravager, mem_read16(cpu, ds, screen_offset));
+    if (scene_on_map()) picture.screen = 1;
     fade_map(host_us());
     picture.region = mem_read16(cpu, ds, region_offset);
     shade_new_area(cpu);
@@ -2611,6 +2663,7 @@ void wide_flight_step(CPU *cpu)
  * A new area, zoom or region, or no good fit, keeps the variable. */
 static void start_glide(int may, int dx, int dy)
 {
+    sound_place_picture(world_left + crop_w/2, world_top + crop_h/2, crop_w);      /* (the sounds come from their places in it) */
     uint64_t now = host_us();
     if (!may || (!dx && !dy) || abs(dx) > GLIDE_MOST || abs(dy) > GLIDE_MOST) {
         glide_x = glide_y = 0;
@@ -2781,6 +2834,14 @@ static void rest_edge(int region, int x, int y)
     was_region = region; was_x = x; was_y = y;
 }
 
+/* The scene's page as it is shown now, at a flip and between them: the flash after the tank is filled in on the page itself. */
+static void scene_picture(CPU *cpu)
+{
+    publish_picture(cpu);
+    scene_marks();
+    if (map_scene == SCENE_WHOLE) publish_picture(cpu);
+}
+
 static struct { int x, y; } flipped;     /* (the game's camera at its last flip: wide_texts_overlay) */
 void wide_flip(CPU *cpu)
 {
@@ -2824,6 +2885,12 @@ void wide_flip(CPU *cpu)
     }
     if (!lock) { if (stats && ravager) frame_end=host_us(); return; }
     game_lock(__func__);
+    if (map_scene == SCENE_ON_MAP) {
+        scene_picture(cpu);
+        SDL_UnlockMutex(lock);
+        return;
+    }
+    if (map_scene == SCENE_COMING) screen = 1;
     publish_picture(cpu);
     if (ravager) {
         min_x = (int16_t)mem_read16(cpu, ds, 0x14D7);
@@ -2867,6 +2934,7 @@ void wide_flip(CPU *cpu)
     map.var_y = y;
     if (one_picture && map.ready) centre_seen = live_map_key();
     last_flip_redraw = host_us();
+    if (scene_flips) scene_flips--;
     /* Run independently of the timed route. Compare the exact live-centre
      * source against the stock display while the game is stopped at the flip. */
     if (ravager && !failure && getenv("DS_WIDE_CHECK_CENTRE") && !g_game->tsr_cs) {
@@ -2888,6 +2956,72 @@ void wide_flip(CPU *cpu)
     SDL_UnlockMutex(lock);
 }
 
+/* LEFT without all but its largest patch, by squares of 8 dots: of two drawings of the map, somebody's breath and a few floor dots differ too. */
+static void largest_patch(uint8_t *left)
+{
+    enum { W = 40, H = 25 };
+    uint8_t patch[W*H];
+    int size[W*H+1] = {0}, queue[W*H], patches = 0, best = 0;
+    for (int c = 0; c < W*H; c++) {
+        int n = 0;
+        for (int d = 0; d < 64; d++) n += left[(c/W*8 + d/8)*320 + c%W*8 + d%8];
+        patch[c] = n >= 16 ? 255 : 0;
+    }
+    for (int c = 0; c < W*H; c++) {
+        if (patch[c] != 255 || patches == 254) continue;
+        int from = 0, to = 0;
+        queue[to++] = c; patch[c] = (uint8_t)++patches;
+        while (from < to) {
+            int at = queue[from++], near[4] = { at%W ? at-1 : at, at%W < W-1 ? at+1 : at, at >= W ? at-W : at, at < W*(H-1) ? at+W : at };
+            for (int k = 0; k < 4; k++) if (patch[near[k]] == 255) { patch[near[k]] = (uint8_t)patches; queue[to++] = near[k]; }
+        }
+        size[patches] = to;
+        if (to > size[best]) best = patches;
+    }
+    for (int i = 0; i < 64000; i++) if (!best || patch[i/320/8*W + i%320/8] != best) left[i] = 0;
+}
+
+/* SCENE_LEFT: the map drawn once more, and where it is another now. Only for the tilted view: the flat one goes on with what it has.
+ * For the tank alone: the Tarrasque is on the map no more, and by then its scene has let go of the ground's squares, so the map came out in pieces. */
+static void scene_hidden(CPU *cpu)
+{
+    static uint8_t was[200][320];
+    memset(scene_left, 0, sizeof scene_left);
+    if (map_scene != SCENE_ON_MAP || !hd2d_wanted()) return;
+    for (int draw = 0; draw < 2; draw++) {
+        for (int y = 0; y < 200; y++) for (int x = 0; x < 320; x++) {
+            int cx = x + inset_x, cy = y + inset_y;
+            uint8_t dot = cx >= 0 && cy >= 0 && cx < crop_w && cy < crop_h ? map.world[cy][cx] : 0;
+            if (draw) scene_left[y*320 + x] = dot != was[y][x];
+            was[y][x] = dot;
+        }
+        if (!draw) redraw(cpu, map.camera_x, map.camera_y, map.region, map.page, 0, 0);
+    }
+    largest_patch(scene_left);
+}
+
+/* The game's routine for such a scene entered (PORT_WIDE_TEXT 21), about to read its first picture (22; 24, where it has
+ * hidden what stood there, the tank), and done (23). */
+static void scene_event(CPU *cpu, int kind)
+{
+    game_lock(__func__);
+    if (kind == 21) map_scene = map.ready && one_picture && !wide_screen_open() ? SCENE_COMING : SCENE_NONE;
+    else if (kind == 23) {
+        if (map_scene == SCENE_ON_MAP || map_scene == SCENE_WHOLE) { overlay_valid = 0; overlay_at = host_us(); scene_flips = 2; }      /* (the last picture's dots go with the scene) */
+        map_scene = SCENE_NONE;
+    }
+    else if (map_scene == SCENE_COMING) {
+        static uint8_t tags[64000];
+        map_scene = map.ready ? SCENE_ON_MAP : SCENE_NONE;
+        publish_picture(cpu);
+        wide_vga_live(scene_page, tags);
+        if (kind == 24) scene_hidden(cpu);
+        else memset(scene_left, 0, sizeof scene_left);
+        if (map_scene == SCENE_ON_MAP) scene_marks();
+    }
+    SDL_UnlockMutex(lock);
+}
+
 static int shop_painting;           /* (the game is drawing its six goods again: none are known till it is done) */
 static uint64_t shop_redrawn_at;    /* (when it began, 0 once the wide shop is laid out again; see shop_redrawing) */
 
@@ -2902,7 +3036,8 @@ void wide_sample_windows(CPU *cpu)
     if (sample >= next_picture && !capturing) {
         next_picture = sample + 8000;
         game_lock(__func__);
-        publish_picture(cpu);
+        if (map_scene == SCENE_ON_MAP) scene_picture(cpu);
+        else publish_picture(cpu);
         SDL_UnlockMutex(lock);
     }
     map_when_rested(cpu);
@@ -3141,6 +3276,7 @@ void wide_text_event(CPU *cpu,int kind)
     if (kind==7 && drawing_page) { shelf_read_quote(cpu,ds,ravager,drawing_page); return; }
     if (wide_drawing) return;
     if (kind==11) { refresh_buyback(cpu); return; }
+    if (kind>=21 && kind<=24) { scene_event(cpu,kind); return; }
     if (kind==16) { scroll_pass(cpu); return; }
     if (kind==15) { pointer_beyond(cpu); return; }
     if (kind==18) { overhead_click = 1; return; }
@@ -3364,7 +3500,7 @@ static inline int mark_index(int x,int y,const uint8_t *pointer)
     if (!one_picture || !overlay_valid || live_fallback) return -1;
     int ox = x - overlay_x, oy = y - overlay_y, i = oy*320+ox;
     /* (not where the game's pointer is now: ours is drawn there, as over the live centre) */
-    return ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[i] && (!map.ui[i] || box[i]) && !pointer[i]
+    return ox >= 0 && ox < 320 && oy >= 0 && oy < 200 && overlay[i] && (!map.ui[i] || box[i] || map_scene == SCENE_ON_MAP) && !pointer[i]
            ? i : -1;
 }
 
@@ -3837,6 +3973,18 @@ static void tilt_push(HdScene *s)
     s->push_x = x; s->push_y = y;
 }
 
+/* The Tarrasque stands on the map as two figures. Once it is dead the game takes one of them away at once and the other, its tail and
+ * claws, seconds later with no flip between, so that its page never shows half of it. N things without the one left alone. */
+enum { TARRASQUE_FRONT = 11001, TARRASQUE_BACK = 11002 };
+static int whole_tarrasque(HdThing *thing, int n)
+{
+    int halves = 0, kept = 0;
+    for (int i = 0; i < n; i++) halves |= thing[i].picture == TARRASQUE_FRONT ? 1 : thing[i].picture == TARRASQUE_BACK ? 2 : 0;
+    if (!halves || halves == 3) return n;
+    for (int i = 0; i < n; i++) if (thing[i].picture != TARRASQUE_FRONT && thing[i].picture != TARRASQUE_BACK) thing[kept++] = thing[i];
+    return kept;
+}
+
 static int tilt_world(uint32_t *rgba, const uint32_t *pal, int dim)
 {
     static HdScene s;
@@ -3882,13 +4030,15 @@ static int tilt_world(uint32_t *rgba, const uint32_t *pal, int dim)
         }
         s.things++;
     }
+    if (ravager) s.things = whole_tarrasque(s.thing, s.things);
     static HdMark floor_mark[HD_MARKS];
     s.floor = floor_mark; s.marks = dim ? 0 : floor_marks(g_cpu, g, floor_mark, HD_MARKS);
     static uint8_t mark[64000];
     s.mark = NULL;
     if (!dim && one_picture && overlay_valid && !live_fallback) {
         for (int i = 0; i < 64000; i++) mark[i] = !overlay[i] || map.ui[i] ? 0 : overlay_colour[i] ? overlay_colour[i] : 255;
-        overlay_gone(mark);
+        if (map_scene == SCENE_ON_MAP) { for (int i = 0; i < 64000; i++) if (scene_left[i] && !mark[i] && !map.ui[i]) mark[i] = scene_page[i] ? scene_page[i] : 255; }
+        else overlay_gone(mark);
         s.mark = mark; s.mark_x = world_left + overlay_x; s.mark_y = world_top + overlay_y;
     }
     int ok = hd2d_draw(&s, rgba, WIDE_OUTPUT_W, WIDE_OUTPUT_H);
@@ -3931,7 +4081,7 @@ static void compose(uint32_t *rgba, const uint32_t *pal, const uint8_t *live, co
     hold = box_known && (!changed || host_us() - changed_at < BOX_HOLD_US);
     for (int i = 0; i < 64000; i++) {
         if (!map.ui[i]) continue;
-        unsigned colour = pointer[i] || centre_from_pass ? map.ui_colour[i] : hold && box[i] ? box_under[i] : live[i];
+        unsigned colour = pointer[i] || centre_from_pass || map_scene == SCENE_ON_MAP ? map.ui_colour[i] : hold && box[i] ? box_under[i] : live[i];
         int aside = on_button(i % 320, i / 320);
         block(rgba, UI_LEFT + (i % 320)*5 + aside*button.dx, UI_TOP + (i / 320)*5 + aside*button.dy, 5, pal[own_ink((unsigned)i, (uint8_t)colour)]);
     }
@@ -3999,6 +4149,7 @@ static void draw_fallback(uint32_t *rgba, const uint32_t *pal, const uint8_t *li
      * first): at the map's own zoom, so that it does not show at 5x and
      * then jump out once the wide map is drawn. */
     for (int y = 0; y < fallback_h; y++) {
+        if (fallback_top+y < 0 || fallback_top+y >= WIDE_OUTPUT_H) continue;    /* (a scene's whole picture, over the window's height) */
         uint32_t *dst = rgba + (fallback_top+y)*WIDE_OUTPUT_W + fallback_left;
         const uint8_t *src = live + (y*4/fallback_q)*320;
         for (int x = 0; x < fallback_w; x++) {
@@ -4213,6 +4364,7 @@ static int bare_page(int screen, int modal)
     static uint8_t last[64000];
     static uint64_t since;
     static int window;
+    if (map_scene == SCENE_WHOLE) { since = 0; return 0; }
     if (modal || (screen==1 && map.ready)) {
         window = modal;
         memcpy(last, picture.pixels, sizeof last);
@@ -4256,6 +4408,22 @@ static int talk_going_on(int screen, int modal)
     if (differ < TALK_GAP_DOTS) return 1;
     since = 0;
     return 0;
+}
+
+/* The whole window moved by DX, DY, as the game's shaking moves its screen; what comes in at an edge is that edge's dots. */
+static void shake_canvas(uint32_t *rgba, int dx, int dy)
+{
+    dx = clamp(dx+64, 128) - 64; dy = clamp(dy+64, 128) - 64;
+    for (int n = 0; n < WIDE_OUTPUT_H; n++) {
+        int y = dy > 0 ? WIDE_OUTPUT_H-1-n : n, from = clamp(y-dy, WIDE_OUTPUT_H-1);
+        uint32_t *row = rgba + y*WIDE_OUTPUT_W;
+        if (from != y) memcpy(row, rgba + from*WIDE_OUTPUT_W, WIDE_OUTPUT_W*sizeof *row);
+    }
+    for (int y = 0; dx && y < WIDE_OUTPUT_H; y++) {
+        uint32_t *row = rgba + y*WIDE_OUTPUT_W, edge = row[dx > 0 ? 0 : WIDE_OUTPUT_W-1];
+        if (dx > 0) memmove(row+dx, row, (WIDE_OUTPUT_W-dx)*sizeof *row); else memmove(row, row-dx, (WIDE_OUTPUT_W+dx)*sizeof *row);
+        for (int x = 0; x < abs(dx); x++) row[dx > 0 ? x : WIDE_OUTPUT_W-1-x] = edge;
+    }
 }
 
 static int wide_background(uint32_t *rgba, int window)
@@ -4319,7 +4487,7 @@ static int wide_background(uint32_t *rgba, int window)
     if (fallback) {
         /* Title, menus, creation and cut scenes: the stock picture at the
          * interface's square 5x, centred on black (the map, below, at its zoom). */
-        set_fallback_scale(screen==1 && !whole_page_stays() ? SDL_AtomicGet(&zoom_wanted) : 20);
+        set_fallback_scale(map_scene == SCENE_WHOLE ? SCENE_SCALE : screen==1 && !whole_page_stays() ? SDL_AtomicGet(&zoom_wanted) : 20);
         if (screen==0) retained=have_before=0;
         if (screen==0 && wide_creation_draw(rgba, pal, live, pointer)) {
             scale = wide_creation_pointer_scale();
@@ -4383,6 +4551,7 @@ static int wide_background(uint32_t *rgba, int window)
         before_y = picture.camera_y;
         have_before = 1;
     }
+    if (!fallback && !modal && (picture.shake_x || picture.shake_y)) shake_canvas(rgba, picture.shake_x*zoom/4, picture.shake_y*zoom/4);
     select_panel(!fallback && !modal);
     draw_x = cx;
     draw_y = cy;

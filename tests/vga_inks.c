@@ -78,6 +78,20 @@ int main(void)
         wide_vga_live(dots, tags);
         for (int i = 0; i < 6; i++) assert(dots[12+i] == 91 + i + (on ? 2 : 0));
     }
+    /* ... and a scene over the wide map: the page as it stands, with how far it was moved (the start, 2 bytes right and a row down) */
+    wide_vga_pan(0);
+    for (int p = 0; p < 4; p++) { set(0x3C4, 2, 1 << p); put(80 + 5, (uint8_t)(101 + p)); }
+    set(0x3D4, 13, 82);
+    int dx, dy;
+    wide_vga_steady(1);
+    wide_vga_live(dots, tags);
+    assert(dots[12] == 91 && dots[320 + 20] == 101);
+    wide_vga_shaken(&dx, &dy);
+    assert(dx == -10 && dy == -1);              /* (8 by the start, 2 by the panning) */
+    set(0x3D4, 12, 0x3F); set(0x3D4, 13, 0xFF); /* (a byte left of the second page, at 4000h) */
+    wide_vga_shaken(&dx, &dy);
+    assert(dx == 2 && dy == 0);
+    wide_vga_steady(0);
     puts("the page's painted colors: ok");
     return 0;
 }

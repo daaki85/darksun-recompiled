@@ -24,6 +24,10 @@ Played at 1920x1080 in both games.
 **The walk arrow comes back after a rest or a wait at a fire ring** (with the Obsidian Edition, both games), so the game no longer stays paused on
 the eye. The mod's new helpers have their entry lists. **Dev**: `entries/ds1o-61dc9620`, `entries/ds2o-89e1f972`. Played at 1920x1080 in both games.
 
+**The mod's new helpers have their entry lists** (with the Obsidian Edition, both games): a thief of several classes counts the CON bonus on the tenth hit die,
+a Scholar's Acid Arrow is 1 worse to hit in Wake of the Ravager too, and NO KIT no longer locks the other kits. **Dev**: `entries/ds1o-9913bff8`,
+`entries/ds2o-54fd1427`.
+
 **The HD-2D view, an option** (both games with the Obsidian Edition). Walls, trees and tents stand up in 3D, and you see the map from an angle, with shadows
 that follow the sun. **F7** goes from one angle to the next, and one of them is the normal view. It is off at first: turn it on with **HD-2D view** on the Options
 tab of the mod's Loader. The first start with it takes up to two minutes longer, because the program makes the 3D maps from your game files. It needs a
@@ -33,6 +37,15 @@ graphics card with OpenGL 3.3. The view is by ElWardoLoco, Preserver Engine proj
 **Every item box has the item's whole name for its title and the item's text, in both games** (with the Obsidian Edition, wide view). Meteor Metal's box said
 "Hands Meteor" and "Material Metal" under an empty title, and a bow from the Rainbow spell was titled "2 HANDED +2 RAINBOW" (issues 562 and 563).
 **Dev**: `item_board` in `wide_screens.c`, `tests/wide_item_rows.c`. Played at 1920x1080 in both games.
+
+**Stereo sound and an underground echo**, in both games. Attacks, screams and spells are heard from their side of the picture, and those farther away are
+quieter. Sounds echo a little in caves, mines, tunnels and sewers. `stereo=0` and `echo=0` in `dsun.ini` turn them off, or the mod's Options tab. Each game is
+built again once. ElWardoLoco's decompile gave the list of the places that play a sound. **Dev**: `runtime/sound_place.c`, `PORT_SOUND_FROM` (`SOUND_FROM` in
+`tools/lift.py`), `DS_BUILD_CODE` 6, `DS_SOUND_STATS=1`; test `sound_place`. ([How it works](docs/DESIGN.md#where-a-sound-comes-from).)
+
+**Neither game stops at its start with "DSP Detect Fail" any more** on a busy computer (exit code 26). Each plays four bytes to look for its sound
+card. The sound device's thread could take one of them before their count was set, and then the card never answered. **Dev**: `start_play` in `runtime/sb.c` lets
+the device's thread in last; `tests/sb_dsp.c`. The gap was always there, and the stereo sound made it wider: checks of 0.3.9 fell into it in both games.
 
 **Docs: which key stops the animations.** F6, with the mod in both games and in Wake of the Ravager without it. Shattered Lands without the mod has them on A,
 since its F6 only draws the view again, as in the original (issue 549). The villagers at work never stop, in the original too.
@@ -61,6 +74,12 @@ killed it in 0.3.8 ended the game with "Stack overflow!", and everything since t
 **The Tarrasque's dying roar shakes the screen** (Wake of the Ravager), as in the original. Most of the shaking didn't show. With the Obsidian Edition the
 scene's pictures also stay long enough to be seen. **Dev**: `runtime/vga.c` follows the card's panning by single dots (`pel_pan`) for the game's own screen,
 not for the wide map; `tests/vga_inks.c`. Played at 1920x1080.
+
+**The Tarrasque's death and the breaking of the Elder Brain's tank play on the wide map** (Wake of the Ravager, the wide screen; Daaki, 2027-01-02). The window
+jumped from the wide map to the game's small screen for them, and the first half a second of each scene was hidden. Now the map stays where it was, the scene is
+drawn over it and its shaking moves the whole window. When the Tarrasque bursts at you, that fills the window, with no black at its sides. The HD-2D view shows both scenes too.
+**Dev**: `map_scenes` in `tools/lift.py` marks the two routines, `map_scene` in `runtime/wide.c`, `wide_vga_steady` and `wide_vga_shaken`; `tests/wide_rest.c`,
+`tests/vga_inks.c`. Played at 1920x1080.
 
 **Thieves learn from spellbooks in Wake of the Ravager** (with the Obsidian Edition). The mod's new helper has its entry list. **Dev**: `entries/ds2o-a15e9d0c`.
 Played at 1920x1080.
